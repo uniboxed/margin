@@ -135,7 +135,13 @@ const dot = (color: string, side: number, solid: number, edge: number) => (ctx: 
 
 function textureOf(doc: Document, g: Ground): TopTexture | null {
   if ('ground' in g) {
-    // (The themes' own are dots: theme-grounds.ts `dots`.)
+    // (The themes' own are dots, or lines: theme-grounds.ts `dots`.)
+    const lines = /^linear-gradient\((.+?) 1px, transparent 1px\) 0 0 \/ (\d+)px \2px, linear-gradient\(90deg, /.exec(g.ground.texture ?? '');
+    if (lines) {
+      const color = lines[1], cell = Number(lines[2]), name = `lines ${color} ${cell}`;
+      const tile = drawnTile(doc, name, cell, (ctx) => { ctx.fillStyle = color; ctx.fillRect(0, 0, cell, 1); ctx.fillRect(0, 1, 1, cell - 1); });
+      return tile ? { key: name, url: tile, side: cell, opacity: 1 } : null;
+    }
     const m = /^radial-gradient\((.+) 1px, transparent ([\d.]+)px\) 0 0 \/ (\d+)px \3px$/.exec(g.ground.texture ?? '');
     if (!m) return null;
     const side = Number(m[3]), key = `dots ${m[1]} ${m[2]} ${side}`;

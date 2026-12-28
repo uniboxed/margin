@@ -138,7 +138,16 @@ impl WebViewEnv {
     /// picture, or none served.
     fn picture(&self, id: &str) -> Option<(IStream, String)> {
         let (path, kind) = self.pictures.borrow().as_ref()?.path(id)?;
-        let length = usize::try_from(std::fs::metadata(&path).ok()?.len()).ok()?;
+        Self::stream(&path, kind.mime())
+    }
+
+    /// The theme store's picture, the same way.
+    fn theme_picture(&self, name: &str) -> Option<(IStream, String)> {
+        Self::stream(&self.files.theme_picture(name)?, "image/webp")
+    }
+
+    fn stream(path: &Path, mime: &str) -> Option<(IStream, String)> {
+        let length = usize::try_from(std::fs::metadata(path).ok()?.len()).ok()?;
         // SAFETY: a path alive for the call; a stream that reads the file, shared for reading only.
         let stream = unsafe {
             SHCreateStreamOnFileEx(
@@ -150,7 +159,7 @@ impl WebViewEnv {
             )
         }
         .ok()?;
-        Some((stream, serve::headers_ok(kind.mime(), length)))
+        Some((stream, serve::headers_ok(mime, length)))
     }
 }
 
@@ -552,6 +561,10 @@ fn setup(
                             (200, "OK", serve::headers_ok(content_type, body.len()), SHCreateMemStream(Some(body)))
                         }
                         Answer::Picture(id) => match env_c.picture(&id) {
+                            Some((stream, headers)) => (200, "OK", headers, Some(stream)),
+                            None => (404, "Not Found", serve::headers_refused(), SHCreateMemStream(Some(b""))),
+                        },
+                        Answer::ThemePicture(name) => match env_c.theme_picture(&name) {
                             Some((stream, headers)) => (200, "OK", headers, Some(stream)),
                             None => (404, "Not Found", serve::headers_refused(), SHCreateMemStream(Some(b""))),
                         },

@@ -31,7 +31,7 @@ still run no JS and load nothing from outside their package.
 
 ```text
 Margin.app ──────────────► themes server (Cloudflare Worker)
-  Settings › Themes (Margin's own)       /v1/themes …    D1: users, themes, versions, reports, ledger
+  The theme store (margin://themes)      /v1/themes …    D1: users, themes, versions, reports, ledger
   Share, Generate, Load unpacked         /v1/generate ─► Claude API (key in a Worker secret)
   install: verify signature,             SQLite Durable Objects: packages, signed index
     the same import check + preview      Browser Rendering: the screenshots, rendered from the package
@@ -57,13 +57,13 @@ Margin.app ──────────────► themes server (Cloudfla
 | The store's rules: the index read and its signature checked, versions compared, an update offered, an installed theme's source (`store`, `generated`, `linked`, `file`), a linked folder's reload rule | margin-core (`data::themes` and a new `themes::store`), one copy for the Mac and Windows |
 | HTTP, the Keychain (the install's key), the proof of work's hashing, App Attest if it's used, watching a linked folder (FSEvents; Windows: ReadDirectoryChangesW) | each platform: mechanism only |
 | The checks (`checkImport`, `sanitizeTheme`) | `app/shared/ui` as today, also run by the server |
-| Settings' Themes, Generate, Share, the quota shown | Margin's own UI parts (HTML/CSS, guarded like Settings: only Margin's words), drawn in every theme |
+| The theme store, Generate, Share, the quota shown | Margin's own UI parts (`app/shared/ui/theme-store/`, closed to the theme: only Margin's words), in every theme's colours |
 | Generation, uploads, moderation, limits | the server |
 
 ## 1. Load unpacked (first: everything else uses it)
 
-- Settings › Themes › **Load Unpacked…** picks a folder. Margin keeps a link to it (not a copy) and draws it as the
-  window's theme, marked "linked" in Settings.
+- The theme store's **Load Unpacked…** picks a folder. Margin keeps a link to it (not a copy) and draws it as the
+  space's theme, its page saying that Margin follows a folder.
 - Margin watches the folder. On each save it reads the folder again (the same caps as a folder import), checks it, and
   redraws. A theme that fails keeps the last good version on screen, with the reasons shown in a small panel (file and
   rule, the same words the import uses).
@@ -120,27 +120,81 @@ update a theme, so each install has a key of its own:
   removed), shown with the key's short id so two authors can't pass as each other.
 - Names: unique slugs; names that impersonate Margin, Apple or another author are refused in review.
 
-## 4. Themes in Settings (find and install)
+## 4. The theme store (find, choose and install)
 
-- **Settings › Themes** (Tirth, 2026-11-25: a category of Settings, not a page of its own, so every theme draws it with
-  the rows it already draws, people's imported themes too): each store theme's name, version, author with its key's
-  short id, description, and what it is here (to install, installed, an update, or "you have a theme of your own with
-  this id", never replaced from the store), with **Try** (or **Update to x**) and **Report…**; Refresh, and the store's
-  state (loading, not open yet, why not). Search, tags and sections (Featured, New, Popular) when there are enough
-  themes to need them.
-- **No screenshots for now** (Tirth, 2026-11-25): Try draws the theme live in the person's own window, under the
-  preview bar Import uses; Use Theme installs it. Server-rendered screenshots can come later.
+Since 2026-12-27 it's a page of Margin's own, `margin://themes` (`app/shared/ui/theme-store/`,
+decisions/2026-12-27-theme-store-page.md). Before, a category of Settings.
+
+- **Every way to change a theme opens it**, for the space it was opened from: a space's menu and editor, Settings ›
+  Appearance, "Themes" in the command bar. Only in Margin.app's own windows, where each space has a theme of its own.
+- **A card for each theme**: Margin's own, the ones added (a file, a followed folder, the store) and the store's not here
+  yet. Its picture, name and tagline; resting on the picture turns it to the description and what can be done. Search,
+  groups and three orders.
+- **A theme's page**: large pictures light and dark, every fact Margin knows, Use in this space, Try It, Use in any or
+  every space, Use it for new spaces; for one from outside Update, Share…,
+  Save a Copy…, Report…, Unlink, Remove…. Save a Copy is the theme as Margin keeps it, as a .margintheme file where the
+  person says; Import Theme… reads it back. Not for Margin's own (decisions/2026-12-27-theme-copies.md).
+- **A theme's options** (`app/shared/ui/theme-options.ts`, decisions/2026-12-27-theme-options.md), on its page, saved as
+  they're changed and drawn at once wherever the theme is in use:
+
+  | Option | Values | Which themes |
+  |---|---|---|
+  | Light or dark | Automatic, Light, Dark | all (Mac) |
+  | Accent color | the theme's own or the space's, eight colors, any other | all |
+  | Space's color in the window | None, Normal, More, Most | all; no None where there's none to begin with |
+  | Font | the theme's own, System, Rounded, Serif, Mono | all |
+  | Text size | Small, Normal, Large, Larger | all, and the ones people add |
+  | Row height | Compact, Normal, Roomy | all but Blocks |
+  | Favorites | Small, Normal, Large | the ten that draw them as tiles |
+  | Corners | Square, Less, Normal, More | all but the seven square ones |
+  | Space around the page | 0 to 28 px | the nine whose page can stand apart |
+  | Shadow around the page | None, Normal, Soft, Deep | all but Pixel, Blocks, Gray |
+  | Sidebar position | as in every theme, Left, Right | all |
+  | Sidebar width | px, the same in every theme | all |
+
+  And each theme's own (`app/shared/ui/theme-own-options.ts`):
+
+  | Theme | Its own |
+  |---|---|
+  | Arcadia | Selected tab: White, In the space's color |
+  | Neubrutalism | Pattern: Dots, Grid, None |
+  | Pixel | Palette: Arcade, Handheld, Berry, Ink. Pattern |
+  | Liquid Glass | Panels: Glass, Solid. Colored light behind them |
+  | Material | Color style: Tonal, Vibrant, Expressive, Neutral |
+  | Blocks | Colors: Primary, Secondary, Faded |
+  | Crowd | Each site's color. Thinner rows as tabs add up |
+  | Fluent | Selected tab. Color wash: Off, Normal, Strong |
+  | Adwaita | Header bar. New Tab button. Selected tab |
+  | Carbon | Shade: White and black, Two grays. Selected tab |
+  | shadcn | Base color: Neutral, Stone, Slate, Moss. Selected tab |
+  | One UI | Space's name: Large, Small. Selected tab |
+  | Dots | The dot, any color. Names in dots or plain letters. Space's name |
+  | Metro | Tiles in many colors or the accent. Space's name |
+  | Aqua | Appearance: Blue, Graphite. Pinstripes |
+  | Aero | Light across the glass |
+  | Luna | Color scheme: Blue, Olive, Silver |
+  | Gray | Color scheme: Standard, Rainy Day, Brick, Desert, Spruce, Rose |
+
+  Kept with the theme's own settings (`settings.themes[id]`) as `margin…`, only what isn't the theme's own; a `null` puts
+  one back. A theme people add has its text size here, and what its `theme.json` offers while it's in use.
+- **Pictures** of Margin's own themes are drawn from the themes by `scripts/theme-pictures.ts`
+  (decisions/2026-12-27-theme-store-pictures.md). Redraw them after changing a theme: `node scripts/theme-pictures.ts`.
+  An uploader's picture is never shown. A theme from outside that's here is drawn by Margin as its card comes into view:
+  the theme itself over the same invented library (`drawing.ts`, `drawings.ts`, decisions/2026-12-27-theme-drawings.md).
+  One not here yet says so.
+- **Files**: `entries.ts` the list (no page, no DOM), `page.ts` the page, `options.ts` a theme's options on it, `acts.ts` what's asked of the app, `style.ts`
+  its look, `catalogue.ts` and `pictures.ts` what's known of Margin's own, `facts.ts` what a theme's page says of it, `sample.ts` the
+  invented library and `shots.ts` the pictures there are.
 - **Install** downloads the package and checks its sha256 against the index. The index entries are signed by the
   server (Ed25519; the public key is in Margin, the private key in a Worker secret), so a cache or network in between
   can't swap a theme. Then the usual import check, the preview bar, and storage with source `store`.
-- **Updates**: a newer version in the index is offered in Settings (never applied silently): its row says "Update to
-  x", and the theme's line in Appearance says the new version is in Themes.
-- **Share…** (Appearance, on a theme of the person's own: a copy or linked, never one from the store) asks first, then
+- **Updates**: a newer version in the index is offered on the theme's page ("Update to x"), never applied silently.
+- **Share…** (on the page of a theme of the person's own: a copy or linked, never one from the store) asks first, then
   uploads the theme as it's stored, its author from its theme.json. Its line says whether it waits for review.
 
 ## 5. Generate a theme from a prompt
 
-- **Generate Theme…** in Settings' Themes: a prompt, and a choice:
+- **Generate Theme…** in the theme store: a prompt, and a choice:
   - **Remix**: keep the layout of a built-in theme or an installed one, and Claude writes a new look over it: colours,
     type, shapes, motion, settings. This is the default: about a fifth of the tokens, and far more reliable.
   - **New layout**: Claude writes the whole package.
@@ -208,7 +262,7 @@ Opus for new layouts.
 2. The skill.
 3. The server's skeleton: keys and the proof of work, signed requests, the limits, uploads with their cheap checks,
    reports, the review page, the signed index.
-4. Settings' Themes: try, install, update, report, share (no screenshots yet: Try draws the theme live).
+4. Themes from others: try, install, update, report, share (in Settings' Themes at first, in the theme store's page since 2026-12-27).
 5. Generation: remix first, then new layout. Eval the model before launch.
 6. The MCP server.
 

@@ -151,6 +151,15 @@ fn a_shared_theme_is_the_servers_zip_byte_for_byte() {
     let without = json!({ "id": "x", "manifest": "{\"id\":\"x\",\"name\":\"X\",\"version\":\"1.0.0\"}", "html": "", "css": "", "files": {} });
     assert!(share_zip(&without.to_string()).unwrap_err().contains("author"));
     assert!(share_zip("{}").is_err());
+    let (alone, manifest) = theme_zip(&without.to_string()).unwrap();
+    assert!(alone.starts_with(b"PK\x03\x04"), "saved as a file, it needs no author");
+    assert_eq!(theme_zip(s(&v, &["share", "message"])).unwrap().0, zip, "a file saved is the file shared");
+    assert_eq!(file_name(&manifest), "X.margintheme");
+    for (name, file) in
+        [("../a/b: c", "a-b- c"), ("..", "Theme"), ("", "Theme"), ("Été 2", "Été 2"), (".hid\u{202e}den", "hid-den")]
+    {
+        assert_eq!(file_name(&json!({ "name": name })), format!("{file}.margintheme"), "{name}");
+    }
     assert_eq!(crc32(b"123456789"), 0xcbf4_3926);
 }
 

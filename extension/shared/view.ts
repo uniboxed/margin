@@ -503,11 +503,14 @@ function pickIconHref(links: { rel: string; href: string; sizes?: string; type?:
 const SETTINGS_ICON = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNy41IiBmaWxsPSIjOGU4ZTkzIi8+PHBvbHlnb24gcG9pbnRzPSIxMy4xMCw3LjU4IDEzLjc5LDQuNjEgMTguMjEsNC42MSAxOC45MCw3LjU4IDE5LjkwLDguMDAgMjIuNDksNi4zOCAyNS42Miw5LjUxIDI0LjAwLDEyLjEwIDI0LjQyLDEzLjEwIDI3LjM5LDEzLjc5IDI3LjM5LDE4LjIxIDI0LjQyLDE4LjkwIDI0LjAwLDE5LjkwIDI1LjYyLDIyLjQ5IDIyLjQ5LDI1LjYyIDE5LjkwLDI0LjAwIDE4LjkwLDI0LjQyIDE4LjIxLDI3LjM5IDEzLjc5LDI3LjM5IDEzLjEwLDI0LjQyIDEyLjEwLDI0LjAwIDkuNTEsMjUuNjIgNi4zOCwyMi40OSA4LjAwLDE5LjkwIDcuNTgsMTguOTAgNC42MSwxOC4yMSA0LjYxLDEzLjc5IDcuNTgsMTMuMTAgOC4wMCwxMi4xMCA2LjM4LDkuNTEgOS41MSw2LjM4IDEyLjEwLDguMDAiIGZpbGw9IiNmZmYiLz48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSIzLjQiIGZpbGw9IiM4ZThlOTMiLz48L3N2Zz4=';
 // Its Brief (margin://brief): the sun coming up over lines of text.
 const BRIEF_ICON = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNy41IiBmaWxsPSIjZTI4MDNhIi8+PHBhdGggZD0iTTkuNiAxOC4yYTYuNCA2LjQgMCAwIDEgMTIuOCAwWiIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik02LjQgMjEuOWgxOS4yTTEwIDI1LjRoMTJNMTYgNi40djIuNE04IDkuN2wxLjcgMS43TTI0IDkuN2wtMS43IDEuNyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+';
+// Its theme store (margin://themes): two of Margin's windows, one over the other.
+const THEMES_ICON = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNy41IiBmaWxsPSIjNmE1NmM4Ii8+PHJlY3QgeD0iNi41IiB5PSI3IiB3aWR0aD0iMTIuNSIgaGVpZ2h0PSI5LjUiIHJ4PSIyLjIiIGZpbGw9IiNmZmYiIG9wYWNpdHk9Ii41NSIvPjxyZWN0IHg9IjExLjUiIHk9IjEzIiB3aWR0aD0iMTQiIGhlaWdodD0iMTIiIHJ4PSIyLjQiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMTYuNSAxM3YxMiIgc3Ryb2tlPSIjNmE1NmM4IiBzdHJva2Utd2lkdGg9IjEuNyIvPjwvc3ZnPg==';
 const isSettingsPage = (url: unknown) => typeof url === 'string' && /^margin:\/\/settings\/?$/i.test(url);
 
 function iconFor(state: State, item: { url?: string, favIconUrl?: string, target?: unknown } | null | undefined) {
   if (isSettingsPage(item?.url)) return SETTINGS_ICON;
   if (/^margin:\/\/brief\/?$/i.test(item?.url ?? '')) return BRIEF_ICON;
+  if (/^margin:\/\/themes\/?$/i.test(item?.url ?? '')) return THEMES_ICON;
   const app = appOfItem(item);
   if (app) return appIcon((state as { apps?: InstalledApp[] | null } | null)?.apps, app) ?? '';
   if (/^(https?|data):/.test(item?.favIconUrl ?? '')) return item!.favIconUrl!; // (an icon matched: it's there)

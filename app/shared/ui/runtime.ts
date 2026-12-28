@@ -15,7 +15,8 @@
 // sidebar width being dragged. Each lasts until the state agrees, or a few
 // seconds (the request failed: back to what the state says).
 import { markCopied } from './copied-mark.ts';
-import { spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
+import { newSpaceTheme, spaceDark, spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
+import { chosenOf } from './theme-options.ts';
 import { arcadiaBuilt, PACKAGE_THEMES } from './themes/packages.ts';
 import { knowsGround, themeGround, type ThemeGround } from './theme-grounds.ts';
 import { groundAround, topColors, topTextures, type Ground, type TopGround } from './top-ground.ts';
@@ -32,7 +33,7 @@ import { appearanceOf } from './background-look.ts';
 import { drawsBackground } from '../../../extension/shared/space-background.ts';
 import type { PageBox } from './background.ts';
 import { livePanes, openingsIn } from './live-panes.ts';
-import { checkCssValue, checkIconUrl } from './sanitize.ts';
+import { checkCssValue, checkIconUrl, iconFailed } from './sanitize.ts';
 import { chosenSide, sidebarSide } from './sidebar-side.ts';
 import { buildViewModel, updatePalette, selectPaletteRow, letGoWords, paletteItems, LIBRARY_SECTIONS } from './view-model.ts';
 import { BEHAVIOR_ONLY, checkAction, contextFromState, requestFor } from './actions.ts';
@@ -61,6 +62,7 @@ import { installLibraryPanels } from './behaviors/library-panels.ts';
 import { installActivity } from './behaviors/activity.ts';
 import { installBoosts } from './behaviors/boosts.ts';
 import { easelLink, markdownLink } from './easel-art.ts';
+import { installThemeStore } from './theme-store/page.ts';
 import { installEasels } from './behaviors/easels.ts';
 import { installEnds } from './behaviors/ends.ts';
 import { installDrag } from './behaviors/drag.ts';
@@ -100,7 +102,7 @@ const JUST_SHOWN_MS = 2000;
 // after a choice that shows another tab, or until the page is hidden
 // (content/palette.js newTabCloser).
 const NEW_TAB_HOLD_MS = 1500;
-const SHOWS_ANOTHER_TAB = new Set(['activateTab', 'newTab', 'openPin', 'restoreArchive', 'search', 'openLauncher']);
+const SHOWS_ANOTHER_TAB = new Set(['activateTab', 'newTab', 'openPin', 'restoreArchive', 'search', 'openLauncher', 'openMarginPage']);
 const SWITCH_REQUESTS = new Set(['activateTab', 'openPin', 'openFavorite', 'setSpace']);
 // What a theme's address and its buttons do while a preview's card is up (`vm.address.preview`): its page's.
 const IN_CARD: Record<string, string | undefined> = { 'nav.back': 'preview.back', 'nav.forward': 'preview.forward', 'nav.reload': 'preview.reload', 'nav.reloadOrStop': 'preview.reload', 'tab.copyUrl': 'preview.copyUrl' };
@@ -392,6 +394,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     sidebarDocked: !!(host as { sidebarDocked?: boolean }).sidebarDocked,
     briefPage: !!host.briefAsked || !!ui.briefPage,
     settingsPage: !!host.settingsAsked || !!ui.settingsPage,
+    themesPage: !!host.themesAsked || !!ui.themesPage,
     // Margin.app's own window: Settings is its own tab there (margin://settings), never under the launcher's search.
     appWindow: !!host.appWindow,
     // The theme draws the Settings page's categories (it reads `settingsTab`): one category's fields at a time.
@@ -464,6 +467,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // The system's light or dark: as the host says it (Margin.app, whose web view draws in the shown space's own light or
   // dark, which the page's media query then is), else the page's.
   const systemDark = () => (typeof host.systemDark === 'boolean' ? host.systemDark : media('(prefers-color-scheme: dark)'));
+  // The dark a space with none of its own is drawn in: its theme's, where one was given a light or dark (ui/theme-options.ts;
+  // Margin.app's web view is drawn in it too), else the system's.
+  const darkIn = (id: string | null | undefined): boolean => spaceDark(host.getState() as any, id, (host.platform as any)?.features, systemDark());
   // A background drawn ahead of the state (rt.previewBackground): `until` null while held.
   let backgroundAhead: { spaceId: string, value: SpaceBackground | null, until: number | null } | null = null;
   // Composing a swipe's ground only needs these three values. Building the
@@ -513,7 +519,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const before = background.revision();
     const appearance = background.update({
       spaceId: space?.id ?? '', background: shownBackground,
-      systemDark: systemDark(), moreContrast: media('(prefers-contrast: more)'), reducedMotion: media('(prefers-reduced-motion: reduce)'),
+      systemDark: darkIn(space?.id), moreContrast: media('(prefers-contrast: more)'), reducedMotion: media('(prefers-reduced-motion: reduce)'),
       picture: shownBackground?.image ? host.pictureUrl?.(shownBackground.image.id) ?? null : null,
     });
     // The root marked first, before anything here reads the page's layout: a read resolves the theme's styles, and one
@@ -557,7 +563,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // Only the moving sidebar panes are taken from this disposable copy.
     // Never construct a second Settings form just to take the sidebar.
     const shown = (more: Partial<Ui>) => buildViewModel({ state: state!, platform: host.platform, settings, ui: {
-      ...fullUi(), ...(host.appWindow ? { launcherPage: false, settingsPage: false, settingsOpen: false } : {}),
+      ...fullUi(), ...(host.appWindow ? { launcherPage: false, settingsPage: false, themesPage: false, settingsOpen: false } : {}),
       palette: {}, editing: null, notice: null, prompt: null, gesture: null, library: null, newSpace: null, ...more,
     } });
     let out = shown({});
@@ -594,7 +600,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (!raw) return null;
     const other = spaceThemeId(raw, state?.settings, features);
     if (other === themeInfo.id || !knowsGround(other)) return null;
-    return themeGround(other, typeof raw.color === 'string' ? raw.color : null, dark ? 'dark' : 'light');
+    return themeGround(other, typeof raw.color === 'string' ? raw.color : null, dark ? 'dark' : 'light', chosenOf(state?.settings, other));
   }
   // (Worked out once for the slide, again only if the system's light or dark changes meanwhile.)
   function groundFor(b: NonNullable<typeof blending>, dark: boolean) {
@@ -910,7 +916,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     releaseSlide();
     background.holes([]);
     const shown = backgroundShown(space);
-    const dark = systemDark();
+    const dark = darkIn(at.spaceId);
     const own = drawsBackground(shown);
     const ground = own ? null : groundOf(raw, appearanceOf(shown, dark));
     if (!own && !ground) { background.blend(null, 0); return true; }
@@ -928,7 +934,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const id = vm?.space?.id;
     if (typeof id !== 'string') return false;
     return groundWhole({ spaceId: id, why: 'own' }, (raw, appearance) => knowsGround(themeInfo.id)
-      ? themeGround(themeInfo.id, typeof raw.color === 'string' ? raw.color : null, appearance)
+      ? themeGround(themeInfo.id, typeof raw.color === 'string' ? raw.color : null, appearance, chosenOf(host.getState()?.settings, themeInfo.id))
       : fallback && checkCssValue(fallback) ? { color: fallback, texture: null, lights: null, vars: {} } : null);
   }
   // (Drawn as the page area waits, or not: each render.)
@@ -981,7 +987,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (!space) return blendSpace(null, 0);
     const p = Math.round(Math.min(1, Math.max(0, Number.isFinite(progress) ? progress : 0)) * 1000) / 1000;
     const shown = backgroundShown(space);
-    const dark = systemDark();
+    const dark = darkIn(space.id);
     // (Another theme's ground for a space that draws no background of its own: none, or a light or dark alone (no
     // colour, no picture: Tirth's Material space, 2026-12-09, slid in as nothing changing). In that light or dark.)
     const palette = background.blend({
@@ -1029,7 +1035,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (key !== savedKey) {
       savedKey = key;
       settings = resolveSettings(theme.manifest, own);
-      theme.setSettings?.(own);
+      // (Its type or its sizes changed: whether the spaces' buttons fit is read again.)
+      if (theme.setSettings?.(own)) behaviors.fit?.check();
     }
   }
 
@@ -1072,7 +1079,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       return toolbar.beforeLayout(model);
     }
     const bg = target?.background;
-    const appearance = drawsBackground(bg) ? appearanceOf(bg, systemDark()) : null;
+    const appearance = drawsBackground(bg) ? appearanceOf(bg, darkIn(space.id)) : null;
     toolbar.beforeLayout(model, {
       theme: next, space, appearance, palette: appearance ? background.paletteFor(space.id) : null,
     });
@@ -1148,11 +1155,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // Settings can stay selected across Spaces without another marginPage message. Leave the visible
     // page in place through the swipe and theme change. Never create it in the outgoing theme or
     // cover a returning hosted window, even if the two models otherwise compare equal.
-    settingsSpace = waits && vm.ready && host.appWindow && host.launcher && host.settingsAsked ? pageSpace : null;
+    const kept = waits && vm.ready && host.appWindow && host.launcher;
+    settingsSpace = kept && host.settingsAsked ? pageSpace : null;
     if (pageTheme && !confirmed(pageTheme.id)) clearIncoming();
     if (incoming && (!needsSettings(incoming.theme.id) || settingsSpace !== incoming.spaceId)) clearForm();
     if (view.holdLauncher) showForm();
-    const holdLauncher = !!settingsSpace && !incoming && (view.holdLauncher || !!drawn?.launcher?.settingsPage);
+    // (The theme store the same: a theme chosen in it changes the window round it, and its page never blinks away.)
+    const holdLauncher = !!settingsSpace && !incoming && (view.holdLauncher || !!drawn?.launcher?.settingsPage)
+      || !!kept && !!host.themesAsked && (view.holdLauncher || !!drawn?.launcher?.themes);
     if (vm !== drawn || holdLauncher !== view.holdLauncher) {
       const moving = motion.before(drawn, vm);
       drawn = vm;
@@ -1749,6 +1759,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // Margin's own pages over a browser (the launcher) open their Settings in place; Margin's window opens its Settings
     // tab (the host's openLauncher: HostedSession.swift, a margin://settings item).
     if (name === 'settings.open' && host.launcher && !host.appWindow) return local('settings.toggle', undefined, info);
+    // The theme store, for a space: the one named, the one being edited (what's typed there kept first), else the one shown.
+    if (name === 'themes.open') {
+      if (!host.appWindow) return refuse(name, arg, 'themes.open: no theme store here');
+      const edited = ui.editor?.spaceId ?? null;
+      if (edited) behaviors.editor.save();
+      behaviors.themeStore.aim(arg || edited);
+    }
     // Made from what's drawn (a fold or Keep open pressed again before the
     // state agrees asks for the other way, not the same again).
     // (A palette row taken with a modifier held, its ⏎'s or its click's: in a split, behind, in the preview card, Arc's:
@@ -1757,6 +1774,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const row = name === 'palette.run' || name === 'palette.forget' ? items.find((i) => i.id === arg) : null;
     if (way === 'split' && !splitsWithFront()) way = 'plain';
     const request = requestFor(name, arg, { state: viewState(state), ui: { windowId: now.windowId, sidebar: vm?.window.sidebar ?? null, tabId: frontTab() }, platform: host.platform, row, way });
+    // (A new space: the theme chosen for new ones in the theme store, if there is one.)
+    const fresh = request.kind === 'send' && request.type === 'createSpace' ? newSpaceTheme(state?.settings, host.platform?.features) : null;
+    if (fresh && request.kind === 'send') request.payload.theme = fresh;
     // (Into a split: refused with a toast, the palette kept open, where the pane can't fit beside the others: as an add.)
     if (name === 'palette.run' && way === 'split' && request.kind === 'send') {
       const why = request.type === 'addToSplit' ? behaviors.split?.refusesAdd?.(request.payload.tabId) : behaviors.split?.refusesNewPane?.(request.payload.url ?? '');
@@ -2295,6 +2315,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     fit: installFit(rt),
     settings: installSettings(rt),
     backgroundPicker: installBackgroundPicker(rt, { materials, feedback }),
+    // Margin's theme store (margin://themes, Margin.app's own window: ui/theme-store/).
+    themeStore: installThemeStore(rt),
   });
   const list = Object.values(behaviors);
 
@@ -2315,6 +2337,15 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   rt.listen(win, 'blur', () => hold({ metaKey: false, altKey: false }));
 
   // Keystrokes in Margin's UI stay away from the page's own shortcuts.
+  // An icon that couldn't be drawn (its image's `error`, which doesn't bubble): its letter in its place, once for all that
+  // fail together.
+  let iconsFailed = false;
+  rt.listen(container, 'error', (e: Event) => {
+    const img = e.target as Element | null;
+    if (img?.localName !== 'img' || !iconFailed(img.getAttribute('src')) || iconsFailed) return;
+    iconsFailed = true;
+    rt.later(() => { iconsFailed = false; render(); }, 0);
+  }, true);
   const stopKeys = (e: Event) => { if (view.owns(e.target)) e.stopPropagation(); };
   for (const type of ['keydown', 'keyup', 'keypress']) rt.listen(container, type, stopKeys);
 
@@ -2457,17 +2488,17 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (!knowsGround(themeInfo.id)) around = groundAround(view.pageEl) ?? around;
       // (Landed on a space of another theme: that theme's ground, held till it's drawn, as the window shows it.)
       const coming = blending && (blending.id !== space?.id || background.groundSliding()) ? blending : null;
-      const dark = systemDark(), size = { w: win.innerWidth, h: win.innerHeight, above, below: under };
-      const key = JSON.stringify([background.revision(), space?.id, space?.color, appearanceOf(backgroundShown(space ?? undefined), dark), themeInfo.id, dark, size, coming?.id, coming ? blendedTo : 0, !!next, knowsGround(themeInfo.id) ? lit && lights : around]);
+      const dark = darkIn(space?.id), darkTo = coming ? darkIn(coming.id) : dark, chosen = chosenOf(host.getState()?.settings, themeInfo.id), size = { w: win.innerWidth, h: win.innerHeight, above, below: under };
+      const key = JSON.stringify([background.revision(), space?.id, space?.color, appearanceOf(backgroundShown(space ?? undefined), dark), themeInfo.id, chosen, dark, darkTo, size, coming?.id, coming ? blendedTo : 0, !!next, knowsGround(themeInfo.id) ? lit && lights : around]);
       if (key === last) return 'same';
       const own = (s: GroundSpace | null): Ground | null => {
-        const ground = s ? themeGround(themeInfo.id, typeof s.color === 'string' ? s.color : null, appearanceOf(backgroundShown(s), dark)) : null;
+        const ground = s ? themeGround(themeInfo.id, typeof s.color === 'string' ? s.color : null, appearanceOf(backgroundShown(s), s === space ? dark : darkTo), chosen) : null;
         return ground ? { ground } : around ? { ground: { color: around, texture: null, lights: null, vars: {} } } : null;
       };
       const from = now ? { look: now, picture: nowPicture } : own(space);
       if (!from) return null;
       const shown = backgroundShown(coming?.space ?? undefined);
-      const other = coming && !drawsBackground(shown) ? groundFor(coming, appearanceOf(shown, dark) === 'dark') : null;
+      const other = coming && !drawsBackground(shown) ? groundFor(coming, appearanceOf(shown, darkTo) === 'dark') : null;
       const to = !coming ? null : next ? { look: next, picture: nextPicture } : drawsBackground(shown) ? null : other ? { ground: other, under: true } : own(coming.space);
       return {
         ...topColors(from, to, blendedTo, { ...size, lights }), textures: topTextures(doc, from, to, blendedTo),
@@ -2500,6 +2531,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     pickerParts: () => behaviors.backgroundPicker?.parts() ?? null,
     /** How many of the picker's ticks played a haptic or a click (for the tests). */
     pickerTicks: () => feedback.played,
+    /** The theme store's own tree, for the tests (closed to the page); null while it isn't shown. */
+    themeStoreParts: (): ShadowRoot | null => behaviors.themeStore.parts(),
+    themeTryParts: (): ShadowRoot | null => behaviors.themeStore.tryParts(),
+    /** The space the theme store is for: a theme added is used there (host/overlay.ts). */
+    themeStoreSpace: (): string | null => behaviors.themeStore.space(),
     /** The new-tab launcher's field focused, by the host's word (its overlay shown over a new window: behaviors/palette.js). */
     focusLauncher: () => !!behaviors.palette?.focusLauncher(),
     /** The spaces beside the one shown made ahead, once nothing goes on (one's theme read since). */

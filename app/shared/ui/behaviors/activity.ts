@@ -76,7 +76,7 @@ export function installActivity(rt: Rt) {
     const shadow = panelRoot(host, rt);
     const dialog = el('dialog');
     dialog.setAttribute('aria-label', 'Media and downloads');
-    panelTheme(dialog, rt.themeInfo.id);
+    panelTheme(dialog, rt.themeInfo.id, rt.state?.settings);
     dialog.style.setProperty('--tint', rt.vm?.space.color || '#bcc2fc');
     const appearance = rt.view.rootElement()?.getAttribute('m-appearance');
     if (appearance === 'light' || appearance === 'dark') dialog.style.colorScheme = appearance;

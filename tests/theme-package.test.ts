@@ -33,7 +33,7 @@ test('a built-in theme\'s package: its three texts and the files theme.json name
   const neo = await readThemePackage('neubrutalism');
   assert.equal(neo.id, 'neubrutalism');
   assert.ok(neo.html.includes('<m-page'));
-  assert.deepEqual(Object.keys(neo.files).sort(), ['fonts/archivo-black-latin-ext.woff2', 'fonts/archivo-black-latin.woff2', 'fonts/space-grotesk-latin-ext.woff2', 'fonts/space-grotesk-latin.woff2']);
+  assert.deepEqual(Object.keys(neo.files).sort(), ['fonts/archivo-black-latin-ext.woff2', 'fonts/archivo-black-latin.woff2', 'fonts/archivo-latin-ext.woff2', 'fonts/archivo-latin.woff2']);
   assert.ok(Object.values(neo.files).every((b) => /^[A-Za-z0-9+/]+=*$/.test(b)));
   const arcadia = await readThemePackage('arcadia');
   assert.deepEqual(arcadia.files, {}, 'Arcadia bundles nothing');

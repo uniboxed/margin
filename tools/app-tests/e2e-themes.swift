@@ -1,7 +1,9 @@
 // Load Unpacked end to end (docs/THEME-STORE.md §1), the shell joined as Margin.app runs it: Margin's window and its page,
 // the core's `theme` route (core/session/ui.rs), ShellThemes.swift's picker (the harness's `pick`), the page's preview and
 // check (app/shared/host/overlay.ts), the core's links (data::themes) and the folder followed (FSEvents).
-//   - Load Unpacked: the folder picked, previewed under Margin's bar, Use Theme: stored, linked, followed, chosen.
+//   - Load Unpacked: the folder picked, previewed under Margin's bar, Use Theme: stored, linked, followed, chosen for
+//     the space in front (each has a theme of its own; Margin's own settings as they were).
+//   - The theme store draws it from the package kept, under the page's own rules (Content-Security-Policy).
 //   - A save in the folder: read again, checked by the page, stored again, drawn again.
 //   - A save that fails (another id in theme.json, no Settings part): not stored, why said, the last good one drawn.
 //   - A save asked for a theme that isn't linked, or a link with no folder picked: refused.
@@ -71,18 +73,29 @@ func themesScenario() async {
   let previewed = await waitJS(c.webView, "return marginApp.preview().shown === true")
   var said = await linkStatus()
   check("Load Unpacked: the folder picked and read, previewed under Margin's bar (nothing stored yet)", previewed && version() == nil && store.links().isEmpty, said)
-  check("…on Load Unpacked's own line in Settings", said.contains("Previewing"), said)
+  check("…on Load Unpacked's own line in the theme store", said.contains("Previewing"), said)
   _ = await js(c.webView, "marginApp.previewPress('use'); return true")
   let linked = await until(5, { store.links().first?.id == "my-theme" && shell.userThemes.watches["my-theme"] != nil })
   check("Use Theme: stored, linked to the folder Margin picked (never a path from the page), its folder followed",
         linked && version() == "1.0.0" && store.links().first?.path == folder.standardizedFileURL.path, "\(store.links()) \(String(describing: version()))")
-  let chosen = await until(5, { shell.hostedSettings?.chosenTheme == "my-theme" })
-  let drawn = await waitJS(c.webView, "return !!document.querySelector('.pixel')")
-  check("…chosen in Margin's own settings and drawn", chosen && drawn, "\(String(describing: shell.hostedSettings?.chosenTheme))")
+  let drawn = await waitJS(c.webView, "return marginApp.stats().themeDrawn === 'my-theme' && !!document.querySelector('.pixel')")
+  check("…chosen for the space in front and drawn, Margin's own settings' as it was", drawn && shell.hostedSettings?.chosenTheme != "my-theme", "\(String(describing: shell.hostedSettings?.chosenTheme))")
   let loaded = await waitJS(c.webView, "return /Loaded/.test(marginApp.linkStatus()?.text ?? '')")
   said = await linkStatus()
   check("…its line says it's followed", loaded, said)
-  check("…listed for Settings as linked", store.list().first?["linked"] as? Bool == true, "\(store.list())")
+  check("…listed for the page as linked", store.list().first?["linked"] as? Bool == true, "\(store.list())")
+
+  // ---- the theme store's own drawing of it: the theme itself, in a frame, under the app's page rules (no frame loads) ----
+  _ = await js(c.webView, "marginApp.receive(JSON.stringify({ type: 'marginPage', page: 'themes' })); return true")
+  let inStore = "const store = marginApp.storeParts(), card = store?.querySelector('.card[data-id=\"my-theme\"]'); card?.scrollIntoView(); const page = card?.querySelector('.front iframe')?.contentDocument;"
+  let pictured = await waitJS(c.webView, inStore + "return !!page?.querySelector('.pixel') && page.querySelectorAll('.tab .title').length > 1 && page.defaultView.innerWidth === 768")
+  let picture = await js(c.webView, inStore + "return JSON.stringify([!!store, card?.textContent ?? null, page?.body?.innerHTML?.length ?? null, page?.defaultView?.innerWidth ?? null])") as? String ?? ""
+  check("the theme store draws it itself, from the package the app keeps", pictured, picture)
+  let ownTabs = await js(c.webView, inStore + "return page?.querySelector('.tab .title')?.textContent.trim() ?? ''") as? String ?? ""
+  check("…over the invented library, never the person's", ownTabs == "This week", ownTabs)
+  _ = await js(c.webView, inStore + "window.e2eDrawing = page?.defaultView; marginApp.receive(JSON.stringify({ type: 'marginPage', page: null })); return true")
+  let givenBack = await waitJS(c.webView, "return window.e2eDrawing?.closed === true && marginApp.storeParts() === null")
+  check("…given back as the store closes", givenBack)
 
   // ---- a save in the folder: read again, checked by the page, stored again, drawn again ----
   write("theme.json", manifest(id: "my-theme", version: "1.0.1"))
@@ -132,10 +145,40 @@ func themesScenario() async {
   let imported = await waitJS(c.webView, "return marginApp.preview().shown === true")
   _ = await js(c.webView, "marginApp.previewPress('use'); return true")
   let importStored = await until(5, { version() == "2.0.0" })
+  let entryAt = store.list().first?["savedAt"] as? Double
   check("Import through the same route: previewed, stored, not linked", imported && importStored && store.links().isEmpty, "\(String(describing: version()))")
+
+  // ---- Save a Copy: the stored theme as a file where the person says, which Import reads back ----
+  let line = { await js(c.webView, "return JSON.stringify(marginApp.storeStatus('themeExport:my-theme'))") as? String ?? "" }
+  var offered = ""
+  let copy = root.appendingPathComponent("copy.margintheme")
+  shell.userThemes.place = { offered = $0; return copy }
+  shell.themeAsked("theme.export", ["id": "my-theme"], window: c.id)
+  let copied = await waitJS(c.webView, "return /^Saved/.test(marginApp.storeStatus('themeExport:my-theme')?.text ?? '')")
+  said = await line()
+  check("Save a Copy: the file where it was said, its theme's name offered, its line saying so", copied && fm.fileExists(atPath: copy.path) && offered.hasSuffix(".margintheme") && offered.count > 12, "\(offered) \(said)")
+  check("…read back as a theme file", ThemeFileReader.read(copy, chosen: true).kind == "zip")
+  shell.userThemes.pick = { copy }
+  shell.themeAsked("theme.import", [:], window: c.id)
+  let again = await waitJS(c.webView, "return marginApp.preview().shown === true")
+  _ = await js(c.webView, "marginApp.previewPress('use'); return true")
+  let same = await until(5, { store.list().first?["savedAt"] as? Double != entryAt })
+  check("…and imported again as it was", again && same && version() == "2.0.0", "\(store.list())")
+  let answered = await waitJS(c.webView, "return marginApp.saving() === null && marginApp.stats().themeDrawn === 'my-theme'")
+  let kept = await js(c.webView, "return JSON.stringify(marginApp.importStatus?.() ?? null)") as? String ?? ""
+  check("…its page answered at once, though the space had that very theme", answered && !kept.contains("didn’t switch"), kept)
+  shell.userThemes.place = { _ in nil }
+  shell.themeAsked("theme.export", ["id": "my-theme"], window: c.id)
+  let closed = await waitJS(c.webView, "return marginApp.storeStatus('themeExport:my-theme')?.text === ''")
+  check("…the panel closed: nothing saved, nothing said", closed)
+  shell.userThemes.place = { _ in URL(fileURLWithPath: "/nowhere/at/all.margintheme") }
+  shell.themeAsked("theme.export", ["id": "my-theme"], window: c.id)
+  let failed = await waitJS(c.webView, "return marginApp.storeStatus('themeExport:my-theme')?.error === true")
+  said = await line()
+  check("…a place that can't be written: said", failed && said.contains("couldn’t save the file there"), said)
 
   // ---- Remove: gone, its link too, Margin's settings back to Arcadia ----
   shell.themeAsked("theme.remove", ["id": "my-theme"], window: c.id)
-  let back = await until(5, { shell.hostedSettings?.chosenTheme == "arcadia" })
-  check("Remove: gone from the store, Margin's settings back to Arcadia", version() == nil && back, "\(String(describing: shell.hostedSettings?.chosenTheme))")
+  let back = await waitJS(c.webView, "return marginApp.stats().themeDrawn === 'arcadia'")
+  check("Remove: gone, the space that had it back to Arcadia", version() == nil && back && shell.hostedSettings?.chosenTheme != "my-theme", "\(String(describing: shell.hostedSettings?.chosenTheme))")
 }

@@ -2,7 +2,7 @@
    NeuNight.dc.html). Light: a dotted ground in a pale tint of the space's colour, ink lines 1.5 px thick, hard 2 px
    shadows under white keys and cards, the page a white-edged card with a 4 px ink shadow. Dark: the same shapes on a
    near-black dotted ground, graphite keys with black shadows, the space's colour as the accent (its name, the tab
-   shown, the page card's shadow). Quiet 13 px Space Grotesk; Archivo Black only for small labels. Every move eases out
+   shown, the page card's shadow). Quiet 13 px Archivo; Archivo Black only for small labels. Every move eases out
    in 140–200 ms on transform, shadow and colour. */
 
 .nb {
@@ -15,6 +15,9 @@
   --ground: var(--tint);
   --dots: rgba(29, 27, 22, .13);
 
+  /* A row, and a favorite’s tile (the theme store’s options make them smaller or bigger: ui/theme-options). */
+  --row-h: 30px;
+  --tile-h: 36px;
   --gutter: 10px;
   --frame: var(--gutter); /* the gutter around the page card (0 with "keep the frame" off) */
   /* Above the card: as much as shows past its offset shadow at its right and bottom (the frame less the shadow's 4 px:
@@ -33,7 +36,7 @@
   display: flex;
   gap: var(--gutter);
   overflow: hidden;
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Archivo', system-ui, sans-serif;
   font-size: 13px;
   color: var(--fg);
   isolation: isolate;
@@ -282,7 +285,7 @@
 .folders { display: flex; flex-direction: column; gap: 2px; }
 /* A folder: a plain row (chevron, name, count), no card; its tabs under it, a step in. */
 .folder { flex-shrink: 0; display: flex; flex-direction: column; gap: 2px; }
-.folder-head { width: 100%; justify-content: flex-start; gap: 10px; height: 30px; padding: 0 9px; border: 1.5px solid transparent; border-radius: 9px; font-size: 13px; font-weight: 700; color: var(--fg); }
+.folder-head { width: 100%; justify-content: flex-start; gap: 10px; height: var(--row-h); padding: 0 9px; border: 1.5px solid transparent; border-radius: 9px; font-size: 13px; font-weight: 700; color: var(--fg); }
 .chev { width: 13px; height: 13px; stroke-width: 2.6; transform: rotate(-90deg); transition: transform .2s var(--ease); }
 .folder.open > .folder-head .chev, .folder-head.nested.open .chev { transform: none; }
 .folder-name { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -291,7 +294,7 @@
 
 /* A tab: a 30 px row on the ground; under the pointer a soft wash; the one shown a card (white, or the space's colour
    in dark), its line and its 2 px shadow, lifted by a pixel. */
-.tab { flex-shrink: 0; width: 100%; justify-content: flex-start; gap: 10px; height: 30px; padding: 0 10px; border-radius: 9px; font-size: 13px; font-weight: 500; color: var(--fg); }
+.tab { flex-shrink: 0; width: 100%; justify-content: flex-start; gap: 10px; height: var(--row-h); padding: 0 10px; border-radius: 9px; font-size: 13px; font-weight: 500; color: var(--fg); }
 /* The chosen tab: a card lifted a pixel, its line an inset ring (a rounded border of 1.5 px is drawn a shade apart once
    repainted). Lifted by an offset: a row's transform is Margin's, for its slides. */
 .tab.on { --ring: inset 0 0 0 1.5px var(--rim); position: relative; left: -1px; top: -1px; background-color: var(--sel-bg); color: var(--sel-fg); box-shadow: var(--ring), 2px 2px 0 var(--drop); }
@@ -333,7 +336,7 @@ img.fav.app, .tab.on img.fav.app { width: 20px; height: 20px; margin: -2px; bord
 .dash { flex: 1; border-top: 1.5px dashed color-mix(in srgb, var(--fg) 35%, transparent); }
 .clear { height: 22px; padding: 0 9px; border-radius: 999px; font-size: 11px; font-weight: 600; }
 /* New tab: a row, its + in a small inked box, ⌘T muted at its end; marked as the tab shown while it's on its way. */
-.new-tab { flex-shrink: 0; width: 100%; justify-content: flex-start; gap: 10px; height: 30px; padding: 0 9px; border: 1.5px solid transparent; border-radius: 9px; background: none; box-shadow: none; color: var(--fg); font-size: 13px; font-weight: 600; }
+.new-tab { flex-shrink: 0; width: 100%; justify-content: flex-start; gap: 10px; height: var(--row-h); padding: 0 9px; border: 1.5px solid transparent; border-radius: 9px; background: none; box-shadow: none; color: var(--fg); font-size: 13px; font-weight: 600; }
 .new-tab > .ico { width: 16px; height: 16px; padding: 2px; box-sizing: border-box; border: 1.5px solid var(--rim); border-radius: 5px; background: var(--primary); color: var(--on-primary); stroke-width: 3; }
 .new-tab:hover { transform: none; box-shadow: none; background-color: var(--hover); border-color: transparent; }
 .new-tab:active { transform: scale(.985); }
@@ -435,7 +438,7 @@ m-page-toolbar button svg { stroke-width: 2.1; }
 .nb:is([m-page-state="loading"], [m-starting][m-page-state="empty"]) .page-loader { opacity: 1; visibility: visible; pointer-events: auto; transition: none; }
 /* Margin's start (m-startup: Margin.app's own window while its default browser gets ready): the loader's dotted sheet
    over the whole window, the bar and its running block alone (no app's icon, no words); held up, what's wrong under it. */
-.nb > m-startup { --bar: min(300px, 100% - 56px); background: radial-gradient(var(--dots) 1px, transparent 1.2px) 0 0 / 18px 18px var(--sheet); color: var(--ink); font-family: 'Space Grotesk', system-ui, sans-serif; }
+.nb > m-startup { --bar: min(300px, 100% - 56px); background: radial-gradient(var(--dots) 1px, transparent 1.2px) 0 0 / 18px 18px var(--sheet); color: var(--ink); font-family: 'Archivo', system-ui, sans-serif; }
 .nb > m-startup > [m-startup-spin] { display: none; }
 .nb > m-startup [m-startup-action] { border: 1.5px solid var(--line); border-radius: 9px; background: var(--paper); color: var(--ink); box-shadow: 2px 2px 0 var(--drop); font-weight: 600; transition: transform var(--quick) var(--ease), box-shadow var(--quick) var(--ease); }
 .nb > m-startup [m-startup-action]:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--drop); }
@@ -445,9 +448,9 @@ m-page-toolbar button svg { stroke-width: 2.1; }
 .nb:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .opening-label { white-space: normal; } /* (its words whole: two lines at most, above the bar) */
 /* A web item's picture over it (m-page-picture, Margin's): the page faded into the sheet, the words on a small key. */
 .nb > m-page-picture { background: var(--sheet); }
-.nb > m-page-picture > [m-picture-label] { background: var(--primary); color: var(--on-primary); border: 1.5px solid var(--rim); border-radius: 9px; box-shadow: 2px 2px 0 var(--drop); font: 600 13px/1.3 'Space Grotesk', system-ui, sans-serif; }
+.nb > m-page-picture > [m-picture-label] { background: var(--primary); color: var(--on-primary); border: 1.5px solid var(--rim); border-radius: 9px; box-shadow: 2px 2px 0 var(--drop); font: 600 13px/1.3 'Archivo', system-ui, sans-serif; }
 /* Margin's own Show it here and Open in Margin over the card: a key. */
-.nb m-page-restore > [m-restore-action] { border: 1.5px solid var(--line); border-radius: 9px; background: var(--paper); color: var(--ink); box-shadow: 2px 2px 0 var(--drop); font: 600 13px/1.3 'Space Grotesk', system-ui, sans-serif; }
+.nb m-page-restore > [m-restore-action] { border: 1.5px solid var(--line); border-radius: 9px; background: var(--paper); color: var(--ink); box-shadow: 2px 2px 0 var(--drop); font: 600 13px/1.3 'Archivo', system-ui, sans-serif; }
 .opening { position: relative; justify-self: stretch; display: grid; place-items: center; }
 /* The bar, and the block that runs along it (the slot's own two boxes while starting: it has no part then). */
 .opening-bar, .nb[m-starting][m-page-state="empty"] .page-loader::before, .nb > m-startup::before { content: ""; grid-area: 1 / 1; box-sizing: border-box; width: var(--bar); height: 34px; border: 1.5px solid var(--rim); border-radius: 10px; background: var(--accent); box-shadow: 3px 3px 0 var(--drop); }
@@ -534,7 +537,7 @@ m-page-toolbar button svg { stroke-width: 2.1; }
 .chip.m-drop-into { outline: 1.5px dashed var(--fg); outline-offset: 3px; }
 .today-zone.m-drop-into .today { outline: 1.5px dashed var(--fg); outline-offset: 2px; border-radius: 9px; }
 .folders.m-drop-end { box-shadow: 0 2px 0 var(--fg); }
-.nb.m-drag-tab .folders:empty { min-height: 30px; border: 1.5px dashed var(--fg); border-radius: 9px; }
+.nb.m-drag-tab .folders:empty { min-height: var(--row-h); border: 1.5px dashed var(--fg); border-radius: 9px; }
 
 /* A name edited in place (Margin's m-rename). */
 .m-renaming { outline: 1.5px solid var(--rim); outline-offset: 2px; border-radius: 4px; background: var(--field); color: var(--ink); min-width: 2ch; text-transform: none; letter-spacing: normal; }
@@ -542,7 +545,7 @@ m-page-toolbar button svg { stroke-width: 2.1; }
 /* Edit Theme Color (Margin's <m-picker>, the "background-picker" part): a panel in the theme's lighter language, a
    1.5 px line and a hard shadow; the chosen thing filled and lifted. Margin places the slot and works the field and
    the bar. Each button's rules are under `.picker` (over the reset each button takes here). */
-.picker { width: 332px; max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: none; box-sizing: border-box; padding: 14px; display: flex; flex-direction: column; gap: 11px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink); box-shadow: 4px 4px 0 var(--drop); font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 13px; color-scheme: inherit; }
+.picker { width: 332px; max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: none; box-sizing: border-box; padding: 14px; display: flex; flex-direction: column; gap: 11px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink); box-shadow: 4px 4px 0 var(--drop); font-family: 'Archivo', system-ui, sans-serif; font-size: 13px; color-scheme: inherit; }
 .picker-slot:focus { outline: none; }
 .picker button { all: unset; box-sizing: border-box; cursor: pointer; transition: transform var(--quick) var(--ease), box-shadow var(--quick) var(--ease); }
 .picker svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
@@ -605,7 +608,7 @@ m-page-toolbar button svg { stroke-width: 2.1; }
 .picker button:focus-visible, .picker [m-knob="key"]:focus-visible, .picker m-picker-slider:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 /* Context menus (Margin's <m-menu>, the "menu" part): a panel, 13 px rows, a soft wash under the pointer. */
-.menu { min-width: 200px; max-width: 300px; max-height: calc(100vh - 12px); overflow-y: auto; overscroll-behavior: none; box-sizing: border-box; padding: 5px; display: flex; flex-direction: column; gap: 1px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--panel); box-shadow: 3px 3px 0 var(--drop); font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 13px; color: var(--ink); animation: nb-pop .14s var(--ease); }
+.menu { min-width: 200px; max-width: 300px; max-height: calc(100vh - 12px); overflow-y: auto; overscroll-behavior: none; box-sizing: border-box; padding: 5px; display: flex; flex-direction: column; gap: 1px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--panel); box-shadow: 3px 3px 0 var(--drop); font-family: 'Archivo', system-ui, sans-serif; font-size: 13px; color: var(--ink); animation: nb-pop .14s var(--ease); }
 .menu-item { flex: none; display: block; height: 28px; line-height: 28px; padding: 0 10px; border-radius: 7px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .menu-item:focus { background: var(--panel-hover); outline: none; }
 .menu-item.danger { color: var(--danger); }
@@ -626,10 +629,8 @@ m-page-toolbar button svg { stroke-width: 2.1; }
 .swatch { --swatch: var(--paper); width: 24px; height: 24px; border: 1.5px solid var(--rim); border-radius: 50%; background: var(--swatch); }
 .swatch:hover { transform: translate(-1px, -1px); box-shadow: 2px 2px 0 var(--drop); }
 .swatch.on { transform: translate(-1px, -1px) scale(1.12); box-shadow: 2px 2px 0 var(--drop); }
-.theme-choices { display: flex; gap: 6px; flex-wrap: wrap; }
-.theme-choice { height: 26px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); font-size: 12px; font-weight: 600; }
+.theme-choice { align-self: flex-start; height: 26px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); font-size: 12px; font-weight: 600; }
 .theme-choice:hover { border-color: var(--line-hover); background: var(--panel-hover); }
-.theme-choice.on { background: var(--primary); color: var(--on-primary); border-color: var(--rim); box-shadow: 2px 2px 0 var(--drop); transform: translate(-1px, -1px); }
 /* Small keys: notices, prompts, the editor, Settings, the preview card. */
 .small { height: 30px; padding: 0 12px; white-space: nowrap; font-size: 12px; font-weight: 600; }
 .small.primary { background: var(--primary); color: var(--on-primary); border-color: var(--rim); }
@@ -679,7 +680,7 @@ m-page-toolbar button svg { stroke-width: 2.1; }
 .palette-row .cmd-chip-dot { flex-shrink: 0; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid #1d1b16; border-radius: 50%; background: var(--capsule, #fff); }
 .palette-row .cmd-chip-folder { flex-shrink: 0; width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linejoin: round; }
 .palette-row .keys { flex-shrink: 0; display: flex; gap: 4px; }
-.palette-row .cap { min-width: 20px; height: 20px; box-sizing: border-box; padding: 0 5px; border: 1.5px solid var(--line); border-radius: 5px; background: var(--paper); color: var(--ink); box-shadow: 1.5px 1.5px 0 var(--drop); font: 600 11px/17px 'Space Grotesk', system-ui, sans-serif; text-align: center; }
+.palette-row .cap { min-width: 20px; height: 20px; box-sizing: border-box; padding: 0 5px; border: 1.5px solid var(--line); border-radius: 5px; background: var(--paper); color: var(--ink); box-shadow: 1.5px 1.5px 0 var(--drop); font: 600 11px/17px 'Archivo', system-ui, sans-serif; text-align: center; }
 .palette-row.disabled > * { opacity: .4; }
 
 /* Notices and prompts (Margin's words). */
@@ -695,7 +696,7 @@ m-page-toolbar button svg { stroke-width: 2.1; }
 /* Margin's bar over a hosted window's own top band (behaviors/chrome.ts; Margin places and sizes it, the theme only draws
    it). In the theme's light or dark: as the preview card's bar (the panel, a line under it, the site muted), its top
    corners the page card's inside its border. */
-.nb m-chrome { color: var(--ink); font: 500 13px/1.3 'Space Grotesk', system-ui, sans-serif; }
+.nb m-chrome { color: var(--ink); font: 500 13px/1.3 'Archivo', system-ui, sans-serif; }
 .nb m-chrome-bar { gap: 8px; padding: 0 12px; border-bottom: 1.5px solid var(--line); border-radius: max(0px, var(--radius) - var(--edge)) max(0px, var(--radius) - var(--edge)) 0 0; background: var(--panel); color: var(--ink); }
 .nb m-chrome-title { font-size: 13px; font-weight: 700; }
 .nb m-chrome-host { padding: 0; font-size: 12px; font-weight: 600; color: var(--ink-2); opacity: 1; }
@@ -797,7 +798,7 @@ m-page-toolbar button svg { stroke-width: 2.1; }
   position: relative;
   display: grid;
   place-items: center;
-  height: 36px;
+  height: var(--tile-h);
   border-radius: 10px;
   text-decoration: none;
 }
@@ -816,7 +817,7 @@ m-page-toolbar button svg { stroke-width: 2.1; }
 /* No favorites yet: a drop target while a tab or pin is dragged, over what follows (nothing moves), none at rest. */
 .favorites-drop { display: none; }
 :is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; margin-bottom: -10px; /* (the column's gap after it, taken back) */ }
-.favorites-drop-zone { position: absolute; left: 0px; right: 0px; top: 2px; height: 36px; box-sizing: border-box; border: 1.5px dashed var(--fg); border-radius: 10px; background: var(--hover); }
+.favorites-drop-zone { position: absolute; left: 0px; right: 0px; top: 2px; height: var(--tile-h); box-sizing: border-box; border: 1.5px dashed var(--fg); border-radius: 10px; background: var(--hover); }
 .favorites-drop.m-drop-into .favorites-drop-zone { background: var(--primary); border-color: var(--rim); }
 
 /* Nested folders: a sub-folder's row sits with its parent's pins; each level deeper, 14 px in. */
@@ -859,7 +860,7 @@ m-page-toolbar button svg { stroke-width: 2.1; }
   align-items: center;
   justify-content: flex-start;
   gap: 7px;
-  height: 26px;
+  height: calc(var(--row-h) - 4px);
   padding: 0 7px;
   border-radius: 7px;
   color: var(--fg);

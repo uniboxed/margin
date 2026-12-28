@@ -1,7 +1,7 @@
-// A theme per space (2026-11-20, Tirth): every built-in theme's space editor offers the themes (the space's own
-// chosen, a click picks one, Save sends it), and a space's menu offers them too (one run sends setSpaceTheme). Real
-// engines (WebKit, Chromium), real mouse clicks on the theme's own buttons; nothing of the theme removed by the
-// sanitizer (loadBuiltin's ok).
+// A theme per space (2026-11-20, Tirth): every built-in theme's space editor says the space's theme on one button, and a
+// space's menu has Change Theme…; both open the theme store for that space (docs/THEME-STORE.md; the store itself:
+// theme-store.test.ts), what was typed in the editor saved first. Real engines (WebKit, Chromium), real mouse clicks on
+// the theme's own button; nothing of the theme removed by the sanitizer (loadBuiltin's ok).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
@@ -9,16 +9,13 @@ import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, NEO, PIXEL, GLASS, MATERIAL } from './package.ts';
 import type { Harness } from './harness.ts';
 import { themeGround } from '../../app/shared/ui/theme-grounds.ts';
-import { PACKAGE_THEMES, PACKAGE_THEME_NAMES } from '../../app/shared/ui/themes/packages.ts';
 declare const T: Harness;
 const script = harnessScript();
 const themes = [['arcadia', ARCADIA], ['neubrutalism', NEO], ['pixel', PIXEL], ['liquid-glass', GLASS], ['material', MATERIAL]] as const;
-const NAMES = PACKAGE_THEMES.map((id) => PACKAGE_THEME_NAMES[id as keyof typeof PACKAGE_THEME_NAMES]);
-const CHECKED = (chosen: string) => PACKAGE_THEMES.map((id) => String(id === chosen));
 
 for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
   for (const [id, dir] of themesInScope(themes)) {
-    test(`a theme per space: ${id}'s editor and a space's menu offer the themes, ${engineName}`, { skip: absent(engine) }, async () => {
+    test(`a theme per space: ${id}'s editor and a space's menu open the theme store for it, ${engineName}`, { skip: absent(engine) }, async () => {
       const browser = await engine.launch({ headless: true });
       try {
         const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -29,43 +26,40 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
         await page.addScriptTag({ content: script });
         assert.equal((await page.evaluate(([pkg, name]) => T.loadBuiltin(pkg, name), [themeForPage(dir), id] as const)).ok, true);
         // (Margin.app's window: each space's theme drawn, `spaceThemes`.)
-        await page.evaluate(() => T.mountRuntime({ staysOnScreen: true, platform: { browser: 'safari', os: 'mac', features: { spaceThemes: true } } } as any));
+        await page.evaluate(() => T.mountRuntime({ container: 'document', width: 1440, height: 900, appWindow: true, platform: { browser: 'safari', os: 'mac', features: { spaceThemes: true } } } as any));
         await page.evaluate(() => T.rtSettings({ sidebarPinnedOpen: true }));
+        const sent = (type: string) => page.evaluate((t) => T.rtSent().filter(([k]) => k === t).map(([, payload]) => payload), type);
+        const forSpace = () => page.evaluate(() => (window as any).__rt.runtime.themeStoreSpace());
 
-        // The editor: every theme, the space's own (none: the profile's, Arcadia) chosen.
+        // The editor: the theme the space is drawn with (none of its own: the profile's, Arcadia), on one button.
         await page.evaluate(() => T.rtDispatch('space.edit', 'work'));
-        assert.deepEqual(await page.evaluate(() => T.rtText('.theme-choice')), NAMES);
-        assert.deepEqual(await page.evaluate((all) => all.map((_, n) => T.rtAttr('.theme-choice', 'aria-checked', n)), NAMES), CHECKED('arcadia'));
-        assert.equal(await page.evaluate(() => T.rtAttr('.theme-choices', 'aria-label')), 'Space theme');
-        // Laid out inside the editor (wrapping, never past its edge).
-        const box = (await page.evaluate(() => T.rtRect('.theme-choices')))!;
-        const last = (await page.evaluate((n) => T.rtRect('.theme-choice', n), NAMES.length - 1))!;
-        assert.ok(box.width > 0 && last.right <= box.right + 1 && last.left >= box.left - 1, `the row fits: ${JSON.stringify({ box, last })}`);
-        // A real click on Pixel: picked; Save sends it with the rest.
-        const pixel = (await page.evaluate(() => T.rtRect('.theme-choice', 2)))!;
-        await page.mouse.click(pixel.x, pixel.y); // (its middle)
-        assert.deepEqual(await page.evaluate((all) => all.map((_, n) => T.rtAttr('.theme-choice', 'aria-checked', n)), NAMES), CHECKED('pixel'));
-        await page.evaluate(() => T.rtDispatch('editor.save'));
-        const saved = (await page.evaluate(() => T.rtSent().filter(([k]) => k === 'renameSpace').at(-1)))!;
-        assert.equal(saved[1].spaceId, 'work');
-        assert.equal(saved[1].theme, 'pixel', JSON.stringify(saved));
+        assert.deepEqual(await page.evaluate(() => T.rtText('.theme-choice')), ['Theme: Arcadia…']);
+        const button = (await page.evaluate(() => T.rtRect('.theme-choice')))!;
+        assert.ok(button.width > 0 && button.height >= 20 && button.left >= 0 && button.right <= 1440, JSON.stringify(button));
+        // A real click: what's typed there is saved, and the store asked for, for the space edited (not the one shown).
+        await page.evaluate(() => { const name = (window as any).__rt.runtime.view.input('space-name'); name.focus(); name.select(); });
+        await page.keyboard.type('Deep Work');
+        await page.mouse.click(button.x, button.y); // (its middle)
+        assert.deepEqual((await sent('renameSpace')).map((p) => [p.spaceId, p.name]), [['work', 'Deep Work']]);
+        assert.deepEqual((await sent('openMarginPage')).map((p) => p.page), ['themes']);
+        assert.equal(await forSpace(), 'work');
         assert.equal(await page.evaluate(() => T.rtCount('.theme-choice')), 0, 'the editor closed');
 
-        // A space's menu: its Theme items, the one it's drawn with checked; one run asks for it.
-        await page.evaluate(() => T.rtSetUi({ menu: { kind: 'space', id: 'work', x: 40, y: 80 } } as any));
+        // A space's menu: Change Theme…, no list of them.
+        await page.evaluate(() => T.rtSetUi({ menu: { kind: 'space', id: 'personal', x: 40, y: 80 } } as any));
         const labels = (await page.evaluate(() => T.rtVmFull().menu)) ?? [];
-        assert.deepEqual(labels.filter((l: string) => l.startsWith('Theme:')), NAMES.map((n) => `Theme: ${n}${n === 'Arcadia' ? ' ✓' : ''}`), JSON.stringify(labels));
-        // (Its items: Edit Space… i0, Rename Space i1, Remove Icon i2, Edit Theme Color… i3, then the themes from i4:
-        // Pixel is i6.)
-        assert.equal(labels[7], 'Theme: Pixel');
-        await page.evaluate(() => T.rtDispatch('menu.run', 'i6'));
-        assert.deepEqual(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'setSpaceTheme').at(-1)), ['setSpaceTheme', { spaceId: 'work', theme: 'pixel' }]);
+        assert.deepEqual(labels.filter((l: string) => /[Tt]heme/.test(l)), ['Edit Theme Color…', 'Change Theme…'], JSON.stringify(labels));
+        await page.evaluate((n) => T.rtDispatch('menu.run', `i${n}`), labels.filter(Boolean).indexOf('Change Theme…'));
+        assert.equal((await sent('openMarginPage')).length, 2);
+        assert.equal(await forSpace(), 'personal');
         assert.deepEqual(await page.evaluate(() => T.rtRefused()), []);
-        // Where each space's theme isn't drawn (a browser's overlay): no theme row, the editor as before.
+        // Where each space's theme isn't drawn (a browser's overlay): no theme row, the editor as before, no store.
         await page.evaluate(() => T.unmountRuntime());
         await page.evaluate(() => T.mountRuntime({ staysOnScreen: true }));
         await page.evaluate(() => T.rtDispatch('space.edit', 'work'));
-        assert.deepEqual(await page.evaluate(() => [T.rtCount('.theme-choice'), T.rtCount('.theme-choices'), T.rtCount('.swatch') > 0]), [0, 0, true]);
+        assert.deepEqual(await page.evaluate(() => [T.rtCount('.theme-choice'), T.rtCount('.swatch') > 0]), [0, true]);
+        await page.evaluate(() => T.rtDispatch('themes.open'));
+        assert.deepEqual((await page.evaluate(() => T.rtRefused())).map(([name]) => name), ['themes.open']);
         assert.deepEqual(errors, []);
       } finally {
         await browser.close();
@@ -180,7 +174,7 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
       assert.equal((await settings()).page, true, 'the slide in: Settings as ever');
       await page.waitForFunction(() => (window as any).__rt.runtime.vm.space.id === 'studio');
       assert.deepEqual(await settings(), { space: 'studio', page: true, tab: true }, 'the theme drawn is its own');
-      // Its theme changed in place (Settings' Theme of this space): Settings stays while the new one comes.
+      // Its theme changed in place: Settings stays while the new one comes.
       await setThemes({ studio: 'material' });
       assert.deepEqual(await settings(), { space: 'studio', page: true, tab: true }, 'the space the theme is drawn for');
 

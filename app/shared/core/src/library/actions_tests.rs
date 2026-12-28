@@ -260,6 +260,13 @@ fn what_three_breaks_showed() {
     let out = run(&m, "openMarginPage", json!({ "page": "settings", "windowId": 1 }), &["abcd"]);
     assert_eq!(out.result, json!({ "tabId": "t-new" }));
     assert_eq!(out.requests[0]["type"], "activateTab");
+    // The theme store is a page of Margin's own as Settings is: a new item of it, titled Themes. No other page is.
+    let out = run(&m, "openMarginPage", json!({ "page": "themes", "windowId": 1 }), &["abcd"]);
+    assert_eq!(out.requests[0]["type"], "newTab");
+    assert_eq!(out.requests[0]["url"], "margin://themes");
+    assert_eq!(out.changes[0].to_json()["value"]["title"], "Themes");
+    let out = run(&m, "openMarginPage", json!({ "page": "wallpapers", "windowId": 1 }), &["abcd"]);
+    assert_eq!(out.error.as_deref(), Some("no such page"));
 }
 
 #[test]

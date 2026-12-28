@@ -80,7 +80,7 @@ test('the Actions scope: commands only, all of them in the core\'s order with no
   const all = rankPalette(s, '', { ...ctx, site: ACTIONS_SCOPE });
   assert.ok(all.every((r) => r.kind === 'command'));
   assert.deepEqual(ids(all).slice(0, 3), ['cmd:focus-space:work', 'cmd:focus-space:play', 'cmd:move-to-space:work']);
-  assert.equal(all.length, COMMANDS.list.filter((c: { category?: string }) => !c.category).length + 7, 'every Settings category without a list of drawn ones');
+  assert.equal(all.length, COMMANDS.list.filter((c: { category?: string }) => !c.category).length + 6, 'every Settings category without a list of drawn ones');
   const typed = rankPalette(s, 'f', { ...ctx, site: ACTIONS_SCOPE });
   assert.ok(typed.length && typed.every((r) => r.kind === 'command'), 'one letter is enough there');
   assert.equal(rankPalette(s, 'new quick tab', { ...ctx, site: ACTIONS_SCOPE })[0].id, 'cmd:quick-tab');
@@ -99,8 +99,11 @@ test('the page draws what the core says: Favorite Tab by the favorites setting; 
   assert.equal(close(8).disabled, true, 'a switch to another row drawn ahead of the core: the item\'s commands wait');
   assert.equal(close(8).action.disabled, true);
   const rows = (categories: string[] | null) => ids(rankPalette(state(), '', { ...ctx, site: ACTIONS_SCOPE, categories }));
-  assert.ok(!rows(['appearance', 'tabs', 'browsing', 'keyboard']).includes('cmd:settings-themes'), 'no Themes where Settings draws none');
-  assert.ok(rows(['appearance', 'themes']).includes('cmd:settings-themes'));
+  assert.ok(!rows(['appearance', 'tabs']).includes('cmd:settings-apps'), 'none for a category Settings doesn\'t draw');
+  assert.ok(rows(['appearance', 'apps']).includes('cmd:settings-apps'));
+  // (The theme store: a page of Margin's own, whatever Settings draws.)
+  const themes = rankPalette(state(), 'themes', { ...ctx, categories: ['appearance'] }).find((r) => r.id === 'cmd:settings-themes')!;
+  assert.deepEqual([themes.title, (themes.action.run as { name: string }[]).map((r) => r.name)], ['Themes', ['themes.open']]);
   assert.ok(rows(['appearance']).includes('cmd:settings'), 'Settings itself always');
 });
 

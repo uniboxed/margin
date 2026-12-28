@@ -154,7 +154,7 @@ test('theme.json: lists and maps are capped', () => {
 test('the schema is plain data (JSON) with every top-level field described', () => {
   const copy = JSON.parse(JSON.stringify(THEME_SCHEMA));
   assert.deepEqual(copy, THEME_SCHEMA);
-  assert.deepEqual(Object.keys(THEME_SCHEMA.properties).sort(), ['author', 'description', 'fonts', 'format', 'id', 'images', 'layout', 'licence', 'modes', 'name', 'settings', 'systemMaterials', 'version']);
+  assert.deepEqual(Object.keys(THEME_SCHEMA.properties).sort(), ['author', 'description', 'fonts', 'format', 'id', 'images', 'layout', 'licence', 'modes', 'name', 'settings', 'systemMaterials', 'tagline', 'version']);
   assert.deepEqual(THEME_SCHEMA.required, ['id', 'name', 'version']);
 });
 
@@ -246,7 +246,7 @@ test('a built-in theme is read from its files: theme.json first, then only what 
   const fetchFile = async (path: string) => { read.push(path); return new Response(await readFile(new URL(path, `file://${NEO}`))); };
   const msg = await readThemePackage('neubrutalism', { fetchFile });
   assert.deepEqual(read.slice(0, 3), ['theme.json', 'theme.html', 'theme.css']);
-  assert.deepEqual(read.slice(3).sort(), ['fonts/archivo-black-latin-ext.woff2', 'fonts/archivo-black-latin.woff2', 'fonts/space-grotesk-latin-ext.woff2', 'fonts/space-grotesk-latin.woff2']);
+  assert.deepEqual(read.slice(3).sort(), ['fonts/archivo-black-latin-ext.woff2', 'fonts/archivo-black-latin.woff2', 'fonts/archivo-latin-ext.woff2', 'fonts/archivo-latin.woff2']);
   assert.equal(msg.id, 'neubrutalism');
   assert.equal(typeof msg.manifest, 'string');
   const pkg: ThemePackage = { ...msg, files: Object.fromEntries(Object.entries(msg.files).map(([p, b64]) => [p, new Uint8Array(Buffer.from(b64, 'base64'))])) };

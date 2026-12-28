@@ -105,3 +105,7 @@ Things to revisit. Remove an item once it's done.
   background to a split in another theme, the line between the panes has its colour at once, not with the slide; to a split, a 1 px line at that
   gap's left edge stays 0.2 s after the landing; a swipe to a space with Settings in front, turned back within half a second, shows Settings
   once more for a frame.
+- **A theme from somebody else drawn in the store** (decisions/2026-12-27-theme-drawings.md): Margin for Windows has no store of them yet
+  (its host would answer `theme.package`), and in its engine a theme that only asks `prefers-color-scheme` would be drawn in the system's.
+- **Two theme tests hold Arcadia's sizes for every look** (`folder-card`, `peek-card`, seen 2026-12-27): run for Luna alone (`MARGIN_TEST_THEMES=luna`)
+  they fail on the card's place and its square corners, as CI would after a change to Luna.

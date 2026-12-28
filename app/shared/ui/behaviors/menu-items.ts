@@ -11,7 +11,7 @@ import type { Selection } from './tab-selection.ts';
 import { commandKeys } from '../command-view.ts';
 import { FAVORITES_CAP, MAX_FOLDER_DEPTH, favoriteScopeOf, folderDepth } from '../../../../extension/shared/pinned-rules.ts';
 import { normalizeUrl } from '../../../../extension/shared/view.ts';
-import { themeChoices, spaceThemeId, spaceThemesOn } from '../space-theme.ts';
+import { themeChoices, spaceThemesOn } from '../space-theme.ts';
 import { appKeysFor, formatAppKey } from '../../../../extension/shared/app-keys.ts';
 import { smartState } from '../brief-settings.ts';
 import { DEFAULT_BROWSER } from '../platform.ts';
@@ -36,7 +36,7 @@ export type MenuTarget = { kind: 'tab' | 'pin' | 'favorite' | 'folder' | 'folder
  * as the sidebar shows it (ui/view-model.ts `space`: its `pinned` area, the
  * folders and pins in the order shown). None: no menu (its subject is gone).
  * */
-// (`features`: the host's (Margin.app's imported themes: a space's menu offers them too). Every caller gives the same,
+// (`features`: the host's (Margin.app's imported themes: a space may have one). Every caller gives the same,
 // so the items and their ids are the same where they're drawn and where one is run.)
 export function menuItems(target: MenuTarget | null | undefined, { state, space, favorites = null, features = null }: { state: (Omit<Partial<State>, 'settings'> & { settings?: Partial<State['settings']> } & Record<string, any>) | null, space: SpaceView | null | undefined, favorites?: { items: FavoriteRow[] } | null, features?: Record<string, any> | null }): MenuItem[] {
   if (!target || !state) return [];
@@ -272,13 +272,8 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       }
       // Its background (M2.9: ui/behaviors/background-picker.ts), as Arc names it.
       item('Edit Theme Color…', 'space.editBackground', sp.id);
-      // Its theme (ui/space-theme.ts), the one it's drawn with checked: where each space's is drawn.
-      if (spaceThemesOn(features)) {
-        separator();
-        const choices = themeChoices(features);
-        const drawn = spaceThemeId(sp, state.settings, features, choices);
-        for (const c of choices) item(`Theme: ${c.name}${c.id === drawn ? ' ✓' : ''}`, 'space.setTheme', { space: sp.id, theme: c.id });
-      }
+      // Its theme, chosen in the theme store (ui/theme-store/): where each space's is drawn.
+      if (spaceThemesOn(features)) item('Change Theme…', 'themes.open', sp.id);
       separator();
       item('New Space', 'space.new');
       // The last space can't be deleted (the editor's rule); a second press confirms.
@@ -365,8 +360,6 @@ function grouped(list: MenuItem[], target: MenuTarget): MenuItem[] {
       group = 'folders'; title = 'Move to Folder';
     } else if (action === 'tab.moveToSpace') {
       group = 'spaces'; title = 'Move to Space';
-    } else if (action === 'space.setTheme') {
-      group = 'themes'; title = 'Theme';
     } else if (action.startsWith('split.') && action !== 'split.add') {
       group = 'split'; title = 'Split View';
     } else if (['tab.markdown', 'tab.easel', 'tab.duplicate', 'tab.unload', 'tab.mute'].includes(action)
@@ -381,8 +374,7 @@ function grouped(list: MenuItem[], target: MenuTarget): MenuItem[] {
       groups.set(group, []);
       section(title, group);
     }
-    const label = group === 'themes' ? row.label.replace(/^Theme: /, '')
-      : group === 'spaces' || group === 'folders' ? row.label.replace(/^(Pin|Move) to /, '') : row.label;
+    const label = group === 'spaces' || group === 'folders' ? row.label.replace(/^(Pin|Move) to /, '') : row.label;
     groups.get(group)!.push({ ...row, label, hint: label });
   }
   // Keep Preview alongside Copy URL. Secondary actions sit beside destinations.

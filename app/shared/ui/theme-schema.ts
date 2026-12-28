@@ -90,6 +90,8 @@ export const THEME_SCHEMA = Object.freeze({
     name: { type: 'string', pattern: text(1, 60) },
     version: { type: 'string', pattern: '^\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}$' },
     author: { type: 'string', pattern: text(1, 80) },
+    // One short line under its name in the theme store; the description is the rest.
+    tagline: { type: 'string', pattern: text(1, 60) },
     description: { type: 'string', pattern: text(0, 280) },
     licence: { type: 'string', pattern: text(1, 200) },
     // The modes it styles; one it leaves out gets the runtime's defaults.

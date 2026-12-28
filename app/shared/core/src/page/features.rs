@@ -60,6 +60,8 @@ features! {
     EaselFiles = "easelFiles",
     /// A preview's card with no bar of Margin's over its page: its window's own title bar is drawn over in the page's colour.
     BareCards = "bareCards",
+    /// A theme drawn light or dark whatever the system is (the theme store's option; library/object.rs `space_appearance`).
+    ThemeScheme = "themeScheme",
 }
 
 /// The features' names as the hello has them: a JSON list.

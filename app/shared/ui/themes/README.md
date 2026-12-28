@@ -30,8 +30,9 @@ my-theme/
 ```json
 {
   "format": 2, "id": "my-theme", "name": "My theme", "version": "1.0.0", "author": "Me",
+  "tagline": "Paper, ink and one red line", "description": "Rows like a ruled page, the one in front underlined in red.",
   "modes": ["fullscreen", "windowed", "inpage"],
-  "fonts": [{ "family": "Space Grotesk", "file": "fonts/space-grotesk.woff2", "weight": "300 700" }],
+  "fonts": [{ "family": "Archivo", "file": "fonts/archivo.woff2", "weight": "300 700" }],
   "images": ["images/grain.png"],
   "settings": { "sidebarWidth": { "type": "number", "default": 260, "min": 160, "max": 500, "step": 10, "label": "Sidebar width" } },
   "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 160, "sidebarMax": 500, "sidebarDefault": 260 },
@@ -41,6 +42,8 @@ my-theme/
 
 - A bad `id`, `name`, `version` or `format` refuses the theme; a bad font,
   image or setting, or an unknown field, is removed and reported.
+- `tagline` (up to 60 characters) is the line under its name in the theme store, `description` (up to 280) what its
+  card says on its back. Both, like every word of a theme's own, are drawn as plain text.
 - Fonts are loaded from their bytes (no `@font-face`, no URL); use the
   family name in CSS.
 - Settings (`color`, `length`, `number`, `choice`, `toggle`) become CSS
@@ -94,6 +97,27 @@ looks/parts.html   what they add to Arcadia's template, hidden unless a look sho
   sides, every width, hidden, every button pressable) in both engines. The looped theme tests take a look by its id
   (`MARGIN_TEST_THEMES=luna`, or `looks` for all).
 
+## A built-in's pictures
+
+The theme store shows each built-in theme in pictures of it (`ui/theme-store/pictures/`), drawn from the theme itself over
+one invented library. After a change to a built-in's template, styles, fonts or settings, draw its pictures again:
+`node scripts/theme-pictures.ts --only <id>` (all of them, with no `--only`, takes about ten seconds). It writes the
+pictures and what they were drawn from; `tests/theme-pictures.test.ts` fails while they're older than the theme. A new
+built-in also needs its tagline and description in its `theme.json` and a place in `ui/theme-store/catalogue.ts`.
+
+## A built-in's options
+
+What a person can change on a theme's page in the store (`ui/theme-options.ts`) changes the numbers in the theme's own
+styles, found by the name of what they're for: `--row-h` and `--tile-h` (a look's `--k-row`, `--k-tile`), `--frame-inset`,
+`font`, `border-radius` and the like. So a built-in keeps those in one place each and sizes a row's parts from them
+(`calc((var(--row-h) - 24px) / 2)`). `tests/theme/theme-options.test.ts` draws every option in every theme and fails when
+one does nothing, cuts words off or makes them hard to read. A new built-in says there what doesn't suit it.
+
+What one theme alone has (its color schemes, its pattern, its glass) is in `ui/theme-own-options.ts`. A color scheme is one
+function from color to color, used on every color of the theme's styles, on the ground Margin draws for it
+(`ui/theme-grounds.ts`) and on Margin's own panels in it: so a built-in writes its colors out (`#rrggbb`, `rgb()`), not as
+words. Every built-in has at least one option of its own.
+
 ## Making and importing a theme
 
 1. **Start from a copy** of `neubrutalism/` (it uses every binding,
@@ -113,7 +137,7 @@ looks/parts.html   what they add to Arcadia's template, hidden unless a look sho
 6. **Check it** as Margin will: `npm run theme:check ~/my-theme` (Margin's own
    import check: what's wrong, what it would remove, motion that may not be
    smooth), and before you share it `MARGIN_THEMES=~/my-theme npm run test:security`.
-7. **Work on it live:** in Margin, Settings › Theme › Load Unpacked…, pick the
+7. **Work on it live:** in Margin, Themes (in the command bar) › Load Unpacked…, pick the
    folder, look at the preview and choose Use Theme. Margin then follows the
    folder: each save is checked and drawn at once when it passes. When it
    doesn't, Settings says why on Load Unpacked's line and the last version
@@ -130,7 +154,7 @@ looks/parts.html   what they add to Arcadia's template, hidden unless a look sho
    needs left out; your folder keeps its copy as written), so comments don't
    count against the 256 KB a style sheet may be. A zip you make yourself, or
    a folder imported as it is, is measured as written.
-9. **Import it:** in Margin, Settings › Theme › Import Theme…, pick the
+9. **Import it:** in Margin, Themes (in the command bar) › Import Theme…, pick the
    folder or the `.margintheme` file, look at the preview, and choose Use
    Theme. Importing the same `id` again replaces it. Remove it from the
    same place.
@@ -551,9 +575,8 @@ theme's settings.
 row in the sidebar), drawn in your `launcher` part with `settingsTab` set;
 the new-tab page's `#settings` is the same page. Draw it as macOS's System
 Settings: `settingsTab.title`, its `categories[]` in a sidebar (`id`,
-`label`, `help`, `selected`, and `isAppearance`, `isThemes`, `isTabs`,
-`isBrowsing`, `isKeyboard` for an icon of your own; Themes, the theme store,
-only in Margin.app), each a button with
+`label`, `help`, `selected`, and `isAppearance`, `isTabs`, `isBrowsing`,
+`isKeyboard` for an icon of your own), each a button with
 `m-action="settings.category"` and `m-arg="{{c.id}}"`, and beside them
 `settingsTab.current` (`label`, `help`) over your `<m-settings>`. A theme
 that reads `settingsTab` gets only the chosen category's fields in
@@ -791,9 +814,12 @@ else is ignored and logged.
   `arc`.
 - Edit Theme Color drawn by your theme: `picker.run` (one of `picker`'s items, by its `id`: below).
 - The space editor: `editor.save`, `editor.cancel`, `editor.delete` (asks
-  first), `editor.color` (a swatch), `editor.theme` (one of `editor.themes`'
-  ids: the space's theme, saved with the rest; a space's menu offers the
-  themes too, so a theme without this row still lets a space have its own).
+  first), `editor.color` (a swatch), and `themes.open` with `editor.id`
+  while `editor.hasThemes`: a button saying `editor.themeLabel` that saves
+  what's typed and opens the theme store for the space. (A theme can still
+  list `editor.themes` itself, each `editor.theme` with its id. A space's
+  menu and the command bar open the store too, so a theme without the button
+  still lets a space have its own.)
 - Notices and prompts: `notice.run`, `prompt.run` (one of their buttons),
   `notice.close`, `prompt.close` (a notice that asks something, such as Margin's
   Restart Safari, closed this way is answered "Not now").

@@ -447,7 +447,7 @@ pub fn state_of(entry: &StoreEntry, installed: &[Object]) -> (&'static str, Opti
     (if newer { "update" } else { "installed" }, Some(version))
 }
 
-/// The rows Settings' Themes shows: each entry with its state, newest first.
+/// The rows the theme store's page shows: each entry with its state, newest first.
 pub fn catalog(entries: &[StoreEntry], installed: &[Object]) -> Vec<Value> {
     let mut rows: Vec<&StoreEntry> = entries.iter().collect();
     rows.sort_by(|a, b| b.updated.total_cmp(&a.updated).then_with(|| a.id.cmp(&b.id)));
@@ -456,7 +456,8 @@ pub fn catalog(entries: &[StoreEntry], installed: &[Object]) -> Vec<Value> {
             let (state, have) = state_of(e, installed);
             json!({
                 "id": e.id, "name": e.name, "description": e.description, "version": e.version,
-                "author": e.author, "authorKey": e.author_key, "size": e.size, "state": state, "installedVersion": have,
+                "author": e.author, "authorKey": e.author_key, "size": e.size, "updated": e.updated,
+                "state": state, "installedVersion": have,
             })
         })
         .collect()
@@ -469,11 +470,22 @@ pub fn package_ok(bytes: &[u8], entry: &StoreEntry) -> bool {
 
 // ---- sharing ----
 
-/// A stored theme (`ThemeStore::message`'s JSON: `{ id, manifest, html, css, files: { path: base64 } }`) as the
-/// `.margintheme` it's shared as, and its author's name (its theme.json's `author`): the three texts and its files,
-/// stored (not deflated), sorted, dated 1 January 2026, so the same theme is the same bytes every time. Refused: no
-/// author in its theme.json (the store shows one), a file that isn't base64, more files than a package holds.
+/// A stored theme as the `.margintheme` it's shared as ([`theme_zip`]), and its author's name (its theme.json's
+/// `author`). Refused with none: the store shows one.
 pub fn share_zip(message: &str) -> Result<(Vec<u8>, String), String> {
+    let (zip, m) = theme_zip(message)?;
+    let author = plain(m.get("author"), 1, 80)
+        .map(|a| a.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|a| !a.is_empty() && a.chars().count() <= 40)
+        .ok_or("add your name as its author in its theme.json (at most 40 characters) to share it")?;
+    Ok((zip, author))
+}
+
+/// A stored theme (`ThemeStore::message`'s JSON: `{ id, manifest, html, css, files: { path: base64 } }`) as a
+/// `.margintheme`, shared or saved as a file, and its theme.json: the three texts and its files, stored (not deflated),
+/// sorted, dated 1 January 2026, so the same theme is the same bytes every time. Refused: a file that isn't base64,
+/// more files or bytes than an import takes back.
+pub fn theme_zip(message: &str) -> Result<(Vec<u8>, Value), String> {
     let v: Value = serde_json::from_str(message).map_err(|_| "it isn’t a stored theme".to_string())?;
     let manifest = json::string(v.get("manifest")).ok_or("it isn’t a stored theme")?;
     let html = json::string(v.get("html")).ok_or("it isn’t a stored theme")?;
@@ -483,10 +495,6 @@ pub fn share_zip(message: &str) -> Result<(Vec<u8>, String), String> {
         return Err("it holds more files than a theme may".into());
     }
     let m: Value = serde_json::from_str(manifest).map_err(|_| "its theme.json isn’t JSON".to_string())?;
-    let author = plain(m.get("author"), 1, 80)
-        .map(|a| a.split_whitespace().collect::<Vec<_>>().join(" "))
-        .filter(|a| !a.is_empty() && a.chars().count() <= 40)
-        .ok_or("add your name as its author in its theme.json (at most 40 characters) to share it")?;
     let mut entries: Vec<(String, Vec<u8>)> = vec![
         ("theme.json".into(), manifest.as_bytes().to_vec()),
         ("theme.html".into(), html.as_bytes().to_vec()),
@@ -500,9 +508,21 @@ pub fn share_zip(message: &str) -> Result<(Vec<u8>, String), String> {
     entries.sort_by(|a, b| a.0.cmp(&b.0));
     let zip = zip_stored(&entries);
     if zip.len() as u64 > MAX_ZIP_BYTES {
-        return Err("it’s larger than a shared theme may be".into());
+        return Err("it’s larger than a theme’s file may be".into());
     }
-    Ok((zip, author))
+    Ok((zip, m))
+}
+
+/// The name a theme's file is offered under: its own, without what a file's name can't hold or would hide it.
+pub fn file_name(manifest: &Value) -> String {
+    let name: String = json::string(manifest.get("name"))
+        .unwrap_or("")
+        .chars()
+        .map(|c| if unsafe_char(c) || "/\\:*?\"|".contains(c) { '-' } else { c })
+        .take(60)
+        .collect();
+    let name = name.trim_matches(|c: char| c.is_whitespace() || c == '.' || c == '-');
+    format!("{}.margintheme", if name.is_empty() { "Theme" } else { name })
 }
 
 /// Files as a zip, each stored: UTF-8 names, made on Unix as plain files (0644), dated 1 January 2026.

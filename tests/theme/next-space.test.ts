@@ -151,6 +151,46 @@ const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as c
 
 // What the whole of it rests on: the drawing that came in and the theme drawn under it are the same picture, so it goes
 // unseen. In the page's own light or dark, and in the other (a dark space from a light one: its own sheets, scheme-css.ts).
+/** The second of `spaces` comes in from the first, on a page in light or dark (`page0`), in its `own`: then drawn by the page, the same. */
+async function sameAsDrawn(browser: Browser, spaces: Space[], page0: 'light' | 'dark', own: 'light' | 'dark', settings: object = {}) {
+  // (Three goes at most: those specks come some of the time, painted anew too; a theme drawn otherwise, each time.)
+  let off = 0, most = 0, where = '';
+  for (let go = 0; go < 3 && (!go || off > 12); go++) await shown(browser, { spaces, settings }, async (page) => {
+    await made(page);
+    await page.evaluate(async () => { const w = window as any; w.app.theme = false; await w.swipe(1); w.lift(); });
+    await inFront(page);
+    await plateGone(page);
+    assert.equal((await page.evaluate(() => (window as any).layers().find((l: any) => l.shown))).scheme, own);
+    // (Where a window of the app's stands the page is cut through: nothing there.)
+    const shot = async () => decodePng(await page.screenshot({ animations: 'disabled', caret: 'hide', omitBackground: true }));
+    const apart = (a: ArrayLike<number>, b: ArrayLike<number>) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]), Math.abs(a[3] - b[3]));
+    // (All of it painted anew: headless WebKit leaves specks at a glass panel's corners as what's over or under it changes.)
+    const anew = () => page.evaluate(async () => { const w = window as any, root = document.documentElement; root.style.opacity = '0.99'; await w.frame(); await w.frame(); root.style.opacity = ''; await w.frame(); await w.frame(); });
+    await anew();
+    const ahead = await shot();
+    // (Margin.app's web view takes the space's light or dark as it's switched to.)
+    if (page0 !== own) await page.emulateMedia({ colorScheme: own });
+    await page.evaluate(() => { const w = window as any; w.send('theme', { theme: w.app.themeOf('work') }); });
+    await atRest(page);
+    await anew();
+    const drawn = await shot();
+    // (A gradient's hard stop falls on one side of a row or the other as WebKit paints it anew, Aero's gloss: that
+    // row alone, its colour one from the row above's to the row below's. Anything moved by a pixel has more rows than one apart.)
+    const between = (p: (x: number, y: number) => ArrayLike<number>, x: number, y: number) => [0, 1, 2, 3].every((c) => p(x, y)[c] >= Math.min(p(x, y - 1)[c], p(x, y + 1)[c]) - 6
+      && p(x, y)[c] <= Math.max(p(x, y - 1)[c], p(x, y + 1)[c]) + 6);
+    const stop = (x: number, y: number) => y > 0 && y < 719 && [y - 1, y + 1].every((r) => apart(ahead(x, r), drawn(x, r)) <= 3) && between(ahead, x, y) && between(drawn, x, y);
+    off = most = 0;
+    for (let y = 0; y < 720; y++) {
+      const others: number[] = [];
+      let stops = 0;
+      for (let x = 0; x < 1280; x++) if (apart(ahead(x, y), drawn(x, y)) > 3) { if (stop(x, y)) stops++; else others.push(x); }
+      if (stops > 40) continue; // (such a row, the letters over it too)
+      for (const x of others) { off++; const a = ahead(x, y), b = drawn(x, y); if (apart(a, b) > most) { most = apart(a, b); where = `${x},${y}: ${a} then ${b}`; } }
+    }
+  }, { colorScheme: page0 });
+  assert.ok(off <= 12, `${spaces[0].theme} (${page0}) to ${spaces[1].theme} (${own}): ${off} pixels change as the theme is drawn, the most at ${where}`);
+}
+
 for (const [name, engine] of ENGINES) {
   for (const id of themesInScope(PACKAGE_THEMES, (t) => t)) {
     test(`${id} comes in as Margin draws it, in light, in dark and from one to the other, ${name}`, { skip: absent(engine) }, async () => {
@@ -158,45 +198,45 @@ for (const [name, engine] of ENGINES) {
       const cases = [['light', 'light'], ['dark', 'dark'], ['light', 'dark'], ['dark', 'light']] as const;
       await open(engine, cases.map(([page0, own]) => async (browser) => {
         const spaces: Space[] = [{ id: 'home', theme: from, color: '#6c5ce7' }, { id: 'work', theme: id, color: '#0984e3', background: page0 === own ? null : backgroundOf({ colors: [own === 'dark' ? '#20304a' : '#dbe9ff'], appearance: own }) }];
-        // (Three goes at most: those specks come some of the time, painted anew too; a theme drawn otherwise, each time.)
-        let off = 0, most = 0, where = '';
-        for (let go = 0; go < 3 && (!go || off > 12); go++) await shown(browser, { spaces }, async (page) => {
-          await made(page);
-          await page.evaluate(async () => { const w = window as any; w.app.theme = false; await w.swipe(1); w.lift(); });
-          await inFront(page);
-          await plateGone(page);
-          assert.equal((await page.evaluate(() => (window as any).layers().find((l: any) => l.shown))).scheme, own);
-          // (Where a window of the app's stands the page is cut through: nothing there.)
-          const shot = async () => decodePng(await page.screenshot({ animations: 'disabled', caret: 'hide', omitBackground: true }));
-          const apart = (a: ArrayLike<number>, b: ArrayLike<number>) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]), Math.abs(a[3] - b[3]));
-          // (All of it painted anew: headless WebKit leaves specks at a glass panel's corners as what's over or under it changes.)
-          const anew = () => page.evaluate(async () => { const w = window as any, root = document.documentElement; root.style.opacity = '0.99'; await w.frame(); await w.frame(); root.style.opacity = ''; await w.frame(); await w.frame(); });
-          await anew();
-          const ahead = await shot();
-          // (Margin.app's web view takes the space's light or dark as it's switched to.)
-          if (page0 !== own) await page.emulateMedia({ colorScheme: own });
-          await page.evaluate(() => { const w = window as any; w.send('theme', { theme: w.app.themeOf('work') }); });
-          await atRest(page);
-          await anew();
-          const drawn = await shot();
-          // (A gradient's hard stop falls on one side of a row or the other as WebKit paints it anew, Aero's gloss: that
-          // row alone, its colour one from the row above's to the row below's. Anything moved by a pixel has more rows than one apart.)
-          const between = (p: (x: number, y: number) => ArrayLike<number>, x: number, y: number) => [0, 1, 2, 3].every((c) => p(x, y)[c] >= Math.min(p(x, y - 1)[c], p(x, y + 1)[c]) - 6
-            && p(x, y)[c] <= Math.max(p(x, y - 1)[c], p(x, y + 1)[c]) + 6);
-          const stop = (x: number, y: number) => y > 0 && y < 719 && [y - 1, y + 1].every((r) => apart(ahead(x, r), drawn(x, r)) <= 3) && between(ahead, x, y) && between(drawn, x, y);
-          off = most = 0;
-          for (let y = 0; y < 720; y++) {
-            const others: number[] = [];
-            let stops = 0;
-            for (let x = 0; x < 1280; x++) if (apart(ahead(x, y), drawn(x, y)) > 3) { if (stop(x, y)) stops++; else others.push(x); }
-            if (stops > 40) continue; // (such a row, the letters over it too)
-            for (const x of others) { off++; const a = ahead(x, y), b = drawn(x, y); if (apart(a, b) > most) { most = apart(a, b); where = `${x},${y}: ${a} then ${b}`; } }
-          }
-        }, { colorScheme: page0 });
-        assert.ok(off <= 12, `${from} (${page0}) to ${id} (${own}): ${off} pixels change as the theme is drawn, the most at ${where}`);
+        await sameAsDrawn(browser, spaces, page0, own);
       }));
     });
   }
+}
+
+// Margin's own options, chosen for a theme in the theme store (ui/theme-options.ts), change its sheet and its light or dark:
+// the drawing that comes in has them too, and one made before they were chosen.
+const CHOSEN = { dots: { marginScheme: 'dark', marginText: 'larger', marginAccent: '#cc3366' }, 'liquid-glass': { marginScheme: 'light', marginRows: 'roomy', marginCorners: 'square' } };
+for (const [name, engine] of ENGINES) {
+  test(`a theme with options chosen in the theme store comes in with them, in its own light or dark, ${name}`, { skip: absent(engine) }, async () => {
+    const spaces = (theme: string): Space[] => [{ id: 'home', theme: 'arcadia', color: '#6c5ce7' }, { id: 'work', theme, color: '#0984e3', background: null }];
+    await open(engine, [
+      (browser) => sameAsDrawn(browser, spaces('dots'), 'light', 'dark', { themes: CHOSEN }),
+      (browser) => sameAsDrawn(browser, spaces('dots'), 'dark', 'dark', { themes: CHOSEN }),
+      (browser) => sameAsDrawn(browser, spaces('liquid-glass'), 'dark', 'light', { themes: CHOSEN }),
+      (browser) => shown(browser, { spaces: spaces('dots') }, async (page) => {
+        await made(page);
+        const chosen = Object.fromEntries(['home', 'work'].map((id) => [id, library(spaces('dots'), id, { themes: CHOSEN })]));
+        await page.evaluate(async (states) => { const w = window as any; w.app.theme = false; w.app.show = (id: string) => w.send('state', { state: states[id] }); w.app.show('home'); await w.swipe(1); w.lift(); }, chosen);
+        await inFront(page);
+        const now = await page.evaluate(() => { const w = window as any, el = [...document.querySelectorAll('margin-next-space')].find((e) => getComputedStyle(e).visibility === 'visible')!; const row = w.rootOf(el).querySelector('.tab .title, .row .title, [m-swipe="spaces"] .title'); return [getComputedStyle(el).colorScheme, parseFloat(getComputedStyle(row).fontSize)]; });
+        assert.equal(now[0], 'dark');
+        assert.ok((now[1] as number) > 13.5, `its larger text: ${now[1]}`);
+      }, { colorScheme: 'light' }),
+    ]);
+  });
+
+  test(`an option chosen for the theme shown: what lights up under the pointer still does, ${name}`, { skip: absent(engine) }, async () => {
+    await open(engine, [(browser) => shown(browser, {}, async (page) => {
+      // (Margin.app says where the pointer is: the theme's own `:hover` is `[m-hover]` in its sheets, ui/control-rules.ts.)
+      const rules = () => page.evaluate(() => { const css = document.adoptedStyleSheets.map((s) => [...s.cssRules].map((r) => r.cssText).join('\n')).join('\n'); return { own: (css.match(/:hover(?![\w-])/g) ?? []).length, said: (css.match(/\[m-hover\]/g) ?? []).length }; });
+      const before = await rules();
+      assert.ok(before.said > 20 && before.own === 0, JSON.stringify(before));
+      await page.evaluate((state) => (window as any).send('state', { state }), library(SPACES, 'home', { themes: { arcadia: { marginText: 'larger' } } }));
+      await page.waitForFunction(() => [...document.adoptedStyleSheets].length > 0 && parseFloat(getComputedStyle(document.querySelector('[m-swipe="spaces"] .title')!).fontSize) > 13.5, undefined, WAIT);
+      assert.deepEqual(await rules(), before);
+    })]);
+  });
 }
 
 // How it comes in, one engine's page a case. `watch` reads every frame of what's done: the drawing in front, the page's
@@ -243,7 +283,8 @@ const HOW: Record<string, (browser: Browser, name: string) => Promise<void>> = {
     for (const s of slide) {
       const [it] = s.layers;
       assert.equal(it.opacity, 1, 'never half there');
-      assert.equal(it.left! - it.x, slide[0].layers[0].left! - slide[0].layers[0].x, 'its list with its window');
+      // (Two reads of a moving picture, so a pixel or two apart now and then.)
+      assert.ok(Math.abs((it.left! - it.x) - (slide[0].layers[0].left! - slide[0].layers[0].x)) <= 2, 'its list with its window');
       assert.deepEqual([s.own.length, s.own[0].left, s.page], [1, all[0].own[0].left, 1], 'what it comes over stays');
       // Its page is a plain plate in the page's own colour, no window there yet.
       assert.deepEqual(it.plates.map((p) => [p.opacity, p.color]), [[1, 'rgb(18, 52, 86)']]);
@@ -378,7 +419,8 @@ const HOW: Record<string, (browser: Browser, name: string) => Promise<void>> = {
         const slide = all.filter((s) => s.layers[0]?.shown && s.layers[0].x > 0);
         assert.ok(slide.length >= 5 && slide.every((s) => s.layers[0].plates.length === 2), 'both from the first');
         const panes: number[][] = await page.evaluate(() => (window as any).app.asked[0].layout.panes.map((p: any) => p.rect.map(Math.round)));
-        for (const { layers: [l] } of slide) for (const [n, p] of l.plates.entries()) assert.ok(p.rect.every((v, i) => Math.abs((i ? v : v - l.x) - panes[n][i]) <= 3), `${p.rect} at ${l.x}, ${panes[n]}`);
+        // (Across, WebKit says where each is at the moment it's asked: some pixels on from one to the next.)
+        for (const { layers: [l] } of slide) for (const [n, p] of l.plates.entries()) assert.ok(p.rect.every((v, i) => Math.abs((i ? v : v - l.x) - panes[n][i]) <= (i % 2 ? 1 : 8)), `${p.rect} at ${l.x}, ${panes[n]}`);
         await inFront(page);
         const [a, b] = panes, clip = { x: Math.round((a[0] + a[2] + b[0]) / 2), y: Math.round(a[1] + a[3] / 2), width: 1, height: 1 };
         const pixel = async () => decodePng(await page.screenshot({ clip }))(0, 0).slice(0, 3);

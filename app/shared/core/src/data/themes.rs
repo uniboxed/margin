@@ -116,7 +116,25 @@ pub struct ThemeStore {
 
 impl ThemeStore {
     pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into(), cache: HashMap::new() }
+        let store = Self { root: root.into(), cache: HashMap::new() };
+        let _ = store.say_more();
+        store
+    }
+
+    /// The themes stored before the index kept what each says of itself ([`words`], 2026-12-27): read once from their
+    /// own theme.json and written with the rest.
+    fn say_more(&self) -> Result<(), ThemeError> {
+        let mut index = self.list();
+        let mut changed = false;
+        for e in index.iter_mut().filter(|e| !e.contains_key("description")) {
+            let Some(id) = json::string(e.get("id")).map(str::to_string) else { continue };
+            let read = read_json(&self.file_path(&id));
+            let manifest = read.as_ref().and_then(|v| json::string(v.get("manifest")));
+            let Some(Value::Object(m)) = manifest.and_then(|m| serde_json::from_str(m).ok()) else { continue };
+            e.extend(words(&m));
+            changed = true;
+        }
+        if changed { self.write_index(&index) } else { Ok(()) }
     }
 
     pub fn root(&self) -> &Path {
@@ -341,7 +359,8 @@ impl ThemeStore {
             "id": id, "name": text("name", 60), "version": text("version", 16), "author": text("author", 80),
             "bytes": data.len(), "savedAt": number(now),
         });
-        let entry = entry.as_object().cloned().unwrap_or_default();
+        let mut entry = entry.as_object().cloned().unwrap_or_default();
+        entry.extend(words(&m));
         let mut index: Vec<Object> =
             self.list().into_iter().filter(|e| json::string(e.get("id")) != Some(id)).collect();
         if index.len() >= MAX_THEMES {
@@ -408,6 +427,22 @@ impl ThemeStore {
         let list = Value::Array(index.iter().cloned().map(Value::Object).collect());
         Ok(write_atomically(&sorted_json(&list), &self.index_path())?)
     }
+}
+
+/// What a theme's theme.json says of it, as the theme store's page shows it: its tagline, description and license (empty:
+/// it says none), and the sides its sidebar can be on (ui/sidebar-side.ts `themeSides`).
+fn words(m: &Object) -> Object {
+    let text = |key: &str, cap: usize| prefix(json::string(m.get(key)).unwrap_or(""), cap);
+    let mut out = Object::new();
+    out.insert("tagline".into(), text("tagline", 60).into());
+    out.insert("description".into(), text("description", 280).into());
+    out.insert("licence".into(), text("licence", 200).into());
+    let layout = json::object(m.get("layout"));
+    let own = layout.and_then(|l| json::string(l.get("reveal"))).filter(|s| *s == "right").unwrap_or("left");
+    let named = layout.and_then(|l| l.get("sides")).and_then(Value::as_array);
+    let draws = |side: &str| side == own || named.is_some_and(|l| l.iter().any(|v| v.as_str() == Some(side)));
+    out.insert("sides".into(), ["left", "right"].into_iter().filter(|s| draws(s)).collect::<Vec<_>>().into());
+    out
 }
 
 /// A folder's path as a link keeps it: a full path, at most 1024 bytes, no NUL.
@@ -652,6 +687,44 @@ mod tests {
 
     fn error(f: &ThemeFile) -> String {
         f.message.get("error").and_then(Value::as_str).unwrap_or("").to_string()
+    }
+
+    #[test]
+    fn what_a_theme_says_of_itself_is_listed_and_filled_in_for_one_stored_before() {
+        let tmp = temp();
+        let root = tmp.path().join("themes");
+        let mut store = ThemeStore::new(&root);
+        let mut said = value("mine", "Mine", "1.0.0", None);
+        let manifest = json!({ "id": "mine", "name": "Mine", "version": "1.0.0", "author": "Me", "tagline": "Short",
+            "description": "Longer words", "licence": "MIT", "layout": { "reveal": "right", "sides": ["left"] } });
+        said.insert("manifest".into(), manifest.to_string().into());
+        let entry = store.save(&said, 5.0).expect("stored");
+        let words = |e: &Object| ["tagline", "description", "licence", "sides"].map(|k| e.get(k).cloned());
+        let all = [json!("Short"), json!("Longer words"), json!("MIT"), json!(["left", "right"])].map(Some);
+        assert_eq!(words(&entry), all);
+        store.save(&value("quiet", "Quiet", "1.0.0", None), 6.0).expect("stored");
+        let quiet = [json!(""), json!(""), json!(""), json!(["left"])].map(Some);
+        assert_eq!(words(&store.list()[1]), quiet, "one that says nothing: said so, not guessed");
+        // As an index from before has them: filled in from each theme's own file, everything else as it was.
+        let after = store.list();
+        let before: Vec<Object> = after
+            .iter()
+            .cloned()
+            .map(|mut e| {
+                for k in ["tagline", "description", "licence", "sides"] {
+                    e.remove(k);
+                }
+                e
+            })
+            .collect();
+        store.write_index(&before).expect("written");
+        assert_eq!(ThemeStore::new(&root).list(), after);
+        // One whose file is gone keeps its entry as it was.
+        store.write_index(&before).expect("written");
+        fs::remove_file(root.join("quiet.json")).expect("removed");
+        let _ = fs::remove_file(root.join("quiet.json.bak"));
+        let left = ThemeStore::new(&root).list();
+        assert_eq!((words(&left[0]), left[1].get("description")), (all, None));
     }
 
     #[test]

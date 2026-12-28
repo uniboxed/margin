@@ -4,7 +4,8 @@
   "name": "Carbon",
   "version": "0.1.0",
   "author": "Margin",
-  "description": "IBM's look: square corners, thin lines, a header of cells and a blue New Tab across the sidebar.",
+  "tagline": "Square corners and a strict grid",
+  "description": "IBM’s look: square corners, thin lines, a header made of cells and a blue New Tab across the sidebar.",
   "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-IBMPlexSans.txt. Icons: Apache License 2.0, see icons/LICENSE-CarbonIcons.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "fonts": [

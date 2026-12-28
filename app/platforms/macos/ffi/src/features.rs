@@ -21,6 +21,7 @@ pub const FEATURES: &[Feature] = &[
     Feature::MediaFolders,
     Feature::EaselFiles,
     Feature::BareCards,
+    Feature::ThemeScheme,
 ];
 
 /// Those there are now: a preview's card has no bar only where its window's title bar can be drawn over.

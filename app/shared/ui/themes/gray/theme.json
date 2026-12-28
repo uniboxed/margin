@@ -4,7 +4,8 @@
   "name": "Gray",
   "version": "0.1.0",
   "author": "Margin",
-  "description": "Windows 95's look: grey bevels, a navy title bar, tabs as a tree of folders.",
+  "tagline": "Gray bevels and a navy title bar, 1995",
+  "description": "Windows 95’s look: gray bevels, a navy title bar and your tabs as a tree of folders.",
   "licence": "Icons: MIT, see icons/LICENSE-Pixelarticons.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "settings": {

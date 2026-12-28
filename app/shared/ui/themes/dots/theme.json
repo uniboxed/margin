@@ -4,7 +4,8 @@
   "name": "Dots",
   "version": "0.1.0",
   "author": "Margin",
-  "description": "Black and white with one red dot: dot-matrix letters, round favorites, dark cards of tabs.",
+  "tagline": "Dot-matrix letters, one red dot",
+  "description": "Black and white with one red dot: dot-matrix letters, round favorites and dark cards of tabs.",
   "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-Doto.txt and fonts/OFL-Geist.txt. Icons: MIT, see icons/LICENSE-Pixelarticons.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "fonts": [

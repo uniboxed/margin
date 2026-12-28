@@ -1,0 +1,70 @@
+// What the theme store says of each built-in theme (docs/THEME-STORE.md): its words and layout from its own theme.json,
+// its name from the one table every list of themes reads (themes/packages.ts), and Margin's own two: the group it's in
+// and whose icons and letters it draws. Only what's true of the theme as it ships: no counts, ratings or praise.
+import arcadia from '../themes/arcadia/theme.json' with { type: 'json' };
+import neubrutalism from '../themes/neubrutalism/theme.json' with { type: 'json' };
+import pixel from '../themes/pixel/theme.json' with { type: 'json' };
+import liquidGlass from '../themes/liquid-glass/theme.json' with { type: 'json' };
+import material from '../themes/material/theme.json' with { type: 'json' };
+import blocks from '../themes/blocks/theme.json' with { type: 'json' };
+import crowd from '../themes/crowd/theme.json' with { type: 'json' };
+import fluent from '../themes/fluent/theme.json' with { type: 'json' };
+import adwaita from '../themes/adwaita/theme.json' with { type: 'json' };
+import carbon from '../themes/carbon/theme.json' with { type: 'json' };
+import shadcn from '../themes/shadcn/theme.json' with { type: 'json' };
+import oneUi from '../themes/one-ui/theme.json' with { type: 'json' };
+import dots from '../themes/dots/theme.json' with { type: 'json' };
+import metro from '../themes/metro/theme.json' with { type: 'json' };
+import aqua from '../themes/aqua/theme.json' with { type: 'json' };
+import aero from '../themes/aero/theme.json' with { type: 'json' };
+import luna from '../themes/luna/theme.json' with { type: 'json' };
+import gray from '../themes/gray/theme.json' with { type: 'json' };
+import { PACKAGE_THEMES, PACKAGE_THEME_NAMES } from '../themes/packages.ts';
+import { themeSides, type Side } from '../sidebar-side.ts';
+
+const MANIFESTS: Record<string, { version: string, author: string, tagline: string, description: string, licence?: string, layout: { reveal?: string, sides?: string[], sidebarMin: number, sidebarMax: number, sidebarDefault: number }, settings: Record<string, unknown> }> = {
+  arcadia, neubrutalism, pixel, 'liquid-glass': liquidGlass, material, blocks, crowd, fluent, adwaita, carbon, shadcn, 'one-ui': oneUi, dots, metro, aqua, aero, luna, gray,
+};
+
+/** The store's groups, in its order. Margin's own table: a theme.json can't put its theme in one. */
+export const THEME_GROUPS = Object.freeze([
+  { id: 'design', name: 'Design systems', themes: ['liquid-glass', 'material', 'fluent', 'adwaita', 'carbon', 'shadcn', 'one-ui', 'dots'] },
+  { id: 'retro', name: 'Retro', themes: ['aqua', 'aero', 'luna', 'gray', 'metro', 'pixel'] },
+  { id: 'job', name: 'Made for a job', themes: ['blocks', 'crowd'] },
+  { id: 'margin', name: 'Margin’s own', themes: ['arcadia', 'neubrutalism'] },
+] as const);
+export type ThemeGroup = typeof THEME_GROUPS[number]['id'];
+
+// Whose icons a licence file in a theme's icons/ is for, by its name; a theme with none has icons drawn for it.
+const ICON_SETS: Record<string, string> = {
+  GnomeIcons: 'GNOME', FluentIcons: 'Fluent UI', Phosphor: 'Phosphor', Ionicons: 'Ionicons', CarbonIcons: 'Carbon',
+  Pixelarticons: 'Pixelarticons', MaterialDesignIcons: 'Pictogrammers', MaterialSymbols: 'Material Symbols', Lucide: 'Lucide',
+};
+const FONT_NAMES: Record<string, string> = {
+  Inter: 'Inter', Selawik: 'Selawik', FamiljenGrotesk: 'Familjen Grotesk', IBMPlexSans: 'IBM Plex Sans', InstrumentSans: 'Instrument Sans',
+  Doto: 'Doto', Geist: 'Geist', GoogleSansFlex: 'Google Sans Flex', ArchivoBlack: 'Archivo Black', Archivo: 'Archivo',
+  Figtree: 'Figtree', PressStart2P: 'Press Start 2P', PixelifySans: 'Pixelify Sans',
+};
+const listed = (licence: string, file: RegExp, names: Record<string, string>) => [...licence.matchAll(file)].map(([, name]) => names[name] ?? name);
+
+export type ThemeFacts = {
+  id: string, name: string, tagline: string, description: string, author: string, version: string,
+  group: ThemeGroup, icons: string, letters: string, licence: string, sides: readonly Side[], widths: readonly [number, number], width: number,
+};
+
+/** A built-in theme's facts; null for any other. */
+export function builtinFacts(id: string): ThemeFacts | null {
+  const m = Object.hasOwn(MANIFESTS, id) ? MANIFESTS[id] : null;
+  if (!m) return null;
+  const licence = m.licence ?? '';
+  return {
+    id, name: (PACKAGE_THEME_NAMES as Record<string, string>)[id] ?? id, tagline: m.tagline, description: m.description, author: m.author, version: m.version,
+    group: THEME_GROUPS.find((g) => (g.themes as readonly string[]).includes(id))!.id,
+    icons: listed(licence, /icons\/LICENSE-(\w+)\.txt/g, ICON_SETS)[0] ?? 'Drawn for it',
+    letters: listed(licence, /fonts\/OFL-(\w+)\.txt/g, FONT_NAMES).join(', ') || 'Your system’s',
+    licence,
+    sides: themeSides(m.layout), widths: [m.layout.sidebarMin, m.layout.sidebarMax], width: m.layout.sidebarDefault,
+  };
+}
+
+export const BUILTIN_FACTS: readonly ThemeFacts[] = PACKAGE_THEMES.map((id) => builtinFacts(id)!);

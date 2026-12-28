@@ -151,9 +151,9 @@ function pageOf(url: string | undefined) {
 // The person's things the palette can offer for this window (Margin's own actions are the core's commands:
 // `commandItems`). `ctx`: { windowId, tabId }.
 // Margin's Settings: its own tab in Margin.app's window (margin://settings), the new tab page's #settings over a browser.
-// Its Brief (margin://brief) too: each space has its own.
+// Its Brief (margin://brief) too: each space has its own. So has its theme store (margin://themes).
 function isSettingsPage(url: string | undefined) {
-  return !!url && (/^margin:\/\/(settings|brief)\/?$/i.test(url) || (V.isLauncherPage(url) && /#settings$/i.test(url)));
+  return !!url && (/^margin:\/\/(settings|brief|themes)\/?$/i.test(url) || (V.isLauncherPage(url) && /#settings$/i.test(url)));
 }
 
 function paletteItems(state: State, ctx: { windowId: number | null; tabId: number | null; }): Ranked[] {
@@ -527,16 +527,17 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40): 
       id: 'launcher', kind: 'go', title: 'New Tab', subtitle: 'margin://newtab', search: false,
       action: { type: 'openLauncher', windowId: ctx.windowId },
     }];
-    const page = /^margin:\/\/(settings|newspace)\/?$/i.exec(q)?.[1].toLowerCase();
+    const page = /^margin:\/\/(settings|newspace|themes)\/?$/i.exec(q)?.[1].toLowerCase();
     if (!page) return [];
-    const command = page === 'settings' ? 'settings' : 'new-space';
+    const local = { settings: ['settings', 'Settings', 'settings.open'], themes: ['settings-themes', 'Themes', 'themes.open'], newspace: ['new-space', 'New Space', 'newSpace.open'] }[page]!;
+    const command = local[0];
     const rows = commandItems(state, ctx).filter(c => c.command === command).map(asArc);
     if (rows.length || commandsOf(state)) return rows;
     // The host may still be preparing its command list.
     return [{
-      id: 'local-' + page, kind: 'go', title: page === 'settings' ? 'Settings' : 'New Space',
+      id: 'local-' + page, kind: 'go', title: local[1],
       subtitle: 'margin://' + page, search: false,
-      action: { run: [{ name: page === 'settings' ? 'settings.open' : 'newSpace.open' }] },
+      action: { run: [{ name: local[2] }] },
     }];
   }
   const now = ctx.now ?? Date.now();

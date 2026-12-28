@@ -25,7 +25,7 @@ import { appearanceOf } from './background-look.ts';
 import { baseSheet, baseSheetIn } from './render.ts';
 import type { Scheme } from './scheme-css.ts';
 import { spaceFrontRow } from './picks.ts';
-import { spaceThemeId, spaceThemesOn } from './space-theme.ts';
+import { spaceDark, spaceThemeId, spaceThemesOn } from './space-theme.ts';
 
 type Runtime = ReturnType<typeof createRuntime>;
 /** Margin.app's host as this needs it (host-app.ts). */
@@ -198,6 +198,7 @@ export function createNextSpaces({ doc, host, make, on, themeFor, live, openings
     now('launcher', empty);
     now('settingsAsked', () => false);
     now('briefAsked', () => false);
+    now('themesAsked', () => false);
     now('pageHosted', () => !empty());
     now('pageState', () => ({ own: 'shown', stays: host.pageState, none: 'empty' })[pageOf(layer.space)]);
     for (const k of ['pageStarting', 'pageSlow', 'pageRestorable']) now(k, () => false);
@@ -262,7 +263,8 @@ export function createNextSpaces({ doc, host, make, on, themeFor, live, openings
   const pageDark = doc.defaultView?.matchMedia?.('(prefers-color-scheme: dark)') ?? null;
   function dress(layer: Layer) {
     const space = host.getState()?.spaces?.find((s) => s.id === layer.space);
-    const scheme = appearanceOf(space?.background, typeof host.systemDark === 'boolean' ? host.systemDark : !!pageDark?.matches);
+    const system = typeof host.systemDark === 'boolean' ? host.systemDark : !!pageDark?.matches;
+    const scheme = appearanceOf(space?.background, spaceDark(host.getState(), layer.space, features(), system));
     if (layer.el.style.colorScheme !== scheme) layer.el.style.colorScheme = scheme;
     const its = (scheme === 'dark') === !!pageDark?.matches && !(layer.shown && layer.scheme === scheme) ? null : scheme;
     if (layer.scheme === its) return;

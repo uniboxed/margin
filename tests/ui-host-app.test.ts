@@ -13,7 +13,7 @@ import { pageTranslation } from '../app/shared/ui/host.ts';
 import { toolbarInk } from '../app/shared/ui/toolbar-tint.ts';
 import { contrast, hexToRgb } from '../app/shared/ui/color.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
-import { APP_FILES, BUILTIN_THEMES, buildApp, builtinThemeFile } from '../scripts/build.ts';
+import { APP_FILES, BUILTIN_THEMES, PICTURES_DIR, buildApp, builtinThemeFile } from '../scripts/build.ts';
 import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
 import { smallState, W } from './ui/fixtures.ts';
 import type { State } from '../types/margin.d.ts';
@@ -56,7 +56,7 @@ test('the app host: the state from the hello, in the pages\' shape, drawable', (
   const { features: { pageToolbar, ...features }, ...platform } = host.platform;
   assert.deepEqual(platform, { browser: 'safari', os: 'mac', app: true, browsers: PAGE_BROWSERS });
   // What Settings offers: the build's profile (Safari's in dist/app), as the new-tab page gave it.
-  assert.deepEqual(Object.keys(features).sort(), ['appDock', 'appSearch', 'bareCards', 'blockGestures', 'briefAi', 'browserChoice', 'defaultBrowser', 'easelFiles', 'fillsPanes', 'haptics', 'history', 'importThemes', 'liveResize', 'mediaFolders', 'nestedTabs', 'newSplit', 'newTabHint', 'openAtSignIn', 'pip', 'quickWindows', 'saveMemory', 'search', 'shortcuts', 'sleepTabs', 'spaceThemes', 'spaceTransitions', 'splitPanes', 'themeStore', 'userThemes']);
+  assert.deepEqual(Object.keys(features).sort(), ['appDock', 'appSearch', 'bareCards', 'blockGestures', 'briefAi', 'browserChoice', 'defaultBrowser', 'easelFiles', 'fillsPanes', 'haptics', 'history', 'importThemes', 'liveResize', 'mediaFolders', 'nestedTabs', 'newSplit', 'newTabHint', 'openAtSignIn', 'pip', 'quickWindows', 'saveMemory', 'search', 'shortcuts', 'sleepTabs', 'spaceThemes', 'spaceTransitions', 'splitPanes', 'themeScheme', 'themeStore', 'userThemes']);
   assert.equal(features.shortcuts, null, 'no shortcut defaults said in this hello: none (the core says them: tests/shortcut-defaults.test.ts)');
   assert.equal(features.nestedTabs, false);
   assert.equal(createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features.nestedTabs, true);
@@ -645,6 +645,12 @@ test("the app host in Margin's own window: an app picked in another Margin windo
   const settings = structuredClone(theirs);
   settings.tabs[13].url = 'margin://settings';
   assert.equal(told(settings), 'Docs', 'Settings shown here: its row stays in front');
+  // (The theme store the same: a page of Margin's own.)
+  settings.tabs[13].url = 'margin://themes';
+  host.receive({ type: 'marginPage', page: 'themes' });
+  assert.deepEqual([told(structuredClone(settings)), host.themesAsked, host.settingsAsked], ['Docs', true, false]);
+  host.receive({ type: 'marginPage', page: 'nothing' });
+  assert.deepEqual([host.marginPage, host.themesAsked], [null, false], 'a page this window doesn\'t have: none');
   host.receive({ type: 'marginPage', page: null });
   host.receive({ type: 'pageState', state: 'elsewhere', label: 'Docs' });
   assert.equal(told(structuredClone(theirs)), 'Docs', '... as before after it');
@@ -1123,7 +1129,8 @@ test('dist/app is up to date with app/shared/host and extension/ (run `npm run b
   const tmp = mkdtempSync(join(tmpdir(), 'margin-app-test-'));
   try {
     buildApp(tmp);
-    assert.deepEqual(readdirSync(join(root, 'dist/app')).sort(), [...APP_FILES].sort());
+    assert.deepEqual(readdirSync(join(root, 'dist/app')).sort(), [...APP_FILES, PICTURES_DIR].sort());
+    assert.deepEqual(readdirSync(join(root, 'dist/app', PICTURES_DIR)).sort(), readdirSync(join(tmp, PICTURES_DIR)).sort(), 'the theme store’s pictures');
     for (const f of APP_FILES) assert.ok(readFileSync(join(tmp, f)).equals(readFileSync(join(root, 'dist/app', f))), `dist/app/${f} is stale`);
     const js = readFileSync(join(tmp, 'overlay.js'), 'utf8');
     assert.ok(js.includes('name:"safari"') && !js.includes('name:"chrome"'), 'Safari\'s profile, only');
@@ -1181,14 +1188,25 @@ test('the app host and themes: the index from the hello and `themes`; Import, a 
   assert.equal(host.perform('theme.save', { value: { format: 2, id: 'mine' }, linked: true, path: '/etc' }), true);
   assert.equal(host.perform('theme.save', { value: { format: 2, id: 'mine' }, link: 'mine' }), true);
   assert.equal(host.perform('theme.save', { value: { format: 2, id: 'mine' }, link: '../evil' }), true, 'a bad link: a plain save');
+  // (`space`: the theme store's, which alone uses it then: only in Margin's own window. This is a copy's overlay.)
+  assert.equal(host.perform('theme.save', { value: { format: 2, id: 'mine' }, space: 'work' }), true);
   assert.equal(host.perform('theme.unlink', { id: 'mine' }), true);
   assert.equal(host.perform('theme.unlink', { id: '../x' }), false);
   assert.equal(host.perform('theme.unlink', {}), false);
   await tick();
   assert.deepEqual(performed(), [['theme.import', null], ['theme.save', { value: { format: 2, id: 'mine' } }], ['theme.remove', { id: 'mine' }],
     ['theme.link', null], ['theme.save', { value: { format: 2, id: 'mine' }, linked: true }], ['theme.save', { value: { format: 2, id: 'mine' }, link: 'mine' }],
-    ['theme.save', { value: { format: 2, id: 'mine' } }], ['theme.unlink', { id: 'mine' }]]);
+    ['theme.save', { value: { format: 2, id: 'mine' } }], ['theme.save', { value: { format: 2, id: 'mine' } }], ['theme.unlink', { id: 'mine' }]]);
   host.destroy();
+  const own = bridge();
+  const window = createAppHost({ hello: hello({ host: 'app-window' }), post: own.post });
+  const value = { format: 2, id: 'mine' };
+  window.perform('theme.save', { value, space: 'work' });
+  window.perform('theme.save', { value, space: 7 });
+  window.perform('theme.save', { value, link: 'mine', space: 'work' });
+  await tick();
+  assert.deepEqual(own.posts.filter((p) => p.name === 'theme.save').map((p) => p.arg), [{ value, space: 'work' }, { value }, { value, link: 'mine' }], 'a linked folder read again: whoever uses it, no space');
+  window.destroy();
 });
 
 

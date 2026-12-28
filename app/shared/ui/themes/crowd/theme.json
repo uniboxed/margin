@@ -4,7 +4,8 @@
   "name": "Crowd",
   "version": "0.1.0",
   "author": "Margin",
-  "description": "For many tabs at once: thin rows that get thinner as tabs open, so more fit before the list scrolls, and tabs of one site together behind a line in its colour.",
+  "tagline": "For when you have eighty tabs open",
+  "description": "Rows get thinner as you open more, so more fit before the list scrolls. Tabs of one site stay together behind a line in its color.",
   "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-InstrumentSans.txt. Icons: MIT, see icons/LICENSE-Phosphor.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "fonts": [

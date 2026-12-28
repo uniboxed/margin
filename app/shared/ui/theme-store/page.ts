@@ -1,0 +1,616 @@
+// The theme store (docs/THEME-STORE.md): a page of Margin's own in Margin.app's window (margin://themes), as Settings
+// is. Every theme on a card of its own: its picture, name and tagline; pointed at, or with the keyboard on it, the
+// picture turns over to what the theme is and what can be done with it; pressed, the theme's own page.
+//
+// It stands in the page area, inside the theme's `<m-launcher>` (empty then), closed to the theme: a theme draws its
+// colours and corners here (ui/theme-store/style.ts) and nothing else. It's made when it comes to the front and gone,
+// pictures and all, when it leaves. What a person was doing in it is kept by the window (`Kept`), over a change of theme
+// too: the theme chosen here is drawn round the page, which comes back at the same place, its pictures still decoded.
+import type { Rt } from '../runtime.ts';
+import type { ViewModel } from '../view-model.ts';
+import { panelAt, panelRoot } from '../panel-root.ts';
+import { panelTheme } from '../easel-style.ts';
+import { REMOVE_PREFIX, STORE_REPORT, STORE_TRY, THEME_EXPORT, THEME_SHARE, themeText, UNLINK_PREFIX } from '../settings-form.ts';
+import { NEW_SPACE_THEME, newSpaceTheme, spaceThemeId } from '../space-theme.ts';
+import { pageAccent } from '../theme-options.ts';
+import { themeActs } from './acts.ts';
+import { STORE_STYLE, TRY_STYLE } from './style.ts';
+import { createDrawings } from './drawings.ts';
+import type { DrawnShot } from './drawing.ts';
+import { pictureName, type PictureMode, type PictureShot } from './shots.ts';
+import { themeFacts } from './facts.ts';
+import { themeOptionsPart, type Child, type Props } from './options.ts';
+import { FROM_WORDS, peopleWords, shownThemes, sidesWords, spacesByTheme, STORE_GROUPS, STORE_SORTS, storeThemes, type SpaceUse, type StoreTheme } from './entries.ts';
+
+/** A picture turns once the pointer is still on it this long, or has been on it, moving, for the longer time: one only
+ *  passing over, to a card further on, never turns it. */
+const STILL_MS = 110;
+const ON_IT_MS = 420;
+const SHOTS: readonly [PictureShot, string][] = [['window', 'Window'], ['sidebar', 'Sidebar'], ['palette', 'Command bar'], ['split', 'Split'], ['settings', 'Settings']];
+/** …and of a theme Margin has no pictures of, drawn here (./drawing.ts). */
+const DRAWN = SHOTS.slice(0, 3) as readonly [DrawnShot, string][];
+
+/** What the window keeps of the store between two draws of it (another theme's runtime draws the next). */
+type Kept = {
+  /** The space the store is for; null: the one shown. */
+  space: string | null,
+  open: string | null, shot: PictureShot, mode: PictureMode | null,
+  group: string, find: string, sort: string,
+  /** How far the list, and the theme's page, are scrolled. */
+  top: number, pageTop: number,
+  turned: string | null, focus: string | null,
+  /** A theme being tried: the space it's drawn in, what that space had before (null: none of its own), and whether the
+   *  library says it yet. */
+  trying: { space: string, theme: string, before: string | null, seen: boolean } | null,
+  images: Map<string, HTMLImageElement>,
+};
+const windows = new WeakMap<object, Kept>();
+const keptOf = (host: object): Kept => {
+  if (!windows.has(host)) windows.set(host, { space: null, open: null, shot: 'window', mode: null, group: 'all', find: '', sort: 'margin', top: 0, pageTop: 0, turned: null, focus: null, trying: null, images: new Map() });
+  return windows.get(host)!;
+};
+
+type Card = { theme: StoreTheme, el: HTMLElement, pic: HTMLElement, flip: HTMLElement, front: HTMLElement, back: HTMLElement, acts: HTMLElement, cap: HTMLButtonElement, used: HTMLElement };
+
+export function installThemeStore(rt: Rt) {
+  const { doc, win, view } = rt;
+  const kept = keptOf(rt.host);
+  let mount: HTMLElement | null = null;
+  let root: ShadowRoot | null = null;
+  let store: HTMLElement;
+  let body: HTMLElement;
+  let live: HTMLOutputElement;
+  let cards = new Map<string, Card>();
+  let refresh: () => void = () => {};
+  let drawnFor = '';
+  let away = false; // (taken down with its theme: what was kept isn't this page's to clear)
+
+  const h = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...kids: Child[]): HTMLElementTagNameMap[K] => {
+    const el = doc.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (typeof v === 'function') el.addEventListener(k, v);
+      else if (v != null && v !== false) el.setAttribute(k, v === true ? '' : String(v));
+    }
+    // (Reached with Tab whether or not the Mac's Keyboard Navigation is on: WebKit skips a button otherwise.)
+    if (tag === 'button') el.tabIndex = 0;
+    el.append(...(kids.flat(9) as Child[]).filter((x): x is Node | string => x != null && x !== false && x !== ''));
+    return el;
+  };
+  const svg = (d: string, size = 14) => {
+    const el = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    el.setAttribute('viewBox', '0 0 14 14');
+    el.setAttribute('width', String(size));
+    el.setAttribute('height', String(size));
+    el.setAttribute('aria-hidden', 'true');
+    const p = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', d);
+    el.append(p);
+    return el;
+  };
+  const tick = () => svg('M2.5 7.6 5.6 10.6 11.5 3.8', 12);
+  const down = () => svg('M3.5 5.2 7 8.8 10.5 5.2', 11);
+
+  const acts = themeActs(rt);
+  const features = () => (rt.host.platform as { features?: Record<string, any> }).features ?? null;
+  const spaces = () => rt.state?.spaces ?? [];
+  /** The space the store is for: the one chosen in it while it's there, else the one shown. */
+  const target = () => spaces().find((s) => s.id === kept.space) ?? spaces().find((s) => s.id === rt.vm?.space?.id) ?? spaces()[0] ?? null;
+  const themeOf = (space: { theme?: string } | null) => spaceThemeId(space, rt.state?.settings, features());
+  const nameOf = (space: { name?: string } | null | undefined) => themeText(space?.name, 40) || 'Space';
+  const appearance = (): PictureMode => {
+    const own = view.rootElement()?.getAttribute('m-appearance');
+    if (own === 'light' || own === 'dark') return own;
+    // (The page's own, never the system's: a theme given a light or dark is drawn in it, and Margin.app's web view with it.)
+    return win.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  };
+  const mode = () => kept.mode ?? appearance();
+  const say = (text: string) => { live.textContent = text; };
+
+  function picture(t: StoreTheme, shot: PictureShot, alt: string, eager = false): HTMLImageElement {
+    const name = pictureName(t.id, shot, mode());
+    // (The same element for the same picture: one already read and decoded is drawn at once.)
+    const had = eager ? null : kept.images.get(name);
+    const img = had ?? h('img', { width: 16, height: 10, decoding: 'async', ...(eager ? {} : { loading: 'lazy' }) });
+    if (!had) {
+      img.src = `pictures/${name}`;
+      if (!eager) kept.images.set(name, img);
+    }
+    img.alt = alt;
+    return img;
+  }
+  // A theme without pictures is drawn here, if it's here to be drawn; else its picture's place says why there's none.
+  const drawings = createDrawings(rt);
+  const drawable = (t: StoreTheme) => !t.pictures && t.here && drawings.can();
+  const noPicture = (t: StoreTheme) => h('div', { class: 'plain' }, t.here ? drawings.can() ? 'Margin couldn’t draw a picture of it.' : 'No picture of it.' : 'Margin draws its picture once it’s here.');
+  function drawInto(box: HTMLElement, t: StoreTheme, shot: DrawnShot, says = true) {
+    drawings.put(box, t, shot, mode(), () => { if (says) box.replaceChildren(noPicture(t)); });
+  }
+  const colors = (el: HTMLElement, t: StoreTheme) => {
+    const c = t.pictures?.[mode()];
+    if (!c) return;
+    el.style.setProperty('--tp', c.paper);
+    el.style.setProperty('--ti', c.ink);
+  };
+
+  const setTheme = (space: string, theme: string | null) => rt.dispatch('space.setTheme', { space, theme }, 'behavior') !== false;
+  function use(t: StoreTheme, space: { id: string, name?: string } | null = target()) {
+    if (!space || !t.here) return;
+    if (kept.trying?.space === space.id) kept.trying = null;
+    if (themeOf(spaces().find((s) => s.id === space.id) ?? null) === t.id || setTheme(space.id, t.id)) say(`${nameOf(space)} uses ${t.name} now.`);
+    tryBar();
+  }
+
+  // ---- a theme tried ---------------------------------------------------------------------------------------------
+  // It's used for real, so that a person can work in it: every page, as long as they like. Margin's own bar stays at the
+  // window's foot in that space until they keep it or put the one from before back.
+  let bar: HTMLElement | null = null;
+  let barSays = '';
+  function tryIt(t: StoreTheme, space = target()) {
+    if (!space || !t.here) return;
+    const before = kept.trying?.space === space.id ? kept.trying.before : (space as { theme?: string }).theme ?? null;
+    if (!setTheme(space.id, t.id)) return;
+    kept.trying = { space: space.id, theme: t.id, before, seen: false };
+    say(`Trying ${t.name} in ${nameOf(space)}.`);
+    tryBar();
+  }
+  function endTry(keep: boolean) {
+    const was = kept.trying;
+    if (!was) return;
+    kept.trying = null;
+    if (!keep) setTheme(was.space, was.before);
+    tryBar();
+    refresh();
+  }
+  function tryBar() {
+    const t = kept.trying;
+    const space = t && spaces().find((s) => s.id === t.space);
+    // (Its space gone, or another theme chosen for it elsewhere: there's nothing to put back.)
+    if (t) {
+      const its = (space as { theme?: string } | undefined)?.theme === t.theme;
+      if (!space || (t.seen && !its)) kept.trying = null; else t.seen ||= its;
+    }
+    const shown = kept.trying && space && space.id === rt.vm?.space?.id ? space : null;
+    const words = shown ? `Trying ${storeThemes(features()).find((x) => x.id === t!.theme)?.name ?? t!.theme} in ${nameOf(shown)}` : '';
+    if (words === barSays && (!words || bar?.isConnected)) return;
+    barSays = words;
+    bar?.remove();
+    bar = null;
+    if (!words) return rt.panelChanged();
+    bar = h('div', { 'data-theme-try': '' });
+    bar.style.cssText = 'all:initial!important;position:fixed!important;left:50%!important;bottom:18px!important;transform:translateX(-50%)!important;z-index:2147483000!important;display:block!important;pointer-events:auto!important';
+    panelRoot(bar, rt).append(h('style', {}, TRY_STYLE), h('div', { class: 'try', role: 'group', 'aria-label': words },
+      h('span', { role: 'status' }, words), h('button', { click: () => endTry(false) }, 'Put Back'), h('button', { class: 'go', click: () => endTry(true) }, 'Keep It')));
+    view.rootElement()?.append(bar);
+    rt.panelChanged();
+  }
+
+  // ---- a card, and its turning over ------------------------------------------------------------------------------
+  let pointed: Card | null = null;
+  let turned: Card | null = null;
+  let resting: ReturnType<typeof setTimeout> | null = null;
+  const cardAt = (el: Element | null) => {
+    const id = el?.closest?.('.pic')?.closest<HTMLElement>('.card')?.dataset.id;
+    return id ? cards.get(id) ?? null : null;
+  };
+  /** A card drawn flat again once it's back on its front. */
+  const flatten = (c: Card) => { if (c !== turned) c.el.classList.remove('live'); };
+  function turn(c: Card | null, at?: number) {
+    rt.cancel(resting);
+    resting = null;
+    if (c === turned) return;
+    const from = turned;
+    turned = c;
+    drawings.quiet(480);
+    kept.turned = c?.theme.id ?? null;
+    if (from) { from.el.classList.remove('turned'); rt.later(() => flatten(from), 600); }
+    if (!c) return;
+    if (at != null && !c.el.classList.contains('live')) {
+      const r = c.pic.getBoundingClientRect();
+      c.el.style.setProperty('--way', at < r.left + r.width / 2 ? '-1' : '1');
+    }
+    c.el.classList.add('live');
+    void c.flip.offsetWidth; // (its front as it stands first: the turn starts from it)
+    c.el.classList.add('turned');
+  }
+  let since = 0; // (when the pointer came onto the card it's on)
+  let lastX = NaN;
+  /** The pointer's place, however the window has it (ui/behaviors/hover.ts). `moved` false: what's under it changed. */
+  function pointAt(el: Element | null, moved: boolean) {
+    if (!mount) return;
+    const c = cardAt(el);
+    const now = performance.now();
+    if (c !== pointed) {
+      pointed = c;
+      since = now;
+      rt.cancel(resting);
+      resting = null;
+      if (turned && turned !== c && !turned.el.contains(root!.activeElement)) turn(null);
+    }
+    if (!c || !moved || c === turned) return;
+    rt.cancel(resting);
+    resting = rt.later(() => turn(c, lastX), Math.max(0, Math.min(STILL_MS, since + ON_IT_MS - now)));
+  }
+
+  function makeCard(t: StoreTheme): Card {
+    const words = `about-${t.id}`;
+    const front = h('div', { class: 'face front' });
+    const acts = h('div', { class: 'acts' });
+    const few = t.facts
+      ? [`Icons: ${t.facts.icons}`, t.facts.sides.length < 2 && `Sidebar: ${sidesWords(t.facts).toLowerCase()}`]
+      : [t.author && `By ${t.author}`, t.version && `Version ${t.version}`];
+    const back = h('div', { class: `face back${t.pictures ? '' : ' bare'}` },
+      h('p', { id: words }, t.description || 'Its author wrote no description.'), h('div', { class: 'few' }, few.map((x) => x && h('span', {}, x))), acts);
+    const flip = h('div', { class: 'flip' }, front, back);
+    const pic = h('div', { class: 'pic', click: (e: MouseEvent) => { if (!(e.target as Element).closest('button')) open(t.id); } }, flip);
+    const used = h('span', { class: 'used' });
+    const cap = h('button', { class: 'cap', 'data-key': `cap:${t.id}`, 'aria-describedby': words, click: () => open(t.id) },
+      h('b', {}, t.name), used, h('span', { class: 'line' }, t.tagline || (t.author ? `By ${t.author}` : FROM_WORDS[t.from])));
+    // (The caption first for the keyboard, then what's on the back; the picture is drawn over it.)
+    const el = h('li', { class: 'card', 'data-id': t.id }, cap, pic);
+    const card: Card = { theme: t, el, pic, flip, front, back, acts, cap, used };
+    el.addEventListener('focusin', (e) => { if ((e.target as Element).matches(':focus-visible')) turn(card); });
+    el.addEventListener('focusout', (e) => { if (!el.contains(e.relatedTarget as Node) && pointed !== card) turn(null); });
+    flip.addEventListener('transitionend', (e) => { if (e.target === flip) flatten(card); });
+    return card;
+  }
+  /** A card's picture for the light or dark shown, who uses it, what its back can do. */
+  function drawCard(c: Card, used: ReadonlyMap<string, SpaceUse[]>, forSpace: SpaceUse | null) {
+    const t = c.theme;
+    colors(c.el, t);
+    const now = t.pictures ? picture(t, 'card', '') : null;
+    if (now ? c.front.firstChild !== now : !c.front.firstChild && !drawable(t)) c.front.replaceChildren(now ?? noPicture(t));
+    const by = used.get(t.id) ?? [];
+    const mine = !!forSpace && by.some((s) => s.id === forSpace.id);
+    const key = JSON.stringify([by, mine, forSpace?.name, t.row?.state]);
+    if (c.el.dataset.key === key) return;
+    c.el.dataset.key = key;
+    c.used.className = `used${mine ? ' now' : ''}`;
+    c.used.replaceChildren(...(mine ? [tick(), 'In use'] : by.slice(0, 1).flatMap((s) => [spaceMark(s), by.length > 1 ? `${nameOf(s)} and ${by.length - 1} more` : nameOf(s)])));
+    // (Rebuilt with the keyboard on one of them: it stays on the button in its place.)
+    const had = [...c.acts.children].indexOf(root!.activeElement as Element);
+    c.acts.replaceChildren(...actions(t, mine, forSpace, false));
+    if (had >= 0) (c.acts.children[Math.min(had, c.acts.children.length - 1)] as HTMLElement | undefined)?.focus({ preventScroll: true });
+  }
+  const spaceMark = (s: { emoji?: string, color?: string }) => {
+    if (s.emoji) return h('span', { 'aria-hidden': 'true' }, themeText(s.emoji, 8));
+    const dot = h('i', { class: 'dot' });
+    if (/^#[0-9a-f]{3,8}$/i.test(s.color ?? '')) dot.style.setProperty('--c', s.color!);
+    return dot;
+  };
+  /** What can be done with a theme, its main one first: on a card's back, and at the head of the theme's page. */
+  function actions(t: StoreTheme, mine: boolean, space: SpaceUse | null, page: boolean): HTMLElement[] {
+    const out: HTMLElement[] = [];
+    const where = nameOf(space);
+    const go = (key: string, label: string, name: string, click: () => void, main = false) => out.push(h('button', { class: main ? 'b go' : 'b', 'data-key': `${key}:${t.id}`, 'aria-label': name, click }, label));
+    const trying = kept.trying?.theme === t.id && kept.trying.space === space?.id;
+    if (t.here && (!mine || trying)) go('use', trying ? 'Keep It' : `Use in ${where}`, `Use ${t.name} in ${where}`, () => use(t), true);
+    if (trying) go('back', 'Put Back', `Put back the theme ${where} had`, () => endTry(false));
+    if (t.here && mine && !trying && page) out.push(h('span', { class: 'used now' }, tick(), `In use in ${where}`));
+    if (t.here && !mine && page) go('try', 'Try It', `Try ${t.name} in ${where}`, () => tryIt(t));
+    // (One of the store's not here yet is only ever tried first: Margin.app downloads it and draws it, and Use Theme in
+    // its bar installs it.)
+    if (!t.here) go('get', 'Try It', `Try ${t.name}`, () => act(`${STORE_TRY}${t.id}`), true);
+    if (t.row?.state === 'update' && page) go('update', `Update to ${t.row.version}`, `Update ${t.name} to ${t.row.version}`, () => act(`${STORE_TRY}${t.id}`));
+    if (!page) go('more', 'More', `More about ${t.name}`, () => open(t.id), mine && t.here);
+    return out;
+  }
+  /** One of the things only a theme from outside has (ui/theme-store/acts.ts): `still` while its page, or the list, shows. */
+  function act(key: string) {
+    acts.pressed();
+    const at = kept.open;
+    acts.run(key, () => !!mount && kept.open === at);
+  }
+  const said = (key: string) => (rt.ui.settingsStatus ?? {})[key] ?? null;
+  /** What came of it, on a line of its own. */
+  const line = (...keys: string[]) => {
+    const what = keys.map(said).filter((x) => x?.text);
+    return what.map((x) => h('p', { class: x!.error ? 'line no' : 'line', role: 'status' }, themeText(x!.text, 400)));
+  };
+
+  // ---- the list of them ------------------------------------------------------------------------------------------
+  function drawList() {
+    const list = storeThemes(features());
+    cards = new Map(list.map((t) => [t.id, makeCard(t)]));
+    const grid = h('ul', { class: 'grid', 'aria-label': 'Themes', keydown: arrows });
+    const nothing = h('div', { class: 'say', role: 'status' });
+    const groups = h('div', { class: 'groups', role: 'group', 'aria-label': 'Show' }, STORE_GROUPS.map((g) =>
+      h('button', { 'data-group': g.id, 'data-key': `group:${g.id}`, click: () => { kept.group = g.id; kept.top = body.scrollTop = 0; refresh(); } }, g.name)));
+    const field = h('input', { type: 'search', placeholder: 'Search themes', 'aria-label': 'Search themes', 'data-key': 'find', spellcheck: 'false', autocomplete: 'off', maxlength: 80,
+      input: () => { kept.find = field.value; body.scrollTop = 0; refresh(); } });
+    field.value = kept.find;
+    const picker = h('select', { 'aria-label': 'The space the theme is for', 'data-key': 'space', change: () => { kept.space = picker.value; refresh(); } });
+    const sort = h('select', { 'aria-label': 'Order', 'data-key': 'sort', change: () => { kept.sort = sort.value; refresh(); } }, STORE_SORTS.map((s) => h('option', { value: s.id }, s.name)));
+    sort.value = kept.sort;
+    const modes = modeSwitch();
+    const top = h('header', { class: 'top' },
+      h('div', { class: 'bar' }, h('h1', { tabindex: -1 }, 'Themes'), h('span', { class: 'pick' }, h('i', { 'aria-hidden': 'true' }, 'for'), picker, down()), h('span', { class: 'gap' }),
+        h('span', { class: 'find' }, svg('M9.2 9.2 12.5 12.5M10 6A4 4 0 1 1 2 6 4 4 0 0 1 10 6'), field), modes, doneButton()),
+      h('div', { class: 'bar second' }, groups, h('span', { class: 'gap' }), h('span', { class: 'pick' }, sort, down())));
+    const foot = h('section', { class: 'foot', 'aria-label': 'Add a theme' });
+    body = h('div', { class: 'body', tabindex: -1, scroll: () => { kept.top = body.scrollTop; top.classList.toggle('under', kept.top > 0); drawings.quiet(); } }, grid, nothing, foot);
+    store.replaceChildren(top, body, live);
+    drawings.begin(body, 200);
+
+    let choices = '';
+    refresh = () => {
+      const used = spacesByTheme(rt.state, features());
+      const at = target();
+      const forSpace = at && { id: at.id, name: at.name ?? '', emoji: at.emoji ?? '', color: at.color ?? '' };
+      const named = JSON.stringify(spaces().map((s) => [s.id, s.name, s.emoji]));
+      if (named !== choices) {
+        choices = named;
+        picker.replaceChildren(...spaces().map((s) => h('option', { value: s.id }, `${s.emoji ? `${themeText(s.emoji, 8)} ` : ''}${nameOf(s)}`)));
+      }
+      if (at) picker.value = at.id;
+      drawMode(modes);
+      for (const b of groups.children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.group === kept.group));
+      const shown = shownThemes(list, { group: kept.group, find: kept.find, sort: kept.sort, used });
+      for (const t of shown) drawCard(cards.get(t.id)!, used, forSpace);
+      const rows = shown.map((t) => cards.get(t.id)!.el);
+      if (rows.length !== grid.children.length || rows.some((el, i) => grid.children[i] !== el)) grid.replaceChildren(...rows);
+      for (const t of shown) if (drawable(t)) drawInto(cards.get(t.id)!.front, t, 'card');
+      const people = kept.group === 'people' ? peopleWords(features()) : '';
+      nothing.hidden = !!shown.length && !people;
+      const words = shown.length ? people : people || (kept.find.trim() ? `No theme matches “${kept.find.trim()}”.` : kept.group === 'used' ? 'No space uses one of these.' : 'No themes here.');
+      if (nothing.textContent !== words) nothing.replaceChildren(h('p', {}, words));
+      drawFoot(foot);
+    };
+    refresh();
+    body.scrollTop = kept.top;
+    const again = kept.turned ? cards.get(kept.turned) : null;
+    if (again?.el.isConnected) { again.el.classList.add('live', 'turned'); turned = pointed = again; }
+  }
+  /** Under the cards: a theme of one's own added, and what came of it. */
+  let footSays = '';
+  function drawFoot(foot: HTMLElement) {
+    const f = features();
+    foot.hidden = !f?.importThemes;
+    const says = JSON.stringify([said('themeImport'), said('themeLink'), said('storeRefresh'), f?.themeStore?.state]);
+    if (foot.hidden || (foot.firstChild && says === footSays)) return;
+    footSays = says;
+    const had = (root!.activeElement as HTMLElement | null)?.dataset.key;
+    const add = (key: string, label: string, about: string) => h('div', { class: 'add' }, h('button', { class: 'b', 'data-key': key, click: () => act(key) }, label), h('p', {}, about), line(key));
+    foot.replaceChildren(h('h2', {}, 'Add a theme'),
+      add('themeImport', 'Import Theme…', 'A copy of a theme, from a .margintheme file or a folder. A theme runs no code and loads nothing from outside itself.'),
+      // (With the store: only the Mac's app follows a folder. page/features.rs ThemeStore)
+      ...(f?.themeStore ? [add('themeLink', 'Load Unpacked…', 'For making a theme: Margin follows its folder and draws it again each time you save.'),
+        add('storeRefresh', 'Refresh', 'Asks again for the themes other people made.')] : []));
+    if (had) foot.querySelector<HTMLElement>(`[data-key="${had}"]`)?.focus({ preventScroll: true });
+  }
+  /** The arrow keys, from card to card as they lie. */
+  function arrows(e: KeyboardEvent) {
+    const from = (e.target as Element).closest('.cap');
+    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!from || !step || e.metaKey || e.altKey || e.ctrlKey) return;
+    e.preventDefault();
+    const caps = [...(e.currentTarget as Element).querySelectorAll<HTMLElement>('.cap')];
+    const top = caps[0].offsetTop;
+    const across = Math.max(1, caps.findIndex((c) => c.offsetTop > top) < 0 ? caps.length : caps.findIndex((c) => c.offsetTop > top));
+    const next = caps[caps.indexOf(from as HTMLElement) + step[0] + step[1] * across];
+    next?.focus();
+    next?.closest('.card')?.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** The store closed, as its tab is: the person's back on what they had before it. */
+  function doneButton() {
+    return h('button', { class: 'b', 'data-key': 'done', click: () => {
+      const tab = rt.vm?.tab?.id ?? rt.vm?.space?.today.find((x) => x.active)?.id;
+      if (tab != null) rt.dispatch('tab.close', tab, 'behavior');
+    } }, 'Done');
+  }
+  const modeSwitch = () => h('div', { class: 'seg', role: 'group', 'aria-label': 'Pictures in' }, (['light', 'dark'] as const).map((m) =>
+    h('button', { 'data-mode': m, 'data-key': `mode:${m}`, click: () => { kept.mode = m === appearance() ? null : m; refresh(); } }, m === 'light' ? 'Light' : 'Dark')));
+  const drawMode = (el: HTMLElement) => { for (const b of el.children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.mode === mode())); };
+
+  // ---- one theme's own page --------------------------------------------------------------------------------------
+  function open(id: string | null) {
+    const from = id && !kept.open ? cards.get(id)?.pic.getBoundingClientRect() ?? null : null;
+    const back = kept.open;
+    kept.open = id;
+    kept.shot = 'window';
+    kept.pageTop = 0;
+    turn(null);
+    draw();
+    if (id) {
+      grow(from);
+      store.querySelector<HTMLElement>('.one h1')?.focus({ preventScroll: true });
+    } else if (back) cards.get(back)?.cap.focus({ preventScroll: true });
+  }
+  /** The theme's picture grown out of its card, as far as it's a picture there. */
+  function grow(from: DOMRect | null) {
+    const big = store.querySelector<HTMLElement>('.big');
+    if (!from?.width || !big || win.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const to = big.getBoundingClientRect();
+    big.style.transform = `translate(${from.left - to.left}px,${from.top - to.top}px) scale(${from.width / to.width})`;
+    void big.offsetWidth;
+    big.classList.add('grow');
+    big.style.transform = 'none';
+    big.addEventListener('transitionend', () => { big.classList.remove('grow'); big.style.transform = ''; }, { once: true });
+  }
+  function drawTheme(t: StoreTheme) {
+    cards = new Map();
+    const acts = h('div', { class: 'acts' });
+    const big = h('div', { class: 'big' });
+    const modes = modeSwitch();
+    const shots = t.pictures ? SHOTS : drawable(t) ? DRAWN : [];
+    if (!shots.some(([s]) => s === kept.shot)) kept.shot = 'window';
+    const thumbs = shots.map(([shot, label]) => {
+      const box = h('span', {});
+      return { shot, box, el: h('button', { class: 'th', 'data-key': `shot:${shot}`, click: () => { kept.shot = shot; refresh(); } }, box, label) };
+    });
+    const facts = h('dl', { class: 'facts' });
+    const lines = h('div', { class: 'lines' });
+    const where = h('section', { 'aria-label': 'Where it’s used' });
+    const more = h('div', { class: 'acts more' });
+    const shownSpace = () => spaces().find((s) => s.id === rt.vm?.space?.id);
+    const options = t.here ? themeOptionsPart(rt, h, t, { say, tryIt: () => tryIt(t, shownSpace()) }) : null;
+    body = h('div', { class: 'body', tabindex: -1, scroll: () => { kept.pageTop = body.scrollTop; drawings.quiet(); } }, h('article', { class: 'one', 'aria-label': t.name },
+      h('div', { class: 'head' }, h('div', {}, h('h1', { tabindex: -1 }, t.name), t.tagline && h('p', {}, t.tagline)), acts), lines,
+      h('div', { class: 'stage' }, h('div', {}, shots.length ? [big, h('div', { class: 'strip' }, thumbs.map((x) => x.el), modes)] : h('p', { class: 'say' }, `${noPicture(t).textContent} ${t.here ? '' : 'Try It shows it in your own window.'}`)),
+        h('aside', {}, facts, more)),
+      h('p', { class: 'lead' }, t.description || 'Its author wrote no description.'), options?.el, t.here && where));
+    const top = h('header', { class: 'top' }, h('div', { class: 'bar' }, h('button', { class: 'crumb', 'data-key': 'back', click: () => open(null) }, svg('M8.8 3 4.8 7l4 4'), 'Themes'), h('span', { class: 'gap' }), doneButton()));
+    store.replaceChildren(top, body, live);
+    drawings.begin(body, 420);
+    let at = '';
+    refresh = () => {
+      const f = features();
+      const by = spacesByTheme(rt.state, f);
+      const used = by.get(t.id) ?? [];
+      const space = target(), front = shownSpace();
+      options?.draw(front && used.some((s) => s.id === front.id) ? null : nameOf(front));
+      const mine = !!space && used.some((s) => s.id === space.id);
+      const keys = [`${STORE_TRY}${t.id}`, `${THEME_SHARE}${t.id}`, `${THEME_EXPORT}${t.id}`, `${STORE_REPORT}${t.id}`, ...(t.from === 'folder' ? ['themeLink'] : [])];
+      const fresh = newSpaceTheme(rt.state?.settings, f);
+      const key = JSON.stringify([[...by], space?.id, mode(), kept.shot, t.row, keys.map(said), fresh, kept.trying]);
+      if (key === at) return;
+      at = key;
+      const had = (root!.activeElement as HTMLElement | null)?.dataset.key ?? null;
+      acts.replaceChildren(...actions(t, mine, space && { id: space.id, name: space.name ?? '', emoji: space.emoji ?? '', color: space.color ?? '' }, true));
+      lines.replaceChildren(...line(...keys));
+      if (t.pictures) {
+        colors(big, t);
+        const label = SHOTS.find(([s]) => s === kept.shot)![1].toLowerCase();
+        big.replaceChildren(picture(t, kept.shot, `${t.name}, ${mode()}: ${label}`, true));
+        for (const x of thumbs) {
+          colors(x.box, t);
+          x.box.replaceChildren(picture(t, x.shot, ''));
+          x.el.setAttribute('aria-pressed', String(x.shot === kept.shot));
+        }
+        drawMode(modes);
+      }
+      if (drawable(t)) {
+        drawInto(big, t, kept.shot as DrawnShot);
+        for (const x of thumbs) {
+          drawInto(x.box, t, x.shot as DrawnShot, false);
+          x.el.setAttribute('aria-pressed', String(x.shot === kept.shot));
+        }
+        drawMode(modes);
+      }
+      drawWhere(where, t, by, fresh);
+      facts.replaceChildren(...themeFacts(t, used.map(nameOf), features()).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]));
+      drawMore(more, t);
+      if (had && !root!.activeElement) (store.querySelector<HTMLElement>(`[data-key="${win.CSS.escape(had)}"]`) ?? acts.querySelector('button') ?? store.querySelector<HTMLElement>('.one h1'))?.focus({ preventScroll: true });
+    };
+    refresh();
+    body.scrollTop = kept.pageTop;
+  }
+  /** Every space, with what it uses now: this theme given to any of them, or to all, or to the ones made from now on. */
+  function drawWhere(el: HTMLElement, t: StoreTheme, by: ReadonlyMap<string, SpaceUse[]>, fresh: string | null) {
+    const names = new Map(storeThemes(features()).map((x) => [x.id, x.name]));
+    const all = [...by].flatMap(([id, list]) => list.map((s) => ({ ...s, theme: id })));
+    const order = spaces().map((s) => all.find((x) => x.id === s.id)!).filter(Boolean);
+    const others = order.filter((s) => s.theme !== t.id);
+    const everywhere = others.length > 1 && h('button', { class: 'b', 'data-key': 'every', click: () => { for (const s of others) use(t, s); say(`Every space uses ${t.name} now.`); } }, 'Use in Every Space');
+    const box = h('input', { type: 'checkbox', 'data-key': 'fresh', change: () => saveFresh(box.checked ? t.id : '') });
+    box.checked = fresh === t.id;
+    el.replaceChildren(h('h2', {}, 'Your spaces'),
+      h('ul', { class: 'spaces' }, order.map((s) => h('li', {}, spaceMark(s), h('b', {}, nameOf(s)),
+        s.theme === t.id ? h('span', { class: 'used now' }, tick(), 'In use') : [h('span', { class: 'used' }, names.get(s.theme) ?? ''), h('button', { class: 'b', 'data-key': `space:${s.id}`, 'aria-label': `Use ${t.name} in ${nameOf(s)}`, click: () => use(t, s) }, 'Use')]))),
+      h('div', { class: 'acts' }, everywhere, h('label', { class: 'check' }, box, 'Use it for new spaces')));
+  }
+  function saveFresh(id: string) {
+    void rt.host.send('updateSettings', { patch: { [NEW_SPACE_THEME]: id } });
+  }
+  /** What a theme from outside has besides: shared, reported, followed no more, removed. */
+  function drawMore(el: HTMLElement, t: StoreTheme) {
+    const f = features();
+    const out: HTMLElement[] = [];
+    const go = (key: string, label: string, bad = false) => out.push(h('button', { class: bad ? 'b no' : 'b', 'data-key': key, click: () => act(key) }, label));
+    if (f?.themeStore && t.here && (t.from === 'copy' || t.from === 'folder')) go(`${THEME_SHARE}${t.id}`, 'Share…');
+    if (f?.themeStore && t.here && t.from !== 'margin') go(`${THEME_EXPORT}${t.id}`, 'Save a Copy…');
+    if (t.row && t.row.state !== 'yours') go(`${STORE_REPORT}${t.id}`, 'Report…');
+    if (t.from === 'folder') go(`${UNLINK_PREFIX}${t.id}`, 'Unlink');
+    if (t.here && t.from !== 'margin') go(`${REMOVE_PREFIX}${t.id}`, 'Remove…', true);
+    el.hidden = !out.length;
+    el.replaceChildren(...out);
+  }
+
+  // ---- its place in the window -----------------------------------------------------------------------------------
+  function draw() {
+    pointed = turned = null;
+    const list = storeThemes(features());
+    const one = kept.open ? list.find((t) => t.id === kept.open) : null;
+    if (one) drawTheme(one); else { kept.open = null; drawList(); }
+  }
+  /** The accent chosen for the theme it's drawn in: the page's own too. */
+  function dress() {
+    panelTheme(store, rt.themeInfo.id, rt.state?.settings);
+    const key = pageAccent(rt.themeInfo.id, rt.state?.settings?.themes?.[rt.themeInfo.id], rt.vm?.space?.color);
+    if (key) store.style.setProperty('--key', key); // (else the theme's, or its scheme's: `panelTheme`)
+  }
+  /** What the page is made for: anything else that changes is drawn into it as it stands. */
+  const madeFor = () => { const f = features(); return JSON.stringify([f?.userThemes ?? null, f?.themeStore ?? null]); };
+
+  function show(slot: HTMLElement) {
+    mount = h('div', { 'data-theme-store': '' });
+    mount.style.cssText = `all:initial!important;display:block!important;contain:strict!important;overflow:hidden!important;border-radius:inherit!important;${
+      win.getComputedStyle(slot).position === 'static' ? 'position:relative!important;height:100%!important;width:100%!important' : 'position:absolute!important;inset:0!important;z-index:1!important'}`;
+    root = panelRoot(mount, rt);
+    live = h('output', { class: 'sr', 'aria-live': 'polite' });
+    store = h('main', { class: 'store', 'aria-label': 'Themes', keydown: keys, pointermove: (e: PointerEvent) => { lastX = e.clientX; } });
+    // (Which part has the keyboard, for the page's next draw in another theme. The page is held still while that theme
+    // comes, and lets go of the keys by itself: still this one's.)
+    store.addEventListener('focusin', (e) => { kept.focus = (e.target as HTMLElement).dataset?.key ?? null; });
+    store.addEventListener('focusout', (e) => { if (!e.relatedTarget && !slot.inert && !away) kept.focus = null; });
+    const own = view.rootElement()?.getAttribute('m-appearance');
+    store.style.colorScheme = own === 'light' || own === 'dark' ? own : 'light dark';
+    dress();
+    root.append(h('style', {}, STORE_STYLE), store);
+    slot.append(mount);
+    const focus = kept.focus;
+    drawnFor = madeFor();
+    draw();
+    const active = doc.activeElement;
+    if (focus && (!active || active === doc.body)) store.querySelector<HTMLElement>(`[data-key="${win.CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
+    rt.host.perform?.('theme.store.open');
+    rt.panelChanged();
+  }
+  function hide(leaving: boolean) {
+    if (!mount) return;
+    away = !leaving;
+    rt.cancel(resting);
+    drawings.forget();
+    mount.remove();
+    mount = root = null;
+    cards = new Map();
+    pointed = turned = null;
+    refresh = () => {};
+    // (Another tab in front: its pictures given back. Come back to, it's on the page it was on; asked for anew, on its
+    // list: `aim`.)
+    if (leaving) { kept.images.clear(); kept.turned = kept.focus = null; }
+  }
+  function keys(e: KeyboardEvent) {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    const field = e.target as HTMLInputElement;
+    if (field.type === 'search' && field.value) { e.preventDefault(); field.value = kept.find = ''; refresh(); return; }
+    if (kept.open) { e.preventDefault(); open(null); }
+  }
+
+  return {
+    pointAt,
+    /** The space the store is for: where a theme added from it is used (host/overlay.ts). */
+    space: () => target()?.id ?? null,
+    /** The store asked for, for space `id` (none: the one shown): it opens on its list. */
+    aim(id: string | null) {
+      Object.assign(kept, { space: id, open: null, group: 'all', find: '', top: 0, turned: null, focus: null });
+      if (mount) draw();
+    },
+    afterRender(vm: ViewModel) {
+      tryBar();
+      // (Held still while the theme just chosen is on its way: ui/render.ts holdLauncher.)
+      if (view.holdLauncher) return;
+      const slot = vm.launcher?.themes ? view.rootElement()?.querySelector<HTMLElement>('m-launcher') ?? null : null;
+      if (!slot) { hide(true); if (!vm.launcher?.themes && kept.images.size) kept.images.clear(); return; }
+      if (mount && mount.parentNode !== slot) hide(false);
+      if (!mount) return show(slot);
+      dress();
+      if (madeFor() !== drawnFor) { drawnFor = madeFor(); draw(); } else refresh();
+    },
+    destroy: () => { hide(false); bar?.remove(); },
+    /** For the tests: its parts are closed to the page. */
+    parts: () => root,
+    drawings: () => drawings.count(),
+    tryParts: () => (bar && panelAt(bar)) ?? null,
+  };
+}

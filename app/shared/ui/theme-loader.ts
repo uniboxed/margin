@@ -18,6 +18,7 @@ import { checkManifest, settingValueOk } from './theme-schema.ts';
 import { buildTemplate } from './render.ts';
 import { takeMarks, type LookMarks } from './look-marks.ts';
 import { PACKAGE_THEMES } from './themes/packages.ts';
+import { chosenFor, tunedCss } from './theme-options.ts';
 
 /** The themes Margin ships as packages (app/shared/ui/themes/<id>/, themes/packages.ts). */
 export const BUILTIN_THEMES = PACKAGE_THEMES;
@@ -218,11 +219,14 @@ export type LoadedTheme = {
   ok: true, id: string, manifest: any, report: any,
   template: DocumentFragment, marks?: LookMarks | null, sheet: CSSStyleSheet, settingsSheet: CSSStyleSheet,
   fonts: FontFace[], fontErrors: string[],
-  setSettings(values: Record<string, any> | null | undefined): void,
+  /** True: its sheet itself is another one now (Margin's own options: ui/theme-options.ts), not only its variables. */
+  setSettings(values: Record<string, any> | null | undefined): boolean,
   /** Its sheet as it is in one light or dark, whatever the page's own is (ui/scheme-css.ts); made once, as it's needed. */
   inScheme(scheme: Scheme): CSSStyleSheet,
   /** Its sheets made afresh (`sheet`, and `inScheme`'s: now with `schemes`, else as they're needed). */
   remake(schemes: boolean): void,
+  /** Told as `sheet` is written again (`setSettings`): what its owner had changed in its rules is gone (host/overlay.ts). */
+  rewritten?: ((sheet: CSSStyleSheet) => void) | null,
   unload(): void,
 };
 
@@ -247,12 +251,27 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
   const sheetOf = (css: string) => { const sheet = new win.CSSStyleSheet(); sheet.replaceSync(css); return sheet; };
   const settingsSheet = new win.CSSStyleSheet();
   const manifest = report.manifest;
-  const setSettings = (saved: Record<string, any> | null | undefined) => settingsSheet.replaceSync(settingsCss(resolveSettings(manifest, saved)));
-  setSettings(settings);
+  // (Its own settings as variables; what Margin's own options change, in its sheet: ui/theme-options.ts. Read again only
+  // when one of those changed: a sidebar's edge being dragged comes through here with each step.)
+  let tuned = '{}', css = report.css;
+  let theme: LoadedTheme | null = null;
   let made: Partial<Record<Scheme, CSSStyleSheet>> = {};
-  const inScheme = (scheme: Scheme) => (made[scheme] ??= sheetOf(cssIn(report.css, scheme)));
+  const setSettings = (saved: Record<string, any> | null | undefined) => {
+    settingsSheet.replaceSync(settingsCss(resolveSettings(manifest, saved)));
+    const chosen = chosenFor(manifest.id, saved), now = JSON.stringify(chosen);
+    if (now === tuned) return false;
+    tuned = now;
+    css = tunedCss(report.css, manifest.id, chosen);
+    if (!theme) return true; // (being read: its sheets are made of this)
+    theme.sheet.replaceSync(css);
+    for (const scheme of ['light', 'dark'] as const) made[scheme]?.replaceSync(cssIn(css, scheme));
+    theme.rewritten?.(theme.sheet);
+    return true;
+  };
+  setSettings(settings);
+  const inScheme = (scheme: Scheme) => (made[scheme] ??= sheetOf(cssIn(css, scheme)));
   const both = () => { inScheme('light'); inScheme('dark'); };
-  const sheet = sheetOf(report.css);
+  const sheet = sheetOf(css);
   if (schemes) both();
   // (The checked manifest's fonts: theme-schema.ts.)
   const faces = manifest.fonts.map((f: { family: string, file: string, weight?: string, style?: string, unicodeRange?: string }) => new win.FontFace(f.family, files[f.file].slice().buffer, {
@@ -264,7 +283,7 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
   loaded.forEach((r, i) => {
     if (r.status === 'fulfilled') { doc.fonts.add(r.value); fonts.push(r.value); } else fontErrors.push(`${manifest.fonts[i].file}: ${r.reason?.message ?? r.reason}`);
   });
-  const theme: LoadedTheme = {
+  const own: LoadedTheme = theme = {
     ok: true,
     id: manifest.id,
     manifest,
@@ -277,10 +296,10 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
     fontErrors,
     setSettings,
     inScheme,
-    remake(schemes) { theme.sheet = sheetOf(report.css); made = {}; if (schemes) both(); },
+    remake(schemes) { own.sheet = sheetOf(css); made = {}; if (schemes) both(); },
     unload() { for (const face of fonts) doc.fonts.delete(face); },
   };
-  return theme;
+  return own;
 }
 
 // ---------------------------------------------------------------------------

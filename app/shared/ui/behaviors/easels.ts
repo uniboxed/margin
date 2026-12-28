@@ -74,7 +74,7 @@ function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
   const style = el('style', '', EASEL_STYLE);
   const dialog = el('dialog');
   dialog.setAttribute('aria-label', 'Easels');
-  panelTheme(dialog, rt.themeInfo.id);
+  panelTheme(dialog, rt.themeInfo.id, rt.state?.settings);
   dialog.style.setProperty('--tint', rt.vm?.space.color || '#b9bdfe');
   const appearance = rt.view.rootElement()?.getAttribute('m-appearance');
   if (appearance === 'light' || appearance === 'dark') dialog.style.colorScheme = appearance;

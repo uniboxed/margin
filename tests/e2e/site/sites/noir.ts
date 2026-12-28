@@ -42,11 +42,11 @@ function home() {
 
 const CSS = `
 @font-face { font-family: "Archivo Black"; src: url(/fonts/archivo-black-latin.woff2) format("woff2"); font-display: swap; }
-@font-face { font-family: "Space Grotesk"; src: url(/fonts/space-grotesk-latin.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: "Archivo"; src: url(/fonts/archivo-latin.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
 :root { color-scheme: dark; --bg: #0b0b0c; --ink: #ece7df; --dim: #8d877f; --ember: #ff5a36; --line: #26262a; }
 * { box-sizing: border-box; }
 html { background: var(--bg); }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.55 "Space Grotesk", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.55 "Archivo", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 a { color: inherit; text-decoration: none; }
 .nav { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 40px; padding: 22px 48px; background: linear-gradient(var(--bg) 60%, transparent); }
 .mark { font: 28px/1 "Archivo Black", sans-serif; letter-spacing: -.02em; }
@@ -77,9 +77,9 @@ a { color: inherit; text-decoration: none; }
 .cap b { color: var(--ink); font-weight: 500; font-size: 18px; }
 .cap .n { font-family: "Archivo Black", sans-serif; color: var(--ember); font-size: 13px; }
 .about { padding: 40px 48px 80px; border-top: 1px solid var(--line); }
-.about h2 { font: 15px "Space Grotesk", sans-serif; color: var(--dim); font-weight: 400; margin: 0 0 24px; }
+.about h2 { font: 15px "Archivo", sans-serif; color: var(--dim); font-weight: 400; margin: 0 0 24px; }
 .cols { display: grid; grid-template-columns: 1.2fr 1fr; gap: 64px; }
-.big { font: 500 clamp(28px, 3vw, 42px)/1.2 "Space Grotesk", sans-serif; letter-spacing: -.02em; margin: 0; }
+.big { font: 500 clamp(28px, 3vw, 42px)/1.2 "Archivo", sans-serif; letter-spacing: -.02em; margin: 0; }
 .cols div p { color: #b8b2a9; margin: 0 0 16px; }
 .clients { list-style: none; padding: 0; margin: 56px 0; display: flex; flex-wrap: wrap; gap: 12px; }
 .clients li { border: 1px solid var(--line); border-radius: 999px; padding: 8px 18px; font-size: 15px; color: #c4beb5; }
@@ -100,7 +100,7 @@ export default {
   host: 'noir.test',
   name: 'NOIR',
   blurb: 'An independent design studio in Lisbon.',
-  look: { bg: '#0b0b0c', ink: '#ece7df', accent: '#ff5a36', dark: true, font: '"Space Grotesk", system-ui, sans-serif' },
+  look: { bg: '#0b0b0c', ink: '#ece7df', accent: '#ff5a36', dark: true, font: '"Archivo", system-ui, sans-serif' },
   iconLink: ICON,
   fonts: true,
   pages: [{ path: '/', title: 'NOIR — Ines Varga, design studio', what: 'A dark portfolio: big type in a bundled font, a grid of work, dark theme-color', art: art('abstract', { seed: 4, w: 900, h: 600 }) }],
