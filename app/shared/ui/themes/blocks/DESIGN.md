@@ -41,7 +41,7 @@ fields next to each other are the same size, and the line of the page's strip ne
 | Red `#e0201b` | what's in front, chosen, on; and what can't be undone |
 | Blue `#1746a8` | what opens or does something: the main button, a folder, a command |
 | Yellow `#ffd20a` | what sounds, waits, asks or is pressed; searches |
-| The space's color | the plane beside the space's name, its cells at the foot of the column, and the canvas of Create a Space. Nowhere else, so any color fits. What stands on it is black, or white on a deep one |
+| The space's color | the plane beside the space's name, its cells at the foot of the column, and the canvas of Create a Space. Nowhere else, so any color fits. What stands on it is black, or white on a deep one. Colors or a picture chosen for a space show in the same plane, and in the field left open under the last tab |
 
 White is read on red and blue, black on yellow (4.5 : 1 or more). Red and blue as *words* are darker on white (`#b3120e`,
 `#1746a8`) and lighter on the dark paper (`#ff8f88`, `#8fb0ff`).
@@ -49,6 +49,9 @@ White is read on red and blue, black on yellow (4.5 : 1 or more). Red and blue a
 **States.** Under the pointer: the lightest gray, or in a menu blue. Pressed: yellow. In front: the name's plane is red, the
 icon stays in its white cell so a site's own colors keep. Playing: the speaker's cell is yellow. Asleep: gray. With the keys:
 a 3 px blue frame, inside the cell. Off: half as strong.
+
+**Little room.** Whole cells or none. In a narrow window the page's strip gives up Reload first, then Forward, then Back; the
+address and the three planes stay. A name takes two lines in a small tile, three in the big one, and is cut after that.
 
 **Motion.** A plane drops 14 px into its field or grows along one side, `cubic-bezier(.2,.8,.2,1)`, 90 to 240 ms,
 `transform` and `opacity` alone, never a turn and never a scale both ways. What's under the pointer changes at once. With

@@ -42,9 +42,9 @@
 @media (max-height: 560px) { .blocks .margin-sidebar .ns-art { flex-basis: 84px; } .blocks .margin-sidebar .ns-text { display: none; } .blocks .margin-sidebar .ns-title { padding-bottom: 14px; } }
 
 /* A color to choose: a cell of the paint box; the one chosen has a black block on white in it. */
-.blocks :is(.margin-sidebar, .lib-card) .swatch { min-width: 0; height: 32px; padding: 0; border: 0; border-radius: 0; background: var(--chip-color); }
+.blocks :is(.margin-sidebar, .lib-card) .swatch { width: 100%; min-width: 0; height: 32px; aspect-ratio: auto; margin: 0; padding: 0; border: 0; border-radius: 0; background: var(--chip-color); box-shadow: none; }
 .blocks :is(.margin-sidebar, .lib-card) .swatch:hover { background: linear-gradient(#ffffff, #ffffff) center / 8px 8px no-repeat, var(--chip-color); }
-.blocks :is(.margin-sidebar, .lib-card) .swatch[aria-checked="true"] { background: linear-gradient(#0c0c0e, #0c0c0e) center / 10px 10px no-repeat, linear-gradient(#ffffff, #ffffff) center / 18px 18px no-repeat, var(--chip-color); }
+.blocks :is(.margin-sidebar, .lib-card) .swatch[aria-checked="true"] { background: linear-gradient(#0c0c0e, #0c0c0e) center / 10px 10px no-repeat, linear-gradient(#ffffff, #ffffff) center / 18px 18px no-repeat, var(--chip-color); box-shadow: none; }
 .blocks :is(.margin-sidebar, .lib-card) .swatch:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 
 .blocks .margin-sidebar .pull-new { display: none; position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
