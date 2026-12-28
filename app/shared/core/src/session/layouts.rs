@@ -16,6 +16,7 @@
 //!   and drawn there as a card), in full screen, its page's full-screen layout, hosting, its page area measured.
 
 use super::engine_op::EngineOp;
+use super::failed::why;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
@@ -47,6 +48,9 @@ pub(crate) struct PaneOpens {
     /// By Margin window: the split shown there and its panes kept in it whose window didn't open (their boxes say so),
     /// as last told to the window (`set_panes_unopened`).
     unopened: BTreeMap<i64, (String, Vec<String>)>,
+    /// Why, by item (failed.rs `why`), and what each window was last told of them.
+    whys: BTreeMap<String, &'static str>,
+    whys_told: BTreeMap<i64, Vec<&'static str>>,
 }
 
 /// One part of a layout (HostedSession `LayoutPart`).
@@ -66,6 +70,8 @@ struct Part {
 pub(crate) struct Result {
     pub(crate) shown: bool,
     pub(crate) why: Option<String>,
+    /// The step it failed at, as the engine names it.
+    pub(crate) step: Option<String>,
     pub(crate) said: String,
     /// Its open given up for another item picked meanwhile (HostEngine `openWanted`: an app waiting for keys let go).
     pub(crate) superseded: bool,
@@ -74,8 +80,10 @@ pub(crate) struct Result {
 impl Result {
     pub(crate) fn read(v: &Value) -> Result {
         let shown = v.get("shown").and_then(Value::as_str).is_some();
-        let superseded = v.get("failed").and_then(Value::as_str) == Some("superseded");
-        Result { shown, why: v.get("why").and_then(Value::as_str).map(str::to_string), said: String::new(), superseded }
+        let step = v.get("failed").and_then(Value::as_str).map(str::to_string);
+        let superseded = step.as_deref() == Some("superseded");
+        let why = v.get("why").and_then(Value::as_str).map(str::to_string);
+        Result { shown, why, step, said: String::new(), superseded }
     }
 }
 
@@ -103,22 +111,49 @@ impl Core {
         self.unopened_follow_layouts();
     }
 
-    /// A split's panes kept in it whose window didn't open, in `w` (`split`'s; none: `[]`): told to the window when
-    /// it changes.
+    /// A split's panes kept in it whose window didn't open, in `w` (`split`'s; none: `[]`), each with why (`pane_why`):
+    /// told to the window when it changes.
     pub(crate) fn set_unopened(&self, w: i64, split: &str, items: Vec<String>) {
-        let next = (!items.is_empty()).then(|| (split.to_string(), items));
-        let changed = {
+        let mut told = Vec::new();
+        {
             let mut p = self.panes.borrow_mut();
-            let was = p.unopened.get(&w).cloned();
-            match &next {
-                Some(n) => p.unopened.insert(w, n.clone()),
-                None => p.unopened.remove(&w),
-            };
-            was.map(|(_, i)| i) != next.as_ref().map(|(_, i)| i.clone())
-        };
-        if changed {
-            self.ports.set_panes_unopened(w, next.as_ref().map_or(&[][..], |(_, i)| i.as_slice()));
+            let was = p.unopened.remove(&w).map(|(_, i)| i).unwrap_or_default();
+            let whys: Vec<&'static str> = items.iter().map(|i| p.whys.get(i).copied().unwrap_or_default()).collect();
+            let as_told = was == items && p.whys_told.get(&w).map_or(items.is_empty(), |t| *t == whys);
+            if items.is_empty() {
+                p.whys_told.remove(&w);
+            } else {
+                p.whys_told.insert(w, whys.clone());
+                p.unopened.insert(w, (split.to_string(), items.clone()));
+            }
+            if as_told {
+                return;
+            }
+            told.extend(items.into_iter().zip(whys));
         }
+        self.ports.set_panes_unopened(w, &told);
+    }
+
+    /// Why `item` has no window in its split, for its pane's box (failed.rs `why`).
+    pub(crate) fn pane_why(&self, item: &str, why: &'static str) {
+        self.panes.borrow_mut().whys.insert(item.to_string(), why);
+    }
+
+    pub(crate) fn why_of_pane(&self, item: &str) -> &'static str {
+        self.panes.borrow().whys.get(item).copied().unwrap_or_default()
+    }
+
+    /// The boxes of `w`'s split told again, a why of theirs another since.
+    pub(crate) fn pane_whys_changed(&self, w: i64) {
+        let its = self.panes.borrow().unopened.get(&w).cloned();
+        if let Some((split, items)) = its {
+            self.set_unopened(w, &split, items);
+        }
+    }
+
+    /// The Margin windows whose split has panes kept unopened, and those.
+    pub(crate) fn unopened_panes(&self) -> Vec<(i64, Vec<String>)> {
+        self.panes.borrow().unopened.iter().map(|(w, (_, i))| (*w, i.clone())).collect()
     }
 
     /// The panes of split `split` kept unopened in `w` (their boxes say so), none when it isn't that split there.
@@ -137,7 +172,11 @@ impl Core {
                 .collect()
         };
         for w in stale {
-            self.panes.borrow_mut().unopened.remove(&w);
+            {
+                let mut p = self.panes.borrow_mut();
+                p.unopened.remove(&w);
+                p.whys_told.remove(&w);
+            }
             self.ports.set_panes_unopened(w, &[]);
         }
     }
@@ -211,8 +250,13 @@ impl Core {
                 self.ports.window(Some(w)).is_none() || self.requested_in(w).is_some_and(|r| !panes.contains(&r));
             self.wait_ended(w, hosts, over)
         };
-        let (mut kept, outside) = match self.unlinked_browser_items(&webs, &ended).await {
-            Ok(asked) => asked,
+        let mut kept: Vec<String> = match self.unlinked_browser_items(&webs, &ended).await {
+            Ok(asked) => {
+                for (item, why) in &asked {
+                    self.pane_why(item, *why);
+                }
+                asked.into_iter().map(|(i, _)| i).collect()
+            }
             Err(why) => {
                 if why == Ended::Elsewhere {
                     self.waits_for_front(w, focus);
@@ -227,16 +271,9 @@ impl Core {
             let rest: Vec<&String> = panes.iter().filter(|p| !kept.contains(p)).collect();
             let Some(next) = rest.iter().find(|p| webs.contains(p)).or(rest.first()).map(|p| (*p).clone()) else {
                 self.note(format!("split {}: its browser isn't linked: not shown", split.id));
-                if outside.is_some() {
-                    self.browser_outside(w, focus).await;
-                }
-                self.settle_hosting();
-                self.ports.changed();
+                self.split_failed(w, focus).await;
                 return SplitShown::Ended;
             };
-            if let Some(browser) = &outside {
-                self.browser_outside_said(browser);
-            }
             if kept.contains(&main) {
                 main = next;
             }
@@ -306,8 +343,7 @@ impl Core {
             let rest: Vec<&String> = panes.iter().filter(|p| !kept.contains(p)).collect();
             let Some(next) = rest.iter().find(|p| webs.contains(p)).or(rest.first()).map(|p| (*p).clone()) else {
                 self.note(format!("split {}: no pane's window opened: not shown", split.id));
-                self.settle_hosting();
-                self.ports.changed();
+                self.split_failed(w, focus).await;
                 return SplitShown::Ended;
             };
             self.note(format!(
@@ -316,6 +352,17 @@ impl Core {
             ));
             main = next;
         }
+    }
+
+    /// No pane of a split came: one card for the window, by why the one picked didn't.
+    async fn split_failed(&self, w: i64, focus: &str) {
+        let why = self.why_of_pane(focus);
+        match why {
+            why::OUTSIDE | why::QUITTING | why::ASKING => self.browser_outside(w, focus).await,
+            _ => self.failing(w, focus, Some(why)),
+        }
+        self.settle_hosting();
+        self.ports.changed();
     }
 
     /// The top band of a Chrome or Edge pane's window in `w` (page points), which the page's gap above a stacked one must
@@ -827,9 +874,11 @@ impl Core {
             if !r.is_some_and(|r| r.shown) {
                 let said = r.map_or("not laid out".to_string(), |r| r.said.clone());
                 self.note(format!("layout: {}: not shown ({said})", part.item));
+                self.pane_why(&part.item, r.and_then(|r| r.step.as_deref()).map_or(why::NONE, super::failed::of_step));
                 continue;
             }
             if part.profile.is_some() && !tabbed.contains(&part.item) && !self.show_tab(part, w, &items).await {
+                self.pane_why(&part.item, why::SILENT);
                 continue;
             }
             if part.profile.is_none() {
@@ -987,8 +1036,7 @@ impl Core {
         };
         self.edit(Field::Shown, |s| s.shown.insert(w, next));
         // (A card the window drew goes: the split is what it shows now, outside.rs `card_item`.)
-        self.clear_outside(w);
-        self.clear_minimized(w);
+        self.clear_cards(w);
         if let Some(r) = self.requested_in(w)
             && (r == main || r == focus)
         {
@@ -1120,6 +1168,7 @@ impl Core {
     /// once, in the library (its `removeFromSplit`), the person told why (a toast), the rest laid out again by the show
     /// the removal asks for, `focus` keeping the keys.
     async fn leave_split(&self, split: &str, failed: &[(String, Option<String>)], focus: &str, w: i64) {
+        self.failing(w, focus, None); // (its next show is on its way: no card for a moment)
         let mut room = false;
         let mut names: Vec<String> = Vec::new();
         for (item, why) in failed {

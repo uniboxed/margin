@@ -11,9 +11,10 @@ import type { TickKind } from './words.ts';
 /**
  * What the runtime keeps while a theme's picker is open (ui state `picker`). `pictures`: the host serves them (Margin.app),
  * so the picture's items are there; `note`: a line about the picture (adding one, why one was refused); `dropping`: a
- * drag with a file is over the picker.
+ * drag with a file is over the picker; `all`: just used for all spaces (`undo`: its button takes that back; `same`: they
+ * had it already).
  */
-export type PickerUi = { spaceId: string, state: PickerState, page: number, all: boolean, pictures?: boolean, note?: string, dropping?: boolean };
+export type PickerUi = { spaceId: string, state: PickerState, page: number, all: 'undo' | 'same' | null, pictures?: boolean, note?: string, dropping?: boolean };
 
 const APPEARANCES: readonly Appearance[] = Object.freeze(['auto', 'light', 'dark']);
 const SHORT: Readonly<Record<Appearance, string>> = Object.freeze({ auto: 'Auto', light: 'Light', dark: 'Dark' });
@@ -73,7 +74,7 @@ export function pickerView(ui: PickerUi) {
       fits: FITS.map((f) => ({ id: `picture:fit:${f}`, value: f, label: FIT_NAMES[f], selected: s.image?.fit === f })),
       note: ui.note ?? '', hasNote: !!ui.note, dropLabel: WORDS.pictureDrop, dropping: !!ui.dropping,
     } : null,
-    all: { id: 'all', label: ui.all ? WORDS.allDone : WORDS.all },
+    all: { id: 'all', label: ui.all === 'undo' ? WORDS.allUndo : ui.all ? WORDS.allDone : WORDS.all },
     done: { id: 'done', label: WORDS.done },
   };
 }
@@ -96,11 +97,11 @@ export function pickerItemIds(vm: PickerVm): string[] {
 
 /**
  * What an item does: a new state committed (`commit`, with the detent it ticks), another page of presets (`page`),
- * Margin.app's file picker for a picture (`choose`), Use for All Spaces (`all`), Done (`done`); null for an id that
- * isn't one.
+ * Margin.app's file picker for a picture (`choose`), Use for All Spaces (`all`; pressed again, `undo`), Done (`done`);
+ * null for an id that isn't one.
  */
 export function runItem(ui: PickerUi, id: string):
-  | { kind: 'commit', state: PickerState, tick: TickKind } | { kind: 'page', page: number } | { kind: 'choose' } | { kind: 'all' } | { kind: 'done' } | null {
+  | { kind: 'commit', state: PickerState, tick: TickKind } | { kind: 'page', page: number } | { kind: 'choose' } | { kind: 'all' } | { kind: 'undo' } | { kind: 'done' } | null {
   const s = ui.state;
   const [what, arg] = id.split(':') as [string, string | undefined];
   const num = (text: string | undefined) => (text !== undefined && /^\d{1,3}$/.test(text) ? Number(text) : NaN);
@@ -139,7 +140,7 @@ export function runItem(ui: PickerUi, id: string):
       const fit = rest.startsWith('fit:') ? rest.slice(4) as Fit : null;
       return fit && FITS.includes(fit) ? { kind: 'commit', state: setFit(s, fit), tick: 'step' } : null;
     }
-    case 'all': return arg === undefined ? { kind: 'all' } : null;
+    case 'all': return arg === undefined ? { kind: ui.all === 'undo' ? 'undo' : 'all' } : null;
     case 'done': return arg === undefined ? { kind: 'done' } : null;
     default: return null;
   }

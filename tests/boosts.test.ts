@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { boostCss, boosts, boostSite, initialBoost, fonts } from '../extension/shared/boosts.ts';
+import { shareLook } from '../extension/shared/gallery.ts';
+import { boostCss, boosts, boostSite, boostWords, cases, initialBoost, fonts } from '../extension/shared/boosts.ts';
 import { extent, shape, easelLink, markdownLink } from '../app/shared/ui/easel-art.ts';
 
 test('every Boost face round trips through the fixed local presets', () => {
@@ -47,4 +48,23 @@ test('tab links quote embedded Markdown and ignore private or unsupported addres
   assert.equal(easelLink('https://user@example.org/'), null);
   assert.equal(easelLink('file:///page'), null);
   assert.equal(markdownLink('A [link]\n*one*', 'https://a.example/(b)'), '[A \\[link\\] \\*one\\*](https://a.example/%28b%29)');
+});
+
+test('a Boost\'s case: saved only when it isn\'t As is, never in a field, never in a shared style', () => {
+  const b = initialBoost('case.example.org');
+  for (const name of Object.keys(cases) as (keyof typeof cases)[]) {
+    const read = boosts([JSON.stringify({ ...b, case: name })]).get(b.site)!;
+    assert.deepEqual(read, name === 'As is' ? b : { ...b, case: name });
+    assert.equal(boostCss(read).includes('text-transform:' + cases[name] + '!important'), name !== 'As is');
+  }
+  assert.deepEqual(boosts([JSON.stringify({ ...b, case: 'toString' })]).get(b.site), b, 'one it doesn\'t know: as the site has it');
+  assert.match(boostCss({ ...b, case: 'UPPERCASE' }), /input,textarea[^}]*text-transform:none/);
+  assert.equal(shareLook({ ...b, case: 'UPPERCASE' } as never).includes('UPPERCASE'), false);
+});
+
+test('a Boost in words: what it changes, and nothing that\'s as the site has it', () => {
+  const b = initialBoost('words.example.org');
+  assert.equal(boostWords(b), 'No changes');
+  assert.equal(boostWords({ ...b, hideImages: true, still: true }), 'Less motion · Images hidden');
+  assert.equal(boostWords({ ...b, tone: 'Warm', font: 'Serif', size: 125, case: 'lowercase' }), 'Warm · Serif · 125% · lowercase');
 });

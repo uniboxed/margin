@@ -58,6 +58,8 @@ fn creating_a_space() {
     let n = create_space(&s, "n", Arg::Value(&null), Arg::Str(" e "), Arg::Str(""), Some("Pixel")).unwrap();
     let n = n.spaces.last().unwrap();
     assert_eq!((&*n.name, &*n.emoji, &*n.color, n.theme.as_deref()), ("New space", " e ", "#00b894", None));
+    let plain = create_space(&s, "n", Arg::Str("Plain"), Arg::Value(&null), Arg::Undefined, None).unwrap();
+    assert_eq!(&*plain.spaces.last().unwrap().emoji, "", "asked for with no icon: none");
     assert_eq!(
         &*create_space(&s, "n", Arg::Str(" \t"), Arg::Undefined, Arg::Undefined, None).unwrap().spaces[3].name,
         "New space"

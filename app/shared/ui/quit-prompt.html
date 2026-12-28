@@ -21,6 +21,17 @@ button.quit{background:var(--quit);color:#fff}
 button:focus-visible{outline:2px solid Highlight;outline-offset:2px}
 kbd{font:inherit;font-size:11px;padding:1px 5px;border:1px solid var(--badge);border-radius:4px;opacity:.8}
 button.quit kbd{border-color:rgba(255,255,255,.5)}
+/* In the theme's look (quit-prompt.ts dress). */
+[data-own]{--text:var(--own-ink);--note:var(--own-muted);--badge:currentColor}
+[data-own] body{font-family:var(--own-font,system-ui),system-ui,sans-serif}
+[data-own] .card{background:var(--own-paper);border:var(--own-edge);border-radius:min(var(--own-r),24px)}
+[data-own] button{background:var(--own-button);color:var(--own-on-button);border:var(--own-button-edge);border-radius:var(--own-button-r)}
+[data-own] button.quit{background:var(--own-main);color:var(--own-on-main)}
+[data-own] kbd{border-color:currentColor;border-radius:min(var(--own-button-r),4px)}
+[data-own] button:focus-visible{outline-color:var(--own-key)}
+[data-own=raised] :is(.card,button){border:0;box-shadow:inset 1px 1px var(--own-hi),inset -1px -1px #000,inset -2px -2px var(--own-lo)}
+[data-own=raised] button:active{box-shadow:inset 1px 1px #000,inset -1px -1px var(--own-hi),inset 2px 2px var(--own-lo)}
+[data-own=raised] button.quit{outline:1px solid #000;font-weight:700}
 </style>
 <script src="quit-prompt.js" defer></script>
 </head>

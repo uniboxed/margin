@@ -5,7 +5,7 @@
 // go with 1 to 9 (⌃1–9 the spaces, ⌘1–9 the sidebar's rows); the arrow ones too, a combination with an arrow, whose
 // modifiers go with each of the four (⌃⌥ + arrow the pane beside the focused one, ⌃⌥⇧ + arrow the focused pane moved
 // there: docs/FLEX-SPLIT.md step 4).
-import { format, parse } from './shortcuts.ts';
+import { format, isShortcut, parse } from './shortcuts.ts';
 
 export const APP_KEYS = Object.freeze({
   focusAddress: 'Meta+KeyL',
@@ -48,7 +48,7 @@ export function appKeyValue(id: string, combo: unknown): string | null {
   const text = String(combo ?? '');
   if (text === '') return '';
   const parsed = parse(text);
-  if (!parsed) return null;
+  if (!parsed || !isShortcut(text)) return null;
   if (isDigitKey(id)) return DIGIT.test(parsed.code) ? text.replace(/Digit[0-9]$/, 'Digit1') : null;
   if (isArrowKey(id)) return ARROW.test(parsed.code) ? text.replace(/Arrow(Left|Right|Up|Down)$/, 'ArrowLeft') : null;
   return text;

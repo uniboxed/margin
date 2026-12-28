@@ -227,6 +227,35 @@ export function mixLayout(a: MotionLayout, b: MotionLayout, t: number): MotionLa
   };
 }
 
+/** A page area as it's told to the app: its layout, a split's panes, the colours round its corners and under it. */
+export type Area = MotionLayout & { fills?: (string | null)[] | null, under?: string | null, split?: string, panes?: { id: string, rect: number[] }[] };
+const samePanes = (a: Area, b: Area) => a.split === b.split && a.panes?.length === b.panes?.length && !!a.panes?.every((p, i) => p.id === b.panes![i].id);
+/** Whether the page is in the same place in both, its corners too. */
+export function sameArea(a: Area, b: Area): boolean {
+  const near = (x: number, y: number) => Math.abs(x - y) < 0.01;
+  return (['left', 'top', 'right', 'bottom'] as const).every((k) => near(a.insets[k], b.insets[k])) && a.radii.every((r, i) => near(r, b.radii[i]))
+    && (!a.panes && !b.panes ? true : samePanes(a, b) && a.panes!.every((p, i) => p.rect.every((v, j) => near(v, b.panes![i].rect[j]))));
+}
+/** The page area between two (`mixLayout`), a split's panes each on its way too, at whole points (panes the old one hasn't: as
+ *  they lie in the new card, in this one); the colours round it the new one's where it only grows, else the old one's until
+ *  it's there: what's seen past the window as it follows. */
+export function mixArea<T extends Area>(a: T, b: T, t: number): T {
+  if (t <= 0) return a;
+  if (t >= 1) return b;
+  const grows = (['left', 'top', 'right', 'bottom'] as const).every((k) => b.insets[k] <= a.insets[k]);
+  const mixed = mixLayout(a, b, t), was = holeOf(b), now = holeOf(mixed), same = samePanes(a, b);
+  const panes = b.panes?.map((p, i) => {
+    const [x1, y1, w1, h1] = p.rect;
+    const edge = (v: number, from: number, size: number, to: number, by: number) => Math.round(to + (size > 0 ? (v - from) / size : 0) * by);
+    const [l, u, r, d] = same
+      ? (([x, y, w, h]) => [snap(x, x1, t), snap(y, y1, t), snap(x + w, x1 + w1, t), snap(y + h, y1 + h1, t)])(a.panes![i].rect)
+      : [edge(x1, was.left, was.width, now.left, now.width), edge(y1, was.top, was.height, now.top, now.height),
+        edge(x1 + w1, was.left, was.width, now.left, now.width), edge(y1 + h1, was.top, was.height, now.top, now.height)];
+    return { id: p.id, rect: [l, u, r - l, d - u] };
+  });
+  return { ...b, ...mixed, fills: grows ? b.fills : a.fills, ...(panes ? { panes } : {}) };
+}
+
 /** The page area of a layout as a ground hole (`groundHoles`' shape: where the hosted window shows through). */
 export function holeOf(l: MotionLayout): Box & { radii: number[] } {
   return {

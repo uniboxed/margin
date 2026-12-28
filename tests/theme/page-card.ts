@@ -273,14 +273,15 @@ export async function pageLoaderChecks(t: TestContext, browser: Browser, o: Load
     at = await shot();
     assert.deepEqual(inside.filter((p) => px(at, p)[3] < 250), [], 'loading again: the page card opaque again');
 
-    // ---- elsewhere: its item in another Margin window: the card faded and still, its words, the pointer let through ----
+    // ---- elsewhere: its item in another Margin window: the card still, its words, the pointer let through ----
     const away = await ev(() => T.rtPageState('elsewhere', 'Notes'));
     assert.equal(away.attr, 'elsewhere');
     assert.equal(away.loader?.text.trim(), 'Notes is in another window. Click to show it here.', 'elsewhere: Margin\'s words for the card');
     const fits = await ev((s) => { const el = document.querySelector(s) as HTMLElement | null; return el ? [el.scrollWidth, el.clientWidth] : null; }, o.label);
     assert.ok(fits && fits[0] <= fits[1] + 1, `elsewhere: the card's words whole, never cut short (${JSON.stringify(fits)})`);
     const card = (await ev(() => T.rtLoader()))!;
-    assert.ok(card.visibility === 'visible' && card.opacity > 0.3 && card.opacity < 0.8 && card.pointer === 'none', `elsewhere: the card seen, faded, the pointer let through (${JSON.stringify([card.visibility, card.opacity, card.pointer])})`);
+    // (Its words are all that says where it went: drawn faded with the whole card they were at 2:1, 2026-12-28.)
+    assert.ok(card.visibility === 'visible' && card.opacity === 1 && card.pointer === 'none', `elsewhere: the card seen, its words not faded with it, the pointer let through (${JSON.stringify([card.visibility, card.opacity, card.pointer])})`);
     const still = (await ev(() => T.rtAnimations())).filter((a) => a.loader && a.running && !a.name.startsWith('transition:'));
     assert.deepEqual(still.map((a) => a.name), [], `elsewhere: nothing of the loader's moving (${JSON.stringify(still)})`);
 
@@ -370,6 +371,26 @@ export async function pageLoaderChecks(t: TestContext, browser: Browser, o: Load
     const obefore = (await ev(() => T.rtPerformed())).length;
     await page.mouse.click(take!.box[0] + take!.box[2] / 2, take!.box[1] + take!.box[3] / 2);
     assert.deepEqual((await ev(() => T.rtPerformed())).slice(obefore), ['outside.take'], 'outside: its click asked of the app');
+
+    // ---- failed (margin-core session/failed.rs): every theme's own card of that kind, whatever it knows of; what to do and
+    // its one button under the words, none over another, all readable; its click asks for the item again ----
+    const bad = await ev(() => T.rtPageState('failed', 'Notes', 'com.apple.Notes', null, false, 'window'));
+    assert.deepEqual([bad.attr, bad.loader?.text.trim()], ['outside', 'Couldn’t open “Notes”'], 'failed: drawn as the outside card, its own words');
+    const parts = await ev(() => {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      let label: HTMLElement | null = null;
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.nodeValue?.trim() === 'Couldn’t open “Notes”') { label = n.parentElement; break; }
+      const box = (el: Element | null) => { const r = el?.getBoundingClientRect(); return r ? { text: el!.textContent, top: r.top, bottom: r.bottom, x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; };
+      return { label: box(label), detail: box(document.querySelector('m-page-restore > [m-restore-detail]')), button: box(document.querySelector('m-page-restore > [m-restore-action]')) };
+    });
+    assert.deepEqual([parts.detail?.text, parts.button?.text], ['It didn’t show a window.', 'Try Again']);
+    assert.ok(parts.label!.bottom + 2 <= parts.detail!.top && parts.detail!.bottom + 6 <= parts.button!.top, `failed: one under the other (${JSON.stringify(parts)})`);
+    const fbefore = (await ev(() => T.rtPerformed())).length;
+    await page.mouse.click(parts.button!.x, parts.button!.y);
+    assert.deepEqual((await ev(() => T.rtPerformed())).slice(fbefore), ['failed.retry'], 'failed: asked for again');
+    const waits = await ev(() => T.rtPageState('outside', 'Chrome', 'com.google.Chrome', null, false, 'quitting'));
+    assert.equal(waits.loader?.text.trim(), 'Waiting for Chrome to quit…');
+    assert.equal(await ev(() => getComputedStyle(document.querySelector('m-page-restore > [m-restore-action]')!).display), 'none', 'nothing to press meanwhile: no empty button');
 
     // ---- empty: the launcher; the loader gone, nothing of it running ----
     const empty = await ev(() => T.rtPageState('empty'));

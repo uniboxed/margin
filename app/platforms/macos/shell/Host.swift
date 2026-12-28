@@ -149,6 +149,11 @@ nonisolated struct HostShownWindow: Equatable, Sendable {
 nonisolated enum HostStep: String, Sendable, Codable {
     case margin = "Margin's Space" // Margin's window isn't in a full-screen Space of its own
     case launch, window
+    case ended // it quit while it was starting
+    case link // its browser runs, and Margin's copy in it didn't answer
+    case extensionOff // Margin's extension is turned off in Safari
+    // Margin may not place other apps' windows; `protection`: where macOS keeps that permission from 27.3 on.
+    case accessibility, protection
     case safariQuestion // a modal request still needs the person's answer in Safari
     case place
     case quit
@@ -234,8 +239,9 @@ nonisolated struct HostHung: Equatable, Sendable {
     let radius: CGFloat
 }
 
-// The crash marker (hosted.json): the apps this Margin started, and the person's own it took in with what giving each back
-// needs. Numbers, bundle ids, launch times and frames only. (A Margin of before 2026-12-23 kept more in it: left out as it's read.)
+// The crash marker (hosted.json): the apps this Margin started, the browsers' windows its pages are in, and the person's own
+// apps it took in with what giving each back needs. Numbers, bundle ids, launch times, frames, and the library's own ids of
+// profiles and items: never an address or a title. (A Margin of before 2026-12-23 kept more in it: left out as it's read.)
 nonisolated struct HostMarker: Codable, Equatable, Sendable {
     static let fileName = "hosted.json"
     struct App: Codable, Equatable, Sendable {
@@ -256,10 +262,40 @@ nonisolated struct HostMarker: Codable, Equatable, Sendable {
         var originalSpace: UInt64? = nil // the Desktop it was on before
         var resizable: Bool? = nil
     }
+    // A page's window: whose it is (`browser` none: Safari's), its copy's own id of it, how much of it is above the page, and
+    // the items open in it.
+    struct Page: Codable, Equatable, Sendable {
+        var number: Int
+        var pid: Int32
+        var browser: String? = nil
+        var profile: String? = nil
+        var item: String? = nil
+        var role: String
+        var copy: Int
+        var top: Double
+        var items: [String] = []
+        // (Nil: not one this Margin knows.)
+        var target: HostTarget? {
+            guard let role = SafariRole(name: role) else { return nil }
+            guard let browser else { return .safariWindow(profile, role) }
+            return HostTarget.itemBrowser(browser) != nil ? profile.map { .browserWindow(browser, $0, item, role) } : nil
+        }
+    }
     var pid: Int32 // this Margin's
     var apps: [App] = []
     var windows: [Window] = []
+    var pages: [Page]? = nil
+    var backAt: Double? = nil // when it took back what the one before it had left
     var pids: Set<Int32> { Set(apps.map(\.pid) + windows.map(\.pid)) }
+
+    // Whether the next Margin takes back what this one left. Not when this one ended soon after doing so itself: what it took
+    // back may be what ends it, again and again, so they quit.
+    static let soon: TimeInterval = 120
+    func isTakenBack(now: Date = Date()) -> Bool { backAt.map { !(0..<Self.soon).contains(now.timeIntervalSince1970 - $0) } ?? true }
+    // Whether an app of its is there still, as `app` finds a process: a start then opens Margin's window, or there'd be no way to it.
+    func leftSomething(_ app: (pid_t) -> HostApp?) -> Bool {
+        isTakenBack() && apps.contains { a in a.quitAsked != true && HostApp(pid: a.pid, bundleId: a.bundleId, launchedAt: a.launchedAt).identifies(app(a.pid)) }
+    }
 
     static func read(_ url: URL) -> HostMarker? {
         guard let data = try? Data(contentsOf: url) else { return nil }

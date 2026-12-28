@@ -19,6 +19,8 @@ import { buildTemplate } from './render.ts';
 import { takeMarks, type LookMarks } from './look-marks.ts';
 import { PACKAGE_THEMES } from './themes/packages.ts';
 import { chosenFor, tunedCss } from './theme-options.ts';
+import { ownBlocks, pageCss, panelCss, saysOwn, type OwnBlocks, type OwnName, type OwnStyle } from './own-surfaces.ts';
+import { takeLayouts } from './own-layout.ts';
 
 /** The themes Margin ships as packages (app/shared/ui/themes/<id>/, themes/packages.ts). */
 export const BUILTIN_THEMES = PACKAGE_THEMES;
@@ -218,6 +220,8 @@ function base64(bytes: Uint8Array<ArrayBufferLike>) {
 export type LoadedTheme = {
   ok: true, id: string, manifest: any, report: any,
   template: DocumentFragment, marks?: LookMarks | null, sheet: CSSStyleSheet, settingsSheet: CSSStyleSheet,
+  /** What a built-in says of what Margin draws itself (ui/own-surfaces.ts); null for an imported theme. */
+  own?: OwnStyle | null,
   fonts: FontFace[], fontErrors: string[],
   /** True: its sheet itself is another one now (Margin's own options: ui/theme-options.ts), not only its variables. */
   setSettings(values: Record<string, any> | null | undefined): boolean,
@@ -253,7 +257,17 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
   const manifest = report.manifest;
   // (Its own settings as variables; what Margin's own options change, in its sheet: ui/theme-options.ts. Read again only
   // when one of those changed: a sidebar's edge being dragged comes through here with each step.)
-  let tuned = '{}', css = report.css;
+  // (What a built-in says of Margin's own panels is taken out of it, each panel's a sheet made as it first opens.)
+  const builtin = PACKAGE_THEMES.includes(manifest.id);
+  let blocks: OwnBlocks = {};
+  const pageOf = (text: string) => {
+    if (!builtin) return text;
+    const parts = ownBlocks(text);
+    blocks = parts.blocks;
+    return parts.page + pageCss(blocks, parts.page);
+  };
+  let tuned = '{}', css = pageOf(report.css);
+  const panels = new Map<OwnName, CSSStyleSheet>();
   let theme: LoadedTheme | null = null;
   let made: Partial<Record<Scheme, CSSStyleSheet>> = {};
   const setSettings = (saved: Record<string, any> | null | undefined) => {
@@ -261,9 +275,10 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
     const chosen = chosenFor(manifest.id, saved), now = JSON.stringify(chosen);
     if (now === tuned) return false;
     tuned = now;
-    css = tunedCss(report.css, manifest.id, chosen);
+    css = pageOf(tunedCss(report.css, manifest.id, chosen));
     if (!theme) return true; // (being read: its sheets are made of this)
     theme.sheet.replaceSync(css);
+    for (const [name, sheet] of panels) { sheet.replaceSync(panelCss(blocks, name)); theme.rewritten?.(sheet); }
     for (const scheme of ['light', 'dark'] as const) made[scheme]?.replaceSync(cssIn(css, scheme));
     theme.rewritten?.(theme.sheet);
     return true;
@@ -283,6 +298,7 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
   loaded.forEach((r, i) => {
     if (r.status === 'fulfilled') { doc.fonts.add(r.value); fonts.push(r.value); } else fontErrors.push(`${manifest.fonts[i].file}: ${r.reason?.message ?? r.reason}`);
   });
+  const layouts = takeLayouts(template);
   const own: LoadedTheme = theme = {
     ok: true,
     id: manifest.id,
@@ -290,13 +306,22 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
     report,
     template,
     marks: takeMarks(manifest.id, template),
+    own: !builtin ? null : {
+      says: (name) => saysOwn(blocks, name),
+      sheet(name) {
+        const kept = panels.get(name), text = kept ? '' : panelCss(blocks, name);
+        if (!kept && text) panels.set(name, sheetOf(text));
+        return panels.get(name) ?? null;
+      },
+      layout: (name) => (layouts.get(name)?.cloneNode(true) as DocumentFragment | undefined) ?? null,
+    },
     sheet,
     settingsSheet,
     fonts,
     fontErrors,
     setSettings,
     inScheme,
-    remake(schemes) { own.sheet = sheetOf(css); made = {}; if (schemes) both(); },
+    remake(schemes) { own.sheet = sheetOf(css); made = {}; panels.clear(); if (schemes) both(); },
     unload() { for (const face of fonts) doc.fonts.delete(face); },
   };
   return own;

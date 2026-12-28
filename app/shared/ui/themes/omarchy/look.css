@@ -1,0 +1,31 @@
+/* Omarchy's look on Arcadia's window (looks/base.css): its colours, type and corners. */
+.arcadia.omarchy {
+  --space-default: #7aa2f7;
+  --k-font: ui-monospace, Menlo, monospace;
+  --k-tint: 0%;
+  --k-base-light: #e6e7ed;
+  --k-base-dark: #1a1b26;
+  --k-own: 0%;
+  --k-accent: light-dark(#2959aa, #7aa2f7);
+  --k-fg: light-dark(#343b58, #c0caf5);
+  --k-muted: light-dark(#565a6e, #8f97bb);
+  --k-hover: color-mix(in srgb, var(--k-fg) 9%, transparent);
+  --k-active: light-dark(#c9d0e4, #2f3a5c);
+  --k-behind: color-mix(in srgb, var(--k-fg) 6%, transparent);
+  --k-line: light-dark(#b4b5b9, #414868);
+  --k-field: light-dark(#dcdee6, #24283b);
+  --k-field-hover: light-dark(#dcdee6, #24283b);
+  --k-surface: light-dark(#dcdee6, #24283b);
+  --k-surface-fg: light-dark(#343b58, #c0caf5);
+  --k-surface-muted: light-dark(#565a6e, #8f97bb);
+  --k-select: light-dark(#c9d0e4, #2f3a5c);
+  --k-select-fg: var(--k-surface-fg);
+  --k-page: light-dark(#e6e7ed, #1a1b26);
+  --k-page-card: light-dark(#dcdee6, #24283b);
+  --k-shadow: 0 0 0 1px var(--k-line), 0 6px 18px rgb(0 0 0 / 22%);
+  --k-r: 0px;
+  --k-r-field: 0px;
+  --k-r-card: 0px;
+  --own-paper: light-dark(#e6e7ed, #1a1b26); --own-ink: light-dark(#343b58, #c0caf5); --own-surface: light-dark(#dcdee6, #24283b); --own-line: light-dark(#b4b5b9, #414868);
+  --own-key: light-dark(#2959aa, #7aa2f7); --own-r: 0px; --own-font: ui-monospace, Menlo, monospace;
+}

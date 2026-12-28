@@ -1,6 +1,6 @@
 {
   "tests/e2e/site/shoot.mts": 4,
-  "tests/theme/arcadia.test.ts": 41,
+  "tests/theme/arcadia.test.ts": 40,
   "tests/theme/background.test.ts": 3,
   "tests/theme/behaviors.test.ts": 4,
   "tests/theme/browser.test.ts": 2,

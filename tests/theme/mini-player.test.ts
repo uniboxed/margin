@@ -66,7 +66,7 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(await ev(() => T.rtText('.mini-title')), ['Background Song']);
         assert.deepEqual(await ev(() => T.rtText('.mini-sub')), ['The Band']);
         assert.equal(await ev(() => T.rtCount('img.mini-art')), 1, 'its artwork');
-        for (const label of ['Previous track', 'Play or pause', 'Next track', 'Mute or unmute', 'Jump to playing media']) {
+        for (const label of ['Previous track', 'Play or pause', 'Next track', 'Mute Tab', 'Jump to playing media']) {
           assert.equal(await ev((l) => T.rtCount(`.mini-player [aria-label="${l}"]`), label), 1, label);
         }
         const r = (await ev(() => T.rtRect('.mini-player')))!;
@@ -80,7 +80,7 @@ for (const [name, engine] of ENGINES) {
         const sentBefore = (await ev(() => T.rtSent())).length;
         await press('Play or pause');
         await press('Next track');
-        await press('Mute or unmute');
+        await press('Mute Tab');
         const sent = (await ev(() => T.rtSent())).slice(sentBefore);
         assert.deepEqual(sent.map(([type, p]) => [type, p.command ?? null, p.tabId]), [['mediaControl', 'toggle', bg], ['mediaControl', 'next', bg], ['muteTab', null, bg]]);
 
@@ -97,7 +97,7 @@ for (const [name, engine] of ENGINES) {
           await page.locator('.mini-player').hover();
           const cards = page.locator('.mini-card');
           assert.equal(await cards.count(), 2);
-          const second = cards.locator('[aria-label="Mute or unmute"]').nth(1);
+          const second = cards.locator('[aria-label="Mute Tab"]').nth(1);
           const target = await cards.nth(1).getAttribute('data-media-id');
           await second.click();
           const command = (await ev(() => T.rtSent())).at(-1)!;

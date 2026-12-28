@@ -25,14 +25,17 @@ import { WORDS, createSession, dialControl, fieldControl, sliderControl } from '
 import type { PanelEvents } from './controls.ts';
 import { pictureDrop } from './picture.ts';
 import type { PictureRequests } from './picture.ts';
-import { panelRoot } from '../panel-root.ts';
+import { arranged, ownBar } from '../own-layout.ts';
+import { marginStyle } from '../own-surfaces.ts';
+import { panelRoot, placePanel } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
 
 export { WORDS };
 export type { PanelEvents, TickKind } from './controls.ts';
 
 const TAG = 'margin-background-picker';
-const PINNED = 'all:initial!important;position:fixed!important;inset:auto!important;margin:0!important;padding:0!important;border:0!important;'
+/** A panel's host in the top layer, its own style kept from every theme's rules. */
+export const PINNED = 'all:initial!important;position:fixed!important;inset:auto!important;margin:0!important;padding:0!important;border:0!important;'
   + 'background:transparent!important;display:block!important;z-index:2147483646!important;overflow:visible!important;'
   + 'opacity:1!important;visibility:visible!important;pointer-events:auto!important;transform:none!important;filter:none!important;';
 const SVG = 'http://www.w3.org/2000/svg';
@@ -41,25 +44,28 @@ const FIELD_H = 250;
 const KEY = 52, OTHER = 34; // the knobs' sizes
 const DIAL = 88, KNOB = 56; // the dial: its box, its knob
 
+// (What must hold, its place and what's hidden, is `!important`: ui/own-surfaces.ts. Never taller than the window: in a low
+// one the rest of it scrolls, or its last buttons couldn't be reached.)
 const CSS = `:host{${PINNED}}:host::before,:host::after,:host::backdrop{display:none!important;content:none!important}
 *{box-sizing:border-box}
-.panel{all:initial;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;width:${W}px;padding:8px;border-radius:18px;color-scheme:light dark;
---fg:light-dark(#1d1d1f,#f5f5f7);--fg2:light-dark(rgba(29,29,31,.58),rgba(245,245,247,.6));--surface:light-dark(#f6f6f8,#29292d);--well:light-dark(rgba(0,0,0,.035),rgba(255,255,255,.045));
---dot:light-dark(rgba(0,0,0,.16),rgba(255,255,255,.15));--ctl:light-dark(rgba(0,0,0,.06),rgba(255,255,255,.09));--ctl-hover:light-dark(rgba(0,0,0,.1),rgba(255,255,255,.15));
---line:light-dark(rgba(0,0,0,.1),rgba(255,255,255,.12));--face:light-dark(#d9d9de,#3c3c41);--ring:light-dark(#0a6cff,#4c95ff);--seg:light-dark(rgba(255,255,255,.92),rgba(255,255,255,.16));
-background:var(--surface);color:var(--fg);font:13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+.panel{all:initial;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;width:${W}px;padding:8px;border-radius:var(--own-r,18px);color-scheme:light dark;
+--m-ink:var(--own-ink,light-dark(#1d1d1f,#f5f5f7));--m-soft:color-mix(in srgb,var(--m-ink) 65%,transparent);--m-paper:var(--own-paper,light-dark(#f6f6f8,#29292d));--m-well:light-dark(rgba(0,0,0,.035),rgba(255,255,255,.045));
+--m-dot:light-dark(rgba(0,0,0,.16),rgba(255,255,255,.15));--m-ctl:light-dark(rgba(0,0,0,.06),rgba(255,255,255,.09));--m-ctl-hover:light-dark(rgba(0,0,0,.1),rgba(255,255,255,.15));
+--m-line:var(--own-line,light-dark(rgba(0,0,0,.1),rgba(255,255,255,.12)));--m-dial:light-dark(#d9d9de,#3c3c41);--m-ring:var(--own-key,light-dark(#0a6cff,#4c95ff));--m-seg:light-dark(rgba(255,255,255,.92),rgba(255,255,255,.16));
+background:var(--m-paper);color:var(--m-ink);font:13px/1.3 var(--own-font,-apple-system,BlinkMacSystemFont,system-ui,sans-serif);
 box-shadow:0 18px 50px rgba(0,0,0,.28),0 0 0 .5px light-dark(rgba(0,0,0,.2),rgba(0,0,0,.65)),inset 0 .5px 0 light-dark(rgba(255,255,255,.9),rgba(255,255,255,.18));
-user-select:none;-webkit-user-select:none;cursor:default}
+user-select:none;-webkit-user-select:none;cursor:default;max-height:calc(100vh - 16px)!important;overflow:hidden auto!important;scrollbar-width:none}
+.panel>*{flex-shrink:0}
 button{all:unset;box-sizing:border-box;cursor:default;font:inherit;color:inherit;display:grid;place-items:center}
-button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--m-ring);outline-offset:2px}
 button:disabled{opacity:.3}
 .field{position:relative;height:${FIELD_H}px;border-radius:14px;overflow:hidden;touch-action:none;
-background:radial-gradient(circle,var(--dot) 1px,transparent 1.35px) 0 0/9px 9px,var(--well)}
+background:radial-gradient(circle,var(--m-dot) 1px,transparent 1.35px) 0 0/9px 9px,var(--m-well)}
 .appearance{position:absolute;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:3}
-.appearance button{width:36px;height:36px;border-radius:10px;color:var(--fg2)}
-.appearance button:hover{background:var(--ctl);color:var(--fg)}
-.appearance button[aria-checked="true"]{color:var(--fg);background:var(--ctl);box-shadow:inset 0 0 0 2px var(--ring)}
-[m-picker-empty]{position:absolute;inset:0;display:grid;place-items:center;color:var(--fg2);pointer-events:none}
+.appearance button{width:36px;height:36px;border-radius:10px;color:var(--m-soft)}
+.appearance button:hover{background:var(--m-ctl);color:var(--m-ink)}
+.appearance button[aria-checked="true"]{color:var(--m-ink);background:var(--m-ctl);box-shadow:inset 0 0 0 2px var(--m-ring)}
+[m-picker-empty]{position:absolute;inset:0;display:grid;place-items:center;color:var(--m-soft);pointer-events:none}
 [m-knob]{position:absolute;left:0;top:0;width:${OTHER}px;height:${OTHER}px;margin:-${OTHER / 2}px 0 0 -${OTHER / 2}px;border-radius:50%;padding:3px;background:#fff;
 box-shadow:0 2px 8px rgba(0,0,0,.3),0 0 0 .5px rgba(0,0,0,.2);transition:transform .45s cubic-bezier(.25,1.35,.45,1);z-index:1}
 [m-knob=key]{width:${KEY}px;height:${KEY}px;margin:-${KEY / 2}px 0 0 -${KEY / 2}px;padding:5px;z-index:2}
@@ -67,54 +73,55 @@ box-shadow:0 2px 8px rgba(0,0,0,.3),0 0 0 .5px rgba(0,0,0,.2);transition:transfo
 .field[m-dragging] [m-knob],.field.still [m-knob]{transition:none}
 .bar{position:absolute;left:8px;right:8px;bottom:8px;height:34px;z-index:3;pointer-events:none}
 .bar>*{pointer-events:auto}
-.wheel{position:absolute;left:0;top:6px;padding:4px 10px;border-radius:999px;background:var(--ctl);color:var(--fg2);font-size:11.5px}
-.wheel:hover{color:var(--fg)}
+.wheel{position:absolute;left:0;top:6px;padding:4px 10px;border-radius:999px;background:var(--m-ctl);color:var(--m-soft);font-size:11.5px}
+.wheel:hover{color:var(--m-ink)}
 .pm{position:absolute;left:50%;top:0;transform:translateX(-50%);display:flex;gap:6px}
-.pm button{width:34px;height:34px;border-radius:10px;color:var(--fg2)}
-.pm button:hover:not(:disabled){background:var(--ctl);color:var(--fg)}
+.pm button{width:34px;height:34px;border-radius:10px;color:var(--m-soft)}
+.pm button:hover:not(:disabled){background:var(--m-ctl);color:var(--m-ink)}
 .presets{display:flex;align-items:center;gap:2px}
-.presets .nav{width:24px;height:34px;border-radius:8px;color:var(--fg2);flex:none}
-.presets .nav:hover{background:var(--ctl);color:var(--fg)}
+.presets .nav{width:20px;height:34px;border-radius:8px;color:var(--m-soft);flex:none}
+.presets .nav:hover{background:var(--m-ctl);color:var(--m-ink)}
 .swatches{flex:1;display:grid;grid-template-columns:repeat(9,1fr);gap:4px;justify-items:center}
-.swatches button{width:24px;height:24px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3),0 1px 2px rgba(0,0,0,.28)}
-.swatches button[aria-checked="true"]{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3),0 0 0 2px var(--surface),0 0 0 3.5px var(--fg)}
+.swatches button{width:22px;height:22px;border-radius:50%;background:var(--m-c);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3),0 1px 2px rgba(0,0,0,.28)}
+.swatches button[aria-checked="true"]{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3),0 0 0 2px var(--m-paper),0 0 0 3.5px var(--m-ink)}
 .picture{display:flex;align-items:center;gap:6px;min-height:34px;padding:0 2px}
-.picture .add{flex:1;height:32px;border-radius:9px;background:var(--ctl);display:flex;gap:6px;justify-content:center;font-size:12.5px}
-.picture .add:hover{background:var(--ctl-hover)}
-.picture .thumb{width:46px;height:32px;flex:none;border-radius:7px;overflow:hidden;background:var(--well);box-shadow:0 0 0 .5px var(--line)}
+.picture .add{flex:1;height:32px;border-radius:9px;background:var(--m-ctl);display:flex;gap:6px;justify-content:center;font-size:12.5px}
+.picture .add:hover{background:var(--m-ctl-hover)}
+.picture .thumb{width:46px;height:32px;flex:none;border-radius:7px;overflow:hidden;background:var(--m-well);box-shadow:0 0 0 .5px var(--m-line)}
 .picture .thumb img{display:block;width:100%;height:100%;object-fit:cover}
-.fits{flex:1;display:flex;height:30px;padding:2px;border-radius:9px;background:var(--ctl)}
-.fits button{flex:1;border-radius:7px;font-size:11.5px;color:var(--fg2)}
-.fits button:hover{color:var(--fg)}
-.fits button[aria-checked="true"]{color:var(--fg);background:var(--seg);box-shadow:0 1px 2px rgba(0,0,0,.16)}
-.picture .remove{width:30px;height:30px;flex:none;border-radius:8px;color:var(--fg2)}
-.picture .remove:hover{background:var(--ctl);color:var(--fg)}
-.note{padding:0 4px;font-size:11.5px;color:var(--fg2)}
+.fits{flex:1;display:flex;height:30px;padding:2px;border-radius:9px;background:var(--m-ctl)}
+.fits button{flex:1;border-radius:7px;font-size:11.5px;color:var(--m-soft)}
+.fits button:hover{color:var(--m-ink)}
+.fits button[aria-checked="true"]{color:var(--m-ink);background:var(--m-seg);box-shadow:0 1px 2px rgba(0,0,0,.16)}
+.picture .remove{width:30px;height:30px;flex:none;border-radius:8px;color:var(--m-soft)}
+.picture .remove:hover{background:var(--m-ctl);color:var(--m-ink)}
+.note{padding:0 4px;font-size:11.5px;color:var(--m-soft)}
 .note:empty{display:none}
-.panel[m-dropping]{outline:2px dashed var(--ring);outline-offset:-5px}
+.panel[m-dropping]{outline:2px dashed var(--m-ring);outline-offset:-5px}
 .controls{display:flex;align-items:center;gap:12px;padding:2px 2px 10px 4px}
-.slider{flex:1;min-width:0;position:relative;height:40px;border-radius:999px;background:var(--ctl);touch-action:none}
+.slider{flex:1;min-width:0;position:relative;height:40px;border-radius:999px;background:var(--m-ctl);touch-action:none}
 .slider svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
-.slider path{fill:none;stroke:var(--fg);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.slider path{fill:none;stroke:var(--m-ink);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
 .slider [m-lit]{opacity:.8}.slider [m-dim]{opacity:.22}
 [m-thumb]{position:absolute;left:0;top:50%;width:14px;height:42px;margin:-21px 0 0 -7px;border-radius:7px;background:#fff;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.35),0 0 0 .5px rgba(0,0,0,.2)}
 .dial{position:relative;width:${DIAL}px;height:${DIAL}px;flex:none;border-radius:50%;touch-action:none}
-[m-dot]{position:absolute;width:4px;height:4px;margin:-2px;border-radius:50%;background:var(--fg);opacity:.2;pointer-events:none}
+[m-dot]{position:absolute;width:4px;height:4px;margin:-2px;border-radius:50%;background:var(--m-ink);opacity:.2;pointer-events:none}
 [m-dot][m-on]{opacity:.85}
 [m-face],[m-shade]{position:absolute;left:50%;top:50%;width:${KNOB}px;height:${KNOB}px;margin:-${KNOB / 2}px;border-radius:50%;pointer-events:none}
-[m-face]{background:var(--m-face,none);background-color:var(--face);box-shadow:0 3px 10px rgba(0,0,0,.32),inset 0 0 0 .5px rgba(255,255,255,.14);transition:transform .35s cubic-bezier(.25,1.3,.45,1)}
+[m-face]{background:var(--m-face,none);background-color:var(--m-dial);box-shadow:0 3px 10px rgba(0,0,0,.32),inset 0 0 0 .5px rgba(255,255,255,.14);transition:transform .35s cubic-bezier(.25,1.3,.45,1)}
 .dial[m-turning] [m-face]{transition:none}
 [m-shade]{background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.18),transparent 58%),radial-gradient(circle at 70% 80%,rgba(0,0,0,.16),transparent 60%)}
 [m-pointer]{position:absolute;left:50%;top:-6px;width:6px;height:14px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.45)}
-[m-dial-label]{position:absolute;left:50%;bottom:-14px;transform:translateX(-50%);font-size:11px;color:var(--fg2);white-space:nowrap}
-.foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 2px 0;border-top:.5px solid var(--line)}
+[m-dial-label]{position:absolute;left:50%;bottom:-14px;transform:translateX(-50%);font-size:11px;color:var(--m-soft);white-space:nowrap}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 2px 0;border-top:.5px solid var(--m-line)}
 .foot button{padding:6px 10px;border-radius:8px;font-size:12.5px}
-.foot button:hover{background:var(--ctl)}
-.foot .done{font-weight:600;background:var(--ctl)}
-.foot .done:hover{background:var(--ctl-hover)}
+.foot button:hover{background:var(--m-ctl)}
+.foot .done{font-weight:600;background:var(--own-main,var(--m-ctl));color:var(--own-on-main,inherit)}
+.foot .done:hover{background:var(--own-main,var(--m-ctl-hover))}
+.own-bar{display:none}
 @media (prefers-reduced-motion:reduce){[m-knob],[m-face]{transition:none}}
-@supports (-apple-visual-effect: -apple-system-glass-material){@media not (prefers-contrast:more){.panel{background:none;box-shadow:none;overflow:hidden;-apple-visual-effect:-apple-system-glass-material}}}
-@media (prefers-contrast:more){.panel{--fg2:light-dark(rgba(29,29,31,.85),rgba(245,245,247,.88));--dot:light-dark(rgba(0,0,0,.3),rgba(255,255,255,.3))}}`;
+@supports (-apple-visual-effect: -apple-system-glass-material){@media not (prefers-contrast:more){.panel:not([data-own]){background:none;box-shadow:none;overflow:hidden;-apple-visual-effect:-apple-system-glass-material}}}
+@media (prefers-contrast:more){.panel{--m-soft:light-dark(rgba(29,29,31,.85),rgba(245,245,247,.88));--m-dot:light-dark(rgba(0,0,0,.3),rgba(255,255,255,.3))}}`;
 
 // The icons (Margin's own drawings).
 const ICONS: Record<string, { fill?: boolean, d: string[] }> = {
@@ -137,7 +144,7 @@ export function createPickerPanel({ rt, state: start, point, events, scale = () 
   /** Where the host serves pictures (Margin.app): how one comes in. None: no picture's controls. */
   pictures?: PictureRequests | null,
 }) {
-  const { doc, container, win, view } = rt;
+  const { doc, win, view } = rt;
   const s = createSession({ win, state: start, events, controlHints: view.options.controlHints });
   let page = Math.max(0, PRESET_PAGES.findIndex((p) => start.colors[0] && p.includes(start.colors[0])));
   const offs: (() => void)[] = [];
@@ -179,10 +186,8 @@ export function createPickerPanel({ rt, state: start, point, events, scale = () 
   const host = doc.createElement(TAG);
   host.setAttribute('style', PINNED);
   host.setAttribute('popover', 'manual');
-  const shadow = panelRoot(host, rt);
-  const style = el('style');
-  style.textContent = CSS;
-  const place = el('style'); // (where it is: from inside, after the pin)
+  const shadow = panelRoot(host, rt, 'picker', CSS);
+  const place = el('style'); // (where it is: from inside, after the pin and in its layer)
   const panel = el('div', 'panel', { role: 'dialog', 'aria-label': WORDS.title, tabindex: '-1' });
 
   const appearanceButtons = (['auto', 'light', 'dark'] as const).map((a) => {
@@ -218,11 +223,15 @@ export function createPickerPanel({ rt, state: start, point, events, scale = () 
   const pictureRow = el('div', 'picture', { role: 'group', 'aria-label': WORDS.picture }, addPicture, thumb, fits, removePic);
   const all = button('all', WORDS.all, WORDS.all);
   const done = button('done', WORDS.done, WORDS.done);
-  panel.append(fieldEl, presets, ...(pictures ? [pictureRow, note] : []), el('div', 'controls', {}, sliderEl, dialEl), el('div', 'foot', {}, all, done));
-  shadow.append(style, place, panel);
-  // (In the page as Margin's own: after the theme's root, as ui/background.ts's layer; shown in the top layer.)
-  if (container.nodeType === 9) doc.documentElement.append(host);
-  else (container as ShadowRoot).append(host);
+  const foot = el('div', 'foot', {}, all, done);
+  const own = rt.theme?.own, title = ownBar(own, 'picker', doc, WORDS.title, icon('close', 14), () => { s.settle(); events.done(); });
+  // (A theme's own ground is drawn, never the system's glass in its place.)
+  panel.toggleAttribute('data-own', !!own?.says('picker') || !!win.getComputedStyle(view.rootElement() ?? doc.documentElement).getPropertyValue('--own-paper'));
+  panel.append(...arranged(own, 'picker', doc, { title, field: fieldEl, presets, picture: pictures ? [pictureRow, note] : null, slider: sliderEl, dial: dialEl, foot },
+    () => [...(title ? [title] : []), fieldEl, presets, ...(pictures ? [pictureRow, note] : []), el('div', 'controls', {}, sliderEl, dialEl), foot]));
+  shadow.append(place, panel);
+  // (Shown in the top layer, wherever it is.)
+  placePanel(host, rt);
   try { host.showPopover?.(); } catch { /* not in a document's top layer: it's fixed and lifted anyway */ }
   // (Laid out first: the controls measure their boxes.)
   const field = fieldControl(s, fieldEl, { variant: 'dots' });
@@ -234,13 +243,17 @@ export function createPickerPanel({ rt, state: start, point, events, scale = () 
     swatches.replaceChildren(...PRESET_PAGES[page].map((c) => {
       const b = button('', `${WORDS.preset} ${c}`);
       b.setAttribute('role', 'radio');
-      b.style.setProperty('--c', c);
+      b.style.setProperty('--m-c', c);
       b.dataset.color = c;
       return b;
     }));
   }
+  // Used for all spaces, nothing changed since: its button takes that back.
+  let usedFor: PickerState | null = null;
   function draw() {
     const state = s.state;
+    const words = usedFor === state ? WORDS.allUndo : WORDS.all;
+    if (all.textContent !== words) { all.textContent = words; all.setAttribute('aria-label', words); view.help(all, words); }
     for (const b of appearanceButtons) b.setAttribute('aria-checked', String(b.dataset.appearance === state.appearance));
     minus.disabled = state.colors.length === 0;
     plus.disabled = state.colors.length >= MAX_COLORS;
@@ -269,7 +282,7 @@ export function createPickerPanel({ rt, state: start, point, events, scale = () 
     // (Whole pixels, rounded down from the far edge: a fractional size never takes it past the margin.)
     const x = Math.max(8, Math.floor(Math.min(point.x * k, vw - w - 8)));
     const y = Math.max(8, Math.floor(Math.min(point.y * k, vh - h - 8)));
-    place.textContent = `:host{left:${x}px!important;top:${y}px!important}`;
+    place.textContent = marginStyle(`:host{left:${x}px!important;top:${y}px!important}`);
   }
 
   // ---- the buttons -------------------------------------------------------------------------------------------------
@@ -301,9 +314,10 @@ export function createPickerPanel({ rt, state: start, point, events, scale = () 
   });
   listen(all, 'click', () => {
     s.settle();
-    events.all(s.state);
+    if (usedFor === s.state) { events.undo(); return; }
+    if (events.all(s.state)) { usedFor = s.state; draw(); return; }
     all.textContent = WORDS.allDone;
-    const t = setTimeout(() => { all.textContent = WORDS.all; }, 1500);
+    const t = setTimeout(draw, 1500);
     offs.push(() => clearTimeout(t));
   });
   click(done, () => events.done());

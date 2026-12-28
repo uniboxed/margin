@@ -1,0 +1,23 @@
+/* A dock down the window's far edge. (Docked. Out over the page the favorites and the bottom row are rows of the sidebar.) */
+.arcadia.shape { --k-side: 56px; }
+.arcadia.shape .list { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.arcadia.shape:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { order: 1; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .side .favorites { flex: 0 1 auto; grid-template-columns: 40px; gap: 6px; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .side .favorite-tile { height: 40px; background: none; box-shadow: none; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .side .favorite-tile:hover { background: var(--hover); }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .side .favorite-tile.active { background: var(--active); }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .side .bar { flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px; width: 40px; height: auto; min-height: 0; margin: 0; padding: 0; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .side .bar .archive { order: 3; margin-top: auto; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .side .spaces { flex: 0 1 auto; flex-direction: column; justify-content: flex-start; width: 40px; height: auto; min-height: 0; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .side .chip { flex: 0 1 34px; position: relative; width: 40px; min-width: 0; max-width: none; min-height: 24px; height: auto; margin: 0; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .side .spaces[m-crowded] .chip { min-height: 0; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .side .spaces .chip.active { flex: 0 0 34px; }
+.arcadia.shape:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .side .chip-tip { top: calc(50% - 13.5px); right: calc(100% + 8px); bottom: auto; left: auto; max-width: 260px; }
+.arcadia.shape[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .side .chip-tip { right: auto; left: calc(100% + 8px); }
+/* (With the dock at the window's left edge, +'s menu has no room to the left of it, so the arrow is at the menu's other end.) */
+.arcadia.shape[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) m-menu[m-creation] .tab-menu { transform-origin: 24px calc(100% + 6px); }
+.arcadia.shape[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) m-menu[m-creation] .tab-menu::after { right: auto; left: 18px; }
+/* (Under + in the window's upper half: the arrow at its top.) */
+.arcadia.shape m-menu[m-creation][m-below] .tab-menu { transform-origin: calc(100% - 16px) -6px; }
+.arcadia.shape[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) m-menu[m-creation][m-below] .tab-menu { transform-origin: 24px -6px; }
+.shape m-menu[m-creation][m-below] .tab-menu::after { top: -6px; bottom: auto; transform: scaleY(-1); }

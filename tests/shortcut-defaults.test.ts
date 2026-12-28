@@ -41,14 +41,14 @@ test('Settings shows and resets to the core\'s defaults: Windows\' on Windows, n
   assert.equal(win.nextTab.value, '⌃⌥↓', 'Ctrl+Alt+↓, not ⌥⌘↓');
   assert.equal(win.sidebarShortcut.value, format(fixture.windows.defaults['toggle-sidebar']));
   // Margin.app's own keys aren't Windows' yet (the core has none there): not drawn, never a Mac default.
-  for (const id of ['appShortcuts', 'togglePin', 'spaceDigits', 'paneFocus']) assert.ok(!(id in win), id);
+  for (const id of ['togglePin', 'spaceDigits', 'paneFocus']) assert.ok(!(id in win), id);
   assert.ok(win.resetShortcuts.isButton);
   // A key the person chose stays as chosen.
   const own = byId(settingsFields({ ...SAVED, shortcuts: { ...SAVED.shortcuts, nextTab: 'Ctrl+Shift+KeyJ' } }, { ...SAFARI, shortcuts: fixture.windows }));
   assert.equal(own.nextTab.value, '⌃⇧J');
   assert.equal(own.prevTab.value, '⌃⌥↑');
   // Reset: the core's defaults for Windows.
-  assert.deepEqual(runField(win.resetShortcuts, fixture.windows), { type: 'updateSettings', payload: { patch: {
+  assert.deepEqual(runField(own.resetShortcuts, fixture.windows), { type: 'updateSettings', payload: { patch: {
     sidebarShortcut: 'Alt+KeyS',
     shortcuts: { nextTab: 'Ctrl+Alt+ArrowDown', prevTab: 'Ctrl+Alt+ArrowUp', nextSpace: 'Ctrl+Alt+ArrowRight', prevSpace: 'Ctrl+Alt+ArrowLeft' },
     appKeys: {},
@@ -60,15 +60,16 @@ test('Settings shows and resets to the core\'s defaults: Windows\' on Windows, n
   // The Mac: its own, as before.
   const mac = byId(settingsFields(SAVED, { ...SAFARI, shortcuts: fixture.mac }));
   assert.deepEqual([mac.nextTab.value, mac.nextSpace.value, mac.sidebarShortcut.value, mac.togglePin.value, mac.spaceDigits.value, mac.paneFocus.value], ['⌥⌘↓', '⌥⌘→', '⌥S', '⌘D', '⌃1–9', '⌃⌥ ←→↑↓']);
-  const reset = (runField(mac.resetShortcuts, fixture.mac) as any).payload.patch;
+  const changed = byId(settingsFields({ ...SAVED, sidebarShortcut: 'Alt+KeyD' }, { ...SAFARI, shortcuts: fixture.mac }));
+  const reset = (runField(changed.resetShortcuts, fixture.mac) as any).payload.patch;
   assert.deepEqual(reset.shortcuts, NAVIGATION_DEFAULTS['safari-2']);
   assert.equal(reset.appKeys.togglePin, 'Meta+KeyD');
   assert.equal(reset.appKeys.spaceDigits, 'Ctrl+Digit1');
   assert.match(shortcutTaken('sidebarShortcut', 'Alt+Meta+ArrowDown', SAVED, fixture.mac)!, /Next tab/);
   // Before the core said (never in Margin.app: its hello says them): no defaults drawn, rather than a wrong one.
   const none = byId(settingsFields(SAVED, SAFARI));
-  for (const id of ['shortcuts', 'sidebarShortcut', 'nextTab', 'togglePin', 'resetShortcuts']) assert.ok(!(id in none), id);
-  assert.equal(runField(win.resetShortcuts, null), null);
+  for (const id of ['shortcutsHelp', 'sidebarShortcut', 'nextTab', 'togglePin', 'resetShortcuts']) assert.ok(!(id in none), id);
+  assert.equal(runField(own.resetShortcuts, null), null);
 });
 
 test('the extension\'s own copy of the defaults agrees with the core\'s (tests/fixtures/shortcut-defaults.json)', () => {
@@ -95,7 +96,7 @@ test('Settings\' shortcut changes are objects of strings, as the core keeps them
   const kept = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length <= 50
     && Object.entries(v).every(([k, s]) => k.length <= 60 && typeof s === 'string' && s.length <= 200);
   for (const said of [fixture.mac, fixture.windows]) {
-    const f = byId(settingsFields(SAVED, { ...SAFARI, shortcuts: said }));
+    const f = byId(settingsFields({ ...SAVED, sidebarShortcut: 'Alt+KeyD' }, { ...SAFARI, shortcuts: said }));
     const patches = [(runField(f.resetShortcuts, said) as { payload: { patch: Record<string, unknown> } }).payload.patch];
     for (const field of Object.values(f).filter((x) => x.isShortcut && x.id !== 'sidebarShortcut')) {
       const combo = field.id === 'spaceDigits' || field.id === 'itemDigits' ? 'Alt+Meta+Digit4' : field.id === 'paneFocus' || field.id === 'paneMove' ? 'Alt+Meta+ArrowUp' : 'Ctrl+Shift+KeyJ';

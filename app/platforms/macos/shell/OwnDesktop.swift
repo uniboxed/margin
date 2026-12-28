@@ -123,7 +123,8 @@ final class OwnDesktop {
         // (Kept while no window was open, `holdAway`: that one, wherever the person is.)
         let screen = display ?? (NSScreen.main?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? CGMainDisplayID()
         guard let calls, let d = calls.display(screen) else { return arrived() }
-        if let why = whyNot(calls, d) { Diagnostics.note("own Desktop: none: \(why)"); return arrived() }
+        if let (why, reason) = whyNot(calls, d) { Diagnostics.note("own Desktop: none: \(why)"); lacks = reason; return arrived() }
+        lacks = nil
         let uuid = UserDefaults.standard.string(forKey: Self.key) ?? ""
         var left = uuid.isEmpty ? nil : calls.find { $0.isDesktop && $0.uuid == uuid }
         let old = left?.display.spaces.first { $0.uuid == uuid }?.id ?? 0
@@ -186,14 +187,27 @@ final class OwnDesktop {
     private static var locked: Bool {
         (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true
     }
-    private func whyNot(_ calls: DesktopCalls, _ d: DesktopCalls.Display) -> String? {
-        if (CGSessionCopyCurrentDictionary() as? [String: Any])?[kCGSessionOnConsoleKey as String] as? Bool == false { return "another person's screen" }
+    private func whyNot(_ calls: DesktopCalls, _ d: DesktopCalls.Display) -> (String, Reason?)? {
+        if (CGSessionCopyCurrentDictionary() as? [String: Any])?[kCGSessionOnConsoleKey as String] as? Bool == false { return ("another person's screen", nil) }
         // (All displays would go to it, with nothing on the others.)
-        if NSScreen.screens.count > 1, calls.displays().count == 1 { return "the displays share their Desktops" }
-        if d.desktops.count >= 16 { return "\(d.desktops.count) Desktops already" } // (as many as macOS has room for)
+        if NSScreen.screens.count > 1, calls.displays().count == 1 { return ("the displays share their Desktops", .shared) }
+        if d.desktops.count >= 16 { return ("\(d.desktops.count) Desktops already", .full) } // (as many as macOS has room for)
         refused = !DesktopCalls.allowed
-        if refused { return "Mission Control isn't among the apps Margin may use" }
-        return Self.givenUp ? "not to be had twice in a row: not tried again today" : nil
+        if refused { return ("Mission Control isn't among the apps Margin may use", .permission) }
+        return Self.givenUp ? ("not to be had twice in a row: not tried again today", nil) : nil
+    }
+    // Why there's none, where the person can change that: said in Margin's window (extension/shared/notices.ts `desktop-…`),
+    // each once, and again only after Margin has had one meanwhile.
+    enum Reason: String { case permission, shared, full }
+    private var lacks: Reason?
+    static let saidKey = "MarginOwnDesktopSaid"
+    func toSay(_ defaults: UserDefaults = .standard) -> Reason? { Self.toSay(lacks, had: id != 0, defaults) }
+    static func toSay(_ why: Reason?, had: Bool, _ defaults: UserDefaults) -> Reason? {
+        if had { defaults.removeObject(forKey: saidKey) }
+        let said = defaults.stringArray(forKey: saidKey) ?? []
+        guard !had, let why, !said.contains(why.rawValue) else { return nil }
+        defaults.set(said + [why.rawValue], forKey: saidKey)
+        return why
     }
     // Two openings in a row without one, a second or two of plain colour each time: not tried again for a day, unless macOS or
     // Margin is another by then.

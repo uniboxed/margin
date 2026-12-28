@@ -510,6 +510,22 @@ const withRuntime = Object.assign(T, {
     rt.mock.state = { ...rt.mock.state, settings: { ...rt.mock.state.settings, ...patch } };
     rt.host.setState(rt.mock.state);
   },
+  /** Part of the state as the app tells it anew (the library's `undo`, favorites, splits…). */
+  rtPatch(patch: Record<string, unknown>) { rt.mock.state = { ...rt.mock.state, ...patch } as typeof rt.mock.state; rt.host.setState(rt.mock.state); },
+  /** A menu opened at a point, as a right-click there would. */
+  rtOpenMenu(target: { kind: 'add' | 'space', id?: string }, at: { x: number, y: number }) { rt.runtime!.setUi({ menu: { ...target, ...at } }); },
+  /** Whether what's drawn at a point is inside `selector`. */
+  rtClosestAt(x: number, y: number, selector: string) { return !!(rt.target as Document | ShadowRoot).elementFromPoint(x, y)?.closest(selector); },
+  /** The toast shown (the theme's own, or Margin's): its words, its button's label, and whether a press at its button's middle
+   *  reaches it; null: none. */
+  rtToast() {
+    const el = [...rt.target.querySelectorAll<HTMLElement>('m-toast')].find((t) => t.childNodes.length && getComputedStyle(t).display !== 'none');
+    const button = el?.querySelector('button') ?? null;
+    const r = button?.getBoundingClientRect();
+    const at = r ? (rt.target as Document | ShadowRoot).elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+    const text = (el?.textContent ?? '').trim();
+    return el && text ? { text: button ? text.slice(0, -button.textContent!.length).trim() : text, button: button?.textContent ?? null, reached: !!button && at === button, own: el.hasAttribute('m-default') } : null;
+  },
   rtToolbarTint(tabId: number, url: string, color: string | null) { rt.host.toolbarTints.receive({ tabId, url, color }); },
   rtPageHistory(tabId: number, url: string, back: boolean, forward: boolean) { rt.host.pageHistory.receive({ tabId, url, back, forward }); },
   rtSent() { return rt.host.sent.map((s): [string, any] => [s.type, s.payload]); }, // (a request's type and payload, as the host has it)
@@ -535,6 +551,7 @@ const withRuntime = Object.assign(T, {
   rtClosest(selector: string, ancestor: string) { return [...rt.target.querySelectorAll(selector)].some((el) => el.closest(ancestor)); },
   rtSetScroll(selector: string, px: number) { const el = rt.target.querySelector(selector)!; el.scrollTop = px; return el.scrollTop; },
   rtSetUi(patch: Partial<UiState>) { rt.runtime!.setUi(patch); return true; },
+  rtShowToast(text: string) { rt.runtime!.showToast(text); },
   rtWarnings() { return rt.warnings!.slice(); },
   rtPerformedFull() { return rt.host.performed.map((p) => [p.name, p.arg ?? null]); },
   rtAttr(selector: string, name: string, nth = 0) { return rt.target.querySelectorAll(selector)[nth]?.getAttribute(name) ?? null; },
@@ -613,12 +630,12 @@ const withRuntime = Object.assign(T, {
   // `empty`: nothing hosted (the launcher); `loading`: an item opening (`name`; `bundleId`: the app whose icon the
   // loader shows, looked up in the state's `apps`: rtApps); `shown`: a hosted window shows through.
   // (`held`: the keys an app reads as it starts still held, Margin.app's `keysHeld`: the loader says to let go of them.)
-  rtPageState(state: 'empty' | 'loading' | 'shown' | 'elsewhere' | 'minimized' | 'outside', name: string | null = null, bundleId: string | null = null, held: { keys: string[], app: string | null } | null = null, restorable = false) {
-    const named = state === 'loading' || state === 'elsewhere' || state === 'minimized' || state === 'outside';
+  rtPageState(state: 'empty' | 'loading' | 'shown' | 'elsewhere' | 'minimized' | 'outside' | 'failed', name: string | null = null, bundleId: string | null = null, held: { keys: string[], app: string | null } | null = null, restorable = false, why: string | null = null) {
+    const named = state !== 'empty' && state !== 'shown';
     // (`elsewhere`: not hosting, its item in another Margin window: its card, the sidebar still docked, no launcher.
     // `minimized`: its item's app has only minimized windows: its card, with Show it here when `restorable`.
-    // `outside`: its item's app is open outside Margin: its card, with Open in Margin.)
-    Object.assign(rt.host, { pageState: state, pageOpening: named ? name : null, pageOpeningBundleId: named ? bundleId : null, pageHosted: state !== 'empty', sidebarDocked: state !== 'empty', launcher: state === 'empty', keysHeld: held, pageRestorable: state === 'minimized' && restorable });
+    // `outside`: its item's app is open outside Margin: its card, with Open in Margin. `failed`: it couldn't be shown, `why`.)
+    Object.assign(rt.host, { pageState: state, pageOpening: named ? name : null, pageOpeningBundleId: named ? bundleId : null, pageHosted: state !== 'empty', sidebarDocked: state !== 'empty', launcher: state === 'empty', keysHeld: held, pageRestorable: state === 'minimized' && restorable, pageWhy: why });
     rt.runtime!.render();
     const root = rt.runtime!.view.rootElement();
     const loader = root?.querySelector('m-page-loader');
@@ -1294,7 +1311,7 @@ const withRuntime = Object.assign(T, {
   // A split's panes kept whose window didn't open (Margin.app's `paneUnopened`): their items. What each pane draws then:
   // whether it says so, its words, its Try Again (its middle, inside the pane), its colours and whether it takes the
   // pointer.
-  rtPanesUnopened(items: string[]) { Object.assign(rt.host, { panesUnopened: items }); rt.host.setState(rt.mock.state); },
+  rtPanesUnopened(items: string[], whys: Record<string, string> = {}) { Object.assign(rt.host, { panesUnopened: items, paneWhys: whys }); rt.host.setState(rt.mock.state); },
   // Margin's bar over a hosted window's own top band (host-app.ts `withStrip`, behaviors/chrome.ts), by item; what each
   // `<m-chrome>` draws: its box, its bar, its words and colours.
   rtHostChrome(map: Record<string, { bar: number }>) {

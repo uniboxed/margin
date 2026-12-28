@@ -131,3 +131,20 @@ test('M2.5 Preview: the view model\'s card: loading until its window is in place
   const ctx = contextFromState(s);
   assert.equal(checkAction('quickTab.open', undefined, ctx).ok, true);
 });
+
+test('Quick Tab\'s rows: every word typed, in any order, by the name a tab was given too; the best first, five at most', () => {
+  const s: any = M.defaultState();
+  const tab = (id: number, title: string, url: string, more = {}) => ({ id, windowId: 1, title, url, index: id, active: id === 1, lastActive: id, ...more });
+  s.tabs = Object.fromEntries([
+    tab(1, 'Notes about GitHub', 'https://notes.example/a'), tab(2, 'GitHub Pull Requests', 'https://github.com/pulls'),
+    tab(3, 'Untitled document', 'https://docs.example/d/1', { customTitle: 'Wedding plan' }), tab(4, 'Weather', 'https://weather.example/'),
+    ...[5, 6, 7, 8, 9].map((i) => tab(i, 'Wiki page ' + i, 'https://wiki.example/' + i)),
+  ].map((t) => [t.id, t]));
+  s.tabSpace = Object.fromEntries(Object.keys(s.tabs).map((id) => [id, 'personal']));
+  const rows = (query: string) => buildViewModel({ state: s, ui: { windowId: 1, peek: { url: '', littleArc: true, spaceId: 'personal', query } } } as any).preview!.suggestions;
+  assert.deepEqual(rows('pull github').map((r) => r.title), ['GitHub Pull Requests']);
+  assert.deepEqual(rows('github').map((r) => r.title), ['GitHub Pull Requests', 'Notes about GitHub'], 'a title\'s start before a word further in');
+  assert.deepEqual(rows('wedding').map((r) => [r.title, r.source]), [['Wedding plan', 'Tab']]);
+  assert.equal(rows('wiki').length, 5);
+  assert.deepEqual([rows('').length, rows('nothing like it').length], [0, 0]);
+});

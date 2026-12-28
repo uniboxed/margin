@@ -6,10 +6,13 @@
 // saved (`setSidebarScroll`), at most every SAVE_MS, and at once before a
 // switch (the next page asks for it at once) or as the page is left. A
 // position asked for that comes back after the user scrolled is dropped.
-// A space switched to starts from its top.
+// A space switched to starts from its top. A row brought in front within the
+// space by anything but a press on it (a key, the command bar, a tab opened)
+// is scrolled into sight, just enough (`follow`).
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
+import { itemOfRow } from '../picks.ts';
 
 const SAVE_MS = 150;
 
@@ -122,7 +125,11 @@ export function installScroll(rt: Rt) {
     shownTimer = setTimeout(hideScroller, SHOWN_MS);
   }
   // A scroll over the resize edge (it lies over the list's own edge, where the knob is): the list's, as anywhere in it.
+  let at = ''; // where the pointer is: what scrolls under a still one makes WebKit send a move of its own
+  const place = (e: MouseEvent) => `${e.clientX},${e.clientY}`;
   rt.listen(container, 'wheel', (e: WheelEvent) => {
+    endFollow();
+    at = place(e);
     if (e.ctrlKey || !(e.target instanceof Element) || !e.target.closest('[m-resize]')) return;
     const el = list();
     if (!el || el.scrollHeight <= el.clientHeight) return;
@@ -130,8 +137,48 @@ export function installScroll(rt: Rt) {
     el.scrollBy({ top: e.deltaY * k, behavior: 'instant' });
   }, { capture: true, passive: true });
   rt.listen(container, 'pointermove', (e: PointerEvent) => {
-    if (shownTimer != null && !e.buttons && e.target instanceof Element && e.target.closest('[m-resize]')) hideScroller();
+    const now = place(e), moved = now !== at;
+    at = now;
+    if (moved && shownTimer != null && !e.buttons && e.target instanceof Element && e.target.closest('[m-resize]')) hideScroller();
   }, { capture: true, passive: true });
+
+  // ---- the row in front kept in sight ----
+  let front: { space: string, row: string | null } | null = null;
+  let touched = -Infinity; // the person's last press in the list, or scroll of it
+  let following: Timer | null = null; // the list on its way to it: its scroll events are Margin's
+  const endFollow = () => { clearTimeout(following); following = null; };
+  rt.listen(container, 'pointerdown', (e: PointerEvent) => { if (e.target instanceof Node && list()?.contains(e.target)) touched = Date.now(); }, { capture: true, passive: true });
+  // The shown row's identity: a split's, a pin's, or a tab's item (the same before and after it opens). Null: New Tab, or
+  // one that isn't drawn here (a favorite's page, a pin in a folder that's closed).
+  function frontRow(vm: ViewModel): { key: string, id: string | number } | null {
+    const row = vm.space.rows.find((r) => r.active) ?? vm.space.pinnedFlat.find((r): r is typeof r & { kind: 'pin' } => r.kind === 'pin' && r.active);
+    if (!row) return null;
+    return { key: row.kind === 'tab' ? `tab:${itemOfRow(rt.state, row.id) ?? row.id}` : `${row.kind}:${row.id}`, id: row.id };
+  }
+  function follow(vm: ViewModel) {
+    const row = frontRow(vm);
+    // (A space switched to: from its top, its row noted once it's drawn in front.)
+    if (front?.space !== vm.space.id) { front = { space: vm.space.id, row: row?.key ?? null }; return; }
+    if (!row || front.row === row.key) return;
+    const was = front.row;
+    front.row = row.key;
+    if (was == null) return;
+    if (Date.now() - touched < 600 || rt.behaviors.drag?.active() || rt.behaviors.swipe?.busy?.()) return;
+    const el = list();
+    const at = el && view.marked('m-drag').find((r) => el.contains(r) && view.subjectOf(r)?.id === row.id && !r.classList.contains('m-drag-ghost')) as HTMLElement | undefined;
+    if (!el || !at?.offsetHeight) return;
+    // (Its place as laid out: it may still be moving there.)
+    let y = 0;
+    let n: Element | null = at;
+    while (n && n !== el && n instanceof HTMLElement && el.contains(n)) { y += n.offsetTop; n = n.offsetParent; }
+    if (n !== el) y -= el.offsetTop;
+    const height = at.offsetHeight, room = Math.min(height, Math.max(0, (el.clientHeight - height) / 2));
+    if (y >= el.scrollTop && y + height <= el.scrollTop + el.clientHeight) return;
+    const to = y < el.scrollTop ? y - room : y + height + room - el.clientHeight;
+    endFollow();
+    following = setTimeout(endFollow, 700);
+    el.scrollTo({ top: Math.max(0, to), behavior: rt.win.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  }
 
   // Scroll events don't bubble: listened for in the capture phase.
   rt.listen(container, 'scroll', (e: Event) => {
@@ -139,7 +186,7 @@ export function installScroll(rt: Rt) {
     if (!el || e.target !== el) return;
     if (watched) arrows();
     if (settingScroll) { settingScroll = false; return; }
-    showScroller(el);
+    if (!following) { showScroller(el); touched = Date.now(); }
     gen++;
     top = Math.max(0, Math.round(el.scrollTop));
     saveTimer ??= setTimeout(flush, SAVE_MS);
@@ -156,6 +203,7 @@ export function installScroll(rt: Rt) {
       if (size) { observe(list()); arrows(); } // (the row shown may have changed with no scroll)
       if (!asked && list()) { asked = true; restore(); }
       if (pendingTop != null) apply(pendingTop);
+      follow(vm);
     },
     /** Saved now (before a switch). */
     flush,
@@ -180,6 +228,6 @@ export function installScroll(rt: Rt) {
     /** The list's element (drag and drop scrolls it near its edges). */
     element: list,
     busy: () => false,
-    destroy() { observe(null); clearTimeout(saveTimer); clearTimeout(shownTimer); },
+    destroy() { observe(null); clearTimeout(saveTimer); clearTimeout(shownTimer); endFollow(); },
   };
 }

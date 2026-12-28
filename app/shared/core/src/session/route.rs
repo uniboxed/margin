@@ -4,7 +4,7 @@
 //! until part 4 moves), the UI's (UIPush's table, push.rs) to the Margin window it belongs in; which of a copy's
 //! windows Margin draws; a hosted item's sound (`hostSound`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
 
@@ -30,6 +30,16 @@ impl EarlyWord {
     }
 }
 const EARLY_WORDS: usize = 32;
+/// The sources read of one window's `media` push (its copy lists eight).
+const MEDIA_READ: usize = 16;
+
+/// The tabs a `loading` push names.
+fn loading_tabs(msg: &Object) -> Vec<i64> {
+    json::array(msg.get("tabIds")).map(|l| l.iter().filter_map(|t| swift_int(Some(t))).collect()).unwrap_or_default()
+}
+
+/// What a copy may say of a page in a window Margin hosts (extension/shared/notices.ts has the words).
+const COPY_NOTICES: &[&str] = &["not-responding", "updated-while-open"];
 
 /// Which of a copy's windows Margin draws (`drawn`, background/link.ts), as the copy is told on change: true only for
 /// the ones in `hosted` (the windows the session hosts for its profile, every role), false for every other (the
@@ -105,6 +115,10 @@ impl Core {
         if json::string(msg.get("type")) == Some("hostTabOpened") {
             return self.tab_opened(browser, profile, msg);
         }
+        // (Safari's: an item's tab closed, not by Margin: page_closed.rs.)
+        if json::string(msg.get("type")) == Some("hostTabClosed") {
+            return self.tab_closed(browser, profile, window, msg);
+        }
         // (Any browser's: a page loaded in a tab Margin hosts, for Margin's history: visits.rs.)
         if json::string(msg.get("type")) == Some("visit") {
             return self.visit(browser, profile, window, msg);
@@ -124,6 +138,10 @@ impl Core {
             Some("quickClosed") => return self.quick_gone(profile, msg),
             _ => {}
         }
+        // (Any browser's: what its copy has to say of the page in front in a window Margin hosts, `copy_notice`.)
+        if json::string(msg.get("type")) == Some("notice") {
+            return self.copy_notice(profile, window, msg);
+        }
         // (Any browser's: a key the person assigned to the copy's navigation command, in a window Margin hosts.)
         if json::string(msg.get("type")) == Some("appCommand") {
             return self.app_command(profile, window, msg);
@@ -139,6 +157,9 @@ impl Core {
                     Some("cardPage") => self.card_page(profile, window, msg),
                     Some("cardKey") => self.card_key(profile, window, json::string(msg.get("key")).unwrap_or("")),
                     Some("pageHistory") => self.copy_push(profile, window, msg),
+                    // (What loads and what plays, as a Safari page's: a window for each page here.)
+                    Some("loading") => self.copy_loading(browser, profile, window, &loading_tabs(msg)),
+                    Some("media") => self.copy_media(browser, profile, window, msg),
                     _ => {}
                 }
             }
@@ -146,12 +167,9 @@ impl Core {
         }
         let Some(kind) = json::string(msg.get("type")) else { return };
         match kind {
-            "loading" => {
-                let tabs: Vec<i64> = json::array(msg.get("tabIds"))
-                    .map(|l| l.iter().filter_map(|t| swift_int(Some(t))).collect())
-                    .unwrap_or_default();
-                self.copy_loading(profile, window, &tabs);
-            }
+            "loading" => self.copy_loading(browser, profile, window, &loading_tabs(msg)),
+            "media" => self.copy_media(browser, profile, window, msg),
+            "gesture" => self.copy_gesture(profile, window, msg),
             "peekOpen" => self.peek_open(profile, window, msg),
             "peekCancel" => self.peek_cancel(profile, msg),
             "cardPage" => self.card_page(profile, window, msg),
@@ -164,19 +182,12 @@ impl Core {
         }
     }
 
-    /// A push of a Safari profile's copy for its UI (only the types passed on, checked and cut: push.rs), for a
-    /// window Margin hosts for that profile, any role (the person's own windows: not Margin's), to the Margin window it
-    /// belongs in. Its tabs named by the UI's numbers for their items (`ui_number`); one that isn't an item open in
-    /// Margin is left out. Which window (DECISIONS.md, the mini player): the Margin window showing the space of the
-    /// item it's about (the first source: the copy lists playing ones first, the newest first), the hosting one or
-    /// the one in front first among several; none showing it: the hosting window, else the one in front. A standing
-    /// push (`media`) is taken back from the window that had it when another gets it (its empty one).
+    /// A push of a copy's for its UI (only the types passed on, checked and cut: push.rs), for a window Margin hosts for
+    /// that profile, any role (the person's own windows: not Margin's), to the Margin window it belongs in (`to_page`).
+    /// Its tab named by the UI's number for its item (`ui_number`); one that isn't an item open in Margin is left out.
     pub(crate) fn copy_push(&self, profile: &str, window: Option<i64>, msg: &Object) {
         let Some(window) = window else { return };
-        let ours = self.read(|s| {
-            s.safari_windows.iter().any(|((p, _), id)| p == profile && *id == window)
-                || s.item_windows.values().any(|(p, id)| p == profile && *id == window)
-        });
+        let ours = self.hosts_copy_window(profile, window);
         let Some(kind) = json::string(msg.get("type")) else { return };
         let of_page = matches!(kind, "toolbarTint" | "pageHistory");
         if !ours && !of_page {
@@ -209,35 +220,121 @@ impl Core {
         } else {
             None
         };
-        let mut items: Vec<String> = Vec::new();
-        let mut playing: Vec<String> = Vec::new();
-        let mut videos: Vec<(String, Option<i64>)> = Vec::new();
+        let mut about: Option<String> = page_item.map(str::to_string);
         let Some(page) = push::page(msg, &mut |entry| {
             if let Some(item) = page_item {
-                items.push(item.to_string());
                 return Some(self.number(item));
             }
             let (item, n) = self.ui_number(profile, entry)?;
-            if json::flag(entry.get("playing")) == Some(true) {
-                playing.push(item.clone());
-                // (With sound only: Safari pauses a muted video as its tab is hidden, docs/PICTURE-IN-PICTURE.md.)
-                if json::flag(entry.get("video")) == Some(true) && json::flag(entry.get("muted")) != Some(true) {
-                    videos.push((item.clone(), swift_int(entry.get("tabId"))));
-                }
-            }
-            items.push(item);
+            about.get_or_insert(item);
             Some(n)
         }) else {
             return;
         };
-        if kind == "media" {
-            // (What plays in that window's mini player now: in use, never auto-archived: archive.rs.)
-            self.playing_in(profile, window, playing);
-            // (What plays a video there: picture in picture's, pip.rs.)
+        self.to_page(kind, about.as_deref(), page);
+    }
+
+    /// Margin's own swipe or pull in a page, as the fingers go (`gesture`, content/trackpad.ts): to the Margin window that
+    /// shows that very page, alone or in a split; shown in none (left meanwhile), nothing.
+    fn copy_gesture(&self, profile: &str, window: Option<i64>, msg: &Object) {
+        if !window.is_some_and(|w| self.hosts_copy_window(profile, w)) {
+            return;
+        }
+        let Some(item) = self.entry_item(profile, msg) else { return };
+        let Some(w) = self.shown_now().get(&item).copied().filter(|w| self.hosting() == Some(*w)) else { return };
+        if let Some(page) = push::page(msg, &mut |_| Some(self.number(&item)))
+            && let Some(w) = self.ports.window(Some(w))
+        {
+            self.ports.push(w, &Value::Object(page).to_string());
+        }
+    }
+
+    /// What plays in one window of a profile's copy now (its `media` push: background/media.ts), kept, and the mini
+    /// player told again (`tell_media`). Only a window Margin hosts; in a browser with a window per item also a tab its
+    /// copy names an item of, as a page's window is made anew with its browser's toolbar and speaks before Margin knows it.
+    fn copy_media(&self, browser: &str, profile: &str, window: Option<i64>, msg: &Object) {
+        let Some(window) = window else { return };
+        let ours = self.hosts_copy_window(profile, window);
+        let shared = browsers::tabbed(browser);
+        if !ours && shared {
+            return self.copy_window_gone(profile, window); // (one given back: nothing of it stays)
+        }
+        let sources: Vec<Object> = json::array(msg.get("sources"))
+            .map(|l| l.iter().filter_map(Value::as_object).take(MEDIA_READ).cloned().collect())
+            .unwrap_or_default();
+        let sources: Vec<Object> =
+            sources.into_iter().filter(|e| ours || json::string(e.get("itemId")).is_some()).collect();
+        let mut playing: Vec<String> = Vec::new();
+        let mut videos: Vec<(String, Option<i64>)> = Vec::new();
+        for entry in &sources {
+            let Some((item, _)) = self.ui_number(profile, entry) else { continue };
+            if json::flag(entry.get("playing")) != Some(true) {
+                continue;
+            }
+            playing.push(item.clone());
+            // (With sound only: Safari pauses a muted video as its tab is hidden, docs/PICTURE-IN-PICTURE.md.)
+            if json::flag(entry.get("video")) == Some(true) && json::flag(entry.get("muted")) != Some(true) {
+                videos.push((item, swift_int(entry.get("tabId"))));
+            }
+        }
+        // (What plays in that window's mini player now: in use, never auto-archived: archive.rs.)
+        self.playing_in(profile, window, playing);
+        // (What plays a video there: picture in picture's, pip.rs: Safari's pages only so far.)
+        if shared {
             self.pip_videos(profile, window, videos);
         }
+        let key = (profile.to_string(), window);
+        {
+            let mut s = self.state.borrow_mut();
+            let quiet = sources.is_empty();
+            let had = if quiet { s.media.remove(&key) } else { s.media.insert(key, sources) };
+            if quiet && had.is_none() {
+                return; // (nothing there before either)
+            }
+        }
+        self.tell_media();
+    }
+
+    /// The mini player's sources: every window's together, the playing ones first, the newest first, each item once, one
+    /// that isn't open any more left out. (Each window's push says that window's only: told as it came, a page paused in
+    /// one took the player of another's away.)
+    fn tell_media(&self) {
+        let kept: Vec<(String, Object)> =
+            self.read(|s| s.media.iter().flat_map(|((p, _), l)| l.iter().map(|e| (p.clone(), e.clone()))).collect());
+        let mut all: Vec<(String, Object)> =
+            kept.into_iter().filter_map(|(p, e)| Some((self.entry_item(&p, &e)?, e))).collect();
+        let playing = |e: &Object| json::flag(e.get("playing")) == Some(true);
+        let at = |e: &Object| json::num(e.get("updatedAt")).unwrap_or(0.0);
+        all.sort_by(|(_, a), (_, b)| playing(b).cmp(&playing(a)).then(at(b).total_cmp(&at(a))));
+        let mut seen: BTreeSet<String> = BTreeSet::new();
+        all.retain(|(item, _)| seen.insert(item.clone()));
+        let about = all.first().map(|(item, _)| item.clone());
+        let mut items = all.iter().map(|(item, _)| self.number(item)).collect::<Vec<_>>().into_iter();
+        let sources: Vec<Value> = all.into_iter().map(|(_, e)| Value::Object(e)).collect();
+        let msg = object(json!({ "type": "media", "sources": sources }));
+        // (Asked once for each source, in their order.)
+        let Some(page) = push::page(&msg, &mut |_| items.next()) else { return };
+        self.to_page("media", about.as_deref(), page);
+    }
+
+    /// A copy's window gone (its page closed, its browser quit): what was loading and playing in it.
+    pub(crate) fn copy_window_gone(&self, profile: &str, window: i64) {
+        let key = (profile.to_string(), window);
+        self.state.borrow_mut().copy_loading.remove(&key);
+        let played = self.state.borrow_mut().media.remove(&key).is_some();
+        if played {
+            self.playing_in(profile, window, Vec::new());
+            self.tell_media();
+        }
+    }
+
+    /// A push given to the Margin window it belongs in (DECISIONS.md, the mini player): the one showing the space of the
+    /// item it's about (`about`), the hosting one or the one in front first among several; none showing it: the hosting
+    /// window, else the one in front. A standing push (`media`) is taken back from the window that had it when another
+    /// gets it (its empty one).
+    fn to_page(&self, kind: &str, about: Option<&str>, page: Object) {
         let ids = self.ports.window_ids();
-        let showing: Vec<i64> = match items.first().and_then(|i| self.space_of_item(i)) {
+        let showing: Vec<i64> = match about.and_then(|i| self.space_of_item(i)) {
             Some(space) => {
                 ids.into_iter().filter(|w| self.space_of_window(*w).as_deref() == Some(space.as_str())).collect()
             }
@@ -274,6 +371,35 @@ impl Core {
             }
         }
         self.ports.push(target, &text);
+    }
+
+    /// A copy's word about a page of Margin's in front (`notice { kind, tabId }`, background/notices.ts): that Margin in it
+    /// doesn't answer any more, or is an older copy's. Told to the Margin window showing that item, by the UI's number for
+    /// it; its button comes back as `noticeAction` (`notice_action`). Any other kind is the browser's own windows'.
+    fn copy_notice(&self, profile: &str, window: Option<i64>, msg: &Object) {
+        let ours = self.read(|s| {
+            s.safari_windows.iter().any(|((p, _), id)| p == profile && Some(*id) == window)
+                || s.item_windows.values().any(|(p, id)| p == profile && Some(*id) == window)
+        });
+        let Some(kind) = json::string(msg.get("kind")).filter(|k| COPY_NOTICES.contains(k)) else { return };
+        let Some((item, number)) = ours.then(|| self.ui_number(profile, msg)).flatten() else { return };
+        let its = self.read(|s| s.shown.iter().find(|(_, i)| **i == item).map(|(w, _)| *w));
+        let Some(w) = its.and_then(|w| self.ports.window(Some(w))) else { return };
+        self.note(format!("Margin's window {w}: {item}: {kind}, said by its copy"));
+        let note = json!({ "type": "notice", "kind": kind, "tabId": number });
+        self.ports.push(w, &json!({ "type": "push", "msg": note }).to_string());
+    }
+
+    /// A button of such a notice, chosen: told to the copy of the page it's about, by that copy's own tab.
+    pub(crate) fn notice_action(&self, payload: &Object) {
+        // (`tabId`: its item by now, `ui_request`.)
+        let Some(item) = json::string(payload.get("tabId")) else { return };
+        let Some(p) = self.open_item(item).and_then(|o| o.profile) else { return };
+        let Some(tab) = self.read(|s| s.safari_tabs.get(item).copied()) else { return };
+        let text = |k: &str| json::string(payload.get(k)).unwrap_or("").to_string();
+        let ask = object(json!({ "notice": text("notice"), "action": text("action"), "tabId": tab }));
+        let Some(c) = self.rc() else { return };
+        self.exec.spawn(async move { c.tell(&p, "noticeAction", ask).await });
     }
 
     fn keep_early(&self, item: &str, browser: &str, profile: &str, window: i64, tab: i64, msg: Object) {
@@ -332,12 +458,11 @@ impl Core {
         }
     }
 
-    /// The item a copy's tab shows, and the UI's number for it: the item the copy names (its tag:
-    /// background/hosted.ts), else the item whose tab it is (hostShow's answer), else the open item of that profile at
-    /// its address (a copy started again knows no tags until the next hostShow, and Safari's tab ids change as it
-    /// restarts). The tab is kept as that item's (`hostMedia` names it). None: not one of Margin's items open in that
+    /// The item a copy's tab shows: the item the copy names (its tag: background/hosted.ts), else the item whose tab it is
+    /// (hostShow's answer), else the open item of that profile at its address (a copy started again knows no tags until
+    /// the next hostShow, and Safari's tab ids change as it restarts). None: not one of Margin's items open in that
     /// profile. (Several items with that tab: the first by id, where Swift took its dictionary's first.)
-    fn ui_number(&self, profile: &str, entry: &Object) -> Option<(String, i64)> {
+    fn entry_item(&self, profile: &str, entry: &Object) -> Option<String> {
         let tab = swift_int(entry.get("tabId"));
         let of_profile =
             |item: &str| self.read(|s| s.open.get(item).is_some_and(|o| o.profile.as_deref() == Some(profile)));
@@ -357,8 +482,13 @@ impl Core {
             item =
                 open.into_iter().find(|i| of_profile(i) && self.item_url(i).map(|u| plain(&u)) == Some(want.clone()));
         }
-        let item = item?;
-        if let Some(tab) = tab {
+        item
+    }
+
+    /// That item and the UI's number for it, the tab kept as that item's (`hostMedia` names it).
+    fn ui_number(&self, profile: &str, entry: &Object) -> Option<(String, i64)> {
+        let item = self.entry_item(profile, entry)?;
+        if let Some(tab) = swift_int(entry.get("tabId")) {
             self.tab_known(&item, tab);
         }
         let n = self.number(&item);
@@ -382,7 +512,7 @@ impl Core {
 
     /// Whether a copy's window is one Margin hosts for its profile: a role's (`safari_windows`, any browser's profile
     /// window) or an item's own (`item_windows`).
-    fn hosts_copy_window(&self, profile: &str, window: i64) -> bool {
+    pub(crate) fn hosts_copy_window(&self, profile: &str, window: i64) -> bool {
         self.read(|s| {
             s.safari_windows.iter().any(|((p, _), id)| p == profile && *id == window)
                 || s.item_windows.values().any(|(p, id)| p == profile && *id == window)

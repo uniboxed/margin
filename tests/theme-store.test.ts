@@ -60,7 +60,7 @@ test('search finds a theme by its name, words, author, group or icons, accents o
   assert.equal(ids('  ARCADIA ')[0], 'arcadia');
   assert.deepEqual(ids('bo'), ids('bó'));
   assert.ok(ids('ana').includes('dusk') && ids('cream').includes('paper'));
-  assert.ok(ids('retro').length >= 3, 'a group\'s name');
+  assert.ok(ids('linux').length >= 3, 'a group\'s name');
   assert.deepEqual(ids('dusk warm'), ['dusk'], 'every word');
   assert.deepEqual(ids('zzzz'), []);
   assert.equal(ids('').length, list.length);
@@ -146,6 +146,14 @@ test('a theme\'s actions: each asks the app for one thing with the theme\'s id, 
     assert.equal(run(key), true);
     assert.equal(ui.prompt.id, id, 'asked first');
   }
+  // Remove, where each space has a theme: the ones drawn in it (the profile's for one with none), and what they'd have.
+  Object.assign(rt, { state: { settings: { theme: 'mine' }, spaces: [{ id: 'a', name: 'Home' }, { id: 'b', name: 'Work', theme: 'pixel' }, { id: 'c', name: 'Studio', theme: 'mine' }] } });
+  Object.assign(rt.host, { platform: { features: { ...FEATURES, spaceThemes: true } } });
+  run('removeTheme:mine');
+  assert.match(ui.prompt.text, /Home and Studio use it and will change to Arcadia\./, 'the profile\'s goes with it');
+  Object.assign((rt as any).state.settings, { theme: 'metro' });
+  run('removeTheme:mine');
+  assert.ok(ui.prompt.text.includes(`Studio uses it and will change to ${PACKAGE_THEME_NAMES.metro}.`), ui.prompt.text);
   const before = asked.length;
   assert.equal(run('storeTry:dusk', false), null, 'no longer there to be asked about');
   for (const key of ['removeTheme:pixel', 'removeTheme:gone', 'themeShare:paper', 'nothing']) assert.equal(run(key), null, key);

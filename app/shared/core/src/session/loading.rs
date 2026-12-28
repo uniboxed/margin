@@ -157,18 +157,27 @@ impl Core {
         self.state.borrow_mut().pane_loading_at = None;
     }
 
-    /// A Safari profile's copy's `loading` push (background/page-loads.ts: its tabs loading in one of its windows):
-    /// kept for the window Margin hosts for that profile (its main one), the bar drawn for its items' tabs.
-    pub(crate) fn copy_loading(&self, profile: &str, window: Option<i64>, tabs: &[i64]) {
+    /// A copy's `loading` push (background/page-loads.ts: its tabs loading in one of its windows), the bar drawn for its
+    /// items' tabs. Safari's: a profile's main window's. A browser's with a window per item: any window's, as a new
+    /// one loads before its copy has said which window it is.
+    pub(crate) fn copy_loading(&self, browser: &str, profile: &str, window: Option<i64>, tabs: &[i64]) {
         let Some(window) = window else { return };
-        if self.safari_window(profile, crate::hosted_browser::Role::Main) != Some(window) {
+        if browsers::tabbed(browser) && self.safari_window(profile, crate::hosted_browser::Role::Main) != Some(window) {
             return;
         }
+        let key = (profile.to_string(), window);
         let next: BTreeSet<i64> = tabs.iter().copied().collect();
-        if self.read(|s| s.copy_loading.get(profile).map_or(next.is_empty(), |had| *had == next)) {
+        if self.read(|s| s.copy_loading.get(&key).map_or(next.is_empty(), |had| *had == next)) {
             return;
         }
-        self.state.borrow_mut().copy_loading.insert(profile.to_string(), next);
+        {
+            let mut s = self.state.borrow_mut();
+            if next.is_empty() {
+                s.copy_loading.remove(&key);
+            } else {
+                s.copy_loading.insert(key, next);
+            }
+        }
         self.refresh_loading();
     }
 
@@ -188,8 +197,12 @@ impl Core {
             }
             for (item, o) in &s.open {
                 let Some(p) = &o.profile else { continue };
-                let Some(tab) = s.safari_tabs.get(item) else { continue };
-                if s.copy_loading.get(p).is_some_and(|t| t.contains(tab)) {
+                // (Its tab isn't known until its first show, for one opened behind: its own window's then.)
+                let loads = match s.safari_tabs.get(item) {
+                    Some(tab) => s.copy_loading.iter().any(|((q, _), t)| q == p && t.contains(tab)),
+                    None => s.item_windows.get(item).is_some_and(|own| s.copy_loading.contains_key(own)),
+                };
+                if loads {
                     items.insert(item.clone());
                 }
             }
@@ -232,7 +245,7 @@ impl Core {
             }
         }
         if let Some(p) = profile {
-            s.copy_loading.remove(p);
+            s.copy_loading.retain(|(q, _), _| q != p);
         }
     }
 }

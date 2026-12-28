@@ -10,11 +10,12 @@
 // in place of Arcadia's). So each has all of Arcadia: the Library, Create a Space, its motion, every setting and every later
 // fix. What a look can have, each a class on its window (looks/base.css, looks/bar.css, looks/across.css):
 // `bar`: Arcadia's top row and the address in a bar across the window; `strip`: a bar of its own there instead, with what
-// it likes in it (its parts/sidebar.html); `foot`: the bottom row across the window's bottom, a taskbar; `title`: the
+// it likes in it (its parts/sidebar.html); `foot`: the bottom row across the window's bottom, a taskbar; `side`: a column of
+// its own down the window's edge across from the sidebar, a dock; `lid`: a strip of its own on the page's box; `title`: the
 // space's name over the favorites; `rows`: favorites as rows with their names, up to six; `names`: spaces' names at the
 // bottom; `cards`: rows on cards of the look's own colour, whatever the space's background; `sites`: its tabs marked by
 // their sites.
-export interface Look { bar?: boolean, strip?: boolean, foot?: boolean, title?: boolean, rows?: boolean, names?: boolean, cards?: boolean, sites?: boolean }
+export interface Look { bar?: boolean, strip?: boolean, foot?: boolean, side?: boolean, lid?: boolean, title?: boolean, rows?: boolean, names?: boolean, cards?: boolean, sites?: boolean }
 export const ARCADIA_LOOKS: Readonly<Record<string, Look>> = Object.freeze({
   'liquid-glass': { title: true, cards: true },
   material: { cards: true },
@@ -32,6 +33,14 @@ export const ARCADIA_LOOKS: Readonly<Record<string, Look>> = Object.freeze({
   aero: { bar: true, names: true, cards: true },
   luna: { bar: true, foot: true, rows: true, names: true, cards: true },
   gray: { bar: true, foot: true, rows: true, names: true, cards: true },
+  omarchy: { cards: true },
+  ubuntu: { cards: true },
+  plasma: { cards: true },
+  platinum: { cards: true },
+  macintosh: { cards: true },
+  nextstep: { cards: true },
+  beos: { cards: true },
+  dos: { cards: true },
 });
 export const PACKAGE_THEMES: readonly string[] = Object.freeze(['arcadia', ...Object.keys(ARCADIA_LOOKS)]);
 /** Whether theme `id` is drawn with Arcadia's template (Arcadia, or a look on it): what Margin draws for that template
@@ -40,7 +49,9 @@ export const arcadiaBuilt = (id: unknown): boolean => id === 'arcadia' || (typeo
 // Their names, as Settings' theme picker shows them (ui/settings-form.ts): what each is like. Ids never change: spaces keep them.
 export const PACKAGE_THEME_NAMES = Object.freeze({ arcadia: 'Arcadia', 'liquid-glass': 'Liquid Glass', material: 'Material', pixel: '8-Bit',
   blocks: 'Mondrian', crowd: 'Transit Map', fluent: 'Windows 11', adwaita: 'GNOME', carbon: 'IBM Carbon', shadcn: 'shadcn', 'one-ui': 'One UI',
-  dots: 'Dot Matrix', metro: 'Windows Phone', aqua: 'Mac OS X', aero: 'Windows 7', luna: 'Windows XP', gray: 'Windows 95' });
+  dots: 'Dot Matrix', metro: 'Windows Phone', aqua: 'Mac OS X', aero: 'Windows 7', luna: 'Windows XP', gray: 'Windows 95',
+  omarchy: 'Omarchy', ubuntu: 'Ubuntu', plasma: 'KDE Plasma', platinum: 'Mac OS 9',
+  macintosh: 'Macintosh', nextstep: 'NeXTSTEP', beos: 'BeOS', dos: 'MS-DOS' });
 
 // Where the index of the user's imported themes is kept (storage.local).
 export const USER_THEMES_KEY = 'userThemes';

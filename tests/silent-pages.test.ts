@@ -2,7 +2,7 @@
 // from outside), and its own warnings (app/shared/ui/own-warnings.ts: asked of Margin.app while a page loads).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { elapse } from './support/wait.ts';
+import { elapse, until } from './support/wait.ts';
 import { createSilentPages } from '../extension/background/silent-pages.ts';
 import { createOwnWarnings, warningColor } from '../app/shared/ui/own-warnings.ts';
 
@@ -101,40 +101,40 @@ test('no picture, or nothing to read in it: no colour said, asked for once more'
 });
 
 const ms = (n: number) => elapse(n, 'several of its 5 ms looks');
-test('Safari\'s own warning: asked for while a page loads, and until it has gone', async () => {
+// (Each stopped however its test ends: one left looking kept the whole run open, and a busy Mac can miss 30 ms of looks.)
+test('Safari\'s own warning: asked for while a page loads, and until it has gone', async (t) => {
   let warns = false, asked = 0;
   const changes: number[] = [];
   const w = createOwnWarnings({ ask: async () => { asked++; return warns; }, changed: (id) => { changes.push(id); }, every: 5 });
+  t.after(() => w.stop());
   const page = (loading: boolean, more = {}) => w.show([{ id: 7, url: URL, loading, ...more }]);
   page(false);
   await ms(30);
   assert.equal(asked, 0, 'a page that has loaded and spoken');
   page(true);
-  await ms(30);
-  assert.ok(asked > 1);
+  await until(() => asked > 1);
   assert.equal(w.has(7), false);
   warns = true;
-  await ms(30);
+  await until(() => w.has(7));
   assert.deepEqual([w.has(7), changes], [true, [7]]);
   page(false);
   const then = asked;
-  await ms(30);
-  assert.ok(asked > then, 'still there though the tab is no longer said to load');
+  await until(() => asked > then + 1, { what: 'still asked though the tab is no longer said to load' });
+  assert.equal(w.has(7), true);
   warns = false;
-  await ms(30);
+  await until(() => !w.has(7));
   assert.deepEqual([w.has(7), changes], [false, [7, 7]]);
   const last = asked;
   await ms(30);
   assert.equal(asked, last, 'nothing asked once it has gone');
-  w.stop();
 });
 
-test('Safari\'s own warning: another page or tab ends it, a silent page is asked about once, an app that can\'t say has none', async () => {
+test('Safari\'s own warning: another page or tab ends it, a silent page is asked about once, an app that can\'t say has none', async (t) => {
   let asked = 0;
   const w = createOwnWarnings({ ask: async () => { asked++; return true; }, changed: () => {}, every: 5 });
+  t.after(() => w.stop());
   w.show([{ id: 7, url: URL, loading: false, silent: true }]);
-  await ms(20);
-  assert.equal(w.has(7), true, 'shown again after its load was said to be over');
+  await until(() => w.has(7), { what: 'its warning, shown again after its load was said to be over' });
   w.show([{ id: 7, url: 'https://b.example/', loading: false }]);
   assert.equal(w.has(7), false);
   w.show([]);
@@ -144,9 +144,10 @@ test('Safari\'s own warning: another page or tab ends it, a silent page is asked
   assert.equal(asked, last);
   let tries = 0;
   const none = createOwnWarnings({ ask: async () => { tries++; throw new Error('unknown request'); }, changed: () => assert.fail('changed'), every: 5 });
+  t.after(() => none.stop());
   none.show([{ id: 7, url: URL, loading: false, silent: true }]);
+  await until(() => tries > 0);
   await ms(30);
   assert.deepEqual([tries, none.has(7)], [1, false]);
-  none.stop();
   assert.deepEqual([warningColor(true), warningColor(false)], ['#1e1e1e', '#f6f6f6']);
 });

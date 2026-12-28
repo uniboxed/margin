@@ -24,5 +24,13 @@ extension Tests {
           && found.allSatisfy { $0.folder == root.lastPathComponent && $0.local })
     check("media: the newest first", zip(found, found.dropFirst()).allSatisfy { $0.at >= $1.at })
     check("media: at most the limit, the newest kept", Workspace.mediaEntries([root], limit: 2).count == 2)
+    // A folder that can't be read is told from an empty one.
+    let shut = root.appendingPathComponent("shut")
+    try? fm.createDirectory(at: shut, withIntermediateDirectories: true)
+    check("media: an empty folder isn't a refused one", !Workspace.refused(shut))
+    try? fm.setAttributes([.posixPermissions: 0], ofItemAtPath: shut.path)
+    check("media: a refused folder is told", Workspace.refused(shut))
+    try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: shut.path)
+    check("media: one that isn't there isn't refused", !Workspace.refused(root.appendingPathComponent("nowhere")))
   }
 }
