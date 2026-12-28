@@ -10,6 +10,8 @@
   .ui-note { font: 400 15px/18px var(--k-font); }
   .ui-card { border: 0; border-radius: 0; box-shadow: 0 -2px 0 var(--rim), 0 2px 0 var(--rim), -2px 0 0 var(--rim), 2px 0 0 var(--rim); }
   .ui-check { border-radius: 0; }
+  .ui-field + button { min-height: 30px; padding: 0 10px 3px; border-radius: 0; background: var(--key); box-shadow: var(--key-lip); }
+  .ui-field + button:hover { background: color-mix(in srgb, var(--key) 90%, var(--k-surface-fg)); }
   .ui-foot { padding: 10px 8px 8px; }
   .ui-close svg { border-radius: 0; padding: 0; background: none; }
   .ui-close path { stroke: none; }

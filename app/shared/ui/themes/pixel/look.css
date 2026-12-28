@@ -158,6 +158,14 @@
   ::-webkit-scrollbar-thumb { min-height: 28px; border: 0; border-radius: 0; background: linear-gradient(var(--edge-ink), var(--edge-ink)) 50% / 4px 100% no-repeat; }
 }
 @layer margin-panels {
+  svg.k-i { shape-rendering: crispEdges; }
+  .k-2 { fill: light-dark(#fffdf6, #5a549a); }
+  .k-gold { fill: #ffa300; }
+  .k-blue { fill: #29adff; }
+  .k-red { fill: #ff004d; }
+  .k-green { fill: #00b543; }
+  .k-pink { fill: #ff77a8; }
+  .k-peach { fill: #ffccaa; }
   .ui-window, .ui-bar, .ui-close, .ui-button, .ui-tool, .ui-tab, .ui-field, .ui-select, .ui-row, .ui-list, .ui-card { border-radius: 0; }
   .ui-window { border: 0; background: var(--k-surface); box-shadow: var(--box), var(--lift); color: var(--k-surface-fg); }
   .ui-bar { border: 0; background: none; color: inherit; }

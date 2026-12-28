@@ -8,7 +8,7 @@
 .pixel .favorite-tile { position: relative; display: grid; place-items: center; height: var(--k-tile); border-radius: 0; background: var(--slot); box-shadow: var(--edge), inset 0 4px 0 light-dark(rgb(43 35 64 / 10%), rgb(0 0 0 / 30%)); color: var(--k-fg); text-decoration: none; cursor: default; }
 .pixel .favorite-tile :is(.avatar, .avatar.app) { position: relative; width: 20px; height: 20px; border-radius: 0; }
 .pixel .favorite-tile .avatar.app { width: 24px; height: 24px; }
-.pixel .favorite-tile:hover { background: var(--k-field-hover); }
+.pixel .favorite-tile:hover { background: light-dark(#ffffff, #2c2866); }
 .pixel .favorite-tile:active .avatar { transform: translateY(2px); }
 .pixel .favorite-tile:focus-visible { outline: 2px solid var(--drop); outline-offset: 2px; }
 .pixel .favorite-tile.open::after { content: ""; position: absolute; left: calc(50% - 4px); bottom: 2px; width: 8px; height: 2px; background: var(--k-muted); }
