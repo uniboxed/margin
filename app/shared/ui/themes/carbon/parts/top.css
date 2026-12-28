@@ -1,12 +1,12 @@
 /* A cell of the header: 48 square, its sign 16, a layer lighter under the pointer, a layer more when pressed. */
-.margin-sidebar .top { display: contents; }
+:where(.carbon) .margin-sidebar .top { display: contents; }
 .arcadia.carbon .margin-sidebar .strip :is(.keep-open, .bar-button) { position: relative; box-sizing: border-box; flex: none; display: grid; place-items: center; width: 48px; min-width: 0; height: auto; margin: 0; padding: 0; border-radius: 0; background: none; color: #f4f4f4; opacity: 1; transition: background-color 110ms var(--c-std); }
 .arcadia.carbon .margin-sidebar .strip :is(.keep-open, .bar-button)::before { content: none; }
 .arcadia.carbon .margin-sidebar .strip :is(.keep-open, .bar-button) svg.k-i { grid-area: 1 / 1; width: 20px; height: 20px; opacity: 1; transform: none; transition: none; }
 .arcadia.carbon .margin-sidebar .strip :is(.keep-open, .bar-button):hover { background: #333333; }
 .arcadia.carbon .margin-sidebar .strip :is(.keep-open, .bar-button):is(:active, [aria-expanded="true"]) { background: #525252; }
 .arcadia.carbon .margin-sidebar .strip .keep-open { order: 1; border-right: 1px solid var(--c-rule); }
-.arcadia[data-side="right"] .toggle-icon { scale: -1 1; }
+.arcadia:where(.carbon)[data-side="right"] .toggle-icon { scale: -1 1; }
 .arcadia.carbon .margin-sidebar .strip .nav { order: 3; }
 .arcadia.carbon .margin-sidebar .strip .nav:not(.loading) > .nav-stop, .arcadia.carbon .margin-sidebar .strip .nav.loading > .nav-reload { opacity: 0; scale: none; }
 .arcadia.carbon .margin-sidebar .strip .spacer.spacer { order: 5; flex: 1 1 64px; align-self: stretch; height: auto; }
@@ -32,5 +32,5 @@
 .arcadia.carbon:is([data-sidebar="hidden"], [data-sidebar="peek"]) .window-button { border: 0; }
 /* The Library in the sidebar's place: the page's own cells step back, the window's stay. */
 .arcadia.carbon .margin-sidebar .strip :is(.nav, .address-bar) { transition: opacity 110ms var(--c-std); }
-.arcadia:is(.library-open, .creating):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .nav { opacity: 0.4; }
+.arcadia:where(.carbon):is(.library-open, .creating):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .nav { opacity: 0.4; }
 @media (prefers-reduced-motion: reduce) { .arcadia.carbon .margin-sidebar .strip :is(.keep-open, .bar-button, .window-button, .nav, .address-bar) { transition: none; } }

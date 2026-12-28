@@ -1,5 +1,5 @@
 /* Full-bleed buttons of 48, as at the foot of a Carbon panel: a secondary one, the primary, its other half. */
-.margin-sidebar .bar { position: relative; flex: none; display: flex; align-items: stretch; gap: 0; height: 48px; margin: 0; padding: 0; box-shadow: none; container: foot / inline-size; }
+:where(.carbon) .margin-sidebar .bar { position: relative; flex: none; display: flex; align-items: stretch; gap: 0; height: 48px; margin: 0; padding: 0; box-shadow: none; container: foot / inline-size; }
 .arcadia.carbon .margin-sidebar .bar .bar-button { position: relative; flex: none; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border-radius: 0; color: #ffffff; opacity: 1; transition: background-color 70ms var(--c-std); }
 .arcadia.carbon .margin-sidebar .bar .bar-button::before { content: none; }
 .arcadia.carbon .margin-sidebar .bar .bar-button svg.k-i { width: 20px; height: 20px; opacity: 1; transform: none; }
@@ -17,13 +17,13 @@
 /* (The New Tab page is in front: the button that's been pressed.) */
 .arcadia.carbon .margin-sidebar .bar .new-tab-row.active { background: var(--c-fillp); font-weight: 600; }
 .arcadia.carbon .margin-sidebar .bar :is(.bar-button, .new-tab-row):focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; box-shadow: inset 0 0 0 3px #ffffff; }
-.arcadia[data-side="right"] .toggle-icon { scale: -1 1; }
+.arcadia:where(.carbon)[data-side="right"] .toggle-icon { scale: -1 1; }
 /* Something being downloaded: a bar along the Library's foot, as long as how much of it has come. */
-.margin-sidebar .bar .receiving { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; overflow: hidden; background: rgb(255 255 255 / 24%); }
-.margin-sidebar .bar .receiving::before { content: ""; position: absolute; inset: 0; background: #78a9ff; transform-origin: 0 0; transform: scaleX(var(--received, 0)); }
-.margin-sidebar .bar .receiving.unsure::before { transform: scaleX(0.35); animation: carbon-unsure 1.4s linear infinite; }
+:where(.carbon) .margin-sidebar .bar .receiving { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; overflow: hidden; background: rgb(255 255 255 / 24%); }
+:where(.carbon) .margin-sidebar .bar .receiving::before { content: ""; position: absolute; inset: 0; background: #78a9ff; transform-origin: 0 0; transform: scaleX(var(--received, 0)); }
+:where(.carbon) .margin-sidebar .bar .receiving.unsure::before { transform: scaleX(0.35); animation: carbon-unsure 1.4s linear infinite; }
 @keyframes carbon-unsure { from { translate: -40% 0; } to { translate: 105% 0; } }
-.arcadia.creating .margin-sidebar .bar { display: none; }
+.arcadia:where(.carbon).creating .margin-sidebar .bar { display: none; }
 /* (A narrow sidebar: the sign alone.) */
 @container foot (max-width: 184px) { .arcadia.carbon .margin-sidebar .bar .new-tab-row { justify-content: center; padding: 0; } .arcadia.carbon .margin-sidebar .bar .new-tab-row .title { display: none; } }
-@media (prefers-reduced-motion: reduce) { .arcadia.carbon .margin-sidebar .bar :is(.bar-button, .new-tab-row, .add svg.k-i) { transition: none; } .margin-sidebar .bar .receiving.unsure::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .arcadia.carbon .margin-sidebar .bar :is(.bar-button, .new-tab-row, .add svg.k-i) { transition: none; } :where(.carbon) .margin-sidebar .bar .receiving.unsure::before { animation: none; } }

@@ -1,40 +1,40 @@
 /* 224 wide or as its names need, on the layer's own gray, Carbon's shadow, no border: the rows' own lines are enough. */
-.tab-menu { box-sizing: border-box; min-width: 224px; width: max-content; max-width: min(320px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 0; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border: 0; border-radius: 0; background: light-dark(#f4f4f4, #262626); box-shadow: 0 0 0 1px light-dark(transparent, var(--c-rule)), var(--c-lift); color: var(--c-text); font: 400 14px/18px var(--k-font); -webkit-font-smoothing: antialiased; }
-.menu-slot:focus { outline: none; }
-.tab-menu .menu-item { position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; height: 40px; padding: 0 16px; border-radius: 0; background: none; color: var(--c-text2); font: inherit; text-align: left; white-space: nowrap; outline: none; }
-.tab-menu .menu-item > * { pointer-events: none; }
-.tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
-.tab-menu .menu-icon { flex: none; display: flex; width: 16px; }
-.tab-menu .menu-icon svg { width: 16px; height: 16px; }
-.menu-icon text { font-family: system-ui, sans-serif; }
-.tab-menu .menu-keys { flex: none; padding-left: 12px; color: var(--c-text2); font: 400 12px/16px var(--c-mono); }
-.tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 5px; height: 5px; margin: 0 3px 0 0; border: solid currentColor; border-width: 1.25px 1.25px 0 0; transform: rotate(45deg); }
-.tab-menu .menu-item.danger { color: var(--c-redtext); }
-.tab-menu .menu-item.inert { color: color-mix(in srgb, var(--c-text) 42%, transparent); }
-m-menu .menu-item[aria-expanded=true]:not([m-hover-away]),
-m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert),
-m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--c-hover); color: var(--c-text); }
-m-menu[m-keyboard] .tab-menu .menu-item:focus { box-shadow: inset 0 0 0 2px var(--c-focus); }
-m-menu .menu-item[aria-expanded=true]:not([m-hover-away]) .menu-keys { color: inherit; }
+:where(.carbon) .tab-menu { box-sizing: border-box; min-width: 224px; width: max-content; max-width: min(320px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 0; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border: 0; border-radius: 0; background: light-dark(#f4f4f4, #262626); box-shadow: 0 0 0 1px light-dark(transparent, var(--c-rule)), var(--c-lift); color: var(--c-text); font: 400 14px/18px var(--k-font); -webkit-font-smoothing: antialiased; }
+:where(.carbon) .menu-slot:focus { outline: none; }
+:where(.carbon) .tab-menu .menu-item { position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; height: 40px; padding: 0 16px; border-radius: 0; background: none; color: var(--c-text2); font: inherit; text-align: left; white-space: nowrap; outline: none; }
+:where(.carbon) .tab-menu .menu-item > * { pointer-events: none; }
+:where(.carbon) .tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
+:where(.carbon) .tab-menu .menu-icon { flex: none; display: flex; width: 16px; }
+:where(.carbon) .tab-menu .menu-icon svg { width: 16px; height: 16px; }
+:where(.carbon) .menu-icon text { font-family: system-ui, sans-serif; }
+:where(.carbon) .tab-menu .menu-keys { flex: none; padding-left: 12px; color: var(--c-text2); font: 400 12px/16px var(--c-mono); }
+:where(.carbon) .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 5px; height: 5px; margin: 0 3px 0 0; border: solid currentColor; border-width: 1.25px 1.25px 0 0; transform: rotate(45deg); }
+:where(.carbon) .tab-menu .menu-item.danger { color: var(--c-redtext); }
+:where(.carbon) .tab-menu .menu-item.inert { color: color-mix(in srgb, var(--c-text) 42%, transparent); }
+:where(.carbon) m-menu .menu-item[aria-expanded=true]:not([m-hover-away]),
+:where(.carbon) m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert),
+:where(.carbon) m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--c-hover); color: var(--c-text); }
+:where(.carbon) m-menu[m-keyboard] .tab-menu .menu-item:focus { box-shadow: inset 0 0 0 2px var(--c-focus); }
+:where(.carbon) m-menu .menu-item[aria-expanded=true]:not([m-hover-away]) .menu-keys { color: inherit; }
 /* What can't be undone: red across the row under the pointer, and while it asks once more. */
-m-menu .tab-menu .menu-item.danger:is(:hover, :focus):not(.inert), m-menu .tab-menu .menu-item.confirming.confirming { background: var(--c-red); color: #ffffff; }
-m-menu .tab-menu .menu-item.danger:is(:hover, :focus):not(.inert) .menu-keys { color: inherit; }
-m-menu .tab-menu .menu-item.confirming.confirming { font-weight: 600; }
-m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: var(--c-press); }
-m-menu .tab-menu .menu-item.danger:enabled:active:not(.inert) { background: var(--c-redp); }
-.menu-separator { height: 1px; margin: 0; background: var(--c-rule); }
+:where(.carbon) m-menu .tab-menu .menu-item.danger:is(:hover, :focus):not(.inert), :where(.carbon) m-menu .tab-menu .menu-item.confirming.confirming { background: var(--c-red); color: #ffffff; }
+:where(.carbon) m-menu .tab-menu .menu-item.danger:is(:hover, :focus):not(.inert) .menu-keys { color: inherit; }
+:where(.carbon) m-menu .tab-menu .menu-item.confirming.confirming { font-weight: 600; }
+:where(.carbon) m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: var(--c-press); }
+:where(.carbon) m-menu .tab-menu .menu-item.danger:enabled:active:not(.inert) { background: var(--c-redp); }
+:where(.carbon) .menu-separator { height: 1px; margin: 0; background: var(--c-rule); }
 /* A submenu lies against its row; the room between them is its own. */
-.tab-menu.child { position: absolute; }
-m-menu:not([m-stacked]) .child .menu-item[data-icon=return], m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator { display: none; }
-m-menu[m-stacked] { visibility: hidden; }
-m-menu[m-stacked] .tab-menu.child { visibility: visible; }
-.tab-menu .menu-item[data-icon=return] { font-weight: 600; }
+:where(.carbon) .tab-menu.child { position: absolute; }
+:where(.carbon) m-menu:not([m-stacked]) .child .menu-item[data-icon=return], :where(.carbon) m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator { display: none; }
+:where(.carbon) m-menu[m-stacked] { visibility: hidden; }
+:where(.carbon) m-menu[m-stacked] .tab-menu.child { visibility: visible; }
+:where(.carbon) .tab-menu .menu-item[data-icon=return] { font-weight: 600; }
 /* It opens at once from its button's edge, and is gone in a blink. */
-m-menu .tab-menu { animation: carbon-menu 110ms var(--c-in) both; }
+:where(.carbon) m-menu .tab-menu { animation: carbon-menu 110ms var(--c-in) both; }
 @keyframes carbon-menu { from { opacity: 0; transform: translateY(-4px); } }
-m-menu[m-closing] .tab-menu { animation: arcadia-menu-out 70ms linear both; }
-@media (prefers-reduced-motion: reduce) { m-menu .tab-menu { animation: none !important; } }
+:where(.carbon) m-menu[m-closing] .tab-menu { animation: arcadia-menu-out 70ms linear both; }
+@media (prefers-reduced-motion: reduce) { :where(.carbon) m-menu .tab-menu { animation: none !important; } }
 /* New…, from the button set's other half: flush over it. */
-m-menu[m-creation] .tab-menu { position: relative; top: 12px; }
-m-menu[m-creation] .tab-menu::after { content: none; }
-@media (prefers-contrast: more) { .tab-menu { outline: 1px solid currentColor; } m-menu .menu-keys { color: inherit; } }
+:where(.carbon) m-menu[m-creation] .tab-menu { position: relative; top: 12px; }
+:where(.carbon) m-menu[m-creation] .tab-menu::after { content: none; }
+@media (prefers-contrast: more) { :where(.carbon) .tab-menu { outline: 1px solid currentColor; } :where(.carbon) m-menu .menu-keys { color: inherit; } }

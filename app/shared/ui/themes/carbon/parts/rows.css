@@ -1,174 +1,174 @@
 /* A compact data table: headings and rows of 32, a thin line under each, cells 16 from the edge. */
-.tab-viewport { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; container: table / inline-size; }
-.margin-sidebar .tabs-section { flex: 1; min-height: 0; padding: 0 0 48px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-.margin-sidebar :is(.pins, .tabs) { position: relative; display: flex; flex-direction: column; }
-.margin-sidebar .pins:not(.expanded.has), .pins-section:not(.any) .pins-head { display: none; }
+:where(.carbon) .tab-viewport { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; container: table / inline-size; }
+:where(.carbon) .margin-sidebar .tabs-section { flex: 1; min-height: 0; padding: 0 0 48px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+:where(.carbon) .margin-sidebar :is(.pins, .tabs) { position: relative; display: flex; flex-direction: column; }
+:where(.carbon) .margin-sidebar .pins:not(.expanded.has), :where(.carbon) .pins-section:not(.any) .pins-head { display: none; }
 
-.margin-sidebar .table-head { position: relative; box-shadow: inset 0 -1px 0 var(--c-edge); box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px; background: var(--c-sel); color: var(--c-text); font: 600 14px/18px var(--k-font); }
-.margin-sidebar .pins-head { padding-left: 8px; }
-.margin-sidebar .table-head .rule { flex: 1; }
-.margin-sidebar .pins-head .head-word { flex: 1; }
-.margin-sidebar .pins-head .title-chevron { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0 -4px 0 -4px; padding: 0; border-radius: 0; background: none; color: var(--c-text); }
-.margin-sidebar .title-chevron::after { content: ""; position: absolute; inset: 0; }
-.margin-sidebar .title-chevron svg.k-i { width: 16px; height: 16px; opacity: 1; transition: transform 110ms var(--c-std); }
-.margin-sidebar .title-chevron[aria-expanded="false"] svg.k-i { transform: rotate(-90deg); }
-.margin-sidebar .pins-head:hover { background: var(--c-selh); }
-.margin-sidebar .pins-head .title-chevron:focus-visible { outline: none; }
-.margin-sidebar .pins-head .title-chevron:focus-visible::after { box-shadow: inset 0 0 0 2px var(--c-focus); }
+:where(.carbon) .margin-sidebar .table-head { position: relative; box-shadow: inset 0 -1px 0 var(--c-edge); box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px; background: var(--c-sel); color: var(--c-text); font: 600 14px/18px var(--k-font); }
+:where(.carbon) .margin-sidebar .pins-head { padding-left: 8px; }
+:where(.carbon) .margin-sidebar .table-head .rule { flex: 1; }
+:where(.carbon) .margin-sidebar .pins-head .head-word { flex: 1; }
+:where(.carbon) .margin-sidebar .pins-head .title-chevron { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0 -4px 0 -4px; padding: 0; border-radius: 0; background: none; color: var(--c-text); }
+:where(.carbon) .margin-sidebar .title-chevron::after { content: ""; position: absolute; inset: 0; }
+:where(.carbon) .margin-sidebar .title-chevron svg.k-i { width: 16px; height: 16px; opacity: 1; transition: transform 110ms var(--c-std); }
+:where(.carbon) .margin-sidebar .title-chevron[aria-expanded="false"] svg.k-i { transform: rotate(-90deg); }
+:where(.carbon) .margin-sidebar .pins-head:hover { background: var(--c-selh); }
+:where(.carbon) .margin-sidebar .pins-head .title-chevron:focus-visible { outline: none; }
+:where(.carbon) .margin-sidebar .pins-head .title-chevron:focus-visible::after { box-shadow: inset 0 0 0 2px var(--c-focus); }
 
-.margin-sidebar :is(.tab, .pin, .folder) { position: relative; box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 12px; height: var(--k-row); padding: 0 16px; border-radius: 0; background: var(--row, transparent); box-shadow: inset 0 -1px 0 var(--c-rule); color: var(--c-text2); font: 400 14px/18px var(--k-font); outline: none; transition: background-color 70ms var(--c-std); }
-.margin-sidebar .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
-.margin-sidebar :is(.tab, .pin) > .title { flex: 1; }
-.margin-sidebar :is(.tab, .pin, .folder):hover { --row: var(--c-hover); color: var(--c-text); }
-.margin-sidebar :is(.tab, .pin, .folder):is(:active, .m-pressed) { --row: var(--c-press); color: var(--c-text); }
-.margin-sidebar :is(.tab, .pin) .avatar, .arcadia .split-pane-btn .avatar { flex: none; width: 16px; height: 16px; border-radius: 0; }
-.margin-sidebar :is(.tab, .pin) .avatar.app, .arcadia .split-pane-btn .avatar.app { width: 20px; height: 20px; margin: -2px; }
-.margin-sidebar .avatar.letter { font: 600 10px/16px var(--k-font); }
-.margin-sidebar :is(.tab, .pin).asleep .avatar, .arcadia .split-pane-btn.asleep .avatar { opacity: 0.5; }
+:where(.carbon) .margin-sidebar :is(.tab, .pin, .folder) { position: relative; box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 12px; height: var(--k-row); padding: 0 16px; border-radius: 0; background: var(--row, transparent); box-shadow: inset 0 -1px 0 var(--c-rule); color: var(--c-text2); font: 400 14px/18px var(--k-font); outline: none; transition: background-color 70ms var(--c-std); }
+:where(.carbon) .margin-sidebar .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
+:where(.carbon) .margin-sidebar :is(.tab, .pin) > .title { flex: 1; }
+:where(.carbon) .margin-sidebar :is(.tab, .pin, .folder):hover { --row: var(--c-hover); color: var(--c-text); }
+:where(.carbon) .margin-sidebar :is(.tab, .pin, .folder):is(:active, .m-pressed) { --row: var(--c-press); color: var(--c-text); }
+:where(.carbon) .margin-sidebar :is(.tab, .pin) .avatar, .arcadia:where(.carbon) .split-pane-btn .avatar { flex: none; width: 16px; height: 16px; border-radius: 0; }
+:where(.carbon) .margin-sidebar :is(.tab, .pin) .avatar.app, .arcadia:where(.carbon) .split-pane-btn .avatar.app { width: 20px; height: 20px; margin: -2px; }
+:where(.carbon) .margin-sidebar .avatar.letter { font: 600 10px/16px var(--k-font); }
+:where(.carbon) .margin-sidebar :is(.tab, .pin).asleep .avatar, .arcadia:where(.carbon) .split-pane-btn.asleep .avatar { opacity: 0.5; }
 
 /* What's in front: the chosen layer, Carbon's bar at its start, its name semibold. */
-.margin-sidebar :is(.tab, .pin).active { --row: var(--k-active); color: var(--c-text); font-weight: 600; }
-.margin-sidebar :is(.tab, .pin).active::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; height: auto; background: var(--c-line); }
-.margin-sidebar :is(.tab, .pin).active:hover { --row: var(--c-selh); }
+:where(.carbon) .margin-sidebar :is(.tab, .pin).active { --row: var(--k-active); color: var(--c-text); font-weight: 600; }
+:where(.carbon) .margin-sidebar :is(.tab, .pin).active::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; height: auto; background: var(--c-line); }
+:where(.carbon) .margin-sidebar :is(.tab, .pin).active:hover { --row: var(--c-selh); }
 /* A new tab being chosen: the tab whose page still shows keeps a thin bar. */
-.margin-sidebar :is(.tab, .pin).behind { --row: var(--c-hover); color: var(--c-text); font-weight: 400; }
-.margin-sidebar :is(.tab, .pin).behind::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; height: auto; background: var(--c-strong); }
-.margin-sidebar :is(.tab, .pin, .folder):focus-visible { box-shadow: inset 0 0 0 2px var(--c-focus); color: var(--c-text); }
-.margin-sidebar :is(.tab, .pin).away { opacity: 0.62; }
+:where(.carbon) .margin-sidebar :is(.tab, .pin).behind { --row: var(--c-hover); color: var(--c-text); font-weight: 400; }
+:where(.carbon) .margin-sidebar :is(.tab, .pin).behind::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; height: auto; background: var(--c-strong); }
+:where(.carbon) .margin-sidebar :is(.tab, .pin, .folder):focus-visible { box-shadow: inset 0 0 0 2px var(--c-focus); color: var(--c-text); }
+:where(.carbon) .margin-sidebar :is(.tab, .pin).away { opacity: 0.62; }
 /* Several chosen at once, as a table's checked rows. */
-.margin-sidebar :is(.tab, .pin)[m-selected] { --row: var(--c-tag); color: var(--c-text); }
-.margin-sidebar :is(.tab, .pin)[m-selected]::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; height: auto; background: var(--c-line); }
-.margin-sidebar :is(.tab, .pin)[m-selected]:is(.active, :hover) { --row: oklch(from var(--c-tag) calc(l - 0.05) c h); }
-@media (prefers-contrast: more) { .margin-sidebar :is(.tab, .pin)[m-selected] { outline: 2px solid currentColor; outline-offset: -2px; } }
+:where(.carbon) .margin-sidebar :is(.tab, .pin)[m-selected] { --row: var(--c-tag); color: var(--c-text); }
+:where(.carbon) .margin-sidebar :is(.tab, .pin)[m-selected]::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; height: auto; background: var(--c-line); }
+:where(.carbon) .margin-sidebar :is(.tab, .pin)[m-selected]:is(.active, :hover) { --row: oklch(from var(--c-tag) calc(l - 0.05) c h); }
+@media (prefers-contrast: more) { :where(.carbon) .margin-sidebar :is(.tab, .pin)[m-selected] { outline: 2px solid currentColor; outline-offset: -2px; } }
 
 /* A folder: a caret, its folder (or its sign), its name, how many are in it. */
-.margin-sidebar .folder-toggle { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 8px; }
-.margin-sidebar .folder { padding-left: 12px; color: var(--c-text); }
-.margin-sidebar .folder .title { flex: 1; }
-.folder-caret.k-i { flex: none; width: 16px; height: 16px; margin-right: -4px; opacity: 1; transition: transform 110ms var(--c-std); }
-.folder.open .folder-caret.k-i { transform: rotate(90deg); }
-.folder-icon { position: relative; flex: none; display: grid; width: 16px; height: 16px; }
-.folder-icon svg.k-i { grid-area: 1 / 1; width: 16px; height: 16px; opacity: 1; }
-.folder:not(.open) .folder-icon .k-off, .folder.open .folder-icon .k-i:not(.k-off) { display: none; }
+:where(.carbon) .margin-sidebar .folder-toggle { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 8px; }
+:where(.carbon) .margin-sidebar .folder { padding-left: 12px; color: var(--c-text); }
+:where(.carbon) .margin-sidebar .folder .title { flex: 1; }
+:where(.carbon) .folder-caret.k-i { flex: none; width: 16px; height: 16px; margin-right: -4px; opacity: 1; transition: transform 110ms var(--c-std); }
+:where(.carbon) .folder.open .folder-caret.k-i { transform: rotate(90deg); }
+:where(.carbon) .folder-icon { position: relative; flex: none; display: grid; width: 16px; height: 16px; }
+:where(.carbon) .folder-icon svg.k-i { grid-area: 1 / 1; width: 16px; height: 16px; opacity: 1; }
+:where(.carbon) .folder:not(.open) .folder-icon .k-off, :where(.carbon) .folder.open .folder-icon .k-i:not(.k-off) { display: none; }
 .arcadia.carbon .margin-sidebar .folder-mark { position: static; flex: none; display: block; width: max(16px, 1.14em); height: auto; font: 14px/18px system-ui, sans-serif; text-align: center; }
-.folder-count { flex: none; min-width: 8px; color: var(--c-text2); font: 400 12px/16px var(--c-mono); text-align: right; }
+:where(.carbon) .folder-count { flex: none; min-width: 8px; color: var(--c-text2); font: 400 12px/16px var(--c-mono); text-align: right; }
 
 /* What's in a folder, and a tab's own tabs: 16 further in each, a line down from the row they belong to. */
-.margin-sidebar .pins .pin.nested { padding-left: calc(16px + min(var(--depth, 1) * 16px, 40%)); }
-.margin-sidebar .pins .folder { padding-left: calc(12px + min(var(--depth, 0) * 16px, 40%)); }
-.margin-sidebar .tab.child-tab { padding-left: calc(16px + min(var(--tab-depth, 1) * 16px, 40%)); }
-.margin-sidebar :is(.pin.nested, .child-tab)::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(4px + min(var(--depth, var(--tab-depth, 1)) * 16px, 40%)); width: 1px; height: auto; background: var(--c-edge); pointer-events: none; }
+:where(.carbon) .margin-sidebar .pins .pin.nested { padding-left: calc(16px + min(var(--depth, 1) * 16px, 40%)); }
+:where(.carbon) .margin-sidebar .pins .folder { padding-left: calc(12px + min(var(--depth, 0) * 16px, 40%)); }
+:where(.carbon) .margin-sidebar .tab.child-tab { padding-left: calc(16px + min(var(--tab-depth, 1) * 16px, 40%)); }
+:where(.carbon) .margin-sidebar :is(.pin.nested, .child-tab)::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(4px + min(var(--depth, var(--tab-depth, 1)) * 16px, 40%)); width: 1px; height: auto; background: var(--c-edge); pointer-events: none; }
 
 /* Loading: Carbon's ring, in the icon's place. */
-.margin-sidebar :is(.tab, .pin).busy > .avatar { box-sizing: border-box; width: 16px; height: 16px; margin: 0; border: 2px solid var(--c-edge); border-top-color: var(--c-line); border-radius: 50%; background: none; color: transparent; object-position: -40px 0; font-size: 0; animation: carbon-ring 690ms linear infinite; }
+:where(.carbon) .margin-sidebar :is(.tab, .pin).busy > .avatar { box-sizing: border-box; width: 16px; height: 16px; margin: 0; border: 2px solid var(--c-edge); border-top-color: var(--c-line); border-radius: 50%; background: none; color: transparent; object-position: -40px 0; font-size: 0; animation: carbon-ring 690ms linear infinite; }
 @keyframes carbon-ring { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .margin-sidebar :is(.tab, .pin).busy > .avatar { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :where(.carbon) .margin-sidebar :is(.tab, .pin).busy > .avatar { animation: none; } }
 
 /* The second column: each one's site, in Plex Mono, where the sidebar is wide enough for two. */
-.margin-sidebar :is(.cell-site, .head-site) { display: none; flex: 0 0 38%; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
-.cell-site { color: var(--c-text2); font: 400 12px/16px var(--c-mono); }
-:is(.tab, .pin).active > .cell-site { color: var(--c-text); }
+:where(.carbon) .margin-sidebar :is(.cell-site, .head-site) { display: none; flex: 0 0 38%; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
+:where(.carbon) .cell-site { color: var(--c-text2); font: 400 12px/16px var(--c-mono); }
+:where(.carbon) :is(.tab, .pin).active > .cell-site { color: var(--c-text); }
 @container table (min-width: 340px) {
-  .margin-sidebar :is(.cell-site, .head-site) { display: block; position: absolute; left: 60%; right: 72px; }
-  .margin-sidebar :is(.tab, .pin):not(.drifted), .margin-sidebar :is(.tab, .pin):not(.drifted):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: calc(40% + 12px); }
-  .margin-sidebar :is(.tab, .pin):not(.drifted) > .row-sound { position: absolute; right: 36px; margin: 0; }
-  .margin-sidebar .title.m-renaming ~ .cell-site, .margin-sidebar .pin.drifted > .cell-site { display: none; }
+  :where(.carbon) .margin-sidebar :is(.cell-site, .head-site) { display: block; position: absolute; left: 60%; right: 72px; }
+  :where(.carbon) .margin-sidebar :is(.tab, .pin):not(.drifted), :where(.carbon) .margin-sidebar :is(.tab, .pin):not(.drifted):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: calc(40% + 12px); }
+  :where(.carbon) .margin-sidebar :is(.tab, .pin):not(.drifted) > .row-sound { position: absolute; right: 36px; margin: 0; }
+  :where(.carbon) .margin-sidebar .title.m-renaming ~ .cell-site, :where(.carbon) .margin-sidebar .pin.drifted > .cell-site { display: none; }
 }
 
 /* The sound, beside the name. */
-.margin-sidebar .row-sound { position: relative; order: 1; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0 -4px 0 -8px; padding: 0; border-radius: 0; background: none; color: inherit; }
-.margin-sidebar .row-sound svg.k-i { grid-area: 1 / 1; width: 16px; height: 16px; opacity: 1; }
-.margin-sidebar .row-sound:hover { background: var(--c-press); }
-.margin-sidebar .row-sound:not(.muted) .k-off, .margin-sidebar .row-sound.muted .k-i:not(.k-off) { display: none; }
+:where(.carbon) .margin-sidebar .row-sound { position: relative; order: 1; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0 -4px 0 -8px; padding: 0; border-radius: 0; background: none; color: inherit; }
+:where(.carbon) .margin-sidebar .row-sound svg.k-i { grid-area: 1 / 1; width: 16px; height: 16px; opacity: 1; }
+:where(.carbon) .margin-sidebar .row-sound:hover { background: var(--c-press); }
+:where(.carbon) .margin-sidebar .row-sound:not(.muted) .k-off, :where(.carbon) .margin-sidebar .row-sound.muted .k-i:not(.k-off) { display: none; }
 /* × (or a pin's −): a cell at the row's end, under the pointer. */
-.margin-sidebar .icon { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 32px; height: 100%; padding: 0; border-radius: 0; background: none; color: var(--c-text); visibility: hidden; }
+:where(.carbon) .margin-sidebar .icon { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 32px; height: 100%; padding: 0; border-radius: 0; background: none; color: var(--c-text); visibility: hidden; }
 .arcadia.carbon .margin-sidebar .icon svg.k-i { width: 16px; height: 16px; opacity: 1; }
-.margin-sidebar .icon:hover { background: var(--c-press); }
-.margin-sidebar .icon:active { background: var(--c-strong); }
-.margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
-.margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 40px; }
-.margin-sidebar :is(.icon, .row-sound, .pin-home, .scroll-jump, .clear):focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
-.margin-sidebar :is(.tab, .pin, .split-row, .folder) svg { pointer-events: none; }
+:where(.carbon) .margin-sidebar .icon:hover { background: var(--c-press); }
+:where(.carbon) .margin-sidebar .icon:active { background: var(--c-strong); }
+:where(.carbon) .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+:where(.carbon) .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 40px; }
+:where(.carbon) .margin-sidebar :is(.icon, .row-sound, .pin-home, .scroll-jump, .clear):focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+:where(.carbon) .margin-sidebar :is(.tab, .pin, .split-row, .folder) svg { pointer-events: none; }
 
 /* Being named: the cell as a text field, a line under it. */
-.margin-sidebar :is(.tab, .pin, .folder, .split-pane-btn):has(> .m-renaming, > .folder-toggle > .m-renaming) { box-shadow: inset 0 0 0 2px var(--c-focus); }
-.margin-sidebar .title.m-renaming[contenteditable][contenteditable] { --mark: rgb(from var(--c-fill) r g b / 99%); --mark-fg: #ffffff; caret-color: var(--c-text); outline: none; text-overflow: clip; }
-.margin-sidebar .m-renaming[contenteditable][contenteditable] ~ :is(.icon, .folder-count) { visibility: hidden; }
+:where(.carbon) .margin-sidebar :is(.tab, .pin, .folder, .split-pane-btn):has(> .m-renaming, > .folder-toggle > .m-renaming) { box-shadow: inset 0 0 0 2px var(--c-focus); }
+:where(.carbon) .margin-sidebar .title.m-renaming[contenteditable][contenteditable] { --mark: rgb(from var(--c-fill) r g b / 99%); --mark-fg: #ffffff; caret-color: var(--c-text); outline: none; text-overflow: clip; }
+:where(.carbon) .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ :is(.icon, .folder-count) { visibility: hidden; }
 
 /* A pin away from its address: a slash between its icon and its name, the icon the way back. Its hint takes the name's place. */
-.margin-sidebar .pin.drifted > .avatar { position: relative; z-index: 1; pointer-events: none; }
-.margin-sidebar .pin .pin-home { position: absolute; left: 0; top: 0; bottom: 0; width: calc(38px + min(var(--depth, 0) * 16px, 40%)); padding: 0; border: 0; border-radius: 0; background: none; }
-.margin-sidebar .pin .pin-home:is(:hover, :focus-visible) { background: var(--c-press); }
-.margin-sidebar .pin-slash { flex: none; width: 1px; height: 14px; margin: 0 0 0 -2px; background: var(--c-strong); transform: rotate(20deg); }
-.margin-sidebar .pin-hint { display: none; flex: 1; min-width: 0; overflow: hidden; color: var(--c-text); white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
-.margin-sidebar .pin-hint .apart, .arcadia[m-command] .margin-sidebar .pin-hint .back { display: none; }
-.arcadia[m-command] .margin-sidebar .pin-hint .apart { display: inline; }
-.margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { display: block; }
-.margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > :is(.title, .icon, .cell-site) { display: none; }
+:where(.carbon) .margin-sidebar .pin.drifted > .avatar { position: relative; z-index: 1; pointer-events: none; }
+:where(.carbon) .margin-sidebar .pin .pin-home { position: absolute; left: 0; top: 0; bottom: 0; width: calc(38px + min(var(--depth, 0) * 16px, 40%)); padding: 0; border: 0; border-radius: 0; background: none; }
+:where(.carbon) .margin-sidebar .pin .pin-home:is(:hover, :focus-visible) { background: var(--c-press); }
+:where(.carbon) .margin-sidebar .pin-slash { flex: none; width: 1px; height: 14px; margin: 0 0 0 -2px; background: var(--c-strong); transform: rotate(20deg); }
+:where(.carbon) .margin-sidebar .pin-hint { display: none; flex: 1; min-width: 0; overflow: hidden; color: var(--c-text); white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
+:where(.carbon) .margin-sidebar .pin-hint .apart, .arcadia:where(.carbon)[m-command] .margin-sidebar .pin-hint .back { display: none; }
+.arcadia:where(.carbon)[m-command] .margin-sidebar .pin-hint .apart { display: inline; }
+:where(.carbon) .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { display: block; }
+:where(.carbon) .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > :is(.title, .icon, .cell-site) { display: none; }
 
 /* Clear: a ghost button at the end of Today's heading, while the pointer is in the sidebar. */
-.margin-sidebar .clear { position: absolute; top: 0; right: 0; bottom: 1px; display: none; align-items: center; height: auto; padding: 0 16px; border-radius: 0; background: var(--c-sel); color: var(--c-link); font: 400 14px/18px var(--k-font); }
-.margin-sidebar:hover .clear, .arcadia.m-dragging .margin-sidebar .clear, .margin-sidebar .clear:focus-visible { display: flex; }
-.arcadia.m-dragging .margin-sidebar .clear { pointer-events: none; }
-.margin-sidebar .clear:hover { background: var(--c-selh); }
-.margin-sidebar .clear:active { background: var(--c-press); }
+:where(.carbon) .margin-sidebar .clear { position: absolute; top: 0; right: 0; bottom: 1px; display: none; align-items: center; height: auto; padding: 0 16px; border-radius: 0; background: var(--c-sel); color: var(--c-link); font: 400 14px/18px var(--k-font); }
+:where(.carbon) .margin-sidebar:hover .clear, .arcadia:where(.carbon).m-dragging .margin-sidebar .clear, :where(.carbon) .margin-sidebar .clear:focus-visible { display: flex; }
+.arcadia:where(.carbon).m-dragging .margin-sidebar .clear { pointer-events: none; }
+:where(.carbon) .margin-sidebar .clear:hover { background: var(--c-selh); }
+:where(.carbon) .margin-sidebar .clear:active { background: var(--c-press); }
 
 /* A split: a row of two cells or more, a line between them, the bar at the one in front. */
-.arcadia .split-row { position: relative; box-sizing: border-box; flex: none; display: flex; align-items: stretch; gap: 1px; height: var(--k-row); padding: 0 0 1px; border-radius: 0; background: none; box-shadow: inset 0 -1px 0 var(--c-rule); font: 400 14px/18px var(--k-font); }
-.arcadia .split-pane-btn { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; height: auto; padding: 0 8px 0 12px; border-radius: 0; background: var(--c-layer); color: var(--c-text2); container-type: inline-size; outline: none; }
-.arcadia .split-pane-btn + .split-pane-btn { box-shadow: -1px 0 0 var(--c-edge); }
-.arcadia .split-pane-btn:hover { background: var(--c-hover); color: var(--c-text); }
-.arcadia .split-pane-btn:active { background: var(--c-press); }
-.arcadia .split-row.active .split-pane-btn { color: var(--c-text); }
-.arcadia .split-row.active .split-pane-btn.active { background: var(--k-active); font-weight: 600; }
-.arcadia .split-row.active .split-pane-btn.active::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--c-line); }
-.arcadia .split-row.active .split-pane-btn.active:hover { background: var(--c-selh); }
-.arcadia .split-pane-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--c-focus); }
-.arcadia .split-pane-btn .title { flex: 1; }
-.margin-sidebar .split-pane-btn > .icon { width: 28px; }
-.arcadia .split-pane-btn > .apart, .arcadia[m-option] .split-pane-btn > .close { display: none; }
-.arcadia[m-option] .split-pane-btn > .apart { display: grid; }
-.margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
-.arcadia .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 20px; }
+.arcadia:where(.carbon) .split-row { position: relative; box-sizing: border-box; flex: none; display: flex; align-items: stretch; gap: 1px; height: var(--k-row); padding: 0 0 1px; border-radius: 0; background: none; box-shadow: inset 0 -1px 0 var(--c-rule); font: 400 14px/18px var(--k-font); }
+.arcadia:where(.carbon) .split-pane-btn { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; height: auto; padding: 0 8px 0 12px; border-radius: 0; background: var(--c-layer); color: var(--c-text2); container-type: inline-size; outline: none; }
+.arcadia:where(.carbon) .split-pane-btn + .split-pane-btn { box-shadow: -1px 0 0 var(--c-edge); }
+.arcadia:where(.carbon) .split-pane-btn:hover { background: var(--c-hover); color: var(--c-text); }
+.arcadia:where(.carbon) .split-pane-btn:active { background: var(--c-press); }
+.arcadia:where(.carbon) .split-row.active .split-pane-btn { color: var(--c-text); }
+.arcadia:where(.carbon) .split-row.active .split-pane-btn.active { background: var(--k-active); font-weight: 600; }
+.arcadia:where(.carbon) .split-row.active .split-pane-btn.active::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--c-line); }
+.arcadia:where(.carbon) .split-row.active .split-pane-btn.active:hover { background: var(--c-selh); }
+.arcadia:where(.carbon) .split-pane-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--c-focus); }
+.arcadia:where(.carbon) .split-pane-btn .title { flex: 1; }
+:where(.carbon) .margin-sidebar .split-pane-btn > .icon { width: 28px; }
+.arcadia:where(.carbon) .split-pane-btn > .apart, .arcadia:where(.carbon)[m-option] .split-pane-btn > .close { display: none; }
+.arcadia:where(.carbon)[m-option] .split-pane-btn > .apart { display: grid; }
+:where(.carbon) .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.arcadia:where(.carbon) .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 20px; }
 @container (max-width: 40px) {
-  .arcadia .split-pane-btn > .title { display: none; }
-  .arcadia .split-pane-btn > .avatar { margin-inline: auto; }
-  .arcadia .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
-  .margin-sidebar .split-pane-btn > .icon { right: 0; width: 100%; }
+  .arcadia:where(.carbon) .split-pane-btn > .title { display: none; }
+  .arcadia:where(.carbon) .split-pane-btn > .avatar { margin-inline: auto; }
+  .arcadia:where(.carbon) .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
+  :where(.carbon) .margin-sidebar .split-pane-btn > .icon { right: 0; width: 100%; }
 }
 
 /* Dragged: the row lifted with Carbon's shadow; where it goes, a line of the accent. */
-.m-drag-ghost:is(.tab, .pin, .folder, .split-row) { background: var(--c-bg); box-shadow: inset 0 0 0 1px var(--c-line), var(--c-lift); color: var(--c-text); opacity: 1; transition: none; will-change: transform; }
-.m-drag-ghost:is(.tab, .pin, .folder)::before { content: none; }
-.arcadia .margin-sidebar .m-drag-ghost :is(.icon, .folder-count, .cell-site) { visibility: hidden; }
-.arcadia.m-dragging .margin-sidebar :is(.tab, .pin, .folder):hover:not(.active, .m-drag-ghost) { background: var(--c-layer); }
-.arcadia.m-dragging .margin-sidebar :is(.tab, .pin, .split-pane-btn):hover > .icon { visibility: hidden; }
-.arcadia.m-dragging .margin-sidebar :is(.tab, .pin):hover:has(> .icon) { padding-right: 16px; }
+:where(.carbon) .m-drag-ghost:is(.tab, .pin, .folder, .split-row) { background: var(--c-bg); box-shadow: inset 0 0 0 1px var(--c-line), var(--c-lift); color: var(--c-text); opacity: 1; transition: none; will-change: transform; }
+:where(.carbon) .m-drag-ghost:is(.tab, .pin, .folder)::before { content: none; }
+.arcadia:where(.carbon) .margin-sidebar .m-drag-ghost :is(.icon, .folder-count, .cell-site) { visibility: hidden; }
+.arcadia:where(.carbon).m-dragging .margin-sidebar :is(.tab, .pin, .folder):hover:not(.active, .m-drag-ghost) { background: var(--c-layer); }
+.arcadia:where(.carbon).m-dragging .margin-sidebar :is(.tab, .pin, .split-pane-btn):hover > .icon { visibility: hidden; }
+.arcadia:where(.carbon).m-dragging .margin-sidebar :is(.tab, .pin):hover:has(> .icon) { padding-right: 16px; }
 .arcadia.carbon .margin-sidebar .m-drop-before.m-drop-before::before, .arcadia.carbon .margin-sidebar .m-drop-after.m-drop-after::after, .arcadia.carbon .margin-sidebar .pins.m-drop-end::after { content: ""; position: absolute; z-index: 3; inset: auto; left: 0; right: 0; width: auto; height: 2px; background: var(--c-line); pointer-events: none; }
 .arcadia.carbon .margin-sidebar .m-drop-before.m-drop-before::before { top: -1px; }
 .arcadia.carbon .margin-sidebar :is(.pins, .tabs) > .m-drop-before:first-child:first-child::before { top: 0; }
 .arcadia.carbon .margin-sidebar :is(.m-drop-after.m-drop-after, .pins.m-drop-end)::after { bottom: -1px; }
 .arcadia.carbon .margin-sidebar .m-drop-beside.m-drop-before::before, .arcadia.carbon .margin-sidebar .m-drop-beside.m-drop-after::after { top: 0; bottom: 0; left: -1px; right: auto; width: 2px; height: auto; }
 .arcadia.carbon .margin-sidebar .m-drop-beside.m-drop-after::after { left: auto; right: -1px; }
-.margin-sidebar .folder.m-drop-into { --row: var(--c-hover); box-shadow: inset 0 0 0 2px var(--c-line); }
-.margin-sidebar .tabs.m-drop-into { outline: 2px solid var(--c-line); outline-offset: -2px; }
-.margin-sidebar .drop-hint { display: none; }
-.arcadia.m-drag-tab .margin-sidebar .pins:not(.has) { display: block; height: var(--k-row); outline: 1px dashed var(--c-strong); outline-offset: -1px; }
-.arcadia.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; color: var(--c-text2); font: 400 14px/32px var(--k-font); text-align: center; }
+:where(.carbon) .margin-sidebar .folder.m-drop-into { --row: var(--c-hover); box-shadow: inset 0 0 0 2px var(--c-line); }
+:where(.carbon) .margin-sidebar .tabs.m-drop-into { outline: 2px solid var(--c-line); outline-offset: -2px; }
+:where(.carbon) .margin-sidebar .drop-hint { display: none; }
+.arcadia:where(.carbon).m-drag-tab .margin-sidebar .pins:not(.has) { display: block; height: var(--k-row); outline: 1px dashed var(--c-strong); outline-offset: -1px; }
+.arcadia:where(.carbon).m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; color: var(--c-text2); font: 400 14px/32px var(--k-font); text-align: center; }
 
 /* The way to the tab in front when it's out of sight; the knob of where the list stands. */
-.margin-sidebar .scroll-jump { position: absolute; z-index: 3; right: 0; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 0; background: var(--c-second); box-shadow: var(--c-lift); color: #ffffff; }
-.margin-sidebar .scroll-jump svg.k-i { width: 16px; height: 16px; opacity: 1; }
-.margin-sidebar .scroll-jump:hover { background: var(--c-secondh); }
-.margin-sidebar .scroll-jump:active { background: var(--c-secondp); }
-.scroll-jump.up { top: 0; }
-.scroll-jump.down { bottom: 0; }
-.margin-sidebar .scroll-jump[hidden], .m-dragging .scroll-jump, .m-swipe-ghost .scroll-jump { display: none; }
-.margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: 0; width: 4px; pointer-events: none; }
-.margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; width: 4px; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px); background: var(--c-strong); opacity: 0; transition: opacity 150ms var(--c-std); }
-.margin-sidebar .tab-scroller[m-scrolling]::before { opacity: 1; transition-duration: 70ms; }
-.margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
-@media (prefers-reduced-motion: reduce) { .margin-sidebar :is(.tab, .pin, .folder), .folder-caret.k-i, .margin-sidebar .title-chevron svg.k-i, .margin-sidebar .tab-scroller::before { transition: none; } }
+:where(.carbon) .margin-sidebar .scroll-jump { position: absolute; z-index: 3; right: 0; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 0; background: var(--c-second); box-shadow: var(--c-lift); color: #ffffff; }
+:where(.carbon) .margin-sidebar .scroll-jump svg.k-i { width: 16px; height: 16px; opacity: 1; }
+:where(.carbon) .margin-sidebar .scroll-jump:hover { background: var(--c-secondh); }
+:where(.carbon) .margin-sidebar .scroll-jump:active { background: var(--c-secondp); }
+:where(.carbon) .scroll-jump.up { top: 0; }
+:where(.carbon) .scroll-jump.down { bottom: 0; }
+:where(.carbon) .margin-sidebar .scroll-jump[hidden], .m-dragging:where(.carbon) .scroll-jump, :where(.carbon) .m-swipe-ghost .scroll-jump { display: none; }
+:where(.carbon) .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: 0; width: 4px; pointer-events: none; }
+:where(.carbon) .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; width: 4px; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px); background: var(--c-strong); opacity: 0; transition: opacity 150ms var(--c-std); }
+:where(.carbon) .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: 1; transition-duration: 70ms; }
+:where(.carbon) .margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, :where(.carbon) .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+@media (prefers-reduced-motion: reduce) { :where(.carbon) .margin-sidebar :is(.tab, .pin, .folder), :where(.carbon) .folder-caret.k-i, :where(.carbon) .margin-sidebar .title-chevron svg.k-i, :where(.carbon) .margin-sidebar .tab-scroller::before { transition: none; } }
 
 /* Starting, with nothing known yet: Carbon's skeleton rows, still. */
-.arcadia[m-starting] .tabs::after { content: ""; flex: none; height: 8px; margin: 12px 40% 84px 16px; background: var(--c-sel); box-shadow: 0 32px 0 var(--c-sel), 0 64px 0 var(--c-sel); }
+.arcadia:where(.carbon)[m-starting] .tabs::after { content: ""; flex: none; height: 8px; margin: 12px 40% 84px 16px; background: var(--c-sel); box-shadow: 0 32px 0 var(--c-sel), 0 64px 0 var(--c-sel); }

@@ -1,12 +1,12 @@
-.arcadia .toast-slot { position: fixed; z-index: 60; left: calc((100vw + var(--side-l, 0px) - var(--side-r, 0px)) / 2); bottom: 24px; display: flex; justify-content: center; width: max-content; max-width: calc(100vw - var(--width) - 32px); pointer-events: none; transform: translateX(-50%); }
-.arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) .toast-slot { left: 50%; max-width: calc(100vw - 32px); }
-.arcadia .toast-pill { display: flex; align-items: center; gap: 12px; box-sizing: border-box; max-width: 100%; min-height: 48px; padding: 0 16px 0 13px; border: 0; border-left: 3px solid #42be65; border-radius: 0; background: #393939; box-shadow: var(--c-lift); color: #ffffff; font: 400 14px/18px var(--k-font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
-.arcadia .toast-pill .toast-sign.k-i { flex: none; width: 20px; height: 20px; color: #42be65; opacity: 1; }
-.arcadia .toast-pill:has(.toast-action) { padding-right: 0; }
-.arcadia .toast-text { min-width: 0; padding: 8px 0; }
-.arcadia .toast-action { flex: none; align-self: stretch; margin-left: 4px; padding: 0 16px; border-radius: 0; background: none; color: #a6c8ff; font: 400 14px/18px var(--k-font); white-space: nowrap; pointer-events: auto; }
-.arcadia .toast-action:hover { background: #525252; }
-.arcadia .toast-action:active { background: #6f6f6f; }
-.arcadia .toast-action:focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
+.arcadia:where(.carbon) .toast-slot { position: fixed; z-index: 60; left: calc((100vw + var(--side-l, 0px) - var(--side-r, 0px)) / 2); bottom: 24px; display: flex; justify-content: center; width: max-content; max-width: calc(100vw - var(--width) - 32px); pointer-events: none; transform: translateX(-50%); }
+.arcadia:where(.carbon):is([data-sidebar="hidden"], [data-sidebar="peek"]) .toast-slot { left: 50%; max-width: calc(100vw - 32px); }
+.arcadia:where(.carbon) .toast-pill { display: flex; align-items: center; gap: 12px; box-sizing: border-box; max-width: 100%; min-height: 48px; padding: 0 16px 0 13px; border: 0; border-left: 3px solid #42be65; border-radius: 0; background: #393939; box-shadow: var(--c-lift); color: #ffffff; font: 400 14px/18px var(--k-font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+.arcadia:where(.carbon) .toast-pill .toast-sign.k-i { flex: none; width: 20px; height: 20px; color: #42be65; opacity: 1; }
+.arcadia:where(.carbon) .toast-pill:has(.toast-action) { padding-right: 0; }
+.arcadia:where(.carbon) .toast-text { min-width: 0; padding: 8px 0; }
+.arcadia:where(.carbon) .toast-action { flex: none; align-self: stretch; margin-left: 4px; padding: 0 16px; border-radius: 0; background: none; color: #a6c8ff; font: 400 14px/18px var(--k-font); white-space: nowrap; pointer-events: auto; }
+.arcadia:where(.carbon) .toast-action:hover { background: #525252; }
+.arcadia:where(.carbon) .toast-action:active { background: #6f6f6f; }
+.arcadia:where(.carbon) .toast-action:focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
 @keyframes carbon-in-up { from { opacity: 0; transform: translateY(16px); } }
-@media (prefers-reduced-motion: no-preference) { .arcadia .toast-pill { animation: carbon-in-up 240ms var(--c-in); } }
+@media (prefers-reduced-motion: no-preference) { .arcadia:where(.carbon) .toast-pill { animation: carbon-in-up 240ms var(--c-in); } }
