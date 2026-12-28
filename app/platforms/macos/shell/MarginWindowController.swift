@@ -2081,12 +2081,14 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
     private func updateWindowAppGround() {
         guard owner?.windowedApp != nil, let content = panel.contentView, let page = window.pageRect, !page.isEmpty, let hole = ground.hole else {
-            for view in windowAppGrounds.values { view.removeFromSuperview() }
+            leave(Array(windowAppGrounds.values))
             windowAppGrounds.removeAll()
             windowAppCorners.removeAll()
             windowAppGroundMessage = nil
             return
         }
+        let none = hosted == nil && visibleHosts.isEmpty // (its hole kept through a switch's grace all the same)
+        if !none { coversLeft() }
         let origin = contentFrame.origin
         func local(_ rect: CGRect) -> CGRect { rect.offsetBy(dx: -origin.x, dy: -origin.y) }
         var cuts = [WindowGroundView.Hole(rect: hole, radii: ground.radii)] + ground.extras
@@ -2233,7 +2235,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         windowAppCorners = windowAppCorners.filter { n, _ in n == hosted || visibleHosts.contains { $0.window == n } }
         pageCorners = pageCorners.filter { n, _ in n == hosted || visibleHosts.contains { $0.window == n } }
         for n in windowAppGrounds.keys where !keep.contains(n) {
-            windowAppGrounds.removeValue(forKey: n)?.removeFromSuperview()
+            guard let view = windowAppGrounds.removeValue(forKey: n) else { continue }
+            if none { leave([view]) } else { view.removeFromSuperview() }
         }
         // (All of them drawn round: the page opens its card and its panes as it lays them out, told so once.)
         let shown = visibleHosts.count > 1 ? visibleHosts.map(\.window) : hosted.map { [$0] } ?? []
@@ -2245,6 +2248,23 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if let followMessage { windowAppGroundMessage = followMessage; return }
         windowAppGroundMessage = message(byApps)
         if byApps { followMessage = windowAppGroundMessage }
+    }
+    // What covered a window's title bar or its buttons as nothing is hosted any more: gone a moment later. The window is on
+    // the screen a frame or two longer, and what the page draws in its place (Settings, its loader) comes above these as late:
+    // its three buttons stood there till then (2026-12-27).
+    private var leaving: [NSView] = []
+    private func leave(_ covers: [NSView]) {
+        guard !covers.isEmpty else { return }
+        leaving += covers
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            for view in covers { view.removeFromSuperview() }
+            self?.leaving.removeAll { covers.contains($0) }
+        }
+    }
+    private func coversLeft() {
+        guard !leaving.isEmpty else { return }
+        for view in leaving { view.removeFromSuperview() }
+        leaving.removeAll()
     }
     private func appGround(_ number: Int, in content: NSView) -> WindowGroundView {
         let view = windowAppGrounds[number] ?? WindowGroundView(frame: .zero)
@@ -2302,7 +2322,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // Each button painted out with what lies right round it (AppColorFill.swift), so what the app shows through its
         // toolbar goes on across it. In place of the material where the window server can draw it.
         private(set) lazy var patch = AppColorPatch.make()
-        func remove() { view.removeFromSuperview(); patch?.removeFromSuperview() }
+        var views: [NSView] { [view, patch].compactMap { $0 } }
+        func remove() { for v in views { v.removeFromSuperview() } }
         var buttons: [CGRect]? // in the window, from its top left
         var size = CGSize.zero // ...as wide as it was then
         var measuring = false
@@ -2602,7 +2623,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             patch.cover(p.buttons, within: p.within, from: p.from, but: card.map(inContent), moving: p.moving)
         }
         for number in buttonCovers.keys where !shown.contains(number) {
-            buttonCovers.removeValue(forKey: number)?.remove()
+            guard let cover = buttonCovers.removeValue(forKey: number) else { continue }
+            if panes.isEmpty { leave(cover.views) } else { cover.remove() }
             (seenAt[number], leftAt[number]) = (nil, nil)
         }
         // (While a drag has the pointer they're told once it's over.)
@@ -4035,8 +4057,30 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             SafariFolderGrant.ask(over: nil)
             return ["ok": true, "result": true]
         }
+        // A space that came in in its own theme (ui/next-space.ts): the page area it has there comes with the request, so
+        // its windows are placed once, at it; those shown until now never are.
+        if type == "setSpace", let layout = payload["layout"] as? JSONObject {
+            var payload = payload
+            payload["layout"] = nil
+            let panesChanged = takeLayout(layout)
+            let answer = ask(type, payload)
+            updatePage()
+            if hosting, panesChanged { owner?.onPanes?(self) }
+            return answer ?? ["ok": true, "result": true]
+        }
         return ask(type, payload) ?? ["ok": true, "result": true]
     }
+
+    // A page area its page will have, taken before anything is placed at it (whether a split's panes changed with it).
+    private func takeLayout(_ geometry: JSONObject) -> Bool {
+        guard !isClosed, let data = PageLayout.bytes(geometry) else { return false }
+        return data.withUnsafeBytes { bytes in
+            guard case .layout(true, let panesChanged) = core.said("layout", bytes.bindMemory(to: UInt8.self), content: contentFrame) else { return false }
+            return panesChanged
+        }
+    }
+
+    func pageTheme(_ themeId: String) -> String? { owner?.theme(id, themeId) }
 
     // A scroll event's phase change, as its page is told (nil: none worth telling: a move with the fingers down or
     // momentum under way). The momentum's start and end are told apart from the fingers' (a lift then momentum).

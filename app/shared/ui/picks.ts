@@ -37,6 +37,14 @@ export function spaceFrontRow(state: AnyState, spaceId: string, windowId: number
   return id ? rowOfItem(state, id, windowId) : null;
 }
 
+/** Whether a switch to `spaceId` lays out a split: the item it shows is one of a split's panes (each named by its item,
+ *  or by its open row's number). */
+export function spaceShowsSplit(state: AnyState, spaceId: string): boolean {
+  const id = item(said(state, 'spaces')?.[spaceId]);
+  return !!id && !!state?.splits?.some((g) => Array.isArray(g?.panes) && g.panes.length > 1
+    && g.panes.some((p) => p === id || (/^\d+$/.test(String(p)) && itemOfRow(state, Number(p)) === id)));
+}
+
 /** The row shown after `row` closes (the core's `closeTab`: its split's next pane, else its space's used last); null:
  *  none said, or the row is of no item. */
 export function afterCloseRow(state: AnyState, row: RowId, windowId: number | null): RowId | null {

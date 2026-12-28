@@ -25,9 +25,10 @@ export function createMaterials(ask: (on: boolean) => Promise<unknown>, known: (
   let theme = false;
   let panel = false;
   let reading = false;
+  let aside: Promise<unknown> | null = null; // a theme read ahead with them on, until it's read
 
   function follow(): Promise<void> {
-    const on = theme || (panel && !reading);
+    const on = theme || !!aside || (panel && !reading);
     if (on === asked) return answered;
     asked = on;
     answered = (async () => {
@@ -47,6 +48,7 @@ export function createMaterials(ask: (on: boolean) => Promise<unknown>, known: (
      * the panel's want dropped first and held off while it's read.
      */
     async readTheme<T>(wants: boolean, read: () => Promise<T>): Promise<T> {
+      while (aside) await aside; // (never read with them on for one read ahead)
       theme = wants;
       panel = false;
       reading = true;
@@ -54,6 +56,24 @@ export function createMaterials(ask: (on: boolean) => Promise<unknown>, known: (
         await follow();
         return await read();
       } finally { reading = false; }
+    },
+    /**
+     * A theme read ahead beside the one drawn (`read`: its sheets made, kept for when it's drawn): on or off for it
+     * (`wants`) only while it's read, then as before. Not on for the panel's sake alone, nor while another is read.
+     */
+    async readAside<T>(wants: boolean, read: () => Promise<T>): Promise<T> {
+      if (!wants || theme) return read();
+      while (aside) await aside;
+      let done!: () => void;
+      aside = new Promise<void>((resolve) => { done = resolve; });
+      try {
+        await follow();
+        return await read();
+      } finally {
+        aside = null;
+        done();
+        void follow();
+      }
     },
     /** A theme read but not drawn (a swap given way: app/shared/host/overlay.ts mount): as the theme still drawn asks
      *  (`wants`) again. The panel's want stays dropped, as the read left it. */

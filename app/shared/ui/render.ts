@@ -30,6 +30,7 @@
 // ui/theme-loader.ts, and driven by ui/runtime.ts.
 import { GUARDED_PARTS, GUARDED_SLOTS, TEXT_ATTRS, checkCssValue, checkIconUrl, guardText, parseInterpolation } from './sanitize.ts';
 import type { CleanNode } from './sanitize.ts';
+import { cssIn, type Scheme } from './scheme-css.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -1825,5 +1826,11 @@ export function baseSheet(doc: Document) {
     sheet.replaceSync(BASE_CSS);
     bases.set(doc, sheet);
   }
+  return sheet;
+}
+/** The base sheet as it is in one light or dark, whatever the page's own is (next-space.ts). */
+export function baseSheetIn(doc: Document, scheme: Scheme) {
+  const sheet = new doc.defaultView!.CSSStyleSheet();
+  sheet.replaceSync(cssIn(BASE_CSS, scheme));
   return sheet;
 }

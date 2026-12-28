@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMaterials } from '../app/shared/host/materials.ts';
+import { tick, until } from './support/wait.ts';
 
 // The app: each ask logged; answered (true when turned on) after `ms`, or refused (no app).
 function app({ ms = 0, refuse = false } = {}) {
@@ -86,6 +87,31 @@ test('materials: a theme read but not drawn (a swap given way to a swipe): back 
   // As they are already: nothing asked.
   const asked = a.asks.length;
   await m.restore(true);
+  assert.equal(a.asks.length, asked);
+});
+
+test('materials: a theme read ahead beside the one drawn: on for it only while it\'s read, and never for another read then', async () => {
+  const a = app({ ms: 5 });
+  const m = createMaterials(a.ask, a.known);
+  await m.readTheme(false, async () => {});
+  // One that asks for none: read as things are.
+  await m.readAside(false, async () => assert.equal(a.on, false));
+  const during: string[] = [];
+  let finish!: () => void;
+  const reading = new Promise<void>((done) => { finish = done; });
+  const ahead = m.readAside(true, async () => { during.push(`ahead ${a.on}`); await reading; during.push('read'); });
+  // The window's own theme changes meanwhile, to one without them: after it, with them off.
+  const own = m.readTheme(false, async () => { during.push(`own ${a.on}`); });
+  await until(() => during.length);
+  await tick();
+  finish();
+  await Promise.all([ahead, own]);
+  assert.deepEqual(during, ['ahead true', 'read', 'own false']);
+  assert.equal(a.on, false);
+  // The theme drawn has them: nothing to ask.
+  await m.readTheme(true, async () => {});
+  const asked = a.asks.length;
+  await m.readAside(true, async () => assert.equal(a.on, true));
   assert.equal(a.asks.length, asked);
 });
 

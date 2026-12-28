@@ -47,6 +47,7 @@ export async function mountOverlay(page: Page, extraSpaces = 0, os: 'mac' | 'win
       };
       if (m.op === 'ready') w.ready = true;
       if (m.op === 'cover') return true;
+      if (m.op === 'themePackage') return w.themePackage?.(m.id) ?? null;
       if (m.op === 'send') { w.requests.push(m); return JSON.stringify({ ok: true, result: {} }); }
       if (m.op === 'log' && m.level === 'error') throw new Error(m.text);
       return null;
