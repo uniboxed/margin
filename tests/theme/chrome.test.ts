@@ -360,7 +360,8 @@ for (const [name, engine] of ENGINES) {
         const before = await layout();
         // (A look with a bar across the window has none with the toolbar on or the sidebar hidden: its page from Arcadia's top.)
         // (One with a strip on the page's box: its page under what's left of that.)
-        const plainTop = async () => (ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.strip ? 8 : ARCADIA_LOOKS[id]?.lid ? await page.evaluate(() => document.querySelector('.margin-sidebar > .lid')!.getBoundingClientRect().bottom) : before.top);
+        // (GNOME's page goes to the window's edges.)
+        const plainTop = async () => (String(id) === 'adwaita' ? 0 : ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.strip ? 8 : ARCADIA_LOOKS[id]?.lid ? await page.evaluate(() => document.querySelector('.margin-sidebar > .lid')!.getBoundingClientRect().bottom) : before.top);
         // (A strip stays over it, as tall as it is then.)
         // (Macintosh's window under it keeps its title too.)
         const underStrip = () => page.evaluate(() => (document.querySelector('.macintosh .lid') ?? document.querySelector('.look-strip .strip'))?.getBoundingClientRect().bottom);
