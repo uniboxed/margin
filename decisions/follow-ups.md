@@ -87,8 +87,8 @@ Things to revisit. Remove an item once it's done.
 - **Firefox (decisions/2026-12-26-firefox-pages.md, 2026-12-26-firefox-add-on-signed.md):** the signed add-on in a release, and one
   that updates by itself; "Open Link in New Tab" of its own menu, whose ordinary window stays under
   Margin's; Windows and Linux.
-- **Two of the new themes carry another's name** (One UI, shadcn: decisions/2026-12-26-thirteen-looks-on-arcadia.md): settle their names
-  before a release.
+- **Most themes carry another's name** (Windows, Mac OS, Ubuntu, One UI, shadcn and others: decisions/2026-12-28-theme-names.md): look at them again
+  before a release, and before Margin is advertised with them.
 - **A closed folder's card** (decisions/2026-12-27-a-folders-card.md): a pin with no tab open shows its site, not when it was last used
   (the library keeps no such time).
 - **A split among the pinned tabs, or in a folder** (Arc's; decisions/2026-12-27-a-splits-row-as-arcs.md): the library's record has the
