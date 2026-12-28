@@ -110,21 +110,24 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           await T.rtFrames(2);
           // (Macintosh's page is a window by itself: these are in its title and its bar, between what else that has.)
           const own = document.querySelector('.macintosh .lid'), bar = own ?? document.querySelector('.margin-sidebar .top, .toolbar')!;
+          // (Omarchy's row holds the bar across the window too, and has no height: the arrows are in the sidebar's head, the
+          // toggle at the bar's end over it, next to the window's own buttons on the right.)
+          const tiled = !!bar.closest('.omarchy'), theirs = tiled ? 100 : 0;
           // (Reload can be in the address beside the row, as in Ubuntu's path.)
           const late = own || bar.querySelector('[aria-label=Reload]') ? null : document.querySelector('.margin-sidebar .address-bar [aria-label=Reload]');
-          const buttons = [...bar.querySelectorAll(own ? '.nav, .keep-open' : 'button'), ...(late ? [late] : [])].map((el) => {
+          const buttons = [...bar.querySelectorAll(own || tiled ? '.nav, .keep-open' : 'button'), ...(late ? [late] : [])].map((el) => {
             const b = el.getBoundingClientRect();
             const label = el.matches('.keep-open, .side-toggle, .sidebar-toggle') ? 'Toggle' : el.getAttribute('aria-label');
             return { el, label, x: b.left + b.width / 2, y: b.top + b.height / 2, left: b.left, right: b.right };
           }).sort((a, b) => a.x - b.x);
           // (In a strip across the window, looks/across.css, the row is the strip's: it has no box of its own.)
-          const box = (getComputedStyle(bar).display === 'contents' ? bar.parentElement! : bar).getBoundingClientRect();
+          const box = (tiled ? bar.closest('.margin-sidebar')! : getComputedStyle(bar).display === 'contents' ? bar.parentElement! : bar).getBoundingClientRect();
           const visible = buttons.filter((b) => b.y >= box.top && b.y < box.bottom && b.right > b.left);
           // (A look's toggle in a row of its own, Windows 7's under its arrows: the first or the last where it's at that edge of it.)
           const toggle = visible.find((b) => b.label === 'Toggle'), others = visible.filter((b) => b !== toggle);
           const apart = !!toggle && others.length > 0 && others.every((b) => Math.abs(b.y - toggle.y) > 20);
           if (apart && toggle.left - box.left < 32) visible.splice(0, visible.length, toggle, ...others);
-          if (apart && box.right - toggle.right < 32) visible.splice(0, visible.length, ...others, toggle);
+          if (apart && box.right - theirs - toggle.right < 32) visible.splice(0, visible.length, ...others, toggle);
           const before = (b: typeof visible[number], i: number) => i && Math.abs(visible[i - 1].y - b.y) <= 20 ? visible[i - 1].right : box.left;
           return {
             labels: visible.map((b) => b.label).filter((l) => l !== 'New Tab'), // (a look's bar has one at its end)
