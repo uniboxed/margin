@@ -818,6 +818,7 @@ function makeNextSpaces() {
     remeasure: () => { lastLayout = ''; measureNow(); },
     conceal: (on) => { document.body.style.opacity = on ? '0' : ''; runtime?.concealGround(on); },
     style: () => chooseTransition(),
+    effects: () => usesEffects(transitionChosen()),
     picture: coverAsked() ? appCover : null,
     pointer: () => (Number.isNaN(hoverX) ? null : [hoverX, hoverY]),
     press: (name, arg) => { runtime?.dispatch(name, arg, 'behavior'); },

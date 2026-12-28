@@ -96,7 +96,7 @@ type Layer = {
 
 export type NextSpaces = ReturnType<typeof createNextSpaces>;
 
-export function createNextSpaces({ doc, host, make, on, less, themeFor, live, openings, measure, edges, rings, floats, cut, remeasure, conceal, style, picture, pointer, press, cameIn, ahead, log }: {
+export function createNextSpaces({ doc, host, make, on, less, themeFor, live, openings, measure, edges, rings, floats, cut, remeasure, conceal, style, effects, picture, pointer, press, cameIn, ahead, log }: {
   doc: Document,
   host: StillHost,
   /** `createRuntime`, given (this module is one of its own parts). */
@@ -128,6 +128,8 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   conceal(on: boolean): void,
   /** The way chosen for the next one (ui/space-transitions.ts), taken once. */
   style(): string,
+  /** Whether the way chosen is one of those effects. */
+  effects(): boolean,
   /** The app's picture of the window, for the effects it takes it apart with; null: it has none. */
   picture: Cover | null,
   /** Where the pointer is; null: not over the window. */
@@ -815,6 +817,8 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     /** The theme on its way in, or whole, over the page: its id; null: none. */
     get theme() { return aim?.theme.id ?? null; },
     get whole() { return whole; },
+    /** Whether the next one comes in under the app's picture of the window: as it stands then, so once nothing moves in it. */
+    get pictures() { return !!picture && !less() && effects(); },
     /** What the page's own drawing, made anew in the theme `theme`, takes the place of: true, it's in front and stays until
      *  `release`; anything else over the page goes. */
     taking(theme: string) {

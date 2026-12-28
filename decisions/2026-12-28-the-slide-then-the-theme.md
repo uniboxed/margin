@@ -27,7 +27,7 @@ theme read and drawn under it, and only then the change.
 - **A press on it does what's seen there**, never what the page under it has at that place.
 - **The other ways in Settings are the same with another way in**, so none waits any more: the circle grows over the page, Off changes at once with the card
   still going to its place, the effects take the picture apart over the new theme, whole under it from the start (the card moves once half of it has
-  come apart, as before). "With the slide" is called "Smooth blend"; saved as `fade` still. An effect
+  come apart, as before; the picture is taken 60 ms after the slide's end, its last frames drawn, or the sidebar stood 14 points beside its place in it). "With the slide" is called "Smooth blend"; saved as `fade` still. An effect
   plays to its own end: what ends early is only one another space, a size or a hand on the list takes the place of.
 - **Less motion asked for:** no slide, a fade of 150 ms, the card in its place at once.
 - **To a split** the space lands first, as within one theme (the app puts its windows only where the page has laid out its panes), and the theme waits for

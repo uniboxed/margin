@@ -76,6 +76,9 @@ const CAME_MS = 1500;
 // With this much of its way to go (of the slot's width) the space's own theme begins to come in: the spring's long end and
 // its first, faint frames are one motion. The app is asked no sooner for a space in the other light or dark.
 const COMES = 0.05, TURNS = 0.1;
+// (Under the app's picture of the window, once the slide is in, its last frames drawn: it's in the picture. Taken with 14 px
+// to go, the sidebar stood beside its place until it came apart, 2026-12-28.)
+const STILL_MS = 60;
 // The space left is kept drawn meanwhile (the slide's end is), at most this long after it.
 const THEMED_MS = 1200;
 // The ends' places among the neighbours: the Library (before the first space), back from it (the space it covers),
@@ -654,7 +657,7 @@ export function installSwipe(rt: Rt) {
     // was asked for: that one asked back at once.
     const themed = !!duration && !!s.target && !ends(s.target) && !!rt.next?.otherTheme(s.target);
     // (A split is laid out here as it lands, or the app never puts its windows in it, which its theme waits for.)
-    const held = themed && !spaceShowsSplit(rt.host.getState(), s.target!);
+    const held = themed && !spaceShowsSplit(rt.host.getState(), s.target!), still = held && rt.next!.pictures;
     if (s.target && s.anchor && !ends(s.target)) {
       rt.holdSpace(s.anchor, duration + (held ? THEMED_MS : 100));
       if (s.requested !== s.target) {
@@ -676,7 +679,7 @@ export function installSwipe(rt: Rt) {
           cancelAnimationFrame(s.blendFrame);
           s.blendFrame = 0;
           if (rt.next?.come(id)) rt.markSpace(id); // (marked as it is once a slide within a theme is in)
-        }, nearlyAt(s, at, duration, curved, s.width * COMES));
+        }, still ? duration + STILL_MS : nearlyAt(s, at, duration, curved, s.width * COMES));
       }
     } else if (!s.target && s.requested && s.anchor) {
       s.requested = null;
@@ -700,7 +703,7 @@ export function installSwipe(rt: Rt) {
       if (swiping === s && rt.vm?.space?.id === s.target) finish();
       rt.later(() => { if (swiping === s && s.token === token) finish(); }, 1500);
     };
-    rt.later(land, duration);
+    rt.later(land, still ? duration + STILL_MS + 1 : duration);
   }
 
   // The Library's settle: toward it (open), back from it (closed), or back where it was, on the swipe's spring from

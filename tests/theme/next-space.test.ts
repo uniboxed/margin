@@ -585,15 +585,20 @@ const HOW: Record<string, (browser: Browser) => Promise<void>> = {
       w.cover = [];
       w.webkit.messageHandlers.margin.postMessage = (m: any) => {
         if (m.op !== 'cover') return own(m);
+        if (m.step === 'show') w.slid = [...document.querySelectorAll('[m-swipe="spaces"] .space-pane')].map((p) => p.getBoundingClientRect().left);
         w.cover.push([m.step, m.style ?? null, Math.round(performance.now())]);
         return new Promise((r) => setTimeout(() => r(true), ({ show: 40, underway: 800, reveal: 1700 } as Record<string, number>)[m.step] ?? 0));
       };
     });
     await hold(page);
+    const place = await page.evaluate(() => document.querySelector('[m-swipe="spaces"] .space-pane')!.getBoundingClientRect().left);
     await drag(page, 1);
     await lift(page);
     const frames = await play(page, 2600);
     const steps = (await page.evaluate(() => (window as any).cover)) as [string, string | null, number][], at = (step: string) => steps.find((s) => s[0] === step)![2];
+    // (Taken once the slide is in: with 14 px of it to go, the sidebar stood beside its place until it came apart.)
+    const slid = await page.evaluate(() => (window as any).slid as number[]);
+    assert.ok(slid.some((x) => Math.abs(x - place) <= 0.1), `the space is in as the picture is taken: at ${slid}, its place ${place}`);
     // (Cut where the card stands from the start.)
     assert.deepEqual([...new Set(steps.map((s) => s[0]))].filter((s) => s !== 'warm'), ['show', 'cut', 'reveal', 'underway', 'end']);
     assert.equal(steps.find((s) => s[0] === 'reveal')![1], 'burn');
