@@ -62,7 +62,8 @@
 .arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"])[data-side="right"] .margin-sidebar .top { grid-template-columns: repeat(3, auto) minmax(0, 1fr) auto; }
 .arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"])[data-side="right"] .margin-sidebar .top .spacer { order: 1; }
 .arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"])[data-side="right"] .margin-sidebar .top .keep-open { order: 2; }
-/* (With the tools over the page: the title bar alone, the sidebar's button at its left end.) */
+/* (With the tools over the page: the title bar alone, the sidebar's button at its end on the sidebar's side, beside the window's
+   buttons on the right.) */
 .arcadia.luna[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { grid-template: var(--k-caption) / auto minmax(0, 1fr) auto; background: var(--x-caption-now); box-shadow: none; }
 .arcadia.luna[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .throbber { display: none; }
 .arcadia.luna[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .keep-open { grid-area: 1 / 1; z-index: 2; width: 28px; height: 24px; margin-left: 4px; }
@@ -70,6 +71,10 @@
 .arcadia.luna[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .keep-open:is(:hover, :focus-visible) { border-color: rgb(255 255 255 / 45%); background: rgb(255 255 255 / 18%); }
 .arcadia.luna[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .keep-open:active { background: rgb(0 0 0 / 22%); }
 .arcadia.luna[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top :is(.look-caption, .look-drag) { grid-area: 1 / 2 / 2 / -1; }
+.arcadia.luna[m-page-toolbar][data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .keep-open { grid-area: 1 / 1 / 2 / -1; align-self: center; justify-self: end; margin: 0 80px 0 0; }
+.arcadia.luna[m-page-toolbar][data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top :is(.look-caption, .look-drag) { grid-column: 1 / -1; }
+.arcadia.luna[m-page-toolbar][data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .look-caption { max-width: calc(100% - 128px); }
+.arcadia.luna[m-page-toolbar][data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .look-drag { margin-right: 112px; }
 .arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top { border-radius: var(--float-radius) var(--float-radius) 0 0; }
 
 /* The window's buttons: two of blue glass and a red one, white signs and a white line round each; brighter under the
