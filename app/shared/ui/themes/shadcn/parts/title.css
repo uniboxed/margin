@@ -2,7 +2,7 @@
    button and the favorites from the space's own part, so it slides with its space. */
 .shadcn .margin-sidebar .space-title {
   position: absolute; z-index: 3; left: 0; right: 0; top: calc(-1 * (var(--fav-h) + var(--head) + var(--switch) + 6px)); box-sizing: border-box; height: var(--switch);
-  display: grid; grid-template: 18px 16px / 32px minmax(0, 1fr) 16px; align-content: center; gap: 0 8px; padding: 0 8px; border-radius: 8px; color: var(--fg); container-type: inline-size;
+  display: grid; grid-template: 18px 16px / 32px minmax(0, 1fr) 16px; align-content: center; gap: 0 8px; padding: 0 8px; border-radius: 8px; color: var(--fg);
 }
 .arcadia.shadcn[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .space-title { left: 0; right: 34px; }
 .shadcn .margin-sidebar .space-title:hover { background: var(--hover); }
@@ -20,7 +20,10 @@
 .shadcn .margin-sidebar .space-title .title-more:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .shadcn .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ .title-more { visibility: hidden; }
 .shadcn .shadcn-updown { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-@container (max-width: 128px) { .shadcn .margin-sidebar .space-title .title { max-width: calc(100% + 22px); } .shadcn .margin-sidebar .space-title .shadcn-updown { display: none; } }
+/* (Under 128 px across, the arrows go and the name has their room. Worked out from their own boxes: a container would be laid out
+   twice with every tab that opens.) */
+.shadcn .margin-sidebar .space-title .title { max-width: calc(100% + clamp(0px, (48.5px - 100%) * 999, 22px)); }
+.shadcn .margin-sidebar .space-title .shadcn-updown { width: clamp(0px, (100% - 112.5px) * 999, 16px); }
 .arcadia.shadcn[m-starting] .space-title :is(.emoji, .shadcn-abbr) { background: var(--press); color: transparent; }
 .arcadia.shadcn[m-starting] .space-title .title { width: 76px; height: 10px; align-self: center; border-radius: 4px; background: var(--press); }
 .arcadia.shadcn[m-starting] .space-title :is(.shadcn-open, .title-more) { visibility: hidden; }

@@ -13,7 +13,7 @@
               <m-if test="g.isFolder">
                 <a class="folder" data-motion-class="open" role="button" tabindex="0" data-folder-id="{{g.id}}" m-class:open="{{g.open}}" m-style:--depth="{{g.depth}}" m-attr:aria-expanded="{{g.open}}" m-action="folder.toggle" m-arg="{{g.id}}" m-drag="folder" m-drop="folder">
                   <span class="folder-toggle">
-                    <span class="folder-icon" aria-hidden="true"><i class="fold-back"><!-- icon: folder --><svg viewBox="-1 -1 18 18"><path d="M2 0H6.5L9.5 2H14a2 2 0 0 1 2 2V14a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z"></path></svg></i><i class="fold-front"><!-- icon: folder-open --><svg viewBox="-1 -1 18 14"><path d="M2 0H14a2 2 0 0 1 2 2V10a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z"></path></svg><m-if test="g.emoji"><span class="folder-mark" m-attr:data-mark="{{g.emoji}}">{{g.emoji}}</span></m-if></i></span>
+                    <span class="folder-icon" m-class:marked="{{g.emoji}}" aria-hidden="true"><i class="fold-back"><!-- icon: folder --><svg viewBox="-1 -1 18 18"><path d="M2 0H6.5L9.5 2H14a2 2 0 0 1 2 2V14a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z"></path></svg></i><i class="fold-front"><!-- icon: folder-open --><svg viewBox="-1 -1 18 14"><path d="M2 0H14a2 2 0 0 1 2 2V10a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z"></path></svg><m-if test="g.emoji"><span class="folder-mark" m-attr:data-mark="{{g.emoji}}">{{g.emoji}}</span></m-if></i></span>
                     <span class="title" m-rename="folder">{{g.name}}</span>
                   </span>
                   <span class="shadcn-count" aria-hidden="true" m-attr:data-n="{{g.count}}">{{g.count}}</span>
@@ -91,7 +91,7 @@
               <button class="icon close" data-help="Close tab" aria-label="Close tab" m-action="tab.close" m-arg="{{t.id}}">
                 <!-- icon: close --><svg class="line-icon close-icon" viewBox="0 0 10.522 10.522" aria-hidden="true"><path d="M1.008 1.008L9.514 9.514M9.514 1.008L1.008 9.514"></path></svg>
               </button>
-              <span class="shadcn-rail" aria-hidden="true"></span>
+              <m-if test="t.nested"><span class="shadcn-rail" aria-hidden="true"></span></m-if>
             </a>
             </m-else>
             </m-if>

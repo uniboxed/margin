@@ -73,13 +73,16 @@
 .arcadia.shadcn .margin-sidebar .folder-icon i { position: static; transform: none; }
 .arcadia.shadcn .margin-sidebar .folder.open .fold-back svg.k-i { opacity: 0; }
 .arcadia.shadcn .margin-sidebar .folder.open .fold-front svg.k-i { opacity: 1; }
+/* (One with an icon of its own: that alone, as a page in a docs' sidebar.) */
+.arcadia.shadcn .margin-sidebar .folder-icon.marked svg.k-i { display: none; }
+.arcadia.shadcn .margin-sidebar .folder-icon .folder-mark { inset: 0; width: 16px; height: 16px; scale: none; clip-path: none; background: none; color: inherit; font: 14px/16px var(--k-font); text-align: center; }
 @media (prefers-reduced-motion: no-preference) { .shadcn .margin-sidebar .folder[m-changed] .folder-icon svg.k-i { transition: opacity 120ms ease-out; } }
 .shadcn .margin-sidebar .shadcn-count { flex: none; min-width: 20px; box-sizing: border-box; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--hover); color: var(--muted); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 18px; text-align: center; pointer-events: none; }
 .shadcn .margin-sidebar :is(.folder.open > .shadcn-count, .shadcn-count[data-n="0"]) { display: none; }
 .shadcn .margin-sidebar .pins :is(.pin.nested, .folder) { margin-left: min(var(--depth, 0) * 20px, 40%); }
 .shadcn .margin-sidebar .tab.child-tab { margin-left: min(var(--tab-depth, 1) * 20px, 40%); }
 .shadcn .margin-sidebar .shadcn-rail { position: absolute; top: calc(var(--k-gap) / -2); bottom: calc(var(--k-gap) / -2); right: 100%; width: calc(var(--depth, var(--tab-depth, 0)) * 20px); background: linear-gradient(90deg, transparent 15px, var(--rule) 15px 16px, transparent 16px) 0 0 / 20px 100%; pointer-events: none; }
-.shadcn .margin-sidebar .tab:not(.child-tab) > .shadcn-rail, .shadcn .margin-sidebar .m-drag-ghost > .shadcn-rail { display: none; }
+.shadcn .margin-sidebar .m-drag-ghost > .shadcn-rail { display: none; }
 
 /* Away from its pinned address: a slash after the icon, and the icon is the way back. */
 .shadcn .margin-sidebar .pin.drifted .avatar { position: relative; z-index: 1; pointer-events: none; }

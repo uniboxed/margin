@@ -21,7 +21,6 @@
 .shadcn m-page-toolbar[m-developer] button[data-tool="controls"] { color: inherit; }
 .shadcn m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) { position: relative; margin-left: 13px; }
 .shadcn m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"])::before { content: ""; position: absolute; left: -7px; top: 6px; bottom: 6px; width: 1px; background: currentColor; opacity: .25; }
-@container (max-width: 680px) { .shadcn m-page-toolbar[m-developer] button:is([data-tool="network"], [data-tool="element"]) { display: none; } }
 .arcadia.shadcn[m-library-clipped] m-page-toolbar { clip-path: inset(var(--m-library-clip) round var(--card-radius) var(--card-radius) 0 0); }
 /* The bar over a browser's own window. */
 .shadcn m-chrome { font: 500 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }

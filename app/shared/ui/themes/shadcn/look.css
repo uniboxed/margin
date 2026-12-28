@@ -53,7 +53,7 @@
   --own-paper: var(--k-surface);
   --own-ink: var(--k-surface-fg);
   --own-line: var(--k-surface-line);
-  --own-surface: var(--k-field);
+  --own-surface: light-dark(#ffffff, #262626);
   --own-key: var(--primary);
   --own-on-key: var(--on-primary);
   --own-lift: var(--xs);
