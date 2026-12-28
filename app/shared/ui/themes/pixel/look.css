@@ -39,7 +39,8 @@
   /* What floats: a dialogue box, a second line inside its edge (white at night, as those boxes were), a flat shade under it. */
   --float-ink: light-dark(#2b2340, #0b0a1e);
   --float-line: light-dark(#b9aed0, #f3f1fb);
-  --rim: light-dark(#2b2340, #b3afd6);
+  --rim: light-dark(#2b2340, #d9d5ee);
+  --rimmed: 0 -2px 0 var(--rim), 0 2px 0 var(--rim), -2px 0 0 var(--rim), 2px 0 0 var(--rim);
   --float-shade: light-dark(rgb(43 35 64 / 20%), rgb(0 0 0 / 38%));
   --box: 0 -2px 0 var(--float-ink), 0 2px 0 var(--float-ink), -2px 0 0 var(--float-ink), 2px 0 0 var(--float-ink), inset 0 0 0 2px var(--k-surface), inset 0 0 0 4px var(--float-line);
   --lift: 4px 6px 0 2px var(--float-shade);
@@ -102,9 +103,9 @@
 .arcadia.pixel :is(input, textarea)::selection { background: var(--accent); color: var(--on-accent); }
 
 @keyframes pixel-blink { 50% { opacity: 0; } }
-@keyframes pixel-point { 50% { transform: translateX(2px); } }
 @keyframes pixel-open { from { transform: scaleY(.15); } }
 @keyframes pixel-show { from { opacity: 0; } }
 @keyframes pixel-hide { to { opacity: 0; } }
 @keyframes pixel-settle { from { transform: translateX(var(--m-swipe-from, 0px)); } }
+@keyframes pixel-drop { 50% { transform: translateY(2px); } }
 @keyframes pixel-hop { 50% { transform: translateY(-2px); } }

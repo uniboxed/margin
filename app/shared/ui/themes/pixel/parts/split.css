@@ -8,6 +8,7 @@
 .pixel m-divider[m-axis="column"]::after { left: calc(50% - 10px); top: calc(50% - 2px); width: 20px; height: 4px; background: repeating-linear-gradient(90deg, var(--ink) 0 4px, transparent 4px 8px); }
 .pixel m-divider:is(:hover, :focus-visible, [m-dragging])::after { background: repeating-linear-gradient(var(--accent) 0 4px, transparent 4px 8px); top: calc(50% - 26px); height: 52px; opacity: 1; }
 .pixel m-divider[m-axis="column"]:is(:hover, :focus-visible, [m-dragging])::after { background: repeating-linear-gradient(90deg, var(--accent) 0 4px, transparent 4px 8px); top: calc(50% - 2px); left: calc(50% - 26px); width: 52px; height: 4px; }
-.pixel m-divider[m-band] { color: var(--fg); font: 15px/20px var(--k-font); }
+.pixel m-divider[m-band] { color: var(--fg); }
+.pixel m-divider > m-band-title { font: 15px/20px var(--k-font); }
 .pixel m-pane > m-pane-open { border-radius: 0; background: var(--k-surface); box-shadow: var(--edge); color: var(--k-surface-fg); }
 .pixel m-drop-zone { border: 2px dashed var(--accent); border-radius: 0; background: color-mix(in srgb, var(--accent) 22%, transparent); }

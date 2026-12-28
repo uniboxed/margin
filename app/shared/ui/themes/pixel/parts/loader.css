@@ -4,7 +4,7 @@
 .pixel .px-walker { position: relative; display: grid; justify-items: center; }
 .pixel .px-body { display: grid; place-items: center; width: 40px; height: 40px; }
 .pixel .px-body svg { width: 40px; height: 40px; shape-rendering: crispEdges; }
-.pixel .opening-icon { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; }
+.pixel .opening-icon { width: 40px; height: 40px; object-fit: contain; image-rendering: pixelated; }
 .pixel .px-legs { width: 40px; height: 10px; margin-top: -2px; shape-rendering: crispEdges; }
 .pixel :is(.px-walker, .px-scene) .px-ink { fill: light-dark(#2b2340, #eceaf7); }
 .pixel .px-paper { fill: light-dark(#ffffff, #2c2866); }
@@ -25,13 +25,14 @@
 .pixel:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) :is(.px-walker, .px-road) { opacity: .55; }
 .pixel m-page-restore > [m-restore-action], .pixel > m-startup [m-startup-action], .pixel m-pane-unopened > m-pane-retry { min-height: 32px; padding: 2px 14px 5px; border: 0; border-radius: 0; background: var(--plate); box-shadow: inset 0 -3px 0 rgb(0 0 0 / 26%); color: #fff; font: 15px/20px var(--k-font); }
 .pixel m-page-restore > [m-restore-action]:hover { background: color-mix(in srgb, var(--plate) 88%, #000); }
+.pixel m-page-slow > [m-slow-label] { padding: 6px 14px; border-radius: 0; background: var(--k-surface); box-shadow: var(--rimmed), var(--lift); color: var(--k-surface-fg); font: 15px/20px var(--k-font); }
 /* Margin starting. */
 .pixel > m-startup { --load-bg: var(--k-page); --load-fg: var(--k-surface-muted); background: var(--load-bg); color: var(--load-fg); font: 15px/20px var(--k-font); }
 .pixel > m-startup > [m-startup-spin] { display: none; }
 .pixel > m-startup::before { content: ""; grid-area: 1 / 1; width: 56px; height: 12px; background: var(--slot); box-shadow: var(--edge), inset 0 3px 0 light-dark(rgb(43 35 64 / 10%), rgb(0 0 0 / 30%)); }
 .pixel > m-startup::after { content: ""; grid-area: 1 / 1; width: 8px; height: 8px; margin-left: -44px; background: var(--accent); }
 .pixel > m-page-picture { background: var(--frame); }
-.pixel > m-page-picture > [m-picture-label] { border-radius: 0; background: var(--k-surface); color: var(--k-surface-fg); font: 15px/20px var(--k-font); }
+.pixel > m-page-picture > [m-picture-label] { padding: 6px 14px; border-radius: 0; background: var(--k-surface); box-shadow: var(--rimmed), var(--lift); color: var(--k-surface-fg); font: 15px/20px var(--k-font); }
 /* A pane of a split opening. */
 .pixel m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark" 40px "label" auto / minmax(0, auto); place-content: center; justify-items: center; align-items: center; row-gap: 12px; background: var(--k-page); color: var(--load-fg); font: 15px/20px var(--k-font); }
 .pixel m-pane-loader > img[m-pane-icon] { grid-area: mark; align-self: start; width: 32px; height: 32px; }

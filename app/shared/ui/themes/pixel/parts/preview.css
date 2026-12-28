@@ -1,68 +1,62 @@
-/* arcadia/theme.css */
-.pixel .preview-slot { position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; border-radius: var(--card-radius); pointer-events: none; --preview-dim: color-mix(in srgb, var(--frame) 70%, transparent); }
+/* A link looked at first: a second, smaller screen laid over the page, its bar a status line (or, where the app hides its
+   window's own bar, three keys beside it). Margin puts its window exactly at .preview-page. */
+.pixel .preview-slot { position: fixed; z-index: 50; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); overflow: hidden; pointer-events: none; font: 15px/20px var(--k-font); --preview-dim: color-mix(in srgb, var(--frame) 72%, transparent); }
 .pixel .preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; pointer-events: none; }
-.pixel .preview-backdrop > .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; animation: none; cursor: default; pointer-events: none; }
+.pixel .preview-backdrop > .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; cursor: default; pointer-events: none; }
 .pixel .preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, .pixel .preview-backdrop > .preview-scrim.over { pointer-events: auto; }
 .pixel .preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
-.pixel .preview-dim, .pixel .preview-card { position: absolute; left: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); border-radius: 12px; }
-.pixel .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { bottom: auto; height: 46px; }
-.pixel .preview-backdrop.bare > :is(.preview-dim, .preview-card) { left: round(down, clamp(10px, calc(100% - 478px), 9.5%), 1px); right: var(--beside); top: calc(10px - var(--m-bar-height, 0px)); bottom: 10px; border-radius: var(--k-r-card, 8px); }
-.pixel .preview-backdrop.bare .preview-card { box-shadow: 0 0 0 1px var(--panel-edge), 0 6px 28px rgba(0, 0, 0, .16); }
-.pixel .preview-tools { position: absolute; left: calc(100% - var(--beside) + 13px); top: calc(18px - var(--m-bar-height, 0px)); display: grid; gap: 9px; transition: opacity .15s; animation: arcadia-preview-fade-in 150ms ease-out both; }
-.pixel .preview-backdrop:is(.morphing, .closing) .preview-tools { opacity: 0; animation: none; }
-.pixel .preview-tools .preview-round { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; pointer-events: auto; cursor: default; background: light-dark(#fdfeff, color-mix(in srgb, #fff 16%, var(--frame))); color: light-dark(color-mix(in srgb, var(--fg) 72%, var(--frame)), var(--fg)); box-shadow: 0 1px 5px rgba(0, 0, 0, .18); }
-.pixel .preview-tools .preview-round:hover { background: light-dark(color-mix(in srgb, #fdfeff 86%, var(--frame)), color-mix(in srgb, #fff 24%, var(--frame))); }
-.pixel .preview-tools .preview-round:active { transform: scale(.94); }
-.pixel .preview-round .line-icon { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.pixel .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: arcadia-preview-fade-in 150ms ease-out both; }
-.pixel .preview-backdrop.closing .preview-dim { animation: arcadia-preview-fade-out 150ms ease-in both; }
-.pixel .preview-card { display: flex; flex-direction: column; overflow: hidden; pointer-events: none; transform-origin: 50% 40%; animation: arcadia-preview-in 150ms cubic-bezier(.2, .8, .2, 1) both; background: transparent; box-shadow: 0 0 0 1px var(--panel-edge), 0 24px 64px rgba(0, 0, 0, 0.32); }
-.pixel .preview-backdrop.closing .preview-card { animation: arcadia-preview-out 150ms cubic-bezier(.4, 0, 1, 1) both; }
-.pixel .preview-bar { flex: none; box-sizing: border-box; height: 52px; display: flex; align-items: center; gap: 6px; padding: 0 10px; pointer-events: auto; background: var(--panel); color: var(--panel-fg); border-bottom: 1px solid var(--panel-line); }
-.pixel .preview-host { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; color: var(--panel-muted); }
-.pixel .preview-field { flex: 1 1 0; min-width: 0; height: 30px; box-sizing: border-box; padding: 0 10px; font: inherit; outline: none; border: 1px solid var(--panel-line); border-radius: 8px; background: transparent; color: var(--panel-fg); }
+.pixel :is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(2px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(2px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(2px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(2px, 7%, calc(50% - 186px)), 1px); border-radius: 0; }
+.pixel .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { bottom: auto; height: 60px; }
+.pixel .preview-backdrop.bare > :is(.preview-dim, .preview-card) { left: round(down, clamp(12px, calc(100% - 478px), 9.5%), 1px); right: var(--beside); top: calc(12px - var(--m-bar-height, 0px)); bottom: 12px; }
+.pixel .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; }
+.pixel .preview-card { display: flex; flex-direction: column; overflow: hidden; pointer-events: none; background: transparent; box-shadow: var(--rimmed), var(--lift); }
+.pixel .preview-bar { flex: none; box-sizing: border-box; height: 52px; display: flex; align-items: center; gap: 4px; padding: 0 10px; pointer-events: auto; background: var(--k-surface); border-bottom: 2px solid var(--rim); color: var(--k-surface-fg); }
+.pixel .preview-host { flex: 1 1 0; min-width: 0; padding: 0 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pixel .preview-btn { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; cursor: default; }
+.pixel .preview-btn:hover { background: var(--k-select); }
+.pixel .preview-btn:active > svg { transform: translateY(2px); }
+.pixel .preview-btn svg.k-i { width: 18px; height: 18px; }
+.pixel .preview-btn.primary { width: auto; margin: 0 4px; padding: 0 12px 3px; background: var(--plate); box-shadow: inset 0 -3px 0 rgb(0 0 0 / 26%); color: #fff; }
+.pixel .preview-btn.primary:hover { background: color-mix(in srgb, var(--plate) 88%, #000); }
+.pixel .preview-btn.primary:active { padding: 3px 12px 0; box-shadow: none; }
+.pixel .preview-btn:focus-visible, .pixel .preview-round:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pixel .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
-.pixel .preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; border-radius: 0; box-shadow: none; background: var(--preview-dim); }
+.pixel .preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; box-shadow: none; background: var(--preview-dim); }
 .pixel .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
-.pixel .preview-backdrop.ready .preview-page { transition: background-color .1s ease-out; }
-.pixel .preview-backdrop:not(.ready) .preview-page { background: var(--panel); pointer-events: auto; }
+.pixel .preview-backdrop.ready .preview-page { transition: background-color .1s steps(3); }
+.pixel .preview-backdrop:not(.ready) .preview-page { background: var(--k-page); pointer-events: auto; }
 .pixel .preview-backdrop.quick-tab .preview-page { display: none; }
-.pixel .preview-backdrop.loading .preview-page::after { content: ''; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; box-sizing: border-box; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--panel-fg) 18%, transparent); border-top-color: color-mix(in srgb, var(--panel-fg) 70%, transparent); animation: arcadia-spin 0.9s linear infinite; }
-@media (prefers-reduced-motion: reduce) {
-  .pixel .preview-card { animation-name: arcadia-preview-fade-in; }
-  .pixel .preview-backdrop.closing .preview-card { animation-name: arcadia-preview-fade-out; }
-  .pixel .preview-backdrop.loading .preview-page::after { animation: none; }
-}
-.pixel .preview-btn { display: inline-flex; align-items: center; justify-content: center; height: 26px; padding: 0 9px; border: 1px solid var(--panel-line); border-radius: 7px; background: transparent; color: var(--panel-fg); font: inherit; font-size: 12px; cursor: default; }
-.pixel .preview-btn:hover { background: var(--panel-hover); }
-.pixel .preview-bar .preview-btn:active { transform: scale(.96); }
-.pixel .preview-bar .preview-btn:not(.primary) { width: 28px; padding: 0; border-color: transparent; }
-.pixel .preview-bar .preview-btn.primary { padding: 0 12px; font-weight: 600; box-shadow: inset 0 1px 0 #ffffff26, 0 1px 3px #0001; }
-.pixel .preview-bar .preview-btn.primary:hover { background: color-mix(in srgb, var(--accent) 90%, var(--on-accent)); }
-@media (max-width: 530px) {
-  .pixel .preview-bar { gap: 3px; padding: 0 6px; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .pixel .preview-bar .preview-btn { transition: transform 90ms ease-out; }
-}
-.pixel .preview-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 500; }
-.pixel .preview-btn .line-icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.pixel .preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; }
-.pixel .quick-options { background: var(--panel); color: var(--panel-fg); padding: 6px; overflow-y: auto; pointer-events: auto; }
-.pixel .quick-option { display: flex; align-items: center; gap: 10px; width: 100%; height: 40px; padding: 0 12px; border-radius: 8px; text-align: left; }
-.pixel .quick-option:is(:hover,.chosen) { background: var(--hover); }
-.pixel .quick-option img, .pixel .quick-letter { flex: none; width: 18px; height: 18px; border-radius: 8px; text-align: center; }
-.pixel .quick-name, .pixel .quick-site { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pixel .quick-name { font-weight: 600; }
-.pixel .quick-site, .pixel .quick-source { font-size: .9em; opacity: .7; }
+.pixel .preview-backdrop.loading .preview-page::before { content: ""; position: absolute; left: calc(50% - 32px); top: calc(50% - 6px); width: 64px; height: 12px; background: var(--slot); box-shadow: var(--edge); }
+.pixel .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: calc(50% - 30px); top: calc(50% - 4px); width: 16px; height: 8px; background: var(--accent); }
+/* Its keys beside it. */
+.pixel .preview-tools { position: absolute; left: calc(100% - var(--beside) + 13px); top: calc(16px - var(--m-bar-height, 0px)); display: grid; gap: 12px; }
+.pixel .preview-backdrop:is(.morphing, .closing) .preview-tools { opacity: 0; }
+.pixel .preview-tools .preview-round { display: grid; place-items: center; width: 32px; height: 32px; padding: 0 0 3px; border: 0; border-radius: 0; pointer-events: auto; cursor: default; background: var(--k-surface); box-shadow: var(--edge), var(--key-lip); color: var(--k-surface-fg); }
+.pixel .preview-tools .preview-round:hover { background: var(--k-select); }
+.pixel .preview-tools .preview-round:active { padding: 3px 0 0; box-shadow: var(--edge); }
+.pixel .preview-round svg.k-i { width: 18px; height: 18px; }
+/* Quick Tab: a line to type in, what it finds under it. */
+.pixel .preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; background: var(--k-surface); }
+.pixel .preview-backdrop.quick-tab .preview-bar { height: 60px; padding: 0 12px 0 18px; border-bottom: 0; }
+.pixel .preview-field { flex: 1 1 0; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 0; outline: none; background: none; color: inherit; caret-color: var(--accent); caret-shape: block; font: 20px/28px var(--k-font); }
+.pixel .preview-field::placeholder { color: var(--k-surface-muted); opacity: 1; }
+.pixel .quick-options { padding: 6px 8px 8px; overflow-y: auto; pointer-events: auto; scrollbar-width: none; background: var(--k-surface); color: var(--k-surface-fg); }
+.pixel .quick-option { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 10px 0 24px; border-radius: 0; color: inherit; text-align: left; }
+.pixel .quick-option::before { content: ""; position: absolute; left: 8px; top: 10px; width: 8px; height: 14px; background: var(--accent); clip-path: var(--point); visibility: hidden; }
+.pixel .quick-option:is(:hover, .chosen) { background: var(--k-select); }
+.pixel .quick-option.chosen::before { visibility: visible; }
+.pixel :is(.quick-option img, .quick-letter) { flex: none; width: 16px; height: 16px; text-align: center; font-size: 10px; line-height: 16px; }
+.pixel :is(.quick-name, .quick-site) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pixel :is(.quick-site, .quick-source) { color: var(--k-surface-muted); }
 .pixel .quick-source { flex: none; margin-left: auto; }
-
-/* looks/base.css */
-.pixel :is(.preview-card) { font-family: var(--k-font); }
-.pixel .preview-card, .pixel .preview-dim { border-radius: var(--k-r-card); }
-.pixel :is(.preview-btn, .preview-tools .preview-round, .preview-field, .quick-option) { border-radius: var(--k-r-field); }
-
-/* looks/icons.css */
-.pixel :is(.preview-btn, .preview-round) svg.k-i { width: 16px; height: 16px; }
-
-
+@media (max-width: 530px) { .pixel .preview-bar { gap: 0; padding: 0 4px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .pixel :is(.preview-dim, .preview-tools) { animation: pixel-show 120ms steps(3) both; }
+  .pixel .preview-card { transform-origin: 50% 40%; animation: pixel-card 120ms steps(4) both; }
+  .pixel .preview-backdrop.closing .preview-dim { animation: pixel-hide 120ms steps(3) both; }
+  .pixel .preview-backdrop.closing .preview-card { animation: pixel-card 120ms steps(4) reverse both; }
+  .pixel .preview-backdrop:is(.morphing, .closing) .preview-tools { animation: none; }
+  .pixel .preview-backdrop.loading .preview-page::after { animation: pixel-meter 800ms steps(5, jump-none) infinite; }
+}
+@media (prefers-reduced-motion: reduce) { .pixel .preview-card { animation: pixel-show 120ms linear both; } .pixel .preview-backdrop.closing .preview-card { animation: pixel-hide 120ms linear both; } }
+@keyframes pixel-card { from { opacity: 0; transform: scale(.92); } }

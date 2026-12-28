@@ -8,6 +8,10 @@
 .pixel .px-land .px-far { fill: color-mix(in srgb, var(--space-shown) 15%, var(--k-page)); }
 .pixel .px-land .px-near { fill: color-mix(in srgb, var(--space-shown) 28%, var(--k-page)); }
 .pixel .px-scene .px-sprite { right: 18%; bottom: 20px; width: 48px; height: 60px; }
+.pixel .px-stars { inset: 0; width: 960px; height: 520px; min-width: 100%; fill: light-dark(transparent, #6a64ad); }
+.pixel .px-moonlit { right: 14%; top: 12%; width: 52px; height: 52px; }
+.pixel .px-moon { fill: light-dark(transparent, #eceaf7); }
+.pixel .px-crater { fill: light-dark(transparent, #c3bfe0); }
 .pixel .px-cloud { fill: light-dark(#ffffff, #221f4a); }
 .pixel .px-cloud-a { left: 16%; top: 18%; width: 108px; height: 30px; }
 .pixel .px-cloud-b { right: 24%; top: 32%; width: 72px; height: 20px; }
