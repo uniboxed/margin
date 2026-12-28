@@ -8,6 +8,12 @@
 .metro .library > .window-controls { position: absolute; z-index: 1; top: 6px; left: calc(var(--width) - 92px); }
 .metro:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
 .metro[data-side="right"] .library > .window-controls { left: auto; right: 40px; }
+/* (Beside them a drag moves the window. The sidebar's own place for it is out of sight, but would still count.) */
+.metro .library > .lib-drag { position: absolute; top: 0; left: 0; width: calc(var(--width) - 92px); height: 40px; }
+.metro .library > .lib-drag.end { left: calc(var(--width) - 8px); right: 0; width: auto; }
+.metro[data-side="right"] .library > .lib-drag { width: calc(100% - 124px); }
+.metro[data-side="right"] .library > .lib-drag.end { left: auto; width: 40px; }
+.metro.library-open:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .spacer { height: 0; align-self: start; }
 .metro .lib-rail { position: absolute; top: 44px; left: var(--pad); width: calc(var(--library-width) - 2 * var(--pad)); display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .metro .lib-section { display: grid; place-items: center; aspect-ratio: 1; padding: 0; border-radius: 0; background: var(--k-field); color: var(--fg); }
 .metro .lib-section:hover { background: var(--k-field-hover); }
