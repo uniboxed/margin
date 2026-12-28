@@ -132,9 +132,9 @@ for (const [name, engine] of ENGINES) {
         // The page area around the card: dimmed (main shows through, darker), the dim never taking the pointer now.
         if (id !== 'default') {
           const dim = await ev(() => T.rtComputed('.preview-dim', 'box-shadow'));
-          // (Macintosh has no gray and no veil: the page's own title bar goes plain instead; BeOS's yellow tab goes gray.)
+          // (Macintosh has no gray and no veil: the page's own title bar goes plain instead; BeOS's yellow tab goes gray, NeXTSTEP's black bar.)
           if (String(id) === 'macintosh') assert.deepEqual([dim, await ev(() => T.rtCount('.lid-bar.behind'))], [null, 1]);
-          else if (String(id) === 'beos') assert.equal(dim, null, 'BeOS dims nothing');
+          else if (['beos', 'nextstep'].includes(id)) assert.equal(dim, null, 'BeOS and NeXTSTEP dim nothing');
           else assert.match(dim ?? '', /(rgba?|color)\(.*\b\d{3,}px/, `the dim: ${dim}`);
           assert.equal(await ev(() => T.rtComputed('.preview-backdrop > button', 'pointer-events')), 'none', 'the scrim never the pointer\'s once the window is in place');
         }
@@ -143,8 +143,8 @@ for (const [name, engine] of ENGINES) {
 
         // The open's motion: 150 ms, a scale and a fade (compositor only); a theme's own way as its system opens a window,
         // Windows 11's in 167 ms (only a card on its way out has to be done in 150: it's gone then).
-        // (MS-DOS's is there at once, and gone at once: a text screen draws its boxes whole.)
-        const atOnce = String(id) === 'dos';
+        // (MS-DOS's and NeXTSTEP's are there at once; MS-DOS's is gone at once too: a text screen draws its boxes whole.)
+        const atOnce = ['dos', 'nextstep'].includes(id);
         const anim = await ev((s) => [T.rtComputed(s, 'animation-name'), T.rtComputed(s, 'animation-duration')], card);
         assert.match(String(anim[0]), ['arcadia', 'default'].includes(id) ? /preview-in$/ : atOnce ? /^none$/ : /^(?!none)[\w-]+$/, `the card comes in: ${anim[0]}`);
         const lasts = parseFloat(String(anim[1]));
@@ -190,7 +190,7 @@ for (const [name, engine] of ENGINES) {
         await ev(() => T.rtFrames(2));
         const closed = await pressToDismiss('preview.close');
         assert.equal((await ev(() => T.rtPerformedFull())).at(-1)![0], 'peek.close');
-        assert.match(closed.animation, ['arcadia', 'default'].includes(id) ? /preview-out$/ : atOnce ? /^none$/ : /^(?!none)[\w-]+$/, 'the card goes in a motion of its own');
+        assert.match(closed.animation, ['arcadia', 'default'].includes(id) ? /preview-out$/ : String(id) === 'dos' ? /^none$/ : /^(?!none)[\w-]+$/, 'the card goes in a motion of its own');
         assert.ok(closed.cover && closed.cover !== 'rgba(0, 0, 0, 0)', 'covered as it goes');
         await gone('closed: gone');
         // Over a page that said its colour, that colour covers it (a dark page isn't a light sheet as it goes); another
@@ -378,7 +378,7 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual([held.left, held.top, held.width, held.height], [rest.left, rest.top, rest.width, rest.height], 'held in its place while its window is there');
         if (id === 'default') {
           assert.notEqual(await ev(() => getComputedStyle(document.querySelector('m-preview[m-default]')!, '::before').content), 'none', 'the page area dimmed whole');
-        } else if (!['macintosh', 'beos'].includes(id)) { // (they dim nothing: above)
+        } else if (!['macintosh', 'beos', 'nextstep'].includes(id)) { // (they dim nothing: above)
           assert.deepEqual(await ev(() => [T.rtComputed('.preview-dim', 'left'), T.rtComputed('.preview-dim', 'box-shadow')]), ['0px', 'none'], 'the page area dimmed whole');
         }
         // ...then, the app's word that its window is gone, into the link and gone.
@@ -476,16 +476,16 @@ for (const [name, engine] of ENGINES) {
             return { morphing: T.rtPeekMorph().morphing, clip: T.rtComputed('m-page', 'clip-path'), dim: T.rtRect('.preview-dim'), tools: T.rtComputed('.preview-tools', 'opacity') };
           }, { u: URL_, f: from });
           assert.deepEqual([grows.morphing, grows.clip], [true, 'none']);
-          // (Macintosh and BeOS dim nothing: above.)
-          if (!['macintosh', 'beos'].includes(id)) assert.ok(Math.abs(grows.dim!.top - area.top) < 1 && Math.abs(grows.dim!.bottom - area.bottom) < 1, `the whole of it dimmed: ${JSON.stringify({ dim: grows.dim, area })}`);
+          // (Macintosh, BeOS and NeXTSTEP dim nothing: above.)
+          if (!['macintosh', 'beos', 'nextstep'].includes(id)) assert.ok(Math.abs(grows.dim!.top - area.top) < 1 && Math.abs(grows.dim!.bottom - area.bottom) < 1, `the whole of it dimmed: ${JSON.stringify({ dim: grows.dim, area })}`);
           await page.waitForFunction(() => T.rtPeekMorph().grown > 0 && !T.rtPeekMorph().morphing, undefined, { timeout: scaled(3000) });
           await ev(({ u, f }) => T.rtCard({ url: u, title: 'The Guide', loading: false, from: f }), { u: URL_, f: from });
           await ev(() => T.rtFrames(2));
 
           // In its place: 10 pt from the page card's top and bottom, 81% as wide, the card's page all of it. (Omarchy's,
-          // Mac OS 9's, Ubuntu's and MS-DOS's are windows of their own: their bar stands over the page there too, with the three buttons in it.)
+          // Mac OS 9's, Ubuntu's, MS-DOS's and NeXTSTEP's are windows of their own: their bar stands over the page there too, with the three buttons in it.)
           const card = (await ev(() => T.rtRect('.preview-card')))!, r = (await ev(() => T.rtPeekPage()))!;
-          const bar = ['omarchy', 'platinum', 'ubuntu', 'dos'].includes(id) ? (await ev(() => T.rtRect('.preview-bar')))?.height ?? 0 : 0;
+          const bar = ['omarchy', 'platinum', 'ubuntu', 'dos', 'nextstep'].includes(id) ? (await ev(() => T.rtRect('.preview-bar')))?.height ?? 0 : 0;
           assert.equal(await ev(() => T.rtCount('.preview-bar')), bar ? 1 : 0, 'no bar');
           if (!bar) {
             assert.deepEqual([Math.round(card.top - area.top), Math.round(area.bottom - card.bottom)], [10, 10]);

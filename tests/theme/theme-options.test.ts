@@ -226,7 +226,9 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
         await give(page, id, { text: 'larger', gap: 20, tint: 'most', accent: '#d63031', corners: 'less', shadow: 'soft', rows: 'roomy', ...last });
         await give(page, id, {});
         const back = await still(page);
-        if (back.all !== own.all) { const a = own.all.split('\n'), b = back.all.split('\n'), i = a.findIndex((x, n) => x !== b[n]); wrong.push(`put back, it isn't as it was: ${a[i]} → ${b[i]}`); }
+        // (All but a look's own clock, NeXTSTEP's and Windows XP's: that has gone on meanwhile.)
+        const lines = (d: Drawn) => d.all.split('\n').filter((x) => !x.startsWith('time,'));
+        if (lines(back).join('\n') !== lines(own).join('\n')) { const a = lines(own), b = lines(back), i = a.findIndex((x, n) => x !== b[n]); wrong.push(`put back, it isn't as it was: ${a[i]} → ${b[i]}`); }
         // Still read as easily, in light and dark, over a light and a dark space's color.
         for (const mode of ['light', 'dark'] as const) {
           await page.emulateMedia({ colorScheme: mode });

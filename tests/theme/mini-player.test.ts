@@ -36,6 +36,7 @@ const PLAYERS: Record<string, number[]> = {
   material: [56, 100, 1],
   fluent: [56, 96, 1],
   macintosh: [56, 56],
+  nextstep: [141, 118],
   platinum: [82, 82],
   ubuntu: [60, 60],
 };
