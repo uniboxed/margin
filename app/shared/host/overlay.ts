@@ -47,7 +47,6 @@ import { createMaterials } from './materials.ts';
 import { numberedAction, numberedRows, togglePin } from '../ui/shortcut-targets.ts';
 import { nextSplitPane } from '../ui/behaviors/split.ts';
 import { cardParts, circleAt, holeOf, keptSize, mixLayout, motionBegins, motionOver, moveCard, revealCircle, sharedCard, revealDuration, type Cover } from '../ui/space-switch-motion.ts';
-import { cutOutAll } from '../ui/background.ts';
 import { pickTransition, usesEffects } from '../ui/space-transitions.ts';
 import { edgeOn } from '../ui/sidebar-side.ts';
 
@@ -411,6 +410,12 @@ function placeGesture(tab: unknown) {
 // The colour round the page's rounded corners alone, with the layout last measured (a swipe's frame: nothing measured
 // moved, `swipeFrame`). Said once it changes; the next full measure says it all again.
 let lastReport: Geometry | null = null;
+let fillsQueued = false;
+function fillsSoon() {
+  if (fillsQueued) return;
+  fillsQueued = true;
+  queueMicrotask(() => { fillsQueued = false; followFills(); });
+}
 function followFills() {
   // A local page has no native hole to colour. The end of the slide and
   // any return to hosting both get a full layout report.
@@ -523,9 +528,16 @@ const watcher = new MutationObserver((records) => {
   // measured moves (the slide is a transform, the colour a colour): only the colour round the page's corners followed.
   // All measured again as it ends (its class goes). Measured every frame, it laid the whole page out each frame, 2-4 ms
   // of a 120 Hz frame's 8: 2026-12-11, timed. The Library's swipe moves the page: never skipped.)
-  if (swipeFrame(records)) return void queueMicrotask(followFills);
+  if (swipeFrame(records)) return fillsSoon();
+  // (A frame of the Library's slide: the page's place is told in it already, ui/behaviors/swipe.ts setLibrary. What takes the
+  // pointer is read as it begins, as fingers holding it rest, and as it ends, never in between: 2-5 ms a frame.)
+  if (libraryFrame(records)) return hitsAfter(150);
   hitsSoon(); hitsAfter(400); queueMicrotask(measureNow); queueMicrotask(reportWant); queueMicrotask(reportSpace); queueMicrotask(reportCounts); queueMicrotask(followPopup);
 });
+function libraryFrame(records: MutationRecord[]): boolean {
+  return !!runtime?.view.rootElement()?.hasAttribute('m-library-swipe')
+    && records.every((r) => hoverOnly(r) || (r.type === 'attributes' && (r.attributeName === 'style' || r.attributeName === 'm-library-clipped')));
+}
 function swipeFrame(records: MutationRecord[]): boolean {
   if (!sliding() || runtime?.view.rootElement()?.hasAttribute('m-library-swipe')) return false;
   return records.every((r) => hoverOnly(r) || (r.type === 'attributes'
@@ -778,8 +790,9 @@ function makeNextSpaces() {
       return page ? [...cardParts(page).slice(1), ...[...page.querySelectorAll<HTMLElement>('m-pane, m-pane-card')].filter((p) => !p.childElementCount)] : [];
     },
     floats: () => { const vm = runtime?.vm; return !!vm && (vm.window.sidebar === 'peek' || !!vm.palette?.open || !!(vm.menu || vm.folderCard || vm.picker || vm.editor || vm.prompt || vm.preview) || !!runtime?.panelOpen); },
-    cut: (holes, ground) => {
-      document.body.style.clipPath = holes ? `path(evenodd, "${cutOutAll(innerWidth, innerHeight, holes)}")` : '';
+    rings: (of) => [...((of ?? runtime)?.view.pageEl?.querySelectorAll('m-pane[m-focused]') ?? [])].map((p) => p.getBoundingClientRect()),
+    cut: (path, ground) => {
+      document.body.style.clipPath = path ?? '';
       runtime?.groundBetween(ground);
     },
     remeasure: () => { lastLayout = ''; measureNow(); },
@@ -898,7 +911,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
     addSplit: () => addSplitPane(),
     // (A space's background drawn, changed or gone: the colours around the page's corners told again.)
     onGround: () => measureNow(),
-    onTopGround: () => { sayTopGround(); reportLook(); },
+    onTopGround: () => { sayTopGround(); reportLook(); if (sliding()) fillsSoon(); },
     // (Edit Theme Color opened or closed: the keys taken or given back with it, and what takes the pointer told again.)
     onPanel: () => { hitsSoon(); queueMicrotask(followPopup); },
     // (Edit Theme Color's glass: the system's materials while its panel is open.)
