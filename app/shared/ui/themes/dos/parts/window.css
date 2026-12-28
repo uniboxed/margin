@@ -1,0 +1,66 @@
+/* The page in its frame: the two double lines round it are its own panel's, drawn by .card-edge just outside its box (9 pt
+   at the sides, 15 under it), its title in the row over it (.lid, or .edge-line with the sidebar hidden). */
+.arcadia.dos:not([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-left: calc(var(--width) + var(--card-shift) + 9px); --card-far: 9px; }
+.arcadia.dos.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-top: 20px; --card-inset: 15px; --card-far: 9px; }
+.page, .card-edge, .launcher-slot, .page-loader { position: absolute; top: var(--card-top); right: var(--card-far); bottom: var(--card-inset); left: var(--card-left); border-radius: 0; }
+.page { box-shadow: 0 0 0 100vmax var(--ground); }
+.page[m-resize-clipped]::before { content: ""; position: absolute; inset: var(--m-resize-inset); box-shadow: inherit; pointer-events: none; }
+.arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { box-shadow: none; }
+
+.card-edge { pointer-events: none; }
+.card-edge::after {
+  content: ""; position: absolute; inset: 0 -9px -15px; pointer-events: none;
+  background:
+    linear-gradient(var(--d-line), var(--d-line)) 2px 0 / 2px calc(100% - 10px),
+    linear-gradient(var(--d-line), var(--d-line)) 5px 0 / 2px calc(100% - 12px),
+    linear-gradient(var(--d-line), var(--d-line)) right 2px top 0 / 2px calc(100% - 10px),
+    linear-gradient(var(--d-line), var(--d-line)) right 5px top 0 / 2px calc(100% - 12px),
+    linear-gradient(var(--d-line), var(--d-line)) 2px calc(100% - 10px) / calc(100% - 4px) 1px,
+    linear-gradient(var(--d-line), var(--d-line)) 5px calc(100% - 12px) / calc(100% - 10px) 1px;
+  background-repeat: no-repeat;
+}
+/* The sidebar hidden, the window framed: the frame closes over the page, its title in the line. */
+.edge-line { display: none; }
+.arcadia.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .edge-line {
+  position: absolute; top: -20px; left: -9px; right: -9px; height: 20px; padding: 0 9px; display: flex;
+  background:
+    linear-gradient(var(--d-line), var(--d-line)) 2px 7px / 7px 1px, linear-gradient(var(--d-line), var(--d-line)) 5px 9px / 4px 1px,
+    linear-gradient(var(--d-line), var(--d-line)) 2px 7px / 2px 13px, linear-gradient(var(--d-line), var(--d-line)) 5px 9px / 2px 11px,
+    linear-gradient(var(--d-line), var(--d-line)) right 2px top 7px / 7px 1px, linear-gradient(var(--d-line), var(--d-line)) right 5px top 9px / 4px 1px,
+    linear-gradient(var(--d-line), var(--d-line)) right 2px top 7px / 2px 13px, linear-gradient(var(--d-line), var(--d-line)) right 5px top 9px / 2px 11px;
+  background-repeat: no-repeat;
+}
+.edge-title { flex: 0 1 auto; min-width: 0; height: 20px; padding: 0 9px; background: var(--d-cur); color: var(--d-cur-ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.edge-title:empty { display: none; }
+.arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge::after { content: none; }
+
+/* The page's box while a page opens: its own, opaque. */
+.arcadia .page-loader { display: grid; place-items: center; overflow: hidden; background: var(--load-bg); opacity: 0; visibility: hidden; pointer-events: none; }
+.arcadia:is([m-page-state="loading"], [m-starting][m-page-state="empty"]) .page-loader { opacity: 1; visibility: visible; pointer-events: auto; }
+.arcadia:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; visibility: visible; pointer-events: none; }
+/* Starting, before there's a word to show: the loader's box, its block running. */
+.arcadia[m-starting][m-page-state="empty"] .page-loader::before {
+  content: ""; width: 126px; height: 16px;
+  background: linear-gradient(90deg, #00aa00 54px, transparent 0) 0 0 / 54px 16px no-repeat, var(--d-shade-run, #0000aa);
+  animation: dos-run 1.2s steps(8) infinite;
+}
+@keyframes dos-run { from { background-position: 0 0, 0 0; } to { background-position: 72px 0, 0 0; } }
+@media (prefers-reduced-motion: reduce) { .arcadia[m-starting][m-page-state="empty"] .page-loader::before { animation: none; } }
+
+.peek-zone { display: none; position: absolute; left: 0; top: 0; bottom: 0; width: var(--m-reveal-zone, 10px); }
+.arcadia[data-sidebar="hidden"] .peek-zone { display: block; }
+.arcadia[data-side="right"] .peek-zone { left: auto; right: 0; }
+
+.launcher-slot { color-scheme: light dark; overflow: hidden; font: 400 16px/20px var(--k-font); color: var(--fg); }
+
+@media print { .page, .card-edge { box-shadow: none !important; } }
+
+/* Where the page goes with the Library, and the sidebar at the right: Arcadia's, 9 pt from the sidebar. */
+.arcadia[m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { right: calc(var(--card-far) - var(--card-shift)); }
+.arcadia[data-side="right"] :is(.page, .card-edge, .launcher-slot, .page-loader) { left: var(--card-far); right: var(--card-left); }
+.arcadia[data-side="right"][m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: calc(var(--card-far) - var(--card-shift)); right: var(--card-left); }
+.arcadia[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { --m-library-follow: 1; translate: var(--m-library-offset, none); }
+.arcadia[m-library-clipped] .page::before { content: ""; position: absolute; inset: var(--m-library-clip); box-shadow: inherit; pointer-events: none; clip-path: inset(0 -100vw 0 100%); }
+.arcadia[m-library-clipped][data-side="right"] .page::before { clip-path: inset(0 100% 0 -100vw); }
+.arcadia[m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: calc(var(--width) + 9px); right: var(--card-far); transform: translateX(var(--card-shift)); }
+.arcadia[data-side="right"][m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: var(--card-far); right: calc(var(--width) + 9px); transform: translateX(calc(-1 * var(--card-shift))); }

@@ -1,0 +1,121 @@
+/* ---- The two panels, the row of menus over them, the command line and the keys under them -------------------------------- */
+.margin-sidebar { position: absolute; z-index: 0; top: 0; left: 0; width: var(--width); height: 100%; display: flex; flex-direction: column; background: var(--ground); color: var(--d-ink); }
+.arcadia.dos:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding-top: var(--k-strip); }
+
+/* The sidebar's panel. Its sides are drawn here; the line over it and the one under it are rows of their own, with the
+   buttons and the title between their pieces. */
+.panel {
+  position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 7px;
+  background:
+    linear-gradient(var(--d-line), var(--d-line)) 2px 7px / 2px calc(100% - 17px),
+    linear-gradient(var(--d-line), var(--d-line)) 5px 9px / 2px calc(100% - 21px),
+    linear-gradient(var(--d-line), var(--d-line)) right 2px top 7px / 2px calc(100% - 17px),
+    linear-gradient(var(--d-line), var(--d-line)) right 5px top 9px / 2px calc(100% - 21px);
+  background-repeat: no-repeat;
+}
+.line { position: relative; flex: none; display: flex; height: 20px; margin: 0 -7px; container-type: inline-size; }
+.line::before, .line::after { content: ""; flex: none; width: 18px; height: 20px; }
+.line-top::before { order: -9; background: linear-gradient(var(--d-line), var(--d-line)) 2px 7px / 16px 1px no-repeat, linear-gradient(var(--d-line), var(--d-line)) 5px 9px / 13px 1px no-repeat; }
+.line-top::after { order: 99; background: linear-gradient(var(--d-line), var(--d-line)) 0 7px / 16px 1px no-repeat, linear-gradient(var(--d-line), var(--d-line)) 0 9px / 13px 1px no-repeat; }
+.line-bottom::before { background: linear-gradient(var(--d-line), var(--d-line)) 2px 9px / 16px 1px no-repeat, linear-gradient(var(--d-line), var(--d-line)) 5px 7px / 13px 1px no-repeat; }
+.line-bottom::after { background: linear-gradient(var(--d-line), var(--d-line)) 0 9px / 16px 1px no-repeat, linear-gradient(var(--d-line), var(--d-line)) 0 7px / 13px 1px no-repeat; }
+
+/* A section: its name in a single line joined to the frame's sides. */
+.sect { position: relative; flex: none; display: flex; height: 20px; }
+.sect::before { content: ""; flex: none; width: 11px; height: 20px; background: linear-gradient(var(--d-line), var(--d-line)) 0 9px / 100% 1px no-repeat; }
+.sect > .sect-name { flex: none; height: 20px; margin: 0; padding: 0 9px; border: 0; background: none; color: var(--d-head); font: inherit; white-space: nowrap; }
+
+.list { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--d-paper); color: var(--d-ink); }
+.margin-sidebar.m-swiping { overflow: clip; }
+.margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(round(var(--m-swipe-offset, 0px), 9px)); }
+.margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: dos-swipe var(--m-swipe-settle, 0s) steps(6) forwards; }
+@keyframes dos-swipe { from { transform: translateX(var(--m-swipe-from, 0px)); } }
+.downloads-slot { flex: none; }
+.arcadia.creating .margin-sidebar .space-pane { display: none; }
+
+/* The page in front by its whole name on two lines, its site at the right of the second. */
+.status { position: relative; flex: none; box-sizing: border-box; height: 60px; padding: 20px 11px 0; background: linear-gradient(var(--d-line), var(--d-line)) 0 9px / 100% 1px no-repeat; overflow: hidden; color: var(--d-ink); overflow-wrap: anywhere; }
+.status .st-room { float: right; width: 0; height: 20px; }
+.status .st-site { float: right; clear: right; max-width: 60%; height: 20px; padding-left: 9px; overflow: hidden; color: var(--d-dim); white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.creating .status { display: none; }
+@media (max-height: 620px) { .status { display: none; } }
+
+/* ---- The row of menus ---------------------------------------------------------------------------------------------------- */
+.arcadia.dos:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { gap: 0; padding: 0 9px; background: var(--g-paper); color: var(--g-ink); }
+.mb { flex: none; height: 20px; margin: 0; padding: 0 9px; border: 0; background: none; color: inherit; font: inherit; white-space: nowrap; }
+.strip > .mb-sign, .mb > b { color: var(--g-hot); }
+.mb:is(:hover, :focus-visible, [aria-expanded="true"]) { outline: 0; background: var(--g-cur); }
+.strip > .mb:active { background: #000000; color: #ffffff; }
+.mb:is(:hover, :focus-visible, :active) > b, .strip > .mb-sign:is(:hover, :focus-visible) { color: inherit; }
+.mb-rest { flex: 1; align-self: stretch; }
+.mb-clock { flex: none; padding: 0 9px; }
+@media (max-width: 420px) { .mb { padding: 0 4px; } .mb-clock { display: none; } }
+
+/* ---- The page's title row --------------------------------------------------------------------------------------------------- */
+.arcadia.dos.look-lid:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid {
+  gap: 0; margin: 0 -9px; padding: 0 18px; border-radius: 0;
+  background:
+    linear-gradient(var(--d-line), var(--d-line)) 2px 7px / 16px 1px, linear-gradient(var(--d-line), var(--d-line)) 5px 9px / 13px 1px,
+    linear-gradient(var(--d-line), var(--d-line)) 2px 7px / 2px 13px, linear-gradient(var(--d-line), var(--d-line)) 5px 9px / 2px 11px,
+    linear-gradient(var(--d-line), var(--d-line)) right 2px top 7px / 16px 1px, linear-gradient(var(--d-line), var(--d-line)) right 5px top 9px / 13px 1px,
+    linear-gradient(var(--d-line), var(--d-line)) right 2px top 7px / 2px 13px, linear-gradient(var(--d-line), var(--d-line)) right 5px top 9px / 2px 11px;
+  background-repeat: no-repeat;
+}
+.lid-side { flex: 1 1 0; min-width: 0; display: flex; }
+.lid-side:first-child { min-width: 90px; }
+.lid-side:last-child { min-width: 36px; }
+.lid-title { flex: 0 1 auto; min-width: 0; height: 20px; padding: 0 9px; background: var(--d-cur); color: var(--d-cur-ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lid-title:empty { display: none; }
+/* The bright title is on the panel that has the keys. */
+.panel:focus-within ~ .lid > .lid-title { background: none; color: var(--d-ink); }
+.navs { flex: none; display: flex; }
+/* Out over the page, or a tile as wide as the sidebar: Back, Forward and Reload are in the panel's last line. */
+.arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .lid-side:first-child { position: absolute; z-index: 1; right: 54px; bottom: 20px; }
+.arcadia[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .lid-side:first-child { bottom: 40px; }
+
+/* ---- The command line and the keys ------------------------------------------------------------------------------------------ */
+.margin-sidebar > .bar { flex: none; display: flex; flex-direction: column; background: var(--d-dos); color: var(--d-dos-dim); overflow: hidden; }
+.bar > .keys { display: flex; width: 100%; height: 20px; }
+.fk { flex: none; display: flex; box-sizing: border-box; width: round(down, 10%, 9px); height: 20px; margin: 0; padding: 0 9px 0 0; border: 0; background: none; color: var(--d-dos-dim); font: inherit; text-align: left; white-space: nowrap; }
+.fk:last-child { flex: 1; padding-right: 0; }
+.fk > .key { flex: none; }
+.fk-word { flex: 1; min-width: 0; height: 20px; overflow: hidden; background: var(--d-key-bg); color: var(--d-key-ink); }
+.fk:is(:hover, :focus-visible) { outline: 0; }
+.fk:is(:hover, :focus-visible) .fk-word { background: var(--d-cur); color: var(--d-cur-ink); }
+.fk:active .fk-word { background: var(--d-dos-ink); color: var(--d-dos); }
+.fk:disabled .fk-word { background: var(--d-key-bg); color: #555555; }
+@media (max-width: 1259px) { .fk { width: round(down, 12.5%, 9px); } .fk:nth-child(4), .fk:nth-child(6) { display: none; } }
+@media (max-width: 1007px) { .fk { width: round(down, 16.66%, 9px); } .fk:nth-child(8), .fk:nth-child(9) { display: none; } }
+@media (max-width: 755px) { .fk { width: round(down, 25%, 9px); } .fk:nth-child(5), .fk:nth-child(7) { display: none; } }
+@media (max-width: 503px) { .fk { width: round(down, 50%, 9px); } .fk:nth-child(3), .fk:nth-child(10) { display: none; } }
+
+/* ---- Hidden, or out over the page: the panel alone, with its command line --------------------------------------------------------- */
+.arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
+  top: var(--float-inset); left: var(--float-inset); height: calc(100% - 2 * var(--float-inset));
+  background: var(--d-ground); box-shadow: var(--drop-shadow);
+  transform: translateX(calc(-100% - 40px)); visibility: hidden;
+  transition: transform 90ms steps(3), visibility 0s linear 90ms;
+}
+.arcadia[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 90ms steps(3); }
+.arcadia.look:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline: 0; }
+.arcadia.m-resizing .margin-sidebar { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .margin-sidebar { transition: none !important; } }
+.arcadia[m-background]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: var(--ground); }
+
+/* While a space with a background slides in or out: Arcadia's (the ground under the docked sidebar is the page's spread). */
+.arcadia[m-space-blend-appearance]:not([data-sidebar="hidden"]):not([data-sidebar="peek"]) .margin-sidebar { background: transparent; }
+.arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--ground); pointer-events: none; }
+
+/* The sidebar's edge: a line down it under the pointer and while it's dragged. */
+.resizer { position: absolute; top: 0; right: -6px; width: 12px; height: 100%; cursor: col-resize; z-index: 2; touch-action: none; }
+.resizer::after { content: ""; position: absolute; top: 9px; bottom: 11px; left: 1px; width: 10px; background: var(--d-hov); opacity: 0; }
+.resizer:hover::after, .resizer.m-resizing::after { opacity: 1; }
+.margin-sidebar:has(.tab-scroller[m-scrolling]) .resizer::after { opacity: 0; }
+.arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
+
+/* On the right: the same panel at the window's other edge. */
+.arcadia[data-side="right"] .margin-sidebar { left: auto; right: 0; }
+.arcadia[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { right: var(--float-inset); box-shadow: -18px 20px 0 var(--shade); }
+.arcadia[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 40px)); }
+.arcadia[data-side="right"] .resizer { right: auto; left: -6px; }
