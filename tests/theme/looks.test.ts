@@ -5,13 +5,15 @@
 // under its bar, and with the sidebar hidden or Margin's toolbar on it's where a page is without one; the space's name
 // clears the address, with favorites and with none; Liquid Glass' capsule is as wide as the buttons on it; all of it from the narrowest sidebar the look allows to the widest.
 // A look is held to the rest of what Arcadia is by the theme tests that take each theme in turn, when it's named
-// (tests/theme/package.ts themesInScope: MARGIN_TEST_THEMES=looks, or one's id). `npm run test:theme`.
+// (tests/theme/package.ts themesInScope: MARGIN_TEST_THEMES=looks, or one's id). `npm run test:theme`. One look alone, while
+// working on it: MARGIN_TEST_LOOK=<id>.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeDir, themeForPage } from './package.ts';
 import { ARCADIA_LOOKS } from '../../app/shared/ui/themes/packages.ts';
+import { eventually } from '../support/wait.ts';
 import type { Harness } from './harness.ts';
 
 declare const T: Harness;
@@ -19,12 +21,15 @@ declare const T: Harness;
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const script = harnessScript();
 const W = 1280, H = 800;
+const ONE = process.env.MARGIN_TEST_LOOK;
+if (ONE && !Object.hasOwn(ARCADIA_LOOKS, ONE)) throw new Error(`MARGIN_TEST_LOOK: ${ONE} isn't a look (${Object.keys(ARCADIA_LOOKS).join(', ')})`);
+const LOOKS = Object.entries(ARCADIA_LOOKS).filter(([id]) => !ONE || id === ONE);
 
 for (const [name, engine] of ENGINES) {
   test(`the looks on Arcadia's window in ${name}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     t.after(() => browser.close());
-    for (const [id, look] of Object.entries(ARCADIA_LOOKS)) await t.test(id, async () => {
+    for (const [id, look] of LOOKS) await t.test(id, async () => {
       const page = await browser.newPage({ viewport: { width: W, height: H } });
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
@@ -80,8 +85,11 @@ for (const [name, engine] of ENGINES) {
         const hidden = await page.evaluate(() => { const r = document.querySelector('m-page')!.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
         assert.ok(hidden[0] <= 8 && hidden[1] <= 8 && hidden[2] >= W - 16 && hidden[3] >= H - 16, `hidden: no bar, the page all of the window (${hidden})`);
         await page.evaluate(() => T.rtSetUi({ sidebar: 'peek' } as any));
-        const peek = await read();
-        assert.ok(peek.address && peek.address.left >= peek.side!.left - 1 && peek.address.right <= peek.side!.right + 1, `out over the page: the address in the sidebar ${JSON.stringify([peek.address, peek.side])}`);
+        // (It slides out: looked at again until it's there, as its address is measured a moment after it.)
+        await eventually(async () => {
+          const peek = await read();
+          assert.ok(peek.address && peek.address.left >= peek.side!.left - 1 && peek.address.right <= peek.side!.right + 1, `out over the page: the address in the sidebar ${JSON.stringify([peek.address, peek.side])}`);
+        });
         await page.evaluate(() => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, platform: { browser: 'safari', os: 'mac', app: true }, settings: { sidebarPinnedOpen: true, pageToolbar: true } } as any); });
         const barred = await read();
         const bar = await page.evaluate(() => document.querySelector('m-page-toolbar')!.getBoundingClientRect().bottom);

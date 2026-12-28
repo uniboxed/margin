@@ -22,7 +22,9 @@
   <div class="peek-zone" m-peek="left" aria-hidden="true"></div>
 
   <!-- look: ground -->
+  <!-- part: sidebar -->
   <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+    <!-- part: top -->
     <header class="top">
       <m-window-controls class="window-controls"></m-window-controls>
       <m-if test="window.pinnedOpen">
@@ -49,7 +51,9 @@
       </button>
       <!-- look: top -->
     </header>
+    <!-- /part: top -->
 
+    <!-- part: address -->
     <!-- The address pill: the site of the tab in front; a click opens the command bar. Under the pointer, Arc's
          tools at its right: Copy URL, and Site Boosts. -->
     <div class="address-bar">
@@ -71,7 +75,9 @@
         </span>
       </m-if>
     </div>
+    <!-- /part: address -->
 
+    <!-- part: favorites -->
     <!-- Favorites grid (Track 2 M2.3): fixed above Space swipes, supports web tabs & macOS apps. -->
     <m-if test="favorites.hasItems">
       <div class="favorites" role="list" aria-label="Favorites" m-drop="favorites" m-style:--fav-cols="{{favorites.columns}}" m-style:--fav-few="{{favorites.few}}">
@@ -90,7 +96,9 @@
       <!-- No favorites yet: an empty drop target, drawn only while a tab or pin is dragged (nothing at rest). -->
       <m-else><div class="favorites-drop" aria-hidden="true" m-drop="favorites"><span class="favorites-drop-zone"></span></div></m-else>
     </m-if>
+    <!-- /part: favorites -->
 
+    <!-- part: create-space -->
     <!-- Arc's Create a Space (a pull past the last space, or "+" New Space): drawn in the space's place, in the colour the
          new space will get; nothing is made until Create Space. A swipe toward the previous space takes it away
          (data-swipe-pane: the part that moves while it's there). Its measures are Arc's (docs/ARC-SIDEBAR.md). -->
@@ -130,9 +138,11 @@
         <svg viewBox="0 0 30 30"><circle class="pull-dot" cx="15" cy="15" r="15"></circle><circle class="pull-ring" cx="15" cy="15" r="13" pathLength="100"></circle><path class="pull-plus" d="M15 10v10M10 15h10"></path><path class="pull-plus-armed" d="M15 9.5v11M9.5 15h11"></path></svg>
       </span>
     </div>
+    <!-- /part: create-space -->
 
     <!-- The space's part (its name, the editor, the list): what a sideways swipe moves. -->
     <div class="space-pane">
+      <!-- part: title -->
       <!-- The space's name. Under the pointer (Arc's): a pill, a chevron in the icon's place to fold its pins and the space's menu at the right. -->
       <div class="space-title" m-class:iconless="{{space.iconless}}">
         <span class="emoji" aria-hidden="true">{{space.emoji}}</span>
@@ -145,9 +155,11 @@
           <!-- icon: more --><svg class="fill-icon title-more-icon" viewBox="0 0 12.215 2.687" aria-hidden="true"><circle  cx="1.35" cy="1.34" r="1.34"/><circle  cx="6.11" cy="1.34" r="1.34"/><circle  cx="10.87" cy="1.34" r="1.34"/></svg>
         </button>
       </div>
+      <!-- /part: title -->
 
       <m-editor class="editor-slot"></m-editor>
 
+      <!-- part: rows -->
       <div class="tab-viewport">
       <button class="scroll-jump up" aria-label="Scroll to current tab" data-help="Scroll to current tab" hidden>
         <!-- icon: up --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14V2m-5 5 5-5 5 5"></path></svg>
@@ -246,8 +258,10 @@
       </button>
       <span class="tab-scroller" m-scroller="tabs" aria-hidden="true"></span>
       </div>
+      <!-- /part: rows -->
     </div>
 
+    <!-- part: player -->
     <!-- Background Mini Player (Track 2 M2.4): visible only while a background tab or hosted app plays. -->
     <m-if test="media">
       <div class="mini-player" m-class:paused="{{media.paused}}">
@@ -300,7 +314,9 @@
         </div>
       </div>
     </m-if>
+    <!-- /part: player -->
 
+    <!-- part: update -->
     <!-- Render only with a host-confirmed update. These controls stay
          disabled until the app can tell us its policy and perform a restart. -->
     <m-if test="updateAvailable">
@@ -317,7 +333,9 @@
         </div>
       </div>
     </m-if>
+    <!-- /part: update -->
 
+    <!-- part: bottom -->
     <!-- The bottom bar: the Library at the left (Arc's box button), the spaces in the middle, "+" at the right. -->
     <footer class="bar">
       <!-- look: bar -->
@@ -339,12 +357,15 @@
         <!-- icon: plus --><svg class="line-icon plus-icon" viewBox="0 0 13.937 13.937" aria-hidden="true"><path d="M6.968 0.985V12.952M0.985 6.968H12.952"></path></svg>
       </button>
     </footer>
+    <!-- /part: bottom -->
 
     <!-- Resize handle: the sidebar's edge by the page, its right (its left with the sidebar on the right) (160–500 px,
          the sidebarWidth setting). -->
     <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
   </aside>
+  <!-- /part: sidebar -->
 
+  <!-- part: library -->
   <!-- Arc's Library (docs/ARC-SIDEBAR.md "The ends of the spaces"): before the first space (a swipe past it) and behind
        the box button. Its rail (Media, Downloads, Easels, Spaces, Boosts, Archived Tabs), the section shown beside it:
        Archived Tabs Margin's archive, by day; the others aren't in Margin yet (their words, Arc's look). 417 pt wide,
@@ -462,10 +483,12 @@
       </section>
     </aside>
   </m-if>
+  <!-- /part: library -->
 
   <!-- The card's soft shadow, above the sidebar so it also falls on its edge,
        and the page-load pill in the frame's top strip. -->
   <div class="card-edge" m-resize-box="inset" aria-hidden="true">
+    <!-- part: progress -->
     <div class="loader"><div class="loader-bar"></div></div>
     <!-- Margin's trackpad gestures on the page (pull to refresh at the top,
          swipe back and forward at the sides): a dark round badge that comes
@@ -481,8 +504,10 @@
         <!-- icon: chevron-left --><svg class="line-icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"></path></svg>
       </div>
     </m-if>
+    <!-- /part: progress -->
   </div>
 
+  <!-- part: palette -->
   <!-- The command bar. -->
   <m-if test="palette.open">
     <div class="palette-layer">
@@ -557,12 +582,14 @@
       </div>
     </div>
   </m-if>
+  <!-- /part: palette -->
 
   <m-menu class="menu-slot"></m-menu>
   <m-folder-card></m-folder-card>
   <m-notice class="notice-slot"></m-notice>
   <m-prompt class="prompt-slot"></m-prompt>
 
+  <!-- part: menu -->
   <!-- Right-click menus on tabs, pins, folders and spaces, and "+" (macOS-style). -->
 
   <template m-part="menu">
@@ -579,7 +606,9 @@
       </div>
     </m-for>
   </template>
+  <!-- /part: menu -->
 
+  <!-- part: folder-card -->
   <!-- A closed folder pointed at: its tabs, beside the sidebar. -->
   <template m-part="folder-card">
     <div class="folder-card" role="dialog" m-attr:aria-label="{{folderCard.name}}">
@@ -594,7 +623,9 @@
       </m-if>
     </div>
   </template>
+  <!-- /part: folder-card -->
 
+  <!-- part: space-editor -->
   <!-- The space editor, under the space's name. -->
   <template m-part="space-editor">
     <div class="editor" role="form" m-attr:aria-label="{{editor.labels.title}}">
@@ -618,7 +649,9 @@
       </div>
     </div>
   </template>
+  <!-- /part: space-editor -->
 
+  <!-- part: notice -->
   <!-- A notice near the left edge (e.g. "Margin works in full screen"), with its buttons. -->
   <template m-part="notice">
     <div class="notice" role="status">
@@ -628,7 +661,9 @@
       </m-for>
     </div>
   </template>
+  <!-- /part: notice -->
 
+  <!-- part: prompt -->
   <!-- Margin's prompts and confirmations (e.g. "install Margin.app"). -->
   <template m-part="prompt">
     <div class="prompt-layer">
@@ -643,7 +678,9 @@
       </div>
     </div>
   </template>
+  <!-- /part: prompt -->
 
+  <!-- part: loader -->
   <!-- The page card's loader: a soft tile in the space's colour with the
        opening app's icon in it (Safari's for a web item) and a thin ring
        turning around it, and Margin's words under it ("Opening Safari…"). -->
@@ -653,7 +690,9 @@
       <span class="opening-label">{{pageLoader.label}}</span>
     </div>
   </template>
+  <!-- /part: loader -->
 
+  <!-- part: launcher -->
   <!-- The new-tab launcher (Arcadia's newtab.html): the search field, the
        space's pins as tiles, recently archived tabs, and Settings. -->
   <template m-part="launcher">
@@ -666,6 +705,7 @@
     <!-- Settings as its own page (Margin.app's Settings tab, margin://settings; the new-tab page's #settings): as
          macOS's System Settings, its categories in a sidebar and the one chosen beside it. Every word is Margin's. -->
     <m-if test="settingsTab">
+      <!-- part: settings -->
       <main class="settings-page">
         <nav class="settings-nav" aria-label="{{settingsTab.title}}">
           <h1 class="settings-title">{{settingsTab.title}}</h1>
@@ -696,6 +736,7 @@
           <m-settings class="settings-slot"></m-settings>
         </section>
       </main>
+      <!-- /part: settings -->
     <m-else>
     <main class="launcher">
       <m-if test="launcher.canSearch"><div class="search-field">
@@ -754,7 +795,9 @@
     </m-else>
     </m-if>
   </template>
+  <!-- /part: launcher -->
 
+  <!-- part: settings-form -->
   <!-- Settings (Margin's form: its fields, words and inputs are Margin's; this lays them out). -->
   <template m-part="settings">
     <div class="settings-form">
@@ -793,14 +836,18 @@
       </m-for>
     </div>
   </template>
+  <!-- /part: settings-form -->
 
   <m-preview class="preview-slot"></m-preview>
   <m-toast class="toast-slot"></m-toast>
 
+  <!-- part: toast -->
   <template m-part="toast">
     <div class="toast-pill" role="status" aria-live="polite">{{toast.text}}</div>
   </template>
+  <!-- /part: toast -->
 
+  <!-- part: preview -->
   <template m-part="preview">
     <div class="preview-backdrop" m-class:loading="{{preview.loading}}" m-class:ready="{{preview.ready}}" m-class:closing="{{preview.closing}}" m-class:morphing="{{preview.morphing}}" m-class:quick-tab="{{preview.isQuickTab}}" m-class:bare="{{preview.bare}}">
       <button class="preview-scrim" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"></button>
@@ -843,8 +890,12 @@
       </m-if>
     </div>
   </template>
+  <!-- /part: preview -->
 
   <!-- look: marks -->
+  <!-- part: picker -->
+  <!-- /part: picker -->
+  <!-- part: quick-bar -->
   <!-- Margin's own bar over a quick window (a link from another app: ui/quick-bar.ts), Little Arc's one bar in the colours
        of the space it opens in: its window's buttons, the field (whose page it is, and its host; a press copies the
        link), Open in its space with its key, and the spaces' menu, typed in. Margin.app draws it in a panel of its own
@@ -882,4 +933,5 @@
       </m-if>
     </div>
   </template>
+  <!-- /part: quick-bar -->
 </div>

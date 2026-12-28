@@ -8,6 +8,7 @@ import { ARCADIA_LOOKS, PACKAGE_THEMES, PACKAGE_THEME_NAMES } from '../app/share
 import { sanitizeCss } from '../app/shared/ui/sanitize.ts';
 import { themeGround } from '../app/shared/ui/theme-grounds.ts';
 import { builtinThemeCss, builtinThemeHtml, builtinThemeSource } from '../scripts/build.ts';
+import { ownParts } from '../scripts/look-parts.ts';
 
 const THEMES = new URL('../app/shared/ui/themes/', import.meta.url);
 const LOOKS = Object.keys(ARCADIA_LOOKS);
@@ -24,7 +25,7 @@ test('every icon of a look is its own: none of Arcadia\'s left, none another loo
     const own = icons(id);
     assert.deepEqual([...own.keys()].sort(), names, `${id}: the same icons as the others, by name`);
     // (Nor what a look draws once itself, in its own parts: Pixel's coin.)
-    const parts = existsSync(new URL(`${id}/look.html`, THEMES)) ? svgs(text(`${id}/look.html`)).map((s) => s.inner).filter((inner) => inner && !arcadia.has(inner)) : [];
+    const parts = [...(existsSync(new URL(`${id}/look.html`, THEMES)) ? [text(`${id}/look.html`)] : []), ...ownParts(id).html.values()].flatMap(svgs).map((s) => s.inner).filter((inner) => inner && !arcadia.has(inner));
     const left = svgs(builtinThemeHtml(id)).filter((s) => !/\bk-i\b|\blook-marks\b/.test(s.attrs) && !s.inner.includes('pull-ring') && !parts.includes(s.inner));
     assert.deepEqual(left, [], `${id}: every icon in its window from its own set`);
     for (const [name, inner] of own) {
@@ -43,11 +44,14 @@ test('a look is put together whole: its parts and icons all placed, its classes 
     assert.ok(html.includes(`class="arcadia ${['look', ...flags, id].join(' ')}`), `${id}: its classes on its root`);
     const css = sanitizeCss(builtinThemeCss(id), { files: [] });
     assert.deepEqual(css.errors, [], `${id}: its sheet accepted`);
-    assert.ok(builtinThemeSource(id).startsWith(text('arcadia/theme.css')), `${id}: Arcadia's rules first`);
+    const own = ownParts(id);
+    if (!own.css.size) assert.ok(builtinThemeSource(id).startsWith(text('arcadia/theme.css')), `${id}: Arcadia's rules first`);
     // Its own rules are its own: each under its class, so nothing of one look reaches another.
-    for (const [, selector] of text(`${id}/look.css`).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?:^|\})\s*([^{}@]+)\{/g)) {
-      if (/^(from|to|[\d.]+%)/.test(selector.trim())) continue;
-      assert.match(selector, new RegExp(`\\.${id}\\b|\\.look-`), `${id}: ${selector.trim()}`);
+    for (const [file, sheet] of [['look.css', text(`${id}/look.css`)], ...[...own.css].map(([part, css]) => [`parts/${part}.css`, css])]) {
+      for (const [, selector] of sheet.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?:^|\})\s*([^{}@]+)\{/g)) {
+        if (/^(from|to|[\d.]+%)/.test(selector.trim())) continue;
+        assert.match(selector, new RegExp(`\\.${id}\\b|\\.look-`), `${id}/${file}: ${selector.trim()}`);
+      }
     }
   }
 });

@@ -64,9 +64,9 @@ export function readTheme(dir = EXAMPLE): { manifest: string, html: string, css:
 }
 
 const folders = new Map<string, string>();
-/** A built-in theme's folder as a package anyone could pack: its own; a look on Arcadia's window put together in a new one. */
+/** A built-in theme's folder as a package anyone could pack: put together as it's built, in a new one. */
 export function themeFolder(id: string) {
-  if (!Object.hasOwn(ARCADIA_LOOKS, id)) return themeDir(id);
+  if (!PACKAGE_THEMES.includes(id)) return themeDir(id);
   let dir = folders.get(id);
   if (!dir) {
     dir = mkdtempSync(join(tmpdir(), `margin-${id}-`));
