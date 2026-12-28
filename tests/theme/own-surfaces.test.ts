@@ -40,8 +40,9 @@ for (const [engineName, engine] of ENGINES) {
             if (!store) await closeOwn(page);
           }
         }
+        const picker = await page.locator('m-picker').count() > 0; // (Edit Theme Color drawn by the theme: its buttons are picker-part.test.ts's)
         await page.close();
-        return { controls, wrong, errors };
+        return { controls, wrong, errors, picker };
       };
       const model = await every('arcadia');
       for (const view of VIEWS) if (view !== 'tooltip') assert.ok(model.controls.get(view)!.size > 1, `${view} has its controls`);
@@ -53,7 +54,7 @@ for (const [engineName, engine] of ENGINES) {
           await t.test(theme, async () => {
             const it = theme === 'arcadia' ? model : await every(theme);
             // (In Luna the theme's page is another theme's, with its own options.)
-            for (const [view, all] of model.controls) if (theme !== 'luna' || view !== 'store-theme') assert.deepEqual([...all].filter((c) => !it.controls.get(view)!.has(c)), [], `${view} has every control`);
+            for (const [view, all] of model.controls) if ((theme !== 'luna' || view !== 'store-theme') && (view !== 'picker' || !it.picker)) assert.deepEqual([...all].filter((c) => !it.controls.get(view)!.has(c)), [], `${view} has every control`);
             assert.deepEqual(it.wrong, []);
             assert.deepEqual(it.errors, []);
           });
