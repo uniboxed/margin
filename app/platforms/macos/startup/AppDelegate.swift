@@ -111,12 +111,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let background = CommandLine.arguments.contains("--background") || atLogin
         // (The build before this one quit for it with its window open: opened as it was, not in the background.)
         let reopen = !atLogin && ReopenNote.take()
-        if reopen, !optionHeld {
+        // (It ended without its quit, what it had open running on: its window is the one way to them, and it's back by itself.)
+        let ended = others.isEmpty && shell.lastLeftSomething
+        if reopen || ended, !optionHeld {
             watching = false // (no waiting for a browser: the person's window is open)
-            StartTrace.mark("reopened after an update: its window asked for")
+            StartTrace.mark("reopened: its window asked for")
             _ = Self.startedForLink() // (its note read and removed: this start is the person's)
             showMarginWindow()
-            Diagnostics.note("Margin.app started again after an update with its window open before: Margin's own window opened")
+            Diagnostics.note("Margin.app started again \(ended ? "after it ended without its quit, what it had open still there" : "after an update with its window open before"): Margin's own window opened")
         } else if background || Self.startedForLink() {
             startedInBackground = true
             NSApp.setActivationPolicy(.accessory)

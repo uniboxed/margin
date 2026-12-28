@@ -158,6 +158,7 @@ final class LateHostEngine: HostedEngine {
     func appRuns(bundleId: String) -> Bool? { resolve()?.appRuns(bundleId: bundleId) }
     func canCloseRestoredSafari(pid: pid_t) async -> Bool { await resolve()?.canCloseRestoredSafari(pid: pid) ?? false }
     var quitting: Bool { resolve()?.quitting ?? false }
+    func ranOn(_ pid: pid_t) -> Bool { resolve()?.ranOn(pid) ?? false }
     func dragging(_ on: Bool) -> Bool { resolve()?.dragging(on) ?? false }
     func follow(_ placement: HostPlacement) { resolve()?.follow(placement) }
     var shownFillsPage: Bool { resolve()?.shownFillsPage ?? false }
@@ -226,6 +227,11 @@ extension Shell {
             for c in self?.marginWindows?.controllers ?? [] { c.refreshWindowControls() }
         }
         host.onBare = { [weak self] on in self?.marginWindows?.setSafariBare(on) }
+        host.openItems = { [weak session] id in session?.open.filter { $0.value.host == id }.map(\.key) ?? [] }
+        host.cameBack = { [weak session] in session?.cameBack($0) }
+        // (Taken back before Margin's window was there: said now.)
+        if let run = host.safari { host.onBare?(run.pinned) }
+        if !host.back.isEmpty { session.cameBack(host.back) }
         let before = host.onEvent
         // (A notification of a hosted app's: the shell's read now, then fast for a while: the hosting core's schedule.)
         host.onWake = { [weak self] in self?.soon() }

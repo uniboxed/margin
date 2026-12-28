@@ -1,5 +1,5 @@
 // The host in the shell (HostEngine.swift): made at launch, from what the private calls' checks passed. A crashed run's
-// marker (hosted.json) is seen to at launch: its apps quit, or taken for Margin's again (`recover`).
+// marker (hosted.json) is seen to at launch: its apps and pages taken back as Margin's (`recover`).
 //
 // `join`: what the engine and Margin's windows tell each other (what's shown and where, what's on its way in, the Desktop,
 // Stage Manager, presses, the covers over an app's buttons). ShellHosted.swift makes the windows and the session.
@@ -11,6 +11,14 @@ extension Shell {
     var hostMarkerURL: URL {
         let root = options.harness || options.dataRoot != nil ? data.root : DataSets.appRoot.deletingLastPathComponent()
         return root.appendingPathComponent(HostMarker.fileName)
+    }
+
+    // The last Margin ended without its quit, and an app it had open runs still (HostEngine `recover` takes it back).
+    var lastLeftSomething: Bool {
+        guard HostDestination.hostsAppsHere, let left = HostMarker.read(hostMarkerURL), !processLives(left.pid) else { return false }
+        return left.leftSomething { pid in
+            NSRunningApplication(processIdentifier: pid).flatMap { a in a.isTerminated ? nil : a.bundleIdentifier.map { HostApp(pid: pid, bundleId: $0, launchedAt: launchDate(a)?.timeIntervalSince1970) } }
+        }
     }
 
     func startHost(resolver: PrivateResolver, sky: SkyLight, spaces: SkyLightSpaces) {
@@ -217,6 +225,7 @@ extension Shell {
             MainActor.assumeIsolated {
                 guard !over else { return }
                 Diagnostics.warn("host: quit: not over within \(Int(Self.hostQuitAtMost)) s (\(host.underWayLine ?? "no operation under way")): Margin quits anyway, what's left in the marker for the next launch")
+                host.saveMarker(quitAsked: true, cutShort: true)
                 finish()
             }
         }

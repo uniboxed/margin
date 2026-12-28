@@ -90,6 +90,8 @@ protocol HostedEngine: AnyObject {
     // freeze, when the window would come into full screen in Margin's Space (HostEngine `pressAway`). Returns the press's.
     func pressAway(bundleId: String, _ press: () -> Bool) async -> Bool
     func appRuns(bundleId: String) -> Bool?
+    // Whether that process ran on from a Margin that ended without its quit (HostEngine `recover`).
+    func ranOn(_ pid: pid_t) -> Bool
     // Recheck the actual launch and its dialogs before each destructive restore cleanup.
     func canCloseRestoredSafari(pid: pid_t) async -> Bool
     // Margin quits (HostEngine `quitAll`): nothing is woken, started or pressed any more.
@@ -255,6 +257,7 @@ extension HostedEngine {
     func pressAway(bundleId: String, _ press: () -> Bool) async -> Bool { press() }
     func appRuns(bundleId: String) -> Bool? { nil }
     var quitting: Bool { false }
+    func ranOn(_ pid: pid_t) -> Bool { false }
     func dragging(_ on: Bool) -> Bool { false }
     func follow(_ placement: HostPlacement) {}
     var shownFillsPage: Bool { false }
@@ -1543,6 +1546,13 @@ final class HostedSession {
         var input: JSONObject = ["type": "linked", "profile": profile]
         if let browser { input["browser"] = browser }
         drive(core.input(input))
+    }
+    /// The pages' windows a Margin that ended without its quit left, taken back by the engine: whose each is, as the copies
+    /// number them, and the items open in it (margin-core session/came_back.rs).
+    func cameBack(_ pages: [HostMarker.Page]) {
+        drive(core.input(["type": "cameBack", "pages": pages.compactMap { p in
+            p.target.map { ["host": $0.id.raw, "profile": p.profile ?? NSNull(), "item": p.item ?? NSNull(), "role": p.role, "windowId": p.copy, "items": p.items] }
+        }]))
     }
     /// Margin's own settings changed (one kept from its Settings): the core tells the linked copies their page features
     /// again (margin-core session/page_settings.rs).

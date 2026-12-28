@@ -100,8 +100,7 @@ final class SafariWaker {
             wokenLinkedAt[p] = nil
             Task { [weak self] in await self?.closeWoken(p, why: " (left open: closed later)") }
         }
-        guard options.closesRestoredSafariWindows else { return }
-        guard let pid = startedRun() else { return }
+        guard let pid = startedRun(), closesRestored(pid) else { return }
         // (Each profile's first link of the run noted at the first look that finds it, a window asked of it or not.)
         for p in links.safariProfiles() { _ = firstLink(p) }
         for p in links.safariProfiles() where !session.requesting.contains(p) {
@@ -131,6 +130,8 @@ final class SafariWaker {
 
     // The Safari Margin started (no Dock icon): its bundle, nil if none runs.
     private func startedSafari() -> String? { options.safariBundles.sorted().first { engine.launchedPid(bundleId: $0) != nil } }
+    // (Never in one that ran on from the last Margin: its windows are the pages it had open.)
+    private func closesRestored(_ pid: pid_t) -> Bool { options.closesRestoredSafariWindows && !engine.ranOn(pid) }
     // ...its pid, the run the sweep's notes are of (a new run: forgotten).
     private func startedRun() -> pid_t? {
         let pid = startedSafari().flatMap { engine.launchedPid(bundleId: $0) }
@@ -147,7 +148,7 @@ final class SafariWaker {
     // Margin's own and the ones opened to wake it: the ones Safari restored from its last session, to close (once per run;
     // nil: none). The rule is margin-core's (session/restored.rs).
     private func restoredToClose(_ p: String) -> [Int]? {
-        guard options.closesRestoredSafariWindows, startedRun() != nil, let epoch = links.linkEpoch(of: p) else { return nil }
+        guard let pid = startedRun(), closesRestored(pid), let epoch = links.linkEpoch(of: p) else { return nil }
         let first = firstLink(p)
         let ours = Set(session.safariWindows.values).union(session.made_).union(wokenByMenu[p] ?? []) // (every role's window: main's, a card's, a pane's)
         let answer = SessionRules.call(["rule": "restoredSweep", "epoch": epoch, "first": first ?? NSNull(), "swept": swept.contains(p),
@@ -165,7 +166,7 @@ final class SafariWaker {
     // screen, closed by the sweep just after the ask, was taken for Margin's (2026-12-05 17:17:49: "its window 149429
     // not listed by the window server (gone?)" at its place, the open failed, Safari quit). Each wait ends on its evidence.
     private func closeRestored(_ p: String) async {
-        guard options.closesRestoredSafariWindows, startedSafari() != nil, let pid = startedRun() else { return }
+        guard let pid = startedRun(), closesRestored(pid) else { return }
         let started = now()
         // (Its copy's first look since the link, which says the restored windows, comes a moment after the link.)
         _ = await session.wait(options.restoredWait) { self.links.restoredWindowIds(of: p) != nil }
@@ -329,7 +330,7 @@ final class SafariWaker {
         note("a Safari profile linked in \(secs(since: started)) s\(presses == 0 ? "" : " (\(presses) press\(presses == 1 ? "" : "es") of Safari's menu)")")
         if wokenByMenu[p] != nil {
             // (Which of its windows is the press's, for the sweep to leave alone: a restored one can be listed first.)
-            if options.closesRestoredSafariWindows {
+            if let pid = startedRun(), closesRestored(pid) {
                 _ = await session.wait(1.5) { !self.engine.wokenCopies(profile: p).isEmpty || self.closingRestored[p]?.isEmpty == false }
             }
             await closeRestored(p)

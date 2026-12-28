@@ -280,6 +280,8 @@ final class StubLaunchEngine: HostedEngine {
     var presses = 0
     var runs: Bool?
     var quitting = false
+    var ran = false // Safari ran on from the last Margin
+    func ranOn(_ pid: pid_t) -> Bool { ran }
     var countedQuitting = 0 // (the woken windows counted while Margin quits)
     func hideWoken(bundleId: String, profile: String) { presses += 1 }
     func wokenWindows(bundleId: String, profile: String) -> Int {
@@ -354,6 +356,8 @@ final class HostedRig {
         engine.safariCopyLink = { links.linkEpoch(of: $0) }
         engine.safariLinked = { await session.safariLinked($0, wakeIf: $1) }
         engine.pagesAhead = { await session.pagesAhead() }
+        engine.openItems = { id in session.open.filter { $0.value.host == id }.map(\.key) }
+        engine.cameBack = { session.cameBack($0) }
         engine.loading = { session.loading($0) }
         engine.hostedClosed = { session.hostedClosed($0) }
         engine.onKeysHeld = { session.keysHeld($0, bundle: $1, $2) }
@@ -456,7 +460,15 @@ func restoredSweepTests(_ library: Library) {
     s.sweepRestoredSafariWindows()
     hostRun { for _ in 0..<5 { await Task.yield() } }
     check("hosted sweep: Safari started again by Margin: its first link's restored windows swept", closes() == ["s-work:12"], "\(closes())")
+    // One that ran on from a Margin that ended without its quit: what's open in it are its pages, never swept.
     links.asked = []
+    (stub.safariPid, stub.ran) = (4444, true)
+    links.epochs["s-work"] = "e4"
+    links.restored["s-work"] = [13]
+    s.sweepRestoredSafariWindows()
+    hostRun { _ = await s.safariLinked("s-work"); for _ in 0..<5 { await Task.yield() } }
+    check("hosted sweep: a Safari that ran on from the last Margin: none of its windows closed", closes().isEmpty, "\(closes())")
+    stub.ran = false
     s.options.closesRestoredSafariWindows = false
     links.epochs["s-default"] = "e3"
     s.sweepRestoredSafariWindows()
@@ -1491,7 +1503,53 @@ func hostedTests() {
     hostedFrontTests()
     hostedResumeTests()
     hostedResumeBrowserTests()
+    hostedCameBackTests()
     hostedSupersedeTests()
+}
+
+// A Margin that ended without its quit, two Safari pages open in one window, a third in a card: the next one has them as they were.
+func hostedCameBackTests() {
+    let root = tempFolder("hosted-came-back"), marker = root.appendingPathComponent("hosted.json")
+    defer { try? FileManager.default.removeItem(at: root) }
+    let library = Library.open(dataRoot: root.appendingPathComponent("library"), background: false)
+    _ = library.perform("createSpace", ["windowId": 1, "name": "Home", "emoji": "🏠"])
+    func launch(_ w: FakeHostWorld = FakeHostWorld(), links: FakeHostedLinks = FakeHostedLinks()) -> HostedRig {
+        links.profiles = ["s-default"]
+        let r = HostedRig(library, w, links: links, marker: marker)
+        r.session.options.preparesBrowser = false
+        return r
+    }
+    let r = launch(), id = HostTarget.safariWindow("s-default").id
+    func add(_ url: String) -> String {
+        let added = library.perform("addItem", ["windowId": 1, "url": url, "front": true, "target": ItemTarget.web(browser: "safari", profile: "s-default").json])
+        return (added.result as? JSONObject)?["tabId"] as? String ?? ""
+    }
+    let form = add("https://form.example/")
+    r.run { await r.session.show(form, url: nil, target: nil, windowId: 1) }
+    let sound = add("https://sound.example/")
+    r.run { await r.session.show(sound, url: nil, target: nil, windowId: 1) }
+    r.run { r.engine.poll() }
+    let safari = r.w.pid(FakeHostWorld.safari), number = r.engine.window(of: id), copy = r.session.safariWindows["s-default"]
+    let record = HostMarker.read(marker)?.pages ?? []
+    check("came back: its pages' window on record, with the items open in it, no address", record.count == 1 && record.first?.items == [form, sound].sorted() && record.first?.copy == copy
+          && !((try? String(contentsOf: marker, encoding: .utf8)) ?? "").contains("example"), "\(record)")
+    let next = launch(r.w, links: r.links), asked = r.links.asked.count
+    r.links.restored["s-default"] = copy.map { [$0] } ?? [] // (as its copy lists it at its first link with this Margin)
+    next.run { await next.engine.recover() }
+    next.session.sweepRestoredSafariWindows()
+    next.run { await next.w.sleep(1) }
+    check("came back: Safari neither quit nor swept: its window Margin's, both pages open", next.w.processRuns(pid: safari) && number != nil && next.engine.window(of: id) == number
+          && next.session.safariWindows["s-default"] == copy && Set(next.session.open.keys) == [form, sound] && next.w.bounds(window: number ?? 0) != nil, "\(next.session.open) \(next.w.acts.suffix(4))")
+    next.run { await next.session.show(form, url: nil, target: nil, windowId: 1) }
+    func since(_ n: Int) -> [String] { r.links.asked.dropFirst(n).map { "\($0.type) \(($0.payload["itemId"] as? String).map { $0 == form ? "form" : "sound" } ?? "")" } }
+    check("came back: a page picked is shown in the window it's in: no window asked for, none closed", next.engine.shown == id && next.session.shown[1] == form && next.w.pid(FakeHostWorld.safari) == safari
+          && since(asked).contains("hostShow form") && !since(asked).contains { $0.hasPrefix("newWindow") || $0.hasPrefix("closeWindow") }, "\(since(asked)) \(next.session.done.suffix(5))")
+    let mark = r.links.asked.count
+    next.run { _ = library.perform("closeTab", ["windowId": 1, "tabId": sound]) }
+    check("came back: ...the other one's row closed: its tab closed too", since(mark).contains("hostClose sound"), "\(since(mark))")
+    next.run { await next.engine.quitAll() }
+    check("came back: ...Margin quits: Safari with it, nothing left on record", !next.w.processRuns(pid: safari) && !FileManager.default.fileExists(atPath: marker.path))
+    r.session.takeLibraryRequests()
 }
 
 // ...a page of a browser with a window per item (Chrome, Edge, Brave, Firefox) shown last, each in the space's own browser:
@@ -1508,8 +1566,7 @@ func hostedResumeBrowserTests() {
         let page = library.items().first { $0.value["url"] as? String == "https://last.example/" }?.id ?? "", its = "\(b.id)-default"
         let shown = HostTarget.browserWindow(b.id, its, page).id
         // (Its copy links 0.4 s after its process is there, and its link goes with it.)
-        func launch(_ w: FakeHostWorld = FakeHostWorld(), linksIn seconds: Double? = 0.4) -> HostedRig {
-            let links = FakeHostedLinks()
+        func launch(_ w: FakeHostWorld = FakeHostWorld(), links: FakeHostedLinks = FakeHostedLinks(), linksIn seconds: Double? = 0.4) -> HostedRig {
             w.installed.insert(b.bundle)
             if !b.startsWithWindow { w.windowless.insert(b.bundle) }
             w.onLaunch = { pid in if w.apps[pid]?.bundle == b.bundle, let seconds { w.after(seconds) { links.chromium[b.id] = [its] } } }
@@ -1533,17 +1590,27 @@ func hostedResumeBrowserTests() {
             check("resume, \(b.name): its page last: the loader with its title as the window is made, its browser started once, the page shown, no launcher in between",
                   atOnce && starts(r) == 1 && r.engine.shown == shown && r.session.shown[1] == page && r.window.showing == nil && r.window.hostings == [true] && r.session.resuming == nil && r.window.pushed.allSatisfy { !$0.contains("hostNote") },
                   "at once \(atOnce) \(starts(r)) \(String(describing: r.engine.shown)) \(r.window.hostings) \(r.session.done.suffix(5))")
-            // That Margin ends without its quit, its browser left running: the next one's start waits it out, and it's never taken
-            // for the person's.
-            let left = r.w.pid(b.bundle)
-            let next = launch(r.w)
+            // That Margin ends without its quit, its browser left running: the next one shows the page in the window it's in.
+            r.run { r.engine.poll() } // (its regular look: what's open is on record)
+            let left = r.w.pid(b.bundle), number = r.engine.window(of: shown), asked = r.links.asked.count
+            let next = launch(r.w, links: r.links)
             next.run { await next.engine.recover() }
             next.session.resumeLast(next.window)
             settles(next)
-            check("resume, \(b.name): its browser left by a Margin that ended: that one quit, a new one started, the page shown, nothing said of one open outside",
-                  !next.w.processRuns(pid: left) && starts(next) == 2 && next.engine.shown == shown && next.window.outside == nil && says(next, "browser-outside") == 0,
-                  "\(next.w.acts.suffix(6)) \(next.session.done.suffix(5))")
-            next.run { await next.engine.quitAll() }
+            check("resume, \(b.name): its browser left by a Margin that ended: taken back, the page shown in the window it was in, never loaded again",
+                  next.w.pid(b.bundle) == left && starts(next) == 1 && next.engine.shown == shown && number != nil && next.engine.window(of: shown) == number
+                  && !r.links.asked.dropFirst(asked).contains { $0.type == "newWindow" } && next.window.outside == nil && says(next, "browser-outside") == 0,
+                  "\(r.links.asked.dropFirst(asked).map(\.type)) \(next.w.acts.suffix(6)) \(next.session.done.suffix(5))")
+            // That one ends too, seconds after: what it took back may be what ends it. A new browser.
+            next.run { next.engine.poll() }
+            let third = launch(r.w)
+            third.run { await third.engine.recover() }
+            third.session.resumeLast(third.window)
+            settles(third)
+            check("resume, \(b.name): ...and again right after: its browser quit, a new one started, the page shown, nothing said of one open outside",
+                  !third.w.processRuns(pid: left) && starts(third) == 2 && third.engine.shown == shown && third.window.outside == nil && says(third, "browser-outside") == 0,
+                  "\(third.w.acts.suffix(6)) \(third.session.done.suffix(5))")
+            third.run { await third.engine.quitAll() }
         }
         do {
             let r = launch(linksIn: nil)

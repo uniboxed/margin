@@ -58,7 +58,7 @@ extension HostEngine {
         while !sys.running(bundleId: bundle).isEmpty, runningSafari == nil, sys.now() - t0 < 3 { await sys.sleep(options.every) }
         if let app = runningSafari {
             guard launched[app.pid]?.identifies(app) == true else { return .failed(.outside, "\(bundle) is already open outside Margin. Its windows were left in place.") }
-            return .on(take(app, pinned: SafariBare.pinnedIdentifiers(arguments: sys.processArguments(pid: app.pid) ?? []).isEmpty == false))
+            return .on(take(app, pinned: isPinned(app)))
         }
         await letsGo(id, bundle)
         guard !quitting else { return .failed(given.step, given.why) }
@@ -97,6 +97,35 @@ extension HostEngine {
         onBare?(pinned)
         return run
     }
+    // The windows a Margin that ended without its quit had its pages in, its browsers running on: Margin's as they were, each
+    // shown again at its item's next pick, its page as it was left. The session is told which is whose (`cameBack`). A
+    // preview's, whose card is gone, closes.
+    func takesBack(_ pages: [HostMarker.Page]) {
+        guard sys.trusted else { return }
+        for p in pages {
+            guard let app = launched[p.pid], let target = p.target, let at = target.copyWindow, hosts[target.id] == nil,
+                  sys.serverWindows(pid: p.pid)?.contains(where: { $0.number == p.number }) == true else { continue }
+            if at.role == .card { leaving.append(Leaving(profile: at.profile, copy: p.copy, pid: p.pid, window: p.number)); continue }
+            let first = !hosts.values.contains { $0.pid == p.pid }, ax: HostAX
+            if case .safariWindow = target {
+                guard app.bundleId == options.safariBundle else { continue }
+                ax = (safari ?? take(app, pinned: isPinned(app))).ax
+            } else { ax = hosts.values.first { $0.pid == p.pid }?.ax ?? sys.accessibility() }
+            let h = Host(id: target.id, target: target, app: app, byMargin: true, ax: ax, window: HostWindow(number: p.number, fullScreen: false), at: sys.now())
+            (h.copy, h.top, h.bare) = (p.copy, p.top, target.itemPage != nil || safari?.pinned != true)
+            hosts[h.id] = h
+            back.append(p)
+            if first, !h.isSafari { hasWindow?(p.pid); watch(p.pid) }
+            note("\(h.id): its window \(p.number) taken back")
+        }
+        guard !back.isEmpty else { return }
+        stays?()
+        restack?()
+        cameBack?(back)
+    }
+    // Whether it's a browser that ran on from the last Margin: what's open in it wasn't opened again by itself.
+    func ranOn(_ pid: pid_t) -> Bool { leftOver.contains(pid) }
+    private func isPinned(_ app: HostApp) -> Bool { !SafariBare.pinnedIdentifiers(arguments: sys.processArguments(pid: app.pid) ?? []).isEmpty }
     // It quit by itself.
     func safariQuit() {
         guard let run = safari else { return }
