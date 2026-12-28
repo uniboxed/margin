@@ -1,0 +1,94 @@
+/* KRunner: from the window's top edge, 640 wide at most and never over the window's buttons; square above, 5 px below. */
+.plasma .palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 5; }
+.plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .palette-layer { --layer-left: var(--width); }
+.plasma[data-sidebar="peek"] .palette-layer { --layer-left: calc(var(--float-inset) + var(--width)); }
+.plasma[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
+.plasma .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: transparent; }
+.arcadia.plasma .palette {
+  --rows: 9; --cat: 136px;
+  position: absolute; top: 0; left: calc(50% - var(--layer-left) / 2); translate: -50% 0; display: flex; flex-direction: column; box-sizing: border-box;
+  width: min(640px, calc(100% + var(--layer-left) - 168px)); max-height: min(calc(48px + var(--rows) * var(--k-res, 34px) + 5px), calc(100% - 16px));
+  border-radius: 0 0 5px 5px; background: var(--pop); color: var(--k-fg); box-shadow: 0 0 0 1px var(--ring), 0 8px 24px rgb(0 0 0 / 32%);
+  font: 13px/18px var(--k-font); direction: ltr; overflow: hidden; -webkit-font-smoothing: antialiased;
+}
+.plasma[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
+.plasma:is([data-sidebar="hidden"]) .palette { width: min(640px, calc(100% - 48px)); }
+@media (prefers-reduced-motion: no-preference) {
+  .plasma .palette { animation: plasma-drop 160ms cubic-bezier(0, 0, .2, 1); }
+  @keyframes plasma-drop { from { transform: translateY(-64px); } }
+}
+@media (prefers-reduced-motion: reduce) { .plasma .palette { animation: plasma-fade 100ms linear; } }
+@keyframes plasma-fade { from { opacity: 0; } }
+
+.plasma .palette .search { flex: none; display: flex; align-items: center; gap: 6px; height: 47px; padding: 0 6px; }
+.plasma .palette .find-field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 3px 0 8px; border-radius: 5px; background: var(--view); box-shadow: inset 0 0 0 1px var(--accent); }
+.plasma .palette .ask { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 5px; outline: none; }
+.arcadia.plasma .palette .ask svg { width: 22px; height: 22px; fill: none; stroke: currentColor; }
+.plasma .palette .ask:enabled:hover { background: var(--hov); box-shadow: inset 0 0 0 1px var(--accent); }
+.plasma .palette .ask:enabled:active { background: var(--prs); }
+.plasma .palette .ask:is(:disabled, .idle) { opacity: .5; pointer-events: none; }
+.arcadia.plasma .palette .search-icon.k-i { flex: none; width: 18px; height: 18px; }
+.plasma .palette .field-icon { flex: none; width: 18px; height: 18px; border-radius: 3px; object-fit: contain; }
+.plasma .palette .query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--k-fg); caret-color: currentColor; font: 13px/18px var(--k-font); }
+.plasma .palette .query::placeholder { color: var(--k-muted); }
+.plasma .palette .query::selection { background: var(--wash); color: var(--k-fg); }
+/* The site searched: its name in its own color. */
+.plasma .palette .site-pill { flex: none; height: 24px; padding: 0 8px; border-radius: 4px; background: var(--site); color: var(--site-ink, #fff); line-height: 24px; }
+.arcadia.plasma .palette .site-hint { flex: none; display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 4px 0 8px; border-radius: 4px; color: var(--k-muted); white-space: nowrap; }
+.arcadia.plasma .palette .site-hint:hover { background: var(--hov); color: var(--k-fg); }
+.arcadia.plasma .palette :is(.site-hint kbd, .cap) { box-sizing: border-box; min-width: 20px; padding: 0 5px; border-radius: 3px; background: var(--btn); box-shadow: inset 0 0 0 1px var(--edge); color: inherit; font: 11px/20px var(--k-font); text-align: center; }
+
+.plasma .palette .results { min-height: min(calc(100vh - 64px), calc(min(var(--rows), var(--m-results-floor, 0)) * var(--k-res, 34px))); padding: 0 4px 5px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; scroll-padding: 0 0 5px; }
+.plasma .palette:not(:has(.result)) .results { display: none; }
+.plasma .palette .result { position: relative; display: flex; align-items: center; gap: 8px; height: var(--k-res, 34px); box-sizing: border-box; padding: 0 7px 0 0; border-radius: 5px; }
+.plasma .palette .result[aria-selected="true"] { background: var(--wash); box-shadow: inset 0 0 0 1px var(--accent); }
+.plasma .palette .result:active { background: var(--prs); }
+.plasma .palette .result[aria-disabled="true"]:hover { background: none; }
+.plasma .palette .result.empty { justify-content: center; padding: 0; color: var(--k-muted); }
+.plasma .palette .result svg { pointer-events: none; }
+.plasma .palette .result.disabled > :not(.cat) { opacity: .45; }
+.plasma .palette .result-section { padding: 6px 7px 4px calc(var(--cat) + 8px); color: var(--k-muted); }
+
+/* A group's name: once, at the right of its column, with a thin line over it; none beside the chosen row. */
+.plasma .palette .cat { flex: none; width: var(--cat); overflow: hidden; color: var(--k-muted); text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.plasma .palette .cat i { display: none; font-style: normal; }
+.plasma .palette [data-kind="tab"] .c-tab, .plasma .palette [data-kind="pin"] .c-pin, .plasma .palette [data-kind="command"] .c-command, .plasma .palette [data-kind="app"] .c-app, .plasma .palette [data-kind="archive"] .c-archive, .plasma .palette [data-kind="history"] .c-history,
+.plasma .palette :is(.web, [data-kind="search"], [data-kind="suggestion"]) .c-web, .plasma .palette :is(.site, [data-kind="url"]) .c-site { display: inline; }
+.plasma .palette .result + .result::before { content: ""; position: absolute; left: 4px; right: 4px; top: 0; height: 1px; background: var(--k-line); opacity: .7; }
+.plasma .palette :is([data-kind="tab"] + [data-kind="tab"], [data-kind="pin"] + [data-kind="pin"], [data-kind="command"] + [data-kind="command"], [data-kind="app"] + [data-kind="app"], [data-kind="archive"] + [data-kind="archive"], [data-kind="history"] + [data-kind="history"], .web + .web, .site + .site):not([aria-selected="true"]) .cat { visibility: hidden; }
+.plasma .palette :is([data-kind="tab"] + [data-kind="tab"], [data-kind="pin"] + [data-kind="pin"], [data-kind="command"] + [data-kind="command"], [data-kind="app"] + [data-kind="app"], [data-kind="archive"] + [data-kind="archive"], [data-kind="history"] + [data-kind="history"], .web + .web, .site + .site)::before,
+.plasma .palette :is([aria-selected="true"], [aria-selected="true"] + .result)::before { display: none; }
+
+.plasma .palette .avatar { flex: none; width: 22px; height: 22px; }
+.arcadia.plasma .palette img.avatar { box-sizing: border-box; width: 22px; height: 22px; margin: 0; padding: 2px; border-radius: 4px; background: none; }
+.arcadia.plasma .palette img.avatar.app { padding: 0; }
+.arcadia.plasma .palette .avatar.letter { width: 18px; height: 18px; margin: 2px; border-radius: 3px; }
+.plasma .palette .avatar.emoji { display: grid; place-items: center; font-size: 15px; }
+.plasma .palette .search-glyph { display: grid; place-items: center; }
+.arcadia.plasma .palette .search-glyph svg.k-i { width: 20px; height: 20px; }
+.plasma .palette .title { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.plasma .palette .detail { flex: 0 100 auto; min-width: 0; overflow: hidden; color: var(--k-muted); white-space: nowrap; text-overflow: ellipsis; }
+.plasma .palette .spacer { flex: 1 0 0; }
+.plasma .palette .badge { flex: none; max-width: 40%; overflow: hidden; color: var(--k-muted); white-space: nowrap; text-overflow: ellipsis; }
+/* (What a press does, and where a tab is: on the chosen row alone. What the group's name says already: nowhere.) */
+.plasma .palette :is([data-kind="app"], [data-kind="history"], .web, .site, [data-kind="tab"]:not([aria-selected="true"])) .badge { display: none; }
+.plasma .palette [aria-selected="true"] :is(.cat, .badge, .detail, .keys) { color: var(--k-fg); }
+.plasma .palette .go-button { flex: none; display: none; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 5px; }
+.plasma .palette [aria-selected="true"] .go-button, .plasma .palette .result:hover .row-x { display: grid; }
+.plasma .palette .row-x:hover { background: var(--hov); box-shadow: inset 0 0 0 1px var(--accent); }
+.arcadia.plasma .palette .go-button svg.k-i { width: 16px; height: 16px; }
+/* Margin's commands. */
+.plasma .palette .cmd-icon { flex: none; display: grid; place-items: center; width: 22px; height: 22px; }
+.plasma .palette .cmd-icon img { width: 20px; height: 20px; }
+.plasma .palette .cmd-title { flex: 0 1 auto; display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.plasma .palette .cmd-words { flex: none; }
+.plasma .palette .cmd-chip { flex: 0 1 auto; display: flex; align-items: center; gap: 5px; min-width: 0; height: 22px; padding: 0 7px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--edge); }
+.plasma .palette .cmd-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.plasma .palette .cmd-chip-icon { flex: none; font-size: 12px; }
+.plasma .palette .cmd-chip-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--capsule, var(--k-muted)); }
+.arcadia.plasma .palette .cmd-chip-folder.k-i { flex: none; width: 18px; height: 18px; }
+.plasma .palette .keys { flex: none; display: flex; gap: 3px; color: var(--k-muted); }
+@media (prefers-color-scheme: dark) { .arcadia.plasma:not([m-appearance="light"]) .palette .cmd-icon img { filter: invert(1); } }
+.arcadia.plasma[m-appearance="dark"] .palette .cmd-icon img { filter: invert(1); }
+@media (max-width: 860px) { .arcadia.plasma .palette { --cat: 84px; } .plasma .palette .cat { font-size: 12px; } }
+@media (max-width: 560px) { .arcadia.plasma .palette { --cat: 0px; width: calc(100% + var(--layer-left) - 88px); } .plasma .palette .cat { display: none; } .plasma .palette .result { padding-left: 6px; } }

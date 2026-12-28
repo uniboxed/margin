@@ -1,0 +1,54 @@
+/* Past the last space: a cell coming out of the edge, its line on top filling, blue once letting go makes one. */
+.plasma .margin-sidebar .pull-new { display: none; position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
+.plasma .margin-sidebar:is([m-pull], [m-pull-leaving]) .pull-new { display: block; }
+.plasma .pull-glow { display: none; }
+.plasma .pull-button { position: absolute; top: 50%; right: -46px; width: 42px; height: 42px; margin-top: -21px; border-radius: 5px; background: var(--pop); box-shadow: 0 0 0 1px var(--ring), 0 4px 12px rgb(0 0 0 / 28%); color: var(--k-fg); transform: translateX(calc(-1 * min(56px, var(--m-pull, 0px) * 2.400))); }
+.plasma .pull-button::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; border-radius: 5px 5px 0 0; background: var(--accent); transform: scaleX(var(--m-pull-progress, 0)); transform-origin: 0 50%; }
+.plasma .pull-button svg { position: absolute; inset: 6px; width: 30px; height: 30px; }
+.plasma :is(.pull-dot, .pull-ring, .pull-plus-armed) { display: none; }
+.plasma .pull-plus { fill: none; stroke: currentColor; stroke-width: 1.500; }
+.plasma .margin-sidebar[m-pull-armed] .pull-button { background: var(--accent); color: var(--on-blue); }
+.plasma .margin-sidebar[m-pull-leaving] .pull-button { transform: translateX(10px); transition: transform 150ms ease-in; }
+.arcadia.plasma[data-side="right"] .pull-button { right: auto; left: -46px; transform: translateX(min(56px, var(--m-pull, 0px) * 2.400)); }
+.arcadia.plasma[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-button { transform: translateX(-10px); }
+
+/* The form. */
+.plasma .margin-sidebar .new-space { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 18px 8px 0; overflow: hidden auto; scrollbar-width: none; color: var(--k-fg); font-size: 13px; }
+.plasma .margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.plasma .margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: plasma-settle var(--m-swipe-settle, 0s) forwards; }
+.plasma .ns-art { flex: none; display: flex; justify-content: center; gap: 3px; }
+.plasma .ns-desk { width: 44px; height: 28px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--edge); background: var(--btn); }
+.plasma .ns-desk.on { background: color-mix(in srgb, var(--space-color) 45%, var(--btn)); box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 1px var(--accent); }
+.plasma .margin-sidebar .ns-title { margin: 14px 0 0; font-size: 17px; font-weight: 400; line-height: 24px; text-align: center; }
+.plasma .margin-sidebar .ns-text { margin: 4px 0 0; color: var(--k-muted); line-height: 18px; text-align: center; text-wrap: balance; }
+.plasma .margin-sidebar .ns-field { flex: none; display: flex; align-items: center; gap: 8px; }
+.plasma .margin-sidebar .ns-name { margin-top: 18px; }
+.plasma .ns-icon-box { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 32px; border-radius: 5px; background: var(--btn); box-shadow: inset 0 0 0 1px var(--edge); }
+.plasma .ns-icon-box:is(:hover, :focus-within) { box-shadow: inset 0 0 0 1px var(--accent); }
+.arcadia.plasma .margin-sidebar .ns-plus.k-i { width: 16px; height: 16px; pointer-events: none; }
+.plasma .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) .ns-plus { display: none; }
+.plasma .ns-emoji { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--k-fg); font-size: 15px; text-align: center; cursor: default; caret-color: transparent; }
+.plasma .ns-emoji::selection { background: transparent; }
+.plasma .ns-input { flex: 1; min-width: 0; box-sizing: border-box; height: 32px; padding: 0 8px; border: 0; border-radius: 5px; background: var(--view); box-shadow: inset 0 0 0 1px var(--edge); color: var(--k-fg); font: inherit; outline: none; }
+.plasma .ns-input:focus { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 1px var(--accent); }
+.plasma .ns-input::placeholder { color: var(--k-muted); }
+.plasma .margin-sidebar .ns-profile { container-type: inline-size; margin-top: 10px; }
+.arcadia.plasma .margin-sidebar .ns-row-icon.k-i { display: none; }
+.plasma .ns-label { flex: none; }
+.plasma .ns-label::after { content: ""; }
+.plasma .ns-chip { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 7px 0 10px; border-radius: 5px; background: var(--btn); box-shadow: inset 0 0 0 1px var(--edge), 0 1px 1px rgb(0 0 0 / 12%); text-align: left; outline: none; }
+.plasma .ns-chip:hover { box-shadow: inset 0 0 0 1px var(--accent), 0 1px 1px rgb(0 0 0 / 12%); }
+.plasma .ns-chip-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.plasma .margin-sidebar .ns-chip svg.k-i { flex: none; width: 16px; height: 16px; }
+.plasma .ns-info { display: none; }
+.plasma .margin-sidebar .ns-colors { flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-top: 12px; padding: 0 1px; }
+.plasma .ns-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; padding-bottom: 12px; }
+.plasma :is(.ns-create, .ns-cancel) { display: flex; align-items: center; justify-content: center; gap: 6px; height: 32px; border-radius: 5px; background: var(--btn); box-shadow: inset 0 0 0 1px var(--edge), 0 1px 1px rgb(0 0 0 / 12%); outline: none; }
+.arcadia.plasma .margin-sidebar .ns-actions svg { width: 18px; height: 18px; fill: none; stroke: currentColor; }
+.arcadia.plasma .margin-sidebar .ns-create { background: color-mix(in srgb, var(--accent) 20%, var(--btn)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, var(--edge)), 0 1px 1px rgb(0 0 0 / 12%); color: var(--k-fg); }
+.plasma .margin-sidebar .ns-create:not(.ready) { opacity: .5; }
+.arcadia.plasma .margin-sidebar :is(.ns-create.ready, .ns-cancel):hover { box-shadow: inset 0 0 0 1px var(--accent), 0 1px 1px rgb(0 0 0 / 12%); }
+.arcadia.plasma .margin-sidebar :is(.ns-create.ready, .ns-cancel):active { background: var(--prs); }
+.arcadia.plasma .margin-sidebar :is(.ns-create, .ns-cancel, .ns-chip):focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+@container (max-width: 170px) { .plasma .margin-sidebar .ns-profile .ns-label { display: none; } }
+@media (prefers-reduced-motion: reduce) { .plasma .pull-button { transition: none !important; } }
