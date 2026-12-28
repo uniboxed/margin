@@ -16,6 +16,7 @@ declare const T: Harness;
 const script = harnessScript();
 const TITLE = 'Field notes';
 const HOME = 'https://notes.example/field?day=1';
+const OTHER = 'https://harbor.example/boats';
 
 for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
   test(`the command bar at the address, its keys, and View History in ${name}`, { skip: absent(engine) }, async (t) => {
@@ -148,6 +149,36 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.equal(await field.inputValue(), 'https://notes.example/field');
         await page.keyboard.press('Escape');
         await closed();
+      });
+      await t.test('a preview card over an app: ⌘L and the copy key take the page of the card, never the app behind', async () => {
+        await page.evaluate((url) => {
+          const rt = (window as any).__rt as HarnessRt;
+          const tabs = Object.fromEntries(Object.entries(rt.mock.state.tabs as Record<string, any>).map(([id, tab]) => [id, tab.active ? { ...tab, title: 'Calculator', url: 'app://com.apple.calculator' } : tab]));
+          rt.mock.state = { ...rt.mock.state, tabs, apps: [{ bundleId: 'com.apple.calculator', name: 'Calculator' }] } as typeof rt.mock.state;
+          rt.host.setState(rt.mock.state);
+          rt.runtime.setUi({ peek: { url, title: 'Harbor', loading: false } });
+          (window as any).__copied = [];
+          const perform = rt.host.perform;
+          rt.host.perform = (name: string, arg: any) => { if (name === 'copyUrl') { (window as any).__copied.push(arg.url); return true; } return perform?.(name, arg); };
+        }, OTHER);
+        const shown = await page.evaluate(() => { const { localAddress, address } = (window as any).__rt.runtime.vm; return { localAddress, card: address.preview }; });
+        assert.match(shown.localAddress, /^app:/); // (the case itself: an app in front, a card over it)
+        assert.equal(shown.card, true);
+        await commandL();
+        assert.equal(await field.inputValue(), OTHER);
+        assert.equal(await selection(), OTHER);
+        assert.equal((await ui()).inPlace ?? null, null);
+        await page.keyboard.press('Escape');
+        await closed();
+        await page.evaluate(() => (window as any).__rt.runtime.dispatch('tab.copyUrl', undefined, 'behavior'));
+        assert.deepEqual(await page.evaluate(() => (window as any).__copied), [OTHER]);
+        await page.evaluate((url) => {
+          const rt = (window as any).__rt as HarnessRt;
+          rt.runtime.setUi({ peek: null });
+          const tabs = Object.fromEntries(Object.entries(rt.mock.state.tabs as Record<string, any>).map(([id, tab]) => [id, tab.active ? { ...tab, title: 'Field notes', url } : tab]));
+          rt.mock.state = { ...rt.mock.state, tabs };
+          rt.host.setState(rt.mock.state);
+        }, HOME);
       });
       await t.test('a press on the bar beside the field leaves the keys in it; Escape closes the bar', async () => {
         await page.evaluate(() => T.rtDispatch('palette.open'));

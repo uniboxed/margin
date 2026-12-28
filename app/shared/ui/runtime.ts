@@ -1857,8 +1857,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // True or false (ran, or not), a request's answer to come (tab.move), or a behavior's own.
   function dispatch(name: string, arg: any, origin: 'theme' | 'behavior' | 'menu' = 'theme', info: any = null): unknown {
     if (destroyed) return false;
-    // (A preview's card up: the address is its page's, and so is what goes with it.)
-    if (origin === 'theme' && vm?.address.preview && (arg == null || arg === '')) name = IN_CARD[name] ?? name;
+    // (A preview's card up: the address is its page's, and so is what goes with it, the key that copies it too.)
+    if ((origin === 'theme' || (origin === 'behavior' && name === 'tab.copyUrl')) && vm?.address.preview && (arg == null || arg === '')) name = IN_CARD[name] ?? name;
     // (One button for both: what it shows is what it does.)
     if (name === 'nav.reloadOrStop' && vm?.tab?.loading) name = 'nav.stop';
     if (origin === 'theme' && BEHAVIOR_ONLY.has(name)) return refuse(name, arg, `${name}: only Margin's behaviors and menus run it`);
@@ -2102,7 +2102,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       }
       case 'palette.open': {
         // (At an address, to edit it: Return goes there in its own tab. An app's or a Margin page's opens another tab.)
-        const at = arg?.address && !vm?.localAddress ? editedAddress(arg.tab) : null;
+        // (A preview card's page over an app or a page of Margin's: the address shown is the card's.)
+        const at = arg?.address && (vm?.address.preview || !vm?.localAddress) ? editedAddress(arg.tab) : null;
         const address = !arg?.newTab && arg?.query == null ? at?.query ?? vm?.localAddress : '';
         const query = typeof arg?.query === 'string' ? arg.query : address || '';
         setUi({

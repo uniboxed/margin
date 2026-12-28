@@ -14,6 +14,8 @@ Arc's ⌘L replaces the page (measured 2026-12-05), as every browser's does, and
 - Switch to Tab, pins, favorites, apps and commands do what they always do. A pinned tab or favorite may leave its page: Reset
   brings it back.
 - Another tab, as before: over an app, over a page of Margin's own, over a preview card (its page has no tab yet).
+- A preview card over an app or a page of Margin's: ⌘L and the key that copies the address take the card's page, as the sidebar
+  shows it (they took "app://calculator", the app behind it; found on the real screen).
 
 **Why a flag on the bar and not another bar:** rows, ranking and words are the same; only where a page's row opens differs
 (`extension/shared/search.ts opens`).
