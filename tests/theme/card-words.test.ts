@@ -62,6 +62,8 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit]] as const)
                 }).filter((r) => r && (r.ratio < 4.5 || r.ground < 250));
               }, [state, why] as const);
               assert.deepEqual(low, [], `${state}: too faint to read`);
+              // (What to do and why lie over the card, which says what: 8-Bit's paper covered it, 2026-12-28.)
+              assert.equal(await ev(() => { const over = document.querySelector('m-page-restore'); return over && getComputedStyle(over).backgroundColor; }) ?? 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', `${state}: the card's words not covered`);
             }
             await context.close();
           });

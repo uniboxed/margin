@@ -46,6 +46,9 @@ test('a surface in the page has its rules inside its own element, written either
   const css = pageCss(ownBlocks('@layer margin-panels{:host{top:0}.ui-window{left:0}.ui-heading:hover{top:1px}@keyframes in{to{top:0}}}@layer margin-site-panel{m-site-panel .x{top:2px}.y{top:3px}.dark :host{top:4px}}').blocks);
   assert.ok(css.includes('@keyframes in{to{top:0}}:is(m-site-panel,#margin-own){&{top:0}&{left:0}strong:hover{top:1px}}'), css);
   assert.ok(css.includes(':is(m-site-panel,#margin-own){& .x{top:2px}.y{top:3px}.dark &{top:4px}}'), css);
+  // (One of a surface's several, by its name: it alone; `:host`: each of them.)
+  const cards = pageCss(ownBlocks('@layer margin-page-cards{m-startup p{top:5px}m-pane-loader,m-page-slow .x{top:6px}:host p{top:7px}}').blocks);
+  assert.ok(cards.includes('{&:where(m-startup) p{top:5px}&:where(m-pane-loader),&:where(m-page-slow) .x{top:6px}& p{top:7px}}'), cards);
   assert.ok(pageCss({}, '.a{--own-paper:red}').includes('m-pane-loader') && pageCss({}, '.a{}') === '', 'the cards in a page’s place: from the tokens, for a theme that says them');
   // Matched as quickly as a plain rule beside hundreds of rows: each part's last word an element's name.
   for (const [name, own] of TABLE) if (own.where === 'page') for (const [part, places] of Object.entries(own.pieces ?? {})) for (const at of places) assert.match(at, /^(&|[a-z][a-z-]*(:where\(.+\))?)$/, `${name} ${part}`);
