@@ -133,6 +133,8 @@
   .arcadia, .arcadia[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-appearance] .margin-sidebar {
     --muted: light-dark(rgba(0, 0, 0, 0.74), rgba(255, 255, 255, 0.8));
     --faint: var(--muted);
+    --address-fg: var(--fg);
+    --icon-a: 0.9;
     --border: light-dark(rgba(0, 0, 0, 0.42), rgba(255, 255, 255, 0.45));
     --hover: light-dark(color-mix(in srgb, #fff 55%, var(--frame)), color-mix(in srgb, #fff 14%, var(--frame)));
     --active: light-dark(#fff, color-mix(in srgb, #fff 26%, var(--frame)));
@@ -511,7 +513,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar .line-icon { display: block; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .margin-sidebar .fill-icon { display: block; fill: currentColor; }
 .margin-sidebar :is(.keep-open, .bar-button, .icon, .new-tab-row .plus) { color: var(--ink); }
-.margin-sidebar :is(.keep-open, .bar-button, .icon, .new-tab-row .plus) :is(.line-icon, .fill-icon) { opacity: 0.6; }
+.margin-sidebar :is(.keep-open, .bar-button, .icon, .new-tab-row .plus) :is(.line-icon, .fill-icon) { opacity: var(--icon-a, 0.6); }
 
 /* The top: a slim row. The window's buttons, the sidebar toggle (Keep open / Auto-hide), and back, forward, reload by
    the page. Arc's (measured): 32 pt buttons 2 pt apart, 8 pt from the window's top (the page card's top level with
@@ -637,7 +639,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .arcadia[m-site-tools] .address-bar .address-tools { right: calc(var(--tools-width) + 5px); }
 .arcadia[m-site-tools] .address-bar .address-tool.site { display: none; }
 .margin-sidebar .address-tool { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 9px; color: var(--ink); }
-.margin-sidebar .address-tool :is(.line-icon, .fill-icon) { opacity: 0.6; }
+.margin-sidebar .address-tool :is(.line-icon, .fill-icon) { opacity: var(--icon-a, 0.6); }
 .margin-sidebar .addr-link { width: 14.698px; height: 14.716px; }
 .margin-sidebar .address-tool { position: relative; }
 .margin-sidebar .copy-check { position: absolute; left: 7px; top: 7px; width: 14px; height: 14px; }
@@ -861,7 +863,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar .row-sound { position: relative; flex: none; display: grid; place-items: center; width: 17.5px; height: 24px; padding: 0; color: var(--ink); }
 .margin-sidebar .row-sound::before { content: ""; position: absolute; inset: 0 -3.25px; border-radius: 6px; transition: background-color 100ms ease-out; }
 .margin-sidebar .row-sound:hover::before { background: var(--hover); }
-.margin-sidebar .audible-icon { width: 17.5px; height: 11.5px; stroke-width: 1.25; opacity: .6; }
+.margin-sidebar .audible-icon { width: 17.5px; height: 11.5px; stroke-width: 1.25; opacity: var(--icon-a, .6); }
 /* × on a row: shown on hover, at the right. Arc's (measured): 26 pt, 4.5 pt
    in from the fill's right, the title ending before it (an ellipsis there). */
 .margin-sidebar .icon {
