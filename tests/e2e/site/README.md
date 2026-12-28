@@ -40,7 +40,7 @@ site.url('dispatch.test', '/2026/11/the-quiet-city');
 | `murmur.test/home` | Social feed, infinite scroll | SVG | Title `(3) Murmur`; more posts from `/api/feed` near the end (5 pages); Notifications clears the count; `?live=<ms>` adds a post that often |
 | `metrics.test/` | Dashboard: KPIs, SVG and canvas charts, a live number | none linked, `/favicon.ico` | "Active now" changes every 2 s |
 | `post.test/inbox` | Mail: folders, list, reading pane, compose | data: URL, redrawn with the count | Title `Inbox (4) — Post`; clicking an unread `.m` lowers it; `#compose`, `#c-to`, `#c-subject`, `#c-body`: typing adds a `beforeunload` guard; `#c-send` and `#c-discard` clear it |
-| `noir.test/` | Dark portfolio, Archivo Black and Space Grotesk | SVG | Dark `theme-color`, `color-scheme: dark` |
+| `noir.test/` | Dark portfolio, Archivo Black and Archivo | SVG | Dark `theme-color`, `color-scheme: dark` |
 | `accounts.test/signin` | Sign-in form | SVG | `#email`, `#password`; POST `/signin`: `wrong` as the password gives the form again (200 from a POST); anything else 302 to `/welcome` |
 | `embed.test/` | A post of frames | none (a letter) | `#f-weather` (same site), `#f-map` (maps.test, text field `#find`), `#f-poll` (srcdoc), `#f-comments` (sandboxed, textarea `#comment`) |
 | `maps.test/` | Map site; also framed at `/embed` | a bad one: `/pin.png` is an HTML page | `#find` |

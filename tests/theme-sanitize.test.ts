@@ -34,11 +34,11 @@ test('Neubrutalism passes the sanitizer with nothing removed', () => {
 
 test('Neubrutalism bundles its fonts as woff2 with the OFL text, and the template names no font service', () => {
   const t = readTheme();
-  for (const f of ['fonts/archivo-black-latin.woff2', 'fonts/space-grotesk-latin.woff2']) {
+  for (const f of ['fonts/archivo-black-latin.woff2', 'fonts/archivo-latin.woff2']) {
     assert.ok(t.files[f], f);
     assert.equal(t.files[f].subarray(0, 4).toString('latin1'), 'wOF2', `${f} is woff2`);
   }
-  for (const f of ['fonts/OFL-ArchivoBlack.txt', 'fonts/OFL-SpaceGrotesk.txt']) assert.match(t.files[f].toString(), /SIL Open Font License, Version 1\.1/);
+  for (const f of ['fonts/OFL-ArchivoBlack.txt', 'fonts/OFL-Archivo.txt']) assert.match(t.files[f].toString(), /SIL Open Font License, Version 1\.1/);
   assert.doesNotMatch(t.html + t.css + t.manifest, /fonts\.googleapis|fonts\.gstatic|https?:\/\//);
 });
 

@@ -42,7 +42,7 @@ const ICON_SETS: Record<string, string> = {
 };
 const FONT_NAMES: Record<string, string> = {
   Inter: 'Inter', Selawik: 'Selawik', FamiljenGrotesk: 'Familjen Grotesk', IBMPlexSans: 'IBM Plex Sans', InstrumentSans: 'Instrument Sans',
-  Doto: 'Doto', Geist: 'Geist', GoogleSansFlex: 'Google Sans Flex', ArchivoBlack: 'Archivo Black', SpaceGrotesk: 'Space Grotesk',
+  Doto: 'Doto', Geist: 'Geist', GoogleSansFlex: 'Google Sans Flex', ArchivoBlack: 'Archivo Black', Archivo: 'Archivo',
   Figtree: 'Figtree', PressStart2P: 'Press Start 2P', PixelifySans: 'Pixelify Sans',
 };
 const listed = (licence: string, file: RegExp, names: Record<string, string>) => [...licence.matchAll(file)].map(([, name]) => names[name] ?? name);

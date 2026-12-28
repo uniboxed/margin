@@ -3,7 +3,7 @@
 export type PictureFacts = { hash: string, light: { paper: string, ink: string }, dark: { paper: string, ink: string } };
 export const BUILTIN_PICTURES: Readonly<Record<string, PictureFacts>> = Object.freeze({
   arcadia: { hash: '5a6ce51e47878274', light: { paper: '#cdd0ee', ink: '#11121f' }, dark: { paper: '#434663', ink: '#ffffff' } },
-  neubrutalism: { hash: '8102b6f7d5797702', light: { paper: '#f7dc90', ink: '#1d1b16' }, dark: { paper: '#16151a', ink: '#f2eee3' } },
+  neubrutalism: { hash: '2b25c79c6625b226', light: { paper: '#f7dc90', ink: '#1d1b16' }, dark: { paper: '#16151a', ink: '#f2eee3' } },
   pixel: { hash: 'a836d0bdbdcd5e18', light: { paper: '#f3eee2', ink: '#2b2340' }, dark: { paper: '#1d1b36', ink: '#eceaf7' } },
   'liquid-glass': { hash: 'fb986cef9daedeac', light: { paper: '#ecf3f8', ink: '#000000' }, dark: { paper: '#1f252d', ink: '#ffffff' } },
   material: { hash: '49211b514b7cae1f', light: { paper: '#e5e6e7', ink: '#202322' }, dark: { paper: '#242727', ink: '#dedcdf' } },

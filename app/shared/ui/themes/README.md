@@ -32,7 +32,7 @@ my-theme/
   "format": 2, "id": "my-theme", "name": "My theme", "version": "1.0.0", "author": "Me",
   "tagline": "Paper, ink and one red line", "description": "Rows like a ruled page, the one in front underlined in red.",
   "modes": ["fullscreen", "windowed", "inpage"],
-  "fonts": [{ "family": "Space Grotesk", "file": "fonts/space-grotesk.woff2", "weight": "300 700" }],
+  "fonts": [{ "family": "Archivo", "file": "fonts/archivo.woff2", "weight": "300 700" }],
   "images": ["images/grain.png"],
   "settings": { "sidebarWidth": { "type": "number", "default": 260, "min": 160, "max": 500, "step": 10, "label": "Sidebar width" } },
   "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 160, "sidebarMax": 500, "sidebarDefault": 260 },

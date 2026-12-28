@@ -92,7 +92,7 @@ const T = {
       ok: theme.ok,
       removed: theme.report.removed,
       errors: theme.report.errors,
-      fonts: ['Archivo Black', 'Space Grotesk'].map((f) => document.fonts.check(`16px "${f}"`)),
+      fonts: ['Archivo Black', 'Archivo'].map((f) => document.fonts.check(`16px "${f}"`)),
     };
   },
 
@@ -379,7 +379,7 @@ const withRuntime = Object.assign(T, {
   // Neubrutalism (or another built-in theme, with its font families) as a
   // built-in theme: its files read from the package handed over as the
   // extension reads them for Margin.app (readBuiltin), then loaded.
-  async loadBuiltin(pkg: PagePackage, id = 'neubrutalism', families = ['Archivo Black', 'Space Grotesk']) {
+  async loadBuiltin(pkg: PagePackage, id = 'neubrutalism', families = ['Archivo Black', 'Archivo']) {
     const p = unpack(pkg);
     const text: Record<string, string> = { 'theme.json': p.manifest, 'theme.html': p.html, 'theme.css': p.css };
     const read: string[] = [];

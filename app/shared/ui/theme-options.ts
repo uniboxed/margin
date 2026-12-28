@@ -205,7 +205,7 @@ function changes(id: string, c: Chosen): Map<string, Change[]> {
   if (c.font) {
     const font = FONTS[c.font];
     // The theme's own text: the face its root has. Its titles' and its labels' other faces, and code's, stay.
-    const text = /^\s*("Space Grotesk"|"Pixelify Sans"|-apple-system|system-ui)/;
+    const text = /^\s*("Archivo"|"Pixelify Sans"|-apple-system|system-ui)/;
     on(['font-family'], (v) => (text.test(v) ? font : v));
     on(['font'], (v) => v.replace(/^(.*?\d(?:px|em)(?:\/[\w.%]+)?\s+)(.+)$/, (all, head, face) => (text.test(face) ? head + font : all)));
     on(['--k-font', '--font'], () => font);

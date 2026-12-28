@@ -48,7 +48,7 @@ for (const [name, engine] of ENGINES) {
         const r = await page.evaluate((p) => T.loadNeo(p), pkg);
         assert.equal(r.ok, true);
         assert.deepEqual(r.removed, []);
-        assert.deepEqual(r.fonts, [true, true], 'Archivo Black and Space Grotesk are ready');
+        assert.deepEqual(r.fonts, [true, true], 'Archivo Black and Archivo are ready');
       });
 
       await t.test('renders the sidebar with 200 tabs, three spaces and the page slot', async () => {

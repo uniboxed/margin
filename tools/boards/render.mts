@@ -7,7 +7,7 @@
 //
 // Every request is refused. The boards ask Google Fonts for their fonts;
 // instead each family is loaded from the theme packages' bundled woff2
-// (FONTS below); a family not bundled yet falls back to the system's, and
+// (FONTS below); a family not bundled (Space Grotesk isn't any more) falls back to the system's, and
 // the run says so. Each state is applied on top of the one before.
 import { chromium } from 'playwright';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -29,7 +29,7 @@ if (!board || !out) {
 mkdirSync(out, { recursive: true });
 const faces = FONTS.map(([family, file, weight]) => {
   const path = new URL(file, root);
-  if (!existsSync(path)) { console.log(`not bundled yet: ${family} (system font used)`); return ''; }
+  if (!existsSync(path)) { console.log(`not bundled: ${family} (system font used)`); return ''; }
   return `@font-face{font-family:'${family}';font-weight:${weight};src:url(data:font/woff2;base64,${readFileSync(path).toString('base64')}) format('woff2')}`;
 }).join('');
 const shim = readFileSync(new URL('dc-shim.js', import.meta.url), 'utf8');

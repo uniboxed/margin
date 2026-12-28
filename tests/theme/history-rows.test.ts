@@ -22,7 +22,7 @@ const THEMES = themesInScope([
   ['arcadia', ARCADIA, []],
   ['liquid-glass', GLASS, []],
   ['material', MATERIAL, ['Google Sans Flex']],
-  ['neubrutalism', NEO, ['Archivo Black', 'Space Grotesk']],
+  ['neubrutalism', NEO, ['Archivo Black', 'Archivo']],
   ['pixel', PIXEL, ['Press Start 2P', 'Pixelify Sans']],
 ] as const);
 const script = harnessScript();
