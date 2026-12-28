@@ -16,7 +16,7 @@ m-quick-bar .carbon .quick-bar { padding: 0; }
 .arcadia .quick-field:active { background: #393939; }
 .arcadia .quick-profile { flex: none; display: inline-flex; align-items: center; gap: 8px; max-width: 30%; height: 24px; padding: 0 8px; border-radius: 12px; background: #393939; color: #e0e0e0; font: 400 12px/16px var(--k-font); }
 .arcadia .quick-host { min-width: 0; }
-.arcadia :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
 .arcadia .quick-copy { position: absolute; right: 16px; top: calc(50% - 8px); display: grid; place-items: center; width: 16px; height: 16px; color: #c6c6c6; }
 .arcadia .quick-copy > svg { position: absolute; }
 .arcadia.carbon .quick-copy .k-copied { opacity: 0; }

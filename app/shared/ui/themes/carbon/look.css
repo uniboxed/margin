@@ -43,7 +43,7 @@
   --k-muted: var(--c-text2);
   --k-hover: var(--c-hover);
   --k-press: var(--c-press);
-  --k-active: var(--c-sel);
+  --k-active: light-dark(#e0e0e0, #393939);
   --k-behind: var(--c-hover);
   --k-line: var(--c-rule);
   --k-field: light-dark(#ffffff, #393939);

@@ -3,7 +3,7 @@
   dialog { background: rgb(22 22 22 / 50%); }
   .ui-window { background: var(--c-bg); }
   .ui-bar { flex-wrap: wrap; gap: 0; padding: 0; border: 0; background: none; }
-  .ui-title { flex: 1; padding: 0 16px; font: 300 28px/36px var(--k-font); }
+  .ui-title { flex: 1; padding: 0 16px; font: 300 28px/1.36 var(--k-font); }
   .ui-bar > .ui-button { min-height: 48px; padding: 0 16px; background: none; color: var(--c-link); }
   .ui-bar > .ui-button:hover { background: var(--c-hover); }
   .ui-bar > .ui-button:active { background: var(--c-press); }
@@ -50,7 +50,7 @@
   dialog.docked { padding: 0; background: none; }
   .docked .ui-window { background: none; box-shadow: none; }
   .docked .ui-bar { align-items: center; padding: 20px 0 0; }
-  .docked .ui-title { padding: 0 16px; font: 300 28px/36px var(--k-font); }
+  .docked .ui-title { padding: 0 16px; font: 300 28px/1.36 var(--k-font); }
   .docked .ui-bar > .ui-button { font-size: 14px; }
   .docked .ui-field { flex: 1 0 100%; height: 48px; margin: 16px 0 0; padding: 0 16px; background: var(--c-layer); }
   .docked .ui-field:hover { background: var(--c-hover); }

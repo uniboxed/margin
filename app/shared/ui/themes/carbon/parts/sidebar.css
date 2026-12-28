@@ -41,8 +41,8 @@
 /* A space's name and its keys, under its tab: Carbon's tooltip. */
 .margin-sidebar .chip-tip { position: absolute; z-index: 6; top: 44px; left: 8px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 16px); height: 34px; padding: 0 16px; background: var(--c-inverse); color: var(--c-inverse-fg); font: 400 14px/18px var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
 .margin-sidebar .spaces:has(.chip[m-hover-hint]) { overflow: visible; }
-.margin-sidebar .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.margin-sidebar .tip-profile { min-width: 0; overflow: hidden; opacity: 0.86; text-overflow: ellipsis; }
+.margin-sidebar .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
+.margin-sidebar .tip-profile { min-width: 0; overflow: hidden; opacity: 0.86; text-overflow: ellipsis; line-height: 1.5; }
 .margin-sidebar .tip-keys { flex: none; display: flex; gap: 2px; font-family: var(--c-mono); font-size: 12px; }
 .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
 

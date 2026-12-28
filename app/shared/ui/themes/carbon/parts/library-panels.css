@@ -3,7 +3,7 @@
 @layer margin-library-panels {
   :host { gap: 0; padding: 0; font: 400 14px/18px var(--k-font); overflow: hidden; }
   .ui-bar { min-height: 0; padding: 24px 16px 20px; border: 0; background: none; }
-  .ui-title { flex: 1; overflow: hidden; font: 300 28px/36px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+  .ui-title { flex: 1; overflow: hidden; font: 300 28px/1.36 var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
   .ui-field { flex: none; width: auto; height: 48px; margin: 0; background: var(--c-layer); }
   form { gap: 1px; padding: 0 0 1px; }
   form .ui-field { flex: 1 1 100%; margin: 0; height: 40px; }

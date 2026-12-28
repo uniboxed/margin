@@ -1,7 +1,7 @@
 /* "Margin Work": the prefix in Plex's regular, the space's name in its semibold. */
 .margin-sidebar .space-title { position: relative; flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 4px; height: auto; padding: 0; border-radius: 0; background: none; color: #f4f4f4; font: 400 14px/18px var(--k-font); }
 .margin-sidebar .space-title .head-prefix { flex: none; color: #c6c6c6; }
-.margin-sidebar .space-title .title { min-width: 0; overflow: hidden; color: #f4f4f4; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.margin-sidebar .space-title .title { min-width: 0; overflow: hidden; color: #f4f4f4; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
 .margin-sidebar .space-title .title-more { flex: none; display: grid; place-items: center; align-self: stretch; width: 32px; height: auto; margin-left: 4px; padding: 0; border-radius: 0; background: none; color: #f4f4f4; opacity: 0; }
 .margin-sidebar .space-title .title-more svg.k-i { width: 16px; height: 16px; opacity: 1; }
 .margin-sidebar .head-name:hover .title-more, .margin-sidebar .space-title .title-more:is(:focus-visible, [aria-expanded="true"]) { opacity: 1; }

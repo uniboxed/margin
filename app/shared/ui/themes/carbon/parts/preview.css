@@ -19,7 +19,7 @@
 .arcadia .preview-btn.primary:hover, .arcadia .preview-btn.primary + .preview-more:hover { background: var(--c-fillh); }
 .arcadia .preview-btn.primary:active, .arcadia .preview-btn.primary + .preview-more:active { background: var(--c-fillp); }
 .arcadia .preview-btn.primary + .preview-more { width: 40px; background: var(--c-fill); box-shadow: inset 1px 0 0 rgb(255 255 255 / 40%); color: #ffffff; }
-.arcadia .preview-host { flex: 1 1 0; align-self: center; min-width: 0; padding: 0 16px; overflow: hidden; font-weight: 600; text-align: left; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia .preview-host { flex: 1 1 0; align-self: center; min-width: 0; padding: 0 16px; overflow: hidden; font-weight: 600; text-align: left; white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
 .arcadia .preview-field { flex: 1 1 0; box-sizing: border-box; min-width: 0; height: 48px; padding: 0 16px; border: 0; border-radius: 0; outline: none; background: #262626; color: #f4f4f4; font: 400 16px/22px var(--k-font); }
 .arcadia .preview-field::placeholder { color: #c6c6c6; opacity: 1; }
 .arcadia .preview-field:focus { box-shadow: inset 0 0 0 2px #ffffff; }
@@ -39,7 +39,7 @@
 .arcadia .quick-option.chosen::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--c-line); }
 .arcadia .quick-option img, .arcadia .quick-letter { flex: none; width: 16px; height: 16px; border-radius: 0; font: 600 10px/16px var(--k-font); text-align: center; }
 .arcadia .quick-letter { background: var(--c-press); }
-.arcadia :is(.quick-name, .quick-site) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia :is(.quick-name, .quick-site) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
 .arcadia .quick-name { flex: 1; }
 .arcadia .quick-site { flex: 0 1 32%; color: var(--c-text2); font: 400 12px/16px var(--c-mono); }
 .arcadia .quick-source { flex: none; display: flex; align-items: center; height: 24px; margin-left: auto; padding: 0 8px; border-radius: 12px; background: var(--c-tag); color: var(--c-tagfg); font: 400 12px/16px var(--k-font); }

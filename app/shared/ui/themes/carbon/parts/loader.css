@@ -1,13 +1,16 @@
 /* A ring of 88, ten thick in Carbon's own, a third of it lit and going round once in 690 ms, even. */
-.opening { display: grid; justify-items: center; gap: 24px; font-family: var(--k-font); }
+.opening { display: grid; justify-items: center; gap: 24px; box-sizing: border-box; width: 100%; padding: 0 24px; font-family: var(--k-font); }
 .opening-mark { position: relative; display: grid; place-items: center; width: 88px; height: 88px; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .opening-mark::before, .opening-mark::after { content: none; }
 .opening-ring { position: absolute; inset: 0; width: 88px; height: 88px; fill: none; stroke: var(--c-edge); stroke-width: 6; animation: carbon-ring 690ms linear infinite; }
 .opening-ring .arc { stroke: var(--c-line); stroke-dasharray: 30 100; }
 .opening-icon { position: relative; display: block; width: 32px; height: 32px; border-radius: 0; object-fit: contain; }
-.opening-label { max-width: min(480px, 100% - 48px); color: var(--load-fg, var(--c-text)); font: 400 20px/28px var(--k-font); text-align: center; text-wrap: balance; opacity: 1; }
+.opening-label { max-width: min(480px, 100%); color: var(--load-fg, var(--c-text)); font: 400 20px/28px var(--k-font); text-align: center; text-wrap: balance; opacity: 1; }
 .arcadia:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; }
 .arcadia:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-ring { display: none; }
+/* (Margin puts the button, and what there is to say, under the page's middle.) */
+.arcadia:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening { gap: 16px; padding-bottom: 32px; }
+.arcadia:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark { height: 32px; }
 /* Margin starting, a page put off, a split's pane: the same ring, drawn as a border. */
 .arcadia.carbon > m-startup { background: var(--c-bg); color: var(--c-text); font: 400 20px/28px var(--k-font); }
 .arcadia.carbon > m-startup > [m-startup-spin] { display: none; }

@@ -14,8 +14,8 @@
 .launcher .tile:hover { background: var(--c-hover); }
 .launcher .tile:active { background: var(--c-press); }
 .launcher .tile:focus-visible { box-shadow: inset 0 0 0 2px var(--c-focus); }
-.launcher .tile .title { grid-area: 1 / 1 / 2 / 3; min-width: 0; overflow: hidden; font: 600 14px/18px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
-.launcher .tile-site { grid-area: 2 / 1 / 3 / 3; min-width: 0; overflow: hidden; color: var(--c-text2); font: 400 12px/16px var(--c-mono); white-space: nowrap; text-overflow: ellipsis; }
+.launcher .tile .title { grid-area: 1 / 1 / 2 / 3; min-width: 0; overflow: hidden; font: 600 14px/18px var(--k-font); white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
+.launcher .tile-site { grid-area: 2 / 1 / 3 / 3; min-width: 0; overflow: hidden; color: var(--c-text2); font: 400 12px/16px var(--c-mono); white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
 .launcher .tile .avatar { grid-area: 3 / 1; align-self: end; width: 24px; height: 24px; margin: 0; padding: 0; border-radius: 0; background-color: transparent; box-shadow: none; object-fit: contain; }
 .launcher .tile .avatar.app { width: 28px; height: 28px; margin: -2px; }
 .launcher .tile .avatar.letter { display: grid; place-items: center; background: var(--letter, var(--c-fill)); color: #ffffff; font: 600 14px/24px var(--k-font); }
@@ -29,8 +29,8 @@
 .launcher .archive-row:active { background: var(--c-press); }
 .launcher .archive-row .avatar { width: 16px; height: 16px; border-radius: 0; font: 600 10px/16px var(--k-font); }
 .launcher .archive-row .avatar.app { width: 20px; height: 20px; margin: -2px; }
-.launcher .archive-row .title { min-width: 0; overflow: hidden; color: var(--c-text); white-space: nowrap; text-overflow: ellipsis; }
-.launcher .row-site { min-width: 0; overflow: hidden; font: 400 12px/16px var(--c-mono); white-space: nowrap; text-overflow: ellipsis; }
+.launcher .archive-row .title { min-width: 0; overflow: hidden; color: var(--c-text); white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
+.launcher .row-site { min-width: 0; overflow: hidden; font: 400 12px/16px var(--c-mono); white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
 .launcher .archive-row .when { overflow: hidden; color: inherit; font-size: 14px; font-variant-numeric: tabular-nums; opacity: 1; white-space: nowrap; }
 @container launcher (max-width: 560px) {
   .launcher :is(.row-site, .archive-head > :nth-child(2)) { display: none; }

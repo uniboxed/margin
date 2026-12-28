@@ -43,10 +43,10 @@
 .palette .avatar.emoji { display: grid; place-items: center; font: 14px/16px system-ui, sans-serif; }
 .palette .avatar.search-glyph { display: grid; place-items: center; background: none; color: var(--c-text2); }
 .arcadia.carbon .palette .search-glyph svg.k-i { width: 16px; height: 16px; opacity: 1; }
-.palette .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.palette .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
 .palette .result.command { padding-right: 16px; }
 .palette .where { display: flex; align-items: center; gap: 8px; }
-.palette .detail { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--c-text2); font: 400 12px/16px var(--c-mono); white-space: nowrap; text-overflow: ellipsis; }
+.palette .detail { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--c-text2); font: 400 12px/16px var(--c-mono); white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
 .palette .spacer { display: none; }
 .palette .badge { flex: none; display: flex; align-items: center; height: 24px; max-width: 100%; box-sizing: border-box; padding: 0 8px; border-radius: 12px; background: var(--c-tag); color: var(--c-tagfg); font: 400 12px/16px var(--k-font); white-space: nowrap; }
 .palette .go-button { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 24px; height: 24px; margin: 0; padding: 0; border-radius: 0; background: none; color: var(--c-text); opacity: 0; }
@@ -61,7 +61,7 @@
 .palette .cmd-title { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; }
 .palette .cmd-words { flex: none; }
 .palette .cmd-chip { flex: 0 1 auto; display: flex; align-items: center; gap: 6px; min-width: 0; height: 24px; padding: 0 8px; border-radius: 12px; background: var(--c-tag); color: var(--c-tagfg); font: 400 12px/16px var(--k-font); }
-.palette .cmd-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.palette .cmd-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
 .palette .cmd-chip-icon { flex: none; font: 12px/16px system-ui, sans-serif; }
 .palette .cmd-chip-dot { flex: none; width: 8px; height: 8px; background: var(--capsule, currentColor); }
 .arcadia.carbon .palette .cmd-chip-folder.k-i { flex: none; width: 14px; height: 14px; opacity: 1; }

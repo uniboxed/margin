@@ -17,7 +17,7 @@
 .arcadia .settings-category:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
 .arcadia .category-icon { flex: none; display: grid; place-items: center; width: 16px; height: 16px; background: none; }
 .arcadia .category-icon svg.k-i { width: 16px; height: 16px; opacity: 1; }
-.arcadia .category-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia .category-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
 .arcadia .settings-pane { container: pane / inline-size; box-sizing: border-box; min-width: 0; padding: 32px clamp(16px, 4vw, 48px) 64px; overflow-y: auto; overscroll-behavior: none; }
 .arcadia .settings-pane > * { max-width: 736px; margin-inline: 0; }
 .arcadia .pane-head { margin: 0 0 40px; text-align: left; }

@@ -17,7 +17,7 @@ m-folder-card[m-closing] .folder-card { animation: carbon-card-out 70ms var(--c-
 .arcadia .folder-tab .avatar { flex: none; width: 16px; height: 16px; border-radius: 0; font: 600 10px/16px var(--k-font); }
 .arcadia .folder-tab .avatar.app { width: 20px; height: 20px; margin: -2px; }
 .arcadia .folder-words { flex: 1; min-width: 0; }
-.arcadia .folder-words > * { display: block; overflow: hidden; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia .folder-words > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
 .arcadia .folder-words > small { color: var(--c-text2); font: 400 12px/16px var(--c-mono); }
 .arcadia .folder-none { margin: 0; padding: 16px 16px 48px; color: var(--c-text2); }
 @media (prefers-reduced-motion: reduce) { .arcadia .folder-card { animation: none !important; } }
