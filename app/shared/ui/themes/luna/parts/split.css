@@ -1,11 +1,14 @@
-/* A split: each page a window of its own with a blue rim on the one with the keys; the tan strips between them are
+/* A split: each page a window of its own, the one with the keys in a rim of the space's color, darker at its edge; the tan strips between them are
    splitters, a short ridge to pull at. */
-.arcadia.luna m-pane { border-radius: var(--card-radius); box-shadow: 0 0 0 1px var(--x-line); --m-pane-ground: var(--x-face); --folder-tint: var(--space-shown); }
+.arcadia.luna { --pane-shadow: 0 0 0 1px var(--x-line); }
+.arcadia.luna m-pane { border-radius: var(--card-radius); box-shadow: var(--pane-shadow); --m-pane-ground: var(--x-face); --folder-tint: var(--space-shown); }
 .arcadia.luna m-divider { background: var(--x-face); }
+/* (Between two panes' own toolbars too, which are above it.) */
+.arcadia.luna[m-page-toolbar]:not([m-background]) m-page:not([m-live-panes]) m-divider[m-axis="row"] { box-shadow: 0 calc(-1 * var(--m-bar-height)) 0 var(--x-face); }
 .arcadia.luna m-divider::after { content: ""; position: absolute; left: calc(50% - 2px); top: calc(50% - 17px); width: 4px; height: 34px; background: repeating-linear-gradient(light-dark(#8f8c7a, #93a6da) 0 1px, light-dark(#fff, #10162a) 1px 2px, transparent 2px 3px); }
 .arcadia.luna m-divider[m-axis="column"]::after { left: calc(50% - 17px); top: calc(50% - 2px); width: 34px; height: 4px; background: repeating-linear-gradient(90deg, light-dark(#8f8c7a, #93a6da) 0 1px, light-dark(#fff, #10162a) 1px 2px, transparent 2px 3px); }
 .arcadia.luna m-divider:is(:hover, :focus-visible) { background: light-dark(#fbe3b0, #55618c); }
 .arcadia.luna m-divider[m-dragging] { background: light-dark(#316ac5, #6f97ea); }
 .arcadia.luna m-divider[m-dragging]::after { background: none; }
-.arcadia.luna m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 2px light-dark(#0855dd, #6f97ea); pointer-events: none; }
+.arcadia.luna m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 1px light-dark(color-mix(in srgb, var(--folder-dark) 78%, #000), var(--folder-mid)), inset 0 0 0 2px light-dark(var(--folder-dark), var(--folder-mid)); pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) { .arcadia.luna m-divider { transition: background-color var(--x-fade) linear; } }
