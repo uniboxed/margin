@@ -190,6 +190,9 @@ export class Stage {
     return stage;
   }
   errors: string[] = [];
+  /** The part of the window the last picture kept (scripts/theme-audit.ts looks at it again), and what it found on a page of its own. */
+  kept: Box | null = null;
+  found: { what: string, path: string, words: string, note: string }[] = [];
   close() { return this.page.context().close(); }
 
   /** A page of its own, for what Margin.app draws in a panel or a window of its own: `width` by `height`, its picture. */
@@ -270,6 +273,7 @@ export class Stage {
         const top = on.getBoundingClientRect().top;
         const bar = [...document.querySelectorAll('m-page-toolbar')].map((b) => b.getBoundingClientRect()).find((r) => r.height > 0 && Math.abs(r.top - top) < 4);
         if (bar && on === area) el.style.top = `${bar.bottom - top}px`;
+        if (bar || on.hasAttribute('m-tools')) el.style.borderTopLeftRadius = el.style.borderTopRightRadius = '0';
         on.append(el);
       };
       if (runtime.vm.tab?.isApp || /^app:/.test(runtime.vm.tab?.url ?? '')) return put('', area);
@@ -353,6 +357,7 @@ export class Stage {
       clip = { x, y, width: Math.min(view.width, Math.ceil(box[2] + m)) - x, height: Math.min(view.height, Math.ceil(box[3] + m)) - y };
       if (clip.width < 8 || clip.height < 8) throw new Error(`${crop.around.join(', ')} is outside the window`);
     }
+    this.kept = clip ?? { x: 0, y: 0, width: view.width, height: view.height };
     const png = await this.page.screenshot({ animations: 'disabled', caret: 'initial', ...(clip ? { clip } : {}) });
     if (this.errors.length) throw new Error(this.errors.splice(0).join('; '));
     return png;

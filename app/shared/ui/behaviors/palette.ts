@@ -68,6 +68,7 @@ export function installPalette(rt: Rt) {
   // The selection moved to a row by ↑/↓ since the last thing typed: ⇧⌫ deletes a history row then (typing a capital
   // and correcting it with ⇧ still held never deletes one).
   let navigated = false;
+  let rowIds = 0; // (names for the rows, for the field to say which is chosen)
   let launcherShown = false;
   let drawn = false; // the runtime's first drawing is past
   const editable = (el: Element | null) => !!el && (el.localName === 'input' || el.localName === 'textarea' || el.localName === 'select' || (el as HTMLElement).isContentEditable);
@@ -294,6 +295,12 @@ export function installPalette(rt: Rt) {
             input.focus({ preventScroll: true });
             if (rt.ui.palette.selectAll && input.value) input.select?.();
           }
+        }
+        // The chosen row, said to a screen reader as it changes (the keys stay in the field).
+        const chosen = input && view.actionElements('palette.run').find((el) => view.actionOf(el)?.arg === vm.palette.selected);
+        const said = chosen ? (chosen.id ||= `margin-result-${++rowIds}`) : null;
+        if (input && input.getAttribute('aria-activedescendant') !== said) {
+          if (said) input.setAttribute('aria-activedescendant', said); else input.removeAttribute('aria-activedescendant');
         }
         if (reveal) {
           reveal = false;
