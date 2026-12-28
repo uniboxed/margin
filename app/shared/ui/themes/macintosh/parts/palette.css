@@ -1,0 +1,64 @@
+/* The Open box: 660 by 244 at any number of finds, in the double frame. */
+.macintosh .palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 5; }
+.macintosh .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; }
+.macintosh .palette { --shown: 6; container-type: inline-size; position: absolute; top: round(max(8px, 50% - 168px), 1px); left: calc(50% - var(--layer-left) / 2); transform: translateX(round(-50%, 1px)); width: round(down, min(660px, 100% + var(--layer-left) - 32px), 2px); height: calc(98px + var(--shown) * 24px + 2px); max-height: calc(100% - 16px); direction: ltr; display: flex; flex-direction: column; font: 400 16px/20px var(--k-font); user-select: none; }
+@media (max-height: 418px) { .macintosh .palette { --shown: 4; } }
+@media (max-height: 357px) { .macintosh .palette { --shown: 3; } }
+.macintosh .palette .search { flex: none; display: flex; align-items: center; gap: 13px; height: 24px; margin: 13px 19px 0; }
+.macintosh .palette .go-to { flex: none; width: 41px; font: 700 16px/24px var(--k-font); }
+.macintosh .palette .go-field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: 24px; padding: 0 5px; border: 1px solid var(--blk); background: var(--wht); }
+.macintosh .palette .query { flex: 1; min-width: 0; height: 22px; padding: 0; border: 0; outline: 0; background: none; color: var(--blk); caret-color: var(--blk); font: 700 16px/22px var(--k-font); }
+.macintosh .palette .query:placeholder-shown { font-weight: 400; }
+.macintosh .palette .query::placeholder { color: var(--blk); opacity: 1; font-weight: 400; }
+.macintosh .palette .query::selection { background: var(--mark-on); color: var(--wht); }
+.macintosh .palette .site-pill { flex: none; padding: 0 5px; background: var(--blk); color: var(--wht); font: 700 16px/18px var(--k-font); }
+.macintosh .palette .site-hint { flex: none; display: flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--blk); font: 300 12px/14px var(--k-font); white-space: nowrap; }
+.macintosh .palette kbd { box-sizing: border-box; min-width: 15px; padding: 0 3px; border: 1px solid currentColor; background: none; color: inherit; font: 300 12px/14px var(--k-font); text-align: center; }
+.macintosh .palette .site-hint:hover { text-decoration: underline; }
+.macintosh .palette .go-body { flex: 1; min-height: 0; display: flex; margin: 8px 19px 0; }
+.macintosh .palette .results { flex: 1; min-width: 0; box-sizing: border-box; border: 1px solid var(--blk); overflow: hidden scroll; overscroll-behavior: none; overflow-anchor: none; background: var(--wht); }
+.macintosh .palette .result { position: relative; display: flex; align-items: center; box-sizing: border-box; height: 24px; padding: 0 7px 0 8px; font: 700 16px/24px var(--k-font); white-space: nowrap; color: var(--blk); }
+.macintosh .palette .result-section { height: 18px; padding: 3px 8px 0; box-sizing: border-box; background: var(--dot-h) 0 100% / 100% 1px no-repeat; font: 300 12px/14px var(--k-font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.macintosh .palette .result[aria-selected="true"] { background: var(--blk); color: var(--wht); }
+.macintosh .palette .result[aria-disabled="true"] > :not(.cmd-icon) { opacity: 1; }
+.macintosh .palette .result[aria-disabled="true"] .cmd-words { background: repeating-conic-gradient(currentColor 0 25%, transparent 0 50%) 0 0 / 2px 2px text; -webkit-text-fill-color: transparent; }
+.macintosh .palette .result:hover:not([aria-selected="true"], .empty) { background: var(--dotted); }
+.macintosh .palette .result.empty { justify-content: center; font-weight: 400; }
+.macintosh .palette .result > .avatar { flex: none; width: 16px; height: 16px; margin: 0 7px 0 0; }
+.macintosh .palette .avatar.search-glyph { display: block; padding: 0; border: 0; background: none; clip-path: none; filter: none; mix-blend-mode: normal; color: inherit; }
+.arcadia.macintosh .palette .search-glyph svg.k-i { display: block; width: 16px; height: 16px; }
+.macintosh .palette .avatar.emoji { display: grid; place-items: center; padding: 0; border: 0; background: none; clip-path: none; filter: grayscale(1) contrast(9); mix-blend-mode: normal; font: 700 14px/16px var(--k-font); }
+.macintosh .palette .title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.macintosh .palette .detail { flex: 0 100 auto; min-width: 0; margin-left: 8px; overflow: hidden; font: 300 12px/24px var(--k-font); text-overflow: ellipsis; }
+.macintosh .palette .spacer { flex: 1 0 8px; }
+.macintosh .palette .badge { flex: none; font: 300 12px/24px var(--k-font); }
+.macintosh .palette .go-button { flex: none; display: none; place-items: center; width: 18px; height: 18px; margin: 0 -4px 0 4px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; }
+.macintosh .palette .result:is(:hover, [aria-selected="true"]) .go-button { display: grid; }
+.macintosh .palette .go-button:hover { background: var(--dotted); }
+.arcadia.macintosh .palette .go-button svg.k-i { width: 16px; height: 16px; }
+/* A command: its sign, its words, what it's about in a frame, its keys. */
+.macintosh .palette .cmd-icon { flex: none; display: grid; width: 16px; height: 16px; margin-right: 7px; mix-blend-mode: difference; }
+.macintosh .palette .cmd-icon img { width: 16px; height: 16px; filter: invert(1); }
+.macintosh .palette .cmd-title { flex: 0 1 auto; display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
+.macintosh .palette .cmd-words { flex: none; }
+.macintosh .palette .cmd-chip { flex: 0 1 auto; display: flex; align-items: center; gap: 4px; min-width: 0; height: 18px; padding: 0 5px; border: 1px solid currentColor; line-height: 16px; }
+.macintosh .palette .cmd-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.macintosh .palette .cmd-chip-icon { flex: none; font-size: 12px; filter: grayscale(1) contrast(9); }
+.macintosh .palette .cmd-chip-dot { flex: none; width: 5px; height: 5px; background: currentColor; }
+.arcadia.macintosh .palette .cmd-chip-folder.k-i { flex: none; width: 16px; height: 16px; }
+.macintosh .palette .keys { flex: none; display: flex; gap: 2px; }
+.macintosh .palette .cap { min-width: 0; padding: 0; border: 0; font: 700 16px/24px var(--k-font); }
+/* Right of the dotted line: the space it's in, what Return does, Cancel. */
+.macintosh .palette .go-side { flex: none; display: flex; flex-direction: column; align-items: center; width: 150px; margin-left: 15px; padding: 2px 0 0 15px; box-sizing: border-box; background: var(--dot-v) 0 0 / 1px 100% no-repeat; }
+.macintosh .palette .go-space { display: flex; justify-content: center; gap: 5px; max-width: 100%; height: 20px; margin-bottom: 14px; font: 700 16px/18px var(--k-font); white-space: nowrap; }
+.macintosh .palette .go-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.macintosh .palette .go-sign { flex: none; filter: grayscale(1) contrast(9); }
+.macintosh .palette .go-side .mb { width: 130px; padding: 0; }
+.macintosh .palette .go-cancel { order: 3; margin-top: 16px; }
+.macintosh .palette .go-do :is(.do-tab, .do-split), .macintosh .palette .go-do:is([data-badge="Switch to Tab"], [data-badge="Open in Split View"]) .do-open { display: none; }
+.macintosh .palette .go-do[data-badge="Switch to Tab"] .do-tab, .macintosh .palette .go-do[data-badge="Open in Split View"] .do-split { display: inline; }
+.macintosh .palette .go-hint { flex: none; margin: 0 19px; padding: 9px 0 12px; font: 400 16px/20px var(--k-font); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.macintosh[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
+.macintosh[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
+@container (max-width: 520px) { .macintosh .palette .go-side { display: none; } }
+@container (max-width: 380px) { .macintosh .palette .go-to { display: none; } }

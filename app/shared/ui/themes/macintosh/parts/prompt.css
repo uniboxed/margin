@@ -1,0 +1,13 @@
+/* A question: no veil, the double frame, its sign at 20, 12, its words from 78. */
+.macintosh .prompt-layer { position: absolute; inset: 0; z-index: 2147483631; display: grid; place-items: center; background: transparent; }
+.macintosh .prompt { position: relative; box-sizing: border-box; width: round(down, min(390px, 100vw - 32px), 2px); min-height: 116px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; padding: 14px 20px 16px 78px; overflow: auto; overscroll-behavior: none; outline: none; font: 400 16px/20px var(--k-font); overflow-wrap: anywhere; }
+.macintosh .prompt > svg { position: absolute; left: 22px; top: 16px; width: 32px; height: 32px; }
+.macintosh .prompt:has(.danger) > .sign-ask, .macintosh .prompt:not(:has(.danger)) > .sign-caution { display: none; }
+.macintosh .prompt-title { font: 700 16px/20px var(--k-font); }
+.macintosh .prompt-text { margin-top: 3px; }
+.macintosh .prompt-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px 14px; margin: auto 0 0; padding-top: 18px; }
+/* The one that acts stands last; the ring is on what Return presses. */
+.macintosh .prompt-actions .mb:is(.primary, .danger) { order: 2; }
+.macintosh .prompt-actions .mb:focus::after, .macintosh .prompt-actions:not(:has(.mb:focus)) .mb.primary:not(.danger)::after { content: ""; position: absolute; inset: -4px; background: var(--blk); clip-path: var(--ring); pointer-events: none; }
+.macintosh .prompt-actions:has(button:nth-child(3)) { flex-direction: column; align-items: stretch; gap: 14px; }
+.macintosh .prompt-actions:has(button:nth-child(3)) .mb { order: 0; }

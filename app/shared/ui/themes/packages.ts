@@ -37,7 +37,7 @@ export const ARCADIA_LOOKS: Readonly<Record<string, Look>> = Object.freeze({
   ubuntu: { cards: true },
   plasma: { cards: true },
   platinum: { cards: true },
-  macintosh: { cards: true },
+  macintosh: { strip: true, lid: true, cards: true },
   nextstep: { cards: true },
   beos: { cards: true },
   dos: { cards: true },

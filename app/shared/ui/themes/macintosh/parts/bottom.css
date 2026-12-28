@@ -1,0 +1,51 @@
+.macintosh .bar { position: relative; flex: none; display: flex; height: 24px; border-top: 1px solid var(--blk); background: var(--wht); color: var(--blk); }
+.arcadia.macintosh .margin-sidebar .bar > .bar-button, .macintosh .mac-step { position: relative; flex: none; display: grid; place-items: center; width: 31px; height: 23px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--blk); transform: none; }
+.arcadia.macintosh .margin-sidebar .bar > .bar-button.archive, .macintosh .mac-step.before { border-right: 1px solid var(--blk); }
+.arcadia.macintosh .margin-sidebar .bar > .bar-button.add, .macintosh .mac-step.after, .macintosh .mac-grow { border-left: 1px solid var(--blk); }
+.arcadia.macintosh .margin-sidebar .bar > .bar-button:hover { background: var(--dotted); }
+.arcadia.macintosh .margin-sidebar .bar > .bar-button:is(:active, [aria-expanded="true"]) { background: var(--blk); color: var(--wht); }
+.arcadia.macintosh .margin-sidebar .bar > .bar-button:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px currentColor; }
+.arcadia.macintosh .margin-sidebar .bar > .bar-button.bar-button svg.k-i { width: 16px; height: 16px; opacity: 1; transform: none; transition: none; }
+/* The two arrows: to the space before and the one after; dotted at the end of them. */
+.macintosh .mac-step { width: 23px; }
+.macintosh .mac-step.before::before, .macintosh .mac-step.after::before { content: ""; position: absolute; }
+.macintosh .step { position: absolute; inset: 0; display: none; place-items: center; padding: 0; border: 0; border-radius: 0; background: var(--wht); color: var(--blk); }
+.macintosh .mac-step.before > .step:has(+ .step.at), .macintosh .mac-step.after > .step.at + .step { display: grid; }
+.macintosh .mac-step.before > .step.at:first-child, .macintosh .mac-step.after > .step.at:last-child { display: grid; pointer-events: none; color: var(--blk); mask: var(--thin); }
+.macintosh .step:hover { background: var(--dotted), var(--wht); }
+.macintosh .step:active { background: var(--blk); color: var(--wht); }
+.macintosh .step:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px currentColor; }
+/* A box for each space on the pattern, the one in front turned over. */
+.macintosh .spaces { flex: 1; display: flex; justify-content: center; min-width: 0; height: 23px; padding: 0 1px; background: var(--p-light); }
+.macintosh .chip { flex: 0 1 31px; min-width: 16px; height: 23px; margin: 0 0 0 -1px; padding: 0; border: solid var(--blk); border-width: 0 1px; border-radius: 0; background: var(--wht); color: var(--blk); font: 700 16px/16px var(--k-font); }
+.macintosh .chip:first-child { margin-left: 0; }
+.macintosh .chip-face { display: grid; place-items: center; height: 100%; overflow: hidden; }
+.macintosh .chip-icon { display: block; font-size: 13px; line-height: 16px; filter: grayscale(1) contrast(100); }
+.macintosh .chip:hover:not(.active) { background: var(--dotted), var(--wht); }
+.macintosh .chip:active { box-shadow: inset 0 0 0 2px var(--blk); }
+.macintosh .chip:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px currentColor; }
+.macintosh .chip.active { background: var(--blk); color: var(--wht); }
+.macintosh .chip.m-drop-into { box-shadow: inset 0 0 0 3px var(--blk); }
+.macintosh .chip.iconless .chip-icon { display: none; }
+.macintosh .chip.iconless .chip-face::after { content: ""; width: 5px; height: 5px; background: currentColor; clip-path: polygon(1px 0, 4px 0, 4px 1px, 5px 1px, 5px 4px, 4px 4px, 4px 5px, 1px 5px, 1px 4px, 0 4px, 0 1px, 1px 1px); }
+/* Too many: only the one in front keeps its sign, the others a point, a bigger one under the pointer. */
+.macintosh .spaces[m-crowded] .chip:not(.active) { flex: 1 1 0; min-width: 0; max-width: 10px; }
+.macintosh .spaces[m-crowded] .chip.active { flex: 0 0 24px; }
+.macintosh .spaces[m-crowded] .chip:not(.active) .chip-icon { display: none; }
+.macintosh .spaces[m-crowded] .chip:not(.active) .chip-face::after { content: ""; width: 2px; height: 2px; background: currentColor; clip-path: none; }
+.macintosh .spaces[m-crowded] .chip:not(.active):hover .chip-face::after { width: 4px; height: 4px; }
+.macintosh .chip.making { pointer-events: none; }
+/* A space's name: a plate over the bar. */
+.macintosh .chip-tip { position: absolute; z-index: 6; left: 54px; bottom: calc(100% + 5px); display: flex; align-items: center; gap: 9px; width: max-content; max-width: 230px; height: 18px; padding: 0 5px 0 6px; border: 1px solid var(--blk); background: var(--wht); color: var(--blk); font: 300 12px/16px var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
+.macintosh .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.macintosh :is(.tip-profile, .tip-keys) { flex: none; display: flex; }
+.macintosh .chip:is(:hover, :focus-visible, [m-hover-hint]) .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
+.macintosh .chip:active .chip-tip { visibility: hidden; transition: none; }
+/* The box in the corner sizes the window. */
+.macintosh .mac-grow { flex: none; display: grid; place-items: center; width: 17px; height: 23px; cursor: col-resize; touch-action: none; }
+.arcadia.macintosh:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mac-grow { display: none; }
+/* Files coming in: a bar filling with the pattern at the cabinet's foot. */
+.macintosh .receiving { position: absolute; left: 3px; right: 3px; bottom: 2px; height: 5px; overflow: hidden; border: 1px solid var(--blk); background: var(--wht); }
+.macintosh .receiving::before { content: ""; position: absolute; inset: 0; background: var(--blk); clip-path: inset(0 calc(100% - var(--received, 0) * 100%) 0 0); }
+.macintosh .receiving.unsure::before { clip-path: none; background: var(--p-gray); }
+.arcadia.macintosh[m-starting] .spaces::before { content: ""; width: 61px; height: 23px; border: solid var(--blk); border-width: 0 1px; background: linear-gradient(var(--blk) 0 0) 30px 0 / 1px 100% no-repeat, var(--wht); }

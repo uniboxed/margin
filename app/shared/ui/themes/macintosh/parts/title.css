@@ -1,0 +1,16 @@
+/* The window's title bar: plain (the stripes are the page's); its triangle folds the pins, its three points are the space's menu. */
+.macintosh .space-title .mac-title { display: flex; justify-content: center; }
+.macintosh .space-title .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.macintosh .space-title .emoji { flex: none; margin-right: 5px; filter: grayscale(1) contrast(100); }
+.macintosh .space-title.iconless .emoji { display: none; }
+.macintosh .space-title :is(.title-chevron, .title-more) { position: absolute; top: 0; display: grid; place-items: center; width: 24px; height: 17px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--blk); opacity: 0; }
+.macintosh .space-title .title-chevron { left: 1px; }
+.macintosh .space-title .title-more { right: 1px; }
+.macintosh .space-title:is(:hover, :focus-within) :is(.title-chevron, .title-more), .macintosh .space-title .title-chevron[aria-expanded="false"] { opacity: 1; }
+.macintosh .space-title .title-chevron[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.arcadia.macintosh .margin-sidebar .space-title :is(.title-chevron, .title-more) svg.k-i { width: 16px; height: 16px; }
+.macintosh .space-title :is(.title-chevron, .title-more):hover { background: var(--dotted); }
+.macintosh .space-title :is(.title-chevron, .title-more):active { background: var(--blk); color: var(--wht); }
+.macintosh .space-title :is(.title-chevron, .title-more):focus-visible { outline: 0; box-shadow: inset 0 0 0 1px currentColor; }
+.macintosh .space-title .title.m-renaming { --mark: var(--mark-on); --mark-fg: var(--wht); padding: 0 3px; text-overflow: clip; box-shadow: inset 0 0 0 1px var(--blk); }
+.arcadia.macintosh.creating .space-title { visibility: hidden; }

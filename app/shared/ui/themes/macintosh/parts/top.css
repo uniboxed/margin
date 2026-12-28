@@ -1,0 +1,17 @@
+.macintosh .margin-sidebar header.top { position: relative; flex: none; display: flex; height: 20px; border-bottom: 1px solid var(--blk); background: var(--wht); }
+/* The three boxes, 20 apart, each its whole 20 to press. */
+.macintosh .window-controls { position: relative; z-index: 1; flex: none; display: flex; align-self: flex-start; width: 72px; height: 19px; padding-left: 5px; }
+.macintosh .window-controls .window-button { flex: none; display: block; width: 20px; height: 19px; margin: 0; padding: 4px 0 0 5px; border: 0; border-radius: 0; background: none; color: var(--blk); }
+.macintosh .window-button svg { display: none; width: 11px; height: 11px; pointer-events: none; }
+.macintosh .window-controls[data-front] .window-button > .up:not(.in),
+.macintosh .window-controls:not([data-front]) .window-button > .bk,
+.macintosh .window-controls:hover .window-button > .up:not(.in) { display: block; }
+.macintosh .window-controls[data-full] .window-button > .up.out, .macintosh .window-controls:hover .window-button > .bk { display: none; }
+.macintosh .window-controls[data-full] .window-button > .up.in { display: block; }
+.macintosh .window-controls .window-button:hover > .up { outline: 1px solid var(--blk); outline-offset: -2px; }
+.macintosh .window-controls .window-button:active > .up { display: none !important; }
+.macintosh .window-controls .window-button:active > .pr { display: block; }
+.macintosh .window-controls .window-button:focus-visible { outline: 0; background: var(--dotted); }
+.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .spacer { order: 1; flex: 1; align-self: stretch; height: auto; }
+.macintosh .margin-sidebar header.top .spacer { flex: 1; align-self: stretch; }
+.arcadia.macintosh:is(.library-open, [m-library-swipe]):not(.library-wide, [data-side="right"], [data-sidebar="hidden"], [data-sidebar="peek"]):has(> .library) .top .window-controls { visibility: var(--row-buttons, hidden); }

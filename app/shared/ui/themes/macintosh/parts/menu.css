@@ -1,0 +1,41 @@
+/* A menu: lines of 18, a column of 20 for the check mark, keys at the right; its shadow starts 3 px in. */
+.macintosh .tab-menu { box-sizing: border-box; min-width: min(120px, 100vw - 8px); max-width: min(330px, 100vw - 8px); max-height: calc(100vh - 8px); overflow: hidden auto; overscroll-behavior: none; padding: 1px 0 2px; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); box-shadow: 2px 2px 0 -1px var(--blk); }
+.macintosh .tab-menu.child { position: absolute; width: max-content; }
+m-menu:not([m-stacked]) .child .menu-item[data-icon=return], m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator { display: none; }
+m-menu[m-stacked] { visibility: hidden; }
+m-menu[m-stacked] .tab-menu.child { visibility: visible; }
+.macintosh .menu-slot:focus { outline: none; }
+.macintosh .tab-menu .menu-item { position: relative; display: flex; align-items: center; width: 100%; height: 18px; padding: 0 14px 0 20px; border: 0; border-radius: 0; outline: none; background: none; color: var(--blk); font: 700 16px/18px var(--k-font); text-align: left; white-space: nowrap; }
+.macintosh .tab-menu .menu-item > * { pointer-events: none; }
+.macintosh .tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.macintosh .tab-menu .menu-keys { flex: none; margin-left: 24px; margin-right: 3px; }
+/* Words, not pictures: only a check mark, and a folder's or a space's own sign, stand before them. */
+.macintosh .tab-menu .menu-icon { display: none; }
+.macintosh .tab-menu .menu-item:is([data-icon="check"], [data-icon$=".check"]) > .menu-icon { position: absolute; left: 3px; top: 1px; display: block; }
+.macintosh .tab-menu .menu-icon:has(text) { display: block; flex: none; width: 16px; height: 16px; margin-right: 3px; }
+.macintosh .tab-menu .menu-icon:has(text) svg { filter: grayscale(1) contrast(9); }
+.arcadia.macintosh .tab-menu .menu-icon svg { display: block; width: 16px; height: 16px; opacity: 1; }
+/* A list in it: a triangle at its end, six wide. */
+.macintosh .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 6px; height: 11px; margin: 0 3px 0 24px; background: conic-gradient(from 45deg at 0 50%, currentColor 90deg, transparent 0); transform: scaleX(-1); }
+.macintosh .menu-separator { height: 1px; margin: 8px 0; background: var(--dot-h); color: var(--blk); }
+.macintosh .tab-menu .menu-item.inert { background: var(--dim-word) text; color: transparent; }
+.macintosh .tab-menu .menu-item.confirming { background: var(--p-light); }
+.macintosh .tab-menu .menu-item.confirming > .menu-label { flex: none; margin-right: auto; background: var(--wht); box-shadow: -3px 0 0 var(--wht), 3px 0 0 var(--wht); }
+.macintosh .tab-menu .menu-item.danger { color: var(--blk); }
+.macintosh m-menu .menu-item[aria-expanded=true]:not([m-hover-away]),
+.macintosh m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert),
+.macintosh m-menu[m-keyboard] .tab-menu .menu-item:focus:not(.inert),
+.macintosh m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: var(--blk); color: var(--wht); }
+.macintosh m-menu:not([m-keyboard]) .menu-item.confirming:hover > .menu-label, .macintosh m-menu[m-keyboard] .menu-item.confirming:focus > .menu-label { background: none; box-shadow: none; }
+.macintosh m-menu[m-keyboard] .tab-menu .menu-item.inert:focus { box-shadow: inset 0 0 0 1px var(--blk); }
+/* The one from +: over the bar of spaces, the cell under it black. */
+.macintosh m-menu[m-creation] .tab-menu { position: relative; width: auto; min-width: 164px; max-height: none; animation: none; }
+.macintosh m-menu[m-creation] .tab-menu::after { display: none; }
+@media (max-height: 365px) { .macintosh m-menu[m-creation] .tab-menu { max-height: calc(100vh - 70px); overflow: hidden auto; } }
+/* Chosen, its line blinks once and the menu is gone. */
+.macintosh m-menu[m-closing] .tab-menu { animation: mac-gone 100ms steps(1) both; }
+.macintosh m-menu[m-closing] .menu-item:is(:hover, :focus):not(.inert) { animation: mac-blink 100ms steps(1) both; }
+@keyframes mac-gone { 0% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes mac-blink { 0% { opacity: 1; } 30% { opacity: 0; } 65% { opacity: 1; } }
+@media (prefers-contrast: more) { .macintosh .tab-menu .menu-item.inert { background: none; color: var(--blk); } }
+@media (prefers-reduced-motion: reduce) { .macintosh m-menu .tab-menu, .macintosh m-menu .menu-item { animation: none !important; } }

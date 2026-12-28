@@ -1,0 +1,32 @@
+    <!-- Create a Space (a pull past the last space, or New Space in the + menu): a box in the space's place, as a new folder's
+         Information was; nothing is made until its button. A swipe toward the previous space takes it away (data-swipe-pane). -->
+    <m-if test="newSpace">
+      <section class="new-space mac-scroll" data-swipe-pane aria-label="Create a Space">
+        <h2 class="ns-title">Create a Space</h2>
+        <p class="ns-text">Separate your tabs for life, work, projects, and more.</p>
+        <div class="ns-name">
+          <span class="ns-icon-box mac-pop"><input class="ns-emoji" type="text" m-input="new-space-emoji" placeholder=" " aria-label="Space icon" autocomplete="off" spellcheck="false"><!-- icon: plus --><svg class="line-icon ns-plus" viewBox="0 0 16 16" aria-hidden="true"></svg></span>
+          <input class="ns-input mac-field-in" type="text" m-input="new-space-name" maxlength="40" placeholder="Space name…" aria-label="Space name" autocomplete="off" spellcheck="false">
+        </div>
+        <span class="ns-label" aria-hidden="true">Pattern</span>
+        <div class="ns-colors" role="radiogroup" aria-label="Space color">
+          <m-for each="newSpace.colors" as="c">
+            <button class="swatch mac-tile" role="radio" m-attr:aria-label="{{c.label}}" m-attr:aria-checked="{{c.selected}}" m-attr:data-pattern="{{c.color}}" m-action="newSpace.color" m-arg="{{c.id}}"></button>
+          </m-for>
+        </div>
+        <m-if test="newSpace.hasProfiles">
+          <div class="ns-profile" title="The browser profile this space's tabs open in">
+            <span class="ns-label" aria-hidden="true">Profile</span>
+            <button class="ns-chip mac-pop" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><span class="ns-chip-name">{{newSpace.profile}}</span></button>
+          </div>
+        </m-if>
+        <div class="ns-actions">
+          <button class="ns-cancel mb" m-action="newSpace.cancel">Cancel</button>
+          <button class="ns-create mb mb-go" m-class:ready="{{newSpace.canCreate}}" m-attr:aria-disabled="{{newSpace.cannotCreate}}" m-action="newSpace.create">Create Space</button>
+        </div>
+      </section>
+    </m-if>
+
+    <!-- A pull past the last space: a box with a + comes out of the edge, filling with ink, turned over once letting go makes a
+         space (Margin's m-pull, --m-pull, m-pull-armed, m-pull-leaving). -->
+    <div class="pull-new" aria-hidden="true"><span class="pull-button"><svg class="pp" width="10" height="10" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M4 0h2v4h-2zM0 4h10v2h-10zM4 6h2v4h-2z"></path></svg></span></div>
