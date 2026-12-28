@@ -9,7 +9,7 @@
 .dots .preview-backdrop.bare > :is(.preview-dim, .preview-card) { left: round(down, clamp(10px, calc(100% - 478px), 9.5%), 1px); right: var(--beside); top: calc(10px - var(--m-bar-height, 0px)); bottom: 10px; }
 .dots .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; }
 .dots .preview-card { display: flex; flex-direction: column; overflow: hidden; background: transparent; box-shadow: 0 0 0 1px var(--k-line), var(--k-shadow); pointer-events: none; }
-.dots .preview-bar { flex: none; display: flex; align-items: center; gap: 2px; height: 50px; padding: 0 9px; border-bottom: 1px solid var(--k-line); background: var(--card); color: var(--k-fg); pointer-events: auto; }
+.dots .preview-bar { flex: none; display: flex; align-items: center; gap: 2px; height: 52px; padding: 0 9px; border-bottom: 1px solid var(--k-line); background: var(--card); color: var(--k-fg); pointer-events: auto; }
 .dots .preview-host { flex: 1 1 0; min-width: 0; padding: 0 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; text-align: center; }
 .dots .preview-btn { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 16px; background: none; color: inherit; font: inherit; font-weight: 600; cursor: default; }
 .dots .preview-btn:hover { background: var(--k-active); }

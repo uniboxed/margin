@@ -29,9 +29,11 @@
 
 /* Margin starting, and one pane: a row of dots, a lit one running along it. */
 .arcadia.look.dots > m-startup { --load-fg: var(--k-fg); align-content: center; row-gap: 24px; background: var(--k-page); color: var(--k-fg); font: 450 15px/21px var(--k-font); }
-.arcadia.look.dots > m-startup::before, .arcadia.look.dots > m-startup::after { content: none; }
-.arcadia.look.dots > m-startup > [m-startup-spin], .dots m-pane-loader > m-pane-spinner { display: block; position: relative; box-sizing: border-box; width: 80px; height: 8px; overflow: hidden; border: 0; border-radius: 0; background: radial-gradient(circle, light-dark(#cfcfd4, #38383d) 3.6px, transparent 4.2px) 0 0 / 16px 8px; opacity: 1; animation: none; }
-.dots > m-startup > [m-startup-spin]::after, .dots m-pane-loader > m-pane-spinner::after { content: ""; position: absolute; left: 0; top: 0; width: 32px; height: 8px; background: radial-gradient(circle at 24px 4px, var(--k-fg) 3.6px, transparent 4.2px), radial-gradient(circle at 8px 4px, #8a8a90 3.6px, transparent 4.2px); transform: translateX(16px); }
+.arcadia.look.dots > m-startup > [m-startup-spin] { display: none; }
+.arcadia.look.dots > m-startup::before, .arcadia.look.dots > m-startup::after { content: ""; grid-area: 1 / 1; place-self: center; box-sizing: border-box; width: 80px; height: 8px; margin: 0; border: 0; border-radius: 0; box-shadow: none; opacity: 1; transform: none; animation: none; background: radial-gradient(circle, light-dark(#cfcfd4, #38383d) 3.6px, transparent 4.2px) 0 0 / 16px 8px; }
+.arcadia.look.dots > m-startup::after { width: 8px; background: radial-gradient(circle, var(--k-fg) 3.6px, transparent 4.2px); }
+.dots m-pane-loader > m-pane-spinner { display: block; position: relative; box-sizing: border-box; width: 80px; height: 8px; overflow: hidden; border: 0; border-radius: 0; background: radial-gradient(circle, light-dark(#cfcfd4, #38383d) 3.6px, transparent 4.2px) 0 0 / 16px 8px; opacity: 1; animation: none; }
+.dots m-pane-loader > m-pane-spinner::after { content: ""; position: absolute; left: 0; top: 0; width: 32px; height: 8px; background: radial-gradient(circle at 24px 4px, var(--k-fg) 3.6px, transparent 4.2px), radial-gradient(circle at 8px 4px, #8a8a90 3.6px, transparent 4.2px); transform: translateX(16px); }
 .dots m-pane > m-pane-loader { gap: 20px; background: var(--k-page); color: var(--k-fg); font: 20px/26px var(--matrix); }
 .dots m-pane-loader > img[m-pane-icon] { width: 48px; height: 48px; }
 .dots m-pane-loader > m-pane-label { max-width: calc(100% - 32px); opacity: 1; }
@@ -40,5 +42,9 @@
 .dots m-pane-unopened > m-pane-detail { color: var(--k-muted); font: 450 14px/20px var(--k-font); opacity: 1; }
 .dots > m-page-picture { background: var(--k-page); }
 .dots > m-page-picture > [m-picture-label] { border-radius: 19px; background: var(--turned); color: var(--on-turned); font: 600 14px/20px var(--k-font); }
-@media (prefers-reduced-motion: no-preference) { .dots > m-startup > [m-startup-spin]::after, .dots m-pane-loader > m-pane-spinner::after { animation: dots-run 1.05s steps(7) infinite; } }
-@keyframes dots-run { from { transform: translateX(-32px); } to { transform: translateX(80px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .dots m-pane-loader > m-pane-spinner::after { animation: dots-chase 1.05s steps(7) infinite; }
+  .arcadia.look.dots > m-startup::after { animation: dots-step 1s steps(5) infinite; }
+}
+@keyframes dots-chase { from { transform: translateX(-32px); } to { transform: translateX(80px); } }
+@keyframes dots-step { from { transform: translateX(-32px); } to { transform: translateX(48px); } }
