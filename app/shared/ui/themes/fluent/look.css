@@ -169,3 +169,63 @@
 @keyframes fluent-rise { from { opacity: 0; transform: translateY(28px); } }
 @keyframes fluent-drop { from { opacity: 0; transform: translateY(-14px); } }
 @keyframes fluent-dialog { from { opacity: 0; transform: scale(1.05); } }
+
+/* What Margin draws itself. First the browser's own controls: the list with its thin chevron, the check box, the slider, the
+   scroll bar that's a thin line. */
+@layer margin-controls {
+  ::selection { background: light-dark(#0067c0, #2f7fd1); color: #fff; }
+  select { -webkit-appearance: none; appearance: none; box-sizing: border-box; height: 32px; padding: 0 32px 1px 11px; border: 1px solid var(--w-edge); border-bottom-color: var(--w-edge-low); border-radius: 4px; background: linear-gradient(45deg, transparent 43%, var(--w-dim) 44% 56%, transparent 57%) right 16px top 12px / 6px 6px no-repeat, linear-gradient(-45deg, transparent 43%, var(--w-dim) 44% 56%, transparent 57%) right 11px top 12px / 6px 6px no-repeat, var(--w-control); color: var(--w-ink); font: 400 14px/20px var(--k-font); text-overflow: ellipsis; }
+  select:hover { background-color: var(--w-control-hover); }
+  select:focus-visible { outline: 2px solid var(--w-focus); outline-offset: 1px; }
+  option { background: var(--w-flyout); color: var(--w-ink); }
+  input[type="checkbox"] { -webkit-appearance: none; appearance: none; position: relative; flex: none; box-sizing: border-box; width: 20px; height: 20px; margin: 0; border: 1px solid var(--w-strong); border-radius: 4px; background: light-dark(rgb(0 0 0 / 2.5%), rgb(0 0 0 / 10%)); }
+  input[type="checkbox"]:hover { background: var(--k-select); }
+  input[type="checkbox"]:checked { border-color: var(--accent); background: var(--accent); }
+  input[type="checkbox"]:checked::after { content: ""; position: absolute; left: 6px; top: 2px; box-sizing: content-box; width: 4px; height: 9px; border: solid var(--on-accent); border-width: 0 1.5px 1.5px 0; border-radius: 0; background: none; transform: rotate(43deg); }
+  input[type="checkbox"]:focus-visible { outline: 2px solid var(--w-focus); outline-offset: 1px; }
+  input[type="range"] { -webkit-appearance: none; appearance: none; height: 24px; background: linear-gradient(var(--w-strong), var(--w-strong)) center / 100% 4px no-repeat; border-radius: 2px; }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; box-sizing: border-box; width: 20px; height: 20px; border: 1px solid var(--w-edge); border-radius: 50%; background: radial-gradient(circle, var(--accent) 5.5px, light-dark(#fff, #454545) 6px); box-shadow: 0 1px 3px rgb(0 0 0 / 18%); }
+  input[type="range"]:hover::-webkit-slider-thumb { background: radial-gradient(circle, var(--accent) 6.5px, light-dark(#fff, #454545) 7px); }
+  input[type="range"]:focus-visible { outline: 2px solid var(--w-focus); outline-offset: 2px; }
+  ::-webkit-scrollbar { width: 12px; height: 12px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb { min-height: 32px; border: 5px solid transparent; border-radius: 6px; background: light-dark(#868686, #9f9f9f); background-clip: padding-box; }
+  ::-webkit-scrollbar-thumb:hover { border-width: 3px; background: light-dark(#6e6e6e, #b4b4b4); background-clip: padding-box; }
+}
+/* Then every panel: a dialog's sheet, the system's buttons, boxes with their lower line, plates for rows. */
+@layer margin-panels {
+  .ui-window { border: 0; border-radius: 8px; background: var(--w-base); box-shadow: var(--w-dialog-lift); color: var(--w-ink); }
+  .ui-bar { background: none; color: var(--w-ink); }
+  .ui-title { color: var(--w-ink); font: 600 14px/20px var(--k-font); letter-spacing: 0; opacity: 1; }
+  .ui-close { display: grid; place-items: center; width: 40px; height: 32px; padding: 0; border: 0; border-radius: 4px; background: none; box-shadow: none; color: var(--w-ink); opacity: 1; }
+  .ui-close:hover { background: var(--w-red); color: #fff; }
+  .ui-heading { color: var(--w-ink); font: 600 14px/20px var(--k-font); letter-spacing: 0; opacity: 1; }
+  .ui-button { box-sizing: border-box; min-height: 32px; padding: 0 12px 1px; border: 1px solid var(--w-edge); border-bottom-color: var(--w-edge-low); border-radius: 4px; background: var(--w-control); box-shadow: none; color: var(--w-ink); font: 400 14px/20px var(--k-font); }
+  .ui-button:enabled:hover { background: var(--w-control-hover); color: var(--w-ink); }
+  .ui-button:enabled:active { background: var(--w-control-press); color: var(--w-dim); transform: none; }
+  .ui-button:disabled { background: var(--w-control-off); color: var(--w-ink-off); opacity: 1; }
+  .ui-main { border-color: rgb(255 255 255 / 8%); border-bottom-color: light-dark(rgb(0 0 0 / 40%), rgb(0 0 0 / 14%)); background: var(--accent); color: var(--on-accent); }
+  .ui-main:enabled:is(:hover, :active) { background: color-mix(in srgb, var(--accent) 90%, var(--w-dialog)); color: var(--on-accent); }
+  .ui-danger { color: var(--w-critical); }
+  .ui-danger:enabled:hover { color: var(--w-critical); }
+  .ui-tool, .ui-tab { border: 0; border-radius: 4px; background: none; box-shadow: none; color: var(--w-ink); font-weight: 400; }
+  :is(.ui-tool, .ui-tab):enabled:hover { background: var(--k-select); color: var(--w-ink); }
+  :is(.ui-tool, .ui-tab):enabled:active { background: var(--k-press); color: var(--w-dim); transform: none; }
+  .ui-tool.ui-on { background: var(--k-active); }
+  .ui-tab.ui-on { background: linear-gradient(var(--accent), var(--accent)) 50% 100% / 16px 3px no-repeat, var(--k-press); color: var(--w-ink); }
+  :is(.ui-button, .ui-tool, .ui-tab, .ui-close, .ui-link, .ui-switch):focus-visible { outline: 2px solid var(--w-focus); outline-offset: 1px; }
+  .ui-tool:disabled { opacity: .45; }
+  .ui-link { background: none; color: var(--accent); text-decoration: none; }
+  .ui-link:hover { background: var(--k-select); color: var(--accent); }
+  .ui-field { box-sizing: border-box; height: 32px; min-height: 32px; padding: 0 11px 1px; border: 1px solid var(--w-edge); border-bottom-color: var(--w-strong); border-radius: 4px; background: var(--w-control); box-shadow: none; color: var(--w-ink); font: 400 14px/20px var(--k-font); }
+  .ui-field::placeholder { color: var(--w-dim); opacity: 1; }
+  .ui-field:hover { background: var(--w-control-hover); }
+  .ui-field:focus { outline: 0; border-bottom-color: var(--accent); background: var(--w-input); box-shadow: inset 0 -1px 0 var(--accent); }
+  .ui-switch { box-sizing: border-box; width: 40px; height: 20px; padding: 0; border: 1px solid var(--w-strong); border-radius: 10px; background: light-dark(rgb(0 0 0 / 2.5%), rgb(0 0 0 / 10%)); }
+  .ui-switch::after { width: 12px; height: 12px; left: 3px; top: 3px; border-radius: 50%; background: light-dark(#5d5d5d, #cecece); box-shadow: none; }
+  .ui-switch.ui-on { border-color: var(--accent); background: var(--accent); }
+  .ui-switch.ui-on::after { background: var(--on-accent); }
+  .ui-row { border-radius: 4px; }
+  .ui-note { color: var(--w-dim); opacity: 1; }
+  .ui-foot { border-color: var(--w-divider); background: none; }
+}

@@ -1,1 +1,24 @@
-
+/* A closed folder's tabs: a jump list beside the pane. */
+.fluent .folder-card { display: flex; flex-direction: column; box-sizing: border-box; width: 272px; max-height: min(436px, 100vh - 16px); overflow: hidden; border-radius: 8px; background: var(--w-flyout); box-shadow: var(--w-float); color: var(--w-ink); font: 400 14px/20px var(--k-font); }
+.fluent .folder-find { flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 32px; margin: 8px 8px 4px; padding: 0 10px 1px 11px; border: 1px solid var(--w-edge); border-bottom-color: var(--w-strong); border-radius: 4px; background: var(--w-control); }
+.fluent .folder-find:focus-within { border-bottom-color: var(--accent); background: var(--w-input); box-shadow: inset 0 -1px 0 var(--accent); }
+.arcadia.fluent .folder-find svg.k-i { order: 2; flex: none; width: 15px; height: 15px; color: var(--w-dim); }
+.fluent .folder-find input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--w-ink); font: inherit; }
+.fluent .folder-find input::placeholder { color: var(--w-dim); }
+.fluent .folder-tabs { min-height: 0; padding: 2px 4px 4px; overflow-y: auto; overscroll-behavior: contain; }
+.arcadia.fluent .folder-tab { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: 48px; padding: 0 12px; border-radius: 4px; background: none; color: var(--w-ink); text-align: left; }
+.fluent .folder-tab + .folder-tab { margin-top: 2px; }
+.arcadia.fluent .folder-tab[m-chosen] { background: var(--k-select); color: var(--w-ink); }
+.arcadia.fluent .folder-tab:active { background: var(--k-press); }
+.fluent .folder-tab .avatar { flex: none; width: 20px; height: 20px; border-radius: 4px; object-fit: contain; }
+.fluent .folder-tab .avatar.app { width: 24px; height: 24px; margin: -2px; border-radius: 0; }
+.fluent .folder-words { min-width: 0; }
+.fluent .folder-words > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.fluent .folder-words > small { color: var(--w-dim); font: 400 12px/16px var(--k-font); opacity: 1; }
+.fluent .folder-none { margin: 0; padding: 14px 16px 20px; color: var(--w-dim); text-align: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .fluent .folder-card { animation: fluent-aside var(--w-fast) var(--w-in) both; }
+  .fluent m-folder-card[m-left] .folder-card { --from: 12px; }
+  .fluent m-folder-card[m-closing] .folder-card { animation: fluent-out 83ms linear both; }
+}
+@keyframes fluent-aside { from { opacity: 0; transform: translateX(var(--from, -12px)); } }

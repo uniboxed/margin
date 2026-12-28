@@ -1,1 +1,125 @@
+/* The Library: its rail on the window's Mica, the section shown on a layer of its own beside it. */
+.arcadia.fluent { --library-width: max(420px, var(--width)); }
+.arcadia.fluent[m-sidebar-fixed] { --library-width: var(--width); }
+.fluent .library { --lib-split: 88px; position: absolute; z-index: 0; top: 0; left: 0; bottom: 0; width: var(--library-panel, var(--library-width)); background: var(--frame); color: var(--fg); --m-swipe-feel: dia; transform: translateX(calc((var(--lib-p) - 1) * 100%)); font: 400 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
+.arcadia.fluent:not(.library-open, [m-library-swipe]) .library { visibility: hidden; }
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
+.arcadia.fluent[m-background] .library { background: transparent; --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); }
 
+.fluent .library .lib-rail { position: absolute; left: 8px; top: 6px; bottom: 50px; width: 72px; display: flex; flex-direction: column; justify-content: flex-start; gap: 4px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.fluent .library .lib-section { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; width: 72px; height: clamp(46px, 8.6vh, 60px); padding: 0; border-radius: 4px; background: none; color: var(--fg); }
+.fluent .library .lib-section::before { content: none; }
+.fluent .library .lib-section::after { content: ""; position: absolute; left: 0; top: 50%; width: 3px; height: 20px; margin-top: -10px; border-radius: 2px; background: var(--accent); opacity: 0; transform: scaleY(.3); transition: transform var(--w-fast) var(--w-in); }
+.fluent .library .lib-section:hover { background: var(--hover); }
+.fluent .library .lib-section:active { background: var(--press); }
+.fluent .library .lib-section.active { background: var(--k-active); }
+.arcadia.fluent[m-background] .library .lib-section.active { background: var(--active); }
+.fluent .library .lib-section.active::after { opacity: 1; transform: none; }
+.fluent .library .lib-section:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.arcadia.fluent .library .lib-section svg.k-i { width: 21px; height: 21px; }
+.fluent .library .lib-section.active svg.k-i { color: var(--accent); }
+.arcadia.fluent[m-background] .library .lib-section.active svg.k-i { color: var(--fg); }
+.fluent .lib-label { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font: 400 11px/14px var(--k-font); }
+.fluent .lib-section.active .lib-label { color: var(--fg); }
+@media (max-height: 520px) { .arcadia.fluent .library .lib-section svg.k-i { width: 17px; height: 17px; } }
+.fluent .lib-bottom { position: absolute; left: 8px; bottom: 8px; width: 72px; display: flex; justify-content: center; }
+.fluent .library .lib-back { display: grid; place-items: center; width: 40px; height: 36px; padding: 0; border-radius: 4px; background: none; color: var(--fg); }
+.fluent .library .lib-back::before { content: none; }
+.fluent .library .lib-back:hover { background: var(--hover); }
+.fluent .library .lib-back:active { background: var(--press); }
+.fluent .library .lib-back:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.arcadia.fluent .library .lib-back svg.k-i { width: 18px; height: 18px; }
+
+/* The layer. (On it the system's own words, whatever the space's background.) */
+.fluent .lib-main { --fg: var(--w-ink); --muted: var(--w-dim); --hover: var(--k-select); --active: var(--k-active); position: absolute; top: 0; bottom: 0; left: var(--lib-split); right: 0; display: flex; flex-direction: column; min-width: 0; border-radius: 8px 0 0 0; background: light-dark(#fafbfc, #282828); box-shadow: 0 0 0 1px var(--k-line); color: var(--w-ink); outline: none; overflow: hidden; }
+.fluent .lib-heading { flex: none; margin: 0; padding: 16px 20px 0; font: 600 20px/28px var(--k-font); }
+.fluent .lib-top { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 16px 8px; }
+.fluent .lib-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 32px; padding: 0 10px 1px 11px; border: 1px solid var(--w-edge); border-bottom-color: var(--w-strong); border-radius: 4px; background: var(--w-control); color: var(--w-dim); }
+.fluent .lib-search:hover { background: var(--w-control-hover); }
+.fluent .lib-search:focus-within { border-bottom-color: var(--accent); background: var(--w-input); box-shadow: inset 0 -1px 0 var(--accent); }
+.arcadia.fluent .lib-search svg.k-i { order: 2; flex: none; width: 15px; height: 15px; }
+.fluent .lib-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--w-ink); font: inherit; }
+.fluent .lib-search input::placeholder { color: var(--w-dim); }
+.fluent .lib-filter { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; height: 32px; padding: 0 11px 1px; border: 1px solid var(--w-edge); border-bottom-color: var(--w-edge-low); border-radius: 4px; background: var(--w-control); color: var(--w-ink); font: 400 14px/20px var(--k-font); }
+.arcadia.fluent .lib-filter svg.k-i { width: 15px; height: 15px; }
+.fluent .lib-filter:hover { background: var(--w-control-hover); }
+.fluent .lib-ranges { flex: none; display: flex; flex-wrap: wrap; gap: 4px; padding: 0 16px 8px; }
+.fluent .lib-range { flex: 1; box-sizing: border-box; min-height: 30px; padding: 0 9px 1px; border: 1px solid var(--w-edge); border-radius: 4px; background: var(--w-control); color: var(--w-ink); font: 400 13px/18px var(--k-font); white-space: nowrap; }
+.fluent .lib-range:hover { background: var(--w-control-hover); }
+.fluent :is(.lib-range, .lib-filter).active { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+.fluent :is(.lib-range, .lib-filter):focus-visible { outline: 2px solid var(--w-focus); outline-offset: 1px; }
+.fluent .lib-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 16px; }
+.fluent .lib-day { display: flex; align-items: flex-end; box-sizing: border-box; height: 40px; margin: 0; padding: 0 12px 7px; font: 600 14px/20px var(--k-font); }
+.fluent .lib-row { display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: 52px; padding: 0 8px 0 0; border-radius: 4px; }
+.fluent .lib-row:is(:hover, :focus-within) { background: var(--k-select); }
+.fluent .lib-link { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 14px; padding-left: 14px; border-radius: 4px; color: inherit; text-decoration: none; cursor: default; }
+.fluent .lib-link:focus-visible { outline: 2px solid var(--w-focus); outline-offset: -2px; }
+.fluent .lib-row :is(.fav, .avatar) { flex: none; width: 20px; height: 20px; border-radius: 4px; object-fit: contain; }
+.fluent .lib-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fluent :is(.lib-title, .lib-sub) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fluent .lib-title { font: 400 14px/20px var(--k-font); }
+.fluent .lib-sub { color: var(--w-dim); font: 400 12px/16px var(--k-font); }
+.fluent .lib-tools { flex: none; display: none; gap: 0; }
+.fluent .lib-row:is(:hover, :focus-within) .lib-tools { display: flex; }
+.fluent .library .lib-tool { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 4px; background: none; color: var(--w-ink); }
+.arcadia.fluent .lib-tool svg.k-i { width: 14px; height: 14px; }
+.fluent .library .lib-tool:hover { background: var(--k-select); }
+.fluent .library .lib-tool:focus-visible { outline: 2px solid var(--w-focus); outline-offset: -2px; }
+.fluent .lib-empty { margin: auto; display: flex; flex-direction: column; align-items: center; padding: 0 32px 72px; text-align: center; }
+.arcadia.fluent .lib-empty svg.li { width: 48px; height: 48px; color: var(--accent); }
+.arcadia.fluent .lib-empty svg.lib-x { display: inline-block; width: 11px; height: 11px; margin: 0 4px; vertical-align: -1px; }
+.fluent .lib-empty-title { margin-top: 16px; font: 600 18px/24px var(--k-font); }
+.fluent .lib-empty-text { max-width: 270px; margin: 6px 0 0; color: var(--w-dim); }
+.fluent .library .lib-further { margin-top: 16px; }
+.fluent .lib-note { margin: 12px 16px 4px; color: var(--w-dim); font: 400 12px/16px var(--k-font); text-align: center; }
+/* (An app hosted beside it: the signs alone in the rail, the section in what's left.) */
+.arcadia.fluent[m-sidebar-fixed] .library { --lib-split: 48px; }
+.arcadia.fluent[m-sidebar-fixed] .library .lib-rail { left: 4px; width: 40px; }
+.arcadia.fluent[m-sidebar-fixed] .library .lib-section { width: 40px; height: 38px; }
+.arcadia.fluent[m-sidebar-fixed] .lib-label, .arcadia.fluent[m-sidebar-fixed] .lib-filter { display: none; }
+.arcadia.fluent[m-sidebar-fixed] .lib-bottom { left: 4px; width: 40px; }
+
+/* Spaces: a small window for each, its title bar and the pane in it, on its own space's background. */
+.arcadia.fluent[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia.fluent.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; box-shadow: 1px 0 0 var(--k-line), 8px 0 16px rgb(0 0 0 / 12%); }
+.arcadia.fluent[m-page-slides].library-wide:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .library { box-shadow: none; }
+.arcadia.fluent[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
+.fluent .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 20px; padding: 28px 28px 32px; overflow-x: auto; overscroll-behavior: contain; }
+.fluent .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 252px; height: 100%; overflow: hidden; border-radius: 8px; background: var(--card-ground, color-mix(in srgb, var(--card-color) 16%, var(--w-base))); box-shadow: 0 0 0 1px var(--w-stroke-flyout), 0 8px 16px rgb(0 0 0 / 12%); color: var(--fg); }
+.fluent .lib-card.active { box-shadow: 0 0 0 2px var(--card-color), 0 8px 16px rgb(0 0 0 / 14%); }
+.fluent .lib-card[m-grounded] { --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); }
+.fluent .lc-head { flex: none; display: flex; align-items: center; gap: 4px; height: 42px; padding: 0 5px 0 8px; cursor: grab; }
+.fluent .lc-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px; border-radius: 4px; color: inherit; text-decoration: none; cursor: default; }
+.fluent .lc-open:hover { background: var(--hover); }
+.fluent .lc-emoji { flex: none; width: 18px; font-size: 14px; text-align: center; }
+.fluent .lib-card.iconless .lc-emoji { display: none; }
+.fluent .lc-name { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 600 14px/20px var(--k-font); }
+.fluent .lc-profile { flex: none; display: inline-flex; align-items: center; gap: 5px; max-width: 90px; overflow: hidden; white-space: nowrap; color: var(--muted); font: 400 12px/16px var(--k-font); }
+.arcadia.fluent .lc-profile svg.k-i { flex: none; width: 13px; height: 13px; }
+.fluent .library :is(.lc-edit, .lc-more, .lc-move) { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 4px; background: none; color: var(--fg); }
+.fluent .library :is(.lc-edit, .lc-more, .lc-move):hover { background: var(--hover); }
+.arcadia.fluent :is(.lc-edit, .lc-foot) svg.k-i { width: 16px; height: 16px; }
+.fluent .lc-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 2px; padding: 4px 6px 8px; }
+.fluent .lc-row { flex: none; display: flex; align-items: center; gap: 13px; box-sizing: border-box; height: 34px; padding: 0 10px 0 calc(10px + min(var(--depth, 0) * 18px, 40%)); border-radius: 4px; color: inherit; text-decoration: none; cursor: default; }
+.fluent a.lc-row:hover { background: var(--hover); }
+.fluent .lc-row :is(.fav, .avatar) { flex: none; width: 18px; height: 18px; border-radius: 4px; object-fit: contain; }
+.fluent .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fluent .lc-folder.open .w-folder .fold-shut { opacity: 0; }
+.fluent .lc-folder.open .w-folder .fold-ajar { opacity: 1; }
+.fluent .lc-split { flex: none; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 0 0 10px; }
+.fluent .lc-rule { flex: 1; height: 1px; background: color-mix(in srgb, var(--fg) 12%, transparent); }
+.fluent .lib-card .lc-clear { height: 28px; padding: 0 10px 1px; border-radius: 4px; background: none; color: var(--fg); font: 400 13px/18px var(--k-font); }
+.fluent .lib-card .lc-clear:hover { background: var(--hover); }
+.fluent .lc-foot { flex: none; display: flex; align-items: center; justify-content: space-between; height: 42px; padding: 0 5px; border-top: 1px solid color-mix(in srgb, var(--fg) 9%, transparent); }
+.fluent .library .lc-move { cursor: grab; }
+.fluent .library :is(.lc-open, .lc-edit, .lc-more, .lc-clear, .lc-row):focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.fluent .m-drag-space .lib-card, .fluent.m-drag-space .lib-card { transition: transform 200ms var(--w-in); }
+.fluent.m-drag-space .lib-card.m-dragging { z-index: 1; transition: none; box-shadow: var(--w-dialog-lift); }
+
+/* On the right. */
+.arcadia.fluent[data-side="right"] .library { left: auto; right: 0; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
+.arcadia.fluent[data-side="right"] :is(.lib-rail, .lib-bottom) { left: auto; right: 8px; }
+.arcadia.fluent[data-side="right"] .lib-main { left: 0; right: var(--lib-split); border-radius: 0 8px 0 0; }
+.arcadia.fluent[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
+.arcadia.fluent[data-side="right"].library-wide:not([m-sidebar-fixed]) .library { box-shadow: -1px 0 0 var(--k-line), -8px 0 16px rgb(0 0 0 / 12%); }
+@media (prefers-reduced-motion: reduce) { .fluent .library .lib-section::after, .fluent.m-drag-space .lib-card { transition: none; } }

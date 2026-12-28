@@ -1,0 +1,32 @@
+/* The bar over the page: the browser's toolbar, its address a box in the middle. */
+.fluent m-page-toolbar { --m-toolbar-background: var(--m-tab-color, var(--bar-base, var(--w-card))); --m-toolbar-color: var(--m-tab-ink, var(--w-ink)); gap: 2px; padding: 0 6px; border-bottom-color: color-mix(in srgb, currentColor 9%, transparent); font: 400 14px/20px var(--k-font); }
+.arcadia.fluent m-page-toolbar[m-system="light"], .arcadia.fluent[m-appearance="light"] m-page-toolbar { --bar-base: #fbfbfb; }
+.arcadia.fluent m-page-toolbar[m-system="dark"], .arcadia.fluent[m-appearance="dark"] m-page-toolbar { --bar-base: #2b2b2b; }
+.fluent m-page-toolbar button { width: 36px; height: 30px; border-radius: 4px; }
+.arcadia.fluent m-page-toolbar button svg.k-i { width: 17px; height: 17px; opacity: 1; }
+.fluent m-page-toolbar button:enabled:hover, .fluent m-page-toolbar button:is([aria-expanded="true"], [aria-busy="true"]) { background: color-mix(in srgb, currentColor 7%, transparent); }
+.fluent m-page-toolbar button:enabled:active { background: color-mix(in srgb, currentColor 4%, transparent); }
+.fluent m-page-toolbar button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.fluent m-page-toolbar :is([data-tool="back"], [data-tool="forward"], [data-tool="reload"]) { position: relative; }
+.fluent m-page-toolbar .m-tool-stop { position: absolute; }
+.fluent m-page-toolbar:not([m-loading]) .m-tool-stop, .fluent m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }
+.fluent m-page-toolbar .m-tool-url { box-sizing: border-box; height: 30px; padding: 0 12px 1px; border: 1px solid color-mix(in srgb, currentColor 11%, transparent); border-bottom-color: color-mix(in srgb, currentColor 40%, transparent); border-radius: 4px; background: color-mix(in srgb, currentColor 4%, transparent); font: 400 14px/20px var(--k-font); }
+.fluent m-page-toolbar .m-tool-url:enabled:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+.fluent [m-page-toolbar="compact"] m-page-toolbar :is(.m-tool-url, [data-tool="copy"]), .fluent[m-page-toolbar="compact"] m-page-toolbar :is(.m-tool-url, [data-tool="copy"]) { height: 26px; }
+.fluent[m-page-toolbar="compact"] m-page-toolbar [data-tool="copy"] { width: 26px; margin-right: -4px; }
+.fluent m-page-toolbar button[data-tool="copy"] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
+.fluent m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
+.fluent m-page-toolbar[m-developer] { --m-toolbar-background: var(--m-bg, light-dark(#f3f3f3, #202020)); --m-toolbar-color: var(--m-fg, var(--w-ink)); gap: 0; padding: 0 6px; box-shadow: inset 0 2px 0 var(--accent); }
+.fluent m-page-toolbar[m-developer] .m-tool-url { gap: 10px; padding: 0 8px 1px 12px; font: 400 12px/18px ui-monospace, monospace; }
+.fluent m-page-toolbar[m-developer] button:not(.m-tool-url) { width: 32px; height: 30px; }
+.arcadia.fluent m-page-toolbar[m-developer] .m-tool-url svg.k-i { width: 14px; height: 14px; }
+.fluent m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) { --rule: 17px; position: relative; margin-left: var(--rule); }
+.fluent m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"])::before { content: ""; position: absolute; left: calc(var(--rule) / -2 - .5px); top: 6px; bottom: 6px; width: 1px; background: currentColor; opacity: .18; }
+@media (prefers-reduced-motion: no-preference) { .fluent m-page-toolbar button svg { transition: transform var(--w-fast) var(--w-in); } .fluent m-page-toolbar:not([m-loading]) button[data-tool="reload"]:enabled:active svg { transform: rotate(60deg); } }
+.arcadia.fluent[m-library-clipped] m-page-toolbar { clip-path: inset(var(--m-library-clip) round var(--card-radius) var(--card-radius) 0 0); }
+/* Its bar over a browser's own window (Chrome's and Edge's band on Windows). */
+.arcadia.fluent :is(m-chrome, m-chrome-bar) { font: 400 14px/20px var(--k-font); }
+.arcadia.fluent m-chrome-bar { gap: 12px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--k-line); border-radius: var(--card-radius) 0 0; background: var(--frame); color: var(--fg); }
+.arcadia.fluent[m-background] m-chrome-bar { color: var(--m-fg); --muted: var(--m-fg-2); }
+.arcadia.fluent m-chrome-title { font-weight: 600; }
+.arcadia.fluent m-chrome-host { padding: 0 10px; border-radius: 4px; background: var(--k-field); color: var(--muted); font: 400 12px/24px var(--k-font); opacity: 1; }
