@@ -17,7 +17,7 @@ with the keys), **the dark one is the pointer**. Nothing else in a panel has a b
 - **Corners** none. **Shadow** of a pop-up two columns right and one row down, black at 76%, never soft; a button's one column and
   half a row.
 - **Rows** 20 pt (24 and 16 with Lines on the screen). Picture 16 pt in columns 2 and 3, the name from column 5.
-- **Window**: the row of menus (20), the panels, the command line (20), the row of keys (20). The page's frame is 9 pt at the
+- **Window**: the row of menus (20), the panels, the command line (20), the row of keys (20; `--k-keys`, none of it turned off). The page's frame is 9 pt at the
   sides, 20 over it (its title row), 15 under it.
 
 ## Colors
@@ -41,9 +41,10 @@ signs on white) and `#000084` (several chosen, on green, cyan and gray paper).
 
 - **A space's color is the panel's paper.** A text screen has eight and Margin offers eight: purple is blue, blue cyan, green green,
   yellow gray, orange brown, red red, pink magenta, gray black. A color of one's own gets blue (CSS can't pick the nearest of
-  eight). Inks follow the paper. In light the paper stays white and the color goes to the frame, the title and the bar.
+  eight), a mix or a picture Margin's own ground. Inks follow the paper. In light the paper stays white and the color goes to the frame, the title and the bar.
 - **Never**: white on cyan or on light gray, black on `#AA0000`, a word in `#5555FF`: too weak.
 - Menus, dialogs and the command box are the same in both modes.
+- A button is white on gray and on dark paper, gray on a panel that's white in light mode (`--d-btn`).
 
 ## States
 
@@ -59,6 +60,7 @@ signs on white) and `#000084` (several chosen, on green, cyan and gray paper).
 | Loading | `│ / ─ \` in turn |
 | Dragged | a yellow line where it lands |
 | Can't be used | gray, or the paper's own dim ink |
+| The page in front is out of sight | `[▲]` or `[▼]` in the line over or under the list, so it covers no name |
 | Where Enter goes (a question) | the yellow button; what deletes is red, and there Cancel is the yellow one |
 
 ## Motion
