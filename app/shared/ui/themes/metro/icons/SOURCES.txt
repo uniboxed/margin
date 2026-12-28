@@ -3,4 +3,4 @@ application bar's (simple shapes in one color, square ends, no detail that
 goes at 18 px). None is copied from another set. icons.svg holds them as they
 were drawn: strokes and full shapes on a 24 px square.
 
-Licence: LICENSE.txt
+Licence: LICENSE-Margin.txt

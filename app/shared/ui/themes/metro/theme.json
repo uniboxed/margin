@@ -6,7 +6,7 @@
   "author": "Margin",
   "tagline": "All type and bright tiles",
   "description": "Windows Phone’s look: big light words in lower case, flat bright tiles and round outlined buttons.",
-  "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-Selawik.txt. Icons: drawn for Margin, GPL-3.0-or-later, see icons/LICENSE.txt",
+  "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-Selawik.txt. Icons: drawn for Margin, GPL-3.0-or-later, see icons/SOURCES.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "fonts": [
     { "family": "Selawik", "file": "fonts/selawik-light.woff2", "weight": "300", "unicodeRange": "U+0000-2025, U+2027-FFFD" },
