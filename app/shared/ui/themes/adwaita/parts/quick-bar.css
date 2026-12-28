@@ -26,7 +26,7 @@ m-quick-bar .adwaita.blurred button.quick-light:not([m-hover]) svg { opacity: .5
 .adwaita .quick-go button:active { background: rgb(0 0 6 / 20%); }
 .adwaita .quick-go .quick-open { flex: 0 1 auto; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 12px 0 14px; font-size: 14px; font-weight: 700; }
 .adwaita .quick-open b { font-weight: 800; }
-m-quick-bar .adwaita .quick-open kbd { flex: none; margin: 0; padding: 0; background: none; color: inherit; font: 400 13px/1 var(--k-font); opacity: .9; }
+m-quick-bar .adwaita .quick-open kbd { flex: none; margin: 0; padding: 0; background: none; color: inherit; font: 400 13px/1 var(--k-font); opacity: 1; }
 .adwaita .quick-more { display: grid; place-items: center; width: 32px; }
 .adwaita .quick-go .quick-more { border-left: 1px solid rgb(255 255 255 / 30%); }
 .adwaita .quick-bar-menu { position: absolute; top: 4px; right: 8px; display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; width: 256px; max-height: calc(100% - 8px); margin: 0; padding: 6px; overflow: hidden; border-radius: 15px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: var(--k-shadow); transform-origin: 90% 0; }
