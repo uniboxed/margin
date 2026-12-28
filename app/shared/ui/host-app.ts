@@ -1320,11 +1320,15 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           systemDark = dark;
           return emit();
         }
-        case 'state':
+        case 'state': {
+          // (No `favicons` in it: the ones it has, which didn't change.)
+          const icons = raw?.favicons;
           raw = msg.state && typeof msg.state === 'object' ? msg.state : null;
+          if (raw && icons && !('favicons' in raw)) raw.favicons = icons;
           if (Array.isArray(msg.windows)) { windows = msg.windows; focused = inFrontNow(); }
           rebuild();
           return emit();
+        }
         case 'changes':
           if (!raw) return;
           raw = applyChanges(raw, msg.changes, msg.favicons);

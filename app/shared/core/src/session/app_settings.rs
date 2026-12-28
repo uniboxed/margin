@@ -60,13 +60,23 @@ pub fn drawn(lib: &Library) -> Object {
 /// The state's tail (`Library::state_text_for`): `"settings":{…},"favicons":{…}`, `extra` laid over the settings and
 /// never kept (the Mac's `defaultBrowser`).
 pub fn tail(lib: &Library, extra: &Object) -> String {
+    format!("{},{}", settings_tail(lib, extra), icons_tail(lib))
+}
+
+/// Its settings (`"settings":{…}`): the Mac says the icons apart, only when they changed (MarginWindowController `sendState`).
+pub fn settings_tail(lib: &Library, extra: &Object) -> String {
     let mut s = drawn(lib);
     for (k, v) in extra {
         if k != "themes" {
             s.insert(k.clone(), v.clone());
         }
     }
-    format!("\"settings\":{},\"favicons\":{}", Value::Object(s), Value::Object(lib.live(SITE_ICONS)))
+    format!("\"settings\":{}", Value::Object(s))
+}
+
+/// Its site icons (`"favicons":{…}`).
+pub fn icons_tail(lib: &Library) -> String {
+    format!("\"favicons\":{}", Value::Object(lib.live(SITE_ICONS)))
 }
 
 /// A change made in Margin's Settings (`updateSettings { patch }`, `updateThemeSettings { themeId, patch }`), kept at

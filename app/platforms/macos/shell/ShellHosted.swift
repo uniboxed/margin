@@ -148,7 +148,7 @@ final class DataSetWindowSource {
         // (A hosted page's icon comes as its copy's `hostIcon`, kept by the core in the library's set, heard below.)
         library.observe { [weak self] collections in
             guard let self, collections.contains("siteIcons") else { return }
-            self.edits += 1
+            self.iconsRev += 1
             self.onChange?()
         }
     }
@@ -164,6 +164,7 @@ final class DataSetWindowSource {
         guard library.seedSettings(from: data, picked: pick(), ui: ui, uiThemes: uiThemes) else { return }
         seeded = true
         edits += 1
+        iconsRev += 1
         onChange?()
         onKeys?()
         onHighlights?()
@@ -173,17 +174,25 @@ final class DataSetWindowSource {
     func settingsAndIcons() -> (settings: JSONObject, icons: JSONObject) { (drawnSettings, library.liveValues("siteIcons")) }
 
     // The same as each draw's text (`"settings":…,"favicons":…`, which the core splices into the library's state:
-    // LibraryWindowSource), made again only when what it reads may have changed: a setting changed here, the seed, an
-    // icon taken, macOS's default browser.
-    func drawnText() -> String {
-        if let kept = drawn, kept.edits == edits { return kept.text }
-        let text = library.settingsTail(extra: extra)
-        drawn = (edits, text)
-        textsMade += 1
-        return text
+    // LibraryWindowSource), each part made again only when what it reads may have changed: a setting changed here, the seed,
+    // macOS's default browser; an icon taken.
+    func drawnText(icons: Bool = true) -> String {
+        let settings: String
+        if let kept = drawn, kept.edits == edits { settings = kept.text } else {
+            settings = library.settingsTail(extra: extra)
+            drawn = (edits, settings)
+            textsMade += 1
+        }
+        guard icons else { return settings }
+        if let kept = iconsDrawn, kept.rev == iconsRev { return settings + "," + kept.text }
+        let text = library.iconsTail()
+        iconsDrawn = (iconsRev, text)
+        return settings + "," + text
     }
     private var drawn: (edits: Int, text: String)?
-    private var edits = 0 // what the text reads changed (`perform`, the seed, an icon, the default browser)
+    private var iconsDrawn: (rev: Int, text: String)?
+    private var edits = 0 // what the settings' text reads changed (`perform`, the seed, the default browser)
+    private(set) var iconsRev = 0 // (an icon taken, the seed)
     private(set) var textsMade = 0 // (the tests')
     // (The settings alone: a UI request's, a search's engine and the favorites' scope.)
     var drawnSettings: JSONObject { library.settings(extra: extra) }

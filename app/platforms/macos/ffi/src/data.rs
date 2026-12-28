@@ -356,8 +356,9 @@ pub unsafe extern "C" fn margin_library_call(
         }
         "settings.tail" => {
             let extra = o.get("extra").and_then(Value::as_object).cloned().unwrap_or_default();
-            json!({ "tail": app_settings::tail(lib, &extra) })
+            json!({ "tail": app_settings::settings_tail(lib, &extra) })
         }
+        "icons.tail" => json!({ "tail": app_settings::icons_tail(lib) }),
         "settings.perform" => {
             let payload = o.get("payload").cloned().unwrap_or_else(|| Value::Object(Map::new()));
             let at = o.get("at").and_then(Value::as_f64).unwrap_or(0.0);
@@ -676,7 +677,12 @@ mod tests {
             json!(1)
         );
         let tail = lib_call(l, json!({ "type": "settings.tail" }));
-        assert!(tail["tail"].as_str().is_some_and(|t| t.contains(r#""favicons":{"https://a.test""#)), "{tail}");
+        assert!(
+            tail["tail"].as_str().is_some_and(|t| t.starts_with(r#""settings":{"#) && !t.contains("favicons")),
+            "{tail}"
+        );
+        let tail = lib_call(l, json!({ "type": "icons.tail" }));
+        assert!(tail["tail"].as_str().is_some_and(|t| t.starts_with(r#""favicons":{"https://a.test""#)), "{tail}");
         // SAFETY: from their news, freed once.
         unsafe {
             margin_data_free(d);

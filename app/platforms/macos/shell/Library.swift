@@ -280,10 +280,11 @@ final class Library {
         core.call(["type": "settings.drawn", "extra": extra])["settings"] as? JSONObject ?? [:]
     }
 
-    // The same as each draw's text (`"settings":…,"favicons":…`, which the core splices into the library's state).
+    // The same as each draw's text (`"settings":…`, `"favicons":…`, which the core splices into the library's state).
     func settingsTail(extra: JSONObject = [:]) -> String {
-        core.call(["type": "settings.tail", "extra": extra])["tail"] as? String ?? #""settings":{},"favicons":{}"#
+        core.call(["type": "settings.tail", "extra": extra])["tail"] as? String ?? #""settings":{}"#
     }
+    func iconsTail() -> String { core.call(["type": "icons.tail"])["tail"] as? String ?? #""favicons":{}"# }
 
     // A settings request of the UI's (`updateSettings`, `updateThemeSettings`), kept: true when something changed.
     @discardableResult func performSetting(_ kind: String, _ payload: JSONObject) -> Bool {
