@@ -69,7 +69,7 @@
   --now: light-dark(#23242b, #33343c);
   --now-fg: #ffffff;
   --now-muted: #c3c4cd;
-  --red: light-dark(#d3302f, #ff8078);
+  --red: light-dark(#c62828, #ff8078);
   --out: cubic-bezier(.22, .25, 0, 1);
   --spring: cubic-bezier(.3, 1.35, .5, 1);
   /* The small arrow of a field that opens a list, drawn as two strokes. */

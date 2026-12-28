@@ -3,7 +3,7 @@
   .ui-window { border-radius: 32px; font: 500 14.5px/1.4 var(--k-font); }
   .ui-bar { background: var(--k-surface); }
   .ui-title { font: 700 18px/1.35 var(--k-font); letter-spacing: 0; }
-  header output { font: 500 13px/1.35 var(--k-font); letter-spacing: 0; color: var(--k-surface-muted); }
+  header output { font: 500 13px/1.35 var(--k-font); letter-spacing: 0; color: var(--k-surface-muted); opacity: 1; }
   .more summary { border: 0; border-radius: 18px; }
   .more > div { border: 0; border-radius: 24px; background: var(--k-surface); box-shadow: var(--k-shadow); }
   .grid { gap: 14px; }
