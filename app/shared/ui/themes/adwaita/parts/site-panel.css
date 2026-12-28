@@ -43,6 +43,8 @@
 .arcadia.adwaita m-site-panel button:enabled:active { background: light-dark(rgb(0 0 6 / 26%), rgb(255 255 255 / 30%)); }
 .arcadia.adwaita m-site-panel button[data-tool=pin][aria-pressed=true] { color: var(--link); }
 @media (prefers-reduced-motion: no-preference) { .arcadia.adwaita m-site-panel { animation: adwaita-in 150ms var(--out); } }
+/* It points at its button. */
+.arcadia.adwaita m-site-panel[m-pointed]::before { content: ""; position: absolute; left: clamp(12px, var(--tip) - 6px, 100% - 24px); top: -5px; width: 12px; height: 12px; border-radius: 3px 0 0; background: inherit; box-shadow: -1px -1px 0 rgb(0 0 0 / 7%); transform: rotate(45deg); pointer-events: none; }
 /* (Said once more in its block, which is over the sheet: a pin that's in is the accent's.) */
 @layer margin-site-panel {
   .ui-tool[data-tool="pin"] { border-radius: 50%; background: none; }

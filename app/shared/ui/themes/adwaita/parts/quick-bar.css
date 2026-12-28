@@ -1,7 +1,7 @@
 /* The bar over a quick window: a header bar, whose page it is in the middle, "Open in" as a split button, the window's round buttons
    at the end; and the spaces' popover. */
 .arcadia.adwaita.quick-bar-root { --quick-row: 34; --quick-rows: 8; --quick-menu: 24; position: relative; font: 14px/20px var(--k-font); }
-.adwaita .quick-bar { position: relative; display: flex; align-items: center; gap: 6px; padding: 0 9px; background: var(--header); color: var(--k-surface-fg); box-shadow: inset 0 -1px var(--shade); }
+.adwaita .quick-bar { position: relative; display: flex; align-items: center; gap: 6px; padding: 0 9px; background: var(--sheet-bar); color: var(--k-surface-fg); box-shadow: inset 0 -1px var(--shade); }
 m-quick-bar .adwaita .quick-bar { padding-left: 9px; }
 .arcadia.adwaita.quick-bar-root svg.line-icon { flex: none; width: 16px; height: 16px; }
 m-quick-bar .adwaita .quick-lights { order: 3; display: flex; gap: 10px; margin: 0 4px 0 6px; }

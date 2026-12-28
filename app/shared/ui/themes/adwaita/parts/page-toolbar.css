@@ -1,5 +1,5 @@
 /* Margin's toolbar over the page: a header bar, flat buttons and the site in bold in the middle. */
-.adwaita m-page-toolbar { --m-toolbar-background: var(--m-tab-color, var(--header)); --m-toolbar-color: var(--m-tab-ink, var(--k-surface-fg)); border-bottom-color: var(--shade); font-family: var(--k-font); }
+.adwaita m-page-toolbar { --m-toolbar-background: var(--m-tab-color, var(--sheet-bar)); --m-toolbar-color: var(--m-tab-ink, var(--k-surface-fg)); border-bottom-color: var(--shade); font-family: var(--k-font); }
 .adwaita m-page-toolbar button { width: 30px; height: 30px; border-radius: 9px; }
 .arcadia.adwaita m-page-toolbar button svg { width: 16px; height: 16px; }
 .adwaita m-page-toolbar .m-tool-url { width: auto; padding: 0 12px; background: none; font-size: 14px; font-weight: 700; }
@@ -24,7 +24,7 @@
 .arcadia.adwaita[m-library-clipped] m-page-toolbar { clip-path: inset(var(--m-library-clip) round var(--card-radius) var(--card-radius) 0 0); }
 /* The bar over a browser's own window. */
 .adwaita m-chrome { font: 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
-.adwaita m-chrome-bar { justify-content: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid var(--shade); border-radius: var(--card-radius) var(--card-radius) 0 0; background: var(--header); color: var(--k-surface-fg); font-family: var(--k-font); }
+.adwaita m-chrome-bar { justify-content: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid var(--shade); border-radius: var(--card-radius) var(--card-radius) 0 0; background: var(--sheet-bar); color: var(--k-surface-fg); font-family: var(--k-font); }
 .adwaita m-chrome-title { font-weight: 700; }
 .adwaita m-chrome-host { color: var(--k-surface-muted); opacity: 1; font-size: 12px; }
-.arcadia.adwaita[m-background] m-chrome-bar { background: var(--header); }
+.arcadia.adwaita[m-background] m-chrome-bar { background: var(--sheet-bar); }

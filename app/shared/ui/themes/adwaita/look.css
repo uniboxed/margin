@@ -52,6 +52,7 @@
   /* The window: two header bars over its two panes, the page flush under its own. */
   --frame-radius: 0px;
   --header: light-dark(#ffffff, #2e2e32);
+  --sheet-bar: light-dark(#ffffff, #2e2e32); /* (the bars of what floats: never see-through, as the store can make the window's) */
   --shade: light-dark(rgb(0 0 6 / 12%), rgb(0 0 6 / 36%));
   --k-bar: 47px;
   --k-pad: 7px;
@@ -179,10 +180,10 @@
   .groups .ui-tab { border-radius: 9px; }
 }
 @layer margin-easels {
-  .ui-bar { background: var(--header); }
+  .ui-bar { background: var(--sheet-bar); }
 }
 @layer margin-boosts {
-  .ui-bar { background: var(--header); }
+  .ui-bar { background: var(--sheet-bar); }
   aside nav { padding: 0; background: none; box-shadow: none; }
 }
 @layer margin-downloads {

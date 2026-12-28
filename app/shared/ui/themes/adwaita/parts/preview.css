@@ -10,7 +10,7 @@
 .adwaita .preview-backdrop.closing .preview-dim { animation: adwaita-out 150ms ease-in both; }
 .adwaita .preview-card { display: flex; flex-direction: column; overflow: hidden; background: transparent; color: var(--k-surface-fg); box-shadow: 0 0 14px 2px rgb(0 0 6 / 6%), 0 0 5px 2px rgb(0 0 6 / 10%), 0 0 0 1px rgb(0 0 0 / 5%); pointer-events: none; animation: adwaita-preview-in 150ms var(--out) both; }
 .adwaita .preview-backdrop.closing .preview-card { animation: adwaita-preview-out 150ms ease-in both; }
-.adwaita .preview-bar { flex: none; display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: 52px; padding: 0 9px; background: var(--header); box-shadow: inset 0 -1px var(--shade); pointer-events: auto; }
+.adwaita .preview-bar { flex: none; display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: 52px; padding: 0 9px; background: var(--sheet-bar); box-shadow: inset 0 -1px var(--shade); pointer-events: auto; }
 .adwaita .preview-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 34px; height: 34px; padding: 0; border-radius: 9px; color: inherit; font: 700 14px/20px var(--k-font); }
 .adwaita .preview-btn:hover { background: var(--k-hover); }
 .adwaita .preview-btn:active { background: var(--k-press); }

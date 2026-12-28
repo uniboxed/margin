@@ -30,3 +30,8 @@
 .adwaita m-menu[m-closing] .tab-menu { animation: adwaita-out 120ms var(--out) both; }
 .adwaita m-menu[m-closing] { --m-exit: 1; }
 @media (prefers-reduced-motion: reduce) { .adwaita m-menu .tab-menu { animation: none !important; } }
+/* "+": its popover points at its button. */
+.adwaita m-menu[m-creation]::after { content: ""; position: absolute; right: 10px; bottom: -2px; width: 12px; height: 12px; border-radius: 0 0 3px; background: var(--k-surface); box-shadow: 1px 1px 0 rgb(0 0 0 / 7%), 2px 2px 4px rgb(0 0 0 / 6%); transform: rotate(45deg); pointer-events: none; }
+.adwaita m-menu[m-creation][m-below]::after { top: -2px; bottom: auto; border-radius: 3px 0 0; box-shadow: -1px -1px 0 rgb(0 0 0 / 7%); }
+.adwaita m-menu[m-creation][m-closing]::after { animation: adwaita-out 120ms var(--out) both; }
+@media (prefers-reduced-motion: reduce) { .adwaita m-menu[m-creation]::after { animation: none !important; } }
