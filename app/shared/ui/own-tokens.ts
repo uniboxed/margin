@@ -3,6 +3,7 @@
 // read its sheet, and for an imported theme's panels, which get these and nothing else of it. Read once for each look, not
 // with each draw. Whatever a theme says, words can be read: a colour too near what it's on is moved to where it isn't.
 import { contrast, hexToRgb, over, type Rgb } from './color.ts';
+import { cssIn } from './scheme-css.ts';
 import { parseColor } from './space-switch-motion.ts';
 
 /** One appearance's colours, `#rrggbb` each. */
@@ -65,9 +66,13 @@ const COLORS = /(?:rgba?|color|oklch|oklab|lab|lch|hsla?)\([^()]*\)|#[0-9a-f]{3,
 
 /** A theme's look by its `--own-*` as its root has them (`said`: empty when it says nothing of one); null: it says no
  *  ground, so Margin's own look. `plain`: an imported theme's: colours and corners only. */
-export function ownLook(theme: string, mode: OwnLook['mode'], said: (token: string) => string, read: OwnRead, { plain = false } = {}): OwnLook | null {
+export function ownLook(theme: string, mode: OwnLook['mode'], said: (token: string) => string, reads: OwnRead, { plain = false } = {}): OwnLook | null {
+  // (`light-dark()` answered in the text: with the Mac dark, WebKit takes it as dark in what's light too.)
+  const read: OwnRead = (property, value, dark) => reads(property, cssIn(value, dark ? 'dark' : 'light'), dark);
   const all = (name: string) => said(name.startsWith('--') ? name : `--own-${name}`).trim();
   if (!all('paper')) return null;
+  const size = (name: string, property: 'border-top-left-radius' | 'border-top-width', most: number, otherwise: number) => { const v = all(name); return v ? px(read(property, v, false), most) : otherwise; };
+  const r = size('r', 'border-top-left-radius', 40, 12);
   const shade = (dark: boolean): OwnShade => {
     const end = dark ? BLACK : WHITE, far = dark ? WHITE : BLACK;
     const of = (name: string, under: Rgb, otherwise: Rgb) => { const v = all(name); return (v && on(read('color', v, dark), under)) || otherwise; };
@@ -94,11 +99,11 @@ export function ownLook(theme: string, mode: OwnLook['mode'], said: (token: stri
       out.bar = [hex(ends[0]), hex(ends[1])];
       out.onBar = hex(apart(of('on-bar', ends[0], ink), ends, 4.5));
     }
-    if (all('hi') && all('lo')) { out.hi = hex(of('hi', paper, paper)); out.lo = hex(of('lo', paper, paper)); }
+    // (Edges that stand up: two sides, square. One colour all round, or a rounded panel, is a line: its rim.)
+    const [hi, lo] = ['hi', 'lo'].map((name) => (all(name) ? hex(of(name, paper, paper)) : null));
+    if (hi && lo && hi !== lo && r <= 3) { out.hi = hi; out.lo = lo; }
     return out;
   };
-  const size = (name: string, property: 'border-top-left-radius' | 'border-top-width', most: number, otherwise: number) => { const v = all(name); return v ? px(read(property, v, false), most) : otherwise; };
-  const r = size('r', 'border-top-left-radius', 40, 12);
   return {
     theme, mode, r, buttonR: size('button-r', 'border-top-left-radius', 40, Math.min(r, 9)),
     rim: size('--own-edge', 'border-top-width', 4, 1), buttonRim: size('--own-button-edge', 'border-top-width', 4, 0),

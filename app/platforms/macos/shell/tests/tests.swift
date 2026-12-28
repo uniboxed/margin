@@ -564,6 +564,27 @@ final class FakeRegistrar: HotKeyRegistrar {
         check("a theme's look: its colours light and dark; its type the first of its families there is, else the system's",
               look.map { QuitPromptStyle.resolved($0["paper"], dark: true).redComponent < 0.3 && QuitPromptStyle.resolved($0["paper"], dark: false).redComponent > 0.7 } == true
               && look?.font(13).familyName == "Tahoma" && OwnLook(said.merging(["font": ["No Such Type"]]) { $1 })?.font(13) == NSFont.systemFont(ofSize: 13))
+        // (Ubuntu's two files of its font, the one with the accented letters alone listed first; Go's regular and bold.)
+        do {
+            let themes = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../shared/ui/themes").standardized, had = OwnFonts.package
+            defer { OwnFonts.package = had }
+            func pack(_ theme: String, _ fonts: [(String, String, String)]) -> String? {
+                let files = Dictionary(uniqueKeysWithValues: fonts.map { f in (f.1, (try? Data(contentsOf: themes.appendingPathComponent("\(theme)/\(f.1)")))?.base64EncodedString() ?? "") })
+                return jsonString(["files": files, "manifest": jsonString(["fonts": fonts.map { ["family": $0.0, "file": $0.1, "weight": $0.2] }]) ?? ""] as JSONObject)
+            }
+            OwnFonts.package = { $0 == "t-ubuntu" ? pack("ubuntu", [("Ubuntu Sans", "fonts/ubuntu-sans-latin-ext.woff2", "100 800"), ("Ubuntu Sans", "fonts/ubuntu-sans-latin.woff2", "100 800")])
+                : $0 == "t-aqua" ? pack("aqua", [("Go", "fonts/go-bold.woff2", "700"), ("Go", "fonts/go-regular.woff2", "400")]) : nil }
+            func face(_ theme: String, _ family: String, _ weight: NSFont.Weight = .regular) -> (NSFont?, plain: Bool) {
+                let font = OwnFonts.font(theme, family, 13, weight)
+                var glyphs = [CGGlyph](repeating: 0, count: 3)
+                return (font, font.map { CTFontGetGlyphsForCharacters($0, Array("Quit".utf16.prefix(3)), &glyphs, 3) } == true)
+            }
+            let ubuntu = face("t-ubuntu", "Ubuntu Sans"), thin = face("t-aqua", "Go"), bold = face("t-aqua", "Go", .bold)
+            check("a theme's own font: the file with the plain letters in it, the nearest weight; none of that name, or of no theme's: none",
+                  ubuntu.plain && thin.plain && bold.plain && thin.0?.fontName != bold.0?.fontName && bold.0?.fontName.contains("Bold") == true
+                  && OwnFonts.font("t-ubuntu", "Go", 13, .regular) == nil && OwnFonts.font("t-none", "Go", 13, .regular) == nil,
+                  "\(ubuntu.0?.fontName ?? "-") \(thin.0?.fontName ?? "-") \(bold.0?.fontName ?? "-")")
+        }
         let plain = QuitPrompt(note: "n", harness: true), prompt = QuitPrompt(note: "n", look: look, harness: true)
         // (A colour that is light or dark as it's drawn is like no other to AppKit, its twin neither: as each is drawn.)
         func alike(_ a: NSColor?, _ b: NSColor?) -> Bool { a != nil && b != nil && [false, true].allSatisfy { QuitPromptStyle.resolved(a!, dark: $0) == QuitPromptStyle.resolved(b!, dark: $0) } }

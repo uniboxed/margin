@@ -19,6 +19,12 @@ Seen while going through the app on the real screen.
   The key is Margin's until ⌘ is let go: held a little long it repeats, and Safari put up its Open panel for each repeat.
 - **⌘Z after Clear did nothing** until a field of Margin's had been used once: with nothing shown and Margin in front, AppKit gave the keys to an
   empty window that's there for ⌘` only. The sidebar's panel has them then, so Tab gets to the toast's Undo too; the page shown next takes them.
+- **The quit question, picture in picture and Ask were in Margin's own look in every theme.** Each theme's was drawn and told, but the page hands the
+  app its messages as text, unread, but for the ones on a list, and these weren't on it: the theme's look, and the page's word that its first
+  drawing was whole (so each start waited for a second one). A test reads both sides' lists now. What only showed then: a theme's font came from the file with nothing
+  but accented letters in 14 themes, so the words were Helvetica's (the theme's own list of its fonts says which file now); raised edges on
+  flat and on round themes (only square corners with two different colours have them); the light half read as dark with the Mac dark; "Opened by you" and Omarchy's
+  title cut at their ends.
 
 **Tried:** the menu emptied in the web view alone: macOS then put its AutoFill in it, over the command bar's list.
 

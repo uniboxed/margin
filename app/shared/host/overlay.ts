@@ -56,9 +56,11 @@ const bridge = pickBridge(globalThis);
 // Margin.app's window reads what its page says as the JSON it is (its hello's `saidText`: margin-core reads each op
 // as it comes, no object made of it first): each op's body as its text then, but the hello's, a request's (`send`,
 // answered), the appearance's, a layout report's (its own text already: `layoutText`) and what the window reads
-// itself, before the core (a split's preview, a cover, a space's theme, the tabs selected, the ground above the window).
+// itself, before the core (a split's preview, a cover, a space's theme, the tabs selected, the ground above the window, how its
+// first drawing went, the theme's look for what's drawn outside the page). One missing here never reaches it
+// (tests/ui-host-app.test.ts reads both lists).
 let saidText = false;
-const OWN_BODY = new Set(['hello', 'send', 'appearance', 'layout', 'cover', 'themePackage', 'tabSelection', 'topGround']);
+const OWN_BODY = new Set(['hello', 'send', 'appearance', 'layout', 'cover', 'themePackage', 'tabSelection', 'topGround', 'ready', 'ownLook']);
 const post = (op: string, body: Record<string, any> = {}): Promise<any> => {
   if (!bridge) return Promise.reject(new Error('no app'));
   return bridge(saidText && !OWN_BODY.has(op) ? { op, json: JSON.stringify(body) } : { op, ...body });

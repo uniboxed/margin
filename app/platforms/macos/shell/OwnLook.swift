@@ -55,16 +55,14 @@ struct OwnLook {
     func bar(_ appearance: NSAppearance) -> [NSColor] { (appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? night : light).bar }
     var hasBar: Bool { !light.bar.isEmpty && !night.bar.isEmpty }
 
-    /// Its type: the first of its families this Mac has, or the theme's own file of it (`files`); else the system's.
+    /// Its type: the first of its families this Mac has, or the theme's own file of it (`OwnFonts`); else the system's.
     func font(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> NSFont {
         for family in families {
             if ["system-ui", "-apple-system", "blinkmacsystemfont", "sans-serif"].contains(family.lowercased()) { break }
-            let own = OwnFonts.descriptors(theme).filter { $0.object(forKey: .family) as? String == family }
-            for d in own + [NSFontDescriptor(fontAttributes: [.family: family])] {
-                // (A family's own weights: the nearest there is; a file with a weight axis at that weight.)
-                let asked = d.addingAttributes([.traits: [NSFontDescriptor.TraitKey.weight: weight]])
-                if let font = NSFont(descriptor: OwnFonts.weighed(d, weight) ?? asked, size: size), font.familyName == family { return font }
-            }
+            if let own = OwnFonts.font(theme, family, size, weight) { return own }
+            // (A family's own weights: the nearest there is.)
+            let asked = NSFontDescriptor(fontAttributes: [.family: family, .traits: [NSFontDescriptor.TraitKey.weight: weight]])
+            if let font = NSFont(descriptor: asked, size: size), font.familyName == family { return font }
         }
         return .systemFont(ofSize: size, weight: weight)
     }
@@ -107,29 +105,51 @@ struct OwnLook {
 enum OwnFonts {
     /// A theme's package (JSON: ThemeStore's); none in the tests.
     static var package: (String) -> String? = { _ in nil }
-    private static var read: [String: [NSFontDescriptor]] = [:]
+    /// One of its files, as its theme.json lists them: whose it is, for which weights (CSS's), and whether the plain letters are
+    /// in it (a family comes as two files as a rule, one with only the accented ones: that one first, all the rest was Helvetica).
+    struct Face {
+        let file: NSFontDescriptor
+        let family: String
+        let weights: ClosedRange<Double>
+        let italic, plain: Bool
+        func off(_ weight: Double) -> Double { max(weights.lowerBound - weight, weight - weights.upperBound, 0) }
+    }
+    private static var read: [String: [Face]] = [:]
 
-    static func descriptors(_ theme: String) -> [NSFontDescriptor] {
+    static func faces(_ theme: String) -> [Face] {
         if let known = read[theme] { return known }
-        var out: [NSFontDescriptor] = []
-        if let text = package(theme), let pkg = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? JSONObject, let files = pkg["files"] as? JSONObject {
-            for name in files.keys.sorted() where name.hasSuffix(".woff2") || name.hasSuffix(".ttf") || name.hasSuffix(".otf") {
-                guard let base64 = files[name] as? String, let data = Data(base64Encoded: base64) else { continue }
-                out += (CTFontManagerCreateFontDescriptorsFromData(data as CFData) as? [NSFontDescriptor]) ?? []
+        func object(_ text: String) -> JSONObject? { try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? JSONObject }
+        var out: [Face] = []
+        if let pkg = package(theme).flatMap(object), let files = pkg["files"] as? JSONObject, let own = (pkg["manifest"] as? String).flatMap(object) {
+            for one in own["fonts"] as? [JSONObject] ?? [] {
+                guard let family = one["family"] as? String, let base64 = (one["file"] as? String).flatMap({ files[$0] as? String }), let data = Data(base64Encoded: base64),
+                      let file = (CTFontManagerCreateFontDescriptorsFromData(data as CFData) as? [NSFontDescriptor])?.first else { continue }
+                let ends = (one["weight"] as? String ?? "400").split(separator: " ").compactMap { Double($0) }
+                var glyphs = [CGGlyph](repeating: 0, count: 4)
+                out.append(Face(file: file, family: family, weights: (ends.min() ?? 400)...(ends.max() ?? 400), italic: one["style"] as? String == "italic",
+                                plain: CTFontGetGlyphsForCharacters(CTFontCreateWithFontDescriptor(file, 12, nil), Array("Aez0".utf16), &glyphs, 4)))
             }
         }
         read[theme] = out
         return out
     }
 
+    /// `family` as the theme brings it (nil: it doesn't): the file nearest that weight (of two alike the later, as in its sheet), the
+    /// family's others behind it for the letters it has none of.
+    static func font(_ theme: String, _ family: String, _ size: CGFloat, _ weight: NSFont.Weight) -> NSFont? {
+        let steps: [(NSFont.Weight, Double)] = [(.regular, 400), (.medium, 500), (.semibold, 600), (.bold, 700)], value = steps.first { $0.0 == weight }?.1 ?? 400
+        let its = faces(theme).reversed().filter { $0.family == family && !$0.italic }.sorted { $0.off(value) < $1.off(value) }
+        guard let best = its.firstIndex(where: \.plain) else { return nil }
+        let files = its.map { weighed($0.file, value) ?? $0.file }
+        return NSFont(descriptor: files[best].addingAttributes([.cascadeList: files.indices.filter { $0 != best }.map { files[$0] }]), size: size)
+    }
+
     /// A file with a weight axis, at `weight`; nil: it has none.
-    static func weighed(_ d: NSFontDescriptor, _ weight: NSFont.Weight) -> NSFontDescriptor? {
+    private static func weighed(_ d: NSFontDescriptor, _ weight: Double) -> NSFontDescriptor? {
         let axis = 0x77676874 // 'wght'
         guard let axes = CTFontCopyVariationAxes(CTFontCreateWithFontDescriptor(d, 12, nil)) as? [[String: Any]],
               axes.contains(where: { ($0[kCTFontVariationAxisIdentifierKey as String] as? Int) == axis }) else { return nil }
-        let steps: [(NSFont.Weight, CGFloat)] = [(.regular, 400), (.medium, 500), (.semibold, 600), (.bold, 700)]
-        let value = steps.first { $0.0 == weight }?.1 ?? 400
-        return CTFontDescriptorCreateCopyWithVariation(d, axis as CFNumber, value)
+        return CTFontDescriptorCreateCopyWithVariation(d, axis as CFNumber, weight)
     }
 }
 

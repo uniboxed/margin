@@ -229,7 +229,9 @@ final class QuitPromptView: NSView {
         icon.frame = NSRect(x: inset, y: iconY, width: 48, height: 48)
         addSubview(icon)
 
-        title.font = font(bar > 0 ? 16 : 20, .semibold)
+        // (As large as it fits: a type as wide as a terminal's was cut at the edge.)
+        var titleSize: CGFloat = bar > 0 ? 16 : 20
+        repeat { title.font = font(titleSize, .semibold); titleSize -= 1 } while title.intrinsicContentSize.width > inner && titleSize >= 12
         title.textColor = ink
         title.frame = NSRect(x: inset, y: titleY, width: inner, height: 28)
         addSubview(title)
@@ -376,6 +378,11 @@ final class QuitCheck: NSButton {
         guard let look else { return super.draw(dirtyRect) }
         let on = state != .off && !look.stands
         look.box(box, radius: min(look.buttonR, 4), ground: look[on ? "key" : "surface"], line: look[on ? "key" : "muted"], width: 1.5, sunk: true)
+        // (Edges that stand up are all dark in the dark: an empty box couldn't be seen.)
+        if look.stands, effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua {
+            look["muted"].setStroke()
+            NSBezierPath(rect: box.insetBy(dx: 0.5, dy: 0.5)).stroke()
+        }
         if state != .off {
             let mark = NSBezierPath(), b = box, up: CGFloat = isFlipped ? -1 : 1
             if state == .mixed {
@@ -425,7 +432,7 @@ final class QuitAppRowView: NSView {
             tag.font = look?.font(11) ?? .systemFont(ofSize: 11)
             tag.textColor = look?["muted"] ?? .tertiaryLabelColor
             tag.alignment = .right
-            tagWidth = ceil(tag.intrinsicContentSize.width)
+            tagWidth = ceil(tag.intrinsicContentSize.width) + 4 // (a theme's own font can be drawn a little past its width: cut)
             tag.frame = NSRect(x: frame.width - 12 - tagWidth, y: (h - 15) / 2, width: tagWidth, height: 15)
             tag.setAccessibilityElement(false)
             addSubview(tag)

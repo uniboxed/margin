@@ -1561,7 +1561,7 @@ the app's own, is drawn from them. One left out is Margin's.
 | `--own-main`, `--own-on-main` | the main button's |
 | `--own-button-r`, `--own-button-edge` | a button's corners, and the line round it (a `border`; none: `0`) |
 | `--own-bar`, `--own-on-bar` | a title bar's ground (a gradient is fine) and words |
-| `--own-hi`, `--own-lo` | for edges that stand up, their light and dark side: the app's own windows draw them (in the page, your shadows do) |
+| `--own-hi`, `--own-lo` | for edges that stand up, their light and dark side: the app's own windows draw them (in the page, your shadows do). Only with square corners (`--own-r` 3px at the most) and two different colors: else they have `--own-edge` |
 
 **A block** is for what tokens don't say, in your sheet:
 

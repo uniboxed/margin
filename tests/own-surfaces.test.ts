@@ -113,6 +113,17 @@ const plainRead: OwnRead = (property, value, dark) => {
 const lookOf = (tokens: Record<string, string>, options?: { plain?: boolean }) => ownLook('t', null, (name) => tokens[name] ?? '', plainRead, options);
 const ratio = (a: string, b: string) => { const [x, y] = [a, b].map((h) => { const n = parseInt(h.slice(1), 16); return { r: (n >> 16 & 255) / 255, g: (n >> 8 & 255) / 255, b: (n & 255) / 255 }; }); return contrast(x, y); };
 
+test('a theme’s look: light and dark each its own, whatever the page is in', () => {
+  // (WebKit takes `light-dark()` as dark under `color-scheme: light` with the Mac dark: the page's reader here always does.)
+  const asked: string[] = [];
+  const look = ownLook('t', null, (name) => ({ '--own-paper': 'light-dark(#fafafa, #2c2c2c)' })[name] ?? '', (property, value, dark) => {
+    asked.push(value);
+    return plainRead(property, value.replace(/light-dark\(#\w+, (#\w+)\)/g, '$1'), dark);
+  })!;
+  assert.deepEqual([look.light.paper, look.dark.paper], ['#fafafa', '#2c2c2c']);
+  assert.ok(!asked.some((v) => v.includes('light-dark')), 'answered before it is read');
+});
+
 test('a theme’s look as plain values: its own, light and dark; nothing said of its ground: none', () => {
   assert.equal(lookOf({}), null);
   assert.equal(lookOf({ '--own-ink': '#000000' }), null);
@@ -122,7 +133,9 @@ test('a theme’s look as plain values: its own, light and dark; nothing said of
   })!;
   assert.deepEqual([look.light.paper, look.dark.paper, look.light.ink, look.dark.ink, look.light.key], ['#c0c0c0', '#333336', '#000000', '#ececee', '#000080']);
   assert.deepEqual([look.r, look.rim, look.light.rim, look.font], [6, 2, '#112233', ['Google Sans', 'Roboto', 'system-ui']]);
-  assert.deepEqual([look.light.bar, look.light.onBar, look.light.hi, look.light.lo], [['#000080', '#1084d0'], '#ffffff', '#ffffff', '#808080']);
+  assert.deepEqual([look.light.bar, look.light.onBar, look.light.hi, look.light.lo], [['#000080', '#1084d0'], '#ffffff', undefined, undefined], 'edges that stand up only on square corners');
+  const edges = (hi: string, lo: string) => { const { light } = lookOf({ '--own-paper': '#c0c0c0', '--own-r': '0px', '--own-hi': hi, '--own-lo': lo })!; return [light.hi, light.lo]; };
+  assert.deepEqual([edges('#ffffff', '#808080'), edges('#111111', '#111111')], [['#ffffff', '#808080'], [undefined, undefined]], 'and with two sides: one colour all round is a line');
   assert.equal(look.light.main, look.light.key, 'the main button: the accent, unless it says one');
   assert.equal(lookOf({ '--own-paper': '#eeeeee', '--own-bar': '#eeeeee' })!.light.bar, undefined, 'a bar the colour of its paper is none');
   // Through the app and back (it keeps it as JSON), and as a page's variables.

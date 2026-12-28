@@ -1706,3 +1706,18 @@ test("the app host in Margin's own window: Settings › Browser's fixes asked of
   assert.equal(overlay.perform('browser.fix', { browser: 'chrome', action: 'quit' }), false);
   host.destroy();
 });
+
+test('what Margin’s window on the Mac reads itself, before the core, comes to it as an object, never as text', () => {
+  // (Text it hands on unread: the theme's look and the page's first drawing never reached the app, 2026-12-28.)
+  const own = /const OWN_BODY = new Set\(\[([^\]]+)\]\)/.exec(readFileSync(join(root, 'app/shared/host/overlay.ts'), 'utf8'))!;
+  const kept = new Set([...own[1].matchAll(/'(\w+)'/g)].map((m) => m[1]));
+  const shell = (file: string, from: string, to: string) => {
+    const text = readFileSync(join(root, 'app/platforms/macos/shell', file), 'utf8'), start = text.indexOf(from), end = text.indexOf(to, start);
+    assert.ok(start >= 0 && end > start, `${file}: ${from}`);
+    return text.slice(start, end);
+  };
+  const window = [...shell('MarginWindowController.swift', 'func pageSaid(_ op', 'private func presentLibrary').matchAll(/if op == "(\w+)"/g)].map((m) => m[1]);
+  const view = [...shell('OverlayWebView.swift', 'switch op {', 'default:').matchAll(/case "(\w+)":/g)].map((m) => m[1]);
+  assert.ok(window.length >= 5 && view.length >= 5, 'both lists read');
+  for (const op of [...window, ...view]) assert.ok(kept.has(op), `${op} is read by the window: it belongs in overlay.ts's OWN_BODY`);
+});
