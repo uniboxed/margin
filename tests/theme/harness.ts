@@ -1223,9 +1223,10 @@ const withRuntime = Object.assign(T, {
       split: page?.getAttribute('m-split-id') ?? null,
       panes: [...(page?.querySelectorAll(':scope > m-pane') ?? [])].map((p) => {
         const st = getComputedStyle(p), mask = getComputedStyle(p, '::before'), inner = getComputedStyle(p, '::after');
-        // (`ring`: its own shadows outside it; `inner`: one drawn inside it, over its window's edge, Arc's.)
+        // (`ring`: its own shadows outside it; `inner`: one drawn inside it, over its window's edge, Arc's; `lines`: how many
+        // a frame round it is drawn in, MS-DOS's.)
         return { id: p.getAttribute('m-pane-id'), focused: p.hasAttribute('m-focused'), ...box(p), ring: st.boxShadow, z: st.zIndex,
-          inner: inner.content && inner.content !== 'none' ? inner.boxShadow : 'none',
+          inner: inner.content && inner.content !== 'none' ? inner.boxShadow : 'none', lines: inner.backgroundImage.split('linear-gradient').length - 1,
           radii: [st.borderTopLeftRadius, st.borderTopRightRadius, st.borderBottomRightRadius, st.borderBottomLeftRadius].map((v) => parseFloat(v) || 0),
           mask: { clip: mask.clipPath, shadow: mask.boxShadow, radius: parseFloat(mask.borderTopLeftRadius) || 0 } };
       }),

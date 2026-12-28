@@ -115,7 +115,8 @@ for (const [engineName, engine] of ENGINES) {
             assert.deepEqual(bad.slice(0, 5), [], 'the page shows through its whole box');
             // The window's corner farthest from the sidebar: the ground there (no texture: amount 0). (A look on Arcadia's
             // window has its own frame there, or the page to its edge: the sidebar's edge, beside its rows.)
-            const at = isLook ? [2, H - 260] : [W - 2, H - 2];
+            // (MS-DOS draws its frame's line there: beside it.)
+            const at = isLook ? [String(id) === 'dos' ? 9 : 2, H - 260] : [W - 2, H - 2];
             const ground = await ev(([x, y]) => T.rtBackgroundAt(x, y), at);
             if (isLook && id !== 'arcadia') {
               const shows = async (points: number[][]) => {

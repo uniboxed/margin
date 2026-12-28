@@ -124,7 +124,8 @@ for (const [name, engine] of ENGINES) {
         const [a, b] = p.panes;
         assert.ok(near(a.width, b.width), `equal ratios, equal widths: ${a.width} ${b.width}`);
         assert.ok(near(a.left + a.width + p.dividers[0].width, b.left, 1), 'the divider is the gap between them');
-        assert.ok(p.dividers[0].width >= 6 && p.dividers[0].width <= 16, `the theme's gap: ${p.dividers[0].width}`);
+        // (MS-DOS's is the side of two frames, a column of its screen each.)
+        assert.ok(p.dividers[0].width >= 6 && p.dividers[0].width <= ((id as string) === 'dos' ? 18 : 16), `the theme's gap: ${p.dividers[0].width}`);
         assert.equal(p.dividers[0].band, false, 'side by side: no toolbar band (Safari\'s toolbars rest under Margin\'s top frame)');
         assert.equal(p.dividers[0].cursor, 'col-resize');
         const look = (x: { ring: string, inner: string }) => `${x.ring}|${x.inner}`;
@@ -132,8 +133,10 @@ for (const [name, engine] of ENGINES) {
         if ((id as string) === 'beos') {
           const tabs = await ev(() => [0, 1].map((i) => T.rtComputedNth('.b-pane-top .b-tab', i, 'background-image')));
           assert.ok(tabs[0] && tabs[1] && tabs[0] !== tabs[1], `the focused pane's tab: ${tabs}`);
-        } else assert.ok(look(p.panes[0]) !== look(p.panes[1]) && (p.panes[0].ring !== 'none' || p.panes[0].inner !== 'none'), `the focused pane's ring: ${look(p.panes[0])} / ${look(p.panes[1])}`);
-        if (arcadiaBuilt(id) && (id as string) !== 'beos') {
+        // (MS-DOS's have a frame of lines: double round the focused one, single round the other.)
+        } else if ((id as string) === 'dos') assert.deepEqual(p.panes.map((x) => x.lines), [8, 4], 'the focused pane\'s frame double');
+        else assert.ok(look(p.panes[0]) !== look(p.panes[1]) && (p.panes[0].ring !== 'none' || p.panes[0].inner !== 'none'), `the focused pane's ring: ${look(p.panes[0])} / ${look(p.panes[1])}`);
+        if (arcadiaBuilt(id) && !['beos', 'dos'].includes(id)) {
           // Arc's: inside the focused pane (an inset ring over its window's edge), in the space's shade (which, and that
           // it's seen on a page, light or dark: tests/theme/pane-ring.test.ts); nothing
           // outside it but the card's shadow every pane has.
@@ -150,7 +153,7 @@ for (const [name, engine] of ENGINES) {
         // gap's too, painted above the gap with the grip above it; the card's corners, the inner ones masked over its
         // window in the theme's ground, the outer ones left to the page card's.
         assert.ok(p.panes.every((x) => x.z === '1') && p.dividers[0].gripZ === '2', `panes above the gap, the grip above them: ${p.panes.map((x) => x.z)} ${p.dividers[0].gripZ}`);
-        assert.ok(p.panes[1].ring !== 'none', `an unfocused pane's own edge: ${p.panes[1].ring}`);
+        assert.ok(p.panes[1].ring !== 'none' || p.panes[1].lines === 4, `an unfocused pane's own edge: ${p.panes[1].ring}`);
         if (p.pageRadius > 0) {
           assert.ok(p.panes.every((x) => x.radii.every((r) => near(r, p.pageRadius, 0.5))), `the card's corners on each pane: ${JSON.stringify(p.panes.map((x) => x.radii))}, the card's ${p.pageRadius}`);
           assert.ok(p.panes.every((x) => near(x.mask.radius, p.pageRadius, 0.5) && x.mask.shadow !== 'none' && !/rgba\(0, 0, 0, 0\)/.test(x.mask.shadow)), `its corners masked in the theme's ground: ${JSON.stringify(p.panes.map((x) => x.mask))}`);

@@ -65,7 +65,8 @@ for (const [name, engine] of ENGINES) {
           await start();
           const r = await row();
           assert.deepEqual(r.parts.map((p) => p.arg), split);
-          assert.ok(near(r.parts[0].width, r.parts[1].width) && r.parts[1].left >= r.parts[0].left + r.parts[0].width - 1, JSON.stringify(r.parts));
+          // (MS-DOS is drawn in columns of 9 px, one of them the line between the two: as equal as whole columns go.)
+          assert.ok(near(r.parts[0].width, r.parts[1].width, String(id) === 'dos' ? 9 : 1.5) && r.parts[1].left >= r.parts[0].left + r.parts[0].width - 1, JSON.stringify(r.parts));
           assert.ok(r.parts.every((p) => p.inside), JSON.stringify(r));
         });
 

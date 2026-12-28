@@ -24,7 +24,8 @@ const THEMES = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
 // Drawn in their system's own highlight, whatever the space's color: Mac OS X's blue, Mac OS 9's lavender, Ubuntu's orange.
 const OWN_HIGHLIGHT = new Set(['aqua', 'platinum', 'ubuntu']);
 // The windows of these all have one frame: the tab over the pane is what tells (its color is another than the other's).
-const BY_TAB: Record<string, string> = { beos: '.b-pane-top .b-tab' };
+// MS-DOS's frames are lines, and its focused pane's name is lit.
+const BY_TAB: Record<string, string> = { beos: '.b-pane-top .b-tab', dos: '.pane-heads .head-title' };
 const script = harnessScript();
 
 // WCAG's relative luminance and contrast ratio, of sRGB 0-255.
@@ -57,7 +58,7 @@ for (const [name, engine] of ENGINES) {
           await page.emulateMedia({ colorScheme: scheme });
           await frames(page);
           if (BY_TAB[id]) {
-            const tabs = await ev((s) => [0, 1].map((i) => T.rtComputedNth(s, i, 'background-image')), BY_TAB[id]);
+            const tabs = await ev((s) => [0, 1].map((i) => `${T.rtComputedNth(s, i, 'background-image')} ${T.rtComputedNth(s, i, 'background-color')}`), BY_TAB[id]);
             const focused = (await ev(() => T.rtPanes())).panes.findIndex((p) => p.focused);
             assert.ok(focused >= 0 && tabs[0] && tabs[1] && tabs[0] !== tabs[1], `${scheme}: the focused pane's tab: ${tabs}`);
             continue;

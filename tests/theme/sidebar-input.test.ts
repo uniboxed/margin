@@ -109,7 +109,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         const read = () => page.evaluate(async () => {
           await T.rtFrames(2);
           // (Macintosh's page is a window by itself: these are in its title and its bar, between what else that has.)
-          const own = document.querySelector('.macintosh .lid'), bar = own ?? document.querySelector('.margin-sidebar .top, .toolbar')!;
+          // (MS-DOS's are in the lines round its two frames: the arrows in the page's, the toggle in the panel's.)
+          const lines = document.querySelector('.dos .margin-sidebar'), own = lines ?? document.querySelector('.macintosh .lid'), bar = own ?? document.querySelector('.margin-sidebar .top, .toolbar')!;
           // (Omarchy's row holds the bar across the window too, and has no height: the arrows are in the sidebar's head, the
           // toggle at the bar's end over it, next to the window's own buttons on the right.)
           const tiled = !!bar.closest('.omarchy'), theirs = tiled ? 100 : 0;
@@ -122,7 +123,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
             return { el, label, x: b.left + b.width / 2, y: b.top + b.height / 2, left: b.left, right: b.right };
           }).sort((a, b) => a.x - b.x);
           // (In a strip across the window, looks/across.css, the row is the strip's: it has no box of its own.)
-          const box = (tiled ? bar.closest('.margin-sidebar')! : getComputedStyle(bar).display === 'contents' ? bar.parentElement! : bar).getBoundingClientRect();
+          const box = (lines ? document.documentElement : tiled ? bar.closest('.margin-sidebar')! : getComputedStyle(bar).display === 'contents' ? bar.parentElement! : bar).getBoundingClientRect();
           const visible = buttons.filter((b) => b.y >= box.top && b.y < box.bottom && b.right > b.left);
           // (A look's toggle in a row of its own, Windows 7's under its arrows: the first or the last where it's at that edge of it.)
           const toggle = visible.find((b) => b.label === 'Toggle'), others = visible.filter((b) => b !== toggle);
@@ -145,7 +146,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         try {
           assert.deepEqual(await read(), right, 'the theme overrides the left default');
           for (const label of ['Back', 'Forward', 'Reload']) {
-            const inRow = page.locator(`.margin-sidebar .top [aria-label="${label}"], .toolbar [aria-label="${label}"], .macintosh .lid .nav[aria-label="${label}"]`);
+            const inRow = page.locator(`.margin-sidebar .top [aria-label="${label}"], .toolbar [aria-label="${label}"], :is(.macintosh, .dos) .lid .nav[aria-label="${label}"]`);
             await (await inRow.count() ? inRow : page.locator(`.margin-sidebar .address-bar [aria-label="${label}"]`)).click({ timeout: 3000 });
           }
           assert.deepEqual(await page.evaluate(() => T.rtPerformed()), ['nav.back', 'nav.forward', 'nav.reload']);
