@@ -133,6 +133,8 @@
 .beos .b-pop::after { content: ""; flex: none; border: 3.5px solid transparent; border-top: 4px solid var(--b-ink); border-bottom: 0; }
 .beos .b-field { height: 22px; padding: 0 7px; border: 0; border-radius: 0; background: var(--b-doc); box-shadow: var(--b-well); color: var(--b-doc-ink); font: 400 13px/20px var(--k-font); outline: none; }
 .beos .b-field:focus, .beos .b-field:focus-within { box-shadow: var(--b-typed); }
+/* A label's colon, drawn: the words are Margin's. */
+.beos .b-lb::after { content: ""; display: inline-block; width: 2px; height: 6px; margin-left: 2px; background: linear-gradient(currentColor, currentColor) 0 0 / 1.5px 1.5px no-repeat, linear-gradient(currentColor, currentColor) 0 100% / 1.5px 1.5px no-repeat; }
 /* A group: an etched line round it, its title on the line. */
 .beos .b-group { position: relative; box-shadow: inset 0 0 0 1px var(--b-etch-lit); outline: 1px solid var(--b-etch); outline-offset: -1px; }
 .beos .b-group > .b-title { position: absolute; left: 9px; top: -9px; padding: 0 5px; background: var(--b-panel); font: 700 12px/18px var(--k-font); }

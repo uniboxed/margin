@@ -42,6 +42,8 @@ export const OPTION_FINDS: Readonly<Record<string, string>> = {
   'dots.dot': 'the dot as background: #d71921',
   'dots.letters': 'dotted letters in var(--matrix)',
   'metro.tilecolor': 'a tile\'s color as --tile',
+  'beos.palette': 'the tab and its boxes as --b-tab, --b-tab-hi … --b-x-deep, #ffcb00 where it\'s written out, the desktop as --b-desk, --b-desk-dark',
+  'beos.finish': 'buttons as .b-btn, tabs as .b-tab, the window\'s own as .b-stub',
   'aqua.pattern': 'its pinstripes as --stripes',
   'aero.lights': 'its light as .margin-sidebar::before and .margin-sidebar .top::before',
 };

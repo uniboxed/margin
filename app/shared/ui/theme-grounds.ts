@@ -112,7 +112,16 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   platinum: look('#666699', 0, '#dddddd', '#3f3f43'),
   macintosh: look('#000000', 0, '#ffffff', '#000000'),
   nextstep: look('#555577', 0, '#aaaaaa', '#3a3a3d'),
-  beos: look('#336698', 0, '#d8d8d8', '#38383b'),
+  // The desktop: the space's color, as deep as white names are read on (--b-desk, --b-desk-dark), or Ember's brown.
+  beos: {
+    space: '#4d85c0',
+    draw: (s, a, { tint: t, palette }) => {
+      const dark = a === 'dark', [l] = oklchOf(s);
+      const desk = palette === 'ember' ? hex(dark ? '#2c2320' : '#4a3a36')
+        : dark ? fromOklch(s, { L: Math.min(0.4, Math.max(0.28, 0.04 + l * 0.5)), maxC: 0.07 }) : fromOklch(s, { L: Math.min(0.55, Math.max(0.43, 0.19 + l * 0.5)), maxC: 0.1 });
+      return { ground: mix(heldColor(s, t, dark), tintShare(0, t), desk), under: null };
+    },
+  },
   dos: look('#0000aa', 0, '#aaaaaa', '#0000aa'),
 };
 

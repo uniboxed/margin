@@ -6,7 +6,7 @@
 // on its panels and on the samples beside its name, so they can't differ. tests/theme/theme-options.test.ts draws each.
 import { hexToRgb, oklch, oklchOf, rgbToHex } from './color.ts';
 
-export type OwnId = 'palette' | 'pattern' | 'dot' | 'front' | 'name' | 'letters' | 'glass' | 'lights' | 'header' | 'button' | 'tilecolor' | 'sites' | 'thinner';
+export type OwnId = 'palette' | 'pattern' | 'dot' | 'front' | 'name' | 'letters' | 'glass' | 'lights' | 'header' | 'button' | 'tilecolor' | 'sites' | 'thinner' | 'finish';
 /** The option ids of single themes, each kept as a word. */
 export type OwnChosen = Partial<Record<OwnId, string>>;
 /** A color (oklch, and as it's written: `#rrggbb`) as this scheme has it; null: as it is. */
@@ -54,6 +54,20 @@ const plain = (css: string) => css.replace(DOTTED, (_, _color, at = '') => `none
 const TINGE = 'light-dark(oklch(from var(--space-color) max(l, .8) min(c, .12) h),oklch(from var(--space-color) clamp(.36, l, .44) min(c, .13) h))';
 const front = (name: string, token = '--k-active'): OwnOption => ({ id: 'front', name: 'Selected tab', choices: [own(null, name), own('color', 'In the space’s color', (css) => decl(css, [token], (v) => (/var\(--(?!space)/.test(v) && !v.includes('#fff') ? v : TINGE)))] });
 
+/** BeOS's tab, its light and dark edge, and its boxes' (line, lit line, light to dark, the line on the window's own) in other
+ *  colors: where they're a color, and wherever the tab's yellow is written out. `desk`: another desktop, light and dark. */
+const TAB = ['--b-tab', '--b-tab-hi', '--b-tab-lo', '--b-x-line', '--b-x-lit', '--b-x-a', '--b-x-b', '--b-x-c', '--b-x-deep'];
+const tabbed = (to: string[], desk?: [string, string]) => (css: string) => {
+  const now = decl(css, TAB, (v, name) => (v.includes('#') ? to[TAB.indexOf(name)] : v)).replaceAll('#ffcb00', to[0]);
+  return desk ? decl(decl(now, ['--b-desk', '--b-to', '--k-base-light'], () => desk[0]), ['--b-desk-dark', '--b-to-dark', '--k-base-dark'], () => desk[1]) : now;
+};
+/** The space's color this light, for black letters. */
+const tone = (l: number, c = 0.1) => `oklch(from var(--space-color) ${l} min(c, ${c}) h)`;
+/** Haiku's: the same lines, a soft light from above on what stands up. */
+const SOFT = '.beos .b-btn:not(:active),.beos .margin-sidebar :is(.tab,.pin,.folder,.new-tab-row):not(.active,.behind,.child-tab,.nested,:active){background-image:linear-gradient(light-dark(rgb(255 255 255/.6),rgb(255 255 255/.1)),transparent 55%,rgb(0 0 0/.07))}'
+  + '.beos .margin-sidebar :is(.tab,.pin,.new-tab-row,.split-pane-btn).active,.beos .b-stub{background-image:linear-gradient(rgb(255 255 255/.5),transparent 60%,rgb(0 0 0/.05))}'
+  + '.beos .b-tab{background-image:linear-gradient(var(--b-panel),var(--b-panel)),linear-gradient(rgb(255 255 255/.5),transparent 60%,rgb(0 0 0/.05)),linear-gradient(var(--b-tab),var(--b-tab));background-position:1px 100%,0 0,0 0;background-size:calc(100% - 3px) 1px,100% 24px,100% 24px;background-repeat:no-repeat}';
+
 /** A big space name, smaller: its room, its type. */
 const smaller = (sel: string, room: number, size: number, more = '', rest = '') => own('small', 'Small', (css) => `${css}.arcadia${sel}{--k-title-room:${room}px}${sel} .margin-sidebar .space-title{font-size:${size}px;${more}}${rest}`);
 
@@ -100,6 +114,12 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   ],
   aero: [{ id: 'lights', name: 'Light across the glass', choices: [own(null, 'On'), own('off', 'Off', (css) => `${css}.arcadia.aero .margin-sidebar::before,.arcadia.aero .margin-sidebar .top::before{background:none!important}`)] }],
   luna: [{ id: 'palette', name: 'Color scheme', sample: ['#0053ee', '#c6d3f7'], choices: [scheme(null, 'Blue'), scheme('olive', 'Olive', blues((l, c) => [l, Math.min(c * 0.62, 0.105), 122])), scheme('silver', 'Silver', blues((l, c) => [l > 0.3 && l < 0.62 ? l + 0.04 : l, Math.min(c * 0.14, 0.018), 285]))] }],
+  beos: [
+    { id: 'palette', name: 'Colors', choices: [own(null, 'Yellow'),
+      own('space', 'The space’s', tabbed([tone(0.77), tone(0.9, 0.06), tone(0.5), tone(0.52), tone(0.93, 0.05), tone(0.92, 0.05), tone(0.79), tone(0.71), tone(0.38)])),
+      own('ember', 'Ember', tabbed(['#e34911', '#ff9c70', '#8f2a05', '#8f2a05', '#ffa27a', '#ffa27a', '#e34911', '#c8440f', '#5c1c04'], ['#4a3a36', '#2c2320']))] },
+    { id: 'finish', name: 'Drawn', choices: [own(null, 'Flat, as Release 5'), own('soft', 'Soft, as Haiku', (css) => css + SOFT)] },
+  ],
   gray: [{ id: 'palette', name: 'Color scheme', sample: ['#c0c0c0', '#000080'], choices: [scheme(null, 'Standard'), scheme('rain', 'Rainy Day', desk([0.042, 250], [0.06, 250])), scheme('brick', 'Brick', desk([0.032, 100], [0.16, 27])), scheme('desert', 'Desert', desk([0.028, 82], [0.08, 195])), scheme('spruce', 'Spruce', desk([0.05, 152], [0.09, 150])), scheme('rose', 'Rose', desk([0.034, 2], [0.11, 5]))] }],
 };
 /** Fluent's wash of the space's color, this many times as strong. */
