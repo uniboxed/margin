@@ -4,7 +4,7 @@
 .arcadia.gray .margin-sidebar .root-row > svg.k-i { width: 16px; height: 16px; }
 .gray .root-row > .title, .gray .root-row > .root-name { flex: 0 1 auto; min-width: 0; padding: 1px 4px 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .gray .margin-sidebar:not(:has(> .favorites)) .space-title { background-position: 10px 100%, 11px 50%; background-size: 1px 50%, 9px 1px; }
-.gray .space-title > .emoji { display: grid; place-items: center; font-size: 13px; line-height: 16px; font-weight: 400; }
+.gray .space-title > .emoji { display: grid; place-items: center; font-size: 13px; line-height: 16px; font-weight: 400; color: light-dark(color-mix(in srgb, var(--space-color) 60%, #000000), color-mix(in srgb, var(--space-color) 60%, #ffffff)); }
 .gray .space-title.iconless > .emoji::after { content: ""; width: 12px; height: 12px; border: 1px solid var(--dk); background: linear-gradient(var(--navy) 3px, transparent 3px), var(--space-color); }
 /* The box with its minus, or its plus: 9 points, and all of the line's room to press. */
 .gray .title-chevron { position: absolute; left: 0; top: 0; width: 21px; height: 100%; padding: 0; border-radius: 0; background: linear-gradient(var(--words), var(--words)) 8px 50% / 5px 1px no-repeat, linear-gradient(var(--list), var(--list)) 7px 50% / 7px 7px no-repeat, linear-gradient(var(--twig), var(--twig)) 6px 50% / 9px 9px no-repeat; }

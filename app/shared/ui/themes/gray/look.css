@@ -236,7 +236,13 @@
   .ui-field { height: 25px; min-height: 25px; padding: 0 7px; border: 0; background: var(--list); box-shadow: var(--down); color: var(--words); font: 400 12px/16px var(--k-font); }
   .ui-field:focus-visible { outline: 0; }
   .ui-note { opacity: 1; color: var(--quiet); }
+  .ui-bar .ui-note { color: inherit; }
   .ui-foot { border: 0; background: var(--etched); }
+  .k-2 { fill: var(--paper, light-dark(#fff, #5d5d62)); }
+  .k-gold { fill: light-dark(#ffd95e, #a8842a); }
+  .k-blue { fill: light-dark(#7fc4e8, #2f6d92); }
+  .k-red { fill: light-dark(#f08a7c, #a8463a); }
+  .k-green { fill: light-dark(#7ed08a, #3c8a4a); }
 }
 
 /* Its icons' insides, in the sixteen colours of the day. */

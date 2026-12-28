@@ -9,6 +9,7 @@
         <button class="g-x" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 11 9" shape-rendering="crispEdges" aria-hidden="true"><path class="grow" fill-rule="evenodd" d="M1 0h9v9H1zM2 2v6h7V2z"></path><path class="shrink" fill-rule="evenodd" d="M3 0h7v6H8V5h1V2H4v1H3zM1 3h6v6H1zM2 5v3h4V5z"></path></svg></button>
         <button class="g-x" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="-1 -1 10 9" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h2v1h1v1h2V1h1V0h2v1H7v1H6v1H5v1h1v1h1v1h1v1H6V6H5V5H3v1H2v1H0V6h1V5h1V4h1V3H2V2H1V1H0z"></path></svg></button>
       </m-window-controls>
+      <span class="lib-name lib-all" aria-hidden="true">Library</span>
       <nav class="lib-rail g-well" aria-label="Library sections">
         <m-for each="library.sections" as="sec">
           <button class="lib-section" data-motion-class="active" m-attr:data-icon="{{sec.id}}" m-class:active="{{sec.active}}" m-attr:aria-pressed="{{sec.active}}" m-attr:title="{{sec.label}}" m-action="library.section" m-arg="{{sec.id}}">
@@ -27,6 +28,8 @@
         <button class="g-btn lib-back" data-help="Back" aria-label="Back" m-action="library.close"><!-- icon: back --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"></svg><span aria-hidden="true">Back</span></button>
       </div>
       <section class="lib-main" tabindex="-1" m-attr:aria-label="{{library.label}}">
+        <m-if test="library.archive"><span class="lib-name" aria-hidden="true">{{library.label}}</span></m-if>
+        <m-if test="library.wide"><span class="lib-name" aria-hidden="true">{{library.label}}</span></m-if>
         <m-if test="library.search">
           <div class="lib-top">
             <label class="lib-search"><!-- icon: search --><svg class="line-icon lib-magnifier" viewBox="0 0 15 15" aria-hidden="true"></svg><input class="g-field" type="text" m-input="library-search" m-attr:placeholder="{{library.searchLabel}}" m-attr:aria-label="{{library.searchLabel}}" autocomplete="off" spellcheck="false"></label>
