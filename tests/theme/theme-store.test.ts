@@ -170,6 +170,23 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
           assert.equal((await sent(page, 'setSpaceTheme')).filter((p) => p.theme === pick).length, spaces);
         });
 
+        await t.test('used in every space: Margin\'s bar says so and takes it back, but not a space given another theme since', async () => {
+          const all = await page.evaluate(() => (window as any).__rt.host.getState().spaces.map((s: any) => s.id)) as string[];
+          const bar = page.locator('[data-theme-try]');
+          assert.equal(await bar.getByRole('status').textContent(), `Every space uses ${name} now`);
+          await bar.getByRole('button', { name: 'Done' }).click();
+          assert.equal(await bar.count(), 0);
+          await give(page, Object.fromEntries(all.map((s, i) => [s, [null, 'metro', 'carbon'][i % 3]])));
+          await store(page).getByRole('button', { name: 'Use in Every Space' }).click();
+          await give(page, Object.fromEntries(all.map((s) => [s, pick])));
+          await give(page, { [all[1]]: 'aqua' });
+          await page.evaluate(() => T.rtSentClear());
+          await bar.getByRole('button', { name: 'Undo' }).click();
+          assert.deepEqual(await sent(page, 'setSpaceTheme'), all.flatMap((s, i) => (i === 1 ? [] : [{ spaceId: s, theme: [null, 'metro', 'carbon'][i % 3] }])));
+          assert.equal(await bar.count(), 0);
+          await give(page, Object.fromEntries(all.map((s) => [s, null])));
+        });
+
         await t.test('its options: said how many, saved one by one as they change, seen at once, put back', async () => {
           await page.evaluate(() => { (window as any).__rt.host.platform.features.themeScheme = true; T.rtSentClear(); });
           await store(page).getByRole('button', { name: 'Themes', exact: true }).click();
@@ -250,6 +267,35 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
           await bar.getByRole('button', { name: 'Keep It' }).click();
           assert.deepEqual([await bar.count(), await sent(page, 'setSpaceTheme')], [0, []]);
           await page.evaluate(() => T.rtSetUi({ themesPage: true } as any));
+        });
+
+        await t.test('tried in a space not shown: that space comes in front; each space tried in keeps its own way back', async () => {
+          const bar = page.locator('[data-theme-try]');
+          // (The library's answer to the switch, the themes given kept.)
+          const front = (id: string) => page.evaluate((s) => { const { host } = (window as any).__rt; const state = host.getState(); host.setState({ ...state, activeSpaceByWindow: { ...state.activeSpaceByWindow, [host.windowId]: s } }); return T.rtFrames(2); }, id);
+          await page.emulateMedia({ reducedMotion: 'reduce' }); // (the switch at once, no slide to wait out)
+          await give(page, { [space]: null, [other]: 'metro' });
+          await store(page).getByRole('button', { name: `Try ${name} in` }).click();
+          await give(page, { [space]: pick });
+          // (The space above the list is the one it's for.)
+          await store(page).locator('.crumb').click();
+          await store(page).getByLabel('The space the theme is for').selectOption(other);
+          await card(page, pick).locator('.cap').click();
+          await page.evaluate(() => T.rtSentClear());
+          await store(page).getByRole('button', { name: `Try ${name} in` }).click();
+          await eventually(async () => assert.deepEqual([await sent(page, 'setSpaceTheme'), (await sent(page, 'setSpace')).map((p) => p.spaceId)], [[{ spaceId: other, theme: pick }], [other]]));
+          await give(page, { [other]: pick });
+          await front(other);
+          await page.evaluate(() => T.rtSentClear());
+          await bar.getByRole('button', { name: 'Put Back' }).click();
+          await give(page, { [other]: 'metro' });
+          await front(space);
+          await page.evaluate(() => T.rtSetUi({ themesPage: true } as any));
+          assert.match((await bar.getByRole('status').textContent())!, new RegExp(`^Trying ${name} in `), 'the first one\'s, still there');
+          await bar.getByRole('button', { name: 'Put Back' }).click();
+          assert.deepEqual(await sent(page, 'setSpaceTheme'), [{ spaceId: other, theme: 'metro' }, { spaceId: space, theme: null }], 'each what it had');
+          await give(page, { [space]: null, [other]: null });
+          await page.emulateMedia({ reducedMotion: 'no-preference' });
         });
 
         await t.test('a theme somebody else made: what\'s known of it, and saved as a file, its line saying how that went', async () => {

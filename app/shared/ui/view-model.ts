@@ -34,7 +34,8 @@ import { checkIconUrl } from './sanitize.ts';
 import { appAddress, appIcon, appOfItem, isBundleId } from '../../../extension/shared/apps.ts';
 import { spaceKeyCaps } from '../../../extension/shared/app-keys.ts';
 import type { InstalledApp } from '../../../extension/shared/apps.ts';
-import { CONFIRM_LABEL, SPACE_COLORS, menuItems } from './behaviors/menu-items.ts';
+import { CONFIRM_LABEL, SPACE_COLORS, SPACE_COLOR_NAMES, menuItems, profilesOf } from './behaviors/menu-items.ts';
+import { oneIcon } from './icon-text.ts';
 import type { MenuTarget } from './behaviors/menu-items.ts';
 import { SETTINGS_CATEGORIES, categoryNamed, fieldsIn, groupsOf, searchFields, settingsFields } from './settings-form.ts';
 import { backgroundMedia, type MediaSource } from '../../../extension/shared/media.ts';
@@ -93,8 +94,9 @@ export type UiState = {
   // Margin's own panel or none open. Themes see it as `picker` (ui/picker/view.ts PickerVm).
   picker?: PickerUi | null,
   editing?: { kind: 'space' | 'folder' | 'tab' | 'pin' | 'favorite', id: string | number } | null,
-  // (`fresh`: a space just made, switched to as its editor closes.)
-  editor?: { spaceId?: string, name: string, emoji: string, color: string, theme?: string, confirmDelete?: boolean, fresh?: boolean } | null,
+  // (`fresh`: a space just made, shown once it's saved, gone if it's cancelled: `before`, the one shown till then;
+  // `colored`: a swatch pressed; `profile`: the one picked.)
+  editor?: { spaceId?: string, name: string, emoji: string, color: string, colored?: boolean, theme?: string, profile?: string, confirmDelete?: boolean, fresh?: boolean, before?: string } | null,
   newTabPending?: boolean,
   opening?: { title: string, url: string, from: number | null } | null,
   notice?: { id: string, text: string, actions?: { id: string, label: string, primary?: boolean }[] } | null,
@@ -158,7 +160,7 @@ export type UiState = {
   library?: { open?: boolean, section?: string, query?: string, range?: string, filtering?: boolean, peek?: boolean } | null,
   /**
    * Arc's Create a Space (a pull past the last space): what's typed so far; the space is made only by its Create
-   * Space (or Choose a Theme). `color` the colour it'll get (its page drawn in it), `profile` the browser profile's id.
+   * Space. `color` the colour it'll get (its page drawn in it), `profile` the browser profile's id.
    * */
   newSpace?: { name: string, emoji: string, color: string, profile: string | null } | null,
 };
@@ -320,7 +322,7 @@ export type LibrarySpaceCard = {
 };
 /** Arc's Create a Space while it's open (NewSpaceView). */
 export type NewSpaceView = {
-  name: string, emoji: string, color: string,
+  name: string, emoji: string, color: string, /** The colours it can have (`newSpace.color` with an id). */ colors: Swatch[],
   /** Margin.app's profiles of the space's browser (their names), the one chosen; none outside it. */
   hasProfiles: boolean, profile: string, profileId: string, /** "Profile: Work", its chip's label. */ profileLabel: string,
   /** A name typed: Create Space can make it (`cannotCreate`, its opposite, for aria-disabled). */
@@ -359,15 +361,18 @@ export type MenuRow = { id: string, label: string, separator: boolean, danger: b
   inert: boolean, hint: string, keys: string, hasKeys: boolean, icon: string,
   /** A folder's or a space's own icon, '' for one with none; null for any other row (ui/behaviors/menu-items.ts). */
   mark: string | null };
+type Swatch = { id: string, color: string, /** Its name, for a screen reader. */ label: string, selected: boolean };
 export type EditorView = {
   id: string, name: string, emoji: string, color: string,
-  colors: { id: string, color: string, selected: boolean }[],
+  colors: Swatch[],
   /** The themes the space can have (ui/space-theme.ts), the chosen one selected (none where each space's theme isn't
    * drawn: `hasThemes` false); `theme`: its id; `themeLabel`: the button to the theme store's words (`themes.open`
    * with the space's id: what's typed here is kept first). */
   themes: { id: string, name: string, selected: boolean }[], hasThemes: boolean, theme: string, themeLabel: string,
+  /** The browser profiles its new tabs can open in, where there are several (Margin.app's): the one chosen, its chip's label. */
+  hasProfiles: boolean, profile: string, profileId: string, profileLabel: string,
   canDelete: boolean, cannotDelete: boolean, confirmDelete: boolean, deleteLabel: string, deleteTitle: string,
-  labels: { title: string, name: string, emoji: string, colors: string, theme: string, save: string, cancel: string },
+  labels: { title: string, name: string, emoji: string, /** In the icon's field while there's none. */ addIcon: string, colors: string, theme: string, profile: string, save: string, cancel: string },
 };
 export type NoticeAction = { id: string, label: string, primary: boolean, danger: boolean };
 export type NoticeView = { id: string, text: string, actions: NoticeAction[], hasActions: boolean, closeLabel: string };
@@ -1003,17 +1008,10 @@ function fresh(input: ViewModelInput): ViewModel {
   let newSpace: NewSpaceView | null = null;
   const ns = ui.newSpace;
   if (ns && typeof ns === 'object' && typeof ns.color === 'string' && HEX_COLOR.test(ns.color)) {
-    const browser = typeof state.spaces[chip?.index ?? -1]?.browser === 'string' && state.spaces[chip!.index].browser ? state.spaces[chip!.index].browser as string : DEFAULT_BROWSER;
-    const names = known?.names?.[browser];
-    const ids = names && typeof names === 'object' ? Object.keys(names).filter((id) => typeof names[id] === 'string') : [];
-    const own = state.spaces[chip?.index ?? -1]?.profile;
-    const fallback = known?.fallback?.[browser];
-    const profileId = [ns.profile, own, fallback].find((id) => typeof id === 'string' && ids.includes(id)) as string | undefined ?? ids[0] ?? '';
+    const profiles = profileView(state.spaces[chip?.index ?? -1], input.platform?.features, ns.profile);
     const name = String(ns.name ?? '').slice(0, 40);
     newSpace = {
-      name, emoji: String(ns.emoji ?? '').slice(0, 8), color: ns.color,
-      hasProfiles: ids.length > 0, profile: profileId ? String(names![profileId]).slice(0, 40) : '', profileId,
-      profileLabel: profileId ? `Profile: ${String(names![profileId]).slice(0, 40)}` : 'Profile',
+      name, emoji: oneIcon(ns.emoji), color: ns.color, colors: swatches(ns.color), ...profiles, hasProfiles: profiles.count > 0,
       canCreate: name.trim() !== '', cannotCreate: name.trim() === '',
     };
     space.color = ns.color;
@@ -1057,7 +1055,7 @@ function fresh(input: ViewModelInput): ViewModel {
         const built = arcadiaBuilt(ui.theme?.id);
         const icon = built ? (i.group ? i.id : i.icon ?? i.action) : i.icon;
         // (Where Margin draws the rows' icons, a folder's or a space's own is one of them, and out of its words.)
-        const own = built && i.plain !== undefined ? { label: i.plain, hint: i.hint && i.plain, keys: i.chosen ? '✓' : i.keys } : i;
+        const own = built && i.plain !== undefined ? { label: i.plain, hint: i.hint && i.plain, keys: i.keys } : i;
         return { id: i.id, label: confirming ? CONFIRM_LABEL : own.label, separator: i.separator, danger: i.danger, confirming, inert: !!i.inert, hint: own.hint ?? '', keys: own.keys ?? '', hasKeys: !!own.keys, icon: icon ?? '', mark: i.mark ?? null };
       });
       const split = ui.menu.group ? rows.findIndex(row => row.id === 'return') : -1;
@@ -1099,12 +1097,18 @@ function fresh(input: ViewModelInput): ViewModel {
     // (The one picked in the editor, if it's there; else the theme the space is drawn with.)
     const choices = spaceThemesOn(input.platform?.features) ? themeChoices(input.platform?.features) : [];
     const editorTheme = choices.some((c) => c.id === ui.editor?.theme) ? ui.editor.theme! : spaceThemeId(edited, state.settings, input.platform?.features, choices);
+    const profiles = profileView(edited, input.platform?.features, ui.editor.profile);
+    // (A swatch pressed: the space drawn in it at once, saved or not.)
+    if (ui.editor.colored && HEX_COLOR.test(ui.editor.color)) {
+      if (space.id === edited.id) space.color = ui.editor.color;
+      for (const sp of spaces) if (sp.id === edited.id) sp.color = ui.editor.color;
+    }
     editor = {
       id: edited.id,
       name: String(ui.editor.name ?? ''),
       emoji: String(ui.editor.emoji ?? ''),
       color: String(ui.editor.color ?? ''),
-      colors: SPACE_COLORS.map((color, i) => ({ id: `c${i}`, color, selected: color === ui.editor?.color })),
+      colors: swatches(ui.editor.color), ...profiles, hasProfiles: profiles.count > 1,
       themes: choices.map((c) => ({ ...c, selected: c.id === editorTheme })),
       hasThemes: choices.length > 0,
       theme: editorTheme,
@@ -1468,11 +1472,20 @@ function agoInWords(ts: number, now: number) {
   return `${n} ${unit}${n === 1 ? '' : 's'} ago`;
 }
 
+/** Margin's eight space colours, the one chosen marked. */
+const swatches = (chosen: string): Swatch[] => SPACE_COLORS.map((color, i) => ({ id: `c${i}`, color, label: SPACE_COLOR_NAMES[i], selected: color === chosen }));
+/** A space's browser profile, by name, as its chip says it. */
+function profileView(space: unknown, features: Record<string, any> | null | undefined, picked: unknown) {
+  const { list, id } = profilesOf(space, features, picked);
+  const profile = list.find((p) => p.id === id)?.name ?? '';
+  return { count: list.length, profile, profileId: id, profileLabel: profile ? `Profile: ${profile}` : 'Profile' };
+}
+
 const LAUNCHER_ARCHIVE = 12;
 // The words of Margin's own parts (the menu's and the editor's), which a
 // theme binds rather than writes (ui/sanitize.ts GUARDED_PARTS).
-const MENU_LABELS = Object.freeze({ tab: 'Tab', pin: 'Pin', favorite: 'Favorite', folder: 'Folder', folderIcon: 'Folder icon', preview: 'Open in space', space: 'Space', add: 'New', profile: 'Profile', pane: 'Split View', archived: 'Archived tab' });
-const EDITOR_LABELS = Object.freeze({ title: 'Edit space', name: 'Space name', emoji: 'Space emoji', colors: 'Space color', theme: 'Space theme', save: 'Save', cancel: 'Cancel' });
+const MENU_LABELS = Object.freeze({ tab: 'Tab', pin: 'Pin', favorite: 'Favorite', folder: 'Folder', preview: 'Open in space', space: 'Space', add: 'New', profile: 'Profile', pane: 'Split View', archived: 'Archived tab' });
+const EDITOR_LABELS = Object.freeze({ title: 'Edit space', name: 'Space name', emoji: 'Space icon', addIcon: '+', colors: 'Space color', theme: 'Space theme', profile: 'Profile', save: 'Save', cancel: 'Cancel' });
 
 // Rows that go somewhere (Arcadia's arrow button).
 // The rows with Arc's arrow box on the right: those that switch to something (a tab, a pin, an app); none on a past

@@ -4,7 +4,7 @@
 // the browsers: tests/theme/picker.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FIELD, FIRST_AMOUNT, FITS, MAX_COLORS, OFFSETS, PICTURE_MAX_BYTES, PRESET_PAGES, TEXTURES, addColor, backgroundFrom, colorAt, cycleTexture, followers, knobs, moveKey, moveKnob, pickPreset, pointOf, removeColor, removePicture, setAmount, setAppearance, setFit, setIntensity, setPicture, stateOf, toggleWheel } from '../app/shared/ui/picker/model.ts';
+import { FIELD, FIRST_AMOUNT, FITS, MAX_COLORS, OFFSETS, PICTURE_MAX_BYTES, PRESET_PAGES, TEXTURES, addColor, backgroundFrom, colorAt, cycleTexture, followers, knobs, moveKey, moveKnob, pickPreset, pointOf, removeColor, removePicture, setAmount, setAppearance, setFit, setIntensity, setPicture, setTexture, stateOf, toggleWheel } from '../app/shared/ui/picker/model.ts';
 import { droppedProblem } from '../app/shared/ui/picker/picture.ts';
 import { ACTIONS, BEHAVIOR_ONLY, checkAction, requestFor } from '../app/shared/ui/actions.ts';
 import { SPACE_COLORS } from '../app/shared/ui/behaviors/menu-items.ts';
@@ -96,6 +96,15 @@ test('picker: the rule switched, a preset (its exact colour), the slider, the di
   assert.equal(setAppearance(s, 'dark').appearance, 'dark');
   const saved = backgroundFrom(s)!;
   assert.deepEqual(backgroundOf(saved), saved, 'saved as the model reads it');
+});
+
+test('picker: the intensity, the texture and + with no colour picked start from the space\'s own; light or dark doesn\'t', () => {
+  const empty = stateOf(null, '#fdcb6e');
+  for (const next of [setIntensity(empty, 0.9), setAmount(empty, 0.5), setTexture(empty, 'sand'), cycleTexture(empty), addColor(empty)]) assert.deepEqual(next.colors, ['#fdcb6e']);
+  assert.deepEqual([backgroundFrom(setIntensity(empty, 0.9))?.intensity, backgroundFrom(setIntensity(stateOf(null), 0.9))], [0.9, null], 'drawn, where before it was none');
+  assert.deepEqual(setAppearance(empty, 'dark').colors, []);
+  const picture = stateOf(backgroundOf({ image: { id: 'a'.repeat(64) } }), '#fdcb6e');
+  assert.deepEqual(setIntensity(picture, 0.9).colors, [], 'a picture is something to draw already');
 });
 
 test('picker: Light or Dark before any colour is saved (the space\'s own appearance, nothing drawn); Automatic then clears it', () => {

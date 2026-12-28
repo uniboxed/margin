@@ -9,16 +9,18 @@
 // its cards). A swipe takes none: the page beside it stays in use. Escape clears a search, then closes the Library, from
 // anywhere in it. What's opened from its Spaces, which cover the page, closes it (`leaveSpaces`).
 //
-// Create a Space (`newSpace.open`, `newSpace.cancel`, `newSpace.create`, `newSpace.theme`; its fields
+// Create a Space (`newSpace.open`, `newSpace.cancel`, `newSpace.create`, `newSpace.color`, `newSpace.theme`; its fields
 // `m-input="new-space-name"` and `m-input="new-space-emoji"`; its profile from the `profile` menu): nothing is made
-// until Create Space, as Arc. Its colour is picked as it opens (the page is drawn in it, and the space gets it). Create
-// Space asks for the space with its name, icon, colour and profile (the host's createSpace: shown in the window as it's
-// made); Choose a Theme does the same, then opens Edit Theme Color for it once it's there. Enter in its name creates,
-// Escape cancels.
+// until Create Space, as Arc. It opens in one of the eight colours (the page is drawn in it, and the space gets it);
+// `newSpace.color` picks another. Create Space asks for the space with its name, icon, colour and profile (the host's
+// createSpace: shown in the window as it's made; no icon given, none: the dot the page showed); `newSpace.theme`, for a
+// theme with a button for it, does the same, then opens Edit Theme Color for it once it's there. Enter in its name
+// creates, Escape cancels.
 import { newSpaceTheme } from '../space-theme.ts';
 import type { Rt } from '../runtime.ts';
 import { SPACE_COLORS } from './menu-items.ts';
 import { LIBRARY_SECTIONS } from '../view-model.ts';
+import { oneIcon } from '../icon-text.ts';
 
 export function installEnds(rt: Rt) {
   const { view, container } = rt;
@@ -87,16 +89,14 @@ export function installEnds(rt: Rt) {
     rt.setUi({ newSpace: null });
     return true;
   }
-  // `theme`: Edit Theme Color for it next (Choose a Theme). The fields as typed, the name required for Create Space.
+  // `theme`: Edit Theme Color for it next. The fields as typed, the name required.
   function createNewSpace({ theme = false } = {}) {
     const ns = rt.ui.newSpace;
     const v = rt.vm?.newSpace;
     if (!ns || !v) return false;
     const name = String(view.input('new-space-name')?.value ?? ns.name ?? '').trim().slice(0, 40);
-    if (!name && !theme) return false;
-    const emoji = String(view.input('new-space-emoji')?.value ?? ns.emoji ?? '').trim().slice(0, 8);
-    const payload: Record<string, unknown> = { windowId: rt.windowId() ?? undefined, name, color: ns.color };
-    if (emoji) payload.emoji = emoji;
+    if (!name) { view.input('new-space-name')?.focus(); return false; }
+    const payload: Record<string, unknown> = { windowId: rt.windowId() ?? undefined, name, emoji: oneIcon(view.input('new-space-emoji')?.value ?? ns.emoji) || null, color: ns.color };
     const wears = newSpaceTheme(rt.state?.settings, rt.host.platform?.features);
     if (wears) payload.theme = wears;
     if (v.hasProfiles && v.profileId) payload.profile = v.profileId;
@@ -122,6 +122,20 @@ export function installEnds(rt: Rt) {
     return true;
   }
 
+  function setColor(id: string) {
+    const ns = rt.ui.newSpace, color = SPACE_COLORS[Number(String(id).slice(1))];
+    if (!ns || !color) return false;
+    rt.setUi({ newSpace: { ...ns, color } });
+    return true;
+  }
+  /** Its icon, typed or picked. */
+  function setIcon(icon: string) {
+    const ns = rt.ui.newSpace, field = view.input('new-space-emoji');
+    if (!ns) return;
+    if (field) field.value = icon;
+    rt.setUi({ newSpace: { ...ns, emoji: icon } });
+  }
+
   rt.listen(container, 'keydown', (e: KeyboardEvent) => {
     if (e.isComposing) return;
     const field = fieldOf(e.target);
@@ -138,7 +152,7 @@ export function installEnds(rt: Rt) {
   });
 
   return {
-    openLibrary, closeLibrary, section, leaveSpaces, takeKeys, openNewSpace, cancelNewSpace, createNewSpace, setProfile,
+    openLibrary, closeLibrary, section, leaveSpaces, takeKeys, openNewSpace, cancelNewSpace, createNewSpace, setProfile, setColor, setIcon,
     /** The Library's rows drawn while a swipe shows it (not open yet): ui/behaviors/swipe.ts. */
     peek(on: boolean) {
       if (!!lib().peek === on) return;
@@ -146,15 +160,21 @@ export function installEnds(rt: Rt) {
     },
     onInput(name: string, value: string) {
       if (name === 'library-search' && lib().open) rt.setUi({ library: { ...lib(), query: String(value ?? '').slice(0, 200) } });
-      else if ((name === 'new-space-name' || name === 'new-space-emoji') && rt.ui.newSpace) {
-        rt.setUi({ newSpace: { ...rt.ui.newSpace, [name === 'new-space-name' ? 'name' : 'emoji']: String(value ?? '').slice(0, name === 'new-space-name' ? 40 : 8) } });
-      }
+      else if (name === 'new-space-emoji') setIcon(oneIcon(value, rt.ui.newSpace?.emoji));
+      else if (name === 'new-space-name' && rt.ui.newSpace) rt.setUi({ newSpace: { ...rt.ui.newSpace, name: String(value ?? '').slice(0, 40) } });
     },
     afterRender() {
       openThemeWhenThere();
       if (focusName && rt.ui.newSpace) {
         const el = view.input('new-space-name') as HTMLInputElement | null;
-        if (el) { focusName = false; el.focus({ preventScroll: true }); }
+        if (el) {
+          focusName = false;
+          // (The page drawn again is the one from last time, what was typed in it then still there.)
+          el.value = rt.ui.newSpace.name;
+          const icon = view.input('new-space-emoji');
+          if (icon) icon.value = rt.ui.newSpace.emoji;
+          el.focus({ preventScroll: true });
+        }
       } else if (!rt.ui.newSpace) focusName = false;
     },
     busy: () => false,

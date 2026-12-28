@@ -769,9 +769,10 @@ Also observed: with "Keep open" on, on github.com the sidebar appears only once 
 
 ## M4 spaces and pins
 
-- [ ] "+" in the chip row creates a space and opens its editor with the name selected. Type a name, set an emoji (Ctrl+⌘+Space), pick a color, Save. The chip updates.
+- [ ] "+" in the chip row creates a space and opens its editor with the name selected. Type a name, press the icon and pick one (typing in its search works too, and Ctrl+⌘+Space), pick a color, Save. The chip updates.
 - [ ] Right-click a chip: the editor opens. Rename and recolor work. (If Safari shows its own context menu instead, double-click the chip.)
-- [ ] Delete: the first click shows "Really delete?", the second deletes. That space's tabs and pins now show under the first space.
+- [ ] Delete: Margin asks, saying how many tabs and pins move and to which space. Cancel keeps the space; Delete Space deletes it, and its tabs and pins now show under the first space.
+- [ ] **Edit Theme Color's picture chooser** (Margin.app, a page or an app shown): Add Picture… › Cancel, then Escape: the color panel closes, the page doesn't get the key. Add one, then ⌘Z: the picture goes.
 - [ ] With only one space, Delete is disabled.
 - [ ] Drag a tab row onto another space's chip: it disappears from the list and appears when that space is selected.
 - [ ] Two windows can show different spaces at the same time.
@@ -1383,7 +1384,7 @@ The honest numbers, until gate G16 measures them:
 Build with `npm run safari`. Use a copy of a theme to import, never one of Margin's folders as it is: `cp -R skills/margin-theme/template ~/Desktop/my-neo`, then in `~/Desktop/my-neo/theme.json` set `"id": "my-neo"` and `"name": "My Neo"`. Check it first: `MARGIN_THEMES=~/Desktop/my-neo npm run test:security`. Make a `.margintheme` too: `npm run theme:pack ~/Desktop/my-neo ~/Desktop/my-neo.margintheme`.
 
 1. **Import a folder over full screen.** Safari in full screen, Margin's new-tab page, Settings › Import Theme…. The file panel shows over full-screen Safari, not on another Space. Choose `my-neo`. The window draws My Neo at once, with a dark bar at the top: "Previewing “My Neo” 1.0.0 by Margin. Use this theme?". The pages move to My Neo's box.
-2. **Cancel.** Press Cancel: the theme from before comes back. Import again and press Escape: the same. Import again and wait 30 s: it ends by itself and Settings says so.
+2. **Cancel.** Press Cancel: the theme from before comes back. Import again and press Escape: the same. Import again, click a tab, open the command bar and press Escape: the preview stays. Leave it for 30 s: the last ten are counted down, it ends by itself and the theme store says so.
 3. **Use it.** Import again, press Use Theme. Settings lists “My Neo” 1.0.0 with Remove, and the Theme menu shows My Neo. Other profiles keep their theme; their Settings list My Neo too.
 4. **The `.margintheme` file.** Change the version in `theme.json` to 1.1.0, pack it again, import the file: the bar says "Replaces version 1.0.0". Use it.
 5. **A broken theme.** Add an `evil.js` file to the folder and import it: nothing previews, Settings says it can't use it and names `evil.js`. Finder's Compress on the folder, renamed `.margintheme`: imports like the folder.

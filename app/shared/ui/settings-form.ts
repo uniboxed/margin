@@ -1047,8 +1047,10 @@ export function saveThemeField(f: SettingsField, value: any, theme: { id: string
   return { type: ('updateThemeSettings' as const), payload: { themeId: theme.id, patch: { [key]: v } } };
 }
 
-/** The prompt Remove asks first (in Margin's prompt part). */
-export function removePrompt(fieldId: string, list: any[]) {
+const andList = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+/** The prompt Remove asks first (in Margin's prompt part). `spaces`: the names of those drawn in it and the theme they'll
+ *  have (Margin.app's window: a theme per space); null where one theme is every window's. */
+export function removePrompt(fieldId: string, list: any[], spaces: { names: string[], next: string } | null = null) {
   if (!fieldId.startsWith(REMOVE_PREFIX)) return null;
   const id = fieldId.slice(REMOVE_PREFIX.length);
   const t = userThemeList(list).find((e) => e.id === id);
@@ -1056,7 +1058,9 @@ export function removePrompt(fieldId: string, list: any[]) {
   return {
     id: `remove-theme:${id}`,
     title: 'Remove theme',
-    text: `Remove “${t.name || t.id}”? Windows using it go back to Arcadia.`,
+    text: [`Remove “${t.name || t.id}”?`,
+      !spaces ? 'Windows using it go back to Arcadia.' : spaces.names.length && `${spaces.names.length > 5 ? `${spaces.names.length} spaces use` : `${andList(spaces.names)} ${spaces.names.length === 1 ? 'uses' : 'use'}`} it and will change to ${spaces.next}.`,
+      spaces && (t.linked ? 'Its folder stays where it is.' : t.store ? 'You can get it again from the theme store.' : 'Margin’s copy is deleted.')].filter(Boolean).join(' '),
     actions: [{ id: 'remove', label: 'Remove', danger: true }, { id: 'cancel', label: 'Cancel' }],
   };
 }

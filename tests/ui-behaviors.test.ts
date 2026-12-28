@@ -175,13 +175,11 @@ test('menus: a folder or a space has the icon it was given beside its name, and 
   const there = buildViewModel({ state: own, ui: { windowId: W } }).space;
   const places = (target: MenuTarget) => menuItems(target, { state: own, space: there }).filter((i) => i.mark !== undefined).map((i) => [i.label, i.plain, i.mark]);
   assert.deepEqual(places({ kind: 'tab', id: 14 }), [['Pin to ⭐ Reading', 'Pin to Reading', '⭐'], ['Pin to Projects', 'Pin to Projects', ''], ['Move to Deep Work', 'Move to Deep Work', ''], ['Move to Side', 'Move to Side', '']]);
-  assert.deepEqual(places({ kind: 'folderIcon', id: 'f1' }).slice(0, 3), [['Default Folder', 'Default Folder', ''], ['⭐  Star  ✓', 'Star', '⭐'], ['💼  Work', 'Work', '💼']]);
-  // Where Margin draws the items' icons, theirs are among them: out of the words, the chosen one checked at its right.
+  // Where Margin draws the items' icons, theirs are among them, out of the words.
   const menu = (target: MenuTarget, id = 'arcadia') => buildViewModel({ state: own, ui: { windowId: W, menu: target, theme: { id } } as unknown as UiState }).menu!;
   const drawn = (m: ReturnType<typeof menu>) => m.panels.at(-1)!.items.filter((i) => i.mark !== null).map((i) => [i.label, i.mark, i.keys]);
   assert.deepEqual(drawn(menu({ kind: 'tab', id: 14, look: 'compact', group: 'folders' })), [['Reading', '⭐', ''], ['Projects', '', '']]);
-  assert.deepEqual(drawn(menu({ kind: 'folderIcon', id: 'f1', look: 'compact' })).slice(0, 3), [['Default Folder', '', ''], ['Star', '⭐', '✓'], ['Work', '💼', '']]);
-  assert.deepEqual(drawn(menu({ kind: 'folderIcon', id: 'f1' }, 'my-theme')).slice(0, 2), [['Default Folder', '', ''], ['⭐  Star  ✓', '⭐', '']], 'a theme that draws its own menu: in the words');
+  assert.deepEqual(drawn(menu({ kind: 'tab', id: 14 }, 'my-theme'))[0], ['Pin to ⭐ Reading', '⭐', ''], 'a theme that draws its own menu: in the words');
 });
 
 test('only the active tab offers Ask Smart Intelligence in the Mac app', () => {
@@ -235,24 +233,24 @@ test('nested rows: an existing tab can join an active app, its ancestors cannot,
 
 test('menus: a space\'s, the "+" menu, and nothing for what isn\'t there', () => {
   const s = menuItems({ kind: 'space', id: 'work' }, { state, space });
-  assert.deepEqual(labels(s), ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', '—', 'Move Left', 'Move Right', '—', 'New Space', '—', 'Delete Space'], 'where each space\'s theme isn\'t drawn: no themes');
-  assert.deepEqual(s.at(-1), { id: 'i7', label: 'Delete Space', separator: false, danger: true, confirm: true, action: 'space.delete', arg: 'work' }, 'deleting asks first');
+  assert.deepEqual(labels(s), ['Edit Space…', 'Rename Space', 'Change Icon…', 'Edit Theme Color…', '—', 'Move Left', 'Move Right', '—', 'New Space', '—', 'Delete Space…'], 'where each space\'s theme isn\'t drawn: no themes');
+  assert.deepEqual(s.at(-1), { id: 'i7', label: 'Delete Space…', separator: false, danger: true, confirm: false, action: 'space.askDelete', arg: 'work' }, 'deleting asks first, in Margin\'s question');
   // Its place among the spaces: before the one at its left, or past the one at its right; neither past an end.
   const at = state.spaces.map((x) => x.id), i = at.indexOf('work');
   assert.deepEqual(s.filter((x) => x.action === 'space.move').map((x) => x.arg), [{ space: 'work', before: at[i - 1] }, { space: 'work', before: at[i + 2] ?? null }]);
   assert.deepEqual(labels(menuItems({ kind: 'space', id: at[0] }, { state, space })).filter((l) => l.startsWith('Move')), ['Move Right'], 'the first: only right');
   assert.deepEqual(labels(menuItems({ kind: 'space', id: at.at(-1)! }, { state, space })).filter((l) => l.startsWith('Move')), ['Move Left'], 'the last: only left');
-  // Its icon removed (M2.10: Arc's space with none, a dot): its name and colour kept, the emoji null; none offered once it has none.
-  const work = state.spaces.find((x) => x.id === 'work')!;
-  assert.deepEqual(s.find((i) => i.label === 'Remove Icon'), { id: 'i2', label: 'Remove Icon', separator: false, danger: false, confirm: false, action: 'space.update', arg: { space: 'work', name: work.name, emoji: null, color: work.color, theme: null } });
-  assert.equal(checkAction('space.update', s.find((i) => i.label === 'Remove Icon')!.arg, contextFromState(state)).ok, true, 'its action passes the checks');
-  const bare = { ...state, spaces: state.spaces.map((x) => (x.id === 'work' ? { ...x, emoji: '' } : x)) };
-  assert.equal(labels(menuItems({ kind: 'space', id: 'work' }, { state: bare, space })).includes('Remove Icon'), false, 'none to remove');
+  // Its icon, picked in Margin's panel (No Icon there too: tests/theme/space-editor.test.ts); a folder's the same way.
+  assert.deepEqual(run(s).slice(2, 3), [['space.icon', 'work']]);
+  assert.equal(checkAction('space.icon', 'work', contextFromState(state)).ok, true, 'its action passes the checks');
+  // New Space: the theme's Create a Space where it draws one (nothing made until its Create Space).
+  assert.equal(s.find((i) => i.label === 'New Space')!.action, 'space.new');
+  for (const kind of ['space', 'add'] as const) assert.equal(menuItems({ kind, id: 'work', creates: true }, { state, space }).find((i) => i.label === 'New Space')!.action, 'newSpace.open');
   const one = { ...state, spaces: state.spaces.slice(0, 1) };
-  assert.deepEqual(labels(menuItems({ kind: 'space', id: 'home' }, { state: one, space })), ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', '—', 'New Space'], 'the last space can\'t be deleted');
+  assert.deepEqual(labels(menuItems({ kind: 'space', id: 'home' }, { state: one, space })), ['Edit Space…', 'Rename Space', 'Change Icon…', 'Edit Theme Color…', '—', 'New Space'], 'the last space can\'t be deleted');
   // Its theme (Margin.app's window: `spaceThemes`): the theme store, for this space. No list of them here.
   const t = menuItems({ kind: 'space', id: 'work' }, { state, space, features: { spaceThemes: true } });
-  assert.deepEqual(labels(t), ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', 'Change Theme…', '—', 'Move Left', 'Move Right', '—', 'New Space', '—', 'Delete Space']);
+  assert.deepEqual(labels(t), ['Edit Space…', 'Rename Space', 'Change Icon…', 'Edit Theme Color…', 'Change Theme…', '—', 'Move Left', 'Move Right', '—', 'New Space', '—', 'Delete Space…']);
   assert.deepEqual(t.find((i) => i.label === 'Change Theme…'), { id: 'i4', label: 'Change Theme…', separator: false, danger: false, confirm: false, action: 'themes.open', arg: 'work' });
   assert.deepEqual(run(menuItems({ kind: 'add' }, { state, space })), [['folder.new', undefined], ['space.new', undefined], ['easel.new', undefined], ['easel.open', undefined], ['boost.open', undefined], ['quickTab.open', undefined], ['settings.open', undefined]]);
   for (const target of [{ kind: 'tab', id: 99 }, { kind: 'tab', id: '14' }, { kind: 'pin', id: 'zz' }, { kind: 'folder', id: 'f9' }, { kind: 'space', id: 'nope' }, { kind: 'eval', id: 1 }, null]) {
@@ -277,21 +275,38 @@ test('an archived tab\'s menu: back, gone, or the whole archive gone, which asks
 test('view model: a menu shows its labels, not what they run; a confirming item asks', () => {
   // Each asked for, of something there: shown.
   const m = vm({ menu: { kind: 'space', id: 'work', x: 30, y: 40 } }).menu!;
-  assert.deepEqual(m.items.map((i) => i.label), ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', '', 'Move Left', 'Move Right', '', 'New Space', '', 'Delete Space']);
+  assert.deepEqual(m.items.map((i) => i.label), ['Edit Space…', 'Rename Space', 'Change Icon…', 'Edit Theme Color…', '', 'Move Left', 'Move Right', '', 'New Space', '', 'Delete Space…']);
   assert.deepEqual(Object.keys(m.items[0]).sort(), ['confirming', 'danger', 'hasKeys', 'hint', 'icon', 'id', 'inert', 'keys', 'label', 'mark', 'separator'], 'no action, no argument');
   assert.deepEqual([m.kind, m.id, m.x, m.y, m.hasItems], ['space', 'work', 30, 40, true]);
-  const asked = vm({ menu: { kind: 'space', id: 'work', x: 30, y: 40, confirming: 'i7' } }).menu!;
+  const asked = vm({ menu: { kind: 'space', id: 'work', x: 30, y: 40, asks: false, confirming: 'i7' } }).menu!; // (a theme that draws no question)
   assert.deepEqual(asked.items.at(-1), { id: 'i7', label: CONFIRM_LABEL, separator: false, danger: true, confirming: true, inert: false, hint: '', keys: '', hasKeys: false, icon: '', mark: null });
   const themed = buildViewModel({ state, ui: { windowId: W, menu: { kind: 'space', id: 'work', x: 30, y: 40 } }, platform: { features: { spaceThemes: true } } }).menu!;
   assert.ok(themed.items.some((i) => i.label === 'Change Theme…'), 'Margin.app\'s window: the theme store');
   assert.equal(vm({ menu: { kind: 'tab', id: 99 } }).menu, null, 'its tab is gone: no menu');
 });
 
+test('menus: the browser profiles of a space being made and of one being edited, the one it has marked', () => {
+  const features = { profileNames: { names: { safari: { a: 'Personal', b: 'Work' }, chrome: { c: 'Me' } }, fallback: { safari: 'a' } } };
+  const rows = (target: object, spaces = state.spaces) => menuItems({ kind: 'profile', ...target }, { state: { ...state, spaces }, space, features }).map((i) => [i.label, i.action, i.arg]);
+  assert.deepEqual(rows({}), [['Personal  ✓', 'newSpace.profile', { profile: 'a' }], ['Work', 'newSpace.profile', { profile: 'b' }]], 'none of its own: the browser\'s default');
+  assert.deepEqual(rows({ profile: 'b' }).map(([label]) => label), ['Personal', 'Work  ✓'], 'the one picked');
+  const own = state.spaces.map((s) => (s.id === 'work' ? { ...s, profile: 'b' } : s)) as typeof state.spaces;
+  assert.deepEqual(rows({ id: 'work' }, own), [['Personal', 'editor.profile', { profile: 'a' }], ['Work  ✓', 'editor.profile', { profile: 'b' }]]);
+  const edited = (more: object) => buildViewModel({ state: { ...state, spaces: own }, platform: { features } as any, ui: { windowId: W, editor: { spaceId: 'work', name: 'W', emoji: '', color: '', ...more } } }).editor!;
+  assert.deepEqual([edited({}).hasProfiles, edited({}).profileLabel, edited({ profile: 'a' }).profileLabel], [true, 'Profile: Work', 'Profile: Personal']);
+  const one = own.map((s) => (s.id === 'work' ? { ...s, browser: 'chrome' } : s)) as typeof state.spaces;
+  assert.equal(buildViewModel({ state: { ...state, spaces: one }, platform: { features } as any, ui: { windowId: W, editor: { spaceId: 'work', name: 'W', emoji: '', color: '' } } }).editor!.hasProfiles, false, 'only one: nothing to choose');
+});
+
 test('view model: the space editor, its swatches and its delete rule', () => {
   const e = vm({ editor: { spaceId: 'work', name: 'Deep W', emoji: '💼', color: SPACE_COLORS[2], confirmDelete: false } }).editor!; // a space there: shown
   assert.deepEqual([e.id, e.name, e.emoji, e.color, e.canDelete, e.cannotDelete, e.deleteLabel], ['work', 'Deep W', '💼', '#00b894', true, false, 'Delete']);
   assert.deepEqual(e.colors.map((c) => c.id), ['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7']);
-  assert.deepEqual(e.colors.filter((c) => c.selected).map((c) => c.color), ['#00b894']);
+  assert.deepEqual(e.colors.filter((c) => c.selected).map((c) => [c.color, c.label]), [['#00b894', 'Green']]);
+  // A swatch pressed is shown at once, and only then: the space's colour, its chip's.
+  const shows = (colored: boolean) => { const v = vm({ editor: { spaceId: 'home', name: 'H', emoji: '', color: SPACE_COLORS[2], colored } }); return [v.space.color, v.spaces.find((s) => s.id === 'home')!.color]; };
+  assert.deepEqual(shows(true), ['#00b894', '#00b894']);
+  assert.notEqual(shows(false)[0], '#00b894');
   assert.equal(vm({ editor: { spaceId: 'work', name: '', emoji: '', color: '', confirmDelete: true } }).editor!.deleteLabel, CONFIRM_LABEL);
   assert.equal(vm({ editor: { spaceId: 'gone', name: '', emoji: '', color: '' } }).editor, null);
   const only = buildViewModel({ state: { ...state, spaces: state.spaces.slice(0, 1) }, ui: { windowId: W, editor: { spaceId: 'home', name: 'Home', emoji: '', color: '' } } }).editor!;

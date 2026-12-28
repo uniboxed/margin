@@ -59,6 +59,7 @@ import { installToolbar } from './behaviors/toolbar.ts';
 import { installChrome } from './behaviors/chrome.ts';
 import { installRename } from './behaviors/rename.ts';
 import { installEditor } from './behaviors/editor.ts';
+import { installIconPicker } from './behaviors/icon-picker.ts';
 import { installLibraryPanels } from './behaviors/library-panels.ts';
 import { installActivity } from './behaviors/activity.ts';
 import { installBoosts } from './behaviors/boosts.ts';
@@ -1807,7 +1808,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // (The palette's rows as drawn: from the state as the UI shows it, a row closed a moment ago not among them.)
     const items = ui.palette.open ? paletteItems(viewState(state), now, host.platform) : [];
     const menu = ui.menu && vm ? menuItems((ui.menu as any), { state: viewState(state), space: vm.space, favorites: vm.favorites, features: (host.platform as any)?.features ?? null }) : [];
-    const colors = vm?.editor ? vm.editor.colors.map((c) => c.id) : [];
+    const colors = (vm?.editor ?? vm?.newSpace)?.colors.map((c) => c.id) ?? [];
     const noticeIds = vm?.notice?.actions.map((a) => a.id) ?? [];
     const promptIds = vm?.prompt?.actions.map((a) => a.id) ?? [];
     const settingIds = (settingsAction(info)?.vm ?? vm)?.settingsForm?.fields.filter((f) => f.isButton && !f.disabled).map((f) => f.id) ?? [];
@@ -1934,8 +1935,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         return true;
       case 'space.new': {
         // A new space opens in the editor once it's there (Arcadia); shown
-        // once the editor closes (not if it was deleted).
-        void Promise.resolve(host.send(type, payload)).then((res) => { if (typeof res?.spaceId === 'string') behaviors.editor.openWhenThere(res.spaceId, { fresh: true }); });
+        // once it's saved, gone again if it's cancelled.
+        const before = vm?.space.id;
+        void Promise.resolve(host.send(type, payload)).then((res) => { if (typeof res?.spaceId === 'string') behaviors.editor.openWhenThere(res.spaceId, { fresh: true, before }); });
         return true;
       }
       case 'folder.new': case 'folder.newIn': case 'folder.newWithTab': case 'folder.newWithPin':
@@ -2143,7 +2145,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'space.editBackground': return behaviors.backgroundPicker.open(arg, info);
       case 'picker.run': return behaviors.backgroundPicker.run(arg, info);
       case 'space.rename': return behaviors.rename.start('space', arg);
-      case 'folder.icon': return behaviors.menus.open({ kind: 'folderIcon', id: arg }, info?.point ?? { x: 0, y: 0 }, {});
+      case 'space.icon': case 'folder.icon': return behaviors.iconPicker.openFor(name === 'space.icon' ? 'space' : 'folder', arg, info);
+      case 'space.askDelete': return behaviors.editor.askDelete(arg);
       case 'folder.rename': return behaviors.rename.start('folder', arg);
       case 'tab.rename': return behaviors.rename.start('tab', arg);
       case 'pin.rename':
@@ -2189,10 +2192,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
           if (!row) return false;
           return behaviors.menus.open({ kind: row.kind, id: row.id }, box ? { x: box.left, y: box.bottom } : { x: 0, y: 0 }, { above: false });
         }
-        // Create a Space's profiles: under its Profile chip, while it's open.
+        // Create a Space's profiles, or the space editor's: under its Profile chip, while it's open.
         if (arg === 'profile') {
-          if (!ui.newSpace) return false;
-          return behaviors.menus.open({ kind: 'profile', id: null }, box ? { x: box.left, y: box.bottom } : { x: 0, y: 0 }, { above: false });
+          const picking = ui.newSpace ?? ui.editor;
+          if (!picking) return false;
+          return behaviors.menus.open({ kind: 'profile', id: ui.newSpace ? null : ui.editor!.spaceId, profile: picking.profile }, box ? { x: box.left, y: box.bottom } : { x: 0, y: 0 }, { above: false });
         }
         const above = !box || box.top + box.bottom >= win.innerHeight;
         return behaviors.menus.open({ kind: arg, id: null }, box ? { x: box.left, y: above ? box.top : box.bottom } : { x: 0, y: 0 }, { above });
@@ -2204,6 +2208,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'editor.delete': return behaviors.editor.remove();
       case 'editor.color': return behaviors.editor.color(arg);
       case 'editor.theme': return behaviors.editor.theme(arg);
+      case 'editor.profile': return behaviors.editor.profile(arg.profile);
       // Arc's Library and Create a Space (behaviors/ends.ts).
       // (Slid in or out as a swipe's would be, where the theme has Arc's ends; else at once.)
       case 'library.open': return behaviors.swipe?.slideLibrary?.(true) || behaviors.ends.openLibrary();
@@ -2227,6 +2232,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'newSpace.cancel': return behaviors.ends.cancelNewSpace();
       case 'newSpace.create': return behaviors.ends.createNewSpace();
       case 'newSpace.theme': return behaviors.ends.createNewSpace({ theme: true });
+      case 'newSpace.color': return behaviors.ends.setColor(arg);
       case 'newSpace.profile': return behaviors.ends.setProfile(arg.profile);
       // Margin's notices and prompts: a button is the host's to run (what
       // it does stays in Margin, as a menu item's), then it goes.
@@ -2235,6 +2241,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         // (A notice the view model made, the app's switch's, isn't the UI's own: its id is the model's.)
         const id = ui[which]?.id ?? vm?.[which]?.id;
         setUi({ [which]: null });
+        // (Margin's own question, answered here: a space deleted.)
+        if (which === 'prompt' && behaviors.editor.answered(id, arg)) return true;
         host.perform?.(which, { id, action: arg });
         return true;
       }
@@ -2452,6 +2460,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     prompts: installPrompts(rt),
     rename: installRename(rt),
     editor: installEditor(rt),
+    iconPicker: installIconPicker(rt),
     ends: installEnds(rt),
     spaceOrder: installSpaceOrder(rt),
     downloads: installDownloads(rt),
@@ -2691,9 +2700,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     /** What the background layer has drawn (ui/background.ts drawn), for the tests. */
     backgroundDrawn: () => background.drawn(),
     /** Open panels take the keys. Site controls live inside the theme and use its regular hit regions. */
-    get panelOpen() { return !!behaviors.backgroundPicker?.openFor || behaviors.toolbar.busy?.() || behaviors.activity.busy() || behaviors.boosts.busy() || behaviors.easels.busy(); },
+    get panelOpen() { return !!behaviors.backgroundPicker?.openFor || !!behaviors.iconPicker?.shown || behaviors.toolbar.busy?.() || behaviors.activity.busy() || behaviors.boosts.busy() || behaviors.easels.busy(); },
     closeSiteControls: () => behaviors.toolbar.close?.(),
-    panelRect: (): number[] | null => behaviors.activity.rect() ?? behaviors.boosts.rect() ?? behaviors.easels.rect() ?? behaviors.backgroundPicker?.rect() ?? null,
+    panelRect: (): number[] | null => behaviors.activity.rect() ?? behaviors.boosts.rect() ?? behaviors.easels.rect() ?? behaviors.iconPicker?.rect() ?? behaviors.backgroundPicker?.rect() ?? null,
     /** The picker's parts, for the tests (its content is closed to them). */
     pickerParts: () => behaviors.backgroundPicker?.parts() ?? null,
     /** How many of the picker's ticks played a haptic or a click (for the tests). */

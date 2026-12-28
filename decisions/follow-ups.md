@@ -37,10 +37,11 @@ Things to revisit. Remove an item once it's done.
   hosted leaves the app running (`hosted/engine.rs` `EngineOp::Close` finds no window and answers at once; the Mac quits
   the app), and a split's pane whose app quit isn't drawn as such (`hosted/ports.rs`; its hello always says none). The
   two fixed there, Close Window and a theme's full-screen button, want a try on the Windows laptop.
-- **A Chromium profile per space on the Mac** (decisions/2026-12-18-browser-settings.md): spaces name none, so every
-  Chrome item opens in the profile first used (decisions/2026-12-28-one-browser-profile-from-then-on.md). Windows learns each
-  copy's folder (host/browser_start.rs); the Mac could too, and the space editor could offer the browser's profiles.
-- **A space's profile can't be changed after it's made** (decisions/2026-12-28-settings.md).
+- **A Chromium profile per space on the Mac** (decisions/2026-12-18-browser-settings.md): a space can name one now (Edit
+  Space and Create a Space, where Margin knows several) and its new tabs open in that copy while it's linked, but the Mac
+  can't start Chrome in a profile whose copy isn't. One that names none opens in the profile first used
+  (decisions/2026-12-28-one-browser-profile-from-then-on.md). Windows learns each copy's folder (host/browser_start.rs); the
+  Mac could too.
 - **A Safari main window given up as lost** (decisions/2026-12-20-safari-main-window-relearn.md): its copy can't close it by
   its dead id, so after six asks the engine presses its own close button (2026-12-24). A split's show makes a lost window again
   too (2026-12-25). Check on the real screen: a moved main page found again by elimination after the
@@ -69,7 +70,6 @@ Things to revisit. Remove an item once it's done.
   2026-12-28 (decisions/2026-12-28-a-browsers-find-field.md), not looked at on the real screen yet: Chrome, Brave, Edge, and a split's lower pane.
 - **Brave, not done** (decisions/2026-12-27-brave.md): the first press of an extension in a run leaves an ordinary Brave window behind Margin; Beta,
   Nightly and Origin aren't hosted; the list there of what wasn't tried.
-- **The space's colour panel after its picture chooser is cancelled**: Escape goes to the page, so only Done closes it (2026-12-28).
 - **DuckDuckGo** (decisions/2026-12-27-duckduckgo-not-yet.md): look again if it lets people load extensions, or lists Margin's.
 - **The pane with the keys throws a shadow on a pane lower in order** (measured 2026-12-24: 13 % darker at that pane's edge,
   gone 35 points in; the panes without the keys: none to be seen). Why it's left: decisions/2026-12-24-small-leftovers.md

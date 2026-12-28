@@ -169,7 +169,7 @@ for (const [name, engine] of ENGINES) for (const [id, dir] of themesInScope(THEM
       // (Beside the menu: the first press is what closes it, before the page's own click.)
       await t.test('a menu put away by a double-click beside it: the menu goes and nothing opens', async () => {
         await ev(() => T.rtOpenMenu({ kind: 'add' }, { x: 700, y: 100 }));
-        await page.waitForTimeout(60);
+        await page.locator('m-menu').first().waitFor();
         assert.ok((await ev(() => T.rtUi())).menu, 'a menu open');
         assert.equal(await ev(({ x, y }) => T.rtClosestAt(x, y, 'm-menu'), spot!), false, 'the point is beside it');
         await dbl(spot!.x, spot!.y);

@@ -3174,8 +3174,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         app.activate(from: NSRunningApplication.current, options: [])
     }
     private(set) var handBacks: [pid_t] = []
+    // (Something of Margin's that wants them still, the color panel a file chooser was opened from: the app is the active
+    // one again and nothing more, the keys the panel's a moment later. Its window was key for the app's activation, and
+    // the page, which never let go, wouldn't ask again: Escape and ⌘Z went to the app until 2026-12-28.)
     func keysBack(_ why: String) {
-        guard let hosted, pageState == .shown else { return }
+        guard let hosted, pageState == .shown else { return keysAgain() }
         if !pageWantsKeyboard { letGoKeys() }
         keysGivenBack += 1
         if keysGivenBack == 1 || keysGivenBack % 200 == 0 { Diagnostics.note("Margin's window \(id): the keys back to the app shown: \(why) (\(keysGivenBack) so far)") }
@@ -3184,7 +3187,20 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             if handBacks.count > 50 { handBacks.removeFirst(handBacks.count - 50) }
             if !options.harness, owner?.desktop?.atFilm() != true { handBack(pid) } // (at its film: not there)
         }
+        if pageWantsKeyboard { return keysAgain() }
         owner?.onFieldClosed?(self)
+    }
+
+    // The keys taken again for a field or a panel of Margin's that never let go of them (nothing if none wants them then).
+    static let keysAgainAfter: TimeInterval = 0.05
+    func keysAgain() {
+        guard pageWantsKeyboard else { return }
+        let again = { [weak self] in
+            guard let self, !self.isClosed, self.pageWantsKeyboard, !self.panel.isKeyWindow, self.owner?.desktop?.away != true else { return }
+            self.takeKeys()
+        }
+        if options.harness { return again() } // (a test's clock: at once)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.keysAgainAfter, execute: again)
     }
 
     nonisolated static func ownerPid(_ number: Int) -> pid_t? {

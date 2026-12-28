@@ -34,7 +34,8 @@ export { WORDS };
 export type { PanelEvents, TickKind } from './controls.ts';
 
 const TAG = 'margin-background-picker';
-const PINNED = 'all:initial!important;position:fixed!important;inset:auto!important;margin:0!important;padding:0!important;border:0!important;'
+/** A panel's host in the top layer, its own style kept from every theme's rules. */
+export const PINNED = 'all:initial!important;position:fixed!important;inset:auto!important;margin:0!important;padding:0!important;border:0!important;'
   + 'background:transparent!important;display:block!important;z-index:2147483646!important;overflow:visible!important;'
   + 'opacity:1!important;visibility:visible!important;pointer-events:auto!important;transform:none!important;filter:none!important;';
 const SVG = 'http://www.w3.org/2000/svg';
@@ -78,10 +79,10 @@ box-shadow:0 2px 8px rgba(0,0,0,.3),0 0 0 .5px rgba(0,0,0,.2);transition:transfo
 .pm button{width:34px;height:34px;border-radius:10px;color:var(--m-soft)}
 .pm button:hover:not(:disabled){background:var(--m-ctl);color:var(--m-ink)}
 .presets{display:flex;align-items:center;gap:2px}
-.presets .nav{width:24px;height:34px;border-radius:8px;color:var(--m-soft);flex:none}
+.presets .nav{width:20px;height:34px;border-radius:8px;color:var(--m-soft);flex:none}
 .presets .nav:hover{background:var(--m-ctl);color:var(--m-ink)}
 .swatches{flex:1;display:grid;grid-template-columns:repeat(9,1fr);gap:4px;justify-items:center}
-.swatches button{width:24px;height:24px;border-radius:50%;background:var(--m-c);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3),0 1px 2px rgba(0,0,0,.28)}
+.swatches button{width:22px;height:22px;border-radius:50%;background:var(--m-c);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3),0 1px 2px rgba(0,0,0,.28)}
 .swatches button[aria-checked="true"]{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3),0 0 0 2px var(--m-paper),0 0 0 3.5px var(--m-ink)}
 .picture{display:flex;align-items:center;gap:6px;min-height:34px;padding:0 2px}
 .picture .add{flex:1;height:32px;border-radius:9px;background:var(--m-ctl);display:flex;gap:6px;justify-content:center;font-size:12.5px}
@@ -247,8 +248,12 @@ export function createPickerPanel({ rt, state: start, point, events, scale = () 
       return b;
     }));
   }
+  // Used for all spaces, nothing changed since: its button takes that back.
+  let usedFor: PickerState | null = null;
   function draw() {
     const state = s.state;
+    const words = usedFor === state ? WORDS.allUndo : WORDS.all;
+    if (all.textContent !== words) { all.textContent = words; all.setAttribute('aria-label', words); view.help(all, words); }
     for (const b of appearanceButtons) b.setAttribute('aria-checked', String(b.dataset.appearance === state.appearance));
     minus.disabled = state.colors.length === 0;
     plus.disabled = state.colors.length >= MAX_COLORS;
@@ -309,9 +314,10 @@ export function createPickerPanel({ rt, state: start, point, events, scale = () 
   });
   listen(all, 'click', () => {
     s.settle();
-    events.all(s.state);
+    if (usedFor === s.state) { events.undo(); return; }
+    if (events.all(s.state)) { usedFor = s.state; draw(); return; }
     all.textContent = WORDS.allDone;
-    const t = setTimeout(() => { all.textContent = WORDS.all; }, 1500);
+    const t = setTimeout(draw, 1500);
     offs.push(() => clearTimeout(t));
   });
   click(done, () => events.done());

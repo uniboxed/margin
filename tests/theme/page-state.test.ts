@@ -52,7 +52,7 @@ for (const [engineName, engine] of ENGINES) {
           await ev(() => T.mountRuntime({ width: 1440, height: 900, container: 'document', platform: { browser: 'safari', os: 'mac' }, hosted: true }));
           await page.waitForFunction(() => T.rtLayouts().length > 0);
           await ev(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-          await page.waitForTimeout(350); // (the card's own transitions, as it settles)
+          await page.waitForFunction(() => document.querySelector('[m-page-state]') && !document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)); // (the card's own transitions, as it settles)
           await page.mouse.move(40, 450); // (over the sidebar: nothing of the theme's hover over the page's place)
           const l = (await ev(() => T.rtLayouts())).at(-1)!;
           const radii = (await ev(() => T.rtRadii())) ?? [];

@@ -77,6 +77,9 @@ export const OWN_SURFACES = Object.freeze({
     tool: ['.pm button', '.presets .nav', '.appearance button', '.picture .remove'], tabs: ['.fits', '.appearance'], tab: ['.fits button', '.appearance button'],
     range: ['.slider'], list: ['.field'], note: ['.note', '[m-dial-label]'], foot: ['.foot'],
   }, ['title', 'field', 'presets', 'picture', 'slider', 'dial', 'foot']),
+  'icon-picker': surface('The icons a space or a folder can have', 'panel', '.panel', {
+    window: ['.panel'], bar: ['.top'], field: ['input'], button: ['.none'], heading: ['h3'], list: ['.list'], tool: ['.icon'], tabs: ['.groups'], tab: ['.groups button'], note: ['.say'], foot: ['.groups'],
+  }),
   'library-panels': surface('Easels, Link Routing and Boosts in the Library', 'panel', ':host', {
     bar: ['header'], title: ['header>span'], field: ['input'], select: ['select'], button: ['footer button', 'form button'], main: ['form button'],
     list: ['main'], row: ['.item', 'section'], tool: ['section button:not([role=switch])'], switch: ['[role=switch]'], note: ['small', 'output', 'main>p'], foot: ['footer'],

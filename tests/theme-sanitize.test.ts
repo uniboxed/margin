@@ -440,6 +440,8 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   const settingsTab = ['settings.category'];
   // A theme per space (2026-11-20): the editor's theme, a space's menu's and Settings' Theme.
   const spaceThemes = ['editor.theme', 'space.setTheme'];
+  // A space's icon picked, its browser profile, its deleting asked about (2026-12-28).
+  const spaceEdits = ['space.icon', 'editor.profile', 'space.setProfile', 'space.askDelete'];
   // Track 2 M2.1 (Arc QoL): copy URL, duplicate, mute, unload/sleep, reopen last archived (a toast goes by itself: no close).
   const arcQol = ['tab.ask', 'tab.copyUrl', 'pin.copyUrl', 'tab.duplicate', 'tab.mute', 'tab.unload', 'archive.restoreLast'];
   // Track 2 M2.2 (Sticky Pins, Inline Rename, Nested Folders).
@@ -464,7 +466,7 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   // The flexible split view (docs/FLEX-SPLIT.md step 2): a sidebar row dropped on the page.
   const flexSplit = ['split.drop', 'split.swapPanes', 'split.arrange'];
   // M2.10, the ends of the spaces (docs/ARC-SIDEBAR.md): Arc's Library and its Create a Space.
-  const arcEnds = ['library.open', 'library.close', 'library.section', 'library.searchHistory', 'archive.remove', 'archive.clear', 'space.menu', 'space.move', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.profile'];
+  const arcEnds = ['library.open', 'library.close', 'library.section', 'library.searchHistory', 'archive.remove', 'archive.clear', 'space.menu', 'space.move', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.color', 'newSpace.profile'];
   // The theme store, a page of Margin's own (docs/THEME-STORE.md).
   const themeStore = ['themes.open'];
   // The command bar's New Window (docs/ARC-COMMAND-BAR.md step 6): a Margin window of its own, as ⌘N.
@@ -484,7 +486,7 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   const quickBar = ['quickBar.close', 'quickBar.minimize', 'quickBar.zoom', 'quickBar.copy', 'quickBar.open', 'quickBar.menu', 'quickBar.openIn'];
   // Undo (2026-12-28): the last change of the library, the toast's button; pins, folders and favorites dropped anywhere they can go.
   const undo = ['undo', 'toast.run', 'pin.toTabs', 'pin.moveToSpace', 'folder.moveToSpace', 'favorite.addAt', 'favorite.addPinAt', 'favorite.pinAt', 'favorite.toTabs', 'split.addPin', 'split.addFavorite'];
-  assert.deepEqual(Object.keys(ACTIONS).sort(), [...plan, ...undo, ...stop, 'palette.run', ...step2, ...step3, ...step4, ...settingsTab, ...spaceThemes, ...arcQol, ...arcM22, ...arcM23, ...arcM24, ...arcM25, ...arcM26, ...arcM27, ...arcM29, ...arcM210, ...flexSplit, ...arcEnds, ...themeStore, ...commandBar, ...scope, ...history, ...pip, ...windowButtons, ...quickBar].sort());
+  assert.deepEqual(Object.keys(ACTIONS).sort(), [...plan, ...undo, ...stop, 'palette.run', ...step2, ...step3, ...step4, ...settingsTab, ...spaceThemes, ...spaceEdits, ...arcQol, ...arcM22, ...arcM23, ...arcM24, ...arcM25, ...arcM26, ...arcM27, ...arcM29, ...arcM210, ...flexSplit, ...arcEnds, ...themeStore, ...commandBar, ...scope, ...history, ...pip, ...windowButtons, ...quickBar].sort());
   assert.ok(isAction('tab.activate'));
   assert.equal(isAction('toString'), false);
   assert.equal(isAction('__proto__'), false);

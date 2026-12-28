@@ -365,13 +365,13 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         const count = (await sent()).length;
         const chip = await rect('.chip', 1);
         await page.mouse.click(chip.x, chip.y, { button: 'right' });
-        assert.deepEqual((await vm()).menu, ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', '', 'New Space', '', 'Delete Space']);
-        let del = (await ev(() => T.rtBoxText('.menu-item', 'Delete Space')))!;
+        assert.deepEqual((await vm()).menu, ['Edit Space…', 'Rename Space', 'Change Icon…', 'Edit Theme Color…', '', 'New Space', '', 'Delete Space…']);
+        const del = (await ev(() => T.rtBoxText('.menu-item', 'Delete Space…')))!;
         await page.mouse.click(del.x, del.y);
-        assert.equal((await vm()).menu!.at(-1), 'Really delete?');
         assert.equal((await sent()).length, count, 'nothing yet');
-        del = (await ev(() => T.rtBoxText('.menu-item', 'Really delete?')))!;
-        await page.mouse.click(del.x, del.y);
+        assert.deepEqual(await ev(() => T.rtText('.prompt-title')), ['Delete Work?']);
+        const yes = (await ev(() => T.rtBoxText('.prompt button', 'Delete Space')))!;
+        await page.mouse.click(yes.x, yes.y);
         assert.deepEqual((await sent()).at(-1), ['deleteSpace', { spaceId: 'work' }]);
         // The "+" button's menu, above it.
         await click('[aria-label="New folder, space or Easel"]');

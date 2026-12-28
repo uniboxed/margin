@@ -261,7 +261,7 @@ test('menu items, swatches and menus a button opens are checked too', () => {
 });
 
 test('only behaviors and menus run two-value actions and space.delete; a theme\'s click never does', () => {
-  assert.deepEqual([...BEHAVIOR_ONLY].sort(), ['archive.clear', 'favorite.addAt', 'favorite.addPinAt', 'favorite.move', 'favorite.pinAt', 'favorite.setTitle', 'folder.move', 'folder.moveToSpace', 'folder.nest', 'folder.setIcon', 'folder.setName', 'newSpace.profile', 'pin.move', 'pin.moveToSpace', 'pin.setTitle', 'space.delete', 'space.move', 'space.setBackground', 'space.setName', 'space.setTheme', 'space.update', 'split.arrange', 'split.drop', 'split.resize', 'split.swapPanes', 'tab.ask', 'tab.move', 'tab.moveToSpace', 'tab.nest', 'tab.pinAt', 'tab.setTitle']);
+  assert.deepEqual([...BEHAVIOR_ONLY].sort(), ['archive.clear', 'editor.profile', 'favorite.addAt', 'favorite.addPinAt', 'favorite.move', 'favorite.pinAt', 'favorite.setTitle', 'folder.move', 'folder.moveToSpace', 'folder.nest', 'folder.setIcon', 'folder.setName', 'newSpace.profile', 'pin.move', 'pin.moveToSpace', 'pin.setTitle', 'space.delete', 'space.move', 'space.setBackground', 'space.setName', 'space.setProfile', 'space.setTheme', 'space.update', 'split.arrange', 'split.drop', 'split.resize', 'split.swapPanes', 'tab.ask', 'tab.move', 'tab.moveToSpace', 'tab.nest', 'tab.pinAt', 'tab.setTitle']);
   // (The runtime refuses these from a theme's click before any check: tests/theme/browser.test.ts.)
   assert.equal(checkAction('tab.moveToSpace', { tab: 14, space: 'work' }, ctx).ok, true, 'a good move, still only Margin\'s');
   assert.equal(BEHAVIOR_ONLY.has('folder.delete'), false, 'a folder\'s pins stay: a button may delete it');
@@ -287,8 +287,9 @@ test('the mapping: the behaviors\' and menus\' actions become the requests today
   assert.deepEqual(req('space.update', { space: 'work', name: 'W', emoji: '🧠', color: '#00b894', theme: 'pixel' }), send('renameSpace', { spaceId: 'work', name: 'W', emoji: '🧠', color: '#00b894', theme: 'pixel' }));
   assert.deepEqual(req('space.update', { space: 'work', name: 'W', emoji: '🧠', color: '#00b894', theme: null }), send('renameSpace', { spaceId: 'work', name: 'W', emoji: '🧠', color: '#00b894', theme: null }), 'none: the profile\'s');
   assert.deepEqual(req('space.setTheme', { space: 'work', theme: 'pixel' }), send('setSpaceTheme', { spaceId: 'work', theme: 'pixel' }));
+  assert.deepEqual(req('space.setProfile', { space: 'work', profile: 's-1' }), send('setSpaceProfile', { spaceId: 'work', profile: 's-1' }));
   assert.deepEqual(req('space.delete', 'side'), send('deleteSpace', { spaceId: 'side' }));
-  for (const name of ['folder.rename', 'space.rename', 'menu.run', 'editor.color', 'editor.theme']) assert.equal(req(name, 'x').kind, 'local', name);
+  for (const name of ['folder.rename', 'space.rename', 'menu.run', 'editor.color', 'editor.theme', 'newSpace.color', 'space.icon', 'space.askDelete']) assert.equal(req(name, 'x').kind, 'local', name);
   for (const name of ['menu.close', 'editor.save', 'editor.cancel', 'editor.delete']) assert.deepEqual(req(name), { kind: 'local', name });
 });
 

@@ -70,7 +70,7 @@ export async function mountOwn(page: Page, id: string, { toolbar = true, setting
 
 /** Each surface as it's opened: `[its name in the table, what it's called here]`. */
 export const OWN_VIEWS = {
-  'site-panel': 'site-panel', 'site-developer': 'site-panel', extensions: 'site-panel', picker: 'picker',
+  'site-panel': 'site-panel', 'site-developer': 'site-panel', extensions: 'site-panel', picker: 'picker', icons: 'icon-picker',
   routing: 'library-panels', 'library-easels': 'library-panels', 'library-boosts': 'library-panels', downloads: 'activity', media: 'activity',
   easel: 'easels', boost: 'boosts', store: 'theme-store', 'store-theme': 'theme-store', 'try-bar': 'try-bar', tooltip: 'tooltips',
 } as const satisfies Record<string, OwnName>;
@@ -99,6 +99,12 @@ export async function openOwn(page: Page, view: OwnView) {
     case 'picker': {
       await go('space.editBackground', await page.evaluate(() => __rt.runtime!.vm!.space.id));
       const panel = page.locator('margin-background-picker .panel');
+      await panel.waitFor();
+      return panel;
+    }
+    case 'icons': {
+      await go('space.icon', await page.evaluate(() => __rt.runtime!.vm!.space.id));
+      const panel = page.locator('margin-icon-picker .panel');
       await panel.waitFor();
       return panel;
     }
