@@ -1,0 +1,16 @@
+/* Back, forward, reload: three raised keys, their signs lit from the left; the grain under the pointer, white held. */
+.nextstep .margin-sidebar .top { flex: none; display: flex; gap: 1px; height: 24px; margin: 0; overflow: visible; }
+.nextstep .nx-defs { position: absolute; width: 0; height: 0; }
+.nextstep .nx-ink-1 { stop-color: var(--n-ink1); }
+.nextstep .nx-ink-2 { stop-color: var(--n-ink2); }
+.nextstep .margin-sidebar .nx-key { position: relative; flex: none; display: grid; place-items: center; width: 26px; height: 24px; padding: 0; border: 0; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); outline: none; }
+.nextstep .nx-key svg { grid-area: 1 / 1; width: 16px; height: 16px; pointer-events: none; }
+.nextstep .nx-key .lit { fill: var(--n-lit); }
+.nextstep .nx-key .ink { fill: url(#nextstep-ink); stroke: var(--n-ink3); stroke-width: 1; }
+.nextstep .nx-key .ink4 { fill: var(--n-ink2); }
+.nextstep .nx-key .line { fill: none; stroke: var(--n-ink2); stroke-width: 2; }
+.nextstep .nx-key .lit.line { stroke: var(--n-lit); }
+.nextstep .margin-sidebar .nx-key:is(:hover, :focus-visible) { background: var(--n-grain-hover); --n-ink1: #7a7a96; --n-ink2: #22223a; --n-ink3: #000000; --n-lit: #ffffff; }
+.nextstep .margin-sidebar .nx-key:active { background: var(--n-sel); box-shadow: var(--n-down); --n-ink1: #7a7a96; --n-ink2: #22223a; --n-ink3: #000000; --n-lit: #aaaaaa; }
+.nextstep .nx-key:not(.loading) .nx-stop, .nextstep .nx-key.loading .nx-again { display: none; }
+.arcadia.nextstep.creating .margin-sidebar .top .nav { display: none; }

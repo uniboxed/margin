@@ -111,7 +111,8 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   plasma: look('#3daee9', 0, '#eff0f1', '#202326'),
   platinum: look('#666699', 0, '#dddddd', '#3f3f43'),
   macintosh: look('#000000', 0, '#ffffff', '#000000'),
-  nextstep: look('#555577', 0, '#aaaaaa', '#3a3a3d'),
+  // The workspace: the space's own hue at the slate's depth (--n-ground-light, --n-ground-dark: its look.css).
+  nextstep: { space: '#555577', draw: (s, a) => ({ ground: fromOklch(s, a === 'dark' ? { L: 0.27, maxC: 0.045 } : { L: 0.46, maxC: 0.055 }), under: null }) },
   beos: look('#336698', 0, '#d8d8d8', '#38383b'),
   dos: look('#0000aa', 0, '#aaaaaa', '#0000aa'),
 };

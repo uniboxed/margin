@@ -1,0 +1,27 @@
+/* The address: a white sunken field; the site's own things a small raised key at its end. */
+.nextstep .margin-sidebar .address-bar { position: relative; flex: 1; min-width: 0; height: 24px; margin: 0; }
+.nextstep .margin-sidebar .address { display: flex; align-items: center; width: 100%; height: 24px; padding: 0 26px 1px 8px; border: 0; border-radius: 0; background: var(--n-field); box-shadow: var(--n-in); color: var(--n-fg); font: 13px/21px var(--n-font); text-align: left; outline: none; }
+.nextstep .margin-sidebar .address:focus-visible { box-shadow: var(--n-in), inset 0 0 0 3px var(--n-fg); }
+.nextstep .margin-sidebar .address .host { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nextstep .margin-sidebar .address .hint { color: var(--n-hint); }
+.nextstep .margin-sidebar .address-tools { position: absolute; top: 3px; right: 3px; display: flex; }
+.nextstep .margin-sidebar .address-tool { position: relative; display: grid; place-items: center; width: 20px; height: 18px; padding: 0; border: 0; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); outline: none; }
+.nextstep .margin-sidebar .address-tool::before { content: ""; position: absolute; inset: -3px 0; }
+.nextstep .margin-sidebar .address-tool:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--n-grain-hover); color: #000000; }
+.nextstep .margin-sidebar .address-tool:active { background: var(--n-sel); box-shadow: var(--n-down); color: #000000; }
+.nextstep .margin-sidebar .address-tool svg.k-i { width: 14px; height: 14px; }
+.nextstep .margin-sidebar .nx-copy { display: none; }
+.nextstep .margin-sidebar .address-bar:is(:hover, :focus-within) .nx-copy { display: grid; }
+.nextstep .margin-sidebar .address-bar:is(:hover, :focus-within) .address { padding-right: 47px; }
+.nextstep .nx-site { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1; }
+.nextstep .nx-site .knob { fill: var(--n-face); }
+.nextstep .address-tool:is(:hover, :focus-visible, :active) .nx-site .knob { fill: #ffffff; }
+/* Margin's own site keys in the same place (its extensions' too), as small keys. */
+.nextstep m-site-tools { height: 18px; }
+.nextstep m-site-tools button { border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); }
+.nextstep m-site-tools button:is(:hover, :focus-visible, [aria-expanded="true"], [aria-busy="true"]) { background: var(--n-grain-hover); color: #000000; }
+.arcadia.nextstep[m-site-tools] .margin-sidebar .address-bar .address { padding-right: calc(var(--tools-width) + 6px); }
+.arcadia.nextstep[m-site-tools] .margin-sidebar .address-bar:is(:hover, :focus-within) .address { padding-right: calc(var(--tools-width) + 26px); }
+.arcadia.nextstep[m-site-tools] .margin-sidebar .address-tools { right: calc(var(--tools-width) + 3px); }
+.arcadia.nextstep[m-site-tools] .margin-sidebar .address-tool.site { display: none; }
+.arcadia.nextstep.creating .margin-sidebar .address-bar { display: none; }
