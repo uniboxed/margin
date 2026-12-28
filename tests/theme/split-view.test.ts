@@ -535,6 +535,15 @@ for (const [name, engine] of ENGINES) {
         await frames(page);
         const picked = (await ev(() => T.rtSent())).filter(([type]) => type === 'activateTab');
         assert.deepEqual(picked.map(([, p]) => p.tabId), [tabs[1]], `Try Again: the pane picked: ${JSON.stringify(await ev(() => T.rtSent()))}`);
+        // Why it has no window is said in it as on the page's own card, and its button does what helps (ui/page-card.ts).
+        await ev((item) => T.rtPanesUnopened([item], { [item]: 'outside' }), String(tabs[1]));
+        await frames(page);
+        words = await ev(() => T.rtPaneWords());
+        assert.ok(/ is open outside Margin\.$/.test(words[1].text ?? '') && /^Quit /.test(words[1].retry ?? '') && words[1].inside, `its browser's open outside: ${JSON.stringify(words[1])}`);
+        await page.mouse.click(words[1].x, words[1].y);
+        await frames(page);
+        const quits = (await ev(() => T.rtPerformedFull())).filter(([name]) => name === 'browser.fix').map(([, a]) => (a as { action: string }).action);
+        assert.deepEqual(quits, ['quit'], 'asked to quit, the pane not picked');
         await ev((item) => T.rtPaneLoading({ item, name: 'Notes' }), String(tabs[1]));
         await frames(page);
         words = await ev(() => T.rtPaneWords());

@@ -67,11 +67,11 @@ Margin.app (a regular app: its Dock icon, its menu bar, Mission Control shows "M
    `AutoShowToolbarInFullScreen` = 1 means the toolbar hides (Tirth's Safari
    has 1; STP had 0, which is "always show" and gave the band). A Safari
    already open the normal way gets no launch arguments: its own setting
-   decides, and its own menu bar slides out at the top edge. Since
-   2026-11-26 the person is asked once before Margin hosts it whether to
-   restart it (Margin's Safari from then on; margin-core
-   session/restart.rs, DECISIONS.md "Restarting a Safari the person
-   opened, asked first"). Safari's sidebar must be hidden in hosted
+   decides, and its own menu bar slides out at the top edge. Margin leaves
+   it alone: a page's card says it's open outside Margin, with Quit Safari,
+   and Margin's own is started once it has quit (margin-core
+   session/outside.rs, `decisions/2026-12-28-one-card-says-why.md`).
+   Safari's sidebar must be hidden in hosted
    windows (Margin replaces it).
 2. **Mission Control.** A hosted app's full-screen Space is listed by Mission
    Control (`SLSCopyManagedDisplaySpaces`). **Found 2026-11-15 (own test

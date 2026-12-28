@@ -22,10 +22,15 @@ export function installEmpty(rt: Rt) {
   // (A real press only, as the theme's actions take: ui/render.ts View.listen.)
   const trusted = (e: Event) => view.options.trustedOnly === false || e.isTrusted;
 
+  // (Asked at the pointer's press, before a menu closes itself at the same one: the click that puts a menu away is no
+  // first half of a double-click.)
+  let clear = false;
+  rt.listen(rt.win, 'pointerdown', () => { clear = nothingOpen(); }, true);
+
   rt.listen(container, 'mousedown', (e: MouseEvent) => {
     if (e.detail <= 1) first = null;
     if (e.button !== 0 || MODIFIERS(e) || e.detail !== 1 || !trusted(e) || !view.owns(e.target)) return;
-    first = nothingOpen() && isEmpty(view, e.target) ? { target: e.target } : null;
+    first = clear && nothingOpen() && isEmpty(view, e.target) ? { target: e.target } : null;
   });
 
   rt.listen(container, 'dblclick', (e: MouseEvent) => {

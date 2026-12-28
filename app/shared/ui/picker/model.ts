@@ -36,6 +36,8 @@ export type PickerState = {
   appearance: Appearance,
   /** The background's picture (M2.9 step 7): its id in Margin.app's store, how it fits, where it's held. */
   image: SpaceBackground['image'] | null,
+  /** The space's own colour (`#rgb`, `#rrggbb`): the first colour where an edit needs one and there's none (`started`). */
+  own?: string | null,
 };
 
 // The hidden wheel: lightness and chroma from the centre (Lc, Cc) to the rim (Le, Ce).
@@ -89,16 +91,16 @@ function follow(s: PickerState, key: Point, count: number, keyColor = colorAt(ke
   return { ...s, key, colors: count > 0 ? [keyColor, ...others] : [], free: false };
 }
 
-/** The picker's state for a stored background (null: none yet: no colours). */
-export function stateOf(bg: SpaceBackground | null | undefined): PickerState {
+/** The picker's state for a stored background (null: none yet: no colours); `own`: the space's own colour. */
+export function stateOf(bg: SpaceBackground | null | undefined, own: string | null = null): PickerState {
   const read = bg ? backgroundOf(bg) : null;
-  if (!read) return { key: null, colors: [], free: false, wheel: 'analogous', intensity: 0.5, texture: 'grain', amount: 0, appearance: 'auto', image: null };
+  if (!read) return { key: null, colors: [], free: false, wheel: 'analogous', intensity: 0.5, texture: 'grain', amount: 0, appearance: 'auto', image: null, own };
   return {
     key: read.colors.length ? pointOf(read.colors[0]) : null,
     colors: [...read.colors],
     free: read.colors.length > 1,
     wheel: read.wheel, intensity: read.intensity, texture: read.texture, amount: read.amount, appearance: read.appearance,
-    image: read.image ?? null,
+    image: read.image ?? null, own,
   };
 }
 
@@ -125,9 +127,11 @@ export function moveKnob(s: PickerState, index: number, p: Point): PickerState {
   return moveKey(s, { angle: p.angle - offset, d: p.d });
 }
 
-/** One more colour (at most three), following the key; the first at the last key's point, or a soft one. */
+/** One more colour (at most three), following the key; the first at the last key's point, else the space's own colour, or
+ *  a soft one. */
 export function addColor(s: PickerState): PickerState {
   if (s.colors.length >= MAX_COLORS) return s;
+  if (!s.key && s.own) return pickPreset(s, s.own);
   if (!s.key || !s.colors.length) return follow(s, s.key ?? { angle: 30, d: 0.45 }, 1);
   return follow(s, s.key, s.colors.length + 1, s.colors[0]);
 }
@@ -154,9 +158,12 @@ export function pickPreset(s: PickerState, hex: string): PickerState {
   return follow(s, pointOf(exact), Math.max(1, s.colors.length), exact);
 }
 
-export const setIntensity = (s: PickerState, v: number): PickerState => ({ ...s, intensity: Math.round(clamp01(v) * 100) / 100 });
+/** With nothing drawn yet, the space's own colour to draw: the intensity and the texture are how a background looks, so
+ *  the first of them moved starts one. (Light or dark needs none: decisions/2026-12-08-space-appearance-alone.md.) */
+const started = (s: PickerState): PickerState => (s.colors.length || s.image || !s.own ? s : pickPreset(s, s.own));
+export const setIntensity = (s: PickerState, v: number): PickerState => ({ ...started(s), intensity: Math.round(clamp01(v) * 100) / 100 });
 /** The dial turned to a step (0–AMOUNT_STEPS). */
-export const setAmount = (s: PickerState, v: number): PickerState => ({ ...s, amount: Math.round(clamp01(v) * AMOUNT_STEPS) / AMOUNT_STEPS });
+export const setAmount = (s: PickerState, v: number): PickerState => ({ ...started(s), amount: Math.round(clamp01(v) * AMOUNT_STEPS) / AMOUNT_STEPS });
 export const setAppearance = (s: PickerState, appearance: Appearance): PickerState => ({ ...s, appearance });
 
 // ---- the picture (M2.9 step 7) -------------------------------------------------------------------------------
@@ -179,14 +186,14 @@ export const removePicture = (s: PickerState): PickerState => (s.image ? { ...s,
 
 /** A texture chosen; at amount 0 it starts showing (FIRST_AMOUNT). */
 export function setTexture(s: PickerState, texture: Texture): PickerState {
-  return TEXTURES.includes(texture) ? { ...s, texture, amount: s.amount > 0 ? s.amount : FIRST_AMOUNT } : s;
+  return TEXTURES.includes(texture) ? { ...started(s), texture, amount: s.amount > 0 ? s.amount : FIRST_AMOUNT } : s;
 }
 
 /** The next texture (or the one before); at amount 0 it starts showing (FIRST_AMOUNT). */
 export function cycleTexture(s: PickerState, dir: 1 | -1 = 1): PickerState {
   const i = TEXTURES.indexOf(s.texture);
   const texture = TEXTURES[(i + dir + TEXTURES.length) % TEXTURES.length];
-  return { ...s, texture, amount: s.amount > 0 ? s.amount : FIRST_AMOUNT };
+  return { ...started(s), texture, amount: s.amount > 0 ? s.amount : FIRST_AMOUNT };
 }
 
 // ---- presets -----------------------------------------------------------------------------------------------------

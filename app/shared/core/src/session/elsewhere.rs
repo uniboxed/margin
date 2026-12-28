@@ -68,7 +68,7 @@ impl Core {
         self.show_elsewhere(item, was, None);
     }
 
-    /// A card's words for `item` (elsewhere's, minimized's): the app's name, else the page's title, else its address
+    /// A card's words for `item` (elsewhere's, minimized's, failed's): the app's name, else the page's title, else its address
     /// (120 characters at most: counted as Unicode scalars, as step 1's caps), and the app it's shown with. None: no
     /// such item.
     pub(crate) fn card_name(&self, item: &str) -> Option<(String, String)> {
@@ -282,6 +282,7 @@ impl Core {
         self.forget_elsewhere(Some(window), None);
         self.minimized.borrow_mut().remove(&window);
         self.outside.borrow_mut().remove(&window);
+        self.failed.borrow_mut().remove(&window);
         self.outside_taken.borrow_mut().retain(|(w, _)| *w != window);
         self.set_requested(window, None);
         self.edit(Field::Shown, |s| s.shown.remove(&window));

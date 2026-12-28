@@ -491,7 +491,7 @@ for (const [name, engine] of ENGINES) {
           await page.locator('.preview-round').nth(1).click({ button: 'right' });
           await page.waitForFunction(() => T.rtCount('m-menu [role^="menuitem"]') > 0, undefined, { timeout: scaled(2000) });
           const items = await ev(() => T.rtText('m-menu [role^="menuitem"]'));
-          assert.ok(items.includes('Copy URL') && items.includes('Open in Split View') && items.some((t) => t.startsWith('Open in ') && t !== 'Open in Split View'), JSON.stringify(items));
+          assert.ok(items.includes('Copy URL') && items.includes('Open in Split View') && items.some((t) => t.includes('Open in ') && t !== 'Open in Split View'), JSON.stringify(items));
           await page.keyboard.press('Escape');
           await page.waitForFunction(() => T.rtCount('m-menu [role^="menuitem"]') === 0, undefined, { timeout: scaled(2000) });
 

@@ -502,6 +502,26 @@ fn activity_follows_the_visit_across_reload_compaction_and_clear() {
 }
 
 #[test]
+fn every_page_visited_newest_first_for_view_history() {
+    let mut h = HistoryStore::in_memory();
+    h.seen(&load("https://docs.example/api", "The API reference"), NOW - 60.0 * MIN);
+    h.seen(&load("https://news.example/", "News"), NOW - 30.0 * MIN);
+    h.seen(&load("https://news.example/", "News"), NOW);
+    h.seen(&load("https://a.example/", "A"), NOW - 20.0 * MIN);
+    let urls = |rows: Vec<Value>| rows.iter().map(|r| r["url"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    let all = h.activity("pages", "", NOW);
+    assert_eq!(
+        (all[0]["kind"].clone(), all[0]["at"].as_f64()),
+        (json!("page"), Some(NOW)),
+        "each once, its last visit"
+    );
+    assert_eq!(urls(all), ["https://news.example/", "https://a.example/", "https://docs.example/api"]);
+    assert_eq!(urls(h.activity("pages", "reference docs", NOW)), ["https://docs.example/api"], "every word, any order");
+    h.delete("https://news.example/", NOW);
+    assert_eq!(h.activity("pages", "", NOW).len(), 2);
+}
+
+#[test]
 fn preview_and_quick_visits_are_distinct_and_clear_with_history() {
     let mut h = HistoryStore::in_memory();
     let card = "https://preview.example/path";

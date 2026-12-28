@@ -9,6 +9,7 @@
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
 import { panelAt, panelRoot } from '../panel-root.ts';
+import { arranged } from '../own-layout.ts';
 import { panelTheme } from '../easel-style.ts';
 import { REMOVE_PREFIX, STORE_REPORT, STORE_TRY, THEME_EXPORT, THEME_SHARE, themeText, UNLINK_PREFIX } from '../settings-form.ts';
 import { NEW_SPACE_THEME, newSpaceTheme, spaceThemeId } from '../space-theme.ts';
@@ -39,14 +40,16 @@ type Kept = {
   /** How far the list, and the theme's page, are scrolled. */
   top: number, pageTop: number,
   turned: string | null, focus: string | null,
-  /** A theme being tried: the space it's drawn in, what that space had before (null: none of its own), and whether the
-   *  library says it yet. */
-  trying: { space: string, theme: string, before: string | null, seen: boolean } | null,
+  /** The themes being tried, by the space each is drawn in: what that space had before (null: none of its own), and
+   *  whether the library says it yet. */
+  trying: Map<string, { theme: string, before: string | null, seen: boolean }>,
+  /** Use in Every Space just pressed: the theme, and what each space it was given to had before. */
+  every: { theme: string, before: [space: string, theme: string | null][] } | null,
   images: Map<string, HTMLImageElement>,
 };
 const windows = new WeakMap<object, Kept>();
 const keptOf = (host: object): Kept => {
-  if (!windows.has(host)) windows.set(host, { space: null, open: null, shot: 'window', mode: null, group: 'all', find: '', sort: 'margin', top: 0, pageTop: 0, turned: null, focus: null, trying: null, images: new Map() });
+  if (!windows.has(host)) windows.set(host, { space: null, open: null, shot: 'window', mode: null, group: 'all', find: '', sort: 'margin', top: 0, pageTop: 0, turned: null, focus: null, trying: new Map(), every: null, images: new Map() });
   return windows.get(host)!;
 };
 
@@ -128,60 +131,96 @@ export function installThemeStore(rt: Rt) {
   const colors = (el: HTMLElement, t: StoreTheme) => {
     const c = t.pictures?.[mode()];
     if (!c) return;
-    el.style.setProperty('--tp', c.paper);
-    el.style.setProperty('--ti', c.ink);
+    el.style.setProperty('--m-tp', c.paper);
+    el.style.setProperty('--m-ti', c.ink);
   };
 
   const setTheme = (space: string, theme: string | null) => rt.dispatch('space.setTheme', { space, theme }, 'behavior') !== false;
   function use(t: StoreTheme, space: { id: string, name?: string } | null = target()) {
     if (!space || !t.here) return;
-    if (kept.trying?.space === space.id) kept.trying = null;
+    kept.trying.delete(space.id);
     if (themeOf(spaces().find((s) => s.id === space.id) ?? null) === t.id || setTheme(space.id, t.id)) say(`${nameOf(space)} uses ${t.name} now.`);
     tryBar();
   }
 
   // ---- a theme tried ---------------------------------------------------------------------------------------------
   // It's used for real, so that a person can work in it: every page, as long as they like. Margin's own bar stays at the
-  // window's foot in that space until they keep it or put the one from before back.
+  // window's foot in that space until they keep it or put the one from before back. Each space has its own; one tried in
+  // a space not shown brings that space in front, where it's seen. Used in every space, the same bar offers Undo.
   let bar: HTMLElement | null = null;
   let barSays = '';
   function tryIt(t: StoreTheme, space = target()) {
     if (!space || !t.here) return;
-    const before = kept.trying?.space === space.id ? kept.trying.before : (space as { theme?: string }).theme ?? null;
+    const before = hadBefore(space);
     if (!setTheme(space.id, t.id)) return;
-    kept.trying = { space: space.id, theme: t.id, before, seen: false };
+    kept.trying.set(space.id, { theme: t.id, before, seen: false });
+    kept.every = null;
     say(`Trying ${t.name} in ${nameOf(space)}.`);
+    if (space.id !== rt.vm?.space?.id) {
+      kept.space = space.id;
+      rt.dispatch('space.switch', space.id, 'behavior');
+    }
     tryBar();
   }
-  function endTry(keep: boolean) {
-    const was = kept.trying;
+  /** The theme a space had of its own before the one it's trying, if it's trying one (null: none of its own). */
+  const hadBefore = (space: { id: string }) => (kept.trying.has(space.id) ? kept.trying.get(space.id)!.before : ownOf(space.id));
+  const ownOf = (space: string) => (spaces().find((s) => s.id === space) as { theme?: string } | undefined)?.theme ?? null;
+  function endTry(space: string, keep: boolean) {
+    const was = kept.trying.get(space);
     if (!was) return;
-    kept.trying = null;
-    if (!keep) setTheme(was.space, was.before);
+    kept.trying.delete(space);
+    if (!keep) setTheme(space, was.before);
     tryBar();
     refresh();
   }
-  function tryBar() {
-    const t = kept.trying;
-    const space = t && spaces().find((s) => s.id === t.space);
-    // (Its space gone, or another theme chosen for it elsewhere: there's nothing to put back.)
-    if (t) {
-      const its = (space as { theme?: string } | undefined)?.theme === t.theme;
-      if (!space || (t.seen && !its)) kept.trying = null; else t.seen ||= its;
+  /** Light or dark as the sidebar is: its own choice, else the system's. */
+  const scheme = () => {
+    const own = view.rootElement()?.getAttribute('m-appearance');
+    return own === 'light' || own === 'dark' ? own : 'light dark';
+  };
+  function useEverywhere(t: StoreTheme) {
+    const others = spaces().filter((s) => themeOf(s) !== t.id || kept.trying.has(s.id));
+    const before = others.map((s): [string, string | null] => [s.id, hadBefore(s)]);
+    for (const s of others) use(t, s);
+    kept.every = { theme: t.id, before };
+    say(`Every space uses ${t.name} now.`);
+    tryBar();
+  }
+  function endEvery(keep: boolean) {
+    const was = kept.every;
+    kept.every = null;
+    // (Not one given another theme since. One the library hasn't told of yet still says what it had.)
+    if (was && !keep) for (const [space, before] of was.before) if (spaces().some((s) => s.id === space) && [was.theme, before].includes(ownOf(space))) setTheme(space, before);
+    tryBar();
+    refresh();
+  }
+  /** What the bar at the window's foot says and does now; null: no bar. */
+  function barNow() {
+    const named = (id: string) => storeThemes(features()).find((x) => x.id === id)?.name ?? id;
+    for (const [id, t] of kept.trying) {
+      // (Its space gone, or another theme chosen for it elsewhere: there's nothing to put back.)
+      const its = ownOf(id) === t.theme;
+      if (!spaces().some((s) => s.id === id) || (t.seen && !its)) kept.trying.delete(id); else t.seen ||= its;
     }
-    const shown = kept.trying && space && space.id === rt.vm?.space?.id ? space : null;
-    const words = shown ? `Trying ${storeThemes(features()).find((x) => x.id === t!.theme)?.name ?? t!.theme} in ${nameOf(shown)}` : '';
+    const space = spaces().find((s) => s.id === rt.vm?.space?.id);
+    const trying = space && kept.trying.get(space.id);
+    if (trying) return { of: space.id, words: `Trying ${named(trying.theme)} in ${nameOf(space)}`, back: 'Put Back', keep: 'Keep It', end: (keep: boolean) => endTry(space.id, keep) };
+    return kept.every ? { of: '', words: `Every space uses ${named(kept.every.theme)} now`, back: 'Undo', keep: 'Done', end: endEvery } : null;
+  }
+  function tryBar() {
+    const now = barNow();
+    const words = now ? `${now.of}:${now.words}` : '';
     // (The bar is over the page's foot: its last line is scrolled clear of it.)
     if (mount) store.classList.toggle('trying', !!words);
     if (words === barSays && (!words || bar?.isConnected)) return;
     barSays = words;
     bar?.remove();
     bar = null;
-    if (!words) return rt.panelChanged();
+    if (!now) return rt.panelChanged();
     bar = h('div', { 'data-theme-try': '' });
     bar.style.cssText = 'all:initial!important;position:fixed!important;left:50%!important;bottom:18px!important;transform:translateX(-50%)!important;z-index:2147483000!important;display:block!important;pointer-events:auto!important';
-    panelRoot(bar, rt).append(h('style', {}, TRY_STYLE), h('div', { class: 'try', role: 'group', 'aria-label': words },
-      h('span', { role: 'status' }, words), h('button', { click: () => endTry(false) }, 'Put Back'), h('button', { class: 'go', click: () => endTry(true) }, 'Keep It')));
+    panelRoot(bar, rt, 'try-bar', TRY_STYLE).append(h('div', { class: 'try', role: 'group', 'aria-label': now.words, style: `color-scheme:${scheme()}` },
+      h('span', { role: 'status' }, now.words), h('button', { click: () => now.end(false) }, now.back), h('button', { class: 'go', click: () => now.end(true) }, now.keep)));
     view.rootElement()?.append(bar);
     rt.panelChanged();
   }
@@ -208,7 +247,7 @@ export function installThemeStore(rt: Rt) {
     if (!c) return;
     if (at != null && !c.el.classList.contains('live')) {
       const r = c.pic.getBoundingClientRect();
-      c.el.style.setProperty('--way', at < r.left + r.width / 2 ? '-1' : '1');
+      c.el.style.setProperty('--m-way', at < r.left + r.width / 2 ? '-1' : '1');
     }
     c.el.classList.add('live');
     void c.flip.offsetWidth; // (its front as it stands first: the turn starts from it)
@@ -276,7 +315,7 @@ export function installThemeStore(rt: Rt) {
   const spaceMark = (s: { emoji?: string, color?: string }) => {
     if (s.emoji) return h('span', { 'aria-hidden': 'true' }, themeText(s.emoji, 8));
     const dot = h('i', { class: 'dot' });
-    if (/^#[0-9a-f]{3,8}$/i.test(s.color ?? '')) dot.style.setProperty('--c', s.color!);
+    if (/^#[0-9a-f]{3,8}$/i.test(s.color ?? '')) dot.style.setProperty('--m-c', s.color!);
     return dot;
   };
   /** What can be done with a theme, its main one first: on a card's back, and at the head of the theme's page. */
@@ -284,9 +323,9 @@ export function installThemeStore(rt: Rt) {
     const out: HTMLElement[] = [];
     const where = nameOf(space);
     const go = (key: string, label: string, name: string, click: () => void, main = false) => out.push(h('button', { class: main ? 'b go' : 'b', 'data-key': `${key}:${t.id}`, 'aria-label': name, click }, label));
-    const trying = kept.trying?.theme === t.id && kept.trying.space === space?.id;
+    const trying = !!space && kept.trying.get(space.id)?.theme === t.id;
     if (t.here && (!mine || trying)) go('use', trying ? 'Keep It' : `Use in ${where}`, `Use ${t.name} in ${where}`, () => use(t), true);
-    if (trying) go('back', 'Put Back', `Put back the theme ${where} had`, () => endTry(false));
+    if (trying) go('back', 'Put Back', `Put back the theme ${where} had`, () => endTry(space!.id, false));
     if (t.here && mine && !trying && page) out.push(h('span', { class: 'used now' }, tick(), `In use in ${where}`));
     if (t.here && !mine && page) go('try', 'Try It', `Try ${t.name} in ${where}`, () => tryIt(t));
     // (One of the store's not here yet is only ever tried first: Margin.app downloads it and draws it, and Use Theme in
@@ -324,13 +363,16 @@ export function installThemeStore(rt: Rt) {
     const sort = h('select', { 'aria-label': 'Order', 'data-key': 'sort', change: () => { kept.sort = sort.value; refresh(); } }, STORE_SORTS.map((s) => h('option', { value: s.id }, s.name)));
     sort.value = kept.sort;
     const modes = modeSwitch();
-    const top = h('header', { class: 'top' },
-      h('div', { class: 'bar' }, h('h1', { tabindex: -1 }, 'Themes'), h('span', { class: 'pick' }, h('i', { 'aria-hidden': 'true' }, 'for'), picker, down()), h('span', { class: 'gap' }),
-        h('span', { class: 'find' }, svg('M9.2 9.2 12.5 12.5M10 6A4 4 0 1 1 2 6 4 4 0 0 1 10 6'), field), modes, doneButton()),
-      h('div', { class: 'bar second' }, groups, h('span', { class: 'gap' }), h('span', { class: 'pick' }, sort, down())));
+    const top = h('header', { class: 'top' });
+    const title = h('h1', { tabindex: -1 }, 'Themes'), done = doneButton();
+    const space = h('span', { class: 'pick' }, h('i', { 'aria-hidden': 'true' }, 'for'), picker, down()), order = h('span', { class: 'pick' }, sort, down());
+    const find = h('span', { class: 'find' }, svg('M9.2 9.2 12.5 12.5M10 6A4 4 0 1 1 2 6 4 4 0 0 1 10 6'), field);
     const foot = h('section', { class: 'foot', 'aria-label': 'Add a theme' });
     body = h('div', { class: 'body', tabindex: -1, scroll: () => { kept.top = body.scrollTop; top.classList.toggle('under', kept.top > 0); drawings.quiet(); } }, grid, nothing, foot);
-    store.replaceChildren(top, body, live);
+    store.replaceChildren(...arranged(rt.theme?.own, 'theme-store', doc, { title, space, find, modes, done, groups, sort: order, body }, () => {
+      top.append(h('div', { class: 'bar' }, title, space, h('span', { class: 'gap' }), find, modes, done), h('div', { class: 'bar second' }, groups, h('span', { class: 'gap' }), order));
+      return [top, body];
+    }), live);
     drawings.begin(body, 200);
 
     let choices = '';
@@ -454,8 +496,9 @@ export function installThemeStore(rt: Rt) {
       h('div', { class: 'stage' }, h('div', {}, shots.length ? [big, h('div', { class: 'strip' }, thumbs.map((x) => x.el), modes)] : h('p', { class: 'say' }, `${noPicture(t).textContent} ${t.here ? '' : 'Try It shows it in your own window.'}`)),
         h('aside', {}, facts, more)),
       h('p', { class: 'lead' }, t.description || 'Its author wrote no description.'), options?.el, t.here && where));
-    const top = h('header', { class: 'top' }, h('div', { class: 'bar' }, h('button', { class: 'crumb', 'data-key': 'back', click: () => open(null) }, svg('M8.8 3 4.8 7l4 4'), 'Themes'), h('span', { class: 'gap' }), doneButton()));
-    store.replaceChildren(top, body, live);
+    const back = h('button', { class: 'crumb', 'data-key': 'back', click: () => open(null) }, svg('M8.8 3 4.8 7l4 4'), 'Themes'), done = doneButton();
+    store.replaceChildren(...arranged(rt.theme?.own, 'theme-store', doc, { back, done, body },
+      () => [h('header', { class: 'top' }, h('div', { class: 'bar' }, back, h('span', { class: 'gap' }), done)), body]), live);
     drawings.begin(body, 420);
     let at = '';
     refresh = () => {
@@ -467,7 +510,7 @@ export function installThemeStore(rt: Rt) {
       const mine = !!space && used.some((s) => s.id === space.id);
       const keys = [`${STORE_TRY}${t.id}`, `${THEME_SHARE}${t.id}`, `${THEME_EXPORT}${t.id}`, `${STORE_REPORT}${t.id}`, ...(t.from === 'folder' ? ['themeLink'] : [])];
       const fresh = newSpaceTheme(rt.state?.settings, f);
-      const key = JSON.stringify([[...by], space?.id, mode(), kept.shot, t.row, keys.map(said), fresh, kept.trying]);
+      const key = JSON.stringify([[...by], space?.id, mode(), kept.shot, t.row, keys.map(said), fresh, [...kept.trying]]);
       if (key === at) return;
       const top = at ? body.scrollTop : 0;
       at = key;
@@ -508,7 +551,7 @@ export function installThemeStore(rt: Rt) {
     const all = [...by].flatMap(([id, list]) => list.map((s) => ({ ...s, theme: id })));
     const order = spaces().map((s) => all.find((x) => x.id === s.id)!).filter(Boolean);
     const others = order.filter((s) => s.theme !== t.id);
-    const everywhere = others.length > 1 && h('button', { class: 'b', 'data-key': 'every', click: () => { for (const s of others) use(t, s); say(`Every space uses ${t.name} now.`); } }, 'Use in Every Space');
+    const everywhere = others.length > 1 && h('button', { class: 'b', 'data-key': 'every', click: () => useEverywhere(t) }, 'Use in Every Space');
     const box = h('input', { type: 'checkbox', 'data-key': 'fresh', change: () => saveFresh(box.checked ? t.id : '') });
     box.checked = fresh === t.id;
     el.replaceChildren(h('h2', {}, 'Your spaces'),
@@ -544,7 +587,7 @@ export function installThemeStore(rt: Rt) {
   function dress() {
     panelTheme(store, rt.themeInfo.id, rt.state?.settings);
     const key = pageAccent(rt.themeInfo.id, rt.state?.settings?.themes?.[rt.themeInfo.id], rt.vm?.space?.color);
-    if (key) store.style.setProperty('--key', key); // (else the theme's, or its scheme's: `panelTheme`)
+    if (key) store.style.setProperty('--m-key', key); // (else the theme's, or its scheme's: `panelTheme`)
   }
   /** What the page is made for: anything else that changes is drawn into it as it stands. */
   const madeFor = () => { const f = features(); return JSON.stringify([f?.userThemes ?? null, f?.themeStore ?? null]); };
@@ -553,17 +596,16 @@ export function installThemeStore(rt: Rt) {
     mount = h('div', { 'data-theme-store': '' });
     mount.style.cssText = `all:initial!important;display:block!important;contain:strict!important;overflow:hidden!important;border-radius:inherit!important;${
       win.getComputedStyle(slot).position === 'static' ? 'position:relative!important;height:100%!important;width:100%!important' : 'position:absolute!important;inset:0!important;z-index:1!important'}`;
-    root = panelRoot(mount, rt);
+    root = panelRoot(mount, rt, 'theme-store', STORE_STYLE);
     live = h('output', { class: 'sr', 'aria-live': 'polite' });
     store = h('main', { class: barSays ? 'store trying' : 'store', 'aria-label': 'Themes', keydown: keys, pointermove: (e: PointerEvent) => { lastX = e.clientX; } });
     // (Which part has the keyboard, for the page's next draw in another theme. The page is held still while that theme
     // comes, and lets go of the keys by itself: still this one's.)
     store.addEventListener('focusin', (e) => { kept.focus = (e.target as HTMLElement).dataset?.key ?? null; });
     store.addEventListener('focusout', (e) => { if (!e.relatedTarget && !slot.inert && !away) kept.focus = null; });
-    const own = view.rootElement()?.getAttribute('m-appearance');
-    store.style.colorScheme = own === 'light' || own === 'dark' ? own : 'light dark';
+    store.style.colorScheme = scheme();
     dress();
-    root.append(h('style', {}, STORE_STYLE), store);
+    root.append(store);
     slot.append(mount);
     const focus = kept.focus;
     drawnFor = madeFor();

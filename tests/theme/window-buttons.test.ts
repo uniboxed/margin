@@ -113,8 +113,8 @@ for (const [name, engine] of ENGINES) {
       const rest = there(await read(page), 'at rest', 'Exit Full Screen');
       for (const b of rest) await page.mouse.click(b.x, b.y);
       assert.deepEqual(await page.evaluate(() => T.rtPerformed().filter((n) => n.startsWith('window.'))), NAMES);
-      // (By what's drawn, however a theme draws it and in whichever order: the first two change as the pointer comes onto the third.)
-      const seen = async (of: typeof rest) => { await page.evaluate(() => T.rtFrames(2)); const left = Math.min(...of.map((b) => b.left)), right = Math.max(...of.map((b) => b.right)); return (await page.screenshot({ clip: { x: left, y: of[0].top, width: right - left, height: of[0].bottom - of[0].top } })).toString('base64'); };
+      // (By what's drawn, however a theme draws it: the first two change as the pointer comes onto the third.)
+      const seen = async (of: typeof rest) => { await page.evaluate(() => T.rtFrames(2)); return (await page.screenshot({ clip: { x: of[0].left, y: of[0].top, width: of.at(-1)!.right - of[0].left, height: of[0].bottom - of[0].top } })).toString('base64'); };
       const two = rest.slice(0, 2);
       const over = await seen(two);
       await page.mouse.move(700, 500);

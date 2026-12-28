@@ -10,8 +10,8 @@
 // window (`--m-menu-x`, `--m-menu-y`), and gives it the keys: ↓/↑ move
 // between items (the pointer too), Enter runs one, Escape closes. A press
 // anywhere else, the window losing focus, or the row going away closes it.
-// An item that asks first (Delete Space) says "Really delete?" on its
-// first press.
+// An item that asks first (Delete Space, in a theme that draws none of
+// Margin's questions) says "Really delete?" on its first press.
 import { hoverSelector } from '../hover-marks.ts';
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
@@ -21,7 +21,7 @@ import type { MenuTarget } from './menu-items.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
 
 // What a row's action says it is (for rows with no m-drag).
-const ROW_OF_ACTION: Record<string, MenuTarget['kind']> = { 'tab.activate': 'tab', 'split.focus': 'tab', 'pin.open': 'pin', 'favorite.open': 'favorite', 'folder.toggle': 'folder', 'space.switch': 'space', 'space.edit': 'space' };
+const ROW_OF_ACTION: Record<string, MenuTarget['kind']> = { 'tab.activate': 'tab', 'split.focus': 'tab', 'pin.open': 'pin', 'favorite.open': 'favorite', 'folder.toggle': 'folder', 'space.switch': 'space', 'space.edit': 'space', 'archive.restore': 'archived', 'archive.remove': 'archived' };
 
 export function installMenus(rt: Rt) {
   const { view, container, doc } = rt;
@@ -65,18 +65,19 @@ export function installMenus(rt: Rt) {
 
   // The theme's way of drawing "+" (`--m-add-menu` on its root: `arc`, Arc's popover and items; M2.10).
   const lookOf = (kind: string) => {
-    if (kind !== 'add') return arcadiaBuilt(rt.themeInfo.id) && ['tab', 'pin', 'space'].includes(kind) ? 'compact' : null;
+    if (kind !== 'add') return arcadiaBuilt(rt.themeInfo.id) && ['tab', 'pin', 'space', 'archived'].includes(kind) ? 'compact' : null;
     const root = rt.view.rootElement?.();
     const look = root ? (rt.win as Window).getComputedStyle(root).getPropertyValue('--m-add-menu').trim() : '';
     return look === 'arc' ? 'arc' : null;
   };
-  function show(target: { kind: any; id: any; } | { kind: string; id?: any; }, point: { x: number; y: number; }, { above = false } = {}) {
+  function show(target: { kind: any; id?: any; profile?: string | null }, point: { x: number; y: number; }, { above = false } = {}) {
     stopHover();
     if (compact && target.kind === 'add' && rt.ui.menu?.kind === 'add') { close(); return true; }
     const selection = rt.behaviors.selection.menuFor(target.kind, target.id);
     // (A favorite's tile shows no name in most themes: nothing to rename there.)
     const named = target.kind === 'favorite' || target.kind === 'tab' ? rt.behaviors.rename.shown(target.kind, target.id) : undefined;
-    rt.setUi({ menu: { kind: target.kind, named, id: target.id ?? null, x: point.x, y: point.y, above, confirming: null, look: lookOf(target.kind), selection } });
+    const creates = view.reads('newSpace') || undefined, asks = rt.behaviors.editor.asks();
+    rt.setUi({ menu: { ...target, kind: target.kind, named, creates, asks, id: target.id ?? null, x: point.x, y: point.y, above, confirming: null, look: lookOf(target.kind), selection } });
     if (!rt.vm?.menu) { rt.setUi({ menu: null }); return false; }
     return true;
   }
@@ -207,7 +208,7 @@ export function installMenus(rt: Rt) {
   rt.listen(rt.win, 'blur', () => close());
 
   return {
-    open: (target: { kind: string, id?: any }, point: { x: number, y: number }, options: { above?: boolean }) => show(target, point, options),
+    open: (target: { kind: string, id?: any, profile?: string | null }, point: { x: number, y: number }, options: { above?: boolean }) => show(target, point, options),
     close,
     pointAt, stopHover,
     /** An item chosen: its action, checked; one that asks first, asked. */
@@ -268,7 +269,8 @@ export function installMenus(rt: Rt) {
       if (compact) {
         s.toggleAttribute('m-creation', creation);
         s.toggleAttribute('m-below', creation && !rt.ui.menu?.above); // (under its button: a theme's arrow is at its top)
-        drawMenuIcons(s, rt.themeInfo.marks);
+        const marks = new Map(vm.menu.panels.flatMap((p) => p.items.map((i) => [i.id, i.mark] as const)));
+        drawMenuIcons(s, rt.themeInfo.marks, (item) => marks.get(String(view.actionOf(item)?.arg)) ?? null);
         let current: HTMLElement | null = null;
         for (const item of s.querySelectorAll<HTMLElement>('.menu-item[data-icon^="group-"]')) {
           if (!item.hasAttribute('aria-haspopup')) item.setAttribute('aria-haspopup', 'menu');

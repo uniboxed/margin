@@ -1,0 +1,15 @@
+{
+  "format": 2,
+  "id": "nextstep",
+  "name": "NeXTSTEP",
+  "version": "0.1.0",
+  "author": "Margin",
+  "tagline": "Black title bars, a dock of tiles, light gray bevels, 1989",
+  "description": "Light gray panels with black titles, a menu that stays open, and a dock of tiles down the edge.",
+  "licence": "Icons: MIT, see icons/LICENSE-Pixelarticons.txt",
+  "modes": ["fullscreen", "windowed", "inpage"],
+  "settings": {
+    "sidebarWidth": { "type": "number", "default": 290, "min": 220, "max": 500, "step": 2, "label": "Sidebar width" }
+  },
+  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 220, "sidebarMax": 500, "sidebarDefault": 290 }
+}

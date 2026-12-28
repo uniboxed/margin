@@ -1,11 +1,9 @@
-// The next space in its own theme (app/shared/ui/next-space.ts): the rules of it that need no page. What it draws and how
-// it comes in: tests/theme/next-space.test.ts.
+// The next space's own theme (app/shared/ui/next-space.ts): the rules of it that need no page. What it draws and how it
+// comes in: tests/theme/next-space.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cssIn } from '../app/shared/ui/scheme-css.ts';
-import { plateColor } from '../app/shared/ui/plate-color.ts';
-import { createToolbarTints } from '../app/shared/ui/toolbar-tint.ts';
-import { FADE_FULL, SHEET_ASK, SHEET_START, fadeAt, sheetCurve } from '../app/shared/ui/swipe-slot.ts';
+import { mixArea, sameArea, type Area } from '../app/shared/ui/space-switch-motion.ts';
 
 test('a theme\'s CSS in one light or dark: what asks for the page\'s is answered', () => {
   const css = '@media (prefers-color-scheme: dark) { .a { color: red } } @media (prefers-color-scheme:light) and (min-width: 9px) { .b { color: blue } } .c { color-scheme: light dark } .d { color-scheme: dark light; } .e { color-scheme: dark }';
@@ -26,39 +24,40 @@ test('light-dark(): the one asked for, whatever is in it', () => {
   assert.deepEqual(both('light-dark(red) x'), ['light-dark(red) x', 'light-dark(red) x']);
 });
 
-test('a sheet\'s settle: from where it is to its place, never back nor past it, still at its end', () => {
-  for (const [from, v, to] of [[0, SHEET_START, 1], [0, 0, 1], [0.4, 9, 1], [0.6, 0, 1], [-0.3, 0, -1], [-0.3, -40, -1], [0.45, 0, 0], [0.45, 3, 0]]) {
-    const c = sheetCurve(from, v, to)!, { points } = c;
-    assert.deepEqual([points[0], points.at(-1)], [0, 1]);
-    for (let i = 1; i < points.length; i++) assert.ok(points[i] >= points[i - 1] && points[i] <= 1, `${from} to ${to}: ${points[i - 1]} then ${points[i]}`);
-    assert.ok(c.duration >= 250 && c.duration <= 600, `${c.duration} ms`);
-    // (Its last step of a window 1,700 px wide: under two pixels.)
-    assert.ok((1 - points.at(-2)!) * 1700 < 2, `ends with a jump of ${(1 - points.at(-2)!) * 1700} px`);
+const area = (left: number, top: number, radius: number, more: Partial<Area> = {}): Area => ({
+  insets: { left, top, right: 8, bottom: 8 }, radius, radii: [radius, radius, radius, radius], outer: { left, top, right: 8, bottom: 8, radius }, container: { width: 1280, height: 720 }, ...more,
+});
+
+test('the page area on its way from one theme\'s card to the other\'s: whole points, never past either, its corners between', () => {
+  const a = area(260, 8, 6, { fills: ['#111111'], under: '#eeeeee' }), b = area(246, 64, 0, { fills: ['#222222'], under: '#dddddd' });
+  assert.deepEqual([mixArea(a, b, 0), mixArea(a, b, 1)], [a, b]);
+  let last = a;
+  for (let t = 0.05; t < 1; t += 0.05) {
+    const m = mixArea(a, b, t);
+    assert.ok(Number.isInteger(m.insets.left) && Number.isInteger(m.insets.top), `${m.insets.left}, ${m.insets.top}`);
+    assert.ok(m.insets.left <= last.insets.left && m.insets.left >= 246 && m.insets.top >= last.insets.top && m.insets.top <= 64 && m.radii[0] <= last.radii[0]);
+    // (It leaves some of its old place: the old theme's colour round it till it's there.)
+    assert.deepEqual([m.fills, m.under], [a.fills, b.under]);
+    last = m;
   }
-  // A click's is under way at once, and nearly there soon.
-  const click = sheetCurve(0, SHEET_START, 1)!, at = (ms: number) => click.points[Math.round(ms / click.duration * (click.points.length - 1))];
-  assert.ok(at(17) > 0.05 && at(250) > SHEET_ASK, `${at(17)} in its first frame, ${at(250)} after 250 ms`);
-  assert.equal(sheetCurve(1, 0, 1), null);
+  assert.deepEqual(mixArea(area(260, 8, 6), area(246, 8, 0, { fills: ['#222222'] }), 0.5).fills, ['#222222'], 'only growing: the new one\'s from the first');
+  assert.deepEqual([sameArea(a, area(260, 8, 6)), sameArea(a, area(260, 8, 7)), sameArea(a, b)], [true, false, false]);
 });
 
-test('a list\'s own drawing is in by two thirds of the way, never less further on', () => {
-  assert.equal(fadeAt(0), 0);
-  assert.equal(fadeAt(FADE_FULL), 1);
-  assert.equal(fadeAt(1), 1);
-  for (let q = 0; q < 1; q += 0.05) assert.ok(fadeAt(q + 0.05) >= fadeAt(q));
-});
-
-test('a window\'s plate while its space slides in: the colour seen there next, never the theme\'s white before a dark app', () => {
-  const tints = createToolbarTints(), page = { id: 7, url: 'https://a.example/' }, app = { id: 3, url: 'app://com.apple.Dictionary' };
-  const of = (tab: object | null, dark: boolean, engine = 'webkit') => plateColor(tab, { tints, dark, engine });
-  assert.deepEqual([of(app, true), of(app, false)], ['#1e1e1e', '#ffffff']);
-  assert.equal(of({ id: 4, url: '', target: { kind: 'app', bundleId: 'com.apple.Dictionary' } }, true), '#1e1e1e');
-  // A page that hasn't said its colour: Safari's is empty and dark on a dark Mac; elsewhere the theme's loader's.
-  assert.deepEqual([of(page, true), of(page, false), of(page, true, 'chromium')], ['#1e1e1e', null, null]);
-  tints.receive({ tabId: 7, url: page.url, color: '#ff8800' });
-  assert.deepEqual([of(page, true), of(page, false, 'chromium')], ['#ff8800', '#ff8800']);
-  tints.receive({ tabId: 7, url: page.url, color: '' });
-  assert.equal(of(page, true), null, 'it said it has none');
-  // Not open (its loader comes first), a page of Margin's own.
-  assert.deepEqual([of(null, true), of({ id: 5, url: 'margin://settings' }, true)], [null, null]);
+test('a split\'s panes each go to their own place, the line between them as wide', () => {
+  const split = (left: number, top: number, ids = ['a', 'b']) => {
+    const w = (1280 - left - 8 - 8) / 2, h = 720 - top - 8;
+    return area(left, top, 0, { split: 's', panes: [{ id: ids[0], rect: [left, top, w, h] }, { id: ids[1], rect: [left + w + 8, top, w, h] }] });
+  };
+  const a = split(260, 8), b = split(246, 64);
+  for (const t of [0.2, 0.5, 0.8]) {
+    const [p, q] = mixArea(a, b, t).panes!;
+    assert.ok(Math.abs(q.rect[0] - (p.rect[0] + p.rect[2]) - 8) <= 1, `${q.rect[0] - p.rect[0] - p.rect[2]} at ${t}`);
+    assert.ok([...p.rect, ...q.rect].every(Number.isInteger));
+  }
+  // Panes the old one hasn't: in the card as it is on its way, not in the new one's place from the first.
+  const single = area(260, 8, 6), m = mixArea(single, b, 0.25), [p, q] = m.panes!;
+  assert.deepEqual([p.rect[0], p.rect[1], q.rect[0] + q.rect[2], q.rect[1] + q.rect[3]], [m.insets.left, m.insets.top, 1280 - m.insets.right, 720 - m.insets.bottom]);
+  assert.ok(m.insets.top < 40 && Math.abs(q.rect[0] - p.rect[0] - p.rect[2] - 8) <= 1);
+  assert.deepEqual([sameArea(a, split(246, 64, ['a', 'c'])), sameArea(a, split(260, 8))], [false, true]);
 });

@@ -9,6 +9,7 @@
 // sets variables is everyone's: it's what the look's tokens are handed on by, and draws nothing.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { parseHtml, tokenizeCss, type Token } from '../app/shared/ui/sanitize.ts';
+import { isOwnBlock, OWN_SURFACES } from '../app/shared/ui/own-surfaces.ts';
 import type { Look } from '../app/shared/ui/themes/packages.ts';
 
 const THEMES = new URL('../app/shared/ui/themes/', import.meta.url);
@@ -48,6 +49,8 @@ export const LOOK_PARTS: Readonly<Record<string, { what: string, css?: boolean, 
   'site-panel': { what: 'the site\'s card: its controls and extensions', css: true, drawn: ['m-site-panel', 'site-card', 'site-actions', 'site-tiles', 'site-manage', 'site-pin', 'site-setting', 'site-host', 'site-origin', 'm-ext-icon'] },
   split: { what: 'Split View: the panes, the one with the keys, the dividers', css: true, drawn: ['m-pane', 'm-divider'] },
   tooltips: { what: 'the tooltip under the pointer', css: true, drawn: ['m-tool-hint'] },
+  // What else Margin makes and works itself (ui/own-surfaces.ts): `@layer margin-<name>` blocks, each in a file of its own.
+  ...Object.fromEntries(Object.entries(OWN_SURFACES).filter(([name]) => isOwnBlock(name) && !['picker', 'page-toolbar', 'site-panel', 'tooltips'].includes(name)).map(([name, own]) => [name, { what: `${own.what} (\`@layer margin-${name}\`)`, css: true }])),
 });
 /** The parts that only hold others: their names say where a rule is, so it's theirs only when it's about them. */
 const HOLDS = new Set(['window', 'sidebar']);
@@ -263,7 +266,7 @@ export function ownParts(id: string, dir = new URL(`${id}/parts/`, THEMES), othe
 /** The rules every look shares, in their order. */
 export const SHARED = ['arcadia/theme.css', 'looks/base.css', 'looks/icons.css'];
 /** The window's shapes a look asks for (ui/themes/packages.ts): bars across it. */
-export const shapeSheets = ({ bar, strip, foot }: Look): string[] => [...(bar ? ['looks/bar.css'] : []), ...(strip || foot ? ['looks/across.css'] : [])];
+export const shapeSheets = ({ bar, strip, foot, side, lid }: Look): string[] => [...(bar ? ['looks/bar.css'] : []), ...(strip || foot || side || lid ? ['looks/across.css'] : [])];
 /** The sheets a look is made of but its own: Arcadia's and the looks' shared rules, without the parts it owns. (Its shape's
  *  stay whole: they lay the parts out whoever owns them, and aren't a part's design.) */
 export function sharedSheets(own: ReadonlySet<string>, look: Look = {}): string[] {
@@ -271,11 +274,14 @@ export function sharedSheets(own: ReadonlySet<string>, look: Look = {}): string[
   return [...SHARED.map(themeText).map((css) => (own.size ? rulesFor(css, keep) : css)), ...shapeSheets(look).map(themeText)];
 }
 /** What a look's shape needs of its HTML, as it's put together. */
-export function shapeFits(id: string, { bar, strip, foot }: Look, html: string) {
-  const inSidebar = (name: string) => [...elements(parsed(html))].find((el) => el.attrs.some(([n, v]) => n === 'class' && v.split(/\s+/).includes('margin-sidebar')))
-    ?.children.some((c) => c.type === 'el' && c.attrs.some(([n, v]) => n === 'class' && v.split(/\s+/).includes(name)));
+export function shapeFits(id: string, { bar, strip, foot, ...at }: Look, html: string) {
+  const sidebar = [...elements(parsed(html))].find((el) => el.attrs.some(([n, v]) => n === 'class' && v.split(/\s+/).includes('margin-sidebar')));
+  const inSidebar = (name: string) => sidebar?.children.some((c) => c.type === 'el' && c.attrs.some(([n, v]) => n === 'class' && v.split(/\s+/).includes(name)));
   if (bar && strip) throw new Error(`${id}: \`bar\` and \`strip\` are both the bar across the window's top: one of them (ui/themes/packages.ts)`);
-  if (strip && !inSidebar('strip')) throw new Error(`${id}: \`strip\` needs a <div class="strip"> right in the sidebar, in ${id}/parts/sidebar.html (one to start from: node scripts/look-part.ts --shape)`);
+  for (const name of ['strip', 'side', 'lid'] as const) if ({ strip, ...at }[name] && !inSidebar(name)) throw new Error(`${id}: \`${name}\` needs a <div class="${name}"> right in the sidebar, in ${id}/parts/sidebar.html (one to start from: node scripts/look-part.ts --shape)`);
+  if (bar && at.lid) throw new Error(`${id}: \`bar\` has Back, Forward and the address across the window, \`lid\` on the page: one of them (ui/themes/packages.ts)`);
+  // (A space slid in is drawn beside the one in front: in the page's place, over the column or the lid, with no box to cut it.)
+  if ((at.side || at.lid) && !(sidebar && [...elements(sidebar.children)].some((el) => el.attrs.some(([n]) => n === 'data-swipe-box')))) throw new Error(`${id}: \`side\` and \`lid\` need the sidebar's list in a box of its own, <div class="list" data-swipe-box> round the space-pane (${id}/parts/sidebar.html)`);
   if (foot && !inSidebar('bar')) throw new Error(`${id}: \`foot\` lays the bottom row across the window: it keeps the class "bar", right in the sidebar (${id}/parts/bottom.html, or parts/sidebar.html if it's inside something there)`);
 }
 
@@ -329,7 +335,8 @@ export function functionsOf(html: string): Map<string, string> {
   walk(parsed(html), {});
   return out;
 }
-const words = (html: string) => new Set([...elements(parsed(html))].flatMap((el) => el.attrs.filter(([n]) => n === 'class').flatMap(([, v]) => v.split(/\s+/))));
+/** Every class in a part's HTML. */
+export const classesOf = (html: string) => new Set([...elements(parsed(html))].flatMap((el) => el.attrs.filter(([n]) => n === 'class').flatMap(([, v]) => v.split(/\s+/))));
 
 /** The states a part's rules know: what the pointer, the keys, Margin (`[m-closing]`, `.m-drag-ghost`), the window
  *  (`[data-side]`, `.creating`) and the system say. */
@@ -367,7 +374,7 @@ export function lostBy(id: string, own: OwnParts = ownParts(id), left?: Record<s
       lost(part, what, `html has no ${what}${where ? ` (Arcadia's: ${where} of its ${part})` : ''}`);
     }
     for (const [what, where] of have) if (what.startsWith('!unnamed ') && !arcadias.has(what)) lost(part, what, `html: ${where}, does ${what.slice(9)} and has no name for VoiceOver (aria-label, or words of its own)`);
-    const has = words(html);
+    const has = classesOf(html);
     for (const name of FOUND[part] ?? []) if (!has.has(name)) lost(part, `class="${name}"`, `html has no class="${name}": Margin finds that element by it`);
   }
   const sheets = SHARED.map(themeText).join('\n');
@@ -398,6 +405,11 @@ export const LOOK_SHAPES: Readonly<Record<string, { what: string, look: Look }>>
   'menu-strip': { what: 'a row of menus across the window\'s top, the address at its end', look: { strip: true } },
   'address-low': { what: 'the sidebar\'s parts in another order: the spaces at its top, the space\'s name over the favorites, the address at its bottom', look: {} },
   rail: { what: 'the favorites in a rail at the window\'s edge, the space\'s list beside it', look: {} },
+  dock: { what: 'a dock down the window\'s far edge, beyond the page: the favorites, the spaces, +, the Library', look: { side: true } },
+  'dock-near': { what: 'the same dock at the window\'s near edge, beside the space\'s list', look: {} },
+  panel: { what: 'a panel across the window\'s bottom: the Library, the favorites, the spaces, what plays, a clock, +', look: { foot: true } },
+  lid: { what: 'a strip on the page\'s own box: Back, Forward, the title, the address, the window\'s buttons', look: { lid: true } },
+  boxes: { what: 'the sidebar as separate boxes, the page a box of its own with its title on it', look: { lid: true } },
 });
 /** A shape's files for look `id`: the parts it owns, and its rules under the look's own class. */
 export function shapeFor(id: string, shape: string): OwnParts & { rules: string } {
