@@ -1,0 +1,72 @@
+# Material
+
+Google's Material 3 in its Expressive form, as Android and Chrome have it on a tablet: one bar across the window with the search
+bar in it, a navigation rail with one big button, lists as groups of soft cards, the page a large card beside them. The colour
+is all the space's; the character is in shape, and in how shapes answer a press.
+
+## The numbers
+
+- **Type**: Google Sans Flex. 14/20 at 500 for rows, fields and menus (600 for what's in front and for buttons); 12/16 at 500 for a
+  rail's labels; 13/18 for help; 16/24 for a bar's title; 22/28 for a pane's headline (the space's name, a dialog's, the
+  Library's); 28/36 to 36/44 for a page's (Settings, the store). No capitals, no spaced letters.
+- **Grid**: 4 px. The bar is 64 high (48 with the page's own toolbar), the rail 76 wide, the list's padding 10. Rows are 40 high
+  with 2 between them, menus' rows 44 to 48, search bars 44 to 56, icon buttons 36 to 40, the window's buttons 32, the big button 56.
+- **Corners**: a search bar, a button and a chosen row are whole pills. Cards in a group are 18 at the group's ends and 6 between.
+  The big button 18, a menu 16, a card 20 to 24, a dialog and the page 24 to 28, a snackbar 16, a tooltip 8, a filter chip 10.
+- **Elevation**: colour first. A thing on the ground is a lighter tone with no line and no shadow; only what floats (a menu, a
+  dialog, the panel over the page) has one.
+
+## Colours
+
+Every tone comes from the space's colour, each role at a lightness of its own, so a yellow space has as readable an accent as
+a blue one. The store's Palette option (Tonal, Vibrant, Expressive, Neutral) changes how strong they are.
+
+| role | light | dark | where |
+|---|---|---|---|
+| surface container (`--sc`) | 13 % over `#f6f3fa` | 10 % over `#17161b` | the window |
+| lowest (`--item`) | 2 % over white | 8 % of the words' colour over `--sc` | rows, fields |
+| high (`--sc-high`) | 7 % over `#f9f7fc` | 10 % over `#26252b` | what floats |
+| primary | lightness .45 | .82 | the main button, a switch, a ring, the wave |
+| primary container | .87 | .38 | icons in circles, chosen tiles |
+| secondary container | .84 | .41 | the row in front, tonal buttons |
+| tertiary container | .90, 60° on | .40, 60° on | New Tab, the new version |
+| error | `#b3261e` | `#f2b8b5` | what takes something away |
+| inverse surface | `#2c2a30` | `#e8e2ec` | snackbars, tooltips |
+
+## States
+
+A state layer of the words' own colour over the ground: 8 % under the pointer, 12 % pressed; at once, never faded in. In front: the
+secondary container, a whole pill among cards, 600. The keys: a 3 px ring in the accent, 2 px off (inside where there's no room).
+Off: 38 to 50 %. Pressed, a button's corners tighten; let go, they spring back.
+
+## Motion
+
+What opens or moves on the screen uses the emphasized easing, `cubic-bezier(.2, 0, 0, 1)`, 220 to 400 ms, from its own place; what
+leaves goes in 160 ms. A shape that changes uses a light spring, `cubic-bezier(.34, 1.45, .64, 1)`, 200 to 260 ms. A page loading is a
+wave along the bar's foot; a page opening, two rounded squares turning through each other. With Reduce Motion, only fades.
+
+## What each part is after
+
+| part | after |
+|---|---|
+| the bar, the window's buttons | Chrome's bar on a ChromeOS or Android tablet; round tonal icon buttons, close at the end |
+| the address | the [search bar](https://m3.material.io/components/search/overview) |
+| the rail, New Tab | the [navigation rail](https://m3.material.io/components/navigation-rail/overview), its [FAB](https://m3.material.io/components/floating-action-button/overview) |
+| the favorites | a group of joined buttons ([button groups](https://m3.material.io/components/button-groups/overview)) |
+| the tabs | an Expressive [list](https://m3.material.io/components/lists/overview) in segments, as Android 16's Settings |
+| menus | [menus](https://m3.material.io/components/menus/overview) |
+| the command bar | the search view, with filter [chips](https://m3.material.io/components/chips/overview) |
+| questions, notices | [dialogs](https://m3.material.io/components/dialogs/overview): an icon, a headline, text buttons at the right |
+| toasts, tooltips | the [snackbar](https://m3.material.io/components/snackbar/overview), the plain [tooltip](https://m3.material.io/components/tooltips/overview) |
+| switches, sliders | the [switch](https://m3.material.io/components/switch/overview) with its check, the [slider](https://m3.material.io/components/sliders/overview) with its bar for a handle |
+| Settings | Android's on a tablet: categories at the left, a big headline, grouped lists |
+| the player | Android's media card, with its three big buttons |
+| loading | the [loading indicator](https://m3.material.io/components/loading-indicator/overview) and the wavy [progress indicator](https://m3.material.io/components/progress-indicators/overview) |
+| Easels' tools | the floating [toolbar](https://m3.material.io/components/toolbars/overview) |
+| a split | Android's split screen, with its handle |
+
+Shape, colour and motion as Material describes them: [shape](https://m3.material.io/styles/shape/overview-principles),
+[colour roles](https://m3.material.io/styles/color/roles), [motion](https://m3.material.io/styles/motion/overview/how-it-works),
+[states](https://m3.material.io/foundations/interaction/states/overview). The icons are
+[Material Symbols](https://fonts.google.com/icons), rounded at weight 500, under their Apache licence (`icons/SOURCES.txt`); the few
+that set lacks or draws twice alike are drawn for Margin on the same grid and weight.

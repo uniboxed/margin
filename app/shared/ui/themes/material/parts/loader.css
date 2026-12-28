@@ -1,0 +1,46 @@
+/* A page on its way: Material's loading indicator, a shape that keeps changing (two rounded squares that turn over each other:
+   a square while they lie together, a soft star between), the app's icon in it. Still while nothing is on its way. */
+.material .opening { justify-self: stretch; display: grid; justify-items: center; gap: 22px; font-family: var(--k-font); }
+.material .opening-mark { position: relative; display: grid; place-items: center; width: 64px; height: 64px; }
+.arcadia.material :is(.opening-mark, .page-loader)::before, .arcadia.material :is(.opening-mark, .page-loader)::after, .arcadia.material > m-startup::before, .arcadia.material > m-startup::after { content: none; }
+.arcadia.material .opening-mark::before, .arcadia.material .opening-mark::after,
+.arcadia.material > m-startup::before, .arcadia.material > m-startup::after,
+.arcadia.material[m-starting][m-page-state="empty"] .page-loader::before, .arcadia.material[m-starting][m-page-state="empty"] .page-loader::after {
+  content: ""; grid-area: 1 / 1; box-sizing: border-box; width: 52px; height: 52px; border-radius: 16px; background: var(--load-shape); box-shadow: none; -webkit-mask: none; mask: none; animation: material-turn 3.2s infinite;
+}
+.arcadia.material :is(.page-loader, .opening-mark)::after, .arcadia.material > m-startup::after { animation-name: material-turn-over; }
+.arcadia.material .page-loader, .arcadia.material > :is(m-startup, m-page-restore), .arcadia.material m-pane > m-pane-loader { --load-shape: var(--primary); --load-tile: var(--primary-container); --load-ring: var(--on-primary-container); --load-fg: var(--on-surface-variant); }
+.arcadia.material .opening-mark.with-icon { --load-shape: var(--primary-container); }
+.material .opening-icon { z-index: 1; grid-area: 1 / 1; width: 32px; height: 32px; object-fit: contain; }
+.material .opening-label { max-width: min(420px, 100% - 48px); color: var(--load-fg); font-size: 15px; font-weight: 500; line-height: 22px; text-align: center; text-wrap: balance; }
+@keyframes material-turn { 0%, 100% { animation-timing-function: cubic-bezier(.2, 0, 0, 1); } 0% { transform: rotate(0); } 25% { transform: rotate(90deg); animation-timing-function: cubic-bezier(.2, 0, 0, 1); } 50% { transform: rotate(180deg); animation-timing-function: cubic-bezier(.2, 0, 0, 1); } 75% { transform: rotate(270deg); animation-timing-function: cubic-bezier(.2, 0, 0, 1); } 100% { transform: rotate(360deg); } }
+@keyframes material-turn-over { 0% { transform: rotate(0); animation-timing-function: cubic-bezier(.2, 0, 0, 1); } 25% { transform: rotate(135deg); animation-timing-function: cubic-bezier(.2, 0, 0, 1); } 50% { transform: rotate(180deg); animation-timing-function: cubic-bezier(.2, 0, 0, 1); } 75% { transform: rotate(315deg); animation-timing-function: cubic-bezier(.2, 0, 0, 1); } 100% { transform: rotate(360deg); } }
+.arcadia.material > m-startup { background: var(--load-bg); color: var(--load-fg); font: 500 15px/22px var(--k-font); }
+.arcadia.material > m-startup > [m-startup-spin] { display: none; }
+.arcadia.material > m-startup [m-startup-action] { height: 40px; padding: 0 22px; border: 0; border-radius: 20px; background: var(--primary); box-shadow: none; color: var(--on-primary); font: 600 14px/20px var(--k-font); }
+.arcadia.material > m-startup [m-startup-action="skip"] { background: none; color: var(--primary); }
+.arcadia.material > m-startup > :is([m-startup-stuck], [m-startup-keys]) { top: calc(50% + 52px); }
+.arcadia.material > m-startup:has(> [m-startup-keys]) > [m-startup-stuck] { top: calc(50% + 108px); }
+.arcadia.material > m-startup:has(> [m-startup-stuck])::before, .arcadia.material > m-startup:has(> [m-startup-stuck])::after { animation-play-state: paused; opacity: .5; }
+.arcadia.material:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; }
+.arcadia.material:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark { --load-shape: var(--secondary-container); }
+.arcadia.material:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark::before { animation: none; }
+.arcadia.material:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark::after { animation: none; transform: rotate(45deg); }
+.arcadia.material:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { color: var(--on-surface); }
+.arcadia.material > m-page-restore > [m-restore-detail] { color: var(--on-surface-variant); font: 450 14px/20px var(--k-font); opacity: 1; }
+.arcadia.material > m-page-picture { background: var(--frame); }
+.arcadia.material > m-page-picture > [m-picture-label] { border-radius: 12px; background: var(--secondary-container); color: var(--on-secondary-container); }
+/* The same in a pane of a split. */
+.arcadia.material m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark" 64px "label" auto / minmax(0, auto); place-content: center; justify-items: center; align-items: center; row-gap: 14px; background: var(--load-bg); color: var(--load-fg); }
+.arcadia.material m-pane > m-pane-loader::before { content: ""; grid-area: mark; width: 52px; height: 52px; border-radius: 16px; background: var(--load-tile); box-shadow: none; animation: material-turn 3.2s infinite; }
+.arcadia.material m-pane-loader > m-pane-spinner { grid-area: mark; width: 52px; height: 52px; border: 0; border-radius: 16px; background: var(--load-tile); -webkit-mask: none; mask: none; animation: material-turn-over 3.2s infinite; }
+.arcadia.material m-pane-loader > img[m-pane-icon] { z-index: 1; grid-area: mark; width: 32px; height: 32px; }
+.arcadia.material m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 48px); opacity: 1; font: 500 14px/20px var(--k-font); }
+.arcadia.material m-pane-unopened { background: var(--k-page); color: var(--on-surface); font: 500 15px/22px var(--k-font); }
+.arcadia.material m-pane-unopened > :is(m-pane-label, m-pane-detail) { opacity: 1; }
+.arcadia.material m-pane-unopened > m-pane-detail { margin-top: -8px; color: var(--on-surface-variant); }
+@media (prefers-contrast: more) { .arcadia.material :is(.page-loader, m-startup, m-pane-loader) { --load-fg: var(--on-surface); --load-tile: var(--secondary-container); } }
+@media (prefers-reduced-motion: reduce) {
+  .arcadia.material .opening-mark::before, .arcadia.material > m-startup::before, .arcadia.material .page-loader::before, .arcadia.material m-pane > m-pane-loader::before { animation: none !important; }
+  .arcadia.material .opening-mark::after, .arcadia.material > m-startup::after, .arcadia.material .page-loader::after, .arcadia.material m-pane-loader > m-pane-spinner { animation: none !important; transform: rotate(45deg); }
+}

@@ -1,14 +1,14 @@
-/* Material: Google's Material 3 in its Expressive form (recent Pixel phones) on Arcadia's window (looks/base.css). Every
-   shade comes from the space's colour: the surfaces a little of it, the accent roles at Material's own tones. The address
-   is a search bar, New Tab a big button, tabs a segmented list (each row a surface of its own, 2 px apart, the ends rounder,
-   the one in front a whole pill), favorites a group of buttons that change shape, the foot a navigation bar. */
+/* Material: Google's Material 3 in its Expressive form, as Android has it on a tablet, on Arcadia's window (looks/base.css,
+   looks/across.css). Every shade comes from the space's colour, at Material's own tones. A bar across the window holds the
+   search bar and the window's buttons; the sidebar is a navigation rail beside a list; the page a large card. What each surface
+   is modelled on, and the sizes: DESIGN.md. The parts: parts/. */
 .arcadia.material {
   --space-default: #6750a4;
   --k-font: "Google Sans Flex", "Google Sans", Roboto, system-ui, sans-serif;
-  --k-tint: 9%;
-  --k-tint-dark: 8%;
-  --k-base-light: #f3eff6;
-  --k-base-dark: #1f1e24;
+  --k-tint: 13%;
+  --k-tint-dark: 10%;
+  --k-base-light: #f6f3fa;
+  --k-base-dark: #17161b;
   --k-own: 0%;
   --elev-1: 0 1px 2px light-dark(rgb(0 0 0 / 20%), rgb(0 0 0 / 50%)), 0 1px 3px 1px light-dark(rgb(0 0 0 / 9%), rgb(0 0 0 / 28%));
   --elev-3: 0 1px 3px light-dark(rgb(0 0 0 / 22%), rgb(0 0 0 / 50%)), 0 4px 10px 3px light-dark(rgb(0 0 0 / 11%), rgb(0 0 0 / 30%));
@@ -43,23 +43,27 @@
   --k-sound: 1;
   --k-tile: 46px;
   --k-tile-gap: 3px;
-  --k-fav-end: 10px;
-  --pad: 12px; --buttons-top: 10px;
-  --frame-radius: 20px;
+  --k-fav-end: 0px;
+  --pad: 10px;
+  --k-strip: 64px;
+  --rail: 76px;
+  --frame-radius: 24px;
   --float-inset: 8px;
   --float-radius: 24px;
-  --out: 16px;
-  --in: 5px;
-  --spring: cubic-bezier(0.34, 1.5, 0.64, 1);
+  --out: 18px;
+  --in: 6px;
+  /* Material's motion: its emphasized easing, and a light spring for a shape that changes. */
+  --emph: cubic-bezier(0.2, 0, 0, 1);
+  --spring: cubic-bezier(0.34, 1.45, 0.64, 1);
 }
 /* The roles, from the space's colour (and for the space sliding in, from its own). */
 .arcadia.material,
 .arcadia.material[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost,
 .arcadia.material[m-space-blend-past][m-space-blend-appearance] .margin-sidebar {
-  --sc-lowest: light-dark(color-mix(in srgb, var(--space-color) 2%, #ffffff), color-mix(in srgb, var(--space-color) 4%, #0e0d12));
-  --sc: light-dark(color-mix(in srgb, var(--space-color) 9%, #f3eff6), color-mix(in srgb, var(--space-color) 8%, #1f1e24));
-  --sc-high: light-dark(color-mix(in srgb, var(--space-color) 11%, #ebe7ee), color-mix(in srgb, var(--space-color) 10%, #2c2b31));
-  --sc-highest: light-dark(color-mix(in srgb, var(--space-color) 14%, #e4e0e8), color-mix(in srgb, var(--space-color) 11%, #38373d));
+  --sc-lowest: light-dark(color-mix(in srgb, var(--space-color) 2%, #ffffff), color-mix(in srgb, var(--space-color) 5%, #0f0e13));
+  --sc: light-dark(color-mix(in srgb, var(--space-color) 13%, #f6f3fa), color-mix(in srgb, var(--space-color) 10%, #17161b));
+  --sc-high: light-dark(color-mix(in srgb, var(--space-color) 7%, #f9f7fc), color-mix(in srgb, var(--space-color) 10%, #26252b));
+  --sc-highest: light-dark(color-mix(in srgb, var(--space-color) 14%, #eae6ef), color-mix(in srgb, var(--space-color) 12%, #35343a));
   --on-surface: light-dark(color-mix(in srgb, var(--space-color) 8%, #1b1a1f), color-mix(in srgb, var(--space-color) 6%, #e6e1e8));
   --on-surface-variant: light-dark(color-mix(in srgb, var(--space-color) 10%, #47454d), color-mix(in srgb, var(--space-color) 8%, #c9c5cf));
   --outline-variant: light-dark(color-mix(in srgb, var(--space-color) 12%, #c9c5cf), color-mix(in srgb, var(--space-color) 10%, #48464e));
@@ -71,129 +75,77 @@
   --on-secondary-container: light-dark(color-mix(in srgb, var(--space-color) 22%, #19171e), color-mix(in srgb, var(--space-color) 14%, #f0ebf3));
   --tertiary-container: var(--primary-container);
   --on-tertiary-container: var(--on-primary-container);
-  --item: light-dark(var(--sc-lowest), color-mix(in srgb, var(--on-surface) 6%, var(--sc)));
+  --item: light-dark(var(--sc-lowest), color-mix(in srgb, var(--on-surface) 8%, var(--sc)));
+  --item-over: color-mix(in srgb, var(--on-surface) 8%, var(--item));
+  --item-press: color-mix(in srgb, var(--on-surface) 12%, var(--item));
+  --ring: var(--primary);
   --k-accent: var(--primary);
   --k-fg: var(--on-surface);
   --k-muted: var(--on-surface-variant);
+  /* (State layers on the ground itself, which a picture may be; and on Material's own surfaces.) */
+  --state: color-mix(in srgb, var(--fg) 9%, transparent);
+  --state-press: color-mix(in srgb, var(--fg) 14%, transparent);
   --k-hover: color-mix(in srgb, var(--on-surface) 8%, transparent);
   --k-press: color-mix(in srgb, var(--on-surface) 12%, transparent);
   --k-active: var(--secondary-container);
   --k-active-fg: var(--on-secondary-container);
   --k-behind: color-mix(in srgb, var(--secondary-container) 55%, var(--item));
   --k-line: var(--outline-variant);
-  --k-field: var(--sc-highest);
-  --k-field-hover: color-mix(in srgb, var(--on-surface) 8%, var(--sc-highest));
+  --k-field: light-dark(var(--sc-lowest), var(--sc-highest));
+  --k-field-hover: color-mix(in srgb, var(--on-surface) 6%, var(--k-field));
   --k-surface: var(--sc-high);
   --k-surface-fg: var(--on-surface);
   --k-surface-muted: var(--on-surface-variant);
   --k-select: color-mix(in srgb, var(--on-surface) 9%, transparent);
-  --k-page: light-dark(color-mix(in srgb, var(--space-color) 4%, #fdfbff), color-mix(in srgb, var(--space-color) 6%, #131217));
-  --k-page-card: var(--sc);
+  --k-page: light-dark(color-mix(in srgb, var(--space-color) 9%, #faf8fd), color-mix(in srgb, var(--space-color) 6%, #131217));
+  --k-page-card: light-dark(var(--sc-lowest), var(--sc-high));
+  --danger: light-dark(#b3261e, #f2b8b5);
+  --danger-container: light-dark(#f9dedc, #8c1d18);
+  --on-danger-container: light-dark(#410e0b, #f9dedc);
+  /* What lies over everything, a word at a time (Material's snackbar and plain tooltip). */
+  --inverse: light-dark(color-mix(in srgb, var(--space-color) 14%, #2c2a30), color-mix(in srgb, var(--space-color) 8%, #e8e2ec));
+  --on-inverse: light-dark(#f6f1f8, #302e34);
+  --inverse-key: light-dark(color-mix(in srgb, var(--space-color) 42%, #fff), color-mix(in srgb, var(--space-color) 72%, #16141c));
 }
 /* Each role at its own lightness whatever the seed's, so a yellow space still has a dark, readable accent. */
 @supports (color: oklch(from red l c h)) {
   .arcadia.material,
-  .arcadia.material[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost,
-  .arcadia.material[m-space-blend-past][m-space-blend-appearance] .margin-sidebar {
+.arcadia.material[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost,
+.arcadia.material[m-space-blend-past][m-space-blend-appearance] .margin-sidebar {
     --primary: light-dark(oklch(from var(--space-color) 0.45 min(c, 0.17) h), oklch(from var(--space-color) 0.82 min(c, 0.12) h));
     --on-primary: light-dark(#fff, oklch(from var(--space-color) 0.3 min(c, 0.12) h));
-    --primary-container: light-dark(oklch(from var(--space-color) 0.89 min(c, 0.09) h), oklch(from var(--space-color) 0.38 min(c, 0.12) h));
+    --inverse-key: light-dark(oklch(from var(--space-color) 0.84 min(c, 0.11) h), oklch(from var(--space-color) 0.43 min(c, 0.16) h));
+    --primary-container: light-dark(oklch(from var(--space-color) 0.87 min(c, 0.09) h), oklch(from var(--space-color) 0.38 min(c, 0.12) h));
     --on-primary-container: light-dark(oklch(from var(--space-color) 0.28 min(c, 0.12) h), oklch(from var(--space-color) 0.92 min(c, 0.06) h));
     --tertiary-container: light-dark(oklch(from var(--space-color) 0.9 min(c, 0.058) calc(h + 60)), oklch(from var(--space-color) 0.4 min(c, 0.085) calc(h + 60)));
     --on-tertiary-container: light-dark(oklch(from var(--space-color) 0.29 min(c, 0.09) calc(h + 60)), oklch(from var(--space-color) 0.92 min(c, 0.06) calc(h + 60)));
-    --secondary-container: light-dark(oklch(from var(--space-color) 0.88 min(c, 0.06) h), oklch(from var(--space-color) 0.38 min(c, 0.055) h));
+    --secondary-container: light-dark(oklch(from var(--space-color) 0.84 min(c, 0.08) h), oklch(from var(--space-color) 0.41 min(c, 0.075) h));
     --on-secondary-container: light-dark(oklch(from var(--space-color) 0.26 min(c, 0.05) h), oklch(from var(--space-color) 0.92 min(c, 0.035) h));
   }
 }
 
-/* The top app bar and the search bar. */
-.material .margin-sidebar .top { margin: 10px 0 6px; }
-.material .margin-sidebar :is(.keep-open, .bar-button) { border-radius: 16px; }
-.material .margin-sidebar .address-bar { height: 44px; margin-bottom: 10px; }
-.material .margin-sidebar .address { padding-left: 16px; gap: 12px; border-radius: 22px; font-size: 14px; font-weight: 500; }
-.material .look-mark { flex: none; display: grid; color: var(--muted); }
-.material .margin-sidebar .address-tools { top: 6px; right: 7px; }
-.material .margin-sidebar .address-tool { width: 32px; height: 32px; border-radius: 16px; }
-
-/* Favorites: a group of buttons; the one in front a whole pill, one held a squarer one. */
-.material .favorites { grid-template-columns: repeat(var(--fav-cols, 4), minmax(0, 1fr)); }
-.material .margin-sidebar .favorite-tile { border-radius: 14px; background: var(--item); }
-.material .margin-sidebar .favorite-tile:hover { background: color-mix(in srgb, var(--on-surface) 8%, var(--item)); }
-.material .margin-sidebar .favorite-tile.open:not(.active) { box-shadow: none; }
-.material .margin-sidebar .favorite-tile.active { border-radius: 23px; background: var(--primary-container); }
-.material .margin-sidebar .favorite-tile:active { border-radius: 9px; }
-.material .favorite-tile .avatar { width: 20px; height: 20px; }
-.material .favorite-tile .avatar.app { width: 25px; height: 25px; }
-
-/* The space's name, and Today: headings in the accent. */
-.material .margin-sidebar .space-title { gap: 10px; height: 36px; padding: 0 6px 0 14px; border-radius: 18px; color: var(--k-title-fg, var(--accent)); font-size: 14px; font-weight: 650; }
-.material .margin-sidebar .space-title .emoji { width: 18px; }
-.material .margin-sidebar .space-title > :is(.title-more, .title-chevron) { border-radius: 13px; }
-.material .margin-sidebar .space-title > .title-chevron { margin: 0 -4px; }
-.material .margin-sidebar .tabs-section { padding-top: 0; }
-.material .margin-sidebar .today-split { height: 32px; padding: 0 6px 0 14px; }
-.material .margin-sidebar .today-split .look-head { display: block; color: var(--k-title-fg, var(--accent)); font-size: 13px; font-weight: 650; }
-.material .margin-sidebar .today-split .rule { visibility: hidden; }
-.material .margin-sidebar .clear { height: 24px; padding: 0 10px; border-radius: 12px; color: var(--k-title-fg, var(--accent)); font-weight: 600; }
-.material .margin-sidebar .clear:hover { background: var(--k-hover); }
-
-/* The list: a surface a row, the ends rounder; the tab in front a pill. */
-.material .margin-sidebar :is(.tab, .pin, .folder, .split-row) { background: var(--item); border-radius: var(--in); }
-.material .margin-sidebar .pins > :first-child, .material .margin-sidebar .tabs > .new-tab-row + * { border-top-left-radius: var(--out); border-top-right-radius: var(--out); }
-.material .margin-sidebar .pins > :has(+ .drop-hint), .material .margin-sidebar .tabs > :last-child { border-bottom-left-radius: var(--out); border-bottom-right-radius: var(--out); }
-.material .margin-sidebar :is(.tab, .pin, .folder):hover { background: color-mix(in srgb, var(--on-surface) 8%, var(--item)); }
-.material .margin-sidebar :is(.tab, .pin):active { border-radius: 12px; }
-.arcadia.material .margin-sidebar :is(.tab, .pin, .split-row):is(.active, [m-selected]) { border-radius: var(--k-r); background: var(--k-active); }
-.material .margin-sidebar :is(.tab, .pin).behind:not(.active) { background: var(--k-behind); }
-.material .margin-sidebar .split-row { padding: 4px; }
-.material .margin-sidebar .split-pane-btn { border-radius: 16px; }
-.material .margin-sidebar .split-row.active .split-pane-btn.active { background: var(--accent); color: var(--on-accent); }
-.material .margin-sidebar :is(.tab, .pin) .icon { right: 8px; border-radius: 12px; }
-.material .margin-sidebar .folder-icon { color: var(--accent); }
-/* New Tab: the big button. */
-.material .margin-sidebar .new-tab-row { height: 46px; margin-bottom: 8px; padding: 0 16px; border-radius: 16px; background: var(--tertiary-container); color: var(--on-tertiary-container); font-weight: 600; box-shadow: var(--elev-1); }
-.material .margin-sidebar .new-tab-row > .title { color: inherit; }
-.material .margin-sidebar .new-tab-row .plus { width: 20px; }
-.material .margin-sidebar .new-tab-row .plus-icon { opacity: 1; }
-.material .margin-sidebar .new-tab-row:hover { background: color-mix(in srgb, var(--on-tertiary-container) 9%, var(--tertiary-container)); }
-.material .margin-sidebar .new-tab-row:active { border-radius: 23px; }
-.material .margin-sidebar .new-tab-row.active { background: var(--accent); color: var(--on-accent); }
-
-/* The small player, its play button filled. */
-.material .margin-sidebar .mini-player { --k-player: none; margin: 8px 0; }
-.material .margin-sidebar .mini-card { background: var(--sc-highest); }
-
-/* The foot: a navigation bar, the space in front in its pill. */
-.material .margin-sidebar .bar { grid-template-columns: 40px minmax(0, 1fr) 40px; height: 52px; margin: 0 0 6px; padding: 0; }
-.material .margin-sidebar .bar .bar-button { width: 40px; height: 40px; border-radius: 20px; }
-.material .margin-sidebar .bar .add { border-radius: 13px; background: var(--k-active, var(--secondary-container)); color: var(--on-secondary-container); }
-.material .margin-sidebar .bar .add:hover { background: color-mix(in srgb, var(--on-secondary-container) 9%, var(--secondary-container)); }
-.material .margin-sidebar .bar .add .plus-icon { opacity: 1; }
-.material .margin-sidebar .spaces { height: 40px; }
-.material .margin-sidebar .spaces .chip { height: 40px; max-width: 52px; margin: 0; }
-.material .margin-sidebar .spaces .chip .chip-face::before { inset: 4px max(0px, calc((100% - 48px) / 2)); border-radius: 16px; }
-.material .margin-sidebar .spaces .chip.active .chip-face::before { background: var(--secondary-container); }
-
-/* The page, and what floats, at Material's corners. */
-.material .card-edge { box-shadow: none; }
-.material .palette { border-radius: 28px; }
-.material .palette .result { border-radius: 16px; }
-.material .palette .result[aria-selected="true"] { --pick-ink: var(--on-secondary-container); background: var(--secondary-container); }
-.material .palette [aria-selected="true"] .go-button { color: var(--secondary-container); }
-.material .palette [aria-selected="true"] :is(.cap, .cmd-chip, .cmd-icon) { background: color-mix(in srgb, currentColor 14%, transparent); }
-.material .tab-menu .menu-item { border-radius: 12px; }
-.material :is(.notice, .prompt) { border-radius: 24px; }
-.material :is(.notice, .prompt) button { border-radius: 18px; }
-.material .settings-category { border-radius: 20px; }
-.material .settings-category.selected { background: var(--secondary-container); color: var(--on-secondary-container); }
-.material .setting-rows { border-radius: 24px; padding: 0 18px; }
-.material .settings-form :is(select, input, textarea) { border-color: var(--outline-variant); border-radius: 8px; }
-.material .settings-form .setting-button { padding: 5px 14px; border-radius: 18px; border-color: transparent; background: var(--secondary-container); color: var(--on-secondary-container); font-weight: 600; }
-.material .setting { border-top-color: var(--outline-variant); }
-
-@media (prefers-reduced-motion: no-preference) {
-  .material .margin-sidebar :is(.favorite-tile, .new-tab-row) { transition: border-radius 260ms var(--spring), background-color 120ms linear; }
-}
+/* The window: the rail and the list side by side, under the bar (docked) or the panel's first rows. */
+.material .mat-beside { flex: 1; display: flex; min-height: 0; margin: 0 calc(-1 * var(--pad)); }
+.material .mat-rail { position: relative; z-index: 2; flex: none; display: flex; flex-direction: column; align-items: center; gap: 14px; box-sizing: border-box; width: var(--rail); padding: 0 0 12px; }
+.material .mat-pane { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; padding-right: var(--pad); }
+.material .mat-list { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.material .space-pane { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.arcadia.material[data-side="right"] .mat-beside { flex-direction: row-reverse; }
+.arcadia.material[data-side="right"] .mat-pane { padding: 0 0 0 var(--pad); }
+/* New Tab: Material's big button, squarer as it's held; in the accent while a new tab is in front. */
+.material .mat-fab { position: relative; flex: none; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border-radius: 18px; background: var(--tertiary-container); color: var(--on-tertiary-container); }
+.material .mat-fab svg.k-i { width: 26px; height: 26px; pointer-events: none; }
+.material .mat-fab:hover { background: color-mix(in srgb, var(--on-tertiary-container) 9%, var(--tertiary-container)); }
+.material .mat-fab:active { border-radius: 12px; background: color-mix(in srgb, var(--on-tertiary-container) 14%, var(--tertiary-container)); }
+.material .mat-fab.active { border-radius: 28px; background: var(--primary); color: var(--on-primary); }
+.material .mat-fab:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+/* The page's name in the bar while its toolbar holds the address. */
+.material .mat-where { display: none; }
+.arcadia.material[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mat-where { flex: 0 1 auto; order: 4; display: block; min-width: 0; margin-left: 8px; overflow: hidden; color: var(--fg); font: 500 16px/24px var(--k-font); white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+.material .mat-drag { order: 6; flex: 1; align-self: stretch; min-width: 12px; }
+.arcadia.material[m-page-toolbar] { --k-strip: 48px; }
+@media (prefers-reduced-motion: no-preference) { .material .mat-fab { transition: border-radius 260ms var(--spring), background-color 120ms linear; } }
+@media (max-height: 420px) { .material .mat-rail { gap: 8px; padding-bottom: 6px; } .material .mat-fab { width: 48px; height: 48px; } }
 
 /* What Margin draws itself (themes/README.md): Material's own components, in the space's palette. */
 .arcadia.material {
@@ -219,7 +171,8 @@
 }
 @layer margin-controls {
   ::selection { background: var(--primary-container, #d5c8f5); color: var(--on-primary-container, #1d1035); }
-  input, textarea { caret-color: var(--primary); }
+  input,
+textarea { caret-color: var(--primary); }
   select { appearance: none; height: 36px; padding: 0 32px 0 14px; border: 0; border-radius: 12px; background: var(--drop), var(--sc-highest); color: var(--on-surface); }
   select:hover { background: var(--drop), color-mix(in srgb, var(--on-surface) 8%, var(--sc-highest)); }
   input[type="checkbox"] { appearance: none; flex: none; display: grid; place-items: center; width: 18px; height: 18px; margin: 0; border: 2px solid var(--on-surface-variant); border-radius: 3px; background: none; }
@@ -229,7 +182,8 @@
   input[type="range"] { appearance: none; height: 28px; background: linear-gradient(var(--secondary-container), var(--secondary-container)) no-repeat 50% / 100% 10px; }
   input[type="range"]::-webkit-slider-thumb { appearance: none; width: 4px; height: 28px; border: 0; border-radius: 2px; background: var(--primary); box-shadow: 0 0 0 4px var(--sc-lowest); }
   ::-webkit-scrollbar { width: 12px; height: 12px; }
-  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: none; }
+  ::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner { background: none; }
   ::-webkit-scrollbar-thumb { min-height: 40px; border: 4px solid transparent; border-radius: 6px; background: var(--outline-variant) padding-box; }
 }
 @layer margin-panels {
@@ -246,7 +200,8 @@
   .ui-danger { background: light-dark(#f9dedc, #8c1d18); color: light-dark(#410e0b, #f9dedc); }
   .ui-tool { border-radius: 18px; color: var(--on-surface-variant); }
   .ui-tool:enabled:hover { background: var(--k-hover); color: var(--on-surface); }
-  .ui-button:enabled:active, .ui-tool:enabled:active { border-radius: 10px; transform: none; }
+  .ui-button:enabled:active,
+.ui-tool:enabled:active { border-radius: 10px; transform: none; }
   .ui-link { color: var(--primary); text-decoration: none; font-weight: 600; }
   .ui-link:hover { text-decoration: underline; }
   /* A group of joined buttons: the one chosen a whole pill in the accent. */
@@ -259,46 +214,21 @@
   .ui-field { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--sc-highest); color: var(--on-surface); }
   .ui-field:hover { background: color-mix(in srgb, var(--on-surface) 8%, var(--sc-highest)); }
   .ui-field::placeholder { color: var(--on-surface-variant); opacity: 1; }
-  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-tab:focus-visible, .ui-field:focus-visible, .ui-close:focus-visible, .ui-row:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+  .ui-button:focus-visible,
+.ui-tool:focus-visible,
+.ui-tab:focus-visible,
+.ui-field:focus-visible,
+.ui-close:focus-visible,
+.ui-row:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
   .ui-field:focus-visible { outline-offset: -3px; }
   /* (Over the one after it, which lies close.) */
-  .ui-row:focus-visible, .ui-tab:focus-visible { position: relative; z-index: 1; }
-  .ui-button:disabled, .ui-tool:disabled { opacity: 0.5; }
+  .ui-row:focus-visible,
+.ui-tab:focus-visible { position: relative; z-index: 1; }
+  .ui-button:disabled,
+.ui-tool:disabled { opacity: 0.5; }
   .ui-card { border: 0; border-radius: 18px; box-shadow: none; background: var(--item); color: var(--on-surface); }
   .ui-note { color: var(--on-surface-variant); opacity: 1; }
   .ui-foot { border: 0; }
-}
-@layer margin-site-panel {
-  :host { width: min(292px, 100vw - 12px); padding: 14px; font-size: 14px; background: var(--sc-high); }
-  :host::before, :host::after { --surface: var(--sc-high); }
-  .ui-bar { display: none; }
-  .ui-heading { padding: 14px 4px 8px; font: 600 14px/20px var(--k-font); }
-  section.site-actions { gap: 3px; }
-  .site-actions button { height: 44px; padding: 0; border-radius: 8px; background: var(--secondary-container); color: var(--on-secondary-container); box-shadow: none; }
-  .site-actions button:first-child { border-radius: 22px 8px 8px 22px; }
-  .site-actions button:last-child { border-radius: 8px 22px 22px 8px; }
-  .site-actions button:disabled { opacity: 1; background: var(--sc-highest); }
-  .site-tiles .ui-button { height: 40px; min-height: 40px; background: var(--sc-highest); color: var(--on-surface); border-radius: 20px; }
-  .site-tiles button.site-pin { height: 44px; border-radius: 14px; }
-  .site-tiles button.site-manage { height: 40px; background: var(--secondary-container); color: var(--on-secondary-container); }
-  .site-tiles [data-tool="pin"] { background: var(--primary); color: var(--on-primary); }
-  /* A list of its own surfaces, the ends rounder, as the sidebar's. */
-  .ui-row { width: 100%; height: 40px; margin-bottom: 2px; padding: 0 12px; border-radius: 6px; background: var(--item); }
-  strong + .ui-row { border-radius: 18px 18px 6px 6px; }
-  div > div:last-of-type > .ui-row { border-radius: 6px 6px 6px 18px; }
-  div:not(.site-tiles) > div > [data-tool="pin"] { width: 40px; height: 40px; }
-  .ui-row:enabled:hover { background: color-mix(in srgb, var(--on-surface) 8%, var(--item)); }
-  button.site-setting { gap: 12px; height: 56px; margin-bottom: 2px; padding: 0 12px; border-radius: 6px; background: var(--item); font-size: 14px; font-weight: 600; }
-  strong + button.site-setting { border-radius: 18px 18px 6px 6px; }
-  button.site-setting:has(+ footer) { border-radius: 6px 6px 18px 18px; }
-  .site-setting small { color: var(--on-surface-variant); font-size: 12.5px; }
-  .site-setting svg { width: 36px; height: 36px; padding: 9px; border-radius: 18px; background: var(--primary-container); color: var(--on-primary-container); }
-  .site-setting[aria-pressed="true"] svg { background: var(--primary); color: var(--on-primary); }
-  .site-setting[aria-pressed="false"] svg { opacity: 1; background: var(--sc-highest); color: var(--on-surface-variant); }
-  footer { margin-top: 12px; padding: 0; border: 0; }
-  .site-host { height: 34px; padding: 0 14px 0 11px; border-radius: 10px; background: none; box-shadow: inset 0 0 0 1px var(--outline-variant); }
-  footer > button { width: 40px; height: 40px; border-radius: 20px; background: none; }
-  hr { margin: 8px 12px; background: var(--outline-variant); }
 }
 @layer margin-picker {
   :host { gap: 12px; width: 324px; padding: 12px 16px 16px; }
@@ -309,10 +239,7 @@
   .pm button { width: 40px; height: 36px; background: var(--secondary-container); color: var(--on-secondary-container); }
   .pm button:enabled:hover { background: color-mix(in srgb, var(--on-secondary-container) 8%, var(--secondary-container)); }
   .wheel { top: 2px; height: 32px; padding: 0 12px; border-radius: 10px; background: var(--sc-highest); color: var(--on-surface); font-weight: 600; }
-  .swatches button { box-shadow: none; }
-  .swatches button[aria-checked="true"] { box-shadow: 0 0 0 2px var(--sc-high), 0 0 0 5px var(--primary); }
   .picture { gap: 8px; padding: 0; }
-  .picture .add { height: 40px; }
   .picture .thumb { width: 52px; height: 36px; border-radius: 12px; box-shadow: none; }
   .fits { height: 36px; }
   .slider { height: 48px; border-radius: 16px; background: none; }
@@ -331,95 +258,6 @@
   .foot .all:hover { background: var(--k-hover); }
   .foot .done { min-width: 80px; }
 }
-@layer margin-library-panels {
-  :host { gap: 10px; padding: 8px 12px 12px; font-size: 14px; }
-  .ui-title { font-size: 22px; }
-  form { gap: 8px; }
-  form select { height: 40px; border-radius: 20px; }
-  form .ui-button, .ui-foot .ui-button { height: 40px; border-radius: 20px; font-size: 14px; }
-  .ui-list { padding: 0; }
-  .ui-row { padding: 9px 12px; border: 0; border-radius: 6px; background: var(--item); }
-  .ui-row + .ui-row { margin-top: 2px; }
-  .ui-row:first-child { border-top-left-radius: 18px; border-top-right-radius: 18px; }
-  .ui-row:last-child { border-bottom-left-radius: 18px; border-bottom-right-radius: 18px; }
-  .item:hover { background: color-mix(in srgb, var(--on-surface) 8%, var(--item)); }
-  .item i { width: 38px; height: 38px; border-radius: 19px; background: var(--primary-container); color: var(--on-primary-container); }
-  .ui-switch { flex: none; width: 46px; height: 28px; margin: 0 2px; padding: 0 7px; border-radius: 14px; background: var(--sc-highest); box-shadow: inset 0 0 0 2px light-dark(#7a757f, #948f99); }
-  .ui-switch::after { width: 14px; height: 14px; background: light-dark(#7a757f, #948f99); box-shadow: none; }
-  .ui-switch.ui-on { padding: 0 4px; background: var(--primary); box-shadow: none; }
-  .ui-switch.ui-on::after { width: 20px; height: 20px; background: var(--on-primary); }
-  .ui-tool { min-width: 32px; height: 32px; padding: 0 8px; font-size: 13px; }
-  .empty svg { width: 64px; height: 64px; padding: 16px; border-radius: 24px; background: var(--primary-container); color: var(--on-primary-container); opacity: 1; }
-}
-@layer margin-activity {
-  .ui-bar { padding: 8px 12px; }
-  .ui-row { border-radius: 16px; }
-  .ui-row b { border-radius: 17px; background: var(--primary-container); color: var(--on-primary-container); }
-  .ui-row:hover { background: var(--k-hover); }
-  .ui-heading { margin-left: 12px; }
-  .docked .ui-window { background: none; box-shadow: none; }
-  .docked .ui-title { font-size: 22px; }
-  .docked .ui-field { padding: 0 16px; background: var(--sc-highest); }
-  .docked .ui-foot { gap: 6px; }
-  .docked .ui-button { min-height: 32px; padding: 0 12px; border-radius: 16px; }
-  .ui-foot .ui-tab:not([aria-pressed="true"]) { background: var(--sc-highest); }
-}
-@layer margin-easels {
-  nav { gap: 4px; padding: 6px; border-radius: 26px; background: var(--sc-high); box-shadow: var(--elev-3); }
-  .ui-bar { min-height: 60px; padding: 0 12px; }
-}
-@layer margin-boosts {
-  .ui-bar { height: 44px; min-height: 44px; }
-  .ui-title { font-size: 14px; }
-  .samples { gap: 2px; padding: 0; background: none; box-shadow: none; }
-  .samples .ui-tab { border-radius: 8px; }
-  .dismiss svg { padding: 0; background: none; }
-  .dismiss path { stroke: currentColor; stroke-width: 2; }
-  .editor article { background: radial-gradient(var(--outline-variant) 0.8px, transparent 1px) 0 0 / 8px 8px, var(--sc-lowest); }
-  .well { height: 40px; }
-}
-@layer margin-theme-store {
-  :host { border-radius: 0; background: var(--k-page); box-shadow: none; }
-  .t-top { flex: none; display: grid; gap: 12px; padding: 18px 28px 14px; }
-  .t-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .t-gap { flex: 1; }
-  .t-find:not(:has(input)) { display: none; }
-  .ui-title { flex: none; font: 500 30px/38px var(--k-font); }
-  .pick { height: 36px; border-radius: 12px; background: none; }
-  .pick:hover { background: none; }
-  .pick > svg { display: none; }
-  .pick i { margin-right: 8px; padding: 0; color: var(--on-surface-variant); }
-  .pick select { height: 36px; padding: 0 32px 0 14px; border-radius: 12px; background: var(--drop), var(--sc-high); }
-  .find { flex: 1; }
-  .find input { width: 100%; height: 48px; padding-left: 50px; border-radius: 24px; background: var(--sc-high); font-size: 15px; }
-  .find > svg { left: 18px; width: 18px; height: 18px; opacity: 1; color: var(--on-surface-variant); }
-  .seg button { height: 34px; padding: 0 14px; }
-  .b { min-height: 38px; padding: 0 18px; border-radius: 19px; }
-  /* The groups: filter chips, the one chosen filled and ticked. */
-  .groups { gap: 8px; margin: 0; }
-  .groups button { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; border-radius: 10px; background: none; box-shadow: inset 0 0 0 1px var(--outline-variant); color: var(--on-surface-variant); font-weight: 600; }
-  .groups button:hover { background: var(--k-hover); }
-  .groups button[aria-pressed="true"] { border-radius: 10px; background: var(--secondary-container); color: var(--on-secondary-container); box-shadow: none; }
-  .groups button[aria-pressed="true"]::before { content: ""; width: 5px; height: 10px; margin: -3px 1px 0 -1px; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-  .body { padding: 8px 28px 40px; }
-  .grid { gap: 26px 20px; }
-  .pic, .face { border-radius: 20px; }
-  .face { box-shadow: 0 0 0 1px var(--outline-variant); }
-  .big { border-radius: 24px; box-shadow: 0 0 0 1px var(--outline-variant); }
-  .th span { border-radius: 12px; box-shadow: 0 0 0 1px var(--outline-variant); }
-  .cap { padding: 12px 4px 0; }
-  .cap b { font-size: 16px; font-weight: 600; }
-  .cap .line { color: var(--on-surface-variant); }
-  .back .b { min-height: 32px; padding: 0 14px; border-radius: 16px; }
-  .head h1 { font-size: 36px; line-height: 44px; }
-  .one h2, .foot h2 { color: var(--on-surface); font-size: 20px; font-weight: 500; }
-  .crumb { height: 40px; margin-left: -12px; padding: 0 16px 0 10px; border-radius: 20px; background: none; color: var(--on-surface); }
-  .ui-foot { border-top: 1px solid var(--outline-variant); }
-  .opts { padding: 4px 18px; border-radius: 20px; background: var(--sc); }
-  .opt { border-color: var(--outline-variant); }
-  .opt:first-child { border-top: 0; }
-  .add .b { width: auto; min-width: 150px; }
-}
 @layer margin-try-bar {
   :host { gap: 8px; padding: 8px 8px 8px 20px; border-radius: 26px; background: light-dark(#322f35, #e6e0e9); color: light-dark(#f5eff7, #322f35); font: 500 14px/1.35 var(--k-font); }
   .ui-title { font: inherit; }
@@ -427,7 +265,5 @@
   .ui-button:first-of-type { background: none; color: inherit; }
   .ui-main { background: var(--primary-container); color: var(--on-primary-container); }
 }
-@layer margin-tooltips {
-  :host { padding: 5px 10px; border-radius: 8px; background: light-dark(#322f35, #e6e0e9); color: light-dark(#f5eff7, #322f35); box-shadow: none; font: 500 12px/1.35 var(--k-font); }
-  kbd { background: light-dark(#ffffff24, #0000001a); }
-}
+/* The page, and what floats, at Material's corners. */
+.material .card-edge { box-shadow: none; }

@@ -1,0 +1,58 @@
+/* Create a Space: Material's first-run page, small: three shapes, a headline, filled fields, one filled button. */
+.material .margin-sidebar .new-space { flex: 1; display: flex; flex-direction: column; box-sizing: border-box; min-height: 0; padding: 20px 4px 12px; overflow-y: auto; scrollbar-width: none; color: var(--fg); }
+.material .margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.material .margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.material .margin-sidebar .ns-art { flex: none; display: flex; align-items: center; justify-content: center; height: 76px; margin-bottom: 18px; }
+.material .margin-sidebar .ns-card { display: grid; place-items: center; width: 56px; height: 56px; margin: 0 -4px; border-radius: 28px; background: var(--primary-container); font-size: 24px; line-height: 1; }
+.material .margin-sidebar .ns-card:nth-child(2) { z-index: 1; width: 72px; height: 72px; border-radius: 24px; background: var(--tertiary-container); font-size: 30px; transform: rotate(-6deg); }
+.material .margin-sidebar .ns-card:nth-child(3) { border-radius: 28px 28px 10px 28px; background: var(--secondary-container); }
+.material .margin-sidebar .ns-title { margin: 0; font-size: 24px; font-weight: 500; line-height: 32px; text-align: center; }
+.material .margin-sidebar .ns-text { margin: 6px 0 18px; font-size: 14px; line-height: 20px; text-align: center; text-wrap: balance; }
+.material .margin-sidebar .ns-field { flex: none; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; height: 56px; padding: 0 16px 0 10px; border-radius: 6px; background: var(--item); color: var(--on-surface); text-align: left; }
+.material .margin-sidebar .ns-field + .ns-field { margin-top: 2px; }
+.material .margin-sidebar .ns-name { border-top-left-radius: 20px; border-top-right-radius: 20px; }
+.material .margin-sidebar .ns-name:focus-within { box-shadow: inset 0 0 0 3px var(--ring); }
+.material .margin-sidebar .ns-icon-box { position: relative; flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 19px; background: var(--primary-container); color: var(--on-primary-container); }
+.material .margin-sidebar .ns-icon-box:hover { background: color-mix(in srgb, var(--on-primary-container) 9%, var(--primary-container)); }
+.material .margin-sidebar .ns-icon-box .ns-plus.k-i { width: 20px; height: 20px; pointer-events: none; }
+.material .margin-sidebar .ns-emoji { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; outline: 0; background: transparent; color: inherit; caret-color: transparent; font-size: 19px; text-align: center; }
+.material .margin-sidebar .ns-icon-box:has(.ns-emoji:focus) { box-shadow: 0 0 0 3px var(--ring); }
+.material .margin-sidebar .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) .ns-plus { display: none; }
+.material .margin-sidebar .ns-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-size: 15px; font-weight: 500; }
+.material .margin-sidebar .ns-input::placeholder { color: var(--on-surface-variant); opacity: 1; }
+.material .margin-sidebar .ns-profile { padding-left: 18px; }
+.material .margin-sidebar .ns-field > .ns-row-icon.k-i { flex: none; width: 22px; height: 22px; color: var(--on-surface-variant); }
+.material .margin-sidebar .ns-label { flex: 1; min-width: 0; overflow: hidden; margin-left: 4px; font-size: 15px; font-weight: 500; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
+.material .margin-sidebar .ns-chip { flex: 0 1 auto; display: flex; align-items: center; gap: 2px; min-width: 0; max-width: 60%; height: 32px; padding: 0 6px 0 14px; border-radius: 16px; background: var(--secondary-container); color: var(--on-secondary-container); font-size: 13px; font-weight: 600; }
+.material .margin-sidebar .ns-chip:hover { background: color-mix(in srgb, var(--on-secondary-container) 9%, var(--secondary-container)); }
+.material .margin-sidebar .ns-chip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.material .margin-sidebar .ns-chevron.k-i { flex: none; width: 18px; height: 18px; }
+.material .margin-sidebar .ns-info { display: none; }
+.material .margin-sidebar .ns-colors { flex-wrap: wrap; gap: 10px; height: auto; padding: 14px 16px; border-radius: 6px 6px 20px 20px; }
+.material .margin-sidebar .ns-actions { flex: none; display: flex; flex-direction: column; gap: 4px; margin-top: 18px; }
+.material .margin-sidebar :is(.ns-create, .ns-cancel) { box-sizing: border-box; width: 100%; height: 48px; border-radius: 24px; font-size: 15px; font-weight: 600; }
+.material .margin-sidebar .ns-create { background: color-mix(in srgb, var(--fg) 12%, transparent); color: color-mix(in srgb, var(--fg) 60%, transparent); }
+.material .margin-sidebar .ns-create.ready { background: var(--primary); color: var(--on-primary); }
+.material .margin-sidebar .ns-create.ready:hover { background: color-mix(in srgb, var(--on-primary) 10%, var(--primary)); }
+.material .margin-sidebar .ns-cancel { height: 40px; border-radius: 20px; color: var(--fg); }
+.material .margin-sidebar .ns-cancel:hover { background: var(--state); }
+.material .margin-sidebar :is(.ns-create, .ns-cancel):active { border-radius: 14px; }
+.material .margin-sidebar :is(.ns-create, .ns-cancel, .ns-chip):focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.arcadia.material.creating .margin-sidebar :is(.space-pane, .favorites) { display: none; }
+@media (max-height: 640px) { .material .margin-sidebar .ns-art { display: none; } .material .margin-sidebar .new-space { padding-top: 4px; } }
+
+.material .margin-sidebar .pull-new { position: absolute; z-index: 2; inset: 0 calc(-1 * var(--pad)) 0 0; display: none; overflow: hidden; pointer-events: none; }
+.arcadia.material[data-side="right"] .margin-sidebar .pull-new { inset: 0 0 0 calc(-1 * var(--pad)); }
+.material .margin-sidebar:is([m-pull], [m-pull-leaving]) .pull-new { display: block; }
+.material .pull-glow { display: none; }
+.material .pull-button { position: absolute; top: calc(50% - 24px); right: -50px; width: 48px; height: 48px; transform: translateX(calc(-1 * min(62px, var(--m-pull, 0px) * 1.9))) rotate(calc((1 - var(--m-pull-progress, 0)) * 90deg)); }
+.material .pull-button svg { display: block; width: 48px; height: 48px; overflow: visible; }
+.material .pull-dot { fill: var(--primary-container); }
+.material .pull-plus { fill: none; stroke: var(--on-primary-container); stroke-width: 3; stroke-linecap: round; }
+.material .margin-sidebar[m-pull-armed] .pull-dot { fill: var(--primary); }
+.material .margin-sidebar[m-pull-armed] .pull-plus { stroke: var(--on-primary); }
+.material .margin-sidebar[m-pull-leaving] .pull-button { transform: none; transition: transform 160ms ease-in; }
+.material[data-side="right"] .pull-button { right: auto; left: -50px; transform: translateX(min(62px, var(--m-pull, 0px) * 1.9)) rotate(calc((var(--m-pull-progress, 0) - 1) * 90deg)); }
+.material[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-button { transform: none; }
+@media (prefers-reduced-motion: no-preference) { .material .margin-sidebar :is(.ns-create, .ns-cancel) { transition: border-radius 260ms var(--spring); } }
+@media (prefers-reduced-motion: reduce) { .material .pull-button { transition: none !important; } }

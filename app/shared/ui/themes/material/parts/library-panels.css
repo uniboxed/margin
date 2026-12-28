@@ -1,0 +1,21 @@
+/* Easels, Link Routing and Boosts in the Library: grouped lists, Material's switches. */
+@layer margin-library-panels {
+  :host { gap: 10px; padding: 8px 12px 12px; font-size: 14px; }
+  .ui-title { font-size: 22px; }
+  form { gap: 8px; }
+  form select { height: 40px; border-radius: 20px; }
+  form .ui-button,
+.ui-foot .ui-button { height: 40px; border-radius: 20px; font-size: 14px; }
+  .ui-list { padding: 0; }
+  .ui-row { padding: 9px 12px; border: 0; border-radius: 6px; background: var(--item); }
+  .ui-row + .ui-row { margin-top: 2px; }
+  .ui-row:first-child { border-top-left-radius: 18px; border-top-right-radius: 18px; }
+  .ui-row:last-child { border-bottom-left-radius: 18px; border-bottom-right-radius: 18px; }
+  .item:hover { background: color-mix(in srgb, var(--on-surface) 8%, var(--item)); }
+  .item i { width: 38px; height: 38px; border-radius: 19px; background: var(--primary-container); color: var(--on-primary-container); }
+  .ui-switch { flex: none; width: 46px; height: 28px; margin: 0 2px; padding: 0 7px; border-radius: 14px; background: var(--sc-highest); box-shadow: inset 0 0 0 2px light-dark(#7a757f, #948f99); }
+  .ui-switch::after { width: 14px; height: 14px; background: light-dark(#7a757f, #948f99); box-shadow: none; }
+  .ui-switch.ui-on { padding: 0 4px; background: var(--primary); box-shadow: none; }
+  .ui-switch.ui-on::after { width: 20px; height: 20px; background: var(--on-primary); }
+  .ui-tool { min-width: 32px; height: 32px; padding: 0 8px; font-size: 13px; }
+}
