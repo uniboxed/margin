@@ -105,7 +105,7 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   carbon: look('#0f62fe', 0.015, '#f4f4f4', '#262626'),
   shadcn: look('#171717', 0.02, '#fafafa', '#171717'),
   'one-ui': look('#0381fe', 0.04, '#f1f2f6', '#0b0b0d'),
-  dots: look('#d71921', 0.02, '#e9e9eb', '#000000'),
+  dots: look('#d71921', 0.02, '#e3e3e5', '#000000'),
   metro: look('#3e8bff', 0, '#ffffff', '#000000'),
   aqua: look('#3f7fd6', 0.72, '#ffffff', '#0b0d12', 0.42),
   aero: look('#4a9bd6', 0.44, '#dbe8f4', '#0b131d', 0.32),

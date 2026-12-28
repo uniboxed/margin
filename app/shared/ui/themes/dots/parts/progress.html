@@ -1,0 +1,9 @@
+<!-- progress: a page on its way: a row of dots along the page's top edge, three red ones running over it; and the page's
+     trackpad gestures, a round widget that turns black once letting go does it. -->
+    <div class="loader" aria-hidden="true"><i class="run"></i></div>
+    <m-if test="gesture.pull">
+      <div class="gesture pull" m-class:armed="{{gesture.armed}}" m-class:done="{{gesture.done}}" m-class:leaving="{{gesture.leaving}}" m-style:--gesture="{{gesture.progress}}"><!-- icon: reload --><svg class="line-icon"></svg></div>
+    </m-if>
+    <m-if test="gesture.swipe">
+      <div class="gesture swipe" m-class:back="{{gesture.back}}" m-class:forward="{{gesture.forward}}" m-class:armed="{{gesture.armed}}" m-class:done="{{gesture.done}}" m-class:leaving="{{gesture.leaving}}" m-style:--gesture="{{gesture.progress}}"><!-- icon: back --><svg class="line-icon"></svg></div>
+    </m-if>
