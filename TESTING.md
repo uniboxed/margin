@@ -149,12 +149,11 @@ log: `/usr/bin/log stream --predicate 'subsystem == "com.unibox.margin"'`.
 **Set up:** quit Chrome and Edge. `npm run safari`. Load `dist/chromium` unpacked in each (`chrome://extensions`,
 Developer mode; its ID `njeebbcmlenfopaecfbphgcfihbdmkec`), then quit them again.
 
-- [ ] Settings › Browser: Safari, Google Chrome and Microsoft Edge listed (one not installed says so and can't be
-  chosen). Each installed Chromium browser's rows: registered ✓, Margin added and on ✓, open outside Margin ✓
-  (quit), linked "links when Margin opens it". Turn Margin off in Chrome: the row says so (after Margin comes back in
-  front) and Open Chrome's Extensions page opens it. Delete
-  `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.unibox.margin.json`: the row says not
-  registered; Register puts it back (the row turns ✓ within 3 s).
+- [ ] Settings › Browsers: every browser Margin can use is in the menu (one not installed says so and can't be chosen).
+  Choose Chrome: one line, "Google Chrome is ready. It opens with your first page." Turn Margin off in Chrome: the step
+  says so (after Margin comes back in front) with a button that opens Chrome's Extensions page. Delete
+  `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.unibox.margin.json`: a step to connect Chrome to
+  Margin; its button does it (the ready line within 3 s). A browser not chosen has one line, and how many steps it needs.
 - [ ] Choose Chrome. Open a new tab (⌘T, an address): the log says `chrome's copy linked … after it was asked`, then
   `chrome:p…@<item>: shown`. Chrome started with no window of its own and no Dock icon; each page is a popup window with
   **no toolbar, tab strip or address field**: at the open, on switching to another Chrome item and back, after a reload.
@@ -164,7 +163,7 @@ Developer mode; its ID `njeebbcmlenfopaecfbphgcfihbdmkec`), then quit them again
 - [ ] Margin's keys over a Chrome page: ⌘T, ⌘W, ⌘1–9, ⌘D, ⌘L; ⌘P opens Chrome's own print preview in the page.
 - [ ] Three or more Chrome items, switching between them fast: only windows move, never a tab change in one.
 - [ ] Quit Margin (Quit with Margin): Chrome, started by Margin, quits with it; with Chrome opened by hand before,
-  Margin's show says it's open outside Margin, Settings › Browser's Quit Chrome quits it, and the next show starts it.
+  Margin's show says it's open outside Margin, Settings › Browsers' Quit Chrome quits it, and the next show starts it.
 - [ ] The page toolbar's site controls over a Chrome page (decisions/2026-12-26-chromium-site-settings-extensions.md): Site permissions
   opens Chrome's own page about the site over it, and a press on the page closes that. Manage Extensions lists the profile's
   extensions; one with a panel opens it, sees the page's address, and Esc closes it. The page is never loaded again, no other
