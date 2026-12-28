@@ -57,7 +57,7 @@
   --u-rule: light-dark(#cccccc, #454545);
   --u-card: light-dark(#ffffff, #383838);
   --u-card-line: light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 30%));
-  --u-danger: light-dark(#c10926, #ff7070);
+  --u-danger: light-dark(#c10926, #ff8a8a);
   --u-trough: light-dark(#cccccc, #4a4a4a);
   /* What's black by day too. */
   --u-black: #131313;

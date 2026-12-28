@@ -60,7 +60,12 @@
 .ubuntu .lib-search input::placeholder { color: var(--k-muted); }
 .arcadia.ubuntu .library .window-controls { display: none; }
 /* (Over the whole window, or as wide as the window is: the window's own buttons are under it, so here they are again.) */
-.arcadia.ubuntu:is(.library-wide, [m-sidebar-fixed]):not([m-page-toolbar]) .library .lib-main .window-controls { flex: none; display: flex; align-items: center; margin-right: 1px; }
+.arcadia.ubuntu:is(.library-wide:not([data-side="right"]), [m-sidebar-fixed]):not([m-page-toolbar]) .library .lib-main .window-controls { flex: none; display: flex; align-items: center; margin-right: 1px; }
+/* (With the sidebar on the right they are over the list, which this covers: at the same place in this header.) */
+.arcadia.ubuntu[data-side="right"]:not([m-page-toolbar], [m-sidebar-fixed]) .library .lib-bottom .window-controls { position: absolute; right: 9px; display: flex; align-items: center; }
+.arcadia.ubuntu[data-side="right"]:not([m-page-toolbar], [m-sidebar-fixed]) .library .lib-bottom .win-button { color: var(--u-white); }
+.arcadia.ubuntu[data-side="right"]:not([m-page-toolbar], [m-sidebar-fixed]) .library .lib-bottom .win-button > svg { background: rgb(242 242 242 / 12%); }
+.arcadia.ubuntu[data-side="right"]:not([m-page-toolbar], [m-sidebar-fixed]):is(.library-open, [m-library-swipe]):has(> .library) .margin-sidebar .lid .window-controls { visibility: hidden; }
 
 /* Its list: a line a tab, the address in a column of its own; the days as headings. */
 .ubuntu .lib-list { flex: 1; min-height: 0; padding: 4px 12px 12px; overflow: hidden auto; overscroll-behavior: contain; }
@@ -103,7 +108,8 @@
 .ubuntu .library :is(button, a):focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
 
 /* A narrow window: the grid one icon wide, a row's address under its title. */
-@media (max-width: 1099px) { .arcadia.ubuntu { --u-grid: 104px; } }
+/* (On the right the window's buttons are beside Back.) */
+@media (max-width: 1099px) { .arcadia.ubuntu { --u-grid: 104px; } .arcadia.ubuntu[data-side="right"]:not([m-page-toolbar], [m-sidebar-fixed]) { --u-grid: 142px; } }
 @media (max-width: 1099px) {
   .ubuntu .lib-name, .ubuntu .lib-path > i, .ubuntu .lib-root { display: none; }
   .ubuntu .lib-rail { grid-template-columns: 1fr; grid-auto-rows: minmax(74px, 88px); padding: 4px 6px 8px; }
