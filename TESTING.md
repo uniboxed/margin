@@ -758,9 +758,10 @@ Also observed: with "Keep open" on, on github.com the sidebar appears only once 
 
 ## M4 spaces and pins
 
-- [ ] "+" in the chip row creates a space and opens its editor with the name selected. Type a name, set an emoji (Ctrl+⌘+Space), pick a color, Save. The chip updates.
+- [ ] "+" in the chip row creates a space and opens its editor with the name selected. Type a name, press the icon and pick one (typing in its search works too, and Ctrl+⌘+Space), pick a color, Save. The chip updates.
 - [ ] Right-click a chip: the editor opens. Rename and recolor work. (If Safari shows its own context menu instead, double-click the chip.)
-- [ ] Delete: the first click shows "Really delete?", the second deletes. That space's tabs and pins now show under the first space.
+- [ ] Delete: Margin asks, saying how many tabs and pins move and to which space. Cancel keeps the space; Delete Space deletes it, and its tabs and pins now show under the first space.
+- [ ] **Edit Theme Color's picture chooser** (Margin.app, a page or an app shown): Add Picture… › Cancel, then Escape: the color panel closes, the page doesn't get the key. Add one, then ⌘Z: the picture goes.
 - [ ] With only one space, Delete is disabled.
 - [ ] Drag a tab row onto another space's chip: it disappears from the list and appears when that space is selected.
 - [ ] Two windows can show different spaces at the same time.

@@ -42,9 +42,10 @@ Things to revisit. Remove an item once it's done.
 - **A Chrome or Edge the person opened** (decisions/2026-12-18-mac-chromium-hosting.md): its show fails "already open
   outside Margin" and Settings › Browser offers Quit. Safari's restart question (margin-core session/restart.rs)
   could cover them too: Restart Chrome, Margin starting it again with no window of its own.
-- **A Chromium profile per space on the Mac** (decisions/2026-12-18-browser-settings.md): spaces name none, so every
-  Chrome item opens in the first copy linked. Windows learns each copy's folder (host/browser_start.rs); the Mac could
-  too, and the space editor could offer the browser's profiles.
+- **A Chromium profile per space on the Mac** (decisions/2026-12-18-browser-settings.md): a space can name one now (Edit
+  Space and Create a Space, where Margin knows several) and its new tabs open in that copy while it's linked, but the Mac
+  can't start Chrome in a profile whose copy isn't. Windows learns each copy's folder (host/browser_start.rs); the Mac
+  could too.
 - **A Safari main window given up as lost** (decisions/2026-12-20-safari-main-window-relearn.md): its copy can't close it by
   its dead id, so after six asks the engine presses its own close button (2026-12-24). A split's show makes a lost window again
   too (2026-12-25). Check on the real screen: a moved main page found again by elimination after the
@@ -72,7 +73,6 @@ Things to revisit. Remove an item once it's done.
 - **The browser's find bar (⌘F) is half under Margin's toolbar** in Chrome and Brave (seen 2026-12-27, older). Margin's own, or the page lowered while it's open.
 - **Brave, not done** (decisions/2026-12-27-brave.md): the first press of an extension in a run leaves an ordinary Brave window behind Margin; Beta,
   Nightly and Origin aren't hosted; the list there of what wasn't tried.
-- **The space's colour panel after its picture chooser is cancelled**: Escape goes to the page, so only Done closes it (2026-12-28).
 - **DuckDuckGo** (decisions/2026-12-27-duckduckgo-not-yet.md): look again if it lets people load extensions, or lists Margin's.
 - **The Swift unit runs leave empty settings files** in `~/Library/Preferences` (`margin-private-calls-tests-*`, `margin-safari-bare-tests-*`, `margin-tests-*`;
   2,865 on 2026-12-28): each test's own suite should be taken away with its file at its end.
