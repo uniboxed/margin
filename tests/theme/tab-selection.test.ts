@@ -63,13 +63,21 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await tabs.first().click({ modifiers: ['Meta'] });
         await tabs.nth(2).click({ modifiers: ['Meta'] });
         assert.equal(await page.locator('[m-selected]').count(), 2, theme);
-        // (An outline round the row, or its title filled as the active row's is, unlike a row that isn't chosen.)
+        // (An outline round the row, or its title filled as the active row's is, unlike a row that isn't chosen. Or the whole row
+        // filled, as GNOME's lists have it: another fill than the same row's without the mark, active or under the pointer as it is.)
         assert.ok(await page.locator('[m-selected]').evaluateAll(els => {
           const fill = (el: Element) => getComputedStyle(el.querySelector('.title') ?? el).backgroundColor;
           const plain = fill(document.querySelector('[m-drag=tab]:not([m-selected]):not(.active)')!);
+          const filled = (el: Element) => {
+            const mark = el.getAttribute('m-selected')!, now = getComputedStyle(el).backgroundColor;
+            el.removeAttribute('m-selected');
+            const without = getComputedStyle(el).backgroundColor;
+            el.setAttribute('m-selected', mark);
+            return now !== without;
+          };
           return els.every(el => {
             const style = getComputedStyle(el);
-            return ((parseFloat(style.outlineWidth) > 0 && style.outlineStyle !== 'none') || fill(el) !== plain)
+            return ((parseFloat(style.outlineWidth) > 0 && style.outlineStyle !== 'none') || fill(el) !== plain || filled(el))
               && el.getAttribute('aria-selected') === 'true';
           });
         }), theme + ' marks both rows, including the active one');

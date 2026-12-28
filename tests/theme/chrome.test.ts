@@ -404,7 +404,9 @@ for (const [name, engine] of ENGINES) {
           assert.equal(await copy.isVisible(), false);
           assert.equal(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'pageTool').length), 0);
           assert.equal(await dev.locator('small').innerText(), 'Off');
-          assert.equal(await dev.evaluate(el => getComputedStyle(el, '::after').content), 'none',
+          // (Or a switch in the badge's place, as GNOME's rows have one: then the icon has no ground, and never dims.)
+          const plainIcon = await dev.locator('svg').evaluate(el => { const s = getComputedStyle(el); return s.backgroundColor === 'rgba(0, 0, 0, 0)' && s.opacity === '1'; });
+          if (!plainIcon) assert.equal(await dev.evaluate(el => getComputedStyle(el, '::after').content), 'none',
             'the label and badge show state without a second switch');
         }
         const patch = () => page.evaluate(() => T.rtSent().filter(([k]) => k === 'updateSettings').at(-1)?.[1].patch);
