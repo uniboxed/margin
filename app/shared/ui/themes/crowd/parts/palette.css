@@ -18,7 +18,7 @@
 .palette .query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; color: #ffffff; caret-color: var(--t-out); font: 600 21px/28px var(--k-font); }
 .palette .query::placeholder { color: #a5acb6; font-weight: 500; opacity: 1; }
 .palette .query::selection { background: #ffffff; color: #14171b; }
-.palette .site-pill { flex: none; display: flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 13px; background: color-mix(in oklab, var(--site) 82%, #14171b); color: #ffffff; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.palette .site-pill { flex: none; display: flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 13px; background: color-mix(in oklab, var(--site) 76%, #14171b); color: #ffffff; font-size: 15px; font-weight: 700; white-space: nowrap; }
 .palette .site-hint { flex: none; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px; border: 0; border-radius: var(--k-r); background: none; color: #c4c9d0; font: 500 14px/20px var(--k-font); white-space: nowrap; }
 .palette .site-hint:hover { background: rgb(255 255 255 / 14%); color: #ffffff; }
 .palette .site-hint:active { background: rgb(255 255 255 / 24%); }

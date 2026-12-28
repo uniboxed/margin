@@ -1140,6 +1140,7 @@ class ForBinding {
 // is taken as tall as the drawn ones of its kind (its item's `kind`), else as all drawn ones are on average. The rows
 // drawn reach two of the scroller's heights past its view on each side, and are drawn again when a scroll comes within
 // one of their edge (on the scroll event, before its frame is painted), when its size changes, and when its items do.
+// While the Library slides in only the rows in view are drawn (`View.seenOnly`), the rest once it's there (`fillLists`).
 const WINDOW_FIRST = 40; // rows drawn while the scroller has no size yet (not laid out, or not shown)
 const WINDOW_POOL = 32; // rows kept out of the DOM for a scroll back, at least
 const WINDOW_GUESS = 24; // a row's height (px) before any is measured
@@ -1256,7 +1257,8 @@ class ListWindow {
     this.measure(v.k, null); // (what's drawn, before it's moved: the heights the window is worked out from)
     for (let pass = 0; pass < 3; pass++) {
       const offs = this.offsets();
-      const reach = 2 * v.h;
+      const reach = list.view.seenOnly ? 0 : 2 * v.h;
+      if (list.view.seenOnly) list.view.short.add(this);
       const from = Math.max(0, upper(offs, v.viewTop - reach) - 1);
       const to = Math.min(count, upper(offs, v.viewTop + v.h + reach));
       this.drawn(from, to, offs);
@@ -1401,6 +1403,9 @@ export class View {
   declare block: Block | null;
   declare layout: Layout | null;
   holdLauncher = false;
+  /** Windowed lists draw no more than what's in view (the Library sliding in), until `fillLists`. */
+  seenOnly = false;
+  readonly short = new Set<ListWindow>(); // (those drawn so)
   private declare stagedLauncher?: Block;
   private libraryOffset = 0;
   private libraryTrim = 0;
@@ -1662,6 +1667,14 @@ export class View {
   private reportLayout() {
     const layout = this.measure();
     if (layout && !sameLayout(layout, this.layout)) { this.layout = layout; this.options.onLayout?.(layout); }
+  }
+
+  /** The lists drawn only as far as they were seen (`seenOnly`), drawn as far as they are otherwise. */
+  fillLists() {
+    this.seenOnly = false;
+    const lists = [...this.short];
+    this.short.clear();
+    for (const l of lists) if (l.scroller.isConnected) l.place();
   }
 
   // Only the toolbar and paint layers use these insets. In particular,

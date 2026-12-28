@@ -65,7 +65,7 @@
   --n-grain-hover: conic-gradient(#ffffff 25%, #aaaaaa 0 50%, #ffffff 0 75%, #aaaaaa 0) 0 0 / 2px 2px;
   /* A key with words under the pointer: the grain as it looks from afar. */
   --n-hot: #d4d4d4;
-  --n-font: "Aileron Straight", "Workspace Sans", Helvetica, Arial, sans-serif;
+  --n-font: var(--k-font);
   --n-keys: "Aileron Keys", "Aileron Straight", "Workspace Sans", Helvetica, Arial, sans-serif;
 
   /* The workspace: the space's own hue at the slate's depth, and nothing else takes it. */
@@ -81,9 +81,11 @@
   --k-to-dark: color-mix(in srgb, var(--space-to) var(--k-tint-dark), var(--n-to-dark));
 
   /* The shared rules' own names for them. */
-  --k-font: var(--n-font);
+  --k-font: "Aileron Straight", "Workspace Sans", Helvetica, Arial, sans-serif;
   --k-own: 0%;
   --k-accent: light-dark(#000000, #ffffff);
+  /* The bar of what has the keys: black, or an accent that is chosen, as deep as white words need. */
+  --n-title: oklch(from var(--accent) calc(min(l, 0.42) * min(1, c * 20)) c h);
   --k-fg: var(--n-fg);
   --k-muted: var(--n-second);
   --k-hover: light-dark(#ffffff66, #ffffff1f);
@@ -130,7 +132,7 @@
   font-variant-ligatures: none;
 }
 @supports not (color: oklch(from red 0.5 min(c, 0.1) h)) {
-  .arcadia.nextstep { --n-ground-light: #555577; --n-ground-dark: #23233a; --n-to-light: #555577; --n-to-dark: #23233a; --n-ground-fg: #ffffff; }
+  .arcadia.nextstep { --n-title: #000000; --n-ground-light: #555577; --n-ground-dark: #23233a; --n-to-light: #555577; --n-to-dark: #23233a; --n-ground-fg: #ffffff; }
 }
 @media (prefers-contrast: more) {
   .arcadia.nextstep { --n-second: var(--n-fg); --n-off: light-dark(#333333, #c4c4d2); --n-hint: var(--n-fg); --n-sel-2: #000000; }
@@ -172,7 +174,7 @@
 
 /* ---- The kit: what every panel is made of ---- */
 /* A panel's black bar with its name; its small keys are 15 px (.nx-wb). */
-.nextstep .nx-pbar2 { position: absolute; left: 0; right: 0; top: 0; height: 22px; padding: 0 26px; overflow: hidden; border-bottom: 1px solid #000000; background: #000000; box-shadow: var(--n-bar-black); color: #ffffff; font: 700 13px/21px var(--n-font); text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.nextstep .nx-pbar2 { position: absolute; left: 0; right: 0; top: 0; height: 22px; padding: 0 26px; overflow: hidden; border-bottom: 1px solid #000000; background: var(--n-title); box-shadow: var(--n-bar-black); color: #ffffff; font: 700 13px/21px var(--n-font); text-align: center; white-space: nowrap; text-overflow: ellipsis; }
 .nextstep .nx-wb {
   position: relative; flex: none; width: 15px; height: 15px; padding: 0; border: 0; border-radius: 0; background: #aaaaaa; color: #000000; box-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #555555; outline: none;
 }
@@ -263,7 +265,7 @@
 @layer margin-panels {
   .ui-window, .ui-bar, .ui-close, .ui-button, .ui-tool, .ui-tab, .ui-field, .ui-row, .ui-list, .ui-card { border-radius: 0; }
   .ui-window { border: 1px solid #000000; background: var(--n-face); box-shadow: none; color: var(--n-fg); font: 13px/20px var(--n-font); letter-spacing: 0; }
-  .ui-bar { position: relative; display: flex; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; height: 22px; min-height: 22px; padding: 0 26px; border: 0; border-bottom: 1px solid #000000; background: #000000; box-shadow: var(--n-bar-black); color: #ffffff; font: 700 13px/20px var(--n-font); letter-spacing: 0; }
+  .ui-bar { position: relative; display: flex; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; height: 22px; min-height: 22px; padding: 0 26px; border: 0; border-bottom: 1px solid #000000; background: var(--n-title); box-shadow: var(--n-bar-black); color: #ffffff; font: 700 13px/20px var(--n-font); letter-spacing: 0; }
   .ui-title { flex: 0 1 auto; min-width: 0; padding: 0; overflow: hidden; color: #ffffff; font: 700 13px/20px var(--n-font); letter-spacing: 0; white-space: nowrap; text-overflow: ellipsis; opacity: 1; }
   .ui-close { position: absolute; right: 3px; top: 3px; display: grid; place-content: center; width: 15px; height: 15px; min-width: 0; min-height: 0; padding: 0; background: #aaaaaa; box-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #555555; color: #000000; opacity: 1; }
   .ui-close::before { content: ""; position: absolute; inset: -5px; }

@@ -50,7 +50,7 @@
 .folder-icon { position: relative; flex: none; display: grid; width: 16px; height: 16px; }
 .folder-icon svg.k-i { grid-area: 1 / 1; width: 16px; height: 16px; opacity: 1; }
 .folder:not(.open) .folder-icon .k-off, .folder.open .folder-icon .k-i:not(.k-off) { display: none; }
-.arcadia.carbon .margin-sidebar .folder-mark { position: static; flex: none; display: block; width: 16px; height: auto; font: 14px/18px system-ui, sans-serif; text-align: center; }
+.arcadia.carbon .margin-sidebar .folder-mark { position: static; flex: none; display: block; width: max(16px, 1.14em); height: auto; font: 14px/18px system-ui, sans-serif; text-align: center; }
 .folder-count { flex: none; min-width: 8px; color: var(--c-text2); font: 400 12px/16px var(--c-mono); text-align: right; }
 
 /* What's in a folder, and a tab's own tabs: 16 further in each, a line down from the row they belong to. */

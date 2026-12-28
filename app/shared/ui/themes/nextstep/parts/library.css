@@ -14,8 +14,8 @@
 .arcadia.nextstep[m-background][m-page-slides] .library { background: transparent; }
 .arcadia.nextstep[data-side="right"] .library { left: auto; right: 0; padding: 0 0 0 9px; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
 .arcadia.nextstep[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
-.nextstep .nx-lib { position: relative; box-sizing: border-box; height: 100%; overflow: hidden; border: solid #000000; border-width: 0 1px 1px 0; background: linear-gradient(var(--n-lo) 1px, var(--n-hi) 0 2px, transparent 0) 0 100% / 100% 9px no-repeat, var(--n-face); container: nx-lib / inline-size; timeline-scope: --nx-found; }
-.nextstep .nx-lbar { position: relative; height: 22px; border-bottom: 1px solid #000000; background: #000000; box-shadow: var(--n-bar-black); color: #ffffff; font-weight: 700; line-height: 21px; text-align: center; }
+.nextstep .nx-lib { position: relative; box-sizing: border-box; height: 100%; overflow: hidden; border: solid #000000; border-width: 0 1px 1px 0; background: linear-gradient(var(--n-lo) 0 0) 0 calc(100% - 8px) / 100% 1px no-repeat, linear-gradient(var(--n-hi) 0 0) 0 calc(100% - 7px) / 100% 1px no-repeat, var(--n-face); container: nx-lib / inline-size; timeline-scope: --nx-found; }
+.nextstep .nx-lbar { position: relative; height: 22px; border-bottom: 1px solid #000000; background: var(--n-title); box-shadow: var(--n-bar-black); color: #ffffff; font-weight: 700; line-height: 21px; text-align: center; }
 .nextstep .nx-lbar:not([data-front]) { background: var(--n-bar2); box-shadow: var(--n-bar-gray); color: var(--n-fg); }
 .nextstep .nx-lname { display: block; margin: 0 26px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .nextstep .nx-lbar .nx-wb { position: absolute; z-index: 1; top: 3px; right: 3px; }
@@ -291,7 +291,7 @@
 }
 @layer margin-boosts {
   .ui-window { border: 1px solid #000000; border-radius: 0; background: var(--n-face); box-shadow: none; }
-  .ui-bar { justify-content: center; height: 22px; min-height: 22px; padding: 0 22px; background: #000000; }
+  .ui-bar { justify-content: center; height: 22px; min-height: 22px; padding: 0 22px; background: var(--n-title); }
   .ui-bar .browse { flex: 0 1 auto; width: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .ui-bar .reset { position: absolute; left: 3px; top: 1px; width: 20px; }
   .ui-bar button:not(.dismiss) { height: 20px; min-height: 20px; padding: 0 4px; background: none; box-shadow: none; color: #ffffff; }

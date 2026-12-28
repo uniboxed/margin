@@ -1140,7 +1140,7 @@ func glueScenario() async {
   do {
     let before = engine.shown, wide = { engine.placement.page.minX - display.minX < 20 && c.window.pageRect == engine.placement.page }
     _ = made.source.perform("updateSettings", ["patch": ["sidebarPinnedOpen": false]])
-    c.stateChanged()
+    c.stateChanged(); c.sendState()
     let hiddenDrawn = await waitJS(c.webView, "return document.querySelector('.arcadia')?.dataset.sidebar === 'hidden'")
     let placedWide = await until(10, { wide() && h.rests(textEdit, over: engine.placement.page) })
     await session.idle()
@@ -1156,7 +1156,7 @@ func glueScenario() async {
           peeked && marginTakes && appGets && wide() && h.rests(textEdit, over: engine.placement.page), "peeked \(peeked) margin \(marginTakes) app \(appGets) page \(engine.placement.page)")
     c.pointerMoved(onApp)
     _ = made.source.perform("updateSettings", ["patch": ["sidebarPinnedOpen": true]])
-    c.stateChanged()
+    c.stateChanged(); c.sendState()
     let dockedAgain = await waitJS(c.webView, "return document.querySelector('.arcadia')?.dataset.sidebar === 'open'")
     let backBeside = await until(10, { engine.placement.page == page && h.rests(textEdit, over: page) })
     await session.idle()

@@ -18,6 +18,7 @@ import { markCopied } from './copied-mark.ts';
 import { newSpaceTheme, spaceDark, spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
 import { chosenOf } from './theme-options.ts';
 import { arcadiaBuilt, PACKAGE_THEMES } from './themes/packages.ts';
+import { hexToRgb } from './color.ts';
 import { knowsGround, themeGround, type ThemeGround } from './theme-grounds.ts';
 import { groundAround, topColors, topTextures, type Ground, type TopGround } from './top-ground.ts';
 import { readOwnLook, type OwnLook } from './own-tokens.ts';
@@ -157,6 +158,8 @@ export type Rt = {
   /** The space `to` sliding in, `progress` (0 to 1) of the way as drawn (null: none): its background drawn over this
    *  one's, its colour on the theme's root for a theme that mixes it in. True while something is blended. */
   blendSpace(to: string | null, progress: number): boolean,
+  /** The space marked as the one shown in the list of them, before it's drawn (null: as the state has it). */
+  markSpace(id: string | null): void,
   /** The spaces of other themes, drawn in their own to come in once they've slid in (ui/next-space.ts); null: none here, or this is one. */
   next: NextSpaces | null,
   /** A still drawing (`createRuntime`'s `still`): nothing listened to, nothing made ahead. */
@@ -588,7 +591,22 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // A switch to a tab of another space under way (a swipe caught on its way there, before the app has answered): the
     // sidebar is that tab's space's (shared/view.ts sidebar). This copy is `id`'s whatever is on its way elsewhere.
     if (out.space?.id !== id) out = shown({ switchingTo: null, front: null, justShown: false, opening: null });
-    return out.space?.id === id ? out : null;
+    if (out.space?.id !== id) return null;
+    // (No more of a long list than the window can show, from its top: the rest was laid out as the fingers began to move, never
+    // seen. No theme's row is less than ROW_LEAST tall.)
+    const most = Math.ceil(win.innerHeight / ROW_LEAST);
+    return out.space.rows.length > most ? { ...out, space: { ...out.space, rows: out.space.rows.slice(0, most) } } : out;
+  }
+  const ROW_LEAST = 12;
+
+  // The space `id` marked as the one shown where the spaces are listed (the bar's icons), and nothing else drawn anew: its slide is as good as
+  // over and its own theme comes in over this drawing, which isn't drawn again (behaviors/swipe.ts). Null: as the state has it.
+  let marked: string | null = null;
+  function markSpace(id: string | null) {
+    if (id === marked || destroyed || !vm) return;
+    marked = id;
+    drawn = id === null ? vm : { ...vm, spaces: vm.spaces.map((s) => (s.active === (s.id === id) ? s : { ...s, active: s.id === id })) };
+    view.update(drawn);
   }
 
   // A space sliding in (a swipe's, or a click's or key's slide: behaviors/swipe.ts), as far as it's drawn: Arc changes the
@@ -598,12 +616,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // (its colour; none for a space with none of its own: the theme's default), `m-space-blend-appearance` (its light or
   // dark: its own, else the system's; `m-space-blend-past` past halfway), `m-space-blend-background` and its palette (`--m-space-blend-bg` and the rest)
   // while its background is drawn. Only a theme whose style sheet names `--m-space-blend` is given them; only the
-  // progress changes frame by frame (each change a style change of the whole theme), the rest once for the space.
-  const themeBlends = (() => {
-    try { return [...(theme.sheet?.cssRules ?? [])].some((r) => r.cssText.includes('--m-space-blend')); } catch { return false; }
-  })();
+  // progress changes frame by frame (each change a style change of the whole theme: in fortieths of the way), the rest once for the space.
+  // A theme whose sheet names `m-space-blend-drawn` lets Margin draw both grounds where it can (`drawnGrounds`): no progress then.
+  const sheetNames = (name: string) => {
+    try { return [...(theme.sheet?.cssRules ?? [])].some((r) => r.cssText.includes(name)); } catch { return false; }
+  };
+  const themeBlends = sheetNames('--m-space-blend'), themeClears = themeBlends && knowsGround(themeInfo.id) && sheetNames('m-space-blend-drawn');
   // (The space sliding in, its model built once for the whole slide.)
-  let blending: { id: string, space: GroundSpace | null, ground?: { dark: boolean, value: ThemeGround | null } } | null = null;
+  let blending: { id: string, space: GroundSpace | null, ground?: { dark: boolean, value: ThemeGround | null }, both?: DrawnGrounds | null } | null = null;
   let blendedTo = 0; // (how far it's come)
   // A space of another theme (Margin.app's own window, where each space has its own: ui/space-theme.ts), with none of a
   // background of its own: that theme's own ground (its colour and texture, ui/theme-grounds.ts) is drawn by Margin
@@ -626,6 +646,31 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (b.ground?.dark !== dark) b.ground = { dark, value: otherGround(b.id, dark) };
     return b.ground.value;
   }
+  // Both spaces' grounds as Margin's layer draws them while one slides in over the other: their backgrounds, or this theme's two
+  // colours (`from`, `to`). Only an opacity changes from frame to frame then, whatever the number of tabs: mixed by the theme, each
+  // step styled every row anew and painted the whole window (20 ms with 200 tabs). Null: the theme mixes them, as any can: in a look, one with
+  // a background to one without (its stripes come and go with it), lights in the space's color, a split (its gaps are the
+  // theme's), the sidebar out over the page.
+  const sameColor = (a: string, b: string) => { const x = hexToRgb(a), y = hexToRgb(b); return !!x && !!y && Math.max(Math.abs(x.r - y.r), Math.abs(x.g - y.g), Math.abs(x.b - y.b)) <= 4 / 255; };
+  type DrawnGrounds = { from: string | null, to: ThemeGround | null, turns: boolean };
+  // What of the theme is drawn in the ground's own color, however it's mixed (Arcadia's dots of the window's buttons): told how far it has come.
+  let followers: HTMLElement[] = [];
+  function drawnGrounds(to: GroundSpace, around?: string | null): DrawnGrounds | null {
+    const space = vm?.space as GroundSpace | null | undefined;
+    if (!themeClears || !space || vm?.window?.sidebar !== 'open' || host.layout?.panes) return null;
+    const now = backgroundShown(space), next = backgroundShown(to);
+    const fromOne = drawsBackground(now), toOne = drawsBackground(next);
+    if ((fromOne !== toOne && themeInfo.id !== 'arcadia') || otherGround(to.id, darkIn(to.id))) return null;
+    const as = appearanceOf(now, darkIn(space.id)), will = appearanceOf(next, darkIn(to.id));
+    const chosen = chosenOf(host.getState()?.settings, themeInfo.id);
+    const ground = (s: GroundSpace, appearance: 'light' | 'dark') => themeGround(themeInfo.id, typeof s.color === 'string' ? s.color : null, appearance, chosen);
+    const own = fromOne ? null : ground(space, as), its = toOne ? null : ground(to, will), from = fromOne ? null : around ?? groundAround(view.pageEl);
+    // (A look whose page paints another color round it than its ground: it isn't clear with that, and would stand till the landing.)
+    if (own && from && !sameColor(from, own.color)) return null;
+    if ((!fromOne && !from) || (own && its?.faded && its.under !== own.under)) return null;
+    return { from, to: its, turns: as !== will || fromOne || toOne };
+  }
+
   // A space's ground drawn whole, uncut at the page card (`groundWhole`), where nothing else would be drawn there but
   // Margin.app's hole (black) or its loader's colour (Tirth, 2026-12-10: Pixel to Material, Settings shown):
   // - the page waiting for its space's own theme (`themeComing`), no app's window in it: that theme's ground in the card
@@ -904,7 +949,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   function groundBetween(list: readonly PageBox[] | null) {
     if (destroyed || (!list && !between)) return;
     between = !!list;
-    if (!whole) background.holes(list ?? holesSaid);
+    if (!whole) background.holes(list ?? holesSaid, between);
   }
   function groundHoles(list: readonly PageBox[] | null, byApps = false) {
     holesSaid = list;
@@ -1006,32 +1051,45 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       return false;
     }
     held = null;
+    const from = blending?.both?.from; // (as the theme drew it: clear since)
     if (blending?.id !== to) blending = { id: to, space: groundSpace(to) };
     const space = blending.space;
     if (!space) return blendSpace(null, 0);
     const p = Math.round(Math.min(1, Math.max(0, Number.isFinite(progress) ? progress : 0)) * 1000) / 1000;
     const shown = backgroundShown(space);
     const dark = darkIn(space.id);
+    if (blending.both === undefined) {
+      blending.both = drawnGrounds(space, from);
+      if (blending.both?.from) background.place(view.measurePageOuter());
+    }
+    const both = whole ? null : blending.both;
     // (Another theme's ground for a space that draws no background of its own: none, or a light or dark alone (no
     // colour, no picture: Tirth's Material space, 2026-12-09, slid in as nothing changing). In that light or dark.)
     const palette = background.blend({
       spaceId: space.id, background: shown,
       systemDark: dark, moreContrast: media('(prefers-contrast: more)'), reducedMotion: media('(prefers-reduced-motion: reduce)'),
       picture: shown?.image ? host.pictureUrl?.(shown.image.id) ?? null : null,
-      ground: drawsBackground(shown) ? null : groundFor(blending, appearanceOf(shown, dark) === 'dark'),
+      ground: drawsBackground(shown) ? null : both?.to ?? groundFor(blending, appearanceOf(shown, dark) === 'dark'),
+      own: both && !(both.to === null && both.from === null) ? both : null,
     }, p);
     // (Drawn with none shown: in the panel out over the page too, as the shown one's would be.)
-    if (palette && !background.active()) followFloat();
+    if (palette && !both && !background.active()) followFloat();
     blendedTo = p;
     onTopGround?.();
     if (!root || !themeBlends) return !!palette;
     const color = typeof space.color === 'string' && space.color && checkCssValue(space.color) ? space.color : null;
-    blendOnRoot(root, { p, color, appearance: appearanceOf(shown, dark), palette });
+    // (Drawn by Margin: what of the theme isn't the ground turns once, half way, where the other space's light or dark or
+    // background is another.)
+    // (Never said to be further than it is: a theme can ask for half.)
+    for (const el of both ? followers.length ? followers : (followers = [...root.querySelectorAll<HTMLElement>('m-window-controls')]) : []) el.style.setProperty('--m-space-blend', String(p));
+    const step = both ? (both.turns && p >= 0.5 ? 1 : 0) : Math.floor(p * BLEND_STEPS + 1e-6) / BLEND_STEPS;
+    blendOnRoot(root, { p: step, past: p >= 0.5, drawn: !!both, color, appearance: appearanceOf(shown, dark), palette: both?.to ? null : palette });
     return true;
   }
   // The space sliding in on the theme's root (null: none), each only where it changed.
+  const BLEND_STEPS = 40;
   const BLEND_PALETTE = ['bg', 'fg', 'fg-2', 'accent', 'hover', 'selected'];
-  function blendOnRoot(root: HTMLElement, at: { p: number, color: string | null, appearance: 'light' | 'dark', palette: Record<string, string> | null } | null) {
+  function blendOnRoot(root: HTMLElement, at: { p: number, past: boolean, drawn: boolean, color: string | null, appearance: 'light' | 'dark', palette: Record<string, string> | null } | null) {
     const put = (name: string, value: string | null) => {
       if (value === null ? root.style.getPropertyValue(name) === '' : root.style.getPropertyValue(name) === value) return;
       if (value === null) root.style.removeProperty(name); else root.style.setProperty(name, value);
@@ -1040,11 +1098,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (root.getAttribute(name) === value) return;
       if (value === null) root.removeAttribute(name); else root.setAttribute(name, value);
     };
+    if (!at?.drawn && followers.length) { for (const el of followers) el.style.removeProperty('--m-space-blend'); followers = []; }
     put('--m-space-blend', at ? String(at.p) : null);
     put('--m-space-blend-color', at?.color ?? null);
     attr('m-space-blend-appearance', at?.appearance ?? null);
     // (Past halfway: what of the theme doesn't slide can take the one coming in's light or dark then.)
-    attr('m-space-blend-past', at && at.p >= 0.5 ? '' : null);
+    attr('m-space-blend-past', at?.past ? '' : null);
+    attr('m-space-blend-drawn', at?.drawn ? '' : null);
     for (const k of BLEND_PALETTE) {
       const v = at?.palette?.[`--m-${k}`];
       put(`--m-space-blend-${k}`, typeof v === 'string' && checkCssValue(v) ? v : null);
@@ -1189,6 +1249,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (vm !== drawn || holdLauncher !== view.holdLauncher) {
       const moving = motion.before(drawn, vm);
       drawn = vm;
+      marked = null;
       view.holdLauncher = holdLauncher;
       view.update(vm);
       if (moving) motion.after();
@@ -2437,6 +2498,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
      *  one; null if it isn't one. */
     spaceView,
     blendSpace,
+    markSpace,
     slidePage,
     resizePage,
     blendsSpaces: () => themeBlends || background.active(),

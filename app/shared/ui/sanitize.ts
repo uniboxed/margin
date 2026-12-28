@@ -112,8 +112,11 @@ export function isDataUrl(value: unknown, { fonts = false } = {}) {
 // form Margin stores icons in. Checked when the value arrives, not when the
 // theme loads, since the value isn't the theme's.
 // (Each icon checked once, not each time a row is built or drawn: its whole base64 read by a pattern, every row's at
-// each tab switch, 2026-12-08. The answers past 2 M characters of icons dropped: shared/per-text.ts.)
-const iconChecked = perText((value: string) => /^data:image\//.test(value) && /;base64,/.test(value) && isDataUrl(value), { kept: 2000, chars: 2_000_000 });
+// each tab switch, 2026-12-08. Room for all the icons one drawing can have: the app keeps up to 4 MB of sites' (margin-core
+// session/app_settings.rs ICONS_BUDGET), and the installed apps' come with them. With less, `perText` drops every answer in the
+// middle of each drawing and all are checked again: 42 ms a tab switch instead of 9, 2026-12-28.)
+export const ICONS_CHECKED = { kept: 4000, chars: 6_000_000 };
+const iconChecked = perText((value: string) => /^data:image\//.test(value) && /;base64,/.test(value) && isDataUrl(value), ICONS_CHECKED);
 export const checkIconUrl = (value: unknown): value is string => typeof value === 'string' && iconChecked(value) && !(undrawable.size && undrawable.has(value));
 
 // An icon of the right form that couldn't be drawn all the same (a site's damaged file, a kind this engine can't read):

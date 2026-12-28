@@ -92,14 +92,15 @@
   .arcadia.liquid-glass {
     --light-b: oklch(from var(--space-shown) l c calc(h + 42));
     --light-c: oklch(from var(--space-shown) l c calc(h - 36));
-    /* (White reads on it whatever the accent.) */
-    --blue: oklch(from var(--accent) min(l, .575) c h);
+    /* (White reads on it whatever the accent: greens, light to the eye, are taken further down.) */
+    --blue: oklch(from var(--accent) min(l, .565 - .042 * max(0, cos((h - 165) * 1deg))) c h);
   }
 }
 
 /* The light and the panel, under a docked sidebar (its own box is clear, so a slide between spaces can be cut to the
    panel); the panel out over the page is the sidebar's own. */
-.liquid-glass .look-ground { position: absolute; top: 0; bottom: 0; left: 0; width: var(--width); pointer-events: none; }
+/* (Cut where the page begins: the panel's soft shadow is wider than the gap, and nothing is painted over the page.) */
+.liquid-glass .look-ground { position: absolute; top: 0; bottom: 0; left: 0; width: var(--width); overflow: clip; pointer-events: none; }
 .liquid-glass .look-ground::before {
   content: ""; position: absolute; inset: 0; opacity: var(--k-ground);
   background:

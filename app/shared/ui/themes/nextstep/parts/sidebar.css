@@ -38,7 +38,7 @@
 .nextstep .nx-head { position: relative; z-index: 3; flex: none; display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 8px; }
 .nextstep .nx-menu { flex: none; width: 114px; border: solid #000000; border-width: 0 1px 1px 0; background: var(--n-face); }
 .nextstep .nx-mt {
-  display: flex; align-items: center; height: 21px; padding: 0 5px; border-bottom: 1px solid #000000; background: #000000; color: #ffffff; font-weight: 700; line-height: 20px;
+  display: flex; align-items: center; height: 21px; padding: 0 5px; border-bottom: 1px solid #000000; background: var(--n-title); color: #ffffff; font-weight: 700; line-height: 20px;
   box-shadow: inset 1px 1px 0 var(--n-hi), inset -1px -1px 0 #555555;
 }
 .nextstep .nx-mt .nx-sub { display: none; margin: 1px 3px 0 auto; --n-sk: #ffffff; --n-so: #ffffff; --n-sl: #8c8c8c; }
@@ -72,12 +72,13 @@
 .nextstep .nx-status .nx-one, .nextstep .nx-status[data-tabs="1"] > .nx-many, .nextstep .nx-status:not([data-tabs="0"]) > .nx-none, .nextstep .nx-status[data-tabs="0"] > :is(.nx-n, .nx-many) { display: none; }
 .nextstep .nx-status[data-tabs="1"] > .nx-one { display: inline; }
 .nextstep .nx-folders { counter-reset: nx-folder; }
-.nextstep .nx-folders:not(:has(i)) { display: none; }
-.nextstep .nx-folders i { counter-increment: nx-folder; }
+/* (How many: said by the last of them, so it's drawn anew whenever they are.) */
+.nextstep .nx-folders i { counter-increment: nx-folder; font-style: normal; }
+.nextstep .nx-folders i:not(:last-of-type) { position: absolute; visibility: hidden; }
 .nextstep .nx-folders u { text-decoration: none; }
 .nextstep .nx-folders u::before { content: counter(nx-folder); }
-.nextstep .nx-folders:has(i:only-of-type) .nx-many { display: none; }
-.nextstep .nx-folders:has(i:only-of-type) .nx-one { display: inline; }
+.nextstep .nx-folders b { font-weight: inherit; }
+.nextstep .nx-folders i:only-of-type b { display: none; }
 .nextstep .nx-well { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 6px 5px; background: var(--n-list); timeline-scope: --nx-list; }
 .nextstep .nx-well::after { content: ""; position: absolute; z-index: 4; inset: 0; box-shadow: var(--n-well); pointer-events: none; }
 .nextstep .nx-well > .list { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 2px 1px 1px 21px; overflow: clip; }
@@ -135,7 +136,7 @@
 .nextstep .side > .nx-cycle { margin-top: auto; }
 
 /* ---- The page's title bar: black, the only black one, while the page has the keys ---- */
-.nextstep .lid { --bar: #000000; --bar-fg: #ffffff; --bar-in: var(--n-bar-black); color: var(--bar-fg); }
+.nextstep .lid { --bar: var(--n-title); --bar-fg: #ffffff; --bar-in: var(--n-bar-black); color: var(--bar-fg); }
 .nextstep .lid:is(.under, .under-prompt, .under-preview, .under-editor, .under-new, .under-library) { --bar: #555555; --bar-in: inset 1px 1px 0 #aaaaaa, inset -1px -1px 0 #000000; }
 .nextstep .lid:not([data-front]) { --bar: var(--n-bar2); --bar-fg: var(--n-fg); --bar-in: var(--n-bar-gray); }
 .nextstep .margin-sidebar > .lid::before { content: ""; position: absolute; z-index: -1; inset: 1px 0 0; background: var(--bar); box-shadow: var(--bar-in); pointer-events: none; }

@@ -144,8 +144,8 @@ for (const [name, engine] of ENGINES) {
           // the others' is another color, as said above.)
           if (ownParts(id).css.has('split') && p.panes[0].inner === 'none') assert.ok(/ 0px 0px 0px 2px/.test(p.panes[0].ring) && ((id as string) === 'omarchy' || !/ 0px 0px 0px 2px/.test(p.panes[1].ring)), `around the focused pane only: ${p.panes[0].ring} / ${p.panes[1].ring}`);
           else {
-            // (KDE Plasma's is a task's in front: a line of 3 px along its top.)
-            assert.ok(/inset/.test(p.panes[0].inner) && ((id as string) === 'plasma' ? / 0px 3px 0px 0px/ : /2px/).test(p.panes[0].inner) && p.panes[1].inner === 'none', `inside the focused pane only: ${p.panes[0].inner} / ${p.panes[1].inner}`);
+            // (KDE Plasma's is a task's in front: a line of 3 px along its top. Mondrian's red is 3 px all round.)
+            assert.ok(/inset/.test(p.panes[0].inner) && ((id as string) === 'plasma' ? / 0px 3px 0px 0px/ : (id as string) === 'blocks' ? / 0px 0px 0px 3px/ : /2px/).test(p.panes[0].inner) && p.panes[1].inner === 'none', `inside the focused pane only: ${p.panes[0].inner} / ${p.panes[1].inner}`);
             assert.equal(p.panes[0].ring, p.panes[1].ring, 'no ring outside it (the card shadow only)');
           }
         }
@@ -651,9 +651,9 @@ for (const [name, engine] of ENGINES) {
           assert.ok(dv.band && dv.height >= 52 && dv.height <= 60, `the band above pane ${i + 1}: ${dv.height}`);
           assert.ok(near(p.panes[i].top + p.panes[i].height + dv.height, p.panes[i + 1].top, 1), 'the band is the gap between them');
           assert.ok(dv.label && dv.label.length > 0, `it names the pane below: ${dv.label}`);
-          // (Windows Phone's grip is at the band's end, 36 wide, Dot Matrix's 44 there with its name ending before it. Macintosh's is a line across it, the name a title bar under that.)
+          // (Windows Phone's grip is at the band's end, 36 wide, Dot Matrix's 44 there with its name ending before it. Macintosh's is a line across it, the name a title bar under that, as NeXTSTEP's under its dimple.)
           // (Ubuntu's is in the gap of 10 px over the pane's own header, its name the width of that.)
-          const below = (id as string) === 'macintosh', gap = (id as string) === 'ubuntu', atEnd = ({ metro: 50, dots: 60 } as Record<string, number>)[id], grip = atEnd ? dv.left + dv.width - atEnd : below || gap ? dv.left + dv.width : dv.x - 20;
+          const below = ['macintosh', 'nextstep'].includes(id), gap = (id as string) === 'ubuntu', atEnd = ({ metro: 50, dots: 60 } as Record<string, number>)[id], grip = atEnd ? dv.left + dv.width - atEnd : below || gap ? dv.left + dv.width : dv.x - 20;
           if (gap) assert.ok(dv.labelBox!.top >= dv.top + 10, `its name under the grip: ${JSON.stringify([dv.labelBox, dv.top])}`);
           if (below) assert.ok(dv.labelBox!.top > dv.y + 1, `its name under the grip: ${JSON.stringify([dv.labelBox, dv.y])}`);
           assert.ok(dv.labelBox && dv.labelBox.top >= dv.top - 0.5 && dv.labelBox.top + dv.labelBox.height <= dv.top + dv.height + 0.5 && dv.labelBox.left + dv.labelBox.width <= grip, `its name inside the band, clear of the grip: ${JSON.stringify(dv.labelBox)} in ${JSON.stringify(dv)}`);

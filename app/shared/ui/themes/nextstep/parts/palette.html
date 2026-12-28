@@ -11,7 +11,6 @@
         <m-if test="palette.site"><span class="nx-place nx-chosen site-pill" m-attr:data-name="{{palette.site.name}}"><i class="nx-pic"><u></u></i><b>{{palette.site.name}}</b></span></m-if>
         <m-if test="palette.siteHint"><button class="nx-place site-hint" type="button" m-action="palette.scope"><i class="nx-pic"></i><b><span class="nx-verb">{{palette.siteHint.verb}} </span>{{palette.siteHint.name}}</b><kbd>Tab</kbd></button></m-if>
       </div>
-      <button class="nx-find" type="button" tabindex="-1" m-action="palette.run" m-arg="{{palette.selected}}" aria-label="Find"><i class="nx-pic"></i>Find</button>
       <div class="search">
         <m-if test="palette.fieldIcon"><img class="field-icon" alt="" m-icon="{{palette.fieldIcon}}"></m-if>
         <input class="query" type="text" m-input="palette" placeholder="Search or Enter URL…" aria-label="Command palette" spellcheck="false" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="margin-results">
@@ -65,6 +64,8 @@
           <m-if test="palette.noMatches"><div class="result empty" role="status">No matches</div></m-if>
         </div>
       </div>
+      <!-- (After the rows: the first to run what's chosen is the row itself, which the keys and a screen reader follow.) -->
+      <button class="nx-find" type="button" tabindex="-1" m-action="palette.run" m-arg="{{palette.selected}}" aria-label="Find"><i class="nx-pic"></i>Find</button>
       <span class="nx-count" aria-hidden="true"><span class="nx-n"> found</span><span class="nx-rest">Recent</span></span>
       <div class="nx-answers">
         <button class="nx-key" type="button" tabindex="-1" m-action="palette.close">Cancel</button>

@@ -41,9 +41,9 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         const select = () => { w.send('state', { state }); w.send('theme', { theme }); };
         if (!late) select();
         w.send('marginPage', { page: 'settings' });
-        w.send('pageHosted', { on: false });
-        w.send('hostedFrame', { rect: null });
-        w.send('pageState', { state: 'empty' });
+        // (As Margin.app says them, one change in one message; and one by one.)
+        const parts = [{ type: 'pageHosted', on: false }, { type: 'hostedFrame', rect: null }, { type: 'pageSlides', on: true }, { type: 'pageState', state: 'empty' }];
+        if (late) for (const { type, ...rest } of parts) w.send(type, rest); else w.send('together', { parts });
         if (late) {
           if (document.querySelector('.settings-page')) throw new Error('Settings appeared with the outgoing theme');
           if (document.querySelector('m-page-toolbar:not([inert])')) throw new Error('Old controls stayed active while awaiting the package');

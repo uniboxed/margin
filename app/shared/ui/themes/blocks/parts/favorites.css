@@ -22,9 +22,10 @@
 .blocks .margin-sidebar .drift-dot { position: absolute; right: 0; bottom: 0; width: 8px; height: 8px; border-radius: 0; background: var(--blue); }
 .blocks .margin-sidebar .favorites.m-drop-into { box-shadow: inset 0 0 0 4px var(--yellow); }
 .blocks .margin-sidebar .favorites-drop { display: none; }
-.blocks:is(.m-drag-tab, .m-drag-pin) .margin-sidebar .favorites-drop { display: block; height: var(--k-tile); border-bottom: var(--l2) solid var(--line); background: var(--gray); }
-.blocks .margin-sidebar .favorites-drop-zone { display: block; height: 100%; box-sizing: border-box; border: 6px solid var(--paper); }
-.blocks .margin-sidebar .favorites-drop.m-drop-into { background: var(--yellow); }
+.blocks:is(.m-drag-tab, .m-drag-pin) .margin-sidebar .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
+/* (Over the list: a drag moves no row.) */
+.blocks .margin-sidebar .favorites-drop-zone { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--k-tile) + var(--l2)); box-sizing: border-box; border-bottom: var(--l2) solid var(--line); background: var(--gray); box-shadow: inset 0 0 0 6px var(--paper); }
+.blocks .margin-sidebar .favorites-drop.m-drop-into .favorites-drop-zone { background: var(--yellow); }
 /* Dragged among them: the line grows where it goes. */
 .blocks .margin-sidebar .favorite-tile:is(.m-drop-before)::before, .blocks .margin-sidebar .favorite-tile.m-drop-after::after { content: ""; position: absolute; z-index: 2; top: 0; bottom: 0; left: 0; right: auto; width: 8px; height: auto; background: var(--blue); }
 .blocks .margin-sidebar .favorite-tile.m-drop-after::after { left: auto; right: 0; }

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { perText } from '../extension/shared/per-text.ts';
+import { ICONS_CHECKED } from '../app/shared/ui/sanitize.ts';
 
 test('perText: each text worked out once, its answer the same each time', () => {
   let calls = 0;
@@ -70,4 +72,16 @@ test('perText: a function that throws keeps nothing, the next call tries again',
   assert.throws(() => f('a'), /once/);
   assert.equal(f('a'), 'a');
   assert.equal(calls, 2);
+});
+
+test('the icon check has room for every icon the app keeps: each one checked once, however often the sidebar is drawn', () => {
+  const rules = readFileSync(new URL('../app/shared/core/src/session/app_settings.rs', import.meta.url), 'utf8');
+  const [, mb] = /pub const ICONS_BUDGET: usize = (\d+) \* 1024 \* 1024;/.exec(rules)!;
+  const budget = Number(mb) * 1024 * 1024;
+  assert.ok(ICONS_CHECKED.chars >= budget + 1_000_000, 'the sites\' icons, and the apps\' beside them');
+  let calls = 0;
+  const check = perText((icon: string) => { calls++; return icon.startsWith('data:'); }, ICONS_CHECKED);
+  const icons = Array.from({ length: Math.floor(budget / 24_576) }, (_, i) => `data:image/png;base64,${i}`.padEnd(24_576, 'A'));
+  for (let drawn = 0; drawn < 3; drawn++) for (const icon of icons) check(icon);
+  assert.equal(calls, icons.length);
 });

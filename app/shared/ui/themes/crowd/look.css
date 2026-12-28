@@ -119,9 +119,10 @@
   input[type="checkbox"]:checked { background: currentColor; }
   input[type="checkbox"]:checked::before { content: ""; width: 12px; height: 12px; background: var(--own-paper); clip-path: polygon(8% 52%, 24% 36%, 42% 54%, 76% 16%, 93% 31%, 43% 87%); }
   input[type="checkbox"]::after { content: none; }
-  /* A line, its stop where it stands. */
-  input[type="range"] { appearance: none; height: 24px; background: linear-gradient(var(--accent) 0 0) 0 50% / 100% 6px no-repeat; }
-  input[type="range"]::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 18px; height: 18px; border: 4px solid #14171b; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 1.5px #ffffff; }
+  /* A line, its stop where it stands: in color as far as the stop, gray from there on. (Both halves are the stop's own border picture,
+     as wide as the window and cut off by the slider.) */
+  input[type="range"] { appearance: none; height: 24px; background: none; overflow: hidden; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 22px; height: 22px; border: 0; border-image: linear-gradient(90deg, var(--accent) 50%, color-mix(in srgb, var(--own-ink) 32%, var(--own-paper)) 0) 0 1 / calc(50% - 3px) 100vw / 0 100vw; border-radius: 50%; background: radial-gradient(circle closest-side, #ffffff 44%, #14171b 48% 80%, #ffffff 84%); }
 }
 @layer margin-panels {
   :host { color-scheme: dark; }

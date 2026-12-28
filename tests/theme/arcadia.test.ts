@@ -501,7 +501,7 @@ for (const [name, engine] of ENGINES) {
         assert.ok(held.length > 0 && held.every((f) => f.swiping && !f.settling && f.offset === -60), `half of 120 px, held while they rest: ${JSON.stringify(held.slice(-2))}`);
         await motion(st, 'held over more than five frames of the fingers\' 400 ms rest', () => assert.ok(held.length > 5, `${held.length} frames`));
         // The next space's colour mixed in as far as it's drawn while the fingers hold it (Arc: the colour with the swipe).
-        const mixed = await page.evaluate(() => { const r = (window as any).__rt.runtime.view.rootElement() as HTMLElement; return { blend: r.style.getPropertyValue('--m-space-blend'), color: r.style.getPropertyValue('--m-space-blend-color'), work: (window as any).__rt.mock.state.spaces.find((s: any) => s.id === 'work').color }; });
+        const mixed = await page.evaluate(() => { const r = (window as any).__rt.runtime.view.rootElement() as HTMLElement; return { blend: T.rtSlide().p, color: r.style.getPropertyValue('--m-space-blend-color'), work: (window as any).__rt.mock.state.spaces.find((s: any) => s.id === 'work').color }; });
         assert.ok(Math.abs(parseFloat(mixed.blend) - 60 / width) < 0.002 && mixed.color === mixed.work, `the next space's colour 60 px of ${width} in: ${JSON.stringify(mixed)}`);
         assert.deepEqual(await page.evaluate(() => T.rtPerformed().filter((n) => n === 'haptic.alignment')), [], 'no tick short of halfway');
         // On past halfway, still moving as they lift: the next space.
@@ -1720,9 +1720,9 @@ for (const [engineName, engine] of ENGINES) {
           const tick = () => {
             if (!el.classList.contains('m-swiping')) return done({ ms: performance.now() - t0, frames: out });
             const m = /matrix\(([^)]+)\)/.exec(getComputedStyle(el.querySelector('.space-pane:not(.m-swipe-ghost)') ?? el).transform);
-            const shadow = getComputedStyle(document.querySelector('.page')!).boxShadow;
-            g.fillStyle = /(rgba?|color|oklab|oklch|lab|lch)\([^)]*\)/.exec(shadow)?.[0] ?? ''; g.fillRect(0, 0, 1, 1);
-            out.push({ blend: root.style.getPropertyValue('--m-space-blend'), color: root.style.getPropertyValue('--m-space-blend-color'), x: m ? parseFloat(m[1].split(',')[4]) : NaN, width: el.getBoundingClientRect().width, ground: [...g.getImageData(0, 0, 1, 1).data].slice(0, 3), copy: (el.querySelector('.m-swipe-ghost') as HTMLElement | null)?.style.getPropertyValue('--space-color') ?? '' });
+            const at = T.rtSlide();
+            g.fillStyle = at.ground; g.fillRect(0, 0, 1, 1);
+            out.push({ blend: at.p, color: root.style.getPropertyValue('--m-space-blend-color'), x: m ? parseFloat(m[1].split(',')[4]) : NaN, width: el.getBoundingClientRect().width, ground: [...g.getImageData(0, 0, 1, 1).data].slice(0, 3), copy: (el.querySelector('.m-swipe-ghost') as HTMLElement | null)?.style.getPropertyValue('--space-color') ?? '' });
             requestAnimationFrame(tick);
           };
           requestAnimationFrame(tick);
@@ -1843,11 +1843,11 @@ for (const [engineName, engine] of ENGINES) {
           const cs = getComputedStyle(r);
           const ghost = document.querySelector('.margin-sidebar .m-swipe-ghost') as HTMLElement | null;
           const own = document.querySelector('.margin-sidebar .space-pane:not(.m-swipe-ghost)') as HTMLElement | null;
-          const shadow = getComputedStyle(document.querySelector('.page')!).boxShadow;
+          const at = T.rtSlide();
           return {
-            p: r.style.getPropertyValue('--m-space-blend'), color: r.style.getPropertyValue('--m-space-blend-color'),
+            p: at.p, color: r.style.getPropertyValue('--m-space-blend-color'),
             appearance: r.getAttribute('m-space-blend-appearance'), past: r.hasAttribute('m-space-blend-past'), bg: r.hasAttribute('m-space-blend-background'),
-            frameTo: cs.getPropertyValue('--frame-to').trim(), ground: /(rgba?|color|oklab|oklch|lab|lch)\([^)]*\)|transparent/.exec(shadow)?.[0] ?? '',
+            frameTo: cs.getPropertyValue('--frame-to').trim(), ground: at.ground,
             ghost: ghost ? getComputedStyle(ghost).color : null, own: own ? getComputedStyle(own).color : null,
             bar: getComputedStyle(document.querySelector('.margin-sidebar .address-bar') ?? r).color,
           };
@@ -1914,25 +1914,25 @@ for (const [engineName, engine] of ENGINES) {
         await letGo(front);
         await ev(() => { delete (window as any).__systemDark; });
 
-        // 4. From none to one with a background: drawn whole under the ground, which gives way to it as far as it's come;
-        // let go short of halfway, gone again.
+        // 4. From none to one with a background: over this one's color, which Margin draws meanwhile, as far as it's come; let go
+        // short of halfway, gone again.
         await ev((s) => T.rtChange('setBackground', s, { colors: ['#2a6f97'], intensity: 0.6, texture: 'grain', amount: 0.5, appearance: 'dark' }), next);
         at = await hold(0.4);
         assert.ok(at.bg, 'its background drawn');
         let drawn = await ev(() => T.rtBackground());
-        assert.ok(drawn.shown && drawn.sets.length === 1 && drawn.sets[0].sliding && drawn.sets[0].setOpacity === '1', `whole, under the ground: ${JSON.stringify(drawn.sets.map((x: any) => [x.sliding, x.setOpacity]))}`);
-        const alpha = (await rgba(at.ground))[3] / 255;
-        assert.ok(Math.abs(alpha - (1 - parseFloat(at.p))) < 0.03, `the ground ${alpha} of the way there at ${at.p}`);
+        const parts = () => drawn.sets.map((x: any) => [x.sliding, x.setOpacity]);
+        assert.ok(drawn.shown && drawn.sets.length === 2 && drawn.sets[1].sliding && drawn.sets[1].setOpacity === at.p, `over it: ${JSON.stringify(parts())}`);
+        assert.ok(off(await rgba(drawn.sets[0].underlay), fromLight) <= 1, `this one's color under it: ${drawn.sets[0].underlay} (${fromLight})`);
         await letGo(front);
         drawn = await ev(() => T.rtBackground());
         assert.ok(!drawn.shown && drawn.sets.length === 0, 'back: nothing drawn');
 
-        // 5. From one with a background to one without: its ground comes in over the background as far as it's come.
+        // 5. From one with a background to one without: its color comes in over the background as far as it's come.
         await ev(([a, b]) => { T.rtChange('setBackground', b, null); T.rtChange('setBackground', a, { colors: ['#e9a23b'], intensity: 0.5, appearance: 'light' }); }, [front, next] as const);
         await page.waitForFunction(() => T.rtBackground().sets.length === 1, null, { timeout: scaled(3000) });
         at = await hold(0.4);
-        const over = await rgba(at.ground);
-        assert.ok(!at.bg && Math.abs(over[3] / 255 - parseFloat(at.p)) < 0.03 && off(over, defaultTo) <= 3, `the default's ground ${over} at ${at.p}`);
+        drawn = await ev(() => T.rtBackground());
+        assert.ok(!at.bg && drawn.sets.length === 2 && drawn.sets[1].sliding && drawn.sets[1].setOpacity === at.p && off(await rgba(drawn.sets[1].underlay), defaultTo) <= 3, `the default's color ${drawn.sets[1]?.underlay} at ${at.p}: ${JSON.stringify(parts())}`);
         await letGo(front);
         await ev((s) => T.rtChange('setBackground', s, null), front);
         await ev(() => T.unmountRuntime());

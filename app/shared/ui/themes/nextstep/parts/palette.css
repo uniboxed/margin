@@ -68,7 +68,7 @@
 .nextstep .nx-chip-fold { flex: none; width: 14px; height: 12px; }
 .nextstep .palette .keys { flex: none; display: flex; gap: 1px; font-family: var(--n-keys); }
 .nextstep .palette .cap { padding: 0; border: 0; background: none; color: inherit; font: inherit; }
-.nextstep .palette .row-x { position: relative; flex: none; width: 15px; height: 15px; padding: 0; border: 0; border-radius: 0; background: #aaaaaa; box-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #555555; color: #000000; visibility: hidden; }
+.nextstep .palette .row-x { position: relative; flex: none; display: grid; place-items: center; width: 17px; height: 17px; padding: 0; border: 0; border-radius: 0; background: #aaaaaa; box-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #555555; color: #000000; visibility: hidden; }
 .nextstep .palette .row-x svg { display: block; width: 15px; height: 15px; }
 .nextstep .palette .row-x::before { content: ""; position: absolute; inset: -3px; }
 .nextstep .palette .result:hover .row-x, .nextstep .palette [aria-selected="true"] .row-x { visibility: visible; }
