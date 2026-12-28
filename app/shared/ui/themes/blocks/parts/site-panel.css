@@ -41,6 +41,8 @@
 @media (prefers-reduced-motion: no-preference) { .blocks m-site-panel { animation: blocks-grow-y 110ms var(--slide); transform-origin: 50% 0; } }
 /* (Over what's said of every panel's buttons.) */
 @layer margin-site-panel {
+  .ui-foot { border-top: 4px solid var(--line); }
+  .ui-foot .ui-tool { border-left: 2px solid var(--line); }
   .ui-title { font: 700 14px/20px var(--k-font); }
   .ui-heading { font: 400 14px/18px var(--display); }
   .ui-tool, .ui-row, .ui-button { border: 0; }

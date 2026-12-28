@@ -6,7 +6,7 @@
 .blocks .palette { --rows: 7; --kind: var(--red); --kind-ink: #ffffff; --side: 72px; --top: max(26px, calc(50% - 200px)); position: absolute; top: var(--top); left: calc(50% - var(--layer-left) / 2); transform: translateX(-50%); display: grid; grid-template: "sign search" auto "plane list" minmax(0, 1fr) / var(--side) minmax(0, 1fr); box-sizing: border-box; width: min(700px, calc(100% + var(--layer-left) - 64px)); max-height: calc(100% - var(--top) - 34px); border: var(--l3) solid var(--line); box-shadow: 0 0 0 1px var(--rim); background: var(--paper); color: var(--k-fg); direction: ltr; font: 600 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
 .blocks .palette:not(:has([aria-selected="true"])) { --kind: var(--gray); --kind-ink: var(--k-fg); }
 .blocks .palette:has(.bk-find[aria-selected="true"]) { --kind: var(--yellow); --kind-ink: #0c0c0e; }
-.blocks .palette:has(.command[aria-selected="true"]) { --kind: var(--blue); }
+.blocks .palette:has(.command[aria-selected="true"]) { --kind: var(--blue); --kind-ink: #ffffff; }
 .blocks .palette:has(.site-pill) { --kind: var(--site); --kind-ink: var(--site-ink, #ffffff); }
 /* (The laths: up past the field, and out past the list.) */
 .blocks .palette::before { content: ""; position: absolute; left: var(--side); top: -26px; width: var(--l3); height: 20px; background: var(--line); }
@@ -20,6 +20,7 @@
 .blocks .palette .query::placeholder { color: var(--k-muted); opacity: 1; }
 .blocks .palette .query::selection { background: color-mix(in srgb, var(--yellow) 99%, transparent); color: #0c0c0e; }
 .blocks .palette .site-pill { flex: none; max-width: 40%; padding: 7px 10px; overflow: hidden; background: var(--site); color: var(--site-ink, #ffffff); font: 400 14px/18px var(--display); white-space: nowrap; text-overflow: ellipsis; }
+.blocks .palette:has(.command) .site-pill { background: var(--blue); color: #ffffff; }
 .blocks .palette .site-hint { flex: none; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 0 0 10px; border: 0; border-radius: 0; background: none; color: var(--k-muted); font: 600 13px/18px var(--k-font); white-space: nowrap; }
 .blocks .palette .site-hint:hover { background: var(--k-hover); color: var(--k-fg); }
 .blocks .palette .site-hint:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }

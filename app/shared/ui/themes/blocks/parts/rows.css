@@ -106,7 +106,7 @@
 .blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) { grid-column: span 3; grid-row: span 2; align-items: flex-end; height: auto; border-width: 0 var(--l1) var(--l1) 0; background: linear-gradient(var(--line), var(--line)) var(--cell) 0 / var(--l1) var(--corner) no-repeat, linear-gradient(var(--line), var(--line)) 0 var(--corner) / calc(var(--cell) + var(--l1)) var(--l1) no-repeat, linear-gradient(var(--col), var(--col)) 0 0 / var(--cell) var(--corner) no-repeat, var(--row, var(--paper)); --corner: 30px; }
 .blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) > .avatar { position: absolute; left: 0; top: 7px; }
 .blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) > .avatar.app { top: 5px; }
-.blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) > .title { flex: 1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; padding: 0; margin: 0 8px 6px 9px; font-size: 13px; line-height: 14px; white-space: normal; overflow-wrap: break-word; }
+.blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) > .title { flex: 1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; padding: 0 0 2px; margin: 0 6px 4px 9px; font-size: 13px; line-height: 1.08; white-space: normal; overflow-wrap: break-word; }
 .blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) > .title.m-renaming { display: block; max-height: 28px; margin-right: 8px; white-space: nowrap; }
 .blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) > :is(.row-sound, .icon) { position: absolute; top: 0; bottom: auto; width: 32px; height: 32px; border-width: 0 0 var(--l1) var(--l1); }
 .blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) > .row-sound { left: var(--cell); border-width: 0 var(--l1) var(--l1); }
@@ -114,13 +114,12 @@
 .blocks .margin-sidebar .tabs > .tab:nth-child(-n+6):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 0; }
 .blocks .margin-sidebar .tabs > .tab:nth-child(-n+6).child-tab { border-left: 0; }
 .blocks .margin-sidebar .tabs > .tab:nth-child(2) { grid-column: span 4; grid-row: span 4; }
-.blocks .margin-sidebar .tabs > .tab:nth-child(2) > .title { -webkit-line-clamp: 3; margin: 0 12px 11px; font-size: 22px; line-height: 23px; }
+.blocks .margin-sidebar .tabs > .tab:nth-child(2) > .title { -webkit-line-clamp: 3; margin: 0 12px 9px; font-size: 22px; line-height: 1.046; }
 .blocks .margin-sidebar .tabs > .tab:nth-child(2) > .title.m-renaming { max-height: 23px; }
 .blocks .margin-sidebar .tabs > .tab:is(:nth-child(3), :nth-child(4)) { grid-column: span 2; border-right-width: 0; }
-.blocks .margin-sidebar .tabs > .tab:is(:nth-child(3), :nth-child(4)) > .title { font-size: 13px; }
+.blocks .margin-sidebar .tabs > .tab:is(:nth-child(3), :nth-child(4)) > .title { margin-right: 3px; }
 /* (No room for a speaker and a cross in one narrow plane: the cross comes over the speaker.) */
 .blocks .margin-sidebar .tabs > .tab:is(:nth-child(3), :nth-child(4)) > :is(.row-sound, .icon) { width: 26px; }
-.blocks .margin-sidebar .tabs > .tab:is(:nth-child(3), :nth-child(4)) > .row-sound { border-right-width: 0; }
 .blocks .margin-sidebar .tabs > .tab:nth-child(5) { grid-column: span 2; }
 .blocks .margin-sidebar .tabs > .tab:nth-child(6) { grid-column: span 4; border-right-width: 0; }
 /* (Fewer of them, or a split between: what stands last before the end or the split takes the room that's left.) */
@@ -128,7 +127,8 @@
 .blocks .margin-sidebar .tabs > .tab:nth-child(3):is(:last-child, :has(+ .split-row)) { grid-row: span 4; }
 /* (After a split the composition begins anew.) */
 .blocks .margin-sidebar .tabs > .split-row:nth-child(2) ~ .tab:nth-child(3) { grid-column: span 4; grid-row: span 4; border-right-width: var(--l1); }
-.blocks .margin-sidebar .tabs > .split-row:nth-child(2) ~ .tab:nth-child(3) > .title { -webkit-line-clamp: 3; margin: 0 12px 11px; font-size: 22px; line-height: 23px; }
+.blocks .margin-sidebar .tabs > .split-row:nth-child(2) ~ .tab:nth-child(3) > .title { -webkit-line-clamp: 3; margin: 0 12px 9px; font-size: 22px; line-height: 1.046; }
+.blocks .margin-sidebar .tabs > .split-row:nth-child(2) ~ .tab:nth-child(3) > :is(.row-sound, .icon) { width: 32px; }
 .blocks .margin-sidebar .tabs > .split-row:nth-child(2) ~ .tab:is(:nth-child(4), :nth-child(5)) { grid-column: span 2; grid-row: span 2; border-right-width: 0; }
 .blocks .margin-sidebar .tabs > .split-row:nth-child(2) ~ .tab:nth-child(6) { grid-column: span 6; }
 .blocks .margin-sidebar .tabs > .split-row:nth-child(2) ~ .tab:nth-child(3):is(:last-child, :has(+ .split-row)) { grid-column: span 6; border-right-width: 0; }

@@ -1,8 +1,11 @@
 /* The space's name: the tallest field of the column, its plane of color as wide as the rows' icons and half again. */
-.blocks .margin-sidebar .space-title { position: relative; flex: none; display: flex; align-items: stretch; box-sizing: border-box; height: 78px; margin: 0; padding: 0; border-bottom: var(--l2) solid var(--line); border-radius: 0; background: var(--paper); color: var(--k-fg); --on-space: #ffffff; }
+.blocks .margin-sidebar .space-title { position: relative; flex: none; display: flex; align-items: stretch; box-sizing: border-box; height: 78px; margin: 0; padding: 0; border-bottom: var(--l2) solid var(--line); border-radius: 0; background: linear-gradient(var(--paper), var(--paper)) 52px 0 no-repeat; color: var(--k-fg); --on-space: #ffffff; --plane: color-mix(in srgb, var(--space-color) calc(var(--k-ground, 1) * 100%), transparent); }
 @supports (color: oklch(from red calc(l * 2) 0 0)) { .blocks .margin-sidebar .space-title { --on-space: oklch(from var(--space-color) calc((0.565 - l) * 1000) 0 0); } }
-.blocks .margin-sidebar .space-title .emoji { flex: none; display: grid; place-items: end center; box-sizing: border-box; width: 56px; padding: 0 0 11px; border-right: var(--l2) solid var(--line); background: var(--space-color); color: var(--on-space); font-size: 18px; line-height: 22px; }
+.blocks .margin-sidebar .space-title .emoji { flex: none; display: grid; place-items: end center; box-sizing: border-box; width: 56px; padding: 0 0 11px; border-right: var(--l2) solid var(--line); background: var(--plane); color: var(--on-space); font-size: 18px; line-height: 22px; }
 .blocks .margin-sidebar .title-chevron { position: absolute; left: 0; top: 0; bottom: 0; width: 52px; display: grid; place-items: end center; padding: 0 0 13px; border-radius: 0; background: var(--space-color); color: var(--on-space); opacity: 0; }
+/* (A space with colors or a picture of its own has them in its plane, as under the last tab.) */
+.blocks[m-background] .margin-sidebar .space-title { --on-space: var(--m-fg); }
+.blocks[m-background] .margin-sidebar .title-chevron { background: var(--m-bg); }
 .blocks .margin-sidebar .title-chevron[aria-expanded="false"] svg.k-i { transform: rotate(-90deg); }
 .blocks .margin-sidebar .title-chevron svg.k-i { opacity: 1; width: 16px; height: 16px; }
 .blocks .margin-sidebar .space-title:hover .title-chevron, .blocks .margin-sidebar .title-chevron:is(:focus-visible, [aria-expanded="false"]) { opacity: 1; }

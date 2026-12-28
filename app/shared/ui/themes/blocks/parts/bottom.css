@@ -22,6 +22,7 @@
 .blocks .margin-sidebar .chip:not(.active):hover .chip-face { background-color: var(--k-press); }
 .blocks .margin-sidebar .chip.active { flex-grow: 2; }
 .blocks .margin-sidebar .chip.active .chip-face { padding: 0; background: var(--chip-color, var(--space-color)); color: var(--on-chip); }
+.blocks[m-background] .margin-sidebar .chip.active .chip-face { background: var(--m-bg); color: var(--m-fg); }
 .blocks .margin-sidebar .chip.iconless .chip-icon { width: 8px; height: 8px; overflow: hidden; background: currentColor; text-indent: 99px; }
 .blocks .margin-sidebar .chip.m-drop-into { outline: 4px solid var(--yellow); outline-offset: -4px; }
 .blocks .margin-sidebar .spaces .chip.making { pointer-events: none; }
