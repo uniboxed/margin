@@ -284,11 +284,12 @@ test('split view, UI: a stacked pane\'s own bar is as tall as the page toolbar (
 });
 
 test('split view, UI: a stacked pane\'s bar by the rule the top bars follow (the root\'s mark, else Arcadia\'s compact unless a developer site)', () => {
-  assert.equal(pageBarHeight('compact', 'material', false), PAGE_BAR.compact, 'the root\'s mark: the theme coming in\'s');
+  assert.equal(pageBarHeight('compact', 'my-theme', false), PAGE_BAR.compact, 'the root\'s mark: the theme coming in\'s');
   assert.equal(pageBarHeight('', 'arcadia', false), PAGE_BAR.full, 'the root\'s mark: full (a developer site in front, Arcadia)');
   assert.equal(pageBarHeight(null, 'arcadia', false), PAGE_BAR.compact, 'no mark: Arcadia\'s compact');
+  assert.equal(pageBarHeight(null, 'material', false), PAGE_BAR.compact, 'and every look on its window');
   assert.equal(pageBarHeight(null, 'arcadia', true), PAGE_BAR.full, 'no mark: a developer site, full');
-  assert.equal(pageBarHeight(null, 'material', false), PAGE_BAR.full);
+  assert.equal(pageBarHeight(null, 'my-theme', false), PAGE_BAR.full, 'a theme with a layout of its own: full');
   assert.equal(developerSite('https://dev.example.com/a', ['dev.example.com']), true);
   assert.equal(developerSite('https://example.com/', ['dev.example.com']), false);
   assert.equal(developerSite('not a url', ['x']), false);

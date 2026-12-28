@@ -181,9 +181,12 @@ final class OverlaySchemeHandler: NSObject, WKURLSchemeHandler {
             task.didReceive(data)
             return task.didFinish()
         }
+        // The theme store's pictures (dist/app/pictures/): by plain name in that one folder, each read as it's shown.
+        let picture = url.path.hasPrefix("/pictures/")
         let name = url.path.split(separator: "/").last.map(String.init) ?? ""
-        let file = root.appendingPathComponent(name)
-        guard url.host == "app", url.path == "/" + name, !name.hasPrefix("."), let type = Self.types[file.pathExtension],
+        let file = (picture ? root.appendingPathComponent("pictures", isDirectory: true) : root).appendingPathComponent(name)
+        guard url.host == "app", url.path == (picture ? "/pictures/" : "/") + name, !name.hasPrefix("."),
+              let type = picture ? (file.pathExtension == "webp" ? "image/webp" : nil) : Self.types[file.pathExtension],
               task.request.httpMethod == nil || task.request.httpMethod == "GET", let data = try? Data(contentsOf: file) else {
             task.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: nil, headerFields: ["Content-Security-Policy": Self.policy])!)
             return task.didFinish()
@@ -603,7 +606,7 @@ enum OverlayFrameRate {
 // live. It's on only while the page asks for it (the theme drawn says `systemMaterials`, or Edit Theme Color's panel
 // is open: its glass, M2.9 step 5), since it changes more than the property: links take AppKit's colours, and in Dark
 // Mode `color-scheme: light` is no longer honoured (a light-only theme's own controls, scroll bars and `light-dark()`
-// would turn dark: Neubrutalism's Settings; DECISIONS.md "Liquid Glass", "M2.9 step 5 spike"). The page asks before it
+// would turn dark: an imported theme's Settings; DECISIONS.md "Liquid Glass", "M2.9 step 5 spike"). The page asks before it
 // makes a style sheet that uses them (app/shared/host/materials.ts, the `appearance` message). Each step is checked,
 // and anything missing leaves the switch off: the theme then draws its plain fills and the picker its solid panel
 // (`@supports (-apple-visual-effect: …)` is false). `defaults write com.unibox.margin MarginSystemAppearance -bool NO`

@@ -442,15 +442,15 @@ export function createBackground({ doc, container, onChange, panes }: {
     });
   }
 
-  /** Another theme's ground written into a set: its colour under, its texture over the window, its lights left of the
-   *  page card (as wide as the card's left edge, faded toward it, as the theme draws them). */
+  /** Another theme's ground written into a set: its colour under, and what it paints left of the page card (as wide as
+   *  the card's left edge; its lights faded toward the card, as the theme draws them). */
   function paintGround(set: HTMLElement, g: ThemeGround) {
     const [underlay, pic, wash, colors, texture] = [...set.children] as HTMLElement[];
     underlay.style.background = g.color;
     for (const el of [pic, wash]) { el.style.background = 'none'; el.style.opacity = '0'; }
-    colors.style.background = g.lights ?? 'none';
-    colors.style.opacity = g.lights ? '1' : '0';
-    // (The sidebar on the right, more of the window right of the card than left of it: the lights there, as the theme
+    colors.style.background = g.under ?? 'none';
+    colors.style.opacity = g.under ? '1' : '0';
+    // (The sidebar on the right, more of the window right of the card than left of it: painted there, as the theme
     // draws them on its sidebar's side, turned round, ui/sidebar-side.ts.)
     const width = size.width || (doc.defaultView?.innerWidth ?? 0);
     const right = !!box && width - (box.left + box.width) > box.left + 0.5;
@@ -458,11 +458,11 @@ export function createBackground({ doc, container, onChange, panes }: {
     colors.style.right = right ? '0' : 'auto';
     colors.style.transform = right ? 'scaleX(-1)' : '';
     colors.style.width = `${Math.max(0, Math.round(right ? width - (box!.left + box!.width) : box?.left ?? 0))}px`;
-    const mask = g.lights ? 'linear-gradient(to right, #000 0, #000 62%, transparent 100%)' : '';
+    const mask = g.under && g.faded ? 'linear-gradient(to right, #000 0, #000 62%, transparent 100%)' : '';
     colors.style.setProperty('-webkit-mask-image', mask);
     colors.style.setProperty('mask-image', mask);
-    texture.style.background = g.texture ?? 'none';
-    texture.style.opacity = g.texture ? '1' : '0';
+    texture.style.background = 'none';
+    texture.style.opacity = '0';
   }
 
   /** A look drawn on a surface: cross-faded from what it showed (a change of space), else in place. */

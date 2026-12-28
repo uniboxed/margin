@@ -105,7 +105,7 @@ test('two looks mixed: box, corners and border widths in between, a border comin
   assert.deepEqual(half.radii, [7, 7, 7, 7]);
   assert.deepEqual(half.border, [1.5, 1.5, 1.5, 1.5]);
   assert.equal(half.style, 'solid');
-  // (Arcadia draws no border: Neubrutalism's colour fades in, never Arcadia's own text colour mixed in.)
+  // (Arcadia draws no border: the other's colour fades in, never Arcadia's own text colour mixed in.)
   assert.deepEqual(half.colorText, Array(4).fill('rgba(17, 17, 17, 0.5)'));
   assert.deepEqual(mixLook(arcadia, neo, 0.4).colorText, Array(4).fill('rgba(17, 17, 17, 0.4)'));
   assert.equal(half.shadowText, '3px 3.5px 3.5px 0px rgba(14, 14, 14, 0.63)');
@@ -119,7 +119,7 @@ test('two looks mixed: box, corners and border widths in between, a border comin
   assert.equal(mixLook(neo, arcadia, 0.9).style, 'solid');
   for (const t of [0, 0.25, 0.5, 0.9, 0.99, 1]) {
     const going = mixLook(neo, arcadia, t);
-    assert.deepEqual(going.colorText, Array(4).fill(`rgba(17, 17, 17, ${Math.round((1 - t) * 100) / 100})`), `going, at ${t}: Neubrutalism's colour fading`);
+    assert.deepEqual(going.colorText, Array(4).fill(`rgba(17, 17, 17, ${Math.round((1 - t) * 100) / 100})`), `going, at ${t}: the border's colour fading`);
     assert.ok(going.colorText.every((c) => !c.startsWith('rgba(238')), 'never the white Arcadia reads');
   }
   // One side drawn by both, one by neither: mixed, and clear.

@@ -284,6 +284,7 @@ extension Shell {
                   let theme = try? JSONSerialization.jsonObject(with: Data(message.utf8)) as? JSONObject else { return nil }
             return theme["css"] as? String
         }
+        windows.themePackage = { [weak self] id in ThemeStore.idOK(id) ? self?.userThemes.store.message(id) : nil }
         windows.profiles = { [weak self] in self?.profilesJSON() ?? "null" }
         windows.background = { [weak self] type, payload in await self?.performBackground(type, payload) ?? ["ok": false, "error": "Pictures aren’t available here."] }
         windows.browser = options.lastBrowser()

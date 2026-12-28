@@ -12,7 +12,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, ARCADIA, GLASS, MATERIAL, NEO, PIXEL, themesInScope } from './package.ts';
+import { harnessScript, themeForPage, ARCADIA, EXAMPLE, themesInScope } from './package.ts';
 import { SPACE_COLORS } from '../../app/shared/ui/behaviors/menu-items.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 import { scaled } from '../support/wait.ts';
@@ -25,7 +25,7 @@ const W = 1280, H = 800;
 const script = harnessScript();
 // The themes the last check opens it in (MARGIN_TEST_THEMES narrows them: scripts/ci-plan.mts).
 const THEMES = themesInScope([
-  ['arcadia', ARCADIA, []], ['material', MATERIAL, ['Google Sans Flex']], ['liquid-glass', GLASS, []], ['neubrutalism', NEO, []], ['pixel', PIXEL, []],
+  ['arcadia', ARCADIA, []], ['my-theme', EXAMPLE, []],
 ] as const);
 
 for (const [engineName, engine] of ENGINES) {
@@ -352,10 +352,8 @@ for (const [engineName, engine] of ENGINES) {
       // Each built-in theme's picker (M2.9 step 5b): its own (the part), with its field's variant and its sliders, or
       // Margin's panel.
       const OWN: Record<string, { variant: string, sliders: string[][] } | null> = {
-        arcadia: null, 'liquid-glass': null,
-        material: { variant: 'wheel', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
-        neubrutalism: { variant: 'wheel', sliders: [['intensity', 'bar']] },
-        pixel: { variant: 'cells', sliders: [] },
+        arcadia: null,
+        'my-theme': { variant: 'cells', sliders: [] },
       };
       await t.test('each built-in theme (in scope): the menu has it; it opens, its own picker or Margin\'s, works and closes', async () => {
         for (const [id, dir, fonts] of THEMES) {

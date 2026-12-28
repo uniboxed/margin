@@ -170,6 +170,7 @@ export const QUIT_PROMPT_FILES = ['quit-prompt.html', 'quit-prompt.js'];
 export const PIP_FILES = ['pip.html', 'pip.js'];
 // Margin's own bar over a quick window (app/shared/host/quick-bar.ts), for its panel (QuickBar.swift).
 export const QUICK_BAR_FILES = ['quick-bar.html', 'quick-bar.js'];
+export const PICTURES_DIR = 'pictures';
 export const APP_FILES = ['website-notice.txt', 'overlay.html', 'overlay.js', 'arcadia.js', ...BUILTIN_THEMES.map(builtinThemeFile), ...QUIT_PROMPT_FILES, ...PIP_FILES, ...QUICK_BAR_FILES];
 export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile?: Target } = {}) {
   const out = outDir instanceof URL ? fileURLToPath(outDir) : outDir;
@@ -190,6 +191,9 @@ export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile
   cpSync(fileURLToPath(new URL('app/shared/host/quick-bar.html', root)), `${out}/quick-bar.html`);
   writeFileSync(`${out}/${FALLBACK_FILE}`, fallbackScript());
   for (const id of BUILTIN_THEMES) writeFileSync(`${out}/${builtinThemeFile(id)}`, JSON.stringify(themePackage(id)));
+  // The theme store's pictures of them (scripts/theme-pictures.ts), in a folder of their own: the app reads each from
+  // the disk when it's shown (never held in memory as the page's own files may be). Only the app has the store.
+  cpSync(fileURLToPath(new URL('app/shared/ui/theme-store/pictures/', root)), `${out}/${PICTURES_DIR}`, { recursive: true, filter: (src) => !src.endsWith('/.DS_Store') });
   return out;
 }
 

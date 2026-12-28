@@ -1041,7 +1041,7 @@ impl Page {
         }
         // While an item opens (`loading`) the page draws its loader over the whole page area: the ground under it is the
         // loader's colour (the layout's `under`), so what shows before the page has drawn it (a frame or two after the
-        // hole closed) is that colour, not the frame's (Neubrutalism's ink: the page area black as a swipe landed on a
+        // hole closed) is that colour, not the frame's (a theme's ink: the page area black as a swipe landed on a
         // space whose tab was still opening, 2026-12-09).
         if self.hosting && self.state == PageState::Loading {
             if let Some(under) = self.layout_under {

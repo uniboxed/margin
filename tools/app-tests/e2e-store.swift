@@ -4,7 +4,7 @@
 // ShellThemeStore.swift, margin-core's data::theme_store (through margin-ffi), URLSession, the page's preview and check.
 //   - Share one of the person's own: the install's key registered (the proof of work), the theme uploaded, in review.
 //   - Review approves it (the review page, as it's used: its password, its own origin, its token).
-//   - Settings' Themes: the store's list, signed and checked; Try: downloaded, checked against the list, previewed,
+//   - The theme store: the store's list, signed and checked; Try: downloaded, checked against the list, previewed,
 //     Use Theme installs it as the store's; its row then says installed.
 //   - An update shared by the same key, approved: its row says so, Update installs it.
 //   - Refused: a report of one's own theme (the store's words on its line), sharing a theme from the store, an install
@@ -111,29 +111,22 @@ func storeScenario() async {
   check("the window and a new quick bar read the same preference", enabled && made.quickBars.instantHighlights())
   let status = { (key: String) async -> String in await js(c.webView, "return JSON.stringify(marginApp.storeStatus(\(jsonString(key) ?? "''")))") as? String ?? "" }
 
-  // ---- a theme of the person's own: Pixel's package under an id of its own, imported ----
-  guard let data = try? Data(contentsOf: URL(fileURLWithPath: env["MARGIN_APP_ROOT"]!).appendingPathComponent("theme.pixel.json")),
-        let pkg = (try? JSONSerialization.jsonObject(with: data)) as? JSONObject, let manifestText = pkg["manifest"] as? String,
-        let html = pkg["html"] as? String, let css = pkg["css"] as? String else { return check("Pixel's package", false) }
+  // ---- a theme of the person's own: the theme kit's (skills/margin-theme/template) under an id of its own, imported ----
+  let kit = URL(fileURLWithPath: env["MARGIN_EXAMPLE_THEME"]!)
+  guard let manifestText = try? String(contentsOf: kit.appendingPathComponent("theme.json"), encoding: .utf8),
+        let css = try? String(contentsOf: kit.appendingPathComponent("theme.css"), encoding: .utf8) else { return check("the theme kit's theme", false) }
   func manifest(_ version: String) -> String {
     var m = (try? JSONSerialization.jsonObject(with: Data(manifestText.utf8))) as? JSONObject ?? [:]
     m["id"] = id
-    m["name"] = "Shared Pixel"
+    m["name"] = "Shared Theme"
     m["author"] = "E2E Author"
     m["version"] = version
     return String(data: (try? JSONSerialization.data(withJSONObject: m, options: [.sortedKeys])) ?? Data(), encoding: .utf8) ?? "{}"
   }
   let folder = root.appendingPathComponent("theme", isDirectory: true)
   let fm = FileManager.default
-  try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+  try? fm.copyItem(at: kit, to: folder)
   try? manifest("1.0.0").write(to: folder.appendingPathComponent("theme.json"), atomically: true, encoding: .utf8)
-  try? html.write(to: folder.appendingPathComponent("theme.html"), atomically: true, encoding: .utf8)
-  try? css.write(to: folder.appendingPathComponent("theme.css"), atomically: true, encoding: .utf8)
-  for (path, b64) in pkg["files"] as? [String: String] ?? [:] {
-    guard let bytes = Data(base64Encoded: b64) else { continue }
-    try? fm.createDirectory(at: folder.appendingPathComponent(path).deletingLastPathComponent(), withIntermediateDirectories: true)
-    try? bytes.write(to: folder.appendingPathComponent(path))
-  }
   shell.userThemes.pick = { folder }
   shell.themeAsked("theme.import", [:], window: c.id)
   _ = await waitPage(c.webView, "return marginApp.preview().shown === true")
@@ -159,11 +152,11 @@ func storeScenario() async {
   let keyMode = (try? fm.attributesOfItem(atPath: keyFile.path)[.posixPermissions] as? Int) ?? 0
   check("…the install's key kept in Margin's data, readable by the person only", fm.fileExists(atPath: keyFile.path) && keyMode == 0o600, "\(keyFile.path) \(String(keyMode, radix: 8))")
 
-  // ---- Settings' Themes before review: nothing listed yet ----
+  // ---- The theme store before review: nothing listed yet ----
   shell.themeAsked("theme.store.open", [:], window: c.id)
   let emptyList = await waitPage(c.webView, "return marginApp.storeState()?.state === 'ready' && marginApp.storeState().rows.length === 0")
   var shown = String(describing: await js(c.webView, "return JSON.stringify(marginApp.storeState())"))
-  check("Settings' Themes: the list read and its signature checked; a theme in review isn't in it", emptyList, shown)
+  check("The theme store: the list read and its signature checked; a theme in review isn't in it", emptyList, shown)
 
   // ---- review approves it; the person's own copy removed, so the store's can be installed ----
   check("review approves it (the review page: its password, its origin, its token)", review("approve", ["theme": id, "version": "1.0.0"]))
@@ -172,7 +165,7 @@ func storeScenario() async {
   shell.themeAsked("theme.store.open", [:], window: c.id)
   let listed = await waitPage(c.webView, "return (marginApp.storeState()?.rows ?? []).some((r) => r.id === '\(id)' && r.state === 'install' && r.version === '1.0.0')")
   shown = String(describing: await js(c.webView, "return JSON.stringify(marginApp.storeState())"))
-  check("Settings' Themes: approved, it's listed, to install", listed, shown)
+  check("The theme store: approved, it's listed, to install", listed, shown)
 
   // ---- Try: downloaded, checked against the list, previewed; Use Theme installs it as the store's ----
   shell.themeAsked("theme.store.try", ["id": id], window: c.id)
@@ -182,9 +175,8 @@ func storeScenario() async {
   _ = await js(c.webView, "marginApp.previewPress('use'); return true")
   let installed = await until(5, { (entry()?["store"] as? JSONObject)?["version"] as? String == "1.0.0" })
   check("Use Theme: installed as the store's (its version and package recorded)", installed, "\(entry() ?? [:])")
-  let chosen = await until(5, { shell.hostedSettings?.chosenTheme == id })
-  let drawn = await waitPage(c.webView, "return !!document.querySelector('.pixel')")
-  check("…chosen and drawn", chosen && drawn, "\(String(describing: shell.hostedSettings?.chosenTheme))")
+  let drawn = await waitPage(c.webView, "return marginApp.stats().themeDrawn === '\(id)' && !!document.querySelector('.my-theme')")
+  check("…chosen for the space in front and drawn", drawn && shell.hostedSettings?.chosenTheme != id, "\(String(describing: shell.hostedSettings?.chosenTheme))")
   let rowInstalled = await waitPage(c.webView, "return (marginApp.storeState()?.rows ?? []).some((r) => r.id === '\(id)' && r.state === 'installed')")
   check("…its row in Themes says installed, at once", rowInstalled)
 
@@ -196,12 +188,16 @@ func storeScenario() async {
   check("…approved", review("approve", ["theme": id, "version": "1.0.1"]))
   shell.themeAsked("theme.store.open", [:], window: c.id)
   let update = await waitPage(c.webView, "return (marginApp.storeState()?.rows ?? []).some((r) => r.id === '\(id)' && r.state === 'update' && r.version === '1.0.1')")
-  check("Settings' Themes: an update to 1.0.1 offered", update)
+  check("The theme store: an update to 1.0.1 offered", update)
   shell.themeAsked("theme.store.try", ["id": id], window: c.id)
   _ = await waitPage(c.webView, "return marginApp.preview().shown === true")
   _ = await js(c.webView, "marginApp.previewPress('use'); return true")
   let updated = await until(5, { (entry()?["store"] as? JSONObject)?["version"] as? String == "1.0.1" && entry()?["version"] as? String == "1.0.1" })
   check("Update: previewed, then installed (the store's record follows)", updated, "\(entry() ?? [:])")
+
+  let answered = await waitPage(c.webView, "return marginApp.saving() === null && marginApp.stats().themeDrawn === '\(id)'", 5)
+  let says = String(describing: await js(c.webView, "return marginApp.importStatus()?.text"))
+  check("…and drawn at once, though the space had that theme already", answered && says.contains("Added"), says)
 
   // ---- refused ----
   shell.themeAsked("theme.store.report", ["id": id, "reason": "broken"], window: c.id)

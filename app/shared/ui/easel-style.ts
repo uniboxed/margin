@@ -1,15 +1,30 @@
 // The board is an app-owned panel like the space colour picker. Only its visual tokens vary by theme.
 import { arcadiaBuilt } from './themes/packages.ts';
+import { chosenOf } from './theme-options.ts';
+import { painted, paintText } from './theme-own-options.ts';
 
 /** Marks a panel with the theme it's drawn in: a look on Arcadia's window is laid out as Arcadia's, in the look's own
- *  colours and corners (`data-look`, below). */
-export function panelTheme(dialog: HTMLElement, id: string) {
+ *  colours and corners (`data-look`, below); in the color scheme chosen for the theme (`settings.themes`). */
+export function panelTheme(dialog: HTMLElement, id: string, settings?: unknown) {
   dialog.dataset.theme = arcadiaBuilt(id) ? 'arcadia' : id;
   if (dialog.dataset.theme !== id) dialog.dataset.look = id;
+  const colors = panelScheme(id, settings);
+  for (const name of SCHEMED) if (colors[name]) dialog.style.setProperty(name, colors[name]); else dialog.style.removeProperty(name);
+}
+const SCHEMED = ['--paper', '--ink', '--surface', '--key', '--edge'] as const;
+/** The panel's colors in the scheme chosen for theme `id`: none with none chosen (the rules below are its own). */
+export function panelScheme(id: string, settings: unknown): Partial<Record<(typeof SCHEMED)[number], string>> {
+  const paint = painted(id, chosenOf(settings, id));
+  if (!paint) return {};
+  const own = `;${BASE};${arcadiaBuilt(id) ? ARCADIA_PANEL : ''};${LOOK_PANELS[id] ?? ''}`;
+  return Object.fromEntries(SCHEMED.map((name) => [name, own.slice(own.lastIndexOf(`;${name}:`) + name.length + 2).split(';')[0]]).filter(([, v]) => /#|rgb/.test(v)).map(([name, v]) => [name, paintText(v, paint)]));
 }
 
 /** Each look's own: its paper, ink, surface and key colour, corners, edges, shadow and type (its look.css's). */
 const LOOK_PANELS: Readonly<Record<string, string>> = {
+  'liquid-glass': "--paper:light-dark(#f8f8fa,#1d1e22);--ink:light-dark(#1d1d1f,#f5f5f7);--surface:light-dark(#fff,#2f3036);--key:light-dark(#0062cc,#74b4ff);--r:16px;--edge:1px solid light-dark(#0000001a,#ffffff24);--lift:0 1px 2px #0000000f,0 3px 12px #00000012",
+  material: "--paper:light-dark(#f7f2fa,#1d1b20);--ink:light-dark(#1d1b20,#e6e0e9);--surface:light-dark(#fff,#2b2930);--key:light-dark(#6750a4,#d0bcff);--r:22px;--edge:1px solid transparent;--lift:0 1px 2px #0000001f;font-family:'Google Sans Flex','Google Sans',Roboto,system-ui,sans-serif",
+  pixel: "--paper:light-dark(#fbf8f0,#1a1734);--ink:light-dark(#2b2340,#eceaf7);--surface:light-dark(#fff,#25214a);--key:light-dark(#1f6b45,#7fe0a8);--r:0px;--edge:2px solid light-dark(#2b2340,#5a549a);--lift:4px 4px 0 light-dark(#2b2340,#0d0c1f);font-family:'Pixelify Sans',ui-monospace,monospace",
   blocks: "--paper:light-dark(#fff,#141416);--ink:light-dark(#0c0c0e,#fff);--surface:light-dark(#fff,#1b1b1f);--key:light-dark(#1746a8,#8fb0ff);--r:0px;--edge:2px solid light-dark(#0c0c0e,#5a5a60);--lift:none;font-family:'Familjen Grotesk',system-ui,sans-serif",
   crowd: "--paper:light-dark(#f2f3f5,#1b1d21);--surface:light-dark(#fff,#26292f);--r:10px;font-family:'Instrument Sans',system-ui,sans-serif",
   fluent: "--paper:light-dark(#f7f7f9,#1c1c1f);--ink:light-dark(#1b1b1b,#fff);--surface:light-dark(#fbfbfb,#2c2c2c);--key:light-dark(#005fb8,#60cdff);--r:8px;font-family:Selawik,'Segoe UI',system-ui,sans-serif",
@@ -25,26 +40,29 @@ const LOOK_PANELS: Readonly<Record<string, string>> = {
   gray: "--paper:light-dark(#c8c8c8,#37373b);--ink:light-dark(#000,#ececee);--surface:light-dark(#fff,#1d1d1f);--key:light-dark(#000080,#a9b4ff);--r:0px;--edge:1px solid light-dark(#6a6a6a,#111);--lift:none;font-family:Tahoma,Verdana,system-ui,sans-serif",
 };
 
+// A panel's tokens with no theme's own over them: its ground, words, lines, raised surface, key colour, shadow, corners.
+const BASE = '--paper:light-dark(#faf9f6,#24242a);--ink:light-dark(#23242b,#f0f0f5);--line:color-mix(in srgb,var(--ink) 15%,transparent);--surface:light-dark(#fff,#35363e);--key:light-dark(#4045ac,#b8baff);--lift:0 4px 14px #17192716,0 1px 3px #17192718;--r:14px;--edge:1px solid var(--line)';
+/** Arcadia's own (every look has it under its own). */
+const ARCADIA_PANEL = '--paper:light-dark(#f7f7f9,#23232a);--r:13px;--lift:0 1px 2px #00000012,0 7px 24px #15152d14';
+/** The tokens every panel of Margin's is drawn with, on `selector` marked by `panelTheme`: each theme's own. */
+export const panelTokens = (selector: string) => [
+  `${selector}{${BASE}}`,
+  `${selector}[data-theme=arcadia]{${ARCADIA_PANEL}}`,
+  ...Object.entries(LOOK_PANELS).map(([id, own]) => `${selector}[data-look=${id}]{${own}}`),
+].join('\n');
+
 export const PANEL_STYLE = `
-dialog{--paper:light-dark(#faf9f6,#24242a);--ink:light-dark(#23242b,#f0f0f5);--line:color-mix(in srgb,var(--ink) 15%,transparent);
- --surface:light-dark(#fff,#35363e);--key:light-dark(#4045ac,#b8baff);--lift:0 4px 14px #17192716,0 1px 3px #17192718;--r:14px;
- --edge:1px solid var(--line);color-scheme:light dark;color:var(--ink);position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+dialog{color-scheme:light dark;color:var(--ink);position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
  padding:clamp(6px,2vw,32px);border:0;background:#15152666;overflow:hidden;font:500 14px/1.4 -apple-system,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
 dialog::backdrop{background:none}
 *{box-sizing:border-box}
-dialog[data-theme=arcadia]{--paper:light-dark(#f7f7f9,#23232a);--r:13px;--lift:0 1px 2px #00000012,0 7px 24px #15152d14}
 dialog[data-theme=arcadia] header{background:linear-gradient(112deg,color-mix(in srgb,var(--tint) 32%,var(--paper)),color-mix(in srgb,var(--tint) 11%,var(--paper)))}
 dialog[data-theme=arcadia] nav{background:color-mix(in srgb,var(--surface) 88%,transparent);box-shadow:0 2px 5px #1018370a,0 10px 36px #1018371c}
 dialog[data-theme=arcadia] header input{letter-spacing:-.02em}
 dialog[data-theme=arcadia] button:active{transform:scale(.96)}
-dialog[data-theme=material]{--paper:light-dark(#f6f1fb,#211c29);--r:24px;--key:light-dark(#6750a4,#cfbaf9);--edge:1px solid transparent}
-dialog[data-theme=liquid-glass]{--surface:light-dark(#fffd,#31353dde);--paper:light-dark(#edf5fa,#1d2a36);--r:21px;--edge:1px solid #ffffff66;--lift:inset 0 1px 0 #fffa,0 5px 18px #1232}
-dialog[data-theme=pixel] button svg{shape-rendering:crispEdges}
-dialog[data-theme=material] button.primary{background:var(--key)}
-dialog[data-theme=neubrutalism] button.primary{background:#ffdc67;color:#15151b;border:2px solid #15151b}
-dialog[data-theme=liquid-glass] nav{border-radius:30px}
-dialog[data-theme=pixel]{--r:0px;--edge:2px solid var(--ink);--lift:3px 3px 0 var(--ink);font-family:ui-monospace,monospace}
-dialog[data-theme=neubrutalism]{--r:8px;--edge:2px solid var(--ink);--lift:4px 4px 0 var(--ink);font-weight:750;--paper:light-dark(#fff6df,#211d27)}
+dialog[data-look=pixel] button svg{shape-rendering:crispEdges}
+dialog[data-look=material] button.primary{background:var(--key)}
+dialog[data-look=liquid-glass] nav{border-radius:30px}
 main{height:100%;display:flex;flex-direction:column;background:var(--paper);border:var(--edge);border-radius:calc(var(--r)*1.4);overflow:hidden;box-shadow:0 24px 80px #0004}
 header,footer,nav,.row{display:flex;align-items:center;gap:6px}
 header{padding:10px 14px;background:color-mix(in srgb,var(--tint) 16%,var(--paper));border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -57,7 +75,7 @@ button:disabled{opacity:.35;cursor:default}
 :focus-visible{outline:2px solid var(--key);outline-offset:-2px}
 button.primary{background:var(--ink);color:var(--paper);font-weight:650}
 button.danger{color:light-dark(#ba2432,#ffa6ad)}
-${Object.entries(LOOK_PANELS).map(([id, own]) => `dialog[data-look=${id}]{${own}}`).join('\n')}
+${panelTokens('dialog')}
 dialog[data-look] header{background:var(--paper)}
 dialog[data-look].editor main{border-radius:var(--r);background:var(--paper)}
 dialog[data-look].editor header{background:var(--surface)}

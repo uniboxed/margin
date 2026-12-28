@@ -114,6 +114,9 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       Object.assign(state.spaces![1], { theme: state.spaces![0].theme });
       await page.evaluate(state => {
         const w = window as any;
+        // (The store's part is closed to the page: opened here for the test alone.)
+        const attach = Element.prototype.attachShadow;
+        Element.prototype.attachShadow = function (init) { return attach.call(this, this.matches('[data-theme-store]') ? { mode: 'open' } : init); };
         w.send('state', { state });
         const bridge = w.webkit.messageHandlers.margin;
         const send = bridge.postMessage;
@@ -126,25 +129,21 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
             result: 'button:hover { transition: background 300ms 100ms; }' })); });
         };
         w.send('themes', { list: [{ id: 'mine', name: 'Mine', version: '1.0.0', author: 'Me' }] });
-        w.send('marginPage', { page: 'settings' });
+        w.send('marginPage', { page: 'themes' });
         w.send('pageHosted', { on: false });
         w.send('hostedFrame', { rect: null });
         w.send('pageState', { state: 'empty' });
         w.send('themeStore', { state: 'ready', rows: [] });
       }, state);
-      const select = (id: string) => page.evaluate(id => (window as any).marginApp.devDispatch('settings.category', id), id);
-      const share = page.getByRole('button', { name: 'Share “Mine”…' });
-      await select('appearance');
-      const toggle = page.getByLabel('Instant highlights');
-      assert.equal(await toggle.isChecked(), false);
-      await toggle.check();
-      assert.deepEqual(await page.evaluate(() => (window as any).requests.filter((m: any) =>
-        m.type === 'updateSettings').map((m: any) => m.payload.patch)), [{ instantHighlights: true }]);
+      // The theme's own page in the theme store: Share…, asked about once its rules are read.
+      const store = page.locator('[data-theme-store]');
+      const share = store.getByRole('button', { name: 'Share…' });
+      await store.locator('.card[data-id=mine] .cap').click();
       await share.click();
-      await select('themes');
+      await store.getByRole('button', { name: 'Themes', exact: true }).click();
       await page.evaluate(() => (window as any).answer());
-      assert.doesNotMatch(await page.locator('m-prompt').textContent() ?? '', /Share “Mine”/);
-      await select('appearance');
+      assert.doesNotMatch(await page.locator('m-prompt').textContent() ?? '', /Share “Mine”/, 'its page left since: nothing asked');
+      await store.locator('.card[data-id=mine] .cap').click();
       await share.click();
       await page.evaluate(() => (window as any).answer());
       await page.waitForFunction(() => document.querySelector('m-prompt')?.textContent?.includes('delayed feedback'));

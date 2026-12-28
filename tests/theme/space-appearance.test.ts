@@ -1,6 +1,6 @@
 // A space's own light or dark set in Edit Theme Color before any colour is picked (2026-12-08, Tirth: "not able to
 // edit theme to light/dark mode"), in every built-in theme (in scope), WebKit and Chromium: Light or Dark pressed in
-// the theme's own picker (Neubrutalism, Pixel, Material) or Margin's panel (Arcadia, Liquid Glass) on a space with no
+// the theme's own picker (the kit's example) or Margin's panel (Arcadia) on a space with no
 // background is saved (`renameSpace` with a light or dark alone: the space's appearance, which Margin.app's web view
 // takes: margin-core `space_appearance`), draws no background (no `m-background`, the theme's own ground), and the
 // picker opened again shows it; Automatic then clears it. Before, a background with no colour and no picture read as
@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, ARCADIA, GLASS, MATERIAL, NEO, PIXEL, themesInScope } from './package.ts';
+import { harnessScript, themeForPage, ARCADIA, EXAMPLE, themesInScope } from './package.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 import { scaled } from '../support/wait.ts';
 
@@ -20,7 +20,7 @@ const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as c
 const W = 1280, H = 800;
 const script = harnessScript();
 const THEMES = themesInScope([
-  ['arcadia', ARCADIA, []], ['material', MATERIAL, ['Google Sans Flex']], ['liquid-glass', GLASS, []], ['neubrutalism', NEO, []], ['pixel', PIXEL, []],
+  ['arcadia', ARCADIA, []], ['my-theme', EXAMPLE, []],
 ] as const);
 const LOOKS = ['auto', 'light', 'dark'] as const;
 

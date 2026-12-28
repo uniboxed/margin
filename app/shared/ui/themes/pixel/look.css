@@ -1,0 +1,186 @@
+/* Pixel: a calm 8-bit game on Arcadia's window (looks/base.css): cream paper with dots by day, a quiet violet night. The
+   sidebar is the game's menu: the space's name with its coins, favorites in item slots, a ▶ beside the tab in front, which
+   is a white key; what floats is a box with a stepped edge and a hard shadow. Pixelify Sans for what's read, Press Start 2P
+   for the tiny labels; everything square, on whole pixels; motion in steps. */
+.arcadia.pixel {
+  --space-default: #00e436;
+  --k-font: "Pixelify Sans", ui-monospace, monospace;
+  --tiny: "Press Start 2P", ui-monospace, monospace;
+  --k-tint: 0%;
+  --k-base-light: #f3eee2;
+  --k-base-dark: #1d1b36;
+  --dots: light-dark(rgba(43, 35, 64, .11), rgba(255, 255, 255, .06));
+  --k-accent: light-dark(#2b2340, #ffffff);
+  --k-own: 62%;
+  --ink-line: light-dark(#2b2340, #5a549a);
+  --hard: light-dark(#2b2340, #0d0c1f);
+  --k-fg: light-dark(#2b2340, #eceaf7);
+  --k-muted: light-dark(#6b6380, #a5a1ca);
+  --k-hover: light-dark(rgb(43 35 64 / 8%), rgb(255 255 255 / 7%));
+  --k-press: light-dark(rgb(43 35 64 / 14%), rgb(255 255 255 / 12%));
+  --k-active: light-dark(#fff, #37336a);
+  --k-behind: light-dark(#fbf8f0, #2a2750);
+  --k-line: light-dark(#d5cbb8, #3b376b);
+  --k-field: light-dark(#fff, #121029);
+  --k-field-hover: light-dark(#fffdf6, #1a1738);
+  --slot: light-dark(#e7dfcd, #15132e);
+  --k-surface: light-dark(#fff, #181536);
+  --k-surface-fg: light-dark(#2b2340, #eceaf7);
+  --k-surface-muted: light-dark(#6b6380, #a5a1ca);
+  --k-surface-line: light-dark(#ddd4c2, #35315e);
+  --k-select: light-dark(#ffec27, #3b3670);
+  --k-page: light-dark(#fbf8f0, #15132c);
+  --k-page-card: light-dark(#fff, #211e42);
+  /* A box's edge: 2 px on each side and none at the corners; and its hard shadow, stepped the same. */
+  --edge: 0 -2px 0 var(--ink-line), 0 2px 0 var(--ink-line), -2px 0 0 var(--ink-line), 2px 0 0 var(--ink-line);
+  --k-shadow: var(--edge), 4px 2px 0 var(--hard), 4px 6px 0 var(--hard), 2px 4px 0 var(--hard), 6px 4px 0 var(--hard);
+  --k-active-shadow: var(--edge), inset 0 -3px 0 light-dark(rgb(43 35 64 / 13%), rgb(0 0 0 / 26%));
+  --notch: polygon(0 2px, 2px 2px, 2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px));
+  --k-row: 32px;
+  --k-gap: 4px;
+  --k-r: 0px;
+  --k-r-field: 0px;
+  --k-switch: 38px;
+  --k-switch-r: 0px;
+  --k-off: var(--slot);
+  --k-off-edge: inset 0 0 0 2px var(--ink-line);
+  --k-on: #00e436;
+  --k-on-edge: inset 0 0 0 2px var(--ink-line);
+  --k-knob: 12px;
+  --k-knob-h: 12px;
+  --k-knob-in: 4px;
+  --k-knob-off: var(--k-muted);
+  --k-knob-lit: #2b2340;
+  --k-knob-shadow: none;
+  --k-r-card: 0px;
+  --k-size: 15px;
+  --k-weight: 400;
+  --k-active-weight: 500;
+  --k-row-pad: 9px;
+  --k-icon-gap: 9px;
+  --k-mark: 18px;
+  --k-mark-s: 12px;
+  --k-mark-menu: 18px;
+  --k-tile: 44px;
+  --k-tile-gap: 6px;
+  --k-fav-end: 10px;
+  --k-title-room: 46px;
+  --pad: 12px;
+  --cursor: 14px;
+  --frame-inset: 12px;
+  --frame-radius: 0px;
+  --float-inset: 10px;
+  --float-radius: 0px;
+  font-variant-ligatures: none;
+}
+/* The icons' second colours, from the PICO-8's sixteen. */
+.pixel .k-2 { fill: light-dark(#fff, #5a549a); }
+.pixel .k-gold { fill: #ffa300; }
+.pixel .k-blue { fill: #29adff; }
+.pixel .k-red { fill: #ff004d; }
+.pixel .k-green { fill: #00b543; }
+.pixel .k-pink { fill: #ff77a8; }
+.pixel .k-peach { fill: #ffccaa; }
+.arcadia.pixel svg.k-i { shape-rendering: crispEdges; }
+
+/* The dots, under a docked sidebar. */
+.pixel .look-ground {
+  position: absolute; top: 0; bottom: 0; left: 0; width: var(--width); opacity: var(--k-ground); pointer-events: none;
+  background-image: radial-gradient(var(--dots) 1px, transparent 1px); background-size: 16px 16px;
+}
+.pixel[data-side="right"] .look-ground { left: auto; right: 0; }
+.pixel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .look-ground { display: none; }
+.arcadia.pixel:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: none; }
+.arcadia.pixel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline: none; box-shadow: var(--k-shadow); }
+
+/* The top's buttons and the address, a prompt. */
+.pixel .margin-sidebar .top { margin: 12px 0 8px; }
+.pixel .margin-sidebar .address-bar { height: 34px; margin-bottom: 12px; }
+.pixel .margin-sidebar .address { gap: 8px; padding-left: 11px; box-shadow: inset 0 0 0 2px var(--ink-line), inset 0 5px 0 light-dark(rgb(43 35 64 / 9%), rgb(0 0 0 / 30%)); clip-path: var(--notch); font-size: 15px; }
+.pixel .margin-sidebar .address-tools { top: 5px; right: 5px; }
+.pixel .margin-sidebar .address-tool { width: 26px; height: 24px; }
+.pixel .look-mark { flex: none; width: 8px; height: 14px; background: var(--accent); clip-path: polygon(0 0, 2px 0, 2px 2px, 4px 2px, 4px 4px, 6px 4px, 6px 6px, 8px 6px, 8px 8px, 6px 8px, 6px 10px, 4px 10px, 4px 12px, 2px 12px, 2px 14px, 0 14px, 0 10px, 2px 10px, 2px 8px, 4px 8px, 4px 6px, 2px 6px, 2px 4px, 0 4px); }
+
+/* The space, its tabs counted in coins. */
+.pixel .margin-sidebar .space-title { gap: 8px; padding: 0 2px 8px; border-radius: 0; color: var(--k-title-fg, var(--fg)); font-size: 25px; font-weight: 600; line-height: 1; }
+.pixel .margin-sidebar .space-title:hover { background: none; }
+.pixel .margin-sidebar .space-title .emoji { display: none; }
+.pixel .margin-sidebar .space-title > .look-count { display: flex; align-items: center; gap: 5px; flex: none; order: 3; color: inherit; font: 400 10px/1 var(--tiny); }
+.pixel .margin-sidebar .space-title:is(:hover, :focus-within) > .look-count { display: none; }
+.pixel .look-coin { width: 15px; height: 18px; shape-rendering: crispEdges; }
+.pixel .margin-sidebar .space-title > :is(.title-chevron, .title-more) { width: 26px; height: 28px; border-radius: 0; }
+
+/* Favorites: slots for items; the one in front in the corners of a cursor. */
+.pixel .margin-sidebar .favorites { padding-left: 2px; padding-right: 2px; padding-top: 2px; }
+.pixel .margin-sidebar .favorite-tile { background: var(--slot); box-shadow: inset 0 0 0 2px var(--ink-line), inset 0 5px 0 light-dark(rgb(43 35 64 / 14%), rgb(0 0 0 / 34%)); clip-path: var(--notch); }
+.pixel .margin-sidebar .favorite-tile.open:not(.active) { box-shadow: inset 0 0 0 2px var(--ink-line), inset 0 5px 0 light-dark(rgb(43 35 64 / 14%), rgb(0 0 0 / 34%)); }
+.pixel .margin-sidebar .favorite-tile:hover { background: var(--k-field); }
+.pixel .margin-sidebar .favorite-tile:active .avatar { transform: translateY(2px); }
+.pixel .margin-sidebar .favorite-tile.active { background: var(--k-active); box-shadow: inset 0 0 0 2px var(--ink-line), inset 0 0 0 4px var(--accent); }
+.pixel :is(.favorite-tile, .tab, .pin, .split-pane-btn) .avatar { border-radius: 0; }
+
+/* The list: a gutter for the ▶, the tab in front a key. */
+.pixel .margin-sidebar .tabs-section { padding-top: 2px; }
+.pixel .margin-sidebar :is(.pins, .tabs) { padding: 0 2px 0 var(--cursor); }
+.pixel .margin-sidebar .today-split { height: 30px; gap: 8px; padding: 0 2px 0 0; }
+.pixel .margin-sidebar .today-split .look-head { display: block; color: var(--k-title-fg, var(--muted)); font: 400 8px/1 var(--tiny); text-transform: uppercase; }
+.pixel .margin-sidebar .today-split .rule { height: 2px; background: repeating-linear-gradient(90deg, var(--rule) 0 4px, transparent 4px 8px); }
+.pixel .margin-sidebar .clear { margin-right: 0; border-radius: 0; font-size: 13px; }
+.pixel .margin-sidebar .clear:hover { background: var(--k-hover); }
+.arcadia.pixel:not(.m-dragging) .margin-sidebar :is(.tab, .pin, .new-tab-row).active:not(.m-drag-ghost)::before {
+  inset: 9px auto auto -13px; width: 8px; height: 14px; background: var(--accent);
+  clip-path: polygon(0 0, 2px 0, 2px 2px, 4px 2px, 4px 4px, 6px 4px, 6px 6px, 8px 6px, 8px 8px, 6px 8px, 6px 10px, 4px 10px, 4px 12px, 2px 12px, 2px 14px, 0 14px);
+}
+.pixel .margin-sidebar .split-row.active { box-shadow: var(--k-active-shadow); }
+.pixel .margin-sidebar .tab .icon, .pixel .margin-sidebar .pin .icon { border-radius: 0; }
+.pixel .margin-sidebar .folder { font-weight: 500; }
+
+/* The small player: the game's sound test. */
+.pixel .margin-sidebar .mini-player { --k-player: inset 0 0 0 2px var(--ink-line); margin: 6px 0 8px; }
+
+.pixel :is(.mini-btn, .mini-info, .mini-dismiss) { border-radius: 0; }
+.pixel .mini-text { inset: 4px 38px auto 12px; height: 30px; }
+.pixel .mini-text > * { line-height: 14px; }
+.pixel .mini-title { font-size: 14px; font-weight: 500; }
+
+/* Create a Space: the same slots. */
+.pixel .margin-sidebar :is(.ns-field, .ns-create) { box-shadow: inset 0 0 0 2px var(--ink-line); clip-path: var(--notch); }
+.pixel .margin-sidebar :is(.ns-icon-box, .ns-card, .ns-chip) { border-radius: 0; }
+.pixel .margin-sidebar .ns-title { font-size: 21px; font-weight: 600; }
+
+/* The foot: the hotbar. */
+.pixel .margin-sidebar .bar { grid-template-columns: 36px minmax(0, 1fr) 36px; height: 48px; margin: 0; padding: 0 0 4px; box-shadow: none; }
+.pixel .margin-sidebar .bar::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: repeating-linear-gradient(90deg, var(--bar-rule) 0 4px, transparent 4px 8px); }
+.pixel .margin-sidebar .bar .bar-button { width: 36px; height: 36px; }
+.pixel .margin-sidebar .bar :is(.archive-icon, .plus-icon) { opacity: 1; }
+.pixel .margin-sidebar .spaces { height: 36px; }
+.pixel .margin-sidebar .spaces .chip { height: 36px; max-width: 38px; margin: 0; }
+.pixel .margin-sidebar .spaces .chip .chip-face::before { inset: 4px max(2px, calc((100% - 28px) / 2)); border-radius: 0; }
+.pixel .margin-sidebar .spaces .chip.active .chip-face::before { background: var(--active); box-shadow: var(--k-active-shadow); }
+.pixel .margin-sidebar .chip-face::after { border-radius: 0; width: 6px; height: 6px; margin: -3px 0 0 -3px; }
+
+/* The page: a screen in a frame, its shadow a step down and right. */
+.pixel .card-edge { box-shadow: var(--k-shadow); }
+.pixel:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: none; }
+
+/* What floats: boxes with that edge. */
+.arcadia.pixel :is(m-menu, m-prompt, m-notice, m-toast, m-site-panel, m-tool-hint, .release-card, .mini-player), .arcadia.pixel m-site-panel.site-card { --surface-edge: var(--k-shadow); --surface-box: light-dark(#f3eee2, #26224a); }
+.arcadia.pixel :is(.palette, .quick-bar-menu, .folder-card) { box-shadow: var(--k-shadow); }
+.pixel .palette .result[aria-selected="true"] { --pick-ink: light-dark(#2b2340, #fff); background: light-dark(#ffec27, #4a4488); }
+.pixel .palette [aria-selected="true"] .go-button { color: light-dark(#ffec27, #4a4488); }
+.pixel .palette [aria-selected="true"] :is(.cap, .cmd-chip, .cmd-icon) { background: light-dark(rgb(43 35 64 / 14%), rgb(255 255 255 / 18%)); }
+.pixel .palette .query { font-size: 20px; }
+.pixel .palette :is(.cap, .menu-keys, .badge) { border-radius: 0; }
+.pixel .menu-separator { height: 2px; background: repeating-linear-gradient(90deg, var(--k-surface-line) 0 4px, transparent 4px 8px); }
+.pixel .settings-category.selected { background: var(--k-select); }
+.pixel .settings-form :is(select, input:not(.toggle), textarea, .actions button) { border: 2px solid var(--ink-line); color: var(--fg); }
+.pixel .settings-form select {
+  -webkit-appearance: none; appearance: none; padding-right: 26px;
+  background: linear-gradient(var(--fg), var(--fg)) calc(100% - 13px) 12px / 2px 2px no-repeat, linear-gradient(var(--fg), var(--fg)) calc(100% - 11px) 10px / 6px 2px no-repeat, linear-gradient(var(--fg), var(--fg)) calc(100% - 9px) 8px / 10px 2px no-repeat, var(--card);
+}
+
+/* Steps, no glides. */
+@media (prefers-reduced-motion: no-preference) {
+  .pixel .margin-sidebar :is(.bar-button, .address-tool, .favorite-tile .avatar) { transition-timing-function: steps(2); }
+  .pixel .margin-sidebar .bar-button:active > svg.k-i { transform: translateY(2px); transition: none; }
+}

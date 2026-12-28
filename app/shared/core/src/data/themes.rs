@@ -45,15 +45,12 @@ pub const MAX_BYTES: usize = 4_718_592;
 pub const MAX_THEMES: usize = 50;
 /// A package's files, at most.
 pub const MAX_PACKAGE_FILES: usize = 64;
-/// The built-ins' ids (app/shared/ui/themes/packages.ts `PACKAGE_THEMES`), and an earlier name of one that saved settings
-/// still mean it by (Neubrutalism's until 2026-11-10: the extension's state/model.ts OLD_NAMES): an imported theme
-/// takes neither.
-pub const BUILTINS: [&str; 19] = [
+/// The built-ins' ids (app/shared/ui/themes/packages.ts `PACKAGE_THEMES`): an imported theme takes none of them.
+pub const BUILTINS: [&str; 17] = [
     "arcadia",
-    "neubrutalism",
-    "pixel",
     "liquid-glass",
     "material",
+    "pixel",
     "blocks",
     "crowd",
     "fluent",
@@ -67,10 +64,7 @@ pub const BUILTINS: [&str; 19] = [
     "aero",
     "luna",
     "gray",
-    "neo-brutalism",
 ];
-/// A built-in's earlier name, as saved settings may still say it, and the built-in it means now.
-pub const ALIASES: [(&str, &str); 1] = [("neo-brutalism", "neubrutalism")];
 
 /// ui/theme-schema.ts: a theme's id is 1–41 of a–z, 0–9 and `-`, starting with a letter or digit.
 pub fn id_ok(id: &str) -> bool {
@@ -116,7 +110,25 @@ pub struct ThemeStore {
 
 impl ThemeStore {
     pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into(), cache: HashMap::new() }
+        let store = Self { root: root.into(), cache: HashMap::new() };
+        let _ = store.say_more();
+        store
+    }
+
+    /// The themes stored before the index kept what each says of itself ([`words`], 2026-12-27): read once from their
+    /// own theme.json and written with the rest.
+    fn say_more(&self) -> Result<(), ThemeError> {
+        let mut index = self.list();
+        let mut changed = false;
+        for e in index.iter_mut().filter(|e| !e.contains_key("description")) {
+            let Some(id) = json::string(e.get("id")).map(str::to_string) else { continue };
+            let read = read_json(&self.file_path(&id));
+            let manifest = read.as_ref().and_then(|v| json::string(v.get("manifest")));
+            let Some(Value::Object(m)) = manifest.and_then(|m| serde_json::from_str(m).ok()) else { continue };
+            e.extend(words(&m));
+            changed = true;
+        }
+        if changed { self.write_index(&index) } else { Ok(()) }
     }
 
     pub fn root(&self) -> &Path {
@@ -341,7 +353,8 @@ impl ThemeStore {
             "id": id, "name": text("name", 60), "version": text("version", 16), "author": text("author", 80),
             "bytes": data.len(), "savedAt": number(now),
         });
-        let entry = entry.as_object().cloned().unwrap_or_default();
+        let mut entry = entry.as_object().cloned().unwrap_or_default();
+        entry.extend(words(&m));
         let mut index: Vec<Object> =
             self.list().into_iter().filter(|e| json::string(e.get("id")) != Some(id)).collect();
         if index.len() >= MAX_THEMES {
@@ -410,6 +423,22 @@ impl ThemeStore {
     }
 }
 
+/// What a theme's theme.json says of it, as the theme store's page shows it: its tagline, description and license (empty:
+/// it says none), and the sides its sidebar can be on (ui/sidebar-side.ts `themeSides`).
+fn words(m: &Object) -> Object {
+    let text = |key: &str, cap: usize| prefix(json::string(m.get(key)).unwrap_or(""), cap);
+    let mut out = Object::new();
+    out.insert("tagline".into(), text("tagline", 60).into());
+    out.insert("description".into(), text("description", 280).into());
+    out.insert("licence".into(), text("licence", 200).into());
+    let layout = json::object(m.get("layout"));
+    let own = layout.and_then(|l| json::string(l.get("reveal"))).filter(|s| *s == "right").unwrap_or("left");
+    let named = layout.and_then(|l| l.get("sides")).and_then(Value::as_array);
+    let draws = |side: &str| side == own || named.is_some_and(|l| l.iter().any(|v| v.as_str() == Some(side)));
+    out.insert("sides".into(), ["left", "right"].into_iter().filter(|s| draws(s)).collect::<Vec<_>>().into());
+    out
+}
+
 /// A folder's path as a link keeps it: a full path, at most 1024 bytes, no NUL.
 fn path_ok(path: &str) -> bool {
     !path.is_empty() && path.len() <= 1024 && !path.contains('\0') && Path::new(path).is_absolute()
@@ -436,11 +465,10 @@ impl BuiltinThemes {
         Self { root, cache: HashMap::new() }
     }
 
-    /// The package's JSON as its file has it; `None`: not a built-in (an earlier name means the built-in it is now),
-    /// or its file missing, not UTF-8 or not a package of that id.
-    pub fn message(&mut self, chosen: &str) -> Option<String> {
-        let id = ALIASES.iter().find(|(old, _)| *old == chosen).map_or(chosen, |(_, now)| *now);
-        if !BUILTINS.contains(&id) || ALIASES.iter().any(|(old, _)| *old == id) {
+    /// The package's JSON as its file has it; `None`: not a built-in, or its file missing, not UTF-8 or not a package
+    /// of that id.
+    pub fn message(&mut self, id: &str) -> Option<String> {
+        if !BUILTINS.contains(&id) {
             return None;
         }
         if let Some(text) = self.cache.get(id) {
@@ -652,6 +680,44 @@ mod tests {
 
     fn error(f: &ThemeFile) -> String {
         f.message.get("error").and_then(Value::as_str).unwrap_or("").to_string()
+    }
+
+    #[test]
+    fn what_a_theme_says_of_itself_is_listed_and_filled_in_for_one_stored_before() {
+        let tmp = temp();
+        let root = tmp.path().join("themes");
+        let mut store = ThemeStore::new(&root);
+        let mut said = value("mine", "Mine", "1.0.0", None);
+        let manifest = json!({ "id": "mine", "name": "Mine", "version": "1.0.0", "author": "Me", "tagline": "Short",
+            "description": "Longer words", "licence": "MIT", "layout": { "reveal": "right", "sides": ["left"] } });
+        said.insert("manifest".into(), manifest.to_string().into());
+        let entry = store.save(&said, 5.0).expect("stored");
+        let words = |e: &Object| ["tagline", "description", "licence", "sides"].map(|k| e.get(k).cloned());
+        let all = [json!("Short"), json!("Longer words"), json!("MIT"), json!(["left", "right"])].map(Some);
+        assert_eq!(words(&entry), all);
+        store.save(&value("quiet", "Quiet", "1.0.0", None), 6.0).expect("stored");
+        let quiet = [json!(""), json!(""), json!(""), json!(["left"])].map(Some);
+        assert_eq!(words(&store.list()[1]), quiet, "one that says nothing: said so, not guessed");
+        // As an index from before has them: filled in from each theme's own file, everything else as it was.
+        let after = store.list();
+        let before: Vec<Object> = after
+            .iter()
+            .cloned()
+            .map(|mut e| {
+                for k in ["tagline", "description", "licence", "sides"] {
+                    e.remove(k);
+                }
+                e
+            })
+            .collect();
+        store.write_index(&before).expect("written");
+        assert_eq!(ThemeStore::new(&root).list(), after);
+        // One whose file is gone keeps its entry as it was.
+        store.write_index(&before).expect("written");
+        fs::remove_file(root.join("quiet.json")).expect("removed");
+        let _ = fs::remove_file(root.join("quiet.json.bak"));
+        let left = ThemeStore::new(&root).list();
+        assert_eq!((words(&left[0]), left[1].get("description")), (all, None));
     }
 
     #[test]
@@ -867,22 +933,20 @@ mod tests {
             json!({ "id": id, "manifest": "{}", "html": "<div></div>", "css": "", "files": { "a.woff2": "AA==" } })
                 .to_string()
         };
-        for id in ["arcadia", "neubrutalism", "pixel", "liquid-glass", "material"] {
+        for id in ["arcadia", "pixel", "liquid-glass", "material"] {
             fs::write(tmp.path().join(format!("theme.{id}.json")), package(id)).expect("written");
         }
-        // A file named for one, saying another; one with a file that isn't base64 text; an earlier name's own file.
+        // A file named for one, saying another; one with a file that isn't base64 text.
         fs::write(tmp.path().join("theme.pixel.json"), package("arcadia")).expect("written");
         fs::write(
             tmp.path().join("theme.material.json"),
             r#"{"id":"material","manifest":"{}","html":"","css":"","files":{"a":1}}"#,
         )
         .expect("written");
-        fs::write(tmp.path().join("theme.neo-brutalism.json"), package("neo-brutalism")).expect("written");
         fs::write(tmp.path().join("theme.mine.json"), package("mine")).expect("written");
         let mut b = BuiltinThemes::new(Some(tmp.path().to_path_buf()));
         assert_eq!(b.message("arcadia"), Some(package("arcadia")), "the file's own text");
         assert_eq!(b.message("liquid-glass"), Some(package("liquid-glass")));
-        assert!(b.message("neo-brutalism").is_some_and(|t| t.contains(r#""id":"neubrutalism""#)), "the earlier name");
         assert_eq!(b.message("pixel"), None, "a file naming another id");
         assert_eq!(b.message("material"), None, "not a package");
         assert_eq!(b.message("mine"), None, "an imported theme's id is no built-in");

@@ -8,7 +8,7 @@ import { buildSync } from 'esbuild';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import { ARCADIA_LOOKS, arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness } from './harness.ts';
 import { frames } from '../support/frames.ts';
@@ -17,7 +17,7 @@ declare const T: Harness;
 declare const tint: typeof import('../../extension/content/toolbar-tint.ts');
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
-const THEMES = [['arcadia', ARCADIA], ['liquid-glass', GLASS], ['material', MATERIAL], ['neubrutalism', NEO], ['pixel', PIXEL]] as const;
+const THEMES = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
 const script = harnessScript();
 const tintScript = buildSync({
   entryPoints: ['extension/content/toolbar-tint.ts'], bundle: true, write: false, format: 'iife', globalName: 'tint',

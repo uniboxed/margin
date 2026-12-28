@@ -24,6 +24,9 @@
   --k-mark: 16px;
   --k-mark-s: 14px;
   --k-r-field: 8px;
+  --k-on: var(--fg);
+  --k-knob-off: light-dark(#fff, #fafafa);
+  --k-knob-lit: light-dark(#fff, #18181b);
   --k-r-card: 10px;
   --k-size: 14px;
   --k-weight: 400;

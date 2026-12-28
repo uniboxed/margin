@@ -13,7 +13,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 import { scaled } from '../support/wait.ts';
 
@@ -22,10 +22,7 @@ declare const T: Harness;
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const THEMES = themesInScope([
   ['arcadia', ARCADIA, []],
-  ['liquid-glass', GLASS, []],
-  ['material', MATERIAL, ['Google Sans Flex']],
-  ['neubrutalism', NEO, ['Archivo Black', 'Space Grotesk']],
-  ['pixel', PIXEL, ['Press Start 2P', 'Pixelify Sans']],
+  ['my-theme', EXAMPLE, ['Press Start 2P', 'Pixelify Sans']],
 ] as const);
 const script = harnessScript();
 const COMMANDS = JSON.parse(readFileSync(new URL('../fixtures/commands.json', import.meta.url), 'utf8'));

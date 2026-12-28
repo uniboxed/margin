@@ -4,6 +4,8 @@ Margin is hosted only since 2026-11-16 (DECISIONS.md, "Hosted only: the overlay 
 
 Since 2026-12-23 Margin's window and those it hosts are ordinary ones on a Desktop of their own (docs/WINDOWED-HOSTING.md). The checks that only made sense with full-screen tiles went; where an older section still says "full screen" of Margin's window, it means that window on its Desktop.
 
+Since 2026-12-27 there's no Neubrutalism, and Pixel, Material and Liquid Glass are looks on Arcadia's window with Margin's own color picker. An older check that names Neubrutalism, or a theme's own picker, is one for the kit's example, imported (`npm run theme:pack skills/margin-theme/template ~/Desktop/my-theme.margintheme`).
+
 ## Windows on Margin's own Desktop (2026-12-23)
 
 docs/WINDOWED-HOSTING.md. macOS 27 or later. Needs the person's OK: `npm run safari` installs Margin and quits the one
@@ -602,7 +604,7 @@ Manual verification checklist in real Safari + Margin.app (automated unit, Rust,
         only; click in Safari's page: the same there; back and forth a few times. The menu bar always shows the last
         clicked app's menus, ⌘C/⌘V act there, and its pane's ring is the only one, in every theme, light and dark. ⌘-Tab
         to Finder and back to Margin: the pane that had the keys has them again.
-- [ ] **M2.8 All 5 Built-in Themes:** Switch Spaces through **Arcadia**, **Liquid Glass**, **Material**, **Neubrutalism**, and **Pixel** and inspect Favorites grid, nested folders, drifted pin reset, combined Split View row, background Mini Player, Peek modal, and Toast pill in light and dark appearance (and macOS 26 system glass for Liquid Glass).
+- [ ] **M2.8 Built-in Themes:** Switch Spaces through **Arcadia**, **Liquid Glass**, **Material** and **Pixel** and inspect Favorites grid, nested folders, drifted pin reset, combined Split View row, background Mini Player, Peek modal, and Toast pill in light and dark appearance (and macOS 26 system glass for Liquid Glass).
 
 ## Safari startup (2026-11-10)
 
@@ -1354,7 +1356,7 @@ The honest numbers, until gate G16 measures them:
 - [ ] The handoff's gate (`MarginHandoff`) is decided by the gates' results, not left to a default someone set.
 ## Margin 2 Phase 6: user themes (2026-11-06)
 
-Build with `npm run safari`. Use a copy of a theme to import, never one of Margin's folders as it is: `cp -R app/shared/ui/themes/neubrutalism ~/Desktop/my-neo`, then in `~/Desktop/my-neo/theme.json` set `"id": "my-neo"` and `"name": "My Neo"`, and delete `first-paint.css`. Check it first: `MARGIN_THEMES=~/Desktop/my-neo npm run test:security`. Make a `.margintheme` too: `npm run theme:pack ~/Desktop/my-neo ~/Desktop/my-neo.margintheme`.
+Build with `npm run safari`. Use a copy of a theme to import, never one of Margin's folders as it is: `cp -R skills/margin-theme/template ~/Desktop/my-neo`, then in `~/Desktop/my-neo/theme.json` set `"id": "my-neo"` and `"name": "My Neo"`. Check it first: `MARGIN_THEMES=~/Desktop/my-neo npm run test:security`. Make a `.margintheme` too: `npm run theme:pack ~/Desktop/my-neo ~/Desktop/my-neo.margintheme`.
 
 1. **Import a folder over full screen.** Safari in full screen, Margin's new-tab page, Settings › Import Theme…. The file panel shows over full-screen Safari, not on another Space. Choose `my-neo`. The window draws My Neo at once, with a dark bar at the top: "Previewing “My Neo” 1.0.0 by Margin. Use this theme?". The pages move to My Neo's box.
 2. **Cancel.** Press Cancel: the theme from before comes back. Import again and press Escape: the same. Import again and wait 30 s: it ends by itself and Settings says so.

@@ -215,7 +215,7 @@ export function clipPathBox(value: string | undefined, r: { left: number, top: n
  * (2026-11-20: its rows counted, over 64 of them, and Margin.app covered the
  * hosted page with its own card and the sidebar's shadow for the whole
  * swipe). A `clip-path` clips all inside it, positioned or not (`clipPathBox`): a swipe whose rows reach the
- * sidebar's edges (`--m-swipe-bleed`: Pixel's, Neubrutalism's) is cut by one, and its rows slid under the page
+ * sidebar's edges (`--m-swipe-bleed`) is cut by one, and its rows slid under the page
  * counted there shaded the hosted page with Margin.app's catch fill (2026-12-10, Tirth). Boxes inside another are left out. `all`: more than `limit`
  * (the app then takes the whole window, never letting the page miss one).
  * `keepEqual`: of nested boxes with the same bounds (Arcadia's palette layer and its backdrop, over the whole
@@ -383,7 +383,7 @@ export function splitShadows(value: string): string[] {
  * (app/platforms/macos/shell/MarginWindowController.swift `pageGround`). `fills`, each corner's colour outside the card
  * (top left, clockwise), and `edge`, the card's border (width and colour) when it has one. A corner's fill is the colour at the
  * page area's corner point (outside the card's own rounded edge; inside it, its border or what's behind it): of the
- * card's sharp box shadows (no blur, not inset) the first that covers it, as they're painted (a frame drawn as a spread: Arcadia's, Pixel's; Neubrutalism's offset ink shadow at its bottom right), else
+ * card's sharp box shadows (no blur, not inset) the first that covers it, as they're painted (a frame drawn as a spread: Blocks'; an offset ink shadow at its bottom right, Pixel's), else
  * the nearest background an ancestor draws. A blurred shadow is left out (Arcadia's soft card shadow: a few levels
  * darker there on screen). Null: nothing found (the app's window colour is used). Computed styles only: no pixel read.
  * `ground`: the colour Margin draws under the theme at a point of the window (a space's background: ui/runtime.ts
@@ -484,7 +484,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   warn?: (...args: any[]) => void,
   /** A line for Margin.app's log (a decision worth reading back from the real screen, never per frame). */
   note?: (...args: any[]) => void,
-}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | 'brief' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly paneFloors: Record<string, [number, number]>, readonly paneBand: number, readonly safariBare: boolean, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly paneOpens: { item: string, need: [number, number] } | null, readonly panesUnopened: string[], readonly hostChrome: Record<string, HostChromeCovers>, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, holdLayout(on: boolean): void, readonly layoutHeld: boolean, reportLayout(geometry: Geometry, options?: { motion?: boolean }): void, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, readonly systemDark: boolean | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, destroy(): void } {
+}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | 'brief' | 'themes' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly paneFloors: Record<string, [number, number]>, readonly paneBand: number, readonly safariBare: boolean, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly paneOpens: { item: string, need: [number, number] } | null, readonly panesUnopened: string[], readonly hostChrome: Record<string, HostChromeCovers>, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, holdLayout(on: boolean): void, readonly layoutHeld: boolean, reportLayout(geometry: Geometry, options?: { motion?: boolean }): void, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, readonly systemDark: boolean | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, destroy(): void } {
   const windowId = Number.isInteger(hello?.windowId) ? hello.windowId : null;
   let raw: Record<string, any> | null = hello?.state && typeof hello.state === 'object' ? hello.state : null;
   let state: any = null;
@@ -510,8 +510,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   const layoutText = appWindow && hello?.layoutText === true;
   // One of Margin's own pages in the page area while nothing's hosted there (Settings: its tab, margin://settings,
   // HostedSession.swift ItemTarget.margin), null: the launcher.
-  const marginPageOf = (v: unknown) => (appWindow && (v === 'settings' || (v === 'brief' && can('briefAi'))) ? v : null);
-  let marginPage: 'settings' | 'brief' | null = marginPageOf(hello?.marginPage);
+  const marginPageOf = (v: unknown) => (appWindow && (v === 'settings' || v === 'themes' || (v === 'brief' && can('briefAi'))) ? v : null);
+  let marginPage: 'settings' | 'brief' | 'themes' | null = marginPageOf(hello?.marginPage);
   // The hosted window's own minimum width (Margin's points; 0: none): a drag of the sidebar's edge stops there.
   const minOf = (v: unknown) => (appWindow && typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.ceil(v) : 0);
   let pageMinWidth = minOf(hello?.pageMinWidth);
@@ -670,7 +670,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // Themes: Margin.app imports them (its file picker), and keeps the index (`themes`: docs/PROTOCOL.md "User themes").
    (platform.features as any).importThemes = true;
    (platform.features as any).userThemes = Array.isArray(hello?.themes) ? hello.themes : [];
-  // The theme store (docs/THEME-STORE.md §4): Settings' Themes, in Margin.app's own window (its app asks the store):
+  // The theme store (docs/THEME-STORE.md §4): in Margin.app's own window (its app asks the store):
   // what it was last told (`themeStore`), `{}` until then (Settings asks for it when Themes is drawn).
   (platform.features as any).themeStore = can('themeStore') ? {} : false;
   // Settings › Smart Intelligence (docs/BRIEF.md §5; its app runs the AI chosen): what it was last told (`briefAi`), `{}`
@@ -683,7 +683,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // Color's ticks (`haptic.*`), the space transitions besides the circle (ui/space-transitions.ts), a split's windows
   // followed live (ui/runtime.ts `ahead`), picture in picture, Settings' rows for each.
   for (const feature of ['pageToolbar', 'haptics', 'spaceTransitions', 'liveResize', 'fillsPanes', 'pip', 'appDock', 'browserChoice',
-    'saveMemory', 'defaultBrowser', 'quickWindows', 'openAtSignIn', 'mediaFolders', 'easelFiles', 'bareCards'] as const) (platform.features as any)[feature] = can(feature);
+    'saveMemory', 'defaultBrowser', 'quickWindows', 'openAtSignIn', 'mediaFolders', 'easelFiles', 'bareCards', 'themeScheme'] as const) (platform.features as any)[feature] = can(feature);
   // A new Split View from a menu (Arc's "+" New Split, M2.10): the overlay makes it as ⌃⇧= does (`split.new`).
   (platform.features as any).newSplit = true;
   // The palette's search in Margin.app's own window (core/session/suggest.rs): the engine macOS names, its suggestions.
@@ -982,6 +982,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     // Its Settings asked for: Margin's window's Settings tab (margin://settings) in its page area; over a browser, the
     // new-tab page's #settings (a Settings button elsewhere).
     get briefAsked() { return marginPage === 'brief' && !pageOutside && !pageHosted; },
+    /** The theme store in its page area (margin://themes, ui/theme-store/). */
+    get themesAsked() { return marginPage === 'themes' && !pageOutside && !pageHosted; },
     get settingsAsked() { return appWindow ? marginPage === 'settings' && !pageOutside && !pageHosted : !!frontPage()?.url.includes('#settings'); },
     get pageTabId() { return frontPage()?.id ?? null; },
     // The window's tab in front, Margin's new-tab page or not.
@@ -1050,6 +1052,11 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
       if (!USER_THEME_ID.test(id)) return;
       const css = await send('theme.shareCSS', { id });
       return typeof css === 'string' ? css : undefined;
+    } : undefined,
+    themePackage: can('themeStore') ? async (id: string) => {
+      if (!USER_THEME_ID.test(id)) return;
+      const kept = await send('theme.package', { id });
+      return typeof kept === 'string' && kept ? kept : undefined;
     } : undefined,
     get themeStore() { return (platform.features as any).themeStore; },
     perform(name: string, arg: any) {
@@ -1122,12 +1129,14 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'theme.save': {
           if (!arg?.value || typeof arg.value !== 'object') return false;
           const link = typeof arg.link === 'string' && USER_THEME_ID.test(arg.link) ? arg.link : null;
-          // (`store`: a theme from the theme store, installed as the version and package the app downloaded.)
-          void post('perform', { name, arg: { value: arg.value, ...(link ? { link } : arg.linked === true ? { linked: true } : arg.store === true ? { store: true } : {}) } }).catch(() => {});
+          // (`store`: a theme from the theme store, installed as the version and package the app downloaded. `space`: the
+          // space it's for (the theme store's), which alone uses it then; none: Margin's own settings' theme.)
+          const space = appWindow && !link && typeof arg.space === 'string' && arg.space.length <= 64 ? arg.space : null;
+          void post('perform', { name, arg: { value: arg.value, ...(space ? { space } : {}), ...(link ? { link } : arg.linked === true ? { linked: true } : arg.store === true ? { store: true } : {}) } }).catch(() => {});
           return true;
         }
         // The theme store (ShellThemes.swift, ShellThemeStore.swift): its list; a theme tried (downloaded and previewed),
-        // reported, or one of the person's shared. Only a theme's id ever goes: where its package is and its SHA-256 are
+        // reported, one of the person's shared, or one saved as a file. Only a theme's id ever goes: where its package is and its SHA-256 are
         // the store's list's, which the app checked.
         case 'theme.store.open':
           if (!appWindow) return false;
@@ -1135,6 +1144,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           return true;
         case 'theme.store.try':
         case 'theme.share':
+        case 'theme.export':
           if (!appWindow || typeof arg?.id !== 'string' || !USER_THEME_ID.test(arg.id)) return false;
           void post('perform', { name, arg: { id: arg.id } }).catch(() => {});
           return true;
@@ -1441,7 +1451,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           rebuild();
           return emit();
         case 'themeStore': {
-          // The theme store as Settings' Themes shows it (ShellThemes.swift `theme.store.open`): its themes, each with
+          // The theme store as its page shows it (ShellThemes.swift `theme.store.open`): its themes, each with
           // what it is to this install; or why there are none. The overlay hears it too (Refresh's line).
           if (!appWindow || !['ready', 'closed', 'error'].includes(msg.state)) return;
           (platform.features as any).themeStore = {

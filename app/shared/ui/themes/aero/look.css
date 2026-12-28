@@ -32,6 +32,12 @@
   --k-mark-s: 15px;
   --k-folder: light-dark(#d79a1c, #f0be55);
   --k-r-field: 3px;
+  --k-switch-r: 2px;
+  --k-off: light-dark(#fff, #16222f);
+  --k-off-edge: inset 0 0 0 1px light-dark(#8e8f8f, #6d8299), inset 0 0 0 2px light-dark(#f4f4f4, #1d2b3b);
+  --k-on: linear-gradient(light-dark(#fff, #1b2a3a), light-dark(#d9ecf9, #20384f));
+  --k-on-edge: inset 0 0 0 1px light-dark(#3c7fb1, #7fb6df);
+  --k-check: light-dark(#26489b, #bfe3ff);
   --k-r-card: 6px;
   --k-size: 14px;
   --k-weight: 400;

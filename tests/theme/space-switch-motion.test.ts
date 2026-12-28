@@ -12,7 +12,8 @@ import { buildSync } from 'esbuild';
 import { chromium, webkit, type Page } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { elapse } from '../support/wait.ts';
-import { harnessScript, themeForPage, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
+import { harnessScript, themeForPage, themeDir } from './package.ts';
+import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness } from './harness.ts';
 import type { MoveHooks, MotionLayout } from '../../app/shared/ui/space-switch-motion.ts';
 
@@ -28,7 +29,7 @@ const SCRIPT = buildSync({
 
 const OLD_FILL = [40, 60, 120], NEW_FILL = [240, 200, 80], INK = [200, 30, 30], CANVAS = [255, 255, 255];
 // The old theme: Arcadia's kind (no border, a soft shadow on a card edge beside the page, its colour around the card a
-// fill shadow); the new one Neubrutalism's (a border, a hard shadow, its fill), its card bigger on every side.
+// fill shadow); the new one with a hard edge (a border, a hard shadow, its fill), its card bigger on every side.
 const PAGE = `<!doctype html><style>
 html,body{margin:0;background:transparent}
 ${RULES}
@@ -68,8 +69,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       await page.setContent('<!doctype html><style>body{margin:0}' + RULES + '</style><body></body>');
       await page.addScriptTag({ content: harnessScript() });
       await page.addScriptTag({ content: SCRIPT });
-      const themes = [ARCADIA, NEO, GLASS, PIXEL, MATERIAL, ARCADIA].map(dir => ({
-        id: dir.split('/').filter(Boolean).at(-1)!, pkg: themeForPage(dir),
+      const themes = ['arcadia', 'my-theme', 'liquid-glass', 'pixel', 'material', 'arcadia'].map(id => ({
+        id, pkg: themeForPage(themeDir(id)), bar: arcadiaBuilt(id) ? 32 : 40,
       }));
       const result = await page.evaluate(async themes => {
         const errors: string[] = [], looks: string[] = [];
@@ -84,8 +85,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await mount(0);
         for (let i = 1; i < themes.length; i++) {
           const before = T.rtLayoutNow()!;
-          const oldHeight = themes[i - 1].id === 'arcadia' ? 32 : 40;
-          const newHeight = themes[i].id === 'arcadia' ? 32 : 40;
+          const oldHeight = themes[i - 1].bar;
+          const newHeight = themes[i].bar;
           let to: MotionLayout, mid = 0;
           const hooks: MoveHooks = {
             draw: () => mount(i),

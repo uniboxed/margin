@@ -33,6 +33,12 @@
   --k-mark-s: 14px;
   --k-folder: light-dark(#dc9a12, #f3bf45);
   --k-r-field: 0px;
+  --k-switch-r: 0px;
+  --k-off: linear-gradient(135deg, light-dark(#dcdcd7, #23252c), light-dark(#fff, #363944));
+  --k-off-edge: inset 0 0 0 1px light-dark(#1c5180, #7f9fd0);
+  --k-on: linear-gradient(135deg, light-dark(#dcdcd7, #23252c), light-dark(#fff, #363944));
+  --k-on-edge: inset 0 0 0 1px light-dark(#1c5180, #7f9fd0);
+  --k-check: light-dark(#21a121, #6fdc6f);
   --k-r-card: 3px;
   --k-size: 13px;
   --k-weight: 400;
@@ -117,6 +123,9 @@
 .arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip-face { justify-content: flex-start; padding: 0 13px; }
 .arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .spaces:not([m-crowded]) .chip .chip-face::before { inset: 0; border-radius: 3px; background: linear-gradient(light-dark(#5e9ff7, #5a74ad), light-dark(#3c81f3, #44609c) 20%, light-dark(#3a7df0, #425d97) 80%, light-dark(#3370e0, #385086)); box-shadow: inset 1px 1px 1px rgb(255 255 255 / 35%); }
 .arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .spaces:not([m-crowded]) .chip.active .chip-face::before { background: light-dark(#1e52b7, #1c2d55); box-shadow: inset 1px 2px 3px rgb(0 0 0 / 60%); }
+/* (With no taskbar, the space in front still is its pressed button.) */
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .spaces:not([m-crowded]) .chip.active { color: #fff; }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .spaces:not([m-crowded]) .chip.active .chip-face::before { border-radius: 3px; background: light-dark(#1e52b7, #1c2d55); box-shadow: inset 1px 2px 3px rgb(0 0 0 / 45%); }
 
 /* Its icons in colour, where they lie on a plain ground: the menus, the command bar's answers, Settings. */
 .arcadia.luna :is(.menu-icon, .category-icon) .k-gold { color: light-dark(#d48a06, #f3bf45); }

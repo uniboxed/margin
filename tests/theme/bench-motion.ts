@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 
 declare const T: Harness;
@@ -97,7 +97,7 @@ async function measure() {
   return out;
 }
 
-const themes = [['arcadia', ARCADIA], ['liquid-glass', GLASS], ['material', MATERIAL], ['neubrutalism', NEO], ['pixel', PIXEL]] as const;
+const themes = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
 const script = harnessScript();
 for (const [engine, browserType] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
   const browser = await browserType.launch({ headless: true });

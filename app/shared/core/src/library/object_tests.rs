@@ -212,6 +212,20 @@ fn a_windows_space_theme_and_state() {
     assert_eq!(lib.space_appearance(1), None, "automatic alone: none, the system's");
     lib.apply(&[space("c", 2, None)], 6.0);
     assert_eq!(lib.space_appearance(1), None, "its background gone: the system's");
+    // One's theme given a light or dark in the theme store: its, unless the space has one of its own.
+    let theme = |id: &str, scheme: &str| json!({ "collection": "themeSettings", "id": id, "value": { "marginScheme": scheme } });
+    lib.apply(&[space("c", 2, Some("luna")), theme("luna", "dark"), theme("arcadia", "light")], 7.0);
+    assert_eq!(lib.space_appearance(1), Some("dark"), "its theme's");
+    lib.apply(&[space("c", 2, None)], 8.0);
+    assert_eq!(lib.space_appearance(1), Some("light"), "no theme of its own: Arcadia's");
+    lib.apply(&[json!({ "collection": "settings", "id": "theme", "value": "luna" })], 9.0);
+    assert_eq!(lib.space_appearance(1), Some("dark"), "the profile's theme's");
+    lib.apply(&[bg("c", 2, json!("light"))], 10.0);
+    assert_eq!(lib.space_appearance(1), Some("light"), "its own light first");
+    lib.apply(&[space("c", 2, Some("luna")), theme("luna", "bright"), theme("mine", "dark")], 11.0);
+    assert_eq!(lib.space_appearance(1), None, "an odd one: none");
+    lib.apply(&[space("c", 2, Some("mine"))], 12.0);
+    assert_eq!(lib.space_appearance(1), None, "not one of Margin's own themes: none");
 
     // The state with no session's open items: the kept snapshot, then the items the actions would pick and the split's
     // limits, the command bar's commands, then the tail, before its last brace.

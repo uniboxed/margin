@@ -49,7 +49,7 @@ import { createSpaceSwipe, settle, rubberBand, settleArc, rubberBandArc, rubberB
 import { createSwipeFeedback } from '../swipe-feedback.ts';
 import { View } from '../render.ts';
 import { spaceShowsSplit } from '../picks.ts';
-import { FADE_FULL, FADE_MS, FADE_NEARLY, closeSlot, openSlot, panesOf, type SwipeSlot } from '../swipe-slot.ts';
+import { FADE_FULL, FADE_MS, FADE_NEARLY, SHEET_ASK, SHEET_START, closeSlot, openSlot, panesOf, sheetCurve, type SwipeSlot } from '../swipe-slot.ts';
 
 export const SETTLE_MS = 220;
 // (A theme's own settle, without Arc's or Dia's feel: about the ease-out themes give it, for what's drawn beside it.)
@@ -161,7 +161,7 @@ export function installSwipe(rt: Rt) {
   // The neighbouring spaces drawn beside the one shown, as Arc does (requested 2026-11-07): the theme's own sidebar
   // rendered off screen with that space shown (rt.spaceView), its moving part (`data-swipe-pane`, else
   // `.space-pane` or `.swipes`) copied, inert, beside the real one, so the theme's own swipe rule moves both.
-  // (A theme may move several parts: Neubrutalism and Pixel move the space's head and its list, each `.swipes`.)
+  // (A theme may move several parts: the space's head and its list, each `.swipes`.)
   // A space drawn as its neighbour's copy would be (the theme's own sidebar rendered off screen with that space shown,
   // its moving parts copied, and its theme root's custom properties as drawn for it, its colour among them); null: it
   // can't be. The page's work of a swipe's first move (10-18 ms on the Mac, 2026-12-11), so done ahead where it can be
@@ -307,9 +307,11 @@ export function installSwipe(rt: Rt) {
     s.shown = shown;
     // The Library coming in (or going): the theme draws it from its progress; nothing of the space moves with it.
     const lib = libraryProgress(s, shown);
-    s.el.style.setProperty('--m-swipe-offset', `${lib === null ? Math.round(shown * 10) / 10 : 0}px`);
+    // (Nor with a space that comes over it as a whole window: ui/next-space.ts.)
+    const still = lib !== null || comesOver(s, shown);
+    s.el.style.setProperty('--m-swipe-offset', `${still ? 0 : Math.round(shown * 10) / 10}px`);
     // How far toward the neighbour (0 to 1).
-    s.el.style.setProperty('--m-swipe-progress', `${Math.round(Math.min(1, Math.abs(shown) / s.width) * 1000) / 1000}`);
+    s.el.style.setProperty('--m-swipe-progress', still && lib === null ? '0' : `${Math.round(Math.min(1, Math.abs(shown) / s.width) * 1000) / 1000}`);
     setLibrary(s, lib);
     // Past the last space (none that way, nor from the Library or Create a Space): the pull, armed past PULL_ARM. (The
     // sidebar on the right: past the first space, the Library past the last: `libEnd`.)
@@ -322,6 +324,8 @@ export function installSwipe(rt: Rt) {
     const id = s.neighbours[x > 0 ? -1 : 1];
     return id === BACK ? s.anchor : !id || ends(id) ? null : id;
   }
+  /** Whether the space that way comes over this one as a sheet of its own theme, this one's list staying as it is. */
+  const comesOver = (s: NonNullable<typeof swiping>, x: number) => !!x && !!rt.next?.comesOver(toward(s, x));
   // The Library's progress drawn at `shown` (null: it isn't involved): 0 to 1 toward it before the first space, 1 to 0
   // back from it.
   function libraryProgress(s: NonNullable<typeof swiping>, shown: number) {
@@ -397,10 +401,10 @@ export function installSwipe(rt: Rt) {
   function blendAt(s: NonNullable<typeof swiping>, x: number) {
     // (Back from Create a Space: toward the space it was opened from; the Library: no space's colour.)
     const to = x ? toward(s, x) : null;
-    // (In its own theme over this one, or this one coming out under one that goes: that much of it in, its ground the
-    // drawing's own, followed here by the ground above the window alone.)
+    // (In a drawing of its own over this one: that much of it in, its ground the drawing's, followed here by the ground
+    // above the window alone.)
     const own = s.settling ? rt.next?.shows(x / s.width, toward(s, x)) ?? null : rt.next?.place(x / s.width, toward(s, x)) ?? null;
-    if (own !== null) { rt.blendSpace(to, to ? own : 0, to && rt.next!.otherTheme(to) ? 0 : 1); return; }
+    if (own !== null) { rt.blendSpace(to, to ? own : 0, 0); return; }
     if (!rt.blendsSpaces?.()) return;
     rt.blendSpace(to, to ? Math.abs(x) / s.width : 0);
   }
@@ -460,15 +464,13 @@ export function installSwipe(rt: Rt) {
     else if (creating) swiping.neighbours = { [l]: BACK, [-l]: undefined };
     else if (endsArc && !swiping.neighbours[l]) swiping.neighbours[l] = LIBRARY;
     el.classList.add('m-swiping');
-    // (From a space still in front in its own theme: this one's drawing of it stays out of the slide, or it's seen twice
-    // as that one goes.)
-    if (rt.next?.front) for (const p of panes) p.style.visibility = 'hidden';
     rt.next?.begin();
   }
   // Still "active" this long after a switch it sent (the runtime keeps the space it asked for shown meanwhile:
   // runtime.ts viewState), as it was when the switch went at the settle's start.
   let holdUntil = 0;
-  function finish() {
+  // `left`: that much of a sheet's way (0 to 1) still to go, by itself (`catchSettle`).
+  function finish(left = 0) {
     const s = swiping;
     if (!s) return;
     swiping = null;
@@ -476,7 +478,7 @@ export function installSwipe(rt: Rt) {
     cancelAnimationFrame(s.frame);
     cancelAnimationFrame(s.blendFrame);
     cancelAnimationFrame(s.libFrame);
-    rt.next?.land(typeof rt.vm?.space?.id === 'string' ? rt.vm.space.id : null);
+    rt.next?.land(typeof rt.vm?.space?.id === 'string' ? rt.vm.space.id : null, left);
     rt.blendSpace?.(null, 0);
     setLibrary(s, null);
     if (s.peeked && !rt.ui.library?.open) rt.behaviors.ends?.peek(false);
@@ -487,7 +489,6 @@ export function installSwipe(rt: Rt) {
     s.el.style.removeProperty('--m-swipe-settle');
     s.el.style.removeProperty('--m-swipe-from');
     closeSlot(s.slot);
-    for (const p of s.panes) p.style.removeProperty('visibility');
     for (const list of Object.values(s.ghosts)) for (const g of list ?? []) g.remove();
     // (The Library's move of the page over: told after the page's place at its end is measured and reported, now, so
     // what the host does then is done once, for that place: behaviors/resize.ts's order.)
@@ -542,24 +543,37 @@ export function installSwipe(rt: Rt) {
   // Once it's as good as in where the app's answer would be seen in it (ms, `askAfter`):
   // - to or from a split: the app holds the whole screen still while it lays one out (margin-core session/screen.rs),
   //   the slide with it;
-  // - to a space of another theme: its answer drawn mid-fade (two drawings to bring up to date) cost a click two or three
-  //   of the fade's dozen frames, and the window takes that space's light or dark then, the one going out with it.
+  // - to a space drawn apart (ui/next-space.ts): the window takes that space's light or dark then, and its windows come,
+  //   both seen in what isn't covered yet.
   function askAfter(s: NonNullable<typeof swiping>, spaceId: string, from: number, duration: number, points: readonly number[]) {
     const last = points.length - 1, time = (i: number) => (last > 0 ? duration * i / last : duration);
+    const over = comesOver(s, s.shown);
     let after = ASK_FRAMES;
-    if (rt.next?.has(spaceId)) {
+    if (over) {
+      const i = points.findIndex((p) => Math.abs(from + (s.shown - from) * p) >= s.width * SHEET_ASK);
+      after = Math.max(after, time(i < 0 ? last : i));
+    } else if (rt.next?.has(spaceId)) {
       const i = points.findIndex((p) => Math.abs(from + (s.shown - from) * p) >= s.width * FADE_FULL * FADE_NEARLY);
       after = Math.max(after, s.slid ? FADE_MS * FADE_NEARLY : time(i < 0 ? last : i));
     }
     if (rt.host.layout?.panes || spaceShowsSplit(rt.host.getState(), spaceId)) {
+      const nearly = over ? NEARLY / 6 : NEARLY; // (of the window's way, not a list's)
       let i = last;
-      while (i > 0 && Math.abs(1 - points[i - 1]) * Math.abs(s.shown - from) <= NEARLY) i--;
+      while (i > 0 && Math.abs(1 - points[i - 1]) * Math.abs(s.shown - from) <= nearly) i--;
       after = Math.max(after, time(i));
     }
     return after;
   }
   let unsent: (() => void) | null = null;
   const sendNow = () => unsent?.();
+  // Not asked after all (its settle caught, short of the middle, before it was).
+  let unsentTimer: ReturnType<typeof setTimeout> | null = null;
+  function dropUnsent() {
+    if (!unsent) return false;
+    unsent = null;
+    clearTimeout(unsentTimer!);
+    return true;
+  }
   function askShown(send: () => unknown, after: number): Promise<unknown> {
     sendNow();
     if (!after || !rt.host.appWindow || doc.hidden) return Promise.resolve(send());
@@ -567,11 +581,11 @@ export function installSwipe(rt: Rt) {
       const go = () => {
         if (unsent !== go) return;
         unsent = null;
-        clearTimeout(late);
+        clearTimeout(unsentTimer!);
         try { resolve(send()); } catch (e) { reject(e); }
       };
       unsent = go;
-      const late = setTimeout(go, Math.max(ASK_MS, after)); // (the frames' own time; none now: a window covered)
+      unsentTimer = setTimeout(go, Math.max(ASK_MS, after)); // (the frames' own time; none now: a window covered)
       if (after <= ASK_FRAMES) requestAnimationFrame(() => requestAnimationFrame(go));
     });
   }
@@ -597,7 +611,19 @@ export function installSwipe(rt: Rt) {
     const token = s.token;
     const at = s.shown;
     let curved: readonly number[] = curve?.points ?? EASE_OUT;
-    if (s.arc && curve) {
+    const end = dir ? -dir * s.width : 0;
+    if (comesOver(s, end || at)) {
+      // Over as a sheet (ui/next-space.ts), or back off again: its own spring, whatever this theme's list slides by.
+      const reduced = !!doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const way = reduced ? null : sheetCurve(at / s.width, curve ? -dir * SHEET_START : velocity / s.width, end / s.width);
+      duration = way?.duration ?? 0;
+      if (way) curved = way.points;
+      s.spring = null;
+      s.settling = true;
+      s.settledAt = performance.now();
+      draw(s, end, false);
+      settleNext(s, at, duration, way?.points ?? null);
+    } else if (s.arc && curve) {
       duration = curve.duration;
       s.spring = null;
       s.settledAt = performance.now();
@@ -714,6 +740,8 @@ export function installSwipe(rt: Rt) {
   function drawnNow(s: NonNullable<typeof swiping>) {
     // (The Library's settle: where it's drawn is the swipe's own, each frame.)
     if (s.libFrame || libraryProgress(s, s.shown) !== null) return s.shown;
+    const over = rt.next?.drawn(toward(s, s.shown)) ?? null;
+    if (over !== null) return over * s.width;
     const m = /matrix\(([^)]+)\)/.exec(getComputedStyle(s.panes[0] ?? s.el).transform);
     const x = m ? parseFloat(m[1].split(',')[4]) : NaN;
     if (Number.isFinite(x)) return x;
@@ -724,11 +752,12 @@ export function installSwipe(rt: Rt) {
   // Fingers on the trackpad while Arc's or Dia's settle is under way (as both do: Arc's PageSwipeController adopts the
   // presentation's position at `mayBegin`): held where it's drawn, the space nearest there the one swiped from. Still
   // nearest the space it set out from: that one, from there (the space asked for, if it ends back here, asked back).
-  // Nearer the one it headed for (or past it): that one is shown now, in the same frame, the swipe on from there.
+  // Nearer the one it headed for (or past it): that one is shown now, in the same frame, the swipe on from there (one
+  // that came over as a sheet goes the rest of its way by itself, the swipe on from its place).
   function catchSettle() {
     const s = swiping;
     if (!s || !s.settling || !s.arc) return;
-    const x = drawnNow(s);
+    const x = drawnNow(s), over = comesOver(s, x);
     s.token++; // (its end never comes)
     s.settling = false;
     // Stop where it's drawn. On a switch, begin() reads the new panes' geometry
@@ -747,10 +776,10 @@ export function installSwipe(rt: Rt) {
       switchOwn(to);
       if (rt.vm?.space?.id === to) {
         const el = s.el;
-        finish();
+        finish(over ? 1 - Math.min(1, Math.abs(x) / s.width) : 0);
         begin(el);
         const n = swiping!;
-        n.origin = x + dir * s.width;
+        n.origin = over ? 0 : x + dir * s.width;
         n.requested = to;
         n.asked = asked;
         n.caught = true;
@@ -761,6 +790,8 @@ export function installSwipe(rt: Rt) {
         return;
       }
     }
+    // (Not asked for yet: nor is it now, the fingers may well go back.)
+    if (dropUnsent()) s.requested = s.asked = null;
     // Keeping the same panes. Finish cancelling their animation before another settle can start.
     void getComputedStyle(s.panes[0] ?? s.el).transform;
     // (Nearest where it set out from, or that switch not drawn: from here, as it is. Past the first or last space, drawn

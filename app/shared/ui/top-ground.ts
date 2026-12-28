@@ -31,7 +31,7 @@ export const TOP_GRID = Object.freeze({ cols: 48, rows: 3 });
 // (Lights end within a hundred points: finer, or where they do shows.)
 const LIT_COLS = 192;
 
-/** A theme's lights over its colour (theme-grounds.ts `lights`), carried on over the window's top, faded toward the page card as it fades them; `k`: how strong. */
+/** A theme's lights over its colour (theme-grounds.ts `under`), carried on over the window's top, faded toward the page card as it fades them; `k`: how strong. */
 function lightsAt(css: string, at: Lights, w: number, h: number, k = 1): (x: number, y: number, under: Rgb) => Rgb {
   const each = [...css.matchAll(/radial-gradient\(([\d.]+)% ([\d.]+)% at ([\d.]+)% ([\d.]+)%, (#[0-9a-f]{6}) 0, transparent ([\d.]+)%\)/g)]
     .map((m) => ({ rx: +m[1], ry: +m[2], cx: +m[3], cy: +m[4], color: hexToRgb(m[5])!, end: +m[6] / 100 })).reverse(); // (the first painted last)
@@ -49,7 +49,7 @@ const share = (g: Ground) => ('look' in g && g.picture ? 1 - (1 - g.look.wash) *
 
 /** The colours `above` points over a w × h window and `below` into it; `next` over `now` as far as `p`. */
 export function topColors(now: Ground, next: Ground | null, p: number, { w, h, above, below, lights = null }: { w: number, h: number, above: number, below: number, lights?: Lights | null }): { cols: number, rows: number, colors: number[] } {
-  const lit = (g: Ground | null) => (g && 'ground' in g && lights && lights.width > 0 ? g.ground.lights : null);
+  const lit = (g: Ground | null) => (g && 'ground' in g && lights && lights.width > 0 && g.ground.faded ? g.ground.under : null);
   const { rows } = TOP_GRID, cols = lit(now) || lit(next) ? LIT_COLS : TOP_GRID.cols;
   const read = (g: Ground): ((x: number, y: number) => Rgb) => {
     if ('look' in g) {
@@ -134,14 +134,8 @@ const dot = (color: string, side: number, solid: number, edge: number) => (ctx: 
 };
 
 function textureOf(doc: Document, g: Ground): TopTexture | null {
-  if ('ground' in g) {
-    // (The themes' own are dots: theme-grounds.ts `dots`.)
-    const m = /^radial-gradient\((.+) 1px, transparent ([\d.]+)px\) 0 0 \/ (\d+)px \3px$/.exec(g.ground.texture ?? '');
-    if (!m) return null;
-    const side = Number(m[3]), key = `dots ${m[1]} ${m[2]} ${side}`;
-    const url = drawnTile(doc, key, side, dot(m[1], side, 1, Number(m[2])));
-    return url ? { key, url, side, opacity: 1 } : null;
-  }
+  // (A theme's own dots lie under its sidebar alone: the first of them starts where this has faded out.)
+  if ('ground' in g) return null;
   const { kind, opacity } = g.look.texture, fg = g.look.vars['--m-fg'];
   if (!(opacity > 0)) return null;
   if (kind === 'dots' || kind === 'grid') {

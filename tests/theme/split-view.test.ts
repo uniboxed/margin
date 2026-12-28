@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness } from './harness.ts';
 import { frames } from '../support/frames.ts';
@@ -18,9 +18,7 @@ import { elapse, eventually } from '../support/wait.ts';
 declare const T: Harness;
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
-const THEMES = [['arcadia', ARCADIA], ['liquid-glass', GLASS], ['material', MATERIAL], ['neubrutalism', NEO], ['pixel', PIXEL]] as const;
-// (Themes whose page card has no edge of its own: their panes none either.)
-const EDGELESS = new Set(['material']);
+const THEMES = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
 const script = harnessScript();
 const near = (a: number, b: number, e = 2) => Math.abs(a - b) <= e;
 
@@ -92,7 +90,7 @@ for (const [name, engine] of ENGINES) {
         // gap's too, painted above the gap with the grip above it; the card's corners, the inner ones masked over its
         // window in the theme's ground, the outer ones left to the page card's.
         assert.ok(p.panes.every((x) => x.z === '1') && p.dividers[0].gripZ === '2', `panes above the gap, the grip above them: ${p.panes.map((x) => x.z)} ${p.dividers[0].gripZ}`);
-        if (!EDGELESS.has(id)) assert.ok(p.panes[1].ring !== 'none', `an unfocused pane's own edge: ${p.panes[1].ring}`);
+        assert.ok(p.panes[1].ring !== 'none', `an unfocused pane's own edge: ${p.panes[1].ring}`);
         if (p.pageRadius > 0) {
           assert.ok(p.panes.every((x) => x.radii.every((r) => near(r, p.pageRadius, 0.5))), `the card's corners on each pane: ${JSON.stringify(p.panes.map((x) => x.radii))}, the card's ${p.pageRadius}`);
           assert.ok(p.panes.every((x) => near(x.mask.radius, p.pageRadius, 0.5) && x.mask.shadow !== 'none' && !/rgba\(0, 0, 0, 0\)/.test(x.mask.shadow)), `its corners masked in the theme's ground: ${JSON.stringify(p.panes.map((x) => x.mask))}`);

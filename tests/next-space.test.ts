@@ -2,9 +2,10 @@
 // it comes in: tests/theme/next-space.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bothAreas } from '../app/shared/ui/next-space.ts';
 import { cssIn } from '../app/shared/ui/scheme-css.ts';
-import { FADE_FULL, fadeAt } from '../app/shared/ui/swipe-slot.ts';
+import { plateColor } from '../app/shared/ui/plate-color.ts';
+import { createToolbarTints } from '../app/shared/ui/toolbar-tint.ts';
+import { FADE_FULL, SHEET_ASK, SHEET_START, fadeAt, sheetCurve } from '../app/shared/ui/swipe-slot.ts';
 
 test('a theme\'s CSS in one light or dark: what asks for the page\'s is answered', () => {
   const css = '@media (prefers-color-scheme: dark) { .a { color: red } } @media (prefers-color-scheme:light) and (min-width: 9px) { .b { color: blue } } .c { color-scheme: light dark } .d { color-scheme: dark light; } .e { color-scheme: dark }';
@@ -25,15 +26,39 @@ test('light-dark(): the one asked for, whatever is in it', () => {
   assert.deepEqual(both('light-dark(red) x'), ['light-dark(red) x', 'light-dark(red) x']);
 });
 
-test('the ground is cut where both page areas are, as round as the rounder', () => {
-  const a = { left: 260, top: 8, width: 1000, height: 700, radii: [6, 6, 6, 6] }, b = { left: 280, top: 60, width: 990, height: 640, radii: [24, 0, 24, 0] };
-  assert.deepEqual(bothAreas(a, b), { left: 280, top: 60, width: 980, height: 640, radii: [24, 6, 24, 6] });
-  assert.equal(bothAreas(a, { ...b, left: 1260 }), null);
+test('a sheet\'s settle: from where it is to its place, never back nor past it, still at its end', () => {
+  for (const [from, v, to] of [[0, SHEET_START, 1], [0, 0, 1], [0.4, 9, 1], [0.6, 0, 1], [-0.3, 0, -1], [-0.3, -40, -1], [0.45, 0, 0], [0.45, 3, 0]]) {
+    const c = sheetCurve(from, v, to)!, { points } = c;
+    assert.deepEqual([points[0], points.at(-1)], [0, 1]);
+    for (let i = 1; i < points.length; i++) assert.ok(points[i] >= points[i - 1] && points[i] <= 1, `${from} to ${to}: ${points[i - 1]} then ${points[i]}`);
+    assert.ok(c.duration >= 250 && c.duration <= 600, `${c.duration} ms`);
+    // (Its last step of a window 1,700 px wide: under two pixels.)
+    assert.ok((1 - points.at(-2)!) * 1700 < 2, `ends with a jump of ${(1 - points.at(-2)!) * 1700} px`);
+  }
+  // A click's is under way at once, and nearly there soon.
+  const click = sheetCurve(0, SHEET_START, 1)!, at = (ms: number) => click.points[Math.round(ms / click.duration * (click.points.length - 1))];
+  assert.ok(at(17) > 0.05 && at(250) > SHEET_ASK, `${at(17)} in its first frame, ${at(250)} after 250 ms`);
+  assert.equal(sheetCurve(1, 0, 1), null);
 });
 
-test('it\'s in by two thirds of the way, never less further on', () => {
+test('a list\'s own drawing is in by two thirds of the way, never less further on', () => {
   assert.equal(fadeAt(0), 0);
   assert.equal(fadeAt(FADE_FULL), 1);
   assert.equal(fadeAt(1), 1);
   for (let q = 0; q < 1; q += 0.05) assert.ok(fadeAt(q + 0.05) >= fadeAt(q));
+});
+
+test('a window\'s plate while its space slides in: the colour seen there next, never the theme\'s white before a dark app', () => {
+  const tints = createToolbarTints(), page = { id: 7, url: 'https://a.example/' }, app = { id: 3, url: 'app://com.apple.Dictionary' };
+  const of = (tab: object | null, dark: boolean, engine = 'webkit') => plateColor(tab, { tints, dark, engine });
+  assert.deepEqual([of(app, true), of(app, false)], ['#1e1e1e', '#ffffff']);
+  assert.equal(of({ id: 4, url: '', target: { kind: 'app', bundleId: 'com.apple.Dictionary' } }, true), '#1e1e1e');
+  // A page that hasn't said its colour: Safari's is empty and dark on a dark Mac; elsewhere the theme's loader's.
+  assert.deepEqual([of(page, true), of(page, false), of(page, true, 'chromium')], ['#1e1e1e', null, null]);
+  tints.receive({ tabId: 7, url: page.url, color: '#ff8800' });
+  assert.deepEqual([of(page, true), of(page, false, 'chromium')], ['#ff8800', '#ff8800']);
+  tints.receive({ tabId: 7, url: page.url, color: '' });
+  assert.equal(of(page, true), null, 'it said it has none');
+  // Not open (its loader comes first), a page of Margin's own.
+  assert.deepEqual([of(null, true), of({ id: 5, url: 'margin://settings' }, true)], [null, null]);
 });

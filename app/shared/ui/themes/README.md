@@ -4,15 +4,14 @@ A theme is HTML and CSS, no JavaScript. Margin's runtime (`app/shared/ui/`)
 renders it from a view model, runs its buttons as checked actions, and
 gives it behaviors (drag and drop, resizing, menus…) through attributes.
 The built-in themes are packages like any other: `arcadia/` (Margin's
-default: the window in the space's colour), `neubrutalism/` (uses every binding, behavior
-and part), `pixel/` (an 8-bit game, light and dark; every part, with pixel
-svg icons where Margin's words are guarded) and `liquid-glass/` (macOS's
+default: the window in the space's colour) and sixteen looks on Arcadia's own window, a
+style sheet each ("Margin's looks" below), among them `liquid-glass/` (macOS's
 own glass where Margin.app has it, plain fills elsewhere: "The system's
-materials" below) and `material/` (Material 3 on Arcadia's template: every
-colour role worked out from the space's colour, at Material's tones with
-relative `oklch()` colours). Thirteen more are looks on Arcadia's own window, a
-style sheet each ("Margin's looks" below). Read them next to this guide. The plan behind it is `PLAN.md`
-§3 and §4.
+materials" below) and `material/` (Material 3: every colour role worked out from
+the space's colour, at Material's tones with relative `oklch()` colours).
+The kit's example, `skills/margin-theme/template/` ("the example" below), is a theme with a
+window of its own: an 8-bit game, light and dark, with every binding, behavior and part.
+Read it next to this guide. The plan behind it is `PLAN.md` §3 and §4.
 
 ## The files
 
@@ -30,8 +29,9 @@ my-theme/
 ```json
 {
   "format": 2, "id": "my-theme", "name": "My theme", "version": "1.0.0", "author": "Me",
+  "tagline": "Paper, ink and one red line", "description": "Rows like a ruled page, the one in front underlined in red.",
   "modes": ["fullscreen", "windowed", "inpage"],
-  "fonts": [{ "family": "Space Grotesk", "file": "fonts/space-grotesk.woff2", "weight": "300 700" }],
+  "fonts": [{ "family": "Archivo", "file": "fonts/archivo.woff2", "weight": "300 700" }],
   "images": ["images/grain.png"],
   "settings": { "sidebarWidth": { "type": "number", "default": 260, "min": 160, "max": 500, "step": 10, "label": "Sidebar width" } },
   "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 160, "sidebarMax": 500, "sidebarDefault": 260 },
@@ -41,6 +41,8 @@ my-theme/
 
 - A bad `id`, `name`, `version` or `format` refuses the theme; a bad font,
   image or setting, or an unknown field, is removed and reported.
+- `tagline` (up to 60 characters) is the line under its name in the theme store, `description` (up to 280) what its
+  card says on its back. Both, like every word of a theme's own, are drawn as plain text.
 - Fonts are loaded from their bytes (no `@font-face`, no URL); use the
   family name in CSS.
 - Settings (`color`, `length`, `number`, `choice`, `toggle`) become CSS
@@ -54,8 +56,9 @@ my-theme/
 
 ## Margin's looks (built-ins on Arcadia's window)
 
-Blocks, Crowd, Fluent, Adwaita, Carbon, shadcn, One UI, Dots, Metro, Aqua, Aero, Luna and Gray are Arcadia's window with
-other colours, type, corners, icons and, for most, a bar across the window. They're built-ins only: an imported theme is
+Every built-in but Arcadia is Arcadia's window with other colours, type, corners, icons and, for some, a bar across the
+window: Liquid Glass, Material, Pixel, Blocks, Crowd, Fluent, Adwaita, Carbon, shadcn, One UI, Dots, Metro, Aqua, Aero, Luna
+and Gray. They're built-ins only: an imported theme is
 always a whole package. The build puts each one's package together (`scripts/build.ts` `builtinThemeHtml`,
 `builtinThemeCss`), so it has all of Arcadia (the Library, Create a Space, its motion, every setting) and every later fix
 of it, and it ships as any other package: the same checks, the same caps.
@@ -68,7 +71,7 @@ looks/parts.html   what they add to Arcadia's template, hidden unless a look sho
 <id>/theme.json    its manifest, as any theme's
 <id>/look.css      its own tokens and rules, last
 <id>/icons/        icons.svg (its whole set), SOURCES.txt, the licences
-<id>/look.html     only to replace a part of parts.html (Metro, One UI, shadcn)
+<id>/look.html     only to replace or add a part (parts.html names them; Liquid Glass's panel and capsules)
 <id>/fonts/        its fonts and their licences
 ```
 
@@ -79,6 +82,9 @@ looks/parts.html   what they add to Arcadia's template, hidden unless a look sho
   `--k-base-dark`, `--k-tint` of the space's colour), words, fills, fields, surfaces, rows, corners. base.css hands them on
   wherever Arcadia sets its own (a space sliding in, a space's background, more contrast, menus, the command bar, Settings),
   so a look works with every setting. A rule of its own is for what no token says.
+- **Settings' controls are its own too:** a switch from tokens (`--k-switch` and `--k-switch-h` its size, `--k-knob` the knob's,
+  `--k-off`, `--k-on` and their edges), a check box in the looks of systems that had no switch, and a list's box with the
+  look's corners. Only the Mac's own looks keep the system's.
 - **As quick as Arcadia** (`tests/theme/bench-motion.ts`, Safari's engine first): no `letter-spacing` on the lists' words, and
   no `:has()` on the sidebar that counts rows; each made a space's switch about twice as long. Counts come from the view model
   (`space.crowd`).
@@ -89,14 +95,35 @@ looks/parts.html   what they add to Arcadia's template, hidden unless a look sho
   where Arcadia's template says `<!-- icon: name -->`, and Margin draws them in its menus, panels and command bar
   (`ui/look-marks.ts`). Never Arcadia's, another look's, or a system's own symbols.
 - **Its ground** is told in `ui/theme-grounds.ts` too, within a step of what the CSS gives.
-- **Arcadia's template and rules are theirs too:** a changed class or part there reaches all thirteen.
+- **Arcadia's template and rules are theirs too:** a changed class or part there reaches all sixteen.
   `tests/looks.test.ts` holds each one's package, icons, fonts and ground; `tests/theme/looks.test.ts` its window (both
   sides, every width, hidden, every button pressable) in both engines. The looped theme tests take a look by its id
   (`MARGIN_TEST_THEMES=luna`, or `looks` for all).
 
+## A built-in's pictures
+
+The theme store shows each built-in theme in pictures of it (`ui/theme-store/pictures/`), drawn from the theme itself over
+one invented library. After a change to a built-in's template, styles, fonts or settings, draw its pictures again:
+`node scripts/theme-pictures.ts --only <id>` (all of them, with no `--only`, takes about ten seconds). It writes the
+pictures and what they were drawn from; `tests/theme-pictures.test.ts` fails while they're older than the theme. A new
+built-in also needs its tagline and description in its `theme.json` and a place in `ui/theme-store/catalogue.ts`.
+
+## A built-in's options
+
+What a person can change on a theme's page in the store (`ui/theme-options.ts`) changes the numbers in the theme's own
+styles, found by the name of what they're for: `--row-h` and `--tile-h` (a look's `--k-row`, `--k-tile`), `--frame-inset`,
+`font`, `border-radius` and the like. So a built-in keeps those in one place each and sizes a row's parts from them
+(`calc((var(--row-h) - 24px) / 2)`). `tests/theme/theme-options.test.ts` draws every option in every theme and fails when
+one does nothing, cuts words off or makes them hard to read. A new built-in says there what doesn't suit it.
+
+What one theme alone has (its color schemes, its pattern, its glass) is in `ui/theme-own-options.ts`. A color scheme is one
+function from color to color, used on every color of the theme's styles, on the ground Margin draws for it
+(`ui/theme-grounds.ts`) and on Margin's own panels in it: so a built-in writes its colors out (`#rrggbb`, `rgb()`), not as
+words. Every built-in has at least one option of its own.
+
 ## Making and importing a theme
 
-1. **Start from a copy** of `neubrutalism/` (it uses every binding,
+1. **Start from a copy** of `skills/margin-theme/template/` (it uses every binding,
    behavior and part) or `arcadia/`.
 2. **Give it your own `id`** in `theme.json`: lower-case letters, digits
    and dashes, not a built-in's. Bump `version` each time you change it.
@@ -113,7 +140,7 @@ looks/parts.html   what they add to Arcadia's template, hidden unless a look sho
 6. **Check it** as Margin will: `npm run theme:check ~/my-theme` (Margin's own
    import check: what's wrong, what it would remove, motion that may not be
    smooth), and before you share it `MARGIN_THEMES=~/my-theme npm run test:security`.
-7. **Work on it live:** in Margin, Settings › Theme › Load Unpacked…, pick the
+7. **Work on it live:** in Margin, Themes (in the command bar) › Load Unpacked…, pick the
    folder, look at the preview and choose Use Theme. Margin then follows the
    folder: each save is checked and drawn at once when it passes. When it
    doesn't, Settings says why on Load Unpacked's line and the last version
@@ -130,7 +157,7 @@ looks/parts.html   what they add to Arcadia's template, hidden unless a look sho
    needs left out; your folder keeps its copy as written), so comments don't
    count against the 256 KB a style sheet may be. A zip you make yourself, or
    a folder imported as it is, is measured as written.
-9. **Import it:** in Margin, Settings › Theme › Import Theme…, pick the
+9. **Import it:** in Margin, Themes (in the command bar) › Import Theme…, pick the
    folder or the `.margintheme` file, look at the preview, and choose Use
    Theme. Importing the same `id` again replaces it. Remove it from the
    same place.
@@ -305,7 +332,7 @@ Quick Tab): the same place, bar and motion. A
 **Never paint under `<m-page>`.** The browser's page shows through it: in a
 page, Margin's UI lies over the page, and in Margin.app the page slot is a
 hole in Margin's window. Draw a ground around the page as the page card's
-spread `box-shadow` (Arcadia's frame), or mask it out (Neubrutalism's dots).
+spread `box-shadow` (Arcadia's frame), or mask it out (the example's dots).
 Margin lets the pointer through to the page over the slot, past your root's
 own background; what you draw over the page (a sidebar out over it, a
 dialog) still takes it. Two of Margin's slots are the exception, and paint
@@ -409,13 +436,9 @@ the state's data was first drawn: draw a skeleton there if you like
 the first draw, which is the usual case in Margin.app (its window is shown
 only once its page is drawn).
 
-The built-in themes each have a loader of their own, in their own language:
-Arcadia a soft tile in the space's colour with a thin ring turning in it,
-Neubrutalism Margin's words as a small heavy label over a bordered bar
-in the space's colour with a striped block running along it, Pixel an hourglass and a meter that fills
-cell by cell (`steps()`), Liquid Glass one glass capsule on a card lit in
-the space's colour, Material a many-lobed shape turning and breathing in a
-round container (Material 3 Expressive's loading indicator, by transform alone). How they're built, to copy: the `<m-page-loader>` itself
+Two to copy: Arcadia's, a soft tile in the space's colour with a thin ring turning in it (every look's too, in its own
+colours), and the example's, an hourglass and a meter that fills
+cell by cell (`steps()`). How they're built: the `<m-page-loader>` itself
 is the opaque card (the page's place exactly, the card's inner radius),
 see-through with `pointer-events: none` outside `loading` so that it fades
 over the window that's shown (120 ms; the part in it goes at once); only
@@ -551,9 +574,8 @@ theme's settings.
 row in the sidebar), drawn in your `launcher` part with `settingsTab` set;
 the new-tab page's `#settings` is the same page. Draw it as macOS's System
 Settings: `settingsTab.title`, its `categories[]` in a sidebar (`id`,
-`label`, `help`, `selected`, and `isAppearance`, `isThemes`, `isTabs`,
-`isBrowsing`, `isKeyboard` for an icon of your own; Themes, the theme store,
-only in Margin.app), each a button with
+`label`, `help`, `selected`, and `isAppearance`, `isTabs`, `isBrowsing`,
+`isKeyboard` for an icon of your own), each a button with
 `m-action="settings.category"` and `m-arg="{{c.id}}"`, and beside them
 `settingsTab.current` (`label`, `help`) over your `<m-settings>`. A theme
 that reads `settingsTab` gets only the chosen category's fields in
@@ -614,7 +636,7 @@ host. Immutable: rows that didn't change are the same objects.
   too (the launcher, Settings: give them your sidebar's button and lay them out hidden as any page); only before the
   first data does the launcher keep the sidebar `open` (your start skeleton).
 - `space`: `id`, `name`, `emoji` (`''` with its icon removed: `iconless`), `color`, `abbr`, `index` (from 0),
-  `number` (its place counted from 1: Pixel's "2-1"), `tabCount`,
+  `number` (its place counted from 1: the example's "2-1"), `tabCount`,
   `pinned` (top-level folders and loose pins in order; `isFolder` tells them apart),
   `pinnedFlat` (pre-order flattened list of all visible folders up to 16 levels deep and pins, each with `depth`),
   `pinsExpanded` (the pinned group in this window), `folders[]` (`name`, optional `emoji`, `open`, `parentFolderId`, `depth`, `count`, `pins`, `shown`, `shownFlat`, `hasShown`), `pins`,
@@ -640,15 +662,14 @@ host. Immutable: rows that didn't change are the same objects.
   draws a long list's rows thinner (Crowd).
 - `away` (with `active`): the row is this window's chosen tab, shown live in another window of the profile (two
   windows on one space list the same tabs, and the tab follows the window in front: docs/BROWSER-WINDOWS.md §9). Keep it
-  highlighted, faded: Arcadia and Pixel fade the row, Neubrutalism fades the chosen tab's card. Margin draws the
+  highlighted, faded: Arcadia fades the row. Margin draws the
   tab's picture, faded, where its page was.
 - `loading` (a row's, and `tab.loading` for the tab in front): the tab's
   page is loading, its page is being left (a link, ⌘R: before the next page
   arrives), or the site is running a navigation of its own. Draw it where it
   shows without a hover, the sidebar hidden too: Arcadia has a pill in the
-  frame's top strip, and its loading rows keep their icons, as Arc's sidebar does; Neubrutalism spins the
-  reload button, marches a short stretch of the page card's top border (centred on the card, no strip of its own) and
-  blinks a loading row's icon box; Pixel runs a tiny sprite back and forth on the card's top edge.
+  frame's top strip, and its loading rows keep their icons, as Arc's sidebar does; the example runs a tiny
+  sprite back and forth on the card's top edge.
 - Tab rows also have `open` and `notOpen`. Margin's sidebar is the real list
   of tabs: a tab whose browser tab is gone (its window closed, the browser
   didn't bring it back after a relaunch, or Margin put it to sleep in Safari)
@@ -791,9 +812,12 @@ else is ignored and logged.
   `arc`.
 - Edit Theme Color drawn by your theme: `picker.run` (one of `picker`'s items, by its `id`: below).
 - The space editor: `editor.save`, `editor.cancel`, `editor.delete` (asks
-  first), `editor.color` (a swatch), `editor.theme` (one of `editor.themes`'
-  ids: the space's theme, saved with the rest; a space's menu offers the
-  themes too, so a theme without this row still lets a space have its own).
+  first), `editor.color` (a swatch), and `themes.open` with `editor.id`
+  while `editor.hasThemes`: a button saying `editor.themeLabel` that saves
+  what's typed and opens the theme store for the space. (A theme can still
+  list `editor.themes` itself, each `editor.theme` with its id. A space's
+  menu and the command bar open the store too, so a theme without the button
+  still lets a space have its own.)
 - Notices and prompts: `notice.run`, `prompt.run` (one of their buttons),
   `notice.close`, `prompt.close` (a notice that asks something, such as Margin's
   Restart Safari, closed this way is answered "Not now").
@@ -908,7 +932,7 @@ Classes and variables Margin sets for you to style:
 - `--m-swipe-bleed: <left> <right>` (px; one value for both) on the `m-swipe` element: how far past its edges a space's
   slide shows (by default it's cut at them). For a sidebar drawn straight on the window's ground, its slot wider than
   the swiping part: out to the window's edge and the page card, so the rows aren't cut short of them, an empty strip
-  each side (Neubrutalism: `var(--frame) var(--gutter)`). Leave it unset where the part is its own panel. The space
+  each side (Arcadia's own list does). Leave it unset where the part is its own panel. The space
   beside it is drawn one whole slot on (the part and its bleed), each space its own page, and never closer than 16 px
   to this one's moving parts;
 - Arc's ends: set `--m-swipe-ends: arc` on your `m-swipe` element (with Arc's or Dia's feel) and Margin's swipe reaches
@@ -946,12 +970,12 @@ Classes and variables Margin sets for you to style:
   there, with this space's, and inherited so; declare it again on `.m-swipe-ghost` (under `m-space-blend-appearance`)
   for it to take the one coming in's, with its light or dark set (a set kept in `@media (prefers-color-scheme: dark)`
   needs a copy outside it: the copy's dark isn't the page's), its `color-scheme` (for your `light-dark()`s) and its
-  `color` (inherited as your root resolved it). Every built-in theme does (Arcadia, Neubrutalism, Pixel, Liquid Glass,
-  Material: the end of each one's style sheet, or Arcadia's copy rules); nothing of it applies at rest;
+  `color` (inherited as your root resolved it). Every built-in theme does (Arcadia's copy rules); nothing of
+  it applies at rest;
   With the default transition ("With the slide"), a space of another theme needs none of this in Margin.app's own window: it comes
-  in drawn whole in its own theme (`ui/next-space.ts`), your template and style sheet drawn once more in a still copy that nothing
-  can be pressed in, and only its `[data-swipe-pane]` parts move. The copy must look as your theme does at rest: don't let what's
-  seen at rest wait for an animation or for the pointer;
+  in as one solid window in its own theme (`ui/next-space.ts`), your template and style sheet drawn once more in a still copy that
+  nothing can be pressed in, all of it sliding over the space before. The copy must look as your theme does at rest: don't let
+  what's seen at rest wait for an animation or for the pointer;
 - `--m-menu-x`, `--m-menu-y` (`<m-menu>`), `--m-reveal-zone` (`m-peek`), `--m-page-left`, `--m-page-top`,
   `--m-page-right`, `--m-page-bottom`, `--m-page-radius` (on the root while the preview card is up: the page's place),
   `--m-<setting>` (your settings);
@@ -1054,10 +1078,10 @@ wouldn't read, Margin washes it with the background's light or dark until it doe
 doesn't need to. In a browser's extension the space's colours are drawn without the picture.
 
 A theme that does nothing keeps its own look: its ground covers the background, all but the smoothing of the page
-card's rounded corners, where a pixel's worth of the edge shows a little of it. Arcadia, Material, Liquid Glass,
-Neubrutalism and Pixel take part; their `[m-background]` rules are a short example each (Arcadia and Material mark
-their sidebar `m-ground="float"`; Neubrutalism's floating sidebar is a card of `--m-bg`). Liquid Glass shows the other
-way: its colours are all `light-dark()`, so it sets `color-scheme` from `m-appearance` and its whole look follows.
+card's rounded corners, where a pixel's worth of the edge shows a little of it. Every built-in and the example
+take part; the `[m-background]` rules of Arcadia (its sidebar marked `m-ground="float"`) and of the example are a short
+example each. Where a theme's colours are all `light-dark()` (the looks), it sets `color-scheme` from `m-appearance` and
+its whole look follows.
 
 ### Edit Theme Color drawn by your theme (the `background-picker` part)
 
@@ -1107,8 +1131,7 @@ Lay out any of these, in any order (leave out what you don't want):
 - Margin ticks at each detent, your buttons' too: a haptic on a trackpad in Margin.app, else a soft click, as the
   person's setting says. Nothing for your theme to do.
 
-Material (`material/`), Neubrutalism and Pixel have their own, each a short example (the wheel shown and M3's
-sliders and chips; a chunky bar and tiles; cells, blocks and a stepper); Arcadia and Liquid Glass use Margin's.
+The example has its own (cells, blocks and a stepper); the built-ins use Margin's.
 
 ## Motion
 

@@ -584,13 +584,13 @@ func hostedScenario() async {
     let system = { c.webView.value(forKey: "_useSystemAppearance") as? Bool }
     // [the page knows the property, the panel's material, whether it still has a shadow of its own, the theme's id]
     let look = """
-      const p = document.querySelector('.lg .panel'); if (!p) return null;
+      const p = document.querySelector('.liquid-glass .look-panel'); if (!p) return null;
       const cs = getComputedStyle(p);
       return [CSS.supports('-apple-visual-effect', '-apple-system-glass-material'), cs.getPropertyValue('-apple-visual-effect'), cs.boxShadow !== 'none'];
       """
     check("no theme has asked yet: the web view's system appearance off (Arcadia draws as it always has)", system() == false)
     await draw("liquid-glass", manifest)
-    check("Liquid Glass drawn in Margin's window", await waitJS(c.webView, "return !!document.querySelector('.lg .panel')"))
+    check("Liquid Glass drawn in Margin's window", await waitJS(c.webView, "return !!document.querySelector('.liquid-glass .look-panel')"))
     if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 {
       check("a theme that asks for the system's materials: its web view's system appearance on", system() == true)
       let glass = await js(c.webView, look) as? [Any] ?? []
@@ -603,12 +603,12 @@ func hostedScenario() async {
     let off = await until(5, { system() == false })
     check("a theme that doesn't ask: off again", plain != manifest && off)
     check("… and the same sheet draws its plain look: no material, the panel's own hairline and shadow",
-          await waitJS(c.webView, "const p = document.querySelector('.lg .panel'); if (!p) return false; const cs = getComputedStyle(p); return !CSS.supports('-apple-visual-effect', 'none') && cs.getPropertyValue('-apple-visual-effect') === '' && cs.boxShadow !== 'none';"))
+          await waitJS(c.webView, "const p = document.querySelector('.liquid-glass .look-panel'); if (!p) return false; const cs = getComputedStyle(p); return !CSS.supports('-apple-visual-effect', 'none') && cs.getPropertyValue('-apple-visual-effect') === '' && cs.boxShadow !== 'none';"))
     check("nothing warned drawing either", warned.isEmpty, "\(warned.prefix(5))")
 
     // ---- another theme without its motion (2026-11-20's way, still Margin's with reduced motion or the page hidden,
     // `marginApp.setMotion(false)` here): at once when the hosted window covers its page area already; a bigger page area
-    // (Arcadia's after Neubrutalism's): the theme before held until the hosted window has taken it, at most 300 ms ----
+    // (Arcadia's after Pixel's): the theme before held until the hosted window has taken it, at most 300 ms ----
     _ = await js(c.webView, "marginApp.setMotion(false); return true")
     let themes = glassDir.deletingLastPathComponent()
     func pkg(_ id: String) -> JSONObject? {
@@ -620,18 +620,18 @@ func hostedScenario() async {
     func send(_ m: JSONObject) async { _ = try? await c.webView.callAsyncJavaScript("marginApp.receive(m)", arguments: ["m": jsonString(m) ?? ""], in: nil, contentWorld: .page) }
     func slot() async -> [Int] { (await js(c.webView, "const r = document.querySelector('m-page')?.getBoundingClientRect(); return r ? [r.left, r.top, r.width, r.height].map(Math.round) : null") as? [Any] ?? []).compactMap { ($0 as? NSNumber)?.intValue } }
     func swaps() async -> [[String: Any]] { (await js(c.webView, "return marginApp.stats().themeSwaps") as? [[String: Any]]) ?? [] }
-    if let arcadia = pkg("arcadia"), let neo = pkg("neubrutalism") {
+    if let arcadia = pkg("arcadia"), let pixel = pkg("pixel") {
       await send(["type": "theme", "theme": arcadia])
-      _ = await waitJS(c.webView, "return !!document.querySelector('.arcadia')")
+      _ = await waitJS(c.webView, "return !!document.querySelector('.arcadia:not(.look)')")
       let big = await slot()
       await send(["type": "hostedFrame", "rect": big])
-      await send(["type": "theme", "theme": neo])
-      let drewNeo = await waitJS(c.webView, "return !!document.querySelector('.nb') && !document.querySelector('.arcadia')")
+      await send(["type": "theme", "theme": pixel])
+      let drewPixel = await waitJS(c.webView, "return !!document.querySelector('.pixel') && !document.querySelector('.arcadia:not(.look)')")
       let small = await slot()
       let first = (await swaps()).last
-      check("another theme with a smaller page area, the hosted window covering it: drawn at once (no wait)", drewNeo && small.count == 4 && big.count == 4 && small[2] < big[2]
-            && first?["id"] as? String == "neubrutalism" && (first?["waitedMs"] as? NSNumber)?.intValue == 0 && first?["covered"] as? Bool == true, "\(String(describing: first)) \(big) \(small)")
-      // The window at Neubrutalism's page area; Arcadia's is bigger: held until the window says it's there.
+      check("another theme with a smaller page area, the hosted window covering it: drawn at once (no wait)", drewPixel && small.count == 4 && big.count == 4 && small[2] < big[2]
+            && first?["id"] as? String == "pixel" && (first?["waitedMs"] as? NSNumber)?.intValue == 0 && first?["covered"] as? Bool == true, "\(String(describing: first)) \(big) \(small)")
+      // The window at Pixel's page area; Arcadia's is bigger: held until the window says it's there.
       await send(["type": "hostedFrame", "rect": small])
       let n = (await swaps()).count
       // Off screen, WebKit can delay even a 2 ms poll past the entire 300 ms hold. Observe the new
@@ -639,7 +639,7 @@ func hostedScenario() async {
       let holding = (try? await c.webView.callAsyncJavaScript("""
         return await new Promise((resolve) => {
           const mounted = new MutationObserver(() => {
-            if (!document.querySelector('.arcadia')) return;
+            if (!document.querySelector('.arcadia:not(.look)')) return;
             queueMicrotask(() => {
               if (marginApp.stats().themeHolding !== 'arcadia') return;
               mounted.disconnect();
@@ -656,21 +656,21 @@ func hostedScenario() async {
         in: nil, contentWorld: .page)) as? Bool == true
       _ = await waitJS(c.webView, "return marginApp.stats().themeSwaps.length > \(n)")
       let held = (await swaps()).last
-      let heldDrawn = await waitJS(c.webView, "return !!document.querySelector('.arcadia') && !document.querySelector('.nb')")
+      let heldDrawn = await waitJS(c.webView, "return !!document.querySelector('.arcadia:not(.look)') && !document.querySelector('.pixel')")
       let waited = (held?["waitedMs"] as? NSNumber)?.intValue ?? -1
       check("a bigger page area: the theme before held until the hosted window took it, then drawn in one go", holding && held?["id"] as? String == "arcadia" && held?["covered"] as? Bool == true && waited >= 0
             && heldDrawn, "holding \(holding) \(String(describing: held))")
       motion("a bigger page area: the hosted window took it before the 300 ms fallback (\(waited) ms, under 290)", waited < 290, "\(waited) ms")
       // The window never coming: drawn anyway after 300 ms, never stuck. (By 600 ms: a real-time budget, a motion check:
       // a virtual Mac ran the page's 300 ms timer after 1.1 s, 2026-12-01.)
-      await send(["type": "theme", "theme": neo])
-      _ = await waitJS(c.webView, "return !!document.querySelector('.nb')")
+      await send(["type": "theme", "theme": pixel])
+      _ = await waitJS(c.webView, "return !!document.querySelector('.pixel')")
       await send(["type": "hostedFrame", "rect": small])
       let m = (await swaps()).count
       await send(["type": "theme", "theme": arcadia])
       _ = await waitJS(c.webView, "return marginApp.stats().themeSwaps.length > \(m)")
       let late = (await swaps()).last
-      let lateDrawn = await waitJS(c.webView, "return !!document.querySelector('.arcadia')")
+      let lateDrawn = await waitJS(c.webView, "return !!document.querySelector('.arcadia:not(.look)')")
       let lateMs = (late?["waitedMs"] as? NSNumber)?.intValue ?? -1
       check("the hosted window not at the bigger page area in 300 ms: the new theme drawn anyway, never stuck", late?["covered"] as? Bool == false && lateMs >= 290
             && lateDrawn, "\(String(describing: late))")
@@ -682,7 +682,7 @@ func hostedScenario() async {
       await send(["type": "hostedFrame", "rect": big])
       _ = await until(2, { c.window.pageRect != nil })
       let k = (await swaps()).count
-      await send(["type": "theme", "theme": neo])
+      await send(["type": "theme", "theme": pixel])
       _ = await waitJS(c.webView, "return marginApp.stats().themeSwaps.length > \(k)")
       let hidden = await js(c.webView, "return document.visibilityState") as? String
       let unmoved = (await swaps()).last
@@ -692,7 +692,7 @@ func hostedScenario() async {
       // first and its last here), the page area the app takes the new theme's at the end, nothing of the motion left.
       _ = await js(c.webView, "marginApp.setMotion('always'); return true")
       await send(["type": "theme", "theme": arcadia])
-      _ = await waitJS(c.webView, "return !!document.querySelector('.arcadia')")
+      _ = await waitJS(c.webView, "return !!document.querySelector('.arcadia:not(.look)')")
       // (That switch over, its own motion's record said, before the one checked here is counted.)
       _ = await waitJS(c.webView, "return marginApp.stats().themeSwaps.at(-1)?.id === 'arcadia'")
       let wide = await slot()
@@ -702,12 +702,12 @@ func hostedScenario() async {
       let from = published.count
       let m2 = (await swaps()).count
       let coversBefore = c.cover.shows
-      await send(["type": "theme", "theme": neo])
-      _ = await waitJS(c.webView, "return marginApp.stats().themeSwaps.length > \(m2) && marginApp.stats().themeSwaps.at(-1).id === 'neubrutalism'")
+      await send(["type": "theme", "theme": pixel])
+      _ = await waitJS(c.webView, "return marginApp.stats().themeSwaps.length > \(m2) && marginApp.stats().themeSwaps.at(-1).id === 'pixel'")
       let moved = (await swaps()).last
       let clean = await js(c.webView, """
         const page = document.querySelector('m-page');
-        return [!!document.querySelector('.nb') && !document.querySelector('.arcadia'), !document.getElementById('m-theme-card'),
+        return [!!document.querySelector('.pixel') && !document.querySelector('.arcadia:not(.look)'), !document.getElementById('m-theme-card'),
           !document.documentElement.hasAttribute('m-theme-motion'), !(document.documentElement.getAttribute('style') ?? '').includes('--m-theme'),
           !(page?.getAttribute('style') ?? '').includes('!important'), document.getAnimations().length === 0];
         """) as? [Bool] ?? []
@@ -718,12 +718,12 @@ func hostedScenario() async {
       // (Each side's way one way only: the card's spring never passes the new card.)
       func oneWay(_ v: [CGFloat]) -> Bool { zip(v, v.dropFirst()).allSatisfy { $1 >= $0 - 0.01 } || zip(v, v.dropFirst()).allSatisfy { $1 <= $0 + 0.01 } }
       let toward = [areas.map(\.minX), areas.map(\.minY), areas.map(\.maxX), areas.map(\.maxY)].allSatisfy(oneWay)
-      check("with its motion: the card moved (its first frame and its last at least)", moved?["id"] as? String == "neubrutalism" && moved?["motion"] as? String == "card"
+      check("with its motion: the card moved (its first frame and its last at least)", moved?["id"] as? String == "pixel" && moved?["motion"] as? String == "card"
             && ((moved?["frames"] as? NSNumber)?.intValue ?? 0) >= 2, "\(String(describing: moved))")
       check("… the page areas the app took each toward the new one, the last the new theme's (its page area narrower)", !areas.isEmpty && toward && areas.last == areaAfter
             && (areaAfter?.width ?? .infinity) < (areaBefore?.width ?? 0) && narrow.count == 4 && wide.count == 4 && narrow[2] < wide[2],
             "before \(String(describing: areaBefore)) after \(String(describing: areaAfter)) said \(areas.map { "\(Int($0.minX)),\(Int($0.width))" }) \(wide) \(narrow)")
-      check("… and the page as Neubrutalism draws it: no frame, mark, variable, card style or transition of the motion's left", clean == [true, true, true, true, true, true], "\(clean)")
+      check("… and the page as Pixel draws it: no frame, mark, variable, card style or transition of the motion's left", clean == [true, true, true, true, true, true], "\(clean)")
       // (The theme before pictured by the app, ThemeCover.swift, not a view transition, whose pictures WebKit keeps for
       // good: 2026-12-08, Margin's page at 2.5 GB after a few minutes of switches. Its cover gone once it's over.)
       let coverGone = await until(2, { !c.cover.isUp })
@@ -735,29 +735,29 @@ func hostedScenario() async {
       let skipsBefore = await skips()
       let n3 = (await swaps()).count
       let covers3 = c.cover.shows
-      _ = try? await c.webView.callAsyncJavaScript("document.querySelector('.nb').dataset.e2eKept = '1'; marginApp.receive(a); marginApp.receive(b); return true",
-        arguments: ["a": jsonString(["type": "theme", "theme": arcadia]) ?? "", "b": jsonString(["type": "theme", "theme": neo]) ?? ""], in: nil, contentWorld: .page)
+      _ = try? await c.webView.callAsyncJavaScript("document.querySelector('.pixel').dataset.e2eKept = '1'; marginApp.receive(a); marginApp.receive(b); return true",
+        arguments: ["a": jsonString(["type": "theme", "theme": arcadia]) ?? "", "b": jsonString(["type": "theme", "theme": pixel]) ?? ""], in: nil, contentWorld: .page)
       let skippedBoth = await waitJS(c.webView, "const s = marginApp.stats().themesSkipped; return s.superseded > \(skipsBefore.first ?? 0) && s.drawn > \(skipsBefore.last ?? 0)")
-      let kept = await js(c.webView, "return document.querySelector('.nb')?.dataset.e2eKept === '1' && !document.querySelector('.arcadia')") as? Bool
+      let kept = await js(c.webView, "return document.querySelector('.pixel')?.dataset.e2eKept === '1' && !document.querySelector('.arcadia:not(.look)')") as? Bool
       let n3After = (await swaps()).count
       let skipsAfter = await skips()
       check("back to the theme on screen before the one between is drawn: neither drawn, nothing pictured, the page as it was",
             skippedBoth && kept == true && n3After == n3 && c.cover.shows == covers3 && !c.cover.isUp,
             "skips \(skipsBefore) → \(skipsAfter) kept \(String(describing: kept)) swaps \(n3After - n3) covers \(c.cover.shows - covers3)")
       // On to a third theme: only the last drawn, from the one on screen, pictured once.
-      if let pixel = pkg("pixel") {
+      if let third = pkg("blocks") {
         let n4 = (await swaps()).count
         let covers4 = c.cover.shows
         _ = try? await c.webView.callAsyncJavaScript("marginApp.receive(a); marginApp.receive(b); return true",
-          arguments: ["a": jsonString(["type": "theme", "theme": arcadia]) ?? "", "b": jsonString(["type": "theme", "theme": pixel]) ?? ""], in: nil, contentWorld: .page)
-        _ = await waitJS(c.webView, "return marginApp.stats().themeSwaps.length > \(n4) && marginApp.stats().themeSwaps.at(-1).id === 'pixel'")
+          arguments: ["a": jsonString(["type": "theme", "theme": arcadia]) ?? "", "b": jsonString(["type": "theme", "theme": third]) ?? ""], in: nil, contentWorld: .page)
+        _ = await waitJS(c.webView, "return marginApp.stats().themeSwaps.length > \(n4) && marginApp.stats().themeSwaps.at(-1).id === 'blocks'")
         let gone = await until(2, { !c.cover.isUp })
         let after4 = await swaps()
         check("through a theme to another before the first is drawn: only the last drawn, from the one on screen, pictured once",
-              after4.count == n4 + 1 && after4.last?["id"] as? String == "pixel" && after4.last?["picture"] as? String == "cover" && c.cover.shows == covers4 + 1 && gone,
+              after4.count == n4 + 1 && after4.last?["id"] as? String == "blocks" && after4.last?["picture"] as? String == "cover" && c.cover.shows == covers4 + 1 && gone,
               "\(after4.suffix(2)) covers \(c.cover.shows - covers4)")
       } else {
-        check("Pixel's package beside the app's page (dist/webkit/themes/pixel)", false, themes.path)
+        check("Blocks' package beside the app's page (dist/webkit/themes/blocks)", false, themes.path)
       }
       // ---- a swipe begun while a theme is on its way (2026-12-09, Tirth: swiping fast back and forth, it slowed down and
       // stopped between spaces): the theme gives way, its runtime (the swipe's) kept, drawn once the swipe has landed ----
@@ -774,7 +774,7 @@ func hostedScenario() async {
         let coversA = c.cover.shows
         let gaveA = (try? await c.webView.callAsyncJavaScript("""
           const handler = window.webkit.messageHandlers.margin, own = handler.postMessage;
-          for (const el of document.querySelectorAll('[class]')) if (el.matches('.nb, .pixel, .arcadia')) el.dataset.e2eKept = '1';
+          for (const el of document.querySelectorAll('[class]')) if (el.matches('.arcadia')) el.dataset.e2eKept = '1';
           handler.postMessage = function (m) {
             if (m && m.op === 'cover' && m.step === 'show') document.querySelector('[m-swipe="spaces"]')?.classList.add('m-swiping');
             return own.apply(this, arguments);
@@ -789,26 +789,26 @@ func hostedScenario() async {
             return true;
           } finally { handler.postMessage = own; }
           """, arguments: ["theme": jsonString(["type": "theme", "theme": arcadia]) ?? "", "before": a0[0], "deadline": 3000 * slow], in: nil, contentWorld: .page)) as? Bool == true
-        let keptA = await js(c.webView, "return !document.querySelector('.arcadia') && !!document.querySelector('[data-e2e-kept]') && !!document.querySelector('.m-swiping')") as? Bool
+        let keptA = await js(c.webView, "return !document.querySelector('.arcadia:not(.look)') && !!document.querySelector('[data-e2e-kept]') && !!document.querySelector('.m-swiping')") as? Bool
         let pictureGoneA = await until(2, { !c.cover.isUp })
         let a1 = await counts()
         check("a swipe begun as the theme before's picture went up: the new theme not drawn, the sidebar swiped kept, the picture gone",
               gaveA && keptA == true && pictureGoneA && a1[2] == a0[2] && a1[1] == a0[1] && a1[2] >= 0,
               "gave \(gaveA) kept \(String(describing: keptA)) gone \(pictureGoneA) counts \(a0) → \(a1) covers \(c.cover.shows - coversA)")
         await landed()
-        let drawnA = await waitJS(c.webView, "return !!document.querySelector('.arcadia') && marginApp.stats().themeSwaps.length > \(a0[2])")
+        let drawnA = await waitJS(c.webView, "return !!document.querySelector('.arcadia:not(.look)') && marginApp.stats().themeSwaps.length > \(a0[2])")
         _ = await until(2, { !c.cover.isUp })
         let lastA = (await swaps()).last
         check("… then, the swipe landed, drawn as ever (pictured again, its card moved)", drawnA && lastA?["id"] as? String == "arcadia" && lastA?["picture"] as? String == "cover",
               "\(String(describing: lastA))")
-        // The swipe begins while the theme is read (its sheet made): read, then let go, its fonts with it. (Neubrutalism
+        // The swipe begins while the theme is read (its sheet made): read, then let go, its fonts with it. (Pixel
         // changed since it was drawn: as it was, it's kept read, overlay.ts `keptThemes`.)
-        var changed = neo
-        changed["css"] = (neo["css"] as? String ?? "") + "\n/* changed */\n"
+        var changed = pixel
+        changed["css"] = (pixel["css"] as? String ?? "") + "\n/* changed */\n"
         let b0 = await counts()
         let gaveB = (try? await c.webView.callAsyncJavaScript("""
           const proto = CSSStyleSheet.prototype, own = proto.replaceSync;
-          document.querySelector('.arcadia').dataset.e2eKept = '1';
+          document.querySelector('.arcadia:not(.look)').dataset.e2eKept = '1';
           proto.replaceSync = function (text) {
             if (String(text).length > 2000) document.querySelector('[m-swipe="spaces"]')?.classList.add('m-swiping');
             return own.apply(this, arguments);
@@ -826,7 +826,7 @@ func hostedScenario() async {
             }
           } finally { proto.replaceSync = own; }
           """, arguments: ["theme": jsonString(["type": "theme", "theme": changed]) ?? "", "before": b0[1], "deferredBefore": b0[0], "deadline": 3000 * slow], in: nil, contentWorld: .page)) as? Bool == true
-        let keptB = await js(c.webView, "return !document.querySelector('.nb') && document.querySelector('.arcadia')?.dataset.e2eKept === '1' && !!document.querySelector('.m-swiping')") as? Bool
+        let keptB = await js(c.webView, "return !document.querySelector('.pixel') && document.querySelector('.arcadia:not(.look)')?.dataset.e2eKept === '1' && !!document.querySelector('.m-swiping')") as? Bool
         _ = await until(2, { !c.cover.isUp })
         let b1 = await counts()
         // (Its fonts let go with a read let go; a read kept keeps them for the theme to come.)
@@ -835,7 +835,7 @@ func hostedScenario() async {
               gaveB && keptB == true && b1[2] == b0[2] && (!letGoB || b1[3] == b0[3]) && b1[3] >= 0 && !c.cover.isUp,
               "gave \(gaveB) kept \(String(describing: keptB)) counts \(b0) → \(b1) up \(c.cover.isUp)")
         await landed()
-        let drawnB = await waitJS(c.webView, "return !!document.querySelector('.nb') && !document.querySelector('.arcadia') && marginApp.stats().themeSwaps.at(-1)?.id === 'neubrutalism'")
+        let drawnB = await waitJS(c.webView, "return !!document.querySelector('.pixel') && !document.querySelector('.arcadia:not(.look)') && marginApp.stats().themeSwaps.at(-1)?.id === 'pixel'")
         _ = await until(2, { !c.cover.isUp })
         let lastB = (await swaps()).last
         check("… then, the swipe landed, drawn as ever", drawnB, "\(String(describing: lastB))")
@@ -845,7 +845,7 @@ func hostedScenario() async {
         let endedMs = (try? await c.webView.callAsyncJavaScript("""
           marginApp.receive(theme);
           const from = performance.now();
-          while (!(document.querySelector('.arcadia') && marginApp.stats().themeSwaps.length === before)) {
+          while (!(document.querySelector('.arcadia:not(.look)') && marginApp.stats().themeSwaps.length === before)) {
             if (performance.now() - from > deadline) return -1;
             await new Promise((r) => setTimeout(r, 2));
           }
@@ -874,9 +874,9 @@ func hostedScenario() async {
         check("a swipe begun while the new theme's card moved: its motion over at once, the picture gone", ms >= 0 && gone && lastC?["id"] as? String == "arcadia",
               "\(ms) ms up \(c.cover.isUp) \(String(describing: lastC))")
         motion("… over well before its circle's own end (\(ms) ms, under 300)", ms >= 0 && ms < 300, "\(ms) ms")
-        // (The theme before the next part's: Neubrutalism, as it was.)
-        await send(["type": "theme", "theme": neo])
-        _ = await waitJS(c.webView, "return !!document.querySelector('.nb') && marginApp.stats().themeSwaps.at(-1)?.id === 'neubrutalism'")
+        // (The theme before the next part's: Pixel, as it was.)
+        await send(["type": "theme", "theme": pixel])
+        _ = await waitJS(c.webView, "return !!document.querySelector('.pixel') && marginApp.stats().themeSwaps.at(-1)?.id === 'pixel'")
         _ = await until(2, { !c.cover.isUp })
       }
       // ---- a theme come while the hosted window is on its way (a switch parks the one shown, then shows the next:
@@ -935,13 +935,13 @@ func hostedScenario() async {
             marginApp.receive(JSON.stringify({ type: 'wheelPhase', phase: 'ended' }));
             marginApp.receive(JSON.stringify({ type: 'wheelPhase', phase: 'momentum' }));
             marginApp.receive(theme);
-            const held = await wait(() => marginApp.stats().themeAfterSwipe === 'neubrutalism');
+            const held = await wait(() => marginApp.stats().themeAfterSwipe === 'pixel');
             const heldSaid = said.length;
             marginApp.receive(JSON.stringify({ type: 'wheelPhase', phase: 'momentumEnd' }));
-            const drawn = await wait(() => marginApp.stats().themeSwaps.length > before && marginApp.stats().themeSwaps.at(-1).id === 'neubrutalism');
+            const drawn = await wait(() => marginApp.stats().themeSwaps.length > before && marginApp.stats().themeSwaps.at(-1).id === 'pixel');
             return { held, heldSaid, drawn, said };
           } finally { handler.postMessage = own; }
-          """, arguments: ["theme": jsonString(["type": "theme", "theme": neo]) ?? "", "before": n6, "deadline": 3000 * slow], in: nil, contentWorld: .page)) as? [String: Any]
+          """, arguments: ["theme": jsonString(["type": "theme", "theme": pixel]) ?? "", "before": n6, "deadline": 3000 * slow], in: nil, contentWorld: .page)) as? [String: Any]
         let said = (run?["said"] as? [[Any]] ?? []).map { $0.map { "\($0)" } }
         _ = await until(2, { !c.cover.isUp })
         let last = (await swaps()).last
@@ -949,7 +949,7 @@ func hostedScenario() async {
               shown != nil && run?["held"] as? Bool == true && (run?["heldSaid"] as? NSNumber)?.intValue == 0, "shown \(String(describing: shown)) \(String(describing: run))")
         check("… then drawn with the transition chosen (the circle), never a fade of its own, its card moved",
               run?["drawn"] as? Bool == true && said.first == ["show"] && said.contains { $0.first == "reveal" } && said.allSatisfy { $0.first != "reveal" || $0[1] == "circle" }
-              && last?["id"] as? String == "neubrutalism" && last?["motion"] as? String == "card", "\(said) \(String(describing: last))")
+              && last?["id"] as? String == "pixel" && last?["motion"] as? String == "card", "\(said) \(String(describing: last))")
         // A hard flick's momentum, its end not come yet: held 0.32 s from its lift at most (overlay.ts MOMENTUM_HOLD_MS),
         // then drawn anyway, with the transition chosen. Told again as it lands (no touch since): still from the lift.
         // (No upper bound on its time here: this page is off every display, a hidden page to WebKit, whose timers it runs
@@ -996,13 +996,13 @@ func hostedScenario() async {
             document.dispatchEvent(new CustomEvent('m-swipe-switch', { detail: { spaceId: 'not-shown' } }));
             marginApp.receive(theme);
             const from = performance.now();
-            while (!(marginApp.stats().themeSwaps.length > before && marginApp.stats().themeSwaps.at(-1).id === 'neubrutalism')) {
+            while (!(marginApp.stats().themeSwaps.length > before && marginApp.stats().themeSwaps.at(-1).id === 'pixel')) {
               if (performance.now() - from > deadline) return null;
               await new Promise((r) => setTimeout(r, 5));
             }
             return styles;
           } finally { handler.postMessage = own; }
-          """, arguments: ["theme": jsonString(["type": "theme", "theme": neo]) ?? "", "before": n7, "deadline": 3000 * slow], in: nil, contentWorld: .page)) as? [String]
+          """, arguments: ["theme": jsonString(["type": "theme", "theme": pixel]) ?? "", "before": n7, "deadline": 3000 * slow], in: nil, contentWorld: .page)) as? [String]
         _ = await until(2, { !c.cover.isUp })
         check("a switch no swipe made (the space shown not the one a swipe went to): the transition chosen, not the swipe's fade",
               plain != nil && !(plain ?? []).isEmpty && !(plain ?? []).contains("fade"), "\(String(describing: plain))")
@@ -1011,7 +1011,7 @@ func hostedScenario() async {
       // Still force motion in this hidden window so the theme starts the same frame wait as it would on screen.
       let wasHosted = await js(c.webView, "return marginApp.appWindow().pageHosted") as? Bool == true
       let local = await finishFrameWait(with: [["type": "marginPage", "page": "settings"], ["type": "pageHosted", "on": false]])
-      let settingsDrawn = await waitJS(c.webView, "return !!document.querySelector('.arcadia .settings-page') && !marginApp.stats().swapsPending")
+      let settingsDrawn = await waitJS(c.webView, "return !!document.querySelector('.arcadia:not(.look) .settings-page') && !marginApp.stats().swapsPending")
       check("Settings takes the page during a theme switch, releasing the wait without a hosted frame",
             local && settingsDrawn, "released \(local), drawn \(settingsDrawn)")
       // Both Spaces have Settings selected. There is no second marginPage message. After the slide,
@@ -1021,7 +1021,7 @@ func hostedScenario() async {
         const pane = document.querySelector('.settings-pane[data-category="browsing"]');
         const state = JSON.parse(snapshot);
         const spaceId = marginApp.shownSpace() === 'home' ? 'work' : 'home';
-        state.spaces.find(s => s.id === spaceId).theme = 'neubrutalism';
+        state.spaces.find(s => s.id === spaceId).theme = 'pixel';
         (state.openTabs ?? state).activeSpaceByWindow = { [marginApp.windowId()]: spaceId };
         document.dispatchEvent(new CustomEvent('m-swipe-switch', { detail: { spaceId } }));
         marginApp.receive(JSON.stringify({ type: 'wheelPhase', phase: 'momentum' }));
@@ -1030,12 +1030,12 @@ func hostedScenario() async {
         marginApp.receive(theme);
         await Promise.resolve();
         return held && marginApp.stats().themeAfterSwipe === '';
-        """, arguments: ["snapshot": source.stateText(), "theme": jsonString(["type": "theme", "theme": neo]) ?? ""],
+        """, arguments: ["snapshot": source.stateText(), "theme": jsonString(["type": "theme", "theme": pixel]) ?? ""],
         in: nil, contentWorld: .page)) as? Bool == true
       await send(["type": "wheelPhase", "phase": "momentumEnd"])
       let resumed = await waitJS(c.webView, """
         const panes = document.querySelectorAll('.settings-pane');
-        return !marginApp.stats().swapsPending && panes.length === 1 && panes[0].matches('.nb [data-category="browsing"]') && !panes[0].closest('[inert]');
+        return !marginApp.stats().swapsPending && panes.length === 1 && panes[0].matches('.pixel [data-category="browsing"]') && !panes[0].closest('[inert]');
         """)
       check("Settings stays visible across Spaces and resumes the same category as soon as the next theme draws",
             keptSettings && resumed, "kept \(keptSettings), resumed \(resumed)")
@@ -1059,7 +1059,7 @@ func hostedScenario() async {
       await send(["type": "marginPage", "page": "settings"])
       await send(["type": "pageHosted", "on": false])
       let earlyForm = await waitJS(c.webView, """
-        const form = document.querySelector('m-launcher > div')?.shadowRoot?.querySelector('.lg .settings-page');
+        const form = document.querySelector('m-launcher > div')?.shadowRoot?.querySelector('.liquid-glass .settings-page');
         return !!form?.getBoundingClientRect().width && marginApp.stats().themeAfterSwipe === 'liquid-glass';
         """)
       let toolbarLook = """
@@ -1072,7 +1072,7 @@ func hostedScenario() async {
         """
       let earlyBar = await js(c.webView, toolbarLook) as? String
       _ = await js(c.webView, "document.querySelector('m-launcher').parentElement.classList.remove('m-settling'); return true")
-      let drawnForm = await waitJS(c.webView, "return !!document.querySelector('.lg .settings-page') && !marginApp.stats().swapsPending")
+      let drawnForm = await waitJS(c.webView, "return !!document.querySelector('.liquid-glass .settings-page') && !marginApp.stats().swapsPending")
       let finalBar = await js(c.webView, toolbarLook) as? String
       check("the Settings toolbar already has its final controls and dimensions while the sidebar settles",
             earlyBar != nil && earlyBar == finalBar, "during \(earlyBar ?? "missing"), after \(finalBar ?? "missing")")
@@ -1088,7 +1088,7 @@ func hostedScenario() async {
       if !wasHosted { await send(["type": "pageHosted", "on": false]) }
       _ = await js(c.webView, "marginApp.setMotion(true); return true")
     } else {
-      check("Arcadia's and Neubrutalism's packages beside the app's page (dist/webkit/themes)", false, themes.path)
+      check("Arcadia's and Pixel's packages beside the app's page (dist/webkit/themes)", false, themes.path)
     }
   } else {
     check("Liquid Glass's package beside the app's page (dist/webkit/themes/liquid-glass)", false, glassDir.path)

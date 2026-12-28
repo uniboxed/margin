@@ -2,15 +2,16 @@
 // Claude (Claude Code: ~/.claude/skills/margin-theme), assembled from the one copy of each part in the repo:
 //   SKILL.md                    skills/margin-theme/SKILL.md
 //   reference/README.md         the theme guide, app/shared/ui/themes/README.md
-//   template/                   Neubrutalism (it uses every binding, behaviour and part) under the id `my-theme`
+//   template/                   skills/margin-theme/template: a whole theme with a layout of its own, using every binding, behaviour and part
 //   scripts/check-theme.mjs     scripts/check-theme.ts bundled for Node alone: Margin's own import check
 // Written to dist/skills/margin-theme by default (dist/ isn't committed).
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync, realpathSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+/** The template's own id (its theme.json's). */
 export const TEMPLATE_ID = 'my-theme';
 
 /** The skill's folder at `out` (made afresh). */
@@ -20,12 +21,7 @@ export function buildSkill(out: string) {
   mkdirSync(join(out, 'scripts'), { recursive: true });
   cpSync(join(ROOT, 'skills/margin-theme/SKILL.md'), join(out, 'SKILL.md'));
   cpSync(join(ROOT, 'app/shared/ui/themes/README.md'), join(out, 'reference/README.md'));
-  // The template: Neubrutalism's folder, its theme.json made a person's own (an id, a name, a first version).
-  const template = join(out, 'template');
-  cpSync(join(ROOT, 'app/shared/ui/themes/neubrutalism'), template, { recursive: true });
-  const manifest = JSON.parse(readFileSync(join(template, 'theme.json'), 'utf8'));
-  Object.assign(manifest, { id: TEMPLATE_ID, name: 'My Theme', author: 'Your Name', version: '0.1.0' });
-  writeFileSync(join(template, 'theme.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+  cpSync(join(ROOT, 'skills/margin-theme/template'), join(out, 'template'), { recursive: true });
   // The checker: the app's own code, one file, Node's built-ins only.
   buildSync({
     entryPoints: [join(ROOT, 'scripts/check-theme.ts')],

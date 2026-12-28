@@ -17,14 +17,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, ARCADIA, NEO, PIXEL, GLASS, MATERIAL, themesInScope } from './package.ts';
+import { harnessScript, themeForPage, ARCADIA, EXAMPLE, themesInScope } from './package.ts';
 import { decodePng, cardPoints, px, W, H, APPS, ICONS, loaderFaded } from './page-card.ts';
 import type { Harness } from './harness.ts';
 
 declare const T: Harness;
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
-const THEMES = themesInScope([['arcadia', ARCADIA], ['neubrutalism', NEO], ['pixel', PIXEL], ['liquid-glass', GLASS], ['material', MATERIAL]] as const);
+const THEMES = themesInScope([['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const);
 const script = harnessScript();
 
 // A built-in theme without its own loader: its `page-loader` part and its `<m-page-loader>` taken out (Margin's default then).
@@ -247,13 +247,13 @@ for (const [engineName, engine] of ENGINES) {
         await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
         await page.addScriptTag({ content: script });
         const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
-        const pkg = themeForPage(NEO);
-        // (Neubrutalism's own part, with words of the theme's own written into it.)
+        const pkg = themeForPage(EXAMPLE);
+        // (The example's own part, with words of the theme's own written into it.)
         const own = '<template m-part="page-loader"><div class="own-card"><span class="own-dot"></span><b class="own-words">{{pageLoader.label}}</b><i>Not the theme\'s to say</i></div></template>';
         const html = pkg.html.replace(/<template m-part="page-loader">[\s\S]*?<\/template>/, own);
         assert.ok(html.includes(own) && html.split('<m-page-loader').length === 2, 'one slot, the part swapped');
         pkg.html = html;
-        const loaded = await ev(([p]) => T.loadBuiltin(p, 'neubrutalism', []), [pkg] as const);
+        const loaded = await ev(([p]) => T.loadBuiltin(p, 'my-theme', []), [pkg] as const);
         assert.equal(loaded.ok, true);
         await ev(() => T.mountRuntime({ width: 1440, height: 900, container: 'document', platform: { browser: 'safari', os: 'mac' }, hosted: true }));
         const shown = await ev(() => T.rtPageState('shown'));

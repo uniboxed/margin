@@ -39,6 +39,8 @@ import { storeKey, storeWords } from '../ui/settings-form.ts';
 import { briefKey, previewReply, calendarReply, briefActivity } from '../ui/brief-settings.ts';
 import { chromeRects, cornerFill, createAppHost, hitRects, sidebarFixed } from '../ui/host-app.ts';
 import type { Geometry } from '../ui/host.ts';
+import { DEFAULT_BROWSER } from '../ui/platform.ts';
+import { plateColor } from '../ui/plate-color.ts';
 import { createAppNotices, createGestureFeedback } from '../ui/app-feedback.ts';
 import { describeSwitchRun, pickNavTab } from '../../../extension/shared/switching.ts';
 import { cycleSpace, cycleTab } from '../../../extension/shared/view.ts';
@@ -375,7 +377,10 @@ function geometryOf(of: typeof runtime): Geometry | null {
   // takes a layout as the window's only with the window's mode in it: MarginWindowController.)
   // (Margin's own window: the colour around the page's rounded corners too, the ground the app puts under the page area.)
   // (A space's background: Margin's ground under the theme, its colour there: runtime.backgroundAt.)
-  const fills = host.appWindow ? cornerFill(of!.view.pageEl, { ground: of!.backgroundAt })?.fills ?? null : null;
+  // (The next space's drawing sliding in, `nextSpaces`: at its own place, wherever it is now.)
+  const at = of === runtime ? null : (of!.view.rootElement()?.getRootNode() as ShadowRoot | undefined)?.host?.getBoundingClientRect();
+  const ground = at ? (x: number, y: number) => of!.backgroundAt(x - at.left, y - at.top) : of!.backgroundAt;
+  const fills = host.appWindow ? cornerFill(of!.view.pageEl, { ground })?.fills ?? null : null;
   // (And the colour its loader draws in the page area: the ground there while an item opens, ui/host.ts Geometry `under`.)
   const under = host.appWindow ? of!.pageLoaderColor() ?? null : null;
   // (Said as none when the theme draws nothing there: a report that leaves them out keeps the last ones, host-app.ts.)
@@ -675,6 +680,12 @@ function letGoTheme(loaded: any) {
 }
 /** The class rules the page's own marks stand in for, once a sheet (ui/control-rules.ts). */
 const preparedSheets = new WeakSet<CSSStyleSheet>();
+/** A theme's sheet prepared, and again each time it's written anew (an option changed in the theme store): its rules are
+ *  the theme's own then, and nothing would light up under the pointer. */
+function prepareTheme(loaded: LoadedTheme) {
+  loaded.rewritten = (sheet) => { preparedSheets.delete(sheet); prepareSheets([sheet], !!host?.appWindow); };
+  prepareSheets([loaded.sheet], !!host?.appWindow);
+}
 function prepareSheets(sheets: Iterable<CSSStyleSheet>, hints: boolean) {
   if (!host || !(host.windowHover || hints)) return;
   for (const sheet of sheets) {
@@ -706,7 +717,7 @@ async function readAhead(id: string) {
   const settings = ownSettings(pkg);
   const loaded = await materials.readAside(wants, () => loadTheme({ manifest: pkg.manifest, html: pkg.html, css: pkg.css, files: filesOf(pkg) }, { document, settings, schemes: bothSchemes(pkg) }));
   if (!loaded.ok || keptThemes.has(id)) { if (loaded.ok) loaded.unload(); return; }
-  prepareSheets([loaded.sheet], true);
+  prepareTheme(loaded);
   keepTheme(pkg, loaded);
   keptAsked.delete(id);
   runtime?.prepareAhead();
@@ -723,11 +734,15 @@ function makeNextSpaces() {
   nextSpaces = createNextSpaces({
     doc: document, host: host as unknown as StillHost, make: createRuntime, on: slidesThemes, themeFor,
     live: () => ({ theme: drawn && !drawn.fallback ? String(drawn.pkg?.id ?? '') : null, space: shownSpace(), ui: runtime?.ui ?? {} }),
-    openings: (of) => {
-      const g = (of ?? runtime)?.measure();
-      return g?.panes?.map(({ rect: [left, top, width, height] }) => ({ left, top, width, height, radii: [0, 0, 0, 0] })) ?? (g ? [holeOf(g)] : []);
-    },
+    openings: (g) => g.panes?.map(({ rect: [left, top, width, height] }) => ({ left, top, width, height, radii: [0, 0, 0, 0] })) ?? [holeOf(g)],
     measure: (of) => geometryOf(of ?? runtime),
+    tintOf: (row) => {
+      const state = host?.getState();
+      const tab: any = row == null ? null : state?.tabs?.[row as number] ?? Object.values(state?.tabs ?? {}).find((t: any) => t?.mid === row);
+      const space = state?.spaces?.find((s) => s.id === state.tabSpace?.[tab?.id]);
+      const dark = host?.systemDark ?? matchMedia('(prefers-color-scheme: dark)').matches;
+      return plateColor(tab, { tints: host?.toolbarTints, dark, engine: host?.platform.browsers?.find((b) => b.id === (tab?.browser || space?.browser || DEFAULT_BROWSER))?.engine });
+    },
     remeasure: () => { lastLayout = ''; measureNow(); },
     conceal: (on) => { document.body.style.opacity = on ? '0' : ''; runtime?.concealGround(on); },
     log: (text) => log('note', text),
@@ -837,6 +852,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   // (Margin.app's holes as last said: the new runtime's background cut there too.)
   if (groundHoles) runtime.groundHoles(groundHoles, groundFilled);
   sayTopGround();
+  if (theme) prepareTheme(theme);
   prepareSheets(runtime.view.sheets ?? [], !!runtime.view.options.controlHints);
   if (host.windowHover) hoverChain = markHover(hoverChain, null);
   const root = runtime.view.rootElement();
@@ -863,8 +879,8 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   return true;
 }
 
-// Another theme from the app while one is drawn (2026-11-20, Tirth: a theme per space; Settings' Theme, a space's menu
-// or editor): drawn once a space swipe has landed (the space is asked for at the lift, its settle still sliding in the
+// Another theme from the app while one is drawn (2026-11-20, Tirth: a theme per space; chosen in the theme store):
+// drawn once a space swipe has landed (the space is asked for at the lift, its settle still sliding in the
 // theme it started in), then with its motion (Tirth, 2026-12-08; before, 2026-11-20: none), ui/space-switch-motion.ts:
 // - hosting one window or none (`movingSwap`): the page card goes from the old theme's place, size, corners, border and
 //   shadow to the new one's, the hosted window following it each frame (the sidebar drag's live follow), a page of
@@ -873,7 +889,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
 // - else (a split's or a card's several windows; the card not readable): the circle alone (`heldSwap`), the new theme
 //   drawn whole in it.
 // Without the motion (reduced motion, the page not on screen, no view transitions; `marginApp.setMotion(false)`) and
-// with the circle alone: a page area bigger than the one before (Arcadia's 1264×933 after Neubrutalism's 1190×911), the
+// with the circle alone: a page area bigger than the one before (Arcadia's 1264×933 after 1190×911), the
 // theme before stays on screen (its picture: the app's cover, `appCover`, or else the document's view transition,
 // overlay.html) until the hosted window has taken the new
 // page area (the app's `hostedFrame`), at most HOSTED_WAIT_MS; then the new theme, the hosted window under it already its
@@ -1060,7 +1076,7 @@ function hostedCover(): Box | null {
 }
 // The outgoing window may disappear after a theme has started waiting for a frame. Once Settings owns
 // the page, there is no replacement frame. While leaving Settings, pageHosted takes precedence as usual.
-const localSettings = () => !!host?.appWindow && host.settingsAsked;
+const localSettings = () => !!host?.appWindow && (host.settingsAsked || host.themesAsked);
 /** Wait for a hosted window (covering the new slot when given), or the local page taking its place. */
 function waitForHostedFrame(pkg: unknown, slot?: Box): Promise<boolean> {
   return new Promise((resolve) => {
@@ -1183,11 +1199,17 @@ async function swapLanded(pkg: any): Promise<unknown> {
  *  moves, nothing waited for: its windows were placed at its page area as the space was asked for. */
 async function swapUnder(pkg: any) {
   if (swipeBegunSince()) return DEFERRED;
+  const asked = performance.now();
+  // (Its window seen in it first: making the page's own drawing holds the page up a while.)
+  await nextSpaces?.settled('seen');
+  if (swipeBegunSince()) return DEFERRED;
+  if (pkg !== pendingTheme) return skipped(pkg, 'superseded');
   const from = performance.now();
   const result = await mount(pkg, SWAP_MOUNT);
   if (result === DEFERRED) return DEFERRED;
-  recordSwap({ id: String(pkg?.id ?? ''), ms: Math.round(performance.now() - from), waitedMs: 0, covered: true, motion: 'slide', picture: 'none' }, null);
+  recordSwap({ id: String(pkg?.id ?? ''), ms: Math.round(performance.now() - from), waitedMs: Math.round(from - asked), covered: true, motion: 'slide', picture: 'none' }, null);
   await nextFrame();
+  await nextSpaces?.settled();
   nextSpaces?.release();
   return result;
 }
@@ -1478,7 +1500,7 @@ function openPaletteTimed(options: { newTab: boolean, query?: string, selectAll?
 let drawn: { pkg: any, fallback: boolean } | null = null;
 const SAVE_WAIT_MS = 10_000;
 /** Use Theme pressed, the app's word not in yet: the theme's id, and what to put back. */
-let saving: { id: string, before: { pkg: any, fallback: boolean } | null, timer: any } | null = null;
+let saving: { id: string, space: string | null, before: { pkg: any, fallback: boolean } | null, timer: any } | null = null;
 /** The theme from before, drawn again (Arcadia again, as the fallback, if it was standing in). */
 function putBack(before: { pkg: any, fallback: boolean } | null) {
   if (!before) return mounting;
@@ -1489,7 +1511,7 @@ const preview = {
    before: null as any,
   /** Load Unpacked's preview: its Use Theme links the folder. */
   linking: false,
-  /** A theme store theme's preview (Settings' Themes, Try or Update): its Use Theme installs it. */
+  /** A theme store theme's preview (its page's Try It or Update): its Use Theme installs it. */
   store: false,
   bar: createPreviewBar({
     onUse: () => usePreview(),
@@ -1565,9 +1587,15 @@ function usePreview() {
   }
   const id = String(stored.id);
   if (saving) clearTimeout(saving.timer);
-  saving = { id, before, timer: setTimeout(() => saveUnanswered(id), SAVE_WAIT_MS) };
-  host?.perform('theme.save', { value: stored, ...(linking ? { linked: true } : fromStore ? { store: true } : {}) });
-  importStatus(fromStore ? 'Installing…' : 'Saving…');
+  // (Margin's own window: used in the space the theme store is for, and in it alone. Another than the one shown: what was
+  // drawn here comes back at once.)
+  const space = host?.appWindow ? runtime?.themeStoreSpace() ?? null : null;
+  const here = !space || space === runtime?.vm?.space?.id;
+  saving = here ? { id, space, before, timer: setTimeout(() => saveUnanswered(id), SAVE_WAIT_MS) } : null;
+  host?.perform('theme.save', { value: stored, ...(space ? { space } : {}), ...(linking ? { linked: true } : fromStore ? { store: true } : {}) });
+  if (here) return importStatus(fromStore ? 'Installing…' : 'Saving…');
+  const name = (host?.getState() as any)?.spaces?.find((s: any) => s.id === space)?.name || 'Its space';
+  void putBack(before).then(() => importStatus(`Added. ${name} uses it now.`));
 }
 /** A linked folder read again after a save in it (`link`: the theme's id): checked as every load; stored again and drawn
  *  only when it passes and still names that id; else why, and the last good one stays drawn. Ignored while a preview
@@ -1597,11 +1625,11 @@ async function linkedChanged(msg: any) {
 /** No package for the theme came in time: the theme from before back, and why. */
 function saveUnanswered(id: string) {
   if (saving?.id !== id) return;
-  const { before } = saving;
+  const { before, space } = saving;
   saving = null;
   const kept = (host?.userThemes ?? []).some((e) => e?.id === id);
   log('note', `import: no package for the saved theme within ${SAVE_WAIT_MS / 1000} s (${kept ? 'kept' : 'not kept'}): the theme from before back`);
-  void putBack(before).then(() => importStatus(kept ? 'Margin kept the theme, but this profile didn’t switch to it. Choose it under Theme.' : 'Margin couldn’t keep that theme: Margin.app didn’t answer.', true));
+  void putBack(before).then(() => importStatus(kept ? space ? 'Margin kept the theme, but this space didn’t switch to it. Choose it here.' : 'Margin kept the theme, but this profile didn’t switch to it. Choose it under Theme.' : 'Margin couldn’t keep that theme: Margin.app didn’t answer.', true));
 }
 async function endPreview(text: string | null) {
   const before = preview.before;
@@ -1688,9 +1716,10 @@ function onMessage(msg: any) {
       // The app's package after Use Theme: the save went through (another theme: drawn, as any).
       if (saving) {
         const ok = msg.theme?.id === saving.id;
+        const space = saving.space;
         clearTimeout(saving.timer);
         saving = null;
-        if (ok) importStatus(statusOf === 'themeLink' ? 'Loaded. Margin follows its folder: each save is drawn once it passes Margin’s checks.' : 'Saved. This profile uses it now; choose it in other profiles’ Settings.');
+        if (ok) importStatus(space && statusOf !== 'themeLink' ? 'Added. This space uses it now.' : statusOf === 'themeLink' ? 'Loaded. Margin follows its folder: each save is drawn once it passes Margin’s checks.' : 'Saved. This profile uses it now; choose it in other profiles’ Settings.');
       }
       pendingTheme = msg.theme;
       wakeHostedWaiters();
@@ -2027,9 +2056,11 @@ document.addEventListener('focusout', (e) => {
   importStatus: () => runtime?.ui.settingsStatus?.themeImport ?? null,
   // …and Load Unpacked's line (a linked folder's saves report there too).
   linkStatus: () => runtime?.ui.settingsStatus?.themeLink ?? null,
-  // The theme store as Settings' Themes has it (its state, each row's id and state) and a line of it (the app's tests).
+  // The theme store as its page has it (its state, each row's id and state) and a line of it (the app's tests).
   storeState: () => { const s = (host as any)?.themeStore; return s && typeof s === 'object' ? { state: s.state ?? null, rows: (s.rows ?? []).map((r: any) => ({ id: r.id, state: r.state, version: r.version })) } : null; },
   storeStatus: (key: string) => runtime?.ui.settingsStatus?.[key] ?? null,
+  // …and its page's own parts, closed to the document: what a theme from outside was drawn as (the app's tests).
+  storeParts: () => runtime?.themeStoreParts() ?? null,
   // Use Theme pressed and the app's word not in yet (the app's tests read it).
   saving: () => (saving ? saving.id : null),
 };

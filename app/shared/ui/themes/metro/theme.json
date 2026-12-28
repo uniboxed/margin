@@ -4,7 +4,8 @@
   "name": "Metro",
   "version": "0.1.0",
   "author": "Margin",
-  "description": "Windows Phone's look: big light words in lower case, flat bright tiles, round outlined buttons.",
+  "tagline": "All type and bright tiles",
+  "description": "Windows Phone’s look: big light words in lower case, flat bright tiles and round outlined buttons.",
   "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-Selawik.txt. Icons: Apache License 2.0, see icons/LICENSE-MaterialSymbols.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "fonts": [

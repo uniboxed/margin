@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, ARCADIA, MATERIAL, NEO, PIXEL } from './package.ts';
+import { harnessScript, themeForPage, ARCADIA, EXAMPLE } from './package.ts';
 import type { Harness } from './harness.ts';
 
 declare const T: Harness;
@@ -18,7 +18,7 @@ const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as c
 const W = 1280, H = 800;
 const script = harnessScript();
 const ID = 'c'.repeat(64), ID2 = 'd'.repeat(64);
-const THEMED = [['material', MATERIAL, ['Google Sans Flex']], ['neubrutalism', NEO, []], ['pixel', PIXEL, []]] as const;
+const THEMED = [['my-theme', EXAMPLE, []]] as const;
 
 for (const [engineName, engine] of ENGINES) {
   test(`a space's picture in Edit Theme Color in ${engineName}`, { skip: absent(engine) }, async (t) => {

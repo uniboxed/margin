@@ -982,7 +982,7 @@ fn an_app_open_outside_margin_has_its_card_with_open_in_margin() {
 #[test]
 fn while_an_item_opens_the_ground_under_the_page_area_is_its_loaders_colour() {
     // (2026-12-09: a swipe landed on a space whose tab was still opening, the page area black a frame or two (the
-    // frame's colour, Neubrutalism's ink) before the page drew its loader; the loader's own colour now.)
+    // frame's colour, a theme's ink) before the page drew its loader; the loader's own colour now.)
     let frame = Some(Rgba { r: 240.0 / 255.0, g: 236.0 / 255.0, b: 228.0 / 255.0, a: 1.0 });
     let sheet = Some(Rgba { r: 250.0 / 255.0, g: 246.0 / 255.0, b: 238.0 / 255.0, a: 1.0 });
     let with_under = |under: &str| {

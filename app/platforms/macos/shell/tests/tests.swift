@@ -476,6 +476,10 @@ final class FakeRegistrar: HotKeyRegistrar {
               prompt.level == .modalPanel && prompt.level.rawValue > FrontMechanism.raised.rawValue && prompt.level.rawValue > NSWindow.Level.normal.rawValue
               && prompt.collectionBehavior.contains(.fullScreenAuxiliary) && prompt.collectionBehavior.contains(.moveToActiveSpace) && prompt.collectionBehavior.contains(.ignoresCycle)
               && !prompt.collectionBehavior.contains(.fullScreenPrimary) && prompt.styleMask.contains(.nonactivatingPanel) && prompt.canBecomeKey && !prompt.canBecomeMain)
+        let files = NSOpenPanel()
+        files.overMargin()
+        check("file panel: above Margin's own window in front of a hosted one, on the Space shown (behind it, it opened unseen)",
+              files.level.rawValue > FrontMechanism.raised.rawValue && files.collectionBehavior.isSuperset(of: [.fullScreenAuxiliary, .moveToActiveSpace]), "\(files.level.rawValue)")
         // (Margin's full-screen window: the display, top left 0,33.)
         let over = QuitPrompt.frame(over: CGRect(x: 0, y: 33, width: 1512, height: 949), size: CGSize(width: 460, height: 236))
         check("quit prompt: centred on Margin's window, a little above the middle", over == CGRect(x: 526, y: 350, width: 460, height: 236), "\(over)")

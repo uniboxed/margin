@@ -21,9 +21,8 @@ The video (files/reel/clip.webm, 333 KB)
 Fonts
   System fonts (-apple-system, system-ui, ui-serif, ui-monospace,
   ui-rounded) everywhere but the portfolio.
-  noir.test uses Archivo Black and Space Grotesk, SIL Open Font License 1.1,
-  served straight from app/shared/ui/themes/neubrutalism/fonts/ (their
-  SOURCES.txt and OFL files are there). Not copied.
+  noir.test uses Archivo Black and Archivo, SIL Open Font License 1.1,
+  in fonts/ (their SOURCES.txt and OFL files with them).
 
 Licence
   Everything here was made for this repository and is under its licence.

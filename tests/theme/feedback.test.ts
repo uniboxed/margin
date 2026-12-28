@@ -1,5 +1,5 @@
 // What Margin.app's overlay draws about the window's pages (Margin 2 Phase 2
-// step 7), in Arcadia, Neubrutalism and Pixel, in real engines (Playwright's WebKit
+// step 7), in Arcadia and the theme kit's example, in real engines (Playwright's WebKit
 // and Chromium, headless, every network request refused): a tab loading (its
 // row, and the tab in front's indicator, shown with the sidebar hidden too:
 // no hover needed), the trackpad gestures' badges over the page (never
@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, NEO, PIXEL, GLASS, MATERIAL } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness } from './harness.ts';
 import { scaled } from '../support/wait.ts';
@@ -20,8 +20,7 @@ declare const T: Harness;
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const THEMES = [
   ['arcadia', ARCADIA, { root: '.arcadia', indicator: '.loader', loadingRoot: true }],
-  ['neubrutalism', NEO, { root: '.nb', indicator: '.load-bar.on', loadingRoot: false }],
-  ['pixel', PIXEL, { root: '.pixel', indicator: '.load-bar.on', loadingRoot: false }],
+  ['my-theme', EXAMPLE, { root: '.my-theme', indicator: '.load-bar.on', loadingRoot: false }],
 ] as const;
 const script = harnessScript();
 
@@ -122,7 +121,7 @@ for (const [name, engine] of ENGINES) {
 // A short notice reads as a sentence, not a word per line: at least 160 px wide and on one or two lines, in every
 // built-in theme (ported from tests/e2e/themes.test.ts, "a short notice is drawn on a line or two, not a word per
 // line", with the words that test's notice had).
-const ALL_THEMES = [['arcadia', ARCADIA], ['neubrutalism', NEO], ['pixel', PIXEL], ['liquid-glass', GLASS], ['material', MATERIAL]] as const;
+const ALL_THEMES = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
 for (const [name, engine] of ENGINES) {
   test(`a short notice is drawn on a line or two, at least 160 px wide, in every theme, in ${name}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });

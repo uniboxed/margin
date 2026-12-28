@@ -44,12 +44,13 @@ test('Settings covers today\'s form: theme, search engine, archive, sleep, never
   assert.ok(f.blockGestures.isToggle && f.theme.isChoice && f.neverSleepSites.isList && f.nextTab.isShortcut && f.shortcuts.isGroup);
   // Safari closes a sleeping tab (each opens as it's clicked): nothing to wake.
   assert.ok(!('wakeAll' in f));
-  // A space shown (2026-11-20, a theme per space): its theme, said as this space's; without one, the profile's.
-  const spaced = byId(settingsFields({ theme: 'arcadia' }, SAFARI, { spaceTheme: 'pixel' }));
-  assert.deepEqual([spaced.theme.value, spaced.theme.label, spaced.theme.options.filter((o) => o.selected).map((o) => o.id)], ['pixel', 'Theme of this space', ['pixel']]);
-  assert.match(spaced.theme.help, /Each space has its own theme/);
-  assert.deepEqual([f.theme.label, f.theme.help], ['Theme', ''], 'no space: the profile\'s, as before');
-  assert.equal(byId(settingsFields({ theme: 'arcadia' }, SAFARI, { spaceTheme: 'gone' })).theme.value, 'arcadia', 'one not there: Arcadia');
+  // A space shown (each has a theme of its own): the theme store's button, saying which it has; no list, and no imports
+  // here (the store's). Without one, the profile's list, as before.
+  const spaced = byId(settingsFields({ theme: 'arcadia' }, { ...SAFARI, importThemes: true }, { spaceTheme: 'pixel' }));
+  assert.deepEqual([spaced.themeStore.isButton, spaced.themeStore.label, spaced.themeStore.status], [true, 'Change Theme…', 'This space uses Pixel.']);
+  assert.ok(!('theme' in spaced) && !('themeImport' in spaced));
+  assert.deepEqual([f.theme.label, f.theme.help, 'themeStore' in f], ['Theme', '', false], 'no space: the profile\'s, as before');
+  assert.equal(byId(settingsFields({ theme: 'arcadia' }, SAFARI, { spaceTheme: 'gone' })).themeStore.status, 'This space uses Arcadia.', 'one not there: Arcadia');
   const discards = byId(settingsFields({}, DISCARDS));
   assert.ok(discards.wakeAll?.isButton, 'Wake all where they\'re discarded');
   // Gone from the form: keep-ready, the warm-up, the switch log.
@@ -77,7 +78,7 @@ test('Settings: what a field saves is checked against the field, never taken fro
   for (const bad of ['-1', '', 'x', 'Infinity']) assert.equal(saveField(f.archiveAfterHours, bad, {}), null, bad);
   assert.deepEqual((saveField(f.blockGestures, false, {}) as Saved).payload.patch, { blockGestures: false });
   assert.equal(saveField(f.blockGestures, 'false', {}), null, 'a toggle takes a boolean');
-  assert.deepEqual((saveField(f.theme, 'neubrutalism', {}) as Saved).payload.patch, { theme: 'neubrutalism' });
+  assert.deepEqual((saveField(f.theme, 'pixel', {}) as Saved).payload.patch, { theme: 'pixel' });
   assert.equal(saveField(f.theme, 'evil', {}), null, 'only a listed theme');
   assert.equal(saveField(f.theme, 'arcadia', {}), null, 'the one already chosen: nothing');
   assert.deepEqual((saveField(f.neverSleepSites, 'https://Mail.Example.com/x\nnews.test, bad host!', {}) as Saved).payload.patch, { neverSleepSites: ['mail.example.com', 'news.test', 'bad'] });
@@ -142,7 +143,7 @@ test('Settings in the view model: on Margin\'s own pages, while open; its button
 
 test('the Settings page\'s categories (Tirth, 2026-11-20): Appearance, Tabs, Browsing, Keyboard; every field in one, in the form\'s order', () => {
   assert.deepEqual(SETTINGS_CATEGORIES.map((c) => c.id), [...SETTINGS_CATEGORY_IDS], 'the action\'s ids (ui/actions.ts) are the categories\'');
-  assert.deepEqual(SETTINGS_CATEGORIES.map((c) => c.label), ['Appearance', 'Themes', 'Tabs', 'Browsing', 'Apps', 'Browser', 'Smart Intelligence', 'Keyboard'], 'Themes (the theme store), Apps, Browser and Smart Intelligence only where Margin.app offers them: the view model leaves them out elsewhere');
+  assert.deepEqual(SETTINGS_CATEGORIES.map((c) => c.label), ['Appearance', 'Tabs', 'Browsing', 'Apps', 'Browser', 'Smart Intelligence', 'Keyboard'], 'Apps, Browser and Smart Intelligence only where Margin.app offers them: the view model leaves them out elsewhere');
   const theme = { id: 'arcadia', name: 'Arcadia', settings: { sidebarWidth: { type: 'number', label: 'Sidebar width', default: 260, min: 160, max: 500 } } };
   const all = settingsFields({ theme: 'arcadia' }, { ...DISCARDS, importThemes: true, userThemes: [{ id: 'mine', name: 'Mine', version: '1.0.0' }] }, { theme });
   const ids = (category: Parameters<typeof fieldsIn>[1]) => fieldsIn(all, category).map((f) => f.id);

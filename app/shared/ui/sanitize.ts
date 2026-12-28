@@ -114,7 +114,19 @@ export function isDataUrl(value: unknown, { fonts = false } = {}) {
 // (Each icon checked once, not each time a row is built or drawn: its whole base64 read by a pattern, every row's at
 // each tab switch, 2026-12-08. The answers past 2 M characters of icons dropped: shared/per-text.ts.)
 const iconChecked = perText((value: string) => /^data:image\//.test(value) && /;base64,/.test(value) && isDataUrl(value), { kept: 2000, chars: 2_000_000 });
-export const checkIconUrl = (value: unknown): value is string => typeof value === 'string' && iconChecked(value);
+export const checkIconUrl = (value: unknown): value is string => typeof value === 'string' && iconChecked(value) && !(undrawable.size && undrawable.has(value));
+
+// An icon of the right form that couldn't be drawn all the same (a site's damaged file, a kind this engine can't read):
+// no icon from then on, so its row has its letter, as a site's with none, and not an empty box. Told by the page as its
+// image fails (ui/runtime.ts). Past this many, or one this long (a picture, not an icon), it's left as it is.
+const undrawable = new Set<string>();
+const UNDRAWABLE_KEPT = 300, ICON_CHARS = 64_000;
+/** True: not known before, so what shows it is to be drawn again. */
+export function iconFailed(value: unknown): boolean {
+  if (!checkIconUrl(value) || value.length > ICON_CHARS || undrawable.size >= UNDRAWABLE_KEPT) return false;
+  undrawable.add(value);
+  return true;
+}
 
 // The opening item's icon (`pageLoader.icon`: Margin.app's loader, the installed app's icon) binds where an icon
 // does, and only in the loader: an <img>'s `m-icon` (checked as a row's icon, checkIconUrl), or tested (`m-if`,

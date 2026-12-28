@@ -12,6 +12,7 @@
 // Space asks for the space with its name, icon, colour and profile (the host's createSpace: shown in the window as it's
 // made); Choose a Theme does the same, then opens Edit Theme Color for it once it's there. Enter in its name creates,
 // Escape cancels.
+import { newSpaceTheme } from '../space-theme.ts';
 import type { Rt } from '../runtime.ts';
 import { SPACE_COLORS } from './menu-items.ts';
 import { LIBRARY_SECTIONS } from '../view-model.ts';
@@ -63,6 +64,8 @@ export function installEnds(rt: Rt) {
     const emoji = String(view.input('new-space-emoji')?.value ?? ns.emoji ?? '').trim().slice(0, 8);
     const payload: Record<string, unknown> = { windowId: rt.windowId() ?? undefined, name, color: ns.color };
     if (emoji) payload.emoji = emoji;
+    const wears = newSpaceTheme(rt.state?.settings, rt.host.platform?.features);
+    if (wears) payload.theme = wears;
     if (v.hasProfiles && v.profileId) payload.profile = v.profileId;
     rt.setUi({ newSpace: null });
     void Promise.resolve(rt.send('createSpace', payload)).then((res: any) => {

@@ -220,20 +220,10 @@ test('menus: a space\'s, the "+" menu, and nothing for what isn\'t there', () =>
   assert.equal(labels(menuItems({ kind: 'space', id: 'work' }, { state: bare, space })).includes('Remove Icon'), false, 'none to remove');
   const one = { ...state, spaces: state.spaces.slice(0, 1) };
   assert.deepEqual(labels(menuItems({ kind: 'space', id: 'home' }, { state: one, space })), ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', '—', 'New Space'], 'the last space can\'t be deleted');
-  // Its theme (2026-11-20, a theme per space; Margin.app's window: `spaceThemes`): every built-in one, the one it's
-  // drawn with checked (none of its own: the profile's, Arcadia here).
-  const on = { spaceThemes: true };
-  const names = Object.values(PACKAGE_THEME_NAMES).map((n) => `Theme: ${n}`), themes = names.map((n, i) => (i ? n : `${n} ✓`));
-  const t = menuItems({ kind: 'space', id: 'work' }, { state, space, features: on });
-  assert.deepEqual(labels(t), ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', '—', ...themes, '—', 'New Space', '—', 'Delete Space']);
-  assert.deepEqual(t.find((i) => i.label === 'Theme: Pixel'), { id: 'i6', label: 'Theme: Pixel', separator: false, danger: false, confirm: false, action: 'space.setTheme', arg: { space: 'work', theme: 'pixel' } });
-  assert.equal(t.at(-1)!.id, `i${names.length + 5}`);
-  // Its own theme checked; an imported one (Margin.app's) offered too; one removed since: drawn with the profile's.
-  const themed = { ...state, spaces: state.spaces.map((sp) => (sp.id === 'work' ? { ...sp, theme: 'my-theme' } : sp)), settings: { ...state.settings, theme: 'pixel' } };
-  const features = { ...on, userThemes: [{ id: 'my-theme', name: 'Mine' }] };
-  assert.deepEqual(labels(menuItems({ kind: 'space', id: 'work' }, { state: themed, space, features })).filter((l) => l.startsWith('Theme:')),
-    [...names, 'Theme: Mine ✓']);
-  assert.deepEqual(labels(menuItems({ kind: 'space', id: 'work' }, { state: themed, space, features: on })).filter((l) => l.endsWith('✓')), ['Theme: Pixel ✓'], 'its theme gone: the profile\'s');
+  // Its theme (Margin.app's window: `spaceThemes`): the theme store, for this space. No list of them here.
+  const t = menuItems({ kind: 'space', id: 'work' }, { state, space, features: { spaceThemes: true } });
+  assert.deepEqual(labels(t), ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', 'Change Theme…', '—', 'New Space', '—', 'Delete Space']);
+  assert.deepEqual(t.find((i) => i.label === 'Change Theme…'), { id: 'i4', label: 'Change Theme…', separator: false, danger: false, confirm: false, action: 'themes.open', arg: 'work' });
   assert.deepEqual(run(menuItems({ kind: 'add' }, { state, space })), [['folder.new', undefined], ['space.new', undefined], ['easel.new', undefined], ['easel.open', undefined], ['boost.open', undefined], ['quickTab.open', undefined]]);
   for (const target of [{ kind: 'tab', id: 99 }, { kind: 'tab', id: '14' }, { kind: 'pin', id: 'zz' }, { kind: 'folder', id: 'f9' }, { kind: 'space', id: 'nope' }, { kind: 'eval', id: 1 }, null]) {
     assert.deepEqual(menuItems((target as any), { state, space }), [], JSON.stringify(target));
@@ -255,7 +245,7 @@ test('view model: a menu shows its labels, not what they run; a confirming item 
   const asked = vm({ menu: { kind: 'space', id: 'work', x: 30, y: 40, confirming: 'i5' } }).menu!;
   assert.deepEqual(asked.items.at(-1), { id: 'i5', label: CONFIRM_LABEL, separator: false, danger: true, confirming: true, inert: false, hint: '', keys: '', hasKeys: false, icon: '' });
   const themed = buildViewModel({ state, ui: { windowId: W, menu: { kind: 'space', id: 'work', x: 30, y: 40 } }, platform: { features: { spaceThemes: true } } }).menu!;
-  assert.deepEqual(themed.items.map((i) => i.label).filter((l) => l.startsWith('Theme:')).length, Object.keys(PACKAGE_THEME_NAMES).length, 'Margin.app\'s window: its themes');
+  assert.ok(themed.items.some((i) => i.label === 'Change Theme…'), 'Margin.app\'s window: the theme store');
   assert.equal(vm({ menu: { kind: 'tab', id: 99 } }).menu, null, 'its tab is gone: no menu');
 });
 

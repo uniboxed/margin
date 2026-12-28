@@ -61,6 +61,8 @@ WHAT="${1:-all}"
 PAGES=$(mktemp -d "${TMPDIR:-/tmp}/margin-test-pages.XXXXXXXX") || exit 1
 trap 'rm -rf "$PAGES"' EXIT
 export MARGIN_APP_ROOT="$PAGES/app"
+# A theme of somebody's own, for the checks that import one: the theme kit's.
+export MARGIN_EXAMPLE_THEME="$(cd ../../skills/margin-theme/template && pwd)"
 app_page() {
   if [ ! -f "$MARGIN_APP_ROOT/overlay.js" ]; then
     "$NODE" --input-type=module -e '

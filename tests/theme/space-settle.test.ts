@@ -3,14 +3,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, NEO, PIXEL } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 import { scaled } from '../support/wait.ts';
 declare const T: Harness;
 declare const __rt: HarnessRt;
 declare const spaceAnswers: { resolve: (value?: unknown) => void, reject: (error: Error) => void }[];
 const script = harnessScript();
-const themes = [['arcadia', ARCADIA], ['neubrutalism', NEO], ['pixel', PIXEL]] as const;
+const themes = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
 
 for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
   for (const [id, dir] of themesInScope(themes)) {

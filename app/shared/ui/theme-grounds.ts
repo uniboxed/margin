@@ -10,15 +10,17 @@
 // imported theme has none: a space of one slides in as the theme on screen draws it, as before.
 import { clamp01, hexToRgb, lerp, oklch, oklchExtended, oklchOf, rgbCss, rgbToHex, type Rgb } from './color.ts';
 import type { Appearance } from './background-look.ts';
+import { heldColor, TONES, tintShare, type Chosen } from './theme-options.ts';
+import { painted, paintText } from './theme-own-options.ts';
 
-/** A theme's ground as Margin draws it: its colour, a texture over the whole window, lights left of the page card. */
+/** A theme's ground as Margin draws it: its colour, and what's painted on it left of the page card. */
 export type ThemeGround = {
   /** The ground's colour (the page card's spread, the docked sidebar). */
   color: string,
-  /** A texture over the whole window, as a CSS `background` (null: none). */
-  texture: string | null,
-  /** Soft lights left of the page card (its left edge as wide), faded toward it, as a CSS `background` (null: none). */
-  lights: string | null,
+  /** Painted on it left of the page card, as wide as that is, as a CSS `background` (null: nothing): dots, or soft lights. */
+  under: string | null,
+  /** Whether that fades toward the card (soft lights do). */
+  faded: boolean,
   /** The palette a theme reads for what's drawn on it (`--m-bg` and the rest: ui/background-look.ts's names). */
   vars: Record<string, string>,
 };
@@ -32,7 +34,15 @@ const fromOklch = (c: Rgb, { L, maxC, turn = 0 }: { L?: number, maxC?: number, t
   const [l, ch, h] = oklchOf(c);
   return oklchExtended(L ?? l, maxC == null ? ch : Math.min(ch, maxC), (h + turn + 360) % 360);
 };
-const dots = (color: string, edge: number, size: number) => `radial-gradient(${color} 1px, transparent ${edge}px) 0 0 / ${size}px ${size}px`;
+/** A share `own` of the space's color over a plain `ground`, with more or less of it chosen (ui/theme-options.ts). */
+const tinted = (space: Rgb, own: number, ground: string, tint: Chosen['tint'], times?: number) => {
+  const under = hex(ground);
+  return mix(heldColor(space, tint, oklchOf(under)[0] < 0.5), times == null ? tintShare(own, tint) : own * times, under);
+};
+/** A theme's dots, or the lines or nothing chosen in their place (ui/theme-own-options.ts `pattern`). */
+const dots = (color: string, size: number, pattern: Chosen['pattern']) => (pattern === 'none' ? null
+  : pattern === 'grid' ? `linear-gradient(${color} 1px, transparent 1px) 0 0 / ${size}px ${size}px, linear-gradient(90deg, ${color} 1px, transparent 1px) 0 0 / ${size}px ${size}px`
+    : `radial-gradient(${color} 1px, transparent 1px) 0 0 / ${size}px ${size}px`);
 
 /** The text and fills on a ground (as a space's background's: dark text on light, light on dark, in the ground's hue). */
 function paletteOn(ground: Rgb, appearance: Appearance): Record<string, string> {
@@ -48,47 +58,40 @@ function paletteOn(ground: Rgb, appearance: Appearance): Record<string, string> 
   };
 }
 
-type Draw = (space: Rgb, appearance: Appearance) => { ground: Rgb, texture: string | null, lights: string | null };
+// (`chosen`: what was changed about the theme on its page in the theme store: more or less of the space's color, another
+// color scheme or pattern: ui/theme-options.ts. `p`: a color of the theme's own as its scheme has it.)
+type Draw = (space: Rgb, appearance: Appearance, chosen: Chosen, p: (color: string) => string) => { ground: Rgb, under: string | null, faded?: boolean };
 /** A look's: its default colour, and `tint` of the space's colour over its own light or dark. */
 const look = (space: string, tint: number, light: string, dark: string, inDark = tint): { space: string, draw: Draw } => ({
-  space, draw: (s, a) => ({ ground: a === 'dark' ? mix(s, inDark, hex(dark)) : mix(s, tint, hex(light)), texture: null, lights: null }),
+  space, draw: (s, a, { tint: t }, p) => ({ ground: a === 'dark' ? tinted(s, inDark, p(dark), t) : tinted(s, tint, p(light), t), under: null }),
 });
 // Each theme's: its default colour (a space with none of its own), and its ground from the space's colour.
 const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   // --frame: color-mix(in srgb, var(--space-color) 30%, var(--base)); --base #f0f0f0, #2a2a2a in dark.
-  arcadia: { space: '#6c5ce7', draw: (s, a) => ({ ground: mix(s, 0.3, hex(a === 'dark' ? '#2a2a2a' : '#f0f0f0')), texture: null, lights: null }) },
-  // --tint: oklch(from var(--space) 0.9 min(c, 0.1) h), dotted (18 px); #16151a in dark, fainter dots.
-  neubrutalism: {
-    space: '#ffd23f',
-    draw: (s, a) => (a === 'dark'
-      ? { ground: hex('#16151a'), texture: dots('rgba(255, 255, 255, .07)', 1.2, 18), lights: null }
-      : { ground: fromOklch(s, { L: 0.9, maxC: 0.1 }), texture: dots('rgba(29, 27, 22, .13)', 1.2, 18), lights: null }),
-  },
-  // Paper arcade's #f3eee2, Quiet night's #1d1b36 (whatever the space's colour), dotted (16 px).
+  arcadia: { space: '#6c5ce7', draw: (s, a, { tint: t }) => ({ ground: tinted(s, 0.3, a === 'dark' ? '#2a2a2a' : '#f0f0f0', t), under: null }) },
+  // Paper arcade's #f3eee2, Quiet night's #1d1b36 (whatever the space's colour), dotted under the sidebar (16 px).
   pixel: {
     space: '#00e436',
-    draw: (_s, a) => (a === 'dark'
-      ? { ground: hex('#1d1b36'), texture: dots('rgba(255, 255, 255, .06)', 1, 16), lights: null }
-      : { ground: hex('#f3eee2'), texture: dots('rgba(43, 35, 64, .11)', 1, 16), lights: null }),
+    draw: (s, a, { tint: t, pattern }, p) => ({ ground: tinted(s, 0, p(a === 'dark' ? '#1d1b36' : '#f3eee2'), t), under: dots(p(a === 'dark' ? 'rgba(255, 255, 255, .06)' : 'rgba(43, 35, 64, .11)'), 16, pattern) }),
   },
   // The space's colour 13% over #eef0f3 (12% over #101114 in dark), and its three soft lights left of the page card
   // (the colour and two neighbours of it, its hue turned 42° and −36°).
   'liquid-glass': {
     space: '#7a8cff',
-    draw: (s, a) => {
+    draw: (s, a, { tint: t, lights }) => {
       const dark = a === 'dark';
       const b = fromOklch(s, { turn: 42 }), c = fromOklch(s, { turn: -36 });
       const toward = hex(dark ? '#06060a' : '#ffffff');
       const [ga, gb, gc] = dark ? [mix(s, 0.62, toward), mix(b, 0.5, toward), mix(c, 0.56, toward)] : [mix(s, 0.74, toward), mix(b, 0.58, toward), mix(c, 0.66, toward)];
       return {
-        ground: mix(s, dark ? 0.12 : 0.13, hex(dark ? '#101114' : '#eef0f3')),
-        texture: null,
-        lights: `radial-gradient(120% 46% at 8% 2%, ${rgbToHex(ga)} 0, transparent 74%), radial-gradient(105% 40% at 96% 50%, ${rgbToHex(gb)} 0, transparent 72%), radial-gradient(125% 44% at 14% 100%, ${rgbToHex(gc)} 0, transparent 74%)`,
+        ground: tinted(s, dark ? 0.12 : 0.13, dark ? '#101114' : '#eef0f3', t),
+        faded: true,
+        under: lights === 'off' ? null : `radial-gradient(120% 46% at 8% 2%, ${rgbToHex(ga)} 0, transparent 74%), radial-gradient(105% 40% at 96% 50%, ${rgbToHex(gb)} 0, transparent 72%), radial-gradient(125% 44% at 14% 100%, ${rgbToHex(gc)} 0, transparent 74%)`,
       };
     },
   },
-  // --sc: color-mix(in srgb, var(--space-color) 9%, #f3eff6); 8% over #1f1e24 in dark.
-  material: { space: '#6750a4', draw: (s, a) => ({ ground: mix(s, a === 'dark' ? 0.08 : 0.09, hex(a === 'dark' ? '#1f1e24' : '#f3eff6')), texture: null, lights: null }) },
+  // The space's colour 9% over #f3eff6 (8% over #1f1e24 in dark), as its nearest surface, `--sc`.
+  material: { space: '#6750a4', draw: (s, a, { tint: t }) => ({ ground: tinted(s, a === 'dark' ? 0.08 : 0.09, a === 'dark' ? '#1f1e24' : '#f3eff6', t, t ? TONES[t] : 1), under: null }) },
   // The looks on Arcadia's window: their --k-tint (Aero's less in dark) of the space's colour over --k-base-light, --k-base-dark (each look.css).
   blocks: look('#1746a8', 0, '#ffffff', '#0c0c0e'),
   crowd: look('#4b7bec', 0.05, '#f2f3f5', '#1b1d21'),
@@ -110,14 +113,14 @@ export const knowsGround = (id: string | null | undefined) => typeof id === 'str
 
 /**
  * Theme `id`'s ground for a space of colour `color` (`#rrggbb`; anything else, or none: the theme's default colour) in
- * its light or dark; null for a theme Margin doesn't know.
+ * its light or dark, with what was `chosen` for the theme; null for a theme Margin doesn't know.
  */
-export function themeGround(id: string, color: string | null | undefined, appearance: Appearance): ThemeGround | null {
+export function themeGround(id: string, color: string | null | undefined, appearance: Appearance, chosen: Chosen = {}): ThemeGround | null {
   const theme = knowsGround(id) ? GROUNDS[id] : null;
   if (!theme) return null;
-  const space = (typeof color === 'string' ? hexToRgb(color.trim()) : null) ?? hex(theme.space);
-  const drawn = theme.draw(space, appearance === 'dark' ? 'dark' : 'light');
-  const { texture, lights } = drawn;
+  const paint = painted(id, chosen), p = (c: string) => (paint ? paintText(c, paint) : c);
+  const space = (typeof color === 'string' ? hexToRgb(color.trim()) : null) ?? hex(p(theme.space));
+  const drawn = theme.draw(space, appearance === 'dark' ? 'dark' : 'light', chosen, p);
   const ground = { r: clamp01(drawn.ground.r), g: clamp01(drawn.ground.g), b: clamp01(drawn.ground.b) }; // (as painted)
-  return { color: rgbToHex(ground), texture, lights, vars: paletteOn(ground, appearance) };
+  return { color: rgbToHex(ground), under: drawn.under, faded: !!drawn.faded, vars: paletteOn(ground, appearance) };
 }

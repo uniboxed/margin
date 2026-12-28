@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  sanitizeTemplate, sanitizeCss, sanitizeDeclarations, checkCssValue, checkIconUrl,
+  sanitizeTemplate, sanitizeCss, sanitizeDeclarations, checkCssValue, checkIconUrl, iconFailed,
   tokenizeCss, parseInterpolation, isBundledPath, LIMITS, VISUAL_EFFECTS,
 } from '../app/shared/ui/sanitize.ts';
 import { ACTIONS, checkAction, contextFromState, isAction } from '../app/shared/ui/actions.ts';
@@ -17,9 +17,9 @@ import { MockState, pngIcon } from './theme/view-model.ts';
 
 const leaks = (text: string) => /evil\.test|javascript:|vbscript:|expression\(/i.test(text);
 
-// --- Built-in themes pass the same rules as anyone's -------------------------
+// --- The theme kit's example passes the rules (skills/margin-theme/; the built-in themes: ui-theme.test.ts) ----------
 
-test('Neubrutalism passes the sanitizer with nothing removed', () => {
+test('the example passes the sanitizer with nothing removed', () => {
   const t = readTheme();
   const r = sanitizeTheme({ ...t, files: Object.keys(t.files) });
   assert.deepEqual(r.errors, []);
@@ -32,13 +32,13 @@ test('Neubrutalism passes the sanitizer with nothing removed', () => {
   assert.ok(!/@import|url\(/.test(r.css), 'no imports or URLs in the theme');
 });
 
-test('Neubrutalism bundles its fonts as woff2 with the OFL text, and the template names no font service', () => {
+test('the example bundles its fonts as woff2 with the OFL text, and the template names no font service', () => {
   const t = readTheme();
-  for (const f of ['fonts/archivo-black-latin.woff2', 'fonts/space-grotesk-latin.woff2']) {
+  for (const f of ['fonts/press-start-2p-latin.woff2', 'fonts/pixelify-sans-latin.woff2']) {
     assert.ok(t.files[f], f);
     assert.equal(t.files[f].subarray(0, 4).toString('latin1'), 'wOF2', `${f} is woff2`);
   }
-  for (const f of ['fonts/OFL-ArchivoBlack.txt', 'fonts/OFL-SpaceGrotesk.txt']) assert.match(t.files[f].toString(), /SIL Open Font License, Version 1\.1/);
+  for (const f of ['fonts/OFL-PressStart2P.txt', 'fonts/OFL-PixelifySans.txt']) assert.match(t.files[f].toString(), /SIL Open Font License, Version 1\.1/);
   assert.doesNotMatch(t.html + t.css + t.manifest, /fonts\.googleapis|fonts\.gstatic|https?:\/\//);
 });
 
@@ -394,6 +394,21 @@ test('icon values: base64 data: images only', () => {
   for (const bad of ['https://evil.test/i.png', 'javascript:alert(1)', 'data:image/svg+xml,<svg/>', 'data:text/html;base64,PGI+', 'data:image/png;base64,@@', null, 3]) assert.equal(checkIconUrl(bad), false, String(bad));
 });
 
+test('an icon the page couldn\'t draw is no icon from then on; a picture\'s length, another address or a flood of them changes nothing', () => {
+  const icon = pngIcon([1, 2, 3]), other = pngIcon([3, 2, 1]);
+  assert.equal(iconFailed(icon), true, 'news: draw again');
+  assert.equal(iconFailed(icon), false, 'known by now');
+  assert.equal(checkIconUrl(icon), false);
+  assert.equal(checkIconUrl(other), true, 'another icon is still one');
+  for (const bad of ['https://evil.test/i.png', '', null, undefined, 3]) assert.equal(iconFailed(bad), false, String(bad));
+  const long = `data:image/png;base64,${'A'.repeat(64_000)}`;
+  assert.equal(iconFailed(long), false);
+  assert.equal(checkIconUrl(long), true, 'too long to keep: left as it is');
+  let kept = 0;
+  for (let i = 0; i < 1000; i++) if (iconFailed(`data:image/png;base64,${btoa(String(i))}`)) kept++;
+  assert.ok(kept > 100 && kept < 400, `only so many are kept (${kept})`);
+});
+
 test('theme.json: fields checked, unknown ones removed, fonts must be bundled woff2', () => {
   const r = checkManifest(JSON.stringify({ format: 2, id: 'x', name: 'X', version: '1.0.0', script: 'alert(1)', fonts: [{ family: 'A', file: 'fonts/a.woff2' }, { family: 'B', file: 'https://evil.test/b.woff2' }, { family: 'C"; src:url(x)', file: 'fonts/a.woff2' }] }), { files: ['fonts/a.woff2'] });
   assert.deepEqual(r.errors, []);
@@ -441,6 +456,8 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   const flexSplit = ['split.drop', 'split.swapPanes', 'split.arrange'];
   // M2.10, the ends of the spaces (docs/ARC-SIDEBAR.md): Arc's Library and its Create a Space.
   const arcEnds = ['library.open', 'library.close', 'library.section', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.profile'];
+  // The theme store, a page of Margin's own (docs/THEME-STORE.md).
+  const themeStore = ['themes.open'];
   // The command bar's New Window (docs/ARC-COMMAND-BAR.md step 6): a Margin window of its own, as ⌘N.
   const commandBar = ['window.new'];
   // Margin's own history (docs/ARC-COMMAND-BAR.md step 7): a history row's ✕, "Delete Suggestion".
@@ -452,7 +469,7 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   // Margin's own bar over a quick window (ui/quick-bar.ts, docs/LINK-ROUTING.md): its window's buttons, its field, Open
   // in ⟨space⟩ and its menu.
   const quickBar = ['quickBar.close', 'quickBar.minimize', 'quickBar.zoom', 'quickBar.copy', 'quickBar.open', 'quickBar.menu', 'quickBar.openIn'];
-  assert.deepEqual(Object.keys(ACTIONS).sort(), [...plan, ...stop, 'palette.run', ...step2, ...step3, ...step4, ...settingsTab, ...spaceThemes, ...arcQol, ...arcM22, ...arcM23, ...arcM24, ...arcM25, ...arcM26, ...arcM27, ...arcM29, ...arcM210, ...flexSplit, ...arcEnds, ...commandBar, ...history, ...pip, ...quickBar].sort());
+  assert.deepEqual(Object.keys(ACTIONS).sort(), [...plan, ...stop, 'palette.run', ...step2, ...step3, ...step4, ...settingsTab, ...spaceThemes, ...arcQol, ...arcM22, ...arcM23, ...arcM24, ...arcM25, ...arcM26, ...arcM27, ...arcM29, ...arcM210, ...flexSplit, ...arcEnds, ...themeStore, ...commandBar, ...history, ...pip, ...quickBar].sort());
   assert.ok(isAction('tab.activate'));
   assert.equal(isAction('toString'), false);
   assert.equal(isAction('__proto__'), false);

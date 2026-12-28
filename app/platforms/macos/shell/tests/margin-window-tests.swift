@@ -407,13 +407,12 @@ func marginWindowTests() {
 
         // The built-in packages Margin carries (dist/app, as the app's Resources/app has them).
         let builtins = BuiltinThemes(root: testAppRoot)
-        for id in ["arcadia", "neubrutalism", "pixel", "liquid-glass", "material", "blocks", "crowd", "fluent", "adwaita", "carbon",
+        for id in ["arcadia", "pixel", "liquid-glass", "material", "blocks", "crowd", "fluent", "adwaita", "carbon",
                    "shadcn", "one-ui", "dots", "metro", "aqua", "aero", "luna", "gray"] {
             let json = builtins.message(id)
             let o = json.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? JSONObject }
             check("built-in themes: \(id)'s package, in the theme message's shape", o?["id"] as? String == id && o?["html"] is String && o?["css"] is String && o?["manifest"] is String)
         }
-        check("built-in themes: Neubrutalism's earlier name still gives it", builtins.message("neo-brutalism").map { $0.contains(#""id":"neubrutalism""#) } == true)
         check("built-in themes: an imported theme's id, or junk, is no built-in", builtins.message("my-theme") == nil && builtins.message("../overlay") == nil && builtins.message("") == nil)
         check("built-in themes: none without the folder (a test's, the harness's)", BuiltinThemes(root: nil).message("pixel") == nil)
     }
@@ -531,7 +530,7 @@ func marginWindowTests() {
         check("page fill: a computed colour read (rgb, rgba, color(srgb …)); none for a see-through one or anything else",
               grey == NSColor(srgbRed: 156 / 255, green: 157 / 255, blue: 161 / 255, alpha: 1) && PageFill.color("rgba(0, 0, 0, 0.5)")?.alphaComponent == 0.5
               && PageFill.color("color(srgb 0.801961 0.768627 0.939216)") != nil && PageFill.color("rgba(0, 0, 0, 0)") == nil && PageFill.color("red") == nil && PageFill.color("") == nil)
-        check("page fill: the colour most corners have (Neubrutalism's ink shadow at one corner aside), none for none",
+        check("page fill: the colour most corners have (an ink shadow at one corner aside), none for none",
               PageFill.common([gutter, gutter, ink, gutter].compactMap { $0 }) == gutter && PageFill.common([ink, grey].compactMap { $0 }) == ink && PageFill.common([]) == nil)
         check("front: the raised level is one above normal and below floating (a hosted app's panels, menus and tooltips still come above Margin's window)",
               FrontMechanism.raised.rawValue == NSWindow.Level.normal.rawValue + 1 && FrontMechanism.raised.rawValue < NSWindow.Level.floating.rawValue)

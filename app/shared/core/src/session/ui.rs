@@ -159,10 +159,10 @@ impl Core {
                 return json!({ "route": "settings", "kind": kind, "payload": payload });
             }
             // The themes a person imports or links (docs/THEME-STORE.md §1; the shell's ShellThemes.swift: its pickers,
-            // a linked folder followed) and the theme store's (§3, §4: its list, a theme tried, reported or shared): the
-            // shell's, for the window that asked. Never the library's.
+            // a linked folder followed) and the theme store's (§3, §4: its list, a theme tried, reported or shared; one saved
+            // as a file): the shell's, for the window that asked. Never the library's.
             "theme.import" | "theme.link" | "theme.save" | "theme.remove" | "theme.unlink" | "theme.store.open"
-            | "theme.store.try" | "theme.store.report" | "theme.share" => {
+            | "theme.store.try" | "theme.store.report" | "theme.share" | "theme.export" => {
                 return json!({ "route": "theme", "name": kind, "payload": payload, "window": window });
             }
             // Settings › Brief (docs/BRIEF.md §5): the Brief's AI chosen, a model, port or key asked for in the app's own

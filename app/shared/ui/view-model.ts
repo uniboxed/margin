@@ -88,6 +88,8 @@ export type UiState = {
   settingsOpen?: boolean,
   settingsPage?: boolean,
   briefPage?: boolean,
+  /** The theme store in the page area (Margin.app's margin://themes: ui/theme-store/, drawn over the empty launcher). */
+  themesPage?: boolean,
   briefSession?: import('./brief-settings.ts').BriefPage | null,
   /** Margin.app's own window (ui/host-app.ts): its Settings is a tab of its own (margin://settings), not in the launcher. */
   appWindow?: boolean,
@@ -156,7 +158,7 @@ export type ViewModelInput = {
  * */
 /** What stands for an app's address, or a page of Margin's own, in a toolbar; '' a web page's. */
 export const localAddressOf = (apps: InstalledApp[] | undefined, bundle: string | null | undefined, url: string | undefined) => bundle ? appAddress(apps, bundle)
-  : /^margin:\/\/(settings|brief)\/?$/i.exec(url ?? '')?.[0].toLowerCase().replace(/\/$/, '') ?? '';
+  : /^margin:\/\/(settings|brief|themes)\/?$/i.exec(url ?? '')?.[0].toLowerCase().replace(/\/$/, '') ?? '';
 export type Face = { title: string, url: string, host: string, icon: string | null, letter: string, color: string, isApp: boolean };
 export type TabRow = Face & {
   /** Only ordinary adjacent rows can nest. The root's visible id is used to move a child out. */
@@ -323,8 +325,9 @@ export type EditorView = {
   id: string, name: string, emoji: string, color: string,
   colors: { id: string, color: string, selected: boolean }[],
   /** The themes the space can have (ui/space-theme.ts), the chosen one selected (none where each space's theme isn't
-   * drawn: `hasThemes` false); `theme`: its id. */
-  themes: { id: string, name: string, selected: boolean }[], hasThemes: boolean, theme: string,
+   * drawn: `hasThemes` false); `theme`: its id; `themeLabel`: the button to the theme store's words (`themes.open`
+   * with the space's id: what's typed here is kept first). */
+  themes: { id: string, name: string, selected: boolean }[], hasThemes: boolean, theme: string, themeLabel: string,
   canDelete: boolean, cannotDelete: boolean, confirmDelete: boolean, deleteLabel: string, deleteTitle: string,
   labels: { title: string, name: string, emoji: string, colors: string, theme: string, save: string, cancel: string },
 };
@@ -383,6 +386,8 @@ export type PreviewView = {
 export type GestureView = { pull: boolean, swipe: boolean, back: boolean, forward: boolean, armed: boolean, done: boolean, leaving: boolean, progress: number, percent: number };
 export type LauncherView = {
   brief?: { title: string, space: string },
+  /** The theme store is in the page area: Margin's own page (ui/theme-store/), nothing here for a theme to draw. */
+  themes?: boolean,
   pins: PinRow[], hasPins: boolean, archive: ArchiveRow[], hasArchive: boolean, emptyArchive: boolean,
   more: boolean, moreLabel: string, settingsOpen: boolean, settingsPage: boolean, canSearch: boolean,
   /** Settings under the search field (its button): not in Margin.app's window, where Settings is its own tab. */
@@ -394,7 +399,7 @@ export type SettingsFormView = { fields: import('./settings-form.ts').SettingsFi
  * categories for a sidebar (`is…`: which one, for a theme's icon), the one shown (`current`) beside them, its fields
  * in `settingsForm`. Every word is Margin's.
  */
-export type SettingsCategoryView = { id: string, label: string, help: string, selected: boolean, isAppearance: boolean, isThemes: boolean, isTabs: boolean, isBrowsing: boolean, isApps: boolean, isBrowser: boolean, isBrief: boolean, isKeyboard: boolean };
+export type SettingsCategoryView = { id: string, label: string, help: string, selected: boolean, isAppearance: boolean, isTabs: boolean, isBrowsing: boolean, isApps: boolean, isBrowser: boolean, isBrief: boolean, isKeyboard: boolean };
 export type SettingsTabView = { title: string, categories: SettingsCategoryView[], current: SettingsCategoryView };
 export type ViewModel = {
   version: number,
@@ -514,7 +519,7 @@ const isLoading = (t: { status?: string, loading?: boolean } | null | undefined)
 
 // A tab's row: an open one by its browser tab's id, a Margin tab that isn't
 // open (shared/view.ts `kept`) by its own id (a string), `open` false and
-// `notOpen` true: a theme draws it as not open (Arcadia and Neubrutalism dim
+// `notOpen` true: a theme draws it as not open (Arcadia dims
 // it), and a click opens it (tab.activate) where it was clicked.
 function tabRow(state: State, t: any): TabRow {
   const open = !t.kept;
@@ -606,7 +611,7 @@ function favoriteColumns(count: number): number {
 export function settingsContent(state: Pick<State, 'settings' | 'spaces' | 'airTraffic'>, spaceId: string, ui: UiState, platform: ViewModelInput['platform'], settingsPage: boolean, briefPage = false) {
   // Settings as its own page: its categories, the one shown.
   let settingsTab: ViewModel['settingsTab'] = null;
-  // (Themes, the theme store, only where Margin.app offers it: `features.themeStore`; Apps only in Margin.app's window:
+  // (Apps only in Margin.app's window:
   // `features.appDock` on the Mac; Smart Intelligence only in Margin.app's window on the Mac: `features.briefAi`.)
   const offered = settingsCategoriesOffered(platform?.features);
   const named = briefPage ? 'brief' : categoryNamed(ui.settingsCategory);
@@ -614,7 +619,7 @@ export function settingsContent(state: Pick<State, 'settings' | 'spaces' | 'airT
   if (settingsPage) {
     const categories = offered.map((c) => ({
       id: c.id, label: c.label, help: c.help, selected: c.id === category,
-      isAppearance: c.id === 'appearance', isThemes: c.id === 'themes', isTabs: c.id === 'tabs', isBrowsing: c.id === 'browsing', isApps: c.id === 'apps', isBrowser: c.id === 'browser', isBrief: c.id === 'brief', isKeyboard: c.id === 'keyboard',
+      isAppearance: c.id === 'appearance', isTabs: c.id === 'tabs', isBrowsing: c.id === 'browsing', isApps: c.id === 'apps', isBrowser: c.id === 'browser', isBrief: c.id === 'brief', isKeyboard: c.id === 'keyboard',
     }));
     settingsTab = { title: briefPage ? 'Brief' : 'Settings', categories: briefPage ? [] : categories, current: categories.find((c) => c.selected)! };
   }
@@ -1021,6 +1026,7 @@ function fresh(input: ViewModelInput): ViewModel {
       themes: choices.map((c) => ({ ...c, selected: c.id === editorTheme })),
       hasThemes: choices.length > 0,
       theme: editorTheme,
+      themeLabel: `Theme: ${choices.find((c) => c.id === editorTheme)?.name ?? editorTheme}…`,
       canDelete: !only,
       cannotDelete: only,
       confirmDelete: !!ui.editor.confirmDelete,
@@ -1039,6 +1045,7 @@ function fresh(input: ViewModelInput): ViewModel {
   const briefPage = !!ui.briefPage && !!input.platform?.features?.briefAi && !themeComing;
   const settingsPage = (!!ui.settingsPage || briefPage) && !themeComing;
   const settingsOpen = !!ui.settingsOpen && !themeComing;
+  const themesPage = !!ui.themesPage && !!ui.appWindow && !settingsPage;
   const bare = !!ui.appWindow && !settingsPage;
   // Leave the destination launcher out until its theme arrives. The renderer may still be showing
   // the previous Settings page above the destination background (ui/runtime.ts groundWhole).
@@ -1048,6 +1055,7 @@ function fresh(input: ViewModelInput): ViewModel {
     const shown = all ? archive : archive.slice(0, LAUNCHER_ARCHIVE);
     launcher = {
       ...(briefPage ? { brief: { title: 'Brief', space: space.name } } : {}),
+      ...(themesPage ? { themes: true } : {}),
       pins: bare ? [] : tiles,
       hasPins: !bare && !settingsPage && tiles.length > 0,
       archive: bare ? [] : shown,
@@ -1070,7 +1078,7 @@ function fresh(input: ViewModelInput): ViewModel {
   const activeBundleId = current ? appOfItem(current) : null;
   const bundle = loadingApp ?? activeBundleId;
   const localAddress = !ui.appWindow ? '' : newSpace ? 'margin://newspace'
-    : briefPage ? 'margin://brief' : ui.settingsPage && ui.launcherPage ? 'margin://settings' : launcher ? 'margin://newtab'
+    : briefPage ? 'margin://brief' : ui.settingsPage && ui.launcherPage ? 'margin://settings' : themesPage && launcher ? 'margin://themes' : launcher ? 'margin://newtab'
     : localAddressOf((state as { apps?: InstalledApp[] }).apps, bundle, tab?.url);
   const mediaSources: MediaSource[] = (Array.isArray(ui.media) ? ui.media : ui.media ? [ui.media] : []).filter((m) => !!m && typeof m === 'object');
   const reported = new Set(mediaSources.filter((m) => m.source === 'tab').map((m) => m.tabId));
@@ -1400,10 +1408,10 @@ function siteOf(p: NonNullable<UiState['palette']>, spaceColor = '') {
   return { site: null, siteHint: named ? { name: named.name, verb: siteVerb(named) } : null };
 }
 
-/** The Settings categories this platform's Settings draws (Themes where Margin.app has its store, Apps with its Dock
- *  setting, Browser with its browser choice), in their order. */
+/** The Settings categories this platform's Settings draws (Apps with its Dock setting, Browser with its browser
+ *  choice), in their order. */
 export function settingsCategoriesOffered(features: Record<string, any> | null | undefined) {
-  return SETTINGS_CATEGORIES.filter((c) => (c.id !== 'themes' || !!features?.themeStore) && (c.id !== 'apps' || !!features?.appDock) &&
+  return SETTINGS_CATEGORIES.filter((c) => (c.id !== 'apps' || !!features?.appDock) &&
     (c.id !== 'browser' || !!features?.browserChoice) && (c.id !== 'brief' || !!features?.briefAi));
 }
 

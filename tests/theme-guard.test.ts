@@ -181,8 +181,7 @@ test('a stylesheet writes no text: content and quotes take only "", no var(), co
   assert.ok(r.removed.every((x) => /writes (text|letters)|in a property that writes text/.test(x.reason)), r.removed.map((x) => x.reason).join('\n'));
 });
 
-test('every built-in theme passes the rule with nothing removed (Neubrutalism binds its editor\'s words now; Pixel\'s ▶ and ▼ in guarded parts are svgs)', () => {
-  assert.ok(BUILTIN_THEMES.includes('neubrutalism'));
+test('every built-in theme passes the rule with nothing removed', () => {
   assert.ok(BUILTIN_THEMES.includes('pixel'));
   for (const id of BUILTIN_THEMES) {
     // (Its style sheet as Margin ships it, minified: decision 2026-12-06, as the security suite reads it.)

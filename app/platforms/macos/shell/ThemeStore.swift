@@ -138,7 +138,7 @@ enum ThemeFileReader {
 // beside the window's page in Resources/app/), each the `theme` message's JSON ({ id, manifest, html, css, files }).
 // The page has only Arcadia of its own; the others came only from a browser's copy, so a built-in chosen in Margin's own
 // Settings never reached its window (2026-11-19). Read once each, kept (the core's BuiltinThemes, which knows the
-// built-ins and Neubrutalism's earlier name).
+// built-ins).
 @MainActor
 final class BuiltinThemes {
     let root: URL?

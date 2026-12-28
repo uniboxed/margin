@@ -6,7 +6,7 @@ What Tirth asked for (2026-11-24):
 
 - Every theme keeps its own background as its default.
 - Arc's "Edit Theme Color" panel sets a background over **any** theme.
-- The dial holds more textures than Arc's, such as Neubrutalism's dots.
+- The dial holds more textures than Arc's, such as dots.
 - It should look and work like Arc's, not like Zen's copy of it.
 - Pictures as backgrounds as well.
 
@@ -101,7 +101,7 @@ Arc's harmonies are only complementary and analogous. Arc draws the background i
 6. **Pictures**: yes.
 7. **The UI**: Margin's HTML controls, on real system glass.
 8. **Margin's default picker is glass.** Every theme without a picker of its own gets it, Arcadia among them: no picker code goes in Arcadia, so it looks like Arc's. This is an exception to "no blur anywhere" (DECISIONS.md:5138) and to "system glass only in Liquid Glass" (DECISIONS.md:5204): it is Margin's own chrome, not a theme's surface. Where the system has no glass (Windows for now, the extension), it is drawn opaque. It's recorded in DECISIONS.md with step 5.
-10. **A theme may draw its own picker** (Tirth, 2026-11-24, after the per-theme prototype): a `background-picker` part, as for the menu, the editor and the preview card. The theme lays out and styles Margin's picker elements in HTML and CSS (no JavaScript, as everywhere in a theme); Margin's code works them. A theme with no part (or no slot for it) gets Margin's default panel; an element a theme leaves out isn't shown (its choice: Escape and a press outside still close it); an unknown variant is the default variant. Material, Neubrutalism and Pixel ship their own; Liquid Glass and Arcadia use the default. See step 5b.
+10. **A theme may draw its own picker** (Tirth, 2026-11-24, after the per-theme prototype): a `background-picker` part, as for the menu, the editor and the preview card. The theme lays out and styles Margin's picker elements in HTML and CSS (no JavaScript, as everywhere in a theme); Margin's code works them. A theme with no part (or no slot for it) gets Margin's default panel; an element a theme leaves out isn't shown (its choice: Escape and a press outside still close it); an unknown variant is the default variant. The kit's example (`skills/margin-theme/template/`) ships its own; the built-ins use the default (Material's, Neubrutalism's and Pixel's own went 2026-12-27, when they became looks on Arcadia's window or left). See step 5b.
 9. **Feedback on detents**:
    - Mac with a finger on a trackpad: haptics.
    - Mac with a mouse, and Windows: a short sound.
@@ -209,7 +209,7 @@ it. The code: `app/shared/ui/background.ts` (the layer), `background-look.ts` (w
 
   `--space-color` is as today. Every value is a plain colour, checked again with `checkCssValue`.
 - **Corner fill:** `cornerFill` takes an optional `ground` (the runtime's `backgroundAt`): outside the card, a sharp
-  shadow the theme still paints wins (Neubrutalism's ink), then Margin's colour at that point (`rgb(…)`, what
+  shadow the theme still paints wins (Gray's edge), then Margin's colour at that point (`rgb(…)`, what
   `fill.rs` reads), then an ancestor's background. The runtime tells the host each time the drawn ground changes
   (`onGround`), and the overlay measures again.
 - **The theme contract** (themes README, "A space's background"): under `[m-background]` a theme stops painting its
@@ -224,9 +224,7 @@ it. The code: `app/shared/ui/background.ts` (the layer), `background-look.ts` (w
     lined up with the window's (ui/background.ts `float`); Material's active indicator keeps its tonal container.
   - Liquid Glass: the ground is `--m-bg`, the lights go (the glass bends the background), and `color-scheme` follows
     `m-appearance`: its colours are all `light-dark()`, so the whole theme, panels included, follows the background.
-  - Neubrutalism: the card keeps its ink shadow, its dots give way (Dots is a texture), the space's name takes
-    `--m-fg`; cards stay paper and ink.
-  - Pixel: the ground is `--m-bg`, the dots give way, the card keeps its pixel border; the sidebar stays its dark panel.
+  - Pixel: the dots give way, the card keeps its pixel border.
 - **A theme without the contract** keeps its own look: its ground covers the layer, all but the smoothing of the
   page card's rounded corners (a pixel's worth of edge mixes in a little of the background). A larger cut would hide
   that but leave a seam of the page round the card in every theme that takes part, so the cut is exact.
@@ -253,7 +251,7 @@ it. The code: `app/shared/ui/background.ts` (the layer), `background-look.ts` (w
   them, keep theirs.
 - **Windows:** not yet: Margin's Windows app has no per-space theme or library window yet; its appearance (WebView2's
   `PreferredColorScheme`) comes with those. The extension's overlay over a browser's page stays the system's too.
-- Every built-in theme has a light and a dark look (Neubrutalism and Pixel since 2026-12-08), so the whole theme
+- Every built-in theme has a light and a dark look (Pixel since 2026-12-08), so the whole theme
   follows the space's light or dark in Margin.app's window.
 - Safari's pages aren't affected, and the tooltip says so.
 

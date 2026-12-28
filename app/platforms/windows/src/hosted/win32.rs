@@ -1840,6 +1840,15 @@ impl Runner {
                     Ok((id, bytes)) => {
                         say(&format!("themes: one stored ({bytes} bytes)"));
                         self.themes_changed();
+                        // (For one space, the theme store's: that space's theme, Margin's own settings as they were.)
+                        if let Some(space) = payload.get("space").and_then(Value::as_str) {
+                            let its = json!({ "spaceId": space, "theme": id });
+                            let done = self.library.perform("setSpaceTheme", &its);
+                            if !done.outcome.requests.is_empty() {
+                                self.input(json!({ "type": "edited" }));
+                            }
+                            return self.draw();
+                        }
                         let patch = json!({ "patch": { "theme": id } });
                         let patch = patch.as_object().cloned().unwrap_or_default();
                         if self.source.borrow_mut().perform(&self.library, "updateSettings", &patch, wall_ms(), &say) {
@@ -1870,8 +1879,8 @@ impl Runner {
                         self.themes_changed();
                         if chosen {
                             self.settings_changed();
-                            self.draw();
                         }
+                        self.draw(); // (a space that had it: drawn with the next one down)
                     }
                     Err(e) => log::warn(format!("hosted: themes: one couldn't be removed: {e}")),
                 }
@@ -1882,10 +1891,20 @@ impl Runner {
 
     /// The theme picker's choice read: to Margin's page (its `themeFile`), or nothing chosen.
     fn theme_picked(&self, file: Option<margin_core::data::themes::ThemeFile>) {
-        let Some(file) = file else { return log::note("hosted: themes: the picker closed with nothing chosen") };
-        log::note(format!("hosted: themes: a {} read ({} bytes)", file.kind, file.bytes));
-        if let Some(w) = self.desk.window_or_front(self.theme_window.take()) {
-            w.tell(&file.message.to_string());
+        let window = self.desk.window_or_front(self.theme_window.take());
+        let answer = match &file {
+            Some(file) => {
+                log::note(format!("hosted: themes: a {} read ({} bytes)", file.kind, file.bytes));
+                file.message.to_string()
+            }
+            // (Its line said to choose one: ShellThemes.swift's.)
+            None => {
+                log::note("hosted: themes: the picker closed with nothing chosen");
+                json!({ "type": "themeStoreResult", "key": "themeImport", "ok": true }).to_string()
+            }
+        };
+        if let Some(w) = window {
+            w.tell(&answer);
         }
     }
 

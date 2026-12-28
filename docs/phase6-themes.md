@@ -147,7 +147,7 @@ Today nothing reads either: `scripts/build.ts` copies the built-in folders as th
 
 ### Import, step by step
 
-1. **Settings › Theme › Import Theme…** (a button field, `settings.run themeImport`). In Margin.app the host turns it into `perform theme.import`. The overlay can't open a picker: it's a non-activating panel over another app's window, with a policy that allows nothing.
+1. **Import Theme…**, under the theme store’s cards (`ui/theme-store/acts.ts` `themeImport`; over a browser, in Settings). In Margin.app the host turns it into `perform theme.import`. The overlay can't open a picker: it's a non-activating panel over another app's window, with a policy that allows nothing.
 2. **The app shows `NSOpenPanel`** (new `app/platforms/macos/shell/ShellThemes.swift`): folders and `.margintheme` files, one at a time. It activates Margin.app and gives the panel `.fullScreenAuxiliary` and `.moveToActiveSpace`, so it opens over full-screen Safari. Cancelled: nothing happens.
 3. **The app reads what was chosen, with caps before reading:**
    - A folder: regular files only, symlinks refused (and anything that resolves outside the folder), two levels deep at most, at most 70 files, paths matching the package's path rule, each file and the whole within `PACKAGE_LIMITS` (checked from file sizes first).
@@ -189,7 +189,7 @@ Arcadia, Neubrutalism and Pixel each already draw `isInfo`, `isButton`, `isGroup
 
 ### The guide (for `app/shared/ui/themes/README.md`, written with the import commit)
 
-> **Making and importing a theme.** Start from a copy of `neubrutalism/` (it uses everything). Keep the folder's layout: `theme.json`, `theme.html` and `theme.css` at the top, fonts in `fonts/`, images in `images/`, licences as `.txt` or `.md`. Give it your own `id` (lower-case letters, digits and dashes) and bump `version` when you change it. Fonts: woff2 only, with their licence; no font services. To share it, zip the folder and name the file `something.margintheme` (`npm run theme:pack my-theme/` does it). In Margin: Settings › Theme › Import Theme…, pick the folder or the file, look at the preview, and choose Use Theme. Importing the same `id` again replaces it. If Margin can't draw your theme, it uses Arcadia and says so; Settings shows why. Margin checks every theme when it's imported and every time it loads; the rules are under "Security rules" below.
+> **Making and importing a theme.** Start from a copy of `neubrutalism/` (it uses everything). Keep the folder's layout: `theme.json`, `theme.html` and `theme.css` at the top, fonts in `fonts/`, images in `images/`, licences as `.txt` or `.md`. Give it your own `id` (lower-case letters, digits and dashes) and bump `version` when you change it. Fonts: woff2 only, with their licence; no font services. To share it, zip the folder and name the file `something.margintheme` (`npm run theme:pack my-theme/` does it). In Margin: Themes (in the command bar) › Import Theme…, pick the folder or the file, look at the preview, and choose Use Theme. Importing the same `id` again replaces it. If Margin can't draw your theme, it uses Arcadia and says so; Settings shows why. Margin checks every theme when it's imported and every time it loads; the rules are under "Security rules" below.
 
 ## 4. The security suite
 

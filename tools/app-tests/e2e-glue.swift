@@ -1581,7 +1581,7 @@ func glueResumeScenario() async {
   // ---- a theme per space (2026-11-20): each window draws the theme of the space it shows ----
   do {
     // (One theme's root drawn, that one: the theme before gone.)
-    let rootIs = { (cls: String) in "return !!document.querySelector('.\(cls)') && document.querySelectorAll('.arcadia, .pixel, .m3').length === 1" }
+    let rootIs = { (cls: String) in "return !!document.querySelector('.\(cls == "arcadia" ? "arcadia:not(.look)" : cls)') && document.querySelectorAll('.arcadia').length === 1" }
     let before = library.snapshot()
     let firstSpace = ((before["openTabs"] as? JSONObject)?["activeSpaceByWindow"] as? JSONObject)?[String(c.id)] as? String ?? ""
     check("a theme per space: the window draws Arcadia to start with", await waitJS(c.webView, rootIs("arcadia")))
@@ -1592,14 +1592,14 @@ func glueResumeScenario() async {
     _ = library.perform("setSpace", ["windowId": c.id, "spaceId": firstSpace])
     check("a theme per space: back to the first space: Arcadia again", await waitJS(c.webView, rootIs("arcadia")))
     _ = library.perform("setSpaceTheme", ["spaceId": firstSpace, "theme": "material"])
-    check("a theme per space: the space shown given Material (its menu, Settings): drawn at once", await waitJS(c.webView, rootIs("m3")))
+    check("a theme per space: the space shown given Material (its menu, Settings): drawn at once", await waitJS(c.webView, rootIs("material")))
     _ = library.perform("setSpaceTheme", ["spaceId": firstSpace, "theme": NSNull()])
     check("a theme per space: none again: the profile's (Arcadia)", await waitJS(c.webView, rootIs("arcadia")))
     // Mid-swipe (the sidebar `m-swiping`, as ui/behaviors/swipe.ts marks it): another theme waits for it to land.
     let marked = await js(c.webView, "const el = document.querySelector('.margin-sidebar'); el?.classList.add('m-swiping'); return !!el") as? Bool == true
     _ = library.perform("setSpaceTheme", ["spaceId": firstSpace, "theme": "pixel"])
     try? await Task.sleep(nanoseconds: 400_000_000)
-    let waited = await js(c.webView, "return !!document.querySelector('.arcadia') && !document.querySelector('.pixel')") as? Bool == true
+    let waited = await js(c.webView, "return !!document.querySelector('.arcadia:not(.look)') && !document.querySelector('.pixel')") as? Bool == true
     _ = await js(c.webView, "document.querySelector('.margin-sidebar')?.classList.remove('m-swiping'); return true")
     let landed = await waitJS(c.webView, rootIs("pixel"))
     check("a theme per space: a theme come mid-swipe waits for it to land, then drawn", marked && waited && landed, "marked \(marked) waited \(waited) landed \(landed)")
@@ -1640,6 +1640,21 @@ func glueResumeScenario() async {
     _ = library.perform("renameSpace", ["spaceId": shown, "background": NSNull()])
     _ = library.perform("deleteSpace", ["spaceId": night])
     check("a space's appearance: no background, none of its own", await until(3) { c.webView.appearance == nil })
+    // Its theme given a light or dark in the theme store (ui/theme-options.ts): the window in it, unless the space has its own.
+    func scheme(_ value: Any) { _ = h.made.source.perform("updateThemeSettings", ["themeId": "arcadia", "patch": ["marginScheme": value]]) }
+    scheme(other)
+    let themed = await until(3) { c.webView.appearance?.name == otherName }
+    check("a theme's light or dark: the window's web view, and the page, in it", themed, "\(String(describing: c.webView.appearance?.name))")
+    let themedPage = await waitJS(c.webView, pageDark(!systemDark))
+    check("a theme's light or dark: the page in it", themedPage)
+    let system = systemDark ? "dark" : "light", systemName: NSAppearance.Name = systemDark ? .darkAqua : .aqua
+    _ = library.perform("renameSpace", ["spaceId": shown, "background": look(system)])
+    check("a theme's light or dark: a space with its own keeps it", await until(3) { c.webView.appearance?.name == systemName })
+    _ = library.perform("renameSpace", ["spaceId": shown, "background": NSNull()])
+    scheme(NSNull())
+    let unthemed = await until(3) { c.webView.appearance == nil }
+    let unthemedPage = await waitJS(c.webView, pageDark(systemDark))
+    check("a theme's light or dark: put back, the system's again", unthemed && unthemedPage)
   }
 
   // ---- Edit Theme Color's glass (M2.9 step 5): the system's materials on while its panel is open ----

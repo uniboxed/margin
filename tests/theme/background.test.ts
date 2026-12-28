@@ -1,5 +1,5 @@
-// A space's background in the browsers (M2.9, docs/SPACE-BACKGROUNDS.md Part B §2; ui/background.ts), over each of the
-// five built-in themes in WebKit and Chromium, Margin.app's way (the whole document) and in a shadow root:
+// A space's background in the browsers (M2.9, docs/SPACE-BACKGROUNDS.md Part B §2; ui/background.ts), over Arcadia
+// and a theme with a layout of its own in WebKit and Chromium, Margin.app's way (the whole document) and in a shadow root:
 // - none: nothing of Margin's drawn, the root unmarked, the theme's own look;
 // - one: the root marked (m-background, m-appearance), Margin's variables what ui/background-look.ts says, the page
 //   showing through its whole box (the layer cut out of it), the ground on screen the colour Margin computes there, the
@@ -7,14 +7,14 @@
 //   corners told as Margin draws them;
 // - its appearance its own or the system's; each texture; a change of space cross-faded (at once with less motion);
 // - gone again: the theme's own look to the pixel;
-// - a theme without the contract (Neubrutalism with its [m-background] rules taken out): its own look, Margin's layer
+// - a theme without the contract (the kit's example with its [m-background] rules taken out): its own look, Margin's layer
 //   wholly under it.
 // Node's side (the colours, the contrast, the cut's path) is tests/ui-background.test.ts's.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, readTheme, themeForPage, ARCADIA, GLASS, MATERIAL, NEO, PIXEL, themesInScope } from './package.ts';
+import { harnessScript, readTheme, themeForPage, ARCADIA, EXAMPLE, themesInScope } from './package.ts';
 import { minifyThemeCss } from '../../scripts/build.ts';
 import { decodePng } from './page-card.ts';
 import { lookOf } from '../../app/shared/ui/background-look.ts';
@@ -38,10 +38,7 @@ const script = harnessScript();
 // Margin to draw the background in while it's out (`m-ground="float"`: the same background, its grain too).
 const THEMES = themesInScope([
   ['arcadia', ARCADIA, [], ['.margin-sidebar'], null, '.margin-sidebar'],
-  ['material', MATERIAL, ['Google Sans Flex'], ['.margin-sidebar'], null, '.margin-sidebar'],
-  ['liquid-glass', GLASS, [], [], null, null],
-  ['neubrutalism', NEO, [], ['.space-name'], '.sidebar', null],
-  ['pixel', PIXEL, [], [], null, null],
+  ['my-theme', EXAMPLE, [], [], null, null],
 ] as const);
 
 const LIGHT = { colors: ['#f7c7d3', '#cfe8f7'], intensity: 0.6, texture: 'grain', amount: 0, appearance: 'light' };
@@ -153,10 +150,9 @@ for (const [engineName, engine] of ENGINES) {
             const plain = (await ev(() => T.rtCornerFill()))?.fills ?? [];
             const points = [[l.left + 0.5, l.top + 0.5], [W - l.right - 0.5, l.top + 0.5], [W - l.right - 0.5, H - l.bottom - 0.5], [l.left + 0.5, H - l.bottom - 0.5]];
             const grounds = await ev((ps) => ps.map(([x, y]) => T.rtBackgroundAt(x, y)), points);
-            if (id === 'pixel') assert.deepEqual(fills, plain, 'a square card: its corner points are inside it, as before');
-            else if (id === 'neubrutalism') assert.deepEqual(fills, [grounds[0], grounds[1], 'rgb(29, 27, 22)', grounds[3]], 'the ink shadow at the bottom right, Margin\'s ground elsewhere');
+            if (id === 'my-theme') assert.deepEqual(fills, plain, 'a square card: its corner points are inside it, as before');
             else if (isLook) {
-              // (Square corners, all or some: those points are inside the card, as Pixel's.)
+              // (Square corners, all or some: those points are inside the card, as the example's.)
               const radii = (await ev(() => T.rtRadii()))!;
               assert.deepEqual(fills.map((f, i) => (radii[i] > 0 ? f : null)), grounds.map((g, i) => (radii[i] > 0 ? g : null)));
               assert.deepEqual(fills.map((f, i) => (radii[i] > 0 ? null : f)), plain.map((p, i) => (radii[i] > 0 ? null : p)));
@@ -323,13 +319,13 @@ for (const [engineName, engine] of ENGINES) {
         await context.route('**/*', (route) => route.abort());
         await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
         await page.addScriptTag({ content: script });
-        const pkg = themeForPage(NEO);
-        // Neubrutalism with every rule that reads m-background taken out (whole lines of its source, as written), then
+        const pkg = themeForPage(EXAMPLE);
+        // The example with every rule that reads m-background taken out (whole lines of its source, as written), then
         // minified as Margin ships it.
-        const source = readTheme(NEO).css;
+        const source = readTheme(EXAMPLE).css;
         const bare = { ...pkg, css: minifyThemeCss(source.split('\n').filter((line) => !line.includes('[m-background]')).join('\n')) };
         assert.ok(source.includes('[m-background]') && pkg.css.includes('[m-background]') && !bare.css.includes('[m-background]'));
-        assert.equal((await page.evaluate((p) => T.loadBuiltin(p, 'neubrutalism', []), bare)).ok, true);
+        assert.equal((await page.evaluate((p) => T.loadBuiltin(p, 'my-theme', []), bare)).ok, true);
         await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'fullscreen' }));
         await page.waitForFunction(() => T.rtLayouts().length > 0);
         const shoot = async () => decodePng(await page.screenshot({ animations: 'disabled' }));
@@ -341,7 +337,7 @@ for (const [engineName, engine] of ENGINES) {
         // (Every pixel but the page card's rounded corners' edge: there the layer's cut and the theme's spread are each
         // smoothed over part of a pixel, so a little of the background mixes in: the themes README says so.)
         const l = (await page.evaluate(() => T.rtLayouts())).at(-1)!;
-        const r = l.radius + 6; // its outer corner (the 3 px border) and a pixel of smoothing round it
+        const r = l.radius + 6; // its outer corner (its border) and a pixel of smoothing round it
         const nearCorner = (x: number, y: number) => (x < l.left + r || x >= W - l.right - r) && (y < l.top + r || y >= H - l.bottom - r)
           && x > l.left - 8 && x < W - l.right + 8 && y > l.top - 8 && y < H - l.bottom + 8;
         const diff: unknown[] = [];

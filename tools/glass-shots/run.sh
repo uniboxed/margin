@@ -23,9 +23,9 @@ for state in sidebar palette menu editor notice launcher loading starting picker
     name="$state-$look"
     log="$(build/shot "$PAGES/$name.html" --size 1512x982 --"${look##*-}" --best --layers --capture "$OUT/glass-$name.png")"
     layers="$(echo "$log" | sed -n 's/^material layers: //p')"
-    # A layer past the window's sides, or wider than the command bar (680): something reaches past a glass element's
+    # A layer past the window's sides, or wider than the command bar (766): something reaches past a glass element's
     # box. (Above or below the window is fine: the lit tab scrolled out of its list keeps its layer there, undrawn.)
-    wide="$(echo "$log" | awk '/^  [0-9-]/ { split($1, at, ","); split($2, wh, "×"); if (at[1] < 0 || at[1] + wh[1] > 1512 || wh[1] > 680 || wh[2] > 982) print }')"
+    wide="$(echo "$log" | awk '/^  [0-9-]/ { split($1, at, ","); split($2, wh, "×"); if (at[1] < 0 || at[1] + wh[1] > 1512 || wh[1] > 766 || wh[2] > 982) print }')"
     if [ -n "$wide" ]; then echo "FAIL $name: a material layer larger than its element:"; echo "$wide"; status=1
     elif [ "${layers:-0}" = 0 ]; then echo "note $name: no material layer (the plain look: macOS before 26, or the theme uses none)"
     else echo "ok   $name: $layers material layers, each within its element's box"; fi

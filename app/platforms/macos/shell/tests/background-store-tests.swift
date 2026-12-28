@@ -107,6 +107,12 @@ private func read(_ data: Data) -> (type: String, w: Int, h: Int, props: [CFStri
     let site = root.appendingPathComponent("site", isDirectory: true)
     try? FileManager.default.createDirectory(at: site, withIntermediateDirectories: true)
     try? Data("<!doctype html><title>t</title>".utf8).write(to: site.appendingPathComponent("t.html"))
+    // (And the theme store's pictures, `/pictures/<name>.webp`: that folder's own files by name, nothing beside it.)
+    let shots = site.appendingPathComponent("pictures", isDirectory: true)
+    try? FileManager.default.createDirectory(at: shots, withIntermediateDirectories: true)
+    let webp = "UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==" // (one pixel)
+    try? Data(base64Encoded: webp)!.write(to: shots.appendingPathComponent("luna.card.light.webp"))
+    try? Data(base64Encoded: webp)!.write(to: site.appendingPathComponent("beside.webp"))
     let pages = OverlayPages(root: site, backgrounds: store)
     let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 100, height: 100), configuration: pages.configuration)
     view.load(URLRequest(url: URL(string: "margin-app://app/t.html")!))
@@ -120,7 +126,8 @@ private func read(_ data: Data) -> (type: String, w: Int, h: Int, props: [CFStri
     var done = false
     let probe = """
     const load = (p) => new Promise((r) => { const i = new Image(); i.onload = () => r('ok:' + i.naturalWidth); i.onerror = () => r('error'); i.src = p; });
-    return [await load('/background/\(id)'), await load('/background/\(other)'), await load('/background/%2E%2E%2Ft.html'), await load('/background/\(id)?x=1')];
+    return [await load('/background/\(id)'), await load('/background/\(other)'), await load('/background/%2E%2E%2Ft.html'), await load('/background/\(id)?x=1'),
+        await load('pictures/luna.card.light.webp'), await load('/pictures/gone.webp'), await load('/pictures/%2E%2E%2Fbeside.webp'), await load('/beside.webp')];
     """
     view.callAsyncJavaScript(probe, arguments: [:], in: nil, in: .page) { result in
         if case .success(let v) = result, let list = v as? [String] { results = list }
@@ -131,5 +138,7 @@ private func read(_ data: Data) -> (type: String, w: Int, h: Int, props: [CFStri
     check("pictures: the page loaded from Margin's scheme", loaded)
     check("pictures: served by its id, drawn as the picture", results.first == "ok:1200", "\(results)")
     check("pictures: one removed: not served", results.count > 1 && results[1] == "error", "\(results)")
+    check("theme store: a theme's picture served by its name", results.count > 4 && results[4] == "ok:1", "\(results)")
+    check("theme store: one that isn't there, or outside its folder: not served", results.count > 7 && results[5...7].allSatisfy { $0 == "error" }, "\(results)")
     check("pictures: a path made of the address, or a query: not served", results.count > 3 && results[2] == "error" && results[3] == "error", "\(results)")
 }
