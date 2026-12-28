@@ -1,5 +1,5 @@
 /* The Open box: 660 by 244 at any number of finds, in the double frame. */
-.macintosh .palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 5; }
+.macintosh .palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 55; }
 .macintosh .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; }
 .macintosh .palette { --shown: 6; container-type: inline-size; position: absolute; top: round(max(8px, 50% - 168px), 1px); left: calc(50% - var(--layer-left) / 2); transform: translateX(round(-50%, 1px)); width: round(down, min(660px, 100% + var(--layer-left) - 32px), 2px); height: calc(98px + var(--shown) * 24px + 2px); max-height: calc(100% - 16px); direction: ltr; display: flex; flex-direction: column; font: 400 16px/20px var(--k-font); user-select: none; }
 @media (max-height: 418px) { .macintosh .palette { --shown: 4; } }

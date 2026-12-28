@@ -1,5 +1,5 @@
 /* A layer at the window's upper middle, 672 wide (Carbon's narrow column), square, with its shadow; the page behind dimmed. */
-:where(.carbon) .palette-layer { position: absolute; inset: 0; z-index: 5; }
+:where(.carbon) .palette-layer { position: absolute; inset: 0; z-index: 55; }
 :where(.carbon) .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: rgb(22 22 22 / 50%); animation: carbon-fade 110ms var(--c-in); }
 .arcadia:where(.carbon).newtab .palette-layer .backdrop { background: rgb(22 22 22 / 24%); }
 @keyframes carbon-fade { from { opacity: 0; } }

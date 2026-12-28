@@ -1512,7 +1512,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
    page (Tirth, 2026-11-27: the sidebar took neither the wheel nor the pointer under it); hidden, the whole window.
    The panel still centred on the window. (The layer and its backdrop one size, as before: over a browser's window
    neither takes the pointer, a press on the page reaching it (ui/host-app.ts hitRects).) */
-.palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 5; }
+.palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 55; }
 .arcadia:not([data-sidebar="hidden"]):not([data-sidebar="peek"]) .palette-layer { --layer-left: var(--width); }
 .arcadia[data-sidebar="peek"] .palette-layer { --layer-left: calc(var(--float-inset) + var(--width)); }
 /* Catches clicks outside; the page isn't dimmed. */

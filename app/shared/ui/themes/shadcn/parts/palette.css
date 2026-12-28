@@ -1,6 +1,6 @@
 /* The command bar: the command menu of a web app's docs. A panel 8 px in from its edges with a soft 4 px ring, its field a box of
    its own, 40 px rows, what the keys do along the bottom. */
-.shadcn .palette-layer { --layer-left: 0px; position: absolute; z-index: 5; inset: 0 0 0 var(--layer-left); }
+.shadcn .palette-layer { --layer-left: 0px; position: absolute; z-index: 55; inset: 0 0 0 var(--layer-left); }
 .shadcn .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: light-dark(rgb(0 0 0 / 24%), rgb(0 0 0 / 50%)); }
 .shadcn[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
 .shadcn .palette {

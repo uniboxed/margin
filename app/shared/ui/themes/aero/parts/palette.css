@@ -1,7 +1,7 @@
 /* The command bar. For a new tab, the Start menu: a window of glass standing over the round button, the answers on a white
    sheet with the search box at its foot, the space's picture half out of its top, Margin's places on dark glass at the
    right. For the address in front, the list that drops from the address, the field where the address is. */
-.aero .palette-layer { --layer-x: var(--layer-left); position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 5; }
+.aero .palette-layer { --layer-x: var(--layer-left); position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 55; }
 .arcadia.aero[data-side="right"] .palette-layer { --layer-x: 0px; left: 0; right: var(--layer-left); }
 .aero .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: transparent; }
 .aero .palette { --pick-ink: var(--k-fg); position: absolute; top: 12px; left: calc(50vw - var(--layer-x)); transform: translateX(-50%); display: flex; flex-direction: column; width: min(640px, 100vw - 32px); max-height: min(430px, 100vh - 28px); padding: 7px; direction: ltr; user-select: none; }

@@ -160,6 +160,24 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
               await eventually(async () => assert.equal(await clear(), 'row, row, row', nth < 0 ? 'the last tab' : 'the second tab'), { timeout: 3000 });
             }
 
+            // ---- the command bar opened over a preview card: over it whole, its field and its rows (Ubuntu's lay under the card) ----
+            for (const how of [{ address: true }, { newTab: true }]) {
+              await stage.mount({ ui: { peek: { url: 'https://harbor.example/boats', title: 'Boats', loading: false } } });
+              await stage.still();
+              await page.evaluate((h) => (window as any).__rt.runtime.openPalette(h), how);
+              await stage.still();
+              const bar = await page.evaluate(() => {
+                const root = (window as any).__rt.runtime.view.rootElement().getRootNode() as ShadowRoot;
+                const layer = root.querySelector('.palette-layer')!, field = layer.querySelector('[m-input="palette"], input')!;
+                const rows = [...layer.querySelectorAll('.result')].filter((r) => r.checkVisibility() && r.getBoundingClientRect().height > 0);
+                // (Of a row, what its own list shows.)
+                const at = [field, ...rows].flatMap((e) => { const b = e.getBoundingClientRect(), l = e === field ? b : e.closest('[role="listbox"]')?.getBoundingClientRect() ?? b, y = b.top + b.height / 2; return y > l.top && y < l.bottom ? [0.02, 0.5, 0.98].map((k) => root.elementFromPoint(b.left + b.width * k, y)) : []; });
+                return { rows: rows.length, points: at.length, off: [...new Set(at.filter((e) => !layer.contains(e)).map((e) => e?.className || e?.localName))] };
+              });
+              assert.ok(bar.rows >= 1 && bar.points >= 6, `its rows: ${JSON.stringify(bar)}`);
+              assert.deepEqual(bar.off, [], `the command bar over a preview card, ${Object.keys(how)[0]}`);
+            }
+
             // ---- a notice: whole, its words and buttons on top, and never on the window's own three ----
             const notice = { id: 'n', text: 'Safari has a new window open outside Margin.', actions: [{ id: 'show', label: 'Show it here' }, { id: 'leave', label: 'Leave it' }] };
             const over = { sidebarPinnedOpen: false };

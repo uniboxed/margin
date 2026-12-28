@@ -1,5 +1,5 @@
 /* Over the page, from the sidebar's edge on (the sidebar stays the person's while it's open), centered on the window. */
-.gray .palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 5; }
+.gray .palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 55; }
 .gray .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: transparent; }
 .arcadia.gray[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
 .gray .palette { --rows: 8; --rh: 24px; position: absolute; top: max(8px, calc(50% - 190px)); left: calc(50% - var(--layer-left) / 2); transform: translateX(-50%); display: flex; flex-direction: column; width: min(620px, calc(100% + var(--layer-left) - 32px)); direction: ltr; user-select: none; }

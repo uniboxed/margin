@@ -1,6 +1,6 @@
 /* The overview: #222222 over the workspace, dark in both modes and never see-through (the page isn't dimmed, it's gone). */
 .arcadia.look.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"]) .palette-layer { --layer-left: var(--u-dock); }
-.arcadia.ubuntu .palette-layer { position: absolute; z-index: 5; inset: var(--k-strip) 0 0 var(--layer-left); background: var(--u-sys); color-scheme: dark; }
+.arcadia.ubuntu .palette-layer { position: absolute; z-index: 55; inset: var(--k-strip) 0 0 var(--layer-left); background: var(--u-sys); color-scheme: dark; }
 .arcadia.ubuntu[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
 .arcadia.ubuntu[data-sidebar="hidden"] .palette-layer { inset: 0; }
 .arcadia.ubuntu[data-sidebar="peek"] .palette-layer { top: 0; }

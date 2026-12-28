@@ -1,5 +1,5 @@
 /* The layer starts at the pane's edge: the pane stays the person's while it's open. */
-.fluent .palette-layer { --layer-left: 0px; position: absolute; z-index: 5; inset: 0 0 0 var(--layer-left); }
+.fluent .palette-layer { --layer-left: 0px; position: absolute; z-index: 55; inset: 0 0 0 var(--layer-left); }
 .arcadia.fluent[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
 .fluent .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: transparent; }
 .fluent .palette {

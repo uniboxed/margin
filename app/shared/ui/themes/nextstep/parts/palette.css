@@ -1,5 +1,5 @@
 /* Find or Open: a panel of 684 by 418 over the page's area, a third of the way down; nothing behind it is dimmed. */
-.nextstep .palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 5; }
+.nextstep .palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 55; }
 .nextstep .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; }
 .nextstep .palette {
   position: absolute; top: max(8px, (100% - 418px) * 0.34); left: calc(50% - (var(--card-far, 0px) - 10px) / 2); display: block; box-sizing: border-box; width: min(684px, 100% - 16px); height: min(418px, 100% - 16px); overflow: hidden;

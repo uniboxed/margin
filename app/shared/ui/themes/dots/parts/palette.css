@@ -1,6 +1,6 @@
 /* The command bar: what's typed on a display, in dots 3 apart that fall on the unlit ones; under it the results, pills, the
    picked one turned black with a red button at its end. The sidebar stays the person's: the layer starts at its edge. */
-.dots .palette-layer { --layer-left: 0px; position: absolute; inset: 0 0 0 var(--layer-left); z-index: 5; }
+.dots .palette-layer { --layer-left: 0px; position: absolute; inset: 0 0 0 var(--layer-left); z-index: 55; }
 .arcadia.dots:not([data-sidebar="hidden"], [data-sidebar="peek"]) .palette-layer { --layer-left: var(--width); }
 .arcadia.dots[data-sidebar="peek"] .palette-layer { --layer-left: calc(var(--float-inset) + var(--width)); }
 .arcadia.dots[data-side="right"] .palette-layer { inset: 0 var(--layer-left) 0 0; }

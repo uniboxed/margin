@@ -1,6 +1,6 @@
 /* The journey planner: a sign let down over the page; From and To on a plate, joined by a dotted line; under them the ways
    there, each with its badge, the one picked a white sign with a black arrow. */
-:where(.crowd) .palette-layer { position: absolute; inset: 0; z-index: 5; }
+:where(.crowd) .palette-layer { position: absolute; inset: 0; z-index: 55; }
 :where(.crowd) .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: rgb(10 12 15 / 34%); animation: crowd-shown 90ms linear; }
 :where(.crowd) .palette { --rows: 7; color-scheme: dark; position: absolute; top: max(8px, calc(50% - 250px)); left: 50%; display: flex; flex-direction: column; box-sizing: border-box; width: min(660px, calc(100% - 24px)); max-height: calc(100% - max(8px, calc(50% - 250px)) - 8px); margin-left: calc(min(660px, 100% - 24px) / -2); padding: 14px 12px 10px; border-radius: var(--k-r-card); background: linear-gradient(var(--accent), var(--accent)) 0 0 / 100% 5px no-repeat, var(--t-sign); color: #ffffff; box-shadow: 0 0 0 1px #3a4049, 0 2px 4px rgb(0 0 0 / 30%), 0 24px 60px rgb(0 0 0 / 42%); overflow: hidden; font: 500 16px/22px var(--k-font); user-select: none; animation: crowd-lower 130ms cubic-bezier(.2, .8, .3, 1); }
 @media (max-height: 460px) { :where(.crowd) .palette { --rows: 4; } }

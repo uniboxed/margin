@@ -1,7 +1,7 @@
 /* The command bar. The field is the painting's large white plane; down its side runs a narrow one, and the chosen row joins it,
    so both are one shape that moves with the arrow keys. Its color says what Return does: red goes to a page or a tab, yellow
    searches, blue is one of Margin's commands. Two of its lines run on past the corner, as the laths of a chair do. */
-.blocks .palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 5; }
+.blocks .palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 55; }
 .blocks .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: transparent; }
 .blocks .palette { --rows: 7; --kind: var(--red); --kind-ink: #ffffff; --side: 72px; --top: max(26px, calc(50% - 200px)); position: absolute; top: var(--top); left: calc(50% - var(--layer-left) / 2); transform: translateX(-50%); display: grid; grid-template: "sign search" auto "plane list" minmax(0, 1fr) / var(--side) minmax(0, 1fr); box-sizing: border-box; width: min(700px, calc(100% + var(--layer-left) - 64px)); max-height: calc(100% - var(--top) - 34px); border: var(--l3) solid var(--line); box-shadow: 0 0 0 1px var(--rim); background: var(--paper); color: var(--k-fg); direction: ltr; font: 600 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
 .blocks .palette:not(:has([aria-selected="true"])) { --kind: var(--gray); --kind-ink: var(--k-fg); }
