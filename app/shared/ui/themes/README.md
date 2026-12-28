@@ -1128,7 +1128,7 @@ Lay out any of these, in any order (leave out what you don't want):
     each `id`, `label`, `selected`; with `has`), `note` and `hasNote` (adding one, or why one was refused: show it, it's
     the only word of what went wrong), `dropping` (a file is being dragged over your picker: Margin takes it when it's
     dropped there; e.g. `m-class:dropping="{{picker.picture.dropping}}"`);
-  - `all` (Use for All Spaces: its `label` says when it's done) and `done`.
+  - `all` (Use for All Spaces: its `label` says when it's done, and that pressing it again takes it back) and `done`.
 
   A colour is a value for your CSS: `m-style:--swatch="{{p.color}}"`. `picker.run` runs only an item the picker shows
   right now.

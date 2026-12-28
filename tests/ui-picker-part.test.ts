@@ -14,7 +14,7 @@ import { SPACE_COLORS } from '../app/shared/ui/behaviors/menu-items.ts';
 import { backgroundOf } from '../extension/shared/space-background.ts';
 
 const some = (bg: Record<string, unknown>) => stateOf(backgroundOf(bg));
-const ui = (state = some({ colors: ['#6c5ce7', '#00b894'], intensity: 0.55, texture: 'sand', amount: 0.3, appearance: 'dark' }), page = 0, all = false): PickerUi => ({ spaceId: 'a', state, page, all });
+const ui = (state = some({ colors: ['#6c5ce7', '#00b894'], intensity: 0.55, texture: 'sand', amount: 0.3, appearance: 'dark' }), page = 0, all: PickerUi['all'] = null): PickerUi => ({ spaceId: 'a', state, page, all });
 
 test('picker view: everything a theme draws, in Margin\'s words, as the state is', () => {
   const v = pickerView(ui());
@@ -28,7 +28,7 @@ test('picker view: everything a theme draws, in Margin\'s words, as the state is
   assert.deepEqual([v.texture.value, v.texture.name, v.texture.amount, v.texture.text, v.texture.showing], ['sand', 'Sand', 30, 'Sand, 30%', true]);
   assert.deepEqual(v.textures.map((t) => [t.id, t.selected]), TEXTURES.map((t) => [`texture:${t}`, t === 'sand']));
   assert.deepEqual(v.amounts.map((a) => [a.id, a.label]), [['amount:0', 'Off'], ['amount:25', '25%'], ['amount:50', '50%'], ['amount:75', '75%'], ['amount:100', '100%']]);
-  assert.deepEqual([v.all.label, pickerView(ui(undefined, 0, true)).all.label, v.done.label], ['Use for All Spaces', 'Used for all spaces', 'Done']);
+  assert.deepEqual([v.all.label, pickerView(ui(undefined, 0, 'undo')).all.label, pickerView(ui(undefined, 0, 'same')).all.label, v.done.label], ['Use for All Spaces', 'Undo for All Spaces', 'Used for all spaces', 'Done']);
   const none = pickerView(ui(stateOf(null)));
   assert.deepEqual([none.empty, none.colors.countLabel, none.colors.remove.disabled, none.colors.hasRule, none.textures.some((t) => t.selected)], [true, '0 colors', true, false, false], 'nothing yet');
   assert.deepEqual(pickerView(ui(undefined, 7)).presets.map((p) => p.color), [...PRESET_PAGES[2]], 'a page past the last: round again');
@@ -63,7 +63,7 @@ test('picker items: each does its edit; nothing for what isn\'t one', () => {
   assert.equal(commit('texture:prev').state.texture, 'grain');
   assert.equal(commit('amount:75').state.amount, 0.75);
   assert.equal(commit('intensity:20').state.intensity, 0.2);
-  assert.deepEqual([runItem(u, 'all'), runItem(u, 'done')], [{ kind: 'all' }, { kind: 'done' }]);
+  assert.deepEqual([runItem(u, 'all'), runItem(ui(undefined, 0, 'undo'), 'all'), runItem(u, 'done')], [{ kind: 'all' }, { kind: 'undo' }, { kind: 'done' }], 'pressed again, it\'s taken back');
   for (const bad of ['appearance:purple', 'colors:many', 'preset:9', 'preset:x', 'presets:up', 'texture:velvet', 'amount:30', 'amount:', 'intensity:5', 'intensity:1000', 'all:now', 'done:x', 'nope', '', 'toString', '__proto__:x']) assert.equal(runItem(u, bad), null, bad);
   assert.equal(runItem(ui(some({ colors: ['#111111', '#222222', '#333333'] })), 'colors:add'), null, 'not past three');
   assert.equal(runItem(ui(stateOf(null)), 'colors:remove'), null);

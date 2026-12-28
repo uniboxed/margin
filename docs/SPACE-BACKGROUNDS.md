@@ -265,7 +265,8 @@ it. The code: `app/shared/ui/background.ts` (the layer), `background-look.ts` (w
   - preset pages (five pages of nine, today's 8 `SPACE_COLORS` on page one; a preset is its exact colour);
   - the wavy slider (the intensity);
   - the dial (turn the ring, drag the centre, scroll; a click or a sideways swipe the next texture; at 0 a texture starts at 25%);
-  - Use for All Spaces, Done.
+  - Use for All Spaces, Done. With no colour picked, every space gets this one's own colour and no background, so they look alike; pressed again, before anything else changes, it takes that back ("Undo for All Spaces"). ⌘Z and Escape put every space back too.
+  - The slider, the dial and + with no colour picked start from the space's own colour. Light and Dark don't (decisions/2026-12-08-space-appearance-alone.md).
   - A picture (step 7, built): Add Picture… (Margin.app's file picker) or a file dropped on the panel; then its
     thumbnail (Change Picture…), Fill / Fit / Tile, Remove Picture. Only where the host serves pictures (Margin.app);
     a theme's own picker has the same items (`picker.picture`).
