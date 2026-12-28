@@ -1,8 +1,12 @@
-// Firefox's new tabs from a page in one of Margin's windows (extension/engines/gecko/new-tabs.ts): which clicks and which
-// `window.open`s are opened as popups, and what's left as the page and Firefox have it.
+// New tabs from a page in one of Margin's windows (extension/content/new-tabs.ts, with Firefox's and Chromium's own ways in
+// extension/engines/): which clicks and which `window.open`s are opened as popups, and what's left as the page has it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { asksWindow, looksBare, opensFrom, popupOver, startNewTabs } from '../new-tabs.ts';
+import { asksWindow, opensFrom, startNewTabs as start } from '../extension/content/new-tabs.ts';
+import { looksBare, ways as firefox } from '../extension/engines/gecko/new-tabs.ts';
+import { looksBare as looksBareChromium, overPageOpen, reachPageOpen, ways as chromium } from '../extension/engines/chromium/new-tabs.ts';
+
+const startNewTabs = (win: any, ends: Parameters<typeof start>[1]) => start(win, ends, firefox);
 
 const link = (href: string, attrs: Record<string, string> = {}) => ({
   nodeType: 1, localName: 'a', href, hasAttribute: (k: string) => k === 'href' || k in attrs, getAttribute: (k: string) => attrs[k] ?? null,
@@ -19,6 +23,7 @@ test('a click that opens a new tab: which, in front or behind, with an opener or
   assert.deepEqual(opens({ target: '_blank', rel: 'opener' }), ['_blank', '', true]);
   assert.deepEqual(opens({ target: '_blank', rel: 'noreferrer noopener' }), ['_blank', 'noreferrer', true]);
   assert.deepEqual(opens({ target: 'other' }), ['other', '', true], 'a window by its name');
+  assert.deepEqual(opensFrom(click({ ...link(at, { target: 'other' }), referrerPolicy: 'no-referrer' }))?.rest, 'noreferrer', 'the page\'s own word on where it came from');
   assert.deepEqual(opens({}, { metaKey: true }), ['_blank', 'noopener', false], '⌘: behind');
   assert.deepEqual(opens({}, { metaKey: true, shiftKey: true }), ['_blank', 'noopener', true], '⇧⌘: in front');
   assert.deepEqual(opens({ target: '_blank' }, { type: 'auxclick', button: 1 }), ['_blank', 'noopener', false], 'the middle button');
@@ -67,7 +72,7 @@ test('in a popup Margin hosts: a new tab opened over the window, as a popup, the
   assert.deepEqual(w.opened, [[at, '_blank', OVER], ['', 'named', `${OVER},noreferrer`]]);
   for (const [name, features] of [['_self', ''], ['', 'width=400']]) assert.equal(its.open(at, name, features, plain), 'as asked');
   assert.deepEqual([w.opened.length, said], [2, [true, true]]);
-  assert.equal(popupOver({ ...w, screenX: NaN }), OVER.replace('10', '0'));
+  assert.equal(firefox.over({ ...w, screenX: NaN }), OVER.replace('10', '0'));
 });
 
 test('anywhere else a page is as it is; a window taken by Margin later is known at its next word', async () => {
@@ -90,4 +95,46 @@ test('anywhere else a page is as it is; a window taken by Margin later is known 
     await comes('focus');
     assert.equal(asked, 2, `${how}: known, not asked again`);
   }
+});
+
+// Chromium: a window's sizes as it says them (33 over the page: Margin's), and the page's own `window.open` in the page's world.
+const OVER_CHROMIUM = 'popup=yes,left=10,top=20,width=800,height=565';
+test('Chromium: the same, its popup as big as the window it is over; a tab behind once its click is over', async () => {
+  const w = Object.assign(page(), { innerHeight: 600 }), said: boolean[] = [], later: (() => void)[] = [];
+  assert.equal(looksBareChromium(w), true);
+  assert.equal(looksBareChromium({ ...w, innerHeight: 520 }), false, 'an ordinary window, or a frame\'s');
+  start(w, { hosted: async () => true, says: (a) => { said.push(a); } }, { ...chromium, after: (open) => { later.push(open); } });
+  await settle();
+  const go = (e: any) => w.on.click!.forEach((fn) => fn({ ...e, preventDefault: () => {} }));
+  go(click(link(at, { target: '_blank' })));
+  assert.deepEqual([said, w.opened, later.length], [[true], [[at, '_blank', `${OVER_CHROMIUM},noopener`]], 0]);
+  go(click(link(at), { metaKey: true }));
+  go(click(link(at), { metaKey: true, shiftKey: true }));
+  assert.deepEqual([said.length, w.opened.length, later.length], [1, 1, 2], 'during a ⌘ click Chromium opens a tab behind, whatever is asked');
+  for (const open of later) open();
+  assert.deepEqual([said, w.opened.length], [[true, false, true], 3]);
+});
+
+test('Chromium: a page\'s own window.open asks its page\'s end in the same call; no answer: as the page asked', async () => {
+  const w = Object.assign(new EventTarget(), { opened: [] as unknown[][], CustomEvent, String, open(...a: unknown[]) { w.opened.push(a); return 'the window'; } }) as any;
+  const world = globalThis as any, before = world.window;
+  const says = '0123456789abcdef0123456789abcdef';
+  world.window = w;
+  try { overPageOpen(says); } finally { world.window = before; }
+  assert.equal(w.open(at, '', 'noopener'), 'the window');
+  assert.deepEqual(w.opened, [[at, '', 'noopener']], 'nothing there to ask');
+  w.opened.length = 0;
+  const asked: unknown[] = [];
+  w.addEventListener(says, (e: CustomEvent) => { asked.push(JSON.parse(e.detail)); if (asked.length < 3) w.dispatchEvent(new CustomEvent(`${says}-as`, { detail: OVER_CHROMIUM })); });
+  w.open(at);
+  w.open(undefined, 'named');
+  w.open(at, '_self');
+  assert.deepEqual(asked, [['', ''], ['named', ''], ['_self', '']]);
+  assert.deepEqual(w.opened, [[at, '_blank', OVER_CHROMIUM], ['', 'named', OVER_CHROMIUM], [at, '_self']], 'an answer is for one call');
+
+  const ran: any[] = [];
+  const api = { scripting: { executeScript: async (how: unknown) => { ran.push(how); } } };
+  assert.equal(await reachPageOpen(api, 7, 3, says), true);
+  assert.equal(await reachPageOpen(api, 7, 0, 'a name of the page\'s'), false);
+  assert.deepEqual(ran.map((r) => [r.target, r.world, r.func, r.args]), [[{ tabId: 7, frameIds: [3] }, 'MAIN', overPageOpen, [says]]]);
 });

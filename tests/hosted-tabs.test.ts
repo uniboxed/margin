@@ -1062,7 +1062,7 @@ test('a page a page opened, loaded before it was an item\'s: its load said once'
   }
 });
 
-test('opensTab: a popup its page said is a tab (Firefox\'s) is said as one, once, in front or not', async () => {
+test('opensTab: a popup its page said is a tab is said as one, once, in front or not', async () => {
   const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
   const pushed: Record<string, unknown>[] = [];
   const h = createHostedTabs(() => withMove(f), async (d) => d, (_w, msg) => pushed.push(msg));
@@ -1095,6 +1095,14 @@ test('opensTab: a popup its page said is a tab (Firefox\'s) is said as one, once
     assert.deepEqual([got?.win.id, got?.there === true], [80, there]);
     assert.deepEqual(made, [there ? { type: 'popup', tabId: id, left: 0, top: 0, width: 500, height: 400 } : { type: 'popup', tabId: id, focused: true }]);
   }
+  // Its place refused (mostly off the screen): made wherever the browser puts it.
+  made.length = 0;
+  f.tabs.set(312, { id: 312, windowId: 312, url: '', active: true });
+  h.opensTab(100, true);
+  await h.navigationTarget({ sourceTabId: 100, tabId: 312, url: 'https://new.example/' }, { ...windows, create: async (p) => { if ('left' in p) throw new Error('bounds'); return make(p); } });
+  await h.adopt({ tabId: 312, itemId: 't-dddd' });
+  assert.equal((await h.popupFor('t-dddd', 'https://new.example/', make as never))?.there, true);
+  assert.deepEqual(made, [{ type: 'popup', tabId: 312 }]);
 });
 
 test('activity reports only the hosted page, and ignores private tabs and other windows', async () => {

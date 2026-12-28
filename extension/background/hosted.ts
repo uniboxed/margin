@@ -151,8 +151,8 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
   const pendingTargets = new Map<number, number>();
   // The tabs whose next window is to be a new tab, by their page's word (`opensTab`), and when it was said.
   const opening = new Map<number, { active: boolean, at: number }>();
-  // ...and the tabs that came so in a popup of their own, which has an address bar (Firefox's, for any window a page
-  // opens): one without made around each at once, in its place, their item's window then (`popupFor`).
+  // ...and the tabs that came so in a popup of their own, which has an address bar (as any window a page opens): one
+  // without made around each at once, in its place, their item's window then (`popupFor`).
   const inPopup = new Map<number, Promise<{ id?: number } | null>>();
   // Safari says no opener for a page's new tab (no `openerTabId`, no onCreatedNavigationTarget): the tab Margin last
   // showed in each of its windows (a show's, a retag's), taken as the opener of a page's new tab there; and the windows
@@ -594,7 +594,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       pendingTargets.delete(tabId);
       return this.navigationTarget({ sourceTabId, tabId, url }, windows);
     },
-    /** A page of an item's said the window it opens next is a tab (Firefox's: engines/gecko/new-tabs.ts), in front or not. */
+    /** A page of an item's said the window it opens next is a tab (content/new-tabs.ts), in front or not. */
     opensTab(tabId: number, active: boolean) { if (tagged(tabId)) opening.set(tabId, { active, at: Date.now() }); },
     forgetTarget(tabId: number) { pendingTargets.delete(tabId); targets.delete(tabId); opening.delete(tabId); adopted.delete(tabId); inPopup.delete(tabId); },
     /** A new tab a page opened (`webNavigation.onCreatedNavigationTarget`: a `target=_blank` link, `window.open`, a
@@ -622,7 +622,11 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       const b = w as { left?: number, top?: number, width?: number, height?: number } | null;
       const all = b && [b.left, b.top, b.width, b.height].every(Number.isFinite) ? { left: b.left, top: b.top, width: b.width, height: b.height } : null;
       const bounds = popup ? all : null;
-      if (asTab && w.type === 'popup' && windows.create) inPopup.set(d.tabId, windows.create({ type: 'popup', tabId: d.tabId, ...all }).then((n) => n ?? null, () => null));
+      if (asTab && w.type === 'popup' && windows.create) {
+        // (In its place; one mostly off the screen is refused: wherever the browser puts it, the app places it.)
+        const around = (at: object) => windows.create!({ type: 'popup', tabId: d.tabId, ...at });
+        inPopup.set(d.tabId, around(all ?? {}).catch(() => (all ? around({}) : null)).then((n) => n ?? null, () => null));
+      }
       const title = popup && typeof (tab as { title?: string }).title === 'string' ? (tab as { title: string }).title.slice(0, 512) : '';
       push(source.windowId, { type: 'hostTabOpened', openerItemId: opener, tabId: d.tabId, url, active: asTab ? asTab.active : tab.active === true, windowType: popup ? 'popup' : 'normal', ...(bounds ? { bounds } : {}), ...(title ? { title } : {}) });
       return true;

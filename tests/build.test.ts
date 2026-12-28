@@ -56,7 +56,9 @@ test('each build loads one bundled script per context', () => {
     // Nothing in the page's world (the page box, removed 2026-11-16: DECISIONS.md "Hosted only"): from
     // the manifest, registered by the background, or in the build.
     assert.equal(manifest.content_scripts.find((c: ContentScript) => c.world === 'MAIN'), undefined, target);
-    assert.doesNotMatch(background, /\bregisterContentScripts|world: ?["']MAIN["']/, `${target}: no script registered for the page's world`);
+    assert.doesNotMatch(background, /\bregisterContentScripts/, `${target}: no script registered for the page's world`);
+    // (But a page's own `window.open` in Chromium, in Margin's windows alone: engines/chromium/new-tabs.ts `reachPageOpen`.)
+    assert.equal(background.match(/world: ?["']MAIN["']/g)?.length ?? 0, target === 'chrome' ? 1 : 0, `${target}: nothing else run in the page's world`);
     for (const gone of ['content/page.bundle.js', 'content/page', 'content/layout']) assert.ok(!existsSync(join(dir, gone)), `${target}/${gone}: gone`);
     // Each built-in theme ships as its package (read by the background for
     // Margin.app); no theme script is registered.
@@ -204,7 +206,10 @@ test('Firefox\'s build: its id the one Margin.app\'s host file names, its new-ta
   const built = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
   assert.deepEqual(built.content_scripts.map((c: ContentScript) => c.js), [['content/content.bundle.js'], ['content/new-tabs-page.bundle.js']]);
   assert.ok(statSync(join(dir, 'content/new-tabs-page.bundle.js')).size > 0);
-  for (const target of ['safari', 'chrome'] as const) assert.ok(!existsSync(join(root, 'dist', DIST[target], 'content/new-tabs-page.bundle.js')), target);
+  // (Chrome's own is another; Safari's pages are tabs of one window: none.)
+  const page = (target: 'chrome' | 'firefox') => readFileSync(join(root, 'dist', DIST[target], 'content/new-tabs-page.bundle.js'), 'utf8');
+  assert.ok(page('firefox').includes('exportFunction') && !page('chrome').includes('exportFunction'));
+  assert.ok(!existsSync(join(root, 'dist', DIST.safari, 'content/new-tabs-page.bundle.js')));
 });
 
 test('Chrome\'s build: a fixed key, whose id is the one Margin.app\'s host files name (app/engines/chromium/src/lib.rs, the connector\'s)', () => {

@@ -1,5 +1,6 @@
-// The page's end of new-tabs.ts: a content script of its own (manifest.json), in every frame.
-import { looksBare, startNewTabs } from './new-tabs.ts';
+// Firefox's end of content/new-tabs.ts: a content script of its own (manifest.json), in every frame.
+import { startNewTabs } from '../../content/new-tabs.ts';
+import { looksBare, ways } from './new-tabs.ts';
 
 const win = globalThis as any;
 const api = win.browser ?? win.chrome;
@@ -14,7 +15,7 @@ if (!win.marginNewTabs) {
       return yes;
     },
     says: (active) => { void say({ type: 'opensTab', active }); },
-  });
+  }, ways);
   // The page's own `window.open`: before any script of a page that starts in a window that looks like Margin's, else once its window is Margin's.
   function overPage() {
     if (page || typeof win.exportFunction !== 'function') return;

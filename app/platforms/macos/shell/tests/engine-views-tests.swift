@@ -108,6 +108,11 @@ private func heldFromThePick() {
         check("a pick's hold: ...the next pick's isn't let go by that one's end", next != nil && r.world.frozen)
         r.run { await r.engine.releasePick(next ?? 0) }
         check("a pick's hold: ...but by its own", !r.world.frozen)
+        let more = r.engine.holdPick(most: 1.2)
+        r.later(1.1)
+        check("a longer hold: a browser's last windows opening: still held", more != nil && r.world.frozen)
+        r.later(0.2)
+        check("a longer hold: ...and no longer than that", !r.world.frozen)
     }
     // Something's to be seen before its show is over: let go at once.
     for (what, happens) in [

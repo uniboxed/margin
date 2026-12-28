@@ -1530,11 +1530,13 @@ final class HostEngine {
         for token in held { letGo(token) }
     }
     // (Not over another app, or on another Desktop. Several picks one after the other: a new one no more once it's held for long.)
-    func holdPick() -> Int? {
+    // (`most`: a browser's last windows opened before its toolbar comes, over the page, take longer: `lastWindows`. macOS lets go
+    // by itself at two seconds.)
+    func holdPick(most: Double) -> Int? {
         guard sys.frontsAtOnce, !hidden, !quitting, !desktopAway, inFront.map({ $0 == own || pids.contains($0) }) != false,
               holds.isEmpty || !sys.freezeLive || sys.now() - heldAt < 0.3, let token = hold() else { return nil }
         let since = heldAt
-        Task { await sys.sleep(max(0, since + 0.5 - sys.now())); if heldAt == since, holds.contains(token) { letGo() } }
+        Task { await sys.sleep(max(0, since + most - sys.now())); if heldAt == since, holds.contains(token) { letGo() } }
         return token
     }
     // One already on goes on for what comes next, as long as any.

@@ -134,8 +134,8 @@ protocol HostedEngine: AnyObject {
     // `focusPages`); nil: none was a Safari window.
     func focusPages(_ ids: [HostID]) async -> String?
     // The screen held from a pick until its show is over (margin-core session/screen.rs, HostEngine `holdPick`): its
-    // token; nil: not held. Let go once Margin's page has drawn what it picked (`releasePick`).
-    func holdPick() -> Int?
+    // token; nil: not held. Let go once Margin's page has drawn what it picked (`releasePick`), or after `most` seconds.
+    func holdPick(most: Double) -> Int?
     func releasePick(_ token: Int) async
     // A Safari window found again by its place (margin-core session/relearn.rs, HostEngine `copyWindowByPlace`): the
     // one window a profile's copy lists where the host's window is; nil: none, or not that sure.
@@ -274,7 +274,8 @@ extension HostedEngine {
     func liveFollowers() -> (follow: Int, visible: Int) { (shownFillsPage ? 1 : 0, shown == nil ? 0 : 1) }
     var knownAppMinimums: [String: CGSize] { [:] }
     func focusPages(_ ids: [HostID]) async -> String? { nil }
-    func holdPick() -> Int? { nil }
+    func holdPick(most: Double) -> Int? { nil }
+    func holdPick() -> Int? { holdPick(most: 0.5) }
     func releasePick(_ token: Int) async {}
     func copyWindowByPlace(_ id: HostID, profile: String) -> Int? { nil }
     func start(bundleId: String) async -> HostApp? { nil }

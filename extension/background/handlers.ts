@@ -629,10 +629,13 @@ export const handlers = {
     if (sender?.app || win == null || (key !== 'close' && key !== 'expand') || !hostedTabs.isCard(win)) return false;
     return appLink.push(win, { type: 'cardKey', key });
   },
-  // Firefox's pages (engines/gecko/new-tabs.ts): whether Margin hosts this page's window, and the window it opens next a tab.
-  async hostedPage(_message: object, sender: BrowserMessageSender) {
+  // A page's new tabs (content/new-tabs.ts): whether Margin hosts this page's window (and then, in Chromium, its own
+  // `window.open` reached, by the name `says`), and the window it opens next a tab.
+  async hostedPage({ says }: { says?: string }, sender: BrowserMessageSender) {
     const id = sender?.tab?.windowId;
-    return Number.isInteger(id) && hostedTabs.isHosted(id as number);
+    if (sender?.app || !Number.isInteger(id) || !hostedTabs.isHosted(id as number)) return false;
+    if (says && Number.isInteger(sender.tab!.id)) await engine.reachPageOpen?.(api, sender.tab!.id as number, sender.frameId ?? 0, says);
+    return true;
   },
   async opensTab({ active }: { active?: boolean }, sender: BrowserMessageSender) {
     if (sender?.app || !Number.isInteger(sender?.tab?.id)) return false;

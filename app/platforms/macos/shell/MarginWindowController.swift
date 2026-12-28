@@ -3910,12 +3910,19 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     // A browser set to go on where it was puts the person's last windows into the first ordinary one made in a run, which would be
     // the page's, for its toolbar. Its own New Window before that: they come where they were, and are nothing of Margin's.
-    private func lastWindows(_ its: PageBrowserTools, _ profile: String, _ pid: pid_t, _ number: Int, _ session: HostedSession) async {
+    // They come over the page, until its own window is made again in front of them: the screen is held still from before the
+    // first (its token, to let go then; nil: not held), or an empty one was seen for a third of a second (Brave, 2026-12-27).
+    private func lastWindows(_ its: PageBrowserTools, _ profile: String, _ pid: pid_t, _ number: Int, _ session: HostedSession) async -> Int? {
         guard await Task.detached(priority: .userInitiated, operation: { its.opensLast(copy: profile) }).value,
-              let there = await session.links.request(profile: profile, "hostOrdinaryWindow", [:]).result?["there"] as? Bool, !there,
-              await its.newWindow(pid: pid, window: number) else { return }
+              let there = await session.links.request(profile: profile, "hostOrdinaryWindow", [:]).result?["there"] as? Bool, !there else { return nil }
+        let held = session.engine.holdPick(most: 1.2)
+        guard await its.newWindow(pid: pid, window: number) else {
+            if let held { await session.engine.releasePick(held) }
+            return nil
+        }
         _ = await session.links.request(profile: profile, "hostOrdinaryWindow", ["waits": true])
         Diagnostics.note("\(profile): its last windows opened again, before a window with its toolbar")
+        return held
     }
 
     // The same of a page of another browser's (PageBrowserTools). Which extensions there are is read from its profile's files; one
@@ -3932,12 +3939,15 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             // (One turned off or taken out since: nothing. Not readable: the browser's own menu, to pick from.)
             let all = await read(), one = all?.first { $0.id == id }
             guard current(number), all == nil || one != nil else { return false }
-            await lastWindows(its, profile, pid, number, session)
-            guard current(number) else { return false }
-            return await session.engine.overBrowserToolbar(number, waits: one?.waits ?? 1.2) { now in
+            let held = await lastWindows(its, profile, pid, number, session)
+            func letGo() async { if let held { await session.engine.releasePick(held) } }
+            let done = !current(number) ? nil : await session.engine.overBrowserToolbar(number, waits: one?.waits ?? 1.2) { now in
+                await letGo()
                 guard current(now) else { return nil }
                 return await its.press(one, of: all ?? [], pid: pid, window: now)
-            } ?? false
+            }
+            await letGo()
+            return done ?? false
         case .permissions, .settings, .inspector, .console:
             if let done = await its.open(tool, pid: pid, window: number) { return done }
             let answer = await session.links.request(profile: profile, "hostBrowserPage", ["itemId": item, "page": tool == .settings ? "extensions" : "site"])

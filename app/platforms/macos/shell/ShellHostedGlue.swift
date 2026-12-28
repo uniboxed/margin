@@ -183,7 +183,7 @@ final class LateHostEngine: HostedEngine {
     var knownAppMinimums: [String: CGSize] { resolve()?.knownAppMinimums ?? [:] }
     func focusPages(_ ids: [HostID]) async -> String? { await resolve()?.focusPages(ids) }
     func copyWindowByPlace(_ id: HostID, profile: String) -> Int? { resolve()?.copyWindowByPlace(id, profile: profile) }
-    func holdPick() -> Int? { resolve()?.holdPick() }
+    func holdPick(most: Double) -> Int? { resolve()?.holdPick(most: most) }
     func releasePick(_ token: Int) async { await resolve()?.releasePick(token) }
 }
 
