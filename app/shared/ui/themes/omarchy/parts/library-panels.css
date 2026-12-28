@@ -24,11 +24,15 @@
   section label:hover { color: var(--o-fg); }
   section label:focus-within { outline: 1px solid var(--o-fg); }
   section .ui-tool { min-width: 24px; height: 24px; padding: 0 6px; font-size: 14px; }
-  .ui-switch { width: 14px; height: 14px; margin: 0 6px; padding: 0; border: 1px solid var(--o-line); background: var(--o-fill); }
-  .ui-switch::after { width: 12px; height: 12px; margin: 0; border: 0; border-radius: 0; background: var(--o-bg); box-shadow: none; clip-path: var(--o-tick); transform: none; }
+  /* (A box of 14 to see, 24 to hit.) */
+  .ui-switch { position: relative; width: 24px; height: 24px; margin: 0 1px; padding: 0; border: 0; background: none; }
+  .ui-switch::before { content: ""; position: absolute; inset: 5px; border: 1px solid var(--o-line); background: var(--o-fill); }
+  .ui-switch:hover::before { background: var(--o-hover); }
+  .ui-switch.ui-on::before { border-color: var(--o-accent); background: var(--o-accent); }
+  .ui-switch.ui-on::after { position: absolute; inset: 6px; width: 12px; height: 12px; margin: 0; border: 0; border-radius: 0; background: var(--o-bg); box-shadow: none; clip-path: var(--o-tick); }
   .ui-switch:not(.ui-on)::after { content: none; }
-  .ui-switch.ui-on { border-color: var(--o-accent); background: var(--o-accent); }
-  .ui-switch:focus-visible { outline: 1px solid var(--o-fg); outline-offset: 2px; }
+  .ui-switch.ui-on { background: none; }
+  .ui-switch:focus-visible { outline: 1px solid var(--o-fg); outline-offset: -2px; }
   output { padding: 0 14px; }
   .ui-foot { gap: 6px; padding: 6px; border-top: 1px solid var(--o-hair); }
   .ui-foot .ui-button { height: 26px; }
