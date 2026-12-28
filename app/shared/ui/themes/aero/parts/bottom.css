@@ -51,7 +51,7 @@
 .aero .margin-sidebar .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 18px; }
 .aero .margin-sidebar :is(.tip-profile, .tip-key) { flex: none; box-sizing: border-box; height: 18px; padding: 0 6px; border-radius: 2px; background: rgb(255 255 255 / 20%); font: 12px/18px var(--k-font); }
 .aero .margin-sidebar .tip-keys { display: flex; gap: 2px; }
-.aero .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 420ms; }
+.aero .margin-sidebar .chip:is([m-hover-hint], :hover) .chip-tip { visibility: visible; transition: visibility 0s linear 420ms; }
 
 /* The corner where the clock was: the number of tabs; then the sliver. */
 .aero .tray { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 40px; height: 100%; padding: 0 5px; font: 12px/15px var(--k-font); text-shadow: 0 1px 2px rgb(0 0 0 / 80%); }
