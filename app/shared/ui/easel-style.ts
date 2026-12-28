@@ -46,6 +46,7 @@ const LOOK_PANELS: Readonly<Record<string, string>> = {
   dots: "--m-paper:light-dark(#f6f6f7,#0c0c0d);--m-ink:light-dark(#0b0b0c,#fff);--m-surface:light-dark(#fff,#1b1b1d);--m-key:light-dark(#d71921,#ff6b70);--m-r:20px;--m-edge:1px solid transparent;--m-lift:none;font-family:Geist,Inter,system-ui,sans-serif",
   metro: "--m-paper:light-dark(#fff,#000);--m-ink:light-dark(#000,#fff);--m-surface:light-dark(#f2f2f2,#1f1f1f);--m-key:light-dark(#0050ef,#6f9dff);--m-r:0px;--m-lift:none;font-family:Selawik,'Segoe UI',system-ui,sans-serif",
   omarchy: "--m-paper:light-dark(#fffcf0,#1a1b26);--m-ink:light-dark(#110f0f,#aab1d6);--m-surface:light-dark(#f5f3e7,#20212d);--m-key:light-dark(#215ea6,#7ba2f7);--m-r:0px;--m-lift:none;font-family:'JetBrains Mono',ui-monospace,Menlo,monospace",
+  dos: '--m-surface:light-dark(#fefefe,#35363e)', // (Its look.css says the rest. Not quite white: its screens of one color paint white.)
 };
 
 // A panel's tokens with no theme's own over them: its ground, words, lines, raised surface, key colour, shadow, corners.
