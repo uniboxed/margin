@@ -69,6 +69,8 @@
   --k-new-row: none;
 }
 .arcadia.blocks[data-side="right"] { --k-last: var(--width); --k-start: calc(6px + var(--k-lead) + 144px); --k-address: calc(100vw - var(--k-start) - var(--width) - 168px); }
+/* The Library lies on the ground itself, black in dark: no white blocks there for black words. */
+.arcadia.blocks .library { --fg: light-dark(#0c0c0e, #fff); --ink: var(--fg); --muted: light-dark(rgb(12 12 14 / 72%), rgb(255 255 255 / 76%)); --icon: var(--muted); --k-fg: var(--fg); --k-muted: var(--muted); --hover: light-dark(rgb(12 12 14 / 9%), rgb(255 255 255 / 12%)); --active: light-dark(rgb(12 12 14 / 13%), rgb(255 255 255 / 18%)); }
 /* A block: its own black line, half of it each side, so two together are one line. */
 .blocks .margin-sidebar :is(.favorite-tile, .tab, .pin, .folder, .new-tab-row, .split-row, .space-title, .address, .editor, .ns-field, .ns-create) { border: 3px solid var(--line); border-radius: 0; }
 .blocks .margin-sidebar :is(.tab, .pin, .folder, .split-row, .space-title, .new-tab-row) { background: var(--row, #fff); }
