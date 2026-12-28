@@ -486,7 +486,7 @@
   <!-- The command bar. -->
   <m-if test="palette.open">
     <div class="palette-layer">
-      <button class="backdrop" aria-label="Close the command bar" m-action="palette.close"></button>
+      <button class="backdrop" tabindex="-1" aria-label="Close the command bar" m-action="palette.close"></button>
       <div class="palette" m-class:dark-ink="{{palette.darkInk}}" role="dialog" aria-label="Margin command palette" m-style:--site="{{palette.site.color}}" m-style:--site-ink="{{palette.site.ink}}">
         <div class="search">
           <!-- The selected row's picture (a site's icon), as Arc's field shows it; else the magnifier. -->

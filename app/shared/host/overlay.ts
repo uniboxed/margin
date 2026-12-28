@@ -1893,7 +1893,8 @@ let keysCheck = false;
 // are Margin's while it's up, and the app doesn't hand them back to the hosted app at the press that opened it, which
 // made the page lose its focus and the menu close as it came. The hosted app stays the front app throughout: Margin's
 // panel takes the keys without making Margin active. Closed: the keys back to the app.)
-const popupOpen = () => !!(runtime?.vm?.menu || runtime?.vm?.prompt || runtime?.panelOpen);
+// (The command bar too: its field has the keys while it's open, and a press beside it leaves them there.)
+const popupOpen = () => !!(runtime?.vm?.menu || runtime?.vm?.prompt || runtime?.panelOpen || runtime?.paletteOpen);
 const stillHasKeys = () => editable(document.activeElement) || preview.bar.shown || popupOpen() || !!runtime?.selectingTabs;
 const setKeys = (on: boolean) => {
   if (on === hasKeys) return;

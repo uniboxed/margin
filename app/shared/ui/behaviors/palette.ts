@@ -7,7 +7,7 @@
 // staying open), ⌥⌘⏎ in the preview card (Arc's: extension/shared/palette-ways.ts); Escape
 // closes. Tab: a site's search (on a site's name), or the Actions scope (with
 // nothing typed: Margin's commands only; Tab again leaves it), as does a press on the hint that says so (palette.scope).
-// The pointer resting on a row selects it, and pressing one keeps the focus in the field. A history row's ✕
+// The pointer resting on a row selects it. The field keeps the keys whatever of the bar is pressed. A history row's ✕
 // (and ⇧⌫ on one reached with ↑/↓, ⇧⌦ on the selected one) deletes it.
 // The new-tab palette (`palette.newTab`) is the same.
 // Closed, the focus goes back where it was, unless what was chosen opens a
@@ -140,9 +140,10 @@ export function installPalette(rt: Rt) {
     // field emptied, the palette open (seen on Arc 1.174.3, 2026-12-05). Tab otherwise keeps the focus in the field.
     // The Actions scope (Arc's, its "Actions" pill: Margin's commands only, shared/search.ts ACTIONS_SCOPE): Tab with
     // nothing typed, and Tab again with nothing typed back out (Arc's toggle between the two), or as a site's.
-    if (e.key === 'Tab' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    // (⇧Tab does nothing: nothing else of the bar's takes the keys.)
+    if (e.key === 'Tab' && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
-      scope();
+      if (!e.shiftKey) scope();
       return;
     }
     if (rt.ui.palette.site && e.key === 'Backspace' && (e.target as HTMLInputElement).value === '') { e.preventDefault(); leaveSite(); return; }
@@ -168,7 +169,13 @@ export function installPalette(rt: Rt) {
     else return;
     e.preventDefault();
   });
-  // The pointer over a row selects it; a press on one keeps the field focused.
+  // (The keys out of the field all the same: Escape still closes the bar.)
+  rt.listen(container, 'keydown', (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented || !rt.ui.palette.open || isField(e.target)) return;
+    e.preventDefault();
+    rt.dispatch('palette.close', undefined, 'behavior');
+  });
+  // The pointer over a row selects it.
   function pointAt(target: EventTarget | null) {
     if (!target || !rt.ui.palette.open || composing) return;
     const hit = view.actionAt(target);
@@ -189,16 +196,32 @@ export function installPalette(rt: Rt) {
   // press still under way as ⌘T opens it) never closes it: Margin.app's ⌘T bar closed again at once, 2026-11-27.)
   let pressedOpen = false;
   rt.listen(container, 'mousedown', () => { pressedOpen = !!rt.ui.palette.open; }, true);
+  // The palette's own layer (null: not drawn).
+  function layerOf(): Element | null {
+    const root = view.rootElement();
+    let layer: Element | null = root ? view.input('palette') : null;
+    while (layer && layer.parentElement !== root) layer = layer.parentElement;
+    return layer;
+  }
   const outside = (e: MouseEvent) => {
     if (!rt.ui.palette.open || !pressedOpen) return;
-    const input = view.input('palette');
-    const root = view.rootElement();
-    if (!input || !root) return;
-    let layer: Element = input;
-    while (layer.parentElement && layer.parentElement !== root) layer = layer.parentElement;
-    if (layer.parentElement !== root || layer.contains(e.target as Node)) return;
+    const layer = layerOf();
+    if (!layer || layer.contains(e.target as Node)) return;
     rt.dispatch('palette.close', undefined, 'behavior');
   };
+  // A press on the bar beside its field (the magnifier, a heading, its padding) leaves the keys in the field: they'd go
+  // to the page underneath. One on a list's own scrollbar is let through, to drag it, and the field has them back after.
+  let scrolling = false;
+  rt.listen(container, 'mousedown', (e: MouseEvent) => {
+    const on = e.target as HTMLElement;
+    if (!rt.ui.palette.open || isField(on) || !layerOf()?.contains(on)) return;
+    scrolling = on.scrollHeight > on.clientHeight && e.offsetX >= on.clientWidth;
+    if (!scrolling) e.preventDefault();
+  });
+  rt.listen(rt.win, 'mouseup', () => {
+    if (scrolling && rt.ui.palette.open) field?.focus({ preventScroll: true });
+    scrolling = false;
+  });
   rt.listen(container, 'click', outside, true);
   rt.listen(container, 'contextmenu', outside, true);
 

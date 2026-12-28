@@ -1,6 +1,7 @@
 // The command bar at the page's address, in Playwright's WebKit and Chromium (headless). ⌘L and a click on the address (the
 // sidebar's or the page toolbar's) edit it: Return goes there in the same tab, ⇧⏎ in a new one, ⌘⏎ in one behind.
-// The hint beside the field does what Tab does.
+// Whatever of the bar is pressed, the field keeps the keys, and Escape closes it. The hint beside the field does what Tab
+// does.
 // `npm run test:theme`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -130,6 +131,25 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         }, 'https://sam:secret@notes.example/field');
         await commandL();
         assert.equal(await field.inputValue(), 'https://notes.example/field');
+        await page.keyboard.press('Escape');
+        await closed();
+      });
+      await t.test('a press on the bar beside the field leaves the keys in it; Escape closes the bar', async () => {
+        await page.evaluate(() => T.rtDispatch('palette.open'));
+        await field.waitFor();
+        const row = (await page.locator('.palette .search').boundingBox())!;
+        await page.mouse.click(row.x + 14, row.y + row.height / 2); // the magnifier
+        assert.equal((await ui()).open, true, 'the bar stays');
+        await page.keyboard.type('quiet');
+        assert.equal((await ui()).query, 'quiet', 'typed into the field');
+        await page.keyboard.press('Shift+Tab');
+        assert.equal(await field.evaluate((el) => el === document.activeElement), true, '⇧Tab keeps it');
+        await page.keyboard.press('Escape');
+        await closed();
+        // The keys out of the field all the same (a control of the bar's focused by VoiceOver, say).
+        await page.evaluate(() => T.rtDispatch('palette.open'));
+        await field.waitFor();
+        await page.locator('.site-hint').focus();
         await page.keyboard.press('Escape');
         await closed();
       });
