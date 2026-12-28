@@ -45,7 +45,7 @@
 .arcadia.platinum[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { right: var(--card-left); left: calc(100% - 100vw + max(0px, var(--card-far) - var(--k-slid))); }
 /* Its frame: the black line, the light and the dark edge, the face; the rest of it, round the page, is .card-edge's. */
 .arcadia.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid::before { inset: 0 -6px; z-index: -2; opacity: 1; border: solid var(--o-line); border-width: 1px 1px 0; background: var(--o-frame); box-shadow: inset 1px 1px var(--o-hi), inset -1px 0 var(--o-lo2), 1px 1px 0 var(--o-line); clip-path: inset(0 -1px 0 0); }
-.arcadia.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid::after { inset: 21px -1px 0; border: 1px solid var(--o-line); box-shadow: var(--o-soft), -1px -1px 0 var(--o-lo2), 1px 0 0 var(--o-hi), 0 -1px 0 var(--o-lo2); }
+.arcadia.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid::after { inset: 21px -1px 0; border: 1px solid var(--o-line); box-shadow: var(--o-soft), -1px -1px 0 var(--o-lo2), -1px 0 0 var(--o-lo2), 1px 0 0 var(--o-hi), 0 -1px 0 var(--o-lo2); }
 .arcadia.platinum[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid::after { border-bottom: 0; }
 .arcadia.platinum[m-page-toolbar]:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { display: none; }
 .platinum .pl-doc-bar { margin: 0 -5px; padding-top: 4px; height: 21px; }
