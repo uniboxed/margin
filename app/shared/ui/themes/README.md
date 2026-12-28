@@ -1030,7 +1030,9 @@ host. Immutable: rows that didn't change are the same objects.
   CSS custom property `--gesture-live` every display frame (on the root,
   inherited: nothing is drawn again), so read that first, with `progress` as
   the fallback: `m-style:--gesture="{{gesture.progress}}"` and
-  `--g: var(--gesture-live, var(--gesture))` (all three built-in themes).
+  `--g: var(--gesture-live, var(--gesture))`. `--gesture-left`, `-top`,
+  `-right` and `-bottom` (on the root too) say how far in from the page
+  card's edges the page it's for lies: under its toolbar, or a split's pane.
   Draw a badge over the page (icons only: it's outside the guarded parts but
   has no words of its own), `pointer-events: none`, and let it come in with
   the progress; keep the per-frame part to `transform`, `opacity` and the

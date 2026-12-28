@@ -927,8 +927,11 @@ fn close_tab(s: &LibState, cx: &mut Cx) -> Done {
     {
         return close_split(s, k, &group.clone(), cx);
     }
-    // (Picked before it leaves: its split's next pane, else its space's item used last but it.)
-    let after = picks::after_close(s, k, cx.compare).map(|a| &*a.id);
+    // (Picked before it leaves: its split's next pane, else its space's item used last but it. A page that closed itself
+    // names the one it was opened from: session/page_closed.rs.)
+    let named = cx.str("next").and_then(|id| s.kept.get(id)).filter(|o| o.space_id == k.space_id && o.id != k.id);
+    let named = named.filter(|_| splits::split_for_item(s, &k.id).is_none());
+    let after = named.or_else(|| picks::after_close(s, k, cx.compare)).map(|a| &*a.id);
     close_item(s, k, after, cx)
 }
 

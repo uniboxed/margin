@@ -329,7 +329,13 @@ test('Settings › Browsing (Margin.app on the Mac): links from other apps in a 
   assert.equal(f({})!.checked, true, 'not said: on');
   assert.equal(f({ quickWindows: false })!.checked, false);
   assert.match(f({})!.label, /Open links from other apps in a quick window/);
-  assert.match(f({})!.help!, /Turned off, they open in Margin’s window\./);
+  assert.match(f({})!.help!, /^In a space that uses Safari, a link .* opens in a small window/);
+  assert.match(f({})!.help!, /In other spaces, or turned off, it opens in Margin’s window\./);
+  // With no space of Safari's it does nothing: there still, greyed, and it says why.
+  const among = (browsers: (string | undefined)[]) => settingsFields({}, { ...SAFARI, quickWindows: true }, { airTraffic: { spaces: browsers.map((browser) => ({ browser })) } }).find((x) => x.id === 'quickWindows')!;
+  assert.deepEqual([among(['chrome', 'safari']).disabled, among(['chrome', undefined]).disabled, among(['chrome', 'firefox']).disabled], [false, false, true]);
+  assert.match(among(['chrome']).help, /^Quick windows are for spaces that use Safari, and none of yours does\./);
+  assert.equal(saveField(among(['chrome']), false, {}), null, 'nothing to save');
   assert.deepEqual((saveField(f({})!, false, {}) as { payload: { patch: unknown } }).payload.patch, { quickWindows: false });
   assert.equal(categoryOf('quickWindows'), 'browsing');
   const ids = settingsFields({}, { ...SAFARI, defaultBrowser: true, quickWindows: true }).map((x) => x.id);

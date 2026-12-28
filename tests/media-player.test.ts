@@ -128,6 +128,23 @@ test('mini player: a tab closed or its page left goes at once; its mute and Safa
   assert.equal(pushed.length, before + 1);
 });
 
+test('mini player: a tab in another window (an item\'s, made anew with its browser\'s toolbar): told there with its item, then its old window has none', () => {
+  const pushes: any[] = [];
+  const hub = createMediaHub({ push: (w, m) => { pushes.push([w, m.sources.map((x) => [x.tabId, x.itemId, x.playing])]); }, itemOf: () => 'i1', artwork: async () => null });
+  hub.report({ id: 1, windowId: 10, url: 'https://a.example/', title: 'A' }, { playing: true });
+  pushes.length = 0;
+  hub.moved(1, 11);
+  assert.deepEqual(pushes, [[11, [[1, 'i1', true]]], [10, []]]);
+  // There already, a tab that plays nothing, no window said: nothing.
+  hub.moved(1, 11);
+  hub.moved(2, 12);
+  hub.moved(1, undefined);
+  assert.equal(pushes.length, 2);
+  // Its mute since is said for the window it's in.
+  hub.muted(1, true);
+  assert.equal(pushes.at(-1)![0], 11);
+});
+
 test('mini player: artwork from an address is read in the background, never waited for, kept per address (the last 16)', async () => {
   const t = fakeTime();
   const pushed: MediaPushSource[][] = [];

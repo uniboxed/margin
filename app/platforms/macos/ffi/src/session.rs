@@ -339,6 +339,12 @@ impl Ports for SwiftPorts {
         // (Chrome's and Edge's copies: asked when one of their items is shown, rare, JSON.)
         Self::strings(&self.ask(json!({ "port": "browserProfiles", "browser": browser })), "profiles")
     }
+    fn first_profile(&self, browser: &str) -> Option<String> {
+        if margin_core::browsers::tabbed(browser) {
+            return self.safari_profiles().into_iter().min();
+        }
+        Self::string(&self.ask(json!({ "port": "browserProfile", "browser": browser })), "profile")
+    }
     fn link_epoch(&self, profile: &str) -> Option<String> {
         if let Some(c) = self.call {
             return self.text(c, PortKind::LinkEpoch, None, [Some(profile), None, None]);

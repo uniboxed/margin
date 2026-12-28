@@ -135,7 +135,7 @@ api.tabs.onUpdated.addListener(owned((tabId, change, tab) => {
   // The preview card page's address or title, for Margin.app's card bar; a page loaded in an item's tab, for Margin's
   // history (background/hosted.ts).
   hostedTabs.tabUpdated(tabId, change, tab);
-  if (change.url && !api.webNavigation?.onCreatedNavigationTarget) void hostedTabs.targetAddress(tabId, change.url, api.windows);
+  if (change.url) void hostedTabs.targetAddress(tabId, change.url, api.windows); // (a page's new tab that opened blank)
   if (change.url && capabilities.ownPagesOver()) void hostedTabs.ownPage(tab, api.windows);
   void quickWindows.tabUpdated(tabId, change, tab);
   // Loading or done, for Margin.app's sidebar (background/page-loads.ts: not stored).
@@ -149,9 +149,10 @@ api.tabs.onUpdated.addListener(owned((tabId, change, tab) => {
     console.info(`[margin] tab ${tabId} reloaded as it was shown`);
   }
 }));
-api.tabs.onRemoved.addListener(owned((tabId) => {
+api.tabs.onRemoved.addListener(owned((tabId, info) => {
   handingOff.delete(tabId);
   hostedTabs.forgetTarget(tabId);
+  void hostedTabs.tabGone(tabId, info);
   tabClosed(tabId); // gone: forgotten
   engine.newTabHint?.tabGone(tabId);
   forgetCurrent(tabId);
@@ -301,7 +302,7 @@ api.tabs.onUpdated.addListener((tabId, change, tab) => {
   if ('audible' in change && tab) mediaHub.audible({ id: tabId, windowId: tab.windowId, url: tab.url, title: tab.title, audible: !!change.audible, mutedInfo: tab.mutedInfo });
   if (change.mutedInfo) mediaHub.muted(tabId, !!change.mutedInfo.muted);
 });
-api.tabs.onAttached.addListener((tabId, info) => pageLoads.tabMoved(tabId, info?.newWindowId ?? null));
+api.tabs.onAttached.addListener((tabId, info) => { pageLoads.tabMoved(tabId, info?.newWindowId ?? null); mediaHub.moved(tabId, info?.newWindowId); });
 // ...and where an item's tab is now, for its next show there (background/hosted.ts `placed`).
 api.tabs.onAttached.addListener((tabId, info) => hostedTabs.tabAttached(tabId, info?.newWindowId));
 appLink.onPageState((state) => {

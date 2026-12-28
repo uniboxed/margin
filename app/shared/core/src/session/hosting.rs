@@ -378,7 +378,7 @@ impl Core {
     }
 
     /// The copy a page of a browser with a window per item opens in: its profile's (`named`), else, none named (empty:
-    /// `Options::any_browser_profile`), its browser's first copy linked (by its id's bytes). Linked already, or its
+    /// `Options::any_browser_profile`), its browser's one for those (`Ports::first_profile`). Linked already, or its
     /// browser started by the platform (`ensureLinked { profile, browser }`: a named profile's folder learned by launch
     /// evidence, `browser_start`; with none named its answer's `profile`).
     ///
@@ -396,9 +396,11 @@ impl Core {
         ended: &dyn Fn() -> Option<Ended>,
     ) -> BrowserCopy {
         let answer = loop {
-            let linked = self.ports.profiles(browser);
-            let there =
-                if named.is_empty() { linked.into_iter().min() } else { linked.into_iter().find(|p| p == named) };
+            let there = if named.is_empty() {
+                self.ports.first_profile(browser)
+            } else {
+                self.ports.profiles(browser).into_iter().find(|p| p == named)
+            };
             if let Some(p) = there {
                 return BrowserCopy::Linked(p);
             }
@@ -472,7 +474,7 @@ impl Core {
     }
 
     /// The profile a Chrome, Edge or Firefox web item opens in as far as it's known now: the one it names, else (where any does,
-    /// `Options::any_browser_profile`) the one its own window is in, else its browser's first copy linked (as
+    /// `Options::any_browser_profile`) the one its own window is in, else its browser's one for those (as
     /// `browser_copy` takes it). None: not known until its browser is linked.
     pub(crate) fn browser_profile_now(&self, item: &str, browser: &str, profile: Option<String>) -> Option<String> {
         if let Some(p) = profile.filter(|p| !p.is_empty()) {
@@ -484,7 +486,7 @@ impl Core {
         let linked = self.ports.profiles(browser);
         self.read(|s| s.item_windows.get(item).map(|(p, _)| p.clone()))
             .filter(|p| linked.contains(p))
-            .or_else(|| linked.into_iter().min())
+            .or_else(|| self.ports.first_profile(browser))
     }
 
     /// The profile a page opened in `space` opens in as far as it's known now (the preview card's, a link's from another

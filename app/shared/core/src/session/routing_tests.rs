@@ -175,6 +175,40 @@ fn where_a_page_can_go_is_only_for_the_named_hosted_tab() {
     );
 }
 
+#[test]
+fn a_gesture_in_a_page_is_told_to_the_window_that_shows_it_only() {
+    let (s, world, lib) = session();
+    world.windows.borrow_mut().push(2);
+    for id in ["a", "b"] {
+        item(&lib, id, json!({ "url": "https://a.example/", "spaceId": "home" }));
+    }
+    set(
+        &s,
+        json!({ "hostingWindow": { "put": [[2]] }, "shown": { "put": [[2, "a"]] },
+                "open": { "put": [["a", "safari:s-default", "s-default"], ["b", "safari:s-default#pane1", "s-default"]] },
+                "safariWindows": { "put": [["s-default", "main", 90], ["s-default", "pane1", 92]] },
+                "safariTabs": { "put": [["a", 500], ["b", 600]] } }),
+    );
+    let swipe = |window: i64, tab: i64| {
+        let g = json!({ "type": "gesture", "tabId": tab, "kind": "swipe", "state": "pulling", "progress": 0.4, "direction": 1 });
+        message(&s, "s-default", Some(window), g);
+        named(&acts(&world), "push")
+    };
+    let said = swipe(90, 500);
+    assert_eq!(said.len(), 1);
+    assert_eq!(said[0][1], json!(2), "the window showing it, not the one in front");
+    let page: Value = serde_json::from_str(said[0][2].as_str().unwrap_or("")).unwrap_or_default();
+    let want = json!({ "type": "gesture", "tabId": s.number("a"), "kind": "swipe", "state": "pulling", "progress": 0.4, "direction": 1 });
+    assert_eq!(page, want);
+    // Another page of the profile's, shown nowhere; a tab that's no item's; the person's own window: nothing.
+    assert!(swipe(92, 600).is_empty() && swipe(90, 700).is_empty() && swipe(95, 500).is_empty());
+    // In a split its other pane's too.
+    let pane = json!({ "layouts": { "put": [[2, "a", null, [["b", "pane", [0, 0, 10, 10]]], "a", "sp"]] } });
+    set(&s, pane);
+    acts(&world);
+    assert_eq!(swipe(92, 600).len(), 1);
+}
+
 /// A page speaks as it starts: before its show's answer has had its turn, or before its window is found again. Its newest
 /// word is given once its tab is known, another tab's never.
 #[test]
@@ -258,8 +292,96 @@ fn the_mini_players_window_and_its_standing_push_taken_back() {
     assert!(out.log.first().is_some_and(|l| l.warn), "not an object: said once");
     // A window closed: its standing push forgotten (no empty one sent to it again).
     s.input(&json!({ "type": "loadingForget", "window": 1, "standing": true }));
-    message(&s, "s-default", Some(92), media(json!([{ "tabId": 500, "itemId": "a" }])));
+    message(&s, "s-default", Some(90), media(json!([])));
     assert_eq!(named(&acts(&world), "push").iter().map(|p| p[1].clone()).collect::<Vec<_>>(), [json!(2)]);
+}
+
+/// Window 1 hosting `a` and `b`, pages of `browser` with a window each (91, 92), `a` in front.
+fn own_windows(browser: &str) -> (Session, Rc<World>, Rc<TestLibrary>) {
+    let (s, world, lib) = session();
+    s.input(&json!({ "type": "options", "options": { "browsers": ["safari", browser], "itemWindows": [browser] } }));
+    let (a, b) = (format!("{browser}:p-1@a"), format!("{browser}:p-1@b"));
+    for (id, url) in [("a", "https://a.example/"), ("b", "https://b.example/")] {
+        item(&lib, id, json!({ "url": url, "spaceId": "home", "target": { "kind": "web", "browser": browser } }));
+    }
+    set(
+        &s,
+        json!({ "hostingWindow": { "put": [[1]] }, "shown": { "put": [[1, "a"]] },
+                "open": { "put": [["a", a, "p-1"], ["b", b, "p-1"]] }, "safariTabs": { "put": [["a", 500]] } }),
+    );
+    s.core().edit(Field::SafariWindows, |st| {
+        st.web_browsers.insert("p-1".into(), browser.into());
+        st.item_windows.insert("a".into(), ("p-1".into(), 91));
+        st.item_windows.insert("b".into(), ("p-1".into(), 92));
+    });
+    acts(&world);
+    (s, world, lib)
+}
+
+const OWN: [&str; 4] = ["chrome", "edge", "brave", "firefox"];
+
+#[test]
+fn a_page_loading_in_a_window_of_its_own_lights_its_row() {
+    for browser in OWN {
+        let (s, world, _) = own_windows(browser);
+        let says = |window: i64, tabs: Value| {
+            let msg = json!({ "type": "loading", "tabIds": tabs });
+            s.copy_message(browser, "p-1", Some(window), msg.to_string().as_bytes());
+            named(&acts(&world), "setLoadingTabs").into_iter().map(|l| l[2].clone()).collect::<Vec<_>>()
+        };
+        let (a, b) = (s.number("a"), s.number("b"));
+        assert_eq!(says(91, json!([500])), [json!([a])], "{browser}");
+        // (Opened behind, its tab not known yet: its window says so. Each window's word is that window's only.)
+        assert_eq!(says(92, json!([600])), [json!([a, b])], "{browser}");
+        assert_eq!(says(91, json!([])), [json!([b])], "{browser}");
+        assert!(says(95, json!([700])).is_empty(), "the person's own window: no row's");
+        assert_eq!(says(92, json!([])), [json!([])], "{browser}");
+        // Its window gone while it loads: nothing loads there any more.
+        assert_eq!(says(91, json!([500])), [json!([a])], "{browser}");
+        s.input(&json!({ "type": "hostEvent", "kind": "quitByUser", "host": format!("{browser}:p-1@a") }));
+        assert!(s.core().read(|st| !st.copy_loading.contains_key(&("p-1".to_string(), 91))));
+        assert!(s.core().read(|st| !st.item_windows.contains_key("a")), "its window's id: another's in the next run");
+    }
+}
+
+#[test]
+fn the_mini_player_has_what_every_window_plays_the_playing_ones_first() {
+    for browser in OWN {
+        let (s, world, _) = own_windows(browser);
+        let (a, b) = (s.number("a"), s.number("b"));
+        let source = |tab: i64, item: &str, playing: bool, at: i64| json!({ "tabId": tab, "itemId": item, "playing": playing, "video": true, "updatedAt": at });
+        let says = |window: i64, sources: Value| {
+            s.copy_message(browser, "p-1", Some(window), media(sources).to_string().as_bytes());
+            told(&world)
+        };
+        assert_eq!(says(91, json!([source(500, "a", true, 10)])), [vec![(a, true)]], "{browser}");
+        // Another page's, paused: the one playing stays in the player.
+        assert_eq!(says(92, json!([source(600, "b", false, 20)])), [vec![(a, true), (b, false)]], "{browser}");
+        assert_eq!(says(92, json!([source(600, "b", true, 30)])), [vec![(b, true), (a, true)]], "the newest first");
+        assert_eq!(says(92, json!([])), [vec![(a, true)]], "{browser}: only its own goes");
+        // Picture in picture is Safari's so far: none started by itself for these.
+        assert!(s.core().pip.borrow().videos.is_empty(), "{browser}");
+        // Its window made anew with the browser's toolbar: heard before Margin knows its id, once each.
+        assert_eq!(says(97, json!([source(500, "a", true, 40)])), [vec![(a, true)]], "{browser}");
+        assert_eq!(says(91, json!([])), [vec![(a, true)]], "{browser}");
+        // The person's own window, no item's tab in it, though at an item's address: nothing.
+        let theirs = json!([{ "tabId": 900, "itemId": null, "url": "https://b.example/", "playing": true }]);
+        assert!(says(98, theirs).is_empty(), "{browser}");
+        // Its page's window gone: the player empty.
+        s.core().edit(Field::SafariWindows, |st| st.item_windows.insert("a".into(), ("p-1".into(), 97)));
+        s.input(&json!({ "type": "hostEvent", "kind": "quitByUser", "host": format!("{browser}:p-1@a") }));
+        assert_eq!(told(&world), [Vec::<(i64, bool)>::new()], "{browser}");
+    }
+}
+
+/// The mini player's sources pushed since: each push's, by the UI's numbers.
+fn told(world: &World) -> Vec<Vec<(i64, bool)>> {
+    let of = |p: &Value| -> Option<Vec<(i64, bool)>> {
+        let page: Value = serde_json::from_str(p[2].as_str()?).ok()?;
+        let list = (page["type"] == json!("media")).then(|| page["sources"].as_array().cloned())??;
+        Some(list.iter().map(|m| (m["tabId"].as_i64().unwrap_or(0), m["playing"] == json!(true))).collect())
+    };
+    named(&acts(world), "push").iter().filter_map(of).collect()
 }
 
 #[test]

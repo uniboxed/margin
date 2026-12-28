@@ -415,14 +415,17 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
    follows them; it grows in from the edge, its ring fills, and once letting
    go would do it, it takes the space's color. Done: a pull's arrow spins as
    the page reloads, a swipe's badge slides on the way it went; let go too
-   soon: it slides back out. Per frame only transform and opacity change. */
+   soon: it slides back out. Per frame only transform and opacity change.
+   --gesture-left and the others: how far in the page it's for lies (under
+   its toolbar, a split's pane). */
 .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #242427; color: #fff; box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.28), 0 4px 14px rgba(0, 0, 0, 0.28); pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; transition: background-color 180ms var(--ease); }
 .gesture::before { content: ''; position: absolute; inset: 2px; border-radius: 50%; background: conic-gradient(rgba(255, 255, 255, 0.92) calc(var(--g) * 360deg), rgba(255, 255, 255, 0.14) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px)); }
 .gesture .line-icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.gesture.pull { top: 14px; left: 50%; transform: translate(-50%, calc((var(--g) - 1) * 40px)) scale(calc(0.6 + var(--g) * 0.4)); }
+.gesture.pull { top: calc(14px + var(--gesture-top, 0px)); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2); transform: translate(-50%, calc((var(--g) - 1) * 40px)) scale(calc(0.6 + var(--g) * 0.4)); }
 .gesture.pull .line-icon { transform: rotate(calc(var(--g) * 300deg)); }
-.gesture.swipe.back { left: 14px; top: 50%; transform: translate(calc((var(--g) - 1) * 44px), -50%) scale(calc(0.6 + var(--g) * 0.4)); }
-.gesture.swipe.forward { right: 14px; top: 50%; transform: translate(calc((1 - var(--g)) * 44px), -50%) scale(calc(0.6 + var(--g) * 0.4)); }
+.gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2); }
+.gesture.swipe.back { left: calc(14px + var(--gesture-left, 0px)); transform: translate(calc((var(--g) - 1) * 44px), -50%) scale(calc(0.6 + var(--g) * 0.4)); }
+.gesture.swipe.forward { right: calc(14px + var(--gesture-right, 0px)); transform: translate(calc((1 - var(--g)) * 44px), -50%) scale(calc(0.6 + var(--g) * 0.4)); }
 .gesture.swipe.forward .line-icon { scale: -1 1; }
 .gesture.armed { background: var(--space-color, #242427); }
 .gesture.armed::before { background: rgba(255, 255, 255, 0.92); }

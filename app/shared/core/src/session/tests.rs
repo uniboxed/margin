@@ -195,6 +195,8 @@ struct World {
     not_alone: RefCell<Vec<String>>,
     profiles: RefCell<Vec<String>>,
     epochs: RefCell<BTreeMap<String, String>>,
+    // (Which copy of a browser's is the one for pages that name none: None, the first by id.)
+    first_profile: RefCell<Option<Option<String>>>,
     // (How long each profile's copy has been slow, as its link says: `Link::slow`.)
     slow: RefCell<BTreeMap<String, f64>>,
     windows_of: RefCell<BTreeMap<String, Vec<i64>>>,
@@ -302,6 +304,9 @@ impl Ports for Reentrant {
     // (Chrome's and Edge's linked copies: the same list, a test's profiles being of one browser or the other.)
     fn profiles(&self, browser: &str) -> Vec<String> {
         if browser == "safari" { self.safari_profiles() } else { self.0.profiles.borrow().clone() }
+    }
+    fn first_profile(&self, browser: &str) -> Option<String> {
+        self.0.first_profile.borrow().clone().unwrap_or_else(|| self.profiles(browser).into_iter().min())
     }
     fn link_epoch(&self, p: &str) -> Option<String> {
         self.reenter("linkEpoch");
@@ -993,6 +998,8 @@ mod archive_tests;
 mod browser_copy_tests;
 #[path = "card_tests.rs"]
 mod card_tests;
+#[path = "page_closed_tests.rs"]
+mod page_closed_tests;
 #[path = "pip_tests.rs"]
 mod pip_tests;
 #[path = "routing_tests.rs"]

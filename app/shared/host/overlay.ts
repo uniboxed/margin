@@ -41,7 +41,7 @@ import { chromeRects, cornerFill, createAppHost, hitRects, sidebarFixed } from '
 import type { Geometry } from '../ui/host.ts';
 import { DEFAULT_BROWSER } from '../ui/platform.ts';
 import { plateColor } from '../ui/plate-color.ts';
-import { createAppNotices, createGestureFeedback } from '../ui/app-feedback.ts';
+import { createAppNotices, createGestureFeedback, gestureInsets } from '../ui/app-feedback.ts';
 import { describeSwitchRun, pickNavTab } from '../../../extension/shared/switching.ts';
 import { cycleSpace, cycleTab } from '../../../extension/shared/view.ts';
 import { pickBridge } from '../ui/overlay-bridge.ts';
@@ -401,6 +401,12 @@ function measureNow() {
   lastReport = g;
   host.reportLayout(lastReport);
   reportPeekPage();
+}
+// Where a gesture's badge comes in: at the edge of the page it's in, in a split its pane's (themes README `gesture`).
+function placeGesture(tab: unknown) {
+  if (!lastReport?.outer) return;
+  const pane = runtime?.vm?.split?.panes.find((p) => p.tabId === tab)?.id ?? null;
+  for (const [side, px] of Object.entries(gestureInsets(lastReport, pane))) document.documentElement.style.setProperty(`--gesture-${side}`, `${px}px`);
 }
 // The colour round the page's rounded corners alone, with the layout last measured (a swipe's frame: nothing measured
 // moved, `swipeFrame`). Said once it changes; the next full measure says it all again.
@@ -1806,13 +1812,19 @@ function onMessage(msg: any) {
         if (target) runtime?.dispatch(target.name, target.arg, 'behavior');
       }
       return;
+    // Margin's own swipe or pull in a page this window shows (content/trackpad.ts), as the fingers go; `tabId`: the UI's
+    // number for that page.
+    case 'gesture':
+      if (!gestures.shown || gestures.shown.state === 'leaving' || gestures.shown.state === 'done') placeGesture(msg.tabId);
+      gestures.push(msg);
+      return;
     case 'toast':
       if (typeof msg.text === 'string' && msg.text) runtime?.showToast(msg.text);
       return;
     // The background mini player's sources for this window (the copy's `media` push, checked and given the UI's
     // numbers for its tabs by the app: app/platforms/macos/shell/UIPush.swift): the view model picks the one shown.
     case 'media':
-      // (Each a tab's: Safari's pages are the mini player's only sources so far.)
+      // (Each a tab's: the pages of every browser are the mini player's only sources so far, no apps.)
       runtime?.setUi({ media: Array.isArray(msg.sources) ? msg.sources.filter((m: any) => !!m && typeof m === 'object' && Number.isInteger(m.tabId)).slice(0, 8).map((m: any) => ({ ...m, id: `tab:${m.tabId}`, source: 'tab' })) : null });
       return;
     // The preview card as Margin.app has it (app/platforms/macos/shell/HostedPeek.swift): drawn, or (null) closed, animated

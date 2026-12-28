@@ -799,6 +799,33 @@ func safariWakeTests(_ library: Library) {
               outside?["linked"] as? Bool == false && outside?["why"] as? String == "outside" && stub.startsAsked == ["com.microsoft.edgemac"]
               && s.done.contains { $0.contains("Chrome runs, opened outside Margin") }, "\(s.done.suffix(2))")
     }
+    // The same profile of a browser from one start to the next, whichever links first.
+    do {
+        var kept: [String: String] = [:]
+        func session(_ first: [String], then: (Double, [String])? = nil) -> (String?, Double) {
+            let (s, links, stub, elapsed, at) = rig(linked: [], windowsPerPress: 0)
+            s.copiesKept = BrowserCopyKept(read: { kept }, write: { kept = $0 })
+            stub.runs = false
+            let start = elapsed()
+            stub.onStart = { _ in
+                at(start + 1) { links.chromium["chrome"] = first }
+                if let then { at(start + then.0) { links.chromium["chrome"] = then.1 } }
+            }
+            let p = hostRun { await s.browserLinked("chrome", profile: "") }?["profile"] as? String
+            return (p, elapsed() - start)
+        }
+        let first = session(["p-personal"])
+        let late = session(["p-a-work"], then: (3, ["p-a-work", "p-personal"]))
+        check("chromium link: the profile first used is the one from then on: waited for as another links before it",
+              first.0 == "p-personal" && late.0 == "p-personal" && late.1 >= 3 && late.1 < 4.5 && kept == ["chrome": "p-personal"], "\(first) \(late) \(kept)")
+        let gone = session(["p-a-work"]), after = session(["p-a-work"])
+        check("chromium link: ...gone, the other one after a moment, and at once from then on",
+              gone.0 == "p-a-work" && gone.1 >= 5 && gone.1 < 7 && after.0 == "p-a-work" && after.1 < 2 && kept == ["chrome": "p-a-work"], "\(gone) \(after) \(kept)")
+        // Its link down for a moment while another's is up: not the other's.
+        let k = BrowserCopyKept()
+        let picks = [k.pick("edge", linked: ["b"], now: 0, wait: 4), k.pick("edge", linked: ["a", "b"], now: 1, wait: 4), k.pick("edge", linked: ["a"], now: 2, wait: 4), k.pick("edge", linked: ["a", "b"], now: 5, wait: 4), k.pick("edge", linked: ["a"], now: 9, wait: 4), k.pick("edge", linked: [], now: 20, wait: 4)]
+        check("chromium link: ...its link down for a moment: waited for, never another's page meanwhile", picks == ["b", "b", nil, "b", nil, nil], "\(picks)")
+    }
     do {
         let (s, links, stub, elapsed, _) = rig(linked: [], windowsPerPress: 0)
         stub.safariPid = 101

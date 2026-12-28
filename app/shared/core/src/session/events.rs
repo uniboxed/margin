@@ -48,7 +48,14 @@ impl Core {
                 }
                 return;
             }
-            "quitByUser" | "windowClosed" | "closed" => self.host_gone(host),
+            "windowClosed" => {
+                let own = self.item_window_going(host);
+                self.host_gone(host);
+                if let Some(gone) = own {
+                    self.item_window_gone(gone);
+                }
+            }
+            "quitByUser" | "closed" => self.host_gone(host),
             // The person's own open of an app it hosts, its window parked (host/gone.rs `to_margin`): Margin in front,
             // showing its item (outside.rs).
             "broughtForward" => return self.bring_forward(host),
@@ -105,11 +112,25 @@ impl Core {
             s.safari_windows.keys().filter(|(p, r)| HostTarget::Safari(p.clone(), *r).id() == host).cloned().collect()
         });
         for (p, role) in windows {
-            self.edit(Field::SafariWindows, |s| s.safari_windows.remove(&(p.clone(), role)));
+            let window = self.edit(Field::SafariWindows, |s| s.safari_windows.remove(&(p.clone(), role)));
             if role == Role::Main {
                 self.loading_forget(None, false, false, Some(&p));
             }
+            if let Some(window) = window {
+                self.copy_window_gone(&p, window);
+            }
         }
+        // (A page's own window: its id may be another's in the browser's next run.)
+        let own: Vec<(String, i64)> =
+            self.read(|s| items.iter().filter_map(|i| s.item_windows.get(i).cloned()).collect());
+        for (p, window) in own {
+            self.edit(Field::SafariWindows, |s| {
+                s.item_windows.retain(|i, _| !items.contains(i));
+                s.item_used.retain(|i| !items.contains(i));
+            });
+            self.copy_window_gone(&p, window);
+        }
+        self.made_pages_gone(|i| items.iter().any(|g| g == i));
         self.card_host_gone(host);
         self.refresh_loading();
     }
