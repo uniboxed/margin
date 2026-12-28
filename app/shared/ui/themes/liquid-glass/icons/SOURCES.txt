@@ -6,8 +6,8 @@ rounded.
 https://github.com/iconoir-icons/iconoir
 
 Drawn for Margin instead: sidebar, reload, more, folder-open, swap, stop,
-spaces, appearance, keyboard, markdown, layout, controls, element, top, scan,
-space-new, split, rename, reset, detach, collapse, expand, pip, power, box,
-columns, rows, main, stacked.
+spaces, appearance, keyboard, markdown, layout, controls, top, scan, space-
+new, split, rename, reset, detach, collapse, expand, pip, power, box, columns,
+rows, main, stacked.
 
 Licence (MIT): LICENSE-Iconoir.txt
