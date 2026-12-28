@@ -11,6 +11,7 @@
 .fluent :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .fluent .quick-copy { position: absolute; right: 9px; top: 50%; width: 16px; height: 16px; margin-top: -8px; color: var(--muted); }
 .arcadia.fluent .quick-copy svg.k-i { position: absolute; inset: 0; width: 16px; height: 16px; }
+.arcadia.fluent .quick-copy svg.k-copied { opacity: 0; }
 .fluent .quick-go { flex: none; max-width: 48%; overflow: hidden; background: var(--accent); color: var(--on-accent); }
 .fluent .quick-go button { flex: none; height: 100%; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; }
 .fluent .quick-go button[m-hover] { background: color-mix(in srgb, var(--on-accent) 12%, transparent); }

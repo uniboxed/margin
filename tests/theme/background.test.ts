@@ -261,10 +261,11 @@ for (const [engineName, engine] of ENGINES) {
             assert.deepEqual([drawn.shown, drawn.sets.length, drawn.css], [false, 0, '']);
             const after = await shot();
             const diff: unknown[] = [];
+            // (By one of 255: an engine's rounding of a sign that moves, stopped for the picture.)
             // (A look's own clock, NeXTSTEP's and Windows XP's, has gone on meanwhile.)
             const clocks = await ev(() => [...document.querySelectorAll('time')].map((el) => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }));
             const clock = (x: number, y: number) => clocks.some(([l, t, r, b]) => x >= l - 3 && x <= r + 3 && y >= t - 3 && y <= b + 3);
-            for (let y = 0; y < H; y += 5) for (let x = 0; x < W; x += 5) if (!clock(x, y) && !close(after(x, y), before(x, y), 0)) diff.push([x, y]);
+            for (let y = 0; y < H; y += 5) for (let x = 0; x < W; x += 5) if (!clock(x, y) && !close(after(x, y), before(x, y), 1)) diff.push([x, y]);
             assert.deepEqual(diff.slice(0, 5), [], 'as before any background');
           });
 

@@ -46,6 +46,9 @@ for (const [name, engine] of ENGINES) {
 
   each('between two spaces of one theme only the lists move: no row, nor the theme\'s root, is given anything new', (browser) => shown(browser, { spaces: [HOME, WORK], crowded: true }, async (page) => {
     const before = await page.evaluate(() => { const c = document.createElement('canvas').getContext('2d')!; c.fillStyle = /color\([^)]*\)|rgba?\([^)]*\)/.exec(getComputedStyle(document.querySelector('.page')!).boxShadow)![0]; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); });
+    const { decodePng } = await import('./page-card.ts');
+    const point = async () => decodePng(await page.screenshot({ clip: { x: 1276, y: 300, width: 1, height: 1 }, animations: 'disabled' }))(0, 0);
+    const rest = await point(); // (the ground there, the page's own shadow on it)
     const seen = await drag(page, 14, 14, '.margin-sidebar .tabs-section .tab', ['--m-swipe-offset', '--m-swipe-progress', '--m-space-blend', '--space-shown', '--frame', '--ground']);
     const moved = seen.slice(1); // (the first makes the copy beside it)
     assert.ok(new Set(moved.map((s) => s.pane)).size === moved.length, 'the list is somewhere else each time');
@@ -56,11 +59,9 @@ for (const [name, engine] of ENGINES) {
     // The ground: Margin's two colors, this space's under the one coming in, as far as it's come; the theme's own clear.
     const ground = await page.evaluate(() => { const card = getComputedStyle(document.querySelector('.page')!).boxShadow; return { clear: /^(rgba\(0, 0, 0, 0\)|transparent)/.test(card), marked: document.querySelector('.arcadia')!.hasAttribute('m-space-blend-drawn') }; });
     assert.deepEqual(ground, { clear: true, marked: true });
-    const shot = await page.screenshot({ clip: { x: 1276, y: 300, width: 1, height: 1 }, animations: 'disabled' });
-    const { decodePng } = await import('./page-card.ts');
-    const at = decodePng(shot)(0, 0), home = before, far = Math.abs(parseFloat(seen.at(-1)!.pane.split(',')[4])) / 260;
+    const at = await point(), home = before, far = Math.abs(parseFloat(seen.at(-1)!.pane.split(',')[4])) / 260;
     const want = [0x0a, 0x9d, 0x6c].map((v) => v * 0.3 + 0xf0 * 0.7);
-    for (let i = 0; i < 3; i++) assert.ok(Math.abs(at[i] - (home[i] + (want[i] - home[i]) * far)) <= 5, `${[...at]} at ${far}, from ${home} to ${want}`);
+    for (let i = 0; i < 3; i++) assert.ok(Math.abs(at[i] - (rest[i] + (want[i] - home[i]) * far)) <= 5, `${[...at]} at ${far}, from ${home} (${[...rest]}) to ${want}`);
     // Back where it began: the theme's own again.
     await page.evaluate(() => { const w = window as any; w.phase('cancelled'); });
     await page.waitForFunction(() => !document.querySelector('.m-swiping') && !document.querySelector('.arcadia')!.hasAttribute('m-space-blend-drawn'), null, { timeout: scaled(4000) });

@@ -146,7 +146,8 @@ async function draw() {
   await Promise.all(Array.from({ length: 6 }, async () => {
     const encoder = await chrome.newPage();
     for (let id = queue.shift(); id; id = queue.shift()) {
-      const page = await safari.newPage({ deviceScaleFactor: 2 });
+      const page = await safari.newPage({ deviceScaleFactor: 2, locale: 'en-US', timezoneId: 'UTC' });
+      await page.clock.setFixedTime(new Date('2027-01-05T10:09:00Z')); // (a theme's clock: the same at every drawing)
       page.on('pageerror', (e) => { throw new Error(`${id}: ${e.message}`); });
       await page.route('**/*', (route) => route.abort());
       await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');

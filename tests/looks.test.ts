@@ -66,6 +66,16 @@ test('a look is put together whole: its parts and icons all placed, its classes 
   }
 });
 
+test('no look lets its window be scrolled: a row or a field brought into view would move all of it', () => {
+  for (const id of ['arcadia', ...LOOKS]) {
+    // (`overflow: hidden` hides what's outside and still scrolls to it; `clip` doesn't.)
+    const css = builtinThemeCss(id).replace(/\/\*[\s\S]*?\*\//g, '');
+    const of = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, sel]) => sel.split(/,(?![^(]*\))/).some((one) => /(^|\s)\.arcadia[^\s>+~]*$/.test(one.trim())))
+      .flatMap(([, , body]) => [...body.matchAll(/(?:^|[;\s])overflow(?:-[xy])?:\s*([^;}]+)/g)].map(([, value]) => value.trim()));
+    assert.ok(of.length > 0 && of.every((value) => value === 'clip'), `${id}: ${of}`);
+  }
+});
+
 test('a look has its own fonts and says where they and its icons come from', () => {
   for (const id of LOOKS) {
     const manifest = JSON.parse(text(`${id}/theme.json`));

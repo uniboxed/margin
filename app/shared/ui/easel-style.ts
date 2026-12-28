@@ -140,7 +140,7 @@ article.link textarea{height:72px;font-size:14px}
 article.link>button{background:var(--m-line);overflow:hidden;text-overflow:ellipsis;display:block;font-weight:650;text-align:left;padding:7px 10px}
 article.link>button:hover{color:var(--m-key)}
 article:focus-within{z-index:1}
-.empty{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:7px;pointer-events:none;color:color-mix(in srgb,var(--m-ink) 67%,transparent)}
+.empty{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:7px;pointer-events:none;color:color-mix(in srgb,var(--m-ink) 72%,transparent)}
 .empty svg{width:60px;height:60px;color:var(--m-key)}
 .empty strong{font-size:20px;color:var(--m-ink);letter-spacing:-.04em}
 footer{position:absolute;z-index:2;bottom:18px;left:0;right:0;justify-content:center;flex-wrap:wrap;pointer-events:none}

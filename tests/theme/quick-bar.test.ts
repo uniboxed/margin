@@ -129,6 +129,19 @@ for (const [name, engine] of ENGINES) {
           const field = () => ev((s) => document.querySelector(`m-quick-bar ${s}`)?.textContent?.replace(/\s+/g, ' ').trim(), sel.field);
           assert.equal(await field(), searches ? 'Work ProfileCopied' : 'Copied');
           assert.deepEqual((await ev(() => (window as any).performed)).at(-1), ['quickBar.copy', null]);
+          // (Its sign, where the theme draws a tick there: in the link's place for that moment.)
+          const sign = await ev(async () => {
+            const at = (e: Element) => { const c = getComputedStyle(e); return c.display === 'none' || c.visibility === 'hidden' ? 0 : Number(c.opacity); };
+            const seen = (s: Element) => at(s) * Math.max(0, ...[...s.querySelectorAll('path, g')].map(at));
+            const signs = [...document.querySelectorAll('m-quick-bar .quick-copy svg')], tick = signs.find((s) => s.matches('.k-copied, .copy-check'));
+            if (!tick) return 'none drawn';
+            for (let i = 0; i < 240; i++) {
+              if (seen(tick) > 0.8 && signs.every((s) => s === tick || seen(s) < 0.2)) return 'ticked';
+              await new Promise((r) => requestAnimationFrame(r));
+            }
+            return signs.map((s) => `${s === tick ? 'tick' : 'link'} ${seen(s)}`).join(', ');
+          });
+          assert.ok(['ticked', 'none drawn'].includes(sign), `copied: the tick in the link's place: ${sign}`);
           await ev(() => { (window as any).copiedTimer.fn(); });
           assert.equal(await field(), said);
           // A press on it that moved its window is no click; the next one is.

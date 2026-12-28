@@ -73,7 +73,7 @@
   position: relative;
   width: 100%;
   height: 100%;
-  overflow: hidden;
+  overflow: clip; /* (never scrolled: a row or a field brought into view would move the whole window) */
   color: var(--fg);
   font: 13px/1.25 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   color-scheme: light dark;
