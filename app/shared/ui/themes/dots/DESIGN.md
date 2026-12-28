@@ -50,6 +50,7 @@ row of lit dots.
 | Command bar, Quick Tab | a till's or a synthesizer's display you type on, its answers under it |
 | New Tab | a station clock made of lamps, dark lamps and all |
 | Window's buttons | three indicator lamps that come apart into their signs |
+| A file coming in | a line of lamps lit as far as it is, and a ring of twenty round the Library's key |
 | Loader | rings of lamps, as a test picture for a round display |
 | Settings | an instrument's setup menu: the name of the page on the display, a switch or a knob to a line |
 | Library's Spaces | a board of instruments, each with its name on its own display |
