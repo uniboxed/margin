@@ -1,1 +1,50 @@
+/* A menu: a widget of pills, the one pointed at turned black; its parts divided by lines of dots. */
+.dots m-menu { font-family: var(--k-font); }
+.dots .tab-menu { min-width: min(216px, 100vw - 8px); max-width: min(340px, 100vw - 8px); max-height: calc(100vh - 8px); overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; padding: 6px; border-radius: 22px; background: var(--card); box-shadow: var(--line), var(--k-shadow); color: var(--k-fg); -webkit-font-smoothing: antialiased; }
+.dots .tab-menu.child { position: absolute; width: max-content; }
+.dots m-menu:not([m-stacked]) .child .menu-item[data-icon=return], .dots m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator { display: none; }
+.dots m-menu[m-stacked] { visibility: hidden; }
+.dots m-menu[m-stacked] .tab-menu.child { visibility: visible; }
+.dots .menu-slot:focus { outline: none; }
+.dots .tab-menu .menu-item { display: flex; align-items: center; width: 100%; height: 32px; padding: 0 12px 0 10px; border-radius: 16px; color: inherit; font-size: 14px; font-weight: 500; line-height: 20px; text-align: left; white-space: nowrap; outline: none; }
+.dots .tab-menu .menu-item > * { pointer-events: none; }
+.dots .tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dots .tab-menu .menu-icon { flex: none; display: flex; justify-content: center; width: 18px; margin-right: 10px; font-size: 14px; }
+.dots .tab-menu .menu-icon:empty { display: none; }
+.dots .tab-menu .menu-icon svg { display: block; width: 18px; height: 18px; }
+.dots .tab-menu .menu-icon svg:not(.k-i) { fill: currentColor; }
+/* What opens a list of its own: an arrow of five dots. */
+.dots .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 6px; height: 10px; margin: 0 2px 0 14px; background: radial-gradient(circle, currentColor .9px, transparent 1.2px) 0 0 / 2px 2px no-repeat, radial-gradient(circle, currentColor .9px, transparent 1.2px) 2px 2px / 2px 2px no-repeat, radial-gradient(circle, currentColor .9px, transparent 1.2px) 4px 4px / 2px 2px no-repeat, radial-gradient(circle, currentColor .9px, transparent 1.2px) 2px 6px / 2px 2px no-repeat, radial-gradient(circle, currentColor .9px, transparent 1.2px) 0 8px / 2px 2px no-repeat; }
+.dots .tab-menu .menu-item[data-icon=return] { font-weight: 600; }
+.dots .tab-menu .menu-item.danger { color: var(--red-ink); }
+.dots .tab-menu .menu-item.inert { opacity: .5; }
+.dots .tab-menu .menu-keys { flex: none; margin-left: 20px; color: var(--k-muted); font-size: 13px; font-weight: 450; }
+.dots .tab-menu .menu-item:is([aria-expanded=true]:not([m-hover-away]), :focus-visible), .dots m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert), .dots m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--turned); color: var(--on-turned); }
+.dots .tab-menu .menu-item:is([aria-expanded=true]:not([m-hover-away]), :focus-visible) .menu-keys, .dots m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert) .menu-keys, .dots m-menu[m-keyboard] .tab-menu .menu-item:focus .menu-keys { color: inherit; }
+.dots .tab-menu .menu-item.danger:focus-visible, .dots m-menu:not([m-keyboard]) .tab-menu .menu-item.danger:hover:not(.inert), .dots m-menu[m-keyboard] .tab-menu .menu-item.danger:focus, .dots .tab-menu .menu-item.danger.confirming { background: var(--red); color: #fff; }
+.dots .tab-menu .menu-item.confirming { font-weight: 600; }
+.dots m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: color-mix(in srgb, var(--turned) 80%, var(--on-turned)); }
+.dots m-menu .tab-menu .menu-item.danger:enabled:active:not(.inert) { background: #b3121a; }
+.dots .menu-separator { height: 3px; margin: 5px 12px; background: var(--dotted); }
 
+/* The one from +: as wide as the sidebar's widgets and standing on the last of them, each thing with its sign in a circle. */
+.dots m-menu[m-creation] { left: var(--pad); }
+.dots[data-side="right"] m-menu[m-creation] { left: auto; right: var(--pad); }
+.dots m-menu[m-creation] .tab-menu { width: max(214px, calc(var(--width) - 2 * var(--pad))); min-width: 0; padding: 7px; border-radius: 28px; }
+.dots m-menu[m-creation] .menu-item { height: 42px; padding: 0 14px 0 5px; border-radius: 21px; font-size: 15px; }
+.dots m-menu[m-creation] .menu-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 16px; background: var(--k-active); }
+.dots m-menu[m-creation] .menu-item:is(:hover, :focus) .menu-icon { background: color-mix(in srgb, var(--on-turned) 20%, transparent); }
+.dots m-menu[m-creation] .menu-keys { margin-left: 8px; }
+.dots m-menu[m-creation] .menu-separator { margin: 5px 14px; }
+@media (max-height: 380px) { .dots m-menu[m-creation] .tab-menu { max-height: calc(100vh - 70px); } }
+@media (prefers-contrast: more) {
+  .dots .tab-menu { outline: 2px solid var(--k-fg); outline-offset: -2px; }
+  .dots .tab-menu .menu-keys { color: inherit; }
+}
+.dots m-menu[m-closing] { --m-exit: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .dots m-menu:not([m-closing]) .tab-menu { animation: dots-pop 140ms var(--d-out); }
+  .dots m-menu[m-creation]:not([m-closing]) .tab-menu { transform-origin: 50% 100%; animation-name: dots-rise; }
+  .dots m-menu[m-closing] .tab-menu { animation: dots-gone 90ms linear both; }
+}
+@media (prefers-reduced-motion: reduce) { .dots m-menu .tab-menu { animation: none !important; } }

@@ -1,1 +1,146 @@
+/* The Library, on the sidebar's ground and in its order: the window's dots, a display, round widgets, one large widget with
+   what's shown, and the way back where the Library's button was. (How far it's come in: --lib-p; Spaces: --lib-wide.) */
+.dots .library { position: absolute; z-index: 0; top: 0; left: 0; bottom: 0; box-sizing: border-box; width: var(--library-panel, var(--library-width)); padding: 0 var(--pad); background: var(--ground); color: var(--fg); --m-swipe-feel: dia; transform: translateX(calc((var(--lib-p) - 1) * 100%)); font: 450 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
+.dots:not(.library-open):not([m-library-swipe]) .library { visibility: hidden; }
+.dots:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
+.dots[m-background] .library { background: transparent; --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); }
+.dots .library > .window-controls { position: absolute; z-index: 1; top: 7px; left: calc(var(--pad) - 4px); }
+.dots:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
+.dots .library > .lib-drag { position: absolute; top: 0; left: 76px; right: 0; height: 40px; }
+.dots .library > .lib-drag.end { display: none; }
 
+.dots .lib-rail { position: absolute; top: 42px; left: var(--pad); display: grid; grid-template-columns: repeat(7, minmax(0, 48px)); justify-content: space-between; gap: 6px; box-sizing: border-box; width: calc(var(--library-width) - 2 * var(--pad)); padding-top: 74px; }
+.dots .lib-display { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; box-sizing: border-box; height: 66px; padding: 9px 12px 0; border-radius: 18px; background: var(--field-of-dots) 0 0 / 3px 3px var(--card); box-shadow: var(--line); color: var(--k-muted); font: 15px/18px var(--matrix); }
+.dots .lib-section { display: grid; place-items: center; aspect-ratio: 1; padding: 0; border-radius: 50%; background: var(--card); box-shadow: var(--line); color: var(--k-fg); }
+.dots .lib-section:hover { background: var(--k-field-hover); }
+.dots .lib-section.active { background: var(--turned); box-shadow: none; color: var(--on-turned); }
+.dots .lib-section:active { background: var(--k-active); color: var(--k-fg); }
+.dots .lib-section:focus-visible { outline: var(--focus); outline-offset: 1px; }
+.dots .lib-section .li.k-i { width: 18px; height: 18px; }
+/* The name of the one shown, on the display; or of the one under the pointer in its place. */
+.dots .lib-label { position: absolute; left: 12px; right: 12px; top: 27px; overflow: hidden; color: var(--k-muted); font: 30px/33px var(--matrix); text-align: left; white-space: nowrap; visibility: hidden; pointer-events: none; }
+.dots .lib-section:is(.active, :hover) .lib-label { visibility: visible; }
+.dots .lib-section.active .lib-label { color: var(--k-fg); }
+.dots .lib-rail:has(.lib-section:not(.active):hover) .active .lib-label { visibility: hidden; }
+
+.dots .lib-main { position: absolute; top: 172px; right: var(--pad); bottom: 62px; left: var(--pad); display: flex; flex-direction: column; min-width: 0; outline: none; }
+.dots .lib-bottom { position: absolute; bottom: 10px; left: var(--pad); }
+.dots .library .lib-bottom .bar-button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 22px; background: var(--card); box-shadow: var(--line); color: var(--k-fg); }
+.dots .library .lib-bottom .bar-button::before { display: none; }
+.dots .library .lib-back:hover { background: var(--k-field-hover); }
+.dots .library .lib-back:active { background: var(--turned); color: var(--on-turned); }
+.dots .library .lib-back:focus-visible { outline: var(--focus); outline-offset: 1px; }
+.dots .library .lib-bottom svg.k-i { width: 18px; height: 18px; }
+
+.dots .lib-top { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 0 8px; }
+.dots .lib-search { flex: 1; display: flex; align-items: center; gap: 10px; box-sizing: border-box; min-width: 0; height: 40px; padding: 0 14px; border-radius: 20px; background: var(--card); box-shadow: var(--line); color: var(--k-fg); }
+.dots .lib-search:focus-within { box-shadow: inset 0 0 0 1.5px var(--k-fg); }
+.dots .lib-search svg.k-i { flex: none; width: 18px; height: 18px; }
+.dots .lib-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; caret-color: var(--red); font: inherit; font-weight: 500; }
+.dots .lib-search input::placeholder { color: var(--k-muted); opacity: 1; }
+.dots .lib-filter { flex: none; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 13px; border-radius: 20px; background: var(--card); box-shadow: var(--line); color: var(--k-fg); font: inherit; font-weight: 500; }
+.dots .lib-filter svg.k-i { width: 18px; height: 18px; }
+.dots .lib-ranges { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 8px; }
+.dots .lib-range { height: 30px; padding: 0 13px; border-radius: 15px; background: var(--card); box-shadow: var(--line); color: var(--k-fg); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.dots :is(.lib-range, .lib-filter):hover { background: var(--k-field-hover); }
+.dots :is(.lib-range, .lib-filter):active { background: var(--k-active); }
+.dots :is(.lib-range, .lib-filter):is(.active, [aria-expanded="true"]) { background: var(--turned); box-shadow: none; color: var(--on-turned); }
+.dots .library :is(.lib-filter, .lib-range, .lib-link, .lib-tool, .lib-further, .lc-row, .lc-edit, .lc-open, .lc-clear, .lc-more):focus-visible { outline: var(--focus); outline-offset: -2px; }
+
+.dots .lib-list { flex: 0 1 auto; min-height: 0; padding: 6px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 26px; background: var(--card); box-shadow: var(--line); color: var(--k-fg); }
+.dots .lib-day { display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 36px; margin: 0; padding: 0 12px; font: 15px/18px var(--matrix); }
+.dots .lib-day::after { content: ""; flex: 1; height: 3px; background: var(--dotted); }
+.dots .lib-row { display: flex; align-items: center; height: 48px; padding: 0 8px 0 0; border-radius: 24px; }
+.dots .lib-link { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; height: 100%; padding-left: 14px; border-radius: 24px; color: inherit; text-decoration: none; }
+.dots .lib-row:is(:hover, :focus-within) { background: var(--k-hover); }
+.dots .lib-row:has(> .lib-link:active) { background: var(--k-active); }
+.dots .lib-row :is(.fav, .avatar) { flex: none; width: 18px; height: 18px; margin: 0; object-fit: contain; }
+.dots .lib-row .fav.app { width: 26px; height: 26px; margin: 0 -4px; }
+.dots .lib-row .avatar.letter { border-radius: 50%; font-size: 11px; }
+.dots .lib-text { flex: 1; display: block; min-width: 0; }
+.dots :is(.lib-title, .lib-sub) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dots .lib-title { font-weight: 500; line-height: 18px; }
+.dots .lib-sub { color: var(--k-muted); font-size: 12px; line-height: 16px; }
+.dots .lib-tools { flex: none; display: none; }
+.dots .lib-row:is(:hover, :focus-within) .lib-tools { display: flex; }
+.dots .library .lib-tool { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 15px; color: inherit; }
+.dots .library .lib-tool:hover { background: var(--k-press); }
+.dots .library .lib-tool:active { background: var(--turned); color: var(--on-turned); }
+.dots .lib-tool svg.k-i { width: 18px; height: 18px; }
+.dots .lib-note { margin: 12px 14px 10px; color: var(--k-muted); font-size: 13px; line-height: 18px; }
+.dots .library .lib-further { margin-top: 18px; height: 38px; padding: 0 20px; border-radius: 19px; background: var(--turned); color: var(--on-turned); font: inherit; font-weight: 600; }
+.dots .library .lib-further:hover { background: color-mix(in srgb, var(--turned) 86%, var(--on-turned)); }
+/* Nothing there yet: one widget, its sign large. */
+.dots .lib-empty { display: flex; flex-direction: column; align-items: center; padding: 34px 24px 30px; border-radius: 26px; background: var(--field-of-dots) 0 0 / 6px 6px var(--card); box-shadow: var(--line); color: var(--k-fg); text-align: center; }
+.dots .lib-empty .li.k-i { width: 54px; height: 54px; margin-bottom: 22px; }
+.dots .lib-empty-title { background: var(--card); font: 20px/24px var(--matrix); }
+.dots .lib-empty-text { max-width: 280px; margin: 8px 0 0; background: var(--card); color: var(--k-muted); text-wrap: balance; }
+.dots .lib-empty .lib-x.k-i { display: inline-block; width: 13.5px; height: 13.5px; margin: 0 3px; vertical-align: -2px; color: var(--k-fg); }
+
+/* (The sidebar's width, an app in the window: the signs smaller, the filter its sign alone.) */
+.dots[m-sidebar-fixed] .lib-rail { grid-template-columns: repeat(7, minmax(0, 34px)); gap: 0; }
+.dots[m-sidebar-fixed] .lib-section .li.k-i { width: 13.5px; height: 13.5px; }
+.dots[m-sidebar-fixed] .lib-main { top: 158px; }
+.dots[m-sidebar-fixed] .filter-word { display: none; }
+.dots[m-sidebar-fixed] .lib-filter { width: 40px; padding: 0 11px; }
+.dots[m-sidebar-fixed] .lib-label { font-size: 20px; line-height: 30px; }
+
+.dots:not([m-sidebar-fixed]) .library { --library-panel: calc(var(--library-width) + (100% - 56px - var(--library-width)) * var(--lib-wide)); }
+.dots[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.dots.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
+.dots[m-page-slides].library-wide:not([m-sidebar-fixed]) .library { box-shadow: 0 0 0 1px var(--k-line); }
+.dots[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
+/* The spaces: a widget each, the name on a display of its own with the space's one dot of color. */
+.dots .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 10px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.dots .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 248px; height: 100%; padding: 6px; overflow: hidden; border-radius: 26px; background: var(--card); box-shadow: var(--line); color: var(--k-fg); }
+.dots .lib-card.active { box-shadow: inset 0 0 0 2px var(--k-fg); }
+.dots .lc-head { position: relative; flex: none; display: flex; align-items: center; height: 72px; border-radius: 20px; background: var(--field-of-dots) 0 0 / 3px 3px light-dark(#f7f7f8, #000); box-shadow: var(--line); }
+.dots .lc-color { position: absolute; left: 12px; top: 12px; width: 9px; height: 9px; border-radius: 50%; background: var(--card-color); }
+.dots .lc-emoji { position: absolute; left: 28px; top: 7px; font-size: 13px; line-height: 19px; }
+.dots .lib-card.iconless .lc-emoji { display: none; }
+.dots .lc-open { flex: 1; align-self: stretch; box-sizing: border-box; min-width: 0; padding: 30px 12px 0; overflow: hidden; border-radius: 20px; color: inherit; text-decoration: none; }
+.dots .lc-head:has(> .lc-open:hover) { background-color: var(--k-active); }
+.dots .lc-name { display: block; overflow: hidden; font: 30px/33px var(--matrix); white-space: nowrap; }
+.dots .lc-profile { position: absolute; right: 42px; top: 8px; display: flex; align-items: center; gap: 5px; max-width: 50%; color: var(--k-muted); font-size: 12px; line-height: 18px; }
+.dots .lc-profile svg.k-i { width: 13.5px; height: 13.5px; }
+.dots .lc-edit { position: absolute; right: 5px; top: 5px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 14px; color: inherit; }
+.dots .lc-edit:hover { background: var(--k-press); }
+.dots .lc-edit:active { background: var(--turned); color: var(--on-turned); }
+.dots .library .lc-edit svg.k-i { width: 18px; height: 18px; }
+.dots .lc-list { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 6px 0; overflow-y: auto; scrollbar-width: none; }
+.dots .lc-row { flex: none; display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px 0 calc(10px + min(var(--depth, 0) * 28px, 40%)); border-radius: 16px; color: inherit; font-weight: 450; text-decoration: none; }
+.dots a.lc-row:hover { background: var(--k-hover); }
+.dots a.lc-row:active { background: var(--k-active); }
+.dots .lc-row :is(.fav, .avatar) { flex: none; width: 16px; height: 16px; margin: 0 1px; object-fit: contain; }
+.dots .lc-row .fav.app { width: 20px; height: 20px; margin: 0 -1px; }
+.dots .lc-row .avatar.letter { border-radius: 50%; font-size: 10px; }
+.dots .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dots .lc-folder { font-weight: 600; }
+.dots .lc-row .folder-icon { --k-icon: 18px; position: relative; flex: none; display: grid; place-items: center; }
+.dots .lc-row .folder-icon svg.k-i.k-i { width: 18px; height: 18px; opacity: 1; }
+.dots .lc-row .folder-mark { position: static; font: 14px/18px var(--k-font); }
+.dots .lc-row .folder-icon:has(.folder-mark) i { display: none; }
+.dots .lc-folder .folder-icon i { grid-area: 1 / 1; }
+.dots .lc-folder:not(.open) .fold-front svg.k-i.k-i, .dots .lc-folder.open .fold-back svg.k-i.k-i { opacity: 0; }
+.dots .lc-split { flex: none; display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 4px 0 11px; font: 15px/18px var(--matrix); }
+.dots .lc-split::before { content: ""; order: 1; flex: 1; height: 3px; background: var(--dotted); }
+.dots .library .lc-clear { order: 2; height: 24px; padding: 0 10px; border-radius: 12px; color: var(--k-fg); font: 500 13px/24px var(--k-font); }
+.dots .library .lc-clear:hover { background: var(--k-hover); }
+.dots .library .lc-clear:active { background: var(--turned); color: var(--on-turned); }
+.dots .lc-foot { flex: none; display: flex; align-items: center; justify-content: space-between; height: 34px; color: var(--k-muted); }
+.dots .library .lc-foot > * { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 17px; color: inherit; }
+.dots .library .lc-foot > :hover { background: var(--k-hover); color: var(--k-fg); }
+.dots .lc-foot svg.k-i { width: 18px; height: 18px; }
+.dots .lib-card .editor-slot:not(:empty) { flex: none; padding: 8px 0 0; }
+.dots :is(.lc-move, .lc-head) { cursor: grab; }
+.dots.m-drag-space, .dots.m-drag-space * { cursor: grabbing; }
+.dots.m-drag-space .lib-card.m-dragging { z-index: 1; box-shadow: inset 0 0 0 2px var(--k-fg), var(--k-shadow); }
+@media (prefers-reduced-motion: no-preference) { .dots.m-drag-space .lib-card:not(.m-dragging) { transition: transform 240ms var(--d-out); } }
+
+.dots[data-side="right"] .library { left: auto; right: 0; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
+.dots[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
+@media (prefers-reduced-motion: no-preference) {
+  .dots .lib-section { transition: transform 200ms var(--d-out); }
+  .dots .lib-section:active { transform: scale(.92); transition-duration: 60ms; }
+}
+@media (prefers-contrast: more) { .dots .lib-display, .dots .lc-head, .dots .lib-empty { background-image: none; } }

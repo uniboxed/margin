@@ -1,1 +1,26 @@
-
+/* A closed folder's tabs beside it: its own field to find one, and its pills. */
+.dots .folder-card { display: flex; flex-direction: column; width: 264px; max-height: min(424px, 100vh - 16px); overflow: hidden; padding: 7px; border-radius: 26px; background: var(--card); box-shadow: var(--line), var(--k-shadow); color: var(--k-fg); font: 450 14px/18px var(--k-font); transform-origin: 0 50%; }
+.dots m-folder-card[m-left] .folder-card { transform-origin: 100% 50%; }
+.dots .folder-find { flex: none; display: flex; align-items: center; gap: 10px; height: 38px; margin-bottom: 6px; padding: 0 12px; border-radius: 19px; background: var(--k-page); box-shadow: var(--line); }
+.dots .folder-find:focus-within { box-shadow: inset 0 0 0 1.5px var(--k-fg); }
+.dots .folder-find svg.k-i { flex: none; width: 18px; height: 18px; }
+.dots .folder-find input { flex: 1; align-self: stretch; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; caret-color: var(--red); font: inherit; }
+.dots .folder-find input::placeholder { color: var(--k-muted); opacity: 1; }
+.dots .folder-tabs { min-height: 0; border-radius: 19px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.dots .folder-tab { display: flex; align-items: center; gap: 12px; width: 100%; height: 46px; padding: 0 14px 0 13px; border-radius: 23px; color: inherit; text-align: left; }
+.dots .folder-tab .avatar { flex: none; width: 18px; height: 18px; margin: 0; }
+.dots .folder-tab .avatar.app { width: 24px; height: 24px; margin: 0 -3px; }
+.dots .folder-tab .avatar.letter { border-radius: 50%; font-size: 11px; }
+.dots .folder-tab[m-chosen] { background: var(--turned); color: var(--on-turned); }
+.dots .folder-tab:active { background: color-mix(in srgb, var(--turned) 80%, var(--on-turned)); color: var(--on-turned); }
+.dots .folder-tab:focus-visible { outline: var(--focus); outline-offset: -2px; }
+.dots .folder-words { min-width: 0; }
+.dots .folder-words > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
+.dots .folder-words > small { color: var(--k-muted); font-size: 12px; font-weight: 450; line-height: 15px; }
+.dots .folder-tab:is([m-chosen], :active) small { color: inherit; }
+.dots .folder-none { margin: 0; padding: 10px 14px 14px; color: var(--k-muted); text-align: center; font: 15px/18px var(--matrix); }
+@media (prefers-contrast: more) { .dots .folder-card { outline: 2px solid var(--k-fg); outline-offset: -2px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .dots m-folder-card:not([m-closing]) .folder-card { animation: dots-pop 160ms var(--d-out); }
+  .dots m-folder-card[m-closing] .folder-card { animation: dots-gone 90ms linear both; }
+}
