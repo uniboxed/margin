@@ -69,6 +69,10 @@ const ASK_FRAMES = 1; // (`askAfter`: those two frames)
 const NEARLY = 4;
 // The Library's rows out of view are drawn this long after its slide.
 const FILL_MS = 120;
+// The spaces beside the one shown are made again once nothing has changed for this long.
+const QUIET_MS = 500;
+// So long after a space is come to its own changes (its page, its theme) are part of coming to it.
+const CAME_MS = 1500;
 // With this much of its way to go (of the slot's width) the space's own theme begins to come in: the spring's long end and
 // its first, faint frames are one motion. The app is asked no sooner for a space in the other light or dark.
 const COMES = 0.05, TURNS = 0.1;
@@ -214,18 +218,21 @@ export function installSwipe(rt: Rt) {
   // gesture is under way, the two spaces beside the one shown are made, so the touch finds them ready (made at the
   // touch, they took the page 11-25 ms then: 2026-12-11, Tirth: "sure", to making them while Margin is idle). Asked
   // once however many drawings come before that frame; nothing made again while they're still good (`prepareNeighbours`). A theme
-  // with no space swipe (no `m-swipe="spaces"`): nothing.
-  let aheadFrame = 0;
+  // with no space swipe (no `m-swipe="spaces"`): nothing. In a space just come to (CAME_MS), at once: the next swipe may follow. After
+  // any other change once nothing has changed for QUIET_MS: each one throws the copies away, and a page whose title goes on
+  // changing had both made again for every one (4 ms each). The touch makes what isn't there.
+  let aheadFrame = 0, quietAt = 0, drawnSpace: unknown, cameAt = 0;
   function prepareAhead() {
     if (aheadFrame || swiping || rt.still) return;
+    const wait = () => Math.max(0, holdUntil - Date.now(), quietAt - Date.now());
     aheadFrame = requestAnimationFrame(() => {
       rt.later(() => {
         aheadFrame = 0;
         if (swiping || rt.busy(api)) return;
-        if (Date.now() < holdUntil) return prepareAhead();
+        if (wait()) return prepareAhead();
         if (!view.rootElement()?.querySelector('[m-swipe="spaces"]')) return;
         prepareNeighbours(true);
-      }, Math.max(0, holdUntil - Date.now()));
+      }, wait());
     });
   }
   // The Library's end of the spaces (Arc's ends): before the first space, toward the sidebar on the left; past the last
@@ -1106,6 +1113,9 @@ export function installSwipe(rt: Rt) {
     afterRender(vm: ViewModel) {
       if (swiping?.dispatched && vm?.space?.id === swiping.target) finish();
       if (!freshPrepared()) prepared = null;
+      const at = vm?.space?.id, now = Date.now();
+      if (at !== drawnSpace) { drawnSpace = at; cameAt = now; }
+      quietAt = now - cameAt < CAME_MS ? 0 : now + QUIET_MS;
       prepareAhead();
     },
   };

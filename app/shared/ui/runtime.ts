@@ -590,8 +590,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // A switch to a tab of another space under way (a swipe caught on its way there, before the app has answered): the
     // sidebar is that tab's space's (shared/view.ts sidebar). This copy is `id`'s whatever is on its way elsewhere.
     if (out.space?.id !== id) out = shown({ switchingTo: null, front: null, justShown: false, opening: null });
-    return out.space?.id === id ? out : null;
+    if (out.space?.id !== id) return null;
+    // (No more of a long list than the window can show, from its top: the rest was laid out as the fingers began to move, never
+    // seen. No theme's row is less than ROW_LEAST tall.)
+    const most = Math.ceil(win.innerHeight / ROW_LEAST);
+    return out.space.rows.length > most ? { ...out, space: { ...out.space, rows: out.space.rows.slice(0, most) } } : out;
   }
+  const ROW_LEAST = 12;
 
   // The space `id` marked as the one shown where the spaces are listed (the bar's icons), and nothing else drawn anew: its slide is as good as
   // over and its own theme comes in over this drawing, which isn't drawn again (behaviors/swipe.ts). Null: as the state has it.
