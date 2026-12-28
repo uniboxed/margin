@@ -489,8 +489,8 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => T.rtSettings({ sidebarSide: 'right' }));
         await frames(page);
         const right = await toggle.boundingBox();
-        // (One on the page's box has it at that box's end, beside the sidebar.)
-        assert.ok(right && right.x > (ubuntu ? 880 : ARCADIA_LOOKS[id]?.lid ? 900 : 960));
+        // (One on the page's box has it at that box's end, beside the sidebar; Mondrian's window buttons, three planes, stand between.)
+        assert.ok(right && right.x > (ubuntu || String(id) === 'blocks' ? 880 : ARCADIA_LOOKS[id]?.lid ? 900 : 960));
         await page.evaluate(() => T.rtSettings({ pageToolbar: true }));
         await frames(page);
         assert.equal(await bar.locator('[data-tool=inspector]').count(), 0);
