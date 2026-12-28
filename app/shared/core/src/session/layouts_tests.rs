@@ -231,6 +231,7 @@ fn a_pane_whose_window_didnt_open_stays_in_the_split_its_box_says_so_tried_again
     assert_eq!(l.main_rect, Some(Rect::new(260.0, 8.0, 618.0, 933.0)), "main at its pane's rect");
     assert!(l.extras.is_empty());
     assert_eq!(s.core().shown_in(1).as_deref(), Some("w1"), "the keys main's");
+    assert!(named(&a, "setFailed").is_empty(), "its box says it, no card over the pane that's there");
     // (Shown as the split: never the item picked alone after it.)
     assert!(!kinds(&seen).contains(&"engine open".to_string()), "{:?}", kinds(&seen));
     // Shown again (its row, the box's Try again): tried again; it comes, the box no longer says so.
@@ -285,6 +286,7 @@ fn a_layout_given_up_for_the_item_picked_since_says_nothing_and_keeps_nothing() 
     );
     assert!(s.done().contains(&"layout: w1: given up for the item picked since".to_string()), "{:?}", s.done());
     assert_eq!(s.core().layout_of(1), None, "no layout kept");
+    assert!(named(&a, "setFailed").is_empty(), "given up, not failed: no card");
 }
 
 #[test]
@@ -337,13 +339,16 @@ fn prepare_parks_the_other_windows_item_and_waits_for_full_screen_and_the_page_a
         "Margin's window 2: its item a1 shown in another window now: its card, until it's in front again"
     );
     assert_eq!(s.done()[1], "Margin's window 1 not in full screen (it always is while hosting is on: test): asked");
-    // No page area within its wait: nothing hosted, said, its looks remeasured (3 s at 0.05: 62 looks).
+    // No page area within its wait: nothing opened, said, its looks remeasured (3 s at 0.05: 62 looks).
     *world.placement.borrow_mut() = None;
     item(&lib, "a2", json!({ "target": { "kind": "app", "bundleId": "com.b", "name": "B" } }));
     let out = s.input(&json!({ "type": "library", "request": { "type": "activateTab", "item": "a2", "windowId": 1 } }));
     let seen = pump(&s, &world, out, &mut usual);
-    assert!(seen.is_empty());
-    assert_eq!(s.done().last().map(String::as_str), Some("Margin's window 1: no page area (test)"));
+    // (Its card then, the one shown before put away for it: failed.rs.)
+    assert_eq!(kinds(&seen), ["engine parkShown"]);
+    let last: Vec<String> = s.done().into_iter().rev().take(2).collect();
+    let card = "Margin's window 1: a2 couldn't be shown: its card (no reason known)";
+    assert_eq!(last, [card, "Margin's window 1: no page area (test)"]);
     assert_eq!(named(&acts(&world), "remeasure").len(), 62, "each of the wait's 62 looks");
 }
 

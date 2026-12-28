@@ -85,7 +85,9 @@ goes by its place in the list, never by which tab is in front, so nothing moves 
 | Library | a rail of planes, the lists ruled tables, the spaces upright columns |
 | Create a Space | the canvas in the space's color beside its cells |
 | Edit Theme Color | the paint box: the field, the bars, a wall of swatches |
-| Split | panes parted by an 8 px line, a red bar on the one in front |
+| Split | panes parted by an 8 px line, a red line round the one in front (its toolbar in it) |
+| Folder | its blue plane goes down beside its pins, 12 px a step, with a line between |
+| Tab opened from a tab | the black at its edge gets thicker, 12 px a step (6 in the five tiles) |
 | Link's preview, Quick Tab | a page on the page, its buttons a column of planes |
 | Media, Downloads, Easels, Boosts, Link Routing, theme store | the Library's table, with the same capitals and square fields |
 | Icons | built of upright and level bars and filled planes on a 16 grid; an arrow is a stair, never a slope |

@@ -1,62 +1,62 @@
 /* A page over the page, under a sign of its own; the page behind goes darker. */
-.preview-slot { position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; pointer-events: none; --preview-dim: rgb(10 12 15 / 46%); }
-.preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; pointer-events: none; }
-.preview-backdrop > .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; background: none; cursor: default; pointer-events: none; outline: none; }
-.preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, .preview-backdrop > .preview-scrim.over { pointer-events: auto; }
-.preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
-.preview-dim, .preview-card { position: absolute; left: round(down, clamp(6px, 8%, calc(50% - 208px)), 1px); right: round(down, clamp(6px, 8%, calc(50% - 208px)), 1px); top: round(down, clamp(6px, 5%, calc(50% - 184px)), 1px); bottom: round(down, clamp(6px, 6%, calc(50% - 184px)), 1px); }
-.preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: arcadia-preview-fade-in 120ms linear both; }
-.preview-backdrop.closing .preview-dim { animation: arcadia-preview-fade-out 80ms linear both; }
-.preview-card { color-scheme: dark; display: flex; flex-direction: column; background: none; box-shadow: 0 0 0 4px var(--t-sign), 0 0 0 5px #4a515b, 0 24px 60px rgb(0 0 0 / 42%); pointer-events: none; transform-origin: 50% 0; animation: crowd-lower 140ms cubic-bezier(.2, .8, .3, 1) both; }
-.preview-backdrop.closing .preview-card { animation: arcadia-preview-fade-out 80ms linear both; }
+:where(.crowd) .preview-slot { position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; pointer-events: none; --preview-dim: rgb(10 12 15 / 46%); }
+:where(.crowd) .preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; pointer-events: none; }
+:where(.crowd) .preview-backdrop > .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; background: none; cursor: default; pointer-events: none; outline: none; }
+:where(.crowd) .preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, :where(.crowd) .preview-backdrop > .preview-scrim.over { pointer-events: auto; }
+:where(.crowd) .preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
+:where(.crowd) .preview-dim, :where(.crowd) .preview-card { position: absolute; left: round(down, clamp(6px, 8%, calc(50% - 208px)), 1px); right: round(down, clamp(6px, 8%, calc(50% - 208px)), 1px); top: round(down, clamp(6px, 5%, calc(50% - 184px)), 1px); bottom: round(down, clamp(6px, 6%, calc(50% - 184px)), 1px); }
+:where(.crowd) .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: arcadia-preview-fade-in 120ms linear both; }
+:where(.crowd) .preview-backdrop.closing .preview-dim { animation: arcadia-preview-fade-out 80ms linear both; }
+:where(.crowd) .preview-card { color-scheme: dark; display: flex; flex-direction: column; background: none; box-shadow: 0 0 0 4px var(--t-sign), 0 0 0 5px #4a515b, 0 24px 60px rgb(0 0 0 / 42%); pointer-events: none; transform-origin: 50% 0; animation: crowd-lower 140ms cubic-bezier(.2, .8, .3, 1) both; }
+:where(.crowd) .preview-backdrop.closing .preview-card { animation: arcadia-preview-fade-out 80ms linear both; }
 /* Out of its link and back into it (Margin's motion): the whole page dimmed, no window in it yet. */
-.preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; box-shadow: none; background: var(--preview-dim); }
-.preview-backdrop.morphing .preview-page::after { visibility: hidden; }
+:where(.crowd) .preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; box-shadow: none; background: var(--preview-dim); }
+:where(.crowd) .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
 
-.preview-bar { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 44px; padding: 0 4px 4px 8px; background: linear-gradient(var(--accent), var(--accent)) 0 100% / 100% 4px no-repeat, var(--t-sign); color: #ffffff; pointer-events: auto; container: floating / inline-size; }
-.preview-host { flex: 1 1 0; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 8px 0 4px; font: 600 17px/24px var(--k-font); }
-.preview-host .to { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.4; }
-.preview-host span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.preview-btn { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--k-r); background: none; color: #ffffff; font: 600 14px/20px var(--k-font); cursor: default; outline: none; }
+:where(.crowd) .preview-bar { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 44px; padding: 0 4px 4px 8px; background: linear-gradient(var(--accent), var(--accent)) 0 100% / 100% 4px no-repeat, var(--t-sign); color: #ffffff; pointer-events: auto; container: floating / inline-size; }
+:where(.crowd) .preview-host { flex: 1 1 0; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 8px 0 4px; font: 600 17px/24px var(--k-font); }
+:where(.crowd) .preview-host .to { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.4; }
+:where(.crowd) .preview-host span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:where(.crowd) .preview-btn { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--k-r); background: none; color: #ffffff; font: 600 14px/20px var(--k-font); cursor: default; outline: none; }
 .arcadia.crowd .preview-btn svg.k-i { flex: none; width: 17px; height: 17px; }
 .arcadia.crowd :is(.preview-more, .preview-close) svg.k-i { width: 14px; height: 14px; }
-.preview-btn:hover { background: var(--t-sign-2); }
-.preview-btn:active { background: #4b535e; }
-.preview-btn:focus-visible { outline: 2px solid var(--t-out); outline-offset: -2px; }
-.preview-btn.primary { width: auto; margin: 0 4px 0 6px; padding: 0 12px; background: #ffffff; color: #14171b; white-space: nowrap; }
-.preview-btn.primary:hover { background: #e3e5e1; }
-.preview-btn.primary:active { background: #c9ccc7; }
-.preview-btn.primary:focus-visible { outline-offset: 2px; }
-.preview-close:hover { background: var(--t-red); }
-.preview-close:active { background: #9e1418; }
-@container floating (max-width: 430px) { .preview-copy, .preview-split { display: none; } }
+:where(.crowd) .preview-btn:hover { background: var(--t-sign-2); }
+:where(.crowd) .preview-btn:active { background: #4b535e; }
+:where(.crowd) .preview-btn:focus-visible { outline: 2px solid var(--t-out); outline-offset: -2px; }
+:where(.crowd) .preview-btn.primary { width: auto; margin: 0 4px 0 6px; padding: 0 12px; background: #ffffff; color: #14171b; white-space: nowrap; }
+:where(.crowd) .preview-btn.primary:hover { background: #e3e5e1; }
+:where(.crowd) .preview-btn.primary:active { background: #c9ccc7; }
+:where(.crowd) .preview-btn.primary:focus-visible { outline-offset: 2px; }
+:where(.crowd) .preview-close:hover { background: var(--t-red); }
+:where(.crowd) .preview-close:active { background: #9e1418; }
+@container floating (max-width: 430px) { :where(.crowd) .preview-copy, :where(.crowd) .preview-split { display: none; } }
 
-.preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: none; }
-.arcadia[m-appearance="light"] .preview-page { color-scheme: light; }
-@media (prefers-color-scheme: light) { .arcadia:not([m-appearance="dark"]) .preview-page { color-scheme: light; } }
-.preview-backdrop:not(.ready) .preview-page { background: var(--k-page); pointer-events: auto; }
-.preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--k-page)); }
+:where(.crowd) .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: none; }
+.arcadia:where(.crowd)[m-appearance="light"] .preview-page { color-scheme: light; }
+@media (prefers-color-scheme: light) { .arcadia:where(.crowd):not([m-appearance="dark"]) .preview-page { color-scheme: light; } }
+:where(.crowd) .preview-backdrop:not(.ready) .preview-page { background: var(--k-page); pointer-events: auto; }
+:where(.crowd) .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--k-page)); }
 /* On its way: the stop blinks. */
-.preview-backdrop.loading .preview-page::before { content: ""; position: absolute; left: calc(50% - 15px); top: calc(50% - 15px); box-sizing: border-box; width: 30px; height: 30px; border: 6px solid light-dark(#14171b, #ffffff); border-radius: 50%; background: radial-gradient(circle, var(--accent) 5px, #ffffff 5.6px); animation: crowd-blink 1.1s ease-in-out infinite; }
+:where(.crowd) .preview-backdrop.loading .preview-page::before { content: ""; position: absolute; left: calc(50% - 15px); top: calc(50% - 15px); box-sizing: border-box; width: 30px; height: 30px; border: 6px solid light-dark(#14171b, #ffffff); border-radius: 50%; background: radial-gradient(circle, var(--accent) 5px, #ffffff 5.6px); animation: crowd-blink 1.1s ease-in-out infinite; }
 
 /* Quick Tab: the journey planner, its rows under it as they come. */
-.preview-backdrop.quick-tab .preview-dim { display: none; }
-.preview-backdrop.quick-tab .preview-card { top: max(8px, calc(50% - 200px)); right: auto; bottom: auto; left: 50%; translate: -50%; box-sizing: border-box; width: min(600px, calc(100% - 24px)); max-height: calc(100% - max(8px, calc(50% - 200px)) - 8px); padding: 14px 12px 10px; border-radius: var(--k-r-card); background: linear-gradient(var(--accent), var(--accent)) 0 0 / 100% 5px no-repeat, var(--t-sign); box-shadow: 0 0 0 1px #3a4049, 0 24px 60px rgb(0 0 0 / 42%); color: #ffffff; overflow: hidden; pointer-events: auto; }
-.preview-backdrop.quick-tab .preview-bar { height: 48px; padding: 0 8px 0 0; border-radius: var(--k-r-field); background: var(--t-sign-2); }
-.preview-backdrop.quick-tab .preview-bar::before { content: ""; flex: none; box-sizing: border-box; width: 16px; height: 16px; margin-left: 14px; border: 3px solid #ffffff; border-radius: 50%; background: var(--accent); }
-.preview-backdrop.quick-tab .preview-page { display: none; }
-.preview-field { flex: 1 1 0; min-width: 0; height: 100%; box-sizing: border-box; padding: 0 12px; border: 0; background: none; color: #ffffff; caret-color: var(--t-out); font: 600 20px/28px var(--k-font); outline: none; }
-.preview-field::placeholder { color: #b4bac3; font-weight: 500; opacity: 1; }
-.preview-field::selection { background: #ffffff; color: #14171b; }
-.quick-options { flex: 0 1 auto; min-height: 0; margin-top: 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; }
-.quick-option { display: flex; align-items: center; gap: 12px; width: 100%; height: 42px; padding: 0 12px 0 9px; border: 0; border-radius: var(--k-r-field); background: none; color: #ffffff; font: 600 16px/22px var(--k-font); text-align: left; outline: none; }
-.quick-option:hover { background: var(--t-sign-2); }
-.quick-option.chosen { background: #ffffff; color: #14171b; }
-.quick-option:active { background: #c9ccc7; color: #14171b; }
-.quick-option :is(img, .quick-letter) { flex: none; box-sizing: border-box; width: 26px; height: 26px; padding: 5px; border-radius: 50%; background: #ffffff; text-align: center; }
-.quick-option .quick-letter { padding: 0; background: var(--accent); color: var(--on-accent); font: 700 14px/26px var(--k-font); }
-.quick-name, .quick-site { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.quick-site { flex: 0 100 auto; color: #b4bac3; font-size: 14px; font-weight: 500; }
-.quick-source { flex: none; margin-left: auto; color: #b4bac3; font-size: 14px; font-weight: 500; }
-.quick-option.chosen :is(.quick-site, .quick-source) { color: #565c65; }
-@media (prefers-reduced-motion: reduce) { .preview-card { animation-name: arcadia-preview-fade-in; } .preview-backdrop.loading .preview-page::before { animation: none; } }
+:where(.crowd) .preview-backdrop.quick-tab .preview-dim { display: none; }
+:where(.crowd) .preview-backdrop.quick-tab .preview-card { top: max(8px, calc(50% - 200px)); right: auto; bottom: auto; left: 50%; translate: -50%; box-sizing: border-box; width: min(600px, calc(100% - 24px)); max-height: calc(100% - max(8px, calc(50% - 200px)) - 8px); padding: 14px 12px 10px; border-radius: var(--k-r-card); background: linear-gradient(var(--accent), var(--accent)) 0 0 / 100% 5px no-repeat, var(--t-sign); box-shadow: 0 0 0 1px #3a4049, 0 24px 60px rgb(0 0 0 / 42%); color: #ffffff; overflow: hidden; pointer-events: auto; }
+:where(.crowd) .preview-backdrop.quick-tab .preview-bar { height: 48px; padding: 0 8px 0 0; border-radius: var(--k-r-field); background: var(--t-sign-2); }
+:where(.crowd) .preview-backdrop.quick-tab .preview-bar::before { content: ""; flex: none; box-sizing: border-box; width: 16px; height: 16px; margin-left: 14px; border: 3px solid #ffffff; border-radius: 50%; background: var(--accent); }
+:where(.crowd) .preview-backdrop.quick-tab .preview-page { display: none; }
+:where(.crowd) .preview-field { flex: 1 1 0; min-width: 0; height: 100%; box-sizing: border-box; padding: 0 12px; border: 0; background: none; color: #ffffff; caret-color: var(--t-out); font: 600 20px/28px var(--k-font); outline: none; }
+:where(.crowd) .preview-field::placeholder { color: #b4bac3; font-weight: 500; opacity: 1; }
+:where(.crowd) .preview-field::selection { background: #ffffff; color: #14171b; }
+:where(.crowd) .quick-options { flex: 0 1 auto; min-height: 0; margin-top: 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; }
+:where(.crowd) .quick-option { display: flex; align-items: center; gap: 12px; width: 100%; height: 42px; padding: 0 12px 0 9px; border: 0; border-radius: var(--k-r-field); background: none; color: #ffffff; font: 600 16px/22px var(--k-font); text-align: left; outline: none; }
+:where(.crowd) .quick-option:hover { background: var(--t-sign-2); }
+:where(.crowd) .quick-option.chosen { background: #ffffff; color: #14171b; }
+:where(.crowd) .quick-option:active { background: #c9ccc7; color: #14171b; }
+:where(.crowd) .quick-option :is(img, .quick-letter) { flex: none; box-sizing: border-box; width: 26px; height: 26px; padding: 5px; border-radius: 50%; background: #ffffff; text-align: center; }
+:where(.crowd) .quick-option .quick-letter { padding: 0; background: var(--accent); color: var(--on-accent); font: 700 14px/26px var(--k-font); }
+:where(.crowd) .quick-name, :where(.crowd) .quick-site { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:where(.crowd) .quick-site { flex: 0 100 auto; color: #b4bac3; font-size: 14px; font-weight: 500; }
+:where(.crowd) .quick-source { flex: none; margin-left: auto; color: #b4bac3; font-size: 14px; font-weight: 500; }
+:where(.crowd) .quick-option.chosen :is(.quick-site, .quick-source) { color: #565c65; }
+@media (prefers-reduced-motion: reduce) { :where(.crowd) .preview-card { animation-name: arcadia-preview-fade-in; } :where(.crowd) .preview-backdrop.loading .preview-page::before { animation: none; } }

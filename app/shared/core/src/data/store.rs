@@ -21,7 +21,10 @@
 //! [`DataStore::background`], the writer is a thread of its own, which wakes the owner after each save (the Mac: a hop
 //! to its main thread; a write never holds the UI up); made with [`DataStore::new`], it writes at once, in the
 //! caller's thread (the tests, the Windows shell for now). [`DataStore::save`] is a submit that waits for its own
-//! result. `flat` ([`DataStore::flat`]): one data set in the root itself (Margin.app's library: `data/app/set.json`
+//! result. A background store may be made to gather ([`DataStore::gathering`], the Mac's library): a save is written at
+//! once, the ones that come within that time after it wait for each other and are written as one, so a page whose title
+//! never stops changing isn't five flushes of the disk for each; whoever waits for the writes ends the wait (a quit, sleep,
+//! a load, an archive). `flat` ([`DataStore::flat`]): one data set in the root itself (Margin.app's library: `data/app/set.json`
 //! and `items/`), not one per browser and profile under it.
 //!
 //! On Windows: `std::fs::rename` over an existing file replaces it (MoveFileExW with REPLACE_EXISTING), and
@@ -35,6 +38,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
@@ -255,7 +259,20 @@ struct Shared {
     queue: VecDeque<Job>,
     /// A writer thread is running (it takes the queue's jobs in order until it's empty, then ends).
     running: bool,
+    /// When the last job was taken: the next one waits for `gather` after it, unless somebody waits for it (`hurry`).
+    taken: Option<Instant>,
+    hurry: bool,
     finished: VecDeque<Finished>,
+}
+
+impl Shared {
+    /// How much longer the job in front is gathered (None: it's taken now, or there's none).
+    fn gathers(&self, time: Duration) -> Option<Duration> {
+        if self.hurry || self.queue.is_empty() {
+            return None;
+        }
+        time.checked_sub(self.taken?.elapsed()).filter(|left| !left.is_zero())
+    }
 }
 
 /// The background writer: a thread started when a save is handed over and none is running, which takes the jobs in
@@ -263,6 +280,8 @@ struct Shared {
 struct Writer {
     shared: Arc<(Mutex<Shared>, Condvar)>,
     wake: Arc<dyn Fn() + Send + Sync>,
+    /// How long after one job was taken the next one's saves are gathered (zero: each taken as soon as it can be).
+    gather: Duration,
     /// The last thread started, joined when the store goes.
     thread: Option<JoinHandle<()>>,
 }
@@ -322,8 +341,17 @@ impl DataStore {
     /// is written (the owner then drains [`DataStore::take_done`] on its own thread).
     pub fn background(root: impl Into<PathBuf>, wake: impl Fn() + Send + Sync + 'static) -> Self {
         let mut store = Self::new(root);
-        store.writer = Some(Writer { shared: Arc::default(), wake: Arc::new(wake), thread: None });
+        store.writer =
+            Some(Writer { shared: Arc::default(), wake: Arc::new(wake), gather: Duration::ZERO, thread: None });
         store
+    }
+
+    /// A background store that writes a save at once and gathers the ones within `time` after it into one.
+    pub fn gathering(mut self, time: Duration) -> Self {
+        if let Some(w) = &mut self.writer {
+            w.gather = time;
+        }
+        self
     }
 
     /// `job` to the writer: queued (made part of the last one waiting if that's the same profile's and `merge`), and a
@@ -344,13 +372,19 @@ impl DataStore {
         if !start {
             return Ok(());
         }
-        let (shared, wake) = (Arc::clone(&w.shared), Arc::clone(&w.wake));
+        let (shared, wake, gather) = (Arc::clone(&w.shared), Arc::clone(&w.wake), w.gather);
         let spawned = std::thread::Builder::new().name("margin-data".into()).spawn(move || {
             loop {
                 let job = {
                     let mut s = shared.0.lock().unwrap_or_else(|e| e.into_inner());
+                    while let Some(left) = s.gathers(gather) {
+                        s = shared.1.wait_timeout(s, left).unwrap_or_else(|e| e.into_inner()).0;
+                    }
                     match s.queue.pop_front() {
-                        Some(job) => job,
+                        Some(job) => {
+                            s.taken = Some(Instant::now());
+                            job
+                        }
                         None => {
                             s.running = false;
                             return;
@@ -649,14 +683,18 @@ impl DataStore {
         Ok(ticket)
     }
 
-    /// Waits until every save handed to the writer is written (before a load from the disk, an archive, a test).
+    /// Waits until every save handed to the writer is written, none gathered any longer (before a load from the disk, an
+    /// archive, a quit, a test).
     pub fn wait_for_writes(&self) {
         let Some(w) = &self.writer else { return };
         let (lock, ready) = &*w.shared;
         let mut s = lock.lock().unwrap_or_else(|e| e.into_inner());
+        s.hurry = true;
+        ready.notify_all();
         while s.pending > 0 {
             s = ready.wait(s).unwrap_or_else(|e| e.into_inner());
         }
+        s.hurry = false;
     }
 
     /// The saves written since the last call, in order (a failed one has dropped its profile's memory already;
@@ -1070,6 +1108,49 @@ mod tests {
             "the first save's 3 files, the merged job's 4, the other's 3"
         );
         drop(store);
+    }
+
+    #[test]
+    fn saves_soon_after_one_another_are_gathered() {
+        // (A page's title that never stops changing: 2026-12-28.) The first save is written at once; the ones after it wait
+        // for each other as long as the store gathers, here for good, and are one job; waiting for the writes ends it.
+        let dir = temp();
+        let root = dir.path().to_path_buf();
+        let mut store = DataStore::background(&root, || {}).gathering(Duration::from_secs(3600));
+        store.now = Box::new(|| 1000.0);
+        let p = DataProfile::new("safari", "P1");
+        let mut set = set_of(&[change("spaces", "s1", 1.0, Some(space("One")))]);
+        store.submit(&p, Stored::new(set.clone(), 0.0), None).expect("handed over");
+        let written = |store: &DataStore| {
+            let w = store.writer.as_ref().expect("a writer");
+            let s = w.shared.0.lock().unwrap_or_else(|e| e.into_inner());
+            s.pending == 0
+        };
+        while !written(&store) {
+            std::thread::yield_now(); // (nobody waits for it: written by itself)
+        }
+        let changed: BTreeSet<String> = ["tabs".to_string()].into();
+        let mut tickets = Vec::new();
+        for i in 0..20 {
+            set.merge(&[change("tabs", "t1", 2.0 + f64::from(i), Some(json!({ "title": i })))]);
+            tickets.push(store.submit(&p, Stored::new(set.clone(), 0.0), Some(&changed)).expect("handed over"));
+        }
+        assert_eq!(queued(&store), [tickets.clone()], "20 titles, one job, not taken yet");
+        assert_eq!(store.take_done().len(), 1, "the first alone is written");
+        assert_eq!(store.writes(), 2, "its file and set.json");
+        store.wait_for_writes();
+        assert_eq!(store.take_done().iter().map(|d| d.ticket).collect::<Vec<_>>(), tickets, "each save's result");
+        assert_eq!(store.writes(), 2 + 3, "20 saves: set.json, tabs.json once, set.json");
+        let mut fresh = test_store(&root);
+        let title = fresh.load(&p).and_then(|s| s.set.item("tabs", "t1")).and_then(|i| i.value.clone());
+        assert_eq!(title, Some(json!({ "title": 19 })), "the last one on disk");
+        // Gathered saves are written as the store goes, too.
+        set.merge(&[change("tabs", "t1", 50.0, Some(json!({ "title": "last" })))]);
+        store.submit(&p, Stored::new(set, 0.0), Some(&changed)).expect("handed over");
+        drop(store);
+        let mut fresh = test_store(&root);
+        let title = fresh.load(&p).and_then(|s| s.set.item("tabs", "t1")).and_then(|i| i.value.clone());
+        assert_eq!(title, Some(json!({ "title": "last" })));
     }
 
     #[test]

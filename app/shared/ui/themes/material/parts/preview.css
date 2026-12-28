@@ -7,9 +7,9 @@
 .material .preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
 .material :is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); border-radius: 28px; }
 .material .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: material-fade 200ms linear both; }
-.material .preview-backdrop.closing .preview-dim { animation: material-gone 160ms linear both; }
-.material .preview-card { display: flex; flex-direction: column; overflow: hidden; background: transparent; color: var(--on-surface); box-shadow: var(--elev-3); pointer-events: none; transform-origin: 50% 60%; animation: material-peek 400ms var(--emph) both; }
-.material .preview-backdrop.closing .preview-card { animation: material-gone 160ms linear both; }
+.material .preview-backdrop.closing .preview-dim { animation: material-gone 140ms linear both; }
+.material .preview-card { display: flex; flex-direction: column; overflow: hidden; background: transparent; color: var(--on-surface); box-shadow: var(--elev-3); pointer-events: none; transform-origin: 50% 60%; animation: material-peek 200ms var(--emph) both; }
+.material .preview-backdrop.closing .preview-card { animation: material-gone 140ms linear both; }
 .material .preview-bar { flex: none; display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: 60px; padding: 0 10px; background: var(--sc-high); pointer-events: auto; }
 .material .preview-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 40px; height: 40px; padding: 0; border-radius: 20px; color: var(--on-surface-variant); font: 600 14px/20px var(--k-font); }
 .material .preview-btn:hover { background: var(--k-hover); color: var(--on-surface); }

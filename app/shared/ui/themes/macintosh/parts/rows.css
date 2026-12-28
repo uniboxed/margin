@@ -114,9 +114,9 @@
 .macintosh .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: visible; }
 .macintosh .pin:has(> .pin-home:is(:hover, :focus-visible)) > :is(.pin-slash, .title, .icon, .row-sound) { visibility: hidden; }
 
-/* A name typed where it stands: a framed field, its words turned over. */
-.macintosh .margin-sidebar :is(.tab, .pin, .folder, .split-pane-btn) .title.m-renaming { --mark: var(--mark-on); --mark-fg: var(--wht); margin: 0 0 0 -4px; padding: 1px 3px; background: var(--wht); color: var(--blk); box-shadow: inset 0 0 0 1px var(--blk); text-overflow: clip; }
-.macintosh .active > .title.m-renaming { box-shadow: none; }
+/* A name typed where it stands: nothing round it and nothing moved, only its words turned over (on a black row: back). */
+.macintosh .margin-sidebar :is(.tab, .pin, .folder, .split-pane-btn) .title.m-renaming { --mark: var(--mark-on); --mark-fg: var(--wht); margin-right: 0; text-overflow: clip; }
+.macintosh .margin-sidebar :is(:is(.tab, .pin):is(.active, [m-selected]):not(.away), .split-row.active .split-pane-btn.active) > .title.m-renaming { --mark: color-mix(in srgb, var(--wht) 99.4%, transparent); --mark-fg: var(--blk); }
 .macintosh .m-renaming[contenteditable] ~ .icon { display: none; }
 
 /* To the tab in front, when the list has left it: a filled arrow at the scroll bar. */

@@ -26,4 +26,4 @@
 .arcadia.material[m-site-tools] .address-bar .address-tool.site { display: none; }
 .arcadia.material.creating .margin-sidebar .address-bar, .arcadia.material[m-page-toolbar] .margin-sidebar .address-bar { display: none; }
 .arcadia.material:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .address-bar { order: 4; flex: 0 1 720px; min-width: 0; }
-@media (prefers-reduced-motion: no-preference) { .material .margin-sidebar .address-tool { transition: border-radius 220ms var(--spring), background-color 100ms linear; } }
+@media (prefers-reduced-motion: no-preference) { .material .margin-sidebar .address-tool { transition: border-radius 220ms var(--spring); } }

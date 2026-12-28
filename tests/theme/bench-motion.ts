@@ -1,6 +1,9 @@
-// node tests/theme/bench-motion.ts [--spaces]. Run alone for timings. The runtime and layout
+// node tests/theme/bench-motion.ts [--spaces | --slides]. Run alone for timings. The runtime and layout
 // are real. The host supplies prepared state, so these are renderer costs only.
 // `--spaces`: only the switch between two themes (Margin's real page, a crowded library).
+// `--slides`: only what a frame of a slide costs the page, with 1 and with 200 tabs in each space: two fingers going slowly
+// back and forth between two spaces of one theme and one color, of two colors, of two themes, and between the first space and
+// the Library. JavaScript's compiler off, as Margin.app's pages run. `--themes arcadia,gray` and `--tabs 200`: these alone.
 import assert from 'node:assert/strict';
 import { chromium, webkit, type Browser } from 'playwright';
 import { enginesInScope } from './engines.ts';
@@ -101,7 +104,7 @@ async function measure() {
 
 // A switch from one theme to another, by a flick and by a click, there and back: every frame from the lift (the press)
 // until the page draws the new theme itself. The frames of its motion are apart from those after it, where nothing moves;
-// of those, the frames of the new theme coming in (`blend`), each with what the page itself took. Within one theme first,
+// of those, the frames of the new theme coming in (`blend`: not the one after them, where the theme is drawn under it). Within one theme first,
 // to compare. `--pairs a-b,c-d`: these alone.
 const PAIRS = [['arcadia', 'arcadia'], ['arcadia', 'luna'], ['arcadia', 'material'], ['metro', 'arcadia']];
 const asked = process.argv.indexOf('--pairs');
@@ -146,7 +149,7 @@ async function switches(browser: Browser, engine: string) {
       await drawnIn(page, there ? to : from);
       if (i < 4) continue; // (each way once, unmeasured)
       const mine = by[way] ??= { gaps: [], moving: [], blend: [], ms: [], work: [] };
-      one.at.slice(1).forEach((t, k) => { const gap = t - one.at[k]; mine.gaps.push(gap); if (!one.still[k] && !one.still[k + 1]) mine.moving.push(gap); if (one.blend[k]) mine.blend.push(gap); });
+      one.at.slice(1).forEach((t, k) => { const gap = t - one.at[k]; mine.gaps.push(gap); if (!one.still[k] && !one.still[k + 1]) mine.moving.push(gap); if (one.blend[k] && one.blend[k + 1]) mine.blend.push(gap); });
       mine.ms.push(one.ms);
       mine.work.push(one.work);
     }
@@ -157,12 +160,64 @@ async function switches(browser: Browser, engine: string) {
   }
 }
 
+// ---- one frame of a slide ----
+const listed = (name: string, all: string) => { const i = process.argv.indexOf(name); return (i < 0 ? all : process.argv[i + 1]).split(','); };
+const spread = (list: number[]) => { const s = [...list].sort((a, b) => a - b), at = (p: number) => +(s[Math.max(0, Math.ceil(s.length * p) - 1)] ?? 0).toFixed(1); return { mean: +(s.reduce((a, b) => a + b, 0) / (s.length || 1)).toFixed(1), p50: at(0.5), p95: at(0.95), worst: at(1) }; };
+async function slides(browser: Browser, engine: string) {
+  for (const theme of listed('--themes', 'arcadia,gray,luna')) for (const tabs of listed('--tabs', '1,200').map(Number)) {
+    const other = theme === 'arcadia' ? 'luna' : 'arcadia', out: Record<string, object> = {};
+    for (const [what, spaces] of [
+      ['one color', [{ id: 'home', theme, color: '#6c5ce7' }, { id: 'work', theme, color: '#6c5ce7' }]],
+      ['two colors', [{ id: 'home', theme, color: '#6c5ce7' }, { id: 'work', theme, color: '#0a9d6c' }]],
+      ['two themes', [{ id: 'home', theme, color: '#6c5ce7' }, { id: 'work', theme: other, color: '#0a9d6c' }]],
+      ['the Library', [{ id: 'home', theme, color: '#6c5ce7' }, { id: 'work', theme, color: '#6c5ce7' }]],
+    ] as [string, Space[]][]) {
+      const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+      const errors = await mountSpaces(page, { spaces, crowded: true, tabs });
+      if (what === 'two themes') await made(page);
+      const r = await page.evaluate(async (dir) => {
+        const w = window as any, own = w.requestAnimationFrame.bind(w), done = new MessageChannel();
+        for (let i = 0; i < 20; i++) await w.frame();
+        // The page's own work in a frame: from its first callback to the first task after the frame is handed over (its script, style,
+        // layout and what's painted; not the painting itself, another process's, which `gap` has too).
+        const work: number[] = [], gap: number[] = [];
+        let began = 0, over: (() => void) | null = null;
+        done.port1.onmessage = () => over?.();
+        const frame = () => new Promise<void>((next) => {
+          own(() => { const now = performance.now(); if (began) gap.push(now - began); began = now; done.port2.postMessage(0); over = () => { work.push(performance.now() - began); next(); }; });
+        });
+        w.phase('mayBegin'); w.phase('began');
+        w.requestAnimationFrame = (fn: any) => own(fn);
+        const STEPS = 60;
+        // (Half the fingers' way is the sidebar's: to nine tenths of the way and back.)
+        const far = document.querySelector('.margin-sidebar')!.getBoundingClientRect().width * 1.8;
+        let at = 0;
+        for (let i = 1; i <= STEPS; i++) {
+          const to = far * Math.sin((i / STEPS) * Math.PI * 0.94);
+          const next = frame();
+          w.wheel(dir * (to - at));
+          at = to;
+          await next;
+        }
+        w.phase('ended');
+        // (The first frame makes the copy beside it, or draws the Library's rows.)
+        return { first: work[0], work: work.slice(1), gap: gap.slice(1) };
+      }, what === 'the Library' ? -1 : 1);
+      assert.deepEqual(errors, []);
+      out[what] = { work: spread(r.work), gap: spread(r.gap), first: r.first };
+      await page.close();
+    }
+    for (const [what, v] of Object.entries(out)) console.log(JSON.stringify({ engine, theme, tabs, what, ...v }));
+  }
+}
+
 const themes = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
-const only = process.argv.includes('--spaces');
+const only = process.argv.includes('--spaces'), sliding = process.argv.includes('--slides');
 const script = harnessScript();
 for (const [engine, browserType] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
-  const browser = await browserType.launch({ headless: true });
+  const browser = await browserType.launch({ headless: true, ...(sliding ? { env: { ...process.env, __XPC_JSC_useJIT: '0' } as Record<string, string> } : {}) });
   try {
+    if (sliding) { await slides(browser, engine); continue; }
     await switches(browser, engine);
     for (const [name, dir] of only ? [] : themesInScope(themes)) {
       const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });

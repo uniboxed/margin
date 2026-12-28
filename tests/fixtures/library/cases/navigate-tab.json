@@ -1,0 +1,21 @@
+{
+  "about": "The address of the page in front edited (2026-12-28): the page's own tab goes there, a pin's or a favorite's stays theirs.",
+  "from": "hand",
+  "cases": [{
+    "about": "a pin's page to another site, to a search on it, there again; an app, a script and an item that's gone refused",
+    "values": {
+      "spaces": {"a":{"name":"A","emoji":"","color":"","order":0,"browser":"safari","profile":null}},
+      "pins": {"p-1":{"spaceId":"a","url":"https://a.com/","title":"A","folderId":null,"pos":0,"target":{"kind":"web","browser":"safari","profile":null}}},
+      "tabs": {"t-1":{"url":"https://a.com/","title":"A","icon":"https://a.com/i.png","spaceId":"a","order":1,"lastUsed":5,"selected":false,"target":{"kind":"web","browser":"safari","profile":null},"pinnedBy":"p-1"},"t-2":{"url":"app://com.b","title":"B","icon":"","spaceId":"a","order":2,"lastUsed":50,"selected":true,"target":{"kind":"app","bundleId":"com.b","name":"B"}}},
+      "windows": {"1":{"spaceId":"a"}}
+    },
+    "steps": [
+      {"perform":"navigateTab","payload":{"windowId":1,"tabId":"t-1","url":"https://a.com/find?q=cats","title":"cats"},"env":{"now":6001,"ids":[]},"expect":{"ok":true,"result":{"tabId":"t-1"},"changes":[{"collection":"tabs","id":"t-1","value":{"url":"https://a.com/find?q=cats","title":"cats","icon":"https://a.com/i.png","spaceId":"a","order":1,"lastUsed":6001,"selected":true,"target":{"kind":"web","browser":"safari","profile":null},"pinnedBy":"p-1"}},{"collection":"tabs","id":"t-2","value":{"url":"app://com.b","title":"B","icon":"","spaceId":"a","order":2,"lastUsed":50,"selected":false,"target":{"kind":"app","bundleId":"com.b","name":"B"}}}],"requests":[{"type":"navigateTab","windowId":1,"item":"t-1","url":"https://a.com/find?q=cats","target":{"kind":"web","browser":"safari","profile":null},"spaceId":"a"}]}},
+      {"perform":"navigateTab","payload":{"windowId":1,"tabId":"t-1","url":"https://b.com/x"},"env":{"now":6002,"ids":[]},"expect":{"ok":true,"result":{"tabId":"t-1"},"changes":[{"collection":"tabs","id":"t-1","value":{"url":"https://b.com/x","title":"https://b.com/x","icon":"","spaceId":"a","order":1,"lastUsed":6002,"selected":true,"target":{"kind":"web","browser":"safari","profile":null},"pinnedBy":"p-1"}}],"requests":[{"type":"navigateTab","windowId":1,"item":"t-1","url":"https://b.com/x","target":{"kind":"web","browser":"safari","profile":null},"spaceId":"a"}]}},
+      {"perform":"navigateTab","payload":{"windowId":1,"tabId":"t-1","url":"https://b.com/x","title":"never its title"},"env":{"now":6003,"ids":[]},"expect":{"ok":true,"result":{"tabId":"t-1"},"changes":[{"collection":"tabs","id":"t-1","value":{"url":"https://b.com/x","title":"https://b.com/x","icon":"","spaceId":"a","order":1,"lastUsed":6003,"selected":true,"target":{"kind":"web","browser":"safari","profile":null},"pinnedBy":"p-1"}}],"requests":[{"type":"navigateTab","windowId":1,"item":"t-1","url":"https://b.com/x","target":{"kind":"web","browser":"safari","profile":null},"spaceId":"a"}]}},
+      {"perform":"navigateTab","payload":{"windowId":1,"tabId":"t-2","url":"https://b.com/"},"env":{"now":6004,"ids":[]},"expect":{"ok":false,"result":null,"error":"not a web page","changes":[],"requests":[]}},
+      {"perform":"navigateTab","payload":{"windowId":1,"tabId":"t-1","url":"javascript:alert(1)"},"env":{"now":6005,"ids":[]},"expect":{"ok":false,"result":null,"error":"no address","changes":[],"requests":[]}},
+      {"perform":"navigateTab","payload":{"windowId":1,"tabId":"t-9","url":"https://b.com/"},"env":{"now":6006,"ids":[]},"expect":{"ok":false,"result":null,"error":"no such item","changes":[],"requests":[]}}
+    ]
+  }]
+}

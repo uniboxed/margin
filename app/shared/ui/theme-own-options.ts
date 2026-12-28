@@ -232,7 +232,7 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   ],
   dos: [
     { id: 'palette', name: 'Colors', sample: ['#0000aa', '#55fffe', '#fffffe'], choices: [scheme(null, 'Commander'), { value: 'turbo', name: 'Turbo', paint: swap({ '#55fffe': '#ffff55' }), css: turbo },
-      mono('green', 'Mono green', '#55ff55', '#00aa00', '#005500'), mono('amber', 'Mono amber', '#ffb000', '#b87800', '#5c3c00'), mono('white', 'Mono white', '#ffffff', '#aaaaaa', '#555555')] },
+      mono('green', 'Mono green', ['#55ff55', '#00aa00', '#005500'], ['#002b00', '#006a00', '#3a6b3a']), mono('amber', 'Mono amber', ['#ffb000', '#b87800', '#5c3c00'], ['#2e1c00', '#6b4000', '#6e5a3a']), mono('white', 'Mono white', ['#ffffff', '#aaaaaa', '#555555'], ['#000000', '#000000', '#555555'])] },
     { id: 'lines', name: 'Lines on the screen', help: 'How high its rows are.', choices: [own('25', '25', lines(24)), own(null, '43'), own('50', '50', lines(16))] },
     { id: 'keys', name: 'Row of keys', choices: [own(null, 'On'), own('off', 'Off', (css) => `${decl(css, ['--k-keys'], () => '0px')}.dos .margin-sidebar>.bar>.keys{display:none}`)] },
   ],
@@ -250,11 +250,17 @@ function turbo(css: string) {
   const to = { ink: '#000000,#ffff55', line: '#0000aa,#ffffff', head: '#0000aa,#55ffff', strong: '#0000aa,#ffffff', dim: '#555555,#aaaaaa', off: '#aaaaaa,#5555ff', sign: '#008200,#55ff55', cur: '#aaaaaa,#aaaaaa', 'cur-ink': '#0000aa,#0000aa', hov: '#00aa00,#00aa00', 'hov-ink': '#000000,#000000', many: '#aa0000,#55ffff' };
   return `${css}.arcadia.dos:not([m-background]),.arcadia.dos:not([m-background]) [data-paper]:not([m-grounded]){--d-paper:light-dark(#ffffff,#0000aa)!important;${Object.entries(to).map(([k, v]) => `--d-${k}:light-dark(${v})!important;`).join('')}--d-key-bg:#aaaaaa;--d-key-ink:#840000}`;
 }
-/** A screen of one ink, dark whatever the Mac is: bright for letters and the bar, `mid` for lines, papers and the pointer. */
-function mono(value: string, name: string, bright: string, mid: string, low: string): Choice {
+/** A screen of one ink. In dark: bright for letters and the bar, `mid` for lines, papers and the pointer, on black. In light
+ *  the paper stays white: `ink` for letters, `line` for lines, names and the bar, `dim` for what's said beside them. */
+function mono(value: string, name: string, [bright, mid, low]: string[], [ink, line, dim]: string[]): Choice {
   const to = (all: string, hexes: string[]) => Object.fromEntries(hexes.map((h) => [h, all]));
-  return { value, name, paint: swap({ ...to(bright, ['#55ffff', '#55fffe', '#ffffff', '#fffffe', '#ffff55', '#55ff55']), ...to(mid, ['#aaaaaa', '#00aaaa', '#00aa00', '#5555ff']), ...to(low, ['#555555', '#2a2a2a', '#004444']), ...to('#000000', ['#0000aa', '#aa0000', '#aa00aa', '#aa5500', '#840000']) }),
-    css: (css) => css.replace(/light-dark\(\s*(#[0-9a-f]{3,8}),\s*(#[0-9a-f]{3,8})\)/gi, '$2') };
+  return { value, name, paint: swap({ ...to(bright, ['#55ffff', '#55fffe', '#ffffff', '#fffffe', '#ffff55', '#55ff55']), ...to(mid, ['#aaaaaa', '#00aaaa', '#00aa00', '#5555ff']), ...to(low, ['#555555', '#2a2a2a', '#004444']), ...to('#000000', ['#0000aa', '#000084', '#aa0000', '#aa00aa', '#aa5500', '#840000']) }),
+    css: (css) => { // (The colors are swapped by now: a pair's light one is told by what it became, or by the name it's under.)
+      const day = (hex: string) => ({ [bright]: '#ffffff', '#000000': ink, [low]: dim, '#008200': line } as Record<string, string>)[hex] ?? hex;
+      const light = (text: string, to: (was: string) => string) => text.replace(/(light-dark\()((?:[^(),]|\((?:[^()]|\([^()]*\))*\))+)/g, (_, head: string, was: string) => head + to(was));
+      const named = (sheet: string, names: string[], color: string) => decl(sheet, names, (v) => light(v, () => color));
+      return named(named(named(light(css, (was) => paintText(was, day)), ['--d-line', '--d-head', '--d-strong', '--d-cur', '--d-many', '--k-accent'], line), ['--d-cur-ink'], '#ffffff'), ['--d-hov'], mid);
+    } };
 }
 /** Fluent's wash of the space's color, this many times as strong. */
 function wash(times: number) {

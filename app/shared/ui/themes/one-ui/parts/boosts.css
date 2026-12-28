@@ -1,6 +1,6 @@
 /* A Boost: a small pop-up window, its wells round and pale, its samples large. */
 @layer margin-boosts {
-  .ui-window { border-radius: 30px; font: 500 14px/1.4 var(--k-font); }
+  .ui-window { border-radius: 30px; box-shadow: var(--k-shadow); font: 500 14px/1.4 var(--k-font); }
   .ui-title { font: 700 15.5px/1.4 var(--k-font); letter-spacing: 0; }
   .editor .well { border-radius: 18px; font-weight: 600; }
   .editor .samples { border-radius: 20px; }

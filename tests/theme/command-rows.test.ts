@@ -63,7 +63,9 @@ for (const [engineName, engine] of ENGINES) {
               text: (el.querySelector('.cmd-title')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
               capsules: [...el.querySelectorAll('.cmd-chip-name')].map((c) => c.textContent!.trim()),
               caps: [...el.querySelectorAll('.cap')].map((c) => c.textContent!.trim()),
-              faded: Number(getComputedStyle(el.querySelector('.cmd-title') ?? el).opacity) < 0.8 || Number(getComputedStyle(el).opacity) < 0.8,
+              // (Macintosh has no gray: its words are cut out of a pattern, every other point.)
+              faded: Number(getComputedStyle(el.querySelector('.cmd-title') ?? el).opacity) < 0.8 || Number(getComputedStyle(el).opacity) < 0.8
+                || getComputedStyle(el.querySelector('.cmd-words') ?? el).webkitTextFillColor === 'rgba(0, 0, 0, 0)',
               selected: el.getAttribute('aria-selected') === 'true' || el.classList.contains('on'),
             };
           }));

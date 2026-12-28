@@ -70,7 +70,7 @@
 .one-ui .lib-note { margin: 0; padding: 14px 16px; color: var(--muted); font-size: 12.5px; line-height: 17px; text-align: center; }
 /* Nothing there: its sign large, in its color. */
 .one-ui .lib-empty { display: flex; flex-direction: column; align-items: center; margin: auto; padding: 0 18px 40px; text-align: center; }
-.arcadia.one-ui .library .lib-empty svg.li { box-sizing: border-box; width: 84px; height: 84px; margin-bottom: 20px; padding: 20px; border-radius: 32px; corner-shape: squircle; background: var(--c); color: #ffffff; }
+.arcadia.one-ui .library .lib-empty svg.li { box-sizing: border-box; width: 84px; height: 84px; margin-bottom: 20px; padding: 20px; border-radius: 32px; corner-shape: squircle; background: var(--fill); color: #ffffff; }
 .one-ui .lib-empty-title { font-size: 18px; font-weight: 700; line-height: 24px; }
 .one-ui .lib-empty-text { max-width: 280px; margin: 8px 0 0; font-size: 14.5px; line-height: 21px; text-wrap: balance; }
 .one-ui .lib-further { height: 42px; margin-top: 22px; padding: 0 26px; border-radius: 21px; background: var(--fill); color: #ffffff; font-size: 14.5px; font-weight: 700; }

@@ -33,10 +33,10 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         try {
           const selector = '.tabs .tab:not(.on,.active,.behind,.pin)';
           const row = page.locator(selector).first();
-          // (Windows 95's rows have no fill: the name is underlined. Macintosh's have a dotted line inside: black means chosen.)
+          // (Windows 95's rows have no fill: the name is underlined. Macintosh's have a dotted line inside: black means chosen. NeXTSTEP's come up, a raised edge round them: white means chosen.)
           const fill = () => row.evaluate((el, id) => {
             const name = id === 'gray' && el.querySelector('.title');
-            return name ? `${getComputedStyle(name).color} ${getComputedStyle(name).backgroundColor} ${getComputedStyle(name).textDecorationLine}` : getComputedStyle(el)[id === 'macintosh' ? 'backgroundImage' : 'backgroundColor'];
+            return name ? `${getComputedStyle(name).color} ${getComputedStyle(name).backgroundColor} ${getComputedStyle(name).textDecorationLine}` : getComputedStyle(el)[id === 'macintosh' ? 'backgroundImage' : id === 'nextstep' ? 'boxShadow' : 'backgroundColor'];
           }, id as string);
           const instant = () => row.evaluate((el) => {
             const s = getComputedStyle(el);
@@ -108,8 +108,10 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.ok(loaded.ok);
         const read = () => page.evaluate(async () => {
           await T.rtFrames(2);
-          // (Macintosh's page is a window by itself: these are in its title and its bar, between what else that has.)
-          const own = document.querySelector('.macintosh .lid'), bar = own ?? document.querySelector('.margin-sidebar .top, .toolbar')!;
+          // (Macintosh's page is a window by itself: these are in its title and its bar, between what else that has. NeXTSTEP's
+          // sidebar is one: the toggle in its title, the arrows under it.)
+          // (MS-DOS's are in the lines round its two frames: the arrows in the page's, the toggle in the panel's.)
+          const lines = document.querySelector('.dos .margin-sidebar'), own = lines ?? document.querySelector('.macintosh .lid, .nextstep .nx-viewer'), bar = own ?? document.querySelector('.margin-sidebar .top, .toolbar')!;
           // (Omarchy's row holds the bar across the window too, and has no height: the arrows are in the sidebar's head, the
           // toggle at the bar's end over it, next to the window's own buttons on the right.)
           const tiled = !!bar.closest('.omarchy'), theirs = tiled ? 100 : 0;
@@ -122,7 +124,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
             return { el, label, x: b.left + b.width / 2, y: b.top + b.height / 2, left: b.left, right: b.right };
           }).sort((a, b) => a.x - b.x);
           // (In a strip across the window, looks/across.css, the row is the strip's: it has no box of its own.)
-          const box = (tiled ? bar.closest('.margin-sidebar')! : getComputedStyle(bar).display === 'contents' ? bar.parentElement! : bar).getBoundingClientRect();
+          const box = (lines ? document.documentElement : tiled ? bar.closest('.margin-sidebar')! : getComputedStyle(bar).display === 'contents' ? bar.parentElement! : bar).getBoundingClientRect();
           const visible = buttons.filter((b) => b.y >= box.top && b.y < box.bottom && b.right > b.left);
           // (A look's toggle in a row of its own, Windows 7's under its arrows: the first or the last where it's at that edge of it.)
           const toggle = visible.find((b) => b.label === 'Toggle'), others = visible.filter((b) => b !== toggle);
@@ -138,14 +140,15 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
             side: document.querySelector('[m-sidebar-side]')?.getAttribute('m-sidebar-side'),
           };
         });
-        const right = { side: 'right', labels: ['Back', 'Forward', 'Reload', 'Toggle'], fits: true, hits: true };
+        // (NeXTSTEP's toggle is its window's miniaturize key: at its title's left end on either side.)
+        const right = { side: 'right', labels: String(id) === 'nextstep' ? ['Toggle', 'Back', 'Forward', 'Reload'] : ['Back', 'Forward', 'Reload', 'Toggle'], fits: true, hits: true };
         // (Its toggle is that window's zoom box: at its right end on either side.)
         const left = { ...right, side: 'left', ...(String(id) !== 'macintosh' && { labels: ['Toggle', 'Back', 'Forward', 'Reload'] }) };
         await page.evaluate((id) => T.mountRuntime({ container: 'document', settings: { sidebarSide: 'left', sidebarSides: { [id]: 'right' } } }), id);
         try {
           assert.deepEqual(await read(), right, 'the theme overrides the left default');
           for (const label of ['Back', 'Forward', 'Reload']) {
-            const inRow = page.locator(`.margin-sidebar .top [aria-label="${label}"], .toolbar [aria-label="${label}"], .macintosh .lid .nav[aria-label="${label}"]`);
+            const inRow = page.locator(`.margin-sidebar .top [aria-label="${label}"], .toolbar [aria-label="${label}"], :is(.macintosh, .dos) .lid .nav[aria-label="${label}"]`);
             await (await inRow.count() ? inRow : page.locator(`.margin-sidebar .address-bar [aria-label="${label}"]`)).click({ timeout: 3000 });
           }
           assert.deepEqual(await page.evaluate(() => T.rtPerformed()), ['nav.back', 'nav.forward', 'nav.reload']);
@@ -159,7 +162,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await page.evaluate((width) => T.mountRuntime({ container: 'document', mode: 'windowed', settings: { sidebarSide: 'right', sharedSidebarWidth: width } }), min);
         try {
           const bar = await read();
-          assert.ok(bar.fits && bar.hits && bar.labels[0] === 'Back' && bar.labels.at(-1) === 'Toggle', JSON.stringify(bar));
+          assert.ok(bar.fits && bar.hits && bar.labels[0] === right.labels[0] && bar.labels.at(-1) === right.labels.at(-1), JSON.stringify(bar));
         } finally { await page.evaluate(() => T.unmountRuntime()); }
       });
       await t.test('an imported theme can keep its sidebar button or use the page toolbar fallback', async () => {

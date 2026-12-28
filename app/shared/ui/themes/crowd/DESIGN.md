@@ -61,6 +61,12 @@ Motion the train and the arrows stand still and nothing is lowered.
 | Easels | a map's sheet with its grid, its notes labels with a line's color at the head |
 | Boosts | a narrow sign, the color's field a piece of map with two stations on it |
 
+## How its rules are written
+
+Each is under the theme's class, so nothing of it reaches another theme's window beside it in a slide. Most say `:where(.crowd)`,
+which adds no weight: a rule wins or loses as if the class weren't there. What hangs on the window's own state has it on the
+same element (`.m-dragging:where(.crowd) …`).
+
 ## What's ours
 
 The icons, the network behind an empty space and every sign are drawn for Margin. Nothing here is an agency's: no roundel, no

@@ -1,51 +1,51 @@
 /* A notice's blocks: a heavy rule and its name over each, a thin one between what's in it; the controls at the right. */
-m-settings { container-type: inline-size; }
-.settings-form { --f-line: light-dark(#d2d4d0, #363b43); --f-edge: light-dark(#7d838b, #7d848e); --f-ink: light-dark(#14171b, #f1f2ef); --f-paper: light-dark(#ffffff, #22262c); color: var(--f-ink); font: 500 15px/21px var(--k-font); }
-.settings-form svg { flex: none; }
-.setting-group + .setting-group { margin-top: 30px; }
-.group-label { margin: 0; padding: 0 0 5px; border-bottom: 2px solid currentColor; font: 700 18px/25px var(--k-font); }
-.setting-group + .setting-group > .setting-rows:first-child { border-top: 2px solid var(--f-ink); }
-.setting { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px 24px; min-height: 48px; box-sizing: border-box; margin: 0; padding: 9px 0; border-bottom: 1px solid var(--f-line); }
-.setting.joined { border-top: 0; }
-.setting:has(+ .setting.joined) { border-bottom: 0; padding-bottom: 2px; }
-.setting .words { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; }
-.setting .label { font-weight: 600; overflow-wrap: anywhere; }
-.setting .help { max-width: 480px; color: var(--k-muted); font-size: 14px; line-height: 19px; overflow-wrap: anywhere; }
-.setting .help.error { color: light-dark(#b0151a, #ff9d99); font-weight: 600; }
-.setting.disabled > * { opacity: 0.45; }
-.setting.info { justify-content: flex-start; gap: 9px; min-height: 0; color: var(--k-muted); font-size: 14px; line-height: 20px; }
-.setting.info.ready { color: light-dark(#006b31, #5fd193); font-weight: 600; }
+:where(.crowd) m-settings { container-type: inline-size; }
+:where(.crowd) .settings-form { --f-line: light-dark(#d2d4d0, #363b43); --f-edge: light-dark(#7d838b, #7d848e); --f-ink: light-dark(#14171b, #f1f2ef); --f-paper: light-dark(#ffffff, #22262c); color: var(--f-ink); font: 500 15px/21px var(--k-font); }
+:where(.crowd) .settings-form svg { flex: none; }
+:where(.crowd) .setting-group + .setting-group { margin-top: 30px; }
+:where(.crowd) .group-label { margin: 0; padding: 0 0 5px; border-bottom: 2px solid currentColor; font: 700 18px/25px var(--k-font); }
+:where(.crowd) .setting-group + .setting-group > .setting-rows:first-child { border-top: 2px solid var(--f-ink); }
+:where(.crowd) .setting { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px 24px; min-height: 48px; box-sizing: border-box; margin: 0; padding: 9px 0; border-bottom: 1px solid var(--f-line); }
+:where(.crowd) .setting.joined { border-top: 0; }
+:where(.crowd) .setting:has(+ .setting.joined) { border-bottom: 0; padding-bottom: 2px; }
+:where(.crowd) .setting .words { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; }
+:where(.crowd) .setting .label { font-weight: 600; overflow-wrap: anywhere; }
+:where(.crowd) .setting .help { max-width: 480px; color: var(--k-muted); font-size: 14px; line-height: 19px; overflow-wrap: anywhere; }
+:where(.crowd) .setting .help.error { color: light-dark(#b0151a, #ff9d99); font-weight: 600; }
+:where(.crowd) .setting.disabled > * { opacity: 0.45; }
+:where(.crowd) .setting.info { justify-content: flex-start; gap: 9px; min-height: 0; color: var(--k-muted); font-size: 14px; line-height: 20px; }
+:where(.crowd) .setting.info.ready { color: light-dark(#006b31, #5fd193); font-weight: 600; }
 .arcadia.crowd .settings-form .ready-mark.k-i { width: 17px; height: 17px; }
 
-.settings-form :is(select, input, textarea) { box-sizing: border-box; -webkit-appearance: none; appearance: none; margin: 0; border: 1.5px solid var(--f-edge); border-radius: var(--k-r-field); background: var(--f-paper); color: var(--f-ink); font: 600 15px/20px var(--k-font); outline: none; }
-.settings-form ::placeholder { color: var(--k-muted); font-weight: 500; opacity: 1; }
-.settings-form :is(select, input, textarea):hover { border-color: var(--f-ink); }
-.settings-form :is(select, input, textarea):focus-visible { border-color: var(--t-focus); box-shadow: 0 0 0 2px var(--t-focus); }
-.choose { position: relative; flex: 0 1 auto; min-width: 0; display: flex; align-items: center; }
-.settings-form select { min-width: 0; max-width: 100%; height: 32px; padding: 0 32px 0 11px; text-overflow: ellipsis; }
-.look .settings-form select.choice { background-image: none; }
+:where(.crowd) .settings-form :is(select, input, textarea) { box-sizing: border-box; -webkit-appearance: none; appearance: none; margin: 0; border: 1.5px solid var(--f-edge); border-radius: var(--k-r-field); background: var(--f-paper); color: var(--f-ink); font: 600 15px/20px var(--k-font); outline: none; }
+:where(.crowd) .settings-form ::placeholder { color: var(--k-muted); font-weight: 500; opacity: 1; }
+:where(.crowd) .settings-form :is(select, input, textarea):hover { border-color: var(--f-ink); }
+:where(.crowd) .settings-form :is(select, input, textarea):focus-visible { border-color: var(--t-focus); box-shadow: 0 0 0 2px var(--t-focus); }
+:where(.crowd) .choose { position: relative; flex: 0 1 auto; min-width: 0; display: flex; align-items: center; }
+:where(.crowd) .settings-form select { min-width: 0; max-width: 100%; height: 32px; padding: 0 32px 0 11px; text-overflow: ellipsis; }
+:where(.crowd).look .settings-form select.choice { background-image: none; }
 .arcadia.crowd .settings-form .choice-more.k-i { position: absolute; right: 10px; width: 14px; height: 14px; pointer-events: none; }
-.settings-form .number { flex: none; width: 88px; height: 32px; padding: 0 10px; font-variant-numeric: tabular-nums; }
-.settings-form .color { flex: none; width: 32px; height: 32px; padding: 3px; border-radius: 50%; }
-.settings-form .color::-webkit-color-swatch-wrapper { padding: 0; }
-.settings-form .color::-webkit-color-swatch { border: 0; border-radius: 50%; }
-.settings-form .shortcut { flex: 0 1 auto; min-width: 0; width: 168px; height: 32px; padding: 0 10px; text-align: center; }
-.settings-form .shortcut.recording { border-color: var(--f-ink); background: var(--t-out); color: #14171b; }
-.setting.stacked { flex-wrap: wrap; }
-.settings-form .list { flex: 1 1 260px; min-width: 0; padding: 7px 11px; resize: vertical; }
+:where(.crowd) .settings-form .number { flex: none; width: 88px; height: 32px; padding: 0 10px; font-variant-numeric: tabular-nums; }
+:where(.crowd) .settings-form .color { flex: none; width: 32px; height: 32px; padding: 3px; border-radius: 50%; }
+:where(.crowd) .settings-form .color::-webkit-color-swatch-wrapper { padding: 0; }
+:where(.crowd) .settings-form .color::-webkit-color-swatch { border: 0; border-radius: 50%; }
+:where(.crowd) .settings-form .shortcut { flex: 0 1 auto; min-width: 0; width: 168px; height: 32px; padding: 0 10px; text-align: center; }
+:where(.crowd) .settings-form .shortcut.recording { border-color: var(--f-ink); background: var(--t-out); color: #14171b; }
+:where(.crowd) .setting.stacked { flex-wrap: wrap; }
+:where(.crowd) .settings-form .list { flex: 1 1 260px; min-width: 0; padding: 7px 11px; resize: vertical; }
 /* On or off: a train at one end of its line or the other. */
-.look .settings-form input.toggle { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 46px; height: 24px; border: 2.5px solid var(--f-ink); border-radius: 12px; background: var(--f-paper); box-shadow: none; transition: none; }
-.look .settings-form input.toggle::before { content: ""; position: absolute; top: 3px; left: 3px; box-sizing: border-box; width: 13px; height: 13px; border: 3px solid var(--f-ink); border-radius: 50%; background: none; box-shadow: none; transition: transform 120ms ease-out; }
-.look .settings-form input.toggle::after { content: none; }
-.look .settings-form input.toggle:checked { background: var(--f-ink); box-shadow: none; }
-.look .settings-form input.toggle:checked::before { border: 0; background: var(--f-paper); transform: translateX(22px); }
-.look .settings-form input.toggle:hover { box-shadow: 0 0 0 3px var(--k-hover); }
-.look .settings-form input.toggle:focus-visible { box-shadow: 0 0 0 2px var(--k-page), 0 0 0 4.5px var(--t-focus); }
+:where(.crowd).look .settings-form input.toggle { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 46px; height: 24px; border: 2.5px solid var(--f-ink); border-radius: 12px; background: var(--f-paper); box-shadow: none; transition: none; }
+:where(.crowd).look .settings-form input.toggle::before { content: ""; position: absolute; top: 3px; left: 3px; box-sizing: border-box; width: 13px; height: 13px; border: 3px solid var(--f-ink); border-radius: 50%; background: none; box-shadow: none; transition: transform 120ms ease-out; }
+:where(.crowd).look .settings-form input.toggle::after { content: none; }
+:where(.crowd).look .settings-form input.toggle:checked { background: var(--f-ink); box-shadow: none; }
+:where(.crowd).look .settings-form input.toggle:checked::before { border: 0; background: var(--f-paper); transform: translateX(22px); }
+:where(.crowd).look .settings-form input.toggle:hover { box-shadow: 0 0 0 3px var(--k-hover); }
+:where(.crowd).look .settings-form input.toggle:focus-visible { box-shadow: 0 0 0 2px var(--k-page), 0 0 0 4.5px var(--t-focus); }
 .arcadia.crowd .settings-form .setting-button { flex: 0 1 auto; min-height: 32px; min-width: 0; overflow: hidden; text-overflow: ellipsis; background: light-dark(#14171b, #f4f5f2); color: light-dark(#ffffff, #14171b); }
 .arcadia.crowd .settings-form .setting-button:hover { background: light-dark(#363c45, #d9dcd6); }
 .arcadia.crowd .settings-form .setting-button:active { background: light-dark(#4b535e, #b7bbb4); }
 .arcadia.crowd .settings-form .setting-button:focus-visible { outline-color: var(--t-focus); }
-.settings-form :is(select, input, textarea):disabled { opacity: 1; cursor: default; }
-@container (max-width: 460px) { .setting:not(:has(> .toggle, > .color)) { flex-wrap: wrap; } }
-@media (prefers-reduced-motion: reduce) { .look .settings-form input.toggle::before { transition: none; } }
-@media (prefers-contrast: more) { .setting .help, .setting.info { color: inherit; } }
+:where(.crowd) .settings-form :is(select, input, textarea):disabled { opacity: 1; cursor: default; }
+@container (max-width: 460px) { :where(.crowd) .setting:not(:has(> .toggle, > .color)) { flex-wrap: wrap; } }
+@media (prefers-reduced-motion: reduce) { :where(.crowd).look .settings-form input.toggle::before { transition: none; } }
+@media (prefers-contrast: more) { :where(.crowd) .setting .help, :where(.crowd) .setting.info { color: inherit; } }

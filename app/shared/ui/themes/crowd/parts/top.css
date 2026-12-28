@@ -7,7 +7,7 @@
 .crowd .margin-sidebar .top :is(.keep-open, .nav):active { background: var(--press); }
 .crowd .margin-sidebar .top :is(.keep-open, .nav):focus-visible { outline: 2px solid var(--t-out); outline-offset: -2px; }
 .crowd .margin-sidebar .top .nav:not(.loading) .nav-stop, .crowd .margin-sidebar .top .nav.loading .nav-reload { visibility: hidden; }
-.arcadia[data-side="right"] .toggle-icon { scale: -1 1; }
+.arcadia:where(.crowd)[data-side="right"] .toggle-icon { scale: -1 1; }
 .crowd .margin-sidebar .spacer { flex: 1 1 0; min-width: 12px; align-self: stretch; }
 
 .arcadia.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .keep-open { order: 0; }

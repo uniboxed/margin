@@ -34,6 +34,10 @@ extension HostEngine {
     struct Woken { var pid: pid_t; var known: Set<Int>; var until = 0.0; var presses: [String] = []; var windows: [(number: Int, profile: String)] = [] }
 
     var given: (step: HostStep, why: String) { (.superseded, quitting ? "Margin is quitting" : "another item was picked") }
+    // Why a page has no window: its browser that runs on didn't do it (`step`), or it's gone, which is all there is to say.
+    func noWindow(_ pid: pid_t, _ step: HostStep, _ why: String) -> Outcome {
+        sys.processRuns(pid: pid) ? .failed(step, why) : .failed(.ended, "quit while it was starting")
+    }
     private var pageSeen: Bool { visible.keys.contains { hosts[$0]?.isSafari == true } }
 
     // ---- Safari itself ----
@@ -159,14 +163,14 @@ extension HostEngine {
         var gave = false
         let linked = await safariLinked?(profile) { if givenUp() { gave = true }; return !gave } == true
         guard !gave, !givenUp() else { return .failed(given.step, given.why) }
-        guard linked else { return safariExtensionOff?() == true ? .failed(.extensionOff, "Margin's extension is off in Safari") : .failed(.link, "Safari's extension didn't link") }
+        guard linked else { return safariExtensionOff?() == true ? .failed(.extensionOff, "Margin's extension is off in Safari") : noWindow(run.app.pid, .link, "Safari's extension didn't link") }
         let linkedIn = ms(t0)
         return await run.asks.take {
             guard !givenUp() else { return .failed(given.step, given.why) }
             if await sys.asking(pid: run.app.pid, window: 0) == true {
                 // (Nobody's pick, a page made ahead: Safari never comes in front for that.)
                 if o.ahead, o.picks == 0 { return .failed(given.step, given.why) }
-                if await !answered(run, givenUp) { return givenUp() ? .failed(given.step, given.why) : .failed(.safariQuestion, "Safari needs an answer. Open Safari to respond, then try again.") }
+                if await !answered(run, givenUp) { return givenUp() ? .failed(given.step, given.why) : noWindow(run.app.pid, .safariQuestion, "Safari needs an answer. Open Safari to respond, then try again.") }
             }
             return await newPage(id, profile, role, rect: rect, run, ahead: { o.ahead && o.picks == 0 }, givenUp, "Safari \(onIn) ms, linked \(linkedIn) ms", since: t0)
         }
@@ -218,7 +222,7 @@ extension HostEngine {
         let there = Set((sys.serverWindows(pid: pid) ?? []).map(\.number)).union((await run.ax.windows(pid: pid) ?? []).map(\.number))
         let t1 = sys.now()
         guard let made = role == .main ? await requestSafariWindow?(profile) : await requestRoleWindow?(profile, role) else {
-            return givenUp() ? .failed(given.step, given.why) : .failed(.link, "Safari's extension wasn't asked for a window (no link)")
+            return givenUp() ? .failed(given.step, given.why) : noWindow(pid, .link, "Safari's extension wasn't asked for a window (no link)")
         }
         var number: Int?
         let t2 = sys.now() // (the ask can wait for a link that went down)
@@ -233,7 +237,7 @@ extension HostEngine {
             if flies, !quitting, !visible.keys.contains(where: { hosts[$0]?.pid == pid }) {
                 if beside.contains(pid) { await offStages(pid) } else if isFront(pid) { await afterLoss() }
             }
-            return quitting ? .failed(given.step, given.why) : .failed(.window, "no new Safari window within \(Int(options.windowWait)) s")
+            return quitting ? .failed(given.step, given.why) : noWindow(pid, .window, "no new Safari window within \(Int(options.windowWait)) s")
         }
         let foundIn = ms(t1)
         let window = await run.ax.window(pid: pid, number: number) ?? HostWindow(number: number, fullScreen: false)

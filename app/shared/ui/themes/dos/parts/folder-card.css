@@ -1,18 +1,18 @@
 /* A shut folder's card: 46 columns, name and site. */
-.folder-card { display: flex; flex-direction: column; width: min(414px, round(down, 100vw - 36px, 9px)); max-height: min(420px, round(down, 100vh - 36px, 20px)); padding: 0 9px 40px; }
-.folder-card > .hair { margin: 0 -4px; }
-.folder-find { flex: none; display: flex; height: 20px; padding: 0 9px; }
-.folder-card > .heads, .folder-words { display: grid; grid-template-columns: minmax(0, 20fr) minmax(0, 16fr); }
-.folder-card > .heads { flex: none; height: 20px; padding: 0 9px 0 36px; }
-.folder-tabs { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-.arcadia .folder-tab { display: flex; box-sizing: border-box; width: 100%; height: 20px; margin: 0; padding: 0 9px 0 10px; border: 0; border-radius: 0; outline: 0; background: none; color: #ffffff; font: inherit; text-align: left; white-space: nowrap; }
-.folder-tab > .avatar.avatar.avatar { margin: 2px 10px 0 0; }
-.folder-words { flex: 1; min-width: 0; }
-.folder-words > * { overflow: hidden; text-overflow: ellipsis; }
-.folder-words > span { margin-right: 9px; }
-.folder-words > small { font: inherit; color: #aaaaaa; }
-.arcadia .folder-tab:hover { background: #00aaaa; color: #000000; }
-.arcadia .folder-tab:is([m-chosen], :focus-visible) { background: var(--accent); color: var(--on-bar); }
-.folder-tab:is([m-chosen], :hover, :focus-visible) small { color: inherit; }
-.folder-none { margin: 0; padding: 0 9px 0 36px; color: #aaaaaa; }
-m-folder-card[m-closing] .folder-card { visibility: hidden; }
+:where(.dos) .folder-card { display: flex; flex-direction: column; width: min(414px, round(down, 100vw - 36px, 9px)); max-height: min(420px, round(down, 100vh - 36px, 20px)); padding: 0 9px 40px; }
+:where(.dos) .folder-card > .hair { margin: 0 -4px; }
+:where(.dos) .folder-find { flex: none; display: flex; height: 20px; padding: 0 9px; }
+:where(.dos) .folder-card > .heads, :where(.dos) .folder-words { display: grid; grid-template-columns: minmax(0, 20fr) minmax(0, 16fr); }
+:where(.dos) .folder-card > .heads { flex: none; height: 20px; padding: 0 9px 0 36px; }
+:where(.dos) .folder-tabs { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.arcadia:where(.dos) .folder-tab { display: flex; box-sizing: border-box; width: 100%; height: 20px; margin: 0; padding: 0 9px 0 10px; border: 0; border-radius: 0; outline: 0; background: none; color: #ffffff; font: inherit; text-align: left; white-space: nowrap; }
+:where(.dos) .folder-tab > .avatar.avatar.avatar { margin: calc(2px - var(--over, 0px)) calc(10px - var(--over, 0px)) calc(0px - var(--over, 0px)) calc(0px - var(--over, 0px)); }
+:where(.dos) .folder-words { flex: 1; min-width: 0; }
+:where(.dos) .folder-words > * { overflow: hidden; text-overflow: ellipsis; }
+:where(.dos) .folder-words > span { margin-right: 9px; }
+:where(.dos) .folder-words > small { font: inherit; color: #aaaaaa; }
+.arcadia:where(.dos) .folder-tab:hover { background: #00aaaa; color: #000000; }
+.arcadia:where(.dos) .folder-tab:is([m-chosen], :focus-visible) { background: var(--accent); color: var(--on-bar); }
+:where(.dos) .folder-tab:is([m-chosen], :hover, :focus-visible) small { color: inherit; }
+:where(.dos) .folder-none { margin: 0; padding: 0 9px 0 36px; color: #aaaaaa; }
+:where(.dos) m-folder-card[m-closing] .folder-card { visibility: hidden; }

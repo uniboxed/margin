@@ -24,7 +24,7 @@
       <!-- part: address -->
     </div>
     <!-- part: bottom -->
-    <span class="nx-status" m-attr:data-tabs="{{space.tabCount}}"><span class="nx-none">No tabs</span><span class="nx-n">{{space.tabCount}}</span> <span class="nx-many">tabs</span><span class="nx-one">tab</span><span class="nx-folders"><m-for each="space.folders" as="f"><i></i></m-for><span class="nx-many">, <u></u> folders</span><span class="nx-one">, 1 folder</span></span></span>
+    <span class="nx-status" m-attr:data-tabs="{{space.tabCount}}"><span class="nx-none">No tabs</span><span class="nx-n">{{space.tabCount}}</span> <span class="nx-many">tabs</span><span class="nx-one">tab</span><span class="nx-folders"><m-for each="space.folders" as="f"><i>, <u></u> folder<b>s</b></i></m-for></span></span>
     <!-- (Edited from the Library's Spaces: in the space's column there.) -->
     <m-if test="library.editing"><m-else><m-editor class="editor-slot"></m-editor></m-else></m-if>
     <!-- The list, sunken; its scroller on the left as always, the strip there with nothing to scroll too, so nothing shifts. -->

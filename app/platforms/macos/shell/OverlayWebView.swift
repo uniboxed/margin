@@ -149,6 +149,11 @@ final class OverlaySchemeHandler: NSObject, WKURLSchemeHandler {
     static let page = URL(string: "margin-app://app/overlay.html")!
     static let pipPage = URL(string: "margin-app://app/pip.html")!
     static let quickBarPage = URL(string: "margin-app://app/quick-bar.html")!
+    // The one place a window's page may go.
+    static func isPage(_ action: WKNavigationAction) -> Bool {
+        let url = action.request.url
+        return url?.scheme == scheme && url?.host == "app" && url?.path == page.path && action.targetFrame?.isMainFrame == true
+    }
     // PLAN.md §4: scripts only Margin's own (this folder), styles adopted or
     // inline, images and fonts from data and blobs (a theme's bundled files),
     // no connections, no frames, nothing posted anywhere.
@@ -214,6 +219,8 @@ protocol OverlayPageOwner: AnyObject {
     // { op: 'themePackage', id }: a space's theme, read ahead by the page (ui/next-space.ts): its package's JSON, the
     // very text the window is sent when it shows that space; nil: none.
     func pageTheme(_ id: String) -> String?
+    // ...with what Margin's build made of it (`[package, clean]`), when it's one of Margin's own (BuiltinThemes `clean`).
+    func cleanTheme(_ package: String) -> String?
     // Everything else ({ op: 'layout' | 'hits' | 'ready' | 'focus' | 'perform' | 'log' }).
     func pageSaid(_ op: String, _ body: JSONObject)
 }
@@ -223,11 +230,19 @@ extension OverlayPageOwner {
     func pageWillSendTool(_ payload: JSONObject) {}
     func pageCover(_ body: JSONObject, reply: @escaping (Any) -> Void) { reply(false) }
     func pageTheme(_ id: String) -> String? { nil }
+    func cleanTheme(_ package: String) -> String? { nil }
 }
 
 // The pages' messages, for every overlay's page (one configuration), each to its own overlay.
 final class OverlayBridge: NSObject, WKScriptMessageHandlerWithReply {
     private var owners: [ObjectIdentifier: () -> OverlayPageOwner?] = [:]
+    // What a page loaded ahead of its window said (its hello), kept until that window takes its words (`hears`).
+    private var kept: [ObjectIdentifier: [(WKScriptMessage, @MainActor @Sendable (Any?, String?) -> Void)]] = [:]
+    func keeps(_ webView: WKWebView) { kept[ObjectIdentifier(webView)] = [] }
+    func hears(_ webView: WKWebView) {
+        guard let said = kept.removeValue(forKey: ObjectIdentifier(webView)) else { return }
+        for (message, reply) in said { userContentController(webView.configuration.userContentController, didReceive: message, replyHandler: reply) }
+    }
 
     func register(_ webView: WKWebView, _ owner: OverlayPageOwner) {
         owners[ObjectIdentifier(webView)] = { [weak owner] in owner }
@@ -235,11 +250,13 @@ final class OverlayBridge: NSObject, WKScriptMessageHandlerWithReply {
 
     func unregister(_ webView: WKWebView) {
         owners[ObjectIdentifier(webView)] = nil
+        kept[ObjectIdentifier(webView)] = nil
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
         guard let body = message.body as? JSONObject, let op = body["op"] as? String else { return replyHandler(nil, "not a message") }
+        if let its = message.webView.map(ObjectIdentifier.init), kept[its] != nil { kept[its]?.append((message, replyHandler)); return }
         guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.protocol == OverlaySchemeHandler.scheme,
               let webView = message.webView, let owner = owners[ObjectIdentifier(webView)]?() else { return replyHandler(nil, "no overlay") }
         switch op {
@@ -271,7 +288,8 @@ final class OverlayBridge: NSObject, WKScriptMessageHandlerWithReply {
         case "cover":
             owner.pageCover(body) { done in replyHandler(done, nil) }
         case "themePackage":
-            replyHandler((body["id"] as? String).flatMap { (1...64).contains($0.count) ? owner.pageTheme($0) : nil }, nil)
+            let text = (body["id"] as? String).flatMap { (1...64).contains($0.count) ? owner.pageTheme($0) : nil }
+            replyHandler(text.map { text in owner.cleanTheme(text).map { [text, $0] as Any } ?? text }, nil)
         default:
             owner.pageSaid(op, body)
             replyHandler(nil, nil)
@@ -390,6 +408,48 @@ final class OverlayPages {
     // com.unibox.margin MarginSharedPageProcess -bool NO`): a process each, as before.
     let sharesProcess: Bool
     private let live = NSHashTable<WKWebView>.weakObjects()
+
+    // The first window's web view, its page asked for before the window is made: WebKit starts its process meanwhile, most of a
+    // start's wait for the page (0.27 s of it, 2026-12-28), while Margin goes on with its session and its window. What the page
+    // says before then waits for the window (`OverlayBridge.keeps`). Only for a start that shows one (AppDelegate): never a
+    // page made ahead of being opened.
+    private var ahead: (view: OverlayWebView, asked: Double?, watch: Ahead)?
+    private final class Ahead: NSObject, WKNavigationDelegate {
+        let ended: () -> Void
+        init(_ ended: @escaping () -> Void) { self.ended = ended }
+        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
+            decisionHandler(OverlaySchemeHandler.isPage(action) ? .allow : .cancel)
+        }
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { ended() }
+    }
+    func loadsAhead(size: NSSize) {
+        guard ahead == nil, live.count == 0 else { return }
+        // (Stopped before its window has it: let go, and the window makes its own.)
+        let view = makeWebView(size: size), watch = Ahead { [weak self] in self?.dropsAhead() }
+        view.navigationDelegate = watch
+        bridge.keeps(view)
+        ahead = (view, nil, watch)
+        ready { [weak self, weak view] in
+            guard let self, let view, ahead?.view === view else { return }
+            StartTrace.mark("its page asked to load, its window still to be made")
+            ahead?.asked = ProcessInfo.processInfo.systemUptime
+            view.load(URLRequest(url: OverlaySchemeHandler.page))
+        }
+    }
+    // The window's own from here (`asked`: when its page was asked to load; nil: not yet, the window's to ask).
+    func takesAhead() -> (view: OverlayWebView, asked: Double?)? {
+        defer { ahead = nil }
+        return ahead.map { ($0.view, $0.asked) }
+    }
+    // No window comes of this start after all.
+    func dropsAhead() {
+        guard let view = ahead?.view else { return }
+        ahead = nil
+        bridge.unregister(view)
+        forget(view)
+        view.navigationDelegate = nil
+        view.stopLoading()
+    }
 
     func makeWebView(size: NSSize, configuration viewConfiguration: WKWebViewConfiguration? = nil) -> OverlayWebView {
         var chosen = viewConfiguration ?? configuration

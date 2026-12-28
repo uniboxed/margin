@@ -65,7 +65,8 @@ for (const [name, engine] of ENGINES) {
           await start();
           const r = await row();
           assert.deepEqual(r.parts.map((p) => p.arg), split);
-          assert.ok(near(r.parts[0].width, r.parts[1].width) && r.parts[1].left >= r.parts[0].left + r.parts[0].width - 1, JSON.stringify(r.parts));
+          // (MS-DOS is drawn in columns of 9 px, one of them the line between the two: as equal as whole columns go.)
+          assert.ok(near(r.parts[0].width, r.parts[1].width, String(id) === 'dos' ? 9 : 1.5) && r.parts[1].left >= r.parts[0].left + r.parts[0].width - 1, JSON.stringify(r.parts));
           assert.ok(r.parts.every((p) => p.inside), JSON.stringify(r));
         });
 
@@ -119,8 +120,10 @@ for (const [name, engine] of ENGINES) {
         const topOf = async (tab: number) => (await ev(() => T.rtTodayTops())).find(([i]) => i === tab)![1]!;
         await t.test('dragged by a part, the row goes after a tab as one; a tab dropped above it goes above it', async () => {
           await start();
+          // (The tab's own height: a theme's newest tabs may be taller than its rows. Read first, reading it scrolls.)
+          const { height } = (await ev((i) => T.rtRowBox(i), below))!;
           const r = await row();
-          await drag(r.parts[1], { x: r.x, y: await topOf(below) + r.height * 0.8 });
+          await drag(r.parts[1], { x: r.x, y: await topOf(below) + height * 0.8 });
           assert.ok((await row()).classes.includes('m-dragging'), 'the row marked as the one dragged');
           await page.mouse.up();
           await moved([[one, below, 'after']]);

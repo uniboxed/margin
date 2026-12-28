@@ -170,10 +170,13 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
           if (night) await page.emulateMedia({ colorScheme: 'dark' });
           if (o.id === 'highlight') await showing(page, 'palette');
           const before = night ? (await give(page, id, {}), await still(page)) : ['thinner', 'highlight'].includes(o.id) ? (await give(page, id, {}), await drawn(page)) : own;
+          // (Macintosh's desktop has its pattern from the space's color, the sample's gray: each one over a space with another.)
+          const patterned = String(id) === 'macintosh' && o.id === 'pattern';
           for (const value of values) {
+            const other = patterned ? (await give(page, id, {}, value === 'rain' ? '#0984e3' : '#e17055'), await drawn(page)) : before;
             await give(page, id, { [o.id]: value });
             const it = await drawn(page), at = `${o.id} ${value}`;
-            if (value !== o.own) ok(it.all !== before.all, `${at}: nothing changed`);
+            if (value !== o.own) ok(it.all !== other.all, `${at}: nothing changed`);
             if (o.id === 'thinner') ok(it.rows[0].height > before.rows[0].height * 1.2, `${at}: a row of many ${before.rows[0].height} → ${it.rows[0].height}`);
             const times = (a: number, b: number) => a / b;
             if (o.id === 'text') {
@@ -195,6 +198,7 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
             if (o.id === 'gap') ok(Math.abs(it.page.right - Number(value)) <= 2 && Math.abs(it.page.bottom - foot - Number(value)) <= 4, `${at}: the page is ${JSON.stringify(it.page)} from the window's edges`);
             if (o.id === 'tint') ok(it.all !== own.all, `${at}: the same ground`);
           }
+          if (patterned) { await windowOf(page, id); await give(page, id, {}); }
           if (o.id === 'thinner') await many(false);
           if (night) await page.emulateMedia({ colorScheme: 'light' });
           if (o.id === 'highlight') await showing(page, null);
@@ -222,7 +226,9 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
         await give(page, id, { text: 'larger', gap: 20, tint: 'most', accent: '#d63031', corners: 'less', shadow: 'soft', rows: 'roomy', ...last });
         await give(page, id, {});
         const back = await still(page);
-        if (back.all !== own.all) { const a = own.all.split('\n'), b = back.all.split('\n'), i = a.findIndex((x, n) => x !== b[n]); wrong.push(`put back, it isn't as it was: ${a[i]} → ${b[i]}`); }
+        // (All but a look's own clock, NeXTSTEP's and Windows XP's: that has gone on meanwhile.)
+        const lines = (d: Drawn) => d.all.split('\n').filter((x) => !x.startsWith('time,'));
+        if (lines(back).join('\n') !== lines(own).join('\n')) { const a = lines(own), b = lines(back), i = a.findIndex((x, n) => x !== b[n]); wrong.push(`put back, it isn't as it was: ${a[i]} → ${b[i]}`); }
         // Still read as easily, in light and dark, over a light and a dark space's color.
         for (const mode of ['light', 'dark'] as const) {
           await page.emulateMedia({ colorScheme: mode });

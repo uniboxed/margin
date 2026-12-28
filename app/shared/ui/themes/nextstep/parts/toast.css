@@ -1,6 +1,8 @@
 /* A toast: there at once, gone at once. */
-.nextstep .toast-slot { position: fixed; top: calc(var(--card-top) + var(--k-lid) + 12px); right: calc(var(--card-far) + 12px); z-index: 60; pointer-events: none; }
-.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .toast-slot { top: calc(var(--card-top) + 12px); }
+.nextstep .toast-slot { position: fixed; top: calc(var(--card-top) + var(--k-lid) + var(--m-bar-height, 0px) + 12px); right: calc(var(--card-far) + 12px); z-index: 60; pointer-events: none; }
+/* (Under the page's toolbar too, which the looks' own rule for a title bar leaves out.) */
+.arcadia.nextstep.look-lid:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .toast-slot { top: calc(var(--card-top) + var(--k-lid) + var(--m-bar-height, 0px) + 12px); }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .toast-slot { top: calc(var(--card-top) + var(--m-bar-height, 0px) + 12px); }
 .nextstep .toast-pill { position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 16px; min-width: 190px; max-width: min(420px, 100vw - 32px); min-height: 54px; padding: 21px 10px 5px 12px; border: 1px solid #000000; border-radius: 0; background: var(--n-face); color: var(--n-fg); font: 13px/18px var(--n-font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
 .nextstep .nx-tbar { position: absolute; left: 0; right: 0; top: 0; height: 14px; border-bottom: 1px solid #000000; background: var(--n-bar2); box-shadow: var(--n-bar-gray); }
 .nextstep .toast-text { flex: 1; min-width: 0; }

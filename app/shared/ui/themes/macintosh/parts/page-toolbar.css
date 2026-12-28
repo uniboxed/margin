@@ -16,6 +16,8 @@
 /* The compact bar, and the developer's: a double line between its groups. */
 .arcadia.macintosh[m-page-toolbar=compact] m-page-toolbar { padding: 0 0 3px; }
 .arcadia.macintosh[m-page-toolbar=compact] m-page-toolbar > div { height: 100%; }
+/* (Copy URL hangs off the address's left, as wide as every cell here: the address itself in the bar's middle.) */
+.arcadia.macintosh[m-page-toolbar=compact] m-page-toolbar > div:nth-child(2):has([data-tool=copy]) { margin-left: -33px; }
 .arcadia.macintosh[m-page-toolbar=compact] m-page-toolbar .m-tool-url { flex: 0 1 auto; width: 300px; height: 21px; margin: auto 0; justify-content: flex-start; }
 .arcadia.macintosh m-page-toolbar[m-developer] .m-tool-url { box-shadow: none; font: 400 16px/20px var(--k-font); }
 .arcadia.macintosh m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) { border-left: 3px double var(--blk); }
