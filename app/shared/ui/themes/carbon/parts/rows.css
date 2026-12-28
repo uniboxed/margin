@@ -4,7 +4,7 @@
 .margin-sidebar :is(.pins, .tabs) { position: relative; display: flex; flex-direction: column; }
 .margin-sidebar .pins:not(.expanded.has), .pins-section:not(.any) .pins-head { display: none; }
 
-.margin-sidebar .table-head { position: relative; box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px; background: var(--c-sel); color: var(--c-text); font: 600 14px/18px var(--k-font); }
+.margin-sidebar .table-head { position: relative; box-shadow: inset 0 -1px 0 var(--c-edge); box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px; background: var(--c-sel); color: var(--c-text); font: 600 14px/18px var(--k-font); }
 .margin-sidebar .pins-head { padding-left: 8px; }
 .margin-sidebar .table-head .rule { flex: 1; }
 .margin-sidebar .pins-head .head-word { flex: 1; }
@@ -21,10 +21,10 @@
 .margin-sidebar :is(.tab, .pin) > .title { flex: 1; }
 .margin-sidebar :is(.tab, .pin, .folder):hover { --row: var(--c-hover); color: var(--c-text); }
 .margin-sidebar :is(.tab, .pin, .folder):is(:active, .m-pressed) { --row: var(--c-press); color: var(--c-text); }
-.margin-sidebar :is(.tab, .pin) .avatar, .split-pane-btn .avatar { flex: none; width: 16px; height: 16px; border-radius: 0; }
-.margin-sidebar :is(.tab, .pin) .avatar.app, .split-pane-btn .avatar.app { width: 20px; height: 20px; margin: -2px; }
+.margin-sidebar :is(.tab, .pin) .avatar, .arcadia .split-pane-btn .avatar { flex: none; width: 16px; height: 16px; border-radius: 0; }
+.margin-sidebar :is(.tab, .pin) .avatar.app, .arcadia .split-pane-btn .avatar.app { width: 20px; height: 20px; margin: -2px; }
 .margin-sidebar .avatar.letter { font: 600 10px/16px var(--k-font); }
-.margin-sidebar :is(.tab, .pin).asleep .avatar, .split-pane-btn.asleep .avatar { opacity: 0.5; }
+.margin-sidebar :is(.tab, .pin).asleep .avatar, .arcadia .split-pane-btn.asleep .avatar { opacity: 0.5; }
 
 /* What's in front: the chosen layer, Carbon's bar at its start, its name semibold. */
 .margin-sidebar :is(.tab, .pin).active { --row: var(--k-active); color: var(--c-text); font-weight: 600; }
@@ -113,25 +113,25 @@
 .margin-sidebar .clear:active { background: var(--c-press); }
 
 /* A split: a row of two cells or more, a line between them, the bar at the one in front. */
-.split-row { position: relative; box-sizing: border-box; flex: none; display: flex; align-items: stretch; gap: 1px; height: var(--k-row); padding: 0 0 1px; border-radius: 0; background: var(--c-edge); box-shadow: inset 0 -1px 0 var(--c-rule); font: 400 14px/18px var(--k-font); }
-.split-pane-btn { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; height: auto; padding: 0 8px 0 12px; border-radius: 0; background: var(--c-layer); color: var(--c-text2); container-type: inline-size; outline: none; }
-.split-pane-btn:hover { background: var(--c-hover); color: var(--c-text); }
-.split-pane-btn:active { background: var(--c-press); }
-.split-row.active .split-pane-btn { color: var(--c-text); }
-.split-row.active .split-pane-btn.active { background: var(--k-active); font-weight: 600; }
-.split-row.active .split-pane-btn.active::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--c-line); }
-.split-row.active .split-pane-btn.active:hover { background: var(--c-selh); }
-.split-pane-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--c-focus); }
-.split-pane-btn .title { flex: 1; }
+.arcadia .split-row { position: relative; box-sizing: border-box; flex: none; display: flex; align-items: stretch; gap: 1px; height: var(--k-row); padding: 0 0 1px; border-radius: 0; background: var(--c-edge); box-shadow: inset 0 -1px 0 var(--c-rule); font: 400 14px/18px var(--k-font); }
+.arcadia .split-pane-btn { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; height: auto; padding: 0 8px 0 12px; border-radius: 0; background: var(--c-layer); color: var(--c-text2); container-type: inline-size; outline: none; }
+.arcadia .split-pane-btn:hover { background: var(--c-hover); color: var(--c-text); }
+.arcadia .split-pane-btn:active { background: var(--c-press); }
+.arcadia .split-row.active .split-pane-btn { color: var(--c-text); }
+.arcadia .split-row.active .split-pane-btn.active { background: var(--k-active); font-weight: 600; }
+.arcadia .split-row.active .split-pane-btn.active::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--c-line); }
+.arcadia .split-row.active .split-pane-btn.active:hover { background: var(--c-selh); }
+.arcadia .split-pane-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--c-focus); }
+.arcadia .split-pane-btn .title { flex: 1; }
 .margin-sidebar .split-pane-btn > .icon { width: 28px; }
-.split-pane-btn > .apart, .arcadia[m-option] .split-pane-btn > .close { display: none; }
+.arcadia .split-pane-btn > .apart, .arcadia[m-option] .split-pane-btn > .close { display: none; }
 .arcadia[m-option] .split-pane-btn > .apart { display: grid; }
 .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
-.split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 20px; }
+.arcadia .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 20px; }
 @container (max-width: 40px) {
-  .split-pane-btn > .title { display: none; }
-  .split-pane-btn > .avatar { margin-inline: auto; }
-  .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
+  .arcadia .split-pane-btn > .title { display: none; }
+  .arcadia .split-pane-btn > .avatar { margin-inline: auto; }
+  .arcadia .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
   .margin-sidebar .split-pane-btn > .icon { right: 0; width: 100%; }
 }
 

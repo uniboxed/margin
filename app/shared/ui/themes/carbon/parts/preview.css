@@ -1,60 +1,60 @@
-.preview-slot { position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; border-radius: 0; pointer-events: none; --preview-dim: rgb(22 22 22 / 50%); }
-.preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; font: 400 14px/18px var(--k-font); pointer-events: none; }
-.preview-backdrop > .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; pointer-events: none; }
-.preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, .preview-backdrop > .preview-scrim.over { pointer-events: auto; }
-.preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
-:is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); border-radius: 0; }
-.preview-dim { background: none; box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: carbon-fade 150ms var(--c-in) both; }
-.preview-backdrop.closing .preview-dim { animation: carbon-gone 110ms var(--c-out) both; }
-.preview-card { display: flex; flex-direction: column; overflow: hidden; border: 0; background: transparent; color: var(--c-text); box-shadow: var(--c-lift); pointer-events: none; animation: carbon-preview 150ms var(--c-in) both; }
-.preview-backdrop.closing .preview-card { animation: carbon-gone 110ms var(--c-out) both; }
+.arcadia .preview-slot { position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; border-radius: 0; pointer-events: none; --preview-dim: rgb(22 22 22 / 50%); }
+.arcadia .preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; font: 400 14px/18px var(--k-font); pointer-events: none; }
+.arcadia .preview-backdrop > .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; pointer-events: none; }
+.arcadia .preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, .arcadia .preview-backdrop > .preview-scrim.over { pointer-events: auto; }
+.arcadia .preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
+.arcadia :is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); border-radius: 0; }
+.arcadia .preview-dim { background: none; box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: carbon-fade 150ms var(--c-in) both; }
+.arcadia .preview-backdrop.closing .preview-dim { animation: carbon-gone 110ms var(--c-out) both; }
+.arcadia .preview-card { display: flex; flex-direction: column; overflow: hidden; border: 0; background: transparent; color: var(--c-text); box-shadow: var(--c-lift); pointer-events: none; animation: carbon-preview 150ms var(--c-in) both; }
+.arcadia .preview-backdrop.closing .preview-card { animation: carbon-gone 110ms var(--c-out) both; }
 /* Its header: the window's own, one more time. */
-.preview-bar { color-scheme: dark; flex: none; display: flex; align-items: stretch; gap: 0; box-sizing: border-box; height: 48px; padding: 0; border: 0; background: #161616; color: #f4f4f4; pointer-events: auto; }
-.preview-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 0; background: none; color: #f4f4f4; font: 400 14px/18px var(--k-font); }
-.preview-btn:hover { background: #333333; }
-.preview-btn:active { background: #525252; }
-.preview-btn:focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
+.arcadia .preview-bar { color-scheme: dark; flex: none; display: flex; align-items: stretch; gap: 0; box-sizing: border-box; height: 48px; padding: 0; border: 0; background: #161616; color: #f4f4f4; pointer-events: auto; }
+.arcadia .preview-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 0; background: none; color: #f4f4f4; font: 400 14px/18px var(--k-font); }
+.arcadia .preview-btn:hover { background: #333333; }
+.arcadia .preview-btn:active { background: #525252; }
+.arcadia .preview-btn:focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
 .arcadia.carbon .preview-btn svg.k-i { width: 16px; height: 16px; opacity: 1; }
-.preview-btn.primary { width: auto; padding: 0 32px 0 16px; background: var(--c-fill); color: #ffffff; }
-.preview-btn.primary:hover, .preview-btn.primary + .preview-more:hover { background: var(--c-fillh); }
-.preview-btn.primary:active, .preview-btn.primary + .preview-more:active { background: var(--c-fillp); }
-.preview-btn.primary + .preview-more { width: 40px; background: var(--c-fill); box-shadow: inset 1px 0 0 rgb(255 255 255 / 40%); color: #ffffff; }
-.preview-host { flex: 1 1 0; align-self: center; min-width: 0; padding: 0 16px; overflow: hidden; font-weight: 600; text-align: left; white-space: nowrap; text-overflow: ellipsis; }
-.preview-field { flex: 1 1 0; box-sizing: border-box; min-width: 0; height: 48px; padding: 0 16px; border: 0; border-radius: 0; outline: none; background: #262626; color: #f4f4f4; font: 400 16px/22px var(--k-font); }
-.preview-field::placeholder { color: #c6c6c6; opacity: 1; }
-.preview-field:focus { box-shadow: inset 0 0 0 2px #ffffff; }
-.preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
-.preview-backdrop.ready .preview-page { transition: background-color 100ms ease-out; }
-.preview-backdrop:not(.ready) .preview-page { background: var(--c-bg); pointer-events: auto; }
-.preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: calc(50% - 24px); top: calc(50% - 24px); box-sizing: border-box; width: 48px; height: 48px; border: 4px solid var(--c-edge); border-top-color: var(--c-line); border-radius: 50%; animation: carbon-ring 690ms linear infinite; }
-.preview-backdrop.morphing .preview-page::after { visibility: hidden; }
+.arcadia .preview-btn.primary { width: auto; padding: 0 32px 0 16px; background: var(--c-fill); color: #ffffff; }
+.arcadia .preview-btn.primary:hover, .arcadia .preview-btn.primary + .preview-more:hover { background: var(--c-fillh); }
+.arcadia .preview-btn.primary:active, .arcadia .preview-btn.primary + .preview-more:active { background: var(--c-fillp); }
+.arcadia .preview-btn.primary + .preview-more { width: 40px; background: var(--c-fill); box-shadow: inset 1px 0 0 rgb(255 255 255 / 40%); color: #ffffff; }
+.arcadia .preview-host { flex: 1 1 0; align-self: center; min-width: 0; padding: 0 16px; overflow: hidden; font-weight: 600; text-align: left; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia .preview-field { flex: 1 1 0; box-sizing: border-box; min-width: 0; height: 48px; padding: 0 16px; border: 0; border-radius: 0; outline: none; background: #262626; color: #f4f4f4; font: 400 16px/22px var(--k-font); }
+.arcadia .preview-field::placeholder { color: #c6c6c6; opacity: 1; }
+.arcadia .preview-field:focus { box-shadow: inset 0 0 0 2px #ffffff; }
+.arcadia .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
+.arcadia .preview-backdrop.ready .preview-page { transition: background-color 100ms ease-out; }
+.arcadia .preview-backdrop:not(.ready) .preview-page { background: var(--c-bg); pointer-events: auto; }
+.arcadia .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: calc(50% - 24px); top: calc(50% - 24px); box-sizing: border-box; width: 48px; height: 48px; border: 4px solid var(--c-edge); border-top-color: var(--c-line); border-radius: 50%; animation: carbon-ring 690ms linear infinite; }
+.arcadia .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
 /* Quick Tab: its field alone, and what it finds under it as a table. */
-.preview-backdrop.quick-tab .preview-page { display: none; }
-.preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { bottom: auto; height: 48px; }
-.preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; background: var(--c-layer); }
-.quick-options { margin: 0; overflow-y: auto; scrollbar-width: none; border-radius: 0; background: var(--c-layer); pointer-events: auto; }
-.quick-option { position: relative; display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; height: 48px; padding: 0 16px; border-radius: 0; background: none; box-shadow: inset 0 -1px 0 var(--c-rule); color: var(--c-text); font: inherit; text-align: left; }
-.quick-option:hover { background: var(--c-hover); }
-.quick-option.chosen { background: var(--c-sel); }
-.quick-option.chosen::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--c-line); }
-.quick-option img, .quick-letter { flex: none; width: 16px; height: 16px; border-radius: 0; font: 600 10px/16px var(--k-font); text-align: center; }
-.quick-letter { background: var(--c-press); }
-:is(.quick-name, .quick-site) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.quick-name { flex: 1; }
-.quick-site { flex: 0 1 32%; color: var(--c-text2); font: 400 12px/16px var(--c-mono); }
-.quick-source { flex: none; display: flex; align-items: center; height: 24px; margin-left: auto; padding: 0 8px; border-radius: 12px; background: var(--c-tag); color: var(--c-tagfg); font: 400 12px/16px var(--k-font); }
+.arcadia .preview-backdrop.quick-tab .preview-page { display: none; }
+.arcadia .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { bottom: auto; height: 48px; }
+.arcadia .preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; background: var(--c-layer); }
+.arcadia .quick-options { margin: 0; overflow-y: auto; scrollbar-width: none; border-radius: 0; background: var(--c-layer); pointer-events: auto; }
+.arcadia .quick-option { position: relative; display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; height: 48px; padding: 0 16px; border-radius: 0; background: none; box-shadow: inset 0 -1px 0 var(--c-rule); color: var(--c-text); font: inherit; text-align: left; }
+.arcadia .quick-option:hover { background: var(--c-hover); }
+.arcadia .quick-option.chosen { background: var(--c-sel); }
+.arcadia .quick-option.chosen::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--c-line); }
+.arcadia .quick-option img, .arcadia .quick-letter { flex: none; width: 16px; height: 16px; border-radius: 0; font: 600 10px/16px var(--k-font); text-align: center; }
+.arcadia .quick-letter { background: var(--c-press); }
+.arcadia :is(.quick-name, .quick-site) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia .quick-name { flex: 1; }
+.arcadia .quick-site { flex: 0 1 32%; color: var(--c-text2); font: 400 12px/16px var(--c-mono); }
+.arcadia .quick-source { flex: none; display: flex; align-items: center; height: 24px; margin-left: auto; padding: 0 8px; border-radius: 12px; background: var(--c-tag); color: var(--c-tagfg); font: 400 12px/16px var(--k-font); }
 /* No header of its own (the app hides the window's): the header's cells in a column beside the card. */
-.preview-backdrop.bare > :is(.preview-dim, .preview-card) { left: round(down, clamp(10px, calc(100% - 478px), 9.5%), 1px); right: var(--beside); top: calc(10px - var(--m-bar-height, 0px)); bottom: 10px; }
-.preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; box-shadow: none; background: var(--preview-dim); }
-.preview-tools { position: absolute; left: calc(100% - var(--beside) + 8px); top: calc(10px - var(--m-bar-height, 0px)); display: grid; gap: 1px; animation: carbon-fade 150ms var(--c-in) both; }
+.arcadia .preview-backdrop.bare > :is(.preview-dim, .preview-card) { left: round(down, clamp(10px, calc(100% - 478px), 9.5%), 1px); right: var(--beside); top: calc(10px - var(--m-bar-height, 0px)); bottom: 10px; }
+.arcadia .preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; box-shadow: none; background: var(--preview-dim); }
+.arcadia .preview-tools { position: absolute; left: calc(100% - var(--beside) + 8px); top: calc(10px - var(--m-bar-height, 0px)); display: grid; gap: 1px; animation: carbon-fade 150ms var(--c-in) both; }
 .arcadia.carbon .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--c-bg)); }
-.preview-backdrop:is(.morphing, .closing) .preview-tools { opacity: 0; animation: none; }
-.preview-round { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 0; background: #161616; color: #ffffff; pointer-events: auto; }
-.preview-round:hover { background: #474747; }
-.preview-round:active { background: #6f6f6f; }
-.preview-round:focus-visible { outline: 2px solid #ffffff; outline-offset: -3px; }
+.arcadia .preview-backdrop:is(.morphing, .closing) .preview-tools { opacity: 0; animation: none; }
+.arcadia .preview-round { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 0; background: #161616; color: #ffffff; pointer-events: auto; }
+.arcadia .preview-round:hover { background: #474747; }
+.arcadia .preview-round:active { background: #6f6f6f; }
+.arcadia .preview-round:focus-visible { outline: 2px solid #ffffff; outline-offset: -3px; }
 .arcadia.carbon .preview-round svg.k-i { width: 20px; height: 20px; opacity: 1; }
-@media (max-width: 530px) { .preview-btn { width: 40px; } .preview-btn.primary { padding: 0 16px; } }
+@media (max-width: 530px) { .arcadia .preview-btn { width: 40px; } .arcadia .preview-btn.primary { padding: 0 16px; } }
 @keyframes carbon-preview { from { opacity: 0; transform: translateY(-16px); } }
 @keyframes carbon-gone { to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .preview-card { animation-name: carbon-fade; } .preview-backdrop.ready .preview-page { transition: none; } .preview-backdrop.loading .preview-page::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .arcadia .preview-card { animation-name: carbon-fade; } .arcadia .preview-backdrop.ready .preview-page { transition: none; } .arcadia .preview-backdrop.loading .preview-page::after { animation: none; } }

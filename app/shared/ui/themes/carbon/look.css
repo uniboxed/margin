@@ -68,7 +68,7 @@
   --k-weight: 400;
   --k-active-weight: 600;
   --k-off: light-dark(#8d8d8d, #6f6f6f);
-  --k-on: light-dark(#198038, #42be65);
+  --k-on: light-dark(#198038, #24a148);
   --k-switch: 48px;
   --k-switch-h: 24px;
   --k-knob: 18px;
@@ -132,11 +132,11 @@
 @layer margin-controls {
   ::selection { background: color-mix(in srgb, var(--c-fill) 32%, transparent); }
   input, textarea { caret-color: var(--c-text); }
-  input[type="checkbox"] { appearance: none; position: relative; flex: none; display: grid; place-content: center; box-sizing: border-box; width: 16px; height: 16px; margin: 0; border: 1px solid var(--c-text); border-radius: 0; background: none; }
-  input[type="checkbox"]:checked { background: var(--c-text); }
-  input[type="checkbox"]:checked::before { content: ""; box-sizing: border-box; width: 5px; height: 9px; margin-top: -2px; border: solid var(--c-bg); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
-  input[type="checkbox"]::after { content: none; }
-  input[type="checkbox"]:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 1px; }
+  input[type="checkbox"]:not(.toggle) { appearance: none; position: relative; flex: none; display: grid; place-content: center; box-sizing: border-box; width: 16px; height: 16px; margin: 0; border: 1px solid var(--c-text); border-radius: 0; background: none; }
+  input[type="checkbox"]:not(.toggle):checked { background: var(--c-text); }
+  input[type="checkbox"]:not(.toggle):checked::before { content: ""; box-sizing: border-box; width: 5px; height: 9px; margin-top: -2px; border: solid var(--c-bg); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+  input[type="checkbox"]:not(.toggle)::after { content: none; }
+  input[type="checkbox"]:not(.toggle):focus-visible { outline: 2px solid var(--c-focus); outline-offset: 1px; }
   input[type="range"] { appearance: none; height: 24px; background: linear-gradient(var(--c-edge) 0 0) 0 50% / 100% 2px no-repeat; }
   input[type="range"]::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--c-text); }
   input[type="range"]:is(:hover, :focus-visible)::-webkit-slider-thumb { background: var(--c-line); }

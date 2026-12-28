@@ -10,7 +10,7 @@
 .arcadia.carbon .margin-sidebar .strip .nav { order: 3; }
 .arcadia.carbon .margin-sidebar .strip .nav:not(.loading) > .nav-stop, .arcadia.carbon .margin-sidebar .strip .nav.loading > .nav-reload { opacity: 0; scale: none; }
 .arcadia.carbon .margin-sidebar .strip .spacer.spacer { order: 5; flex: 1 1 64px; align-self: stretch; height: auto; }
-.arcadia.carbon[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .keep-open { order: 8; border-right: 0; border-left: 1px solid var(--c-rule); }
+.arcadia.carbon.look-strip[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .keep-open { order: 6; border-right: 0; border-left: 1px solid var(--c-rule); }
 
 /* The window's buttons. */
 .arcadia.carbon .margin-sidebar .window-controls { position: static; order: 9; flex: none; display: flex; width: 144px; min-width: 0; height: auto; margin: 0; padding: 0; visibility: visible; }

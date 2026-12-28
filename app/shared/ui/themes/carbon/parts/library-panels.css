@@ -20,17 +20,15 @@
   section label { color: var(--c-text2); opacity: 1; font-size: 12px; }
   section label:hover { color: var(--c-text); }
   section label:focus-within { outline: 2px solid var(--c-focus); }
-  section .ui-tool { min-width: 32px; height: 32px; padding: 0 8px; }
+  section .ui-tool { min-width: 32px; height: 32px; padding: 0 8px; font-size: 20px; }
   output { padding: 8px 16px; }
   .ui-foot { gap: 0; padding: 0; border-top: 1px solid var(--c-rule); }
-  .ui-foot .ui-button { flex: 1 1 auto; min-height: 48px; height: 48px; padding: 0 16px; background: var(--c-fill); text-align: left; }
-  .ui-foot .ui-button:hover { background: var(--c-fillh); }
-  .ui-foot .ui-button:active { background: var(--c-fillp); }
-  .ui-foot .ui-button + .ui-button { background: var(--c-second); }
-  .ui-foot .ui-button + .ui-button:hover { background: var(--c-secondh); }
-  .ui-foot .ui-button + .ui-button:active { background: var(--c-secondp); }
+  .ui-foot .ui-button { flex: 1 1 auto; min-height: 48px; height: 48px; padding: 0 16px; text-align: left; }
+  .ui-foot .ui-button:last-of-type { background: var(--c-fill); }
+  .ui-foot .ui-button:last-of-type:hover { background: var(--c-fillh); }
+  .ui-foot .ui-button:last-of-type:active { background: var(--c-fillp); }
   .ui-foot small { padding: 8px 16px; }
-  .empty { align-items: flex-start; gap: 8px; padding: 32px 16px; text-align: left; }
+  .empty { place-content: flex-start; align-items: flex-start; justify-content: flex-start; margin: 0; gap: 8px; padding: 32px 16px; text-align: left; }
   .empty svg { width: 32px; height: 32px; margin-bottom: 16px; color: var(--c-line); opacity: 1; }
   .empty strong { font: 400 20px/28px var(--k-font); letter-spacing: 0; }
   .empty small { max-width: 320px; font-size: 14px; line-height: 20px; }

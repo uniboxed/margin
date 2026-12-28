@@ -21,7 +21,7 @@
 .palette kbd { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 5px; border: 1px solid var(--c-edge); border-radius: 0; background: none; color: var(--c-text2); font: 400 12px/16px var(--c-mono); }
 
 /* The table. */
-.palette .palette-head { flex: none; display: flex; align-items: center; gap: 16px; height: 32px; padding: 0 48px; background: var(--c-sel); font: 600 14px/18px var(--k-font); }
+.palette .palette-head { flex: none; box-shadow: inset 0 -1px 0 var(--c-edge); display: flex; align-items: center; gap: 16px; height: 32px; padding: 0 48px; background: var(--c-sel); font: 600 14px/18px var(--k-font); }
 .palette .head-name-col { flex: 1; }
 .palette :is(.head-where, .where) { flex: 0 0 38%; min-width: 0; }
 .palette:not(:has(.result:not(.command, .empty))) .palette-head .head-where, .palette:not(:has(.result:not(.empty))) .palette-head { visibility: hidden; }

@@ -1,42 +1,42 @@
 /* A tile of 97: the cover flush at its start, title and artist, then its controls, a cell each; the accent over it all. */
-.mini-player { --mini-h: 88px; position: relative; z-index: 4; flex: none; height: var(--mini-h); margin: 0; border-radius: 0; box-shadow: none; color: var(--c-text); font: 400 14px/18px var(--k-font); }
-.mini-deck { position: absolute; inset: auto 0 0; display: flex; flex-direction: column-reverse; max-height: min(264px, 80vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-.mini-card { position: relative; flex: none; display: grid; grid-template-rows: 48px 40px; box-sizing: border-box; height: 88px; padding: 0; border: 0; border-radius: 0; background: var(--c-layer); box-shadow: inset 0 1px 0 var(--c-line); }
-.mini-player svg { pointer-events: none; }
-.mini-info { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0 44px 0 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; }
-.mini-art { flex: none; display: grid; place-items: center; width: 48px; height: 47px; margin-top: 1px; border-radius: 0; object-fit: cover; }
-.mini-art.letter { background: var(--letter, var(--c-fill)); color: #ffffff; font: 400 20px/28px var(--k-font); }
-.mini-text { display: flex; flex-direction: column; min-width: 0; pointer-events: none; }
-:is(.mini-title, .mini-sub) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.mini-title { font-weight: 600; }
-.mini-sub { color: var(--c-text2); font-size: 12px; line-height: 16px; }
-.mini-controls { display: flex; min-width: 0; box-shadow: inset 0 1px 0 var(--c-rule); }
-:is(.mini-btn, .mini-dismiss) { display: grid; place-items: center; padding: 0; border-radius: 0; background: none; color: var(--c-text); }
-.mini-btn { flex: 1; min-width: 24px; height: 40px; box-shadow: inset 0 1px 0 var(--c-rule); }
-.mini-btn + .mini-btn { box-shadow: inset 1px 0 0 var(--c-rule), inset 0 1px 0 var(--c-rule); }
-.mini-btn svg.k-i { grid-area: 1 / 1; width: 16px; height: 16px; opacity: 1; }
-.mini-btn:disabled { color: color-mix(in srgb, var(--c-text) 36%, transparent); pointer-events: none; }
-.mini-btn:not(.muted) .k-off, .mini-btn.muted .k-i:not(.k-off) { display: none; }
-.mini-dismiss { position: absolute; z-index: 1; top: 1px; right: 0; width: 40px; height: 47px; }
+.arcadia .mini-player { --mini-h: 88px; position: relative; z-index: 4; flex: none; height: var(--mini-h); margin: 0; border-radius: 0; box-shadow: none; color: var(--c-text); font: 400 14px/18px var(--k-font); }
+.arcadia .mini-deck { position: absolute; inset: auto 0 0; display: flex; flex-direction: column-reverse; max-height: min(264px, 80vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.arcadia .mini-card { position: relative; flex: none; display: grid; grid-template-rows: 48px 40px; box-sizing: border-box; height: 88px; padding: 0; border: 0; border-radius: 0; background: var(--c-layer); box-shadow: inset 0 1px 0 var(--c-line); }
+.arcadia .mini-player svg { pointer-events: none; }
+.arcadia .mini-info { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0 44px 0 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.arcadia .mini-art { flex: none; display: grid; place-items: center; width: 48px; height: 47px; margin-top: 1px; border-radius: 0; object-fit: cover; }
+.arcadia .mini-art.letter { background: var(--letter, var(--c-fill)); color: #ffffff; font: 400 20px/28px var(--k-font); }
+.arcadia .mini-text { display: flex; flex-direction: column; min-width: 0; pointer-events: none; }
+.arcadia :is(.mini-title, .mini-sub) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia .mini-title { font-weight: 600; }
+.arcadia .mini-sub { color: var(--c-text2); font-size: 12px; line-height: 16px; }
+.arcadia .mini-controls { display: flex; min-width: 0; box-shadow: inset 0 1px 0 var(--c-rule); }
+.arcadia :is(.mini-btn, .mini-dismiss) { display: grid; place-items: center; padding: 0; border-radius: 0; background: none; color: var(--c-text); }
+.arcadia .mini-btn { flex: 1; min-width: 24px; height: 40px; box-shadow: inset 0 1px 0 var(--c-rule); }
+.arcadia .mini-btn + .mini-btn { box-shadow: inset 1px 0 0 var(--c-rule), inset 0 1px 0 var(--c-rule); }
+.arcadia .mini-btn svg.k-i { grid-area: 1 / 1; width: 16px; height: 16px; opacity: 1; }
+.arcadia .mini-btn:disabled { color: color-mix(in srgb, var(--c-text) 36%, transparent); pointer-events: none; }
+.arcadia .mini-btn:not(.muted) .k-off, .arcadia .mini-btn.muted .k-i:not(.k-off) { display: none; }
+.arcadia .mini-dismiss { position: absolute; z-index: 1; top: 1px; right: 0; width: 40px; height: 47px; }
 .arcadia.carbon .margin-sidebar .mini-dismiss svg.k-i { width: 16px; height: 16px; opacity: 1; }
-.mini-card :is(.mini-info, .mini-btn, .mini-dismiss):hover { background: var(--c-hover); }
-.mini-card :is(.mini-info, .mini-btn, .mini-dismiss):active { background: var(--c-press); }
-.mini-card button:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
-.mini-card.paused .mini-art { opacity: 0.6; }
+.arcadia .mini-card :is(.mini-info, .mini-btn, .mini-dismiss):hover { background: var(--c-hover); }
+.arcadia .mini-card :is(.mini-info, .mini-btn, .mini-dismiss):active { background: var(--c-press); }
+.arcadia .mini-card button:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+.arcadia .mini-card.paused .mini-art { opacity: 0.6; }
 /* More than one: the others wait behind it, their edges over it, and stand over it while it's pointed at. */
-.mini-player:not(:hover, :has(:focus-visible)) .mini-deck { overflow: clip; clip-path: inset(calc(100% - var(--mini-h)) 0 0); }
-.mini-player:not(:hover, :has(:focus-visible)) .mini-card ~ .mini-card { visibility: hidden; }
-.mini-player:has(.mini-card + .mini-card) { margin-top: 4px; }
-.mini-player:has(.mini-card + .mini-card)::before { content: ""; position: absolute; z-index: -1; inset: -4px 8px auto; height: 4px; background: var(--c-layer); box-shadow: inset 0 1px 0 var(--c-line), inset 1px 0 0 var(--c-rule), inset -1px 0 0 var(--c-rule); pointer-events: none; }
-.mini-player:is(:hover, :has(:focus-visible)):has(.mini-card + .mini-card) .mini-deck { box-shadow: var(--c-lift); }
+.arcadia .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { overflow: clip; clip-path: inset(calc(100% - var(--mini-h)) 0 0); }
+.arcadia .mini-player:not(:hover, :has(:focus-visible)) .mini-card ~ .mini-card { visibility: hidden; }
+.arcadia .mini-player:has(.mini-card + .mini-card) { margin-top: 4px; }
+.arcadia .mini-player:has(.mini-card + .mini-card)::before { content: ""; position: absolute; z-index: -1; inset: -4px 8px auto; height: 4px; background: var(--c-layer); box-shadow: inset 0 1px 0 var(--c-line), inset 1px 0 0 var(--c-rule), inset -1px 0 0 var(--c-rule); pointer-events: none; }
+.arcadia .mini-player:is(:hover, :has(:focus-visible)):has(.mini-card + .mini-card) .mini-deck { box-shadow: var(--c-lift); }
 @media (max-height: 620px) {
-  .mini-player { --mini-h: 40px; }
-  .mini-player:not(:hover, :has(:focus-visible)) .mini-card { display: flex; height: 40px; }
-  .mini-player:not(:hover, :has(:focus-visible)) :is(.mini-text, .mini-dismiss) { display: none; }
-  .mini-player:not(:hover, :has(:focus-visible)) .mini-info { padding: 0; }
-  .mini-player:not(:hover, :has(:focus-visible)) .mini-art { width: 40px; height: 39px; }
-  .mini-player:not(:hover, :has(:focus-visible)) .mini-controls { flex: 1; }
+  .arcadia .mini-player { --mini-h: 40px; }
+  .arcadia .mini-player:not(:hover, :has(:focus-visible)) .mini-card { display: flex; height: 40px; }
+  .arcadia .mini-player:not(:hover, :has(:focus-visible)) :is(.mini-text, .mini-dismiss) { display: none; }
+  .arcadia .mini-player:not(:hover, :has(:focus-visible)) .mini-info { padding: 0; }
+  .arcadia .mini-player:not(:hover, :has(:focus-visible)) .mini-art { width: 40px; height: 39px; }
+  .arcadia .mini-player:not(:hover, :has(:focus-visible)) .mini-controls { flex: 1; }
 }
-@media (max-height: 480px) { .mini-deck { max-height: 176px; } }
-@media (max-height: 315px) { .mini-deck { max-height: 88px; } }
+@media (max-height: 480px) { .arcadia .mini-deck { max-height: 176px; } }
+@media (max-height: 315px) { .arcadia .mini-deck { max-height: 88px; } }
 .arcadia.creating .margin-sidebar .mini-player { display: none; }

@@ -1,26 +1,26 @@
-.settings-page { display: grid; grid-template: minmax(0, 1fr) / clamp(160px, 28%, 256px) minmax(0, 1fr); box-sizing: border-box; height: 100%; background: var(--c-bg); color: var(--c-text); font: 400 14px/18px var(--k-font); }
+.arcadia .settings-page { display: grid; grid-template: minmax(0, 1fr) / clamp(160px, 28%, 256px) minmax(0, 1fr); box-sizing: border-box; height: 100%; background: var(--c-bg); color: var(--c-text); font: 400 14px/18px var(--k-font); }
 /* The side navigation: rows of 40, the one chosen with the bar at its start. */
-.settings-nav { display: flex; flex-direction: column; box-sizing: border-box; min-height: 0; padding: 0; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; border: 0; background: var(--c-layer); box-shadow: inset -1px 0 0 var(--c-rule); }
-.settings-title { flex: none; box-sizing: border-box; height: 48px; margin: 0; padding: 15px 16px; font: 600 14px/18px var(--k-font); }
-.settings-search { flex: none; display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 40px; margin: 0 1px 16px 0; padding: 0 16px; border-radius: 0; background: light-dark(#ffffff, #393939); box-shadow: inset 0 -1px 0 var(--c-strong); }
-.settings-search:hover { background: var(--c-hover); }
-.settings-search:focus-within { box-shadow: inset 0 0 0 2px var(--c-focus); }
-.settings-search svg.k-i { flex: none; width: 16px; height: 16px; color: var(--c-text2); opacity: 1; }
-.settings-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
-.settings-search input::placeholder { color: var(--c-text2); opacity: 1; }
-.settings-categories { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 0; list-style: none; }
-.settings-category { position: relative; display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; height: 40px; padding: 0 16px; border-radius: 0; background: none; color: var(--c-text2); font: 400 14px/18px var(--k-font); text-align: left; }
-.settings-category:hover { background: var(--c-hover); color: var(--c-text); }
-.settings-category.selected { background: var(--c-sel); color: var(--c-text); font-weight: 600; }
-.settings-category.selected::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--c-line); }
-.settings-category:active { background: var(--c-press); }
-.settings-category:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
-.category-icon { flex: none; display: grid; place-items: center; width: 16px; height: 16px; background: none; }
-.category-icon svg.k-i { width: 16px; height: 16px; opacity: 1; }
-.category-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.settings-pane { container: pane / inline-size; box-sizing: border-box; min-width: 0; padding: 32px clamp(16px, 4vw, 48px) 64px; overflow-y: auto; overscroll-behavior: none; }
-.settings-pane > * { max-width: 736px; margin-inline: 0; }
-.pane-head { margin: 0 0 40px; text-align: left; }
-.pane-title { margin: 0; font: 300 32px/40px var(--k-font); }
-.pane-help { max-width: 560px; margin: 8px 0 0; color: var(--c-text2); font: 400 14px/20px var(--k-font); text-wrap: pretty; }
-.settings-pane > .settings-slot { display: block; }
+.arcadia .settings-nav { display: flex; flex-direction: column; box-sizing: border-box; min-height: 0; padding: 0; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; border: 0; background: var(--c-layer); box-shadow: inset -1px 0 0 var(--c-rule); }
+.arcadia .settings-title { flex: none; box-sizing: border-box; height: 48px; margin: 0; padding: 15px 16px; font: 600 14px/18px var(--k-font); }
+.arcadia .settings-search { flex: none; display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 40px; margin: 0 1px 16px 0; padding: 0 16px; border-radius: 0; background: light-dark(#ffffff, #393939); box-shadow: inset 0 -1px 0 var(--c-strong); }
+.arcadia .settings-search:hover { background: var(--c-hover); }
+.arcadia .settings-search:focus-within { box-shadow: inset 0 0 0 2px var(--c-focus); }
+.arcadia .settings-search svg.k-i { flex: none; width: 16px; height: 16px; color: var(--c-text2); opacity: 1; }
+.arcadia .settings-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
+.arcadia .settings-search input::placeholder { color: var(--c-text2); opacity: 1; }
+.arcadia .settings-categories { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 0; list-style: none; }
+.arcadia .settings-category { position: relative; display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; height: 40px; padding: 0 16px; border-radius: 0; background: none; color: var(--c-text2); font: 400 14px/18px var(--k-font); text-align: left; }
+.arcadia .settings-category:hover { background: var(--c-hover); color: var(--c-text); }
+.arcadia .settings-category.selected { background: var(--c-sel); color: var(--c-text); font-weight: 600; }
+.arcadia .settings-category.selected::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--c-line); }
+.arcadia .settings-category:active { background: var(--c-press); }
+.arcadia .settings-category:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+.arcadia .category-icon { flex: none; display: grid; place-items: center; width: 16px; height: 16px; background: none; }
+.arcadia .category-icon svg.k-i { width: 16px; height: 16px; opacity: 1; }
+.arcadia .category-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia .settings-pane { container: pane / inline-size; box-sizing: border-box; min-width: 0; padding: 32px clamp(16px, 4vw, 48px) 64px; overflow-y: auto; overscroll-behavior: none; }
+.arcadia .settings-pane > * { max-width: 736px; margin-inline: 0; }
+.arcadia .pane-head { margin: 0 0 40px; text-align: left; }
+.arcadia .pane-title { margin: 0; font: 300 32px/40px var(--k-font); }
+.arcadia .pane-help { max-width: 560px; margin: 8px 0 0; color: var(--c-text2); font: 400 14px/20px var(--k-font); text-wrap: pretty; }
+.arcadia .settings-pane > .settings-slot { display: block; }

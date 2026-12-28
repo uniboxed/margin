@@ -1,23 +1,23 @@
 /* A layer beside the folder: a search of 40, then rows of 48 with a line under each. */
-.folder-card { display: flex; flex-direction: column; box-sizing: border-box; width: 304px; max-height: min(424px, 100vh - 16px); padding: 0; overflow: hidden; border: 0; border-radius: 0; background: var(--c-layer); box-shadow: var(--c-lift); color: var(--c-text); font: 400 14px/18px var(--k-font); animation: carbon-card 110ms var(--c-in); }
+.arcadia .folder-card { display: flex; flex-direction: column; box-sizing: border-box; width: 304px; max-height: min(424px, 100vh - 16px); padding: 0; overflow: hidden; border: 0; border-radius: 0; background: var(--c-layer); box-shadow: var(--c-lift); color: var(--c-text); font: 400 14px/18px var(--k-font); animation: carbon-card 110ms var(--c-in); }
 @keyframes carbon-card { from { opacity: 0; transform: translateX(-8px); } }
 @keyframes carbon-card-out { to { opacity: 0; } }
 m-folder-card[m-closing] { --m-exit: 1; }
 m-folder-card[m-closing] .folder-card { animation: carbon-card-out 70ms var(--c-out) both; }
-.folder-find { flex: none; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 16px; border-radius: 0; background: light-dark(#ffffff, #393939); box-shadow: inset 0 -1px 0 var(--c-strong); }
-.folder-find:focus-within { box-shadow: inset 0 0 0 2px var(--c-focus); }
-.folder-find svg.k-i { flex: none; width: 16px; height: 16px; color: var(--c-text2); opacity: 1; }
-.folder-find input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
-.folder-find input::placeholder { color: var(--c-text2); opacity: 1; }
-.folder-tabs { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-.folder-tab { position: relative; display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: 48px; padding: 0 16px; border-radius: 0; background: none; box-shadow: inset 0 -1px 0 var(--c-rule); color: inherit; font: inherit; text-align: left; }
-.folder-tab[m-chosen] { background: var(--c-sel); }
-.folder-tab[m-chosen]::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--c-line); }
-.folder-tab:active { background: var(--c-press); }
-.folder-tab .avatar { flex: none; width: 16px; height: 16px; border-radius: 0; font: 600 10px/16px var(--k-font); }
-.folder-tab .avatar.app { width: 20px; height: 20px; margin: -2px; }
-.folder-words { flex: 1; min-width: 0; }
-.folder-words > * { display: block; overflow: hidden; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
-.folder-words > small { color: var(--c-text2); font: 400 12px/16px var(--c-mono); }
-.folder-none { margin: 0; padding: 16px 16px 48px; color: var(--c-text2); }
-@media (prefers-reduced-motion: reduce) { .folder-card { animation: none !important; } }
+.arcadia .folder-find { flex: none; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 16px; border-radius: 0; background: light-dark(#ffffff, #393939); box-shadow: inset 0 -1px 0 var(--c-strong); }
+.arcadia .folder-find:focus-within { box-shadow: inset 0 0 0 2px var(--c-focus); }
+.arcadia .folder-find svg.k-i { flex: none; width: 16px; height: 16px; color: var(--c-text2); opacity: 1; }
+.arcadia .folder-find input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
+.arcadia .folder-find input::placeholder { color: var(--c-text2); opacity: 1; }
+.arcadia .folder-tabs { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.arcadia .folder-tab { position: relative; display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: 48px; padding: 0 16px; border-radius: 0; background: none; box-shadow: inset 0 -1px 0 var(--c-rule); color: inherit; font: inherit; text-align: left; }
+.arcadia .folder-tab[m-chosen] { background: var(--c-sel); }
+.arcadia .folder-tab[m-chosen]::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--c-line); }
+.arcadia .folder-tab:active { background: var(--c-press); }
+.arcadia .folder-tab .avatar { flex: none; width: 16px; height: 16px; border-radius: 0; font: 600 10px/16px var(--k-font); }
+.arcadia .folder-tab .avatar.app { width: 20px; height: 20px; margin: -2px; }
+.arcadia .folder-words { flex: 1; min-width: 0; }
+.arcadia .folder-words > * { display: block; overflow: hidden; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia .folder-words > small { color: var(--c-text2); font: 400 12px/16px var(--c-mono); }
+.arcadia .folder-none { margin: 0; padding: 16px 16px 48px; color: var(--c-text2); }
+@media (prefers-reduced-motion: reduce) { .arcadia .folder-card { animation: none !important; } }
