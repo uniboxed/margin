@@ -14,7 +14,8 @@
 .arcadia.luna .favorite-tile:focus-visible { outline: 1px dotted currentColor; outline-offset: -2px; box-shadow: none; }
 /* (Playing: its speaker at the row's end, or in a large icon's corner; a press mutes it.) */
 .luna .margin-sidebar .fav-sound { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-right: -4px; padding: 0; border-radius: 3px; color: inherit; }
-.luna .margin-sidebar .fav-sound svg { width: 16px; height: 16px; }
+.luna .margin-sidebar .fav-sound svg { width: 16px; height: 16px; opacity: 1; }
+.luna .fav-sound:not(.muted) .k-off, .luna .fav-sound.muted .k-i:not(.k-off) { display: none; }
 .luna .margin-sidebar .fav-sound:hover { background: light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 20%)); }
 .luna .margin-sidebar .active .fav-sound:hover { background: rgb(255 255 255 / 25%); }
 .luna .margin-sidebar .fav-sound:focus-visible { outline: 1px dotted currentColor; outline-offset: -2px; }
