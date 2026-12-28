@@ -28,6 +28,12 @@ pub enum Field {
     OptionalTime,
     /// The copy's tab: the UI's number for its item; not one of Margin's items: the entry is dropped.
     Tab,
+    /// One of these words, else the first.
+    Word(&'static [&'static str]),
+    /// How far something has gone, 0 to 1 (0 when not a number).
+    Share,
+    /// Which way: -1, 0 or 1 (0 when not a number).
+    Way,
     /// At most that many objects, each with these fields (no more than twice as many read).
     List(usize, &'static [(&'static str, Field)]),
 }
@@ -54,6 +60,18 @@ pub const FORWARDED: &[(&str, &[(&str, Field)])] = &[
     (
         "pageHistory",
         &[("tabId", Field::Tab), ("url", Field::Text(8192)), ("back", Field::Flag), ("forward", Field::Flag)],
+    ),
+    // Margin's own swipe back or forward and pull to reload in a page, as the fingers go (content/trackpad.ts; route.rs
+    // `copy_gesture`): the theme's badge over that page.
+    (
+        "gesture",
+        &[
+            ("tabId", Field::Tab),
+            ("kind", Field::Word(&["swipe", "pull"])),
+            ("state", Field::Word(&["idle", "pulling", "armed", "trigger"])),
+            ("progress", Field::Share),
+            ("direction", Field::Way),
+        ],
     ),
     // A word of Margin's in the theme's toast (overlay.ts `toast`).
     ("toast", &[("text", Field::Text(140))]),
@@ -111,6 +129,15 @@ fn value(v: Option<&Value>, field: Field, tab: &mut dyn FnMut(&Object) -> Option
         Field::Time => time(v).unwrap_or_else(|| Value::from(0)),
         Field::OptionalTime => time(v).unwrap_or(Value::Null),
         Field::Tab => Value::Null, // (an object's: `object`)
+        Field::Word(words) => {
+            let said = json::string(v).and_then(|s| words.iter().find(|w| **w == s));
+            Value::from(said.or(words.first()).copied().unwrap_or(""))
+        }
+        Field::Share => Value::from(json::num(v).filter(|n| n.is_finite()).unwrap_or(0.0).clamp(0.0, 1.0)),
+        Field::Way => {
+            let n = json::num(v).filter(|n| n.is_finite()).unwrap_or(0.0);
+            Value::from(i64::from(n > 0.0) - i64::from(n < 0.0))
+        }
         Field::List(max, fields) => {
             let raw = json::array(v).map_or(&[][..], Vec::as_slice);
             let objects = raw.iter().take(max * 2).filter_map(Value::as_object);
@@ -228,6 +255,22 @@ mod tests {
         assert_eq!(
             page(&obj(json!({"type":"media","sources":"x"})), &mut tab).map(|m| m["sources"].clone()),
             Some(json!([]))
+        );
+    }
+
+    #[test]
+    fn a_gesture() {
+        let of = |v: Value| Value::Object(page(&obj(v), &mut tab).unwrap_or_default());
+        assert_eq!(
+            of(
+                json!({"type":"gesture","tabId":7,"kind":"swipe","state":"armed","progress":1.5,"direction":-3,"url":"x"})
+            ),
+            json!({"type":"gesture","tabId":1007,"kind":"swipe","state":"armed","progress":1.0,"direction":-1})
+        );
+        assert_eq!(
+            of(json!({"type":"gesture","tabId":7,"kind":"pull","state":"<b>","progress":"far","direction":null})),
+            json!({"type":"gesture","tabId":1007,"kind":"pull","state":"idle","progress":0.0,"direction":0}),
+            "a state it doesn't know is none"
         );
     }
 

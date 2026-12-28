@@ -1034,6 +1034,7 @@ impl Core {
         self.close_window(Some(&p), window_id).await;
         self.set_open(item, None);
         self.set_safari_tab(item, None);
+        self.copy_window_gone(&p, window_id);
         self.showing_at.borrow_mut().remove(item);
     }
 

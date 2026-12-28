@@ -162,3 +162,4 @@ impl Core {
         self.keep_item_windows(p).await;
     }
 }
+        self.refresh_loading(); // (loading since before it was open here)

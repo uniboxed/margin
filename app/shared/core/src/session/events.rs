@@ -105,7 +105,7 @@ impl Core {
             s.safari_windows.keys().filter(|(p, r)| HostTarget::Safari(p.clone(), *r).id() == host).cloned().collect()
         });
         for (p, role) in windows {
-            self.edit(Field::SafariWindows, |s| s.safari_windows.remove(&(p.clone(), role)));
+            let window = self.edit(Field::SafariWindows, |s| s.safari_windows.remove(&(p.clone(), role)));
             if role == Role::Main {
                 self.loading_forget(None, false, false, Some(&p));
             }
@@ -116,6 +116,19 @@ impl Core {
 
     /// Which Margin window an engine notice goes to (None: none, dropped): what it shows and whether it's in front
     /// (`hosted`, `hostedTile`, `hostedWindows`, `minimum`, `front`, `drawn`, `coverDrawn`) to the window hosting; a window not shown yet to
+            if let Some(window) = window {
+                self.copy_window_gone(&p, window);
+            }
+        }
+        // (A page's own window: its id may be another's in the browser's next run.)
+        let own: Vec<(String, i64)> =
+            self.read(|s| items.iter().filter_map(|i| s.item_windows.get(i).cloned()).collect());
+        for (p, window) in own {
+            self.edit(Field::SafariWindows, |s| {
+                s.item_windows.retain(|i, _| !items.contains(i));
+                s.item_used.retain(|i| !items.contains(i));
+            });
+            self.copy_window_gone(&p, window);
     /// cover (`cover`) to the window hosting or being prepared; another app's window let in front (`others`) to that
     /// window, else the one in front.
     pub(crate) fn notice_window(&self, kind: &str) -> Option<i64> {

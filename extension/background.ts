@@ -301,7 +301,7 @@ api.tabs.onUpdated.addListener((tabId, change, tab) => {
   if ('audible' in change && tab) mediaHub.audible({ id: tabId, windowId: tab.windowId, url: tab.url, title: tab.title, audible: !!change.audible, mutedInfo: tab.mutedInfo });
   if (change.mutedInfo) mediaHub.muted(tabId, !!change.mutedInfo.muted);
 });
-api.tabs.onAttached.addListener((tabId, info) => pageLoads.tabMoved(tabId, info?.newWindowId ?? null));
+api.tabs.onAttached.addListener((tabId, info) => { pageLoads.tabMoved(tabId, info?.newWindowId ?? null); mediaHub.moved(tabId, info?.newWindowId); });
 // ...and where an item's tab is now, for its next show there (background/hosted.ts `placed`).
 api.tabs.onAttached.addListener((tabId, info) => hostedTabs.tabAttached(tabId, info?.newWindowId));
 appLink.onPageState((state) => {

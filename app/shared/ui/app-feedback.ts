@@ -5,6 +5,7 @@
 // Pure: no DOM, no browser API; the overlay gives it the runtime's setUi.
 
 import { NOTICES, fillNotice, isNotice, switchFailure } from '../../../extension/shared/notices.ts';
+import type { Geometry } from './host.ts';
 
 /**
  * One notice at a time, in the theme's guarded `notice` part with Margin's
@@ -132,6 +133,15 @@ export function createAppNotices({ show, send, frontTab = () => null, local = ()
 export const GESTURE_DONE_MS = 450;
 export const GESTURE_LEAVE_MS = 220;
 export const GESTURE_STALE_MS = 1000;
+
+/** Where the page a gesture is in lies in the theme's page card, as insets from its edges (under its toolbar; a split's
+ * pane: `pane`, its item): the badge comes in at that page's edge. */
+export function gestureInsets(g: Pick<Geometry, 'insets' | 'outer' | 'container' | 'panes'>, pane: string | null = null) {
+  const at = pane == null ? undefined : g.panes?.find((p) => p.id === pane)?.rect;
+  const page = at ? { left: at[0], top: at[1], right: g.container.width - at[0] - at[2], bottom: g.container.height - at[1] - at[3] } : g.insets;
+  const from = (side: 'left' | 'top' | 'right' | 'bottom') => Math.max(0, Math.round(page[side] - g.outer[side]));
+  return { left: from('left'), top: from('top'), right: from('right'), bottom: from('bottom') };
+}
 
 /**
  * `set(gesture)`: the runtime's `gesture` (null: none). `progress(value, fresh)`: how far it's gone (0 to 1), `fresh`

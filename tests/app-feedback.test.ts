@@ -121,7 +121,7 @@ notices.useLinkForTests(stand);
 pageLoads.useLinkForTests(stand);
 const { repairCutOff, forgetCurrent } = await import('../extension/background/tabs.ts');
 const words = await import('../extension/shared/notices.ts');
-const { createAppNotices, createGestureFeedback, GESTURE_DONE_MS, GESTURE_LEAVE_MS } = await import('../app/shared/ui/app-feedback.ts');
+const { createAppNotices, createGestureFeedback, gestureInsets, GESTURE_DONE_MS, GESTURE_LEAVE_MS } = await import('../app/shared/ui/app-feedback.ts');
 const { createGestureMotion, TAU_MS } = await import('../app/shared/ui/gesture-motion.ts');
 const { createAppHost } = await import('../app/shared/ui/host-app.ts');
 const { buildViewModel } = await import('../app/shared/ui/view-model.ts');
@@ -468,6 +468,17 @@ test('gestures: drawn again only as what it is changes, how far it went to the e
   g.push({ kind: 'swipe', state: 'pulling', progress: 0.3, direction: -1 });
   g.push({ kind: 'swipe', state: 'pulling', progress: 0.3, direction: 1 });
   assert.equal(set.at(-1)!.direction, 1, 'the other way: drawn again');
+});
+
+test('gestures: the badge comes in at the edge of the page it\'s in: under its toolbar, or its pane\'s in a split', () => {
+  // (A card 200 from the left and 10 from the other edges of a 1200 by 800 window, 44 of it the page's toolbar.)
+  const card = { left: 200, top: 10, right: 10, bottom: 10, radius: 8 };
+  const page = { insets: { left: 200, top: 54, right: 10, bottom: 10 }, outer: card, container: { width: 1200, height: 800 } };
+  assert.deepEqual(gestureInsets(page), { left: 0, top: 44, right: 0, bottom: 0 });
+  const split = { ...page, panes: [{ id: 'a', rect: [200, 54, 490, 736] }, { id: 'b', rect: [700, 54, 490, 736] }] };
+  assert.deepEqual(gestureInsets(split, 'a'), { left: 0, top: 44, right: 500, bottom: 0 });
+  assert.deepEqual(gestureInsets(split, 'b'), { left: 500, top: 44, right: 0, bottom: 0 });
+  assert.deepEqual(gestureInsets(split, 'gone'), gestureInsets(page), 'a pane it doesn\'t have: the whole page');
 });
 
 test('gestures: the overlay\'s easing follows what was said every frame, never past it, and stops once there', () => {
