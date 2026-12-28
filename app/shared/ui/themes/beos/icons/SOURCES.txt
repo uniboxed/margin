@@ -1,10 +1,8 @@
-Icons, from Pixelarticons 2.4.2, each of their pixels a round dot, fetched
-once on 2026-12-26 (npm package pixelarticons). Margin never fetches them at
-run time: icons.svg holds the ones it draws, their paths joined and rounded.
+Icons, drawn for Margin on 2026-12-28, each on a grid of 32 by 32, seen as the
+desktops of 1998 saw things: a left edge falls one in two, a right one rises one
+in one, a black line round the whole, light from the upper left and a flat
+shadow to the right. The signs (close, check, the arrowheads, the player's
+marks) are flat and take the ink of what they're on. None is traced or copied
+from Be's or Haiku's sets; there is no logo of theirs.
 
-https://github.com/halfmage/pixelarticons
-
-Drawn for Margin instead: sidebar, reload, folder-open, prev, next, pin,
-unpin, layout, split, detach, star-off, columns, rows, main, stacked.
-
-Licence (MIT): LICENSE-Pixelarticons.txt
+Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt

@@ -5,11 +5,17 @@
   "version": "0.1.0",
   "author": "Margin",
   "tagline": "Yellow tabs on gray frames and a Deskbar in the corner, 1998",
-  "description": "A Deskbar with your tabs, windows with a yellow tab on their frame and a board of small desktops.",
-  "licence": "Icons: MIT, see icons/LICENSE-Pixelarticons.txt",
+  "description": "Your tabs in a Deskbar in the corner, the page a window with a yellow tab, and a small desktop for every space.",
+  "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-Nacelle.txt. Icons: drawn for Margin, GPL-3.0-or-later, see icons/SOURCES.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
+  "fonts": [
+    { "family": "Nacelle", "file": "fonts/nacelle-regular-latin-ext.woff2", "weight": "400", "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF" },
+    { "family": "Nacelle", "file": "fonts/nacelle-regular-latin.woff2", "weight": "400", "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2212, U+2215, U+FEFF, U+FFFD" },
+    { "family": "Nacelle", "file": "fonts/nacelle-bold-latin-ext.woff2", "weight": "700", "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF" },
+    { "family": "Nacelle", "file": "fonts/nacelle-bold-latin.woff2", "weight": "700", "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2212, U+2215, U+FEFF, U+FFFD" }
+  ],
   "settings": {
-    "sidebarWidth": { "type": "number", "default": 270, "min": 240, "max": 500, "step": 2, "label": "Sidebar width" }
+    "sidebarWidth": { "type": "number", "default": 266, "min": 180, "max": 500, "step": 2, "label": "Sidebar width" }
   },
-  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 240, "sidebarMax": 500, "sidebarDefault": 270 }
+  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 180, "sidebarMax": 500, "sidebarDefault": 266 }
 }
