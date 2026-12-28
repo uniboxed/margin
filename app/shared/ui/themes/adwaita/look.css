@@ -19,7 +19,7 @@
   --k-field-hover: light-dark(rgb(0 0 6 / 12%), rgb(255 255 255 / 15%));
   --k-surface: light-dark(#ffffff, #36363a);
   --k-surface-fg: light-dark(#333338, #ffffff);
-  --k-surface-muted: light-dark(#68686e, #b9b9be);
+  --k-surface-muted: light-dark(#626268, #bebec3);
   --k-surface-line: light-dark(rgb(0 0 6 / 9%), rgb(255 255 255 / 10%));
   --k-select: light-dark(rgb(0 0 6 / 9%), rgb(255 255 255 / 10%));
   --k-shadow: 0 0 0 1px rgb(0 0 0 / 5%), 0 1px 5px 1px rgb(0 0 0 / 9%), 0 2px 14px 3px rgb(0 0 0 / 5%);
@@ -70,7 +70,7 @@
   --fill: var(--accent);
   --link: var(--accent);
   --ring: color-mix(in srgb, var(--link) 72%, transparent);
-  --danger: light-dark(#c30000, #ff938c);
+  --danger: light-dark(#bf0000, #ffaaa4);
   --card-shadow: 0 0 0 1px light-dark(rgb(0 0 6 / 4%), rgb(0 0 6 / 10%)), 0 1px 3px 1px rgb(0 0 6 / 7%), 0 2px 6px 2px rgb(0 0 6 / 3%);
   --toggle: light-dark(#ffffff, rgb(255 255 255 / 20%));
   --toggle-shadow: 0 1px 3px 1px rgb(0 0 6 / 7%), 0 2px 6px 2px rgb(0 0 6 / 3%);
@@ -166,13 +166,13 @@
 }
 /* (Its places with no track under them: the one shown is grey, as a flat toggle's.) */
 @layer margin-activity {
-  .ui-title { font-size: 14px; font-weight: 700; }
+  .ui-title { flex: 1; padding-left: 70px; font-size: 14px; font-weight: 700; text-align: center; }
   .ui-tab.ui-on { background: var(--k-active); box-shadow: none; }
   .ui-main { max-width: 100%; height: auto; padding: 7px 12px; white-space: normal; }
 }
 @layer margin-library-panels {
   .ui-title { flex: 1; font-size: 14px; font-weight: 700; text-align: center; }
-  .ui-row { border-radius: 9px; }
+  .item { border-radius: 9px; }
 }
 @layer margin-theme-store {
   .groups .ui-tab.ui-on { background: var(--k-active); box-shadow: none; }
@@ -183,6 +183,7 @@
 }
 @layer margin-boosts {
   .ui-bar { background: var(--header); }
+  aside nav { padding: 0; background: none; box-shadow: none; }
 }
 @layer margin-downloads {
   .ui-card { border-radius: 12px; background: light-dark(#ffffff, #3d3d42); color: var(--k-surface-fg); }
