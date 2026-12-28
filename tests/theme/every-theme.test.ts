@@ -1,6 +1,6 @@
 // What a person must be able to read or press in every theme, whoever draws it (Arcadia's HTML, or a look's own part):
 // a space's name over what's above its button, a muted tab's speaker, a menu's folders and spaces with their icons, a
-// space's card in the Library, the Brief.
+// space's card in the Library, the Brief, a notice and the window's buttons.
 // Drawn as the sheets are (scripts/theme-surfaces.ts), in WebKit alone, over their invented library.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ import { SURFACES, Stage } from '../../scripts/theme-surfaces.ts';
 const surface = (id: string) => SURFACES.find((s) => s.id === id)!;
 
 for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
-  test('in every theme: a space\'s name on top, a muted tab\'s speaker, a menu\'s folders and spaces, a space\'s card, the Brief', { skip: absent(engine) }, async (t) => {
+  test('in every theme: a space\'s name on top, a muted tab\'s speaker, a menu\'s folders and spaces, a space\'s card, the Brief, a notice', { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
       for (const [id] of themesInScope(PACKAGE_THEMES.map((id) => [id, themeDir(id)] as const))) {
@@ -98,6 +98,31 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
               return { ground, contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
             });
             assert.ok(brief.ground && brief.contrast >= 4.5, `the Brief's title on its page: ${JSON.stringify(brief)}`);
+
+            // ---- a notice: whole, its words and buttons on top, and never on the window's own three ----
+            const notice = { id: 'n', text: 'Safari has a new window open outside Margin.', actions: [{ id: 'show', label: 'Show it here' }, { id: 'leave', label: 'Leave it' }] };
+            const over = { sidebarPinnedOpen: false };
+            for (const [where, settings, size, act] of [
+              ['beside the sidebar', {}, [1280, 800], null], ['the sidebar on the right', { sidebarSide: 'right' }, [1280, 800], null], ['in a small window', {}, [640, 480], null],
+              ['with the page\'s toolbar', { pageToolbar: true }, [1280, 800], null],
+              ['with the Library', {}, [1280, 800], () => stage.run('library.open')],
+              ['the sidebar out over the page', over, [1280, 800], async () => { await stage.host({ sidebarDocked: false }); await stage.ui({ sidebar: 'peek' }); }],
+              ['a window as wide as the sidebar', {}, [268, 700], () => page.locator('.arcadia').first().evaluate((e) => e.setAttribute('m-sidebar-fixed', ''))],
+            ] as const) {
+              await stage.mount({ settings, size: [...size], ui: { notice } });
+              await act?.();
+              await stage.still();
+              const it = await page.locator('.notice').evaluate((e) => {
+                const root = e.getRootNode() as ShadowRoot, r = e.getBoundingClientRect();
+                const top = (el: Element, whole = el) => { const b = el.getBoundingClientRect(); return whole.contains(root.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); };
+                const buttons = [...root.querySelectorAll('m-window-controls')].flatMap((c) => [...c.querySelectorAll('button')]).filter((b) => b.checkVisibility({ visibilityProperty: true }) && b.getBoundingClientRect().width > 0);
+                const bar = root.querySelector('m-page-toolbar')?.getBoundingClientRect();
+                return { inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, own: [...e.querySelectorAll('.text, button')].map((x) => top(x, e)),
+                  window: buttons.map((b) => { const q = b.getBoundingClientRect(); return top(b) && (q.right <= r.left || q.left >= r.right || q.bottom <= r.top || q.top >= r.bottom); }),
+                  underBar: !bar?.height || r.top >= bar.bottom };
+              });
+              assert.deepEqual(it, { inside: true, own: [true, true, true], window: [true, true, true], underBar: true }, `${where}: ${JSON.stringify(it)}`);
+            }
             assert.deepEqual(stage.errors, []);
           } finally { await stage.close(); }
         });

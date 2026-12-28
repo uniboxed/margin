@@ -1368,20 +1368,26 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 
 /* ---- Notices and prompts (Margin's <m-notice> and <m-prompt>) --------------- */
 
-/* A notice near the left edge (e.g. "Margin works in full screen"), above
-   the page, never in the way for long. */
+/* A notice (e.g. "Margin works in full screen"): over the page, in its corner by the sidebar, as far in as a toast is in
+   the other one (below the page's toolbar), never on the window's buttons. Beside the Library as far as it has room, and
+   beside the sidebar out over the page. */
 .notice, .prompt {
   background: var(--surface); color: var(--surface-ink);
   box-shadow: var(--surface-edge);
   overflow-wrap: anywhere; -webkit-font-smoothing: antialiased;
 }
 .notice {
-  position: absolute; top: 12px; left: 12px; z-index: 3;
+  --beside: max(var(--clear, var(--width)), min(var(--card-left), 100vw - 438px));
+  position: absolute; top: calc(var(--card-top) + var(--m-bar-height, 0px) + 8px); left: calc(var(--beside) + 9px); z-index: 3;
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
-  width: max-content; max-width: min(420px, 100vw - 24px);
+  width: max-content; max-width: min(420px, 100vw - var(--beside) - 18px);
   padding: 8px 8px 8px 14px; border-radius: 12px;
   font-size: 13px; line-height: 1.3; pointer-events: auto;
 }
+.arcadia[data-sidebar="hidden"] .notice { --clear: 0px; }
+.arcadia[data-sidebar="peek"] .notice { --clear: calc(var(--width) + 2 * var(--float-inset)); }
+/* (A window as wide as the sidebar, a tile beside the app: no page in it, so below the row the window's buttons are in.) */
+.arcadia[m-sidebar-fixed] .notice { --beside: 0px; top: max(48px, calc(var(--card-top) + 8px)); }
 .notice .text { flex: 1; min-width: min(125px,100%); }
 :is(.notice,.prompt) button {
   min-height: 28px; padding: 4px 12px; border-radius: 7px;
@@ -2830,7 +2836,7 @@ a.lc-row:hover { background: var(--hover); }
 .arcadia[data-side="right"] .margin-sidebar .keep-open { position: absolute; right: 0; top: 0px; width: clamp(24px, 100% - 163px, 32px); }
 .arcadia[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
 .arcadia[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
-.arcadia[data-side="right"] .notice { left: auto; right: 12px; }
+.arcadia[data-side="right"] .notice { left: auto; right: calc(var(--beside) + 9px); }
 .arcadia[data-side="right"] .toast-slot { right: auto; left: calc(var(--card-inset) + 9px); }
 .arcadia[data-side="right"] .library { left: auto; right: 0; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
 .arcadia[data-side="right"] .library::before { transform: scaleX(-1); }
