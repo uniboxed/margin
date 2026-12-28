@@ -1,76 +1,76 @@
 /* The command box, over the page: 76 columns, its first line where it is however long the list gets, so what's typed never
    moves. The sidebar stays the person's while it's open (as Arcadia's: the layer starts at its edge). */
-.palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 5; }
-.palette-layer > .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; }
-.palette {
+:where(.dos) .palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 5; }
+:where(.dos) .palette-layer > .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; }
+:where(.dos) .palette {
   --box-w: min(684px, round(down, 100% - 36px, 9px));
   --box-top: max(20px, round(down, 50vh - 250px, 20px));
   position: absolute !important; top: var(--box-top); left: round(down, calc((100% - var(--box-w)) / 2), 1px); width: var(--box-w);
   max-height: max(200px, round(down, 100vh - var(--box-top) - 60px, 20px)); padding: 0 9px 20px; display: flex; flex-direction: column; direction: ltr; user-select: none; overflow: visible;
 }
-.arcadia[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
-.palette > .box-name { margin-left: round(down, calc(50% - 41px), 9px); }
-.palette > .hair { margin: 0 -4px; }
-.palette > .search { flex: none; display: flex; align-items: flex-start; height: 20px; padding: 0 9px; overflow: hidden; }
-.palette .cli { flex: 0 1 auto; max-width: 40%; color: #aaaaaa; white-space: nowrap; text-overflow: ellipsis; }
-.palette .site-pill { flex: none; margin: 0 9px; padding: 0 9px; background: #00aaaa; color: #000000; white-space: nowrap; }
-.palette .field-icon { flex: none; width: 16px; height: 16px; margin: 2px 10px 0 9px; image-rendering: pixelated; }
-.arcadia .palette .site-hint { flex: none; height: 20px; margin: 0 0 0 9px; padding: 0; border: 0; background: none; color: #aaaaaa; font: inherit; white-space: nowrap; }
-.palette .site-hint > kbd { padding: 0 9px; background: #00aaaa; color: #000000; font: inherit; }
-.arcadia .palette .site-hint:hover { color: #ffffff; }
+.arcadia:where(.dos)[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
+:where(.dos) .palette > .box-name { margin-left: round(down, calc(50% - 41px), 9px); }
+:where(.dos) .palette > .hair { margin: 0 -4px; }
+:where(.dos) .palette > .search { flex: none; display: flex; align-items: flex-start; height: 20px; padding: 0 9px; overflow: hidden; }
+:where(.dos) .palette .cli { flex: 0 1 auto; max-width: 40%; color: #aaaaaa; white-space: nowrap; text-overflow: ellipsis; }
+:where(.dos) .palette .site-pill { flex: none; margin: 0 9px; padding: 0 9px; background: #00aaaa; color: #000000; white-space: nowrap; }
+:where(.dos) .palette .field-icon { flex: none; width: 16px; height: 16px; margin: 2px 10px 0 9px; image-rendering: pixelated; }
+.arcadia:where(.dos) .palette .site-hint { flex: none; height: 20px; margin: 0 0 0 9px; padding: 0; border: 0; background: none; color: #aaaaaa; font: inherit; white-space: nowrap; }
+:where(.dos) .palette .site-hint > kbd { padding: 0 9px; background: #00aaaa; color: #000000; font: inherit; }
+.arcadia:where(.dos) .palette .site-hint:hover { color: #ffffff; }
 
 /* The list, as DIR has it: 27 columns of name, ten of kind, the rest its site and what Enter does. */
-.palette > .heads, .palette .result { display: grid; grid-template-columns: 26px minmax(0, 27fr) 90px minmax(0, 37fr); padding: 0 9px 0 10px; height: 20px; white-space: nowrap; }
-.palette > .heads { flex: none; }
-.palette .h-name { grid-column: 2; }
-.palette > .results { flex: 0 1 auto; min-height: calc(min(8, var(--m-results-floor, 0)) * 20px); overflow: hidden auto; overscroll-behavior: none; overflow-anchor: none; scrollbar-width: none; }
-.palette .result { position: relative; box-sizing: border-box; color: #ffffff; text-decoration: none; cursor: default; }
-.palette .result > * { min-width: 0; height: 20px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.palette .result > .pic { width: 16px; height: 16px; margin-top: 2px; }
-.palette .result > .pic:is(.sign, .emoji) { width: 20px; height: 20px; margin: 0; overflow: visible; color: #ffff55; }
-.palette .result > .title { margin-right: 9px; }
-.palette .result > .kind { color: #aaaaaa; }
-.kind > i { display: none; }
-[data-kind="tab"] .k-tab, [data-kind="pin"] .k-pin, [data-kind="app"] .k-app, [data-kind="archive"] .k-archive, [data-kind="history"] .k-history, [data-kind="url"] .k-site, .result:is(.look, [data-kind="search"], [data-kind="suggestion"]) .k-look, [data-kind="go"]:not(.look) .k-site { display: inline; }
-.palette .rest { display: flex; }
-.palette .rest > .detail { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #aaaaaa; }
-.palette .rest > .badge { flex: none; margin-left: 18px; color: #aaaaaa; }
-.palette .result:is([data-kind="history"], [data-kind="app"], .look) .badge { display: none; }
-.arcadia .palette .row-x { width: 27px; margin: 0 0 0 9px; padding: 0; border: 0; background: none; color: #aaaaaa; font: inherit; visibility: hidden; }
-.palette .result:is(:hover, [aria-selected="true"]) .row-x { visibility: visible; }
-.palette .result:hover { background: #00aaaa; color: #000000; }
-.palette .result[aria-selected="true"] { background: var(--accent); color: var(--on-bar); }
-.arcadia .palette .result:is(:hover, [aria-selected="true"]) :not(.letter) { color: inherit; }
-.arcadia .palette .result .row-x:is(:hover, :focus-visible) { outline: 0; background: #000000; color: #ffffff; }
+:where(.dos) .palette > .heads, :where(.dos) .palette .result { display: grid; grid-template-columns: 26px minmax(0, 27fr) 90px minmax(0, 37fr); padding: 0 9px 0 10px; height: 20px; white-space: nowrap; }
+:where(.dos) .palette > .heads { flex: none; }
+:where(.dos) .palette .h-name { grid-column: 2; }
+:where(.dos) .palette > .results { flex: 0 1 auto; min-height: calc(min(8, var(--m-results-floor, 0)) * 20px); overflow: hidden auto; overscroll-behavior: none; overflow-anchor: none; scrollbar-width: none; }
+:where(.dos) .palette .result { position: relative; box-sizing: border-box; color: #ffffff; text-decoration: none; cursor: default; }
+:where(.dos) .palette .result > * { min-width: 0; height: 20px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:where(.dos) .palette .result > .pic { width: 16px; height: 16px; margin-top: 2px; }
+:where(.dos) .palette .result > .pic:is(.sign, .emoji) { width: 20px; height: 20px; margin: 0; overflow: visible; color: #ffff55; }
+:where(.dos) .palette .result > .title { margin-right: 9px; }
+:where(.dos) .palette .result > .kind { color: #aaaaaa; }
+:where(.dos) .kind > i { display: none; }
+:where(.dos) [data-kind="tab"] .k-tab, :where(.dos) [data-kind="pin"] .k-pin, :where(.dos) [data-kind="app"] .k-app, :where(.dos) [data-kind="archive"] .k-archive, :where(.dos) [data-kind="history"] .k-history, :where(.dos) [data-kind="url"] .k-site, :where(.dos) .result:is(.look, [data-kind="search"], [data-kind="suggestion"]) .k-look, :where(.dos) [data-kind="go"]:not(.look) .k-site { display: inline; }
+:where(.dos) .palette .rest { display: flex; }
+:where(.dos) .palette .rest > .detail { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #aaaaaa; }
+:where(.dos) .palette .rest > .badge { flex: none; margin-left: 18px; color: #aaaaaa; }
+:where(.dos) .palette .result:is([data-kind="history"], [data-kind="app"], .look) .badge { display: none; }
+.arcadia:where(.dos) .palette .row-x { width: 27px; margin: 0 0 0 9px; padding: 0; border: 0; background: none; color: #aaaaaa; font: inherit; visibility: hidden; }
+:where(.dos) .palette .result:is(:hover, [aria-selected="true"]) .row-x { visibility: visible; }
+:where(.dos) .palette .result:hover { background: #00aaaa; color: #000000; }
+:where(.dos) .palette .result[aria-selected="true"] { background: var(--accent); color: var(--on-bar); }
+.arcadia:where(.dos) .palette .result:is(:hover, [aria-selected="true"]) :not(.letter) { color: inherit; }
+.arcadia:where(.dos) .palette .result .row-x:is(:hover, :focus-visible) { outline: 0; background: #000000; color: #ffffff; }
 /* A heading of a run from one place, and nothing found. */
-.palette .result-section { height: 20px; padding: 0 9px 0 36px; color: #ffff55; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.palette .result.empty { padding-left: 36px; display: block; background: none; color: #aaaaaa; }
+:where(.dos) .palette .result-section { height: 20px; padding: 0 9px 0 36px; color: #ffff55; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:where(.dos) .palette .result.empty { padding-left: 36px; display: block; background: none; color: #aaaaaa; }
 
 /* Commands: the sign, the words, its key at the end. No heads over them. */
-.palette:has(.results > .result.command:first-child) > .heads { visibility: hidden; height: 0; }
-.palette .result.command { grid-template-columns: 26px minmax(0, 1fr) auto; }
-.palette .cmd-icon { position: relative; }
-.palette .cmd-icon img { width: 16px; height: 16px; image-rendering: pixelated; }
-.palette .cmd-icon img.on-bar { display: none; }
-.palette .result:is(:hover, [aria-selected="true"]) .cmd-icon img { display: none; }
-.palette .result:is(:hover, [aria-selected="true"]) .cmd-icon img.on-bar { display: inline; }
-.palette .cmd-title { display: flex; gap: 9px; }
-.palette .cmd-words { flex: none; }
-.palette .cmd-chip { flex: 0 1 auto; min-width: 0; display: flex; overflow: hidden; color: #55ffff; }
-.palette .result:is(:hover, [aria-selected="true"]) .cmd-chip { color: inherit; }
-.palette .cmd-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.palette .cmd-chip-icon { flex: none; width: 20px; margin-right: 7px; overflow: hidden; }
-.palette .cmd-chip-folder { flex: none; width: 18px; }
-.palette .cmd-chip-dot { flex: none; width: 9px; height: 10px; margin: 5px 9px 0 0; background: var(--capsule, #aaaaaa); }
-.palette .keycaps { margin-left: 18px; color: #aaaaaa; }
-.palette .result.disabled { color: #555555; }
-.palette .result.disabled:is(:hover, [aria-selected="true"]) { color: #000000; background: #00aaaa; }
-.palette .result.disabled > .pic { -webkit-mask: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0 / 2px 2px; mask: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0 / 2px 2px; }
+:where(.dos) .palette:has(.results > .result.command:first-child) > .heads { visibility: hidden; height: 0; }
+:where(.dos) .palette .result.command { grid-template-columns: 26px minmax(0, 1fr) auto; }
+:where(.dos) .palette .cmd-icon { position: relative; }
+:where(.dos) .palette .cmd-icon img { width: 16px; height: 16px; image-rendering: pixelated; }
+:where(.dos) .palette .cmd-icon img.on-bar { display: none; }
+:where(.dos) .palette .result:is(:hover, [aria-selected="true"]) .cmd-icon img { display: none; }
+:where(.dos) .palette .result:is(:hover, [aria-selected="true"]) .cmd-icon img.on-bar { display: inline; }
+:where(.dos) .palette .cmd-title { display: flex; gap: 9px; }
+:where(.dos) .palette .cmd-words { flex: none; }
+:where(.dos) .palette .cmd-chip { flex: 0 1 auto; min-width: 0; display: flex; overflow: hidden; color: #55ffff; }
+:where(.dos) .palette .result:is(:hover, [aria-selected="true"]) .cmd-chip { color: inherit; }
+:where(.dos) .palette .cmd-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:where(.dos) .palette .cmd-chip-icon { flex: none; width: 20px; margin-right: 7px; overflow: hidden; }
+:where(.dos) .palette .cmd-chip-folder { flex: none; width: 18px; }
+:where(.dos) .palette .cmd-chip-dot { flex: none; width: 9px; height: 10px; margin: 5px 9px 0 0; background: var(--capsule, #aaaaaa); }
+:where(.dos) .palette .keycaps { margin-left: 18px; color: #aaaaaa; }
+:where(.dos) .palette .result.disabled { color: #555555; }
+:where(.dos) .palette .result.disabled:is(:hover, [aria-selected="true"]) { color: #000000; background: #00aaaa; }
+:where(.dos) .palette .result.disabled > .pic { -webkit-mask: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0 / 2px 2px; mask: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0 / 2px 2px; }
 
-.keys-line { flex: none; display: flex; gap: 27px; height: 20px; padding: 0 9px; color: #aaaaaa; white-space: nowrap; overflow: hidden; }
-.keys-line b { color: #ffffff; }
+:where(.dos) .keys-line { flex: none; display: flex; gap: 27px; height: 20px; padding: 0 9px; color: #aaaaaa; white-space: nowrap; overflow: hidden; }
+:where(.dos) .keys-line b { color: #ffffff; }
 /* Only the line to type in: nothing to choose from yet. */
-.palette:not(:has(.result)) > :is(.heads, .results, .hair:last-of-type) { display: none; }
+:where(.dos) .palette:not(:has(.result)) > :is(.heads, .results, .hair:last-of-type) { display: none; }
 /* While it has the keys, no title of the window's is bright. */
-.arcadia.asking :is(.lid-title, .edge-title, .panel .space-title) { background: none; color: var(--d-ink); }
-.arcadia[m-appearance] .palette { color-scheme: dark; }
+.arcadia:where(.dos).asking :is(.lid-title, .edge-title, .panel .space-title) { background: none; color: var(--d-ink); }
+.arcadia:where(.dos)[m-appearance] .palette { color-scheme: dark; }

@@ -1,21 +1,21 @@
 /* A page loading: the frame's last line, `[ ... ] Loading lantern.example`, a block of six cells running along it. */
-.loader { position: absolute; z-index: 1; left: 9px; bottom: -15px; max-width: calc(100% - 18px); height: 20px; display: flex; padding: 0 9px 0 0; background: var(--d-ground); color: var(--d-line); white-space: nowrap; visibility: hidden; pointer-events: none; }
+:where(.dos) .loader { position: absolute; z-index: 1; left: 9px; bottom: -15px; max-width: calc(100% - 18px); height: 20px; display: flex; padding: 0 9px 0 0; background: var(--d-ground); color: var(--d-line); white-space: nowrap; visibility: hidden; pointer-events: none; }
 .arcadia.dos.loading .loader { top: auto; visibility: visible; }
 .arcadia.dos .loader { top: auto; }
-.ld-track { position: relative; flex: none; width: 126px; height: 16px; margin: 2px 0; overflow: hidden; background: conic-gradient(from 90deg at 1px 1px, transparent 75%, var(--d-line) 0) 0 0 / 4px 2px, conic-gradient(from 90deg at 1px 1px, transparent 75%, var(--d-line) 0) 2px 1px / 4px 2px; }
-.loader-bar { position: absolute; left: 0; top: 0; width: 54px; height: 16px; background: var(--d-sign); }
-.arcadia.loading .loader-bar { animation: dos-load 1.6s steps(8) infinite alternate; }
+:where(.dos) .ld-track { position: relative; flex: none; width: 126px; height: 16px; margin: 2px 0; overflow: hidden; background: conic-gradient(from 90deg at 1px 1px, transparent 75%, var(--d-line) 0) 0 0 / 4px 2px, conic-gradient(from 90deg at 1px 1px, transparent 75%, var(--d-line) 0) 2px 1px / 4px 2px; }
+:where(.dos) .loader-bar { position: absolute; left: 0; top: 0; width: 54px; height: 16px; background: var(--d-sign); }
+.arcadia:where(.dos).loading .loader-bar { animation: dos-load 1.6s steps(8) infinite alternate; }
 @keyframes dos-load { to { transform: translateX(72px); } }
-.ld-word { padding-left: 9px; overflow: hidden; color: var(--d-ink); text-overflow: ellipsis; }
-.arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { left: 0; bottom: 0; }
+:where(.dos) .ld-word { padding-left: 9px; overflow: hidden; color: var(--d-ink); text-overflow: ellipsis; }
+.arcadia:where(.dos):not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { left: 0; bottom: 0; }
 
 /* The trackpad's gestures: three cells that come in with the fingers, a whole cell at a time, bright once letting go does it. */
-.gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; width: 27px; height: 20px; background: #000000; color: #ffffff; pointer-events: none; opacity: min(1, calc(var(--g) * 4)); will-change: transform, opacity; }
-.gesture.pull { top: calc(20px + var(--gesture-top, 0px)); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2 - 13px); transform: translateY(round(calc((var(--g) - 1) * 40px), 10px)); }
-.gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2 - 10px); }
-.gesture.swipe.back { left: calc(18px + var(--gesture-left, 0px)); transform: translateX(round(calc((var(--g) - 1) * 45px), 9px)); }
-.gesture.swipe.forward { right: calc(18px + var(--gesture-right, 0px)); transform: translateX(round(calc((1 - var(--g)) * 45px), 9px)); }
-.gesture.back > .g-fwd, .gesture.forward > .g-back { display: none; }
-.gesture.armed { background: #55ffff; color: #000000; }
-.gesture:is(.done, .leaving) { opacity: 0; transition: opacity 0s linear 120ms; }
-@media (prefers-reduced-motion: reduce) { .loader-bar { animation: none !important; } .gesture { transition: none; } }
+:where(.dos) .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; width: 27px; height: 20px; background: #000000; color: #ffffff; pointer-events: none; opacity: min(1, calc(var(--g) * 4)); will-change: transform, opacity; }
+:where(.dos) .gesture.pull { top: calc(20px + var(--gesture-top, 0px)); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2 - 13px); transform: translateY(round(calc((var(--g) - 1) * 40px), 10px)); }
+:where(.dos) .gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2 - 10px); }
+:where(.dos) .gesture.swipe.back { left: calc(18px + var(--gesture-left, 0px)); transform: translateX(round(calc((var(--g) - 1) * 45px), 9px)); }
+:where(.dos) .gesture.swipe.forward { right: calc(18px + var(--gesture-right, 0px)); transform: translateX(round(calc((1 - var(--g)) * 45px), 9px)); }
+:where(.dos) .gesture.back > .g-fwd, :where(.dos) .gesture.forward > .g-back { display: none; }
+:where(.dos) .gesture.armed { background: #55ffff; color: #000000; }
+:where(.dos) .gesture:is(.done, .leaving) { opacity: 0; transition: opacity 0s linear 120ms; }
+@media (prefers-reduced-motion: reduce) { :where(.dos) .loader-bar { animation: none !important; } :where(.dos) .gesture { transition: none; } }
