@@ -66,6 +66,7 @@ impl Core {
         self.showing(was, None, None, Pace::Usual);
         self.ports.window_set_hosting(was, false);
         self.show_elsewhere(item, was, None);
+        self.failing(w, item, None); // (that card says it: it didn't fail)
     }
 
     /// A card's words for `item` (elsewhere's, minimized's, failed's): the app's name, else the page's title, else its address

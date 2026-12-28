@@ -128,7 +128,7 @@ extension HostEngine {
             }
             let there = Set((sys.serverWindows(pid: pid) ?? []).map(\.number))
             guard let made = await requestBrowserWindow?(profile, its.item, role, o.ahead && o.picks == 0) else {
-                return givenUp() ? .failed(given.step, given.why) : .failed(.link, "\(name)'s extension wasn't asked for a window (no link)")
+                return givenUp() ? .failed(given.step, given.why) : noWindow(pid, .link, "\(name)'s extension wasn't asked for a window (no link)")
             }
             var number: Int?
             let t2 = sys.now() // (the ask can wait for a link that went down)
@@ -141,7 +141,7 @@ extension HostEngine {
                 emit(.releasedSafariWindow(profile, .main, made.id))
                 leaving.append(Leaving(profile: profile, copy: made.id, pid: pid, window: nil))
                 closeLeaving()
-                return quitting ? .failed(given.step, given.why) : .failed(.window, "no new \(name) window within \(Int(options.windowWait)) s")
+                return quitting ? .failed(given.step, given.why) : noWindow(pid, .window, "no new \(name) window within \(Int(options.windowWait)) s")
             }
             let foundIn = ms(t1)
             let window = await ax.window(pid: pid, number: number) ?? HostWindow(number: number, fullScreen: false)

@@ -54,6 +54,21 @@ fn opens(s: &Session, c: &Command) -> Value {
     }
 }
 
+/// Each part of a layout shown, as the engine answers one where nothing's in the way: `c` in its own window, `n` the app.
+fn lays_out(s: &Session, args: &Object) -> Value {
+    let extras = args["extras"].as_array().into_iter().flatten().map(|e| &e["target"]);
+    let id = |t: &Value| match t["kind"].as_str() {
+        Some("app") => "app:com.apple.Notes",
+        _ => {
+            s.core().edit(Field::SafariWindows, |st| st.item_windows.insert("c".into(), ("p-1".into(), 90)));
+            "chrome:p-1@c"
+        }
+    };
+    let row = |id: &str| json!([id, { "shown": id, "placed": true }, "shown"]);
+    let rows: Vec<Value> = std::iter::once(&args["main"]).chain(extras).map(|t| row(id(t))).collect();
+    json!({ "results": rows })
+}
+
 fn starts(
     s: &Session,
     world: &World,
@@ -379,7 +394,7 @@ fn a_split_with_a_page_of_another_browser_shown_last_waits_for_it_and_comes_with
             Command::Waker { op, .. } if op == "ensureLinked" => Some(json!({ "linked": false, "why": why })),
             Command::Engine { op, args } if op == "setLayout" => {
                 laid.borrow_mut().push(args["main"].clone());
-                Some(json!({ "results": [] }))
+                Some(lays_out(&s, args))
             }
             c => Some(opens(&s, c)),
         });
@@ -388,6 +403,7 @@ fn a_split_with_a_page_of_another_browser_shown_last_waits_for_it_and_comes_with
         assert_eq!(s.core().why_of_pane("c"), why, "for its box: {:?}", s.done());
         assert_eq!(kind.as_deref(), Some(if why.is_empty() { "chrome" } else { "app" }), "{why}: {:?}", s.done());
         assert_eq!(s.core().card_item(1), None, "{why}: no card over the panes that are there");
+        assert_eq!(s.core().shown_in(1).as_deref(), Some(if why.is_empty() { "c" } else { "n" }), "{why}");
     }
 }
 
@@ -426,19 +442,7 @@ fn a_split_left_without_its_page_gets_it_once_its_browser_quit() {
             world.profiles.borrow_mut().push("p-1".into());
             Some(json!({ "linked": true, "profile": "p-1" }))
         }
-        Command::Engine { op, args } if op == "setLayout" => {
-            let extras = args["extras"].as_array().into_iter().flatten().map(|e| &e["target"]);
-            let id = |t: &Value| match t["kind"].as_str() {
-                Some("app") => "app:com.apple.Notes",
-                _ => {
-                    s.core().edit(Field::SafariWindows, |st| st.item_windows.insert("c".into(), ("p-1".into(), 90)));
-                    "chrome:p-1@c"
-                }
-            };
-            let row = |id: &str| json!([id, { "shown": id, "placed": true }, "shown"]);
-            let rows: Vec<Value> = std::iter::once(&args["main"]).chain(extras).map(|t| row(id(t))).collect();
-            Some(json!({ "results": rows }))
-        }
+        Command::Engine { op, args } if op == "setLayout" => Some(lays_out(&s, args)),
         c => Some(opens(&s, c)),
     };
     starts(&s, &world, &mut answer);
