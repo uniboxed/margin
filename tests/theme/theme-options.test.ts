@@ -165,7 +165,9 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
           const values = o.kind === 'px' ? [o.min!, o.max!] : o.kind === 'accent' ? [] : o.choices!.map((c) => c.value).filter((v) => v !== null);
           if (o.id === 'thinner') await many(true);
           if (o.id === 'gap') ok(Math.abs(own.page.right - o.own!) <= 1, `gap: the page is ${own.page.right} from the window's edge, and theme-options.ts GAPS says ${o.own}`);
-          const before = o.id === 'thinner' ? (await give(page, id, {}), await drawn(page)) : own;
+          // (Mac OS 9's highlight is the color of what's chosen in a list: seen in the command bar's.)
+          if (o.id === 'highlight') await showing(page, 'palette');
+          const before = ['thinner', 'highlight'].includes(o.id) ? (await give(page, id, {}), await drawn(page)) : own;
           for (const value of values) {
             await give(page, id, { [o.id]: value });
             const it = await drawn(page), at = `${o.id} ${value}`;
@@ -192,6 +194,7 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
             if (o.id === 'tint') ok(it.all !== own.all, `${at}: the same ground`);
           }
           if (o.id === 'thinner') await many(false);
+          if (o.id === 'highlight') await showing(page, null);
         }
         // The accent: seen in the command bar or on a main button, if not on the window itself.
         const seen: Record<string, string[]> = {};
