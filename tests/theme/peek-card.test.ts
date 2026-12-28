@@ -462,24 +462,32 @@ for (const [name, engine] of ENGINES) {
           await ev(({ u, f }) => T.rtCard({ url: u, title: 'The Guide', loading: false, from: f }), { u: URL_, f: from });
           await ev(() => T.rtFrames(2));
 
-          // In its place: 10 pt from the page card's top and bottom, 81% as wide, the card's page all of it.
+          // In its place: 10 pt from the page card's top and bottom, 81% as wide, the card's page all of it. (Omarchy's is a
+          // floating window: its title bar of 30 stands over the page there too, with the three buttons in it.)
           const card = (await ev(() => T.rtRect('.preview-card')))!, r = (await ev(() => T.rtPeekPage()))!;
-          assert.equal(await ev(() => T.rtCount('.preview-bar')), 0, 'no bar');
-          assert.deepEqual([Math.round(card.top - area.top), Math.round(area.bottom - card.bottom)], [10, 10]);
-          assert.ok(Math.abs(card.width / area.width - 0.81) < 0.01, `${card.width} of ${area.width}`);
-          assert.deepEqual([r.x, r.y, r.width, r.height], [card.left, card.top, card.width, card.height]);
+          const bar = id === 'omarchy' ? 30 : 0;
+          assert.equal(await ev(() => T.rtCount('.preview-bar')), bar ? 1 : 0, 'no bar');
+          if (!bar) {
+            assert.deepEqual([Math.round(card.top - area.top), Math.round(area.bottom - card.bottom)], [10, 10]);
+            assert.ok(Math.abs(card.width / area.width - 0.81) < 0.01, `${card.width} of ${area.width}`);
+          }
+          assert.deepEqual([r.x, r.y, r.width, r.height], [card.left, card.top + bar, card.width, card.height - bar]);
           // (What the app may keep of its window's title bar above it: Margin's own there, the toolbar and the frame.)
-          assert.equal(r.above, toolbar ? Math.min(24, card.top) : 0);
+          assert.equal(r.above, bar || (toolbar ? Math.min(24, card.top) : 0));
           assert.equal(r.radius, await ev(() => parseFloat(T.rtComputed('.preview-card', 'border-top-left-radius')!)), 'its corners said');
           if (id === 'arcadia') assert.ok(r.radius >= 6, `its corners: ${r.radius}`); // (a look has its own, square ones too)
           assert.match(String(await clip()), /^path\(/, 'the page cut under it');
+          const its = (action: 'close' | 'expand') => page.locator(bar ? { close: '.preview-close', expand: '.preview-btn.primary' }[action] : '.preview-round').nth(bar || action === 'close' ? 0 : 1);
           // Its buttons beside it, each by its name.
-          const labels = await ev(() => [...document.querySelectorAll('.preview-round')].map((b) => b.getAttribute('aria-label')));
-          assert.ok(labels.length === 3 && labels[0] === 'Close' && /^Open in /.test(labels[1]!) && labels[2] === 'Open in Split View', JSON.stringify(labels));
-          const rounds = await ev(() => [0, 1, 2].map((i) => T.rtRect('.preview-round', i)!));
-          for (const b of rounds) assert.deepEqual([Math.round(b.width), Math.round(b.height), Math.round(b.left - card.right)], [34, 34, 13]);
-          assert.deepEqual([rounds[1].top - rounds[0].top, rounds[2].top - rounds[1].top], [43, 43]);
-          assert.ok(rounds[2].right < area.right, 'inside the page card');
+          if (bar) assert.ok(await page.locator('.preview-bar [aria-label="Open in Split View"]').isVisible(), 'and its split, in the bar');
+          else {
+            const labels = await ev(() => [...document.querySelectorAll('.preview-round')].map((b) => b.getAttribute('aria-label')));
+            assert.ok(labels.length === 3 && labels[0] === 'Close' && /^Open in /.test(labels[1]!) && labels[2] === 'Open in Split View', JSON.stringify(labels));
+            const rounds = await ev(() => [0, 1, 2].map((i) => T.rtRect('.preview-round', i)!));
+            for (const b of rounds) assert.deepEqual([Math.round(b.width), Math.round(b.height), Math.round(b.left - card.right)], [34, 34, 13]);
+            assert.deepEqual([rounds[1].top - rounds[0].top, rounds[2].top - rounds[1].top], [43, 43]);
+            assert.ok(rounds[2].right < area.right, 'inside the page card');
+          }
 
           // The address its page's, and what goes with it; its own again once it's closed.
           if (!toolbar) {
@@ -488,7 +496,7 @@ for (const [name, engine] of ENGINES) {
             assert.equal((await ev(() => T.rtPerformedFull())).at(-1)![0], 'peek.reload');
           }
           // Expand's right-click: the other spaces, its split and its address.
-          await page.locator('.preview-round').nth(1).click({ button: 'right' });
+          await its('expand').click({ button: 'right' });
           await page.waitForFunction(() => T.rtCount('m-menu [role^="menuitem"]') > 0, undefined, { timeout: scaled(2000) });
           const items = await ev(() => T.rtText('m-menu [role^="menuitem"]'));
           assert.ok(items.includes('Copy URL') && items.includes('Open in Split View') && items.some((t) => t.includes('Open in ') && t !== 'Open in Split View'), JSON.stringify(items));
@@ -496,7 +504,7 @@ for (const [name, engine] of ENGINES) {
           await page.waitForFunction(() => T.rtCount('m-menu [role^="menuitem"]') === 0, undefined, { timeout: scaled(2000) });
 
           // A press on the toolbar round it closes it, as one on the page round it does (the app's to hear, there).
-          if (toolbar) await page.mouse.click(area.left + 40, area.top + 14); else await page.locator('.preview-round').first().click();
+          if (toolbar) await page.mouse.click(area.left + 40, area.top + 14); else await its('close').click();
           assert.equal((await ev(() => T.rtPerformedFull())).at(-1)![0], 'peek.close');
           assert.equal(await clip(), 'none', 'nothing cut as it goes');
           await ev(() => T.rtCard(null, { gone: true }));
