@@ -571,7 +571,7 @@ on('notices', 'tooltip', 'What a button does', { library: full, settings: TOOLBA
   await s.page.locator('m-page-toolbar [data-tool=copy]').first().hover();
   await s.page.locator('m-tool-hint').waitFor();
 });
-on('notices', 'space-tip', 'A space’s name over its button', { library: { full: true, spaces: 15 } }, { around: ['.margin-sidebar > .bar', 'footer.bar', '.bar'], margin: 60 }, (s) => s.hover('space.switch', 's5'));
+on('notices', 'space-tip', 'A space’s name over its button', { library: { full: true, spaces: 15 } }, { around: ['.margin-sidebar > .bar', 'footer.bar', '.bar'], margin: 60 }, async (s) => { await s.still(); await s.page.locator('.chip[data-space-id="s5"]').hover(); await s.page.locator('.chip[data-space-id="s5"] > .chip-tip').waitFor(); });
 
 // ---- the page area with no page yet ----
 

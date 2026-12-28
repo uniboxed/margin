@@ -996,7 +996,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
    Its profile as a light chip between them (Margin.app's profiles' names; none elsewhere). */
 .margin-sidebar .chip-tip {
   position: absolute;
-  z-index: 3;
+  z-index: 6; /* (over the mini player and the update's card, which are drawn just above the bar) */
   left: 7px;
   bottom: calc(100% - 5px);
   display: flex;

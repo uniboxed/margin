@@ -116,3 +116,7 @@
 .arcadia.look-bar:is(.luna, .gray):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .bar {
   position: absolute; z-index: 2; left: var(--k-x); bottom: 0; width: 100vw; height: var(--k-foot); margin: 0; opacity: 1; visibility: visible;
 }
+/* (A space's name comes up over its own button here, not at the bar's left: the bar is as long as the window.) */
+.arcadia.look-bar:is(.luna, .gray):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .chip { position: relative; }
+.arcadia.look-bar:is(.luna, .gray):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .chip-tip { left: 0; bottom: calc(100% + 4px); width: max-content; max-width: 260px; }
+.arcadia.look-bar:is(.luna, .gray):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .chip:nth-of-type(n+6):nth-last-of-type(-n+4) .chip-tip { left: auto; right: 0; }
