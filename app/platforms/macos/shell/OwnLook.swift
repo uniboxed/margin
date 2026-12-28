@@ -25,12 +25,13 @@ struct OwnLook {
     let r, buttonR, rim, buttonRim: CGFloat
     let families: [String]
     let light, night: Shade
+    let json: String // as it was said, for a page that draws in it (picture in picture)
 
     init?(_ said: Any?) {
         guard let said = said as? JSONObject, let theme = said["theme"] as? String, theme.count <= 64,
-              let light = Shade(said["light"]), let night = Shade(said["dark"]) else { return nil }
+              let light = Shade(said["light"]), let night = Shade(said["dark"]), let json = jsonString(said), json.utf8.count < 8000 else { return nil }
         func size(_ name: String, _ most: CGFloat) -> CGFloat { ((said[name] as? NSNumber)?.doubleValue).map { min(most, max(0, CGFloat($0))) } ?? 0 }
-        (self.theme, self.light, self.night) = (theme, light, night)
+        (self.theme, self.light, self.night, self.json) = (theme, light, night, json)
         dark = ["light": false, "dark": true][said["mode"] as? String ?? ""]
         (r, buttonR, rim, buttonRim) = (size("r", 40), size("buttonR", 40), size("rim", 4), size("buttonRim", 4))
         families = Array((said["font"] as? [Any] ?? []).compactMap { $0 as? String }.filter { $0.count < 80 }.prefix(8))
