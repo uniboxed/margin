@@ -39,9 +39,12 @@
   .arcadia.aqua[m-page-state="loading"] .opening-bar i { animation: aqua-barber 900ms linear infinite; }
   .aqua .opening-mark:not(.with-icon)::before, .arcadia.aqua > m-startup::after, .arcadia.aqua m-pane-loader > m-pane-spinner { animation: aqua-spin 1s steps(12) infinite; }
 }
-/* A page that takes long: said on a help tag. */
-.arcadia.aqua m-page-slow > [m-slow-label] { padding: 4px 9px 5px; border-radius: 0; background: var(--tag); color: var(--tag-words); box-shadow: 0 0 0 1px rgb(0 0 0 / 24%), 0 3px 6px rgb(0 0 0 / 34%); font: 400 12px/16px var(--k-font); }
-/* Show it here: the one button there is, so blue. */
-.arcadia.aqua m-page-restore > [m-restore-action] { height: 24px; min-width: 76px; padding: 0 16px; border-radius: 12px; background: var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); font: 400 12.5px/22px var(--k-font); }
-.arcadia.aqua m-page-restore > [m-restore-action]:active { filter: brightness(.86); }
-.arcadia.aqua m-page-restore > [m-restore-action]:focus-visible { box-shadow: var(--glow); }
+/* What Margin stands in the page's place: a help tag where a page takes long, the one button there is blue. */
+@layer margin-page-cards {
+  :host > [m-slow-label] { padding: 4px 9px 5px; border-radius: 0; background: var(--tag); color: var(--tag-words); box-shadow: 0 0 0 1px rgb(0 0 0 / 24%), 0 3px 6px rgb(0 0 0 / 34%); font: 400 12px/16px var(--k-font); }
+  :host > [m-restore-detail] { opacity: 1; color: var(--k-fg); font: 400 13px/18px var(--k-font); }
+  :host > [m-restore-action], m-pane-retry { height: 24px; min-width: 76px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); font: 400 12.5px/22px var(--k-font); }
+  :host > [m-restore-action]:hover, m-pane-retry:is(:hover, [m-hover]) { background: var(--blue-gel); }
+  :host > [m-restore-action]:active, m-pane-retry:active { filter: brightness(.82); }
+  :host > [m-restore-action]:focus-visible { outline: 0; box-shadow: var(--glow); }
+}

@@ -21,6 +21,9 @@
               </li>
             </m-for>
           </ul>
+          <m-if test="settingsTab.canSearch">
+            <label class="settings-search"><!-- icon: search --><svg class="line-icon"></svg><input type="text" m-input="settings-search" m-attr:placeholder="{{settingsTab.searchLabel}}" m-attr:aria-label="{{settingsTab.searchLabel}}" autocomplete="off" spellcheck="false"></label>
+          </m-if>
         </nav>
         <div class="prefs-grid">
           <section class="prefs-row"><h2 class="prefs-name">Personal</h2><div class="prefs-panes"><m-for each="settingsTab.categories" as="c">

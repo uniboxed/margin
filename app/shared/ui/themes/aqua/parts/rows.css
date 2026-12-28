@@ -65,6 +65,8 @@
 .aqua .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .aqua .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 27px; }
 .aqua .margin-sidebar .row-sound { order: 1; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0 -4px 0 auto; padding: 0; border-radius: 0; background: none; color: inherit; }
+.aqua .margin-sidebar .row-sound:not(.muted) .k-off, .aqua .margin-sidebar .row-sound.muted .k-i:not(.k-off) { display: none; }
+.aqua .margin-sidebar .row-sound.muted { opacity: .72; }
 .aqua .margin-sidebar .row-sound:is(:hover, :focus-visible) { outline: 0; border-radius: 4px; background: rgb(127 127 127 / 28%); }
 .arcadia.aqua .margin-sidebar .row-sound svg.k-i { width: 15px; height: 15px; pointer-events: none; }
 /* A name typed where it stands: as it was, only its letters marked; nothing round it, nothing moved. */
@@ -128,6 +130,9 @@
 .arcadia.aqua .margin-sidebar .m-drop-before::before, .arcadia.aqua .margin-sidebar :is(.m-drop-after, .pins.m-drop-end)::after { content: ""; position: absolute; z-index: 1; left: 18px; right: 0; width: auto; height: 8px; border-radius: 0; background: radial-gradient(circle at 4px 4px, transparent 1.6px, var(--sel) 2px 3.7px, transparent 4px) 0 0 / 8px 8px no-repeat, linear-gradient(var(--sel), var(--sel)) 8px 3px / 100% 2px no-repeat; pointer-events: none; }
 .arcadia.aqua .margin-sidebar .m-drop-before::before { top: -4px; }
 .arcadia.aqua .margin-sidebar :is(.m-drop-after, .pins.m-drop-end)::after { top: auto; bottom: -4px; }
+/* (Between two pictures side by side the line stands.) */
+.arcadia.aqua .margin-sidebar .m-drop-beside.m-drop-before::before, .arcadia.aqua .margin-sidebar .m-drop-beside.m-drop-after::after { inset: 0 auto 4px -4px; margin: 0; width: 8px; height: auto; border-radius: 0; background: radial-gradient(circle at 4px 4px, transparent 1.6px, var(--sel) 2px, var(--sel) 3.6px, transparent 4px) no-repeat 0 0 / 8px 8px, linear-gradient(var(--sel), var(--sel)) no-repeat 3px 7.5px / 2px 100%; box-shadow: none; }
+.arcadia.aqua .margin-sidebar .m-drop-beside.m-drop-after::after { left: auto; right: -4px; }
 .aqua .margin-sidebar .folder.m-drop-into { background: var(--selected); color: #ffffff; }
 .aqua .margin-sidebar .tabs.m-drop-into { box-shadow: inset 0 0 0 2px var(--sel); }
 .aqua .margin-sidebar .drop-hint { display: none; }

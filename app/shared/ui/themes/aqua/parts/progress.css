@@ -7,10 +7,11 @@
 /* The page pulled or swept with two fingers: a drop of gel in from the edge, blue once letting go would do it. */
 .aqua .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 95%), rgb(255 255 255 / 20%) 88%, transparent), var(--gel); box-shadow: inset 0 0 0 1px var(--gel-edge), 0 4px 12px rgb(0 0 0 / 38%); color: var(--gel-words); pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; }
 .arcadia.aqua .gesture svg.k-i { width: 19px; height: 19px; }
-.aqua .gesture.pull { top: 14px; left: 50%; transform: translate(-50%, calc((var(--g) - 1) * 40px)); }
+.aqua .gesture.pull { top: calc(14px + var(--gesture-top, 0px)); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2); transform: translate(-50%, calc((var(--g) - 1) * 40px)); }
 .aqua .gesture.pull .line-icon { transform: rotate(calc(var(--g) * 300deg)); }
-.aqua .gesture.swipe.back { left: 14px; top: 50%; transform: translate(calc((var(--g) - 1) * 36px), -50%); }
-.aqua .gesture.swipe.forward { right: 14px; top: 50%; transform: translate(calc((1 - var(--g)) * 36px), -50%); }
+.aqua .gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2); }
+.aqua .gesture.swipe.back { left: calc(14px + var(--gesture-left, 0px)); transform: translate(calc((var(--g) - 1) * 36px), -50%); }
+.aqua .gesture.swipe.forward { right: calc(14px + var(--gesture-right, 0px)); transform: translate(calc((1 - var(--g)) * 36px), -50%); }
 .aqua .gesture.swipe.forward .line-icon { scale: -1 1; }
 .aqua .gesture.armed { background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 80%), rgb(255 255 255 / 18%) 88%, transparent), var(--blue-gel); box-shadow: inset 0 0 0 1px var(--blue-edge), 0 4px 12px rgb(0 0 0 / 38%); color: var(--blue-words); }
 .aqua .gesture.done { opacity: 0; transition: opacity 200ms ease 160ms, translate 300ms ease; }

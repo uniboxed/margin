@@ -1,0 +1,34 @@
+/* An easel: a window with a toolbar, its notes the yellow ones of the day, its tools on a small striped panel. */
+@layer margin-easels {
+  .ui-bar { height: auto; min-height: 42px; padding: 0 12px; background: linear-gradient(light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 13%)), transparent 15px) no-repeat, var(--stripes), var(--body); }
+  .ui-title { flex: 0 1 auto; margin-right: auto; font-weight: 700; }
+  header > svg { width: 24px; height: 24px; color: light-dark(#2f6fc4, #8fc0ff); }
+  header:has(> strong) > .ui-field { flex: 0 1 220px; border-radius: 12px; padding: 0 11px; box-shadow: var(--round-field); }
+  header:has(> strong) > .ui-field:focus { box-shadow: var(--round-field), var(--glow); }
+  output { color: var(--k-muted); }
+  .ui-button svg { width: 14px; height: 14px; }
+  .ui-select { border: 0; border-radius: 6px; background: var(--popup); }
+  .more summary { height: 24px; border-radius: 4px; }
+  .more > div { border: 0; border-radius: 6px; background: var(--stripes), light-dark(#fbfbfc, #36373c); box-shadow: var(--k-shadow); }
+  .ui-list { box-shadow: none; }
+  .ui-foot { border: 0; border-radius: 0; padding: 4px 6px; background: var(--stripes), var(--body); box-shadow: var(--k-shadow); }
+  .ui-foot .ui-tool { min-height: 28px; font: 400 12px/16px var(--k-font); }
+  .ui-foot .ui-tool[aria-pressed="true"] { background: light-dark(rgb(0 0 0 / 13%), rgb(0 0 0 / 36%)); box-shadow: inset 0 1px 3px rgb(0 0 0 / 36%), 0 1px var(--rim); color: inherit; }
+  .swatch { background: var(--shine), radial-gradient(70% 46% at 50% 100%, rgb(255 255 255 / 60%), transparent), var(--m-c, transparent); }
+  article, figure { border: 0; border-radius: 0; box-shadow: 0 0 0 1px rgb(0 0 0 / 30%), 0 5px 10px rgb(0 0 0 / 28%); }
+  article { padding: 0 0 6px; }
+  article .row { height: 24px; margin-bottom: 4px; padding: 0 0 0 8px; background: rgb(0 0 0 / 9%); font-weight: 400; }
+  article textarea { padding: 4px 10px; font: 400 14px/19px var(--k-font); }
+  article.link { border: 0; background: var(--list); }
+  article.link .row { background: var(--blue-gel); color: var(--blue-words); }
+  article.link > button { min-height: 24px; margin: 0 9px 4px; padding: 0 12px; border-radius: 12px; background: var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); font: 400 12px/22px var(--k-font); }
+  /* Their gallery: a folder's window, each a picture with its name under it, on the blue once it's chosen. */
+  .grid { background: var(--list); padding: 18px; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); box-shadow: inset 0 1px var(--edge); }
+  .grid button { align-items: center; justify-content: flex-start; min-height: 112px; padding: 14px 8px 8px; gap: 3px; border: 0; border-radius: 4px; background: none; box-shadow: none; text-align: center; }
+  .grid button:focus-visible { outline: 0; box-shadow: none; }
+  .grid svg { width: 48px; height: 48px; margin-bottom: 5px; color: light-dark(#2f6fc4, #8fc0ff); }
+  .grid strong { padding: 0 8px 1px; border-radius: 8px; font: 400 12.5px/16px var(--k-font); }
+  .grid button:is(:hover, :focus-visible) strong { background: var(--sel); color: #ffffff; }
+  .grid button:active svg { filter: brightness(.66); }
+  .empty strong { font: 700 15px/20px var(--k-font); letter-spacing: 0; }
+}

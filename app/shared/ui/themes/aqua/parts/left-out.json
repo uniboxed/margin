@@ -1,80 +1,72 @@
 {
- "top": {
-  "prefers-reduced-motion": "its tools go down at once and come up at once, so nothing moves to be made still",
-  "[m-library-swipe]": "the title bar and its tools stay as the drawer's contents change; beside Margin's toolbar the Library brings its own"
- },
- "address": {
-  "prefers-reduced-motion": "nothing in it moves"
- },
- "favorites": {
-  "[data-sidebar]": "the same pictures docked, hidden or out over the page",
-  "[m-page-toolbar]": "the same pictures with Margin's toolbar over the page"
- },
- "create-space": {
-  ":hover": "every push button's and gel button's states are in look.css, one for all of them; one had no hover in Mac OS X"
- },
- "title": {
-  "[data-sidebar]": "the same list header docked, hidden or out over the page",
-  "[m-page-toolbar]": "the same list header with Margin's toolbar over the page"
- },
- "rows": {
-  ".m-swiping": "the scroll bar is part of the list's own frame and goes with it",
-  ".m-settling": "the scroll bar is part of the list's own frame and goes with it",
-  ".m-pressed": "a row is blue the moment it's pressed, which is all Mac OS X did",
-  "[m-changed]": "a pin put back is in its place at once"
- },
- "player": {
-  "prefers-reduced-motion": "nothing in it moves"
- },
- "update": {
-  ":hover": "every push button's and gel button's states are in look.css, one for all of them; one had no hover in Mac OS X",
-  "prefers-reduced-motion": "nothing in it moves"
- },
- "bottom": {
-  "[m-list-more]": "the list has an edge of its own all around, whether it goes on or not",
-  "prefers-color-scheme": "light and dark are one rule (light-dark) for each color"
- },
- "library": {
-  "[m-background]": "the drawer covers a picture as it covers a color",
-  "[m-page-slides]": "the drawer opens to the side of the page's window, so the page moves by Margin's own rule",
-  "[m-grounded]": "a space's card is a small desktop in its color with a window on it, and the words are the window's"
- },
- "palette": {
-  ".dark-ink": "what's chosen is the system's blue, darkened until white words read on it",
-  ".folder": "a folder's name has its picture before it, in the folders' blue"
- },
- "folder-card": {
-  "[m-left]": "it opens at once, so it has no side to grow from"
- },
- "space-editor": {
-  ":hover": "every push button's and gel button's states are in look.css, one for all of them; one had no hover in Mac OS X"
- },
- "notice": {
-  ":hover": "every push button's and gel button's states are in look.css, one for all of them; one had no hover in Mac OS X"
- },
- "prompt": {
-  ":hover": "every push button's and gel button's states are in look.css, one for all of them; one had no hover in Mac OS X"
- },
- "launcher": {
-  ".open": "the triangle turns by the button's own aria-expanded"
- },
- "settings": {
-  ":hover": "a pane's picture goes dark as it's pressed, as the Dock's; Mac OS X's toolbars did nothing before that"
- },
- "settings-form": {
-  ":hover": "every push button's and gel button's states are in look.css, one for all of them; one had no hover in Mac OS X"
- },
- "quick-bar": {
-  ".iconless": "a space without a picture is its drop of gel, the same as with one"
- },
- "page-toolbar": {
-  "prefers-reduced-motion": "nothing in it moves",
-  "[m-background]": "it has the title bar's pinstripes over a picture too"
- },
- "site-panel": {
-  "prefers-reduced-motion": "nothing in it moves"
- },
- "split": {
-  "prefers-reduced-motion": "nothing in it moves by itself"
- }
+  "top": {
+    "prefers-reduced-motion": "its tools go down at once and come up at once, so nothing moves to be made still",
+    "[m-library-swipe]": "the title bar and its tools stay as the drawer's contents change; beside Margin's toolbar the Library brings its own"
+  },
+  "address": {
+    "prefers-reduced-motion": "nothing in it moves"
+  },
+  "favorites": {
+    "[data-sidebar]": "the same pictures docked, hidden or out over the page",
+    "[m-page-toolbar]": "the same pictures with Margin's toolbar over the page"
+  },
+  "title": {
+    "[data-sidebar]": "the same list header docked, hidden or out over the page",
+    "[m-page-toolbar]": "the same list header with Margin's toolbar over the page"
+  },
+  "rows": {
+    ".m-swiping": "the scroll bar is part of the list's own frame and goes with it",
+    ".m-settling": "the scroll bar is part of the list's own frame and goes with it",
+    ".m-pressed": "a row is blue the moment it's pressed, which is all Mac OS X did",
+    "[m-changed]": "a pin put back is in its place at once"
+  },
+  "player": {
+    "prefers-reduced-motion": "nothing in it moves"
+  },
+  "update": {
+    ":hover": "every push button's and gel button's states are in look.css, one for all of them; one had no hover in Mac OS X",
+    "prefers-reduced-motion": "nothing in it moves"
+  },
+  "bottom": {
+    "[m-list-more]": "the list has an edge of its own all around, whether it goes on or not",
+    "prefers-color-scheme": "light and dark are one rule (light-dark) for each color"
+  },
+  "library": {
+    "[m-background]": "the drawer covers a picture as it covers a color",
+    "[m-page-slides]": "the drawer opens to the side of the page's window, so the page moves by Margin's own rule",
+    "[m-grounded]": "a space's card is a small desktop in its color with a window on it, and the words are the window's"
+  },
+  "palette": {
+    ".dark-ink": "what's chosen is the system's blue, darkened until white words read on it",
+    ".folder": "a folder's name has its picture before it, in the folders' blue"
+  },
+  "folder-card": {
+    "[m-left]": "it opens at once, so it has no side to grow from"
+  },
+  "prompt": {
+    ":hover": "every push button's and gel button's states are in look.css, one for all of them; one had no hover in Mac OS X"
+  },
+  "launcher": {
+    ".open": "the triangle turns by the button's own aria-expanded"
+  },
+  "settings": {
+    ":hover": "a pane's picture goes dark as it's pressed, as the Dock's; Mac OS X's toolbars did nothing before that"
+  },
+  "settings-form": {
+    ":hover": "every push button's and gel button's states are in look.css, one for all of them; one had no hover in Mac OS X"
+  },
+  "quick-bar": {
+    ".iconless": "a space without a picture is its drop of gel, the same as with one"
+  },
+  "page-toolbar": {
+    "prefers-reduced-motion": "nothing in it moves",
+    "[m-background]": "it has the title bar's pinstripes over a picture too"
+  },
+  "site-panel": {
+    "prefers-reduced-motion": "nothing in it moves",
+    "[m-pointed]": "it is a small window with a title bar of its own, which had no point"
+  },
+  "split": {
+    "prefers-reduced-motion": "nothing in it moves by itself"
+  }
 }

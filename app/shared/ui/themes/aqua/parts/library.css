@@ -20,9 +20,9 @@
 .aqua .lib-bottom { position: absolute; left: 17px; bottom: calc(var(--lib-end) + 10px); width: 91px; }
 .aqua .lib-back { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 24px; padding: 0 10px; border-radius: 12px; background: var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); font: 400 12.5px/22px var(--k-font); }
 .arcadia.aqua .lib-back svg.k-i { width: 11px; height: 11px; opacity: 1; }
-.aqua .lib-back:active { background: var(--gel-down); }
+.aqua :is(.lib-back, .lib-further):active { background: var(--gel-down); }
 /* The one shown. */
-.aqua .lib-main { position: absolute; top: calc(max(var(--drawer-top), var(--lib-under)) + 10px); bottom: calc(var(--lib-end) + 10px); left: 114px; right: 9px; display: flex; flex-direction: column; min-width: 0; }
+.aqua .lib-main { position: absolute; top: calc(max(var(--drawer-top), var(--lib-under)) + 10px); bottom: calc(var(--lib-end) + 10px); left: 114px; right: 9px; display: flex; flex-direction: column; min-width: 0; outline: 0; }
 .aqua .lib-top { flex: none; display: flex; align-items: center; gap: 8px; height: 24px; margin-bottom: 10px; }
 .aqua .lib-search { position: relative; flex: 1; min-width: 0; height: 24px; }
 .arcadia.aqua .lib-search svg.k-i { position: absolute; left: 9px; top: 6px; width: 12px; height: 12px; color: var(--k-muted); pointer-events: none; }
@@ -39,23 +39,27 @@
 .aqua .lib-range:last-child { border-radius: 0 6px 6px 0; }
 .aqua .lib-range.active { position: relative; background: var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); }
 .aqua :is(.lib-filter, .lib-range):active { filter: brightness(.84); }
-.aqua :is(.lib-back, .lib-filter, .lib-range, .lc-edit):focus-visible { position: relative; z-index: 1; outline: 0; box-shadow: var(--glow); }
+.aqua :is(.lib-back, .lib-further, .lib-filter, .lib-range, .lc-edit, .lc-clear, .lc-more):focus-visible { position: relative; z-index: 1; outline: 0; box-shadow: var(--glow); }
 .aqua .lib-list { flex: 1; min-height: 0; padding: 1px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; background: var(--list); box-shadow: inset 0 0 0 1px var(--edge); }
 .aqua .lib-day { height: 22px; margin: 0; padding: 0 9px; background: var(--head); box-shadow: inset 0 -1px var(--groove); font: 400 11px/22px var(--k-font); }
-.aqua .lib-row { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 5px 0 10px; border-radius: 0; box-shadow: inset 0 -1px var(--band); }
-.aqua :is(.lib-row, .lc-row) > :is(.fav, .avatar) { flex: none; width: 16px; height: 16px; border-radius: 3px; object-fit: contain; }
+.aqua .lib-row { display: flex; align-items: center; height: 40px; padding: 0 6px 0 0; border-radius: 0; box-shadow: inset 0 -1px var(--band); }
+.aqua .lib-link { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 10px; color: inherit; outline: 0; }
+.aqua :is(.lib-link, .lc-row) > :is(.fav, .avatar) { flex: none; width: 16px; height: 16px; border-radius: 3px; object-fit: contain; }
 .aqua .library .avatar.letter { display: grid; place-items: center; background: linear-gradient(rgb(255 255 255 / 45%), transparent 50%), var(--letter, var(--sel)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 26%); color: #ffffff; font: 700 10px/16px var(--k-font); }
 .aqua .lib-text { flex: 1; min-width: 0; }
 .aqua :is(.lib-title, .lib-sub) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .aqua .lib-sub { color: var(--k-muted); font-size: 11px; line-height: 14px; }
 .aqua .lib-row:hover { background: var(--k-hover); }
-.aqua .lib-row:is(:active, :focus-visible) { outline: 0; background: var(--selected); color: #ffffff; }
-.aqua .lib-row:is(:active, :focus-visible) .lib-sub { color: inherit; }
-.aqua .lib-tools { flex: none; display: none; }
-.aqua .lib-row:is(:hover, :focus-visible) .lib-tools { display: flex; gap: 2px; }
+.aqua .lib-row:is(:active, :focus-within) { background: var(--selected); color: #ffffff; }
+.aqua .lib-row:is(:active, :focus-within) .lib-sub { color: inherit; }
+.aqua .lib-tools { flex: none; display: none; gap: 4px; }
+.aqua .lib-row:is(:hover, :focus-within) .lib-tools { display: flex; }
 .aqua .lib-tool { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 85%), rgb(255 255 255 / 15%) 88%, transparent), var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); }
-.aqua .lib-tool.inert { display: none; }
+.aqua .lib-tool:active { filter: brightness(.72); }
+.aqua .lib-tool:focus-visible { outline: 0; box-shadow: var(--blue-shade), 0 0 0 2px #ffffff; }
 .arcadia.aqua .lib-tool svg.k-i { width: 12px; height: 12px; }
+.aqua .lib-note { margin: 0; padding: 10px 14px; color: var(--k-muted); font-size: 11.5px; text-align: center; }
+.aqua .lib-further { height: 24px; margin-top: 12px; padding: 0 14px; border-radius: 12px; background: var(--gel); box-shadow: var(--gel-shade); color: var(--gel-words); font: 400 12.5px/22px var(--k-font); }
 /* Nothing in it: its picture, large, on the empty list. */
 .aqua .lib-empty { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 20px; overflow: hidden; background: var(--list); box-shadow: inset 0 0 0 1px var(--edge); text-align: center; }
 .arcadia.aqua .lib-empty svg.li { width: 72px; height: 72px; margin-bottom: 8px; }
@@ -73,9 +77,12 @@
 .arcadia.aqua[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
 .aqua .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 12px; overflow: auto hidden; overscroll-behavior: contain; background: light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 26%)); box-shadow: inset 0 0 0 1px var(--edge), inset 0 2px 4px rgb(0 0 0 / 22%); }
 /* (Its desktop is its own ground, which Margin draws in it.) */
-.aqua .lib-card { position: relative; flex: none; display: flex; flex-direction: column; width: 236px; height: 100%; padding: 12px 11px 16px; overflow: hidden; border-radius: 0; background: var(--card-ground, color-mix(in oklch, var(--card-color) 72%, light-dark(#ffffff, #0b0d12))); box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 46%), rgb(0 0 0 / 80%)), 0 2px 5px rgb(0 0 0 / 26%); color: var(--k-fg); }
+.aqua .lib-card { position: relative; flex: none; display: flex; flex-direction: column; width: 236px; height: 100%; padding: 12px 11px 16px; overflow: hidden; border-radius: 0; background: var(--card-ground, color-mix(in oklch, var(--card-color) 72%, light-dark(#ffffff, #0b0d12))); box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 46%), rgb(0 0 0 / 80%)), 0 2px 5px rgb(0 0 0 / 26%); color: var(--k-fg); --space-color: var(--card-color); }
 .aqua .lc-head { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: 5px; height: 28px; padding: 0 2px 0 9px; border-radius: 8px 8px 0 0; background: linear-gradient(light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 13%)), transparent 15px) no-repeat, linear-gradient(var(--groove), var(--groove)) 0 100% / 100% 1px no-repeat, var(--stripes), var(--body); box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 34%), rgb(0 0 0 / 80%)); }
 .aqua .lib-card.active .lc-head { background: var(--blue-gel); box-shadow: 0 0 0 1px var(--blue-edge); color: var(--blue-words); }
+.aqua .lc-open { flex: 1; min-width: 0; height: 28px; display: flex; align-items: center; gap: 5px; color: inherit; }
+.aqua .lc-open:active { opacity: .7; }
+.aqua .lc-open:focus-visible { outline: 0; border-radius: 4px; box-shadow: var(--glow); }
 .aqua .lc-emoji { flex: none; width: 18px; font-size: 13px; text-align: center; }
 .aqua .lib-card.iconless .lc-emoji { display: none; }
 .aqua .lc-name { flex: 1; min-width: 0; overflow: hidden; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
@@ -90,7 +97,22 @@
 .aqua .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .aqua a.lc-row:hover { background: var(--k-hover); }
 .aqua a.lc-row:is(:active, :focus-visible) { outline: 0; background: var(--selected); color: #ffffff; }
-.aqua .lc-split { height: 20px; padding: 0 9px; background: var(--head); box-shadow: inset 0 1px var(--groove), inset 0 -1px var(--groove); font: 400 11px/20px var(--k-font); }
+.aqua .lc-folder { --k-icon: 16px; }
+.arcadia.aqua .lc-folder.open .fold-back svg.k-i { opacity: 0; }
+.arcadia.aqua .lc-folder.open .fold-front svg.k-i { opacity: 1; }
+.aqua .lc-split { display: flex; align-items: center; justify-content: space-between; height: 24px; padding: 0 3px 0 9px; background: var(--head); box-shadow: inset 0 1px var(--groove), inset 0 -1px var(--groove); font: 400 11px/24px var(--k-font); }
+.aqua .lc-clear { height: 24px; padding: 0 7px; border-radius: 0; background: none; color: inherit; font: inherit; }
+.aqua .lc-clear:active { background: light-dark(rgb(0 0 0 / 18%), rgb(0 0 0 / 36%)); }
+/* Its foot: where it's held to be moved, and what can be done with it. */
+.aqua .lc-foot { flex: none; display: flex; align-items: center; justify-content: space-between; height: 26px; padding: 0 1px; background: var(--stripes), var(--body); box-shadow: inset 0 1px var(--edge), 0 0 0 1px light-dark(rgb(0 0 0 / 34%), rgb(0 0 0 / 80%)), 0 7px 16px rgb(0 0 0 / 40%); clip-path: inset(0 -20px -26px); }
+.aqua .lc-foot > * { display: grid; place-items: center; width: 28px; height: 24px; padding: 0; border-radius: 4px; background: none; color: inherit; }
+.aqua .lc-foot > :hover { background: light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 16%)); }
+.arcadia.aqua .lc-foot svg.k-i { width: 13px; height: 13px; }
+/* A space on its way to another place in the row. */
+.aqua.m-drag-space .lib-card.m-dragging { z-index: 1; box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 46%), rgb(0 0 0 / 80%)), 0 9px 22px rgb(0 0 0 / 46%); }
+.aqua .lib-card .swatch[aria-checked="true"]::before { box-shadow: inset 0 0 0 1px rgb(0 0 0 / 38%), 0 0 0 2px var(--body), 0 0 0 4px var(--sel); }
+.aqua .lib-card .editor { box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 34%), rgb(0 0 0 / 80%)); }
+@media (prefers-reduced-motion: no-preference) { .aqua.m-drag-space .lib-card:not(.m-dragging) { transition: transform 200ms ease-out; } }
 /* While an app is hosted the drawer keeps its width: the sections are their pictures alone. */
 .arcadia.aqua[m-sidebar-fixed] :is(.lib-rail, .lib-bottom) { width: 42px; }
 .arcadia.aqua[m-sidebar-fixed] .lib-section { flex-basis: 42px; min-height: 34px; }

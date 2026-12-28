@@ -10,6 +10,10 @@
 .arcadia.aqua .margin-sidebar .chip { position: static; }
 .arcadia.aqua .margin-sidebar .dock-art, .aqua .add-face, .aqua .chip-face { position: relative; display: grid; place-items: center; width: min(100%, var(--item)); height: var(--item); transform: none; transform-origin: 50% 100%; opacity: 1; }
 .aqua .dock-art .a-shade { fill: rgb(0 0 0 / 30%); }
+/* A download on its way: the blue filling its small tube, at the Library's foot. */
+.aqua .receiving { position: absolute; left: 4px; right: 4px; bottom: 3px; height: 6px; overflow: hidden; border-radius: 3px; background: light-dark(#ffffff, #1e1f22); box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 58%), rgb(0 0 0 / 85%)); pointer-events: none; }
+.aqua .receiving::before { content: ""; position: absolute; inset: 0; background: linear-gradient(#a9cdf4, #3f89e2 52%, #97d3fb); transform-origin: 0 50%; transform: scaleX(var(--received, 0)); }
+.aqua .receiving.unsure::before { transform: none; background: linear-gradient(rgb(255 255 255 / 55%), transparent 50%, rgb(255 255 255 / 28%)), repeating-linear-gradient(135deg, #5b9ae8 0 4px, #d6e8fc 4px 8px); }
 /* A space's drop: its color, the light on its shoulder, the glow at its foot; its picture inside. */
 .aqua .chip-face { border-radius: 50%; }
 .aqua .chip-face::before { content: ""; position: absolute; inset: auto 0 0; width: 100%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 90%), rgb(255 255 255 / 18%) 88%, transparent), radial-gradient(70% 46% at 50% 100%, rgb(255 255 255 / 62%), transparent), radial-gradient(circle at 50% 42%, transparent 52%, rgb(0 0 0 / 34%) 74%), var(--chip-color, var(--space-default)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 38%), 0 1px 2px rgb(0 0 0 / 40%); }
@@ -45,6 +49,8 @@
 .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .dock-line { height: 30px; }
 .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .chip-tip { bottom: calc(100% + 12px); }
 @media (prefers-reduced-motion: no-preference) {
+  .aqua .receiving::before { transition: transform 450ms linear; }
+  .aqua .receiving.unsure::before { animation: aqua-pulse 1.1s ease-in-out infinite alternate; }
   .aqua :is(.chip-face, .add-face), .arcadia.aqua .margin-sidebar .dock-art { transition: transform 110ms ease-out; }
   .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .dock-item:hover > :is(.chip-face, .add-face, .dock-art) { transform: scale(1.36); }
   .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.dock-item:hover + .dock-item, .dock-item:has(+ .dock-item:hover)) > :is(.chip-face, .add-face, .dock-art) { transform: scale(1.14); }

@@ -7,7 +7,7 @@
             <div class="ns-art" aria-hidden="true"><span class="ns-drop">🌴</span><span class="ns-drop">💻</span><span class="ns-drop">📚</span></div>
             <p class="ns-text">Separate your tabs for life, work, projects, and more.</p>
             <div class="ns-field ns-name">
-              <span class="ns-icon-box"><input class="ns-emoji" type="text" m-input="new-space-emoji" maxlength="8" placeholder=" " aria-label="Space icon" autocomplete="off" spellcheck="false"><!-- icon: plus --><svg class="line-icon ns-plus"></svg></span>
+              <span class="ns-icon-box"><input class="ns-emoji" type="text" m-input="new-space-emoji" placeholder=" " aria-label="Space icon" autocomplete="off" spellcheck="false"><!-- icon: plus --><svg class="line-icon ns-plus"></svg></span>
               <input class="ns-input" type="text" m-input="new-space-name" maxlength="40" placeholder="Space name…" aria-label="Space name" autocomplete="off" spellcheck="false">
             </div>
             <m-if test="newSpace.hasProfiles">
@@ -16,7 +16,11 @@
                 <button class="ns-chip" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><span class="ns-chosen">{{newSpace.profile}}</span></button>
               </div>
             </m-if>
-            <button class="ns-field ns-theme" m-action="newSpace.theme">Choose a Theme</button>
+            <div class="ns-field ns-colors" role="radiogroup" aria-label="Space color">
+              <m-for each="newSpace.colors" as="c">
+                <button class="swatch" role="radio" m-attr:aria-label="{{c.label}}" m-attr:aria-checked="{{c.selected}}" m-style:--chip-color="{{c.color}}" m-action="newSpace.color" m-arg="{{c.id}}"></button>
+              </m-for>
+            </div>
           </div>
           <div class="ns-actions">
             <button class="ns-cancel" m-action="newSpace.cancel">Cancel</button>
