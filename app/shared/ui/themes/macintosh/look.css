@@ -145,7 +145,8 @@
 .macintosh .card-edge { box-shadow: var(--win); }
 /* Nothing open: the bare desktop. The box that puts the sidebar away stands at the end of the menu bar meanwhile. */
 .macintosh .mac-bare ~ .card-edge { box-shadow: none; }
-.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .mac-bare ~ .margin-sidebar > .lid { background: none; box-shadow: none; clip-path: none; pointer-events: none; }
+.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .mac-bare ~ .margin-sidebar > .lid { z-index: 3; background: none; box-shadow: none; clip-path: none; pointer-events: none; }
+.arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .mac-bare ~ .margin-sidebar .strip .spacer { margin-right: 28px; }
 .macintosh .mac-bare ~ .margin-sidebar > .lid > :not(.lid-bar) { display: none; }
 .arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mac-bare ~ .margin-sidebar > .lid > .lid-bar { border: 0; background: none; }
 .arcadia.macintosh:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mac-bare ~ .margin-sidebar > .lid > .lid-bar > :not(.mac-z) { visibility: hidden; }
