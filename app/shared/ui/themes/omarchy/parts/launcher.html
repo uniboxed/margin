@@ -1,0 +1,72 @@
+<!-- launcher: a new tab is an empty workspace: the wallpaper, and on it the launcher's tile with the pins and what was put away
+     last. With the command bar open that one stands in its place. Settings and the Brief are pages, tiles of their own. -->
+  <template m-part="launcher">
+    <m-if test="launcher.brief">
+      <main class="brief-page">
+        <header><span>{{launcher.brief.space}}</span><h1>{{launcher.brief.title}}</h1></header>
+        <m-settings class="settings-slot"></m-settings>
+      </main>
+    <m-else>
+    <m-if test="settingsTab">
+      <!-- part: settings -->
+    <m-else>
+    <main class="launcher" m-class:typing="{{palette.open}}">
+      <div class="launcher-tile">
+      <m-if test="launcher.canSearch"><div class="search-field">
+        <input class="launcher-query" type="text" m-input="launcher" placeholder="Search…" aria-label="Search or enter address" spellcheck="false" autocomplete="off">
+      </div></m-if>
+      <m-if test="launcher.hasPins">
+        <section class="pins-tiles">
+          <h2>Pinned</h2>
+          <ul class="pin-tiles">
+            <m-for each="launcher.pins" as="p">
+              <li class="tile-item">
+                <a class="launcher-row" title="{{p.url}}" m-action="pin.open" m-arg="{{p.id}}">
+                  <m-if test="p.icon">
+                    <img class="avatar" alt="" m-class:app="{{p.isApp}}" m-icon="{{p.icon}}">
+                    <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{p.color}}">{{p.letter}}</span></m-else>
+                  </m-if>
+                  <span class="title">{{p.title}}</span>
+                </a>
+              </li>
+            </m-for>
+          </ul>
+        </section>
+      </m-if>
+      <m-if test="launcher.hasArchive">
+        <section class="archive-section">
+          <h2>Recently archived</h2>
+          <ul class="archive-list">
+            <m-for each="launcher.archive" as="a">
+              <li class="archive-item">
+                <a class="launcher-row" title="{{a.url}}" m-action="archive.restore" m-arg="{{a.id}}">
+                  <m-if test="a.icon">
+                    <img class="avatar" alt="" m-class:app="{{a.isApp}}" m-icon="{{a.icon}}">
+                    <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{a.color}}">{{a.letter}}</span></m-else>
+                  </m-if>
+                  <span class="title">{{a.title}}</span>
+                  <span class="when">{{a.ago}}</span>
+                </a>
+              </li>
+            </m-for>
+          </ul>
+          <m-if test="launcher.more">
+            <button class="launcher-more" m-action="launcher.more">{{launcher.moreLabel}}</button>
+          </m-if>
+        </section>
+      </m-if>
+      <!-- (Settings here only in the browser; in Margin's own window it's its own tab.) -->
+      <m-if test="launcher.hasSettings">
+        <section class="settings" m-class:open="{{launcher.settingsOpen}}">
+          <m-if test="launcher.settingsPage"><h1>Settings</h1></m-if>
+          <m-if test="launcher.canSearch"><button class="launcher-row settings-summary" m-attr:aria-expanded="{{launcher.settingsOpen}}" m-action="settings.open"><!-- icon: settings --><svg viewBox="0 0 16 16"></svg><span class="title">Settings</span><!-- icon: chevron-right --><svg class="turn" viewBox="0 0 16 16"></svg></button></m-if>
+          <m-settings class="settings-slot"></m-settings>
+        </section>
+      </m-if>
+      </div>
+    </main>
+    </m-else>
+    </m-if>
+    </m-else>
+    </m-if>
+  </template>

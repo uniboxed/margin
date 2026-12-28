@@ -1,0 +1,50 @@
+/* A tile of its own, 92 high, one gap under the sidebar's; in it a monitor's box, its name standing in its line. */
+.mini-player { position: relative; z-index: 4; flex: none; height: 92px; margin-top: var(--frame-inset); }
+.mini-deck { position: absolute; inset: auto 0 0; display: flex; flex-direction: column-reverse; max-height: min(326px, 80vh); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; border: 2px solid var(--o-idle); background: var(--o-bg); background-clip: padding-box; box-shadow: var(--o-edge); counter-reset: track sources 1; }
+.mini-deck:has(> .mini-card:nth-child(2)) { counter-reset: track sources 2; }
+.mini-deck:has(> .mini-card:nth-child(3)) { counter-reset: track sources 3; }
+.mini-deck:has(> .mini-card:nth-child(4)) { counter-reset: track sources 4; }
+.mini-card { position: relative; flex: none; height: 88px; padding: 21px 9px 0; counter-increment: track; }
+.mini-card::before { content: ""; position: absolute; inset: 12px 8px 10px; border: 1px solid var(--o-line); pointer-events: none; }
+.mini-player:not(:hover, :has(:focus-visible)) .mini-card ~ .mini-card { display: none; }
+.mini-card ~ .mini-card { height: 78px; }
+.mini-card ~ .mini-card::before { bottom: 0; }
+@media (max-height: 440px) { .mini-deck { max-height: 170px; } }
+.mini-legend, .mini-of { position: absolute; z-index: 1; top: 3px; height: 18px; padding: 0 6px; background: var(--o-bg); font-size: 12px; line-height: 18px; }
+.mini-legend { left: 16px; font-weight: 700; }
+.mini-of { display: none; right: 16px; color: var(--o-muted); }
+.mini-deck:has(> .mini-card:nth-child(2)) .mini-of { display: flex; }
+.mini-of::before { content: counter(track); padding-right: 8px; background: linear-gradient(110deg, transparent calc(50% - 0.6px), var(--o-muted) 0 calc(50% + 0.6px), transparent 0) 100% 50% / 7px 13px no-repeat; }
+.mini-of::after { content: counter(sources); }
+.mini-dismiss { position: absolute; z-index: 2; top: 0; right: 10px; display: grid; place-items: center; width: 42px; height: 24px; padding: 0; background: var(--o-bg); color: var(--o-fg); opacity: 0; }
+.mini-card:hover .mini-dismiss, .mini-dismiss:focus-visible { opacity: 1; }
+.mini-info { display: flex; align-items: center; gap: 8px; width: 100%; height: 24px; margin-top: -2px; padding: 0 8px 0 9px; color: var(--o-fg); font-size: 13px; text-align: left; }
+.mini-art { flex: none; width: 16px; height: 16px; object-fit: cover; }
+.mini-art.letter { display: grid; place-items: center; background: var(--letter, var(--o-accent)); color: #fff; font-size: 11px; font-weight: 700; }
+/* (No room for a few letters of who it's by: the title alone.) */
+.mini-text { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 0 8px; height: 20px; overflow: hidden; white-space: nowrap; }
+.mini-title { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.mini-sub { flex: 1 0 56px; min-width: 0; overflow: hidden; color: var(--o-muted); text-overflow: ellipsis; }
+.mini-info:hover .mini-title { color: var(--o-ink); }
+.mini-controls { display: flex; align-items: center; height: 26px; margin-top: 2px; padding: 0 5px; }
+.mini-btn { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; color: var(--o-fg); }
+.arcadia.omarchy .margin-sidebar :is(.mini-btn, .mini-dismiss) svg.k-i { width: 14px; height: 14px; opacity: 1; pointer-events: none; }
+.arcadia.omarchy .margin-sidebar .mini-volume svg.k-i { width: 16px; height: 16px; }
+.mini-btn:enabled:hover, .mini-dismiss:hover { background: var(--o-hover); }
+.mini-btn:enabled:active, .mini-dismiss:active { background: var(--o-press); }
+.mini-btn:disabled { opacity: 0.42; pointer-events: none; }
+.mini-card button:focus-visible { outline: 1px solid var(--o-fg); outline-offset: -3px; }
+.mini-volume:not(.muted) .k-off, .mini-volume.muted .k-i:not(.k-off) { display: none; }
+/* The dots: cool at the foot, violet at the top, a step to the left at a time; flat while nothing plays. */
+.mini-dots { flex: 1; min-width: 0; height: 20px; margin: 0 8px; overflow: hidden; }
+.dots { display: block; width: 384px; height: 20px; fill: none; stroke: var(--o-cyan); stroke-width: 2; stroke-dasharray: 2; animation: omarchy-dots 7.2s steps(48, end) infinite; }
+.dots .d2 { stroke: var(--o-blue); }
+.dots .d3 { stroke: var(--o-magenta); }
+.mini-card.paused .dots { display: none; }
+.mini-card.paused .mini-dots { background: repeating-linear-gradient(90deg, var(--o-line) 0 2px, transparent 2px 4px) 0 100% / 100% 2px no-repeat; }
+@keyframes omarchy-dots { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .dots { animation: none; } }
+/* Out over the page it's the last rows of the one tile. */
+.arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player { height: 88px; margin-top: 0; }
+.arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-deck { border: 0; box-shadow: none; }
+.arcadia.creating .margin-sidebar .mini-player { display: none; }

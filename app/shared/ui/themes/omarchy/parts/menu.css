@@ -1,0 +1,36 @@
+/* The launcher made small: a tile with the text's border, 288 wide; the thing's name, rows of 30, a hairline between groups. */
+.tab-menu { box-sizing: border-box; width: min(288px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 8px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border: 2px solid var(--o-fg); background: var(--o-bg); color: var(--o-fg); font: 400 13px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
+.menu-slot:focus { outline: none; }
+.menu-name { display: flex; align-items: center; height: 30px; padding: 0 10px; color: var(--o-muted); }
+.menu-name span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* A submenu is the next tile, 5 away; the room between them is its own, so the pointer never falls through. */
+.tab-menu.child { position: absolute; width: min(252px, 100vw - 8px); padding: 10px; border: 0 solid transparent; border-width: 0 7px; background-clip: padding-box; box-shadow: inset 0 0 0 2px var(--o-fg); }
+m-menu:not([m-stacked]) .child .menu-item[data-icon=return], m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator, m-menu[m-stacked] .child .menu-name { display: none; }
+m-menu[m-stacked] { visibility: hidden; }
+m-menu[m-stacked] .tab-menu.child { visibility: visible; }
+.tab-menu .menu-item { display: flex; align-items: center; gap: 12px; width: 100%; height: 30px; padding: 0 8px 0 10px; color: var(--o-fg); text-align: left; white-space: nowrap; outline: none; }
+/* (One row owns the pointer across its icon, its name and its key.) */
+.tab-menu .menu-item > * { pointer-events: none; }
+.tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tab-menu .menu-icon { flex: none; display: flex; width: 16px; }
+.tab-menu .menu-icon svg { width: 16px; height: 16px; }
+.tab-menu .menu-keys { flex: none; color: var(--o-muted); font-size: 12px; }
+.tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 5px; height: 5px; margin: 0 5px 0 0; border: solid currentColor; border-width: 1.5px 1.5px 0 0; opacity: 0.6; transform: rotate(45deg); }
+.tab-menu .menu-item[data-icon=return] { color: var(--o-muted); }
+.tab-menu .menu-item.danger { color: var(--o-red); }
+.tab-menu .menu-item.inert { opacity: 0.42; }
+m-menu .menu-item[aria-expanded=true]:not([m-hover-away]),
+m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert),
+m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--o-hover); color: var(--o-ink); }
+m-menu .menu-item[aria-expanded=true]:not([m-hover-away])::after, .tab-menu .menu-item:hover::after { opacity: 1; }
+m-menu .tab-menu .menu-item.danger:is(:hover, :focus) { color: var(--o-red); }
+m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: var(--o-press); }
+m-menu .tab-menu .menu-item.confirming.confirming { background: var(--o-redfill); color: var(--o-bg); font-weight: 700; }
+.menu-separator { height: 1px; margin: 4px 10px; background: var(--o-hair); }
+/* It's just there, and gone in a blink. */
+m-menu[m-closing] .tab-menu { animation: arcadia-menu-out 80ms linear both; }
+@media (prefers-reduced-motion: reduce) { m-menu .tab-menu { animation: none !important; } }
+/* New…, from the bar's mark or the status line's +: the same tile, 8 from its button. */
+m-menu[m-creation] .tab-menu { position: relative; top: 8px; }
+m-menu[m-creation][m-below] .tab-menu { top: -8px; }
+@media (prefers-contrast: more) { m-menu .menu-keys { color: inherit; } }

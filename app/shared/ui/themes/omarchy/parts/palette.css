@@ -1,0 +1,65 @@
+/* The layer starts at the sidebar's edge, which stays the person's; the page behind gets half the ground's color. */
+.palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 5; }
+.palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: transparent; }
+.arcadia:not(.newtab) .palette-layer .backdrop::before { content: ""; position: absolute; top: var(--card-top); right: var(--card-far); bottom: var(--card-inset); left: calc(var(--card-left) - var(--layer-left)); background: color-mix(in srgb, var(--o-bg) 50%, transparent); }
+.arcadia[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
+.arcadia[data-side="right"]:not(.newtab) .palette-layer .backdrop::before { left: var(--card-far); right: calc(var(--card-left) - var(--layer-left)); }
+
+/* 644 wide, 20 inside, six rows; as high above the middle as it'd need for all of them, so it grows down and never jumps. */
+.palette { --rows: 6; position: absolute; top: max(8px, calc(50% - 187px)); left: calc(50% - var(--layer-left) / 2); transform: translateX(-50%); display: flex; flex-direction: column; width: min(644px, calc(100% + var(--layer-left) - 24px)); max-height: calc(100% - max(8px, calc(50% - 187px)) - 8px); padding: 18px; border: 2px solid var(--o-fg); background: var(--o-bg); color: var(--o-fg); font: 400 16px/22px var(--k-font); direction: ltr; user-select: none; -webkit-font-smoothing: antialiased; }
+.arcadia[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
+@media (max-height: 418px) { .palette { --rows: 4; } }
+@media (max-height: 340px) { .palette { --rows: 3; } }
+.palette .search { flex: none; display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px 0 10px; }
+.palette .field-icon { flex: none; width: 20px; height: 20px; }
+.palette .query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: var(--o-fg); caret-color: var(--o-accent); font: inherit; font-size: 18px; outline: none; }
+.palette .query::placeholder { color: var(--o-muted); opacity: 1; }
+.palette .query::selection { background: var(--o-press); color: var(--o-fg); }
+/* A site chosen to search: its name as a block in its own color; what Tab would do. */
+.palette .site-pill { flex: none; display: flex; align-items: center; height: 26px; padding: 0 9px; background: var(--site); color: var(--site-ink, #fff); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.palette .site-hint { flex: none; display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 4px; color: var(--o-muted); font: inherit; font-size: 12px; white-space: nowrap; }
+.palette .site-hint kbd { display: flex; align-items: center; height: 22px; padding: 0 7px; border: 1px solid var(--o-line); background: var(--o-fill); color: var(--o-fg); font: inherit; }
+.palette .site-hint:hover { color: var(--o-fg); }
+.palette .site-hint:focus-visible { outline: 1px solid var(--o-fg); }
+
+.palette .results { box-sizing: border-box; min-height: min(calc(50vh + 187px - 104px), calc(min(var(--rows), var(--m-results-floor, 0)) * 46px)); max-height: calc(var(--rows) * 46px); margin-top: 10px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; }
+.palette:not(:has(.result)) .results { display: none; }
+.palette .result { position: relative; display: flex; align-items: center; gap: 14px; height: 46px; padding: 0 14px; }
+.palette .result-section { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 0 0 14px; color: var(--o-muted); font-size: 12px; }
+.palette .result-section span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.palette .result-section::after { content: ""; flex: 1; min-width: 20px; height: 1px; background: var(--o-hair); }
+/* The pointer and the keys choose the same one row. */
+.palette .result[aria-selected="true"] { background: var(--o-hover); color: var(--o-ink); }
+.palette .result[aria-disabled="true"]:hover { background: var(--o-fill); }
+.palette .result.empty { padding: 0 10px; color: var(--o-muted); }
+.palette .result.disabled > * { opacity: 0.42; }
+.palette .avatar { flex: none; width: 20px; height: 20px; }
+.palette .avatar.app { width: 24px; height: 24px; margin: -2px; }
+.palette .avatar.letter { font-size: 12px; }
+.palette .avatar.emoji { display: grid; place-items: center; font-size: 16px; }
+.palette .avatar.search-glyph { display: grid; place-items: center; }
+.arcadia.omarchy .palette .search-glyph svg.k-i { width: 20px; height: 20px; stroke-width: 0; }
+.palette .title { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.palette .detail { flex: 0 100 auto; min-width: 0; overflow: hidden; color: var(--o-muted); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+.palette .spacer { flex: 1 0 0; }
+.palette .badge { flex: none; color: var(--o-muted); font-size: 12px; }
+.palette [aria-selected="true"] :is(.badge, .detail, .cap) { color: inherit; }
+.palette .go-button { flex: none; display: none; place-items: center; width: 24px; height: 24px; margin: 0 -6px 0 -4px; padding: 0; color: inherit; }
+.palette :is(.result:hover, [aria-selected="true"]) .go-button { display: grid; }
+.arcadia.omarchy .palette .go-button svg.k-i { width: 14px; height: 14px; }
+.palette .row-x:hover { background: var(--o-press); }
+/* One of Margin's commands: its line drawing in the text's color, its words, a space or a folder in a thin box, its key. */
+.palette .cmd-icon { flex: none; display: grid; place-items: center; width: 20px; height: 20px; }
+.palette .cmd-icon img { width: 18px; height: 18px; opacity: 0.8; }
+@media (prefers-color-scheme: dark) { .arcadia:not([m-appearance=light]) .palette .cmd-icon img { filter: invert(1); } }
+.arcadia[m-appearance=dark] .palette .cmd-icon img { filter: invert(1); }
+.palette .cmd-title { flex: 0 1 auto; display: flex; align-items: center; gap: 9px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.palette .cmd-words { flex: none; }
+.palette .cmd-chip { flex: 0 1 auto; display: flex; align-items: center; gap: 7px; min-width: 0; height: 26px; padding: 0 8px; border: 1px solid var(--o-line); font-size: 13px; }
+.palette .cmd-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.palette .cmd-chip-icon { flex: none; font-size: 12px; }
+.palette .cmd-chip-dot { flex: none; width: 8px; height: 8px; background: var(--capsule, var(--o-muted)); }
+.arcadia.omarchy .palette .cmd-chip-folder.k-i { flex: none; width: 14px; height: 14px; color: var(--o-blue); }
+.palette .keys { flex: none; display: flex; }
+.palette .cap { color: var(--o-muted); font: 400 12px/20px var(--k-font); }
+.palette .result svg { pointer-events: none; }

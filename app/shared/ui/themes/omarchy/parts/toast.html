@@ -1,0 +1,4 @@
+<!-- toast: a tile under the bar's right end: a line, what can be done about it, and a thin line that runs out. -->
+  <template m-part="toast">
+    <div class="toast-pill" role="status" aria-live="polite"><!-- icon: info --><svg class="toast-icon" viewBox="0 0 16 16"></svg><span class="toast-text">{{toast.text}}</span><m-if test="toast.hasAction"><button class="toast-action o-b" m-action="toast.run">{{toast.action}}</button></m-if></div>
+  </template>

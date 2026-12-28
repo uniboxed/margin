@@ -1,0 +1,29 @@
+/* A new tab: no page's tile, the bare wallpaper; the launcher's tile on it, where the command bar comes (palette.css). */
+.launcher { display: flex; height: 100%; padding: 0 12px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; background: none; }
+.launcher.typing { visibility: hidden; }
+.launcher-tile { flex: none; width: min(644px, 100%); margin: auto; padding: 18px; border: 2px solid var(--o-fg); background: var(--o-bg); color: var(--o-fg); font-size: 16px; line-height: 22px; }
+.launcher-tile:not(:has(> *)) { display: none; }
+.arcadia.omarchy.newtab :is(.page, .card-edge) { background: none; box-shadow: none; }
+.arcadia.omarchy.newtab .launcher-slot { background: none; }
+.launcher-query { width: 100%; height: 44px; padding: 0 10px; border: 0; background: none; color: var(--o-fg); caret-color: var(--o-accent); font: inherit; font-size: 18px; outline: none; }
+.launcher-query::placeholder { color: var(--o-muted); opacity: 1; }
+.launcher :is(h1, h2) { display: flex; align-items: center; gap: 10px; height: 30px; margin: 0; padding: 0 0 0 14px; color: var(--o-muted); font-size: 12px; font-weight: 400; }
+.launcher :is(h1, h2)::after { content: ""; flex: 1; height: 1px; background: var(--o-hair); }
+.launcher ul { margin: 0; padding: 0; list-style: none; }
+.launcher-row { display: flex; align-items: center; gap: 14px; width: 100%; height: 46px; padding: 0 14px; color: var(--o-fg); font-size: 16px; text-align: left; outline: none; }
+.launcher-row:is(:hover, :focus-visible) { background: var(--o-hover); color: var(--o-ink); }
+.launcher-row:focus-visible { box-shadow: inset 0 0 0 1px var(--o-fg); }
+.launcher-row:active { background: var(--o-press); }
+.launcher-row .avatar { flex: none; width: 20px; height: 20px; }
+.launcher-row .avatar.app { width: 24px; height: 24px; margin: -2px; }
+.launcher-row .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.launcher-row .when { flex: none; color: var(--o-muted); font-size: 12px; }
+.launcher-row:hover .when { color: inherit; }
+.arcadia.omarchy .launcher-row svg.k-i { flex: none; width: 20px; height: 20px; }
+.arcadia.omarchy .launcher-row svg.turn { width: 14px; height: 14px; }
+.launcher .settings.open .turn { transform: rotate(90deg); }
+.launcher-more { height: 30px; margin: 4px 0 0 0; padding: 0 14px; color: var(--o-muted); font-size: 13px; }
+.launcher-more:hover { background: var(--o-hover); color: var(--o-fg); }
+.launcher-more:focus-visible { outline: 1px solid var(--o-fg); outline-offset: -1px; }
+/* The Brief is a page: a tile with the page's border. */
+.arcadia.omarchy .brief-page { background: var(--o-bg); box-shadow: 0 0 0 2px var(--o-accent); }
