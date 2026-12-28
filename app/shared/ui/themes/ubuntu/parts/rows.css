@@ -28,7 +28,7 @@
 .ubuntu :is(.tab, .pin).active { background: var(--k-active); color: var(--k-active-fg); font-weight: var(--k-active-weight); }
 .ubuntu :is(.tab, .pin).behind { background: var(--k-behind); }
 .ubuntu :is(.tab, .pin).away { opacity: .55; }
-.ubuntu :is(.tab, .pin)[m-selected] { background: color-mix(in srgb, var(--u-orange) 20%, transparent); }
+.ubuntu :is(.tab, .pin)[m-selected] { background: color-mix(in srgb, var(--u-orange) 20%, transparent); outline: 1px solid var(--u-orange); outline-offset: -1px; }
 .ubuntu :is(.tab, .pin, .folder):focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
 /* (The two points between rows are the rows' too.) */
 .arcadia.ubuntu:not(.m-dragging) :is(.tab, .pin, .folder):not(.m-drag-ghost)::after { content: ""; position: absolute; inset: 100% 0 calc(var(--k-gap) * -1); }
