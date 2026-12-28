@@ -94,9 +94,9 @@
 .dots .margin-sidebar .new-tab-row .plus { display: grid; place-items: center; width: 18px; height: 18px; }
 .dots .margin-sidebar .new-tab-row .plus svg.k-i { width: 18px; height: 18px; opacity: 1; }
 
-/* A split: its pages in one pill, two dots between them. */
-.dots .margin-sidebar .split-row { position: relative; flex: none; display: flex; align-items: stretch; gap: 5px; height: var(--k-row); padding: 3px; border-radius: var(--k-r); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 20px; background: var(--k-behind); }
-.dots .margin-sidebar .split-pane-btn { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 0 7px; container-type: inline-size; border-radius: 14px; color: var(--k-fg); outline: none; }
+/* A split: its pages in one pill, two dots between them; each as wide as the others, whatever room its × takes. */
+.dots .margin-sidebar .split-row { position: relative; flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: stretch; gap: 5px; height: var(--k-row); padding: 3px; border-radius: var(--k-r); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 20px; background: var(--k-behind); }
+.dots .margin-sidebar .split-pane-btn { position: relative; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 0 7px; container-type: inline-size; border-radius: 14px; color: var(--k-fg); outline: none; }
 .dots .margin-sidebar .split-pane-btn:hover { background: var(--k-hover); }
 .dots .margin-sidebar .split-pane-btn:active { background: var(--k-press); }
 .dots .margin-sidebar .split-pane-btn + .split-pane-btn::before { content: ""; position: absolute; left: -4px; top: calc(50% - 5px); width: 3px; height: 10px; background: radial-gradient(circle, var(--k-muted) 1.1px, transparent 1.5px) 0 0 / 3px 5px; pointer-events: none; }
