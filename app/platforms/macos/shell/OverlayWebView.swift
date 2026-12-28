@@ -211,6 +211,9 @@ protocol OverlayPageOwner: AnyObject {
     func pageWillSendTool(_ payload: JSONObject)
     // { op: 'cover' }: the old theme's picture over the page while a switch draws another (ThemeCover.swift).
     func pageCover(_ body: JSONObject, reply: @escaping (Any) -> Void)
+    // { op: 'themePackage', id }: a space's theme, read ahead by the page (ui/next-space.ts): its package's JSON, the
+    // very text the window is sent when it shows that space; nil: none.
+    func pageTheme(_ id: String) -> String?
     // Everything else ({ op: 'layout' | 'hits' | 'ready' | 'focus' | 'perform' | 'log' }).
     func pageSaid(_ op: String, _ body: JSONObject)
 }
@@ -219,6 +222,7 @@ protocol OverlayPageOwner: AnyObject {
 extension OverlayPageOwner {
     func pageWillSendTool(_ payload: JSONObject) {}
     func pageCover(_ body: JSONObject, reply: @escaping (Any) -> Void) { reply(false) }
+    func pageTheme(_ id: String) -> String? { nil }
 }
 
 // The pages' messages, for every overlay's page (one configuration), each to its own overlay.
@@ -266,6 +270,8 @@ final class OverlayBridge: NSObject, WKScriptMessageHandlerWithReply {
             replyHandler(said.hasPrefix("on"), nil)
         case "cover":
             owner.pageCover(body) { done in replyHandler(done, nil) }
+        case "themePackage":
+            replyHandler((body["id"] as? String).flatMap { (1...64).contains($0.count) ? owner.pageTheme($0) : nil }, nil)
         default:
             owner.pageSaid(op, body)
             replyHandler(nil, nil)

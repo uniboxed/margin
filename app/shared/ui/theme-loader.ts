@@ -13,6 +13,7 @@
 // `readFile` and `get`/`set`, so the same code runs in pages, the app's web
 // view and the unit tests.
 import { checkCssValue, sanitizeCss, sanitizeTemplate } from './sanitize.ts';
+import { cssIn, type Scheme } from './scheme-css.ts';
 import { checkManifest, settingValueOk } from './theme-schema.ts';
 import { buildTemplate } from './render.ts';
 import { takeMarks, type LookMarks } from './look-marks.ts';
@@ -220,6 +221,12 @@ export type LoadedTheme = {
   fonts: FontFace[], fontErrors: string[],
   /** True: its sheet itself is another one now (Margin's own options: ui/theme-options.ts), not only its variables. */
   setSettings(values: Record<string, any> | null | undefined): boolean,
+  /** Its sheet as it is in one light or dark, whatever the page's own is (ui/scheme-css.ts); made once, as it's needed. */
+  inScheme(scheme: Scheme): CSSStyleSheet,
+  /** Its sheets made afresh (`sheet`, and `inScheme`'s: now with `schemes`, else as they're needed). */
+  remake(schemes: boolean): void,
+  /** Told as `sheet` is written again (`setSettings`): what its owner had changed in its rules is gone (host/overlay.ts). */
+  rewritten?: ((sheet: CSSStyleSheet) => void) | null,
   unload(): void,
 };
 
@@ -227,9 +234,11 @@ export type LoadedTheme = {
  * Loads a package into `document`: checked, sanitized, its template built,
  * its sheets constructed, its fonts made from bytes and added to the
  * document's fonts. A font that doesn't load is reported, not fatal.
- * @param options `settings`: the user's saved ones (settings.themes[id])
+ * @param options `settings`: the user's saved ones (settings.themes[id]); `schemes`: its sheets for either light or
+ *   dark (`inScheme`) made now, with it (a theme of the system's materials, which a sheet keeps only as it's read:
+ *   host/materials.ts)
  * */
-export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.document, settings = null }: { document?: Document, settings?: Record<string, any> | null } = {}): Promise<LoadedTheme | { ok: false, report: { errors: string[], removed: any[] } }> {
+export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.document, settings = null, schemes = false }: { document?: Document, settings?: Record<string, any> | null, schemes?: boolean } = {}): Promise<LoadedTheme | { ok: false, report: { errors: string[], removed: any[] } }> {
   const sizes = checkPackage(pkg);
   if (sizes.length) return { ok: false, report: { errors: sizes, removed: [] } };
   const files = pkg.files ?? {};
@@ -239,22 +248,31 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
   // (A live document, with its window: themes are drawn only in one.)
   const win = doc.defaultView!;
   const template = buildTemplate(report.tree!); // (ok: the template parsed, so there's a tree)
-  const sheet = new win.CSSStyleSheet();
-  sheet.replaceSync(report.css);
+  const sheetOf = (css: string) => { const sheet = new win.CSSStyleSheet(); sheet.replaceSync(css); return sheet; };
   const settingsSheet = new win.CSSStyleSheet();
   const manifest = report.manifest;
   // (Its own settings as variables; what Margin's own options change, in its sheet: ui/theme-options.ts. Read again only
   // when one of those changed: a sidebar's edge being dragged comes through here with each step.)
-  let tuned = '{}';
+  let tuned = '{}', css = report.css;
+  let theme: LoadedTheme | null = null;
+  let made: Partial<Record<Scheme, CSSStyleSheet>> = {};
   const setSettings = (saved: Record<string, any> | null | undefined) => {
     settingsSheet.replaceSync(settingsCss(resolveSettings(manifest, saved)));
     const chosen = chosenFor(manifest.id, saved), now = JSON.stringify(chosen);
     if (now === tuned) return false;
     tuned = now;
-    sheet.replaceSync(tunedCss(report.css, manifest.id, chosen));
+    css = tunedCss(report.css, manifest.id, chosen);
+    if (!theme) return true; // (being read: its sheets are made of this)
+    theme.sheet.replaceSync(css);
+    for (const scheme of ['light', 'dark'] as const) made[scheme]?.replaceSync(cssIn(css, scheme));
+    theme.rewritten?.(theme.sheet);
     return true;
   };
   setSettings(settings);
+  const inScheme = (scheme: Scheme) => (made[scheme] ??= sheetOf(cssIn(css, scheme)));
+  const both = () => { inScheme('light'); inScheme('dark'); };
+  const sheet = sheetOf(css);
+  if (schemes) both();
   // (The checked manifest's fonts: theme-schema.ts.)
   const faces = manifest.fonts.map((f: { family: string, file: string, weight?: string, style?: string, unicodeRange?: string }) => new win.FontFace(f.family, files[f.file].slice().buffer, {
     weight: f.weight, style: f.style, ...(f.unicodeRange ? { unicodeRange: f.unicodeRange } : {}), display: 'block',
@@ -265,7 +283,7 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
   loaded.forEach((r, i) => {
     if (r.status === 'fulfilled') { doc.fonts.add(r.value); fonts.push(r.value); } else fontErrors.push(`${manifest.fonts[i].file}: ${r.reason?.message ?? r.reason}`);
   });
-  return {
+  const own: LoadedTheme = theme = {
     ok: true,
     id: manifest.id,
     manifest,
@@ -277,8 +295,11 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
     fonts,
     fontErrors,
     setSettings,
+    inScheme,
+    remake(schemes) { own.sheet = sheetOf(css); made = {}; if (schemes) both(); },
     unload() { for (const face of fonts) doc.fonts.delete(face); },
   };
+  return own;
 }
 
 // ---------------------------------------------------------------------------

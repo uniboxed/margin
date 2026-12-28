@@ -192,7 +192,7 @@ export interface Settings {
   toolbarPins?: string[];
   /** A theme's own sidebar side over `sidebarSide` (its id → 'left' or 'right'). */
   sidebarSides?: Record<string, 'left' | 'right'>;
-  spaceTransition?: 'circle' | 'snap' | 'cloth' | 'shatter' | 'burn' | 'melt' | 'genie' | 'curl' | 'pixels' | 'ripple' | 'shuffle';
+  spaceTransition?: 'fade' | 'circle' | 'off' | 'snap' | 'cloth' | 'shatter' | 'burn' | 'ripple' | 'shuffle';
   theme: string; // app/shared/ui/themes/index.ts
   themes: Record<string, Record<string, unknown>>; // each theme's own settings
 }

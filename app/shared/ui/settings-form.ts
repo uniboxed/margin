@@ -230,7 +230,7 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
     const transition = transitionSetting(s.spaceTransition);
     list.push(field({
       id: 'spaceTransition', kind: 'choice', label: 'Space transition',
-      help: 'How the old look goes when you switch to a space with another theme. Off with Reduce motion in System Settings.',
+      help: 'How a space with another theme comes in: already in its own look as it slides, or with one of these once it’s there. Off with Reduce motion in System Settings.',
       value: transition,
       options: TRANSITION_SETTINGS.map((id) => ({ id, label: TRANSITION_NAMES[id], selected: id === transition })),
     }));

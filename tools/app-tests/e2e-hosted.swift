@@ -26,12 +26,14 @@ final class FakeWindowSource: MarginWindowSource {
   var state: JSONObject
   var onChange: (() -> Void)?
   var asked: [(type: String, payload: JSONObject)] = []
+  var onAsk: ((String) -> Void)?
   init(_ state: JSONObject) { self.state = state }
   func stateText(window: Int? = nil) -> String { jsonString(state) ?? "null" }
   func spaceTheme(window: Int) -> String? { nil }
   func spaceAppearance(window: Int) -> SpaceAppearance? { nil }
   @discardableResult func perform(_ type: String, _ payload: JSONObject) -> JSONObject? {
     asked.append((type, payload))
+    onAsk?(type)
     if type == "updateSettings", let patch = payload["patch"] as? JSONObject {
       var settings = state["settings"] as? JSONObject ?? [:]
       settings.merge(patch) { _, new in new }
@@ -303,6 +305,42 @@ func hostedScenario() async {
   check("full screen: a page area still", await until(3, { c.window.pageRect != nil }))
   c.toggleFullScreen()
   check("windowed again", await waitJS(c.webView, "return marginApp.appWindow().mode === 'windowed'") && c.mode == "windowed")
+
+  // ---- a space that comes in in its own theme (app/shared/ui/next-space.ts, 2026-12-27): its theme given to the page
+  // ahead, and the page area it has there with the request, taken before anything is asked of the app ----
+  do {
+    let theme = windows.theme
+    windows.theme = { _, id in id == "liquid-glass" ? #"{"id":"liquid-glass"}"# : nil }
+    let given = await js(c.webView, """
+      const ask = (id) => webkit.messageHandlers.margin.postMessage({ op: 'themePackage', id });
+      const [text, none, odd] = [await ask('liquid-glass'), await ask('no-such-theme'), await ask('x'.repeat(65))];
+      return [text ? JSON.parse(text).id : null, none ?? null, odd ?? null].map(String);
+      """) as? [String]
+    check("a space's theme read ahead: its package's JSON for the page, nothing for one there isn't", given == ["liquid-glass", "null", "null"], "\(String(describing: given))")
+    windows.theme = theme
+    c.setHosting(true)
+    _ = await until(5) { c.hostedPlacement != nil && c.hostedPlacement?.page == c.window.pageRect }
+    let own = c.window.pageRect ?? .zero, content = c.contentFrame // (both on the screen)
+    func geometry(_ r: CGRect) -> JSONObject {
+      ["insets": ["left": r.minX - content.minX, "top": r.minY - content.minY, "right": content.maxX - r.maxX, "bottom": content.maxY - r.maxY], "radius": 8,
+       "container": ["width": content.width, "height": content.height], "windowId": c.id, "mode": c.mode, "pageHosted": true]
+    }
+    var areaAsAsked: CGRect?
+    source.onAsk = { if $0 == "setSpace" { areaAsAsked = c.hostedPlacement?.page } } // (where its windows go, asked for within)
+    let next = CGRect(x: own.minX + 24, y: own.minY + 40, width: own.width - 24, height: own.height - 40)
+    func ask(_ r: CGRect) async {
+      _ = await js(c.webView, "await webkit.messageHandlers.margin.postMessage({ op: 'send', type: 'setSpace', payload: { spaceId: 'home', layout: \(jsonString(geometry(r)) ?? "null") } }); return true")
+    }
+    await ask(next)
+    let request = source.asked.last { $0.type == "setSpace" }
+    check("a space asked for with its own page area: the area taken before the app is asked, the request without it",
+          areaAsAsked == next && c.window.pageRect == next && request?.payload["spaceId"] as? String == "home" && request?.payload["layout"] == nil,
+          "area \(String(describing: areaAsAsked)) then \(String(describing: c.window.pageRect)) of \(next) request \(String(describing: request))")
+    source.onAsk = nil
+    await ask(own)
+    check("… and back to the page's own", c.window.pageRect == own, "\(String(describing: c.window.pageRect)) was \(own)")
+    c.setHosting(false)
+  }
   c.setHosting(true)
   check("a desktop shell can measure a hosted page without entering full screen",
         await until(5) { c.layout?.mode == "windowed" && c.hostedPlacement?.area == c.contentFrame &&
@@ -763,7 +801,10 @@ func hostedScenario() async {
         let lastA = (await swaps()).last
         check("… then, the swipe landed, drawn as ever (pictured again, its card moved)", drawnA && lastA?["id"] as? String == "arcadia" && lastA?["picture"] as? String == "cover",
               "\(String(describing: lastA))")
-        // The swipe begins while the theme is read (its sheet made): read, then let go, its fonts with it.
+        // The swipe begins while the theme is read (its sheet made): read, then let go, its fonts with it. (Neubrutalism
+        // changed since it was drawn: as it was, it's kept read, overlay.ts `keptThemes`.)
+        var changed = neo
+        changed["css"] = (neo["css"] as? String ?? "") + "\n/* changed */\n"
         let b0 = await counts()
         let gaveB = (try? await c.webView.callAsyncJavaScript("""
           const proto = CSSStyleSheet.prototype, own = proto.replaceSync;
@@ -784,7 +825,7 @@ func hostedScenario() async {
               await new Promise((r) => setTimeout(r, 5));
             }
           } finally { proto.replaceSync = own; }
-          """, arguments: ["theme": jsonString(["type": "theme", "theme": neo]) ?? "", "before": b0[1], "deferredBefore": b0[0], "deadline": 3000 * slow], in: nil, contentWorld: .page)) as? Bool == true
+          """, arguments: ["theme": jsonString(["type": "theme", "theme": changed]) ?? "", "before": b0[1], "deferredBefore": b0[0], "deadline": 3000 * slow], in: nil, contentWorld: .page)) as? Bool == true
         let keptB = await js(c.webView, "return !document.querySelector('.nb') && document.querySelector('.arcadia')?.dataset.e2eKept === '1' && !!document.querySelector('.m-swiping')") as? Bool
         _ = await until(2, { !c.cover.isUp })
         let b1 = await counts()
@@ -877,8 +918,11 @@ func hostedScenario() async {
       }
       // ---- the theme of a space a swipe landed on: held while the swipe's momentum still comes (the next swipe of a run
       // may begin), then drawn with the transition chosen, as a click's switch is (2026-12-11, Tirth: "play chosen
-      // transition in single and multiple swipe"; here none chosen: the circle) ----
+      // transition in single and multiple swipe"; here the circle, chosen: with none the space comes in in its own theme) ----
       do {
+        var chosen = source.state
+        chosen["settings"] = (source.state["settings"] as? JSONObject ?? [:]).merging(["spaceTransition": "circle"]) { _, new in new }
+        await send(["type": "state", "state": chosen])
         let n6 = (await swaps()).count
         let shown = await js(c.webView, "return marginApp.shownSpace()") as? String
         let run = (try? await c.webView.callAsyncJavaScript("""
@@ -903,7 +947,7 @@ func hostedScenario() async {
         let last = (await swaps()).last
         check("a theme come as a swipe's momentum still came: held till it ended, nothing pictured meanwhile",
               shown != nil && run?["held"] as? Bool == true && (run?["heldSaid"] as? NSNumber)?.intValue == 0, "shown \(String(describing: shown)) \(String(describing: run))")
-        check("… then drawn with the transition chosen (none here: the circle), never a fade of its own, its card moved",
+        check("… then drawn with the transition chosen (the circle), never a fade of its own, its card moved",
               run?["drawn"] as? Bool == true && said.first == ["show"] && said.contains { $0.first == "reveal" } && said.allSatisfy { $0.first != "reveal" || $0[1] == "circle" }
               && last?["id"] as? String == "neubrutalism" && last?["motion"] as? String == "card", "\(said) \(String(describing: last))")
         // A hard flick's momentum, its end not come yet: held 0.32 s from its lift at most (overlay.ts MOMENTUM_HOLD_MS),
@@ -962,6 +1006,7 @@ func hostedScenario() async {
         _ = await until(2, { !c.cover.isUp })
         check("a switch no swipe made (the space shown not the one a swipe went to): the transition chosen, not the swipe's fade",
               plain != nil && !(plain ?? []).isEmpty && !(plain ?? []).contains("fade"), "\(String(describing: plain))")
+        await send(["type": "state", "state": source.state])
       }
       // Still force motion in this hidden window so the theme starts the same frame wait as it would on screen.
       let wasHosted = await js(c.webView, "return marginApp.appWindow().pageHosted") as? Bool == true

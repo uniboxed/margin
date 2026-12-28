@@ -1023,7 +1023,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
       };
       // (Whether it was measured hosting, too: the app places a hosted window only by a layout its page drew for hosting,
       // never the launcher's from before, whose sidebar is always docked: 2026-11-20, a hidden sidebar's page area.)
-      const next = { ...geometry, ...kept, mode: geometry.mode ?? mode, pageOutside, pageHosted };
+      const next = { ...geometry, ...kept, mode: geometry.mode ?? mode, pageOutside, pageHosted: geometry.pageHosted ?? pageHosted };
       if (layout && layoutKey(layout) === layoutKey(next)) return;
       const before = layout;
       layout = next;

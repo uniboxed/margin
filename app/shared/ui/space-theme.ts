@@ -4,6 +4,7 @@
 // imported theme removed since) is drawn with the profile's, else Arcadia: never an error, the space's choice kept.
 import { PACKAGE_THEMES, PACKAGE_THEME_NAMES } from './themes/packages.ts';
 import { userThemeList } from './settings-form.ts';
+import { schemeOf } from './theme-options.ts';
 
 export type ThemeChoice = { id: string, name: string };
 
@@ -24,6 +25,14 @@ export function spaceThemeId(space: { theme?: string } | null | undefined, setti
   if (there(space?.theme)) return space.theme;
   if (there(settings?.theme)) return settings.theme;
   return PACKAGE_THEMES[0];
+}
+
+/** Whether space `id` is drawn dark where its background says neither: as its theme was given a light or dark
+ *  (ui/theme-options.ts; Margin.app's web view is drawn in it too), else as the system is. */
+export function spaceDark(state: { spaces?: any[], settings?: any } | null | undefined, id: string | null | undefined, features: any, system: boolean): boolean {
+  const space = id && features?.themeScheme === true && state?.settings?.themes ? state.spaces?.find((s) => s?.id === id) : null;
+  const scheme = space ? schemeOf(state!.settings, spaceThemeId(space, state!.settings, features)) : null;
+  return scheme ? scheme === 'dark' : system;
 }
 
 /** The setting naming the theme a new space is made with (the theme store's "Use it for new spaces"): a theme's id; none,

@@ -974,6 +974,10 @@ Classes and variables Margin sets for you to style:
   needs a copy outside it: the copy's dark isn't the page's), its `color-scheme` (for your `light-dark()`s) and its
   `color` (inherited as your root resolved it). Every built-in theme does (Arcadia, Neubrutalism, Pixel, Liquid Glass,
   Material: the end of each one's style sheet, or Arcadia's copy rules); nothing of it applies at rest;
+  With the default transition ("With the slide"), a space of another theme needs none of this in Margin.app's own window: it comes
+  in drawn whole in its own theme (`ui/next-space.ts`), your template and style sheet drawn once more in a still copy that nothing
+  can be pressed in, and only its `[data-swipe-pane]` parts move. The copy must look as your theme does at rest: don't let what's
+  seen at rest wait for an animation or for the pointer;
 - `--m-menu-x`, `--m-menu-y` (`<m-menu>`), `--m-reveal-zone` (`m-peek`), `--m-page-left`, `--m-page-top`,
   `--m-page-right`, `--m-page-bottom`, `--m-page-radius` (on the root while the preview card is up: the page's place),
   `--m-<setting>` (your settings);
