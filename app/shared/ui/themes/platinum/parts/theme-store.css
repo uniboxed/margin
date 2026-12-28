@@ -29,6 +29,7 @@
   h2, h3 { font: 12px/16px var(--o-bold); }
   .cap b { padding: 1px 3px 0; margin-left: -3px; font: 12px/16px var(--o-bold); }
   .cap .line { font: 12px/16px var(--k-font); color: var(--o-sub); }
+  .plain, .any:not([data-on]) { color: var(--o-sub); }
   .card:hover .cap b { background: var(--o-chip); color: var(--o-chip-ink); }
   .ui-row { border-color: light-dark(#ffffff, #3a3a3f); }
   .ink { width: 19px; height: 17px; border: 1px solid #000000; box-shadow: inset 1px 1px rgb(255 255 255 / 60%); }

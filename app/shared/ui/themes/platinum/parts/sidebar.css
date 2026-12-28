@@ -1,6 +1,6 @@
 /* The desktop's near side: the list's window, the player under it, the bottom edge across the window (looks/across.css). */
 .platinum .margin-sidebar {
-  position: absolute; z-index: 1; top: 0; left: 0; width: var(--width); height: 100%;
+  position: absolute; z-index: 1; top: 0; left: 0; width: min(var(--width), 100vw); height: 100%;
   display: flex; flex-direction: column; gap: 6px; padding: var(--frame-inset) calc(var(--frame-inset) + 6px) var(--frame-inset) var(--frame-inset);
   color: var(--o-ink); isolation: isolate;
 }

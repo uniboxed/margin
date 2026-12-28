@@ -35,7 +35,7 @@
   --o-hl-ink: light-dark(#000000, #ffffff);
   --o-hover: light-dark(#ccccff, #44445f);
   /* Pressed in. */
-  --o-on: light-dark(#888888, #232326);
+  --o-on: light-dark(#707070, #232326);
   --o-on-lo: light-dark(#555555, #121214);
   --o-down: light-dark(#666666, #1b1b1e);
   /* The accent's ramp, from the lightest: scroll bars, menus, rings, triangles (the option Variation). */
@@ -332,7 +332,7 @@
   .ui-field { box-sizing: border-box; height: 22px; min-height: 22px; padding: 1px 5px 0; border: 1px solid #000000; background: var(--o-well); box-shadow: var(--o-sunk); color: var(--o-ink); font: 12px/16px var(--k-font); }
   .ui-field:focus, .ui-field:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--o-ring); }
   .ui-note { opacity: 1; color: var(--o-sub); font: 12px/15px var(--k-font); }
-  .ui-foot { border: 0; background: linear-gradient(var(--o-shade) 1px, var(--o-hi) 1px 2px, transparent 2px); }
+  .ui-foot { border: 0; background: none; box-shadow: inset 0 1px var(--o-shade), inset 0 2px var(--o-hi); }
   svg.k-i { color: var(--i-n); stroke-width: 0; stroke-linecap: butt; stroke-linejoin: miter; shape-rendering: crispEdges; }
   .p-l { stroke: var(--i-l); }
   .p-m { stroke: var(--i-m); }

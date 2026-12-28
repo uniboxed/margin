@@ -35,7 +35,7 @@
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top .reload { left: 101px; }
 /* On the right: the page is at the left, its sidebar button at the end by the sidebar. */
 .arcadia.platinum[data-side="right"] .margin-sidebar .top { left: calc(100% - 100vw + var(--card-far)); right: 0; }
-.arcadia.platinum[data-side="right"] .top .window-controls { left: auto; right: var(--frame-inset); width: calc(var(--width) - 2 * var(--frame-inset) - 6px); }
+.arcadia.platinum[data-side="right"] .top .window-controls { left: auto; right: var(--frame-inset); width: calc(min(var(--width), 100vw) - 2 * var(--frame-inset) - 6px); }
 .arcadia.platinum[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top .back { left: 9px; }
 .arcadia.platinum[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top .forward { left: 36px; }
 .arcadia.platinum[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .top .reload { left: 69px; }

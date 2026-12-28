@@ -4,7 +4,7 @@
 .arcadia.platinum.look-lid:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .notice { top: calc(var(--card-top) + var(--k-lid) + var(--m-bar-height, 0px) + 12px); }
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .notice { top: calc(var(--card-top) + var(--m-bar-height, 0px) + 12px); }
 .arcadia.platinum[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 12px); }
-.arcadia.platinum[m-sidebar-fixed] .notice { top: 72px; }
+.arcadia.platinum[m-sidebar-fixed] .notice { top: 72px; right: 12px; left: auto; width: calc(100vw - 24px); }
 .platinum .notice .pt-pal-body { display: grid; grid-template-columns: 17px 1fr; gap: 10px 11px; padding: 11px 11px 9px 13px; background: var(--o-note); color: var(--o-note-ink); }
 .platinum .note-mark { width: 17px; height: 15px; }
 .platinum .notice .text { align-self: center; min-width: 0; overflow-wrap: anywhere; text-wrap: pretty; font: 12px/16px var(--k-font); }
