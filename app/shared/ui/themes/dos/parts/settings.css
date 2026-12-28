@@ -17,10 +17,12 @@
 .arcadia .settings-category:focus-visible { background: #ffff55; }
 .arcadia .settings-category:active { background: #000000; color: #ffffff; }
 
-.settings-pane { position: relative; min-width: 0; min-height: 0; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; padding: 0 27px; background: linear-gradient(#000000, #000000) 3px 9px / 2px calc(100% - 19px) no-repeat, linear-gradient(#000000, #000000) right 3px top 9px / 2px calc(100% - 19px) no-repeat; }
+.settings-pane { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; padding: 0 27px; background: linear-gradient(#000000, #000000) 3px 9px / 2px calc(100% - 19px) no-repeat, linear-gradient(#000000, #000000) right 3px top 9px / 2px calc(100% - 19px) no-repeat; }
+.settings-pane > * { flex: none; }
 .pane-title { position: sticky; z-index: 1; top: 0; height: 20px; margin: 0 -22px; font: inherit; background: linear-gradient(#000000, #000000) 0 9px / 100% 1px no-repeat, var(--g-paper); }
 .pane-title > span { margin-left: 13px; padding: 0 9px; background: var(--g-paper); }
-.pane-end { position: sticky; z-index: 1; bottom: 0; display: block; height: 20px; margin: 20px -22px 0; background: linear-gradient(#000000, #000000) 0 9px / 100% 1px no-repeat, var(--g-paper); }
+.pane-end { position: sticky; z-index: 1; bottom: 0; display: block; height: 20px; margin: auto -22px 0; background: linear-gradient(#000000, #000000) 0 9px / 100% 1px no-repeat, var(--g-paper); }
 .settings-pane > :is(.pane-head, .settings-slot) { display: block; max-width: 630px; }
+.settings-pane > .settings-slot { padding-bottom: 20px; }
 .pane-help { margin: 20px 0; }
 .pane-help:empty { display: none; }
