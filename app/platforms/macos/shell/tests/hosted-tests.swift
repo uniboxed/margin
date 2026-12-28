@@ -1530,7 +1530,7 @@ func hostedCameBackTests() {
     r.run { await r.session.show(sound, url: nil, target: nil, windowId: 1) }
     r.run { r.engine.poll() }
     let safari = r.w.pid(FakeHostWorld.safari), number = r.engine.window(of: id), copy = r.session.safariWindows["s-default"]
-    let record = HostMarker.read(marker)?.pages ?? []
+    let record = (HostMarker.read(marker)?.pages ?? []).filter { $0.role == "main" } // (and one made ahead, for a split)
     check("came back: its pages' window on record, with the items open in it, no address", record.count == 1 && record.first?.items == [form, sound].sorted() && record.first?.copy == copy
           && !((try? String(contentsOf: marker, encoding: .utf8)) ?? "").contains("example"), "\(record)")
     let next = launch(r.w, links: r.links), asked = r.links.asked.count

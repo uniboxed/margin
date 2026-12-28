@@ -194,7 +194,7 @@ func marginWindowTests() {
     let arrow = { (n: Int) in String(Character(Unicode.Scalar(UInt32(n))!)) }
     let keys: [(MarginMenuAction, String, NSEvent.ModifierFlags)] = [
         (.toggleSidebar, "s", .option), (.intelligence, "i", [.command, .control]), (.reopenTab, "t", [.command, .shift]), (.pinTab, "d", .command), (.editAddress, "l", .command),
-        (.copyAddress, "c", [.command, .shift]), (.addSplit, "=", [.control, .shift]), (.nextTab, arrow(NSDownArrowFunctionKey), [.command, .option]), (.previousSpace, arrow(NSLeftArrowFunctionKey), [.command, .option]), (.back, "", []),
+        (.copyAddress, "c", [.command, .shift]), (.addSplit, "=", [.control, .shift]), (.nextTab, arrow(NSDownArrowFunctionKey), [.command, .option]), (.previousSpace, arrow(NSLeftArrowFunctionKey), [.command, .option]), (.back, "", .command),
     ]
     let unlike = keys.filter { k in key(k.0).map { $0 == (k.1, k.2) } != true }.map { "\($0.0): \(String(describing: key($0.0)))" }
     check("hosted: an item shows the key Margin holds for it, one with none shows none", unlike.isEmpty, unlike.joined(separator: ", "))
