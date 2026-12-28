@@ -8,7 +8,9 @@
 // (ui/behaviors/menu-items.ts), checked like any action, two-value ones
 // included. Margin places `<m-menu>` at the pointer, kept inside the
 // window (`--m-menu-x`, `--m-menu-y`), and gives it the keys: ↓/↑ move
-// between items (the pointer too), Enter runs one, Escape closes. A press
+// between items (the pointer too), a letter goes to the next one that begins
+// with what's typed, as in the Mac's menus, Enter runs one, Escape closes (the
+// keys go back to where they were). A press
 // anywhere else, the window losing focus, or the row going away closes it.
 // An item that asks first (Delete Space, in a theme that draws none of
 // Margin's questions) says "Really delete?" on its first press.
@@ -23,12 +25,18 @@ import { arcadiaBuilt } from '../themes/packages.ts';
 // What a row's action says it is (for rows with no m-drag).
 const ROW_OF_ACTION: Record<string, MenuTarget['kind']> = { 'tab.activate': 'tab', 'split.focus': 'tab', 'pin.open': 'pin', 'favorite.open': 'favorite', 'folder.toggle': 'folder', 'space.switch': 'space', 'space.edit': 'space', 'archive.restore': 'archived', 'archive.remove': 'archived' };
 
+/** A name as it's compared with what's typed: no capitals, no accents. */
+const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
 export function installMenus(rt: Rt) {
   const { view, container, doc } = rt;
   let keyboardMenu: HTMLElement | null = null;
   let pointedRow: Element | null = null;
   let expandedRow: HTMLElement | null = null;
   let placed = ''; // the menu placed last (kind, id, point, size)
+  let before: HTMLElement | null = null; // what had the keys as the menu opened, and whether it gets them back
+  let back = false;
+  let typed = '', typedAt = 0; // the letters typed at the items, and when the last one was
 
   const slot = () => ((view.rootElement()?.querySelector('m-menu') ?? null) as HTMLElement | null);
   const open = () => !!rt.ui.menu;
@@ -76,6 +84,7 @@ export function installMenus(rt: Rt) {
     const selection = rt.behaviors.selection.menuFor(target.kind, target.id);
     // (A favorite's tile shows no name in most themes: nothing to rename there.)
     const named = target.kind === 'favorite' || target.kind === 'tab' ? rt.behaviors.rename.shown(target.kind, target.id) : undefined;
+    if (!open()) [before, back, typed] = [container.activeElement as HTMLElement | null, false, ''];
     const creates = view.reads('newSpace') || undefined, asks = rt.behaviors.editor.asks();
     rt.setUi({ menu: { ...target, kind: target.kind, named, creates, asks, id: target.id ?? null, x: point.x, y: point.y, above, confirming: null, look: lookOf(target.kind), selection } });
     if (!rt.vm?.menu) { rt.setUi({ menu: null }); return false; }
@@ -130,7 +139,7 @@ export function installMenus(rt: Rt) {
       rt.dispatch('menu.run', 'return', 'behavior');
       return;
     }
-    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); back = true; close(); return; }
     let current = container.activeElement;
     if (compact) {
       const pointed = !s.hasAttribute('m-keyboard') && s.querySelector('.menu-item' + hover);
@@ -143,6 +152,23 @@ export function installMenus(rt: Rt) {
         rt.dispatch('menu.run', hit.arg, 'behavior');
         return;
       }
+    }
+    // (Letters go to an item by its name; Space is one of them only within a name begun.)
+    const going = typed && e.timeStamp - typedAt < 800;
+    if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey && !e.isComposing && (e.key !== ' ' || going)) {
+      e.preventDefault();
+      const letter = plain(e.key);
+      // (The same letter again: the next one with it.)
+      typed = going && typed !== letter ? typed + letter : letter;
+      typedAt = e.timeStamp;
+      const names = new Map(rt.vm?.menu?.panels.flatMap((p) => p.items.map((i) => [i.id, plain(i.label ?? '')] as const)));
+      const rows = items(s, !!menu.group), at = rows.findIndex((el) => el === current);
+      const from = typed.length > 1 ? Math.max(at, 0) : at + 1;
+      const to = [...rows.slice(from), ...rows.slice(0, from)].find((el) => names.get(String(view.actionOf(el)?.arg))?.startsWith(typed));
+      if (!to) return;
+      keyboard(s);
+      to.focus();
+      return;
     }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && !(compact && ['Home', 'End', 'Tab'].includes(e.key))) return;
     e.preventDefault();
@@ -249,6 +275,11 @@ export function installMenus(rt: Rt) {
     afterRender(vm: ViewModel) {
       if (rt.ui.menu && !vm.menu) { close(); return; } // its row is gone
       if (!vm.menu) {
+        // (Closed by Escape: nothing else has asked for the keys.)
+        const had = before, now = container.activeElement;
+        before = null;
+        if (back && had?.isConnected && (!now || now === rt.doc.body || now.localName === 'm-menu')) had.focus({ preventScroll: true });
+        back = false;
         stopHover();
         keyboardMenu?.removeAttribute('m-keyboard');
         keyboardMenu = null;
