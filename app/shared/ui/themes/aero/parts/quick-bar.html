@@ -13,9 +13,9 @@
           <m-if test="quickBar.hasSpaces"><button class="quick-more" m-attr:aria-label="{{quickBar.labels.menu}}" m-action="quickBar.menu"><!-- icon: chevron-down --><svg viewBox="0 0 24 24" aria-hidden="true"></svg></button></m-if>
         </span>
         <span class="quick-lights">
-          <button class="window-button minimize" m-attr:aria-label="{{quickBar.labels.minimize}}" m-action="quickBar.minimize"><svg viewBox="0 0 16 12" aria-hidden="true"><path d="M3 6.5h10v3H3Z"/></svg></button>
-          <button class="window-button full" m-attr:aria-label="{{quickBar.labels.zoom}}" m-action="quickBar.zoom"><svg viewBox="0 0 16 12" aria-hidden="true"><path fill-rule="evenodd" d="M2.5 1.5h11v9h-11ZM5 4.5V8h6V4.5Z"/></svg></button>
-          <button class="window-button close" m-attr:aria-label="{{quickBar.labels.close}}" m-action="quickBar.close"><svg viewBox="0 0 16 12" aria-hidden="true"><path d="M2.5 1h3.7L8 3.3 9.8 1h3.7L10 6l3.5 5H9.8L8 8.7 6.2 11H2.5L6 6Z"/></svg></button>
+          <button class="window-button quick-minimize minimize" m-attr:aria-label="{{quickBar.labels.minimize}}" m-action="quickBar.minimize"><svg viewBox="0 0 16 12" aria-hidden="true"><path d="M3 6.5h10v3H3Z"/></svg></button>
+          <button class="window-button quick-zoom full" m-attr:aria-label="{{quickBar.labels.zoom}}" m-action="quickBar.zoom"><svg viewBox="0 0 16 12" aria-hidden="true"><path fill-rule="evenodd" d="M2.5 1.5h11v9h-11ZM5 4.5V8h6V4.5Z"/></svg></button>
+          <button class="window-button quick-close close" m-attr:aria-label="{{quickBar.labels.close}}" m-action="quickBar.close"><svg viewBox="0 0 16 12" aria-hidden="true"><path d="M2.5 1h3.7L8 3.3 9.8 1h3.7L10 6l3.5 5H9.8L8 8.7 6.2 11H2.5L6 6Z"/></svg></button>
         </span>
       </div>
       <m-if test="quickBar.menuOpen">

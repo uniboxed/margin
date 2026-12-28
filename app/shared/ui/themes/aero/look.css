@@ -113,6 +113,8 @@
 
 /* ---- The sidebar ----------------------------------------------------------- */
 .arcadia.aero .margin-sidebar { color: var(--k-fg); font: 13px/1.3 var(--k-font); }
+.arcadia.aero[m-background] .margin-sidebar { color: var(--m-fg); }
+:where(.aero .margin-sidebar) > * { color: var(--k-fg); }
 .arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding: var(--k-strip) 0 calc(var(--k-foot) + var(--k-inset)) var(--k-inset); }
 .arcadia.aero[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding: var(--k-strip) var(--k-inset) calc(var(--k-foot) + var(--k-inset)) 0; }
 /* The white pane: the favorites, the space's folders and tabs, what's playing. */

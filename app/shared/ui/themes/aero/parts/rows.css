@@ -7,7 +7,7 @@
 /* A row: its picture under the names of the group's head. */
 .aero .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder) { position: relative; flex: none; display: flex; align-items: center; gap: var(--k-icon-gap); height: var(--k-row); padding: 0 8px 0 23px; border: 1px solid transparent; border-radius: var(--k-r); outline: none; color: var(--k-fg); font: var(--k-weight) var(--k-size)/19px var(--k-font); }
 .arcadia.aero:not(.m-dragging) .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):not(.m-drag-ghost)::before { content: ""; position: absolute; inset: -1px 0 100%; }
-.aero .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):hover { border-color: var(--w-hov-edge); background: var(--w-hov); box-shadow: var(--w-gloss); }
+.aero .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):hover { border-color: var(--w-hov-edge); background: var(--w-hov) light-dark(#f3f8fe, #1d3247); box-shadow: var(--w-gloss); }
 .aero .margin-sidebar :is(.tab, .pin, .new-tab-row).active { border-color: var(--w-sel-edge); background: var(--w-sel); box-shadow: var(--w-gloss); }
 .aero .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder).m-pressed { border-color: var(--w-sel-edge); background: var(--k-press); box-shadow: none; }
 /* (Its page still in sight while a new tab is chosen: the gray of a list that doesn't have the keyboard.) */
@@ -18,12 +18,12 @@
 .aero .margin-sidebar :is(.tab, .pin, .folder) .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .aero .margin-sidebar :is(.tab, .pin) > .title { flex: 1; }
 .aero .margin-sidebar :is(.tab, .pin, .split-pane-btn) .avatar { flex: none; width: 16px; height: 16px; border-radius: 2px; }
-.aero .margin-sidebar :is(.tab, .pin, .split-pane-btn) .avatar.app { width: 18px; height: 18px; margin: -1px; }
+.aero .margin-sidebar :is(.tab, .pin, .split-pane-btn) .avatar.app { width: 20px; height: 20px; margin: -2px; }
 .aero .margin-sidebar :is(.tab, .pin, .split-pane-btn).asleep .avatar { opacity: 0.45; }
 .aero .margin-sidebar :is(.tab, .pin, .split-pane-btn).muted .avatar { opacity: 0.6; }
 .aero .margin-sidebar :is(.tab, .pin, .split-pane-btn).asleep > .title { color: var(--k-muted); }
 /* (No picture yet, its page on the way: the empty page of a file.) */
-.aero .margin-sidebar :is(.tab, .pin).busy .avatar.letter { width: 12px; height: 14px; margin: 1px 2px; border: 1px solid light-dark(#9fb0c2, #5f7488); border-radius: 1px; background: linear-gradient(light-dark(#ffffff, #2a3b4c), light-dark(#eaf1f8, #1f2e3d)); color: transparent; }
+.aero .margin-sidebar :is(.tab, .pin).busy .avatar.letter { width: 14px; height: 16px; margin: 0 1px; border: 1px solid light-dark(#9fb0c2, #5f7488); border-radius: 1px; background: linear-gradient(light-dark(#ffffff, #2a3b4c), light-dark(#eaf1f8, #1f2e3d)) light-dark(#eaf1f8, #1f2e3d); color: transparent; }
 .aero .margin-sidebar .new-tab-row { color: var(--k-muted); }
 .aero .margin-sidebar .new-tab-row:is(:hover, .active) { color: var(--k-fg); }
 .aero .margin-sidebar .new-tab-row .plus { flex: none; display: grid; width: 16px; height: 16px; }
@@ -100,9 +100,8 @@
   .aero .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 12px); }
 }
 
-/* A name being typed: a white field over the row, the words chosen in it on the accent. */
+/* A name being typed stays where it was, no box round it; what's marked in it on the system's blue. */
 .arcadia.aero .margin-sidebar .m-renaming { --mark: var(--w-pick, #3399ff); --mark-fg: #ffffff; }
-.arcadia.aero .margin-sidebar .m-renaming[contenteditable] { margin: 0 -3px; padding: 0 2px; outline: 1px solid var(--w-field-on); outline-offset: 0; border-radius: 0; background: var(--w-field); color: var(--k-fg); line-height: 19px; }
 .aero .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ .icon { visibility: hidden; }
 
 /* Dragging: the row goes with the pointer, see-through, as Windows drags; a black mark with ends where it would land. */

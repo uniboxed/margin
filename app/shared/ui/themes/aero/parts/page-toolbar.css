@@ -8,6 +8,8 @@
 .arcadia.aero m-page-toolbar button:enabled:is(:hover, [aria-expanded="true"], [aria-busy="true"]):not(.m-tool-url) { border-color: color-mix(in srgb, currentColor 38%, transparent); background: linear-gradient(light-dark(rgb(255 255 255 / 92%), rgb(255 255 255 / 24%)), light-dark(rgb(255 255 255 / 50%), rgb(255 255 255 / 10%)) 48%, light-dark(rgb(255 255 255 / 12%), rgb(255 255 255 / 3%)) 50%, light-dark(rgb(255 255 255 / 45%), rgb(255 255 255 / 12%))); box-shadow: var(--w-gloss); }
 .arcadia.aero m-page-toolbar button:enabled:active:not(.m-tool-url) { background: color-mix(in srgb, currentColor 16%, transparent); box-shadow: inset 0 1px 2px rgb(0 0 0 / 22%); }
 .arcadia.aero m-page-toolbar .m-tool-url { margin: 0 4px; border: 1px solid color-mix(in srgb, currentColor 34%, transparent); border-radius: 2px; background: light-dark(rgb(255 255 255 / 72%), rgb(6 12 20 / 46%)); box-shadow: inset 0 1px 1px rgb(0 0 0 / 8%); font-weight: 400; }
+/* (Between them as much room as Margin takes off, so the address is in the middle.) */
+:is([m-page-toolbar="compact"] .arcadia.aero, .arcadia.aero[m-page-toolbar="compact"]) m-page-toolbar button[data-tool="copy"] { width: 24px; margin-right: -4px; }
 .arcadia.aero m-page-toolbar .m-tool-url:enabled:hover { background: light-dark(rgb(255 255 255 / 94%), rgb(6 12 20 / 66%)); }
 [m-page-toolbar="compact"] .aero m-page-toolbar :is(.m-tool-url, [data-tool="copy"]), .aero[m-page-toolbar="compact"] m-page-toolbar :is(.m-tool-url, [data-tool="copy"]) { height: 24px; }
 .aero[m-page-toolbar="compact"] m-page-toolbar [data-tool="copy"] { width: 24px; margin-right: -2px; }

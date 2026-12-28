@@ -16,7 +16,7 @@
 .aero .menu-item[data-icon="return"] { font-weight: 600; }
 .arcadia.aero .menu-item.danger { color: light-dark(#a3151f, #ffa79f); }
 .aero .menu-item.inert { color: light-dark(#6a6f75, #8b9aa8); }
-.arcadia.aero m-menu .menu-item[aria-expanded="true"]:not([m-hover-away]), .arcadia.aero m-menu:not([m-keyboard]) .menu-item:hover:not(.inert), .arcadia.aero m-menu[m-keyboard] .menu-item:focus { border-color: light-dark(#aecff7, #56809f); background: linear-gradient(light-dark(rgb(255 255 255 / 85%), rgb(150 200 240 / 24%)), light-dark(rgb(196 222 252 / 78%), rgb(90 150 205 / 30%))); box-shadow: var(--w-gloss); }
+.arcadia.aero m-menu .menu-item[aria-expanded="true"]:not([m-hover-away]), .arcadia.aero m-menu:not([m-keyboard]) .menu-item:hover:not(.inert), .arcadia.aero m-menu[m-keyboard] .menu-item:focus { border-color: light-dark(#aecff7, #56809f); background: linear-gradient(light-dark(rgb(255 255 255 / 85%), rgb(150 200 240 / 24%)), light-dark(rgb(196 222 252 / 78%), rgb(90 150 205 / 30%))) light-dark(#eef4fb, #35495b); box-shadow: var(--w-gloss); }
 .arcadia.aero m-menu .menu-item:enabled:active:not(.inert) { border-color: light-dark(#7da2ce, #7fbdee); background: linear-gradient(light-dark(#dcebfd, #274863), light-dark(#c1dcfc, #31597c)); }
 .arcadia.aero m-menu .menu-item.confirming { border-color: light-dark(#d9a8a4, #8a4a46); background: linear-gradient(light-dark(#fff3f1, #472a2b), light-dark(#fbd9d4, #5b3232)); font-weight: 600; }
 .aero .menu-separator { height: 1px; margin: 3px 0 4px 31px; background: light-dark(#e0e0e0, #16212c); box-shadow: 0 1px 0 light-dark(#ffffff, #31414f); }

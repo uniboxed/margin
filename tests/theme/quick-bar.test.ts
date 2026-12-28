@@ -101,9 +101,9 @@ for (const [name, engine] of ENGINES) {
           assert.ok(read.root, 'the theme\'s part drawn');
           assert.equal(Math.round(read.bar!.h), 52, 'as tall as the toolbar it covers');
           assert.equal(Math.round(read.bar!.y), 0);
-          // (Together at one end: the left as on the Mac, or the right where the system a theme is drawn after has them there.)
+          // (Windows 7's Close is the widest. Together at one end: the left as on the Mac, or the right where the system a theme is drawn after has them there.)
           const lights = [read.close, read.min, read.zoom], from = read.bar!.x + read.bar!.w;
-          for (const b of lights) assert.ok(b && b.w >= 10 && b.w <= 30, `the window's buttons to press: ${JSON.stringify(b)}`);
+          for (const b of lights) assert.ok(b && b.w >= 10 && b.w <= 48, `the window's buttons to press: ${JSON.stringify(b)}`);
           assert.ok(lights.every((b) => b!.x < 100) || lights.every((b) => b!.x > from - 130 && b!.x + b!.w <= from), `the window's buttons at one end: ${JSON.stringify(lights)}`);
           assert.deepEqual(read.labels, ['Close', 'Minimize', 'Full Screen']);
           // (Arcadia's: its profile a pill of its own, the host in the middle.)
