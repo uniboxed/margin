@@ -1,0 +1,41 @@
+  <!-- Its fields: an etched box for each group with its name on the line; names at the right of their column, pop-up menus and
+       check boxes at the left of theirs, a small gray line that says what each is for. -->
+  <template m-part="settings">
+    <div class="settings-form">
+      <m-for each="settingsForm.groups" as="g">
+        <section class="setting-group" m-attr:data-group="{{g.id}}">
+          <m-if test="g.hasLabel"><h3 class="group-label">{{g.label}}</h3></m-if>
+          <m-if test="g.hasFields">
+            <div class="setting-rows">
+              <m-for each="g.fields" as="f">
+                <m-if test="f.isInfo">
+                  <p class="setting info" m-class:ready="{{f.isReady}}"><m-if test="f.isReady"><!-- icon: check --><svg class="ready-mark" viewBox="0 -.5 16 16" aria-hidden="true"></svg></m-if><span>{{f.label}}</span></p>
+                  <m-else>
+                    <m-if test="f.isButton">
+                      <div class="setting" m-class:joined="{{f.joined}}">
+                        <span class="label"><m-if test="f.hasTitle">{{f.title}}</m-if></span>
+                        <button class="setting-button pt-btn" m-attr:disabled="{{f.disabled}}" m-action="settings.run" m-arg="{{f.id}}">{{f.label}}</button>
+                        <m-if test="f.hasNote"><span class="help" role="status" m-class:error="{{f.error}}">{{f.note}}</span></m-if>
+                      </div>
+                      <m-else>
+                        <label class="setting" m-class:disabled="{{f.disabled}}" m-class:stacked="{{f.isList}}" m-class:checks="{{f.isToggle}}">
+                          <m-if test="f.isToggle"><input class="toggle" m-input="setting-toggle"></m-if>
+                          <span class="label">{{f.label}}</span>
+                          <m-if test="f.isChoice"><span class="pop-up"><select class="choice" m-input="setting-choice"></select></span></m-if>
+                          <m-if test="f.isNumber"><input class="number pt-field" m-input="setting-number"></m-if>
+                          <m-if test="f.isColor"><input class="color" m-input="setting-color"></m-if>
+                          <m-if test="f.isShortcut"><input class="shortcut pt-field" m-input="setting-shortcut" m-class:recording="{{f.recording}}"></m-if>
+                          <m-if test="f.isList"><textarea class="list pt-field" m-input="setting-list" rows="3" spellcheck="false" autocomplete="off"></textarea></m-if>
+                          <m-if test="f.hasNote"><span class="help" role="status" m-class:error="{{f.error}}">{{f.note}}</span></m-if>
+                        </label>
+                      </m-else>
+                    </m-if>
+                  </m-else>
+                </m-if>
+              </m-for>
+            </div>
+          </m-if>
+        </section>
+      </m-for>
+    </div>
+  </template>

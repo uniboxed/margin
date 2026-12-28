@@ -114,7 +114,7 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   omarchy: look('#7aa2f7', 0, '#e6e7ed', '#1a1b26'),
   ubuntu: look('#e95420', 0, '#fafafa', '#2c2c2c'),
   plasma: look('#3daee9', 0, '#eff0f1', '#202326'),
-  platinum: look('#666699', 0, '#dddddd', '#3f3f43'),
+  platinum: look('#6666cc', 0.38, '#5c5c62', '#1e1e24', 0.17),
   macintosh: look('#000000', 0, '#ffffff', '#000000'),
   nextstep: look('#555577', 0, '#aaaaaa', '#3a3a3d'),
   beos: look('#336698', 0, '#d8d8d8', '#38383b'),

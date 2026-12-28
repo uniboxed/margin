@@ -1,0 +1,31 @@
+      <!-- Settings: a control panel on the desktop, folder tabs along its top (these slope; the spaces' don't), changes at once. -->
+      <main class="settings-page">
+        <div class="cp pt-win">
+          <div class="pt-bar" aria-hidden="true"><span class="pt-rib"></span><span class="pt-name"><!-- icon: settings --><svg class="pt-i" viewBox="0 -.5 16 16" aria-hidden="true"></svg><span>{{settingsTab.title}}</span></span><span class="pt-rib"></span></div>
+          <div class="cp-body pt-body">
+            <nav class="settings-nav" m-attr:aria-label="{{settingsTab.title}}">
+              <h1 class="settings-title">{{settingsTab.title}}</h1>
+              <ul class="settings-categories">
+                <m-for each="settingsTab.categories" as="c">
+                  <li>
+                    <button class="settings-category" m-class:selected="{{c.selected}}" m-attr:aria-current="{{c.selected}}" m-attr:data-category="{{c.id}}" m-action="settings.category" m-arg="{{c.id}}">
+                      <span class="category-icon" aria-hidden="true"><m-if test="c.isAppearance"><!-- icon: appearance --><svg class="pt-i" viewBox="0 -.5 16 16" aria-hidden="true"></svg></m-if><m-if test="c.isTabs"><!-- icon: tabs --><svg class="pt-i" viewBox="0 -.5 16 16" aria-hidden="true"></svg></m-if><m-if test="c.isBrowsing"><!-- icon: globe --><svg class="pt-i" viewBox="0 -.5 16 16" aria-hidden="true"></svg></m-if><m-if test="c.isApps"><!-- icon: apps --><svg class="pt-i" viewBox="0 -.5 16 16" aria-hidden="true"></svg></m-if><m-if test="c.isBrowser"><!-- icon: window --><svg class="pt-i" viewBox="0 -.5 16 16" aria-hidden="true"></svg></m-if><m-if test="c.isBrief"><!-- icon: note --><svg class="pt-i" viewBox="0 -.5 16 16" aria-hidden="true"></svg></m-if><m-if test="c.isKeyboard"><!-- icon: keyboard --><svg class="pt-i" viewBox="0 -.5 16 16" aria-hidden="true"></svg></m-if></span>
+                      <span class="category-label">{{c.label}}</span>
+                    </button>
+                  </li>
+                </m-for>
+              </ul>
+            </nav>
+            <section class="settings-pane pt-scroll" m-attr:data-category="{{settingsTab.current.id}}">
+              <header class="pane-head">
+                <h2 class="pane-title">{{settingsTab.current.label}}</h2>
+                <p class="pane-help">{{settingsTab.current.help}}</p>
+                <m-if test="settingsTab.canSearch">
+                  <label class="settings-search"><!-- icon: search --><svg class="pt-i" viewBox="0 -.5 16 16" aria-hidden="true"></svg><input class="pt-field" type="text" m-input="settings-search" m-attr:placeholder="{{settingsTab.searchLabel}}" m-attr:aria-label="{{settingsTab.searchLabel}}" autocomplete="off" spellcheck="false"></label>
+                </m-if>
+              </header>
+              <m-settings class="settings-slot"></m-settings>
+            </section>
+          </div>
+        </div>
+      </main>

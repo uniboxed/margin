@@ -45,6 +45,9 @@ export const OPTION_FINDS: Readonly<Record<string, string>> = {
   'aqua.pattern': 'its pinstripes as --stripes',
   'plasma.palette': 'its bars as --head: …#dee0e2…, --cap: var(--head) and --cap-fg; its popups by their classes, colored by light-dark()',
   'plasma.panel': 'the room round its panel as --gap',
+  'platinum.highlight': 'what is chosen in a list box as --o-hl',
+  'platinum.letters': 'its bold face as var(--o-bold)',
+  'platinum.pattern': 'the desktop\'s weave as --o-weave',
   'aero.lights': 'its light as .margin-sidebar::before and .margin-sidebar .top::before',
 };
 /** What option `o` finds in theme `id`. */

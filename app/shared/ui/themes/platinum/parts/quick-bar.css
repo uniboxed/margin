@@ -1,0 +1,36 @@
+/* The bar over a quick window, one strip with the boxes at its left: its height is the toolbar's it covers. */
+.arcadia.platinum.quick-bar-root { --quick-row: 26; --quick-rows: 8; --quick-menu: 46; position: relative; color: var(--o-ink); font: 12px/16px var(--k-font); }
+.platinum .quick-bar { position: relative; display: flex; align-items: center; gap: 10px; box-sizing: border-box; padding: 0 9px 0 11px; border: 1px solid var(--o-line); border-width: 0 0 1px; background: var(--o-frame); box-shadow: var(--o-up); }
+.platinum .quick-lights { flex: none; display: flex; align-items: center; gap: 9px; margin-right: 3px; }
+.arcadia.platinum .quick-lights > .quick-light { all: unset; position: relative; box-sizing: border-box; flex: none; width: 13px; height: 13px; border: 1px solid; border-color: var(--o-shade) var(--o-hi) var(--o-hi) var(--o-shade); border-radius: 0; }
+.platinum .quick-lights:hover > .quick-light { --b1: var(--o-a3); --b2: #eeeeff; --b3: var(--o-a1); --b4: var(--o-a3); }
+.platinum .quick-lights > .quick-light:active { --b1: #444444; --b2: #999999; --b3: #555555; --b4: #888888; }
+.platinum .blurred .quick-lights:not(:hover) > .quick-light { opacity: .5; }
+.platinum .quick-field { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; height: 24px; padding: 0 28px 0 5px; }
+.platinum .quick-field[m-hover] { background: light-dark(#f4f4ff, #26262f); }
+.platinum .quick-profile { position: absolute; left: 5px; display: flex; align-items: center; gap: 4px; max-width: 30%; color: var(--o-sub); }
+.platinum .quick-profile svg { flex: none; width: 16px; height: 16px; }
+.platinum :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { min-width: 0; padding-top: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.platinum .quick-host { max-width: 38%; }
+.platinum .quick-copy { position: absolute; right: 6px; width: 16px; height: 16px; }
+.platinum .quick-copy > svg { position: absolute; inset: 0; width: 16px; height: 16px; }
+.platinum .quick-go { flex: none; display: flex; align-items: center; gap: 5px; max-width: 45%; }
+.platinum .quick-go > .quick-open { flex: 0 1 auto; min-width: 0; height: 22px; gap: 8px; }
+.platinum .quick-open[m-hover] { background: var(--o-hover); }
+.platinum .quick-open b { font-weight: 400; }
+.platinum .quick-open kbd { flex: none; margin: 0; padding: 0; background: none; color: inherit; font: inherit; opacity: 1; }
+.platinum .quick-more { width: 24px; height: 22px; }
+.platinum .quick-more[m-hover] { background: var(--o-hover); }
+.arcadia.platinum .quick-bar-menu { position: absolute; top: 4px; right: 8px; box-sizing: border-box; width: 244px; max-height: calc(100% - 8px); margin: 0; padding: 0; gap: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--o-line); border-radius: 0; background: var(--o-face); box-shadow: var(--o-drop); color: var(--o-ink); }
+.platinum .quick-find { flex: none; display: flex; align-items: center; gap: 7px; height: 38px; padding: 0 7px 0 9px; border-bottom: 1px solid var(--o-line); box-shadow: var(--o-soft); }
+.platinum .quick-find > svg { flex: none; width: 16px; height: 16px; }
+.platinum .quick-find > input { flex: 1; }
+.platinum .quick-find > .quick-more .pt-sub { scale: 1 -1; }
+.platinum .quick-list { min-height: 0; overflow-y: auto; padding: 1px 0; }
+.platinum .quick-menu-item { display: flex; align-items: center; gap: 9px; box-sizing: border-box; width: 100%; height: 26px; padding: 0 9px 0 12px; border-radius: 0; text-align: left; font: 12px/16px var(--o-bold); }
+.platinum .quick-menu-item.chosen, .platinum .quick-menu-item[m-hover] { background: var(--o-a4); color: #ffffff; }
+.platinum .quick-tile { --c: var(--row-color, var(--space-default)); }
+.platinum .quick-menu-item.iconless .quick-tile > span { display: none; }
+.platinum .quick-none { margin: 0; padding: 12px; text-align: center; color: var(--o-sub); }
+@media (max-width: 530px) { .platinum :is(.quick-open kbd, .quick-profile) { display: none; } .platinum .quick-host { max-width: 60%; } }
+@media (prefers-reduced-motion: no-preference) { .platinum .quick-field:active { background: var(--o-hl); } }
