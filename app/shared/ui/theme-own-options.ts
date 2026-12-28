@@ -104,7 +104,7 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   plasma: [
     // (Breeze Twilight: the panel and what opens from it dark in light mode too. Breeze Classic: a dark title bar alone.)
     { id: 'palette', name: 'Color scheme', help: 'In dark mode all three are Breeze Dark.', choices: [own(null, 'Breeze'),
-      own('twilight', 'Twilight', (css) => `${css}.arcadia.plasma :is(.panel,.palette,.library,.release-pop,.margin-sidebar .editor,.chip-tip,m-tool-hint,.toast-pill,.notice){color-scheme:dark;color:var(--k-fg)}.arcadia.plasma .palette .cmd-icon img{filter:invert(1)}@layer margin-library-panels{:host{color-scheme:dark}}@layer margin-activity{:host{color-scheme:dark}}`),
+      own('twilight', 'Twilight', (css) => `${css}.arcadia.plasma :is(.panel,.palette,.library,.release-pop,.margin-sidebar .editor,.chip-tip,m-tool-hint,.toast-pill,.notice){color-scheme:dark;color:var(--k-fg)}.arcadia.plasma .palette .cmd-icon img{filter:invert(1) hue-rotate(180deg)}@layer margin-library-panels{:host{color-scheme:dark}}@layer margin-activity{:host{color-scheme:dark}}`),
       own('classic', 'Classic', (css) => decl(decl(decl(css, ['--head'], (v) => v.replace('#dee0e2', '#eff0f1')), ['--cap'], (v) => (v === 'var(--head)' ? 'light-dark(#475057,#292c30)' : v)), ['--cap-fg'], () => '#fcfcfc'))] },
     { id: 'panel', name: 'Panel', choices: [own(null, 'Floating'), own('edge', 'On the window’s edge', (css) => `${decl(css, ['--gap'], () => '0px')}.arcadia.plasma .panel,.arcadia.plasma .margin-sidebar::before,.arcadia.plasma :is(.page,.card-edge,.launcher-slot,.page-loader){border-radius:0!important}`)] },
   ],

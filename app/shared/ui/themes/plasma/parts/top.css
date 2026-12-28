@@ -67,12 +67,16 @@
 
 /* Out over the page: the title bar and a short toolbar, its own to the window that floats there. */
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { display: block; flex: none; margin: 0 calc(-1 * var(--pad)); border-radius: 5px 5px 0 0; background: var(--head); box-shadow: inset 0 -1px var(--head-line); }
-.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; height: auto; margin: 0; padding: 0 6px 7px; overflow: visible; }
+.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; container-type: inline-size; height: auto; margin: 0; padding: 0 6px 7px; overflow: visible; }
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .cap { flex: 1 0 100%; padding: 0 0 0 2px; margin-right: -1px; }
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .tool { margin: 3px 0; }
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .add { margin-left: auto; padding: 0 5px; }
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .add :is(.word, .drop) { display: none; }
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .address-bar { order: 9; flex: 1 0 100%; margin: 3px 0 0; }
+@container (max-width: 230px) {
+  .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .tool { min-width: 28px; padding: 0 2px; }
+  .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .find { display: none; }
+}
 .arcadia.plasma.creating .margin-sidebar .top .nav { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .arcadia.plasma .margin-sidebar .tool::before, .plasma .plasma-buttons .window-button::before { transition: none; }

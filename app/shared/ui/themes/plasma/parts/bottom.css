@@ -66,7 +66,7 @@
 /* Less room: the player's words, the date, the pager's names go (m-fit), then the favorites scroll. */
 @media (max-width: 860px) { .plasma .clock .day { display: none; } .plasma .clock { min-width: 0; font-size: 15px; } }
 @media (max-width: 640px) { .plasma .margin-sidebar .bar :is(.clock, .peek, .panel-line) { display: none; } }
-@media (max-width: 420px) { .plasma .panel .tray { display: none; } }
+@media (max-width: 420px) { .arcadia.plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .tray { display: none; } }
 @media (max-width: 520px) { .arcadia.plasma .margin-sidebar .bar .archive { width: 36px; } .arcadia.plasma .margin-sidebar .spaces { margin: 0 4px 0 0; } .plasma .panel { padding: 0 2px; } }
 
 /* Out over the page: the foot of the floating window, in the header's gray: player, favorites, then launcher and pager. */

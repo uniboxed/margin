@@ -88,7 +88,7 @@
 .plasma .palette .cmd-chip-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--capsule, var(--k-muted)); }
 .arcadia.plasma .palette .cmd-chip-folder.k-i { flex: none; width: 18px; height: 18px; }
 .plasma .palette .keys { flex: none; display: flex; gap: 3px; color: var(--k-muted); }
-@media (prefers-color-scheme: dark) { .arcadia.plasma:not([m-appearance="light"]) .palette .cmd-icon img { filter: invert(1); } }
-.arcadia.plasma[m-appearance="dark"] .palette .cmd-icon img { filter: invert(1); }
+@media (prefers-color-scheme: dark) { .arcadia.plasma:not([m-appearance="light"]) .palette .cmd-icon img { filter: invert(1) hue-rotate(180deg); } }
+.arcadia.plasma[m-appearance="dark"] .palette .cmd-icon img { filter: invert(1) hue-rotate(180deg); }
 @media (max-width: 860px) { .arcadia.plasma .palette { --cat: 84px; } .plasma .palette .cat { font-size: 12px; } }
 @media (max-width: 560px) { .arcadia.plasma .palette { --cat: 0px; width: calc(100% + var(--layer-left) - 88px); } .plasma .palette .cat { display: none; } .plasma .palette .result { padding-left: 6px; } }

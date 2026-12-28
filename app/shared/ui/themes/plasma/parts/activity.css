@@ -2,7 +2,9 @@
   .ui-bar { padding: 8px; gap: 8px; }
   .ui-title { font-size: 17px; line-height: 24px; }
   .docked .ui-window { background: none; box-shadow: none; }
+  /* (In the Library its name is in the popup's header already.) */
   .docked .ui-title { display: none; }
+  .docked .ui-bar { justify-content: flex-end; }
   .ui-heading { display: flex; align-items: center; gap: 7px; }
   .ui-heading::after { content: ""; flex: 1; height: 1px; background: var(--k-line); }
   .ui-row b { background: none; border-radius: 3px; }
