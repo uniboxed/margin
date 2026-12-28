@@ -38,3 +38,5 @@
 .dots m-chrome-title { font-weight: 600; }
 .dots m-chrome-host { padding: 0; background: none; color: var(--k-muted); font-size: 13px; opacity: 1; }
 .dots[m-library-clipped] m-page-toolbar { clip-path: inset(var(--m-library-clip)); }
+/* (As wide as Copy, which hangs off its left: the address itself is in the middle.) */
+.arcadia.dots[m-page-toolbar=compact] m-page-toolbar > div:nth-child(2):has([data-tool="copy"]) { margin-left: -26px; }

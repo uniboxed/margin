@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { chromium, webkit, type Browser, type Page } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { library, made, mountSpaces, type Space, type SpacesOptions } from './spaces-fixture.ts';
-import { scaled } from '../support/wait.ts';
+import { elapse, scaled } from '../support/wait.ts';
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const HOME: Space = { id: 'home', theme: 'arcadia', color: '#6c5ce7' }, WORK: Space = { id: 'work', theme: 'arcadia', color: '#0a9d6c' };
@@ -105,21 +105,26 @@ for (const [name, engine] of ENGINES) {
 
   each('the spaces beside the one shown are made again only once nothing has changed for a while', (browser) => shown(browser, { spaces: [HOME, WORK] }, async (page) => {
     const state = library([HOME, WORK], 'home');
-    const made = await page.evaluate(async (state) => {
+    await page.evaluate(() => {
       const w = window as any, own = Element.prototype.attachShadow;
-      let made = 0;
-      Element.prototype.attachShadow = function (o) { if (!this.isConnected && o.mode === 'open') made++; return own.call(this, o); };
-      const id = Object.keys(state.openTabs.tabs)[0], out: number[] = [], rest = (ms: number) => new Promise((r) => setTimeout(r, ms));
-      await rest(2200); // (those of the page's start, and a space just come to is made ready for at once)
-      made = 0;
-      for (let i = 0; i < 5; i++) { state.openTabs.tabs[id].title = `(${i}) Messages`; w.send('state', { state: structuredClone(state) }); await rest(120); }
-      out.push(made);
-      await rest(1200);
-      out.push(made);
-      Element.prototype.attachShadow = own;
-      return out;
-    }, state);
-    assert.deepEqual(made, [0, 1]);
+      w.made = 0;
+      Element.prototype.attachShadow = function (o) { if (!this.isConnected && o.mode === 'open') w.made++; return own.call(this, o); };
+      w.asBefore = () => { Element.prototype.attachShadow = own; };
+    });
+    const count = () => page.evaluate(() => (window as any).made as number);
+    await elapse(2200, 'those of the page\'s start, and a space just come to is made ready for at once');
+    const before = await count();
+    const id = Object.keys(state.openTabs.tabs)[0];
+    for (let i = 0; i < 5; i++) {
+      state.openTabs.tabs[id].title = `(${i}) Messages`;
+      await page.evaluate((state) => (window as any).send('state', { state }), state);
+      await elapse(120, 'a page whose title changes again and again');
+    }
+    const during = await count() - before;
+    await elapse(1200, 'nothing has changed for a while');
+    const after = await count() - before;
+    await page.evaluate(() => (window as any).asBefore());
+    assert.deepEqual([during, after], [0, 1]);
   }));
 
   each('with the pointer on the sidebar the next space\'s own theme is painted before anything moves, one at the most; gone a while after the pointer', (browser) => shown(browser, { spaces: [HOME, { ...WORK, theme: 'luna' }, { id: 'side', theme: 'metro', color: '#0984e3' }] }, async (page) => {

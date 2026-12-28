@@ -25,3 +25,5 @@
 .arcadia:where(.crowd) m-chrome-host { color: var(--k-muted); opacity: 1; }
 .arcadia:where(.crowd)[m-library-clipped] m-page-toolbar { clip-path: inset(var(--m-library-clip)); }
 @media (prefers-reduced-motion: reduce) { :where(.crowd) m-page-toolbar * { transition: none !important; animation: none !important; } }
+/* (As wide as Copy, which hangs off its left: the address itself is in the middle.) */
+.arcadia.crowd[m-page-toolbar=compact] m-page-toolbar > div:nth-child(2):has([data-tool="copy"]) { margin-left: -32px; }

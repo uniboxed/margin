@@ -68,7 +68,7 @@
 :where(.dos) .lid-title { flex: 0 1 auto; min-width: 0; height: 20px; padding: 0 9px; background: var(--d-cur); color: var(--d-cur-ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 :where(.dos) .lid-title:empty { display: none; }
 /* The bright title is on the panel that has the keys. */
-:where(.dos) .panel:focus-within ~ .lid > .lid-title { background: none; color: var(--d-ink); }
+:where(.dos) .panel:has(:focus-visible:not(.m-renaming)) ~ .lid > .lid-title { background: none; color: var(--d-ink); }
 :where(.dos) .navs { flex: none; display: flex; }
 /* Out over the page, or a tile as wide as the sidebar: Back, Forward and Reload are in the panel's last line. */
 .arcadia:where(.dos):is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .lid-side:first-child { position: absolute; z-index: 1; right: 54px; bottom: 20px; }

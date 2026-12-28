@@ -519,7 +519,7 @@ for (const [name, engine] of ENGINES) {
 
           // The address its page's, and what goes with it; its own again once it's closed.
           if (!toolbar) {
-            assert.equal((await ev(() => T.rtText('.address .host')))[0], 'docs.example.org');
+            assert.equal((await ev(() => T.rtText('.address .host')))[0], String(id) === 'plasma' ? 'docs.example.orgguide' : 'docs.example.org'); // (Dolphin's way of writing it: a crumb for each part.)
             await page.click('[aria-label="Reload"]');
             assert.equal((await ev(() => T.rtPerformedFull())).at(-1)![0], 'peek.reload');
           }

@@ -14,6 +14,7 @@
 .platinum .quick-host { max-width: 38%; }
 .platinum .quick-copy { position: absolute; right: 6px; width: 16px; height: 16px; }
 .platinum .quick-copy > svg { position: absolute; inset: 0; width: 16px; height: 16px; }
+.platinum .quick-field:not(.copied) .k-copied, .platinum .quick-field.copied .addr-link { opacity: 0; }
 .platinum .quick-go { flex: none; display: flex; align-items: center; gap: 5px; max-width: 45%; }
 .platinum .quick-go > .quick-open { flex: 0 1 auto; min-width: 0; height: 22px; gap: 8px; }
 .platinum .quick-open[m-hover] { background: var(--o-hover); }

@@ -26,6 +26,7 @@
 .arcadia.ubuntu[m-page-toolbar=compact] m-page-toolbar:not([m-developer]) .m-tool-url { flex: 1; justify-content: center; height: 26px; background: none; }
 .arcadia.ubuntu[m-page-toolbar=compact] m-page-toolbar:not([m-developer]) .m-tool-url:enabled:hover { background: var(--k-hover); }
 .ubuntu[m-page-toolbar=compact] m-page-toolbar :is(.m-tool-url, [data-tool=copy]) { height: 26px; }
+.arcadia.ubuntu[m-page-toolbar=compact] m-page-toolbar:not([m-developer]) > div:first-child::after { width: 12.5px; } /* (Copy is in the path bar: as much room on either side of it.) */
 .arcadia.ubuntu[m-page-toolbar=compact] m-page-toolbar [data-tool=copy] { width: 26px; margin-right: 0; }
 @container (max-width: 308px) { .arcadia.ubuntu[m-page-toolbar=compact] m-page-toolbar:not([m-developer]) > div:nth-child(2) { padding: 0; } }
 /* On a page of one's own machine: the terminal, aubergine by day and night. */

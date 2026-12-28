@@ -28,3 +28,5 @@
 .arcadia.aqua m-chrome-bar { gap: 10px; padding: 0 12px; border-radius: 0; border-bottom: 1px solid var(--groove); background: var(--stripes), var(--body); color: var(--k-fg); font: 400 13px/18px var(--k-font); }
 .arcadia.aqua m-chrome-title { font-weight: 700; }
 .arcadia.aqua m-chrome-host { padding: 0 9px; border-radius: 0; background: var(--k-field); box-shadow: var(--well); color: var(--k-fg); font: 400 12px/22px var(--k-font); opacity: 1; }
+/* (As wide as Copy, which hangs off its left: the address itself is in the middle.) */
+.arcadia.aqua[m-page-toolbar=compact] m-page-toolbar > div:nth-child(2):has([data-tool="copy"]) { margin-left: -30px; }

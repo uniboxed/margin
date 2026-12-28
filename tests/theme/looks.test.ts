@@ -77,7 +77,7 @@ for (const [name, engine] of ENGINES) {
         for (const [i, a] of now.pressed.entries()) for (const b of now.pressed.slice(i + 1)) assert.ok(apart(a.b, b.b), `${at}: ${a.what} and ${b.what} apart ${JSON.stringify([a.b, b.b])}`);
         // (Beside the window's buttons, or under them where the look has a title bar. The corner is the title bar's own, which
         // starts beside the sidebar where the page is a window by itself; with a strip on the page's box, at its end by the sidebar.)
-        const bar = await page.evaluate(() => { const r = document.querySelector('.look-strip .strip')?.getBoundingClientRect(); return r?.width ? [Math.max(0, r.left), Math.min(innerWidth, r.right)] : [0, innerWidth]; });
+        const bar = await page.evaluate(() => { const r = document.querySelector('.look-strip .strip')?.getBoundingClientRect(); return r?.width && r.height ? [Math.max(0, r.left), Math.min(innerWidth, r.right)] : [0, innerWidth]; });
         const corner = (side === 'left' ? now.toggle!.left - bar[0] : bar[1] - now.toggle!.right) - (look.lid ? wide : 0);
         const lead = await page.evaluate((side) => {
           const [c, t] = ['.window-controls', '.keep-open'].map((q) => document.querySelector(`.margin-sidebar ${q}`)?.getBoundingClientRect());
@@ -98,8 +98,8 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', settings: { sidebarPinnedOpen: false } } as any); T.rtSetUi({ sidebarDocked: false, sidebar: 'hidden' } as any); });
         await read();
         const hidden = await page.evaluate(() => { const r = document.querySelector('m-page')!.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
-        // (MS-DOS's page keeps its frame, a column wide and a row high, with its title in it.)
-        const [beside, over, under] = id === 'dos' ? [9, 20, 15] : [8, 8, 8];
+        // (MS-DOS's page keeps its frame, a column wide and a row high, with its title in it; Omarchy's its tile's gap and line.)
+        const [beside, over, under] = id === 'dos' ? [9, 20, 15] : id === 'omarchy' ? [12, 12, 12] : [8, 8, 8];
         assert.ok(hidden[0] <= beside && hidden[1] <= over && hidden[2] >= W - 2 * beside && hidden[3] >= H - over - under, `hidden: no bar, the page all of the window (${hidden})`);
         await page.evaluate(() => T.rtSetUi({ sidebar: 'peek' } as any));
         // (It slides out: looked at again until it's there, as its address is measured a moment after it.)
@@ -110,7 +110,8 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, platform: { browser: 'safari', os: 'mac', app: true }, settings: { sidebarPinnedOpen: true, pageToolbar: true } } as any); });
         const barred = await read(), strip = await page.evaluate(() => ['.look-strip .strip', '.look-lid .lid'].reduce((all, q) => all + (document.querySelector(q)?.getBoundingClientRect().height ?? 0), 0));
         const bar = await page.evaluate(() => document.querySelector('m-page-toolbar')!.getBoundingClientRect().bottom);
-        assert.ok(Math.abs(barred.page.top - bar) <= 1 && bar <= 60 + strip, `the toolbar on: the page right under it (${barred.page.top}, ${bar})`);
+        // (Omarchy's bar is a tile: 58 and the gap under it.)
+        assert.ok(Math.abs(barred.page.top - bar) <= 1 && bar <= 60 + strip + (id === 'omarchy' ? 12 : 0), `the toolbar on: the page right under it (${barred.page.top}, ${bar})`);
       }
       // Copy, in the address and in Margin's toolbar: the link alone (or its word, in MS-DOS), its checkmark not drawn over it before it's copied.
       // (The address's found by its name: a drawn button keeps no m-action.)

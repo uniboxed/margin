@@ -90,8 +90,7 @@
 :where(.carbon) .margin-sidebar :is(.icon, .row-sound, .pin-home, .scroll-jump, .clear):focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
 :where(.carbon) .margin-sidebar :is(.tab, .pin, .split-row, .folder) svg { pointer-events: none; }
 
-/* Being named: the cell as a text field, a line under it. */
-:where(.carbon) .margin-sidebar :is(.tab, .pin, .folder, .split-pane-btn):has(> .m-renaming, > .folder-toggle > .m-renaming) { box-shadow: inset 0 0 0 2px var(--c-focus); }
+/* Being named: marked in the accent, nothing round it. */
 :where(.carbon) .margin-sidebar .title.m-renaming[contenteditable][contenteditable] { --mark: rgb(from var(--c-fill) r g b / 99%); --mark-fg: #ffffff; caret-color: var(--c-text); outline: none; text-overflow: clip; }
 :where(.carbon) .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ :is(.icon, .folder-count) { visibility: hidden; }
 

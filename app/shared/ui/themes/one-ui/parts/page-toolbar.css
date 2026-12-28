@@ -29,3 +29,5 @@
 .one-ui m-chrome-title { font-weight: 700; }
 .one-ui m-chrome-host { color: var(--k-surface-muted); opacity: 1; font-size: 13px; }
 .arcadia.one-ui[m-background] m-chrome-bar { background: light-dark(#ffffff, #1b1c20); }
+/* (As wide as Copy, which hangs off its left: the address itself is in the middle.) */
+.arcadia.one-ui[m-page-toolbar=compact] m-page-toolbar > div:nth-child(2):has([data-tool="copy"]) { margin-left: -30px; }

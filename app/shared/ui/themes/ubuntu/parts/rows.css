@@ -126,8 +126,8 @@
   .ubuntu .margin-sidebar .split-pane-btn > .row-sound { width: 14px; margin: 0 auto 0 -6px; }
 }
 
-/* A name edited in place: Files' field, nothing moved. */
-.arcadia.ubuntu .margin-sidebar .title.m-renaming { --mark: color-mix(in srgb, var(--u-orange) 30%, transparent); flex: 1; border-radius: 3px; background: var(--k-field); box-shadow: 0 0 0 3px var(--k-field), 0 0 0 5px var(--u-orange); color: var(--u-strong); font-weight: 473; text-overflow: clip; }
+/* A name edited in place: only marked, nothing round it and nothing moved. */
+.arcadia.ubuntu .margin-sidebar .title.m-renaming { --mark: color-mix(in srgb, var(--u-orange) 30%, transparent); flex: 1; text-overflow: clip; }
 .ubuntu .margin-sidebar .m-renaming ~ :is(.icon, .row-sound, .folder-arrow) { visibility: hidden; }
 
 /* Dragged: the row lifts as a card; where it goes, a line in the accent; a folder it goes into, a ring. */

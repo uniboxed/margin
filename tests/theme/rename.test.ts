@@ -129,8 +129,9 @@ for (const [name, engine] of ENGINES) test(`a name edited in place stays where i
         await page.evaluate(() => T.rtNoSplit());
         // With the space's pins folded, the arrow at its name to stay: the name where it was.
         const arrow = page.locator('.title-chevron:visible');
-        if (await look(page, 'space') && await page.locator('.title-chevron').count()) {
-          await page.locator('[data-seen]').hover();
+        if (await look(page, 'space')) await page.locator('[data-seen]').hover();
+        await settled();
+        if (await arrow.count()) { // (Ubuntu's header has no room for it in the narrowest list on the right.)
           const open = await seen(page);
           await arrow.click();
           await settled();
@@ -155,10 +156,12 @@ for (const [name, engine] of ENGINES) test(`a name edited in place stays where i
         same([side, 'a long title, left as it was'], [[], LONG, 0], [(await page.evaluate(() => T.rtSent())).filter(([type]) => /title|name/i.test(type)), ...await long.evaluate((e) => [e.textContent, e.scrollLeft])]);
         // Everything taken out: its row stays as it is.
         for (const kind of ['space', 'tab', 'folder'] as const) {
-          await look(page, kind);
+          assert.ok(await look(page, kind), `${side}: a ${kind}'s name to empty`);
           const title = page.locator('[data-seen]');
           await title.evaluate((e) => e.scrollIntoView({ block: 'center' }));
-          const row = () => title.evaluate((e) => { let row = e.parentElement!; while (row.getBoundingClientRect().width < 150) row = row.parentElement!; const r = row.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); });
+          const own = await title.evaluateHandle((e) => { let row = e.parentElement!; while (row.getBoundingClientRect().width < 150) row = row.parentElement!; return row; });
+          // (A space's name in a line with other things may be as wide as its words, as Transit Map's sign on the right: its height and place down the page stay.)
+          const row = () => own.evaluate((row, space) => { const r = row.getBoundingClientRect(); return (space ? [r.top, r.height] : [r.left, r.top, r.width, r.height]).map(Math.round); }, kind === 'space');
           await title.dblclick({ position: { x: 5, y: 6 } });
           await settled();
           const full = await row();

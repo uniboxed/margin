@@ -16,7 +16,7 @@
 .arcadia.ubuntu.quick-bar-root svg.k-i { flex: none; width: 16px; height: 16px; }
 .ubuntu .quick-copy { position: relative; flex: none; width: 16px; height: 16px; margin-right: 8px; color: var(--k-fg); }
 .ubuntu .quick-copy > svg { position: absolute; inset: 0; }
-.arcadia.ubuntu .quick-field:not(.copied) .copy-check, .arcadia.ubuntu .quick-field.copied .addr-link { opacity: 0; }
+.arcadia.ubuntu .quick-field:not(.copied) .k-copied, .arcadia.ubuntu .quick-field.copied .addr-link { opacity: 0; }
 
 .arcadia.ubuntu.quick-bar-root .quick-go { flex: none; max-width: 45%; overflow: hidden; background: var(--u-go); color: #ffffff; }
 .ubuntu .quick-go button { flex: none; height: 100%; padding: 0; color: inherit; }

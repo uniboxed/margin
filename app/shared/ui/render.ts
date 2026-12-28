@@ -105,6 +105,7 @@ m-pane[m-tools]>m-chrome>m-chrome-bar{visibility:hidden!important}
 m-divider[m-tools-over]::before,m-divider[m-tools-over]::after,m-divider[m-tools-over]>m-band-title{visibility:hidden!important}
 [m-card-moving] m-page>m-page-toolbar{inset:var(--m-tools-inset,0 0 auto);border-radius:var(--m-tools-radius,inherit);border-bottom-left-radius:0;border-bottom-right-radius:0;clip-path:inset(var(--m-tools-cut,0px) 0 0);background-color:var(--m-tools-bg,var(--tool-bg));color:var(--m-tools-fg,var(--tool-fg));transition:none}
 :is(m-page-toolbar,m-site-tools,m-site-panel) button{box-sizing:border-box;display:flex;flex:none;align-items:center;justify-content:center;gap:9px;width:28px;height:28px;padding:0;border:0;border-radius:var(--m-toolbar-radius,7px);background:none;color:inherit;font:inherit;cursor:default;min-width:0}
+:is(m-page-toolbar,m-site-tools,m-site-panel) [hidden]{display:none!important}
 :is(m-page-toolbar,m-site-tools,m-site-panel) button:enabled:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
 :is(m-page-toolbar,m-site-tools,m-site-panel) button:enabled:is(:active,[aria-busy=true]){background:color-mix(in srgb,currentColor 18%,transparent)}
 :is(m-page-toolbar,m-site-tools,m-site-panel) button:focus-visible{outline:2px solid Highlight;outline-offset:-2px}

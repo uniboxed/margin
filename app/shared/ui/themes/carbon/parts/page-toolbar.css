@@ -30,3 +30,5 @@
 .carbon m-chrome-title { font-weight: 600; }
 .carbon m-chrome-host { color: var(--c-text2); opacity: 1; font: 400 12px/16px var(--c-mono); }
 .arcadia.carbon[m-background] m-chrome-bar { background: var(--c-layer); }
+/* (As wide as Copy, which hangs off its left: the address itself is in the middle.) */
+.arcadia.carbon[m-page-toolbar=compact] m-page-toolbar > div:nth-child(2):has([data-tool="copy"]) { margin-left: -40px; }

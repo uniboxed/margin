@@ -62,6 +62,7 @@
 /* A name written where it stands: its letters turned over, as Tracker's, nothing round them, nothing moved. */
 .beos .margin-sidebar .m-renaming { --mark: var(--b-name); --mark-fg: var(--b-name-ink); }
 .beos .margin-sidebar .m-renaming[contenteditable] { flex: 1 1 auto; text-overflow: clip; }
+.beos .margin-sidebar .space-title > .m-renaming[contenteditable] { flex: 0 1 auto; }
 .beos .margin-sidebar .m-renaming[contenteditable] ~ .icon { visibility: hidden; }
 .beos .margin-sidebar .pin[m-changed]:not(.open) { animation: none; }
 .beos .margin-sidebar :is(.tab, .pin, .new-tab-row).m-pressed { transform: none; }

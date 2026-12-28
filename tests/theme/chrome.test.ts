@@ -335,10 +335,10 @@ for (const [name, engine] of ENGINES) {
         const panel = page.locator('m-site-panel');
         const toggle = page.locator('.keep-open, .side-toggle, .sidebar-toggle');
         const left = await toggle.boundingBox();
-        // (Ubuntu's window stands 10 px under its panel, this button in the header over its page. With the toolbar on that
+        // (Ubuntu's window stands 10 px under its panel, or right at it where it fills the screen, this button in the header over its page. With the toolbar on that
         // header goes, the page's upper corner round then, and the button goes up into the panel, beside the window's.)
         // (Omarchy's page is a tile: its border of 2 px over it, and 10 px round that where there's no strip.)
-        const ubuntu = String(id) === 'ubuntu', tiled = String(id) === 'omarchy', gap = ubuntu ? 10 : tiled ? 2 : 0;
+        const ubuntu = String(id) === 'ubuntu', tiled = String(id) === 'omarchy', gap = ubuntu ? await page.evaluate(() => (document.querySelector('.card-edge')!.getBoundingClientRect().right < innerWidth ? 10 : 0)) : tiled ? 2 : 0;
         const besideThree = async (at: NonNullable<typeof left>) => { const three = (await page.locator('.margin-sidebar .window-controls').boundingBox())!; return { ...at, x: three.x - at.width }; };
         // (Macintosh's page is a window by itself: its zoom box, at its title's right end, puts the sidebar away.)
         assert.ok(left && (String(id) === 'macintosh' ? left.x > 1200 : left.x < (ubuntu ? 360 : 320)));
@@ -350,7 +350,8 @@ for (const [name, engine] of ENGINES) {
           // (Or, at its far end, a Mac's lozenge: all of it takes the press.)
           // (NeXTSTEP's is in its sidebar's own title bar, which stays as it is.)
           if (ARCADIA_LOOKS[id]?.lozenge) {
-            assert.ok(now.x + now.width > 1280 - 20 && now.x + now.width <= 1280 && now.y >= 0 && now.y + now.height <= 30, `the title bar's far end: ${JSON.stringify(now)}`);
+            const end = await page.evaluate(() => document.querySelector('m-page')!.getBoundingClientRect().right); // (its window's: beside the sidebar's, where that's on the right)
+            assert.ok(now.x + now.width > end - 20 && now.x + now.width <= end + 1 && now.y >= 0 && now.y + now.height <= 30, `the title bar's far end: ${JSON.stringify(now)}`);
             assert.ok(now.width >= 28 && now.height >= 24, `${now.width} by ${now.height} to press`);
             const taken = await page.evaluate((b) => [[b.x + 1, b.y + 1], [b.x + b.width - 1, b.y + 1], [b.x + 1, b.y + b.height - 1], [b.x + b.width - 1, b.y + b.height - 1]].map(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.keep-open')), now);
             assert.deepEqual(taken, [true, true, true, true], 'its every corner');
@@ -538,7 +539,7 @@ for (const [name, engine] of ENGINES) {
               hit: document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('m-page-toolbar') === el };
           });
           assert.ok(seam.hit, title + ' toolbar takes clicks');
-          if (arcadiaBuilt(id)) assert.ok(near(seam.centerOffset, 0), 'the address stays in the middle of the bar');
+          if (arcadiaBuilt(id)) assert.ok(near(seam.centerOffset, 0), `the address stays in the middle of the bar: ${seam.centerOffset} off`);
           // (A strip or a title bar goes with the sidebar, which the click above hides till that goes unanswered: the inset is the app's own then.)
           // (GNOME's page goes to the window's edges beside the sidebar, and stands 8 px in with it away.)
           const top = String(id) === 'adwaita' || ARCADIA_LOOKS[id]?.strip || ARCADIA_LOOKS[id]?.lid ? (await layout()).top : topOfPage;
@@ -592,8 +593,8 @@ for (const [name, engine] of ENGINES) {
         // (The sidebar, hidden by the click above, comes back once that change goes unanswered: a look's bar with it.)
         const [settingsTop, sidebarIn] = await page.locator('.settings-page').evaluate(el =>
           [el.getBoundingClientRect().top, !!(el.getRootNode() as ShadowRoot | Document).querySelector('[data-sidebar=open]')] as const);
-        // (MS-DOS's frame stays round the page then: under its first line. Mondrian's black one is 6 px.)
-        const top0 = sidebarIn || !(ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.lid || ARCADIA_LOOKS[id]?.strip) ? before.top : tiled ? 12 : String(id) === 'dos' ? 20 : String(id) === 'blocks' ? 6 : gap || 8;
+        // (MS-DOS's frame stays round the page then: under its first line. Mondrian's black one is 6 px; KDE Plasma's and Ubuntu's page fills the window.)
+        const top0 = sidebarIn || !(ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.lid || ARCADIA_LOOKS[id]?.strip) ? before.top : tiled ? 12 : String(id) === 'dos' ? 20 : String(id) === 'blocks' ? 6 : ubuntu || String(id) === 'plasma' ? gap : gap || 8;
         assert.ok(near(settingsTop, top0), `Settings from the page's top: ${settingsTop} vs ${top0}`);
         await page.evaluate(() => {
           T.rtSettings({ pageToolbar: true });
@@ -607,7 +608,8 @@ for (const [name, engine] of ENGINES) {
         await frames(page);
         const split = await page.evaluate(() => T.rtSplitTree());
         assert.equal(split.panes.length, 2);
-        assert.deepEqual(await page.evaluate(() => T.rtRadii()), [0, 0, ...below()], 'straight join above both panes');
+        // (The sidebar's on the right by now: one with only its window's own corners round has the other one.)
+        assert.deepEqual(await page.evaluate(() => T.rtRadii()), [0, 0, ...below().reverse()], 'straight join above both panes');
         const top = (await layout()).top;
         assert.ok(split.panes.every((p) => p.top >= top - 1), 'split panes start below the toolbar');
         await page.evaluate(() => {

@@ -33,19 +33,20 @@
   --o-chip-ink: light-dark(#ffffff, #000000);
   --o-hl: light-dark(#ccccff, #4a4a8c);
   --o-hl-ink: light-dark(#000000, #ffffff);
-  --o-hover: light-dark(#ccccff, #44445f);
+  --o-hover: light-dark(var(--o-a1), oklch(from var(--accent) 0.3981 calc(c * 0.28) calc(h + 8.2)));
   /* Pressed in. */
   --o-on: light-dark(#707070, #232326);
   --o-on-lo: light-dark(#555555, #121214);
   --o-down: light-dark(#666666, #1b1b1e);
-  /* The accent's ramp, from the lightest: scroll bars, menus, rings, triangles (the option Variation). */
-  --o-a1: #ccccff;
-  --o-a2: light-dark(#9999ff, #8686ea);
-  --o-a3: #6666cc;
-  --o-a4: #333399;
-  --o-a5: light-dark(#000088, #1d1d66);
-  --o-a6: light-dark(#000055, #121240);
-  --o-ring: light-dark(#6666cc, #8686ea);
+  /* The accent's ramp, from the lightest: scroll bars, menus, rings, triangles. Each a step of the one color: its own lavender
+     (#ccccff, #9999ff, #6666cc, #333399, #000088, #000055) unless another is chosen, or the space's. */
+  --o-a1: oklch(from var(--accent) 0.8622 calc(c * 0.436) calc(h + 8.9));
+  --o-a2: light-dark(oklch(from var(--accent) 0.7258 calc(c * 0.905) calc(h + 6.2)), oklch(from var(--accent) 0.6643 calc(c * 0.904) calc(h + 5.8)));
+  --o-a3: oklch(from var(--accent) 0.5614 calc(c * 0.952) calc(h + 4.3));
+  --o-a4: oklch(from var(--accent) 0.391 calc(c * 1) calc(h + 0));
+  --o-a5: light-dark(oklch(from var(--accent) 0.2833 calc(c * 1.215) calc(h + -11.9)), oklch(from var(--accent) 0.2866 calc(c * 0.768) calc(h + -0.7)));
+  --o-a6: light-dark(oklch(from var(--accent) 0.2032 calc(c * 0.871) calc(h + -11.9)), oklch(from var(--accent) 0.2174 calc(c * 0.526) calc(h + 0.8)));
+  --o-ring: light-dark(var(--o-a3), var(--o-a2));
   --o-trk: light-dark(#bbbbbb, #2b2b30);
   --o-trk2: light-dark(#cccccc, #36363c);
   --o-track: light-dark(#aaaaaa, #232327);
@@ -90,7 +91,7 @@
   /* What the looks' shared rules read (looks/base.css). */
   --k-font: "Platinum Views", system-ui, sans-serif;
   --k-own: 0%;
-  --k-accent: var(--o-a4);
+  --k-accent: #333399;
   --k-fg: var(--o-ink);
   --k-muted: var(--o-sub);
   --k-hover: var(--o-hover);

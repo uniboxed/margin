@@ -1,9 +1,11 @@
 /* The list's header: + and ≡ exactly over the rows' icons and arrows, the space's name in the middle. */
-.ubuntu .space-title { position: relative; flex: none; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; height: 46px; padding: 0 7px 0 14px; }
+.ubuntu .space-title { position: relative; flex: none; container-type: inline-size; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; height: 46px; padding: 0 7px 0 14px; }
 .arcadia.ubuntu[data-side="right"] .space-title { padding: 0 9px 0 6px; }
 .arcadia.ubuntu .margin-sidebar .space-title svg:is(.k-i, .menu-icon) { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.15; }
 .arcadia.ubuntu .margin-sidebar .space-title svg.k-i { stroke-width: 0; }
-.ubuntu .head-name { flex: 1; min-width: 0; height: 28px; display: flex; align-items: center; justify-content: center; }
+/* (Room for the arrow after the name, as much before it as there is: a long name in a narrow list starts further left.) */
+.ubuntu .head-name { box-sizing: border-box; flex: 1; min-width: 0; height: 28px; display: flex; align-items: center; justify-content: center; padding-right: 24px; }
+.ubuntu .head-name::before { content: ""; flex: 0 100000 24px; }
 .ubuntu .space-title .title { flex: 0 1 auto; min-width: 0; padding: 0 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--u-strong); font-size: 14px; font-weight: 700; }
 /* Folding its pins: an arrow after the name, there under the pointer and while they're folded. */
 .ubuntu .title-chevron { flex: none; width: 0; height: 24px; padding: 0; overflow: hidden; display: grid; place-items: center; border-radius: 4px; color: var(--k-muted); opacity: 0; }
@@ -11,8 +13,11 @@
 .ubuntu .title-chevron:hover { background: var(--k-hover); color: var(--k-fg); }
 .ubuntu .title-chevron[aria-expanded="false"] svg { rotate: -90deg; }
 .ubuntu .title-chevron:focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
+.arcadia.ubuntu .margin-sidebar .space-title .title.m-renaming { flex: 0 1 auto; min-width: 1ch; }
 .ubuntu .space-title .m-renaming ~ .title-chevron { visibility: hidden; }
 .ubuntu .space-title .new-tab-row.active, .ubuntu .space-title .add[aria-expanded="true"] { background: var(--k-press); }
 /* (The window's buttons stand over its end with the sidebar on the right, docked: the name keeps clear of them.) */
 .arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed], [m-page-toolbar]) .space-title { padding-right: 103px; }
+/* (No room for the arrow in a list as narrow as it gets, the window's buttons in it: the name has it.) */
+@container (max-width: 110px) { .ubuntu .space-title .head-name { padding-right: 0; } .ubuntu .space-title .head-name::before { content: none; } .ubuntu .space-title .title-chevron { display: none; } }
 .arcadia.ubuntu[m-starting] .space-title .title { flex: none; width: 76px; height: 8px; border-radius: 4px; background: var(--k-press); }

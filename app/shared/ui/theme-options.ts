@@ -272,7 +272,7 @@ function changes(id: string, c: Chosen): Map<string, Change[]> {
     } else {
       // (Material's many surfaces, each its own share: kept apart by as many times as much instead.)
       const more = id === 'material' ? (own: string) => round(Number(own) * TONES[t]) : share;
-      on(['--k-tint', '--k-tint-dark'], (v) => v.replace(/(\d+)%/, (_, own) => `${more(own)}%`));
+      on(['--k-tint', '--k-tint-dark'], (v) => v.replace(/(\d*\.?\d+)%/, (_, own) => `${more(own)}%`));
       if (id === 'material') on(['--sc-lowest', '--sc', '--sc-high', '--sc-highest'], (v) => v.replace(/(var\([\w-]+\)) (\d{1,2})%,\s*(#[0-9a-f]{6})/gi, (_, s, own, plain) => `${held(s, t, isDark(plain))} ${more(own)}%, ${plain}`));
       on(['--frame-own', '--k-to-light', '--k-to-dark'], (v) => v.replace(/(var\(--space-(?:color|to)\)) var\(--k-tint(-dark)?\)/g, (_, s, dark = '') => `${held(s, t, !!dark || DARK_DESK.has(id))} var(--k-tint${dark})`));
     }

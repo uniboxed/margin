@@ -19,7 +19,7 @@ import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness } from './harness.ts';
 import { optionKey, themeOptions } from '../../app/shared/ui/theme-options.ts';
 import { ownOptions } from '../../app/shared/ui/theme-own-options.ts';
-import { scaled } from '../support/wait.ts';
+import { scaled, untilOr } from '../support/wait.ts';
 
 declare const T: Harness;
 
@@ -206,7 +206,8 @@ for (const [name, engine] of ENGINES) {
       // Another space asked for (back): it goes, Arcadia's own again.
       await ev((s) => T.rtDispatch('space.switch', s), front);
       await page.waitForFunction(() => !(window as any).__rt.runtime.view.rootElement().hasAttribute('m-space-blend-appearance'), null, { timeout: scaled(3000) });
-      assert.equal(((await ev(() => T.rtBackground())).sets as any[]).length, 0, 'nothing of it left');
+      const gone = await untilOr(async () => !((await ev(() => T.rtBackground())).sets as any[]).length, { timeout: 3000 }); // (faded out)
+      assert.ok(gone, `nothing of it left ${JSON.stringify((await ev(() => T.rtBackground())).sets)}`);
     });
   });
 }
