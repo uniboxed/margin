@@ -339,15 +339,16 @@ for (const [name, engine] of ENGINES) {
         const checkToggle = async (expected: NonNullable<typeof left>) => {
           assert.equal(await bar.locator('[data-tool=sidebar]').count(), 0, 'the toolbar never duplicates the sidebar toggle');
           const now = (await toggle.boundingBox())!;
-          // (A look with a bar across the window has none under the page toolbar: its toggle in the same corner of what's left.)
-          if (ARCADIA_LOOKS[id]?.bar) assert.ok(Math.abs(now.x + now.width / 2 - expected.x - expected.width / 2) <= 10 && now.y < 48 && now.y <= expected.y + 5, `the same corner: ${JSON.stringify([expected, now])}`);
+          // (A look with a bar across the window, or a strip on the page's box, has none under the page toolbar: its toggle in the same corner of what's left.)
+          if (ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.lid) assert.ok(Math.abs(now.x + now.width / 2 - expected.x - expected.width / 2) <= 10 && now.y < 48 && now.y <= expected.y + 5, `the same corner: ${JSON.stringify([expected, now])}`);
           else assert.deepEqual(now, expected, 'the same corner and hit target');
           assert.equal(await page.locator('.margin-sidebar .top .nav:visible, .sidebar .toolbar .nav:visible').count(), 0);
         };
         const layout = () => page.evaluate(() => T.rtLayouts().at(-1)!);
         const before = await layout();
         // (A look with a bar across the window has none with the toolbar on or the sidebar hidden: its page from Arcadia's top.)
-        const plainTop = ARCADIA_LOOKS[id]?.bar ? 8 : before.top;
+        // (One with a strip on the page's box: its page under what's left of that.)
+        const plainTop = async () => (ARCADIA_LOOKS[id]?.bar ? 8 : ARCADIA_LOOKS[id]?.lid ? await page.evaluate(() => document.querySelector('.margin-sidebar > .lid')!.getBoundingClientRect().bottom) : before.top);
         const corners = await page.evaluate(() => T.rtRadii()!);
         // (The page's bottom corners with the toolbar on: a look with a bar has them as with none.)
         const below = () => (ARCADIA_LOOKS[id]?.bar ? Array(2).fill(Math.max(...corners)) : corners.slice(2));
@@ -405,7 +406,7 @@ for (const [name, engine] of ENGINES) {
         await frames(page);
         await checkToggle(left);
         assert.equal(await bar.locator('.m-tool-url').textContent(), 'http://localhost:3000/path?q=1#here');
-        assert.equal((await layout()).top, plainTop + 40);
+        assert.equal((await layout()).top, await plainTop() + 40);
         assert.deepEqual(await page.evaluate(() => T.rtRadii()), [0, 0, ...below()], 'straight join below Developer Mode');
         // (Its bar gone, the page of a look that rounds only the corners under it has all four round.)
         if (!ARCADIA_LOOKS[id]?.bar) assert.equal(await outer(), frameCorners, 'the outer frame keeps the theme corners');

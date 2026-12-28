@@ -71,8 +71,8 @@ for (const [name, engine] of ENGINES) {
           assert.equal(p.hit, true, `${at}: ${p.what} can be pressed ${JSON.stringify(p.b)}`);
         }
         for (const [i, a] of now.pressed.entries()) for (const b of now.pressed.slice(i + 1)) assert.ok(apart(a.b, b.b), `${at}: ${a.what} and ${b.what} apart ${JSON.stringify([a.b, b.b])}`);
-        // (Beside the window's buttons, or under them where the look has a title bar.)
-        const corner = side === 'left' ? now.toggle!.left : W - now.toggle!.right;
+        // (Beside the window's buttons, or under them where the look has a title bar; with a strip on the page's box, at its end by the sidebar.)
+        const corner = (side === 'left' ? now.toggle!.left : W - now.toggle!.right) - (look.lid ? wide : 0);
         const lead = await page.evaluate((side) => {
           const [c, t] = ['.window-controls', '.keep-open'].map((q) => document.querySelector(`.margin-sidebar ${q}`)?.getBoundingClientRect());
           return !c?.width || c.bottom <= t!.top || c.top >= t!.bottom ? 0 : side === 'left' ? (c.left < t!.left ? c.right : 0) : c.right > t!.right ? innerWidth - c.left : 0;
@@ -95,7 +95,7 @@ for (const [name, engine] of ENGINES) {
           assert.ok(peek.address && peek.address.left >= peek.side!.left - 1 && peek.address.right <= peek.side!.right + 1, `out over the page: the address in the sidebar ${JSON.stringify([peek.address, peek.side])}`);
         });
         await page.evaluate(() => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, platform: { browser: 'safari', os: 'mac', app: true }, settings: { sidebarPinnedOpen: true, pageToolbar: true } } as any); });
-        const barred = await read(), strip = await page.evaluate(() => document.querySelector('.look-strip .strip')?.getBoundingClientRect().height ?? 0);
+        const barred = await read(), strip = await page.evaluate(() => ['.look-strip .strip', '.look-lid .lid'].reduce((all, q) => all + (document.querySelector(q)?.getBoundingClientRect().height ?? 0), 0));
         const bar = await page.evaluate(() => document.querySelector('m-page-toolbar')!.getBoundingClientRect().bottom);
         assert.ok(Math.abs(barred.page.top - bar) <= 1 && bar <= 60 + strip, `the toolbar on: the page right under it (${barred.page.top}, ${bar})`);
       }
