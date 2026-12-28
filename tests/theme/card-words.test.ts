@@ -1,17 +1,18 @@
 // The words where a page or an app should be, and in passing (ui/page-card.ts, ui/runtime.ts): readable on every card in
-// Arcadia and looks of each kind, light and dark; an app's loader in the system's light or dark, not its space's; a toast
+// every theme, light and dark; an app's loader in the system's light or dark, not its space's; a toast
 // up for as long as it takes to read. In Playwright's WebKit, headless, every request refused. `npm run test:theme`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { webkit, type Browser } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeDir, themeForPage, themesInScope } from './package.ts';
+import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import { APPS, W, H } from './page-card.ts';
 import type { Harness } from './harness.ts';
 
 declare const T: Harness;
 
-const THEMES = themesInScope(['arcadia', 'shadcn', 'gray', 'metro', 'liquid-glass', 'my-theme'].map((id) => [id, themeDir(id)] as const));
+const THEMES = themesInScope([...PACKAGE_THEMES, 'my-theme'].map((id) => [id, themeDir(id)] as const));
 const script = harnessScript();
 
 async function open(browser: Browser, id: string, dir: string, colorScheme: 'light' | 'dark') {
@@ -42,13 +43,17 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit]] as const)
                 // (Each word's colour as it lands on the card, its own and its parents' opacity and alpha with it.)
                 const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
                 const rgba = (c: string) => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data]; };
-                const over = (top: number[], a: number, under: number[]) => under.slice(0, 3).map((u, i) => top[i] * a + u * (1 - a));
+                const over = (top: number[], a: number, on: number[]) => on.slice(0, 3).map((u, i) => top[i] * a + u * (1 - a));
                 const light = (c: number[]) => c.map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
                 const card = document.querySelector('m-page-loader')!;
-                const ground = rgba(getComputedStyle(card).backgroundColor);
+                // (What a word lies on: the card, or a box of the card's drawn under it, as Windows 95's window on its desktop.)
+                const grounds = [card, ...card.querySelectorAll('*')].map((n) => ({ c: rgba(getComputedStyle(n).backgroundColor), b: n.getBoundingClientRect() })).filter((g) => g.c[3] > 250)
+                  .sort((p, q) => p.b.width * p.b.height - q.b.width * q.b.height);
+                const under = (b: DOMRect) => { const x = b.left + b.width / 2, y = b.top + b.height / 2; return grounds.find((g) => x >= g.b.left && x <= g.b.right && y >= g.b.top && y <= g.b.bottom)?.c ?? rgba(getComputedStyle(card).backgroundColor); };
                 return ['.opening-label', 'm-page-restore > [m-restore-detail]'].map((sel) => {
                   const el = document.querySelector(sel);
                   if (!el?.textContent) return null;
+                  const ground = under(el.getBoundingClientRect());
                   let a = 1;
                   for (let n: Element | null = el; n; n = n.parentElement) a *= Number(getComputedStyle(n).opacity);
                   const color = rgba(getComputedStyle(el).color);
