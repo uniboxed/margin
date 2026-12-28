@@ -1,0 +1,22 @@
+<!-- A question: a small window of its own, a sign at the left, the buttons with their icons at the lower right. (The ✕ is the
+     pointer's: Escape does the same, and Margin has no word for it here.) -->
+<template m-part="prompt">
+  <div class="prompt-layer">
+    <div class="prompt" role="alertdialog" aria-modal="true" m-attr:aria-label="{{prompt.title}}" m-attr:aria-description="{{prompt.text}}">
+      <div class="ask-bar"><!-- icon: library --><svg class="line-icon"></svg><button class="ask-close" tabindex="-1" aria-hidden="true" m-attr:aria-label="{{prompt.title}}" m-action="prompt.close"><!-- icon: close --><svg class="line-icon"></svg></button></div>
+      <div class="ask-body">
+        <svg class="ask-sign warn" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5L45 42a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="#f67400"/><path d="M22 17h4l-.700 14h-2.600zM22 34h4v4h-4z" fill="#fcfcfc"/></svg>
+        <svg class="ask-sign" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#3daee9"/><path d="M17.500 19c0-4 2.700-6.500 6.600-6.500 3.800 0 6.600 2.400 6.600 5.800 0 5-5.200 5.200-5.200 10.200h-3.200c0-6 4.900-6.500 4.900-10 0-1.700-1.200-2.900-3.100-2.900-2 0-3.300 1.300-3.400 3.400zM22 31.500h3.800v3.900H22z" fill="#141618"/></svg>
+        <div class="ask-words">
+          <div class="prompt-title">{{prompt.title}}</div>
+          <div class="prompt-text">{{prompt.text}}</div>
+        </div>
+      </div>
+      <div class="prompt-actions">
+        <m-for each="prompt.actions" as="a">
+          <button m-class:primary="{{a.primary}}" m-class:danger="{{a.danger}}" m-action="prompt.run" m-arg="{{a.id}}"><m-if test="a.danger"><!-- icon: trash --><svg class="line-icon"></svg><m-else><m-if test="a.primary"><!-- icon: check --><svg class="line-icon"></svg><m-else><svg class="line-icon" viewBox="0 0 22 22" aria-hidden="true"><path stroke-width="1.1" stroke-linecap="square" d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M6 16L16 6"/></svg></m-else></m-if></m-else></m-if>{{a.label}}</button>
+        </m-for>
+      </div>
+    </div>
+  </div>
+</template>

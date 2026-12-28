@@ -43,6 +43,8 @@ export const OPTION_FINDS: Readonly<Record<string, string>> = {
   'dots.letters': 'dotted letters in var(--matrix)',
   'metro.tilecolor': 'a tile\'s color as --tile',
   'aqua.pattern': 'its pinstripes as --stripes',
+  'plasma.palette': 'its bars as --head: …#dee0e2…, --cap: var(--head) and --cap-fg; its popups by their classes, colored by light-dark()',
+  'plasma.panel': 'the room round its panel as --gap',
   'aero.lights': 'its light as .margin-sidebar::before and .margin-sidebar .top::before',
 };
 /** What option `o` finds in theme `id`. */

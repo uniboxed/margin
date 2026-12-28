@@ -1,0 +1,5 @@
+@layer margin-try-bar {
+  :host { gap: 8px; padding: 8px 8px 8px 14px; border-radius: 5px; background: var(--pop); color: var(--k-fg); box-shadow: 0 0 0 1px var(--ring), 0 6px 18px rgb(0 0 0 / 28%); font: 13px/18px var(--k-font); }
+  .ui-title { font: 700 13px/18px var(--k-font); }
+  .ui-button { height: 32px; }
+}

@@ -63,7 +63,7 @@ const MOST_GAP = 28;
 const SQUARE = new Set(['pixel', 'blocks', 'carbon', 'metro', 'gray', 'luna', 'aqua',
   'omarchy', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 /** The page's edge is a line of the theme's own, drawn as its shadow: nothing to make softer. */
-const LINED = new Set(['pixel', 'blocks', 'gray', 'aero']);
+const LINED = new Set(['pixel', 'blocks', 'gray', 'aero', 'plasma']);
 /** No shadow of their own. */
 const FLAT = new Set(['material', 'luna', 'metro']);
 /** Favorites that are tiles (the others' are rows, as high as the rest). */

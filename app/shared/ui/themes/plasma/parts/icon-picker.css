@@ -1,0 +1,11 @@
+@layer margin-icon-picker {
+  .ui-window { background: var(--pop); box-shadow: 0 0 0 1px var(--ring), 0 6px 18px rgb(0 0 0 / 28%); }
+  .ui-bar { padding: 8px 8px 6px; border-bottom: 1px solid var(--head-line); background: var(--pop-head); }
+  .ui-list { padding-top: 4px; }
+  .ui-tool { border-radius: 5px; }
+  .ui-foot { gap: 2px; padding: 0 6px; border-top: 1px solid var(--head-line); background: var(--pop-head); }
+  /* The groups: tabs along its foot, a blue line on top of the one shown (Kickoff's). */
+  .ui-tab { position: relative; width: 30px; min-height: 0; height: 38px; padding: 0; border-radius: 0; }
+  .ui-tab.ui-on { background: none; box-shadow: inset 0 3px var(--accent); }
+  .ui-tab svg { width: 20px; height: 20px; }
+}
