@@ -10,6 +10,7 @@ import { MAX_SPLIT_PANES, pathOf } from '../../../extension/shared/split-tree.ts
 import type { State } from '../../../types/margin';
 import { backgroundOf } from '../../../extension/shared/space-background.ts';
 import { rowPage, type PaletteWay } from '../../../extension/shared/palette-ways.ts';
+import { ICON_MAX } from './icon-text.ts';
 
 // What each action's argument must be:
 //   none   — no argument (anything given is refused);
@@ -28,8 +29,8 @@ import { rowPage, type PaletteWay } from '../../../extension/shared/palette-ways
 //     and menus make one, never `m-arg`, which carries one value. A field's
 //     kind is one of the above, `kind?` (that or null), `pin-or-folder?` (the
 //     pin or folder something goes before, or null: the end), `name` (a name
-//     as typed: at most 40 characters, no control characters), `emoji` (at
-//     most 8), `hex` (#rgb or #rrggbb), or the list of values it may be.
+//     as typed: at most 40 characters, no control characters), `emoji` (one
+//     whole character: ui/icon-text.ts), `hex` (#rgb or #rrggbb), or the list of values it may be.
 // `tab.unpin` takes the pin's id: a pinned tab is drawn as its pin's row
 // (shared/view.ts sidebar), whose id is the pin's, and a pin not open has
 // no tab at all (the background's `unpin` takes a pin id too).
@@ -86,6 +87,8 @@ export const ACTIONS = Object.freeze({
   'space.new': 'none',
   'space.edit': 'space',
   'space.rename': 'space',
+  // Its icon, picked in Margin's own panel (ui/behaviors/icon-picker.ts; a folder's: `folder.icon`).
+  'space.icon': 'space',
   'space.setName': Object.freeze({ space: 'space', name: 'name' }),
   // (`emoji: null` removes the space's icon: Arc's space with none, a dot in the switcher; M2.10.)
   'space.update': Object.freeze({ space: 'space', name: 'name', emoji: 'emoji?', color: 'hex?', theme: 'theme?' }),
@@ -99,6 +102,10 @@ export const ACTIONS = Object.freeze({
   // intensity, Use for All Spaces, Done), what it does Margin's.
   'picker.run': 'picker-item',
   'space.setBackground': Object.freeze({ space: 'space', background: 'background?', color: 'hex?' }),
+  // The browser profile its new tabs open in (Edit Space's Profile: the `profile` menu while the editor is open).
+  'space.setProfile': Object.freeze({ space: 'space', profile: 'name' }),
+  // Deleted once the person says so: Margin's question first, saying what happens to its tabs (ui/behaviors/editor.ts).
+  'space.askDelete': 'space',
   'space.delete': 'space',
   'today.clear': 'none',
   'nav.back': 'none',
@@ -121,6 +128,7 @@ export const ACTIONS = Object.freeze({
   'editor.color': 'color',
   // The space editor's theme (one of `editor.themes`' ids).
   'editor.theme': 'theme',
+  'editor.profile': Object.freeze({ profile: 'name' }),
   'sidebar.toggle': 'none',
   'archive.open': 'none',
   'archive.restore': 'archive',
@@ -142,12 +150,14 @@ export const ACTIONS = Object.freeze({
   'library.open': 'none',
   'library.close': 'none',
   'library.section': 'library-section',
-  // Arc's Create a Space (a pull past the last space, Arc's "+"): opened, cancelled, its space made (Create Space),
-  // made and its Edit Theme Color opened (Choose a Theme), the profile it opens in (its `profile` menu's items).
+  // Arc's Create a Space (a pull past the last space, Arc's "+"): opened, cancelled, its colour (one of
+  // `newSpace.colors`), its space made (Create Space), made and its Edit Theme Color opened, the profile it opens in (its
+  // `profile` menu's items).
   'newSpace.open': 'none',
   'newSpace.cancel': 'none',
   'newSpace.create': 'none',
   'newSpace.theme': 'none',
+  'newSpace.color': 'color',
   'newSpace.profile': Object.freeze({ profile: 'name' }),
   'media.toggle': 'none',
   'media.prev': 'none',
@@ -228,8 +238,7 @@ export const isAction = (name: string) => typeof name === 'string' && Object.has
 
 // Only Margin's behaviors and menus run these: their argument is an object
 // no `m-arg` makes, or they shouldn't come from one click on a theme's
-// button (deleting a space takes the editor's two presses, or a menu's
-// "Really delete?").
+// button (deleting a space is asked about first: `space.askDelete`).
 export const BEHAVIOR_ONLY = Object.freeze(new Set([
   ...Object.entries(ACTIONS).filter(([, kind]) => typeof kind === 'object').map(([name]) => name),
   'space.delete', 'tab.ask',
@@ -237,7 +246,7 @@ export const BEHAVIOR_ONLY = Object.freeze(new Set([
 
 // The menus a button can open (`menu.open`): "add" is New Folder and New Space; "space" is the space in front's own
 // menu (the one its name's right-click opens: Arc's `•••` beside the space's name).
-// "profile": Create a Space's profiles (Margin.app's, for the browser the new space opens in).
+// "profile": Create a Space's profiles, or Edit Space's while it's open (Margin.app's, for the space's browser).
 export const MENUS = Object.freeze(['add', 'space', 'profile', 'preview']);
 // The Library's rail (`library.section`), as ui/view-model.ts LIBRARY_SECTIONS lists them.
 export const LIBRARY_SECTION_IDS: readonly string[] = Object.freeze(['routing', 'media', 'downloads', 'easels', 'spaces', 'boosts', 'archive']);
@@ -268,7 +277,6 @@ export type ActionContext = {
 };
 
 export const NAME_MAX = 40;
-const EMOJI_MAX = 8;
 // eslint-disable-next-line no-control-regex
 const plainText = (value: unknown, max: number) => typeof value === 'string' && [...value].length <= max && !/[\u0000-\u001f\u007f]/.test(value);
 const isPlainObject = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
@@ -289,7 +297,7 @@ function valueOk(kind: string | readonly unknown[], v: any, ctx: ActionContext) 
     case 'rule': return isId(v) && !!ctx.hasRule?.(v);
     case 'pin-or-folder': return isId(v) && (ctx.hasPin(v) || ctx.hasFolder(v));
     case 'name': return plainText(v, NAME_MAX);
-    case 'emoji': return plainText(v, EMOJI_MAX);
+    case 'emoji': return plainText(v, ICON_MAX) && v.length <= ICON_MAX;
     case 'hex': return typeof v === 'string' && /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v);
     // A split node's ratios: 2 to MAX_SPLIT_PANES positive numbers (normalized where they're saved).
     case 'ratios': return Array.isArray(v) && v.length >= 2 && v.length <= MAX_SPLIT_PANES && v.every((r) => typeof r === 'number' && Number.isFinite(r) && r > 0 && r <= 1);
@@ -433,11 +441,14 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // | space.new          | none              | createSpace, then the editor  | { windowId }                            |
 // | space.edit         | space id          | local: the space editor       | (it sends space.update, space.delete)   |
 // | space.rename       | space id          | local: its name edited in place |                                       |
+// | space.icon         | space id          | local: the icon picker        | (it sends space.update)                 |
 // | space.setName      | {space, name}     | renameSpace                   | { spaceId, name }                       |
 // | space.update       | {space, name, emoji, color, theme?} | renameSpace | { spaceId, name, emoji, color, theme? } |
 // | space.setTheme     | {space, theme}    | setSpaceTheme                 | { spaceId, theme } (null: the profile's) |
 // | space.editBackground | space id        | local: Edit Theme Color       | (it sends space.setBackground)          |
 // | space.setBackground | {space, background, color} | renameSpace          | { spaceId, background (as the model reads it; null: none), color? } |
+// | space.setProfile   | {space, profile}  | setSpaceProfile               | { spaceId, profile, browser }           |
+// | space.askDelete    | space id          | local: Margin's question      | (Delete sends space.delete)             |
 // | space.delete       | space id          | deleteSpace                   | { spaceId }                             |
 // | today.clear        | none              | clearToday                    | { windowId }                            |
 // | nav.back, .forward, .reload | none     | host, else goBack, goForward, reload | { windowId }                     |
@@ -468,7 +479,7 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // | menu.run           | item id           | the item's own action         | (ui/behaviors/menu-items.ts)            |
 // | menu.close         | none              | local                         |                                         |
 // | picker.run         | picker item id    | local: Edit Theme Color's     | (ui/picker/view.ts runItem)             |
-// | editor.save, .cancel, .delete, .color, .theme | | local: the space editor | (save: space.update; delete: twice)  |
+// | editor.save, .cancel, .delete, .color, .theme, .profile | | local: the space editor | (save: space.update; delete: asked) |
 // | sidebar.toggle     | none              | updateSettings                | { patch: { sidebarPinnedOpen: !now } }  |
 // | archive.open       | none              | openLauncher                  | { windowId }                            |
 // | archive.restore    | archive id        | restoreArchive                | { archiveId, windowId }                 |
@@ -477,6 +488,7 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // | newSpace.open, .cancel | none          | local: Arc's Create a Space shown or not                                |
 // | newSpace.create    | none              | createSpace                   | { windowId, name, emoji?, color, profile? } |
 // | newSpace.theme     | none              | createSpace, then Edit Theme Color for it                               |
+// | newSpace.color     | a colour's id     | local: the colour it'll have                                            |
 // | newSpace.profile   | { profile } (menu)| local: the profile it'll open in                                        |
 // | window.new         | none              | newWindow (Margin.app: a Margin | { windowId, fromWindowId }            |
 // |                    |                   | window, as ⌘N; an extension:  |                                         |
@@ -498,11 +510,11 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 
 export type ActionRequest = { kind: 'send', type: string, payload: Record<string, any> } | { kind: 'local', name: string, arg?: any } | { kind: 'host', name: string, arg?: any, fallback?: { type: string, payload: Record<string, any> } } | { kind: 'none', reason: string };
 
-const LOCAL = new Set(['media.dismiss', 'tab.markdown', 'tab.preview', 'tab.easel', 'library.filter', 'quickTab.pick', 'preview.split', 'folder.copyLinks', 'folder.easel', 'split.new', 'space.edit', 'space.editBackground', 'space.rename', 'folder.rename', 'folder.icon', 'tab.rename', 'pin.rename', 'favorite.rename', 'palette.open', 'palette.close', 'menu.open', 'menu.run', 'menu.close', 'picker.run', 'editor.save', 'editor.cancel', 'editor.delete', 'editor.color', 'editor.theme',
+const LOCAL = new Set(['media.dismiss', 'tab.markdown', 'tab.preview', 'tab.easel', 'library.filter', 'quickTab.pick', 'preview.split', 'folder.copyLinks', 'folder.easel', 'split.new', 'space.edit', 'space.editBackground', 'space.rename', 'folder.rename', 'folder.icon', 'tab.rename', 'pin.rename', 'favorite.rename', 'palette.open', 'palette.close', 'menu.open', 'menu.run', 'menu.close', 'picker.run', 'editor.save', 'editor.cancel', 'editor.delete', 'editor.color', 'editor.theme', 'editor.profile', 'space.icon', 'space.askDelete',
   'notice.run', 'notice.close', 'prompt.run', 'prompt.close', 'launcher.more', 'settings.run', 'settings.category', 'tab.copyUrl', 'pin.copyUrl', 'favorite.copyUrl', 'preview.close', 'preview.expand', 'preview.copyUrl', 'preview.setSpace', 'preview.back', 'preview.forward', 'preview.reload', 'quickTab.open', 'pip.open',
   // (The quick window's bar: its own panel's page runs them, ui/quick-bar.ts; never Margin's window's.)
   'quickBar.close', 'quickBar.minimize', 'quickBar.zoom', 'quickBar.copy', 'quickBar.open', 'quickBar.menu', 'quickBar.openIn',
-  'pins.toggle', 'activity.media', 'activity.downloads', 'boost.gallery', 'boost.open', 'easel.new', 'easel.open', 'preview.openIn', 'library.open', 'library.close', 'library.section', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.profile']);
+  'pins.toggle', 'activity.media', 'activity.downloads', 'boost.gallery', 'boost.open', 'easel.new', 'easel.open', 'preview.openIn', 'library.open', 'library.close', 'library.section', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.color', 'newSpace.profile']);
 const NAV = { 'nav.back': 'goBack', 'nav.forward': 'goForward', 'nav.reload': 'reload', 'nav.stop': 'stop' };
 
 /**
@@ -606,6 +618,11 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
     case 'space.new': return send('createSpace', { windowId });
     case 'space.setName': return send('renameSpace', { spaceId: arg.space, name: arg.name });
     case 'space.update': return send('renameSpace', { spaceId: arg.space, name: arg.name, emoji: arg.emoji, color: arg.color, ...(arg.theme !== undefined ? { theme: arg.theme } : {}) });
+    case 'space.setProfile': {
+      // (The browser it's for with it: the space's own, as a profile's id is one browser's.)
+      const browser = (state?.spaces ?? []).find((s) => s.id === arg.space)?.browser;
+      return send('setSpaceProfile', { spaceId: arg.space, profile: arg.profile, ...(typeof browser === 'string' && browser ? { browser } : {}) });
+    }
     case 'space.setTheme': return send('setSpaceTheme', { spaceId: arg.space, theme: arg.theme ?? null });
     case 'space.setBackground': return send('renameSpace', { spaceId: arg.space, background: arg.background === null ? null : backgroundOf(arg.background), ...(typeof arg.color === 'string' ? { color: arg.color } : {}) });
     case 'space.delete': return send('deleteSpace', { spaceId: arg });

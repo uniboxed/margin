@@ -22,14 +22,26 @@ import { matchAirTrafficRule } from '../../../../extension/shared/air-traffic.ts
 
 // The space editor's swatches (Arcadia's).
 export const SPACE_COLORS = Object.freeze(['#6c5ce7', '#0984e3', '#00b894', '#fdcb6e', '#e17055', '#d63031', '#e84393', '#636e72']);
+export const SPACE_COLOR_NAMES = Object.freeze(['Purple', 'Blue', 'Green', 'Yellow', 'Orange', 'Red', 'Pink', 'Gray']);
 
 export type MenuItem = { id: string, label: string, separator: boolean, danger: boolean, confirm: boolean, action: string | null, arg?: any,
   /** Drawn, doing nothing (a feature Margin doesn't have yet: Arc's "+"); `hint` says so. */
   inert?: boolean, hint?: string, group?: string,
   /** Its key, shown at its right (`⌘T`); its glyph's name, for a theme that draws one (`space`, `folder`, `boost`, `split`, `tab`). */
   keys?: string, icon?: string };
+/** The profiles a space's new tabs can open in (Margin.app's, of its browser: `features.profileNames`), and the one they
+ *  do: the one picked (`picked`), else its own, else the browser's default. */
+export function profilesOf(space: unknown, features: Record<string, any> | null | undefined, picked: unknown = null): { list: { id: string, name: string }[], id: string } {
+  const sp = space as { browser?: unknown, profile?: unknown } | null | undefined, known = features?.profileNames;
+  const browser = typeof sp?.browser === 'string' && sp.browser ? sp.browser : DEFAULT_BROWSER;
+  const names = known?.names?.[browser];
+  const list = Object.entries((names && typeof names === 'object' ? names : {}) as Record<string, unknown>)
+    .flatMap(([id, name]) => (typeof name === 'string' && id.length <= 40 ? [{ id, name: name.slice(0, 40) }] : []));
+  const has = (id: unknown): id is string => list.some((p) => p.id === id);
+  return { list, id: [picked, sp?.profile, known?.fallback?.[browser]].find(has) ?? list[0]?.id ?? '' };
+}
 /** `look`: the theme's way of drawing it (`arc`: Arc's "+" menu, the theme's `--m-add-menu`; ui/behaviors/menus.ts). */
-export type MenuTarget = { kind: 'tab' | 'pin' | 'favorite' | 'folder' | 'folderIcon' | 'preview' | 'space' | 'add' | 'profile' | 'pane', id?: string | number | null, look?: string | null, group?: string, selection?: Selection, /** Its name is on screen (false: not, so there's nothing to rename in place). */ named?: boolean };
+export type MenuTarget = { kind: 'tab' | 'pin' | 'favorite' | 'folder' | 'preview' | 'space' | 'add' | 'profile' | 'pane', id?: string | number | null, look?: string | null, group?: string, /** The profile picked so far (`profile`'s menu). */ profile?: string | null, selection?: Selection, /** The theme draws Create a Space (`newSpace`): New Space opens it, nothing made yet. */ creates?: boolean, /** False: the theme draws no question (its `prompt` part), so a space's deleting is confirmed in the menu. */ asks?: boolean, /** Its name is on screen (false: not, so there's nothing to rename in place). */ named?: boolean };
 
 /**
  * The items of the menu for `target`, from the stored state and the space
@@ -137,16 +149,6 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
         if (isWeb) item(liveTab.muted ? 'Unmute Tab' : 'Mute Tab', 'tab.mute', shown.tabId);
         item(isWeb ? 'Sleep Tab' : 'Unload App', 'tab.unload', shown.tabId);
         item('Close Tab', 'tab.close', shown.tabId);
-      }
-      break;
-    }
-    case 'folderIcon': {
-      const folder = state.folders?.find((f) => f.id === target.id);
-      if (!folder) return [];
-      for (const [emoji, name] of [['', 'Default Folder'], ['⭐', 'Star'], ['💼', 'Work'], ['📚', 'Reading'], ['💡', 'Ideas'],
-        ['🎨', 'Design'], ['🧪', 'Research'], ['💻', 'Code'], ['🎧', 'Music'], ['🌱', 'Personal'], ['✈️', 'Travel'], ['❤️', 'Favorites']]) {
-        const selected = (folder.emoji ?? '') === emoji;
-        item(`${emoji || '📁'}  ${name}${selected ? '  ✓' : ''}`, 'folder.setIcon', { folder: folder.id, emoji });
       }
       break;
     }
@@ -263,23 +265,19 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       if (!sp) return [];
       item('Edit Space…', 'space.edit', sp.id);
       item('Rename Space', 'space.rename', sp.id);
-      // (Its icon removed: Arc's space with none, a dot in the switcher; M2.10. Edit Space… gives one back.)
-      // (Its name, colour and theme as they are: `space.update` takes them all; its theme kept as the editor keeps it,
-      // none when the one it had isn't there any more.)
-      if (sp.emoji) {
-        const own = sp.theme && themeChoices(features).some((c) => c.id === sp.theme) ? sp.theme : null;
-        item('Remove Icon', 'space.update', { space: sp.id, name: sp.name || 'Space', emoji: null, color: /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(sp.color ?? '') ? sp.color : null, theme: own });
-      }
+      // (No Icon there too: Arc's space with none, a dot in the switcher; ui/behaviors/icon-picker.ts.)
+      item('Change Icon…', 'space.icon', sp.id);
       // Its background (M2.9: ui/behaviors/background-picker.ts), as Arc names it.
       item('Edit Theme Color…', 'space.editBackground', sp.id);
       // Its theme, chosen in the theme store (ui/theme-store/): where each space's is drawn.
       if (spaceThemesOn(features)) item('Change Theme…', 'themes.open', sp.id);
       separator();
-      item('New Space', 'space.new');
-      // The last space can't be deleted (the editor's rule); a second press confirms.
+      item('New Space', target.creates ? 'newSpace.open' : 'space.new');
+      // The last space can't be deleted (the editor's rule); Margin asks first (`space.askDelete`).
       if (state.spaces!.length > 1) { // (sp is one of them)
         separator();
-        item('Delete Space', 'space.delete', sp.id, { danger: true, confirm: true });
+        if (target.asks === false) item('Delete Space', 'space.delete', sp.id, { danger: true, confirm: true });
+        else item('Delete Space…', 'space.askDelete', sp.id, { danger: true });
       }
       break;
     }
@@ -299,7 +297,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
         break;
       }
       item('New Folder', 'folder.new');
-      item('New Space', 'space.new');
+      item('New Space', target.creates ? 'newSpace.open' : 'space.new');
       item('New Easel', 'easel.new');
       item('View Easels', 'easel.open');
       item('Site Boosts…', 'boost.open');
@@ -324,13 +322,9 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       break;
     case 'profile': {
       // Create a Space's profiles: Margin.app's for the browser the new space opens in (the space in front's), by name.
-      const sp = state.spaces?.find((s) => s.id === space?.id) as { browser?: string } | undefined;
-      const browser = typeof sp?.browser === 'string' && sp.browser ? sp.browser : DEFAULT_BROWSER;
-      const names = features?.profileNames?.names?.[browser];
-      if (!names || typeof names !== 'object') return [];
-      for (const [id, name] of Object.entries(names as Record<string, unknown>)) {
-        if (typeof name === 'string' && id.length <= 40) item(name.slice(0, 40), 'newSpace.profile', { profile: id });
-      }
+      // The space editor's (`id`: its space): that space's browser's. The one it has is marked.
+      const { list: names, id: now } = profilesOf(state.spaces?.find((s) => s.id === (target.id ?? space?.id)), features, target.profile);
+      for (const { id, name } of names) item(`${name}${id === now ? '  ✓' : ''}`, target.id == null ? 'newSpace.profile' : 'editor.profile', { profile: id });
       break;
     }
     default:

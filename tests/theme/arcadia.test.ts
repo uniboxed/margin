@@ -1598,23 +1598,26 @@ for (const [engineName, engine] of ENGINES) {
         await at(260);
       });
 
-      await t.test('a space with its icon removed: a dot in the switcher even when the icons fit; "Remove Icon" in its menu', async () => {
+      await t.test('a space with its icon removed: a dot in the switcher even when the icons fit; No Icon behind "Change Icon…" in its menu', async () => {
         await ev(() => { const rt = (window as any).__rt; rt.mock.state = { ...rt.mock.state, spaces: rt.mock.state.spaces.map((sp: any, i: number) => (i === 1 ? { ...sp, emoji: '' } : sp)), settings: { ...rt.mock.state.settings, themes: { arcadia: { sidebarWidth: 500 } } } }; rt.host.setState(rt.mock.state); });
         await page.waitForTimeout(80);
         await away();
         const chip = await ev(() => { const c = document.querySelectorAll('.spaces .chip')[1]; return { iconless: c.classList.contains('iconless'), dot: getComputedStyle(c.querySelector('.chip-face')!, '::after').opacity, icon: getComputedStyle(c.querySelector('.chip-icon')!).display, crowded: c.parentElement!.hasAttribute('m-crowded') }; });
         assert.deepEqual(chip, { iconless: true, dot: '1', icon: 'none', crowded: false }, 'a dot, the others\' icons');
-        // Its menu's "Remove Icon": the space's emoji sent as null (the model stores none).
+        // No Icon: the space's emoji sent as null (the model stores none). The panel is Margin's own, closed to the page: its
+        // button is reached with the keys (tests/theme/space-editor.test.ts).
         const front = (await ev(() => T.rtVmFull())).space;
         const title = (await rect('.space-title'))!;
         await page.mouse.move(title.x, title.y);
         const more = (await rect('.title-more'))!;
         await page.mouse.click(more.x, more.y);
         await page.waitForTimeout(40);
-        const item = await ev(() => T.rtBoxText('.menu-item', 'Remove Icon'));
-        assert.ok(item, 'offered while it has one');
+        const item = await ev(() => T.rtBoxText('.menu-item', 'Change Icon…'));
         await page.mouse.click(item!.x, item!.y);
-        await page.waitForTimeout(40);
+        await page.locator('margin-icon-picker').waitFor();
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Enter');
+        await page.locator('margin-icon-picker').waitFor({ state: 'detached' });
         const sent = (await ev(() => T.rtSent())).filter(([k]) => k === 'renameSpace').at(-1);
         assert.deepEqual([sent?.[1].spaceId, sent?.[1].emoji], [front, null]);
         await ev(() => { const rt = (window as any).__rt; rt.mock.state = { ...rt.mock.state, settings: { ...rt.mock.state.settings, themes: { arcadia: { sidebarWidth: 260 } } } }; rt.host.setState(rt.mock.state); });
@@ -2921,7 +2924,7 @@ for (const [engineName, engine] of ENGINES) {
         assert.equal((await ends()).pull, false, 'the "+" gone');
       });
 
-      await t.test('Create a Space, as Arc\'s: its name focused; Create Space makes it (its name, icon, colour); Cancel and Escape make nothing; a swipe back takes it away; Choose a Theme makes it and opens Edit Theme Color', async () => {
+      await t.test('Create a Space, as Arc\'s: its name focused; Create Space makes it (its name, icon, colour); Cancel and Escape make nothing; a swipe back takes it away; `newSpace.theme` (a theme\'s own button) makes it and opens Edit Theme Color', async () => {
         await fresh({ platform: { browser: 'safari', os: 'mac', app: true, features: { profileNames: { names: { safari: { 's-default': 'Personal', 's-work': 'Work' } }, fallback: { safari: 's-default' } } } } });
         await ev(() => T.rtSentClear());
         await ev(() => T.rtDispatch('newSpace.open'));
@@ -2937,6 +2940,7 @@ for (const [engineName, engine] of ENGINES) {
         await page.locator('m-menu').getByText('Work', { exact: true }).click();
         assert.equal(await ev(() => document.querySelector('.ns-chip')?.textContent?.trim()), 'Work', 'Work chosen');
         await page.fill('.ns-emoji', '🚀');
+        assert.equal(await ev(() => (window as any).__rt.runtime.vm.newSpace.emoji), '🚀');
         await page.fill('.ns-input', 'Trips');
         assert.equal(await ev(() => document.querySelector('.ns-create')!.classList.contains('ready')), true);
         await page.locator('.ns-create').first().click();
@@ -2964,10 +2968,11 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => T.rtWheelPhase('ended'));
         await page.waitForFunction(() => !(window as any).__rt.runtime.vm.newSpace, null, { timeout: scaled(2000) });
         assert.ok(!(await ev(() => T.rtSent())).some(([k]) => k === 'createSpace' || k === 'setSpace'), 'cancelled: nothing made, no switch');
-        // Choose a Theme: made, then Edit Theme Color for it once it's there.
+        // Made by a theme's button for it, then Edit Theme Color for it once it's there; no name, nothing.
         await ev(() => T.rtDispatch('newSpace.open'));
+        assert.equal(await ev(() => T.rtDispatch('newSpace.theme')), false);
         await page.fill('.ns-input', 'Themed');
-        await page.locator('.ns-theme').first().click();
+        await ev(() => T.rtDispatch('newSpace.theme'));
         assert.equal((await ev(() => T.rtSent())).filter(([k]) => k === 'createSpace').at(-1)?.[1].name, 'Themed');
         await ev(() => { const rt = (window as any).__rt; rt.mock.state = { ...rt.mock.state, spaces: [...rt.mock.state.spaces, { id: 'sp-made', name: 'Themed', emoji: '✨', color: '#00b894' }] }; rt.host.setState(rt.mock.state); });
         await page.waitForFunction(() => T.rtPanel().open, null, { timeout: scaled(2000) }).catch(() => {});

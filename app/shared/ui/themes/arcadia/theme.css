@@ -428,7 +428,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .gesture.swipe.forward { right: 14px; top: 50%; transform: translate(calc((1 - var(--g)) * 44px), -50%) scale(calc(0.6 + var(--g) * 0.4)); }
 .gesture.swipe.forward .line-icon { scale: -1 1; }
 .gesture.armed { background: var(--space-color, #242427); }
-.gesture.armed::before { background: rgba(255, 255, 255, 0.92); }
+.gesture.armed::before { background: currentColor; }
 .gesture.done { opacity: 0; transition: opacity 200ms var(--ease) 160ms, translate 300ms var(--ease); }
 .gesture.pull.done .line-icon { animation: arcadia-spin 520ms linear infinite; }
 .gesture.swipe.back.done { translate: 28px 0; }
@@ -1050,7 +1050,10 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   outline: none;
 }
 .margin-sidebar .editor input:focus { border-color: var(--space-color); }
-.margin-sidebar .editor .emoji { width: 40px; flex: none; text-align: center; font-size: 15px; }
+.margin-sidebar .editor .emoji { width: 40px; flex: none; text-align: center; font-size: 15px; cursor: default; caret-color: transparent; }
+.margin-sidebar .editor .emoji:hover { background: var(--hover); }
+.margin-sidebar .editor .emoji::placeholder { color: var(--muted); }
+.margin-sidebar :is(.editor .emoji, .ns-emoji)::selection { background: transparent; }
 .margin-sidebar .editor .name { flex: 1; }
 .margin-sidebar .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
 .margin-sidebar .swatch { width: 20px; height: 20px; padding: 0; border-radius: 50%; background: var(--chip-color); }
@@ -1059,7 +1062,12 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar .theme-choice:hover { color: var(--fg); background: var(--field-hover); }
 .margin-sidebar .editor .actions button { height: 26px; padding: 0 10px; border-radius: 7px; color: var(--muted); }
 .margin-sidebar .editor .actions button:hover { background: var(--hover); color: var(--fg); }
-.margin-sidebar .editor .actions .primary { background: var(--space-color); color: #fff; }
+.margin-sidebar .editor .actions .primary, .margin-sidebar .editor .actions .primary:hover { background: var(--space-color); color: #fff; }
+.margin-sidebar .editor .actions .primary:hover { filter: brightness(1.06); }
+/* (White on the space's colour, or black on a light one.) */
+@supports (color: oklch(from red calc(l * 2) 0 0)) {
+  .margin-sidebar .editor .actions .primary, .margin-sidebar .editor .actions .primary:hover, .gesture.armed { color: oklch(from var(--space-color, #242427) calc((0.67 - l) * 1000) 0 0); }
+}
 .margin-sidebar .editor .actions .delete, .margin-sidebar .editor .actions .delete:hover { color: var(--danger); }
 .margin-sidebar .editor .delete:disabled { opacity: 0.4; }
 
@@ -2568,7 +2576,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 
 /* Arc's Create a Space, in the space's place (its measures Arc's, at its 259 pt sidebar): the space's own parts and the
    address away; its art 46 pt under the top bar, "Create a Space" (17 pt bold), its line (13 pt, two lines), the fields
-   (36 pt, 6 pt in from the sidebar's padding: the name with its icon box, the profile, the theme), Create Space and
+   (36 pt, 6 pt in from the sidebar's padding: the name with its icon box, the profile, the colors), Create Space and
    Cancel at the bottom, over the bar. */
 .arcadia.creating .margin-sidebar :is(.address-bar, .favorites, .space-pane, .mini-player, .top .nav) { display: none; }
 .margin-sidebar .new-space { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; padding: 46px 6px 0; color: var(--fg); }
@@ -2584,12 +2592,14 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .margin-sidebar .ns-field { width: 100%; height: 36px; display: flex; align-items: center; border-radius: 8px; background: var(--field); color: var(--fg); text-align: left; }
 .margin-sidebar .ns-name { margin-top: 32px; padding: 0 8px; gap: 8px; }
 .margin-sidebar .ns-profile { margin-top: 6px; padding: 0 10px; gap: 8px; }
-.margin-sidebar .ns-theme { margin-top: 8px; padding: 0 10px; gap: 8px; }
-.margin-sidebar .ns-theme:hover { background: var(--field-hover); }
+.margin-sidebar .ns-colors { margin-top: 8px; padding: 0 10px; gap: 6px; justify-content: space-between; }
+.margin-sidebar .ns-colors .swatch { flex: 0 1 17px; width: auto; height: auto; aspect-ratio: 1; }
 .margin-sidebar .ns-icon-box { position: relative; flex: none; width: 18px; height: 18px; border: 1px dashed var(--muted); border-radius: 4px; display: grid; place-items: center; color: var(--muted); }
+.margin-sidebar .ns-icon-box:hover { background: var(--hover); }
+.margin-sidebar .ns-icon-box:focus-within { border-style: solid; border-color: var(--fg); }
 .margin-sidebar .ns-icon-box .ns-plus { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; pointer-events: none; }
-.margin-sidebar .ns-emoji { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; text-align: center; font-size: 13px; color: var(--fg); caret-color: transparent; }
-.margin-sidebar .ns-emoji:not(:placeholder-shown), .ns-emoji:focus { background: var(--field); }
+/* (Pressed anywhere round it, the row's height: the box alone is small.) */
+.margin-sidebar .ns-emoji { position: absolute; left: -9px; top: -10px; width: 34px; height: 36px; padding: 0; border: 0; outline: 0; background: transparent; text-align: center; font-size: 13px; color: var(--fg); cursor: default; caret-color: transparent; }
 .margin-sidebar .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) { border-style: solid; }
 .margin-sidebar .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) .ns-plus { display: none; }
 .margin-sidebar .ns-input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--fg); font: inherit; font-size: 14px; }

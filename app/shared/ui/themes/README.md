@@ -702,11 +702,12 @@ host. Immutable: rows that didn't change are the same objects.
   `noMatches` (nothing found, not a site search waiting), `site` and `siteHint` (site search; `site` is also the
   Actions scope's pill, "Actions", while only commands are searched: Tab with nothing typed)),
   `menu` (`label`, `items[]`: `id`, `label`, `separator`, `danger`,
-  `confirming`), `settingsForm` (`fields[]`, above), `editor` (`name`, `emoji`, `color`, `colors[]`,
+  `confirming`), `settingsForm` (`fields[]`, above), `editor` (`name`, `emoji`, `color`, `colors[]`
+  (`id`, `color`, `label`: its name, `selected`), `hasProfiles`, `profileLabel`,
   `themes[]` (`id`, `name`, `selected`: each theme the space can have, its own
   chosen; each space has its own theme) and `theme` (the chosen one's id),
   `deleteLabel`, `deleteTitle`, `cannotDelete`, `confirmDelete`, `labels`:
-  `title`, `name`, `emoji`, `colors`, `theme`, `save`, `cancel`), `notice` and
+  `title`, `name`, `emoji`, `addIcon` (a "+" for its icon's field while empty), `colors`, `theme`, `profile`, `save`, `cancel`), `notice` and
   `prompt` (`text`, `title`, `actions[]`: `id`, `label`, `primary`,
   `danger`), `launcher` (`pins`, `archive`, `hasPins`, `hasArchive`, `more`,
   `moreLabel`, `settingsOpen`, `settingsPage`, `hasSettings`), `settingsTab`
@@ -728,7 +729,7 @@ host. Immutable: rows that didn't change are the same objects.
   `active`, `profile`, `hasProfile`, `ground` (a gradient of its background's colours, or ''), `pinned` (its folders
   and pins as its sidebar shows them, folders' pins after them), `today`, `hasPinned`, `hasToday`; only while shown).
 - `newSpace` (Arc's Create a Space while it's open, else null): `name`, `emoji`, `color` (the colour the space will
-  get; `space.color` is it meanwhile, so the sidebar is drawn in it), `hasProfiles`, `profile` (its name) and
+  get; `space.color` is it meanwhile, so the sidebar is drawn in it), `colors[]` (as the editor's), `hasProfiles`, `profile` (its name) and
   `profileId` (Margin.app's profiles of the space's browser, for its Profile menu) and `profileLabel` ("Profile: Work"), `canCreate` (a name typed) and
   `cannotCreate`.
 - `notice`: Margin's notices come from Margin's code only, never a theme or
@@ -801,8 +802,9 @@ else is ignored and logged.
   An ⌥-click on a `split.focus` control separates them all instead, and while ⌥ is held your root has `m-option` (Arcadia:
   a part's × becomes `split.remove`). `split.resize`, `split.drop`, `split.swapPanes` and `split.arrange` are Margin's own (its dividers, a row dropped on the page, its split keys and its menus' layouts: docs/FLEX-SPLIT.md), never a button's. `split.new` (a new Split View as Margin.app's ⌃⇧= makes one: only where the host can).
 - Spaces: `space.switch`, `space.new`, `space.edit`, `space.rename`, `space.editBackground` (Edit Theme Color,
-  Margin's own panel for the space's background, opened beside the button; the space's menu has it too),
-  `today.clear`.
+  Margin's own panel for the space's background, opened beside the button; the space's menu has it too), `space.icon`
+  and `folder.icon` (Margin's icon picker, beside the button: emoji, symbols, a search, No Icon), `space.askDelete`
+  (Margin's question first, in your `prompt` part), `today.clear`.
 - The palette: `palette.open`, `palette.close`, `palette.run` (a row), `palette.forget` (a `deletable` row: its page
   gone from Margin's history; any other row: nothing).
 - Menus: `menu.open` (`add`: New Folder and New Space; `space`: the space in front's menu, as its name's right-click
@@ -814,7 +816,9 @@ else is ignored and logged.
 - The space editor: `editor.save`, `editor.cancel`, `editor.delete` (asks
   first), `editor.color` (a swatch), and `themes.open` with `editor.id`
   while `editor.hasThemes`: a button saying `editor.themeLabel` that saves
-  what's typed and opens the theme store for the space. (A theme can still
+  what's typed and opens the theme store for the space. While
+  `editor.hasProfiles` (Margin.app, a browser with several), a button saying
+  `editor.profileLabel` with `menu.open` and `profile`. (A theme can still
   list `editor.themes` itself, each `editor.theme` with its id. A space's
   menu and the command bar open the store too, so a theme without the button
   still lets a space have its own.)
@@ -825,10 +829,13 @@ else is ignored and logged.
   `library.section` (one of `library.sections[].id`). The archive search is `<input m-input="library-search">` (Escape clears it,
   then closes the Library); a row restores its tab with `archive.restore`.
 - Arc's Create a Space: `newSpace.open`, `newSpace.cancel`, `newSpace.create` (the space made with what's typed: its
-  name, icon, colour and profile, and shown), `newSpace.theme` (made, then Edit Theme Color for it), `menu.open` with
-  `profile` (its profiles' menu); its fields are `<input m-input="new-space-name">` and
-  `<input m-input="new-space-emoji">` (Enter creates, Escape cancels). Nothing is made until `newSpace.create` or
-  `newSpace.theme`.
+  name, icon, colour and profile, and shown), `newSpace.color` (one of `newSpace.colors`, by its `id`), `newSpace.theme`
+  (made, then Edit Theme Color for it), `menu.open` with `profile` (its profiles' menu); its fields are
+  `<input m-input="new-space-name">` and `<input m-input="new-space-emoji">` (Enter creates, Escape cancels). Nothing is
+  made until `newSpace.create` or `newSpace.theme`, and then only with a name. A theme that reads `newSpace` has it
+  opened by every New Space; in one that doesn't, the space is made at once and its editor opens.
+- An icon's field (`space-emoji`, `new-space-emoji`) opens Margin's icon picker when it's pressed, and holds one whole
+  character, whatever is typed: give it no `maxlength` (it cuts an emoji of many parts in two), and draw it as a button.
 - The rest: `sidebar.toggle`, `nav.back`, `nav.forward`, `nav.reload`, `nav.stop`, `nav.reloadOrStop` (one button for
   both: Stop while `tab.loading`, else Reload; `window.reloadLabel` names it),
   `archive.open`, `archive.restore` (an archived entry), `settings.open`
@@ -840,8 +847,8 @@ else is ignored and logged.
   ⌘N: the command bar's New Window).
 - Only Margin's behaviors and menus run `tab.move`, `tab.pinAt`,
   `tab.moveToSpace`, `pin.move`, `folder.move`, `folder.setName`,
-  `space.setName`, `space.update`, `space.setTheme`, `space.setBackground`, `space.delete` and `newSpace.profile`
-  (the Profile menu's items).
+  `space.setName`, `space.update`, `space.setTheme`, `space.setBackground`, `space.delete`, `space.setProfile`,
+  `editor.profile` and `newSpace.profile` (the Profile menus' items).
 
 ## Behaviors
 

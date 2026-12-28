@@ -670,14 +670,17 @@
       <div class="editor pxb" role="dialog" m-attr:aria-label="{{editor.labels.title}}">
         <div class="editor-title">{{editor.labels.title}}</div>
         <div class="editor-row">
-          <input class="editor-emoji" m-input="space-emoji" maxlength="8" m-attr:aria-label="{{editor.labels.emoji}}" autocomplete="off" spellcheck="false">
+          <input class="editor-emoji" m-input="space-emoji" m-attr:placeholder="{{editor.labels.addIcon}}" m-attr:aria-label="{{editor.labels.emoji}}" autocomplete="off" spellcheck="false">
           <input class="editor-name" m-input="space-name" maxlength="40" m-attr:placeholder="{{editor.labels.name}}" m-attr:aria-label="{{editor.labels.name}}" autocomplete="off" spellcheck="false">
         </div>
         <div class="swatches" role="radiogroup" m-attr:aria-label="{{editor.labels.colors}}">
           <m-for each="editor.colors" as="c">
-            <button class="btn swatch" role="radio" m-attr:aria-checked="{{c.selected}}" m-class:on="{{c.selected}}" m-style:--swatch="{{c.color}}" m-action="editor.color" m-arg="{{c.id}}"></button>
+            <button class="btn swatch" role="radio" m-attr:aria-label="{{c.label}}" m-attr:aria-checked="{{c.selected}}" m-class:on="{{c.selected}}" m-style:--swatch="{{c.color}}" m-action="editor.color" m-arg="{{c.id}}"></button>
           </m-for>
         </div>
+        <m-if test="editor.hasProfiles">
+          <button class="btn theme-choice" aria-haspopup="menu" m-action="menu.open" m-arg="profile">{{editor.profileLabel}}</button>
+        </m-if>
         <m-if test="editor.hasThemes">
           <button class="btn theme-choice" m-action="themes.open" m-arg="{{editor.id}}">{{editor.themeLabel}}</button>
         </m-if>

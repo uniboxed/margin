@@ -4,7 +4,8 @@ Branch `feat/arc-sidebar`, from `refactor/hosted-only` at `2ffe0327`. Commit sco
 features (M2.1–M2.9).
 
 **Update (2026-12-11)** — Arcadia now includes New Easel under + and Easels between Downloads and Spaces.
-The space-title chevron folds the pins and Change Icon works on folders, including nested ones.
+The space-title chevron folds the pins and Change Icon works on folders, including nested ones (since 2026-12-28 on spaces
+too, in Margin's icon picker).
 See [the workspace decision](../decisions/2026-12-11-arcadia-workspace.md) for the changes since the study below.
 
 What Tirth asked for (2026-11-25):
@@ -215,8 +216,9 @@ second frame, done in ≈ 200 ms):
   1358. The dock shows it as the space in front. Its ground is the new space's colour (Arc picks one). A swipe toward
   the previous space takes it away (the space coming back, the "+" flashing out of the edge).
 - **In Margin**: nothing is made until Create Space (the host's `createSpace` with the name, icon, colour and profile:
-  Margin.app's core takes the profile); Choose a Theme makes it and opens Edit Theme Color for it (that picker needs a
-  space); Cancel and Escape make nothing. Arcadia's "+" New Space opens it too, as Arc's.
+  Margin.app's core takes the profile; no icon typed, none: the dot shown meanwhile); Cancel and Escape make nothing.
+  Every New Space opens it. In Choose a Theme's place are the eight colours, the page drawn in the one pressed
+  (decisions/2026-12-28-spaces-icons-and-colors.md: "theme" is the theme store's word in Margin).
 
 ## The Library's sections, as Arc draws them (2026-11-25, `feat/arc-library-ui`)
 

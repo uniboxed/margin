@@ -32,7 +32,8 @@ export { WORDS };
 export type { PanelEvents, TickKind } from './controls.ts';
 
 const TAG = 'margin-background-picker';
-const PINNED = 'all:initial!important;position:fixed!important;inset:auto!important;margin:0!important;padding:0!important;border:0!important;'
+/** A panel's host in the top layer, its own style kept from every theme's rules. */
+export const PINNED = 'all:initial!important;position:fixed!important;inset:auto!important;margin:0!important;padding:0!important;border:0!important;'
   + 'background:transparent!important;display:block!important;z-index:2147483646!important;overflow:visible!important;'
   + 'opacity:1!important;visibility:visible!important;pointer-events:auto!important;transform:none!important;filter:none!important;';
 const SVG = 'http://www.w3.org/2000/svg';
