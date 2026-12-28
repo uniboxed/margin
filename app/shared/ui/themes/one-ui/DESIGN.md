@@ -68,3 +68,6 @@ are plain white on gray, names large and in the middle, and the address, the sea
 - Rows are 40 high, not the phone's 56 and more: they're for a pointer, and a list of tabs is long.
 - Clear, in a list's heading, and a page's Back stay at the top, where the thing they act on is.
 - With a picture or a color of the space's own as its background the large name doesn't shrink: it would need a ground under it.
+- The first pill of the taskbar is as wide as the list over it, but never under 196 (240 with five spaces or more): a space stays
+  large enough to hit beside the narrowest list.
+- In a page under 480 wide Settings keeps both its columns, the places as their signs alone, whole again while one is looked for.
