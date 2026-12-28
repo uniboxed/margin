@@ -61,7 +61,7 @@ export const OWN_SURFACES = Object.freeze({
   'page-toolbar': surface('The bar over the page (and each split pane’s), and the buttons it leaves in the sidebar’s address', 'page', 'm-page-toolbar,m-site-tools'),
   'site-panel': surface('Site controls and the extensions list', 'page', 'm-site-panel', {
     window: ['&'], bar: ['header'], title: ['b:where(header>b)'], close: ['button:where(header>button)'],
-    heading: ['strong'], link: ['button:where(strong>button)'],
+    heading: ['strong'],
     button: ['button:where(.site-actions>button,.site-tiles button:not([data-tool=pin]))'],
     row: ['button:where(.site-setting,m-site-panel>button,m-site-panel>div>div>button:not([data-tool=pin]))'],
     tool: ['button:where([data-tool=pin],footer>button)'], note: ['small'], foot: ['footer'],

@@ -93,7 +93,7 @@ export async function openOwn(page: Page, view: OwnView) {
       await page.locator('m-page-toolbar [data-tool=controls], m-site-tools [data-tool=controls]').first().click();
       const panel = page.locator('m-site-panel');
       await panel.waitFor();
-      if (view === 'extensions') { await panel.locator('strong button').first().click(); await panel.getByText('Reader').waitFor(); }
+      if (view === 'extensions') { await panel.getByRole('button', { name: 'Manage Extensions', exact: true }).click(); await panel.getByText('Reader').waitFor(); }
       return panel;
     }
     case 'picker': {

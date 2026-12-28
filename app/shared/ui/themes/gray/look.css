@@ -224,9 +224,8 @@
   :host > :not(header) { margin-inline: 9px; }
   .ui-bar { margin-bottom: 10px; }
   .ui-title { padding: 0; opacity: 1; }
-  .ui-heading { gap: 7px; padding: 11px 0 6px; font: 400 13px/17px var(--k-font); }
-  .ui-heading::after { content: ""; order: 1; flex: 1; height: 0; border: solid; border-width: 1px 0; border-color: var(--lo) transparent var(--hi); }
-  .ui-link { order: 2; width: auto; height: 20px; margin: 0; padding: 0 2px; opacity: 1; font: 400 12px/17px var(--k-font); }
+  .ui-heading { display: flex; align-items: center; gap: 7px; padding: 11px 0 6px; font: 400 13px/17px var(--k-font); }
+  .ui-heading::after { content: ""; flex: 1; height: 0; border: solid; border-width: 1px 0; border-color: var(--lo) transparent var(--hi); }
   .ui-button { height: 30px; }
   .site-actions { gap: 5px; }
   .site-tiles .site-pin { height: 34px; }
