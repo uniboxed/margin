@@ -129,10 +129,10 @@
 .arcadia.omarchy .lc-clear svg.k-i { width: 14px; height: 14px; }
 :where(.omarchy) .lc-foot { flex: none; display: flex; justify-content: space-between; height: 26px; background: var(--o-fill); }
 :where(.omarchy) .lc-move { cursor: grab; }
-:where(.omarchy) .m-drag-space .lib-card { transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1); }
-:where(.omarchy) .m-drag-space .lib-card.m-dragging { z-index: 1; transition: none; }
-:where(.omarchy) .m-drag-space .lib-card.m-dragging .lc-tile { border-color: var(--o-accent); }
-@media (prefers-reduced-motion: reduce) { :where(.omarchy) .m-drag-space .lib-card { transition: none; } }
+.m-drag-space:where(.omarchy) .lib-card { transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+.m-drag-space:where(.omarchy) .lib-card.m-dragging { z-index: 1; transition: none; }
+.m-drag-space:where(.omarchy) .lib-card.m-dragging .lc-tile { border-color: var(--o-accent); }
+@media (prefers-reduced-motion: reduce) { .m-drag-space:where(.omarchy) .lib-card { transition: none; } }
 
 /* As narrow as the sidebar (beside an app): the sections' icons only. */
 .arcadia:where(.omarchy)[m-sidebar-fixed] .lib-tile { grid-template-columns: 41px minmax(0, 1fr); }

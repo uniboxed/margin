@@ -137,7 +137,7 @@
 .arcadia.omarchy .page[m-resize-clipped] ~ .card-edge,
 .arcadia.omarchy:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: none; }
 /* Typed in the sidebar, or moved in it with the keys: the border is the sidebar's (sidebar.css), the page's goes quiet. */
-.arcadia.omarchy .margin-sidebar:has(:focus-visible) ~ .card-edge, .arcadia.omarchy[data-sidebar="peek"] .card-edge { box-shadow: 0 0 0 2px var(--o-idle), var(--o-edge); }
+.arcadia.omarchy .margin-sidebar:has(:focus-visible:not(.m-renaming)) ~ .card-edge, .arcadia.omarchy[data-sidebar="peek"] .card-edge { box-shadow: 0 0 0 2px var(--o-idle), var(--o-edge); }
 @media (prefers-reduced-motion: reduce) { .arcadia.omarchy .card-edge { transition: none; } }
 
 /* The wallpaper: our own evening sky over four ridges, in the palette's colors, a little of the space's in it. It's as large

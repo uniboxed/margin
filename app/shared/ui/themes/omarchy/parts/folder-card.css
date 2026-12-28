@@ -8,7 +8,8 @@
 .arcadia:where(.omarchy) .folder-tab { display: flex; align-items: center; gap: 12px; width: 100%; height: 30px; padding: 0 10px; color: var(--o-fg); text-align: left; outline: none; }
 :where(.omarchy) .folder-tab .avatar { flex: none; width: 16px; height: 16px; }
 :where(.omarchy) .folder-tab .avatar.app { width: 20px; height: 20px; margin: -2px; }
-:where(.omarchy) .folder-tab-name { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:where(.omarchy) .folder-words { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
+:where(.omarchy) .folder-words > span { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 :where(.omarchy) .folder-tab small { flex: 0 1 auto; min-width: 0; max-width: 104px; overflow: hidden; color: var(--o-muted); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
 .arcadia:where(.omarchy) .folder-tab:is([m-chosen], :focus-visible) { background: var(--o-hover); color: var(--o-ink); }
 :where(.omarchy) .folder-tab[m-chosen] small { color: inherit; }

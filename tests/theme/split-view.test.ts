@@ -137,8 +137,9 @@ for (const [name, engine] of ENGINES) {
           // Arc's: inside the focused pane (an inset ring over its window's edge), in the space's shade (which, and that
           // it's seen on a page, light or dark: tests/theme/pane-ring.test.ts); nothing
           // outside it but the card's shadow every pane has.
-          // (A look that owns the split may draw it around the pane, in the gap: as wide.)
-          if (ownParts(id).css.has('split') && p.panes[0].inner === 'none') assert.ok(/ 0px 0px 0px 2px/.test(p.panes[0].ring) && !/ 0px 0px 0px 2px/.test(p.panes[1].ring), `around the focused pane only: ${p.panes[0].ring} / ${p.panes[1].ring}`);
+          // (A look that owns the split may draw it around the pane, in the gap: as wide. Omarchy's tiles all have a border:
+          // the others' is another color, as said above.)
+          if (ownParts(id).css.has('split') && p.panes[0].inner === 'none') assert.ok(/ 0px 0px 0px 2px/.test(p.panes[0].ring) && ((id as string) === 'omarchy' || !/ 0px 0px 0px 2px/.test(p.panes[1].ring)), `around the focused pane only: ${p.panes[0].ring} / ${p.panes[1].ring}`);
           else {
             // (KDE Plasma's is a task's in front: a line of 3 px along its top.)
             assert.ok(/inset/.test(p.panes[0].inner) && ((id as string) === 'plasma' ? / 0px 3px 0px 0px/ : /2px/).test(p.panes[0].inner) && p.panes[1].inner === 'none', `inside the focused pane only: ${p.panes[0].inner} / ${p.panes[1].inner}`);
