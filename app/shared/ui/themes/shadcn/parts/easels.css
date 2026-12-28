@@ -1,0 +1,11 @@
+/* An Easel, and their gallery: a dialog with its bar, and the tools on a bar of their own at its foot. */
+@layer margin-easels {
+  .ui-bar { min-height: 52px; padding: 8px 12px; border-bottom: 1px solid var(--k-surface-line); }
+  .ui-bar .ui-field { height: 32px; min-height: 32px; font-weight: 500; }
+  /* (A note's words are dark on its own color, light or dark; a link's card keeps its stripe.) */
+  article:not(.link), article:not(.link) .ui-tool { color: #24232d; }
+  article:not(.link) .ui-tool:enabled:hover { background: rgb(0 0 0 / 10%); color: #24232d; }
+  article.link { border-top: 3px solid var(--m-stripe); }
+  nav { gap: 2px; padding: 4px; border: 0; border-radius: 10px; background: var(--k-surface); box-shadow: 0 0 0 1px var(--k-surface-line), 0 4px 6px -1px rgb(0 0 0 / 10%), 0 2px 4px -2px rgb(0 0 0 / 10%); }
+  nav .ui-tool { height: 32px; min-height: 32px; font-size: 13px; font-weight: 500; }
+}

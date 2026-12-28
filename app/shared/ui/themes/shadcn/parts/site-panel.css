@@ -44,3 +44,9 @@
 .arcadia.shadcn m-site-panel button[data-tool=pin]:hover { color: var(--fg); }
 .arcadia.shadcn m-site-panel button[data-tool=pin][aria-pressed=true] { color: var(--primary); }
 .arcadia.shadcn m-site-panel button[data-tool=pin][aria-pressed=true] svg.k-i { fill: currentColor; }
+/* (Said once more in its block, which is over the sheet: the pin on a tile is a round mark.) */
+@layer margin-site-panel {
+  .site-tiles [data-tool="pin"] { border-radius: 50%; color: var(--k-surface-muted); }
+  .site-tiles [data-tool="pin"][aria-pressed="true"] { color: var(--on-primary); }
+  .site-actions .ui-button, .site-tiles .ui-button { height: 34px; padding: 0; }
+}

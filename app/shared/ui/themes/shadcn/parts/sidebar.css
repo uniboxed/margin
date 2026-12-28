@@ -26,6 +26,7 @@
 /* What a swipe moves. */
 .shadcn .margin-sidebar .space-pane { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .shadcn .margin-sidebar.m-swiping { overflow: clip; }
+.shadcn .downloads-slot { flex: none; }
 .shadcn .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
 .shadcn .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
 .arcadia.shadcn.creating .margin-sidebar :is(.space-pane, .shadcn-head) { display: none; }
@@ -40,7 +41,7 @@
 }
 /* (Where the name needs the room, its key gives way: it goes to a second line, out of sight.) */
 .shadcn .shadcn-new:hover { background: var(--field-hover); }
-.shadcn .shadcn-new:active, .shadcn .shadcn-new.active { background: var(--active); box-shadow: none; }
+.shadcn .shadcn-new:active { background: var(--active); box-shadow: none; }
 .shadcn .shadcn-new:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 .shadcn .shadcn-new > * { pointer-events: none; }
 .shadcn .shadcn-word { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

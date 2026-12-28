@@ -31,9 +31,4 @@
 .arcadia.shadcn .brief-page header { padding-bottom: 24px; border-bottom: 1px solid var(--k-surface-line); }
 .arcadia.shadcn .brief-page header span { color: var(--k-surface-muted); font-size: 14px; font-weight: 500; letter-spacing: 0; line-height: 20px; text-transform: none; opacity: 1; }
 .arcadia.shadcn .brief-page h1 { margin: 2px 0 0; font-size: 24px; font-weight: 600; letter-spacing: 0; line-height: 32px; }
-.arcadia.shadcn .brief-page .settings-form .setting-group { margin: 28px 0 10px; padding: 0; border: 0; font-size: 14px; line-height: 20px; }
-.arcadia.shadcn .brief-page .settings-form .actions { flex-wrap: nowrap; align-items: center; gap: 16px; margin: 0; }
-.arcadia.shadcn .brief-page .settings-form .actions button { height: auto; min-height: 32px; padding: 5px 12px; }
-.arcadia.shadcn .brief-page .settings-form .actions .help { flex: 1; line-height: 18px; }
-.arcadia.shadcn .brief-page .settings-form > .help { margin: 0; font-size: 14px; line-height: 20px; }
-@media (max-width: 640px) { .arcadia.shadcn .brief-page .settings-form .actions { flex-wrap: wrap; } }
+.arcadia.shadcn .brief-page .settings-form .setting-group { margin: 28px 0 0; padding: 0; border: 0; font: inherit; }

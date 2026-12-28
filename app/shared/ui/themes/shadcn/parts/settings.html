@@ -2,6 +2,9 @@
       <main class="settings-page">
         <header class="settings-head"><h1 class="settings-title">{{settingsTab.title}}</h1></header>
         <nav class="settings-nav" aria-label="{{settingsTab.title}}">
+          <m-if test="settingsTab.canSearch">
+            <label class="settings-search"><!-- icon: search --><svg class="settings-magnifier" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg><input type="text" m-input="settings-search" m-attr:placeholder="{{settingsTab.searchLabel}}" m-attr:aria-label="{{settingsTab.searchLabel}}" autocomplete="off" spellcheck="false"></label>
+          </m-if>
           <m-for each="settingsTab.categories" as="c">
             <button class="settings-category" m-class:selected="{{c.selected}}" m-attr:aria-current="{{c.selected}}" m-attr:data-category="{{c.id}}" m-action="settings.category" m-arg="{{c.id}}">
               <m-if test="c.isAppearance"><!-- icon: appearance --><svg class="category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></m-if>

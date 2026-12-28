@@ -9,7 +9,7 @@
 .shadcn .lib-rail :is(.lib-section, .lib-back):hover { background: var(--hover); color: var(--fg); }
 .shadcn .lib-rail :is(.lib-section, .lib-back):active { background: var(--press); }
 .shadcn .lib-rail .lib-section.active { background: var(--active); font-weight: 500; }
-.shadcn .library :is(.lib-section, .lib-back, .lib-row, .lib-filter, .lib-range, .lc-row, .lc-edit):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.shadcn .library :is(.lib-section, .lib-back, .lib-link, .lib-tool, .lib-filter, .lib-range, .lib-further, .lc-row, .lc-open, .lc-edit, .lc-more, .lc-clear):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .arcadia.shadcn .library svg.k-i { flex: none; width: 16px; height: 16px; }
 .shadcn .lib-rail .lib-section:not(.active) svg { color: var(--muted); }
 .shadcn .lib-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -31,24 +31,31 @@
 /* The table: every row as high as its kind (Margin draws only those in sight). */
 .shadcn .lib-list { flex: 1; min-height: 0; padding: 0 0 12px; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--border); }
 .shadcn .lib-day { display: flex; align-items: flex-end; box-sizing: border-box; height: 36px; margin: 0; padding: 0 16px 6px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 12px; font-weight: 500; line-height: 16px; }
-.shadcn .lib-row { display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 52px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--border); }
+.shadcn .lib-main { outline: none; }
+.shadcn .lib-row { position: relative; display: flex; align-items: center; box-sizing: border-box; height: 52px; padding-right: 8px; border-bottom: 1px solid var(--border); }
+.shadcn .lib-link { flex: 1; display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-width: 0; height: 100%; padding: 0 8px 0 16px; }
 .shadcn .lib-row:hover { background: var(--hover); }
-.shadcn .lib-row:active { background: var(--press); }
+.shadcn .lib-row:has(> .lib-link:active) { background: var(--press); }
 .shadcn .library :is(.lib-row, .lc-row) :is(.fav, .avatar) { flex: none; width: 16px; height: 16px; border-radius: 4px; object-fit: contain; }
 .shadcn .library :is(.lib-row, .lc-row) .fav.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; }
 .shadcn .lib-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .shadcn :is(.lib-title, .lib-sub) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .shadcn .lib-title { font-weight: 500; line-height: 18px; }
 .shadcn .lib-sub { color: var(--muted); font-size: 12px; line-height: 16px; }
-.shadcn .lib-tool { flex: none; display: none; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--muted); }
-.shadcn .lib-row:hover .lib-tool { display: grid; }
+.shadcn .lib-tools { flex: none; display: none; }
+.shadcn .lib-row:is(:hover, :focus-within) .lib-tools { display: flex; }
+.shadcn .lib-tool { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--muted); }
 .shadcn .lib-tool:hover { background: var(--press); color: var(--fg); }
+.shadcn .lib-tool[aria-label="Delete"]:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); }
+.shadcn .lib-note { margin: 0; padding: 16px; color: var(--muted); font-size: 12px; line-height: 16px; text-align: center; }
 /* Nothing there. */
 .shadcn .lib-empty { display: flex; flex-direction: column; align-items: center; margin: auto; padding: 24px 24px 72px; text-align: center; }
 .shadcn .lib-media { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 16px; border-radius: 10px; background: var(--active); }
 .arcadia.shadcn .library .lib-media svg.k-i { width: 20px; height: 20px; }
 .shadcn .lib-empty-title { font-size: 16px; font-weight: 500; line-height: 24px; }
 .shadcn .lib-empty-text { max-width: 280px; margin: 4px 0 0; color: var(--muted); font-size: 14px; line-height: 20px; text-wrap: balance; }
+.shadcn .lib-further { height: 32px; margin-top: 16px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--field); box-shadow: var(--xs); color: var(--fg); font-size: 14px; font-weight: 500; }
+.shadcn .lib-further:hover { background: var(--field-hover); }
 .arcadia.shadcn .library svg.lib-x { width: 14px; height: 14px; margin: 0 2px; vertical-align: -2px; }
 /* Beside an app Margin has in the page's place: as wide as the sidebar, its nav icons alone. */
 .arcadia.shadcn[m-sidebar-fixed] .library { --lib-split: 49px; }
@@ -66,19 +73,28 @@
 .shadcn .lib-spaces { flex: 1; display: flex; gap: 16px; min-height: 0; padding: 4px 16px 16px; overflow-x: auto; overscroll-behavior: contain; }
 .shadcn .lib-card { flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 264px; height: 100%; overflow: hidden; border: 1px solid var(--k-surface-line); border-radius: 12px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: var(--xs); }
 .shadcn .lib-card.active { border-color: var(--ring); }
-.shadcn .lc-head { flex: none; display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 10px 0 14px; border-bottom: 1px solid var(--k-surface-line); }
+.shadcn .lc-head { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 56px; padding: 0 8px; cursor: grab; border-bottom: 1px solid var(--k-surface-line); }
 .shadcn .lc-emoji { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--card-color, var(--soft)); color: #ffffff; font-size: 14px; }
 .shadcn .lib-card.iconless .lc-emoji { width: 12px; height: 12px; border-radius: 50%; font-size: 0; }
-.shadcn .lc-name { flex: 1; min-width: 0; overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.shadcn .lc-open { flex: 1; display: flex; align-items: center; gap: 10px; box-sizing: border-box; min-width: 0; height: 40px; padding: 0 6px; border-radius: 8px; color: inherit; }
+.shadcn .lc-open:hover { background: var(--k-select); }
+.shadcn .lc-name { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
 .shadcn .lc-profile { flex: none; max-width: 80px; height: 20px; padding: 0 8px; overflow: hidden; border-radius: 10px; background: var(--soft); color: var(--k-surface-muted); font-size: 12px; font-weight: 500; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
-.shadcn .lc-edit { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--k-surface-muted); }
-.shadcn .lc-edit:hover { background: var(--soft); color: inherit; }
+.shadcn :is(.lc-edit, .lc-more) { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--k-surface-muted); }
+.shadcn :is(.lc-edit, .lc-more):hover { background: var(--soft); color: inherit; }
 .shadcn .lc-list { flex: 1; display: flex; flex-direction: column; gap: 2px; min-height: 0; padding: 6px; overflow-y: auto; overscroll-behavior: contain; }
 .shadcn .lc-row { flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 32px; padding: 0 8px 0 calc(8px + min(var(--depth, 0) * 20px, 40%)); border-radius: 8px; }
 .shadcn a.lc-row:hover { background: var(--k-select); }
 .shadcn .lc-mark { flex: none; width: 16px; font-size: 14px; line-height: 16px; text-align: center; }
+.shadcn .lc-clear { display: flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 6px; color: inherit; font: inherit; }
+.shadcn .lc-clear:hover { background: var(--k-select); color: var(--k-surface-fg); }
+.arcadia.shadcn .library .lc-clear svg.k-i { width: 12px; height: 12px; }
+/* (A folder whose pins are under it is drawn open.) */
+.shadcn .lc-row .folder-icon { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
+.shadcn .lc-folder .folder-icon > svg { grid-area: 1 / 1; }
+.shadcn .lc-folder.open .lc-shut, .shadcn .lc-folder:not(.open) .lc-ajar { opacity: 0; }
 .shadcn .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.shadcn .lc-split { flex: none; padding: 12px 8px 4px; color: var(--k-surface-muted); font-size: 12px; font-weight: 500; line-height: 16px; }
+.shadcn .lc-split { flex: none; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: 32px; margin-top: 4px; padding: 0 0 0 8px; color: var(--k-surface-muted); font-size: 12px; font-weight: 500; line-height: 16px; }
 /* The sidebar at the right. */
 .arcadia.shadcn[data-side="right"] .library { inset: 0 0 0 auto; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
 .arcadia.shadcn[data-side="right"] .lib-rail { left: auto; right: 0; }
@@ -102,3 +118,7 @@
 .arcadia.shadcn[m-page-toolbar][data-side="right"] .library > .window-controls { left: auto; right: max(8px, calc(var(--lib-split) - 92px)); }
 .arcadia.shadcn[m-page-toolbar] .library:has(> .window-controls:not(:empty)) .lib-rail { padding-top: 48px; }
 .arcadia.shadcn[m-page-toolbar][m-sidebar-fixed] .library:has(> .window-controls:not(:empty)) .lib-main { top: 40px; }
+/* A card dragged among the others (Margin's drag): over them, and they make room. */
+.shadcn.m-drag-space, .shadcn.m-drag-space * { cursor: grabbing; }
+.shadcn.m-drag-space .lib-card.m-dragging { z-index: 1; box-shadow: 0 10px 15px -3px rgb(0 0 0 / 12%), 0 4px 6px -4px rgb(0 0 0 / 12%); }
+@media (prefers-reduced-motion: no-preference) { .shadcn.m-drag-space .lib-card:not(.m-dragging) { transition: transform 200ms cubic-bezier(.32, .72, 0, 1); } }

@@ -25,7 +25,7 @@
 .arcadia.shadcn[m-site-tools] .margin-sidebar .address-bar:is(:hover, :focus-within) .address { padding-right: calc(var(--tools-width) + 36px); }
 .arcadia.shadcn[m-site-tools] .address-bar .address-tools { right: calc(var(--tools-width) + 5px); }
 .arcadia.shadcn[m-site-tools] .address-bar .address-tool.site { display: none; }
-.arcadia.shadcn.creating .margin-sidebar .address-bar { display: none; }
+.arcadia.shadcn.creating:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar { display: none; }
 @media (prefers-reduced-motion: reduce) { .shadcn .margin-sidebar .address-tools { transition: none; } }
 
 /* The header. (The bar's own box takes no presses: the window's dragged between its two ends.) */

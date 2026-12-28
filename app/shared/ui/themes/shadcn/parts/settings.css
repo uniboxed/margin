@@ -2,7 +2,12 @@
 .shadcn .settings-page { display: grid; grid-template: auto minmax(0, 1fr) / clamp(148px, 28%, 208px) minmax(0, 1fr); box-sizing: border-box; height: 100%; padding: 0 clamp(16px, 4%, 40px); background: var(--k-page); color: var(--k-surface-fg); font-family: var(--k-font); }
 .shadcn .settings-head { grid-column: 1 / -1; padding: 32px 0 24px; border-bottom: 1px solid var(--k-surface-line); }
 .shadcn .settings-title { margin: 0; font-size: 24px; font-weight: 600; line-height: 32px; }
-.shadcn .settings-nav { display: flex; flex-direction: column; gap: 4px; padding: 24px 0; overflow-y: auto; overscroll-behavior: none; }
+.shadcn .settings-nav { display: flex; flex-direction: column; gap: 4px; margin: 0 -4px; padding: 24px 4px; overflow-y: auto; overscroll-behavior: none; }
+.shadcn .settings-search { flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 36px; margin-bottom: 12px; padding: 0 10px; border: 1px solid var(--k-surface-line); border-radius: 8px; background: var(--k-field); box-shadow: var(--xs); color: var(--k-surface-muted); }
+.shadcn .settings-search:focus-within { border-color: var(--ring); box-shadow: 0 0 0 3px var(--ring-soft); }
+.arcadia.shadcn .settings-search svg.k-i { flex: none; width: 16px; height: 16px; }
+.shadcn .settings-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--k-surface-fg); font: inherit; font-size: 14px; }
+.shadcn .settings-search input::placeholder { color: var(--k-surface-muted); opacity: 1; }
 .shadcn .settings-category { flex: none; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; height: 36px; padding: 0 12px; border-radius: 8px; color: inherit; font-size: 14px; font-weight: 500; line-height: 20px; text-align: left; }
 .shadcn .settings-category:hover { background: var(--soft); }
 .shadcn .settings-category.selected { background: var(--soft); }

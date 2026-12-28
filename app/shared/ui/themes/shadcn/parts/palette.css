@@ -16,7 +16,9 @@
 .shadcn .palette .query::placeholder { color: var(--k-surface-muted); opacity: 1; }
 .shadcn .palette .query::selection { background: light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 22%)); }
 .shadcn .palette .site-pill { flex: none; display: inline-flex; align-items: center; height: 24px; margin-left: -4px; padding: 0 8px; border-radius: 6px; background: var(--site); color: var(--site-ink, #ffffff); font-size: 13px; font-weight: 500; white-space: nowrap; }
-.shadcn .palette .site-hint { flex: none; display: inline-flex; align-items: center; gap: 6px; color: var(--k-surface-muted); font-size: 12px; white-space: nowrap; }
+.shadcn .palette .site-hint { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; margin-right: -4px; padding: 0 4px 0 8px; border-radius: 6px; color: var(--k-surface-muted); font-size: 12px; white-space: nowrap; }
+.shadcn .palette .site-hint:hover { background: var(--soft); color: inherit; }
+.shadcn .palette .site-hint:focus-visible { outline: 2px solid var(--ring); outline-offset: -1px; }
 .shadcn .palette .site-hint kbd, .shadcn .palette .cap { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--soft); color: var(--k-surface-muted); font: 500 12px/1 var(--k-font); }
 .shadcn .palette .results { flex: 0 1 auto; box-sizing: border-box; min-height: min(calc(50vh + 212px - 120px), calc(min(var(--rows), var(--m-results-floor, 0)) * 40px + 8px)); margin: 0 -8px; padding: 8px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; scroll-padding: 8px 0; }
 .shadcn .palette:not(:has(.result)) .results { display: none; }

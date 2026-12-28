@@ -36,7 +36,7 @@
 .shadcn .window-controls:not([data-front], :hover) .shadcn-control { background: none; box-shadow: none; }
 .shadcn .window-controls:not([data-front], :hover) .shadcn-control svg { opacity: .5; }
 .shadcn .window-controls[data-full] .grow, .shadcn .window-controls:not([data-full]) .shrink { display: none; }
-.arcadia.shadcn.creating .margin-sidebar .top .nav { display: none; }
+.arcadia.shadcn.creating:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top .nav { display: none; }
 .shadcn[data-side="right"] .toggle-icon { scale: -1 1; }
 .shadcn[data-side="right"] .margin-sidebar .top { padding-right: clamp(24px, 100% - 150px, 30px); }
 .shadcn[data-side="right"] .margin-sidebar .top .spacer { order: 1; }

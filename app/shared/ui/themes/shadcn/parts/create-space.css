@@ -22,6 +22,8 @@
 .shadcn .margin-sidebar .ns-input::placeholder { color: var(--muted); }
 .shadcn .margin-sidebar .ns-field > :is(.ns-row-icon, .ns-chevron).k-i { flex: none; width: 16px; height: 16px; color: var(--muted); }
 .shadcn .margin-sidebar .ns-label { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
+.shadcn .margin-sidebar .new-space .swatches { gap: 6px; padding: 2px 2px 4px; }
+.shadcn .margin-sidebar .new-space .swatch[aria-checked="true"], .shadcn .margin-sidebar .new-space .swatch:focus-visible { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--ring); }
 .shadcn .margin-sidebar .ns-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 24px; }
 .shadcn .margin-sidebar :is(.ns-create, .ns-cancel) { box-sizing: border-box; width: 100%; height: 36px; border-radius: 8px; font-size: 14px; font-weight: 500; }
 .shadcn .margin-sidebar .ns-create { background: var(--primary); color: var(--on-primary); opacity: .5; }

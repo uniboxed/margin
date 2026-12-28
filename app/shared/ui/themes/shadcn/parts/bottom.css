@@ -49,3 +49,9 @@
   .shadcn .margin-sidebar .chip, .shadcn .margin-sidebar .chip-face::after { transition: opacity 120ms ease-out; }
 }
 .shadcn .margin-sidebar .bar .add[aria-expanded="true"] .plus-icon { transform: rotate(45deg); }
+/* Something coming in: a line under the Library, as long as how much has come. */
+.shadcn .receiving { position: absolute; left: 6px; right: 6px; bottom: 1px; height: 2px; overflow: hidden; border-radius: 1px; background: color-mix(in srgb, var(--primary) 20%, transparent); }
+.shadcn .receiving::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--primary); transform: scaleX(var(--received, 0)); transform-origin: 0 0; }
+.shadcn .receiving.unsure::before { transform: none; animation: shadcn-pulse 2s ease-in-out infinite; }
+@media (prefers-reduced-motion: no-preference) { .shadcn .receiving::before { transition: transform 450ms linear; } }
+@media (prefers-reduced-motion: reduce) { .shadcn .receiving.unsure::before { animation: none; } }
