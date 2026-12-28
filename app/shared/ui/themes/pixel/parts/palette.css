@@ -38,8 +38,9 @@
 .pixel .palette .badge { flex: none; color: var(--k-surface-muted); }
 .pixel .palette .go-button { flex: none; display: none; place-items: center; box-sizing: border-box; width: 24px; height: 20px; padding: 0; border: 0; border-radius: 0; background: var(--k-surface); box-shadow: inset 0 -2px 0 light-dark(rgb(43 35 64 / 20%), rgb(0 0 0 / 40%)); color: inherit; font: 15px/18px var(--k-font); }
 .pixel .palette .result[aria-selected="true"] .go-button { display: grid; }
-.pixel .palette .row-x { width: 20px; background: none; box-shadow: none; }
-.pixel .palette .result:hover .row-x { display: grid; }
+/* (Its room is always kept: a row's words don't move as the mouse comes.) */
+.pixel .palette .row-x { display: grid; visibility: hidden; width: 20px; background: none; box-shadow: none; }
+.pixel .palette :is(.result:hover, [aria-selected="true"]) .row-x { visibility: visible; }
 .pixel .palette .row-x:hover { background: var(--k-press); }
 .pixel .palette .row-x svg.k-i { width: 12px; height: 12px; }
 .pixel .palette .result svg { pointer-events: none; }
