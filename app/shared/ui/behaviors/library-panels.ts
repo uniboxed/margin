@@ -19,7 +19,7 @@ header{padding:4px 6px;font-size:17px;font-weight:650;letter-spacing:-.4px;justi
 footer{border-top:1px solid var(--edge);padding-top:8px;flex-wrap:wrap}
 input,button,select{margin:0;font:inherit;color:inherit;appearance:none;border:none;background:none;border-radius:9px;padding:8px}
 input,select{background:var(--wash);width:100%;padding:9px 11px;user-select:text;-webkit-user-select:text}
-input::placeholder{color:currentColor;opacity:.62}
+input::placeholder{color:currentColor;opacity:.62}input:focus-visible{outline:1.5px solid color-mix(in srgb,currentColor 26%,transparent);outline-offset:-1px}
 select{appearance:auto}form select{height:34px;border-radius:9px;background:var(--wash);font:inherit}
 option{color:CanvasText;background:Canvas}
 button{cursor:default;font-weight:500;flex:none}
@@ -34,6 +34,11 @@ form button:hover{background:color-mix(in srgb,var(--accent) 88%,black)}
 main{overflow:auto;overscroll-behavior:contain;flex:1;min-height:90px}
 section{padding:9px 5px;border-bottom:1px solid var(--wash);gap:4px}
 section button{font-size:12px;padding:5px}
+label{position:relative;display:flex;max-width:100%;align-items:center;gap:3px;width:max-content;font-size:12px;opacity:.78;line-height:1.4;border-radius:5px}
+label:hover,label:focus-within{opacity:1}label:focus-within{outline:2px solid Highlight;outline-offset:1px}
+label b{overflow:hidden;text-overflow:ellipsis;font-weight:400}
+label svg{flex:none;width:9px;height:9px;stroke-width:3}
+label select{position:absolute;inset:0;width:100%;height:100%;padding:0;opacity:0}
 button[role=switch]{width:29px;border-radius:16px;background:var(--edge);padding:2px}
 button[role=switch]:after{content:'';display:block;width:14px;height:14px;background:white;border-radius:50%;box-shadow:0 1px 3px #0003}
 button[aria-checked=true]{background:var(--accent,Highlight)}
@@ -74,7 +79,7 @@ export function installLibraryPanels(rt: Rt) {
     current = version = '';
     styles = undefined;
   }
-  function afterRender(vm: ViewModel) {
+  function drawSection(vm: ViewModel) {
     const { open, section } = vm.library;
     if (!open || !arcadiaBuilt(rt.themeInfo.id) || section === 'archive' || section === 'spaces') {
       if (host) destroy();
@@ -129,6 +134,14 @@ export function installLibraryPanels(rt: Rt) {
       svg.append(path);
       return svg;
     };
+    const chevron = () => {
+      const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('aria-hidden', 'true');
+      path.setAttribute('d', 'm5 9 7 7 7-7');
+      svg.append(path);
+      return svg;
+    };
     const label = vm.library.sections.find(s => s.id === section)!.label;
     const heading = el('header', label), search = el('input'), list = el('main'), footer = el('footer'), status = el('output');
     search.type = 'search';
@@ -143,7 +156,7 @@ export function installLibraryPanels(rt: Rt) {
       if (e.key !== 'Escape' || e.isComposing) return;
       e.preventDefault();
       if (search.value) { search.value = ''; filter(); }
-      else rt.behaviors.ends.closeLibrary();
+      else rt.dispatch('library.close', undefined, 'behavior');
     });
     const empty = (title: string, text: string) => {
       const hint = el('div');
@@ -216,21 +229,23 @@ export function installLibraryPanels(rt: Rt) {
       const submit = el('button', 'Add rule');
       form.append(pattern, destination, submit);
       search.before(form);
-      footer.append(el('small', 'Links open in the first matching space. Rules apply from top to bottom.'));
+      footer.append(el('small', 'The most exact rule wins: docs.example.com before *.example.com.'));
       form.onsubmit = async e => {
         e.preventDefault();
         const normalized = normalizePattern(pattern.value);
         if (!normalized) { status.textContent = 'Enter a domain, wildcard or domain with a path.'; return; }
         const rules = rt.state?.airTraffic ?? [];
-        if (rules.some(r => r.pattern === normalized)) { status.textContent = 'Remove the existing rule for this pattern first.'; return; }
-        if (rules.length >= 100) { status.textContent = 'Remove a rule before adding another.'; return; }
+        // (One it has already: moved to the space chosen, and on.)
+        const had = rules.find(r => r.pattern === normalized);
+        if (!had && rules.length >= 100) { status.textContent = 'Remove a rule before adding another.'; return; }
         if (submit.disabled || !destination.value) return;
         submit.disabled = true;
         const result = await rt.host.send('addAirTrafficRule', { pattern: normalized, spaceId: destination.value }).catch(() => null);
         submit.disabled = false;
         if (!result || result.error || result.ok === false) { status.textContent = 'Couldn’t add the rule.'; return; }
         pattern.value = '';
-        status.textContent = '';
+        const to = rt.state?.spaces?.find(s => s.id === destination.value)?.name;
+        status.textContent = had && to ? normalized + ' opens in ' + to + ' now.' : '';
       };
       update = () => {
         const spaces = rt.state?.spaces ?? [], selected = destination.value || rt.vm?.space.id;
@@ -241,21 +256,45 @@ export function installLibraryPanels(rt: Rt) {
           option.selected = sp.id === selected;
           destination.append(option);
         }
-        const rules = [...(rt.state?.airTraffic ?? [])].sort((a,b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+        // (By site: their order says nothing, the most exact one wins.)
+        const site = (r: { pattern: string }) => r.pattern.replace(/^\*\./, '');
+        const rules = [...(rt.state?.airTraffic ?? [])].sort((a,b) => site(a).localeCompare(site(b)) || a.pattern.localeCompare(b.pattern));
+        // The control that has the keys keeps them through the new list: by its rule's pattern (a rule moved to another
+        // space is a new one of the same pattern) and what it is.
+        const at = root.activeElement as HTMLElement | null, kept = at && list.contains(at) ? [at.closest('section')?.dataset.pattern, at.dataset.does] : null;
         list.replaceChildren();
         for (const r of rules) {
           const row = el('section'), info = el('span', r.pattern);
+          row.dataset.pattern = r.pattern;
           rt.view.help(info, r.pattern);
-          info.append(el('small', spaces.find(s => s.id === r.spaceId)?.name ?? 'Missing space'));
+          const where = el('label'), space = el('select'), name = el('b');
+          const now = spaces.find(s => s.id === r.spaceId);
+          name.textContent = now ? [now.emoji, now.name].filter(Boolean).join(' ') : 'Missing space';
+          space.setAttribute('aria-label', 'Space for ' + r.pattern);
+          space.dataset.does = 'space';
+          for (const sp of spaces) {
+            const option = el('option', [sp.emoji, sp.name].filter(Boolean).join(' '));
+            option.value = sp.id;
+            space.append(option);
+          }
+          space.value = r.spaceId;
+          space.onchange = async () => {
+            const result = await rt.host.send('addAirTrafficRule', { pattern: r.pattern, spaceId: space.value, enabled: r.enabled !== false }).catch(() => null);
+            if (!result || result.error || result.ok === false) { status.textContent = 'Couldn’t move the rule.'; space.value = r.spaceId; }
+          };
+          where.append(name, chevron(), space);
+          info.append(where);
           const toggle = button('', () => rt.dispatch('linkRules.toggle', r.id));
           toggle.setAttribute('role', 'switch');
           toggle.setAttribute('aria-checked', String(r.enabled !== false));
           toggle.setAttribute('aria-label', 'Route ' + r.pattern);
+          toggle.dataset.does = 'toggle';
           const remove = button('×', () => {
             if (remove.textContent === 'Remove?') rt.dispatch('linkRules.remove', r.id);
             else { remove.focus(); remove.textContent = 'Remove?'; }
           });
           remove.setAttribute('aria-label', 'Remove ' + r.pattern);
+          remove.dataset.does = 'remove';
           remove.onmousedown = e => e.preventDefault();
           remove.onblur = () => { remove.textContent = '×'; };
           row.append(info, toggle, remove);
@@ -263,11 +302,15 @@ export function installLibraryPanels(rt: Rt) {
         }
         if (!rules.length) empty('No rules yet', 'Choose a site and the space where its links belong.');
         filter();
+        if (kept) {
+          const row = [...list.querySelectorAll<HTMLElement>('section')].find(s => s.dataset.pattern === kept[0]);
+          (row?.querySelector<HTMLElement>(`[data-does="${kept[1]}"]`) ?? search).focus({ preventScroll: true });
+        }
       };
     }
     update();
   }
-  return { afterRender, destroy, refresh: () => update?.(),
+  return { afterRender(vm: ViewModel) { drawSection(vm); rt.behaviors.ends.takeKeys(); }, destroy, refresh: () => update?.(),
     /** The section's own search field, for the Library to focus as it opens (none: the section has none, or isn't drawn). */
     field: (): HTMLInputElement | null => (host?.isConnected ? searchField : null),
   };

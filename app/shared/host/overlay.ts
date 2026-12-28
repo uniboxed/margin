@@ -1828,7 +1828,7 @@ function onMessage(msg: any) {
       runtime?.closeSiteControls();
       // A press on the page or another app: the palette goes, the field lets go of the keyboard.
       runtime?.closePalette();
-       (document.activeElement as any)?.blur?.();
+      letGo();
       return;
     case 'blur':
       leaveHover();
@@ -1840,7 +1840,7 @@ function onMessage(msg: any) {
       // (`focus` off), so no field shows focused while the keys go to the browser.
       // (The palette's close gives the focus back to what had it before: that lets go too.)
       runtime?.closePalette();
-       (document.activeElement as any)?.blur?.();
+      letGo();
       setKeys(false);
       return;
     case 'shown':
@@ -1892,6 +1892,8 @@ const editable = (el: any) => {
   const field = el?.shadowRoot?.activeElement ?? el;
   return !!field && (field.localName === 'input' || field.localName === 'textarea' || field.localName === 'select' || field.isContentEditable || !!panelAt(el));
 };
+// What's focused lets go of the keys (one of Margin's private panels': the field inside it, which its host can't blur).
+const letGo = () => { const el = document.activeElement as HTMLElement | null; ((el && panelAt(el)?.activeElement as HTMLElement | null) ?? el)?.blur?.(); };
 let hasKeys = false;
 // A field that has the keys and is then taken out of the page (an editor closed, the launcher gone) fires no focusout
 // in WebKit, which left the app thinking a field of Margin's still had them (seen 2026-11-15 in the hosted e2e: a
@@ -1904,7 +1906,10 @@ let keysCheck = false;
 // made the page lose its focus and the menu close as it came. The hosted app stays the front app throughout: Margin's
 // panel takes the keys without making Margin active. Closed: the keys back to the app.)
 const popupOpen = () => !!(runtime?.vm?.menu || runtime?.vm?.prompt || runtime?.panelOpen);
-const stillHasKeys = () => editable(document.activeElement) || preview.bar.shown || popupOpen() || !!runtime?.selectingTabs;
+// (The Library opened by a press has them, a part of it with no field focused itself, its Spaces: until a press on the
+// page, which lets go of what's focused.)
+const inLibrary = (el: any) => !!runtime?.vm?.library?.open && !!el?.closest?.('.library');
+const stillHasKeys = () => editable(document.activeElement) || inLibrary(document.activeElement) || preview.bar.shown || popupOpen() || !!runtime?.selectingTabs;
 const setKeys = (on: boolean) => {
   if (on === hasKeys) return;
   hasKeys = on;
@@ -1921,7 +1926,7 @@ const setKeys = (on: boolean) => {
   }
   void post('focus', { on }).catch(() => {});
 };
-document.addEventListener('focusin', (e) => { if (editable(e.target)) setKeys(true); });
+document.addEventListener('focusin', (e) => { if (editable(e.target) || inLibrary(e.target)) setKeys(true); });
 document.addEventListener('focusout', (e) => {
   // Moving focus from item to item inside a menu keeps the keys throughout.
   if (runtime?.vm?.menu && (e.relatedTarget as Element | null)?.closest?.('m-menu')) return;

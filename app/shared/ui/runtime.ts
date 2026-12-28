@@ -65,6 +65,7 @@ import { easelLink, markdownLink } from './easel-art.ts';
 import { installThemeStore } from './theme-store/page.ts';
 import { installEasels } from './behaviors/easels.ts';
 import { installEnds } from './behaviors/ends.ts';
+import { installSpaceOrder } from './behaviors/space-order.ts';
 import { installDownloads } from './behaviors/downloads.ts';
 import { installDrag } from './behaviors/drag.ts';
 import { installScroll } from './behaviors/scroll.ts';
@@ -103,6 +104,8 @@ const JUST_SHOWN_MS = 2000;
 // after a choice that shows another tab, or until the page is hidden
 // (content/palette.js newTabCloser).
 const NEW_TAB_HOLD_MS = 1500;
+// What shows something in the page area or the sidebar, for the Library's Spaces, which cover both.
+const LEAVES_SPACES = new Set(['tab.activate', 'pin.open', 'favorite.open', 'tab.new', 'themes.open', 'settings.open']);
 const SHOWS_ANOTHER_TAB = new Set(['activateTab', 'newTab', 'openPin', 'restoreArchive', 'search', 'openLauncher', 'openMarginPage']);
 const SWITCH_REQUESTS = new Set(['activateTab', 'openPin', 'openFavorite', 'setSpace']);
 // What a theme's address and its buttons do while a preview's card is up (`vm.address.preview`): its page's.
@@ -1887,8 +1890,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       default: break;
     }
     // Rows closed: gone at once (ui/intents.ts), the row in front next worked out from what's drawn before.
-    const closing = name === 'tab.close' ? [arg] : name === 'today.clear' ? (vm?.space.today ?? []).map((t) => t.id) : [];
+    const cleared = name !== 'today.clear' ? [] : arg && arg !== vm?.space.id ? vm?.library.spaces.find((s) => s.id === arg)?.today : vm?.space.today;
+    const closing = name === 'tab.close' ? [arg] : (cleared ?? []).map((t) => t.id);
     const before = closing.length ? viewState(host.getState()) : null;
+    // (Asked for from the Library's Spaces, over all but the page's edge: it goes with the request, so what was asked
+    // for is seen.)
+    if (LEAVES_SPACES.has(name)) behaviors.ends.leaveSpaces(name, arg);
     const request = send(type, payload);
     for (const id of closing) intents.close(id, before, windowId(), request);
     if (name === 'tab.move') return request;
@@ -2048,6 +2055,17 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         return behaviors.rename.start('pin', arg);
       case 'favorite.rename': return behaviors.rename.start('favorite', arg);
       case 'split.new': if (!addSplit) return false; addSplit(); return true;
+      // (A Library card's own •••: its space's menu, above the button, which is at the card's foot.)
+      case 'space.menu': {
+        const box = info?.element?.getBoundingClientRect?.();
+        return behaviors.menus.open({ kind: 'space', id: arg }, box ? { x: box.left, y: box.top } : { x: 0, y: 0 }, { above: true });
+      }
+      case 'library.searchHistory': {
+        const query = String(ui.library?.query ?? '').trim();
+        if (!query) return false;
+        behaviors.ends.closeLibrary();
+        return local('palette.open', { query }, info);
+      }
       case 'menu.open': {
         const box = info?.element?.getBoundingClientRect?.();
         // The space's menu (a button beside its name, at the sidebar's top): the space in front's, under the button.
@@ -2305,6 +2323,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     rename: installRename(rt),
     editor: installEditor(rt),
     ends: installEnds(rt),
+    spaceOrder: installSpaceOrder(rt),
     downloads: installDownloads(rt),
     activity: installActivity(rt),
     libraryPanels: installLibraryPanels(rt),

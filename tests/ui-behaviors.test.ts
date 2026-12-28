@@ -214,8 +214,13 @@ test('nested rows: an existing tab can join an active app, its ancestors cannot,
 
 test('menus: a space\'s, the "+" menu, and nothing for what isn\'t there', () => {
   const s = menuItems({ kind: 'space', id: 'work' }, { state, space });
-  assert.deepEqual(labels(s), ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', '—', 'New Space', '—', 'Delete Space'], 'where each space\'s theme isn\'t drawn: no themes');
-  assert.deepEqual(s.at(-1), { id: 'i5', label: 'Delete Space', separator: false, danger: true, confirm: true, action: 'space.delete', arg: 'work' }, 'deleting asks first');
+  assert.deepEqual(labels(s), ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', '—', 'Move Left', 'Move Right', '—', 'New Space', '—', 'Delete Space'], 'where each space\'s theme isn\'t drawn: no themes');
+  assert.deepEqual(s.at(-1), { id: 'i7', label: 'Delete Space', separator: false, danger: true, confirm: true, action: 'space.delete', arg: 'work' }, 'deleting asks first');
+  // Its place among the spaces: before the one at its left, or past the one at its right; neither past an end.
+  const at = state.spaces.map((x) => x.id), i = at.indexOf('work');
+  assert.deepEqual(s.filter((x) => x.action === 'space.move').map((x) => x.arg), [{ space: 'work', before: at[i - 1] }, { space: 'work', before: at[i + 2] ?? null }]);
+  assert.deepEqual(labels(menuItems({ kind: 'space', id: at[0] }, { state, space })).filter((l) => l.startsWith('Move')), ['Move Right'], 'the first: only right');
+  assert.deepEqual(labels(menuItems({ kind: 'space', id: at.at(-1)! }, { state, space })).filter((l) => l.startsWith('Move')), ['Move Left'], 'the last: only left');
   // Its icon removed (M2.10: Arc's space with none, a dot): its name and colour kept, the emoji null; none offered once it has none.
   const work = state.spaces.find((x) => x.id === 'work')!;
   assert.deepEqual(s.find((i) => i.label === 'Remove Icon'), { id: 'i2', label: 'Remove Icon', separator: false, danger: false, confirm: false, action: 'space.update', arg: { space: 'work', name: work.name, emoji: null, color: work.color, theme: null } });
@@ -226,7 +231,7 @@ test('menus: a space\'s, the "+" menu, and nothing for what isn\'t there', () =>
   assert.deepEqual(labels(menuItems({ kind: 'space', id: 'home' }, { state: one, space })), ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', '—', 'New Space'], 'the last space can\'t be deleted');
   // Its theme (Margin.app's window: `spaceThemes`): the theme store, for this space. No list of them here.
   const t = menuItems({ kind: 'space', id: 'work' }, { state, space, features: { spaceThemes: true } });
-  assert.deepEqual(labels(t), ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', 'Change Theme…', '—', 'New Space', '—', 'Delete Space']);
+  assert.deepEqual(labels(t), ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', 'Change Theme…', '—', 'Move Left', 'Move Right', '—', 'New Space', '—', 'Delete Space']);
   assert.deepEqual(t.find((i) => i.label === 'Change Theme…'), { id: 'i4', label: 'Change Theme…', separator: false, danger: false, confirm: false, action: 'themes.open', arg: 'work' });
   assert.deepEqual(run(menuItems({ kind: 'add' }, { state, space })), [['folder.new', undefined], ['space.new', undefined], ['easel.new', undefined], ['easel.open', undefined], ['boost.open', undefined], ['quickTab.open', undefined]]);
   for (const target of [{ kind: 'tab', id: 99 }, { kind: 'tab', id: '14' }, { kind: 'pin', id: 'zz' }, { kind: 'folder', id: 'f9' }, { kind: 'space', id: 'nope' }, { kind: 'eval', id: 1 }, null]) {
@@ -240,14 +245,22 @@ test('menus: a space\'s, the "+" menu, and nothing for what isn\'t there', () =>
   }
 });
 
+test('an archived tab\'s menu: back, gone, or the whole archive gone, which asks first; none for an entry that isn\'t there', () => {
+  const entry = state.archive[0].id, items = menuItems({ kind: 'archived', id: entry }, { state, space });
+  assert.deepEqual(labels(items), ['Restore Tab', 'Delete', '—', 'Clear Archive']);
+  assert.deepEqual(run(items.filter((x) => !x.separator)), [['archive.restore', entry], ['archive.remove', entry], ['archive.clear', undefined]]);
+  assert.equal(items.at(-1)!.confirm, true);
+  assert.deepEqual(menuItems({ kind: 'archived', id: 'gone' }, { state, space }), []);
+});
+
 test('view model: a menu shows its labels, not what they run; a confirming item asks', () => {
   // Each asked for, of something there: shown.
   const m = vm({ menu: { kind: 'space', id: 'work', x: 30, y: 40 } }).menu!;
-  assert.deepEqual(m.items.map((i) => i.label), ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', '', 'New Space', '', 'Delete Space']);
+  assert.deepEqual(m.items.map((i) => i.label), ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', '', 'Move Left', 'Move Right', '', 'New Space', '', 'Delete Space']);
   assert.deepEqual(Object.keys(m.items[0]).sort(), ['confirming', 'danger', 'hasKeys', 'hint', 'icon', 'id', 'inert', 'keys', 'label', 'separator'], 'no action, no argument');
   assert.deepEqual([m.kind, m.id, m.x, m.y, m.hasItems], ['space', 'work', 30, 40, true]);
-  const asked = vm({ menu: { kind: 'space', id: 'work', x: 30, y: 40, confirming: 'i5' } }).menu!;
-  assert.deepEqual(asked.items.at(-1), { id: 'i5', label: CONFIRM_LABEL, separator: false, danger: true, confirming: true, inert: false, hint: '', keys: '', hasKeys: false, icon: '' });
+  const asked = vm({ menu: { kind: 'space', id: 'work', x: 30, y: 40, confirming: 'i7' } }).menu!;
+  assert.deepEqual(asked.items.at(-1), { id: 'i7', label: CONFIRM_LABEL, separator: false, danger: true, confirming: true, inert: false, hint: '', keys: '', hasKeys: false, icon: '' });
   const themed = buildViewModel({ state, ui: { windowId: W, menu: { kind: 'space', id: 'work', x: 30, y: 40 } }, platform: { features: { spaceThemes: true } } }).menu!;
   assert.ok(themed.items.some((i) => i.label === 'Change Theme…'), 'Margin.app\'s window: the theme store');
   assert.equal(vm({ menu: { kind: 'tab', id: 99 } }).menu, null, 'its tab is gone: no menu');

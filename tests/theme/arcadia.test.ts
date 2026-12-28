@@ -2877,8 +2877,10 @@ for (const [engineName, engine] of ENGINES) {
         assert.ok(cards.every((c) => c.width === 240 && c.rows > 0), `240 pt cards with their rows (${JSON.stringify(cards)})`);
         assert.equal((await rect('.library'))!.width, 1280 - 56, 'across the window but its last 56 pt');
         assert.equal(Math.round((await rect('.card-edge'))!.left), 417, 'the page where it was, under it');
+        // (Its own controls: tests/theme/library-spaces.test.ts.)
         await page.locator('.lib-card').nth(1).locator('.lc-edit').click();
         assert.equal((await ev(() => T.rtVmFull())).editor?.name, names[1], 'its pencil edits that space');
+        assert.ok(await page.locator('.lib-card').nth(1).locator('.editor').isVisible(), 'on its card, where it can be seen');
         await page.keyboard.press('Escape');
         await ev(() => T.rtDispatch('library.close'));
       });

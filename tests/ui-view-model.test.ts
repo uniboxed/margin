@@ -501,6 +501,17 @@ test('view model: each space\'s profile named, as Margin.app tells them', () => 
 });
 
 
+test('the Library\'s archive says what it keeps once it\'s full, and a search that finds nothing offers the history', async () => {
+  const { libraryView } = await import('../app/shared/ui/view-model.ts');
+  const now = new Date(2026, 10, 25, 12).getTime();
+  const row = (i: number) => ({ id: `a${i}`, url: `https://x.example/${i}`, title: `T${i}`, closedAt: now - i, spaceId: 'home', icon: null, letter: 'T', color: '#888', isApp: false, ago: '' }) as never;
+  const full = Array.from({ length: 200 }, (_, i) => row(i)), archive = (over: object, list = full) => libraryView({ open: true, section: 'archive', ...over } as never, list, now);
+  assert.equal(archive({}).note, 'Margin keeps your last 200 archived tabs.');
+  assert.equal(archive({}, full.slice(1)).note, '', 'not full: nothing to say');
+  assert.equal(archive({ query: 'T1' }).note, '', 'a search isn\'t the whole list');
+  assert.deepEqual([archive({ query: 'nowhere' }).empty?.search, archive({}, []).empty?.search], [true, false]);
+});
+
 test('the Library\'s archived tabs as one list (items): each day\'s heading before its rows, as its groups hold them', async () => {
   const { libraryView } = await import('../app/shared/ui/view-model.ts');
   const now = new Date(2026, 11, 6, 18).getTime();

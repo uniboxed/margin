@@ -29,6 +29,8 @@ export function installEditor(rt: Rt) {
     const space = spaceOf(spaceId);
     if (!space) return false;
     rt.behaviors.menus?.close();
+    // (The Library over the sidebar: edited on the space's card in its Spaces, else the Library goes.)
+    if (rt.ui.library?.open && rt.ui.library.section !== 'spaces') rt.behaviors.ends?.closeLibrary();
     focusName = true;
     rt.setUi({ editor: { spaceId, name: space.name ?? '', emoji: space.emoji ?? '', color: space.color ?? '', confirmDelete: false, fresh } });
     return true;
