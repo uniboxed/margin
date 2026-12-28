@@ -105,7 +105,7 @@ looks/parts.html   what they add to Arcadia's template, hidden unless a look sho
 `node scripts/theme-sheet.ts luna` draws every surface of a theme, light and dark, with no app and no screen: the window in
 each of its forms, every row's states, the Library, the command bar, the menus, Settings, the store, notices, splits, a
 space sliding in from another theme. A PNG each at 2x and sheets of them with their names, in `dist/theme-sheet/luna/`, in
-about twenty seconds.
+about twenty seconds (under a minute on a busy Mac).
 
 - `--only palette,settings`: some of them (a name, a group, or how a name begins); `--mode dark`; `--out <folder>`.
 - `--across settings`: those in all the built-in themes, side by side (`--themes luna,aqua`: in these).
