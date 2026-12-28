@@ -88,6 +88,7 @@ final class Shell: ExtensionLinkDelegate {
     }()
     var paneActivator: PaneActivator? // the window server's records (HostSystem's), for the press tap
     var marginWindows: MarginWindows? // made the first time one is opened
+    var ownAhead: OwnDesktop? // its own Desktop, asked for before they're made (ShellHosted.swift `asksDesktop`)
     var hostedSettings: DataSetWindowSource? // the settings Margin's windows draw and change (ShellHostedGlue makeHostedSource)
     var cardFixes: CardFixes? // what macOS has in the way of a page, from its card (CardFixes.swift)
     var safariExtensionOn: Bool? // Margin's extension in Safari, as macOS last said it (nil: not known)

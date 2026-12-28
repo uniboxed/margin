@@ -347,10 +347,8 @@ extension Shell {
         }
         bars.onGone = { [weak self] id, window, pid, frame in self?.quickWindowClosed(id, window, of: pid, at: frame) }
         if o.onDesktop, !o.harness {
-            // (What the last run left there is no sign that its Desktop is the person's by now, one of their own apps it had
-            // taken in neither: read before its recovery is through with them.)
-            let left = HostMarker.read(hostMarkerURL)?.pids ?? []
-            windows.own = OwnDesktop { left }
+            windows.own = ownAhead ?? makeOwnDesktop()
+            ownAhead = nil
         }
         marginWindows = windows
         joinHosted(windows)
@@ -495,7 +493,22 @@ extension Shell {
     }
 
     // Opened by hand, or again: Margin's menu bar, and its window in front (a new one if none is open).
+    // (What the last run left there is no sign that its Desktop is the person's by now, one of their own apps it had taken in
+    // neither: read before its recovery is through with them.)
+    private func makeOwnDesktop() -> OwnDesktop {
+        let left = HostMarker.read(hostMarkerURL)?.pids ?? []
+        return OwnDesktop { left }
+    }
+    // Its own Desktop is the longest wait of a start, most of it macOS's: asked for before Margin's session and its window are
+    // made, which takes as long as the cover's fade. (What it tells is heard by then: nothing comes of it in this turn.)
+    private func asksDesktop() {
+        guard marginWindows == nil, ownAhead == nil, !options.harness, HostDestination.hostsAppsHere else { return }
+        ownAhead = makeOwnDesktop()
+        ownAhead?.enter(ahead: true)
+    }
+
     func showMarginWindow() {
+        asksDesktop()
         let windows = makeMarginWindows()
         windows.setMenuKeys(menuKeys)
         windows.installMenu()
