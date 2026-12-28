@@ -18,7 +18,6 @@
 .platinum .fav-sound:not(.muted) .k-off, .platinum .fav-sound.muted .k-i:not(.k-off) { display: none; }
 .platinum .favorite-tile.muted .avatar { opacity: .65; }
 .platinum .favorites.m-drop-into { box-shadow: inset 0 0 0 2px var(--o-ring); }
-.platinum .fav-name.m-renaming { outline: 1px solid var(--o-line); background: var(--o-well); color: var(--o-ink); text-overflow: clip; }
 /* Too narrow for names under them: the buttons alone. */
 @container (max-width: 214px) { .platinum .favorites { padding: 7px 4px; } .platinum .favorite-tile { height: calc(var(--k-tile) - 18px); } .platinum .fav-name { display: none; } .platinum .favorite-tile.open:not(.active) .fav-face::after { top: calc(100% - 6px); } }
 @container (max-width: 158px) { .platinum .favorites { grid-template-columns: repeat(var(--fav-few, 3), minmax(0, 1fr)); } }

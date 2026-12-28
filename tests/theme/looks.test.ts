@@ -109,6 +109,7 @@ for (const [name, engine] of ENGINES) {
         assert.ok(Math.abs(barred.page.top - bar) <= 1 && bar <= 60 + strip, `the toolbar on: the page right under it (${barred.page.top}, ${bar})`);
       }
       // Copy, in the address and in Margin's toolbar: the link alone (or its word, in MS-DOS), its checkmark not drawn over it before it's copied.
+      // (The address's found by its name: a drawn button keeps no m-action.)
       for (const [where, pageToolbar] of [['.address-tool[aria-label="Copy URL"]', false], ['m-page-toolbar [data-tool=copy]', true]] as const) {
         await page.evaluate((pageToolbar) => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, platform: { browser: 'safari', os: 'mac', app: true }, settings: { sidebarPinnedOpen: true, pageToolbar } } as any); }, pageToolbar);
         await read();

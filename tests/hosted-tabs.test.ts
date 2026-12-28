@@ -1337,6 +1337,40 @@ test('history: a load done in a hosted item\'s tab is said (`visit`), at the add
   assert.equal(said.length, n);
 });
 
+test('a title that never stops changing is said at once, then once a second at most, its last always; a load says its own', async (t) => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
+  const said: string[] = [];
+  const h = createHostedTabs(() => f.api, async (d) => d, (_w, m) => { said.push(`${m.title}${m.load ? ' (load)' : ''}`); return true; });
+  await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }); // (tab 100)
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const page = (title: string, over: object = {}) => ({ id: 100, windowId: 9, url: 'https://a.example/', title, status: 'complete', ...over });
+  const titled = (title: string) => { h.tabUpdated(100, { title }, page(title)); };
+  h.tabUpdated(100, { status: 'complete' }, page('Chat'));
+  for (let n = 1; n <= 10; n++) titled(`(${n}) Chat`);
+  assert.deepEqual(said, ['Chat (load)', '(1) Chat'], 'the first at once');
+  t.mock.timers.tick(1000);
+  assert.deepEqual(said.slice(2), ['(10) Chat'], 'the last a second later');
+  titled('(11) Chat');
+  t.mock.timers.tick(999);
+  assert.equal(said.length, 3);
+  t.mock.timers.tick(1);
+  assert.deepEqual(said.slice(3), ['(11) Chat']);
+  t.mock.timers.tick(5000);
+  titled('Chat');
+  assert.deepEqual(said.slice(4), ['Chat'], 'quiet for a while: at once again');
+  // The page goes on to another before its last title is said: that one's name, never the old one after it.
+  titled('(12) Chat');
+  h.tabUpdated(100, { status: 'complete' }, page('Next', { url: 'https://a.example/next' }));
+  t.mock.timers.tick(5000);
+  assert.deepEqual(said.slice(5), ['Next (load)']);
+  // Its item closed meanwhile: nothing.
+  h.tabUpdated(100, { title: 'Next 1' }, page('Next 1', { url: 'https://a.example/next' }));
+  h.tabUpdated(100, { title: 'Next 2' }, page('Next 2', { url: 'https://a.example/next' }));
+  await h.close({ itemId: 't-aaaa' });
+  t.mock.timers.tick(5000);
+  assert.deepEqual(said.slice(6), ['Next 1']);
+});
+
 test('sound: a hosted item\'s tab playing or muted is said (`hostSound`) as it changes, and at a show; never the person\'s own tab, a private window\'s, the card\'s', async () => {
   const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }, { id: 7, windowId: 3, url: 'https://own.example/', active: true }]);
   const said: [number, Record<string, unknown>][] = [];

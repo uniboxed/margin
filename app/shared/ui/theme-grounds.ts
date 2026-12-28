@@ -99,13 +99,13 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   material: { space: '#6750a4', draw: (s, a, { tint: t }) => ({ ground: tinted(s, a === 'dark' ? 0.1 : 0.13, a === 'dark' ? '#161616' : '#f7f7f7', t, t ? TONES[t] : 1), under: null }) },
   // The looks on Arcadia's window: their --k-tint (Aero's less in dark) of the space's colour over --k-base-light, --k-base-dark (each look.css).
   blocks: look('#1746a8', 0, '#ffffff', '#26272c'),
-  crowd: look('#4b7bec', 0.05, '#f2f3f5', '#1b1d21'),
+  crowd: look('#0b61c4', 0.05, '#f7f7f4', '#181b20'),
   fluent: look('#0067c0', 0.08, '#f1f3f8', '#1f2126'),
   adwaita: look('#3584e4', 0.015, '#ebebed', '#2e2e32'),
-  carbon: look('#0f62fe', 0.02, '#ffffff', '#161616'),
+  carbon: look('#0f62fe', 0.015, '#f4f4f4', '#262626'),
   shadcn: look('#171717', 0.02, '#fafafa', '#171717'),
   'one-ui': look('#0381fe', 0.04, '#f1f2f6', '#0b0b0d'),
-  dots: look('#d71921', 0.02, '#e9e9eb', '#000000'),
+  dots: look('#d71921', 0.02, '#e3e3e5', '#000000'),
   metro: look('#3e8bff', 0, '#ffffff', '#000000'),
   aqua: look('#3f7fd6', 0.72, '#ffffff', '#0b0d12', 0.42),
   aero: look('#4a9bd6', 0.44, '#dbe8f4', '#0b131d', 0.32),
@@ -134,7 +134,7 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
     },
   },
   // The nearest of eight papers, white in light mode (its look.css `data-paper`); a screen of one ink is dark in both.
-  dos: { space: '#0000aa', draw: (s, a, { palette }, p) => ({ ground: hex(a === 'light' && !/^(green|amber|white)$/.test(palette ?? '') ? '#ffffff' : p((palette !== 'turbo' && ({ '#0984e3': '#00aaaa', '#00b894': '#00aa00', '#fdcb6e': '#aaaaaa', '#e17055': '#aa5500', '#d63031': '#aa0000', '#e84393': '#aa00aa', '#636e72': '#000000' } as Record<string, string>)[rgbToHex(s)]) || '#0000aa')), under: null }) },
+  dos: { space: '#0000aa', draw: (s, a, { palette }, p) => ({ ground: hex(a === 'light' ? '#ffffff' : p((palette !== 'turbo' && ({ '#0984e3': '#00aaaa', '#00b894': '#00aa00', '#fdcb6e': '#aaaaaa', '#e17055': '#aa5500', '#d63031': '#aa0000', '#e84393': '#aa00aa', '#636e72': '#000000' } as Record<string, string>)[rgbToHex(s)]) || '#0000aa')), under: null }) },
 };
 
 /** Whether Margin knows theme `id`'s ground (a built-in's). */

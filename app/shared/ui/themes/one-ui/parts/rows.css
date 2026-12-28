@@ -1,0 +1,160 @@
+/* The list: a card for the pins, one for today, their rows parted by a hair of a line that starts at the names. */
+.one-ui .tab-viewport { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.one-ui .margin-sidebar .tabs-section { flex: 1; container: u-list / inline-size; min-height: 0; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad) 36px; overflow: clip auto; overscroll-behavior: contain; scrollbar-width: none; }
+.arcadia.one-ui[m-page-toolbar] .margin-sidebar .tabs-section { margin-bottom: 10px; padding-bottom: 0; clip-path: inset(0 12px round 0 0 24px 24px); }
+.one-ui .margin-sidebar :is(.pins, .tabs) { position: relative; display: flex; flex-direction: column; gap: var(--k-gap); padding: 4px; border-radius: 24px; background: var(--card); color: var(--k-fg); }
+.one-ui .margin-sidebar .pins:is(:not(.has), :not(.expanded)) { display: none; }
+
+/* A group's heading, on the ground between two cards; Clear at its end. */
+.one-ui .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: 36px; padding: 2px 4px 0 14px; color: var(--k-title-fg, var(--k-muted)); }
+.one-ui .margin-sidebar .today-split .rule { display: none; }
+.one-ui .margin-sidebar .u-head { min-width: 0; overflow: hidden; color: var(--k-muted); font-size: 13px; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+.one-ui .margin-sidebar .clear { display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 12px 0 9px; border-radius: 14px; color: var(--key); font-size: 13px; font-weight: 700; opacity: 0; }
+.arcadia.one-ui .margin-sidebar .clear-icon.k-i { width: 15px; height: 15px; }
+.one-ui .margin-sidebar:hover .clear, .one-ui .margin-sidebar .clear:focus-visible { opacity: 1; }
+.one-ui .margin-sidebar .clear:hover { background: var(--hover); }
+.one-ui .margin-sidebar .clear:active { background: var(--press); }
+.one-ui .margin-sidebar .clear:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.arcadia.one-ui.m-dragging .margin-sidebar .clear { pointer-events: none; }
+
+/* A row. */
+.one-ui .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder) {
+  position: relative; flex: none; display: flex; align-items: center; gap: var(--k-icon-gap); box-sizing: border-box; height: var(--k-row); padding: 0 var(--k-row-pad); border-radius: 20px;
+  background: var(--row, none); color: var(--k-fg); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 20px; outline: none;
+}
+.one-ui .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder, .split-pane-btn) > .title, .one-ui .margin-sidebar .folder-toggle > .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.one-ui:not(.m-dragging) .margin-sidebar :is(.pins, .tabs) > :is(.tab, .pin, .folder, .new-tab-row, .split-row):not(.m-drag-ghost) + :is(.tab, .pin, .folder, .split-row):not(.active, .m-drag-ghost)::before { content: ""; position: absolute; inset: 0 10px auto calc(var(--k-row-pad) + var(--k-icon) + var(--k-icon-gap)); height: 1px; background: var(--k-line); pointer-events: none; }
+.arcadia.one-ui:not(.m-dragging) .margin-sidebar :is(.pins, .tabs) > .active + :is(.tab, .pin, .folder, .split-row):not(.m-drag-ghost)::before { opacity: 0; }
+.one-ui .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):hover { --row: var(--k-hover); }
+.one-ui .margin-sidebar :is(.tab, .pin, .new-tab-row).behind { --row: var(--k-behind); }
+.one-ui .margin-sidebar :is(.tab, .pin, .new-tab-row).active { --row: var(--k-active); color: var(--k-fg); font-weight: var(--k-active-weight); }
+.one-ui .margin-sidebar :is(.tab, .pin).away { opacity: .55; }
+.one-ui .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder).m-pressed { --row: var(--k-press); }
+.one-ui .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
+.one-ui .margin-sidebar :is(.tab, .pin)[m-selected] { --row: var(--wash); }
+.one-ui .margin-sidebar :is(.tab, .pin)[m-selected]:is(:hover, .active) { --row: color-mix(in srgb, var(--accent) 26%, var(--card)); }
+/* The one in front: the dot of the accent at its end, as an open app has under it. */
+.one-ui .margin-sidebar :is(.tab, .pin).active:not(:hover, :focus-visible, .m-drag-ghost)::after { content: ""; flex: none; order: 3; width: 7px; height: 7px; margin: 0 4px; border-radius: 50%; background: var(--key); }
+@container u-list (max-width: 170px) { .one-ui .margin-sidebar :is(.tab, .pin).active:not(:hover, :focus-visible, .m-drag-ghost)::after { content: none; } }
+@media (prefers-contrast: more) {
+  .arcadia.one-ui .margin-sidebar :is(.tab, .pin, .new-tab-row, .split-row).active { outline: 1.5px solid currentColor; outline-offset: -1.5px; }
+  .one-ui .margin-sidebar :is(.tab, .pin)[m-selected] { outline: 2px solid var(--key); outline-offset: -2px; }
+}
+.one-ui .margin-sidebar :is(.tab, .pin) .avatar { flex: none; width: var(--k-icon); height: var(--k-icon); margin: 0; border-radius: 8px; object-fit: contain; }
+.one-ui .margin-sidebar :is(.tab, .pin) .avatar.app { width: 26px; height: 26px; margin: -2px; border-radius: 0; }
+.one-ui .margin-sidebar :is(.tab, .pin) .avatar.letter { display: grid; place-items: center; font-size: 12px; }
+.one-ui .margin-sidebar :is(.tab, .pin).busy .avatar.letter { background: var(--k-press); color: transparent; }
+.one-ui .margin-sidebar :is(.tab, .pin, .split-pane-btn).asleep .avatar { opacity: .42; }
+.one-ui .margin-sidebar :is(.tab, .pin, .split-pane-btn).muted .avatar { opacity: .6; }
+.one-ui .margin-sidebar :is(.tab, .pin, .folder) svg { pointer-events: none; }
+/* New Tab: a plus on a pale disc of the accent. */
+.one-ui .margin-sidebar .new-tab-row { color: var(--key); font-weight: 600; }
+.one-ui .margin-sidebar .new-tab-row .plus { flex: none; display: grid; place-items: center; width: var(--k-icon); height: var(--k-icon); border-radius: 50%; background: var(--wash); }
+.arcadia.one-ui .margin-sidebar .new-tab-row .plus-icon.k-i { width: 15px; height: 15px; opacity: 1; }
+
+/* At a row's end: its speaker, then its close button. */
+.one-ui .margin-sidebar .row-sound { position: relative; order: 1; flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin: 0 -4px; padding: 0; border-radius: 13px; color: var(--key); }
+.arcadia.one-ui .margin-sidebar .row-sound svg.k-i { width: 17px; height: 17px; }
+.one-ui .margin-sidebar .row-sound.muted { color: var(--k-muted); }
+.one-ui .margin-sidebar :is(.row-sound, .fav-sound):not(.muted) > .k-off, .one-ui .margin-sidebar :is(.row-sound, .fav-sound).muted > .k-i:not(.k-off) { display: none; }
+.one-ui .margin-sidebar .icon { position: absolute; top: calc((var(--k-row) - 26px) / 2); right: 7px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border-radius: 13px; color: var(--k-fg); visibility: hidden; }
+.arcadia.one-ui .margin-sidebar .icon svg.k-i { width: 15px; height: 15px; }
+.one-ui .margin-sidebar :is(.icon, .row-sound):hover { background: var(--k-press); }
+.one-ui .margin-sidebar :is(.icon, .row-sound):active { background: light-dark(rgb(20 24 40 / 18%), rgb(255 255 255 / 24%)); }
+.one-ui .margin-sidebar :is(.icon, .row-sound):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.one-ui .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: visible; }
+.one-ui .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 40px; }
+.one-ui .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ .icon { visibility: hidden; }
+.one-ui .margin-sidebar :is(.tab, .pin.open) > .title.m-renaming { margin-right: -28px; }
+
+/* A folder: the launcher's, a rounded square with small ones in it; its arrow turns as it opens. */
+.one-ui .margin-sidebar .folder-toggle { flex: 1; display: flex; align-items: center; gap: var(--k-icon-gap); min-width: 0; height: 100%; }
+.arcadia.one-ui .margin-sidebar .folder-icon { position: relative; flex: none; display: grid; place-items: center; width: var(--k-icon); height: var(--k-icon); color: var(--key); }
+.arcadia.one-ui .margin-sidebar .folder-icon i { display: contents; }
+.arcadia.one-ui .margin-sidebar .folder-icon svg.k-i { position: absolute; inset: -3px; width: 28px; height: 28px; margin: 0; }
+.arcadia.one-ui .margin-sidebar .folder-icon .fold-front svg.k-i, .arcadia.one-ui .margin-sidebar .folder.open .fold-back svg.k-i { opacity: 0; }
+.arcadia.one-ui .margin-sidebar .folder.open .fold-front svg.k-i { opacity: 1; }
+.arcadia.one-ui .folder-icon:has(.folder-mark) svg.k-i { visibility: hidden; }
+.arcadia.one-ui .margin-sidebar .folder-icon:has(.folder-mark) { border-radius: 8px; background: var(--wash); corner-shape: squircle; }
+.arcadia.one-ui .margin-sidebar .folder-mark { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; line-height: 1; }
+.arcadia.one-ui .margin-sidebar .folder .u-arrow.k-i { flex: none; width: 18px; height: 18px; color: var(--k-muted); transform: rotate(-90deg); }
+.arcadia.one-ui .margin-sidebar .folder.open .u-arrow.k-i { transform: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .one-ui .margin-sidebar .folder[m-changed] .folder-icon svg.k-i { transition: opacity 180ms ease; }
+  .one-ui .margin-sidebar .folder[m-changed] .u-arrow { transition: transform 240ms var(--out); }
+}
+.one-ui .margin-sidebar .pins :is(.pin.nested, .folder) { padding-left: calc(var(--k-row-pad) + min(var(--depth, 0) * 26px, 40%)); }
+.one-ui .margin-sidebar .tab.child-tab { padding-left: calc(var(--k-row-pad) + min(var(--tab-depth, 1) * 26px, 40%)); }
+
+/* Away from its pinned address: a slash after the icon, and the icon is the way back. */
+.one-ui .margin-sidebar .pin.drifted .avatar { position: relative; z-index: 1; pointer-events: none; }
+.one-ui .margin-sidebar .pin .pin-home { position: absolute; z-index: 0; inset: 0 auto 0 calc(min(var(--depth, 0) * 26px, 40%)); width: 42px; padding: 0; border-radius: 20px; }
+.one-ui .margin-sidebar .pin .pin-home:is(:hover, :focus-visible) { background: var(--k-press); }
+.one-ui .margin-sidebar .pin-slash { flex: none; width: 2px; height: 14px; margin: 0 -3px 0 -4px; border-radius: 1px; background: var(--key); transform: rotate(18deg); }
+.one-ui .margin-sidebar .pin-hint { position: absolute; left: calc(var(--k-row-pad) + var(--k-icon) + var(--k-icon-gap) + min(var(--depth, 0) * 26px, 40%)); right: 10px; top: 50%; overflow: hidden; color: var(--k-muted); font-size: 11.5px; font-weight: 500; line-height: 15px; white-space: nowrap; text-overflow: ellipsis; visibility: hidden; pointer-events: none; }
+.one-ui .margin-sidebar .pin-hint .apart, .one-ui[m-command] .margin-sidebar .pin-hint .back { display: none; }
+.one-ui[m-command] .margin-sidebar .pin-hint .apart { display: inline; }
+.one-ui .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: visible; }
+.one-ui .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .icon { visibility: hidden; }
+.one-ui .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-slash { display: none; }
+.one-ui .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .title { font-size: 13px; line-height: 17px; transform: translateY(-8px); }
+
+/* A split: two apps in one row with the split screen's own dots between them. */
+.one-ui .split-row { position: relative; flex: none; display: flex; align-items: center; gap: 9px; box-sizing: border-box; height: var(--k-row); padding: 3px; border-radius: 20px; color: var(--k-fg); font-size: 13.5px; font-weight: var(--k-weight); line-height: 20px; }
+.one-ui .split-row.active { background: var(--k-active); }
+.one-ui .split-pane-btn { position: relative; flex: 1 1 0; display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-width: 0; height: 100%; padding: 0 9px 0 8px; border-radius: 17px; container-type: inline-size; outline: none; }
+.one-ui .margin-sidebar .split-pane-btn + .split-pane-btn::before { content: ""; position: absolute; left: -6px; top: calc(50% - 8px); width: 3px; height: 16px; border-radius: 2px; background: light-dark(#c4c6ce, #5a5b65); }
+.one-ui .split-pane-btn:hover { background: var(--k-hover); }
+.one-ui .split-pane-btn.m-pressed { background: var(--k-press); }
+.one-ui .split-row.active .split-pane-btn.active { background: light-dark(#ffffff, #4a4b54); font-weight: 700; }
+.one-ui .split-pane-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
+.one-ui .margin-sidebar .split-pane-btn .avatar { flex: none; width: 20px; height: 20px; margin: 0; border-radius: 7px; object-fit: contain; }
+.one-ui .margin-sidebar .split-pane-btn .avatar.app { width: 24px; height: 24px; margin: -2px; border-radius: 0; }
+.one-ui .margin-sidebar .split-pane-btn .avatar.letter { display: grid; place-items: center; font-size: 11px; }
+.one-ui .margin-sidebar .split-pane-btn > .title.m-renaming { margin-right: 0; }
+.one-ui .margin-sidebar .split-pane-btn > .icon { top: calc(50% - 12px); right: 4px; width: 24px; height: 24px; border-radius: 12px; }
+.arcadia.one-ui .margin-sidebar .split-pane-btn > .icon svg.k-i { width: 13px; height: 13px; }
+.one-ui .split-pane-btn > .apart, .one-ui[m-option] .split-pane-btn > .close { display: none; }
+.one-ui[m-option] .split-pane-btn > .apart { display: grid; }
+.one-ui .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.one-ui .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 18px; }
+@container (max-width: 60px) {
+  .one-ui .margin-sidebar .split-pane-btn > .title { display: none; }
+  .one-ui .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }
+  .one-ui .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
+  .one-ui .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 12px); }
+}
+
+/* Dragging: what's carried is lifted off the card; where it goes, a round line in the accent. */
+.one-ui .m-drag-ghost:is(.tab, .pin, .folder, .split-row) { background: var(--k-surface); color: var(--k-surface-fg); box-shadow: var(--k-shadow); transition: none; will-change: transform; }
+.one-ui .m-drag-ghost .icon, .arcadia.one-ui.m-dragging .margin-sidebar :is(.tab, .pin, .split-pane-btn):hover .icon { visibility: hidden; }
+.arcadia.one-ui.m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):not(.active, .m-drag-ghost, .m-drop-into) { background: none; }
+.arcadia.one-ui.m-dragging .margin-sidebar :is(.tab, .pin):hover:has(> .icon) { padding-right: var(--k-row-pad); }
+.one-ui .margin-sidebar .m-drop-before::before, .one-ui .margin-sidebar .m-drop-after::after, .one-ui .margin-sidebar .pins.m-drop-end::after { content: ""; position: absolute; z-index: 1; inset: auto 12px; width: auto; height: 4px; margin: 0; border-radius: 2px; background: var(--key); pointer-events: none; }
+.one-ui .margin-sidebar .m-drop-before::before { top: -2px; }
+.one-ui .margin-sidebar .m-drop-after::after { bottom: -2px; }
+.one-ui .margin-sidebar .pins.m-drop-end::after { bottom: 2px; }
+.one-ui .margin-sidebar .folder.m-drop-into { --row: var(--wash); box-shadow: inset 0 0 0 2px var(--key); }
+.one-ui .margin-sidebar .tabs.m-drop-into { box-shadow: 0 0 0 2px var(--key); }
+.one-ui .margin-sidebar .drop-hint { display: none; }
+.arcadia.one-ui.m-drag-tab .margin-sidebar .pins:not(.has) { display: grid; place-items: center; box-sizing: border-box; height: 48px; border: 2px dashed color-mix(in srgb, var(--key) 60%, transparent); background: none; }
+.arcadia.one-ui.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; color: var(--k-muted); font-size: 13px; font-weight: 600; }
+.arcadia.one-ui.m-drag-tab .margin-sidebar .pins:not(.has).m-drop-into, .arcadia.one-ui.m-drag-tab .margin-sidebar .pins:not(.has).m-drop-end { border-color: var(--key); background: var(--wash); }
+
+/* The way back to the tab in front: the round "to the top" button. */
+.one-ui .margin-sidebar .scroll-jump { position: absolute; z-index: 3; left: calc(50% - 19px); display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border-radius: 19px; background: var(--k-surface); box-shadow: var(--pill-shade), 0 0 0 1px var(--k-surface-line); color: var(--k-surface-fg); }
+.one-ui .scroll-jump.up { top: 52px; }
+.one-ui .scroll-jump.down { bottom: 62px; }
+.arcadia.one-ui[m-page-toolbar] .scroll-jump.down { bottom: 10px; }
+.arcadia.one-ui .margin-sidebar .scroll-jump svg.k-i { width: 19px; height: 19px; }
+.one-ui .margin-sidebar .scroll-jump:hover { background: var(--k-select); }
+.one-ui .margin-sidebar .scroll-jump:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.one-ui .scroll-jump[hidden], .one-ui.m-dragging .scroll-jump, .one-ui .m-swipe-ghost .scroll-jump { display: none; }
+.one-ui .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: calc(4px - var(--pad)); width: 4px; pointer-events: none; }
+.one-ui .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; top: var(--m-scroller-top, 0px); width: 4px; height: var(--m-scroller-size, 0px); border-radius: 2px; background: var(--fg); opacity: 0; transition: opacity 240ms ease; }
+.one-ui .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: .36; transition-duration: 60ms; }
+.one-ui .margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, .one-ui .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+
+/* Starting: the card with its rows' places. */
+.arcadia.one-ui[m-starting] .tabs::after { content: ""; flex: none; height: 12px; margin: 14px 70px 94px 44px; border-radius: 6px; background: var(--k-press); box-shadow: 0 40px 0 var(--k-press), 0 80px 0 var(--k-press); }
+.arcadia.one-ui .fav:not(.app) { corner-shape: squircle; }

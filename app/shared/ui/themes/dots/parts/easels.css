@@ -1,0 +1,20 @@
+/* An Easel and their gallery: the board a field of dots to draw on, its tools a black-and-white pill along the foot. */
+@layer margin-easels {
+  .ui-bar { min-height: 56px; }
+  header .ui-field { min-height: 38px; background: none; box-shadow: none; font: 20px/24px var(--matrix); }
+  header .ui-field:hover { background: var(--k-hover); }
+  header .ui-field:focus-visible { background: var(--k-page); box-shadow: inset 0 0 0 1.5px var(--k-fg); }
+  .ui-foot { gap: 2px; padding: 5px; border-radius: 25px; background: var(--card); color: var(--k-fg); box-shadow: var(--line), var(--k-shadow); }
+  .ui-foot .ui-tool { min-height: 38px; padding: 7px 12px; border-radius: 19px; font: 500 14px/20px var(--k-font); }
+  .ui-foot .ui-tool.ui-on { background: var(--turned); color: var(--on-turned); }
+  .swatch { width: 24px; height: 24px; min-height: 24px; border: 0; border-radius: 50%; }
+  .grid { gap: 10px; }
+  .grid .ui-card { min-height: 140px; justify-content: space-between; padding: 16px; border-radius: 26px; background: radial-gradient(circle, var(--unlit) 38%, transparent 42%) 0 0 / 6px 6px var(--card); color: var(--k-fg); }
+  .grid .ui-card:hover { box-shadow: inset 0 0 0 1.5px var(--k-fg); }
+  .grid .ui-card strong { font-size: 15px; font-weight: 600; line-height: 20px; }
+  .more > div { border: 0; border-radius: 22px; padding: 6px; background: var(--card); box-shadow: var(--line), var(--k-shadow); }
+  .more > div > .ui-button { min-height: 34px; border-radius: 17px; background: none; box-shadow: none; font-weight: 500; }
+  .more > div > .ui-button:enabled:hover { background: var(--turned); color: var(--on-turned); }
+  .empty strong { font: 20px/24px var(--matrix); }
+  .empty { color: var(--k-muted); }
+}

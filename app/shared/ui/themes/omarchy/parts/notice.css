@@ -1,19 +1,19 @@
-.notice { position: fixed; top: calc(var(--card-top) + var(--m-bar-height, 0px) + 8px); right: calc(var(--card-far) + 8px); z-index: 3; display: grid; grid-template-columns: 20px 1fr auto; gap: 0 12px; width: min(420px, 100vw - 24px); border: 2px solid var(--o-accent); background: var(--o-bg); box-shadow: var(--o-edge); color: var(--o-fg); font: 400 13px/20px var(--k-font); overflow-wrap: anywhere; pointer-events: auto; -webkit-font-smoothing: antialiased; }
-.arcadia[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 8px); }
+:where(.omarchy) .notice { position: fixed; top: calc(var(--card-top) + var(--m-bar-height, 0px) + 8px); right: calc(var(--card-far) + 8px); z-index: 3; display: grid; grid-template-columns: 20px 1fr auto; gap: 0 12px; width: min(420px, 100vw - 24px); border: 2px solid var(--o-accent); background: var(--o-bg); box-shadow: var(--o-edge); color: var(--o-fg); font: 400 13px/20px var(--k-font); overflow-wrap: anywhere; pointer-events: auto; -webkit-font-smoothing: antialiased; }
+.arcadia:where(.omarchy)[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 8px); }
 /* (A window as wide as the sidebar, a tile beside the app: no page in it, so below the bar.) */
-.arcadia[m-sidebar-fixed] .notice { top: 56px; }
-.notice-icon.k-i { width: 20px; height: 20px; margin: 11px 0 0 15px; }
-.notice .text { padding: 11px 0; margin-left: 15px; text-wrap: pretty; }
-.arcadia .notice .notice-close { display: grid; place-items: center; width: 30px; height: 30px; margin: 4px 4px 0 0; padding: 0; background: none; color: inherit; }
+.arcadia:where(.omarchy)[m-sidebar-fixed] .notice { top: 56px; }
+:where(.omarchy) .notice-icon.k-i { width: 20px; height: 20px; margin: 11px 0 0 15px; }
+:where(.omarchy) .notice .text { padding: 11px 0; margin-left: 15px; text-wrap: pretty; }
+.arcadia:where(.omarchy) .notice .notice-close { display: grid; place-items: center; width: 30px; height: 30px; margin: 4px 4px 0 0; padding: 0; background: none; color: inherit; }
 .arcadia.omarchy .notice-close svg.k-i { width: 14px; height: 14px; }
-.arcadia .notice .notice-close:hover { background: var(--o-hover); }
-.arcadia .notice .notice-close:active { background: var(--o-press); }
-.notice .notice-actions { grid-column: 1 / -1; display: flex; border-top: 1px solid var(--o-hair); }
-.notice-actions button { flex: 1 1 0; min-width: 0; min-height: 32px; padding: 4px 10px; background: none; color: var(--o-fg); }
-.notice-actions button + button { border-left: 1px solid var(--o-hair); }
-.notice-actions button.primary { background: var(--o-hover); color: var(--o-ink); font-weight: 500; }
-.notice-actions button.danger { color: var(--o-red); }
-.notice-actions button:hover { background: var(--o-cur); }
-.notice-actions button:active { background: var(--o-press); }
-.notice button:focus-visible { outline: 1px solid var(--o-fg); outline-offset: -3px; }
-@media (prefers-reduced-motion: no-preference) { .notice { animation: arcadia-pop-show 180ms linear; } }
+.arcadia:where(.omarchy) .notice .notice-close:hover { background: var(--o-hover); }
+.arcadia:where(.omarchy) .notice .notice-close:active { background: var(--o-press); }
+:where(.omarchy) .notice .notice-actions { grid-column: 1 / -1; display: flex; border-top: 1px solid var(--o-hair); }
+:where(.omarchy) .notice-actions button { flex: 1 1 0; min-width: 0; min-height: 32px; padding: 4px 10px; background: none; color: var(--o-fg); }
+:where(.omarchy) .notice-actions button + button { border-left: 1px solid var(--o-hair); }
+:where(.omarchy) .notice-actions button.primary { background: var(--o-hover); color: var(--o-ink); font-weight: 500; }
+:where(.omarchy) .notice-actions button.danger { color: var(--o-red); }
+:where(.omarchy) .notice-actions button:hover { background: var(--o-cur); }
+:where(.omarchy) .notice-actions button:active { background: var(--o-press); }
+:where(.omarchy) .notice button:focus-visible { outline: 1px solid var(--o-fg); outline-offset: -3px; }
+@media (prefers-reduced-motion: no-preference) { :where(.omarchy) .notice { animation: arcadia-pop-show 180ms linear; } }

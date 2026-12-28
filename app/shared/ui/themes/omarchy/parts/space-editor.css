@@ -1,28 +1,28 @@
 /* Boxes with their name in the line, as a monitor's: the name with its icon, the colors; then what the space opens with. */
-.editor { display: flex; flex-direction: column; gap: 8px; margin: 4px; padding: 14px 8px 8px; border: 1px solid var(--o-accent); background: var(--o-bg); color: var(--o-fg); }
-.lib-card .editor-slot:not(:empty) { flex: none; }
-.ed-box { position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 12px 8px 8px; border: 1px solid var(--o-line); }
-.ed-box:focus-within { border-color: var(--o-accent); }
-.ed-box + .ed-box { margin-top: 6px; }
-.ed-name { position: absolute; top: -9px; left: 8px; max-width: calc(100% - 28px); overflow: hidden; padding: 0 6px; background: var(--o-bg); font-size: 12px; font-weight: 700; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
-.ed-box:focus-within > .ed-name { color: var(--o-ink); }
-.editor input { box-sizing: border-box; min-width: 0; height: 26px; padding: 0 8px; border: 1px solid transparent; background: var(--o-fill); color: var(--o-fg); caret-color: var(--o-accent); font: 400 13px/20px var(--k-font); outline: none; }
-.editor input::placeholder { color: var(--o-muted); opacity: 1; }
-.editor input:hover { background: var(--o-hover); }
-.editor input:focus { border-color: var(--o-fg); }
-.editor .emoji { flex: none; width: 30px; padding: 0; font-family: system-ui, sans-serif; font-size: 15px; text-align: center; cursor: default; caret-color: transparent; }
-.editor .emoji::selection { background: transparent; }
-.editor .name { flex: 1; }
+:where(.omarchy) .editor { display: flex; flex-direction: column; gap: 8px; margin: 4px; padding: 14px 8px 8px; border: 1px solid var(--o-accent); background: var(--o-bg); color: var(--o-fg); }
+:where(.omarchy) .lib-card .editor-slot:not(:empty) { flex: none; }
+:where(.omarchy) .ed-box { position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 12px 8px 8px; border: 1px solid var(--o-line); }
+:where(.omarchy) .ed-box:focus-within { border-color: var(--o-accent); }
+:where(.omarchy) .ed-box + .ed-box { margin-top: 6px; }
+:where(.omarchy) .ed-name { position: absolute; top: -9px; left: 8px; max-width: calc(100% - 28px); overflow: hidden; padding: 0 6px; background: var(--o-bg); font-size: 12px; font-weight: 700; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
+:where(.omarchy) .ed-box:focus-within > .ed-name { color: var(--o-ink); }
+:where(.omarchy) .editor input { box-sizing: border-box; min-width: 0; height: 26px; padding: 0 8px; border: 1px solid transparent; background: var(--o-fill); color: var(--o-fg); caret-color: var(--o-accent); font: 400 13px/20px var(--k-font); outline: none; }
+:where(.omarchy) .editor input::placeholder { color: var(--o-muted); opacity: 1; }
+:where(.omarchy) .editor input:hover { background: var(--o-hover); }
+:where(.omarchy) .editor input:focus { border-color: var(--o-fg); }
+:where(.omarchy) .editor .emoji { flex: none; width: 30px; padding: 0; font-family: system-ui, sans-serif; font-size: 15px; text-align: center; cursor: default; caret-color: transparent; }
+:where(.omarchy) .editor .emoji::selection { background: transparent; }
+:where(.omarchy) .editor .name { flex: 1; }
 /* The colors: a row of blocks, each in a thin line, the one it has in the accent's. (The same in Create a Space.) */
-.swatches { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
-:is(.margin-sidebar, .lib-card) .swatch { flex: 1 1 20px; min-width: 20px; height: 26px; padding: 0; border: 2px solid var(--o-bg); border-radius: 0; background: var(--chip-color); background-clip: padding-box; box-shadow: 0 0 0 1px var(--o-line); outline: none; }
-:is(.margin-sidebar, .lib-card) .swatch:hover { box-shadow: 0 0 0 1px var(--o-fg); }
-:is(.margin-sidebar, .lib-card) .swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--o-accent); }
-:is(.margin-sidebar, .lib-card) .swatch:focus-visible { box-shadow: 0 0 0 1px var(--o-accent), 0 0 0 3px var(--o-fg); }
+:where(.omarchy) .swatches { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+:where(.omarchy) :is(.margin-sidebar, .lib-card) .swatch { flex: 1 1 20px; min-width: 20px; height: 26px; padding: 0; border: 2px solid var(--o-bg); border-radius: 0; background: var(--chip-color); background-clip: padding-box; box-shadow: 0 0 0 1px var(--o-line); outline: none; }
+:where(.omarchy) :is(.margin-sidebar, .lib-card) .swatch:hover { box-shadow: 0 0 0 1px var(--o-fg); }
+:where(.omarchy) :is(.margin-sidebar, .lib-card) .swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--o-accent); }
+:where(.omarchy) :is(.margin-sidebar, .lib-card) .swatch:focus-visible { box-shadow: 0 0 0 1px var(--o-accent), 0 0 0 3px var(--o-fg); }
 .arcadia.omarchy .editor .theme-choice { display: flex; justify-content: space-between; min-height: 28px; padding: 0 9px; }
 .arcadia.omarchy .editor .theme-choice > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .arcadia.omarchy .editor svg.k-i { flex: none; width: 14px; height: 14px; }
-.editor .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+:where(.omarchy) .editor .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
 .arcadia.omarchy .editor .actions .o-b { min-height: 28px; padding: 0 9px; }
 .arcadia.omarchy .editor .actions .delete { margin-right: auto; border-color: transparent; background: none; color: var(--o-red); }
 .arcadia.omarchy .editor .actions .delete:hover { background: var(--o-hover); }

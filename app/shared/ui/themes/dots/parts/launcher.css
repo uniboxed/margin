@@ -1,0 +1,50 @@
+/* A new tab: the page is a display, a field of dots 10 apart, and the time stands on it, each lit dot in an unlit one's place
+   (the field hangs on the clock, so they always meet). */
+.dots .launcher { --q: 10px; position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; gap: 12px; height: 100%; padding: 10vh 20px 40px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; background: var(--k-page); color: var(--k-fg); font: 450 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
+.dots .launcher > * { position: relative; flex: none; width: min(600px, 100%); }
+.dots .dots-clock { display: grid; justify-items: center; gap: 20px; margin-bottom: 28px; }
+.dots .dots-now { position: relative; display: block; min-height: calc(8 * var(--q)); font: 100px/110px var(--matrix); white-space: nowrap; }
+.dots .dots-now::before { content: ""; position: absolute; z-index: -1; inset: calc(-200 * var(--q)) calc(-200 * var(--q)) auto; height: calc(200 * var(--q) + 90vh - 20px); background: radial-gradient(circle, light-dark(#e6e6e9, #1b1b1e) 38%, transparent 42%) 0 0 / var(--q) var(--q); pointer-events: none; }
+.dots .dots-day { position: relative; display: flex; align-items: center; height: 36px; padding: 0 18px; border-radius: 18px; background: var(--card); box-shadow: var(--line); font: 20px/22px var(--matrix); }
+@media (max-width: 760px), (max-height: 620px) { .dots .launcher { --q: 7px; padding-top: 6vh; } .dots .dots-now { font-size: 70px; line-height: 77px; } .dots .dots-clock { margin-bottom: 14px; } }
+.dots .launcher.typing > :not(.dots-clock) { visibility: hidden; }
+.dots .launcher.typing .dots-day { visibility: hidden; }
+.dots .launcher .search-field { display: flex; align-items: center; gap: 14px; height: 56px; padding: 0 22px; border-radius: 28px; background: var(--card); box-shadow: var(--line); }
+.dots .launcher .search-field:focus-within { box-shadow: inset 0 0 0 1.5px var(--k-fg); }
+.dots .launcher .search-field svg.k-i { flex: none; width: 18px; height: 18px; }
+.dots .launcher-query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: inherit; caret-color: var(--red); font: inherit; font-size: 17px; font-weight: 500; outline: none; }
+.dots .launcher-query::placeholder { color: var(--k-muted); opacity: 1; }
+.dots .launcher :is(.pins-tiles, .archive-section, .settings) { padding: 8px; border-radius: 28px; background: var(--card); box-shadow: var(--line); }
+.dots .launcher h2 { margin: 0; padding: 7px 14px 9px; font: 15px/18px var(--matrix); }
+.dots .launcher h1 { margin: 0; padding: 10px 14px 12px; font: 30px/33px var(--matrix); }
+.dots .launcher ul { margin: 0; padding: 0; list-style: none; }
+.dots .pin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 4px; }
+.dots .launcher .tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px; border-radius: 20px; color: inherit; font-size: 13px; line-height: 18px; text-decoration: none; }
+.dots .tile-face { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 28px; background: var(--k-page); box-shadow: var(--line); }
+.dots .launcher .tile:hover .tile-face { background: var(--k-active); }
+.dots .launcher .tile:active .tile-face { background: var(--turned); }
+.dots .launcher .tile .avatar { width: 24px; height: 24px; }
+.dots .launcher .tile .avatar.app { width: 36px; height: 36px; }
+.dots .launcher .tile .avatar.letter { border-radius: 50%; font-size: 13px; }
+.dots .launcher .tile .title { width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font-weight: 500; }
+.dots .launcher :is(.archive-row, .settings-summary) { display: flex; align-items: center; gap: 12px; width: 100%; height: 40px; padding: 0 14px; border-radius: 20px; color: inherit; font: inherit; text-align: left; text-decoration: none; }
+.dots .launcher :is(.archive-row, .settings-summary, .archive-more):hover { background: var(--k-hover); }
+.dots .launcher :is(.archive-row, .settings-summary, .archive-more):active { background: var(--k-active); }
+.dots .launcher :is(.tile, .archive-row, .settings-summary, .archive-more):focus-visible { outline: var(--focus); outline-offset: -2px; }
+.dots .launcher .archive-row .avatar { flex: none; width: 18px; height: 18px; margin: 0; }
+.dots .launcher .archive-row .avatar.app { width: 24px; height: 24px; margin: -3px; }
+.dots .launcher .archive-row .avatar.letter { border-radius: 50%; font-size: 11px; }
+.dots .launcher :is(.archive-row, .settings-summary) .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
+.dots .launcher .when { flex: none; color: var(--k-muted); font-size: 13px; }
+.dots .launcher .archive-more { height: 32px; margin: 4px 0 2px 2px; padding: 0 12px; border-radius: 16px; color: inherit; font-size: 13px; font-weight: 600; }
+.dots .launcher .settings-summary svg.k-i { flex: none; width: 18px; height: 18px; }
+.dots .launcher .settings.open .turn { transform: rotate(90deg); }
+.dots .launcher .settings-slot:not(:empty) { display: block; padding: 6px 8px 8px; }
+@media (prefers-contrast: more) { .dots .dots-now::before { display: none; } }
+
+/* The Brief: a page with its name in dots, whole across the top. */
+.dots .brief-page { height: 100%; overflow: hidden auto; overscroll-behavior: none; padding: 0 clamp(16px, 5%, 48px) 48px; background: var(--k-page); color: var(--k-fg); font: 450 15px/22px var(--k-font); -webkit-font-smoothing: antialiased; }
+.dots .brief-page > * { max-width: 720px; margin-inline: auto; }
+.dots .page-head { padding: 36px 0 24px; }
+.dots .page-head h1 { margin: 0; font: 40px/44px var(--matrix); }
+.dots .page-head p { margin: 6px 0 0; color: var(--k-muted); font-size: 15px; }

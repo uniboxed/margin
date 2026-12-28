@@ -1,0 +1,18 @@
+<!-- favorites: the big interchanges, white discs on the space's line, a stretch of it between each two (`rail`). Where one is
+     dropped while there are none. -->
+    <m-if test="favorites.hasItems">
+      <div class="favorites" role="list" aria-label="Favorites" m-drop="favorites" m-style:--fav-cols="{{favorites.columns}}" m-style:--fav-few="{{favorites.few}}">
+        <m-for each="favorites.items" as="fav">
+          <a class="favorite-tile" data-favorite-id="{{fav.id}}" data-help="{{fav.title}}" aria-label="{{fav.title}}" m-class:active="{{fav.active}}" m-class:open="{{fav.open}}" m-class:drifted="{{fav.drifted}}" m-class:audible="{{fav.audible}}" m-class:muted="{{fav.muted}}" m-class:asleep="{{fav.asleep}}" m-action="favorite.open" m-arg="{{fav.id}}" m-drag="favorite">
+            <span class="rail" aria-hidden="true"></span>
+            <m-if test="fav.icon">
+              <img class="avatar" alt="" m-class:app="{{fav.isApp}}" m-icon="{{fav.icon}}">
+              <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{fav.color}}">{{fav.letter}}</span></m-else>
+            </m-if>
+            <m-if test="fav.sound"><button class="fav-sound" m-attr:data-help="{{fav.sound}}" m-attr:aria-label="{{fav.sound}}" m-class:muted="{{fav.muted}}" m-action="tab.mute" m-arg="{{fav.tabId}}"><!-- icon: sound+mute --><svg class="line-icon audible-icon" viewBox="0 0 16 16"></svg></button></m-if>
+            <m-if test="fav.drifted"><span class="drift-dot" aria-hidden="true"></span></m-if>
+          </a>
+        </m-for>
+      </div>
+      <m-else><div class="favorites-drop" aria-hidden="true" m-drop="favorites"><span class="favorites-drop-zone"></span></div></m-else>
+    </m-if>

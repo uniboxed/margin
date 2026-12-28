@@ -1,0 +1,16 @@
+    <!-- The address: a pill with a lamp at its start, red and blinking while the page loads. -->
+    <div class="address-bar">
+      <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
+        <span class="dots-lamp" aria-hidden="true"></span>
+        <m-if test="address.host">
+          <span class="host">{{address.host}}</span>
+          <m-else><span class="host hint">Search or enter address</span></m-else>
+        </m-if>
+      </button>
+      <m-if test="address.host">
+        <span class="address-tools">
+          <button class="address-tool" data-help="Copy URL" aria-label="Copy URL" m-action="tab.copyUrl"><!-- icon: link --><svg class="line-icon addr-link"></svg><!-- icon: check --><svg class="line-icon copy-check"></svg></button>
+          <button class="address-tool site" data-help="Site Boosts" aria-label="Site Boosts" m-action="boost.open"><!-- icon: boost --><svg class="line-icon addr-boost"></svg></button>
+        </span>
+      </m-if>
+    </div>

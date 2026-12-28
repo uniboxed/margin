@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { buildSync } from 'esbuild';
 import { smallState, W } from '../ui/fixtures.ts';
 import { toStorage } from '../../extension/shared/stored.ts';
-import { CONDITIONS, themePackage } from '../../scripts/build.ts';
+import { CONDITIONS, cleanBuiltin, themePackage } from '../../scripts/build.ts';
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import { MAC_FEATURES, PAGE_BROWSERS, WINDOWS_FEATURES } from '../support/app-platform.ts';
 
@@ -35,7 +35,7 @@ export function stored(local: boolean, extraSpaces = 0) {
 export async function mountOverlay(page: Page, extraSpaces = 0, os: 'mac' | 'windows' = 'mac') {
   await page.route('**/*', route => route.abort());
   await page.setContent(html);
-  await page.evaluate(({ state, theme, windowId, os, features, browsers, shortcuts }) => {
+  await page.evaluate(({ state, theme, clean, windowId, os, features, browsers, shortcuts }) => {
     const w = window as any;
     w.requests = [];
     w.send = (type: string, data: object) => w.marginApp.receive(JSON.stringify({ type, ...data }));
@@ -43,7 +43,7 @@ export async function mountOverlay(page: Page, extraSpaces = 0, os: 'mac' | 'win
       if (m.op === 'hello') return {
         host: 'app-window', windowId, profile: 'P1', browser: 'safari', mode: 'fullscreen',
         platform: { browser: 'safari', os, app: true, features, browsers },
-        shortcuts, state, theme, windows: [{ windowId, state: 'fullscreen', focused: true }],
+        shortcuts, state, theme, clean, windows: [{ windowId, state: 'fullscreen', focused: true }],
         pageHosted: true, pageState: 'shown', marginPage: null, hostedFrame: [260, 40, 1012, 632],
       };
       if (m.op === 'ready') w.ready = true;
@@ -55,7 +55,8 @@ export async function mountOverlay(page: Page, extraSpaces = 0, os: 'mac' | 'win
       return null;
     } } } };
   }, {
-    state: stored(false, extraSpaces), theme: home, windowId: W, os,
+    // (Margin's own first theme with what its build made of it, as Margin.app says it; the others the page cleans itself.)
+    state: stored(false, extraSpaces), theme: home, clean: cleanBuiltin(home), windowId: W, os,
     features: os === 'mac' ? MAC_FEATURES : WINDOWS_FEATURES, browsers: PAGE_BROWSERS, shortcuts: shortcuts[os],
   });
   await page.addScriptTag({ content: script });

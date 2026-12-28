@@ -1,0 +1,18 @@
+@layer margin-boosts {
+  .ui-bar { padding: 0 9px; background: #000000; color: #ffffff; }
+  .ui-bar .ui-title { color: #ffffff; }
+  .ui-bar .ui-button { margin: 0; box-shadow: none; }
+  .dismiss svg { padding: 0; background: none; }
+  .dismiss path { stroke: currentColor; }
+  .samples { gap: 0; padding: 0; background: none; box-shadow: none; }
+  nav { border: 0; background: none; box-shadow: none; }
+  label, small { font: 400 16px/20px var(--k-font); }
+  .field { gap: 6px; justify-content: stretch; }
+  label:not(.well, .field) { gap: 6px; white-space: nowrap; }
+  label:not(.well) > select { flex: 1; max-width: none; }
+  .tray { gap: 18px; margin-bottom: 8px; padding-right: 9px; }
+  .tray > .ui-button { margin: 0; padding: 0; }
+  .field select { width: 100%; }
+  .field:not(:focus-within) select { opacity: 1; }
+  .ui-foot { padding: 20px 17px; }
+}

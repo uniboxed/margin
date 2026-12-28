@@ -63,8 +63,8 @@ pub(crate) fn of_step(step: &str) -> &'static str {
 }
 
 impl Core {
-    /// What `item`'s show in `w` ended with, for its card if nothing's shown at its end (`show_ended`). `None`: given up, no
-    /// failure to tell of.
+    /// What `item`'s show in `w` ended with, for its card if nothing's shown at its end (`show_ended`). `None`: given up, or
+    /// something else says it already (its pane's box, its card for another window): no failure to tell of.
     pub(crate) fn failing(&self, w: i64, item: &str, why: Option<&'static str>) {
         self.failing.borrow_mut().insert((w, item.to_string()), why);
     }
@@ -85,6 +85,7 @@ impl Core {
         if self.card_item(w).is_some()
             || self.quit_at.get().is_some()
             || self.closing_apps.borrow().contains_key(item)
+            || self.item_value(item).is_none()
             || self.ports.window(Some(w)).is_none()
         {
             return;
@@ -171,9 +172,10 @@ impl Core {
     /// meanwhile, for the page picked. (Nothing was seen of the pick until its copy had linked; asked again from its card,
     /// the card stood there as if nothing had been pressed.)
     pub(crate) fn starts_for(&self, w: i64, item: &str, browser: &str) {
-        // (At Margin's start its loader is there from its first frame: start.rs `resume_last`.)
-        if self.hosting().is_some_and(|h| h != w) || self.resuming() == Some(w) || self.ports.window(Some(w)).is_none()
-        {
+        // (At Margin's start its loader is there from its first frame: start.rs `resume_last`. Another page picked since
+        // has its own: the one shown last isn't given up yet, and its words stayed for as long as the browser took.)
+        let resumed = self.resuming() == Some(w) && self.start(|s| s.first.as_deref() == Some(item));
+        if self.hosting().is_some_and(|h| h != w) || resumed || self.ports.window(Some(w)).is_none() {
             return;
         }
         let label = self.title_of(item).unwrap_or_else(|| browsers::name(browser).into());

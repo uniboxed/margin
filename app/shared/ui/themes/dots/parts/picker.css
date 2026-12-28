@@ -1,0 +1,46 @@
+/* A space's color: a widget; the ready ones are dots, the chosen one ringed, a knob a dot of its color. */
+.dots .pick { box-sizing: border-box; width: min(288px, 100vw - 8px); max-height: calc(100vh - 12px); padding: 12px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 28px; background: var(--card); box-shadow: var(--line), var(--k-shadow); color: var(--k-fg); font: 500 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
+.dots .pick-title { margin: 2px 4px 10px; font: 20px/22px var(--matrix); }
+.dots .pick-tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.dots .pick button { color: inherit; }
+.dots .pick :is(.pick-tile, .pick-step) { position: relative; display: grid; place-items: center; height: 34px; padding: 0; border-radius: 17px; }
+.dots .pick-tile::before { content: ""; width: 22px; height: 22px; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 16%)); }
+.dots .pick-tile:hover::before { width: 26px; height: 26px; }
+.dots .pick-tile.on::after { content: ""; position: absolute; left: calc(50% - 16px); top: 1px; box-sizing: border-box; width: 32px; height: 32px; border: 2px solid var(--k-fg); border-radius: 50%; }
+.dots .pick-step { grid-column: 5; }
+.dots .pick-step + .pick-step { grid-column: 6; }
+.dots .pick-step:hover { background: var(--k-active); }
+.dots .pick svg.k-i { width: 18px; height: 18px; }
+.dots .pick button:focus-visible { outline: var(--focus); outline-offset: 1px; }
+.dots .pick-field { height: 150px; min-height: 0; margin-top: 10px; border-radius: 20px; overflow: hidden; }
+.dots .pick-field [m-knob] { border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #0b0b0c; }
+.dots .pick-field [m-picker-empty] { inset: auto 8px 8px; padding: 6px 12px; border-radius: 16px; background: var(--card); color: var(--k-fg); place-items: center; text-align: center; }
+.dots .pick-row { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+.dots .pick-words { flex: 1; min-width: 0; padding-left: 4px; }
+.dots .pick-round { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 17px; background: var(--k-page); box-shadow: var(--line); }
+.dots .pick-round:hover { background: var(--k-active); }
+.dots .pick :is(.pick-round, .pick-step, .pick-box):active { background: var(--turned); color: var(--on-turned); }
+.dots .pick-round:disabled { opacity: .4; pointer-events: none; }
+.dots .pick-box { flex: 0 1 auto; min-width: 0; height: 36px; padding: 0 16px; overflow: hidden; border-radius: 18px; background: var(--k-page); box-shadow: var(--line); font: inherit; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.dots .pick-box:hover { background: var(--k-active); }
+.dots .pick-set { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; margin-top: 12px; padding: 0 4px; }
+.dots .pick-label { color: var(--k-muted); }
+.dots .pick-value { font: 15px/20px var(--matrix); }
+.dots .pick-slider { grid-column: 1 / -1; flex: 1; height: 30px; min-width: 0; }
+/* (A row of dots, lit as far as it's set.) */
+.dots .pick-slider [m-track] { height: 6px; border-radius: 0; background: radial-gradient(circle, light-dark(#b9b9bf, #55555b) 2.1px, transparent 2.6px) 0 0 / 8px 6px; }
+.dots .pick-slider [m-fill] { border-radius: 0; background: radial-gradient(circle, var(--k-fg) 2.1px, transparent 2.6px) 0 0 / 8px 6px; }
+.dots .pick-slider [m-thumb] { width: 20px; height: 20px; border-radius: 50%; background: var(--turned); box-shadow: 0 0 0 3px var(--card); }
+.dots .pick-pivot { display: flex; gap: 0; margin-top: 10px; padding: 3px; border-radius: 19px; background: var(--k-page); box-shadow: var(--line); }
+.dots .pick-pivot button { flex: 1 1 auto; height: 32px; padding: 0 8px; border-radius: 16px; font: inherit; }
+.dots .pick-pivot button:hover { background: var(--k-hover); }
+.dots .pick-pivot button.on { background: var(--turned); color: var(--on-turned); }
+.dots .pick-picture .pick-box { flex: 1; }
+.dots .pick-picture.dropping { border-radius: 18px; outline: 2px dashed var(--k-fg); outline-offset: 3px; }
+.dots .pick-note { margin: 8px 4px 0; color: var(--k-muted); font-size: 13px; }
+.dots .pick-end { justify-content: space-between; margin-top: 14px; }
+.dots .pick .pick-done { flex: none; background: var(--turned); box-shadow: none; color: var(--on-turned); }
+.dots .pick .pick-done:hover { background: color-mix(in srgb, var(--turned) 86%, var(--on-turned)); }
+.dots .pick .pick-done:active { background: var(--k-active); color: var(--k-fg); }
+@media (prefers-contrast: more) { .dots .pick { outline: 2px solid var(--k-fg); outline-offset: -2px; } }
+@media (prefers-reduced-motion: no-preference) { .dots .pick { animation: dots-pop 160ms var(--d-out); } }

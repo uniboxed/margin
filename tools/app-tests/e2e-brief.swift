@@ -193,7 +193,7 @@ func briefScenario() async {
     return ["collection": "tabs", "id": "t-orchard\(i)", "value": value]
   }
   shell.library.store(entries, at: now)
-  c.stateChanged()
+  c.stateChanged(); c.sendState()
   await click(preview, 7)
   let grouped = """
     const buttons = Array.from(document.querySelectorAll('.settings-form button')).map(b => b.textContent);
@@ -219,7 +219,7 @@ func briefScenario() async {
   }
   shell.library.now = clock
   shell.library.perform("historyVisit", ["url": "https://example.test/other", "title": "Elsewhere", "space": "other", "load": true])
-  c.stateChanged()
+  c.stateChanged(); c.sendState()
   let digest = "Array.from(document.querySelectorAll('.settings-form button')).find(b => b.textContent === 'Create a Brief')"
   await click(digest, 8)
   let summary = """
