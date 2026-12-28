@@ -15,12 +15,14 @@ import type { Rt } from '../runtime.ts';
 import { NAME_MAX } from '../actions.ts';
 
 const UNDO_TOGGLE_MS = 800;
+const KEYS_BACK_MS = 250;
 type RenameKind = 'folder' | 'space' | 'tab' | 'pin' | 'favorite';
 
 export function installRename(rt: Rt) {
   const { view, doc, container } = rt;
   let editing: { kind: RenameKind, id: string | number, el: HTMLElement, saved: Node[], hidden: string | null, was: string, hadCustom: boolean, ending: boolean } | null = null;
   let wanted: { kind: RenameKind, id: string | number, until: number } | null = null; // one to edit once it's drawn (a folder just made)
+  let leaving: ReturnType<typeof setTimeout> | null = null; // the window's keys gone, the name still its field
 
   // Whose name an m-rename element shows. (A split's part is a tab by its `tabId`.)
   const idAt = (el: Element, kind: string) => {
@@ -78,6 +80,7 @@ export function installRename(rt: Rt) {
     el.classList.add('m-renaming');
     el.addEventListener('keydown', onKey);
     el.addEventListener('blur', onBlur);
+    el.addEventListener('focus', stays);
     el.addEventListener('paste', onPaste);
     el.focus({ preventScroll: true });
     try { (container as any).getSelection?.()?.selectAllChildren?.(el) ?? doc.getSelection()?.selectAllChildren(el); } catch {}
@@ -89,8 +92,10 @@ export function installRename(rt: Rt) {
     if (!e) return null;
     editing = null;
     e.ending = true;
+    stays();
     e.el.removeEventListener('keydown', onKey);
     e.el.removeEventListener('blur', onBlur);
+    e.el.removeEventListener('focus', stays);
     e.el.removeEventListener('paste', onPaste);
     const typed = e.el.textContent ?? '';
     e.el.removeAttribute('contenteditable');
@@ -126,7 +131,15 @@ export function installRename(rt: Rt) {
     if (event.key === 'Enter') { event.preventDefault(); commit(); }
     else if (event.key === 'Escape') { event.preventDefault(); cancel(); }
   }
-  function onBlur() { if (editing && !editing.ending) commit(); }
+  // Left: saved. (Still the field there is, only the window's keys went: the tab double-clicked wasn't the one in front, and
+  // its app took them as it came up. Margin gives them back a few ms later; saved if they stay away.)
+  function onBlur() {
+    if (!editing || editing.ending) return;
+    if ((container as any).activeElement !== editing.el) return commit();
+    stays();
+    leaving = setTimeout(commit, KEYS_BACK_MS);
+  }
+  function stays() { if (leaving != null) clearTimeout(leaving); leaving = null; }
   // Plain text only, on one line, where 'plaintext-only' isn't supported.
   function onPaste(event: ClipboardEvent) {
     const text = event.clipboardData?.getData('text/plain');
@@ -188,6 +201,6 @@ export function installRename(rt: Rt) {
       }
     },
     busy: () => editing != null || wanted != null,
-    destroy() { if (editing) cancel(); },
+    destroy() { if (leaving != null) commit(); else if (editing) cancel(); },
   };
 }

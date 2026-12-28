@@ -10,7 +10,7 @@ import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, EXAMPLE } from './package.ts';
 import { arcadiaBuilt } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness, HarnessRt } from './harness.ts';
-import { SLOW, eventually, scaled } from '../support/wait.ts';
+import { SLOW, elapse, eventually, scaled, until } from '../support/wait.ts';
 
 // What the harness puts on the page's window (harness.ts), as the page functions below read it.
 declare const T: Harness;
@@ -411,6 +411,18 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await page.keyboard.type('Porto');
         await page.mouse.click(900, 450);
         assert.deepEqual((await sent()).filter(([type]) => type === 'renameFolder'), [['renameFolder', { folderId: 'personal-f1', name: 'Porto' }]]);
+        // The window's keys gone, not the field (the tab double-clicked wasn't in front: its app takes them as it comes up):
+        // edited on once they're back, saved if they stay away.
+        await ev(() => T.rtSentClear());
+        await page.mouse.dblclick(second.x, second.y);
+        await page.keyboard.type('Azores');
+        await ev(() => T.rtKeys(false));
+        await ev(() => T.rtKeys(true));
+        await elapse(400, 'as long as the keys may stay away, and more');
+        assert.deepEqual([(await vm()).editing?.id, (await sent()).length > 2], ['personal-f1', false], 'the keys back: edited on');
+        await ev(() => T.rtKeys(false));
+        await until(async () => (await vm()).editing === null);
+        assert.deepEqual((await sent()).at(-1), ['renameFolder', { folderId: 'personal-f1', name: 'Azores' }], 'the keys stayed away: saved');
         // The space's name too (m-rename="space").
         const space = await rect('.space-name');
         await page.mouse.dblclick(space.x, space.y);

@@ -2091,6 +2091,11 @@ final class HostEngine {
     }
     // When Margin last asked an app to the front: in front without it, the person opened it (its Dock icon, ⌘-Tab).
     private var fronted: [pid_t: Double] = [:]
+    // An app here in front by Margin's own doing, now or a moment ago, not by a click on it.
+    var bringsFront: Bool {
+        guard let f = sys.frontProcess() ?? sys.frontApp(), pids.contains(f), switching || sys.now() - (fronted.values.max() ?? -10) < 0.6 else { return false }
+        return sys.clicked(within: 0.3).map { p in hosts.values.contains { visible[$0.id] != nil && sys.bounds(window: $0.window)?.contains(p) == true } } != true
+    }
     private var frontAt: [pid_t: Double] = [:] // when each was heard to be the front app
     // The split each was last shown in: out of sight, it keeps its part's size until it's shown otherwise (made as large
     // as the page meanwhile, a split took 300 ms to come back, not 90; 2026-12-23). A page's window that's only ever a part of

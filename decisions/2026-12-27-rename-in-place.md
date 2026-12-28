@@ -22,6 +22,10 @@ outline at a third. The row's × is gone.
   letters.
 - A split's part is renamed on its row, as any tab. "Rename Favorite" and "Rename Tab" are in the menu only where the
   name is on screen; on a favorite's tile, which shows none in most themes, it did nothing.
+- A tab that isn't in front is renamed as well. Its first click brings its app or page up, which takes the keyboard, and
+  the edit ended there. What Margin itself brings in front no longer keeps the keys from a field of Margin's in use
+  (`HostEngine.bringsFront`, `MarginWindowController.keepsKeys`, public functions); a click into the app still ends the
+  edit and saves the name. The name waits a quarter of a second for the keys before it takes them as gone.
 
 `tests/theme/rename.test.ts` holds this for all themes, in both engines, light and dark: the sidebar being edited is the
 sidebar that isn't, to the pixel, and the marking is plain to see.

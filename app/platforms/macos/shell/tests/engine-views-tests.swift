@@ -1385,6 +1385,23 @@ private func stageTests() {
         check("Stage Manager: \(margins ? "Margin" : "an app of the person's") in front as the last of a split's hides\(clicked ? ", clicked: left to them" : ": the page has the keys again")",
               once && r.world.front == (clicked ? finder : r.pid("page")), "\(once) \(r.world.front ?? 0), page \(r.pid("page")), Finder \(finder)")
     }
+    // What Margin brings in front takes the keys: a field of Margin's in use (a tab's name double-clicked) has them back. Not
+    // from an app the person clicked, one in front by itself, or one of theirs.
+    do {
+        let r = HostRig()
+        r.has(["Notes", "Mail"])
+        r.open("Mail")
+        r.pass(2)
+        check("keys kept: an app in front for a while keeps them", !r.engine.bringsFront)
+        r.open("Notes")
+        check("keys kept: one Margin just brought in front: the field's again", r.engine.bringsFront && r.front == "Notes", r.front)
+        (r.world.pointerAt, r.world.clickedAt) = (CGPoint(x: 800, y: 500), r.world.clock)
+        check("keys kept: ...clicked: left to it", !r.engine.bringsFront)
+        (r.world.pointerAt, r.world.clickedAt) = (CGPoint(x: 60, y: 500), r.world.clock)
+        check("keys kept: ...the click in the sidebar that picked it isn't one on it", r.engine.bringsFront)
+        r.world.comesFront(r.world.start("test.Finder", in: FakeHostWorld.desktop), windows: false)
+        check("keys kept: ...an app of the person's in front: left to it", !r.engine.bringsFront)
+    }
     // ...and picked again just as they're being hidden: shown first, they hid then, and their panes stayed empty.
     do {
         let r = HostRig(stageManager: true), all = ["Notes", "TextEdit", "Mail"]
