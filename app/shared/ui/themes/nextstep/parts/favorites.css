@@ -1,8 +1,8 @@
 /* The favorites: the Dock's tiles, touching. Three dots while one isn't open, white for the one in front. */
 .nextstep .favorites { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden auto; scrollbar-width: none; scroll-snap-type: y proximity; }
 .nextstep .favorite-tile { height: var(--k-tile); scroll-snap-align: start; cursor: default; text-decoration: none; }
-.nextstep .favorite-tile .avatar { position: absolute; left: 12px; top: 14px; width: 38px; height: 38px; margin: 0; border-radius: 8px; box-shadow: 2px 2px 0 rgb(0 0 0 / 45%); object-fit: contain; }
-.nextstep .favorite-tile .avatar.app { left: 9px; top: 9px; width: 46px; height: 46px; box-shadow: none; }
+.nextstep .favorite-tile .avatar { position: absolute; left: calc(50% - 20px); top: 14px; width: 38px; height: 38px; margin: 0; border-radius: 8px; box-shadow: 2px 2px 0 rgb(0 0 0 / 45%); object-fit: contain; }
+.nextstep .favorite-tile .avatar.app { left: calc(50% - 23px); top: 9px; width: 46px; height: 46px; box-shadow: none; }
 .nextstep .favorite-tile .avatar.letter { display: grid; place-items: center; font: 700 20px/38px var(--n-font); }
 .nextstep .nx-dots { position: absolute; left: 6px; bottom: 6px; width: 12px; height: 2px; background: linear-gradient(90deg, #ffffff 2px, transparent 0) 0 0 / 5px 2px; }
 .nextstep .favorite-tile:is(.open, .active) .nx-dots { display: none; }
@@ -26,4 +26,4 @@
 .nextstep .favorites-drop.m-drop-into .favorites-drop-zone { border: 0; background: #ffffff; box-shadow: var(--n-tile); }
 .arcadia.nextstep.creating .margin-sidebar .favorites { display: none; }
 /* Out over the page: rows of four between the menu and the viewer. */
-.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .favorites { display: grid; grid-template-columns: repeat(auto-fill, 64px); max-height: 128px; background: var(--ground); }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .favorites { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); max-height: 128px; background: var(--ground); }

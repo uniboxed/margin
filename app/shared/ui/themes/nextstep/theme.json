@@ -6,7 +6,7 @@
   "author": "Margin",
   "tagline": "Black title bars, a dock of tiles, light gray bevels, 1989",
   "description": "A gray workspace like a 1989 workstation's: a main menu that stays open, black title bars, white for what's chosen, a shelf of spaces and a dock of square tiles.",
-  "licence": "Fonts: Aileron, CC0 (fonts/LICENSE-Aileron.txt); Workspace Sans, SIL OFL 1.1 (fonts/OFL-WorkspaceSans.txt). Icons and the clock's figures: Margin's own (icons/LICENSE-Margin.txt)",
+  "licence": "Fonts: Aileron, CC0 (fonts/LICENSE-Aileron.txt); Workspace Sans, SIL OFL 1.1 (fonts/OFL-WorkspaceSans.txt). Icons and the clock's figures: Margin's own",
   "modes": [
     "fullscreen",
     "windowed",
@@ -26,7 +26,7 @@
     "sidebarWidth": {
       "type": "number",
       "default": 269,
-      "min": 169,
+      "min": 160,
       "max": 500,
       "step": 1,
       "label": "Sidebar width"
@@ -38,7 +38,7 @@
       "left",
       "right"
     ],
-    "sidebarMin": 169,
+    "sidebarMin": 160,
     "sidebarMax": 500,
     "sidebarDefault": 269
   }

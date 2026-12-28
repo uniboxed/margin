@@ -7,10 +7,10 @@
 .nextstep .nx-key svg { grid-area: 1 / 1; width: 16px; height: 16px; pointer-events: none; }
 .nextstep .nx-key .lit { fill: var(--n-lit); }
 .nextstep .nx-key .ink { fill: url(#nextstep-ink); stroke: var(--n-ink3); stroke-width: 1; }
-.nextstep .nx-key .ink4 { fill: var(--n-ink2); }
-.nextstep .nx-key .line { fill: none; stroke: var(--n-ink2); stroke-width: 2; }
+.nextstep .nx-key .ink4 { fill: var(--n-ink4); }
+.nextstep .nx-key .line { fill: none; stroke: var(--n-ink4); stroke-width: 2; }
 .nextstep .nx-key .lit.line { stroke: var(--n-lit); }
-.nextstep .margin-sidebar .top .nx-key:is(:hover, :focus-visible) { background: var(--n-grain-hover); --n-ink1: #7a7a96; --n-ink2: #22223a; --n-ink3: #000000; --n-lit: #ffffff; }
-.nextstep .margin-sidebar .top .nx-key:active { background: var(--n-sel); box-shadow: var(--n-down); --n-ink1: #7a7a96; --n-ink2: #22223a; --n-ink3: #000000; --n-lit: #aaaaaa; }
+.nextstep .margin-sidebar .top .nx-key:is(:hover, :focus-visible) { background: var(--n-grain-hover); --n-ink1: #7a7a96; --n-ink2: #22223a; --n-ink3: #000000; --n-ink4: #22223a; --n-lit: #ffffff; }
+.nextstep .margin-sidebar .top .nx-key:active { background: var(--n-sel); box-shadow: var(--n-down); --n-ink1: #7a7a96; --n-ink2: #22223a; --n-ink3: #000000; --n-ink4: #22223a; --n-lit: #aaaaaa; }
 .nextstep .nx-key:not(.loading) .nx-stop, .nextstep .nx-key.loading .nx-again { display: none; }
 .arcadia.nextstep.creating .margin-sidebar .top .nav { display: none; }

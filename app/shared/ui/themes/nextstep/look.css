@@ -36,7 +36,8 @@
   --n-fold-hi: light-dark(#f0d9b0, #d9bb8a);
   --n-fold-lo: light-dark(#8a6636, #6b4d28);
   --n-dot: light-dark(#064881, #7db8f0);
-  --n-ground-fg: #ffffff;
+  /* Words straight on the workspace: white, black where a space's own colours are light. */
+  --n-ground-fg: oklch(from var(--frame) clamp(0, (0.68 - l) * 1000, 1) 0 0);
   --n-led: #00ff33;
   --n-led-bg: #121224;
   /* The branch sign ▹: black at the left, dark gray above, white below; the keys' arrows. */
@@ -46,6 +47,7 @@
   --n-ink1: light-dark(#7a7a96, #ffffff);
   --n-ink2: light-dark(#22223a, #a4a4bc);
   --n-ink3: light-dark(#000000, #ffffff);
+  --n-ink4: light-dark(#22223a, #dcdce8);
   --n-lit: light-dark(#ffffff, #000000);
   /* The bevels: raised (white, then #555 inside black) and sunken, which isn't its mirror (#555, then black; white). */
   --n-up: inset 1px 1px 0 var(--n-hi), inset -1px -1px 0 var(--n-edge), inset -2px -2px 0 var(--n-lo);
@@ -128,7 +130,7 @@
   font-variant-ligatures: none;
 }
 @supports not (color: oklch(from red 0.5 min(c, 0.1) h)) {
-  .arcadia.nextstep { --n-ground-light: #555577; --n-ground-dark: #23233a; --n-to-light: #555577; --n-to-dark: #23233a; }
+  .arcadia.nextstep { --n-ground-light: #555577; --n-ground-dark: #23233a; --n-to-light: #555577; --n-to-dark: #23233a; --n-ground-fg: #ffffff; }
 }
 @media (prefers-contrast: more) {
   .arcadia.nextstep { --n-second: var(--n-fg); --n-off: light-dark(#333333, #c4c4d2); --n-hint: var(--n-fg); --n-sel-2: #000000; }
@@ -144,7 +146,10 @@
 }
 .arcadia.nextstep { --card-radius: 0px; --frame-radius: 0px; --float-radius: 0px; }
 .arcadia.nextstep .card-edge { box-shadow: 0 0 0 1px #000000; }
-.arcadia.nextstep:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: none; }
+/* (The sidebar out over it: the page has the line itself, under the sidebar.) */
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .card-edge { box-shadow: none; }
+.arcadia.nextstep.framed:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .page { box-shadow: 0 0 0 1px #000000, 0 0 0 100vmax var(--ground); }
+.arcadia.nextstep[m-page-slides].library-wide:not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) .card-edge { box-shadow: 0 0 0 1px #000000; }
 .arcadia.nextstep:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .card-edge::after {
   content: ""; position: absolute; left: -1px; right: -1px; top: 100%; height: 10px; border: solid #000000; border-width: 0 1px 1px;
   background:

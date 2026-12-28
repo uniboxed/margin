@@ -35,7 +35,7 @@
 .nextstep .margin-sidebar .window-button:disabled { color: #555555; }
 
 /* ---- The main menu: a black title, then a raised cell for every command ---- */
-.nextstep .nx-head { position: relative; z-index: 3; flex: none; display: flex; align-items: flex-start; gap: 8px; }
+.nextstep .nx-head { position: relative; z-index: 3; flex: none; display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 8px; }
 .nextstep .nx-menu { flex: none; width: 114px; border: solid #000000; border-width: 0 1px 1px 0; background: var(--n-face); }
 .nextstep .nx-mt {
   display: flex; align-items: center; height: 21px; padding: 0 5px; border-bottom: 1px solid #000000; background: #000000; color: #ffffff; font-weight: 700; line-height: 20px;

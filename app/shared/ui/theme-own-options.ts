@@ -80,7 +80,7 @@ const workspace = (light: string, dark: string) => (css: string) => `${css}.arca
 const docked = '.arcadia.nextstep:not([data-sidebar="hidden"],[data-sidebar="peek"],[m-sidebar-fixed])';
 const noColumn = `${docked}{--k-side:0px;--card-far:1px}`;
 const inSidebar = `${noColumn}${docked} .margin-sidebar>.side{position:static;order:1;display:block;width:auto;flex:none;transform:none!important;translate:none!important}${docked} .margin-sidebar>.nx-viewer{order:2}
-${docked} .margin-sidebar>.side>.docked-only{display:none}${docked} .favorites{display:grid;grid-template-columns:repeat(auto-fill,64px);max-height:128px}
+${docked} .margin-sidebar>.side>.docked-only{display:none}${docked} .favorites{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));max-height:128px}
 ${docked}:is(.library-open,[m-library-swipe]) .margin-sidebar>.side{opacity:max(0,calc(1 - var(--lib-p)/.55))!important}${docked}.library-open:not([m-library-swipe]) .margin-sidebar>.side{visibility:hidden!important}`;
 
 const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
