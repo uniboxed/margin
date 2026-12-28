@@ -24,3 +24,8 @@
 .arcadia.nextstep m-pane-loader[m-with-icon] > m-pane-spinner { z-index: 1; width: 22px; height: 22px; align-self: end; justify-self: end; margin: 0 4px 4px 0; }
 .arcadia.nextstep m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 48px); opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .nextstep .opening-mark::after, .arcadia.nextstep > m-startup::after, .arcadia.nextstep m-pane-loader > m-pane-spinner { animation: none; } }
+/* What stands in the page's place. */
+@layer margin-page-cards {
+  :host { background: var(--ground); color: var(--n-ground-fg); font: 13px/20px var(--n-font); }
+  .ui-button { min-height: 24px; padding: 1px 14px 3px; border: 0; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/20px var(--n-font); opacity: 1; }
+}

@@ -157,3 +157,134 @@
   .arcadia.nextstep .library { --l-top: 62px; }
   .nextstep .nx-path { display: none; }
 }
+/* Easels, Link Routing and Boosts in it (Margin draws them): the search on top, the list in the last column, the keys at the foot. */
+@layer margin-library-panels {
+  :host { display: block; padding: 0; overflow: hidden; color: var(--n-fg); font: 13px/20px var(--n-font); }
+  .ui-bar { display: none; }
+  .ui-field, .ui-select { width: auto; }
+  input[type="search"] { position: absolute; left: 11px; right: 8px; top: 7px; padding-left: 26px; background: var(--p-glass) 5px 3px / 15px no-repeat, var(--n-field); }
+  form { position: absolute; z-index: 1; left: var(--l-x); right: 9px; top: var(--l-y); box-sizing: border-box; height: 58px; padding: 6px 8px; flex-wrap: wrap; gap: 3px; background: var(--n-face); box-shadow: inset 0 -1px 0 #000000; }
+  form .ui-field { flex: 1 1 100%; }
+  form select { flex: 1; }
+  form .ui-main { flex: none; min-height: 22px; padding: 0 12px 2px; }
+  form ~ .ui-list { top: calc(var(--l-y) + 58px); }
+  .ui-list { position: absolute; left: var(--l-x); right: 9px; top: var(--l-y); bottom: 53px; min-height: 0; overflow: hidden auto; scrollbar-width: none; background: none; }
+  output { position: absolute; left: 8px; right: 230px; bottom: 11px; color: var(--n-second); font-size: 12px; line-height: 15px; }
+  .ui-foot { position: absolute; right: 8px; bottom: 18px; left: 106px; justify-content: flex-end; gap: 3px; padding: 0; box-shadow: none; }
+  footer button { flex: none; }
+  footer small { max-width: 100%; font-size: 12px; line-height: 15px; text-align: right; }
+  .item { gap: 8px; min-height: 40px; padding: 3px 8px; border-radius: 0; font: 13px/17px var(--n-font); }
+  .item i { width: 32px; height: 32px; border-radius: 0; background: none; color: var(--n-fg); }
+  .item svg { width: 28px; height: 28px; }
+  .item small { margin: 0; font-size: 12px; line-height: 15px; }
+  .item:hover { background: none; box-shadow: var(--n-cell); }
+  .item:is(:focus-visible, :active) { outline: 0; background: var(--n-sel); color: #000000; --n-second: #444444; }
+  section.ui-row { min-height: 42px; padding: 3px 8px; border: 0; box-shadow: inset 0 -1px 0 var(--n-lo), 0 1px 0 var(--n-hi); }
+  strong { font-weight: 400; }
+  label { color: var(--n-second); opacity: 1; }
+  .ui-switch { position: relative; width: 15px; height: 15px; min-height: 0; margin: 0 5px; padding: 0; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); }
+  .ui-switch::before { content: ""; position: absolute; inset: -5px; }
+  .ui-switch::after { content: ""; position: absolute; inset: 0; width: auto; height: auto; margin: 0; border-radius: 0; background: var(--n-fg); box-shadow: none; mask: var(--p-check) center / 15px no-repeat; opacity: 0; }
+  .ui-switch.ui-on { background: var(--n-face); }
+  .ui-switch.ui-on::after { opacity: 1; }
+  .ui-switch:focus-visible { outline: 2px solid var(--n-fg); outline-offset: 1px; }
+  .ui-tool { min-width: 24px; height: 22px; padding: 0 7px 2px; font: 12px/18px var(--n-font); }
+  .empty { gap: 4px; padding: 0 16px 10%; }
+  .empty svg { width: 44px; height: 44px; margin: 0 0 6px; opacity: 1; }
+  .empty strong { font: 18px/24px var(--n-font); letter-spacing: 0; }
+  .empty small { color: var(--n-second); font-size: 12px; line-height: 16px; }
+}
+/* Downloads and Media in it and by themselves, an Easel, the Boost editor, what comes in at the viewer's foot. */
+@layer margin-activity {
+  .ui-list { background: var(--n-list); box-shadow: var(--n-well); margin: 0 8px; padding: 2px; }
+  .ui-row { min-height: 22px; }
+  .ui-row:is(:hover, .row:hover > *) { background: none; box-shadow: var(--n-cell); }
+  .ui-row:is(:focus-visible, :active) { outline: 0; background: var(--n-sel); color: #000000; --n-second: #444444; }
+  .ui-row strong { font-weight: 400; }
+  .ui-row b { border-radius: 0; background: none; color: var(--n-fg); font-weight: 400; }
+  .ui-heading { margin: 0; padding: 1px 8px 0; box-sizing: border-box; height: 22px; background: linear-gradient(var(--n-lo) 50%, var(--n-hi) 0) 8px 19px / calc(100% - 16px) 2px no-repeat; color: var(--n-second); font: 12px/18px var(--n-font); }
+  .ui-tool { min-height: 20px; height: 20px; padding: 0 6px; }
+  .bar { height: 8px; border-radius: 0; background: var(--n-grain); box-shadow: var(--n-well); }
+  .bar i { border-radius: 0; background: var(--n-fg); }
+  .grid { gap: 4px; }
+  .grid > button { border-radius: 0; background: #ffffff; padding: 4px; box-shadow: inset 0 0 0 1px #000000; }
+  .grid > button:is(:focus-visible, :active) { outline: 3px solid var(--n-sel); outline-offset: 0; }
+  .grid > button > i { border-radius: 0; background: #000000; }
+  .docked .ui-window { display: block; overflow: hidden; border: 0; background: none; box-shadow: none; }
+  .docked .ui-bar { display: block; position: static; height: auto; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--n-fg); }
+  .docked .ui-title { display: none; }
+  .docked .ui-field { position: absolute; left: 11px; right: 8px; top: 7px; width: auto; padding: 0 6px 1px 26px; background: var(--p-glass) 5px 3px / 15px no-repeat, var(--n-field); }
+  .docked .ui-bar .ui-button { position: absolute; z-index: 1; right: 8px; bottom: 18px; }
+  .docked .ui-list { position: absolute; left: var(--l-x); right: 9px; top: var(--l-y); bottom: 53px; min-height: 0; margin: 0; padding: 0; overflow: hidden auto; scrollbar-width: none; background: none; box-shadow: none; }
+  .docked nav { position: absolute; z-index: 1; left: var(--l-x); right: 9px; bottom: 53px; padding: 4px 6px; gap: 3px; border: 0; background: var(--n-face); box-shadow: inset 0 1px 0 #000000, inset 0 2px 0 var(--n-hi); }
+  .docked nav:not([hidden]) ~ .ui-list { bottom: 88px; }
+  .docked nav small { font-size: 12px; }
+  .docked .row > button:first-child { gap: 8px; min-height: 36px; padding: 2px 8px; font: 13px/17px var(--n-font); }
+  .docked section small { margin: 0; color: var(--n-second); font-size: 12px; line-height: 15px; }
+  .docked .ui-row b { width: 26px; height: 28px; }
+  .docked .ui-heading { margin: 0; }
+  .docked .grid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); padding: 6px; }
+  .docked .ui-foot { position: absolute; right: 8px; bottom: 18px; left: 106px; justify-content: flex-end; gap: 3px; padding: 0; box-shadow: none; }
+  .docked footer output { position: absolute; right: 0; bottom: 26px; padding: 0; color: var(--n-second); }
+  .empty { padding: 18px 16px; text-align: center; }
+  .empty strong { font: 18px/24px var(--n-font); white-space: normal; }
+  .empty small { color: var(--n-second); white-space: normal; }
+}
+@layer margin-downloads {
+  ul { gap: 1px; padding: 0 0 5px; }
+  .ui-card { border: 1px solid #000000; background: var(--n-face); box-shadow: var(--n-cell); }
+  .ui-card:hover { background: var(--n-face); }
+  .open { padding: 4px 7px 5px; column-gap: 7px; border-radius: 0; font: 13px/17px var(--n-font); }
+  .ui-title { color: var(--n-fg); font: 13px/17px var(--n-font); }
+  .ui-note { color: var(--n-second); font-size: 11px; line-height: 14px; }
+  .bar { height: 8px; margin-top: 4px; border-radius: 0; background: var(--n-grain); box-shadow: var(--n-well); }
+  .bar i { border-radius: 0; background: var(--n-fg); }
+  .tools { height: 38px; gap: 0; }
+  .ui-tool { width: 24px; height: 22px; border-radius: 0; }
+}
+@layer margin-easels {
+  .ui-window { border: 1px solid #000000; border-radius: 0; background: var(--n-face); box-shadow: none; }
+  .ui-bar { justify-content: flex-start; height: 35px; min-height: 35px; padding: 4px 8px; border-bottom: 1px solid #000000; background: var(--n-face); box-shadow: inset 1px 1px 0 var(--n-hi), inset 0 -1px 0 var(--n-lo); color: var(--n-fg); }
+  .ui-title { flex: 1; color: var(--n-fg); }
+  .ui-bar .ui-field { flex: 1; font-size: 13px; font-weight: 700; }
+  .ui-list { background: var(--ground); }
+  .ui-list.grid { background: var(--n-list); box-shadow: var(--n-well); margin: 8px; padding: 18px; }
+  .grid button { border: 1px solid #000000; background: #ffffff; box-shadow: 3px 3px 0 rgb(0 0 0 / 40%); color: #000000; --n-second: #444444; }
+  .grid button:is(:hover, :focus-visible) { background: #ffffff; color: #000000; outline: 3px solid var(--n-sel); outline-offset: 2px; }
+  .grid svg { color: #000000; }
+  .grid strong { font: 18px/22px var(--n-font); }
+  figure, article { border: 1px solid #000000; border-radius: 0; box-shadow: 3px 3px 0 rgb(0 0 0 / 40%); }
+  .ui-foot { box-shadow: none; }
+  nav { gap: 0; padding: 0; border: 1px solid #000000; border-radius: 0; background: var(--n-face); box-shadow: none; }
+  nav .ui-tool { height: 30px; min-height: 30px; border-radius: 0; }
+  .swatch { width: 24px; height: 24px; min-height: 24px; margin: 3px 1px; border: 4px solid var(--n-face); border-radius: 0; box-shadow: 0 0 0 1px #000000; }
+  .swatch[aria-pressed="true"] { border-color: var(--n-sel); outline: 0; }
+  .empty { color: #ffffff; }
+  .empty strong { color: #ffffff; font: 18px/24px var(--n-font); letter-spacing: 0; }
+  .empty svg { color: #ffffff; opacity: 1; }
+  .grid .empty, .grid ~ .empty { color: var(--n-second); }
+  .more > div { gap: 0; padding: 0; border: 1px solid #000000; border-radius: 0; box-shadow: none; }
+  .more summary { border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); }
+  .sharing { background: var(--n-face); }
+}
+@layer margin-boosts {
+  .ui-window { border: 1px solid #000000; border-radius: 0; background: var(--n-face); box-shadow: none; }
+  .ui-bar { justify-content: center; height: 22px; min-height: 22px; padding: 0 22px; background: #000000; }
+  .ui-bar button:not(.dismiss) { height: 20px; min-height: 20px; padding: 0 4px; background: none; box-shadow: none; color: #ffffff; }
+  .ui-bar button:not(.dismiss):is(:hover, :focus-visible) { background: #555555; color: #ffffff; }
+  .ui-title { color: #ffffff; }
+  .dismiss { width: 15px; height: 15px; }
+  .dismiss svg { padding: 0; background: none; border-radius: 0; }
+  .dismiss path { stroke: #000000; stroke-width: 4; }
+  article { border: 0; border-radius: 0; background: var(--n-list); box-shadow: var(--n-well); }
+  article i, article i::after { border-radius: 0; box-shadow: 0 0 0 1px #000000; }
+  .samples { gap: 0; padding: 2px; border-radius: 0; background: var(--n-list); box-shadow: var(--n-well); }
+  .samples button { border-radius: 0; background: none; box-shadow: none; color: var(--n-fg); }
+  .samples button:hover { background: none; box-shadow: var(--n-cell); }
+  .samples button.ui-on { background: var(--n-sel); box-shadow: none; color: #000000; }
+  .tones i { border-radius: 0; box-shadow: 0 0 0 1px #000000; }
+  .well { height: 30px; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/20px var(--n-font); }
+  .well.on { background: var(--n-sel); box-shadow: var(--n-down); color: #000000; }
+  .gallery button, section > article { border: 1px solid #000000; border-radius: 0; box-shadow: none; }
+  .ui-foot { background: var(--n-face); }
+}

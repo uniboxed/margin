@@ -37,3 +37,39 @@
   .nextstep .category-icon { display: none; }
   .nextstep .settings-category { line-height: 22px; }
 }
+/* The theme store, opened from here, and the bar of a theme being tried. */
+@layer margin-theme-store {
+  .ui-window { border: 0; background: var(--n-face); }
+  .ui-bar { display: grid; justify-content: stretch; gap: 8px; height: auto; min-height: 0; padding: 10px 14px 10px; border: 0; background: var(--n-face); box-shadow: inset 0 -1px 0 var(--n-lo), 0 1px 0 var(--n-hi); color: var(--n-fg); font: 13px/20px var(--n-font); }
+  h1, .ui-title { color: var(--n-fg); font: 18px/24px var(--n-font); letter-spacing: 0; }
+  h2, .ui-heading { font: 18px/24px var(--n-font); }
+  .pick, .seg, .seg button, .face, .big, .pic, .th, .th span, .back, .back .b, .b, .sw, .ink, .any, .cap, .link, .undo, .crumb, .groups button { border-radius: 0; }
+  .pick { height: 22px; background: none; }
+  .pick:hover { background: none; }
+  .pick > svg { display: none; }
+  .pick i { padding: 0 9px 0 0; margin: 0; }
+  .find input { height: 22px; padding-left: 26px; }
+  .find > svg { left: 7px; width: 14px; height: 14px; }
+  .groups { gap: 0; margin: 0; }
+  .groups button { height: 24px; padding: 1px 11px 3px; }
+  .groups button.ui-on, .seg button.ui-on { font-weight: 400; background: var(--n-sel); box-shadow: var(--n-down); color: #000000; }
+  .seg { gap: 0; padding: 0; background: none; }
+  .seg button { height: 24px; padding: 1px 11px 3px; }
+  .face, .big, .th span { box-shadow: 0 0 0 1px #000000; }
+  .cap b { font: 13px/20px var(--n-font); }
+  .cap .line { color: var(--n-second); font-size: 12px; line-height: 16px; }
+  .b { background: var(--n-face); color: var(--n-fg); }
+  .b.go { background: var(--n-face); color: var(--n-fg); }
+  .b.go:hover { background: var(--n-hot); color: #000000; }
+  .th[aria-pressed="true"] span { box-shadow: 0 0 0 1px #000000, 0 0 0 4px var(--n-sel); }
+  .sw { width: 28px; height: 26px; background: var(--n-face); box-shadow: var(--n-up); }
+  .sw[aria-pressed="true"] { background: var(--n-sel); box-shadow: var(--n-down); }
+  .any { background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); }
+  .crumb { background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); }
+  .ui-foot { padding-top: 14px; }
+}
+@layer margin-try-bar {
+  .ui-window { gap: 4px; padding: 5px 6px 5px 12px; border: 1px solid #000000; border-radius: 0; background: var(--n-face); box-shadow: none; color: var(--n-fg); }
+  .ui-title { color: var(--n-fg); }
+  .ui-button { height: 24px; }
+}

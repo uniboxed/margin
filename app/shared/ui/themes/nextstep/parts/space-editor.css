@@ -27,3 +27,35 @@
 .nextstep .nx-insp .actions .primary { padding-right: 31px; }
 .nextstep .nx-insp .actions .delete { margin-right: auto; }
 .nextstep .nx-insp .actions .confirming { background: var(--n-sel); color: #000000; }
+/* A space's own colour, and its background (Margin draws it). */
+@layer margin-picker {
+  :host { gap: 7px; padding: 0 0 9px; overflow: hidden; border: 1px solid #000000; background: var(--n-face); box-shadow: none; }
+  :host > :not(header) { margin-inline: 9px; }
+  .field, .swatches button, .thumb, .fits, .slider, [m-thumb], [m-dot], [m-pointer], .wheel, .appearance button, .pm button { border-radius: 0; }
+  .ui-list { background: radial-gradient(circle, var(--n-lo) 0.8px, transparent 1px) 0 0 / 9px 9px, var(--n-list); box-shadow: var(--n-well); }
+  .appearance { gap: 0; }
+  .appearance button { width: 34px; height: 28px; }
+  .pm { gap: 0; }
+  .pm button { width: 30px; height: 26px; }
+  .wheel { top: 4px; height: 26px; padding: 1px 10px 3px; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/20px var(--n-font); }
+  .presets { gap: 4px; }
+  .presets .nav { width: 20px; height: 26px; }
+  .swatches { gap: 2px; }
+  .swatches button { width: 100%; height: 26px; background: linear-gradient(var(--m-c), var(--m-c)) center / calc(100% - 8px) calc(100% - 8px) no-repeat, var(--n-face); box-shadow: var(--n-up); }
+  .swatches button[aria-checked="true"] { background-color: var(--n-sel); box-shadow: var(--n-down); outline: 0; }
+  .picture { padding: 0; }
+  .picture .add { height: 26px; }
+  .picture .thumb { box-shadow: var(--n-well); }
+  .fits { gap: 0; padding: 0; background: none; }
+  .fits button { height: 26px; }
+  .fits button[aria-checked="true"] { background: var(--n-sel); box-shadow: var(--n-down); color: #000000; }
+  .controls { padding: 4px 0 16px; }
+  .slider { height: 22px; background: var(--n-grain); box-shadow: var(--n-well); }
+  .slider svg, [m-shade] { display: none; }
+  [m-thumb] { width: 26px; height: 19px; margin: -9px 0 0 -13px; background: radial-gradient(circle at 70% 70%, #ffffff 1.6px, #555555 2px, transparent 3px) center / 6px 6px no-repeat, var(--n-face); box-shadow: var(--n-up); }
+  [m-face] { background-color: var(--n-face); box-shadow: 0 0 0 1px #000000, inset 2px 2px 0 var(--n-hi), inset -2px -2px 0 var(--n-lo); }
+  [m-pointer] { background: var(--n-fg); box-shadow: none; }
+  [m-dial-label], .note { color: var(--n-second); }
+  .ui-foot { padding-top: 10px; }
+  .foot button { min-width: 76px; }
+}
