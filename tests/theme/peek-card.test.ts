@@ -491,7 +491,9 @@ for (const [name, engine] of ENGINES) {
             assert.deepEqual([Math.round(card.top - area.top), Math.round(area.bottom - card.bottom)], [10, 10]);
             assert.ok(Math.abs(card.width / area.width - 0.81) < 0.01, `${card.width} of ${area.width}`);
           }
-          assert.deepEqual([r.x, r.y, r.width, r.height], [card.left, card.top + bar, card.width, card.height - bar]);
+          // (MS-DOS's has its frame round it: a column of its screen at each side, the last line under it.)
+          const [side, foot] = String(id) === 'dos' ? [9, 15] : [0, 0];
+          assert.deepEqual([r.x, r.y, r.width, r.height], [card.left + side, card.top + bar, card.width - 2 * side, card.height - bar - foot]);
           // (What the app may keep of its window's title bar above it: Margin's own there, the toolbar and the frame.)
           assert.equal(r.above, bar || (toolbar ? Math.min(24, card.top) : 0));
           assert.equal(r.radius, await ev(() => parseFloat(T.rtComputed('.preview-card', 'border-top-left-radius')!)), 'its corners said');
