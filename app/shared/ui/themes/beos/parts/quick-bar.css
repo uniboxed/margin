@@ -8,7 +8,7 @@
 .beos .quick-field { flex: 1 1 0; display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--b-ink); font: inherit; text-align: left; outline: none; }
 .beos .quick-copy { position: relative; flex: none; width: 27px; height: 26px; }
 .arcadia.beos .quick-copy svg.k-i { position: absolute; inset: 3px; width: 20px; height: 20px; }
-.arcadia.beos .quick-field:not(.copied) .quick-copy .k-copied, .arcadia.beos .quick-field.copied .quick-copy svg.k-i:not(.k-copied) { opacity: 0; }
+.arcadia.beos .quick-field:not(.copied) .quick-copy .k-off, .arcadia.beos .quick-field.copied .quick-copy svg.k-i:not(.k-off) { opacity: 0; }
 .beos .quick-field[m-hover] .quick-copy { background: var(--b-face); box-shadow: inset 1px 1px 0 var(--b-shine), inset -1px -1px 0 var(--b-l3); }
 .beos .quick-field:active .quick-copy { background: var(--b-l2); box-shadow: inset 1px 1px 0 var(--b-l4), inset -1px -1px 0 var(--b-hi); }
 .beos .b-where { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; height: 24px; padding: 0 8px; background: var(--b-doc); box-shadow: var(--b-well); color: var(--b-doc-ink); }
