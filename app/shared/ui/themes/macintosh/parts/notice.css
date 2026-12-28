@@ -10,5 +10,4 @@
 .macintosh .notice .notice-close:hover > .up { box-shadow: inset 0 0 0 2px var(--blk); }
 .macintosh .notice .notice-close:focus-visible { outline: 1px dotted currentColor; outline-offset: -1px; }
 .macintosh[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 12px); }
-.arcadia.macintosh.look-lid:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) :is(.notice, .toast-slot) { top: calc(var(--card-top) + var(--k-lid) + var(--m-bar-height, 0px) + 12px); }
 .macintosh[m-sidebar-fixed] .notice { top: 56px; }
