@@ -6,6 +6,8 @@
 .arcadia.nextstep .library { --l-top: 162px; --l-foot: 52px; --l-side: 164px; }
 .arcadia.nextstep:not(.library-open):not([m-library-swipe]) .library { visibility: hidden; }
 .arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
+/* (Wide: up to the Dock.) */
+.arcadia.nextstep:not([m-sidebar-fixed]) .library { --library-panel: calc(var(--library-width) + (100% - max(56px, var(--k-side)) - var(--library-width)) * var(--lib-wide)); }
 .arcadia.nextstep[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - max(56px, var(--k-side))); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
 .arcadia.nextstep.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
 .arcadia.nextstep[m-background].library-wide:not([m-sidebar-fixed]):not([m-page-slides]) .library { background: var(--m-bg); }
