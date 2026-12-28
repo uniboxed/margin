@@ -447,7 +447,7 @@ impl Library {
         let outcome = actions::perform(&state, action, payload, env, &*self.compare);
         if outcome.ok {
             let before = |c: &str, id: &str| self.item(c, id);
-            self.undo.borrow_mut().note(&state, (action, payload), &outcome, &before, at, &*self.compare);
+            self.undo.borrow_mut().keep(&state, (action, payload), &outcome, &before, at, &*self.compare);
         }
         drop(state);
         self.carry_out(outcome)

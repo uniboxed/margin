@@ -574,7 +574,11 @@ fn the_uis_requests_routed() {
     let r = ui(&s, "search", json!({ "windowId": 1, "query": "a", "split": true }));
     assert_eq!((r["payload"]["split"].clone(), r["payload"].get("background")), (json!(true), None));
     let r = ui(&s, "addFavorite", json!({ "windowId": 1, "tabId": n, "scope": "profile:evil", "favoritesScope": "x" }));
-    assert_eq!(r["payload"], json!({ "windowId": 1, "tabId": "a", "favoritesScope": "profile" }));
+    let marked = json!({ "windowId": 1, "tabId": "a", "favoritesScope": "profile", "undo": { "window": 1 } });
+    assert_eq!(r["payload"], marked);
+    // Clear's too: which favorites the sidebar shows, whose pages it leaves open.
+    let r = ui(&s, "clearToday", json!({ "windowId": 1, "favoritesScope": "x" }));
+    assert_eq!(r["payload"], json!({ "windowId": 1, "favoritesScope": "profile", "undo": { "window": 1 } }));
     *world.settings.borrow_mut() = Value::Null;
     assert_eq!(ui(&s, "addFavorite", json!({}))["payload"]["favoritesScope"], json!("global"));
     assert_eq!(
@@ -597,7 +601,7 @@ fn the_uis_requests_routed() {
     s.core().edit(Field::Layouts, |st| st.layouts.insert(1, split));
     assert_eq!(
         ui(&s, "closeTab", json!({ "windowId": 1 }))["payload"],
-        json!({ "windowId": 1, "tabId": "a", "split": true })
+        json!({ "windowId": 1, "tabId": "a", "split": true, "undo": { "window": 1 } })
     );
     s.core().edit(Field::Layouts, |st| st.layouts.remove(&1));
     assert_eq!(ui(&s, "peek.close", json!({ "windowId": 1 }))["value"], json!({ "ok": true, "result": true }));
