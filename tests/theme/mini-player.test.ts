@@ -19,6 +19,15 @@ const THEMES = [['arcadia', ARCADIA], ['my-theme', EXAMPLE]] as const;
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 const script = harnessScript();
 
+/** How high a look's player is, where it's of its own: at rest, and with the pointer on it. */
+const PLAYERS: Record<string, number[]> = {
+  metro: [64, 64],
+  aqua: [40, 40],
+  pixel: [36, 72],
+  aero: [84, 83],
+  fluent: [56, 96],
+};
+
 for (const [name, engine] of ENGINES) {
   for (const [id, dir] of themesInScope(THEMES)) {
     test(`${id}: the background mini player in ${name}`, { skip: absent(engine) }, async () => {
@@ -49,13 +58,9 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await ev(() => T.rtVisible('.mini-player')), true, 'on screen');
         if (arcadiaBuilt(id)) {
           // (A look's player can be of its own height, and one whose title is always there no taller under the pointer: at rest, open.)
-          const [strip, open] = ({
-            metro: [64, 64],
-            aqua: [40, 40],
-            pixel: [36, 72],
-            aero: [84, 83],
-          } as Record<string, number[]>)[id] ?? [33, 66];
-          assert.equal(await page.locator('.mini-title').isVisible(), strip >= open);
+          // (Its title: there at rest too, where it's as high then; Windows 11's always, its other buttons coming up over it.)
+          const [strip, open] = PLAYERS[id] ?? [33, 66];
+          assert.equal(await page.locator('.mini-title').isVisible(), strip >= open || id === 'fluent');
           const controls = () => page.locator('.mini-info, .mini-btn').evaluateAll(els => els.map(el => {
             const { x, y, width, height } = el.getBoundingClientRect();
             return [x, y, width, height];
