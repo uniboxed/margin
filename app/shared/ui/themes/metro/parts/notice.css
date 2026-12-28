@@ -1,9 +1,9 @@
 /* A notice: a block flush in the page's top corner, under the page's toolbar, in the application bar's color with the accent
-   down its start: its words, a close, its buttons in a row. */
-.metro .notice { position: fixed; top: calc(var(--card-top) + var(--m-bar-height, 0px)); right: var(--card-far); z-index: 3; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 8px; width: min(400px, 100vw - var(--card-far)); padding: 14px 12px 14px 24px; border-radius: 0; background: var(--chrome); box-shadow: inset 6px 0 0 var(--fill), var(--float-edge); color: var(--chrome-ink); font: 400 17px/1.353 var(--k-font); overflow-wrap: anywhere; pointer-events: auto; -webkit-font-smoothing: antialiased; }
+   down its start: its words, a close, its buttons in a row. Never wider than the page, so never on the window's buttons. */
+.metro .notice { position: fixed; top: calc(var(--card-top) + var(--m-bar-height, 0px)); right: var(--card-far); z-index: 3; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 8px; width: clamp(200px, 100vw - var(--card-left) - var(--card-far), 400px); padding: 14px 12px 14px 24px; border-radius: 0; background: var(--chrome); box-shadow: inset 6px 0 0 var(--fill), var(--float-edge); color: var(--chrome-ink); font: 400 17px/1.353 var(--k-font); overflow-wrap: anywhere; pointer-events: auto; -webkit-font-smoothing: antialiased; }
 .metro[data-side="right"] .notice { --from: -28px; right: auto; left: var(--card-far); }
 /* (A window as wide as the sidebar has no page: below the row its buttons are in.) */
-.metro[m-sidebar-fixed] .notice { top: 44px; }
+.metro[m-sidebar-fixed] .notice { top: 44px; width: min(400px, 100vw); }
 .metro .notice .text { align-self: center; text-wrap: pretty; }
 .metro .notice button { min-width: 104px; min-height: 38px; padding: 4px 16px; border: 2px solid currentColor; border-radius: 0; background: none; color: var(--chrome-ink); font-size: 16px; line-height: 1.25; text-transform: lowercase; }
 .metro .notice .notice-close { align-self: start; display: grid; place-items: center; min-width: 0; width: 30px; min-height: 30px; margin-top: -4px; padding: 0; border: 0; }
