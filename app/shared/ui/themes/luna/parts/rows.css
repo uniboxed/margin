@@ -78,7 +78,7 @@
 .luna .split-pane-btn + .split-pane-btn { box-shadow: inset 1px 0 0 light-dark(#9fb3e4, #55669c); }
 .luna .split-row.active .split-pane-btn + .split-pane-btn { box-shadow: inset 1px 0 0 rgb(255 255 255 / 45%); }
 .luna .split-pane-btn:hover { background: var(--k-hover); }
-.luna .split-row.active .split-pane-btn:hover { background: rgb(255 255 255 / 14%); }
+.luna .split-row.active .split-pane-btn:hover { background: rgb(0 15 70 / 24%); }
 .luna .split-pane-btn .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .luna .split-pane-btn > .apart, .arcadia.luna[m-option] .split-pane-btn > .close { display: none; }
 .arcadia.luna[m-option] .split-pane-btn > .apart { display: grid; }

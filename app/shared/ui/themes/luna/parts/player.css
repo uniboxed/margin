@@ -5,7 +5,7 @@
 .luna .mini-player svg { pointer-events: none; }
 .luna .margin-sidebar :is(.mini-info, .mini-btn, .mini-dismiss) { display: grid; place-items: center; width: 27px; height: 27px; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; }
 .luna .mini-art { width: 18px; height: 18px; border-radius: 2px; box-shadow: 0 0 0 1px rgb(255 255 255 / 65%); object-fit: cover; display: grid; place-items: center; }
-.luna .mini-art.letter { background: var(--letter, var(--space-color)); color: #fff; font-size: 11px; font-weight: 700; }
+.luna .mini-art.letter { background: var(--letter, var(--space-color)); color: oklch(from var(--letter, #636e72) clamp(0, (.65 - l) * 1000, 1) 0 0); font-size: 11px; font-weight: 700; }
 .luna .mini-text { position: absolute; inset: 0 36px auto 12px; height: 33px; display: flex; flex-direction: column; justify-content: center; text-align: left; }
 .luna :is(.mini-title, .mini-sub) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .luna .mini-title { color: #c9f7b8; font: 12px/16px var(--k-font); }

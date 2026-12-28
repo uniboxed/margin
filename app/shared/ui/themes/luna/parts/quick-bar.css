@@ -22,7 +22,7 @@
 .arcadia.luna.quick-bar-root .quick-go button[m-hover] { box-shadow: var(--x-btn-hot); }
 .arcadia.luna.quick-bar-root .quick-go button:active { background: var(--x-btn-down); box-shadow: none; }
 .luna .quick-open b { font-weight: 700; }
-.luna .quick-bar .quick-open kbd { flex: none; margin: 0; color: var(--x-dim); font: 11px var(--k-font); opacity: 1; }
+.luna .quick-bar .quick-open kbd { flex: none; margin: 0; color: light-dark(#5a5847, #dbe3fa); font: 11px var(--k-font); opacity: 1; }
 .luna .quick-more svg { width: 14px; height: 14px; }
 .arcadia.luna.quick-bar-root .quick-lights { flex: none; display: flex; gap: 2px; margin: 0; }
 .arcadia.luna.quick-bar-root button.quick-light { display: grid; place-items: center; box-sizing: border-box; width: 24px; height: 24px; border: 1px solid #fff; border-radius: 4px; background: var(--x-blue); box-shadow: none; color: #fff; }

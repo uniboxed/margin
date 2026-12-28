@@ -10,7 +10,7 @@
 .luna .margin-sidebar .address:hover .address-drop { background: linear-gradient(135deg, light-dark(#fdfeff, #8c9fd8), light-dark(#cfdefd, #5a70b0)); }
 .luna .margin-sidebar .address:focus-visible { outline: 1px dotted currentColor; outline-offset: -3px; }
 .luna .address-word { display: none; }
-.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .address-word { display: block; position: absolute; right: calc(100% + 7px); top: 0; color: var(--k-muted); font: 12px/calc(var(--k-address-h) - 1px) var(--k-font); pointer-events: none; }
+.arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .address-word { display: block; position: absolute; right: calc(100% + 7px); top: 0; color: var(--m-fg-2, var(--k-muted)); font: 12px/calc(var(--k-address-h) - 1px) var(--k-font); pointer-events: none; }
 /* Its tools, before the drop button. */
 .luna .margin-sidebar .address-tools { position: absolute; top: 1px; right: 20px; bottom: 1px; display: flex; align-items: center; background: var(--x-field); box-shadow: -8px 0 6px 0 var(--x-field); opacity: 0; visibility: hidden; }
 .luna .margin-sidebar .address-bar:is(:hover, :focus-within) .address-tools { opacity: 1; visibility: visible; }
