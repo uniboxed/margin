@@ -115,9 +115,14 @@ section{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none;
 section.drawing{cursor:crosshair}
 section:active:not(.drawing){cursor:grabbing}
 .world{position:absolute;left:50%;top:50%;transform-origin:0 0}
-.world>svg{position:absolute;overflow:visible;width:1px;height:1px;pointer-events:none}
+.ink{position:absolute;width:0;height:0}
+.ink>svg{position:absolute;overflow:visible;width:1px;height:1px;pointer-events:none}
+.ink>button{position:absolute;margin:-14px;width:28px;min-height:28px;padding:4px;background:var(--surface);box-shadow:var(--lift);opacity:0;pointer-events:none}
+.ink:is(:hover,.picked,:focus-within)>button{opacity:1;pointer-events:auto}
+.ink.picked{z-index:1}
+.ink.picked path.stroke{stroke-width:6}
 path.stroke{fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;pointer-events:stroke;cursor:move}
-.drawing path.stroke,.drawing article{pointer-events:none}
+.drawing path.stroke,.drawing article,.drawing .ink>button{pointer-events:none}
 article{position:absolute;display:flex;flex-direction:column;padding:6px;width:228px;min-height:120px;color:#24232d;border:var(--edge);border-radius:var(--r);box-shadow:var(--lift);cursor:move}
 article .row{height:28px;justify-content:space-between;font-size:12px;font-weight:650;padding-left:8px}
 article button{min-height:24px;padding:4px 8px}
