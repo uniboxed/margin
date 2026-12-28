@@ -38,13 +38,14 @@
 .arcadia.ubuntu[data-side="right"] :is(.tab, .pin)::before { left: auto; right: -10px; }
 .arcadia.ubuntu[data-side="right"] :is(.tab, .pin).active::before { right: -9px; }
 
-/* Its icon; none yet while it loads: a plain round turning into it. */
+/* Its icon; none yet while it loads: a ring in its place. */
 .ubuntu :is(.tab, .pin, .split-pane-btn) > .avatar { flex: none; box-sizing: border-box; width: var(--k-icon); height: var(--k-icon); border-radius: 3.500px; }
 .ubuntu :is(.tab, .pin, .split-pane-btn) > .avatar.app { width: calc(var(--k-icon) + 4px); height: calc(var(--k-icon) + 4px); margin: -2px; border-radius: 0; }
 .ubuntu .avatar.letter { display: grid; place-items: center; background: var(--letter, #5d5d5d); color: #ffffff; font-size: 11px; font-weight: 700; line-height: 1; }
 .ubuntu :is(.tab, .pin, .split-pane-btn).asleep > .avatar { opacity: .5; }
-.ubuntu :is(.tab, .pin).busy > .avatar.letter { border-radius: 9px; border: 2px solid color-mix(in srgb, var(--k-fg) 24%, transparent); border-top-color: var(--u-orange); background: none; color: transparent; }
-@media (prefers-reduced-motion: no-preference) { .ubuntu :is(.tab, .pin).busy > .avatar.letter { animation: ubuntu-turn 900ms linear infinite; } }
+.ubuntu :is(.tab, .pin).busy > .avatar.letter { position: relative; background: none; color: transparent; }
+.ubuntu :is(.tab, .pin).busy > .avatar.letter::after { content: ""; position: absolute; inset: 0; border-radius: 9px; border: 2px solid color-mix(in srgb, var(--k-fg) 24%, transparent); border-top-color: var(--u-orange); }
+@media (prefers-reduced-motion: no-preference) { .ubuntu :is(.tab, .pin).busy > .avatar.letter::after { animation: ubuntu-turn 900ms linear infinite; } }
 
 /* Close, in a small round; the speaker at the right end. */
 .ubuntu .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .icon { position: relative; flex: none; order: 3; display: none; place-items: center; width: 22px; height: 22px; margin-right: -3px; padding: 0; border-radius: 11px; background: var(--k-hover); color: var(--k-fg); }

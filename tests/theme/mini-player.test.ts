@@ -27,6 +27,7 @@ const PLAYERS: Record<string, number[]> = {
   pixel: [36, 72],
   aero: [84, 83],
   fluent: [56, 96, 1],
+  ubuntu: [60, 60],
 };
 
 for (const [name, engine] of ENGINES) {
