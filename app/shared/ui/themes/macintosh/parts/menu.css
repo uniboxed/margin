@@ -12,9 +12,10 @@ m-menu[m-stacked] .tab-menu.child { visibility: visible; }
 /* Words, not pictures: only a check mark, and a folder's or a space's own sign, stand before them. */
 .macintosh .tab-menu .menu-icon { display: none; }
 .macintosh .tab-menu .menu-item:is([data-icon="check"], [data-icon$=".check"]) > .menu-icon { position: absolute; left: 3px; top: 1px; display: block; }
-.macintosh .tab-menu .menu-icon:has(text) { position: relative; display: block; flex: none; width: 16px; height: 16px; margin-right: 3px; background: #fff; color: #000; filter: var(--bit); mix-blend-mode: difference; }
+.macintosh .tab-menu .menu-icon[data-glyph*=" "] { position: relative; display: block; flex: none; width: 16px; height: 16px; margin-right: 3px; }
+.macintosh .tab-menu .menu-icon:has(text) { background: #fff; color: #000; filter: var(--bit); mix-blend-mode: difference; }
 .macintosh .tab-menu .menu-icon:has(text)::after { content: ""; position: absolute; inset: 0; background: var(--dither); }
-.macintosh .tab-menu:has(.menu-icon text) .menu-item:not(:has(text)) > .menu-label { margin-left: 19px; }
+.macintosh .tab-menu:has([data-glyph*=" "]) .menu-item:not(:has([data-glyph*=" "])) > .menu-label { margin-left: 19px; }
 .arcadia.macintosh .tab-menu .menu-icon svg { display: block; width: 16px; height: 16px; opacity: 1; }
 /* A list in it: a triangle at its end, six wide. */
 .macintosh .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 6px; height: 11px; margin: 0 3px 0 24px; background: conic-gradient(from 45deg at 0 50%, currentColor 90deg, transparent 0); transform: scaleX(-1); }
