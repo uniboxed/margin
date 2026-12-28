@@ -128,7 +128,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           const before = (b: typeof visible[number], i: number) => i && Math.abs(visible[i - 1].y - b.y) <= 20 ? visible[i - 1].right : box.left;
           return {
             labels: visible.map((b) => b.label).filter((l) => l !== 'New Tab'), // (a look's bar has one at its end)
-            hits: visible.every((b) => document.elementFromPoint(b.x, b.y)?.closest('button')?.closest(own ? '.lid' : '.top, .toolbar') === bar),
+            hits: visible.every((b) => document.elementFromPoint(b.x, b.y)?.closest('button') === b.el), // (itself, in whichever row it is)
             fits: visible.every((b, i) => b.left >= before(b, i) && b.right <= box.right),
             side: document.querySelector('[m-sidebar-side]')?.getAttribute('m-sidebar-side'),
           };
