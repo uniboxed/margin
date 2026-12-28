@@ -98,7 +98,7 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
     { id: 'palette', name: 'Appearance', sample: ['#4a8de2'], choices: [scheme(null, 'Blue'), scheme('graphite', 'Graphite', blues((l, c) => [l, Math.min(c * 0.16, 0.022), 255]))] },
     { id: 'pattern', name: 'Pinstripes', choices: [own(null, 'On'), own('none', 'Off', (css) => decl(css, ['--stripes'], () => 'none'))] },
   ],
-  aero: [{ id: 'lights', name: 'Light across the glass', choices: [own(null, 'On'), own('off', 'Off', (css) => `${css}.arcadia.aero .margin-sidebar::before,.arcadia.aero .margin-sidebar .top::before{background:none!important}`)] }],
+  aero: [{ id: 'lights', name: 'Light across the glass', choices: [own(null, 'On'), own('off', 'Off', (css) => decl(css, ['--w-light'], () => 'none'))] }],
   luna: [{ id: 'palette', name: 'Color scheme', sample: ['#0053ee', '#c6d3f7'], choices: [scheme(null, 'Blue'), scheme('olive', 'Olive', blues((l, c) => [l, Math.min(c * 0.62, 0.105), 122])), scheme('silver', 'Silver', blues((l, c) => [l > 0.3 && l < 0.62 ? l + 0.04 : l, Math.min(c * 0.14, 0.018), 285]))] }],
   gray: [{ id: 'palette', name: 'Color scheme', sample: ['#c0c0c0', '#000080'], choices: [scheme(null, 'Standard'), scheme('rain', 'Rainy Day', desk([0.042, 250], [0.06, 250])), scheme('brick', 'Brick', desk([0.032, 100], [0.16, 27])), scheme('desert', 'Desert', desk([0.028, 82], [0.08, 195])), scheme('spruce', 'Spruce', desk([0.05, 152], [0.09, 150])), scheme('rose', 'Rose', desk([0.034, 2], [0.11, 5]))] }],
 };
