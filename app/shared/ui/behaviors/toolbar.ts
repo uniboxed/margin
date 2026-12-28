@@ -717,15 +717,15 @@ export function installToolbar(rt: Rt) {
         const left = Math.max(6, Math.min(from, width - popup.offsetWidth - 6));
         // Keep the anchor in place as extra commands or a long list of
         // extensions appear. In short windows the list scrolls instead.
-        if (compact) {
-          const below = Math.floor(height - rect.bottom * k - 18);
-          popup.style.maxHeight = below >= 180 ? below + 'px' : '';
-        }
-        const top = Math.max(6, Math.min(rect.bottom * k + (compact ? 12 : 5), height - popup.offsetHeight - 6));
+        const below = Math.floor(height - rect.bottom * k - 18), over = Math.floor(rect.top * k - 18);
+        // (A look may have its address at the window's bottom: the panel stands on it then, never over it.)
+        const up = below < 180 && over > below, room = up ? over : below, gap = compact ? 12 : 5;
+        if (compact) popup.style.maxHeight = room >= 180 ? room + 'px' : '';
+        const top = Math.max(6, Math.min(up ? rect.top * k - gap - popup.offsetHeight : rect.bottom * k + gap, height - popup.offsetHeight - 6));
         popup.style.left = Math.round(left) + 'px';
         popup.style.top = Math.round(top) + 'px';
         popup.style.setProperty('--tip', Math.round(center - left) + 'px');
-        popup.toggleAttribute('m-pointed', compact && top >= rect.bottom * k + 9 && popup.scrollHeight <= popup.clientHeight);
+        popup.toggleAttribute('m-pointed', compact && !up && top >= rect.bottom * k + 9 && popup.scrollHeight <= popup.clientHeight);
       }
       place();
       popup.querySelector<HTMLButtonElement>('button:enabled')?.focus({ preventScroll: true });
