@@ -13,8 +13,10 @@
 .ubuntu .dock-fits { flex: none; height: 100%; display: flex; flex-direction: column; align-items: center; }
 .ubuntu .dock-fit[m-crowded], .ubuntu .dock-fits[m-crowded] { --k-tile: 52px; --u-app: 40px; }
 .ubuntu .dock-fit[m-crowded] > .dock-fits[m-crowded] { --k-tile: 42px; --u-app: 32px; }
-/* (Longer still: it scrolls, its ends faded.) */
-.ubuntu .dock-fit[m-crowded]:has(> .dock-fits[m-crowded]) { mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 10px), transparent); }
+/* (Longer still: it scrolls, its ends faded; not by a mask, which would cut the names off beside it.) */
+.ubuntu .dock-fit[m-crowded]:has(> .dock-fits[m-crowded])::before, .ubuntu .dock-fit[m-crowded]:has(> .dock-fits[m-crowded])::after { content: ""; position: sticky; z-index: 1; flex: none; width: 100%; height: 10px; pointer-events: none; }
+.ubuntu .dock-fit[m-crowded]:has(> .dock-fits[m-crowded])::before { top: 0; margin-bottom: -10px; background: linear-gradient(var(--u-black), transparent); }
+.ubuntu .dock-fit[m-crowded]:has(> .dock-fits[m-crowded])::after { bottom: 0; margin-top: -10px; background: linear-gradient(transparent, var(--u-black)); }
 
 .arcadia.ubuntu .list { position: absolute; left: calc(var(--u-dock) + var(--u-gap)); right: 0; top: var(--card-top); bottom: var(--card-inset); display: flex; flex-direction: column; border-radius: var(--frame-radius) 0 0 var(--frame-radius); }
 .arcadia.ubuntu[data-side="right"] .list { left: 0; right: calc(var(--u-dock) + var(--u-gap)); border-radius: 0 var(--frame-radius) var(--frame-radius) 0; }

@@ -7,7 +7,7 @@
 .arcadia.ubuntu :is(m-page-toolbar, m-site-tools) button:focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
 .arcadia.ubuntu m-page-toolbar button svg { width: 16px; height: 16px; }
 .arcadia.ubuntu m-page-toolbar :is([data-tool=back], [data-tool=forward], [data-tool=reload]) { position: relative; width: 34px; }
-.arcadia.ubuntu m-page-toolbar .m-tool-url { height: 30px; padding: 0 10px; background: var(--k-hover); color: var(--u-strong); font-weight: 700; }
+.arcadia.ubuntu m-page-toolbar .m-tool-url { width: auto; height: 30px; padding: 0 10px; background: var(--k-hover); color: var(--u-strong); font-weight: 700; }
 .arcadia.ubuntu m-page-toolbar .m-tool-url:enabled:hover { background: color-mix(in srgb, var(--k-fg) 16%, transparent); }
 .ubuntu m-page-toolbar .m-tool-stop { position: absolute; }
 .ubuntu m-page-toolbar:not([m-loading]) .m-tool-stop, .ubuntu m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }
@@ -20,8 +20,14 @@
 .ubuntu m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
 .ubuntu[m-page-toolbar=compact] m-page-toolbar { padding: 0; }
 .ubuntu[m-page-toolbar=compact] m-page-toolbar button { height: 28px; }
-.ubuntu[m-page-toolbar=compact] m-page-toolbar :is(.m-tool-url, [data-tool=copy]) { height: 24px; }
-.ubuntu[m-page-toolbar=compact] m-page-toolbar [data-tool=copy] { width: 24px; margin-right: -4px; }
+/* (Its address: a path bar as in the header, in the middle, Copy URL in its left end.) */
+.arcadia.ubuntu[m-page-toolbar=compact] m-page-toolbar:not([m-developer]) > div:nth-child(2) { flex: 0 1 460px; box-sizing: border-box; height: 26px; margin-left: 0; padding: 0 26px 0 0; border-radius: 6px; background: var(--k-hover); }
+.arcadia.ubuntu[m-page-toolbar=compact] m-page-toolbar:not([m-developer]) > div:nth-child(2):not(:has([data-tool=copy])) { padding: 0; }
+.arcadia.ubuntu[m-page-toolbar=compact] m-page-toolbar:not([m-developer]) .m-tool-url { flex: 1; justify-content: center; height: 26px; background: none; }
+.arcadia.ubuntu[m-page-toolbar=compact] m-page-toolbar:not([m-developer]) .m-tool-url:enabled:hover { background: var(--k-hover); }
+.ubuntu[m-page-toolbar=compact] m-page-toolbar :is(.m-tool-url, [data-tool=copy]) { height: 26px; }
+.arcadia.ubuntu[m-page-toolbar=compact] m-page-toolbar [data-tool=copy] { width: 26px; margin-right: 0; }
+@container (max-width: 308px) { .arcadia.ubuntu[m-page-toolbar=compact] m-page-toolbar:not([m-developer]) > div:nth-child(2) { padding: 0; } }
 /* On a page of one's own machine: the terminal, aubergine by day and night. */
 .arcadia.ubuntu m-page-toolbar[m-developer] { --m-toolbar-background: #300a24; --m-toolbar-color: #f7f7f7; --k-fg: #f7f7f7; --u-strong: #ffffff; --k-hover: rgb(247 247 247 / 12%); --k-press: rgb(247 247 247 / 24%); gap: 0; padding: 0 5px 0 6px; border-bottom-color: #1c0615; }
 .ubuntu m-page-toolbar[m-developer] .m-tool-url { box-shadow: none; padding: 0 7px 0 12px; gap: 10px; background: none; font: 500 12px/18px ui-monospace, monospace; }

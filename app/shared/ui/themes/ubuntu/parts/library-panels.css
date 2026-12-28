@@ -2,12 +2,14 @@
 @layer margin-library-panels {
   :host { inset: 0; gap: 0; padding: 0; background: var(--k-page); color: var(--k-fg); font: 473 14px/20px var(--k-font); overflow: hidden; }
   .ui-bar { flex: none; padding: 0 12px; }
-  .ui-title { text-align: center; }
+  .ui-title { height: 34px; padding: 0 10px; border-radius: 6px; background: var(--k-hover); line-height: 34px; }
+  header ~ input.ui-field { flex: none; width: auto; margin: 12px 12px 0; }
+  form ~ input.ui-field { margin-top: 8px; }
   form { flex: none; gap: 8px; padding: 12px 12px 4px; }
   form select { height: 34px; }
   form .ui-button { flex: 1; font-size: 14px; }
   input.ui-field { width: 100%; }
-  .ui-list { padding: 6px 12px 12px; }
+  .ui-list { padding: 8px 12px 12px; }
   .ui-row { min-height: 46px; padding: 6px 12px; border: 0; border-radius: 6px; background: none; }
   .item { gap: 12px; }
   .item:hover { background: var(--k-hover); }

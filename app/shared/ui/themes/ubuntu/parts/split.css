@@ -14,9 +14,9 @@
 .arcadia.ubuntu m-divider[m-band]::after { top: 3px; }
 .arcadia.ubuntu m-divider > m-band-title { left: 14px; right: 14px; top: calc(50% + 5px); color: var(--u-strong); font: 700 14px/20px var(--k-font); text-align: center; opacity: 1; }
 /* Round all of them the same gray: the page's place is that much smaller, its room the window's own. */
-.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .page:has(> m-page[m-split]) { top: calc(var(--card-top) + var(--k-lid) + 10px); right: calc(var(--card-far) + 10px); bottom: calc(var(--card-inset) + 10px); left: calc(var(--card-left) + 10px); border-radius: 8px; box-shadow: 0 0 0 10px var(--u-side-shown, var(--u-side)); }
-.arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .page:has(> m-page[m-split]) { left: calc(var(--card-far) + 10px); right: calc(var(--card-left) + 10px); }
-.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .page:has(> m-page[m-split]) ~ .card-edge::after { content: ""; visibility: visible; position: absolute; inset: 0; border: 10px solid var(--u-side-shown, var(--u-side)); border-radius: inherit; }
-.arcadia.ubuntu[data-mode="fullscreen"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .page:has(> m-page[m-split]) ~ .card-edge { display: block; }
-.arcadia.ubuntu[m-background] .page:has(> m-page[m-split]) { box-shadow: none; }
-.arcadia.ubuntu[m-background] .page:has(> m-page[m-split]) ~ .card-edge::after { content: none; }
+.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .page[m-split] { top: calc(var(--card-top) + var(--k-lid) + 10px); right: calc(var(--card-far) + 10px); bottom: calc(var(--card-inset) + 10px); left: calc(var(--card-left) + 10px); border-radius: 8px; box-shadow: 0 0 0 10px var(--u-side-shown, var(--u-side)); }
+.arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .page[m-split] { left: calc(var(--card-far) + 10px); right: calc(var(--card-left) + 10px); }
+.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .page[m-split] ~ .card-edge::after { content: ""; visibility: visible; position: absolute; inset: 0; border: 10px solid var(--u-side-shown, var(--u-side)); border-radius: inherit; }
+.arcadia.ubuntu[data-mode="fullscreen"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .page[m-split] ~ .card-edge { display: block; }
+.arcadia.ubuntu[m-background] .page[m-split] { box-shadow: none; }
+.arcadia.ubuntu[m-background] .page[m-split] ~ .card-edge::after { content: none; }
