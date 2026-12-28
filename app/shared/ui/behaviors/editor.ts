@@ -29,6 +29,7 @@ export function installEditor(rt: Rt) {
     const space = spaceOf(spaceId);
     if (!space) return false;
     rt.behaviors.menus?.close();
+    rt.behaviors.peek?.bringOut('edit');
     focusName = true;
     rt.setUi({ editor: { spaceId, name: space.name ?? '', emoji: space.emoji ?? '', color: space.color ?? '', confirmDelete: false, fresh } });
     return true;

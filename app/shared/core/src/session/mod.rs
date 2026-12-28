@@ -29,6 +29,7 @@
 pub mod app_keys;
 pub mod app_settings;
 mod archive;
+mod came_back;
 pub mod card;
 pub mod choice;
 mod copy_set;
@@ -829,6 +830,8 @@ pub enum Input {
         /// (copy_set.rs). None: a link gone, or a shell that doesn't say it.
         browser: Option<String>,
     },
+    /// The pages' windows the last Margin left as it ended, taken back by the platform (came_back.rs).
+    CameBack(Vec<came_back::Page>),
     /// Margin quits (the engine's `quitAll` began): a copy's request made for it isn't waited for once its copy isn't
     /// reading it (`ask_held`).
     Quitting,
@@ -974,6 +977,9 @@ impl Input {
                 profile: s("profile").ok_or("no profile")?.to_string(),
                 browser: s("browser").map(str::to_string),
             }),
+            "cameBack" => Ok(Input::CameBack(
+                json::array(o.get("pages")).ok_or("no pages")?.iter().filter_map(came_back::Page::read).collect(),
+            )),
             "quitting" => Ok(Input::Quitting),
             "settingsChanged" => Ok(Input::SettingsChanged),
             "presence" => Ok(Input::Presence(pip::Presence {
@@ -1578,6 +1584,7 @@ impl Core {
                     }
                 }
             }
+            Input::CameBack(pages) => self.came_back(pages),
             Input::SettingsChanged => {
                 self.page_settings_changed();
                 self.archive_settings_changed();

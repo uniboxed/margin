@@ -1213,7 +1213,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         // Settings › Browser's buttons (settings-form.ts BROWSER_NEEDS; app/engines/chromium/mac/ChromiumSetup.swift):
         // a browser's host file written again, its Extensions page opened, or it quit (one open outside Margin).
         case 'browser.fix':
-          if (!appWindow || typeof arg?.browser !== 'string' || !/^[a-z]{2,12}$/.test(arg.browser) || !['register', 'extensions', 'quit'].includes(arg?.action)) return false;
+          if (!appWindow || typeof arg?.browser !== 'string' || !/^[a-z]{2,12}$/.test(arg.browser) || !['register', 'extensions', 'quit', 'access', 'desktop'].includes(arg?.action)) return false;
           void post('perform', { name, arg: { browser: arg.browser, action: arg.action } }).catch(() => {});
           return true;
                 // An installed app picked in the palette (app/platforms/macos/shell/ShellApps.swift): opened in the page area.

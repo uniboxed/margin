@@ -491,7 +491,27 @@ test('Settings › Browser: offered in Margin.app\'s window on the Mac only, its
   assert.deepEqual(browserFixOf('browserFix:chrome:extensions'), { browser: 'chrome', action: 'extensions' });
   for (const bad of ['browserFix:chrome:rm', 'browserFix::quit', 'browserFix:Chrome:quit', 'wakeAll']) assert.equal(browserFixOf(bad), null, bad);
   // A table: each need says whether it applies, from what the browser said.
-  assert.deepEqual(BROWSER_NEEDS.map((n) => n.id), ['installed', 'hostFile', 'extension', 'outside', 'linked']);
+  assert.deepEqual(BROWSER_NEEDS.map((n) => n.id), ['installed', 'hostFile', 'extension', 'sites', 'outside', 'linked']);
+});
+
+test('Settings › Browser is where Margin is set up: its own permission first, with the way to it while it is missing', () => {
+  const mac = { ...SAFARI, browserChoice: true };
+  const rows = (access: unknown, browsers: object[] = SETUP.browsers) => fieldsIn(settingsFields({ browserSetup: { ...SETUP, browsers, access } }, mac), 'browser');
+  assert.deepEqual(rows('on').slice(0, 2).map((f) => [f.id, f.label]), [['browserNeed:margin:access', '✓ Margin may show your apps and pages in its window.'], ['webBrowser', 'Open web pages in']]);
+  // (Where macOS keeps it differs by its version.)
+  for (const [access, where] of [['accessibility', /then Accessibility, and turn on Margin/], ['protection', /then System & App Protection Override/]] as const) {
+    const [need, fix] = rows(access);
+    assert.match(need.label, /^✗ Margin can’t show your apps and pages yet/);
+    assert.match(need.label, where);
+    assert.deepEqual([need.error, fix.id, fix.label], [true, 'browserFix:margin:access', 'Open System Settings']);
+    assert.deepEqual(browserFixOf(fix.id), { browser: 'margin', action: 'access' });
+  }
+  assert.equal(rows('granted')[0].id, 'webBrowser', 'no word it knows: nothing said');
+  // Safari's: whether Margin in it may run on every website, once it has said.
+  const safari = (sites: unknown) => byId(rows('on', [{ ...SETUP.browsers[0], sites }]))['browserNeed:safari:sites'];
+  assert.equal(safari(undefined), undefined);
+  assert.match(safari(true).label, /^✓ Margin works on every website in Safari/);
+  assert.match(safari(false).label, /^✗ Margin isn’t allowed on every website in Safari yet/);
 });
 
 test('Settings › Browser: only an installed browser is chosen; what Margin.app says is checked, never trusted as it came', () => {

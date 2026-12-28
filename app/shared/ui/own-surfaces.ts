@@ -106,7 +106,6 @@ export const OWN_SURFACES = Object.freeze({
   }),
   pip: surface('Picture in picture', 'window', 'm-pip'),
   quit: surface('The question at ⌘Q', 'window', 'main'),
-  setup: surface('The set-up window (Margin opened with Option held)', 'window', 'main'),
   chat: surface('Ask, beside the page', 'window', 'main'),
 } as const satisfies Record<string, OwnSurface>);
 export type OwnName = keyof typeof OWN_SURFACES;

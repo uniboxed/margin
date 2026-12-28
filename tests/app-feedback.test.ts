@@ -134,7 +134,7 @@ const kinds = (kind: string) => pushed.filter((p) => p.msg.type === 'notice' && 
 // ---- the words ------------------------------------------------------------------
 
 test('notices: Margin\'s words, each kind\'s buttons; a switch that didn\'t happen gets the notice for why', () => {
-  assert.deepEqual(Object.keys(words.NOTICES).sort(), ['browser-outside', 'browser-profile', 'browser-start', 'default-browser', 'link-routed', 'new-tab-setting', 'no-answer', 'not-responding', 'not-shown', 'safari-profile', 'safari-restart', 'tab-gone', 'theme-failed', 'updated-while-open']);
+  assert.deepEqual(Object.keys(words.NOTICES).sort(), ['browser-outside', 'browser-profile', 'browser-start', 'default-browser', 'desktop-full', 'desktop-permission', 'desktop-shared', 'link-routed', 'new-tab-setting', 'no-answer', 'not-responding', 'not-shown', 'safari-profile', 'safari-restart', 'tab-gone', 'theme-failed', 'updated-while-open']);
   // Links from other apps (margin-core session/links.rs): a rule's link said with its space and rule, Open Here Instead;
   // the one question about the default browser, answered once whatever the answer.
   assert.equal(words.fillNotice(words.NOTICES['link-routed'].text, { space: 'Work', rule: 'github.com' }), 'Opened in Work: a link rule sends github.com there.');
@@ -153,6 +153,9 @@ test('notices: Margin\'s words, each kind\'s buttons; a switch that didn\'t happ
   assert.match(words.fillNotice(words.NOTICES['browser-start'].text, { browser: 'Chrome', space: 'Work' }), /Chrome/);
   assert.match(words.fillNotice(words.NOTICES['browser-start'].text, {}), /your browser/, 'no name: said plainly');
   assert.equal(words.fillNotice('{browser}', { browser: 'Edge\u0007' }), 'Edge');
+  // Why Margin has no Desktop of its own (OwnDesktop.swift): what helps, and the page of System Settings it's on.
+  assert.deepEqual(['permission', 'shared', 'full'].map((why) => words.NOTICES[`desktop-${why}`].actions.map((a) => a.id)), [['access', 'later'], ['desktop', 'later'], ['ok']]);
+  assert.match(words.NOTICES['desktop-shared'].text, /“Displays have separate Spaces”/);
   assert.match(words.NOTICES['not-responding'].text, /isn’t responding on this page/);
   assert.deepEqual(words.NOTICES['not-responding'].actions.map((a) => a.id), ['reload', 'later']);
   assert.match(words.NOTICES['updated-while-open'].text, /Quit and reopen Safari/);

@@ -62,9 +62,10 @@ export function installRename(rt: Rt) {
 
   function start(kind: RenameKind, id: string | number) {
     if (editing) commit();
-    const el = elementFor(kind, id);
     const info = infoOf(kind, id);
     if (info == null) return false;
+    rt.behaviors.peek?.bringOut('edit');
+    const el = elementFor(kind, id);
     if (!el) { wanted = { kind, id, until: Date.now() + 3000 }; return true; }
     wanted = null;
     rt.behaviors.menus?.close();
@@ -187,6 +188,7 @@ export function installRename(rt: Rt) {
     startWhenThere(kind: RenameKind, id: string | number) {
       if (infoOf(kind, id) != null && elementFor(kind, id)) return start(kind, id);
       wanted = { kind, id, until: Date.now() + 3000 };
+      rt.behaviors.peek?.bringOut('edit');
       return true;
     },
     /** Whether a node is in the name being edited (its clicks aren't the row's). */
@@ -200,7 +202,7 @@ export function installRename(rt: Rt) {
         else if (infoOf(wanted.kind, wanted.id) != null && elementFor(wanted.kind, wanted.id)) start(wanted.kind, wanted.id);
       }
     },
-    busy: () => editing != null || wanted != null,
+    busy: () => editing != null || wanted != null && Date.now() <= wanted.until,
     destroy() { if (leaving != null) commit(); else if (editing) cancel(); },
   };
 }

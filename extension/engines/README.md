@@ -20,7 +20,7 @@ Each engine's folder has:
 
 | Engine | Its own modules | Build |
 |---|---|---|
-| `webkit/safari/` | `onboarding.ts` (the set-up window's messages to Margin.app), `newtab-hint.ts` (the note when ⌘T no longer reaches Margin). Its manifest: the background as a page, native messaging, its commands | `dist/webkit/` |
+| `webkit/safari/` | `onboarding.ts` (what it may do in Safari, told to Margin.app for Settings › Browser), `newtab-hint.ts` (the note when ⌘T no longer reaches Margin). Its manifest: the background as a page, native messaging, its commands | `dist/webkit/` |
 | `chromium/` | `new-tabs.ts`, `new-tabs-page.ts` (a content script of its own: a page's new tab opened as a popup, `content/new-tabs.ts`, as Chromium would put it in an ordinary window; and the page's own `window.open`, reached in the page's world in Margin's windows alone). Its "Margin full screen", `fullscreen.ts`, went with the hosted design: decisions/2026-12-18-chromium-old-fullscreen-removed.md. Its manifest: the service worker, `search` (`chrome.search.query`), `nativeMessaging`, and the fixed `key` that gives Margin its extension ID. Edge tells itself apart by its user agent, Brave by `navigator.brave` (`capabilities.ts`) | `dist/chromium/` (Chrome, Edge, Brave and every other Chromium browser) |
 | `gecko/` | `new-tabs.ts`, `new-tabs-page.ts` (the same of Firefox's: its own ways for `content/new-tabs.ts`), `closed-windows.ts` (Margin's windows out of its recently closed ones). Its manifest: the background as an event page, native messaging, `sessions` (for those), the add-on's id, what data it says it handles, and a policy without `upgrade-insecure-requests` (the link is `ws://127.0.0.1`) | `dist/gecko/` |
 

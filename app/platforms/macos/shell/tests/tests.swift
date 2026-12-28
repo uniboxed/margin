@@ -479,6 +479,10 @@ final class FakeRegistrar: HotKeyRegistrar {
               && !prompt.collectionBehavior.contains(.fullScreenPrimary) && prompt.styleMask.contains(.nonactivatingPanel) && prompt.canBecomeKey && !prompt.canBecomeMain)
         let files = NSOpenPanel()
         files.overMargin()
+        let about = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 200, height: 100), styleMask: [.titled], backing: .buffered, defer: true)
+        about.isReleasedWhenClosed = false
+        about.overMargin()
+        check("the About window: above Margin's own too", about.level == files.level && about.collectionBehavior == files.collectionBehavior)
         check("file panel: above Margin's own window in front of a hosted one, on the Space shown (behind it, it opened unseen)",
               files.level.rawValue > FrontMechanism.raised.rawValue && files.collectionBehavior.isSuperset(of: [.fullScreenAuxiliary, .moveToActiveSpace]), "\(files.level.rawValue)")
         // (Margin's full-screen window: the display, top left 0,33.)

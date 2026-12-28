@@ -1,7 +1,7 @@
-// What the windows Margin draws outside its page are drawn in (the quit question, picture in picture, Ask, the set-up
-// window): the theme's own word on them, as its page read it from its sheet (`ownLook`: app/shared/ui/own-tokens.ts, colours
-// and sizes only, each already readable on what it's on; themes/README.md "What Margin draws itself"). Nil: the theme says
-// nothing, and each has Margin's own look. The last one said is kept for the set-up window, which opens with no page.
+// What the windows Margin draws outside its page are drawn in (the quit question, picture in picture, Ask): the
+// theme's own word on them, as its page read it from its sheet (`ownLook`: app/shared/ui/own-tokens.ts, colours and sizes
+// only, each already readable on what it's on; themes/README.md "What Margin draws itself"). Nil: the theme says nothing,
+// and each has Margin's own look.
 import AppKit
 import SwiftUI
 
@@ -25,13 +25,12 @@ struct OwnLook {
     let r, buttonR, edge, buttonEdge: CGFloat
     let families: [String]
     let light, night: Shade
-    let json: String
 
     init?(_ said: Any?) {
         guard let said = said as? JSONObject, let theme = said["theme"] as? String, theme.count <= 64,
-              let light = Shade(said["light"]), let night = Shade(said["dark"]), let json = jsonString(said), json.utf8.count < 8000 else { return nil }
+              let light = Shade(said["light"]), let night = Shade(said["dark"]) else { return nil }
         func size(_ name: String, _ most: CGFloat) -> CGFloat { ((said[name] as? NSNumber)?.doubleValue).map { min(most, max(0, CGFloat($0))) } ?? 0 }
-        (self.theme, self.light, self.night, self.json) = (theme, light, night, json)
+        (self.theme, self.light, self.night) = (theme, light, night)
         dark = ["light": false, "dark": true][said["mode"] as? String ?? ""]
         (r, buttonR, edge, buttonEdge) = (size("r", 40), size("buttonR", 40), size("edge", 4), size("buttonEdge", 4))
         families = Array((said["font"] as? [Any] ?? []).compactMap { $0 as? String }.filter { $0.count < 80 }.prefix(8))
@@ -68,16 +67,6 @@ struct OwnLook {
         }
         return .systemFont(ofSize: size, weight: weight)
     }
-
-    // ---- the last one said ----
-
-    private static let keptKey = "ownLook"
-    /// The last look said (nil: none, or a theme that says nothing).
-    static var kept: OwnLook? {
-        guard let text = UserDefaults.standard.string(forKey: keptKey), let said = try? JSONSerialization.jsonObject(with: Data(text.utf8)) else { return nil }
-        return OwnLook(said)
-    }
-    static func keep(_ look: OwnLook?) { UserDefaults.standard.set(look?.json, forKey: keptKey) }
 
     // ---- drawn ----
 
@@ -143,7 +132,7 @@ enum OwnFonts {
     }
 }
 
-// The same for a SwiftUI window (Ask, the set-up window): its ground, words, accent, buttons and type; with no look, the
+// The same for a SwiftUI window (Ask): its ground, words, accent, buttons and type; with no look, the
 // system's, as they were. `ownLook` in the environment is what its parts ask.
 extension EnvironmentValues {
     @Entry var ownLook: OwnLook? = nil

@@ -65,7 +65,7 @@ anything fails, Margin opens on the Desktop shown.
 - **Made** as the first window opens (`enter`), or, with the permission given only after that, as Margin's Dock icon is clicked
   (`entersAfterAll`), right after the Desktop the person is on. Its uuid is kept (`MarginOwnDesktop`), so that one a crash left
   is used again.
-- **Not made** (`whyNot`, said in the log): two displays that share their Desktops, 16 Desktops already, another person's
+- **Not made** (`whyNot`, said in the log, and once in Margin's window for the ones the person can change, `Reason`): two displays that share their Desktops, 16 Desktops already, another person's
   screen, Mission Control not among the apps Margin may use (a per-app choice from macOS 27.3), or two starts in a row
   without one (not tried again for a day). While the screen is locked it waits.
 - **Later** (`missed`): with macOS's Dock hung as Margin opens, its window is on the Desktop shown first and goes to its own once the
@@ -93,8 +93,9 @@ anything fails, Margin opens on the Desktop shown.
 
 If Margin ends without its quit, a second process of the same program gives the Dock back (`DockKeeper`, no window: it's
 given `--gives-the-dock-back` and Margin's pid). The next start goes by the record Margin keeps of what it holds (`hosted.json`,
-`HostEngine.recover`): it quits the apps Margin had started, and gives the person's own their frame and Desktop back. Margin's
-Desktop stays until then.
+`HostEngine.recover`): the apps Margin had started are its own again, out of sight until they're picked, its pages stay in the
+windows they're in, and its window opens by itself (`decisions/2026-12-28-taken-back-after-a-crash.md`). The person's own get
+their frame and Desktop back. Margin's Desktop stays until then.
 
 ## Opening an app
 

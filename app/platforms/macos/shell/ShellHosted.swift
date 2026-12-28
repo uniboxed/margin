@@ -333,12 +333,12 @@ extension Shell {
     // Links another app opened, Margin the default browser (docs/LINK-ROUTING.md): each opened by the session (margin-core
     // session/links.rs: a link rule's space, else the one in front). In Margin, the core shows the card or a new item there;
     // elsewhere it may open a small window where the person is, and Margin's own is shown (`show`) only when it didn't.
-    // `small`: not while Margin's set-up window is open. Addresses never logged.
-    func opens(_ links: [String], small: Bool = true, show: @escaping @MainActor () -> Void) {
+    // Addresses never logged.
+    func opens(_ links: [String], show: @escaping @MainActor () -> Void) {
         guard !links.isEmpty, marginWindows?.quitting != true else { return }
         let facts = linkFacts()
         Diagnostics.note("\(links.count) link(s) from another app (the person \(facts.front == "margin" ? "in Margin" : facts.front.isEmpty ? "where Margin's window has to come" : "elsewhere")): opened by Margin")
-        guard small, facts.front == "elsewhere", linksDecided else {
+        guard facts.front == "elsewhere", linksDecided else {
             show()
             // (Margin's window shown for it: never a small one then; in Margin, the card.)
             return openLinks(links, facts: facts.front == "margin" ? facts : LinkFacts())
@@ -467,6 +467,7 @@ extension Shell {
     // Opened by hand, or again: Margin's menu bar, and its window in front (a new one if none is open).
     func showMarginWindow() {
         let windows = makeMarginWindows()
+        windows.setMenuKeys(menuKeys)
         windows.installMenu()
         windows.reopen()
     }

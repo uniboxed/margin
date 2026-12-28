@@ -92,10 +92,10 @@ async function startWorkDue() {
 }
 started.then(async () => {
   if (!isOwner() || !(await startWorkDue())) return;
-  void engine.onboarding?.reportAccess(); // to Margin's Mac app, if it's open (its set-up window)
+  void engine.onboarding?.reportAccess(); // to Margin's Mac app, if it's open (Settings › Browser shows it)
 }).catch((err) => { if (!(err instanceof StaleError)) console.error('[margin]', err); });
 
-// Margin allowed on more or fewer sites: the Mac app's set-up window shows it.
+// Margin allowed on more or fewer sites: the Mac app's Settings › Browser shows it.
 api.permissions?.onAdded?.addListener(owned(() => void engine.onboarding?.reportAccess()));
 api.permissions?.onRemoved?.addListener(owned(() => void engine.onboarding?.reportAccess()));
 

@@ -1,5 +1,5 @@
 // A theme's word on what Margin draws (its `--own-*`, themes/README.md "What Margin draws itself") as plain values, light
-// and dark: for the windows outside its page (the quit question, picture in picture, the set-up window, Ask), which can't
+// and dark: for the windows outside its page (the quit question, picture in picture, Ask), which can't
 // read its sheet, and for an imported theme's panels, which get these and nothing else of it. Read once for each look, not
 // with each draw. Whatever a theme says, words can be read: a colour too near what it's on is moved to where it isn't.
 import { contrast, hexToRgb, over, type Rgb } from './color.ts';

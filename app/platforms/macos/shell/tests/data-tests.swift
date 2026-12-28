@@ -10,6 +10,14 @@ func tempFolder(_ name: String) -> URL {
   return url
 }
 
+// A test's own settings, empty: one name for each test, whichever run it is. (With a name made up for each, every run left an
+// empty file in ~/Library/Preferences for good: nothing takes one away. Two runs at once are told apart by their number.)
+func testSuite(_ name: String) -> String {
+  let suite = "margin-tests-\(name)-\(ProcessInfo.processInfo.processIdentifier % 8)"
+  UserDefaults.standard.removePersistentDomain(forName: suite)
+  return suite
+}
+
 func space(_ name: String, _ order: Int = 0) -> JSONObject { ["name": name, "emoji": "", "color": "#000", "order": order] }
 
 extension DataSets {

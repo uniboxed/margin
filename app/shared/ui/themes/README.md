@@ -1449,7 +1449,6 @@ The one table is `ui/own-surfaces.ts`, and `tests/own-surfaces.test.ts` holds th
 | `try-bar` | the bar while a theme is tried | block |
 | `pip` | picture in picture | tokens |
 | `quit` | the question at ⌘Q | tokens |
-| `setup` | the set-up window (Margin opened with Option held) | tokens |
 | `chat` | Ask, beside the page | tokens |
 
 What's in your page beside your own elements needs no block: write it in your sheet as anything else. A drop's place
@@ -1520,7 +1519,7 @@ and your own boxes round them. A piece you leave out still shows, after the rest
 | `library-panels` | `title`, `form`, `search`, `list`, `status`, `foot` |
 | `theme-store` | `title`, `back`, `space`, `find`, `modes`, `done`, `groups`, `sort`, `body` |
 
-**The windows outside the page** (`pip`, `quit`, `setup`, `chat`) can't read a sheet. The page reads your tokens once a look
+**The windows outside the page** (`pip`, `quit`, `chat`) can't read a sheet. The page reads your tokens once a look
 (`ui/own-tokens.ts`), light and dark, as plain colors and points, and the app draws with those (`OwnLook.swift`; on Windows
 `quit-prompt.html`). A color too near what it's on is moved until words stand 4.5:1.
 

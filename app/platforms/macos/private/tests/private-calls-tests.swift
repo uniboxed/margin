@@ -266,7 +266,7 @@ func privateCallsTests() {
     }
 
     // ---- the macOS build, in a test's own defaults ----
-    let suite = "margin-private-calls-tests-\(UUID().uuidString)"
+    let suite = testSuite("private-calls")
     if let defaults = UserDefaults(suiteName: suite) {
         defer { defaults.removePersistentDomain(forName: suite) }
         check("private calls: the first build checked", PrivateCalls.noteBuild("26B123", defaults: defaults) == "private calls: first check on macOS build 26B123" && defaults.string(forKey: PrivateCalls.buildKey) == "26B123")

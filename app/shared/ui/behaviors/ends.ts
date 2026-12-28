@@ -28,6 +28,7 @@ export function installEnds(rt: Rt) {
 
   function openLibrary() {
     rt.behaviors.menus?.close();
+    rt.behaviors.peek?.bringOut('page');
     rt.setUi({ library: { ...lib(), open: true, peek: false, query: '' }, newSpace: null });
     return true;
   }
@@ -45,6 +46,7 @@ export function installEnds(rt: Rt) {
   function openNewSpace() {
     rt.behaviors.menus?.close();
     const color = SPACE_COLORS[Math.floor(Math.random() * SPACE_COLORS.length)];
+    rt.behaviors.peek?.bringOut('page');
     focusName = true;
     rt.setUi({ newSpace: { name: '', emoji: '', color, profile: null }, library: { ...lib(), open: false, query: '' } });
     return true;

@@ -1,10 +1,10 @@
-// Margin's Mac app has a set-up window (app/platforms/macos/startup/ViewController.swift) that
-// walks through what Safari needs: Margin on, allowed on every website, new
-// tabs and windows opening Margin's page, ⌘T reaching Margin (Safari's File ›
-// New Tab moved to another shortcut). The app sees the first itself; the
-// rest only the extension can see, so it tells the app (native messaging:
-// the app's extension handler passes it on to the app, while the app is open,
-// as a distributed notification other apps on the Mac could listen to too).
+// What only the extension can see of Margin's place in Safari, told to Margin's
+// Mac app (native messaging: the app's extension handler passes it on to the app,
+// while the app is open, as a distributed notification other apps on the Mac could
+// listen to too): whether it's allowed on every website, which Settings › Browser
+// shows (app/platforms/macos/shell/ShellBrowsers.swift `hearsSafariSetup`); and new
+// tabs and windows opening Margin's page, ⌘T reaching Margin, which the set-up window
+// asked for until 2026-12-28 and nobody reads now.
 // What's sent: whether Margin may run on every website, and the names of a
 // few events with their time. No addresses, no page content. Safari only
 // (capabilities.nativeApp); without the app (a temporary extension) the messages

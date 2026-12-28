@@ -74,8 +74,6 @@ Things to revisit. Remove an item once it's done.
   Nightly and Origin aren't hosted; the list there of what wasn't tried.
 - **The space's colour panel after its picture chooser is cancelled**: Escape goes to the page, so only Done closes it (2026-12-28).
 - **DuckDuckGo** (decisions/2026-12-27-duckduckgo-not-yet.md): look again if it lets people load extensions, or lists Margin's.
-- **The Swift unit runs leave empty settings files** in `~/Library/Preferences` (`margin-private-calls-tests-*`, `margin-safari-bare-tests-*`, `margin-tests-*`;
-  2,865 on 2026-12-28): each test's own suite should be taken away with its file at its end.
 - **The pane with the keys throws a shadow on a pane lower in order** (measured 2026-12-24: 13 % darker at that pane's edge,
   gone 35 points in; the panes without the keys: none to be seen). Why it's left: decisions/2026-12-24-small-leftovers.md
   and decisions/2026-12-24-last-small-things.md.
@@ -94,8 +92,6 @@ Things to revisit. Remove an item once it's done.
 - **Firefox (decisions/2026-12-26-firefox-pages.md, 2026-12-26-firefox-add-on-signed.md):** the signed add-on in a release, and one
   that updates by itself; "Open Link in New Tab" of its own menu, whose ordinary window stays under
   Margin's; Windows and Linux.
-- **A new person's first look at Margin.app is an empty dark window** (seen 2026-12-26): its sidebar starts hidden, as SPEC.md says for a
-  new space, so the first space's naming card isn't seen. To decide: the sidebar shown at the very first start.
 - **A double-click on the sidebar's empty part with a menu open elsewhere** closes the menu and opens the command bar (seen 2026-12-26,
   Arcadia and the looks on it): the first press closes the menu, and the pair still counts.
 - **Two of the new themes carry another's name** (One UI, shadcn: decisions/2026-12-26-thirteen-looks-on-arcadia.md): settle their names
@@ -104,9 +100,6 @@ Things to revisit. Remove an item once it's done.
   (the library keeps no such time).
 - **A split among the pinned tabs, or in a folder** (Arc's; decisions/2026-12-27-a-splits-row-as-arcs.md): the library's record has the
   fields (`pinned`, `folderId`, `pos`), nothing sets or draws them yet.
-- **After Margin ends by itself** the next one quits the apps it had opened (`HostEngine.recover`), Safari with its pages among them, and
-  ends again after a minute with nothing open (seen 2026-12-27, decisions/2026-12-27-never-ask-margin-about-itself.md). It could take
-  them back in place, and stay open. To decide.
 - **Small things left of a switch between spaces** (seen frame by frame, decisions/2026-12-27-the-next-space-in-its-own-theme.md): from
   Settings to an app, "Opening …" is white for two frames before the app fades in (within one theme too); from an empty space with no
   background to a split in another theme, the line between the panes has its colour at once, not with the slide; to a split, a 1 px line at that
