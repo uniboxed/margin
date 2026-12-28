@@ -14,6 +14,7 @@
 .beos .favorite-tile.open:not(.active)::after { content: ""; position: absolute; left: calc(50% - 6px); bottom: 4px; width: 12px; height: 2px; background: var(--b-l3); }
 .beos .favorite-tile > .drift-dot { position: absolute; right: 5px; top: 5px; width: 6px; height: 6px; border: 1px solid var(--b-l4); background: var(--b-status); }
 .beos .margin-sidebar .favorite-tile > .fav-sound { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 24px; height: 24px; margin: 0; padding: 0 6px 6px 0; border: 0; border-radius: 0; background: none; color: inherit; outline: none; }
+.beos .fav-sound:not(.muted) .k-off, .beos .fav-sound.muted .k-i:not(.k-off) { display: none; }
 .arcadia.beos .margin-sidebar .fav-sound svg.k-i { width: 14px; height: 14px; pointer-events: none; }
 .beos .margin-sidebar .favorite-tile > .fav-sound:is(:hover, :focus-visible) { outline: 1px solid var(--b-focus); outline-offset: -3px; }
 .beos .favorites.m-drop-into { outline: 2px solid var(--b-focus); outline-offset: -2px; }
