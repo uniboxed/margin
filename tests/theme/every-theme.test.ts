@@ -13,7 +13,7 @@ import { SURFACES, Stage } from '../../scripts/theme-surfaces.ts';
 const surface = (id: string) => SURFACES.find((s) => s.id === id)!;
 
 /** The themes whose menus have no icons. */
-const WORDS_ALONE = new Set(['metro', 'adwaita']);
+const WORDS_ALONE = new Set(['metro', 'adwaita', 'dos']);
 
 for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
   test('in every theme: a space\'s name on top, a muted tab\'s speaker, a menu\'s folders and spaces, a space\'s card, the Brief, a notice', { skip: absent(engine) }, async (t) => {
@@ -85,7 +85,7 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
             const folders = await items();
             assert.ok(!folders.some((i) => i.words.includes('📁') || i.emoji === '📁'));
             const plain = named(folders, 'Trip');
-            // (Windows Phone's and GNOME's menus are words alone, but for lists of what has an icon of its own.)
+            // (Windows Phone's, GNOME's and MS-DOS's menus are words alone, but for lists of what has an icon of its own.)
             const asked = WORDS_ALONE.has(id) ? plain : named(folders, 'Pin to Folder');
             assert.ok(plain.shape && plain.shape === named(folders, 'Type').shape && plain.shape === asked.shape, 'the theme\'s own folder');
             assert.equal(named(folders, 'Dinner').emoji, '🍲', 'the icon it was given');

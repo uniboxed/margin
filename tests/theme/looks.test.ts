@@ -53,8 +53,8 @@ for (const [name, engine] of ENGINES) {
           return b ? [{ what: el.getAttribute('aria-label') ?? el.className, b, dragged: over(b), hit: el.contains(document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)) }] : [];
         });
         // (Liquid Glass' capsule, behind back, forward and reload.)
-        // (Reload may stand in the address, as Files has it.)
-        const three = [...side.querySelectorAll('.top .nav, .address-bar .nav')].map(box).filter((b) => b);
+        // (Reload may stand in the address, as Files has it; MS-DOS has the three in the page's frame.)
+        const three = [...side.querySelectorAll('.top .nav, .address-bar .nav, .lid .nav')].map(box).filter((b) => b);
         return { pressed, three, lid: box(side.querySelector('.lid')), capsule: box(top.querySelector('.look-group')), toggle: box(side.querySelector('.keep-open')), address: box(side.querySelector('.address')), title: box(side.querySelector('.space-title')), side: box(side), page: T.rtLayouts().at(-1)! };
       });
       const apart = (a: { left: number, top: number, right: number, bottom: number }, b: typeof a) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
@@ -81,7 +81,9 @@ for (const [name, engine] of ENGINES) {
           const [c, t] = ['.window-controls', '.keep-open'].map((q) => document.querySelector(`.margin-sidebar ${q}`)?.getBoundingClientRect());
           return !c?.width || c.bottom <= t!.top || c.top >= t!.bottom ? 0 : side === 'left' ? (c.left < t!.left ? c.right : 0) : c.right > t!.right ? innerWidth - c.left : 0;
         }, side);
-        if (look.lid) assert.ok(now.lid && now.toggle!.left >= now.lid.left - 1 && now.toggle!.right <= now.lid.right + 1 && now.toggle!.bottom <= now.lid.bottom + 1, `${at}: the sidebar's button in the header on the page's box ${JSON.stringify([now.toggle, now.lid])}`);
+        // (MS-DOS has it in its panel's own frame, at the end of the line its name is in.)
+        if (id === 'dos') assert.ok(now.toggle!.left > now.side!.left + wide / 2 && now.toggle!.right <= now.side!.right && now.toggle!.top < 48, `${at}: the sidebar's button in its own frame ${JSON.stringify([now.toggle, now.side])}`);
+        else if (look.lid) assert.ok(now.lid && now.toggle!.left >= now.lid.left - 1 && now.toggle!.right <= now.lid.right + 1 && now.toggle!.bottom <= now.lid.bottom + 1, `${at}: the sidebar's button in the header on the page's box ${JSON.stringify([now.toggle, now.lid])}`);
         else assert.ok(corner >= lead && corner <= lead + 20 && now.toggle!.top < 48, `${at}: the sidebar's button in the window's corner ${JSON.stringify([now.toggle, lead])}`);
         assert.ok(side === 'left' ? now.page.left >= wide - 1 : now.page.right >= wide - 1, `${at}: the page beside the sidebar`);
         if (look.bar) assert.ok(now.address!.bottom <= now.page.top + 1 && now.address!.right - now.address!.left > 300, `${at}: the address in the bar over the page ${JSON.stringify([now.address, now.page.top])}`);
@@ -92,7 +94,9 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', settings: { sidebarPinnedOpen: false } } as any); T.rtSetUi({ sidebarDocked: false, sidebar: 'hidden' } as any); });
         await read();
         const hidden = await page.evaluate(() => { const r = document.querySelector('m-page')!.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
-        assert.ok(hidden[0] <= 8 && hidden[1] <= 8 && hidden[2] >= W - 16 && hidden[3] >= H - 16, `hidden: no bar, the page all of the window (${hidden})`);
+        // (MS-DOS's page keeps its frame, a column wide and a row high, with its title in it.)
+        const [beside, over, under] = id === 'dos' ? [9, 20, 15] : [8, 8, 8];
+        assert.ok(hidden[0] <= beside && hidden[1] <= over && hidden[2] >= W - 2 * beside && hidden[3] >= H - over - under, `hidden: no bar, the page all of the window (${hidden})`);
         await page.evaluate(() => T.rtSetUi({ sidebar: 'peek' } as any));
         // (It slides out: looked at again until it's there, as its address is measured a moment after it.)
         await eventually(async () => {
@@ -104,11 +108,11 @@ for (const [name, engine] of ENGINES) {
         const bar = await page.evaluate(() => document.querySelector('m-page-toolbar')!.getBoundingClientRect().bottom);
         assert.ok(Math.abs(barred.page.top - bar) <= 1 && bar <= 60 + strip, `the toolbar on: the page right under it (${barred.page.top}, ${bar})`);
       }
-      // Copy, in the address and in Margin's toolbar: the link alone, its checkmark not drawn over it before it's copied.
+      // Copy, in the address and in Margin's toolbar: the link alone (or its word, in MS-DOS), its checkmark not drawn over it before it's copied.
       for (const [where, pageToolbar] of [['.address-tool[m-action="tab.copyUrl"]', false], ['m-page-toolbar [data-tool=copy]', true]] as const) {
         await page.evaluate((pageToolbar) => { T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, platform: { browser: 'safari', os: 'mac', app: true }, settings: { sidebarPinnedOpen: true, pageToolbar } } as any); }, pageToolbar);
         await read();
-        const drawn = await page.locator(where).first().evaluate((el) => [...el.querySelectorAll('svg, svg > g[class^=mark]')].filter((mark) => !mark.querySelector('g[class^=mark]') && getComputedStyle(mark).display !== 'none' && Number(getComputedStyle(mark).opacity) > 0).length);
+        const drawn = await page.locator(where).first().evaluate((el) => [...el.querySelectorAll('svg, svg > g[class^=mark], :scope > b')].filter((mark) => !mark.querySelector('g[class^=mark]') && getComputedStyle(mark).display !== 'none' && Number(getComputedStyle(mark).opacity) > 0).length);
         assert.equal(drawn, 1, `${where}: one sign (${drawn})`);
       }
       assert.deepEqual(errors, []);
