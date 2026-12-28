@@ -81,8 +81,11 @@
 .fluent .start .palette .w-best + .result > .avatar.emoji { font-size: 25px; }
 .arcadia.fluent .start .palette .w-best + .result > .search-glyph svg.k-i { width: 28px; height: 28px; }
 .fluent .start .palette .w-best + .result .cmd-icon, .fluent .start .palette .w-best + .result .cmd-icon img { width: 26px; height: 26px; }
-.fluent .start .palette .result :is(.detail, .go-button:not(.row-x), .keys) { display: none; }
+.fluent .start .palette .result :is(.go-button:not(.row-x), .keys) { display: none; }
 .fluent .start .palette .result .badge { max-width: 38%; }
+/* (A page of the history: its row holds nothing, so that its details are at the right as every row's; its ✕ has a place of its own.) */
+.fluent .start .palette .result:has(.row-x), .fluent .start .palette .row-x { position: static; }
+.fluent .start .palette .result:is(:hover, [aria-selected="true"]):has(.row-x) .badge { visibility: visible; }
 .fluent .w-more { display: none; }
 .fluent .start .w-more { position: absolute; top: 76px; right: 24px; bottom: 24px; left: calc(53% + 4px); display: flex; flex-direction: column; align-items: center; box-sizing: border-box; padding: 26px 20px 12px; border-radius: 8px; background: light-dark(#fff, #323232); box-shadow: inset 0 0 0 1px var(--w-stroke-flyout); color: var(--w-ink); text-align: center; overflow: hidden; }
 .fluent .w-more-face { flex: none; display: grid; place-items: center; width: 64px; height: 64px; }
