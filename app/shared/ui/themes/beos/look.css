@@ -4,7 +4,7 @@
 .arcadia.beos {
   --space-default: #4d85c0;
   --k-font: Nacelle, Helvetica, Arial, sans-serif;
-  /* The desktop: the space's color, as deep as white names can be read on. (`--k-tint`: more of it as it is.) */
+  /* The desktop: the space's color, as deep as white names can be read on. (`--k-tint`: a stronger one, as deep.) */
   --k-tint: 0%;
   --k-base-light: #336698;
   --k-base-dark: #1b3c5e;
@@ -67,11 +67,14 @@
 }
 @supports (color: oklch(from red calc(l * 2) 0 0)) {
   .arcadia.beos {
-    --b-desk: oklch(from var(--space-color) clamp(.43, calc(.19 + l * .5), .55) min(c, .1) h); --b-desk-dark: oklch(from var(--space-color) clamp(.28, calc(.04 + l * .5), .4) min(c, .07) h);
-    --b-to: oklch(from var(--space-to) clamp(.43, calc(.19 + l * .5), .55) min(c, .1) h); --b-to-dark: oklch(from var(--space-to) clamp(.28, calc(.04 + l * .5), .4) min(c, .07) h);
-    --frame-own: light-dark(color-mix(in srgb, var(--space-color) var(--k-tint), var(--b-desk)), color-mix(in srgb, var(--space-color) var(--k-tint-dark), var(--b-desk-dark)));
-    --k-to-light: color-mix(in srgb, var(--space-to) var(--k-tint), var(--b-to));
-    --k-to-dark: color-mix(in srgb, var(--space-to) var(--k-tint-dark), var(--b-to-dark));
+    --b-desk: oklch(from var(--space-color) clamp(.43, calc(.19 + l * .5), .53) min(c, .1) h); --b-desk-dark: oklch(from var(--space-color) clamp(.28, calc(.04 + l * .5), .4) min(c, .07) h);
+    --b-to: oklch(from var(--space-to) clamp(.43, calc(.19 + l * .5), .53) min(c, .1) h); --b-to-dark: oklch(from var(--space-to) clamp(.28, calc(.04 + l * .5), .4) min(c, .07) h);
+    /* (More of its color, as chosen for the theme: stronger, never lighter.) */
+    --b-more: oklch(from var(--space-color) clamp(.43, calc(.19 + l * .5), .53) min(c, .17) h); --b-more-dark: oklch(from var(--space-color) clamp(.28, calc(.04 + l * .5), .4) min(c, .12) h);
+    --b-to-more: oklch(from var(--space-to) clamp(.43, calc(.19 + l * .5), .53) min(c, .17) h); --b-to-more-dark: oklch(from var(--space-to) clamp(.28, calc(.04 + l * .5), .4) min(c, .12) h);
+    --k-to-light: color-mix(in srgb, var(--b-to-more) calc(var(--k-tint) * 3), var(--b-to));
+    --k-to-dark: color-mix(in srgb, var(--b-to-more-dark) calc(var(--k-tint-dark) * 3), var(--b-to-dark));
+    --frame-own: light-dark(color-mix(in srgb, var(--b-more) calc(var(--k-tint) * 3), var(--b-desk)), color-mix(in srgb, var(--b-more-dark) calc(var(--k-tint-dark) * 3), var(--b-desk-dark)));
   }
 }
 /* Another app in front: everything yellow is gray, or the window looks awake when it isn't. */

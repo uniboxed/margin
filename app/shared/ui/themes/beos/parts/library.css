@@ -80,7 +80,7 @@
 .beos .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 14px; padding: 14px; overflow: auto hidden; overscroll-behavior: contain; background: var(--b-panel); box-shadow: inset 0 1px 0 var(--b-l2); }
 .beos .lib-card { position: relative; flex: none; display: flex; flex-direction: column; justify-content: space-between; width: 232px; height: 100%; overflow: hidden; background: var(--card-ground, #336698); box-shadow: inset 0 0 0 1px var(--b-l4), 0 0 0 1px var(--b-shine); }
 @supports (color: oklch(from red calc(l * 2) 0 0)) {
-  .beos .lib-card { background: var(--card-ground, light-dark(oklch(from var(--card-color) clamp(.43, calc(.19 + l * .5), .55) min(c, .1) h), oklch(from var(--card-color) clamp(.28, calc(.04 + l * .5), .4) min(c, .07) h))); }
+  .beos .lib-card { background: var(--card-ground, light-dark(oklch(from var(--card-color) clamp(.43, calc(.19 + l * .5), .53) min(c, .1) h), oklch(from var(--card-color) clamp(.28, calc(.04 + l * .5), .4) min(c, .07) h))); }
 }
 .beos .lib-card.active { box-shadow: inset 0 0 0 2px var(--b-name), 0 0 0 1px var(--b-shine); }
 .beos .b-bar { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; width: 202px; margin: 2px 0 0 2px; border: solid var(--b-edge); border-width: 0 1px 1px 0; background: var(--b-panel); }

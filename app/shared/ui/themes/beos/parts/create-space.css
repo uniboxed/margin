@@ -24,7 +24,7 @@
 .beos .ns-colors { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, 24px); gap: 6px; min-width: 0; }
 .beos .ns-colors .swatch { position: relative; width: 24px; height: 24px; margin: 0; padding: 0; border: 0; border-radius: 0; background: var(--chip-color); box-shadow: inset 1px 1px 0 var(--b-l3), inset -1px -1px 0 var(--b-shine); outline: none; }
 @supports (color: oklch(from red calc(l * 2) 0 0)) {
-  .beos .ns-colors .swatch { background: light-dark(oklch(from var(--chip-color) clamp(.43, calc(.19 + l * .5), .55) min(c, .1) h), oklch(from var(--chip-color) clamp(.28, calc(.04 + l * .5), .4) min(c, .07) h)); }
+  .beos .ns-colors .swatch { background: light-dark(oklch(from var(--chip-color) clamp(.43, calc(.19 + l * .5), .53) min(c, .1) h), oklch(from var(--chip-color) clamp(.28, calc(.04 + l * .5), .4) min(c, .07) h)); }
 }
 .beos .ns-colors .swatch::after { content: none; }
 .beos .ns-colors .swatch[aria-checked="true"] { outline: 2px solid var(--b-name); outline-offset: 1px; }
