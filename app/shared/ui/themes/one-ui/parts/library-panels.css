@@ -6,7 +6,7 @@
   .ui-bar { justify-content: center; padding: 0 4px 2px; color: var(--fg); text-align: center; }
   .ui-field { height: 42px; padding: 0 16px; border-radius: 21px; background: var(--card); }
   .ui-field:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-  .ui-select { height: 42px; padding: 0 12px; border-radius: 21px; background: var(--card); }
+  form .ui-select { appearance: none; height: 42px; padding: 0 32px 0 16px; border-radius: 21px; background: var(--u-drop), var(--card); text-overflow: ellipsis; }
   label .ui-select { height: 100%; }
   .ui-main { min-height: 42px; border-radius: 21px; background: var(--fill); color: #ffffff; font-weight: 700; }
   .ui-main:hover { background: color-mix(in srgb, #000000 10%, var(--fill)); }

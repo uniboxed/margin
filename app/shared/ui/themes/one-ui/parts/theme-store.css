@@ -1,7 +1,7 @@
 /* The theme store: Themes, as the tablet's own shop: a large name, groups as pills, pictures as cards of light, the search a pill
    floating low. */
 @layer margin-theme-store {
-  .ui-window { position: relative; border-radius: 0; background: var(--k-page); box-shadow: none; font: 500 14.5px/1.42 var(--k-font); }
+  .ui-window { border-radius: 0; background: var(--k-page); box-shadow: none; font: 500 14.5px/1.42 var(--k-font); }
   .u-top { flex: none; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 12px 18px 0; }
   .u-gap { flex: 1; }
   .u-name { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 20px 18px; text-align: center; }

@@ -2,6 +2,8 @@
    with the keys. */
 .arcadia.one-ui { --pane-shadow: 0 2px 10px rgb(18 21 34 / 9%); }
 .arcadia.one-ui m-pane { --m-pane-ground: var(--frame); border-radius: 22px; box-shadow: var(--pane-shadow); }
+/* (Every corner is masked, the outer ones too: under the window’s bar the page itself is square.) */
+.arcadia.one-ui m-pane::before { clip-path: inset(0); }
 .arcadia.one-ui m-divider { background: var(--frame); }
 .arcadia.one-ui m-divider::after { content: ""; position: absolute; left: calc(50% - 2px); top: calc(50% - 20px); width: 4px; height: 40px; border-radius: 2px; background: light-dark(#a9acb8, #6b6d78); }
 .arcadia.one-ui m-divider[m-axis="column"]::after { left: calc(50% - 20px); top: calc(50% - 2px); width: 40px; height: 4px; }

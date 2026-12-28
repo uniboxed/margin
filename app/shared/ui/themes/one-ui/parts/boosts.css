@@ -4,7 +4,7 @@
   .ui-title { font: 700 15.5px/1.4 var(--k-font); letter-spacing: 0; }
   .editor .well { border-radius: 18px; font-weight: 600; }
   .editor .samples { border-radius: 20px; }
-  .editor .ui-select { border-radius: 16px; }
+  .editor .ui-select { appearance: none; height: 32px; padding: 0 32px 0 12px; border-radius: 16px; background: var(--u-drop), var(--k-field); text-overflow: ellipsis; }
   .editor .tools .ui-button { border-radius: 16px; }
   aside { border-radius: 30px; }
   aside nav { background: none; box-shadow: none; }

@@ -71,6 +71,8 @@
   --red: light-dark(#d3302f, #ff8078);
   --out: cubic-bezier(.22, .25, 0, 1);
   --spring: cubic-bezier(.3, 1.35, .5, 1);
+  /* The small arrow of a field that opens a list, drawn as two strokes. */
+  --u-drop: linear-gradient(45deg, transparent calc(50% - 1px), currentcolor 0 calc(50% + 1px), transparent 0) right 20px center / 6px 6px no-repeat, linear-gradient(-45deg, transparent calc(50% - 1px), currentcolor 0 calc(50% + 1px), transparent 0) right 14px center / 6px 6px no-repeat;
   /* What Margin draws itself. */
   --own-paper: light-dark(#f1f2f6, #17181b);
   --own-ink: light-dark(#0a0a0c, #fafafc);
