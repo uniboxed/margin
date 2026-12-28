@@ -3703,6 +3703,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         case .source(let type): ask(type, [:])
         case .newWindow: _ = owner?.openNew(from: self)
         case .closeWindow: closeByPerson()
+        case .about: owner?.showAbout()
         }
     }
 
@@ -3783,10 +3784,20 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     // The source's state changed: drawn again; its theme too, if that changed (another theme chosen, or this window
     // showing a space with another theme), and its light or dark first.
+    // By its space and what it shows, in the Window menu and to VoiceOver: several were all "Margin". (Never the panel's own
+    // title: Mission Control draws that under the window.)
+    private func named(_ title: String?) {
+        let title = title ?? "Margin"
+        guard window.title != title else { return }
+        window.title = title
+        panel.setAccessibilityTitle(title)
+    }
+
     func stateChanged() {
         guard asked, let owner else { return }
         followAppearance()
         saySystemAppearance()
+        named(owner.windowTitle(self))
         let state = owner.source.stateText(window: id)
         // (Numbered as a layout push: it draws the row in front and the layout of what's picked, which a pick's hold of
         // the screen waits for, margin-core session/screen.rs.)
@@ -4600,7 +4611,20 @@ final class MarginWindows {
     // Keep real desktop/activation events out of simulated Space changes.
     let workspaceEvents: NotificationCenter
     let menuTarget = MarginMenuTarget()
-    private(set) lazy var menu: NSMenu = MarginMenu.build(target: menuTarget, fullScreenItem: !options.alwaysFullScreen)
+    private(set) lazy var menu: NSMenu = MarginMenu.build(target: menuTarget, fullScreenItem: !options.alwaysFullScreen && !options.onDesktop)
+    var windowTitle: (MarginWindowController) -> String? = { _ in nil }
+    var menuFacts: (MarginWindowController) -> MarginMenuFacts = { _ in MarginMenuFacts() }
+    func setMenuKeys(_ bindings: [Combo: AppCommand]) { if bindings != menuTarget.keys { MarginMenu.setKeys(bindings, in: menu, target: menuTarget) } }
+    // Margin's About window, over Margin's own.
+    private weak var aboutWindow: NSWindow?
+    func showAbout() {
+        guard !options.harness else { return }
+        let there = NSApp.windows
+        NSApp.orderFrontStandardAboutPanel(nil)
+        aboutWindow = NSApp.windows.first { w in !there.contains { $0 === w } } ?? aboutWindow
+        aboutWindow?.overMargin()
+        aboutWindow?.makeKeyAndOrderFront(nil)
+    }
 
     init(pages: OverlayPages, source: MarginWindowSource, options: Options = Options()) {
         self.pages = pages
@@ -4611,9 +4635,21 @@ final class MarginWindows {
         source.onChange = { [weak self] in self?.sourceChanged() }
         menuTarget.handle = { [weak self] action in self?.perform(action) }
         menuTarget.enabled = { [weak self] action in
-            guard action != .newWindow else { return true }
+            guard action != .newWindow, action != .about else { return true }
             guard let self, let front = self.front else { return false }
-            return action != .intelligence || self.canAsk?(front) == true
+            switch action {
+            case .intelligence: return self.canAsk?(front) == true
+            case .back, .forward, .reload, .copyAddress: return self.menuFacts(front).web
+            case .pinTab, .addSplit: return self.menuFacts(front).item
+            case .reopenTab: return self.menuFacts(front).closed()
+            default: return true
+            }
+        }
+        menuTarget.facts = { [weak self] in self.flatMap { s in s.front.map(s.menuFacts) } ?? MarginMenuFacts() }
+        menuTarget.goes = { [weak self] n in
+            guard let self, !holdsMenu() else { return }
+            front?.push(#"{"type":"command","name":"space-index","index":\#(n)}"#)
+            front?.menuItemRan()
         }
         pointer.onMove = { [weak self] at, held in
             guard self?.isHeld != true else { return } // (over Mission Control's row and pictures, not Margin's own)
@@ -5004,7 +5040,8 @@ final class MarginWindows {
         if options.alwaysFullScreen { UserDefaults.standard.register(defaults: ["NSFullScreenMenuItemEverywhere": false]) }
         if desktop != nil { menuTarget.hides(menu, { [weak self] in self?.hide() }, others: { [weak self] in self?.hideOthers() }) }
         NSApp.mainMenu = menu
-        NSApp.windowsMenu = menu.items.first { $0.submenu?.identifier?.rawValue == "margin.window-menu" }?.submenu
+        func its(_ id: String) -> NSMenu? { menu.items.lazy.flatMap { [$0.submenu] + ($0.submenu?.items.map(\.submenu) ?? []) }.compactMap { $0 }.first { $0.identifier?.rawValue == id } }
+        (NSApp.windowsMenu, NSApp.servicesMenu, NSApp.helpMenu) = (its("margin.window-menu"), its("margin.services-menu"), its("margin.help-menu"))
     }
 
     // A new window the person asked for (⌘N, New Window, the core's `newWindow`): the space of the window it came
@@ -5165,6 +5202,7 @@ final class MarginWindows {
     // engine's private call); false: not taken (AppKit's activation tried then).
     var takeFront: (Int) -> Bool = { _ in false }
     func perform(_ action: MarginMenuAction) {
+        if action == .about { return showAbout() }
         if holdsMenu() { return Diagnostics.note("Margin's menu: \(action.rawValue) not now, the start screen is up") }
         if action == .newWindow { openNew(); return }
         // (The one on the Space shown: never a window the person isn't looking at, the last key one in another Space.)
