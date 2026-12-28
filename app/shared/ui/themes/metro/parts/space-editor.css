@@ -24,6 +24,8 @@
 .metro :is(.margin-sidebar, .lib-card) .editor .actions .primary:hover { background: color-mix(in srgb, var(--fill) 86%, #000); border-color: transparent; }
 .metro :is(.margin-sidebar, .lib-card) .editor .actions button:active { background: var(--fg); border-color: var(--fg); color: var(--k-page); }
 .metro :is(.margin-sidebar, .lib-card) .editor .actions .delete { order: 2; grid-column: 1 / -1; justify-self: start; height: 28px; padding: 0; border: 0; color: light-dark(#b3121d, #ff8a80); font-size: 14px; }
+/* (On a space's own colors red would sink into them: that ground's ink.) */
+.metro[m-background] .margin-sidebar .editor .actions .delete:not(.confirming), .metro .lib-card[m-grounded] .editor .actions .delete:not(.confirming) { color: var(--m-fg); }
 .metro :is(.margin-sidebar, .lib-card) .editor .actions .delete:hover { background: none; text-decoration: underline; }
 .metro :is(.margin-sidebar, .lib-card) .editor .actions .delete:active { background: none; color: var(--fg); }
 .metro :is(.margin-sidebar, .lib-card) .editor .actions .delete.confirming { padding: 0 8px; background: #c4161c; color: #fff; }
