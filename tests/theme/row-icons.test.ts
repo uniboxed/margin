@@ -20,7 +20,8 @@ const script = harnessScript();
 const DAMAGED = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAf';
 
 for (const [name, engine] of ENGINES) {
-  for (const [id, dir] of themesInScope(THEMES)) {
+  // (Not Windows Phone: its rows are words alone.)
+  for (const [id, dir] of themesInScope(THEMES).filter(([id]) => (id as string) !== 'metro')) {
     test(`${id}: an app's icon in a row matches a site's, in ${name}`, { skip: absent(engine) }, async () => {
       const browser = await engine.launch({ headless: true });
       try {

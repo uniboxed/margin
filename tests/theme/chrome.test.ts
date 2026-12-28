@@ -368,7 +368,8 @@ for (const [name, engine] of ENGINES) {
             assert.equal(await placeholder.getAttribute('aria-description'), 'Unavailable');
           }
           const manage = panel.locator('strong button').first();
-          assert.equal(await manage.evaluate(el => getComputedStyle(el).opacity), '0');
+          // (Windows Phone has it there at all times.)
+          assert.equal(await manage.evaluate(el => getComputedStyle(el).opacity), id === 'metro' ? '1' : '0');
           await panel.locator('.site-tiles').hover();
           assert.equal(await manage.evaluate(el => getComputedStyle(el).opacity), '1');
           assert.equal(await manage.textContent(), 'Manage');
