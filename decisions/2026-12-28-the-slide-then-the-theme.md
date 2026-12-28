@@ -36,8 +36,16 @@ theme read and drawn under it, and only then the change.
   comes back). A touch makes nothing for them any more. The page area is told to the app as it moves, no longer with the request for a space.
 - Margin.app on the Mac only. On Windows a switch is as it was.
 
-**Tried:** the slide's colour followed to its very end while the theme came in (each step is a style change of the whole theme, 8 to 16 ms; the last twentieth
-isn't seen under the blend); the blend begun only once the slide had landed (a pause, a tenth of a second or two).
+**Tried:**
+
+- The slide's colour followed to its very end while the theme came in: each step is a style change of the whole theme (7 to 8 ms in Chromium, about 16 in
+  Safari's engine on a busy Mac), and the last twentieth isn't seen under the blend.
+- The space landed in the middle of the blend, as within one theme: that one drawing stopped the card for about 60 ms.
+- The drawing painted a little early, at an opacity of 0.001 instead of 0, to take the first long frame out of the blend: no difference.
+
+**Not there yet:** a frame of the blend takes 17 ms, but about one in each switch is long, where the blend begins, in Safari's engine without a screen (measured beside
+the solid sheet on a very busy Mac, 95 % of its frames were under 92 to 151 ms, the sheet's under 29 to 59). The cuts, the card's shadow and the app's following aren't it. To be measured
+on the real screen and on a quiet Mac.
 
 Tests: tests/theme/next-space.test.ts (every frame read with the page's clock held), tests/next-space.test.ts. To look at it frame by frame:
 `node tests/theme/film-spaces.ts --from arcadia --to luna`. Its frames' times: `node tests/theme/bench-motion.ts --spaces`.
