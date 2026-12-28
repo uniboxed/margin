@@ -27,7 +27,7 @@ for (const [name, engine] of ENGINES) {
     test(`${id}: a split's tree (a pane beside a column of two) in ${name}`, { skip: absent(engine) }, async () => {
       const browser = await engine.launch({ headless: true });
       try {
-        const height = ARCADIA_LOOKS[id]?.bar ? 900 : 800; // (a look with a bar across the window leaves its panes less of it)
+        const height = ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.strip ? 900 : 800; // (a look with a bar, or a title bar and tools, across the window leaves its panes less of it)
         const context = await browser.newContext({ viewport: { width: 1280, height } });
         const page = await context.newPage();
         const errors: string[] = [];
