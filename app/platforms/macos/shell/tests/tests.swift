@@ -507,6 +507,39 @@ final class FakeRegistrar: HotKeyRegistrar {
         other.resignKey()
         check("quit prompt: its keys taken by something else: `left` (cancelled, nothing given back), once", left == [.left] && !other.isUp, "\(left)")
     }
+    // In a theme's look (OwnLook.swift): its colours, title bar, corners; the same words and buttons; nil: Margin's own.
+    do {
+        let shade: JSONObject = ["paper": "#c0c0c0", "ink": "#000000", "muted": "#303030", "line": "#808080", "surface": "#ffffff", "key": "#000080", "onKey": "#ffffff", "button": "#c0c0c0", "onButton": "#000000",
+                                 "main": "#c0c0c0", "onMain": "#000000", "edge": "#000000", "buttonEdge": "#000000", "bar": ["#000080", "#1084d0"], "onBar": "#ffffff", "hi": "#ffffff", "lo": "#808080"]
+        var night = shade
+        night["paper"] = "#333336"
+        night["ink"] = "#ececee"
+        let said: JSONObject = ["theme": "gray", "mode": NSNull(), "r": 0, "buttonR": 0, "edge": 1, "buttonEdge": 0, "font": ["No Such Type", "Tahoma", "system-ui"], "light": shade, "dark": night]
+        let look = OwnLook(said)
+        check("a theme's look: read as its page said it; one colour that isn't one, or none: no look at all",
+              look != nil && look?.hasBar == true && look?.stands == true && OwnLook(nil) == nil && OwnLook(["theme": "gray"]) == nil
+              && OwnLook(said.merging(["light": shade.merging(["ink": "red"]) { $1 }]) { $1 }) == nil)
+        check("a theme's look: its colours light and dark; its type the first of its families there is, else the system's",
+              look.map { QuitPromptStyle.resolved($0["paper"], dark: true).redComponent < 0.3 && QuitPromptStyle.resolved($0["paper"], dark: false).redComponent > 0.7 } == true
+              && look?.font(13).familyName == "Tahoma" && OwnLook(said.merging(["font": ["No Such Type"]]) { $1 })?.font(13) == NSFont.systemFont(ofSize: 13))
+        let plain = QuitPrompt(note: "n", harness: true), prompt = QuitPrompt(note: "n", look: look, harness: true)
+        check("quit prompt in a theme's look: its colours, taller by its title bar; the same words and buttons, the appearance the theme's when it has one",
+              prompt.view?.title.stringValue == plain.view?.title.stringValue && prompt.view?.buttons.map(\.title) == plain.view?.buttons.map(\.title) && prompt.appearance == nil
+              && prompt.view?.title.textColor == look?["ink"] && QuitPrompt(note: "n", look: OwnLook(said.merging(["mode": "dark"]) { $1 }), harness: true).appearance?.name == .darkAqua,
+              "\(prompt.frame.size) \(plain.frame.size)")
+        // To look at it: MARGIN_LOOKS a file of looks (a list, as `ownLook` says them), each drawn to MARGIN_LOOKS_TO/<theme>-<light or dark>.png.
+        let asked = ProcessInfo.processInfo.environment
+        if let from = asked["MARGIN_LOOKS"], let to = asked["MARGIN_LOOKS_TO"], let data = FileManager.default.contents(atPath: from), let looks = try? JSONSerialization.jsonObject(with: data) as? [JSONObject] {
+            if let packages = asked["MARGIN_LOOKS_PACKAGES"] { OwnFonts.package = { try? String(contentsOfFile: "\(packages)/theme.\($0).json", encoding: .utf8) } }
+            let rows = ["TextEdit", "Calculator", "Music"].enumerated().map { QuitAppRow(app: HostApp(pid: pid_t(50 + $0), bundleId: "b\($0)", launchedAt: 1), name: $1, byMargin: $0 < 2, checked: $0 < 2) }
+            for one in looks { for dark in [false, true] {
+                let p = QuitPrompt(note: "Margin will close 2 open tabs. They stay in their spaces.", tabs: 2, apps: rows, look: OwnLook(one.merging(["mode": dark ? "dark" : "light"]) { $1 }), harness: true)
+                guard let v = p.view, let map = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { continue }
+                v.cacheDisplay(in: v.bounds, to: map)
+                try? map.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(to)/\(one["theme"] as? String ?? "own")-\(dark ? "dark" : "light").png"))
+            } }
+        }
+    }
     // The apps listed (2026-12-18): a box each, Margin's checked unless the setting keeps them, the person's unchecked.
     do {
         let mine = HostEngine.QuitApp(app: HostApp(pid: 41, bundleId: "com.apple.TextEdit", launchedAt: 1), byMargin: true)

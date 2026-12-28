@@ -260,6 +260,7 @@ function hoverAt(x: unknown, y: unknown, refresh = false) {
   const panel = hostAtPoint && panelAt(hostAtPoint);
   if (panel && !preparedPanels.has(panel)) {
     for (const sheet of panel.styleSheets) prepareControlRules(sheet.cssRules);
+    prepareSheets(panel.adoptedStyleSheets, false); // (the theme's word on it, shared by the panels of its kind)
     panel.addEventListener('scroll', queueScroll, { capture: true, passive: true });
     preparedPanels.add(panel);
   }
@@ -475,6 +476,25 @@ function reportCounts() {
   if (told === countsTold) return;
   countsTold = told;
   void post('counts', counts).catch(() => {});
+}
+// What the windows outside the page are drawn in (the quit question, picture in picture, Ask, the set-up window): the
+// theme's own word on what Margin draws (ui/own-tokens.ts), told to the app when it changes. Read a moment after the
+// change, once: never in the way of a switch.
+const LOOK_AFTER_MS = 500;
+let lookKey: string | null = null, lookTold = '', lookLater: Timer | 0 = 0;
+function reportLook() {
+  if (!host?.appWindow || !runtime || preview.pkg) return;
+  const key = runtime.ownLookKey();
+  if (key === lookKey) return;
+  lookKey = key;
+  clearTimeout(lookLater);
+  lookLater = setTimeout(() => {
+    if (!runtime || preview.pkg) return void (lookKey = null);
+    const look = runtime.ownLook(), told = JSON.stringify(look);
+    if (told === lookTold) return;
+    lookTold = told;
+    void post('ownLook', { look }).catch(() => {});
+  }, LOOK_AFTER_MS);
 }
 const SPLIT_ATTRS = new Set(['style', 'aria-valuenow', 'aria-valuemin', 'aria-valuemax', 'm-dragging']);
 // A hint is fixed and pointer-transparent. Showing or moving one must not
@@ -847,7 +867,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
     addSplit: () => addSplitPane(),
     // (A space's background drawn, changed or gone: the colours around the page's corners told again.)
     onGround: () => measureNow(),
-    onTopGround: () => sayTopGround(),
+    onTopGround: () => { sayTopGround(); reportLook(); },
     // (Edit Theme Color opened or closed: the keys taken or given back with it, and what takes the pointer told again.)
     onPanel: () => { hitsSoon(); queueMicrotask(followPopup); },
     // (Edit Theme Color's glass: the system's materials while its panel is open.)
@@ -856,6 +876,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   // (Margin.app's holes as last said: the new runtime's background cut there too.)
   if (groundHoles) runtime.groundHoles(groundHoles, groundFilled);
   sayTopGround();
+  reportLook();
   if (theme) prepareTheme(theme);
   prepareSheets(runtime.view.sheets ?? [], !!runtime.view.options.controlHints);
   if (host.windowHover) hoverChain = markHover(hoverChain, null);

@@ -79,6 +79,10 @@ final class PipPanelController: NSObject, OverlayPageOwner {
     private var magnifyMonitor: Any?
     private(set) var pinchedBy: String?
     private var pinchSaid = false
+    /// The theme's look for it (OwnLook.swift): in its page's `hello`, and told as it changes (`pipLook`).
+    var look: OwnLook? {
+        didSet { if ready, look?.json != oldValue?.json { tell(#"{"type":"pipLook","look":\#(look?.json ?? "null")}"#) } }
+    }
     /// Where its place is kept (nil: nowhere, a test's).
     var defaults: UserDefaults? = .standard
     static let placeKey = "pipPlace"
@@ -259,8 +263,12 @@ final class PipPanelController: NSObject, OverlayPageOwner {
     func pageHello() -> String {
         var hello: JSONObject = ["screens": screenRects()]
         if let text = defaults?.string(forKey: Self.placeKey), let place = try? JSONSerialization.jsonObject(with: Data(text.utf8)) { hello["place"] = place }
+        if let look, let said = try? JSONSerialization.jsonObject(with: Data(look.json.utf8)) { hello["look"] = said }
         return jsonString(hello) ?? #"{"screens":[]}"#
     }
+
+    /// The theme's package, for its type (its page's look).
+    func pageTheme(_ id: String) -> String? { OwnFonts.package(id) }
 
     func pageSend(type: String, payload: JSONObject) async throws -> JSONObject { ["ok": false, "error": "not a request of this page"] }
 

@@ -9,6 +9,7 @@
 // sets variables is everyone's: it's what the look's tokens are handed on by, and draws nothing.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { parseHtml, tokenizeCss, type Token } from '../app/shared/ui/sanitize.ts';
+import { isOwnBlock, OWN_SURFACES } from '../app/shared/ui/own-surfaces.ts';
 import type { Look } from '../app/shared/ui/themes/packages.ts';
 
 const THEMES = new URL('../app/shared/ui/themes/', import.meta.url);
@@ -48,6 +49,8 @@ export const LOOK_PARTS: Readonly<Record<string, { what: string, css?: boolean, 
   'site-panel': { what: 'the site\'s card: its controls and extensions', css: true, drawn: ['m-site-panel', 'site-card', 'site-actions', 'site-tiles', 'site-manage', 'site-pin', 'site-setting', 'site-host', 'site-origin', 'm-ext-icon'] },
   split: { what: 'Split View: the panes, the one with the keys, the dividers', css: true, drawn: ['m-pane', 'm-divider'] },
   tooltips: { what: 'the tooltip under the pointer', css: true, drawn: ['m-tool-hint'] },
+  // What else Margin makes and works itself (ui/own-surfaces.ts): `@layer margin-<name>` blocks, each in a file of its own.
+  ...Object.fromEntries(Object.entries(OWN_SURFACES).filter(([name]) => isOwnBlock(name) && !['picker', 'page-toolbar', 'site-panel', 'tooltips'].includes(name)).map(([name, own]) => [name, { what: `${own.what} (\`@layer margin-${name}\`)`, css: true }])),
 });
 /** The parts that only hold others: their names say where a rule is, so it's theirs only when it's about them. */
 const HOLDS = new Set(['window', 'sidebar']);

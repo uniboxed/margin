@@ -326,6 +326,8 @@ let karabinerRule = """
 
 struct SetupView: View {
     @ObservedObject var model: SetupModel
+    // (The theme's own look as its page last said it: this window opens with no page.)
+    var look = OwnLook.kept
 
     var body: some View {
         ScrollView {
@@ -340,7 +342,7 @@ struct SetupView: View {
             .frame(maxWidth: 760, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .owned(look, ground: .windowBackgroundColor)
     }
 
     private var header: some View {
@@ -350,7 +352,7 @@ struct SetupView: View {
                 .frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Set up Margin for Safari")
-                    .font(.system(size: 22, weight: .semibold))
+                    .ownFont(.title, .semibold)
                 Text("Margin is the app you open: it shows Safari's pages in its own window, beside its sidebar. A few settings in Safari and macOS make that work well. Steps with a check confirm themselves as you go.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -368,6 +370,7 @@ struct SetupView: View {
             Spacer()
             Button("Open Safari") { model.openSafari() }
                 .keyboardShortcut(.defaultAction)
+                .ownMain()
                 .controlSize(.large)
         }
         .padding(.top, 4)
@@ -383,7 +386,7 @@ struct ProgressBadge: View {
             Circle().stroke(Color.secondary.opacity(0.2), lineWidth: 5)
             Circle()
                 .trim(from: 0, to: total == 0 ? 0 : CGFloat(done) / CGFloat(total))
-                .stroke(done == total ? Color.green : Color.accentColor, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                .stroke(done == total ? AnyShapeStyle(Color.green) : AnyShapeStyle(.tint), style: StrokeStyle(lineWidth: 5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Text("\(done)/\(total)")
                 .font(.system(size: 13, weight: .semibold, design: .rounded))
@@ -406,10 +409,10 @@ struct StepCard: View {
             StatusIcon(state: state)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(title).font(.headline)
+                    Text(title).ownFont(.headline)
                     if state == .optional || step == .restore || step == .tidy || step == .profileNames {
                         Text(step == .shortcuts ? "Reference" : "Recommended")
-                            .font(.caption.weight(.medium))
+                            .ownFont(.caption, .medium)
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background(Capsule().fill(Color.secondary.opacity(0.15)))
                     }
@@ -428,8 +431,8 @@ struct StepCard: View {
             }
         }
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(nsColor: .controlBackgroundColor)))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.primary.opacity(0.08)))
+        .ownCard(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(nsColor: .controlBackgroundColor))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.primary.opacity(0.08))))
     }
 
     private var title: String {
@@ -474,7 +477,7 @@ struct StepCard: View {
                 "In Extensions, tick Margin.",
             ])
             Text("Margin isn't listed, or it's off again each time Safari opens? Until Margin is signed, Safari also needs Settings › Developer › Allow unsigned extensions (no Developer tab: Settings › Advanced › Show features for web developers), and asks for it again after it quits.")
-                .font(.callout)
+                .ownFont(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button("Open Safari Settings") { model.openExtensionSettings() }
@@ -487,7 +490,7 @@ struct StepCard: View {
             HStack {
                 Button("Open Safari Settings") { model.openExtensionSettings() }
                 if model.allSites == nil {
-                    Text("Margin reports this once Safari opens a page.").font(.callout).foregroundStyle(.secondary)
+                    Text("Margin reports this once Safari opens a page.").ownFont(.callout).foregroundStyle(.secondary)
                 }
             }
         case .newTabs:
@@ -522,9 +525,9 @@ struct StepCard: View {
             HStack {
                 Button("Allow Safari's profiles…") { model.allowSafariFolder() }
                 if model.diskAccess == .granted {
-                    Text("Margin can see your Safari profiles.").font(.callout).foregroundStyle(.secondary)
+                    Text("Margin can see your Safari profiles.").ownFont(.callout).foregroundStyle(.secondary)
                 } else if let said = model.folderSaid {
-                    Text(said).font(.callout).foregroundStyle(.secondary)
+                    Text(said).ownFont(.callout).foregroundStyle(.secondary)
                 }
             }
         case .restore:
@@ -553,7 +556,7 @@ struct StepCard: View {
                 ShortcutRow(keys: "Two-finger swipe", action: "Sideways on the sidebar: switch spaces")
             }
             Text("⌥⌘ arrows belong to Safari (its own tab switching, before Margin can see them). To use them for Margin anyway, Karabiner-Elements can turn them into ⌃⌘ arrows while Safari is in front (the same limits apply).")
-                .font(.callout)
+                .ownFont(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button("Copy Karabiner rule") { model.copy(karabinerRule) }
@@ -570,7 +573,7 @@ struct StatusIcon: View {
             case .done:
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
             case .todo:
-                Image(systemName: "circle").foregroundStyle(Color.accentColor)
+                Image(systemName: "circle").foregroundStyle(.tint)
             case .unknown:
                 Image(systemName: "questionmark.circle").foregroundStyle(.secondary)
             case .optional:
@@ -619,7 +622,7 @@ struct TestLine: View {
                     Text(why).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .font(.callout)
+            .ownFont(.callout)
         }
     }
 }

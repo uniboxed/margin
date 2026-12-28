@@ -1,6 +1,6 @@
 // Boards live in Margin's library, outside a theme's view model. A single panel owns editing and input.
 import { identify, documentDrawing, mergeDrawing, type DocumentDrawing } from '../shared-easel.ts';
-import { panelRoot } from '../panel-root.ts';
+import { panelRoot, placePanel } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
 import { EASEL_STYLE, BOARD_ICONS, panelTheme } from '../easel-style.ts';
 
@@ -70,12 +70,11 @@ function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
   };
   const host = el('div');
   host.setAttribute('data-easels', '');
-  const shadow = panelRoot(host, rt);
-  const style = el('style', '', EASEL_STYLE);
+  const shadow = panelRoot(host, rt, 'easels', EASEL_STYLE);
   const dialog = el('dialog');
   dialog.setAttribute('aria-label', 'Easels');
   panelTheme(dialog, rt.themeInfo.id, rt.state?.settings);
-  dialog.style.setProperty('--tint', rt.vm?.space.color || '#b9bdfe');
+  dialog.style.setProperty('--m-tint', rt.vm?.space.color || '#b9bdfe');
   const appearance = rt.view.rootElement()?.getAttribute('m-appearance');
   if (appearance === 'light' || appearance === 'dark') dialog.style.colorScheme = appearance;
   const main = el('main');
@@ -85,8 +84,8 @@ function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
   const close = button('Done', () => void leave());
   close.className = 'primary';
   dialog.append(main);
-  shadow.append(style, dialog);
-  (container.nodeType === 9 ? doc.body : container).appendChild(host);
+  shadow.append(dialog);
+  placePanel(host, rt);
   dialog.showModal();
 
   let board: Board | null = null;
@@ -760,7 +759,7 @@ function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
       } else {
         const card = el('article', c.kind);
         if (c.kind === 'note') card.style.backgroundColor = PAPER[c.color];
-        else card.style.setProperty('--stripe', PEN[c.color]);
+        else card.style.setProperty('--m-stripe', PEN[c.color]);
         const top = el('div', 'row');
         top.append(icon(c.kind), button('Remove card', erase, 'close'));
         const field = el('textarea');

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ARCADIA_LOOKS } from '../app/shared/ui/themes/packages.ts';
 import { sanitizeCss } from '../app/shared/ui/sanitize.ts';
-import { builtinThemeHtml, builtinThemeSource, minifyThemeCss } from '../scripts/build.ts';
+import { builtinThemeHtml, builtinThemeSource, minifyThemeCss, withoutLibraryIcons } from '../scripts/build.ts';
 import { LOOK_PARTS, LOOK_SHAPES, SHARED, functionsOf, lostBy, ownParts, partNames, rulesFor, shapeFits, shapeFor, shapeSheets, sharedSheets, templateParts, themeText as text, withoutUnplayed, withOwnParts, type OwnParts } from '../scripts/look-parts.ts';
 
 const PARTS = Object.keys(LOOK_PARTS);
@@ -26,7 +26,7 @@ test('the marks change nothing: Arcadia as its files say, and a look that owns n
   for (const id of LOOKS) {
     const own = ownParts(id);
     if (own.css.size) continue;
-    assert.equal(builtinThemeSource(id), [...SHARED, ...shapeSheets(ARCADIA_LOOKS[id]), `${id}/look.css`].map(text).join('\n'), id);
+    assert.equal(builtinThemeSource(id), withoutLibraryIcons([...SHARED, ...shapeSheets(ARCADIA_LOOKS[id]), `${id}/look.css`].map(text).join('\n')), id);
   }
 });
 

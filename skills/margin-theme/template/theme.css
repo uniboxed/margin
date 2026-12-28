@@ -320,6 +320,7 @@ m-page-toolbar, m-site-panel {
   --m-toolbar-background: var(--paper); --m-toolbar-color: var(--ink); --m-toolbar-radius: 0;
   font-family: ui-monospace, monospace;
 }
+m-site-panel { --accent: var(--accent-ink); } /* (its pressed rows are words in the accent) */
 m-page-toolbar { border-bottom: 2px solid var(--line); }
 m-page-toolbar .m-tool-url {
   background: var(--panel); color: var(--panel-ink); border: 2px solid var(--line);

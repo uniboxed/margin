@@ -38,8 +38,8 @@ const find = (tree: Walked | null, pred: (n: CleanElement) => boolean) => {
 };
 const reasons = (r: { removed: Removed[] }) => r.removed.map((x) => `${x.kind} ${x.name}: ${x.reason}`);
 
-test('guarded parts: menus, notices, prompts, the space editor, Settings, the preview card, toast, the page card\'s loader, Edit Theme Color and the quick window\'s bar', () => {
-  assert.deepEqual([...GUARDED_PARTS].sort(), ['background-picker', 'menu', 'menu-item', 'notice', 'page-loader', 'preview', 'prompt', 'quick-bar', 'settings', 'space-editor', 'toast']);
+test('guarded parts: menus, notices, prompts, the space editor, Settings, the preview card, toast, the page card\'s loader, Edit Theme Color, the quick window\'s bar and how a built-in arranges what Margin draws', () => {
+  assert.deepEqual([...GUARDED_PARTS].sort(), ['background-picker', 'menu', 'menu-item', 'notice', 'own-library-panels', 'own-picker', 'own-site-panel', 'own-theme-store', 'page-loader', 'preview', 'prompt', 'quick-bar', 'settings', 'space-editor', 'toast']);
   assert.ok(TEXT_ATTRS.includes('title') && TEXT_ATTRS.includes('aria-label') && TEXT_ATTRS.includes('alt') && TEXT_ATTRS.includes('placeholder'));
 });
 

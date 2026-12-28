@@ -1,5 +1,5 @@
 // History stays in the app. A theme can open the panel but never receives a file name, path or history result.
-import { panelRoot } from '../panel-root.ts';
+import { panelRoot, placePanel } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
 import { PANEL_STYLE, panelTheme } from '../easel-style.ts';
 import { easelLink } from '../easel-art.ts';
@@ -15,30 +15,31 @@ const style = PANEL_STYLE + `
 dialog[open]{display:grid;place-items:center}
 main{width:min(670px,100%);height:min(720px,100%);min-width:0}
 header{gap:8px;padding:14px}
-button[aria-pressed=true]{background:var(--surface);box-shadow:var(--lift)}
-header input{flex:1;min-width:120px;background:var(--surface);border:var(--edge);user-select:text;-webkit-user-select:text}
+button[aria-pressed=true]{background:var(--m-surface);box-shadow:var(--m-lift)}
+header input{flex:1;min-width:120px;background:var(--m-surface);border:var(--m-edge);user-select:text;-webkit-user-select:text}
 nav,footer{padding:8px 14px;flex-wrap:wrap}
-nav{border-bottom:var(--edge)}
+nav{border-bottom:var(--m-edge)}
 nav small{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-small,output{font-size:12px;opacity:.78}
+small,output{font-size:12px;opacity:.86}
 section{flex:1;min-height:0;overflow:auto;padding:0 12px 12px}
 section>button{width:100%;gap:12px;justify-content:flex-start;text-align:left;padding:10px}
 strong,small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 span{flex:1;min-width:0}
-b{display:grid;place-items:center;width:34px;height:34px;border-radius:var(--r);background:color-mix(in srgb,var(--tint) 38%,var(--surface));font-size:18px}
-h3{font-size:12px;margin:16px 10px 6px;opacity:.75}
+b{display:grid;place-items:center;width:34px;height:34px;border-radius:var(--m-r);background:color-mix(in srgb,var(--m-tint) 38%,var(--m-surface));font-size:18px}
+h3{font-size:12px;margin:16px 10px 6px;opacity:.86}
 p{margin:15% 20px;text-align:center}
-footer{border-top:var(--edge)}
-dialog.docked[open]{display:flex;position:absolute;inset:0;margin:0;background:none;padding:0;color:inherit;--line:color-mix(in srgb,currentColor 11%,transparent)}
+footer{border-top:var(--m-edge)}
+dialog.docked[open]{display:flex;position:absolute;inset:0;margin:0;background:none;padding:0;color:inherit;--m-line:color-mix(in srgb,currentColor 11%,transparent)}
 .docked main{width:100%;height:100%;border:0;background:none;border-radius:0;box-shadow:none}
 dialog.docked header,dialog.docked nav{background:none;box-shadow:none;padding:9px 10px;gap:4px;border:0}
 .docked header strong{flex:1;font-size:17px;letter-spacing:-.4px;padding-left:6px}
-.docked header input{flex:1 0 100%;min-width:0;background:var(--line);border:0;font-weight:400;padding:9px 12px}
+.docked header input{flex:1 0 100%;min-width:0;background:color-mix(in srgb,currentColor 8%,transparent);border:0;font-weight:400;padding:9px 12px}
+.docked header input::placeholder{color:light-dark(color-mix(in srgb,currentColor 74%,transparent),color-mix(in srgb,currentColor 94%,transparent))}
 .docked section{padding:0 8px;overscroll-behavior:contain}
 .docked section>button{font-size:14px;gap:10px;padding:9px}
 .docked section strong{font-weight:540}
 .docked section small{margin-top:2px}
-.docked b{width:29px;height:31px;font-weight:500;border-radius:8px;background:var(--line)}
+.docked b{width:29px;height:31px;font-weight:500;border-radius:8px;background:var(--m-line)}
 .docked h3{margin:12px 8px 3px}
 .docked :is(header,nav,footer) button{font-size:12px;min-height:27px;padding:5px 7px}
 .docked footer{padding:9px;gap:2px}
@@ -49,7 +50,7 @@ dialog.docked header,dialog.docked nav{background:none;box-shadow:none;padding:9
 .docked section{min-height:92px}
 [hidden]{display:none}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px;padding:0 2px 8px}
-.grid>button{position:relative;display:block;aspect-ratio:1;width:100%;min-height:0;padding:0;border:0;border-radius:9px;overflow:hidden;background:var(--line,color-mix(in srgb,currentColor 11%,transparent))}
+.grid>button{position:relative;display:block;aspect-ratio:1;width:100%;min-height:0;padding:0;border:0;border-radius:9px;overflow:hidden;background:var(--m-line,color-mix(in srgb,currentColor 11%,transparent))}
 .grid>button:focus-visible{outline:2px solid var(--accent,#2876dc);outline-offset:1px}
 .grid img{display:block;width:100%;height:100%;object-fit:cover}
 .grid>button>em{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:22px;opacity:.45}
@@ -61,7 +62,7 @@ dialog.docked header,dialog.docked nav{background:none;box-shadow:none;padding:9
 
 export function installActivity(rt: Rt) {
   let close: (() => void) | null = null;
-  const { doc, win, container } = rt;
+  const { doc, win } = rt;
   function open(downloads: boolean, dock?: HTMLElement) {
     if (close || rt.behaviors.easels.busy() || rt.behaviors.boosts.busy()) return false;
     rt.behaviors.menus.close();
@@ -73,11 +74,11 @@ export function installActivity(rt: Rt) {
     };
     const host = el('div');
     host.setAttribute('data-activity', '');
-    const shadow = panelRoot(host, rt);
+    const shadow = panelRoot(host, rt, 'activity', style);
     const dialog = el('dialog');
     dialog.setAttribute('aria-label', 'Media and downloads');
     panelTheme(dialog, rt.themeInfo.id, rt.state?.settings);
-    dialog.style.setProperty('--tint', rt.vm?.space.color || '#bcc2fc');
+    dialog.style.setProperty('--m-tint', rt.vm?.space.color || '#bcc2fc');
     const appearance = rt.view.rootElement()?.getAttribute('m-appearance');
     if (appearance === 'light' || appearance === 'dark') dialog.style.colorScheme = appearance;
     const main = el('main'), header = el('header'), nav = el('nav'), footer = el('footer'), list = el('section');
@@ -303,7 +304,7 @@ export function installActivity(rt: Rt) {
     dialog.onclick = e => { if (!dock && e.target === dialog) dismiss(); };
     main.append(header, nav, list, footer);
     dialog.append(main);
-    shadow.append(el('style', style), dialog);
+    shadow.append(dialog);
     if (dock) {
       header.replaceChildren(el('strong', downloads ? 'Downloads' : 'Media'), refresh, search);
       dialog.setAttribute('open', '');
@@ -318,7 +319,7 @@ export function installActivity(rt: Rt) {
         else rt.behaviors.ends.closeLibrary();
       };
     } else {
-      (container.nodeType === 9 ? doc.body : container).appendChild(host);
+      placePanel(host, rt);
       dialog.showModal();
       rt.panelChanged();
     }

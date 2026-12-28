@@ -9,6 +9,7 @@
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
 import { panelAt, panelRoot } from '../panel-root.ts';
+import { arranged } from '../own-layout.ts';
 import { panelTheme } from '../easel-style.ts';
 import { REMOVE_PREFIX, STORE_REPORT, STORE_TRY, THEME_EXPORT, THEME_SHARE, themeText, UNLINK_PREFIX } from '../settings-form.ts';
 import { NEW_SPACE_THEME, newSpaceTheme, spaceThemeId } from '../space-theme.ts';
@@ -128,8 +129,8 @@ export function installThemeStore(rt: Rt) {
   const colors = (el: HTMLElement, t: StoreTheme) => {
     const c = t.pictures?.[mode()];
     if (!c) return;
-    el.style.setProperty('--tp', c.paper);
-    el.style.setProperty('--ti', c.ink);
+    el.style.setProperty('--m-tp', c.paper);
+    el.style.setProperty('--m-ti', c.ink);
   };
 
   const setTheme = (space: string, theme: string | null) => rt.dispatch('space.setTheme', { space, theme }, 'behavior') !== false;
@@ -161,6 +162,11 @@ export function installThemeStore(rt: Rt) {
     tryBar();
     refresh();
   }
+  /** Light or dark as the sidebar is: its own choice, else the system's. */
+  const scheme = () => {
+    const own = view.rootElement()?.getAttribute('m-appearance');
+    return own === 'light' || own === 'dark' ? own : 'light dark';
+  };
   function tryBar() {
     const t = kept.trying;
     const space = t && spaces().find((s) => s.id === t.space);
@@ -180,7 +186,7 @@ export function installThemeStore(rt: Rt) {
     if (!words) return rt.panelChanged();
     bar = h('div', { 'data-theme-try': '' });
     bar.style.cssText = 'all:initial!important;position:fixed!important;left:50%!important;bottom:18px!important;transform:translateX(-50%)!important;z-index:2147483000!important;display:block!important;pointer-events:auto!important';
-    panelRoot(bar, rt).append(h('style', {}, TRY_STYLE), h('div', { class: 'try', role: 'group', 'aria-label': words },
+    panelRoot(bar, rt, 'try-bar', TRY_STYLE).append(h('div', { class: 'try', role: 'group', 'aria-label': words, style: `color-scheme:${scheme()}` },
       h('span', { role: 'status' }, words), h('button', { click: () => endTry(false) }, 'Put Back'), h('button', { class: 'go', click: () => endTry(true) }, 'Keep It')));
     view.rootElement()?.append(bar);
     rt.panelChanged();
@@ -208,7 +214,7 @@ export function installThemeStore(rt: Rt) {
     if (!c) return;
     if (at != null && !c.el.classList.contains('live')) {
       const r = c.pic.getBoundingClientRect();
-      c.el.style.setProperty('--way', at < r.left + r.width / 2 ? '-1' : '1');
+      c.el.style.setProperty('--m-way', at < r.left + r.width / 2 ? '-1' : '1');
     }
     c.el.classList.add('live');
     void c.flip.offsetWidth; // (its front as it stands first: the turn starts from it)
@@ -276,7 +282,7 @@ export function installThemeStore(rt: Rt) {
   const spaceMark = (s: { emoji?: string, color?: string }) => {
     if (s.emoji) return h('span', { 'aria-hidden': 'true' }, themeText(s.emoji, 8));
     const dot = h('i', { class: 'dot' });
-    if (/^#[0-9a-f]{3,8}$/i.test(s.color ?? '')) dot.style.setProperty('--c', s.color!);
+    if (/^#[0-9a-f]{3,8}$/i.test(s.color ?? '')) dot.style.setProperty('--m-c', s.color!);
     return dot;
   };
   /** What can be done with a theme, its main one first: on a card's back, and at the head of the theme's page. */
@@ -324,13 +330,16 @@ export function installThemeStore(rt: Rt) {
     const sort = h('select', { 'aria-label': 'Order', 'data-key': 'sort', change: () => { kept.sort = sort.value; refresh(); } }, STORE_SORTS.map((s) => h('option', { value: s.id }, s.name)));
     sort.value = kept.sort;
     const modes = modeSwitch();
-    const top = h('header', { class: 'top' },
-      h('div', { class: 'bar' }, h('h1', { tabindex: -1 }, 'Themes'), h('span', { class: 'pick' }, h('i', { 'aria-hidden': 'true' }, 'for'), picker, down()), h('span', { class: 'gap' }),
-        h('span', { class: 'find' }, svg('M9.2 9.2 12.5 12.5M10 6A4 4 0 1 1 2 6 4 4 0 0 1 10 6'), field), modes, doneButton()),
-      h('div', { class: 'bar second' }, groups, h('span', { class: 'gap' }), h('span', { class: 'pick' }, sort, down())));
+    const top = h('header', { class: 'top' });
+    const title = h('h1', { tabindex: -1 }, 'Themes'), done = doneButton();
+    const space = h('span', { class: 'pick' }, h('i', { 'aria-hidden': 'true' }, 'for'), picker, down()), order = h('span', { class: 'pick' }, sort, down());
+    const find = h('span', { class: 'find' }, svg('M9.2 9.2 12.5 12.5M10 6A4 4 0 1 1 2 6 4 4 0 0 1 10 6'), field);
     const foot = h('section', { class: 'foot', 'aria-label': 'Add a theme' });
     body = h('div', { class: 'body', tabindex: -1, scroll: () => { kept.top = body.scrollTop; top.classList.toggle('under', kept.top > 0); drawings.quiet(); } }, grid, nothing, foot);
-    store.replaceChildren(top, body, live);
+    store.replaceChildren(...arranged(rt.theme?.own, 'theme-store', doc, { title, space, find, modes, done, groups, sort: order, body }, () => {
+      top.append(h('div', { class: 'bar' }, title, space, h('span', { class: 'gap' }), find, modes, done), h('div', { class: 'bar second' }, groups, h('span', { class: 'gap' }), order));
+      return [top, body];
+    }), live);
     drawings.begin(body, 200);
 
     let choices = '';
@@ -454,8 +463,9 @@ export function installThemeStore(rt: Rt) {
       h('div', { class: 'stage' }, h('div', {}, shots.length ? [big, h('div', { class: 'strip' }, thumbs.map((x) => x.el), modes)] : h('p', { class: 'say' }, `${noPicture(t).textContent} ${t.here ? '' : 'Try It shows it in your own window.'}`)),
         h('aside', {}, facts, more)),
       h('p', { class: 'lead' }, t.description || 'Its author wrote no description.'), options?.el, t.here && where));
-    const top = h('header', { class: 'top' }, h('div', { class: 'bar' }, h('button', { class: 'crumb', 'data-key': 'back', click: () => open(null) }, svg('M8.8 3 4.8 7l4 4'), 'Themes'), h('span', { class: 'gap' }), doneButton()));
-    store.replaceChildren(top, body, live);
+    const back = h('button', { class: 'crumb', 'data-key': 'back', click: () => open(null) }, svg('M8.8 3 4.8 7l4 4'), 'Themes'), done = doneButton();
+    store.replaceChildren(...arranged(rt.theme?.own, 'theme-store', doc, { back, done, body },
+      () => [h('header', { class: 'top' }, h('div', { class: 'bar' }, back, h('span', { class: 'gap' }), done)), body]), live);
     drawings.begin(body, 420);
     let at = '';
     refresh = () => {
@@ -544,7 +554,7 @@ export function installThemeStore(rt: Rt) {
   function dress() {
     panelTheme(store, rt.themeInfo.id, rt.state?.settings);
     const key = pageAccent(rt.themeInfo.id, rt.state?.settings?.themes?.[rt.themeInfo.id], rt.vm?.space?.color);
-    if (key) store.style.setProperty('--key', key); // (else the theme's, or its scheme's: `panelTheme`)
+    if (key) store.style.setProperty('--m-key', key); // (else the theme's, or its scheme's: `panelTheme`)
   }
   /** What the page is made for: anything else that changes is drawn into it as it stands. */
   const madeFor = () => { const f = features(); return JSON.stringify([f?.userThemes ?? null, f?.themeStore ?? null]); };
@@ -553,17 +563,16 @@ export function installThemeStore(rt: Rt) {
     mount = h('div', { 'data-theme-store': '' });
     mount.style.cssText = `all:initial!important;display:block!important;contain:strict!important;overflow:hidden!important;border-radius:inherit!important;${
       win.getComputedStyle(slot).position === 'static' ? 'position:relative!important;height:100%!important;width:100%!important' : 'position:absolute!important;inset:0!important;z-index:1!important'}`;
-    root = panelRoot(mount, rt);
+    root = panelRoot(mount, rt, 'theme-store', STORE_STYLE);
     live = h('output', { class: 'sr', 'aria-live': 'polite' });
     store = h('main', { class: barSays ? 'store trying' : 'store', 'aria-label': 'Themes', keydown: keys, pointermove: (e: PointerEvent) => { lastX = e.clientX; } });
     // (Which part has the keyboard, for the page's next draw in another theme. The page is held still while that theme
     // comes, and lets go of the keys by itself: still this one's.)
     store.addEventListener('focusin', (e) => { kept.focus = (e.target as HTMLElement).dataset?.key ?? null; });
     store.addEventListener('focusout', (e) => { if (!e.relatedTarget && !slot.inert && !away) kept.focus = null; });
-    const own = view.rootElement()?.getAttribute('m-appearance');
-    store.style.colorScheme = own === 'light' || own === 'dark' ? own : 'light dark';
+    store.style.colorScheme = scheme();
     dress();
-    root.append(h('style', {}, STORE_STYLE), store);
+    root.append(store);
     slot.append(mount);
     const focus = kept.focus;
     drawnFor = madeFor();

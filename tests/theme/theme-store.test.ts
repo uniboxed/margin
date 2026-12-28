@@ -98,7 +98,11 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
         });
 
         await t.test('the keyboard alone: Tab to a card, which turns; the arrow keys; Return for its page; Escape back to it', async () => {
-          await store(page).locator('select').last().focus();
+          // (From the last control above the list, whichever a theme's own arrangement puts there.)
+          await store(page).evaluate((el) => {
+            const root = el.shadowRoot!, list = root.querySelector('.body')!;
+            [...root.querySelectorAll<HTMLElement>('button,select,input')].filter((c) => c.compareDocumentPosition(list) & 4 /* before it */).pop()!.focus();
+          });
           await page.keyboard.press('Tab');
           await eventually(async () => assert.deepEqual(await turned(page), [PACKAGE_THEMES[0]]));
           await page.keyboard.press('ArrowRight');
@@ -191,15 +195,16 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
           await option('accent').locator('input[type=color]').fill('#aa3366');
           await eventually(async () => assert.deepEqual((await sent(page, 'updateThemeSettings')).at(-1), { themeId: id, patch: { marginAccent: '#aa3366' } }));
           await save(page, { themes: { [id]: { marginText: 'larger', marginAccent: '#aa3366' } } });
-          assert.ok(await store(page).locator('.store').evaluate((e) => (e as HTMLElement).style.getPropertyValue('--key').startsWith('light-dark(')));
+          assert.ok(await store(page).locator('.store').evaluate((e) => (e as HTMLElement).style.getPropertyValue('--m-key').startsWith('light-dark(')));
           // One of its own: a color scheme takes Margin's page along, till it's put back.
-          const mine = ownOptions(id)[0], other = mine.choices.find((c) => c.value !== null)!, paper = () => store(page).locator('.store').evaluate((e) => (e as HTMLElement).style.getPropertyValue('--paper'));
+          const mine = ownOptions(id)[0], other = mine.choices.find((c) => c.value !== null)!, paper = () => store(page).locator('.store').evaluate((e) => (e as HTMLElement).style.getPropertyValue('--m-paper'));
           await option(mine.id).getByRole('button', { name: other.name, exact: true }).click();
           await eventually(async () => assert.deepEqual((await sent(page, 'updateThemeSettings')).at(-1), { themeId: id, patch: { [optionKey(mine.id)]: other.value } }));
           assert.equal(await paper(), '');
           await save(page, { themes: { [id]: { [optionKey(mine.id)]: other.value } } });
           assert.equal(await option(mine.id).getByRole('button', { name: other.name, exact: true }).getAttribute('aria-pressed'), 'true');
-          assert.equal((await paper()).startsWith('light-dark('), !!other.paint);
+          // (The theme's own word first: its sheet is painted already.)
+          assert.equal((await paper()).startsWith('var(--own-paper,light-dark('), !!other.paint);
           await save(page, { themes: {} });
           assert.equal(await paper(), '');
           // A slider by the keyboard, and its own Reset. The sidebar's width is every theme's.
@@ -414,8 +419,8 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
       await show(home);
       await eventually(async () => assert.equal(await drawn(), home.id));
       assert.equal(await bar.count(), 0);
-      // (Less only the room the bar took.)
-      await eventually(async () => { const top = await body.evaluate((b) => b.scrollTop); assert.ok(top > down - 50 && top <= down, `${top}, ${down} before`); });
+      // (Less only the room the bar took; or at the end, where this theme's own layout has it sooner.)
+      await eventually(async () => { const [top, end] = await body.evaluate((b) => [b.scrollTop, b.scrollHeight - b.clientHeight]); assert.ok(top <= down && (top > down - 50 || top > end - 2), `${top}, ${down} before, the end ${end}`); });
       await store(page).getByRole('button', { name: 'Themes', exact: true }).click();
       await eventually(async () => assert.ok(await store(page).locator('.body').evaluate((b) => b.scrollTop) > 100, 'the list as far down as it was'));
       // Left for a page: gone. Opened again: its list.
