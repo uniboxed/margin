@@ -9,8 +9,6 @@
 .arcadia.nextstep.blurred button.quick-light:not([m-hover]) { background: var(--n-bar2); box-shadow: var(--n-bar-gray); color: var(--n-fg); }
 .arcadia.nextstep button.quick-light[m-hover] { background: var(--n-grain-hover); }
 .arcadia.nextstep button.quick-light:active { background: #ffffff; box-shadow: inset 1px 1px 0 #000000, inset -1px -1px 0 #aaaaaa; }
-.nextstep .quick-light .w { fill: none; stroke: currentColor; stroke-width: 2; }
-.nextstep .quick-light .f { fill: currentColor; fill-rule: evenodd; }
 .nextstep .nx-qrow { flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 1px; padding: 1px 3px 2px; }
 .arcadia.nextstep .quick-field { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; height: auto; margin-right: 3px; padding: 0 28px 0 7px; border: 0; border-radius: 0; background: var(--n-field); box-shadow: var(--n-in); color: var(--n-fg); font: 13px/20px var(--n-font); text-align: left; outline: none; }
 .nextstep .quick-field[m-hover] .quick-copy { background: var(--n-hot); color: #000000; }

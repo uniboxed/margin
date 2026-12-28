@@ -9,7 +9,6 @@
 .nextstep .notice .notice-close { position: absolute; top: 3px; right: 3px; width: 15px; min-width: 0; height: 15px; min-height: 0; padding: 0; background: #aaaaaa; box-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #555555; color: #000000; }
 .nextstep .notice .notice-close::before { content: ""; position: absolute; inset: -5px; }
 .nextstep .notice .notice-close svg { position: absolute; left: 0; top: 0; width: 15px; height: 15px; }
-.nextstep .notice .w { fill: none; stroke: currentColor; stroke-width: 2; }
 .nextstep .notice-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
 .nextstep .notice button { position: relative; min-width: 80px; min-height: 24px; padding: 1px 12px 3px; border: 0; border-radius: 0; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/20px var(--n-font); outline: none; }
 .nextstep .notice button:is(:hover, :focus-visible) { background: var(--n-hot); color: #000000; --n-so: #555555; --n-sl: #ffffff; }

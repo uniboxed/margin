@@ -5,6 +5,7 @@
     <button class="backdrop" tabindex="-1" aria-label="Close the command bar" m-action="palette.close"></button>
     <div class="palette" m-class:dark-ink="{{palette.darkInk}}" m-class:nx-asked="{{palette.query}}" m-class:nx-in="{{palette.site}}" role="dialog" aria-label="Margin command palette" m-style:--site="{{palette.site.color}}" m-style:--site-ink="{{palette.site.ink}}">
       <span class="nx-pbar2" aria-hidden="true">Find or Open</span>
+      <button class="nx-wb nx-shut" type="button" tabindex="-1" data-help="Close" aria-label="Close" m-action="palette.close"><svg viewBox="0 0 15 15" aria-hidden="true"><path class="w" d="M3.6 3.6l7.8 7.8M11.4 3.6l-7.8 7.8"/></svg></button>
       <div class="nx-places">
         <span class="nx-place nx-every" aria-hidden="true"><i class="nx-pic"></i><b>Everything</b></span>
         <m-if test="palette.site"><span class="nx-place nx-chosen site-pill"><i class="nx-pic"><u></u></i><b>{{palette.site.name}}</b></span></m-if>
@@ -56,7 +57,7 @@
                   <m-if test="r.subtitle"><span class="detail">— {{r.subtitle}}</span></m-if>
                   <span class="spacer"></span>
                   <m-if test="r.deletable"><button class="row-x" type="button" aria-label="Delete Suggestion" title="Delete Suggestion" m-action="palette.forget" m-arg="{{r.id}}"><svg viewBox="0 0 15 15" aria-hidden="true"><path class="w" d="M3.6 3.6l7.8 7.8M11.4 3.6l-7.8 7.8"/></svg></button></m-if>
-                  <m-if test="r.badge"><span class="badge">{{r.badge}}</span><m-else><m-if test="r.goes"><span class="badge nx-goes">Open</span></m-if></m-else></m-if>
+                  <m-if test="r.badge"><span class="badge">{{r.badge}}</span><m-else><m-if test="r.isSearch"><span class="badge"><m-if test="palette.site">Search {{palette.site.name}}<m-else>Search the Web</m-else></m-if></span><m-else><m-if test="r.goes"><span class="badge nx-goes">Open</span></m-if></m-else></m-if></m-else></m-if>
                 </m-else>
               </m-if>
             </a>

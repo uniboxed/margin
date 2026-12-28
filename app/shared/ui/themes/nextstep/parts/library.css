@@ -22,8 +22,6 @@
 .arcadia.nextstep[m-sidebar-fixed] .nx-lbar .nx-lclose { display: none; }
 .nextstep .nx-lbar .nx-lw-min { left: 3px; right: auto; }
 .nextstep .nx-lbar .nx-lw-full { right: 22px; }
-.nextstep .nx-lib .w { fill: none; stroke: currentColor; stroke-width: 2; }
-.nextstep .nx-lib .f { fill: currentColor; fill-rule: evenodd; }
 /* The path. */
 .nextstep .nx-path { position: absolute; left: 8px; right: 8px; top: 62px; display: flex; align-items: flex-start; box-sizing: border-box; height: 92px; padding: 7px 0 0 12px; overflow: hidden; background: var(--n-list); box-shadow: var(--n-well); }
 .nextstep .nx-path::after { content: ""; position: absolute; left: 2px; right: 1px; bottom: 1px; height: 18px; border-top: 1px solid #000000; background: var(--n-grain); box-shadow: inset 1px 1px 0 var(--n-g2), inset -1px -1px 0 var(--n-g2); }

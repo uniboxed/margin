@@ -33,8 +33,6 @@
 .nextstep .margin-sidebar .window-button:is(:hover, :focus-visible) { background: var(--n-grain-hover); }
 .nextstep .margin-sidebar .window-button:active { background: #ffffff; box-shadow: inset 1px 1px 0 #000000, inset -1px -1px 0 #aaaaaa; }
 .nextstep .margin-sidebar .window-button:disabled { color: #555555; }
-.nextstep .margin-sidebar .w { fill: none; stroke: currentColor; stroke-width: 1.7; }
-.nextstep .margin-sidebar .f { fill: currentColor; fill-rule: evenodd; stroke: none; }
 
 /* ---- The main menu: a black title, then a raised cell for every command ---- */
 .nextstep .nx-head { position: relative; z-index: 3; flex: none; display: flex; align-items: flex-start; gap: 8px; }

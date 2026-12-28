@@ -173,6 +173,9 @@
 }
 .nextstep .nx-wb::before { content: ""; position: absolute; inset: -5px; }
 .nextstep .nx-wb svg { position: absolute; left: 0; top: 0; width: 15px; height: 15px; pointer-events: none; }
+/* (A small sign: a line, or a whole shape.) */
+.nextstep .w { fill: none; stroke: currentColor; stroke-width: 1.7; }
+.nextstep .f { fill: currentColor; fill-rule: evenodd; stroke: none; }
 .nextstep .nx-wb:is(:hover, :focus-visible) { background: var(--n-grain-hover); }
 .nextstep .nx-wb:active { background: #ffffff; box-shadow: inset 1px 1px 0 #000000, inset -1px -1px 0 #aaaaaa; }
 /* A key with words: raised, paler under the pointer, white and sunken while held; ⏎ on the one Return presses. */
