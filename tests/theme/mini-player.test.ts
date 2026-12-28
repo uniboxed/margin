@@ -28,6 +28,7 @@ const PLAYERS: Record<string, number[]> = {
   beos: [105, 105],
   pixel: [36, 72],
   aero: [84, 83],
+  dots: [80, 80],
   fluent: [56, 96, 1],
   macintosh: [56, 56],
   ubuntu: [60, 60],

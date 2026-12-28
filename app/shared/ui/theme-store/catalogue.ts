@@ -52,7 +52,7 @@ const ICON_SETS: Record<string, string> = {
 };
 const FONT_NAMES: Record<string, string> = {
   Inter: 'Inter', Selawik: 'Selawik', FamiljenGrotesk: 'Familjen Grotesk', IBMPlexSans: 'IBM Plex Sans', InstrumentSans: 'Instrument Sans',
-  Doto: 'Doto', Geist: 'Geist', Go: 'Go', GoogleSansFlex: 'Google Sans Flex',
+  Geist: 'Geist', Go: 'Go', HankenGrotesk: 'Hanken Grotesk', MarginDots: 'Margin Dots', GoogleSansFlex: 'Google Sans Flex',
   Figtree: 'Figtree', PressStart2P: 'Press Start 2P', ArkPixel: 'Ark Pixel', Platinum: 'Platinum System, Platinum Views',
   UbuntuSans: 'Ubuntu Sans',
   NotoSans: 'Noto Sans',

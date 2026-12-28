@@ -1,0 +1,39 @@
+{
+  "sidebar": {
+    "[m-page-toolbar]": "the bar over the page hides the address and the arrows itself; nothing here moves for it",
+    "[m-scrolling]": "the grip at the sidebar's edge is four pixels of dots, never as wide as the list's knob"
+  },
+  "favorites": {
+    "[data-sidebar]": "the round widgets are the same with the sidebar out over the page",
+    "[m-page-toolbar]": "the bar over the page hides the address and the arrows itself; nothing here moves for it"
+  },
+  "title": {
+    ".iconless": "the display has the name alone, in dots; the space's icon is its mark in the row of spaces",
+    "[data-sidebar]": "the display is the same with the sidebar out over the page",
+    "[m-page-toolbar]": "the bar over the page hides the address and the arrows itself; nothing here moves for it"
+  },
+  "rows": {
+    "[m-changed]": "a row's sign has no motion of its own when it changes"
+  },
+  "bottom": {
+    "prefers-color-scheme": "the widgets' colors are light-dark() values; no rule of their own for either"
+  },
+  "library": {
+    "[aria-checked]": "a space edited on its card is the space editor's part (space-editor.css)",
+    "[m-changed]": "a section's widget gives way under the press; its sign has no motion of its own",
+    "[m-grounded]": "a space's card is the same black or white widget whatever the space's colors: its color is the dot on its display"
+  },
+  "progress": {
+    "[data-sidebar]": "the pill of dots hangs on the page's top edge wherever the sidebar is"
+  },
+  "palette": {
+    ".dark-ink": "the picked row is black on white or white on black, never the space's color",
+    ".folder": "a folder's name is a pill as a space's is"
+  },
+  "loader": {
+    "[m-with-icon]": "the row of dots stands under an app's icon as it stands alone"
+  },
+  "split": {
+    "prefers-reduced-motion": "the grips have no motion"
+  }
+}
