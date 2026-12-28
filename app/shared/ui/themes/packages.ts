@@ -24,7 +24,7 @@ export const ARCADIA_LOOKS: Readonly<Record<string, Look>> = Object.freeze({
   crowd: { sites: true },
   fluent: { strip: true, foot: true },
   adwaita: { bar: true, title: true, rows: true, names: true },
-  carbon: { bar: true, title: true, rows: true, names: true },
+  carbon: { strip: true, cards: true },
   shadcn: { bar: true, title: true, names: true },
   'one-ui': { title: true, names: true, cards: true },
   dots: { title: true, cards: true },

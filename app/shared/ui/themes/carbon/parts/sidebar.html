@@ -1,0 +1,36 @@
+<!-- sidebar: Carbon's UI shell. The header across the window's top (<div class="strip">): the sidebar's button, whose space
+     it is, Back, Forward and Reload, the address as the header's search, the window's buttons. Under it the side navigation:
+     the spaces as contained tabs, the favorites as tiles, the tabs as a table, and a pair of buttons on its bottom edge. -->
+  <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+    <div class="strip" m-attr:data-front="{{window.focused}}">
+      <!-- part: top -->
+      <div class="head-name">
+        <!-- part: title -->
+        <m-drag-region class="head-drag"></m-drag-region>
+      </div>
+      <!-- part: address -->
+    </div>
+    <!-- The spaces: contained tabs, each one's icon (its number where it has none), a line on top of the one in front. More
+         than fit: narrower, then they scroll. -->
+    <nav class="spaces" aria-label="Spaces" m-fit="items">
+      <m-for each="spaces" as="s">
+        <button class="chip" data-space-id="{{s.id}}" m-class:active="{{s.active}}" m-class:iconless="{{s.iconless}}" m-attr:aria-label="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-style:--chip-color="{{s.color}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space"><span class="chip-face" aria-hidden="true"><span class="chip-icon">{{s.emoji}}</span><span class="chip-n">{{s.number}}</span></span><span class="chip-tip" aria-hidden="true"><span class="tip-name">{{s.label}}</span><m-if test="s.hasProfile"><span class="tip-profile">{{s.profile}}</span></m-if><m-if test="s.hasKeys"><span class="tip-keys"><m-for each="s.keys" as="k"><span class="tip-key">{{k.label}}</span></m-for></span></m-if></span></button>
+      </m-for>
+      <!-- (Create a Space: the space being made, in front.) -->
+      <m-if test="newSpace"><span class="chip active iconless making" aria-hidden="true"><span class="chip-face"><!-- icon: plus --><svg class="line-icon" viewBox="0 0 16 16"></svg></span></span></m-if>
+    </nav>
+    <!-- part: favorites -->
+    <!-- part: create-space -->
+    <div class="space-pane">
+      <!-- (Edited from the Library's Spaces: on the space's card there.) -->
+      <m-if test="library.editing"><m-else><m-editor class="editor-slot"></m-editor></m-else></m-if>
+      <!-- part: rows -->
+    </div>
+    <!-- part: player -->
+    <!-- part: update -->
+    <!-- What's being downloaded and what just was: Margin's own cards (their names are never a theme's). -->
+    <div class="downloads-slot"></div>
+    <!-- part: bottom -->
+    <!-- The sidebar's edge by the page: drag to resize. -->
+    <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
+  </aside>

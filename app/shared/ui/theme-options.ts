@@ -65,9 +65,9 @@ const SQUARE = new Set(['pixel', 'blocks', 'carbon', 'metro', 'gray', 'luna', 'a
 /** The page's edge is a line of the theme's own, drawn as its shadow: nothing to make softer. */
 const LINED = new Set(['pixel', 'blocks', 'gray', 'aero', 'plasma', 'platinum', 'beos', 'omarchy', 'macintosh', 'dos']);
 /** No shadow of their own. */
-const FLAT = new Set(['material', 'luna', 'metro']);
+const FLAT = new Set(['material', 'carbon', 'luna', 'metro']);
 /** Favorites that are tiles (the others' are rows, as high as the rest). */
-const TILED = new Set(['arcadia', 'pixel', 'liquid-glass', 'material', 'blocks', 'crowd', 'one-ui', 'dots', 'metro', 'shadcn', 'aqua', 'fluent',
+const TILED = new Set(['arcadia', 'pixel', 'liquid-glass', 'material', 'blocks', 'crowd', 'one-ui', 'dots', 'metro', 'shadcn', 'carbon', 'aqua', 'fluent',
   'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos']);
 /** The accent these start with is their own or the Mac's, not the space's color. */
 const OWN_ACCENT = new Set(['arcadia', 'liquid-glass', 'blocks', 'aqua', 'aero', 'gray',

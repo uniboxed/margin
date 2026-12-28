@@ -1,0 +1,14 @@
+.arcadia .release-slot { position: relative; z-index: 5; flex: none; height: 48px; margin: 0; }
+.arcadia .release-card { position: absolute; bottom: 0; box-sizing: border-box; width: 100%; border: 0; border-left: 3px solid var(--c-line); border-radius: 0; background: var(--c-tag); color: var(--c-text); font: 600 14px/18px var(--k-font); text-align: left; }
+.arcadia .release-title { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px 0 13px; }
+.arcadia .release-title span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
+.arcadia .release-title svg.k-i { flex: none; width: 16px; height: 16px; color: var(--c-link); opacity: 1; }
+.arcadia .release-controls { display: none; }
+.arcadia .release-card:is(:hover, :focus-within) { box-shadow: var(--c-lift); }
+.arcadia .release-card:is(:hover, :focus-within) .release-controls { display: grid; }
+.arcadia .release-card:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+.arcadia .release-controls button { display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 40px; padding: 0 16px 0 13px; border-radius: 0; overflow: hidden; background: none; color: inherit; font: 400 14px/18px var(--k-font); text-align: left; white-space: nowrap; }
+.arcadia .release-controls button:disabled { color: var(--c-text2); }
+.arcadia .release-controls svg.k-i { flex: none; width: 16px; height: 16px; opacity: 1; }
+.arcadia .release-controls .restart.restart { height: 48px; background: var(--c-fill); color: #ffffff; }
+@media (prefers-reduced-motion: no-preference) { .arcadia .release-controls { animation: carbon-fade 110ms var(--c-in); } }
