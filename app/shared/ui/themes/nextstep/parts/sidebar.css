@@ -35,7 +35,7 @@
 .nextstep .margin-sidebar .window-button:disabled { color: #555555; }
 
 /* ---- The main menu: a black title, then a raised cell for every command ---- */
-.nextstep .nx-head { position: relative; z-index: 5; flex: none; display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 8px; container: nx-head / inline-size; }
+.nextstep .nx-head { position: relative; z-index: 5; flex: none; display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 8px; }
 .nextstep .nx-menu { flex: none; width: 114px; border: solid #000000; border-width: 0 1px 1px 0; background: var(--n-face); }
 .nextstep .nx-mt {
   display: flex; align-items: center; height: 21px; padding: 0 5px; border-bottom: 1px solid #000000; background: var(--n-title); color: #ffffff; font-weight: 700; line-height: 20px;
@@ -158,6 +158,7 @@
 .arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .side > .docked-only { display: none; }
 
 /* ---- In a slim sidebar and out over the page the player has the whole width under the menu. ---- */
+.arcadia.nextstep:not([data-sidebar="hidden"], [data-sidebar="peek"]) .nx-head { container: nx-head / inline-size; }
 @container nx-head (max-width: 229px) { .nextstep .nx-menu { width: 100%; border-right-width: 0; } }
 .arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .nx-head { gap: 0; }
 .arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .nx-menu { width: 100%; border-right-width: 0; }

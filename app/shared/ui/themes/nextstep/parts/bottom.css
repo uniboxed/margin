@@ -1,19 +1,6 @@
 /* The shelf: every space a lit solid, the open one on a white plate; one row, however many (they stand closer, then it scrolls). */
 .nextstep .nx-shelf { flex: none; display: flex; justify-content: safe center; height: 36px; margin: 7px 7px 0; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
-.nextstep .margin-sidebar .chip { --solid: var(--p-gem); flex: 0 1 44px; display: block; min-width: 20px; height: 36px; padding: 0; border: 0; background: none; color: var(--n-fg); font: 13px/15px var(--n-font); text-align: center; outline: none; }
-.nextstep .margin-sidebar .chip:nth-of-type(8n+2) { --solid: var(--p-ball); }
-.nextstep .margin-sidebar .chip:nth-of-type(8n+3) { --solid: var(--p-pyr); }
-.nextstep .margin-sidebar .chip:nth-of-type(8n+4) { --solid: var(--p-box); }
-.nextstep .margin-sidebar .chip:nth-of-type(8n+5) { --solid: var(--p-can); }
-.nextstep .margin-sidebar .chip:nth-of-type(8n+6) { --solid: var(--p-cone); }
-.nextstep .margin-sidebar .chip:nth-of-type(8n+7) { --solid: var(--p-ring); }
-.nextstep .margin-sidebar .chip:nth-of-type(8n+8) { --solid: var(--p-star); }
-.nextstep .margin-sidebar .chip[data-mark="◆"] { --solid: var(--p-gem); }
-.nextstep .margin-sidebar .chip[data-mark="●"] { --solid: var(--p-ball); }
-.nextstep .margin-sidebar .chip[data-mark="▲"] { --solid: var(--p-pyr); }
-.nextstep .margin-sidebar .chip[data-mark="■"] { --solid: var(--p-box); }
-.nextstep .margin-sidebar .chip[data-mark="★"] { --solid: var(--p-star); }
-.nextstep .margin-sidebar .chip[data-mark="○"] { --solid: var(--p-ring); }
+.nextstep .margin-sidebar .chip { flex: 0 1 44px; display: block; min-width: 20px; height: 36px; padding: 0; border: 0; background: none; color: var(--n-fg); font: 13px/15px var(--n-font); text-align: center; outline: none; }
 .nextstep .nx-plate { display: block; width: min(100%, 38px); height: 34px; margin: 1px auto 0; border-radius: 5px; }
 .nextstep .nx-plate::before { content: ""; display: block; width: min(100%, 28px); height: 28px; margin: 0 auto; translate: 0 3px; background: var(--solid) center / contain no-repeat; }
 .nextstep .chip-icon { display: none; font: 20px/34px var(--n-font); --hair: 0 0 1px currentColor; text-shadow: var(--hair), var(--hair), var(--hair); }
