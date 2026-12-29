@@ -451,18 +451,23 @@ enum MarginMenu {
         EditKey(title: "Select All", action: #selector(NSText.selectAll(_:)), key: "a", shift: false),
     ]
 
+    // Every browser's own keys, over a page too. (One that a command was given before they were the menu's is that command's.)
+    static let pageKeys: [MarginMenuAction: String] = [.back: "[", .forward: "]", .reload: "r"]
+
     // The keys Margin's items show: the ones it holds now (`bindings`: Settings › Shortcuts' own, over the defaults; over a page or
     // an app only what's held there). A command with none left shows none. `settings`: ⌘, is Margin's (over a page it's the browser's).
     static func setKeys(_ bindings: [Combo: AppCommand], settings: Bool = true, in bar: NSMenu, target: MarginMenuTarget) {
         (target.keys, target.settingsKey) = (bindings, settings)
+        let given = Set(bindings.keys.compactMap { equivalent($0) }.filter { $0.mods == .command }.map(\.key))
         for item in items(of: bar) {
             guard let action = (item.representedObject as? String).flatMap(MarginMenuAction.init(rawValue:)) else { continue }
             if action == .settings { item.keyEquivalent = settings ? "," : "" }
+            if let key = pageKeys[action] { item.keyEquivalent = given.contains(key) ? "" : key }
             if let command = action.command { shows(command, on: item, of: bindings) }
         }
     }
     // Every item, those in a menu's own menus too.
-    static func items(of menu: NSMenu) -> [NSMenuItem] { menu.items.flatMap { [$0] + ($0.submenu.map(items(of:)) ?? []) } }
+    static func items(of menu: NSMenu) -> [NSMenuItem] { menu.items.flatMap { [$0] + ($0.submenu.map { items(of: $0) } ?? []) } }
     static func shows(_ command: AppCommand, on item: NSMenuItem, of bindings: [Combo: AppCommand]) {
         // (⌘T opens the command bar whatever other key it has.)
         let its = bindings.filter { $0.value == command }.keys.sorted { ($0.description != "⌘KeyT" ? 1 : 0, $0.description) < ($1.description != "⌘KeyT" ? 1 : 0, $1.description) }
@@ -554,8 +559,7 @@ enum MarginMenu {
                           ways("Go to Pane", [own("Left", .paneLeft), own("Right", .paneRight), own("Above", .paneUp), own("Below", .paneDown)]),
                           ways("Move Pane", [own("Left", .movePaneLeft), own("Right", .movePaneRight), own("Up", .movePaneUp), own("Down", .movePaneDown)]),
                           .separator(),
-                          // (Every browser's own keys, over a page too.)
-                          own("Back", .back, "["), own("Forward", .forward, "]"), own("Reload Page", .reload, "r"),
+                          own("Back", .back), own("Forward", .forward), own("Reload Page", .reload),
                           .separator(),
                           own("Ask Smart Intelligence…", .intelligence)]
                  + [.separator(), fullScreenItem ? item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])

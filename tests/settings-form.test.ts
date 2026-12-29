@@ -579,7 +579,7 @@ test('Settings › Browser: only an installed browser is chosen; what Margin.app
 
 test('Settings: a shortcut is refused by name when Margin\'s menu has it, or when it would only be typing', () => {
   const taken = (id: string, combo: string) => shortcutTaken(id, combo, {}, MAC_KEYS);
-  for (const [combo, name] of [['Meta+KeyC', 'Copy'], ['Meta+KeyV', 'Paste'], ['Meta+KeyN', 'New Window'], ['Meta+KeyW', 'Close Tab'], ['Meta+KeyQ', 'Quit'], ['Meta+Comma', 'Settings']]) {
+  for (const [combo, name] of [['Meta+KeyC', 'Copy'], ['Meta+KeyV', 'Paste'], ['Meta+KeyN', 'New Window'], ['Meta+KeyW', 'Close Tab'], ['Meta+KeyQ', 'Quit'], ['Meta+Comma', 'Settings'], ['Meta+KeyR', 'Reload Page'], ['Meta+BracketLeft', 'Back'], ['Meta+BracketRight', 'Forward']]) {
     assert.match(taken('nextTab', combo) ?? '', new RegExp(`already used for “${name}`), combo);
   }
   for (const id of ['sidebarShortcut', 'nextTab']) assert.equal(taken(id, 'Ctrl+Meta+KeyS'), null, `nothing has ⌃⌘S any more: ${id}`);

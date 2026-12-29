@@ -231,12 +231,16 @@ func marginWindowTests() {
     MarginMenu.setKeys(rebound.filter { $0.value != .togglePin }, in: bar, target: target)
     check("hosted: a changed key is the menu's too, one taken away is gone from it", key(.toggleSidebar).map { $0 == ("b", [.command, .control]) } == true && key(.newTab).map { $0 == ("t", .command) } == true
           && key(.copyAddress)?.0 == "" && key(.pinTab)?.0 == "" && key(.intelligence).map { $0 == (arrow(NSF5FunctionKey), .command) } == true, "\(String(describing: key(.toggleSidebar))) \(String(describing: key(.newTab))) \(String(describing: key(.copyAddress))) \(String(describing: key(.intelligence)))")
+    // ⌘R given to a command before it was Reload's (Settings gives it to none now): that command's alone, never on two items.
+    MarginMenu.setKeys(ShortcutSet.bindings(from: ["toggle-pin": ["Meta+KeyR"]]), in: bar, target: target)
+    check("hosted: a page's own key on a command of Margin's: beside that one alone", key(.pinTab).map { $0 == ("r", .command) } == true && key(.reload)?.0 == "" && key(.back)?.0 == "[",
+          "\(String(describing: key(.pinTab))) \(String(describing: key(.reload)))")
     // Over an app only what's held there shows its key: ⌘L, ⌘D and ⇧⌘T are the app's, and ⌘, its own settings.
     MarginMenu.setKeys(ShortcutSet.held(ShortcutSet.bindings, marginInFront: false, browser: false, spaces: 3, items: 4), settings: false, in: bar, target: target)
     check("hosted: over an app the menu shows the keys Margin holds there alone", [.editAddress, .pinTab, .reopenTab, .settings].allSatisfy { key($0)?.0 == "" }
           && [.newTab, .toggleSidebar, .nextTab, .paneLeft].allSatisfy { key($0)?.0.isEmpty == false }, "\(MarginMenuAction.allCases.filter { key($0)?.0 == "" })")
     MarginMenu.setKeys(ShortcutSet.bindings, in: bar, target: target)
-    check("hosted: …all of them again with Margin in front", key(.settings).map { $0 == (",", .command) } == true && key(.pinTab).map { $0 == ("d", .command) } == true)
+    check("hosted: …all of them again with Margin in front", key(.settings).map { $0 == (",", .command) } == true && key(.pinTab).map { $0 == ("d", .command) } == true && key(.reload)?.0 == "r")
     // The Spaces menu: them by name as it opens, the one shown ticked, once however often it opens; Pin Tab by what's shown.
     if let spaces = bar.items[5].submenu {
         var went: [Int] = []
