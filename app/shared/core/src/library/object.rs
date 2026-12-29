@@ -124,6 +124,7 @@ pub struct Library {
     history: RefCell<HistoryStore>,
     /// The person's last changes, each to be undone (actions/undo.rs): while Margin runs, never written.
     undo: RefCell<Undo>,
+    press: RefCell<Option<Box<crate::chat::turn::pressed::Press>>>,
 }
 
 /// A row picked in the command bar (`{ query, key }`): learned (learned.rs). Margin.app's own: not one of the library's
@@ -169,6 +170,7 @@ impl Library {
             learned: RefCell::new(learned),
             history: RefCell::new(history),
             undo: RefCell::new(Undo::default()),
+            press: RefCell::new(None),
             store: RefCell::new(store),
             host,
             compare,
@@ -430,6 +432,14 @@ impl Library {
     /// One action with its payload (L:205 `perform`): the rules on the state now, the changes stored, the observers
     /// told, then the requests kept and given to the sink, each in turn. A failure changes nothing and asks nothing.
     pub fn perform(&self, action: &str, payload: &Value) -> Performed {
+        if matches!(action, "addOn.run" | "addOn.next") {
+            let now = self.host.now();
+            let result = crate::chat::turn::pressed::pressed(&mut self.press.borrow_mut(), self, action, payload, now);
+            return Performed {
+                outcome: Outcome { ok: true, result, error: None, changes: vec![], requests: vec![] },
+                changed: BTreeSet::new(),
+            };
+        }
         if action == LEARN_PICK || action == LEARN_FORGET {
             return self.learn(action, payload);
         }
@@ -466,7 +476,7 @@ impl Library {
         let state = self.state();
         let env = self.host.env();
         let at = env.now;
-        let outcome = if matches!(action, "addOn.save" | "addOn.remove" | "addOn.read") {
+        let outcome = if matches!(action, "addOn.save" | "addOn.remove" | "addOn.read" | "addOn.choices") {
             super::add_ons::perform(self, action, payload, at)
         } else {
             actions::perform(&state, action, payload, env, &*self.compare)

@@ -41,15 +41,30 @@ fn words(value: &Value, max: usize) -> Result<&str, String> {
 /// Saved references are pairs of kind and library id. Never save or reuse a talk's short names.
 pub fn unpack(raw: &Value, ids: &mut Ids) -> Result<Object, String> {
     let mut raw = raw.as_object().cloned().ok_or("Choose an action.")?;
-    let mut map = |value: &mut Value| -> Result<(), String> {
-        if !value.is_object() {
-            return Ok(());
+    let name = raw.get("do").and_then(Value::as_str).unwrap_or("");
+    let step = steps::step(name).ok_or("Choose an action Margin knows.")?;
+    for &(key, holds, _) in step.fields {
+        if !steps::points_at(step, key, holds) {
+            continue;
         }
-        let target = serde_json::from_value(value["target"].clone()).map_err(|_| "Unknown item.")?;
-        *value = ids.of(target, words(&value["id"], 255)?).into();
-        Ok(())
-    };
-    for v in raw.values_mut() {
+        let Some(v) = raw.get_mut(key) else { continue };
+        let mut map = |value: &mut Value| -> Result<(), String> {
+            if !value.is_object() {
+                // Short names belong to one talk. Even alongside a real target they must never bind by accident.
+                let text = value.as_str().unwrap_or_default().trim();
+                return match holds {
+                    steps::Holds::Texts(..) if steps::reach(text, &Ids::default()) != steps::Reach::Nothing => Ok(()),
+                    steps::Holds::Place(_, words) if words.contains(&text) => Ok(()),
+                    _ => Err("Choose a page or an item from your library.".into()),
+                };
+            }
+            let target = serde_json::from_value(value["target"].clone()).map_err(|_| "Unknown item.")?;
+            if value.as_object().is_none_or(|o| o.len() != 2) {
+                return Err("Choose an item from your library.".into());
+            }
+            *value = ids.of(target, words(&value["id"], 255)?).into();
+            Ok(())
+        };
         if let Some(items) = v.as_array_mut() {
             for item in items {
                 map(item)?;
@@ -62,7 +77,8 @@ pub fn unpack(raw: &Value, ids: &mut Ids) -> Result<Object, String> {
 }
 
 pub fn can_save(name: &str) -> bool {
-    !matches!(name, "add_on" | "ask" | "offer" | "undo" | "read_page" | "find" | "help") && !name.contains("add_on")
+    !matches!(name, "ask" | "offer" | "undo" | "read_page" | "find" | "help" | "needs_drawing")
+        && !name.contains("add_on")
 }
 
 fn validate(library: &Library, v: &mut Value) -> Result<(), String> {
@@ -126,6 +142,18 @@ fn validate(library: &Library, v: &mut Value) -> Result<(), String> {
 }
 
 fn edit(library: &Library, action: &str, p: &Value, now: f64) -> Result<(Value, Vec<Change>), String> {
+    // The hand editor offers page commands from the same table that checks them on every press.
+    if action == "addOn.choices" {
+        let choices = steps::step("page")
+            .and_then(|step| {
+                step.fields.iter().find_map(|field| match field {
+                    ("what", steps::Holds::OneOf(values), _) => Some(*values),
+                    _ => None,
+                })
+            })
+            .unwrap_or_default();
+        return Ok((json!({"page":choices}), vec![]));
+    }
     let other = "This add-on changed. Open it again.";
     let id = p.get("id").map(|v| words(v, 64)).transpose()?;
     let old = id.and_then(|id| library.item(COLLECTION, id));

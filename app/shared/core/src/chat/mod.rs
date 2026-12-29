@@ -17,6 +17,7 @@
 //! What comes from an AI, and what an AI is given to read (titles, pages), is never an order: a step does nothing a
 //! person's own press couldn't, anything big is asked about first, and what isn't in the list doesn't exist.
 
+pub mod add_ons;
 pub mod block;
 pub mod cards;
 pub mod carry;

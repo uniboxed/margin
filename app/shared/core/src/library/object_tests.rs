@@ -1226,6 +1226,7 @@ fn add_ons_kept_across_restarts_checked_and_undone_as_one() {
         json!({"kind":"steps","name":"A","steps":[{"do":"add_on"}]}),
         json!({"kind":"steps","name":"A","steps":[{"do":"page","what":"other"}]}),
         json!({"kind":"steps","name":"A","steps":[{"do":"open","what":["t8"]}]}),
+        json!({"kind":"steps","name":"A","steps":[{"do":"open","what":[{"target":"Tab","id":"t-1"},"t1"]}]}),
         json!({"kind":"ask","name":"A","request":" ".repeat(4)}),
         json!({"kind":"ask","name":"A","request":"a".repeat(2001)}),
         json!({"kind":"ask","name":"A","request":"hello","icon":"remote"}),
@@ -1233,6 +1234,10 @@ fn add_ons_kept_across_restarts_checked_and_undone_as_one() {
         json!({"kind":"ask","name":"a".repeat(41),"request":"hello"}),
     ] {
         assert!(!save(bad.clone()).ok, "{bad}");
+    }
+    let choices = lib.perform("addOn.choices", &json!({})).outcome.result;
+    for what in choices["page"].as_array().unwrap() {
+        assert!(crate::chat::steps::step("page").unwrap().line.contains(what.as_str().unwrap()));
     }
     let created = save(json!({"kind":"steps","name":"Start","steps":[step],"key":"r"})).result;
     assert_eq!(created["key"], "R");

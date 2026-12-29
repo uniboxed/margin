@@ -344,6 +344,11 @@ pub fn plan(step: &Checked, names: &Names, world: &World, wish: &str, chat: &str
     };
     let title = |is: Is, real: &str| name_of(&state, is, real);
     match step.name {
+        "add_on" => {
+            let (action, payload, words) = super::add_ons::edit(step, world)?;
+            send(action, payload);
+            p.say = words;
+        }
         "open" => {
             let space = space_for("space")?;
             let place = step.text("where").unwrap_or("front");

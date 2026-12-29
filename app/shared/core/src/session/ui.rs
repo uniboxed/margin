@@ -123,7 +123,7 @@ pub fn trimmed(q: &str) -> &str {
 
 /// One open item as the UI draws it (`live`'s tab): its item, the UI's number, its place among them, whether it's
 /// the one in front, visible beside it (a split's pane, the card), playing, muted.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct LiveRow {
     pub item: String,
     pub number: i64,
@@ -175,6 +175,18 @@ impl Core {
             }
             json!({ "route": "perform", "action": action, "payload": p })
         };
+        // The host, never a saved step, identifies what is in front. Private rows live outside the library.
+        if matches!(kind, "addOn.run" | "addOn.next" | "ask.send")
+            && let Some(w) = window
+        {
+            if self.front_in(w).is_some_and(|id| id.starts_with("private-")) {
+                payload.insert("private".into(), true.into());
+            }
+            if kind != "ask.send" {
+                let live = self.live_plan(window, &mut |_| true).map(|(_, rows)| rows).unwrap_or_default();
+                payload.insert("live".into(), json!(live));
+            }
+        }
         match kind {
             "updateSettings" | "updateThemeSettings" => {
                 return json!({ "route": "settings", "kind": kind, "payload": payload });

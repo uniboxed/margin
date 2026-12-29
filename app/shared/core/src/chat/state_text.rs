@@ -235,6 +235,21 @@ impl Teller<'_, '_> {
             })
             .collect();
         out.push(format!("Spaces: {}.", spaces.join(", ")));
+        let add_ons = crate::library::add_ons::list(self.world.library);
+        if !add_ons.is_empty() {
+            let names = add_ons
+                .iter()
+                .map(|r| {
+                    format!(
+                        "{} {}{}",
+                        r["id"].as_str().unwrap_or(""),
+                        quoted(self.opening, r["name"].as_str().unwrap_or(""), 40),
+                        if r["on"] == false { " off" } else { "" }
+                    )
+                })
+                .collect::<Vec<_>>();
+            out.push(format!("Add-ons: {}", names.join(", ")));
+        }
         let shown = self.seen(&here);
         if form == Form::Usual && shown {
             self.pins(&state, &here, &mut out);
