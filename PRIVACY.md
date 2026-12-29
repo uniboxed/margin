@@ -1,13 +1,35 @@
 # Privacy
 
-Margin keeps browsing history on your device. It has no accounts, analytics or ads. Optional sharing in the Mac
-app uses Cloudflare when you choose an online feature.
+Margin keeps its library on your device. There is no Margin account, advertising or analytics. Online features
+include search suggestions, optional sharing and the web AI you can choose for Ask.
+
+## Asking a question
+
+**On This Mac** uses the model on your Mac where available. If you choose a web AI, Margin asks for your agreement
+before the first question to that provider. It uses the provider’s own sign-in. Requests count toward your plan.
+The provider’s rules for storage and use of your questions apply. Connecting a plan does not use it for automatic
+Brief updates. Installing or updating a provider’s program can download software and change your shell settings.
+
+- **What the AI sees.** Your question, earlier messages needed for the answer, and a summary of the window.
+  That can include space and folder names, shortened tab titles, site names, app names, pins, the theme and
+  changed settings. The summary uses sites in place of full web addresses. Text you type or ask it to read
+  can contain addresses or personal details. Use **See What’s Sent** to inspect the context.
+- **When it needs more.** A question can look up matching tabs, archive or history entries, or read text from
+  a page you ask about. Margin asks before sharing download names or reading a page that is neither in front
+  nor named in your request. Private windows stay out of Ask. Ask has no access to passwords or cookies.
+- **Conversations.** Margin saves chats and a record of changes on this computer. Closing the panel keeps the
+  conversation. Chats expire after 90 days without a new message, or sooner if you clear the corresponding
+  history or reach the limit of 200 chats. The oldest messages can be dropped from a long chat. Margin keeps
+  these conversations separate from the connected program’s normal chat list. Clearing local history cannot
+  erase copies a provider may retain. A change you made, such as a named theme, can outlive its chat.
+- **Requests and reports.** Margin removes recognized titles, site names and other private details when it
+  prepares a draft. Review what remains, including version information. Opening the form sends the text
+  to GitHub in the address, which can also appear in browser history. Searching existing issues sends the
+  search words there. You decide whether to submit a public issue. Report security concerns privately.
 
 ## What stays on your device
 
-- **Smart Intelligence on Mac** can summarize a selection or excerpt that you attach. The on-device
-  model receives the text and its app name or page title. Closing chat clears the conversation.
-  Only **Add to Brief** keeps a reviewed summary with its source label and time in this space.
+- **Local Brief** can keep a reviewed summary with its source label and time in this space.
   **Clear saved summaries** removes them. Margin keeps up to eight per space, 32 in all.
 - **Compare page** and **Compare editor** are opt-in for the current panel. They read the first
   1,800 characters of the supported page or focused editor when you start, when the panel regains
@@ -30,10 +52,10 @@ app uses Cloudflare when you choose an online feature.
   activity** compares the records on the Brief page locally without a model request.
 
 - **Your spaces, pinned tabs, folders, archive and settings** are kept in the browser's own extension storage and,
-  on a Mac, in Margin.app's folder (`~/Library/Application Support/Margin/`). They never leave your computer, except
-  through your browser's own sync if you use it.
-- **Your open tabs** (their addresses, titles and icons) are read so Margin can show them in its interface. They're
-  kept on your device only, and Margin's logs never contain page addresses, titles or page content.
+  on a Mac, in Margin.app's folder (`~/Library/Application Support/Margin/`). Your browser can sync its copy if you enable that feature.
+  Ask can include details as described above.
+- **Your open tabs** (their addresses, titles and icons) are read so Margin can show them in its interface. Margin’s
+  diagnostic logs exclude page addresses, titles and page content.
 - **Notes on sites' style sheets.** For a site whose style sheet files are named by their contents (most large
   sites), Margin keeps a short note of which of their rules it adjusts to fit the page beside its interface, so the
   next visit is faster: the site's address, the files' addresses and fingerprints of those rules, never the page's
@@ -45,13 +67,13 @@ app uses Cloudflare when you choose an online feature.
 - **What the command bar learned** (Margin.app): for each text you typed in it, the row you picked, how many times
   and when, so typing it again puts that row first. Kept in Margin.app's folder only (at most the last 500 picks,
   each forgotten as it ages), never in the browser's storage or its sync, never in Margin's logs (they say how many,
-  not what). Settings › Browsing › "Clear what the command bar learned" removes it.
+  not what). Search Settings for “Clear what the command bar learned” to remove it.
 - **Your history in Margin** (Margin.app): the pages you visit in the tabs Margin opens for you (their address,
   title, when, and which of Margin's tabs and spaces they were in), so the command bar can find them again. Only web
   pages, never a private or incognito window's, never a tab of your own outside Margin. Kept in Margin.app's folder
   only (`data/app/history/`), on this computer: never in the browser's storage or its sync, never in Margin's logs
-  (they say how many, not which), never sent anywhere. At most 90 days and 50,000 visits, the oldest going first.
-  Margin never reads your browser's own history. Settings › Browsing: "Keep history" turns it off (nothing more is
+  (they say how many, not which). Ask can use matching visits as described above. At most 90 days and 50,000 visits, the oldest going first.
+  Your browser’s own history is separate. In Settings, “Keep history” turns recording off (nothing more is
   kept and none is shown; it offers to clear what was kept); "Clear history…" removes the last hour, today or all of
   it; a page's ✕ in the command bar removes it.
 - **Firefox's recently closed windows:** Margin takes its own windows out of that list as they close, so they don't push yours out.
@@ -60,7 +82,7 @@ app uses Cloudflare when you choose an online feature.
   playback and clicks on explicit download links. Margin keeps the source page, without the media or download
   address. A request may have failed or been cancelled. "Show My Downloads" on your Mac shows the files in your Downloads
   folder, or in one you choose, and lets Margin watch that folder, so it can tell you when a download from a page in Margin
-  starts and ends. File names stay on your Mac and are never written to Margin's logs. "Stop Showing" ends it. Clearing
+  starts and ends. File names stay out of diagnostic logs. Ask can share names with your permission. "Stop Showing" ends it. Clearing
   history leaves the files alone.
 - **Easels and Boosts** stay local unless you choose to share them. A local file export or copy to the clipboard
   can include the links, notes and pictures you added.
@@ -73,7 +95,7 @@ Margin makes these requests without cookies for sites you visit.
 
 - **Search engine suggestions** in Margin's command bar are on by default. As you type, Margin can send search
   text to your selected engine for suggestions, without cookies. Turn off “Show search suggestions in the command
-  bar” under Settings → Browsing to keep these suggestions off. Local website matches still work.
+  bar” in Settings to keep these suggestions off. Local website matches still work.
 - **A site's icon, in Safari**, which doesn't give extensions the icons of open tabs: the icon the page names, or
   the site's own `/favicon.ico`. In Chrome and Edge, Margin uses the icons the browser already has.
 - **A page's own style sheets, fetched again**, when the page loads one its own scripts can't read (from another
@@ -98,7 +120,8 @@ lists and history work offline.
 
 ## Themes
 
-Themes you import are HTML and CSS only. They're shown in a page that can't run scripts or reach the network.
+Edits and themes made in Ask are saved locally. Making a theme does not publish it. A web AI receives the
+request as described above. Themes you import are HTML and CSS only. They're shown in a page that can't run scripts or reach the network.
 
 Opening the theme catalog in Settings requests a signed list from `margin-themes.margin-1f0.workers.dev`.
 Installing a theme downloads its package. The service sees the connection's IP address and timing. When you
