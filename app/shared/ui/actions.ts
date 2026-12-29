@@ -30,7 +30,7 @@ import { ICON_MAX } from './icon-text.ts';
 //     and menus make one, never `m-arg`, which carries one value. A field's
 //     kind is one of the above, `kind?` (that or null), `pin-or-folder?` (the
 //     pin or folder something goes before, or null: the end), `name` (a name
-//     as typed: at most 40 characters, no control characters), `emoji` (one
+//     as typed: at most 40 characters, no control characters), `title` (a tab's or pin's own name: 80), `emoji` (one
 //     whole character: ui/icon-text.ts), `hex` (#rgb or #rrggbb), or the list of values it may be.
 // `tab.unpin` takes the pin's id: a pinned tab is drawn as its pin's row
 // (shared/view.ts sidebar), whose id is the pin's, and a pin not open has
@@ -51,7 +51,7 @@ export const ACTIONS = Object.freeze({
   'tab.mute': 'tab',
   'tab.unload': 'tab',
   'tab.rename': 'tab',
-  'tab.setTitle': Object.freeze({ tab: 'tab', name: 'name' }),
+  'tab.setTitle': Object.freeze({ tab: 'tab', name: 'title' }),
   'tab.moveToSpace': Object.freeze({ tab: 'tab', space: 'space' }),
   'tab.nest': Object.freeze({ tab: 'tab', nextTo: 'tab' }),
   'tab.move': Object.freeze({ tab: 'tab', nextTo: 'tab', side: Object.freeze(['before', 'after']) }),
@@ -60,13 +60,15 @@ export const ACTIONS = Object.freeze({
   'pin.reset': 'pin',
   'pin.separate': 'pin',
   'pin.rename': 'pin',
-  'pin.setTitle': Object.freeze({ pin: 'pin', name: 'name' }),
+  'pin.setTitle': Object.freeze({ pin: 'pin', name: 'title' }),
   'pin.copyUrl': 'pin',
   'pin.move': Object.freeze({ pin: 'pin', folder: 'folder?', before: 'pin-or-folder?' }),
   // To the end of another space's pinned area, its open page with it (a folder: with everything in it).
   'pin.moveToSpace': Object.freeze({ pin: 'pin', space: 'space' }),
   // Dropped on the tabs: a tab from now on, one that isn't open too (`tab.unpin`: that one goes).
   'pin.toTabs': 'pin',
+  // Between two of them.
+  'pin.toTabsAt': Object.freeze({ pin: 'pin', nextTo: 'tab', side: Object.freeze(['before', 'after']) }),
   'favorite.open': 'favorite',
   'favorite.add': 'tab',
   'favorite.addPin': 'pin',
@@ -76,6 +78,7 @@ export const ACTIONS = Object.freeze({
   // Dropped on the pins, or on the tabs (as `pin.toTabs`).
   'favorite.pinAt': Object.freeze({ favorite: 'favorite', folder: 'folder?', before: 'pin-or-folder?' }),
   'favorite.toTabs': 'favorite',
+  'favorite.toTabsAt': Object.freeze({ favorite: 'favorite', nextTo: 'tab', side: Object.freeze(['before', 'after']) }),
   'favorite.remove': 'favorite',
   'favorite.reset': 'favorite',
   'favorite.rename': 'favorite',
@@ -119,7 +122,8 @@ export const ACTIONS = Object.freeze({
   'space.move': Object.freeze({ space: 'space', before: 'space?' }),
   // The browser profile its new tabs open in (Edit Space's Profile: the `profile` menu while the editor is open).
   'space.setProfile': Object.freeze({ space: 'space', profile: 'name' }),
-  // Deleted once the person says so: Margin's question first, saying what happens to its tabs (ui/behaviors/editor.ts).
+  // Deleted, its tabs and pins to another space, with the toast's Undo (`space.askDelete`: its name from when Margin
+  // asked first, a theme's own menu that says it kept working).
   'space.askDelete': 'space',
   'space.delete': 'space',
   // (Which space's: none, the one shown.)
@@ -214,7 +218,8 @@ export const ACTIONS = Object.freeze({
   'linkRules.remove': 'rule',
   'linkRules.toggle': 'rule',
   'split.add': 'tab',
-  // A pin's or favorite's page beside the one in front: its open page, else its address in a new pane (it stays put then).
+  // A pin's or favorite's page beside the one in front, open or not: the pin leaves the pinned area with it (a split's
+  // pages are tabs), the favorite stays one.
   'split.addPin': 'pin',
   'split.addFavorite': 'favorite',
   // (Its name in themes/README.md: the same action.)
@@ -223,6 +228,9 @@ export const ACTIONS = Object.freeze({
   // shown (`split`) beside its pane `pane` (its index among the split's panes) on `side`, or in that pane's place
   // (`side` 'middle'); else a new split with the item shown (`nextTo`) on that side.
   'split.drop': Object.freeze({ tab: 'tab', split: 'split?', nextTo: 'tab?', pane: 'pane-index?', side: Object.freeze(['left', 'right', 'top', 'bottom', 'middle']) }),
+  // A pin's or favorite's row dropped there: its page, open or not (as `split.addPin` and `split.addFavorite` take it).
+  'split.dropPin': Object.freeze({ pin: 'pin', split: 'split?', nextTo: 'tab?', pane: 'pane-index?', side: Object.freeze(['left', 'right', 'top', 'bottom', 'middle']) }),
+  'split.dropFavorite': Object.freeze({ favorite: 'favorite', split: 'split?', nextTo: 'tab?', pane: 'pane-index?', side: Object.freeze(['left', 'right', 'top', 'bottom', 'middle']) }),
   // (A new Split View as the host's ⌃⇧= makes one: Arc's "+" New Split; only a host that gives the runtime `addSplit`.)
   'split.new': 'none',
   'split.open': 'split',
@@ -311,6 +319,8 @@ export type ActionContext = {
 };
 
 export const NAME_MAX = 40;
+/** A tab's or pin's own name: the core keeps this much (margin-core model/order.rs CUSTOM_TITLE_MAX). */
+export const TITLE_MAX = 80;
 // eslint-disable-next-line no-control-regex
 const plainText = (value: unknown, max: number) => typeof value === 'string' && [...value].length <= max && !/[\u0000-\u001f\u007f]/.test(value);
 const isPlainObject = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
@@ -331,6 +341,7 @@ function valueOk(kind: string | readonly unknown[], v: any, ctx: ActionContext) 
     case 'rule': return isId(v) && !!ctx.hasRule?.(v);
     case 'pin-or-folder': return isId(v) && (ctx.hasPin(v) || ctx.hasFolder(v));
     case 'name': return plainText(v, NAME_MAX);
+    case 'title': return plainText(v, TITLE_MAX);
     case 'emoji': return plainText(v, ICON_MAX) && v.length <= ICON_MAX;
     case 'hex': return typeof v === 'string' && /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v);
     // A split node's ratios: 2 to MAX_SPLIT_PANES positive numbers (normalized where they're saved).
@@ -458,7 +469,7 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // | tab.new            | space id          | newTab                        | { windowId, spaceId }                   |
 // | tab.pin            | tab id            | pinTab                        | { tabId }                               |
 // | tab.unpin          | pin id            | unpin                         | { pinId }                               |
-// | tab.moveToSpace    | {tab, space}      | moveTabToSpace                | { tabId, spaceId }                      |
+// | tab.moveToSpace    | {tab, space}      | moveTabToSpace                | { tabId, spaceId, windowId }            |
 // | tab.move           | {tab, nextTo, side} | moveTab                     | { tabId, nextTo, side, nextToHint? }    |
 // | tab.pinAt          | {tab, folder, before} | pinTab                    | { tabId, folderId, beforeId }           |
 // | pin.open           | pin id            | openPin                       | { pinId, windowId, show? }              |
@@ -602,13 +613,23 @@ function splitItemOf(action: any, state: Record<string, any> | null, windowId: n
   return typeof kept?.id === 'string' && kept.id ? kept.id : null;
 }
 
-// A favorite's page in the space this window shows (one in another space can't be split with this one's), null: none.
-function favoriteItemHere(id: string, state: Record<string, any> | null, windowId: number | null): number | string | null {
-  const spaceId = activeSpaceId(state as State, windowId);
-  const live = Object.values(state?.tabs ?? {}).find((t: any) => t?.favoriteId === id && state?.tabSpace?.[t.id] === spaceId) as any;
-  if (live && Number.isInteger(live.id)) return live.id;
-  const kept = Object.values(state?.keptTabs ?? {}).find((k: any) => k?.favoriteId === id && k.spaceId === spaceId) as any;
-  return typeof kept?.id === 'string' && kept.id ? kept.id : null;
+// A pin or favorite in a split: the library takes its page, open or not (margin-core library/actions.rs kept_into_split).
+function keptInSplit(kind: 'pin' | 'favorite', id: string, state: Record<string, any> | null): Record<string, any> {
+  const of = (kind === 'pin' ? state?.pins : state?.favorites)?.find((x: { id: string }) => x.id === id) as { url: string, title?: string, target?: unknown } | undefined;
+  return { url: of?.url ?? '', title: of?.title ?? '', ...(of?.target ? { target: of.target } : {}), split: true, [kind === 'pin' ? 'pinId' : 'favoriteId']: id };
+}
+
+// Where a row dropped on the page goes, for the library.
+function droppedAt(arg: any, state: Record<string, any> | null): Record<string, any> {
+  // (Into the split shown: its pane by its item, as the split in the state has it; beside it, or in its place.)
+  if (arg.split != null) {
+    const group = (state?.splits ?? []).find((g: { id: string }) => g.id === arg.split);
+    const target = group && arg.pane != null ? group.panes[arg.pane] ?? null : null;
+    return { splitId: arg.split, ...(arg.side === 'middle' ? { replace: target } : { beside: target, side: arg.side }) };
+  }
+  // (A new split with the item shown, on that side.)
+  const axis = arg.side === 'top' || arg.side === 'bottom' ? 'vertical' : 'horizontal';
+  return { nextTo: arg.nextTo, axis, at: arg.side === 'left' || arg.side === 'top' ? 0 : 1 };
 }
 
 /**
@@ -637,7 +658,7 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
     case 'tab.mute': return send('muteTab', { tabId: arg, windowId });
     case 'tab.unload': return send('unloadTab', { tabId: arg, windowId });
     case 'tab.setTitle': return send('renameTab', { tabId: arg.tab, title: arg.name });
-    case 'tab.moveToSpace': return send('moveTabToSpace', { tabId: arg.tab, spaceId: arg.space });
+    case 'tab.moveToSpace': return send('moveTabToSpace', { tabId: arg.tab, spaceId: arg.space, windowId });
     case 'tab.nest': return send('moveTab', { tabId: arg.tab, nextTo: arg.nextTo, side: 'after', nest: true });
     case 'tab.move': {
       // The tab it goes next to, by its address and place too (as the
@@ -651,10 +672,12 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
     case 'pin.separate': return send('separatePin', { pinId: arg, windowId });
     case 'pin.setTitle': return send('renamePin', { pinId: arg.pin, title: arg.name });
     case 'pin.move': return send('movePin', { pinId: arg.pin, folderId: arg.folder, beforeId: arg.before });
-    case 'pin.moveToSpace': return send('moveToSpace', { pinId: arg.pin, spaceId: arg.space });
-    case 'folder.moveToSpace': return send('moveToSpace', { folderId: arg.folder, spaceId: arg.space });
+    case 'pin.moveToSpace': return send('moveToSpace', { pinId: arg.pin, spaceId: arg.space, windowId });
+    case 'folder.moveToSpace': return send('moveToSpace', { folderId: arg.folder, spaceId: arg.space, windowId });
     case 'pin.toTabs': return send('unpin', { pinId: arg, keep: true });
+    case 'pin.toTabsAt': return send('unpin', { pinId: arg.pin, keep: true, nextTo: arg.nextTo, side: arg.side });
     case 'favorite.toTabs': return send('removeFavorite', { favoriteId: arg, keep: true, windowId });
+    case 'favorite.toTabsAt': return send('removeFavorite', { favoriteId: arg.favorite, keep: true, windowId, nextTo: arg.nextTo, side: arg.side });
     case 'favorite.pinAt': return send('pinFavorite', { favoriteId: arg.favorite, folderId: arg.folder, beforeId: arg.before, windowId });
     case 'favorite.addAt': return send('addFavorite', { tabId: arg.tab, beforeId: arg.before, windowId });
     case 'favorite.addPinAt': return send('addFavorite', { pinId: arg.pin, beforeId: arg.before, windowId });
@@ -751,24 +774,12 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
     case 'split.add':
     case 'split.addPane': return send('addToSplit', { tabId: arg, windowId });
     case 'split.addPin': case 'split.addFavorite': {
-      const pinned = name === 'split.addPin';
-      const of = (pinned ? state?.pins : state?.favorites)?.find((x: { id: string }) => x.id === arg) as { url: string, title?: string, target?: unknown } | undefined;
-      if (!of) return { kind: 'none', reason: `${name}: gone` };
-      const item = pinned ? splitItemOf({ type: 'openPin', pinId: arg }, state, windowId ?? null) : favoriteItemHere(arg, state, windowId ?? null);
-      return item != null ? send('addToSplit', { tabId: item, windowId })
-        : send('newTab', { windowId, url: of.url, title: of.title ?? '', ...(of.target ? { target: of.target } : {}), split: true });
+      return send('newTab', { ...keptInSplit(name === 'split.addPin' ? 'pin' : 'favorite', arg, state), windowId });
     }
-    case 'split.drop': {
-      // (Into the split shown: its pane by its item, as the split in the state has it; beside it, or in its place.)
-      if (arg.split != null) {
-        const group = (state?.splits ?? []).find((g: { id: string }) => g.id === arg.split);
-        const target = group && arg.pane != null ? group.panes[arg.pane] ?? null : null;
-        const where = arg.side === 'middle' ? { replace: target } : { beside: target, side: arg.side };
-        return send('addToSplit', { tabId: arg.tab, windowId, splitId: arg.split, ...where });
-      }
-      // (A new split with the item shown, on that side.)
-      const axis = arg.side === 'top' || arg.side === 'bottom' ? 'vertical' : 'horizontal';
-      return send('addToSplit', { tabId: arg.tab, windowId, nextTo: arg.nextTo, axis, at: arg.side === 'left' || arg.side === 'top' ? 0 : 1 });
+    case 'split.drop': return send('addToSplit', { tabId: arg.tab, windowId, ...droppedAt(arg, state) });
+    case 'split.dropPin': case 'split.dropFavorite': {
+      const kind = name === 'split.dropPin' ? 'pin' as const : 'favorite' as const;
+      return send('newTab', { ...keptInSplit(kind, arg[kind], state), windowId, ...droppedAt(arg, state) });
     }
     case 'split.open': return send('openSplit', { splitId: arg, windowId, ...show });
     case 'split.focus': return send('activateTab', { tabId: arg, ...(typeof arg === 'string' && windowId != null ? { windowId } : {}), ...show });

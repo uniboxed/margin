@@ -6,6 +6,7 @@ import type { PinRow, TabRow, ViewModel } from '../view-model.ts';
 import type { Target } from './drop-rules.ts';
 import { itemOfRow, maxPanes } from '../picks.ts';
 import { markdownLink } from '../easel-art.ts';
+import { favoriteRefusal } from '../room.ts';
 
 type Row = PinRow | TabRow;
 type Pick = { tabId?: string, pinId?: string };
@@ -169,26 +170,25 @@ export function installTabSelection(rt: Rt, copyText: (text: string, label: stri
         type = 'unpin';
         if (action === 'pin.toTabs') extra = { keep: true };
         break;
+      // (Dropped between two tabs: pins become tabs there, tabs picked with them go along.)
+      case 'pin.toTabsAt': case 'tab.move':
+        type = group.loose ? 'moveTab' : 'unpin';
+        extra = { ...(group.loose ? {} : { keep: true }), nextTo: itemOfRow(rt.state, arg.nextTo), side: arg.side };
+        break;
+      case 'favorite.addAt': case 'favorite.addPinAt':
+        type = 'addFavorite';
+        extra = { beforeId: arg.before };
+        break;
       case 'tab.pin': if (!group.loose) return false; type = 'pinTab'; break;
       case 'tab.pinAt': case 'pin.move':
         type = group.pinned ? 'movePin' : 'pinTab';
         extra = { folderId: arg.folder, beforeId: arg.before ?? null };
         break;
       case 'folder.new': type = 'createFolder'; break;
-      case 'tab.moveToSpace':
-        if (!group.loose) return false;
-        type = 'moveTabToSpace';
+      // (Pins to its pinned area, tabs to its tabs, both together too.)
+      case 'tab.moveToSpace': case 'pin.moveToSpace':
+        type = group.pinned ? 'moveToSpace' : 'moveTabToSpace';
         extra = { spaceId: arg.space };
-        break;
-      case 'pin.moveToSpace':
-        if (!group.pinned) return false;
-        type = 'moveToSpace';
-        extra = { spaceId: arg.space };
-        break;
-      case 'tab.move':
-        if (!group.loose) return false;
-        type = 'moveTab';
-        extra = { nextTo: itemOfRow(rt.state, arg.nextTo), side: arg.side };
         break;
       case 'split.add': {
         if (!group.canSplit) return false;
@@ -251,7 +251,7 @@ export function installTabSelection(rt: Rt, copyText: (text: string, label: stri
     if (group.canSplit) add('add-split', 'Open ' + tabs + ' in Split View', 'split', 'split.add', ['split', 'split view'], undefined, 'add-split');
     if (group.canSleep) add('sleep', 'Sleep ' + tabs, 'sleep', 'tab.unload', ['sleep tabs', 'unload tabs']);
     if (group.canClose) add('close-tab', 'Close ' + tabs, 'close', 'tab.close', ['close tabs', 'archive tabs']);
-    if (group.loose) for (const sp of state.spaces ?? []) if (sp.id !== group.sourceSpace) {
+    for (const sp of state.spaces ?? []) if (sp.id !== group.sourceSpace) {
       add('move:' + sp.id, 'Move ' + tabs + ' to ' + sp.name, 'move', 'tab.moveToSpace',
         ['move to ' + sp.name.toLowerCase(), 'move tabs to ' + sp.name.toLowerCase()], { space: sp.id });
     }
@@ -274,13 +274,26 @@ export function installTabSelection(rt: Rt, copyText: (text: string, label: stri
     if (e.key === 'Escape') { e.preventDefault(); clear(); }
   }, true);
 
+  // Why the group can't be dropped there, in a few words (null: it can, or there's nothing to say).
+  function refusal(group: Selection, where: Target): string | null {
+    const state = rt.viewState();
+    if (!('favoriteAdd' in where) || group !== selected) return null;
+    // (Those the Favorites have already stay where they are; none left that they take: why.)
+    let why: string | null = null;
+    for (const { row } of chosen()) {
+      why = favoriteRefusal(state, group.sourceSpace, address(row));
+      if (!why) return null;
+    }
+    return why && group.picks.length > 1 && why.startsWith('Already') ? 'Already Favorites' : why;
+  }
+
   return {
-    press, clear, command, menuFor, run, paint, paletteState,
+    press, clear, command, menuFor, run, paint, paletteState, refusal,
     current: () => selected,
     canDrop(group: Selection, where: Target) {
       if (group !== selected) return false;
-      if ('tab' in where) return group.loose && !includes('tab', where.tab);
-      if ('space' in where) return group.loose || group.pinned;
+      if ('tab' in where && where.tab != null) return !includes('tab', where.tab);
+      if ('space' in where || 'favoriteAdd' in where) return true;
       if ('unpin' in where) return group.pinned;
       if ('folderId' in where) return !where.beforeId || !includes('pin', where.beforeId);
       return 'into' in where;
