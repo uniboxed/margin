@@ -23,6 +23,8 @@ export function installFolderCard(rt: Rt) {
   let chosen: string | null = null; // a pin's id; null: the first row
   let held = false; // its field pressed: it stays, wherever the pointer goes
   let placed = '';
+  let inside = false; // the pointer on it
+  let menued = false; // the menu of one of its tabs open
 
   const slot = () => (view.rootElement()?.querySelector('m-folder-card') ?? null) as HTMLElement | null;
   const field = () => view.input('folder-search');
@@ -40,7 +42,9 @@ export function installFolderCard(rt: Rt) {
     placed = '';
     if (rt.ui.folderCard) rt.setUi({ folderCard: null });
   }
-  const free = () => !rt.ui.menu && !rt.ui.palette.open && !rt.ui.editing && !rt.ui.editor && !rt.vm?.prompt && !rt.busy(api);
+  // One of its tabs' menus: it stays under it, that tab marked, and goes with it unless the pointer is back on it.
+  const ownMenu = () => { const at = rt.behaviors.menus.row(); return !!at && !!slot()?.contains(at); };
+  const free = () => (!rt.ui.menu || ownMenu()) && !rt.ui.palette.open && !rt.ui.editing && !rt.ui.editor && !rt.vm?.prompt && !rt.busy(api);
   // The row of a closed folder with something in it.
   function folderAt(target: Element | null) {
     const hit = view.actionAt(target);
@@ -75,8 +79,10 @@ export function installFolderCard(rt: Rt) {
   function pointAt(target: Element | null, moved: boolean) {
     const s = slot();
     if (!s) return;
+    inside = !!target && s.contains(target);
+    if (ownMenu()) return;
     if (ignored && !ignored.contains(target)) ignored = null;
-    if (target && rt.ui.folderCard && s.contains(target)) {
+    if (target && rt.ui.folderCard && inside) {
       opening = stop(opening);
       leaving = stop(leaving);
       if (!moved) return;
@@ -94,7 +100,7 @@ export function installFolderCard(rt: Rt) {
       if (free()) opening = rt.later(() => open(at.el, at.id), rt.ui.folderCard ? NEXT_MS : REST_MS);
     } else opening = stop(opening);
     // (Being typed in, it stays until a press elsewhere, or Escape.)
-    if (rt.ui.folderCard && leaving == null && !stays()) leaving = rt.later(() => { leaving = null; if (opening == null && !stays()) close(); }, LEAVE_MS);
+    if (rt.ui.folderCard) leave();
   }
 
   rt.listen(container, 'input', (e: Event) => {
@@ -119,7 +125,7 @@ export function installFolderCard(rt: Rt) {
   rt.listen(container, 'pointerdown', (e: PointerEvent) => {
     if (slot()?.contains(e.target as Node)) { held ||= e.target === field(); return; }
     ignored = folderAt(e.target as Element)?.el ?? null;
-    close();
+    if (!ownMenu() || !view.rootElement()?.querySelector('m-menu')?.contains(e.target as Node)) close();
   }, true);
   rt.listen(container, 'dragstart', close, true);
   rt.listen(container, 'scroll', (e: Event) => {
@@ -127,6 +133,9 @@ export function installFolderCard(rt: Rt) {
   }, { capture: true, passive: true });
   rt.listen(win, 'blur', close);
   rt.listen(win, 'resize', close);
+  function leave() {
+    if (leaving == null && !stays()) leaving = rt.later(() => { leaving = null; if (opening == null && !stays()) close(); }, LEAVE_MS);
+  }
 
   const api = {
     pointAt, close,
@@ -136,6 +145,8 @@ export function installFolderCard(rt: Rt) {
       if (!rt.ui.folderCard) return;
       // Its folder opened, emptied or gone, or something else asked for: it goes.
       if (!vm.folderCard || !row?.isConnected || vm.window.sidebar === 'hidden' || !free()) return close();
+      if (menued && !rt.ui.menu && !inside) leave();
+      menued = !!rt.ui.menu;
       mark();
       const s = slot();
       if (!s?.firstElementChild || placed === vm.folderCard.id) return;
