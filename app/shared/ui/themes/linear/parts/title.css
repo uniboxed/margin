@@ -9,7 +9,7 @@
 @supports (color: oklch(from red calc(l * 2) 0 0)) { .linear .margin-sidebar .space-title :is(.emoji, .ln-abbr) { color: oklch(from var(--space-color) calc((0.7 - l) * 1000) 0 0); } }
 .linear .margin-sidebar .space-title:not(.iconless) .ln-abbr, .linear .margin-sidebar .space-title.iconless .emoji { display: none; }
 .linear .margin-sidebar .space-title .title { position: relative; z-index: 1; flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: 13px; font-weight: 560; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
-.linear .margin-sidebar .space-title .title.m-renaming { flex: 1 0 80px; }
+.linear .margin-sidebar .space-title .title.m-renaming { min-width: 2px; } /* (as wide as its words, so the slab stays as it was; the caret's room with none) */
 .linear .margin-sidebar .space-title .title-more { flex: none; display: grid; place-items: center start; width: 20px; height: 20px; margin: 0 -6px 0 -4px; padding: 0; color: var(--muted); }
 .linear .margin-sidebar .space-title .title-more::after { content: ""; position: absolute; inset: 0; border-radius: 7px; } /* (all of the row is its press) */
 .arcadia.linear .margin-sidebar .space-title .title-more svg.k-i { width: 14px; height: 14px; opacity: 1; }
