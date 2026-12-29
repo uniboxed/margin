@@ -1797,21 +1797,23 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .setting-group + .setting-group { margin-top: 20px; }
 .group-label { margin: 0 2px 7px; font-size: 13px; font-weight: 600; color: var(--fg); }
 .setting-rows { padding: 0 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
-.setting { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 24px; margin: 0; padding: 9px 0; }
+.setting { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 16px; min-height: 24px; margin: 0; padding: 9px 0; }
 .setting:not(:first-child, .joined) { border-top: 1px solid var(--border); }
 .setting.joined { margin-top: -4px; }
-.setting.stacked { flex-direction: column; align-items: stretch; gap: 8px; }
+.setting.stacked { flex-flow: column; align-items: stretch; gap: 8px; }
 .setting.disabled > * { opacity: 0.5; }
-.setting.info { justify-content: flex-start; gap: 8px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.setting.info { flex-wrap: nowrap; justify-content: flex-start; gap: 8px; color: var(--muted); font-size: 12px; line-height: 1.4; }
 .setting.info.ready { color: var(--fg); font-size: 13px; }
 .ready-mark { flex: none; width: 16px; height: 16px; color: #28a745; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+/* (No room for the words beside it, in a small window: what's set goes under them.) */
 .words { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.settings-form .setting:not(.info) > .words { min-width: min(100%, 130px); }
 .words .label { overflow-wrap: anywhere; }
 .settings-form .help { font-size: 12px; line-height: 1.35; color: var(--muted); }
 .settings-form .help.error { color: var(--danger); }
 .settings-form :is(select, input, textarea) { font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; }
 .settings-form ::placeholder { color: var(--muted); }
-.settings-form select { flex: none; max-width: 50%; text-overflow: ellipsis; }
+.settings-form select { flex: none; max-width: 100%; text-overflow: ellipsis; }
 .settings-form input.number { width: 6em; flex: none; }
 .settings-form input.color { flex: none; width: 44px; height: 26px; padding: 2px; border-radius: 6px; cursor: default; }
 .settings-form input.toggle { flex: none; width: auto; padding: 0; margin: 0; accent-color: var(--accent); cursor: default; }
@@ -1834,6 +1836,8 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
    coloured tile and a white glyph, the chosen one lit in the space's colour;
    beside it the category's settings in one rounded group, a hairline
    between rows. Light or dark, as the system is (the launcher's colours). */
+/* (What a theme's own settings page measures itself by, narrow in a small window: `@container`.) */
+.launcher-slot:has(> .settings-page, > .look-page > .settings-page) { container-type: inline-size; }
 .settings-page {
   height: 100%;
   display: grid;
@@ -1886,6 +1890,13 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .settings-pane > * { max-width: 640px; margin-inline: auto; }
 .pane-title { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.2px; }
 .pane-help { margin: 4px 0 18px; font-size: 13px; color: var(--muted); }
+/* A narrow page (a small window, the sidebar open): the places are their pictures alone. */
+@container (max-width: 420px) {
+  .settings-page { grid-template-columns: 52px minmax(0, 1fr); }
+  .settings-nav { padding: 18px 7px; }
+  .settings-nav > :is(.settings-title, .settings-search) { display: none; }
+  .category-label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+}
 /* ---- Track 2: Favorites, nested folders, sticky pin reset, split rows, mini player, preview, toast ---- */
 /* Favorites, Arc's (its window in Zapier's review, measured at 2x): tiles as wide as the rows, 47 pt tall, 8 pt apart and
    from what's around them, the address pill's fill and corner, a row's icon in the middle. As many side by side as the

@@ -1,6 +1,6 @@
 /* Settings: a game's Options. Its categories in a window of commands, the one chosen in the window beside it, each with its
    name on a plate over the frame. */
-.pixel .settings-page { box-sizing: border-box; height: 100%; display: grid; grid-template-columns: clamp(156px, 28%, 232px) minmax(0, 1fr); gap: 0; background: radial-gradient(var(--dots) 1px, transparent 1px) 0 0 / 16px 16px, var(--bg); color: var(--fg); font: 15px/20px var(--k-font); }
+.pixel .settings-page { box-sizing: border-box; height: 100%; display: grid; grid-template-columns: clamp(204px, 28%, 232px) minmax(0, 1fr); gap: 0; background: radial-gradient(var(--dots) 1px, transparent 1px) 0 0 / 16px 16px, var(--bg); color: var(--fg); font: 15px/20px var(--k-font); }
 .pixel .settings-nav { position: relative; box-sizing: border-box; max-height: 100%; padding: 20px 0 28px 24px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; }
 .pixel :is(.settings-title, .pane-title) { position: relative; z-index: 1; width: fit-content; max-width: calc(100% - 20px); box-sizing: border-box; height: 32px; margin: 0 0 -14px 12px; padding: 0 10px; overflow: hidden; background: var(--plate); box-shadow: var(--edge), inset 0 -3px 0 rgb(0 0 0 / 22%), inset 0 2px 0 rgb(255 255 255 / 22%); color: #fff; font: 400 20px/31px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
 .pixel .settings-title { background: light-dark(#2b2340, #5a549a); }

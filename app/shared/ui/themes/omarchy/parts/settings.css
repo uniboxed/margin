@@ -35,7 +35,7 @@
 :where(.omarchy) .settings-page:not(:has(input:not(.toggle):focus, textarea:focus)) .mode-insert, :where(.omarchy) .settings-page:has(input:not(.toggle):focus, textarea:focus) .mode-normal { display: none; }
 /* (A narrow tile: the files as signs alone; the search is its / until it's typed in, then over the file.) */
 :where(.omarchy) .launcher-slot:has(> .settings-page) { container: settings / inline-size; }
-@container settings (max-width: 620px) { :where(.omarchy) .settings-page { grid-template-columns: 162px minmax(0, 1fr); } }
+@container settings (max-width: 660px) { :where(.omarchy) .settings-page { grid-template-columns: 190px minmax(0, 1fr); } }
 @container settings (max-width: 460px) {
   :where(.omarchy) .settings-page { grid-template-columns: 44px minmax(0, 1fr); }
   :where(.omarchy) .settings-nav { position: relative; z-index: 1; overflow: visible; }

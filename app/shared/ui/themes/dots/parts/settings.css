@@ -22,7 +22,7 @@
 .dots .pane-head { box-sizing: border-box; min-height: 120px; margin: 0 0 12px; padding: 24px 24px 20px; border-radius: 26px; background: radial-gradient(circle, var(--unlit) 38%, transparent 44%) 0 0 / 4px 4px var(--card); box-shadow: var(--line); }
 .dots .pane-title { margin: 0; overflow: hidden; font: 40px/44px var(--matrix); }
 .dots .pane-help { display: table; margin: 8px 0 0 -4px; padding: 0 4px; background: var(--card); color: var(--k-muted); font-size: 14px; }
-@media (max-width: 720px) {
+@container (max-width: 560px) {
   .dots .settings-page { display: block; overflow-y: auto; scrollbar-width: none; }
   .dots .settings-nav { padding: 16px 16px 0; }
   .dots .settings-categories { display: flex; flex-wrap: wrap; gap: 6px; }

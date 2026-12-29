@@ -23,3 +23,7 @@
 - **The theme store looks in every group as soon as something is typed.** A group pressed after that narrows it.
 - **"Trying …" stands above what a theme keeps at the window's foot**, measured from the page's place, so no theme has to say so.
 - **A start held up stops every theme's mark** in one rule (`m-startup[m-held]`, BASE_CSS).
+- **Settings fits a small window in every theme.** A theme's settings page measures itself by the page, not the window
+  (`.launcher-slot` is its container): five themes had such rules that never applied, eight more asked for windows narrower
+  than Margin's smallest. Too narrow for both, the places are their pictures alone; what's set goes under its words when it
+  doesn't fit beside them; a menu is as wide as what it shows.
