@@ -724,6 +724,12 @@ export function createBackground({ doc, container, onChange, panes }: {
       : preview?.spaceId === id && !preview.ground ? preview.vars : null,
     /** Whether a space sliding in has another theme's ground drawn (`blend` with `ground`). */
     groundSliding: () => !!preview?.ground && !preview.own,
+    /** The picture of the background shown, still on its way from the host: done once it's drawn, or not to be had. Null: none is. */
+    pictureComing(): Promise<void> | null {
+      const p = pictureUrl ? pictures.get(pictureUrl) : null;
+      if (p?.state !== 'loading') return null;
+      return new Promise((done) => { for (const over of ['load', 'error']) p.img.addEventListener(over, () => done(), { once: true }); });
+    },
     /**
      * Margin.app's holes, as it cuts them in its own ground (its `groundHoles`, in the window's pixels; [] none: the
      * whole window drawn), the layer cut there in place of the page card: around a window-mode app's window smaller than

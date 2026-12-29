@@ -42,7 +42,7 @@ const APPS = [
 ];
 const ART = `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2b2350"/><circle cx="42" cy="22" r="11" fill="#f2b36b"/><path d="M0 46q16-12 32 0t32 0v18H0z" fill="#7d5bd0"/><path d="M0 54q16-10 32 0t32 0v10H0z" fill="#4a3796"/></svg>')}`;
 
-type Library = { full?: boolean, spaces?: number, empty?: boolean, page?: string, split?: number, axis?: 'horizontal' | 'vertical', tree?: unknown, appInFront?: boolean, archive?: boolean, background?: unknown, sound?: boolean, plain?: boolean };
+type Library = { full?: boolean, spaces?: number, empty?: boolean, page?: string, split?: number, axis?: 'horizontal' | 'vertical', tree?: unknown, appInFront?: boolean, archive?: boolean, background?: unknown, /** The first space's color. */ color?: string, sound?: boolean, plain?: boolean };
 
 const NAMES = ['Home', 'Studio', 'Lisbon', 'Reading', 'Kitchen', 'Garden', 'Taxes', 'Band', 'Thesis', 'Moving house', 'Films', 'Running', 'Family', 'Side project', 'Wishlist'];
 const EMOJI = ['◆', '●', '▲', '📚', '🍋', '🌿', '🧾', '🎸', '🎓', '📦', '🎬', '', '🏡', '🛠️', '✨'];
@@ -62,6 +62,7 @@ export function library(theme: string, settings: Record<string, unknown>, o: Lib
     s.favorites = s.favorites.slice(0, 3);
   }
   if (o.background) s.spaces[0].background = backgroundOf(o.background);
+  if (o.color) s.spaces[0].color = o.color;
   if (o.empty) {
     s.tabs = {}; s.tabSpace = {}; s.pins = []; s.folders = []; s.favorites = [];
   }
@@ -545,6 +546,8 @@ on('split', 'split-row', 'A split in the sidebar, under the pointer', { library:
 const picker = async (s: Stage) => { await s.menu('space.switch', 'home'); await s.click('menu.run', await itemOf(s, 'Edit Theme Color')); await s.page.waitForFunction(() => T.rtPanel().open); };
 on('color', 'color-picker', 'The space’s colour chosen', { library: full }, { around: ['m-picker', 'margin-background-picker'], margin: 40 }, picker);
 on('color', 'color-picker-chosen', 'With colours chosen', { library: { full: true, background: { colors: ['#e0865a', '#7d5bd0'], intensity: 0.6 } } }, { around: ['m-picker', 'margin-background-picker'], margin: 40 }, picker);
+on('color', 'color-own', 'The theme’s own ground, a strong color for the space', { library: { full: true, color: '#ff7a1a' } }, 'window');
+on('color', 'color-own-over', 'The same, the sidebar out over the page', { library: { full: true, color: '#ff7a1a' }, settings: { sidebarPinnedOpen: false, frameWhenHidden: true } }, 'window', async (s) => { await s.host({ sidebarDocked: false }); await s.ui({ sidebar: 'peek' }); await s.dress(); });
 on('color', 'color-window', 'A space with its own colours', { library: { full: true, background: { colors: ['#e0865a', '#7d5bd0'], intensity: 0.6 } } }, 'window');
 
 // ---- Margin's own pages ----

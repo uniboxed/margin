@@ -1721,3 +1721,24 @@ test('what Margin’s window on the Mac reads itself, before the core, comes to 
   assert.ok(window.length >= 5 && view.length >= 5, 'both lists read');
   for (const op of [...window, ...view]) assert.ok(kept.has(op), `${op} is read by the window: it belongs in overlay.ts's OWN_BODY`);
 });
+
+test("the app host in Margin's own window: its light or dark kept till all who asked let go; each request told as it's asked and once it's over", async () => {
+  const b = bridge(), asks: string[] = [];
+  const host = createAppHost({
+    hello: hello({ host: 'app-window' }), post: b.post,
+    onAsk: (type, payload, answered) => { asks.push(`${type} ${payload.theme}`); void answered.then(() => asks.push('over')); },
+  });
+  const holds = () => b.posts.filter((p) => p.op === 'appearance').map((p) => p.hold);
+  assert.equal(host.holdAppearance(true, 'theme'), true);
+  host.holdAppearance(true); // (a space of another theme coming in, meanwhile)
+  host.holdAppearance(false, 'theme');
+  assert.deepEqual(holds(), [true, true], 'the other still keeps it');
+  host.holdAppearance(false);
+  assert.deepEqual(holds(), [true, true, false]);
+  const sent = host.send('setSpaceTheme', { spaceId: 'home', theme: 'aqua' });
+  assert.deepEqual(asks, ['setSpaceTheme aqua'], 'before the app has it');
+  await sent;
+  await tick();
+  assert.deepEqual(asks, ['setSpaceTheme aqua', 'over']);
+  host.destroy();
+});

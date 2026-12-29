@@ -209,12 +209,14 @@ export type Rt = {
  * pill and notice); `onSwitchRun`: each chain of switches as it ends, with a
  * host whose UI stays on screen (shared/switching.ts SwitchRun: Margin.app's log)
  */
-export function createRuntime({ host, theme, container, ui: start = {}, onWarn, log, onSwitchSlow, onSwitchFailed, onPalette, onSwitching, onSwitchRun, openPalette, addSplit, onGround, onTopGround, onPanel, materials, themeComing, settingsView, next = null, still = false }: {
+export function createRuntime({ host, theme, container, ui: start = {}, onWarn, log, onSwitchSlow, onSwitchFailed, onPalette, onSwitching, onSwitchRun, openPalette, addSplit, onGround, onTopGround, onPanel, materials, themeComing, settingsView, next = null, still = false, preview = false }: {
   host: Host,
   /** The spaces of other themes, each drawn in its own to come in once it has slid in (host/overlay.ts); none: its own is drawn after. */
   next?: NextSpaces | null,
   /** A still drawing: the theme as it is on screen, nothing listened to, drawn again only when its owner says (`render`, `setUi`). */
   still?: boolean,
+  /** A theme looked at before it's added (host/overlay.ts): the space shown isn't in it yet. */
+  preview?: boolean,
   settingsView?: SettingsView | null,
   /**
    * Whether a space's own theme (its id) is still to be drawn here: the host's last one isn't it, or one is being drawn
@@ -285,7 +287,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   function expireLater() {
     const ends = [intents.nextDeadline() ?? undefined, pending.settings?.until, ...[...pending.folders.values()].map((p) => p.until), ...[...pending.spaces.values()].map((p) => p.until),
       pending.space ? pending.space.since + PENDING_MS + 50 : undefined, pending.hold ? pending.hold.until + 1 : undefined, pending.themeSettings && !pending.themeSettings.live ? pending.themeSettings.until : undefined,
-      backgroundAhead?.until != null ? backgroundAhead.until + 5 : undefined].filter((t) => t != null);
+      backgroundAhead?.until != null ? backgroundAhead.until + 5 : undefined, wornUntil != null && wornUntil > Date.now() ? wornUntil + 1 : undefined].filter((t) => t != null);
     clearTimeout(expiryTimer);
     if (!ends.length) return;
     expiryTimer = setTimeout(() => render(), Math.max(0, Math.min(...ends) - Date.now()) + 5);
@@ -339,9 +341,40 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (over) p.space = null;
       else state = { ...state, activeSpaceByWindow: { ...state.activeSpaceByWindow, [w as number]: p.space.spaceId } };
     }
+    state = asWorn(state);
     const predicted = intents.apply(raw, state);
     front = predicted.front;
     return ui.palette.open ? behaviors.selection?.paletteState(predicted.state) ?? predicted.state : predicted.state;
+  }
+
+  // The space shown, given another theme: the library says that theme's background and colour with it, and the theme itself is
+  // drawn a moment later (host/overlay.ts `swapTheme`). Till then this one keeps the look it drew the space with: they change
+  // together, in the one blend (decisions/2026-12-29-a-background-per-theme.md). WORN_MS at most, if no other theme comes.
+  const WORN_MS = 5000;
+  type Worn = { id: string, theme?: string, settings: unknown, background?: SpaceBackground | null, color: string };
+  let worn: Worn | null = null, wornUntil: number | null = null;
+  function asWorn<S extends State & Record<string, any>>(state: S): S {
+    const features = (host.platform as any)?.features;
+    if (!spaceThemesOn(features)) return state;
+    const id = V.activeSpaceId(state, windowId()), space = state.spaces.find((sp) => sp.id === id) as (Worn & { theme?: string }) | undefined;
+    if (!space) return state;
+    const profile = (state.settings as { theme?: unknown } | undefined)?.theme;
+    if ((worn?.id === id && wornUntil === null && worn.theme === space.theme && worn.settings === profile) || spaceThemeId(space, state.settings, features) === themeInfo.id) {
+      worn = { id: space.id, theme: space.theme, settings: profile, background: space.background, color: space.color };
+      wornUntil = null;
+      return state;
+    }
+    // (A theme tried out before it's added: with its own ground, as the space will have it.)
+    if (preview) return { ...state, spaces: state.spaces.map((sp) => (sp.id === id ? { ...sp, background: null } : sp)) };
+    if (worn?.id !== id) { worn = wornUntil = null; return state; }
+    wornUntil ??= Date.now() + WORN_MS;
+    return { ...state, spaces: inLook(state.spaces) };
+  }
+  /** The spaces, the one shown with the look it's kept in meanwhile. */
+  function inLook<T extends { id: string }>(spaces: T[]): T[] {
+    if (!worn || wornUntil === null || Date.now() > wornUntil) return spaces;
+    const { id, background, color } = worn;
+    return spaces.map((sp) => (sp.id === id ? { ...sp, background, color } : sp));
   }
 
   // ---- the switch highlight (shared/switching.ts) ---------------------------------
@@ -551,7 +584,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // size); a space with none keeps the theme's own colour, or has the theme's own drawing (in the light or dark on screen).
   function followCards() {
     const els = view.marked('m-ground', 'space') as HTMLElement[];
-    const spaces = (host.getState() as { spaces?: GroundSpace[] } | null)?.spaces ?? [];
+    const spaces = inLook((host.getState() as { spaces?: GroundSpace[] } | null)?.spaces ?? []);
     background.cards(els.map((el) => {
       // (The page area's own, the model's space still the one a slide leaves: the one it shows a page of already. Settings
       // came on the colours of the space before, and turned to its own as the slide ended, 2026-12-28.)
@@ -2800,6 +2833,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     backgroundAt: (x: number, y: number) => background.colorAt(x, y),
     /** Whether Margin draws the ground: the space's background, or the theme's own drawing in its place. */
     groundDrawn: () => background.active(),
+    /** The space's picture still to be read, as a theme is drawn over it (ui/background.ts `pictureComing`); null: nothing to wait for. */
+    pictureComing: () => background.pictureComing(),
     /** Whether it draws that of a space sliding in (`blendSpace`): whole, or under the theme's own, which is clear for it. */
     groundSlides: () => background.sliding(),
     /** What the windows outside the page are drawn in (ui/own-tokens.ts): the theme's own word on what Margin draws, in the

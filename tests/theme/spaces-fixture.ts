@@ -24,6 +24,8 @@ export type SpacesOptions = {
   tabs?: number,
   /** The Mac's light or dark (none: the page's own as it's opened). */
   dark?: boolean,
+  /** Themes a space here may be given besides (`app.wear`). */
+  others?: string[],
 };
 
 const WORDS = ['Quarterly plan', 'The quiet return of the film camera', 'Hydration chart: stiff dough to open crumb', 'Inbox', 'Lisbon in three days', 'Typeface shortlist', 'Ten-day forecast', 'Release notes', 'Issue 4127', 'Where to stay'];
@@ -71,10 +73,10 @@ export function library(spaces: Space[], at: string, { settings = {}, split = ''
  * Margin's page with the app played: a switch answered with that space's state, then its theme (`app.theme` false: held).
  * The errors its script threw come back, as they come.
  */
-export async function mountSpaces(page: Page, { spaces = SPACES, dark, ...options }: SpacesOptions = {}) {
+export async function mountSpaces(page: Page, { spaces = SPACES, dark, others = [], ...options }: SpacesOptions = {}) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  const packages = Object.fromEntries([...new Set(spaces.map((s) => s.theme))].map((id) => [id, themePackage(id)]));
+  const packages = Object.fromEntries([...new Set([...spaces.map((s) => s.theme), ...others])].map((id) => [id, themePackage(id)]));
   const states = Object.fromEntries(spaces.map((s) => [s.id, library(spaces, s.id, options)]));
   // (Before the page's first question for a theme, which isn't asked twice; and before a drawing is made: its root closed.)
   // (Each with what Margin's build made of it, `[package, clean]`, as Margin.app answers for one of its own.)
@@ -118,6 +120,19 @@ export async function mountSpaces(page: Page, { spaces = SPACES, dark, ...option
         w.send('state', { state: states[id] });
         if (this.theme) w.send('theme', { theme: this.themeOf(id) });
       },
+      // A space given another theme, as Margin.app says it (MarginWindowController.sendState): the window's light or dark first,
+      // then the library with what the space has in that theme (`has`: none, its own ground), then the theme itself, `after` ms later.
+      has: {} as Record<string, { background?: any, color?: string }>,
+      after: 0,
+      wear(id: string, theme: string) {
+        const { background = null, color } = this.has[theme] ?? {}, its = { theme, background, ...(color ? { color } : {}) };
+        Object.assign(spaces.find((s: any) => s.id === id)!, its);
+        for (const s of Object.values(states) as any[]) s.spaces = s.spaces.map((sp: any) => (sp.id === id ? { ...sp, ...its } : sp));
+        looks[id] = background?.appearance === 'dark' || background?.appearance !== 'light' && mac;
+        void this.turn();
+        w.send('state', { state: states[this.at] });
+        if (id === this.at) setTimeout(() => w.send('theme', { theme: this.themeOf(id) }), this.after);
+      },
       page: null as string | null, none: false,
       // Its windows placed at a page area: Margin's ground cut there (MarginWindowController.sayGroundHoles).
       place(g: any) {
@@ -142,6 +157,7 @@ export async function mountSpaces(page: Page, { spaces = SPACES, dark, ...option
         w.app.asked.push({ spaceId: m.payload.spaceId, layout: m.payload.layout ?? null, at: performance.now(), kept: w.app.kept });
         if (w.app.answers) setTimeout(() => { const from = w.app.page || w.app.none; w.app.show(m.payload.spaceId); if (from && !w.app.page && !w.app.none) setTimeout(() => w.app.place(w.app.area()), w.app.opening ?? 75); else w.app.place(w.app.area()); w.app.shownAt = performance.now(); w.app.answered = true; w.app.shown?.(m.payload.spaceId); }, w.app.latency ?? 0);
       }
+      if (m.op === 'send' && m.type === 'setSpaceTheme') w.app.wear(m.payload.spaceId, m.payload.theme ?? 'arcadia');
       if (m.op === 'appearance' && 'hold' in m) { w.app.kept = m.hold; w.app.keeps.push(m.hold); void w.app.turn(); return true; }
       if (m.op === 'layout') { const g = m.geometry ?? JSON.parse(m.json); w.app.layouts.push(g); w.app.laid?.(g); if (w.app.answered && g.panes) setTimeout(() => w.app.place(w.app.area()), 0); } // (a split's windows go where its panes are laid out)
       if (m.op === 'perform' && m.name === 'sidebar.resizing') w.app.follows.push({ on: m.arg.on, keep: m.arg.keep ?? null, at: performance.now(), layouts: w.app.layouts.length });
