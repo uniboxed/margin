@@ -6,7 +6,7 @@ export type Data = Record<string, unknown>;
 export const words = (v: unknown): string => typeof v === 'string' ? v : '';
 export const list = (v: unknown): Data[] => Array.isArray(v) ? v.filter(isPlain) : [];
 export const rowsOf = (v: unknown) => list(v).filter((r) => isId(r.id) && words(r.name));
-export type Turn = { n: number, who: string, name: string, text: string, end: string, note: string, small: string, cards: Map<string, Data> };
+export type Turn = { n: number, who: string, name: string, model: string, modelName: string, text: string, end: string, note: string, small: string, cards: Map<string, Data> };
 type Chat = Extract<AskPush, { type: 'ask' }>;
 const index = (n: unknown): n is number => Number.isSafeInteger(n) && Number(n) >= 0;
 
@@ -90,6 +90,8 @@ export class Talk {
         // A choice before the AI starts isn't running work. A question in the middle of a turn is.
         if (t.who === 'person' && a.card.state === 'open') this.busy = false;
       }
+      if (typeof a.model === 'string') t.model = a.model;
+      if (typeof a.modelName === 'string') t.modelName = a.modelName;
       if (a.small) t.small = words(a.small);
       if (typeof a.text === 'string') t.text = a.text;
       if (typeof a.words === 'string') t.text += a.words;
@@ -105,7 +107,7 @@ export class Talk {
 
   private turn(t: Data) {
     if (!index(t.n) || !words(t.who)) return false;
-    this.turns.set(t.n, { n: t.n, who: words(t.who), name: words(t.name), text: words(t.text), end: words(t.end), note: '', small: '', cards: new Map() });
+    this.turns.set(t.n, { n: t.n, who: words(t.who), name: words(t.name), model: words(t.model), modelName: words(t.modelName), text: words(t.text), end: words(t.end), note: '', small: '', cards: new Map() });
     return true;
   }
   private card(a: Data) {

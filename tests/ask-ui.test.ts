@@ -4,6 +4,10 @@ import assert from 'node:assert/strict';
 import { buildViewModel, paletteItems } from '../app/shared/ui/view-model.ts';
 import { smallState, W } from './ui/fixtures.ts';
 
+import { ASK } from '../app/shared/ui/ask/messages.ts';
+import { modelOf, answeredBy, pickerName } from '../app/shared/ui/ask/models.ts';
+import { Talk } from '../app/shared/ui/ask/talk.ts';
+
 const platform = { browser: 'safari', os: 'mac', features: { ask: true, themeChanges: true, briefAi: {} } } as const;
 const ui = { windowId: W, launcherPage: true, settingsPage: true, settingsNav: true, settingsCategory: 'brief', askDot: true };
 test('Ask replaces the old choices in Settings and marks an unread answer', () => {
@@ -27,4 +31,25 @@ test('the last choice puts the words in Ask, with no completion and only while e
     assert.equal(buildViewModel({ state: changed, ui, platform }).ask, undefined);
     assert.ok(!paletteItems(changed, bar, platform).some((r) => r.id === 'ask:typed'));
   }
+});
+
+test('a connected AI names the models and thinking steps, including when it lists nothing', () => {
+  const row = { id: 'one', name: 'One', models: [{ id: 'a', name: 'Small' }, { id: 'b', name: 'Big', thinking: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'Highest' }] }] };
+  assert.equal(pickerName({ id: 'one', name: 'One' }), 'One · Automatic');
+  assert.deepEqual(modelOf({ ...row, model: 'a' }).steps, []);
+  assert.equal(modelOf({ ...row, model: 'b' }).steps.length, 2);
+  assert.equal(modelOf({ model: 'c', models: [{ id: 'c', thinking: ['low', 'high'] }] }).steps[1].name, 'High');
+  assert.equal(pickerName({ ...row, model: 'b', thinking: 'high' }), 'One · Big · Highest');
+  assert.equal(modelOf({ ...row, model: 'no-longer-listed' }).missing, true);
+  const pick = { ai: 'one', model: 'b', thinking: 'high' };
+  assert.deepEqual(ASK['ai.model']({ ...pick, extra: 'discard' }), pick);
+  assert.equal(ASK['ai.model']({ ...pick, thinking: ['high'] }), null);
+  assert.deepEqual(ASK['ai.model']({ ai: 'one', model: '' }), { ai: 'one', model: '' });
+});
+
+test('changing the saved model does not rename an earlier answer', () => {
+  const talk = new Talk();
+  talk.take({ type: 'ask', chat: 'abc', rev: 1, add: [{ turn: { n: 1, who: 'one', name: 'One', model: 'a' } }, { n: 1, end: 'done' }] });
+  const rows = [{ id: 'one', model: 'b', models: [{ id: 'a', name: 'Small' }, { id: 'b', name: 'Big' }] }];
+  assert.equal(answeredBy(talk.last!, rows), 'One · Small');
 });

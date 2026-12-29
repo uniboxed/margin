@@ -183,6 +183,27 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.deepEqual(errors, []);
       });
 
+      await t.test('Automatic and the AI’s own models are in one menu, thinking only when offered', async () => {
+        const models = [{ id: 'quick', name: 'Small' }, { id: 'large', name: 'Big', thinking: [{ id: 'high', name: 'Highest' }] }];
+        const selected = (model: string) => page.evaluate((row) => (window as any).send('ai', { rows: [row] }), {
+          name: 'One', id: 'one', state: 'ready', chosen: true, model, models,
+        });
+        await selected('');
+        await panel.locator('.pick').click();
+        assert.equal(await panel.getByRole('button', { name: 'Automatic' }).getAttribute('aria-pressed'), 'true');
+        assert.equal(await panel.getByText('Thinking').count(), 0);
+        await panel.getByText('Big', { exact: true }).click();
+        assert.equal((await last('ai.model')).model, 'large');
+        await selected('large');
+        await panel.getByText('Highest').click();
+        assert.equal((await last('ai.model')).thinking, 'high');
+        await selected('gone');
+        assert.ok(await panel.getByText('isn’t listed', { exact: false }).isVisible());
+        await panel.getByText('Done', { exact: true }).click();
+        assert.match(await panel.locator('.pick').innerText(), /One · gone/);
+        assert.deepEqual(errors, []);
+      });
+
       await t.test('the editor still works with Ask off and holds only a preview, even with the answer late', async () => {
         const { page, errors } = await open(['themeChanges']);
         const panel = page.locator('margin-ask .panel');

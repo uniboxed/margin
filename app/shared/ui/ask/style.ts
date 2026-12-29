@@ -68,12 +68,17 @@ progress{accent-color:var(--m-key);width:100%;display:block;height:8px}
 .composer textarea{display:block;resize:none;outline:0;border:0;box-shadow:none;background:transparent;min-height:25px;max-height:108px;overflow-y:auto;font-size:14px;line-height:18px;width:100%;padding:3px;caret-color:var(--m-key)}
 .composer textarea::placeholder,.field::placeholder{color:var(--quiet);opacity:1}
 .tools{justify-content:space-between;margin-top:4px}
-.tools .pick{color:var(--quiet);font-size:12px;padding:4px}
+.models .check{color:var(--m-key);font-weight:650}
+.models h3,.models+.choice,.choices h3:not(:first-child){margin-top:13px}
+.models .choice{padding:7px 3px}
+.choice .picked{display:block;text-align:left;max-width:none}
+.credit{font-size:11px}
+.tools .pick{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--quiet);font-size:12px;padding:4px}
 .send{margin-left:auto}
 .warning{padding:4px 13px;justify-content:space-between;max-height:7em;overflow:auto}
 .small{padding:6px;gap:4px;min-height:41px}
-.panel[data-look=beos].minimized{padding:0;background:var(--m-paper)}
-.panel[data-look=beos].minimized::before{inset:0}
+.panel[data-look=beos].minimized{padding:0!important;background:var(--m-paper)!important}
+.panel[data-look=beos].minimized::before{inset:0!important}
 .panel[data-look=beos] .head{justify-content:end}
 .small .btn{padding-inline:8px}
 .small .open{flex:1;justify-content:start;font-weight:550;gap:8px;padding:0 6px;height:29px}

@@ -5,6 +5,7 @@ import { themeEditor } from '../theme-edit/editor.ts';
 import type { Selection } from '../behaviors/tab-selection.ts';
 import { isId } from './messages.ts';
 import type { Rt } from '../runtime.ts';
+import { answeredBy, pickerName } from './models.ts';
 import { aiList, modelMenu } from './ais.ts';
 import { drawCard, type Controls } from './cards.ts';
 import { button, el, redraw } from './elements.ts';
@@ -48,7 +49,7 @@ export function askPanel(at: AskAt): AskPanel {
   let lastWords = '', paragraph: HTMLElement | null = null, paint: number | undefined, atTime = 0;
   const head = el('div', 'head'), body = el('div', 'scroll'), mini = el('div', 'small');
   const field = el('textarea'), warning = el('div', 'warning note'), live = el('div', 'live');
-  const pick = button('Choose an AI', () => { page = 'models'; draw(); void ui.ask('ai.list'); }, 'pick');
+  const pick = button('Choose an AI', () => { page = 'models'; draw(); focus(); void ui.ask('ai.list'); }, 'pick');
   const send = button('Send', () => talk.busy ? stop() : submit(), 'btn send', '↑');
   const composer = el('div', 'composer', field, el('div', 'tools', pick, send));
   const style = el('style', '', STYLE);
@@ -242,6 +243,10 @@ export function askPanel(at: AskAt): AskPanel {
       }
       if (t.note) block.append(el('div', 'note', t.note));
       for (const card of t.cards.values()) block.append(drawCard(ui, card));
+      if (!person && (t.end || !talk.busy)) {
+        const credit = answeredBy(t, talk.rows);
+        if (credit) block.append(el('div', 'note credit', credit));
+      }
       if (t.small) block.append(el('div', 'note', t.small, ' ', button('Choose an AI', addAI, 'link')));
       blocks.push(block);
     }
@@ -302,7 +307,7 @@ export function askPanel(at: AskAt): AskPanel {
     top.push(button('Minimize Ask', minimize, 'tool', '−'), button('Close', close, 'tool close', '×'));
     redraw(head, ...top);
     field.setAttribute('aria-label', names[face]);
-    pick.textContent = (words(talk.chosen?.name) || 'Choose an AI') + ' ⌄';
+    pick.textContent = pickerName(talk.chosen) + ' ⌄';
     pick.hidden = !talk.chosen && !talk.last;
     const bottom = body.scrollHeight - body.clientHeight - body.scrollTop < 36;
     if (page === 'history') redraw(body, history());
@@ -361,8 +366,8 @@ export function askPanel(at: AskAt): AskPanel {
       }
       if (message.type === 'ai') {
         talk.rows = rowsOf(message.rows);
-        if (page === 'add' || page === 'models' || talk.waiting?.kind === 'connect') draw();
-        else { pick.textContent = (words(talk.chosen?.name) || 'Choose an AI') + ' ⌄'; pick.hidden = !talk.chosen && !talk.last; }
+        if (page === 'add' || page === 'models' || talk.waiting?.kind === 'connect' || !talk.busy && body.querySelector('.credit')) draw();
+        else { pick.textContent = pickerName(talk.chosen) + ' ⌄'; pick.hidden = !talk.chosen && !talk.last; }
         return;
       }
       const was = talk.busy, chat = talk.chat;

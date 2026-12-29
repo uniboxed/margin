@@ -2,6 +2,7 @@
 // its maker supplied. An empty list is never a measurement of zero.
 import { button, disclosure, el, redraw } from './elements.ts';
 import { privacy, setup, type Controls } from './cards.ts';
+import { modelOf, modelOptions } from './models.ts';
 import { isPlain } from './messages.ts';
 import { list, timed, when, words, type Data } from './talk.ts';
 
@@ -39,7 +40,7 @@ function plan(ui: Controls, r: Data) {
 }
 
 export function aiList(ui: Controls, pick?: () => void) {
-  let expanded = '', more = false, keys = false;
+  let expanded = '', choosing = '', more = false, keys = false;
   const box = el('div', 'ais');
   if (!pick) { box.setAttribute('role', 'radiogroup'); box.setAttribute('aria-label', 'Who answers'); }
   box.addEventListener('keydown', (e) => {
@@ -68,7 +69,9 @@ export function aiList(ui: Controls, pick?: () => void) {
     }, 'choice');
     b.dataset.keep = 'row-' + id;
     b.setAttribute('aria-expanded', String(on));
-    b.replaceChildren(el('span', '', name));
+    const labelText = el('span', '', name);
+    if (ready(r)) labelText.append(el('span', 'note picked', modelOf(r).label));
+    b.replaceChildren(labelText);
     if (line && !(on && ready(r))) b.append(el('span', 'note', line));
     const label = !ready(r) && action.words ? words(action.words) : '';
     b.append(el('span', label ? 'btn' : '', label || (on ? '⌄' : '›')));
@@ -84,7 +87,12 @@ export function aiList(ui: Controls, pick?: () => void) {
     wrap.append(row);
     if (on) {
       if (!ready(r) || r.state === 'unsure') wrap.append(setup(ui, r));
-      if (ready(r)) wrap.append(plan(ui, r));
+      if (ready(r)) {
+        const models = disclosure('Choose a Model…', modelOptions(ui, r));
+        models.open = choosing === id;
+        models.addEventListener('toggle', () => { if (models.isConnected) choosing = models.open ? id : ''; });
+        wrap.append(models, plan(ui, r));
+      }
     }
     return wrap;
   }
@@ -122,23 +130,15 @@ export function aiList(ui: Controls, pick?: () => void) {
 }
 
 export function modelMenu(ui: Controls, done: () => void, add: () => void) {
-  const menu = el('div', 'choices');
-  for (const row of ui.talk.rows.filter(ready)) {
-    const b = button(words(row.name), () => { void ui.ask('ai.use', { ai: row.id }); done(); }, 'choice');
-    b.setAttribute('aria-pressed', String(!!row.chosen));
-    if (row.chosen) b.append(' ✓');
+  const menu = el('div', 'choices'), chosen = ui.talk.chosen;
+  if (chosen) menu.append(el('h3', '', words(chosen.name)), modelOptions(ui, chosen));
+  const others = ui.talk.rows.filter((r) => !r.chosen && ready(r));
+  if (others.length) menu.append(el('h3', '', chosen ? 'Other AIs' : 'Who answers'));
+  for (const row of others) {
+    const b = button(words(row.name), () => void ui.ask('ai.use', { ai: row.id }), 'choice');
+    b.append(el('span', 'note', modelOf(row).label));
     menu.append(b);
   }
-  menu.append(button('Add Another AI…', add, 'choice'));
-  const chosen = ui.talk.chosen, models = list(chosen?.models);
-  if (chosen && models.length) {
-    const choices = [{ id: '', name: 'Automatic' }, ...models];
-    menu.append(disclosure('Choose a Model…', ...choices.map((m) => {
-      const b = button(words(m.name) || words(m.id), () => { void ui.ask('ai.model', { ai: chosen.id, model: m.id }); done(); }, 'choice');
-      b.setAttribute('aria-pressed', String(words(chosen.model) === m.id));
-      if (words(chosen.model) === m.id) b.append(' ✓');
-      return b;
-    })));
-  }
+  menu.append(button('Add Another AI…', add, 'choice'), el('div', 'actions', button('Done', done)));
   return menu;
 }
