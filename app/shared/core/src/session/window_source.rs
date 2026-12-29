@@ -134,7 +134,7 @@ fn chars(s: &str) -> usize {
 }
 
 /// Settings whose value is an object of strings: Settings' keyboard shortcuts (app/shared/ui/settings-form.ts), each a
-/// field's id → its combination ('' an app key off); each theme's own sidebar side (`sidebarSides`, a theme's id →
+/// field's id → its combination ('' turned off); each theme's own sidebar side (`sidebarSides`, a theme's id →
 /// 'left' or 'right': app/shared/ui/sidebar-side.ts).
 const STRING_MAPS: [&str; 3] = ["shortcuts", "appKeys", "sidebarSides"];
 

@@ -104,6 +104,13 @@ test('Settings: what a field saves is checked against the field, never taken fro
   assert.equal(nav.nextTab, 'Ctrl+Alt+KeyN');
   assert.ok(['prevTab', 'nextSpace', 'prevSpace'].every((k) => typeof nav[k] === 'string'), 'the others kept');
   assert.equal(saveField(f.nextTab, 'nonsense', {}), null);
+  // Delete turns any of them off, as the line over them says: the sidebar's key too, held over every page.
+  assert.deepEqual((saveField(f.sidebarShortcut, '', {}) as Saved).payload.patch, { sidebarShortcut: '' });
+  assert.equal((saveField(f.nextTab, '', { shortcuts: {} }) as Saved).payload.patch.shortcuts.nextTab, '');
+  const off = byId(settingsFields({ sidebarShortcut: '', shortcuts: { nextTab: '' } }, SAFARI));
+  assert.deepEqual([off.sidebarShortcut, off.nextTab, off.prevTab].map((x) => [x.value, x.placeholder]), [['', 'Off'], ['', 'Off'], ['⌥⌘↑', 'Off']]);
+  assert.equal(off.resetShortcuts.disabled, false, 'Reset brings them back');
+  assert.equal(shortcutTaken('nextTab', 'Alt+KeyS', { sidebarShortcut: '' }, MAC_KEYS), null, 'and its key is free for another');
   assert.equal(saveField(f.engine, 'x', {}), null, 'a paragraph saves nothing');
   const disabled = byId(settingsFields({ blockGestures: false }, SAFARI)).swipeNavigation;
   assert.equal(saveField(disabled, true, {}), null, 'a disabled field saves nothing');

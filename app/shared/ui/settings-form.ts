@@ -104,10 +104,9 @@ export function keyDefaultsOf(v: unknown): KeyDefaults | null {
 const FIELD_COMMANDS: Record<string, string> = { newTab: 'palette', sidebarShortcut: 'toggle-sidebar', nextTab: 'next-tab', prevTab: 'prev-tab', nextSpace: 'next-space', prevSpace: 'prev-space' };
 const commandOf = (id: string) => FIELD_COMMANDS[id] ?? appKeyCommand(id);
 
-/** A field's setting as saved ('' off, for Margin.app's own keys), or undefined: none saved (or not a combination: ⇧ alone
- *  with a key is typing). */
+/** A field's setting as saved ('' off), or undefined: none saved (or not a combination: ⇧ alone with a key is typing). */
 function savedShortcut(settings: any, id: string): string | undefined {
-  const combo = (c: unknown) => (typeof c === 'string' && shortcuts.isShortcut(c) ? c : undefined);
+  const combo = (c: unknown) => (c === '' || (typeof c === 'string' && shortcuts.isShortcut(c)) ? c as string : undefined);
   if (id === 'sidebarShortcut') return combo(settings?.sidebarShortcut);
   if (isAppKey(id)) {
     const saved = settings?.appKeys;
@@ -445,7 +444,7 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
   for (const [id, label] of Object.entries(SHORTCUT_FIELDS)) {
     if (!Object.hasOwn(keys, id)) continue;
     const recording = ui.recording === id;
-    list.push(field({ id, kind: 'shortcut', label, value: recording ? '' : shortcuts.format(keys[id]), recording, placeholder: 'Press keys…' }));
+    list.push(field({ id, kind: 'shortcut', label, value: recording ? '' : shortcuts.format(keys[id]), recording, placeholder: recording ? 'Press keys…' : 'Off' }));
   }
   // (Ask's only where its switch is on: ui/brief-settings.ts.)
   const smart = smartState(s), asks = !!f.briefAi && smart.on && smart.ask;
@@ -1113,12 +1112,12 @@ export function saveField(f: SettingsField | null | undefined, value: any, setti
     case 'list': return f.id === 'neverSleepSites' ? patch({ neverSleepSites: siteList(String(value ?? '')) }) : null;
     case 'shortcut': {
       const combo = String(value ?? '');
-      // Margin.app's keys: '' turns one off; a numbered one's digit stands for 1–9.
+      // ('' turns one off; a numbered one's digit stands for 1–9.)
       if (isAppKey(f.id)) {
         const v = appKeyValue(f.id, combo);
         return v == null ? null : patch({ appKeys: { ...appKeysFor(settings), [f.id]: v } });
       }
-      if (!shortcuts.isShortcut(combo) || !Object.hasOwn(SHORTCUT_FIELDS, f.id)) return null;
+      if ((combo && !shortcuts.isShortcut(combo)) || !Object.hasOwn(SHORTCUT_FIELDS, f.id)) return null;
       if (f.id === 'sidebarShortcut') return patch({ sidebarShortcut: combo });
       return patch({ shortcuts: { ...shortcuts.navigationFor(settings), [f.id]: combo } });
     }

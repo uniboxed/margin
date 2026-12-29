@@ -687,7 +687,7 @@ fn with_code(combo: Combo, code: &str) -> Option<Combo> {
 
 /// Margin's own settings as the `keys` shape ([`bindings_from`]'s `{ command: [combination] }`): the ones its
 /// Settings page shows and edits (app/shared/ui/settings-form.ts), read as it reads them. A field with a combination
-/// saved names its command(s) with it; `appKeys`' `''` names them with none (turned off); anything else (none saved,
+/// saved names its command(s) with it; `''` names them with none (turned off); anything else (none saved,
 /// not a combination, one with no ⌘, ⌥ or ⌃ (⇧ and a letter is typing), a numbered key's without a digit, an arrow one's
 /// without an arrow, another shape) names nothing, so its default holds, as Settings shows it. The palette (the new tab) and the new window have no setting.
 pub fn settings_keys(settings: &serde_json::Map<String, serde_json::Value>) -> HashMap<String, Vec<String>> {
@@ -695,14 +695,17 @@ pub fn settings_keys(settings: &serde_json::Map<String, serde_json::Value>) -> H
     let combo = |v: Option<&Value>| v.and_then(Value::as_str).and_then(Combo::parse);
     let mut out: HashMap<String, Vec<String>> = HashMap::new();
     let navigation = settings.get("shortcuts").and_then(Value::as_object);
-    for (field, command) in NAVIGATION_FIELDS {
-        if let Some(c) = combo(navigation.and_then(|n| n.get(field))) {
+    let mut own = |command: AppCommand, saved: Option<&Value>| {
+        if saved.and_then(Value::as_str) == Some("") {
+            out.insert(command.name().into(), Vec::new()); // (turned off)
+        } else if let Some(c) = combo(saved) {
             out.insert(command.name().into(), vec![c.text()]);
         }
+    };
+    for (field, command) in NAVIGATION_FIELDS {
+        own(command, navigation.and_then(|n| n.get(field)));
     }
-    if let Some(c) = combo(settings.get("sidebarShortcut")) {
-        out.insert(AppCommand::ToggleSidebar.name().into(), vec![c.text()]);
-    }
+    own(AppCommand::ToggleSidebar, settings.get("sidebarShortcut"));
     let own = settings.get("appKeys").and_then(Value::as_object);
     for (field, command, kind) in APP_KEY_FIELDS {
         let Some(saved) = own.and_then(|o| o.get(field)) else { continue };
@@ -1790,6 +1793,22 @@ mod tests {
         assert_eq!(command_of(&mac, "Meta+KeyD"), None, "⌘D free for the app in front");
         assert_eq!(command_of(&mac, "Shift+Meta+KeyC"), Some(AppCommand::CopyUrl));
         assert_eq!(mac.len(), default_bindings(Os::MacOs).len() - 1 - 9 - 4);
+    }
+
+    // Held over a page and an app too, the sidebar's key is one more reason to turn one off: every one Settings has can be.
+    #[test]
+    fn the_sidebars_key_and_the_navigations_can_be_turned_off_too() {
+        let s = settings(
+            serde_json::json!({ "sidebarShortcut": "", "shortcuts": { "nextTab": "", "prevTab": "Alt+Meta+KeyK" } }),
+        );
+        for os in [Os::MacOs, Os::Windows] {
+            let b = settings_bindings(&s, os);
+            let held: HashSet<AppCommand> = b.values().copied().collect();
+            assert!(!held.contains(&AppCommand::ToggleSidebar) && !held.contains(&AppCommand::NextTab), "{os:?}");
+            assert_eq!(command_of(&b, "Alt+Meta+KeyK"), Some(AppCommand::PrevTab), "{os:?}");
+            assert!(held.contains(&AppCommand::NextSpace), "{os:?}: one not named keeps its default");
+            assert_eq!(b.len(), default_bindings(os).len() - 2, "{os:?}");
+        }
     }
 
     #[test]
