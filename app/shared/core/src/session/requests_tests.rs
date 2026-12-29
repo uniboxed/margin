@@ -389,6 +389,27 @@ fn a_cycles_pick_of_an_app_not_running_held_and_never_started_when_passed_over()
     let seen = pump(&s, &world, first, &mut usual);
     assert_eq!(s.done()[0], "a1: passed over by the tab keys (com.a not started)");
     assert_eq!(kinds(&seen), ["engine open"], "only the second (com.b's running state unknown: never held)");
+    // The hold is counted from the key: asked for a quarter of a second after it (the page had a run of them rest on it),
+    // only what's left of it, never a second one.
+    for (late, opens_by) in [(0.0, 100.41), (0.25, 100.41), (0.5, 100.51)] {
+        let (s, world, lib) = session();
+        world.runs.borrow_mut().insert("com.a".into(), false);
+        world.now.set(100.0);
+        item(&lib, "a1", json!({ "target": { "kind": "app", "bundleId": "com.a", "name": "A" } }));
+        s.input(&json!({ "type": "cycled", "window": 1 }));
+        world.now.set(100.0 + late);
+        let request = json!({ "type": "library", "request": { "type": "activateTab", "item": "a1", "windowId": 1 } });
+        let out = s.input(&request);
+        let mut opened = None;
+        pump(&s, &world, out, &mut |c| {
+            if matches!(c, Command::Engine { .. }) {
+                opened.get_or_insert(world.now.get());
+            }
+            usual(c)
+        });
+        let opened = opened.expect("opened");
+        assert!((100.35..=opens_by).contains(&opened), "{late} after the key: opened at {opened}");
+    }
     // A click (no key) is never held.
     let (s, world, lib) = session();
     world.runs.borrow_mut().insert("com.a".into(), false);

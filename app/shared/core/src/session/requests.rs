@@ -798,8 +798,9 @@ impl Core {
     }
 
     async fn show_app_in(&self, w: i64, item: &str, bundle: &str, id: &str) -> Go {
-        // (Picked by the next/previous-tab key, its app not running yet: held a moment first. One the keys only pass
-        // over is never started. A click is never held.)
+        // (Picked by the next/previous-tab key, its app not running yet: held a moment first, from the key: the page has a run
+        // of presses rest on it before it asks, and that counts. One the keys only pass over is never started. A click is
+        // never held.)
         let (cycle_window, cycle_hold) = {
             let o = self.options.borrow();
             (o.cycle_window, o.cycle_hold)
@@ -808,7 +809,7 @@ impl Core {
             && self.ports.now() - at < cycle_window
             && !self.ports.is_hosted(id)
             && self.ports.app_runs(bundle) == Some(false)
-            && self.wait(cycle_hold, || self.superseded(w, item)).await
+            && self.wait((cycle_hold - (self.ports.now() - at)).max(0.0), || self.superseded(w, item)).await
         {
             self.note(format!("{item}: passed over by the tab keys ({bundle} not started)"));
             return Go::Stop;
