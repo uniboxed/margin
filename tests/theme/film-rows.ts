@@ -50,15 +50,16 @@ export async function changes(browser: Browser, theme: string, { side = 'docked'
   return { snaps, sheet };
 }
 
-/** Reuse the window and its clock when checking both a switch and the list's own changes. */
-export async function measureRows(page: Page, theme: string, { side = 'docked', names, sheet }: { side?: 'docked' | 'peek', names?: string[], sheet?: { ms: number, png: Buffer }[] | null } = {}) {
+/** Draw each change from the same library, with the clock held throughout. */
+async function measureRows(page: Page, theme: string, { side = 'docked', names, sheet }: { side?: 'docked' | 'peek', names?: string[], sheet?: { ms: number, png: Buffer }[] | null } = {}) {
   const snaps: Snap[] = [];
   const options = { crowded: true, settings: { pageToolbar: false, sidebarPinnedOpen: side === 'docked' } };
   const tick = (ms: number) => page.evaluate((ms) => (window as any).tick(ms), ms);
   const rest = () => page.evaluate(async () => { const w = window as any; await w.tick(400); await w.tick(100); });
+  const baseline = library(SPACE(theme), 'home', options);
   const media = (on: boolean) => page.evaluate(([on, art]) => { (window as any).send('media', { sources: on ? [{ id: 'tab:102', source: 'tab', tabId: 102, title: 'Background Song', subtitle: 'The Band', artwork: art, playing: true, muted: false, canPrev: true, canNext: true, updatedAt: Date.now(), pausedAt: null }] : [] }); return (window as any).tick(0); }, [on, icon([200, 90, 60])] as const);
   for (const change of CHANGES.filter((c) => !names || names.includes(c.name))) {
-    const state = (edit?: (s: any) => void) => { const s: any = library(SPACE(theme), 'home', options); edit?.(s); return s; };
+    const state = (edit?: (s: any) => void) => { const s: any = structuredClone(baseline); edit?.(s); return s; };
     // (Held in the same breath: a slide runs by the page's own clock until then, over before a busy Mac is asked again.)
     const say = (s: any) => page.evaluate((state) => { (window as any).send('state', { state }); return (window as any).tick(0); }, s);
     const from = state(change.from), to = state((s) => { change.from && change.name !== 'tab opened' && change.from(s); change.to(s); });

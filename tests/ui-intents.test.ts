@@ -298,6 +298,7 @@ test('rows that slide: rows added or removed in the same space; not the first dr
   assert.equal(rowsChanged(a, build(s, a)), false, 'the same model');
   const closed = build(without(s, 3), a);
   assert.equal(rowsChanged(a, closed), true, 'a row gone');
+  assert.equal(rowsMoved(a, closed), false, 'a row went away rather than moving');
   assert.equal(rowsChanged(closed, build(s, closed)), true, 'a row come');
   const reordered = build({ ...s, tabs: { ...s.tabs, 1: { ...s.tabs[1], index: 5 } } }, a);
   assert.notEqual(reordered.space.today, a.space.today);

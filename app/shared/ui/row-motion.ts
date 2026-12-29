@@ -44,25 +44,24 @@ function rowKeys(vm: ViewModel) {
   return keys;
 }
 
-/**
- * Whether going from `prev` to `next` adds or removes rows in the same space (what slides): false for the first
- * drawing, a space switched, the same lists, or the same rows in another order.
- * */
-export function rowsChanged(prev: ViewModel | null, next: ViewModel | null) {
-  if (!prev?.ready || !next?.ready || prev.space.id !== next.space.id) return false;
-  if (prev.space.today === next.space.today && prev.space.pinned === next.space.pinned && (prev.launcher?.pins ?? null) === (next.launcher?.pins ?? null)) return false;
-  const a = rowKeys(prev);
-  const b = rowKeys(next);
-  if (a.size !== b.size) return true;
-  for (const k of a) if (!b.has(k)) return true;
-  return false;
+// Most draws keep the same rows. When a title, a badge or the tab in front changes, compare the two orders
+// once. A drop already put the rows in place, so distinguish a move from rows coming or going.
+function rowChange(prev: ViewModel | null, next: ViewModel | null) {
+  if (!prev?.ready || !next?.ready || prev.space.id !== next.space.id) return null;
+  if (prev.space.today === next.space.today && prev.space.pinned === next.space.pinned && prev.launcher?.pins === next.launcher?.pins) return null;
+  const a = rowKeys(prev), b = rowKeys(next);
+  if (a.size !== b.size) return 'changed';
+  const order = b.values();
+  let moved = false;
+  for (const key of a) {
+    if (!b.has(key)) return 'changed';
+    if (order.next().value !== key) moved = true;
+  }
+  return moved ? 'moved' : null;
 }
 
-/** Whether the same rows stand elsewhere in `next`: in another order, or one in or out of a folder. (`rowKeys` lists them as they're drawn.) */
-export function rowsMoved(prev: ViewModel | null, next: ViewModel | null) {
-  if (!prev?.ready || !next?.ready || prev.space.id !== next.space.id || (prev.space.today === next.space.today && prev.space.pinned === next.space.pinned)) return false;
-  return [...rowKeys(prev)].join() !== [...rowKeys(next)].join();
-}
+export const rowsChanged = (prev: ViewModel | null, next: ViewModel | null) => rowChange(prev, next) === 'changed';
+export const rowsMoved = (prev: ViewModel | null, next: ViewModel | null) => rowChange(prev, next) === 'moved';
 
 type Box = { left: number, top: number, bottom: number };
 
@@ -172,7 +171,8 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
     before(prev: ViewModel | null, next: ViewModel | null) {
       before = null;
       leaving = [];
-      if (!rowsChanged(prev, next) && (dropped() || !rowsMoved(prev, next))) return false;
+      const change = rowChange(prev, next);
+      if (!change || (change === 'moved' && dropped())) return false;
       // (Rows changed with no slide this time (reduced motion, a hidden page, a drag): a slide still running from the
       // last change stopped at once, so the rows are at their own places, never sliding on toward old ones.)
       if (reduced() || view.doc.hidden || skip()) { for (const a of [...running]) a.cancel(); unpainted = null; return false; }
