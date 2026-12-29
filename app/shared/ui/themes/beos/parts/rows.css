@@ -38,6 +38,8 @@
 .beos .margin-sidebar :is(.tab, .pin, .split-pane-btn).asleep > .avatar { opacity: .55; }
 .beos .margin-sidebar :is(.tab, .pin)[m-selected] > .title { background: var(--b-name); color: var(--b-name-ink); }
 .beos .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .split-pane-btn):focus-visible { outline: 2px solid var(--b-focus); outline-offset: -2px; }
+/* (On the yellow of the one in front the dark's light blue was hardly seen.) */
+.beos .margin-sidebar :is(.tab, .pin, .new-tab-row, .split-pane-btn).active:focus-visible { outline-color: light-dark(var(--b-focus), var(--b-tab-ink)); outline-offset: -3px; }
 .beos .margin-sidebar :is(.tab, .pin).busy > .avatar.letter { width: 16px; height: 14px; border-radius: 0; background: repeating-linear-gradient(-45deg, var(--b-status) 0 4px, var(--b-status-lit) 4px 8px); box-shadow: inset 0 0 0 1px var(--b-l4); color: transparent; }
 @media (prefers-contrast: more) { .beos .margin-sidebar :is(.tab, .pin, .new-tab-row).active, .beos .margin-sidebar .split-pane-btn.active { outline: 2px solid var(--b-l4); outline-offset: -2px; } }
 

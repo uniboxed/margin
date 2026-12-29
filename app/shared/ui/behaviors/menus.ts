@@ -291,6 +291,8 @@ export function installMenus(rt: Rt) {
         rt.setUi({ menu: { ...menu, confirming: item.id } });
         return true;
       }
+      // (Opened by the keyboard on a row: that row has the keys again, and the one in its place if the item closes it.)
+      back ||= !!before?.hasAttribute('m-row-stop');
       close();
       if (menu.selection) return rt.behaviors.selection.run(menu.selection, item.action, item.arg);
       // (Where the menu was: what opens from it opens there, Edit Theme Color's panel.)

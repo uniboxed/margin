@@ -241,6 +241,52 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await page.keyboard.press('Escape');
         await page.locator('[data-tab-id="3"]').click();
         assert.equal(await page.locator('[data-tab-id][tabindex="0"]').count(), 0, 'a press takes no keys from where they are');
+        assert.equal(await focused(), 'body', 'and the row that had them lets go');
+      });
+
+      await t.test('the row in a closed one\'s place has the keys only while the closed one had them', async () => {
+        const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-tab-id') ?? null);
+        const reach = async () => { for (let i = 0; i < 40 && (await focused()) !== '5'; i++) await page.keyboard.press('Tab'); assert.equal(await focused(), '5'); };
+        const closed = async () => { await page.evaluate(() => { const tabs = { ...T.rtState().tabs }; delete tabs[5]; T.rtPatch({ tabs }); }); await page.evaluate(() => T.rtFrames(3)); };
+        await mount(page);
+        await reach();
+        await closed();
+        assert.equal(await focused(), '4', 'closed with the keys on it');
+        // Its own menu, opened and used by the keys, gives them back.
+        await page.keyboard.press('Control+Enter');
+        await page.locator('m-menu .menu-item', { hasText: 'Copy URL' }).first().focus();
+        await page.keyboard.press('Enter');
+        await eventually(async () => assert.equal(await focused(), '4', 'after an item of its menu'), { timeout: 2000 });
+        await mount(page);
+        await reach();
+        await page.mouse.click(900, 500);
+        await closed();
+        assert.equal(await focused(), null, 'a press on the page since: nothing takes the keys');
+        await page.evaluate(() => T.rtSentClear());
+        await page.keyboard.press('Space');
+        assert.deepEqual(await sent(page, 'activateTab'), []);
+        await mount(page);
+        await reach();
+        await page.locator('[data-tab-id="3"]').click();
+        await page.evaluate(() => T.rtChange('switchSpace', 'work'));
+        await page.evaluate(() => T.rtFrames(3));
+        assert.equal(await page.evaluate(() => document.activeElement?.localName), 'body', 'no new ring after a mouse switch');
+      });
+
+      await t.test('the ring on a favorite is the rows\' own', async () => {
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await mount(page);
+        await page.evaluate(() => T.rtPatch({ favorites: [{ id: 'fav-1', scope: 'global', url: 'https://one.example/', title: 'One', pos: 0 }, { id: 'fav-2', scope: 'global', url: 'https://two.example/', title: 'Two', pos: 1 }] }));
+        const rings: Record<string, string> = {};
+        for (let i = 0; i < 40 && !(rings.favorite && rings.tab); i++) {
+          await page.keyboard.press('Tab');
+          const kind = await page.evaluate(() => { const e = document.activeElement!; return e.matches('.favorite-tile') ? 'favorite' : e.matches('.tab') ? 'tab' : ''; });
+          // (A tile's comes in over a few frames.)
+          if (kind) await eventually(async () => { rings[kind] = await page.evaluate(() => getComputedStyle(document.activeElement!).boxShadow); assert.match(rings[kind], / 2px inset$/, kind); }, { timeout: 2000 });
+        }
+        assert.ok(rings.tab, 'both reached');
+        assert.equal(rings.favorite, rings.tab);
+        await page.emulateMedia({ colorScheme: 'light' });
       });
 
       await t.test('a name written from right to left keeps its beginning, and a short one stands where the others do', async () => {
