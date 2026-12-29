@@ -59,8 +59,14 @@ for (const [name, engine] of ENGINES) test(`the sidebar out over the page fits t
       };
       /** Out over the page, at rest. */
       const out = async (side: 'left' | 'right' = 'left') => { await page.evaluate(() => { T.rtSidebarKey(); }); return past(side); };
+      /** A part of the window once it's drawn: the same twice (icons and grounds come a frame or more after the mount on a busy machine). */
+      const drawn = async (clip: { x: number, y: number, width: number, height: number }) => {
+        let last = await page.screenshot({ clip, animations: 'disabled' });
+        for (let i = 0; i < 12; i++) { const now = await page.screenshot({ clip, animations: 'disabled' }); if (now.equals(last)) break; last = now; }
+        return last;
+      };
       /** The frame beside the card (its own line left out), as it's drawn: the same with the sidebar out. */
-      const around = (side: 'left' | 'right', card: Seen, rim: number) => { const width = Math.max(1, Math.floor(card.left - rim - 2)); return page.screenshot({ clip: { x: side === 'left' ? 0 : W - width, y: 0, width, height: H }, animations: 'disabled' }); };
+      const around = (side: 'left' | 'right', card: Seen, rim: number) => { const width = Math.max(1, Math.floor(card.left - rim - 2)); return drawn({ x: side === 'left' ? 0 : W - width, y: 0, width, height: H }); };
       /** What it's dressed as: what differs between one on the card and one of its own. */
       const dress = () => page.evaluate(() => { const c = getComputedStyle(document.querySelector('.margin-sidebar')!); return [c.boxShadow, c.outlineStyle, c.outlineWidth, c.borderWidth, c.borderRadius]; });
       /** Its way in, step by step: how far past where it comes to rest it goes, from the window's edge. */
@@ -84,9 +90,9 @@ for (const [name, engine] of ENGINES) test(`the sidebar out over the page fits t
           // (Nothing of it at the window's edge while it's hidden: the same picture with no sidebar at all.)
           const strip = side === 'left' ? { x: 0, y: 0, width: 24, height: H } : { x: W - 24, y: 0, width: 24, height: H };
           const hide = (on: boolean) => page.evaluate((on) => { document.querySelector<HTMLElement>('.margin-sidebar')!.style.display = on ? 'none' : ''; }, on);
-          const hidden = await page.screenshot({ clip: strip, animations: 'disabled' });
+          const hidden = await drawn(strip);
           await hide(true);
-          assert.ok(hidden.equals(await page.screenshot({ clip: strip, animations: 'disabled' })), `${what}: something of the hidden sidebar shows at the window's edge`);
+          assert.ok(hidden.equals(await drawn(strip)), `${what}: something of the hidden sidebar shows at the window's edge`);
           await hide(false);
           const on = card.left > 0 && !FLUSH.has(id), rim = RIM[id] ?? 0, before = on ? await around(side, card, rim) : null;
           const move = await out(side);
@@ -155,7 +161,7 @@ for (const [name, engine] of ENGINES) test(`the sidebar out over the page fits t
         const round = async (back: typeof BACK | null) => {
           await mount(side, true, false, { back }); await out(side);
           const x = side === 'left' ? 0 : W - 6 - WIDE, at = side === 'left' ? 0 : W - 6;
-          return Promise.all([{ x: at, y: 0, width: 6, height: H }, { x, y: 0, width: 6 + WIDE, height: 6 }, { x, y: H - 6, width: 6 + WIDE, height: 6 }].map((clip) => page.screenshot({ clip, animations: 'disabled' })));
+          return Promise.all([{ x: at, y: 0, width: 6, height: H }, { x, y: 0, width: 6 + WIDE, height: 6 }, { x, y: H - 6, width: 6 + WIDE, height: 6 }].map(drawn));
         };
         const plain = await round(null), over = await round(BACK);
         assert.ok(plain.every((p, i) => p.equals(over[i])), `on the ${side}: over a space's background, no line round the panel`);
