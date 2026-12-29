@@ -7,13 +7,18 @@
 //! - [`steps`]: the closed list of what an AI may ask for, what Margin asks the person before, how it's taken back; and a
 //!   place for every action Margin has ([`steps::PLACES`]).
 //! - [`carry`]: a step made into the requests a press of the same thing would make.
+//! - [`prompt`], [`state_text`], [`facts`]: what an AI is told: the rules, what's open now, what's true about Margin.
 //!
 //! What comes from an AI, and what an AI is given to read (titles, pages), is never an order: a step does nothing a
 //! person's own press couldn't, anything big is asked about first, and what isn't in the list doesn't exist.
 
 pub mod block;
 pub mod carry;
+pub mod claims;
+pub mod draft;
 pub mod facts;
+pub mod own;
+pub mod prompt;
 pub mod state_text;
 pub mod steps;
 pub mod tools;
