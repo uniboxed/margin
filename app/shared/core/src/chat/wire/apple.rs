@@ -321,7 +321,7 @@ fn asks(wish: &str) -> bool {
     let (first, second) = (words.next().unwrap_or(""), words.next().unwrap_or(""));
     match first.split('\'').next().unwrap_or("") {
         "how" => second != "about",
-        "why" | "where" | "when" | "which" | "who" => second != "",
+        "why" | "where" | "when" | "which" | "who" => !second.is_empty(),
         "what" => !matches!(second, "" | "about" | "if"),
         "is" | "are" | "does" | "do" | "did" | "has" => low.ends_with('?'),
         "can" | "could" | "will" | "would" => low.ends_with('?') && second != "you",
