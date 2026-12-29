@@ -15,7 +15,7 @@ themes: 3 to 8 points higher, wider at the side, rounder, so bits of the card an
   and the sidebar is then one more on it, frame on frame. Platinum's list and its strip were two pieces with the page between them; they're one now.
 - **One line and one shadow round them both.** The card's own line stays, the panel's is only at the page. Its shadow falls on the page alone
   (`--panel-shade`): any on the frame read as a second, larger shape.
-- **No going past its place on a card.** Arc's spring overshoots by 1.5%, 4 points, and the card showed at the window's side meanwhile. There
+- **No going past its place on a card.** Arc's spring goes some 6 points past, and the card showed at the window's side meanwhile. There
   it's the same speed without that (Duolingo's bounce went for the same reason); floating with no frame, Arcadia keeps Arc's spring.
 - **A point tighter than the card's corner.** Turned at the very same curve, a white card is seen as a hair of light in the panel's softened edge.
 - **Its width** is the docked sidebar's in every theme (BeOS was 5 points narrower), held by `tests/theme/panel-shape.test.ts`. The 280 against
