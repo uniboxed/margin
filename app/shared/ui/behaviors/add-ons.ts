@@ -111,7 +111,9 @@ export function installAddOns(rt: Rt) {
   function draw() {
     if (!rt.host.appWindow || !rt.state?.addOns && !host && !form) return;
     const rows = all().filter(r => r.place === 'sidebar' && !(r.kind === 'code' && privateFront(rt.state)));
-    const place = (rows.length || form) && rt.view.rootElement()?.querySelector('.margin-sidebar .downloads-slot');
+    const sidebar = (rows.length || form) && rt.view.rootElement()?.querySelector('.margin-sidebar');
+    // A person's theme can leave out the slot for downloads.
+    const place = sidebar?.querySelector('.downloads-slot') ?? sidebar;
     if (!place) { if (host) forget(); return; }
     if (!host) {
       host = doc.createElement('div');

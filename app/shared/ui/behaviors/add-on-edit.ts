@@ -35,13 +35,13 @@ export function editAddOn(rt: Rt, box: HTMLFormElement, row: AddOn | null, renam
   name.setAttribute('aria-label', 'Add-on name');
   box.append(heading, name);
   const icon = select('Icon', Object.keys(marks).map(key => [key, 'Icon · ' + words(key)]), row?.icon ?? 'bolt');
-  const place = select('Show in', [['sidebar', 'Show in sidebar'], ['command', 'Commands only']], row?.place ?? 'sidebar');
+  const place = select('Show in', [['sidebar', 'Sidebar'], ['command', 'Commands only']], row?.place ?? 'sidebar');
   const key = select('Shortcut', [['', 'No shortcut'], ...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ', k => [k, addOnKey(k)])], row?.key ?? '');
   const actions = doc.createElement('section'), request = doc.createElement('textarea');
   const steps: Step[] = details?.steps ?? [{ do: 'open', what: [''] }];
   const choices: Choice[] = [
     { label: 'Open page', step: { do: 'open', what: [''] }, url: true },
-    { label: 'Open beside', step: { do: 'open', what: [''], where: 'beside' }, url: true },
+    { label: 'Beside', step: { do: 'open', what: [''], where: 'beside' }, url: true },
   ];
   for (const s of rt.state?.spaces ?? []) choices.push({ label: 'Go to ' + s.name, step: { do: 'open', what: [{ target: 'Space', id: s.id }] } });
   for (const what of page) choices.push({ label: words(what), step: { do: 'page', what } });

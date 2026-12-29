@@ -1,6 +1,6 @@
 # Personal add-ons
 
-Type **New Add-on** in the command bar. Give it a name, choose a page, a search, a space or an action on the page, and save it. **Add Action** adds another. The up arrow moves a step earlier. For mail and a calendar side by side, choose **Go to Work**, **Open page** with the mail address, then **Open beside** with the calendar address.
+Type **New Add-on** in the command bar. Give it a name, choose a page, a search, a space or an action on the page, and save it. **Add Action** adds another. The up arrow moves a step earlier. For mail and a calendar side by side, choose **Go to Work**, **Open page** with the mail address, then **Beside** with the calendar address.
 
 The add-on appears at the foot of the sidebar in every space and theme. Type its name in the command bar to run it there too. **Commands only** leaves it out of the sidebar. A shortcut uses Control, Option and Shift with the letter you choose (Control, Alt and Shift on Windows) while Margin has the keys. Fields keep their own keys.
 
