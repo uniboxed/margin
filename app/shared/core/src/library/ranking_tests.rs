@@ -27,7 +27,7 @@ fn rows() -> Value {
         { "key": "app:com:apple:mail", "kind": "app", "title": "Mail" },
         { "key": "app:com:microsoft:VSCode", "kind": "app", "title": "Visual Studio Code" },
         { "key": "app:com:apple:dt:Xcode", "kind": "app", "title": "Xcode" },
-        { "key": "cmd:focus-space:work", "kind": "command", "title": "Focus on Work", "words": ["focus on work", "switch to work", "go to work", "open work", "work space"] },
+        { "key": "cmd:focus-space:work", "kind": "command", "title": "Focus on Work", "of": "work", "words": ["focus on work", "switch to work", "go to work", "open work", "work space"] },
         { "key": "cmd:pin", "kind": "command", "title": "Pin Tab", "words": ["pin tab", "pin", "pin current tab", "save"] },
         { "key": "cmd:flip-split", "kind": "command", "title": "Flip Split View", "disabled": true, "words": ["flip split view", "rotate split view", "horizontal split", "vertical split", "change split direction"] },
         { "key": "cmd:new-window", "kind": "command", "title": "New Window", "words": ["new window", "open new window", "window", "new margin window"] },
@@ -36,6 +36,19 @@ fn rows() -> Value {
         { "key": "cmd:clear-today", "kind": "command", "title": "Clear Unpinned Tabs", "closes": true, "words": ["clear unpinned tabs", "close unpinned tabs", "clear tabs", "clear today"] },
         { "key": "cmd:settings", "kind": "command", "title": "Settings", "words": ["settings", "preferences", "options", "open settings"] },
     ])
+}
+
+/// A search typed with a space and a folder of two words among the rows (commands.rs makes them so).
+fn named(query: &str) -> Value {
+    let mut v = search(query);
+    let mut all = rows().as_array().cloned().unwrap_or_default();
+    all.extend([
+        json!({ "key": "cmd:focus-space:ny", "kind": "command", "title": "Focus on New York", "of": "new york", "words": ["focus on new york", "switch to new york", "go to new york", "open new york", "new york space"] }),
+        json!({ "key": "cmd:move-to-space:ny", "kind": "command", "title": "Move to New York", "of": "new york", "words": ["move to new york", "move tab to new york", "send to new york"] }),
+        json!({ "key": "cmd:pin-to-folder:ml", "kind": "command", "title": "Pin to Machine learning", "of": "machine learning", "words": ["pin to machine learning", "move to machine learning", "add to machine learning", "pin in machine learning"] }),
+    ]);
+    v["candidates"] = Value::Array(all);
+    v
 }
 
 /// Pages of Margin's own history the core answered for what's typed (library/history.rs: never one the bar already
@@ -115,6 +128,70 @@ fn match_quality_title_then_address_then_letters() {
     assert!(keys(&run(&input("nqt", json!({})))).contains(&"cmd:quick-tab"));
     assert!(!keys(&run(&input("nwd", json!({})))).contains(&"cmd:new-window"), "letters inside its words: no");
     assert!(!keys(&run(&input("nq", json!({})))).contains(&"cmd:quick-tab"), "from three letters");
+}
+
+/// Return runs a command only for its own name. A word it's also known by, or the start of one, is searched: the command
+/// comes right below, above the engine's suggestions, and first once it was picked for that word.
+#[test]
+fn an_everyday_word_is_searched_the_command_second() {
+    for (q, second) in [
+        ("save", "cmd:pin"),
+        ("window", "cmd:new-window"),
+        ("options", "cmd:settings"),
+        ("mini", "cmd:quick-tab"),
+        ("new tab", "cmd:quick-tab"),
+        ("sett", "cmd:settings"),
+    ] {
+        let r = run(&input(q, json!({ "go": "search", "suggestions": 2 })));
+        assert_eq!(keys(&r)[..3], ["go", second, "suggest:0"], "{q}: {:?}", keys(&r));
+        assert_eq!(keys(&r).iter().filter(|k| **k == second).count(), 1, "{q}: once");
+    }
+    for (q, first) in [
+        ("settings", "cmd:settings"),
+        ("setti", "cmd:settings"),
+        ("pin", "cmd:pin"),
+        ("quick tab", "cmd:quick-tab"),
+        ("new wind", "cmd:new-window"),
+        ("open settings", "cmd:settings"),
+    ] {
+        assert_eq!(keys(&run(&search(q)))[..2], [first, "go"], "{q}");
+    }
+    let learned = json!({ "picks": [["options", "cmd:settings", 1.0]], "often": {} });
+    assert_eq!(
+        keys(&run(&input("options", json!({ "go": "search", "learned": learned }))))[..2],
+        ["cmd:settings", "go"]
+    );
+}
+
+/// A space's or folder's name alone, one word or more, is searched, its command right below: "machine learning" and
+/// Return pinned the page in front into the folder of that name. With its verb ("go to new york"), it's the command.
+#[test]
+fn a_spaces_or_folders_name_alone_is_searched() {
+    for (q, second) in [
+        ("work", "cmd:focus-space:work"),
+        ("new york", "cmd:focus-space:ny"),
+        ("new yor", "cmd:focus-space:ny"),
+        ("machine learning", "cmd:pin-to-folder:ml"),
+        ("in machine learning", "cmd:pin-to-folder:ml"),
+        ("new york spa", "cmd:focus-space:ny"),
+    ] {
+        assert_eq!(keys(&run(&named(q)))[..2], ["go", second], "{q}");
+    }
+    for (q, first) in [
+        ("switch work", "cmd:focus-space:work"),
+        ("work space", "cmd:focus-space:work"),
+        ("go to new york", "cmd:focus-space:ny"),
+        ("focus new york", "cmd:focus-space:ny"),
+        ("new york space", "cmd:focus-space:ny"),
+        ("move to new york", "cmd:move-to-space:ny"),
+        ("pin to machine learning", "cmd:pin-to-folder:ml"),
+        ("pin machine learning", "cmd:pin-to-folder:ml"),
+    ] {
+        assert_eq!(keys(&run(&named(q)))[..2], [first, "go"], "{q}");
+    }
+    let mut picked = named("new york");
+    picked["learned"] = json!({ "picks": [["new york", "cmd:focus-space:ny", 1.0]], "often": {} });
+    assert_eq!(keys(&run(&picked))[..2], ["cmd:focus-space:ny", "go"], "picked once for it");
 }
 
 /// A command that closes something is first only with its words typed in full; else it's below the search, whatever was
@@ -338,6 +415,20 @@ fn cases() -> Vec<(&'static str, Value)> {
         ("an app by a word", search("code")),
         ("a search page open: not the top hit", search("docs")),
         ("an alias typed in full: first of all", search("pin")),
+        (
+            "an everyday word a command is also known by: the search first, the command second",
+            input("save", json!({ "go": "search", "suggestions": 2 })),
+        ),
+        ("the start of one of its other names: the same", input("mini", json!({ "go": "search", "suggestions": 2 }))),
+        ("some of a command's title: the same", search("new tab")),
+        ("a few letters of a command's title: the same", search("sett")),
+        ("most of a command's title: first", search("setti")),
+        ("most of a name of several words: first", search("quick t")),
+        ("a space's name alone: the search first, its command second", named("work")),
+        ("a space's name of two words: the same", named("new york")),
+        ("a folder's name of two words: the same", named("machine learning")),
+        ("a space's name with a verb: its command first", named("go to new york")),
+        ("a folder's name with a verb: the same", named("pin machine learning")),
         ("letters in order: a tab's, not a command's", search("pint")),
         ("each letter starts one of a command's words", search("nqt")),
         ("a command that closes: never first for a few letters", search("cl")),

@@ -11,6 +11,7 @@ import type { LoadedTheme } from './theme-loader.ts';
 import type { createToolbarTints } from './toolbar-tint.ts';
 import type { createPageHistory } from './page-history.ts';
 import type { PageBrowser } from './platform.ts';
+import type { Answer, AskPush } from './ask/messages.ts';
 
 /**
  * Where the theme put the page (ui/render.ts View.measure): `<m-page>`'s
@@ -101,9 +102,9 @@ export type Host = {
   readonly windowHover?: boolean,
   /**
    * Where a space's picture is served, by its id (M2.9 step 7): Margin.app's `margin-app://app/background/<id>`; none
-   * in a browser's extension (the background drawn without it there).
+   * in a browser's extension (the background drawn without it there). `small`: for a card, a few hundred points of it.
    */
-  pictureUrl?(id: string): string | null,
+  pictureUrl?(id: string, small?: boolean): string | null,
   /**
    * The device the person's gesture comes from, whether a trackpad that plays haptics is there, and whether the system
    * plays its interface sounds (Margin.app on the Mac, M2.9 step 6: Edit Theme Color's ticks); none elsewhere.
@@ -170,6 +171,12 @@ export type Host = {
   /** Margin.app's own window: the hosted window's own minimum width (0 or undefined: none), the page area's floor in a drag. */
   readonly pageMinWidth?: number,
   perform?(name: string, arg?: any): boolean,
+  /** Ask, the AIs and a theme's list of changes (Margin.app's own window: ui/ask/messages.ts, ui/theme-edit/messages.ts):
+   *  one asked, with the app's answer; `onAsk`: what the app says by itself, until it's let go. */
+  ask?(name: string, arg?: any): Promise<Answer>,
+  onAsk?(take: (msg: AskPush) => void): () => void,
+  /** The script of Ask's panel (ui/ask/index.ts), read once, when the panel is first opened; null: it isn't there. */
+  askScript?(): Promise<{ askPanel: typeof import('./ask/panel.ts').askPanel } | null>,
   // Margin.app's imported themes (ui/host-app.ts), for Settings' Remove prompt.
   readonly userThemes?: any[],
   /** Read the saved theme's CSS for the local Share confirmation. */

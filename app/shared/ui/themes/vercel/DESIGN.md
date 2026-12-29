@@ -70,7 +70,7 @@ the window goes **pale** (white in the light, black in the dark), never gray. Tr
 | the window: lines, a cross, no page card | Grid, and the site's own guide lines |
 | the window's buttons | rings, as the dashboard draws a browser; each fills with a dot of a deployment's color under the pointer |
 | the bar: sign, name, two chevrons, slash | the dashboard's breadcrumb of team, project and deployment |
-| the spaces | Tabs |
+| the spaces | Tabs, their signs alone: the name is in the breadcrumb |
 | favorites | Grid: cells that share their lines |
 | the list | the dashboard's sidebar and its list of deployments: title, address, dot |
 | New | the dashboard's "Add New…", the one filled button in sight |

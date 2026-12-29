@@ -1,6 +1,6 @@
 /* The application bar's buttons: round, outlined, the glyph the bar's own ink; pressed, full. "…" at the corner is the
    space's menu. The spaces are square marks between them. */
-.metro .margin-sidebar .bar { position: relative; flex: none; display: grid; --face: clamp(20px, calc((var(--width) - 160px) * .15 + 20px), 26px); --round: clamp(28px, calc((var(--width) - 160px) * .3 + 28px), 36px); grid-template-columns: var(--round) minmax(0, 1fr) var(--round) 24px; column-gap: clamp(3px, calc((var(--width) - 160px) * .2 + 3px), 8px); align-items: center; height: 54px; margin: 0 calc(-1 * var(--pad)); padding: 0 calc(var(--pad) - 6px) 0 var(--pad); background: var(--chrome); color: var(--chrome-ink); --fg: var(--chrome-ink); --ink: var(--chrome-ink); --hover: var(--box-hover); }
+.metro .margin-sidebar .bar { position: relative; flex: none; display: grid; --face: clamp(20px, calc((var(--width) - 160px) * .15 + 20px), 26px); --round: clamp(28px, calc((var(--width) - 200px) * .125 + 28px), 36px); grid-template-columns: var(--round) minmax(0, 1fr) var(--round) 24px; column-gap: clamp(3px, calc((var(--width) - 160px) * .03 + 3px), 8px); align-items: center; height: 48px; margin: 0 calc(-1 * var(--pad)); padding: 0 4px 0 calc(var(--pad) - 4px); background: var(--chrome); color: var(--chrome-ink); --fg: var(--chrome-ink); --ink: var(--chrome-ink); --hover: var(--box-hover); }
 .metro .margin-sidebar .bar .bar-button { position: relative; display: grid; place-items: center; width: var(--round); height: var(--round); padding: 0; border: 2px solid currentColor; border-radius: 50%; color: var(--chrome-ink); }
 .metro .margin-sidebar .bar .bar-button::before { display: none; }
 .metro .margin-sidebar .bar .bar-button:hover { background: var(--box-hover); }
@@ -17,8 +17,8 @@
 .metro .margin-sidebar .bar .bar-more:active { background: var(--fill); color: #fff; }
 .metro .margin-sidebar .bar .bar-more svg.k-i { width: 20px; height: 20px; opacity: 1; }
 
-.metro .margin-sidebar .spaces { display: flex; align-items: center; justify-content: center; min-width: 0; height: 36px; gap: 2px; }
-.metro .margin-sidebar .chip { flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 26px; max-width: 34px; height: 36px; padding: 0; font-size: 13px; line-height: 1; }
+.metro .margin-sidebar .spaces { display: flex; align-items: center; justify-content: center; min-width: 0; height: 36px; }
+.metro .margin-sidebar .chip { flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 22px; max-width: 34px; height: 36px; padding: 0; font-size: 13px; line-height: 1; }
 .metro .margin-sidebar .chip-face { position: relative; display: grid; grid-template: 100% / 100%; place-items: center; width: 100%; height: 100%; }
 .metro .margin-sidebar .chip-face::before { content: ""; position: absolute; left: 50%; top: 50%; width: var(--face); height: var(--face); margin: calc(var(--face) / -2) 0 0 calc(var(--face) / -2); }
 .metro .margin-sidebar .chip.active .chip-face::before { background: var(--fill); }
@@ -33,17 +33,19 @@
 .metro .margin-sidebar .chip.m-drop-into .chip-face::before { background: none; box-shadow: 0 0 0 3px var(--fill); }
 /* More than fit: small tiles in two rows, the one in front a medium one among them. (Nothing moves under the pointer, so
    what's pointed at is what's pressed; the band over the bar says its name.) */
-.metro .margin-sidebar .spaces[m-crowded] { display: grid; height: 40px; grid: repeat(2, 20px) / auto-flow minmax(9px, 20px); justify-content: start; justify-content: safe center; gap: 0; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
+.metro .margin-sidebar .spaces[m-crowded] { display: grid; height: 40px; grid: repeat(2, 20px) / auto-flow minmax(11px, 20px); justify-content: start; justify-content: safe center; gap: 0; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
 /* (More than fit even so: they run on past the edges, the one in front kept in sight.) */
 .metro .margin-sidebar .spaces[m-crowded]:not(:hover) { scroll-snap-type: x mandatory; }
 .metro .margin-sidebar .spaces[m-crowded] .chip { min-width: 0; max-width: none; height: 20px; }
 .metro .margin-sidebar .spaces[m-crowded] .chip.active { grid-area: span 2 / span 2; height: 40px; scroll-snap-align: center; }
 .metro .margin-sidebar .spaces[m-crowded] .chip:focus-visible { outline-offset: -2px; }
-.metro .margin-sidebar .spaces[m-crowded] .chip:not(.active) .chip-icon { display: none; }
+.metro .margin-sidebar .spaces[m-crowded] .chip:not(.active) .chip-icon { font-size: 12px; }
+.metro .margin-sidebar .spaces[m-crowded] .chip:not(.active) .chip-face { container: tile / inline-size; }
+/* (So many that a tile is narrower than its icon: marks.) */
+@container tile (max-width: 16px) { .metro .margin-sidebar .spaces[m-crowded] .chip:not(.active) .chip-icon { display: none; } .metro .margin-sidebar .spaces[m-crowded] .chip:not(.active) .chip-face::after { opacity: 1; } }
 .metro .margin-sidebar .spaces[m-crowded] .chip:not(.active) .chip-face::before { left: 0; top: 0; width: 100%; height: 100%; margin: 0; }
-.metro .margin-sidebar .spaces[m-crowded] .chip:not(.active) .chip-face::after { opacity: 1; }
 .metro .margin-sidebar .spaces[m-crowded] .chip:not(.active):hover .chip-face::before { background: var(--fill); }
-.metro .margin-sidebar .spaces[m-crowded] .chip:not(.active):hover .chip-face::after { background: #fff; }
+.metro .margin-sidebar .spaces[m-crowded] .chip:not(.active):hover { color: #fff; }
 .metro .margin-sidebar .spaces .chip.making { pointer-events: none; }
 /* The name of the one pointed at: a band across the bar's top. */
 .metro .margin-sidebar .chip-tip { position: absolute; z-index: 3; left: 0; right: 0; bottom: 100%; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 var(--pad); background: var(--fill); color: #fff; font-size: 20px; font-weight: 300; line-height: 1.4; text-align: left; text-transform: lowercase; white-space: nowrap; visibility: hidden; pointer-events: none; }

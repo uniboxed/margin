@@ -371,7 +371,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     let ownKeys = ShortcutSet.bindings(from: ["toggle-pin": [], "item-1": ["Alt+Meta+Digit1"], "space-2": []])
     check("the copy's keys: one of Margin.app's own turned off ([]) has none", !ownKeys.values.contains(.togglePin) && ownKeys[Combo.parse("Meta+KeyD")!] == nil && !ownKeys.values.contains(.space2))
     check("the copy's keys: a numbered one moved", ownKeys[Combo.parse("Alt+Meta+Digit1")!] == .item1 && ownKeys[Combo.parse("Meta+Digit1")!] == nil && ownKeys[Combo.parse("Meta+Digit2")!] == .item2)
-    // Which keys are held: a hosted native app keeps ⌘L, ⌘D, ⌘1–9 and its sidebar key; a browser (Safari's window,
+    // Which keys are held: a hosted native app keeps ⌘L, ⌘D and ⌘1–9; a browser (Safari's window,
     // Chrome's or Edge's, any channel) gives Margin the browser ones; a number with nothing behind it isn't held.
     let browsers: Set<String> = ["com.apple.Safari", "com.google.Chrome", "com.microsoft.edgemac"]
     check("a browser host: Safari's window, Chrome, Chrome Beta, Edge", ShortcutSet.hostIsBrowser(target: .safariWindow(nil), safariWindow: nil, bundles: browsers)
@@ -382,13 +382,15 @@ final class FakeRegistrar: HotKeyRegistrar {
           && !ShortcutSet.hostIsBrowser(target: .app("com.apple.Terminal"), safariWindow: nil, bundles: browsers))
     let allKeys = ShortcutSet.bindings
     let heldNative = ShortcutSet.held(allKeys, marginInFront: false, browser: false, spaces: 3, items: 5)
-    check("a native app in front: its ⌘L, ⌘D, ⌘1 and sidebar key stay its own", heldNative[Combo.parse("Meta+KeyL")!] == nil && heldNative[Combo.parse("Meta+KeyD")!] == nil
-          && heldNative[Combo.parse("Meta+Digit1")!] == nil && heldNative[Combo.parse("Alt+KeyS")!] == nil)
+    check("a native app in front: its ⌘L, ⌘D and ⌘1 stay its own", heldNative[Combo.parse("Meta+KeyL")!] == nil && heldNative[Combo.parse("Meta+KeyD")!] == nil
+          && heldNative[Combo.parse("Meta+Digit1")!] == nil)
+    check("a native app in front: the sidebar's key brings it out over it", heldNative[Combo.parse("Alt+KeyS")!] == .toggleSidebar)
     check("a native app in front: Margin's space keys and Add Split still Margin's (up to its spaces)", heldNative[Combo.parse("Ctrl+Digit3")!] == .space3 && heldNative[Combo.parse("Ctrl+Digit4")!] == nil
           && heldNative[Combo.parse("Ctrl+Shift+Equal")!] == .addSplit && heldNative[Combo.parse("Alt+Meta+KeyN")!] == .littleArc)
     let heldChrome = ShortcutSet.held(allKeys, marginInFront: false, browser: true, spaces: 3, items: 5)
     check("a browser in front: ⌘D, ⌘L and ⌘1–5 Margin's, ⌘6–9 the browser's", heldChrome[Combo.parse("Meta+KeyD")!] == .togglePin && heldChrome[Combo.parse("Meta+KeyL")!] == .focusAddress
-          && heldChrome[Combo.parse("Meta+Digit5")!] == .item5 && heldChrome[Combo.parse("Meta+Digit6")!] == nil && heldChrome[Combo.parse("Alt+KeyS")!] == nil)
+          && heldChrome[Combo.parse("Meta+Digit5")!] == .item5 && heldChrome[Combo.parse("Meta+Digit6")!] == nil)
+    check("a browser in front: the sidebar's key is Margin's", heldChrome[Combo.parse("Alt+KeyS")!] == .toggleSidebar)
     let heldOwn = ShortcutSet.held(allKeys, marginInFront: true, browser: false, spaces: nil, items: nil)
     check("Margin in front, counts not said yet: every key held", heldOwn.count == allKeys.count)
     check("Margin in front, no rows: no ⌘digit held", ShortcutSet.held(allKeys, marginInFront: true, browser: false, spaces: 1, items: 0).values.allSatisfy { $0.itemNumber == nil && ($0.spaceNumber ?? 1) <= 1 })
@@ -671,12 +673,13 @@ final class FakeRegistrar: HotKeyRegistrar {
 
     // A hosted app's own keys that would undo its hosting (⌘W, ⇧⌘W, ⌥⌘W, ⌘M, ⌘H, ⌥⌘H, ⌃⌘F): Margin's only while an app
     // it hosts is in front, never while Margin itself is (its own menu has them) or another app is.
-    func appKeys(quitting: Bool = false, front: pid_t? = 20, hosted: Set<pid_t> = [20, 21], open: Bool = true, here: Bool = true) -> Bool {
-        ShortcutSet.guardsAppKeys(quitting: quitting, frontPid: front, ownPid: 1, hostedPids: hosted, marginWindowOpen: open, marginOnCurrentSpace: here)
+    func appKeys(quitting: Bool = false, front: pid_t? = 20, hosted: Set<pid_t> = [20, 21], persons: pid_t? = nil, open: Bool = true, here: Bool = true) -> Bool {
+        ShortcutSet.guardsAppKeys(quitting: quitting, frontPid: front, ownPid: 1, hostedPids: hosted, personsPid: persons, marginWindowOpen: open, marginOnCurrentSpace: here)
     }
     check("app keys: held with an app Margin hosts in front, Margin's window on the current Space", appKeys() && appKeys(front: 21))
     check("app keys: never with Margin itself in front (its menu's Close Tab, Close Window, Minimize, Hide), another app in front, no Margin window, another Space, or quitting",
           !appKeys(front: 1) && !appKeys(front: 30) && !appKeys(front: nil) && !appKeys(open: false) && !appKeys(here: false) && !appKeys(quitting: true))
+    check("app keys: Safari's own in the one brought up for the person, and Margin's still in another app it hosts", !appKeys(persons: 20) && appKeys(front: 21, persons: 20))
     check("app keys: the seven combinations, each a key with ⌘", AppShortcuts.appKeyCombos.map(\.combo) == ["Meta+KeyW", "Shift+Meta+KeyW", "Alt+Meta+KeyW", "Meta+KeyM", "Meta+KeyH", "Alt+Meta+KeyH", "Ctrl+Meta+KeyF"].compactMap(Combo.parse)
           && AppShortcuts.appKeyCombos.allSatisfy { $0.combo.modifiers & Combo.parse("Meta+KeyA")!.modifiers != 0 })
     var appKeyHits: [AppKey] = []
@@ -694,6 +697,46 @@ final class FakeRegistrar: HotKeyRegistrar {
     keys.setAppKeyGuard(active: false)
     if let w { fake.onHit?(w) }
     check("app keys: let go, they're the front app's again", fake.held.isEmpty && appKeyHits.count == 2)
+
+    // By the letter typed, not the key's place (KeyboardLetters.swift): macOS's own layouts, read and never turned on.
+    func letters(_ id: String) -> [String: Int]? {
+        let all = TISCreateInputSourceList([kTISPropertyInputSourceID as String: "com.apple.keylayout.\(id)"] as CFDictionary, true)?.takeRetainedValue() as? [TISInputSource] ?? []
+        return all.first.flatMap(KeyboardLetters.layout).map { KeyboardLetters.places([$0]) }
+    }
+    if let us = letters("US"), let french = letters("French"), let dvorak = letters("Dvorak"), let german = letters("German"), let both = letters("DVORAK-QWERTYCMD") {
+        func at(_ l: [String: Int]) -> [Int?] { ["KeyW", "KeyQ", "KeyM", "KeyH", "KeyF", "KeyO"].map { l[$0] } }
+        let usual: [Int?] = [kVK_ANSI_W, kVK_ANSI_Q, kVK_ANSI_M, kVK_ANSI_H, kVK_ANSI_F, kVK_ANSI_O]
+        check("letters: a US and a German keyboard's where they were", at(us) == usual && at(german) == usual, "\(us) \(german)")
+        check("letters: a French one's W, Q and M", at(french) == [kVK_ANSI_Z, kVK_ANSI_A, kVK_ANSI_Semicolon, kVK_ANSI_H, kVK_ANSI_F, kVK_ANSI_O], "\(french)")
+        check("letters: Dvorak's, and none moved on the one that is QWERTY with ⌘ held", at(dvorak) == [kVK_ANSI_Comma, kVK_ANSI_X, kVK_ANSI_M, kVK_ANSI_J, kVK_ANSI_Y, kVK_ANSI_S] && at(both) == usual, "\(dvorak) \(both)")
+        keys.setAppKeyGuard(active: true)
+        keys.setQuitGuard(active: true)
+        keys.setLetters(french)
+        let its = Set(fake.held.values)
+        check("letters: on a French keyboard the guards hold its ⌘W and ⌘Q, and its ⌘Z, ⌘A and ⌘, are the app's",
+              [kVK_ANSI_Z, kVK_ANSI_A, kVK_ANSI_Semicolon].allSatisfy { its.contains(Combo(keyCode: UInt32($0), modifiers: UInt32(cmdKey))) }
+              && ![kVK_ANSI_W, kVK_ANSI_Q, kVK_ANSI_M].contains { its.contains(Combo(keyCode: UInt32($0), modifiers: UInt32(cmdKey))) }, "\(its)")
+        if let z = fake.held.first(where: { $0.value == Combo.parse("Meta+KeyZ") })?.key { fake.onHit?(z) }
+        check("letters: ...pressed there: Close Tab", appKeyHits.last == .closeTab && appKeyHits.count == 3)
+        keys.setLetters([:])
+        check("letters: another layout: back at once", fake.held.values.contains(Combo.parse("Meta+KeyW")!) && !fake.held.values.contains(Combo.parse("Meta+KeyZ")!))
+        keys.setAppKeyGuard(active: false)
+        keys.setQuitGuard(active: false)
+        appKeyHits.removeLast()
+        check("letters: the quit prompt's ⌘Q too", QuitPrompt.choice(keyCode: UInt16(kVK_ANSI_A), command: true, q: UInt16(french["KeyQ"] ?? 99)) == .quit
+              && QuitPrompt.choice(keyCode: 12, command: true, q: UInt16(french["KeyQ"] ?? 99)) == nil)
+    } else { check("letters: macOS's own layouts are there to read", false) }
+    // A key that types a letter of the keyboard's own language is left to it over a page: ⌥S is Polish's ś, on a US one it's ß.
+    func leavesSidebarKey(_ id: String) -> Bool? {
+        let all = TISCreateInputSourceList([kTISPropertyInputSourceID as String: "com.apple.keylayout.\(id)"] as CFDictionary, true)?.takeRetainedValue() as? [TISInputSource] ?? []
+        return all.first.flatMap(KeyboardLetters.Own.init).map { own in own.types(Combo.parse("Alt+KeyS")!) }
+    }
+    let typing = ["PolishPro", "Turkish-QWERTY", "Latvian"].map(leavesSidebarKey), notTyping = ["US", "German", "French", "Russian", "Dvorak"].map(leavesSidebarKey)
+    check("letters: ⌥S is a letter on Polish, Turkish and Latvian keyboards, none of theirs on US, German, French, Russian and Dvorak ones", typing == [true, true, true] && notTyping == [false, false, false, false, false], "\(typing) \(notTyping)")
+    if let polish = (TISCreateInputSourceList([kTISPropertyInputSourceID as String: "com.apple.keylayout.PolishPro"] as CFDictionary, true)?.takeRetainedValue() as? [TISInputSource])?.first.flatMap(KeyboardLetters.Own.init) {
+        let kept = ShortcutSet.bindings.filter { !polish.types($0.key) }
+        check("letters: on a Polish one ⌥S is the only key of Margin's left to it", Set(ShortcutSet.bindings.keys).subtracting(kept.keys) == [Combo.parse("Alt+KeyS")!], "\(ShortcutSet.bindings.count - kept.count)")
+    }
 
     // A held key repeats at the Mac's repeat (a test clock), until let go.
     var waits: [(TimeInterval, () -> Void)] = []
@@ -1039,13 +1082,34 @@ final class FakeRegistrar: HotKeyRegistrar {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("margin-reopen-\(ProcessInfo.processInfo.processIdentifier)")
     let url = dir.appendingPathComponent("Margin").appendingPathComponent(ReopenNote.fileName)
     defer { try? FileManager.default.removeItem(at: dir) }
-    check("reopen note: none, nothing to reopen", ReopenNote.take(url: url) == false)
+    check("reopen note: none, nothing to reopen", ReopenNote.take(url: url) == nil)
     ReopenNote.leave(url: url)
     check("reopen note: left, its folder made", FileManager.default.fileExists(atPath: url.path))
-    check("reopen note: taken fresh, the window reopened", ReopenNote.take(url: url) == true)
-    check("reopen note: read once (removed)", !FileManager.default.fileExists(atPath: url.path) && ReopenNote.take(url: url) == false)
+    check("reopen note: taken fresh, the window reopened", ReopenNote.take(url: url) == [])
+    check("reopen note: read once (removed)", !FileManager.default.fileExists(atPath: url.path) && ReopenNote.take(url: url) == nil)
     ReopenNote.leave(url: url)
     check("reopen note: one older than \(Int(ReopenNote.fresh)) s is stale (no window), and removed",
-          ReopenNote.take(url: url, now: Date().addingTimeInterval(ReopenNote.fresh + 5)) == false && !FileManager.default.fileExists(atPath: url.path))
+          ReopenNote.take(url: url, now: Date().addingTimeInterval(ReopenNote.fresh + 5)) == nil && !FileManager.default.fileExists(atPath: url.path))
+    // Asked for while it still quits: its Dock icon, then links from other apps, each kept for the one that starts after it.
+    var ending = Ending(note: url)
+    check("ending: asked to quit: once, whatever asks again; nothing left, and not started again", ending.asked(update: false, window: true) && ending.on
+          && !ending.asked(update: false, window: true) && !ending.startsAgain(told: false) && ReopenNote.take(url: url) == nil)
+    ending.wants()
+    ending.wants(["https://a.test/one"])
+    ending.wants(["https://b.test/two?x=1"])
+    ending.wants()
+    let mode = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.posixPermissions] as? Int
+    check("reopen note: the links that came while it quit, in their order, its owner's alone to read", mode == 0o600 && ReopenNote.take(url: url) == ["https://a.test/one", "https://b.test/two?x=1"], "\(mode ?? 0)")
+    check("reopen note: ...opened once", ReopenNote.take(url: url) == nil)
+    check("ending: asked for meanwhile: started again, its links there however long it took", ending.startsAgain(told: false) && ReopenNote.take(url: url) == ["https://a.test/one", "https://b.test/two?x=1"])
+    check("ending: ...not by itself when an installer or a newer Margin starts the next one", !ending.startsAgain(told: true) && ReopenNote.take(url: url) == nil)
+    ending.wants()
+    check("ending: another build in its place meanwhile: still started again", !ending.asked(update: true, window: true) && ending.startsAgain(told: false))
+    check("ending: ...a quit asked for after that: it stays gone, its note too", !ending.asked(update: false, window: true) && !ending.startsAgain(told: false) && ReopenNote.take(url: url) == nil)
+    var updated = Ending(note: url), closed = Ending(note: url)
+    check("ending: for another build, Margin's window open: left for that one, which starts by itself", updated.asked(update: true, window: true) && ReopenNote.take(url: url) == [] && !updated.startsAgain(told: false))
+    check("ending: ...with no window open: nothing", closed.asked(update: true, window: false) && ReopenNote.take(url: url) == nil)
+    ReopenNote.leave(links: ["https://a.test/one"], url: url)
+    check("reopen note: ...and never much later", ReopenNote.take(url: url, now: Date().addingTimeInterval(ReopenNote.fresh + 5)) == nil)
     check("reopen note: Application Support/Margin/reopen", ReopenNote.defaultURL.path.hasSuffix("Application Support/Margin/reopen"))
 }

@@ -239,7 +239,7 @@
 
 /* Out over the page: the look's own card. */
 .arcadia.look { --float-radius: var(--k-r-card); }
-.arcadia.look:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline-color: var(--k-surface-line); box-shadow: var(--k-shadow); }
+.arcadia.look:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline-color: var(--k-surface-line); box-shadow: var(--panel-shade, var(--k-shadow)); }
 
 /* Menus, cards, notices, the small player. */
 .arcadia.look :is(m-menu,m-prompt,m-notice,m-toast,m-site-panel,m-tool-hint,.release-card,.mini-player),

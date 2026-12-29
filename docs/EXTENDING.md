@@ -11,6 +11,8 @@ Where a new browser, a new OS, a new browser ability or a new feature goes. Shar
 | What the core reads of an OS and tells it | the trait `Ports`, `app/shared/core/src/session/mod.rs` | each app's session |
 | What can be changed about a theme | `app/shared/ui/theme-fields.ts` `FIELDS` | the theme store, a theme's sheet, the core (the table as data) |
 | The keys | `Os`, `app/shared/core/src/shortcuts.rs` | the core and Settings |
+| The AIs somebody can choose, and how each is spoken to | `app/shared/core/src/chat/providers.rs` `PROVIDERS`, and its wire in `chat/wire/` | the chat's machine, Settings (the rows it's sent) |
+| What an AI may do in Margin | `app/shared/core/src/chat/steps.rs` `STEPS`, and `PLACES`: the step for each action Margin has, or none | the chat's machine, its instructions |
 
 ## Add a browser
 
@@ -41,6 +43,17 @@ A field in `Capabilities` (`extension/shared/capabilities.ts`), named for what i
 2. Carry it out in the app, then name it in that app's list. An OS that doesn't have it says nothing, and its page doesn't offer it.
 
 What every OS needs decided the same way (a rule, a limit, a saved format) goes in the core, with its tests, never in one app.
+
+## Add an action
+
+An action of the page (`app/shared/ui/actions.ts`) or the library (`library/actions.rs`) also gets a place in `chat/steps.rs` `PLACES`: the step an AI reaches it by, `Hand` (only the person's own press), or `Never`. A test fails until it has one.
+
+## Add an AI
+
+1. Its row in `chat/providers.rs`: its program, where that lands, who signs it, how it says it's signed in, the switches that keep Margin's questions out of its own list of chats, its quick model. How to read what it says about being signed in: `chat/setup.rs` `signed_in`; its maker's page: `page_in`.
+2. How it's spoken to: one of the wires in `chat/wire/`, or a new file with the trait `Wire`. A wire only turns lines into words, usage and troubles; it decides nothing.
+3. Recorded lines in `chat/wire/samples/` (made up like the program's own, nobody's names): an answer in pieces, a stop, a limit reached, signed out.
+4. Try it on a Mac where it's signed in: `chat/real_tests.rs`.
 
 ## Add an OS
 

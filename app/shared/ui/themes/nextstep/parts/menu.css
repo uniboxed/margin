@@ -1,7 +1,7 @@
 /* Menus: a black title, then raised cells 20 px high sharing one black line; the chosen one white, and white still while
    its list is open beside it, title level with title. */
 .arcadia.nextstep .tab-menu {
-  box-sizing: border-box; min-width: min(114px, 100vw - 8px); max-width: min(330px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 0; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none;
+  box-sizing: border-box; min-width: min(114px, 100vw - 8px); max-width: min(400px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 0; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none;
   border: 1px solid #000000; border-radius: 0; background: var(--n-face); box-shadow: none; color: var(--n-fg); font: 13px/18px var(--n-font); -webkit-font-smoothing: antialiased;
 }
 .nextstep .nx-title { position: sticky; z-index: 1; top: 0; height: 21px; padding: 0 22px 0 5px; overflow: hidden; border-bottom: 1px solid #000000; background: var(--n-title); box-shadow: inset 1px 1px 0 light-dark(#ffffff, #77778a), inset -1px -1px 0 #555555; color: #ffffff; font-weight: 700; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }

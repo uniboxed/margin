@@ -8,8 +8,9 @@
 // chosen is exactly the sheet it was. Only a built-in theme's numbers are known well enough for all of them (`offered`);
 // another's type sizes can be changed, whatever it is. What one theme alone has (its color schemes, its pattern):
 // ui/theme-own-options.ts. tests/theme/theme-options.test.ts draws each choice in each theme.
+import { wornId, type Worn } from './theme-names.ts';
 import { hexToRgb, oklch, oklchExtended, oklchOf, rgbToHex, type Rgb } from './color.ts';
-import { BLANK, isPackaged, MADE_ID, PACKAGE_THEMES } from './themes/packages.ts';
+import { BLANK, isPackaged, PACKAGE_THEMES } from './themes/packages.ts';
 import { madeSheet, madeValues, type MadeValues } from './theme-made.ts';
 import { fieldsFor, fieldValue } from './theme-fields.ts';
 import { repainted, spaceStepped, wallsOf } from './theme-repaint.ts';
@@ -66,6 +67,8 @@ const SHADOWS = {
 
 /** The room round the page card as each theme has it, in px: none for a theme whose page meets its bars. */
 const GAPS: Readonly<Record<string, number>> = { arcadia: 8, pixel: 12, 'liquid-glass': 8, material: 8, crowd: 0, 'one-ui': 12, dots: 10, metro: 0, aero: 7, platinum: 14, ubuntu: 10, beos: 12, omarchy: 10, duolingo: 10, airbnb: 8, 'teenage-engineering': 6 };
+/** Their page fills the window, and that's how it is. */
+const FILLS = new Set(['carbon', 'plasma', 'vercel']);
 /** (Its page has a hard shadow of 6 px, which stays inside the window.) */
 const LEAST_GAP: Readonly<Record<string, number>> = { pixel: 6, platinum: 8, beos: 5 };
 const MOST_GAP = 28;
@@ -166,15 +169,25 @@ function colored(id: string, s: Record<string, unknown>): { ground?: string, ste
 /** The patch that puts every option of theme `id` back to the theme's own. */
 export const resetPatch = (id: string) => Object.fromEntries([...themeOptions(id, { scheme: true }), ...fieldsFor(id)].map((o) => [o.key, null]));
 
-/** The light or dark chosen for theme `id` (`settings.themes`), or null: the system's. */
-export function schemeOf(settings: unknown, id: string | null | undefined): 'light' | 'dark' | null {
-  const own = id && settings && typeof settings === 'object' ? (settings as { themes?: Record<string, unknown> }).themes?.[id] : null;
-  const v = own && typeof own === 'object' && (isPackaged(id) || MADE_ID.test(id!)) ? (own as Record<string, unknown>)[optionKey('scheme')] : null;
+/** The light or dark chosen for a theme (`settings.themes`), or null: the system's. */
+export function schemeOf(settings: unknown, theme: Worn | null | undefined): 'light' | 'dark' | null {
+  const own = theme && settings && typeof settings === 'object' ? (settings as { themes?: Record<string, unknown> }).themes?.[wornId(theme)] : null;
+  const v = own && typeof own === 'object' && isPackaged(theme!.id) ? (own as Record<string, unknown>)[optionKey('scheme')] : null;
   return v === 'light' || v === 'dark' ? v : null;
 }
 
-/** What was chosen for theme `id` (`settings.themes`). */
-export const chosenOf = (settings: unknown, id: string): Chosen => chosenFor(id, (settings as { themes?: Record<string, unknown> } | null)?.themes?.[id]);
+/** What was chosen for a theme (`settings.themes`). */
+export const chosenOf = (settings: unknown, theme: Worn): Chosen => chosenFor(theme.id, (settings as { themes?: Record<string, unknown> } | null)?.themes?.[wornId(theme)]);
+
+/** Whether any of the window is left round the page with the sidebar hidden, in `theme` as `settings` has its room there:
+ *  with none the page fills the window, as with the frame off, and the sidebar out over it is a panel of its own. (Omarchy's
+ *  page has a line of its own round it; `worn`: the name its options are kept under, where that's another than its own.) */
+export function roomRoundPage(theme: { id: string, worn?: string } | null | undefined, settings: unknown): boolean {
+  if (!theme || theme.id === 'omarchy') return true;
+  if (FILLS.has(theme.id)) return false;
+  const { id, worn = id } = theme, own = GAPS[id], gap = (settings as { themes?: Record<string, any> } | null | undefined)?.themes?.[worn]?.[optionKey('gap')];
+  return own === undefined || Math.round(typeof gap === 'number' && gap >= (LEAST_GAP[id] ?? 0) && gap <= MOST_GAP ? gap : own) > 0;
+}
 
 /** The accent chosen for theme `id` as Margin's own pages draw it: to be read on their light and their dark (a CSS color);
  *  null: none chosen, theirs. `space`: the color of the space shown. */
@@ -226,7 +239,7 @@ export const OPTION_NAMES = {
   rows: ['--row-h', '--k-row'],
   tiles: ['--tile-h', '--k-tile'],
   corners: ['border-radius', 'border-top-left-radius', 'border-top-right-radius', 'border-bottom-left-radius', 'border-bottom-right-radius',
-    '--k-r', '--k-r-field', '--k-r-card', '--frame-radius', '--float-radius', '--card-radius', '--radius', '--panel-r', '--out', '--in', '--m-toolbar-radius'],
+    '--k-r', '--k-r-field', '--k-r-card', '--frame-radius', '--float-radius', '--card-radius', '--panel-radius', '--radius', '--panel-r', '--out', '--in', '--m-toolbar-radius'],
   font: ['--k-font', '--font'],
   gap: ['--frame-inset'],
 } as const;

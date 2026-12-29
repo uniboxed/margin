@@ -298,6 +298,8 @@ enum DefaultBrowser {
         if out["supported"] as? Bool != true { Diagnostics.note("hosted: the default browser setting (\(value ?? "")) isn't supported yet: Safari") }
         return (out["name"] as? String ?? "safari", out["bundleId"] as? String ?? safariIdentifier)
     }
+    // Where a file handed to Margin opens (an HTML file from the Finder): in that browser, Safari if it's gone.
+    static func forFiles(setting: String?, at: (String) -> URL?) -> URL? { at(resolve(setting).bundleId) ?? at(safariIdentifier) }
 }
 
 // One of Margin's windows, as the session drives it (MarginWindowController; a test's stand-in).

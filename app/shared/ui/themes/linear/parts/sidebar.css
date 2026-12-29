@@ -8,11 +8,13 @@
 
 /* Out over the page: a panel of its own, a hairline and a soft shadow, its rows the same. */
 .arcadia.linear:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
-  top: var(--float-inset); left: var(--float-inset); height: calc(100% - 2 * var(--float-inset)); border-radius: var(--float-radius); outline: 1px solid var(--k-surface-line); outline-offset: -1px;
-  box-shadow: 0 4px 24px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 40%)), 0 12px 48px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 45%)); transform: translateX(calc(-100% - 3 * var(--float-inset))); visibility: hidden; transition: transform 140ms var(--quad), visibility 0s linear 140ms;
+  top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom)); border-radius: var(--panel-radius); outline: 1px solid var(--k-surface-line); outline-offset: -1px;
+  box-shadow: 0 4px 24px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 40%)), 0 12px 48px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 45%)); transform: translateX(calc(-100% - var(--panel-x) - 40px)); visibility: hidden; transition: transform 140ms var(--quad), visibility 0s linear 140ms;
 }
-.arcadia.linear[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--float-inset); }
-.arcadia.linear[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 3 * var(--float-inset))); }
+/* (On the page card, whose own line goes round them both: its line is at the page alone.) */
+.arcadia.linear.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline: 0; box-shadow: calc(1px * var(--m-toward-page, 1)) 0 0 var(--k-surface-line), var(--panel-shade); }
+.arcadia.linear[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--panel-x); }
+.arcadia.linear[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + var(--panel-x) + 40px)); }
 .arcadia.linear[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 150ms var(--quart); }
 .arcadia.linear.m-resizing .margin-sidebar { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .arcadia.linear .margin-sidebar { transition: none !important; } }

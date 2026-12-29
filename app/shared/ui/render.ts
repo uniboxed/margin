@@ -126,7 +126,7 @@ m-site-panel button:disabled{opacity:.55}
 m-site-panel>button[aria-pressed=true]::after{content:'✓';margin-left:auto}
 m-site-panel>div>div{display:flex}
 m-site-panel>div>div>button:first-child{flex:1}
-m-site-panel button[data-tool="pin"]{width:32px}
+m-site-panel button[data-tool="pin"]{justify-content:center;width:32px;padding:0}
 m-site-panel [data-tool="pin"][aria-pressed=true] svg{fill:currentColor}
 /* The compact bar (docs/ARC-SIDEBAR.md "The page toolbar"): the address in the middle of the bar, not between its buttons, moved
    only as far as they make it (each side takes the same room, never less than its buttons and a gap); Copy URL hangs off
@@ -149,9 +149,15 @@ m-site-panel [data-tool="pin"][aria-pressed=true] svg{fill:currentColor}
 @container (max-width:375px){[m-page-toolbar=compact] m-page-toolbar :is([data-tool="reload"],[data-tool="extensions"]){display:none}}
 @container (max-width:308px){
   [m-page-toolbar=compact] m-page-toolbar :is([data-tool="copy"],[data-tool="controls"]){display:none}
-  [m-page-toolbar=compact] m-page-toolbar>div:nth-child(2){margin-left:0}
+  /* (No Copy URL to hang there, however far a theme has it: the address starts after Forward.) */
+  [m-page-toolbar=compact] m-page-toolbar>div:nth-child(2){margin-left:0!important}
   [m-page-toolbar=compact] m-page-toolbar>div:first-child::after{width:8px}
 }
+/* (A split's pane in a small window: its options and its close to the last, the options alone in a strip of one, Close Split
+   Pane among them; the address before Back and Forward, and only with room for a word of it.) */
+@container (max-width:250px){m-page>m-page-toolbar :is([data-tool="back"],[data-tool="forward"]){display:none!important}}
+@container (max-width:150px){m-page>m-page-toolbar .m-tool-url{display:none!important}}
+@container (max-width:84px){m-page>m-page-toolbar [data-tool="panes"]~[data-tool="close"]{display:none!important}}
 @container (max-width:450px){[m-page-toolbar=""] m-page-toolbar:not(:has(.m-tool-title)) :is([data-tool="copy"],[data-tool="camera"],[data-tool="inspector"],[data-tool="console"]){display:none}}
 @container (max-width:250px){m-page-toolbar :is([data-tool="extensions"],[data-tool="sidebar"]){display:none}}
 /* A windowed list's spacers (ListWindow): the undrawn rows' room, nothing of their own. */
@@ -235,6 +241,8 @@ m-pane-open[m-opened]::before{transform:rotate(calc(var(--m-turn) + 180deg))}
    the windows before (its dividers, the panes' shadows, rings and corner masks, the arrows); a pane's loader stays. */
 m-page[m-moving] m-divider,m-page[m-moving] m-pane::before,m-page[m-moving] m-pane::after,m-page[m-moving] m-pane-open{visibility:hidden!important}
 m-page[m-moving] m-pane{box-shadow:none!important}
+:where([m-row-stop]):focus-visible{outline:2px solid Highlight;outline-offset:-2px}
+:where([dir="auto"]){text-align:match-parent}
 m-drop-zone{position:fixed;z-index:2147483600;display:block;box-sizing:border-box;pointer-events:none!important;border-radius:10px;background:rgb(10 132 255/.16);box-shadow:inset 0 0 0 2px rgb(10 132 255/.75);transition:left .12s ease-out,top .12s ease-out,width .12s ease-out,height .12s ease-out}
 @media (prefers-reduced-motion:reduce){m-drop-zone{transition:none}}
 m-divider>m-band-title{position:absolute;left:12px;right:calc(50% + 34px);top:50%;transform:translateY(-50%);display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:500 12px/16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;opacity:.72;pointer-events:none;-webkit-user-select:none;user-select:none}
@@ -358,12 +366,15 @@ m-startup [m-startup-actions]{display:flex;flex-wrap:wrap;justify-content:center
 m-startup [m-startup-action]{font:inherit;color:inherit;padding:6px 14px;border-radius:8px;border:1px solid color-mix(in srgb,currentColor 30%,transparent);background:color-mix(in srgb,currentColor 8%,transparent);cursor:pointer}
 m-startup [m-startup-action]:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){m-startup>[m-startup-spin]{animation:none}}
+/* What moves by itself in the sidebar (what's playing, a row loading, a download) moves while it's seen: hidden, or behind the Library, it stands still. */
+:is([data-sidebar="hidden"] .margin-sidebar,.library-open .margin-sidebar>:not(.bar)) :is([data-media-id],.busy) *,:is([data-sidebar="hidden"] .margin-sidebar,.library-open .margin-sidebar>:not(.bar)) :is([data-media-id] *,.busy,.busy *,[style*="--received"])::before,:is([data-sidebar="hidden"] .margin-sidebar,.library-open .margin-sidebar>:not(.bar)) :is([data-media-id] *,.busy,.busy *,[style*="--received"])::after{animation-play-state:paused!important}
 template{display:none!important}
 [m-passthrough]{pointer-events:none!important}
 :where([m-passthrough])>:where(:not(m-page)){pointer-events:auto}
 [m-away]{visibility:hidden!important}
 [m-sidebar-fixed] [m-resize]{display:none!important}
 [m-away] :is(m-notice,m-prompt){visibility:visible!important}
+[m-bar-open] m-notice>*{z-index:56!important}
 .m-drag-ghost{position:fixed!important;margin:0!important;pointer-events:none!important;z-index:2147483601!important;box-sizing:border-box}
 .m-landing{opacity:0!important;visibility:visible!important}
 [m-selected][aria-selected=true]{outline:2px solid var(--accent,var(--m-accent,#2876dc));outline-offset:-2px;background-color:color-mix(in srgb,var(--accent,var(--m-accent,#2876dc)) 17%,transparent)}
@@ -591,6 +602,8 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
       if (name === 'template') continue; // a part: compiled once (View), shown in its slot
       const copy = el.namespaceURI === SVG_NS ? ctx.doc.createElementNS(SVG_NS, el.localName) : ctx.doc.createElement(name);
       const own: Own[] = [];
+      // (A name takes the direction it's written in, so one too long is cut at its end; it stands where the others do.)
+      if (el.hasAttribute('m-rename') && !el.hasAttribute('dir')) copy.setAttribute('dir', 'auto');
       let role: string | null = null, current: string | null = null; // (set after its attributes, over the theme's)
       if (ctx.names?.has(el)) { role = 'button'; current = ctx.names.get(el) ?? null; }
       if (ROW_ACTIONS.has(el.getAttribute('m-action') ?? '') && name !== 'button') {

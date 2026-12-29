@@ -16,6 +16,7 @@ import { markName } from '../app/shared/ui/look-marks.ts';
 import { ownMistakes } from '../app/shared/ui/own-surfaces.ts';
 import { cleanTheme } from '../app/shared/ui/theme-loader.ts';
 import { ARCADIA_LOOKS, BLANK, BLANK_SHAPES, ICON_SETS, PACKAGE_THEMES, type Look } from '../app/shared/ui/themes/packages.ts';
+import { FACTS_FILE, facts } from './facts.ts';
 import { additions, ownParts, shapeFits, sharedSheets, withoutUnplayed, withOwnParts, type OwnParts } from './look-parts.ts';
 
 const root = new URL('../', import.meta.url);
@@ -184,7 +185,7 @@ export const PIP_FILES = ['pip.html', 'pip.js'];
 // Margin's own bar over a quick window (app/shared/host/quick-bar.ts), for its panel (QuickBar.swift).
 export const QUICK_BAR_FILES = ['quick-bar.html', 'quick-bar.js'];
 export const PICTURES_DIR = 'pictures';
-export const APP_FILES = ['website-notice.txt', 'overlay.html', 'overlay.js', 'arcadia.js', ...[...BUILTIN_THEMES, ...BLANK].flatMap((id) => [builtinThemeFile(id), cleanThemeFile(id)]), ...QUIT_PROMPT_FILES, ...PIP_FILES, ...QUICK_BAR_FILES];
+export const APP_FILES = ['website-notice.txt', 'overlay.html', 'overlay.js', 'ask.js', FACTS_FILE, 'arcadia.js', ...[...BUILTIN_THEMES, ...BLANK].flatMap((id) => [builtinThemeFile(id), cleanThemeFile(id)]), ...QUIT_PROMPT_FILES, ...PIP_FILES, ...QUICK_BAR_FILES];
 export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile?: Target } = {}) {
   const out = outDir instanceof URL ? fileURLToPath(outDir) : outDir;
   rmSync(out, { recursive: true, force: true });
@@ -193,6 +194,10 @@ export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile
   bundleScript(out, 'overlay', 'host', profile);
   cpSync(fileURLToPath(new URL('app/shared/core/websites/NOTICE.txt', root)), `${out}/website-notice.txt`);
   cpSync(fileURLToPath(new URL('app/shared/host/overlay.html', root)), `${out}/overlay.html`);
+  // Ask's panel, read by the page when it's first opened.
+  bundleScript(out, 'ask', 'ui/ask', profile, 'index');
+  // What Margin knows about itself, for the core at the app's start (facts.ts).
+  writeFileSync(`${out}/${FACTS_FILE}`, JSON.stringify(facts()));
   // Margin's quit prompt's page, for the window of its own the app shows it in.
   bundleScript(out, 'quit-prompt', 'ui', profile);
   cpSync(fileURLToPath(new URL('app/shared/ui/quit-prompt.html', root)), `${out}/quit-prompt.html`);
@@ -214,10 +219,10 @@ export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile
   return out;
 }
 
-// app/shared/<from>/<entry>.ts as one script, <out>/<entry>.js.
-function bundleScript(out: string, entry: string, from: string, profile: Target) {
+// app/shared/<from>/<entry>.ts (or its folder's own `file`) as one script, <out>/<entry>.js.
+function bundleScript(out: string, entry: string, from: string, profile: Target, file = entry) {
   buildSync({
-    entryPoints: [fileURLToPath(new URL(`app/shared/${from}/${entry}.ts`, root))],
+    entryPoints: [fileURLToPath(new URL(`app/shared/${from}/${file}.ts`, root))],
     ...engineOptions(profile),
     bundle: true,
     format: 'iife',

@@ -1,0 +1,30 @@
+# chatgpt: the question waits for the thread; its tools are off, or nothing is asked
+> {"id":1,"method":"initialize","params":{"clientInfo":{"name":"harbor","title":"Harbor"},"capabilities":{"experimentalApi":true}}}
+? Hello there
+< {"id":1,"result":{"userAgent":"codex/0.180.0"}}
+> {"method":"initialized"}
+> {"id":2,"method":"account/read","params":{"refreshToken":false}}
+< {"id":2,"result":{"account":{"type":"chatgpt","email":"someone@example.com","planType":"pro"},"requiresOpenaiAuth":true}}
+> {"id":3,"method":"thread/start","params":{"ephemeral":true,"approvalPolicy":"never","sandbox":"read-only","environments":[],"isolatedDynamicTools":true,"dynamicTools":[],"baseInstructions":"You help.","developerInstructions":"","model":"small"}}
+< {"id":3,"result":{"thread":{"id":"th-1"},"isolatedDynamicTools":true}}
+> {"id":4,"method":"model/list"}
+> {"id":5,"method":"turn/start","params":{"threadId":"th-1","input":[{"type":"text","text":"Hello there"}]}}
+= Ready { plan: Some("pro"), models: [] }
+< {"id":4,"result":{"data":[{"model":"small","displayName":"Small"},{"model":"secret","hidden":true}]}}
+= Ready { plan: Some("pro"), models: [("small", "Small")] }
+< {"id":5,"result":{"turn":{"id":"tu-1","status":"inProgress"}}}
+< {"method":"item/reasoning/delta","params":{"delta":"hm"}}
+< {"method":"item/agentMessage/delta","params":{"threadId":"th-1","turnId":"tu-1","delta":"Good day."}}
+= Words("Good day.")
+< {"method":"account/rateLimits/updated","params":{"rateLimits":{"primary":{"usedPercent":41,"windowDurationMins":300,"resetsAt":1798700000},"secondary":null}}}
+= Usage([Bar { span: FiveHours, models: None, used: 41.0, resets: Some(1798700000000.0) }])
+< {"method":"turn/completed","params":{"turn":{"id":"tu-1","status":"completed","error":null}}}
+= Finished
+? And now?
+> {"id":6,"method":"turn/start","params":{"threadId":"th-1"}}
+< {"method":"turn/started","params":{"turn":{"id":"tu-2"}}}
+!
+> {"id":7,"method":"turn/interrupt","params":{"threadId":"th-1","turnId":"tu-2"}}
+< {"id":7,"result":{}}
+< {"method":"turn/completed","params":{"turn":{"id":"tu-2","status":"interrupted"}}}
+= Stopped

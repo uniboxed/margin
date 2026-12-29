@@ -934,8 +934,10 @@ const withRuntime = Object.assign(T, {
   rtFrames(n: number) { return new Promise<void>((done) => { const f = (k: number) => (k ? requestAnimationFrame(() => f(k - 1)) : done()); f(n); }); },
   rtUi() { const { palette, sidebar, editing, menu, editor, switchingTo } = rt.runtime!.ui; return { palette, sidebar, editing, menu, editor, switchingTo }; },
   // --- The behaviors (tests/theme/behaviors.test.ts) ---
-  rtPointer(x: number, y: number) { rt.runtime!.pointer({ x, y }); },
-  rtPointerLeft(x: number, y: number) { rt.runtime!.pointerLeft({ x, y }); },
+  rtPointer(x: number, y: number, held = false) { rt.runtime!.pointer({ x, y, held }); },
+  rtPointerLeft(x: number, y: number, gone = false) { rt.runtime!.pointerLeft({ x, y, gone }); },
+  /** A press on the page, as the host says it. */
+  rtPressedAway() { rt.runtime!.sidebar.pressedAway(); },
   rtVmFull() { const vm = rt.runtime!.vm!; return { sidebar: vm.window.sidebar, library: !!vm.library?.open, space: vm.space.id, query: vm.palette.query, rows: vm.palette.rows.map((r) => r.title), rowIds: vm.palette.rows.map((r) => r.id), selected: vm.palette.selected, menu: vm.menu?.items.map((i) => i.label) ?? null, editing: vm.editing, editor: vm.editor && { name: vm.editor.name, color: vm.editor.color, deleteLabel: vm.editor.deleteLabel }, settings: vm.settings, folders: vm.space.folders.map((f) => [f.id, f.name, f.open]), spaceName: vm.space.name }; },
   /** The show/hide key. */
   rtSidebarKey() { rt.runtime!.sidebar.toggle(); },

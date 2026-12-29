@@ -1,6 +1,6 @@
 /* A menu: a card a step over the page, rows of 28, gray icons, the key for each at its right. */
 .linear .menu-slot:focus { outline: none; }
-.linear .tab-menu { box-sizing: border-box; min-width: min(212px, 100vw - 8px); max-width: min(330px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 5px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border-radius: 10px; background: var(--k-surface); box-shadow: var(--k-shadow); color: var(--k-surface-fg); font-family: var(--k-font); -webkit-font-smoothing: antialiased; }
+.linear .tab-menu { box-sizing: border-box; min-width: min(212px, 100vw - 8px); max-width: min(400px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 5px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border-radius: 10px; background: var(--k-surface); box-shadow: var(--k-shadow); color: var(--k-surface-fg); font-family: var(--k-font); -webkit-font-smoothing: antialiased; }
 .linear .tab-menu.child { position: absolute; width: max-content; }
 .linear m-menu:not([m-stacked]) .child :is(.menu-item[data-icon=return], .menu-item[data-icon=return] + .menu-separator) { display: none; }
 .linear m-menu[m-stacked] { visibility: hidden; }

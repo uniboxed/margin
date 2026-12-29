@@ -3,7 +3,7 @@
 // tests/theme/theme-options.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chosenFor, chosenOf, heldColor, optionKey, pageAccent, resetPatch, schemeOf, themeOptions, tintShare, tunedCss } from '../app/shared/ui/theme-options.ts';
+import { chosenFor, chosenOf, heldColor, optionKey, pageAccent, resetPatch, roomRoundPage, schemeOf, themeOptions, tintShare, tunedCss } from '../app/shared/ui/theme-options.ts';
 import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
 import { contrast, hexToRgb, oklchOf } from '../app/shared/ui/color.ts';
 import { fieldsFor } from '../app/shared/ui/theme-fields.ts';
@@ -61,6 +61,14 @@ test('a sheet with nothing chosen is the same text; what\'s chosen changes its n
   assert.match(tunedCss(css, 'arcadia', { corners: 'square' }), /border-radius:0px/);
 });
 
+test('a page with no room round it has no frame: with the room at 0, and in the themes drawn that way', () => {
+  for (const [id, saved, want] of [['arcadia', undefined, true], ['arcadia', { marginGap: 0 }, false], ['arcadia', { marginGap: 0.4 }, false], ['arcadia', { marginGap: 900 }, true], ['arcadia', { marginGap: '0' }, true],
+    ['crowd', undefined, false], ['crowd', { marginGap: 20 }, true], ['metro', {}, false], ['metro', { marginGap: 4 }, true], ['platinum', { marginGap: 0 }, true],
+    ['omarchy', { marginGap: 0 }, true], ['vercel', undefined, false], ['blocks', { marginGap: 0 }, true], ['mine', undefined, true]] as const) assert.equal(roomRoundPage({ id }, { themes: { [id]: saved } }), want, `${id} ${JSON.stringify(saved)}`);
+  assert.equal(roomRoundPage({ id: 'arcadia', worn: 'made-1' }, { themes: { arcadia: { marginGap: 0 }, 'made-1': { marginGap: 12 } } }), true, 'as its own options have it');
+  for (const none of [null, undefined]) assert.equal(roomRoundPage(none, none), true);
+});
+
 test('put back: every option it has, as nothing', () => {
   for (const id of PACKAGE_THEMES) {
     const patch = resetPatch(id);
@@ -71,9 +79,9 @@ test('put back: every option it has, as nothing', () => {
 
 test('light or dark, and how much of a space\'s color, by the theme', () => {
   const settings = { themes: { luna: { marginScheme: 'dark', marginTint: 'most' }, mine: { marginScheme: 'dark' }, gray: { marginScheme: 'dim' } } };
-  assert.deepEqual(['luna', 'mine', 'gray', 'arcadia', null].map((id) => schemeOf(settings, id)), ['dark', null, null, null, null]);
-  assert.equal(schemeOf(null, 'luna'), null);
-  assert.deepEqual([chosenOf(settings, 'luna').tint, chosenOf(settings, 'arcadia').tint, chosenOf(null, 'luna').tint], ['most', undefined, undefined]);
+  assert.deepEqual(['luna', 'mine', 'gray', 'arcadia', null].map((id) => schemeOf(settings, id === null ? null : { id })), ['dark', null, null, null, null]);
+  assert.equal(schemeOf(null, { id: 'luna' }), null);
+  assert.deepEqual([chosenOf(settings, { id: 'luna' }).tint, chosenOf(settings, { id: 'arcadia' }).tint, chosenOf(null, { id: 'luna' }).tint], ['most', undefined, undefined]);
   assert.deepEqual([tintShare(0.3, 'none'), tintShare(0.3, undefined)], [0, 0.3]);
   assert.ok(tintShare(0.3, 'more') > 0.3 && tintShare(0.3, 'most') > tintShare(0.3, 'more'));
   // More of a color never takes a light ground dark, or a dark one light.
@@ -143,8 +151,8 @@ test('one theme\'s own options: each named, none twice, none of the shared ones\
 });
 
 test('Margin\'s own page and panels in a theme\'s color scheme: none chosen, their rules alone; else its colors, all of them read', () => {
-  const at = (id: string, palette?: string) => panelScheme(id, { themes: { [id]: palette ? { marginPalette: palette } : {} } });
-  assert.deepEqual([at('luna'), at('arcadia', 'olive'), at('material', 'vibrant'), panelScheme('luna', null)], [{}, {}, {}, {}]);
+  const at = (id: string, palette?: string) => panelScheme({ id }, { themes: { [id]: palette ? { marginPalette: palette } : {} } });
+  assert.deepEqual([at('luna'), at('arcadia', 'olive'), at('material', 'vibrant'), panelScheme({ id: 'luna' }, null)], [{}, {}, {}, {}]);
   const two = (v: string) => { const [, a, b] = /light-dark\((#\w+),(#\w+)\)/.exec(v)!; return [a, b].map((x) => hexToRgb(x.length === 4 ? x.replace(/\w/g, '$&$&') : x)!); };
   for (const id of PACKAGE_THEMES) for (const c of ownOptions(id).find((o) => o.id === 'palette')?.choices ?? []) {
     if (!c.paint) continue;

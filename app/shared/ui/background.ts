@@ -56,7 +56,7 @@ import { checkCssValue } from './sanitize.ts';
 import { TILE_SIZE, tileUrl } from './textures.ts';
 import type { TileTexture } from './textures.ts';
 import type { SpaceBackground } from '../../../types/margin';
-import type { ThemeGround } from './theme-grounds.ts';
+import type { CardGround, ThemeGround } from './theme-grounds.ts';
 
 const TAG = 'margin-background';
 // Over the whole window: in a shadow root, fixed; in a document (Margin's own page, app/shared/host/overlay.html, whose
@@ -107,7 +107,9 @@ export type BackgroundInput = {
 };
 
 // An address Margin made for a picture (its own scheme's, or a test's data: URL): nothing in it that ends a CSS string.
-const PICTURE_URL = /^(margin-app:\/\/app\/background\/[0-9a-f]{64}|data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+)$/;
+const PICTURE_URL = /^(margin-app:\/\/app\/background\/[0-9a-f]{64}(\?small)?|data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+)$/;
+/** How many cards past the window's edge are drawn in one go (`cards`). */
+const CARDS_AT_ONCE = 4;
 
 /** A picture's samples (`SAMPLES`), as it lies over a w × h window drawn so (its fit and focus), on the underlay. */
 export function pictureSamples(doc: Document, img: HTMLImageElement, image: { fit: 'cover' | 'contain' | 'tile', focus: [number, number] }, w: number, h: number, underlay: string): PictureSamples | null {
@@ -364,20 +366,23 @@ export function createBackground({ doc, container, onChange, panes }: {
   // a few kept (the space shown's and the one sliding in).
   const sampled = new Map<string, PictureSamples | null>();
   let gone = false;
-  function picture(url: string) {
-    let p = pictures.get(url);
+  // The cards' (small ones, `cards`): kept apart and all of them, for as long as there are cards. Among the few below, more
+  // cards with a picture than those would each load again as the next came, for ever.
+  const cardPictures: typeof pictures = new Map();
+  function picture(url: string, kept = pictures) {
+    let p = kept.get(url);
     // (The one used last kept last: the first is the one gone longest.)
-    if (p) { pictures.delete(url); pictures.set(url, p); return p; }
+    if (p) { kept.delete(url); kept.set(url, p); return p; }
     const img = new win.Image();
     p = { img, state: 'loading' };
-    pictures.set(url, p);
+    kept.set(url, p);
     const entry = p;
     img.decoding = 'async';
     img.onload = () => { entry.state = 'ready'; if (!gone) onChange?.(); };
     img.onerror = () => { entry.state = 'failed'; if (!gone) onChange?.(); };
     img.src = url;
     // (A few kept: the spaces' pictures switched between.)
-    if (pictures.size > 8) { const first = pictures.keys().next().value; if (first !== undefined && first !== url) pictures.delete(first); }
+    if (kept === pictures && pictures.size > 8) { const first = pictures.keys().next().value; if (first !== undefined && first !== url) pictures.delete(first); }
     return p;
   }
 
@@ -409,9 +414,15 @@ export function createBackground({ doc, container, onChange, panes }: {
 
   // Each space's own background in the theme's elements marked `m-ground="space"` (`cards`), by element.
   const cardGrounds = new Map<HTMLElement, { host: HTMLElement, set: HTMLElement, key: string, space: string | null, isolation: string }>();
+  function written(el: HTMLElement, vars: Record<string, string>, dark: boolean | null) {
+    for (const [k, v] of Object.entries(vars)) if (checkCssValue(v)) el.style.setProperty(k, v);
+    if (dark !== null) el.style.colorScheme = dark ? 'dark' : 'light';
+    el.setAttribute('m-grounded', '');
+  }
   function letGoCard(el: HTMLElement, card: { host: HTMLElement, isolation: string }) {
     card.host.remove();
     el.style.isolation = card.isolation;
+    el.style.removeProperty('color-scheme');
     for (const k of ['--m-bg', '--m-fg', '--m-fg-2', '--m-accent', '--m-hover', '--m-selected']) el.style.removeProperty(k);
     el.removeAttribute('m-grounded');
   }
@@ -780,13 +791,28 @@ export function createBackground({ doc, container, onChange, panes }: {
      * theme's own colour there). Each drawn again only when its space's background, the appearance or its size
      * changed; elements no longer listed let go. `picture`: the host's address of its picture (Margin.app's).
      * One that's another space's now (the page area's, in a switch) cross-fades, as the window's does.
+     * `ground`: its theme's own instead, for one with no background (ui/theme-grounds.ts cardGround). `scheme`: the element
+     * is in the light or dark its ground is, whatever the window round it is. A page of many spaces opens with the ones in
+     * the window drawn; those past its edge come a few at a time: true while some are left (call it again, a frame on).
      */
-    cards(list: { el: HTMLElement, space?: string | null, background: Backdrop | null, picture: string | null, dark?: boolean }[], opts: { systemDark: boolean, moreContrast: boolean, reducedMotion?: boolean }) {
+    cards(list: { el: HTMLElement, space?: string | null, background: Backdrop | null, picture: string | null, dark?: boolean, ground?: CardGround | null, scheme?: boolean }[], opts: { systemDark: boolean, moreContrast: boolean, reducedMotion?: boolean }) {
       const seen = new Set<HTMLElement>();
-      for (const { el, space = null, background: bg, picture: pictureAddress, dark } of list) {
-        if (!drawsBackdrop(bg) || !el.isConnected) continue;
+      // (Their sizes read together, before any is drawn: one after another, each was laid out anew.)
+      const edge = win.innerWidth;
+      const sizes = list.map(({ el, scheme }) => {
+        const at = scheme && !cardGrounds.get(el)?.key ? el.getBoundingClientRect() : null;
+        return { width: el.clientWidth, height: el.clientHeight, past: !!at && (at.right < 0 || at.left > edge) };
+      });
+      let fresh = 0, left = false;
+      for (const [i, { el, space = null, background: bg, picture: pictureAddress, dark, ground = null, scheme }] of list.entries()) {
+        const drawn = drawsBackdrop(bg);
+        if (!drawn && !ground || !el.isConnected) continue;
         seen.add(el);
         let card = cardGrounds.get(el);
+        if (!card?.key) {
+          if (sizes[i].past && fresh >= CARDS_AT_ONCE) { left = true; continue; }
+          fresh++;
+        }
         if (!card) {
           const host = doc.createElement(TAG);
           host.setAttribute('aria-hidden', 'true');
@@ -801,17 +827,31 @@ export function createBackground({ doc, container, onChange, panes }: {
           el.append(host);
           cardGrounds.set(el, card);
         }
-        const width = el.clientWidth, height = el.clientHeight;
+        const { width, height } = sizes[i];
         if (!(width > 0 && height > 0)) continue;
+        if (!drawn) {
+          const key = JSON.stringify(ground);
+          if (card.key === key) continue;
+          card.key = key;
+          card.space = space;
+          const [underlay, pic, wash, colors, texture] = [...card.set.children] as HTMLElement[];
+          underlay.style.background = ground!.color;
+          for (const layer of [pic, wash, texture]) { layer.style.background = 'none'; layer.style.opacity = '0'; }
+          colors.replaceChildren();
+          colors.style.background = ground!.paint ?? 'none';
+          colors.style.opacity = '1';
+          written(el, ground!.vars, scheme ? ground!.dark : null);
+          continue;
+        }
         const appearance = appearanceOf(bg, dark ?? opts.systemDark);
         const url = bg.image && typeof pictureAddress === 'string' && PICTURE_URL.test(pictureAddress) ? pictureAddress : null;
-        const pic = url ? picture(url) : null;
+        const pic = url ? picture(url, scheme ? cardPictures : pictures) : null;
         const key = JSON.stringify([bg, appearance, opts.moreContrast, width, height, url, pic?.state ?? null]);
         if (card.key === key) continue;
         card.key = key;
         let samples: PictureSamples | null = null;
         if (pic?.state === 'ready' && bg.image) samples = pictureSamples(doc, pic.img, bg.image, width, height, rgbToHex(underlayOf(bg, appearance)));
-        const l = lookOf(bg, appearance, { moreContrast: opts.moreContrast, size: { width, height }, picture: samples });
+        const l = lookOf(bg, appearance, { moreContrast: opts.moreContrast, quiet: scheme ? 0.75 : 0, size: { width, height }, picture: samples });
         if (card.space !== space) {
           card.space = space;
           if (!opts.reducedMotion) {
@@ -825,14 +865,15 @@ export function createBackground({ doc, container, onChange, panes }: {
         paint(card.set, l, url && bg.image ? pictureCss(url, bg.image) : 'none');
         if (card.set.classList.contains('entering')) { card.set.getBoundingClientRect(); card.set.classList.remove('entering'); }
         // (Its space's own text colours on it (light on a dark space), for the theme to read: `m-grounded`.)
-        for (const [k, v] of Object.entries(l.vars)) if (checkCssValue(v)) el.style.setProperty(k, v);
-        el.setAttribute('m-grounded', '');
+        written(el, l.vars, scheme ? appearance === 'dark' : null);
       }
       for (const [el, card] of cardGrounds) {
         if (seen.has(el)) continue;
         letGoCard(el, card);
         cardGrounds.delete(el);
       }
+      if (!list.some((c) => c.scheme)) cardPictures.clear();
+      return left;
     },
     /** The ground's colour at a point of the window (`rgb(r, g, b)`: as Margin.app reads it), null while none shows. */
     colorAt(x: number, y: number): string | null {
@@ -878,6 +919,7 @@ export function createBackground({ doc, container, onChange, panes }: {
     destroy() {
       gone = true;
       pictures.clear();
+      cardPictures.clear();
       sampled.clear();
       dropPreview();
       clearLeaving();

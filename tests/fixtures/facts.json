@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "lines": [
+    { "id": "margin", "kind": "thing", "name": "Margin", "words": [], "text": "Margin draws its own interface around the pages of the browser you already use." },
+    { "id": "archive", "kind": "thing", "name": "Archive", "words": ["old tabs", "disappeared"], "text": "Tabs that weren't used for a while close and stay in the Library." }
+  ]
+}

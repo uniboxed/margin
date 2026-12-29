@@ -43,10 +43,19 @@ const APPS = [
 ];
 const ART = `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2b2350"/><circle cx="42" cy="22" r="11" fill="#f2b36b"/><path d="M0 46q16-12 32 0t32 0v18H0z" fill="#7d5bd0"/><path d="M0 54q16-10 32 0t32 0v10H0z" fill="#4a3796"/></svg>')}`;
 
-type Library = { full?: boolean, spaces?: number, empty?: boolean, page?: string, split?: number, axis?: 'horizontal' | 'vertical', tree?: unknown, appInFront?: boolean, archive?: boolean, background?: unknown, sound?: boolean, plain?: boolean };
+type Library = { full?: boolean, spaces?: number, empty?: boolean, page?: string, split?: number, axis?: 'horizontal' | 'vertical', ratios?: number[], tree?: unknown, appInFront?: boolean, archive?: boolean, background?: unknown, sound?: boolean, varied?: boolean, plain?: boolean, names?: string[], quiet?: boolean };
 
 const NAMES = ['Home', 'Studio', 'Lisbon', 'Reading', 'Kitchen', 'Garden', 'Taxes', 'Band', 'Thesis', 'Moving house', 'Films', 'Running', 'Family', 'Side project', 'Wishlist'];
 const EMOJI = ['◆', '●', '▲', '📚', '🍋', '🌿', '🧾', '🎸', '🎓', '📦', '🎬', '', '🏡', '🛠️', '✨'];
+// Spaces as people have them: each its own background, picture or colour, some another theme, a long list and an empty one.
+const LOOKS: { background?: unknown, theme?: string, tabs: number }[] = [
+  { background: { colors: ['#5b6cf0', '#c26bd6'], intensity: 0.6, texture: 'grain', amount: 0.4 }, tabs: 3 },
+  { theme: 'omarchy', tabs: 5 },
+  { background: { colors: ['#1d4a5c'], image: { id: 'a'.repeat(64), fit: 'cover', focus: [0.5, 0.5] }, appearance: 'dark' }, tabs: 2 },
+  { background: { colors: ['#f7c7d3', '#cfe8f7'], intensity: 0.7, appearance: 'light' }, tabs: 4 },
+  { tabs: 34 }, { theme: 'luna', tabs: 2 }, { tabs: 0 }, { theme: 'material', tabs: 3 }, { theme: 'ubuntu', tabs: 1 },
+  { background: { colors: ['#20242c', '#5a2f3f', '#8a4b2a'], intensity: 0.8, appearance: 'dark' }, tabs: 6 },
+];
 const COLORS = ['', '#e0865a', '#3fa58a', '#c0577d', '#d8a531', '#5b9a4b', '#5c7fa8', '#9b5bd0', '#4a6fd4', '#b0713f', '#3a3f55', '#d5513f', '#e07aa8', '#2f93a8', '#7a8a3a'];
 
 /** The library as Margin stores it: the store's sample, and (`full`) every state a row can be in. */
@@ -56,12 +65,20 @@ export function library(theme: string, settings: Record<string, unknown>, o: Lib
   if (o.spaces) {
     s.spaces = Array.from({ length: o.spaces }, (_, i) => s.spaces[i] ?? { id: `s${i}`, name: NAMES[i], emoji: EMOJI[i], color: COLORS[i], theme });
   }
+  if (o.varied) s.spaces.forEach((sp: any, i: number) => {
+    const { background, theme: own, tabs } = LOOKS[i % LOOKS.length];
+    if (background) sp.background = backgroundOf(background);
+    if (own && own !== theme) sp.theme = own;
+    const pages = Object.values(s.tabs as Record<string, any>).slice(0, 7);
+    if (i) for (let n = 0; n < tabs; n++) { const id = 1000 + i * 50 + n; s.tabs[id] = { ...pages[n % pages.length], id, index: id, active: false }; s.tabSpace[id] = sp.id; }
+  });
   // (As a person has them who never picked an icon: the first space with none, the others with the default one, a pale
   // gradient behind them, three favorites.)
   if (o.plain) {
     s.spaces = ['Personal', 'hello', 'Work', 'Trip', 'New space'].map((name, i) => ({ id: s.spaces[i]?.id ?? `s${i}`, name, emoji: i ? '✨' : '', color: ['#a9d8bf', '#2f7de1', '#f2c063', '#cf3f3a', '#6b57d6'][i], theme }));
     s.favorites = s.favorites.slice(0, 3);
   }
+  o.names?.forEach((name, i) => { if (s.spaces[i]) s.spaces[i].name = name; });
   if (o.background) s.spaces[0].background = backgroundOf(o.background);
   if (o.empty) {
     s.tabs = {}; s.tabSpace = {}; s.pins = []; s.folders = []; s.favorites = [];
@@ -111,8 +128,9 @@ export function library(theme: string, settings: Record<string, unknown>, o: Lib
     // (The pages of the split are the first of the list.)
     const panes = [100, 101, 102, 104].slice(0, o.split);
     for (const id of panes) { delete s.tabs[id].sleeping; delete s.tabs[id].loading; }
-    s.splits = [{ id: 'front', spaceId: 'home', axis: o.axis ?? 'horizontal', panes: panes.map(String), ratios: panes.map(() => 1 / panes.length), ...(o.tree ? { tree: o.tree } : {}) }, ...(s.splits ?? [])];
+    s.splits = [{ id: 'front', spaceId: 'home', axis: o.axis ?? 'horizontal', panes: panes.map(String), ratios: o.ratios ?? panes.map(() => 1 / panes.length), ...(o.tree ? { tree: o.tree } : {}) }, ...(s.splits ?? [])];
   }
+  if (o.quiet) for (const t of Object.values(s.tabs as Record<string, any>)) { delete t.audible; delete t.muted; }
   if (o.archive) {
     const gone: [string, string, number][] = [
       ['How a shutter curtain is cut', 'https://lantern.example/shutter', 1], ['Rye at 80%', 'https://breadnotes.example/rye', 3], ['Ferry times', 'https://wayfarer.example/ferry', 5],
@@ -186,7 +204,7 @@ export class Stage {
 
   /** A page of `browser` with the theme loaded, and no network but the store's own pictures. */
   static async open(browser: Browser, id: string, asked: Mode, saved: Record<string, unknown> = {}, called: string | null = null) {
-    const mode = schemeOf({ themes: { [id]: saved } }, id) ?? asked; // (its own light or dark, chosen for it)
+    const mode = schemeOf({ themes: { [id]: saved } }, { id }) ?? asked; // (its own light or dark, chosen for it)
     const context = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: WINDOW[0], height: WINDOW[1] }, colorScheme: mode, reducedMotion: 'reduce' });
     context.setDefaultTimeout(5000 * Math.max(1, Number(process.env.MARGIN_E2E_SLOW) || 1)); // (as the tests' own waits: a busy Mac says how much longer)
     const page = await context.newPage();
@@ -456,6 +474,21 @@ for (const [section, title] of SECTIONS) {
   });
   if (section === 'spaces') continue; // (there's always a space)
   on('library', `library-${section}-empty`, `${title}, empty`, { size: [900, 800], answers: { media: { allowed: false, rows: [] }, downloads: {}, 'history.activity': { rows: [] }, 'easel.list': [] } }, LIB, async (s) => { await s.run('library.open'); await s.run('library.section', section); });
+}
+// (Spaces is as wide as its cards need: with one, with three each its own way, and with more than fit.)
+for (const n of [1, 3, 8]) {
+  on('library', `library-spaces-${n}`, `Spaces, ${n === 1 ? 'one' : `${n}, each its own`}`, { library: { spaces: n, varied: true }, size: [1440, 860] }, 'window', async (s) => {
+    await s.page.evaluate(() => { const w = window as any; w.__rt.host.pictureUrl = () => w.__testPicture; });
+    await s.page.evaluate((svg) => (window as any).__testPicture ? null : new Promise<void>((done) => {
+      const img = new Image(), c = Object.assign(document.createElement('canvas'), { width: 960, height: 960 });
+      img.onload = () => { c.getContext('2d')!.drawImage(img, 0, 0, 960, 960); (window as any).__testPicture = c.toDataURL('image/png'); done(); };
+      img.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+    }), thumb('#1d4a5c', '#e2a63d', 2).replace('viewBox', 'width="960" height="960" viewBox'));
+    await s.run('library.open');
+    await s.run('library.section', 'spaces');
+    if (n > 2) await s.page.waitForFunction(() => [...(window as any).__roots].some((r: ParentNode) => [...r.querySelectorAll<HTMLElement>('.picture')].some((p) => p.style.backgroundImage.includes('data:'))), null, { timeout: 2000 }).catch(() => {});
+    await s.dress();
+  });
 }
 // (The app sends its files' pictures as PNGs or JPEGs: drawn once in each page.)
 const thumbs = (page: Page) => page.evaluate(async (list) => {

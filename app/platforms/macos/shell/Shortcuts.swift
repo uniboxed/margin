@@ -84,6 +84,7 @@ enum AppCommand: String, CaseIterable {
     case focusPaneLeft = "focus-pane-left", focusPaneRight = "focus-pane-right", focusPaneUp = "focus-pane-up", focusPaneDown = "focus-pane-down"
     case movePaneLeft = "move-pane-left", movePaneRight = "move-pane-right", movePaneUp = "move-pane-up", movePaneDown = "move-pane-down"
     case askIntelligence = "ask-intelligence" // Ask Smart Intelligence about what's shown (SmartChat.swift), while Ask is on
+    case editTheme = "edit-theme", themeChanges = "theme-changes" // the theme's controls, and its list of changes, in Ask's panel (`AppFeature`)
 
     // The number in a numbered key's name (space-1…9, item-1…9), for the page's `space-index` and `item-index`.
     var spaceNumber: Int? { rawValue.hasPrefix("space-") ? Int(rawValue.dropFirst(6)) : nil }
@@ -158,7 +159,7 @@ extension ShortcutSet {
     /// Chrome or Edge, any channel (the core's rule).
     static func isChromium(_ bundle: String) -> Bool { KeysCore.bytes(bundle) { margin_keys_is_chromium($0, $1) } }
 
-    /// The keys Margin holds now (the core's `held`): a hosted app in front keeps its sidebar key and its own ⌘L, ⌘D,
+    /// The keys Margin holds now (the core's `held`): a hosted app in front keeps its own ⌘L, ⌘D,
     /// ⌘1–9… unless it's a browser; a numbered key with nothing behind it (more than the window's spaces or rows, its
     /// page says them) isn't held, so the press reaches the app in front. Counts not said yet: every number held.
     static func held(_ bindings: [Combo: AppCommand], marginInFront: Bool, browser: Bool, spaces: Int?, items: Int?) -> [Combo: AppCommand] {
@@ -185,9 +186,10 @@ extension ShortcutSet {
     }
 
     /// Whether a hosted app's own keys (AppKey) are Margin's (the core's rule: an app Margin hosts in front, not Margin
-    /// itself, a Margin window on the current Space, not quitting).
-    static func guardsAppKeys(quitting: Bool, frontPid: pid_t?, ownPid: pid_t, hostedPids: Set<pid_t>, marginWindowOpen: Bool, marginOnCurrentSpace: Bool) -> Bool {
-        gate(quitting: quitting, frontPid: frontPid, ownPid: ownPid, hostedPids: hostedPids, marginWindowOpen: marginWindowOpen, marginOnCurrentSpace: marginOnCurrentSpace) & 4 != 0
+    /// itself, a Margin window on the current Space, not quitting). Not in the Safari that's the person's just now
+    /// (`personsPid`, HostEngine `personsSafari`): they're its own there.
+    static func guardsAppKeys(quitting: Bool, frontPid: pid_t?, ownPid: pid_t, hostedPids: Set<pid_t>, personsPid: pid_t?, marginWindowOpen: Bool, marginOnCurrentSpace: Bool) -> Bool {
+        gate(quitting: quitting, frontPid: frontPid, ownPid: ownPid, hostedPids: hostedPids.filter { $0 != personsPid }, marginWindowOpen: marginWindowOpen, marginOnCurrentSpace: marginOnCurrentSpace) & 4 != 0
     }
 
     /// Whether Open in ⟨space⟩'s key (⌘O) is Margin's: a quick window of Margin's has the keys (the core's rule).
@@ -326,6 +328,12 @@ final class AppShortcuts {
     var bindings: [(Combo, AppCommand)] {
         let state = KeysCore.answer { margin_keys_state(core, $0) } as? [String: Any]
         return KeysCore.combos(state?["bindings"]).compactMap { c, name in name.flatMap(AppCommand.init(rawValue:)).map { (c, $0) } }
+    }
+
+    // Where the keyboard has the letters the guards below go by (KeyboardLetters.swift): the ones held now moved there.
+    func setLetters(_ places: [String: Int]) {
+        let answer = KeysCore.bytes(KeysCore.json(places)) { p, n in KeysCore.answer { margin_keys_set_letters(core, p, n, $0) } } as? [String: Any]
+        for (combo, _) in KeysCore.combos(answer?["taken"]) { Diagnostics.warn("\(combo) is another app's, after a change of keyboard") }
     }
 
     // ---- the quit guard ----

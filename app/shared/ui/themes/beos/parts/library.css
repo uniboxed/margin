@@ -80,12 +80,19 @@
 @media (max-height: 520px) { .beos .lib-section { height: 34px; padding: 1px 0; } .beos .lib-label { display: none; } }
 
 /* Spaces: the window as wide as Margin's, 56 points of the page left; each space a desktop, its Deskbar on it. */
-.arcadia.beos:not([m-sidebar-fixed]) .library { --library-panel: calc(var(--library-width) + (100% - 56px - var(--library-width)) * var(--lib-wide)); }
-.arcadia.beos[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia.beos[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
 .arcadia.beos.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
 .arcadia.beos[m-page-slides].library-wide .library { box-shadow: none; }
-.beos .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 14px; padding: 14px; overflow: auto hidden; overscroll-behavior: contain; background: var(--b-panel); box-shadow: inset 0 1px 0 var(--b-l2); }
-.beos .lib-card { position: relative; flex: none; display: flex; flex-direction: column; justify-content: space-between; width: 232px; height: 100%; overflow: hidden; background: var(--card-ground, #336698); box-shadow: inset 0 0 0 1px var(--b-l4), 0 0 0 1px var(--b-shine); }
+.arcadia.beos { --lib-step: 246px; --lib-rest: 88px; }
+.beos .lib-spaces { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 14px; padding: 14px; overflow: auto hidden; overscroll-behavior: contain; background: var(--b-panel); box-shadow: inset 0 1px 0 var(--b-l2); }
+/* After the last, a new one. */
+.beos .lc-new { flex: none; }
+.arcadia.beos .library .lc-add { display: grid; place-items: center; box-sizing: border-box; width: 30px; height: 26px; margin-top: 0px; padding: 0; border: 0; border-radius: 0; background: var(--b-face); box-shadow: inset 1px 1px 0 var(--b-l2), 0 0 0 1px var(--b-l4); }
+.arcadia.beos .library .lc-add svg.k-i { width: 18px; height: 18px; }
+.arcadia.beos .library .lc-add:hover { filter: brightness(1.06); }
+.arcadia.beos .library .lc-add:active { filter: brightness(0.92); }
+.arcadia.beos .library .lc-add:focus-visible { outline: 2px solid var(--b-focus); outline-offset: -2px; }
+.beos .lib-card { position: relative; flex: none; display: flex; flex-direction: column; justify-content: space-between; width: 232px; min-height: 168px; max-height: 100%; overflow: hidden; background: var(--card-ground, #336698); color: var(--b-ink); box-shadow: inset 0 0 0 1px var(--b-l4), 0 0 0 1px var(--b-shine); }
 @supports (color: oklch(from red calc(l * 2) 0 0)) {
   .beos .lib-card { background: var(--card-ground, light-dark(oklch(from var(--card-color) clamp(.43, calc(.19 + l * .5), .52) min(c, .1) h), oklch(from var(--card-color) clamp(.28, calc(.04 + l * .5), .4) min(c, .07) h))); }
 }

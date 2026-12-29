@@ -181,11 +181,8 @@ export function installSettings(rt: SettingsHost) {
     if (e.key === 'Escape') return void stop();
     const f = fieldOf(el);
     if (!f) return;
-    // Delete (or Backspace), alone: one of Margin.app's keys off.
-    if ((e.key === 'Backspace' || e.key === 'Delete') && plain) {
-      if (isAppKey(f.id)) return void keep(el, '');
-      return void status(f.id, 'This one can’t be turned off, only changed.', true);
-    }
+    // Delete (or Backspace), alone: turned off.
+    if ((e.key === 'Backspace' || e.key === 'Delete') && plain) return void keep(el, '');
     if (shortcuts.isModifier(e)) return void showHeld(e);
     if (e.repeat) return;
     const features = (rt.host.platform as { features?: Record<string, unknown> } | undefined)?.features;

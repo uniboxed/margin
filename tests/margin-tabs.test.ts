@@ -12,7 +12,7 @@ import { buildViewModel } from '../app/shared/ui/view-model.ts';
 import { checkAction, contextFromState, requestFor } from '../app/shared/ui/actions.ts';
 import { menuItems } from '../app/shared/ui/behaviors/menu-items.ts';
 import { rankPalette } from '../extension/shared/search.ts';
-import { PERSONAL, keptTab, plainState } from './ui/plain-state.ts';
+import { PERSONAL, keptTab, plainState, pressTab } from './ui/plain-state.ts';
 import type { PlainTab } from './ui/plain-state.ts';
 import type { KeptTab, Space, State } from '../types/margin.d.ts';
 
@@ -80,8 +80,8 @@ test('the sidebar: a space\'s kept tabs among its open ones by place, not open; 
   assert.deepEqual(rows.map((t) => t.id), [3, kept.id, 1]);
   assert.equal(rows[1].kept, true);
   assert.equal(rows[1].active, false);
-  assert.equal(V.cycleTab(s, 1, 3, 1), kept.id, 'the next visible row even when not open');
-  assert.equal(V.cycleTab(s, 1, kept.id, 1), 1);
+  assert.equal(pressTab(s, 1, 3, 1), kept.id, 'the next visible row even when not open');
+  assert.equal(pressTab(s, 1, kept.id, 1), 1);
   assert.equal(V.sidebar(s, 1, 3, { switchingTo: kept.id }).tabs.find((t) => t.id === kept.id)?.active, true);
   const pending = buildViewModel({ state: s, ui: { windowId: 1, tabId: 3, switchingTo: kept.id } }).space.today.find((t) => t.id === kept.id);
   assert.equal(pending?.active, true);
@@ -90,7 +90,7 @@ test('the sidebar: a space\'s kept tabs among its open ones by place, not open; 
   const view = V.sidebar(pinned, 1, 1);
   assert.deepEqual(view.tabs.map((t) => t.id), [3, 1], 'its pin shows it');
   assert.equal(view.pins[0].tabId, null, 'the pin isn\'t open');
-  assert.equal(V.cycleTab(pinned, 1, 1, 1), kept.id, 'a saved pinned page participates too');
+  assert.equal(pressTab(pinned, 1, 1, 1), kept.id, 'a saved pinned page participates too');
   assert.equal(V.sidebar(pinned, 1, 1, { switchingTo: kept.id }).pins[0].active, true);
 });
 

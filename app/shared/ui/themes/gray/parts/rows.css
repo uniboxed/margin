@@ -37,6 +37,7 @@
 .gray .margin-sidebar :is(.tab, .pin, .new-tab-row).behind .title { background: var(--face); }
 .gray .margin-sidebar :is(.tab, .pin)[m-selected] > .title { background: var(--navy); color: var(--navy-words); }
 .gray .margin-sidebar :is(.tab, .pin, .new-tab-row).active > .title { background: var(--navy); color: var(--navy-words); outline: 1px dotted var(--dots); outline-offset: -1px; }
+.gray .margin-sidebar :is(.tab, .pin, .new-tab-row).active:focus-visible > .title { outline: 2px dotted var(--navy-words); outline-offset: -2px; }
 .gray .margin-sidebar :is(.tab, .pin).away { opacity: .55; }
 .gray .margin-sidebar :is(.tab, .pin, .split-pane-btn).asleep > .avatar { opacity: .45; }
 .gray .margin-sidebar :is(.tab, .pin).busy > .avatar.letter { width: 14px; height: 14px; margin: 1px; background: var(--face); box-shadow: var(--thin-down); color: transparent; }
