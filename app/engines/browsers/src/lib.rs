@@ -4,6 +4,9 @@
 //! (tests/one-table.test.ts). Adding a browser: docs/EXTENDING.md.
 //!
 //! What only one engine's browsers have (host files, setup checks, extensions, toolbars) stays in that engine's folder.
+//! The browsers a person's things can be brought from, others too: [`sources`].
+
+pub mod sources;
 
 /// What a browser is built on: its build of Margin's extension (extension/engines/) and its folder here.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
