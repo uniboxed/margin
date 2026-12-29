@@ -235,8 +235,8 @@ impl Teller<'_, '_> {
             })
             .collect();
         out.push(format!("Spaces: {}.", spaces.join(", ")));
-        let add_ons = crate::library::add_ons::list(self.world.library);
-        if !add_ons.is_empty() {
+        if self.world.facts.add_ons {
+            let add_ons = crate::library::add_ons::list(self.world.library);
             let names = add_ons
                 .iter()
                 .map(|r| {
@@ -248,7 +248,9 @@ impl Teller<'_, '_> {
                     )
                 })
                 .collect::<Vec<_>>();
-            out.push(format!("Add-ons: {}", names.join(", ")));
+            if !names.is_empty() {
+                out.push(format!("Add-ons: {}", names.join(", ")));
+            }
         }
         let shown = self.seen(&here);
         if form == Form::Usual && shown {

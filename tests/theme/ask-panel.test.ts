@@ -250,8 +250,19 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await page.close();
       });
 
-      await t.test('a saved question opens Ask, then works in the small bar with Stop', async () => {
+      await t.test('stored add-ons stay out of a window without that feature, including their keys', async () => {
         const { page, errors } = await open(['ask']);
+        const row = { id: 'add-read', revision: 2, name: 'Translate', kind: 'ask', icon: 'book', place: 'sidebar', key: 'M', on: true };
+        await page.evaluate(state => (window as any).send('state', { state }), { ...stored(false), addOns: [row] });
+        await page.keyboard.press('Control+Alt+Shift+KeyM');
+        assert.equal(await page.locator('[data-add-ons], margin-ask').count(), 0);
+        assert.ok(!await page.evaluate(() => (window as any).requests.some((r: any) => r.type === 'ask.send')));
+        assert.deepEqual(errors, []);
+        await page.close();
+      });
+
+      await t.test('a saved question opens Ask, then works in the small bar with Stop', async () => {
+        const { page, errors } = await open(['ask', 'addOns']);
         const row = { id: 'add-read', revision: 2, name: 'Translate', kind: 'ask', icon: 'book', place: 'sidebar', on: true };
         await page.evaluate(state => (window as any).send('state', { state }), { ...stored(false), addOns: [row] });
         await page.locator('[data-add-ons] .run').click();

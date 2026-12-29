@@ -65,7 +65,7 @@ pub unsafe extern "C" fn margin_facts_set(file: *const u8, len: usize) -> bool {
     }
     // SAFETY: the caller's word above.
     let file = unsafe { std::slice::from_raw_parts(file, len) };
-    if !margin_core::chat::facts::set(file) {
+    if !margin_core::chat::facts::set(file, FEATURES) {
         return false;
     }
     margin_core::library::fields::set(file);
@@ -80,6 +80,7 @@ mod tests {
     #[test]
     fn a_feature_is_asked_by_its_name() {
         let has = |name: &str| unsafe { margin_has_feature(name.as_ptr(), name.len()) };
+        assert!(!has("addOns"));
         assert!(has("pip") && has("openAtSignIn") && !has("") && !has("pi"));
         assert!(!unsafe { margin_has_feature(std::ptr::null(), 3) });
         for f in Feature::ALL {

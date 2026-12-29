@@ -78,6 +78,10 @@ pub struct Step {
 }
 
 impl Step {
+    pub(super) fn available(&self, facts: &super::facts::Facts) -> bool {
+        self.name != "add_on" || facts.add_ons
+    }
+
     /// Its line in the instructions.
     pub fn told(&self, app: &str) -> String {
         self.line.replace("{app}", app).replace("{browsers}", &browsers().join("|"))
@@ -560,7 +564,7 @@ pub fn resolve_new(raw: &mut Object, id: &str) {
 /// A step the AI wrote, against the table: in order, or why not, in one line for it.
 pub fn check(raw: &Object, ids: &Ids, world: &World) -> Result<Checked, String> {
     let name = json::string(raw.get("do")).unwrap_or("");
-    let Some(row) = step(name) else {
+    let Some(row) = step(name).filter(|s| s.available(world.facts)) else {
         return Err(format!("There's no step called {}.", cut(&plain(name), 30)));
     };
     let theme = THEME_STEPS.contains(&row.name);

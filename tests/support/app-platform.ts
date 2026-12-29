@@ -3,7 +3,7 @@
 import { FEATURES, type Feature } from '../../app/shared/ui/platform.ts';
 
 /** Built, and on no OS yet: a test that wants one says so in its own hello. */
-export const LATER_FEATURES: readonly Feature[] = [];
+export const LATER_FEATURES: readonly Feature[] = ['addOns'];
 export const MAC_FEATURES: readonly Feature[] = FEATURES.filter((f) => !LATER_FEATURES.includes(f));
 export const WINDOWS_FEATURES: readonly Feature[] = ['defaultBrowser', 'openAtSignIn', 'windowLook'];
 export const PAGE_BROWSERS = [

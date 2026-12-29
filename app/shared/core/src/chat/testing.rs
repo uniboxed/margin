@@ -172,7 +172,9 @@ pub fn facts() -> Facts {
             { "kind": "missing", "id": "sync", "name": "Sync between Macs", "text": "Margin doesn't do that." }
         ]
     });
-    Facts::from_json(&object(v))
+    let mut facts = Facts::from_json(&object(v));
+    facts.add_ons = true;
+    facts
 }
 
 pub fn theme() -> Theme {

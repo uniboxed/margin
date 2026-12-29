@@ -56,7 +56,7 @@ pub fn for_model(app: &str, opening: &Opening, facts: &Facts, works_itself: bool
         );
         let skip = unavailable_step(draw);
         for s in STEPS {
-            if s.name == skip {
+            if s.name == skip || !s.available(facts) {
                 continue;
             }
             out.push_str(&s.told(app));

@@ -22,6 +22,7 @@ use std::sync::{Arc, RwLock};
 use serde_json::Value;
 
 use crate::json::{self, Object};
+use crate::page::features::Feature;
 use crate::shortcuts::{Os, settings_bindings};
 
 static NOW: RwLock<Option<Arc<Facts>>> = RwLock::new(None);
@@ -37,8 +38,9 @@ pub fn read(file: &[u8]) -> Option<Facts> {
 }
 
 /// The app hands the file over at its start. False (and what was known stays) when it can't be read.
-pub fn set(file: &[u8]) -> bool {
-    let Some(facts) = read(file) else { return false };
+pub fn set(file: &[u8], features: &[Feature]) -> bool {
+    let Some(mut facts) = read(file) else { return false };
+    facts.add_ons = features.contains(&Feature::AddOns);
     // (A lock whose writer failed still holds what was there.)
     *NOW.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(facts));
     true
@@ -120,6 +122,8 @@ pub struct Choice {
 #[derive(Clone, Debug, Default)]
 pub struct Facts {
     pub all: Vec<Fact>,
+    /// From the same feature list as the window, never from the file.
+    pub(super) add_ons: bool,
     pub(super) recipes: super::looks::Recipes,
     /// How many lines hold a word: a rare one says more.
     held_by: HashMap<String, usize>,
@@ -220,7 +224,7 @@ impl Facts {
             }
         }
         let recipes = o.get("themeRecipes").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
-        Facts { all, held_by, same, recipes }
+        Facts { all, held_by, same, recipes, add_ons: false }
     }
 
     pub fn of(&self, kind: Kind) -> impl Iterator<Item = &Fact> {

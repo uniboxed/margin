@@ -15,7 +15,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         const stage = await Stage.open(browser, id, 'dark');
         const { page } = stage;
         try {
-          await stage.mount({ size: [980, 740], settings: { sidebarWidth: 210 }, features: { ask: false } });
+          await stage.mount({ size: [980, 740], settings: { sidebarWidth: 210 }, features: { ask: false, addOns: true } });
           const strip = page.locator('[data-add-ons]');
           assert.equal(await strip.count(), 0);
           await page.evaluate(() => {
@@ -23,7 +23,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
             let row = { id: 'add-abc', revision: 1, name: 'Work', icon: 'work', kind: 'steps', place: 'sidebar', on: true };
             const update = (gone = false) => host.setState({ ...host.getState(), addOns: [
               ...(gone ? [] : [row]), { ...row, id: 'add-hidden', name: 'Translate', kind: 'ask' },
-              { ...row, id: 'add-code', name: 'Clock', kind: 'code' },
+              { ...row, id: 'add-code', name: 'Clock', kind: 'code', place: 'command' },
             ] });
             const send = host.send;
             w.presses = [];
@@ -69,7 +69,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
     try {
       const stage = await Stage.open(browser, 'arcadia', 'dark');
       const { page } = stage;
-      await stage.mount({ size: [980, 740], settings: { sidebarWidth: 238 }, features: { ask: false } });
+      await stage.mount({ size: [980, 740], settings: { sidebarWidth: 238 }, features: { ask: false, addOns: true } });
       await page.evaluate(() => {
         const w = window as any, { host, runtime } = w.__rt, send = host.send;
         const state = { ...host.getState(), commands: { list: [] } };
