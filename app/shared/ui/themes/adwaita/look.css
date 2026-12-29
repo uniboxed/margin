@@ -167,16 +167,6 @@
 @layer margin-page-cards {
   .ui-button { min-height: 44px; padding-inline: 32px; border-radius: 22px; }
 }
-/* (Its places with no track under them: the one shown is grey, as a flat toggle's.) */
-@layer margin-activity {
-  .ui-title { flex: 1; padding-left: 70px; font-size: 14px; font-weight: 700; text-align: center; }
-  .ui-tab.ui-on { background: var(--k-active); box-shadow: none; }
-  .ui-main { max-width: 100%; height: auto; padding: 7px 12px; white-space: normal; }
-}
-@layer margin-library-panels {
-  .ui-title { flex: 1; font-size: 14px; font-weight: 700; text-align: center; }
-  .item { border-radius: 9px; }
-}
 @layer margin-theme-store {
   .groups .ui-tab.ui-on { background: var(--k-active); box-shadow: none; }
   .groups .ui-tab { border-radius: 9px; }

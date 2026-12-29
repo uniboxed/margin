@@ -46,6 +46,7 @@
 .nextstep .margin-sidebar .icon svg.k-i { width: 15px; height: 15px; }
 .nextstep .margin-sidebar .icon:is(:hover, :focus-visible) { background: var(--n-grain-hover); }
 .nextstep .margin-sidebar .icon:active { background: #ffffff; box-shadow: inset 1px 1px 0 #000000, inset -1px -1px 0 #aaaaaa; }
+.nextstep .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .nextstep .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .nextstep .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 25px; }
 /* Folders: tan paper, the branch sign at the end. */

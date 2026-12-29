@@ -43,7 +43,7 @@ const APPS = [
 ];
 const ART = `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2b2350"/><circle cx="42" cy="22" r="11" fill="#f2b36b"/><path d="M0 46q16-12 32 0t32 0v18H0z" fill="#7d5bd0"/><path d="M0 54q16-10 32 0t32 0v10H0z" fill="#4a3796"/></svg>')}`;
 
-type Library = { full?: boolean, spaces?: number, empty?: boolean, page?: string, split?: number, axis?: 'horizontal' | 'vertical', ratios?: number[], tree?: unknown, appInFront?: boolean, archive?: boolean, background?: unknown, sound?: boolean, varied?: boolean, plain?: boolean, names?: string[], quiet?: boolean };
+type Library = { full?: boolean, spaces?: number, empty?: boolean, page?: string, split?: number, axis?: 'horizontal' | 'vertical', ratios?: number[], tree?: unknown, appInFront?: boolean, archive?: boolean | number, background?: unknown, sound?: boolean, varied?: boolean, plain?: boolean, names?: string[], quiet?: boolean };
 
 const NAMES = ['Home', 'Studio', 'Lisbon', 'Reading', 'Kitchen', 'Garden', 'Taxes', 'Band', 'Thesis', 'Moving house', 'Films', 'Running', 'Family', 'Side project', 'Wishlist'];
 const EMOJI = ['◆', '●', '▲', '📚', '🍋', '🌿', '🧾', '🎸', '🎓', '📦', '🎬', '', '🏡', '🛠️', '✨'];
@@ -138,7 +138,8 @@ export function library(theme: string, settings: Record<string, unknown>, o: Lib
       ['Wind warnings', 'https://nimbus.example/wind', 52], ['Sunday set', 'https://tidal-radio.example/sunday', 60], ['Return flights', 'https://skylark.example/return', 80],
       ['Contact sheet, roll nine', 'https://photos.example/nine', 200], ['Week 48', 'https://taskly.example/w48', 220], ['A shed with a north window', 'https://lantern.example/shed', 400],
     ];
-    s.archive = gone.map(([title, url, h], i) => ({ id: `a${i}`, url, title, spaceId: 'home', favIconUrl: '', closedAt: NOW - h * HOUR }));
+    // (A number: that many, the same ones over and over, further back.)
+    s.archive = Array.from({ length: o.archive === true ? gone.length : o.archive }, (_, i) => { const [title, url, h] = gone[i % gone.length]; return { id: `a${i}`, url, title, spaceId: 'home', favIconUrl: '', closedAt: NOW - (h + 420 * Math.floor(i / gone.length)) * HOUR }; });
   }
   return s;
 }
@@ -452,29 +453,68 @@ on('spaces', 'space-title', 'The space’s name under the pointer', { library: f
 on('spaces', 'space-editor', 'A space edited', { library: full }, SIDE, (s) => s.run('space.edit', 'home'));
 on('spaces', 'space-new', 'Create a Space', { library: full }, 'window', async (s) => { await s.run('newSpace.open'); await s.dress(); });
 
-const LIB: Crop = { around: ['.library'], margin: 14 };
+const LIB: Crop = { around: ['.library', 'm-menu [role=menu]'], all: true, margin: 14 };
 const thumb = (a: string, b: string, k: number) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="${a}"/><circle cx="${30 + k * 12}" cy="${36 + k * 4}" r="${16 + k * 2}" fill="${b}"/><path d="M0 ${92 - k * 4}q30-${18 + k * 3} 60 0t60 0v40H0z" fill="${b}" opacity=".55"/></svg>`;
 const SHOTS = [['Harbour.png', '#28536b', '#c2948a'], ['Bench by the window.png', '#7ea8be', '#f6f0ed'], ['Roll nine.png', '#bbb193', '#28536b'], ['Rehearsal.mov', '#3b2f4a', '#e2a63d'], ['Tram stop.png', '#e4572e', '#fff3e0'], ['Slate letters.png', '#4a5859', '#f4d6cc'], ['Loaf.png', '#c97b2d', '#fff2d8'], ['North window.png', '#a8c5a0', '#3d5a45']];
 const ANSWERS = {
   media: { allowed: true, rows: SHOTS.map(([title], i) => ({ id: `m${i}`, kind: title.endsWith('.mov') ? 'video' : 'image', title, at: NOW - i * 9 * HOUR, size: 10, folder: 'Desktop', local: true })) },
-  downloads: { folder: 'Downloads', rows: [['Boarding pass.pdf', 'file', 84], ['Contact sheet.zip', 'file', 20480], ['Field recording.wav', 'audio', 9100], ['Tram map.png', 'image', 640]].map(([title, kind, kb], i) => ({ id: `d${i}`, title, kind, size: (kb as number) * 1024, at: NOW - i * 11 * HOUR })) },
+  downloads: { allowed: true, folder: 'Downloads', rows: [['Boarding pass.pdf', 'file', 84], ['Contact sheet.zip', 'file', 20480], ['Field recording.wav', 'audio', 9100], ['Tram map.png', 'image', 640]].map(([title, kind, kb], i) => ({ id: `d${i}`, title, kind, size: (kb as number) * 1024, at: NOW - i * 11 * HOUR })) },
   'history.activity': { rows: [{ kind: 'request', title: 'Slate specimen, 24 pages', at: NOW - 2 * HOUR, url: 'https://northtype.example/slate' }] },
   'easel.list': [['Lisbon, day by day', 14], ['Shed ideas', 6], ['Untitled', 1]].map(([title, count], i) => ({ id: `e${i}`, title, count, updated: NOW - i * 30 * HOUR })),
 };
 const RULES = [['wayfarer.example', 'trip', true], ['*.forge.example', 'studio', true], ['skylark.example/lis', 'trip', false]].map(([pattern, spaceId, enabled], order) => ({ id: `r${order}`, pattern, spaceId, enabled, order }));
-const BOOSTS = [['lantern.example', 'Serif', 'Normal', 110], ['forge.example', 'Site', 'Mono', 100]].map(([site, font, tone, size]) => JSON.stringify({ site, enabled: true, font, tone, size }));
+const BOOSTS = [['lantern.example', 'Serif', 'Original', 110, true], ['forge.example', 'Mono', 'Original', 100, false]].map(([site, font, tone, size, enabled]) => JSON.stringify({ site, enabled, font, tone, size, still: false, hideImages: false }));
 const SECTIONS: [string, string][] = [['easels', 'Easels'], ['routing', 'Link Routing'], ['media', 'Media'], ['downloads', 'Downloads'], ['spaces', 'Spaces'], ['boosts', 'Boosts'], ['archive', 'Archived Tabs']];
+const NONE = { media: { allowed: true, rows: [] }, downloads: { allowed: true, folder: 'Downloads', rows: [] }, 'history.activity': { rows: [] }, 'easel.list': [] };
+type Section = { answers?: Record<string, unknown>, archive?: boolean | number, rules?: typeof RULES, size?: [number, number], settings?: Record<string, unknown> };
+/** The Library open on a section, over what it asks for. */
+const inLibrary = (section: string, o: Section = {}): Mount => ({ library: { full: true, archive: o.archive ?? true }, answers: o.answers ?? ANSWERS, settings: { ...(section === 'boosts' ? { siteBoosts: BOOSTS } : {}), ...o.settings }, size: o.size ?? (section === 'spaces' ? [1280, 800] : [900, 800]) });
+const toSection = (section: string, o: Section = {}, then?: (s: Stage) => Promise<unknown>) => async (s: Stage) => {
+  if (section === 'routing' && !(o.rules && !o.rules.length)) await s.page.evaluate((r) => { const rt = (window as any).__rt; rt.mock.state = { ...rt.mock.state, airTraffic: r }; rt.host.setState(rt.mock.state); }, o.rules ?? RULES);
+  if (section === 'media') await s.page.evaluate((thumbs) => { const { host } = (window as any).__rt, send = host.send; host.send = async (type: string, p: any) => (type === 'media' && p?.thumbs ? { thumbs: Object.fromEntries(p.thumbs.map((id: string) => [id, thumbs[`m${Number(id.slice(1)) % 5}`]])) } : send(type, p)); }, await thumbs(s.page));
+  await s.run('library.open');
+  await s.run('library.section', section);
+  if (section === 'media' && !o.answers) await s.page.waitForFunction(() => [...(window as any).__roots].some((r: ParentNode) => r.querySelectorAll('.grid img').length >= 6), null, { timeout: 2000 }).catch(() => {});
+  await then?.(s);
+};
+const libSurface = (id: string, title: string, section: string, o: Section = {}, then?: (s: Stage) => Promise<unknown>) => on('library', `library-${id}`, title, inLibrary(section, o), LIB, toSection(section, o, then));
+/** Something in the open section's panel, Margin's own or the theme's, by a selector. */
+const inPanel = async (s: Stage, selector: string) => {
+  const at = await s.page.waitForFunction((sel) => {
+    for (const root of [document, ...(window as any).__roots] as ParentNode[]) for (const el of root.querySelectorAll(sel)) { const r = el.getBoundingClientRect(); if (r.width && r.height && el.closest('m-menu') === null) return [r.left + r.width / 2, r.top + r.height / 2]; }
+    return null;
+  }, selector, { timeout: 2000 });
+  return await at.jsonValue() as [number, number];
+};
+const press = async (s: Stage, selector: string) => s.page.mouse.click(...await inPanel(s, selector));
 for (const [section, title] of SECTIONS) {
-  on('library', `library-${section}`, title, { library: { full: true, archive: true }, answers: ANSWERS, settings: section === 'boosts' ? { siteBoosts: BOOSTS } : {}, size: section === 'spaces' ? [1280, 800] : [900, 800] }, LIB, async (s) => {
-    if (section === 'routing') await s.page.evaluate((r) => { const rt = (window as any).__rt; rt.mock.state = { ...rt.mock.state, airTraffic: r }; rt.host.setState(rt.mock.state); }, RULES);
-    if (section === 'media') await s.page.evaluate((thumbs) => { const { host } = (window as any).__rt, send = host.send; host.send = async (type: string, p: any) => (type === 'media' && p?.thumbs ? { thumbs } : send(type, p)); }, await thumbs(s.page));
-    await s.run('library.open');
-    await s.run('library.section', section);
-    if (section === 'media') await s.page.waitForFunction(() => [...(window as any).__roots].some((r: ParentNode) => r.querySelectorAll('.grid img').length >= 6), null, { timeout: 2000 }).catch(() => {});
-  });
-  if (section === 'spaces') continue; // (there's always a space)
-  on('library', `library-${section}-empty`, `${title}, empty`, { size: [900, 800], answers: { media: { allowed: false, rows: [] }, downloads: {}, 'history.activity': { rows: [] }, 'easel.list': [] } }, LIB, async (s) => { await s.run('library.open'); await s.run('library.section', section); });
+  libSurface(section, title, section);
+  if (section !== 'spaces') libSurface(`${section}-empty`, `${title}, empty`, section, { answers: NONE, archive: 0, rules: [], settings: { siteBoosts: [] } }); // (there's always a space)
 }
+libSurface('media-ask', 'Media, before its folders are shown', 'media', { answers: { ...NONE, media: { allowed: false, rows: [] } } });
+libSurface('downloads-ask', 'Downloads, before the folder is shown', 'downloads', { answers: { ...NONE, downloads: {} } });
+libSurface('downloads-refused', 'Downloads, the folder not readable', 'downloads', { answers: { ...NONE, downloads: { allowed: true, error: 'refused' } } });
+const MANY = Array.from({ length: 200 }, (_, i) => i);
+libSurface('media-many', 'Two hundred pictures', 'media', { answers: { ...ANSWERS, media: { allowed: true, rows: MANY.map((i) => ({ ...ANSWERS.media.rows[i % 8], id: `m${i}`, at: NOW - i * 5 * HOUR })) } } }, (s) => s.page.mouse.move(...[320, 300] as const));
+libSurface('downloads-many', 'Two hundred files, one still coming', 'downloads', { answers: { ...ANSWERS, downloads: { ...ANSWERS.downloads, running: [{ id: 'now', title: 'Field recordings, all of them, in one long archive.zip', state: 'running', size: 420_000_000, part: 0.375 }], rows: MANY.map((i) => ({ ...ANSWERS.downloads.rows[i % 4], id: `d${i}`, at: NOW - i * 7 * HOUR })) } } });
+libSurface('archive-many', 'Two hundred archived tabs', 'archive', { archive: 200 });
+libSurface('routing-many', 'Thirty rules', 'routing', { rules: MANY.slice(0, 30).map((i) => ({ id: `r${i}`, pattern: `${i % 3 ? '' : '*.'}${['wayfarer', 'forge', 'skylark', 'lantern'][i % 4]}${i}.example${i % 5 ? '' : '/a/longer/part/of/the/address'}`, spaceId: i % 2 ? 'trip' : 'studio', enabled: i % 4 !== 1, order: i })) });
+libSurface('archive-one', 'One archived tab', 'archive', { archive: 1 });
+libSurface('archive-none', 'A search with nothing found', 'archive', {}, async (s) => { await s.page.keyboard.insertText('zeppelin'); });
+libSurface('downloads-none', 'A search with nothing found', 'downloads', {}, async (s) => { await inPanel(s, '.docked .row'); await s.page.keyboard.insertText('zeppelin'); });
+libSurface('archive-filter', 'The archive’s days to choose from', 'archive', {}, async (s) => { await s.run('library.filter', 'toggle'); });
+libSurface('archive-hover', 'An archived tab under the pointer', 'archive', {}, async (s) => { await s.page.mouse.move(...await inPanel(s, '.lib-row:nth-of-type(3) .lib-link, .lib-link')); });
+libSurface('archive-menu', 'An archived tab’s menu', 'archive', {}, async (s) => {
+  await s.page.mouse.click(...await inPanel(s, '.lib-link'), { button: 'right' });
+  await s.page.locator('m-menu .menu-item').first().waitFor();
+});
+libSurface('archive-keys', 'An archived tab the keys are at', 'archive', {}, async (s) => { await s.page.keyboard.press('ArrowDown'); await s.page.keyboard.press('ArrowDown'); });
+libSurface('downloads-hover', 'A file under the pointer', 'downloads', {}, async (s) => { await s.page.mouse.move(...await inPanel(s, '.docked .row')); });
+libSurface('downloads-options', 'The folder’s options', 'downloads', {}, async (s) => { await inPanel(s, '.docked .row'); await press(s, '.docked .more'); });
+libSurface('downloads-keys', 'A file with the keys', 'downloads', {}, async (s) => { await inPanel(s, '.docked .row'); await s.page.keyboard.press('ArrowDown'); });
+libSurface('downloads-compact', 'Downloads in a 900 by 700 window', 'downloads', { size: [900, 700] });
+libSurface('downloads-low', 'Downloads in a small window', 'downloads', { size: [900, 520] });
+libSurface('media-right', 'Media, the sidebar at the right', 'media', { settings: { sidebarSide: 'right' } });
 // (Spaces is as wide as its cards need: with one, with three each its own way, and with more than fit.)
 for (const n of [1, 3, 8]) {
   on('library', `library-spaces-${n}`, `Spaces, ${n === 1 ? 'one' : `${n}, each its own`}`, { library: { spaces: n, varied: true }, size: [1440, 860] }, 'window', async (s) => {
@@ -635,7 +675,17 @@ on('notices', 'tooltip', 'What a button does', { library: full, settings: TOOLBA
   await s.page.locator('m-page-toolbar [data-tool=copy]').first().hover();
   await s.page.locator('m-tool-hint').waitFor();
 });
-on('notices', 'space-tip', 'A space’s name over its button', { library: { full: true, spaces: 15 } }, { around: ['.margin-sidebar > .bar', 'footer.bar', '.bar'], margin: 60 }, async (s) => { await s.still(); await s.page.locator('.chip[data-space-id="s5"]').hover(); await s.page.locator('.chip[data-space-id="s5"] > .chip-tip').waitFor(); });
+// A space's name may be cut by a scrolling row, or covered by the player or a window's size box.
+for (const over of [false, true]) {
+  on('notices', over ? 'space-tip-over' : 'space-tip', over ? 'A space’s name out over the page' : 'A space’s name over its button',
+    { library: { full: true, spaces: 15 }, settings: { sidebarPinnedOpen: !over, frameWhenHidden: true } },
+    { around: ['.chip[data-space-id="s5"] > .chip-tip', '.spaces'], all: true, margin: 24 }, async (s) => {
+      if (over) { await s.host({ sidebarDocked: false }); await s.ui({ sidebar: 'peek' }); await s.dress(); }
+      await s.still();
+      await s.page.locator('.chip[data-space-id="s5"]').hover();
+      await s.page.locator('.chip[data-space-id="s5"] > .chip-tip').waitFor();
+    });
+}
 
 // ---- the page area with no page yet ----
 

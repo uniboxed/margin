@@ -778,7 +778,10 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
       const spaceId = typeof arg === 'string' ? state?.keptTabs?.[arg]?.spaceId : state?.tabSpace?.[arg];
       return send('addAirTrafficRule', { pattern: host, spaceId: spaceId ?? undefined });
     }
-    case 'linkRules.remove': return send('removeAirTrafficRule', { ruleId: arg });
+    case 'linkRules.remove': {
+      const rule = state?.airTraffic?.find((r) => r.id === arg);
+      return send('removeAirTrafficRule', { ruleId: arg, undo: { words: rule ? `Removed Rule for ${rule.pattern}` : 'Removed Rule' } });
+    }
     case 'linkRules.toggle': return send('toggleAirTrafficRule', { ruleId: arg });
     case 'split.add':
     case 'split.addPane': return send('addToSplit', { tabId: arg, windowId });

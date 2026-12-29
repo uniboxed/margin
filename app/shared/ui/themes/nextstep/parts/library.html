@@ -1,6 +1,5 @@
 <!-- The Library, the File Viewer once more: a bar with its name and close key (black while the window has the keys; the page's
-     is dark gray then), search, the path as pictures (Library ▹ the section), a sunken browser with the sections in its first
-     column and what the open one has beside it. Spaces is the browser across the window: a column for each space. -->
+     is dark gray then), search, a sunken browser with the sections in its first column and what the open one has beside it. Spaces is the browser across the window: a column for each space. -->
 <m-if test="library.shown">
   <aside class="library" aria-label="Library" m-swipe="spaces">
     <div class="nx-lib">
@@ -12,11 +11,6 @@
         </m-window-controls>
         <span class="nx-lname" aria-hidden="true">Library &nbsp;—&nbsp; {{library.label}}</span>
         <button class="nx-wb nx-lclose" data-help="Close the Library" aria-label="Close the Library" m-action="library.close"><svg viewBox="0 0 15 15" aria-hidden="true"><path class="w" d="M3.6 3.6l7.8 7.8M11.4 3.6l-7.8 7.8"/></svg></button>
-      </div>
-      <div class="nx-path" aria-hidden="true">
-        <span class="nx-place nx-p-files"><i class="nx-pic"></i><b>Library</b></span>
-        <svg class="nx-sub" viewBox="0 0 9 9"><path class="l" d="M8.5 4.5L1.5 8"/><path class="o" d="M1.5 1L8.5 4.5"/><path class="k" d="M1.5 .5v8"/></svg>
-        <m-for each="library.sections" as="sec"><m-if test="sec.active"><span class="nx-place nx-chosen"><m-if test="sec.easels"><i class="nx-pic nx-p-easel"></i></m-if><m-if test="sec.routing"><i class="nx-pic nx-p-route"></i></m-if><m-if test="sec.media"><i class="nx-pic nx-p-media"></i></m-if><m-if test="sec.downloads"><i class="nx-pic nx-p-down"></i></m-if><m-if test="sec.spaces"><i class="nx-pic nx-p-spaces"></i></m-if><m-if test="sec.boosts"><i class="nx-pic nx-p-brush"></i></m-if><m-if test="sec.archive"><i class="nx-pic nx-p-cycle"></i></m-if><b>{{sec.label}}</b></span></m-if></m-for>
       </div>
       <div class="nx-columns" aria-hidden="true"><i class="nx-strip"></i><i class="nx-strip nx-second"><i></i></i></div>
       <nav class="lib-rail" aria-label="Library sections">
@@ -32,8 +26,8 @@
       <section class="lib-main" tabindex="-1" m-attr:aria-label="{{library.label}}">
         <m-if test="library.search">
           <div class="lib-top">
-            <i class="nx-glass" aria-hidden="true"></i>
-            <input class="nx-field" type="text" m-input="library-search" m-attr:placeholder="{{library.searchLabel}}" m-attr:aria-label="{{library.searchLabel}}" autocomplete="off" spellcheck="false">
+            <label class="lib-search"><i class="nx-glass" aria-hidden="true"></i>
+            <input class="nx-field" type="text" m-input="library-search" m-attr:placeholder="{{library.searchLabel}}" m-attr:aria-label="{{library.searchLabel}}" autocomplete="off" spellcheck="false"></label>
             <m-if test="library.filter"><button class="lib-filter nx-pop" m-class:active="{{library.filtered}}" m-attr:aria-expanded="{{library.filtering}}" m-action="library.filter" m-arg="toggle">Filter</button></m-if>
           </div>
         </m-if>

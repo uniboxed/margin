@@ -1004,8 +1004,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     s.shown = left;
     s.trim = trim;
     view.presentLibraryOffset(left - page.left, trim);
-    const dx = left - s.layout.insets.left;
-    const boxes = g.panes ? s.holes.map(b => ({ ...b, left: b.left + dx })) : [{ ...page, left }];
+    const dx = left - s.layout.insets.left, dy = g.insets.top - s.layout.insets.top;
+    const boxes = g.panes ? s.holes.map(b => ({ ...b, left: b.left + dx, top: b.top + dy })) : [{ ...page, left }];
     if (trim) {
       const from = left - Math.min(0, trim), to = left + page.width - Math.max(0, trim);
       for (const b of boxes) {

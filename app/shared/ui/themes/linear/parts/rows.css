@@ -100,6 +100,7 @@
 .arcadia.linear .margin-sidebar .icon svg.k-i { width: 14px; height: 14px; opacity: 1; }
 .linear .margin-sidebar .icon:hover { background: var(--press); color: var(--fg); }
 .linear .margin-sidebar :is(.icon, .row-sound):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.linear .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .linear .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: visible; }
 .linear .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 30px; }
 .linear .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ .icon { visibility: hidden; }

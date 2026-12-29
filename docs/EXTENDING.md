@@ -5,6 +5,7 @@ Where a new browser, a new OS, a new browser ability or a new feature goes. Shar
 | What differs | Its one list | Who asks it |
 |---|---|---|
 | The browsers: names, engine, app, data folder, how their pages get windows | `app/engines/browsers/src/lib.rs` `ALL` | the core, the connector, the Mac's app (`Browsers.swift`), Windows, the page (its hello's `platform.browsers`) |
+| The browsers a person's things can be brought from, Margin's or not | `app/engines/browsers/src/sources.rs` `SOURCES` | the core (`app/shared/core/src/bring/`), the Mac's app |
 | What a browser lets an extension do | `extension/engines/<engine>/capabilities.ts` | the extension's shared code (`extension/shared/capabilities.ts`) |
 | What an OS's app can do that not every one does | `app/shared/core/src/page/features.rs`, and each app's own list: `app/platforms/macos/ffi/src/features.rs`, `app/platforms/windows/src/features.rs` | the page (`host.platform.features`) |
 | What the core asks of an OS's window engine | `app/shared/core/src/session/engine_op.rs` | each app's engine, which matches the whole list |
@@ -32,6 +33,11 @@ Its copies called themselves Chrome's until then: what a library has of one beco
 2. `app/engines/<engine>/`: a crate for its host files, `mac/` for how it's started and driven (add the folder to `app/platforms/macos/swift-sources.txt`, and the engine to `HostTarget.itemBrowsers` in `Host.swift`).
 
 A second WebKit browser is a new row with `Pages::Windows`, or `Pages::Tabs` if it keeps one window per profile as Safari does. `app/engines/webkit/safari/` is Safari's alone; its own code goes beside it.
+
+## Add a browser to bring things from
+
+1. Its row in `app/engines/browsers/src/sources.rs`: how it's read is one word (`Way`), what its files are another (`Format`). Its `id` begins the ids of everything that came from it, so it never changes afterwards. No reader yet: `Way::Saved`, a bookmarks file only.
+2. Files of another kind than the formats there: a `Format` more, a reader in `app/shared/core/src/bring/read/` (bytes in, a `Plan` out, no file opened) and its line in `READERS` (`read/mod.rs`), with tests from made-up files, never a person's. Leaving a reader out is taking its line away.
 
 ## Add an ability to a browser
 

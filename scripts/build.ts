@@ -313,7 +313,7 @@ export function builtinThemeHtml(id: string, trial?: Trial) {
 const LOOK_MARKS = [...new Set([
   ...Object.keys(toolGlyphs).map((n) => markName('tool', n)), ...Object.keys(menuGlyphs).map((n) => markName('menu', n)),
   ...Object.keys(commandGlyphs).map((n) => markName('command', n)), ...Object.keys(BOARD_ICONS).map((n) => markName('panel', n)),
-  'route', 'check', 'chevron-down', 'bulb', 'controls', 'power', 'zap', 'code', // the Library's and the Boost editor's
+  'route', 'media', 'downloads', 'play', 'sound', 'check', 'chevron-down', 'bulb', 'controls', 'power', 'zap', 'code', // the Library's and the Boost editor's
 ])];
 function withIcons(id: string, html: string) {
   const blank = BLANK.includes(id), text = themeText(`${blank ? ICON_SETS.plain : id}/icons/icons.svg`);

@@ -1,19 +1,15 @@
 /* Easels, Link Routing and Boosts, in the Library: a title's room, a search in a line of its own, rows, gray buttons. */
 @layer margin-library-panels {
-  :host { gap: 8px; padding: 0; color: var(--k-fg); font: 500 13px/18px var(--k-font); }
-  .ui-bar { flex: none; min-height: 34px; padding: 0; background: none; }
-  .ui-title { font: 600 14px/34px var(--k-font); }
+  :host { gap: 8px; margin: 0 -8px; padding: 0 8px; color: var(--k-fg); font: 500 13px/18px var(--k-font); }
   form { flex: none; gap: 7px; }
   form select { flex: 1.4; }
-  :host > .ui-field, form .ui-field { height: 34px; padding: 0 13px; border-radius: 17px; background: none; color: var(--k-fg); box-shadow: inset 0 0 0 1px var(--rc-cap-line); }
-  :host > .ui-field:focus, form .ui-field:focus { box-shadow: inset 0 0 0 1.500px var(--k-fg); }
-  .ui-list { padding: 0; scrollbar-width: none; }
+  .ui-list { margin: 0 -8px; padding: 0; scrollbar-width: none; }
   .ui-row { min-height: 46px; padding: 5px 7px 5px 9px; border: 0; border-radius: 9px; font-weight: 500; }
   .ui-row strong { font-weight: 500; }
   .ui-row small { margin: 0; color: var(--k-muted); font: 400 11.500px/15px var(--k-font); opacity: 1; }
   .ui-switch { margin-right: 4px; }
-  .item { gap: 11px; }
-  .item i { flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--k-active); color: var(--k-fg); }
+  .item { gap: 9px; padding: 0 9px 0 7px; line-height: 18px; }
+  .item i { flex: none; width: 24px; height: 24px; border-radius: 7px; background: var(--k-active); color: var(--k-fg); }
   .item:hover { background: var(--k-hover); }
   .item:active { background: var(--k-press); }
   .item:focus-visible { outline: 0; box-shadow: inset var(--focus); }

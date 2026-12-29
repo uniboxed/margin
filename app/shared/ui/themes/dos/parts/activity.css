@@ -27,32 +27,29 @@
   .ui-foot .ui-button:enabled:is(:hover, :focus-visible) { background: var(--p-hov); color: var(--p-hov-ink); }
   .ui-foot .ui-button.ui-on, .ui-foot .ui-tab.ui-on { background: var(--p-cur); color: var(--p-cur-ink); }
   nav { gap: 9px; padding: 0 9px; border: 0; }
-  .empty { margin: 100px 18px 0; }
+  .empty svg { display: none; }
   .empty strong { margin: 0 0 20px; color: var(--d-strong); font: inherit; }
   .empty small { margin: 0 0 20px; font: inherit; }
   .docked .empty .ui-button:enabled:not(.ui-main, :hover, :focus-visible) { background: var(--d-btn); }
   .empty .ui-button { margin: 0 auto 20px; opacity: 1; font: 400 16px/20px var(--k-font); }
   .note { gap: 9px; margin: 0; padding: 0 9px 20px; border-radius: 0; background: none; font: inherit; }
   .docked { --p-ink: var(--d-ink); --p-line: var(--d-line); --p-head: var(--d-head); --p-dim: var(--d-dim); --p-cur: var(--d-cur); --p-cur-ink: var(--d-cur-ink); --p-hov: var(--d-hov); --p-hov-ink: var(--d-hov-ink); color: var(--d-ink); }
-  .docked .ui-window { box-sizing: border-box; padding: 20px 9px; background: none; box-shadow: none; color: var(--d-ink); }
-  /* (Its bar is no box here: Refresh stands in the frame's own line, the line to search in is the last one.) */
-  .docked .ui-bar { display: contents; }
-  .docked .ui-bar .ui-title { display: none; }
-  .docked .ui-field { order: 3; flex: none; width: auto; margin: 0 2px; padding: 0 9px; background: var(--d-dos); color: var(--d-dos-ink); font: 400 16px/20px var(--k-font); }
-  .docked .ui-field:focus { box-shadow: inset 0 -2px var(--d-dos-mark, var(--d-line)); }
-  .docked .ui-field::placeholder { color: var(--d-dos-dim); }
-  .docked :is(header, nav, .note) .ui-button { flex: none; min-height: 20px; margin: 0; padding: 0 9px; background: var(--s-word), var(--d-ground); box-shadow: none; color: var(--d-ink); font: 400 16px/20px var(--k-font); }
-  .docked :is(header, nav, .note) .ui-button:enabled:is(:hover, :focus-visible) { background: var(--s-word), var(--d-hov); color: var(--d-hov-ink); }
-  .docked :is(header, nav, .note) .ui-button:enabled:active { translate: none; background: var(--s-word), var(--d-press); color: var(--d-press-ink); }
-  .docked header .ui-button { position: absolute; z-index: 1; top: 0; right: 18px; }
+  .docked .ui-window { box-sizing: border-box; padding: 20px 0; background: none; box-shadow: none; color: var(--d-ink); }
+  .docked :is(nav, .note) .ui-button { flex: none; min-height: 20px; margin: 0; padding: 0 9px; background: var(--s-word), var(--d-ground); box-shadow: none; color: var(--d-ink); font: 400 16px/20px var(--k-font); }
+  .docked :is(nav, .note) .ui-button:enabled:is(:hover, :focus-visible) { background: var(--s-word), var(--d-hov); color: var(--d-hov-ink); }
+  .docked :is(nav, .note) .ui-button:enabled:active { translate: none; background: var(--s-word), var(--d-press); color: var(--d-press-ink); }
   .docked .ui-list { padding: 0; }
-  .docked .ui-heading { margin: 0 -2px; }
+  .docked .ui-heading { padding: 0; }
+  .docked .row { margin: 0 2px; }
+  .docked .grid { padding: 0 11px 20px; }
   .docked .ui-heading::before { content: ""; flex: 0 0 11px; height: 20px; background: linear-gradient(var(--p-line), var(--p-line)) 0 9px / 100% 1px no-repeat; }
   .docked .row > button:first-child { gap: 9px; padding: 0 9px; font: 400 16px/20px var(--k-font); }
+  .docked .ui-row strong { flex-basis: calc(57% + 2px); }
+  .docked .ui-row small { flex-basis: calc(43% - 2px); }
   .docked .ui-note { margin: 0; font: 400 16px/20px var(--k-font); }
   .docked b { width: 18px; height: 20px; border-radius: 0; background: none; font-weight: 400; }
-  .docked .ui-foot { order: 1; margin: 0 -2px; padding: 20px 4px 0; background: linear-gradient(var(--p-line), var(--p-line)) 0 9px / 100% 1px no-repeat; }
+  .docked .ui-foot { order: 1; padding: 20px 11px 0; background: linear-gradient(var(--p-line), var(--p-line)) 0 9px / 100% 1px no-repeat; }
   .docked .ui-foot output { flex-basis: 100%; padding: 0 9px; }
   .docked .ui-foot button { min-height: 20px; font: 400 16px/20px var(--k-font); }
-  .docked nav { order: 2; padding: 0 2px 0 11px; }
+  .docked nav { order: 2; padding: 0 11px 0 20px; }
 }
