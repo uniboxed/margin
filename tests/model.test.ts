@@ -1,6 +1,6 @@
 // The stored state as pages read it (state/model.ts: defaultState, normalizeState, normalizeUrl, backgroundOf, the
 // navigation shortcuts' defaults) and what the sidebar draws from it (shared/view.ts: sidebar, guessWindow,
-// revealZone, cycleTab, cycleSpace, pickIconHref, iconFor). The library's rules that make such a state (a tab
+// revealZone, tabLine, cycleSpace, pickIconHref, iconFor). The library's rules that make such a state (a tab
 // assigned, moved, activated, archived, a space created or deleted, a sync after a restart, …) are margin-core's,
 // spec'd by tests/fixtures/library/cases (its Rust tests): the states here are plain data (tests/ui/plain-state.ts).
 import { checkIconUrl } from '../app/shared/ui/sanitize.ts';
