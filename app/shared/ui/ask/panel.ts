@@ -71,6 +71,9 @@ export function askPanel(at: AskAt): AskPanel {
   });
   composer.addEventListener('click', (e) => { if (!(e.target as Element).closest('button')) field.focus(); });
   box.append(style, head, body, warning, composer, mini, live);
+  // Every change card for the theme in front uses one reading of its list per drawing.
+  let changes: ReturnType<Controls['ask']> | undefined;
+  const readChanges = () => changes ??= ui.ask('theme.changes', { theme: rt.themeInfo.worn });
   const ui: Controls = {
     talk,
     async ask(name, arg) {
@@ -90,7 +93,7 @@ export function askPanel(at: AskAt): AskPanel {
       void ui.ask('ask.sent');
     },
     theme(card, box) {
-      themeCard(rt, ui, card, box, (mode, row) => {
+      themeCard(rt, ui, card, box, readChanges, (mode, row) => {
         selectedRow = row;
         at.change(mode);
       });
@@ -226,9 +229,17 @@ export function askPanel(at: AskAt): AskPanel {
     paragraph = null;
     lastWords = '';
     if (!talk.turns.size) return talk.busy ? [el('div', 'line note', pulse(), talk.status.text)] : [start()];
-    const blocks: HTMLElement[] = [];
+    changes = undefined;
+    const blocks: HTMLElement[] = [], turns = talk.shown;
+    if (turns.length < talk.turns.size) blocks.push(button('Show earlier messages', () => {
+      const at = body.scrollHeight - body.scrollTop;
+      talk.showEarlier();
+      draw();
+      body.scrollTop = body.scrollHeight - at;
+      body.focus({ preventScroll: true });
+    }, 'link'));
     let previous = '';
-    for (const t of talk.turns.values()) {
+    for (const t of turns) {
       const person = t.who === 'person';
       const block = el('div', 'turn' + (person ? ' person' : ''));
       if (person) block.append(el('h3', '', t.text));

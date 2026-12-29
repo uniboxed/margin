@@ -8,6 +8,7 @@ export const list = (v: unknown): Data[] => Array.isArray(v) ? v.filter(isPlain)
 export const rowsOf = (v: unknown) => list(v).filter((r) => isId(r.id) && words(r.name));
 export type Turn = { n: number, who: string, name: string, model: string, modelName: string, text: string, end: string, note: string, small: string, cards: Map<string, Data> };
 type Chat = Extract<AskPush, { type: 'ask' }>;
+const BATCH = 50;
 const index = (n: unknown): n is number => Number.isSafeInteger(n) && Number(n) >= 0;
 
 export function when(until: unknown) {
@@ -23,6 +24,9 @@ export class Talk {
   rev = -1;
   turns = new Map<number, Turn>();
   earlier: Data[] = [];
+  private limit = BATCH;
+  get shown() { return Array.from(this.turns.values()).slice(-this.limit); }
+  showEarlier() { this.limit += BATCH; }
   busy = false;
   doing = '';
   warning = '';
@@ -59,6 +63,7 @@ export class Talk {
     const all = msg.all;
     if (all) {
       if (msg.chat !== this.chat) {
+        this.limit = BATCH;
         this.edits.clear();
         if (this.chat) this.draft = this.queued = '';
       }

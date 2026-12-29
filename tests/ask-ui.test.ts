@@ -60,3 +60,17 @@ test('changing the saved model does not rename an earlier answer', () => {
   const rows = [{ id: 'one', model: 'b', models: [{ id: 'a', name: 'Small' }, { id: 'b', name: 'Big' }] }];
   assert.equal(answeredBy(talk.last!, rows), 'One · Small');
 });
+
+test('a long talk starts at its last fifty messages and can show what came before', () => {
+  const talk = new Talk();
+  const turns = Array.from({ length: 105 }, (_, n) => ({ n, who: 'person', text: String(n) }));
+  const pick = (chat: string) => talk.take({ type: 'ask', chat, rev: 1, all: { turns }, add: [] });
+  pick('one');
+  assert.equal(talk.shown[0].n, 55);
+  talk.showEarlier();
+  assert.equal(talk.shown[0].n, 5);
+  talk.showEarlier();
+  assert.equal(talk.shown.length, 105);
+  pick('two');
+  assert.equal(talk.shown.length, 50);
+});

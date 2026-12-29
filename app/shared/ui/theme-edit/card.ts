@@ -8,14 +8,14 @@ import { quieter, warmer } from '../theme-words.ts';
 import type { Rt } from '../runtime.ts';
 import type { Controls } from '../ask/cards.ts';
 
-export function themeCard(rt: Rt, ui: Controls, card: Data, box: HTMLElement, open: (mode: 'edit' | 'changes', row?: string) => void) {
+export function themeCard(rt: Rt, ui: Controls, card: Data, box: HTMLElement, changes: () => ReturnType<Controls['ask']>, open: (mode: 'edit' | 'changes', row?: string) => void) {
   const theme = card.theme, space = rt.vm?.space.id;
   if (!isId(theme) || !rt.host.platform.features?.themeChanges || theme !== rt.themeInfo.worn) return;
   const row = isId(card.row) ? card.row : undefined;
   box.append(el('div', 'actions', button('Edit', () => open('edit')), button('Changes', () => open('changes', row), 'link')));
   if (!row && !card.made) return;
   // The other spaces wearing a theme and a made theme's current fields are read only for this drawing.
-  void ui.ask('theme.changes', { theme }).then((a) => {
+  void changes().then((a) => {
     if (!box.isConnected || !a.ok || !isPlain(a.result)) return;
     const d = a.result, spaces = list(d.spaces);
     const others = spaces.filter((s) => s.id !== space);
