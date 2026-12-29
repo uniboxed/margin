@@ -23,7 +23,6 @@
   },
   "bottom": {
     "[m-list-more]": "the taskbar always has its hairline, with more rows above it or none",
-    "[aria-expanded]": "the + is in the title bar: top.css has its open state",
     "prefers-color-scheme": "its colors are written for light and dark at once, with light-dark()",
     "class=\"chip-tip\"": "the spaces are in the title bar: sidebar.html has them and their tips"
   },
