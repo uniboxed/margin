@@ -1049,3 +1049,24 @@ fn the_first_letter_warms_it_up_once() {
 
 #[path = "real_tests.rs"]
 mod real;
+
+#[test]
+fn finding_a_local_ai_keeps_its_models_in_memory_and_respects_a_port_set_by_hand() {
+    let mut s = Stage::new(&[]);
+    s.page(json!({ "page": "ask.open" }));
+    assert!(!s.other.iter().any(|o| o.get("findLocal").is_some()));
+    s.page(json!({ "page": "ai.list" }));
+    assert!(s.other.iter().any(|o| o["findLocal"] == json!([11434, 1234])));
+    s.page(json!({ "local": 1234, "models": ["bad name", "example:small"] }));
+    assert_eq!(s.m.stands["local"].at, At::Ready);
+    assert_eq!(s.m.model(provider("local").unwrap()), "example:small");
+    assert_eq!(s.m.choice.now.port, 0);
+    s.page(json!({ "page": "ai.use", "ai": "local" }));
+    s.send("What's the capital of Italy?");
+    let first = s.other.iter().find(|o| o.get("http").is_some()).unwrap();
+    assert_eq!(first["request"]["request"]["url"], "http://127.0.0.1:1234/v1/chat/completions");
+    s.page(json!({ "page": "ai.port", "port": 5678 }));
+    s.page(json!({ "local": 11434, "models": ["late"] }));
+    assert_eq!(s.m.local_port, 5678);
+    assert!(s.m.stands["local"].models.is_empty());
+}

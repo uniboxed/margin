@@ -13,6 +13,7 @@
 //! | `{ tool: "x", pass, name, args }` | an AI that works itself uses a step ([`super::tools`]) |
 //! | `{ timer: "quiet" }` | the time asked for is over |
 //! | `{ online }`, `{ mac: "ready" \| "off" \| "coming" \| "cannot" }`, `{ keys: ["openai"] }`, `{ server: [program, …] }` | what only the platform knows; at the start and when it changes |
+//! | `{ local: 11434, models: ["…"] }` | a server on this Mac, or zero if none answered |
 //! | `{ changed: "Closed Invoice" }` | the person did something themselves meanwhile |
 //! | `{ sleep: true }`, `{ quit: true }`, `{ off: true }`, `{ clear: true }` | the Mac sleeps; Margin ends; Ask is switched off; the history was cleared |
 //!
@@ -23,6 +24,7 @@
 //! | `{ start: 7, program, args, env, dir }` | a program started, in a process group of its own, with these surroundings and no others |
 //! | `{ write: 7, line }`, `{ write: 7, text }`, `{ end: 7 }` | a line, or a text as it is, to it; its whole group ended |
 //! | `{ http: 3, request }`, `{ drop: 3 }`, `{ apple: 3, ask }` | a request, dropped; the Mac's own model |
+//! | `{ findLocal: [11434, 1234] }` | look for models on the loopback address at these ports |
 //! | `{ do: "13.0", type, payload }` | a request as the page would send it, through the same door |
 //! | `{ open: "https://…" }` | a page, in Margin itself |
 //! | `{ timer: "quiet", in: 120000 }` | one timer of each name: a new one takes its place, `in: 0` ends it |
@@ -253,6 +255,7 @@ pub struct Machine {
     nearly: HashSet<String>,
     online: bool,
     keys: Vec<String>,
+    local_port: u16,
     server: Option<(String, Vec<String>)>,
     /// The groups of changes the library's undo still knows.
     groups: HashSet<String>,
@@ -289,6 +292,7 @@ impl Machine {
             nearly: HashSet::new(),
             online: true,
             keys: vec![],
+            local_port: 0,
             server: None,
             groups: HashSet::new(),
             sent: None,
@@ -337,6 +341,23 @@ impl Machine {
             for p in PROVIDERS.iter().filter(|p| p.takes_a_key()) {
                 let at = if self.keys.iter().any(|k| k == p.id) { At::Ready } else { At::NoKey };
                 self.is_at(p.id, at, w, &mut out);
+            }
+        } else if let Some(port) = json::int(event.get("local")) {
+            if self.choice.now.port == 0 && self.stands["local"].at == At::Looking {
+                let models: Vec<_> = json::array(event.get("models"))
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .filter(|id| crate::brief::ai::model_ok(id))
+                    .take(40)
+                    .map(|id| (id.to_owned(), id.to_owned()))
+                    .collect();
+                let ready = matches!(port, 11434 | 1234) && !models.is_empty();
+                self.local_port = if ready { port as u16 } else { 0 };
+                if let Some(s) = self.stands.get_mut("local") {
+                    s.models = if ready { models } else { vec![] };
+                }
+                self.is_at("local", if ready { At::Ready } else { At::NoServer }, w, &mut out);
             }
         } else if let Some(server) = json::array(event.get("server")) {
             let mut words = server.iter().filter_map(Value::as_str).map(str::to_owned);
@@ -478,6 +499,10 @@ impl Machine {
             "ai.port" => {
                 self.choice.now.port = json::int(o.get("port")).and_then(|p| u16::try_from(p).ok()).unwrap_or(0);
                 let _ = self.choice.save();
+                if self.open.as_ref().is_some_and(|o| o.ai.id == "local") {
+                    self.stop(w, out);
+                    self.end(out);
+                }
                 self.look_again("local", w, out);
             }
             "ai.setup" => {
@@ -700,8 +725,15 @@ impl Machine {
             // (Its state comes from the platform.)
             Speaks::Apple => return,
             Speaks::Http if p.id == "local" => {
-                let at = if self.choice.now.port == 0 { At::NoServer } else { At::Ready };
-                return self.is_at(p.id, at, w, out);
+                self.local_port = self.choice.now.port;
+                if let Some(s) = self.stands.get_mut(p.id) {
+                    s.models.clear();
+                }
+                if self.local_port == 0 {
+                    out.push(json!({ "findLocal": [11434, 1234] }));
+                    return self.is_at(p.id, At::Looking, w, out);
+                }
+                return self.is_at(p.id, At::Ready, w, out);
             }
             Speaks::Http => {
                 let at = if self.keys.iter().any(|k| k == p.id) { At::Ready } else { At::NoKey };
@@ -977,7 +1009,14 @@ impl Machine {
     // ---- programs ----------------------------------------------------------------------------------------------------
 
     fn model(&self, p: &Provider) -> String {
-        self.choice.now.models.get(p.id).cloned().unwrap_or_else(|| p.quick_model().to_owned())
+        self.choice.now.models.get(p.id).cloned().unwrap_or_else(|| {
+            if p.id == "local"
+                && let Some((id, _)) = self.stands[p.id].models.first()
+            {
+                return id.clone();
+            }
+            p.quick_model().to_owned()
+        })
     }
 
     /// The open one knows this talk up to its last word: only the new words have to be sent.
@@ -1020,7 +1059,7 @@ impl Machine {
             app: self.here.app.clone(),
             version: self.here.version.clone(),
             opening: opening.text().to_owned(),
-            port: self.choice.now.port,
+            port: self.local_port,
             server,
         };
         let dir = setup.dir.clone();
