@@ -95,7 +95,8 @@ for (const [engineName, engine] of ENGINES) {
 
 // Its bar in every theme whose picker is Margin's panel: the button of the colors' rule comes with the second one and nothing
 // else in the bar moves for it, or for how many there are, so a second press where + was is a press on +.
-const PANELLED = themesInScope(PACKAGE_THEMES.map((id) => [id] as const)).map(([id]) => id).filter((id) => !existsSync(join(themeDir(id), 'parts/picker.html')));
+// Scope first. Otherwise a named look with its own picker can be added back in Arcadia's place.
+const PANELLED = themesInScope(PACKAGE_THEMES, (id) => id).filter((id) => !existsSync(join(themeDir(id), 'parts/picker.html')));
 for (const [engineName, engine] of ENGINES) {
   test(`Edit Theme Color's bar in every theme it's Margin's in, ${engineName}: − and + stay where they are, none over another`, { skip: absent(engine) || !PANELLED.length }, async () => {
     const browser = await engine.launch({ headless: true });
