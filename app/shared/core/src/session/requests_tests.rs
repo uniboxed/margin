@@ -1045,6 +1045,56 @@ fn closing_a_loading_app_cancels_its_open_and_never_closes_the_previous_page() {
     }
 }
 
+// ⌘W while a page is still loading: that one, whose row is highlighted, with nothing shown yet (a window's first page: the key
+// did nothing) and with the page before it still there (which was closed instead).
+#[test]
+fn closing_a_loading_page_closes_that_one_and_never_the_one_before_it() {
+    for (before, next, comes) in [None, Some("w1")]
+        .into_iter()
+        .flat_map(|b| [Some("a1"), None].map(|n| (b, n)))
+        .filter(|(b, n)| b.is_none() || n.is_some()) // (one shown before is what's next, or another row is)
+        .flat_map(|(b, n)| [true, false].map(|c| (b, n, c)))
+    {
+        let (s, world, lib) = tab_switch_world();
+        let target = json!({ "kind": "web", "browser": "safari", "profile": "s-default" });
+        item(&lib, "w2", json!({ "target": target, "url": "https://b/", "title": "B page" }));
+        if let Some(b) = before {
+            pump(&s, &world, pick(&s, b, 1), &mut usual);
+        }
+        assert_eq!(s.core().shown_in(1).as_deref(), before);
+        let (_, held) = pump_holding(&s, &world, pick(&s, "w2", 1), 0, &mut |c| match c {
+            Command::Ask { kind, .. } if kind == "hostShow" => None,
+            c => Some(usual(c)),
+        });
+        assert_eq!((held.len(), s.core().requested_in(1).as_deref()), (1, Some("w2")));
+        let key = s.input(&json!({ "type": "ui", "kind": "closeTab", "payload": { "windowId": 1 } }));
+        assert_eq!(key.reply.unwrap()["payload"]["tabId"], "w2", "after {before:?}");
+        lib.delete("tabs", "w2");
+        let close = s.input(&json!({ "type": "library", "request": {
+                "type": "closeTab", "item": "w2", "target": target, "next": next, "windowId": 1
+            } }));
+        let mut seen = pump(&s, &world, close, &mut usual);
+        // (What's next is there at once, whatever its copy does.)
+        assert_eq!(s.core().shown_in(1).as_deref(), next, "{before:?} {comes}");
+        // (Its show was cancelled for what's next, and its answer does nothing then.)
+        if next.is_none() {
+            let answer = if comes { usual(&held[0].1) } else { json!({ "failed": "gone" }) };
+            seen.extend(pump(&s, &world, s.answer(held[0].0, answer), &mut usual));
+        }
+        let c = s.core();
+        assert_eq!((c.shown_in(1).as_deref(), c.requested_in(1)), (next, None), "{before:?} {comes}: what's next");
+        assert!(c.open_item("w2").is_none() && c.card_item(1).is_none() && c.closing_apps.borrow().is_empty());
+        // (A tab its copy made for it meanwhile goes too, with nothing next its window put away first.)
+        let kinds = kinds(&seen);
+        assert!(kinds.contains(&"ask hostClose".to_string()), "{before:?} {next:?} {comes}: {kinds:?}");
+        assert_eq!(
+            world.shown.borrow().as_deref(),
+            next.map(|_| "app:com.a"),
+            "{before:?} {next:?} {comes}: {kinds:?}"
+        );
+    }
+}
+
 #[test]
 fn a_close_releases_the_app_only_after_the_last_open_row() {
     let (s, world, lib) = session();

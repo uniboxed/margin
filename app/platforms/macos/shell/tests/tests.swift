@@ -673,12 +673,13 @@ final class FakeRegistrar: HotKeyRegistrar {
 
     // A hosted app's own keys that would undo its hosting (⌘W, ⇧⌘W, ⌥⌘W, ⌘M, ⌘H, ⌥⌘H, ⌃⌘F): Margin's only while an app
     // it hosts is in front, never while Margin itself is (its own menu has them) or another app is.
-    func appKeys(quitting: Bool = false, front: pid_t? = 20, hosted: Set<pid_t> = [20, 21], open: Bool = true, here: Bool = true) -> Bool {
-        ShortcutSet.guardsAppKeys(quitting: quitting, frontPid: front, ownPid: 1, hostedPids: hosted, marginWindowOpen: open, marginOnCurrentSpace: here)
+    func appKeys(quitting: Bool = false, front: pid_t? = 20, hosted: Set<pid_t> = [20, 21], persons: pid_t? = nil, open: Bool = true, here: Bool = true) -> Bool {
+        ShortcutSet.guardsAppKeys(quitting: quitting, frontPid: front, ownPid: 1, hostedPids: hosted, personsPid: persons, marginWindowOpen: open, marginOnCurrentSpace: here)
     }
     check("app keys: held with an app Margin hosts in front, Margin's window on the current Space", appKeys() && appKeys(front: 21))
     check("app keys: never with Margin itself in front (its menu's Close Tab, Close Window, Minimize, Hide), another app in front, no Margin window, another Space, or quitting",
           !appKeys(front: 1) && !appKeys(front: 30) && !appKeys(front: nil) && !appKeys(open: false) && !appKeys(here: false) && !appKeys(quitting: true))
+    check("app keys: Safari's own in the one brought up for the person, and Margin's still in another app it hosts", !appKeys(persons: 20) && appKeys(front: 21, persons: 20))
     check("app keys: the seven combinations, each a key with ⌘", AppShortcuts.appKeyCombos.map(\.combo) == ["Meta+KeyW", "Shift+Meta+KeyW", "Alt+Meta+KeyW", "Meta+KeyM", "Meta+KeyH", "Alt+Meta+KeyH", "Ctrl+Meta+KeyF"].compactMap(Combo.parse)
           && AppShortcuts.appKeyCombos.allSatisfy { $0.combo.modifiers & Combo.parse("Meta+KeyA")!.modifiers != 0 })
     var appKeyHits: [AppKey] = []
@@ -725,6 +726,17 @@ final class FakeRegistrar: HotKeyRegistrar {
         check("letters: the quit prompt's ⌘Q too", QuitPrompt.choice(keyCode: UInt16(kVK_ANSI_A), command: true, q: UInt16(french["KeyQ"] ?? 99)) == .quit
               && QuitPrompt.choice(keyCode: 12, command: true, q: UInt16(french["KeyQ"] ?? 99)) == nil)
     } else { check("letters: macOS's own layouts are there to read", false) }
+    // A key that types a letter of the keyboard's own language is left to it over a page: ⌥S is Polish's ś, on a US one it's ß.
+    func leavesSidebarKey(_ id: String) -> Bool? {
+        let all = TISCreateInputSourceList([kTISPropertyInputSourceID as String: "com.apple.keylayout.\(id)"] as CFDictionary, true)?.takeRetainedValue() as? [TISInputSource] ?? []
+        return all.first.flatMap(KeyboardLetters.Own.init).map { own in own.types(Combo.parse("Alt+KeyS")!) }
+    }
+    let typing = ["PolishPro", "Turkish-QWERTY", "Latvian"].map(leavesSidebarKey), notTyping = ["US", "German", "French", "Russian", "Dvorak"].map(leavesSidebarKey)
+    check("letters: ⌥S is a letter on Polish, Turkish and Latvian keyboards, none of theirs on US, German, French, Russian and Dvorak ones", typing == [true, true, true] && notTyping == [false, false, false, false, false], "\(typing) \(notTyping)")
+    if let polish = (TISCreateInputSourceList([kTISPropertyInputSourceID as String: "com.apple.keylayout.PolishPro"] as CFDictionary, true)?.takeRetainedValue() as? [TISInputSource])?.first.flatMap(KeyboardLetters.Own.init) {
+        let kept = ShortcutSet.bindings.filter { !polish.types($0.key) }
+        check("letters: on a Polish one ⌥S is the only key of Margin's left to it", Set(ShortcutSet.bindings.keys).subtracting(kept.keys) == [Combo.parse("Alt+KeyS")!], "\(ShortcutSet.bindings.count - kept.count)")
+    }
 
     // A held key repeats at the Mac's repeat (a test clock), until let go.
     var waits: [(TimeInterval, () -> Void)] = []
@@ -1079,13 +1091,24 @@ final class FakeRegistrar: HotKeyRegistrar {
     check("reopen note: one older than \(Int(ReopenNote.fresh)) s is stale (no window), and removed",
           ReopenNote.take(url: url, now: Date().addingTimeInterval(ReopenNote.fresh + 5)) == nil && !FileManager.default.fileExists(atPath: url.path))
     // Asked for while it still quits: its Dock icon, then links from other apps, each kept for the one that starts after it.
-    ReopenNote.leave(url: url)
-    ReopenNote.leave(links: ["https://a.test/one"], url: url)
-    ReopenNote.leave(links: ["https://b.test/two?x=1"], url: url)
-    ReopenNote.leave(url: url)
+    var ending = Ending(note: url)
+    check("ending: asked to quit: once, whatever asks again; nothing left, and not started again", ending.asked(update: false, window: true) && ending.on
+          && !ending.asked(update: false, window: true) && !ending.startsAgain(told: false) && ReopenNote.take(url: url) == nil)
+    ending.wants()
+    ending.wants(["https://a.test/one"])
+    ending.wants(["https://b.test/two?x=1"])
+    ending.wants()
     let mode = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.posixPermissions] as? Int
     check("reopen note: the links that came while it quit, in their order, its owner's alone to read", mode == 0o600 && ReopenNote.take(url: url) == ["https://a.test/one", "https://b.test/two?x=1"], "\(mode ?? 0)")
     check("reopen note: ...opened once", ReopenNote.take(url: url) == nil)
+    check("ending: asked for meanwhile: started again, its links there however long it took", ending.startsAgain(told: false) && ReopenNote.take(url: url) == ["https://a.test/one", "https://b.test/two?x=1"])
+    check("ending: ...not by itself when an installer or a newer Margin starts the next one", !ending.startsAgain(told: true) && ReopenNote.take(url: url) == nil)
+    ending.wants()
+    check("ending: another build in its place meanwhile: still started again", !ending.asked(update: true, window: true) && ending.startsAgain(told: false))
+    check("ending: ...a quit asked for after that: it stays gone, its note too", !ending.asked(update: false, window: true) && !ending.startsAgain(told: false) && ReopenNote.take(url: url) == nil)
+    var updated = Ending(note: url), closed = Ending(note: url)
+    check("ending: for another build, Margin's window open: left for that one, which starts by itself", updated.asked(update: true, window: true) && ReopenNote.take(url: url) == [] && !updated.startsAgain(told: false))
+    check("ending: ...with no window open: nothing", closed.asked(update: true, window: false) && ReopenNote.take(url: url) == nil)
     ReopenNote.leave(links: ["https://a.test/one"], url: url)
     check("reopen note: ...and never much later", ReopenNote.take(url: url, now: Date().addingTimeInterval(ReopenNote.fresh + 5)) == nil)
     check("reopen note: Application Support/Margin/reopen", ReopenNote.defaultURL.path.hasSuffix("Application Support/Margin/reopen"))

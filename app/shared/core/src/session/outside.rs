@@ -174,6 +174,12 @@ impl Core {
             .or_else(|| self.failed.borrow().get(&w).map(|(i, _)| i.clone()))
     }
 
+    /// The item in front in `w`, its row the one highlighted: the one asked for and not shown yet, else the one whose card
+    /// the window draws (what's shown there before it stays parked under it), else the one shown there.
+    pub(crate) fn front_in(&self, w: i64) -> Option<String> {
+        self.requested_in(w).or_else(|| self.card_item(w)).or_else(|| self.elsewhere_in(w)).or_else(|| self.shown_in(w))
+    }
+
     /// The Margin windows whose card is `item`'s.
     pub(crate) fn card_windows(&self, item: &str) -> Vec<i64> {
         let mut windows: Vec<i64> =

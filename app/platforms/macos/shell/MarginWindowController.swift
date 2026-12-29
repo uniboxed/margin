@@ -5005,17 +5005,10 @@ final class MarginWindows {
         menuTarget.enabled = { [weak self] action in
             guard action != .newWindow, action != .about, action != .settings else { return true }
             guard let self else { return false }
-            guard let front = self.menuWindow else { return MarginMenuAction.opensWindow.contains(action) && (action != .reopenTab || self.menuFacts(nil).closed()) }
-            switch action {
-            case .intelligence: return self.canAsk?(front) == true
-            case .ask: return self.askOn?() == true
-            case .back, .forward, .reload, .copyAddress: return self.menuFacts(front).web
-            case .pinTab, .addSplit: return self.menuFacts(front).item
-            case .closeTab: return front.hasTabSelection || self.menuFacts(front).closes
-            case .paneLeft, .paneRight, .paneUp, .paneDown, .movePaneLeft, .movePaneRight, .movePaneUp, .movePaneDown: return self.menuFacts(front).split
-            case .reopenTab: return self.menuFacts(front).closed()
-            default: return true
-            }
+            guard let front = self.menuWindow else { return MarginMenuAction.opensWindow.contains(action) && self.menuFacts(nil).can(action) }
+            if action == .intelligence { return self.canAsk?(front) == true }
+            if action == .ask { return self.askOn?() == true }
+            return action == .closeTab && front.hasTabSelection || self.menuFacts(front).can(action)
         }
         menuTarget.facts = { [weak self] in self.map { $0.menuFacts($0.menuWindow) } ?? MarginMenuFacts() }
         menuTarget.edits = { [weak self] in self?.editGoes($0) ?? .own }

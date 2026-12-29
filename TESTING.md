@@ -1268,7 +1268,12 @@ Settings › Browser is the one page for it; the set-up window of 2026-10-28 is 
 - [ ] Over an app: no key beside Settings…, Pin Tab, Edit Address or Reopen Closed Tab, all of them again with Margin in front.
 - [ ] Edit › Copy, Paste, Undo and Select All with text selected in the page shown, then in the command bar's field: they act there.
 - [ ] The last window closed with ⇧⌘W: New Tab, New Quick Tab, a space, Set Up Margin and Keyboard Shortcuts each open one and do it there.
-- [ ] A split shown: View › Go to Pane and Move Pane. Close Tab is gray with nothing shown.
+- [ ] A split shown: View › Go to Pane and Move Pane, gray without one. Close Tab is gray with nothing shown.
+- [ ] ⌘W while a window's first page still loads, and over a card (an app minimized, one that couldn't open): the highlighted row goes, never the
+  page shown before it.
+- [ ] The keyboard set to Polish Pro while Margin runs: ⌥S in a page and in the command bar types ś, and View › Toggle Sidebar shows no key there; with Margin
+  in front and no field open it hides the sidebar. Back to US: ⌥S brings the sidebar over a page.
+- [ ] Settings › Shortcuts › Show or hide the sidebar, then Delete: Off, and ⌥S is the page's. ⌘[, ⌘] and ⌘R can't be recorded for anything.
 - [ ] Quit, and at once the Dock icon, or a link clicked in Mail: Margin starts again once it's gone, the link opened.
 - [ ] A French keyboard chosen in System Settings while Margin runs: ⌘Z over a page undoes, ⌘W (the W's key) closes the tab.
 

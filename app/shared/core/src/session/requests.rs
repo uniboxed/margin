@@ -208,11 +208,10 @@ impl Core {
             self.screen_at_pick(w, &item, r.item().is_none());
             picked.push((w, item));
         }
-        // Cancel a loading app now. The queued close runs behind its open, possibly still waiting
+        // Cancel a loading item now. The queued close runs behind its open, possibly still waiting
         // for a window. Preserve the destination even if that open never became the shown item.
         if matches!(r.kind.as_str(), "closeTab" | "unloadTab")
             && let Some(item) = r.item()
-            && matches!(r.target(), Some(Target::App { .. }))
         {
             let pending: Vec<_> =
                 self.read(|s| s.requested.iter().filter_map(|(&w, i)| (i == item).then_some(w)).collect());
@@ -388,8 +387,10 @@ impl Core {
                     self.read(|s| s.shown.iter().filter(|(_, i)| *i == item).map(|(w, _)| *w).collect());
                 // (A window whose card is its (its app open outside Margin, or only minimized: outside.rs): nothing
                 // shown there, but the item's in front, so what comes next is shown there; nothing next: the card goes.)
+                // (Still the one asked for there: a page's show leaves the queue while its copy is asked.)
+                let left = |w: i64| self.requested_in(w).is_none_or(|i| i == item);
                 for w in self.closing_apps.borrow_mut().remove(item).unwrap_or_default() {
-                    if !windows.contains(&w) && self.ports.window(Some(w)).is_some() && self.requested_in(w).is_none() {
+                    if !windows.contains(&w) && self.ports.window(Some(w)).is_some() && left(w) {
                         windows.push(w);
                     }
                 }
@@ -414,7 +415,7 @@ impl Core {
                 }
                 around.sort_unstable();
                 if let (Some(next), Some(&window)) = (next, windows.first())
-                    && self.requested_in(window).is_none()
+                    && left(window)
                 {
                     self.set_requested(window, Some(next)); // (in front at once)
                 }
@@ -1087,6 +1088,18 @@ impl Core {
         let shown = self.ask_show_out(w, item, p, payload, label, pace).await;
         if left {
             self.exec.rejoin().await;
+        }
+        // (Its row closed meanwhile, which found no tab of its to close: the one its copy may have made for it goes now, its
+        // window put away first with nothing else to show there, as the last page's close does.)
+        if self.library.item("tabs", item).is_none() {
+            if self.hosting() == Some(w)
+                && self.shown_in(w).is_none()
+                && self.requested_in(w).is_none_or(|i| i == item)
+                && self.ports.engine_shown().is_some()
+            {
+                self.engine(EngineOp::ParkShown, json!({ "why": "its page closed as it loaded" })).await;
+            }
+            self.tell(p, "hostClose", object(json!({ "itemId": item }))).await;
         }
         let Some(result) = shown else { return Asked::Not };
         // (Its page's colour, for its next quiet loader: quiet_loader.rs.)
