@@ -490,7 +490,8 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
         w.send('pageState', { state: 'empty' });
       });
       const drawn = () => page.evaluate(() => (window as any).marginApp.stats().themeDrawn);
-      const asked = () => page.evaluate(() => (window as any).requests.filter((m: any) => m.type === 'setSpaceTheme').map((m: any) => m.payload));
+      const payloads = () => page.evaluate(() => (window as any).requests.filter((m: any) => m.type === 'setSpaceTheme').map((m: any) => m.payload)) as Promise<any[]>;
+      const asked = async () => (await payloads()).map(({ undo: _, ...payload }) => payload);
       await store(page).locator('.body').evaluate((b) => { b.scrollTop = 160; });
       await card(page, 'material').locator('.cap').click();
       await store(page).getByRole('button', { name: 'Split', exact: true }).click();
@@ -514,6 +515,8 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
       const down = await body.evaluate((b) => b.scrollTop);
       await bar.getByRole('button', { name: 'Put Back' }).click();
       assert.deepEqual((await asked()).at(-1), { spaceId: state.spaces![0].id, theme: home.id }, 'the theme it had of its own');
+      const steps = (await payloads()).map((p) => p.undo?.group);
+      assert.ok(steps[0] && steps.every((g) => g === steps[0]), `tried and put back, one step for ⌘Z over the change of theme too: ${steps}`);
       Object.assign(state.spaces![0], { theme: home.id });
       await show(home);
       await eventually(async () => assert.equal(await drawn(), home.id));
