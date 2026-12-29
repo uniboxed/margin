@@ -1,7 +1,7 @@
-/* A page on its way: under the search (parts/address.css), and along the page's top, for when the sidebar's away. */
+/* A page on its way: under the search (parts/address.css), and along the page's top while the search isn't there: the sidebar away, or the page's toolbar on. */
 .raycast .loader { position: absolute; left: 14px; right: 14px; top: 0; height: 2px; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; }
 .raycast .loader-bar { position: absolute; inset: 0 60% 0 0; background: linear-gradient(90deg, transparent, var(--accent), transparent); }
-.arcadia.raycast.loading[data-sidebar="hidden"] .loader { opacity: 1; visibility: visible; }
+.arcadia.raycast.loading:is([data-sidebar="hidden"], [m-page-toolbar]) .loader { opacity: 1; visibility: visible; }
 @keyframes raycast-load { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 /* The page pulled or swept with two fingers: a round button in from the edge, white once letting go would do it. */
 .raycast .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 20px; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); color: var(--k-surface-fg); pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; }
