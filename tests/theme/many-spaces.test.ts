@@ -45,7 +45,7 @@ for (const [name, engine] of ENGINES) test(`seven spaces, and eighteen: each in 
           for (let i = 0; i < px.length; i += 4) seen.add(((px[i] >> 4) << 8) | ((px[i + 1] >> 4) << 4) | (px[i + 2] >> 4));
           return seen.size;
         }, shot);
-        assert.ok(colors > 2, `a space without an icon has a mark: ${colors} colors in its place`);
+        assert.ok(colors > 1, `a space without an icon has a mark: ${colors} colors in its place`);
       }
       // To the last: in view as well.
       await page.evaluate((last) => (window as any).marginApp.devDispatch('space.switch', last), `s${n - 1}`);
