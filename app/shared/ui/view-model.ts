@@ -83,6 +83,8 @@ export type UiState = {
   /** The background mini player's sources (Margin.app's `media` push: overlay.ts), or one. */
   media?: MediaSource[] | MediaSource | null,
   hiddenMedia?: { id: string, title: string }[],
+  /** The player's sources as they're drawn, while the pointer or the keys are on them: they keep that order. */
+  mediaOrder?: string[] | null,
   /** Supplied only by the host, never inferred from a web page or theme release. */
   updateAvailable?: boolean,
   // The preview card and Quick Tab (docs/PEEK-SPLIT.md §2, §3; Margin.app's `peek` push, ui/behaviors/card.ts; the
@@ -1196,6 +1198,11 @@ function fresh(input: ViewModelInput): ViewModel {
   // (Every pane of the split on screen is in sight, not just the one with the focus.)
   const inSight = [current?.id, ...(splits.find((s) => s.active)?.panes.map((p) => p.tabId) ?? [])].filter((id) => id != null);
   const eligible = backgroundMedia(mediaSources, { activeTabIds: inSight, activeBundleId, now });
+  // (Under the pointer they keep their places: one paused there is played again at the same spot.)
+  if (ui.mediaOrder?.length) {
+    const place = (m: MediaSource) => { const at = ui.mediaOrder!.indexOf(m.id); return at < 0 ? ui.mediaOrder!.length : at; };
+    eligible.sort((a, b) => place(a) - place(b));
+  }
   const mediaDeck: MediaView[] = [];
   const limit = arcadiaBuilt(ui.theme?.id) ? 4 : 1;
   for (const pickedMedia of eligible) {

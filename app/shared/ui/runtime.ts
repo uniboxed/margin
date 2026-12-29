@@ -399,9 +399,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const own = state?.spaces?.find((s: { id: string }) => s.id === id)?.theme;
     return typeof own === 'string' && themeChoices(features).some((c) => c.id === own) && themeComing(own);
   }
+  const mediaOrder = () => (drawn?.mediaDeck.length && view.rootElement()?.querySelector(`.mini-player:is(${hoverSelector(host.windowHover)},:focus-within)`)
+    ? drawn.mediaDeck.map((m) => m.id) : null);
   // The UI state with what the host knows (its window, tab and mode).
   const fullUi = () => ({
     ...ui,
+    mediaOrder: mediaOrder(),
     // Which side the sidebar is on: the person's choice where this theme draws it there (ui/sidebar-side.ts).
     sidebarSide: sidebarSide(theme.manifest?.layout, chosenSide(host.getState()?.settings, theme.manifest?.id ?? theme.id)),
     windowId: windowId(),
