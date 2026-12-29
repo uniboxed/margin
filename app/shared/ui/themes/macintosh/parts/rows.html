@@ -16,7 +16,7 @@
                 <m-else>
                   <a class="pin" data-motion-class="open" data-pin-id="{{g.id}}" m-class:nested="{{g.nested}}" m-class:active="{{g.active}}" m-class:behind="{{g.behind}}" m-class:away="{{g.away}}" m-class:open="{{g.open}}" m-class:drifted="{{g.drifted}}" m-class:muted="{{g.muted}}" m-class:asleep="{{g.asleep}}" m-class:busy="{{g.loading}}" m-style:--depth="{{g.depth}}" aria-label="{{g.title}}" m-action="pin.open" m-arg="{{g.id}}" m-drag="pin">
                       <m-if test="g.icon">
-                        <img class="avatar" alt="" m-class:app="{{g.isApp}}" m-icon="{{g.icon}}">
+                        <span class="avatar mac-sign" m-class:app="{{g.isApp}}"><img alt="" m-class:app="{{g.isApp}}" m-icon="{{g.icon}}"></span>
                         <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{g.color}}">{{g.letter}}</span><m-if test="g.loading"><svg class="mac-watch" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M5 0h6v2h-6zM5 14h6v2h-6zM4 2h8v1h-8zM4 13h8v1h-8zM3 3h1v1h-1zM12 3h1v1h-1zM3 12h1v1h-1zM12 12h1v1h-1zM2 4h1v8h-1zM13 4h1v8h-1zM7 5h1v4h-1zM8 8h3v1h-3zM14 7h1v2h-1z"></path></svg></m-if></m-else>
                       </m-if>
                     <!-- Away from its address: a slash after the icon, and the icon is the way back (⌘: the page out as a tab). -->
@@ -58,7 +58,7 @@
                 <span class="avatar private-mark" aria-hidden="true"><!-- icon: private --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5.1q1-.2 2-.2 6.3 0 10.3 7.1-1.1 2-2.6 3.5M6.3 6.6Q3.6 8.6 1.7 12q4 7.1 10.3 7.1 2.9 0 5.3-1.5M9.7 9.3a3.5 3.5 0 0 0 4.9 5M3.5 3l17.2 18"></path></svg></span>
                 <m-else>
                   <m-if test="w.icon">
-                    <img class="avatar" alt="" m-class:app="{{w.isApp}}" m-icon="{{w.icon}}">
+                    <span class="avatar mac-sign" m-class:app="{{w.isApp}}"><img alt="" m-class:app="{{w.isApp}}" m-icon="{{w.icon}}"></span>
                     <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{w.color}}">{{w.letter}}</span></m-else>
                   </m-if>
                 </m-else>
@@ -76,7 +76,7 @@
                 <m-for each="t.panes" as="pane">
                   <a class="split-pane-btn" role="button" m-class:active="{{pane.active}}" m-class:muted="{{pane.muted}}" m-class:asleep="{{pane.asleep}}" aria-label="{{pane.title}}" data-help="{{pane.title}}" data-help-kind="row" m-action="split.focus" m-arg="{{pane.tabId}}">
                     <m-if test="pane.icon">
-                      <img class="avatar" alt="" m-class:app="{{pane.isApp}}" m-icon="{{pane.icon}}">
+                      <span class="avatar mac-sign" m-class:app="{{pane.isApp}}"><img alt="" m-class:app="{{pane.isApp}}" m-icon="{{pane.icon}}"></span>
                       <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{pane.color}}">{{pane.letter}}</span></m-else>
                     </m-if>
                     <m-if test="pane.sound"><button class="row-sound" data-help="{{pane.sound}}" aria-label="{{pane.sound}}" m-class:muted="{{pane.muted}}" m-action="tab.mute" m-arg="{{pane.tabId}}"><!-- icon: sound+mute --><svg class="audible-icon" viewBox="0 0 16 16" aria-hidden="true"></svg></button></m-if>
@@ -93,7 +93,7 @@
             <m-else>
             <a class="tab" data-tab-id="{{t.id}}" m-class:active="{{t.active}}" m-class:behind="{{t.behind}}" m-class:away="{{t.away}}" m-class:muted="{{t.muted}}" m-class:asleep="{{t.asleep}}" m-class:busy="{{t.loading}}" m-class:not-open="{{t.notOpen}}" aria-label="{{t.title}}" m-action="tab.activate" m-arg="{{t.id}}" m-drag="tab" m-class:child-tab="{{t.nested}}" m-style:--tab-depth="{{t.depth}}">
                 <m-if test="t.icon">
-                  <img class="avatar" alt="" m-class:app="{{t.isApp}}" m-icon="{{t.icon}}">
+                  <span class="avatar mac-sign" m-class:app="{{t.isApp}}"><img alt="" m-class:app="{{t.isApp}}" m-icon="{{t.icon}}"></span>
                   <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{t.color}}">{{t.letter}}</span><m-if test="t.loading"><svg class="mac-watch" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M5 0h6v2h-6zM5 14h6v2h-6zM4 2h8v1h-8zM4 13h8v1h-8zM3 3h1v1h-1zM12 3h1v1h-1zM3 12h1v1h-1zM12 12h1v1h-1zM2 4h1v8h-1zM13 4h1v8h-1zM7 5h1v4h-1zM8 8h3v1h-3zM14 7h1v2h-1z"></path></svg></m-if></m-else>
                 </m-if>
                 <m-if test="t.sound"><button class="row-sound" data-help="{{t.sound}}" aria-label="{{t.sound}}" m-class:muted="{{t.muted}}" m-action="tab.mute" m-arg="{{t.id}}"><!-- icon: sound+mute --><svg class="audible-icon" viewBox="0 0 16 16" aria-hidden="true"></svg></button></m-if><span class="title" m-rename="tab">{{t.title}}</span>

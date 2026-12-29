@@ -1,7 +1,7 @@
 .macintosh .bar { position: relative; z-index: 5; container-type: inline-size; flex: none; display: flex; height: auto; box-shadow: 0 -1px var(--blk); background: var(--wht); color: var(--blk); }
 .arcadia.macintosh .margin-sidebar .bar > .bar-button, .macintosh .mac-step { position: relative; flex: none; display: grid; place-items: center; width: 31px; height: 23px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--blk); transform: none; }
 .arcadia.macintosh .margin-sidebar .bar > .bar-button.archive, .macintosh .mac-step.before { border-right: 1px solid var(--blk); }
-.arcadia.macintosh .margin-sidebar .bar > .bar-button.add, .macintosh .mac-step.after, .macintosh .mac-grow { border-left: 1px solid var(--blk); }
+.arcadia.macintosh .margin-sidebar .bar > .bar-button:is(.ask, .add), .macintosh .mac-step.after, .macintosh .mac-grow { border-left: 1px solid var(--blk); }
 .arcadia.macintosh .margin-sidebar .bar > .bar-button:hover { background: var(--dotted); }
 .arcadia.macintosh .margin-sidebar .bar > .bar-button:is(:active, [aria-expanded="true"]) { background: var(--blk); color: var(--wht); }
 .arcadia.macintosh .margin-sidebar .bar > .bar-button:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px currentColor; }
@@ -17,7 +17,16 @@
 .macintosh .step:hover { background: var(--dotted), var(--wht); }
 .macintosh .step:active { background: var(--blk); color: var(--wht); }
 .macintosh .step:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px currentColor; }
-/* In a narrow window the arrows stand over the cabinet and +, so all four keys and seven spaces fit in 200 px. */
+@container (max-width: 300px) {
+  .arcadia.macintosh .margin-sidebar .bar.asking > .bar-button { width: 23px; }
+}
+/* When five keys share the row with seven spaces, give the space in the corner to the keys. */
+@container (max-width: 274px) {
+  .macintosh .bar.asking .mac-grow { display: none; }
+  .arcadia.macintosh .margin-sidebar .bar.asking:has(.chip:nth-child(6)) > .bar-button { width: 21px; }
+}
+/* In a narrow window four keys stack in the corners. Five stand together below the spaces. */
+.macintosh .bar.asking:has(.chip:nth-child(2)) { flex-wrap: wrap; }
 @container (max-width: 270px) { .arcadia.macintosh .margin-sidebar .bar:has(.chip:nth-child(6)) > .bar-button { width: 23px; } }
 @container (max-width: 250px) {
   .macintosh .bar:has(.chip:nth-child(2)) .mac-step { position: absolute; top: 0; height: 20px; border-bottom: 1px solid var(--blk); }
@@ -26,6 +35,10 @@
   .arcadia.macintosh .margin-sidebar .bar:has(.chip:nth-child(2)) > .bar-button { width: 23px; height: 20px; margin-top: 20px; }
   .macintosh .bar:has(.chip:nth-child(2)) .mac-grow { display: none; }
   .macintosh .bar:has(.chip:nth-child(2)) :is(.spaces, .chip) { height: 40px; }
+  .macintosh .bar.asking:has(.chip:nth-child(2)) .spaces { order: -1; flex: none; width: 100%; box-shadow: 0 1px var(--blk); }
+  .macintosh .bar.asking:has(.chip:nth-child(2)) :is(.spaces, .chip) { height: 20px; }
+  .arcadia.macintosh .margin-sidebar .bar.asking:has(.chip:nth-child(2)) > :is(.mac-step, .bar-button) { position: relative; flex: 1; margin: 0; border: 0; }
+  .arcadia.macintosh .margin-sidebar .bar.asking:has(.chip:nth-child(2)) > :is(.mac-step, .bar-button):not(.archive) { border-left: 1px solid var(--blk); }
 }
 /* A box for each space on the pattern, the one in front turned over. */
 .macintosh .spaces { flex: 1; display: flex; justify-content: safe center; min-width: 0; height: 23px; padding: 0 1px; background: var(--p-light); }
