@@ -103,6 +103,9 @@ fn what_an_ai_must_never_do_has_no_step() {
         assert_eq!(steps, ["draw_theme"]);
         assert!(step(field).is_none());
     }
+    for action in page_actions().into_iter().filter(|a| a.starts_with("private.")) {
+        assert!(matches!(place(&action), Some(Place::Never)), "{action}");
+    }
     for name in ["ask.send", "ask.press", "ai.use", "ai.setup"] {
         assert!(!matches!(place(name), Some(Place::By(_))), "{name}");
     }

@@ -1333,6 +1333,15 @@ pub const PLACES: &[(Place, &[&str])] = &[
         Place::Never,
         &[
             "tab.ask",
+            // Opening, showing and closing a private window all stay with the person.
+            "private.new",
+            "private.show",
+            "private.close",
+            "private.tab",
+            "private.pin",
+            "private.favorite",
+            "private.archived",
+            "private.preview",
             "notice.run",
             "prompt.run",
             "prompt.close",

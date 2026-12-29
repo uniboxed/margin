@@ -147,9 +147,6 @@ impl Draft {
             if url.as_str().len() <= ADDRESS_MAX {
                 return url.into();
             }
-            if what.is_empty() && why.is_empty() {
-                return NEW.into();
-            }
             // Either field alone may be too long after encoding.
             let longer = if what.len() >= why.len() { &mut what } else { &mut why };
             *longer = cut(longer, longer.chars().count() * 3 / 4);
