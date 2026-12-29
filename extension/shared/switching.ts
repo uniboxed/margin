@@ -237,12 +237,13 @@ export const NAV_CHAIN_MS = 1500;
  * while the chain lasts (NAV_CHAIN_MS, that tab still known), else from the tab in front of the window. Null: nothing
  * to go to; undefined: nothing in front known yet (the copy works it out).
  * */
-export function pickNavTab(state: { tabs?: Record<string, any>, keptTabs?: Record<string, any> } | null, windowId: number, last: { tabId: TabKey, at: number } | null, dir: number, cycle: (state: any, windowId: number, from: TabKey, dir: number) => TabKey | null, now: number = Date.now()): TabKey | null | undefined {
+export function pickNavTab(state: { tabs?: Record<string, any>, keptTabs?: Record<string, any>, private?: { id: string, active?: boolean }[] } | null, windowId: number, last: { tabId: TabKey, at: number } | null, dir: number, cycle: (state: any, windowId: number, from: TabKey, dir: number) => TabKey | null, now: number = Date.now()): TabKey | null | undefined {
   if (!state?.tabs) return undefined;
   const previous = last && now - last.at < NAV_CHAIN_MS ? last.tabId : null;
   const live = previous == null ? null : state.tabs[previous] ?? Object.values(state.tabs).find((t) => t.mid === previous);
-  const chained = live?.id ?? (previous != null && state.keptTabs?.[previous] ? previous : null);
-  const front = Object.values(state.tabs).find((t) => t?.windowId === windowId && t?.active)?.id;
+  const chained = live?.id ?? (previous != null && (state.keptTabs?.[previous] || state.private?.some((p) => p.id === previous)) ? previous : null);
+  const front = state.private?.find((p) => p.active)?.id
+    ?? Object.values(state.tabs).find((t) => t?.windowId === windowId && t?.active)?.id;
   const from = chained ?? front;
   if (!(Number.isInteger(from) || typeof from === 'string')) return undefined;
   return cycle(state, windowId, from, dir);

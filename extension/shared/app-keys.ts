@@ -13,6 +13,7 @@ export const APP_KEYS = Object.freeze({
   togglePin: 'Meta+KeyD',
   reopenArchived: 'Shift+Meta+KeyT',
   littleArc: 'Alt+Meta+KeyN',
+  privateWindow: 'Shift+Meta+KeyN',
   addSplit: 'Ctrl+Shift+Equal',
   askIntelligence: 'Ctrl+Meta+KeyI',
   spaceDigits: 'Ctrl+Digit1',
@@ -25,7 +26,7 @@ export type AppKeyId = keyof typeof APP_KEYS;
 // Each one's command (AppCommand's raw value; a numbered one's prefix, its digit after).
 const COMMANDS: Record<AppKeyId, string> = {
   focusAddress: 'focus-address', copyUrl: 'copy-url', togglePin: 'toggle-pin', reopenArchived: 'reopen-archived',
-  littleArc: 'little-arc', addSplit: 'add-split', askIntelligence: 'ask-intelligence', spaceDigits: 'space-', itemDigits: 'item-',
+  littleArc: 'little-arc', privateWindow: 'new-private-window', addSplit: 'add-split', askIntelligence: 'ask-intelligence', spaceDigits: 'space-', itemDigits: 'item-',
   paneFocus: 'focus-pane-', paneMove: 'move-pane-',
 };
 const DIGITS = new Set<string>(['spaceDigits', 'itemDigits']);

@@ -417,6 +417,8 @@ function cycleTab(state: State, windowId: number, currentTabId: number | string 
   // Each row: the ids it stands for, and where a press lands (a split: its pane used last).
   const order: { ids: (number | string)[], to: number | string }[] = [
     ...pins.map((id) => ({ ids: [id], to: id })),
+    // (The space's private windows, above its tabs: margin-core session/private.rs. In memory only, named here on purpose.)
+    ...((state as { private?: { id: string, spaceId: string }[] }).private ?? []).filter((p) => p.spaceId === v.spaceId).map((p) => ({ ids: [p.id], to: p.id })),
     ...withSplits(v.tabs, (t) => String(t.id), splits, (panes) => panes.map(String))
       .map((r) => (Array.isArray(r) ? { ids: r, to: r.reduce((a, b) => (used(b) > used(a) ? b : a)) } : { ids: [r.id], to: r.id })),
   ];
