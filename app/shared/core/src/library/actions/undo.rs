@@ -77,6 +77,19 @@ struct Record {
     after: Option<Value>,
 }
 
+impl Record {
+    /// Try then Put Back can leave a new memory of another theme. There's nothing on screen to undo in that case.
+    /// A real change still keeps both complete records, including all of the space's remembered backgrounds.
+    fn taken_back(&self) -> bool {
+        if self.collection == "spaces"
+            && let (Some(Value::Object(a)), Some(Value::Object(b))) = (&self.before, &self.after)
+        {
+            return a.keys().chain(b.keys()).all(|k| k == "backgrounds" || same(a.get(k), b.get(k)));
+        }
+        same(self.before.as_ref(), self.after.as_ref())
+    }
+}
+
 struct Entry {
     id: u64,
     window: Value,
@@ -138,7 +151,7 @@ impl Undo {
             }
             e.at = at;
             // (Taken back meanwhile by the page itself, as Edit Theme Color's own ⌘Z does: nothing left of it to undo.)
-            if e.records.iter().all(|r| same(r.before.as_ref(), r.after.as_ref())) {
+            if e.records.iter().all(Record::taken_back) {
                 self.entries.pop();
             }
             return;

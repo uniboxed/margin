@@ -7,7 +7,8 @@
 //   `<m-picker-slider>` (its `m-value`), the `<m-picker-dial>`; mounted as they come and gone with them, their
 //   attributes read as Margin reads them (ui/picker/elements.ts: an unknown variant is the default).
 // - The theme's buttons run `picker.run` with an item's id (runItem: an appearance, a colour more or fewer, the rule,
-//   a preset, a page, a texture, an amount, an intensity, a picture (Margin.app: choose one, how it fits, remove it),
+//   the theme's own ground, a preset, a page, a texture, an amount, an intensity, a picture (Margin.app: choose one, how
+//   it fits, remove it),
 //   Use for All Spaces, Done). Where the host serves pictures, a file dropped on the slot is taken as one.
 // - The slot is placed where the picker was asked from, kept inside the window (`--m-picker-x`, `--m-picker-y`, as
 //   Margin's menus place theirs: ui/behaviors/menus.ts), given the keys as it opens; Escape, ⌘Z and Tab as the panel.
@@ -51,10 +52,16 @@ export function createPickerPart({ rt, spaceId, state: start, point, events, pic
   /** The view model's `picker` from the state as it is now (drawn by the runtime). */
   function sync() {
     if (gone) return;
+    const keysIn = !!keysOn?.contains((keysOn.getRootNode() as Document | ShadowRoot).activeElement);
     // (Anything changed since Use for All Spaces: its button is that again.)
     ui = { ...ui, state: s.state, all: s.state === ui.state ? ui.all : null };
     rt.setUi({ picker: ui });
     mount();
+    // (The button pressed is off now, or gone: the keys stay in the picker, or Escape and ⌘Z were nobody's.)
+    if (keysIn && focused && keysOn?.isConnected) {
+      const on = (keysOn.getRootNode() as Document | ShadowRoot).activeElement;
+      if (!on || !keysOn.contains(on) || on.matches(':disabled')) keysOn.focus({ preventScroll: true });
+    }
   }
   const offDraw = s.onDraw((live) => { if (!live) sync(); });
 

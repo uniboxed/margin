@@ -21,6 +21,9 @@
 .vercel .vp-row { display: flex; align-items: center; gap: 8px; }
 .vercel .vp-row > .vp-quiet { flex: 1; }
 .arcadia.vercel .vp-small { min-height: 28px; padding: 0 10px; font-size: 13px; }
+.arcadia.vercel .vp-colors .vp-small { padding: 0 8px; }
+.arcadia.vercel .vp-own { margin-right: auto; }
+.arcadia.vercel .vp-own:disabled { color: light-dark(#a8a8a8, #6b6b6b); pointer-events: none; }
 /* (Two buttons in one, a line between them.) */
 .vercel .vp-pair { flex: none; display: inline-flex; border-radius: 6px; box-shadow: 0 0 0 1px var(--button-line); }
 .vercel .vp-pair button { display: grid; place-items: center; width: 32px; height: 28px; padding: 0; border: 0; border-radius: 6px 0 0 6px; outline: none; background: none; color: inherit; }

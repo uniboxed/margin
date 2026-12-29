@@ -13,7 +13,7 @@ import { panelAt, panelRoot } from '../panel-root.ts';
 import { arranged } from '../own-layout.ts';
 import { panelTheme } from '../easel-style.ts';
 import { macKeysFor, REMOVE_PREFIX, STORE_REPORT, STORE_TRY, THEME_EXPORT, THEME_SHARE, themeText, UNLINK_PREFIX } from '../settings-form.ts';
-import { NEW_SPACE_THEME, newSpaceTheme, spaceThemeId } from '../space-theme.ts';
+import { NEW_SPACE_THEME, newSpaceTheme, spaceThemeId, themeChoices } from '../space-theme.ts';
 import { pageAccent, schemeOf } from '../theme-options.ts';
 import { wearing, wornId } from '../theme-names.ts';
 import { artOf, artSvg } from '../ground-art.ts';
@@ -155,8 +155,9 @@ export function installThemeStore(rt: Rt) {
     el.style.setProperty('--m-ti', c.ink);
   };
 
+  // (One put back that isn't there any more goes to none: the space was drawn with the profile's already.)
   // (`undo`: what ⌘Z takes back in one go, the same for all it's one step of.)
-  const setTheme = (space: string, theme: string | null, undo?: string) => rt.dispatch('space.setTheme', { space, theme }, 'behavior', undo ? { undo: { group: undo } } : undefined) !== false;
+  const setTheme = (space: string, theme: string | null, undo?: string) => rt.dispatch('space.setTheme', { space, theme: themeChoices(features()).some((c) => c.id === theme) ? theme : null }, 'behavior', undo ? { undo: { group: undo } } : undefined) !== false;
   const oneStep = () => `themes:${Date.now()}:${steps++}`;
   function use(t: StoreTheme, space: { id: string, name?: string } | null = target(), undo?: string) {
     if (!space || !t.here) return;

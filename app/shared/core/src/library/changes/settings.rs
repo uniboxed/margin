@@ -196,6 +196,9 @@ pub(super) fn turn(
     touched.sort();
     touched.dedup();
     for key in touched {
+        if key == "theme" {
+            out.extend(crate::session::app_settings::spaces_in(lib, now.get(&key)));
+        }
         out.push(match now.get(&key) {
             Some(v) => Change::Set { collection: APP_SETTINGS, id: key.clone(), value: v.clone() },
             None => Change::Deleted { collection: APP_SETTINGS, id: key },

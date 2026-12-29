@@ -22,7 +22,7 @@
         <div class="color-row">
           <button class="g-btn g-small" m-action="picker.run" m-arg="{{picker.colors.add.id}}" m-attr:disabled="{{picker.colors.add.disabled}}" m-attr:title="{{picker.colors.add.label}}" m-attr:aria-label="{{picker.colors.add.label}}"><svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 0h1v3h3v1H4v3H3V4H0V3h3z"></path></svg></button>
           <button class="g-btn g-small" m-action="picker.run" m-arg="{{picker.colors.remove.id}}" m-attr:disabled="{{picker.colors.remove.disabled}}" m-attr:title="{{picker.colors.remove.label}}" m-attr:aria-label="{{picker.colors.remove.label}}"><svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 3h7v1H0z"></path></svg></button>
-          <span class="color-count">{{picker.colors.countLabel}}</span>
+          <button class="g-btn color-own" m-action="picker.run" m-arg="{{picker.own.id}}" m-attr:disabled="{{picker.own.disabled}}" m-attr:title="{{picker.own.hint}}">{{picker.own.label}}</button>
           <m-if test="picker.colors.hasRule"><button class="g-btn" m-action="picker.run" m-arg="{{picker.colors.rule.id}}" m-attr:title="{{picker.colors.rule.label}}">{{picker.colors.rule.text}}</button></m-if>
         </div>
         <div class="color-slide"><span class="color-word">{{picker.intensity.label}}</span><m-picker-slider m-value="intensity" m-variant="bar"></m-picker-slider><span class="color-value">{{picker.intensity.text}}</span></div>

@@ -10,8 +10,8 @@
         </div>
       </header>
       <m-picker-field class="sp-field" m-variant="cells"></m-picker-field>
-      <div class="sp-row">
-        <span class="sp-muted">{{picker.colors.countLabel}}</span>
+      <div class="sp-row sp-colors">
+        <button class="sp-btn sp-own" m-action="picker.run" m-arg="{{picker.own.id}}" m-attr:disabled="{{picker.own.disabled}}" m-attr:title="{{picker.own.hint}}">{{picker.own.label}}</button>
         <m-if test="picker.colors.hasRule"><button class="sp-btn sp-rule" m-action="picker.run" m-arg="{{picker.colors.rule.id}}" m-attr:aria-label="{{picker.colors.rule.label}}" m-attr:title="{{picker.colors.rule.label}}">{{picker.colors.rule.text}}</button></m-if>
         <span class="sp-group">
           <button class="sp-btn" m-action="picker.run" m-arg="{{picker.colors.remove.id}}" m-attr:aria-label="{{picker.colors.remove.label}}" m-attr:title="{{picker.colors.remove.label}}" m-attr:disabled="{{picker.colors.remove.disabled}}"><!-- icon: minus --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></button>

@@ -412,7 +412,11 @@ fn empty_tabs_follow_set_up_but_a_chosen_profile_keeps_personal() {
     assert_eq!(&*done.state.kept.get("t-blank").unwrap().space_id, "arc:w");
     let (restored, _) = take_out(&done.state, &mut imports, &done.id);
     assert_eq!(stored(&restored), stored(&s));
-    for (key, value) in [("profile", json!("work")), ("profiles", json!({ "chrome": "work" }))] {
+    for (key, value) in [
+        ("profile", json!("work")),
+        ("profiles", json!({ "chrome": "work" })),
+        ("backgrounds", json!([{ "theme": "luna", "color": "#abcdef", "background": { "colors": ["#abcdef"] } }])),
+    ] {
         let mut v = new_library();
         v["spaces"]["sp-1"][key] = value;
         assert!(!untouched(&library_values(&v)), "{key}");

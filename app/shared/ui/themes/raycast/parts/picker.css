@@ -32,8 +32,12 @@
 .raycast .rp-row { display: flex; align-items: center; gap: 10px; min-height: 40px; }
 .raycast .rp-row + .rp-row { box-shadow: 0 -1px var(--k-surface-line); }
 .raycast .rp-name { flex: 1 0 auto; }
+.raycast .rp-row.rp-colors { gap: 8px; }
 .raycast .rp-value { flex: none; min-width: 38px; padding-right: 6px; color: var(--k-surface-muted); font: 500 12px/18px var(--k-font); font-variant-numeric: tabular-nums; text-align: right; }
 .raycast .rc-picker .rp-btn { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; background: var(--k-select); }
+.raycast .rc-picker .rp-colors .rp-btn { padding: 0 6px; }
+.raycast .rc-picker .rp-own { margin-right: auto; }
+.raycast .rc-picker .rp-own:disabled { color: var(--k-surface-muted); opacity: .5; pointer-events: none; }
 .raycast .rc-picker .rp-btn:hover { background: var(--k-press); }
 .raycast .rp-pair { flex: none; display: flex; align-items: center; border-radius: 8px; background: var(--k-select); }
 .raycast .rc-picker .rp-step { display: grid; place-items: center; width: 28px; height: 28px; }

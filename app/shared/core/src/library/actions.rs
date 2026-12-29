@@ -41,7 +41,7 @@ pub mod undo;
 
 /// The actions the library takes (LT:810 `ACTION_NAMES`: `Object.keys(ACTIONS).sort()`, UTF-16 order); any other name
 /// is refused (`unsupported`).
-pub const ACTION_NAMES: [&str; 64] = [
+pub const ACTION_NAMES: [&str; 65] = [
     "activateTab",
     "addAirTrafficRule",
     "addFavorite",
@@ -58,6 +58,7 @@ pub const ACTION_NAMES: [&str; 64] = [
     "deleteFolder",
     "deleteSpace",
     "duplicateTab",
+    "forgetTheme",
     "forgetWindow",
     "itemClosed",
     "mediaControl",
@@ -243,6 +244,7 @@ fn act(s: &LibState, action: &str, cx: &mut Cx) -> Option<Done> {
         "createSpace" => create_space(s, cx),
         "renameSpace" => rename_space(s, cx),
         "setSpaceTheme" => set_space_theme(s, cx),
+        "forgetTheme" => forget_theme(s, cx),
         "setSpaceProfile" => set_space_profile(s, cx),
         "deleteSpace" => delete_space(s, cx),
         "orderSpaces" => order_spaces(s, cx),
@@ -668,7 +670,7 @@ fn create_space(s: &LibState, cx: &mut Cx) -> Done {
     Ok((next, json!({ "spaceId": id })))
 }
 
-/// LT:307 `renameSpace`: its name, emoji, colour (and theme, background and profile, when given).
+/// LT:307 `renameSpace`: its name, emoji, colour (and theme, background, `painted` and profile, when given).
 fn rename_space(s: &LibState, cx: &mut Cx) -> Done {
     let Some(space_id) = given_space(s, cx.get("spaceId")) else { return refuse("no such space") };
     let next = spaces::update_space(
@@ -679,6 +681,7 @@ fn rename_space(s: &LibState, cx: &mut Cx) -> Done {
         cx.arg("color"),
         cx.arg("theme"),
         cx.arg("background"),
+        cx.arg("painted"),
     );
     if !cx.p.contains_key("profile") {
         return done(next);
@@ -687,14 +690,24 @@ fn rename_space(s: &LibState, cx: &mut Cx) -> Done {
     Ok((with_space_profile(&next, cx).unwrap_or(next), Value::Null))
 }
 
-/// LT:314 `setSpaceTheme`: a theme's id, or null (none: the profile's).
+/// LT:314 `setSpaceTheme`: a theme's id, or null (none: the profile's). Its background is the one it had in that theme,
+/// none if it never had it ([`spaces::wear`]).
 fn set_space_theme(s: &LibState, cx: &mut Cx) -> Done {
     let Some(space_id) = given_space(s, cx.get("spaceId")) else { return refuse("no such space") };
     let theme = cx.arg("theme");
     if !theme.is_null() && !theme.as_str().is_some_and(theme_id_ok) {
         return refuse("not a theme id");
     }
-    done(spaces::update_space(s, space_id, Arg::Undefined, Arg::Undefined, Arg::Undefined, theme, Arg::Undefined))
+    let none = Arg::Undefined;
+    done(spaces::update_space(s, space_id, none, none, none, theme, none, none))
+}
+
+/// `forgetTheme` (not LT's): a theme (`themeId`) removed from Margin, asked by the app as it's gone.
+fn forget_theme(s: &LibState, cx: &mut Cx) -> Done {
+    match cx.str("themeId").filter(|t| theme_id_ok(t)) {
+        Some(theme) => done(spaces::forget_theme(s, theme)),
+        None => refuse("not a theme id"),
+    }
 }
 
 /// LT:320 `setSpaceProfile`: the space's browser profile (null: the browser's default) and browser, for its new web

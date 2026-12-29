@@ -496,17 +496,19 @@ const nextFrame = (cb: () => void) => { if (typeof requestAnimationFrame === 'fu
  * */
 /** A split's cut pane (docs/PEEK-SPLIT.md §4b): its window, and its hidden sides its arrows slide into its pane. */
 
-export function createAppHost({ hello, post, onMessage = () => {}, onNotice = () => {}, warn = (...args) => console.warn('[margin]', ...args), note = (...args) => console.info('[margin]', ...args), frame = nextFrame }: {
+export function createAppHost({ hello, post, onMessage = () => {}, onNotice = () => {}, onAsk = () => {}, warn = (...args) => console.warn('[margin]', ...args), note = (...args) => console.info('[margin]', ...args), frame = nextFrame }: {
   hello: any,
   post: (op: string, body?: Record<string, any>) => Promise<any>,
   /** The page's next animation frame (requestAnimationFrame; a test's own clock). */
   frame?: (cb: () => void) => void,
   onMessage?: (msg: any) => void,
   onNotice?: (arg: { id?: string, action?: string }) => void,
+  /** A request on its way to the app (`send` or a theme removed), before it's sent; `answered` once it's over, however it went. */
+  onAsk?: (type: string, payload: Record<string, any>, answered: Promise<unknown>) => void,
   warn?: (...args: any[]) => void,
   /** A line for Margin.app's log (a decision worth reading back from the real screen, never per frame). */
   note?: (...args: any[]) => void,
-}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | 'brief' | 'themes' | 'start' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly paneFloors: Record<string, [number, number]>, readonly paneBand: number, readonly safariBare: boolean, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly paneOpens: { item: string, need: [number, number] } | null, readonly panesUnopened: string[], readonly paneWhys: Record<string, string>, readonly hostChrome: Record<string, HostChromeCovers>, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, holdLayout(on: boolean): void, readonly layoutHeld: boolean, holdAppearance(on: boolean): boolean, reportLayout(geometry: Geometry, options?: { motion?: boolean }): void, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, readonly systemDark: boolean | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, together(take: () => void): void, destroy(): void } {
+}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | 'brief' | 'themes' | 'start' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly paneFloors: Record<string, [number, number]>, readonly paneBand: number, readonly safariBare: boolean, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly paneOpens: { item: string, need: [number, number] } | null, readonly panesUnopened: string[], readonly paneWhys: Record<string, string>, readonly hostChrome: Record<string, HostChromeCovers>, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, holdLayout(on: boolean): void, readonly layoutHeld: boolean, holdAppearance(on: boolean, by?: 'space' | 'theme'): boolean, reportLayout(geometry: Geometry, options?: { motion?: boolean }): void, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, readonly systemDark: boolean | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, together(take: () => void): void, destroy(): void } {
   const windowId = Number.isInteger(hello?.windowId) ? hello.windowId : null;
   let raw: Record<string, any> | null = hello?.state && typeof hello.state === 'object' ? hello.state : null;
   let state: any = null;
@@ -522,6 +524,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // has its own list), in Margin's own window. Asked by name everywhere here, never worked out from the OS.
   const offered = new Set<unknown>(appWindow && Array.isArray(hello?.platform?.features) ? hello.platform.features : []);
   const can = (feature: Feature) => offered.has(feature);
+  const turnsHeld = new Set<string>(); // (who keeps the window's light or dark: `holdAppearance`)
   // Margin's window hosting another app's window beside it: no page area of its own (only in Margin's own window).
   let pageOutside = appWindow && hello?.pageOutside === true;
   // A hosted app's window in the page area: no launcher there.
@@ -833,8 +836,17 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     return typeof done?.removed === 'number' ? done.removed as number : undefined;
   }
 
-  async function send(type: string, payload: Record<string, any> = {}): Promise<any> {
-    if (destroyed) return undefined;
+  function asking(type: string, payload: Record<string, any>) {
+    let over!: () => void;
+    onAsk(type, payload, new Promise<void>((resolve) => { over = resolve; }));
+    return over;
+  }
+  function send(type: string, payload: Record<string, any> = {}): Promise<any> {
+    if (destroyed) return Promise.resolve(undefined);
+    const over = asking(type, payload);
+    return sent(type, payload).finally(over);
+  }
+  async function sent(type: string, payload: Record<string, any>): Promise<any> {
     // An archived tab restored from the launcher takes the new-tab page's place (as there).
     const page = type === 'restoreArchive' ? frontPage() : null;
     if (page && payload.replaceTabId == null) payload = { ...payload, replaceTabId: page.id };
@@ -1088,11 +1100,13 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     /** The page's own layout reports held (on) or not (off): only a report `{ motion: true }` is said meanwhile. */
     holdLayout(on: boolean) { layoutHeld = on; },
     get layoutHeld() { return layoutHeld; },
-    /** The window kept in the light or dark it's in until let go (ui/next-space.ts): whether this app can. It lets go by itself
+    /** The window kept in the light or dark it's in until all who asked let go (`by`: a space of another theme coming in,
+     *  ui/next-space.ts; the space shown given another theme, host/overlay.ts): whether this app can. It lets go by itself
      *  after a while (MarginWindowController.swift `pageHoldsAppearance`). */
-    holdAppearance(on: boolean) {
+    holdAppearance(on: boolean, by: 'space' | 'theme' = 'space') {
       if (destroyed || !can('spaceTransitions')) return false;
-      void post('appearance', { hold: on }).catch(() => {});
+      if (on) turnsHeld.add(by); else turnsHeld.delete(by);
+      if (on || !turnsHeld.size) void post('appearance', { hold: on }).catch(() => {});
       return true;
     },
     reportLayout(geometry: Geometry, { motion = false }: { motion?: boolean } = {}) {
@@ -1355,7 +1369,10 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'prompt': {
           // The runtime closes it. Settings' Remove asked first (ui/settings-form.ts removePrompt): removed only on Remove.
           const m = /^remove-theme:([a-z0-9][a-z0-9-]{0,40})$/.exec(String(arg?.id ?? ''));
-          if (m && arg?.action === 'remove') void post('perform', { name: 'theme.remove', arg: { id: m[1] } }).catch(() => {});
+          if (m && arg?.action === 'remove') {
+            const remove = { id: m[1] }, over = asking('theme.remove', remove);
+            void post('perform', { name: 'theme.remove', arg: remove }).then(over, over);
+          }
           // Report “Name”… (its reason) and Share “Name”… (ui/settings-form.ts storePrompt): sent only on a reason, or Share.
           const report = /^report-theme:([a-z0-9][a-z0-9-]{0,40})$/.exec(String(arg?.id ?? ''));
           if (report && appWindow && REPORT_REASONS.some((r) => r.id === arg?.action)) {

@@ -250,3 +250,26 @@ fn the_seed_reads_the_picked_set_from_the_platforms_store_and_every_sets_icons()
     );
     assert_eq!(seed_from_sets(&lib, &mut sets, Some(&home), &Object::new(), &Map::new(), 30.0), None, "once");
 }
+
+#[test]
+fn another_theme_for_the_profile_changes_the_spaces_without_one_of_their_own_in_the_same_save() {
+    let dir = temp();
+    let lib = library(dir.path());
+    let space = |id: &str, value: Value| json!({ "collection": "spaces", "id": id, "value": value });
+    let orange = json!({ "colors": ["#ff8800"] });
+    lib.apply(
+        &[
+            space("a", json!({ "name": "A", "order": 0, "color": "#ff8800", "background": orange })),
+            space("b", json!({ "name": "B", "order": 1, "theme": "pixel", "background": orange })),
+        ],
+        1.0,
+    );
+    let drawn = |lib: &Library| lib.state().spaces.iter().map(|s| s.background.is_some()).collect::<Vec<_>>();
+    let set = |theme: Value, at: f64| perform(&lib, "updateSettings", &json!({ "patch": { "theme": theme } }), at);
+    assert!(set(json!("arcadia"), 2.0) && drawn(&lib) == [true, true], "the theme it had by default, named");
+    assert!(set(json!("luna"), 3.0) && drawn(&lib) == [false, true]);
+    assert_eq!(lib.item_time("spaces", "b"), Some(1.0), "a space with a theme of its own isn't written");
+    assert!(set(Value::Null, 4.0) && drawn(&lib) == [true, true], "back to none: Arcadia's again");
+    assert!(perform(&lib, "updateSettings", &json!({ "patch": { "archiveAfterHours": 6 } }), 5.0));
+    assert_eq!(lib.item_time("spaces", "a"), Some(4.0), "another setting: no space written");
+}

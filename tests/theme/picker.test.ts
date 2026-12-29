@@ -118,6 +118,8 @@ for (const [engineName, engine] of ENGINES) {
         await click(p.wheel);
         p = (await parts())!;
         assert.equal(p.wheel.text, 'Complementary');
+        const bar = [p.wheel, p.minus, p.plus, p.own] as { x: number, width: number }[];
+        for (const [i, b] of bar.slice(1).entries()) assert.ok(b.x >= bar[i].x + bar[i].width, `side by side, none over another: ${JSON.stringify(bar)}`);
         assert.equal((await saves()).at(-1).background.wheel, 'complementary');
         await click(p.minus);
         assert.equal((await saves()).at(-1).background.colors.length, 1);
@@ -311,13 +313,32 @@ for (const [engineName, engine] of ENGINES) {
       await t.test('every part of the panel is inside it', async () => {
         const p = (await parts())!;
         const { x, y, width, height } = p.panel;
-        for (const b of [p.field, p.slider, p.dial, p.prev, p.next, p.all, p.done, ...p.swatches, ...p.appearance] as { x: number, y: number, width: number, height: number }[]) {
+        for (const b of [p.field, p.own, p.slider, p.dial, p.prev, p.next, p.all, p.done, ...p.swatches, ...p.appearance] as { x: number, y: number, width: number, height: number }[]) {
           assert.ok(b.x >= x + 8 && b.x + b.width <= x + width - 8 && b.y >= y + 8 && b.y + b.height <= y + height, JSON.stringify([b, p.panel]));
         }
         // (A knob goes anywhere in the field: no button is in it, or the knob could lie under one.)
-        for (const b of [...p.appearance, p.plus, p.minus] as { x: number, y: number, width: number, height: number }[]) {
+        for (const b of [...p.appearance, p.plus, p.minus, p.own] as { x: number, y: number, width: number, height: number }[]) {
           assert.ok(b.y + b.height <= p.field.y || b.y >= p.field.y + p.field.height, `a button in the field: ${JSON.stringify([b, p.field])}`);
         }
+      });
+
+      await t.test('Theme’s Own: no color, picture or light or dark of its own, saved with the color it had; off then, the keys still the panel\'s', async () => {
+        await click((await parts())!.swatches[2]);
+        const there = (await saves()).at(-1);
+        assert.equal((await parts())!.own.disabled, false);
+        await click((await parts())!.own);
+        const s = (await saves()).at(-1), p = (await parts())!;
+        assert.deepEqual([s.background, s.color, s.painted], [null, '#111111', false]);
+        assert.deepEqual([p.empty, p.own.disabled, p.appearance.map((a: any) => a.checked)], [true, true, [true, false, false]]);
+        assert.equal((await ev(() => T.rtBackground())).shown, false, 'the theme\'s own ground');
+        await page.keyboard.press('ControlOrMeta+z');
+        assert.deepEqual((await saves()).at(-1), there, '⌘Z takes it back');
+        // (A light or dark alone: something to go back from too.)
+        await click((await parts())!.appearance[2]);
+        await click((await parts())!.minus);
+        assert.deepEqual([(await saves()).at(-1).background, (await parts())!.own.disabled], [{ ...there.background, colors: [], appearance: 'dark' }, false]);
+        await click((await parts())!.own);
+        assert.deepEqual([(await saves()).at(-1).background, (await parts())!.appearance.map((a: any) => a.checked)], [null, [true, false, false]]);
       });
 
       await t.test('Escape: what the space had when it opened (none), and closed', async () => {
@@ -327,6 +348,25 @@ for (const [engineName, engine] of ENGINES) {
         assert.equal((await ev(() => T.rtPanel())).open, false);
         await apply();
         assert.equal((await ev(() => T.rtBackground())).shown, false, 'the theme\'s own again');
+      });
+
+      await t.test('Theme’s Own in a space whose color was picked for the background it opened with: the theme in its own color, Escape as it was', async () => {
+        const root = () => page.evaluate(() => (__rt.runtime!.view.rootElement() as HTMLElement).style.getPropertyValue('--space-color'));
+        const had = await ev(() => { const { color, background } = (__rt.mock.state.spaces as any[]).find((s) => s.id === 'personal'); return { color, background }; });
+        await ev((c) => { (__rt.mock.state.spaces as any[]).find((s) => s.id === 'personal').color = c; T.rtChange('setBackground', 'personal', { colors: [c, '#2ba84a'] }); }, SPACE_COLORS[2]);
+        assert.equal(await root(), SPACE_COLORS[2]);
+        await openFromMenu();
+        await click((await parts())!.own);
+        const s = (await saves()).at(-1);
+        assert.deepEqual([s.background, s.color, s.painted], [null, SPACE_COLORS[2], true], 'known by it still');
+        assert.equal(await root(), '', 'at once');
+        await click((await parts())!.plus);
+        assert.deepEqual([(await saves()).at(-1).color, (await saves()).at(-1).painted], [SPACE_COLORS[2], false]);
+        await page.keyboard.press('Escape');
+        const last = (await saves()).at(-1);
+        assert.deepEqual([last.background.colors, last.color, last.painted], [[SPACE_COLORS[2], '#2ba84a'], SPACE_COLORS[2], false]);
+        await ev((h) => { (__rt.mock.state.spaces as any[]).find((s) => s.id === 'personal').color = h.color; T.rtChange('setBackground', 'personal', h.background ?? null); }, had);
+        await page.waitForFunction((c) => (__rt.runtime!.view.rootElement() as HTMLElement).style.getPropertyValue('--space-color') === c, had.color, { timeout: scaled(8000) });
       });
 
       await t.test('Done, a press outside, another space shown: closed, what\'s saved kept', async () => {

@@ -20,7 +20,7 @@
           <div class="w-count">
             <button class="w-button w-square" m-action="picker.run" m-arg="{{picker.colors.add.id}}" m-attr:disabled="{{picker.colors.add.disabled}}" m-attr:title="{{picker.colors.add.label}}" m-attr:aria-label="{{picker.colors.add.label}}"><!-- icon: plus --><svg viewBox="0 0 24 24" aria-hidden="true"></svg></button>
             <button class="w-button w-square" m-action="picker.run" m-arg="{{picker.colors.remove.id}}" m-attr:disabled="{{picker.colors.remove.disabled}}" m-attr:title="{{picker.colors.remove.label}}" m-attr:aria-label="{{picker.colors.remove.label}}"><!-- icon: minus --><svg viewBox="0 0 24 24" aria-hidden="true"></svg></button>
-            <span class="w-count-word">{{picker.colors.countLabel}}</span>
+            <button class="w-button w-rule" m-action="picker.run" m-arg="{{picker.own.id}}" m-attr:disabled="{{picker.own.disabled}}" m-attr:title="{{picker.own.hint}}">{{picker.own.label}}</button>
             <m-if test="picker.colors.hasRule"><button class="w-button w-rule" m-action="picker.run" m-arg="{{picker.colors.rule.id}}" m-attr:title="{{picker.colors.rule.label}}">{{picker.colors.rule.text}}</button></m-if>
           </div>
         </div>

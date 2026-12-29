@@ -58,7 +58,7 @@ export function installIconPicker(rt: Rt) {
       const sp = its()!, features = (rt.host.platform as { features?: Record<string, any> } | undefined)?.features;
       rt.dispatch('space.update', {
         space: id, name: sp.name || 'Space', emoji: icon || null, color: /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(sp.color ?? '') ? sp.color : null,
-        theme: sp.theme && themeChoices(features).some((c) => c.id === sp.theme) ? sp.theme : null,
+        theme: sp.theme && themeChoices(features).some((c) => c.id === sp.theme) ? sp.theme : null, painted: null,
       }, 'behavior');
     }, () => !!its());
   }

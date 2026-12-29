@@ -1,7 +1,7 @@
 <!-- picker: a line's color: a sign with the lines' badges, its steps and its field. Every word is Margin's. -->
   <template m-part="background-picker">
     <div class="pick" role="dialog" m-attr:aria-label="{{picker.title}}">
-      <h2 class="pick-title">{{picker.title}}</h2>
+      <div class="pick-title"><h2>{{picker.title}}</h2><button class="pick-own" m-action="picker.run" m-arg="{{picker.own.id}}" m-attr:disabled="{{picker.own.disabled}}" m-attr:title="{{picker.own.hint}}">{{picker.own.label}}</button></div>
       <div class="pick-tiles">
         <m-for each="picker.presets" as="p"><button class="pick-tile" m-class:on="{{p.selected}}" m-attr:aria-pressed="{{p.selected}}" m-attr:title="{{p.label}}" m-attr:aria-label="{{p.label}}" m-style:--swatch="{{p.color}}" m-action="picker.run" m-arg="{{p.id}}"></button></m-for>
         <button class="pick-step" m-attr:title="{{picker.prev.label}}" m-attr:aria-label="{{picker.prev.label}}" m-action="picker.run" m-arg="{{picker.prev.id}}"><!-- icon: chevron-left --><svg></svg></button>

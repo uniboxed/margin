@@ -67,6 +67,7 @@
         </div>
       </div>
       <div class="picker-foot">
+        <button class="x-button picker-own" m-action="picker.run" m-arg="{{picker.own.id}}" m-attr:disabled="{{picker.own.disabled}}" m-attr:title="{{picker.own.hint}}">{{picker.own.label}}</button>
         <button class="x-button" m-action="picker.run" m-arg="{{picker.all.id}}">{{picker.all.label}}</button>
         <button class="x-button primary" m-action="picker.run" m-arg="{{picker.done.id}}">{{picker.done.label}}</button>
       </div>

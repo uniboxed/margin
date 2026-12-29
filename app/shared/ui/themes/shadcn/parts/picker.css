@@ -23,6 +23,8 @@
 .shadcn .sp-row { display: flex; align-items: center; gap: 8px; }
 .shadcn .sp-row > .sp-muted { flex: 1; }
 .shadcn .shadcn-picker .sp-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; height: 32px; padding: 0 10px; border: 1px solid var(--k-surface-line); border-radius: 8px; background: var(--k-field); box-shadow: var(--xs); }
+.shadcn .shadcn-picker .sp-colors > .sp-btn { padding: 0 6px; }
+.shadcn .shadcn-picker .sp-own { margin-right: auto; }
 .shadcn .shadcn-picker button.sp-btn:hover { background: var(--soft); }
 .shadcn .shadcn-picker button.sp-btn:active { background: var(--soft-hover); }
 .shadcn .shadcn-picker .sp-btn:disabled { color: var(--k-surface-muted); opacity: .5; }
