@@ -1548,6 +1548,51 @@ fn the_answer_keeps_the_actual_model_behind_the_alias() {
     assert_eq!(s.m.choice.now.models["claude"], "sonnet");
 }
 
+#[test]
+fn an_unfamiliar_layout_wish_can_move_to_a_stronger_model_once_as_one_answer() {
+    for wish in ["Give the audio strip a home by my workspaces.", "Can the chevrons live over there?"] {
+        let mut s = with_choice();
+        s.page(json!({"page":"ai.model","ai":"claude","model":""}));
+        s.send(wish);
+        let first = s.m.now.as_ref().unwrap();
+        let n = first.n;
+        assert_eq!(first.pick.id, "haiku");
+        let old = s.program();
+        s.answer("Working on it.\n{open}\n{\"do\":\"needs_drawing\"}\n```");
+        let large = s.m.now.as_ref().unwrap();
+        assert_eq!(large.n, n);
+        assert_eq!(large.pick.id, "sonnet");
+        assert!(large.pick.limits.full_theme);
+        assert_ne!(old, s.program());
+        assert_eq!(s.m.talk.turns.len(), 2);
+        assert_eq!(s.turns.len(), 2);
+        assert_eq!(s.questions(), 2);
+        assert!(s.asked().contains(wish));
+        assert!(!s.asked().contains("Working on it."));
+        s.answer("{open}\n{\"do\":\"needs_drawing\"}\n```");
+        assert_eq!(s.questions(), 2);
+        assert!(s.m.now.is_none());
+        assert!(s.m.choice.now.models.is_empty());
+    }
+}
+
+#[test]
+fn drawing_never_replaces_a_chosen_model_or_replays_a_change() {
+    for chosen in [true, false] {
+        let mut s = with_choice();
+        s.page(json!({"page":"ai.model","ai":"claude","model":if chosen {"haiku"} else {""}}));
+        s.send("Give the audio strip a home by my workspaces.");
+        if chosen {
+            s.answer("{open}\n{\"do\":\"needs_drawing\"}\n```");
+            assert_eq!(s.m.choice.now.models["claude"], "haiku");
+        } else {
+            s.answer("{open}\n{\"do\":\"change_theme\",\"rows\":\"+1\"}\n{\"do\":\"needs_drawing\"}\n```");
+            assert_eq!(s.did(), ["theme.change"]);
+        }
+        assert_eq!(s.questions(), 1);
+    }
+}
+
 fn design() -> Stage {
     let mut s = Stage::ready();
     let ai = s.m.choice.now.ai.clone().unwrap();

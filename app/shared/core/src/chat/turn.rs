@@ -1738,7 +1738,7 @@ impl Machine {
         let before: Vec<(bool, String)> = if knows { vec![] } else { self.said_before() };
         self.answer(Some(p), w);
         self.model_used();
-        if std::mem::take(&mut self.retry) {
+        if std::mem::take(&mut self.retry) || self.drawing_again {
             self.all(w);
         }
         if let Some(now) = self.now.as_ref().filter(|n| n.pick.missed) {
@@ -1756,7 +1756,14 @@ impl Machine {
             now.drawing = Some(drawing::Drawing { theme: w.theme.id.clone(), ..Default::default() });
         }
         let q = self.drawing_question().unwrap_or_else(|| self.worded(&before, w));
-        self.sent = Some(q.whole.clone());
+        if self.drawing_again
+            && let Some(sent) = self.sent.as_mut()
+        {
+            sent.push_str("\n\n");
+            sent.push_str(&q.whole);
+        } else {
+            self.sent = Some(q.whole.clone());
+        }
         self.save(w);
         if let Some(o) = self.open.as_mut() {
             o.turns += 1;
@@ -1992,7 +1999,8 @@ impl Machine {
             Err(_) if json::string(todo.raw.get("do")) == Some("draw_theme") => return self.no_drawing(&todo, w, out),
             Err(why) => return self.refused(&todo, &why, w, out),
         };
-        if now.drawing.is_some() && !matches!(step.name, "draw_theme" | "change_theme" | "make_theme" | "ask" | "offer")
+        if now.drawing.is_some()
+            && !matches!(step.name, "needs_drawing" | "draw_theme" | "change_theme" | "make_theme" | "ask" | "offer")
         {
             return self.refused(&todo, "Only theme steps are available for this design.", w, out);
         }
@@ -2016,6 +2024,42 @@ impl Machine {
         self.perform(todo, step, w, out);
     }
 
+    /// Only Automatic can change models. The sole first step can restart the same
+    /// wish in a fresh session. Nothing the quick model wrote goes to the next one.
+    fn needs_drawing(&mut self, todo: Todo, w: &World, out: &mut Outs) {
+        let Some(now) = self.now.as_ref() else { return };
+        let Some(p) = now.ai else { return };
+        let alone = now.steps == 1
+            && now.rounds == 0
+            && now.queue.is_empty()
+            && !now.repaired
+            && self.talk.turns.iter().rev().nth(1).is_some_and(|t| t.who == "person" && t.about.is_empty());
+        if !alone
+            || self.choice.now.hidden.contains(&w.space())
+            || now.pick.limits.full_theme
+            || self.choice.now.ai.as_deref() != Some(p.id)
+            || !self.agreed(p)
+        {
+            self.reply(&todo, "Only a new design can ask for a drawing, as its only step.", w, out);
+            return self.give_up("I couldn’t start a new drawing for this request.", w, out);
+        }
+        let strong = models::pick_at(p, &self.stands[p.id].models, None, None, crate::brief::ai::Tier::Large, false);
+        if now.pick.chosen || now.pick.missed || self.choice.now.models.contains_key(p.id) || !strong.limits.full_theme
+        {
+            self.reply(&todo, "The model stays as chosen.", w, out);
+            return self.give_up("This needs a model that can draw a theme. Choose one in Ask and try again.", w, out);
+        }
+        if todo.tool.is_some() {
+            self.reply(&todo, "The design continues in a new session.", w, out);
+        }
+        self.end(out);
+        self.now = None;
+        self.talk.turns.pop();
+        self.drawing_again = true;
+        self.question(p, w, out);
+        self.drawing_again = false;
+    }
+
     /// A step that's in order and doesn't need the person, or has their yes.
     fn perform(&mut self, todo: Todo, step: Checked, w: &World, out: &mut Outs) {
         let app = self.here.app.clone();
@@ -2025,6 +2069,7 @@ impl Machine {
         let n = now.n;
         match step.name {
             "draw_theme" => self.draw(todo, step, w, out),
+            "needs_drawing" => self.needs_drawing(todo, w, out),
             "find" => {
                 let text = Teller { world: w, ids: &mut self.ids, opening: &opening, hidden: &hidden, app: &app }
                     .find(&step.args);
