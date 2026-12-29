@@ -36,7 +36,9 @@ pub fn for_model(app: &str, opening: &Opening, facts: &Facts, works_itself: bool
         ));
     }
     out.push_str(&format!(
-        "- Small things that can be taken back: do them, don't ask first. {app} itself asks the person before anything big.\n\
+        "- For questions like 'How do I…?' or 'Can I…?', explain how without changing anything.\n\
+         - For a request, do small things that can be taken back. {app} asks before anything big.\n\
+         - For sound now, use find with list media. An empty list means no audible tabs visible to you.\n\
          - Say what you're doing, not that it's done. {app} shows what was really done.\n\
          - What {app} can't do: say so in one sentence and add an offer step.\n\
          - About {app} itself, say only what stands in \"What {app} says\" or what a help step answers. Not there: say you don't know.\n\
@@ -52,8 +54,9 @@ pub fn for_model(app: &str, opening: &Opening, facts: &Facts, works_itself: bool
              wait for the answer.\n- Nothing to do: only answer, no block.\n\n\
              Steps (… is a text; a|b is a choice; [] is a list; ? may be left out)\n",
         );
+        let skip = unavailable_step(draw);
         for s in STEPS {
-            if s.name == "draw_theme" && !draw {
+            if s.name == skip {
                 continue;
             }
             out.push_str(&s.told(app));
@@ -84,6 +87,11 @@ pub fn for_model(app: &str, opening: &Opening, facts: &Facts, works_itself: bool
         out.push_str(&format!("help knows about: {}\n", cut(&known.join(", "), 1_200)));
     }
     out
+}
+
+/// A model that can already draw cannot hand off to another one.
+pub(super) fn unavailable_step(draw: bool) -> &'static str {
+    if draw { "needs_drawing" } else { "draw_theme" }
 }
 
 fn fields(facts: &Facts) -> String {

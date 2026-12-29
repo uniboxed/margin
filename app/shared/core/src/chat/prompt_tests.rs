@@ -7,11 +7,17 @@ fn the_instructions_hold_every_step_and_one_name() {
     let text = system("Harbor", &opening, &facts(), false);
     let short = for_model("Harbor", &opening, &facts(), false, false);
     assert!(!short.contains("draw_theme") && short.contains("change_theme") && short.contains("make_theme"));
+    assert!(!text.contains("needs_drawing") && short.contains("needs_drawing"));
     for s in STEPS {
-        assert!(text.contains(&format!("\"do\":\"{}\"", s.name)), "{}", s.name);
+        let instructions = if s.name == "needs_drawing" { &short } else { &text };
+        assert!(instructions.contains(&format!("\"do\":\"{}\"", s.name)), "{}", s.name);
     }
     for f in facts().of(Kind::Field) {
         assert!(text.contains(&format!("\n{}: ", f.id)), "{}", f.id);
+    }
+    for instructions in [&text, &system("Harbor", &opening, &facts(), true)] {
+        assert!(instructions.contains("How do I") && instructions.contains("without changing"));
+        assert!(instructions.contains("find") && instructions.contains("media"));
     }
     assert!(text.contains("themes: Arcadia, Luna") && text.contains(opening.text()));
     assert!(!text.contains("{app}") && !text.to_lowercase().contains("margin"), "the app's name comes from one place");

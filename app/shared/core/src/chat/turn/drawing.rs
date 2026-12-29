@@ -24,7 +24,8 @@ impl Machine {
         let drawing = now.drawing.as_ref()?;
         let wish = self.open.as_ref()?.opening.clean(&now.wish);
         let whole = format!(
-            "Theme design only. The current theme is {}. Start a new theme with make_theme and its fields. If it also needs a drawing, include a draw_theme request in the same answer. For an edit use change_theme if the fields suffice. \
+            "Theme design only. The current theme is {}. Start a new theme with make_theme and its fields. \
+             Unless they name a theme to copy, omit from so all fields work. Use foot for scenery along the bottom. If it also needs a drawing, include a draw_theme request in the same answer. For an edit use change_theme if the fields suffice. \
              For anything else, including a new shape, button or layout, ask draw_theme for the current template first, then give draw_theme the replacement. \
              Parts include window, sidebar, top, address, favorites, title, rows, tabs, tab, player, bottom, spaces. \
              Use \"window sidebar top rows\" to open several parts together. Never write code outside a step. Do only what the person asks.\nThe person says\n{wish}",

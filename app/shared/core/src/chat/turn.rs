@@ -2746,9 +2746,8 @@ impl Machine {
         if json::boolean(o.get("list")) == Some(true) {
             let ok = self.pass_ok(o);
             let mut list = if ok { tools::list(&self.here.app, w.facts) } else { vec![] };
-            if !self.can_draw() {
-                list.retain(|s| s["name"] != "draw_theme");
-            }
+            let skip = prompt::unavailable_step(self.can_draw());
+            list.retain(|s| s["name"] != skip);
             out.push(json!({ "tool": call, "list": list }));
             return;
         }

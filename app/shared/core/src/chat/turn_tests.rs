@@ -1720,6 +1720,7 @@ fn design() -> Stage {
     s.m.choice.now.models.insert(ai, "sonnet".into());
     s.send("Redesign my theme with round tabs");
     assert!(s.asked().contains("draw_theme"));
+    assert!(s.asked().contains("omit from") && s.asked().contains("foot"));
     assert!(!s.asked().contains("Quarterly plan"));
     s
 }
