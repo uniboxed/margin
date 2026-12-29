@@ -42,7 +42,7 @@ import { BEHAVIOR_ONLY, checkAction, contextFromState, requestFor } from './acti
 import { paletteWay, type PaletteWay } from '../../../extension/shared/palette-ways.ts';
 import { isLocalAddress } from '../../../extension/shared/search.ts';
 import { resolveSettings } from './theme-loader.ts';
-import { themeOwnSettings } from './theme-schema.ts';
+import { sidebarWithin, themeOwnSettings } from './theme-schema.ts';
 import { menuItems } from './behaviors/menu-items.ts';
 import * as V from '../../../extension/shared/view.ts';
 import { createSwitching, NEW_TAB, opensNewTab } from '../../../extension/shared/switching.ts';
@@ -1171,7 +1171,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   }
 
   function applyThemeSettings(raw: ReturnType<typeof host.getState>) {
-    const own = themeSettings(raw);
+    const own = drawnSettings(raw);
     const key = JSON.stringify(own ?? null);
     if (key !== savedKey) {
       savedKey = key;
@@ -1179,6 +1179,16 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       // (Its type or its sizes changed: whether the spaces' buttons fit is read again.)
       if (theme.setSettings?.(own)) behaviors.fit?.check();
     }
+  }
+
+  // The theme's settings as this window has room for them (theme-schema.ts sidebarWithin). Beside another app's window the
+  // sidebar is all this one is. (A zoomed page of the browser has fewer px than Margin's own there, `scale`: a layout's
+  // work, so asked only where it matters.)
+  function drawnSettings(raw: ReturnType<typeof host.getState>) {
+    const saved = themeSettings(raw);
+    if ((host as { pageOutside?: boolean }).pageOutside) return saved;
+    const own = sidebarWithin(saved, theme.manifest, win.innerWidth);
+    return own === saved || host.appWindow ? own : sidebarWithin(saved, theme.manifest, win.innerWidth * scale());
   }
 
   let incoming: ReturnType<typeof startSettingsPage> = null;
@@ -2693,6 +2703,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (incoming && view.holdLauncher) render();
       else if (behaviors.toolbar.wantsBar?.(vm)) {
         followToolbar(vm);
+  // The window's size changed: the sidebar as wide as there's room for now, before the page's place is measured (the app's
+  // own listener, host/overlay.ts).
+  rt.listen(win, 'resize', () => { if (vm && !rt.busy() && JSON.stringify(drawnSettings(host.getState()) ?? null) !== savedKey) render(); }, true);
         view.scheduleLayout();
       }
     },

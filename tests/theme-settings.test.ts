@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { settingsFields, saveThemeField, removePrompt, userThemeList, themeText, type SettingsField } from '../app/shared/ui/settings-form.ts';
 import { PREVIEW_MS } from '../app/shared/ui/theme-preview.ts';
 import { readFileSync } from 'node:fs';
-import { themeOwnSettings } from '../app/shared/ui/theme-schema.ts';
+import { sidebarMost, sidebarWithin, themeOwnSettings } from '../app/shared/ui/theme-schema.ts';
 import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
 
 const LIST = [{ id: 'mine', name: 'Mine', version: '1.2.0', author: 'Me', bytes: 9 }, { id: 'arcadia', name: 'Fake Arcadia' }, { id: '../x', name: 'Bad' }, { id: 'rtl', name: 'Safe‮txt.exe', version: '1.0.0', author: 'A​B' }];
@@ -144,3 +144,18 @@ test('Remove asks first, in Margin\'s words around the theme\'s name', () => {
 });
 
 test('a preview ends by itself after 30 s', () => { assert.equal(PREVIEW_MS, 30_000); });
+
+test('a sidebar dragged wide is drawn within its part of a small window, and as wide as saved in a larger one', () => {
+  const ARC = { settings: { sidebarWidth: { type: 'number', default: 260, min: 160, max: 500 } }, layout: { sidebarMin: 160, sidebarMax: 500 } };
+  const COLS = { settings: { sidebarWidth: { type: 'length', default: '252px', min: 198, max: 495, step: 9 } }, layout: { sidebarMin: 198, sidebarMax: 495 } };
+  const own = { sidebarWidth: 500, tint: 'red' };
+  assert.equal(sidebarWithin(own, ARC, 1710), own, 'room for it: the same settings');
+  assert.deepEqual(sidebarWithin(own, ARC, 700), { sidebarWidth: 315, tint: 'red' });
+  assert.deepEqual(own, { sidebarWidth: 500, tint: 'red' }, 'what\'s saved is as it was');
+  assert.deepEqual(sidebarWithin({ sidebarWidth: '495px' }, COLS, 700), { sidebarWidth: '315px' }, 'on its own steps');
+  assert.equal(sidebarMost(COLS, 710) % 9, 0);
+  assert.deepEqual(sidebarWithin(null, ARC, 500), { sidebarWidth: 225 }, 'its default too');
+  assert.equal(sidebarMost(ARC, 300), 160, 'never under the theme\'s least');
+  assert.equal(sidebarWithin(own, ARC, 0), own, 'no window yet');
+  assert.equal(sidebarWithin(null, { settings: {} }, 500), null, 'a theme without the setting');
+});
