@@ -13,7 +13,7 @@
   .ui-row small { color: var(--k-surface-muted); font: 400 12px/18px var(--mono); }
   .bar { height: 2px; border-radius: 0; background: var(--k-surface-line); }
   .bar i { background: var(--main); }
-  .ui-tool { display: grid; place-items: center; width: 28px; height: 28px; min-height: 28px; padding: 0; }
+  .ui-tool { justify-content: center; width: 28px; height: 28px; min-height: 28px; padding: 0; }
   .grid { gap: 1px; padding: 0; border-bottom: 1px solid var(--k-surface-line); }
   .ui-card { border-radius: 0; background: var(--soft); box-shadow: none; }
   .ui-card:is(:hover, :focus-visible) { outline: 2px solid var(--k-surface-fg); outline-offset: -2px; }
@@ -32,12 +32,12 @@
   /* In the Library: its name is the tab's, so its head is the search alone. */
   .docked { --k-surface-fg: var(--fg); --k-surface-muted: var(--muted); --k-surface-line: var(--rule); --k-field: var(--field); }
   .docked .ui-window { border-radius: 0; background: none; box-shadow: none; }
-  .docked .ui-bar { flex-wrap: nowrap; padding: 12px; }
-  .docked .ui-title { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-  .docked .ui-field { flex: 1; width: auto; min-width: 0; height: 36px; padding: 0 12px; }
   .docked .ui-main, .docked .empty .ui-button { height: 32px; min-height: 32px; padding: 0 12px; font-size: 14px; }
   .docked .ui-list { padding: 0; }
-  .docked .ui-heading { margin: 0; padding: 0 16px; }
+  .docked .ui-heading { height: 36px; margin: 0; padding: 0 16px; }
+  .docked .ui-row { gap: 10px; min-height: 51px; padding: 0 16px 0 14px; font: 500 14px/18px var(--k-font); }
+  .docked .ui-row b { width: 20px; height: 20px; border-radius: 5px; background: none; }
+  .docked .ui-row small { margin: 0; }
   .docked .ui-foot { gap: 4px; padding: 8px 12px; }
   .docked nav { gap: 4px; padding: 8px 8px 8px 16px; border-top: 1px solid var(--rule); }
   .docked nav .ui-button { height: 28px; min-height: 28px; padding: 0 10px; font-size: 13px; }

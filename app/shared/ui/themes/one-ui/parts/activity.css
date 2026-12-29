@@ -12,7 +12,7 @@
   .ui-tab { min-height: 34px; padding: 0 16px; border: 0; border-radius: 17px; background: var(--card); box-shadow: none; font-weight: 600; }
   .ui-tab:hover { background: var(--k-field-hover); }
   .ui-tab.ui-on { background: var(--fill); color: #ffffff; }
-  .grid { gap: 8px; padding: 4px 8px 10px; }
+  .grid { gap: 8px; padding: 0 0 8px; }
   .ui-card { border: 0; border-radius: 20px; box-shadow: none; }
   .empty svg { box-sizing: border-box; margin: 0 0 8px; width: 84px; height: 84px; padding: 20px; border-radius: 32px; background: var(--fill); color: #ffffff; opacity: 1; }
   .empty strong { font: 700 18px/1.35 var(--k-font); letter-spacing: 0; }
@@ -21,16 +21,19 @@
   .ui-main:hover { background: color-mix(in srgb, #000000 10%, var(--fill)); }
   .empty .ui-main { max-width: 100%; min-height: 40px; padding: 8px 18px; border-radius: 20px; font-weight: 700; line-height: 1.3; text-align: center; white-space: normal; text-wrap: balance; }
   /* (In the Library: its large name, the field under it.) */
-  .docked .ui-bar { --own-title: block; gap: 0; padding: 22px 12px 4px; border: 0; color: var(--fg); }
-  .docked .ui-title { flex: 1 0 100%; margin-bottom: 14px; padding: 0; font: 600 28px/1.22 var(--k-font); text-align: center; }
-  .docked .ui-field { flex: 1 0 100%; height: 42px; padding: 0 16px; border: 0; border-radius: 21px; background: var(--card); color: var(--k-fg); }
-  .docked .ui-field:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-  .docked .ui-list { flex: 0 1 auto; margin: 0 12px; border-radius: 24px; background: var(--card); color: var(--k-fg); }
+  .docked .ui-list { margin: 0 12px; padding: 0; border-radius: 24px; color: var(--k-fg); }
+  .docked .ui-list > .empty { border-radius: 24px; background: var(--card); }
+  .docked .ui-heading { align-items: flex-end; height: 38px; margin: 0; padding: 0 16px 7px; color: var(--muted); font-size: 13.5px; font-weight: 700; line-height: 18px; opacity: 1; }
+  .docked .row { position: relative; border-radius: 0; background: var(--card); }
+  .docked .ui-heading + .row { border-top-left-radius: 24px; border-top-right-radius: 24px; }
+  .docked .row:is(:last-child, :has(+ .ui-heading)) { border-bottom-left-radius: 24px; border-bottom-right-radius: 24px; }
+  .docked .row + .row::before { content: ""; position: absolute; top: 0; left: 62px; right: 16px; height: 1px; background: var(--k-line); }
+  .docked .ui-row { gap: 14px; min-height: 54px; margin: 4px 8px 4px 6px; padding: 0 8px 0 10px; border-radius: 19px; font-size: 14.5px; line-height: 19px; }
+  .docked .ui-row small { margin: 0; color: var(--k-muted); font-size: 12.5px; font-weight: 500; line-height: 16px; }
+  .docked .ui-row b { width: 32px; height: 32px; border-radius: 12px; }
   .docked .ui-list:has(.empty) { flex: 1; background: none; color: var(--fg); }
   .docked .ui-foot { padding: 10px 12px 12px; background: none; }
   .docked .ui-foot .ui-tab { padding: 0 10px; }
-  .docked .ui-list ~ :is(nav, .ui-foot) { margin-top: auto; }
-  .docked nav:not([hidden]) + .ui-foot { margin-top: 0; }
   .bar { height: 6px; border: 0; border-radius: 3px; background: light-dark(#d5d7df, #4a4b54); }
   .bar i { border-radius: 3px; background: var(--fill); }
 }

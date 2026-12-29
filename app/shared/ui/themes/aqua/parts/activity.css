@@ -31,11 +31,13 @@
   /* (Four points wider than the drawer's pane each way, for the blue ring round what has the keys.) */
   dialog.docked { overflow: visible; }
   .docked .ui-window { box-sizing: border-box; width: calc(100% + 8px); max-width: none; margin: 0 -4px; padding: 0 4px; background: none; box-shadow: none; }
-  .docked .ui-bar { height: auto; min-height: 24px; padding: 0 0 9px; gap: 9px 8px; background: none; box-shadow: none; }
-  .docked .ui-field { padding: 0 11px; border-radius: 12px; background: var(--k-field); box-shadow: var(--round-field); }
-  .docked .ui-field:focus-visible { outline: 0; box-shadow: var(--round-field), var(--glow); }
-  .docked .ui-list { padding: 0 1px 8px; scrollbar-width: none; }
-  .docked .ui-bar .ui-button, .docked nav .ui-button, .docked .ui-foot .ui-button { min-height: 24px; padding: 0 12px; font-size: 12px; }
+  .docked .ui-list { padding: 1px 1px 8px; scrollbar-width: none; }
+  .docked .ui-heading { height: 22px; margin: 0; padding: 0 9px; }
+  .docked .ui-heading:not(:first-child) { margin-top: 0; }
+  .docked .grid { padding: 9px; }
+  .docked .ui-row { gap: 6px; min-height: 40px; padding: 0 9px 0 8px; font: 400 12.5px/16px var(--k-font); }
+  .docked .ui-row b { width: 20px; height: 20px; border-radius: 3px; background: none; }
+  .docked nav .ui-button, .docked .ui-foot .ui-button { min-height: 24px; padding: 0 12px; font-size: 12px; }
   .docked .ui-foot { gap: 0; padding: 9px 0 0; }
   .docked nav { padding: 9px 0 0; }
 }

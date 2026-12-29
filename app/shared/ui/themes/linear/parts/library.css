@@ -29,9 +29,10 @@
 .linear .lib-search { flex: none; display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 38px; padding: 0 14px; border-bottom: 1px solid var(--k-line); color: var(--muted); }
 .arcadia.linear .library .lib-search svg.k-i { width: 14px; height: 14px; }
 .linear .lib-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--fg); caret-color: var(--ring); font: inherit; }
+.linear .lib-search:focus-within { box-shadow: inset 0 0 0 2px var(--ring); }
 .linear .lib-search input::placeholder { color: var(--ln-place); opacity: 1; }
-.linear .lib-ranges { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--k-line); }
-.linear .lib-range { height: 26px; padding: 0 10px; border-radius: 13px; box-shadow: inset 0 0 0 1px var(--k-line); color: var(--muted); font-size: 12px; font-weight: 510; white-space: nowrap; }
+.linear .lib-ranges { flex: none; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--k-line); }
+.linear .lib-range { flex: 1 1 auto; height: 26px; padding: 0 5px; border-radius: 13px; box-shadow: inset 0 0 0 1px var(--k-line); color: var(--muted); font-size: 12px; font-weight: 510; white-space: nowrap; }
 .linear .lib-range:hover { background: var(--hover); color: var(--fg); }
 .linear .lib-range:active { background: var(--press); }
 .linear .lib-range.active { background: var(--active); color: var(--fg); }

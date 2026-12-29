@@ -16,7 +16,7 @@
 .arcadia:where(.dos)[m-sidebar-fixed] .library { flex-direction: column; }
 .arcadia:where(.dos)[m-sidebar-fixed] .lib-side { flex: 0 0 auto; }
 /* (A panel of Margin's lies over the box and holds nothing open: the frame's last line goes to the foot by itself.) */
-:where(.dos) .lib-main > .line-bottom { margin-top: auto; }
+:where(.dos) .lib-main > .line-bottom { order: 1; margin-top: auto; }
 :where(.dos) .line > .dash { flex: 0 0 9px; }
 :where(.dos) .lib-name { flex: none; padding: 0 9px; }
 :where(.dos) .lib-on { flex: 0 1 auto; min-width: 0; padding: 0 9px; background: var(--d-cur); color: var(--d-cur-ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -65,7 +65,7 @@
 :where(.dos) .lib-note { margin: 20px 9px; color: var(--d-dim); }
 
 /* Its foot: the ranges when asked for, and the line to search in. */
-:where(.dos) .lib-foot { flex: none; padding: 20px 11px 0; background: linear-gradient(var(--d-line), var(--d-line)) 0 9px / 100% 1px no-repeat; }
+:where(.dos) .lib-foot { flex: none; order: 1; padding: 20px 11px 0; background: linear-gradient(var(--d-line), var(--d-line)) 0 9px / 100% 1px no-repeat; }
 :where(.dos) .lib-ranges { display: flex; flex-wrap: wrap; margin-left: -9px; }
 .arcadia:where(.dos) .lib-range { height: 20px; margin: 0; padding: 0 9px; border: 0; border-radius: 0; background: none; color: var(--d-ink); font: inherit; white-space: nowrap; }
 .arcadia:where(.dos) .lib-range:is(:hover, :focus-visible) { outline: 0; background: var(--d-hov); color: var(--d-hov-ink); }

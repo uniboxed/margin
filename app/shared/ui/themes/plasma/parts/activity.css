@@ -2,11 +2,13 @@
   .ui-bar { padding: 8px; gap: 8px; }
   .ui-title { font-size: 17px; line-height: 24px; }
   .docked .ui-window { background: none; box-shadow: none; }
-  /* (In the Library its name is in the popup's header already.) */
-  .docked .ui-title { display: none; }
-  .docked { top: -48px; height: calc(100% + 48px); }
-  .docked .ui-bar { justify-content: flex-end; }
   .ui-heading { display: flex; align-items: center; gap: 7px; }
+  .docked .ui-list { padding: 2px 4px 8px; }
+  .docked .ui-heading { height: 28px; margin: 0; padding: 0 6px; font-size: 13px; font-weight: 700; }
+  .docked .grid { padding: 2px 5px 8px; }
+  .docked .ui-row { gap: 9px; min-height: 42px; padding: 0 8px; font: 400 13px/18px var(--k-font); }
+  .docked .ui-row b { width: 24px; height: 24px; background: none; }
+  .docked .ui-row small { margin: 0; font-size: 11px; line-height: 14px; }
   .ui-heading::after { content: ""; flex: 1; height: 1px; background: var(--k-line); }
   .ui-row b { background: none; border-radius: 3px; }
   .ui-foot { gap: 4px; padding: 6px 8px; border-top: 1px solid var(--k-line); }

@@ -6,13 +6,16 @@
   .ui-row:hover { background: var(--k-hover); }
   .ui-heading { margin-left: 12px; }
   .docked .ui-window { background: none; box-shadow: none; }
-  .docked .ui-title { font-size: 24px; line-height: 32px; }
-  .docked .ui-window { box-sizing: border-box; border: solid transparent; border-width: var(--lib-room); }
-  .docked .ui-bar { --own-title: block; row-gap: 12px; padding: 12px 0; }
-  .docked .ui-title { padding-left: 6px; }
-  .docked .ui-list { padding-left: 0; padding-right: 0; }
+  /* (Each day's in one card, as the archive's.) */
+  .docked .ui-list { padding: 0 0 16px; border-radius: 20px 20px 0 0; }
+  .docked .ui-heading { align-items: flex-end; height: 42px; margin: 0; padding: 0 6px 8px; color: inherit; line-height: 20px; opacity: 1; }
+  .docked .row { margin-bottom: 2px; border-radius: 6px; background: var(--item); color: var(--on-surface); }
+  .docked .ui-heading + .row { border-top-left-radius: 20px; border-top-right-radius: 20px; }
+  .docked .row:is(:last-child, :has(+ .ui-heading)) { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
+  .docked .ui-row { min-height: 60px; gap: 14px; padding: 0 10px; border-radius: inherit; font-weight: 500; font-size: 14.5px; line-height: 20px; }
+  .docked .ui-row small { margin: 0; font-size: 12.5px; font-weight: 400; line-height: 17px; }
+  .docked .ui-row b { width: 40px; height: 40px; border-radius: 20px; }
   .docked .ui-foot { padding-left: 0; padding-right: 0; }
-  .docked .ui-field { box-sizing: border-box; min-height: 48px; padding: 0 18px; border-radius: 24px; background: var(--k-field); font-size: 15px; }
   .docked .ui-foot { gap: 6px; }
   .docked .ui-button { min-height: 32px; padding: 0 12px; border-radius: 16px; font-size: 13.5px; }
   .docked .empty svg { box-sizing: border-box; width: 104px; height: 104px; margin: 0 0 20px; padding: 28px; border-radius: 36px 52px 36px 52px; background: var(--tertiary-container); color: var(--on-tertiary-container); opacity: 1; }

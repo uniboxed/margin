@@ -23,7 +23,7 @@
 /* The section. */
 .aero .lib-main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--w-pane); }
 .aero .lib-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; padding: 9px 10px 9px 13px; }
-.aero .lib-name { flex: 1; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--w-head); font: 18px/1.35 var(--k-font); }
+.aero .lib-name { flex: 1; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--w-head); font: 18px/25px var(--k-font); }
 .arcadia.aero .library .lib-filter { flex: none; display: flex; align-items: center; gap: 6px; height: 25px; padding: 0 7px; border: 1px solid transparent; border-radius: 3px; color: var(--w-link); font: 13px/1 var(--k-font); }
 .aero .lib-filter .tri { width: 8px; height: 5px; background: currentColor; clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .arcadia.aero .library .lib-filter:is(:hover, .active, [aria-expanded="true"]) { border-color: var(--w-hov-edge); background: var(--w-hov); }

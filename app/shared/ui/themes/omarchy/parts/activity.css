@@ -43,9 +43,6 @@
   /* In the Library: only its pane; its name is the tile's head's. */
   dialog.docked { padding: 0; background: none; }
   .docked .ui-window { border: 0; background: none; box-shadow: none; }
-  .docked .ui-bar { padding: 4px 6px; min-height: 0; }
-  .docked .ui-title { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-  .docked .ui-field { height: 30px; padding: 0 9px 0 27px; border: 1px solid var(--o-line); background: linear-gradient(112deg, transparent 43%, var(--o-cyan) 43% 57%, transparent 57%) 11px 50% / 8px 13px no-repeat, var(--o-fill); }
   .docked .ui-list { padding: 0 6px; }
   .docked .row > .ui-row, .docked .visit > .ui-row { gap: 8px; padding: 0 8px; font-size: 13px; }
   .docked .row:is(:hover, :focus-within) > .ui-row:not(:last-child) { padding-right: 34px; }

@@ -24,12 +24,15 @@
   .empty strong { color: var(--w-head); font: 17px/1.35 var(--k-font); letter-spacing: 0; }
   /* In the Library: on its white sheet. */
   .docked .ui-window { padding: 0; border-radius: 0; background: none; box-shadow: none; }
-  .docked .ui-bar { --own-title: block; gap: 5.5px 7px; padding: 9px 10px 9px 13px; }
-  .docked .ui-title { padding: 0; color: var(--w-head); font: 18px/1.35 var(--k-font); text-shadow: none; }
-  .docked .ui-field { height: 27px; padding: 0 8px; border: 1px solid var(--w-field-edge); background: var(--w-field); }
   .docked .ui-foot { padding: 7px 10px; }
   .docked .ui-button { min-height: 25px; padding: 0 10px; }
-  .docked .ui-list { background: none; }
+  .docked .ui-list { padding: 0 6px 10px; background: none; }
+  .docked .ui-heading { gap: 6px; height: 34px; margin: 0; padding: 6px 5px 0; }
+  .docked .ui-heading::before { content: ""; width: 7px; height: 7px; background: light-dark(#4b5b6b, #b7c7d6); clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+  .docked .ui-heading::after { content: ""; flex: 1; height: 1px; margin-left: 3px; background: var(--k-line); }
+  .docked .grid { padding: 2px 7px 8px; }
+  .docked .ui-row { gap: 9px; min-height: 46px; padding: 0 5px 0 11px; font: 13px/1.35 var(--k-font); }
+  .docked .ui-row small { margin: 0; }
   .bar { box-sizing: border-box; height: 11px; border: 1px solid light-dark(#b2b2b2, #0a1118); border-radius: 2px; background: linear-gradient(light-dark(#f3f3f3, #33424f), light-dark(#d8d8d8, #212c36) 50%, light-dark(#cbcbcb, #18222b) 52%, light-dark(#dcdcdc, #25313c)); }
   .bar i { border-radius: 0; background: var(--w-green); }
 }

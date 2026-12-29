@@ -7,14 +7,16 @@
   .ui-tab.ui-on { background: var(--soft); box-shadow: none; }
   .docked { --k-surface-fg: var(--fg); --k-surface-muted: var(--muted); --k-surface-line: var(--border); --k-field: var(--field); --soft: var(--active); --soft-hover: var(--press); }
   .docked .ui-window { border-radius: 0; background: none; box-shadow: none; }
-  .docked .ui-bar { --own-title: block; gap: 12px 8px; padding: 12px 16px 6px; }
-  .docked .ui-title { padding-left: 0; letter-spacing: 0; }
-  .docked .ui-field { padding: 0 12px; border: 1px solid var(--border); background: var(--field); }
-  .docked .ui-field:focus-visible { border-color: var(--ring); outline: none; }
   .docked .ui-button { height: 28px; min-height: 28px; padding: 0 10px; border-radius: 6px; font-size: 13px; }
   .docked .ui-main, .empty .ui-button { height: 32px; min-height: 32px; padding: 0 12px; border-radius: 8px; font-size: 14px; }
   .docked .ui-foot { gap: 4px; padding: 8px 12px 12px; }
-  .docked .ui-heading { margin: 12px 8px 8px; }
-  .docked .grid { padding: 0 8px 8px; }
+  .docked .ui-list { padding: 0 0 12px; border-top: 1px solid var(--border); }
+  .docked .ui-heading { align-items: flex-end; height: 36px; margin: 0; padding: 0 16px 6px; border-bottom: 1px solid var(--border); }
+  .docked .ui-list:has(.grid) .ui-heading { border: 0; }
+  .docked .grid { padding: 0 16px 8px; }
+  .docked .row { border-radius: 0; border-bottom: 1px solid var(--border); }
+  .docked .ui-row { min-height: 51px; padding: 0 16px 0 12px; border-radius: 0; font-weight: 500; line-height: 18px; }
+  .docked .ui-row small { margin: 0; font-weight: 400; line-height: 16px; }
+  .docked .ui-row b { width: 24px; height: 24px; border-radius: 6px; background: var(--soft); }
   .empty svg { box-sizing: border-box; width: 40px; height: 40px; margin: 0 0 16px; padding: 10px; border-radius: 10px; background: var(--active); opacity: 1; stroke-width: 2.4; }
 }

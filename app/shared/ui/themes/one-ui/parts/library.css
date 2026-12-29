@@ -38,8 +38,8 @@
 .one-ui .lib-filter:hover { background: var(--k-surface); }
 .one-ui .lib-filter[aria-expanded="true"] { background: var(--wash); color: var(--key); }
 .one-ui .lib-filter.active { background: var(--fill); color: #ffffff; }
-.one-ui .lib-ranges { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 12px; }
-.one-ui .lib-range { flex: 1 1 auto; height: 32px; padding: 0 13px; border-radius: 16px; background: var(--card); color: var(--k-fg); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.one-ui .lib-ranges { flex: none; display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 10px; }
+.one-ui .lib-range { flex: 1 1 auto; height: 32px; padding: 0 4px; border-radius: 16px; background: var(--card); color: var(--k-fg); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
 .one-ui .lib-range:hover { background: var(--k-field-hover); }
 .one-ui .lib-range.active { background: var(--fill); color: #ffffff; font-weight: 700; }
 /* The list: each day a card, its name small over it (Margin draws only the rows in sight). */

@@ -44,7 +44,7 @@ black at the top and left, white at the bottom and right.
 | Command bar, the empty page, a quick window | the [Finder panel](https://guidebookgallery.org/pics/gui/system/features/search/openstep42.png) ("Find or Open") |
 | Menus | the main menu's lists: a black title, raised cells, single letters for keys |
 | Settings | [Preferences](https://guidebookgallery.org/pics/gui/settings/appearance/openstep42-1-1.png): a scroller of pictures, framed groups, pop-ups, checks |
-| Library | a File Viewer window: shelf of places, sunken list |
+| Library | a File Viewer window: its places in the first column of a sunken browser |
 | Space editor, a site's panel, colours | the Inspector and the Colors panel |
 | A question | the attention panel: an empty black bar, a picture, an etched line, words centred ([Log Out](https://guidebookgallery.org/pics/gui/startupshutdown/logout/openstep42.png)) |
 | A folder's card | the next column of the [browser](https://guidebookgallery.org/pics/gui/interface/dialogs/openfile/openstep42.png) |

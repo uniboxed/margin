@@ -38,7 +38,7 @@
 .duolingo .lib-filter:is(:active, .active, [aria-expanded="true"]) { transform: translateY(2px); box-shadow: inset 0 0 0 2px var(--swan); }
 .duolingo .lib-filter:is(.active, [aria-expanded="true"]) { background: var(--pick); box-shadow: inset 0 0 0 2px var(--pick-line); }
 .duolingo .lib-ranges { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 10px; }
-.duolingo .lib-range { flex: 1 1 auto; height: 34px; padding: 0 10px; border-radius: 10px; background: var(--snow); box-shadow: inset 0 0 0 2px var(--swan); color: var(--k-fg); font: 800 14px/18px var(--k-font); white-space: nowrap; }
+.duolingo .lib-range { flex: 1 1 auto; height: 34px; padding: 0 4px; border-radius: 10px; background: var(--snow); box-shadow: inset 0 0 0 2px var(--swan); color: var(--k-fg); font: 800 14px/18px var(--k-font); white-space: nowrap; }
 .duolingo .lib-range:hover { background: var(--polar); }
 .duolingo .lib-range:active { transform: translateY(2px); }
 .duolingo .lib-range.active { background: var(--pick); box-shadow: inset 0 0 0 2px var(--pick-line); color: var(--key); }
@@ -149,6 +149,6 @@
 .duolingo[data-side="right"] :is(.lib-rail, .lib-bottom) { left: auto; right: 0; }
 .duolingo[data-side="right"] .lib-rail { padding: 6px 10px 6px 8px; }
 .duolingo[data-side="right"] .lib-main { left: 10px; right: var(--lib-split); }
-.duolingo[data-side="right"] .library > .window-controls { left: calc(100% - var(--width) + var(--pad)); }
+.arcadia.duolingo[data-side="right"] .library > .window-controls { left: calc(100% - var(--lib-split) + 16px); }
 .duolingo[data-side="right"].library-wide:not([m-sidebar-fixed]) .library { box-shadow: -2px 0 0 var(--swan); }
 .duolingo[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
