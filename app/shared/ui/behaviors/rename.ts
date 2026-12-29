@@ -176,6 +176,7 @@ export function installRename(rt: Rt) {
   // A folder's name pressed: the folder opens or closes once no second press came (that one renames it), so its rows don't
   // go and come back under the name being edited. Anywhere else on its row, and by the keyboard, at once.
   let toggling: { id: unknown, timer: ReturnType<typeof setTimeout> } | null = null;
+  let spared: unknown = null; // the folder whose double-click toggled nothing: its first click was still waiting
   const holdOff = () => { const t = toggling; if (t) rt.cancel(t.timer); toggling = null; return t; };
 
   rt.listen(container, 'dblclick', (e: MouseEvent) => {
@@ -185,7 +186,7 @@ export function installRename(rt: Rt) {
       const kind = own.value, id = idAt(own.el, kind);
       if ((kind === 'folder' || kind === 'space' || kind === 'tab' || kind === 'pin' || kind === 'favorite') && id != null) {
         e.stopPropagation();
-        if (kind === 'folder' && holdOff()?.id !== id) undoToggle(id);
+        if (kind === 'folder') undoToggle(id);
         start(kind, id);
       }
       return;
@@ -196,7 +197,7 @@ export function installRename(rt: Rt) {
       const el = view.marked('m-rename', 'folder').find((r) => hit.el.contains(r) || r.contains(hit.el));
       if (!el) return;
       e.stopPropagation();
-      if (holdOff()?.id !== hit.arg) undoToggle(hit.arg);
+      undoToggle(hit.arg);
       start('folder', hit.arg as string); // (its folder's id; none: no folder has it)
     } else if (hit?.name === 'space.switch' || hit?.name === 'space.edit') {
       e.stopPropagation();
@@ -205,8 +206,9 @@ export function installRename(rt: Rt) {
   });
   // Its first click toggled it: back as it was.
   function undoToggle(folderId: unknown) {
-    const t = rt.lastToggle;
-    if (t && t.folderId === folderId && Date.now() - t.at < UNDO_TOGGLE_MS) void rt.host.send('setFolderOpen', { folderId, open: t.wasOpen });
+    const t = rt.lastToggle, none = holdOff()?.id === folderId || spared === folderId;
+    spared = null;
+    if (!none && t && t.folderId === folderId && Date.now() - t.at < UNDO_TOGGLE_MS) void rt.host.send('setFolderOpen', { folderId, open: t.wasOpen });
   }
 
   return {
@@ -215,8 +217,10 @@ export function installRename(rt: Rt) {
     waitsForSecond(folderId: unknown, target: EventTarget | null, event: MouseEvent) {
       if (!(event.detail > 0) || view.behaviorAt(target, 'm-rename', 'folder') == null) return false;
       const was = holdOff();
-      if (was?.id === folderId) return true; // (the second click: its double-click renames)
-      if (was) rt.dispatch('folder.toggle', was.id, 'behavior');
+      if (was && was.id !== folderId) rt.dispatch('folder.toggle', was.id, 'behavior');
+      // (The second click: its double-click renames, and undoes what a first one long before it did.)
+      spared = was?.id === folderId ? folderId : null;
+      if (spared != null || event.detail > 1) return true;
       toggling = { id: folderId, timer: rt.later(() => { toggling = null; rt.dispatch('folder.toggle', folderId, 'behavior'); }, NAME_CLICK_MS) };
       return true;
     },

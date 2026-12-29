@@ -122,6 +122,24 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await page.keyboard.press('Escape');
         await page.locator('[data-folder-id="f-shut"] .title').click();
         await eventually(async () => assert.deepEqual((await sent(page, 'setFolderOpen')).map((p) => [p.folderId, p.open]), [['f-shut', true]]), { timeout: 2000 });
+        // A double-click straight after leaves it so; one whose second click is slow puts back what its first did.
+        await page.locator('[data-folder-id="f-shut"] .title').dblclick();
+        await page.locator('.m-renaming').waitFor();
+        await elapse(400, 'long enough for a folding to be asked for');
+        assert.equal((await sent(page, 'setFolderOpen')).length, 1, 'as the click left it');
+        await page.keyboard.press('Escape');
+        await elapse(900, 'the click long over');
+        const name = await at(page, '[data-folder-id="f-shut"] .title');
+        await page.mouse.move(name.x + 5, name.y + 6);
+        for (const clickCount of [1, 2]) {
+          await page.mouse.down({ clickCount });
+          await page.mouse.up({ clickCount });
+          await elapse(300, 'a slow double-click');
+        }
+        await page.locator('.m-renaming').waitFor();
+        const folds = (await sent(page, 'setFolderOpen')).map((p) => p.open);
+        assert.deepEqual([folds.length, folds[2]], [3, !folds[1]], `opened or closed, and back: ${folds}`);
+        await page.keyboard.press('Escape');
       });
 
       await t.test('pins folded: the one in front stays; pinning a tab unfolds them', async () => {
