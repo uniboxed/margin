@@ -7,6 +7,7 @@
 //! Each format is a file of its own here and one line in [`READERS`]: leaving one out takes those away.
 
 pub mod arc;
+pub mod bookmarks_json;
 pub mod html;
 
 use serde_json::Value;
@@ -68,6 +69,7 @@ struct Reader {
 
 const READERS: &[Reader] = &[
     Reader { format: Format::ArcSidebar, wanted: arc::WANTED, read: arc::read },
+    Reader { format: Format::ChromiumBookmarks, wanted: bookmarks_json::WANTED, read: bookmarks_json::read },
 ];
 
 /// The files a format is in. None: there's no reader for it, only for a bookmarks file.

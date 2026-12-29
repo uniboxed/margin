@@ -11,6 +11,7 @@ use crate::bring::{ADDRESS_MAX, LINKS_MAX, Why};
 use crate::browsers::sources::{Format, SOURCES};
 
 mod arc;
+mod bookmarks_json;
 mod html;
 
 pub(super) fn given(path: &str, v: &Value) -> Given {
