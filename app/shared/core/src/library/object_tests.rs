@@ -1057,7 +1057,7 @@ fn a_rule_for_links_taken_out_comes_back_where_it_was() {
         assert!(lib.perform("addAirTrafficRule", &rule).outcome.ok);
     }
     let was = lib.live("airTraffic");
-    let id = was.values().find(|r| r["pattern"] == "two.example").unwrap()["id"].clone();
+    let id = was.iter().find(|(_, r)| r["pattern"] == "two.example").unwrap().0.clone();
     let mark = json!({ "window": 1, "words": "Removed Rule for two.example" });
     assert!(lib.perform("removeAirTrafficRule", &json!({ "ruleId": id, "undo": mark })).outcome.ok);
     assert_eq!((lib.live("airTraffic").len(), &offered(&lib).unwrap()["words"]), (was.len() - 1, &mark["words"]));
