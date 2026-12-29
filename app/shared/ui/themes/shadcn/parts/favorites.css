@@ -5,7 +5,7 @@
 .shadcn .favorite-tile { position: relative; display: grid; place-items: center; box-sizing: border-box; height: var(--k-tile); padding: 3px; border-radius: 8px; color: var(--fg); text-decoration: none; cursor: default; }
 .shadcn .favorite-tile::before { content: ""; position: absolute; inset: 3px; border-radius: 6px; }
 .shadcn .favorite-tile:hover::before { background: var(--hover); }
-.shadcn .favorite-tile.active::before { background: var(--active); }
+.shadcn .favorite-tile.active::before { --more: light-dark(transparent, rgb(255 255 255 / 8%)); background: linear-gradient(var(--more), var(--more)), var(--active); }
 .shadcn .favorite-tile:focus-visible { outline: none; }
 .shadcn .favorite-tile:focus-visible::before { outline: 2px solid var(--ring); }
 .shadcn .favorite-tile .avatar { position: relative; width: 16px; height: 16px; border-radius: 4px; }

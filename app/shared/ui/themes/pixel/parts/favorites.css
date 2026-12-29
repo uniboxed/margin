@@ -11,13 +11,13 @@
 .pixel .favorite-tile:hover { background: light-dark(#ffffff, #2c2866); }
 .pixel .favorite-tile:active .avatar { transform: translateY(2px); }
 .pixel .favorite-tile:focus-visible { outline: 2px solid var(--drop); outline-offset: 2px; }
-.pixel .favorite-tile.open::after { content: ""; position: absolute; left: calc(50% - 4px); bottom: 2px; width: 8px; height: 2px; background: var(--k-muted); }
+.pixel .favorite-tile:is(.open, .active)::after { content: ""; position: absolute; left: calc(50% - 4px); bottom: 2px; width: 8px; height: 2px; background: var(--k-muted); }
 /* Playing: a speaker on a tag hung on the slot's corner, clear of the icon; a press mutes it. */
 .pixel .favorite-tile > .fav-sound { position: absolute; z-index: 1; top: -6px; left: -6px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0 4px 4px 0; border-radius: 0; background: none; color: var(--k-fg); }
 .pixel .fav-sound svg.k-i { width: 12px; height: 12px; padding: 2px; box-sizing: content-box; background: var(--win); box-shadow: 0 -2px 0 var(--edge-ink), 0 2px 0 var(--edge-ink), -2px 0 0 var(--edge-ink), 2px 0 0 var(--edge-ink); opacity: 1; }
 .pixel .fav-sound:hover svg.k-i { background: var(--key); }
 .pixel .fav-sound:focus-visible { outline: 2px solid var(--drop); outline-offset: -2px; }
-.pixel .favorite-tile.active { background: var(--win); box-shadow: var(--edge); }
+.pixel .favorite-tile.active { background: light-dark(var(--win), var(--k-active)); box-shadow: var(--edge); }
 .pixel .favorite-tile.active::after {
   left: 2px; right: 2px; top: 2px; bottom: 2px; width: auto; height: auto;
   --c: var(--accent);

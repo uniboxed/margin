@@ -9,12 +9,15 @@ import { absent, enginesInScope } from './engines.ts';
 import { asked, hold, key, lit, mountKeys, type KeysOptions } from './tab-keys-fixture.ts';
 import { eventually, elapse, until } from '../support/wait.ts';
 import { frames } from '../support/frames.ts';
+import { decodePng } from './page-card.ts';
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 
 const LINE = ['f0', 'f1', 'f2', 'f3', 'a', 'b', 'c', 'd', 'e', 'f', 'p1', 'p2', 't-12', 't-11', 't-10'];
 // A press on its own, not in a run with the one before (tab-keys.ts RUN_MS, REST_MS).
 const apart = () => elapse(340, 'the next press is one of its own, not a run\'s');
 const rested = () => elapse(400, 'a run that opened something more would have by now');
+const light = (c: number[]) => { const [r, g, b] = c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contrast = (a: number[], b: number[]) => { const [l, m] = [light(a), light(b)]; return (Math.max(l, m) + 0.05) / (Math.min(l, m) + 0.05); };
 // Looks that draw favorites, folders or the list their own way: tiles, a grid under a tab, a launcher's list, cards.
 const LOOKS = ['liquid-glass', 'metro', 'raycast', 'plasma', 'aqua', 'dos', 'linear'];
 
@@ -213,6 +216,31 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       await eventually(async () => assert.deepEqual(await lit(page), ['p1']));
       await key(page, 'prev-tab', true);
       await drawn(page, ['f'], 'under its closed folder');
+    });
+  }
+  // (`active` alone says nothing of what's drawn. In dark, Arcadia's, 8-Bit's and shadcn's lit favorite was the plain one but
+  // for a shade nobody sees, 8-Bit's cursor drawn round an open one only: while the keys were on favorites nothing moved, 2026-12-29.)
+  for (const theme of PACKAGE_THEMES) {
+    keysTest(`${theme}, in dark: the highlight can be seen, on a favorite and a pin that aren't open`, { theme, settings: { appearance: 'dark' }, front: 'f3', open: ['f3'], lag: 60_000 }, async (page) => {
+      await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+      const goes = async (id: string, sel: string, go: () => Promise<void>) => {
+        const box = (await page.locator(`.margin-sidebar ${sel}`).first().boundingBox())!;
+        // (With what's round it: Metro's is a frame round the tile.)
+        const clip = { x: Math.max(0, Math.floor(box.x) - 3), y: Math.floor(box.y) - 3, width: Math.ceil(box.width) + 6, height: Math.ceil(box.height) + 6 };
+        const shot = async () => decodePng(await page.screenshot({ clip }));
+        const plain = await shot();
+        await go();
+        await drawn(page, [id]);
+        await eventually(async () => {
+          const now = await shot();
+          let seen = 0;
+          for (let y = 0; y < clip.height; y++) for (let x = 0; x < clip.width; x++) if (contrast(plain(x, y), now(x, y)) >= 1.2) seen++;
+          const share = 100 * seen / (clip.width * clip.height);
+          assert.ok(share >= 2, `${id}: ${share.toFixed(1)} % of it looks any different`);
+        });
+      };
+      await goes('a', '[data-pin-id="a"]', () => key(page, 'next-tab'));
+      await goes('f2', '[data-favorite-id="f2"]', async () => { await key(page, 'prev-tab'); await apart(); await key(page, 'prev-tab'); });
     });
   }
   assert.ok(LOOKS.every((id) => PACKAGE_THEMES.includes(id as typeof PACKAGE_THEMES[number])));

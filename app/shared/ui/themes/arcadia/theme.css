@@ -1912,7 +1912,9 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   transition: box-shadow 120ms var(--ease);
 }
 .favorite-tile:hover { background: var(--pill-hover); }
-.favorite-tile.active { background: var(--active); box-shadow: var(--active-shadow); }
+/* (In dark the tile's own fill stays under the highlight's: the highlight alone is hardly more than it, and the tab keys
+   going from one favorite to the next were not to be seen.) */
+.favorite-tile.active { --own: light-dark(transparent, var(--pill)); background: linear-gradient(var(--own), var(--own)), var(--active); box-shadow: var(--active-shadow); }
 .favorite-tile .avatar { width: 16px; height: 16px; border-radius: 4px; }
 .favorite-tile .avatar.app { width: 20px; height: 20px; border-radius: 0; }
 .favorite-tile .drift-dot {
