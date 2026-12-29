@@ -18,6 +18,7 @@
 .macintosh .step:active { background: var(--blk); color: var(--wht); }
 .macintosh .step:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px currentColor; }
 /* (A narrow window has room for its spaces or for the arrows.) */
+@container (max-width: 300px) { .macintosh .bar:has(.chip:nth-child(6)) .mac-step { display: none; } }
 @container (max-width: 216px) { .macintosh .mac-step { display: none; } }
 /* A box for each space on the pattern, the one in front turned over. */
 .macintosh .spaces { flex: 1; display: flex; justify-content: center; min-width: 0; height: 23px; padding: 0 1px; background: var(--p-light); }
