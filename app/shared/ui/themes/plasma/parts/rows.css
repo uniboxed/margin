@@ -81,6 +81,7 @@
 .plasma .margin-sidebar .icon:hover { background: var(--hov); }
 .plasma .margin-sidebar :is(.icon, .row-sound):focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .arcadia.plasma .margin-sidebar .icon svg.k-i { width: 16px; height: 16px; opacity: 1; }
+.plasma .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .plasma .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: visible; }
 .plasma .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 30px; }
 .plasma .margin-sidebar .tab svg, .plasma .margin-sidebar .pin svg { pointer-events: none; }

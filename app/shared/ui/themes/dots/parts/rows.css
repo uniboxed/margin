@@ -51,6 +51,7 @@
 .dots .margin-sidebar .row-sound { margin: 0 -5px; }
 .dots .margin-sidebar .row-sound svg.k-i.k-i { width: 13.5px; height: 13.5px; }
 .dots .margin-sidebar .icon { position: absolute; top: calc((var(--k-row) - 24px) / 2); right: 5px; visibility: hidden; }
+.dots .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .dots .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .dots .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 32px; }
 .dots .margin-sidebar .row-sound:not(.muted) .k-off, .dots .margin-sidebar .row-sound.muted .k-i:not(.k-off) { display: none; }

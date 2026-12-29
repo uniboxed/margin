@@ -48,6 +48,7 @@
 .aero .margin-sidebar .icon::before { content: ""; position: absolute; inset: 4px; border-radius: 3px; }
 .aero .margin-sidebar .icon svg { position: relative; width: 9px; height: 9px; }
 .aero .margin-sidebar .apart svg { width: 13px; height: 13px; }
+.aero .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .aero .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .aero .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 25px; }
 .aero .margin-sidebar .close:is(:hover, :focus-visible) { color: #ffffff; }

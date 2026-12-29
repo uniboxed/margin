@@ -1748,6 +1748,11 @@ The browser can often animate `transform`, `translate`, `scale`, `rotate` and `o
 For a growing bar, try `scaleY(…)` with `transform-origin: bottom`. For a slide, try `translate`. Pause loops
 when idle and respect `prefers-reduced-motion: reduce`.
 
+What moves by itself moves while it's seen. Margin pauses the loops in the sidebar's `[data-media-id]` and `.busy` parts and
+on `.receiving` while the sidebar is hidden or behind the Library; on a part your theme keeps in sight beside the Library, set
+`--m-moves: running` where you say it stays. A loop of your own elsewhere in the sidebar (a mark in the address) is yours to
+stop: `:not([data-sidebar="hidden"])`. `tests/theme/at-rest.test.ts` holds the built-ins to it.
+
 `npm run theme:check -- <folder>` and `npm run theme:pack -- <folder>` give line numbers for possible delays,
 layout changes, animated filters or shadows, and continuous loops. Margin also shows a summary in the import
 preview, after a linked folder changes, and before sharing a saved theme on macOS. These are suggestions and

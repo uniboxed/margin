@@ -273,12 +273,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func checkIdle() {
         // Another build in this one's place: quits, whatever is open (BundleWatch.swift).
         if bundle?.check("the 30 s check") == true { return }
-        let opened = shown || shell.marginWindows != nil
-        let state = IdleQuit.State(startedInBackground: startedInBackground, shown: opened,
+        let state = IdleQuit.State(startedInBackground: startedInBackground,
+                                   shown: shown || shell.marginWindows != nil,
                                    hosting: shell.host?.hasHosts == true || shell.host?.hasLeftSafariWindows == true,
-                                   // (Every running app is read for it: only where it's what would keep Margin.)
-                                   linked: !shell.links.isEmpty, browserOpen: startedInBackground && !opened && Self.browserRunning())
-        let (since, quit) = IdleQuit.check(state, since: idleSince, now: Date())
+                                   linked: !shell.links.isEmpty)
+        let (since, quit) = IdleQuit.check(state, browserOpen: Self.browserRunning(), since: idleSince, now: Date())
         idleSince = since
         guard quit else { return }
         // The app its own login item (no helper): back to watching in a fresh process (nothing of the shell kept), so

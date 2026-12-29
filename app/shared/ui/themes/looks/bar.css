@@ -106,6 +106,6 @@
 /* The Library comes in under the bar, which stays (the window's buttons with it): only the sidebar's own rows go. */
 .arcadia.look-bar:not([m-page-toolbar]) { --row-buttons: visible; --library-buttons: none; --buttons-top: -36px; }
 .arcadia.look-bar:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .library { top: var(--k-top); bottom: var(--k-foot); }
-.arcadia.look.look-bar:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar { opacity: 1; visibility: visible; transform: none !important; }
-.arcadia.look-bar:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar > :is(.favorites, .space-pane, .mini-player, .bar, .new-space, .release-slot) { opacity: max(0, calc(1 - var(--lib-p) / 0.55)); }
-.arcadia.look-bar.library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar > :is(.favorites, .space-pane, .mini-player, .bar, .new-space, .release-slot, .resizer) { visibility: hidden; }
+.arcadia.look.look-bar:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar { opacity: 1; visibility: visible; transform: none !important; --m-moves: running; }
+.arcadia.look-bar:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar > :is(.favorites, .space-pane, .mini-player, .downloads-slot, .bar, .new-space, .release-slot) { opacity: max(0, calc(1 - var(--lib-p) / 0.55)); }
+.arcadia.look-bar.library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar > :is(.favorites, .space-pane, .mini-player, .downloads-slot, .bar, .new-space, .release-slot, .resizer) { visibility: hidden; --m-moves: paused; }

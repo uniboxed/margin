@@ -41,5 +41,5 @@
 .plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
 
 /* With the Library open the list stays where it is: Kickoff is a popup over it (library.css). */
-.arcadia.plasma.look-strip:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > * { opacity: var(--bars, 1); visibility: visible; }
+.arcadia.plasma.look-strip:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > * { opacity: var(--bars, 1); visibility: visible; --m-moves: running; }
 @media (prefers-reduced-motion: reduce) { .arcadia.plasma .margin-sidebar { transition: none !important; } }

@@ -98,6 +98,7 @@
 .platinum .margin-sidebar .icon.close:hover { --b1: var(--o-a3); --b2: #eeeeff; --b3: var(--o-a1); --b4: var(--o-a3); }
 .platinum .margin-sidebar .icon.close:active { --b1: #444444; --b2: #999999; --b3: #555555; --b4: #888888; }
 .platinum .margin-sidebar .icon:focus-visible { outline: 2px solid var(--o-ring); outline-offset: -2px; }
+.platinum .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .platinum :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .platinum :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 26px; }
 
