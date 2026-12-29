@@ -88,8 +88,19 @@
 @container (max-width: 56px) {
   .raycast .margin-sidebar .split-pane-btn > .title { display: none; }
   .raycast .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }
-  .raycast .margin-sidebar .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
+  .raycast .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar { visibility: hidden; }
   .raycast .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 11px); }
+}
+/* Leave the speaker where the pointer found it. Close goes beside it, or in the picture's place in a short pane. */
+.raycast .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 24px; }
+@container (max-width: 72px) {
+  .raycast .margin-sidebar .split-pane-btn > .row-sound ~ .title { display: none; }
+  .raycast .margin-sidebar .split-pane-btn:has(> .row-sound) > .avatar { position: absolute; left: 25%; max-width: 44%; height: auto; aspect-ratio: 1; margin: 0; translate: -50% 0; }
+  .raycast .margin-sidebar .split-pane-btn:has(> .row-sound):is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar { visibility: hidden; }
+  .raycast .margin-sidebar .split-pane-btn > .row-sound { position: absolute; right: 25%; width: min(46%, 22px); margin: 0; translate: 50% 0; }
+  .raycast .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 75%; width: min(46%, 22px); translate: 50% 0; }
+  .raycast .margin-sidebar .split-pane-btn > :is(.row-sound, .icon) { grid-template-columns: 100%; }
+  .raycast .margin-sidebar .split-pane-btn > :is(.row-sound, .icon) svg { max-width: 100%; }
 }
 /* A pin away from its address: a slash, and its picture is the way back (with ⌘, the page out as a tab). */
 .raycast .margin-sidebar .pin.drifted > .avatar { position: relative; z-index: 1; pointer-events: none; }

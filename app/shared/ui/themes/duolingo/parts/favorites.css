@@ -1,6 +1,6 @@
 /* Favorites: the path. Round thick coins, side by side but each a little lower or higher than the last, so the row winds, in
    the units' colors; one that isn't open has its sign on a tint instead of on white, the one in front has a ring round it. */
-.duolingo .margin-sidebar .favorites { --wave: 7px; --t: min(var(--k-tile), calc((var(--width) - 2 * var(--pad)) / var(--fav-cols, 4) - 9px)); --ring: min(7px, calc(var(--t) * .15)); flex: none; display: grid; grid-template-columns: repeat(var(--fav-cols, 4), minmax(0, 1fr)); gap: calc(var(--k-tile-gap) + 6px) 0; max-height: 42vh; margin: 0 calc(-1 * var(--pad)); padding: 8px var(--pad) calc(var(--wave) + 13px); overflow: hidden auto; scrollbar-width: none; }
+.duolingo .margin-sidebar .favorites { --wave: 7px; --t: min(var(--k-tile), calc((var(--width) - 2 * var(--pad)) / var(--fav-cols, 4) - 9px)); --ring: min(7px, calc(var(--t) * .15)); flex: 0 4 auto; min-height: calc(var(--t) + var(--wave) + 17px); display: grid; grid-template-columns: repeat(var(--fav-cols, 4), minmax(0, 1fr)); gap: calc(var(--k-tile-gap) + 6px) 0; max-height: 42vh; margin: 0 calc(-1 * var(--pad)); padding: 8px var(--pad) calc(var(--wave) + 13px); overflow: hidden auto; scrollbar-width: none; }
 .duolingo .margin-sidebar .favorite-tile { --c: #58cc02; --cl: #58a700; position: relative; justify-self: center; display: grid; place-items: center; box-sizing: border-box; width: calc(var(--t) + 4px); height: calc(var(--t) - 4px); border-radius: 50%; background: var(--c); box-shadow: 0 6px 0 var(--cl); color: var(--k-fg); outline: none; }
 /* (Eight to a turn, whatever the row: down, round, up, round.) */
 .duolingo .margin-sidebar .favorite-tile:is(:nth-of-type(8n+2), :nth-of-type(8n+3), :nth-of-type(8n+5), :nth-of-type(8n+8)) { top: var(--wave); }
@@ -41,3 +41,7 @@
   .duolingo .margin-sidebar .favorite-tile.active::after { animation: duolingo-ring 280ms linear; }
 }
 @keyframes duolingo-ring { 0% { transform: scale(.86); } 55% { transform: scale(1.05); } 78% { transform: scale(.99); } 100% { transform: none; } }
+/* A short path in a low window. The rest scroll under it. */
+@media (max-height: 580px) {
+  .duolingo .margin-sidebar .favorites { --wave: 3px; min-height: calc(var(--t) + var(--wave) + 10px); padding-block: 5px calc(var(--wave) + 9px); }
+}
