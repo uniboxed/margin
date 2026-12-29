@@ -104,6 +104,7 @@
 .linear .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 30px; }
 .linear .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ .icon { visibility: hidden; }
 .linear .margin-sidebar :is(.tab, .pin, .folder-toggle) > .title.m-renaming { flex: 1; }
+.linear .margin-sidebar .title.m-renaming ~ .ln-tri { visibility: hidden; }
 .linear .margin-sidebar :is(.tab, .pin.open) > .title.m-renaming { margin-right: -22px; }
 
 /* A folder, as a project: its icon, its name, the triangle; a tick for each of its pins, lit while its page is there, and how many. */

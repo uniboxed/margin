@@ -120,6 +120,10 @@
 .arcadia.linear[m-page-slides].library-wide:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: 0 0 0 1px var(--k-line); opacity: calc(1 - var(--lib-p)); }
 .arcadia.linear[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: var(--card-radius); }
 
+/* (A split's panes round their own corners, the page's top ones too under the header: only the header's line stays over them.) */
+.arcadia.linear:has(> .page[m-split]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: var(--card-radius); }
+.arcadia.linear:has(> .page[m-split]) .card-edge { box-shadow: none; }
+
 /* The browser's own controls, on the page and in every panel. */
 @layer margin-controls {
   ::selection { background: color-mix(in srgb, var(--accent) 34%, transparent); }

@@ -13,7 +13,7 @@
   .icon[aria-selected="true"] { background: var(--ln-soft-hover); box-shadow: inset 0 0 0 1px var(--k-surface-line); }
   .icon:active { transform: none; background: var(--ln-soft-hover); }
   .ui-foot { padding: 6px; border-color: var(--k-surface-line); }
-  .groups button { width: 24px; height: 26px; border-radius: 6px; color: var(--k-surface-muted); }
+  .groups button { display: grid; place-items: center; min-width: 0; width: 24px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; box-shadow: none; color: var(--k-surface-muted); }
   .groups button:hover { background: var(--ln-soft); color: var(--k-surface-fg); }
   .groups button[aria-pressed="true"] { background: var(--ln-soft-hover); color: var(--k-surface-fg); }
 }

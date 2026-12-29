@@ -14,6 +14,8 @@
   .item i svg { width: 16px; height: 16px; stroke-width: 1.5; }
   strong { font-weight: 510; }
   .ui-tool { display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0; }
+  /* (Asked again, it has the words "Remove?" and the keys: words keep their size.) */
+  .ui-tool[data-does="remove"]:not(:focus) { font-size: 20px; font-weight: 400; line-height: 1; }
   .empty { justify-items: start; align-items: flex-start; gap: 4px; box-sizing: border-box; width: min(100%, 300px); margin: auto; padding: 24px 24px 56px; text-align: left; }
   .empty svg { width: 32px; height: 32px; margin: 0 0 12px -2px; opacity: 1; color: var(--ln-open); stroke-width: 1.5; }
   .empty strong { font-size: 15px; font-weight: 590; line-height: 22px; letter-spacing: -.01em; }

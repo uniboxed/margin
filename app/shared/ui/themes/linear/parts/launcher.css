@@ -14,6 +14,8 @@
 .linear .launcher :is(.tile, .archive-row):hover { background: var(--k-hover); }
 .linear .launcher :is(.tile, .archive-row):active { background: var(--k-press); }
 .linear .launcher :is(.ln-tick) { width: 14px; height: 14px; }
+/* (This page doesn't say which pins are open: the ring of a page that isn't there yet, as a pin's in the sidebar.) */
+.linear .launcher .tile > .ln-mark > .ln-ring { stroke-dasharray: 2.1 1.5; stroke-dashoffset: 1.05; }
 .linear .launcher .avatar { flex: none; width: 16px; height: 16px; border-radius: 4px; }
 .linear .launcher img.avatar.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; }
 .linear .launcher :is(.tile, .archive-row) .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
