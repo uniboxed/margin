@@ -105,6 +105,11 @@ final class Downloads {
 
     private(set) var folder: URL?
     private var files: [String: URL] = [:] // an id the UI was given → its file
+    // Only what the person has already let the Library list. A list never includes a path.
+    var askRows: [[String: String]] {
+        guard folder != nil else { return [] }
+        return files.prefix(200).map { ["id": $0.key, "name": $0.value.lastPathComponent] }
+    }
     private var ids: [String: String] = [:] // a path → its id, the same at every reading
     private var seen = DownloadsSeen()
     private var quiet: Set<String> = [] // running, but not from Margin: never said

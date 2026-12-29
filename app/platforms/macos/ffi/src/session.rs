@@ -199,9 +199,9 @@ pub type MarginSessionFollow =
     extern "C" fn(ctx: *mut c_void, placement: *const MarginPlacement, rects: *const MarginHostRect, n: usize);
 
 pub struct MarginSession {
-    session: Session,
+    pub(crate) session: Session,
     follow: std::rc::Rc<std::cell::Cell<Option<MarginSessionFollow>>>,
-    library: *const MarginLibrary,
+    pub(crate) library: *const MarginLibrary,
 }
 
 struct SwiftPorts {

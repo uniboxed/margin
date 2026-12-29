@@ -84,7 +84,7 @@ enum AppCommand: String, CaseIterable {
     // A split's pane beside the focused one, and the focused one moved there (docs/FLEX-SPLIT.md step 4).
     case focusPaneLeft = "focus-pane-left", focusPaneRight = "focus-pane-right", focusPaneUp = "focus-pane-up", focusPaneDown = "focus-pane-down"
     case movePaneLeft = "move-pane-left", movePaneRight = "move-pane-right", movePaneUp = "move-pane-up", movePaneDown = "move-pane-down"
-    case askIntelligence = "ask-intelligence" // Ask Smart Intelligence about what's shown (SmartChat.swift), while Ask is on
+    case askIntelligence = "ask-intelligence" // Ask in Margin, while Ask is on
     case editTheme = "edit-theme", themeChanges = "theme-changes" // the theme's controls, and its list of changes, in Ask's panel (`AppFeature`)
 
     // The number in a numbered key's name (space-1…9, item-1…9), for the page's `space-index` and `item-index`.
