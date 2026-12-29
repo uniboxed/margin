@@ -427,7 +427,7 @@ on('spaces', 'space-title', 'The space’s name under the pointer', { library: f
 on('spaces', 'space-editor', 'A space edited', { library: full }, SIDE, (s) => s.run('space.edit', 'home'));
 on('spaces', 'space-new', 'Create a Space', { library: full }, 'window', async (s) => { await s.run('newSpace.open'); await s.dress(); });
 
-const LIB: Crop = { around: ['.library'], margin: 14 };
+const LIB: Crop = { around: ['.library', 'm-menu [role=menu]'], all: true, margin: 14 };
 const thumb = (a: string, b: string, k: number) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="${a}"/><circle cx="${30 + k * 12}" cy="${36 + k * 4}" r="${16 + k * 2}" fill="${b}"/><path d="M0 ${92 - k * 4}q30-${18 + k * 3} 60 0t60 0v40H0z" fill="${b}" opacity=".55"/></svg>`;
 const SHOTS = [['Harbour.png', '#28536b', '#c2948a'], ['Bench by the window.png', '#7ea8be', '#f6f0ed'], ['Roll nine.png', '#bbb193', '#28536b'], ['Rehearsal.mov', '#3b2f4a', '#e2a63d'], ['Tram stop.png', '#e4572e', '#fff3e0'], ['Slate letters.png', '#4a5859', '#f4d6cc'], ['Loaf.png', '#c97b2d', '#fff2d8'], ['North window.png', '#a8c5a0', '#3d5a45']];
 const ANSWERS = {
@@ -478,9 +478,15 @@ libSurface('archive-none', 'A search with nothing found', 'archive', {}, async (
 libSurface('downloads-none', 'A search with nothing found', 'downloads', {}, async (s) => { await inPanel(s, '.docked .row'); await s.page.keyboard.insertText('zeppelin'); });
 libSurface('archive-filter', 'The archive’s days to choose from', 'archive', {}, async (s) => { await s.run('library.filter', 'toggle'); });
 libSurface('archive-hover', 'An archived tab under the pointer', 'archive', {}, async (s) => { await s.page.mouse.move(...await inPanel(s, '.lib-row:nth-of-type(3) .lib-link, .lib-link')); });
+libSurface('archive-menu', 'An archived tab’s menu', 'archive', {}, async (s) => {
+  await s.page.mouse.click(...await inPanel(s, '.lib-link'), { button: 'right' });
+  await s.page.locator('m-menu .menu-item').first().waitFor();
+});
 libSurface('archive-keys', 'An archived tab the keys are at', 'archive', {}, async (s) => { await s.page.keyboard.press('ArrowDown'); await s.page.keyboard.press('ArrowDown'); });
 libSurface('downloads-hover', 'A file under the pointer', 'downloads', {}, async (s) => { await s.page.mouse.move(...await inPanel(s, '.docked .row')); });
 libSurface('downloads-options', 'The folder’s options', 'downloads', {}, async (s) => { await inPanel(s, '.docked .row'); await press(s, '.docked .more'); });
+libSurface('downloads-keys', 'A file with the keys', 'downloads', {}, async (s) => { await inPanel(s, '.docked .row'); await s.page.keyboard.press('ArrowDown'); });
+libSurface('downloads-compact', 'Downloads in a 900 by 700 window', 'downloads', { size: [900, 700] });
 libSurface('downloads-low', 'Downloads in a small window', 'downloads', { size: [900, 520] });
 libSurface('media-right', 'Media, the sidebar at the right', 'media', { settings: { sidebarSide: 'right' } });
 // (The app sends its files' pictures as PNGs or JPEGs: drawn once in each page.)
