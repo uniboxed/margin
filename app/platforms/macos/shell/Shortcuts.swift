@@ -158,7 +158,7 @@ extension ShortcutSet {
     /// Chrome or Edge, any channel (the core's rule).
     static func isChromium(_ bundle: String) -> Bool { KeysCore.bytes(bundle) { margin_keys_is_chromium($0, $1) } }
 
-    /// The keys Margin holds now (the core's `held`): a hosted app in front keeps its sidebar key and its own ⌘L, ⌘D,
+    /// The keys Margin holds now (the core's `held`): a hosted app in front keeps its own ⌘L, ⌘D,
     /// ⌘1–9… unless it's a browser; a numbered key with nothing behind it (more than the window's spaces or rows, its
     /// page says them) isn't held, so the press reaches the app in front. Counts not said yet: every number held.
     static func held(_ bindings: [Combo: AppCommand], marginInFront: Bool, browser: Bool, spaces: Int?, items: Int?) -> [Combo: AppCommand] {

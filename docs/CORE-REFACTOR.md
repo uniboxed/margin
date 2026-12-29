@@ -78,7 +78,7 @@ against the core.
 - Rust gains Swift's 24 newer commands (copy-url, focus-address, toggle-pin, reopen-archived, Quick Tab, add-split,
   space-1…9, item-1…9) with `browserOnly`, `spaceNumber`, `itemNumber`; the guards (`hostedActive`, `guardsQuit` with
   7952b652's meaning, `guardsAppKeys`, the seven `AppKey`s, the quit combos), `held` (a hosted app that isn't a browser
-  loses the sidebar key and the browser-only keys; numbered keys past the window's row counts aren't held), and a Mac
+  loses the browser-only keys; numbered keys past the window's row counts aren't held), and a Mac
   key-code table (Carbon kVK, checked against Carbon's constants by the app's tests). The newer commands have **no
   Windows default** yet and are never bound on Windows, whatever a copy sends: the Windows shell's old design keeps its
   seven keys exactly; the Windows hosted design decides the rest.

@@ -769,8 +769,9 @@ pub fn bindings_for_front(
 }
 
 /// The keys Margin holds now, of `bindings` (Margin hosting apps in its own window): a hosted app in front
-/// (`margin_in_front` false) keeps its sidebar key, and its own ⌘L, ⌘D, ⌘1–9… unless it's a browser
-/// ([`AppCommand::browser_only`]); a numbered key with nothing behind it (more than the window's `spaces`, or its
+/// (`margin_in_front` false) keeps its own ⌘L, ⌘D, ⌘1–9… unless it's a browser
+/// ([`AppCommand::browser_only`]); the sidebar's key is Margin's over it too (in full screen with the sidebar hidden
+/// it's the only key to it); a numbered key with nothing behind it (more than the window's `spaces`, or its
 /// sidebar's rows, `items`: its page says them) isn't held at all, so the press reaches the app in front (a hot key
 /// can't pass one on). Counts not said yet: every number held.
 pub fn held(
@@ -783,7 +784,7 @@ pub fn held(
     bindings
         .iter()
         .filter(|(_, command)| {
-            if !margin_in_front && (**command == AppCommand::ToggleSidebar || (command.browser_only() && !browser)) {
+            if !margin_in_front && command.browser_only() && !browser {
                 return false;
             }
             if let (Some(n), Some(spaces)) = (command.space_number(), spaces) {
@@ -1820,7 +1821,7 @@ mod tests {
         assert_eq!(moved.get(&c("Meta+Digit1")), None);
         assert_eq!(moved.get(&c("Meta+Digit2")), Some(&AppCommand::Item2));
         let native = held(&all, false, false, Some(3), Some(5));
-        for k in ["Meta+KeyL", "Meta+KeyD", "Meta+Digit1", "Alt+KeyS"] {
+        for k in ["Meta+KeyL", "Meta+KeyD", "Meta+Digit1"] {
             assert_eq!(native.get(&c(k)), None, "a native app in front keeps its {k}");
         }
         assert_eq!(native.get(&c("Ctrl+Digit3")), Some(&AppCommand::Space3));
@@ -1837,7 +1838,7 @@ mod tests {
         assert_eq!(chrome.get(&c("Meta+KeyL")), Some(&AppCommand::FocusAddress));
         assert_eq!(chrome.get(&c("Meta+Digit5")), Some(&AppCommand::Item5));
         assert_eq!(chrome.get(&c("Meta+Digit6")), None, "past the sidebar's rows");
-        assert_eq!(chrome.get(&c("Alt+KeyS")), None, "the sidebar key stays the app's");
+        assert_eq!(chrome.get(&c("Alt+KeyS")), Some(&AppCommand::ToggleSidebar), "and over a page");
         assert_eq!(held(&all, true, false, None, None).len(), all.len(), "Margin in front, counts not said: all");
         assert!(
             held(&all, true, false, Some(1), Some(0))
@@ -1879,6 +1880,7 @@ mod tests {
         let a = |quitting: bool, pid: Option<u32>, hosted: bool, open: bool, here: bool| {
             guards_app_keys(f(pid, hosted, open, here), quitting)
         };
+        assert_eq!(native.get(&c("Alt+KeyS")), Some(&AppCommand::ToggleSidebar), "the sidebar's key over an app");
         assert!(a(false, Some(20), true, true, true));
         assert!(
             !a(false, Some(1), false, true, true)
