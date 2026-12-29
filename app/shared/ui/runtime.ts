@@ -2569,6 +2569,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       // The palette's own rows (shared/search.ts `local` actions).
       // A command (margin-core library/commands.rs): its steps in order, each an action checked and run as Margin's own.
       case 'palette.command': {
+        if (arg?.[0]?.name === 'ask.typed' && typeof arg[0].arg === 'string') return behaviors.ask.compose(arg[0].arg);
         let ran = false;
         for (const step of Array.isArray(arg) ? arg : []) if (typeof step?.name === 'string') ran = dispatch(step.name, step.arg ?? undefined, 'behavior') !== false || ran;
         return ran;

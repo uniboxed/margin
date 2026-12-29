@@ -176,7 +176,7 @@ export type Host = {
   ask?(name: string, arg?: any): Promise<Answer>,
   onAsk?(take: (msg: AskPush) => void): () => void,
   /** The script of Ask's panel (ui/ask/index.ts), read once, when the panel is first opened; null: it isn't there. */
-  askScript?(): Promise<{ askPanel: typeof import('./ask/panel.ts').askPanel } | null>,
+  askScript?(): Promise<{ askPanel: typeof import('./ask/panel.ts').askPanel, settingsAI?: typeof import('./ask/embedded.ts').settingsAI } | null>,
   // Margin.app's imported themes (ui/host-app.ts), for Settings' Remove prompt.
   readonly userThemes?: any[],
   /** Read the saved theme's CSS for the local Share confirmation. */

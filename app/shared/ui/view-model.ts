@@ -1574,7 +1574,8 @@ function siteOf(p: NonNullable<UiState['palette']>, spaceColor = '') {
  *  choice), in their order. */
 export function settingsCategoriesOffered(features: Record<string, any> | null | undefined) {
   return SETTINGS_CATEGORIES.filter((c) => (c.id !== 'apps' || !!features?.appDock) &&
-    (c.id !== 'browser' || !!features?.browserChoice) && (c.id !== 'brief' || !!features?.briefAi));
+    (c.id !== 'browser' || !!features?.browserChoice) && (c.id !== 'brief' || !!features?.briefAi || !!features?.ask))
+    .map((c) => c.id === 'brief' && features?.ask ? { ...c, label: 'AI', help: 'Choose who answers your questions.' } : c);
 }
 
 /**
@@ -1600,7 +1601,21 @@ export function paletteContext(ui: UiState, platform: ViewModelInput['platform']
 export function paletteItems(rawState: any, ui: UiState, platform: ViewModelInput['platform']) {
   const state = usable(rawState);
   if (!state || !ui.palette?.open) return [];
-  return rankPalette(state, ui.palette.query ?? '', paletteContext(ui, platform, state));
+  return ranked(state, ui, platform);
+}
+
+// A last choice, never the first or an automatic completion. Only picking it puts the words in Ask's field.
+function ranked(state: State, ui: UiState, platform: ViewModelInput['platform']) {
+  const query = ui.palette?.query ?? '';
+  const items = rankPalette(state, query, paletteContext(ui, platform, state));
+  const text = query.trim();
+  if (platform?.features?.ask && state.settings.smartAsk !== false && state.settings.smartIntelligence !== false
+      && text && text.length <= 20_000 && items.length && !ui.palette?.site && !ui.palette?.split) {
+    const title = 'Ask “' + text + '”';
+    items.push({ id: 'ask:typed', kind: 'command', icon: 'ask', title, subtitle: '', parts: [{ text: title }],
+      action: { run: [{ name: 'ask.typed', arg: text }] } });
+  }
+  return items;
 }
 
 const EMPTY_PARTS: CommandPartRow[] = Object.freeze([]) as unknown as CommandPartRow[];
@@ -1710,7 +1725,7 @@ function paletteView(state: State, ui: UiState, platform: ViewModelInput['platfo
   let fieldIcon: string | null = null;
   if (paletteUi.open) {
     const compact = arcadiaBuilt(ui.theme?.id);
-    const items = rankPalette(state, paletteUi.query ?? '', paletteContext(ui, platform, state));
+    const items = ranked(state, ui, platform);
     const choose = items[0]?.requiresChoice && paletteUi.selected == null;
     const at = items.length && !choose ? Math.min(Math.max(0, paletteUi.selected ?? 0), items.length - 1) : -1;
     const typed = paletteUi.noComplete ? '' : paletteUi.query ?? '';

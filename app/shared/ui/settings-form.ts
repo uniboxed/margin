@@ -240,7 +240,8 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
     }));
   }
   // The Brief's AI (Margin.app on the Mac: ui/brief-settings.ts), in its own category, with its on/off switches.
-  list.push(...briefFields(f.briefAi, smartState(s), status, field, ui.briefPreview));
+  if (f.ask) list.push(field({ id: 'smartAsk', kind: 'toggle', label: 'Ask in Margin', checked: smartState(s).on && smartState(s).ask }));
+  else list.push(...briefFields(f.briefAi, smartState(s), status, field, ui.briefPreview));
   if (f.pageToolbar) {
     list.push(field({
       id: 'pageToolbar', kind: 'toggle', label: 'Show toolbar above the page',

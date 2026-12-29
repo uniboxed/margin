@@ -119,6 +119,9 @@ export function installSettings(rt: SettingsHost) {
     // The active theme's own settings (fields Margin made from its theme.json) save only updateThemeSettings for it.
     const request = f?.fromTheme ? saveThemeField(f, value, rt.themeInfo ?? null) : saveField(f, value, rt.state?.settings);
     if (!request) { sync(); return false; } // back to what's saved
+    if (f?.id === 'smartAsk' && value === true && rt.host.platform?.features?.ask && request.type === 'updateSettings' && rt.state?.settings?.smartIntelligence === false) {
+      request.payload.patch.smartIntelligence = true;
+    }
     void rt.host.send(request.type, request.payload);
     // (The OS's own setting: the switch goes back to what it is until the app says what it asked.)
     if (f?.id === 'defaultBrowser') sync();

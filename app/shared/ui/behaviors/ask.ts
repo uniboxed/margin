@@ -30,7 +30,27 @@ const NAMES: Readonly<Record<Face, string>> = { talk: 'Ask', edit: 'Edit Theme',
 export function installAsk(rt: Rt) {
   const { doc, view } = rt;
   type Open = { host: HTMLElement, root: ShadowRoot, panel: HTMLElement, place: HTMLStyleElement, face: Face, in: AskPanel | null, small: boolean, resized: ResizeObserver };
-  let open: Open | null = null;
+  let open: Open | null = null, draft = '';
+  let settings: { mount: HTMLElement, off?: () => void } | null = null;
+  function leaveSettings() {
+    settings?.off?.();
+    settings?.mount.remove();
+    settings = null;
+  }
+  function settingsPane() {
+    const tab = rt.vm?.settingsTab;
+    const pane = tab && !rt.ui.briefPage && ['brief', 'ai'].includes(tab.current.id) && has('talk')
+      ? view.rootElement()?.querySelector('.settings-pane .settings-slot') : null;
+    if (settings && pane?.parentElement === settings.mount.parentElement && settings.mount.isConnected) return;
+    if (settings) leaveSettings();
+    if (!pane) return;
+    const mount = doc.createElement('margin-ai');
+    pane.after(mount);
+    settings = { mount };
+    void rt.host.askScript?.().then((script) => {
+      if (settings?.mount === mount && script?.settingsAI) settings.off = script.settingsAI(rt, mount);
+    });
+  }
   /** The app has it (an OS's list of features), in Margin.app's own window. */
   const has = (face: Face) => {
     if (!rt.host.appWindow) return false;
@@ -92,6 +112,7 @@ export function installAsk(rt: Rt) {
           if (!!rt.ui.askDot !== dot) rt.setUi({ askDot: dot });
         },
       });
+      if (draft) { at.in.show('talk', draft); draft = ''; }
       // (The person may have gone elsewhere with the keys while it was read.)
       if (root.activeElement === panel) at.in.field()?.focus({ preventScroll: true });
       rt.panelChanged();
@@ -123,9 +144,17 @@ export function installAsk(rt: Rt) {
 
   return {
     toggle,
+    compose(text: string) {
+      if (!has('talk')) return false;
+      draft = text;
+      rt.setUi({ ask: 'talk' });
+      if (open?.in) { open.in.show('talk', draft); draft = ''; }
+      return true;
+    },
     afterRender() {
+      settingsPane();
       const face = rt.ui.ask && has(rt.ui.ask) ? rt.ui.ask : null;
-      if (!face) { if (open) hide(); return; }
+      if (!face) { draft = ''; if (open) hide(); return; }
       if (!open) return show(face);
       open.in?.update(has('talk'));
       if (open.face !== face) {
@@ -143,6 +172,6 @@ export function installAsk(rt: Rt) {
     },
     /** What's in it, for the tests (closed to the page). */
     parts: () => open?.root ?? null,
-    destroy: () => { if (open) { open.resized.disconnect(); open.in?.destroy(); open.host.remove(); open = null; } },
+    destroy: () => { leaveSettings(); if (open) { open.resized.disconnect(); open.in?.destroy(); open.host.remove(); open = null; } },
   };
 }
