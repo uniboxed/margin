@@ -144,6 +144,60 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   raycast: look('#ff6363', 0.13, '#dfdfe3', '#0b0b0d', 0.11),
 };
 
+// The looks with a desktop or a wallpaper of their own under everything (their look.css: --ray, --w-light, --o-s1 to --o-s4,
+// --u-wall, --w1 to --w5), as big as a space's card: `paint`, a CSS background, and `on`, the colours in it words are read on.
+// (Ubuntu's stops short of its orange, Omarchy's of its sunset. `k`: how strong what's laid over the ground is.)
+const WHITE = { r: 1, g: 1, b: 1 };
+const WALLS: Record<string, (space: Rgb, dark: boolean, ground: Rgb, k: number) => { paint: string, on: Rgb[] }> = {
+  aqua: (_, dark, ground, k) => {
+    const a = (dark ? 0.06 : 0.26) * k, ray = rgbCss(WHITE, a), lit = mix(WHITE, a, ground);
+    return { paint: `radial-gradient(150% 300px at 18% 108%, transparent 61%, ${ray} 61.3%, transparent 78%), radial-gradient(130% 260px at -14% 12%, transparent 57%, ${ray} 57.3%, transparent 82%)`, on: [ground, lit, mix(WHITE, a, lit)] };
+  },
+  aero: (_, dark, ground, k) => {
+    const a = (dark ? 0.09 : 0.46) * k, s = rgbCss(WHITE, a), o = rgbCss(WHITE, 0);
+    return { paint: `linear-gradient(115deg, ${o} 9%, ${s} 9.2%, ${o} 27%, ${o} 38%, ${s} 38.2%, ${o} 47%, ${o} 71%, ${s} 71.2%, ${o} 86%)`, on: [ground, mix(WHITE, a, ground)] };
+  },
+  omarchy: (space, dark) => {
+    const sky = (dark ? ['#112033', '#3c3a61', '#725999'] : ['#f3fff7', '#fffef3', '#fff6ec', '#fff0af']).map((c) => mix(space, 0.28, hex(c)));
+    return { paint: `linear-gradient(${sky.map(rgbToHex).join(', ')})`, on: sky };
+  },
+  ubuntu: () => {
+    const wall = ['#2c001e', '#5e2750', '#77216f', '#a93743'].map(hex);
+    return {
+      paint: `conic-gradient(from 0deg at 60% 58%, rgba(255, 255, 255, 0.05) 23.8deg, transparent 24deg 60.6deg, rgba(255, 255, 255, 0.07) 60.8deg 155.4deg, rgba(0, 0, 0, 0.1) 155.6deg 238deg, transparent 238.2deg 338.8deg, rgba(255, 255, 255, 0.05) 339deg), linear-gradient(118deg, #2c001e, #5e2750 30%, #77216f 60%, #a93743 112%)`,
+      on: [...wall, ...wall.map((c) => mix(WHITE, 0.07, c))],
+    };
+  },
+  plasma: (space, dark) => {
+    const [w1, w2, w3, w4] = (dark ? [[0.43, 0.12, -14], [0.45, 0.13, 12], [0.45, 0.12, 44], [0.25, 0.09, 0]] : [[0.72, 0.13, -25], [0.76, 0.11, 12], [0.75, 0.11, 48], [0.56, 0.17, 0]])
+      .map(([L, maxC, turn]) => { const c = fromOklch(space, { L, maxC, turn }); return { r: clamp01(c.r), g: clamp01(c.g), b: clamp01(c.b) }; });
+    const top = hex(dark ? '#b9bdf5' : '#ffffff'), wall = [w1, w2, w3];
+    return {
+      paint: `linear-gradient(117deg, transparent 63%, ${rgbCss(top, 0.14)} 63.1%), linear-gradient(-116deg, transparent 65%, ${rgbCss(top, 0.12)} 65.1%), linear-gradient(98deg, transparent 38%, ${rgbCss(w4, 0.3)} 38.1%, transparent 74%), linear-gradient(90deg, ${wall.map(rgbToHex).join(', ')})`,
+      on: [...wall, ...wall.map((c) => mix(top, 0.24, c)), ...wall.map((c) => mix(w4, 0.3, c))],
+    };
+  },
+};
+
+/** What a space's card in the Library shows of its theme: the ground's colour, what the theme paints on it (its desktop, its
+ *  dots), the words' palette on that, and whether those are light. Null for a theme Margin doesn't know. */
+export type CardGround = { color: string, paint: string | null, vars: Record<string, string>, dark: boolean };
+export function cardGround(id: string, color: string | null | undefined, appearance: Appearance, chosen: Chosen = {}): CardGround | null {
+  const ground = themeGround(id, color, appearance, chosen);
+  if (!ground) return null;
+  let { under: paint, vars } = ground;
+  const space = (typeof color === 'string' ? hexToRgb(color.trim()) : null) ?? hex(GROUNDS[id].space), wall = chosen.lights === 'off' ? null : WALLS[id];
+  // (As strong as words still read all over it: in some colours half, or a quarter; none, its colour alone.)
+  if (wall) for (const k of [1, 0.5, 0.25]) {
+    const { paint: drawn, on } = wall(space, appearance === 'dark', hex(ground.color), k);
+    const reads = on.map((c) => paletteOn(c, appearance)).find((v) => on.every((c) => contrast(hex(v['--m-fg']), c) >= 4.5));
+    if (reads) { paint = drawn; vars = reads; break; }
+  }
+  return { color: ground.color, paint, vars, dark: oklchOf(hex(vars['--m-fg']))[0] > 0.5 };
+}
+/** Whether the theme's own cards are drawn on its desktop by Margin too: every other theme draws its own spaces' cards itself. */
+export const paintsCards = (id: string) => id === 'aqua' || id === 'aero' || id === 'omarchy';
+
 /** Whether Margin knows theme `id`'s ground (a built-in's). */
 export const knowsGround = (id: string | null | undefined) => typeof id === 'string' && Object.hasOwn(GROUNDS, id);
 

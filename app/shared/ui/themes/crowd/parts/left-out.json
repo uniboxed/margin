@@ -30,8 +30,7 @@
     "[aria-checked]": "A card's colors are the space editor's stops (space-editor.css), on a card too",
     "[m-background]": "The board is opaque, over a picture too",
     "[m-changed]": "A section's pictogram stands still when it's chosen: the stop on the line gets larger",
-    "[m-page-slides]": "No shadow between the board and the page to take away",
-    "[m-grounded]": "A card is a strip of map on its own paper, not on the space's picture"
+    "[m-page-slides]": "No shadow between the board and the page to take away"
   },
   "palette": {
     ".dark-ink": "The chosen row is white with black words, never the space's or a site's color",

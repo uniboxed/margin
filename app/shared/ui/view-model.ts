@@ -311,6 +311,8 @@ export type LibraryView = {
   /** Spaces: Arc's space manager across the window (`wide`), a card per space (`spaces`) as its sidebar shows it. */
   wide: boolean,
   spaces: LibrarySpaceCard[],
+  /** How many cards Spaces has, shown or not: how wide it is, before they're drawn and as they go. */
+  count: number,
 };
 /** A space as the Library's Spaces cards draw it: its name, icon, colour, profile, and its sidebar's rows. */
 export type LibrarySpaceCard = {
@@ -1313,7 +1315,7 @@ function fresh(input: ViewModelInput): ViewModel {
     settingsTab,
     settings,
     platform,
-    library: libraryView(ui.library, archive, now, ui.library?.section === 'spaces' && (ui.library?.open || ui.library?.peek) ? libraryCards(state, windowId, currentTabId, spaces, editor?.id) : [], arcadiaBuilt(ui.theme?.id)),
+    library: libraryView(ui.library, archive, now, ui.library?.section === 'spaces' && (ui.library?.open || ui.library?.peek) ? libraryCards(state, windowId, currentTabId, spaces, editor?.id) : [], arcadiaBuilt(ui.theme?.id), spaces.length),
     newSpace,
   };
 }
@@ -1358,7 +1360,7 @@ const LIBRARY_EMPTY: Record<string, { title: string, text: string, x?: boolean, 
 const ARCHIVE_KEEPS = 200;
 
 /** The Library as the theme draws it (LibraryView): its rail, the section shown, its archived tabs by day. */
-export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: number, cards: LibrarySpaceCard[] = [], expanded = false): LibraryView {
+export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: number, cards: LibrarySpaceCard[] = [], expanded = false, count = cards.length): LibraryView {
   const section = typeof ui?.section === 'string' && (LIBRARY_SECTIONS as readonly string[]).includes(ui.section) ? ui.section : 'archive';
   const query = typeof ui?.query === 'string' ? ui.query.slice(0, 200) : '';
   const isArchive = section === 'archive';
@@ -1406,7 +1408,7 @@ export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: 
     note: isArchive && archive.length >= ARCHIVE_KEEPS && !filtered && !query.trim() ? `Margin keeps your last ${ARCHIVE_KEEPS} archived tabs.` : '',
     editing: !!ui?.open && cards.some((c) => c.editing),
     wide: section === 'spaces',
-    spaces: cards,
+    spaces: cards, count,
   };
 }
 

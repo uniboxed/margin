@@ -1102,7 +1102,18 @@ host. Immutable: rows that didn't change are the same objects.
   (Spaces: Arc's space manager across the window, a card per space: `id`, `name`, `emoji`, `iconless`, `color`,
   `active`, `profile`, `hasProfile`, `ground` (a gradient of its background's colours, or ''), `pinned` (its folders
   and pins as its sidebar shows them, folders' pins after them), `today`, `hasPinned`, `hasToday`, `editing` (draw an
-  `<m-editor>` on this card); only while shown).
+  `<m-editor>` on this card); only while shown) and `count` (how many cards there are, shown or not). Spaces is as wide
+  as its cards need, up to the window: Arcadia's root has `m-style:--lib-cards="{{library.count}}"`, and `--lib-full` is
+  the room without a card (`--lib-rest`: rail, edges, the last column's "+") and `--lib-step` (a card and its gap) for
+  each, at most the window but `--lib-edge`; a look with other cards sets those three. Past that the row scrolls, the
+  space on screen in sight. A card is as high as its own rows, up to the row's height, and its list scrolls then. While
+  a card comes or goes the root has `m-library-wide-slide="cards"` and `--m-library-cards` (the count, moving in
+  fractions: read it before `--lib-cards`), and Margin moves the cards itself. After the last card a "+"
+  (`.lc-new` > `.lc-add`, `space.new`). A card marked `m-ground="space"` has its space's own background drawn on it:
+  its colours and grain, its picture, or the ground of its own theme (with what that theme paints on its desktop), and
+  it has `m-grounded`, the space's own light or dark (`color-scheme`) and `--m-fg` and the rest. It has to be
+  `position: relative`, or the background covers the section; let it be seen (at least the card's head or a frame),
+  and draw what stands on it in `--m-fg` and `--m-fg-2`.
 - `newSpace` (Arc's Create a Space while it's open, else null): `name`, `emoji`, `color` (the colour the space will
   get; `space.color` is it meanwhile, so the sidebar is drawn in it), `colors[]` (as the editor's), `hasProfiles`, `profile` (its name) and
   `profileId` (Margin.app's profiles of the space's browser, for its Profile menu) and `profileLabel` ("Profile: Work"), `canCreate` (a name typed) and

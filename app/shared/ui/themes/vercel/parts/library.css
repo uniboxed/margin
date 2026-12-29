@@ -86,12 +86,21 @@
 .arcadia.vercel[m-sidebar-fixed] :is(.lib-filter, .lib-ranges, .v-ago) { display: none; }
 
 /* Its Spaces, over the page: a card for each on the grid's own ground, its sign in its color, its tabs under it. */
-.arcadia.vercel[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia.vercel[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
 .arcadia.vercel[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
 .arcadia.vercel.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
 .arcadia.vercel[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
-.vercel .lib-spaces { flex: 1; display: flex; gap: 16px; min-height: 0; padding: 16px; overflow-x: auto; overscroll-behavior: contain; }
-.vercel .lib-card { flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 280px; height: 100%; overflow: hidden; border: 1px solid var(--k-surface-line); border-radius: 12px; background: var(--k-surface); color: var(--k-surface-fg); }
+.arcadia.vercel { --lib-step: 296px; --lib-rest: 65px; }
+.vercel .lib-spaces { flex: 1; display: flex; align-items: flex-start; gap: 16px; min-height: 0; padding: 16px; overflow-x: auto; overscroll-behavior: contain; }
+/* After the last, a new one. */
+.vercel .lc-new { flex: none; }
+.arcadia.vercel .library .lc-add { display: grid; place-items: center; box-sizing: border-box; width: 32px; height: 32px; margin-top: 6px; padding: 0; border-radius: 6px; background: none; border: 1px solid var(--k-surface-line); color: inherit; }
+.arcadia.vercel .library .lc-add svg.k-i { width: 16px; height: 16px; }
+.arcadia.vercel .library .lc-add:hover { background: var(--soft); }
+.arcadia.vercel .library .lc-add:active { background: var(--soft-2); }
+.arcadia.vercel .library .lc-add:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring); }
+.vercel .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 280px; min-height: 168px; max-height: 100%; overflow: hidden; border: 1px solid var(--k-surface-line); border-radius: 12px; background: var(--k-surface); color: var(--k-surface-fg); }
+.vercel .lib-card[m-grounded] { --k-surface-fg: var(--m-fg); --k-surface-muted: color-mix(in srgb, var(--m-fg) 84%, transparent); --k-surface-line: color-mix(in srgb, var(--m-fg) 14%, transparent); }
 .vercel .lib-card:hover { border-color: var(--edge); }
 .vercel .lib-card.active { border-color: var(--main); }
 .vercel .lc-head { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 64px; padding: 0 12px 0 8px; box-shadow: inset 0 -1px 0 var(--k-surface-line); cursor: grab; }

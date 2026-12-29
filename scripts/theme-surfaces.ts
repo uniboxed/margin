@@ -42,10 +42,19 @@ const APPS = [
 ];
 const ART = `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2b2350"/><circle cx="42" cy="22" r="11" fill="#f2b36b"/><path d="M0 46q16-12 32 0t32 0v18H0z" fill="#7d5bd0"/><path d="M0 54q16-10 32 0t32 0v10H0z" fill="#4a3796"/></svg>')}`;
 
-type Library = { full?: boolean, spaces?: number, empty?: boolean, page?: string, split?: number, axis?: 'horizontal' | 'vertical', tree?: unknown, appInFront?: boolean, archive?: boolean, background?: unknown, sound?: boolean, plain?: boolean, names?: string[], quiet?: boolean };
+type Library = { full?: boolean, spaces?: number, empty?: boolean, page?: string, split?: number, axis?: 'horizontal' | 'vertical', tree?: unknown, appInFront?: boolean, archive?: boolean, background?: unknown, sound?: boolean, plain?: boolean, names?: string[], quiet?: boolean, varied?: boolean };
 
 const NAMES = ['Home', 'Studio', 'Lisbon', 'Reading', 'Kitchen', 'Garden', 'Taxes', 'Band', 'Thesis', 'Moving house', 'Films', 'Running', 'Family', 'Side project', 'Wishlist'];
 const EMOJI = ['◆', '●', '▲', '📚', '🍋', '🌿', '🧾', '🎸', '🎓', '📦', '🎬', '', '🏡', '🛠️', '✨'];
+// Spaces as people have them: each its own background, picture or colour, some another theme, a long list and an empty one.
+const LOOKS: { background?: unknown, theme?: string, tabs: number }[] = [
+  { background: { colors: ['#5b6cf0', '#c26bd6'], intensity: 0.6, texture: 'grain', amount: 0.4 }, tabs: 3 },
+  { theme: 'omarchy', tabs: 5 },
+  { background: { colors: ['#1d4a5c'], image: { id: 'a'.repeat(64), fit: 'cover', focus: [0.5, 0.5] }, appearance: 'dark' }, tabs: 2 },
+  { background: { colors: ['#f7c7d3', '#cfe8f7'], intensity: 0.7, appearance: 'light' }, tabs: 4 },
+  { tabs: 34 }, { theme: 'luna', tabs: 2 }, { tabs: 0 }, { theme: 'material', tabs: 3 }, { theme: 'ubuntu', tabs: 1 },
+  { background: { colors: ['#20242c', '#5a2f3f', '#8a4b2a'], intensity: 0.8, appearance: 'dark' }, tabs: 6 },
+];
 const COLORS = ['', '#e0865a', '#3fa58a', '#c0577d', '#d8a531', '#5b9a4b', '#5c7fa8', '#9b5bd0', '#4a6fd4', '#b0713f', '#3a3f55', '#d5513f', '#e07aa8', '#2f93a8', '#7a8a3a'];
 
 /** The library as Margin stores it: the store's sample, and (`full`) every state a row can be in. */
@@ -62,6 +71,13 @@ export function library(theme: string, settings: Record<string, unknown>, o: Lib
     s.favorites = s.favorites.slice(0, 3);
   }
   o.names?.forEach((name, i) => { if (s.spaces[i]) s.spaces[i].name = name; });
+  if (o.varied) s.spaces.forEach((sp: any, i: number) => {
+    const { background, theme: own, tabs } = LOOKS[i % LOOKS.length];
+    if (background) sp.background = backgroundOf(background);
+    if (own && own !== theme) sp.theme = own;
+    const pages = Object.values(s.tabs as Record<string, any>).slice(0, 7);
+    if (i) for (let n = 0; n < tabs; n++) { const id = 1000 + i * 50 + n; s.tabs[id] = { ...pages[n % pages.length], id, index: id, active: false }; s.tabSpace[id] = sp.id; }
+  });
   if (o.background) s.spaces[0].background = backgroundOf(o.background);
   if (o.empty) {
     s.tabs = {}; s.tabSpace = {}; s.pins = []; s.folders = []; s.favorites = [];
@@ -450,6 +466,21 @@ for (const [section, title] of SECTIONS) {
   });
   if (section === 'spaces') continue; // (there's always a space)
   on('library', `library-${section}-empty`, `${title}, empty`, { size: [900, 800], answers: { media: { allowed: false, rows: [] }, downloads: {}, 'history.activity': { rows: [] }, 'easel.list': [] } }, LIB, async (s) => { await s.run('library.open'); await s.run('library.section', section); });
+}
+// (Spaces is as wide as its cards need: with one, with three each its own way, and with more than fit.)
+for (const n of [1, 3, 8]) {
+  on('library', `library-spaces-${n}`, `Spaces, ${n === 1 ? 'one' : `${n}, each its own`}`, { library: { spaces: n, varied: true }, size: [1440, 860] }, 'window', async (s) => {
+    await s.page.evaluate(() => { const w = window as any; w.__rt.host.pictureUrl = () => w.__testPicture; });
+    await s.page.evaluate((svg) => (window as any).__testPicture ? null : new Promise<void>((done) => {
+      const img = new Image(), c = Object.assign(document.createElement('canvas'), { width: 960, height: 960 });
+      img.onload = () => { c.getContext('2d')!.drawImage(img, 0, 0, 960, 960); (window as any).__testPicture = c.toDataURL('image/png'); done(); };
+      img.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+    }), thumb('#1d4a5c', '#e2a63d', 2).replace('viewBox', 'width="960" height="960" viewBox'));
+    await s.run('library.open');
+    await s.run('library.section', 'spaces');
+    if (n > 2) await s.page.waitForFunction(() => [...(window as any).__roots].some((r: ParentNode) => [...r.querySelectorAll<HTMLElement>('.picture')].some((p) => p.style.backgroundImage.includes('data:'))), null, { timeout: 2000 }).catch(() => {});
+    await s.dress();
+  });
 }
 // (The app sends its files' pictures as PNGs or JPEGs: drawn once in each page.)
 const thumbs = (page: Page) => page.evaluate(async (list) => {

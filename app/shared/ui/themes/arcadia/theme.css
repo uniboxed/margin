@@ -2373,6 +2373,11 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .arcadia { --lib-wide: 0; }
 .arcadia.library-wide { --lib-wide: 1; }
 .arcadia[m-library-wide-slide] { --lib-wide: var(--m-library-wide-progress, 0); }
+/* (How wide Spaces is, each look with its own three numbers: README.md `library.wide`.) */
+.arcadia {
+  --lib-edge: 56px; --lib-step: 264px; --lib-rest: 200px;
+  --lib-full: max(var(--library-width), min(100vw - var(--lib-edge), var(--lib-rest) + var(--m-library-cards, var(--lib-cards, 1)) * var(--lib-step)));
+}
 .arcadia[m-sidebar-fixed] { --library-width: var(--width); }
 .arcadia[m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { right: calc(var(--card-far) - var(--card-shift)); }
 .arcadia.library-open { --lib-p: 1; }
@@ -2736,21 +2741,23 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 /* The space being made, in front in the switcher (a dot, as Arc's dock draws it). */
 .margin-sidebar .spaces .chip.making { pointer-events: none; }
 
-/* The Library's Spaces: Arc's space manager across the window (its panel all but 56 pt of the window wide, over the
-   page, which stays where it was: 417 pt in), a row of 240 pt cards 24 pt apart, 48 pt down and up, each in its space's
-   colour (its background's colours where it has one): its name, icon and profile, its pencil, its folders, pins and
-   today's tabs as its sidebar has them, Arc's move handle and ••• at its foot. */
+/* The Library's Spaces: Arc's space manager, a row of 240 pt cards 24 pt apart, 48 pt down and up, each on its space's
+   own background: its name, icon and profile, its pencil, its folders, pins and today's tabs as its sidebar has them,
+   Arc's move handle and ••• at its foot; after the last, a new one. Arc's covers the window but 56 pt however few there
+   are, its cards as high as it; here the page is as wide as the cards need and a card as high as its tabs (the owner,
+   2026-12-29), the window's page beside it. */
 /* (At once: Arcadia animates no layout, tests/theme-motion.test.ts.) */
 .library { width: var(--library-panel, var(--library-width)); }
-.arcadia:not([m-sidebar-fixed]) .library { --library-panel: calc(var(--library-width) + (100% - 56px - var(--library-width)) * var(--lib-wide)); }
+.arcadia:not([m-sidebar-fixed]) .library { --library-panel: calc(var(--library-width) + (var(--lib-full) - var(--library-width)) * var(--lib-wide)); }
 /* (Into Spaces: the panel its whole width from the slide's first frame, cut back to where it has come (clip-path: 100%
    there is the panel's own width), so every card is laid out and drawn at once, never painted a frame or two behind
    the panel's edge as it's revealed: Tirth's screen, 2026-11-26, two frames of empty panel before the cards. Out of
    it nothing new is revealed: its width follows.) */
-.arcadia[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: var(--lib-full); }
 /* (In Margin's own window the page slides with it, as for the Library (Tirth, 2026-11-26: "shift the tab content
-   similarly"): its left at the panel's edge, its first 56 pt showing, the rest past the window's edge.) */
-.arcadia[m-page-slides]:not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) { --card-shift: round(calc((var(--library-width) - var(--width) + (100vw - 56px - var(--library-width)) * var(--lib-wide)) * var(--lib-p)), 1px); }
+   similarly"): its left at the panel's edge, what the panel leaves of the window showing, the rest past the window's edge.) */
+.arcadia[m-page-slides]:not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) { --card-shift: round(calc((var(--library-width) - var(--width) + (var(--lib-full) - var(--library-width)) * var(--lib-wide)) * var(--lib-p)), 1px); }
 /* (Over the page card's edge and shadow too: the page under it, a sliver of it showing at the right, as Arc's.) */
 .arcadia.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; box-shadow: 1px 0 7px rgba(0, 0, 0, 0.18); }
 /* (In Margin's own window the page slides out beside the panel (fix/library-follow): no shadow between them, the
@@ -2763,29 +2770,31 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
    there. In Margin's own window with the sidebar docked the page slides out from under it, so the panel is over the
    background itself: see-through, its grain showing as in the Library's other sections (Tirth, 2026-11-26).) */
 .arcadia[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
-.lib-spaces { flex: 1; min-height: 0; display: flex; gap: 24px; padding: 48px 24px; overflow-x: auto; overscroll-behavior: contain; }
+.lib-spaces { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 24px; padding: 48px 24px; overflow-x: auto; overscroll-behavior: contain; }
 .lib-card {
-  position: relative; flex: none; width: 240px; height: 100%; display: flex; flex-direction: column; overflow: hidden;
+  position: relative; flex: none; width: 240px; min-height: 168px; max-height: 100%; display: flex; flex-direction: column; overflow: hidden;
   border-radius: 10px; background: var(--card-ground, color-mix(in srgb, var(--card-color) 30%, light-dark(#f0f0f0, #2a2a2a)));
   box-shadow: 0 0.5px 16px rgba(0, 0, 0, 0.155); color: var(--fg); font-size: 13px;
 }
 /* (Each card drawn on its own space's background by Margin (m-ground="space": its colours, its grain, its picture), as
    Arc's Spaces; the card's text in that space's own colours (light on a dark space), `m-grounded` while it's drawn.
    Its shadow measured on Arc's (Tirth's screenshot, 2026-11-26): 7% darker by the edge, 4% 5 pt out, gone by 20 pt.) */
-.lib-card[m-grounded] { --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); color: var(--fg); }
+.lib-card[m-grounded] { --fg: var(--m-fg); --muted: color-mix(in srgb, var(--m-fg) 90%, transparent); --hover: var(--m-hover); --active: var(--m-selected); color: var(--fg); }
 .lc-head { flex: none; height: 46px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 16px; }
 .lc-emoji { flex: none; width: 20px; font-size: 16px; text-align: center; }
 .lib-card.iconless .lc-emoji { display: none; }
 .lc-open { flex: 1; min-width: 0; height: 30px; margin-left: -6px; padding: 0 6px; display: flex; align-items: center; gap: 6px; border-radius: 8px; }
 .lc-open:hover { background: var(--hover); }
 .lc-open:hover .lc-name, .lib-card.active .lc-name { color: var(--fg); }
+/* (The space shown: a ring round its card, in its own words' colour.) */
+.lib-card.active::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--fg); border-radius: inherit; opacity: 0.55; pointer-events: none; }
 .lc-name { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; color: var(--muted); }
 .lc-profile { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 6px; border-radius: 10px; background: rgba(0, 0, 0, 0.06); font-size: 10.5px; font-weight: 600; color: var(--muted); }
 .lc-profile-icon { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; }
 .lc-edit { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); }
 .lc-edit:hover { background: var(--hover); color: var(--fg); }
 .lc-edit svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
-.lc-list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 8px 8px; display: flex; flex-direction: column; gap: 5px; }
+.lc-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 8px 8px; display: flex; flex-direction: column; gap: 5px; }
 .lc-row { flex: none; height: 36px; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 calc(10px + min(var(--depth, 0) * 16px, 40%)); border-radius: 10px; }
 a.lc-row:hover { background: var(--hover); }
 .lc-row .fav, .lc-row .avatar { flex: none; width: 16px; height: 16px; border-radius: 4px; object-fit: contain; }
@@ -2801,6 +2810,11 @@ a.lc-row:hover { background: var(--hover); }
 .lc-foot > :hover { background: var(--hover); color: var(--fg); }
 .lc-foot svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; }
 .lc-more svg circle { fill: currentColor; stroke: none; }
+/* A new space, after the last: its "+" beside the names. */
+.lc-new { flex: none; }
+.lc-add { width: 40px; height: 40px; margin-top: 3px; display: grid; place-items: center; border-radius: 50%; color: var(--muted); }
+.lc-add:hover { background: var(--hover); color: var(--fg); }
+.lc-add svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
 /* A card moved among the others (Margin's drag: behaviors/space-order.ts): it's over them, they make room. */
 .lc-move, .lc-head { cursor: grab; }
 .m-drag-space, .m-drag-space * { cursor: grabbing; }
@@ -2982,7 +2996,7 @@ a.lc-row:hover { background: var(--hover); }
 }
 .arcadia:is([m-library-swipe], [m-library-wide-slide]) :is(.margin-sidebar > * > :not(.look-new), .library > :not(.window-controls),
   :is(.card-edge, .launcher-slot, .page-loader, m-page-toolbar) > *, .page > :not(m-page-toolbar)) {
-  --m-library-progress: 0; --m-library-wide-progress: 0; --lib-p: 0; --lib-wide: 0; --library-panel: 0px;
+  --m-library-progress: 0; --m-library-wide-progress: 0; --m-library-cards: 1; --lib-p: 0; --lib-wide: 0; --library-panel: 0px; --lib-full: 0px;
   --card-shift: 0px; --card-left: 0px; --k-slid: 0px; --m-library-offset: 0px; --m-library-clip: 0px;
 }
 

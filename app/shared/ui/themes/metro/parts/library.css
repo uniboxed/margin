@@ -91,15 +91,22 @@
   .metro .lib-main { top: 142px; }
 }
 
-.metro:not([m-sidebar-fixed]) .library { --library-panel: calc(var(--library-width) + (100% - 56px - var(--library-width)) * var(--lib-wide)); }
-.metro[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.metro[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
 .metro.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
 .metro[m-page-slides].library-wide:not([m-sidebar-fixed]) .library { box-shadow: inset -1px 0 0 var(--k-line); }
 .metro[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
-.metro .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 32px; padding: 6px var(--pad) 0; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
-.metro .lib-card { position: relative; flex: none; display: flex; flex-direction: column; width: 244px; height: 100%; overflow: hidden; --card-fill: color-mix(in srgb, var(--card-color) 80%, #000); color: var(--fg); }
+.arcadia.metro { --lib-step: 276px; --lib-rest: 68px; }
+.metro .lib-spaces { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 32px; padding: 6px var(--pad) 0; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
+/* After the last, a new one. */
+.metro .lc-new { flex: none; }
+.arcadia.metro .library .lc-add { display: grid; place-items: center; box-sizing: border-box; width: 40px; height: 40px; margin-top: 16px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; }
+.arcadia.metro .library .lc-add svg.k-i { width: 22px; height: 22px; }
+.arcadia.metro .library .lc-add:hover { background: var(--k-hover); }
+.arcadia.metro .library .lc-add:active { background: var(--fg); color: var(--ground); }
+.arcadia.metro .library .lc-add:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.metro .lib-card { position: relative; flex: none; display: flex; flex-direction: column; width: 244px; min-height: 168px; max-height: 100%; overflow: hidden; --card-fill: color-mix(in srgb, var(--card-color) 80%, #000); color: var(--fg); }
 @supports (color: oklch(from red min(l, .5) c h)) { .metro .lib-card { --card-fill: oklch(from var(--card-color) min(l, .54) c h); } }
-.metro .lib-card[m-grounded] { --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); color: var(--fg); }
+.metro .lib-card[m-grounded] { --fg: var(--m-fg); --muted: color-mix(in srgb, var(--m-fg) 84%, transparent); --hover: var(--m-hover); --active: var(--m-selected); color: var(--fg); }
 .metro .lc-head { flex: none; display: flex; align-items: flex-end; gap: 8px; box-sizing: border-box; height: 84px; padding: 0 4px 6px 10px; background: var(--card-fill); color: #fff; }
 .metro .lib-card.active .lc-head { box-shadow: inset 0 0 0 3px var(--fg); }
 .metro .lc-emoji { position: absolute; left: 11px; top: 10px; font-size: 18px; line-height: 1.222; }

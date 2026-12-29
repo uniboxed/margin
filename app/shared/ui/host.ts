@@ -101,9 +101,9 @@ export type Host = {
   readonly windowHover?: boolean,
   /**
    * Where a space's picture is served, by its id (M2.9 step 7): Margin.app's `margin-app://app/background/<id>`; none
-   * in a browser's extension (the background drawn without it there).
+   * in a browser's extension (the background drawn without it there). `small`: for a card, a few hundred points of it.
    */
-  pictureUrl?(id: string): string | null,
+  pictureUrl?(id: string, small?: boolean): string | null,
   /**
    * The device the person's gesture comes from, whether a trackpad that plays haptics is there, and whether the system
    * plays its interface sounds (Margin.app on the Mac, M2.9 step 6: Edit Theme Color's ticks); none elsewhere.

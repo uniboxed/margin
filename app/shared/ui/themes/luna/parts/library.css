@@ -76,12 +76,20 @@
 
 /* Its Spaces, across the window (all but 56 pt of it): opened at its whole width and cut back to where the slide is, so
    every card is drawn from the first frame. */
-.arcadia.luna[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia.luna[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
 .arcadia.luna[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
 .arcadia.luna.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
 .arcadia.luna.library-wide:not([m-sidebar-fixed], [m-page-slides]) .library { box-shadow: 2px 0 6px rgb(0 0 0 / 30%); }
-.luna .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 18px; padding: 18px; overflow-x: auto; overscroll-behavior: contain; border: 1px solid var(--x-field-edge); background: linear-gradient(var(--x-pane-1), var(--x-pane-2)); }
-.luna .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 232px; height: 100%; border: solid light-dark(#5670b8, #35457a); border-width: 0 3px 3px; border-radius: 8px 8px 0 0; background: var(--card-ground, var(--x-face)); box-shadow: 2px 3px 7px rgb(0 0 0 / 30%); color: var(--x-ink); }
+.arcadia.luna { --lib-step: 250px; --lib-rest: 177px; }
+.luna .lib-spaces { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 18px; padding: 18px; overflow-x: auto; overscroll-behavior: contain; border: 1px solid var(--x-field-edge); background: linear-gradient(var(--x-pane-1), var(--x-pane-2)); }
+/* After the last, a new one. */
+.luna .lc-new { flex: none; }
+.arcadia.luna .library .lc-add { display: grid; place-items: center; box-sizing: border-box; width: 24px; height: 24px; margin-top: 3px; padding: 0; border-radius: 3px; border: 1px solid #ffffff; background: var(--x-blue); color: #ffffff; }
+.arcadia.luna .library .lc-add svg.k-i { width: 14px; height: 14px; }
+.arcadia.luna .library .lc-add:hover { filter: brightness(1.18); }
+.arcadia.luna .library .lc-add:active { filter: brightness(.82); }
+.arcadia.luna .library .lc-add:focus-visible { outline: 1px dotted currentColor; outline-offset: -3px; }
+.luna .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 232px; min-height: 168px; max-height: 100%; border: solid light-dark(#5670b8, #35457a); border-width: 0 3px 3px; border-radius: 8px 8px 0 0; background: var(--card-ground, var(--x-face)); box-shadow: 2px 3px 7px rgb(0 0 0 / 30%); color: var(--x-ink); }
 .luna .lib-card[m-grounded] { color: var(--m-fg); }
 .luna .lc-head { flex: none; display: flex; align-items: center; gap: 6px; height: 30px; margin: 0 -3px; padding: 0 4px 1px 9px; border-radius: 7px 7px 0 0; background: linear-gradient(light-dark(#8aa4e2, #56699f), light-dark(#5670b8, #35457a) 12% 88%, light-dark(#4a62a6, #2a3763)); color: #fff; font: 700 13px/1 var(--caption-font); text-shadow: 1px 1px 1px light-dark(#3a4f96, #0b1024); }
 .luna .lib-card.active { border-color: var(--x-rim); }

@@ -103,14 +103,21 @@
 .teenage-engineering[m-sidebar-fixed] .lib-label { font-size: 21px; }
 .teenage-engineering[m-sidebar-fixed] .lib-section .li.k-i { width: 18px; height: 18px; }
 
-.teenage-engineering:not([m-sidebar-fixed]) .library { --library-panel: calc(var(--library-width) + (100% - 56px - var(--library-width)) * var(--lib-wide)); }
-.teenage-engineering[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.teenage-engineering[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
 .teenage-engineering.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
 .teenage-engineering[m-page-slides].library-wide:not([m-sidebar-fixed]) .library { box-shadow: 0 0 0 1px var(--seam); }
 .teenage-engineering[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
 /* The spaces: cartridges side by side in the rack. Ribs to hold it by, a printed label with a band of its color, its tracks. */
-.teenage-engineering .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 14px; padding: 14px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; background: light-dark(#cbcac5, #111112); box-shadow: inset 0 2px 4px rgb(0 0 0 / 22%); }
-.teenage-engineering .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 246px; height: 100%; padding: 27px 8px 0; overflow: hidden; border-radius: 5px 5px 12px 12px; background: repeating-linear-gradient(var(--lo) 0 1px, transparent 1px 4px) 50% 8px / calc(100% - 56px) 13px no-repeat, var(--key); box-shadow: var(--up), 0 0 0 1px var(--seam), 0 3px 6px rgb(0 0 0 / 22%); color: var(--k-fg); }
+.arcadia.teenage-engineering { --lib-step: 260px; --lib-rest: 78px; }
+.teenage-engineering .lib-spaces { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 14px; padding: 14px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; background: light-dark(#cbcac5, #111112); box-shadow: inset 0 2px 4px rgb(0 0 0 / 22%); }
+/* After the last, a new one. */
+.teenage-engineering .lc-new { flex: none; }
+.arcadia.teenage-engineering .library .lc-add { display: grid; place-items: center; box-sizing: border-box; width: 38px; height: 38px; margin-top: 0px; padding: 0; border: 0; border-radius: 5px; background: var(--key); box-shadow: var(--up), 0 0 0 1px var(--seam); color: var(--k-fg); }
+.arcadia.teenage-engineering .library .lc-add svg.k-i { width: 18px; height: 18px; }
+.arcadia.teenage-engineering .library .lc-add:hover { background: var(--k-hover); }
+.arcadia.teenage-engineering .library .lc-add:active { background: var(--k-press); box-shadow: var(--down); }
+.arcadia.teenage-engineering .library .lc-add:focus-visible { outline: var(--focus); outline-offset: -2px; }
+.teenage-engineering .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 246px; min-height: 168px; max-height: 100%; padding: 27px 8px 0; overflow: hidden; border-radius: 5px 5px 12px 12px; background: repeating-linear-gradient(var(--lo) 0 1px, transparent 1px 4px) 50% 8px / calc(100% - 56px) 13px no-repeat, var(--key); box-shadow: var(--up), 0 0 0 1px var(--seam), 0 3px 6px rgb(0 0 0 / 22%); color: var(--k-fg); }
 .teenage-engineering .lib-card.active { box-shadow: var(--up), 0 0 0 2px var(--k-fg), 0 3px 6px rgb(0 0 0 / 22%); }
 .teenage-engineering .lib-card.active::before { content: ""; position: absolute; top: 11px; right: 12px; width: 7px; height: 7px; border-radius: 50%; background: var(--on); box-shadow: 0 0 5px var(--on), inset 0 0 0 .5px rgb(0 0 0 / 25%); }
 .teenage-engineering .lc-head { position: relative; flex: none; display: flex; align-items: center; height: 64px; border-radius: 3px; background: linear-gradient(var(--card-color), var(--card-color)) 0 0 / 100% 7px no-repeat, var(--k-surface); box-shadow: inset 0 0 0 1px light-dark(#a9a7a2, #55555a); overflow: hidden; }

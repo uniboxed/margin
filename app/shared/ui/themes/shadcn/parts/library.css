@@ -66,12 +66,21 @@
 .arcadia.shadcn[m-sidebar-fixed] .lib-ranges { margin: 0 8px 12px; }
 .arcadia.shadcn[m-sidebar-fixed] :is(.lib-filter, .lib-ranges) { display: none; }
 /* Its Spaces: over the page, a card for each. */
-.arcadia.shadcn[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia.shadcn[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
 .arcadia.shadcn.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; box-shadow: 1px 0 0 var(--border), 4px 0 12px rgb(0 0 0 / 8%); }
 .arcadia.shadcn[m-page-slides].library-wide:not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) .library { box-shadow: none; }
 .arcadia.shadcn[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
-.shadcn .lib-spaces { flex: 1; display: flex; gap: 16px; min-height: 0; padding: 4px 16px 16px; overflow-x: auto; overscroll-behavior: contain; }
-.shadcn .lib-card { flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 264px; height: 100%; overflow: hidden; border: 1px solid var(--k-surface-line); border-radius: 12px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: var(--xs); }
+.arcadia.shadcn { --lib-step: 280px; --lib-rest: 217px; }
+.shadcn .lib-spaces { flex: 1; display: flex; align-items: flex-start; gap: 16px; min-height: 0; padding: 4px 16px 16px; overflow-x: auto; overscroll-behavior: contain; }
+/* After the last, a new one. */
+.shadcn .lc-new { flex: none; }
+.arcadia.shadcn .library .lc-add { display: grid; place-items: center; box-sizing: border-box; width: 32px; height: 32px; margin-top: 6px; padding: 0; border-radius: 8px; background: none; border: 1px solid var(--k-surface-line); color: inherit; }
+.arcadia.shadcn .library .lc-add svg.k-i { width: 16px; height: 16px; }
+.arcadia.shadcn .library .lc-add:hover { background: var(--soft); }
+.arcadia.shadcn .library .lc-add:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.shadcn .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 264px; min-height: 168px; max-height: 100%; overflow: hidden; border: 1px solid var(--k-surface-line); border-radius: 12px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: var(--xs); }
+.shadcn .lib-card[m-grounded] { --k-surface-fg: var(--m-fg); }
+.shadcn .lib-card[m-grounded] .lc-split { color: color-mix(in srgb, var(--m-fg) 84%, transparent); }
 .shadcn .lib-card.active { border-color: var(--ring); }
 .shadcn .lc-head { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 56px; padding: 0 8px; cursor: grab; border-bottom: 1px solid var(--k-surface-line); }
 .shadcn .lc-emoji { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--card-color, var(--soft)); color: #ffffff; font-size: 14px; }

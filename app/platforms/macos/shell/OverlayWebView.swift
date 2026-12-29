@@ -188,17 +188,12 @@ final class OverlaySchemeHandler: NSObject, WKURLSchemeHandler {
         // made of anything in the address), its type the stored one's. A picture is its bytes' hash, so it never changes.
         if url.host == "app", url.path.hasPrefix("/background/") {
             let id = String(url.path.dropFirst("/background/".count))
-            guard task.request.httpMethod == nil || task.request.httpMethod == "GET", url.query == nil,
-                  let found = backgrounds?.file(id: id), let data = try? Data(contentsOf: found.url) else {
-                task.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: nil, headerFields: ["Content-Security-Policy": Self.policy])!)
-                return task.didFinish()
-            }
-            task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: [
-                "Content-Type": found.mime, "Content-Length": String(data.count), "Content-Security-Policy": Self.policy,
-                "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff",
-            ])!)
-            task.didReceive(data)
-            return task.didFinish()
+            let small = url.query == "small"
+            guard task.request.httpMethod == nil || task.request.httpMethod == "GET", url.query == nil || small,
+                  let found = backgrounds?.file(id: id) else { return refuse(task, url) }
+            if small { return sendSmall(task, url, id, found.url) }
+            guard let data = try? Data(contentsOf: found.url) else { return refuse(task, url) }
+            return send(task, url, data, found.mime)
         }
         // The theme store's pictures (dist/app/pictures/): by plain name in that one folder, each read as it's shown.
         let picture = url.path.hasPrefix("/pictures/")
@@ -207,8 +202,7 @@ final class OverlaySchemeHandler: NSObject, WKURLSchemeHandler {
         guard url.host == "app", url.path == (picture ? "/pictures/" : "/") + name, !name.hasPrefix("."),
               let type = picture ? (file.pathExtension == "webp" ? "image/webp" : nil) : Self.types[file.pathExtension],
               task.request.httpMethod == nil || task.request.httpMethod == "GET", let data = try? Data(contentsOf: file) else {
-            task.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: nil, headerFields: ["Content-Security-Policy": Self.policy])!)
-            return task.didFinish()
+            return refuse(task, url)
         }
         task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: [
             "Content-Type": type, "Content-Length": String(data.count), "Content-Security-Policy": Self.policy, "Cache-Control": "no-store",
@@ -217,7 +211,43 @@ final class OverlaySchemeHandler: NSObject, WKURLSchemeHandler {
         task.didFinish()
     }
 
-    func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
+    func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) { making.remove(ObjectIdentifier(task)) }
+
+    private func refuse(_ task: any WKURLSchemeTask, _ url: URL) {
+        task.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: nil, headerFields: ["Content-Security-Policy": Self.policy])!)
+        task.didFinish()
+    }
+
+    private func send(_ task: any WKURLSchemeTask, _ url: URL, _ data: Data, _ mime: String) {
+        task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: [
+            "Content-Type": mime, "Content-Length": String(data.count), "Content-Security-Policy": Self.policy,
+            "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff",
+        ])!)
+        task.didReceive(data)
+        task.didFinish()
+    }
+
+    // A card's in the Library (`?small`): the picture made small, off the main thread (every space may have one, and a
+    // large photo takes a while to decode) and kept for the next time. A task the page let go of meanwhile isn't answered.
+    static let smallSide = 960
+    private let smalls = NSCache<NSString, NSData>()
+    private var making: Set<ObjectIdentifier> = []
+    private func sendSmall(_ task: any WKURLSchemeTask, _ url: URL, _ id: String, _ file: URL) {
+        if let kept = smalls.object(forKey: id as NSString) { return send(task, url, kept as Data, Self.kind(kept as Data)) }
+        making.insert(ObjectIdentifier(task))
+        Task { @MainActor in
+            let side = Self.smallSide
+            let made = await Task.detached(priority: .userInitiated) {
+                (try? Data(contentsOf: file, options: .mappedIfSafe)).flatMap { BackgroundStore.prepare($0, attempts: [(side: side, quality: 0.85)], maxBytes: .max) }
+            }.value
+            if let made { smalls.setObject(made as NSData, forKey: id as NSString) }
+            guard making.remove(ObjectIdentifier(task)) != nil else { return }
+            guard let made else { return refuse(task, url) }
+            send(task, url, made, Self.kind(made))
+        }
+    }
+    // (One with transparency stays a PNG: BackgroundStore's `prepare`.)
+    private static func kind(_ data: Data) -> String { data.first == 0x89 ? "image/png" : "image/jpeg" }
 }
 
 // What the page asks of the app (MarginWindowController answers).

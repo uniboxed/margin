@@ -82,14 +82,22 @@
 .arcadia.fluent[m-sidebar-fixed] .lib-bottom { left: 4px; width: 40px; }
 
 /* Spaces: a small window for each, its title bar and the pane in it, on its own space's background. */
-.arcadia.fluent[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia.fluent[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
 .arcadia.fluent.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; background: radial-gradient(farthest-side at var(--mica-x) 0%, color-mix(in srgb, var(--space-color) 13%, transparent), transparent), var(--frame); box-shadow: 1px 0 0 var(--k-line); }
 .arcadia.fluent[m-page-slides].library-wide:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .library { box-shadow: none; }
 .arcadia.fluent[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
-.fluent .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 20px; padding: 28px 28px 32px; overflow-x: auto; overscroll-behavior: contain; }
-.fluent .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 252px; height: 100%; overflow: hidden; border-radius: 8px; background: var(--card-ground, color-mix(in srgb, var(--card-color) 16%, var(--w-base))); box-shadow: 0 0 0 1px var(--w-stroke-flyout), 0 8px 16px rgb(0 0 0 / 12%); color: var(--fg); }
+.arcadia.fluent { --lib-step: 272px; --lib-rest: 182px; }
+.fluent .lib-spaces { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 20px; padding: 28px 28px 32px; overflow-x: auto; overscroll-behavior: contain; }
+/* After the last, a new one. */
+.fluent .lc-new { flex: none; }
+.arcadia.fluent .library .lc-add { display: grid; place-items: center; box-sizing: border-box; width: 32px; height: 32px; margin-top: 8px; padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; }
+.arcadia.fluent .library .lc-add svg.k-i { width: 16px; height: 16px; }
+.arcadia.fluent .library .lc-add:hover { background: var(--hover); }
+.arcadia.fluent .library .lc-add:active { background: var(--active); }
+.arcadia.fluent .library .lc-add:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.fluent .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 252px; min-height: 168px; max-height: 100%; overflow: hidden; border-radius: 8px; background: var(--card-ground, color-mix(in srgb, var(--card-color) 16%, var(--w-base))); box-shadow: 0 0 0 1px var(--w-stroke-flyout), 0 8px 16px rgb(0 0 0 / 12%); color: var(--fg); }
 .fluent .lib-card.active { box-shadow: 0 0 0 2px var(--card-color), 0 8px 16px rgb(0 0 0 / 14%); }
-.fluent .lib-card[m-grounded] { --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); }
+.fluent .lib-card[m-grounded] { --fg: var(--m-fg); --muted: color-mix(in srgb, var(--m-fg) 84%, transparent); --hover: var(--m-hover); --active: var(--m-selected); }
 .fluent .lc-head { flex: none; display: flex; align-items: center; gap: 4px; height: 42px; padding: 0 5px 0 8px; cursor: grab; }
 .fluent .lc-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px; border-radius: 4px; color: inherit; text-decoration: none; cursor: default; }
 .fluent .lc-open:hover { background: var(--hover); }

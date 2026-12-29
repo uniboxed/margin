@@ -70,7 +70,6 @@
     "shows {{window.fullLabel}}": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
     "m-action=\"window.fullscreen\"": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
     "[aria-checked]": "The space editor's color squares, on its card too: parts/space-editor.css has them.",
-    "[m-grounded]": "A space's card is the theme's own gray and its color is in its disc, so its words never stand on the space's color.",
     ".iconless": "A space without a sign keeps its disc of color, as an account without a picture does."
   },
   "settings": {
