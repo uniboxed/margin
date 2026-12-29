@@ -348,7 +348,13 @@ export function installSwipe(rt: Rt) {
     // sidebar on the right: past the first space, the Library past the last: `libEnd`.)
     const pull = s.libEnd * shown;
     setPull(s, s.endsArc && !s.libOpen && !s.creating && !s.neighbours[-s.libEnd] && pull > 0 ? pull : 0);
-    if (blend && lib === null) blendAt(s, shown);
+    if (blend && lib === null) { blendAt(s, shown); markAt(s, shown); }
+  }
+  // The space marked as the one shown where they're listed (the bar's icons): the one that has most of the sidebar, as the fingers move it
+  // over the middle and back. (It was marked as it landed, its color then still turning.)
+  function markAt(s: NonNullable<typeof swiping>, x: number) {
+    const id = Math.abs(x) * 2 > s.width ? s.neighbours[x > 0 ? -1 : 1] : null;
+    rt.markSpace(id && !ends(id) ? id : null);
   }
   // The Library's progress drawn at `shown` (null: it isn't involved): 0 to 1 toward it before the first space, 1 to 0
   // back from it.
@@ -654,6 +660,7 @@ export function installSwipe(rt: Rt) {
       s.shown = dir ? -dir * s.width : 0;
     }
     s.target = dir ? s.neighbours[dir] ?? null : null;
+    rt.markSpace(s.target && !ends(s.target) ? s.target : null);
     followBlend(s, token);
     // (The colour by the same curve, the system's to play as the slide is: not where it turns round on its way.)
     if (s.arc && duration && at * -dir >= 0) rt.playSpace({ ms: duration, easing: bezierOf(curved), to: dir ? 1 : 0 });
@@ -689,7 +696,6 @@ export function installSwipe(rt: Rt) {
           cancelAnimationFrame(s.blendFrame);
           s.blendFrame = 0;
           if (rt.next?.come(id)) {
-            rt.markSpace(id); // (marked as it is once a slide within a theme is in)
             if (covers) void rt.next.arrived().then((whole) => { if (whole && s.requested === id) sendNow(); });
           } else if (covers) sendNow();
         }, still ? duration + STILL_MS : nearlyAt(s, at, duration, curved, s.width * COMES));
@@ -978,7 +984,7 @@ export function installSwipe(rt: Rt) {
   // A space switched to by a click or a key, slid in as Arc does (M2.10, docs/ARC-SIDEBAR.md "Motion", measured: its page
   // beside this one, on the side it lies in the list, both sliding together on Arc's switch spring, about 251 ms;
   // its tab asked for at once and the space drawn as it lands, as a swipe's settle does): for a theme that moves its
-  // space with a feel (`--m-swipe-feel`: Arcadia), the sidebar docked, nothing under way, motion allowed. From rest instead
+  // space with a feel (`--m-swipe-feel`: Arcadia), the sidebar docked or out over the page, nothing under way, motion allowed. From rest instead
   // (`themedEasing`) for one that asks (`--m-swipe-click: soft`), and to a space of another theme. False:
   // nothing slid (the caller switches at once, as before).
   function slideTo(target: string) {
@@ -993,7 +999,7 @@ export function installSwipe(rt: Rt) {
     }
     const vm = rt.vm;
     const from = vm?.space?.id;
-    if (swiping || !vm?.ready || !from || target === from || vm.window.sidebar !== 'open' || rt.busy(api)) return false;
+    if (swiping || !vm?.ready || !from || target === from || vm.window.sidebar === 'hidden' || rt.busy(api)) return false;
     const el = view.marked('m-swipe', 'spaces')[0] as HTMLElement | undefined;
     const its = el && getComputedStyle(el);
     if (!its || !FEELS[its.getPropertyValue('--m-swipe-feel').trim()]) return false;
@@ -1016,6 +1022,7 @@ export function installSwipe(rt: Rt) {
     const token = ++s.token, go = () => { if (swiping === s && s.token === token) settleTo(s, dir, 0, themedEasing(s.width)); };
     s.settling = true;
     s.target = target;
+    rt.markSpace(target);
     blendAt(s, 0);
     requestAnimationFrame(() => requestAnimationFrame(go));
     rt.later(go, SEEN_MS); // (a window given no frames)

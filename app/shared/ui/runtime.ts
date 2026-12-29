@@ -626,13 +626,15 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     state = { ...state, activeSpaceByWindow: { ...state.activeSpaceByWindow, [w as number]: id } };
     // Only the moving sidebar panes are taken from this disposable copy.
     // Never construct a second Settings form just to take the sidebar.
+    // (Its row in front marked, as it will be: it came in with none, and one was lit all at once as it landed.)
+    const front = spaceFrontRow(state, id, w);
     const shown = (more: Partial<Ui>) => buildViewModel({ state: state!, platform: host.platform, settings, ui: {
       ...fullUi(), ...(host.appWindow ? { launcherPage: false, settingsPage: false, themesPage: false, settingsOpen: false } : {}),
       palette: {}, editing: null, notice: null, prompt: null, gesture: null, library: null, newSpace: null, ...more,
     } });
-    let out = shown({});
-    // A switch to a tab of another space under way (a swipe caught on its way there, before the app has answered): the
-    // sidebar is that tab's space's (shared/view.ts sidebar). This copy is `id`'s whatever is on its way elsewhere.
+    let out = shown({ switchingTo: front, front: null, justShown: false, opening: null });
+    // (Its row said to be in front is another space's by now: the sidebar would be that one's. This copy is `id`'s, whatever is
+    // on its way elsewhere.)
     if (out.space?.id !== id) out = shown({ switchingTo: null, front: null, justShown: false, opening: null });
     if (out.space?.id !== id) return null;
     // (No more of a long list than the window can show, from its top: the rest was laid out as the fingers began to move, never

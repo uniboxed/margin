@@ -718,6 +718,9 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .scroll-jump svg { width: 15px; height: 15px; stroke-width: 1.9; }
 .margin-sidebar .scroll-jump:hover { background: var(--panel); }
 .scroll-jump[hidden], .m-dragging .scroll-jump, .m-swipe-ghost .scroll-jump { display: none; }
+/* (It comes softly: it's there all at once as a row goes out of sight, or a long list has slid in.) */
+@media (prefers-reduced-motion: no-preference) { .scroll-jump { animation: scroll-jump-in 140ms var(--ease); } }
+@keyframes scroll-jump-in { from { opacity: 0; } }
 
 /* One list for the pinned area and the tabs; it scrolls under the top and
    the bottom bar, never the page. The one place that rubber-bands. Arc's room after the last row, 121 pt (Cra's

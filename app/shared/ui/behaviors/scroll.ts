@@ -225,6 +225,7 @@ export function installScroll(rt: Rt) {
     /** From the top (a space switched to), saved as the window's. */
     reset() {
       gen++;
+      hideScroller(); // (a knob still shown was the list's before: it stood where that one had been scrolled to)
       const el = list();
       if (el && el.scrollTop !== 0) { settingScroll = true; el.scrollTop = 0; }
       top = 0;
