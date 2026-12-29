@@ -23,6 +23,7 @@
 .duolingo .library .lib-bottom .lib-back:active { transform: translateY(2px); box-shadow: inset 0 0 0 2px var(--swan); }
 .duolingo .library .lib-bottom svg.k-i { width: 22px; height: 22px; opacity: 1; }
 .duolingo .lib-main { position: absolute; top: 10px; right: 10px; bottom: 14px; left: var(--lib-split); display: flex; flex-direction: column; min-width: 0; overflow: hidden; outline: none; border-radius: 16px; background: var(--snow); box-shadow: 0 0 0 2px var(--swan), 0 var(--lip) 0 var(--swan); }
+.duolingo[m-background]:not(.library-wide) .lib-main { --fg: var(--k-fg); --muted: var(--k-muted); --hover: var(--k-hover); }
 .duolingo.library-wide .lib-main { overflow: visible; border-radius: 0; background: none; box-shadow: none; }
 
 .duolingo .lib-top { flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; padding: 12px 12px 10px; }
@@ -98,7 +99,7 @@
 .duolingo .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 14px; padding: 2px 6px 6px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .duolingo .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 262px; height: 100%; overflow: hidden; border: 2px solid var(--swan); border-bottom-width: 6px; border-radius: 16px; background: var(--card-ground, var(--snow)); color: var(--k-fg); font: 700 15px/20px var(--k-font); --on-card: #ffffff; --lift: color-mix(in srgb, var(--card-color) 80%, #000000); }
 @supports (color: oklch(from red calc(l * 2) 0 0)) { .duolingo .lib-card { --on-card: oklch(from var(--card-color) calc(1 - clamp(0, (l - .6) * 1000, 1) * .78) calc(c * .45) h); } }
-.duolingo .lib-card[m-grounded] { --muted: var(--m-fg-2); }
+.duolingo .lib-card[m-grounded] { --muted: var(--m-fg-2); color: var(--m-fg); }
 .duolingo .lc-head { position: relative; flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: 62px; margin: 8px 8px 4px; padding: 6px 8px 6px 14px; border-radius: 12px; background: var(--card-color); box-shadow: 0 var(--lip) 0 var(--lift); color: var(--on-card); }
 .duolingo .lib-card.active { border-color: var(--pick-line); }
 .duolingo .lc-open { flex: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 9px; min-width: 0; min-height: 44px; border-radius: 8px; color: inherit; text-decoration: none; }
@@ -120,10 +121,10 @@
 .duolingo .lc-row :is(.fav, .avatar) { flex: none; width: 20px; height: 20px; margin: 0; border-radius: 5px; object-fit: contain; }
 .duolingo .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .duolingo .lc-row .folder-icon { position: relative; flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: 0 -1px; }
-.duolingo .lc-folder .folder-icon i { grid-area: 1 / 1; position: static; }
+.duolingo .lc-folder .folder-icon i { grid-area: 1 / 1; position: static; display: grid; width: 22px; height: 22px; }
 .duolingo .lc-row .folder-mark { position: static; font-size: 16px; line-height: 20px; font-style: normal; }
 .duolingo .lc-row .folder-icon:has(.folder-mark) svg.k-i { display: none; }
-.duolingo .lc-row .folder-icon svg.k-i.k-i { width: 22px; height: 22px; opacity: 1; }
+.duolingo .lc-row .folder-icon svg.k-i.k-i { position: static; margin: 0; width: 22px; height: 22px; opacity: 1; }
 .duolingo .lc-folder:not(.open) .fold-front svg.k-i.k-i, .duolingo .lc-folder.open .fold-back svg.k-i.k-i { opacity: 0; }
 .duolingo .lc-split { flex: none; display: flex; align-items: center; gap: 10px; height: 34px; margin: 4px 0; padding: 0 2px 0 10px; }
 .duolingo .lc-rule { flex: 1; height: 2px; border-radius: 1px; background: color-mix(in srgb, currentColor 16%, transparent); }
