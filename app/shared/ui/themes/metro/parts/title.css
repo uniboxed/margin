@@ -37,6 +37,7 @@
   .arcadia.metro .margin-sidebar .space-title { --k-title-room: 34px; --arrow: 3px; font-size: 25px; line-height: 32px; letter-spacing: -.02em; --next: none; > .title { text-overflow: ellipsis; } }
   .metro .margin-sidebar .title-more { display: grid; }
   .metro .margin-sidebar .space-title > .title:not(.m-renaming) { max-width: calc(100% - 34px); }
+  .metro .margin-sidebar .space-title:not(:hover, :focus-within) > .title-chevron:not([aria-expanded="false"]) { position: absolute; } /* (not there: the name has its room, the … its place) */
   .metro .margin-sidebar .space-title:is(:hover, :focus-within, :has(> .title-chevron[aria-expanded="false"])) > .title:not(.m-renaming) { max-width: calc(100% - 58px); }
 }
 @media (max-height: 819px) { .arcadia.metro .margin-sidebar .space-title { --k-title-room: 34px; --arrow: 3px; font-size: 25px; line-height: 32px; letter-spacing: -.02em; > .title { text-overflow: ellipsis; } } }
