@@ -99,7 +99,7 @@
 .liquid-glass[data-side="right"] .look-ground { left: auto; right: 0; }
 .liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .look-ground { display: none; }
 .liquid-glass .look-panel { position: absolute; inset: var(--panel-in); border-radius: var(--panel-r); background: var(--panel-fill); box-shadow: var(--panel-edge), var(--panel-shadow); }
-.arcadia.liquid-glass:is(.library-open, [m-library-swipe]) .look-panel { opacity: calc(1 - var(--lib-p)); }
+.arcadia.liquid-glass:is(.library-open, [m-library-swipe]) .look-panel { opacity: calc((1 - var(--lib-p)) * var(--side-seen, 1)); }
 /* The page: a hairline and a little depth, as the panel's. */
 .liquid-glass .card-edge { box-shadow: 0 0 0 .5px light-dark(rgb(0 0 0 / 13%), rgb(255 255 255 / 15%)), 0 4px 14px light-dark(rgb(0 0 0 / 11%), rgb(0 0 0 / 34%)); }
 

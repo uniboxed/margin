@@ -15,12 +15,11 @@
 .arcadia.duolingo .margin-sidebar .window-controls:empty { display: none; }
 
 .duolingo .margin-sidebar .top .spacer { flex: 1; min-width: 0; align-self: stretch; height: auto; }
-.duolingo .margin-sidebar .top .keep-open { position: relative; right: auto; flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin: 0; padding: 0; border-radius: 10px; background: none; color: var(--k-muted); outline: none; }
+.duolingo .margin-sidebar .top .keep-open { position: relative; right: auto; flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin: 0; padding: 0; border-radius: 10px; background: none; color: var(--k-over, var(--k-muted)); outline: none; }
 .duolingo .margin-sidebar .top .keep-open::before { content: none; }
 .duolingo .margin-sidebar .top .keep-open:hover { background: var(--k-hover); }
 .duolingo .margin-sidebar .top .keep-open:active { background: var(--k-press); transform: translateY(2px); }
 .duolingo .margin-sidebar .top .keep-open:focus-visible { outline: 3px solid var(--key); outline-offset: -2px; }
 .arcadia.duolingo .margin-sidebar .top svg.k-i { width: 24px; height: 24px; opacity: 1; }
 .arcadia.duolingo[data-side="right"] .margin-sidebar .toggle-icon { transform: scaleX(-1); }
-.duolingo[m-background] .margin-sidebar .top .keep-open { color: var(--fg); }
 .duolingo[m-background] .margin-sidebar .top .keep-open:hover { background: var(--hover); }

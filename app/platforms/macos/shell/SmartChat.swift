@@ -513,7 +513,7 @@ extension Shell {
     func chatSource(_ controller: MarginWindowController) -> ChatSource? {
         guard !controller.isClosed, controller.pageState == .shown, let session = hosted,
               session.hostingWindow == controller.id, let item = session.shown[controller.id],
-              let open = session.open[item], let h = host?.hosts[open.host], h.phase == .shown,
+              let open = session.open[item], let h = host?.hosts[open.host], h.phase == .shown, !h.isPrivate, // (a private window's: never)
               let record = library.chatItem(item), let space = record["spaceId"] as? String,
               space == briefSpace(controller.id), let target = ItemTarget(json: record["target"]) else { return nil }
         let label: String

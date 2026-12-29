@@ -110,7 +110,7 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
           address: document.querySelector('m-page-toolbar .m-tool-title')?.textContent,
         };
       });
-      const live = { same: true, held: false, address: 'margin://settings' };
+      const live = { same: true, held: false, address: 'Settings' };
       const canFocus = () => page.evaluate(() => {
         const button = document.querySelector<HTMLButtonElement>('.settings-category[data-category="browsing"]')!;
         button.focus();

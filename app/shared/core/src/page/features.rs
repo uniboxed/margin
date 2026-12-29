@@ -48,6 +48,8 @@ features! {
     DefaultBrowser = "defaultBrowser",
     /// Links from other apps in a quick window (session/quick.rs).
     QuickWindows = "quickWindows",
+    /// A browser's private window as an item of Margin's (session/private.rs).
+    PrivateWindows = "privateWindows",
     /// Margin opening at sign-in, set by Margin (session/sign_in.rs).
     OpenAtSignIn = "openAtSignIn",
     /// The theme store (docs/THEME-STORE.md): its list, a theme shared to it or copied, Load Unpacked.
@@ -70,6 +72,8 @@ features! {
     /// Edit Theme and a theme's list of changes, in that panel (library/changes.rs, app/shared/ui/theme-edit/). On no
     /// OS yet.
     ThemeChanges = "themeChanges",
+    Importing = "importing",
+    FirstStart = "firstStart",
 }
 
 /// The features' names as the hello has them: a JSON list.

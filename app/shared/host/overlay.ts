@@ -30,7 +30,7 @@ import { createRuntime } from '../ui/runtime.ts';
 import type { Host } from '../ui/host.ts';
 import { createNextSpaces, type NextSpaces, type StillHost } from '../ui/next-space.ts';
 import { createGestureMotion } from '../ui/gesture-motion.ts';
-import { PACKAGE_THEMES } from '../ui/themes/packages.ts';
+import { isPackaged } from '../ui/themes/packages.ts';
 import { loadTheme, encodeStoredTheme, type CleanTheme, type LoadedTheme } from '../ui/theme-loader.ts';
 import { wearing, wornId } from '../ui/theme-names.ts';
 import { themeOwnSettings, wantsSystemMaterials } from '../ui/theme-schema.ts';
@@ -620,6 +620,22 @@ function askScript() {
   }).then((script) => { if (!script) askLoad = null; return script; });
   return askLoad;
 }
+let startLoad: ReturnType<NonNullable<Host['startScript']>> | null = null;
+function startScript() {
+  const its = () => {
+    const said = Object.hasOwn(globalThis, 'marginStart') ? (globalThis as any).marginStart : null;
+    return typeof said?.startPage === 'function' ? said : null;
+  };
+  startLoad ??= new Promise<any>((resolve) => {
+    if (its()) return resolve(its());
+    const el = document.createElement('script');
+    el.src = 'start.js';
+    el.onload = () => resolve(its());
+    el.onerror = () => { log('warn', 'Set Up: its script is missing beside the overlay'); resolve(null); };
+    document.head.append(el);
+  }).then((script) => { if (!script) startLoad = null; return script; });
+  return startLoad;
+}
 async function fallBack(id: string, why: string) {
   themeFailure = { id, why };
   log('warn', `theme ${JSON.stringify(id.slice(0, 64))} couldn't be drawn (${why}): Arcadia instead`);
@@ -683,7 +699,7 @@ function startEarly(forPage = false) {
 // Only the selected theme is read, and mount consumes the same checked package.
 function startIncoming() {
   // (Not where the theme comes in over the page whole: ui/next-space.ts.)
-  if (!early || early.read || themesComeIn() || fingersMoving || fingersResting || !PACKAGE_THEMES.includes(early.pkg.id)) return;
+  if (!early || early.read || themesComeIn() || fingersMoving || fingersResting || !isPackaged(early.pkg.id)) return;
   if (runtime?.needsIncoming(wornOf(early.pkg)) && (sliding() || swipeRun())) startEarly(true);
 }
 function takeEarly(pkg: any) {
@@ -721,7 +737,7 @@ function textOf(pkg: object) {
 /** A package's theme as it's kept; null: not kept, or changed since. */
 function keptTheme(pkg: any): LoadedTheme | null {
   const kept = pkg && typeof pkg === 'object' ? keptThemes.get(wornOf(pkg)) : undefined;
-  return kept && kept.text === textOf(pkg) ? kept.theme : null;
+  return kept && kept.text === textOf(pkg) && !kept.theme.outgrown(ownSettings(pkg)) ? kept.theme : null;
 }
 function keepTheme(pkg: any, loaded: LoadedTheme) {
   const name = wornOf(pkg), was = keptThemes.get(name);
@@ -766,7 +782,7 @@ function prepareTheme(loaded: LoadedTheme) {
   prepareSheets([loaded.sheet], !!host?.appWindow);
 }
 function prepareSheets(sheets: Iterable<CSSStyleSheet>, hints: boolean) {
-  if (!host || !(host.windowHover || hints)) return;
+  if (!host) return;
   for (const sheet of sheets) {
     if (preparedSheets.has(sheet)) continue;
     if (sheet !== theme?.settingsSheet) preparedSheets.add(sheet); // (the settings' is written again as they change)
@@ -777,7 +793,8 @@ function prepareSheets(sheets: Iterable<CSSStyleSheet>, hints: boolean) {
  *  the slide under way to land. */
 function themeFor(id: string, now = false): LoadedTheme | null {
   const kept = keptThemes.get(id);
-  if (kept) return kept.theme;
+  // (Another shape of window, or other icons, asked for since: read anew.)
+  if (kept?.theme.outgrown(host?.getState()?.settings?.themes?.[id])) { keptThemes.delete(id); keptAsked.delete(id); letGoTheme(kept.theme); } else if (kept) return kept.theme;
   if (now) { hurried.add(id); keptHurry.get(id)?.(); }
   if (!keptAsked.has(id)) { keptAsked.add(id); keptReads.set(id, readAhead(id).catch(() => {}).finally(() => { keptReads.delete(id); hurried.delete(id); keptHurry.delete(id); })); }
   return null;
@@ -949,6 +966,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
       settingsOpen: runtime.ui.settingsOpen,
       settingsStatus: runtime.ui.settingsStatus,
       settingsCategory: localSettings() ? runtime.ui.settingsCategory : null,
+      settingsBrowser: localSettings() ? runtime.ui.settingsBrowser : null,
       settingsSearch: runtime.ui.settingsSearch,
       settingsUndo: runtime.ui.settingsUndo,
     } : {}),
@@ -1231,7 +1249,7 @@ function hostedCover(): Box | null {
 }
 // The outgoing window may disappear after a theme has started waiting for a frame. Once Settings owns
 // the page, there is no replacement frame. While leaving Settings, pageHosted takes precedence as usual.
-const localSettings = () => !!host?.appWindow && (host.settingsAsked || host.themesAsked);
+const localSettings = () => !!host?.appWindow && (host.settingsAsked || host.themesAsked || host.startAsked);
 /** Whether the page area is all Margin's own now: no window of an app's in it, nor on its way there. */
 const ownCard = () => !!host?.appWindow && !(host as { pageHosted?: boolean }).pageHosted && !hostedBoxes.length && !host.layout?.panes;
 /** Wait for a hosted window (covering the new slot when given), or the local page taking its place. */
@@ -1351,7 +1369,7 @@ async function swapTheme(pkg: any): Promise<unknown> {
   // nothing to draw, nothing moves.
   if (pkg !== pendingTheme) return skipped(pkg, 'superseded');
   if (sameAsDrawn(pkg)) return skipped(pkg, 'drawn');
-  const other = !!runtime && !!drawn && wornOf(drawn.pkg) !== wornOf(pkg);
+  const other = !!runtime && !!drawn && (wornOf(drawn.pkg) !== wornOf(pkg) || !!theme?.outgrown(ownSettings(pkg)));
   if (!other) return mount(pkg);
   // Drawn once no swipe is coming: its slide landed and the fingers lifted. A swipe begun before its theme is drawn
   // (the picture up, the new theme about to be drawn in its place): given way to, the swap tried again once it has
@@ -1364,6 +1382,13 @@ async function swapTheme(pkg: any): Promise<unknown> {
     stats.themesDeferred++;
     log('note', `theme ${JSON.stringify(wornOf(pkg).slice(0, 64))} not drawn yet: a swipe began first, drawn once it has landed`);
   }
+}
+/** The theme on screen loaded and drawn anew, as a switch to another is (ui/host.ts `redrawTheme`). */
+function redrawTheme() {
+  const pkg = pendingTheme;
+  if (!pkg || preview.pkg || drawn?.pkg !== pkg) return; // (one on its way is drawn as it's asked for now)
+  swapsPending++;
+  mounting = mounting.then(() => swapTheme(pkg)).finally(() => { swapsPending--; if (!swapsPending) runtime?.render(); });
 }
 async function swapOnce(pkg: any): Promise<unknown> {
   if (swipeComing()) stats.themeAfterSwipe = wornOf(pkg);
@@ -2013,6 +2038,8 @@ function onMessage(msg: any) {
       // in the page area again, with its Settings open.
       else if (msg.name === 'settings' && host?.appWindow) runtime?.setUi({ settingsOpen: true, recording: null });
       // The menu bar's Set Up Margin…, and Help › Keyboard Shortcuts.
+      else if (msg.name === 'import-browser' && host?.appWindow) runtime?.dispatch('import.open', undefined, 'behavior');
+      else if (msg.name === 'set-up' && host?.platform.features?.firstStart) runtime?.dispatch('setup.open', undefined, 'behavior');
       else if ((msg.name === 'set-up' || msg.name === 'keyboard-shortcuts') && host?.appWindow) openSettings(msg.name === 'set-up' ? 'browser' : 'keyboard');
       // Ask's panel and the theme's two (behaviors/ask.ts), where the app has them; the same key closes what it opened.
       else if (msg.name === 'ask-intelligence') runtime?.dispatch('ask.toggle', undefined, 'behavior');
@@ -2028,6 +2055,8 @@ function onMessage(msg: any) {
       // Quick Tab (⌥⌘N): the preview card with Margin's own address field (ui/behaviors/card.ts; `little-arc`, the
       // app's command, keeps its first name).
       else if (msg.name === 'little-arc') runtime?.card.openLittleArc();
+      // A browser's private window (⇧⌘N): its row at once (margin-core session/private.rs).
+      else if (msg.name === 'new-private-window') runtime?.dispatch('private.new', undefined, 'behavior');
       else if (msg.name === 'add-split') addSplitPane();
       // A split's panes (docs/FLEX-SPLIT.md step 4): the pane beside the focused one, or the focused one moved there.
       else if (typeof msg.name === 'string' && /^(focus|move)-pane-(left|right|up|down)$/.test(msg.name)) {
@@ -2276,7 +2305,7 @@ function windowsWord(msg: any): boolean {
     // (ui/picker/feedback.ts). The host's alone: nothing drawn for it.
     if (msg?.type === 'pointerKind') { host.receive(msg); return; }
     // Ask's own two, many a second while an answer comes: the panel's alone too.
-    if (msg?.type === 'ask' || msg?.type === 'ai') { host.receive(msg); return; }
+    if (msg?.type === 'ask' || msg?.type === 'ask.sent' || msg?.type === 'ai') { host.receive(msg); return; }
     if (msg?.type === 'pointer') stats.pointers++;
     // (One change said in several parts, MarginWindowController `together`: each taken as if it came alone, drawn once.)
     const parts: any[] = msg?.type === 'together' && Array.isArray(msg.parts) ? msg.parts : [msg];
@@ -2408,7 +2437,8 @@ async function start() {
   if (!hello) return log('warn', 'no window for this overlay');
   saidText = hello.host === 'app-window' && hello.saidText === true;
   host = createAppHost({ hello, post, onMessage, onNotice: (arg) => notices.run(arg), onAsk: themeAsked, warn: (...args) => log('warn', ...args), note: (...args) => log('note', ...args) });
-  if (host.appWindow) Object.assign(host as { wearTheme?: typeof wearTheme, askScript?: typeof askScript }, { wearTheme, askScript });
+  if (host.appWindow) Object.assign(host as { wearTheme?: typeof wearTheme, askScript?: typeof askScript, startScript?: typeof startScript }, { wearTheme, askScript, startScript });
+  (host as { redrawTheme?: typeof redrawTheme }).redrawTheme = redrawTheme;
   if (host.windowHover) trackWindowHover();
   hostedFrameSaid(hello?.hostedFrame);
   // (Several visible as it starts: the preview card, a split's panes. `hostedFrames` pushes keep it as they change.)

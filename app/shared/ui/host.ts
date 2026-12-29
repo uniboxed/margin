@@ -40,16 +40,17 @@ export type Geometry = {
   panes?: { id: string, rect: number[] }[],
 };
 
-/** Only a horizontal translation, including every pane. Any reflow needs a fresh native layout. */
+/** How far to the side the page has moved, as it is and every pane with it (a look's bars may move it up or down too); null: laid
+ *  out anew, which needs a fresh native layout. */
 export function pageTranslation(a: Geometry, b: Geometry): number | null {
-  const dx = b.insets.left - a.insets.left;
+  const dx = b.insets.left - a.insets.left, dy = b.insets.top - a.insets.top;
   if (a.container.width !== b.container.width || a.container.height !== b.container.height
-    || a.insets.top !== b.insets.top || a.insets.bottom !== b.insets.bottom || a.insets.right - b.insets.right !== dx
+    || a.insets.bottom - b.insets.bottom !== dy || a.insets.right - b.insets.right !== dx
     || a.split !== b.split || a.panes?.length !== b.panes?.length) return null;
   if (!a.panes) return dx;
   for (const [i, pane] of a.panes.entries()) {
     const next = b.panes?.[i];
-    if (!next || next.id !== pane.id || pane.rect.some((n, j) => n + (j === 0 ? dx : 0) !== next.rect[j])) return null;
+    if (!next || next.id !== pane.id || pane.rect.some((n, j) => n + ([dx, dy][j] ?? 0) !== next.rect[j])) return null;
   }
   return dx;
 }
@@ -95,6 +96,7 @@ export type Host = {
   readonly settingsAsked?: boolean,
   /** Margin.app's own window with the theme store in front (margin://themes: ui/theme-store/). */
   readonly themesAsked?: boolean,
+  readonly startAsked?: boolean,
   readonly launcher?: boolean,
   /** Drawn in Margin.app's own window (ui/host-app.ts): Settings is a tab of its own there (margin://settings). */
   readonly appWindow?: boolean,
@@ -148,7 +150,7 @@ export type Host = {
   readonly pageOpeningBundleId?: string | null,
   /** Margin's start (its default browser starting first): the loader's own words ("Getting you started…"). */
   readonly pageStarting?: boolean,
-  /** Margin's start held up (its default browser not ready within its limit, or its extension didn't connect): what's wrong, in Margin's words; the start screen offers Try again and Continue without Safari. Null: not held up. */
+  /** Margin's start held up (its default browser not ready within its limit, or its extension didn't connect): what's wrong, in Margin's words; the start screen offers Try Again and Continue Without Safari. Null: not held up. */
   readonly pageStuck?: string | null,
   /** The browser's copy asked to show the item opening is slow (`loading`, not Margin's start): "Safari is taking a while…" under the loader. */
   readonly pageSlow?: boolean,
@@ -176,7 +178,9 @@ export type Host = {
   ask?(name: string, arg?: any): Promise<Answer>,
   onAsk?(take: (msg: AskPush) => void): () => void,
   /** The script of Ask's panel (ui/ask/index.ts), read once, when the panel is first opened; null: it isn't there. */
-  askScript?(): Promise<{ askPanel: typeof import('./ask/panel.ts').askPanel } | null>,
+  onImport?(take: (msg: import('./start/messages.ts').Push) => void): () => void,
+  startScript?(): Promise<{ startPage: typeof import('./start/page.ts').startPage } | null>,
+  askScript?(): Promise<{ askPanel: typeof import('./ask/panel.ts').askPanel, settingsAI?: typeof import('./ask/embedded.ts').settingsAI, storeEditor?: typeof import('./theme-edit/store.ts').storeEditor } | null>,
   // Margin.app's imported themes (ui/host-app.ts), for Settings' Remove prompt.
   readonly userThemes?: any[],
   /** Read the saved theme's CSS for the local Share confirmation. */
@@ -186,6 +190,8 @@ export type Host = {
   /** A theme beside the window's own, for its page in the theme store (ui/theme-store/worn.ts): as it's kept, else once it's
    *  read (null: it can't be). Held until the next one asked for, or none. */
   wearTheme?(id: string | null): LoadedTheme | null | Promise<LoadedTheme | null>,
+  /** The window's own theme read and drawn anew: another shape of window was asked for, or other icons. */
+  redrawTheme?(): void,
   // Margin.app's theme store as its page shows it (`{ state, rows, message }`), for its Report prompt.
   readonly themeStore?: any,
 };

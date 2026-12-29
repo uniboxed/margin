@@ -222,7 +222,7 @@ func marginWindowTests() {
     let keys: [(MarginMenuAction, String, NSEvent.ModifierFlags)] = [
         (.toggleSidebar, "s", .option), (.intelligence, "i", [.command, .control]), (.reopenTab, "t", [.command, .shift]), (.pinTab, "d", .command), (.editAddress, "l", .command),
         (.copyAddress, "c", [.command, .shift]), (.addSplit, "=", [.control, .shift]), (.nextTab, arrow(NSDownArrowFunctionKey), [.command, .option]), (.previousSpace, arrow(NSLeftArrowFunctionKey), [.command, .option]), (.setUp, "", .command),
-        (.quickTab, "n", [.command, .option]), (.paneLeft, arrow(NSLeftArrowFunctionKey), [.control, .option]), (.movePaneDown, arrow(NSDownArrowFunctionKey), [.control, .option, .shift]),
+        (.quickTab, "n", [.command, .option]), (.newPrivateWindow, "n", [.command, .shift]), (.paneLeft, arrow(NSLeftArrowFunctionKey), [.control, .option]), (.movePaneDown, arrow(NSDownArrowFunctionKey), [.control, .option, .shift]),
         (.back, "[", .command), (.forward, "]", .command), (.reload, "r", .command), (.settings, ",", .command),
     ]
     let unlike = keys.filter { k in key(k.0).map { $0 == (k.1, k.2) } != true }.map { "\($0.0): \(String(describing: key($0.0)))" }
@@ -244,6 +244,10 @@ func marginWindowTests() {
     check("hosted: …all of them again with Margin in front", key(.settings).map { $0 == (",", .command) } == true && key(.pinTab).map { $0 == ("d", .command) } == true && key(.reload)?.0 == "r")
     // Ask and the theme's two only where the app has them (`AppFeature`): ⌃⌘I is Ask's own item then, the chat's gone.
     let with = MarginMenu.build(target: target, features: [.ask, .themeChanges]), without = MarginMenu.build(target: target, features: [])
+    check("Set Up needs the first start feature", MarginMenu.item(.setUp, in: without) == nil
+          && MarginMenu.item(.setUp, in: bar)?.title == "Set Up Margin…")
+    check("Import needs the reader feature", MarginMenu.item(.importBrowser, in: without) == nil
+          && MarginMenu.item(.importBrowser, in: bar)?.title == "Import from Another Browser…")
     func titles(_ bar: NSMenu) -> [String] { [MarginMenuAction.ask, .intelligence, .editTheme, .themeChanges].compactMap { MarginMenu.item($0, in: bar)?.title } }
     check("hosted: View: Ask, Edit Theme and Theme Changes only where the app has them", titles(with) == ["Ask", "Edit Theme", "Theme Changes"] && titles(without) == ["Ask Smart Intelligence…"], "\(titles(with)) \(titles(without))")
     check("hosted: Ask keeps ⌃⌘I", MarginMenu.item(.ask, in: with).map { $0.keyEquivalent == "i" && $0.keyEquivalentModifierMask == [.command, .control] } == true)

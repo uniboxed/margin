@@ -19,7 +19,7 @@ Nacelle (SIL Open Font License, in `fonts/`), close to the Swiss 721 of the syst
 | --- | --- |
 | Rows, tabs, fields | 13/18, bold in front |
 | Buttons, lists, panels, menus | 12/16 |
-| Names under the board's desktops, a list's foot, hints of a second line | 11/14 |
+| A list's foot and hints of a second line | 11/14 |
 | Find's own line | 15/20 |
 
 ## Measures

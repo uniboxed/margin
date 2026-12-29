@@ -31,8 +31,8 @@ pub fn check(text: &str, facts: &Facts, settings: &Object) -> Checked {
             }
             let ids = bracketed(sentence);
             let unknown = ids.iter().any(|id| facts.setting(id).is_none());
-            let made_up = combos(sentence).iter().any(|k| !facts.has_keys(k))
-                || places(sentence).iter().any(|p| !is_place(facts, p));
+            let made_up = combos(sentence).iter().any(|k| !facts.has_keys_now(k, settings))
+                || places(&with_names(sentence, facts)).iter().any(|p| !is_place(facts, p));
             if unknown || made_up {
                 wrong.push(sentence.trim().to_owned());
                 // (The line it stood at the end of still ends.)
@@ -118,15 +118,23 @@ pub fn pour(held: &mut String, more: &str, facts: &Facts) -> String {
 }
 
 /// Combinations of keys: one of ⌃ ⌥ ⇧ ⌘ or more, then the key.
-fn combos(s: &str) -> Vec<String> {
+pub(super) fn combos(s: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut now = String::new();
-    for c in s.chars() {
+    for (i, c) in s.char_indices() {
         if "⌃⌥⇧⌘".contains(c) {
             now.push(c);
         } else if !now.is_empty() {
-            if !c.is_whitespace() && !matches!(c, ')' | ',' | '.' | '"') || matches!(c, ',' | '.') && !now.is_empty() {
-                now.push(c);
+            if !c.is_whitespace() && !matches!(c, ')' | '"') {
+                // A comma or full stop can itself be a key. So can Space, written out by Settings.
+                if s[i..].starts_with("Space") {
+                    now.push_str("Space");
+                } else {
+                    now.push(c);
+                    if c == 'F' {
+                        now.extend(s[i + 1..].chars().take(2).take_while(char::is_ascii_digit));
+                    }
+                }
                 out.push(std::mem::take(&mut now));
             } else {
                 now.clear();
@@ -142,23 +150,28 @@ fn places(s: &str) -> Vec<&str> {
     for sign in ["Settings › ", "Settings > "] {
         for (at, _) in s.match_indices(sign) {
             let rest = &s[at + sign.len()..];
-            let end = rest.find(['›', '>', '.', ',', ';', ')', '"', '”', '\n']).unwrap_or(rest.len());
+            let end = rest.find(['.', ';', ')', '"', '”', '\n']).unwrap_or(rest.len());
             out.push(rest[..end].trim());
         }
     }
     out
 }
 
-/// A category of Settings, or a setting, however much is written after it.
+/// Each part must be on the same route, in order. A heading may be left out. After the last part
+/// the answer can go on in ordinary words, as in “Settings › Tabs to change it”.
 fn is_place(facts: &Facts, words: &str) -> bool {
-    let low = words.to_lowercase();
-    facts.of(super::facts::Kind::Setting).any(|f| {
-        let name = f.name.to_lowercase();
-        low.starts_with(&name)
-            || f.place
-                .split('›')
-                .map(|p| p.trim().to_lowercase())
-                .any(|p| !p.is_empty() && p != "settings" && low.starts_with(&p))
+    let lower = words.to_lowercase();
+    let route: Vec<_> = lower.split(['›', '>']).map(str::trim).collect();
+    facts.all.iter().filter(|f| !f.place.is_empty()).any(|f| {
+        let mut names = f.place.split('›').skip(1).chain([f.name.as_str()]).map(|p| p.trim().to_lowercase());
+        route.iter().enumerate().all(|(i, part)| {
+            names.any(|name| {
+                !name.is_empty()
+                    && (*part == name
+                        || (i + 1 == route.len()
+                            && part.strip_prefix(&name).is_some_and(|tail| tail.starts_with([' ', ',', ':']))))
+            })
+        })
     })
 }
 

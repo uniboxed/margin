@@ -160,7 +160,7 @@ test('arc data: linkRules.remove and linkRules.toggle: checked and sent; the tab
   assert.equal(checkAction('linkRules.toggle', 'r1', ctx).ok, true);
   assert.equal(checkAction('linkRules.remove', 'nope', ctx).ok, false, 'a rule that isn\'t there');
   assert.equal(checkAction('linkRules.toggle', 9, ctx).ok, false);
-  assert.deepEqual(requestFor('linkRules.remove', 'r1', { state: s, ui: { windowId: 1 } }), { kind: 'send', type: 'removeAirTrafficRule', payload: { ruleId: 'r1' } });
+  assert.deepEqual(requestFor('linkRules.remove', 'r1', { state: s, ui: { windowId: 1 } }), { kind: 'send', type: 'removeAirTrafficRule', payload: { ruleId: 'r1', undo: { words: 'Removed Rule for *.figma.example' } } });
   assert.deepEqual(requestFor('linkRules.toggle', 'r1', { state: s, ui: { windowId: 1 } }), { kind: 'send', type: 'toggleAirTrafficRule', payload: { ruleId: 'r1' } });
   const vm = buildViewModel({ state: s, ui: { windowId: 1, tabId: 9 } });
   const items = menuItems({ kind: 'tab', id: 9 }, { state: s, space: vm.space });

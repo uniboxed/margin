@@ -1,0 +1,1 @@
+.arcadia.blank.look-rows .favorites:not(:has(.favorite-tile:nth-of-type(7))) .favorite-tile .avatar { width: 18px; height: 18px; }

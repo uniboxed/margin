@@ -1500,7 +1500,8 @@ impl Machine {
             .map(|k| teller.item_id(k))
             .collect();
         let settings = w.settings();
-        let lines: Vec<String> = w.facts.find(&turn.text, 6).into_iter().map(|f| f.line(&settings)).collect();
+        let lines: Vec<String> =
+            w.facts.find_now(&turn.text, 6, &settings, &w.theme.id).into_iter().map(|f| f.line(&settings)).collect();
         let changes = w.theme.changes.iter().map(|c| (self.ids.of(Is::Change, &c.id), c.name.clone())).collect();
         let said = opening.clean(&turn.text);
         let wish =
@@ -1679,8 +1680,12 @@ impl Machine {
             }
             "help" => {
                 let settings = w.settings();
-                let rows: Vec<String> =
-                    w.facts.find(step.text("words").unwrap_or(""), 10).into_iter().map(|f| f.line(&settings)).collect();
+                let rows: Vec<String> = w
+                    .facts
+                    .find_now(step.text("words").unwrap_or(""), 10, &settings, &w.theme.id)
+                    .into_iter()
+                    .map(|f| f.line(&settings))
+                    .collect();
                 let text = if rows.is_empty() {
                     format!("{app} has nothing on that: say you don't know.")
                 } else {
@@ -1755,7 +1760,9 @@ impl Machine {
             }
             _ => {
                 let names = Names { ids: &self.ids, new: now.new.clone() };
-                match carry::plan(&step, &names, w, &now.wish, &self.talk.id) {
+                // All the steps of one wish share a place in the list of changes.
+                let chat = format!("{}:{n}", self.talk.id);
+                match carry::plan(&step, &names, w, &now.wish, &chat) {
                     Err(why) => self.refused(&todo, &why, w, out),
                     Ok(mut plan) => {
                         let group = self.group(n);

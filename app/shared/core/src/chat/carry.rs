@@ -284,7 +284,12 @@ pub fn field(key: &str, value: &Value, facts: &Facts) -> Result<Value, String> {
             if let Some(c) = f.values.iter().find(|c| c.id == said.to_lowercase()) {
                 return Ok(c.id.clone().into());
             }
-            color(&said).map(Value::from).ok_or_else(|| format!("{key} has to be a color, like #2b6be0."))
+            facts
+                .recipes
+                .color(&said)
+                .or_else(|| color(&said))
+                .map(Value::from)
+                .ok_or_else(|| format!("{key} has to be a color, like #2b6be0."))
         }
         "steps" => {
             // (`+1`, `1` as a number, or one of the values by name.)
@@ -920,8 +925,10 @@ pub fn plan(step: &Checked, names: &Names, world: &World, wish: &str, chat: &str
             let before: Object =
                 patch.keys().map(|k| (k.clone(), settings.get(k).cloned().unwrap_or(Value::Null))).collect();
             send("updateSettings", json!({ "windowId": w, "patch": patch, "by": "asked", "wish": wish, "chat": chat }));
-            p.back =
-                vec![Request { kind: "updateSettings".into(), payload: json!({ "windowId": w, "patch": before }) }];
+            p.back = vec![Request {
+                kind: "updateSettings".into(),
+                payload: json!({ "windowId": w, "patch": before, "after": patch, "chat": chat }),
+            }];
             p.say = format!("{}: {}", setting.name, setting.named(shown));
         }
         "link_rule" => {
@@ -1006,7 +1013,7 @@ pub fn plan(step: &Checked, names: &Names, world: &World, wish: &str, chat: &str
             let before = settings.get("siteBoosts").cloned().unwrap_or(Value::Null);
             p.back = vec![Request {
                 kind: "updateSettings".into(),
-                payload: json!({ "windowId": w, "patch": { "siteBoosts": before } }),
+                payload: json!({ "windowId": w, "patch": { "siteBoosts": before }, "after": { "siteBoosts": list }, "chat": chat }),
             }];
             p.say = format!("{name}: {}", said.join(", "));
         }
@@ -1082,6 +1089,9 @@ pub fn plan(step: &Checked, names: &Names, world: &World, wish: &str, chat: &str
                         part.get("to").or_else(|| part.get("by")).cloned().unwrap_or(Value::Null),
                     );
                 }
+            }
+            if base.is_none() {
+                world.facts.recipes.complete(name, wish, &mut values);
             }
             send(
                 "theme.make",

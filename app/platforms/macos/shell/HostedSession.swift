@@ -357,7 +357,7 @@ protocol HostedWindow: AnyObject {
     // `bring_forward`). Mechanism.
     func bringToFront()
     // Margin's start held up (its default browser not ready within `startupWait`, or its extension didn't connect):
-    // what's wrong, in Margin's words, drawn on the start screen with Try again and Continue without Safari; nil: not.
+    // what's wrong, in Margin's words, drawn on the start screen with Try Again and Continue Without Safari; nil: not.
     func setStartupStuck(_ why: String?)
     // The browser's copy asked to show its item is slow, or no longer (its loader says so; gone with the item). Mechanism.
     func setCopySlow(_ on: Bool)
@@ -563,6 +563,7 @@ final class HostedSession {
         var itemWindowType = "popup" // (no tabs and no address field: over the page area as a page of Safari's, HostBrowser.swift)
         var browserLinkWait = 30.0
         var keptCopyWait = 4.0 // the copy pages open in, not linked while another of that browser's is: waited for this long
+        var privateWindows = true // a browser's own private window shown as an item of Margin's (HostPrivate.swift)
         var readyAhead = false // Safari's windows made before their pages are asked for (HostSafari.swift `makeAhead`)
     }
 
@@ -603,6 +604,8 @@ final class HostedSession {
     // A Margin window's card for an item that couldn't be shown (nil why: gone, or none to tell), and its app: what in macOS is
     // in the way is watched while it's up (CardFixes.swift).
     var onFailedCard: ((Int, String?, String?) -> Void)?
+    // A private window to be opened in that browser, open outside Margin: by its own menu, there (ShellBrowsers.swift).
+    var onPrivateOutside: ((String) async -> PrivateMenu)?
     // Whether Safari is the active app (one of its windows shown, the keys in it).
     var safariActive: () -> Bool = { false }
 
@@ -958,6 +961,20 @@ final class HostedSession {
                     let linked = await self.waker.linked(profile, wakeIf: prepare ? { self.core.prepareWanted } : nil)
                     self.drive(self.core.answer(id, ["linked": linked]))
                 }
+            // (A private window's browser, one that needs no copy of Margin: what its files say of Margin in it.)
+            case "setUp":
+                let browser = args["browser"] as? String ?? ""
+                startNow {
+                    let bundle = HostTarget.itemBrowser(browser)?.bundle
+                    let said = bundle.map { self.engine.launchedPid(bundleId: $0) == nil } == true ? await self.browserFiles(browser)?.extensionState : nil
+                    self.drive(self.core.answer(id, said.map { ["why": $0] } ?? [:]))
+                }
+            case "privateOutside":
+                let browser = args["browser"] as? String ?? ""
+                startNow {
+                    let said = await self.onPrivateOutside?(browser) ?? .unread
+                    self.drive(self.core.answer(id, said == .ready ? ["made": true] : ["why": said == .off ? "off" : "failed"]))
+                }
             case "closeWoken":
                 let except = int(args["except"]), why = args["why"] as? String ?? ""
                 startNow {
@@ -1211,6 +1228,7 @@ final class HostedSession {
         case let b? where HostTarget.itemBrowser(b) != nil:
             guard let p = o["profile"] as? String, !p.isEmpty else { return nil }
             return .browserWindow(b, p, o["item"] as? String, (o["role"] as? String).flatMap(SafariRole.init(name:)) ?? .main)
+        case "private": return (o["browser"] as? String).flatMap { b in int(o["number"]).map { .privateWindow(b, $0) } }
         default: return nil
         }
     }
@@ -1563,7 +1581,7 @@ final class HostedSession {
     // ---- the start (Tirth, 2026-11-18): the default browser first, behind "Getting you started" ----
 
     // The start screen (Tirth, 2026-11-19): while the default browser gets ready, Margin's window is the start screen
-    // alone, nothing of Margin's usable; held up, what's wrong is said with Try again and Continue without Safari. The
+    // alone, nothing of Margin's usable; held up, what's wrong is said with Try Again and Continue Without Safari. The
     // core's (core/session/start.rs); whether it's up (typed: read per key press and menu check) and Try again's count
     // read here.
     var startupShown: Bool { core.startScreen }
@@ -1572,7 +1590,7 @@ final class HostedSession {
     static let startupSlow = SessionRules.constants["startupSlow"] as? String ?? ""
     static let startupNoLink = SessionRules.constants["startupNoLink"] as? String ?? ""
 
-    // The start screen's Try again and Continue without Safari; the preparation over (ready, or not done).
+    // The start screen's Try Again and Continue Without Safari; the preparation over (ready, or not done).
     func startupRetry() { drive(core.input(["type": "startupRetry"])) }
     // A browser copy's link came up or went down (the shell's linkUp/linkDown): the core's waits for a link look again.
     /// A copy's link up or down (Safari's: the session's waits read again). `browser` at a link-up only: the core asks
@@ -1781,6 +1799,24 @@ final class HostedSession {
         if let why = await without() { return why } // (its files can lag behind it)
         return ["linked": false, "why": "silent"]
     }
+
+    // A browser's private window, asked for by the core now that the engine holds its browser's turn: of its copy, or by its
+    // own menu (margin-core session/private.rs `private_window`). Nil: no longer waited for.
+    func requestPrivate(_ host: HostID, _ bounds: CGRect?) async -> PrivateAsk? {
+        var args: JSONObject = ["host": host.raw]
+        if let b = bounds { args["bounds"] = Self.place(b) }
+        guard let said = await call("privateWindow", args) as? JSONObject else { return nil }
+        if said["made"] as? Bool == true { return .made }
+        if said["menu"] as? Bool == true { return .menu(said["address"] as? String) }
+        return .not((said["why"] as? String).flatMap(HostStep.init(rawValue:)) ?? .window)
+    }
+    // A window of a browser's that nobody asked for: the host it is from now on; nil: a page's, as one of its copies says.
+    func strayWindow(_ browser: String, _ bounds: CGRect) async -> HostTarget? {
+        guard let raw = await call("strayWindow", ["browser": browser, "bounds": Self.place(bounds)]) as? String, let number = raw.split(separator: "#").last.flatMap({ Int($0) }) else { return nil }
+        let target = HostTarget.privateWindow(browser, number)
+        return target.id.raw == raw ? target : nil
+    }
+    private static func place(_ b: CGRect) -> JSONObject { ["x": Double(b.minX), "y": Double(b.minY), "width": Double(b.width), "height": Double(b.height)] }
 
     // Where the front window's space would open its next page: its Safari profile (core/session/hosting.rs `profileAhead`),
     // that window, and its page area as its launcher has it.
@@ -1992,6 +2028,7 @@ final class LibraryWindowSource: MarginWindowSource {
     var onChange: (() -> Void)?
     // A theme imported or linked (the core's `theme` route, docs/THEME-STORE.md §1): the shell's (ShellThemes.swift
     // `themeAsked`), with the window that asked.
+    var onBring: ((String, JSONObject, Int?) -> Void)?
     var onTheme: ((String, JSONObject, Int?) -> Void)?
     // Settings › Brief (the core's `brief` route, docs/BRIEF.md §5): the shell's (ShellBrief.swift), with the window that asked.
     var onBrief: ((String, JSONObject, Int?) -> Void)?
@@ -2052,6 +2089,8 @@ final class LibraryWindowSource: MarginWindowSource {
             return answer(library.perform(reply["action"] as? String ?? type, reply["payload"] as? JSONObject ?? [:]))
         case "settings":
             return profileSource.perform(reply["kind"] as? String ?? type, reply["payload"] as? JSONObject ?? [:])
+        case "bring":
+            onBring?(reply["name"] as? String ?? type, reply["payload"] as? JSONObject ?? [:], int(reply["window"]))
         case "theme":
             onTheme?(reply["name"] as? String ?? type, reply["payload"] as? JSONObject ?? [:], int(reply["window"]))
             return nil
@@ -2091,7 +2130,7 @@ extension HostedSession.Options {
          "startupWait": startupWait, "pictureWait": pictureWait, "wokenLate": wokenLate, "wokenGrace": wokenGrace,
          "cycleWindow": cycleWindow, "cycleHold": cycleHold, "paneIdle": paneIdle, "quitWait": quitWait ?? NSNull(),
          "browsers": browsers, "itemWindows": itemWindows, "itemWindowType": itemWindowType, "anyBrowserProfile": true,
-         "itemBand": Double(HostEngine.titleBand), "readyAhead": readyAhead]
+         "itemBand": Double(HostEngine.titleBand), "readyAhead": readyAhead, "privateWindows": privateWindows]
     }
 }
 

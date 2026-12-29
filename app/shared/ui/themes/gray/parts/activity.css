@@ -10,10 +10,11 @@
   .bar i { border-radius: 0; background: var(--mark-navy); }
   .bar::after { content: ""; position: absolute; inset: 2px; background: repeating-linear-gradient(90deg, transparent 0 6px, var(--list) 6px 8px); }
   .docked .ui-window { padding: 0; background: none; box-shadow: none; }
-  .docked .ui-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; height: auto; min-height: 0; margin: 0; padding: 0; gap: 6px 5px; background: none; color: var(--words); }
-  .docked .ui-title { grid-column: 1 / -1; height: 20px; padding: 0 6px; box-shadow: var(--thin-down); font: 400 12px/19px var(--k-font); }
-  .docked header > input { order: 1; }
-  .docked header > button { order: 2; }
-  .docked .ui-list { margin: 6px 0 0; }
+  .docked .ui-list { margin: 0; padding: 2px; }
+  .docked .ui-heading { height: 26px; margin: 0; padding: 0 6px; }
+  .docked .grid { padding: 0 4px 6px; }
+  .docked .ui-row { gap: 6px; min-height: 38px; padding: 0 5px 0 10px; font: 12px/16px var(--k-font); }
+  .docked .ui-row b { width: 20px; height: 20px; border-radius: 0; background: none; }
+  .docked .ui-row small { margin: 0; font-size: 11px; line-height: 14px; }
   .docked .ui-foot { padding: 8px 0 0; }
 }

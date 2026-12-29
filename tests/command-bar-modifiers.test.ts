@@ -12,10 +12,10 @@ import { smallState, W } from './ui/fixtures.ts';
 
 const keys = (s: string) => ({ metaKey: s.includes('⌘'), ctrlKey: s.includes('⌃'), altKey: s.includes('⌥'), shiftKey: s.includes('⇧') });
 
-test('the keys: Arc\'s ⏎, ⇧⏎ plain; ⌥⏎ (⇧ too) a split; ⌘⏎ behind; ⌥⌘⏎ the card; ⇧⌘⏎ and ⌃ nothing', () => {
+test('the keys: Arc\'s ⏎, ⇧⏎ plain; ⌥⏎ (⇧ too) a split; ⌘⏎ behind; ⌥⌘⏎ the card; ⇧⌘⏎ a private window; ⌃ nothing', () => {
   const mac: [string, string][] = [
     ['', 'plain'], ['⇧', 'plain'], ['⌥', 'split'], ['⌥⇧', 'split'], ['⌘', 'background'], ['⌥⌘', 'card'],
-    ['⇧⌘', 'none'], ['⌥⇧⌘', 'none'], ['⌃', 'none'], ['⌃⌥', 'none'], ['⌃⌘', 'none'], ['⌃⇧', 'none'],
+    ['⇧⌘', 'private'], ['⌥⇧⌘', 'none'], ['⌃⇧⌘', 'none'], ['⌃', 'none'], ['⌃⌥', 'none'], ['⌃⌘', 'none'], ['⌃⇧', 'none'],
   ];
   for (const [held, way] of mac) assert.equal(paletteWay(keys(held), 'mac'), way, `the Mac: ${held || 'nothing'}⏎`);
   // (Windows: Ctrl is ⌘, the Windows key (⌘'s flag in a browser there) nothing.)
@@ -26,7 +26,7 @@ test('the keys: Arc\'s ⏎, ⇧⏎ plain; ⌥⏎ (⇧ too) a split; ⌘⏎ behin
 });
 
 test('the page\'s address edited (⌘L): ⏎ there in its own tab; ⇧⏎, ⌥⏎, ⌥⇧⏎ a new tab in front; ⌘⏎ and ⌥⌘⏎ as in ⌘T\'s bar', () => {
-  const held: [string, string][] = [['', 'plain'], ['⇧', 'tab'], ['⌥', 'tab'], ['⌥⇧', 'tab'], ['⌘', 'background'], ['⌥⌘', 'card'], ['⇧⌘', 'none'], ['⌃', 'none']];
+  const held: [string, string][] = [['', 'plain'], ['⇧', 'tab'], ['⌥', 'tab'], ['⌥⇧', 'tab'], ['⌘', 'background'], ['⌥⌘', 'card'], ['⇧⌘', 'private'], ['⌃', 'none']];
   for (const [keysHeld, way] of held) assert.equal(paletteWay(keys(keysHeld), 'mac', true), way, `${keysHeld || 'nothing'}⏎`);
   const state = { ...smallState(), history: { query: 'old', rows: [{ url: 'https://past.example/old', title: 'Old notes', key: 'hist:00000000000000a1', visits: 3, last: Date.now(), searchPage: false }] } } as any;
   const rows = (query: string, inPlace: number | null = 13) => paletteItems(state, { windowId: W, tabId: 13, palette: { open: true, query, inPlace } } as any, { browser: 'safari', os: 'mac', features: { history: true } } as any);

@@ -1,7 +1,7 @@
 /* Create a Space, on the paper it will have. */
 :where(.dos) .new-space { --on-paper: var(--d-btn); flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 40px 11px 0; background: var(--d-paper); color: var(--d-ink); overflow: hidden auto; scrollbar-width: none; }
 :where(.dos) .margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(round(var(--m-swipe-offset, 0px), 9px)); }
-:where(.dos) .margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: dos-swipe var(--m-swipe-settle, 0s) steps(6) forwards; }
+:where(.dos) .margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: dos-swipe var(--m-swipe-settle, 0s) forwards; animation-timing-function: steps(24, jump-none); }
 :where(.dos) .ns-title { margin: 0; font: inherit; color: var(--d-strong); text-align: center; }
 :where(.dos) .ns-text { margin: 20px 0 0; text-align: center; }
 :where(.dos) .ns-field { flex: none; display: flex; height: 20px; background: var(--d-dos); color: var(--d-dos-ink); }

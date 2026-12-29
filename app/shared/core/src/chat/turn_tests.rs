@@ -563,12 +563,41 @@ fn writing_on_answers_a_question_with_no() {
 }
 
 #[test]
+fn a_ready_theme_in_the_chat_needs_no_account_and_undo_removes_just_that_theme() {
+    let mut s = Stage::new(&[]);
+    let look =
+        json!({"ground":"denim","accent":"honey","favorites":"drops","front":"glow","pattern":"rain","foot":"lights"});
+    s.home.facts = crate::chat::facts::Facts::from_json(&object(json!({
+        "themeRecipes": {
+            "ready": [{"name":"Rainy Evening","names":["rainy night"],"values":look}],
+            "defaults": {}, "colors": {}
+        }
+    })));
+    s.send("Make me a rainy night theme");
+    assert_eq!(s.did(), ["theme.make"]);
+    assert_eq!(s.done[0].1["values"], look);
+    assert_eq!(s.done[0].1["name"], "Rainy Evening");
+    s.send("undo");
+    assert_eq!(s.did(), ["theme.make", "theme.delete"]);
+    assert_eq!(s.done[1].1["theme"], "made-1234");
+    assert!(s.started.is_empty());
+}
+
+#[test]
 fn margin_knows_small_things_itself() {
     let mut s = Stage::new(&[]);
     s.send("bigger rows");
     assert_eq!(s.did(), ["theme.change"], "no AI, no account");
     assert_eq!(s.done[0].1["parts"], json!([{ "what": "rows", "by": 1 }]));
+    assert!(
+        s.done[0].1["chat"]
+            .as_str()
+            .is_some_and(|chat| chat.ends_with(&format!(":{}", s.m.talk.turns.last().unwrap().n)))
+    );
     assert_eq!(s.card("done")["title"], "Higher rows");
+    assert_eq!(s.card("done")["row"], "row-9");
+    assert_eq!(s.card("done")["theme"], s.done[0].1["theme"]);
+    assert!(s.card("done").get("back").is_none());
     s.send("undo");
     assert_eq!(s.done.last().unwrap().0, "theme.turn");
     assert_eq!(s.done.last().unwrap().1["rows"], json!(["row-9"]));
@@ -991,3 +1020,6 @@ fn the_first_letter_warms_it_up_once() {
 
 #[path = "real_tests.rs"]
 mod real;
+
+#[path = "wishes_tests.rs"]
+mod wishes;

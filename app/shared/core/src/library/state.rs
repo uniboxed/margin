@@ -32,7 +32,8 @@ pub type Str = Rc<str>;
 pub type List<T> = Rc<Vec<Rc<T>>>;
 
 /// Margin's own pages and the title each item of one has (LT:41 `MARGIN_PAGES`).
-pub const MARGIN_PAGES: [(&str, &str); 3] = [("settings", "Settings"), ("brief", "Brief"), ("themes", "Themes")];
+pub const MARGIN_PAGES: [(&str, &str); 4] =
+    [("settings", "Settings"), ("brief", "Brief"), ("themes", "Themes"), ("start", "Set Up")];
 /// The snapshot's `library.v` (LT:25 `FORMAT`).
 pub const FORMAT: u32 = 1;
 /// `str(v)`'s default cut (LT:43): titles, addresses given by an action.
@@ -1075,7 +1076,7 @@ pub fn state_of<V: Values + ?Sized>(values: &V, compare: &dyn LocaleCompare) -> 
             values
                 .raw(crate::session::app_settings::MADE_THEMES)
                 .into_iter()
-                .filter(|(id, v)| id.starts_with("made-") && v.is_object())
+                .filter(|(id, v)| id.starts_with("made-") && v.is_object() && !super::made_themes::is_removed(v))
                 .map(|(id, _)| Str::from(id))
                 .collect(),
         ),

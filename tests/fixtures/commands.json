@@ -1092,6 +1092,32 @@
       ]
     },
     {
+      "id": "private-window",
+      "command": "private-window",
+      "title": [
+        {
+          "text": "New Private Window"
+        }
+      ],
+      "words": [
+        "new private window",
+        "new incognito window",
+        "incognito",
+        "inprivate",
+        "private browsing",
+        "secret"
+      ],
+      "icon": "private-window",
+      "key": "new-private-window",
+      "on": true,
+      "run": [
+        [
+          "private.new",
+          null
+        ]
+      ]
+    },
+    {
       "id": "pip",
       "command": "pip",
       "title": [
@@ -1211,6 +1237,55 @@
       "run": [
         [
           "settings.open",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "import-browser",
+      "command": "import-browser",
+      "title": [
+        {
+          "text": "Import from Another Browser"
+        }
+      ],
+      "words": [
+        "import from another browser",
+        "bring",
+        "bookmarks",
+        "move",
+        "switch",
+        "from arc"
+      ],
+      "icon": "browser",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "import.open",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "set-up",
+      "command": "set-up",
+      "title": [
+        {
+          "text": "Set Up Margin"
+        }
+      ],
+      "words": [
+        "set up margin",
+        "setup",
+        "let pages open here"
+      ],
+      "icon": "settings",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "setup.open",
           null
         ]
       ]

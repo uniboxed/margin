@@ -61,6 +61,8 @@ pub enum HostTarget {
     Browser(String, String, Role),
     /// A Chrome, Edge or Firefox web item's own window (its browser, profile and item: `Options::item_windows`).
     BrowserItem(String, String, String),
+    /// A browser's private window, by the number Margin gave it (private.rs).
+    Private(String, u64),
 }
 
 impl HostTarget {
@@ -73,6 +75,7 @@ impl HostTarget {
             HostTarget::Browser(b, p, Role::Main) => format!("{b}:{p}"),
             HostTarget::Browser(b, p, role) => format!("{b}:{p}#{}", role_name(*role)),
             HostTarget::BrowserItem(b, p, item) => format!("{b}:{p}@{item}"),
+            HostTarget::Private(b, n) => format!("private:{b}#{n}"),
         }
     }
 
@@ -84,6 +87,7 @@ impl HostTarget {
             HostTarget::Safari(p, role) => json!({ "kind": "safari", "profile": p, "role": role_name(*role) }),
             HostTarget::Browser(b, p, role) => json!({ "kind": b, "profile": p, "role": role_name(*role) }),
             HostTarget::BrowserItem(b, p, item) => json!({ "kind": b, "profile": p, "role": "main", "item": item }),
+            HostTarget::Private(b, n) => json!({ "kind": "private", "browser": b, "number": n }),
         }
     }
 }
@@ -336,7 +340,7 @@ impl Core {
         }
         // (Its app open outside Margin with a window of the person's: nothing taken; the card says so, with Open in
         // Margin: outside.rs. The one shown before stays parked, as for the minimized card.)
-        if step == "outside" {
+        if step == "outside" && !matches!(target, HostTarget::Private(..)) {
             self.show_outside(item, w);
         }
         self.settle_hosting();
@@ -1004,6 +1008,8 @@ impl Core {
             "requestWindow",
             "itemToolbar",
             "holdPage",
+            "privateWindow",
+            "strayWindow",
             "closeWindow",
             "safariFullScreen",
             "safariFocus",
@@ -1114,6 +1120,15 @@ impl Core {
                         None => Value::Null,
                     }
                 }
+                // (A private window asked for, and one that nobody asked for: private.rs.)
+                "privateWindow" => {
+                    let at = Core::private_bounds(args.get("bounds"));
+                    c.private_window(&s("host").unwrap_or_default(), at).await.unwrap_or(Value::Null)
+                }
+                "strayWindow" => match (s("browser"), Core::private_bounds(args.get("bounds"))) {
+                    (Some(browser), Some(at)) => json!(c.stray_window(&browser, at).await),
+                    _ => Value::Null,
+                },
                 "holdPage" => match swift_int(args.get("windowId")) {
                     Some(n) => {
                         let on = args.get("on").and_then(Value::as_bool);

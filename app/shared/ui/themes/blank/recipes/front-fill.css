@@ -1,0 +1,1 @@
+.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row):is(.active, .active:hover) { --row: var(--k-surface); background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 1px 3px rgb(0 0 0 / 18%); }

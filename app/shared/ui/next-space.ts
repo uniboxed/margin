@@ -252,6 +252,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     now('settingsAsked', asked('settings'));
     now('briefAsked', asked('brief'));
     now('themesAsked', asked('themes'));
+    now('startAsked', asked('start'));
     now('pageHosted', () => !empty());
     now('pageState', () => ({ own: 'shown', stays: host.pageState, none: 'empty', margin: 'empty' })[pageOf(layer.space)]);
     for (const k of ['pageStarting', 'pageSlow', 'pageRestorable']) now(k, () => false);
@@ -266,7 +267,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     const { ui } = live(), row = spaceFrontRow(host.getState(), layer.space, host.windowId);
     return {
       sidebar: ui.sidebar, foldedPins: ui.foldedPins, focused: ui.focused, fullPage: ui.fullPage, palette: ui.palette, notice: ui.notice,
-      settingsCategory: ui.settingsCategory, settingsSearch: ui.settingsSearch,
+      settingsCategory: ui.settingsCategory, settingsBrowser: ui.settingsBrowser, settingsSearch: ui.settingsSearch,
       switchingTo: typeof row === 'string' ? row : null,
     };
   }

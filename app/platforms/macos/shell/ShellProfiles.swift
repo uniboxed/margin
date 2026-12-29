@@ -44,11 +44,11 @@ extension Shell {
         safariNames = watcher
         // (The person's one-time pick of Safari's folder, kept: its scope started before the first read. A pick made now
         // is read at once, not at the next retry.)
-        SafariFolderGrant.restore()
+        let allowed = options.harness || SafariFolderGrant.restore()
         NotificationCenter.default.addObserver(forName: SafariFolderGrant.granted, object: nil, queue: .main) { [weak watcher] _ in
-            MainActor.assumeIsolated { watcher?.readNow() }
+            MainActor.assumeIsolated { watcher?.start(); watcher?.readNow() }
         }
-        watcher.start()
+        if allowed { watcher.start() }
     }
 
     // A Safari copy said hello: Safari's profiles read again soon, and the copy checked against that read.

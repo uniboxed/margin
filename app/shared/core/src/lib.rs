@@ -52,6 +52,10 @@ pub mod page;
 // rely on first (`library::js`).
 pub mod library;
 
+// Bringing a person's things from another browser: its files' bytes in, a plan, the library's changes out, and the way
+// back.
+pub mod bring;
+
 // The Brief (docs/BRIEF.md): what happened across the person's work, grouped into efforts; its data and rules (step 1:
 // no AI, no UI).
 pub mod brief;

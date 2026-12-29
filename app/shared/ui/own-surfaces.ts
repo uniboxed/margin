@@ -81,9 +81,9 @@ export const OWN_SURFACES = Object.freeze({
     window: ['.panel'], bar: ['.top'], field: ['input'], button: ['.none'], heading: ['h3'], list: ['.list'], tool: ['.icon'], tabs: ['.groups'], tab: ['.groups button'], note: ['.say'], foot: ['.groups'],
   }),
   'library-panels': surface('Easels, Link Routing and Boosts in the Library', 'panel', ':host', {
-    bar: ['header'], title: ['header>span'], field: ['input'], select: ['select'], button: ['footer button', 'form button'], main: ['form button'],
+    select: ['select'], button: ['footer button', 'form button'], main: ['form button'],
     list: ['main'], row: ['.item', 'section'], tool: ['section button:not([role=switch])'], switch: ['[role=switch]'], note: ['small', 'output', 'main>p'], foot: ['footer'],
-  }, ['title', 'form', 'search', 'list', 'status', 'foot']),
+  }, ['form', 'list', 'status', 'foot']),
   activity: surface('Media, Downloads and the pages visited, in the Library and by themselves', 'panel', 'dialog', {
     window: ['main'], bar: ['header'], title: ['header>strong'], heading: ['h3'], field: ['header>input'], main: ['.primary'],
     button: ['nav button', 'footer button', 'header>button', '.empty button', '.note button', '.primary'], tab: ['footer button[aria-pressed]', 'header>button[aria-pressed]'],
@@ -110,7 +110,15 @@ export const OWN_SURFACES = Object.freeze({
     window: ['.try'], title: ['span'], button: ['button'], main: ['button.go'],
   }),
   // (Its talk, controls and rows come with what fills it, ui/ask/ and ui/theme-edit/.)
-  ask: surface('Ask, the theme’s controls and its list of changes, over the page', 'panel', '.panel', { window: ['.panel'], field: ['textarea'] }),
+  start: surface('Set Up and importing from another browser', 'panel', '.start', {
+    window: ['.start'], title: ['h1'], heading: ['h2'], list: ['.list'], row: ['.row'], card: ['.look'],
+    check: ['input'], select: ['select'], button: ['.button'], main: ['.main'], link: ['.link'], note: ['.note'], foot: ['footer'],
+  }),
+  ask: surface('Ask, the theme’s controls and its list of changes, over the page', 'panel', '.panel', {
+    window: ['.panel:not(.embedded)'], bar: ['.head'], title: ['.title'], close: ['.close'], tool: ['.tool:not(.close)'],
+    button: ['button.btn'], main: ['button.main'], card: ['.card'], field: ['.field'], select: ['.selector'],
+    tabs: ['.tabs'], tab: ['.tabs button'], note: ['.note'], link: ['.link'],
+  }),
   pip: surface('Picture in picture', 'window', 'm-pip'),
   quit: surface('The question at ⌘Q', 'window', 'main'),
   chat: surface('Ask, beside the page', 'window', 'main'),

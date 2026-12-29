@@ -615,3 +615,26 @@ test('the Library\'s archived tabs as one list (items): each day\'s heading befo
   assert.equal(new Set(lib.items.map((i) => i.id)).size, 5, 'every key its own: a heading\'s never an archived tab\'s');
   assert.deepEqual(libraryView({ open: false, section: 'archive' } as never, [row('a', now)], now).items, [], 'nothing while it isn\'t shown');
 });
+
+test('the Library\'s one search field: in every section but Spaces, each in its own words, and nothing found said alike', async () => {
+  const { libraryView, noResults } = await import('../app/shared/ui/view-model.ts');
+  const of = (section: string) => libraryView({ open: true, section } as never, [], Date.now(), undefined as never, true);
+  assert.deepEqual(['archive', 'media', 'downloads', 'easels', 'routing', 'boosts', 'spaces'].map((s) => [of(s).search, of(s).searchLabel]),
+    [[true, 'Search Archive…'], [true, 'Search Media…'], [true, 'Search Downloads…'], [true, 'Search Easels…'], [true, 'Find or add a site…'], [true, 'Search Boosts…'], [false, '']]);
+  assert.equal(libraryView({ open: true, section: 'archive', query: ' nowhere ' } as never, [], Date.now()).empty?.text, noResults('nowhere'));
+});
+
+test('days ago go by the calendar: over a week with a changed clock, and early in the morning', async () => {
+  const { daysAgo } = await import('../app/shared/ui/view-model.ts');
+  const at = (...d: [number, number, number, number, number]) => new Date(...d).getTime();
+  assert.equal(daysAgo(at(2026, 11, 28, 23, 59), at(2026, 11, 29, 0, 1)), 1);
+  assert.equal(daysAgo(at(2026, 11, 22, 23, 0), at(2026, 11, 29, 1, 0)), 7);
+  assert.equal(daysAgo(at(2026, 9, 28, 12, 0), at(2026, 10, 4, 12, 0)), 7, 'the clock put back on the way');
+  assert.equal(daysAgo(at(2026, 2, 5, 12, 0), at(2026, 2, 12, 12, 0)), 7, 'and forward');
+});
+
+test('the day of an archived tab goes by the calendar, as Yesterday does', async () => {
+  const { dayLabel } = await import('../app/shared/ui/view-model.ts');
+  const now = new Date(2026, 11, 6, 9).getTime(), at = (day: number, hour: number) => dayLabel(new Date(2026, 11, day, hour).getTime(), now);
+  assert.deepEqual([at(6, 0), at(5, 1), at(4, 22), at(3, 8), at(3, 23)], ['Today', 'Yesterday', '2 days ago', '3 days ago', '3 days ago'], 'the evening before yesterday is two days ago, 35 hours on');
+});

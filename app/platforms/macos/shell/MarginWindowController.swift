@@ -5482,8 +5482,8 @@ final class MarginWindows {
         if let other = controllers.last(where: { !$0.closeHeld }) { return other.show() }
         if !lastCloses({ $0.opens() }) { opens() }
     }
-    private func entersAfterAll() -> Bool {
-        guard let own, !controllers.isEmpty, !hidden, own.entersAfterAll() else { return false }
+    func entersAfterAll(setUp: Bool = false) -> Bool {
+        guard let own, !controllers.isEmpty, !hidden, own.entersAfterAll(setUp: setUp) else { return false }
         own.whenThere { [weak self] in
             guard let self, !hidden else { return own.uncover() }
             NSApp.activate()
@@ -5780,7 +5780,7 @@ final class MarginWindows {
         safariBare = on
         for c in controllers { c.sayBare() }
     }
-    var paneTapTrusted: () -> Bool = { AXIsProcessTrusted() }
+    var paneTapTrusted: () -> Bool = { SafariAX.trusted }
     var paneTapGrace: TimeInterval = 1
     var onPaneClick: ((MarginWindowController, PaneClickResult) -> Void)?
     var onWindowPressed: ((Int) -> Void)? // a press in a hosted window, one shown alone too

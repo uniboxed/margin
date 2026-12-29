@@ -62,6 +62,7 @@
 //   (`m-page-state`, ui/runtime.ts).
 //
 // No browser API here: only the DOM and `post`.
+import { checked as importRequest, type Push as ImportPush } from './start/messages.ts';
 import { pageTranslation, type Geometry, type Host } from './host.ts';
 import { fromStorage } from '../../../extension/shared/stored.ts';
 import { isLauncherPage } from '../../../extension/shared/view.ts';
@@ -507,7 +508,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   warn?: (...args: any[]) => void,
   /** A line for Margin.app's log (a decision worth reading back from the real screen, never per frame). */
   note?: (...args: any[]) => void,
-}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | 'brief' | 'themes' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly paneFloors: Record<string, [number, number]>, readonly paneBand: number, readonly safariBare: boolean, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly paneOpens: { item: string, need: [number, number] } | null, readonly panesUnopened: string[], readonly paneWhys: Record<string, string>, readonly hostChrome: Record<string, HostChromeCovers>, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, holdLayout(on: boolean): void, readonly layoutHeld: boolean, holdAppearance(on: boolean, by?: 'space' | 'theme'): boolean, reportLayout(geometry: Geometry, options?: { motion?: boolean }): void, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, readonly systemDark: boolean | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, together(take: () => void): void, destroy(): void } {
+}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | 'brief' | 'themes' | 'start' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly paneFloors: Record<string, [number, number]>, readonly paneBand: number, readonly safariBare: boolean, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly paneOpens: { item: string, need: [number, number] } | null, readonly panesUnopened: string[], readonly paneWhys: Record<string, string>, readonly hostChrome: Record<string, HostChromeCovers>, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, holdLayout(on: boolean): void, readonly layoutHeld: boolean, holdAppearance(on: boolean, by?: 'space' | 'theme'): boolean, reportLayout(geometry: Geometry, options?: { motion?: boolean }): void, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, readonly systemDark: boolean | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, together(take: () => void): void, destroy(): void } {
   const windowId = Number.isInteger(hello?.windowId) ? hello.windowId : null;
   let raw: Record<string, any> | null = hello?.state && typeof hello.state === 'object' ? hello.state : null;
   let state: any = null;
@@ -538,8 +539,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   const layoutText = appWindow && hello?.layoutText === true;
   // One of Margin's own pages in the page area while nothing's hosted there (Settings: its tab, margin://settings,
   // HostedSession.swift ItemTarget.margin), null: the launcher.
-  const marginPageOf = (v: unknown) => (appWindow && (v === 'settings' || v === 'themes' || (v === 'brief' && can('briefAi'))) ? v : null);
-  let marginPage: 'settings' | 'brief' | 'themes' | null = marginPageOf(hello?.marginPage);
+  const marginPageOf = (v: unknown) => (appWindow && (v === 'settings' || v === 'themes' || (v === 'start' && can('importing')) || (v === 'brief' && can('briefAi'))) ? v : null);
+  let marginPage: 'settings' | 'brief' | 'themes' | 'start' | null = marginPageOf(hello?.marginPage);
   // The hosted window's own minimum width (Margin's points; 0: none): a drag of the sidebar's edge stops there.
   const minOf = (v: unknown) => (appWindow && typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.ceil(v) : 0);
   let pageMinWidth = minOf(hello?.pageMinWidth);
@@ -646,7 +647,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // Margin's start (its default browser starting first): the loader's own words, "Getting you started…".
   let pageStarting = pageState === 'loading' && hello?.pageStarting === true;
   // ...held up (the browser not ready within the app's limit, or its extension didn't connect): what's wrong, in the
-  // app's words; the start screen's Try again and Continue without Safari meanwhile (ui/runtime.ts followStartup).
+  // app's words; the start screen's Try Again and Continue Without Safari meanwhile (ui/runtime.ts followStartup).
   const stuckOf = (v: unknown) => (typeof v === 'string' && v ? v.slice(0, 300) : null);
   let pageStuck: string | null = pageStarting ? stuckOf(hello?.pageStuck) : null;
   // The browser's copy asked to show the item is slow (Margin.app's, docs/LINK-RESILIENCE.md §1 rule 8): only while
@@ -707,8 +708,10 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // Themes: Margin.app imports them (its file picker), and keeps the index (`themes`: docs/PROTOCOL.md "User themes").
    (platform.features as any).importThemes = true;
    (platform.features as any).userThemes = Array.isArray(hello?.themes) ? hello.themes : [];
-  // The themes made here (`madeThemes`: ui/theme-names.ts), each drawn with one of Margin's own.
-  (platform.features as any).madeThemes = Array.isArray(hello?.madeThemes) ? hello.madeThemes : [];
+  // The themes made here (`madeThemes`, in each state beside its settings: core library/made_themes.rs), each drawn with one
+  // of Margin's own.
+  const takeMade = () => { (platform.features as any).madeThemes = Array.isArray(raw?.madeThemes) ? raw.madeThemes : []; };
+  takeMade();
   // The theme store (docs/THEME-STORE.md §4): in Margin.app's own window (its app asks the store):
   // what it was last told (`themeStore`), `{}` until then (Settings asks for it when Themes is drawn).
   (platform.features as any).themeStore = can('themeStore') ? {} : false;
@@ -722,7 +725,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // Color's ticks (`haptic.*`), the space transitions besides the circle (ui/space-transitions.ts), a split's windows
   // followed live (ui/runtime.ts `ahead`), picture in picture, Settings' rows for each.
   for (const feature of ['pageToolbar', 'haptics', 'spaceTransitions', 'liveResize', 'fillsPanes', 'pip', 'appDock', 'browserChoice',
-    'saveMemory', 'defaultBrowser', 'quickWindows', 'openAtSignIn', 'mediaFolders', 'easelFiles', 'bareCards', 'themeScheme', 'windowLook', 'ask', 'themeChanges'] as const) (platform.features as any)[feature] = can(feature);
+    'saveMemory', 'defaultBrowser', 'quickWindows', 'privateWindows', 'openAtSignIn', 'mediaFolders', 'easelFiles', 'bareCards', 'themeScheme', 'windowLook', 'ask', 'themeChanges', 'importing', 'firstStart'] as const) (platform.features as any)[feature] = can(feature);
   // A new Split View from a menu (Arc's "+" New Split, M2.10): the overlay makes it as ⌃⇧= does (`split.new`).
   (platform.features as any).newSplit = true;
   // The palette's search in Margin.app's own window (core/session/suggest.rs): the engine macOS names, its suggestions.
@@ -870,6 +873,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
 
   // Ask, the AIs and a theme's list of changes (ui/ask/messages.ts, ui/theme-edit/messages.ts): only while the app has
   // them, each argument checked, and an answer the page can tell apart, unlike `send`'s, which says why only in the log.
+  const imports = new Set<(msg: ImportPush) => void>();
   const askTakers = new Set<(msg: AskPush) => void>();
   function askArg(name: string, arg: any) {
     const [list, feature] = Object.hasOwn(ASK, name) ? [ASK, 'ask' as const] : [THEME, 'themeChanges' as const];
@@ -1068,6 +1072,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     // new-tab page's #settings (a Settings button elsewhere).
     get briefAsked() { return marginPage === 'brief' && !pageOutside && !pageHosted; },
     /** The theme store in its page area (margin://themes, ui/theme-store/). */
+    get startAsked() { return marginPage === 'start' && !pageOutside && !pageHosted; },
     get themesAsked() { return marginPage === 'themes' && !pageOutside && !pageHosted; },
     get settingsAsked() { return appWindow ? marginPage === 'settings' && !pageOutside && !pageHosted : !!frontPage()?.url.includes('#settings'); },
     get pageTabId() { return frontPage()?.id ?? null; },
@@ -1090,6 +1095,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     onState(cb: (state: any, only?: 'palette') => void) { listeners.add(cb); return () => listeners.delete(cb); },
     send,
     ask,
+    onImport(take: (msg: ImportPush) => void) { imports.add(take); return () => { imports.delete(take); }; },
     onAsk(take: (msg: AskPush) => void) { askTakers.add(take); return () => { askTakers.delete(take); }; },
     /** The page's own layout reports held (on) or not (off): only a report `{ motion: true }` is said meanwhile. */
     holdLayout(on: boolean) { layoutHeld = on; },
@@ -1156,6 +1162,15 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     } : undefined,
     get themeStore() { return (platform.features as any).themeStore; },
     perform(name: string, arg: any) {
+      if (name.startsWith('import.') || name.startsWith('start.')) {
+        if (!appWindow || !can('importing') || (name.startsWith('start.') && !can('firstStart'))) return false;
+        const clean = importRequest(name, arg);
+        if (!clean) return false;
+        void post('perform', { name, arg: clean }).catch(() => {
+          for (const take of imports) take({ step: 'failed', from: String(clean.from ?? ''), why: 'broken' });
+        });
+        return true;
+      }
       switch (name) {
         case 'navigate': {
           // An address chosen in the launcher or palette over Margin's new-tab page: opened in that tab.
@@ -1298,13 +1313,20 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           void post('perform', { name }).catch(() => {});
           return true;
         case 'failed.fix':
-          if (!appWindow || !['accessibility', 'protection', 'off'].includes(arg?.why)) return false;
+          if (!appWindow || !['accessibility', 'protection', 'off', 'privateLimited'].includes(arg?.why)) return false;
           void post('perform', { name, arg: { why: arg.why } }).catch(() => {});
+          return true;
+        // A private window's card (page-card.ts, margin-core session/private.rs): its row taken away again, or one opened in its
+        // browser as it is, outside Margin.
+        case 'private.dismiss':
+        case 'private.outside':
+          if (!appWindow || pageState !== 'failed') return false;
+          void post('send', { type: name, payload: { windowId } }).catch(() => {});
           return true;
         // Settings › Browser's buttons (settings-form.ts BROWSER_NEEDS; app/engines/chromium/mac/ChromiumSetup.swift) and the
         // page's cards': a browser's host file written again, its Extensions page opened, or one open outside Margin quit or shown.
         case 'browser.fix':
-          if (!appWindow || typeof arg?.browser !== 'string' || !/^[a-z]{2,12}$/.test(arg.browser) || !['register', 'extensions', 'quit', 'show', 'access', 'desktop'].includes(arg?.action)) return false;
+          if (!appWindow || typeof arg?.browser !== 'string' || !/^[a-z]{2,12}$/.test(arg.browser) || !['register', 'extensions', 'quit', 'show', 'access', 'desktop', 'get'].includes(arg?.action)) return false;
           void post('perform', { name, arg: { browser: arg.browser, action: arg.action } }).catch(() => {});
           return true;
                 // An installed app picked in the palette (app/platforms/macos/shell/ShellApps.swift): opened in the page area.
@@ -1403,6 +1425,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           return;
         // A piece of a talk, or the AIs there are: the panel's own, nothing else drawn for it.
         case 'ask':
+        case 'ask.sent':
         case 'ai': {
           const said = askPush(msg);
           if (said) for (const take of [...askTakers]) take(said);
@@ -1419,6 +1442,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           const icons = raw?.favicons;
           raw = msg.state && typeof msg.state === 'object' ? msg.state : null;
           if (raw && icons && !('favicons' in raw)) raw.favicons = icons;
+          takeMade();
           if (Array.isArray(msg.windows)) { windows = msg.windows; focused = inFrontNow(); }
           rebuild();
           return emit();
@@ -1426,6 +1450,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'changes':
           if (!raw) return;
           raw = applyChanges(raw, msg.changes, msg.favicons);
+          takeMade();
           rebuild();
           return emit();
         case 'apps':
@@ -1460,6 +1485,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           pageSlides = next;
           return emit();
         }
+        case 'import':
+          if (appWindow && can('importing')) for (const take of imports) take(msg);
+          return;
         case 'marginPage': {
           const next = marginPageOf(msg.page);
           if (next === marginPage) return;

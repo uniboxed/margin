@@ -7,9 +7,23 @@
 
 import AppKit
 import ApplicationServices
+import os
 
 final class SafariAX: @unchecked Sendable {
-    static var trusted: Bool { !PrivateCalls.inTests && AXIsProcessTrusted() }
+    private nonisolated static let deferred = OSAllocatedUnfairLock(initialState: false)
+    nonisolated static func deferCheck(_ value: Bool) { deferred.withLock { $0 = value } }
+    nonisolated static var mayCheck: Bool { !PrivateCalls.inTests && !deferred.withLock { $0 } }
+    nonisolated static var trusted: Bool { mayCheck && AXIsProcessTrusted() }
+
+    /// A partial grant can cover the browser without covering the other apps or Mission Control.
+    static var accessState: String {
+        guard trusted else { return "off" }
+        if #available(macOS 27.3, *) {
+            let all = [kAXTrustedCheckOptionTargetBundleIdentifier as String: kAXTrustedCheckTargetAllApplications]
+            if !AXIsProcessTrustedWithOptions(all as CFDictionary) { return "some" }
+        }
+        return "on"
+    }
 
     /// Asks macOS to show its Accessibility prompt (the person grants it in System Settings); its answer said. Once a
     /// run, as Shell is made. From 27.3 Accessibility is granted per target app, asked for all applications here (the
@@ -20,7 +34,7 @@ final class SafariAX: @unchecked Sendable {
     /// Protection Override: for every app, or for Safari, each app it's to host and WindowManager (whose Mission Control
     /// makes Margin's own Desktop: DesktopCalls.swift asks for that one, and without it there's no Desktop of its own).
     static func askOnce() {
-        guard !PrivateCalls.inTests, !asked else { return }
+        guard mayCheck, !asked else { return }
         asked = true
         var options: [String: Any] = ["AXTrustedCheckOptionPrompt": true]
         if #available(macOS 27.3, *) {

@@ -611,6 +611,11 @@ fn the_uis_requests_routed() {
         "its window the one that asked, whatever the page says"
     );
     assert_eq!(
+        ui(&s, "setSpaceTheme", json!({ "windowId": 2, "spaceId": "x", "theme": "dos" }))["payload"]["undo"],
+        json!({ "window": 2 }),
+        "a space's theme, name and colors: ⌘Z without a toast"
+    );
+    assert_eq!(
         ui(&s, "pinTab", json!({ "tabId": 99 }))["payload"]["tabId"],
         json!(99),
         "a number never given: as it came"
@@ -659,16 +664,23 @@ fn the_uis_requests_routed() {
         );
     }
     assert_eq!(ui(&s, "brief.other", json!({}))["route"], json!("perform"), "only those");
-    // Ask, the AIs and a theme's list of changes: known by name, and each says that nothing answers yet.
-    let (ask, list) = (crate::chat::NAMES, crate::library::changes::NAMES);
-    assert_eq!((ask.len(), list.len()), (13, 7));
-    for name in ask.into_iter().chain(list) {
+    // Ask and the AIs go to the chat in the window that asked.
+    for name in crate::chat::NAMES {
         assert_eq!(
             ui(&s, name, json!({ "windowId": 3, "text": "x" })),
-            json!({ "route": "answer", "value": { "ok": false, "code": "notYet", "error": "not there yet" } }),
+            json!({ "route": "chat", "event": { "page": name, "text": "x" }, "window": 3 }),
             "{name}"
         );
     }
+    // A theme's list of changes (library/changes.rs): the library object's, in the window that asked.
+    for name in crate::library::changes::NAMES {
+        assert_eq!(
+            ui(&s, name, json!({ "windowId": 3, "theme": "arcadia" })),
+            json!({ "route": "perform", "action": name, "payload": { "windowId": 3, "theme": "arcadia" } }),
+            "{name}"
+        );
+    }
+    assert_eq!((crate::chat::NAMES.len(), crate::library::changes::NAMES.len()), (16, 8));
     for name in ["ask.other", "ai.key", "theme.turned"] {
         assert_eq!(ui(&s, name, json!({}))["route"], json!("perform"), "{name}: only those");
     }
@@ -854,7 +866,9 @@ fn what_a_window_draws_is_the_librarys_snapshot_with_the_open_items_as_tabs() {
     }
     let text = lib.lib.snapshot().text.clone();
     let picks = crate::library::picks::text(&lib.lib.state(), lib.lib.compare());
-    let commands = crate::library::commands::text(&lib.lib.state(), None, &[]);
+    // This session opens regular windows. Only a host that opted into private windows offers that command.
+    let platform = crate::library::commands::Platform { private_windows: false, ..Default::default() };
+    let commands = crate::library::commands::text_for(&lib.lib.state(), None, &[], platform);
     assert_eq!(
         s.state_text(&lib.lib, "", None),
         format!("{},{picks},{commands}}}", &text[..text.len() - 1]),

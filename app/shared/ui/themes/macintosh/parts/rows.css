@@ -11,6 +11,8 @@
 .macintosh :is(.tab, .pin, .split-pane-btn) > .avatar { flex: none; width: 16px; height: 16px; }
 /* (An app's has air round it: bigger, so it looks as big.) */
 .macintosh :is(.tab, .pin, .split-pane-btn) > .avatar.app { width: 20px; height: 20px; margin: -2px; }
+/* (A private window's mark: the row's own ink, no picture to turn to black and white.) */
+.macintosh .tab > .avatar.private-mark { border: 0; background: none; color: inherit; clip-path: none; filter: none; mix-blend-mode: normal; }
 .macintosh :is(.tab, .pin, .folder, .split-pane-btn) .title { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .macintosh .pins :is(.pin.nested, .folder) { padding-left: calc(8px + round(down, min(var(--depth, 0) * 16px, 40%), 1px)); }
 .macintosh .tab.child-tab { padding-left: calc(8px + round(down, min(var(--tab-depth, 1) * 16px, 40%), 1px)); }
@@ -40,6 +42,7 @@
 .macintosh .margin-sidebar .icon:hover { background: linear-gradient(currentColor 0 0) 50% 0 / 14px 1px no-repeat, linear-gradient(currentColor 0 0) 50% 100% / 14px 1px no-repeat, linear-gradient(currentColor 0 0) 0 50% / 1px 14px no-repeat, linear-gradient(currentColor 0 0) 100% 50% / 1px 14px no-repeat; background-origin: content-box; padding: 4px; }
 .macintosh .margin-sidebar .icon:active { outline: 2px solid currentColor; outline-offset: -5px; }
 .macintosh .margin-sidebar .icon:focus-visible { outline: 1px solid currentColor; outline-offset: -4px; }
+.macintosh .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .macintosh :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .macintosh :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 26px; }
 /* Playing: a speaker before the name. */

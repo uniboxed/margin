@@ -32,6 +32,18 @@ pub fn done(turn: u64, did: &[Did], can_undo: bool) -> Option<Value> {
     let first = did.first()?;
     let title = if did.len() == 1 { first.say.clone() } else { count(did.len(), "change", "changes") };
     let mut c = card(&format!("done-{turn}"), "done", &title, "");
+    // A page can offer Edit and Only Here for the theme the action actually touched. Never send the undo request.
+    if let Some(change) = did.iter().find(|d| matches!(d.step.as_str(), "change_theme" | "make_theme"))
+        && let Some((kind, payload)) = change.back.first()
+        && let Some(theme) = payload["theme"].as_str()
+    {
+        c["theme"] = theme.into();
+        if kind == "theme.turn" {
+            c["row"] = payload["rows"][0].clone();
+        } else if kind == "theme.delete" {
+            c["made"] = true.into();
+        }
+    }
     if did.len() > 1 || !first.things.is_empty() {
         c["items"] = did
             .iter()

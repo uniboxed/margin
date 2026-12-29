@@ -9,7 +9,7 @@
     </m-if>
     <nav class="spaces" aria-label="Spaces" m-fit="items">
       <m-for each="spaces" as="s">
-        <button class="chip" data-space-id="{{s.id}}" m-class:active="{{s.active}}" m-class:iconless="{{s.iconless}}" m-attr:aria-label="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-style:--chip-color="{{s.color}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space"><span class="chip-face"><span class="chip-icon" aria-hidden="true">{{s.emoji}}</span></span><span class="chip-tip" aria-hidden="true"><span class="tip-name">{{s.label}}</span><m-if test="s.hasProfile"><span class="tip-profile">{{s.profile}}</span></m-if><m-if test="s.hasKeys"><span class="tip-keys"><m-for each="s.keys" as="k"><span class="tip-key">{{k.label}}</span></m-for></span></m-if></span></button>
+        <button class="chip" data-space-id="{{s.id}}" m-class:active="{{s.active}}" m-class:iconless="{{s.iconless}}" m-attr:aria-label="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-style:--chip-color="{{s.color}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space"><span class="chip-face"><span class="chip-icon" aria-hidden="true">{{s.emoji}}</span><m-if test="s.iconless"><span class="chip-mark" aria-hidden="true">{{s.abbr}}</span></m-if></span><span class="chip-tip" aria-hidden="true"><span class="tip-name">{{s.label}}</span><m-if test="s.hasProfile"><span class="tip-profile">{{s.profile}}</span></m-if><m-if test="s.hasKeys"><span class="tip-keys"><m-for each="s.keys" as="k"><span class="tip-key">{{k.label}}</span></m-for></span></m-if></span></button>
       </m-for>
       <m-if test="newSpace"><span class="chip active iconless making" aria-hidden="true"><span class="chip-face"><span class="chip-icon"></span></span></span></m-if>
     </nav>
@@ -18,6 +18,7 @@
     <!-- part: player -->
     <span class="panel-line docked-only" aria-hidden="true"></span>
     <!-- part: update -->
+    <m-if test="ask"><button class="tray ask" data-help="Ask" m-attr:aria-label="{{ask.label}}" m-attr:aria-expanded="{{ask.open}}" m-action="ask.toggle"><svg class="ask-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" d="M2 4Q2 3 3 3H17Q18 3 18 4V14H9L5 18V14H2Z M5 7H15M5 10H11"></path></svg><m-if test="ask.dot"><i class="answer-dot" aria-hidden="true"></i></m-if></button></m-if>
     <button class="tray" data-help="Downloads" aria-label="Downloads" m-action="activity.downloads"><!-- icon: downloads --><svg class="line-icon"></svg><m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if></button>
     <span class="clock docked-only" aria-hidden="true"><time m-clock="time"></time><time class="day" m-clock="date"></time></span>
     <button class="peek docked-only" data-help="Hide the sidebar and the bars" aria-label="Hide the sidebar and the bars" m-action="sidebar.toggle"><svg class="line-icon" viewBox="0 0 22 22" aria-hidden="true"><path stroke-width="1.1" stroke-linecap="square" d="M4.500 4.500h13v13h-13zM4.500 15.500h13"/></svg></button>

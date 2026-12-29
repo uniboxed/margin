@@ -15,8 +15,9 @@ import { BOARD_ICONS } from '../app/shared/ui/easel-style.ts';
 import { markName } from '../app/shared/ui/look-marks.ts';
 import { ownMistakes } from '../app/shared/ui/own-surfaces.ts';
 import { cleanTheme } from '../app/shared/ui/theme-loader.ts';
-import { ARCADIA_LOOKS, PACKAGE_THEMES, type Look } from '../app/shared/ui/themes/packages.ts';
+import { ARCADIA_LOOKS, BLANK, BLANK_SHAPES, ICON_SETS, PACKAGE_THEMES, type Look } from '../app/shared/ui/themes/packages.ts';
 import { FACTS_FILE, facts } from './facts.ts';
+import { themeRecipes } from './theme-recipes.ts';
 import { additions, ownParts, shapeFits, sharedSheets, withoutUnplayed, withOwnParts, type OwnParts } from './look-parts.ts';
 
 const root = new URL('../', import.meta.url);
@@ -185,7 +186,7 @@ export const PIP_FILES = ['pip.html', 'pip.js'];
 // Margin's own bar over a quick window (app/shared/host/quick-bar.ts), for its panel (QuickBar.swift).
 export const QUICK_BAR_FILES = ['quick-bar.html', 'quick-bar.js'];
 export const PICTURES_DIR = 'pictures';
-export const APP_FILES = ['website-notice.txt', 'overlay.html', 'overlay.js', 'ask.js', FACTS_FILE, 'arcadia.js', ...BUILTIN_THEMES.flatMap((id) => [builtinThemeFile(id), cleanThemeFile(id)]), ...QUIT_PROMPT_FILES, ...PIP_FILES, ...QUICK_BAR_FILES];
+export const APP_FILES = ['website-notice.txt', 'overlay.html', 'overlay.js', 'ask.js', 'start.js', 'margin-icon.png', FACTS_FILE, 'arcadia.js', ...[...BUILTIN_THEMES, ...BLANK].flatMap((id) => [builtinThemeFile(id), cleanThemeFile(id)]), ...QUIT_PROMPT_FILES, ...PIP_FILES, ...QUICK_BAR_FILES];
 export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile?: Target } = {}) {
   const out = outDir instanceof URL ? fileURLToPath(outDir) : outDir;
   rmSync(out, { recursive: true, force: true });
@@ -195,9 +196,11 @@ export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile
   cpSync(fileURLToPath(new URL('app/shared/core/websites/NOTICE.txt', root)), `${out}/website-notice.txt`);
   cpSync(fileURLToPath(new URL('app/shared/host/overlay.html', root)), `${out}/overlay.html`);
   // Ask's panel, read by the page when it's first opened.
+  cpSync(fileURLToPath(new URL('brand/margin-logo/png/margin-icon-256.png', root)), `${out}/margin-icon.png`);
+  bundleScript(out, 'start', 'ui/start', profile, 'index');
   bundleScript(out, 'ask', 'ui/ask', profile, 'index');
   // What Margin knows about itself, for the core at the app's start (facts.ts).
-  writeFileSync(`${out}/${FACTS_FILE}`, JSON.stringify(facts()));
+  writeFileSync(`${out}/${FACTS_FILE}`, JSON.stringify({ ...facts(), themeRecipes: themeRecipes() }));
   // Margin's quit prompt's page, for the window of its own the app shows it in.
   bundleScript(out, 'quit-prompt', 'ui', profile);
   cpSync(fileURLToPath(new URL('app/shared/ui/quit-prompt.html', root)), `${out}/quit-prompt.html`);
@@ -208,7 +211,7 @@ export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile
   bundleScript(out, 'quick-bar', 'host', profile);
   cpSync(fileURLToPath(new URL('app/shared/host/quick-bar.html', root)), `${out}/quick-bar.html`);
   writeFileSync(`${out}/${FALLBACK_FILE}`, fallbackScript());
-  for (const id of BUILTIN_THEMES) {
+  for (const id of [...BUILTIN_THEMES, ...BLANK]) {
     const pkg = themePackage(id);
     writeFileSync(`${out}/${builtinThemeFile(id)}`, JSON.stringify(pkg));
     writeFileSync(`${out}/${cleanThemeFile(id)}`, JSON.stringify(cleanBuiltin(pkg)));
@@ -251,22 +254,35 @@ export function themePackage(id: string) {
   const manifest = readFileSync(new URL('theme.json', dir), 'utf8');
   const raw = JSON.parse(manifest);
   const named: string[] = [...(raw.fonts ?? []).map((f: { file: string }) => f.file), ...(raw.images ?? [])];
-  const files = Object.fromEntries(named.map((p) => [p, readFileSync(new URL(p, dir)).toString('base64')]));
+  const own: Record<string, Buffer> = BLANK.includes(id) ? blankFiles() : Object.fromEntries(named.map((p) => [p, readFileSync(new URL(p, dir))]));
+  const files = Object.fromEntries(Object.entries(own).map(([p, bytes]) => [p, bytes.toString('base64')]));
   return { id, manifest, html: builtinThemeHtml(id), css: builtinThemeCss(id), files };
+}
+// The files of the window under a made theme (ui/theme-made.ts): the icon sets to choose from and the pixel letters, each
+// some look's own already, and the recipes (blank/recipes/<field>-<value>.css) in one text, each after a line with its name.
+export function blankFiles(): Record<string, Buffer> {
+  const sets = Object.entries(ICON_SETS).filter(([set]) => set !== 'plain').map(([set, from]): [string, string] => [`icons/${set}.svg`, themeText(`${from}/icons/${from === 'blank' ? set : 'icons'}.svg`).replace(/<!--[\s\S]*?-->\s*/g, '')]);
+  const recipes = readdirSync(new URL('blank/recipes/', THEMES)).filter((f) => f.endsWith('.css')).sort();
+  const text = recipes.map((f) => `@@ ${f.slice(0, -4)}\n${minifyThemeCss(themeText(`blank/recipes/${f}`))}`).join('\n');
+  const fonts = JSON.parse(themeText('blank/theme.json')).fonts.map((f: { file: string }): [string, Buffer] => [f.file, readFileSync(new URL(`pixel/${f.file}`, THEMES))]);
+  return Object.fromEntries([...fonts, ...[...sets, ['recipes.txt', text] as const].map(([path, t]) => [path, Buffer.from(t)])]);
 }
 // A look on Arcadia's window (ui/themes/packages.ts ARCADIA_LOOKS) is put together here, once, for every place that
 // ships it: Arcadia's template with the parts it owns in Arcadia's place (scripts/look-parts.ts) and the look's classes on
 // its roots (the window's, and Margin's bar over a quick window's), and Arcadia's rules and the looks' shared ones, without
 // those parts', with its own after them. Arcadia: its own files, without the marks of its parts.
-const isLook = (id: string) => Object.hasOwn(ARCADIA_LOOKS, id);
+// (The window under a made theme is put together the same way, with every shape there is in its sidebar and none of their
+// classes on its root: what was asked for puts them there.)
+const isLook = (id: string) => Object.hasOwn(ARCADIA_LOOKS, id) || BLANK.includes(id);
+const lookOf = (id: string): Look => (BLANK.includes(id) ? BLANK_SHAPES : ARCADIA_LOOKS[id]);
 const themeText = (path: string) => readFileSync(new URL(path, THEMES), 'utf8');
 /** A look tried out with other flags, parts and rules than its folder's (a shape of the window: looks/shapes/, in its tests). */
 export type Trial = { look: Look, own: OwnParts, css: string };
 export function builtinThemeHtml(id: string, trial?: Trial) {
   if (!isLook(id)) return withOwnParts(themeText(`${id}/theme.html`), new Map());
-  const look = trial?.look ?? ARCADIA_LOOKS[id];
+  const look = trial?.look ?? lookOf(id);
   const { sites, ...has } = look;
-  const classes = ['look', ...Object.keys(has).map((k) => `look-${k}`), id].join(' ');
+  const classes = ['look', ...(BLANK.includes(id) ? [] : Object.keys(has).map((k) => `look-${k}`)), id].join(' ');
   const own = (trial?.own ?? ownParts(id)).html;
   const its = !trial && existsSync(new URL(`${id}/look.html`, THEMES)) ? additions(`${id}/look.html`) : {};
   const shared = additions('looks/parts.html');
@@ -299,10 +315,10 @@ export function builtinThemeHtml(id: string, trial?: Trial) {
 const LOOK_MARKS = [...new Set([
   ...Object.keys(toolGlyphs).map((n) => markName('tool', n)), ...Object.keys(menuGlyphs).map((n) => markName('menu', n)),
   ...Object.keys(commandGlyphs).map((n) => markName('command', n)), ...Object.keys(BOARD_ICONS).map((n) => markName('panel', n)),
-  'route', 'check', 'chevron-down', 'bulb', 'controls', 'power', 'zap', 'code', // the Library's and the Boost editor's
+  'route', 'media', 'downloads', 'play', 'sound', 'check', 'chevron-down', 'bulb', 'controls', 'power', 'zap', 'code', // the Library's and the Boost editor's
 ])];
 function withIcons(id: string, html: string) {
-  const text = themeText(`${id}/icons/icons.svg`);
+  const blank = BLANK.includes(id), text = themeText(`${blank ? ICON_SETS.plain : id}/icons/icons.svg`);
   const box = /<svg [^>]*viewBox="([^"]+)"/.exec(text)?.[1];
   const icons = new Map([...text.matchAll(/^<g id="([\w-]+)"([^>]*)>(.*)<\/g>$/gm)].map(([, name, rest, inner]) => [name, { tone: /class="([^"]*)"/.exec(rest)?.[1].replace(/^/, ' ') ?? '', inner }]));
   const icon = (name: string) => {
@@ -313,7 +329,8 @@ function withIcons(id: string, html: string) {
   const marks = LOOK_MARKS.map((name) => `<g class="mark-${name}${icon(name).tone}">${icon(name).inner}</g>`).join('');
   return html.replace(/<!-- icon: ([\w+-]+) -->\s*<svg\b([^>]*)>[\s\S]*?<\/svg>/g, (_, names: string, attrs: string) => names.split('+').map((name, i) => {
     const own = (/\bclass="([^"]*)"/.exec(attrs)?.[1] ?? '').replace('copy-check', 'k-copied');
-    return `<svg class="${`${own} k-i${i ? ' k-off' : ''}`.trim()}" viewBox="${box}" aria-hidden="true">${icon(name).inner}</svg>`;
+    // (On the blank window each says which it is: another set may be asked for, ui/theme-made.ts `wearIcons`.)
+    return `<svg class="${`${own} k-i${blank ? ` i-${name}` : ''}${i ? ' k-off' : ''}`.trim()}" viewBox="${box}" aria-hidden="true">${icon(name).inner}</svg>`;
   }).join('')).replace('<!-- marks -->', () => `<svg class="look-marks" viewBox="${box}">${marks}</svg>`);
 }
 // Arcadia's sheet without how its Library's own icons move (60 KB of it): a look draws other ones, with no part by those names.
@@ -324,7 +341,7 @@ export const withoutLibraryIcons = (css: string) => css
 export function builtinThemeSource(id: string, trial?: Trial) {
   if (!isLook(id)) return themeText(`${id}/theme.css`);
   const own = (trial?.own ?? ownParts(id)).css;
-  const sheet = [...sharedSheets(new Set(own.keys()), trial?.look ?? ARCADIA_LOOKS[id]), trial?.css ?? themeText(`${id}/look.css`), ...own.values()].join('\n');
+  const sheet = [...sharedSheets(new Set(own.keys()), trial?.look ?? lookOf(id)), trial?.css ?? themeText(`${id}/look.css`), ...own.values()].join('\n');
   const css = withoutLibraryIcons(own.size ? withoutUnplayed(sheet) : sheet);
   // (A block for a surface Margin doesn't draw, or a part it doesn't have, would match nothing and say nothing.)
   const wrong = ownMistakes(css);

@@ -25,7 +25,9 @@ const SESSION_REQUESTS = (() => {
   const rs = coreSource('session/ui.rs');
   const fn = rs.slice(rs.indexOf('fn ui_request('), rs.indexOf('fn search_address('));
   const quiet = rs.slice(rs.indexOf('pub const QUIET'), rs.indexOf(';', rs.indexOf('pub const QUIET')));
-  return new Set([...[...fn.matchAll(/"(\w+)"(?=[^\n]*=>)/g)].map((m) => m[1]), ...[...quiet.matchAll(/"(\w+)"/g)].map((m) => m[1])]);
+  // (A private window's own: session/private.rs private_press.)
+  const own = coreSource('session/private.rs');
+  return new Set([...[...fn.matchAll(/"(\w+)"(?=[^\n]*=>)/g)].map((m) => m[1]), ...[...quiet.matchAll(/"(\w+)"/g)].map((m) => m[1]), ...[...own.matchAll(/^ +"(private\.\w+)" => /gm)].map((m) => m[1])]);
 })();
 
 const state = smallState();

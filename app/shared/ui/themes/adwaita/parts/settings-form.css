@@ -4,7 +4,7 @@
 .adwaita .setting-group + .setting-group { margin-top: 24px; }
 .adwaita .group-label { margin: 0 0 12px; font-size: 14px; font-weight: 700; line-height: 20px; }
 .adwaita .setting-rows { border-radius: 12px; background: var(--k-page-card); box-shadow: var(--card-shadow); }
-.adwaita .setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; box-sizing: border-box; min-height: 50px; margin: 0; padding: 8px 12px; }
+.adwaita .setting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; box-sizing: border-box; min-height: 50px; margin: 0; padding: 8px 12px; }
 .adwaita .setting:first-child { border-radius: 12px 12px 0 0; }
 .adwaita .setting:last-child { border-radius: 0 0 12px 12px; }
 .adwaita .setting:first-child:last-child { border-radius: 12px; }
@@ -16,7 +16,7 @@
 .adwaita .setting.info { justify-content: flex-start; gap: 12px; text-wrap: pretty; }
 .arcadia.adwaita .settings-form svg.ready-mark { flex: none; width: 16px; height: 16px; color: light-dark(#007c3d, #78e9ab); }
 .adwaita .setting.info.ready { font-weight: 400; }
-.adwaita .words { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.adwaita .words { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: min(100%, 130px); }
 .adwaita .settings-form .label { min-width: 0; overflow-wrap: anywhere; }
 .adwaita .settings-form .help { color: var(--k-surface-muted); font-size: 12px; line-height: 17px; text-wrap: pretty; }
 .adwaita .settings-form ::placeholder { color: var(--k-surface-muted); opacity: 1; }
@@ -24,7 +24,7 @@
 .adwaita .settings-form :is(select, input:not(.toggle), textarea):hover { background: var(--k-field-hover); }
 .adwaita .settings-form :is(select, input:not(.toggle), textarea):focus-visible, .adwaita .settings-form input.recording { box-shadow: inset 0 0 0 2px var(--ring); }
 /* A list to choose from is a row's own words, the value at the end with an arrow. */
-.adwaita .settings-form .choice-box { position: relative; flex: 0 1 auto; min-width: 0; max-width: 55%; display: inline-flex; margin-right: -4px; }
+.adwaita .settings-form .choice-box { position: relative; flex: 0 1 auto; min-width: 0; max-width: 100%; display: inline-flex; margin-right: -4px; }
 .adwaita .settings-form select { -webkit-appearance: none; appearance: none; max-width: 100%; height: 34px; padding: 0 30px 0 10px; background: none; text-align: right; text-align-last: right; text-overflow: ellipsis; cursor: default; }
 .adwaita .settings-form select:hover { background: var(--k-hover); }
 .adwaita .settings-form select option { background: var(--k-surface); color: var(--k-surface-fg); }
@@ -42,7 +42,7 @@
 .adwaita .settings-form input.toggle:checked { background: var(--fill); }
 .adwaita .settings-form input.toggle:checked::before { background: #ffffff; transform: translateX(20px); }
 .adwaita .settings-form input.toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
-.adwaita .setting-button { flex: none; box-sizing: border-box; max-width: 60%; height: 34px; padding: 0 17px; overflow: hidden; border-radius: 9px; background: var(--k-field); color: inherit; font: 700 14px/20px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+.adwaita .setting-button { flex: none; box-sizing: border-box; max-width: 100%; height: 34px; padding: 0 17px; overflow: hidden; border-radius: 9px; background: var(--k-field); color: inherit; font: 700 14px/20px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
 .adwaita .setting-button:hover { background: var(--k-field-hover); }
 .adwaita .setting-button:active { background: light-dark(rgb(0 0 6 / 26%), rgb(255 255 255 / 30%)); }
 .adwaita .setting-button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }

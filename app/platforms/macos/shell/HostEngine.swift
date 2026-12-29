@@ -28,6 +28,8 @@ final class HostEngine {
         var quitWait = HostCore.wait("quitWait", 6.0)
         var lookEvery = 0.05
         var launchWait = HostCore.wait("launchWait", 10.0)
+        var privateSettle = 0.6 // two new windows at once, one of them maybe a private one: told apart by then, or neither is taken
+        var unaskedAfter = 0.5 // a browser's window nobody asked for stands this long before it's looked at
         var startWindowWait = 30.0 // the window a browser starts with, open for its copy to link: no longer
         var togetherWait = 1.5 // a split's windows are shown together for so long, then those that are there
         var frontWait = 1.5 // a window asked to the front is there by then
@@ -106,7 +108,14 @@ final class HostEngine {
         var pid: pid_t { app.pid }
         var safariWindow: Int? { copy }
         var isSafari: Bool { if case .safariWindow = target { true } else { false } }
-        var isPage: Bool { target.copyWindow != nil } // a browser's window, made and closed by its copy
+        var isPage: Bool { target.copyWindow != nil || isPrivate } // a browser's window, one of several of its
+        var isPrivate: Bool { target.privateBrowser != nil } // ...of its own making, whole, in its place as an app's is (HostPrivate.swift)
+        var unasked = false // ...one nobody asked Margin for: it can't tell that it's private, so it never says so
+        // As its row calls it (margin-core session/private.rs `Private::name`): never the page's own title.
+        var privateName: String? { target.privateBrowser.map { unasked ? "\(Browsers.named($0)?.name ?? $0) Window" : "Private Window" } }
+        var isCopys: Bool { target.copyWindow != nil } // ...made and closed by its copy, its title bar out of sight
+        // One of Safari's, a page's or a private one: what holds for that whole browser.
+        var ofSafari: Bool { isSafari || target.privateBrowser.flatMap(Browsers.named)?.tabbed == true }
         var role: HostRole? // as it's shown, or was last
         var card: Bool { if let role { role == .card } else { target.copyWindow?.role == .card } } // in a preview's card
         var personApp: Bool { !byMargin }
@@ -250,6 +259,13 @@ final class HostEngine {
     var requestBrowserWindow: ((String?, String?, SafariRole, Bool) async -> HostSafariWindow?)?
     var browserLinked: ((String) -> Bool)? // a copy of Margin in that browser is linked
     var startWindows: [pid_t: Set<Int>] = [:] // those a browser started with (`ItemBrowser.startsWithWindow`), until they're closed
+    // A browser's private windows (HostPrivate.swift): the core's ask of one, and its word for one nobody asked for.
+    var requestPrivate: ((HostID, CGRect?) async -> PrivateAsk?)?
+    var strayWindow: ((String, CGRect) async -> HostTarget?)?
+    var privateDoor: PrivateDoor = PrivateDoorAX()
+    var keepsStart: [pid_t: HostID] = [:] // only the request that started this browser may take its first window
+    var keptStart: [pid_t: Int] = [:] // ...and that window, once it's there
+    var unasked: [Int: (since: Double, tries: Int, next: Double)] = [:]
     var closeSafariWindow: ((String?, Int) async -> Bool)?
     // (A profile, an item; its toolbar in or out, nil: only asked how it is; where; out of sight.)
     var itemToolbar: ((String?, String, Bool?, CGRect?, Bool) async -> HostToolbarWindow?)?
@@ -318,6 +334,7 @@ final class HostEngine {
                 outcome = switch target {
                 case .safariWindow(let profile, let role): await openSafari(id, profile, role, rect: rect, for: o)
                 case .browserWindow: await openBrowser(target, rect: rect, for: o)
+                case .privateWindow: await openPrivate(target, rect: rect, for: o)
                 case .app: await start(target, rect: rect, takeOutside: takeOutside)
                 }
             }
@@ -757,7 +774,7 @@ final class HostEngine {
     func aim(_ h: Host) -> CGRect {
         let page = reached(h)
         var f = page.insetBy(dx: -Self.crop, dy: -Self.crop)
-        if h.isPage {
+        if h.isCopys {
             // (A preview's card has the page behind it round it, not Margin's ground: what reached past it was seen there.)
             let (side, low) = h.card ? (0, 0) : h.rounded ? (Self.side, Self.low(radius: pageRadius())) : (Self.line, Self.line)
             let above = min(h.card ? cardRoom(title(h)) : title(h), roomAbove(h, page) ?? .infinity)
@@ -836,10 +853,10 @@ final class HostEngine {
             if h.inFull { h.inFull = false; saysFull(true) }
             if full { leavesFull(h); return false }
         }
-        if h.isPage, !h.cornersRead, let r = sys.corners(window: h.window) { (h.cornersRead, h.rounded) = (true, r.contains { $0 > 0 }) }
+        if h.isCopys, !h.cornersRead, let r = sys.corners(window: h.window) { (h.cornersRead, h.rounded) = (true, r.contains { $0 > 0 }) }
         let want = aim(h), last = h.kept
         guard want.width > 40, want.height > 40 else { return false }
-        defer { if h.isPage, h.asked == want { short(h, want) } }
+        defer { if h.isCopys, h.asked == want { short(h, want) } }
         if near(sys.bounds(window: h.window), want, exactly ? 0.4 : 1) { (h.asked, h.small, h.kept, h.refused) = (want, false, nil, 0); learnFloor(h, want.size, want); return true }
         // (It ended short of this very place before, and is there still. Asked again each time, a switch to it took 0.1 s
         // more, and one a few points short of its page, a terminal's, went to the page's corner and back.)
@@ -918,7 +935,7 @@ final class HostEngine {
         }
         // It keeps a size of its own: in the middle of its page, or from the page's corner when it's the larger.
         guard let got = sys.bounds(window: h.window), h.asked == want else { return false }
-        if h.resizable, !keepsSize { h.small = !h.isPage && isSmall(got.size, want) }
+        if h.resizable, !keepsSize { h.small = !h.isCopys && isSmall(got.size, want) }
         if !keepsSize {
             // (One of a fixed size: known at once.)
             if !h.resizable || fits(got.size, want) || h.before?.size != got.size { learnFloor(h, got.size, want) } else { learnLater(h, got.size, want) }
@@ -930,7 +947,7 @@ final class HostEngine {
             _ = await put(h, to, size: false)
             _ = await settled(h, to)
         }
-        if !h.isPage || !fits(got.size, want), !keepsSize, h.asked == want, let b = sys.bounds(window: h.window), near(b, to) { h.kept = (want, b, sys.now()) }
+        if !h.isCopys || !fits(got.size, want), !keepsSize, h.asked == want, let b = sys.bounds(window: h.window), near(b, to) { h.kept = (want, b, sys.now()) }
         return true
     }
     // The smallest its app takes, by what it kept when asked for less; one that takes less by now has none known there.
@@ -962,8 +979,8 @@ final class HostEngine {
     // Margin's toolbar there, in view anywhere else). Larger, its app going no smaller (docs/PEEK-SPLIT.md §4b): from its corner
     // too, the rest of it out of sight past the page's end and the display's, or under the panes beside and below it (`pairs`).
     private func lies(_ h: Host, _ s: CGSize, _ want: CGRect) -> CGPoint {
-        inside(CGPoint(x: h.isPage || s.width > want.width ? want.minX : (want.midX - s.width / 2).rounded(),
-                       y: h.isPage || s.height > want.height ? want.minY : (want.midY - s.height / 2).rounded()), s, want)
+        inside(CGPoint(x: h.isCopys || s.width > want.width ? want.minX : (want.midX - s.width / 2).rounded(),
+                       y: h.isCopys || s.height > want.height ? want.minY : (want.midY - s.height / 2).rounded()), s, want)
     }
     // Another display to the right of Margin's, or below it: a window that has more than half of itself past the edge is that
     // one's to macOS, and jumps over to it (measured on 27.3, 2026-12-25; with one Desktop over all displays what's past the
@@ -1714,7 +1731,7 @@ final class HostEngine {
     // Its window on another Desktop than Margin's, dragged there in Mission Control, or left there by a Margin that crashed: on
     // Margin's again. (Its process is Margin's Desktop's already, and saying so again moves nothing: off it first.)
     private func comesHere(_ h: Host) {
-        guard let space = ownDesktop?(), space != 0, !beside.contains(h.pid), !(roams && h.isSafari), let its = sys.spaces(window: h.window), let there = its.first,
+        guard let space = ownDesktop?(), space != 0, !beside.contains(h.pid), !(roams && h.ofSafari), let its = sys.spaces(window: h.window), let there = its.first,
               !its.contains(space), sys.spaceType(there) == ManagedSpace.desktopType else { return }
         count("brought to Margin's Desktop")
         note("\(h.id): its window on another Desktop (\(there)): on Margin's again")
@@ -2820,6 +2837,7 @@ final class HostEngine {
 
     func close(_ id: HostID) async { await closeOutOfSight(id) }
     func closeOutOfSight(_ id: HostID) async {
+        if let h = hosts[id], h.isPrivate { return await closePrivate(h) } // (its own button: a page in it can ask first)
         await serial {
             guard let h = hosts[id] else {
                 if let o = opening[id] { o.closes = true } else if id.raw.hasPrefix("app:") { quitUnseen(String(id.raw.dropFirst(4))) }
@@ -3202,7 +3220,7 @@ final class HostEngine {
         guard !hidden, !quitting, !switching, !parted, sys.now() - max(shownAt, changedAt, hidAt) > 1 else { return }
         let its = hosts.values.filter { $0.pid == pid && visible[$0.id] != nil }
         guard !its.isEmpty else { // (out of sight: out of hiding there, or as it's picked. Never one kept hidden there, nor Safari, which starts so.)
-            if !(hides && staged(pid)), hosts.values.contains(where: { $0.pid == pid && !$0.isSafari }) { asleep.insert(pid) }
+            if !(hides && staged(pid)), hosts.values.contains(where: { $0.pid == pid && !$0.ofSafari }) { asleep.insert(pid) }
             return
         }
         // (An app that hides as its window closes, its red button just pressed or its window gone by now. Its row rests, as at
@@ -3524,7 +3542,7 @@ final class HostEngine {
     func look() {
         guard !hidden else { return }
         let list = sys.onScreenWindows()
-        if let list { sortWindows(list) }
+        if let list { sortWindows(list); looksForUnasked(list) }
         let seen = visible.keys.compactMap { hosts[$0] }.filter { !inOwnFull($0) } // (on its way there it was raised over Margin's, again and again)
         guard !seen.isEmpty else {
             // (Its place empty, what's shown at its film: another page of its browser's over that.)
@@ -3559,7 +3577,7 @@ final class HostEngine {
             }
         }
         if !fading.isEmpty { fading.formIntersection(list.map(\.number)) }
-        missing(seen.filter { h in !h.isPage && !list.contains { $0.number == h.window } })
+        missing(seen.filter { h in !h.isCopys && !list.contains { $0.number == h.window } })
         let tops = left == now ? [] : overTop(list, seen)
         for w in tops where (popovers[w.number] ?? nil) == nil { popovers[w.number] = NSEdgeInsets() } // (all of its window: nothing's asked of its browser)
         letThrough(left == now ? [] : past + tops.filter { w in !past.contains { $0.number == w.number } })
@@ -3586,7 +3604,7 @@ final class HostEngine {
     // question of its own: half of it lies past the page, where Margin's toolbar was drawn over it. (With its own toolbar there
     // for a moment, what hangs from that is `whileOpen`'s.)
     private func overTop(_ list: [ServerWindow], _ shown: [Host]) -> [ServerWindow] {
-        guard lent == nil, case let its = shown.filter({ $0.isPage && !$0.isSafari }), !its.isEmpty else { return [] }
+        guard lent == nil, case let its = shown.filter({ $0.isCopys && !$0.isSafari }), !its.isEmpty else { return [] }
         return list.filter { w in
             w.layer == 0 && w.alpha > 0 && w.bounds.width >= 160 && w.bounds.height >= 24 && its.contains { h in
                 let page = h.rect ?? placement.page
@@ -3700,6 +3718,7 @@ final class HostEngine {
         _ = await safariStarting?.value
         for s in browserStarts.values { _ = await s.value }
         while launching > 0 { await sys.sleep(0.005) }
+        await closePrivates()
         let pages = Task { await closePages(keeping: keeping) }
         let browser = safari.map { run in Task { await quitSafari(run, keeping: keeping.contains(run.app.pid)) } }
         for h in hosts.values where !h.isPage {
@@ -3875,7 +3894,7 @@ final class HostEngine {
     // view that moves it).
     func staysPut(_ number: Int) -> (pid: pid_t, app: String, asked: CGRect?, sizes: Bool, asks: Bool, page: Bool)? {
         guard let h = hosts.values.first(where: { $0.window == number }) else { return nil }
-        return h.isPage ? (h.pid, h.app.bundleId, h.asked, true, false, true) : (h.pid, h.app.bundleId, h.asked, h.resizable, !h.web, false)
+        return h.isCopys ? (h.pid, h.app.bundleId, h.asked, true, false, true) : (h.pid, h.app.bundleId, h.asked, h.resizable, !h.web, false)
     }
     func sizesItself(_ number: Int) -> Bool { hosts.values.first { $0.window == number }.map { $0.sizing > sys.now() } ?? false }
     // Every app Margin has or is starting: one of them in front is Margin in front.
@@ -3985,7 +4004,7 @@ final class HostEngine {
     // hidden).
     func windowPressed(_ window: Int) {
         guard let h = hosts.values.first(where: { $0.window == window }), h.phase == .shown else { return }
-        if !h.isPage { minds(h, for: 0.6) }
+        if !h.isCopys { minds(h, for: 0.6) }
         pressed?.cancel()
         // (Nothing says that a popover opened, a page's own among them.)
         pressed = Task {

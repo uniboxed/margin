@@ -79,10 +79,10 @@ macOS 27 on; before that there's only the window itself.
 
 1. Download **Margin-x.y.z-macOS.zip** from the [latest release](https://github.com/uniboxed/margin/releases/latest), open it,
    and move **Margin.app** to your Applications folder. It's signed and notarized by Apple.
-2. Open Margin.app once, then turn Margin on in **Safari → Settings → Extensions** (and allow it on every website).
-3. Open Margin.app again and pick a page or an app in it: it opens inside Margin's window, on a Desktop Margin makes for
-   itself (macOS 27 or later; allow Margin under **System Settings → Privacy & Security → Accessibility**, from macOS 27.3
-   on **System & App Protection Override**).
+2. Open Margin.app. In **Set Up**, pick a browser or a bookmarks file, or choose **Start Empty**.
+   You can come back through **File → Import from Another Browser**.
+3. Pick a look and follow the steps for your browser. On macOS 27 or later, Set Up shows where to let Margin
+   place pages and apps in its window. You can do this later when you open a page.
 
 **Chrome, Edge or Brave on the Mac:** with Margin.app installed, unzip the release's **chromium-extension** zip, open
 `chrome://extensions` (or `edge://extensions`, `brave://extensions`), turn on Developer mode, and choose **Load unpacked**

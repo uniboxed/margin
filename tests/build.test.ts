@@ -6,6 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { themeRecipes } from '../scripts/theme-recipes.ts';
 import { DIST, TARGETS, buildTo, manifestFor } from '../scripts/build.ts';
 import { ARCADIA_LOOKS, PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
 import { LIMITS, sanitizeCss } from '../app/shared/ui/sanitize.ts';
@@ -221,4 +222,9 @@ test('Chrome\'s build: a fixed key, whose id is the one Margin.app\'s host files
   assert.equal(id, 'njeebbcmlenfopaecfbphgcfihbdmkec');
   assert.ok(readFileSync(new URL('../app/engines/chromium/src/lib.rs', import.meta.url), 'utf8').includes(`"${id}"`), 'the app names the same id');
   assert.equal(manifestFor('safari').key, undefined, 'Safari\'s build has none');
+});
+
+test('the chat receives the ready looks and the choices behind a short theme answer', () => {
+  const facts = JSON.parse(readFileSync(join(root, 'dist', 'app', 'facts.json'), 'utf8'));
+  assert.deepEqual(facts.themeRecipes, themeRecipes());
 });

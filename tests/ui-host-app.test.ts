@@ -47,6 +47,19 @@ function bridge(answer = (body: Record<string, any>) => JSON.stringify({ ok: tru
 
 const hello = (extra = {}) => ({ windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: MAC, state: stored(), windows: [{ windowId: W, state: 'fullscreen', focused: true }], theme: null, ...extra });
 
+test('the themes made here: beside the settings in each state, none when a state says none', () => {
+  const made = (id: string) => ({ id, name: 'Rainy Evening', base: 'arcadia', at: 1 });
+  const host = createAppHost({ hello: hello({ state: { ...stored(), madeThemes: [made('made-aaaaaaaa')] } }), post: bridge().post });
+  const now = () => (host.platform.features as any).madeThemes.map((t: any) => t.id);
+  assert.deepEqual(now(), ['made-aaaaaaaa']);
+  host.receive({ type: 'state', state: { ...stored(), madeThemes: [made('made-aaaaaaaa'), made('made-bbbbbbbb')] } });
+  assert.deepEqual(now(), ['made-aaaaaaaa', 'made-bbbbbbbb']);
+  host.receive({ type: 'changes', changes: { madeThemes: { newValue: [made('made-bbbbbbbb')] } } });
+  assert.deepEqual(now(), ['made-bbbbbbbb'], 'an updated list on its own');
+  host.receive({ type: 'state', state: stored() });
+  assert.deepEqual(now(), [], 'the last one deleted');
+});
+
 test('the app host: the state from the hello, in the pages\' shape, drawable', () => {
   const b = bridge();
   const host = createAppHost({ hello: hello(), post: b.post });
@@ -57,7 +70,7 @@ test('the app host: the state from the hello, in the pages\' shape, drawable', (
   const { features: { pageToolbar, ...features }, ...platform } = host.platform;
   assert.deepEqual(platform, { browser: 'safari', os: 'mac', app: true, browsers: PAGE_BROWSERS });
   // What Settings offers: the build's profile (Safari's in dist/app), as the new-tab page gave it.
-  assert.deepEqual(Object.keys(features).sort(), ['appDock', 'appSearch', 'ask', 'bareCards', 'blockGestures', 'briefAi', 'browserChoice', 'defaultBrowser', 'easelFiles', 'fillsPanes', 'haptics', 'history', 'importThemes', 'liveResize', 'madeThemes', 'mediaFolders', 'nestedTabs', 'newSplit', 'newTabHint', 'openAtSignIn', 'pip', 'quickWindows', 'saveMemory', 'search', 'shortcuts', 'sleepTabs', 'spaceThemes', 'spaceTransitions', 'splitPanes', 'themeChanges', 'themeScheme', 'themeStore', 'userThemes', 'windowLook']);
+  assert.deepEqual(Object.keys(features).sort(), ['appDock', 'appSearch', 'ask', 'bareCards', 'blockGestures', 'briefAi', 'browserChoice', 'defaultBrowser', 'easelFiles', 'fillsPanes', 'firstStart', 'haptics', 'history', 'importThemes', 'importing', 'liveResize', 'madeThemes', 'mediaFolders', 'nestedTabs', 'newSplit', 'newTabHint', 'openAtSignIn', 'pip', 'privateWindows', 'quickWindows', 'saveMemory', 'search', 'shortcuts', 'sleepTabs', 'spaceThemes', 'spaceTransitions', 'splitPanes', 'themeChanges', 'themeScheme', 'themeStore', 'userThemes', 'windowLook']);
   assert.equal(features.shortcuts, null, 'no shortcut defaults said in this hello: none (the core says them: tests/shortcut-defaults.test.ts)');
   assert.equal(features.nestedTabs, false);
   assert.equal(createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features.nestedTabs, true);
@@ -68,6 +81,8 @@ test('the app host: the state from the hello, in the pages\' shape, drawable', (
   assert.equal(features.appDock, false, 'a browser\'s overlay offers no Settings › Apps');
   assert.equal(features.quickWindows, false, 'a browser\'s overlay offers no quick windows switch');
   assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).quickWindows, true, 'Margin.app\'s own window on the Mac does');
+  assert.equal(features.privateWindows, false, 'a browser\'s overlay opens no private window inside Margin');
+  assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).privateWindows, true, 'Margin.app\'s own window on the Mac does');
   assert.equal(features.history, false, 'a browser\'s overlay keeps no history (Margin.app\'s own window does)');
   assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).appDock, true, 'Margin.app\'s own window on the Mac does');
   assert.equal(features.saveMemory, false, 'a browser\'s overlay offers no "Use less memory" (its pages are the browser\'s)');
@@ -268,6 +283,12 @@ test('a Library translation must preserve all pane identities, gaps and sizes', 
     panes: [{ id: 'one', rect: [260 + x, 48, 500, 744] }, { id: 'two', rect: [772 + x, 48, 500, 744] }],
   });
   assert.equal(pageTranslation(at(100), at(30)), -70);
+  const under = at(30);
+  under.insets.top += 40;
+  under.insets.bottom -= 40;
+  assert.equal(pageTranslation(at(100), under), null, 'its panes stayed');
+  for (const p of under.panes) p.rect[1] += 40;
+  assert.equal(pageTranslation(at(100), under), -70, 'down under a look\u2019s bars on the way');
   const moved = at(30);
   moved.panes[1].rect[0]++;
   assert.equal(pageTranslation(at(0), moved), null);
@@ -1748,4 +1769,23 @@ test("the app host in Margin's own window: its light or dark kept till all who a
   await tick();
   assert.deepEqual(asks, ['theme.remove mine', 'over']);
   host.destroy();
+});
+
+test('Set Up only in the app, with a known request and no path or plan from the page', () => {
+  const b = bridge();
+  const host = createAppHost({ hello: hello({ host: 'app-window', marginPage: 'start' }), post: b.post });
+  assert.equal(host.marginPage, 'start');
+  assert.equal(host.perform('import.look', { from: 'chrome', path: '/tmp', plan: {} }), true);
+  assert.deepEqual(b.posts.at(-1)?.arg, { from: 'chrome' });
+  assert.equal(host.perform('import.pick', { from: '../../folder' }), false);
+  assert.equal(host.perform('import.file', {}), false);
+  assert.equal(host.perform('import.run', { look: 'a', opensIn: 'chrome', take: { spaces: [1] } }), false);
+  const overlay = createAppHost({ hello: hello({}), post: b.post });
+  assert.equal(overlay.perform('import.first', { from: 'chrome' }), false);
+  const seen: string[] = [];
+  const off = host.onImport!(msg => seen.push(msg.step));
+  host.receive({ type: 'import', step: 'sources', rows: [] });
+  off();
+  host.receive({ type: 'import', step: 'stopped' });
+  assert.deepEqual(seen, ['sources']);
 });

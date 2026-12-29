@@ -58,7 +58,7 @@
 }
 /* The roles, from the space's colour (and for the space sliding in, from its own). */
 .arcadia.material,
-.arcadia.material[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost,
+.arcadia.material[m-space-blend-appearance] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming),
 .arcadia.material[m-space-blend-past][m-space-blend-appearance] .margin-sidebar {
   --sc-lowest: light-dark(color-mix(in srgb, var(--space-color) 2%, #ffffff), color-mix(in srgb, var(--space-color) 5%, #0e0e0e));
   --sc: light-dark(color-mix(in srgb, var(--space-color) 13%, #f7f7f7), color-mix(in srgb, var(--space-color) 10%, #161616));
@@ -112,7 +112,7 @@
 /* Each role at its own lightness whatever the seed's, so a yellow space still has a dark, readable accent. */
 @supports (color: oklch(from red l c h)) {
   .arcadia.material,
-.arcadia.material[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost,
+.arcadia.material[m-space-blend-appearance] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming),
 .arcadia.material[m-space-blend-past][m-space-blend-appearance] .margin-sidebar {
     --primary: light-dark(oklch(from var(--space-color) 0.45 min(c, 0.17) h), oklch(from var(--space-color) 0.82 min(c, 0.12) h));
     --on-primary: light-dark(#fff, oklch(from var(--space-color) 0.3 min(c, 0.12) h));

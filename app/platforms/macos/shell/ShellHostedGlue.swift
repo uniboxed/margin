@@ -202,6 +202,9 @@ extension Shell {
         host.requestRoleWindow = { [weak session] profile, role in await session?.requestSafariWindow(profile, role: role) }
         host.requestBrowserWindow = { [weak session] profile, item, role, behind in await session?.requestBrowserWindow(profile, item: item, role: role, background: behind) }
         host.browserLinked = { [weak session] in session?.links.browserProfiles($0).isEmpty == false }
+        host.requestPrivate = { [weak session] in await session?.requestPrivate($0, $1) }
+        host.strayWindow = { [weak session] in await session?.strayWindow($0, $1) }
+        session.onPrivateOutside = { [weak self] in await self?.privateOutside($0) ?? .unread }
         host.itemToolbar = { [weak session] in await session?.itemToolbar($0, item: $1, on: $2, bounds: $3, background: $4) }
         host.holdPage = { [weak session] in await session?.holdPage($0, $1, on: $2) ?? false }
         host.hostedWindows = { [weak session] list in session?.hostedWindows(list) }
@@ -214,7 +217,10 @@ extension Shell {
         host.pagesAhead = { [weak session] in await session?.pagesAhead() }
         host.loading = { [weak session] id in session?.loading(id) }
         host.coverDrawn = { [weak session] in await session?.coverDrawn() }
-        host.hostedWindow = { [weak session] number in session?.hosted(number) }
+        host.hostedWindow = { [weak self, weak session] number in
+            session?.hosted(number)
+            self?.privateInFront()
+        }
         host.liveFrameLanded = { [weak session] number in
             guard let session, let id = session.resizing else { return }
             (session.window(id) as? MarginWindowController)?.followedFrame(number)
@@ -317,7 +323,12 @@ extension Shell {
         }
         session.inviteSafari = { [weak self] in self?.link.inviteSafari() }
         session.readSafariExtension = { CardFixes.safariExtension($0) }
-        if !options.harness { session.browserFiles = { [connector = Connector.url] browser in await Task.detached(priority: .userInitiated) { PageBrowsers.files(browser, connector: connector) }.value } }
+        if !options.harness {
+            session.browserFiles = { [weak self] browser in
+                guard let self else { return nil }
+                return .init(hostFile: "ok", extensionState: self.everLinked(browser) ? "on" : "missing", profilesOn: self.linkedProfiles(browser).count)
+            }
+        }
         let fixes = CardFixes(over: { [weak session] in _ = session?.uiRequest("failed.over", $0) }, safari: { [weak self] in await self?.host?.safariForPerson() })
         session.onFailedCard = { [weak fixes] in fixes?.card($0, $1, $2) }
         cardFixes = fixes
@@ -332,6 +343,10 @@ extension Shell {
         StartTrace.mark("its first run checked")
         Diagnostics.note("Margin's window: the library's \(library.spaces().count) space(s), \(library.items().count) item(s); hosting \(host == nil ? "off (no host engine)" : "on")")
         let source = LibraryWindowSource(library: library, session: session, profileSource: profiles)
+        source.onBring = { [weak self] name, payload, window in
+            guard let self, !self.options.harness else { return }
+            self.bringing.perform(self, name, payload, window)
+        }
         source.onTheme = { [weak self] name, payload, window in self?.themeAsked(name, payload, window: window) }
         source.onBrief = { [weak self] name, payload, window in self?.briefAsked(name, payload, window: window) }
         source.onSuggest = { [weak self] fetch in self?.fetchSuggestions(fetch) }
@@ -340,7 +355,10 @@ extension Shell {
             windows.openNew(from: from.flatMap { id in windows.controllers.first { $0.id == id } })
         }
         source.onBrowserFix = { [weak self] browser, action in self?.browserFix(browser, action) }
-        source.onCardFix = { [weak self] why in self?.cardFixes?.fix(why) }
+        source.onCardFix = { [weak self] why in
+            if CardFixes.permission(why) != nil { self?.browserFix("margin", "access") }
+            else { self?.cardFixes?.fix(why) }
+        }
         return source
     }
 
@@ -348,6 +366,7 @@ extension Shell {
     // engine are up (either may come first), in the background: Margin's own window isn't held up for it.
     func prepareBrowserOnce() {
         guard let session = hosted, host != nil, !browserPrepared else { return }
+        if startQuietly { session.preparationOver(); return }
         browserPrepared = true
         // (`defaults write com.unibox.margin MarginPrepareBrowser -bool NO`: no browser started or asked for a window at
         // launch; the first web item opens it then. The on-screen checks that use only their own test apps set it.)
@@ -474,7 +493,9 @@ extension Shell {
     func windowTitle(_ window: Int) -> String? {
         let space = library.space(ofWindow: window).flatMap { library.spaceName($0) }
         let item = hosted?.shown[window].flatMap { library.chatItem($0) }
-        let shown = [item?["customTitle"], item?["title"]].lazy.compactMap { ($0 as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }
+        // (A private window's: its name alone, never a page's.)
+        let shown = hosted?.shown[window].flatMap { hosted?.open[$0] }.flatMap { host?.hosts[$0.host]?.privateName }
+            ?? [item?["customTitle"], item?["title"]].lazy.compactMap { ($0 as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }
         let title = [space, shown.map { String($0.prefix(80)) }].compactMap { $0 }.joined(separator: " – ")
         return title.isEmpty ? nil : title
     }
@@ -549,7 +570,8 @@ extension Shell {
                                                 hostedPids: hostedPids, personsPid: host?.personsSafari,
                                                 marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here)
         if appKeys != shortcuts.guardsAppKeys { Diagnostics.note("a hosted app's ⌘W, ⌘M, ⌘H, ⌃⌘F \(appKeys ? "are Margin's while it's in front" : "let go")") }
-        shortcuts.setAppKeyGuard(active: appKeys)
+        privateKeys = privateFront
+        shortcuts.setAppKeyGuard(active: appKeys, private: privateKeys)
         // (⌘O while a quick window has the keys: Open in ⟨space⟩, its bar's; Safari's own everywhere else.)
         let quickKeys = ShortcutSet.guardsQuickKeys(frontQuick: quickOpenHeld || marginWindows?.quickBars.front(appPid: apps.frontPid) != nil, quitting: hostQuitting || quitsAsked > 0)
         if quickKeys != shortcuts.guardsQuickKeys { Diagnostics.note("⌘O \(quickKeys ? "is a quick window's Open in while it has the keys" : "let go: the front window's own")") }
@@ -589,6 +611,7 @@ extension Shell {
             case .app(let bundle): bundles.insert(bundle)
             case .safariWindow: bundles.insert(host?.options.safariBundle ?? safariIdentifier)
             case .browserWindow: if let b = h.target.itemPage?.bundle { bundles.insert(b) }
+            case .privateWindow: bundles.insert(h.app.bundleId)
             }
         }
         if host?.pids.contains(pid) == true, !hostedPids.contains(pid) { bundles = [] } // (`besidePid`)
@@ -610,16 +633,30 @@ extension Shell {
     private var heldKeys: [Combo: AppCommand] {
         let own = ProcessInfo.processInfo.processIdentifier
         let windows = marginWindows?.controllers ?? []
-        let front = host?.hosts.values.first { $0.pid == apps.frontPid }
+        let shown = host?.shown.flatMap { host?.hosts[$0] }
+        let front = shown?.pid == apps.frontPid ? shown : host?.hosts.values.first { $0.pid == apps.frontPid }
         let browser = front.map { ShortcutSet.hostIsBrowser(target: $0.target, safariWindow: $0.safariWindow, bundles: Browsers.bundles) } ?? false
         // (The window Margin's keys go to: the core's, app_keys.rs `key_window`.)
         let target = hosted?.keysWindow().flatMap { id in windows.first { $0.id == id } }
         let counts = target?.rowCounts
-        var keys = ShortcutSet.held(hostedKeyBindings, marginInFront: apps.frontPid == own, browser: browser,
+        var keys = ShortcutSet.held(hostedKeyBindings, marginInFront: apps.frontPid == own, browser: browser, private: privateFront,
                                     spaces: counts?.spaces, items: counts?.items)
         // (Ask off, or all of Smart Intelligence: its key is the front app's.)
         if !smartEnabled("smartAsk") { keys = keys.filter { $0.value != .askIntelligence } }
         return typed(keys)
+    }
+
+    // A browser's private window has the keys: its tabs and its address are its browser's own there (the core's
+    // `private_keeps`), as they aren't in a page of that same browser's. By which window is shown, not only by whose it is:
+    // told anew as that changes with the same app in front.
+    var privateFront: Bool {
+        guard let host, let id = host.shown, let h = host.hosts[id] else { return false }
+        return h.isPrivate && h.pid == apps.frontPid
+    }
+    private func privateInFront() {
+        guard privateFront != privateKeys else { return }
+        updateHostedKeys()
+        Diagnostics.note("a private window \(privateKeys ? "in front: its browser's own keys are its own" : "no longer in front: a page's keys are Margin's")")
     }
 
     // Margin's settings changed (a key changed in its Settings, Reset, the set's own settings): held at once while the

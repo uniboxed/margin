@@ -851,7 +851,7 @@ for (const [name, engine] of ENGINES) {
           // (Edit Theme Color's ticks: a browser's page plays no haptics, so a click or nothing.)
           ['auto', ['A click', 'Off']],
           // (Its own settings: its own Sidebar position, over every theme's.)
-          ['all', ['Same as every theme (Left)', 'Left', 'Right']],
+          ['all', ['Left (default)', 'Left', 'Right']],
           ['12', ['After 12 hours', 'After 24 hours', 'After 7 days', 'After 30 days', 'Never']],
           ['global', ['All spaces', 'Spaces with the same browser profile']],
         ]);
@@ -2878,7 +2878,7 @@ for (const [engineName, engine] of ENGINES) {
         // Private sections render in the app's own panel alongside the rail.
         await page.locator('.lib-section[data-icon="boosts"]').click();
         const e = await read();
-        assert.deepEqual([e.empty, e.placeholder, e.rows.length], [null, null, 0]);
+        assert.deepEqual([e.empty, e.placeholder, e.rows.length], [null, 'Search Boosts…', 0]);
         assert.ok(await page.locator('[data-library-content=boosts]').isVisible());
         // Arc's words for each (read from its app), its icons: the one shown whole, white inside.
         await page.locator('.lib-section').nth(1).click();

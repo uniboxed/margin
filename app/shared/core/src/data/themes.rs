@@ -45,8 +45,9 @@ pub const MAX_BYTES: usize = 4_718_592;
 pub const MAX_THEMES: usize = 50;
 /// A package's files, at most.
 pub const MAX_PACKAGE_FILES: usize = 64;
-/// The built-ins' ids (app/shared/ui/themes/packages.ts `PACKAGE_THEMES`): an imported theme takes none of them.
-pub const BUILTINS: [&str; 31] = [
+/// The built-ins' ids (app/shared/ui/themes/packages.ts `PACKAGE_THEMES`), and `blank`, the window a theme made here is
+/// drawn on (`BLANK` there), which no list of themes has: an imported theme takes none of them.
+pub const BUILTINS: [&str; 32] = [
     "arcadia",
     "liquid-glass",
     "material",
@@ -78,12 +79,15 @@ pub const BUILTINS: [&str; 31] = [
     "duolingo",
     "teenage-engineering",
     "raycast",
+    "blank",
 ];
 
-/// ui/theme-schema.ts: a theme's id is 1–41 of a–z, 0–9 and `-`, starting with a letter or digit.
+/// ui/theme-schema.ts: a theme's id is 1–41 of a–z, 0–9 and `-`, starting with a letter or digit. (`made-…` is a theme
+/// made here, library/made_themes.rs: an imported one can't be called that.)
 pub fn id_ok(id: &str) -> bool {
     let lower_digit = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit();
     (1..=41).contains(&id.len())
+        && !id.starts_with("made-")
         && id.bytes().next().is_some_and(lower_digit)
         && id.bytes().all(|b| lower_digit(b) || b == b'-')
 }
@@ -935,6 +939,7 @@ mod tests {
                 "{id}"
             );
         }
+        assert!(store.save(&value("made-3f9a2c1d", "A", "1", None), 1.0).is_err(), "a theme made here has such an id");
         fs::write(tmp.path().join("index.json"), r#"[{"id":"material"},{"id":"liquid-glass"},{"id":"mine"}]"#)
             .expect("written");
         assert_eq!(ids(&store.list()), ["mine"], "a built-in's id in the index left out");

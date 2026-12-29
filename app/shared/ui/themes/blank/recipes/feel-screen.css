@@ -1,0 +1,21 @@
+/* A screen: lines and letters only, what's chosen turned round, a cursor by the name. */
+.arcadia.blank {
+  --b-new-edge: inset 0 0 0 1px var(--k-line);
+  --b-panel-edge: 0 0 0 1px var(--k-surface-fg), 0 0 0 4px var(--k-surface), 0 0 0 5px var(--k-surface-fg), 0 16px 40px rgb(0 0 0 / 35%);
+  --b-card-edge: inset 0 0 0 1px var(--k-surface-fg);
+  --b-field: transparent;
+  --b-field-edge: inset 0 0 0 1px var(--k-fg);
+  --b-quiet-edge: inset 0 0 0 1px var(--k-surface-fg);
+  --b-button: var(--k-surface-fg); --b-button-ink: var(--k-surface);
+  --b-pick: var(--k-surface-fg); --b-pick-ink: var(--k-surface);
+  --b-bar: var(--b-lit); --b-bar-ink: var(--b-on-lit);
+}
+.arcadia.blank .margin-sidebar .space-title .emoji { display: none; }
+.arcadia.blank .margin-sidebar .space-title .title { flex: 0 1 auto; margin-left: 4px; color: var(--b-lit-ink); }
+.arcadia.blank .margin-sidebar .space-title .title::after { content: ""; display: inline-block; width: .55em; height: .95em; margin-left: .3em; vertical-align: -.12em; background: currentColor; }
+.arcadia.blank .margin-sidebar .space-title .title-more { margin-left: auto; }
+.arcadia.blank .favorite-tile:not(.active) { background: none; }
+.arcadia.blank .favorite-tile.active { background: var(--k-fg); box-shadow: none; }
+.arcadia.blank .margin-sidebar .today-split .rule { height: 0; background: none; border-top: 1px dashed var(--k-fg); }
+.arcadia.blank .card-edge { box-shadow: 0 0 0 1px var(--k-fg), 0 0 0 4px var(--b-ground), 0 0 0 5px var(--k-fg); }
+.arcadia.blank .settings-form input.toggle { border-radius: 0; }

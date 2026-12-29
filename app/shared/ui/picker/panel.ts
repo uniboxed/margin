@@ -1,8 +1,9 @@
 // Edit Theme Color: the panel (M2.9 step 4, docs/SPACE-BACKGROUNDS.md Part B §4), Margin's own, never the theme's.
-// Arc's panel, in Margin's words and drawing: the appearance (automatic, light, dark) over a dotted field with the
-// colours' knobs (−, +, the rule the others follow and the way back to the theme's own ground under it), pages of
-// presets, where the host serves them a picture (M2.9 step 7: add one, by Margin.app's file picker or dropped on the
-// panel; how it fits; remove it), the wavy slider (intensity) and the dial (the texture: turn its ring, drag its centre up or down, or scroll over it for the amount; click it, press
+// Arc's panel, in Margin's words and drawing: the appearance (automatic, light, dark) above a dotted field with the
+// colours' knobs, −, + and the rule the others follow and Theme’s Own below it (none of them in it: violet and blue lie at its top, and
+// their knob under the buttons couldn't be seen or taken hold of), pages of presets, where the host serves them a picture
+// (M2.9 step 7: add one, by Margin.app's file picker or dropped on the panel; how it fits; remove it), the wavy slider (intensity) and the
+// dial (the texture: turn its ring, drag its centre up or down, or scroll over it for the amount; click it, press
 // Return or Space on it, or swipe sideways over it for the next texture), then Use for All Spaces and Done. The
 // field, slider and dial are the shared controls (ui/picker/controls.ts), as a theme's own picker has them (step 5b:
 // ui/picker/part.ts); this is the default, for a theme without one.
@@ -59,9 +60,10 @@ user-select:none;-webkit-user-select:none;cursor:default;max-height:calc(100vh -
 button{all:unset;box-sizing:border-box;cursor:default;font:inherit;color:inherit;display:grid;place-items:center}
 button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--m-ring);outline-offset:2px}
 button:disabled{opacity:.3}
+.colors{display:flex;flex-direction:column;gap:6px}
 .field{position:relative;height:${FIELD_H}px;border-radius:14px;overflow:hidden;touch-action:none;
 background:radial-gradient(circle,var(--m-dot) 1px,transparent 1.35px) 0 0/9px 9px,var(--m-well)}
-.appearance{position:absolute;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:3}
+.appearance{align-self:center;display:flex;gap:6px}
 .appearance button{width:36px;height:36px;border-radius:10px;color:var(--m-soft)}
 .appearance button:hover{background:var(--m-ctl);color:var(--m-ink)}
 .appearance button[aria-checked="true"]{color:var(--m-ink);background:var(--m-ctl);box-shadow:inset 0 0 0 2px var(--m-ring)}
@@ -71,13 +73,12 @@ box-shadow:0 2px 8px rgba(0,0,0,.3),0 0 0 .5px rgba(0,0,0,.2);transition:transfo
 [m-knob=key]{width:${KEY}px;height:${KEY}px;margin:-${KEY / 2}px 0 0 -${KEY / 2}px;padding:5px;z-index:2}
 [m-knob]>i{display:block;width:100%;height:100%;border-radius:50%;background:var(--m-knob-color);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.14)}
 .field[m-dragging] [m-knob],.field.still [m-knob]{transition:none}
-.bar{position:absolute;left:8px;right:8px;bottom:8px;height:34px;z-index:3;pointer-events:none;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start}
-.bar>*{pointer-events:auto}
-.wheel,.own{grid-area:1/1;position:relative;justify-self:start;top:6px;max-width:100%;padding:4px 8px;white-space:nowrap;border-radius:999px;background:var(--m-ctl);color:var(--m-soft);font-size:11.5px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center}
+.wheel,.own{grid-area:1/1;justify-self:start;max-width:100%;padding:4px 8px;white-space:nowrap;border-radius:999px;background:var(--m-ctl);color:var(--m-soft);font-size:11.5px}
 .own{grid-column:3;justify-self:end}
 .wheel:hover,.own:hover:not(:disabled){color:var(--m-ink)}
-.pm{grid-area:1/2;display:flex}
-.pm button{width:32px;height:34px;border-radius:10px;color:var(--m-soft)}
+.pm{grid-area:1/2;display:flex;gap:6px}
+.pm button{width:34px;height:34px;border-radius:10px;color:var(--m-soft)}
 .pm button:hover:not(:disabled){background:var(--m-ctl);color:var(--m-ink)}
 .presets{display:flex;align-items:center;gap:2px}
 .presets .nav{width:20px;height:34px;border-radius:8px;color:var(--m-soft);flex:none}
@@ -197,13 +198,14 @@ export function createPickerPanel({ rt, state: start, point, events, scale = () 
     b.dataset.appearance = a;
     return b;
   });
-  const appearance = el('div', 'appearance', { role: 'radiogroup', 'aria-label': 'Appearance', 'data-no-field': '' }, ...appearanceButtons);
+  const appearance = el('div', 'appearance', { role: 'radiogroup', 'aria-label': 'Appearance' }, ...appearanceButtons);
   const wheel = button('wheel', WORDS.wheel);
   const minus = button('', WORDS.remove, icon('minus', 18));
   const plus = button('', WORDS.add, icon('plus', 18));
   const themes = button('own', WORDS.own, WORDS.own);
   view.help(themes, WORDS.ownHint);
-  const fieldEl = el('div', 'field still', {}, appearance, el('div', 'bar', { 'data-no-field': '' }, wheel, el('div', 'pm', {}, minus, plus), themes));
+  const fieldEl = el('div', 'field still');
+  const colors = el('div', 'colors', {}, appearance, fieldEl, el('div', 'bar', {}, wheel, el('div', 'pm', {}, minus, plus), themes));
   const prev = button('nav', WORDS.prev, icon('prev', 14));
   const next = button('nav', WORDS.next, icon('next', 14));
   const swatches = el('div', 'swatches', { role: 'radiogroup', 'aria-label': WORDS.presets });
@@ -230,8 +232,8 @@ export function createPickerPanel({ rt, state: start, point, events, scale = () 
   const own = rt.theme?.own, title = ownBar(own, 'picker', doc, WORDS.title, icon('close', 14), () => { s.settle(); events.done(); });
   // (A theme's own ground is drawn, never the system's glass in its place.)
   panel.toggleAttribute('data-own', !!own?.says('picker') || !!win.getComputedStyle(view.rootElement() ?? doc.documentElement).getPropertyValue('--own-paper'));
-  panel.append(...arranged(own, 'picker', doc, { title, field: fieldEl, presets, picture: pictures ? [pictureRow, note] : null, slider: sliderEl, dial: dialEl, foot },
-    () => [...(title ? [title] : []), fieldEl, presets, ...(pictures ? [pictureRow, note] : []), el('div', 'controls', {}, sliderEl, dialEl), foot]));
+  panel.append(...arranged(own, 'picker', doc, { title, field: colors, presets, picture: pictures ? [pictureRow, note] : null, slider: sliderEl, dial: dialEl, foot },
+    () => [...(title ? [title] : []), colors, presets, ...(pictures ? [pictureRow, note] : []), el('div', 'controls', {}, sliderEl, dialEl), foot]));
   shadow.append(place, panel);
   // (Shown in the top layer, wherever it is.)
   placePanel(host, rt);

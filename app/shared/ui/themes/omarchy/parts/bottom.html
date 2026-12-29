@@ -2,6 +2,7 @@
     <footer class="bar">
       <button class="bar-button archive" data-help="Library" aria-label="Library" m-action="library.open"><!-- icon: library --><svg class="line-icon archive-icon" viewBox="0 0 16 16"></svg><span class="bar-word">Library</span><m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if></button>
       <span class="bar-end" aria-hidden="true"></span>
-      <span class="tab-count" m-attr:data-n="{{space.tabCount}}"><span>{{space.tabCount}}</span> <span class="one">tab</span><span class="many">tabs</span></span>
+      <span class="tab-count" data-swipe-swap m-attr:data-n="{{space.tabCount}}"><span>{{space.tabCount}}</span> <span class="one">tab</span><span class="many">tabs</span></span>
+      <m-if test="ask"><button class="bar-button ask" data-help="Ask" m-attr:aria-label="{{ask.label}}" m-attr:aria-expanded="{{ask.open}}" m-action="ask.toggle"><svg class="ask-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter" stroke-linecap="round" d="M6 3H2V17H6M14 3H18V17H14 M7 7L10 10L7 13M11 13H14"></path></svg><m-if test="ask.dot"><i class="answer-dot" aria-hidden="true"></i></m-if></button></m-if>
       <button class="bar-button add" aria-haspopup="menu" m-attr:aria-expanded="{{menu.arc}}" data-help="Create new…" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add"><!-- icon: plus --><svg class="line-icon plus-icon" viewBox="0 0 16 16"></svg></button>
     </footer>

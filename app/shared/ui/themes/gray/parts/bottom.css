@@ -18,7 +18,7 @@
 .gray .margin-sidebar .chip { flex: 1 1 0; display: block; min-width: 28px; max-width: 160px; height: 28px; margin: 0; padding: 0; border-radius: 0; font: 400 12px/16px var(--k-font); }
 .gray .chip-face { display: block; height: 100%; container-type: inline-size; background: var(--face); box-shadow: var(--up); }
 .gray .chip-in { display: flex; align-items: center; justify-content: center; gap: 4px; height: 100%; padding: 0 6px; }
-.gray .chip-icon { flex: none; display: grid; place-items: center; width: 16px; height: 16px; font-size: 12px; line-height: 16px; color: light-dark(color-mix(in srgb, var(--chip-color, #000000) 60%, #000000), color-mix(in srgb, var(--chip-color, #ffffff) 60%, #ffffff)); }
+.gray .chip-icon { flex: none; display: grid; place-items: center; width: 16px; height: 16px; font-size: 12px; line-height: 16px; color: light-dark(color-mix(in srgb, var(--chip-color, #000000) 60%, #000000), color-mix(in srgb, var(--chip-color, #ffffff) 60%, #ffffff)); --hair: 0 0 1px var(--words); text-shadow: var(--hair), var(--hair), var(--hair); }
 .gray .chip.iconless .chip-icon::after { content: ""; width: 12px; height: 12px; border: 1px solid var(--dk); background: linear-gradient(var(--navy) 3px, transparent 3px), var(--chip-color, var(--list)); }
 .gray .chip .look-name { flex: 0 1 auto; display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .gray .chip.active .chip-face, .gray .chip.active:hover .chip-face { background: var(--dither); box-shadow: var(--down); }
@@ -34,14 +34,14 @@
 .arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip { max-width: 40px; }
 .gray:is([data-sidebar="hidden"], [data-sidebar="peek"]) .chip .look-name { display: none; }
 .gray .margin-sidebar .spaces[m-crowded] { gap: 0; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
-.arcadia.gray .margin-sidebar .spaces[m-crowded] .chip { position: static; flex: 1 0 22px; min-width: 22px; max-width: 28px; }
+.arcadia.gray .margin-sidebar .spaces[m-crowded] .chip { position: static; flex: 1 0 20px; min-width: 20px; max-width: 28px; }
 .gray .chip.making { pointer-events: none; }
 .gray .bar-tray { flex: none; display: none; align-items: center; height: 26px; padding: 0 10px 0 7px; box-shadow: var(--thin-down); line-height: 25px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .arcadia.gray .bar-tray svg.k-i { flex: none; width: 16px; height: 16px; }
 .gray .tray-count { margin: 0 12px 0 4px; }
 /* A space's name where its button has no room for it: a tip over the bar. */
-.gray .chip-tip { position: absolute; z-index: 6; left: var(--pad); bottom: calc(100% + 2px); display: flex; align-items: center; gap: 9px; max-width: calc(100% - 2 * var(--pad)); padding: 2px 7px 3px; border: 1px solid var(--dk); background: var(--tip); color: var(--tip-words); font: 400 12px/16px var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
-.gray .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.gray .chip-tip { position: absolute; z-index: 6; left: var(--pad); bottom: calc(100% + 2px); display: flex; width: max-content; align-items: center; flex-wrap: wrap; gap: 2px 9px; max-width: calc(100% - 2 * var(--pad)); padding: 2px 7px 3px; border: 1px solid var(--dk); background: var(--tip); color: var(--tip-words); font: 400 12px/16px var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
+.gray .tip-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .gray :is(.tip-profile, .tip-keys) { flex: none; display: flex; opacity: .72; }
 .gray .chip:is(:hover, :focus-visible, [m-hover-hint]) .chip-tip { visibility: visible; transition: visibility 0s linear 500ms; }
 .gray .chip:active .chip-tip { visibility: hidden; transition: none; }
@@ -57,6 +57,10 @@
 .arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"]) .chip:nth-child(n+4):nth-last-child(-n+4) .chip-tip { left: auto; right: 0; }
 .arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"]) .chip-in { justify-content: flex-start; }
 .arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"]) .start-word { display: none; }
+.arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { --room: clamp(0px, (var(--width) - 200px) / 4, 6px); padding-inline: min(var(--pad), 2px + var(--room)); gap: 2px; }
+.arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar > .bar-button { min-width: min(30px, 26px + var(--room)); }
 @container (max-width: 58px) { .arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"]) .chip-in { justify-content: center; } }
 @media (max-width: 760px) { .arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"]) .bar-tray { display: none; } }
 .arcadia.gray[m-starting] .spaces::before { content: ""; width: 150px; height: 28px; box-shadow: var(--up); }
+
+.arcadia.gray .margin-sidebar .bar.asking .spaces[m-crowded] .chip { flex-basis: 16px; min-width: 16px; }

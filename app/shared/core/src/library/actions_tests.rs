@@ -1124,7 +1124,7 @@ fn several_rows_dropped_on_the_favorites_are_favorites_in_their_order() {
     let s = dragged_library();
     let rows = json!([{ "pinId": "p-shut" }, { "tabId": "t-two" }, { "tabId": "t-one" }]);
     let payload = json!({ "windowId": 1, "sourceSpace": "a", "selection": rows, "beforeId": "fav-x" });
-    let next = after(&s, "addFavorite", payload, &["f1", "f2", "f3"]);
+    let next = after(&s, "addFavorite", payload, &["first", "second", "third"]);
     let mut favorites: Vec<_> = next.favorites.iter().collect();
     favorites.sort_by(|a, b| a.pos.unwrap().total_cmp(&b.pos.unwrap()));
     let urls: Vec<&str> = favorites.iter().map(|f| &*f.url).collect();
@@ -1132,7 +1132,7 @@ fn several_rows_dropped_on_the_favorites_are_favorites_in_their_order() {
     assert!(next.pins.iter().all(|p| *p.id != *"p-shut"));
     // Every one there already: refused, so the page can say so.
     let again = json!({ "windowId": 1, "sourceSpace": "a", "selection": [{ "tabId": "t-two" }] });
-    assert!(!run(&next, "addFavorite", again, &["f9"]).ok);
+    assert!(!run(&next, "addFavorite", again, &["last"]).ok);
 }
 
 #[test]

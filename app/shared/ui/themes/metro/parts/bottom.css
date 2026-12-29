@@ -17,7 +17,8 @@
 .metro .margin-sidebar .bar .bar-more:active { background: var(--fill); color: #fff; }
 .metro .margin-sidebar .bar .bar-more svg.k-i { width: 20px; height: 20px; opacity: 1; }
 
-.metro .margin-sidebar .spaces { display: flex; align-items: center; justify-content: center; min-width: 0; height: 36px; }
+/* Reserve the same height either way. Crossing the threshold as the sidebar grows mustn't resize the bar being measured. */
+.metro .margin-sidebar .spaces { display: flex; align-items: center; justify-content: center; min-width: 0; height: 40px; }
 .metro .margin-sidebar .chip { flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 22px; max-width: 34px; height: 36px; padding: 0; font-size: 13px; line-height: 1; }
 .metro .margin-sidebar .chip-face { position: relative; display: grid; grid-template: 100% / 100%; place-items: center; width: 100%; height: 100%; }
 .metro .margin-sidebar .chip-face::before { content: ""; position: absolute; left: 50%; top: 50%; width: var(--face); height: var(--face); margin: calc(var(--face) / -2) 0 0 calc(var(--face) / -2); }
@@ -33,7 +34,7 @@
 .metro .margin-sidebar .chip.m-drop-into .chip-face::before { background: none; box-shadow: 0 0 0 3px var(--fill); }
 /* More than fit: small tiles in two rows, the one in front a medium one among them. (Nothing moves under the pointer, so
    what's pointed at is what's pressed; the band over the bar says its name.) */
-.metro .margin-sidebar .spaces[m-crowded] { display: grid; height: 40px; grid: repeat(2, 20px) / auto-flow minmax(11px, 20px); justify-content: start; justify-content: safe center; gap: 0; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
+.metro .margin-sidebar .spaces[m-crowded] { display: grid; grid: repeat(2, 20px) / auto-flow minmax(11px, 20px); justify-content: start; justify-content: safe center; gap: 0; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
 /* (More than fit even so: they run on past the edges, the one in front kept in sight.) */
 .metro .margin-sidebar .spaces[m-crowded]:not(:hover) { scroll-snap-type: x mandatory; }
 .metro .margin-sidebar .spaces[m-crowded] .chip { min-width: 0; max-width: none; height: 20px; }
@@ -62,3 +63,5 @@
 @media (prefers-color-scheme: dark) {
   .metro .margin-sidebar .chip:not(.active, :hover) .chip-icon { filter: saturate(.15) opacity(.85); }
 }
+
+.metro .margin-sidebar .bar.asking { grid-template-columns: var(--round) minmax(0, 1fr) var(--round) var(--round) 24px; }

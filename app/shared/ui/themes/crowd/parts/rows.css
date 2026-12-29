@@ -13,8 +13,10 @@
 :where(.crowd) .margin-sidebar :is(.tab, .pin, .new-tab-row) > .title { flex: 1; margin-left: 8px; }
 :where(.crowd) .margin-sidebar :is(.tab, .pin) > .avatar, :where(.crowd) .split-pane-btn > .avatar { position: relative; flex: none; width: var(--k-icon); height: var(--k-icon); }
 :where(.crowd) .margin-sidebar :is(.tab, .pin) > .avatar.app, :where(.crowd) .split-pane-btn > .avatar.app { width: calc(var(--k-icon) + 4px); height: calc(var(--k-icon) + 4px); margin: -2px; }
+/* (A private window's mark stands beside the plate, not on it: the page's ink, chosen or not.) */
+:where(.crowd) .margin-sidebar .private-row > .private-mark { color: var(--k-fg); }
 :where(.crowd) .margin-sidebar :is(.tab, .pin).asleep > .avatar, :where(.crowd) .split-pane-btn.asleep > .avatar { opacity: 0.45; }
-:where(.crowd) .margin-sidebar :is(.tab, .pin).asleep > .title { color: var(--muted); }
+:where(.crowd) .margin-sidebar :is(.tab, .pin).asleep:not(.active) > .title { color: var(--muted); }
 
 /* The name's plate: from the name to the row's end. */
 :where(.crowd) .margin-sidebar .plate { position: absolute; inset: 1px 6px 1px calc(var(--t-x) + 13px + var(--k-icon) + 3px); border-radius: var(--k-r); background: var(--row, none); pointer-events: none; }
@@ -85,6 +87,7 @@
 :where(.crowd) .margin-sidebar .icon svg { width: 14px; height: 14px; opacity: 1; }
 :where(.crowd) .margin-sidebar :is(.icon, .row-sound):hover { background: color-mix(in srgb, currentColor 18%, transparent); }
 :where(.crowd) .margin-sidebar :is(.icon, .row-sound):active { background: color-mix(in srgb, currentColor 32%, transparent); }
+:where(.crowd) .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 :where(.crowd) .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 :where(.crowd) .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 32px; }
 :where(.crowd) .margin-sidebar :is(.icon, .row-sound, .pin-home, .scroll-jump, .clear):focus-visible { outline: 2px solid var(--t-focus); outline-offset: -2px; }
@@ -119,8 +122,8 @@
 :where(.crowd) .margin-sidebar .clear:active { background: light-dark(#3b424b, #c9ccc7); }
 
 /* New Tab: a stop that's planned: the line to it dashed, a plus in its ring. */
-:where(.crowd) .margin-sidebar .new-tab-row > .way::before { background: repeating-linear-gradient(var(--muted) 0 3px, transparent 3px 6px); box-shadow: none; opacity: 0.8; }
-:where(.crowd) .margin-sidebar .new-tab-row > .way::after { width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 2px solid var(--muted); background: var(--ground); }
+:where(.crowd) .margin-sidebar .new-tab-row > .way::before { --dash: repeating-linear-gradient(var(--muted) 0 3px, transparent 3px 6px); background: var(--dash) 0 0 / 100% calc(50% - 9px) no-repeat, var(--dash) 0 100% / 100% calc(50% - 9px) no-repeat; box-shadow: none; opacity: 0.8; }
+:where(.crowd) .margin-sidebar .new-tab-row > .way::after { width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 2px solid var(--muted); background: none; }
 :where(.crowd) .margin-sidebar .new-tab-row .plus { z-index: 2; position: absolute; left: calc(var(--t-x) - 8px); display: grid; width: 16px; height: 16px; color: var(--fg); }
 .arcadia.crowd .margin-sidebar .new-tab-row .plus svg.k-i { width: 16px; height: 16px; stroke-width: 2.4; opacity: 1; }
 :where(.crowd) .margin-sidebar .new-tab-row > .title { margin-left: calc(var(--k-icon) + 8px); }
@@ -186,7 +189,7 @@
 :where(.crowd) .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: 1px; width: 4px; pointer-events: none; }
 :where(.crowd) .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; width: 4px; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px); border-radius: 2px; background: var(--muted); opacity: 0; transition: opacity 160ms var(--ease); }
 :where(.crowd) .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: 0.7; transition-duration: 60ms; }
-:where(.crowd) .margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, :where(.crowd) .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+:where(.crowd) .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
 @media (prefers-reduced-motion: reduce) { :where(.crowd) .margin-sidebar .tab-scroller::before { transition: none; } }
 
 /* Starting, with nothing known yet: a line with three stops to come. */
