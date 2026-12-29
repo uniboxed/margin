@@ -85,4 +85,7 @@
 /* (A name comes up over the player too.) */
 .arcadia.look.look-foot.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar { z-index: 5; }
 
-.platinum .bar.asking .cs > .cs-mod { width: 30px; }
+/* Three modules beside seven folders. Omit their menu arrows only where they would crowd the drawings. */
+.platinum .bar.asking .cs > .cs-mod { width: 30px; gap: 3px; }
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .bar.asking .cs-mod { width: clamp(22px, (var(--width) - 164px) / 3, 30px); container-type: inline-size; }
+@container (max-width: 24px) { .platinum .bar.asking .cs-mod .pt-sub { display: none; } }
