@@ -38,12 +38,12 @@
 .fluent .margin-sidebar .bar { position: relative; flex: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: var(--k-foot); margin: 0 calc(-1 * var(--pad)); padding: 0 6px; background: none; color: var(--fg); font: 400 12px/16px var(--k-font); }
 .fluent .margin-sidebar .bar::before { content: ""; position: absolute; z-index: -1; inset: 0; border-top: 1px solid var(--k-line); background: var(--k-clear, light-dark(rgb(255 255 255 / 42%), rgb(0 0 0 / 16%))); pointer-events: none; }
 .arcadia.fluent.look.look-foot:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar { z-index: 3; }
-.fluent .w-apps { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; height: 100%; }
+.fluent .w-apps { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; max-width: calc(100% - 184px); height: 100%; }
 /* Its buttons: 40 pt, a drawing of 24 in each; under the pointer a lit plate with a line round it, smaller while it's pressed. */
 .fluent .margin-sidebar :is(.w-start, .bar .archive) { position: relative; flex: none; display: grid; place-items: center; box-sizing: border-box; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--fg); }
 .fluent .margin-sidebar .bar .archive::before { content: none; }
 .fluent .margin-sidebar :is(.w-start, .bar .archive) svg { width: 24px; height: 24px; opacity: 1; transform: none; transition: transform var(--w-fast) var(--w-in); }
-.fluent .margin-sidebar :is(.w-start, .bar .archive):is(:hover, .on) { background: light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 8%)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 5%)); }
+.fluent .margin-sidebar :is(.w-start, .bar .archive):is(:hover, .on, [aria-expanded="true"]) { background: light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 8%)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 5%)); }
 .fluent .margin-sidebar :is(.w-start, .bar .archive):active { background: light-dark(rgb(255 255 255 / 45%), rgb(255 255 255 / 5%)); }
 .fluent .margin-sidebar :is(.w-start, .bar .archive):active svg { transform: scale(.84); }
 .fluent .margin-sidebar :is(.w-start, .bar .archive):focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
@@ -65,14 +65,11 @@
 /* (Narrow: one row from its left, the clock away.) */
 @media (max-width: 620px) {
   .fluent .w-tray { display: none; }
+  .fluent .w-apps { max-width: none; }
   .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { justify-content: flex-start; gap: 2px; }
   .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .archive { position: relative; left: auto; top: auto; }
 }
-/* Out over the page: the flyout's foot, its apps in rows above the Library and New Tab. */
-.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { container-type: inline-size; flex-wrap: wrap; height: auto; min-height: 48px; padding: 4px 6px; align-items: flex-end; justify-content: flex-start; gap: 2px; }
+/* Keep the favorites together. If they cannot fit beside the tools, give them the whole row above. */
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { flex-wrap: wrap-reverse; height: auto; min-height: 48px; padding: 4px 6px; align-items: center; justify-content: flex-start; gap: 2px; }
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar::before { border-radius: 0 0 var(--panel-radius) var(--panel-radius); }
-.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .w-apps { flex: 1 1 0; align-items: flex-end; gap: 2px; height: auto; }
-@container (max-width: 200px) {
-  .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .w-apps { display: contents; }
-  .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .favorites { order: -1; flex: 1 0 100%; }
-}
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .w-apps { display: contents; }

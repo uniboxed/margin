@@ -1,6 +1,6 @@
 /* The taskbar's pinned apps. */
-.fluent .margin-sidebar .favorites { flex: 0 1 auto; display: flex; align-items: center; gap: 4px; min-width: 0; margin: 0; padding: 0; color: var(--fg); }
-.fluent .favorite-tile { position: relative; flex: 0 1 var(--k-tile); display: grid; place-items: center; box-sizing: border-box; width: var(--k-tile); min-width: 24px; height: var(--k-tile); padding: 0; border-radius: 4px; background: none; box-shadow: none; color: var(--fg); text-decoration: none; cursor: default; }
+.fluent .margin-sidebar .favorites { flex: 0 1 auto; display: flex; align-items: center; gap: 4px; min-width: 0; overflow: auto hidden; scrollbar-width: none; margin: 0; padding: 0; color: var(--fg); }
+.fluent .favorite-tile { position: relative; flex: 0 1 var(--k-tile); display: grid; place-items: center; box-sizing: border-box; width: var(--k-tile); min-width: 32px; height: var(--k-tile); padding: 0; border-radius: 4px; background: none; box-shadow: none; color: var(--fg); text-decoration: none; cursor: default; }
 .fluent .favorite-tile :is(.avatar, .avatar.app) { width: 24px; height: 24px; border-radius: 4px; object-fit: contain; transition: transform var(--w-fast) var(--w-in); }
 .fluent .favorite-tile .avatar.app { width: 28px; height: 28px; border-radius: 0; }
 .fluent .favorite-tile .avatar.letter { font-size: 13px; }
@@ -27,7 +27,7 @@
 .fluent .favorites-drop.m-drop-into .favorites-drop-zone { border: 2px solid var(--accent); background: var(--k-field-hover); }
 .arcadia.fluent.creating .margin-sidebar .favorites { opacity: .45; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .fluent .favorite-tile :is(.avatar, .avatar.app), .fluent .favorite-tile::after { transition: none; } .fluent .favorite-tile:active .avatar { transform: none; } }
-/* Out over the page: as many rows as they need. */
+/* Out over the page the favorites can wrap. Leave room for tabs in a short window. */
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .favorites-drop { position: relative; left: auto; flex: 1 1 0; width: auto; }
-.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .favorites { flex-wrap: wrap; gap: 2px; }
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .favorites { flex: 0 1 max-content; flex-wrap: wrap; max-height: clamp(40px, 100vh - 434px, 166px); overflow: hidden auto; overscroll-behavior: contain; gap: 2px; }
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .favorite-tile { flex: none; width: 34px; }
