@@ -19,7 +19,7 @@
 .airbnb .settings-form :is(select, input, textarea) { box-sizing: border-box; border: 1px solid var(--a-edge); border-radius: 12px; outline: none; background: var(--a-raised); color: var(--a-ink); box-shadow: none; font: inherit; font-size: 14px; }
 .airbnb .settings-form :is(select, input, textarea):hover { border-color: var(--a-ink); }
 .airbnb .settings-form :is(select, input, textarea):focus-visible, .airbnb .settings-form input.recording { border-color: var(--a-ink); box-shadow: inset 0 0 0 1px var(--a-ink); }
-.airbnb .settings-form select { -webkit-appearance: none; appearance: none; flex: 0 1 auto; min-width: 0; max-width: min(56%, 260px); height: 44px; padding: 0 36px 0 16px; background: var(--drop), var(--a-raised); font-weight: 500; text-overflow: ellipsis; cursor: default; }
+.airbnb .settings-form select { -webkit-appearance: none; appearance: none; flex: 0 1 auto; min-width: 0; max-width: min(50%, 260px); height: 44px; padding: 0 36px 0 16px; background: var(--drop), var(--a-raised); font-weight: 500; text-overflow: ellipsis; cursor: default; }
 .airbnb .settings-form input.number { flex: none; width: 92px; height: 44px; padding: 0 14px; font-variant-numeric: tabular-nums; }
 .airbnb .settings-form input.shortcut { flex: none; width: 148px; height: 44px; padding: 0 12px; font-weight: 600; text-align: center; cursor: default; }
 .airbnb .settings-form input.shortcut.recording { background: var(--a-soft); }

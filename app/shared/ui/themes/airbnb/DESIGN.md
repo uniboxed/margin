@@ -16,9 +16,11 @@ pictures or words. The 3D things and the line icons are Margin's own.
 - **Type**: Figtree for Cereal. 14/18 at 500 for rows and fields, 600 for what's in front; 12/16 at 500 for tabs' and cards' names and the
   search's little headings; 11/13 under the tab bar's icons; 16/20 at 600 for a small heading and for a sheet's title; 22/28 at 600 for a
   section (a space's name); 26/30 and 32/36 at 600 for a page's title. Second lines are regular, in gray. No capitals.
-- **Grid**: 4 px, 16 at the sidebar's sides, 24 in cards and sheets. The header is 72 high (52 with the page's own toolbar), the round search 48,
-  opened 66; category tabs 82 with their names, 46 without; rows 46, menus' rows 40; the tab bar 62; buttons 48, small ones 34 to 36.
-- **Corners**: pills are whole. A row and a button 12, a row's picture 10, a favorite's 14, the page 16, a menu 12, cards 16 to 20, the
+- **Grid**: 4 px, 16 at the sidebar's sides, 24 in cards and sheets. The header is 64 high (52 with the page's own toolbar), the round search 48,
+  opened 66; category tabs 66 with their names, 46 without. Tabs are 30 high, 1 px apart; pins, with their site under the name, 38; folders
+  and apps 32; menus' rows 36; favorites 40; the tab bar 52; buttons 48, small ones 34 to 36. The site itself is roomier: these are its
+  proportions at the size of a sidebar, so that a day's tabs still fit.
+- **Corners**: pills are whole. A row 10, a button 8 to 12, a favorite 14, the page 16, a menu 12, cards 16 to 20, the
   opened search's card, sheets and windows 32 (24 where they're small).
 - **Lines**: one px, `#dddddd` round a card or a pill, `#ebebeb` between rows; two px of black round what's chosen.
 
@@ -66,3 +68,18 @@ what's pressed. A press shrinks a thing a little (to 92 to 97 %). The search ope
 | the tabs | the search's list of places: a small picture, a name, a gray line; the one in front like a chosen option card |
 | the tab bar | the phone app's |
 | the command bar | the search opened: the big pill with the round red button, a card of its own under it |
+
+## When there's less room, and more
+
+- A category tab needs 50 px for its name: five spaces have theirs at the usual width, three at 175. More stand as things alone, eight to a
+  row, and a small card names the one pointed at.
+- Under 236 px of width what stands in the first row over the page takes a second one; under about 206 the tab bar is its icons. A window as
+  narrow as its sidebar has the search under the buttons.
+- In a short window menus' rows get lower (32, then 27), the tab bar loses its words and the big things of empty lists stay away.
+- A space with a colour or a picture: the sidebar takes it, the header, cards, menus and the Library stay on paper, and words on the colour
+  are full black or full white. With more contrast the lines darken and the grays go to ink.
+
+## Its own options
+
+Spaces' icons (small and 3D, as you chose them, names only), hearts on favorites, sites under pinned tabs. A chosen accent takes the red's
+place, darkened until white words on it can be read; a space's own colour only colours the space.
