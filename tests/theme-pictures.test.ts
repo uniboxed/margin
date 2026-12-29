@@ -8,7 +8,7 @@ import { BUILTIN_FACTS, THEME_GROUPS, builtinFacts } from '../app/shared/ui/them
 import { BUILTIN_PICTURES } from '../app/shared/ui/theme-store/pictures.ts';
 import { PICTURE_MODES, PICTURE_SHOTS, pictureName } from '../app/shared/ui/theme-store/shots.ts';
 import { checkManifest } from '../app/shared/ui/theme-schema.ts';
-import { PICTURES, pictureHash } from '../scripts/theme-pictures.ts';
+import { cardColors, PICTURES, pictureHash } from '../scripts/theme-pictures.ts';
 
 const THEMES = new URL('../app/shared/ui/themes/', import.meta.url);
 const KB = 1024;
@@ -42,6 +42,17 @@ const luminance = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
+
+test('card colours keep readable pairs and adjust mid-tones that neither black nor white can cover', () => {
+  assert.deepEqual(cardColors('#ffffff', '#102030'), { paper: '#ffffff', ink: '#102030' });
+  assert.deepEqual(cardColors('#eeeeee', '#dddddd'), { paper: '#eeeeee', ink: '#000000' });
+  for (const ground of ['#5a62a1', '#888888']) {
+    const { paper, ink } = cardColors(ground, '#ffffff');
+    const [lo, hi] = [luminance(paper), luminance(ink)].sort((a, b) => a - b);
+    assert.ok((hi + 0.05) / (lo + 0.05) >= 7);
+    assert.ok(Math.abs(luminance(ground) - luminance(paper)) < 0.1);
+  }
+});
 
 test('a card’s back is read easily in the theme’s own two colours', () => {
   for (const id of PACKAGE_THEMES) for (const mode of PICTURE_MODES) {

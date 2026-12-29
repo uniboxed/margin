@@ -14,6 +14,7 @@ import { release, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit, type Page } from 'playwright';
+import { contrast, hexToRgb, lerp, rgbToHex } from '../app/shared/ui/color.ts';
 import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
 import { PICTURE_MODES, PICTURE_SHOTS, SHOT_VIEW, pictureName, type PictureMode, type PictureShot } from '../app/shared/ui/theme-store/shots.ts';
 import { builtinThemeCss, builtinThemeHtml } from './build.ts';
@@ -87,10 +88,24 @@ export async function stage(page: Page, id: string, shot: PictureShot, mode: Pic
   await page.evaluate(() => T.rtFrames(4));
 }
 
+// Keep the theme's colours where possible. On a mid-tone even black and white can both fall short.
+// Tint the ground just enough, testing the rounded colour the card will actually use.
+export function cardColors(paper: string, own: string) {
+  const ground = hexToRgb(paper)!;
+  if (contrast(ground, hexToRgb(own)!) >= 7) return { paper, ink: own };
+  const black = hexToRgb('#000000')!, white = hexToRgb('#ffffff')!;
+  const [ink, far] = contrast(ground, black) > contrast(ground, white) ? [black, white] : [white, black];
+  for (let i = 0; i < 100; i++) {
+    const tint = rgbToHex(lerp(ground, far, i / 100));
+    if (contrast(hexToRgb(tint)!, ink) >= 7) return { paper: tint, ink: rgbToHex(ink) };
+  }
+  return { paper: rgbToHex(far), ink: rgbToHex(ink) };
+}
+
 /** A theme's own two colours, for its card's back in the store: its sidebar's ground (the colour most of it is, read
  *  off the picture) and its words' (as computed), or black or white where those two are too close to read. */
 export async function paperAndInk(page: Page, png: Buffer): Promise<{ paper: string, ink: string }> {
-  return page.evaluate(async (src) => {
+  const pair = await page.evaluate(async (src) => {
     const area = document.querySelector('m-page')!.getBoundingClientRect();
     const side = new DOMRect(0, area.top, area.left, area.height); // (the sidebar's ground: all that's left of the page)
     const img = new Image();
@@ -110,17 +125,15 @@ export async function paperAndInk(page: Page, png: Buffer): Promise<{ paper: str
     }
     const [n, ...sum] = [...seen.values()].sort((a, b) => b[0] - a[0])[0];
     const paper = sum.map((v) => Math.round(v / n));
-    const lum = (rgb: number[]) => { const [r, gg, b] = rgb.map((v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * gg + 0.0722 * b; };
-    const contrast = (a: number[], b: number[]) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
     // (Most rows' words: the one in front may have colours of its own.)
     const words = [...document.querySelectorAll('.tab .title')].map((e) => getComputedStyle(e).color);
     const word = words.sort((a, b) => words.filter((w) => w === b).length - words.filter((w) => w === a).length)[0] ?? 'rgb(0,0,0)';
     g.clearRect(0, 0, 1, 1); g.fillStyle = word; g.fillRect(0, 0, 1, 1);
     const own = [...g.getImageData(0, 0, 1, 1).data].slice(0, 3);
-    const ink = [own, [0, 0, 0], [255, 255, 255]].find((i, at) => contrast(i, paper) >= 7 || (at === 2)) ?? own;
     const hex = (rgb: number[]) => `#${rgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-    return { paper: hex(paper), ink: hex(contrast(ink, paper) >= 4.5 ? ink : [0, 0, 0]) };
+    return { paper: hex(paper), ink: hex(own) };
   }, `data:image/png;base64,${png.toString('base64')}`);
+  return cardColors(pair.paper, pair.ink);
 }
 
 /** The day the pictures are drawn on: a theme's clock, the same at every drawing. */
