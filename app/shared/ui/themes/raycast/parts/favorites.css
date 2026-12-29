@@ -47,7 +47,6 @@
 /* None yet: while a tab is dragged, a place to drop it, over the list's top. */
 .raycast .favorites-drop { display: none; }
 .arcadia.raycast:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
-.raycast .favorites-drop-zone { position: absolute; left: 0; right: 0; top: 0; display: grid; place-items: center; height: 44px; border-radius: 10px; background: var(--rc-sheet); box-shadow: inset 0 0 0 1px var(--k-line), var(--rc-lift); }
-.raycast .favorites-drop-zone::before { content: "Add to Favorites"; color: var(--k-surface-muted); font: 500 12.500px/16px var(--k-font); }
+.raycast .favorites-drop-zone { position: absolute; left: 0; right: 0; top: 0; display: grid; place-items: center; height: 44px; border-radius: 10px; background: var(--rc-sheet); color: var(--k-surface-muted); font: 500 12.500px/16px var(--k-font); box-shadow: inset 0 0 0 1px var(--k-line), var(--rc-lift); }
 .raycast .favorites-drop.m-drop-into .favorites-drop-zone { box-shadow: inset 0 0 0 2px var(--accent), var(--rc-lift); }
 .arcadia.raycast.creating .margin-sidebar .favorites { display: none; }
