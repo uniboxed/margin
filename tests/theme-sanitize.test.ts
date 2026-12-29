@@ -447,7 +447,7 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   const step3 = ['notice.run', 'notice.close', 'prompt.run', 'prompt.close', 'launcher.more'];
   const step4 = ['settings.run'];
   // Margin.app's Settings tab (2026-11-20): its categories' sidebar.
-  const settingsTab = ['settings.category'];
+  const settingsTab = ['settings.category', 'settings.show'];
   // A theme per space (2026-11-20): the editor's theme, a space's menu's and Settings' Theme.
   const spaceThemes = ['editor.theme', 'space.setTheme'];
   // The first start, and bringing things from another browser (2026-12-29).
@@ -474,7 +474,7 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   // a theme's own picker's items.
   const arcM29 = ['space.editBackground', 'space.setBackground', 'picker.run'];
   // Track 2 M2.10 (Arc's sidebar, docs/ARC-SIDEBAR.md): Arc's "+" New Split, as Margin.app's ⌃⇧= makes one.
-  const arcM210 = ['activity.media', 'activity.downloads', 'boost.gallery', 'tab.markdown', 'tab.preview', 'tab.easel', 'library.filter', 'quickTab.pick', 'boost.open', 'preview.split', 'preview.reload', 'folder.copyLinks', 'folder.easel', 'pins.toggle', 'split.new', 'folder.icon', 'folder.setIcon', 'preview.openIn', 'easel.new', 'easel.open', 'pin.separate', 'split.separate'];
+  const arcM210 = ['activity.media', 'activity.downloads', 'boost.gallery', 'tab.keepOpen', 'tab.markdown', 'tab.preview', 'tab.easel', 'library.filter', 'quickTab.pick', 'boost.open', 'preview.split', 'preview.reload', 'folder.copyLinks', 'folder.easel', 'pins.toggle', 'split.new', 'folder.icon', 'folder.setIcon', 'preview.openIn', 'easel.new', 'easel.open', 'pin.separate', 'split.separate'];
   // The flexible split view (docs/FLEX-SPLIT.md step 2): a sidebar row dropped on the page.
   const flexSplit = ['split.drop', 'split.swapPanes', 'split.arrange'];
   // M2.10, the ends of the spaces (docs/ARC-SIDEBAR.md): Arc's Library and its Create a Space.
