@@ -42,7 +42,7 @@ const APPS = [
 ];
 const ART = `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2b2350"/><circle cx="42" cy="22" r="11" fill="#f2b36b"/><path d="M0 46q16-12 32 0t32 0v18H0z" fill="#7d5bd0"/><path d="M0 54q16-10 32 0t32 0v10H0z" fill="#4a3796"/></svg>')}`;
 
-type Library = { full?: boolean, spaces?: number, empty?: boolean, page?: string, split?: number, axis?: 'horizontal' | 'vertical', tree?: unknown, appInFront?: boolean, archive?: boolean | number, background?: unknown, sound?: boolean };
+type Library = { full?: boolean, spaces?: number, empty?: boolean, page?: string, split?: number, axis?: 'horizontal' | 'vertical', tree?: unknown, appInFront?: boolean, archive?: boolean | number, background?: unknown, sound?: boolean, plain?: boolean };
 
 const NAMES = ['Home', 'Studio', 'Lisbon', 'Reading', 'Kitchen', 'Garden', 'Taxes', 'Band', 'Thesis', 'Moving house', 'Films', 'Running', 'Family', 'Side project', 'Wishlist'];
 const EMOJI = ['◆', '●', '▲', '📚', '🍋', '🌿', '🧾', '🎸', '🎓', '📦', '🎬', '', '🏡', '🛠️', '✨'];
@@ -54,6 +54,12 @@ export function library(theme: string, settings: Record<string, unknown>, o: Lib
   s.apps = APPS;
   if (o.spaces) {
     s.spaces = Array.from({ length: o.spaces }, (_, i) => s.spaces[i] ?? { id: `s${i}`, name: NAMES[i], emoji: EMOJI[i], color: COLORS[i], theme });
+  }
+  // (As a person has them who never picked an icon: the first space with none, the others with the default one, a pale
+  // gradient behind them, three favorites.)
+  if (o.plain) {
+    s.spaces = ['Personal', 'hello', 'Work', 'Trip', 'New space'].map((name, i) => ({ id: s.spaces[i]?.id ?? `s${i}`, name, emoji: i ? '✨' : '', color: ['#a9d8bf', '#2f7de1', '#f2c063', '#cf3f3a', '#6b57d6'][i], theme }));
+    s.favorites = s.favorites.slice(0, 3);
   }
   if (o.background) s.spaces[0].background = backgroundOf(o.background);
   if (o.empty) {
@@ -385,6 +391,10 @@ on('window', 'window-hidden', 'The sidebar hidden', { library: full, settings: {
 on('window', 'window-over', 'The sidebar out over the page', { library: full, settings: { sidebarPinnedOpen: false } }, 'window', async (s) => { await s.host({ sidebarDocked: false }); await s.ui({ sidebar: 'peek' }); await s.dress(); });
 on('window', 'window-small', 'A small window', { library: full, size: [760, 520] }, 'window');
 on('window', 'window-empty', 'An empty space', { library: { empty: true }, over: 'own' }, 'window');
+// (The library of someone who never picked an icon, a pale gradient behind it, at a MacBook's size: docked, and out over the page.)
+const PLAIN: Library = { full: true, plain: true, background: { colors: ['#a9d8bf', '#f0d5c4'], appearance: 'light', texture: 'grain', amount: 0.3, intensity: 0.5 } };
+on('window', 'window-plain', 'Icons left as they come, on a pale gradient', { library: PLAIN, size: [1710, 1073] }, 'window');
+on('window', 'window-plain-over', 'The same, the sidebar out over the page', { library: PLAIN, size: [1710, 1073], settings: { sidebarPinnedOpen: false, frameWhenHidden: true } }, 'window', async (s) => { await s.host({ sidebarDocked: false }); await s.ui({ sidebar: 'peek' }); await s.dress(); });
 
 on('sidebar', 'sidebar', 'The sidebar', { library: full, ui: { media: MEDIA } }, SIDE);
 on('sidebar', 'sidebar-narrow', 'At its narrowest', { library: full, settings: { sidebarWidth: 160 }, ui: { media: MEDIA } }, SIDE);
