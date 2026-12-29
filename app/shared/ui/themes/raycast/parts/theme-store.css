@@ -1,0 +1,78 @@
+/* The theme store, as Raycast's: one window with the search on top, the space it's for in the list's corner, its kinds as a
+   row of words, the themes as its grid (a tile, its name, a gray line), and the action bar at the foot. */
+@layer margin-theme-store {
+  :host { background: var(--rc-sheen), var(--k-page); box-shadow: none; color: var(--k-surface-fg); font: 400 13px/18px var(--k-font); --m-rb: 8px; }
+  .rc-head { flex: none; display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 62px; padding: 0 20px; background: linear-gradient(90deg, transparent, var(--k-surface-line) 8% 92%, transparent) bottom / 100% 1px no-repeat; }
+  .find { order: 0; flex: 1 1 auto; min-width: 0; }
+  .find > svg { left: 4px; width: 19px; height: 19px; stroke-width: 1.100; opacity: 1; color: var(--k-surface-muted); }
+  .find input, .find input:focus { width: 100%; height: 44px; min-height: 44px; padding: 0 8px 0 37px; border-radius: 0; background: none; box-shadow: none; outline: 0; caret-color: var(--accent); font: 400 18px/24px var(--k-font); }
+  .pick, .pick:hover { height: 30px; border-radius: 9px; background: none; }
+  .pick > svg { display: none; }
+  .pick i { margin-right: 8px; padding: 0; color: var(--k-surface-muted); }
+  .pick select { height: 30px; padding: 0 30px 0 11px; border-radius: 9px; background: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxNiAxNicgZmlsbD0nbm9uZScgc3Ryb2tlPScjOGU4ZTk2JyBzdHJva2Utd2lkdGg9JzEuNScgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJyBzdHJva2UtbGluZWpvaW49J3JvdW5kJz48cGF0aCBkPSdtNC41IDYuNSAzLjUgMy41IDMuNS0zLjUnLz48L3N2Zz4=) right 8px center / 16px 16px no-repeat; box-shadow: inset 0 0 0 1px var(--rc-cap-line); font: 500 12.500px/18px var(--k-font); }
+  .pick select:hover { background-color: var(--k-field); }
+  .pick select:focus-visible { outline: 0; box-shadow: inset 0 0 0 1.500px var(--k-surface-fg); }
+  .groups { flex: none; gap: 2px; margin: 0; padding: 12px 15px 2px; }
+  .groups button { height: 28px; min-height: 28px; padding: 0 9px; border-radius: 8px; color: var(--k-surface-muted); font: 500 12.500px/18px var(--k-font); }
+  .groups button:hover { background: var(--k-field); color: var(--k-surface-fg); }
+  .groups button[aria-pressed="true"] { background: var(--k-select); color: var(--k-surface-fg); font-weight: 500; }
+  .crumb { height: 32px; min-height: 32px; margin: 0; padding: 0 13px 0 8px; border-radius: 16px; background: var(--k-select); color: var(--k-surface-fg); font: 500 12.500px/18px var(--k-font); }
+  .crumb:hover { background: var(--k-press); }
+  .body { padding: 12px 24px 78px; }
+  .grid { gap: 22px 16px; }
+  .pic, .face, .big { border-radius: 13px; }
+  .face { box-shadow: 0 0 0 1px var(--k-surface-line); }
+  .card:hover .face, .card:focus-within .face { box-shadow: 0 0 0 2px light-dark(#4c4c4e, #d7d7d9); }
+  .big { box-shadow: 0 0 0 1px var(--k-surface-line), 0 14px 40px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 44%)); }
+  .cap { padding: 9px 3px 0; }
+  .cap b { font: 500 13.500px/19px var(--k-font); }
+  .cap .line { color: var(--k-surface-muted); font: 400 12px/17px var(--k-font); }
+  .used { font: 400 12px/17px var(--k-font); }
+  .used.now { font-weight: 500; }
+  .back .b { height: 28px; border-radius: 8px; font: 500 12.500px/18px var(--k-font); }
+  /* The action bar, over the end of the page: the command's icon and name, then its choices in pills. */
+  .rc-foot { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 66px; margin-top: -66px; padding: 14px 16px 0 20px; background: linear-gradient(transparent, var(--k-page) 58%); pointer-events: none; }
+  .rc-foot > * { pointer-events: auto; }
+  .rc-gap { flex: 1; }
+  .rc-foot h1 { display: flex; align-items: center; gap: 9px; outline: 0; font: 500 13px/20px var(--k-font); letter-spacing: 0; }
+  .rc-foot h1::before { content: ""; width: 20px; height: 20px; border-radius: 5.500px; background: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxNiAxNicgZmlsbD0nbm9uZScgc3Ryb2tlPScjZmZmJyBzdHJva2Utd2lkdGg9JzEuNScgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJyBzdHJva2UtbGluZWpvaW49J3JvdW5kJz48cmVjdCB4PScyLjI1JyB5PScyLjI1JyB3aWR0aD0nNC43NScgaGVpZ2h0PSc0Ljc1JyByeD0nMS4yNScvPjxyZWN0IHg9JzknIHk9JzIuMjUnIHdpZHRoPSc0Ljc1JyBoZWlnaHQ9JzQuNzUnIHJ4PScxLjI1Jy8+PHJlY3QgeD0nMi4yNScgeT0nOScgd2lkdGg9JzQuNzUnIGhlaWdodD0nNC43NScgcng9JzEuMjUnLz48Y2lyY2xlIGN4PScxMS4zNzUnIGN5PScxMS4zNzUnIHI9JzIuMzc1Jy8+PC9zdmc+) center / 14px 14px no-repeat, linear-gradient(rgb(255 255 255 / 24%), rgb(255 255 255 / 0%) 55%, rgb(0 0 0 / 16%)), #cf3539; box-shadow: inset 0 0 0 .5px rgb(255 255 255 / 20%), 0 0 0 .5px rgb(0 0 0 / 22%); }
+  .rc-foot .seg, .rc-foot .pick select, .rc-foot .b { box-sizing: border-box; height: 34px; min-height: 34px; border-radius: 17px; background-color: light-dark(#ffffff, #29292d); box-shadow: var(--rc-pill-edge); }
+  .rc-foot .pick { height: 34px; }
+  .rc-foot .pick select { padding-left: 14px; }
+  .rc-foot .b { width: auto; padding: 0 16px; color: var(--k-surface-fg); font: 500 12.500px/18px var(--k-font); }
+  .rc-foot :is(.pick select, .b):hover { background-color: light-dark(#f0f0f2, #333338); }
+  .rc-foot .b:focus-visible, .rc-foot .pick select:focus-visible { outline: 0; box-shadow: var(--focus); }
+  .seg { gap: 2px; padding: 3px; border-radius: 10px; background: var(--k-field); }
+  .seg button { height: 28px; padding: 0 11px; border-radius: 8px; color: var(--k-surface-muted); font: 500 12.500px/18px var(--k-font); }
+  .seg button[aria-pressed="true"], .seg button[aria-checked="true"] { background: var(--k-select); color: var(--k-surface-fg); box-shadow: none; font-weight: 500; }
+  .rc-foot .seg button { border-radius: 14px; }
+  /* One theme's page, as an extension's in Raycast's Store: its name large, its pictures, its options as a form's rows. */
+  .head { margin-top: 10px; }
+  .head h1 { font: 600 24px/30px var(--k-font); letter-spacing: -.3px; }
+  .head p { color: var(--k-surface-muted); font: 400 13.500px/20px var(--k-font); }
+  .lead { font: 400 14px/22px var(--k-font); }
+  .one h2, .foot h2 { color: var(--k-surface-fg); font: 600 14px/20px var(--k-font); }
+  .th { color: var(--k-surface-muted); font: 500 11.500px/16px var(--k-font); }
+  .th[aria-pressed="true"] { color: var(--k-surface-fg); font-weight: 500; }
+  .th span { border-radius: 9px; box-shadow: 0 0 0 1px var(--k-surface-line); }
+  .th[aria-pressed="true"] span { box-shadow: 0 0 0 2px light-dark(#4c4c4e, #d7d7d9); }
+  .opts { margin-top: 10px; padding: 0 14px; border-radius: 13px; background: var(--k-field); }
+  .opt, .spaces li { border-radius: 0; }
+  .opt { min-height: 48px; border-color: var(--k-surface-line); font-weight: 500; }
+  .opt:first-child { border-top: 0; }
+  .opt :is(small, .how) { font-weight: 400; }
+  .opt small, .soft, .facts dt { color: var(--k-surface-muted); }
+  .facts dt { font: 500 11.500px/16px var(--k-font); }
+  .foot { border-color: var(--k-surface-line); }
+  .spaces li { border-color: var(--k-surface-line); }
+  .spaces b { font-weight: 500; }
+  @container store (max-width: 700px) {
+    .rc-head { padding: 0 14px; }
+    .groups { flex-wrap: nowrap; padding: 10px 10px 0; overflow: auto hidden; scrollbar-width: none; }
+    .groups button { flex: none; }
+    .body { padding: 12px 16px 78px; }
+    .rc-foot { padding: 14px 12px 0 14px; }
+    .opt { padding: 9px 0; }
+  }
+  @container store (max-width: 520px) { .pick i, .rc-foot h1 { display: none; } .find input, .find input:focus { font-size: 16px; } }
+}

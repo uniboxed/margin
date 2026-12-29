@@ -1,0 +1,45 @@
+/* A quick window's own bar: Raycast's search row, the pill of the action bar at its end; its menu the action panel. The menu's
+   sizes are read by Margin, which makes room for it. */
+.arcadia.quick-bar-root.raycast { --quick-row: 34; --quick-rows: 9; --quick-menu: 66; position: relative; color: var(--k-fg); font: 500 13px/18px var(--k-font); }
+.raycast.quick-bar-root .quick-bar { position: relative; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 14px; background: var(--rc-glass), var(--ground); box-shadow: inset 0 -1px 0 var(--k-line); }
+.raycast.quick-bar-root .quick-lights { flex: none; display: flex; gap: 0; margin: 0; }
+.arcadia.raycast.quick-bar-root .quick-lights button.lamp { flex: none; display: grid; width: 20px; height: 24px; margin: 0; border: 0; background: none; border-radius: 0; box-shadow: none; }
+.raycast.quick-bar-root:not(.blurred) .lamp-close, .raycast.quick-bar-root .quick-lights:has([m-hover]) .lamp-close { --lamp: #ff5f57; }
+.raycast.quick-bar-root:not(.blurred) .lamp-small, .raycast.quick-bar-root .quick-lights:has([m-hover]) .lamp-small { --lamp: #febc2e; }
+.raycast.quick-bar-root:not(.blurred) .lamp-full, .raycast.quick-bar-root .quick-lights:has([m-hover]) .lamp-full { --lamp: #2ac840; }
+.raycast.quick-bar-root .quick-lights:has([m-hover]) .lamp path { opacity: 1; }
+.raycast.quick-bar-root .quick-field { position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 9px; height: min(32px, 100% - 8px); padding: 0 34px 0 10px; border-radius: 9px; background: none; color: var(--k-fg); font: 400 15px/20px var(--k-font); text-align: left; }
+.raycast.quick-bar-root .quick-field[m-hover] { background: var(--k-hover); }
+.raycast .quick-profile { flex: none; display: flex; align-items: center; gap: 4px; max-width: 34%; height: 20px; padding: 0 8px 0 6px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--rc-cap-line); color: var(--k-muted); font: 500 12px/16px var(--k-font); }
+.arcadia.raycast .quick-profile svg.k-i { flex: none; width: 13px; height: 13px; }
+.raycast :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.raycast .quick-copy { position: absolute; right: 9px; top: 50%; width: 16px; height: 16px; margin-top: -8px; color: var(--k-muted); }
+.arcadia.raycast .quick-copy svg.k-i { position: absolute; inset: 0; width: 16px; height: 16px; }
+.raycast .quick-field[m-hover] .quick-copy { color: var(--k-fg); }
+.raycast .quick-field:not(.copied) .k-copied, .raycast .quick-field.copied .quick-copy .k-i:not(.k-copied) { display: none; }
+.raycast .quick-go { flex: none; display: flex; max-width: 50%; height: min(32px, 100% - 8px); overflow: hidden; border-radius: 16px; background: var(--rc-pill); box-shadow: var(--rc-pill-edge); color: var(--k-fg); }
+.raycast .quick-go button { height: 100%; padding: 0; background: none; color: inherit; }
+.raycast.quick-bar-root .quick-open { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 14px; border-radius: 16px 0 0 16px; font: 500 12px/16px var(--k-font); }
+.raycast .quick-open b { font-weight: 600; }
+.raycast.quick-bar-root .quick-open kbd { flex: none; margin: 0; opacity: 1; }
+.raycast.quick-bar-root .quick-go .quick-more { flex: none; display: grid; place-items: center; width: 32px; border-radius: 0 16px 16px 0; box-shadow: inset 1px 0 var(--k-line); color: var(--k-muted); }
+.arcadia.raycast .quick-more svg.k-i { width: 13px; height: 13px; }
+.raycast .quick-go button[m-hover] { background: var(--k-hover); }
+.raycast.quick-bar-root button:active { opacity: .76; }
+.raycast.quick-bar-root button:focus-visible { outline: 0; box-shadow: inset var(--focus); }
+.arcadia.raycast .quick-bar-menu { position: absolute; top: calc(var(--qb-height, 47px) - 6px); right: 8px; display: flex; flex-direction: column; width: 256px; max-height: calc(100% - var(--qb-height, 47px)); margin: 0; padding: 0; overflow: hidden; border-radius: 16px; background: var(--rc-sheet); color: var(--k-surface-fg); box-shadow: var(--rc-rim), var(--k-shadow); }
+.raycast .quick-find { position: relative; flex: none; display: flex; align-items: center; height: 40px; }
+.raycast .quick-find::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--k-surface-line) 12% 88%, transparent); }
+.arcadia.raycast .quick-find > svg.k-i { position: absolute; left: 15px; width: 16px; height: 16px; color: var(--k-surface-muted); pointer-events: none; }
+.raycast .quick-find input { box-sizing: border-box; flex: 1; min-width: 0; height: 40px; padding: 0 34px 0 41px; border: 0; outline: 0; background: none; color: inherit; caret-color: var(--accent); font: 400 14px/20px var(--k-font); }
+.raycast .quick-find input::placeholder { color: var(--k-surface-muted); }
+.raycast.quick-bar-root .quick-find .quick-more { position: absolute; right: 8px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 7px; background: none; color: var(--k-surface-muted); transform: rotate(180deg); }
+.raycast .quick-list { min-height: 0; padding: 7px; overflow: hidden auto; scrollbar-width: none; }
+.raycast .quick-list .quick-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 9px; border-radius: 9px; background: none; color: inherit; text-align: left; }
+.raycast .quick-list .quick-menu-item[m-hover] { background: color-mix(in srgb, var(--k-select) 50%, transparent); }
+.raycast .quick-list .quick-menu-item.chosen { background: var(--k-select); }
+.raycast .quick-tile { width: 20px; height: 20px; border-radius: 5.500px; font-size: 12px; line-height: 1; }
+.raycast .quick-menu-item.iconless .quick-tile { font-size: 0; }
+.raycast .quick-menu-item.iconless .quick-tile::before { content: ""; width: 8px; height: 8px; border-radius: 4px; background: #ffffff; }
+.raycast .quick-none { margin: 0; padding: 14px 12px 16px; color: var(--k-surface-muted); text-align: center; }
+@media (max-width: 530px) { .raycast.quick-bar-root :is(.quick-open kbd, .quick-profile) { display: none; } }

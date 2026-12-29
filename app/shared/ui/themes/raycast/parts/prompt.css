@@ -1,0 +1,20 @@
+/* A question: Raycast's alert. An extension's icon, what's asked and its line in the middle, two wide buttons; what deletes in
+   red on a breath of it. */
+.raycast .prompt-layer { position: absolute; inset: 0; z-index: 2147483631; display: grid; place-items: center; padding: 16px; background: light-dark(rgb(20 20 24 / 22%), rgb(0 0 0 / 46%)); }
+.raycast .prompt { box-sizing: border-box; display: grid; justify-items: center; width: min(344px, 100%); max-height: 100%; padding: 26px 16px 16px; overflow: hidden auto; overscroll-behavior: none; border-radius: 24px; outline: none; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); color: var(--k-surface-fg); font: 400 13px/19px var(--k-font); text-align: center; overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+.raycast .prompt-mark { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 14px; border-radius: 12px; background: linear-gradient(rgb(255 255 255 / 22%), rgb(255 255 255 / 0%) 55%, rgb(0 0 0 / 18%)), #63636c; box-shadow: inset 0 0 0 .5px rgb(255 255 255 / 24%), 0 0 0 .5px rgb(0 0 0 / 24%); color: #ffffff; }
+.raycast .prompt:has(button.danger) .prompt-mark { background: linear-gradient(rgb(255 255 255 / 22%), rgb(255 255 255 / 0%) 55%, rgb(0 0 0 / 18%)), #cf3539; }
+.arcadia.raycast .prompt-mark svg.k-i { width: 24px; height: 24px; }
+.raycast .prompt-title { padding: 0 10px; font: 600 15px/21px var(--k-font); text-wrap: balance; }
+.raycast .prompt-text { margin-top: 5px; padding: 0 10px; color: var(--k-surface-muted); text-wrap: pretty; }
+.raycast .prompt-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; width: 100%; margin-top: 22px; }
+.raycast .prompt-actions:has(button:nth-child(3)) { grid-auto-flow: row; }
+.raycast .prompt button { height: 36px; padding: 0 12px; overflow: hidden; border-radius: 10px; background: var(--k-select); color: var(--k-surface-fg); font: 500 13px/18px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+.raycast .prompt button:hover { background: var(--k-press); }
+.raycast .prompt button.primary { background: var(--k-surface-fg); color: light-dark(#ffffff, #19191b); }
+.raycast .prompt button.primary:hover { background: color-mix(in srgb, var(--k-surface-fg) 86%, var(--k-surface)); }
+.raycast .prompt button.danger { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+.raycast .prompt button.danger:hover { background: color-mix(in srgb, var(--danger) 25%, transparent); }
+.raycast .prompt button:active { opacity: .76; }
+.raycast .prompt button:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--k-surface), 0 0 0 4px var(--k-surface-fg); }
+@media (prefers-reduced-motion: no-preference) { .raycast .prompt-layer { animation: raycast-fade 110ms ease-out; } .raycast .prompt { animation: raycast-pop 140ms cubic-bezier(.2, .8, .3, 1); } }

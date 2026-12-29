@@ -430,6 +430,7 @@ for (const [engineName, engine] of ENGINES) {
         macintosh: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         metro: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         pixel: { variant: 'cells', sliders: [] },
+        raycast: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         shadcn: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         aero: { variant: 'wheel', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
       };

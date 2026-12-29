@@ -1,0 +1,139 @@
+/* The list: one row like the next, right under each other, the slab of the one in front soft and gray. It fades as it goes out
+   under the action bar, and what's scrolled to stops clear of that (a mask on the list's own box, never on the window). */
+.raycast .tab-viewport { container-type: inline-size; position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.raycast .tabs-section { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 -8px; padding: 0 8px calc(var(--under) + 12px); scroll-padding: 4px 0 calc(var(--under) + 12px); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - var(--under) - 8px), transparent calc(100% - var(--under) + 24px)); mask-image: linear-gradient(#000 calc(100% - var(--under) - 8px), transparent calc(100% - var(--under) + 24px)); }
+.raycast .tabs-section::-webkit-scrollbar { display: none; }
+.raycast .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: var(--under); right: -7px; width: 4px; pointer-events: none; }
+.raycast .tab-scroller::before { content: ""; position: absolute; left: 0; right: 0; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px); border-radius: 2px; background: var(--k-fg); opacity: 0; }
+.raycast .tab-scroller[m-scrolling]::before { opacity: .3; }
+.raycast .margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller::before, .raycast .m-swipe-ghost .tab-scroller { opacity: 0; }
+.raycast .pins-section { flex: none; }
+.raycast :is(.pins, .tabs) { position: relative; display: flex; flex-direction: column; gap: var(--k-gap); color: var(--k-fg); }
+.raycast .tabs { flex: 1 0 auto; }
+.raycast .pins:is(:not(.has), :not(.expanded)) { display: none; }
+.raycast .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .split-row) { position: relative; flex: none; display: flex; align-items: center; gap: var(--k-icon-gap); height: var(--k-row); padding: 0 var(--k-row-pad); border-radius: var(--k-r); outline: 0; background: none; color: inherit; font: var(--k-weight) var(--k-size)/18px var(--k-font); }
+.raycast .margin-sidebar .pins :is(.pin.nested, .folder) { padding-left: calc(var(--k-row-pad) + min(var(--depth, 0) * 20px, 40%)); }
+.raycast .margin-sidebar .tab.child-tab { padding-left: calc(var(--k-row-pad) + min(var(--tab-depth, 1) * 20px, 40%)); }
+.raycast .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar { flex: none; width: var(--k-icon); height: var(--k-icon); border-radius: 5px; object-fit: contain; }
+.raycast .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar.app { width: calc(var(--k-icon) * 1.200); height: calc(var(--k-icon) * 1.200); margin: calc(var(--k-icon) * -.1); border-radius: 0; }
+.raycast .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar.letter { display: grid; place-items: center; background: linear-gradient(rgb(255 255 255 / 20%), transparent), var(--letter-ground); color: #ffffff; font: 600 11px/1 var(--k-font); }
+.raycast .margin-sidebar :is(.folder, .new-tab-row, .split-row) .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; unicode-bidi: plaintext; text-align: left; }
+.raycast .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover { background: var(--k-hover); }
+.raycast .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):is(:active, .m-pressed) { background: var(--k-press); }
+.raycast .margin-sidebar :is(.tab, .pin, .new-tab-row).behind { background: var(--k-behind); }
+/* In front: the slab. Chosen with others: a line round it too. */
+.raycast .margin-sidebar :is(.tab, .pin, .new-tab-row).active { --k-muted: var(--k-active-muted); background: var(--k-active); }
+.raycast .margin-sidebar :is(.tab, .pin)[m-selected] { background: var(--k-active); box-shadow: inset 0 0 0 1.500px color-mix(in srgb, var(--k-fg) 46%, transparent); }
+.raycast .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):focus-visible { box-shadow: inset var(--focus); }
+.raycast .margin-sidebar :is(.tab, .pin).away { opacity: .6; }
+.raycast .margin-sidebar :is(.tab, .pin, .split-pane-btn).asleep > .avatar { opacity: .5; }
+.raycast .margin-sidebar :is(.tab, .pin, .split-pane-btn).muted > .avatar { opacity: .6; }
+.raycast .margin-sidebar :is(.tab, .pin).busy > .avatar.letter { background: var(--k-press); color: transparent; }
+/* A folder: its own icon, how many are in it, and an arrow at the end that turns. */
+.raycast .folder-toggle { flex: 1; display: flex; align-items: center; gap: var(--k-icon-gap); min-width: 0; height: 100%; }
+.raycast .margin-sidebar .folder .title { flex: 0 1 auto; }
+.raycast .margin-sidebar .folder .rc-count { margin-left: -2px; }
+.arcadia.raycast .margin-sidebar .folder { --k-folder: color-mix(in srgb, var(--space-shown) 62%, var(--k-fg)); }
+.arcadia.raycast .margin-sidebar .rc-fold.k-i { flex: none; width: 13px; height: 13px; margin-right: 2px; color: var(--k-muted); }
+.raycast .folder.open > .rc-fold { transform: rotate(90deg); }
+/* New Tab: the plus on a tile, as an extension's own command. */
+.raycast .tabs .new-tab-row .plus { flex: none; display: grid; place-items: center; width: var(--k-icon); height: var(--k-icon); border-radius: 5px; background: var(--k-active); color: var(--k-fg); }
+.arcadia.raycast .margin-sidebar .new-tab-row .plus svg.k-i { width: 14px; height: 14px; }
+@container (max-width: 190px) { .raycast .new-tab-row .rc-key { display: none; } }
+/* Close, on the row under the pointer. */
+.raycast .margin-sidebar .icon { position: absolute; top: calc((var(--k-row) - 24px) / 2); right: 6px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 7px; background: none; color: var(--k-muted); visibility: hidden; outline: 0; }
+.raycast .margin-sidebar .icon:hover { background: var(--k-active); color: var(--k-fg); }
+.raycast .margin-sidebar .icon:active { background: var(--k-press); }
+.raycast .margin-sidebar .icon:focus-visible { box-shadow: inset var(--focus); }
+.arcadia.raycast .margin-sidebar .icon svg.k-i { width: 14px; height: 14px; pointer-events: none; }
+.raycast .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.raycast .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 36px; }
+/* Playing: its speaker at the row's end, before the close. */
+.raycast .margin-sidebar .row-sound { order: 1; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0 -2px 0 auto; padding: 0; border-radius: 7px; background: none; color: var(--k-muted); outline: 0; }
+.raycast .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .row-sound { margin-right: -4px; }
+.raycast .row-sound:not(.muted) .k-off, .raycast .row-sound.muted .k-i:not(.k-off) { display: none; }
+.raycast .margin-sidebar .row-sound:hover { background: var(--k-active); color: var(--k-fg); }
+.raycast .margin-sidebar .row-sound:active { background: var(--k-press); }
+.raycast .margin-sidebar .row-sound:focus-visible { box-shadow: inset var(--focus); }
+.arcadia.raycast .margin-sidebar .row-sound svg.k-i { width: 16px; height: 16px; pointer-events: none; }
+/* A name typed where it stands. */
+.raycast .margin-sidebar .m-renaming[contenteditable] ~ :is(.icon, .rc-sub) { visibility: hidden; }
+.raycast .margin-sidebar .rc-words > .m-renaming[contenteditable] { flex: 1 1 100%; }
+/* Today, the next section; Clear at its end with the pointer in the sidebar. */
+.raycast .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; gap: 8px; height: 26px; margin: 3px 0 0; padding: 0 2px 0 8px; }
+.raycast .today-split > .rule { flex: 1; height: 1px; }
+.raycast .margin-sidebar .clear { flex: none; display: none; align-items: center; gap: 4px; height: 24px; padding: 0 7px; border-radius: 7px; background: none; color: var(--k-muted); font: 500 11.500px/16px var(--k-font); outline: 0; }
+.raycast .margin-sidebar:hover .clear, .raycast .margin-sidebar .clear:focus-visible, .raycast.m-dragging .margin-sidebar .clear { display: flex; }
+.raycast .margin-sidebar .clear:hover { background: var(--k-active); color: var(--k-fg); }
+.raycast .margin-sidebar .clear:active { background: var(--k-press); }
+.raycast .margin-sidebar .clear:focus-visible { box-shadow: inset var(--focus); }
+.raycast.m-dragging .margin-sidebar .clear { pointer-events: none; }
+.arcadia.raycast .margin-sidebar .clear svg.k-i { width: 12px; height: 12px; }
+/* A split: its panes side by side in one outlined row, the one in front on the slab. */
+.raycast .margin-sidebar .split-row { gap: 2px; padding: 3px; box-shadow: inset 0 0 0 1px var(--k-line); }
+.raycast .margin-sidebar .split-pane-btn { position: relative; flex: 1 1 0; display: flex; align-items: center; gap: 7px; min-width: 0; height: calc(var(--k-row) - 6px); padding: 0 6px; border-radius: max(0px, var(--k-r) - 3px); outline: 0; background: none; color: inherit; font-size: 12px; container-type: inline-size; }
+.raycast .margin-sidebar .split-pane-btn:hover { background: var(--k-hover); }
+.raycast .margin-sidebar .split-pane-btn:active { background: var(--k-press); }
+.raycast .margin-sidebar .split-row.active .split-pane-btn.active { background: var(--k-active); }
+.raycast .margin-sidebar .split-pane-btn:focus-visible { box-shadow: inset var(--focus); }
+.raycast .margin-sidebar .split-pane-btn > .avatar:not(.app) { width: 16px; height: 16px; border-radius: 4px; }
+.raycast .margin-sidebar .split-pane-btn > .icon { top: calc((var(--k-row) - 28px) / 2); right: 2px; width: 22px; height: 22px; }
+.raycast .margin-sidebar .split-pane-btn > .row-sound { width: 22px; height: 22px; margin-right: -4px; }
+.raycast .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
+.raycast .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 18px; }
+.raycast .margin-sidebar .split-pane-btn > .apart, .arcadia.raycast[m-option] .margin-sidebar .split-pane-btn > .close { display: none; }
+.arcadia.raycast[m-option] .margin-sidebar .split-pane-btn > .apart { display: grid; }
+@container (max-width: 56px) {
+  .raycast .margin-sidebar .split-pane-btn > .title { display: none; }
+  .raycast .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }
+  .raycast .margin-sidebar .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
+  .raycast .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 11px); }
+}
+/* A pin away from its address: a slash, and its picture is the way back (with ⌘, the page out as a tab). */
+.raycast .margin-sidebar .pin.drifted > .avatar { position: relative; z-index: 1; pointer-events: none; }
+.raycast .margin-sidebar .pin-home { position: absolute; left: calc(var(--k-row-pad) - 4px + min(var(--depth, 0) * 20px, 40%)); top: calc((var(--k-row) - 28px) / 2); width: 28px; height: 28px; padding: 0; border-radius: 8px; background: none; outline: 0; }
+.raycast .margin-sidebar .pin:not(.nested) .pin-home { left: calc(var(--k-row-pad) - 4px); }
+.raycast .margin-sidebar .pin-home:hover { background: var(--k-press); }
+.raycast .margin-sidebar .pin-home:focus-visible { box-shadow: inset var(--focus); }
+.raycast .margin-sidebar .pin-slash { flex: none; width: 1.500px; height: 14px; margin: 0 -2px; border-radius: 1px; background: var(--k-muted); transform: rotate(16deg); }
+.raycast .margin-sidebar .pin-hint { position: absolute; left: calc(var(--k-row-pad) + var(--k-icon) + var(--k-icon-gap) + min(var(--depth, 0) * 20px, 40%)); right: 8px; top: calc(50% - 9px); overflow: hidden; color: var(--k-muted); white-space: nowrap; text-overflow: ellipsis; visibility: hidden; pointer-events: none; }
+.raycast .margin-sidebar .pin:not(.nested) .pin-hint { left: calc(var(--k-row-pad) + var(--k-icon) + var(--k-icon-gap)); }
+.raycast .pin-hint .apart, .arcadia.raycast[m-command] .pin-hint .back { display: none; }
+.arcadia.raycast[m-command] .pin-hint .apart { display: inline; }
+.raycast .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: visible; }
+.raycast .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > :is(.pin-slash, .rc-words, .icon) { visibility: hidden; }
+/* To the tab in front, when the list has left it. */
+.raycast .margin-sidebar .scroll-jump { position: absolute; z-index: 3; left: calc(50% - 15px); display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 15px; background: var(--rc-pill); box-shadow: var(--rc-pill-edge); color: var(--k-fg); outline: 0; }
+.raycast .margin-sidebar .scroll-jump.up { top: 6px; }
+.raycast .margin-sidebar .scroll-jump.down { bottom: calc(var(--under) + 6px); }
+.raycast .margin-sidebar .scroll-jump:hover { background: light-dark(#ebebee, #343438); }
+.raycast .margin-sidebar .scroll-jump:active { background: light-dark(#dcdce0, #434348); }
+.raycast .margin-sidebar .scroll-jump:focus-visible { box-shadow: var(--focus); }
+.raycast .margin-sidebar .scroll-jump[hidden], .raycast.m-dragging .scroll-jump, .raycast .m-swipe-ghost .scroll-jump { display: none; }
+/* Dragged: the row as a small window of its own under the pointer; where it would go, a red line. */
+.raycast .m-drag-ghost:is(.tab, .pin, .folder, .split-row, .favorite-tile), .raycast .margin-sidebar .m-drag-ghost:is(.tab, .pin, .folder, .split-row, .favorite-tile) { background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); opacity: .96; will-change: transform; }
+.raycast .m-drag-ghost .icon, .raycast.m-dragging .margin-sidebar :is(.tab, .pin, .split-pane-btn):hover > .icon { visibility: hidden; }
+.raycast.m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover:not(.active, .m-drag-ghost) { background: none; }
+.arcadia.raycast .margin-sidebar .m-drop-before::before, .arcadia.raycast .margin-sidebar :is(.m-drop-after, .pins.m-drop-end)::after { content: ""; position: absolute; z-index: 1; left: 8px; right: 8px; flex: none; width: auto; height: 2px; margin: 0; border-radius: 1px; background: var(--accent); pointer-events: none; }
+.arcadia.raycast .margin-sidebar .m-drop-before::before { top: -1px; bottom: auto; }
+.arcadia.raycast .margin-sidebar :is(.m-drop-after, .pins.m-drop-end)::after { top: auto; bottom: -1px; }
+/* (Between two pictures side by side the line stands.) */
+.arcadia.raycast .margin-sidebar .m-drop-beside.m-drop-before::before, .arcadia.raycast .margin-sidebar .m-drop-beside.m-drop-after::after { inset: 6px auto 6px -4px; width: 2px; height: auto; }
+.arcadia.raycast .margin-sidebar .m-drop-beside.m-drop-after::after { left: auto; right: -4px; }
+.raycast .margin-sidebar .folder.m-drop-into { background: var(--k-active); box-shadow: inset 0 0 0 2px var(--accent); }
+.raycast .margin-sidebar .drop-hint { display: none; }
+.arcadia.raycast.m-drag-tab .margin-sidebar .pins:not(.has) { display: flex; align-items: center; justify-content: center; height: var(--k-row); border-radius: var(--k-r); background: var(--k-hover); box-shadow: inset 0 0 0 1px var(--k-line); }
+.arcadia.raycast.m-drag-tab .margin-sidebar .pins.m-drop-into:not(.has) { background: var(--k-active); box-shadow: inset 0 0 0 2px var(--accent); }
+.arcadia.raycast.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; color: var(--k-muted); font: 500 12.500px/18px var(--k-font); }
+.arcadia.raycast[m-starting] .tabs::after { content: ""; flex: none; height: 20px; margin: 8px; border-radius: 5px; background: var(--k-hover); box-shadow: 0 32px 0 var(--k-hover), 0 64px 0 var(--k-hover); }
+@media (prefers-contrast: more) {
+  .raycast .margin-sidebar :is(.tab, .pin, .new-tab-row, .favorite-tile).active, .raycast .margin-sidebar .split-row.active .split-pane-btn.active { box-shadow: inset 0 0 0 1.500px var(--k-fg); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .raycast .margin-sidebar .rc-fold { transition: transform 180ms var(--row-press); }
+  .raycast .margin-sidebar .folder[m-changed] .folder-icon svg.k-i { transition: opacity 140ms ease; }
+  .raycast .margin-sidebar .pin[m-changed]:not(.open) { animation: raycast-fade 160ms ease-out; }
+  .raycast .tab-scroller::before { transition: opacity 160ms ease-out; }
+  .arcadia.raycast[m-starting] .tabs::after { animation: arcadia-breathe 1.2s ease-in-out infinite alternate; }
+}

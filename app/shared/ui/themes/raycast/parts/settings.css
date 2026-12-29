@@ -1,0 +1,31 @@
+/* Settings, as Raycast's own window: its pages in a panel set into the window, each with its extension icon, and the one chosen
+   beside it as cards. */
+.raycast .settings-page { height: 100%; display: grid; grid-template-columns: clamp(200px, 28%, 234px) minmax(0, 1fr); background: radial-gradient(90% 60% at 4% 0, light-dark(#ffffff, #1e1e21), transparent), var(--k-page); color: var(--k-surface-fg); font: 500 13px/18px var(--k-font); -webkit-font-smoothing: antialiased; }
+.raycast .settings-nav { min-height: 0; margin: 8px 0 8px 8px; padding: 14px 9px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border-radius: 14px; background: linear-gradient(160deg, light-dark(#ffffff, rgb(255 255 255 / 8%)), light-dark(#f3f3f5, rgb(255 255 255 / 3.5%)) 70%); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 9%), rgb(255 255 255 / 11%)); }
+.raycast .settings-title { margin: 0 9px 10px; font: 600 15px/22px var(--k-font); }
+.raycast .settings-search { display: flex; align-items: center; gap: 8px; height: 32px; margin: 0 0 12px; padding: 0 11px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--rc-cap-line); color: var(--k-surface-muted); }
+.arcadia.raycast .settings-search svg.k-i { flex: none; width: 15px; height: 15px; }
+.raycast .settings-search input { flex: 1; align-self: stretch; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--k-surface-fg); caret-color: var(--accent); font: 400 13px/18px var(--k-font); }
+.raycast .settings-search input::placeholder { color: var(--k-surface-muted); }
+.raycast .settings-search:focus-within { box-shadow: inset 0 0 0 1.500px var(--k-surface-fg); }
+.raycast .settings-categories { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.raycast .settings-category { display: flex; align-items: center; gap: 9px; width: 100%; height: 34px; padding: 0 7px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: default; }
+.raycast .settings-category:hover { background: color-mix(in srgb, var(--k-select) 50%, transparent); }
+.raycast .settings-category:active { background: var(--k-press); }
+.raycast .settings-category.selected { background: var(--k-select); }
+.raycast .settings-category:focus-visible { outline: 0; box-shadow: inset var(--focus); }
+.raycast .category-icon { --tile: #56565e; flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5.500px; background: linear-gradient(rgb(255 255 255 / 24%), rgb(255 255 255 / 0%) 55%, rgb(0 0 0 / 16%)), var(--tile); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / 20%), 0 0 0 .5px rgb(0 0 0 / 22%); color: #ffffff; }
+.arcadia.raycast .category-icon svg.k-i { width: 14px; height: 14px; }
+.raycast .settings-category[data-category="appearance"] .category-icon { --tile: #7a55e0; }
+.raycast .settings-category[data-category="tabs"] .category-icon { --tile: #2f74dd; }
+.raycast .settings-category[data-category="browsing"] .category-icon { --tile: #17826a; }
+.raycast .settings-category[data-category="apps"] .category-icon { --tile: #c9542a; }
+.raycast .settings-category[data-category="browser"] .category-icon { --tile: #1b7f9e; }
+.raycast .settings-category[data-category="brief"] .category-icon { --tile: #cf3539; }
+.raycast .category-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.raycast .settings-pane { min-height: 0; padding: 22px clamp(16px, 5%, 36px) 40px; overflow: hidden auto; overscroll-behavior: none; }
+.raycast .settings-pane > * { max-width: 640px; margin-inline: auto; }
+.raycast .pane-title { margin: 0; padding: 0 12px; font: 600 20px/26px var(--k-font); letter-spacing: -.3px; }
+.raycast .pane-help { margin: 3px 0 18px; padding: 0 12px; color: var(--k-surface-muted); font-weight: 400; text-wrap: pretty; }
+@media (max-width: 560px) { .raycast .settings-page { grid-template-columns: 60px minmax(0, 1fr); } .raycast .settings-nav { padding: 12px 8px; } .raycast :is(.settings-title, .settings-search, .category-label) { display: none; } .raycast .settings-category { justify-content: center; padding: 0; } .raycast .settings-pane { padding-inline: 14px; } }
+@media (prefers-contrast: more) { .raycast .settings-category.selected { box-shadow: inset 0 0 0 1.500px var(--k-surface-fg); } }

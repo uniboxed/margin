@@ -1,0 +1,22 @@
+/* A closed folder pointed at: a small window of its own beside the sidebar, the search on top, its pages under it. */
+.raycast .folder-card { box-sizing: border-box; display: flex; flex-direction: column; width: 288px; max-height: min(430px, 100vh - 16px); overflow: hidden; padding: 0; border-radius: 18px; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); color: var(--k-surface-fg); font: 500 13px/17px var(--k-font); transform-origin: 0 28px; -webkit-font-smoothing: antialiased; }
+.raycast m-folder-card[m-left] .folder-card { transform-origin: 100% 28px; }
+.raycast .folder-find { position: relative; flex: none; display: flex; align-items: center; gap: 11px; height: 44px; margin: 0; padding: 0 16px; }
+.raycast .folder-find::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--k-surface-line) 12% 88%, transparent); }
+.arcadia.raycast .folder-find svg.k-i { flex: none; width: 17px; height: 17px; color: var(--k-surface-muted); }
+.raycast .folder-find input { flex: 1; align-self: stretch; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; caret-color: var(--accent); font: 400 15px/20px var(--k-font); }
+.raycast .folder-find input::placeholder { color: var(--k-surface-muted); }
+.raycast .folder-tabs { min-height: 0; padding: 7px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+.arcadia.raycast .folder-tab { display: flex; align-items: center; gap: 11px; width: 100%; height: 36px; margin: 0; padding: 0 9px; border-radius: 9px; background: none; color: inherit; text-align: left; }
+.raycast .folder-tab > .avatar { flex: none; width: 20px; height: 20px; border-radius: 5px; object-fit: contain; }
+.raycast .folder-tab > .avatar.app { width: 24px; height: 24px; margin: 0 -2px; border-radius: 0; }
+.raycast .folder-tab > .avatar.letter { display: grid; place-items: center; background: linear-gradient(rgb(255 255 255 / 20%), transparent), var(--letter-ground); color: #ffffff; font-size: 11.500px; font-weight: 600; }
+.raycast .folder-words { flex: 1; display: flex; align-items: baseline; gap: 9px; min-width: 0; }
+.raycast .folder-words > * { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.raycast .folder-words > small { flex: 0 100 auto; color: var(--k-surface-muted); font: 400 13px/17px var(--k-font); }
+.raycast .folder-tab:active { background: var(--k-press); }
+.arcadia.raycast .folder-tab[m-chosen] { background: var(--k-select); }
+.raycast .folder-none { margin: 0; padding: 18px 14px; color: var(--k-surface-muted); text-align: center; }
+@media (prefers-contrast: more) { .arcadia.raycast .folder-tab[m-chosen] { box-shadow: inset 0 0 0 1.500px var(--k-surface-fg); } }
+@media (prefers-reduced-motion: no-preference) { .raycast .folder-card { animation: raycast-pop 120ms cubic-bezier(.2, .8, .3, 1); } .raycast m-folder-card[m-closing] .folder-card { animation: raycast-gone 90ms linear both; } }
+@media (prefers-reduced-motion: reduce) { .raycast .folder-card { animation: none; } }

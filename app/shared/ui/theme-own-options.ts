@@ -10,7 +10,8 @@ export type OwnId = 'palette' | 'pattern' | 'dot' | 'front' | 'name' | 'letters'
   | 'workspace' | 'display' // (NeXTSTEP's)
   | 'lines' | 'keys' // (MS-DOS's)
   | 'path' | 'counters' // (Duolingo's)
-  | 'things' | 'hearts'; // (Airbnb's)
+  | 'things' | 'hearts' // (Airbnb's)
+  | 'favorites'; // (Raycast's)
 /** The option ids of single themes, each kept as a word. */
 export type OwnChosen = Partial<Record<OwnId, string>>;
 /** A color (oklch, and as it's written: `#rrggbb`) as this scheme has it; null: as it is. */
@@ -200,6 +201,12 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   ],
   aero: [{ id: 'lights', name: 'Light across the glass', choices: [own(null, 'On'), own('off', 'Off', (css) => decl(css, ['--w-light'], () => 'none'))] }],
   luna: [{ id: 'palette', name: 'Color scheme', sample: ['#0053ee', '#c6d3f7'], choices: [scheme(null, 'Blue'), scheme('olive', 'Olive', blues((l, c) => [l, Math.min(c * 0.62, 0.105), 122])), scheme('silver', 'Silver', blues((l, c) => [l > 0.3 && l < 0.62 ? l + 0.04 : l, Math.min(c * 0.14, 0.018), 285]))] }],
+  raycast: [
+    { id: 'palette', name: 'Glass', sample: ['#dfdfe3', '#606066', '#19191b'], choices: [scheme(null, 'Graphite'), scheme('ember', 'Ember', greys(0.036, 32)), scheme('fern', 'Fern', greys(0.034, 155)), scheme('tide', 'Tide', greys(0.042, 245)), scheme('plum', 'Plum', greys(0.04, 325))] },
+    // (Its sheet has tiles from four favorites on.)
+    { id: 'favorites', name: 'Favorites shown as', choices: [own(null, 'A grid from four on'), own('list', 'Always a list', (css) => css.replace(/nth-last-child\(n ?\+ ?4\)/g, 'nth-last-child(n+99)'))] },
+    { id: 'keys', name: 'Keys in the sidebar', choices: [own(null, 'Shown'), own('off', 'Hidden', (css) => `${css}.arcadia.raycast .margin-sidebar .rc-key{display:none}`)] },
+  ],
   omarchy: [
     { id: 'palette', name: 'Palette when it’s dark', sample: ['#1a1b26', '#7aa2f7', '#f7768e', '#9ece6a', '#e0af68'], choices: [scheme(null, 'Tokyo Night'), ...NIGHTS.map(([value, name, to]) => scheme(value, name, exchange(TOKYO, to)))] },
     { id: 'daylight', name: 'Palette when it’s light', sample: ['#fffcf0', '#205ea6', '#b24339', '#616e2c', '#7f6412'], choices: [scheme(null, 'Flexoki'), ...DAYS.map(([value, name, to]) => scheme(value, name, exchange(FLEXOKI, to)))] },
