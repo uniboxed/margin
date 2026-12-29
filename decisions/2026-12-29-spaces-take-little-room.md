@@ -16,7 +16,7 @@ shelf stood three rows high with a name under every space, MS-DOS and Ubuntu sai
 - **The player is one row: what plays and the key that stops it.** The other keys come in a row over it with the pointer or the keys on it,
   so nothing under the pointer moves and the list doesn't jump. A theme whose row has all its keys already (Windows XP, Windows 95, Mac OS X,
   Macintosh) shows the title that way instead, or keeps both in 56.
-- **NeXT's menu folds to its title out over the page**, as it did in a low window: the list goes from 49% to 78%. New, Find and the rest
+- **NeXT's menu folds to its title out over the page**, as it did in a low window: the list goes from 49% to 76%. New, Find and the rest
   are one move away in it. Ubuntu's dock has 28 px pictures in 44, one of the sizes its own setting offers.
 - Not done: names under the spaces from 300 px on. No theme asked for it, and the tooltip has them.
 - Checked by `tests/theme/spaces-room.test.ts`, in every theme, at 264 and 200 px and out over the page.
