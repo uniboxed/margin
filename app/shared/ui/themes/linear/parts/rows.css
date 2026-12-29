@@ -103,7 +103,7 @@
 .linear .margin-sidebar :is(.tab, .pin.open):is(:hover, :focus-visible, :has(> :focus-visible)) .ln-host { display: none; }
 
 /* Playing: a small button at the row's end; the close button comes beside it. */
-.linear .margin-sidebar .row-sound { position: relative; order: 2; flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: 0 -5px 0 0; border-radius: 5px; color: var(--muted); }
+.linear .margin-sidebar .row-sound { position: relative; order: 2; flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: 0 -5px 0 0; padding: 0; border-radius: 5px; color: var(--muted); }
 .linear .margin-sidebar .row-sound:hover { background: var(--press); color: var(--fg); }
 .arcadia.linear .margin-sidebar .row-sound svg.k-i { width: 14px; height: 14px; opacity: 1; }
 .linear .margin-sidebar :is(.row-sound, .fav-sound):not(.muted) > .k-off, .linear .margin-sidebar :is(.row-sound, .fav-sound).muted > .k-i:not(.k-off) { display: none; }

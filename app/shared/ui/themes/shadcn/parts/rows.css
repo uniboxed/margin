@@ -53,7 +53,7 @@
 .shadcn .margin-sidebar .new-tab-row .plus-icon.k-i { width: 16px; height: 16px; }
 
 /* Playing: a small button at the row's end; the close button comes beside it. */
-.shadcn .margin-sidebar .row-sound { position: relative; order: 1; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-right: -4px; border-radius: 6px; color: var(--muted); }
+.shadcn .margin-sidebar .row-sound { position: relative; order: 1; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-right: -4px; padding: 0; border-radius: 6px; color: var(--muted); }
 .shadcn .margin-sidebar .row-sound:hover { background: var(--hover); color: var(--fg); }
 .shadcn .margin-sidebar .row-sound svg.k-i { width: 14px; height: 14px; }
 .shadcn .margin-sidebar :is(.row-sound, .fav-sound):not(.muted) > .k-off, .shadcn .margin-sidebar :is(.row-sound, .fav-sound).muted > .k-i:not(.k-off) { display: none; }
