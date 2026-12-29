@@ -2349,10 +2349,8 @@ impl Machine {
                         let group = self.group(n);
                         for r in plan.requests.iter_mut().filter(|_| plan.undoes) {
                             r.payload["undo"]["group"] = group.clone().into();
-                            if self.local {
-                                // The press offers one Undo for both library edits and the other steps.
-                                r.payload["undo"]["quiet"] = true.into();
-                            }
+                            // The answer or the add-on already offers Undo for the whole group.
+                            r.payload["undo"]["quiet"] = true.into();
                         }
                         if let Some(show) = &plan.show {
                             let mut page = show.clone();
@@ -3019,6 +3017,15 @@ impl Machine {
         let checked = claims::check(said.trim(), w.facts, &w.settings());
         let did = self.did_of(n).iter().filter(|d| d.state == "done").count();
         let mut text = checked.text.clone();
+        // A streamed introduction can come back verbatim as the final caption of the same change.
+        let half = text.len() / 2;
+        if did > 0
+            && let Some(first) = text.get(..half)
+            && first.ends_with(['.', '。', '!', '！'])
+            && first == &text[half..]
+        {
+            text.truncate(half);
+        }
         let shown = self.cards.iter().any(|(m, c)| *m == n && c["state"] == "open");
         if text.is_empty() && did == 0 && !shown && end == "done" {
             // (Every sentence of it was wrong, or it said nothing.)

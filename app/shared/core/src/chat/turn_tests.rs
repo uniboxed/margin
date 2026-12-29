@@ -353,6 +353,7 @@ fn steps_are_done_with_one_undo() {
     s.answer(&format!("Closing the two.\n{{open}}\n{{\"do\":\"close\",\"ids\":[\"t2\"]}}\n{{\"do\":\"close\",\"ids\":[\"{ball}\"]}}\n```\n"));
     assert_eq!(s.did(), ["closeTab", "closeTab"]);
     assert!(!s.open("t-pull") && !s.open("t-ball"));
+    assert!(s.done.iter().all(|(_, p)| p["undo"]["quiet"] == true), "the card already offers Undo");
     assert_eq!(s.last_text(), "Closing the two.", "the block isn't shown");
     let card = s.card("done").clone();
     assert_eq!((card["title"].as_str(), card["main"]["words"].as_str()), (Some("2 changes"), Some("Undo")));
@@ -364,6 +365,16 @@ fn steps_are_done_with_one_undo() {
     // (Undone: the AI hears nothing of it as done.)
     s.send("ok");
     assert!(!s.asked().contains("Done in this chat"));
+}
+
+#[test]
+fn a_change_announced_twice_in_the_stream_has_one_caption() {
+    let mut s = Stage::ready();
+    s.send("Close the pull request");
+    let words = "I’ll close the pull request.";
+    s.answer(&format!("{words}{words}\n{{open}}\n{{\"do\":\"close\",\"ids\":[\"t2\"]}}\n```"));
+    assert_eq!(s.did(), ["closeTab"]);
+    assert_eq!(s.last_text(), words);
 }
 
 #[test]
