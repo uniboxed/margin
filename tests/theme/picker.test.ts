@@ -440,6 +440,7 @@ for (const [engineName, engine] of ENGINES) {
           await ev(() => T.rtDispatch('space.editBackground', 'personal'));
           assert.equal((await ev(() => T.rtPanel())).open, true, `${id}: open`);
           const p = (await parts()) as any;
+          assert.ok(p.focused, `${id}: the keys start in it, with no colour chosen too`);
           const own = OWN[id];
           assert.equal(!!p.themed, !!own, `${id}: ${own ? 'its own picker' : 'Margin\'s panel'}`);
           const [x, y, w, h] = (await ev(() => T.rtPanel())).rect!;

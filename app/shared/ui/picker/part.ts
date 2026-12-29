@@ -104,7 +104,9 @@ export function createPickerPart({ rt, spaceId, state: start, point, events, pic
       focused = true;
       sl.tabIndex = -1;
       const key = sl.querySelector('[m-knob="key"]') as HTMLElement | null;
-      const first = key && key.style.display !== 'none' ? key : sl.querySelector('button:not([disabled]), [tabindex="0"]') as HTMLElement | null;
+      // (One that's on screen: with no color yet the field's knobs are there and hidden, and where the field came first in a theme's
+      // panel the keys went to one of those, so to nothing, and Escape didn't close it, 2026-12-29.)
+      const first = key && key.style.display !== 'none' ? key : ([...sl.querySelectorAll('button:not([disabled]), [tabindex="0"]')] as HTMLElement[]).find((x) => x.offsetParent !== null);
       (first ?? sl).focus({ preventScroll: true });
     }
   }
