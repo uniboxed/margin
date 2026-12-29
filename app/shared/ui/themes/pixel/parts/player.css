@@ -39,7 +39,7 @@
 .pixel .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { clip-path: inset(calc(100% - 38px) 2px 2px); overflow: clip; }
 .pixel .mini-player:not(:hover, :has(:focus-visible)) :is(.mini-card ~ .mini-card, .mini-text, .mini-dismiss) { visibility: hidden; pointer-events: none; }
 /* (A slim sidebar: the cassette's icon alone, the song and Play.) */
-@container (max-width: 172px) {
+@container (max-width: 214px) {
   .pixel .px-reel { display: none; }
   /* (The song and Play; the others come beside it with the pointer. Play stands last, so it stays where it is.) */
   .pixel .mini-btn[aria-label="Play or pause"] { order: 1; }
