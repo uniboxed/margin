@@ -757,6 +757,13 @@ fn the_uis_requests_routed() {
         ui(&s, "peek.go", json!({ "windowId": 1, "query": " " }))["value"],
         json!({ "ok": false, "error": "no address" })
     );
+    // (An address that isn't one: the loading card the page drew for it goes, and it says so.)
+    acts(&world);
+    ui(&s, "peek.go", json!({ "windowId": 1, "url": "https://exa mple.com" }));
+    let said: Vec<Value> =
+        named(&acts(&world), "push").iter().filter_map(|a| serde_json::from_str(a[2].as_str()?).ok()).collect();
+    assert_eq!(said[0]["peek"], Value::Null);
+    assert_eq!((said[0]["type"].clone(), said[1]["type"].clone()), (json!("peek"), json!("toast")));
     // The launcher and the start screen's choices: the core's own flows (start.rs), no Swift asked.
     ui(&s, "openLauncher", json!({ "windowId": 1, "settings": 1 }));
     ui(&s, "startup.retry", json!({}));

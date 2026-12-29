@@ -21,7 +21,7 @@
 .adwaita .palette .site-hint:active { background: var(--k-press); }
 .adwaita .palette .site-hint:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .adwaita .palette .site-hint kbd, .adwaita .palette .cap { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 22px; height: 22px; padding: 0 6px 1px; border-radius: 6px; background: var(--k-page-card); box-shadow: inset 0 -2px light-dark(rgb(0 0 6 / 9%), rgb(0 0 6 / 32%)), 0 0 0 1px light-dark(rgb(0 0 6 / 9%), rgb(255 255 255 / 9%)); color: var(--k-surface-fg); font: 400 12px/1 var(--k-font); }
-.adwaita .palette .results { flex: 0 1 auto; box-sizing: border-box; min-height: min(calc(50vh + 230px - 130px), calc(min(var(--rows), var(--m-results-floor, 0)) * 46px)); margin-top: 12px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; border-radius: 12px; background: light-dark(#ffffff, rgb(255 255 255 / 8%)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 6 / 8%), transparent); }
+.adwaita .palette .results { flex: 0 1 auto; box-sizing: border-box; margin-top: 12px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; border-radius: 12px; background: light-dark(#ffffff, rgb(255 255 255 / 8%)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 6 / 8%), transparent); }
 .adwaita .palette:not(:has(.result)) .results { display: none; }
 .adwaita .palette:has(.result.empty) .results { background: none; box-shadow: none; }
 .adwaita .palette .result-section { padding: 14px 12px 6px; overflow: hidden; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }

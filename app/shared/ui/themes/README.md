@@ -493,7 +493,7 @@ Margin's slots:
 | `<m-folder-card>` | the `folder-card` part (a closed folder's tabs, the pointer resting on its row, below); placed by Margin at `--m-folder-card-x`, `--m-folder-card-y`, `m-left` on it where the sidebar is on the right | `folderCard` |
 | `<m-editor>` | the `space-editor` part | `editor` |
 | `<m-palette>` | the `palette` part (or draw it yourself inside `<m-if test="palette.open">`) | `palette.open` |
-| `<m-notice>` | the `notice` part | `notice` |
+| `<m-notice>` | the `notice` part (while the command bar is open, `m-bar-open` on the theme's outermost element, its first element is lifted over the bar, and lowered to the window's foot where it would cover the field) | `notice` |
 | `<m-prompt>` | the `prompt` part | `prompt` |
 | `<m-toast>` | the `toast` part (guarded: Margin's transient toast pill, e.g. `Copied URL`) | `toast` |
 | `<m-preview>` | the `preview` part (guarded: the preview card and Quick Tab, below) | `preview` |

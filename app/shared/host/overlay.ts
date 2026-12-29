@@ -84,7 +84,8 @@ const notices = createAppNotices({
   frontTab: () => host?.frontTabId ?? null,
   // The overlay's own notice (a theme it couldn't draw): Settings opens Margin's Settings in this window.
   local: (kind, action) => {
-    if (kind === 'theme-failed' && action === 'settings') void host?.send('openLauncher', { settings: true });
+    // (Over an open command bar the other buttons leave it as it is: this one's page would come up behind it.)
+    if (kind === 'theme-failed' && action === 'settings') { runtime?.closePalette(); void host?.send('openLauncher', { settings: true }); }
     // Margin.app's picker on Safari's folder (app/engines/webkit/safari/SafariFolderGrant.swift).
     if (kind === 'safari-profile' && action === 'allow') void host?.send('allowSafariProfiles', {});
     // Why Margin has no Desktop of its own: the page of System Settings that helps.
@@ -1634,6 +1635,7 @@ function openPaletteTimed(options: { newTab?: boolean, address?: boolean, split?
   if (!runtime) return;
   const from = performance.now();
   runtime.openPalette(options);
+  if (!runtime.paletteOpen) return; // (a question of Margin's is up)
   // Its style and layout worked out now (what the next frame would do first).
   document.querySelector('.palette-layer, [m-input="palette"]')?.getBoundingClientRect();
   const workMs = performance.now() - from;

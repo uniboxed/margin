@@ -69,6 +69,9 @@ export type UiState = {
     inPlace?: number | string | null,
     /** Opened to pick a split's new pane (⌃⇧= with nothing else to split with): what's taken opens beside the page in front. */
     split?: boolean,
+    /** The rows down to the chosen one, as they were when it was chosen (shared/search.ts `keptRow`): they stay in their
+     *  places, what comes late goes below them. None once something else is typed. */
+    kept?: string[],
     /** No completion in the field until the next character typed (a Backspace took it, as Arc's). */
     noComplete?: boolean,
     /** Searching a site (shared/site-search.ts: its id; `actions`, shared/search.ts ACTIONS_SCOPE: Margin's commands
@@ -81,6 +84,8 @@ export type UiState = {
   /** The background mini player's sources (Margin.app's `media` push: overlay.ts), or one. */
   media?: MediaSource[] | MediaSource | null,
   hiddenMedia?: { id: string, title: string }[],
+  /** The player's sources as they're drawn, while the pointer or the keys are on them: they keep that order. */
+  mediaOrder?: string[] | null,
   /** Supplied only by the host, never inferred from a web page or theme release. */
   updateAvailable?: boolean,
   // The preview card and Quick Tab (docs/PEEK-SPLIT.md §2, §3; Margin.app's `peek` push, ui/behaviors/card.ts; the
@@ -1216,6 +1221,11 @@ function fresh(input: ViewModelInput): ViewModel {
   const activeSplitRow = splits.find((s) => s.panes.some((p) => inFront.has(`${s.id} ${p.id}`))) ?? null;
   const inSight = [current?.id, ...(activeSplitRow?.panes.map((p) => p.tabId) ?? [])].filter((id) => id != null);
   const eligible = backgroundMedia(mediaSources, { activeTabIds: inSight, activeBundleId, now });
+  // (Under the pointer they keep their places: one paused there is played again at the same spot.)
+  if (ui.mediaOrder?.length) {
+    const place = (m: MediaSource) => { const at = ui.mediaOrder!.indexOf(m.id); return at < 0 ? ui.mediaOrder!.length : at; };
+    eligible.sort((a, b) => place(a) - place(b));
+  }
   const mediaDeck: MediaView[] = [];
   const limit = arcadiaBuilt(ui.theme?.id) ? 4 : 1;
   for (const pickedMedia of eligible) {
@@ -1256,7 +1266,8 @@ function fresh(input: ViewModelInput): ViewModel {
     const loading = !quickTab && ui.peek.loading !== false;
     preview = {
       url,
-      host: url ? hostOf(url) || url : '',
+      // (A search on its way: its words, till the results' address comes.)
+      host: url ? hostOf(url) || url : quickTab ? '' : String(ui.peek.title || '').slice(0, 140),
       title: String(ui.peek.title || (url ? hostOf(url) || url : '')).slice(0, 140),
       spaceId: targetSpace?.id ?? '',
       spaceName: targetSpace?.name ?? '',
@@ -1570,7 +1581,7 @@ export function paletteContext(ui: UiState, platform: ViewModelInput['platform']
   const features = platform?.features ?? null;
   return {
     windowId: ui.windowId ?? null, tabId: ui.tabId ?? null, inNewTab: !!ui.inNewTab, site: ui.palette?.site ?? null,
-    inPlace: ui.palette?.inPlace ?? null,
+    inPlace: ui.palette?.inPlace ?? null, kept: ui.palette?.kept,
     keyFor: commandKeysOf(state?.settings, features?.shortcuts ?? null),
     categories: settingsCategoriesOffered(features).map((c) => c.id),
     switching: ui.switchingTo === NEW_TAB ? null : ui.switchingTo ?? null,
@@ -1741,7 +1752,7 @@ function paletteView(state: State, ui: UiState, platform: ViewModelInput['platfo
     open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows,
     hasRows: rows.length > 0, selected, completion, fieldIcon, ...scope,
     darkInk: !!paletteUi.open && darkInkOn(scope.site?.color ?? spaceColor),
-    noMatches: !!paletteUi.open && rows.length === 0 && !siteById(paletteUi.site),
+    noMatches: !!paletteUi.open && rows.length === 0 && !!(paletteUi.query ?? '').trim() && !siteById(paletteUi.site),
   };
 }
 

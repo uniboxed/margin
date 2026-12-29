@@ -41,7 +41,8 @@ import { chosenSide, sidebarSide } from './sidebar-side.ts';
 import { buildViewModel, updatePalette, selectPaletteRow, letGoWords, paletteItems, LIBRARY_SECTIONS } from './view-model.ts';
 import { BEHAVIOR_ONLY, checkAction, contextFromState, requestFor } from './actions.ts';
 import { paletteWay, type PaletteWay } from '../../../extension/shared/palette-ways.ts';
-import { isLocalAddress } from '../../../extension/shared/search.ts';
+import { hoverSelector } from './hover-marks.ts';
+import { isLocalAddress, keptRow } from '../../../extension/shared/search.ts';
 import { resolveSettings } from './theme-loader.ts';
 import { sidebarWithin, themeOwnSettings } from './theme-schema.ts';
 import { menuItems } from './behaviors/menu-items.ts';
@@ -97,8 +98,8 @@ import type { Front } from './intents.ts';
 import { createRowMotion } from './row-motion.ts';
 import { browserOfBundle, pageCard, slowWords, type PageCard } from './page-card.ts';
 
-/** `run`: what its button does. */
-export type ToastOptions = { ms?: number, action?: { label: string, run: () => void } | null };
+/** `run`: what its button does; `instead`: the one it takes the place of for good (an Undo's, by a newer Undo). */
+export type ToastOptions = { ms?: number, action?: { label: string, run: () => void } | null, instead?: string | null };
 
 const CLOSED_PALETTE = Object.freeze({ open: false, query: '', selected: 0, newTab: false, selectAll: false });
 // How long a toast stays: 1.8 s for a few words, a sentence as long as it takes to read (up to 6 s).
@@ -184,7 +185,7 @@ export type Rt = {
   /** A short note at the top of the window (the `toast` part, or Margin's own), for `ms` (else by how long its words are);
    *  `action`: its one button, gone with it once pressed. Its id. */
   showToast(text: string, options?: number | ToastOptions): string | null,
-  /** That toast gone, if it's still the one shown. */
+  /** That toast gone, shown or covered by another (one with a button comes back after what covered it). */
   hideToast(id: string | null): void,
   /** A page card's button, or a pane's box's (ui/page-card.ts); `again`: its item asked for again. */
   runCard(card: PageCard, again: () => void): void,
@@ -414,9 +415,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const own = state?.spaces?.find((s: { id: string }) => s.id === id)?.theme;
     return typeof own === 'string' && themeChoices(features).some((c) => c.id === own) && themeComing(own);
   }
+  const mediaOrder = () => (drawn?.mediaDeck.length && view.rootElement()?.querySelector(`.mini-player:is(${hoverSelector(host.windowHover)},:focus-within)`)
+    ? drawn.mediaDeck.map((m) => m.id) : null);
   // The UI state with what the host knows (its window, tab and mode).
   const fullUi = () => ({
     ...ui,
+    mediaOrder: mediaOrder(),
     // Which side the sidebar is on: the person's choice where this theme draws it there (ui/sidebar-side.ts).
     sidebarSide: sidebarSide(theme.manifest?.layout, chosenSide(host.getState()?.settings, themeInfo.worn)),
     windowId: windowId(),
@@ -1323,7 +1327,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       : r.kind === 'suggestion' && r.title === chosenSuggestion);
     if (at < 0) {
       chosenRow = chosenSuggestion = null;
-      ui = { ...ui, palette: { ...ui.palette, selected: undefined } };
+      ui = { ...ui, palette: { ...ui.palette, selected: undefined, kept: undefined } };
       return updatePalette(model, viewState(host.getState()), fullUi(), host.platform);
     }
     chosenRow = model.palette.rows[at].id;
@@ -1388,6 +1392,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         instantHighlights = instant;
       }
     }
+    // (The command bar over everything: a notice stands over it then, to be read and pressed: ui/render.ts BASE_CSS.)
+    view.rootElement()?.toggleAttribute('m-bar-open', !!vm.palette.open);
     // The loader and page covers measure the content below this render's toolbar.
     followToolbar(vm);
     followPage();
@@ -1418,29 +1424,44 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   let toastTimer: Timer | null = null;
   let toastSeq = 0;
   let toastAction: (() => void) | null = null;
+  let toastEnds = 0;
+  // One with a button (Undo) that another came over: back once that one goes, for what was left of its time.
+  type Toast = NonNullable<UiState['toast']>;
+  let covered: { toast: Toast, run: () => void, left: number }[] = [];
+  const COVERED_MS = 2000; // (at least: long enough to find it again and press it)
   function showToast(text: string, options: number | ToastOptions = {}): string | null {
-    const { ms = null, action = null } = typeof options === 'number' ? { ms: options } : options;
+    const { ms = null, action = null, instead = null } = typeof options === 'number' ? { ms: options } : options;
     const clean = String(text ?? '').trim().slice(0, 140);
     if (!clean || destroyed) return null;
-    clearTimeout(toastTimer);
+    if (ui.toast && toastAction && ui.toast.id !== instead) covered.push({ toast: ui.toast, run: toastAction, left: Math.max(COVERED_MS, toastEnds - performance.now()) });
+    covered = covered.filter((c) => c.toast.id !== instead).slice(-3);
     const id = `toast-${++toastSeq}`;
-    toastAction = action?.run ?? null;
-    setUi({ toast: { id, text: clean, ...(action ? { action: action.label } : {}) } });
+    putToast({ id, text: clean, ...(action ? { action: action.label } : {}) }, action?.run ?? null, Math.max(300, ms ?? toastMs(clean)));
+    return id;
+  }
+  function putToast(toast: Toast, run: (() => void) | null, ms: number) {
+    const { id } = toast;
+    clearTimeout(toastTimer);
+    toastAction = run;
+    toastEnds = performance.now() + ms;
+    setUi({ toast });
     const over = () => {
       toastTimer = null;
       // (Under the pointer, where a theme's takes it, or its button focused: being read.)
       if (ui.toast?.id === id && view.rootElement()?.querySelector('m-toast:is(:hover, :focus-within)')) toastTimer = setTimeout(over, 600);
       else hideToast(id);
     };
-    toastTimer = setTimeout(over, Math.max(300, ms ?? toastMs(clean)));
-    return id;
+    toastTimer = setTimeout(over, ms);
   }
   function hideToast(id: string | null) {
-    if (destroyed || !id || ui.toast?.id !== id) return;
+    if (destroyed || !id) return;
+    covered = covered.filter((c) => c.toast.id !== id);
+    if (ui.toast?.id !== id) return;
     clearTimeout(toastTimer);
     toastTimer = null;
     toastAction = null;
-    setUi({ toast: null });
+    const back = covered.pop();
+    if (back) putToast(back.toast, back.run, back.left); else setUi({ toast: null });
   }
   function followToast() {
     const root = (view.rootElement() as HTMLElement | null);
@@ -1897,7 +1918,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
 
   function selectPalette(index: number) {
     if (destroyed || !vm?.palette.open || !vm.palette.rows[index]) return;
-    ui = { ...ui, palette: { ...ui.palette, selected: index } };
+    ui = { ...ui, palette: { ...ui.palette, selected: index, kept: vm.palette.rows.slice(0, index + 1).map(keptRow) } };
     vm = selectPaletteRow(vm, index);
     chosenRow = vm.palette.selected;
     chosenSuggestion = vm.palette.rows[index].kind === 'suggestion' ? vm.palette.rows[index].title : null;
@@ -1910,7 +1931,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   }
 
   function setUi(patch: Partial<UiState> & Record<string, any>) {
-    if (patch.palette) chosenRow = chosenSuggestion = null;
+    if (patch.palette) {
+      chosenRow = chosenSuggestion = null;
+      patch = { ...patch, palette: { ...patch.palette, kept: undefined } };
+    }
     const edited = patch.palette?.open && ui.palette.open && patch.palette.newTab === ui.palette.newTab
       && Object.keys(patch).length === 1;
     ui = { ...ui, ...patch };
@@ -2303,6 +2327,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         return true;
       }
       case 'palette.open': {
+        // (Under a question of Margin's, the field would take the keys unseen.)
+        if (vm?.prompt) return false;
         // (At an address, to edit it: Return goes there in its own tab. An app's or a Margin page's opens another tab.)
         // (A preview card's page over an app or a page of Margin's: the address shown is the card's.)
         const at = arg?.address && (vm?.address.preview || !vm?.localAddress) ? editedAddress(arg.tab) : null;
