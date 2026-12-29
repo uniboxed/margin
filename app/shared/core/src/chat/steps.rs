@@ -357,6 +357,18 @@ pub const STEPS: &[Step] = &[
         back: Back::Opposite,
     },
     Step {
+        name: "draw_theme",
+        fields: &[
+            ("part", Holds::Text(120), true),
+            ("name", Holds::Text(60), false),
+            ("html", Holds::Text(49152), false),
+            ("css", Holds::Text(8192), false),
+            ("remove", Holds::Texts(12, 60), false),
+        ],
+        line: r#"{"do":"draw_theme","part":"…","name":"…"?,"html":"…"?,"css":"…"?,"remove":[]?}   part alone asks for its template. Then the same part with changes and a short plain name."#,
+        back: Back::Kept,
+    },
+    Step {
         name: "change_theme",
         fields: &[],
         line: r#"{"do":"change_theme", one or more of the fields under "The theme's fields"}   changes the theme they're on"#,
@@ -455,7 +467,7 @@ pub fn hidden(step: &Checked, ids: &Ids, w: &World, spaces: &[String]) -> bool {
     let tab = |id: &str| state.kept.get(id).is_some_and(|k| hidden(&k.space_id));
     if hidden(&w.space())
         && (THEME_STEPS.contains(&step.name)
-            || matches!(step.name, "split" | "make_folder")
+            || matches!(step.name, "split" | "make_folder" | "draw_theme")
             || step.name == "open" && step.text("where") == Some("beside"))
     {
         return true;

@@ -10,6 +10,10 @@ use super::steps::STEPS;
 
 /// The instructions. `works_itself`: the AI has the steps as tools and writes no block.
 pub fn system(app: &str, opening: &Opening, facts: &Facts, works_itself: bool) -> String {
+    for_model(app, opening, facts, works_itself, true)
+}
+
+pub fn for_model(app: &str, opening: &Opening, facts: &Facts, works_itself: bool, draw: bool) -> String {
     let mut out = format!(
         "You help a person inside {app}, an app that puts their web pages and apps in one window, with a sidebar of spaces, pins and tabs.\n\n\
          Answer in the language of the person's last words, in one to three short sentences, in plain words. No headings, no praise.\n\n"
@@ -49,6 +53,9 @@ pub fn system(app: &str, opening: &Opening, facts: &Facts, works_itself: bool) -
              Steps (… is a text; a|b is a choice; [] is a list; ? may be left out)\n",
         );
         for s in STEPS {
+            if s.name == "draw_theme" && !draw {
+                continue;
+            }
             out.push_str(&s.told(app));
             out.push('\n');
         }

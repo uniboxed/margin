@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { sanitizeTemplate } from '../app/shared/ui/sanitize.ts';
 import { allowedRemovals, change, guide, LIMIT, marked, MARK, ownCss, type Piece } from '../app/shared/ui/theme-code/piece.ts';
 import { faults, weak, type Reading, type Paper } from '../app/shared/ui/theme-code/try.ts';
+import { checkDrawing, turnOffFailed } from '../app/shared/ui/theme-code/ask.ts';
+import type { LoadedTheme } from '../app/shared/ui/theme-loader.ts';
 import { dress, savedDrawings } from '../app/shared/ui/theme-code/wear.ts';
 
 const back = '<button m-action="nav.back" aria-label="Back">Back</button>';
@@ -84,4 +86,28 @@ test('an old change failing the new checks is left unworn and kept, the rest sti
   assert.doesNotMatch(dressed.css, /height/);
   assert.deepEqual(saved, [bad, good]);
   assert.deepEqual(dressed.draw({ ...JSON.parse(bad), wish: '' }), { fault: 'covered' });
+});
+
+test('the window returns a verdict, never replacement code, and turns off just the failing row of the worn copy', async () => {
+  const seen: unknown[] = [];
+  const bad = 'drawing.1798568400001', good = 'drawing.1798568400002';
+  const loaded = {
+    id: 'blank', worn: 'made-abc', refusedDrawings: [bad],
+    draw: (piece: Piece) => piece.css ? { value: 'never sent back' } : { guide: 'just this part' },
+  } as LoadedTheme;
+  const host = { ask: async (name: string, data: unknown) => {
+    seen.push([name, data]);
+    const changes = [{ id: 'r', parts: [{ what: good, on: true }, { what: bad, on: true }] }];
+    return { ok: true as const, result: { changes } };
+  } };
+  const question = { id: 'd-1', theme: 'made-abc', piece: { part: 'tab' }, wish: 'Make the tabs square' };
+  await checkDrawing(host, () => loaded, question);
+  await checkDrawing(host, () => loaded, { ...question, piece: { part: 'tab', css: '.tab{border-radius:0}' } });
+  await turnOffFailed(host, loaded);
+  assert.deepEqual(seen, [
+    ['ask.drawing', { id: 'd-1', guide: 'just this part' }],
+    ['ask.drawing', { id: 'd-1', fits: true }],
+    ['theme.changes', { theme: 'made-abc' }],
+    ['theme.turn', { rows: ['r/' + bad], on: false }],
+  ]);
 });
