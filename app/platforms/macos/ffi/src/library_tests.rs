@@ -368,8 +368,9 @@ fn the_themes_margin_has_said_through_the_ffi() {
     assert_eq!(lib_call(l, json!({ "type": "themes", "ids": ["mine", 5] })), json!({}));
     let named = ask("renameSpace", json!({ "spaceId": id, "name": "B", "theme": null }));
     assert_eq!(named["ok"], json!(true));
-    let set = margin_core::data::store::DataStore::new(dir.path()).flat().load(&margin_core::data::library::key());
-    let space = set.expect("stored").set.item("spaces", id.as_str().expect("an id")).and_then(|i| i.value.clone());
+    let mut store = margin_core::data::store::DataStore::new(dir.path()).flat();
+    let set = store.load(&margin_core::data::library::key()).expect("stored");
+    let space = set.set.item("spaces", id.as_str().expect("an id")).and_then(|i| i.value.as_ref());
     assert_eq!(space.expect("kept")["background"]["colors"], json!(["#ff8800"]), "a theme that isn't there: no change");
     // SAFETY: from margin_library_new, freed once.
     unsafe { margin_library_free(l) };
