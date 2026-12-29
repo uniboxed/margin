@@ -26,6 +26,8 @@ pub const UNDO: &str = "undo";
 pub const TAKEN: &[&str] = &[
     "addFavorite",
     "addToSplit",
+    "arrangeSplit",
+    "breakOutSplit",
     "clearToday",
     "closeSplitPane",
     "closeTab",
@@ -45,11 +47,14 @@ pub const TAKEN: &[&str] = &[
     "pinTab",
     "removeArchive",
     "removeFavorite",
+    "removeFromSplit",
     "renameFavorite",
     "renameFolder",
     "renamePin",
     "renameTab",
     "setFolderIcon",
+    "swapSplit",
+    "toggleSplitAxis",
     "unpin",
 ];
 /// The changes kept, at most.
@@ -334,11 +339,14 @@ fn front_again<'e>(s: &LibState, e: &'e Entry, cx: &Cx) -> Option<&'e str> {
         return (!s.kept.contains_key(front)).then_some(front);
     }
     let shown = window_space(s, cx.win().as_deref()).and_then(|sp| front_of(s, sp, None, cx))?;
-    let panes = |v: &'e Option<Value>| v.as_ref().and_then(|v| v.get("panes")).and_then(Value::as_array);
-    let holds = |l: Option<&Vec<Value>>| l.is_some_and(|l| l.iter().any(|p| p.as_str() == Some(&*shown.id)));
+    let holds = |v: &Option<Value>| {
+        let panes = v.as_ref().and_then(|v| v.get("panes")).and_then(Value::as_array);
+        panes.is_some_and(|l| l.iter().any(|p| p.as_str() == Some(&*shown.id)))
+    };
+    // (Its panes, their order or how they lie: laid out anew only when its item is shown.)
+    let laid = |v: &'e Option<Value>| ["panes", "axis", "tree"].map(|k| v.as_ref().and_then(|v| v.get(k)));
     let changed = |r: &'e Record| {
-        let (before, after) = (panes(&r.before), panes(&r.after));
-        r.collection == "splits" && before != after && (holds(before) || holds(after))
+        r.collection == "splits" && laid(&r.before) != laid(&r.after) && (holds(&r.before) || holds(&r.after))
     };
     e.records.iter().any(changed).then_some(front)
 }
