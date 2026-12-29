@@ -2742,11 +2742,13 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 /* (Opened from a hidden sidebar, or left for one: the page moves from its place there and back, as wide as it is there,
    never beside a sidebar first (behaviors/swipe.ts `overPage`); the sidebar isn't seen meanwhile but as one brought out goes.) */
 .arcadia[m-library-over][m-library-swipe]:not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) { --card-shift: round(calc((var(--library-width) - var(--width)) * var(--lib-p) + var(--m-library-home, 0px) * (1 - var(--lib-p))), 1px); }
-.arcadia[m-library-over][m-page-slides][m-library-swipe]:not([m-sidebar-fixed]) :is(.page, .card-edge, .pane-heads, .launcher-slot, .page-loader, .wall) { right: calc(var(--card-far) - var(--m-library-more, 0px)) !important; }
-.arcadia[data-side="right"][m-library-over][m-page-slides][m-library-swipe]:not([m-sidebar-fixed]) :is(.page, .card-edge, .pane-heads, .launcher-slot, .page-loader, .wall) { right: var(--width) !important; left: calc(var(--card-far) - var(--m-library-more, 0px)) !important; }
-.arcadia:is([m-library-over="hidden"], .library-open[m-library-over])[m-library-swipe]:not(.look-side, .look-lid) .margin-sidebar { visibility: hidden; }
-.arcadia:is([m-library-over="hidden"], .library-open[m-library-over])[m-library-swipe] .margin-sidebar > .side { visibility: hidden; }
-.arcadia[m-library-over="gone"] .margin-sidebar { transition: none !important; }
+.arcadia[m-library-over][m-page-slides][m-library-swipe]:not([m-sidebar-fixed], [data-side="right"]) :is(.page, .card-edge, .pane-heads, .launcher-slot, .page-loader, .wall) { right: calc(var(--card-far) - var(--m-library-more, 0px)) !important; }
+.arcadia[data-side="right"][m-library-over][m-page-slides][m-library-swipe]:not([m-sidebar-fixed]) :is(.page, .card-edge, .pane-heads, .launcher-slot, .page-loader, .wall) { left: calc(var(--card-far) - var(--m-library-more, 0px)) !important; }
+/* (By its name, not its class: a look that draws its own sidebar has these too.) */
+.arcadia:is([m-library-over="hidden"], .library-open[m-library-over])[m-library-swipe] > aside[aria-label="Margin"] { visibility: hidden !important; }
+/* (A look's bars over the page come and go with it: `--bars`, looks/across.css.) */
+.arcadia[m-library-over][m-library-swipe] { --bars: var(--lib-p); }
+.arcadia[m-library-over="gone"] > aside[aria-label="Margin"] { transition: none !important; }
 /* (Over the page card's edge and shadow too: the page under it, a sliver of it showing at the right, as Arc's.) */
 .arcadia.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; box-shadow: 1px 0 7px rgba(0, 0, 0, 0.18); }
 /* (In Margin's own window the page slides out beside the panel (fix/library-follow): no shadow between them, the

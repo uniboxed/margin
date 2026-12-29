@@ -32,11 +32,11 @@ const measure = (stage: Stage) => stage.page.evaluate(() => {
   // Where its words start: a theme may draw its magnifier beside the field or inside its edge.
   const edge = input && getComputedStyle(input);
   const words0 = input && edge ? input.getBoundingClientRect().left + parseFloat(edge.borderLeftWidth) + parseFloat(edge.paddingLeft) : null;
-  const name = own('header strong')[0];
+  const name = own('header strong, header > span')[0], main = all('.library')[0]?.getBoundingClientRect();
   const cut = own('header button, footer button, nav button, .empty button, .empty strong, .empty small, nav small').filter((e) => words(e).width > e.getBoundingClientRect().width + 1).map((e) => e.textContent!.trim());
   const empty = own('.empty')[0], list = empty?.parentElement;
   return {
-    field: field ? { ...at(field)!, words: words0 ?? 0 } : null, hint, name: name && getComputedStyle(name).clipPath === 'none' ? { left: words(name).left, middle: (words(name).left + words(name).right) / 2, top: words(name).top } : null, cut,
+    field: field ? { ...at(field)!, words: words0 ?? 0, over: main ? Math.max(at(field)!.left + at(field)!.width - main.right, main.left - at(field)!.left) : 0 } : null, hint, name: name && getComputedStyle(name).clipPath === 'none' ? { left: words(name).left, middle: (words(name).left + words(name).right) / 2, top: words(name).top } : null, cut,
     empty: empty && list ? { pictures: own('.empty svg').length + ['::before', '::after'].filter((p) => { const s = getComputedStyle(empty, p); return s.content !== 'none' && parseFloat(s.width) > 24 && parseFloat(s.height) > 24; }).length, scrolls: list.scrollHeight - list.clientHeight } : null,
     foot: own('footer .ui-tab').map((e) => at(e)!),
   };
@@ -56,6 +56,8 @@ async function check(browser: Browser, id: string) {
       if (page !== 'boosts' && !f) off.push(`${page}: no field`);
       if (f && !near(f.left, first.left) && !near(f.words, first.words)) off.push(`${page}: the field starts at ${f.left}, the archive's at ${first.left}`);
       if (f && !(AT_THE_FOOT.has(id) && page === 'routing') && !near(f.top + f.height / 2, first.top + first.height / 2)) off.push(`${page}: the field's middle is at ${f.top + f.height / 2}, the archive's at ${first.top + first.height / 2}`);
+      if (f && f.over > 0.5) off.push(`${page}: the field goes ${f.over} px past the Library's edge`);
+      if (f && !near(f.left + f.width, first.left + first.width, 12) && !(page === 'routing')) off.push(`${page}: the field ends at ${f.left + f.width}, the archive's at ${first.left + first.width}`);
       if (m.hint && m.hint.needs > m.hint.has + 0.5) off.push(`${page}: its hint needs ${m.hint.needs}, has ${m.hint.has}`);
     }
     const names = [...seen].filter(([, m]) => m.name);
