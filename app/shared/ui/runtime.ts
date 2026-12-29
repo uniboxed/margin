@@ -17,6 +17,7 @@
 import { markCopied } from './copied-mark.ts';
 import { newSpaceTheme, spaceDark, spaceScheme, spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
 import { chosenOf } from './theme-options.ts';
+import { yourThemes } from './made-themes.ts';
 import { arcadiaBuilt, isPackaged, PACKAGE_THEMES } from './themes/packages.ts';
 import { hexToRgb } from './color.ts';
 import { knowsGround, themeGround, type ThemeGround } from './theme-grounds.ts';
@@ -370,6 +371,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   });
 
   const themeInfo = Object.freeze({ id: theme.manifest?.id ?? theme.id, name: theme.manifest?.name ?? '', settings: theme.manifest?.settings ?? {}, layout: theme.manifest?.layout ?? {}, marks: theme.marks ?? null });
+  // (A theme made here goes by its own name, not by the one of what it's drawn on: ui/made-themes.ts.)
+  let info = themeInfo;
+  const named = () => {
+    const worn = (themeInfo as { worn?: string }).worn, name = worn && yourThemes(host.platform?.features as any).find((t) => t.id === worn)?.name || themeInfo.name;
+    if (name !== info.name) info = Object.freeze({ ...themeInfo, name });
+    return info;
+  };
   // Whether the theme draws the Settings page's categories (set once its template is compiled, below).
   let drawsSettingsNav = false;
   // A space switch's theme to come (UiState `themeComing`): another space shown than the one this theme is drawn for
@@ -431,7 +439,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // The theme draws the Settings page's categories (it reads `settingsTab`): one category's fields at a time.
     settingsNav: drawsSettingsNav,
     // The active theme, for Settings' "Settings of …" (ui/settings-form.ts): its id, name and theme.json settings.
-    theme: themeInfo,
+    theme: named(),
     themeComing: waiting,
     justShown: (firstRender || Date.now() - lastShownAt < JUST_SHOWN_MS) && switchAskedAt <= lastShownAt,
     front,

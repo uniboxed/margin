@@ -111,7 +111,7 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   aqua: look('#3f7fd6', 0.72, '#ffffff', '#0b0d12', 0.42),
   aero: look('#4a9bd6', 0.44, '#dbe8f4', '#0b131d', 0.32),
   luna: look('#316ac5', 0.05, '#ece9d8', '#232a40'),
-  gray: look('#000080', 0, '#c0c0c0', '#333336'),
+  gray: look('#008080', 0, '#c0c0c0', '#333336'),
   omarchy: look('#7d7aa8', 0.16, '#e7dee1', '#404168'),
   ubuntu: look('#e95420', 0, '#ebebeb', '#2c2c2c'),
   plasma: look('#3daee9', 0, '#eff0f1', '#202326'),

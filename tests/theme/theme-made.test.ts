@@ -30,7 +30,7 @@ test('a made theme changed: its colors and sizes in place, its icons and its win
   try {
     const its = values('Tea House'), stage = await Stage.open(browser, 'blank', 'light', its), { page } = stage;
     const seen = () => page.evaluate(() => {
-      const root = ((window as any).__roots as ShadowRoot[]).find((r) => r.host.isConnected && r.querySelector('.tab'))!;
+      const root = [...(window as any).__roots as Iterable<ShadowRoot>].find((r) => r.host.isConnected && r.querySelector('.tab'))!;
       return { ground: getComputedStyle(root.querySelector('.frame') ?? root.firstElementChild!).backgroundColor, row: root.querySelector('.tab')!.getBoundingClientRect().height };
     });
     const give = (changed: Record<string, unknown>) => page.evaluate((own) => {
