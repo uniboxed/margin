@@ -49,7 +49,7 @@
 /* Out over the page: a flyout's head. The pane's button and the window's cells (a drag between them moves the window), then
    Back, Forward and Reload beside the address, then the spaces. */
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip {
-  container-type: inline-size; flex: none; display: grid; grid-template: 32px auto auto / repeat(3, 32px) minmax(0, 1fr) auto; align-items: center; gap: 4px 0;
+  position: relative; z-index: 2; container-type: inline-size; flex: none; display: grid; grid-template: 32px auto auto / repeat(3, 32px) minmax(0, 1fr) auto; align-items: center; gap: 4px 0;
   margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad);
 }
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip > .top { display: contents; }

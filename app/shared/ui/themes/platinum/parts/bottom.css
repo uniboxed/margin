@@ -48,7 +48,11 @@
 .platinum .chip.active .chip-face { height: 27px; padding: 0 12px; }
 .platinum .chip .pt-space { --c: var(--chip-color, var(--space-default)); }
 .platinum .chip.making .pt-space { --c: var(--space-color); }
+/* (Printed on its folder: the picture edged in the folder's ink, or its first letter.) */
+.platinum .chip .pt-space > .chip-icon { top: 4px; height: 10px; --hair: 0 0 1px #000; font-size: 10px; line-height: 10px; text-shadow: var(--hair), var(--hair), var(--hair); }
 .platinum .chip.iconless .chip-icon { display: none; }
+.platinum .chip .pt-space > .chip-mark { top: 4px; height: 10px; color: light-dark(oklch(from var(--c) .3 min(c, .1) h), #ffffff); font: 700 0/10px system-ui, sans-serif; }
+.platinum .chip-mark::first-letter { font-size: 9px; }
 .platinum .chip .look-name { display: block; min-width: 0; padding-top: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .platinum .chip-rib { display: none; flex: 1; min-width: 8px; height: 12px; background: linear-gradient(var(--o-rib1) 50%, var(--o-rib2) 50%) 0 0 / 2px 2px; }
 .platinum .chip.active .chip-rib { display: block; }
@@ -61,15 +65,20 @@
 .platinum .spaces[m-crowded] .chip:not(.making) { flex: 0 1 34px; }
 .platinum .spaces[m-crowded] :is(.look-name, .chip-rib) { display: none; }
 /* Its name in a help balloon while it isn't written. */
-.platinum .chip-tip { position: absolute; z-index: 6; left: 0; bottom: calc(100% + 9px); display: flex; align-items: center; gap: 8px; width: max-content; max-width: 260px; padding: 4px 9px 3px; border: 1px solid #000000; border-radius: 8px; background: #ffffff; box-shadow: 1px 1px 0 #000000; color: #000000; font: 12px/16px var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
-.platinum .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--o-bold); }
+.platinum .chip-tip { position: absolute; z-index: 6; left: 0; bottom: calc(100% + 9px); display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; width: max-content; max-width: 260px; padding: 4px 9px 3px; border: 1px solid #000000; border-radius: 8px; background: #ffffff; box-shadow: 1px 1px 0 #000000; color: #000000; font: 12px/16px var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
+.platinum .tip-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; font-family: var(--o-bold); }
 .platinum .tip-profile { min-width: 0; max-width: 120px; overflow: hidden; text-overflow: ellipsis; color: #555555; }
 .platinum .tip-keys { display: flex; color: #555555; }
 .platinum .chip:nth-of-type(n+6):nth-last-of-type(-n+4) .chip-tip { left: auto; right: 0; }
-.platinum .spaces[m-crowded] .chip .chip-tip { position: fixed; left: auto; right: auto; bottom: 36px; } /* (The scrolling row would cut it.) */
+/* (A balloon in the scrolling row would be cut off.) */
+.platinum .spaces[m-crowded] .chip .chip-tip { position: fixed; left: auto; right: auto; bottom: 36px; }
+.arcadia.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"]) .spaces[m-crowded] .chip:nth-of-type(n+6):nth-last-of-type(-n+4) .chip-tip { right: auto; translate: calc(34px - 100%); }
+/* (Out over the page from the sidebar's edge: the row may have scrolled, and at the right there's no window beside it.) */
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .spaces .chip .chip-tip { position: fixed; left: 16px; right: auto; bottom: 36px; box-sizing: border-box; max-width: calc(var(--width) - 16px); }
+.arcadia.platinum[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .spaces .chip .chip-tip { left: auto; right: 16px; }
 .platinum .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
-/* Out over the page, as wide as the list: the strip without its arrows, the tabs on what's left. */
-.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .bar { gap: 6px; }
+/* Out over the page, the strip without its arrows, the tabs on what's left. The balloon clears the size box and player. */
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .bar { z-index: 5; gap: 6px; }
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .cs > :is(.cs-arrow, .cs-cap) { display: none; }
 /* (A name comes up over the player too.) */
 .arcadia.look.look-foot.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar { z-index: 5; }
