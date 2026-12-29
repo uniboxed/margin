@@ -18,17 +18,6 @@ pub(super) struct Trial {
     todo: Todo,
 }
 
-// The choice and its limits belong to models. Only a design can open a template, not an add-on
-// or a question about the page that happens to use a large model.
-pub(super) fn requested(text: &str) -> bool {
-    let lower = text.to_lowercase();
-    if lower.contains("add-on") || lower.contains("add on") {
-        return false;
-    }
-    let mut words = lower.split(|c: char| !c.is_alphanumeric());
-    !words.any(|w| matches!(w, "addon" | "extension" | "plugin")) && models::tier(text) == crate::brief::ai::Tier::Large
-}
-
 impl Machine {
     pub(super) fn drawing_question(&self) -> Option<Question> {
         let now = self.now.as_ref()?;

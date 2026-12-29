@@ -375,3 +375,15 @@ fn the_prompt_waits_for_the_chosen_model_and_thinking_level() {
     assert_eq!(out.len(), 1);
     assert_eq!(written(&out[0])["method"], "session/prompt");
 }
+
+#[test]
+fn a_missing_choice_stops_before_sending_the_first_question() {
+    let mut w = wire(provider("claude").unwrap(), Setup { chosen: true, ..setup() });
+    w.begin();
+    assert!(w.ask(&Question { whole: "A question".into(), ..Question::default() }).is_empty());
+    let mut out = vec![];
+    let reply=w.heard(r#"{"type":"control_response","response":{"request_id":"initialize-1","subtype":"success","response":{"models":[{"value":"older"}]}}}"#,&mut out);
+    assert!(out.is_empty());
+    assert!(matches!(reply.as_slice(), [Heard::Ready { .. }, Heard::Trouble(Trouble::ModelGone)]));
+    assert_eq!(Trouble::from_words("That model is not available for your plan."), Trouble::ModelGone);
+}

@@ -116,30 +116,88 @@ pub fn effort_ok(s: &str) -> bool {
         && s.bytes().all(|c| c.is_ascii_alphanumeric() || b"_-.".contains(&c))
 }
 
-/// Spend more on building a theme or add-on, never just for mentioning one.
-pub fn tier(wish: &str) -> Tier {
+/// A request to change the layout. Merely asking about a tab must still get an ordinary answer.
+pub fn drawing_requested(wish: &str) -> bool {
+    matches!(job(wish), Job::Drawing)
+}
+
+enum Job {
+    Usual,
+    Drawing,
+    AddOn,
+}
+
+fn job(wish: &str) -> Job {
     let lower = wish.to_lowercase();
     if ["how do ", "how can i ", "how to ", "what ", "where ", "why ", "explain ", "can i "]
         .iter()
         .any(|start| lower.trim_start().starts_with(start))
     {
-        return Tier::Small;
+        return Job::Usual;
     }
     let words: Vec<&str> = lower.split(|c: char| !c.is_alphanumeric()).collect();
     let has = |all: &[&str]| all.iter().any(|s| words.contains(s));
     let building = has(&[
         "make", "create", "build", "design", "write", "redesign", "rebuild", "remake", "generate", "craft", "develop",
     ]);
+    if lower.contains("add-on") || lower.contains("add on ") || has(&["addon", "extension", "plugin"]) {
+        return if building { Job::AddOn } else { Job::Usual };
+    }
     let large =
         has(&["redesign", "overhaul", "rebuild", "remake", "completely", "entire", "whole", "layout", "css", "html"]);
     let theme = has(&["theme", "themes", "look", "skin"]);
-    let add_on = lower.contains("add-on") || lower.contains("add on") || has(&["addon", "extension", "plugin"]);
     let small = has(&["warmer", "cooler", "darker", "lighter", "quieter", "smaller", "bigger", "larger", "brighter"]);
-    if (building && add_on) || (theme && (large || building && !small)) || has(&["sidebar", "window", "tabs"]) && large
+    let control = has(&[
+        "button",
+        "buttons",
+        "control",
+        "controls",
+        "forward",
+        "back",
+        "arrow",
+        "arrows",
+        "player",
+        "toolbar",
+        "navigation",
+    ]);
+    let part = control || has(&["sidebar", "window", "tabs", "tab", "bar", "address", "favorites", "spaces", "rows"]);
+    let place = has(&[
+        "top",
+        "bottom",
+        "beside",
+        "under",
+        "above",
+        "below",
+        "beneath",
+        "alongside",
+        "left",
+        "right",
+        "next",
+        "across",
+        "inside",
+        "outside",
+        "horizontal",
+        "vertical",
+    ]);
+    let move_part =
+        has(&["move", "put", "place", "reposition", "shift", "dock", "relocate", "swap", "align", "arrange", "pin"]);
+    let change_control =
+        has(&["add", "remove", "hide", "show", "replace", "drop", "insert", "delete", "take", "lose", "omit"]);
+    if theme && (large || building && !small)
+        || part && (large || move_part && place)
+        || control && (change_control || move_part || building && !small)
     {
-        Tier::Large
+        Job::Drawing
     } else {
-        Tier::Small
+        Job::Usual
+    }
+}
+
+/// Intent is a first pass only. Automatic can also act on a request for a drawing from the quick model.
+pub fn tier(wish: &str) -> Tier {
+    match job(wish) {
+        Job::Usual => Tier::Small,
+        Job::Drawing | Job::AddOn => Tier::Large,
     }
 }
 
@@ -162,7 +220,17 @@ pub fn pick(
     wish: &str,
     retry: bool,
 ) -> Pick {
-    let tier = tier(wish);
+    pick_at(p, list, saved, thinking, tier(wish), retry)
+}
+
+pub(super) fn pick_at(
+    p: &Provider,
+    list: &[Model],
+    saved: Option<&str>,
+    thinking: Option<&str>,
+    tier: Tier,
+    retry: bool,
+) -> Pick {
     let find = |id: &str| list.iter().find(|m| m.id == id);
     let chosen = saved.filter(|id| !retry && (list.is_empty() || find(id).is_some()));
     let missed = saved.is_some() && chosen.is_none();
@@ -201,7 +269,7 @@ pub fn pick(
         .filter(|v| chosen.is_some() && effort_ok(v) && model.is_none_or(|m| m.thinking.iter().any(|s| s == v)))
         .unwrap_or("")
         .to_owned();
-    let limits = if tier == Tier::Large { theme_limits(p, &id) } else { USUAL };
+    let limits = if chosen.is_some() || tier == Tier::Large { theme_limits(p, &id) } else { USUAL };
     Pick { id, name, thinking, limits, chosen: chosen.is_some(), missed }
 }
 
@@ -254,12 +322,39 @@ mod tests {
         }
         let named = pick(p, &list, Some("sonnet"), Some("high"), "Hello", false);
         assert_eq!((named.name.as_str(), named.thinking.as_str()), ("Sonnet", "high"));
-        assert_eq!(named.limits, USUAL);
+        assert_eq!(named.limits, DRAWING);
         let old = pick(p, &list, Some("retired"), Some("high"), "Hello", false);
         assert!(old.missed && old.thinking.is_empty());
         assert_eq!(old.id, "haiku");
         let unknown = pick(p, &[], Some("brand-new"), None, "Hello", false);
         assert!(unknown.chosen && !unknown.missed);
         assert_eq!(unknown.id, "brand-new");
+    }
+
+    #[test]
+    fn layout_changes_get_a_drawing_and_a_named_model_keeps_its_capability() {
+        let p = provider("claude").unwrap();
+        let list = listed(Some(&json!(["haiku", "sonnet"])));
+        for wish in [
+            "put tabs at the top",
+            "move the player beside the spaces",
+            "remove Forward",
+            "add a sidebar button",
+            "dock the controls beneath the address bar",
+            "hide the back arrow",
+        ] {
+            assert!(drawing_requested(wish), "{wish}");
+            assert_eq!(tier(wish), Tier::Large);
+            assert_eq!(pick(p, &list, None, None, wish, false).id, "sonnet");
+            assert!(!pick(p, &list, Some("haiku"), None, wish, false).limits.full_theme);
+        }
+        for wish in
+            ["Tell me about tabs", "Help me with this", "Where is the Forward button?", "Move these tabs to Work"]
+        {
+            assert!(!drawing_requested(wish), "{wish}");
+            assert_eq!(tier(wish), Tier::Small);
+            assert!(pick(p, &list, Some("sonnet"), None, wish, false).limits.full_theme);
+        }
+        assert!(!drawing_requested("Write a new extension with a toolbar button"));
     }
 }

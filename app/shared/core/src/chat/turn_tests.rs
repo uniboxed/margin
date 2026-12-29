@@ -1536,6 +1536,18 @@ fn a_list_can_be_empty_and_stop_during_discovery_sends_nothing() {
     }
 }
 
+#[test]
+fn the_answer_keeps_the_actual_model_behind_the_alias() {
+    let mut s = with_choice();
+    s.send("Tell me about birds.");
+    s.print(&[json!({"type":"system","subtype":"init","model":"claude-sonnet-5-6"})]);
+    s.answer("A swift.");
+    let t = s.m.talk.turns.last().unwrap();
+    assert_eq!(t.model.as_deref(), Some("claude-sonnet-5-6"));
+    assert_eq!(t.model_name.as_deref(), Some("Sonnet"));
+    assert_eq!(s.m.choice.now.models["claude"], "sonnet");
+}
+
 fn design() -> Stage {
     let mut s = Stage::ready();
     let ai = s.m.choice.now.ai.clone().unwrap();

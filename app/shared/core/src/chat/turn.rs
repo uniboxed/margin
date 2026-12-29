@@ -138,6 +138,7 @@ struct Open {
     messages: Messages,
     opening: Opening,
     pick: Pick,
+    reported: Option<String>,
     pass: String,
     why: For,
     talk: String,
@@ -244,6 +245,8 @@ pub struct Machine {
     stands: BTreeMap<&'static str, Standing>,
     listings: VecDeque<&'static Provider>,
     retry: bool,
+    /// Only while Automatic restarts a quick answer as a drawing. Never saved.
+    drawing_again: bool,
     open: Option<Open>,
     /// Each program's working files, until the platform says the program is gone.
     runs: HashMap<u64, (PathBuf, &'static str)>,
@@ -292,6 +295,7 @@ impl Machine {
             ids: Ids::default(),
             listings: VecDeque::new(),
             retry: false,
+            drawing_again: false,
             stands: PROVIDERS.iter().map(|p| (p.id, Standing::default())).collect(),
             open: None,
             runs: HashMap::new(),
@@ -1069,12 +1073,13 @@ impl Machine {
     fn pick(&self, p: &Provider) -> Pick {
         let c = &self.choice.now;
         let wish = self.talk.turns.last().filter(|t| t.who == "person").map_or("", |t| t.text.as_str());
-        models::pick(
+        let tier = if self.drawing_again { crate::brief::ai::Tier::Large } else { models::tier(wish) };
+        models::pick_at(
             p,
             &self.stands[p.id].models,
             c.models.get(p.id).map(String::as_str),
             c.thinking.get(p.id).map(String::as_str),
-            wish,
+            tier,
             self.retry,
         )
     }
@@ -1168,6 +1173,7 @@ impl Machine {
             messages: Messages::new(framed),
             opening,
             pick,
+            reported: None,
             pass,
             why,
             talk: self.talk.id.clone(),
@@ -1313,6 +1319,13 @@ impl Machine {
             now.life = w.now;
         }
         match h {
+            Heard::Model(id) => {
+                if let Some(o) = self.open.as_mut().filter(|o| o.why == For::Talk && o.reported.as_deref() != Some(&id))
+                {
+                    o.reported = Some(id);
+                    self.model_used();
+                }
+            }
             Heard::Ready { plan, models } => {
                 if let Some(s) = self.stands.get_mut(p.id) {
                     if let Some(plan) = plan.filter(|p| !p.is_empty()) {
@@ -1328,6 +1341,7 @@ impl Machine {
                     self.end(out);
                     return self.go_if_held(w, out);
                 }
+                self.model_used();
                 // (These lines come only when somebody is signed in.)
                 let only_here = p.tool.as_ref().is_some_and(|t| t.status.is_empty());
                 if only_here && matches!(self.stands[p.id].at, At::Looking | At::Unsure) {
@@ -1635,6 +1649,32 @@ impl Machine {
         }
     }
 
+    /// An alias can resolve to a particular version. Keep its name with the answer.
+    fn model_used(&mut self) {
+        let Some(o) = self.open.as_ref().filter(|o| o.why == For::Talk && !o.stopping) else { return };
+        let Some(n) = self.now.as_ref().filter(|n| n.ai.is_some_and(|p| p.id == o.ai.id)) else { return };
+        let Some(t) = self.talk.turns.last_mut().filter(|t| t.n == n.n) else { return };
+        let id = o.reported.as_deref().unwrap_or(&n.pick.id);
+        if id.is_empty() {
+            return;
+        }
+        let list = &self.stands[o.ai.id].models;
+        let name = list
+            .iter()
+            .find(|m| m.id == id)
+            .or_else(|| {
+                list.iter().find(|m| {
+                    m.id == n.pick.id && id.strip_prefix("claude-").unwrap_or(id).starts_with(&format!("{}-", m.id))
+                })
+            })
+            .map_or(id, |m| m.name.as_str());
+        if t.model.as_deref() != Some(id) || t.model_name.as_deref() != Some(name) {
+            t.model = Some(id.into());
+            t.model_name = Some(name.into());
+            self.add.push(json!({"n":t.n,"model":id,"modelName":name}));
+        }
+    }
+
     /// The answer's turn begun.
     fn answer(&mut self, p: Option<&'static Provider>, w: &World) {
         let n = self.talk.next();
@@ -1684,7 +1724,11 @@ impl Machine {
         // A drawing starts with the person's words alone. Even a reused process could have seen
         // text from a page, so only an unused one is safe to keep.
         let drawing = self.pick(p).limits.full_theme
-            && self.talk.turns.last().is_some_and(|t| t.about.is_empty() && drawing::requested(&t.text))
+            && self
+                .talk
+                .turns
+                .last()
+                .is_some_and(|t| t.about.is_empty() && (self.drawing_again || models::drawing_requested(&t.text)))
             && !self.choice.now.hidden.contains(&w.space());
         let goes_on = self.goes_on(p) && (!drawing || self.open.as_ref().is_none_or(|o| o.turns == 0));
         if !goes_on {
@@ -1693,6 +1737,7 @@ impl Machine {
         let knows = self.open.as_ref().is_some_and(|o| o.turns > 0);
         let before: Vec<(bool, String)> = if knows { vec![] } else { self.said_before() };
         self.answer(Some(p), w);
+        self.model_used();
         if std::mem::take(&mut self.retry) {
             self.all(w);
         }

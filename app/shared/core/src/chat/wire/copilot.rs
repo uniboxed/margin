@@ -167,7 +167,9 @@ impl Wire for Copilot {
                 if std::mem::take(&mut self.look) {
                     out.append(&mut self.usage());
                 }
-                vec![Heard::Ready { plan: None, models: vec![] }]
+                let mut ready = vec![Heard::Ready { plan: None, models: vec![] }];
+                ready.extend(super::reported(result.get("model")));
+                ready
             }
             "session.quota.refresh" => vec![Heard::Usage(limits(&result))],
             _ => vec![],

@@ -17,6 +17,8 @@ pub struct Codex {
     turn: Option<String>,
     waiting: Option<Question>,
     plan: Option<String>,
+    models: Vec<crate::chat::models::Model>,
+    pages: usize,
     /// Only signing in: no chat is started.
     signing: bool,
     login: Option<String>,
@@ -32,6 +34,8 @@ impl Codex {
             turn: None,
             waiting: None,
             plan: None,
+            models: vec![],
+            pages: 0,
             signing: false,
             login: None,
         }
@@ -184,6 +188,7 @@ impl Wire for Codex {
         let result = v.get("result").cloned().unwrap_or_default();
         if let Some(error) = v.get("error") {
             return match what {
+                "model/list" if self.setup.listing => vec![Heard::Ready { plan: self.plan.clone(), models: vec![] }],
                 // (An answer that says nothing isn't a trouble of the chat.)
                 "account/rateLimits/read" | "turn/interrupt" | "model/list" | "account/login/cancel" => vec![],
                 "initialize" => vec![Heard::Trouble(Trouble::TooOld)],
@@ -251,12 +256,21 @@ impl Wire for Codex {
                 if let Some(q) = self.waiting.take() {
                     out.push(self.turn(&q, &thread));
                 }
-                vec![Heard::Ready { plan: self.plan.clone(), models: vec![] }]
+                let mut ready = vec![Heard::Ready { plan: self.plan.clone(), models: vec![] }];
+                ready.extend(super::reported(result.get("model")));
+                ready
             }
             "model/list" => {
                 let list = result.get("data").or(result.get("models"));
-                let models = crate::chat::models::listed(list);
-                vec![Heard::Ready { plan: self.plan.clone(), models }]
+                self.models.extend(crate::chat::models::listed(list));
+                self.pages += 1;
+                if let Some(cursor) = json::string(result.get("nextCursor"))
+                    .filter(|s| !s.is_empty() && s.len() <= 2048 && self.pages < 32)
+                {
+                    out.push(self.call("model/list", json!({"cursor":cursor})));
+                    return vec![];
+                }
+                vec![Heard::Ready { plan: self.plan.clone(), models: std::mem::take(&mut self.models) }]
             }
             "turn/start" => {
                 if let Some(turn) = json::string(result.pointer("/turn/id")) {
