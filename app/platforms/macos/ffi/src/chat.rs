@@ -18,10 +18,10 @@ use margin_core::chat::choice::ChoiceStore;
 use margin_core::chat::log::Log;
 use margin_core::chat::providers::{FOLDERS, System};
 use margin_core::chat::turn::{Here, Machine};
-use margin_core::chat::world::{Theme, World};
+use margin_core::chat::world::{Change, Theme, World};
 use margin_core::chat::{APP_NAME, facts};
 use margin_core::json;
-use margin_core::library::Library;
+use margin_core::library::{Library, changes, fields};
 use margin_core::session::{LiveRow, Session};
 use serde_json::{Value, json};
 
@@ -46,21 +46,40 @@ fn live_row(v: &Value) -> Option<LiveRow> {
     })
 }
 
+// Read the same rows as the Changes page, without asking it to repair settings in the middle
+// of a call. A turn records an undo, and the first look of a made theme is never undoable.
+fn edits(all: &json::Object, id: &str) -> Vec<Change> {
+    changes::rows_of(all, &format!("{}{id}", changes::THEME))
+        .into_iter()
+        .filter(|row| !row.is_made() && !row.is_turn())
+        .map(|row| Change {
+            name: row.name().into(),
+            by_hand: row.by_hand(),
+            on: row.is_on(),
+            at: row.at,
+            id: row.id,
+            parts: row.parts.into_iter().map(|p| p.what).collect(),
+        })
+        .collect()
+}
+
 fn worn(library: &Library, facts: &facts::Facts, id: &str) -> Theme {
     let made = library.item("madeThemes", id);
     let name = made.as_ref().and_then(|v| v["name"].as_str()).or_else(|| facts.theme(id).map(|f| f.name.as_str()));
-    let of = format!("theme:{id}");
-    let mut changes = vec![];
-    for (key, mut change) in library.live("changes") {
-        if change["of"] == of && change.is_object() {
-            change["id"] = key.into();
-            changes.push(change);
+    let mut theme = Theme {
+        id: id.into(),
+        name: name.unwrap_or(id).into(),
+        changes: edits(&library.live(changes::CHANGES), id),
+        ..Theme::default()
+    };
+    // Stored by key, but the question and the steps use the shared table's field ids.
+    if let Some(table) = fields::now() {
+        let stored = library.item("themeSettings", id);
+        for f in table.of(&library.base_of(id)).values() {
+            let v = stored.as_ref().and_then(|s| s.get(&f.key)).unwrap_or(&f.own);
+            theme.fields.push((f.id.clone(), fields::plain(v)));
         }
     }
-    let mut theme = Theme::from_json(Some(&json!({
-        "id": id, "name": name.unwrap_or(id), "fields": library.item("themeSettings", id), "changes": changes,
-    })));
-    theme.changes.sort_by(|a, b| a.at.total_cmp(&b.at));
     theme
 }
 
@@ -226,6 +245,24 @@ mod tests {
             margin_buffer_free(out, len);
             v
         }
+    }
+
+    #[test]
+    fn the_same_edits_as_the_changes_page() {
+        let all = json!({
+            "fixed": { "of": "theme:blue", "kind": "made" },
+            "mark": { "of": "theme:blue", "kind": "mark" },
+            "undo": { "of": "theme:blue", "kind": "turn" },
+            "other": { "of": "theme:red" },
+            "second": { "of": "theme:blue", "at": 2, "parts": [{ "what": "rows", "by": 1, "on": false }] },
+            "first": { "of": "theme:blue", "at": 1, "by": "hand", "parts": [{ "what": "accent", "to": "mint" }] }
+        });
+        let rows = edits(all.as_object().unwrap(), "blue");
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].id, "first");
+        assert!(rows[0].on && rows[0].by_hand);
+        assert_eq!(rows[1].parts, ["rows"]);
+        assert!(!rows[1].on);
     }
 
     #[test]
