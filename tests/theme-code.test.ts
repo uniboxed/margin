@@ -4,7 +4,6 @@ import { sanitizeTemplate } from '../app/shared/ui/sanitize.ts';
 import { allowedRemovals, change, guide, LIMIT, marked, MARK, ownCss, type Piece } from '../app/shared/ui/theme-code/piece.ts';
 import { faults, weak, type Reading, type Paper } from '../app/shared/ui/theme-code/try.ts';
 import { checkDrawing, turnOffFailed } from '../app/shared/ui/theme-code/ask.ts';
-import type { LoadedTheme } from '../app/shared/ui/theme-loader.ts';
 import { dress, savedDrawings } from '../app/shared/ui/theme-code/wear.ts';
 
 const back = '<button m-action="nav.back" aria-label="Back">Back</button>';
@@ -96,7 +95,7 @@ test('the window returns a verdict, never replacement code, and turns off just t
   const loaded = {
     id: 'blank', worn: 'made-abc', refusedDrawings: [bad],
     draw: (piece: Piece) => piece.css ? { value: 'never sent back' } : { guide: 'just this part' },
-  } as LoadedTheme;
+  };
   const host = { ask: async (name: string, data: unknown) => {
     seen.push([name, data]);
     const changes = [{ id: 'r', parts: [{ what: good, on: true }, { what: bad, on: true }] }];

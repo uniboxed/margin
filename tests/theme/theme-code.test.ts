@@ -31,8 +31,10 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           return {
             refused: theme.refusedDrawings,
             hidden: check('.tab{height:1px;min-height:1px;max-height:1px}'),
+            tinyWords: check('.tab .title{font-size:0}'),
             unreadable: check('.tab .title{background-color:#fff;color:light-dark(#000,#fff)}'),
             covered: check('.ticket{position:absolute;inset:0;width:100%;height:100%}'),
+            badArgument: theme.draw({part: 'tab', html: '<button m-action="menu.open" m-arg="missing" aria-label="Menu"></button>', wish: 'Add a menu'}),
             left: document.querySelectorAll('iframe').length,
             tabs: document.querySelectorAll('.tab svg.ticket path').length,
             radius: getComputedStyle(document.querySelector('.tab')!).borderRadius,
@@ -44,8 +46,10 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.equal(result.radius, '9px');
         assert.equal(result.original, true);
         assert.match(result.hidden.fault, /small|covered|cut off|hidden/);
+        assert.match(result.tinyWords.fault, /too small to read/);
         assert.match(result.unreadable.fault, /dark:.*contrast/);
         assert.match(result.covered.fault, /covered/);
+        assert.match(result.badArgument.fault, /argument/);
         assert.equal(result.left, 0);
         await stage.close();
       }
@@ -59,15 +63,19 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       const original = template('arcadia', part);
       const tabs = '<span data-keep="tabs"></span>';
       assert.ok(original.includes(tabs));
-      const html = original.replace(tabs, '').replace(/<section [^>]*m-scroll="tabs"[^>]*>/, (m) => m + tabs)
+      let html = original.replace(tabs, '').replace(/<section [^>]*m-scroll="tabs"[^>]*>/, (m) => m + tabs)
         .replace(/<button [^>]*m-action="nav.forward"[^>]*>.*?<\/button>/s, '<button class="bar-button new-one" m-action="nav.reload" aria-label="Refresh">↻</button>');
-      const wish = 'Move tabs to the top and remove Forward';
-      const stage = await Stage.open(browser, 'arcadia', 'light', saved({ part, html, remove: ['nav.forward'], wish }));
+      const area = html.match(/<div class="tab-viewport">.*?<span class="tab-scroller"[^>]*><\/span>\s*<\/div>/s)![0];
+      const address = '<span data-keep="address"></span>';
+      html = html.replace(area, '').replace(address, area + address);
+      const css = '.tab-viewport{flex: 1 1 auto;max-height:480px}.tabs-section{padding-bottom:6px}';
+      const wish = 'Move tabs to the top, remove Forward and put a new Refresh button in its place';
+      const stage = await Stage.open(browser, 'arcadia', 'light', saved({ part, html, css, remove: ['nav.forward'], wish }));
       await stage.mount();
       const { page } = stage;
       const result = await page.evaluate(() => {
         const { theme } = (window as any).__rt;
-        return { refused: theme.refusedDrawings, ahead: document.querySelector('.tabs')!.getBoundingClientRect().top < document.querySelector('.pins-section')!.getBoundingClientRect().top,
+        return { refused: theme.refusedDrawings, ahead: document.querySelector('.tabs')!.getBoundingClientRect().top < document.querySelector('.address-bar')!.getBoundingClientRect().top,
           forward: !!document.querySelector('.top [aria-label="Forward"]') };
       });
       assert.deepEqual(result, { refused: [], ahead: true, forward: false });

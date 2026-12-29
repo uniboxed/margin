@@ -1026,3 +1026,23 @@ fn theme_drawings_are_named_rows_and_switch_independently_even_in_one_turn() {
     assert!(!w.try_ask("theme.change", drawing("Too long", &"x".repeat(65536))).outcome.ok);
     assert!(!w.hand("arcadia", json!({"marginDrawing1798000000010":"arbitrary"})));
 }
+
+#[test]
+fn theme_drawings_survive_the_made_theme_and_ignore_ordinary_field_support() {
+    let w = World::new();
+    let made = w.ask("theme.make", json!({"name":"Cut Paper","base":null,"values":{"ground":"slate"}}));
+    let text = json!({"part":"tab","css":".tab{border-radius:8px}"}).to_string();
+    for theme in ["luna", "macintosh", "dos", made["theme"].as_str().unwrap()] {
+        let ask = json!({"theme": theme, "by":"asked","name":"Round tabs","wish":"round the tabs",
+            "parts":[{"what":"drawing","to":text}]});
+        let row = w.ask("theme.change", ask);
+        let list = w.list(theme);
+        let part = &list["changes"][0]["parts"][0];
+        assert!(part.get("gone").is_none());
+        assert_eq!(part["to"], true);
+        let values = w.kept(theme);
+        assert!(values.as_object().unwrap().iter().any(|(k, v)| k.starts_with("marginDrawing") && v == &text));
+        w.ask("theme.turn", json!({"rows":[row["change"]],"on":false}));
+        assert!(!w.kept(theme).to_string().contains("marginDrawing"));
+    }
+}

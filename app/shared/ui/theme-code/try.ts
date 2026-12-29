@@ -110,6 +110,10 @@ function read(doc: Document, view: View, mode: Scheme, context: ActionContext): 
     if (e.closest('svg') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
     const r = e.getBoundingClientRect();
     const what = e.localName + (e.classList.length ? '.' + e.classList[0] : '');
+    if ([...e.childNodes].some((n) => n.nodeType === 3 && /[\p{L}\p{N}]/u.test(n.textContent ?? ''))) {
+      const size = parseFloat(win.getComputedStyle(e).fontSize);
+      if (size < 9 || !r.width || !r.height) faults.push(what + ' has text too small to read (' + size + ' px).');
+    }
     if (r.width && r.height && (r.left < -1 || r.right > win.innerWidth + 1 || r.top < -1 || r.bottom > win.innerHeight + 1)
       && !e.closest('[m-scroll]')) faults.push(what + ' is outside the window.');
     if (Math.min(r.right, page.right) - Math.max(r.left, page.left) > 2 && Math.min(r.bottom, page.bottom) - Math.max(r.top, page.top) > 2)

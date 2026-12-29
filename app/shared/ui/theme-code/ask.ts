@@ -7,8 +7,9 @@ import { wornId } from '../theme-names.ts';
 import type { Piece } from './piece.ts';
 
 type Window = Pick<Host, 'ask'>;
+type WornTheme = Pick<LoadedTheme, 'id' | 'worn' | 'draw' | 'refusedDrawings'>;
 type Question = { id: string, theme: string, piece: Piece, wish: string };
-export async function checkDrawing(host: Window, current: () => LoadedTheme | null, request: Question) {
+export async function checkDrawing(host: Window, current: () => WornTheme | null, request: Question) {
   const { id, piece, theme, wish } = request;
   const deadline = performance.now() + 3000;
   let loaded = current();
@@ -23,7 +24,7 @@ export async function checkDrawing(host: Window, current: () => LoadedTheme | nu
 
 /** Keep the change, including its name and the drawing itself, but turn off exactly the pieces that failed.
  *  There may also be an older drawing folded into the starting settings with no switch. It remains skipped. */
-export async function turnOffFailed(host: Window, loaded: LoadedTheme) {
+export async function turnOffFailed(host: Window, loaded: WornTheme) {
   const failed = loaded.refusedDrawings;
   if (!failed?.length) return;
   const answer = await host.ask?.('theme.changes', { theme: wornId(loaded) });
