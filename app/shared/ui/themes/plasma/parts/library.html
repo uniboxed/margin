@@ -11,7 +11,7 @@
           <label class="lib-search"><!-- icon: search --><svg class="line-icon lib-magnifier"></svg><input type="text" m-input="library-search" m-attr:placeholder="{{library.searchLabel}}" m-attr:aria-label="{{library.searchLabel}}" autocomplete="off" spellcheck="false"></label>
           <m-if test="library.filter"><button class="lib-filter" m-class:active="{{library.filtered}}" m-attr:aria-expanded="{{library.filtering}}" data-help="Filter" m-action="library.filter" m-arg="toggle"><!-- icon: filter --><svg class="line-icon"></svg><span class="lib-word">Filter</span></button></m-if>
         </div>
-        <m-else><h2 class="lib-title-bar">{{library.label}}</h2></m-else>
+        <m-else><m-if test="library.wide"><h2 class="lib-title-bar">{{library.label}}</h2></m-if></m-else>
       </m-if>
     </header>
     <nav class="lib-rail" aria-label="Library sections">

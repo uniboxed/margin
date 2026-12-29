@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { chromium, webkit, type Browser, type Page } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { library, made, mountSpaces, type Space, type SpacesOptions } from './spaces-fixture.ts';
+import { holdClock } from './film-spaces.ts';
 import { elapse, scaled } from '../support/wait.ts';
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
@@ -88,7 +89,7 @@ for (const [name, engine] of ENGINES) {
         w.send('state', { state });
       }, state);
       await page.evaluate(async () => { const w = window as any; for (let i = 0; i < 20; i++) await w.frame(); w.told.length = 0; });
-      const seen = await drag(page, -14, 26, '.margin-sidebar .tabs-section .tab', ['--lib-p', '--card-shift', '--card-left', '--m-library-progress']);
+      const seen = await drag(page, -14, 26, '.margin-sidebar .tabs-section .tab', ['--lib-p', '--card-shift', '--card-left', '--m-library-progress', '--bars']);
       const moved = seen.slice(1);
       assert.ok(new Set(moved.map((s) => s.library)).size === moved.length && moved.at(-1)!.page > moved[0].page + 40, `${moved[0].page} to ${moved.at(-1)!.page}`);
       for (const s of moved) assert.deepEqual(s.rows, moved[0].rows);
@@ -101,6 +102,37 @@ for (const [name, engine] of ENGINES) {
       assert.ok(during.drawn > 4 && during.drawn < 45, JSON.stringify(during));
       await page.evaluate(() => (window as any).lift());
       await page.waitForFunction((n) => { const list = document.querySelector('.library m-spacer')?.parentElement; return !document.querySelector('.m-swiping') && !!list && list.children.length > n * 1.6; }, during.drawn, { timeout: scaled(4000) });
+    });
+  });
+
+  each('the Library\'s slide over the page, from a hidden sidebar and from one brought out: no row is given anything new', async (browser) => {
+    for (const out of [false, true]) await shown(browser, { spaces: [HOME, WORK], crowded: true, settings: { sidebarPinnedOpen: false } }, async (page) => {
+      if (out) { await page.mouse.move(640, 300); await page.mouse.move(1, 300, { steps: 3 }); await page.waitForFunction(() => document.querySelector('.arcadia')!.getAttribute('data-sidebar') === 'peek', null, { timeout: scaled(4000) }); }
+      await holdClock(page);
+      const state = library([HOME, WORK], 'home', { crowded: true, settings: { sidebarPinnedOpen: false } });
+      state.archive = Array.from({ length: 54 }, (_, i) => ({ id: `a-${i}`, url: `https://old${i}.example/`, title: `Put away ${i}`, spaceId: 'home', favIconUrl: '', closedAt: Date.now() - i * 3_600_000 }));
+      await page.evaluate((state) => (window as any).send('state', { state }), state);
+      for (const action of ['library.open', 'library.close']) {
+        const seen = await page.evaluate(async (action) => {
+          const w = window as any, root = document.querySelector<HTMLElement>('.arcadia')!, out: { p: string, rows: string }[] = [];
+          const names = ['--lib-p', '--card-shift', '--card-left', '--m-library-progress', '--bars', '--side-seen', '--m-library-home', '--m-library-more', '--m-library-tall', '--m-library-x', '--m-library-y', '--lib-up'];
+          w.marginApp.devDispatch(action);
+          for (let i = 0; i < 40 && (i < 5 || root.hasAttribute('m-library-swipe')); i++) {
+            await w.tick(16);
+            if (!root.hasAttribute('m-library-swipe')) continue;
+            const rows = ['.margin-sidebar .tabs-section .tab', '.library .lib-row'].map((sel) => {
+              const row = document.querySelector(sel);
+              if (!row) throw new Error('missing ' + sel);
+              const style = getComputedStyle(row);
+              return [style.color, ...names.map((k) => style.getPropertyValue(k).trim())].join('|');
+            });
+            out.push({ p: root.style.getPropertyValue('--m-library-progress'), rows: rows.join('\n') });
+          }
+          return out;
+        }, action);
+        assert.ok(new Set(seen.map((s) => s.p)).size > 3, `${action}: ${seen.length} frames`);
+        assert.deepEqual([...new Set(seen.map((s) => s.rows))].length, 1, `${out ? 'brought out' : 'hidden'}, ${action}: ${[...new Set(seen.map((s) => s.rows.split('\n')[0]))].slice(0, 3).join('  ')}`);
+      }
     });
   });
 

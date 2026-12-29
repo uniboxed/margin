@@ -281,6 +281,12 @@ test('a Library translation must preserve all pane identities, gaps and sizes', 
     panes: [{ id: 'one', rect: [260 + x, 48, 500, 744] }, { id: 'two', rect: [772 + x, 48, 500, 744] }],
   });
   assert.equal(pageTranslation(at(100), at(30)), -70);
+  const under = at(30);
+  under.insets.top += 40;
+  under.insets.bottom -= 40;
+  assert.equal(pageTranslation(at(100), under), null, 'its panes stayed');
+  for (const p of under.panes) p.rect[1] += 40;
+  assert.equal(pageTranslation(at(100), under), -70, 'down under a look\u2019s bars on the way');
   const moved = at(30);
   moved.panes[1].rect[0]++;
   assert.equal(pageTranslation(at(0), moved), null);

@@ -260,8 +260,8 @@ What holds in all of them, and what your rules must leave so:
 ### What there is to work with
 
 - **The classes on the window** come from `packages.ts` `ARCADIA_LOOKS` (`look-bar`): `bar`, `strip`, `foot`, `side`, `lid` (above), `title` (the space's name over the
-  favorites), `rows` (favorites as rows), `names` (the spaces' names at the bottom), `cards` (rows on cards of its own, whatever
-  the space's background), `sites` (a tab marked by its site: `sameSite`).
+  favorites), `rows` (favorites as rows), `names` (the spaces' names at the bottom, in a bar with the room for them), `cards` (rows on
+  cards of its own, whatever the space's background), `sites` (a tab marked by its site: `sameSite`).
 - **Tokens**, set on `.arcadia.<id>`, light and dark in one place (`light-dark()`). base.css hands them on wherever Arcadia sets its
   own (a space sliding in, a background, more contrast, menus, Settings), so use them in an owned part too and every setting
   works in it:
@@ -307,24 +307,28 @@ What holds in all of them, and what your rules must leave so:
 
 ### How much room the spaces take
 
-The tab list is what the sidebar is for, so everything else in it is small. In every built-in, at 264 px, at 200 px and out over the page
-(`tests/theme/spaces-room.test.ts` holds them to it, with seven spaces in a window 1073 px high):
+The tab list gets at least 70% of a 1073 px window's height in a 264 px sidebar with nothing playing. At 200 px and out over
+the page it gets at least 66%. Take that room from gaps, decoration and repeated words. Keep the controls, even when folded.
 
-- **All spaces together: one row, 40 px high at most, or a rail 44 px wide.** Their icons alone, evenly spaced, each at least 20 px to hit (16
-  in a sidebar under 240 px), none cut. More than fit get narrower, then the row scrolls (`overflow: auto hidden`; `m-fit="items"` brings the
-  one in front into view) or the others turn to dots, as Arcadia's do. The + stays in reach.
-- **The other spaces' names only where there's real room**: in a bar across the window, or docked from 300 px on. Else in the tooltip
-  (`.chip-tip`) and in what VoiceOver says (`s.label`).
-- **The name of the space in front once, on one line, 32 px at most.** Its place is the list's title, where it's renamed (`m-rename="space"`),
-  so not in the switcher, the address or the window's caption too. A front button in a taskbar has its picture, or its page's title.
-- **The list has at least 70% of the sidebar's height, 66% at 200 px and out over the page**, with nothing playing. Win it from what's empty,
-  said twice or only decoration, never from the rows, a target's size, or by taking a control away: move it, fold it, or show it under the
-  pointer.
-- **What plays costs 56 px at most**, its margins with it: one row, what plays and the key that stops it. The other keys come over it with
-  the pointer or the keys on it (`.mini-player:is(:hover, :has(:focus-visible))`), the deck standing on its foot, so nothing under the pointer
-  moves.
+- **Use one row up to 40 px high or a rail up to 44 px wide.** Leave at least 20 px to press each space. Seven fit at 200 px.
+  For more than fit, let the row scroll (`overflow: auto hidden` and `m-fit="items"` bring the current space into view), or
+  show the other spaces as dots as Arcadia does. Keep New in reach.
+- **Give each space a clear mark.** Aim for at least 3:1 against its ground. On a pale gradient even a full-strength ✨ can be hard
+  to see. Two or three layers of `text-shadow: 0 0 1px` in the foreground color outline it. Without an icon, use the space's first
+  letter on its color, a folder, a drive or a number.
+- **Say the current space's name once**, on a single line up to 32 px high where the person renames it (`m-rename="space"`).
+  A theme with a large headline can keep it when docked at 240 px or wider in a window at least 820 px high.
+  Show other spaces' names only in a bar across the window or a docked sidebar at least 300 px wide. Their tooltips
+  (`.chip-tip`) and VoiceOver labels (`s.label`) give the names everywhere else.
+- **Keep tooltips clear of the scroller.** Position them from the bar, leaving the button unpositioned, or use `fixed` with
+  an explicit edge or anchor. A static position can point back to where the button was before the row scrolled. Leave room
+  for a long name to wrap inside the window.
+- **Playing costs at most 56 px**, margins included. Show the title and pause button at rest. Other tracks and controls can
+  appear over the list on hover and keyboard focus (`.mini-player:is(:hover, :has(:focus-visible))`). Keep the button
+  under the pointer still. Clip a folded menu's cells so focus can open it and VoiceOver can reach them.
 
-A tip in a row that scrolls would be cut by it: place it from the bar (its `.chip` not positioned) or `fixed`.
+`tests/theme/spaces-room.test.ts` checks the room, targets and player with seven spaces, and tries one, fifteen and 25 at
+the ends of the width range. `tests/theme/every-theme.test.ts` checks the tooltip over the player both docked and out over the page.
 
 ### As quick as Arcadia
 
@@ -1104,8 +1108,10 @@ host. Immutable: rows that didn't change are the same objects.
   Each section also has a boolean for each section id. For example, inside a loop over `library.sections` as `sec`,
   `<m-if test="sec.media">` draws the media icon only for that button, so other buttons skip its SVG and animations.
   The app draws their private contents and the Media, Downloads and Boosts lists inside the open Library. The theme
-  gets no history results, file names or Easel contents. `search` means the theme draws a field (in Arcadia only for
-  Archived Tabs), with `searchLabel` (its placeholder, "Search Archive…") and `query`, `filter` (archive date ranges), `archive` (Archived Tabs shown) with `groups[]` (`label`: "Today", "Yesterday",
+  gets no history results, file names or Easel contents. `search` means the theme draws the field: one, at the same place
+  in every section but Spaces, whose list Margin draws under it (`.lib-main`'s last child, after your name and field; what
+  you give `.lib-list`, its room and its rows', say again in `parts/activity.css` and `parts/library-panels.css`), with
+  `searchLabel` (its placeholder, "Search Archive…") and `query`, `filter` (archive date ranges), `archive` (Archived Tabs shown) with `groups[]` (`label`: "Today", "Yesterday",
   "3 days ago"…, Arc's headings; `rows[]`: an archived tab's face, `id`, `address`: its URL as Arc writes it),
   `items[]` (the same as one list, for a windowed `<m-for>`: a day's heading, `day` true, `kind` 'day', `label`, before
   its rows, `day` false, `kind` 'archived', each as in `rows[]`) and `hasGroups`, `empty` (Arc's own words for a section with nothing to list: `title` ('' for none), `text`, and `x` with
@@ -1237,8 +1243,8 @@ else is ignored and logged.
   way, is answered "Not Now"). Draw a close on a notice, named
   `{{notice.closeLabel}}`: Escape closes it too.
 - Arc's Library: `library.open` (slid in where your swipe has Arc's ends, else at once), `library.close`,
-  `library.section` (one of `library.sections[].id`). The archive search is `<input m-input="library-search">` (Escape clears it,
-  then closes the Library); a row restores its tab with `archive.restore` and deletes it with `archive.remove`.
+  `library.section` (one of `library.sections[].id`). The search is `<input m-input="library-search">`, over every section (Escape clears it,
+  then closes the Library; Enter opens the first row, ↓ goes to the first in sight; in Link Routing it finds a rule and adds one); a row restores its tab with `archive.restore` and deletes it with `archive.remove`.
   Opened by a press it focuses that field, else your `.lib-main` (give it `tabindex="-1"`). On a space's card:
   `space.menu` (that space's menu, at your button), `today.clear` with the space's id, and `m-drag="space"` on what a
   card is moved by: Margin moves the cards (`m-drag-space` on your root, `m-dragging` on the card) and asks for the order.
@@ -1384,7 +1390,14 @@ Classes and variables Margin sets for you to style:
   `--m-library-progress` (0 to 1, how far it's come, every frame as it settles too; the box button's `library.open`
   and the back arrow's `library.close` slide it the same way), and you draw it (Arcadia: the Library sliding in, the
   space shrinking and fading, the page card beside it). Give the Library itself `m-swipe="spaces"` too: a swipe toward
-  the next space over it takes it back. Past the last space the rubber band as before, and the `m-swipe` element has
+  the next space over it takes it back. From a hidden sidebar (or one brought out over the page) and back to one,
+  the root has `m-library-over` meanwhile (`hidden`; `peek`, opening out of a sidebar brought out over the page; `back`,
+  closing onto one: it stands in its place from the first frame, the Library over it, and `--m-library-x` and `--m-library-y`
+  are how far the page has to go), `--m-library-home` (px from the page's place beside the
+  sidebar to where it is without one), `--m-library-y` (px down from there to clear any bars the Library brings),
+  `--m-library-more` and `--m-library-tall` (px wider and taller there). Move the page from there, at that size all the way
+  (Arcadia's `--card-shift`; a look has it by itself, its bars over the page come and go by `--bars`, and what it draws of the
+  sidebar outside the sidebar's own box goes by `--side-seen`, 0 then). Past the last space the rubber band as before, and the `m-swipe` element has
   `m-pull`, `--m-pull` (px drawn) and `--m-pull-progress` (0 to 1 of 24 px), `m-pull-armed` past 24 px; let go armed,
   Create a Space opens at once; `m-pull-leaving` for 160 ms after (let your "+" go). While Create a Space is open, mark
   its part `data-swipe-pane`: a swipe toward the previous space moves it, the space beside it, and takes it away;
@@ -1671,7 +1684,7 @@ and your own boxes round them. A piece you leave out still shows, after the rest
 | --- | --- |
 | `site-panel` | `title`, `actions`, `navigation`, `extensions`, `settings`, `foot`, `more` |
 | `picker` | `title`, `field`, `presets`, `picture`, `slider`, `dial`, `foot` |
-| `library-panels` | `title`, `form`, `search`, `list`, `status`, `foot` |
+| `library-panels` | `form`, `list`, `status`, `foot` |
 | `theme-store` | `title`, `back`, `space`, `find`, `modes`, `done`, `groups`, `sort`, `body` |
 
 **The windows outside the page** (`pip`, `quit`, `chat`) can't read a sheet. The page reads your tokens once a look

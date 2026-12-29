@@ -1,21 +1,18 @@
 /* Easels, Link Routing and Boosts on the departures board: its head says which it is; a white disc, a name and a line to each. */
 @layer margin-library-panels {
   :host { gap: 8px; padding: 10px 12px 0; color: #ffffff; font: 500 14px/20px var(--k-font); overflow: hidden; }
-  .ui-bar { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
-  .ui-field { flex: none; }
   form { gap: 8px; }
-  form .ui-field { flex: 1 1 100%; }
   form .ui-select { appearance: none; flex: 1 1 100px; width: auto; padding-right: 26px; background: linear-gradient(45deg, transparent 50%, #ffffff 0) calc(100% - 15px) 13px / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, #ffffff 0) calc(100% - 10px) 13px / 5px 5px no-repeat, #2a2f36; }
   form .ui-select:hover { background-color: #3b424b; }
   form .ui-button { flex: 0 0 auto; height: 32px; }
   .ui-list { padding: 0 0 8px; }
   .ui-row { gap: 12px; border: 0; box-shadow: inset 0 -1px #2f353d; font-weight: 600; }
-  .item { height: 50px; padding: 0 10px 0 8px; font-size: 15px; }
-  .item i { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #ffffff; color: #14171b; }
-  .item svg { width: 16px; height: 16px; stroke-width: 2; }
-  .item small { margin: 0; font-weight: 500; }
-  section { min-height: 50px; padding: 0 2px 0 8px; font-size: 15px; }
-  section span { padding: 5px 0; }
+  .item { min-height: 44px; padding: 0 10px 0 8px; font-size: 15px; line-height: 20px; }
+  .item i { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #ffffff; color: #14171b; }
+  .item svg { width: 14px; height: 14px; stroke-width: 2; }
+  .item small { margin: 0; font-weight: 500; line-height: 18px; }
+  section { min-height: 44px; padding: 0 2px 0 8px; font-size: 15px; }
+  section span { padding: 3px 0; }
   section label { margin: 0; color: #d3d7dc; opacity: 1; font: 500 13px/18px var(--k-font); }
   section label:hover { color: #ffffff; }
   section label:focus-within { outline: 2px solid var(--t-out); }

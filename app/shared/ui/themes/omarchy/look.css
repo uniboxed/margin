@@ -160,10 +160,16 @@
 .arcadia:where(.omarchy)[data-side="right"][m-page-slides]:not([m-sidebar-fixed]) .wall { left: calc(var(--card-far) - var(--card-shift)); right: var(--card-left); }
 .arcadia:where(.omarchy)[m-page-slides]:not([m-sidebar-fixed]) .wall-in { right: calc(var(--card-shift) - var(--card-far)); }
 .arcadia:where(.omarchy)[data-side="right"][m-page-slides]:not([m-sidebar-fixed]) .wall-in { right: auto; left: calc(var(--card-shift) - var(--card-far)); }
+.arcadia.omarchy[m-library-over][m-page-slides][m-library-swipe]:not([m-sidebar-fixed], [data-side="right"]) .wall { right: calc(var(--card-far) - var(--m-library-more, 0px)) !important; }
+.arcadia.omarchy[data-side="right"][m-library-over][m-page-slides][m-library-swipe]:not([m-sidebar-fixed]) .wall { left: calc(var(--card-far) - var(--m-library-more, 0px)) !important; }
 .arcadia:where(.omarchy)[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .wall { translate: var(--m-library-offset, none); }
 .arcadia:where(.omarchy)[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .wall-in { translate: calc(-1 * var(--m-library-offset, 0px)); }
-.arcadia:where(.omarchy)[m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .wall-in { right: calc(-1 * var(--card-far)); transform: translateX(calc(-1 * var(--card-shift))); }
-.arcadia:where(.omarchy)[data-side="right"][m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .wall-in { right: auto; left: calc(-1 * var(--card-far)); transform: translateX(var(--card-shift)); }
+.arcadia:where(.omarchy)[m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .wall-in { right: calc(var(--m-library-more, 0px) - var(--card-far)); transform: translateX(calc(-1 * var(--card-shift))); }
+.arcadia:where(.omarchy)[data-side="right"][m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .wall-in { right: auto; left: calc(var(--m-library-more, 0px) - var(--card-far)); transform: translateX(var(--card-shift)); }
+/* (From a hidden sidebar and back to one the page goes up and down too, as tall as it is there: what's cut out of the picture with it.) */
+.arcadia.omarchy[m-library-over][m-page-slides][m-library-swipe] .wall { --o-x: var(--m-library-offset, 0px); --o-y: var(--lib-up); margin-bottom: calc(-1 * var(--m-library-tall, 0px)); translate: var(--o-x) var(--o-y) !important; }
+.arcadia.omarchy[m-library-over="back"][m-page-slides][m-library-swipe] .wall { --o-x: round(calc(var(--m-library-x, 0px) * var(--lib-p)), 1px); --o-y: round(calc(var(--m-library-y, 0px) * var(--lib-p)), 1px); }
+.arcadia.omarchy[m-library-over][m-page-slides][m-library-swipe] .wall-in { translate: calc(-1 * var(--o-x)) calc(-1 * var(--o-y)) !important; }
 .arcadia:where(.omarchy):not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .wall { display: none; }
 /* An empty space is an empty workspace: the bare wallpaper, no page's tile (launcher.css); Settings has its own tile on it. */
 .arcadia.omarchy { isolation: isolate; }
