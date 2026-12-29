@@ -738,6 +738,13 @@ impl Core {
                     return;
                 }
             }
+            Target::Private { .. } => {
+                let shown = self.show_private(w, item).await;
+                self.refresh_loading();
+                if !shown {
+                    return;
+                }
+            }
             Target::Margin { page } => {
                 // One of Margin's own pages (Settings): drawn by Margin's window itself in its page area, nothing
                 // hosted for it. What this window hosted is parked (its row shows it again).
@@ -1368,7 +1375,8 @@ impl Core {
                     }
                 }
             }
-            None => {}
+            // (Closed by its window's own close, never as an item of the library's: private.rs.)
+            Some(Target::Private { .. }) | None => {}
         }
         self.edit(Field::MarginOpen, |s| s.margin_open.remove(item));
         self.note(format!("{item}: closed"));
@@ -1467,6 +1475,9 @@ impl crate::library::RequestSink for Core {
     fn changed(&self, collections: &std::collections::BTreeSet<String>) {
         if collections.contains("splits") || collections.contains("tabs") {
             self.pane_check_soon();
+        }
+        if collections.contains("spaces") {
+            self.private_spaces_changed();
         }
     }
 }

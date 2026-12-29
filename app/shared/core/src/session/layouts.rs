@@ -661,8 +661,8 @@ impl Core {
                     self.edit(Field::Labels, |s| s.labels.insert(target.id(), "Safari".into()));
                     parts.push(Part { item, target, profile: Some(p), url, role, rect });
                 }
-                Target::Margin { .. } => {
-                    self.note(format!("layout: {item}: Margin's own page isn't laid out beside others"));
+                Target::Margin { .. } | Target::Private { .. } => {
+                    self.note(format!("layout: {item}: never laid out beside others"));
                     if i == 0 {
                         return Laid::Before;
                     }

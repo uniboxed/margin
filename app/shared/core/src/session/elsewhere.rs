@@ -13,6 +13,7 @@ use super::exec::{Either, first_of};
 use super::hosting::{Ended, HostTarget};
 use super::target::Target;
 use super::{Command, Core, Field, object};
+use crate::browsers;
 use crate::hosted_browser::Role;
 use crate::page::Pace;
 
@@ -73,6 +74,10 @@ impl Core {
     /// (120 characters at most: counted as Unicode scalars, as step 1's caps), and the app it's shown with. None: no
     /// such item.
     pub(crate) fn card_name(&self, item: &str) -> Option<(String, String)> {
+        // (Said by its browser's name: a private window has no other word of its own.)
+        if let Some(p) = self.private(item) {
+            return Some((browsers::name(&p.browser).into(), browsers::mac_bundle(&p.browser).unwrap_or("").into()));
+        }
         let value = self.item_value(item)?;
         let (name, app) = match self.target_of(item) {
             Some(Target::App { bundle, name }) => (self.ports.app_name(&bundle).unwrap_or(name), bundle),
@@ -146,7 +151,7 @@ impl Core {
                 "Margin's window {window} in front while window {other} is being shown its item {item}: left there"
             ));
         }
-        if self.item_value(&item).is_none() {
+        if !self.item_there(&item) {
             self.set_elsewhere_item(window, None);
             return self.ports.set_elsewhere(w, None, None, None);
         }
