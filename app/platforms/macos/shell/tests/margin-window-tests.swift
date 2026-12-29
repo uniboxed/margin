@@ -237,6 +237,8 @@ func marginWindowTests() {
     check("hosted: Ask keeps ⌃⌘I", MarginMenu.item(.ask, in: with).map { $0.keyEquivalent == "i" && $0.keyEquivalentModifierMask == [.command, .control] } == true)
     check("hosted: each is a word to the window's page", MarginMenuAction.ask.effect == .page(#"{"type":"command","name":"ask-intelligence"}"#) && MarginMenuAction.editTheme.effect == .page(#"{"type":"command","name":"edit-theme"}"#)
           && MarginMenuAction.themeChanges.effect == .page(#"{"type":"command","name":"theme-changes"}"#))
+    check("facts: what the build says of Margin is taken by the core, a folder without it isn't", Shell.handFacts(from: testAppRoot)
+          && !Shell.handFacts(from: testAppRoot.appendingPathComponent("pictures")))
     // The Spaces menu: them by name as it opens, the one shown ticked, once however often it opens; Pin Tab by what's shown.
     if let spaces = bar.items[5].submenu {
         var went: [Int] = []

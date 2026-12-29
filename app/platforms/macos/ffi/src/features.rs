@@ -46,6 +46,17 @@ pub unsafe extern "C" fn margin_has_feature(name: *const u8, len: usize) -> bool
     crate::data::text(name, len).is_some_and(|name| FEATURES.iter().any(|f| f.name() == name))
 }
 
+/// What Margin knows about itself, as the build wrote it into the app (margin-core chat/facts.rs), handed over once at the
+/// start; any thread. False: it couldn't be read, and nothing changed.
+///
+/// # Safety
+/// `file` points at `len` readable bytes (or null: false).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_facts_set(file: *const u8, len: usize) -> bool {
+    // SAFETY: the caller's word above.
+    !file.is_null() && margin_core::chat::facts::set(unsafe { std::slice::from_raw_parts(file, len) })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -59,6 +70,14 @@ mod tests {
         for f in Feature::ALL {
             assert_eq!(has(f.name()), FEATURES.contains(f), "{f:?}");
         }
+    }
+
+    #[test]
+    fn what_margin_knows_of_itself_is_handed_over() {
+        let set = |file: &[u8]| unsafe { margin_facts_set(file.as_ptr(), file.len()) };
+        assert!(!unsafe { margin_facts_set(std::ptr::null(), 3) } && !set(b"{"));
+        assert!(set(br#"{"v":1,"lines":[{"id":"margin","kind":"thing","name":"Margin","words":[],"text":"It is."}]}"#));
+        assert_eq!(margin_core::chat::facts::now().lines[0].text, "It is.");
     }
 
     #[test]

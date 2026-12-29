@@ -6,6 +6,8 @@
 //! The app's words to the page are two pushes of their own, `ask` (`{ chat, rev, add }`) and `ai` (`{ rows }`), never
 //! part of the state that goes with every change.
 
+pub mod facts;
+
 use serde_json::{Map, Value, json};
 
 /// What a page may ask of Ask, and of the AIs.
