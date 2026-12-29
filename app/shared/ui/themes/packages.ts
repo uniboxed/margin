@@ -43,7 +43,7 @@ export const ARCADIA_LOOKS: Readonly<Record<string, Look>> = Object.freeze({
   dos: { strip: true, foot: true, lid: true },
   linear: { cards: true },
   vercel: { cards: true },
-  airbnb: { cards: true },
+  airbnb: { strip: true, cards: true },
   duolingo: { cards: true },
   'teenage-engineering': { cards: true },
   raycast: { cards: true },

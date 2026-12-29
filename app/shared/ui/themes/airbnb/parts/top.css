@@ -1,0 +1,41 @@
+/* The header's buttons: 36 px circles of the lightest gray. Over the page the same row is the panel's first. */
+.airbnb .margin-sidebar .top { position: relative; flex: none; display: flex; align-items: center; gap: 4px; height: 36px; margin: 12px 0 10px; }
+.airbnb .margin-sidebar :is(.keep-open, .top .nav) { --tool: clamp(26px, (var(--width) - 128px) / 4, 36px); position: relative; flex: none; display: grid; place-items: center; box-sizing: border-box; width: var(--tool); height: var(--tool); padding: 0; border-radius: 50%; background: none; color: var(--a-ink); }
+.airbnb .margin-sidebar :is(.keep-open, .top .nav)::before { content: none; }
+.arcadia.airbnb .margin-sidebar .top svg.k-i { width: 20px; height: 20px; opacity: 1; pointer-events: none; }
+.airbnb .margin-sidebar :is(.keep-open, .top .nav):hover { background: var(--a-fill); }
+.airbnb .margin-sidebar :is(.keep-open, .top .nav):active { background: var(--a-fill-over); transform: scale(.94); }
+.airbnb .margin-sidebar :is(.keep-open, .top .nav):focus-visible { outline: 2px solid var(--a-ring); outline-offset: 0; }
+.airbnb .margin-sidebar .top .spacer { flex: 1; align-self: stretch; min-width: 0; }
+.airbnb .margin-sidebar .nav > svg { grid-area: 1 / 1; }
+.arcadia.airbnb .margin-sidebar .nav:not(.loading) > .nav-stop, .arcadia.airbnb .margin-sidebar .nav.loading > .nav-reload { opacity: 0; transform: scale(.6) rotate(60deg); }
+.airbnb[data-side="right"] .toggle-icon { scale: -1 1; }
+.arcadia.airbnb.creating .margin-sidebar .top .nav, .arcadia.airbnb[m-page-toolbar] .margin-sidebar .top .nav { display: none; }
+
+/* The window's buttons: the steppers beside "Guests", thin rings with a thin sign. */
+.airbnb .window-controls { flex: none; display: flex; align-items: center; gap: 8px; margin: 0 6px 0 0; }
+.airbnb .window-controls:empty { display: none; }
+.airbnb .air-step { position: relative; flex: none; display: grid; place-items: center; box-sizing: border-box; width: 24px; height: 24px; padding: 0; border: 1px solid var(--a-edge); border-radius: 50%; background: var(--a-raised); color: var(--a-gray); }
+.airbnb .air-step::after { content: ""; position: absolute; inset: -5px; }
+.airbnb .air-step svg { display: block; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.airbnb .air-step:hover { border-color: var(--a-ink); color: var(--a-ink); }
+.airbnb .air-shut:hover { border-color: var(--a-red); background: var(--a-red); color: #ffffff; }
+.airbnb .air-step:active { transform: scale(.92); }
+.airbnb .air-step:focus-visible { outline: 2px solid var(--a-ring); outline-offset: 2px; }
+.airbnb .window-controls:not([data-front], :hover) .air-step { border-color: var(--a-line); color: transparent; }
+.airbnb .window-controls[data-full] .grow, .airbnb .window-controls:not([data-full]) .shrink { display: none; }
+
+/* The header across the window: from white to the lightest gray, a hairline under it; the search in its middle. */
+.arcadia.airbnb:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { gap: 4px; box-sizing: border-box; padding: 0 16px; border-bottom: 1px solid var(--a-hair); background: linear-gradient(var(--a-raised), light-dark(#f8f8f8, #151515)); }
+.arcadia.airbnb:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .window-controls { margin-right: 10px; }
+.arcadia.airbnb:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .top .spacer { flex: 0 1 max(0px, var(--width) - 172px); }
+.arcadia.airbnb:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .air-gap { align-self: stretch; min-width: 8px; }
+.airbnb .air-gap-before { flex: 1 9999 0; }
+.airbnb .air-gap-after { flex: 1 9999 calc(var(--width) + 112px); }
+.airbnb .air-where { display: none; }
+.arcadia.airbnb[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .air-where { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--a-ink); font-size: 14px; font-weight: 600; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+.arcadia.airbnb[m-page-toolbar] { --k-strip: 52px; }
+@media (prefers-reduced-motion: no-preference) {
+  .airbnb .margin-sidebar :is(.keep-open, .top .nav), .airbnb .air-step { transition: transform 180ms var(--a-move), background-color 120ms linear, border-color 120ms linear; }
+  .airbnb .margin-sidebar .nav > :is(.nav-stop, .nav-reload) { transition: opacity 120ms linear, transform 260ms var(--a-move); }
+}
