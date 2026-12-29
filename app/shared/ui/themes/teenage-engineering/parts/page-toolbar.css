@@ -13,7 +13,7 @@
 .teenage-engineering m-page-toolbar button:focus-visible { outline: var(--focus); outline-offset: 0; }
 .teenage-engineering m-page-toolbar .m-tool-url, .teenage-engineering m-page-toolbar .m-tool-url:enabled:hover:not([aria-expanded=true]) { height: 26px; padding: 0 14px; border-radius: 3px; background: var(--glass); box-shadow: var(--glass-edge); color: var(--glass-ink); font: 500 13px/18px var(--tech); }
 .teenage-engineering m-page-toolbar .m-tool-url:enabled:hover:not([aria-expanded=true]) { background: var(--glass-2); }
-.teenage-engineering m-page-toolbar .m-tool-url:enabled:active:not([aria-expanded=true]) { background: #000; box-shadow: var(--glass-edge); }
+.teenage-engineering m-page-toolbar .m-tool-url:enabled:active:not([aria-expanded=true]) { background: var(--glass-hover); box-shadow: var(--glass-edge); }
 .teenage-engineering[m-page-toolbar=compact] m-page-toolbar { gap: 1px; padding: 0 3px; }
 .teenage-engineering[m-page-toolbar=compact] m-page-toolbar .m-tool-url { height: 24px; padding: 0 8px; }
 .teenage-engineering[m-page-toolbar=compact] m-page-toolbar button:not(.m-tool-url) { width: 25px; height: 25px; }
@@ -25,12 +25,12 @@
 .teenage-engineering m-page-toolbar[m-developer] button { background: none; box-shadow: none; }
 .teenage-engineering m-page-toolbar[m-developer] .m-tool-url, .teenage-engineering m-page-toolbar[m-developer] .m-tool-url:enabled:hover:not([aria-expanded=true]) { gap: 10px; padding: 0 10px; box-shadow: none; }
 .teenage-engineering m-page-toolbar[m-developer] .m-tool-url::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--glass-lit); }
-.teenage-engineering m-page-toolbar[m-developer] button:enabled:hover:not([aria-expanded=true]) { background: #302f35; box-shadow: none; }
-.teenage-engineering m-page-toolbar[m-developer] button:enabled:active:not([aria-expanded=true]) { background: #000; box-shadow: none; }
+.teenage-engineering m-page-toolbar[m-developer] button:enabled:hover:not([aria-expanded=true]) { background: var(--glass-key); box-shadow: none; }
+.teenage-engineering m-page-toolbar[m-developer] button:enabled:active:not([aria-expanded=true]) { background: var(--glass-hover); box-shadow: none; }
 .teenage-engineering m-page-toolbar[m-developer] button:is([aria-expanded=true], [aria-busy=true]) { background: var(--glass-ink); box-shadow: none; color: var(--glass); }
 .teenage-engineering m-page-toolbar[m-developer] button:not(.m-tool-url) { width: 28px; }
 .teenage-engineering m-page-toolbar[m-developer] button[data-tool="controls"] { color: inherit; }
-.teenage-engineering m-page-toolbar[m-developer] button:disabled { color: #6e6d74; }
+.teenage-engineering m-page-toolbar[m-developer] button:disabled { color: var(--glass-tick); }
 .teenage-engineering m-page-toolbar[m-developer] button:focus-visible { outline-color: var(--glass-lit); }
 @container (max-width: 680px) { .teenage-engineering m-page-toolbar[m-developer] button:is([data-tool="network"], [data-tool="element"]) { display: none; } }
 .teenage-engineering m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) { margin-left: 12px; }

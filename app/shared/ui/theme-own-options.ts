@@ -232,6 +232,11 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
       own('ember', 'Ember', tabbed(['#e34911', '#ff9c70', '#8f2a05', '#8f2a05', '#ffa27a', '#ffa27a', '#e34911', '#c8440f', '#5c1c04'], ['#4a3a36', '#2c2320']))] },
     { id: 'finish', name: 'Drawn', choices: [own(null, 'Flat, as Release 5'), own('soft', 'Soft, as Haiku', (css) => css + SOFT)] },
   ],
+  'teenage-engineering': [
+    { id: 'palette', name: 'Body', choices: [own(null, 'Gray'), { value: 'black', name: 'Black', paint: swap({ '#bdbcb7': '#0b0b0c' }), css: (css) => css + BLACK }, own('space', 'In the space’s color', (css) => inBody(css))] },
+    { id: 'button', name: 'Knob', choices: [own(null, 'In the accent color'), knob('white', 'White', '#efeeeb', '#ff4b14'), knob('black', 'Black', '#2d2c2f', '#ffffff'), knob('space', 'In the space’s color', 'var(--space-color)', '#ffffff')] },
+    { id: 'display', name: 'Display', choices: [own(null, 'Black glass'), own('lcd', 'Gray LCD', lcd)] },
+  ],
   dos: [
     { id: 'palette', name: 'Colors', sample: ['#0000aa', '#55fffe', '#fffffe'], choices: [scheme(null, 'Commander'), { value: 'turbo', name: 'Turbo', paint: swap({ '#55fffe': '#ffff55' }), css: turbo },
       mono('green', 'Mono green', ['#55ff55', '#00aa00', '#005500'], ['#002b00', '#006a00', '#3a6b3a']), mono('amber', 'Mono amber', ['#ffb000', '#b87800', '#5c3c00'], ['#2e1c00', '#6b4000', '#6e5a3a']), mono('white', 'Mono white', ['#ffffff', '#aaaaaa', '#555555'], ['#000000', '#000000', '#555555'])] },
@@ -239,6 +244,27 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
     { id: 'keys', name: 'Row of keys', choices: [own(null, 'On'), own('off', 'Off', (css) => `${decl(css, ['--k-keys'], () => '0px')}.dos .margin-sidebar>.bar>.keys{display:none}`)] },
   ],
 };
+/** Teenage Engineering's machine in the space's color: each of its values at its own lightness, in the light and the dark. */
+function inBody(css: string) {
+  const to: Record<string, [light: number, c: number, dark: number, c2: number]> = {
+    '--face': [0.82, 0.125, 0.27, 0.055], '--key': [0.92, 0.055, 0.36, 0.06], '--key-hover': [0.95, 0.04, 0.41, 0.06], '--hi': [0.97, 0.03, 0.5, 0.06], '--lo': [0.62, 0.11, 0.12, 0.03], '--seam': [0.53, 0.1, 0.1, 0.02],
+    '--off': [0.7, 0.09, 0.42, 0.05], '--k-hover': [0.86, 0.1, 0.32, 0.06], '--k-press': [0.77, 0.12, 0.22, 0.05], '--k-active': [0.94, 0.05, 0.4, 0.06], '--k-behind': [0.85, 0.105, 0.31, 0.055], '--k-line': [0.73, 0.11, 0.37, 0.05],
+    '--k-base-light': [0.72, 0.14, 0.72, 0.14], '--k-base-dark': [0.18, 0.05, 0.18, 0.05] };
+  const at = (l: number, c: number) => `oklch(from var(--space-color) ${l} min(c,${c}) h)`;
+  return decl(css, Object.keys(to), (_, name) => { const [l, c, l2, c2] = to[name]; return name.startsWith('--k-base') ? at(l, c) : `light-dark(${at(l, c)},${at(l2, c2)})`; });
+}
+/** Its machine black in the light too (its ground by `paint`); what's paper stays. */
+const BLACK = '.arcadia.teenage-engineering{--seam:#000000}.arcadia.teenage-engineering :is(.margin-sidebar,.library,m-page-toolbar,m-chrome-bar,m-divider,.pick){color-scheme:dark;color:var(--k-fg)}';
+/** Its displays as gray LCDs: dark letters, no light behind them. */
+function lcd(css: string) {
+  return Object.entries({ '--glass': '#bcc0b3', '--glass-2': '#adb1a4', '--glass-hover': '#b4b8ab', '--glass-key': '#a2a698', '--glass-tick': '#6d7064', '--glass-tick-2': '#8c9083', '--glass-ink': '#15160f', '--glass-dim': '#43463b',
+    '--glass-line': '#8f9385', '--glass-off': '#b0b4a7', '--glass-lit': '#8c2300', '--glass-edge': 'inset 0 0 0 1px light-dark(#6f7267,#4b4d45),inset 0 2px 3px rgb(0 0 0/28%)' }).reduce((now, [name, value]) => decl(now, [name], () => value), css);
+}
+/** Its knob in another color, and the line on it. */
+function knob(value: string, name: string, color: string, mark: string) {
+  return own(value, name, (css) => decl(decl(css, ['--knob'], () => color), ['--knob-mark'], () => mark));
+}
+
 /** Ubuntu's dock in the middle of its edge, 10 px from it, round, no longer than what's in it. */
 const DOCKED = '.arcadia.ubuntu:not([data-sidebar="hidden"],[data-sidebar="peek"])';
 const FLOATING = `${DOCKED}{--u-dock:calc(var(--k-tile) + 18px);--u-dock-in:calc(var(--k-tile) + 8px)}${DOCKED} .margin-sidebar>.dock{left:10px;top:calc(50% + var(--k-strip) / 2);bottom:auto;width:var(--u-dock-in);max-height:calc(100% - var(--k-strip) - 20px);translate:0 -50%;border:0;border-radius:22px}`

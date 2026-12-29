@@ -41,7 +41,7 @@
 .teenage-engineering .preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; padding: 8px; box-sizing: border-box; border-radius: 10px; background: var(--face); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--seam), 0 3px 0 var(--side), 0 4px 0 var(--seam), 0 24px 60px rgb(0 0 0 / 38%); }
 .teenage-engineering .preview-backdrop.quick-tab .preview-bar { height: 68px; padding: 0 14px 0 18px; border: 0; border-radius: 5px; background: var(--glass); box-shadow: none; color: var(--glass-ink); }
 .teenage-engineering .preview-backdrop.quick-tab .preview-bar:not(:last-child) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-.teenage-engineering .preview-field { flex: 1 1 0; min-width: 0; height: 36px; padding: 0; border: 0; border-radius: 0; outline: none; background: none; color: #fff; caret-color: var(--glass-lit); font: 300 26px/36px var(--k-font); }
+.teenage-engineering .preview-field { flex: 1 1 0; min-width: 0; height: 36px; padding: 0; border: 0; border-radius: 0; outline: none; background: none; color: var(--glass-ink); caret-color: var(--glass-lit); font: 300 26px/36px var(--k-font); }
 .teenage-engineering .preview-field::placeholder { color: var(--glass-dim); opacity: 1; text-transform: lowercase; }
 .teenage-engineering .preview-field:focus-visible { outline: none; }
 .teenage-engineering .quick-tab .preview-btn { border-radius: 3px; background: none; box-shadow: none; color: var(--glass-ink); }
@@ -50,10 +50,10 @@
 .teenage-engineering .quick-option { display: flex; align-items: center; gap: 11px; box-sizing: border-box; width: 100%; height: 38px; padding: 0 16px 0 14px; color: inherit; font-size: 14px; text-align: left; counter-increment: te-hit; }
 .teenage-engineering .quick-option::before { content: counter(te-hit, decimal-leading-zero); flex: none; width: 20px; color: var(--glass-dim); font: 500 12px/16px var(--tech); }
 .teenage-engineering .quick-option:hover { background: var(--glass-2); }
-.teenage-engineering .quick-option.chosen { background: var(--glass-ink); color: #121114; }
+.teenage-engineering .quick-option.chosen { background: var(--glass-ink); color: var(--glass); }
 .teenage-engineering .quick-option:active { background: var(--on); color: var(--on-ink); }
 .teenage-engineering .quick-option img, .teenage-engineering .quick-letter { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 3px; }
-.teenage-engineering .quick-letter { background: #34333a; color: var(--glass-ink); font-size: 11px; font-weight: 600; }
+.teenage-engineering .quick-letter { background: var(--glass-key); color: var(--glass-ink); font-size: 11px; font-weight: 600; }
 .teenage-engineering :is(.quick-name, .quick-site) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .teenage-engineering .quick-name { flex: 0 1 auto; }
 .teenage-engineering .quick-site { flex: 0 100 auto; }

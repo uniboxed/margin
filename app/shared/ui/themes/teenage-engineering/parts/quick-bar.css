@@ -13,7 +13,7 @@
 .teenage-engineering.quick-bar-root :is(.quick-field, .quick-go) { display: flex; align-items: center; height: min(30px, 100% - 6px); padding: 0; border-radius: 4px; }
 .teenage-engineering.quick-bar-root .quick-field { position: relative; justify-content: center; padding: 0 34px; background: var(--glass); box-shadow: var(--glass-edge); color: var(--glass-ink); font: 500 13px/18px var(--tech); }
 .teenage-engineering.quick-bar-root .quick-field[m-hover] { background: var(--glass-2); }
-.teenage-engineering.quick-bar-root .quick-field:active { background: #000; }
+.teenage-engineering.quick-bar-root .quick-field:active { background: var(--glass-hover); }
 .teenage-engineering .quick-profile { order: 2; display: flex; align-items: center; gap: 5px; max-width: 34%; margin-left: 10px; color: var(--glass-dim); font-size: 12px; }
 .teenage-engineering .quick-profile svg.k-i { flex: none; width: 14px; height: 14px; }
 .teenage-engineering :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

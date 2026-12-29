@@ -5,8 +5,8 @@
 .teenage-engineering .toast-pill::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--glass-lit); }
 .teenage-engineering .toast-text { min-width: 0; padding: 4px 0; }
 .teenage-engineering .toast-pill .toast-text:last-child { padding-right: 10px; }
-.teenage-engineering .toast-pill .toast-action { flex: none; min-height: 28px; padding: 3px 12px; border-radius: 3px; background: var(--glass-ink); color: #121114; font: inherit; font-weight: 500; cursor: default; pointer-events: auto; }
-.teenage-engineering .toast-pill .toast-action:hover { background: #fff; }
+.teenage-engineering .toast-pill .toast-action { flex: none; min-height: 28px; padding: 3px 12px; border-radius: 3px; background: var(--glass-ink); color: var(--glass); font: inherit; font-weight: 500; cursor: default; pointer-events: auto; }
+.teenage-engineering .toast-pill .toast-action:hover { background: color-mix(in srgb, var(--glass-ink) 85%, var(--glass)); }
 .teenage-engineering .toast-pill .toast-action:active { background: var(--on); color: var(--on-ink); }
 .teenage-engineering .toast-pill .toast-action:focus-visible { outline: 2px solid var(--glass-lit); outline-offset: 1px; }
 @media (prefers-reduced-motion: no-preference) { .teenage-engineering .toast-pill { animation: teenage-engineering-rise 140ms var(--t); } }

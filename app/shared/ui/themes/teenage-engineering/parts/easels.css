@@ -1,6 +1,8 @@
 /* An Easel and their gallery: a sheet of squared paper, its tools a row of keys along the foot. */
 @layer margin-easels {
-  .ui-bar { min-height: 50px; }
+  .ui-bar { min-height: 50px; border-bottom: 1px solid var(--seam); background: var(--face); box-shadow: inset 0 1px 0 var(--hi); color: var(--k-fg); }
+  .ui-bar .ui-button:not(.ui-main) { background: none; box-shadow: none; }
+  .ui-bar .ui-button:not(.ui-main):enabled:hover { background: var(--key-hover); box-shadow: var(--up); }
   header .ui-field { min-height: 34px; border: 0; background: none; box-shadow: none; font: 300 21px/28px var(--k-font); }
   header .ui-field:hover { background: var(--k-hover); }
   header .ui-field:focus-visible { background: var(--k-field); box-shadow: inset 0 0 0 1.5px var(--k-fg); }

@@ -71,6 +71,8 @@
   /* A lamp that's out; and what each color says: orange is in front, green plays, blue is under way, ochre is away from home. */
   --off: light-dark(#b9b7b1, #414145);
   --on: var(--accent);
+  --knob: var(--on);
+  --knob-mark: #ffffff;
   --on-ink: #160a05;
   --plays: light-dark(#138a55, #35c281);
   --works: light-dark(#1f6fd0, #58a6ff);
@@ -80,6 +82,10 @@
   /* Glass. */
   --glass: #0c0b0e;
   --glass-2: #1c1b20;
+  --glass-hover: #141317;
+  --glass-key: #34333a;
+  --glass-tick: #6a6970;
+  --glass-tick-2: #47464c;
   --glass-ink: #f3f2ef;
   --glass-dim: #9b9aa0;
   --glass-line: #37363c;

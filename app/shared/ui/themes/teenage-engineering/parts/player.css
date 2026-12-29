@@ -8,7 +8,7 @@
 .teenage-engineering .mini-player:has(.mini-card + .mini-card):not(:hover, :has(:focus-visible))::before { content: ""; position: absolute; z-index: -1; inset: -5px 6px auto; height: 10px; border-radius: 3px 3px 0 0; background: var(--glass); box-shadow: var(--tile); }
 .teenage-engineering .mini-player:is(:hover, :has(:focus-visible)) .mini-deck:has(.mini-card + .mini-card) { box-shadow: var(--tile), 0 -8px 20px rgb(0 0 0 / 26%); }
 .teenage-engineering .mini-info { flex: none; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; height: 44px; padding: 0 9px; background: var(--glass); box-shadow: var(--glass-edge); color: var(--glass-ink); text-align: left; }
-.teenage-engineering .mini-info:hover { background: #141317; }
+.teenage-engineering .mini-info:hover { background: var(--glass-hover); }
 .teenage-engineering .te-reel { flex: none; width: 30px; height: 30px; }
 .teenage-engineering .te-reel svg { display: block; width: 30px; height: 30px; fill: none; stroke: var(--glass-ink); stroke-width: 1; }
 .teenage-engineering .te-reel .te-tape { stroke: #58a6ff; }

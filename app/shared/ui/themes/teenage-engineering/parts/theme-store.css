@@ -1,5 +1,5 @@
 /* The theme store, as the design's own shop: a gray sheet, a line of small words, one very light heading in the middle, flat
-   pictures without a frame, the parts of a thing in a numbered list, orange for what buys it. */
+   pictures without a frame, the parts of a thing in a ruled list, orange for what buys it. */
 @layer margin-theme-store {
   :host { border: 0; border-radius: 0; background: var(--k-page); box-shadow: none; color: var(--k-fg); font: 400 13.5px/20px var(--k-font); }
   .pick, .seg, .seg button, .groups button, .face, .big, .pic, .th span, .th, .b, .back .b, .crumb, .cap, .any, .link, .undo, .find input { border-radius: 0; }
@@ -55,9 +55,7 @@
   .th[aria-pressed="true"] span { box-shadow: 0 0 0 2px var(--k-fg); }
   .lead { max-width: 34em; margin-top: 40px; font-size: 22px; font-weight: 300; line-height: 31px; }
   .one h2, .foot h2 { color: var(--k-fg); font: 300 28px/36px var(--k-font); text-transform: lowercase; }
-  .facts { counter-reset: te-fact; }
-  .facts dt { counter-increment: te-fact; padding-top: 7px; border-top: 1px solid var(--k-line); color: var(--k-muted); font: 500 11.5px/16px var(--tech); text-transform: lowercase; }
-  .facts dt::before { content: counter(te-fact, decimal-leading-zero) "\2002"; }
+  .facts dt { padding-top: 7px; border-top: 1px solid var(--k-line); color: var(--k-muted); font: 500 11.5px/16px var(--tech); text-transform: lowercase; }
   .facts dd { margin-bottom: 9px; font-size: 13.5px; line-height: 19px; }
   .opt { min-height: 52px; border-top: 1px solid var(--k-line); }
   .opt .what { font-size: 14px; font-weight: 450; }

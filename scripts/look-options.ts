@@ -66,6 +66,9 @@ export const OPTION_FINDS: Readonly<Record<string, string>> = {
   'omarchy.name': 'a space in the bar as .chip with .chip-n, .chip-front, .chip-name and .chip-icon in it',
   'ubuntu.dock': 'the Dock as .margin-sidebar > .dock, as wide as --u-dock, its icons in .dock-fit',
   'ubuntu.pattern': 'the wallpaper as --u-wall, its last layer linear-gradient(118deg, …), drawn on .wall',
+  'teenage-engineering.palette': 'the machine\'s values as --face, --key, --hi, --lo, --seam, --off and --k-hover to --k-line, its ground as --k-base-light, #bdbcb7',
+  'teenage-engineering.button': 'the knob as var(--knob), its line as var(--knob-mark)',
+  'teenage-engineering.display': 'the display as var(--glass) and the names that start so',
   'aero.lights': 'its light as .margin-sidebar::before and .margin-sidebar .top::before',
 };
 /** What option `o` finds in theme `id`. */

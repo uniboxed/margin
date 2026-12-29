@@ -42,3 +42,5 @@
 @media (prefers-reduced-motion: no-preference) {
   .teenage-engineering m-pane-loader > m-pane-spinner, .arcadia.look.teenage-engineering > m-startup::after { animation: teenage-engineering-reel 2.4s linear infinite; }
 }
+.teenage-engineering > m-startup [m-startup-action] ~ [m-startup-action] { background: var(--key); box-shadow: var(--up); color: var(--k-fg); }
+.teenage-engineering > m-startup [m-startup-action] ~ [m-startup-action]:hover { background: var(--key-hover); }
