@@ -14,7 +14,8 @@
 //!   back (a row dragged in its list; one page closed, ⇧⌘T's): no toast, ⌘Z all the same.
 //! - **Closed pages** come back as rows that aren't open, in their places, and only the one that was in front is shown.
 //!   A page brought back meanwhile (⇧⌘T, the Library) isn't brought back twice.
-//! - **A tab the change made and that's been opened since** stays, with its page: only one never opened goes.
+//! - **A tab the change made and that's been opened**, by it or since, stays, with its page: only one never opened goes.
+//! - **A page that's a pin's or favorite's** doesn't come back when that one has been opened again since: it has its page.
 
 use super::*;
 use crate::library::state::{Folder, state_of};
@@ -40,6 +41,7 @@ pub const TAKEN: &[&str] = &[
     "moveTabToSpace",
     "moveToSpace",
     "nestFolder",
+    "newTab",
     "orderSpaces",
     "pinFavorite",
     "pinTab",
@@ -195,13 +197,18 @@ fn put_back(s: &LibState, e: &Entry, values: &Map<String, Value>, cx: &Cx) -> Op
         let now = here(&values, r.collection, &r.id);
         let back = match (&r.before, &r.after, now) {
             (None, Some(after), Some(now))
-                if r.collection == "tabs" && !same(now.get("lastUsed"), after.get("lastUsed")) =>
+                if r.collection == "tabs"
+                    && (after.get("lastUsed").and_then(Value::as_f64) > Some(0.0)
+                        || !same(now.get("lastUsed"), after.get("lastUsed"))) =>
             {
                 Some(bound_again(e, after, now))
             }
             (None, _, Some(_)) => None,
             (Some(before), None, None) => {
                 if r.collection == "tabs" {
+                    if open_again(&values, before) {
+                        continue;
+                    }
                     let url = text(before, "url");
                     if let Some(i) = opened.iter().position(|u| *u == url) {
                         opened.remove(i);
@@ -279,6 +286,16 @@ fn put_back(s: &LibState, e: &Entry, values: &Map<String, Value>, cx: &Cx) -> Op
     Some(splits::settle_splits(&super::super::model::settle_bindings(&next)))
 }
 
+/// The pin or favorite this page was the open one of has another now.
+fn open_again(values: &Map<String, Value>, tab: &Value) -> bool {
+    let own = |k: &Value, key: &str| {
+        let id = tab.get(key).filter(|v| v.as_str().is_some_and(|id| !id.is_empty()));
+        id.is_some() && k.get(key) == id && k.get("spaceId") == tab.get("spaceId")
+    };
+    let tabs = values.get("tabs").and_then(Value::as_object);
+    tabs.is_some_and(|l| l.values().any(|k| own(k, "pinnedBy") || own(k, "favoriteId")))
+}
+
 /// A tab the action made (a pin or favorite that wasn't open, dropped on the tabs) and opened since, `now`: it stays, or
 /// its page would be on screen with no row. It's the open page of the pin or favorite that comes back.
 fn bound_again(e: &Entry, after: &Value, mut now: Value) -> Value {
@@ -325,13 +342,18 @@ fn same(a: Option<&Value>, b: Option<&Value>) -> bool {
     }
 }
 
-/// The item shown again once `e` is undone: the one in front when it was done, if that closed it, or if it changed the
-/// split that's on screen now. None: what's shown stays.
+/// The item shown again once `e` is undone: the one in front when it was done, if that closed it, moved it to another
+/// space, or changed the split that's on screen now. None: what's shown stays.
 fn front_again<'e>(s: &LibState, e: &'e Entry, cx: &Cx) -> Option<&'e str> {
     let front = e.front.as_deref()?;
     let closed = |r: &&Record| r.collection == "tabs" && r.id == front && r.before.is_some() && r.after.is_none();
     if e.records.iter().any(|r| closed(&r)) {
         return (!s.kept.contains_key(front)).then_some(front);
+    }
+    let space = |v: &'e Option<Value>| v.as_ref().and_then(|v| v.get("spaceId"));
+    let left = |r: &&Record| r.collection == "tabs" && r.id == front && r.before.is_some();
+    if e.records.iter().find(left).is_some_and(|r| space(&r.before) != space(&r.after)) {
+        return Some(front);
     }
     let shown = window_space(s, cx.win().as_deref()).and_then(|sp| front_of(s, sp, None, cx))?;
     let panes = |v: &'e Option<Value>| v.as_ref().and_then(|v| v.get("panes")).and_then(Value::as_array);
@@ -387,7 +409,9 @@ fn words(s: &LibState, action: &str, payload: &Value, out: &Outcome) -> Option<S
         "deleteSpace" => Some(space("spaceId").map_or_else(|| "Deleted Space".into(), |n| format!("Deleted “{n}”"))),
         "moveTabToSpace" | "moveToSpace" => space("spaceId").map(|n| format!("Moved to {n}")).or(quiet),
         // (A pinned page put in a split leaves the pinned area: the one part of it that isn't on screen.)
-        "addToSplit" | "createSplit" if !gone("pins").is_empty() => Some("Moved out of Pinned".into()),
+        "addToSplit" | "createSplit" | "newTab" if !gone("pins").is_empty() => Some("Moved out of Pinned".into()),
+        // (A favorite's page put in a split. Any other new tab is closed, not undone.)
+        "newTab" if payload.get("split") != Some(&Value::Bool(true)) || payload.get("favoriteId").is_none() => None,
         _ => quiet,
     }
 }

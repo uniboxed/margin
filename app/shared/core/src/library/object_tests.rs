@@ -1061,3 +1061,48 @@ fn a_split_undone_shows_what_was_in_front_before_it() {
     assert_eq!(lib.item("tabs", "t-mail").unwrap()["pinnedBy"], json!("p-mail"));
     assert_eq!(lib.live("splits").len(), 1, "the split there was before");
 }
+
+#[test]
+fn a_pin_that_was_not_open_put_in_a_split_comes_back_with_its_page() {
+    let (_dir, lib) = full();
+    by_person(&lib, "activateTab", json!({ "windowId": 1, "tabId": "t-three" }));
+    let out = by_person(&lib, "newTab", json!({ "windowId": 1, "split": true, "pinId": "p-book" }));
+    let tab = out.outcome.result["tabId"].as_str().unwrap().to_owned();
+    assert!(!lib.live("pins").contains_key("p-book"));
+    assert_eq!(offered(&lib).unwrap()["words"], json!("Moved out of Pinned"));
+    let back = undo(&lib);
+    assert_eq!(kinds(&back), [("activateTab".into(), json!("t-three"), Value::Null)]);
+    assert!(lib.live("pins").contains_key("p-book"));
+    assert_eq!(lib.item("tabs", &tab).unwrap()["pinnedBy"], json!("p-book"), "its page, open, is the pin's");
+    // A favorite stays one: nothing to say, undone all the same. Any other new tab isn't undone.
+    let id = offered(&lib).map(|u| u["id"].clone());
+    by_person(&lib, "newTab", json!({ "windowId": 1, "url": "https://new.example/" }));
+    assert_eq!(offered(&lib).map(|u| u["id"].clone()), id);
+    by_person(&lib, "newTab", json!({ "windowId": 1, "split": true, "favoriteId": "fav-cal" }));
+    assert_eq!(offered(&lib).unwrap()["words"], json!(""));
+    undo(&lib);
+    assert!(lib.live("splits").values().all(|s| s["panes"].as_array().unwrap().len() == 2));
+}
+
+#[test]
+fn a_pins_page_closed_and_opened_again_is_not_brought_back_twice() {
+    let (_dir, lib) = full();
+    by_person(&lib, "closeTab", json!({ "windowId": 1, "tabId": "t-mail" }));
+    let web = json!({ "kind": "web", "browser": "safari", "profile": null });
+    let again =
+        json!({ "spaceId": "a", "url": "https://mail.example/", "title": "Mail", "target": web, "pinnedBy": "p-mail" });
+    assert!(lib.perform("addItem", &again).outcome.ok);
+    let was = lib.live("tabs").len();
+    undo(&lib);
+    assert_eq!(lib.live("tabs").len(), was);
+}
+
+#[test]
+fn a_front_tab_moved_away_is_in_front_again_once_undone() {
+    let (_dir, lib) = full();
+    by_person(&lib, "activateTab", json!({ "windowId": 1, "tabId": "t-three" }));
+    by_person(&lib, "moveTabToSpace", json!({ "windowId": 1, "tabId": "t-three", "spaceId": "b" }));
+    let back = undo(&lib);
+    assert_eq!(kinds(&back), [("activateTab".into(), json!("t-three"), Value::Null)]);
+    assert_eq!(lib.item("tabs", "t-three").unwrap()["spaceId"], json!("a"));
+}
