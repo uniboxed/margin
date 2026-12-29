@@ -569,6 +569,9 @@ fn margin_knows_small_things_itself() {
     assert_eq!(s.did(), ["theme.change"], "no AI, no account");
     assert_eq!(s.done[0].1["parts"], json!([{ "what": "rows", "by": 1 }]));
     assert_eq!(s.card("done")["title"], "Higher rows");
+    assert_eq!(s.card("done")["row"], "row-9");
+    assert_eq!(s.card("done")["theme"], s.done[0].1["theme"]);
+    assert!(s.card("done").get("back").is_none());
     s.send("undo");
     assert_eq!(s.done.last().unwrap().0, "theme.turn");
     assert_eq!(s.done.last().unwrap().1["rows"], json!(["row-9"]));
