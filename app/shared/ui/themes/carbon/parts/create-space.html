@@ -10,7 +10,7 @@
           <input class="ns-input" type="text" m-input="new-space-name" maxlength="40" placeholder="Name this space" aria-label="Space name" autocomplete="off" spellcheck="false">
         </div>
         <m-if test="newSpace.hasProfiles">
-          <span class="ns-over" aria-hidden="true">Profile</span>
+          <span class="ns-over" aria-hidden="true">{{newSpace.placeName}}</span>
           <div class="ns-field ns-profile">
             <button class="ns-chip" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><span class="ns-chip-name">{{newSpace.profile}}</span><!-- icon: chevron-down --><svg class="line-icon ns-chevron" viewBox="0 0 16 16"></svg></button>
           </div>

@@ -39,6 +39,7 @@ import type { InstalledApp } from '../../../extension/shared/apps.ts';
 import { CONFIRM_LABEL, SPACE_COLORS, SPACE_COLOR_NAMES, menuItems, profilesOf } from './behaviors/menu-items.ts';
 import { oneIcon } from './icon-text.ts';
 import type { MenuTarget } from './behaviors/menu-items.ts';
+import { spacePlaces } from './browsers/places.ts';
 import { frontPage, searchable, results } from './settings/page.ts';
 import { changesPage } from './settings/changes.ts';
 import { findSettings } from './settings/find.ts';
@@ -131,6 +132,8 @@ export type UiState = {
   settingsCategory?: string | null,
   /** Settings › Browsers: a browser whose steps were asked for while pages open in another. */
   settingsBrowser?: string | null,
+  settingsMoveFrom?: string,
+  settingsProfileHelp?: boolean,
   /** What's typed in the Settings page's search field; while there's something, what it finds is shown for a category. */
   settingsSearch?: string,
   settingsTarget?: string | null,
@@ -371,7 +374,7 @@ export type LibrarySpaceCard = {
 export type NewSpaceView = {
   name: string, emoji: string, color: string, /** The colours it can have (`newSpace.color` with an id). */ colors: Swatch[],
   /** Margin.app's profiles of the space's browser (their names), the one chosen; none outside it. */
-  hasProfiles: boolean, profile: string, profileId: string, /** "Profile: Work", its chip's label. */ profileLabel: string,
+  placeName: string, hasProfiles: boolean, profile: string, profileId: string, /** "Profile: Work", its chip's label. */ profileLabel: string,
   /** A name typed: Create Space can make it (`cannotCreate`, its opposite, for aria-disabled). */
   canCreate: boolean, cannotCreate: boolean,
 };
@@ -749,7 +752,7 @@ export function settingsContent(state: Pick<State, 'settings' | 'spaces' | 'airT
   const spaceTheme = shownSpace && spaceThemesOn(platform?.features) ? spaceThemeId(shownSpace, state.settings, platform?.features) : null;
   const session = briefPage ? (ui.briefSession?.space === spaceId ? ui.briefSession : { space: spaceId, request: 0 }) : null;
   const preview = ui.briefPreview?.space === spaceId && ui.briefPreview.page === session?.request ? ui.briefPreview : null;
-  const all = settingsFields(state.settings, platform?.features ?? {}, { os: platform?.os, includeInactive: !!ui.settingsSearch?.trim() || !!ui.settingsTarget, reducedMotion: ui.reducedMotionSettings, conflict: ui.settingsConflict, briefSession: session, briefPreview: preview, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, browser: ui.settingsBrowser ?? null, undo: ui.settingsUndo ?? null, browsers: platform?.browsers, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
+  const all = settingsFields(state.settings, platform?.features ?? {}, { os: platform?.os, includeInactive: !!ui.settingsSearch?.trim() || !!ui.settingsTarget, reducedMotion: ui.reducedMotionSettings, moveFrom: ui.settingsMoveFrom, profileHelp: ui.settingsProfileHelp, conflict: ui.settingsConflict, briefSession: session, briefPreview: preview, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, browser: ui.settingsBrowser ?? null, undo: ui.settingsUndo ?? null, browsers: platform?.browsers, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
   const query = settingsPage && ui.settingsNav && !briefPage ? (ui.settingsSearch ?? '') : '', searching = !!query.trim();
   const window = !!(platform?.features?.appSearch && settingsPage && ui.settingsNav && !briefPage);
   const front = window && !searching && !ui.settingsCategory;
@@ -1117,7 +1120,7 @@ function fresh(input: ViewModelInput): ViewModel {
   let newSpace: NewSpaceView | null = null;
   const ns = ui.newSpace;
   if (ns && typeof ns === 'object' && typeof ns.color === 'string' && HEX_COLOR.test(ns.color)) {
-    const profiles = profileView(state.spaces[chip?.index ?? -1], input.platform?.features, ns.profile);
+    const profiles = profileView(state.spaces[chip?.index ?? -1], input.platform?.features, ns.profile, (state.settings as any).browserSetup, true);
     const name = String(ns.name ?? '').slice(0, 40);
     newSpace = {
       name, emoji: oneIcon(ns.emoji), color: ns.color, colors: swatches(ns.color), ...profiles, hasProfiles: profiles.count > 0,
@@ -1158,7 +1161,7 @@ function fresh(input: ViewModelInput): ViewModel {
   if (ui.menu) {
     const items = menuItems((ui.menu as any), { state, space, favorites, features: input.platform?.features ?? null });
     if (items.length) {
-      const label = ui.menu.selection ? ui.menu.selection.picks.length + ' Selected Tabs' : MENU_LABELS[ui.menu.kind] ?? 'Menu';
+      const label = ui.menu.kind === 'profile' && (state.settings as any).browserSetup ? 'Pages open in' : ui.menu.selection ? ui.menu.selection.picks.length + ' Selected Tabs' : MENU_LABELS[ui.menu.kind] ?? 'Menu';
       const rows = items.map((i) => {
         const confirming = !!i.confirm && ui.menu?.confirming === i.id;
         const built = arcadiaBuilt(ui.theme?.id);
@@ -1206,7 +1209,7 @@ function fresh(input: ViewModelInput): ViewModel {
     // (The one picked in the editor, if it's there; else the theme the space is drawn with.)
     const choices = spaceThemesOn(input.platform?.features) ? themeChoices(input.platform?.features) : [];
     const editorTheme = choices.some((c) => c.id === ui.editor?.theme) ? ui.editor.theme! : spaceThemeId(edited, state.settings, input.platform?.features, choices);
-    const profiles = profileView(edited, input.platform?.features, ui.editor.profile);
+    const profiles = profileView(edited, input.platform?.features, ui.editor.profile, (state.settings as any).browserSetup);
     // (A swatch pressed: the space drawn in it at once, saved or not.)
     if (ui.editor.colored && HEX_COLOR.test(ui.editor.color)) {
       if (space.id === edited.id) space.color = ui.editor.color;
@@ -1227,7 +1230,7 @@ function fresh(input: ViewModelInput): ViewModel {
       confirmDelete: false, // (nothing to confirm: Undo brings it back)
       deleteLabel: 'Delete',
       deleteTitle: only ? 'The last space can’t be deleted' : `Its tabs and pins move to ${state.spaces.find((s) => s.id !== edited.id)?.name || 'the first space'}. You can undo it.`,
-      labels: EDITOR_LABELS,
+      labels: { ...EDITOR_LABELS, profile: profiles.placeName },
     };
   }
 
@@ -1627,10 +1630,13 @@ function swatches(chosen: string, own?: string): Swatch[] {
   return list.map((c) => ({ ...c, selected: c.color === chosen }));
 }
 /** A space's browser profile, by name, as its chip says it. */
-function profileView(space: unknown, features: Record<string, any> | null | undefined, picked: unknown) {
+function profileView(space: any, features: Record<string, any> | null | undefined, picked: unknown, setup: unknown, fresh = false) {
+  const places = features?.browserChoice && spacePlaces(setup, fresh ? null : space, picked);
+  if (places) return { count: places.available ? places.list.length : 0, profile: places.name, profileId: places.id,
+    placeName: 'Pages open in', profileLabel: 'Pages open in ' + places.name };
   const { list, id } = profilesOf(space, features, picked);
   const profile = list.find((p) => p.id === id)?.name ?? '';
-  return { count: list.length, profile, profileId: id, profileLabel: profile ? `Profile: ${profile}` : 'Profile' };
+  return { count: list.length, placeName: 'Profile', profile, profileId: id, profileLabel: profile ? `Profile: ${profile}` : 'Profile' };
 }
 
 const LAUNCHER_ARCHIVE = 12;

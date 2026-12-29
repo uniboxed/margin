@@ -9,6 +9,7 @@
 // less keep-ready and the warm-up (gone in Margin 2 Phase 2 step 8) and the switch
 // log (development diagnostics). Pure: runs in Node.
 import { PAGES, ROWS, rowById, type Page } from './settings/table.ts';
+import { browserRows } from './browsers/list.ts';
 import { conditions, valueOf } from './settings/facts.ts';
 import { SWIPE_FEEDBACK, swipeFeedbackSetting } from './swipe-feedback.ts';
 import { SIDES, ownChoice, sidebarSide, themeSides } from './sidebar-side.ts';
@@ -169,7 +170,7 @@ function unloadsPages(s: any, browsers: readonly PageBrowser[] = []) {
  * shortcut being recorded, the statuses, the active theme: its id, name and theme.json settings).
  * */
 export type KeyConflict = { id: string, other: string, combo: string };
-export type SettingsContext = { conflict?: KeyConflict | null, includeInactive?: boolean, includeRetired?: boolean, reducedMotion?: boolean, os?: string, browsers?: readonly PageBrowser[], undo?: SettingsUndo | null, briefPreview?: BriefPreview | null, briefSession?: BriefPage | null, recording?: string | null, status?: SettingsStatus, browser?: string | null, theme?: { id: string, name: string, settings: Record<string, any>, layout?: Record<string, any> } | null, spaceTheme?: string | null, airTraffic?: { rules?: unknown, spaces?: unknown } | null };
+export type SettingsContext = { moveFrom?: string, profileHelp?: boolean, conflict?: KeyConflict | null, includeInactive?: boolean, includeRetired?: boolean, reducedMotion?: boolean, os?: string, browsers?: readonly PageBrowser[], undo?: SettingsUndo | null, briefPreview?: BriefPreview | null, briefSession?: BriefPage | null, recording?: string | null, status?: SettingsStatus, browser?: string | null, theme?: { id: string, name: string, settings: Record<string, any>, layout?: Record<string, any> } | null, spaceTheme?: string | null, airTraffic?: { rules?: unknown, spaces?: unknown } | null };
 
 export function settingsFields(settings: any, features: any = {}, ui: SettingsContext = {}): SettingsField[] {
   const s = settings ?? {};
@@ -446,7 +447,7 @@ function windowFields(s: any, f: any, ui: SettingsContext, keys: SettingsField[]
   const spaces = Array.isArray(ui.airTraffic?.spaces) ? ui.airTraffic.spaces : [];
   const rules = Array.isArray(ui.airTraffic?.rules) ? ui.airTraffic.rules.filter(r => r?.enabled !== false && typeof r?.pattern === 'string') : [];
   const facts = conditions(s, f, spaces, ui.browsers ?? []);
-  const browser = f.browserChoice ? browserFields(s, status, ui.browser ?? null, !!f.privateWindows) : [];
+  const browser = f.browserChoice ? browserRows(s, spaces, ui.browser ?? null, ui.profileHelp, ui.moveFrom) : [];
   const result: SettingsField[] = [];
   const add = (row: SettingsField, page: Page, group = '') => {
     const said = status[row.id];
@@ -465,8 +466,9 @@ function windowFields(s: any, f: any, ui: SettingsContext, keys: SettingsField[]
       const row = browser.find(b => b.id === id);
       if (row) {
         const combo = currentShortcuts(s, f.shortcuts).privateWindow;
-        const help = id === 'privateBrowser' ? (combo ? shortcuts.format(combo) + '. ' : '') + r.note : '';
+        const help = id === 'privateBrowser' ? (combo ? shortcuts.format(combo) + '. ' : '') + (row.help || r.note) : row.help;
         add(field({ ...row, label: name, help }), at);
+        if (id === BROWSER_CHOICE) for (const extra of browser.filter(x => x.id === 'cancelBrowser' || x.id === 'movedPins' || x.id.startsWith('moveSaved:'))) add(extra, at);
       }
       continue;
     }
@@ -504,6 +506,14 @@ function windowFields(s: any, f: any, ui: SettingsContext, keys: SettingsField[]
       help = mac ? 'Turned off in System Settings, under Login Items.' : 'Turned off in Windows Settings › Apps › Startup.';
       disabled = true;
     }
+    if (id === 'spaceBrowser' && facts.manyPlaces) {
+      const own = spaces.filter(x => x.ownBrowser), b = browserList(s.browserSetup).find(b => b.id === own[0]?.browser);
+      const help = own.length === 1 && b ? own[0].name + ' opens in ' + (b.short || b.name) + '.' : own.length === 2 ? own.map(sp => sp.name).join(' and ') + ' have their own.'
+        : own.length > 0 ? own.length + ' spaces have their own.' : 'Choose a space to change where its pages open.';
+      const options = [{ id: '', label: 'Choose a Space…', selected: true }, ...spaces.map(sp => ({ id: sp.id, label: sp.name, selected: false }))];
+      add(field({ id, kind: 'choice', label: name, help, options }), at);
+      continue;
+    }
     if (id === 'linkRulesOpen' && rules.length) {
       const sp = spaces.find(x => x.id === rules[0].spaceId);
       if (sp) help = `${themeText(rules[0].pattern, 40)} opens in ${themeText(sp.name, 28)}${rules.length > 1 ? ', and ' + (rules.length - 1) + ' more' : ''}.`;
@@ -529,8 +539,8 @@ function windowFields(s: any, f: any, ui: SettingsContext, keys: SettingsField[]
   }
   if (ready) {
     const after = result.findLastIndex(x => x.page === 'browsing' && !x.group);
-    result.splice(after + 1, 0, ...browser.filter(x => x !== access && x.id !== BROWSER_CHOICE && x.id !== PRIVATE_CHOICE)
-      .map(x => ({ ...x, page: 'browsing' as const, group: 'Your browsers' })));
+    result.splice(after + 1, 0, ...browser.filter(x => x !== access && x.id !== 'cancelBrowser' && x.id !== 'movedPins' && !x.id.startsWith('moveSaved:') && x.id !== BROWSER_CHOICE && x.id !== PRIVATE_CHOICE)
+      .map(x => field({ ...x, page: 'browsing', group: 'Your browsers', status: status[x.id]?.text ?? '', error: !!status[x.id]?.error })));
   }
   for (const row of keys) {
     if (row.isGroup || row.id === 'shortcutsHelp') continue;
@@ -1140,7 +1150,10 @@ export function saveField(f: SettingsField | null | undefined, value: any, setti
   }
   // The browser web pages open in: only one installed (Margin.app checks again).
   if (f.id === BROWSER_CHOICE) {
-    const b = browserList(settings?.browserSetup).find((x) => x.id === value);
+    if (typeof value !== 'string' || !f.options.some(o => o.id === value && !o.disabled)) return null;
+    const [id, ...tail] = value.split(':');
+    const b = browserList(settings?.browserSetup).find(x => x.id === id);
+    if (tail.length && !b?.names?.some(p => p.id === tail.join(':'))) return null;
     return b?.installed && value !== f.value ? patch({ [BROWSER_CHOICE]: value }) : null;
   }
   // The browser of private windows: nothing kept, the same as web pages.

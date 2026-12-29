@@ -10,7 +10,7 @@
             <input class="ns-input b-field" type="text" m-input="new-space-name" maxlength="40" placeholder="Space name…" aria-label="Space name" autocomplete="off" spellcheck="false">
           </div>
           <m-if test="newSpace.hasProfiles">
-            <div class="ns-line"><span title="The browser profile this space's tabs open in">Profile:</span><button class="ns-chip b-pop" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><span class="ns-chip-name">{{newSpace.profile}}</span></button></div>
+            <div class="ns-line"><span title="Where this space’s tabs open">{{newSpace.placeName}}</span><button class="ns-chip b-pop" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><span class="ns-chip-name">{{newSpace.profile}}</span></button></div>
           </m-if>
           <div class="ns-line"><span aria-hidden="true">Color:</span><div class="ns-colors" role="radiogroup" aria-label="Space color">
             <m-for each="newSpace.colors" as="c"><button class="swatch" role="radio" m-attr:aria-label="{{c.label}}" m-attr:aria-checked="{{c.selected}}" m-style:--chip-color="{{c.color}}" m-action="newSpace.color" m-arg="{{c.id}}"></button></m-for>

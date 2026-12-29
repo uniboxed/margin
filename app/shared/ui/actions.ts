@@ -6,6 +6,7 @@
 // too, some of which only they may run (BEHAVIOR_ONLY). Nothing here runs an
 // action: the runtime does, once it's checked against the state. An unknown
 // action or a bad argument is ignored and logged.
+import { placePatch } from './browsers/places.ts';
 import { rowById, SHORTCUT_NAMES } from './settings/table.ts';
 import { MAX_SPLIT_PANES, pathOf } from '../../../extension/shared/split-tree.ts';
 import type { State } from '../../../types/margin';
@@ -122,7 +123,7 @@ export const ACTIONS = Object.freeze({
   'space.menu': 'space',
   'space.move': Object.freeze({ space: 'space', before: 'space?' }),
   // The browser profile its new tabs open in (Edit Space's Profile: the `profile` menu while the editor is open).
-  'space.setProfile': Object.freeze({ space: 'space', profile: 'name' }),
+  'space.setProfile': Object.freeze({ space: 'space', profile: 'place' }),
   // Deleted, its tabs and pins to another space, with the toast's Undo (`space.askDelete`: its name from when Margin
   // asked first, a theme's own menu that says it kept working).
   'space.askDelete': 'space',
@@ -151,7 +152,7 @@ export const ACTIONS = Object.freeze({
   'editor.color': 'color',
   // The space editor's theme (one of `editor.themes`' ids).
   'editor.theme': 'theme',
-  'editor.profile': Object.freeze({ profile: 'name' }),
+  'editor.profile': Object.freeze({ profile: 'place' }),
   'sidebar.toggle': 'none',
   'archive.open': 'none',
   'archive.restore': 'archive',
@@ -194,7 +195,7 @@ export const ACTIONS = Object.freeze({
   'newSpace.create': 'none',
   'newSpace.theme': 'none',
   'newSpace.color': 'color',
-  'newSpace.profile': Object.freeze({ profile: 'name' }),
+  'newSpace.profile': Object.freeze({ profile: 'place' }),
   'media.toggle': 'none',
   'media.prev': 'none',
   'media.next': 'none',
@@ -363,6 +364,7 @@ function valueOk(kind: string | readonly unknown[], v: any, ctx: ActionContext) 
     case 'split': return isId(v) && !!ctx.hasSplit?.(v);
     case 'rule': return isId(v) && !!ctx.hasRule?.(v);
     case 'pin-or-folder': return isId(v) && (ctx.hasPin(v) || ctx.hasFolder(v));
+    case 'place': return plainText(v, 270);
     case 'name': return plainText(v, NAME_MAX);
     case 'title': return plainText(v, TITLE_MAX);
     case 'emoji': return plainText(v, ICON_MAX) && v.length <= ICON_MAX;
@@ -751,7 +753,13 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
     case 'space.update': return send('renameSpace', { spaceId: arg.space, name: arg.name, emoji: arg.emoji, color: arg.color, ...(arg.theme !== undefined ? { theme: arg.theme } : {}) });
     case 'space.setProfile': {
       // (The browser it's for with it: the space's own, as a profile's id is one browser's.)
-      const browser = (state?.spaces ?? []).find((s) => s.id === arg.space)?.browser;
+      const sp = (state?.spaces ?? []).find(s => s.id === arg.space);
+      const setup = (state?.settings as any)?.browserSetup;
+      if (setup) {
+        const place = placePatch(setup, sp ?? null, arg.profile);
+        return place ? send('setSpaceProfile', { spaceId: arg.space, ...place }) : { kind: 'none', reason: 'That profile is no longer connected.' };
+      }
+      const browser = sp?.browser;
       return send('setSpaceProfile', { spaceId: arg.space, profile: arg.profile, ...(typeof browser === 'string' && browser ? { browser } : {}) });
     }
     case 'space.setTheme': return send('setSpaceTheme', { spaceId: arg.space, theme: arg.theme ?? null });

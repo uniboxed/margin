@@ -123,9 +123,9 @@
         <m-if test="newSpace.hasProfiles">
           <div class="ns-field ns-profile">
             <!-- icon: profile --><svg class="line-icon ns-row-icon" viewBox="0 0 14 14" aria-hidden="true"><path d="M4.5 2.5v2M9.5 2.5v2M2.5 8.5c1 2 2.6 3 4.5 3s3.5-1 4.5-3"></path></svg>
-            <span class="ns-label">Profile</span>
+            <span class="ns-label">{{newSpace.placeName}}</span>
             <button class="ns-chip" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><span class="ns-chip-name">{{newSpace.profile}}</span><!-- icon: chevron-down --><svg class="line-icon ns-chevron" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5"></path></svg></button>
-            <span class="ns-info inert" title="The browser profile this space's tabs open in" aria-hidden="true"><!-- icon: info --><svg class="line-icon" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5"></circle><path d="M7 6.3v3.6M7 4.2v.1"></path></svg></span>
+            <span class="ns-info inert" title="Where this space’s tabs open" aria-hidden="true"><!-- icon: info --><svg class="line-icon" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5"></circle><path d="M7 6.3v3.6M7 4.2v.1"></path></svg></span>
           </div>
         </m-if>
         <div class="ns-field ns-colors" role="radiogroup" aria-label="Space color">

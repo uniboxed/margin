@@ -18,6 +18,7 @@
 // The last space can't be deleted. What a save changes, its colours and its profile with it, is one undo.
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
+import { spacePlaces } from '../browsers/places.ts';
 import { profilesOf } from './menu-items.ts';
 import { themeChoices } from '../space-theme.ts';
 import { formKeys } from './form-keys.ts';
@@ -109,8 +110,10 @@ export function installEditor(rt: Rt) {
       const wanted = e.theme ?? spaceOf(e.spaceId!)?.theme ?? null;
       const theme = wanted && themeChoices(features()).some((c) => c.id === wanted) ? wanted : null;
       const spaceId = e.spaceId!, bg = e.colored && HEX.test(e.color) ? recolored(spaceId, e.color) : null;
-      const space = spaceOf(spaceId) as { profile?: string } | null, profile = profilesOf(space, features(), e.profile);
-      const moved = !!e.profile && e.profile === profile.id && e.profile !== (space?.profile || profilesOf(space, features()).id);
+      const space = spaceOf(spaceId), setup = (rt.state?.settings as any)?.browserSetup;
+      const places = spacePlaces(setup, space, e.profile);
+      const profile = places ?? profilesOf(space, features(), e.profile);
+      const moved = !!e.profile && e.profile === profile.id && e.profile !== (spacePlaces(setup, space)?.id ?? space?.profile ?? profilesOf(space, features()).id);
       const undo = { group: `edit:${Date.now()}` };
       close({ saved: true });
       // (Its icon cleared: removed, Arc's space with none, a dot in the switcher; M2.10.)

@@ -13,7 +13,7 @@ export function conditions(s: any, features: any, spaces: any[], browsers: reado
     usesTabs, usesWindows: uses(false),
     manyProfiles: new Set(used.map(sp => [sp.browser || DEFAULT_BROWSER, sp.profile || ''].join(':'))).size > 1,
     takesLinks: usesTabs && s.defaultBrowser === true,
-    manyPlaces: spaces.length > 1 && setup.reduce((n, b) => n + (b.installed ? Math.max(1, b.profiles ?? 0) : 0), 0) > 1,
+    manyPlaces: spaces.length > 1 && setup.reduce((n, b) => n + (b.installed ? Math.max(1, b.profiles ?? 0, b.names?.length ?? 0) : 0), 0) > 1,
   };
 }
 

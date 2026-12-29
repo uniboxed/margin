@@ -27,7 +27,7 @@ export function frontPage(all: SettingsField[], s: any, spaces: any[], changes: 
     const f = all.find(x => x.id === row.id);
     if (f) fields.push(row.id === 'webBrowser' && own.length ? field({ ...f, help: own.length === 1 ? own[0].name + ' has its own.' : own.length + ' spaces have their own.' }) : f);
   }
-  return [...fields, ...changesPage(changes, true)];
+  return [...fields, ...all.filter(f => f.id.startsWith('moveSaved:') || f.id === 'movedPins'), ...changesPage(changes, true)];
 }
 
 const no: [RegExp, string][] = [

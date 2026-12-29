@@ -306,3 +306,9 @@ remaining `steps`. The app takes `webBrowser` as an id or an id and profile sepa
 the first colon. The core’s `browser.remember` classifies existing spaces once.
 `browser.choose` updates the default and following spaces in one undoable edit.
 `ownBrowser` on a space keeps its browser and profile independent.
+
+The app's `browser.fix` handles `check`, `cancel`, `replace` and `move` for a browser id.
+The latter two use the library's `browser.replace` (only where the missing browser
+was used) and `browser.move` (saved destinations, returning `moved` and `left`).
+Space changes send `ownBrowser` alongside `browser` and `profile`. The menu sends
+only a combination the current list offers.

@@ -101,6 +101,8 @@ final class Shell: ExtensionLinkDelegate {
     var browserStages = [String: String]()
     var browserSetupBegun = Set<String>()
     var browserWaiting: String?
+    var browserMove: JSONObject?
+    var checkingBrowsers = [String: UUID]()
     var browserIcons = [String: String]()
     var safariExtensionOn: Bool? // Margin's extension in Safari, as macOS last said it (nil: not known)
     var browserQuits: NSObjectProtocol? // (ShellBrowsers.swift `watchBrowsersQuit`)
@@ -381,6 +383,7 @@ final class Shell: ExtensionLinkDelegate {
         if let hub = link.relay, let warning = Self.unheardPid(connection.key, connection.hello, heard: hub.heardPid) { Diagnostics.warn(warning) }
         links[connection.key] = entry
         options.sawBrowser?(connection.hello.browser)
+        answeredCheck(connection.hello.browser)
         if !options.harness && !trial {
             let hello = connection.hello
             UserDefaults.standard.set(true, forKey: "setup.linked." + hello.browser)

@@ -12,8 +12,8 @@
             <input class="ns-input" type="text" m-input="new-space-name" maxlength="40" placeholder="Space name…" aria-label="Space name" autocomplete="off" spellcheck="false">
           </div>
           <m-if test="newSpace.hasProfiles">
-            <span class="ns-label">Profile</span>
-            <button class="ns-chip" title="The browser profile this space's tabs open in" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><!-- icon: profile --><svg viewBox="0 0 24 24" aria-hidden="true"></svg><span>{{newSpace.profile}}</span><span class="ns-chevron" aria-hidden="true"></span></button>
+            <span class="ns-label">{{newSpace.placeName}}</span>
+            <button class="ns-chip" title="Where this space’s tabs open" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><!-- icon: profile --><svg viewBox="0 0 24 24" aria-hidden="true"></svg><span>{{newSpace.profile}}</span><span class="ns-chevron" aria-hidden="true"></span></button>
           </m-if>
           <span class="ns-label">Window color</span>
           <div class="ns-colors swatches" role="radiogroup" aria-label="Space color">

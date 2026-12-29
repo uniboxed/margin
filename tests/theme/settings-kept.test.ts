@@ -13,12 +13,12 @@ import { eventually } from '../support/wait.ts';
 import type { Harness } from './harness.ts';
 declare const T: Harness;
 
-const BROWSERS = { chosen: 'safari', access: 'accessibility', browsers: [
+const BROWSERS = { chosen: 'safari', access: 'on', browsers: [
   { id: 'safari', name: 'Safari', short: 'Safari', installed: true },
-  { id: 'chrome', name: 'Google Chrome', short: 'Chrome', installed: true, running: true, outside: true, linked: false, extension: 'off', profiles: 0, hostFile: 'missing' },
+  { id: 'chrome', name: 'Google Chrome', short: 'Chrome', installed: true, running: true, outside: true, linked: false, extension: 'off', profiles: 0, hostFile: 'ok', state: 'new', way: 'folder' },
   { id: 'edge', name: 'Microsoft Edge', short: 'Edge', installed: false },
 ] };
-const settings = (category: string, size?: [number, number]) => ({ library: { full: true }, settings: { browserSetup: BROWSERS }, over: 'own', size, ui: { settingsPage: true, settingsCategory: category } }) as Parameters<Stage['mount']>[0];
+const settings = (category: string, size?: [number, number]) => ({ library: { full: true }, settings: { browserSetup: BROWSERS }, features: { appSearch: true, importing: true, openAtSignIn: true, ask: true }, over: 'own', size, ui: { settingsPage: true, settingsCategory: category } }) as Parameters<Stage['mount']>[0];
 
 for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
   test('Settings: what\'s typed is kept, websites that aren\'t one are said, another browser\'s steps shown', { skip: absent(engine) }, async (t) => {
@@ -26,31 +26,38 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
     const stage = await Stage.open(browser, 'arcadia', 'light');
     const { page } = stage;
     const patches = () => page.evaluate(() => T.rtSent().filter(([k]) => k === 'updateSettings').map(([, p]) => p.patch));
+    const withSites = async () => {
+      await stage.mount(settings('tabs'));
+      await page.evaluate(() => {
+        const spaces = (T.rtState() as any).spaces.map((s: any, i: number) => i ? s : { ...s, browser: 'chrome' });
+        T.rtPatch({ spaces });
+      });
+    };
     const web = page.getByRole('combobox', { name: 'Open web pages in' });
-    const privateWindows = page.getByRole('combobox', { name: 'Open private windows in' });
+    const privateWindows = page.getByRole('combobox', { name: 'Private windows in' });
     const row = (words: string) => page.locator('.setting').filter({ hasText: words });
     try {
       await t.test('typed, and the page gone without the field left: saved', async () => {
-        await stage.mount(settings('tabs'));
-        await row('Never unload these sites').locator('textarea').fill('mail.example.com');
+        await withSites();
+        await row('Sites that stay open').locator('textarea').fill('mail.example.com');
         assert.deepEqual(await patches(), []);
         await page.evaluate(() => T.rtSetUi({ settingsPage: false } as never));
         await eventually(async () => assert.deepEqual((await patches()).at(-1), { neverSleepSites: ['mail.example.com'] }));
         assert.equal((await patches()).length, 1);
       });
       await t.test('typed, and another place in Settings, or its window\'s page, taken over: saved', async () => {
-        await stage.mount(settings('tabs'));
-        await row('Never unload these sites').locator('textarea').fill('a.example.com b.example.com');
+        await withSites();
+        await row('Sites that stay open').locator('textarea').fill('a.example.com b.example.com');
         await page.evaluate(() => T.rtSetUi({ settingsCategory: 'keyboard' } as never));
         await eventually(async () => assert.deepEqual((await patches()).at(-1), { neverSleepSites: ['a.example.com', 'b.example.com'] }));
-        await stage.mount(settings('tabs'));
-        await row('Never unload these sites').locator('textarea').fill('c.example.com');
+        await withSites();
+        await row('Sites that stay open').locator('textarea').fill('c.example.com');
         const sent = await page.evaluate(() => { const { runtime, host } = (window as any).__rt; runtime.destroy(); return host.sent.filter((s: any) => s.type === 'updateSettings').map((s: any) => s.payload.patch); });
         assert.deepEqual(sent, [{ neverSleepSites: ['c.example.com'] }]);
       });
       await t.test('left with something that isn\'t a website: said, the rest kept', async () => {
-        await stage.mount(settings('tabs'));
-        const field = row('Never unload these sites');
+        await withSites();
+        const field = row('Sites that stay open');
         await field.locator('textarea').fill('mail.example.com, tomorrow');
         await field.locator('textarea').blur();
         assert.deepEqual((await patches()).at(-1), { neverSleepSites: ['mail.example.com'] });
@@ -59,26 +66,27 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
       await t.test('a browser\'s steps, the one pages open in left as it is; one not here can\'t be chosen', async () => {
         await stage.mount(settings('browser'));
         const form = page.locator('.settings-form');
-        assert.deepEqual(await web.locator('option').evaluateAll((all) => all.map((o) => [(o as HTMLOptionElement).value, (o as HTMLOptionElement).disabled])), [['safari', false], ['chrome', false], ['edge', true]]);
+        assert.deepEqual(await web.locator('option').evaluateAll((all) => all.map((o) => [(o as HTMLOptionElement).value, (o as HTMLOptionElement).disabled])), [['safari', false], ['chrome', false]]);
         assert.deepEqual(await privateWindows.locator('option').evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).value)), ['same', 'safari']);
-        assert.deepEqual(await form.locator('.group-label').allTextContents(), ['Other browsers']);
-        await form.getByRole('button', { name: /^Show the Steps?$/ }).click();
-        assert.equal((await form.locator('.group-label').allTextContents())[0], 'To use Google Chrome');
+        assert.ok((await form.locator('.group-label').allTextContents()).includes('Your browsers'));
+        await form.getByRole('button', { name: /Set Up.*Chrome/ }).click();
+        assert.match((await form.textContent())!, /Open Both/);
         assert.deepEqual([await web.inputValue(), await patches()], ['safari', []]);
         // Chosen: what's left is said, never that it's done.
         await web.selectOption('chrome');
         assert.equal((await patches()).length, 1);
-        assert.match((await row('Open web pages in').textContent())!, /Google Chrome needs .+ first, below\./);
+        assert.equal(await web.inputValue(), 'safari', 'until the browser actually answers');
+        assert.match((await form.textContent())!, /Open Both/);
         assert.ok(!/Done:/.test((await form.textContent())!));
       });
       await t.test('Show the Steps from a search opens Browsers with all steps, including ones the search would hide', async () => {
         await stage.mount(settings('appearance'));
         const search = page.locator('[m-input="settings-search"]');
-        await search.fill('steps');
-        await page.getByRole('button', { name: 'Show the Steps' }).click();
+        await search.fill('chrome');
+        await page.getByRole('button', { name: 'Set Up…', exact: true }).click();
         assert.equal(await search.inputValue(), '');
-        assert.equal(await page.locator('.settings-pane').getAttribute('data-category'), 'browser');
-        assert.match((await page.locator('.settings-form').textContent())!, /To use Google Chrome/);
+        assert.equal(await page.locator('.settings-pane').getAttribute('data-category'), 'browsing');
+        assert.match((await page.locator('.settings-form').textContent())!, /Open Both/);
         assert.deepEqual([await web.inputValue(), await privateWindows.inputValue()], ['safari', 'same']);
         assert.deepEqual(await patches(), []);
       });
@@ -88,7 +96,7 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
         await search.fill('Open web pages in');
         await web.selectOption('chrome');
         assert.equal(await search.inputValue(), '');
-        assert.match((await page.locator('.settings-form').textContent())!, /To use Google Chrome/);
+        assert.match((await page.locator('.settings-form').textContent())!, /Open Both/);
         assert.equal((await patches()).length, 1);
       });
       assert.deepEqual(stage.errors, []);
@@ -105,7 +113,7 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
             const wrong: string[] = [];
             for (const size of [[640, 420], [760, 520], [900, 620]] as [number, number][]) {
               await stage.mount(settings('appearance', size));
-              for (const category of ['appearance', 'tabs', 'keyboard', 'browser', 'apps']) {
+              for (const category of ['appearance', 'tabs', 'keyboard', 'browsing', 'apps', 'brief']) {
                 await stage.page.evaluate((c) => T.rtSetUi({ settingsCategory: c } as never), category);
                 await stage.still(2);
                 const found = await stage.page.evaluate(misfits);

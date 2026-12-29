@@ -18,6 +18,7 @@
 // cancels (ui/behaviors/form-keys.ts). Left another way (a space clicked, a swipe), what was filled in is there again when
 // it's opened next, in whatever theme: only Cancel, or the space made, empties it.
 import { newSpaceTheme } from '../space-theme.ts';
+import { placePatch } from '../browsers/places.ts';
 import type { Rt } from '../runtime.ts';
 import { SPACE_COLORS } from './menu-items.ts';
 import { LIBRARY_SECTIONS } from '../view-model.ts';
@@ -127,7 +128,9 @@ export function installEnds(rt: Rt) {
     const payload: Record<string, unknown> = { windowId: rt.windowId() ?? undefined, name, emoji: oneIcon(view.input('new-space-emoji')?.value ?? ns.emoji) || null, color: ns.color };
     const wears = newSpaceTheme(rt.state?.settings, rt.host.platform?.features);
     if (wears) payload.theme = wears;
-    if (v.hasProfiles && v.profileId) payload.profile = v.profileId;
+    const setup = (rt.state?.settings as any)?.browserSetup;
+    if (setup) Object.assign(payload, placePatch(setup, null, v.profileId) ?? { ownBrowser: false });
+    else if (v.hasProfiles && v.profileId) payload.profile = v.profileId;
     cancelNewSpace({ left: true });
     void Promise.resolve(rt.send('createSpace', payload)).then((res: any) => {
       if (res != null && drafts.get(rt.host) === ns) drafts.set(rt.host, null); // (not made: there to try again)

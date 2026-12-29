@@ -12,7 +12,7 @@
             </div>
             <m-if test="newSpace.hasProfiles">
               <div class="ns-field ns-profile">
-                <span class="ns-label" title="The browser profile this space's tabs open in">Profile:</span>
+                <span class="ns-label" title="Where this space’s tabs open">{{newSpace.placeName}}</span>
                 <button class="ns-chip" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><span class="ns-chosen">{{newSpace.profile}}</span></button>
               </div>
             </m-if>

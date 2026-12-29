@@ -476,6 +476,9 @@ impl Library {
         let env = self.host.env();
         let at = env.now;
         let outcome = match action {
+            "browser.move" | "browser.replace" => {
+                actions::move_saved(&state, payload, action == "browser.replace", self.item("imports", "webPages"))
+            }
             "browser.remember" | "browser.choose" => {
                 actions::choose_browser(&state, payload, action == "browser.remember", self.item("imports", "webPages"))
             }

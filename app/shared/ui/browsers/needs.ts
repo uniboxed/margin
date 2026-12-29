@@ -2,7 +2,7 @@
 /** One browser as Margin.app says it (`browserSetup.browsers[]`); a fact it doesn't say is left out. */
 export type BrowserFacts = {
   id: string, name: string, short?: string, installed: boolean,
-  state?: BrowserState, icon?: string, stage?: string, way?: string, corner?: string,
+  names?: { id: string, name: string }[], tabbed?: boolean, state?: BrowserState, icon?: string, stage?: string, way?: string, corner?: string,
   running?: boolean, outside?: boolean, linked?: boolean,
   extension?: 'on' | 'off' | 'missing' | 'unknown', profiles?: number,
   hostFile?: 'ok' | 'missing' | 'other',
@@ -14,7 +14,7 @@ export type BrowserFacts = {
 const STATES = ['ready', 'new', 'steps', 'closing', 'asking', 'unconnected', 'elsewhere', 'silent', 'outside', 'gone'] as const;
 export type BrowserState = typeof STATES[number];
 export const BROWSER_IDS = /^[a-z]{2,12}$/;
-export const FIX_ACTIONS = ['register', 'extensions', 'quit', 'access'] as const;
+export const FIX_ACTIONS = ['register', 'extensions', 'quit', 'access', 'get', 'show', 'check', 'settings'] as const;
 export type BrowserFix = typeof FIX_ACTIONS[number];
 
 type Need = {
@@ -79,8 +79,10 @@ export function browserList(setup: unknown): BrowserFacts[] {
     if (state) facts.state = state;
     if (typeof b.icon === 'string' && /^data:image\/png;base64,[a-z0-9+/=]+$/i.test(b.icon)) facts.icon = b.icon;
     for (const k of ['stage', 'way', 'corner'] as const) if (typeof b[k] === 'string') facts[k] = b[k];
+    if (Array.isArray(b.names)) facts.names = b.names.slice(0, 100).filter((p: any) => typeof p?.id === 'string' && p.id && p.id.length <= 256 && typeof p.name === 'string')
+      .map((p: any) => ({ id: p.id, name: p.name.slice(0, 40) }));
     if (typeof b.short === 'string') facts.short = b.short;
-    for (const k of ['running', 'outside', 'linked', 'fromFile', 'sites'] as const) if (typeof b[k] === 'boolean') facts[k] = b[k];
+    for (const k of ['running', 'outside', 'linked', 'fromFile', 'sites', 'tabbed'] as const) if (typeof b[k] === 'boolean') facts[k] = b[k];
     const ext = one(b.extension, ['on', 'off', 'missing', 'unknown'] as const);
     if (ext) facts.extension = ext;
     if (Number.isInteger(b.profiles) && b.profiles >= 0) facts.profiles = b.profiles;
@@ -132,7 +134,7 @@ export function stepsFor(setup: any, id?: string): Step[] {
     }
   }
   if (setup.access) steps.push(accessStep(setup.access, setup.accessName));
-  if (steps.every(s => s.done) && b.outside) {
+  if (b.outside && (b.state || steps.every(s => s.done))) {
     const quit = BROWSER_NEEDS.find(n => n.id === 'outside')!;
     steps.push({ id: 'outside', title: words(quit.step(b)), how: words(quit.how(b)), done: false, browser: b.id, button: words(quit.fix!.label), action: 'quit' });
   }

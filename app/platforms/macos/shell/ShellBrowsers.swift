@@ -60,6 +60,9 @@ extension Shell {
         for i in list.indices {
             guard let id = list[i]["id"] as? String else { continue }
             var row = list[i]
+            row["tabbed"] = Browsers.named(id)?.tabbed
+            let profiles = profilesOf(id)
+            row["names"] = profiles.profiles.map { ["id": $0, "name": profiles.name($0)] }
             row["stage"] = browserStages[id]
             row["begun"] = browserSetupBegun.contains(id)
             row["rule"] = "browserState"
@@ -84,6 +87,7 @@ extension Shell {
         setup["itemWindows"] = SessionRules.constants["itemWindows"]
         setup["chosenProfile"] = pageChoice["profile"]
         setup["waitsFor"] = browserWaiting
+        if browserMove?["browser"] as? String == chosen { setup["move"] = browserMove }
         return setup
     }
 
@@ -127,7 +131,61 @@ extension Shell {
         else if !own.isEmpty { words += " \(own.count) spaces keep their own." }
         var request: JSONObject = ["browser": id, "undo": ["words": words]]
         request["profile"] = profile
-        return library.perform("browser.choose", request).ok
+        let before = pageChoice["browser"] as? String ?? DefaultBrowser.chosen
+        guard library.perform("browser.choose", request).ok else { return false }
+        browserMove = nil
+        if before != id {
+            let count = ["pins", "favorites"].flatMap { library.liveValues($0).values }.filter {
+                (($0 as? JSONObject)?["target"] as? JSONObject)?["browser"] as? String == before
+            }.count
+            if count > 0 { browserMove = ["from": before, "count": count, "browser": id] }
+        }
+        return true
+    }
+
+    // A check is an explicit request, never part of opening Settings. A closed browser starts through
+    // the usual host. The next hello, or the answer from an existing link, completes that request.
+    func checkBrowser(_ id: String, bundle: String) {
+        guard !options.harness, !PrivateCalls.inTests else { return }
+        let token = UUID()
+        checkingBrowsers[id] = token
+        browserStages[id] = "checking"
+        hostedSettings?.readBrowserSetup()
+        let link = links.values.first { $0.connection.isUp && $0.connection.hello.browser == id }?.connection
+        Task { [weak self] in
+            if let link {
+                let answer = try? await link.request(type: "hostWindows", payload: [:], windowId: nil) { request in
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak link] in _ = link?.cancel(request) }
+                }
+                if answer?["ok"] as? Bool == true { self?.answeredCheck(id, token: token) }
+            } else {
+                _ = await self?.host?.start(bundleId: bundle)
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
+            guard let self, self.checkingBrowsers[id] == token else { return }
+            self.checkingBrowsers[id] = nil
+            self.browserStages[id] = "silent"
+            self.hostedSettings?.readBrowserSetup()
+        }
+    }
+
+    func answeredCheck(_ id: String, token: UUID? = nil) {
+        guard let current = checkingBrowsers[id], token == nil || token == current else { return }
+        checkingBrowsers[id] = nil
+        browserStages[id] = "answered"
+        hostedSettings?.readBrowserSetup()
+    }
+
+    func moveSaved(_ from: String) {
+        guard let offer = browserMove, offer["from"] as? String == from, let id = offer["browser"] as? String,
+              pageChoice["browser"] as? String == id, let previous = Browsers.named(from) else { return }
+        var payload: JSONObject = ["from": from, "browser": id, "undo": ["words": "Moved favorites and pinned tabs."]]
+        payload["profile"] = pageChoice["profile"]
+        guard let result = library.perform("browser.move", payload).result as? JSONObject,
+              let moved = result["moved"] as? Int, let left = result["left"] as? Int else { return }
+        browserMove = ["from": from, "browser": id, "done": "\(moved) moved." + (left > 0 ? " \(left) still open in \(previous.name) for now." : "")]
+        hostedSettings?.readBrowserSetup()
     }
 
     // A Settings › Browser button, or a page card's: Margin.app registered with the browser again (its host files), the browser's
@@ -136,6 +194,11 @@ extension Shell {
     // it. The rows are read again after.
     func browserFix(_ browser: String, _ action: String) {
         // (What it needs of macOS itself: `margin`.)
+        if action == "cancel" {
+            browserWaiting = nil
+            hostedSettings?.readBrowserSetup()
+            return
+        }
         if action == "access" {
             guard !options.harness, !PrivateCalls.inTests else { return }
             library.bring("mark", ["action": "access"])
@@ -151,6 +214,16 @@ extension Shell {
         let ours = host?.launchedPid(bundleId: bundle)
         let theirs = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).filter { $0.processIdentifier != ours }
         switch action {
+        case "move":
+            return moveSaved(browser)
+        case "replace":
+            guard NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) == nil else { return }
+            _ = library.perform("browser.replace", ["from": browser, "browser": "safari", "profile": NSNull(),
+                "undo": ["words": "New pages open in Safari."]])
+            hostedSettings?.readBrowserSetup()
+            return
+        case "check":
+            return checkBrowser(browser, bundle: bundle)
         case "get":
             guard !options.harness, let address = library.bring("download", ["browser": browser])["url"] as? String,
                   let url = URL(string: address),

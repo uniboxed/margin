@@ -94,7 +94,7 @@ export function installMenus(rt: Rt) {
 
   // The theme's way of drawing "+" (`--m-add-menu` on its root: `arc`, Arc's popover and items; M2.10).
   const lookOf = (kind: string) => {
-    if (kind !== 'add') return arcadiaBuilt(rt.themeInfo.id) && ['tab', 'pin', 'folder', 'space', 'archived', 'private'].includes(kind) ? 'compact' : null;
+    if (kind !== 'add') return arcadiaBuilt(rt.themeInfo.id) && ['tab', 'pin', 'folder', 'space', 'archived', 'private', 'profile'].includes(kind) ? 'compact' : null;
     const root = rt.view.rootElement?.();
     const look = root ? (rt.win as Window).getComputedStyle(root).getPropertyValue('--m-add-menu').trim() : '';
     return look === 'arc' ? 'arc' : null;
@@ -330,6 +330,20 @@ export function installMenus(rt: Rt) {
       }
       const s = slot();
       if (!s?.firstElementChild) return;
+      if (!compact && vm.menu.kind === 'profile') {
+        const icons = new Map(vm.menu.items.map(i => [i.id, i.mark] as const));
+        for (const row of view.actionElements('menu.run', s)) {
+          const mark = icons.get(String(view.actionOf(row)?.arg));
+          if (!mark?.startsWith('data:image/png;base64,')) continue;
+          const image = row.querySelector<HTMLImageElement>('img[data-browser]') ?? row.ownerDocument.createElement('img');
+          image.dataset.browser = '';
+          image.width = image.height = 16;
+          image.alt = '';
+          image.style.marginInlineEnd = '6px';
+          if (image.src !== mark) image.src = mark;
+          if (!image.parentElement) row.prepend(image);
+        }
+      }
       const creation = compact && vm.menu.kind === 'add';
       if (compact) {
         s.toggleAttribute('m-creation', creation);

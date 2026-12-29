@@ -766,6 +766,58 @@ pub(super) fn choose_browser(s: &LibState, payload: &Value, migrate: bool, previ
     Outcome { ok: true, result: json!({"own":own,"moved":moved}), changes, requests: Vec::new(), error: None }
 }
 
+/// Only the stored destinations move. A bound page may be playing or hold unsent text, even when
+/// there is no copy to ask, so leave its destination and its live item together.
+pub(super) fn move_saved(s: &LibState, p: &Value, replace: bool, previous: Option<Value>) -> Outcome {
+    let known = |v: &Value| v.as_str().is_some_and(browsers::known);
+    if !known(&p["from"]) || !known(&p["browser"]) || p["from"] == p["browser"] {
+        return Outcome::failed("no such browser".into());
+    }
+    let from = p["from"].as_str().unwrap();
+    let browser = p["browser"].as_str().unwrap();
+    let mut next = s.clone();
+    let (mut moved, mut left) = (0, 0);
+    if replace {
+        for sp in Rc::make_mut(&mut next.spaces) {
+            if &*sp.browser == from {
+                assign_browser(Rc::make_mut(sp), p.as_object().unwrap());
+                moved += 1;
+            }
+        }
+    } else {
+        let target = LibTarget::web(browser, some_id(p["profile"].as_str()));
+        let ours = |t: &Option<LibTarget>| matches!(t, Some(LibTarget::Web { browser, .. }) if &**browser == from);
+        for pin in Rc::make_mut(&mut next.pins) {
+            if !ours(&pin.target) {
+                continue;
+            }
+            if pin_item(s, pin).is_some() {
+                left += 1;
+                continue;
+            }
+            Rc::make_mut(pin).target = Some(target.clone());
+            moved += 1;
+        }
+        for fav in Rc::make_mut(&mut next.favorites) {
+            if !ours(&fav.target) {
+                continue;
+            }
+            if &*fav.scope != "global" || s.kept.values().any(|k| k.favorite_id.as_ref() == Some(&fav.id)
+                || js::normalize_url(&k.url) == js::normalize_url(&fav.url)) {
+                left += 1;
+                continue;
+            }
+            Rc::make_mut(fav).target = Some(target.clone());
+            moved += 1;
+        }
+    }
+    let mut changes = diff(s, &next);
+    if replace && previous.is_some_and(|c| c["browser"] == from) {
+        changes.push(Change::Set { collection: "imports", id: "webPages".into(), value: json!({"browser":browser,"profile":null}) });
+    }
+    Outcome { ok: true, result: json!({"moved":moved,"left":left}), changes, requests: Vec::new(), error: None }
+}
+
 /// LT:326 `deleteSpace`: its items, pins, folders, archive entries and windows to the first space left.
 fn delete_space(s: &LibState, cx: &mut Cx) -> Done {
     let Some(space_id) = given_space(s, cx.get("spaceId")) else { return refuse("no such space") };

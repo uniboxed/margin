@@ -5,6 +5,7 @@
 // ones included: the view model shows only the label (ui/view-model.ts),
 // the runtime keeps the action. Pure: runs in Node.
 
+import { spacePlaces } from '../browsers/places.ts';
 import type { State } from '../../../../types/margin';
 import type { FavoriteRow, FolderRow, PinRow, SpaceView } from '../view-model.ts';
 import type { Selection } from './tab-selection.ts';
@@ -435,6 +436,17 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       for (const sp of state.spaces ?? []) place('Open in', sp.emoji, sp.name, 'preview.openIn', sp.id);
       break;
     case 'profile': {
+      const place = features?.browserChoice && spacePlaces((state.settings as any)?.browserSetup, state.spaces?.find(s => s.id === target.id), target.profile);
+      if (place) {
+        for (const [i, p] of place.list.entries()) {
+          if (i === 1) separator();
+          item(p.name + (p.id === place.id ? '  ✓' : ''), target.id == null ? 'newSpace.profile' : 'editor.profile', { profile: p.id },
+            { mark: p.icon, inert: !!p.disconnected, icon: 'profile' });
+        }
+        separator();
+        item('Another Browser…', 'settings.show', { id: 'webBrowser' }, { icon: 'settings' });
+        break;
+      }
       // Create a Space's profiles: Margin.app's for the browser the new space opens in (the space in front's), by name.
       // The space editor's (`id`: its space): that space's browser's. The one it has is marked.
       const { list: names, id: now } = profilesOf(state.spaces?.find((s) => s.id === (target.id ?? space?.id)), features, target.profile);

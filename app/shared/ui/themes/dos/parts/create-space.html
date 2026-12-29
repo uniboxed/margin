@@ -8,7 +8,7 @@
     </div>
     <m-if test="newSpace.hasProfiles">
       <div class="ns-profile">
-        <span class="ns-label">Profile</span>
+        <span class="ns-label">{{newSpace.placeName}}</span>
         <button class="ns-chip" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><span class="ns-chip-name">{{newSpace.profile}}</span><b class="ns-chevron" aria-hidden="true">↓</b></button>
       </div>
     </m-if>
