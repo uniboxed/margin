@@ -22,10 +22,10 @@
 .airbnb .mini-card button:enabled:not(.air-play, .mini-info):active { background: var(--a-fill-over); }
 .airbnb .mini-btn.air-play:enabled:hover { background: var(--a-black-over); }
 .airbnb .mini-card button:focus-visible { outline: 2px solid var(--a-ring); outline-offset: 1px; }
-/* (At rest it's one row high: what's over it isn't there at all, so nothing of it shows past the round corners.) */
+/* (At rest it's one row high, the rest of the card over it out of sight, in its place already: nothing moves as it opens.) */
 .airbnb .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { height: 48px; overflow: clip; }
-.airbnb .mini-player:not(:hover, :has(:focus-visible)) .mini-card { height: 48px; padding: 0; border: 0; }
-.airbnb .mini-player:not(:hover, :has(:focus-visible)) :is(.mini-card ~ .mini-card, .mini-dismiss, .mini-btn:not(.air-play)) { display: none; }
+.airbnb .mini-player:not(:hover, :has(:focus-visible)) .mini-card ~ .mini-card { display: none; }
+.airbnb .mini-player:not(:hover, :has(:focus-visible)) :is(.mini-dismiss, .mini-btn:not(.air-play)) { visibility: hidden; }
 @container (max-width: 170px) { .airbnb .mini-art { display: none; } .airbnb .mini-info { left: 12px; } }
 /* (Several playing: the edge of a card behind.) */
 .airbnb .mini-player:has(.mini-card + .mini-card) { margin-top: 12px; }

@@ -8,7 +8,7 @@
 .airbnb :is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(0px, 6%, calc(50% - 186px)), 1px); bottom: round(down, clamp(0px, 6%, calc(50% - 186px)), 1px); border-radius: 24px; }
 .airbnb .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: airbnb-fade 200ms linear both; }
 .airbnb .preview-backdrop.closing .preview-dim { animation: airbnb-gone 140ms linear both; }
-.airbnb .preview-card { display: flex; flex-direction: column; overflow: hidden; background: transparent; color: var(--a-ink); box-shadow: 0 8px 28px rgb(0 0 0 / 28%); pointer-events: none; animation: airbnb-sheet 420ms linear both; }
+.airbnb .preview-card { display: flex; flex-direction: column; overflow: hidden; background: transparent; color: var(--a-ink); box-shadow: 0 8px 28px rgb(0 0 0 / 28%); pointer-events: none; animation: airbnb-sheet 200ms linear both; }
 .airbnb .preview-backdrop.closing .preview-card { animation: airbnb-gone 140ms linear both; }
 .airbnb .preview-bar { flex: none; display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: 60px; padding: 0 16px 0 14px; border-bottom: 1px solid var(--a-hair); background: var(--a-raised); pointer-events: auto; }
 .airbnb .preview-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 36px; height: 36px; padding: 0; border-radius: 50%; color: var(--a-ink); font: 600 14px/20px var(--k-font); }

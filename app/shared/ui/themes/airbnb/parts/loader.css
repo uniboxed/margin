@@ -30,8 +30,8 @@
 .arcadia.airbnb > m-page-picture { background: var(--frame); }
 .arcadia.airbnb > m-page-picture > [m-picture-label] { border-radius: 24px; background: var(--a-raised); box-shadow: var(--a-lift-1); color: var(--a-ink); }
 /* The same in a pane of a split. */
-.arcadia.airbnb m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark" 84px "dots" 12px "label" auto / minmax(0, auto); place-content: center; justify-items: center; align-items: center; row-gap: 18px; background: var(--load-bg); color: var(--load-fg); }
-.arcadia.airbnb m-pane-loader > img[m-pane-icon] { grid-area: mark; box-sizing: border-box; width: 84px; height: 84px; padding: 20px; border-radius: 24px; background: var(--a-raised); box-shadow: var(--a-lift-2); }
+.arcadia.airbnb m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark" 64px "dots" 12px "label" auto / minmax(0, auto); place-content: center; justify-items: center; align-items: center; row-gap: 18px; background: var(--load-bg); color: var(--load-fg); }
+.arcadia.airbnb m-pane-loader > img[m-pane-icon] { grid-area: mark; box-sizing: border-box; width: 64px; height: 64px; padding: 14px; border-radius: 18px; background: var(--a-raised); box-shadow: var(--a-lift-2); }
 .arcadia.airbnb m-pane > m-pane-loader::before, .arcadia.airbnb m-pane > m-pane-loader::after, .arcadia.airbnb m-pane-loader > m-pane-spinner { grid-area: dots; position: relative; left: auto; top: auto; }
 .arcadia.airbnb m-pane > m-pane-loader::before { margin-left: -36px; }
 .arcadia.airbnb m-pane > m-pane-loader::after { margin-left: 36px; }
