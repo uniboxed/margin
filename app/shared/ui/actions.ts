@@ -279,7 +279,7 @@ export const isAction = (name: string) => typeof name === 'string' && Object.has
 
 // Only Margin's behaviors and menus run these: their argument is an object
 // no `m-arg` makes, or they shouldn't come from one click on a theme's
-// button (deleting a space is asked about first: `space.askDelete`).
+// button (a space's deletion, all of the archive's).
 export const BEHAVIOR_ONLY = Object.freeze(new Set([
   ...Object.entries(ACTIONS).filter(([, kind]) => typeof kind === 'object').map(([name]) => name),
   'space.delete', 'tab.ask', 'archive.clear',
@@ -493,7 +493,7 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // | space.editBackground | space id        | local: Edit Theme Color       | (it sends space.setBackground)          |
 // | space.setBackground | {space, background, color} | renameSpace          | { spaceId, background (as the model reads it; null: none), color? } |
 // | space.setProfile   | {space, profile}  | setSpaceProfile               | { spaceId, profile, browser }           |
-// | space.askDelete    | space id          | local: Margin's question      | (Delete sends space.delete)             |
+// | space.askDelete    | space id          | the same as space.delete      | (Margin asked first once)               |
 // | space.delete       | space id          | deleteSpace                   | { spaceId }                             |
 // | space.menu         | space id          | local: that space's menu, under the button |                            |
 // | space.move         | {space, before}   | orderSpaces                   | { spaceIds } (before null: last)        |
@@ -526,7 +526,7 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // | menu.run           | item id           | the item's own action         | (ui/behaviors/menu-items.ts)            |
 // | menu.close         | none              | local                         |                                         |
 // | picker.run         | picker item id    | local: Edit Theme Color's     | (ui/picker/view.ts runItem)             |
-// | editor.save, .cancel, .delete, .color, .theme, .profile | | local: the space editor | (save: space.update; delete: asked) |
+// | editor.save, .cancel, .delete, .color, .theme, .profile | | local: the space editor | (save: space.update; delete: space.delete) |
 // | sidebar.toggle     | none              | updateSettings                | { patch: { sidebarPinnedOpen: !now } }  |
 // | archive.open       | none              | openLauncher                  | { windowId }                            |
 // | archive.restore    | archive id        | restoreArchive                | { archiveId, windowId }                 |
