@@ -226,6 +226,15 @@ fn a_windows_space_theme_and_state() {
     assert_eq!(lib.space_appearance(1), None, "an odd one: none");
     lib.apply(&[space("c", 2, Some("mine"))], 12.0);
     assert_eq!(lib.space_appearance(1), None, "not one of Margin's own themes: none");
+    // One made here, drawn with a built-in one: its own light or dark, not that one's.
+    let made = |id: &str, base: &str| json!({ "collection": "madeThemes", "id": id, "value": { "name": "Rainy Evening", "base": base } });
+    let rain = "made-rain";
+    lib.apply(&[made(rain, "luna"), theme("luna", "light"), theme(rain, "dark"), space("c", 2, Some(rain))], 13.0);
+    assert_eq!(lib.space_theme(1).as_deref(), Some(rain));
+    assert_eq!(lib.space_appearance(1), Some("dark"), "its own, kept under its own name");
+    lib.apply(&[made("made-old", "gone"), theme("mine", "dark")], 14.0);
+    let base = |id: &str| lib.base_of(id);
+    assert_eq!([base(rain), base("made-old"), base("made-none"), base("mine")], ["luna", "arcadia", "made-none", "mine"]);
 
     // The state with no session's open items: the kept snapshot, then the items the actions would pick and the split's
     // limits, the command bar's commands, then the tail, before its last brace.

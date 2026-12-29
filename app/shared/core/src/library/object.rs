@@ -41,7 +41,7 @@ use crate::data::Note;
 use crate::data::backgrounds::BackgroundStore;
 use crate::data::library::{Applied, LibraryStore, key};
 use crate::data::themes::BUILTINS;
-use crate::session::app_settings::{SETTINGS, THEME_SETTINGS};
+use crate::session::app_settings::{MADE_THEMES, SETTINGS, THEME_SETTINGS};
 
 /// What the cleanup of spaces' pictures did ([`Library::prune_pictures`]).
 #[derive(Clone, Debug, PartialEq)]
@@ -304,8 +304,17 @@ impl Library {
         own.or_else(|| self.theme_scheme(theme.as_deref()))
     }
 
+    /// The theme `id` is drawn with (app/shared/ui/theme-names.ts): for one made here, the built-in one it was made of
+    /// (Arcadia, if that one isn't built in any more); any other is drawn as itself. What's kept for a theme (its
+    /// settings, its sidebar's side) is always under `id`.
+    pub fn base_of(&self, id: &str) -> String {
+        let Some(made) = id.starts_with("made-").then(|| self.item(MADE_THEMES, id)).flatten() else { return id.into() };
+        let base = made.get("base").and_then(Value::as_str).filter(|b| BUILTINS.contains(b));
+        base.unwrap_or(BUILTINS[0]).into()
+    }
+
     /// A theme's own light or dark (its settings' `marginScheme`, app/shared/ui/theme-options.ts): `theme`'s, or with none
-    /// the one chosen for the profile's, else Arcadia's. Only a built-in theme has one.
+    /// the one chosen for the profile's, else Arcadia's. Only one drawn with a built-in theme has one.
     fn theme_scheme(&self, theme: Option<&str>) -> Option<&'static str> {
         let themes = self.live(THEME_SETTINGS);
         if themes.is_empty() {
@@ -314,7 +323,8 @@ impl Library {
         let settings = self.live(SETTINGS);
         let chosen = settings.get("theme").and_then(Value::as_str);
         let id = theme.or(chosen).unwrap_or(BUILTINS[0]);
-        match themes.get(id).filter(|_| BUILTINS.contains(&id))?.get("marginScheme")?.as_str()? {
+        let own = themes.get(id).filter(|_| BUILTINS.contains(&self.base_of(id).as_str()))?;
+        match own.get("marginScheme")?.as_str()? {
             "light" => Some("light"),
             "dark" => Some("dark"),
             _ => None,

@@ -182,6 +182,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // as the core keeps it (core/page/press.rs).
     var pageWantsKeyboard: Bool { core.fieldKeys }
     private var themeSent: String?
+    private var wornSent: String? // (its name: two made of one built-in are the same package)
     private var stateSent: (state: String, windows: String, icons: Int)? // (without the icons; nil: none, all of it said again)
     private var stateWaits = false // (`stateChanged`)
     // What was pushed into the page, the last 50 (the tests read it), and how many in all: a large push only as its
@@ -4007,25 +4008,32 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             // the screen waits for, margin-core session/screen.rs.)
             send(#"{"seq":"# + String(core.drawnTag()) + #","type":"state","state":"# + whole + #","windows":"# + windows + "}")
         }
-        if let theme = owner.theme(id, owner.source.spaceTheme(window: id)), theme != themeSent { sayTheme(theme) }
+        followTheme()
     }
 
     // A package told to its page; one of Margin's own with what its build made of it (`clean`: beside the package, never in it),
     // the first time: the page keeps those it has read.
     private var cleanSaid: Set<String> = []
-    private func sayTheme(_ theme: String) {
+    private func followTheme() {
+        guard let owner else { return }
+        let space = owner.source.spaceTheme(window: id), worn = owner.themeWorn(space)
+        if let theme = owner.theme(id, space), theme != themeSent || worn != wornSent { sayTheme(theme, worn) }
+    }
+    private func sayTheme(_ theme: String, _ worn: String?) {
         themeSent = theme
+        wornSent = worn
         let clean = cleanSaid.contains(theme) ? nil : cleanTheme(theme)
         if clean != nil { cleanSaid.insert(theme) }
-        push(#"{"type":"theme","theme":"# + theme + (clean.map { #","clean":"# + $0 } ?? "") + "}")
+        push(#"{"type":"theme","theme":"# + theme + (clean.map { #","clean":"# + $0 } ?? "") + wornJSON + "}")
     }
+    // (A theme's id: nothing in it to escape.)
+    private var wornJSON: String { wornSent.map { #","worn":""# + $0 + #"""# } ?? "" }
     func cleanTheme(_ package: String) -> String? { owner?.cleanTheme(package) }
 
     // A stored theme changed under the same id (a linked folder's theme stored again, docs/THEME-STORE.md §1): drawn
     // again if it's the one this window draws.
     func themeStored() {
-        guard asked, let owner, let theme = owner.theme(id, owner.source.spaceTheme(window: id)), theme != themeSent else { return }
-        sayTheme(theme)
+        if asked { followTheme() }
     }
     // Its page waits for a theme it asked to be kept (Use Theme): the next is sent even if it's the package drawn before,
     // as when a file is imported a second time.
@@ -4070,8 +4078,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         stateWaits = false
         stateSent = (owner.source.stateText(window: id, icons: false), windowsJSON, owner.source.iconsRev)
         let windows = windowsJSON, themes = owner.themes(), apps = owner.apps()
-        let theme = owner.theme(id, owner.source.spaceTheme(window: id))
+        let spaceTheme = owner.source.spaceTheme(window: id), theme = owner.theme(id, spaceTheme)
         themeSent = theme
+        wornSent = owner.themeWorn(spaceTheme)
         hostedFrameSent = hostedFrameJSON
         panesCoverSent = core.panesCoverMessage // (in the hello: the core's, `panesCover`)
         // (Not in the hello: said once it's answered, the page up to take it.)
@@ -4087,9 +4096,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             elsewherePicture, hostedFrameSent, frames, theme, panesUnopenedJSON,
         ])
         cleanSaid = []
-        guard let theme, let clean = cleanTheme(theme), hello.hasSuffix("}") else { return hello }
+        guard let theme, hello.hasSuffix("}") else { return hello }
+        guard let clean = cleanTheme(theme) else { return wornSent == nil ? hello : String(hello.dropLast()) + wornJSON + "}" }
         cleanSaid = [theme]
-        return String(hello.dropLast()) + #","clean":"# + clean + "}"
+        return String(hello.dropLast()) + #","clean":"# + clean + wornJSON + "}"
     }
 
     private static let toolbarAX = SafariChromeAX()
@@ -4727,6 +4737,8 @@ final class MarginWindows {
     // The theme package a window draws (JSON; its id and the theme of the space it shows given: the source's
     // `spaceTheme`, nil: none of its own), nil for Arcadia; the imported themes' index (JSON).
     var theme: (Int, String?) -> String? = { _, _ in nil }
+    // The name that package is worn under (the space's theme given), where it isn't its own: a theme made here.
+    var themeWorn: (String?) -> String? = { _ in nil }
     var themes: () -> String = { "[]" }
     var shareCSS: (String) -> String? = { _ in nil }
     var themePackage: (String) -> String? = { _ in nil }
