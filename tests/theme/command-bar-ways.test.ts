@@ -1,0 +1,245 @@
+// The command bar and what stands beside it, as a person goes through them (headless, Playwright's WebKit and Chromium):
+// a row chosen by key or pointer stays under the hand as the engine's answers come late; the list keeps its height while
+// typing goes on; no bar behind a question of Margin's; what's marked in the field never closes it; a notice up is read
+// and pressed over it; an Undo comes back after a word without a button; the players keep their places under the pointer;
+// a long address in a hint is one line; Quick Tab says why it opens nothing. And in the themes whose bar is their own
+// (Windows 7, Windows XP, One UI): all of it in the window, whatever the sidebar does, with the Start menu's places
+// pressed. `npm run test:theme`.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium, webkit, type Page } from 'playwright';
+import { absent, enginesInScope } from './engines.ts';
+import { harnessScript, themeForPage, ARCADIA } from './package.ts';
+import { eventually, scaled } from '../support/wait.ts';
+import type { Harness, HarnessRt } from './harness.ts';
+
+declare const T: Harness;
+const script = harnessScript();
+const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
+const dirOf = (id: string) => ARCADIA.replace(/arcadia(?=[^/]*\/?$)/, id);
+
+async function open(page: Page, id: string, size: { width: number, height: number }, hidden = false) {
+  page.setDefaultTimeout(scaled(4000));
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route('**/*', (route) => route.abort());
+  await page.setContent('<!doctype html><body style="margin:0"></body>');
+  await page.addScriptTag({ content: script });
+  assert.ok((await page.evaluate(({ p, i }) => T.loadBuiltin(p, i), { p: themeForPage(dirOf(id)), i: id })).ok);
+  await page.evaluate(({ width, height, hidden }) => {
+    T.mountRuntime({ width, height, container: 'document', hosted: true, appWindow: true, mode: 'fullscreen', platform: { browser: 'safari', os: 'mac', app: true, features: { history: true } },
+      prepare(mock) {
+        const at = Date.now() - 60_000;
+        const tabs = Object.fromEntries(Object.entries(mock.state.tabs as Record<string, any>).map(([key, t], i) => [key, i === 1 ? { ...t, title: 'Lisbon trip' } : i === 2 ? { ...t, title: 'Flights to Lisbon', lastActive: at } : t]));
+        Object.assign(mock.state, { tabs, search: { query: '', items: [], engine: { id: 'google', name: 'Google' } } });
+      } });
+    const rt = (window as any).__rt as HarnessRt;
+    (rt.host as any).suggest = () => {};
+    if (hidden) { Object.assign(rt.host, { pageOutside: false, sidebarDocked: false }); T.rtSettings({ sidebarPinnedOpen: false }); }
+  }, { ...size, hidden });
+  if (hidden) await page.waitForFunction(() => (window as any).__rt.runtime.vm.window.sidebar === 'hidden');
+  return errors;
+}
+const bar = (page: Page, options: object = { newTab: true }) => page.evaluate((o) => (window as any).__rt.runtime.openPalette(o), options);
+const answer = (page: Page, query: string, items: string[]) => page.evaluate((search) => T.rtPatch({ search: { ...search, engine: { id: 'google', name: 'Google' } } }), { query, items });
+const chosen = (page: Page) => page.evaluate(() => { const rows = (window as any).__rt.runtime.vm.palette.rows; const i = rows.findIndex((r: { selected: boolean }) => r.selected); return [i, rows[i]?.title]; });
+const palette = (page: Page) => page.evaluate(() => (window as any).__rt.runtime.ui.palette);
+
+for (const [name, engine] of ENGINES) {
+  test(`the command bar and what stands beside it, in ${name}`, { skip: absent(engine) }, async (t) => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1200, height: 800 }, reducedMotion: 'reduce' });
+      const errors = await open(page, 'arcadia', { width: 1200, height: 800 });
+      const field = page.locator('[m-input="palette"]');
+      const rows = page.locator('.palette .result');
+      const closed = () => page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open);
+
+      await t.test('a row chosen with the arrows stays where it is as the answers come late, and is the one Return opens', async () => {
+        await bar(page);
+        await field.fill('lis');
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('ArrowDown');
+        const [at, title] = await chosen(page);
+        const y = (await rows.nth(at).boundingBox())!.y;
+        await answer(page, 'lis', ['lisbon weather', 'lisbon tram 28', 'lisa', 'listen']);
+        await page.waitForFunction(() => (window as any).__rt.runtime.vm.palette.rows.some((r: { title: string }) => r.title === 'lisbon weather'));
+        assert.deepEqual(await chosen(page), [at, title]);
+        assert.equal((await rows.nth(at).boundingBox())!.y, y);
+        // One of the answers chosen, and another answer without it: it stays too, till something else is typed.
+        await page.keyboard.press('ArrowDown');
+        const [next, said] = await chosen(page);
+        assert.equal(said, 'lisbon weather');
+        await answer(page, 'lis', ['lisbon map']);
+        await page.waitForFunction(() => (window as any).__rt.runtime.vm.palette.rows.some((r: { title: string }) => r.title === 'lisbon map'));
+        assert.deepEqual(await chosen(page), [next, said]);
+        await page.evaluate(() => T.rtSentClear());
+        await page.keyboard.press('Enter');
+        await closed();
+        assert.equal((await page.evaluate(() => T.rtSent())).find(([type]) => type === 'search')?.[1].query, 'lisbon weather');
+      });
+
+      await t.test('the row under the pointer the same: a click as the answers come lands on the one that was seen', async () => {
+        await bar(page);
+        await answer(page, '', []);
+        await field.fill('lis');
+        const row = rows.nth(2), title = (await page.evaluate(() => (window as any).__rt.runtime.vm.palette.rows[2]));
+        const box = (await row.boundingBox())!;
+        await page.mouse.move(box.x + 40, 20); // (its first place only says where it lies)
+        await page.mouse.move(box.x + 40, box.y + 12);
+        await page.waitForFunction(() => (window as any).__rt.runtime.ui.palette.selected === 2);
+        await answer(page, 'lis', ['lisbon weather', 'lisbon tram 28']);
+        await page.evaluate(() => T.rtSentClear());
+        await page.mouse.click(box.x + 40, box.y + 12);
+        await closed();
+        const sent = await page.evaluate(() => T.rtSent());
+        assert.deepEqual([title.kind, sent.some(([type]) => type === 'activateTab'), sent.some(([type]) => type === 'search')], ['tab', true, false]);
+      });
+
+      await t.test('the list holds its height while typing goes on, and settles once', async () => {
+        await bar(page);
+        await field.fill('zeb');
+        await answer(page, 'zeb', ['zebra crossing', 'zebra fish', 'zebra print', 'zebra finch', 'zebra tail']);
+        await page.waitForFunction(() => (window as any).__rt.runtime.vm.palette.rows.length > 4);
+        const height = () => page.locator('.palette').evaluate((el) => Math.round(el.getBoundingClientRect().height));
+        const full = await height();
+        await field.fill('zebra x');
+        assert.ok((await page.evaluate(() => (window as any).__rt.runtime.vm.palette.rows.length)) < 5, 'fewer rows till the answer');
+        assert.equal(await height(), full, 'the next letter');
+        await answer(page, 'zebra x', []);
+        assert.equal(await height(), full, 'its answer, with fewer: held still');
+        await page.waitForFunction((h) => document.querySelector('.palette')!.getBoundingClientRect().height < h - 40, full);
+        await page.keyboard.press('Escape');
+        await closed();
+      });
+
+      await t.test('what\'s marked in the field and let go over the sidebar leaves the bar open; a press on the sidebar closes it', async () => {
+        await bar(page);
+        await field.fill('lisbon');
+        const box = (await field.boundingBox())!;
+        await page.mouse.move(box.x + 60, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(120, box.y + box.height / 2, { steps: 4 });
+        await page.mouse.up();
+        assert.deepEqual([(await palette(page)).open, (await palette(page)).query], [true, 'lisbon']);
+        const { x, y } = (await page.locator('.margin-sidebar').boundingBox())!;
+        await page.mouse.click(x + 100, y + 700);
+        await closed();
+      });
+
+      await t.test('a question of Margin\'s up: neither the bar nor Quick Tab opens behind it', async () => {
+        await page.evaluate(() => T.rtSetUi({ prompt: { id: 'remove', title: 'Remove this theme?', text: 'It goes for good.', actions: [{ id: 'ok', label: 'Remove', primary: true }, { id: 'no', label: 'Cancel' }] } }));
+        await bar(page);
+        await bar(page, { address: true });
+        await page.evaluate(() => (window as any).__rt.runtime.card.openLittleArc());
+        assert.deepEqual(await page.evaluate(() => { const { ui } = (window as any).__rt.runtime; return [ui.palette.open, !!ui.peek]; }), [false, false]);
+        await page.evaluate(() => T.rtSetUi({ prompt: null }));
+      });
+
+      await t.test('an Undo comes back after a word that came over it, for the rest of its time; a newer Undo takes its place', async () => {
+        const toast = () => page.evaluate(() => (window as any).__rt.runtime.vm.toast?.text ?? null);
+        const change = (id: number, words: string) => page.evaluate((u) => T.rtPatch({ undo: { ...u, window: 1, at: Date.now() } }), { id, words });
+        await change(1, 'Closed 15 Tabs');
+        await eventually(async () => assert.equal(await toast(), 'Closed 15 Tabs'));
+        await page.evaluate(() => { (window as any).__rt.runtime.showToast('Copied Current URL', 300); });
+        assert.equal(await toast(), 'Copied Current URL');
+        await eventually(async () => assert.equal(await toast(), 'Closed 15 Tabs'));
+        await change(2, 'Deleted Folder');
+        await eventually(async () => assert.equal(await toast(), 'Deleted Folder'));
+        await page.evaluate(() => { T.rtSentClear(); T.rtDispatch('toast.run'); });
+        assert.equal(await toast(), null, 'the older one is gone for good');
+        assert.deepEqual((await page.evaluate(() => T.rtSent())).filter(([type]) => type === 'undo').map(([, p]) => p.id), [2]);
+      });
+
+      await t.test('a notice stands over the bar: its button is pressed there', async () => {
+        await page.evaluate(() => T.rtSetUi({ notice: { id: 'n1', text: 'Margin can’t reach Safari.', actions: [{ id: 'ok', label: 'OK', primary: true }] } }));
+        const button = page.locator('m-notice button').last();
+        await button.waitFor();
+        await bar(page);
+        assert.equal(await button.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), true);
+        await page.keyboard.press('Escape');
+        await closed();
+        await page.evaluate(() => T.rtSetUi({ notice: null }));
+      });
+
+      await t.test('two players: one paused under the pointer keeps its place, so the next press plays it again', async () => {
+        const source = (tabId: number, extra = {}) => ({ id: `tab:${tabId}`, source: 'tab', tabId, title: `Song ${tabId}`, subtitle: 'The Band', playing: true, muted: false, canPrev: true, canNext: true, updatedAt: 1000 + tabId, pausedAt: null, ...extra });
+        const ids = await page.evaluate(() => { const { front, today } = T.rtMedia(); return today.filter((id) => id !== front).slice(0, 2) as number[]; });
+        const media = (list: object[]) => page.evaluate((m) => T.rtSetUi({ media: m as never }), list);
+        await media(ids.map((id) => source(id)));
+        const player = page.locator('.mini-player');
+        await player.hover();
+        const [first] = await page.evaluate(() => (window as any).__rt.runtime.vm.mediaDeck.map((m: { tabId: number }) => m.tabId));
+        await media(ids.map((id) => source(id, id === first ? { playing: false, pausedAt: Date.now(), updatedAt: 9000 } : {})));
+        const deck = () => page.evaluate(() => (window as any).__rt.runtime.vm.mediaDeck.map((m: { tabId: number }) => m.tabId));
+        assert.equal((await deck())[0], first);
+        await page.mouse.move(800, 400);
+        await media(ids.map((id) => source(id, id === first ? { playing: false, pausedAt: Date.now(), updatedAt: 9001 } : {})));
+        assert.notEqual((await deck())[0], first, 'left: the one that plays is in front');
+        await media([]);
+      });
+
+      await t.test('a hint shows a long address as its site and the start of its path', async () => {
+        const url = `https://www.shop.example/signin?next=${'a1b2c3'.repeat(80)}`;
+        await page.evaluate((url) => {
+          const rt = (window as any).__rt as HarnessRt;
+          const button = rt.runtime!.view.rootElement()!.querySelector<HTMLElement>('.margin-sidebar .bar-button')!;
+          button.dataset.help = url;
+        }, url);
+        await page.locator('.margin-sidebar .bar-button').first().hover();
+        const hint = page.locator('m-tool-hint');
+        await hint.waitFor();
+        const text = (await hint.textContent())!;
+        assert.ok(text.startsWith('shop.example/signin?next=') && text.endsWith('…') && text.length <= 60, text);
+        assert.ok((await hint.boundingBox())!.height < 60);
+        await page.mouse.move(800, 400);
+      });
+
+      await t.test('Quick Tab: a browser\'s own page is refused in words, its field kept; half an address is searched', async () => {
+        await page.evaluate(() => { const rt = (window as any).__rt as HarnessRt; const w = window as any; w.__went = []; rt.host.perform = (name: string, arg: unknown) => { if (name === 'peek.go') w.__went.push(arg); return true; }; rt.runtime!.card.openLittleArc(); });
+        const quick = page.locator('[m-input="preview"]');
+        await quick.fill('chrome://settings');
+        await page.keyboard.press('Enter');
+        assert.deepEqual(await page.evaluate(() => { const { runtime } = (window as any).__rt; return [runtime.vm.toast?.text, runtime.vm.preview?.quickTab, (window as any).__went.length]; }), ['Margin can’t open a browser’s own pages', true, 0]);
+        await quick.fill('https://');
+        await page.keyboard.press('Enter');
+        assert.equal(await page.evaluate(() => (window as any).__went[0]?.query), 'https://');
+        assert.equal(await page.locator('.preview-host').first().textContent(), 'https://', 'the words searched for till the page answers');
+        await page.evaluate(() => (window as any).__rt.runtime.card.show(null));
+      });
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  });
+
+  for (const id of ['aero', 'luna', 'one-ui']) {
+    test(`${id}: its command bar in the window at every size, the sidebar away or not, on either side, in ${name}`, { skip: absent(engine) }, async () => {
+      const browser = await engine.launch({ headless: true });
+      try {
+        for (const size of [{ width: 700, height: 500 }, { width: 1280, height: 720 }]) for (const hidden of [true, false]) {
+          const page = await browser.newPage({ viewport: size, reducedMotion: 'reduce' });
+          const errors = await open(page, id, size, hidden);
+          for (const side of ['left', 'right']) {
+            await page.evaluate((side) => T.rtSettings({ sidebarSide: side }), side);
+            for (const how of [{ newTab: true }, { address: true }]) {
+              const said = `${id} ${size.width}×${size.height} ${hidden ? 'hidden' : 'docked'} ${side} ${JSON.stringify(how)}`;
+              await bar(page, how);
+              const seen = await page.evaluate(() => {
+                const inside = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; };
+                const hit = (el: Element) => { const r = el.getBoundingClientRect(), at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!at && (el.contains(at) || at.contains(el)); };
+                const box = document.querySelector('.palette')!, field = document.querySelector('[m-input="palette"]')!, r = box.getBoundingClientRect();
+                const places = [...document.querySelectorAll('.start-place')].filter((p) => p.getBoundingClientRect().width > 0);
+                return { box: [r.x, r.y, r.right, r.bottom].map(Math.round), inside: inside(box), field: inside(field) && hit(field), places: places.length, dead: places.filter((p) => !p.contains(document.elementFromPoint(p.getBoundingClientRect().x + p.getBoundingClientRect().width / 2, p.getBoundingClientRect().y + p.getBoundingClientRect().height / 2))).map((p) => p.textContent!.trim()) };
+              });
+              assert.ok(seen.inside && seen.field, `${said}: ${JSON.stringify(seen)}`);
+              assert.deepEqual(seen.dead, [], said);
+              if (id !== 'one-ui' && 'newTab' in how && size.height > 600) assert.ok(seen.places > 4, `${said}: the Start menu's places`);
+              await page.evaluate(() => (window as any).__rt.runtime.closePalette());
+            }
+          }
+          assert.deepEqual(errors, []);
+          await page.close();
+        }
+      } finally { await browser.close(); }
+    });
+  }
+}
