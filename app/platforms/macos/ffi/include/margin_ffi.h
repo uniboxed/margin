@@ -91,6 +91,9 @@ bool margin_page_slot(const MarginPage *page, MarginSlotView *out); // false: no
 void margin_page_catch(const MarginPage *page, MarginCatchView *out);
 void margin_page_set_buttons(MarginPage *page, const MarginRect *controls, bool full_screen); // controls in the content, NULL: none
 void margin_page_pointer(MarginPage *page, MarginPoint at, MarginRect content, bool buttons_down, double now, MarginPointer *out);
+void margin_page_pointer_look(MarginPage *page, MarginPoint at, MarginRect content, bool buttons_down, double now, MarginPointer *out); // with no event: `push` when it isn't where it was last told
+bool margin_page_pointer_gone(MarginPage *page); // over it no more, wherever it is: whether the page is told
+bool margin_page_pointer_follows(const MarginPage *page); // a sidebar is out over its page
 bool margin_page_pointer_again(MarginPage *page, MarginPoint at, MarginRect content);
 bool margin_page_gets(const MarginPage *page, MarginPoint at);
 uint8_t margin_page_press_route(const MarginPage *page, MarginPoint at, bool on_hits, const MarginRect *page_rect, const MarginRect *card, bool here); // 0 none, 1 caught, 2 tap or host, 3 host
@@ -530,7 +533,7 @@ uint64_t margin_page_drawn_mark(const MarginPage *page);
 bool margin_page_drawn_through(const MarginPage *page, uint64_t mark);
 uint8_t *margin_page_margin_page_message(const uint8_t *page, size_t len, size_t *out_len); // page null: the launcher
 uint8_t *margin_page_windows_list(int64_t window, bool full_screen, bool focused, size_t *out_len); // freed with margin_buffer_free
-uint8_t *margin_page_push_message(uint8_t kind, bool on, double x, double y, size_t *out_len); // 0 pageHosted, 1 pageSlides, 2 pointer, 3 pointerLeft, 4 hoverAt (x NaN: none), 5 pressOutside
+uint8_t *margin_page_push_message(uint8_t kind, bool on, double x, double y, size_t *out_len); // 0 pageHosted, 1 pageSlides, 2 pointer (on: a button held), 3 pointerLeft (x NaN: gone), 4 hoverAt (x NaN: none), 5 pressOutside
 uint8_t *margin_page_hosted_frames_text(const MarginPage *page, uint8_t which, MarginRect content, size_t *out_len); // 0 hostedFrame's rect, 1 hostedFrames' list
 size_t margin_page_holes(const MarginPage *page, MarginRect *out, size_t cap);
 size_t margin_page_pane_holes(const MarginPage *page, MarginPaneHole *out, size_t cap);

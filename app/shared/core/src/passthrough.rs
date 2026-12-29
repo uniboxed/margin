@@ -664,10 +664,18 @@ pub struct PagePointer {
     controls: Option<Rect>,
     full_screen: bool,
     want: Want,
+    /// (Its page has said so: till then every position, and no sidebar out.)
+    asked: bool,
     every: f64,
     ignoring: bool,
     inside: bool,
+    /// The place told last was in the zone of a hidden sidebar (its leaving is told too), or out of the window by less
+    /// than [`PagePointer::FAR`].
+    zoned: bool,
+    beside: bool,
     last_push: f64,
+    /// The place told last, and whether a button was held.
+    told: Option<(Point, bool)>,
 }
 
 impl Default for PagePointer {
@@ -680,10 +688,14 @@ impl Default for PagePointer {
             controls: None,
             full_screen: false,
             want: Want::ALL,
+            asked: false,
             every: 1.0 / 30.0,
             ignoring: false,
             inside: false,
+            zoned: false,
+            beside: false,
             last_push: 0.0,
+            told: None,
         }
     }
 }
@@ -735,7 +747,16 @@ impl PagePointer {
     }
 
     pub fn set_want(&mut self, want: Want) {
-        self.want = want;
+        // (Another want: where the pointer is is told anew, `look`.)
+        if want.mode != self.want.mode {
+            (self.zoned, self.told) = (false, None);
+        }
+        (self.want, self.asked) = (want, true);
+    }
+
+    /// Its page said it wants every position: a sidebar is out over the page.
+    pub fn follows(&self) -> bool {
+        self.asked && self.want.mode == WantMode::All
     }
 
     /// Whether the panel lets the pointer through now.
@@ -766,26 +787,61 @@ impl PagePointer {
     }
 
     /// A pointer event at `at` (the window server's coordinates, top left) over a window whose content is at
-    /// `content`: its way (a held button keeps it) and the positions its page wants (at most every `every` seconds of `now`, and its leaving).
+    /// `content`: its way (a held button keeps it) and the positions its page wants (at most every `every` seconds of
+    /// `now`; its way into and out of the zone of a hidden sidebar, and out of the window, always).
     pub fn moved(&mut self, at: Point, content: Rect, buttons_down: bool, now: f64) -> Pointer {
+        self.says(at, content, buttons_down, now, false)
+    }
+
+    /// The pointer looked at with no event of its own (a sidebar is out over the page, or what the page wants changed):
+    /// where it is told whenever that isn't what was told last. The last of a fast move, within `every` of the one
+    /// before, was never told, nor a place come to while no event is heard (a menu, Mission Control): the sidebar stayed
+    /// out with the pointer long gone.
+    pub fn look(&mut self, at: Point, content: Rect, buttons_down: bool, now: f64) -> Pointer {
+        self.says(at, content, buttons_down, now, true)
+    }
+
+    /// The pointer isn't over this window any more, wherever it is (another Desktop, another app's window over it):
+    /// whether the page is told so.
+    pub fn gone(&mut self) -> bool {
+        let tell = self.inside || self.beside || self.zoned || self.told.is_none();
+        (self.inside, self.beside, self.zoned) = (false, false, false);
+        self.told = Some((Point::new(f64::INFINITY, f64::INFINITY), false));
+        tell
+    }
+
+    /// Out of the window by this much, nobody asks how far.
+    pub const FAR: f64 = 100.0;
+
+    fn says(&mut self, at: Point, content: Rect, buttons_down: bool, now: f64, looks: bool) -> Pointer {
         let c = Cg::standard(&content);
         let local = Point::new(at.x - c.min_x(), at.y - c.min_y());
         self.ignoring = if buttons_down { self.ignoring } else { self.passes(at, content) };
         let inside = Cg::contains(&content, at);
+        let mode = self.want.mode;
+        let wanted = inside && self.want.wants(local, content.width, content.height);
+        // (What's wanted changed: told wherever it is, once.)
+        let anew = looks && mode != WantMode::None && self.told.is_none();
+        let due = if looks { self.told != Some((local, buttons_down)) } else { now - self.last_push >= self.every };
         let push = if inside {
-            self.inside = true;
-            if self.want.wants(local, content.width, content.height) && now - self.last_push >= self.every {
-                self.last_push = now;
-                Push::At(local)
-            } else {
-                Push::None
-            }
-        } else if self.inside {
-            self.inside = false;
-            Push::Left(local)
+            let crossed = mode == WantMode::Edges && wanted != self.zoned;
+            let tell = anew || crossed || wanted && (due || !self.inside);
+            (self.zoned, self.beside) = (mode == WantMode::Edges && wanted, false);
+            if tell { Push::At(local) } else { Push::None }
         } else {
-            Push::None
+            // Its leaving; and with the page following it, where it goes from there, till it's far.
+            let far = (-local.x).max(local.x - c.width).max(-local.y).max(local.y - c.height) > Self::FAR;
+            let followed = self.beside && (mode == WantMode::All || self.zoned);
+            let tell = anew || self.inside || followed && (far || due);
+            self.beside = !far && (anew || self.inside || self.beside);
+            self.zoned &= self.beside;
+            if tell { Push::Left(local) } else { Push::None }
         };
+        if push != Push::None {
+            self.last_push = now;
+            self.told = Some((local, buttons_down));
+        }
+        self.inside = inside;
         Pointer { pass: self.ignoring, inside, push }
     }
 }
@@ -1085,8 +1141,18 @@ mod tests {
         assert_eq!(ptr.moved(at(30.0), content, false, 2.0).push, Push::None, "past the edge's zone");
         assert_eq!(ptr.moved(at(24.0), content, false, 2.0).push, Push::At(p(24.0, 467.0)));
         let out = ptr.moved(p(10.0, 10.0), content, false, 2.5);
-        assert_eq!((out.inside, out.push), (false, Push::Left(p(10.0, -23.0))), "left: said once");
-        assert_eq!(ptr.moved(p(10.0, 11.0), content, false, 2.6).push, Push::None);
+        assert_eq!((out.inside, out.push), (false, Push::Left(p(10.0, -23.0))), "left: said");
+        assert_eq!(
+            ptr.moved(p(10.0, 11.0), content, false, 2.6).push,
+            Push::Left(p(10.0, -22.0)),
+            "out of the zone: followed while it's beside the window"
+        );
+        assert_eq!(
+            ptr.moved(p(400.0, -80.0), content, false, 2.7).push,
+            Push::Left(p(400.0, -113.0)),
+            "far: once more"
+        );
+        assert_eq!(ptr.moved(p(400.0, 11.0), content, false, 2.8).push, Push::None);
         ptr.set_want(Want { mode: WantMode::None, edges: 0, zone: 24.0 });
         let back = ptr.moved(at(10.0), content, false, 3.0);
         assert_eq!((back.inside, back.push), (true, Push::None), "none wanted while docked");
@@ -1095,6 +1161,47 @@ mod tests {
             Push::Left(p(1512.0, 467.0)),
             "the max edge is out"
         );
+    }
+
+    #[test]
+    fn a_look_tells_the_place_the_last_move_didnt() {
+        let content = Rect::new(0.0, 0.0, 1512.0, 900.0);
+        let mut ptr = PagePointer::default();
+        assert!(!ptr.follows(), "its page hasn't said anything yet");
+        ptr.set_every(0.1);
+        ptr.set_want(Want { mode: WantMode::Edges, edges: Want::LEFT, zone: 24.0 });
+        assert_eq!(ptr.look(p(600.0, 400.0), content, false, 1.0).push, Push::At(p(600.0, 400.0)), "told anew, once");
+        assert_eq!(ptr.look(p(601.0, 400.0), content, false, 1.0).push, Push::None, "not its concern");
+        assert_eq!(
+            ptr.moved(p(0.0, 400.0), content, false, 1.01).push,
+            Push::At(p(0.0, 400.0)),
+            "into the zone: at once"
+        );
+        assert_eq!(
+            ptr.moved(p(90.0, 400.0), content, false, 1.02).push,
+            Push::At(p(90.0, 400.0)),
+            "out of it: at once"
+        );
+        assert_eq!(ptr.moved(p(95.0, 400.0), content, false, 1.2).push, Push::None);
+        // The sidebar out: a fast move whose last place falls within `every` of the one before.
+        ptr.set_want(Want { mode: WantMode::All, edges: Want::LEFT, zone: 24.0 });
+        assert!(ptr.follows());
+        assert_eq!(ptr.look(p(100.0, 400.0), content, false, 2.0).push, Push::At(p(100.0, 400.0)));
+        assert_eq!(ptr.moved(p(700.0, 400.0), content, false, 2.03).push, Push::None, "never told by the move");
+        assert_eq!(ptr.look(p(700.0, 400.0), content, false, 2.1).push, Push::At(p(700.0, 400.0)), "told by the look");
+        assert_eq!(ptr.look(p(700.0, 400.0), content, false, 2.3).push, Push::None, "still there: nothing to say");
+        assert_eq!(ptr.look(p(700.0, 400.0), content, true, 2.4).push, Push::At(p(700.0, 400.0)), "a button held");
+        // Up into the menu bar with no event at all, along it, and onto another display.
+        assert_eq!(ptr.look(p(10.0, -12.0), content, false, 2.6).push, Push::Left(p(10.0, -12.0)));
+        assert_eq!(ptr.look(p(300.0, -12.0), content, false, 2.8).push, Push::Left(p(300.0, -12.0)));
+        assert_eq!(ptr.look(p(300.0, -500.0), content, false, 3.0).push, Push::Left(p(300.0, -500.0)));
+        assert_eq!(ptr.look(p(320.0, -510.0), content, false, 3.2).push, Push::None, "far: nothing more");
+        // Another Desktop: gone, once, and told where it is once it's back.
+        assert_eq!(ptr.look(p(100.0, 400.0), content, false, 3.4).push, Push::At(p(100.0, 400.0)));
+        assert!(ptr.gone() && !ptr.gone());
+        assert_eq!(ptr.look(p(100.0, 400.0), content, false, 3.6).push, Push::At(p(100.0, 400.0)));
+        ptr.set_want(Want { mode: WantMode::None, edges: 0, zone: 24.0 });
+        assert_eq!(ptr.look(p(90.0, 400.0), content, false, 4.0).push, Push::None, "docked: nobody asks");
     }
 
     #[test]
