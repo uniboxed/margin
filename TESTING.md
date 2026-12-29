@@ -746,7 +746,7 @@ Also observed: with "Keep open" on, on github.com the sidebar appears only once 
 ## M2 sidebar overlay
 
 - [ ] On a normal site, the sidebar is hidden. Move the cursor to the very left edge: it slides in over the page (the page does not shift).
-- [ ] Move the cursor right, past the sidebar: it hides after about 300ms. Moving back in before that keeps it open.
+- [ ] Move the cursor onto the page: it hides after about 150ms, with no further move too. Just beside the sidebar (16 px), or as far over the window's top edge, it waits about 0.6 s; back on it before that keeps it open.
 - [ ] Sites with fixed headers or sticky elements (e.g. github.com, nytimes.com) look unchanged while the sidebar is open.
 - [ ] Tab rows show favicon (or letter), title, and close button on hover. Clicking a row switches to that tab, clicking × closes it.
 - [ ] Right-click (or ⌃-click) a tab: a menu with Pin Tab, Move to <each other space>, Close Tab. No 📌 on hover. Pin Tab pins it; the pin appears above the divider. Right-click a pin: Unpin (and Close Tab if it's open). Esc, or a click anywhere else, closes the menu; ↓/↑ and Return work in it. Clicking the pin focuses its tab; after closing the tab, clicking the pin reopens it.
