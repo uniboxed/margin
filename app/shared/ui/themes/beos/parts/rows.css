@@ -117,10 +117,10 @@
   content: ""; position: absolute; left: 0; right: 1px; height: 13px; border: 0; border-radius: 0; opacity: 1; transition: none; box-shadow: var(--b-row);
   background: conic-gradient(from 135deg at 50% 0, var(--b-tri) 90deg, transparent 0) no-repeat 50% 4px / 10px 5px, var(--b-panel);
 }
-.beos .margin-sidebar .tab-scroller::before { top: 0; clip-path: inset(0 0 calc(13px - min(13px, var(--m-scroller-top, 0px) * 26)) 0); }
+.beos .margin-sidebar .tab-scroller::before { top: 0; clip-path: inset(0 0 calc(13px - clamp(0px, (var(--m-scroller-top, 3px) - 3px) * 26, 13px)) 0); }
 .beos .margin-sidebar .tab-scroller::after { top: auto; bottom: 0; transform: scaleY(-1); visibility: hidden; }
 .arcadia.beos[m-list-more] .margin-sidebar .tab-scroller::after { visibility: visible; }
-.beos .margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, .beos .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+.beos .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
 .beos .margin-sidebar .scroll-jump { position: absolute; z-index: 3; left: calc(50% - 20px); display: grid; place-items: center; width: 40px; height: 24px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; outline: none; }
 .beos .margin-sidebar .scroll-jump.up { top: 0; align-items: start; }
 .beos .margin-sidebar .scroll-jump.down { bottom: 0; align-items: end; }

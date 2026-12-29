@@ -226,6 +226,7 @@ export function installScroll(rt: Rt) {
     reset() {
       gen++;
       hideScroller(); // (a knob still shown was the list's before: it stood where that one had been scrolled to)
+      scroller()?.style.removeProperty('--m-scroller-top'); // (BeOS's arrow over the list: more rows above, in one that's at its top)
       const el = list();
       if (el && el.scrollTop !== 0) { settingScroll = true; el.scrollTop = 0; }
       top = 0;
