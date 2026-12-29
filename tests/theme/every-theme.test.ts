@@ -29,22 +29,24 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
           const { page } = stage;
           try {
             // ---- a space's name, the player over its button ----
-            await surface('space-tip').draw(stage);
-            await stage.still();
-            const tip = await page.locator('.chip[data-space-id="s5"] > .chip-tip').evaluate((e) => {
-              const r = e.getBoundingClientRect();
-              const at = (x: number, y: number) => {
-                // (The name takes no click, so it isn't what's found under a point: for this, it does.)
-                (e as HTMLElement).style.pointerEvents = 'auto';
-                // (Nor is the sidebar's edge to drag it by, which has nothing drawn, over it.)
-                (e.getRootNode() as ShadowRoot).querySelectorAll<HTMLElement>('[m-resize]').forEach((x) => { x.style.pointerEvents = 'none'; });
-                return e.contains((e.getRootNode() as ShadowRoot).elementFromPoint(x, y));
-              };
-              return { words: e.textContent!.trim(), inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, seen: getComputedStyle(e).visibility === 'visible' && getComputedStyle(e).opacity === '1',
-                onTop: [[r.left + 6, r.top + r.height / 2], [r.left + r.width / 2, r.top + 4], [r.left + r.width / 2, r.bottom - 4], [r.right - 6, r.top + r.height / 2]].every(([x, y]) => at(x, y)) };
-            });
-            assert.ok(tip.words.startsWith('Garden'), tip.words);
-            assert.deepEqual([tip.inside, tip.seen, tip.onTop], [true, true, true], `the name whole, over the player: ${JSON.stringify(tip)}`);
+            for (const state of ['space-tip', 'space-tip-over']) {
+              await surface(state).draw(stage);
+              await stage.still();
+              const tip = await page.locator('.chip[data-space-id="s5"] > .chip-tip').evaluate((e) => {
+                const r = e.getBoundingClientRect();
+                const at = (x: number, y: number) => {
+                  // (The name takes no click, so it isn't what's found under a point: for this, it does.)
+                  (e as HTMLElement).style.pointerEvents = 'auto';
+                  // (Nor is the sidebar's edge to drag it by, which has nothing drawn, over it.)
+                  (e.getRootNode() as ShadowRoot).querySelectorAll<HTMLElement>('[m-resize]').forEach((x) => { x.style.pointerEvents = 'none'; });
+                  return e.contains((e.getRootNode() as ShadowRoot).elementFromPoint(x, y));
+                };
+                return { words: e.textContent!.trim(), inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, seen: getComputedStyle(e).visibility === 'visible' && getComputedStyle(e).opacity === '1',
+                  onTop: [[r.left + 6, r.top + r.height / 2], [r.left + r.width / 2, r.top + 4], [r.left + r.width / 2, r.bottom - 4], [r.right - 6, r.top + r.height / 2]].every(([x, y]) => at(x, y)) };
+              });
+              assert.ok(tip.words.startsWith('Garden'), tip.words);
+              assert.deepEqual([tip.inside, tip.seen, tip.onTop], [true, true, true], `${state}, the name whole, over the player: ${JSON.stringify(tip)}`);
+            }
 
             // ---- the speakers: a tab's, a pin's, a split's part, the player's ----
             await surface('sidebar-sound').draw(stage);
