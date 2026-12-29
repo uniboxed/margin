@@ -391,9 +391,10 @@ export function installCard(rt: Rt) {
     if (box && g && box.width > 0 && box.height > 0) {
       const n = (v: number) => Math.round(v * 100) / 100;
       const x = n(box.x - g.outer.left), y = n(box.y - g.outer.top), far = 100000, w = n(box.width), h = n(box.height);
-      // (Round where the card is: its upper corners lie over the toolbar where the theme has no bar over its page.)
-      const r = box.top ? n(Math.min(box.radius, w / 2, h / 2)) : 0;
-      const hole = r ? `M${n(x + r)} ${y}h${n(w - 2 * r)}a${r} ${r} 0 0 1 ${r} ${r}v${n(h - r)}h${-w}v${n(r - h)}a${r} ${r} 0 0 1 ${r} ${-r}Z` : `M${x} ${y}h${w}v${h}h${-w}Z`;
+      // (Round where the card is: its lower corners, and its upper ones, which lie over the toolbar, where the theme has no bar over its page.)
+      const r = n(Math.min(box.radius, w / 2, h / 2)), up = box.top ? r : 0;
+      const corner = (by: number, dx: number, dy: number) => (by ? `a${by} ${by} 0 0 1 ${dx * by} ${dy * by}` : '');
+      const hole = `M${n(x + up)} ${y}h${n(w - 2 * up)}${corner(up, 1, 1)}v${n(h - up - r)}${corner(r, -1, 1)}h${n(2 * r - w)}${corner(r, -1, -1)}v${n(up + r - h)}${corner(up, 1, -1)}Z`;
       key = cur!.growing || cur!.closing ? 'none' : `path(evenodd, "M${-far} ${-far}H${far}V${far}H${-far}Z ${hole}")`;
     }
     if (clipped && clipped !== pageEl) { clipped.style.removeProperty('clip-path'); clipped.removeAttribute('m-card-clip'); clipped = null; clipKey = ''; }
