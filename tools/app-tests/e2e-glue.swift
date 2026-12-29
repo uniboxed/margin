@@ -294,11 +294,17 @@ func glueScenario() async {
   let alone = await until(3) { c.window.pageRect == c.contentFrame }
   check("its third button: the page alone to the display's edges, its place over the display kept", named == "Enter Full Page" && alone && c.isFullScreen && c.refusedExits == 1,
         "\(named ?? "none") \(String(describing: c.window.pageRect)) \(c.contentFrame)")
+  // (Kept open otherwise, the sidebar's key goes back from the page alone: 2026-12-28, the way back.)
   if let item = MarginMenu.item(.toggleSidebar, in: made.menu), let action = item.action, let target = item.target as? MarginMenuTarget { _ = target.perform(action, with: item) }
-  let out = await waitJS(c.webView, "const r = document.querySelectorAll('.margin-sidebar .window-controls button')[2]?.getBoundingClientRect(); return !!r && r.left > 0 && r.top > 0 && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button')?.getAttribute('aria-label') === 'Exit Full Page'")
-  await pressWindowButton(c, 2, number: 8202)
-  let restored = await until(3) { c.window.pageRect == whole }
-  check("... the sidebar out over it by its key, the third button pressed again: as it was", out && restored, "out \(out) \(String(describing: c.window.pageRect)) \(String(describing: whole))")
+  let backByKey = await until(3) { c.window.pageRect == whole }
+  let docked = await waitJS(c.webView, "const r = document.querySelectorAll('.margin-sidebar .window-controls button')[2]?.getBoundingClientRect(); return !!r && r.left > 0 && r.top > 0 && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button')?.getAttribute('aria-label') === 'Enter Full Page'")
+  check("... back from it by the sidebar's key: the sidebar docked, all as it was", backByKey && docked, "docked \(docked) \(String(describing: c.window.pageRect)) \(String(describing: whole))")
+  // ⌃⌘F's own word (margin-core's keys say it to the page): there and back.
+  c.run(.fullPage)
+  let there = await until(3) { c.window.pageRect == c.contentFrame }
+  c.run(.fullPage)
+  let again = await until(3) { c.window.pageRect == whole }
+  check("... ⌃⌘F: the page alone, and back", there && again, "there \(there) back \(again) \(String(describing: c.window.pageRect))")
   check("its menu has no Enter/Exit Full Screen item", !made.menu.items.flatMap { $0.submenu?.items ?? [] }.contains { $0.action == #selector(NSWindow.toggleFullScreen(_:)) })
 
   // ---- the space swipe as Arc's (2026-11-20): the trackpad's phases reach the page; its detent's tick reaches the app ----
@@ -936,15 +942,23 @@ func glueScenario() async {
   check("app keys: a hosted app in front: its ⌘W, ⇧⌘W, ⌥⌘W, ⌘M, ⌘H, ⌥⌘H, ⌃⌘F are Margin's", shell.shortcuts.guardsAppKeys
         && AppKey.allCases.allSatisfy { k in keys.held.values.contains(k.combo) }, "\(keys.held.values)")
   let appKeysBefore = shell.hostedKeysRun.count, callsThen = world.calls.count
+  let beforeKeys = c.window.pageRect
   for k in ["Meta+KeyM", "Ctrl+Meta+KeyF", "Meta+KeyH"] { keys.press(k) }
   _ = await until(3) { shell.hostedKeysRun.count >= appKeysBefore + 3 }
-  check("app keys: ⌃⌘F, ⌘H in the window Margin hosts: nothing (each would take it out of Margin); ⌘M puts Margin away with it, never the app's window alone; Calculator still shown",
-        shell.hostedKeysRun.dropFirst(appKeysBefore).count == 3 && shell.hostedKeysRun.dropFirst(appKeysBefore).filter { $0.contains("in the window Margin hosts: nothing") }.count == 2
+  let aloneByKey = await until(3) { c.window.pageRect == c.contentFrame }
+  keys.press("Ctrl+Meta+KeyF")
+  let backByItsKey = await until(3) { c.window.pageRect == beforeKeys }
+  _ = await until(3) { shell.hostedKeysRun.count >= appKeysBefore + 4 }
+  check("app keys: ⌃⌘F in the window Margin hosts: the page alone to the display's edges, and back, never the app's window full screen by itself", aloneByKey && backByItsKey
+        && shell.hostedKeysRun.dropFirst(appKeysBefore).filter { $0.contains("the page alone in Margin's window \(c.id)") }.count == 2 && !world.calls.dropFirst(callsThen).contains { $0.contains("fullscreen") || $0.contains("full screen") },
+        "alone \(aloneByKey) back \(backByItsKey) \(String(describing: beforeKeys)) \(String(describing: c.window.pageRect)) \(shell.hostedKeysRun.suffix(4))")
+  check("app keys: ⌘H in the window Margin hosts: nothing (it would take it out of Margin); ⌘M puts Margin away with it, never the app's window alone; Calculator still shown",
+        shell.hostedKeysRun.dropFirst(appKeysBefore).count == 4 && shell.hostedKeysRun.dropFirst(appKeysBefore).filter { $0.contains("in the window Margin hosts: nothing") }.count == 1
         && shell.hostedKeysRun.dropFirst(appKeysBefore).contains { $0.contains("Margin's window \(c.id) put away") } && c.minimized.last == "hidden"
         && engine.shown == calculator && session.shown[c.id] == calcItem && !world.calls.dropFirst(callsThen).contains { $0.hasPrefix("close ") || $0.hasPrefix("hide ") }, "\(shell.hostedKeysRun.suffix(3))")
   world.focused[calcPid] = nil
   keys.press("Meta+KeyW")
-  _ = await until(3) { shell.hostedKeysRun.count >= appKeysBefore + 4 }
+  _ = await until(3) { shell.hostedKeysRun.count >= appKeysBefore + 5 }
   check("app keys: ⌘W with its keyboard's window unread: nothing closed", shell.hostedKeysRun.last == "⌘W → the window with its keys unread: nothing"
         && engine.shown == calculator && session.shown[c.id] == calcItem, "\(shell.hostedKeysRun.suffix(2))")
   world.focused[calcPid] = calcWindow

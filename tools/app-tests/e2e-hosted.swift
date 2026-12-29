@@ -703,6 +703,10 @@ func hostedScenario() async {
       // Its way through Margin's own window, the motion asked for even so (`always`; its frames, a display's, are the
       // browser tests', tests/theme/space-switch-motion.test.ts): the page's own reports held, the motion's said (its
       // first and its last here), the page area the app takes the new theme's at the end, nothing of the motion left.
+      // (An app's window held in the page area: with none, one of Margin's own pages is there and the theme before goes as one
+      // picture, that page in it, its card never moved: overlay.ts `ownCard`, 2026-12-28.)
+      let heldBefore = await js(c.webView, "return marginApp.appWindow().pageHosted") as? Bool == true
+      await send(["type": "pageHosted", "on": true])
       _ = await js(c.webView, "marginApp.setMotion('always'); return true")
       await send(["type": "theme", "theme": arcadia])
       _ = await waitJS(c.webView, "return !!document.querySelector('.arcadia:not(.look)')")
@@ -966,6 +970,7 @@ func hostedScenario() async {
         check("… then drawn with the transition chosen (the circle), never a fade of its own, its card moved",
               run?["drawn"] as? Bool == true && said.first == ["show"] && said.contains { $0.first == "reveal" } && said.allSatisfy { $0.first != "reveal" || $0[1] == "circle" }
               && last?["id"] as? String == "pixel" && last?["motion"] as? String == "card", "\(said) \(String(describing: last))")
+        if !heldBefore { await send(["type": "pageHosted", "on": false]) }
         // A hard flick's momentum, its end not come yet: held 0.32 s from its lift at most (overlay.ts MOMENTUM_HOLD_MS),
         // then drawn anyway, with the transition chosen. Told again as it lands (no touch since): still from the lift.
         // (No upper bound on its time here: this page is off every display, a hidden page to WebKit, whose timers it runs
@@ -1056,9 +1061,12 @@ func hostedScenario() async {
       check("Settings stays visible across Spaces and resumes the same category as soon as the next theme draws",
             keptSettings && resumed, "kept \(keptSettings), resumed \(resumed)")
       await send(["type": "pageHosted", "on": true])
-      let left = await js(c.webView, "return !document.querySelector('.settings-page')") as? Bool == true
-      check("switching back hides Settings as soon as hosting resumes", left)
+      // (It stays till that window is there, never the bare ground meanwhile: ui/runtime.ts `pageLingers`, 2026-12-28.)
+      let stayed = await js(c.webView, "return !!document.querySelector('.settings-page')") as? Bool == true
       await send(["type": "marginPage", "page": NSNull()])
+      await send(["type": "pageState", "state": "shown"])
+      let left = await waitJS(c.webView, "return !document.querySelector('.settings-page')")
+      check("switching back: Settings stays till the window that comes in its place is there, then goes", stayed && left, "stayed \(stayed), left \(left)")
       // Start from a hosted page. The sidebar is still settling, so the
       // incoming form can draw before the view changes system appearance.
       _ = try? await c.webView.callAsyncJavaScript("""
