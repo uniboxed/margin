@@ -739,7 +739,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   border-radius: 2px; background: var(--ink); opacity: 0; transition: opacity 160ms var(--ease);
 }
 .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: 0.4; transition-duration: 60ms; }
-.margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+.margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
 .arcadia:not([data-side="right"]) .margin-sidebar:has(.tab-scroller[m-scrolling]) .resizer::after { opacity: 0; }
 /* Arc's rows: 41 pt apart (a 36 pt fill, 5 pt between). */
 .margin-sidebar :is(.pins, .tabs) { display: flex; flex-direction: column; gap: 5px; }

@@ -150,7 +150,7 @@
 .dots .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: 2px; width: 3px; pointer-events: none; }
 .dots .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; top: var(--m-scroller-top, 0px); width: 3px; height: var(--m-scroller-size, 0px); background: radial-gradient(circle, var(--k-fg) 1.2px, transparent 1.6px) 0 0 / 3px 5px; opacity: 0; transition: opacity 200ms linear; }
 .dots .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: .7; transition-duration: 60ms; }
-.dots .margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, .dots .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+.dots .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
 
 /* Before the first words are known: dots, dim. */
 .dots[m-starting] .tabs::after { content: ""; flex: none; height: 90px; margin: 10px 12px; background: radial-gradient(circle, var(--k-muted) 1.4px, transparent 2px) 0 0 / 7px 30px; opacity: .5; }

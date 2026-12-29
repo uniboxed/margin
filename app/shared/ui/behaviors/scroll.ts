@@ -259,6 +259,8 @@ export function installScroll(rt: Rt) {
     coming(el: Element | null) {
       if (coming === el || !size) return;
       coming = el;
+      // The knob goes with the list it belongs to. A turn back shouldn't bring it up again.
+      if (coming && shownTimer != null) hideScroller();
       edge();
     },
     /** Saved now (before a switch). */

@@ -121,7 +121,7 @@
 .luna .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: calc(3px - var(--pad)); width: 6px; pointer-events: none; }
 .luna .margin-sidebar .tab-scroller::before { content: ""; box-sizing: border-box; position: absolute; left: 0; width: 6px; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px); border: 1px solid light-dark(#fff, #8597cf); border-radius: 2px; background: light-dark(#b8cbf8, #5a6fae); opacity: 0; transition: opacity 160ms linear; }
 .luna .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: 1; transition-duration: 60ms; }
-.luna .margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, .luna .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+.luna .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
 
 /* Margin starting, nothing in the list yet. */
 .arcadia.luna[m-starting] .tabs::after { content: ""; flex: none; height: 12px; margin: 8px 40px 60px 10px; background: var(--k-hover); box-shadow: 0 28px 0 var(--k-hover), 0 56px 0 var(--k-hover); }

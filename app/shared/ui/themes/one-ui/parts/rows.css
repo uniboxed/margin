@@ -153,7 +153,7 @@
 .one-ui .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: calc(4px - var(--pad)); width: 4px; pointer-events: none; }
 .one-ui .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; top: var(--m-scroller-top, 0px); width: 4px; height: var(--m-scroller-size, 0px); border-radius: 2px; background: var(--fg); opacity: 0; transition: opacity 240ms ease; }
 .one-ui .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: .36; transition-duration: 60ms; }
-.one-ui .margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, .one-ui .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+.one-ui .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
 
 /* Starting: the card with its rows' places. */
 .arcadia.one-ui[m-starting] .tabs::after { content: ""; flex: none; height: 12px; margin: 14px 70px 94px 44px; border-radius: 6px; background: var(--k-press); box-shadow: 0 40px 0 var(--k-press), 0 80px 0 var(--k-press); }

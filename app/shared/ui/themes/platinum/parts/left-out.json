@@ -26,9 +26,7 @@
  },
  "rows": {
   "[m-scrolling]": "the scroll bar is there all the time, as Mac OS 9's was",
-  "[m-changed]": "a folder is open at once, so nothing plays that would have to skip its first drawing",
-  ".m-swiping": "the scroll bar is part of the list, there all the time, and slides with it",
-  ".m-settling": "the scroll bar is part of the list, there all the time, and slides with it"
+  "[m-changed]": "a folder is open at once, so nothing plays that would have to skip its first drawing"
  },
  "player": {
   ":active": "every button's states are in look.css (.pt-btn, .pt-bev, .pt-box), one for all of them",

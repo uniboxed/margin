@@ -15,8 +15,6 @@
     "[m-page-toolbar]": "the same list header with Margin's toolbar over the page"
   },
   "rows": {
-    ".m-swiping": "the scroll bar is part of the list's own frame and goes with it",
-    ".m-settling": "the scroll bar is part of the list's own frame and goes with it",
     ".m-pressed": "a row is blue the moment it's pressed, which is all Mac OS X did",
     "[m-changed]": "a pin put back is in its place at once"
   },

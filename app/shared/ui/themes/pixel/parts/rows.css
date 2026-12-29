@@ -139,7 +139,7 @@
 .pixel .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: -1px; width: 4px; pointer-events: none; }
 .pixel .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; width: 4px; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px); background: var(--k-fg); opacity: 0; }
 .pixel .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: .5; }
-.pixel .margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, .pixel .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+.pixel .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
 .pixel .margin-sidebar .scroll-jump { position: absolute; z-index: 3; left: calc(50% - 14px); width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border-radius: 0; background: var(--win); box-shadow: var(--edge), var(--key-lip); color: var(--k-fg); }
 .pixel .scroll-jump.up { top: 6px; }
 .pixel .scroll-jump.down { bottom: 8px; }
