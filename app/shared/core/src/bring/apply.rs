@@ -735,7 +735,6 @@ impl<'a> Work<'a> {
                 continue;
             }
             if n >= FAVORITES_CAP {
-                self.left.add(LeftWhy::Favorites, &f.title);
                 rest.push(f);
                 continue;
             }
@@ -754,13 +753,26 @@ impl<'a> Work<'a> {
             self.favorite_ids.insert(key);
             self.made.favorites.push(id);
         }
-        // (No space of this import is there: nowhere to pin them but among the person's own.)
+        if rest.is_empty() {
+            return;
+        }
+        // With only Favorites checked, the person's first space stays. Use its free places above their pins.
         let first = taken.iter().map(|sp| id_of(self.app, &sp.key)).find(|id| self.space_ids.contains(id.as_str()));
-        let Some(first) = first.map(|id| Str::from(id.as_str())) else { return };
-        let n = rest.len();
-        let top = self.top_places(&first, n);
+        let first =
+            first.map(|id| Str::from(id.as_str())).or_else(|| self.state.spaces.first().map(|sp| sp.id.clone()));
+        let Some(first) = first else {
+            for f in rest {
+                self.left.add(LeftWhy::Unreadable, &f.title);
+            }
+            return;
+        };
+        let top = self.top_places(&first, rest.len());
         for (i, f) in rest.into_iter().enumerate() {
+            let before = self.made.pins.len();
             self.pin(f, &first, None, Some(top + i as f64));
+            if self.made.pins.len() > before {
+                self.left.add(LeftWhy::Favorites, &f.title);
+            }
         }
     }
 
@@ -769,7 +781,8 @@ impl<'a> Work<'a> {
         let s = &self.state;
         let pins = s.pins.iter().filter(|p| p.space_id == *space && p.folder_id.is_none()).filter_map(|p| p.pos);
         let folders = s.folders.iter().filter(|f| f.space_id == *space && f.parent_id.is_none());
-        let first = pins.chain(folders.filter_map(|f| f.pos)).reduce(f64::min);
+        let splits = s.splits.iter().filter(|g| g.pinned && g.space_id == *space && g.folder_id.is_none());
+        let first = pins.chain(folders.filter_map(|f| f.pos)).chain(splits.filter_map(|g| g.pos)).reduce(f64::min);
         match first {
             Some(first) => first.floor() - n as f64,
             None => {
@@ -1119,7 +1132,7 @@ fn without(s: &LibState, made: &Made, went: Option<&Went>, letters: &str) -> (Li
     let spaces = set(&made.spaces);
     for sp in next.spaces.iter().filter(|sp| spaces.contains(&*sp.id)) {
         let own = own_things(&next, &sp.id);
-        if own == 0 {
+        if own == 0 && !next.air_traffic.iter().any(|r| r.space_id == sp.id) {
             go.push(sp.id.clone());
         } else {
             stayed.n += own;

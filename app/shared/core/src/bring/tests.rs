@@ -1076,6 +1076,32 @@ fn a_profiles_later_bookmarks_open_in_the_right_account() {
     assert_eq!(v["pins"]["p-1"]["target"]["profile"], "P1");
 }
 
+#[test]
+fn favorites_chosen_alone_still_keep_the_overflow() {
+    let s = library_values(&new_library());
+    let mut plan = sidebar();
+    plan.favorites = (0..17).map(|i| one(&format!("f{i}"), &format!("https://f{i}.test/"))).collect();
+    let choice = Choice { spaces: Some(vec![]), ..Choice::all("safari") };
+    let mut imports = Map::new();
+    let done = bring(&s, &mut imports, &plan, &choice);
+    assert_eq!(done.new, Counts { pins: 5, favorites: 12, ..Counts::default() });
+    assert_eq!(done.run.left.n(LeftWhy::Favorites), 5);
+    assert_eq!(area(&done.state, "sp-1")[0], "https://f12.test/");
+    assert_eq!(stored(&take_out(&done.state, &mut imports, &done.id).0), stored(&s));
+}
+
+#[test]
+fn taking_out_an_import_keeps_a_rule_the_person_added() {
+    let mut imports = Map::new();
+    let first = bring(&library_values(&own_library()), &mut imports, &sidebar(), &Choice::all("safari"));
+    let mut v = stored(&first.state);
+    v["airTraffic"]["mine"] = json!({ "spaceId": "arc:h", "pattern": "home.test", "enabled": true, "order": 3 });
+    let (after, out) = take_out(&library_values(&v), &mut imports, &first.id);
+    assert_eq!(out.stayed.spaces, ["arc:h"]);
+    assert_eq!(stored(&after)["airTraffic"]["mine"]["spaceId"], "arc:h");
+    assert_eq!(names(&after), ["Mine", "Second", "Home"]);
+}
+
 /// 2,000 pins in 100 folders, through the library with its files.
 fn big() -> Plan {
     let rows = (0..100)
