@@ -172,20 +172,6 @@ fn job(wish: &str) -> Job {
     {
         return Job::AddOn;
     }
-    let control = has(&[
-        "button",
-        "buttons",
-        "control",
-        "controls",
-        "forward",
-        "back",
-        "arrow",
-        "arrows",
-        "player",
-        "toolbar",
-        "navigation",
-    ]);
-    let part = control || has(&["sidebar", "window", "tabs", "tab", "bar", "address", "favorites", "spaces", "rows"]);
     let place = has(&[
         "top",
         "bottom",
@@ -204,10 +190,20 @@ fn job(wish: &str) -> Job {
         "horizontal",
         "vertical",
     ]);
-    let move_part =
-        has(&["move", "put", "place", "reposition", "shift", "dock", "relocate", "swap", "align", "arrange", "pin"]);
-    let change_control =
-        has(&["add", "remove", "hide", "show", "replace", "drop", "insert", "delete", "take", "lose", "omit"]);
+    let moving = ["move", "put", "place", "reposition", "shift", "dock", "relocate", "swap", "align", "arrange", "pin"];
+    let changing = ["add", "remove", "hide", "show", "replace", "drop", "insert", "delete", "lose", "omit"];
+    // “Take it back” and “move the tab back” are ordinary requests. Back and Forward
+    // on their own name controls only as the direct object of a layout change.
+    let mut previous = "";
+    let navigation = words.iter().copied().filter(|word| !matches!(*word, "" | "the")).any(|word| {
+        let verb = std::mem::replace(&mut previous, word);
+        matches!(word, "back" | "forward") && (changing.contains(&verb) || place && moving.contains(&verb))
+    });
+    let control = navigation
+        || has(&["button", "buttons", "control", "controls", "arrow", "arrows", "player", "toolbar", "navigation"]);
+    let part = control || has(&["sidebar", "window", "tabs", "tab", "bar", "address", "favorites", "spaces", "rows"]);
+    let move_part = has(&moving);
+    let change_control = has(&changing) || lower.contains("take away") || lower.contains("take out");
     if theme && (large || building && !small)
         || part && (large || move_part && place)
         || control && (change_control || move_part || building && !small)
@@ -364,6 +360,7 @@ mod tests {
             "put tabs at the top",
             "move the player beside the spaces",
             "remove Forward",
+            "Hide the Back",
             "add a sidebar button",
             "dock the controls beneath the address bar",
             "hide the back arrow",
@@ -373,9 +370,16 @@ mod tests {
             assert_eq!(pick(p, &list, None, None, wish, false).id, "sonnet");
             assert!(!pick(p, &list, Some("haiku"), None, wish, false).limits.full_theme);
         }
-        for wish in
-            ["Tell me about tabs", "Help me with this", "Where is the Forward button?", "Move these tabs to Work"]
-        {
+        for wish in [
+            "Tell me about tabs",
+            "Help me with this",
+            "Where is the Forward button?",
+            "Move these tabs to Work",
+            "My pinned tab went to another page, take it back",
+            "Move the tab back to Work",
+            "Go forward a page",
+            "Move forward a page",
+        ] {
             assert!(!drawing_requested(wish), "{wish}");
             assert_eq!(tier(wish), Tier::Small);
             assert!(pick(p, &list, Some("sonnet"), None, wish, false).limits.full_theme);
