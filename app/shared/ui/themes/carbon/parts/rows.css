@@ -172,7 +172,8 @@
 :where(.carbon) .margin-sidebar .scroll-jump:hover { background: var(--c-secondh); }
 :where(.carbon) .margin-sidebar .scroll-jump:active { background: var(--c-secondp); }
 :where(.carbon) .scroll-jump.up { top: 0; }
-:where(.carbon) .scroll-jump.down { bottom: 0; }
+/* A slide clips the list at the foot. Keep the button's shadow off the foot at rest too. */
+:where(.carbon) .scroll-jump.down { bottom: 0; clip-path: inset(-12px -12px 0); }
 :where(.carbon) .margin-sidebar .scroll-jump[hidden], .m-dragging:where(.carbon) .scroll-jump, :where(.carbon) .m-swipe-ghost .scroll-jump { display: none; }
 :where(.carbon) .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: 0; width: 4px; pointer-events: none; }
 :where(.carbon) .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; width: 4px; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px); background: var(--c-strong); opacity: 0; transition: opacity 150ms var(--c-std); }
