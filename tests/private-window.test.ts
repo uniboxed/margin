@@ -10,7 +10,7 @@ import { tabLine, stopAt, stepLine } from '../extension/shared/view.ts';
 import { litRows } from '../app/shared/ui/behaviors/tab-keys.ts';
 import { requestFor } from '../app/shared/ui/actions.ts';
 import { menuItems, type MenuTarget } from '../app/shared/ui/behaviors/menu-items.ts';
-import { pageCard, paneCard } from '../app/shared/ui/page-card.ts';
+import { pageCard, paneCard, WHY_CODE } from '../app/shared/ui/page-card.ts';
 import { browsersOf } from '../app/shared/ui/platform.ts';
 import { fieldsIn, runField, saveField, settingsFields } from '../app/shared/ui/settings-form.ts';
 import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
@@ -233,4 +233,10 @@ test('every theme draws the rows above the space\'s tabs, with a mark of its own
     assert.ok(tabs > at, `${id}: above the tabs`);
   }
   assert.ok(new Set(marks.values()).size >= 10, `drawn for each look, not one mark in all: ${new Set(marks.values()).size}`);
+});
+
+test('every reason a private window has none reaches its card', () => {
+  const codes = [...readFileSync(new URL('../app/shared/core/src/session/private.rs', import.meta.url), 'utf8').matchAll(/pub const [A-Z_]+: &str = "(private[A-Z][A-Za-z]*)"/g)].map((m) => m[1]!);
+  assert.ok(codes.length >= 6);
+  for (const code of codes) assert.match(code, WHY_CODE);
 });

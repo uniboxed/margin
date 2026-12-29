@@ -339,11 +339,9 @@ impl Core {
             let off = matches!(b.get("extension").and_then(Value::as_str), Some("missing" | "off"))
                 && b.get("linked").and_then(Value::as_bool) != Some(true);
             let host = matches!(b.get("hostFile").and_then(Value::as_str), Some("missing" | "other"));
-            if b.get("installed").and_then(Value::as_bool) == Some(false)
-                || off
-                || host
-                || b.get("sites").and_then(Value::as_bool) == Some(false)
-            {
+            // (Safari's is opened by its own menu: neither Margin's extension nor its leave for every site has a part in it.)
+            let copy = off || host || b.get("sites").and_then(Value::as_bool) == Some(false);
+            if b.get("installed").and_then(Value::as_bool) == Some(false) || copy && !browsers::tabbed(&p.browser) {
                 return Err(Some(why::SET_UP));
             }
         }

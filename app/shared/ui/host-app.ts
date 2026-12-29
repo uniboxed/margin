@@ -62,6 +62,7 @@
 //   (`m-page-state`, ui/runtime.ts).
 //
 // No browser API here: only the DOM and `post`.
+import { WHY_CODE } from './page-card.ts';
 import { checked as importRequest, type Push as ImportPush } from './start/messages.ts';
 import { pageTranslation, type Geometry, type Host } from './host.ts';
 import { fromStorage } from '../../../extension/shared/stored.ts';
@@ -640,7 +641,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // ...the minimized card's window can be brought back (its Show it here: margin-core page `minimized_restorable`).
   let pageRestorable = pageState === 'minimized' && hello?.pageRestorable === true;
   // ...and on the outside and the failed card, why (margin-core session/failed.rs's codes, page-card.ts's words).
-  const whyOf = (s: string, v: unknown) => ((s === 'outside' || s === 'failed') && typeof v === 'string' && /^[a-z]{1,20}$/.test(v) ? v : null);
+  const whyOf = (s: string, v: unknown) => ((s === 'outside' || s === 'failed') && typeof v === 'string' && WHY_CODE.test(v) ? v : null);
   let pageWhy = whyOf(pageState, hello?.pageWhy);
   let pageOpening: string | null = named(pageState) ? nameOf(hello?.pageOpening) : null;
   let pageOpeningBundleId: string | null = named(pageState) && isBundleId(hello?.pageOpeningBundleId) ? hello.pageOpeningBundleId : null;
