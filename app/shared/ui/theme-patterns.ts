@@ -55,7 +55,8 @@ export function footOf(name: string | number, p: Palette, more: readonly string[
   const read = (hex: string) => contrast(rgb(p.muted), rgb(hex)) >= 4.5;
   const land = (drop: number, hue: number, c: number) => { for (let d = drop; ; d -= 0.01) { const hex = rgbToHex(oklch(Math.max(0.07, gl - d), c, hue)); if (d <= 0.02 || read(hex)) return hex; } };
   // Land has the wall's own hue where it has one, else the land's: green hills on a white wall, blue ones in a blue evening.
-  const own = gc > (dark ? 0.02 : 0.05), field = own ? gh : 140, water = own ? gh : 230, chroma = dark ? Math.max(gc, 0.025) : own ? gc * 1.15 + 0.01 : 0.055;
+  // (All in ink where the wall and the accent are.)
+  const drawn = gc < 0.03 && ac < 0.03, own = gc > (dark ? 0.02 : 0.05), field = own ? gh : 140, water = own ? gh : 230, chroma = drawn ? 0.004 : dark ? Math.max(gc, 0.025) : own ? gc * 1.15 + 0.01 : 0.055;
   const near = (hue: number) => land(dark ? 0.11 : 0.15, hue, chroma), mid = (hue: number) => land(dark ? 0.065 : 0.1, hue, chroma), far = (hue: number) => land(dark ? 0.03 : 0.055, hue, chroma * 0.9);
   const lit = (a: number) => rgbCss(rgb(dark ? rgbToHex(oklch(Math.max(al, 0.8), Math.min(Math.max(ac, 0.08), 0.14), ac < 0.04 ? 80 : ah)) : p.accent), a);
   const shape = (fill: string, d: string) => `<path fill='${fill}' d='${d}'/>`;
@@ -75,8 +76,8 @@ export function footOf(name: string | number, p: Palette, more: readonly string[
       case 'sea': { const wave = (y: number, by: number, at: number) => `M0 ${y}${Array.from({ length: 10 }, (_, i) => `q${10} ${(i + at) % 2 ? by : -by} 20 0t20 0`).join('')}V120H0z`;
         return `${shape(far(water), wave(58, 5, 0))}<g transform='translate(150 60) rotate(-4)'>${shape(dark ? rgbCss(rgb(p.ink), 0.7) : p.surface, 'M1-40Q22-22 20-6H1zM-2-34V-6H-16Q-14-22-2-34z')}${shape(near(water), 'M-22-3H26l-7 10H-14z')}</g>${shape(mid(water), wave(74, 6, 1))}${shape(near(water), wave(96, 7, 0))}`; }
       // Grass with flowers in it, in the colors that go together.
-      case 'flowers': { const heads = dark ? more.map((_, i) => rgbToHex(oklch(0.62, 0.1, [ah, ah + 42, ah - 48, 95][i]))) : [ah, ah + 42, ah - 48, 85].map((u) => rgbToHex(oklch(0.74, 0.13, u)));
-        const flower = (x: number, y: number, r: number, i: number) => `<path d='M${x} ${y}Q${x + 3} ${(y + 96) / 2} ${x} 96' stroke='${near(140)}' stroke-width='2' fill='none'/><g fill='${heads[i]}'>${[0, 72, 144, 216, 288].map((t) => `<circle cx='${Math.round((x + Math.sin((t * Math.PI) / 180) * r) * 10) / 10}' cy='${Math.round((y - Math.cos((t * Math.PI) / 180) * r) * 10) / 10}' r='${r * 0.72}'/>`).join('')}</g><circle cx='${x}' cy='${y}' r='${r * 0.55}' fill='${dark ? p.ground : '#fff6d8'}'/>`;
+      case 'flowers': { const heads = dark ? more.map((_, i) => rgbToHex(oklch(0.62, drawn ? 0.004 : 0.1, [ah, ah + 42, ah - 48, 95][i]))) : [ah, ah + 42, ah - 48, 85].map((u) => rgbToHex(oklch(drawn ? 0.6 : 0.74, drawn ? 0.004 : 0.13, u)));
+        const flower = (x: number, y: number, r: number, i: number) => `<path d='M${x} ${y}Q${x + 3} ${(y + 96) / 2} ${x} 96' stroke='${near(140)}' stroke-width='2' fill='none'/><g fill='${heads[i]}'>${[0, 72, 144, 216, 288].map((t) => `<circle cx='${Math.round((x + Math.sin((t * Math.PI) / 180) * r) * 10) / 10}' cy='${Math.round((y - Math.cos((t * Math.PI) / 180) * r) * 10) / 10}' r='${r * 0.72}'/>`).join('')}</g><circle cx='${x}' cy='${y}' r='${r * 0.55}' fill='${dark || drawn ? p.ground : '#fff6d8'}'/>`;
         const blades = Array.from({ length: 33 }, (_, i) => { const x = i * 10 + (i % 3) * 2, t = 22 + ((i * 7) % 17); return `M${x} 96q${(i % 2 ? 1 : -1) * 3}-${t / 2} ${(i % 2 ? 1 : -1) * 7}-${t}q${i % 2 ? -1 : 1} ${t / 2} ${i % 2 ? -1 : 1} ${t}z`; }).join('');
         return `${flower(26, 44, 6, 0)}${flower(74, 58, 4.5, 1)}${flower(116, 34, 7, 2)}${flower(158, 60, 4.5, 3)}${flower(204, 42, 6, 0)}${flower(250, 56, 5, 2)}${flower(296, 38, 6.5, 1)}${shape(near(140), `${blades}M0 84q82-6 165 0t165 0V96H0z`)}`; }
       default: return '';
