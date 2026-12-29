@@ -831,8 +831,8 @@ export function installThemeStore(rt: Rt) {
     /** The space the store is for: where a theme added from it is used (host/overlay.ts). */
     space: () => target()?.id ?? null,
     /** The store asked for, for space `id` (none: the one shown): it opens on its list. */
-    aim(id: string | null) {
-      Object.assign(kept, { space: id, open: null, group: 'all', find: '', before: null, reset: null, top: 0, turned: null, focus: null });
+    aim(id: string | null, find = '') {
+      Object.assign(kept, { space: id, open: null, group: 'all', find, before: null, reset: null, top: 0, turned: null, focus: null });
       if (mount) draw();
     },
     afterRender(vm: ViewModel) {

@@ -270,7 +270,7 @@ enum AppFeature: String, CaseIterable {
 // ---- Margin's menu bar ----
 
 enum MarginMenuAction: String, CaseIterable {
-    case settings = "settings", intelligence = "intelligence"
+    case settings = "settings"
     case ask = "ask", editTheme = "edit-theme", themeChanges = "theme-changes" // each only where the app has it (`AppFeature`)
     case newTab = "new-tab", newWindow = "new-window", newPrivateWindow = "new-private-window", closeTab = "close-tab", closeWindow = "close-window", minimize, toggleSidebar = "toggle-sidebar", fullPage = "full-page"
     case about = "about", setUp = "set-up", importBrowser = "import-browser"
@@ -321,7 +321,6 @@ extension MarginMenuAction {
     var effect: MarginWindowEffect {
         switch self {
         case .settings: return .settings
-        case .intelligence: return .source("intelligence.open")
         case .ask, .editTheme, .themeChanges: return Self.command(command?.rawValue ?? "")
         case .newTab: return .page(#"{"type":"command","name":"palette"}"#) // the palette, as ⌘T opens it
         case .toggleSidebar: return .page(#"{"type":"command","name":"toggle-sidebar"}"#)
@@ -354,7 +353,7 @@ extension MarginMenuAction {
         case .newWindow: return .newWindow
         case .newPrivateWindow: return .newPrivateWindow
         case .toggleSidebar: return .toggleSidebar
-        case .intelligence, .ask: return .askIntelligence
+        case .ask: return .askIntelligence
         case .editTheme: return .editTheme
         case .themeChanges: return .themeChanges
         case .reopenTab: return .reopenArchived
@@ -523,7 +522,7 @@ enum MarginMenu {
     // (whose search finds any of them). What has a command of Margin's shows its key (`setKeys`).
     // `fullScreenItem`: View › Enter Full Screen (⌃⌘F), and Window's Zoom; none while Margin is always full screen,
     // or on its own Desktop: its window there is nothing they could act on. Full Page then, under the same key.
-    // `features`: what the app has of what's not on every one: Ask, in place of Ask Smart Intelligence…, and the theme's two.
+    // Ask and the theme's two only where the app has them.
     static func build(target: MarginMenuTarget, appName: String = "Margin", fullScreenItem: Bool = true, features: Set<AppFeature> = AppFeature.here) -> NSMenu {
         let bar = NSMenu(title: "Main Menu")
         func menu(_ title: String, _ items: [NSMenuItem]) -> NSMenu {
@@ -595,8 +594,8 @@ enum MarginMenu {
                           ways("Move Pane", [own("Left", .movePaneLeft), own("Right", .movePaneRight), own("Up", .movePaneUp), own("Down", .movePaneDown)]),
                           .separator(),
                           own("Back", .back), own("Forward", .forward), own("Reload Page", .reload),
-                          .separator(),
-                          features.contains(.ask) ? own("Ask", .ask) : own("Ask Smart Intelligence…", .intelligence)]
+                          .separator()]
+                 + (features.contains(.ask) ? [own("Ask", .ask)] : [])
                  + (features.contains(.themeChanges) ? [own("Edit Theme", .editTheme), own("Theme Changes", .themeChanges)] : [])
                  + [.separator(), fullScreenItem ? item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])
                     : own("Full Page", .fullPage, "f", [.command, .control])])
