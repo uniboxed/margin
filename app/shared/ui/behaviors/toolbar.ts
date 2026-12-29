@@ -308,9 +308,11 @@ export function installToolbar(rt: Rt) {
 
   // The panel open now: whose page, which of the two, its button's name in the bar, and where it stands. What's changed in it
   // (a pin, Developer Mode, Picture in Picture) comes back as a new state, which draws the bar anew: the panel stays, its
-  // contents drawn again with the change, in the same place and as unfolded, scrolled and sorted as it was.
+  // contents drawn again with the change, in the same place and as unfolded, scrolled and sorted as it was, the row pressed
+  // still under the pointer: a second press takes back the first (Back, Forward and Reload, for a page in Developer Mode,
+  // are there from the panel's opening or not at all: added over the rows, they put Site Settings under it).
   type Open = { popup: HTMLElement, tab: number, url: string, extensions: boolean, tool: string,
-    rect: DOMRect | null, left: number, up: boolean, more: boolean, pressed: string | null, found: { items: Pin[], bare: boolean } | null, order: string[] };
+    rect: DOMRect | null, left: number, up: boolean, shift: number, navigation: boolean, more: boolean, pressed: string | null, found: { items: Pin[], bare: boolean } | null, order: string[] };
   let open: Open | null = null;
   // (Unpin is the same button as Pin, pressed again.)
   const nameOf = (el: Element | null | undefined) => el?.getAttribute('aria-label')?.replace(/^Unpin /, 'Pin ') ?? null;
@@ -577,12 +579,14 @@ export function installToolbar(rt: Rt) {
       const popup = was?.popup ?? doc.createElement('m-site-panel');
       const active = was ? rt.container.activeElement : null;
       const held = was ? popup.contains(active) ? nameOf(active) : was.pressed : null, scrolled = popup.scrollTop;
+      const spot = () => [...popup.querySelectorAll('button')].find((b) => was?.pressed && nameOf(b) === was.pressed)?.getBoundingClientRect().top;
+      const at = spot();
       if (was) {
         popup.replaceChildren();
         popup.className = '';
       }
       const here: Open = was ?? { popup, tab: tabId, url: currentUrl, extensions, tool: where.dataset.tool ?? 'controls', rect: null, left: 0, up: false,
-        more: false, pressed: null, found: null, order: [] };
+        shift: 0, navigation: dev, more: false, pressed: null, found: null, order: [] };
       open = here;
       panel = popup;
       anchor = where;
@@ -619,7 +623,7 @@ export function installToolbar(rt: Rt) {
           button('Capture Text', 'scan', text),
         );
         into.push(actions);
-        if (dev) {
+        if (here.navigation) {
           const nav = doc.createElement('section');
           nav.className = 'site-actions';
           nav.append(...navigation());
@@ -798,7 +802,7 @@ export function installToolbar(rt: Rt) {
         if (first) here.up = over > below && below < Math.max(popup.scrollHeight, extensions ? 360 : 180);
         const up = here.up;
         if (compact) popup.style.maxHeight = Math.max(below, over) >= 180 ? (up ? over : below) + 'px' : '';
-        const top = Math.max(6, Math.min(up ? rect.top * k - gap - popup.offsetHeight : rect.bottom * k + gap, height - popup.offsetHeight - 6));
+        const top = Math.max(6, Math.min((up ? rect.top * k - gap - popup.offsetHeight : rect.bottom * k + gap) + here.shift, height - popup.offsetHeight - 6));
         popup.style.left = Math.round(left) + 'px';
         popup.style.top = Math.round(top) + 'px';
         popup.style.setProperty('--tip', Math.round(center - left) + 'px');
@@ -808,6 +812,12 @@ export function installToolbar(rt: Rt) {
       const buttons = [...popup.querySelectorAll<HTMLButtonElement>('button:enabled:not(.own-bar>*)')];
       (was && buttons.find((b) => nameOf(b) === held) || buttons.find((b) => !b.hidden))?.focus({ preventScroll: true });
       popup.scrollTop = scrolled;
+      // (Rows come under the one pressed, in a panel over its button: that one stays, the panel's end moves.)
+      const now = spot();
+      if (at != null && now != null && Math.abs(at - now) >= 1) {
+        here.shift += (at - now) * (rt.scale?.() || 1);
+        place();
+      }
       rt.panelChanged();
     };
     // The panel that stays, under its button in the bar as it is now; the bar gone, so is the panel.
