@@ -126,7 +126,7 @@ m-site-panel button:disabled{opacity:.55}
 m-site-panel>button[aria-pressed=true]::after{content:'✓';margin-left:auto}
 m-site-panel>div>div{display:flex}
 m-site-panel>div>div>button:first-child{flex:1}
-m-site-panel button[data-tool="pin"]{width:32px}
+m-site-panel button[data-tool="pin"]{justify-content:center;width:32px;padding:0}
 m-site-panel [data-tool="pin"][aria-pressed=true] svg{fill:currentColor}
 /* The compact bar (docs/ARC-SIDEBAR.md "The page toolbar"): the address in the middle of the bar, not between its buttons, moved
    only as far as they make it (each side takes the same room, never less than its buttons and a gap); Copy URL hangs off
