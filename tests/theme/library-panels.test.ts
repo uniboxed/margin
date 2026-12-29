@@ -330,6 +330,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         const mediaField = page.getByLabel('Search Media…');
         await page.keyboard.insertText('beach');
         assert.equal(await mediaField.inputValue(), 'beach', 'the keys before the first folder reading answers');
+        assert.equal(await panel.getByRole('button', { name: 'Show My Media' }).count(), 0, 'nothing asks for access before the answer');
         await page.keyboard.press('Escape');
         assert.equal(await mediaField.inputValue(), '');
         await page.evaluate(() => { const m = (window as any).__media; m.go(); m.hold = null; });

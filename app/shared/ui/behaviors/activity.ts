@@ -408,7 +408,8 @@ export function installActivity(rt: Rt) {
       });
     });
     function draw() {
-      if (mediaMode) return drawMedia();
+      // The first read still has to say whether to ask. It will use whatever was typed meanwhile.
+      if (mediaMode) { if (pictures) drawMedia(); return; }
       const pages = !folders || !downloads || filter === 'pages';
       const query = typed().toLowerCase();
       if (!visits && !pages && shows === null) return; // (being read)

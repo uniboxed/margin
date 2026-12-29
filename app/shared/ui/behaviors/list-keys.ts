@@ -48,9 +48,10 @@ export function listKeys(e: KeyboardEvent, search: HTMLInputElement | null, { ro
   if (e.isComposing || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return false;
   const target = e.target as HTMLElement;
   const typing = !!search && target === search;
+  if (typing && e.key !== 'Enter' && e.key !== 'ArrowDown') return false;
   const rows = drawn();
   const at = rows.includes(target) ? target : null;
-  if (typing ? !['Enter', 'ArrowDown'].includes(e.key) : !at) return false;
+  if (!typing && !at) return false;
   if (e.key === 'Enter') {
     // (Nothing typed: nothing was looked for, and the first row isn't an answer.)
     if (typing && !search.value.trim()) return false;
