@@ -36,3 +36,7 @@
   .airbnb .margin-sidebar .favorite-tile:hover .air-heart { animation: airbnb-beat 420ms var(--a-move) 1; }
 }
 @keyframes airbnb-beat { 0%, 100% { transform: none; animation-timing-function: linear; } 35% { transform: scale(1.22); } 65% { transform: scale(.94); } }
+/* Leave the tabs a turn to scroll even with several rows of favorites. */
+@media (max-height: 580px) {
+  .airbnb .favorites { padding-top: 4px; max-height: clamp(var(--k-tile) + 4px, 100vh - 440px, 42%); }
+}
