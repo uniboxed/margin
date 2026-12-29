@@ -6,7 +6,7 @@
 // pattern, tabs, a name. Three more that may be left out: the picture at the bottom, favorites, the tab in front. From them
 // come the rest: what panels are made of, the window's shape, which icons, the face of the space's name. First by what's in
 // the picture (`CUES`), then by the tabs, the pattern and the letters (`WITH`); then the rules between them (`settle`).
-import { ALSO, colorHex, COLOR_NAMES, colorSaid } from './palette.ts';
+import { ALSO, colorHex, COLOR_NAMES, colorSaid, nearestName } from './palette.ts';
 import { oklchOf, hexToRgb } from './color.ts';
 import type { MadeValues } from './theme-made.ts';
 
@@ -149,34 +149,44 @@ const NOTHING: Readonly<Record<string, string | number>> = { light: 'auto', font
 
 // ---- colors ----
 
-/** Every color named in some words, in their order, each once (`dark green` is one color, not green). */
+// Long names first, so "dark green" is one color. Keep the position to tell "teal buttons" from "a teal wall".
+const COLORS = new RegExp('#[0-9a-f]{6}\\b|\\b(?:' + [...COLOR_NAMES, ...Object.keys(ALSO)].sort((a, b) => b.length - a.length).join('|') + ')\\b', 'g');
+const BEFORE = /\b(background|ground|walls?|sidebar|buttons?|accents?|highlights?)(?: colou?r)?(?: in| of| is| to| like|:)? (?:a |an |the )?$/;
+const AFTER = /^(?: for (?:the )?| )(background|ground|walls?|sidebar|buttons?|accents?|highlights?)\b/;
+function mentions(text: string) {
+  const said = text.toLowerCase().replace(/\bice[ -]creams?\b/g, '').replace(/[^a-z0-9#,:;.]+/g, ' ');
+  return [...said.matchAll(COLORS)].map((m) => {
+    const before = said.slice(Math.max(0, m.index - 44), m.index), after = said.slice(m.index + m[0].length, m.index + m[0].length + 32);
+    const what = AFTER.exec(after)?.[1] ?? BEFORE.exec(before)?.[1];
+    const role = what ? (/^(button|accent|highlight)/.test(what) ? 'accent' : 'ground') : /^ on (?:an? |the )?/.test(after) ? 'accent' : null;
+    return { color: colorSaid(m[0])!, role, avoid: /\b(?:no|not|without|avoid|less|never)(?: any)? $/.test(before) };
+  });
+}
+/** Every color named in some words, in their order, each once. */
 export function colorsIn(text: string): string[] {
-  const said = ` ${text.toLowerCase().replace(/[^a-z0-9#]+/g, ' ').replace(/\bice creams?\b/g, '')} `, out: [number, string][] = [], taken = new Set<number>();
-  for (const m of said.matchAll(/#[0-9a-f]{6}\b/g)) out.push([m.index, m[0]]);
-  for (const name of [...COLOR_NAMES, ...Object.keys(ALSO)].sort((a, b) => b.length - a.length)) {
-    for (let at = said.indexOf(` ${name} `); at >= 0; at = said.indexOf(` ${name} `, at + 1)) {
-      const place = [...name].map((_, i) => at + 1 + i);
-      if (place.some((i) => taken.has(i))) continue;
-      place.forEach((i) => taken.add(i));
-      out.push([at, colorSaid(name)!]);
-    }
-  }
-  return [...new Set(out.sort((a, b) => a[0] - b[0]).map(([, c]) => c))];
+  return [...new Set(mentions(text).map((m) => m.color))];
 }
 const strong = (c: string) => oklchOf(hexToRgb(colorHex(c)!)!)[1] >= 0.09;
-/** The two colors: what was wished for in words before what the ten say, a color of the picture before one that says nothing. */
-function colors(w: Words, wish: string): { ground: string, accent: string } {
-  const asked = colorsIn(wish), scene = colorsIn(w.scene ?? '');
-  let ground = colorSaid(w.ground) ?? scene[0] ?? 'ivory', accent = colorSaid(w.accent) ?? '';
-  // (One color wished for is the one that's seen: the wall, unless the ten have it for the buttons.)
-  if (asked.length && !asked.includes(ground) && !asked.includes(accent)) { if (asked.length > 1) [ground, accent] = asked; else ground = asked[0]; }
-  if (!accent || accent === ground) accent = [...asked, ...scene].find((c) => c !== ground && strong(c)) ?? (strong(ground) ? 'cream' : 'terracotta');
+/** The two colors: explicit walls and buttons first, a code before a name, then what the ten say. */
+function colors(w: Partial<Words>, wish: string): { ground: string, accent: string } {
+  const asked = mentions(wish).filter((m) => !m.avoid).sort((a, b) => +b.color.startsWith('#') - +a.color.startsWith('#'));
+  const scene = typeof w.scene === 'string' ? colorsIn(w.scene) : [];
+  const wall = asked.find((m) => m.role === 'ground')?.color, button = asked.find((m) => m.role === 'accent')?.color;
+  const free = [...new Set(asked.filter((m) => !m.role).map((m) => m.color))].filter((c) => c !== wall && c !== button);
+  let ground = wall ?? colorSaid(w.ground) ?? scene[0] ?? 'ivory', accent = button ?? colorSaid(w.accent) ?? '';
+  // One unlabelled color usually means the wall. Keep it on a button if that's where the model put it.
+  if (!wall && free.length && (button || free.length > 1 || free[0] !== accent)) ground = free.shift()!;
+  if (!button && free.length) accent = free[0];
+  const another = scene.find((c) => colorHex(c) !== colorHex(ground) && strong(c));
+  if (!accent || colorHex(accent) === colorHex(ground)) accent = another ?? (strong(ground) ? 'cream' : 'terracotta');
+  else if (!asked.length && another && !strong(accent) && ['white', 'black', 'gray', 'silver', 'charcoal'].includes(accent)) accent = another;
   return { ground, accent };
 }
 
 /** A name as it's kept: letters, digits, spaces, `'`, `&`, `-`; none left: null. */
 export function nameSaid(name: unknown): string | null {
-  const s = String(name ?? '').replace(/[’`]/g, '\'').replace(/[^\p{L}\p{N} '&-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40).trim();
+  if (typeof name !== 'string') return null;
+  const s = name.replace(/[’`]/g, '\'').replace(/[^\p{L}\p{N} '&-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40).trim();
   return s && !BRANDS.test(s) ? s : null;
 }
 /** Names that are somebody's: a theme may be like one, never called so. */
@@ -187,17 +197,17 @@ const title = (s: string) => s.replace(/(^|[\s-])\p{Ll}/gu, (c) => c.toUpperCase
  * Ten words made into a theme. `wish`: what the person said, whose own color words win. Whatever isn't on the lists is as if
  * it hadn't been said.
  */
-export function fromWords(w: Words, wish = ''): Made {
-  const has = <K extends keyof typeof WORDS>(k: K): string => { const x = String(w[k] ?? '').trim().toLowerCase(); return (WORDS[k] as readonly string[]).includes(x) ? x : (k === 'corners' ? 'round' : k === 'room' ? 'normal' : k === 'light' ? 'auto' : WORDS[k][0]); };
+export function fromWords(w: Partial<Words>, wish = ''): Made {
+  const has = <K extends keyof typeof WORDS>(k: K): string => { const x = typeof w[k] === 'string' ? w[k].trim().toLowerCase() : ''; return (WORDS[k] as readonly string[]).includes(x) ? x : (k === 'corners' ? 'round' : k === 'room' ? 'normal' : k === 'light' ? 'auto' : WORDS[k][0]); };
   const { ground, accent } = colors(w, wish), font = has('font'), tabs = has('tabs'), pattern = has('pattern');
   const may = (['foot', 'favorites', 'front'] as const).filter((k) => w[k] && has(k) !== 'any').map((k) => [k, has(k)]);
   const said: Values = { ground, accent, light: has('light'), font: font === 'plain' ? 'system' : font, corners: CORNERS[has('corners')], rows: ROOM[has('room')], pattern, tabs, ...Object.fromEntries(may) };
-  const picture = `${wish} ${w.name ?? ''} ${w.scene ?? ''}`.toLowerCase(), cues = CUES.filter(([is]) => is.test(picture)).map(([, v]) => v);
+  const picture = [wish, w.name, w.scene].filter((x) => typeof x === 'string').join(' ').toLowerCase(), cues = CUES.filter(([is]) => is.test(picture)).map(([, v]) => v);
   // (Later ones give way: the letters, then the pattern, then the tabs, then what's in the picture, the first cue before the rest.)
   const taste: Values = Object.assign({}, WITH[`font.${font}`], WITH[`pattern.${pattern}`], WITH[`tabs.${tabs}`], ...cues.slice(0, 2).reverse());
   if (has('room') === 'roomy') Object.assign(taste, { nameSize: taste.nameSize === 'huge' ? 'huge' : 'large', gap: taste.gap ?? 13 });
   if (has('room') === 'tight') taste.gap ??= 6;
-  const name = nameSaid(w.name) ?? title(`${colorHex(ground) === ground ? 'My color' : ground} and ${colorHex(accent) === accent ? 'mine' : accent}`);
+  const name = nameSaid(w.name) ?? title(`${ground.startsWith('#') ? nearestName(ground) : ground} and ${accent.startsWith('#') ? nearestName(accent) : accent}`);
   return { name, values: settle({ ...taste, ...said }) };
 }
 

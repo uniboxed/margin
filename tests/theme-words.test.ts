@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { colorsIn, fromWords, nameSaid, quieter, warmer, wordsLine, wordsOf } from '../app/shared/ui/theme-words.ts';
 import { anotherOne, READY_LOOKS, readyFor, readyTheme } from '../app/shared/ui/ready-looks.ts';
+import { readyIn, themeRecipes } from '../scripts/theme-recipes.ts';
 import { madeValues } from '../app/shared/ui/theme-made.ts';
 
 const TEN = { name: 'Rain Day', ground: 'slate', accent: 'honey', light: 'auto', font: 'serif', corners: 'round', room: 'roomy', pattern: 'rain', tabs: 'plain', scene: 'a lamp in a window' };
@@ -82,4 +83,41 @@ test('Quieter, Warmer and Another One: each is another theme, and Another One ke
   const v = readyTheme(READY_LOOKS[0]).values, seen: string[] = [READY_LOOKS[0].name];
   for (let i = 0; i < 4; i++) { const { from } = anotherOne(v, 'kitchen', seen); assert.ok(!seen.includes(from)); seen.push(from); }
   assert.deepEqual(madeValues(null), {});
+});
+
+test('a short or incomplete answer still gives a name, readable colors and a whole look', () => {
+  const { name, values } = fromWords({ pattern: 'rain' }, 'a rainy evening with amber buttons');
+  assert.ok(name && values.ground);
+  assert.deepEqual([values.accent, values.foot, values.favorites, values.front], ['honey', 'lights', 'drops', 'glow']);
+  assert.doesNotThrow(() => fromWords({ ground: 42, accent: null, scene: [], name: {}, tabs: {} } as never));
+  assert.equal(fromWords({ ...TEN, accent: 'gray', scene: 'a bright cherry lamp' }).values.accent, 'cherry');
+});
+
+test('what a color is for matters more than where it came in the sentence', () => {
+  const pair = (wish: string) => { const { ground, accent } = fromWords(TEN, wish).values; return [ground, accent]; };
+  assert.deepEqual(pair('teal buttons'), ['slate', 'teal']);
+  assert.deepEqual(pair('navy and honey'), ['navy', 'honey']);
+  assert.deepEqual(pair('an accent of rose on a cream background'), ['cream', 'rose']);
+  assert.deepEqual(pair('cherry on ivory'), ['ivory', 'cherry']);
+  assert.deepEqual(pair('a dark green wall, with the buttons in #FFAAB0'), ['forest', '#ffaab0']);
+  assert.deepEqual(pair('a library, brass and gold, with buttons #B0122F and a background of #1F4D35'), ['#1f4d35', '#b0122f']);
+  assert.deepEqual(pair('cream background, no blue, use teal accents'), ['cream', 'teal']);
+  assert.deepEqual(pair('no red, no green'), ['slate', 'honey']);
+  assert.deepEqual(pair('the buttons in teal, the background in slate'), ['slate', 'teal']);
+});
+
+test('the chat gets the complete ready looks and the fields that go with a single word', () => {
+  const { ready, defaults } = themeRecipes();
+  assert.deepEqual(ready.map(({ name, values }) => ({ name, values })), READY_LOOKS.map(readyTheme));
+  assert.deepEqual(defaults['pattern.rain'], { feel: 'glass', icons: 'thin', favorites: 'drops', front: 'glow', foot: 'lights' });
+  assert.equal(defaults['tabs.books'].feel, 'wood');
+  assert.equal(defaults['rows.roomy'].gap, 13);
+  assert.equal(defaults['rows.compact'].gap, 6);
+  assert.equal(defaults['font.pixel'].shadow, 'none');
+});
+
+test('the drawing checks both appearances even for a look that prefers dark', () => {
+  const rainy = READY_LOOKS.find((l) => l.name === 'Rainy Evening')!;
+  assert.equal(readyIn(rainy, 'dark').marginScheme, 'dark');
+  assert.equal(readyIn(rainy, 'light').marginScheme, undefined);
 });

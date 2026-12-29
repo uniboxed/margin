@@ -63,7 +63,7 @@ export const READY_LOOKS: readonly ReadyLook[] = Object.freeze([
   look('Peach: apricot, brick, light by day, rounded, very round, roomy, none, keys', 'a bowl of peaches: soft, warm, a little fuzz', 'peach', 'fruit', 'orange', 'soft'),
   look('Moonlit Library: aubergine, honey, always dark, serif, slightly round, normal, stars, books', 'a library with the lights out: violet dark, gold on the spines', 'witch', 'magic', 'wizard', 'fantasy', 'spells', 'halloween'),
   look('Terrace: terracotta, sea green, light by day, serif, round, roomy, tiles, plain', 'a tiled terrace: terracotta, sea green glass, noon', 'terrace', 'mediterranean', 'morocco', 'spain', 'greece'),
-  look('Denim: denim, caramel, light by day, slab, slightly round, normal, linen, plain', 'a pair of jeans: indigo cloth, orange thread', 'jeans', 'denim', 'workwear', 'indigo'),
+  look('Denim: denim, caramel, light by day, serif, slightly round, normal, linen, plain', 'a pair of jeans: indigo cloth, orange thread', 'jeans', 'denim', 'workwear', 'indigo'),
   look('Birthday: white, orange, light by day, rounded, very round, roomy, confetti, stickers', 'a birthday: paper streamers, candles, presents', 'birthday', 'party', 'celebration', 'new year', 'fun'),
   look('Quiet Gray: stone, slate, light by day, plain, round, normal, none, plain', 'gray on gray, nothing that asks for anything', 'gray', 'quiet', 'neutral', 'plain', 'focus', 'simple'),
   look('Night Shift: charcoal, sky, always dark, plain, round, normal, none, plain', 'a desk at night: charcoal, one cool lamp', 'dark', 'night', 'dark mode', 'work at night'),

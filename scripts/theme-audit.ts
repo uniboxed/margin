@@ -11,8 +11,8 @@ import { writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { webkit, type Browser, type Page } from 'playwright';
 import { isPackaged, PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
-import { READY_LOOKS, readyTheme } from '../app/shared/ui/ready-looks.ts';
-import { keptValues } from '../app/shared/ui/theme-made.ts';
+import { READY_LOOKS } from '../app/shared/ui/ready-looks.ts';
+import { readyIn } from './theme-recipes.ts';
 import { chosen } from './theme-sheet.ts';
 import { Stage, type Mode, type Surface } from './theme-surfaces.ts';
 
@@ -158,7 +158,7 @@ export async function audit(page: Page, helper: Page, clip: Box | null): Promise
 function opened(browser: Browser, theme: string, mode: Mode) {
   const [id, name] = theme.split(':'), look = name && READY_LOOKS.find((x) => x.name === name);
   if (name && !look) throw new Error(`no ready look ${name}`);
-  return Stage.open(browser, id, mode, look ? keptValues(readyTheme(look).values) : undefined, name ?? null);
+  return Stage.open(browser, id, mode, look ? readyIn(look, mode) : undefined, name ?? null);
 }
 
 /** The findings of themes' surfaces, a few pages at a time. */

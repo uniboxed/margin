@@ -5,8 +5,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { webkit, type Browser } from 'playwright';
-import { READY_LOOKS, readyTheme } from '../app/shared/ui/ready-looks.ts';
-import { keptValues } from '../app/shared/ui/theme-made.ts';
+import { READY_LOOKS } from '../app/shared/ui/ready-looks.ts';
+import { readyIn } from './theme-recipes.ts';
 import { wordsLine } from '../app/shared/ui/theme-words.ts';
 import { Stage, SURFACES, type Mode } from './theme-surfaces.ts';
 
@@ -43,7 +43,7 @@ async function main(argv: string[]) {
     const jobs = some.flatMap(([, name]) => modes.map((mode) => ({ name, mode })));
     await Promise.all(Array.from({ length: 4 }, async () => {
       for (let job = jobs.shift(); job; job = jobs.shift()) {
-        const l = READY_LOOKS.find((x) => x.name === job.name)!, stage = await Stage.open(browser, 'blank', job.mode, keptValues(readyTheme(l).values), l.name);
+        const l = READY_LOOKS.find((x) => x.name === job.name)!, stage = await Stage.open(browser, 'blank', job.mode, readyIn(l, job.mode), l.name);
         const shots: Buffer[] = [];
         for (const s of surfaces) { try { shots.push(await stage.picture(s)); } catch (e) { console.error(`${job.name} ${s.id} ${job.mode}: ${(e as Error).message.split('\n')[0]}`); } }
         drawn.set(`${job.name} ${job.mode}`, shots);

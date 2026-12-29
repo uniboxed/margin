@@ -34,3 +34,10 @@ test('a color by its name, by a code, and the name nearest to a code', () => {
   assert.equal(colorHex('toString'), null);
   for (const name of COLOR_NAMES) assert.equal(nearestName(colorHex(name)!), name);
 });
+
+test('cream, sand, butter and yellow still have four shades at night', () => {
+  const night = (name: string) => nightOf(colorHex(name)!);
+  const warm = ['cream', 'sand', 'butter', 'yellow'].map(night);
+  assert.equal(new Set(warm).size, 4);
+  assert.ok(oklchOf(hexToRgb(night('yellow'))!)[1] > oklchOf(hexToRgb(night('cream'))!)[1]);
+});

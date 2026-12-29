@@ -30,7 +30,8 @@ const HEX = /^#[0-9a-f]{6}$/i;
 export const colorHex = (color: unknown): string | null => (typeof color !== 'string' ? null : HEX.test(color) ? color.toLowerCase()
   : Object.hasOwn(NAMED, color) ? NAMED[color as ColorName] : Object.hasOwn(ALSO, color) ? NAMED[ALSO[color]] : null);
 /** A color as it's kept, from what was said (`Dark Green`, `#1F4D35`, `navy`); null: none we know. */
-export function colorSaid(said: string): string | null {
+export function colorSaid(said: unknown): string | null {
+  if (typeof said !== 'string') return null;
   const s = said.trim().toLowerCase().replace(/[\s-]+/g, ' ');
   return HEX.test(s) ? s : Object.hasOwn(NAMED, s) ? s : Object.hasOwn(ALSO, s) ? ALSO[s] : null;
 }
@@ -123,5 +124,8 @@ export function nightOf(ground: string): string {
   if (c < 0.012) return rgbToHex(oklch(0.2, Math.min(c, 0.004), h0));
   // (A yellow or an orange that dark is a brown, and a strong brown is mud: less of it.)
   const brown = h0 > 35 && h0 < 115;
-  return rgbToHex(oklch(0.215, Math.min(brown ? 0.034 : 0.054, Math.max(0.018, c)), h0 > 70 && h0 < 115 ? 66 : h0));
+  // Keep some of the day's differences: cream lighter than sand, honey richer than either.
+  const light = brown ? 0.17 + 0.078 * l : 0.215;
+  const strength = brown ? Math.min(c, 0.018 + 0.19 * c, 0.052) : Math.min(0.054, Math.max(0.018, c));
+  return rgbToHex(oklch(light, strength, brown && h0 > 70 ? 70 + (h0 - 70) * 0.4 : h0));
 }
