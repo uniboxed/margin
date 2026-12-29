@@ -2,10 +2,12 @@
 :where(.dos) .favorites {
   --half: round(down, (100% - 9px) / 2, 9px);
   position: relative; z-index: 3; flex: none; display: grid; margin: 0 2px; column-gap: 9px;
-  grid-template-columns: repeat(auto-fill, max(var(--half), min(100%, (225px - 100%) * 999)));
+  max-height: round(down, 30vh, var(--k-row)); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none;
+  grid-auto-rows: var(--k-row); grid-template-columns: repeat(auto-fill, max(var(--half), min(100%, (225px - 100%) * 999)));
 }
-/* (Joined to the frame's line over it and to the section's under it. In one column it's off the window.) */
-:where(.dos) .favorites::before { content: ""; position: absolute; top: -11px; bottom: -10px; left: min(round(down, (100% - 9px) / 2, 9px) + 3px, (100% - 216px) * 999); width: 2px; background: var(--d-line); pointer-events: none; }
+/* Draw the divider in the gutter, one row at a time. A single column has no gutter. */
+:where(.dos) .favorite-tile:only-child { grid-column: 1 / -1; }
+:where(.dos) .favorite-tile:nth-child(odd):not(:only-child)::after { content: ""; position: absolute; top: 0; bottom: 0; right: -5px; width: 2px; background: var(--d-line); pointer-events: none; }
 :where(.dos) .favorite-tile {
   --sig: var(--d-head);
   position: relative; display: flex; align-items: center; min-width: 0; height: var(--k-row); box-sizing: border-box; padding: 0 0 0 10px; color: var(--d-ink);

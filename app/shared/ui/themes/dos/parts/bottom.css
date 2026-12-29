@@ -43,8 +43,9 @@
 :where(.dos) .receiving.unsure::before { width: 18px; transform: none; animation: dos-receive 960ms steps(8) infinite; }
 @keyframes dos-receive { to { transform: translateX(72px); } }
 @media (prefers-reduced-motion: reduce) { :where(.dos) .receiving.unsure::before { animation: none; } }
-@container (max-width: 242px) { .arcadia.dos .margin-sidebar .archive { width: 27px; } :where(.dos) .archive > .archive-word { display: none; } :where(.dos) .receiving { left: 2px; right: 2px; } }
+@container (max-width: 260px) { .arcadia.dos .margin-sidebar .archive { width: 27px; } :where(.dos) .archive > .archive-word { display: none; } :where(.dos) .receiving { left: 2px; right: 2px; } }
 /* Keep the three nav keys together, with Ask beside the Library. */
+.dos .line-bottom.asking > .ln:not(.short) { min-width: 0; }
 .arcadia.dos .line-bottom.asking .archive { width: 27px; }
 .arcadia.dos .line-bottom.asking .archive-word { display: none; }
 .arcadia.dos .line-bottom.asking .receiving { left: 2px; right: 2px; }

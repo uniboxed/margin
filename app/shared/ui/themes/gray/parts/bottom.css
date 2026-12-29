@@ -63,4 +63,8 @@
 @media (max-width: 760px) { .arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"]) .bar-tray { display: none; } }
 .arcadia.gray[m-starting] .spaces::before { content: ""; width: 150px; height: 28px; box-shadow: var(--up); }
 
-.arcadia.gray .margin-sidebar .bar.asking .spaces[m-crowded] .chip { flex-basis: 16px; min-width: 16px; }
+/* With Ask here too, start with three adjoining keys. The spaces keep 20 px each,
+   five at 160 and seven at 200. Grow the keys and the gaps together. */
+.arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar.asking { --room: clamp(0px, (var(--width) - 200px) / 6, 10px); padding-inline: min(var(--pad), var(--room)); gap: min(2px, var(--room) / 3); }
+.arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar.asking > .bar-button { width: calc(20px + var(--room)); min-width: 0; padding: 0; }
+.arcadia.gray:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar.asking > .bar-button:is(:active, [aria-expanded="true"]) { padding: 2px 0 0 2px; }

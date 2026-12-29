@@ -8,7 +8,7 @@
 .teenage-engineering .folder-tabs { min-height: 0; margin: 0 1px 1px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; counter-reset: te-line; }
 .teenage-engineering .folder-tab { display: flex; align-items: center; gap: 11px; box-sizing: border-box; width: 100%; height: 44px; padding: 0 12px 0 11px; border-bottom: 1px solid var(--k-line); color: inherit; text-align: left; counter-increment: te-line; }
 .teenage-engineering .folder-tab:last-child { border: 0; }
-.teenage-engineering .folder-tab::before { content: counter(te-line, decimal-leading-zero); flex: none; width: 14px; color: var(--k-muted); font: 500 10px/14px var(--tech); }
+.teenage-engineering .folder-tab::before { content: counter(te-line, decimal-leading-zero); flex: none; width: 14px; color: var(--k-muted); font: 600 11px/14px var(--tech); }
 .teenage-engineering .folder-tab .avatar { flex: none; width: 18px; height: 18px; margin: 0; }
 .teenage-engineering .folder-tab[m-chosen] img.avatar:not(.app) { box-sizing: border-box; width: 24px; height: 24px; margin: 0 -3px; padding: 3px; border-radius: 3px; background: #fff; }
 .teenage-engineering .folder-tab .avatar.app { width: 24px; height: 24px; margin: 0 -3px; }
