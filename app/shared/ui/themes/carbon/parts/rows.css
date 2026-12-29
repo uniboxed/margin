@@ -68,7 +68,7 @@
 :where(.carbon) .margin-sidebar :is(.cell-site, .head-site) { display: none; flex: 0 0 38%; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
 :where(.carbon) .cell-site { color: var(--c-text2); font: 400 12px/16px var(--c-mono); }
 :where(.carbon) :is(.tab, .pin).active > .cell-site { color: var(--c-text); }
-@container table (min-width: 340px) {
+@container table (min-width: 339px) {
   :where(.carbon) .margin-sidebar :is(.cell-site, .head-site) { display: block; position: absolute; left: 60%; right: 72px; }
   :where(.carbon) .margin-sidebar :is(.tab, .pin):not(.drifted), :where(.carbon) .margin-sidebar :is(.tab, .pin):not(.drifted):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: calc(40% + 12px); }
   :where(.carbon) .margin-sidebar :is(.tab, .pin):not(.drifted) > .row-sound { position: absolute; right: 36px; margin: 0; }
@@ -130,10 +130,20 @@
 .arcadia:where(.carbon)[m-option] .split-pane-btn > .apart { display: grid; }
 :where(.carbon) .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .arcadia:where(.carbon) .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 20px; }
+/* Keep the speaker under the pointer. Close takes the end of the title, or the icon's place in a small pane. */
+.arcadia:where(.carbon) .margin-sidebar .split-pane-btn > .row-sound { margin-left: auto; }
+.arcadia:where(.carbon) .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 28px; }
+@container (max-width: 88px) {
+  .arcadia:where(.carbon) .margin-sidebar .split-pane-btn > .row-sound ~ .title { display: none; }
+  .arcadia:where(.carbon) .margin-sidebar .split-pane-btn > .avatar:has(+ .row-sound) { position: absolute; right: 50%; max-width: 50%; margin: 0; }
+  .arcadia:where(.carbon) .margin-sidebar .split-pane-btn > .row-sound { position: absolute; left: 50%; width: min(50%, 22px); margin: 0; }
+  .arcadia:where(.carbon) .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 50%; width: min(50%, 20px); }
+  .arcadia:where(.carbon) .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar:has(+ .row-sound) { visibility: hidden; }
+}
 @container (max-width: 40px) {
   .arcadia:where(.carbon) .split-pane-btn > .title { display: none; }
-  .arcadia:where(.carbon) .split-pane-btn > .avatar { margin-inline: auto; }
-  .arcadia:where(.carbon) .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
+  .arcadia:where(.carbon) .margin-sidebar .split-pane-btn > .avatar { position: relative; right: 2px; margin-inline: auto; }
+  .arcadia:where(.carbon) .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar { visibility: hidden; }
   :where(.carbon) .margin-sidebar .split-pane-btn > .icon { right: 0; width: 100%; }
 }
 
@@ -162,7 +172,8 @@
 :where(.carbon) .margin-sidebar .scroll-jump:hover { background: var(--c-secondh); }
 :where(.carbon) .margin-sidebar .scroll-jump:active { background: var(--c-secondp); }
 :where(.carbon) .scroll-jump.up { top: 0; }
-:where(.carbon) .scroll-jump.down { bottom: 0; }
+/* A slide clips the list at the foot. Keep the button's shadow off the foot at rest too. */
+:where(.carbon) .scroll-jump.down { bottom: 0; clip-path: inset(-12px -12px 0); }
 :where(.carbon) .margin-sidebar .scroll-jump[hidden], .m-dragging:where(.carbon) .scroll-jump, :where(.carbon) .m-swipe-ghost .scroll-jump { display: none; }
 :where(.carbon) .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: 0; width: 4px; pointer-events: none; }
 :where(.carbon) .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; width: 4px; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px); background: var(--c-strong); opacity: 0; transition: opacity 150ms var(--c-std); }
