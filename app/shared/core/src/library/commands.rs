@@ -137,6 +137,13 @@ pub const CATALOGUE: &[Spec] = &[
         Some("little-arc"),
     ),
     spec(
+        "private-window",
+        "New Private Window",
+        &["New Incognito Window", "Incognito", "InPrivate", "Private Browsing", "Secret"],
+        "private-window",
+        Some("new-private-window"),
+    ),
+    spec(
         "view-history",
         "View History",
         &["History", "Show History", "Recently Visited", "Browsing History"],
@@ -308,10 +315,12 @@ pub struct Platform {
     /// Always over the display, so what its third button and the command bar bring is the page alone (the Mac); else
     /// the window in full screen, called that (Windows).
     pub page_alone: bool,
+    /// It opens browsers' private windows inside Margin (the Mac: session/private.rs).
+    pub private_windows: bool,
 }
 impl Default for Platform {
     fn default() -> Self {
-        Platform { new_windows: true, page_alone: true }
+        Platform { new_windows: true, page_alone: true, private_windows: true }
     }
 }
 
@@ -695,6 +704,7 @@ pub fn commands(s: &LibState, w: Window<'_>) -> Vec<Command> {
     out.push(plain("new-easel", true, vec![("easel.new", Value::Null)]));
     out.push(plain("easels", true, vec![("easel.open", Value::Null)]));
     out.push(plain("quick-tab", true, vec![("quickTab.open", Value::Null)]));
+    out.push(plain("private-window", w.platform.private_windows, vec![("private.new", Value::Null)]));
     // Picture in picture for the web page in front (session/pip.rs: started if a video plays there, else a toast).
     out.push(plain("pip", web.is_some(), vec![("pip.open", Value::Null)]));
     out.push(plain("new-space", true, vec![("newSpace.open", Value::Null)]));
