@@ -15,7 +15,8 @@
 .teenage-engineering .margin-sidebar .bar .add[aria-expanded="true"]::before { background: var(--k-press); box-shadow: var(--down); }
 /* Something coming down: a ring round the Library's cap, as far as it's come. */
 .teenage-engineering .margin-sidebar .receiving { position: absolute; z-index: -2; inset: auto 2px 24px; height: 46px; border-radius: 50%; background: conic-gradient(var(--works) calc(var(--received, 0) * 1turn), var(--off) 0); pointer-events: none; }
-.teenage-engineering .margin-sidebar .receiving.unsure { --received: .3; animation: teenage-engineering-reel 1.2s linear infinite; }
+.teenage-engineering .margin-sidebar .receiving.unsure { --received: .3; }
+@media (prefers-reduced-motion: no-preference) { .teenage-engineering .margin-sidebar .receiving.unsure { animation: teenage-engineering-reel 1.2s linear infinite; } }
 
 /* The knob, 44 across, its middle at --cx, --cy. A mark for each space at its own angle, --step between two of them. */
 .teenage-engineering .te-dial { --n: 1; --rx: 58px; --ry: 50px; --step: calc(min(44deg, 200deg / max(1, var(--n) - 1))); position: relative; min-width: 0; }

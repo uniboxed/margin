@@ -58,6 +58,16 @@ A key goes down at once. The knob's pointer runs to the next mark in 220 ms, a l
 fade. Reels turn only while something plays or opens, the needle runs along the scale only while a page loads. A card comes up or
 down 6 to 8 px in 100 to 160 ms. With Reduce Motion nothing turns or runs.
 
+## To choose
+
+| Option | Choices |
+|---|---|
+| Body | Gray; Black, in light and dark alike, as their black machines; In the space's color, the tiles in a quiet tint of it |
+| Knob | In the accent color; White; Black; In the space's color |
+| Display | Black glass; Gray LCD, dark figures on gray green, as on a pocket calculator |
+
+A space's own background or picture is the table the machine stands on: it shows round the machine, never under its words.
+
 ## Fonts
 
 Inter Tight, Jura and DSEG7 Classic, all under the SIL Open Font License 1.1 (`fonts/SOURCES.txt`).
