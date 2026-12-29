@@ -68,6 +68,16 @@ fn fixed_wishes_go_through_the_chat_and_can_be_taken_back() {
     assert!(failed.is_empty(), "Check these wishes: {failed:?}");
 }
 
+// The invented library starts with sparse rows. The first edit writes out defaults too, and a
+// collection that has been emptied still has a file. Compare all live values in the library's own
+// format, including the settings and easels that are separate from the tab model.
+fn snapshot(home: &Home) -> Object {
+    let mut live = home.library.values();
+    live.extend(crate::library::values::values_of(&home.library.state(), &home.library.live("imports")));
+    live.retain(|_, v| v.as_object().is_none_or(|rows| !rows.is_empty()));
+    live
+}
+
 fn play(facts: &Facts, row: &Value, first: &Value) {
     let ask = row["ask"].as_str().unwrap();
     let step = &row["step"];
@@ -75,14 +85,19 @@ fn play(facts: &Facts, row: &Value, first: &Value) {
     let edits = steps::THEME_STEPS.contains(&kind);
     let mut s = Stage::ready();
     s.home.facts = facts.clone();
-    let before = s.home.library.values();
+    // The active page is already in front. Restoring a split also restores that selection.
+    let front = s.home.world().front().unwrap().to_owned();
+    let mut tab = s.home.library.item("tabs", &front).unwrap();
+    tab["selected"] = true.into();
+    s.home.library.apply(&[json!({ "collection": "tabs", "id": front, "value": tab })], 2.0);
+    let before = snapshot(&s.home);
     if kind == "undo" {
         s.send(first["ask"].as_str().unwrap());
         if s.questions() > 0 {
             let change = &first["step"];
             s.answer(&format!("{{open}}\n{change}\n```"));
         }
-        assert_ne!(s.home.library.values(), before);
+        assert_ne!(snapshot(&s.home), before);
     }
     let questions = s.questions();
     s.send(ask);
@@ -96,7 +111,7 @@ fn play(facts: &Facts, row: &Value, first: &Value) {
         }
     }
     if kind == "undo" {
-        assert_eq!(s.home.library.values(), before, "{ask}");
+        assert_eq!(snapshot(&s.home), before, "{ask}");
         return;
     }
     if matches!(kind, "delete" | "clear") || step["list"] == "downloads" || step["setting"] == "defaultBrowser" {
@@ -167,7 +182,7 @@ fn play(facts: &Facts, row: &Value, first: &Value) {
     } else {
         assert!(!edits, "No Undo for {ask}: {:?}", s.cards);
     }
-    let after = s.home.library.values();
+    let after = snapshot(&s.home);
     let changed: Vec<_> = before.keys().chain(after.keys()).filter(|k| before.get(*k) != after.get(*k)).collect();
     assert!(changed.is_empty(), "after {ask}: {changed:?}");
 }
