@@ -123,13 +123,17 @@ impl Http {
                 "message_delta" if json::string(v.pointer("/delta/stop_reason")) == Some("refusal") => {
                     self.end(Some(Trouble::Refused))
                 }
+                "message_delta" if json::string(v.pointer("/delta/stop_reason")) == Some("max_tokens") => {
+                    self.end(Some(incomplete()))
+                }
                 "message_stop" => self.end(None),
                 _ => vec![],
             },
             Backend::OpenAi => match kind {
                 "response.output_text.delta" => words(json::string(v.get("delta")).unwrap_or("")),
                 "response.refusal.done" => self.end(Some(Trouble::Refused)),
-                "response.completed" | "response.incomplete" => self.end(None),
+                "response.completed" => self.end(None),
+                "response.incomplete" => self.end(Some(incomplete())),
                 "response.failed" => {
                     let said = json::string(v.pointer("/response/error/message")).unwrap_or("").to_owned();
                     self.end(Some(Trouble::from_words(&said)))
@@ -150,6 +154,7 @@ impl Http {
                     Some("SAFETY" | "PROHIBITED_CONTENT" | "BLOCKLIST" | "SPII" | "RECITATION") => {
                         out.extend(self.end(Some(Trouble::Refused)))
                     }
+                    Some("MAX_TOKENS") => out.extend(self.end(Some(incomplete()))),
                     Some(_) => out.extend(self.end(None)),
                     None if blocked => out.extend(self.end(Some(Trouble::Refused))),
                     None => {}
@@ -160,6 +165,7 @@ impl Http {
                 let mut out = words(json::string(v.pointer("/choices/0/delta/content")).unwrap_or(""));
                 match json::string(v.pointer("/choices/0/finish_reason")) {
                     Some("content_filter") => out.extend(self.end(Some(Trouble::Refused))),
+                    Some("length") => out.extend(self.end(Some(incomplete()))),
                     Some(_) => out.extend(self.end(None)),
                     None => {}
                 }
@@ -186,6 +192,10 @@ impl Http {
             }
         }
     }
+}
+
+fn incomplete() -> Trouble {
+    Trouble::Other("The answer ended early.".into())
 }
 
 impl Wire for Http {
@@ -227,28 +237,36 @@ impl Wire for Http {
         }
         let mut out = Vec::new();
         let ok = (200..300).contains(&self.status);
-        if let Some(piece) = json::string(v.get("piece")) {
-            if ok {
-                for line in self.lines.push(piece) {
-                    let Some(data) = line.strip_prefix("data:").map(str::trim) else { continue };
-                    if data == "[DONE]" {
-                        out.extend(self.end(None));
-                    } else if let Ok(event) = serde_json::from_str::<Value>(data) {
-                        out.extend(self.event(&event));
-                    }
-                }
-            } else if self.body.len() < 8192 {
-                self.body.push_str(piece);
+        let done = json::boolean(v.get("done")) == Some(true);
+        let piece = json::string(v.get("piece")).unwrap_or("");
+        if ok {
+            let mut lines = self.lines.push(piece);
+            if done {
+                // The last message can end with the connection instead of a newline.
+                lines.extend(self.lines.push("\n"));
             }
+            for line in lines {
+                if self.done {
+                    break;
+                }
+                let Some(data) = line.strip_prefix("data:").map(str::trim) else { continue };
+                if data == "[DONE]" {
+                    out.extend(self.end(None));
+                } else if let Ok(event) = serde_json::from_str::<Value>(data) {
+                    out.extend(self.event(&event));
+                }
+            }
+        } else if self.body.len() < 8192 {
+            self.body.push_str(&piece[..piece.floor_char_boundary((8192 - self.body.len()).min(piece.len()))]);
         }
         match json::string(v.get("failed")) {
             Some("no-key") => out.extend(self.end(Some(Trouble::SignedOut))),
             Some(_) => out.extend(self.end(Some(Trouble::Offline))),
             None => {}
         }
-        if json::boolean(v.get("done")) == Some(true) {
+        if done && !self.done {
             let trouble = match self.status {
-                200..=299 => None,
+                200..=299 => Some(incomplete()),
                 401 | 403 => Some(Trouble::SignedOut),
                 404 => Some(Trouble::ModelGone),
                 402 | 429 => Some(Trouble::UsedUp { until: None }),

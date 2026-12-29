@@ -220,3 +220,86 @@ fn a_programs_words_say_what_went_wrong() {
     assert_eq!(is("There's an issue with the selected model"), "model_gone");
     assert_eq!(is("something else"), "other");
 }
+
+#[test]
+fn questions_wait_for_a_private_chat_on_the_right_account() {
+    for (account, thread, expected) in [
+        (json!({ "type": "apiKey" }), None, Trouble::SignedOut),
+        (json!({ "type": "chatgpt" }), Some(json!({ "id": "x", "path": "saved" })), Trouble::TooOld),
+        (json!({ "type": "chatgpt" }), Some(json!({ "id": "x", "ephemeral": false })), Trouble::TooOld),
+    ] {
+        let mut w = wire(provider("chatgpt").unwrap(), setup());
+        let mut out = w.begin();
+        out.extend(w.ask(&Question { whole: "A private question".into(), ..Question::default() }));
+        w.heard(r#"{"id":1,"result":{}}"#, &mut out);
+        let mut heard = w.heard(&json!({ "id": 2, "result": { "account": account } }).to_string(), &mut out);
+        if let Some(thread) = thread {
+            heard.extend(w.heard(
+                &json!({ "id": 3, "result": { "isolatedDynamicTools": true, "thread": thread } }).to_string(),
+                &mut out,
+            ));
+        }
+        assert_eq!(heard, [Heard::Trouble(expected)]);
+        assert!(out.iter().all(|o| written(o)["method"] != "turn/start"));
+    }
+    let mut w = wire(provider("claude").unwrap(), setup());
+    let mut out = w.begin();
+    assert!(w.ask(&Question { whole: "A private question".into(), ..Question::default() }).is_empty());
+    let said = r#"{"type":"control_response","response":{"subtype":"success","request_id":"initialize-1","response":{"remote_control_auto_enable":true}}}"#;
+    assert!(matches!(w.heard(said, &mut out).as_slice(), [Heard::Trouble(_)]));
+    assert!(out.iter().all(|o| written(o)["type"] != "user"));
+}
+
+#[test]
+fn too_large_a_message_is_dropped_whatever_the_cut() {
+    let long = "x".repeat(MESSAGE_MAX + 1);
+    for at in [0, 1, MESSAGE_MAX, MESSAGE_MAX + 1] {
+        let mut m = Messages::new(Framed::Lines);
+        assert!(m.push(&long[..at]).is_empty());
+        let out = m.push(&format!("{}\nnext\n", &long[at..]));
+        assert!(out.len() == 1 && out[0] == "next");
+    }
+    let mut m = Messages::new(Framed::Length);
+    m.push(&format!("Content-Length: {long}"));
+    assert!(m.held.len() <= MESSAGE_MAX);
+    let mut m = Messages::new(Framed::Length);
+    let nested = "Content-Length: 2\r\n\r\n{}";
+    let header = format!("Content-Length: {}\r\n\r\n", long.len() + nested.len());
+    assert!(m.push(&format!("{header}{nested}")).is_empty());
+    assert_eq!(m.push(&format!("{long}Content-Length: 2\r\n\r\n[]")), ["[]"]);
+}
+
+#[test]
+fn a_selected_model_must_be_ready_before_a_question_is_sent() {
+    let mut w = wire(provider("gemini").unwrap(), setup());
+    let mut out = w.begin();
+    w.ask(&Question { whole: "A question".into(), ..Question::default() });
+    w.heard(r#"{"id":1,"result":{"protocolVersion":1}}"#, &mut out);
+    w.heard(r#"{"id":2,"result":{"sessionId":"s","models":{"availableModels":[{"modelId":"small"}]}}}"#, &mut out);
+    assert!(out.iter().all(|o| written(o)["method"] != "session/prompt"));
+    let trouble = w.heard(r#"{"id":3,"error":{"message":"unknown model"}}"#, &mut out);
+    assert_eq!(trouble, [Heard::Trouble(Trouble::ModelGone)]);
+    assert!(out.iter().all(|o| written(o)["method"] != "session/prompt"));
+}
+
+#[test]
+fn an_interrupted_stream_is_not_a_complete_answer() {
+    let mut w = wire(provider("openai").unwrap(), setup());
+    let mut out = vec![];
+    let delta = r#"data: {"type":"response.output_text.delta","delta":"Half"}"#;
+    let end = r#"data: {"type":"response.completed"}"#;
+    for (tail, complete) in [
+        ("", false),
+        (r#"data: {"type":"response.incomplete"}"#, false),
+        (end, true),
+        (&format!("{end}\n{delta}\n"), true),
+    ] {
+        w.ask(&Question { whole: "A question".into(), ..Question::default() });
+        let input = json!({ "piece": format!("{delta}\n{tail}"), "done": true });
+        let heard = w.heard(&input.to_string(), &mut out);
+        assert_eq!(heard.len(), 2);
+        assert_eq!(heard[0], Heard::Words("Half".into()));
+        assert_eq!(heard[1] == Heard::Finished, complete);
+        assert_eq!(matches!(heard[1], Heard::Trouble(_)), !complete);
+    }
+}

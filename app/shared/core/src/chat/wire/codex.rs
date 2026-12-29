@@ -71,7 +71,13 @@ impl Codex {
 impl Wire for Codex {
     fn launch(&self) -> Option<Launch> {
         Some(Launch {
-            args: vec!["app-server".into(), "--log-dir".into(), self.setup.dir.clone()],
+            args: vec![
+                "app-server".into(),
+                "-c".into(),
+                "notify=[]".into(),
+                "--log-dir".into(),
+                self.setup.dir.clone(),
+            ],
             env: vec![],
             files: vec![],
             framed: Framed::Lines,
@@ -127,6 +133,18 @@ impl Wire for Codex {
                 ));
                 return vec![];
             }
+            if let Some(thread) = json::string(params.get("threadId"))
+                && Some(thread) != self.thread.as_deref()
+            {
+                return vec![];
+            }
+            if matches!(method, "item/agentMessage/delta" | "turn/completed")
+                && let (Some(active), Some(turn)) =
+                    (self.turn.as_deref(), json::string(params.get("turnId").or(params.pointer("/turn/id"))))
+                && turn != active
+            {
+                return vec![];
+            }
             return match method {
                 "item/agentMessage/delta" => {
                     json::string(params.get("delta")).map(|t| Heard::Words(t.to_owned())).into_iter().collect()
@@ -174,7 +192,7 @@ impl Wire for Codex {
             }
             "account/read" => {
                 // (Its kind and its plan are read, never whose it is.)
-                let account = result.get("account").filter(|a| !a.is_null());
+                let account = result.get("account").filter(|a| json::string(a.get("type")) == Some("chatgpt"));
                 self.plan = account.and_then(|a| json::string(a.get("planType"))).map(str::to_owned);
                 if self.signing {
                     if account.is_some() {
@@ -209,7 +227,10 @@ impl Wire for Codex {
             "thread/start" => {
                 // (Its tools are off only if it says so: a version that doesn't know the switch would have them all.)
                 let isolated = result.get("isolatedDynamicTools").or(result.pointer("/thread/isolatedDynamicTools"));
-                if json::boolean(isolated) != Some(true) {
+                if json::boolean(isolated) != Some(true)
+                    || result.pointer("/thread/path").is_some_and(|v| !v.is_null())
+                    || json::boolean(result.pointer("/thread/ephemeral")) == Some(false)
+                {
                     return vec![Heard::Trouble(Trouble::TooOld)];
                 }
                 let Some(thread) = json::string(result.pointer("/thread/id")).map(str::to_owned) else {

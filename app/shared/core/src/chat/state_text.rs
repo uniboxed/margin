@@ -128,18 +128,36 @@ pub struct Teller<'a, 'w> {
 
 /// A text of somebody else's on one line, quoted, with nothing in it that isn't for eyes, and no mail address.
 pub fn quoted(opening: &Opening, text: &str, most: usize) -> String {
-    let clean = opening.clean(text);
-    let words: Vec<String> = clean
+    let text = one_line(opening, text);
+    format!("\"{}\"", cut(&text.replace(['"', '“', '”'], "'"), most))
+}
+
+/// Titles, reports of a change and text copied from a page can themselves contain a whole address.
+pub fn one_line(opening: &Opening, text: &str) -> String {
+    opening
+        .clean(text)
         .split(|c: char| c.is_whitespace() || c.is_control())
         .filter(|w| !w.is_empty())
-        .map(|w| if is_mail(w) { "(mail)".into() } else { w.replace(['"', '“', '”'], "'") })
-        .collect();
-    format!("\"{}\"", cut(&words.join(" "), most))
+        .map(|w| {
+            if is_mail(w) {
+                return "(mail)".into();
+            }
+            if w.contains("/Users/") || w.contains(":\\Users\\") || w.starts_with("~/") {
+                return "(file)".into();
+            }
+            if w.contains("://") {
+                let host = site(w.trim_start_matches(|c: char| !c.is_alphanumeric()));
+                return if host.is_empty() { "(address)".into() } else { host };
+            }
+            w.to_owned()
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 pub fn is_mail(word: &str) -> bool {
     let word = word.trim_matches(|c: char| !c.is_alphanumeric());
-    word.split_once('@').is_some_and(|(a, b)| !a.is_empty() && b.contains('.') && !b.contains('/'))
+    word.split_once('@').is_some_and(|(a, b)| !a.is_empty() && b.contains('.'))
 }
 
 /// An address's site, without its `www.`; one of the app's own pages: its name.
@@ -222,20 +240,21 @@ impl Teller<'_, '_> {
             self.pins(&state, &here, &mut out);
         }
         self.settings(form, &mut out);
-        self.theme(form, &mut out);
         if shown {
+            self.theme(form, &mut out);
             self.tabs(&state, &here, form, &mut out);
         } else {
             out.push("This space is hidden from you: nothing in it can be read or named.".into());
         }
         if !done.is_empty() {
-            let rows: Vec<String> = done.iter().rev().take(8).map(|(id, say)| format!("{id} {say}")).collect();
+            let rows: Vec<String> =
+                done.iter().rev().take(8).map(|(id, say)| format!("{id} {}", one_line(self.opening, say))).collect();
             out.push(format!("Done in this chat, newest first: {}.", rows.join("; ")));
         }
-        if !meanwhile.is_empty() {
-            out.push(format!("Meanwhile: {}.", meanwhile.join("; ")));
+        if shown && !meanwhile.is_empty() {
+            out.push(format!("Meanwhile: {}.", one_line(self.opening, &meanwhile.join("; "))));
         }
-        out.join("\n")
+        self.opening.clean(&out.join("\n"))
     }
 
     fn pins(&mut self, state: &LibState, here: &str, out: &mut Vec<String>) {
@@ -299,12 +318,15 @@ impl Teller<'_, '_> {
         let settings = self.world.settings();
         let mut rows: Vec<String> = Vec::new();
         for f in self.world.facts.of(super::facts::Kind::Setting) {
+            if super::steps::off_limits(&f.id) {
+                continue;
+            }
             let now = f.value(&settings);
             // (A list holds sites of the person's: how many, not which.)
             let said = if f.form == "list" {
                 count(now.as_array().map_or(0, Vec::len), "entry", "entries")
             } else {
-                f.named(now)
+                one_line(self.opening, &f.named(now))
             };
             if *now != f.default && !(f.form == "list" && now.as_array().is_none_or(Vec::is_empty)) {
                 rows.push(format!("{}={said}", f.id));
@@ -383,8 +405,8 @@ impl Teller<'_, '_> {
         for k in playing.iter().filter(|k| !hidden.contains(&*k.space_id)).take(3) {
             out.push(format!("Playing: {}.", self.item_row(k, form)));
         }
-        if let Some(k) = self.world.front().and_then(|i| state.kept.get(i).cloned()) {
-            out.push(format!("In front: {}.", self.item_row(&k, form)));
+        if let Some(k) = self.world.front().and_then(|i| state.kept.get(i)).filter(|k| self.seen(&k.space_id)) {
+            out.push(format!("In front: {}.", self.item_row(k, form)));
         }
     }
 
@@ -566,7 +588,7 @@ impl Teller<'_, '_> {
             "windows" => rows.push(count(state.windows.len(), "window", "windows")),
             _ => return "There's no such list.".into(),
         }
-        self.listed(rows, limit)
+        self.opening.clean(&self.listed(rows, limit))
     }
 
     fn listed(&self, rows: Vec<String>, limit: usize) -> String {

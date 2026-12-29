@@ -45,3 +45,14 @@ fn the_page_is_filled_in_and_never_too_long() {
     assert!(bug.search(&["scroll".into()]).starts_with("https://github.com/uniboxed/margin/issues?q=is%3Aissue+Rows"));
     assert!(!bug.search(&["scroll".into()]).contains("scroll"));
 }
+
+#[test]
+fn a_letter_that_changes_length_does_not_expose_other_names() {
+    let home = Home::new();
+    home.library.perform("renameTab", &serde_json::json!({ "tabId": "t-pull", "title": "Harbor schedule" }));
+    let names = private(&home.library.state());
+    assert_eq!(clean("İstanbul HARBOR schedule in Quarterly plan", &names), "İstanbul … in …");
+    assert_eq!(clean("See İZMİR", &["İzmir".into()]), "See …");
+    let draft = Draft { title: "A title".into(), why: "🌑".repeat(600), ..Draft::default() };
+    assert!(draft.address(&[], "1").len() <= ADDRESS_MAX);
+}
