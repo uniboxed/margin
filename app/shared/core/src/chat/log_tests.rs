@@ -12,6 +12,8 @@ fn talk(words: &str, at: f64) -> Talk {
             n: 2,
             who: "claude".into(),
             model: Some("small".into()),
+            model_name: Some("Small".into()),
+            thinking: Some("low".into()),
             text: "Closing them.".into(),
             did: vec![Did {
                 id: "d1".into(),

@@ -47,6 +47,8 @@ pub struct Turn {
     /// `person`, or the AI's id.
     pub who: String,
     pub model: Option<String>,
+    pub model_name: Option<String>,
+    pub thinking: Option<String>,
     pub text: String,
     pub about: Vec<String>,
     pub did: Vec<Did>,
@@ -87,7 +89,7 @@ impl Talk {
                         json!({ "id": d.id, "do": d.step, "say": d.say, "things": d.things, "state": d.state, "back": back, "group": d.group })
                     })
                     .collect();
-                json!({ "n": t.n, "who": t.who, "model": t.model, "text": t.text, "about": t.about, "did": did, "end": t.end, "at": crate::protocol::number(t.at) })
+                json!({ "n": t.n, "who": t.who, "model": t.model, "modelName": t.model_name, "thinking": t.thinking, "text": t.text, "about": t.about, "did": did, "end": t.end, "at": crate::protocol::number(t.at) })
             })
             .collect();
         json!({ "id": self.id, "name": self.name, "at": crate::protocol::number(self.at), "turns": turns, "read": self.read })
@@ -127,6 +129,8 @@ impl Talk {
                 n: json::int(o.get("n")).and_then(|n| u64::try_from(n).ok())?,
                 who: text(o, "who"),
                 model: json::string(o.get("model")).map(str::to_owned),
+                model_name: json::string(o.get("modelName")).map(str::to_owned),
+                thinking: json::string(o.get("thinking")).map(str::to_owned),
                 text: text(o, "text"),
                 about: texts(o, "about"),
                 did: json::array(o.get("did")).into_iter().flatten().filter_map(did).collect(),
