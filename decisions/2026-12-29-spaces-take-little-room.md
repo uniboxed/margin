@@ -1,4 +1,4 @@
-# Spaces and names take little room (`fix/spaces-room-a`, `fix/spaces-room-b`, 2026-12-29)
+# Spaces and names take little room (`fix/spaces-room-a`, 2026-12-29)
 
 A sidebar is for the tabs. In some of the 31 themes the spaces, their names, the favorites and the player left them half of it: NeXT's
 shelf stood three rows high with a name under every space, MS-DOS and Ubuntu said the front space's name two and three times.

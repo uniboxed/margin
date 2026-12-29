@@ -45,7 +45,7 @@ for (const [name, engine] of ENGINES) {
         const zone = await eventually(async () => {
           const z = await ev(() => T.rtRect('.favorites-drop-zone'));
           // (Ubuntu's favorites are icons in a dock 44 px wide, NeXTSTEP's tiles of 64: the place of one.)
-          const one = { ubuntu: 36, nextstep: 56 }[id] ?? Infinity;
+          const one = ({ ubuntu: 36, nextstep: 56 } as Record<string, number>)[id] ?? Infinity;
           assert.ok(z && (z.width > 100 && z.height >= 30 || z.width >= one && z.height >= one), `the drop target drawn: ${JSON.stringify(z)}`);
           return z!;
         }, { timeout: 2000 });
