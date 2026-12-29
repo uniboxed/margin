@@ -226,6 +226,14 @@ impl Log {
         let _ = self.write_index();
     }
 
+    /// A limited Clear History removes talks used in that time, leaving earlier ones in place.
+    pub fn clear_since(&mut self, since: f64) {
+        self.index.retain(|(_, _, at)| *at < since);
+        self.kept.retain(|t| t.at < since);
+        self.sweep();
+        let _ = self.write_index();
+    }
+
     /// All of them, with the history.
     pub fn clear(&mut self) {
         self.index.clear();

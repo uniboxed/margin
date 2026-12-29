@@ -349,18 +349,32 @@ impl Machine {
             self.stop(w, &mut out);
             self.end(&mut out);
             out.push(timer("quiet", 0.0));
-            if told("off") {
-                for s in self.stands.values_mut() {
-                    if let Some((job, _)) = s.job.take() {
-                        out.push(json!({ "end": job }));
-                    }
-                    (s.at, s.heard) = (At::Unknown, String::new());
+            // A lookup or sign-in killed at sleep will never send a completion. Keep the
+            // conversation and let the next press look again instead of waiting forever.
+            for s in self.stands.values_mut() {
+                if let Some((job, _)) = s.job.take() {
+                    out.push(json!({ "end": job }));
+                }
+                if s.at.is_busy() || told("off") {
+                    (s.at, s.heard, s.page) = (At::Unknown, String::new(), None);
+                    self.rows = true;
                 }
             }
         } else if told("clear") {
-            self.stop(w, &mut out);
-            self.log.clear();
-            self.begin(Talk::new(w.now), w);
+            let since = json::num(event.get("since"));
+            let current = since.is_none_or(|at| self.talk.at >= at);
+            if current {
+                self.forget_current(w, &mut out);
+            }
+            match since {
+                Some(at) => self.log.clear_since(at),
+                None => self.log.clear(),
+            }
+            if current {
+                self.begin(Talk::new(w.now), w);
+            } else {
+                self.all(w);
+            }
         }
         self.flush(w, &mut out);
         out
@@ -387,13 +401,15 @@ impl Machine {
             }
             "ask.delete" => {
                 let chat = text("chat");
+                if chat == "all" || chat == self.talk.id {
+                    self.forget_current(w, out);
+                }
                 if chat == "all" {
                     self.log.clear();
                 } else {
                     self.log.delete(chat);
                 }
                 if chat == "all" || chat == self.talk.id {
-                    self.stop(w, out);
                     self.begin(Talk::new(w.now), w);
                 } else {
                     self.all(w);
@@ -487,6 +503,15 @@ impl Machine {
             }
             _ => {}
         }
+    }
+
+    // Stop writes what was kept. Do that before removing the file, and don't let a late step's
+    // answer or a program with the talk in memory bring it back.
+    fn forget_current(&mut self, w: &World, out: &mut Outs) {
+        self.stop(w, out);
+        self.end(out);
+        self.doing = None;
+        self.undo_next = None;
     }
 
     /// A talk put in front: a new one, or one from the list.

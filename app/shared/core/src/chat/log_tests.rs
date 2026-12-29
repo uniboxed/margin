@@ -129,3 +129,16 @@ fn cleared_with_the_history_and_nothing_on_disk_in_memory() {
     log.delete(&t.id);
     assert!(log.list().is_empty() && log.read(&t.id).is_none());
 }
+
+#[test]
+fn clear_history_leaves_earlier_talks_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut log = Log::beside(dir.path(), NOW);
+    let mut old = talk("Last week", NOW - DAY * 7.0);
+    let mut recent = talk("Now", NOW);
+    log.write(&mut old).unwrap();
+    log.write(&mut recent).unwrap();
+    log.clear_since(NOW - DAY);
+    let again = Log::beside(dir.path(), NOW);
+    assert!(again.read(&old.id).is_some() && again.read(&recent.id).is_none());
+}

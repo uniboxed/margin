@@ -983,6 +983,34 @@ fn a_talk_goes_on_where_it_was_left() {
 }
 
 #[test]
+fn deleting_a_talk_while_it_runs_does_not_write_it_back() {
+    let mut s = Stage::ready();
+    s.send("A first question");
+    let id = s.m.talk.id.clone();
+    s.page(json!({ "page": "ask.delete", "chat": id }));
+    assert!(s.m.log.read(&id).is_none() && s.m.open.is_none() && s.m.now.is_none());
+    s.send("Another question");
+    s.page(json!({ "clear": true, "since": NOW + 5000.0 }));
+    assert!(!s.m.log.list().is_empty());
+    s.page(json!({ "clear": true, "since": NOW }));
+    assert!(s.m.log.list().is_empty() && s.m.sent.is_none());
+}
+
+#[test]
+fn sleeping_during_setup_stops_the_job_but_keeps_the_talk() {
+    let mut s = Stage::new(&["claude"]);
+    s.send("Hello");
+    let chat = s.m.talk.id.clone();
+    let first = s.program();
+    s.page(json!({ "sleep": true }));
+    assert!(s.ended.contains(&first));
+    assert_eq!(s.m.stands["claude"].at, At::Unknown);
+    s.page(json!({ "page": "ask.open" }));
+    assert_ne!(s.program(), first);
+    assert_eq!(s.m.talk.id, chat);
+}
+
+#[test]
 fn off_is_off() {
     let mut s = Stage::ready();
     s.send("Hello");
