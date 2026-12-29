@@ -111,11 +111,18 @@ func hostedScenario() async {
           && c.panel.frame == c.window.frame && !c.panel.canBecomeKey && !c.panel.canBecomeMain && !c.panel.hidesOnDeactivate && c.webView.window === c.panel
           && c.window.contentView?.subviews.isEmpty == true && c.window.backgroundColor == .clear,
         "style \(c.panel.styleMask.rawValue) child \(c.panel.parent === c.window) level \(c.panel.level.rawValue)/\(c.window.level.rawValue) frame \(c.panel.frame) \(c.window.frame)")
+  // (Set Up asks for its browsers while it's being drawn: 2026-12-29, the reply was lost and the page stayed empty.)
+  let reply = #"{"type":"pagePicture"}"#
+  c.replyOnceDrawn(#"{"type":"import","step":"sources","sources":[]}"#)
+  check("a reply before its page is drawn isn't sent yet", !c.pushed.contains(reply))
   // (Said when it fails: how far the page got, read from the web view alone, nothing asked of a page that may not
   // answer. Once on GitHub's virtual Mac, 2026-12-03: not drawn in 45 s, no warning, the windows after it drawn.)
   guard await until(15, { c.isReady }) else {
     return check("its page drawn", false, "loading \(c.webView.isLoading), progress \(c.webView.estimatedProgress), at \(c.webView.url?.absoluteString ?? "nothing"), titled '\(c.webView.title ?? "")', warnings \(warned)")
   }
+  check("a reply before its page was drawn is sent once it is", c.pushed.filter { $0 == reply }.count == 1, "\(c.pushed)")
+  let mark = await js(c.webView, "const i = new Image(); i.src = 'margin-icon.png'; await i.decode().catch(() => {}); return i.naturalWidth") as? Int
+  check("Margin's own icon is served to its page", mark == 256, "\(String(describing: mark))")
   let hello = await js(c.webView, "return marginApp.appWindow()") as? JSONObject ?? [:]
   check("the page knows it's in Margin's window, windowed", hello["appWindow"] as? Bool == true && hello["mode"] as? String == "windowed", "\(hello)")
   let rows = await js(c.webView, "return document.body.innerText") as? String ?? ""

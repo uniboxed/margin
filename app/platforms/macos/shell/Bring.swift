@@ -37,8 +37,9 @@ final class Bring {
         // A read and its result belong to the app. Only the window asking for the list or details
         // needs its reply. Never keep a reading (which can include titles) in the window's history.
         let local = ["sources", "left", "failed"].contains(msg["step"] as? String ?? "")
-        for c in shell.marginWindows?.controllers ?? [] where c.isReady && c.id != except && (!local || window == nil || c.id == window) {
-            c.push(text, kept: false)
+        for c in shell.marginWindows?.controllers ?? [] where c.id != except && (!local || window == nil || c.id == window) {
+            // A page asks while it's being drawn (Set Up at the first start): its reply waits for it, never lost.
+            if c.isReady { c.push(text, kept: false) } else if local, c.id == window { c.replyOnceDrawn(text) }
         }
     }
     private func stop(_ lib: Library) {
