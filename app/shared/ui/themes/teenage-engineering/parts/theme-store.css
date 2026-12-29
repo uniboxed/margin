@@ -1,0 +1,78 @@
+/* The theme store, as the design's own shop: a gray sheet, a line of small words, one very light heading in the middle, flat
+   pictures without a frame, the parts of a thing in a numbered list, orange for what buys it. */
+@layer margin-theme-store {
+  :host { border: 0; border-radius: 0; background: var(--k-page); box-shadow: none; color: var(--k-fg); font: 400 13.5px/20px var(--k-font); }
+  .pick, .seg, .seg button, .groups button, .face, .big, .pic, .th span, .th, .b, .back .b, .crumb, .cap, .any, .link, .undo, .find input { border-radius: 0; }
+  .te-top { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; box-sizing: border-box; min-height: 50px; padding: 8px 26px; box-shadow: inset 0 -1px 0 var(--k-line); }
+  .te-nav { flex: none; display: flex; justify-content: center; padding: 0 26px 12px; }
+  .te-nav:not(:has(button)) { display: none; }
+  .te-gap { flex: 1; }
+  .ui-title { flex: none; padding: 26px 26px 8px; font: 300 44px/50px var(--k-font); letter-spacing: -.01em; text-align: center; text-transform: lowercase; }
+  .crumb { height: 30px; margin: 0 0 0 -4px; padding: 0 8px 0 2px; color: var(--k-fg); text-transform: lowercase; }
+  .crumb:hover { background: none; color: var(--orange-ink); }
+  .pick { height: 30px; background: none; }
+  .pick:hover { background: none; }
+  .pick i { padding: 0; margin: 0 4px 0 0; color: var(--k-muted); text-transform: lowercase; }
+  .pick .ui-select { height: 30px; padding: 0 24px 0 6px; border: 0; background: none; box-shadow: inset 0 -1px 0 var(--k-line); }
+  .pick .ui-select:hover { box-shadow: inset 0 -1px 0 var(--k-fg); }
+  .pick > svg { right: 5px; }
+  .find .ui-field { height: 30px; min-height: 30px; padding: 0 4px 0 26px; border: 0; background: none; box-shadow: inset 0 -1px 0 var(--k-line); }
+  .find .ui-field:hover { box-shadow: inset 0 -1px 0 var(--k-fg); }
+  .find .ui-field:is(:focus, :focus-visible) { outline: 0; box-shadow: inset 0 -2px 0 var(--on); }
+  .find > svg { left: 3px; opacity: 1; }
+  .groups { justify-content: center; gap: 0 6px; margin: 0; }
+  .groups .ui-tab { height: 30px; padding: 0 8px; border: 0; background: none; box-shadow: none; color: var(--k-muted); font-weight: 400; text-transform: lowercase; }
+  .groups .ui-tab:hover { background: none; color: var(--k-fg); }
+  .groups .ui-tab[aria-pressed="true"] { background: none; box-shadow: inset 0 -2px 0 var(--on); color: var(--k-fg); font-weight: 400; }
+  .seg { gap: 0; padding: 0; background: none; box-shadow: inset 0 0 0 1px var(--k-line); }
+  .seg button { height: 30px; padding: 0 12px; background: none; box-shadow: none; color: var(--k-fg); font-weight: 400; }
+  .seg button:hover { background: var(--k-surface); }
+  .seg button:is([aria-pressed="true"], [aria-checked="true"]) { background: var(--k-select); box-shadow: none; color: var(--k-select-fg); font-weight: 450; }
+  .b { min-height: 34px; padding: 0 18px; border: 0; background: none; box-shadow: inset 0 0 0 1px var(--k-fg); color: var(--k-fg); font-weight: 450; }
+  .b:hover { background: var(--k-select); color: var(--k-select-fg); }
+  .b.go { background: var(--on); box-shadow: none; color: var(--on-ink); }
+  .b.go:hover { background: var(--k-select); color: var(--k-select-fg); }
+  .back .b { min-height: 30px; padding: 0 14px; background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m-ti) 60%, var(--m-tp)); color: var(--m-ti); }
+  .back .b:hover, .back .b.go, .back .b.go:hover { background: var(--m-ti); box-shadow: none; color: var(--m-tp); }
+  .body { padding: 14px 26px 44px; }
+  .grid { gap: 34px 14px; }
+  .face, .big { background: var(--k-surface); box-shadow: 0 0 0 1px var(--k-line); }
+  .card:is(:hover, :focus-within) .face { box-shadow: 0 0 0 1px var(--k-fg); }
+  .plain { color: var(--k-fg); }
+  .cap { padding-top: 10px; }
+  .cap b { font: 350 18px/24px var(--k-font); }
+  .cap .line { color: var(--k-muted); font-size: 12.5px; line-height: 18px; }
+  .used { color: var(--k-muted); font: 500 12px/18px var(--tech); }
+  .used.now { color: var(--k-fg); font-weight: 600; }
+  /* One of them: its name in the middle, what it costs (nothing) under it, the picture as wide as the sheet. */
+  .head { flex-direction: column; align-items: center; gap: 0; margin: 8px 0 26px; text-align: center; }
+  .head h1 { font: 300 56px/62px var(--k-font); letter-spacing: -.015em; }
+  .head p { margin: 6px 0 0; color: var(--k-muted); font-size: 15px; line-height: 22px; }
+  .head .acts { justify-content: center; margin: 18px 0 0; }
+  .th { color: var(--k-muted); font-size: 12px; }
+  .th span { box-shadow: 0 0 0 1px var(--k-line); }
+  .th[aria-pressed="true"] { color: var(--k-fg); font-weight: 450; }
+  .th[aria-pressed="true"] span { box-shadow: 0 0 0 2px var(--k-fg); }
+  .lead { max-width: 34em; margin-top: 40px; font-size: 22px; font-weight: 300; line-height: 31px; }
+  .one h2, .foot h2 { color: var(--k-fg); font: 300 28px/36px var(--k-font); text-transform: lowercase; }
+  .facts { counter-reset: te-fact; }
+  .facts dt { counter-increment: te-fact; padding-top: 7px; border-top: 1px solid var(--k-line); color: var(--k-muted); font: 500 11.5px/16px var(--tech); text-transform: lowercase; }
+  .facts dt::before { content: counter(te-fact, decimal-leading-zero) "\2002"; }
+  .facts dd { margin-bottom: 9px; font-size: 13.5px; line-height: 19px; }
+  .opt { min-height: 52px; border-top: 1px solid var(--k-line); }
+  .opt .what { font-size: 14px; font-weight: 450; }
+  .opt small { color: var(--k-muted); font-size: 12.5px; line-height: 17px; }
+  .soft, .foot, .undo { color: var(--k-muted); }
+  .link { color: var(--orange-ink); }
+  .how output { padding: 0 6px; border-radius: 2px; background: var(--glass); color: var(--glass-ink); font: 500 12px/20px var(--tech); text-align: center; }
+  .how input[type=range] { accent-color: var(--on); }
+  .any { height: 30px; background: none; box-shadow: inset 0 0 0 1px var(--k-line); color: var(--k-fg); }
+  .any[data-on], .sw[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--k-fg); }
+  .foot { border-top-color: var(--k-fg); }
+  @container store (max-width: 700px) {
+    .te-top, .te-nav, .body { padding-left: 16px; padding-right: 16px; }
+    .ui-title { padding: 16px 16px 10px; font-size: 32px; line-height: 38px; }
+    .head h1 { font-size: 38px; line-height: 44px; }
+    .lead { font-size: 18px; line-height: 26px; }
+  }
+}

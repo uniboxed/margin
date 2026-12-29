@@ -1,0 +1,9 @@
+/* The bar while a theme is tried: a small display with two keys. */
+@layer margin-try-bar {
+  :host { gap: 6px; padding: 6px 6px 6px 16px; border: 4px solid var(--face); border-radius: 8px; background: var(--glass); background-clip: padding-box; color: var(--glass-ink); box-shadow: 0 0 0 1px var(--seam), 0 10px 30px light-dark(rgb(0 0 0 / 26%), rgb(0 0 0 / 60%)); font: 400 13px/18px var(--k-font); }
+  .ui-title { color: var(--glass-ink); font: inherit; font-size: 14px; }
+  .ui-button { height: 30px; border-radius: 3px; background: #302f35; color: var(--glass-ink); box-shadow: none; font-weight: 500; }
+  .ui-button:enabled:hover { background: #45444b; color: var(--glass-ink); }
+  .ui-main { background: var(--on); color: var(--on-ink); }
+  .ui-main:enabled:hover { background: color-mix(in srgb, var(--on) 85%, #fff); color: var(--on-ink); }
+}

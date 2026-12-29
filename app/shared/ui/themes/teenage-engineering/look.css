@@ -97,7 +97,7 @@
 @supports (color: oklch(from red calc(l * 2) 0 0)) {
   .arcadia.teenage-engineering {
     --on-ink: oklch(from var(--accent) calc((.6 - l) * 1000) 0 0);
-    --orange-ink: light-dark(oklch(from var(--accent) min(l, .47) c h), oklch(from var(--accent) max(l, .76) c h));
+    --orange-ink: light-dark(oklch(from var(--accent) min(l, .47) calc(c * .62) h), oklch(from var(--accent) max(l, .76) c h));
     --glass-lit: oklch(from var(--accent) max(l, .7) c h);
   }
 }

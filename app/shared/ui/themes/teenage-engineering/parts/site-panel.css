@@ -1,0 +1,59 @@
+/* The site's panel: a small control board, its tools keys side by side, each setting with a lamp. */
+@layer margin-site-panel {
+  :host { background: var(--face); color: var(--k-fg); --tool-bg: var(--face); --tool-fg: var(--k-fg); width: min(256px, 100vw - 12px); padding: 5px; border-radius: 8px; box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--seam), 0 12px 34px light-dark(rgb(0 0 0 / 24%), rgb(0 0 0 / 60%)); overscroll-behavior: none; scrollbar-width: none; font: 400 13px/18px var(--k-font); -webkit-font-smoothing: antialiased; }
+  :host button { gap: 11px; height: 32px; padding: 0 9px; border-radius: 4px; color: inherit; font-weight: 420; }
+  :host button[hidden] { display: none; }
+  :host button svg.k-i { width: 18px; height: 18px; }
+  :host button:enabled:hover, :host button[aria-expanded=true] { background: var(--k-active); }
+  :host button:enabled:active { background: var(--k-press); }
+  :host button:focus-visible { outline: var(--focus); outline-offset: -2px; }
+  :host button:disabled { color: var(--k-muted); opacity: .6; }
+  :host hr { height: 1px; margin: 5px -5px; background: var(--seam); }
+  :host :is(strong, small) { padding: 6px 9px; color: var(--k-muted); font-size: 12px; font-weight: 420; line-height: 17px; opacity: 1; }
+  :host m-ext-icon { width: 18px; height: 18px; line-height: 18px; }
+  :host:not(.site-card) button[data-tool=pin] { justify-content: center; width: 28px; height: 28px; margin: 2px; padding: 0; color: var(--k-muted); }
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=true] { background: var(--pad-key); box-shadow: var(--pad-up); color: var(--pad-ink); }
+  :host [data-tool=extensions]::after { content: ""; box-sizing: border-box; margin: 0 4px 0 auto; width: 7px; height: 7px; border: solid currentColor; border-width: 1.2px 1.2px 0 0; transform: rotate(45deg); }
+  :host[m-pointed] { transform-origin: var(--tip) 0; }
+
+  :host.site-card { width: min(264px, 100vw - 12px); padding: 8px; }
+  :host strong { color: inherit; }
+  :host.site-card strong { display: flex; align-items: center; flex: none; padding: 1px 2px 9px; color: inherit; font-size: 13px; font-weight: 550; line-height: 18px; }
+  :host.site-card strong button { width: auto; height: 24px; margin: -3px 0 -3px auto; padding: 0 9px; background: var(--key); box-shadow: var(--up); font: 420 12.5px/18px var(--k-font); }
+  :host.site-card section { display: grid; gap: 5px; flex: none; grid-auto-columns: minmax(0, 1fr); }
+  :host.site-card .site-actions { grid-auto-flow: column; margin-bottom: 10px; }
+  :host.site-card .site-actions + .site-actions { margin-top: -5px; }
+  :host.site-card :is(section, footer) button { height: 36px; justify-content: center; padding: 0; background: var(--key); box-shadow: var(--up); }
+  :host.site-card :is(section, footer) button:enabled:hover { background: var(--key-hover); }
+  :host.site-card :is(section, footer) button:enabled:active { background: var(--k-press); box-shadow: var(--down); }
+  :host.site-card .site-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 12px; }
+  :host.site-card .site-tiles button { height: 48px; }
+  :host.site-card .site-tiles .site-manage { grid-column: 1 / -1; height: 32px; }
+  .site-tiles > div { position: relative; }
+  :host.site-card .site-pin { background: var(--pad-key); box-shadow: var(--pad-up); color: var(--pad-ink); font: 300 19px/24px var(--k-font); }
+  :host.site-card section button.site-pin:enabled:hover { background: var(--pad-hover); }
+  :host.site-card section button.site-pin:enabled:active { background: var(--pad-key); box-shadow: var(--pad-down); }
+  :host.site-card .site-pin m-ext-icon { width: 24px; height: 24px; font: 300 19px/24px var(--k-font); }
+  :host.site-card .site-tiles button[data-tool=pin] { position: absolute; right: 3px; top: 3px; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border-radius: 10px; background: var(--on); box-shadow: inset 0 0 0 .5px rgb(0 0 0 / 40%); color: var(--on-ink); }
+  :host.site-card .site-tiles [data-tool=pin] svg.k-i { width: 13px; height: 13px; }
+  :host.site-card .site-tiles button[data-tool=pin]:enabled:is(:hover, :active) { background: #fff; color: #121114; }
+  /* A setting of the site's: its sign on a key, a lamp at the end lit while it's on. */
+  :host.site-card button.site-setting { gap: 11px; width: 100%; height: 42px; margin: 0; padding: 0 10px 0 3px; border-radius: 0; background: none; box-shadow: 0 -1px 0 var(--k-line); font-size: 13px; font-weight: 450; line-height: 17px; }
+  .site-setting > * { pointer-events: none; }
+  .site-setting small { display: block; padding: 0; color: var(--k-muted); font: 500 11.5px/14px var(--tech); opacity: 1; }
+  :host.site-card button.site-setting:enabled:hover { background: var(--k-hover); }
+  :host.site-card button.site-setting:enabled:active { background: var(--k-press); color: inherit; }
+  :host.site-card button.site-setting svg.k-i { box-sizing: border-box; flex: none; width: 32px; height: 32px; padding: 7px; border-radius: 4px; background: var(--pad-key); box-shadow: var(--pad-up); color: var(--pad-ink); }
+  :host.site-card button.site-setting[aria-pressed=false] svg.k-i { background: var(--key); box-shadow: var(--up); color: var(--k-fg); }
+  :host.site-card .site-setting[aria-pressed] { color: inherit; }
+  :host.site-card .site-setting[aria-pressed]::after { content: ""; flex: none; position: static; width: 7px; height: 7px; margin: 0 0 0 auto; border-radius: 50%; background: var(--off); box-shadow: var(--lamp-in); }
+  :host.site-card .site-setting[aria-pressed=true]::after { background: var(--on); box-shadow: 0 0 5px var(--on), inset 0 0 0 .5px rgb(0 0 0 / 25%); }
+  :host.site-card footer { display: flex; align-items: center; gap: 5px; margin-top: 8px; }
+  :host.site-card .site-host { display: flex; flex: 1; gap: 8px; align-items: center; min-width: 0; height: 32px; padding: 0 10px; border: 0; border-radius: 3px; background: var(--glass); box-shadow: var(--glass-edge); color: var(--glass-ink); font: 500 12.5px/18px var(--tech); }
+  .site-host svg.k-i { width: 14px; height: 14px; }
+  :host.site-card footer button { width: 32px; height: 32px; }
+  :host.site-card .site-origin { padding: 9px 3px 2px; color: var(--k-muted); font: 500 11.5px/15px var(--tech); white-space: normal; overflow-wrap: anywhere; }
+  :host.site-card .site-origin[hidden] { display: none; }
+  @media (prefers-contrast: more) { :host { outline: 2px solid var(--k-fg); outline-offset: -2px; } }
+  @media (prefers-reduced-motion: no-preference) { :host { animation: teenage-engineering-in 90ms linear; } }
+}

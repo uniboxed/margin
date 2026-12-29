@@ -1,0 +1,29 @@
+/* Easels, Link Routing and Boosts in the Library: their list on the same tile as the archive's, its name on the display. */
+@layer margin-library-panels {
+  :host { gap: 0; padding: 0; color: var(--k-fg); font: 400 13px/18px var(--k-font); }
+  .ui-bar { display: none; }
+  form { gap: 6px; padding: 8px; box-shadow: inset 0 -1px 0 var(--k-line); }
+  :host > .ui-field { align-self: stretch; box-sizing: border-box; width: auto; margin: 8px; }
+  form select, form .ui-field, :host > .ui-field, .ui-field { height: 32px; min-height: 32px; border: 0; border-radius: 4px; background-color: var(--k-field); box-shadow: var(--down); font-size: 14px; }
+  .ui-field:is(:focus, :focus-visible) { outline: 0; box-shadow: var(--down), 0 0 0 1.5px var(--k-fg); }
+  form select { background-color: var(--key); box-shadow: var(--up); font-size: 13px; }
+  form .ui-button, .ui-foot .ui-button { height: 32px; min-height: 32px; border-radius: 4px; font-size: 13px; font-weight: 500; }
+  .ui-foot { gap: 6px; margin: 0; padding: 8px; border: 0; box-shadow: inset 0 1px 0 var(--k-line); color: var(--k-muted); font-size: 12.5px; }
+  .ui-list { margin: 0; padding: 0; border-radius: 0; box-shadow: inset 0 1px 0 var(--k-line); }
+  .ui-list:empty { display: none; }
+  .ui-row { gap: 12px; min-height: 46px; padding: 4px 10px; border: 0; border-bottom: 1px solid var(--k-line); border-radius: 0; }
+  .item > span, .ui-row strong { font-size: 13px; font-weight: 450; line-height: 18px; }
+  .item small { color: var(--k-muted); font: 500 11.5px/15px var(--tech); }
+  .item:hover, section:hover { background: var(--k-hover); }
+  .item:active { background: var(--k-press); }
+  .item i { width: 30px; height: 30px; border-radius: 4px; background: var(--pad-key); box-shadow: var(--pad-up); color: var(--pad-ink); }
+  .ui-tool { min-width: 26px; min-height: 26px; border-radius: 4px; font-size: 16px; }
+  .ui-tool:hover { background: var(--key-hover); box-shadow: var(--up); }
+  .ui-switch { position: relative; flex: none; box-sizing: border-box; width: 40px; height: 20px; margin: 0; padding: 0; border: 0; border-radius: 4px; background: light-dark(#8f8d88, #0a0a0b); box-shadow: inset 0 1px 3px rgb(0 0 0 / 55%), 0 1px 0 var(--hi); }
+  .ui-switch::after { position: absolute; top: 2px; left: 2px; width: 19px; height: 16px; margin: 0; border-radius: 3px; background: linear-gradient(90deg, transparent 6px, var(--lo) 6px 7px, transparent 7px 9px, var(--lo) 9px 10px, transparent 10px 12px, var(--lo) 12px 13px, transparent 13px), var(--key-hover); box-shadow: 0 0 0 .5px rgb(0 0 0 / 45%), 0 1px 1px rgb(0 0 0 / 40%); }
+  .ui-switch.ui-on { background: var(--on); }
+  .ui-switch.ui-on::after { left: 19px; margin: 0; }
+  .empty { padding: 34px 24px 30px; border-radius: 0; background: none; }
+  .empty strong { font: 300 25px/32px var(--k-font); text-transform: lowercase; }
+  .empty small { color: var(--k-muted); font-size: 14px; line-height: 20px; }
+}
