@@ -1020,7 +1020,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
    pale space, 🖤 on a dark one: nothing left to see); so the ink is drawn round it, and every icon reads on every ground
    (decisions/2026-12-27-arcadia-details.md). */
 .margin-sidebar .chip-icon { filter: saturate(1) opacity(1); }
-.margin-sidebar .chip:not(.active):not(:hover) .chip-icon { --hair: 0 0 1px var(--fg); text-shadow: var(--hair), var(--hair), var(--hair); filter: saturate(0.2) opacity(0.6); }
+.margin-sidebar .chip:not(.active):not(:hover) .chip-icon { --hair: 0 0 1px var(--fg); text-shadow: var(--hair), var(--hair), var(--hair); filter: saturate(0.2) opacity(0.8); }
 /* Crowded: the space in front's icon (24 pt), the others dots; a dot under the pointer and the front one swap. */
 .margin-sidebar .spaces[m-crowded] .chip { min-width: 0; }
 .margin-sidebar .spaces[m-crowded] .chip.active,

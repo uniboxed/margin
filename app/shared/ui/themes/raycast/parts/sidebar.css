@@ -45,7 +45,7 @@
 .raycast:not([data-side="right"]) .margin-sidebar:has(.tab-scroller[m-scrolling]) .resizer::after { opacity: 0; }
 
 /* The spaces: extension icons side by side under the search, a rounded square of the space's color each with its emoji on
-   it (a white dot with none); the one in front on a slab. */
+   it (a white dot with none), a hair of black round both, so they read on a pale one; the one in front on a slab. */
 .raycast .spaces { flex: none; display: flex; align-items: center; gap: 1px; height: 32px; margin: 5px 0 3px; }
 .raycast .margin-sidebar .chip { position: static; flex: 0 1 32px; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 22px; height: 32px; padding: 0; background: none; outline: 0; }
 .raycast .chip-face { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; height: 32px; }
@@ -59,9 +59,9 @@
 .raycast .chip-face::after { content: ""; z-index: -1; width: 20px; height: 20px; border-radius: 5.500px; background: linear-gradient(rgb(255 255 255 / 26%), rgb(255 255 255 / 0%) 60%, rgb(0 0 0 / 14%)), var(--chip-color, #6a6a72); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / 22%), 0 0 0 .5px rgb(0 0 0 / 24%); }
 .raycast .chip-face { isolation: isolate; }
 .raycast .chip-face::before { z-index: -2; }
-.raycast .chip-icon { position: relative; display: grid; place-items: center; width: 20px; height: 20px; color: #ffffff; font-size: 12px; line-height: 20px; }
+.raycast .chip-icon { position: relative; display: grid; place-items: center; width: 20px; height: 20px; color: #ffffff; font-size: 12px; line-height: 20px; text-shadow: 0 0 1px rgb(0 0 0 / 75%), 0 0 1px rgb(0 0 0 / 75%), 0 0 1px rgb(0 0 0 / 75%); }
 .raycast .chip.iconless .chip-icon { font-size: 0; }
-.raycast .chip.iconless .chip-icon::before { content: ""; width: 8px; height: 8px; border-radius: 4px; background: #ffffff; box-shadow: 0 0 0 .5px rgb(0 0 0 / 20%); }
+.raycast .chip.iconless .chip-icon::before { content: ""; width: 8px; height: 8px; border-radius: 4px; background: #ffffff; box-shadow: 0 0 0 1.5px rgb(0 0 0 / 55%); }
 .raycast .chip.making { --chip-color: var(--space-shown); pointer-events: none; }
 /* Too many for the row: small bars in the spaces' colors, the one in front and the one under the pointer whole. */
 .raycast .margin-sidebar .spaces[m-crowded] { gap: 0; }

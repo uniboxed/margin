@@ -52,7 +52,7 @@ What pops up fades in from 96 % of its size in 120 to 150 ms and only fades goin
 | New Tab, with its key | [Button, outline](https://ui.shadcn.com/docs/components/button), [Kbd](https://ui.shadcn.com/docs/components/kbd) |
 | favorites | [Button Group](https://ui.shadcn.com/docs/components/button-group) |
 | pinned tabs, folders, tabs | `SidebarGroupLabel`, `SidebarMenu`, `SidebarMenuSub` and its rail, `SidebarMenuBadge`, `Collapsible`; a folder with an icon of its own shows it alone |
-| the spaces at the foot | [Tabs](https://ui.shadcn.com/docs/components/tabs), icons alone: the name is in the team switcher |
+| the spaces at the foot | [Tabs](https://ui.shadcn.com/docs/components/tabs), icons alone, one without by its letters: the name is in the team switcher |
 | the header | [Breadcrumb](https://ui.shadcn.com/docs/components/breadcrumb) and ghost buttons after a [Separator](https://ui.shadcn.com/docs/components/separator) |
 | the command bar | [Command](https://ui.shadcn.com/docs/components/command), as the docs' own search: a ring round it, its field a box, the keys along the foot |
 | menus | [Dropdown Menu](https://ui.shadcn.com/docs/components/dropdown-menu) |

@@ -26,7 +26,8 @@
 :where(.carbon) .margin-sidebar .spaces[m-crowded] .chip { flex-basis: 28px; min-width: 28px; }
 :where(.carbon) .margin-sidebar .chip-face { position: relative; box-sizing: border-box; display: grid; place-items: center; width: 100%; height: 40px; border-top: 2px solid transparent; box-shadow: inset -1px 0 0 var(--c-edge); font: 400 14px/18px var(--k-font); }
 :where(.carbon) .margin-sidebar .chip:last-of-type .chip-face, :where(.carbon) .margin-sidebar .chip:has(+ .active) .chip-face { box-shadow: none; }
-:where(.carbon) .margin-sidebar .chip-icon { font: 16px/20px system-ui, sans-serif; }
+/* (An icon with a hair of the ink round it: a pale one, ✨, reads on a pale space, a dark one on a dark one.) */
+:where(.carbon) .margin-sidebar .chip-icon { color: var(--c-text); font: 16px/20px system-ui, sans-serif; text-shadow: 0 0 1px, 0 0 1px, 0 0 1px; }
 :where(.carbon) .margin-sidebar .chip:not(.iconless) .chip-n, :where(.carbon) .margin-sidebar .chip.iconless .chip-icon { display: none; }
 :where(.carbon) .margin-sidebar .chip-n { font: 400 14px/18px var(--c-mono); }
 :where(.carbon) .margin-sidebar .chip:not(.active):hover .chip-face { background: var(--c-selh); color: var(--c-text); }

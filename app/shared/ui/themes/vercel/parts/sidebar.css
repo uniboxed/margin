@@ -51,9 +51,10 @@
 .vercel .margin-sidebar .spaces { position: relative; flex: none; display: flex; box-sizing: border-box; height: var(--tabs); margin: 0 calc(-1 * var(--pad)); padding: 0 6px; overflow: auto hidden; scrollbar-width: none; overscroll-behavior: contain; box-shadow: inset 0 -1px 0 var(--rule); }
 .vercel .margin-sidebar .chip { position: relative; flex: none; display: flex; align-items: center; min-width: 24px; height: 100%; padding: 0 2px; color: var(--muted); font-size: 14px; line-height: 20px; outline: none; }
 .vercel .margin-sidebar .chip-face { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 6px; pointer-events: none; }
-.vercel .margin-sidebar .chip-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 18px; height: 16px; font-size: 13px; line-height: 16px; }
-.vercel .margin-sidebar .chip.iconless .chip-icon { width: 14px; height: 14px; margin: 0 2px; border-radius: 50%; background: linear-gradient(135deg, var(--chip-color, var(--main)), color-mix(in srgb, var(--chip-color, var(--main)) 40%, var(--ground))); }
-.vercel .margin-sidebar .chip.making .chip-icon { background: none; border: 1.5px dashed var(--muted); box-sizing: border-box; }
+/* (An icon with a hair of the ink round it: a pale one, ✨, reads on a pale space, a dark one on a dark one.) */
+.vercel .margin-sidebar .chip-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 18px; height: 16px; color: var(--fg); font-size: 13px; line-height: 16px; text-shadow: 0 0 1px, 0 0 1px, 0 0 1px; }
+.vercel .margin-sidebar .chip.iconless .chip-icon { width: 14px; height: 14px; margin: 0 2px; border-radius: 50%; background: linear-gradient(135deg, var(--chip-color, var(--main)), color-mix(in srgb, var(--chip-color, var(--main)) 45%, var(--fg))); box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 65%, transparent); }
+.vercel .margin-sidebar .chip.making .chip-icon { background: none; box-shadow: none; border: 1.5px dashed var(--muted); box-sizing: border-box; }
 .vercel .margin-sidebar .chip:hover { color: var(--fg); }
 .vercel .margin-sidebar .chip:hover .chip-face { background: var(--active); }
 .vercel .margin-sidebar .chip:active .chip-face { background: var(--press); }

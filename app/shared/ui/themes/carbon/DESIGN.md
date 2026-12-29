@@ -54,7 +54,7 @@ player and the buttons on the bottom edge stay solid.
 | Part | In Carbon |
 | --- | --- |
 | The top | the UI shell's header: the sidebar's button, "Margin **Space**", Back, Forward, Reload, the address as the shell's search, the window's buttons as its last three cells |
-| Spaces | contained tabs, signs only; the name in a tooltip under them |
+| Spaces | contained tabs, signs only (one without: its letters); the name in a tooltip under them |
 | Favorites | tiles with a hairline between them |
 | Pins and tabs | a compact data table with "Pinned" and "Today" as heads; folders open as a tree view's branches. A sidebar of 340 or wider has a second column, *Site*, in Plex Mono |
 | The foot | a button set: the Library (secondary), **New tab +** (primary), and a cell that opens what else can be made |

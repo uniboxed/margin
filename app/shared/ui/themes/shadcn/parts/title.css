@@ -11,6 +11,7 @@
 .shadcn .margin-sidebar .space-title > :is(.title, .title-more) { pointer-events: auto; }
 .shadcn .margin-sidebar .space-title :is(.emoji, .shadcn-abbr) { grid-area: 1 / 1; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--primary); color: var(--on-primary); font-size: 14px; line-height: 1; }
 .shadcn .margin-sidebar .space-title .shadcn-abbr { font-size: 12px; font-weight: 600; }
+.shadcn .margin-sidebar .space-title .emoji { text-shadow: 0 0 1px, 0 0 1px, 0 0 1px; }
 .shadcn .margin-sidebar .space-title:not(.iconless) .shadcn-abbr, .shadcn .margin-sidebar .space-title.iconless .emoji { display: none; }
 .shadcn .margin-sidebar .space-title .title { grid-area: 1 / 2; position: relative; z-index: 1; justify-self: start; max-width: 100%; overflow: hidden; font-size: 14px; font-weight: 600; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
 .shadcn .margin-sidebar .space-title .title.m-renaming { justify-self: stretch; }

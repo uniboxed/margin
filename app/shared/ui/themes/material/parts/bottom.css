@@ -5,14 +5,15 @@
 .material .margin-sidebar .bar .bar-button::before { content: ""; position: absolute; z-index: 0; top: 0; left: 2px; width: 40px; height: 32px; border-radius: 16px; background: none; transform: none; }
 .arcadia.material .margin-sidebar .bar .bar-button svg.k-i { position: relative; flex: none; box-sizing: border-box; width: 24px; height: 32px; padding: 4px 0; opacity: 1; pointer-events: none; }
 .material .margin-sidebar .chip-face { position: relative; display: grid; place-items: center; width: 40px; height: 32px; border-radius: 16px; pointer-events: none; }
-.material .margin-sidebar .chip-icon { font-size: 19px; line-height: 1; }
+/* (An icon with a hair of the ink round it, so a pale one, ✨, reads on a pale rail.) */
+.material .margin-sidebar .chip-icon { font-size: 19px; line-height: 1; text-shadow: 0 0 1px, 0 0 1px, 0 0 1px; }
 /* A space with no icon of its own has one of Material's shapes in its colour. */
 .material .margin-sidebar .chip.iconless .chip-icon { display: none; }
-.material .margin-sidebar .chip.iconless .chip-face::after { content: ""; width: 18px; height: 18px; border-radius: 6px; background: var(--chip-color, var(--primary)); transform: rotate(45deg); }
+.material .margin-sidebar .chip.iconless .chip-face::after { content: ""; width: 18px; height: 18px; border-radius: 6px; background: var(--chip-color, var(--primary)); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--fg) 64%, transparent); transform: rotate(45deg); }
 .material .margin-sidebar .chip:nth-of-type(even).iconless .chip-face::after { border-radius: 50%; }
 .material .margin-sidebar .chip:nth-of-type(3n).iconless .chip-face::after { border-radius: 50% 50% 50% 4px; transform: none; }
 /* (In front its pill has that colour already: in the pill's ink.) */
-.material .margin-sidebar .chip.active.iconless .chip-face::after { background: var(--on-secondary-container); }
+.material .margin-sidebar .chip.active.iconless .chip-face::after { background: var(--on-secondary-container); box-shadow: none; }
 .material .margin-sidebar .chip:hover .chip-face, .material .margin-sidebar .bar .bar-button:hover::before { background: var(--state); }
 .material .margin-sidebar .chip:active .chip-face, .material .margin-sidebar .bar .bar-button:active::before { border-radius: 10px; background: var(--state-press); }
 .material .margin-sidebar .chip.active .chip-face, .material .margin-sidebar .bar .add[aria-expanded="true"]::before { background: var(--secondary-container); }
