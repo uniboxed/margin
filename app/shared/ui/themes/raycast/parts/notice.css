@@ -1,1 +1,21 @@
-
+/* A notice: a small window in the page's corner, a dot before its words as a toast has, its buttons in a row at the right. */
+.raycast .notice { position: fixed; z-index: 3; top: calc(var(--card-top) + var(--m-bar-height, 0px) + 12px); right: calc(var(--card-far) + 12px); box-sizing: border-box; display: grid; grid-template-columns: 8px minmax(0, 1fr) 24px; align-items: start; gap: 12px 11px; width: min(356px, 100vw - 24px); padding: 13px 12px 13px 15px; border-radius: 18px; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); color: var(--k-surface-fg); font: 500 13px/19px var(--k-font); overflow-wrap: anywhere; pointer-events: auto; -webkit-font-smoothing: antialiased; }
+.raycast .notice::before { content: ""; width: 8px; height: 8px; margin-top: 8px; border-radius: 4px; background: var(--rc-blue); box-shadow: 0 0 0 3.500px color-mix(in srgb, var(--rc-blue) 24%, transparent); }
+.raycast .notice .text { min-width: 0; padding: 2px 0 3px; text-wrap: pretty; }
+.raycast .notice .notice-close { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 7px; background: none; color: var(--k-surface-muted); }
+.raycast .notice .notice-close:hover { background: var(--k-select); color: var(--k-surface-fg); }
+.raycast .notice .notice-close:active { background: var(--k-press); }
+.arcadia.raycast .notice .notice-close svg.k-i { width: 14px; height: 14px; }
+.raycast .notice .notice-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.raycast .notice .notice-actions button { height: 28px; padding: 0 12px; border-radius: 8px; background: var(--k-select); color: var(--k-surface-fg); font: 500 12.500px/18px var(--k-font); white-space: nowrap; }
+.raycast .notice .notice-actions button:hover { background: var(--k-press); }
+.raycast .notice .notice-actions button.primary { background: var(--k-surface-fg); color: light-dark(#ffffff, #19191b); }
+.raycast .notice .notice-actions button.primary:hover { background: color-mix(in srgb, var(--k-surface-fg) 86%, var(--k-surface)); }
+.raycast .notice .notice-actions button.danger { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+.raycast .notice .notice-actions button.danger:hover { background: color-mix(in srgb, var(--danger) 25%, transparent); }
+.raycast .notice .notice-actions button:active { opacity: .76; }
+.raycast .notice :is(.notice-close, .notice-actions button):focus-visible { outline: 0; box-shadow: var(--focus); }
+.arcadia.raycast[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 12px); }
+/* (A window as wide as the sidebar has no page: below the row with the window's buttons.) */
+.arcadia.raycast[m-sidebar-fixed] .notice { top: 58px; }
+@media (prefers-reduced-motion: no-preference) { .raycast .notice { animation: raycast-pop 140ms cubic-bezier(.2, .8, .3, 1); } }

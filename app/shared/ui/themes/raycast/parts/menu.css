@@ -1,1 +1,46 @@
-
+/* Menus: Raycast's action panel. A gray title, rows of 34 with a line icon, the slab 7 in, each key in a cap of its own;
+   what deletes is red, its icon too. */
+.raycast .tab-menu { box-sizing: border-box; min-width: min(264px, 100vw - 8px); max-width: min(350px, 100vw - 8px); max-height: calc(100vh - 8px); overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; padding: 7px; border-radius: 16px; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); color: var(--k-surface-fg); font: 500 13px/18px var(--k-font); -webkit-font-smoothing: antialiased; }
+.raycast .tab-menu::-webkit-scrollbar { display: none; }
+.raycast .tab-menu.child { position: absolute; width: max-content; }
+.raycast .rc-menu-title { height: 26px; padding: 0 9px; overflow: hidden; color: var(--k-surface-muted); font: 500 11.5px/24px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+.raycast m-menu:not([m-stacked]) .child .menu-item[data-icon=return], .raycast m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator { display: none; }
+.raycast m-menu[m-stacked] { visibility: hidden; }
+.raycast m-menu[m-stacked] .tab-menu.child { visibility: visible; }
+.raycast .menu-slot:focus { outline: none; }
+.raycast .tab-menu .menu-item { display: flex; align-items: center; width: 100%; height: 34px; padding: 0 8px 0 9px; border-radius: 9px; outline: none; background: none; color: inherit; font: inherit; text-align: left; white-space: nowrap; }
+.raycast .tab-menu .menu-item > * { pointer-events: none; }
+.raycast .tab-menu .menu-icon { flex: none; display: flex; width: 26px; }
+/* (A space's or a folder's own icon is Margin's drawing, not one of the theme's: it has its size and line from here.) */
+.raycast .tab-menu .menu-icon svg:not(.k-i) { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.arcadia.raycast .tab-menu .menu-icon svg.k-i { width: 16px; height: 16px; }
+.raycast .tab-menu .menu-icon:empty { display: none; }
+.raycast .tab-menu:has(.menu-item:not([data-icon=return]) > .menu-icon:not(:empty)) .menu-icon:empty, .raycast m-menu[m-stacked] .tab-menu:has(.menu-icon:not(:empty)) .menu-icon:empty { display: flex; }
+.raycast .tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.raycast .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 6px; height: 6px; margin: 0 5px 0 16px; border: solid var(--k-surface-muted); border-width: 1.500px 1.500px 0 0; border-radius: 1px; transform: rotate(45deg); }
+.raycast .tab-menu .menu-item[data-icon=return] { color: var(--k-surface-muted); }
+.raycast .tab-menu .menu-item.danger { color: var(--danger); }
+.raycast .tab-menu .menu-item.inert { color: var(--k-surface-muted); }
+.raycast .tab-menu .menu-item.confirming { background: color-mix(in srgb, var(--danger) 14%, transparent); }
+/* A cap round each sign: signs all one width, a cap's outline repeated behind them. */
+.raycast .tab-menu .menu-keys { position: relative; flex: none; height: 18px; margin: 0 -3px 0 22px; padding-left: 5.700px; color: var(--k-surface-muted); font: 500 11px/18px ui-monospace, Menlo, monospace; letter-spacing: 14.400px; }
+.raycast .tab-menu .menu-keys::before { content: ""; position: absolute; inset: 0 3px 0 0; background: var(--rc-cap-line); -webkit-mask: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScyMScgaGVpZ2h0PScxOCc+PHJlY3QgeD0nLjUnIHk9Jy41JyB3aWR0aD0nMTcnIGhlaWdodD0nMTcnIHJ4PSc0LjUnIGZpbGw9J25vbmUnIHN0cm9rZT0nIzAwMCcvPjwvc3ZnPg==) 0 0 / 21px 18px repeat-x; mask: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScyMScgaGVpZ2h0PScxOCc+PHJlY3QgeD0nLjUnIHk9Jy41JyB3aWR0aD0nMTcnIGhlaWdodD0nMTcnIHJ4PSc0LjUnIGZpbGw9J25vbmUnIHN0cm9rZT0nIzAwMCcvPjwvc3ZnPg==) 0 0 / 21px 18px repeat-x; }
+/* (Windows' keys are words; and the mark on the arrangement a split has isn't a key.) */
+.raycast .tab-menu:is([data-os="windows"]) .menu-keys, .raycast .tab-menu .menu-item:is([data-icon="columns"], [data-icon="rows"], [data-icon="grid"], [data-icon="main"], [data-icon="stacked"]) .menu-keys { margin-right: 0; padding: 0; font: 500 12px/18px var(--k-font); letter-spacing: 0; }
+.raycast .tab-menu:is([data-os="windows"]) .menu-keys::before, .raycast .tab-menu .menu-item:is([data-icon="columns"], [data-icon="rows"], [data-icon="grid"], [data-icon="main"], [data-icon="stacked"]) .menu-keys::before { content: none; }
+.raycast m-menu .menu-item[aria-expanded=true]:not([m-hover-away]), .raycast m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert), .raycast m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--k-select); }
+.raycast m-menu:not([m-keyboard]) .tab-menu .menu-item.danger:hover, .raycast m-menu[m-keyboard] .tab-menu .menu-item.danger:focus { background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.raycast m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: var(--k-press); }
+/* A line between groups, faded at its ends. */
+.raycast .menu-separator { height: 1px; margin: 6px 0; background: linear-gradient(90deg, transparent, var(--k-surface-line) 14% 86%, transparent); }
+/* From the + in the action bar: up from its button. */
+.raycast m-menu[m-creation] .tab-menu { width: max-content; max-height: none; transform-origin: 40px 100%; }
+.arcadia.raycast .tab-menu .menu-icon svg.k-i, .arcadia.look.raycast m-menu[m-creation] .menu-icon svg.k-i { width: 16px; height: 16px; }
+@media (max-height: 365px) { .raycast m-menu[m-creation] .tab-menu { max-height: calc(100vh - 70px); overflow: hidden auto; } }
+@media (prefers-contrast: more) { .raycast m-menu[m-keyboard] .tab-menu .menu-item:focus { box-shadow: inset 0 0 0 1.500px var(--k-surface-fg); } }
+@media (prefers-reduced-motion: no-preference) {
+  .raycast m-menu:not([m-closing]) .tab-menu { animation: raycast-fade 80ms ease-out; }
+  .raycast m-menu[m-creation]:not([m-closing]) .tab-menu { animation: raycast-up 130ms cubic-bezier(.2, .8, .3, 1); }
+}
+.raycast m-menu[m-closing] .tab-menu { animation: raycast-gone 90ms linear both; }
+@media (prefers-reduced-motion: reduce) { .raycast m-menu .tab-menu { animation: none !important; } }

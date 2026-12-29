@@ -1,1 +1,57 @@
-
+/* A new tab's page: the command bar's own window, 750 by 474, in the middle of an empty page. */
+.raycast .launcher { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; height: 100%; overflow: hidden auto; overscroll-behavior: none; padding: max(16px, calc(46vh - 237px)) 16px 24px; background: var(--k-page); color: var(--k-surface-fg); font: 500 13px/18px var(--k-font); -webkit-font-smoothing: antialiased; }
+.raycast .rc-window { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: min(750px, 100%); height: min(474px, 100vh - 48px); overflow: clip; border-radius: 26px; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); }
+.raycast .rc-window:not(:has(.rc-list > *)) { height: 62px; }
+.raycast .rc-window:not(:has(.rc-list > *)) :is(.rc-list, .rc-foot) { display: none; }
+.raycast .launcher .search-field { flex: none; display: flex; align-items: center; gap: 13px; height: 62px; padding: 0 20px 0 19px; }
+.arcadia.raycast .launcher .search-field svg.k-i { flex: none; width: 21px; height: 21px; color: var(--k-surface-muted); }
+.raycast .launcher-query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--k-surface-fg); caret-color: var(--accent); font: 400 18px/26px var(--k-font); letter-spacing: -.15px; }
+.raycast .launcher-query::placeholder { color: var(--k-surface-muted); opacity: 1; }
+.raycast .rc-list { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; padding: 0 8px 58px; -webkit-mask-image: linear-gradient(#000 calc(100% - 72px), transparent calc(100% - 20px)); mask-image: linear-gradient(#000 calc(100% - 72px), transparent calc(100% - 20px)); }
+.raycast .rc-window:not(:has(.search-field)) .rc-list { padding-top: 10px; }
+.raycast .rc-list::-webkit-scrollbar { display: none; }
+.raycast .rc-list h2 { margin: 0; padding: 4px 11px 2px; color: var(--k-surface-muted); font: 500 12px/24px var(--k-font); }
+.raycast .rc-list section + section h2 { margin-top: 8px; }
+.raycast :is(.pin-tiles, .archive-list) { display: block; margin: 0; padding: 0; list-style: none; }
+.raycast .launcher :is(.tile, .archive-row) { display: flex; align-items: center; gap: 12px; height: 38px; padding: 0 11px; border-radius: 10px; color: inherit; outline: 0; }
+.raycast .launcher :is(.tile, .archive-row):hover { background: var(--k-select); }
+.raycast .launcher :is(.tile, .archive-row):active { background: var(--k-press); }
+.raycast .launcher :is(.tile, .archive-row):focus-visible { box-shadow: inset var(--focus); }
+.raycast .launcher .avatar { flex: none; width: 22px; height: 22px; border-radius: 5px; object-fit: contain; }
+.raycast .launcher .avatar.app { width: 26px; height: 26px; margin: 0 -2px; border-radius: 0; }
+.raycast .launcher .avatar.letter { display: grid; place-items: center; background: linear-gradient(rgb(255 255 255 / 20%), transparent), var(--letter-ground); color: #ffffff; font: 600 12px/1 var(--k-font); }
+.raycast .launcher .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.raycast .launcher .when { flex: none; color: var(--k-surface-muted); font-weight: 400; white-space: nowrap; }
+.raycast .archive-more { display: flex; align-items: center; gap: 12px; width: 100%; height: 38px; padding: 0 11px; border-radius: 10px; background: none; color: var(--k-surface-muted); font: 500 13px/18px var(--k-font); text-align: left; }
+.arcadia.raycast .archive-more svg.k-i { width: 16px; height: 16px; margin: 0 3px; }
+.raycast .archive-more:hover { background: var(--k-select); color: var(--k-surface-fg); }
+.raycast .archive-more:active { background: var(--k-press); }
+.raycast .archive-more:focus-visible { outline: 0; box-shadow: inset var(--focus); }
+/* (Margin's own window: the row is a button, away while the command bar is over the page.) */
+.raycast .rc-ask { width: 100%; border-radius: 26px; background: none; color: var(--k-surface-muted); text-align: left; }
+.raycast .rc-ask-words { flex: 1; font: 400 18px/26px var(--k-font); letter-spacing: -.15px; }
+.raycast .rc-ask:hover { background: var(--k-hover); }
+.raycast .rc-ask:active { background: var(--k-press); }
+.raycast .rc-ask:focus-visible { outline: 0; box-shadow: inset var(--focus); }
+.raycast .rc-window.rc-under { visibility: hidden; }
+/* Its action bar, as the command bar's. */
+.raycast .launcher .rc-foot { position: absolute; z-index: 1; left: 9px; right: 9px; bottom: 9px; display: flex; align-items: center; pointer-events: none; }
+.raycast .launcher .rc-where { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 34px; box-sizing: border-box; padding: 0 14px 0 9px; border-radius: 17px; background: var(--rc-pill); box-shadow: var(--rc-pill-edge); color: var(--k-surface-muted); font: 500 12px/16px var(--k-font); }
+.raycast .launcher .rc-where-name { min-width: 0; max-width: 180px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.raycast .launcher .rc-space { width: 18px; height: 18px; border-radius: 5px; font-size: 11px; line-height: 18px; }
+.raycast .launcher .rc-space.iconless { font-size: 0; }
+.raycast .launcher .rc-space.iconless::before { content: ""; width: 7px; height: 7px; border-radius: 4px; background: #ffffff; }
+/* Settings under it, in a browser's own tab. */
+.raycast .launcher .settings { flex: none; width: min(750px, 100%); margin-top: 18px; }
+.raycast .launcher .settings h1 { margin: 8px 0 18px; font: 600 20px/26px var(--k-font); letter-spacing: -.3px; }
+.raycast .settings-summary { display: flex; justify-content: center; }
+.raycast .settings-summary button { display: flex; align-items: center; gap: 9px; height: 28px; padding: 0 12px; border-radius: 8px; background: none; color: var(--k-surface-muted); font: 500 12px/16px var(--k-font); }
+.raycast .settings-summary button::before { content: ""; width: 5px; height: 5px; border: solid currentColor; border-width: 1.500px 1.500px 0 0; transform: rotate(45deg); }
+.raycast .settings-summary button[aria-expanded="true"]::before { transform: rotate(135deg); }
+.raycast .settings-summary button:hover { background: var(--k-select); color: var(--k-surface-fg); }
+.raycast .settings-summary button:active { background: var(--k-press); }
+.raycast .settings-summary button:focus-visible { outline: 0; box-shadow: var(--focus); }
+.raycast .launcher .settings.open .settings-slot { display: block; margin-top: 16px; }
+.raycast .launcher.set-open .rc-window { display: none; }
+@media (max-width: 460px) { .raycast .rc-window { border-radius: 20px; } }
+@media (max-height: 430px) { .raycast .launcher :is(.tile, .archive-row, .archive-more) { height: 34px; } .raycast .launcher .search-field { height: 50px; } }

@@ -1,8 +1,8 @@
-  <!-- Right-click menus on tabs, pins, folders and spaces, and "+" (macOS-style). -->
-
+  <!-- Every menu, as Raycast's action panel: whose actions they are in gray on top, a line icon and the name, the keys in their caps. -->
   <template m-part="menu">
     <m-for each="menu.panels" as="panel">
-      <div class="tab-menu" role="menu" m-class:arc="{{menu.arc}}" m-class:child="{{panel.child}}" m-attr:aria-label="{{panel.label}}">
+      <div class="tab-menu" role="menu" m-class:arc="{{menu.arc}}" m-class:child="{{panel.child}}" m-attr:data-os="{{platform.os}}" m-attr:aria-label="{{panel.label}}">
+        <m-if test="panel.child"><m-else><div class="rc-menu-title" aria-hidden="true">{{panel.label}}</div></m-else></m-if>
         <m-for each="panel.items" as="i">
           <m-if test="i.separator">
             <div class="menu-separator" role="separator"></div>

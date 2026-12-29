@@ -1,0 +1,26 @@
+/* Margin's toolbar over the page: plain on the page's ground, the address as words in its middle, the buttons slabs of 8. */
+.arcadia.raycast m-page-toolbar { --m-toolbar-background: var(--k-page); --m-toolbar-color: var(--k-surface-fg); font: 500 13px/18px var(--k-font); box-shadow: inset 0 -1px 0 var(--k-surface-line); }
+.arcadia.raycast m-page-toolbar button { position: relative; border-radius: 8px; opacity: 1; font: inherit; }
+.arcadia.look.raycast m-page-toolbar button svg.k-i { width: 16px; height: 16px; }
+.arcadia.raycast m-page-toolbar button:not(.m-tool-url):enabled:hover { background: var(--k-select); }
+.arcadia.raycast m-page-toolbar button:not(.m-tool-url):is(:enabled:active, [aria-expanded=true], [aria-busy=true]) { background: var(--k-press); }
+.arcadia.raycast m-page-toolbar button:focus-visible { outline: 0; box-shadow: inset var(--focus); }
+.arcadia.raycast m-page-toolbar button:disabled:not(.m-tool-url) svg { opacity: .36; }
+.arcadia.raycast m-page-toolbar .m-tool-url { box-sizing: border-box; height: 26px; min-width: min(220px, 26vw); padding-inline: 14px; justify-content: center; text-align: center; border-radius: 8px; background: none; color: var(--k-surface-fg); font: 500 13px/18px var(--k-font); }
+.arcadia.raycast m-page-toolbar .m-tool-url:enabled:hover { background: var(--k-select); }
+.arcadia.raycast m-page-toolbar .m-tool-url:enabled:active { background: var(--k-press); }
+.arcadia.raycast m-page-toolbar .m-tool-stop { position: absolute; }
+.arcadia.raycast m-page-toolbar:not([m-loading]) .m-tool-stop, .arcadia.raycast m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }
+.arcadia.raycast m-page-toolbar button[data-tool="copy"] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
+.arcadia.raycast m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
+/* The compact bar, and the developer's. (The link hangs off the address, 28 wide: the address is what's in the middle.) */
+.arcadia.raycast[m-page-toolbar=compact] m-page-toolbar > div:nth-child(2):has([data-tool="copy"]) { margin-left: -28px; }
+.arcadia.raycast[m-page-toolbar=compact] m-page-toolbar .m-tool-url { flex: 0 1 auto; width: 300px; }
+.arcadia.raycast m-page-toolbar[m-developer] .m-tool-url { font: 450 12px/16px ui-monospace, Menlo, monospace; }
+.arcadia.raycast[m-library-clipped] m-page-toolbar { clip-path: inset(var(--m-library-clip) round var(--card-radius) var(--card-radius) 0 0); }
+/* Margin's bar over a browser window's own top band. */
+.arcadia.raycast m-chrome { font: 500 13px/18px var(--k-font); }
+.arcadia.raycast m-chrome-bar { gap: 10px; padding: 0 14px; background: var(--frame); color: var(--k-fg); font: 500 13px/18px var(--k-font); }
+.arcadia.raycast[m-background] m-chrome-bar { background: var(--k-page); color: var(--k-surface-fg); }
+.arcadia.raycast m-chrome-title { font-weight: 600; }
+.arcadia.raycast m-chrome-host { padding: 0 11px; border-radius: 8px; background: var(--k-field); color: inherit; font: 500 13px/26px var(--k-font); opacity: 1; }

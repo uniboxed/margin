@@ -1,5 +1,5 @@
-  <!-- The new-tab launcher (Arcadia's newtab.html): the search field, the
-       space's pins as tiles, recently archived tabs, and Settings. -->
+  <!-- A new tab: the command bar's window again, in the middle of the page, at its own size. The search on top, what's pinned and
+       what was archived as its rows, the action bar at its foot. With nothing to list, the search alone. -->
   <template m-part="launcher">
     <m-if test="launcher.brief">
       <main class="brief-page">
@@ -7,15 +7,19 @@
         <m-settings class="settings-slot"></m-settings>
       </main>
     <m-else>
-    <!-- Settings as its own page (Margin.app's Settings tab, margin://settings; the new-tab page's #settings): as
-         macOS's System Settings, its categories in a sidebar and the one chosen beside it. Every word is Margin's. -->
+    <!-- Settings as its own page (Margin.app's Settings tab, margin://settings; the new-tab page's #settings). -->
     <m-if test="settingsTab">
       <!-- part: settings -->
     <m-else>
-    <main class="launcher">
-      <m-if test="launcher.canSearch"><div class="search-field">
+    <main class="launcher" m-class:set-open="{{launcher.settingsPage}}">
+      <div class="rc-window" m-class:rc-under="{{palette.open}}">
+      <m-if test="launcher.canSearch"><div class="search-field"><!-- icon: search --><svg></svg>
         <input class="launcher-query" type="text" m-input="launcher" placeholder="Search or Enter URL…" aria-label="Search or enter address" spellcheck="false" autocomplete="off">
-      </div></m-if>
+      </div>
+        <!-- (In Margin's own window the command bar is the field: a press on this row opens it over it.) -->
+        <m-else><button class="search-field rc-ask" aria-label="Search or enter a URL" m-action="palette.open"><!-- icon: search --><svg></svg><span class="rc-ask-words">Search or Enter URL…</span><span class="rc-caps rc-key" m-attr:data-os="{{platform.os}}" aria-hidden="true"><kbd class="rc-cap">⌘</kbd><kbd class="rc-cap">L</kbd></span></button></m-else>
+      </m-if>
+      <div class="rc-list">
       <m-if test="launcher.hasPins">
         <section class="pins-tiles">
           <h2>Pinned</h2>
@@ -28,6 +32,7 @@
                     <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{p.color}}">{{p.letter}}</span></m-else>
                   </m-if>
                   <span class="title">{{p.title}}</span>
+                  <span class="when">Pin</span>
                 </a>
               </li>
             </m-for>
@@ -52,11 +57,18 @@
             </m-for>
           </ul>
           <m-if test="launcher.more">
-            <button class="archive-more" m-action="launcher.more">{{launcher.moreLabel}}</button>
+            <button class="archive-more" m-action="launcher.more"><!-- icon: chevron-down --><svg></svg><span>{{launcher.moreLabel}}</span></button>
           </m-if>
         </section>
       </m-if>
-      <!-- Settings under the search field: not in Margin.app's window, where Settings is its own tab. -->
+      </div>
+      <div class="rc-foot">
+        <span class="rc-where" aria-hidden="true"><span class="rc-tile rc-space" m-class:iconless="{{space.iconless}}" m-style:--tile="{{space.color}}">{{space.emoji}}</span><span class="rc-where-name">{{space.name}}</span></span>
+        <span class="rc-gap"></span>
+        <m-if test="launcher.canSearch"><span class="rc-pill" aria-hidden="true"><span class="rc-act rc-first"><span class="rc-act-words">Open</span><kbd class="rc-cap">↵</kbd></span></span></m-if>
+      </div>
+      </div>
+      <!-- Settings under it: not in Margin.app's window, where Settings is its own tab. -->
       <m-if test="launcher.hasSettings">
         <section class="settings" m-class:open="{{launcher.settingsOpen}}">
           <m-if test="launcher.settingsPage"><h1>Settings</h1></m-if>

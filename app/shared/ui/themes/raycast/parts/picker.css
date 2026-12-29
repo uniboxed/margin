@@ -1,1 +1,6 @@
-
+/* Edit Theme Color: Raycast's corners on Margin's own. */
+@layer margin-picker {
+  :host { border-radius: 22px; }
+  .ui-bar { min-height: 0; }
+  .ui-foot { border: 0; }
+}

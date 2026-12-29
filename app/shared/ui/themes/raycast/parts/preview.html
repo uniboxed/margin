@@ -1,3 +1,4 @@
+  <!-- The card over the page (a link looked at) and Quick Tab: Raycast's window again, its bar the search row with a pill at its end. -->
   <template m-part="preview">
     <div class="preview-backdrop" m-class:loading="{{preview.loading}}" m-class:ready="{{preview.ready}}" m-class:closing="{{preview.closing}}" m-class:morphing="{{preview.morphing}}" m-class:quick-tab="{{preview.isQuickTab}}" m-class:bare="{{preview.bare}}">
       <button class="preview-scrim" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"></button>
@@ -6,17 +7,15 @@
       <div class="preview-card" m-preview-card role="dialog" m-attr:aria-label="{{preview.title}}">
         <m-if test="preview.bare"><m-else><div class="preview-bar">
           <m-if test="preview.isQuickTab">
-            <input class="preview-field" type="text" m-input="preview" m-attr:placeholder="{{preview.labels.search}}" m-attr:aria-label="{{preview.labels.search}}" spellcheck="false" autocomplete="off">
+            <!-- icon: search --><svg></svg><input class="preview-field" type="text" m-input="preview" m-attr:placeholder="{{preview.labels.search}}" m-attr:aria-label="{{preview.labels.search}}" spellcheck="false" autocomplete="off">
             <m-else>
-              <button class="preview-btn" m-attr:aria-label="{{preview.labels.back}}" m-action="preview.back"><!-- icon: back --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5"></path></svg></button>
-              <button class="preview-btn" m-attr:aria-label="{{preview.labels.forward}}" m-action="preview.forward"><!-- icon: forward --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"></path></svg></button>
+              <span class="preview-pair"><button class="preview-btn" m-attr:aria-label="{{preview.labels.back}}" m-action="preview.back"><!-- icon: back --><svg class="line-icon"></svg></button><button class="preview-btn" m-attr:aria-label="{{preview.labels.forward}}" m-action="preview.forward"><!-- icon: forward --><svg class="line-icon"></svg></button></span>
               <span class="preview-host">{{preview.host}}</span>
-              <button class="preview-btn preview-copy" m-attr:title="{{preview.labels.copyUrl}}" m-attr:aria-label="{{preview.labels.copyUrl}}" m-action="preview.copyUrl"><!-- icon: link --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 10l4-4M6 5l2-2a3.54 3.54 0 0 1 5 5l-2 2M10 11l-2 2a3.54 3.54 0 0 1-5-5l2-2"/></svg></button>
-              <button class="preview-btn primary" m-action="preview.expand">{{preview.labels.expand}}</button>
-              <button class="preview-btn preview-more" m-attr:title="{{preview.labels.more}}" m-attr:aria-label="{{preview.labels.more}}" m-action="menu.open" m-arg="preview"><!-- icon: chevron-down --><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M4 6l4 4 4-4"/></svg></button>
+              <button class="preview-btn preview-copy" m-attr:title="{{preview.labels.copyUrl}}" m-attr:aria-label="{{preview.labels.copyUrl}}" m-action="preview.copyUrl"><!-- icon: link --><svg class="line-icon"></svg></button>
+              <span class="preview-pair"><button class="preview-btn primary" m-action="preview.expand">{{preview.labels.expand}}</button><button class="preview-btn preview-more" m-attr:title="{{preview.labels.more}}" m-attr:aria-label="{{preview.labels.more}}" m-action="menu.open" m-arg="preview"><!-- icon: chevron-down --><svg></svg></button></span>
             </m-else>
           </m-if>
-          <button class="preview-btn preview-close" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"><!-- icon: close --><svg class="line-icon" viewBox="0 0 11 11" aria-hidden="true"><path d="M1 1l9 9M10 1l-9 9"></path></svg></button>
+          <button class="preview-btn preview-close" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"><!-- icon: close --><svg class="line-icon"></svg></button>
         </div></m-else></m-if>
         <m-if test="preview.hasSuggestions">
           <div class="quick-options" role="listbox" m-attr:aria-label="{{preview.labels.suggestions}}">
@@ -33,9 +32,9 @@
       <!-- No bar over the card where the app hides its window's own (`bare`): its three buttons beside its corner. -->
       <m-if test="preview.bare">
         <div class="preview-tools">
-          <button class="preview-round" m-attr:title="{{preview.labels.close}}" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"><!-- icon: close --><svg class="line-icon" viewBox="0 0 34 34" aria-hidden="true"><path d="M11.8 11.8 22.2 22.2M22.2 11.8 11.8 22.2"/></svg></button>
-          <button class="preview-round" m-attr:title="{{preview.labels.expand}}" m-attr:aria-label="{{preview.labels.expand}}" m-action="preview.expand"><!-- icon: expand --><svg class="line-icon" viewBox="0 0 34 34" aria-hidden="true"><path d="M18.4 15.6 23.2 10.8M19 10.8h4.2V15M15.6 18.4 10.8 23.2M15 23.2h-4.2V19"/></svg></button>
-          <button class="preview-round" m-attr:title="{{preview.labels.split}}" m-attr:aria-label="{{preview.labels.split}}" m-action="preview.split"><!-- icon: split --><svg class="line-icon" viewBox="0 0 34 34" aria-hidden="true"><rect x="10.8" y="11.8" width="12.4" height="10.4" rx="2"/><path d="M17 11.8v10.4"/></svg></button>
+          <button class="preview-round" m-attr:title="{{preview.labels.close}}" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"><!-- icon: close --><svg class="line-icon"></svg></button>
+          <button class="preview-round" m-attr:title="{{preview.labels.expand}}" m-attr:aria-label="{{preview.labels.expand}}" m-action="preview.expand"><!-- icon: expand --><svg class="line-icon"></svg></button>
+          <button class="preview-round" m-attr:title="{{preview.labels.split}}" m-attr:aria-label="{{preview.labels.split}}" m-action="preview.split"><!-- icon: split --><svg class="line-icon"></svg></button>
         </div>
       </m-if>
     </div>
