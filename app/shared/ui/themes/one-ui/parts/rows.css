@@ -8,8 +8,8 @@
 /* A group's heading, on the ground between two cards; Clear at its end. */
 .one-ui .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: 36px; padding: 2px 4px 0 14px; color: var(--k-title-fg, var(--k-muted)); }
 .one-ui .margin-sidebar .today-split .rule { display: none; }
-.one-ui .margin-sidebar .u-head { min-width: 0; overflow: hidden; color: var(--k-muted); font-size: 13px; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
-.one-ui .margin-sidebar .clear { display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 12px 0 9px; border-radius: 14px; color: var(--key); font-size: 13px; font-weight: 700; opacity: 0; }
+.one-ui .margin-sidebar .u-head { min-width: 0; overflow: hidden; color: var(--k-over, var(--k-muted)); font-size: 13px; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+.one-ui .margin-sidebar .clear { display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 12px 0 9px; border-radius: 14px; color: var(--k-over, var(--key)); font-size: 13px; font-weight: 700; opacity: 0; }
 .arcadia.one-ui .margin-sidebar .clear-icon.k-i { width: 15px; height: 15px; }
 .one-ui .margin-sidebar:hover .clear, .one-ui .margin-sidebar .clear:focus-visible { opacity: 1; }
 .one-ui .margin-sidebar .clear:hover { background: var(--hover); }

@@ -9,7 +9,7 @@
 .one-ui .margin-sidebar .u-line { display: flex; align-items: center; justify-content: center; max-width: 100%; }
 .one-ui .margin-sidebar .space-title .emoji { display: none; }
 .one-ui .margin-sidebar .space-title .title { min-width: 0; overflow: hidden; padding: 0 2px; font-size: 1em; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; white-space: nowrap; text-overflow: ellipsis; }
-.one-ui .margin-sidebar .u-count { color: var(--k-muted); font-size: 13px; font-weight: 500; line-height: 18px; white-space: nowrap; }
+.one-ui .margin-sidebar .u-count { color: var(--k-over, var(--k-muted)); font-size: 13px; font-weight: 500; line-height: 18px; white-space: nowrap; }
 .one-ui .margin-sidebar .space-title :is(.title-chevron, .title-more) { flex: none; display: grid; place-items: center; width: clamp(25px, var(--width) * .15, 34px); height: 34px; padding: 0; border-radius: 17px; color: inherit; }
 .one-ui .margin-sidebar .space-title .title-chevron[aria-expanded="true"] { opacity: 0; }
 .one-ui .margin-sidebar .space-title:is(:hover, :focus-within) .title-chevron { opacity: 1; }
@@ -22,16 +22,15 @@
 @media (prefers-reduced-motion: no-preference) { .one-ui .margin-sidebar .title-chevron svg { transition: transform 220ms var(--out); } }
 .arcadia.one-ui[m-starting] .space-title .title { width: 110px; height: 26px; border-radius: 13px; background: var(--press); }
 .arcadia.one-ui[m-starting] :is(.u-count, .title-more) { visibility: hidden; }
-/* (On a background of its own, whatever its colors are.) */
-.arcadia.one-ui[m-background] .margin-sidebar :is(.u-count, .u-head, .clear), .arcadia.one-ui[m-background] .u-clock time + time { color: var(--fg); }
-/* The big name gives way to a small one: tied to the scroll, so it's wherever the fingers are. */
+/* The big name gives way to a small one: tied to the scroll, so it's wherever the fingers are. (Not over a background, where nothing
+   can lie under it: this space's, or the one sliding in's for its own.) */
 @supports (animation-timeline: scroll()) {
   @media (prefers-reduced-motion: no-preference) {
-    .arcadia.one-ui:not([m-background], [m-space-blend-background], [m-starting]) .margin-sidebar .space-title { position: sticky; top: calc(48px - var(--k-title-room)); padding-top: 0; }
-    .arcadia.one-ui:not([m-background], [m-space-blend-background], [m-starting]) .margin-sidebar .space-title::before { content: ""; position: absolute; z-index: -1; inset: auto calc(-1 * var(--pad)) 0; height: 52px; background: linear-gradient(var(--ground) 84%, transparent); opacity: 0; animation: one-ui-ground linear both; animation-timeline: scroll(); animation-range: 20px 56px; pointer-events: none; }
-    .arcadia.one-ui:not([m-background], [m-space-blend-background], [m-starting]) .margin-sidebar .u-line { transform-origin: 50% 50%; animation: one-ui-name linear both; animation-timeline: scroll(); animation-range: 0px 56px; }
-    .arcadia.one-ui:not([m-background], [m-space-blend-background], [m-starting]) .margin-sidebar .u-count { animation: one-ui-count linear both; animation-timeline: scroll(); animation-range: 0px 28px; }
-    .arcadia.one-ui:not([m-background], [m-space-blend-background], [m-starting]) .margin-sidebar .space-title > :is(.title-chevron, .title-more) { animation: one-ui-tool linear both; animation-timeline: scroll(); animation-range: 0px 56px; }
+    :is(.arcadia.one-ui:not([m-background], [m-starting]) .space-pane:not(.m-swipe-ghost), .arcadia.one-ui[m-space-blend-appearance]:not([m-space-blend-background]) .m-swipe-ghost) .space-title { position: sticky; top: calc(48px - var(--k-title-room)); padding-top: 0; }
+    :is(.arcadia.one-ui:not([m-background], [m-starting]) .space-pane:not(.m-swipe-ghost), .arcadia.one-ui[m-space-blend-appearance]:not([m-space-blend-background]) .m-swipe-ghost) .space-title::before { content: ""; position: absolute; z-index: -1; inset: auto calc(-1 * var(--pad)) 0; height: 52px; background: linear-gradient(var(--ground) 84%, transparent); opacity: 0; animation: one-ui-ground linear both; animation-timeline: scroll(); animation-range: 20px 56px; pointer-events: none; }
+    :is(.arcadia.one-ui:not([m-background], [m-starting]) .space-pane:not(.m-swipe-ghost), .arcadia.one-ui[m-space-blend-appearance]:not([m-space-blend-background]) .m-swipe-ghost) .u-line { transform-origin: 50% 50%; animation: one-ui-name linear both; animation-timeline: scroll(); animation-range: 0px 56px; }
+    :is(.arcadia.one-ui:not([m-background], [m-starting]) .space-pane:not(.m-swipe-ghost), .arcadia.one-ui[m-space-blend-appearance]:not([m-space-blend-background]) .m-swipe-ghost) .u-count { animation: one-ui-count linear both; animation-timeline: scroll(); animation-range: 0px 28px; }
+    :is(.arcadia.one-ui:not([m-background], [m-starting]) .space-pane:not(.m-swipe-ghost), .arcadia.one-ui[m-space-blend-appearance]:not([m-space-blend-background]) .m-swipe-ghost) .space-title > :is(.title-chevron, .title-more) { animation: one-ui-tool linear both; animation-timeline: scroll(); animation-range: 0px 56px; }
   }
 }
 @keyframes one-ui-name { to { transform: translateY(calc(var(--k-title-room) / 2 - 15px)) scale(var(--u-small)); } }

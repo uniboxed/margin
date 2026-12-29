@@ -101,15 +101,18 @@
   --behind: var(--k-behind);
 }
 .arcadia.look[m-space-blend-background] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) { --accent: color-mix(in srgb, var(--space-color) var(--k-own), var(--k-accent)); }
-@media (prefers-reduced-motion: no-preference) { .look .scroll-jump { animation: look-jump-in 140ms ease; } }
-@keyframes look-jump-in { from { opacity: 0; } }
+/* Over a space's background, this one's or the one sliding in's, a look's own color gives way to its words' (color: var(--k-over,
+   <its own>); --k-over-2: the quieter ones), a ground it paints to none (background: var(--k-clear, <its own>)). Not there without one. */
+.arcadia.look[m-background]:not([m-space-blend-past]) .margin-sidebar, .arcadia.look[m-space-blend-background] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming), .arcadia.look[m-space-blend-past][m-space-blend-background] .margin-sidebar { --k-over: var(--m-fg); --k-over-2: var(--m-fg-2); --k-clear: transparent; }
+.arcadia.look[m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar .m-swipe-ghost { --k-over: initial; --k-over-2: initial; --k-clear: initial; }
 /* A name edited in place, marked in the look's accent (a look with rows filled in a strong colour: --mark, --mark-fg). */
 .look .margin-sidebar .m-renaming { --mark: color-mix(in srgb, var(--accent) 30%, transparent); }
 
 /* What's on the accent: white, or black on a light one. */
 @supports (color: oklch(from red calc(l * 2) 0 0)) {
   .arcadia.look,
-  .arcadia.look.look[m-space-blend-appearance] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming),
+  .arcadia.look[m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar :is(.m-swipe-ghost, .m-space-coming),
+  .arcadia.look[m-space-blend-background] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming),
   .arcadia.look[m-space-blend-past][m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar,
   .arcadia.look-cards .margin-sidebar :is(.favorites, .space-title, .editor, .pins, .today-split, .tabs) { --on-accent: oklch(from var(--accent) calc((0.67 - l) * 1000) 0 0); }
 }

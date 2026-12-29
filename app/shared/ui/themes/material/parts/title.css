@@ -1,6 +1,7 @@
 /* The space's name: the list's headline (Material's headline small), what folds its pinned tabs beside it, its menu at the end. */
 .material .margin-sidebar .space-title { position: relative; flex: none; display: flex; align-items: center; gap: 4px; height: 48px; padding: 0 0 0 6px; border-radius: 0; color: var(--k-title-fg, var(--on-surface)); }
-.arcadia.material[m-background] .margin-sidebar .space-title, .arcadia.material[m-background] .margin-sidebar .today-split { --k-title-fg: var(--m-fg); --state: var(--m-hover); }
+.material .margin-sidebar :is(.space-title, .today-split) { --k-title-fg: var(--k-over); }
+.arcadia.material[m-background] .margin-sidebar :is(.space-title, .today-split) { --state: var(--m-hover); }
 .material .margin-sidebar .space-title .emoji { flex: none; margin-right: 6px; font-size: 20px; line-height: 1; }
 .material .margin-sidebar .space-title.iconless .emoji { display: none; }
 .material .margin-sidebar .space-title > .title { flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: 22px; font-weight: 500; line-height: 32px; white-space: nowrap; text-overflow: ellipsis; }

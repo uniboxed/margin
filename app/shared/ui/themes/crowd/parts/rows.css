@@ -119,8 +119,8 @@
 :where(.crowd) .margin-sidebar .clear:active { background: light-dark(#3b424b, #c9ccc7); }
 
 /* New Tab: a stop that's planned: the line to it dashed, a plus in its ring. */
-:where(.crowd) .margin-sidebar .new-tab-row > .way::before { background: repeating-linear-gradient(var(--muted) 0 3px, transparent 3px 6px); box-shadow: none; opacity: 0.8; }
-:where(.crowd) .margin-sidebar .new-tab-row > .way::after { width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 2px solid var(--muted); background: var(--ground); }
+:where(.crowd) .margin-sidebar .new-tab-row > .way::before { --dash: repeating-linear-gradient(var(--muted) 0 3px, transparent 3px 6px); background: var(--dash) 0 0 / 100% calc(50% - 9px) no-repeat, var(--dash) 0 100% / 100% calc(50% - 9px) no-repeat; box-shadow: none; opacity: 0.8; }
+:where(.crowd) .margin-sidebar .new-tab-row > .way::after { width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 2px solid var(--muted); background: none; }
 :where(.crowd) .margin-sidebar .new-tab-row .plus { z-index: 2; position: absolute; left: calc(var(--t-x) - 8px); display: grid; width: 16px; height: 16px; color: var(--fg); }
 .arcadia.crowd .margin-sidebar .new-tab-row .plus svg.k-i { width: 16px; height: 16px; stroke-width: 2.4; opacity: 1; }
 :where(.crowd) .margin-sidebar .new-tab-row > .title { margin-left: calc(var(--k-icon) + 8px); }

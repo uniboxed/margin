@@ -14,6 +14,7 @@
   --ln-list: light-dark(#3c4149, #d0d6e0);
   --k-muted: light-dark(#66656e, #8a8f98);
   --ln-faint: light-dark(#8c8b93, #62666d);
+  --ln-sep: var(--ln-faint); /* (in the page's header, never on a space's own colors) */
   --k-hover: light-dark(rgb(0 0 0 / 4%), rgb(255 255 255 / 5%));
   --k-press: light-dark(rgb(0 0 0 / 9%), rgb(255 255 255 / 11%));
   --k-active: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 9%));

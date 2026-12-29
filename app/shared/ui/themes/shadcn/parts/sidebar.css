@@ -46,7 +46,7 @@
 .shadcn .shadcn-new > * { pointer-events: none; }
 .shadcn .shadcn-word { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .shadcn .shadcn-new .shadcn-word { flex: 1 1 auto; line-height: 30px; }
-.shadcn .shadcn-new .shadcn-kbd { background: var(--hover); color: var(--muted); }
+.shadcn .shadcn-new .shadcn-kbd { background: var(--hover); color: var(--k-over, var(--muted)); }
 .shadcn .shadcn-new .shadcn-kbd:not([data-os="mac"]) { display: none; }
 
 /* The edge by the page, to drag: a hairline while it's under the pointer. */
@@ -79,6 +79,3 @@
 .shadcn .shadcn-empty-new:hover { background: var(--k-select); }
 .shadcn .shadcn-empty-new:active { background: var(--soft-hover); }
 .shadcn .shadcn-empty-new:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-
-/* On a space's own colors the small words on a second ground (a count, a key, the other spaces' names) take the full ink. */
-.arcadia.shadcn[m-background] .margin-sidebar :is(.shadcn-count, .shadcn-new .shadcn-kbd, .spaces .chip) { color: var(--fg); }

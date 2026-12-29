@@ -44,8 +44,8 @@
 .airbnb .margin-sidebar .air-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .airbnb .margin-sidebar :is(.tab, .pin, .folder, .split-pane-btn) .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .airbnb .margin-sidebar :is(.folder, .split-pane-btn) .title { flex: 1; }
-.airbnb .margin-sidebar .air-site { overflow: hidden; color: var(--a-gray); font-size: 11.5px; font-weight: 400; line-height: 1.217; white-space: nowrap; text-overflow: ellipsis; }
-.arcadia.airbnb[m-background] .margin-sidebar :is(.air-site, .air-empty p) { color: color-mix(in srgb, var(--a-ink) 94%, transparent); }
+.airbnb .margin-sidebar .air-site { overflow: hidden; color: var(--a-soft, var(--a-gray)); font-size: 11.5px; font-weight: 400; line-height: 1.217; white-space: nowrap; text-overflow: ellipsis; }
+.arcadia.airbnb[m-background] .margin-sidebar .air-empty p { color: color-mix(in srgb, var(--a-ink) 94%, transparent); }
 .airbnb .margin-sidebar .row-sound { position: relative; order: 1; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-right: -4px; padding: 0; border-radius: 50%; color: var(--a-ink); }
 .arcadia.airbnb .margin-sidebar .row-sound svg.k-i { width: 16px; height: 16px; }
 .airbnb .margin-sidebar .icon { position: absolute; z-index: 1; top: calc((var(--h, var(--k-row)) - 24px) / 2); right: 7px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; color: var(--a-ink); visibility: hidden; }

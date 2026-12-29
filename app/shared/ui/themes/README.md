@@ -266,6 +266,9 @@ What holds in all of them, and what your rules must leave so:
   | a bar | `--k-bar`, `--k-caption` (a title bar), `--k-address…`; `--k-strip`; `--k-foot` (a taskbar) | the same |
 
   Over a space's background the sidebar's `--fg` and the rest are Margin's, to be read on it: `--k-fg` isn't. Use the short names.
+  For your own colours use `color: var(--k-over, <yours>)` (`--k-over-2` for quieter words) and
+  `background: var(--k-clear, <yours>)`. They pick up the background's ink and let the ground show through.
+  A rule under `[m-background]` follows the window and would change colour at landing when only one space has a background.
 - **What each part can show** ("The view model" has the fields): `top` `window`, `tab`; `address` `address`; `favorites` `favorites`;
   `title`, `rows` `space` (draw `space.pinnedFlat` and `space.rows`; its count is `space.tabCount`); `player` `mediaDeck`; `bottom` `spaces`;
   `library` `library`; `palette` `palette`; `menu` `menu.panels`; `loader` `pageLoader`; `launcher` `launcher`; `settings` `settingsTab`;
@@ -1020,7 +1023,8 @@ host. Immutable: rows that didn't change are the same objects.
   that aren't open.
 - `spaces[]` (chips: `active` and `number` too; `label`, the name; `iconless`, its icon removed: Arc draws it as a dot;
   for Arc's tooltip, in Margin.app: `keys` (its key, a cap each: `⌃`, `2`) and `hasKeys`, `profile` (its profile's
-  name) and `hasProfile`).
+  name) and `hasProfile`), and `spaceAt`, which of them is `active`, from 0 (a knob or a hand that turns to it: `space.index`
+  is the other one's only as it lands).
 - `tab` (the one in front), `archive[]`
   (`ago` too), `palette` (`open`, `query`, `rows[]`: `title`, `subtitle`,
   `badge`, `spaceColor` (the badge's space's color, `''` for Archived,
@@ -1320,14 +1324,16 @@ Classes and variables Margin sets for you to style:
 - `data-swipe-cut` around one of those moving parts: that part alone is cut at its edges (a name running across a display, one
   beside buttons that stay), the rest as before;
 - `data-swipe-swap` on what the window says of its space where nothing slides (a name in a title bar, a count, the crumb in the
-  address): from half way on the coming space's own is there in its place (`m-swapped`), fading in, back again if the swipe turns round.
-  On the words alone, not on what's pressed;
+  address): from half way on the coming space's own is there in its place (`m-swapped`), the one fading into the other (Margin's own
+  motion, the same in every theme), back again if the swipe turns round. On the words alone, not on what's pressed, and with all they're
+  drawn by: a class for a space with no icon goes on the sign itself, not on what's round it, which changes only as it lands.
+  Give a swap a name (`data-swipe-swap="crumb"`) if the first classes of the part and its parent don't tell it apart from the others;
 - `m-space-coming`, from half way on, on every part of the `m-swipe` element that doesn't slide: name it beside `.m-swipe-ghost`
   wherever you give the copy its colours (`:is(.m-swipe-ghost, .m-space-coming)`), and your bar and favorites turn to the space
   with the slide, softly, not all at once as it lands. Never in a rule about the copy's place or size. What's on your root or the
   sidebar itself (an edge, a wash) goes by `m-space-blend-past` or `--space-shown`;
-- the space shown is `active` in `spaces` from half way on too, from the press on with a click or a key, and the copy has its front row
-  marked: give neither a rule that waits for the landing;
+- the space shown is `active` in `spaces` (and `spaceAt` its place there) from half way on too, from the press on with a click or a key,
+  and the copy has its front row marked: give neither a rule that waits for the landing;
 - Arc's ends: set `--m-swipe-ends: arc` on your `m-swipe` element (with Arc's or Dia's feel) and Margin's swipe reaches
   past the first space to `library` and past the last to Create a Space (docs/ARC-SIDEBAR.md "The ends of the
   spaces"). Toward the Library nothing moves with the fingers: your root has `m-library-swipe` and
@@ -1678,7 +1684,9 @@ Margin slides the sidebar's rows as they come and go (ui/row-motion.ts: the rows
 fades in; after one that went they close up), and what stands between them in the `m-scroll="tabs"` element: Today's line, New Tab, a
 heading, a box with a ground of its own around some rows. Set `--m-rows-feel: arc` on your root for Arc's own instead (Arcadia
 does): its measured curves for opening and closing, and new rows coming out from under the row above them, as a folder's
-do in Arc.
+do in Arc. A button outside the player that's only there while it plays can have `data-player-control` to move with it.
+The player's room opens and closes as smoothly (ui/room-motion.ts), and the arrow back to the tab in front fades in: give
+neither a motion of your own.
 
 The browser can often animate `transform`, `translate`, `scale`, `rotate` and `opacity` on its compositor.
 For a growing bar, try `scaleY(…)` with `transform-origin: bottom`. For a slide, try `translate`. Pause loops

@@ -102,7 +102,7 @@
 .arcadia.adwaita[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-top: 0px; --card-inset: 0px; --card-far: 0px; }
 .arcadia.adwaita[data-side="right"] { --side-l: 0px; --side-r: var(--width); --tail: 88px; --k-last: var(--width); }
 @supports (color: oklch(from red calc(l * 2) 0 0)) {
-  .arcadia.adwaita {
+  .arcadia.adwaita, .arcadia.adwaita .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) {
     --fill: oklch(from var(--accent) min(l, .56) c h);
     --link: light-dark(oklch(from var(--accent) min(l, .5) c h), oklch(from var(--accent) max(l, .82) c h));
   }

@@ -106,7 +106,8 @@
 }
 
 /* Over a space's own colors: full black, or full white, so all of it is read as easily. */
-.arcadia.airbnb[m-background] .margin-sidebar { --a-ink: light-dark(#000000, #ffffff); }
+.arcadia.airbnb[m-background]:not([m-space-blend-past]) .margin-sidebar, .arcadia.airbnb[m-space-blend-background] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming), .arcadia.airbnb[m-space-blend-past][m-space-blend-background] .margin-sidebar { --a-ink: light-dark(#000000, #ffffff); --a-soft: color-mix(in srgb, var(--a-ink) 94%, transparent); }
+.arcadia.airbnb[m-background][m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar .m-swipe-ghost { --a-ink: light-dark(#222222, #f7f7f7); --a-soft: initial; }
 /* The sidebar ends over its tab bar. */
 .arcadia.airbnb .margin-sidebar { padding-bottom: var(--nav); }
 
