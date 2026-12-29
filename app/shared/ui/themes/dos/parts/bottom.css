@@ -10,7 +10,8 @@
 :where(.dos) .chip:active { background: var(--d-press); color: var(--d-press-ink); }
 :where(.dos) .chip.active { background: var(--d-cur); color: var(--d-cur-ink); }
 :where(.dos) .chip.m-drop-into { background: var(--d-many); color: var(--d-many-ink); }
-:where(.dos) .spaces[m-crowded] .chip { flex: 1 1 27px; min-width: 20px; max-width: 36px; overflow: hidden; }
+:where(.dos) .spaces[m-crowded] .chip { flex: 0 1 27px; min-width: 20px; overflow: hidden; }
+:where(.dos) .spaces[m-crowded] .chip-face > .colon { flex: none; width: clamp(0px, (100% - 26.5px) * 99, 9px); }
 :where(.dos) .spaces[m-crowded] .chip-face::before { flex: none; }
 :where(.dos) .spaces[m-crowded] .chip-face::after { content: none; }
 /* (The one being made: the next letter.) */

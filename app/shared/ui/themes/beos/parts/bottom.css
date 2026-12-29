@@ -28,8 +28,10 @@
 .beos .margin-sidebar .chip-icon { display: none; }
 .beos .margin-sidebar .bar .chip-icon { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; color: light-dark(#000, #fdfdfd); font-size: 10px; line-height: 14px; text-shadow: none; filter: none; opacity: 1; transform: none; }
 .beos .margin-sidebar .chip.iconless .chip-icon::after { content: ""; width: 7px; height: 7px; background: light-dark(#000, #fdfdfd); rotate: 45deg; }
-.beos .margin-sidebar .bar .b-dk { width: 5px; }
-.beos .margin-sidebar .bar .b-wn { left: 7px; top: 5px; }
+/* (A desktop under 27 px has no room for the Deskbar beside a whole picture.) */
+.beos .margin-sidebar .bar { --dk: clamp(0px, (100% - 26px) * 9, 5px); }
+.beos .margin-sidebar .bar .b-dk { width: var(--dk); }
+.beos .margin-sidebar .bar .b-wn { left: calc(2px + var(--dk)); top: 5px; }
 .beos .margin-sidebar .chip:not(.active):hover .b-wn { background: light-dark(#e8e8e8, #3a3a3a); }
 .beos .margin-sidebar .chip:not(.active):active .b-wn { background: light-dark(#989898, #5a5a5a); }
 .beos .margin-sidebar :is(.chip, .bar > .bar-button):focus-visible { z-index: 2; outline: 2px solid var(--b-focus); outline-offset: 2px; }
@@ -60,4 +62,4 @@
 .arcadia.beos[data-side="right"] .b-dk { left: auto; right: 0; }
 .arcadia.beos[data-side="right"] .b-wn { left: 2px; right: 10px; }
 .arcadia.beos[data-side="right"] .margin-sidebar .bar { padding-left: 10px; padding-right: 5px; }
-.arcadia.beos[data-side="right"] .margin-sidebar .bar .b-wn { left: 2px; right: 7px; }
+.arcadia.beos[data-side="right"] .margin-sidebar .bar .b-wn { left: 2px; right: calc(2px + var(--dk)); }
