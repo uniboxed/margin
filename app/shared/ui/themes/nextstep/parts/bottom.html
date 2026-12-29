@@ -1,9 +1,9 @@
-<!-- The shelf: every space a lit solid on its place (one with an emoji shows that), its name below; the open one on a white
-     plate. More than eight, or a slim sidebar: small ones without names, the name in a black strip under the pointer. -->
+<!-- The shelf: every space a lit solid on its place (one with an emoji shows that), the open one on a white plate; its name in a
+     black strip under the pointer. Many: they stand closer, then the shelf scrolls. -->
 <nav class="spaces bar nx-shelf" aria-label="Spaces" m-fit="items">
   <m-for each="spaces" as="s">
-    <button class="chip" data-space-id="{{s.id}}" m-attr:data-mark="{{s.emoji}}" m-class:active="{{s.active}}" m-class:iconless="{{s.iconless}}" m-attr:aria-label="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-style:--chip-color="{{s.color}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space"><span class="nx-plate" aria-hidden="true"><span class="chip-icon">{{s.emoji}}</span></span><span class="nx-label" aria-hidden="true">{{s.name}}</span><span class="chip-tip" aria-hidden="true"><span class="tip-name">{{s.label}}</span><m-if test="s.hasProfile"><span class="tip-profile">{{s.profile}}</span></m-if><m-if test="s.hasKeys"><span class="tip-keys"><m-for each="s.keys" as="k"><span class="tip-key">{{k.label}}</span></m-for></span></m-if></span></button>
+    <button class="chip" data-space-id="{{s.id}}" m-attr:data-mark="{{s.emoji}}" m-class:active="{{s.active}}" m-class:iconless="{{s.iconless}}" m-attr:aria-label="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-style:--chip-color="{{s.color}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space"><span class="nx-plate" aria-hidden="true"><span class="chip-icon">{{s.emoji}}</span></span><span class="chip-tip" aria-hidden="true"><span class="tip-name">{{s.label}}</span><m-if test="s.hasProfile"><span class="tip-profile">{{s.profile}}</span></m-if><m-if test="s.hasKeys"><span class="tip-keys"><m-for each="s.keys" as="k"><span class="tip-key">{{k.label}}</span></m-for></span></m-if></span></button>
   </m-for>
   <!-- (Create a Space: the space being made, in front.) -->
-  <m-if test="newSpace"><span class="chip active iconless making" aria-hidden="true"><span class="nx-plate"></span><span class="nx-label">New</span></span></m-if>
+  <m-if test="newSpace"><span class="chip active iconless making" aria-hidden="true"><span class="nx-plate"></span></span></m-if>
 </nav>

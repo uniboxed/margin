@@ -229,7 +229,8 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await page.mouse.move(900, 450);
         await wait(() => (globalThis as any).peekTimes.hiddenAt > 0);
         const times = await ev(() => (globalThis as any).peekTimes as { movedAt: number, hiddenAt: number });
-        assert.ok(times.hiddenAt - times.movedAt >= 250, `hidden after the delay, not at once (${Math.round(times.hiddenAt - times.movedAt)} ms)`);
+        assert.ok(times.hiddenAt - times.movedAt >= 130, // (peek.ts HIDE_DELAY_MS, 150)
+          `hidden after the delay, not at once (${Math.round(times.hiddenAt - times.movedAt)} ms)`);
         // Back over it before the delay: it stays out.
         await page.mouse.move(3, 450, { steps: 2 });
         await wait(() => T.rtVmFull().sidebar === 'peek');
@@ -348,7 +349,7 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         assert.ok(menuBox.top <= row.y + 1 && menuBox.bottom <= 900 - 4 + 1, 'kept inside the window');
         const item = (await ev(() => T.rtBoxText('.menu-item', 'Move to 💼 Work')))!;
         await page.mouse.click(item.x, item.y);
-        assert.deepEqual((await sent()).at(-1), ['moveTabToSpace', { tabId: ids[0], spaceId: 'work' }]);
+        assert.deepEqual((await sent()).at(-1), ['moveTabToSpace', { tabId: ids[0], spaceId: 'work', windowId: 1 }]);
         assert.equal((await ui()).menu, null, 'closed');
         assert.equal(await ev(() => T.rtCount('m-menu .menu-item')), 0);
         // The keys: ↓ to the first item, Enter runs it.
@@ -383,17 +384,12 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await page.keyboard.press('Escape');
         assert.equal((await ui()).menu, null);
         assert.deepEqual(await ev(() => T.rtFocus()), plusText, 'the button has the keys again');
-        // A space's menu: deleting asks first.
-        const count = (await sent()).length;
+        // A space's menu: deleted at once (the toast has Undo).
         const chip = await rect('.chip', 1);
         await page.mouse.click(chip.x, chip.y, { button: 'right' });
-        assert.deepEqual((await vm()).menu, ['Edit Space…', 'Rename Space', 'Change Icon…', 'Edit Theme Color…', '', 'Move Left', 'Move Right', '', 'New Space', '', 'Delete Space…']);
-        const del = (await ev(() => T.rtBoxText('.menu-item', 'Delete Space…')))!;
+        assert.deepEqual((await vm()).menu, ['Edit Space…', 'Rename Space', 'Change Icon…', 'Edit Theme Color…', '', 'Move Left', 'Move Right', '', 'New Space', '', 'Delete Space']);
+        const del = (await ev(() => T.rtBoxText('.menu-item', 'Delete Space')))!;
         await page.mouse.click(del.x, del.y);
-        assert.equal((await sent()).length, count, 'nothing yet');
-        assert.deepEqual(await ev(() => T.rtText('.prompt-title')), ['Delete Work?']);
-        const yes = (await ev(() => T.rtBoxText('.prompt button', 'Delete Space')))!;
-        await page.mouse.click(yes.x, yes.y);
         assert.deepEqual((await sent()).at(-1), ['deleteSpace', { spaceId: 'work' }]);
         // The "+" button's menu, above it.
         await click('[aria-label="New folder, space or Easel"]');
@@ -410,8 +406,8 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await ev(() => T.rtSentClear());
         const name = await shown('.folder-name', 0);
         await page.mouse.dblclick(name.x, name.y);
-        // Its first click toggled the folder: undone.
-        assert.deepEqual((await sent()).map(([type, p]) => [type, p.open]), [['setFolderOpen', false], ['setFolderOpen', true]]);
+        // Its first click waited for the second: the folder stays as it was.
+        assert.deepEqual((await sent()).map(([type]) => type), []);
         assert.deepEqual((await vm()).editing, { kind: 'folder', id: 'personal-f0' });
         const focus = (await ev(() => T.rtFocus()))!;
         assert.deepEqual([focus.editable, focus.text], [true, 'Reading']);
@@ -504,7 +500,7 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await eventually(async () => assert.ok((await ev(() => T.rtClasses('.chip', 1)))!.includes('m-drop-into'),
           `the chip's drop mark (chip ${JSON.stringify(chip)}, under the pointer ${JSON.stringify(await ev(({ x, y }) => T.rtAt(x, y), chip))})`));
         await page.mouse.up();
-        await eventually(async () => assert.deepEqual((await sent()).at(-1), ['moveTabToSpace', { tabId: ids[1], spaceId: 'work' }]));
+        await eventually(async () => assert.deepEqual((await sent()).at(-1), ['moveTabToSpace', { tabId: ids[1], spaceId: 'work', windowId: 1 }]));
 
         // Into a folder (its row, below its top quarter): pinned there.
         // Scroll to the top first so Lisbon stays clear of the 36 px auto-scroll edge even with the Mini Player shown.

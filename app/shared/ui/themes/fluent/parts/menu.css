@@ -1,6 +1,6 @@
 /* A menu: a flyout with room of 4 round its rows, each plate 4 pt round; a line right across between groups. */
 .fluent .menu-slot:focus { outline: none; }
-.fluent .tab-menu { box-sizing: border-box; min-width: min(216px, 100vw - 8px); max-width: min(360px, 100vw - 8px); max-height: calc(100vh - 8px); overflow: hidden auto; overscroll-behavior: none; padding: 4px; border-radius: 8px; background: var(--w-flyout); box-shadow: var(--w-float); color: var(--w-ink); font: 400 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
+.fluent .tab-menu { box-sizing: border-box; min-width: min(216px, 100vw - 8px); max-width: min(400px, 100vw - 8px); max-height: calc(100vh - 8px); overflow: hidden auto; overscroll-behavior: none; padding: 4px; border-radius: 8px; background: var(--w-flyout); box-shadow: var(--w-float); color: var(--w-ink); font: 400 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
 .fluent .tab-menu.child { position: absolute; width: max-content; }
 .fluent m-menu:not([m-stacked]) .child .menu-item[data-icon="return"], .fluent m-menu:not([m-stacked]) .child .menu-item[data-icon="return"] + .menu-separator { display: none; }
 .fluent m-menu[m-stacked] { visibility: hidden; }

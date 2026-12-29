@@ -1,6 +1,7 @@
 /* A page loading: ink running along the grid's own line, under the bar. */
 .vercel .loader { position: absolute; top: 0; left: 0; right: 0; height: 2px; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms ease-out, visibility 0s linear 200ms; }
 .arcadia.look.vercel:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .loader.loader { top: -2px; }
+.arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: 0; }
 .arcadia.vercel.loading .loader { opacity: 1; visibility: visible; transition: opacity 200ms ease-out; }
 .vercel .loader-bar { position: absolute; inset: 0; width: 34%; background: var(--fg); }
 .arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .loader-bar { background: var(--ring); }

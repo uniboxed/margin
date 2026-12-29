@@ -226,6 +226,18 @@ fn a_windows_space_theme_and_state() {
     assert_eq!(lib.space_appearance(1), None, "an odd one: none");
     lib.apply(&[space("c", 2, Some("mine"))], 12.0);
     assert_eq!(lib.space_appearance(1), None, "not one of Margin's own themes: none");
+    // One made here, drawn with a built-in one: its own light or dark, not that one's.
+    let made = |id: &str, base: &str| json!({ "collection": "madeThemes", "id": id, "value": { "name": "Rainy Evening", "base": base } });
+    let rain = "made-rain";
+    lib.apply(&[made(rain, "luna"), theme("luna", "light"), theme(rain, "dark"), space("c", 2, Some(rain))], 13.0);
+    assert_eq!(lib.space_theme(1).as_deref(), Some(rain));
+    assert_eq!(lib.space_appearance(1), Some("dark"), "its own, kept under its own name");
+    lib.apply(&[made("made-old", "gone"), theme("mine", "dark")], 14.0);
+    let base = |id: &str| lib.base_of(id);
+    assert_eq!(
+        [base(rain), base("made-old"), base("made-none"), base("mine")],
+        ["luna", "arcadia", "made-none", "mine"]
+    );
 
     // The state with no session's open items: the kept snapshot, then the items the actions would pick and the split's
     // limits, the command bar's commands, then the tail, before its last brace.
@@ -919,7 +931,7 @@ fn a_page_opened_again_since_isnt_brought_back_twice() {
 #[test]
 fn what_isnt_open_comes_back_with_its_name_and_its_place() {
     let (_dir, lib) = full();
-    let was = lib.values();
+    let mut was = lib.values();
     for (action, payload, words) in [
         ("unpin", json!({ "pinId": "p-book" }), "Unpinned Tab"),
         ("unpin", json!({ "pinId": "p-mail" }), "Unpinned Tab"),
@@ -937,6 +949,11 @@ fn what_isnt_open_comes_back_with_its_name_and_its_place() {
         assert!(vectors::differ(&Value::Object(lib.values()), &Value::Object(was.clone())).is_some());
         undo(&lib);
         let mut now = lib.values();
+        // (The page in front went to the next space with the others: it's shown again, so used just now.)
+        if action == "deleteSpace" {
+            assert!(now["tabs"]["t-one"]["lastUsed"].as_f64() > was["tabs"]["t-one"]["lastUsed"].as_f64());
+            was["tabs"]["t-one"]["lastUsed"] = now["tabs"]["t-one"]["lastUsed"].clone();
+        }
         let kept = |v: &mut Map<String, Value>| v.retain(|_, c| c.as_object().is_some_and(|c| !c.is_empty()));
         kept(&mut now);
         // (Each written once by the rules has every key: the ones the test left out are read as their defaults.)
@@ -946,6 +963,71 @@ fn what_isnt_open_comes_back_with_its_name_and_its_place() {
         };
         assert_eq!(vectors::differ(&read(&now), &read(&was)), None, "{action} {payload}");
     }
+}
+
+#[test]
+fn a_split_taken_apart_or_arranged_is_as_it_was_again_and_shown() {
+    let (_dir, lib) = full();
+    let was = lib.item("splits", "spv-1").unwrap();
+    for (action, payload) in [
+        ("breakOutSplit", json!({ "windowId": 1, "tabId": "t-one" })),
+        ("breakOutSplit", json!({ "windowId": 1, "tabId": "t-two", "all": true })),
+        ("removeFromSplit", json!({ "windowId": 1, "tabId": "t-two" })),
+        ("swapSplit", json!({ "windowId": 1, "splitId": "spv-1" })),
+        ("toggleSplitAxis", json!({ "windowId": 1, "splitId": "spv-1" })),
+        ("arrangeSplit", json!({ "windowId": 1, "splitId": "spv-1", "preset": "rows" })),
+    ] {
+        by_person(&lib, action, payload.clone());
+        assert_eq!(offered(&lib).unwrap()["words"], json!(""), "{action}: in sight, no toast");
+        assert_ne!(lib.item("splits", "spv-1"), Some(was.clone()), "{action} {payload}");
+        // (Shown again too: the page lays its panes out only then.)
+        assert_eq!(kinds(&undo(&lib)), [("activateTab".into(), json!("t-one"), Value::Null)], "{action} {payload}");
+        let now = lib.item("splits", "spv-1").unwrap();
+        for key in ["panes", "axis", "ratios", "spaceId"] {
+            assert_eq!(now[key], was[key], "{action} {payload}: {key}");
+        }
+    }
+}
+
+#[test]
+fn an_arrangement_whose_divider_was_moved_since_is_taken_back_whole() {
+    let (_dir, lib) = full();
+    by_person(&lib, "addToSplit", json!({ "windowId": 1, "splitId": "spv-1", "tabId": "t-three" }));
+    lib.perform("resizeSplit", &json!({ "windowId": 1, "splitId": "spv-1", "ratios": [0.5, 0.3, 0.2] }));
+    let split = || lib.item("splits", "spv-1").unwrap();
+    let was = split();
+    let laid = |s: &Value| ["panes", "axis", "tree", "ratios"].map(|k| s.get(k).cloned());
+    for (action, payload) in [
+        ("arrangeSplit", json!({ "preset": "grid" })),
+        ("arrangeSplit", json!({ "preset": "main", "main": "t-one" })),
+        ("arrangeSplit", json!({ "preset": "rows" })),
+        ("arrangeSplit", json!({ "preset": "columns" })),
+        ("toggleSplitAxis", json!({})),
+        ("swapSplit", json!({ "a": 0, "b": 2 })),
+        ("removeFromSplit", json!({ "tabId": "t-three" })),
+    ] {
+        by_person(&lib, "renameTab", json!({ "tabId": "t-app", "title": action }));
+        let mut p = payload.clone();
+        (p["windowId"], p["splitId"]) = (json!(1), json!("spv-1"));
+        by_person(&lib, action, p);
+        let arranged = split();
+        let kids = arranged.get("tree").map_or(arranged["panes"].clone(), |t| t["kids"].clone());
+        let moved: Vec<f64> = (0..kids.as_array().unwrap().len()).map(|i| if i == 0 { 0.8 } else { 0.2 }).collect();
+        lib.perform("resizeSplit", &json!({ "windowId": 1, "splitId": "spv-1", "ratios": moved }));
+        assert_ne!(split()["ratios"], arranged["ratios"], "{action} {payload}: a divider moved");
+        let out = undo(&lib);
+        assert_eq!(laid(&split()), laid(&was), "{action} {payload}");
+        assert_eq!(out.outcome.requests.len(), 1, "{action} {payload}: shown again");
+        assert_eq!(offered(&lib).unwrap()["words"], json!(""));
+        assert_eq!(lib.item("tabs", "t-app").unwrap()["customTitle"], json!(action), "the change before it stays");
+    }
+    // A change that isn't of its arrangement leaves a divider moved since where it is.
+    by_person(&lib, "moveTabToSpace", json!({ "tabId": "t-one", "spaceId": "b" }));
+    lib.perform("resizeSplit", &json!({ "windowId": 1, "splitId": "spv-1", "ratios": [0.2, 0.2, 0.6] }));
+    let moved = split()["ratios"].clone();
+    assert_eq!((split()["spaceId"].clone(), moved != was["ratios"]), (json!("b"), true));
+    undo(&lib);
+    assert_eq!((split()["spaceId"].clone(), split()["ratios"].clone()), (json!("a"), moved));
 }
 
 #[test]
@@ -1085,4 +1167,49 @@ fn a_split_undone_shows_what_was_in_front_before_it() {
     assert!(lib.live("pins").contains_key("p-mail"));
     assert_eq!(lib.item("tabs", "t-mail").unwrap()["pinnedBy"], json!("p-mail"));
     assert_eq!(lib.live("splits").len(), 1, "the split there was before");
+}
+
+#[test]
+fn a_pin_that_was_not_open_put_in_a_split_comes_back_with_its_page() {
+    let (_dir, lib) = full();
+    by_person(&lib, "activateTab", json!({ "windowId": 1, "tabId": "t-three" }));
+    let out = by_person(&lib, "newTab", json!({ "windowId": 1, "split": true, "pinId": "p-book" }));
+    let tab = out.outcome.result["tabId"].as_str().unwrap().to_owned();
+    assert!(!lib.live("pins").contains_key("p-book"));
+    assert_eq!(offered(&lib).unwrap()["words"], json!("Moved out of Pinned"));
+    let back = undo(&lib);
+    assert_eq!(kinds(&back), [("activateTab".into(), json!("t-three"), Value::Null)]);
+    assert!(lib.live("pins").contains_key("p-book"));
+    assert_eq!(lib.item("tabs", &tab).unwrap()["pinnedBy"], json!("p-book"), "its page, open, is the pin's");
+    // A favorite stays one: nothing to say, undone all the same. Any other new tab isn't undone.
+    let id = offered(&lib).map(|u| u["id"].clone());
+    by_person(&lib, "newTab", json!({ "windowId": 1, "url": "https://new.example/" }));
+    assert_eq!(offered(&lib).map(|u| u["id"].clone()), id);
+    by_person(&lib, "newTab", json!({ "windowId": 1, "split": true, "favoriteId": "fav-cal" }));
+    assert_eq!(offered(&lib).unwrap()["words"], json!(""));
+    undo(&lib);
+    assert!(lib.live("splits").values().all(|s| s["panes"].as_array().unwrap().len() == 2));
+}
+
+#[test]
+fn a_pins_page_closed_and_opened_again_is_not_brought_back_twice() {
+    let (_dir, lib) = full();
+    by_person(&lib, "closeTab", json!({ "windowId": 1, "tabId": "t-mail" }));
+    let web = json!({ "kind": "web", "browser": "safari", "profile": null });
+    let again =
+        json!({ "spaceId": "a", "url": "https://mail.example/", "title": "Mail", "target": web, "pinnedBy": "p-mail" });
+    assert!(lib.perform("addItem", &again).outcome.ok);
+    let was = lib.live("tabs").len();
+    undo(&lib);
+    assert_eq!(lib.live("tabs").len(), was);
+}
+
+#[test]
+fn a_front_tab_moved_away_is_in_front_again_once_undone() {
+    let (_dir, lib) = full();
+    by_person(&lib, "activateTab", json!({ "windowId": 1, "tabId": "t-three" }));
+    by_person(&lib, "moveTabToSpace", json!({ "windowId": 1, "tabId": "t-three", "spaceId": "b" }));
+    let back = undo(&lib);
+    assert_eq!(kinds(&back), [("activateTab".into(), json!("t-three"), Value::Null)]);
+    assert_eq!(lib.item("tabs", "t-three").unwrap()["spaceId"], json!("a"));
 }

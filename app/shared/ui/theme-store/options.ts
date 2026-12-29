@@ -9,6 +9,7 @@ import { themeText } from '../settings-form.ts';
 import { ownChoice, SIDES } from '../sidebar-side.ts';
 import { settingValueOk, SHARED_SIDEBAR_WIDTH, SIDEBAR_WIDTH } from '../theme-schema.ts';
 import { chosenFor, resetPatch, themeOptions, FONTS, type ThemeOption } from '../theme-options.ts';
+import { wearing } from '../theme-names.ts';
 import type { StoreTheme } from './entries.ts';
 
 export type Child = Node | string | null | undefined | false | readonly Child[];
@@ -19,7 +20,7 @@ type Row = { el: HTMLElement, mark(): void };
 
 /** The options theme `t` has in this app: Margin's, and its sidebar's. */
 export function optionCount(t: StoreTheme, features: Record<string, any> | null | undefined): number {
-  return themeOptions(t.id, { scheme: features?.themeScheme === true }).length + (t.facts ? 1 + Number(t.facts.sides.length > 1) : 0);
+  return themeOptions(wearing(t.id, features).id, { scheme: features?.themeScheme === true }).length + (t.facts ? 1 + Number(t.facts.sides.length > 1) : 0);
 }
 
 /** The options of theme `t`: their section, and its marks drawn again from what's saved. */
@@ -27,7 +28,9 @@ export function themeOptionsPart(rt: Rt, h: Make, t: StoreTheme, { say, tryIt }:
   const features = () => (rt.host.platform as { features?: Record<string, any> }).features ?? null;
   const settings = (): Record<string, any> => rt.state?.settings ?? {};
   const saved = (): Record<string, any> => { const own = settings().themes?.[t.id]; return own && typeof own === 'object' ? own : {}; };
-  const chosen = () => chosenFor(t.id, saved()) as Record<string, string | number | undefined>;
+  /** The theme it's drawn with, whose options it has: itself, but for one made here. */
+  const drawnWith = () => wearing(t.id, features()).id;
+  const chosen = () => chosenFor(drawnWith(), saved()) as Record<string, string | number | undefined>;
 
   // One request at a time, the last value after it: a slider or the color panel gives far more than can be drawn.
   let busy = false;
@@ -131,7 +134,7 @@ export function themeOptionsPart(rt: Rt, h: Make, t: StoreTheme, { say, tryIt }:
     return out;
   }
   // What a theme offers itself (theme.json `settings`), known while it's the one drawn; its width is Margin's (above).
-  const offered = () => (rt.themeInfo.id === t.id ? Object.entries((rt.themeInfo as { settings?: Record<string, Spec> }).settings ?? {}).filter(([key]) => key !== SIDEBAR_WIDTH).slice(0, 32) : []);
+  const offered = () => (rt.themeInfo.worn === t.id ? Object.entries((rt.themeInfo as { settings?: Record<string, Spec> }).settings ?? {}).filter(([key]) => key !== SIDEBAR_WIDTH).slice(0, 32) : []);
   function own([key, spec]: [string, Spec]): Row | null {
     const id = `own-${key}`, name = themeText(spec.label, 40) || key;
     const now = () => (Object.hasOwn(saved(), key) && settingValueOk(spec as any, saved()[key]) ? saved()[key] : spec.default);
@@ -153,7 +156,7 @@ export function themeOptionsPart(rt: Rt, h: Make, t: StoreTheme, { say, tryIt }:
 
   const list = h('div', { class: 'opts' });
   const reset = h('button', { class: 'b', 'data-key': 'opt:reset', click: () => {
-    save({ ...resetPatch(t.id), ...Object.fromEntries(offered().map(([key]) => [key, null])) });
+    save({ ...resetPatch(drawnWith()), ...Object.fromEntries(offered().map(([key]) => [key, null])) });
     if (ownChoice(settings(), t.id)) saveAll({ sidebarSides: sidesWith(null) });
     say(`${t.name}’s options are its own again.`);
     list.querySelector<HTMLElement>('button,input')?.focus({ preventScroll: true });
@@ -170,7 +173,7 @@ export function themeOptionsPart(rt: Rt, h: Make, t: StoreTheme, { say, tryIt }:
       const for_ = JSON.stringify([features()?.themeScheme === true, offered().map(([key]) => key)]);
       if (for_ !== made) {
         made = for_;
-        rows = [...themeOptions(t.id, { scheme: features()?.themeScheme === true }).map(margins), ...sidebar(), ...offered().map(own).filter((x) => x !== null)];
+        rows = [...themeOptions(drawnWith(), { scheme: features()?.themeScheme === true }).map(margins), ...sidebar(), ...offered().map(own).filter((x) => x !== null)];
         list.replaceChildren(...rows.map((r) => r.el));
       }
       const says = JSON.stringify([where, made]);

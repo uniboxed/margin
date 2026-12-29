@@ -191,10 +191,11 @@ function toward([L, C, h]: [number, number, number], down: boolean, grounds: Rgb
 
 /**
  * Everything a background is drawn from, in an appearance. `size`: the window's (the colours' layout depends on its
- * proportions; the contrast is checked over it). `moreContrast`: the system's "Increase contrast".
+ * proportions; the contrast is checked over it). `moreContrast`: the system's "Increase contrast". `quiet`: how much more
+ * the quieter words have than they need (small ones on a small ground, where its grain takes some).
  */
-export function lookOf(bg: Backdrop, appearance: Appearance, { moreContrast = false, size = { width: 1440, height: 900 }, picture = null }: {
-  moreContrast?: boolean, size?: { width: number, height: number },
+export function lookOf(bg: Backdrop, appearance: Appearance, { moreContrast = false, quiet = 0, size = { width: 1440, height: 900 }, picture = null }: {
+  moreContrast?: boolean, quiet?: number, size?: { width: number, height: number },
   /** The picture's samples, once read (none: drawn as without it). */
   picture?: PictureSamples | null,
 } = {}): Look {
@@ -223,7 +224,7 @@ export function lookOf(bg: Backdrop, appearance: Appearance, { moreContrast = fa
     if (alpha <= 0) break;
     alpha = Math.max(0, Math.round((alpha - 0.05) * 100) / 100);
   }
-  const fg2 = toward(dark ? [0.8, Math.min(keyC, 0.04), keyH] : [0.45, Math.min(keyC, 0.06), keyH], !dark, grounds, need);
+  const fg2 = toward(dark ? [0.8, Math.min(keyC, 0.04), keyH] : [0.45, Math.min(keyC, 0.06), keyH], !dark, grounds, need + quiet);
   const accent = toward(dark ? [0.78, Math.max(Math.min(keyC, 0.16), 0.08), keyH] : [0.52, Math.max(Math.min(keyC, 0.2), 0.1), keyH], !dark, grounds, 3);
   const fills = dark ? (moreContrast ? [0.14, 0.26] : [0.08, 0.16]) : (moreContrast ? [0.55, 0.95] : [0.3, 0.85]);
   const white = { r: 1, g: 1, b: 1 };

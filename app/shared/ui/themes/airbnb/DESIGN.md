@@ -17,7 +17,7 @@ pictures or words. The 3D things and the line icons are Margin's own.
   search's little headings; 11/13 under the tab bar's icons; 16/20 at 600 for a small heading and for a sheet's title; 22/28 at 600 for a
   section (a space's name); 26/30 and 32/36 at 600 for a page's title. Second lines are regular, in gray. No capitals.
 - **Grid**: 4 px, 16 at the sidebar's sides, 24 in cards and sheets. The header is 64 high (52 with the page's own toolbar), the round search 48,
-  opened 66; category tabs 66 with their names, 46 without. Tabs are 30 high, 1 px apart; pins, with their site under the name, 38; folders
+  opened 66; category tabs 40. Tabs are 30 high, 1 px apart; pins, with their site under the name, 38; folders
   and apps as tabs; menus' rows 36; favorites 40; the tab bar 52; buttons 48, small ones 34 to 36. The site itself is roomier: these are its
   proportions at the size of a sidebar, so that a day's tabs still fit.
 - **Corners**: pills are whole. A row 10, a button 8 to 12, a favorite 14, the page 16, a menu 12, cards 16 to 20, the
@@ -62,7 +62,7 @@ what's pressed. A press shrinks a thing a little (to 92 to 97 %). The search ope
 |---|---|
 | the header, the round search | the site's header scrolled a little: the small pill with its red button in the middle |
 | the window's buttons | the round steppers beside "Guests" |
-| the spaces | the category tabs: a 3D thing, the name, a black line under the one chosen |
+| the spaces | the category tabs: a 3D thing each, a black line under the one chosen, whose name is the heading under them |
 | favorites | listing cards: a picture with round corners, the heart in its corner, the name under it |
 | the space's name | a section's heading with its small round arrow |
 | the tabs | the search's list of places: a small picture, a name, a gray line; the one in front like a chosen option card |
@@ -71,8 +71,8 @@ what's pressed. A press shrinks a thing a little (to 92 to 97 %). The search ope
 
 ## When there's less room, and more
 
-- A category tab needs 50 px for its name: five spaces have theirs at the usual width, three at 175. More stand as things alone, eight to a
-  row, and a small card names the one pointed at.
+- The category tabs are one row of things, 40 high, and a small card names the one pointed at. More than fit are 32 apart and the row
+  scrolls. (With "Names only" a docked sidebar has the names, 50 px each at least, where they all fit.)
 - Under 236 px of width what stands in the first row over the page takes a second one; under about 206 the tab bar is its icons. A window as
   narrow as its sidebar has the search under the buttons.
 - In a short window menus' rows get lower (32, then 27), the tab bar loses its words and the big things of empty lists stay away.

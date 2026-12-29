@@ -74,7 +74,7 @@
         <m-if test="library.wide">
           <div class="lib-spaces" role="list" aria-label="Spaces">
             <m-for each="library.spaces" as="sp">
-              <section class="lib-card" role="listitem" m-attr:data-space-id="{{sp.id}}" m-attr:data-mark="{{sp.emoji}}" m-attr:aria-label="{{sp.name}}" m-class:active="{{sp.active}}" m-class:iconless="{{sp.iconless}}" m-style:--card-color="{{sp.color}}" m-style:--card-ground="{{sp.ground}}">
+              <section class="lib-card" role="listitem" m-ground="space" m-attr:data-space-id="{{sp.id}}" m-attr:data-mark="{{sp.emoji}}" m-attr:aria-label="{{sp.name}}" m-class:active="{{sp.active}}" m-class:iconless="{{sp.iconless}}" m-style:--card-color="{{sp.color}}" m-style:--card-ground="{{sp.ground}}">
                 <header class="lc-head" m-drag="space">
                   <i class="nx-well2" aria-hidden="true"></i>
                   <a class="lc-open" m-action="space.switch" m-arg="{{sp.id}}"><span class="lc-emoji nx-plate" aria-hidden="true"><b class="chip-icon">{{sp.emoji}}</b></span><span class="lc-name" m-rename="space">{{sp.name}}</span></a>
@@ -101,6 +101,7 @@
                 <footer class="lc-foot"><span class="lc-move" m-drag="space" data-help="Drag to move" aria-hidden="true"><!-- icon: move-all --><svg></svg></span><button class="lc-more" data-help="Space options" aria-label="Space options" m-action="space.menu" m-arg="{{sp.id}}"><!-- icon: more --><svg></svg></button></footer>
               </section>
             </m-for>
+            <div class="lc-new" role="listitem"><button class="lc-add" data-help="New Space" aria-label="New Space" m-action="space.new"><!-- icon: plus --><svg viewBox="0 0 16 16" aria-hidden="true"></svg></button></div>
           </div>
         </m-if>
       </section>

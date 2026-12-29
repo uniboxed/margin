@@ -103,10 +103,11 @@ impl Page {
         if self.hosted.is_some() { PressRoute::Host } else { PressRoute::None }
     }
 
-    /// Whether a press at `at` tells the page it was outside what has the keys (a field of Margin's wants them, and
-    /// the press is off the window's content or on Margin's own UI): `pressOutside`.
+    /// Whether a press at `at` tells the page it was outside what has the keys (a field of Margin's wants them) or lies
+    /// over the page (a sidebar out over it, which goes with it), and the press is off the window's content or on what
+    /// it hosts: `pressOutside`.
     pub fn press_outside(&self, at: Point, in_content: bool) -> bool {
-        self.field_keys && (!in_content || self.pointer.gets(at))
+        (self.field_keys || self.pointer.follows()) && (!in_content || self.pointer.gets(at))
     }
 
     /// A field of Margin's wants the keys, or let go (the page's `focus`: a field focused, a menu or prompt open).
@@ -190,6 +191,9 @@ mod tests {
         assert!(page.press_outside(p(-5.0, 10.0), false), "off the content, a field with the keys");
         page.set_field_keys(false);
         assert!(!page.press_outside(p(-5.0, 10.0), false), "no field: never");
+        page.pointer.set_want(crate::passthrough::Want::ALL);
+        assert!(page.press_outside(p(-5.0, 10.0), false), "a sidebar out over the page, no field: it goes with it");
+        assert!(!page.press_outside(p(120.0, 400.0), true), "on the sidebar itself: not");
         page.state = PageState::Loading;
         assert_eq!(page.press_route(at, false, Some(PAGE), None, true), PressRoute::None, "the page card not shown");
     }

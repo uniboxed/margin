@@ -5,7 +5,7 @@
 //! - **What's kept** is what an action changed and nothing else: each record as it was before and as the action left it
 //!   ([`Record`]). Putting it back touches only those: a record the action removed comes back, one it made goes, and of
 //!   one it changed only the fields it changed, and only where they're still as it left them. So a title that came in,
-//!   or a tab opened since, stays.
+//!   or a tab opened since, stays. How a split's panes lie is one field in this, a divider moved since a part of it.
 //! - **Which actions**: the ones [`words`] knows, asked by the person: the session marks those with `undo` in the
 //!   payload (session/ui.rs), so what Margin closes by itself (the auto-archive) is never offered. Any other action is
 //!   kept too when the page gives it words of its own (`undo: { words, group? }`): several requests with the same
@@ -14,7 +14,8 @@
 //!   back (a row dragged in its list; one page closed, ⇧⌘T's): no toast, ⌘Z all the same.
 //! - **Closed pages** come back as rows that aren't open, in their places, and only the one that was in front is shown.
 //!   A page brought back meanwhile (⇧⌘T, the Library) isn't brought back twice.
-//! - **A tab the change made and that's been opened since** stays, with its page: only one never opened goes.
+//! - **A tab the change made and that's been opened**, by it or since, stays, with its page: only one never opened goes.
+//! - **A page that's a pin's or favorite's** doesn't come back when that one has been opened again since: it has its page.
 
 use super::*;
 use crate::library::state::{Folder, state_of};
@@ -26,6 +27,8 @@ pub const UNDO: &str = "undo";
 pub const TAKEN: &[&str] = &[
     "addFavorite",
     "addToSplit",
+    "arrangeSplit",
+    "breakOutSplit",
     "clearToday",
     "closeSplitPane",
     "closeTab",
@@ -40,16 +43,20 @@ pub const TAKEN: &[&str] = &[
     "moveTabToSpace",
     "moveToSpace",
     "nestFolder",
+    "newTab",
     "orderSpaces",
     "pinFavorite",
     "pinTab",
     "removeArchive",
     "removeFavorite",
+    "removeFromSplit",
     "renameFavorite",
     "renameFolder",
     "renamePin",
     "renameTab",
     "setFolderIcon",
+    "swapSplit",
+    "toggleSplitAxis",
     "unpin",
 ];
 /// The changes kept, at most.
@@ -223,13 +230,18 @@ fn put_back(s: &LibState, e: &Entry, values: &Map<String, Value>, cx: &Cx) -> Op
         let now = here(&values, r.collection, &r.id);
         let back = match (&r.before, &r.after, now) {
             (None, Some(after), Some(now))
-                if r.collection == "tabs" && !same(now.get("lastUsed"), after.get("lastUsed")) =>
+                if r.collection == "tabs"
+                    && (after.get("lastUsed").and_then(Value::as_f64) > Some(0.0)
+                        || !same(now.get("lastUsed"), after.get("lastUsed"))) =>
             {
                 Some(bound_again(e, after, now))
             }
             (None, _, Some(_)) => None,
             (Some(before), None, None) => {
                 if r.collection == "tabs" {
+                    if open_again(&values, before) {
+                        continue;
+                    }
                     let url = text(before, "url");
                     if let Some(i) = opened.iter().position(|u| *u == url) {
                         opened.remove(i);
@@ -240,7 +252,9 @@ fn put_back(s: &LibState, e: &Entry, values: &Map<String, Value>, cx: &Cx) -> Op
                 Some(before.clone())
             }
             (Some(before), Some(after), Some(now)) => {
-                let back = unchanged_back(before, after, &now);
+                let split = r.collection == "splits" && laid(Some(before)) != laid(Some(after));
+                let left = if split && lie(after) == lie(&now) { dividers_as(after, &now) } else { now.clone() };
+                let back = unchanged_back(before, after, &left);
                 if back == now {
                     continue;
                 }
@@ -307,6 +321,16 @@ fn put_back(s: &LibState, e: &Entry, values: &Map<String, Value>, cx: &Cx) -> Op
     Some(splits::settle_splits(&super::super::model::settle_bindings(&next)))
 }
 
+/// The pin or favorite this page was the open one of has another now.
+fn open_again(values: &Map<String, Value>, tab: &Value) -> bool {
+    let own = |k: &Value, key: &str| {
+        let id = tab.get(key).filter(|v| v.as_str().is_some_and(|id| !id.is_empty()));
+        id.is_some() && k.get(key) == id && k.get("spaceId") == tab.get("spaceId")
+    };
+    let tabs = values.get("tabs").and_then(Value::as_object);
+    tabs.is_some_and(|l| l.values().any(|k| own(k, "pinnedBy") || own(k, "favoriteId")))
+}
+
 /// A tab the action made (a pin or favorite that wasn't open, dropped on the tabs) and opened since, `now`: it stays, or
 /// its page would be on screen with no row. It's the open page of the pin or favorite that comes back.
 fn bound_again(e: &Entry, after: &Value, mut now: Value) -> Value {
@@ -345,6 +369,42 @@ fn unchanged_back(before: &Value, after: &Value, now: &Value) -> Value {
     Value::Object(out)
 }
 
+/// How a split's panes are laid out in a record: their order, which way they run, their tree, each one's share.
+const LAID: [&str; 4] = ["panes", "axis", "tree", "ratios"];
+
+fn laid(split: Option<&Value>) -> [Option<&Value>; 4] {
+    LAID.map(|k| split.and_then(|v| v.get(k)))
+}
+
+/// The same with no shares: what only a divider moved leaves as it is.
+fn lie(split: &Value) -> [Option<Value>; 3] {
+    fn bare(v: &Value) -> Value {
+        match v {
+            Value::Array(l) => l.iter().map(bare).collect(),
+            Value::Object(o) => {
+                Value::Object(o.iter().filter(|(k, _)| *k != "ratios").map(|(k, v)| (k.clone(), bare(v))).collect())
+            }
+            v => v.clone(),
+        }
+    }
+    ["panes", "axis", "tree"].map(|k| split.get(k).map(bare))
+}
+
+/// A split as it is now, its dividers where the action left them. (One dragged since is part of the arrangement that's
+/// taken back, and no change of its own to undo: its shares alone kept the whole arrangement.)
+fn dividers_as(after: &Value, now: &Value) -> Value {
+    let mut out = now.clone();
+    if let (Some(o), Some(a)) = (out.as_object_mut(), after.as_object()) {
+        for k in ["tree", "ratios"] {
+            match a.get(k) {
+                Some(v) => drop(o.insert(k.into(), v.clone())),
+                None => drop(o.shift_remove(k)),
+            }
+        }
+    }
+    out
+}
+
 /// The same value, a number whichever way it's written (`5`, `5.0`).
 fn same(a: Option<&Value>, b: Option<&Value>) -> bool {
     match (a, b) {
@@ -353,20 +413,29 @@ fn same(a: Option<&Value>, b: Option<&Value>) -> bool {
     }
 }
 
-/// The item shown again once `e` is undone: the one in front when it was done, if that closed it, or if it changed the
-/// split that's on screen now. None: what's shown stays.
+/// The item shown again once `e` is undone: the one in front when it was done, if that closed it, moved it to another
+/// space, or changed the split that's on screen now. None: what's shown stays.
 fn front_again<'e>(s: &LibState, e: &'e Entry, cx: &Cx) -> Option<&'e str> {
     let front = e.front.as_deref()?;
     let closed = |r: &&Record| r.collection == "tabs" && r.id == front && r.before.is_some() && r.after.is_none();
     if e.records.iter().any(|r| closed(&r)) {
         return (!s.kept.contains_key(front)).then_some(front);
     }
+    let space = |v: &'e Option<Value>| v.as_ref().and_then(|v| v.get("spaceId"));
+    let left = |r: &&Record| r.collection == "tabs" && r.id == front && r.before.is_some();
+    if e.records.iter().find(left).is_some_and(|r| space(&r.before) != space(&r.after)) {
+        return Some(front);
+    }
     let shown = window_space(s, cx.win().as_deref()).and_then(|sp| front_of(s, sp, None, cx))?;
-    let panes = |v: &'e Option<Value>| v.as_ref().and_then(|v| v.get("panes")).and_then(Value::as_array);
-    let holds = |l: Option<&Vec<Value>>| l.is_some_and(|l| l.iter().any(|p| p.as_str() == Some(&*shown.id)));
+    let holds = |v: &Option<Value>| {
+        let panes = v.as_ref().and_then(|v| v.get("panes")).and_then(Value::as_array);
+        panes.is_some_and(|l| l.iter().any(|p| p.as_str() == Some(&*shown.id)))
+    };
+    // (Its panes, their order or how they lie: laid out anew only when its item is shown.)
     let changed = |r: &'e Record| {
-        let (before, after) = (panes(&r.before), panes(&r.after));
-        r.collection == "splits" && before != after && (holds(before) || holds(after))
+        r.collection == "splits"
+            && laid(r.before.as_ref()) != laid(r.after.as_ref())
+            && (holds(&r.before) || holds(&r.after))
     };
     e.records.iter().any(changed).then_some(front)
 }
@@ -415,7 +484,9 @@ fn words(s: &LibState, action: &str, payload: &Value, out: &Outcome) -> Option<S
         "deleteSpace" => Some(space("spaceId").map_or_else(|| "Deleted Space".into(), |n| format!("Deleted “{n}”"))),
         "moveTabToSpace" | "moveToSpace" => space("spaceId").map(|n| format!("Moved to {n}")).or(quiet),
         // (A pinned page put in a split leaves the pinned area: the one part of it that isn't on screen.)
-        "addToSplit" | "createSplit" if !gone("pins").is_empty() => Some("Moved out of Pinned".into()),
+        "addToSplit" | "createSplit" | "newTab" if !gone("pins").is_empty() => Some("Moved out of Pinned".into()),
+        // (A favorite's page put in a split. Any other new tab is closed, not undone.)
+        "newTab" if payload.get("split") != Some(&Value::Bool(true)) || payload.get("favoriteId").is_none() => None,
         _ => quiet,
     }
 }

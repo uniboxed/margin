@@ -58,4 +58,8 @@
   .ui-tool[data-tool=pin]:enabled:hover { background: #1f53c0; color: #ffffff; }
   .ui-row:enabled:is(:hover, [aria-expanded=true]) { background: var(--k-hover); color: var(--k-fg); }
   .ui-row:enabled:active { background: var(--yellow); color: #0c0c0e; }
+  /* The extensions' list: one that's pinned has its pin filled, as in the tiles; the others' are plain. */
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=true] { background: var(--blue); color: #ffffff; }
+  /* (Under the pointer too, which is still on it as it's pressed.) */
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=false]:enabled:hover { background: var(--k-hover); color: var(--k-fg); }
 }

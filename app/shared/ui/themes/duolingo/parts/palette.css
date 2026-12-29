@@ -20,7 +20,7 @@
 .duolingo .palette:not(:has(.result)) .results { display: none; }
 
 /* The answers. */
-.duolingo .palette .results { flex: 0 1 auto; display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; min-height: min(100%, calc(min(var(--rows), var(--m-results-floor, 0)) * 52px + 8px)); max-height: calc(var(--rows) * 52px + 8px); padding: 2px 16px 12px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; scroll-padding: 8px 0 12px; }
+.duolingo .palette .results { flex: 0 1 auto; display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; max-height: calc(var(--rows) * 52px + 8px); padding: 2px 16px 12px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; scroll-padding: 8px 0 12px; }
 .duolingo .palette .result { position: relative; flex: none; display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 46px; padding: 0 12px; border-radius: 12px; box-shadow: inset 0 0 0 2px var(--swan), 0 2px 0 var(--swan); color: inherit; }
 .duolingo .palette .result:hover { background: var(--polar); }
 .duolingo .palette .result:active { transform: translateY(2px); box-shadow: inset 0 0 0 2px var(--swan); }

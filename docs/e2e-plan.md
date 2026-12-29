@@ -151,7 +151,7 @@ Each test saves pictures for a person to look at, under `$MARGIN_E2E_SHOTS/<file
 | loader | leaving a page shows loading at once | Rewrite | `push loading` from `beforeunload`, the row busy |
 | loader | the same for a reload | Rewrite | As above |
 | loader | a page that stays: loading goes | Rewrite | As above (`post.test` compose asks before leaving) |
-| navigation | next/previous tab in order, wrapping | Rewrite | The app's key is `navigate` from the app; the page's ⌥⌘↓ still works in the page |
+| navigation | next/previous tab in order (favorites, pins and folders, tabs), wrapping | Rewrite | The app's key is `navigate` from the app; the page's ⌥⌘↓ still works in the page |
 | navigation | next/previous space and peek; the page doesn't get the keys | Rewrite | Peek is the overlay's |
 | navigation | the new-tab page handles the same keys | Rewrite | Linked, the new-tab page draws nothing; its keys still navigate |
 | navigation | fast presses all count | Port | Same chain, through `navigate`, with `switching`/`switch-done` pushes |

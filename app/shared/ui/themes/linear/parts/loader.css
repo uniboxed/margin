@@ -17,7 +17,7 @@
 .linear:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening .ln-mark { color: var(--ln-open); }
 .linear:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening .ln-ring { stroke-dasharray: 2.1 1.5; }
 .linear:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening .ln-fill { display: none; }
-.linear:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { color: var(--k-surface-fg); font-weight: 510; }
+.linear:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { color: var(--k-surface-fg); font-weight: 510; text-align: center; text-wrap: balance; }
 .arcadia.linear > m-page-restore > [m-restore-detail] { color: var(--k-surface-muted); font: 450 13px/19px var(--k-font); opacity: 1; }
 .arcadia.linear > m-page-restore > [m-restore-action] { min-height: 32px; padding: 0 14px; border-radius: 16px; background: var(--ln-invert); box-shadow: none; color: var(--ln-on-invert); font: 510 13px/20px var(--k-font); }
 .arcadia.linear > m-page-restore > [m-restore-action]:is(:hover, :active) { background: var(--ln-invert-hover); }

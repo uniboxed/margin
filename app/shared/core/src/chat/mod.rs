@@ -71,6 +71,12 @@ pub fn asked(name: &str, payload: &Map<String, Value>, window: Option<i64>) -> V
     json!({ "route": "chat", "event": event, "window": window })
 }
 
+/// The answer of what a page may ask by name and nothing does yet (library/changes.rs): a `code` the page reads
+/// (ui/ask/messages.ts `Answer`), the words for the log.
+pub fn not_there_yet() -> Value {
+    json!({ "route": "answer", "value": { "ok": false, "code": "notYet", "error": "not there yet" } })
+}
+
 /// The app's name in everything an AI is sent: here and nowhere else, so another can stand in for it (a trial with a
 /// real AI uses one).
 pub const APP_NAME: &str = "Margin";

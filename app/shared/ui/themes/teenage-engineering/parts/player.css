@@ -1,23 +1,22 @@
-/* The player: a tape deck. A strip of glass with two reels, turning while it plays; under it four keys and what it comes from. */
-.teenage-engineering .mini-player { position: relative; z-index: 4; flex: none; height: 79px; color: var(--k-fg); }
+/* The player: a tape deck. A strip of glass with a reel, turning while it plays, and the one key that matters; the others and
+   what it comes from come up over it under the pointer, and that strip stays where it is. */
+.teenage-engineering .mini-player { position: relative; z-index: 4; flex: none; height: 44px; color: var(--k-fg); }
 .teenage-engineering .mini-deck { position: absolute; inset: auto 0 0; display: flex; flex-direction: column-reverse; gap: 1px; max-height: min(279px, 60vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; box-shadow: var(--tile); background: var(--seam); }
-.teenage-engineering .mini-card { position: relative; flex: none; display: flex; flex-direction: column; gap: 1px; height: 79px; background: var(--seam); }
-.teenage-engineering .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { overflow: clip; }
+.teenage-engineering .mini-card { position: relative; flex: none; box-sizing: border-box; height: 79px; background: var(--seam); }
+.teenage-engineering .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { overflow: clip; box-shadow: none; clip-path: inset(calc(100% - 45px) -1px -1px); }
 .teenage-engineering .mini-player:not(:hover, :has(:focus-visible)) .mini-card ~ .mini-card { display: none; }
 /* (More than one: the next deck's edge shows over the first.) */
 .teenage-engineering .mini-player:has(.mini-card + .mini-card):not(:hover, :has(:focus-visible))::before { content: ""; position: absolute; z-index: -1; inset: -5px 6px auto; height: 10px; border-radius: 3px 3px 0 0; background: var(--glass); box-shadow: var(--tile); }
 .teenage-engineering .mini-player:is(:hover, :has(:focus-visible)) .mini-deck:has(.mini-card + .mini-card) { box-shadow: var(--tile), 0 -8px 20px rgb(0 0 0 / 26%); }
-.teenage-engineering .mini-info { flex: none; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; height: 44px; padding: 0 9px; background: var(--glass); box-shadow: var(--glass-edge); color: var(--glass-ink); text-align: left; }
+.teenage-engineering .mini-info { position: absolute; left: 0; bottom: 0; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: calc(100% - 45px); height: 44px; padding: 0 9px; background: var(--glass); box-shadow: var(--glass-edge); color: var(--glass-ink); text-align: left; }
 .teenage-engineering .mini-info:hover { background: var(--glass-hover); }
 .teenage-engineering .te-reel { flex: none; width: 30px; height: 30px; }
 .teenage-engineering .te-reel svg { display: block; width: 30px; height: 30px; fill: none; stroke: var(--glass-ink); stroke-width: 1; }
-.teenage-engineering .te-reel .te-tape { stroke: #58a6ff; }
-.teenage-engineering .mini-text ~ .te-reel svg { stroke: var(--glass-lit); }
-.teenage-engineering .mini-card.paused .te-reel :is(svg, .te-tape) { stroke: var(--glass-dim); }
-.teenage-engineering .mini-text { flex: 1; min-width: 0; display: grid; text-align: center; }
+.teenage-engineering .mini-card.paused .te-reel svg { stroke: var(--glass-dim); }
+.teenage-engineering .mini-text { flex: 1; min-width: 0; display: grid; }
 .teenage-engineering .mini-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 400; line-height: 16px; }
 .teenage-engineering .mini-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--glass-dim); font: 500 11px/14px var(--tech); }
-.teenage-engineering .mini-controls { flex: none; display: grid; grid-template-columns: 38px repeat(4, minmax(0, 1fr)); gap: 1px; height: 34px; }
+.teenage-engineering .mini-controls { display: grid; grid-template-columns: 38px repeat(3, minmax(0, 1fr)); gap: 1px; height: 34px; }
 .teenage-engineering .mini-source { display: grid; place-items: center; background: var(--face); }
 .teenage-engineering .mini-art { display: grid; place-items: center; width: 20px; height: 20px; overflow: hidden; border-radius: 3px; object-fit: cover; }
 .teenage-engineering .mini-art.small { width: 18px; height: 18px; border-radius: 0; object-fit: contain; }
@@ -27,7 +26,7 @@
 .teenage-engineering .mini-btn:enabled:hover::before { background: var(--key-hover); }
 .teenage-engineering .mini-btn:enabled:active::before { background: var(--k-press); box-shadow: var(--down); }
 .teenage-engineering .mini-btn:enabled:active > svg { transform: translateY(1px); }
-.teenage-engineering .mini-play { color: var(--pad-ink); }
+.teenage-engineering .mini-play { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; color: var(--pad-ink); }
 .teenage-engineering .mini-play::before { background: var(--pad-key); box-shadow: var(--pad-up); }
 .teenage-engineering .mini-play:enabled:hover::before { background: var(--pad-hover); }
 .teenage-engineering .mini-play:enabled:active::before { background: var(--pad-key); box-shadow: var(--pad-down); }
@@ -36,7 +35,7 @@
 .teenage-engineering .mini-btn:disabled svg { opacity: .35; }
 .teenage-engineering .mini-btn:not(.muted) .k-off, .teenage-engineering .mini-btn.muted .k-i:not(.k-off) { display: none; }
 .teenage-engineering .mini-btn.muted { color: var(--orange-ink); }
-.teenage-engineering .mini-dismiss { position: absolute; z-index: 1; top: 10px; right: 10px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 3px; background: var(--glass-2); color: var(--glass-ink); visibility: hidden; }
+.teenage-engineering .mini-dismiss { position: absolute; z-index: 1; bottom: 10px; right: 53px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 3px; background: var(--glass-2); color: var(--glass-ink); visibility: hidden; }
 .teenage-engineering .mini-dismiss svg.k-i { width: 16px; height: 16px; }
 .teenage-engineering .mini-card:is(:hover, :has(:focus-visible)) .mini-dismiss { visibility: visible; }
 .teenage-engineering .mini-dismiss:hover { background: var(--glass-ink); color: var(--glass); }
@@ -45,11 +44,7 @@
 .teenage-engineering .mini-btn:focus-visible { outline: none; }
 .teenage-engineering .mini-btn:focus-visible::before { outline: var(--focus); outline-offset: -1px; }
 .teenage-engineering.creating .margin-sidebar .mini-player { display: none; }
-@container te (max-width: 212px) {
-  .teenage-engineering .mini-text ~ .te-reel, .teenage-engineering .mini-source { display: none; }
-  .teenage-engineering .mini-text { text-align: left; }
-  .teenage-engineering .mini-controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
+.teenage-engineering .mini-player:not(:hover, :has(:focus-visible)) :is(.mini-source, .mini-btn:not(.mini-play)) { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   .teenage-engineering .mini-card:not(.paused) .te-reel { animation: teenage-engineering-reel 2.6s linear infinite; }
   .teenage-engineering .mini-player:is(:hover, :has(:focus-visible)) .mini-card ~ .mini-card { animation: teenage-engineering-rise 140ms var(--t); }

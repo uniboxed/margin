@@ -91,6 +91,9 @@ bool margin_page_slot(const MarginPage *page, MarginSlotView *out); // false: no
 void margin_page_catch(const MarginPage *page, MarginCatchView *out);
 void margin_page_set_buttons(MarginPage *page, const MarginRect *controls, bool full_screen); // controls in the content, NULL: none
 void margin_page_pointer(MarginPage *page, MarginPoint at, MarginRect content, bool buttons_down, double now, MarginPointer *out);
+void margin_page_pointer_look(MarginPage *page, MarginPoint at, MarginRect content, bool buttons_down, double now, MarginPointer *out); // with no event: `push` when it isn't where it was last told
+bool margin_page_pointer_gone(MarginPage *page); // over it no more, wherever it is: whether the page is told
+bool margin_page_pointer_follows(const MarginPage *page); // a sidebar is out over its page
 bool margin_page_pointer_again(MarginPage *page, MarginPoint at, MarginRect content);
 bool margin_page_gets(const MarginPage *page, MarginPoint at);
 uint8_t margin_page_press_route(const MarginPage *page, MarginPoint at, bool on_hits, const MarginRect *page_rect, const MarginRect *card, bool here); // 0 none, 1 caught, 2 tap or host, 3 host
@@ -143,6 +146,8 @@ uint8_t *margin_keys_rebind(MarginKeys *keys, const uint8_t *bindings_json, size
 uint8_t *margin_keys_set_active(MarginKeys *keys, bool active, size_t *out_len);
 uint8_t *margin_keys_set_quit_guard(MarginKeys *keys, bool active, size_t *out_len);
 uint8_t *margin_keys_set_app_key_guard(MarginKeys *keys, bool active, size_t *out_len);
+// The keyboard layout's letters for the guards' keys ({ "KeyW": key code, … }): { taken }.
+uint8_t *margin_keys_set_letters(MarginKeys *keys, const uint8_t *letters_json, size_t len, size_t *out_len);
 // Open in ⟨space⟩'s key in a quick window held or let go: { taken }.
 uint8_t *margin_keys_set_quick_key_guard(MarginKeys *keys, bool active, size_t *out_len);
 MarginKeyHit margin_keys_press(MarginKeys *keys, uint32_t id, double now, double delay, double interval);
@@ -186,6 +191,8 @@ uint8_t *margin_library_rules(MarginLibrary *library, const uint8_t *name, size_
 // The theme of the space a Margin window shows (its own space's, else the first's), typed (a draw's): its length (over
 // `cap`: ask again), -1: none (the profile's).
 ptrdiff_t margin_library_space_theme(const MarginLibrary *library, int64_t window, uint8_t *buf, size_t cap);
+// The theme `id` is drawn with (one made here: the built-in one it was made of; any other: itself), the same way.
+ptrdiff_t margin_library_theme_base(const MarginLibrary *library, const uint8_t *id, size_t len, uint8_t *buf, size_t cap);
 // The appearance of the space a Margin window shows (its background's, the space found as its theme is): 1 light,
 // 2 dark, 0 none (the system's).
 int32_t margin_library_space_appearance(const MarginLibrary *library, int64_t window);
@@ -521,6 +528,11 @@ ptrdiff_t margin_page_text(const MarginPage *page, uint8_t which, uint8_t *buf, 
 // `rects` of them), 5 chrome (has_rect: controls; drags as rects), 6 focus (flag; flag2: one wanted the keys before), 7 counts (a, b), 8 the pointer's
 // wants, 9 full screen, 10 resizing (flag on, flag2 divider), 11 haptic (flag: a level's change), 12 unused (was a cut pane's slide), 13 ask (text
 // `{ name, arg }`), 14 log (flag warn; text), 15 drawn (a: the last layout push it drew)); `text` freed with margin_buffer_free. `said_rects`: the rects it read.
+// Whether the app has a feature, by its name (page/features.rs): what its page is told in the hello, asked by the Swift.
+bool margin_has_feature(const uint8_t *name, size_t len);
+// What Margin knows about itself (dist/app/facts.json, chat/facts.rs), handed over once at the start; any thread. False:
+// it couldn't be read, and nothing changed.
+bool margin_facts_set(const uint8_t *file, size_t len);
 // The hello: its JSON text (freed with margin_buffer_free).
 typedef struct MarginSaid { uint8_t kind; bool flag; bool flag2; bool has_rect; int64_t a; int64_t b; MarginRect rect; size_t rects; uint8_t *text; size_t text_len; } MarginSaid;
 typedef struct MarginHelloFacts {
@@ -542,7 +554,7 @@ uint64_t margin_page_drawn_mark(const MarginPage *page);
 bool margin_page_drawn_through(const MarginPage *page, uint64_t mark);
 uint8_t *margin_page_margin_page_message(const uint8_t *page, size_t len, size_t *out_len); // page null: the launcher
 uint8_t *margin_page_windows_list(int64_t window, bool full_screen, bool focused, size_t *out_len); // freed with margin_buffer_free
-uint8_t *margin_page_push_message(uint8_t kind, bool on, double x, double y, size_t *out_len); // 0 pageHosted, 1 pageSlides, 2 pointer, 3 pointerLeft, 4 hoverAt (x NaN: none), 5 pressOutside
+uint8_t *margin_page_push_message(uint8_t kind, bool on, double x, double y, size_t *out_len); // 0 pageHosted, 1 pageSlides, 2 pointer (on: a button held), 3 pointerLeft (x NaN: gone), 4 hoverAt (x NaN: none), 5 pressOutside
 uint8_t *margin_page_hosted_frames_text(const MarginPage *page, uint8_t which, MarginRect content, size_t *out_len); // 0 hostedFrame's rect, 1 hostedFrames' list
 size_t margin_page_holes(const MarginPage *page, MarginRect *out, size_t cap);
 size_t margin_page_pane_holes(const MarginPage *page, MarginPaneHole *out, size_t cap);

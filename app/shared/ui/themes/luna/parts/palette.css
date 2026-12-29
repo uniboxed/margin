@@ -1,6 +1,6 @@
 /* The command bar, two ways. For the address: the list that drops from the toolbar's field, the field at its top where the
    address was. For a new tab (.start): the menu that stands on the green button, two columns, blue at its head and foot. */
-.luna .palette-layer { position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 55; }
+.luna .palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 55; }
 .arcadia.luna[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
 .luna .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: transparent; }
 .luna .palette {
@@ -25,7 +25,7 @@
 .luna .palette .site-hint:focus-visible { outline: 1px dotted currentColor; }
 .luna .palette :is(.site-hint kbd, .cap) { box-sizing: border-box; min-width: 19px; height: 18px; padding: 0 4px; border: 1px solid var(--x-soft); border-radius: 2px; background: var(--x-paper); color: var(--x-dim); font: 11px/15px var(--k-font); text-align: center; }
 /* The answers. */
-.luna .palette .results { flex: 1 1 auto; box-sizing: border-box; min-height: min(320px, calc(var(--m-results-floor, 0) * 30px + 7px)); padding: 3px; overflow: hidden auto; overflow-anchor: none; overscroll-behavior: none; border-top: 1px solid var(--x-soft); }
+.luna .palette .results { flex: 1 1 auto; box-sizing: border-box; padding: 3px; overflow: hidden auto; overflow-anchor: none; overscroll-behavior: none; border-top: 1px solid var(--x-soft); }
 .luna .palette:not(:has(.result)) .results { display: none; }
 .luna .palette .result { position: relative; display: flex; align-items: center; gap: 7px; box-sizing: border-box; height: 30px; padding: 0 6px; }
 .luna .palette .result-section { padding: 8px 7px 4px; color: var(--x-dim); font-size: 11px; font-weight: 700; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -103,7 +103,7 @@
 .luna .start .result > .detail { grid-area: 2 / 2; font-size: 11px; line-height: 14px; }
 .luna .start .result:has(> .detail) > .spacer, .luna .start .detail .dash { display: none; }
 
-.luna .start-more { position: absolute; z-index: 6; box-sizing: border-box; left: calc(50% - var(--start-w) / 2); bottom: calc(50% - var(--start-h) / 2); width: var(--start-w); height: var(--start-h); pointer-events: none; font: 13px/1.2 var(--k-font); color: #fff; }
+.luna .start-more { position: absolute; z-index: 56; box-sizing: border-box; left: calc(50% - var(--start-w) / 2); bottom: calc(50% - var(--start-h) / 2); width: var(--start-w); height: var(--start-h); pointer-events: none; font: 13px/1.2 var(--k-font); color: #fff; }
 .arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .start-more { left: 0; bottom: var(--k-foot); }
 .luna .start-places { position: absolute; top: 84px; right: 2px; bottom: 40px; width: calc(var(--start-side) - 2px); box-sizing: border-box; padding: 5px 4px; overflow: hidden auto; overscroll-behavior: none; pointer-events: auto; border-top: 2px solid #f0912b; border-left: 1px solid light-dark(#95bdee, #46588f); background: light-dark(#d3e5fa, #26304f); color: light-dark(#0b2a66, #e2eaff); }
 .arcadia.luna .start-place { display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 7px; border-radius: 0; color: inherit; font: inherit; text-align: left; }
