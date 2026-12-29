@@ -291,7 +291,9 @@ impl Facts {
             }
             if score > 0.0 {
                 // (The question names it whole: "What's a space?" is about spaces, more than about a space's color.)
-                if !f.name_words.is_empty() && f.name_words.iter().all(|w| asked.contains(w)) {
+                // A Settings button's label alone (e.g. “Show” beside every browser) doesn't name the row.
+                let button = f.kind == Kind::Thing && !f.place.is_empty();
+                if !button && !f.name_words.is_empty() && f.name_words.iter().all(|w| asked.contains(w)) {
                     score *= 1.5;
                 }
                 // (A long line has more words to be hit by chance.)
