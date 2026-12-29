@@ -595,7 +595,10 @@ mod tests {
             };
             assert_eq!(named(&from_settings, "next-tab"), vec![(45, 0x1800)], "Margin's Settings' ⌃⌥N, not ⌥⌘↓");
             assert!(named(&from_settings, "toggle-pin").is_empty(), "the pin's key off");
-            assert_eq!(from_settings.as_array().map(Vec::len), Some(AppCommand::ALL.len() - AppCommand::LATER.len() - 1));
+            assert_eq!(
+                from_settings.as_array().map(Vec::len),
+                Some(AppCommand::ALL.len() - AppCommand::LATER.len() - 1)
+            );
             let none = take(margin_keys_settings_bindings(std::ptr::null(), 0, &mut len), len);
             assert_eq!(none, defaults, "no settings: the defaults");
             let d = defaults.to_string();

@@ -335,7 +335,7 @@ impl Wire for Http {
                 }
             }
         } else if self.body.len() < 8192 {
-            self.body.push_str(&piece[..piece.floor_char_boundary((8192 - self.body.len()).min(piece.len()))]);
+            self.body.push_str(&piece[..super::super::whole_bytes(piece, 8192 - self.body.len())]);
         }
         match json::string(v.get("failed")) {
             Some("no-key") => out.extend(self.end(Some(Trouble::SignedOut))),

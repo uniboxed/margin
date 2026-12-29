@@ -212,7 +212,7 @@ impl Log {
             } else if let Some(t) = talk.turns.iter_mut().filter(|t| t.text.len() > 4).max_by_key(|t| t.text.len()) {
                 // Escapes and long letters can put even the last answer over the byte limit. Keep the steps and Undo.
                 let keep = t.text.len().saturating_sub(text.len() - TALK_MAX + '…'.len_utf8());
-                t.text.truncate(t.text.floor_char_boundary(keep));
+                t.text.truncate(super::whole_bytes(&t.text, keep));
                 t.text.push('…');
             } else {
                 return Err(io::Error::new(io::ErrorKind::InvalidData, "Chat too large"));

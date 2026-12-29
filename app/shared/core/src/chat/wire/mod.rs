@@ -321,9 +321,13 @@ impl Messages {
                 loop {
                     // Skip the whole body of an oversized message. A header in its text isn't another message.
                     if self.discard != 0 {
-                        let n = self.discard.min(self.held.len());
-                        self.held.drain(..self.held.ceil_char_boundary(n));
+                        let mut n = self.discard.min(self.held.len());
                         self.discard -= n;
+                        // A bad length can end inside a letter. Discard the rest of that letter too.
+                        while !self.held.is_char_boundary(n) {
+                            n += 1;
+                        }
+                        self.held.drain(..n);
                         if self.held.is_empty() {
                             break;
                         }

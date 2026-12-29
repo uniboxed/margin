@@ -268,6 +268,9 @@ fn too_large_a_message_is_dropped_whatever_the_cut() {
     let header = format!("Content-Length: {}\r\n\r\n", long.len() + nested.len());
     assert!(m.push(&format!("{header}{nested}")).is_empty());
     assert_eq!(m.push(&format!("{long}Content-Length: 2\r\n\r\n[]")), ["[]"]);
+    let header = format!("Content-Length: {}\r\n\r\n", long.len() + 1);
+    assert!(m.push(&format!("{header}{long}")).is_empty());
+    assert_eq!(m.push("🌊Content-Length: 2\r\n\r\n[]"), ["[]"]);
 }
 
 #[test]

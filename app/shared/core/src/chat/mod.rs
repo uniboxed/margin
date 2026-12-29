@@ -85,6 +85,15 @@ pub fn not_there_yet() -> Value {
 /// real AI uses one).
 pub const APP_NAME: &str = "Margin";
 
+/// How many bytes fit without cutting through a letter.
+fn whole_bytes(text: &str, limit: usize) -> usize {
+    let mut n = limit.min(text.len());
+    while !text.is_char_boundary(n) {
+        n -= 1;
+    }
+    n
+}
+
 /// A text cut to `most` characters, `…` at its end when something is gone.
 pub fn cut(text: &str, most: usize) -> String {
     if text.chars().count() <= most {

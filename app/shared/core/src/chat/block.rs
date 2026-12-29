@@ -143,11 +143,7 @@ impl Reader {
         let mut out = Vec::new();
         let mut text = text;
         if self.size + text.len() > ANSWER_MAX {
-            let mut room = ANSWER_MAX.saturating_sub(self.size);
-            while !text.is_char_boundary(room) {
-                room -= 1;
-            }
-            text = &text[..room];
+            text = &text[..super::whole_bytes(text, ANSWER_MAX.saturating_sub(self.size))];
             self.long = true;
         }
         self.size += text.len();
