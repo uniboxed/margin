@@ -27,3 +27,11 @@ test('a space can follow Settings or choose the same browser explicitly, includi
   assert.equal(spacePlaces(setup, gone)?.name, 'Chrome (not connected)');
   for (const id of ['@gone', 'chrome:old', 'edge']) assert.equal(placePatch(setup, gone, id), null);
 });
+
+test('a browser’s own settings can time out without changing where new pages open', () => {
+  const open = (stage: string) => browserRows({browserSetup: { ...setup, browsers: setup.browsers.map(b => ({ ...b, stage })) }}, [], 'chrome')
+    .find(r => r.id === 'browserSettings:chrome')!;
+  assert.equal(open('opening').disabled, true);
+  assert.equal(open('notOpened').label, 'Try Again');
+  assert.match(open('notOpened').help, /didn’t open/);
+});

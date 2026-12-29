@@ -547,6 +547,7 @@ export function installSettings(rt: SettingsHost) {
       if (f && id === 'boosts') return rt.dispatch('boost.gallery', undefined, 'behavior') !== false;
       if (f && id === 'easels') return rt.dispatch('library.section', 'easels', 'behavior') !== false;
       if (f && id === 'accessHelp') return rt.host.perform?.('browser.fix', { browser: 'margin', action: 'access' }) === true;
+      if (f && id === 'loginItems') return rt.host.perform?.('settings.login') === true;
       if (f && id === 'about') return rt.host.perform?.('settings.about') === true;
       if (f && id.startsWith('rule:')) return rt.dispatch('library.section', 'routing', 'behavior') !== false;
       if (id === 'useShortcut' && f && rt.ui.settingsConflict) {

@@ -108,10 +108,20 @@ final class DataSetWindowSource {
             readDefaultBrowser()
             if defaultBrowser != nil, active == nil {
                 active = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-                    MainActor.assumeIsolated { self?.readDefaultBrowser(); self?.readBrowserSetup() }
+                    MainActor.assumeIsolated { self?.readDefaultBrowser(); self?.readWindowLogin(); self?.readBrowserSetup() }
                 }
             }
         }
+    }
+    var windowLogin = false { didSet { readWindowLogin() } }
+    private var loginNow: (on: Bool, needsApproval: Bool)?
+    private func readWindowLogin() {
+        guard windowLogin else { return }
+        let now = WindowLogin.state
+        guard now.on != loginNow?.on || now.needsApproval != loginNow?.needsApproval else { return }
+        loginNow = now
+        edits += 1
+        onChange?()
     }
     private var isDefaultBrowser: Bool?
     // What was asked of macOS while its own question is up (drawn as `defaultBrowserPending`: Settings says what it waits for).
@@ -211,6 +221,10 @@ final class DataSetWindowSource {
     // (As macOS says it now, and the pages' JIT as this start has it: never kept.)
     private var extra: JSONObject {
         var out: JSONObject = [:]
+        if let loginNow {
+            out["openAtSignIn"] = loginNow.on
+            out["openAtSignInTurnedOff"] = loginNow.needsApproval
+        }
         if let on = isDefaultBrowser { out["defaultBrowser"] = on }
         if let on = askedDefaultBrowser { out["defaultBrowserPending"] = on }
         if let jit = pageJIT() { out[OverlayJIT.stateKey] = jit }
@@ -235,6 +249,11 @@ final class DataSetWindowSource {
         guard type == "updateSettings" || type == "updateThemeSettings" else { return nil }
         var payload = payload
         if type == "updateSettings", var patch = payload["patch"] as? JSONObject {
+            if let on = patch.removeValue(forKey: "openAtSignIn") as? Bool, windowLogin {
+                WindowLogin.set(on)
+                loginNow = nil
+                readWindowLogin()
+            }
             // (Margin as the default browser: macOS's own setting, changed through macOS, never kept.)
             if let on = patch.removeValue(forKey: "defaultBrowser") as? Bool, let defaultBrowser {
                 Diagnostics.note("default browser: Margin \(on ? "" : "no longer ")asked to be macOS's default browser")

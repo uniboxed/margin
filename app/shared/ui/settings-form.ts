@@ -503,6 +503,7 @@ function windowFields(s: any, f: any, ui: SettingsContext, keys: SettingsField[]
       else if (typeof s.defaultBrowserPending === 'boolean') { help = 'Waiting for your answer to macOS…'; disabled = true; }
     }
     if (id === 'openAtSignIn' && s.openAtSignInTurnedOff) {
+      value = false;
       help = mac ? 'Turned off in System Settings, under Login Items.' : 'Turned off in Windows Settings › Apps › Startup.';
       disabled = true;
     }
@@ -536,6 +537,9 @@ function windowFields(s: any, f: any, ui: SettingsContext, keys: SettingsField[]
     add(field({ id, kind, label: r.button || name, title: r.button ? name : '', help, disabled, inactive: !!missing,
       placeholder: kind === 'list' ? 'mail.example.com' : '', options, value: String(value ?? ''), checked: value === true,
     }), at, r.retired ? 'From before' : r.group);
+    if (id === 'openAtSignIn' && s.openAtSignInTurnedOff && mac) {
+      add(field({ id: 'loginItems', kind: 'button', label: 'Open Login Items', joined: true }), at);
+    }
   }
   if (ready) {
     const after = result.findLastIndex(x => x.page === 'browsing' && !x.group);

@@ -2062,6 +2062,10 @@ final class LibraryWindowSource: MarginWindowSource {
     // mapped back to its item, the settings' own, the pasteboard's, the session's flows, `addFavorite`'s scope from the
     // settings, ⌘W, the requests that need nothing): carried out here as it says.
     @discardableResult func perform(_ type: String, _ payload: JSONObject) -> JSONObject? {
+        if type == "settings.login" {
+            WindowLogin.show()
+            return ["ok": true, "result": NSNull()]
+        }
         if type == "settings.about" {
             if !PrivateCalls.inTests { NSApp.orderFrontStandardAboutPanel(nil) }
             return ["ok": true, "result": NSNull()]

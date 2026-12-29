@@ -49,3 +49,15 @@ test('changes give the previous and current values and resetting leaves system c
   assert.match(rows[1].help, /12 hours/);
   assert.deepEqual(resetPatch({ defaultBrowser: true, openAtSignIn: true, shortcuts: {}, theme: 'a', nestAppTabs: false, archiveAfterHours: 168 }), { nestAppTabs: null, archiveAfterHours: null });
 });
+
+test('the login item is off by default and respects the system’s refusal, and asking leaves the last quit plan intact', () => {
+  const fields = (settings: any) => settingsFields(settings, features, { os: 'mac', browsers: PAGE_BROWSERS });
+  const login = (s: any) => fields(s).find(r => r.id === 'openAtSignIn')!;
+  assert.equal(login({}).checked, false);
+  assert.equal(login({ openAtSignIn: true }).checked, true);
+  const off = { openAtSignIn: true, openAtSignInTurnedOff: true };
+  assert.equal(login(off).checked, false);
+  assert.equal(login(off).disabled, true);
+  assert.ok(fields(off).some(r => r.id === 'loginItems' && r.label === 'Open Login Items'));
+  assert.equal(fields({ askBeforeQuit: true, appsAtQuit: 'keep' }).find(r => r.id === 'whenQuit')?.value, 'ask');
+});

@@ -1324,6 +1324,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           return true;
         // Settings › Browser's buttons (settings-form.ts BROWSER_NEEDS; app/engines/chromium/mac/ChromiumSetup.swift) and the
         // page's cards': a browser's host file written again, its Extensions page opened, or one open outside Margin quit or shown.
+        case 'settings.login':
         case 'settings.about':
           if (!appWindow) return false;
           void post('perform', { name, arg: {} }).catch(() => {});

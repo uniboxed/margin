@@ -15,6 +15,7 @@ pub const FEATURES: &[Feature] = &[
     Feature::BrowserChoice,
     Feature::SaveMemory,
     Feature::DefaultBrowser,
+    Feature::OpenAtSignIn,
     Feature::QuickWindows,
     Feature::ThemeStore,
     Feature::WindowHover,

@@ -321,3 +321,7 @@ known address, one navigating and any open site all postpone it.
 `hostBrowserPage { page: "settings", url }` is app-only and has no item. The URL
 must be the browser’s built-in settings root. It returns the new window id as
 the existing site and extension requests do.
+
+On the Mac `openAtSignIn` and `openAtSignInTurnedOff` describe the window’s
+system login item. The app handles the former in `updateSettings` before
+saving the rest. `settings.login` opens the system’s Login Items page.
