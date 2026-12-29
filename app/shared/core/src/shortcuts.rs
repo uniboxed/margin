@@ -1680,7 +1680,11 @@ mod tests {
     #[test]
     fn the_defaults() {
         let mac = default_bindings(Os::MacOs);
-        assert_eq!(mac.len(), AppCommand::ALL.len() - AppCommand::LATER.len(), "every command a key by default on the Mac");
+        assert_eq!(
+            mac.len(),
+            AppCommand::ALL.len() - AppCommand::LATER.len(),
+            "every command a key by default on the Mac"
+        );
         // (Those on no OS yet have none, whatever a person's settings say; the ones they'll have are free.)
         for command in AppCommand::LATER {
             assert_eq!(default_for(*command, Os::MacOs), None, "{command:?}");
