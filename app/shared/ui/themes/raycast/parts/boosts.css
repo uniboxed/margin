@@ -2,6 +2,7 @@
 @layer margin-boosts {
   .ui-bar { min-height: 44px; flex-wrap: nowrap; padding: 0 9px; border: 0; }
   .ui-bar, .editor .ui-foot { background: var(--rc-sheet); }
+  dialog:not(.editor) .ui-bar { gap: 8px; }
   dialog:not(.editor) .ui-foot { position: sticky; bottom: 0; padding: 9px 14px 10px; background: var(--own-paper); }
   .editor .ui-close svg { width: 14px; height: 14px; padding: 0; background: none; }
   .editor .ui-close path { stroke: currentColor; stroke-width: 2; }
