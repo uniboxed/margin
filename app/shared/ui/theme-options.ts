@@ -195,7 +195,7 @@ export const OPTION_NAMES = {
   rows: ['--row-h', '--k-row'],
   tiles: ['--tile-h', '--k-tile'],
   corners: ['border-radius', 'border-top-left-radius', 'border-top-right-radius', 'border-bottom-left-radius', 'border-bottom-right-radius',
-    '--k-r', '--k-r-field', '--k-r-card', '--frame-radius', '--float-radius', '--card-radius', '--radius', '--panel-r', '--out', '--in', '--m-toolbar-radius'],
+    '--k-r', '--k-r-field', '--k-r-card', '--frame-radius', '--float-radius', '--card-radius', '--panel-radius', '--radius', '--panel-r', '--out', '--in', '--m-toolbar-radius'],
   font: ['--k-font', '--font'],
   gap: ['--frame-inset'],
 } as const;

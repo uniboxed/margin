@@ -6,7 +6,7 @@
 }
 .arcadia.beos[m-space-blend-appearance]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: transparent; }
 /* Out over the page: a strip of the desktop with the Deskbar on it, where it always is. */
-.arcadia.beos:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { z-index: 2; width: calc(var(--width) - 5px); padding-right: 8px; background-clip: border-box; border-right: 1px solid var(--b-edge); transform: translateX(-101%); visibility: hidden; }
+.arcadia.beos:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { z-index: 2; padding-right: calc(var(--b-side) - 1px); background-clip: border-box; border-right: 1px solid var(--b-edge); transform: translateX(-101%); visibility: hidden; }
 .arcadia.beos[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; }
 @media (prefers-reduced-motion: no-preference) {
   .arcadia.beos:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transition: transform 120ms linear, visibility 0s linear 120ms; }
@@ -19,7 +19,7 @@
 /* The head: the space's name beside the window's buttons. */
 .beos .margin-sidebar .b-head { position: absolute; z-index: 1; left: 0; right: var(--b-side); top: 0; height: 27px; }
 .arcadia.beos.has-buttons .margin-sidebar .b-head { left: 71px; }
-.arcadia.beos:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .b-head { right: 8px; }
+.arcadia.beos:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .b-head { right: calc(var(--b-side) - 1px); }
 .beos .margin-sidebar .top > .b-stub { position: relative; z-index: 2; }
 
 /* A space slides over whole: its name, its rows, its Deskbar's length. */
@@ -42,8 +42,8 @@
 .arcadia.beos[data-side="right"] .margin-sidebar { left: auto; right: 0; padding: 0 0 0 var(--b-side); }
 .arcadia.beos[data-side="right"] .margin-sidebar .b-head { left: var(--b-side); right: 0; }
 .arcadia.beos.has-buttons[data-side="right"] .margin-sidebar .b-head { left: calc(var(--b-side) + 71px); }
-.arcadia.beos[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding: 0 0 0 8px; border-right: 0; border-left: 1px solid var(--b-edge); }
+.arcadia.beos[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding: 0 0 0 calc(var(--b-side) - 1px); border-right: 0; border-left: 1px solid var(--b-edge); }
 .arcadia.beos[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(101%); }
-.arcadia.beos.has-buttons[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .b-head { left: 79px; right: 0; }
+.arcadia.beos.has-buttons[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .b-head { left: calc(var(--b-side) + 70px); right: 0; }
 .arcadia.beos[data-side="right"] .resizer { right: auto; left: 3px; }
 .arcadia.beos[data-side="right"] .downloads-slot { margin: 0 8px 0 7px; }

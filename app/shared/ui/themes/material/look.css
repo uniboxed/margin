@@ -136,6 +136,8 @@
 .arcadia.material[data-side="right"] .mat-pane { padding: 0 0 0 var(--pad); }
 /* New Tab: Material's big button, squarer as it's held; in the accent while a new tab is in front. */
 .material .mat-fab { position: relative; flex: none; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border-radius: 18px; background: var(--tertiary-container); color: var(--on-tertiary-container); }
+/* (Out on the page card: a hair of its own ground round it, or the white card is seen in the softened edge of its corners.) */
+.arcadia.material.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { box-shadow: 0 0 0 .5px var(--frame), var(--panel-shade); }
 .arcadia.material .margin-sidebar .mat-fab svg.k-i { width: 28px; height: 28px; pointer-events: none; }
 .material .mat-fab:hover { background: color-mix(in srgb, var(--on-tertiary-container) 9%, var(--tertiary-container)); }
 .material .mat-fab:active { border-radius: 12px; background: color-mix(in srgb, var(--on-tertiary-container) 14%, var(--tertiary-container)); }

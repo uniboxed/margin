@@ -149,7 +149,7 @@
 .arcadia.luna .margin-sidebar::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: linear-gradient(var(--x-pane-1), var(--x-pane-2)); opacity: var(--k-ground); pointer-events: none; }
 .arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { inset: var(--k-top) 0 var(--k-foot); }
 .arcadia.luna { --float-radius: 7px; }
-.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline: 1px solid var(--x-rim-dark); box-shadow: 3px 5px 16px rgb(0 0 0 / 38%); }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline: 1px solid var(--x-rim-dark); box-shadow: var(--panel-shade, 3px 5px 16px rgb(0 0 0 / 38%)); }
 .arcadia.luna .resizer::after { top: 0; bottom: 0; border-radius: 0; background: #fff; }
 .arcadia.luna .resizer:is(:hover, .m-resizing)::after { opacity: .5; }
 

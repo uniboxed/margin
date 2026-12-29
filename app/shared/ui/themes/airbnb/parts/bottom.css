@@ -40,6 +40,7 @@
 .airbnb .margin-sidebar .spaces[m-crowded] .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
 /* The tab bar: thin lines over small words. */
 .airbnb .air-nav { container-type: inline-size; position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; display: flex; align-items: stretch; box-sizing: border-box; height: var(--nav); padding: 0 8px; border-top: 1px solid var(--a-hair); background: var(--a-nav, var(--a-paper)); }
+.arcadia.airbnb:is([data-sidebar="hidden"], [data-sidebar="peek"]) .air-nav { border-radius: 0 0 var(--panel-radius) var(--panel-radius); }
 .airbnb .margin-sidebar .air-nav .bar-button { position: relative; flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; height: auto; margin: 0; padding: 0; border-radius: 12px; background: none; color: var(--a-gray); font-size: 11px; font-weight: 500; line-height: 1.182; }
 .airbnb .margin-sidebar .air-nav .bar-button::before { content: none; }
 .arcadia.airbnb .margin-sidebar .air-nav svg.k-i { flex: none; width: 22px; height: 22px; opacity: 1; transform: none; pointer-events: none; }
