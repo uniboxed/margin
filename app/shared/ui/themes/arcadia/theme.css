@@ -2401,7 +2401,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   -webkit-font-smoothing: antialiased;
   font-size: 13.5px;
 }
-.arcadia:not(.look) .library { --own-note: var(--muted); }
+.arcadia:not(.look) .library { --own-note: light-dark(var(--muted), color-mix(in srgb, var(--fg) 80%, transparent)); }
 .arcadia:not(.library-open):not([m-library-swipe]) .library { visibility: hidden; }
 .arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
 .arcadia[m-background] .library { background: transparent; --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); }
@@ -2623,7 +2623,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .lib-filter { flex: none; width: 73px; height: 36px; display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: 10px; background: var(--hover); color: var(--muted); font-size: 13px; font-weight: 500; }
 .lib-filter .line-icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
 .lib-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 12px; }
-.lib-day { margin: 0; height: 28px; padding: 0 4px; display: flex; align-items: center; font-size: 12px; font-weight: 600; color: var(--muted); }
+.lib-day { margin: 0; height: 28px; padding: 0 4px; display: flex; align-items: center; font-size: 12px; font-weight: 600; color: var(--own-note, var(--muted)); }
 .lib-row { height: 56px; display: flex; align-items: center; gap: 14px; padding: 0 10px 0 0; border-radius: 10px; }
 .lib-row:hover, .lib-row:focus-within { background: var(--hover); }
 .lib-link { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 14px; padding-left: 14px; border-radius: inherit; }
@@ -2637,9 +2637,9 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .lib-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .lib-title, .lib-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .lib-title { font-size: 14px; line-height: 17px; color: var(--fg); }
-.lib-sub { font-size: 12px; line-height: 15px; color: var(--muted); }
+.lib-sub { font-size: 12px; line-height: 15px; color: var(--own-note, var(--muted)); }
 /* A section with nothing to list (Arc's look for one: its icon, a heading, a line, in the middle of the list's place). */
-.lib-empty { margin: auto; padding: 0 20px 56px; display: flex; flex-direction: column; align-items: center; text-align: center; color: var(--muted); }
+.lib-empty { margin: auto; padding: 0 20px 56px; display: flex; flex-direction: column; align-items: center; text-align: center; color: var(--own-note, var(--muted)); }
 .lib-empty .li { width: 70px; height: 70px; --li-px: 70px; opacity: 0.55; }
 .lib-empty .lib-x { display: inline-block; width: 12px; height: 12px; margin: 0 2px; vertical-align: -1px; padding: 1px; border-radius: 3px; background: var(--hover); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 .lib-empty-title { margin-top: 12px; margin-bottom: -4px; font-size: 17px; line-height: 20px; font-weight: 700; color: var(--fg); }
