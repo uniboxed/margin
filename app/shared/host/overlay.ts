@@ -2022,7 +2022,7 @@ function onMessage(msg: any) {
       runtime?.pointer({ x: Number(msg.x), y: Number(msg.y), held: msg.held === true });
       return;
     case 'pointerLeft':
-      runtime?.pointerLeft({ x: Number(msg.x), y: Number(msg.y), gone: msg.gone === true });
+      runtime?.pointerLeft({ x: Number(msg.x), y: Number(msg.y), held: msg.held === true, gone: msg.gone === true });
       return;
     case 'pressOutside':
       leaveHover();
