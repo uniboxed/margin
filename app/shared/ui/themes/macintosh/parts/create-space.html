@@ -15,8 +15,8 @@
           </m-for>
         </div>
         <m-if test="newSpace.hasProfiles">
-          <div class="ns-profile" title="The browser profile this space's tabs open in">
-            <span class="ns-label" aria-hidden="true">Profile</span>
+          <div class="ns-profile" title="Where this space’s tabs open">
+            <span class="ns-label" aria-hidden="true">{{newSpace.placeName}}</span>
             <button class="ns-chip mac-pop" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><span class="ns-chip-name">{{newSpace.profile}}</span></button>
           </div>
         </m-if>

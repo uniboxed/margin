@@ -3,7 +3,7 @@
 .one-ui .settings-page { display: grid; --u-places: clamp(74px, (100% - 480px) * 999, clamp(184px, 34%, 300px)); grid-template: minmax(0, 1fr) / var(--u-places) minmax(0, 1fr); box-sizing: border-box; height: 100%; background: var(--k-page); color: var(--k-surface-fg); font-family: var(--k-font); }
 .one-ui .settings-nav { container: u-places / inline-size; display: flex; flex-direction: column; box-sizing: border-box; min-height: 0; padding: 34px 0 24px 14px; }
 .one-ui .settings-title { flex: none; margin: 0 0 24px; font-size: 28px; font-weight: 600; line-height: 1.25; text-align: center; }
-.one-ui .settings-search { flex: none; order: 9; position: relative; display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 46px; margin-top: 16px; padding: 0 16px 0 15px; border-radius: 23px; background: var(--k-surface); box-shadow: var(--pill-shade); }
+.one-ui .settings-search { flex: none; position: relative; display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 46px; margin-bottom: 16px; padding: 0 16px 0 15px; border-radius: 23px; background: var(--k-surface); box-shadow: var(--pill-shade); }
 .one-ui .settings-search:hover { background: light-dark(#fafafc, #2f3036); }
 .one-ui .settings-search:focus-within { box-shadow: inset 0 0 0 2px var(--ring), var(--pill-shade); }
 .arcadia.one-ui .settings-search svg.k-i { flex: none; width: 20px; height: 20px; color: var(--k-muted); }

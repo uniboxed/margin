@@ -6,7 +6,7 @@
     <label class="nx-row"><span class="nx-lab">Name:</span><input class="ns-input nx-field" type="text" m-input="new-space-name" maxlength="40" aria-label="Space name" autocomplete="off" spellcheck="false"></label>
     <div class="nx-row"><span class="nx-lab">Icon:</span><span class="ns-icon-box"><input class="ns-emoji nx-solid" type="text" m-input="new-space-emoji" placeholder=" " aria-label="Space icon" autocomplete="off" spellcheck="false"><i class="ns-solid" aria-hidden="true"></i></span></div>
     <m-if test="newSpace.hasProfiles">
-      <div class="nx-row" title="The browser profile this space’s tabs open in"><span class="nx-lab">Profile:</span><button class="ns-chip nx-pop" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}">{{newSpace.profile}}</button></div>
+      <div class="nx-row" title="Where this space’s tabs open"><span class="nx-lab">{{newSpace.placeName}}</span><button class="ns-chip nx-pop" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}">{{newSpace.profile}}</button></div>
     </m-if>
     <div class="nx-box nx-wells">
       <span class="nx-legend" aria-hidden="true">Workspace Color</span>

@@ -318,8 +318,8 @@ test('Settings › Browsing: Keep history (on unless turned off) and Clear histo
   assert.equal(runField(clear), null, 'a question first, not a request');
   assert.equal(field({}, {}, 'keepHistory'), undefined, 'not over a browser');
   assert.deepEqual([categoryOf('keepHistory'), categoryOf('clearHistory')], ['browsing', 'browsing']);
-  // "Clear what the command bar learned" stays its own.
-  assert.ok(field({}, { history: true, appSearch: true }, 'forgetPalette'));
+  assert.equal(field({}, { history: true, appSearch: true }, 'forgetPalette'), undefined);
+  assert.match(clearHistoryPrompt().text, /Everything also clears what the command bar learned/);
   const p = clearHistoryPrompt();
   assert.deepEqual(p.actions.map((x) => x.id), ['hour', 'today', 'all', 'cancel']);
   assert.equal(p.actions.find((x) => x.id === 'all')!.danger, true);

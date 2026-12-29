@@ -110,6 +110,7 @@ interface MarginBrowserApi {
     lastError?: { message?: string };
     getURL(path: string): string;
     getManifest(): any;
+    reload?(): void;
     sendMessage(message: any): Promise<any>;
     sendNativeMessage(application: string, message: any): Promise<any>;
     connectNative(application: string): BrowserPort;

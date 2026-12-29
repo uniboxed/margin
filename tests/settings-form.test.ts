@@ -175,7 +175,7 @@ test('Settings in the view model: on Margin\'s own pages, while open; its button
 
 test('the Settings page\'s categories: what a person changes most first; every field in one, in the form\'s order', () => {
   assert.deepEqual(SETTINGS_CATEGORIES.map((c) => c.id), [...SETTINGS_CATEGORY_IDS], 'the action\'s ids (ui/actions.ts) are the categories\'');
-  assert.deepEqual(SETTINGS_CATEGORIES.map((c) => c.label), ['Appearance', 'Tabs', 'Browsing', 'Keyboard', 'Browsers', 'Apps', 'Smart Intelligence'], 'Browsers, Apps and Smart Intelligence only where Margin.app offers them: the view model leaves them out elsewhere');
+  assert.deepEqual(SETTINGS_CATEGORIES.map((c) => c.label), ['Appearance', 'Tabs', 'Browsers', 'Keyboard', 'Apps & Startup', 'AI']);
   const theme = { id: 'arcadia', name: 'Arcadia', settings: { sidebarWidth: { type: 'number', label: 'Sidebar width', default: 260, min: 160, max: 500 } } };
   const all = settingsFields({ theme: 'arcadia' }, { ...DISCARDS, importThemes: true, userThemes: [{ id: 'mine', name: 'Mine', version: '1.0.0' }] }, { theme, browsers: BROWSERS });
   const ids = (category: Parameters<typeof fieldsIn>[1]) => fieldsIn(all, category).map((f) => f.id);
@@ -500,19 +500,21 @@ const SETUP = {
   ],
 };
 
-test('Settings › Browser: offered in Margin.app\'s window on the Mac only, its own category, the choice and each browser\'s needs', () => {
+const browserRows = (all: SettingsField[]) => fieldsIn(all, 'browsing').filter(f => /^(webBrowser|privateBrowser|browser)/.test(f.id));
+
+test('Settings › Browsers: setup joins browsing preferences where Margin.app offers it', () => {
   const mac = { ...SAFARI, browserChoice: true };
-  assert.deepEqual(settingsCategoriesOffered({ browserChoice: true }).map((c) => c.id), ['appearance', 'tabs', 'browsing', 'keyboard', 'browser']);
-  assert.ok(!settingsCategoriesOffered(SAFARI).some((c) => c.id === 'browser'), 'not in a browser\'s overlay, nor on Windows');
-  assert.deepEqual(fieldsIn(settingsFields({ browserSetup: SETUP }, SAFARI), 'browser'), [], 'no feature: nothing');
-  assert.deepEqual(fieldsIn(settingsFields({}, mac), 'browser'), [], 'nothing said by the app yet: nothing');
+  assert.deepEqual(settingsCategoriesOffered({ browserChoice: true }).map((c) => c.id), ['appearance', 'tabs', 'browsing', 'keyboard']);
+  assert.equal(categoryNamed('browser'), 'browsing', 'older links open the joined page');
+  assert.deepEqual(browserRows(settingsFields({ browserSetup: SETUP }, SAFARI)), [], 'no feature: nothing');
+  assert.deepEqual(browserRows(settingsFields({}, mac)), [], 'nothing said by the app yet: nothing');
   const all = settingsFields({ browserSetup: SETUP }, mac);
-  const fields = fieldsIn(all, 'browser');
+  const fields = browserRows(all);
   // What the one chosen still needs, as numbered steps with the button that does each: nothing for what's done.
   assert.deepEqual(fields.map((f) => [f.id, f.title]), [
     ['webBrowser', ''],
     ['browserGroup:chrome', ''],
-    ['browserFix:chrome:register', '1. Connect Chrome to Margin'],
+    ['browserFix:chrome:register', '1. Couldn’t connect to Chrome'],
     ['browserFix:chrome:extensions', '2. Turn on Margin in Chrome'],
     ['browserFix:chrome:quit', '3. Quit Chrome once'],
   ], 'Safari needs nothing more than being there; Edge isn\'t installed and isn\'t chosen');
@@ -525,7 +527,7 @@ test('Settings › Browser: offered in Margin.app\'s window on the Mac only, its
   assert.deepEqual([f['browserFix:chrome:register'].label, f['browserFix:chrome:extensions'].label, f['browserFix:chrome:quit'].label], ['Connect Chrome', 'Open Chrome’s Extensions', 'Quit Chrome']);
   assert.deepEqual(f.webBrowser.options.map((o) => !!o.disabled), [false, false, true], 'one that isn\'t installed can\'t be chosen');
   // The others here: one line each, what they'd need said by its number, and shown without choosing it.
-  const browser = (setup: object) => byId(fieldsIn(settingsFields({ browserSetup: setup }, mac), 'browser'));
+  const browser = (setup: object) => byId(browserRows(settingsFields({ browserSetup: setup }, mac)));
   const other = browser({ ...SETUP, chosen: 'safari' });
   assert.equal(other['browserNeed:safari:ready'].label, 'Safari is ready.');
   assert.deepEqual([other['browserSteps:chrome'].title, other['browserSteps:chrome'].label, browserStepsOf('browserSteps:chrome')], ['Google Chrome needs 3 steps first.', 'Show the Steps', 'chrome']);
@@ -549,7 +551,7 @@ test('Settings › Browser: offered in Margin.app\'s window on the Mac only, its
   for (const bad of ['browserFix:chrome:rm', 'browserFix::quit', 'browserFix:Chrome:quit', 'wakeAll']) assert.equal(browserFixOf(bad), null, bad);
   // Safari's extension turned off there is said here too, with the way to turn it on (until 2026-12-28 only "Safari is installed").
   const off = { chosen: 'safari', browsers: [{ id: 'safari', name: 'Safari', installed: true, running: true, outside: false, linked: false, extension: 'off' }] };
-  const its = fieldsIn(settingsFields({ browserSetup: off }, mac), 'browser');
+  const its = browserRows(settingsFields({ browserSetup: off }, mac));
   assert.equal(byId(its)['browserFix:safari:extensions'].title, 'Turn on Margin in Safari');
   assert.deepEqual(its.filter((x) => x.isButton).map((x) => x.id), ['browserFix:safari:extensions']);
   // A table: each need says whether it applies, from what the browser said.
@@ -557,7 +559,7 @@ test('Settings › Browser: offered in Margin.app\'s window on the Mac only, its
 });
 
 test('Settings › Browser: another browser\'s steps, asked for by a page\'s card or its line, are shown with pages still opening in the one chosen', () => {
-  const rows = (browser: string | null, setup = SETUP) => fieldsIn(settingsFields({ browserSetup: { ...setup, chosen: 'safari' } }, { ...SAFARI, browserChoice: true }, { browser }), 'browser');
+  const rows = (browser: string | null, setup = SETUP) => browserRows(settingsFields({ browserSetup: { ...setup, chosen: 'safari' } }, { ...SAFARI, browserChoice: true }, { browser }));
   assert.deepEqual(rows('chrome').map((f) => f.id), ['webBrowser', 'browserGroup:chrome', 'browserFix:chrome:register', 'browserFix:chrome:extensions', 'browserFix:chrome:quit', 'browserGroup:safari', 'browserNeed:safari:ready']);
   assert.equal(rows('chrome')[0].value, 'safari', 'the choice as it was');
   assert.deepEqual(rows('safari').map((f) => f.id), rows(null).map((f) => f.id), 'the one chosen: as ever');
@@ -606,7 +608,7 @@ test('looking for what a space\'s theme or its colors are called finds the Theme
 
 test('Settings › Browser is where Margin is set up: its own permission first, with the way to it while it is missing', () => {
   const mac = { ...SAFARI, browserChoice: true };
-  const rows = (access: unknown, browsers: object[] = SETUP.browsers) => fieldsIn(settingsFields({ browserSetup: { ...SETUP, browsers, access } }, mac), 'browser');
+  const rows = (access: unknown, browsers: object[] = SETUP.browsers) => browserRows(settingsFields({ browserSetup: { ...SETUP, browsers, access } }, mac));
   assert.equal(rows('on')[0].id, 'webBrowser', 'given: nothing to do, nothing said');
   // (Where macOS keeps it differs by its version.)
   for (const [access, where] of [['accessibility', /turn on Margin/], ['protection', /every app/]] as const) {
@@ -622,7 +624,7 @@ test('Settings › Browser is where Margin is set up: its own permission first, 
   assert.equal(rows('again')[0].label, 'Open Margin Again');
   assert.equal(rows('granted')[0].id, 'webBrowser', 'no word it knows: nothing said');
   // Safari's: whether Margin in it may run on every website, once it has said.
-  const safari = (sites: unknown) => byId(fieldsIn(settingsFields({ browserSetup: { chosen: 'safari', browsers: [{ ...SETUP.browsers[0], sites }], access: 'on' } }, mac), 'browser'));
+  const safari = (sites: unknown) => byId(browserRows(settingsFields({ browserSetup: { chosen: 'safari', browsers: [{ ...SETUP.browsers[0], sites }], access: 'on' } }, mac)));
   assert.equal(safari(undefined)['browserNeed:safari:ready'].label, 'Safari is ready.');
   assert.equal(safari(true)['browserNeed:safari:ready'].label, 'Safari is ready.');
   assert.equal(safari(false)['browserFix:safari:extensions'].title, 'Allow Margin on every website');
@@ -636,7 +638,7 @@ test('Settings › Browser: only an installed browser is chosen; what Margin.app
   assert.equal(saveField(choice, 'edge', { browserSetup: SETUP }), null, 'not installed');
   assert.equal(saveField(choice, 'chrome', { browserSetup: SETUP }), null, 'the one chosen already');
   assert.equal(saveField(choice, 'vivaldi', { browserSetup: SETUP }), null, 'not one Margin hosts');
-  assert.equal(categoryOf('webBrowser'), 'browser');
+  assert.equal(categoryOf('webBrowser'), 'browsing');
   // Its facts: only the kinds they should have; ids Margin's own, each once.
   const list = browserList({ browsers: [
     { id: 'chrome', name: 'Google Chrome', installed: true, extension: 'maybe', hostFile: 'ok', outside: 'yes', profiles: -1 },
@@ -694,10 +696,10 @@ test('Settings: the search finds a setting by its words, or by another name for 
   const offered = settingsCategoriesOffered({ appDock: true });
   const all = settingsFields({ theme: 'arcadia' }, { ...SAFARI, appDock: true, defaultBrowser: true, history: true });
   const found = (q: string) => searchFields(all, q, offered).map((f) => f.isGroup ? `[${f.label}]` : f.id);
-  assert.deepEqual(found('dock'), ['[Apps]', 'hideAppsFromDock'], 'by its name: not every row whose words mention the Dock');
-  assert.deepEqual(found('from the menu or the dock'), ['[Apps › When Margin quits]', 'askBeforeQuit'], 'by what it does, where none is called that');
+  assert.deepEqual(found('dock'), ['[Apps & Startup]', 'hideAppsFromDock'], 'by its name: not every row whose words mention the Dock');
+  assert.deepEqual(found('from the menu or the dock'), ['[Apps & Startup › When Margin quits]', 'askBeforeQuit'], 'by what it does, where none is called that');
   assert.equal(found('shortcut').filter((id) => !id.startsWith('[')).length, 18, 'every shortcut, the line on how, and the reset');
-  assert.deepEqual(found('DEFAULT browser'), ['[Browsing › Links]', 'defaultBrowser']);
+  assert.deepEqual(found('DEFAULT browser'), ['[Browsers › Links]', 'defaultBrowser']);
   assert.deepEqual(found('dark mode'), ['[Appearance]', 'theme'], 'what other people call it');
   assert.deepEqual(found('safari’s new'), found('safaris new'), 'an apostrophe or none');
   assert.ok(found('sidebar').includes('sidebarShortcut') && found('sidebar').includes('sidebarSide'), 'across the categories');

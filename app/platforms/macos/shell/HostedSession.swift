@@ -600,6 +600,7 @@ final class HostedSession {
     // Whether Margin's extension is on in Safari, as macOS says it (nil: not known, a test's), told when it has.
     var readSafariExtension: (@escaping (Bool?) -> Void) -> Void = { $0(nil) }
     // What a browser's own files say of Margin in it (ChromiumSetup, GeckoSetup; nil: not read, a test's), read off the main thread.
+    var browserSilent: ((String) -> Void)?
     var browserFiles: (String) async -> ChromiumSetup.Files? = { _ in nil }
     // A Margin window's card for an item that couldn't be shown (nil why: gone, or none to tell), and its app: what in macOS is
     // in the way is watched while it's up (CardFixes.swift).
@@ -1769,14 +1770,9 @@ final class HostedSession {
         let name = HostEngine.browserName(browser)
         guard let bundle = HostTarget.itemBrowser(browser)?.bundle else { return ["linked": false, "why": "start"] }
         if let step = engine.lacksAccess { return ["linked": false, "why": step.rawValue] }
-        // (Its files say Margin isn't in it, or is turned off: said at once, the browser not started for it. Anything else they say
-        // is no evidence: a profile kept elsewhere, files not read.)
-        func without() async -> JSONObject? {
-            guard let said = await browserFiles(browser)?.extensionState, said == "missing" || said == "off" else { return nil }
-            note("\(name): Margin is \(said == "off" ? "turned off in it" : "not added to it"), as its files say")
-            return ["linked": false, "why": said]
-        }
-        if engine.launchedPid(bundleId: bundle) == nil, let why = await without() { return why }
+        // Only a link we remember can justify starting a browser for a page.
+        if engine.launchedPid(bundleId: bundle) == nil, let said = await browserFiles(browser)?.extensionState,
+           said == "missing" || said == "off" { return ["linked": false, "why": said] }
         guard await engine.start(bundleId: bundle) != nil else {
             // (Looked at only now: whether it's the person's isn't known before the engine has dealt with what the last
             // Margin left.)
@@ -1796,7 +1792,7 @@ final class HostedSession {
             await sleep(options.every * 4)
         }
         note("\(name)'s copy not linked within \(Int(options.browserLinkWait)) s (Margin not in it, turned off, or its host file missing: Settings › Browser)")
-        if let why = await without() { return why } // (its files can lag behind it)
+        browserSilent?(browser)
         return ["linked": false, "why": "silent"]
     }
 
@@ -2069,6 +2065,14 @@ final class LibraryWindowSource: MarginWindowSource {
     // mapped back to its item, the settings' own, the pasteboard's, the session's flows, `addFavorite`'s scope from the
     // settings, ⌘W, the requests that need nothing): carried out here as it says.
     @discardableResult func perform(_ type: String, _ payload: JSONObject) -> JSONObject? {
+        if type == "settings.login" {
+            WindowLogin.show()
+            return ["ok": true, "result": NSNull()]
+        }
+        if type == "settings.about" {
+            if !PrivateCalls.inTests { NSApp.orderFrontStandardAboutPanel(nil) }
+            return ["ok": true, "result": NSNull()]
+        }
         if type == "browser.fix" {
             guard let browser = payload["browser"] as? String, let action = payload["action"] as? String, let onBrowserFix else { return ["ok": false, "error": "not a browser fix"] }
             onBrowserFix(browser, action)

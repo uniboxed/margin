@@ -186,8 +186,13 @@ pub const CATALOGUE: &[Spec] = &[
     ),
     spec(
         "settings-browsing",
-        "Browsing Settings",
+        "Browser Settings",
         &[
+            "Browsers",
+            "Change Browser",
+            "Choose Browser",
+            "Open Pages In",
+            "Set Up Margin",
             "Search Settings",
             "Search Engine",
             "Gestures",
@@ -202,17 +207,10 @@ pub const CATALOGUE: &[Spec] = &[
         None,
     ),
     spec("link-rules", "Link Rules", &["Link Preferences", "Link Routing", "Open Links in Space"], "link", None),
-    spec(
-        "settings-browser",
-        "Browser Settings",
-        &["Browsers", "Change Browser", "Choose Browser", "Open Pages In", "Set Up Margin"],
-        "browser",
-        None,
-    ),
-    spec("settings-apps", "App Settings", &["Apps", "Dock Icon", "Quit Settings", "Ask Before Quitting"], "apps", None),
+    spec("settings-apps", "Apps & Startup Settings", &["Apps", "Startup", "Dock Icon", "Quit Settings", "Ask Before Quitting"], "apps", None),
     spec(
         "settings-brief",
-        "Smart Intelligence Settings",
+        "AI Settings",
         &["Smart Intelligence", "Brief", "Brief Settings", "AI Settings"],
         "brief",
         None,
@@ -233,12 +231,11 @@ pub fn spec_of(id: &str) -> Option<&'static Spec> {
 
 /// Each Settings command's category (app/shared/ui/settings-form.ts `SETTINGS_CATEGORIES`: the page leaves out one it
 /// doesn't draw on this platform, as its Settings does).
-const SETTINGS_CATEGORIES: [(&str, &str); 8] = [
+const SETTINGS_CATEGORIES: [(&str, &str); 7] = [
     ("settings-appearance", "appearance"),
     ("settings-tabs", "tabs"),
     ("settings-browsing", "browsing"),
     ("link-rules", "browsing"),
-    ("settings-browser", "browser"),
     ("settings-apps", "apps"),
     ("settings-brief", "brief"),
     ("edit-shortcuts", "keyboard"),

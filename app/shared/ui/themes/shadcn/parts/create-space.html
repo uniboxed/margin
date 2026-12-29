@@ -12,7 +12,7 @@
           <input class="ns-input" type="text" m-input="new-space-name" maxlength="40" placeholder="Work" aria-label="Space name" autocomplete="off" spellcheck="false">
         </div>
         <m-if test="newSpace.hasProfiles">
-          <span class="ns-legend" title="The browser profile this space's tabs open in">Profile</span>
+          <span class="ns-legend" title="Where this space’s tabs open">{{newSpace.placeName}}</span>
           <button class="ns-field ns-profile" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}">
             <!-- icon: profile --><svg class="line-icon ns-row-icon" viewBox="0 0 14 14" aria-hidden="true"><path d="M5 1v8M1 5h8"></path></svg>
             <span class="ns-label">{{newSpace.profile}}</span>

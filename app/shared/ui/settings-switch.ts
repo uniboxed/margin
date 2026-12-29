@@ -106,7 +106,7 @@ export function startSettingsPage(rt: Rt, slot: HTMLElement, theme: LoadedTheme,
     theme, view, controls, spaceId,
     get vm() { return model; },
     update() {
-      if (state === rt.state && ui.settingsCategory === rt.ui.settingsCategory && ui.settingsBrowser === rt.ui.settingsBrowser && ui.recording === rt.ui.recording && ui.settingsStatus === rt.ui.settingsStatus && ui.settingsSearch === rt.ui.settingsSearch && ui.settingsUndo === rt.ui.settingsUndo) return;
+      if (state === rt.state && ui.settingsCategory === rt.ui.settingsCategory && ui.settingsBrowser === rt.ui.settingsBrowser && ui.settingsProfileHelp === rt.ui.settingsProfileHelp && ui.recording === rt.ui.recording && ui.settingsStatus === rt.ui.settingsStatus && ui.settingsSearch === rt.ui.settingsSearch && ui.settingsTarget === rt.ui.settingsTarget && ui.settingsChanges === rt.ui.settingsChanges && ui.settingsMore === rt.ui.settingsMore && ui.settingsConflict === rt.ui.settingsConflict && ui.settingsUndo === rt.ui.settingsUndo) return;
       state = rt.state;
       root.toggleAttribute('m-instant-highlights', state?.settings?.instantHighlights === true);
       ui = rt.ui;

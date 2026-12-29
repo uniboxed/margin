@@ -2642,6 +2642,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         // (A notice the view model made, the app's switch's, isn't the UI's own: its id is the model's.)
         const id = ui[which]?.id ?? vm?.[which]?.id;
         setUi({ [which]: null });
+        if (which === 'prompt' && id === 'reset-preferences') return arg !== 'reset' || behaviors.settings.reset();
         if (which === 'prompt' && behaviors.addOns.respond(id, arg)) return true;
         host.perform?.(which, { id, action: arg });
         return true;
@@ -2669,8 +2670,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       }
       case 'launcher.more': setUi({ launcher: { ...ui.launcher, allArchived: !ui.launcher?.allArchived } }); return true;
       case 'settings.toggle': setUi({ settingsOpen: !ui.settingsOpen, recording: null }); return true;
-      case 'settings.run': return (settingsAction(info)?.controls ?? behaviors.settings).run(arg);
-      case 'settings.category': setUi({ settingsCategory: arg, settingsBrowser: null, settingsSearch: '', recording: null }); return true;
+      case 'settings.run':
+        if (arg === 'askSettings' && ui.settingsSearch) return behaviors.ask.compose(ui.settingsSearch);
+        return (settingsAction(info)?.controls ?? behaviors.settings).run(arg);
+      case 'settings.show': {
+        if (!behaviors.settings.show(arg.id)) return false;
+        return !!vm?.settingsTab || dispatch('settings.open', undefined, 'behavior') !== false;
+      }
+      case 'settings.category': return (settingsAction(info)?.controls ?? behaviors.settings).category(arg);
       // The palette's own rows (shared/search.ts `local` actions).
       // A command (margin-core library/commands.rs): its steps in order, each an action checked and run as Margin's own.
       case 'palette.command': {

@@ -6,6 +6,8 @@
 // too, some of which only they may run (BEHAVIOR_ONLY). Nothing here runs an
 // action: the runtime does, once it's checked against the state. An unknown
 // action or a bad argument is ignored and logged.
+import { keepThisSite, placePatch } from './browsers/places.ts';
+import { rowById, SHORTCUT_NAMES } from './settings/table.ts';
 import { MAX_SPLIT_PANES, pathOf } from '../../../extension/shared/split-tree.ts';
 import type { State } from '../../../types/margin';
 import { backgroundOf } from '../../../extension/shared/space-background.ts';
@@ -121,7 +123,7 @@ export const ACTIONS = Object.freeze({
   'space.menu': 'space',
   'space.move': Object.freeze({ space: 'space', before: 'space?' }),
   // The browser profile its new tabs open in (Edit Space's Profile: the `profile` menu while the editor is open).
-  'space.setProfile': Object.freeze({ space: 'space', profile: 'name' }),
+  'space.setProfile': Object.freeze({ space: 'space', profile: 'place' }),
   // Deleted, its tabs and pins to another space, with the toast's Undo (`space.askDelete`: its name from when Margin
   // asked first, a theme's own menu that says it kept working).
   'space.askDelete': 'space',
@@ -150,7 +152,7 @@ export const ACTIONS = Object.freeze({
   'editor.color': 'color',
   // The space editor's theme (one of `editor.themes`' ids).
   'editor.theme': 'theme',
-  'editor.profile': Object.freeze({ profile: 'name' }),
+  'editor.profile': Object.freeze({ profile: 'place' }),
   'sidebar.toggle': 'none',
   'archive.open': 'none',
   'archive.restore': 'archive',
@@ -193,7 +195,7 @@ export const ACTIONS = Object.freeze({
   'newSpace.create': 'none',
   'newSpace.theme': 'none',
   'newSpace.color': 'color',
-  'newSpace.profile': Object.freeze({ profile: 'name' }),
+  'newSpace.profile': Object.freeze({ profile: 'place' }),
   'media.toggle': 'none',
   'media.prev': 'none',
   'media.next': 'none',
@@ -220,6 +222,7 @@ export const ACTIONS = Object.freeze({
   'quickBar.open': 'none',
   'quickBar.menu': 'none',
   'quickBar.openIn': 'space',
+  'tab.keepOpen': 'tab',
   'linkRules.addHost': 'tab',
   // A link rule (Link Rules, state.airTraffic): removed, or turned off and on again (a tab's menu, Settings).
   'linkRules.remove': 'rule',
@@ -275,6 +278,7 @@ export const ACTIONS = Object.freeze({
   'private.archived': 'archive',
   'private.preview': 'none',
   'settings.open': 'none',
+  'settings.show': { id: 'setting' },
   'import.open': 'none',
   'setup.open': 'none',
   // The theme store (margin://themes, ui/theme-store/), for a space (none: the one in front).
@@ -312,7 +316,7 @@ export const MENUS = Object.freeze(['add', 'space', 'tab', 'profile', 'preview']
 // The Library's rail (`library.section`), as ui/view-model.ts LIBRARY_SECTIONS lists them.
 export const LIBRARY_SECTION_IDS: readonly string[] = Object.freeze(['routing', 'media', 'downloads', 'easels', 'spaces', 'boosts', 'archive']);
 // The Settings page's categories (`settings.category`), as ui/settings-form.ts SETTINGS_CATEGORIES lists them.
-export const SETTINGS_CATEGORY_IDS: readonly string[] = Object.freeze(['appearance', 'tabs', 'browsing', 'keyboard', 'browser', 'apps', 'brief']);
+export const SETTINGS_CATEGORY_IDS: readonly string[] = Object.freeze(['appearance', 'tabs', 'browsing', 'keyboard', 'apps', 'brief']);
 
 // An id as the state holds it: a tab id is a safe integer (the browser's),
 // other ids are short strings of letters, digits, '-', '_' and ':'.
@@ -330,7 +334,7 @@ export type ActionContext = {
   hasPin(id: any): boolean, hasFavorite?(id: any): boolean, hasSplit?(id: any): boolean, hasRule?(id: any): boolean, hasArchived(id: any): boolean, hasPaletteRow(id: any): boolean,
   hasMenuItem?(id: any): boolean, hasColor?(id: any): boolean,
   hasNoticeItem?(id: any): boolean, hasPromptItem?(id: any): boolean,
-  hasSettingItem?(id: any): boolean,
+  hasSettingItem?(id: any): boolean, hasSettingTarget?(id: string): boolean,
   /** One of the open picker's items (a theme's own picker: ui/picker/view.ts). */
   hasPickerItem?(id: any): boolean,
   /** A private window that's there (margin-core session/private.rs). */
@@ -361,6 +365,7 @@ function valueOk(kind: string | readonly unknown[], v: any, ctx: ActionContext) 
     case 'split': return isId(v) && !!ctx.hasSplit?.(v);
     case 'rule': return isId(v) && !!ctx.hasRule?.(v);
     case 'pin-or-folder': return isId(v) && (ctx.hasPin(v) || ctx.hasFolder(v));
+    case 'place': return plainText(v, 270);
     case 'name': return plainText(v, NAME_MAX);
     case 'title': return plainText(v, TITLE_MAX);
     case 'emoji': return plainText(v, ICON_MAX) && v.length <= ICON_MAX;
@@ -371,6 +376,7 @@ function valueOk(kind: string | readonly unknown[], v: any, ctx: ActionContext) 
     case 'path': return pathOf(v) !== null;
     // A pane's index among a split's panes.
     case 'pane-index': return Number.isInteger(v) && v >= 0 && v < MAX_SPLIT_PANES;
+    case 'setting': return typeof v === 'string' && (rowById.has(v) || v !== 'newTab' && Object.hasOwn(SHORTCUT_NAMES, v) || !!ctx.hasSettingTarget?.(v));
     case 'theme': return isId(v) && !!ctx.hasTheme?.(v);
     // A space's background: one the model reads as one (extension/state/model.ts backgroundOf), as plain data.
     case 'background': return isPlainObject(v) && backgroundOf(v) !== null;
@@ -411,7 +417,7 @@ export function checkAction(name: string, arg: any, ctx: ActionContext): { ok: t
     case 'menu':
       return MENUS.includes(arg) ? { ok: true } : { ok: false, reason: `${name}: no such menu` };
     case 'settings-category':
-      return SETTINGS_CATEGORY_IDS.includes(arg) ? { ok: true } : { ok: false, reason: `${name}: no such category` };
+      return arg === 'browser' || SETTINGS_CATEGORY_IDS.includes(arg) ? { ok: true } : { ok: false, reason: `${name}: no such category` };
     case 'archive-range':
       return ['toggle', 'all', 'today', 'week', 'month'].includes(arg) ? { ok: true } : { ok: false, reason: 'No such archive range' };
     case 'quick-suggestion':
@@ -469,6 +475,7 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
     hasNoticeItem: (id) => notices.has(id),
     hasPromptItem: (id) => prompts.has(id),
     hasSettingItem: (id) => settingButtons.has(id),
+    hasSettingTarget: (id) => id.startsWith('browser:') && !!(state?.settings as any)?.browserSetup?.browsers?.some?.((b: any) => b?.id === id.slice(8)),
     hasTheme: (id) => themes.has(id),
     hasPickerItem: (id) => pickerItems.has(id),
   };
@@ -594,7 +601,7 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 export type ActionRequest = { kind: 'send', type: string, payload: Record<string, any> } | { kind: 'local', name: string, arg?: any } | { kind: 'host', name: string, arg?: any, fallback?: { type: string, payload: Record<string, any> } } | { kind: 'none', reason: string };
 
 const LOCAL = new Set(['private.preview', 'media.dismiss', 'tab.markdown', 'tab.preview', 'tab.easel', 'library.filter', 'quickTab.pick', 'preview.split', 'folder.copyLinks', 'folder.easel', 'split.new', 'space.edit', 'space.editBackground', 'space.rename', 'folder.rename', 'folder.icon', 'tab.rename', 'pin.rename', 'favorite.rename', 'palette.open', 'palette.close', 'palette.scope', 'menu.open', 'menu.run', 'menu.close', 'picker.run', 'editor.save', 'editor.cancel', 'editor.delete', 'editor.color', 'editor.theme', 'editor.profile', 'space.icon', 'space.askDelete',
-  'notice.run', 'notice.close', 'prompt.run', 'prompt.close', 'toast.run', 'launcher.more', 'settings.run', 'settings.category', 'tab.copyUrl', 'pin.copyUrl', 'favorite.copyUrl', 'preview.close', 'preview.expand', 'preview.copyUrl', 'preview.setSpace', 'preview.back', 'preview.forward', 'preview.reload', 'quickTab.open', 'pip.open',
+  'notice.run', 'notice.close', 'prompt.run', 'prompt.close', 'toast.run', 'launcher.more', 'settings.run', 'settings.category', 'settings.show', 'tab.copyUrl', 'pin.copyUrl', 'favorite.copyUrl', 'preview.close', 'preview.expand', 'preview.copyUrl', 'preview.setSpace', 'preview.back', 'preview.forward', 'preview.reload', 'quickTab.open', 'pip.open',
   // (The quick window's bar: its own panel's page runs them, ui/quick-bar.ts; never Margin's window's.)
   'quickBar.close', 'quickBar.minimize', 'quickBar.zoom', 'quickBar.copy', 'quickBar.open', 'quickBar.menu', 'quickBar.openIn',
   'ask.toggle', 'theme.edit', 'theme.changes', 'pins.toggle', 'activity.history', 'activity.media', 'activity.downloads', 'boost.gallery', 'boost.open', 'site.controls', 'easel.new', 'easel.open', 'preview.openIn', 'library.open', 'library.close', 'library.section', 'library.searchHistory', 'space.menu', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.color', 'newSpace.profile']);
@@ -747,7 +754,13 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
     case 'space.update': return send('renameSpace', { spaceId: arg.space, name: arg.name, emoji: arg.emoji, color: arg.color, ...(arg.theme !== undefined ? { theme: arg.theme } : {}), ...(typeof arg.painted === 'boolean' ? { painted: arg.painted } : {}) });
     case 'space.setProfile': {
       // (The browser it's for with it: the space's own, as a profile's id is one browser's.)
-      const browser = (state?.spaces ?? []).find((s) => s.id === arg.space)?.browser;
+      const sp = (state?.spaces ?? []).find(s => s.id === arg.space);
+      const setup = (state?.settings as any)?.browserSetup;
+      if (setup) {
+        const place = placePatch(setup, sp ?? null, arg.profile);
+        return place ? send('setSpaceProfile', { spaceId: arg.space, ...place }) : { kind: 'none', reason: 'That profile is no longer connected.' };
+      }
+      const browser = sp?.browser;
       return send('setSpaceProfile', { spaceId: arg.space, profile: arg.profile, ...(typeof browser === 'string' && browser ? { browser } : {}) });
     }
     case 'space.setTheme': return send('setSpaceTheme', { spaceId: arg.space, theme: arg.theme ?? null });
@@ -811,6 +824,10 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
     case 'media.next': return send('mediaControl', { command: 'next' });
     case 'media.mute': return send('mediaControl', { command: 'mute' });
     case 'media.focus': return send('mediaControl', { command: 'focus' });
+    case 'tab.keepOpen': {
+      const sites = keepThisSite(state, arg);
+      return sites ? send('updateSettings', { patch: { neverSleepSites: sites } }) : { kind: 'none', reason: 'no site to keep open' };
+    }
     case 'linkRules.addHost': {
       const item = typeof arg === 'string' ? state?.keptTabs?.[arg] : state?.tabs?.[arg];
       let host = '';

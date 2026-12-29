@@ -33,7 +33,7 @@ fn mac_browsers() -> Vec<Value> {
             "id": b.id, "name": b.name, "engine": b.engine.name(), "tabbed": b.pages == Pages::Tabs,
             "private": { "word": mac.private.word, "key": mac.private.key, "starts": mac.private.way == PrivateWay::MenuOrStart },
             "connector": b.link == Link::Connector, "bundles": mac.bundles, "app": mac.app, "data": mac.data,
-            "hosts": mac.hosts.or(mac.data), "extensions": mac.extensions,
+            "hosts": mac.hosts.or(mac.data), "extensions": mac.extensions, "developerMode": mac.developer_mode, "settingsPage": mac.settings,
         }))
     };
     browsers::ALL.iter().filter_map(row).collect()
@@ -42,6 +42,7 @@ fn mac_browsers() -> Vec<Value> {
 fn rule(req: &Object) -> Value {
     match json::string(req.get("rule")).unwrap_or("") {
         "constants" => json!({
+            "itemWindows": margin_core::session::ITEM_WINDOWS,
             "paneLeast": [layout::PANE_LEAST.width, layout::PANE_LEAST.height],
             "pushForwarded": push::FORWARDED.iter().map(|(k, _)| *k).collect::<Vec<_>>(),
             "pushStanding": push::STANDING,
@@ -165,6 +166,7 @@ fn rule(req: &Object) -> Value {
             json!({ "changes": changes, "sent": sent.into_iter().collect::<Vec<_>>() })
         }
         "target" => json!({ "target": req.get("target").and_then(Target::read).map(|t| t.json()) }),
+        "browserState" => margin_core::session::browser_setup::state(req),
         "defaultBrowser" => {
             let (name, bundle, supported) = choice::default_browser(json::string(req.get("setting")));
             json!({ "name": name, "bundleId": bundle, "supported": supported })

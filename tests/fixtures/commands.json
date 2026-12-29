@@ -1381,11 +1381,16 @@
       "command": "settings-browsing",
       "title": [
         {
-          "text": "Browsing Settings"
+          "text": "Browser Settings"
         }
       ],
       "words": [
-        "browsing settings",
+        "browser settings",
+        "browsers",
+        "change browser",
+        "choose browser",
+        "open pages in",
+        "set up margin",
         "search settings",
         "search engine",
         "gestures",
@@ -1441,47 +1446,17 @@
       "category": "browsing"
     },
     {
-      "id": "settings-browser",
-      "command": "settings-browser",
-      "title": [
-        {
-          "text": "Browser Settings"
-        }
-      ],
-      "words": [
-        "browser settings",
-        "browsers",
-        "change browser",
-        "choose browser",
-        "open pages in",
-        "set up margin"
-      ],
-      "icon": "browser",
-      "key": null,
-      "on": true,
-      "run": [
-        [
-          "settings.category",
-          "browser"
-        ],
-        [
-          "settings.open",
-          null
-        ]
-      ],
-      "category": "browser"
-    },
-    {
       "id": "settings-apps",
       "command": "settings-apps",
       "title": [
         {
-          "text": "App Settings"
+          "text": "Apps & Startup Settings"
         }
       ],
       "words": [
-        "app settings",
+        "apps & startup settings",
         "apps",
+        "startup",
         "dock icon",
         "quit settings",
         "ask before quitting"
@@ -1506,15 +1481,14 @@
       "command": "settings-brief",
       "title": [
         {
-          "text": "Smart Intelligence Settings"
+          "text": "AI Settings"
         }
       ],
       "words": [
-        "smart intelligence settings",
+        "ai settings",
         "smart intelligence",
         "brief",
-        "brief settings",
-        "ai settings"
+        "brief settings"
       ],
       "icon": "brief",
       "key": null,

@@ -1582,3 +1582,12 @@ test('a tab sent on from under Safari\'s own warning: sent again once the warnin
     assert.equal(f.calls.filter((c) => c.includes(wanted)).length, times, what);
   }
 });
+
+test('browserPage: Settings needs no open site and cannot open an arbitrary address', async () => {
+  const f = fakeTabs([]), h = createHostedTabs(() => withMove(f)), w = fakeWindows(f, {});
+  for (const url of ['https://example.com', 'chrome://settings/?text=x', 'file:///settings/', '']) {
+    await assert.rejects(h.browserPage({ page: 'settings', url }, w), /not a settings page/);
+  }
+  assert.deepEqual(await h.browserPage({ page: 'settings', url: 'chrome://settings/' }, w), { windowId: 500 });
+  assert.deepEqual(w.made, [{ type: 'popup', url: 'chrome://settings/', focused: true, width: 860, height: 680 }]);
+});

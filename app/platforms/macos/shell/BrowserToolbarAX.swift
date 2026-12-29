@@ -97,6 +97,14 @@ nonisolated class BrowserToolbarAX: @unchecked Sendable {
         }
         return out
     }
+    func settingsMenu(_ pid: pid_t) async -> Bool {
+        await act { [self] in
+            let application = app(pid)
+            guard let item = menuItem(application, key: ",", []) else { return false }
+            return press(item)
+        } ?? false
+    }
+
     // An item of its menu bar's by its key, the same in every language.
     func menuItem(_ app: AXUIElement, key: String, _ modifiers: AXMenuItemModifiers) -> AXUIElement? {
         guard let bar = element(app, kAXMenuBarAttribute) else { return nil }

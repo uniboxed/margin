@@ -529,6 +529,7 @@ mod tests {
             profile: "p".into(),
             browser: browser.into(),
             ext: None,
+            build: None,
             owner: true,
             instance_id: None,
             origin: None,

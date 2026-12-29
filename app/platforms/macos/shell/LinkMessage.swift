@@ -72,6 +72,7 @@ enum LinkMessage {
         let profile: String // the browser profile this copy runs in (one link per profile)
         let browser: String // its id (app/engines/browsers)
         let ext: String? // the extension's version
+        var build: Int? = nil
         let owner: Bool // the copy in charge of the state in its profile
         let instanceId: String?
         let origin: String? // the copy whose ids the state has
@@ -89,6 +90,7 @@ enum LinkMessage {
             self.init(epoch: epoch, profile: profile, browser: browser, ext: h["ext"] as? String, owner: h["owner"] as? Bool == true,
                       instanceId: h["instanceId"] as? String, origin: h["origin"] as? String, since: num(h["since"]), pid: int(h["pid"]),
                       socketsOff: h["socketsOff"] as? String)
+            build = int(h["build"])
         }
 
         init(epoch: String, profile: String, browser: String, ext: String?, owner: Bool, instanceId: String?, origin: String?, since: Double?, pid: Int?, socketsOff: String? = nil) {

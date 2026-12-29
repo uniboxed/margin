@@ -72,7 +72,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             guard !defaults.bool(forKey: "MarginHelperAdded") else { return }
             let appWasOn = SMAppService.mainApp.status == .enabled
             let wanted = appWasOn || !defaults.bool(forKey: "MarginLoginItemAdded")
-            if appWasOn { try? SMAppService.mainApp.unregister() }
+            if appWasOn && !WindowLogin.wanted { try? SMAppService.mainApp.unregister() }
             defaults.set(true, forKey: "MarginHelperAdded")
             guard wanted else { return Diagnostics.note("Margin's login item stays off, as it was turned off (System Settings › General › Login Items)") }
             let agent = SMAppService.agent(plistName: Self.helperPlist)
@@ -107,21 +107,22 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // How it started goes in the log, and is kept: only a start in the background may end in a quit by itself
         // (IdleQuit.swift), and only while the person hasn't opened Margin since.
-        watching = atLogin || CommandLine.arguments.contains("--watch")
-        let background = CommandLine.arguments.contains("--background") || atLogin
+        let quietLogin = atLogin && !WindowLogin.state.on
+        watching = quietLogin || CommandLine.arguments.contains("--watch")
+        let background = CommandLine.arguments.contains("--background") || quietLogin
         // (The build before this one quit for it with its window open: opened as it was, not in the background.)
         let left = atLogin || shell.trial ? nil : ReopenNote.take(), reopen = left != nil
         early += (left ?? []).compactMap(URL.init(string:)) // (links that came as the last one was ending)
         // (It ended without its quit, what it had open running on: its window is the one way to them, and it's back by itself.)
         let ended = others.isEmpty && shell.lastLeftSomething
-        let forLink = Self.startedForLink()
+        let forLink = Self.startedForLink() && !(atLogin && !quietLogin)
         shell.beginSetUp(background: !reopen && !ended && (background || watching || forLink || !early.isEmpty))
         shell.bringing.finish = { [weak self] in
             guard let self else { return }
             shell.enterAfterSetUp()
             if !shell.trial { addLoginItemOnce() }
         }
-        shell.bringing.again = { [weak self] in self?.wanted(); NSApp.terminate(nil) }
+        shell.bringing.again = { [weak self] in self?.wanted(); self?.relaunching = true; NSApp.terminate(nil) }
         if !shell.trial {
             shell.bringing.login = { [weak self] in Self.hasHelper ? self?.helperOn == true : SMAppService.mainApp.status == .enabled }
             shell.bringing.setLogin = { on in
@@ -402,11 +403,20 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { once() }
     }
 
+    private var relaunching = false
     private var signalled = false // a SIGTERM's quit: an installer's (scripts/app-swap.sh), or a newer Margin's endOthers
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let windows = shell.marginWindows
         // (Quitting for another build with Margin's window open: that build opens its window: ReopenNote.swift.)
         let update = signalled || bundle?.quitting == true, window = windows?.controllers.isEmpty == false
+        // The menu and the Dock get the same question as the key. Never hold up a
+        // logout, a replacement build or a quit the prompt has already approved.
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let systemQuit = event?.eventID == kAEQuitApplication && event?.paramDescriptor(forKeyword: kAEQuitReason) != nil
+        if window, !ending.on, !update, !relaunching, !systemQuit, shell.quitsAsked == 0, shell.asksBeforeQuit {
+            if shell.quitPrompt == nil { shell.quitKey() }
+            return .terminateCancel
+        }
         guard ending.asked(update: update, window: window) else { return .terminateLater }
         if update, window {
             Diagnostics.note("Margin.app quits for another build with its window open: the next start opens its window")

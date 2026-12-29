@@ -31,16 +31,13 @@ func geckoSetupTests() {
     check("firefox setup: a host file for another add-on: missing", now().hostFile == "missing")
     // The Firefox started: the everyday one, unless Margin's add-on is on only in another of its editions.
     let (everyday, developer) = (GeckoSetup.editions[0], GeckoSetup.editions[1])
-    func edition(_ there: [String]) -> String {
-        GeckoSetup.edition(of: there, data: root.appendingPathComponent("Firefox")) { $0.lastPathComponent == "Dev.app" ? developer : $0.lastPathComponent == "Firefox.app" ? everyday : nil }
+    func edition(_ there: [String], _ running: [String] = [], _ remembered: String? = nil) -> String {
+        GeckoSetup.edition(of: there, running: running, remembered: remembered)
     }
     check("firefox setup: none installed, or one: that one", edition([]) == everyday && edition([developer]) == developer)
-    check("firefox setup: two, the add-on in neither as far as is known: the everyday one", edition([everyday, developer]) == everyday)
-    write("away/compatibility.ini", Data("[Compatibility]\nLastVersion=1\nLastPlatformDir=/Applications/Dev.app/Contents/Resources\n".utf8))
-    write("Firefox/Profiles/a.default/compatibility.ini", Data("[Compatibility]\nLastPlatformDir=/Applications/Firefox.app/Contents/Resources\n".utf8))
-    check("firefox setup: ...on in the other's profile, off in its own: the other", edition([everyday, developer]) == developer)
-    json("Firefox/Profiles/a.default/extensions.json", ["addons": [["id": id, "active": true]]])
-    check("firefox setup: ...on in both: the everyday one", edition([everyday, developer]) == everyday)
+    check("firefox setup: no previous link: the everyday one", edition([everyday, developer]) == everyday)
+    check("firefox setup: the edition that answered before", edition([everyday, developer], [], developer) == developer)
+    check("firefox setup: an open copy comes first", edition([everyday, developer], [everyday], developer) == everyday)
     for path in ["away/extensions.json", "Firefox/Profiles/a.default/extensions.json"] { write(path, Data("{".utf8)) }
     check("firefox setup: its files unreadable: unknown, never a guess", now().extensionState == "unknown")
     check("firefox setup: its bundle as the core's and the engine's",

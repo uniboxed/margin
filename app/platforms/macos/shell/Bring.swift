@@ -129,8 +129,7 @@ final class Bring {
             case "start.empty":
                 let browser = preferred(shell, arg["browser"] as? String)
                 if lib.bring("catalog")["first"] as? Bool == true {
-                    if !shell.trial { UserDefaults.standard.set(browser, forKey: DefaultBrowser.key) }
-                    if let space = lib.spaces().first?.id { _ = lib.perform("setSpaceProfile", ["spaceId": space, "browser": browser]) }
+                    lib.perform("browser.choose", ["browser": browser])
                 }
                 just = [:]
             case "start.on", "start.later": just = (just ?? [:]).merging(["goneOn": true]) { _, v in v }
@@ -245,7 +244,7 @@ final class Bring {
         if msg["step"] as? String == "here" {
             just = ["here": msg]
             if lib.startMark["is"] as? String == "open", let browser = msg["opensIn"] as? String, Browsers.named(browser) != nil {
-                if !shell.trial { UserDefaults.standard.set(browser, forKey: DefaultBrowser.key) }
+                lib.perform("browser.choose", ["browser": browser])
                 lib.bring("mark", ["action": "here", "from": msg["from"] as? String ?? "file"])
                 shell.hostedSettings?.readBrowserSetup()
             }
@@ -268,7 +267,7 @@ final class Bring {
 
 extension Shell {
     func everLinked(_ id: String) -> Bool {
-        !linkedProfiles(id).isEmpty || (!options.harness && UserDefaults.standard.bool(forKey: "setup.linked." + id))
+        !linkedProfiles(id).isEmpty || (!options.harness && (UserDefaults.standard.bool(forKey: "setup.linked." + id) || profilesOf(id).hasAnswered))
     }
     func openStartOutside(_ window: Int?) {
         guard let window, let space = library.space(ofWindow: window),
