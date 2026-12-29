@@ -166,15 +166,16 @@ test('actions: Edit Theme Color opened for a space (a theme\'s button may), its 
   assert.equal(BEHAVIOR_ONLY.has('space.editBackground'), false, 'a theme\'s button may open it');
   assert.equal(BEHAVIOR_ONLY.has('space.setBackground'), true, 'only Margin saves it');
   const bg = { colors: ['#ABCDEF'], extra: 1 };
-  assert.deepEqual(checkAction('space.setBackground', { space: 'a', background: bg, color: '#abcdef' }, ctx), { ok: true });
-  assert.deepEqual(checkAction('space.setBackground', { space: 'a', background: null, color: null }, ctx), { ok: true });
-  assert.equal(checkAction('space.setBackground', { space: 'a', background: { colors: [] }, color: null }, ctx).ok, false, 'one that reads as none: not a background');
-  assert.deepEqual(checkAction('space.setBackground', { space: 'a', background: { colors: [], appearance: 'dark' }, color: null }, ctx), { ok: true }, 'a light or dark alone: one (the space\'s appearance)');
-  assert.equal(checkAction('space.setBackground', { space: 'a', background: [], color: null }, ctx).ok, false);
-  assert.equal(checkAction('space.setBackground', { space: 'b', background: null, color: null }, ctx).ok, false);
-  assert.deepEqual(requestFor('space.setBackground', { space: 'a', background: bg, color: '#abcdef' }, { state, ui: { windowId: 1 } } as any),
-    { kind: 'send', type: 'renameSpace', payload: { spaceId: 'a', background: backgroundOf(bg), color: '#abcdef' } }, 'sent as the model reads it');
-  assert.deepEqual(requestFor('space.setBackground', { space: 'a', background: null, color: null }, { state, ui: { windowId: 1 } } as any),
-    { kind: 'send', type: 'renameSpace', payload: { spaceId: 'a', background: null } }, 'none: the colour as it is');
+  assert.deepEqual(checkAction('space.setBackground', { space: 'a', background: bg, color: '#abcdef', painted: false }, ctx), { ok: true });
+  assert.deepEqual(checkAction('space.setBackground', { space: 'a', background: null, color: null, painted: false }, ctx), { ok: true });
+  assert.equal(checkAction('space.setBackground', { space: 'a', background: { colors: [] }, color: null, painted: false }, ctx).ok, false, 'one that reads as none: not a background');
+  assert.deepEqual(checkAction('space.setBackground', { space: 'a', background: { colors: [], appearance: 'dark' }, color: null, painted: false }, ctx), { ok: true }, 'a light or dark alone: one (the space\'s appearance)');
+  assert.equal(checkAction('space.setBackground', { space: 'a', background: [], color: null, painted: false }, ctx).ok, false);
+  assert.equal(checkAction('space.setBackground', { space: 'b', background: null, color: null, painted: false }, ctx).ok, false);
+  assert.deepEqual(requestFor('space.setBackground', { space: 'a', background: bg, color: '#abcdef', painted: false }, { state, ui: { windowId: 1 } } as any),
+    { kind: 'send', type: 'renameSpace', payload: { spaceId: 'a', background: backgroundOf(bg), color: '#abcdef', painted: false } }, 'sent as the model reads it');
+  assert.deepEqual(requestFor('space.setBackground', { space: 'a', background: null, color: null, painted: true }, { state, ui: { windowId: 1 } } as any),
+    { kind: 'send', type: 'renameSpace', payload: { spaceId: 'a', background: null, painted: true } }, 'none: the colour as it is');
+  assert.equal(checkAction('space.setBackground', { space: 'a', background: null, color: null }, ctx).ok, false, 'whether its color is only a background\'s, always said');
   assert.deepEqual(requestFor('space.editBackground', 'a', { state, ui: { windowId: 1 } } as any).kind, 'local');
 });

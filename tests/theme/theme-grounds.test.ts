@@ -72,6 +72,18 @@ for (const [name, engine] of ENGINES) {
             } else assert.equal(ours.under, null, `${at}: nothing painted on it`);
           }
         }
+        // A color picked for a background the space isn't shown with any more (`painted`): the theme as in a space with none.
+        for (const scheme of ['light', 'dark'] as const) {
+          await page.emulateMedia({ colorScheme: scheme });
+          const drawn = (await ev(([s, ground]) => {
+            Object.assign((window as any).__rt.mock.state.spaces.find((x: any) => x.id === s), { color: '#e0352b', painted: true });
+            T.rtChange('setBackground', s, null);
+            return T.rtColorsOf([ground]);
+          }, [front, GROUND] as const))![GROUND];
+          const ours = (await ev(([id, a, o]) => T.themeGround(id, null, a, o), [theme.id, scheme, plain] as const))!;
+          assert.ok(off(await rgba(drawn), await rgba(ours.color)) <= 2, `${scheme}, painted before: the ground ${ours.color}, the theme's ${drawn}`);
+        }
+        await ev((s) => { delete (window as any).__rt.mock.state.spaces.find((x: any) => x.id === s).painted; }, front);
         // More or less of the space's color, as chosen on the theme's page in the theme store (ui/theme-options.ts); MS-DOS has eight fixed ones and offers none.
         for (const tint of ((themeOptions(theme.id).find((o) => o.id === 'tint')?.choices ?? []).map((c) => c.value).filter((v) => v !== null) as ('none' | 'more' | 'most')[])) {
           for (const [scheme, color] of [['light', '#1b2a6b'], ['dark', '#ffd23f']] as const) {

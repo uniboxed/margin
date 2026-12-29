@@ -140,13 +140,20 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
         await page.locator('.editor .swatch').nth(4).click();
         await run('editor.save');
         const [[, space], [, background]] = await sent('renameSpace');
-        assert.deepEqual([space.color, background.color], [SPACE_COLORS[4], SPACE_COLORS[4]]);
+        assert.deepEqual([space.color, background.color, space.painted], [SPACE_COLORS[4], SPACE_COLORS[4], false], 'the space\'s own color now, whatever it was picked for before');
         const { colors, ...rest } = background.background;
         assert.deepEqual([colors.length, colors[0], rest], [2, SPACE_COLORS[4], { wheel: 'analogous', intensity: 0.8, texture: 'dots', amount: 0.5, appearance: 'dark' }]);
         await clear();
         await run('space.edit', 'personal');
         await run('editor.save');
-        assert.deepEqual((await sent('renameSpace')).map(([, p]) => 'background' in p), [false], 'no swatch pressed: its colours left alone');
+        assert.deepEqual((await sent('renameSpace')).map(([, p]) => ['background' in p, 'painted' in p]), [[false, false]], 'no swatch pressed: its colours left alone');
+        // (With another theme picked as well: the background on screen stays the one before's.)
+        await clear();
+        await run('space.edit', 'personal');
+        await page.locator('.editor .swatch').nth(4).click();
+        await ev(() => T.rtSetUi({ editor: { ...(window as any).__rt.runtime.ui.editor, theme: 'pixel' } } as any));
+        await run('editor.save');
+        assert.deepEqual((await sent('renameSpace')).map(([, p]) => [p.theme, p.color, p.painted, 'background' in p]), [['pixel', SPACE_COLORS[4], false, false]]);
         await ev(() => T.rtChange('setBackground', 'personal', null));
       });
 

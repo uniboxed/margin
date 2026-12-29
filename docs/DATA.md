@@ -25,7 +25,7 @@ Every item is `{ updatedAt, value }`, or a tombstone `{ updatedAt, deleted: true
 
 | Collection | Id | Value |
 |---|---|---|
-| `spaces` | the space's id | `name`, `emoji`, `color`, `order` (its place among spaces, 0 first); `theme` and `background` when it has them (a background: `colors`, `wheel`, `intensity`, `texture`, `amount`, `appearance`, `image?`, as `backgroundOf` in extension/state/model.ts reads it; docs/SPACE-BACKGROUNDS.md); `backgrounds`, what it had in the themes it has left: a list, the one left last at its end, 64 at most, each `theme`, `color` and `background` if there was one (only margin-core reads it) |
+| `spaces` | the space's id | `name`, `emoji`, `color`, `order` (its place among spaces, 0 first); `theme` and `background` when it has them (a background: `colors`, `wheel`, `intensity`, `texture`, `amount`, `appearance`, `image?`, as `backgroundOf` in extension/state/model.ts reads it; docs/SPACE-BACKGROUNDS.md); `painted` (true, else absent) where its `color` was picked for a background it isn't shown with any more: its theme is drawn in the theme's own color then; `backgrounds`, what it had in the themes it has left: a list, the one left last at its end, 64 at most, each `theme`, `color`, `painted` and `background` if there was one (only margin-core reads it) |
 | `pins` | the pin's id | `spaceId`, `url`, `title`, `folderId` (or null), `pos` (its place at its level) |
 | `folders` | the folder's id | `spaceId`, `name`, `open`, `pos` |
 | `tabs` | the Margin tab's own id (`t-` and ten letters or digits) | `url`, `title`, `icon` (an address or `data:` image the browser gave, else empty), `spaceId`, `order` (its place in the list: higher is newer, shown higher), `lastUsed`, `selected` (boolean; absent in earlier data) |

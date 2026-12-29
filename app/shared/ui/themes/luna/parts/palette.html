@@ -5,7 +5,7 @@
     <div class="palette-layer" m-class:start="{{palette.newTab}}">
       <button class="backdrop" tabindex="-1" aria-label="Close the command bar" m-action="palette.close"></button>
       <div class="palette" m-class:dark-ink="{{palette.darkInk}}" role="dialog" aria-label="Margin command palette" m-style:--site="{{palette.site.color}}" m-style:--site-ink="{{palette.site.ink}}">
-        <div class="start-head" aria-hidden="true"><span class="start-picture" m-style:--chip-color="{{space.color}}"><m-if test="space.emoji"><span>{{space.emoji}}</span><m-else><span>{{space.abbr}}</span></m-else></m-if></span><span class="start-name">{{space.name}}</span></div>
+        <div class="start-head" aria-hidden="true"><span class="start-picture" m-style:--chip-color="{{space.chipColor}}"><m-if test="space.emoji"><span>{{space.emoji}}</span><m-else><span>{{space.abbr}}</span></m-else></m-if></span><span class="start-name">{{space.name}}</span></div>
         <div class="search">
           <!-- The selected row's picture (a site's icon), as Arc's field shows it; else the magnifier. -->
           <m-if test="palette.fieldIcon">

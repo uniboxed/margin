@@ -17,7 +17,7 @@
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
 import { SPACE_COLORS, profilesOf } from './menu-items.ts';
-import { themeChoices } from '../space-theme.ts';
+import { spaceThemeId, themeChoices } from '../space-theme.ts';
 import { oneIcon } from '../icon-text.ts';
 import { backgroundOf } from '../../../../extension/shared/space-background.ts';
 import { backgroundFrom, pickPreset, stateOf } from '../picker/model.ts';
@@ -122,14 +122,18 @@ export function installEditor(rt: Rt) {
       // that isn't there any more (an imported theme removed) goes to none: it's drawn with the profile's already.)
       const wanted = e.theme ?? spaceOf(e.spaceId!)?.theme ?? null;
       const theme = wanted && themeChoices(features()).some((c) => c.id === wanted) ? wanted : null;
-      const spaceId = e.spaceId!, bg = e.colored && HEX.test(e.color) ? recolored(spaceId, e.color) : null;
-      const space = spaceOf(spaceId) as { profile?: string } | null, profile = profilesOf(space, features(), e.profile);
+      const spaceId = e.spaceId!, space = spaceOf(spaceId) as { profile?: string, theme?: string } | null;
+      // (Another theme: the space has the background it had there, or none. The one on screen stays with the theme it leaves.)
+      const drawnIn = (theme: string | null | undefined) => spaceThemeId({ theme: theme ?? undefined }, rt.state?.settings, features());
+      const colored = !!e.colored && HEX.test(e.color), bg = colored && drawnIn(theme) === drawnIn(space?.theme) ? recolored(spaceId, e.color) : null;
+      const profile = profilesOf(space, features(), e.profile);
       const moved = !!e.profile && e.profile === profile.id && e.profile !== (space?.profile || profilesOf(space, features()).id);
       close({ saved: true });
       // (Its icon cleared: removed, Arc's space with none, a dot in the switcher; M2.10.)
-      const done = rt.dispatch('space.update', { space: spaceId, name: String(name).slice(0, 40), emoji: oneIcon(emoji) || null, color: HEX.test(e.color) ? e.color : null, theme }, 'behavior');
+      // (A color pressed here is the space's own: its theme is drawn in it, whatever that color was picked for before.)
+      const done = rt.dispatch('space.update', { space: spaceId, name: String(name).slice(0, 40), emoji: oneIcon(emoji) || null, color: HEX.test(e.color) ? e.color : null, theme, painted: colored ? false : null }, 'behavior');
       // (The colours it's drawn in, where it has its own: else the window would stay in the old ones.)
-      if (bg) { rt.previewBackground(spaceId, bg, { held: false }); rt.dispatch('space.setBackground', { space: spaceId, background: bg, color: e.color }, 'behavior'); }
+      if (bg) { rt.previewBackground(spaceId, bg, { held: false }); rt.dispatch('space.setBackground', { space: spaceId, background: bg, color: e.color, painted: false }, 'behavior'); }
       // (The tabs open already stay where they are.)
       if (moved && rt.dispatch('space.setProfile', { space: spaceId, profile: profile.id }, 'behavior') !== false) {
         rt.showToast(`New tabs in ${String(name).trim().slice(0, 40) || 'this space'} open in ${profile.list.find((p) => p.id === profile.id)?.name}`);

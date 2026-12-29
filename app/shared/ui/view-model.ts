@@ -20,7 +20,7 @@ import { pageCard } from './page-card.ts';
 import type { PageBrowser } from './platform.ts';
 import { canonical, mapLeaves, storedTree, type SplitNode } from '../../../extension/shared/split-tree.ts';
 import { maxPanes } from './picks.ts';
-import { themeChoices, spaceThemeId, spaceThemesOn } from './space-theme.ts';
+import { themeChoices, themeColor, spaceThemeId, spaceThemesOn } from './space-theme.ts';
 import type { SpaceBackground, State } from '../../../types/margin';
 import * as V from '../../../extension/shared/view.ts';
 import { NEW_TAB } from '../../../extension/shared/switching.ts';
@@ -253,6 +253,9 @@ export type SpaceChip = {
   hasProfile: boolean,
 };
 export type SpaceView = SpaceChip & {
+  /** What it's known by, its chip's in `spaces`. (`color` is the one its theme is drawn in: '', the theme's own, where that one
+   *  was picked for a background it isn't shown with any more.) */
+  chipColor: string,
   pinsExpanded: boolean,
   pinned: (FolderRow | PinRow)[], pinnedFlat: (FolderRow | PinRow)[], folders: FolderRow[], pins: PinRow[],
   splits: SplitRow[], hasSplits: boolean,
@@ -783,7 +786,7 @@ function fresh(input: ViewModelInput): ViewModel {
   if (!state) {
     return {
       version: VM_VERSION, ready: false, window: win,
-      space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, canClear: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
+      space: { id: '', name: '', emoji: '', color: '', chipColor: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, canClear: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
       spaces: [], favorites: { items: [], hasItems: false, columns: 3, few: 3 }, tab: null, localAddress: '', address: { url: '', host: '', preview: false, crumbs: [] }, archive: [], hasArchive: false,
       palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows: [], hasRows: false, selected: null, completion: '', fieldIcon: null, darkInk: false, site: null, siteHint: null, noMatches: false },
       menu: null, folderCard: null, picker: null, editing, editor: null, notice, prompt, toast, downloading, media: null, mediaDeck: [], updateAvailable: false, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
@@ -986,6 +989,8 @@ function fresh(input: ViewModelInput): ViewModel {
   const chip = spaces.find((s) => s.active) ?? spaces[0];
   const space: SpaceView = {
     ...chip,
+    color: chip ? themeColor(state.spaces[chip.index]) : '',
+    chipColor: chip?.color ?? '',
     pinsExpanded: !ui.foldedPins?.includes(chip.id),
     pinned,
     pinnedFlat,
@@ -1017,7 +1022,7 @@ function fresh(input: ViewModelInput): ViewModel {
       name, emoji: oneIcon(ns.emoji), color: ns.color, colors: swatches(ns.color), ...profiles, hasProfiles: profiles.count > 0,
       canCreate: name.trim() !== '', cannotCreate: name.trim() === '',
     };
-    space.color = ns.color;
+    space.color = space.chipColor = ns.color;
     for (const sp of spaces) sp.active = false;
   }
 
@@ -1103,7 +1108,7 @@ function fresh(input: ViewModelInput): ViewModel {
     const profiles = profileView(edited, input.platform?.features, ui.editor.profile);
     // (A swatch pressed: the space drawn in it at once, saved or not.)
     if (ui.editor.colored && HEX_COLOR.test(ui.editor.color)) {
-      if (space.id === edited.id) space.color = ui.editor.color;
+      if (space.id === edited.id) space.color = space.chipColor = ui.editor.color;
       for (const sp of spaces) if (sp.id === edited.id) sp.color = ui.editor.color;
     }
     editor = {

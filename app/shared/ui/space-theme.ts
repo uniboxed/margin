@@ -28,6 +28,17 @@ export function spaceThemeId(space: { theme?: string } | null | undefined, setti
   return PACKAGE_THEMES[0];
 }
 
+/** The color a space's theme is drawn in: the space's, but '' (the theme's own) where that one was picked for a background
+ *  the space isn't shown with any more (`painted`). The space is still known by it: the switcher, the Library, a list. */
+export const themeColor = (space: { color?: unknown, painted?: unknown } | null | undefined): string =>
+  (space && space.painted !== true && typeof space.color === 'string' ? space.color : '');
+
+/** Whether a space's color is one picked for a background: the one it has, or one it had (margin-core `Space::paint`). */
+export function colorIsPaint(space: { color?: unknown, painted?: unknown, background?: { colors?: string[] } | null } | null | undefined): boolean {
+  const first = space?.background?.colors?.[0];
+  return space?.painted === true || (!!first && typeof space?.color === 'string' && first.toLowerCase() === space.color.toLowerCase());
+}
+
 /** The light or dark space `id`'s theme was given (ui/theme-options.ts; Margin.app's web view is drawn in it too); null: none. */
 export function spaceScheme(state: { spaces?: any[], settings?: any } | null | undefined, id: string | null | undefined, features: any): 'light' | 'dark' | null {
   const space = id && features?.themeScheme === true && state?.settings?.themes ? state.spaces?.find((s) => s?.id === id) : null;

@@ -15,7 +15,7 @@
 // sidebar width being dragged. Each lasts until the state agrees, or a few
 // seconds (the request failed: back to what the state says).
 import { markCopied } from './copied-mark.ts';
-import { newSpaceTheme, spaceDark, spaceScheme, spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
+import { colorIsPaint, newSpaceTheme, spaceDark, spaceScheme, spaceThemeId, spaceThemesOn, themeChoices, themeColor } from './space-theme.ts';
 import { chosenOf } from './theme-options.ts';
 import { arcadiaBuilt, PACKAGE_THEMES } from './themes/packages.ts';
 import { hexToRgb } from './color.ts';
@@ -351,21 +351,23 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // drawn a moment later (host/overlay.ts `swapTheme`). Till then this one keeps the look it drew the space with: they change
   // together, in the one blend (decisions/2026-12-29-a-background-per-theme.md). WORN_MS at most, if no other theme comes.
   const WORN_MS = 5000;
-  type Worn = { id: string, theme?: string, settings: unknown, background?: SpaceBackground | null, color: string };
-  let worn: Worn | null = null, wornUntil: number | null = null;
+  type WornLook = { id: string, background?: SpaceBackground | null, color: string, painted?: boolean };
+  let worn: WornLook | null = null, wornUntil: number | null = null;
   function asWorn<S extends State & Record<string, any>>(state: S): S {
     const features = (host.platform as any)?.features;
     if (!spaceThemesOn(features)) return state;
-    const id = V.activeSpaceId(state, windowId()), space = state.spaces.find((sp) => sp.id === id) as (Worn & { theme?: string }) | undefined;
+    const id = V.activeSpaceId(state, windowId()), space = state.spaces.find((sp) => sp.id === id);
     if (!space) return state;
     const profile = (state.settings as { theme?: unknown } | undefined)?.theme;
-    if ((worn?.id === id && wornUntil === null && worn.theme === space.theme && worn.settings === profile) || spaceThemeId(space, state.settings, features) === themeInfo.id) {
-      worn = { id: space.id, theme: space.theme, settings: profile, background: space.background, color: space.color };
+    // The installed themes can change even when neither saved name changes. Only a built-in is always there.
+    const chosen = space.theme ?? (typeof profile === 'string' ? profile : PACKAGE_THEMES[0]);
+    if ((chosen === themeInfo.id && PACKAGE_THEMES.includes(chosen)) || spaceThemeId(space, state.settings, features) === themeInfo.id) {
+      worn = { id: space.id, background: space.background, color: space.color, painted: space.painted };
       wornUntil = null;
       return state;
     }
     // (A theme tried out before it's added: with its own ground, as the space will have it.)
-    if (preview) return { ...state, spaces: state.spaces.map((sp) => (sp.id === id ? { ...sp, background: null } : sp)) };
+    if (preview) return { ...state, spaces: state.spaces.map((sp) => (sp.id === id ? { ...sp, background: null, painted: colorIsPaint(sp) } : sp)) };
     if (worn?.id !== id) { worn = wornUntil = null; return state; }
     wornUntil ??= Date.now() + WORN_MS;
     return { ...state, spaces: inLook(state.spaces) };
@@ -373,8 +375,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   /** The spaces, the one shown with the look it's kept in meanwhile. */
   function inLook<T extends { id: string }>(spaces: T[]): T[] {
     if (!worn || wornUntil === null || Date.now() > wornUntil) return spaces;
-    const { id, background, color } = worn;
-    return spaces.map((sp) => (sp.id === id ? { ...sp, background, color } : sp));
+    const { id, background, color, painted } = worn;
+    return spaces.map((sp) => (sp.id === id ? { ...sp, background, color, painted } : sp));
   }
 
   // ---- the switch highlight (shared/switching.ts) ---------------------------------
@@ -536,7 +538,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   let backgroundAhead: { spaceId: string, value: SpaceBackground | null, until: number | null } | null = null;
   // Composing a swipe's ground only needs these three values. Building the
   // neighbour's entire sidebar again would also build its local page.
-  type GroundSpace = { id: string, color: string, background?: SpaceBackground | null };
+  type GroundSpace = { id: string, color: string, background?: SpaceBackground | null, painted?: boolean };
   function groundSpace(id: string): GroundSpace | null {
     if (vm?.space.id === id) return vm.space;
     return viewState(host.getState())?.spaces?.find(space => space.id === id) ?? null;
@@ -564,7 +566,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   /** What theme `id` draws under itself in a space (null: only a colour, or nothing Margin knows of). */
   function drawingUnder(id: string, space: GroundSpace | null | undefined): ArtOf | null {
     if (!space || !knowsGround(id)) return null;
-    const art = themeGround(id, typeof space.color === 'string' ? space.color : null, 'light', chosenOf(host.getState()?.settings, id))?.art;
+    const art = themeGround(id, themeColor(space), 'light', chosenOf(host.getState()?.settings, id))?.art;
     if (!art) return null;
     const asked = backgroundAsked(space), picked = asked?.colors.length ? asked : null;
     return { colors: picked?.colors ?? art.colors, much: art.much * (picked ? 0.4 + 1.2 * picked.intensity : 1), right: vm?.window?.side === 'right' };
@@ -718,7 +720,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const other = otherTheme(id);
     if (!other) return null;
     const state = host.getState(), raw = state?.spaces?.find((sp: any) => sp?.id === id);
-    return themeGround(other, typeof raw?.color === 'string' ? raw.color : null, dark ? 'dark' : 'light', chosenOf(state?.settings, other));
+    return themeGround(other, themeColor(raw), dark ? 'dark' : 'light', chosenOf(state?.settings, other));
   }
   function otherTheme(id: string): string | null {
     if (next?.otherTheme(id)) return null; // (it comes in whole, once the space has slid in: ui/next-space.ts)
@@ -752,7 +754,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if ((fromOne !== toOne && themeInfo.id !== 'arcadia') || otherGround(to.id, darkIn(to.id))) return null;
     const as = appearanceOf(now, darkIn(space.id)), will = appearanceOf(next, darkIn(to.id));
     const chosen = chosenOf(host.getState()?.settings, themeInfo.id);
-    const ground = (s: GroundSpace, appearance: 'light' | 'dark') => themeGround(themeInfo.id, typeof s.color === 'string' ? s.color : null, appearance, chosen);
+    const ground = (s: GroundSpace, appearance: 'light' | 'dark') => themeGround(themeInfo.id, themeColor(s), appearance, chosen);
     const own = fromOne ? null : ground(space, as), its = toOne ? null : ground(to, will), from = fromOne ? null : around ?? groundAround(view.pageEl);
     // (A look whose page paints another color round it than its ground: it isn't clear with that, and would stand till the landing.)
     if (own && from && !sameColor(from, own.color)) return null;
@@ -1095,7 +1097,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const id = vm?.space?.id;
     if (typeof id !== 'string') return false;
     return groundWhole({ spaceId: id, why: 'own' }, (raw, appearance) => knowsGround(themeInfo.id)
-      ? themeGround(themeInfo.id, typeof raw.color === 'string' ? raw.color : null, appearance, chosenOf(host.getState()?.settings, themeInfo.id))
+      ? themeGround(themeInfo.id, themeColor(raw), appearance, chosenOf(host.getState()?.settings, themeInfo.id))
       : fallback && checkCssValue(fallback) ? { color: fallback, under: null, vars: {} } : null);
   }
   // (Drawn as the page area waits, or not: each render.)
@@ -1168,7 +1170,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     blendedTo = p;
     onTopGround?.();
     if (!root || !themeBlends) return !!palette;
-    const color = typeof space.color === 'string' && space.color && checkCssValue(space.color) ? space.color : null;
+    const its = themeColor(space), color = its && checkCssValue(its) ? its : null;
     // (Drawn by Margin: what of the theme isn't the ground turns once, half way, where the other space's light or dark or
     // background is another.)
     // (Never said to be further than it is: a theme can ask for half.)
@@ -1255,7 +1257,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const bg = target?.background;
     const appearance = drawsBackdrop(bg) ? keptIn(space.id) ?? appearanceOf(bg, darkIn(space.id)) : null;
     toolbar.beforeLayout(model, {
-      theme: next, space, appearance, palette: appearance ? background.paletteFor(space.id) : null,
+      theme: next, space: { ...space, color: themeColor(target) }, appearance, palette: appearance ? background.paletteFor(space.id) : null,
     });
   }
 
@@ -2130,12 +2132,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         break;
       case 'space.setBackground':
         // (Its key colour, the space's colour: shown at once, as a rename's.)
-        if (typeof arg.color === 'string') pending.spaces.set(arg.space, { patch: { color: arg.color }, until: Date.now() + PENDING_MS });
+        if (typeof arg.color === 'string') pending.spaces.set(arg.space, { patch: { color: arg.color, painted: arg.painted || undefined }, until: Date.now() + PENDING_MS });
         break;
       case 'space.setName': case 'space.update': {
-        const patch: Record<string, string> = name === 'space.setName' ? { name: arg.name } : Object.fromEntries(Object.entries({ name: arg.name, emoji: arg.emoji, color: arg.color }).filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => [k, v.trim()]));
+        const patch: Record<string, unknown> = name === 'space.setName' ? { name: arg.name } : Object.fromEntries(Object.entries({ name: arg.name, emoji: arg.emoji, color: arg.color }).filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => [k, v.trim()]));
         // (Its icon removed, `emoji: null`: shown at once as none.)
         if (name === 'space.update' && arg.emoji === null) patch.emoji = '';
+        if (typeof arg.painted === 'boolean') patch.painted = arg.painted || undefined;
         if (Object.keys(patch).length) pending.spaces.set(arg.space, { patch, until: Date.now() + PENDING_MS });
         break;
       }
@@ -2872,7 +2875,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       const key = JSON.stringify([background.revision(), space?.id, space?.color, appearanceOf(backgroundShown(space ?? undefined), dark), themeInfo.id, chosen, dark, darkTo, size, coming?.id, coming ? blendedTo : 0, !!next, knowsGround(themeInfo.id) ? null : around]);
       if (key === last) return 'same';
       const own = (s: GroundSpace | null): Ground | null => {
-        const ground = s ? themeGround(themeInfo.id, typeof s.color === 'string' ? s.color : null, appearanceOf(backgroundShown(s), s === space ? dark : darkTo), chosen) : null;
+        const ground = s ? themeGround(themeInfo.id, themeColor(s), appearanceOf(backgroundShown(s), s === space ? dark : darkTo), chosen) : null;
         return ground ? { ground } : around ? { ground: { color: around, under: null, vars: {} } } : null;
       };
       const from = now ? { look: now, picture: nowPicture } : own(space);

@@ -171,10 +171,12 @@ background?: {
     (2026-12-08, decisions/2026-12-08-space-appearance-alone.md): the space's own appearance with nothing drawn, so
     Edit Theme Color's Light and Dark work before a colour is picked.
 - **Update** uses `theme`'s three-way rule on `renameSpace`'s `background`: an object sets it (after the reading rule), `null` clears it, and anything else leaves it.
-- **`color` stays.** The picker's save sends `color: colors[0]` with the background in the same request, so older builds, the extension's copies and anything that reads `color` keep working. The core doesn't couple the two.
+- **`color` stays.** The picker's save sends `color: colors[0]` with the background in the same request, so older builds, the extension's copies and anything that reads `color` keep working. The core remembers the color with the background.
 - **It belongs to the space's theme** (2026-12-29, decisions/2026-12-29-a-background-per-theme.md). The space given another
   theme (its own, the profile's, or its theme removed from Margin) has that theme's own ground, or what it had there
-  before; `color` goes with it. What it had in the themes it left is kept in the space's `backgrounds`
+  before; `color` goes with it. In a theme new to it, `color` stays, and is `painted` where it was the background's first color:
+  the space is known by it, its theme isn't drawn in it. `renameSpace` takes `painted` with a color or a background; unsaid,
+  another color isn't, and one whose background is taken away is. What it had in the themes it left is kept in the space's `backgrounds`
   (`library/model/spaces.rs` `wear`), bounded at 64. The page isn't told of them.
 - **New spaces** start without a background. `createSpace` doesn't copy it from the current space; it does copy `theme`.
 - The extension's data set carries the field through `data-set.ts` unchanged. The extension doesn't draw it.
@@ -269,8 +271,8 @@ it. The code: `app/shared/ui/background.ts` (the layer), `background-look.ts` (w
   - preset pages (five pages of nine, today's 8 `SPACE_COLORS` on page one; a preset is its exact colour);
   - the wavy slider (the intensity);
   - the dial (turn the ring, drag the centre, scroll; a click or a sideways swipe the next texture; at 0 a texture starts at 25%);
-  - Theme's Own: no color or picture of the space's, the theme's ground as it is (off while it is already). `null` is saved,
-    so the space's own color is again the one it opened with. In a theme's own picker, the item `picker.own`.
+  - Theme's Own: no color, picture or light or dark of the space's, the theme's ground as it is (off while it is already). `null`
+    is saved, and the color it opened with, `painted` if it was that background's. In a theme's own picker, the item `picker.own`.
   - Use for All Spaces, Done. With no colour picked, every space gets this one's own colour and no background, so they look alike; pressed again, before anything else changes, it takes that back ("Undo for All Spaces"). ⌘Z and Escape put every space back too.
   - The slider, the dial and + with no colour picked start from the space's own colour. Light and Dark don't (decisions/2026-12-08-space-appearance-alone.md).
   - A picture (step 7, built): Add Picture… (Margin.app's file picker) or a file dropped on the panel; then its
@@ -278,7 +280,7 @@ it. The code: `app/shared/ui/background.ts` (the layer), `background-look.ts` (w
     a theme's own picker has the same items (`picker.picture`).
 - **Live:** while a gesture runs, the background layer is redrawn once a frame (`rt.previewBackground`, held). Nothing is saved until the gesture ends.
 - **Saving:**
-  - Each gesture's end (a click, a drag let go, a burst of scrolling or keys at rest, 350 ms) saves once: `space.setBackground {space, background, color}` (Margin's own action, behaviour-only), sent as `renameSpace {spaceId, background, color}`, the key colour the space's colour. It's drawn ahead until the state has it. (The plan said one save on close. Saving per gesture lets the window's appearance, which follows the state (step 3), change at the click, and loses nothing when the window goes. `space.update` wasn't used because it is the editor's whole save, with a name and an emoji.)
+  - Each gesture's end (a click, a drag let go, a burst of scrolling or keys at rest, 350 ms) saves once: `space.setBackground {space, background, color, painted}` (Margin's own action, behaviour-only), sent as `renameSpace {spaceId, background, color, painted}`, the key colour the space's colour. It's drawn ahead until the state has it. (The plan said one save on close. Saving per gesture lets the window's appearance, which follows the state (step 3), change at the click, and loses nothing when the window goes. `space.update` wasn't used because it is the editor's whole save, with a name and an emoji.)
   - ⌘Z goes back a saved step, saving it again. Escape restores the value from when the panel opened, the space's own colour with it, then closes it. Closing any other way saves what's drawn and not saved yet (a burst, a drag).
   - Done, a press outside, another space shown, or the space gone: closed, what's saved kept.
   - "Use for all spaces" saves the same value to every space of the profile, one request each.
