@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 // Session-only unless the space opts into seven-day storage. Keep the last time Margin showed an app, never the contents of its windows.
 // A summary is independent of the activity switch and requires a separate native Save press.
@@ -183,35 +183,6 @@ final class BriefActivity {
                 "remembered": remembered.contains(space), "storageError": failed, "unreadable": unreadable]
     }
 
-    // Build a reviewable chat attachment on demand, using only the fields already shown
-    // in Brief. Never copy browser source identifiers, links, calendar data or bundle ids.
-    func passage(space: String, digest: JSONObject, showsApps: Bool = true) -> String {
-        let activity = snapshot(space: space, showsApps: showsApps)
-        let pages = (digest["groups"] as? [JSONObject] ?? []).flatMap { $0["tabs"] as? [JSONObject] ?? [] }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd HH:mm"
-        func lines(_ rows: [JSONObject], _ kind: String, _ field: String, limit: Int) -> [String] {
-            rows.prefix(limit).compactMap { row in
-                guard let title = row[field] as? String, !title.isEmpty, let at = row["at"] as? Double, at.isFinite else { return nil }
-                let date = formatter.string(from: Date(timeIntervalSince1970: at / 1000))
-                let summary = (row["text"] as? String).map { " — " + $0 } ?? ""
-                return "\(kind) · \(date) · \(title)\(summary)"
-            }
-        }
-        let saved = lines(activity["summaries"] as? [JSONObject] ?? [], "Summary saved", "title", limit: 8)
-        let apps = lines(activity["apps"] as? [JSONObject] ?? [], "App shown", "name", limit: 8)
-        let web = lines(pages, "Recent page", "title", limit: 10)
-        var result = ""
-        for i in 0..<max(saved.count, apps.count, web.count) {
-            for group in [saved, apps, web] where i < group.count {
-                let row = group[i]
-                if result.count + row.count + 1 <= 1800 { result += (result.isEmpty ? "" : "\n") + row }
-            }
-        }
-        return result
-    }
-
     // Coalesce host events outside the session's core callback. No polling, background
     // Accessibility reads, or model requests. Ignore transient switches and failed shows.
     func changed(_ shell: Shell) {
@@ -225,10 +196,19 @@ final class BriefActivity {
                   let controller = shell.marginWindows?.controllers.first(where: { $0.id == window }),
                   controller.pageState == .shown else { last = nil; return }
             guard last != item else { return }
-            guard let source = shell.chatSource(controller), source.profile == nil,
-                  let bundle = source.appBundle, enabled.contains(source.space) else { last = nil; return }
+            guard let open = session.open[item], open.profile == nil,
+                  let host = shell.host?.hosts[open.host], host.phase == .shown,
+                  let row = shell.library.chatItem(item), let space = row["spaceId"] as? String,
+                  enabled.contains(space), shell.briefSpace(window) == space,
+                  case .app(let bundle, var name) = ItemTarget(json: row["target"]) else { last = nil; return }
+            if name.isEmpty || name == bundle {
+                let running = shell.options.harness ? nil : NSRunningApplication(processIdentifier: host.pid)
+                let local = running?.bundleIdentifier == bundle ? running?.localizedName : nil
+                let part = String(bundle.split(separator: ".").last ?? "")
+                name = local ?? (part.prefix(1).uppercased() + part.dropFirst())
+            }
             last = item
-            record(space: source.space, bundle: bundle, name: source.title, at: shell.library.now())
+            record(space: space, bundle: bundle, name: name, at: shell.library.now())
             shell.briefSettings.morning.publish(shell)
         }
     }

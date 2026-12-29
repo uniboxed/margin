@@ -67,10 +67,9 @@ features! {
     /// Its window can be a window as well as cover the display: the third window button goes between the two. Without it
     /// the window always covers the display, and that button leaves the page alone on it (ui/runtime.ts `pageAlone`).
     WindowLook = "windowLook",
-    /// Ask: its panel over the page, its key and menu item (chat/mod.rs, app/shared/ui/ask/). On no OS yet.
+    /// Ask: its panel over the page, its key and menu item (chat/mod.rs, app/shared/ui/ask/).
     Ask = "ask",
-    /// Edit Theme and a theme's list of changes, in that panel (library/changes.rs, app/shared/ui/theme-edit/). On no
-    /// OS yet.
+    /// Edit Theme and a theme's list of changes, in that panel (library/changes.rs, app/shared/ui/theme-edit/).
     ThemeChanges = "themeChanges",
     Importing = "importing",
     FirstStart = "firstStart",

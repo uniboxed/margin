@@ -249,7 +249,7 @@ final class DataSetWindowSource {
             }
             payload["patch"] = patch
         }
-        guard library.performSetting(type, payload) else { return nil }
+        guard library.performSetting(type, payload) else { return ["ok": false, "error": "Nothing changed."] }
         edits += 1
         onChange?()
         onSettings?()
@@ -257,7 +257,7 @@ final class DataSetWindowSource {
             onKeys?()
             if (payload["patch"] as? JSONObject)?["instantHighlights"] != nil { onHighlights?() }
         }
-        return nil
+        return ["ok": true, "result": true]
     }
 }
 
