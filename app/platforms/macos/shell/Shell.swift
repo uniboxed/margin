@@ -233,13 +233,17 @@ final class Shell: ExtensionLinkDelegate {
             trial = true
             options.dataRoot = FileManager.default.temporaryDirectory.appendingPathComponent("Margin-Trial-" + UUID().uuidString)
             options.safariData = nil
+            options.sawBrowser = nil
+            options.setAskBeforeQuit = { _ in }
         }
         #endif
         // Chrome's and Edge's copies find the app through its connector (RelayLink.swift): their host files, then its socket.
         let link = SocketLink()
-        link.relay = RelayHub()
-        Connector.installHostFiles()
-        StartTrace.mark("Chrome's and Edge's host files checked")
+        if !trial {
+            link.relay = RelayHub()
+            Connector.installHostFiles()
+            StartTrace.mark("Chrome's and Edge's host files checked")
+        }
         let shell = Shell(link: link, apps: WorkspaceApps(), hotKeys: CarbonHotKeys(), options: options)
         shell.trial = trial
         shell.firstStartEnabled = UserDefaults.standard.object(forKey: "MarginFirstStart") as? Bool != false
@@ -264,8 +268,8 @@ final class Shell: ExtensionLinkDelegate {
     func start() {
         stopped = false
         if !options.harness { SafariDispatch.lastMarker = hostMarkerURL }
-        link.start()
-        if !options.harness {
+        if !trial { link.start() }
+        if !options.harness && !trial {
             hearsSafariSetup()
             briefSettings.readCalendar = { await BriefCalendar.upcoming() }
             briefSettings.activity.start(file: BriefAI.root.appendingPathComponent("brief/memory/activity.json"),
@@ -368,7 +372,7 @@ final class Shell: ExtensionLinkDelegate {
         if let hub = link.relay, let warning = Self.unheardPid(connection.key, connection.hello, heard: hub.heardPid) { Diagnostics.warn(warning) }
         links[connection.key] = entry
         options.sawBrowser?(connection.hello.browser)
-        if !options.harness {
+        if !options.harness && !trial {
             let hello = connection.hello
             UserDefaults.standard.set(true, forKey: "setup.linked." + hello.browser)
             if let folder = profilesOf(hello.browser).info[hello.profile]?.browserId, !folder.isEmpty {

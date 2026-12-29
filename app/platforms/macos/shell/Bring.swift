@@ -121,7 +121,7 @@ final class Bring {
             case "start.empty":
                 let browser = preferred(shell, arg["browser"] as? String)
                 if lib.bring("catalog")["first"] as? Bool == true {
-                    UserDefaults.standard.set(browser, forKey: DefaultBrowser.key)
+                    if !shell.trial { UserDefaults.standard.set(browser, forKey: DefaultBrowser.key) }
                     if let space = lib.spaces().first?.id { _ = lib.perform("setSpaceProfile", ["spaceId": space, "browser": browser]) }
                 }
                 just = [:]
@@ -234,7 +234,7 @@ final class Bring {
         if msg["step"] as? String == "here" {
             just = ["here": msg]
             if lib.startMark["is"] as? String == "open", let browser = msg["opensIn"] as? String, Browsers.named(browser) != nil {
-                UserDefaults.standard.set(browser, forKey: DefaultBrowser.key)
+                if !shell.trial { UserDefaults.standard.set(browser, forKey: DefaultBrowser.key) }
                 lib.bring("mark", ["action": "here", "from": msg["from"] as? String ?? "file"])
                 shell.hostedSettings?.readBrowserSetup()
             }

@@ -47,7 +47,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         StartTrace.mark("AppKit's launch: will finish")
         // (Safari's full-screen page scaling turned off before Margin starts any browser: SafariScaling.swift.)
-        _ = SafariScaling.offSince
+        if !shell.trial { _ = SafariScaling.offSince }
         if let event = NSAppleEventManager.shared().currentAppleEvent, event.eventID == kAEOpenApplication,
            event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem {
             atLogin = true
@@ -100,15 +100,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         StartTrace.mark("AppKit's launch: did finish")
         shell.hearsFronts() // (where the person is as a link from another app comes)
-        findOthers()
-        bundle = BundleWatch(quit: { RunLoop.main.perform { NSApp.terminate(nil) } })
-        registration.heal("launch", force: false)
+        if !shell.trial {
+            findOthers()
+            bundle = BundleWatch(quit: { RunLoop.main.perform { NSApp.terminate(nil) } })
+            registration.heal("launch", force: false)
+        }
         // How it started goes in the log, and is kept: only a start in the background may end in a quit by itself
         // (IdleQuit.swift), and only while the person hasn't opened Margin since.
         watching = atLogin || CommandLine.arguments.contains("--watch")
         let background = CommandLine.arguments.contains("--background") || atLogin
         // (The build before this one quit for it with its window open: opened as it was, not in the background.)
-        let left = atLogin ? nil : ReopenNote.take(), reopen = left != nil
+        let left = atLogin || shell.trial ? nil : ReopenNote.take(), reopen = left != nil
         early += (left ?? []).compactMap(URL.init(string:)) // (links that came as the last one was ending)
         // (It ended without its quit, what it had open running on: its window is the one way to them, and it's back by itself.)
         let ended = others.isEmpty && shell.lastLeftSomething
