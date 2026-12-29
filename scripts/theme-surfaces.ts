@@ -42,7 +42,7 @@ const APPS = [
 ];
 const ART = `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2b2350"/><circle cx="42" cy="22" r="11" fill="#f2b36b"/><path d="M0 46q16-12 32 0t32 0v18H0z" fill="#7d5bd0"/><path d="M0 54q16-10 32 0t32 0v10H0z" fill="#4a3796"/></svg>')}`;
 
-type Library = { full?: boolean, spaces?: number, empty?: boolean, page?: string, split?: number, axis?: 'horizontal' | 'vertical', tree?: unknown, appInFront?: boolean, archive?: boolean, background?: unknown, sound?: boolean };
+type Library = { full?: boolean, spaces?: number, empty?: boolean, page?: string, split?: number, axis?: 'horizontal' | 'vertical', tree?: unknown, appInFront?: boolean, archive?: boolean, background?: unknown, sound?: boolean, names?: string[], quiet?: boolean };
 
 const NAMES = ['Home', 'Studio', 'Lisbon', 'Reading', 'Kitchen', 'Garden', 'Taxes', 'Band', 'Thesis', 'Moving house', 'Films', 'Running', 'Family', 'Side project', 'Wishlist'];
 const EMOJI = ['◆', '●', '▲', '📚', '🍋', '🌿', '🧾', '🎸', '🎓', '📦', '🎬', '', '🏡', '🛠️', '✨'];
@@ -55,6 +55,7 @@ export function library(theme: string, settings: Record<string, unknown>, o: Lib
   if (o.spaces) {
     s.spaces = Array.from({ length: o.spaces }, (_, i) => s.spaces[i] ?? { id: `s${i}`, name: NAMES[i], emoji: EMOJI[i], color: COLORS[i], theme });
   }
+  o.names?.forEach((name, i) => { if (s.spaces[i]) s.spaces[i].name = name; });
   if (o.background) s.spaces[0].background = backgroundOf(o.background);
   if (o.empty) {
     s.tabs = {}; s.tabSpace = {}; s.pins = []; s.folders = []; s.favorites = [];
@@ -106,6 +107,7 @@ export function library(theme: string, settings: Record<string, unknown>, o: Lib
     for (const id of panes) { delete s.tabs[id].sleeping; delete s.tabs[id].loading; }
     s.splits = [{ id: 'front', spaceId: 'home', axis: o.axis ?? 'horizontal', panes: panes.map(String), ratios: panes.map(() => 1 / panes.length), ...(o.tree ? { tree: o.tree } : {}) }, ...(s.splits ?? [])];
   }
+  if (o.quiet) for (const t of Object.values(s.tabs as Record<string, any>)) { delete t.audible; delete t.muted; }
   if (o.archive) {
     const gone: [string, string, number][] = [
       ['How a shutter curtain is cut', 'https://lantern.example/shutter', 1], ['Rye at 80%', 'https://breadnotes.example/rye', 3], ['Ferry times', 'https://wayfarer.example/ferry', 5],
