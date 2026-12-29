@@ -161,3 +161,4 @@
 
 /* Before the first words are known: tracks with nothing on them. */
 .teenage-engineering[m-starting] .tabs::after { content: ""; flex: none; height: 150px; background: radial-gradient(circle, var(--off) 3px, transparent 3.4px) calc(100% - 11px) 0 / 6px 30px repeat-y, repeating-linear-gradient(transparent 0 29px, var(--k-line) 29px 30px); }
+.teenage-engineering[m-starting] .tabs::after { content: ""; flex: none; height: calc(3 * var(--k-row)); background: repeating-linear-gradient(transparent 0 calc(var(--k-row) - 1px), var(--k-line) calc(var(--k-row) - 1px) var(--k-row)); }

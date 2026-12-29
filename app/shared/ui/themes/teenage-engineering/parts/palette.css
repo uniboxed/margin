@@ -40,7 +40,7 @@
 .teenage-engineering .palette .result.disabled > * { opacity: .5; }
 .teenage-engineering .palette .result.empty { counter-increment: none; padding-left: 14px; color: var(--glass-dim); text-transform: lowercase; }
 .teenage-engineering .palette .result.empty::before { color: var(--glass-lit); }
-.teenage-engineering .palette .result.empty:hover { background: none; }
+.teenage-engineering .palette .result:is(.empty, [aria-disabled="true"]):hover { background: none; }
 .teenage-engineering .palette .result-section { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 14px; color: var(--glass-dim); font: 500 12px/16px var(--tech); }
 .teenage-engineering .palette .result-section::after { content: ""; flex: 1; height: 1px; background: var(--glass-line); }
 .teenage-engineering .palette .result svg { pointer-events: none; }

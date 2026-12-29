@@ -13,6 +13,7 @@
   .ui-list:empty { display: none; }
   .ui-row { gap: 12px; min-height: 46px; padding: 4px 10px; border: 0; border-bottom: 1px solid var(--k-line); border-radius: 0; }
   .item > span, .ui-row strong { font-size: 13px; font-weight: 450; line-height: 18px; }
+  .item small, .empty small, .ui-foot small, .ui-note { opacity: 1; }
   .item small { color: var(--k-muted); font: 500 11.5px/15px var(--tech); }
   .item:hover, section:hover { background: var(--k-hover); }
   .item:active { background: var(--k-press); }

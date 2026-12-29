@@ -25,3 +25,5 @@
 @media (prefers-reduced-motion: no-preference) {
   .teenage-engineering .margin-sidebar .title-chevron svg.k-i { transition: transform 120ms var(--t); }
 }
+/* (Before the first data: the label blank, a few empty lines under it.) */
+.teenage-engineering[m-starting] .margin-sidebar .space-title > .title { color: transparent; }

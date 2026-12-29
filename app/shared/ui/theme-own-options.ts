@@ -257,8 +257,9 @@ function inBody(css: string) {
 const BLACK = '.arcadia.teenage-engineering{--seam:#000000}.arcadia.teenage-engineering :is(.margin-sidebar,.library,m-page-toolbar,m-chrome-bar,m-divider,.pick){color-scheme:dark;color:var(--k-fg)}';
 /** Its displays as gray LCDs: dark letters, no light behind them. */
 function lcd(css: string) {
+  const signs = '.teenage-engineering .palette .cmd-icon img{filter:none}.teenage-engineering .palette [aria-selected="true"] .cmd-icon img{filter:invert(1)}';
   return Object.entries({ '--glass': '#bcc0b3', '--glass-2': '#adb1a4', '--glass-hover': '#b4b8ab', '--glass-key': '#a2a698', '--glass-tick': '#6d7064', '--glass-tick-2': '#8c9083', '--glass-ink': '#15160f', '--glass-dim': '#43463b',
-    '--glass-line': '#8f9385', '--glass-off': '#b0b4a7', '--glass-lit': '#8c2300', '--glass-edge': 'inset 0 0 0 1px light-dark(#6f7267,#4b4d45),inset 0 2px 3px rgb(0 0 0/28%)' }).reduce((now, [name, value]) => decl(now, [name], () => value), css);
+    '--glass-line': '#8f9385', '--glass-off': '#b0b4a7', '--glass-lit': '#8c2300', '--glass-edge': 'inset 0 0 0 1px light-dark(#6f7267,#4b4d45),inset 0 2px 3px rgb(0 0 0/28%)' }).reduce((now, [name, value]) => decl(now, [name], () => value), css) + signs;
 }
 /** Its knob in another color, and the line on it. */
 function knob(value: string, name: string, color: string, mark: string) {
