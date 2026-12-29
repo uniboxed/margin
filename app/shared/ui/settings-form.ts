@@ -75,7 +75,7 @@ export const APP_SHORTCUT_FIELDS = Object.freeze({
   paneFocus: 'Go to the pane beside, in a split view',
   paneMove: 'Move the pane, in a split view',
 });
-const SHORTCUT_NAMES = Object.freeze({ newTab: 'New tab (the command palette)', ...SHORTCUT_FIELDS, ...APP_SHORTCUT_FIELDS });
+export const SHORTCUT_NAMES = Object.freeze({ newTab: 'New tab (the command palette)', ...SHORTCUT_FIELDS, ...APP_SHORTCUT_FIELDS });
 export const SHORTCUT_HELP = 'Click a shortcut, then press the new keys, with ⌘, ⌥ or ⌃. Esc cancels, and Delete turns it off.';
 const SHORTCUT_HELP_WINDOWS = 'Click a shortcut, then press the new keys, with Ctrl or Alt. Esc cancels, and Delete turns it off.';
 
@@ -106,7 +106,7 @@ export function keyDefaultsOf(v: unknown): KeyDefaults | null {
 
 // Each field's command, as the core names it (the palette's is the new tab's; Margin.app's own keys: shared/app-keys.ts).
 const FIELD_COMMANDS: Record<string, string> = { newTab: 'palette', sidebarShortcut: 'toggle-sidebar', nextTab: 'next-tab', prevTab: 'prev-tab', nextSpace: 'next-space', prevSpace: 'prev-space' };
-const commandOf = (id: string) => FIELD_COMMANDS[id] ?? appKeyCommand(id);
+export const commandOf = (id: string) => FIELD_COMMANDS[id] ?? appKeyCommand(id);
 
 /** A field's setting as saved ('' off), or undefined: none saved (or not a combination: ⇧ alone with a key is typing). */
 function savedShortcut(settings: any, id: string): string | undefined {
@@ -791,17 +791,26 @@ export function groupsOf(fields: SettingsField[]): SettingsGroup[] {
 // What else people call a setting, over its own words, its heading's and its category's.
 const OTHER_WORDS: Record<string, string> = {
   theme: 'look design skin style dark light mode color font', themeStore: 'look design skin style dark light mode color font',
-  sidebarSide: 'left right side', frameWhenHidden: 'border margin edge', pageToolbar: 'address bar url back forward reload navigation',
-  spaceTransition: 'animation effect motion', swipeFeedback: 'haptic vibration trackpad', pickerFeedback: 'haptic sound click vibration', instantHighlights: 'animation hover motion speed',
-  archiveAfterHours: 'close old auto automatically hours days', favoritesScope: 'favorite profile pins', nestWebTabs: 'tree children indent', nestAppTabs: 'tree children indent',
+  sidebarSide: 'left right side panel', frameWhenHidden: 'border margin edge', pageToolbar: 'address bar url back forward reload navigation',
+  spaceTransition: 'animation effect motion', swipeFeedback: 'haptic vibration trackpad buzz', pickerFeedback: 'haptic sound click vibration noise', instantHighlights: 'animation hover motion speed',
+  archiveAfterHours: 'close old auto automatically hours days disappear vanished missing gone', favoritesScope: 'favorite profile pins different work', nestWebTabs: 'tree children indent', nestAppTabs: 'tree children indent',
   neverSleepSites: 'memory sleep suspend discard ram', saveMemory: 'ram performance speed', wakeAll: 'sleep',
   defaultBrowser: 'default browser mail messages', quickWindows: 'little small mail messages', autoPeekPins: 'peek card', newTabHint: 'homepage home page',
-  engine: 'search engine google duckduckgo bing', searchWith: 'search engine google duckduckgo bing ecosia yahoo brave default', searchSuggestions: 'autocomplete privacy palette', forgetPalette: 'privacy delete palette reset',
-  keepHistory: 'privacy', clearHistory: 'privacy delete erase', blockGestures: 'pinch bounce swipe', pullToRefresh: 'refresh', autoPip: 'pip',
-  openAtSignIn: 'login start boot launch', hideAppsFromDock: 'icon', askBeforeQuit: 'close exit warn', appsAtQuit: 'close exit',
+  engine: 'search engine google duckduckgo bing', searchWith: 'search engine google duckduckgo bing ecosia yahoo brave default', searchSuggestions: 'autocomplete privacy palette typing send google', forgetPalette: 'privacy delete palette reset',
+  keepHistory: 'privacy remember browsing sites visited', clearHistory: 'privacy delete erase wipe forget', blockGestures: 'pinch bounce swipe', pullToRefresh: 'refresh', autoPip: 'pip',
+  openAtSignIn: 'login start boot launch startup', hideAppsFromDock: 'icon', askBeforeQuit: 'close exit warn confirmation', appsAtQuit: 'close exit',
   [BROWSER_CHOICE]: 'safari chrome edge brave firefox default', [PRIVATE_CHOICE]: 'private incognito inprivate secret', resetShortcuts: 'keys hotkeys restore defaults',
-  smartIntelligence: 'ai',
+  smartIntelligence: 'ai', smartAsk: 'ai disable',
 };
+// Settings and Ask share the other words for each row and these common pairs.
+export const SAME_WORDS = [
+  ['sound', 'noise'], ['shortcut', 'hotkey'], ['website', 'site'], ['address', 'url'],
+  ['color', 'colour'], ['bigger', 'larger'], ['night', 'dark'], ['folder', 'folders'],
+];
+export function settingWords(id: string): string[] {
+  const words = OTHER_WORDS[id]?.split(' ') ?? [];
+  return [...new Set([...words, ...SAME_WORDS.filter((g) => g.some((w) => words.includes(w))).flat()])];
+}
 const plainWords = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '');
 
 /** The fields with every word of `query` (each the start of one of theirs), in `categories`' order, under where they are:
@@ -813,7 +822,7 @@ export function searchFields(fields: SettingsField[], query: string, categories:
     const text = ` ${plainWords(words.join(' ')).replace(/[^\p{L}\p{N}]+/gu, ' ')}`;
     return asked.every((w) => text.includes(` ${w}`));
   };
-  const named = (f: SettingsField) => [f.label, f.title, ...f.options.map((o) => o.label), OTHER_WORDS[f.id] ?? '', f.isShortcut ? 'keyboard shortcut keys hotkey' : ''];
+  const named = (f: SettingsField) => [f.label, f.title, ...f.options.map((o) => o.label), ...settingWords(f.id), f.isShortcut ? 'keyboard shortcut keys hotkey' : ''];
   const look = (more: (c: string, g: string, f: SettingsField) => string[]) => categories.flatMap((c) => groupsOf(fieldsIn(fields, c.id)).flatMap((g) => {
     // (A row and those that belong to it are found together.)
     const rows: SettingsField[][] = [];
