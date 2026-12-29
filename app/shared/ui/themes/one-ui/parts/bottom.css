@@ -59,7 +59,7 @@
 .arcadia.one-ui[m-list-more] .margin-sidebar .bar { box-shadow: none; }
 
 .one-ui .u-clock { flex: none; display: flex; flex-direction: column; align-items: flex-end; color: var(--fg); font-size: 14px; font-weight: 700; line-height: 18px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.one-ui .u-clock time + time { color: var(--muted); font-size: 11.5px; font-weight: 500; line-height: 14px; }
+.one-ui .u-clock time + time { color: var(--k-over, var(--muted)); font-size: 11.5px; font-weight: 500; line-height: 14px; }
 
 /* Docked: across the window. (The first pill is as wide as the list, but never so narrow that a space can't be hit.) */
 .arcadia.look.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .bar { z-index: 4; flex-direction: row; align-items: center; gap: 14px; height: var(--k-foot); padding: 0 22px 8px 12px; }

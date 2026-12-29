@@ -110,7 +110,7 @@
 /* What's mixed from the space's color, said again for the copy of a space sliding in, which has its own: the plate (dark
    enough for white words; a chosen key too), the ▶ (dark enough by day on a yellow space), words in
    that color, the rows' washes. */
-.arcadia.pixel, .arcadia.pixel .margin-sidebar .m-swipe-ghost {
+.arcadia.pixel, .arcadia.pixel .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) {
   --plate: oklch(from var(--space-color) min(l, .5) min(c, .16) h);
   --tip: light-dark(oklch(from var(--accent) min(l, .62) c h), var(--accent));
   --read: light-dark(oklch(from var(--accent) min(l, .5) min(c, .16) h), oklch(from var(--accent) max(l, .72) c h));

@@ -14,6 +14,7 @@
   --ln-list: light-dark(#3c4149, #d0d6e0);
   --k-muted: light-dark(#66656e, #8a8f98);
   --ln-faint: light-dark(#8c8b93, #62666d);
+  --ln-sep: var(--ln-faint); /* (in the page's header, never on a space's own colors) */
   --k-hover: light-dark(rgb(0 0 0 / 4%), rgb(255 255 255 / 5%));
   --k-press: light-dark(rgb(0 0 0 / 9%), rgb(255 255 255 / 11%));
   --k-active: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 9%));
@@ -92,10 +93,10 @@
   --own-bar: var(--k-surface); --own-on-bar: var(--k-surface-fg);
 }
 /* On a space's own colours the list's words and marks are the ones that read there; a space sliding in without any has the theme's. */
-.arcadia.linear[m-background] .margin-sidebar, .arcadia.linear[m-space-blend-background] .margin-sidebar .m-swipe-ghost {
+.arcadia.linear[m-background] .margin-sidebar, .arcadia.linear[m-space-blend-background] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) {
   --ln-list: color-mix(in srgb, var(--fg) 92%, transparent); --ln-open: var(--muted); --ln-faint: var(--muted); --ln-band: var(--hover); --ln-front: light-dark(var(--fg), #f0bf00); --k-line: color-mix(in srgb, var(--fg) 16%, transparent);
 }
-.arcadia.linear[m-background][m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar .m-swipe-ghost {
+.arcadia.linear[m-background][m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) {
   --ln-list: light-dark(#3c4149, #d0d6e0); --ln-open: light-dark(#8c8b93, #7d828b); --ln-faint: light-dark(#8c8b93, #62666d); --ln-band: light-dark(rgb(0 0 0 / 3%), rgb(255 255 255 / 4%)); --ln-front: light-dark(#c88a00, #f0bf00); --k-line: light-dark(rgb(0 0 0 / 9%), rgb(255 255 255 / 9%));
 }
 /* (Margin's toolbar over the page has the address and the ways back: the page's header goes, and the page has its corners.) */
