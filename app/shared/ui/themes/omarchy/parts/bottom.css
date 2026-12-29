@@ -1,5 +1,5 @@
 /* An editor's status line, 26 high, flush with the tile. */
-:where(.omarchy) .margin-sidebar .bar { position: relative; flex: none; display: flex; align-items: center; height: 26px; background: var(--o-fill); font-size: 12px; }
+:where(.omarchy) .margin-sidebar .bar { container: status / inline-size; position: relative; flex: none; display: flex; align-items: center; height: 26px; background: var(--o-fill); font-size: 12px; }
 .arcadia:where(.omarchy)[m-list-more] .margin-sidebar .bar { box-shadow: 0 -1px 0 var(--o-hair); }
 .arcadia.omarchy .margin-sidebar .bar .archive { position: relative; flex: none; display: flex; align-items: center; gap: 8px; width: auto; padding: 0 8px 0 12px; background: var(--o-press); font-weight: 500; }
 :where(.omarchy) .margin-sidebar .bar .archive .receiving { left: 12px; right: 8px; bottom: 2px; }
@@ -15,3 +15,14 @@
 .arcadia:where(.omarchy)[m-starting] .tab-count { visibility: hidden; }
 .arcadia.omarchy .margin-sidebar .bar .add { width: 36px; }
 .arcadia:where(.omarchy).creating .margin-sidebar .bar { visibility: hidden; }
+/* Let the Library's icon stand alone before the count or New runs out of room. */
+@container status (max-width: 233px) {
+  .arcadia.omarchy .margin-sidebar .bar .archive { width: 30px; padding: 0; justify-content: center; }
+  :where(.omarchy) .bar-word { display: none; }
+  :where(.omarchy) .margin-sidebar .bar .archive .receiving { left: 4px; right: 4px; }
+}
+@container status (max-width: 165px) {
+  .arcadia.omarchy .margin-sidebar .bar .add { width: 26px; }
+  /* With a large count, only the word after it wraps out of sight. */
+  :where(.omarchy) .tab-count { height: 26px; padding-left: 4px; white-space: normal; line-height: 26px; overflow: clip; }
+}

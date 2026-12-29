@@ -4,7 +4,7 @@
 .adwaita .favorite-tile { position: relative; display: flex; align-items: center; gap: var(--k-icon-gap); box-sizing: border-box; min-width: 0; height: var(--k-row); padding: 0 var(--k-row-pad); border-radius: var(--k-r); color: var(--fg); font-size: var(--k-size); font-weight: var(--k-weight); text-decoration: none; cursor: default; }
 .adwaita .favorite-tile:hover { background: var(--hover); }
 .adwaita .favorite-tile:is(.m-pressed, :active) { background: var(--press); }
-.adwaita .favorite-tile.active { background: var(--active); }
+.adwaita .favorite-tile.active { background: var(--active); font-weight: var(--k-active-weight); }
 @media (prefers-contrast: more) { .adwaita .favorite-tile.active { outline: 1.5px solid currentColor; outline-offset: -1.5px; } }
 .adwaita .favorite-tile:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .adwaita .favorite-tile .avatar { flex: none; width: 16px; height: 16px; border-radius: 4px; object-fit: contain; }
