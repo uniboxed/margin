@@ -56,4 +56,8 @@
   .ui-bar { margin: -2px -2px 5px; border-radius: 5px 5px 0 0; }
   &.site-card header { margin: -8px -9px 9px; }
   .ui-close { height: 21px; }
+  /* The extensions' list: one that's pinned has its pin pressed in, also under the pointer; the others get an empty edge there. */
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=true] { background: light-dark(#c1d2ee, #4a68b8); border-color: light-dark(#316ac5, #9db8f2); }
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=true]:enabled:hover { background: light-dark(#d4e0f4, #5b7acb); }
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=false]:enabled:hover { background: none; }
 }

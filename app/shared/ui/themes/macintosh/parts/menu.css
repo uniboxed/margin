@@ -1,5 +1,5 @@
 /* A menu: lines of 18, a column of 20 for the check mark, keys at the right; its shadow starts 3 px in. */
-.macintosh .tab-menu { box-sizing: border-box; min-width: min(120px, 100vw - 8px); max-width: min(330px, 100vw - 8px); max-height: calc(100vh - 8px); overflow: hidden auto; overscroll-behavior: none; padding: 1px 0 2px; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); box-shadow: 2px 2px 0 -1px var(--blk); }
+.macintosh .tab-menu { box-sizing: border-box; min-width: min(120px, 100vw - 8px); max-width: min(400px, 100vw - 8px); max-height: calc(100vh - 8px); overflow: hidden auto; overscroll-behavior: none; padding: 1px 0 2px; border: 1px solid var(--blk); border-radius: 0; background: var(--wht); color: var(--blk); box-shadow: 2px 2px 0 -1px var(--blk); }
 .macintosh .tab-menu.child { position: absolute; width: max-content; }
 :where(.macintosh) m-menu:not([m-stacked]) .child .menu-item[data-icon=return], :where(.macintosh) m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator { display: none; }
 :where(.macintosh) m-menu[m-stacked] { visibility: hidden; }

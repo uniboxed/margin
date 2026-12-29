@@ -1,6 +1,6 @@
 /* The taskbar: the glass again, deeper; its words white with a dark edge. */
 .arcadia.aero .margin-sidebar .bar { position: relative; flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 3px; height: var(--k-foot); margin: 0; padding: 0; background: linear-gradient(light-dark(rgb(20 36 56 / 88%), #000000), light-dark(rgb(20 36 56 / 88%), #000000)) 0 0 / 100% 1px no-repeat, linear-gradient(rgb(255 255 255 / 42%), rgb(255 255 255 / 42%)) 0 1px / 100% 1px no-repeat, var(--w-deep); color: #ffffff; font: 13px/1.3 var(--k-font); }
-.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { margin: 0 -6px; border-radius: 0 0 var(--float-radius) var(--float-radius); }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { margin: 0 -6px; border-radius: 0 0 var(--panel-radius) var(--panel-radius); }
 .arcadia.aero .margin-sidebar .bar::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; opacity: max(0.4, calc(var(--k-ground) * 0.5)); background: var(--w-light) 0 100% / 100vw 100vh; border-radius: inherit; }
 
 /* The round button: a dark ball of glass with light rising in it, Margin's own mark inside. */

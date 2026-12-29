@@ -56,10 +56,12 @@
 .platinum .pl-doc-drag { position: absolute; top: 0; bottom: 0; left: 24px; right: 24px; }
 .platinum .pl-doc-bar > .pt-rib { pointer-events: none; }
 
-/* ---- Hidden, and out over the page: the same windows in front of it, the strip with the address in the list's window ---- */
-.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: translateX(calc(-100% - 8px)); min-width: 230px; visibility: hidden; transition: transform 150ms steps(6), visibility 0s linear 150ms; }
+/* ---- Hidden, and out over the page: the list's window on the page's, frame on frame, the player and the strip with the address in it ---- */
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --panel-x: max(0px, calc(var(--card-left) - var(--o-rim))); --panel-top: var(--panel-x); --panel-bottom: var(--panel-x); }
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom)); gap: 0; padding: 0; transform: translateX(calc(-100% - 8px)); min-width: 230px; visibility: hidden; transition: transform 150ms steps(6), visibility 0s linear 150ms; }
 .arcadia.platinum[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 150ms steps(6); }
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { content: none; }
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .lid { top: 22px; left: 6px; right: 6px; }
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]):not([m-page-toolbar]) .pl-body { padding-top: 33px; }
 .arcadia.platinum.m-resizing .margin-sidebar { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .platinum .margin-sidebar { transition: none !important; } }
@@ -71,6 +73,7 @@
 
 /* ---- On the right: the two windows change places, the boxes keep their ends ---- */
 .arcadia.platinum[data-side="right"] .margin-sidebar { left: auto; right: 0; padding-left: calc(var(--o-gap) + 6px); padding-right: var(--o-gap); }
+.arcadia.platinum[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--panel-x); padding: 0; }
 .arcadia.platinum[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 8px)); }
 .arcadia.platinum[data-side="right"] .resizer { right: auto; left: 4px; }
-.arcadia.platinum[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { left: 20px; right: 14px; }
+.arcadia.platinum[data-side="right"][m-sidebar-fixed] .margin-sidebar > .lid { left: 20px; right: 14px; }

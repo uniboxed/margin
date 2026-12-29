@@ -1,7 +1,7 @@
 # Material
 
 Google's Material 3 in its Expressive form, as Android and Chrome have it on a tablet: one bar across the window with the search
-bar in it, a navigation rail with one big button, lists as groups of soft cards, the page a large card beside them. The colour
+bar in it, a narrow navigation rail with New Tab over the spaces, lists as groups of soft cards, the page a large card beside them. The colour
 is all the space's; the character is in shape, and in how shapes answer a press.
 
 ## The numbers
@@ -9,8 +9,8 @@ is all the space's; the character is in shape, and in how shapes answer a press.
 - **Type**: Google Sans Flex. 14/20 at 500 for rows, fields and menus (600 for what's in front and for buttons); 12/16 at 500 for a
   rail's labels; 13/18 for help; 16/24 for a bar's title; 22/28 for a pane's headline (the space's name, a dialog's, the
   Library's); 28/36 to 36/44 for a page's (Settings, the store). No capitals, no spaced letters.
-- **Grid**: 4 px. The bar is 64 high (48 with the page's own toolbar), the rail 76 wide, the list's padding 10. Rows are 40 high
-  with 2 between them, menus' rows 44 to 48, search bars 44 to 56, icon buttons 36 to 40, the window's buttons 32, the big button 56.
+- **Grid**: 4 px. The bar is 64 high (48 with the page's own toolbar), the rail 52 wide with signs of 44 (the Library's 76, with their names), the list's padding 10. Rows are 40 high
+  with 2 between them, menus' rows 44 to 48, search bars 44 to 56, icon buttons 36 to 40, the window's buttons 32, New Tab 40.
 - **Corners**: a search bar, a button and a chosen row are whole pills. Cards in a group are 18 at the group's ends and 6 between.
   The big button 18, a menu 16, a card 20 to 24, a dialog and the page 24 to 28, a snackbar 16, a tooltip 8, a filter chip 10.
 - **Elevation**: colour first. A thing on the ground is a lighter tone with no line and no shadow; only what floats (a menu, a

@@ -172,7 +172,10 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
           const night = /when it’s dark$/.test(o.name);
           if (night) await page.emulateMedia({ colorScheme: 'dark' });
           if (o.id === 'highlight') await showing(page, 'palette');
-          const before = night ? (await give(page, id, {}), await still(page)) : ['thinner', 'highlight'].includes(o.id) ? (await give(page, id, {}), await drawn(page)) : own;
+          // (A big name is a small one already in a window under 820 px high, as this one is: chosen in a higher one.)
+          const high = o.id === 'name';
+          if (high) await page.setViewportSize({ width: 1000, height: 860 });
+          const before = night || high ? (await give(page, id, {}), await still(page)) : ['thinner', 'highlight'].includes(o.id) ? (await give(page, id, {}), await drawn(page)) : own;
           // (Macintosh's desktop has its pattern from the space's color, the sample's gray: each one over a space with another.)
           const patterned = String(id) === 'macintosh' && o.id === 'pattern';
           for (const value of values) {
@@ -203,6 +206,7 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
           }
           if (patterned) { await windowOf(page, id); await give(page, id, {}); }
           if (o.id === 'thinner') await many(false);
+          if (high) await page.setViewportSize({ width: 1000, height: 700 });
           if (night) await page.emulateMedia({ colorScheme: 'light' });
           if (o.id === 'highlight') await showing(page, null);
         }

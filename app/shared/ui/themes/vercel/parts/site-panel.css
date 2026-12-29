@@ -55,4 +55,6 @@
   .site-actions .ui-button + .ui-button { box-shadow: -1px 0 0 var(--k-surface-line); }
   .site-tiles .site-manage { box-shadow: 0 -1px 0 var(--k-surface-line); }
   .site-actions .ui-button:hover, .site-tiles .ui-button:hover { background: var(--k-select); }
+  /* The extensions' list: one that's pinned has its pin filled, as in the tiles; the others' are plain. */
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=true] svg { box-sizing: border-box; width: 20px; height: 20px; padding: 3px; border-radius: 5px; background: var(--main); color: var(--on-main); }
 }

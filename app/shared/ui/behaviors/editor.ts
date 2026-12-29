@@ -12,8 +12,8 @@
 // character, typed or picked (ui/behaviors/icon-picker.ts). A swatch pressed is
 // shown at once, and saved over the colours Edit Theme Color gave the space too.
 // Its browser profile is picked from the `profile` menu, where there are several.
-// Delete asks first, in Margin's question (`askDelete`, the space's menu's too):
-// what becomes of its tabs; the last space can't be deleted.
+// Delete deletes at once, its tabs and pins to another space, and the toast has Undo (from the space's menu too: no
+// question, 2026-12-29); the last space can't be deleted.
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
 import { SPACE_COLORS, profilesOf } from './menu-items.ts';
@@ -23,9 +23,6 @@ import { backgroundOf } from '../../../../extension/shared/space-background.ts';
 import { backgroundFrom, pickPreset, stateOf } from '../picker/model.ts';
 
 const HEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
-/** Margin's question before a space is deleted: its id, the space's after it. */
-const DELETE = 'delete-space:';
-const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
 export function installEditor(rt: Rt) {
   const { view, container } = rt;
@@ -55,7 +52,7 @@ export function installEditor(rt: Rt) {
     // (The Library over the sidebar: edited on the space's card in its Spaces, else the Library goes.)
     if (rt.ui.library?.open && rt.ui.library.section !== 'spaces') rt.behaviors.ends?.closeLibrary();
     focusName = true;
-    rt.setUi({ editor: { spaceId, name: space.name ?? '', emoji: space.emoji ?? '', color: space.color ?? '', confirmDelete: false, fresh, before } });
+    rt.setUi({ editor: { spaceId, name: space.name ?? '', emoji: space.emoji ?? '', color: space.color ?? '', fresh, before } });
     return true;
   }
   // `saved`: kept, else a space just made is gone again (unless something was opened in it meanwhile).
@@ -74,28 +71,6 @@ export function installEditor(rt: Rt) {
   }
   /** What a space has: its tabs (its favorites' and pins' not among them), its pins. */
   const holds = (id: string) => [rt.spaceView(id)?.space.today.length ?? 0, (rt.state?.pins ?? []).filter((p) => p.spaceId === id).length];
-
-  /** Whether the theme draws Margin's questions. */
-  const asks = () => view.parts.has('prompt') && !!view.rootElement()?.querySelector('m-prompt');
-  /** Margin's question before a space is deleted, or (a theme that draws none) the editor's own second press. */
-  function askDelete(id: string) {
-    const spaces = rt.state?.spaces ?? [], space = spaceOf(id), into = spaces.find((s) => s.id !== id);
-    if (!space || !into) return false;
-    if (!asks()) {
-      if (rt.ui.editor?.spaceId !== id && !open(id)) return false;
-      rt.setUi({ editor: { ...rt.ui.editor!, confirmDelete: true } });
-      return true;
-    }
-    const name = space.name || 'Space', next = into.name || 'Space', [tabs, pins] = holds(id);
-    const rules = (rt.state?.airTraffic ?? []).filter((r: { spaceId?: string }) => r.spaceId === id).length;
-    const moves = [tabs && count(tabs, 'tab'), pins && count(pins, 'pin')].filter(Boolean).join(' and ');
-    rt.setUi({ prompt: {
-      id: `${DELETE}${id}`, title: `Delete ${name}?`,
-      text: `${moves ? `Its ${moves} ${tabs + pins === 1 ? 'moves' : 'move'} to ${next}.` : 'It has no tabs or pins.'} Its colors${rules ? ` and ${count(rules, 'link rule')}` : ''} are deleted.`,
-      actions: [{ id: 'delete', label: 'Delete Space', danger: true }, { id: 'cancel', label: 'Cancel' }],
-    } });
-    return true;
-  }
 
   rt.listen(container, 'keydown', (e: KeyboardEvent) => {
     if (!rt.ui.editor || e.isComposing) return;
@@ -137,22 +112,11 @@ export function installEditor(rt: Rt) {
       return done;
     },
     cancel: () => close(),
-    asks, askDelete,
-    remove() {
-      const e = rt.ui.editor;
-      if (!e?.spaceId || (rt.state?.spaces?.length ?? 0) < 2) return false;
-      if (!e.confirmDelete) return askDelete(e.spaceId);
-      close({ deleted: true });
-      return rt.dispatch('space.delete', e.spaceId, 'behavior');
-    },
-    /** Margin's question answered: whether it was this one's (`id`, the prompt's). */
-    answered(id: unknown, action: unknown) {
-      if (typeof id !== 'string' || !id.startsWith(DELETE)) return false;
-      const space = id.slice(DELETE.length);
-      if (action !== 'delete' || !spaceOf(space)) return true;
-      if (rt.ui.editor?.spaceId === space) close({ deleted: true });
-      rt.dispatch('space.delete', space, 'behavior');
-      return true;
+    /** A space deleted (none named: the one being edited). */
+    remove(id: string | undefined = rt.ui.editor?.spaceId) {
+      if (!id || !spaceOf(id) || (rt.state?.spaces?.length ?? 0) < 2) return false;
+      if (rt.ui.editor?.spaceId === id) close({ deleted: true });
+      return rt.dispatch('space.delete', id, 'behavior');
     },
     /** Its icon, picked. */
     setIcon(icon: string) {

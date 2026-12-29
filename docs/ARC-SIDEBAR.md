@@ -67,11 +67,14 @@ Part A is the study; Part B is the plan. Built on the branch (2026-11-25): steps
   texture (M2.9), so the sidebar's colour is Margin's, not measured here.
 - **Followed in Arcadia** since 2026-12-18 (`decisions/2026-12-18-arcadia-as-arc.md`): the page card 10 pt in with its
   6 pt corner (its top 8 pt down, level with the top row's buttons, Tirth's choice), and the sidebar out over the page Arc's 5 pt / 12 pt panel below. (From 2026-11-25 until then, Tirth's
-  choice: the card 8 pt in, the panel in the card's frame with its corners.)
+  choice: the card 8 pt in, the panel in the card's frame with its corners.) Since 2026-12-29 that panel is there with no frame
+  only; on a framed page it lies on the card (`decisions/2026-12-29-the-panel-on-the-page-card.md`).
 - **The sidebar out over the page (the peek)**: a floating panel 5 pt from the window's left, top and bottom, the
   sidebar's width; its corner about 12 pt (its inner contour fits a 23–24 px circle); a 1 pt rim just inside its edge,
   white at 30% (luma 188 over 160); a soft shadow over the page, black at about 16.5%, σ ≈ 4 pt (read on its right
   side, over a white page).
+  When it comes out and when it goes is Margin's own rule, one for every theme: at the edge at once, and away 150 ms after the pointer is
+  off it (a moment longer just beside it or just over the window's edge), looked at also with no move (`../decisions/2026-12-29-peek-goes-with-the-pointer.md`).
 - **The window out of focus** pales the sidebar (to about `#ECEBE5` over a light desktop) and greys the traffic lights.
 
 ## The sidebar, top to bottom (259 pt wide)
@@ -242,6 +245,9 @@ Tirth: the same icons, spaces and UI as Arc's, even where the feature isn't buil
   24 pt apart, 48 pt from the top and bottom, each in its space's colour (its background's colours as a gradient where
   it has one): its icon, name, profile chip and pencil (Edit Space), its folders and pins and today's tabs as its
   sidebar has them (a row opens it), Arc's move handle and ••• at its foot (drawn).
+  Since 2026-12-29 the panel is only as wide as its cards need (Arc's was the whole width with one space too), the page
+  live beside it; a card is as high as its rows; each has its space's own background, as its window draws it
+  (`decisions/2026-12-29-library-spaces-size.md`).
 
 ## The Library's icons (2026-11-27, `feat/arcadia-icons`)
 
@@ -369,7 +375,9 @@ on Arc 1.170 to 1.178. All in points; every shape is Margin's own drawing.
 - **A split's pane**: no Split View; its options and its close (✕) at the end, edge to edge. In Arc a pane not in focus has only ← →, the
   address and ✕ till the pointer is on its bar. In Margin every pane's bar has all it has, whichever pane has the keys
   (Tirth, 2026-12-27; decisions/2026-12-27-a-splits-bars-stay-the-same.md).
-- **Narrow**: ↻ goes under about 375, site controls and Copy URL under about 308.
+- **Narrow**: ↻ goes under about 375, site controls and Copy URL under about 308. A pane whose bar has no room for the site
+  controls has them in its Split View Options' menu (Site Controls). A small window's pane loses ← → under 250 and the address under
+  150; its options and its close stay to the last, the options alone in a strip under 84 (Close Split Pane is in their menu).
 - **Loading**: ↻ is ✕ once half a second has passed.
 - **Developer Mode**: 40 tall, boxes of 28 edge to edge, rules between the groups (28, 17 and 17 apart), the lock 14, the address from 40. Not in a
   split: its tools are in the site controls there.

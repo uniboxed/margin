@@ -320,7 +320,7 @@ export async function pageLoaderChecks(t: TestContext, browser: Browser, o: Load
       const r = b.getBoundingClientRect(), cs = getComputedStyle(b);
       return { text: b.textContent, box: [r.left, r.top, r.width, r.height], visible: cs.visibility === 'visible' && cs.display !== 'none' && r.width > 0, pointer: cs.pointerEvents, under: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b };
     });
-    assert.ok(restore && restore.text === 'Show it here' && restore.visible && restore.pointer === 'auto' && restore.under, `minimized: Show it here drawn, on top, taking its click (${JSON.stringify(restore)})`);
+    assert.ok(restore && restore.text === 'Show It Here' && restore.visible && restore.pointer === 'auto' && restore.under, `minimized: Show it here drawn, on top, taking its click (${JSON.stringify(restore)})`);
     // The card's words seen, nothing drawn over them, and Show it here under them, never over them (found on the PC,
     // 2026-12-03: Arcadia's and Material's words sat where the button was).
     const words = await ev(() => {
@@ -345,7 +345,7 @@ export async function pageLoaderChecks(t: TestContext, browser: Browser, o: Load
     assert.deepEqual((await ev(() => T.rtPerformed())).slice(before), ['minimized.restore'], 'minimized: its click asked of the app');
     // Its window can't be brought back: the card alone, its words saying so, no Show it here.
     const stuck = await ev(() => T.rtPageState('minimized', 'TextEdit', 'com.apple.TextEdit', null, false));
-    assert.equal(stuck.loader?.text.trim(), 'TextEdit is minimized and can\'t be shown here.');
+    assert.equal(stuck.loader?.text.trim(), 'TextEdit is minimized and can’t be shown here.');
     assert.equal(await ev(() => !!document.querySelector('m-page-restore')), false, "can't be brought back: no Show it here");
 
     // ---- outside: its item's app is open outside Margin (Tirth, 2026-12-07): the theme's card seen, still, with

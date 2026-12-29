@@ -73,46 +73,61 @@ pub(super) fn apply(s: &LibState, action: &str, cx: &mut Cx) -> Done {
             let ids: Vec<_> = rows.iter().filter_map(|r| r.item.map(|k| &*k.id)).collect();
             return split_of_items(s, &ids, Some(space), cx.str("focus"), cx);
         }
-        "moveTab" | "moveTabToSpace" if pins.is_empty() => {
-            let dest = if action == "moveTabToSpace" {
-                let Some(dest) = given_space(s, cx.get("spaceId")).filter(|d| *d != space) else {
-                    return refuse("no such destination");
-                };
-                dest
-            } else {
-                space
-            };
-            let anchor = if dest == space {
-                let Some(k) = cx.str("nextTo").and_then(|id| s.kept.get(id)) else { return refuse("no such tab") };
-                // (Beside a split: its one row, whichever pane is named.)
-                let k = row_items(s, k).first().copied().unwrap_or(k);
-                if *k.space_id != *space || items.contains(&*k.id) || bound_elsewhere(s, k, space, None, None) {
-                    return refuse("invalid drop");
-                }
-                let side = match cx.str("side") {
-                    Some("before") => Side::Before,
-                    Some("after") => Side::After,
-                    _ => return refuse("invalid side"),
-                };
-                Some((k, side))
-            } else {
-                None
-            };
+        "moveTab" if pins.is_empty() => {
+            let anchor = beside(s, space, &items, cx)?;
             let ordered: Vec<_> = rows.iter().filter_map(|r| r.item).collect();
-            next = kept::move_block(s, &ordered, &items, dest, anchor);
+            next = kept::move_block(s, &ordered, &items, space, Some(anchor));
+        }
+        // Pins and tabs together, dropped between two tabs: all tabs there, in the order they had.
+        "unpin" if pins.len() < rows.len() && cx.get("keep") == Some(&Value::Bool(true)) => {
+            beside(s, space, &items, cx)?;
+            let mut ids: Vec<Str> = Vec::new();
+            for row in &rows {
+                if let Some(p) = row.pin {
+                    let (after, tab) = unpinned(&next, p, cx)?;
+                    next = after;
+                    ids.extend(tab);
+                } else if let Some(k) = row.item {
+                    ids.push(k.id.clone());
+                }
+            }
+            next = dropped_beside(&next, &ids, cx);
         }
         "unpin" if pins.len() == rows.len() => {
             // (The last first: one that isn't open is kept at the top of the list, so they stay in their order.)
+            let mut ids: Vec<Str> = Vec::new();
             for p in rows.iter().rev().filter_map(|r| r.pin) {
-                next = unpinned(&next, p, cx)?.0;
+                let (after, tab) = unpinned(&next, p, cx)?;
+                next = after;
+                ids.extend(tab);
             }
+            ids.reverse();
+            next = dropped_beside(&next, &ids, cx);
         }
-        "moveToSpace" if pins.len() == rows.len() => {
+        // (Pins to its pinned area, tabs to its tabs.)
+        "moveTabToSpace" | "moveToSpace" => {
             let Some(dest) = given_space(s, cx.get("spaceId")).filter(|d| *d != space) else {
                 return refuse("no such destination");
             };
             for p in rows.iter().filter_map(|r| r.pin) {
                 next = entry_to_space(&next, &order::Entry::pin(&p.id), dest);
+            }
+            let loose: Vec<_> = rows.iter().filter(|r| r.pin.is_none()).filter_map(|r| r.item).collect();
+            if !loose.is_empty() {
+                next = kept::move_block(&next, &loose, &loose.iter().map(|k| &*k.id).collect(), dest, None);
+            }
+            next = after_leaving(s, next, cx);
+        }
+        // (One the Favorites can't take, there already or no room, stays where it is.)
+        "addFavorite" => {
+            let mut taken = false;
+            for row in &rows {
+                let (after, id) = favorite_made(&next, row.item.filter(|_| row.pin.is_none()), row.pin, cx)?;
+                next = after;
+                taken |= !id.is_null();
+            }
+            if !taken {
+                return refuse("no favorite made");
             }
         }
         "pinTab" | "movePin" | "createFolder" => {
@@ -160,4 +175,15 @@ pub(super) fn apply(s: &LibState, action: &str, cx: &mut Cx) -> Done {
         _ => return refuse("unsupported selection"),
     }
     Ok((next, Value::Bool(true)))
+}
+
+/// The tab a selection is dropped beside, and on which side: a loose one of the space that isn't in it.
+fn beside<'a>(s: &'a LibState, space: &str, items: &HashSet<&str>, cx: &Cx) -> Result<(&'a Item, Side), Fail> {
+    let Some(k) = cx.str("nextTo").and_then(|id| s.kept.get(id)) else { return refuse("no such tab") };
+    // (Beside a split: its one row, whichever pane is named.)
+    let k = row_items(s, k).first().copied().unwrap_or(k);
+    if *k.space_id != *space || items.contains(&*k.id) || bound_elsewhere(s, k, space, None, None) {
+        return refuse("invalid drop");
+    }
+    side_of(cx).map_or_else(|| refuse("invalid side"), |side| Ok((k, side)))
 }

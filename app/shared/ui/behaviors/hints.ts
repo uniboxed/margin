@@ -4,6 +4,15 @@ import { panelAt } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
 
+/** What a hint shows of a control's help: an address its site and the start of its path, long words their start; it
+ *  points at a thing, it isn't the place to read it whole (the screen reader's label is). */
+export function hintWords(help: string) {
+  const address = /^https?:\/\/\S+$/i.test(help);
+  const text = address ? help.replace(/^https?:\/\/(?:www\.)?/i, '').replace(/\/$/, '') : help;
+  const most = address ? 60 : 140;
+  return text.length > most ? text.slice(0, most - 1).trimEnd() + '…' : text;
+}
+
 // One owner for both the label over a space and the floating control hint. (Which spaces show theirs is the theme's:
 // Arcadia, as Arc, only its dots.)
 // Crossing an icon or keycap inside that control keeps the original dwell.
@@ -43,7 +52,7 @@ export function installHints(rt: Rt) {
     if (!rect.width || !rect.height) return hide();
     const tip = doc.createElement('m-tool-hint');
     tip.setAttribute('aria-hidden', 'true');
-    tip.textContent = button.dataset.help ?? '';
+    tip.textContent = hintWords(button.dataset.help ?? '');
     // (Its kind, for the theme to draw it: `data-help-kind` on the control, `m-kind` on the hint, e.g. a row's title.)
     if (button.dataset.helpKind && /^[a-z][a-z0-9-]{0,31}$/.test(button.dataset.helpKind)) tip.setAttribute('m-kind', button.dataset.helpKind);
     const action = view.actionOf(button)?.name;
@@ -90,7 +99,7 @@ export function installHints(rt: Rt) {
   return {
     hide, pointAt, destroy: hide,
     afterRender() {
-      if (owner && (blocked(owner) || (hint && hint.firstChild?.textContent !== owner.dataset.help))) hide();
+      if (owner && (blocked(owner) || (hint && hint.firstChild?.textContent !== hintWords(owner.dataset.help ?? '')))) hide();
     },
   };
 }
