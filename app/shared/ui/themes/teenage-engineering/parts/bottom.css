@@ -1,15 +1,20 @@
 /* The foot, one row of keys as high as the window's: the spaces' marks over a fader, whose orange cap stands under the one in
-   front. (With room for it, below: the knob.) */
-.teenage-engineering .margin-sidebar .bar { --near: clamp(0px, (var(--width) - 200px) * .0625, 4px); position: relative; z-index: 5; flex: none; display: grid; grid-template-columns: calc(36px + var(--near)) minmax(0, 1fr) calc(36px + var(--near)); gap: 1px; height: 40px; color: var(--k-fg); }
+   front. (With room for it, below: the knob. With five spaces and more the two keys give way in a narrow sidebar: seven marks
+   are 20px wide each from 200 on.) */
+.teenage-engineering .margin-sidebar .bar { --key-w: calc(36px + clamp(0px, (var(--width) - 200px) * .0625, 4px)); position: relative; z-index: 5; flex: none; display: grid; grid-template-columns: var(--key-w) minmax(0, 1fr) var(--key-w); gap: 1px; height: 40px; color: var(--k-fg); }
+.teenage-engineering .margin-sidebar .bar:has(.chip:nth-of-type(5)) { --key-w: clamp(23px, (var(--width) - 200px) / 2 + 23px, 40px); }
+.teenage-engineering .margin-sidebar .bar.asking { grid-template-columns: var(--key-w) minmax(0, 1fr) var(--key-w) var(--key-w); }
+.teenage-engineering .margin-sidebar .bar.asking:has(.chip:nth-of-type(2)) { --key-w: clamp(20px, (var(--width) - 200px) / 5 + 20px, 36px); column-gap: 0; margin-inline: clamp(-1 * var(--pad), (var(--width) - 200px) / 6 - var(--pad), 0px); }
+.teenage-engineering .margin-sidebar .bar.asking .bar-button .te-tag { max-width: 100%; }
 .teenage-engineering .margin-sidebar .bar > * { background: var(--face); box-shadow: var(--tile); }
 .teenage-engineering .margin-sidebar .bar > :first-child { border-radius: 0 0 0 6px; }
 .teenage-engineering .margin-sidebar .bar > :last-child { border-radius: 0 0 6px 0; }
 .teenage-engineering .margin-sidebar .bar .bar-button { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; width: auto; height: auto; padding: 0; color: var(--k-fg); }
-.teenage-engineering .margin-sidebar .bar .bar-button::before { content: ""; position: absolute; z-index: -1; inset: 5px 3px; border-radius: 15px; background: var(--key); box-shadow: var(--up); }
+.teenage-engineering .margin-sidebar .bar .bar-button::before { content: ""; position: absolute; z-index: -1; inset: 5px clamp(1px, (var(--key-w) - 23px) * .3, 3px); border-radius: 15px; background: var(--key); box-shadow: var(--up); }
 .teenage-engineering .margin-sidebar .bar .bar-button:hover::before { background: var(--key-hover); }
 .teenage-engineering .margin-sidebar .bar .bar-button:active::before { background: var(--k-press); box-shadow: var(--down); }
-.teenage-engineering .margin-sidebar .bar .bar-button svg.k-i { width: 20px; height: 20px; opacity: 1; transform: none; transition: none; }
-.teenage-engineering .margin-sidebar .bar .bar-button:active svg.k-i { transform: translateY(1px); }
+.teenage-engineering .margin-sidebar .bar .bar-button svg:is(.k-i, .ask-icon) { width: min(20px, var(--key-w) - 5px); height: 20px; opacity: 1; transform: none; transition: none; }
+.teenage-engineering .margin-sidebar .bar .bar-button:active svg:is(.k-i, .ask-icon) { transform: translateY(1px); }
 .teenage-engineering .margin-sidebar .bar .bar-button:focus-visible { outline: none; }
 .teenage-engineering .margin-sidebar .bar .bar-button:focus-visible::before { outline: var(--focus); outline-offset: 0; }
 .teenage-engineering .te-tag { display: none; color: var(--k-muted); font-size: 11px; line-height: 12px; }
@@ -26,16 +31,18 @@
 .teenage-engineering .te-knob i { position: absolute; left: calc(50% - min(9px, 50%)); width: min(18px, 100%); height: 9px; border-radius: 2.5px; background: linear-gradient(90deg, transparent calc(50% - .75px), var(--knob-mark) 0 calc(50% + .75px), transparent 0), var(--knob); box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), inset 0 0 0 .5px rgb(0 0 0 / 35%), 0 1px 2px rgb(0 0 0 / 45%); }
 .teenage-engineering .margin-sidebar .spaces { display: flex; height: 100%; }
 /* (Not the box its name is placed in: a long one would count as more than fits.) */
-.teenage-engineering .margin-sidebar .chip { flex: 1 1 0; display: flex; justify-content: center; min-width: calc(16px + var(--near)); height: 100%; padding: 2px 0 0; font-size: 13px; line-height: 1; color: var(--k-fg); }
+.teenage-engineering .margin-sidebar .chip { flex: 1 1 0; display: flex; justify-content: center; min-width: 20px; height: 100%; padding: 2px 0 0; font-size: 13px; line-height: 1; color: var(--k-fg); }
 .teenage-engineering .margin-sidebar .chip-face { position: relative; pointer-events: none; display: grid; flex: none; grid-template: 100% / 100%; place-items: center; width: min(26px, 100%); height: 24px; border-radius: 5px; }
 .teenage-engineering .margin-sidebar .chip-face::after { content: ""; position: absolute; left: calc(50% - 4px); top: calc(50% - 4px); width: 8px; height: 8px; border-radius: 50%; background: var(--k-muted); opacity: 0; }
-.teenage-engineering .margin-sidebar .chip-icon { position: relative; display: block; }
-.teenage-engineering .margin-sidebar .chip:not(.active, :hover) .chip-icon { opacity: .62; }
+/* (A mark with a hair of the ink round it, so a pale one, ✨, reads on the light face.) */
+.teenage-engineering .margin-sidebar .chip-icon { position: relative; display: block; text-shadow: 0 0 1px, 0 0 1px, 0 0 1px; }
+.teenage-engineering .margin-sidebar .chip:not(.active, :hover) .chip-icon { opacity: .9; }
 .teenage-engineering .margin-sidebar .chip:hover .chip-face { background: var(--k-hover); }
 .teenage-engineering .margin-sidebar .chip:active .chip-face { background: var(--k-press); }
 .teenage-engineering .margin-sidebar .chip.iconless .chip-icon { display: none; }
-.teenage-engineering .margin-sidebar .chip.iconless .chip-face::after { opacity: 1; }
-.teenage-engineering .margin-sidebar .chip.iconless.active .chip-face::after { background: var(--k-fg); }
+/* (One without: a lamp in its own color, a ring of the ink round it.) */
+.teenage-engineering .margin-sidebar .chip.iconless .chip-face::after { background: var(--chip-color, var(--k-fg)); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--k-fg) 70%, transparent); opacity: 1; }
+.teenage-engineering .margin-sidebar .chip.iconless.active .chip-face::after { box-shadow: 0 0 0 1.5px var(--k-fg); }
 .teenage-engineering .margin-sidebar .chip:focus-visible { outline: none; }
 .teenage-engineering .margin-sidebar .chip:focus-visible .chip-face { outline: var(--focus); outline-offset: -1px; }
 .teenage-engineering .margin-sidebar .chip.m-drop-into .chip-face { background: var(--on); color: var(--on-ink); }
@@ -44,54 +51,56 @@
 .teenage-engineering .margin-sidebar .spaces[m-crowded] .chip { min-width: 0; }
 .teenage-engineering .margin-sidebar .spaces[m-crowded] .chip.active .chip-face { z-index: 1; }
 .teenage-engineering .margin-sidebar .spaces[m-crowded] .chip:not(.active) .chip-icon { display: none; }
-.teenage-engineering .margin-sidebar .spaces[m-crowded] .chip:not(.active) .chip-face::after { left: calc(50% - 2.5px); top: calc(50% - 2.5px); width: 5px; height: 5px; opacity: 1; }
+.teenage-engineering .margin-sidebar .spaces[m-crowded] .chip:not(.active) .chip-face::after { left: 50%; top: 50%; width: min(5px, 100% - 1.5px); height: auto; aspect-ratio: 1; box-shadow: none; translate: -50% -50%; opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {
   .teenage-engineering :is(.te-knob, .te-knob i) { transition: transform 220ms var(--turn); }
 }
 /* Its name, over the foot after a moment. */
-.teenage-engineering .margin-sidebar .chip-tip { position: absolute; z-index: 3; bottom: calc(100% + 5px); left: 50%; display: flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: 190px; height: 24px; padding: 0 8px; border-radius: 3px; background: var(--glass); box-shadow: var(--glass-edge), 0 4px 12px rgb(0 0 0 / 30%); color: var(--glass-ink); font-size: 12px; line-height: 24px; white-space: nowrap; transform: translateX(-50%); visibility: hidden; pointer-events: none; }
+.teenage-engineering .margin-sidebar .chip-tip { position: absolute; z-index: 3; bottom: calc(100% + 5px); left: 50%; display: flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: min(190px, var(--width) - 12px); height: 24px; padding: 0 8px; border-radius: 3px; background: var(--glass); box-shadow: var(--glass-edge), 0 4px 12px rgb(0 0 0 / 30%); color: var(--glass-ink); font-size: 12px; line-height: 24px; white-space: nowrap; transform: translateX(-50%); visibility: hidden; pointer-events: none; }
 .teenage-engineering .margin-sidebar .chip-tip .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .teenage-engineering .margin-sidebar .chip-tip :is(.tip-profile, .tip-keys) { flex: none; color: var(--glass-dim); font: 500 11px/24px var(--tech); }
+.teenage-engineering .margin-sidebar .chip-tip .tip-profile { flex: 0 9999 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .teenage-engineering .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 420ms; }
 .teenage-engineering .margin-sidebar .chip:focus-visible .chip-tip { visibility: visible; transition: none; }
 .teenage-engineering.m-dragging .margin-sidebar .chip-tip { display: none; }
 /* With room for a ring (a sidebar beside the page, wide and high enough): the one orange knob. It turns to the space in front, whose
    marks stand round it on an arc. */
-@media (min-height: 820px) { @container te (min-width: 237px) {
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { grid-template-columns: 50px minmax(0, 1fr) 50px; height: 88px; }
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .bar-button { justify-content: flex-end; padding: 0 0 7px; }
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .bar-button::before { inset: auto 5px 25px; height: 40px; border-radius: 50%; }
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .bar-button svg.k-i { margin-bottom: 9px; }
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .te-tag { display: block; }
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .receiving { inset: auto 2px 22px; height: 46px; border-radius: 50%; }
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .te-dial::before { content: none; }
+@media (min-height: 820px) { @container te-docked (min-width: 237px) {
+  .teenage-engineering .margin-sidebar .bar { --key-w: 50px; height: 88px; }
+  .teenage-engineering .margin-sidebar .bar .bar-button { justify-content: flex-end; padding: 0 0 7px; }
+  .teenage-engineering .margin-sidebar .bar .bar-button::before { inset: auto 5px 25px; height: 40px; border-radius: 50%; }
+  .teenage-engineering .margin-sidebar .bar.asking .bar-button::before { --diameter: min(40px, var(--key-w) - 4px); inset: auto 0 calc(47px - var(--diameter) / 2); margin-inline: auto; width: var(--diameter); height: var(--diameter); }
+  .teenage-engineering .margin-sidebar .bar .bar-button svg:is(.k-i, .ask-icon) { margin-bottom: 9px; }
+  .teenage-engineering .te-tag { display: block; }
+  .teenage-engineering .margin-sidebar .receiving { inset: auto 2px 22px; height: 46px; border-radius: 50%; }
+  .teenage-engineering .te-dial::before { content: none; }
   /* The knob, 44 across, its middle at --cx, --cy. A mark for each of the --n spaces at its own angle, --step between two of them. */
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .te-dial { --n: 1; --rx: 58px; --ry: 50px; --step: calc(min(44deg, 200deg / max(1, var(--n) - 1))); }
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .te-knob { left: calc(50% - 23px); bottom: 6px; transform: none; box-sizing: border-box; width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle, var(--knob) 14.5px, rgb(0 0 0 / 30%) 15px, transparent 16.5px), color-mix(in srgb, var(--knob) 88%, #000); box-shadow: inset 0 1px 0 rgb(255 255 255 / 50%), inset 0 0 0 1px rgb(0 0 0 / 28%), 0 3px 5px rgb(0 0 0 / 38%), 0 0 0 4px var(--k-press); pointer-events: none; }
+  .teenage-engineering .te-dial { --n: 1; --rx: 58px; --ry: 50px; --step: calc(min(44deg, 200deg / max(1, var(--n) - 1))); }
+  .teenage-engineering .te-knob { left: calc(50% - 23px); bottom: 6px; transform: none; box-sizing: border-box; width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle, var(--knob) 14.5px, rgb(0 0 0 / 30%) 15px, transparent 16.5px), color-mix(in srgb, var(--knob) 88%, #000); box-shadow: inset 0 1px 0 rgb(255 255 255 / 50%), inset 0 0 0 1px rgb(0 0 0 / 28%), 0 3px 5px rgb(0 0 0 / 38%), 0 0 0 4px var(--k-press); pointer-events: none; }
   /* (Its pointer: a white line from the middle to the edge.) */
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .te-knob i { inset: 0; width: auto; height: auto; background: none; box-shadow: none; transform: rotate(calc((var(--at, 0) - (var(--n) - 1) / 2) * var(--step))); }
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .te-knob i::before { content: ""; position: absolute; left: calc(50% - 1.5px); top: 3px; width: 3px; height: 15px; border-radius: 1px; background: var(--knob-mark); box-shadow: 0 0 0 .5px rgb(0 0 0 / 25%); }
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces { display: block; height: auto; }
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip { --a: calc((var(--i) - 1 - (var(--n) - 1) / 2) * var(--step)); position: absolute; left: calc(50% - 13px); bottom: 16px; display: block; min-width: 0; padding: 0; width: 26px; height: 26px; transform: translate(calc(sin(var(--a)) * var(--rx)), calc(cos(var(--a)) * -1 * var(--ry))); }
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip.making { --i: calc(var(--n) + 1); }
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip-face { width: 100%; height: 100%; }
+  .teenage-engineering .te-knob i { inset: 0; width: auto; height: auto; background: none; box-shadow: none; transform: rotate(calc((var(--at, 0) - (var(--n) - 1) / 2) * var(--step))); }
+  .teenage-engineering .te-knob i::before { content: ""; position: absolute; left: calc(50% - 1.5px); top: 3px; width: 3px; height: 15px; border-radius: 1px; background: var(--knob-mark); box-shadow: 0 0 0 .5px rgb(0 0 0 / 25%); }
+  .teenage-engineering .margin-sidebar .spaces { display: block; height: auto; }
+  .teenage-engineering .margin-sidebar .chip { --a: calc((var(--i) - 1 - (var(--n) - 1) / 2) * var(--step)); position: absolute; left: calc(50% - 13px); bottom: 16px; display: block; min-width: 0; padding: 0; width: 26px; height: 26px; transform: translate(calc(sin(var(--a)) * var(--rx)), calc(cos(var(--a)) * -1 * var(--ry))); }
+  /* (Its name over the whole ring, in the middle: from its own mark, at an end of the arc, it'd run out of the sidebar.) */
+  .teenage-engineering .margin-sidebar .chip-tip { bottom: calc(100% + 5px + (1 - cos(var(--a))) * var(--ry)); transform: translateX(calc(-50% - sin(var(--a)) * var(--rx))); }
+  .teenage-engineering .margin-sidebar .chip.making { --i: calc(var(--n) + 1); }
+  .teenage-engineering .margin-sidebar .chip-face { width: 100%; height: 100%; }
   /* The tick between the knob and a mark. */
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip-face::before { content: ""; position: absolute; left: calc(50% - .75px); top: calc(50% - 3px); width: 1.5px; height: 6px; background: var(--k-muted); transform: rotate(var(--a)) translateY(18px); }
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip.active .chip-face::before { width: 2.5px; left: calc(50% - 1.25px); background: var(--on); }
+  .teenage-engineering .margin-sidebar .chip-face::before { content: ""; position: absolute; left: calc(50% - .75px); top: calc(50% - 3px); width: 1.5px; height: 6px; background: var(--k-muted); transform: rotate(var(--a)) translateY(18px); }
+  .teenage-engineering .margin-sidebar .chip.active .chip-face::before { width: 2.5px; left: calc(50% - 1.25px); background: var(--on); }
   /* The knob's own place is the next space's mark: a press on it turns it one on, from the last to the first. */
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip.active + .chip::after, .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces:has(> .chip:last-of-type.active) > .chip:first-of-type:not(.active)::after { content: ""; position: absolute; left: calc(50% - 23px); top: calc(50% - 23px); width: 46px; height: 46px; border-radius: 50%; transform: translate(calc(sin(var(--a)) * -1 * var(--rx)), calc(cos(var(--a)) * var(--ry))); }
+  .teenage-engineering .margin-sidebar .chip.active + .chip::after, .teenage-engineering .margin-sidebar .spaces:has(> .chip:last-of-type.active) > .chip:first-of-type:not(.active)::after { content: ""; position: absolute; left: calc(50% - 23px); top: calc(50% - 23px); width: 46px; height: 46px; border-radius: 50%; transform: translate(calc(sin(var(--a)) * -1 * var(--rx)), calc(cos(var(--a)) * var(--ry))); }
   /* Pressed or turned: the knob goes down, its pointer runs to the next mark. */
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .te-dial:has(.chip:active) .te-knob { box-shadow: inset 0 1px 2px rgb(0 0 0 / 40%), inset 0 0 0 1px rgb(0 0 0 / 28%), 0 1px 1px rgb(0 0 0 / 35%), 0 0 0 4px var(--k-press); }
+  .teenage-engineering .te-dial:has(.chip:active) .te-knob { box-shadow: inset 0 1px 2px rgb(0 0 0 / 40%), inset 0 0 0 1px rgb(0 0 0 / 28%), 0 1px 1px rgb(0 0 0 / 35%), 0 0 0 4px var(--k-press); }
   /* Nine and more: a dot each, further round, as much of the arc its own as there is. */
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .te-dial:has(.chip:nth-of-type(9)) { --step: calc(236deg / (var(--n) - 1)); --rx: 57px; --ry: 47px; }
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .te-dial:has(.chip:nth-of-type(9)) .chip { --w: min(20px, 210px / (var(--n) - 1)); left: calc(50% - var(--w) / 2); bottom: calc(29px - var(--w) / 2); width: var(--w); height: var(--w); }
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .te-dial:has(.chip:nth-of-type(9)) .chip-icon { display: none; }
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .te-dial:has(.chip:nth-of-type(9)) .chip-face::before { transform: rotate(var(--a)) translateY(15px); }
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .te-dial:has(.chip:nth-of-type(9)) .chip-face::after { left: calc(50% - 3px); top: calc(50% - 3px); width: 6px; height: 6px; opacity: 1; }
-  .teenage-engineering:not([data-sidebar="hidden"], [data-sidebar="peek"]) .te-dial:has(.chip:nth-of-type(9)) .chip.active .chip-face::after { background: var(--k-fg); }
+  .teenage-engineering .te-dial:has(.chip:nth-of-type(9)) { --step: calc(236deg / (var(--n) - 1)); --rx: 57px; --ry: 47px; }
+  .teenage-engineering .te-dial:has(.chip:nth-of-type(9)) .chip { --w: min(20px, 210px / (var(--n) - 1)); left: calc(50% - var(--w) / 2); bottom: calc(29px - var(--w) / 2); width: var(--w); height: var(--w); }
+  .teenage-engineering .te-dial:has(.chip:nth-of-type(9)) .chip-icon { display: none; }
+  .teenage-engineering .te-dial:has(.chip:nth-of-type(9)) .chip-face::before { transform: rotate(var(--a)) translateY(15px); }
+  .teenage-engineering .te-dial:has(.chip:nth-of-type(9)) .chip-face::after { left: calc(50% - 3px); top: calc(50% - 3px); width: 6px; height: 6px; opacity: 1; }
+  .teenage-engineering .te-dial:has(.chip:nth-of-type(9)) .chip.active .chip-face::after { background: var(--k-fg); }
 } }
 @media (prefers-contrast: more) {
   .teenage-engineering .margin-sidebar .chip.active .chip-face { outline: 2px solid var(--k-fg); outline-offset: -1px; }
 }
-
-.teenage-engineering .margin-sidebar .bar.asking { grid-template-columns: calc(36px + var(--near)) minmax(0, 1fr) calc(36px + var(--near)) calc(36px + var(--near)); }

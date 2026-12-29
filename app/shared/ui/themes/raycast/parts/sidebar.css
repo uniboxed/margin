@@ -45,7 +45,7 @@
 .raycast:not([data-side="right"]) .margin-sidebar:has(.tab-scroller[m-scrolling]) .resizer::after { opacity: 0; }
 
 /* The spaces: extension icons side by side under the search, a rounded square of the space's color each with its emoji on
-   it (a white dot with none); the one in front on a slab. */
+   it (a white dot with none), a hair of black round both, so they read on a pale one; the one in front on a slab. */
 .raycast .spaces { flex: none; display: flex; align-items: center; gap: 1px; height: 32px; margin: 5px 0 3px; }
 .raycast .margin-sidebar .chip { position: static; flex: 0 1 32px; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 22px; height: 32px; padding: 0; background: none; outline: 0; }
 .raycast .chip-face { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; height: 32px; }
@@ -59,9 +59,9 @@
 .raycast .chip-face::after { content: ""; z-index: -1; width: 20px; height: 20px; border-radius: 5.500px; background: linear-gradient(rgb(255 255 255 / 26%), rgb(255 255 255 / 0%) 60%, rgb(0 0 0 / 14%)), var(--chip-color, #6a6a72); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / 22%), 0 0 0 .5px rgb(0 0 0 / 24%); }
 .raycast .chip-face { isolation: isolate; }
 .raycast .chip-face::before { z-index: -2; }
-.raycast .chip-icon { position: relative; display: grid; place-items: center; width: 20px; height: 20px; color: #ffffff; font-size: 12px; line-height: 20px; }
+.raycast .chip-icon { position: relative; display: grid; place-items: center; width: 20px; height: 20px; color: #ffffff; font-size: 12px; line-height: 20px; text-shadow: 0 0 1px rgb(0 0 0 / 75%), 0 0 1px rgb(0 0 0 / 75%), 0 0 1px rgb(0 0 0 / 75%); }
 .raycast .chip.iconless .chip-icon { font-size: 0; }
-.raycast .chip.iconless .chip-icon::before { content: ""; width: 8px; height: 8px; border-radius: 4px; background: #ffffff; box-shadow: 0 0 0 .5px rgb(0 0 0 / 20%); }
+.raycast .chip.iconless .chip-icon::before { content: ""; width: 8px; height: 8px; border-radius: 4px; background: #ffffff; box-shadow: 0 0 0 1.5px rgb(0 0 0 / 55%); }
 .raycast .chip.making { --chip-color: var(--space-shown); pointer-events: none; }
 /* Too many for the row: small bars in the spaces' colors, the one in front and the one under the pointer whole. */
 .raycast .margin-sidebar .spaces[m-crowded] { gap: 0; }
@@ -72,10 +72,10 @@
 .arcadia.raycast[m-starting] .spaces::before { content: ""; width: 96px; height: 20px; border-radius: 6px; background: var(--k-hover); }
 .arcadia.raycast[m-starting] .spaces > * { display: none; }
 /* Its name and its key, under it. */
-.raycast .chip-tip { position: absolute; z-index: 6; left: 0; top: calc(100% + 6px); max-width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 7px 0 11px; border-radius: 9px; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); color: var(--k-surface-fg); font: 500 12px/16px var(--k-font); white-space: nowrap; visibility: hidden; opacity: 0; pointer-events: none; }
+.raycast .chip-tip { position: absolute; z-index: 6; left: 0; top: calc(100% + 6px); max-width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 7px 0 11px; border-radius: 9px; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); color: var(--k-surface-fg); font: 500 12px/16px var(--k-font); white-space: nowrap; visibility: hidden; opacity: 0; pointer-events: none; }
 .raycast .chip-tip:not(:has(.tip-keys)) { padding-right: 11px; }
 .raycast .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.raycast .tip-profile { flex: none; color: var(--k-surface-muted); }
+.raycast .tip-profile { flex: 0 9999 auto; min-width: 0; max-width: clamp(0px, (var(--width) - 184px) * 999, 120px); overflow: hidden; text-overflow: ellipsis; color: var(--k-surface-muted); }
 .raycast .tip-keys { flex: none; display: flex; gap: 3px; }
 .raycast .tip-key { display: grid; place-items: center; min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 4px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--rc-cap-line); color: var(--k-surface-muted); font: 500 11px/18px var(--k-font); }
 .raycast .chip:is([m-hover-hint], :focus-visible) .chip-tip { visibility: visible; opacity: 1; }

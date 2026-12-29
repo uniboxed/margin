@@ -8,6 +8,6 @@
   .ui-title { font-weight: 400; }
   .ui-note { font-size: 12px; line-height: 15px; }
   .ui-tool { border-radius: 3px; }
-  .bar { box-sizing: border-box; height: 11px; border: 1px solid light-dark(#b2b2b2, #0a1118); border-radius: 2px; background: linear-gradient(light-dark(#f3f3f3, #33424f), light-dark(#d8d8d8, #212c36) 50%, light-dark(#cbcbcb, #18222b) 52%, light-dark(#dcdcdc, #25313c)); }
+  .bar { box-sizing: border-box; height: 11px; border: 1px solid light-dark(#b2b2b2, #0a1118); border-radius: 2px; background: var(--w-progress); }
   .bar i { border-radius: 0; background: var(--w-green); }
 }

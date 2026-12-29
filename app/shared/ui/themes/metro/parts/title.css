@@ -1,12 +1,12 @@
-/* The panorama's title. (Its size and room are found by the option "Space's name".) */
-.metro .margin-sidebar .space-title { position: relative; display: flex; align-items: baseline; height: var(--k-title-room); margin: 0 calc(-1 * var(--pad)) 0 -.05em; overflow: clip; color: var(--fg); font-size: 50px; font-weight: 300; line-height: 1.24; letter-spacing: -.035em; white-space: nowrap; text-transform: lowercase; }
+/* The panorama starts below the status row's drag region. Leave 4px under the name for the tail of a "p" before the tiles. */
+.metro .margin-sidebar .space-title { position: relative; display: flex; align-items: baseline; height: var(--k-title-room); margin: 0 calc(-1 * var(--pad)) 4px -.05em; overflow: clip; color: var(--fg); font-size: 50px; font-weight: 300; line-height: 1.24; letter-spacing: -.035em; white-space: nowrap; text-transform: lowercase; }
 /* (A long name runs off the edge. Its end makes room for the arrow only while that's there.) */
 .metro .margin-sidebar .space-title > .title { flex: 0 0 auto; max-width: 100%; text-overflow: clip; }
 .metro .margin-sidebar .space-title:is(:hover, :focus-within, :has(> .title-chevron[aria-expanded="false"])) > .title:not(.m-renaming) { max-width: calc(100% - 26px); }
 /* (While it's typed in, the name has the others' room.) */
 .metro .margin-sidebar .space-title > .title.m-renaming[contenteditable] { flex: 1 1 auto; max-width: none; margin-right: var(--pad); }
-.metro .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ :is(.title-chevron, .look-pivot) { display: none; }
-.metro .margin-sidebar .title-chevron { flex: none; align-self: flex-start; display: grid; place-items: center; width: 24px; height: 28px; margin: 24px 0 0; padding: 0; color: var(--fg); visibility: hidden; }
+.metro .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ :is(.title-chevron, .look-pivot, .title-more) { display: none; }
+.metro .margin-sidebar .title-chevron { flex: none; align-self: flex-start; display: grid; place-items: center; width: 24px; height: 28px; margin: var(--arrow, 24px) 0 0; padding: 0; color: var(--fg); visibility: hidden; }
 .metro .margin-sidebar .space-title:hover > .title-chevron, .metro .margin-sidebar .title-chevron:is([aria-expanded="false"], :focus-visible) { visibility: visible; }
 .metro .margin-sidebar .title-chevron:hover { background: var(--hover); }
 .metro .margin-sidebar .title-chevron:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
@@ -14,7 +14,8 @@
 .metro .margin-sidebar .title-chevron[aria-expanded="false"] svg.k-i { transform: rotate(-90deg); }
 /* The two names that come next, the first after the last. (For the eye: the marks at the bottom are the ones to reach by
    key or to hear.) */
-.metro .look-pivot { flex: none; display: flex; }
+.metro .look-pivot { flex: none; display: none; }
+@container metro (min-width: 272px) { .metro:not([data-sidebar="hidden"], [data-sidebar="peek"]) .look-pivot { display: flex; } }
 .metro .look-pivot > button { display: none; padding: 0 24px 0 0; color: var(--muted); font: inherit; letter-spacing: inherit; text-transform: inherit; }
 .metro .look-pivot > button:hover { color: var(--fg); }
 /* (A tab let go on a name goes to that space.) */
@@ -23,22 +24,24 @@
 .metro .look-pivot:has(> .active:last-child) > :nth-child(-n+2):not(.active), .metro .look-pivot:has(> .active:nth-last-child(2)) > :first-child:not(.active) { display: block; }
 .metro .look-pivot > :has(~ .active) { order: 1; }
 .metro[m-starting] .space-title > .title { width: 96px; height: 34px; margin-top: 18px; background: var(--press); color: transparent; }
-/* Out over the page, in a narrow sidebar or a low window: a pivot item's size, one line, and nobody else's name (the marks
-   at the bottom are there for that): the list has the room. */
-.metro:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title { --k-title-room: 34px; font-size: 25px; line-height: 32px; letter-spacing: -.02em; }
-.metro:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title > .title { text-overflow: ellipsis; }
-.metro:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .title-chevron { margin-top: 3px; }
-.metro:is([data-sidebar="hidden"], [data-sidebar="peek"]) .look-pivot { display: none; }
-@container pano (max-width: 211px) {
-  .arcadia.metro .margin-sidebar .space-title { --k-title-room: 34px; font-size: 25px; line-height: 32px; letter-spacing: -.02em; }
+/* Its menu, in a sidebar too narrow for the app bar's "…" (bottom.css). */
+.metro .margin-sidebar .title-more { display: none; flex: none; align-self: flex-start; place-items: center; width: 28px; height: 30px; margin: 2px 3px 0 auto; padding: 0; color: var(--fg); }
+.metro .margin-sidebar .title-more:hover { background: var(--hover); }
+.metro .margin-sidebar .title-more:active { background: var(--fill); color: #fff; }
+.metro .margin-sidebar .title-more:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.metro .margin-sidebar .title-more svg.k-i { width: 20px; height: 20px; opacity: 1; }
+/* The app bar and the name use the very same width (the sidebar less its two 14px insets): exactly one "…". */
+.metro:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --compact-name: yes; }
+@media (max-height: 819px) { .metro { --compact-name: yes; } }
+@container metro (width < 212px) or style(--compact-name: yes) {
+  .arcadia.metro .margin-sidebar .space-title { --k-title-room: 34px; --arrow: 3px; font-size: 25px; line-height: 32px; letter-spacing: -.02em; }
   .metro .margin-sidebar .space-title > .title { text-overflow: ellipsis; }
-  .metro .margin-sidebar .title-chevron { margin-top: 3px; }
-  .metro .look-pivot { display: none; }
 }
-@media (max-height: 819px) {
-  .arcadia.metro .margin-sidebar .space-title { --k-title-room: 34px; font-size: 25px; line-height: 32px; letter-spacing: -.02em; }
-  .metro .margin-sidebar .space-title > .title { text-overflow: ellipsis; }
-  .metro .margin-sidebar .title-chevron { margin-top: 3px; }
+@container metro (width < 212px) {
+  .metro .margin-sidebar .title-more { display: grid; }
+  .metro .margin-sidebar .space-title > .title:not(.m-renaming) { max-width: calc(100% - 34px); }
+  .metro .margin-sidebar .space-title:not(:hover, :focus-within) > .title-chevron:not([aria-expanded="false"]) { position: absolute; } /* (not there: the name has its room, the … its place) */
+  .metro .margin-sidebar .space-title:is(:hover, :focus-within, :has(> .title-chevron[aria-expanded="false"])) > .title:not(.m-renaming) { max-width: calc(100% - 58px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .metro .margin-sidebar .title-chevron svg.k-i { transition: none; }

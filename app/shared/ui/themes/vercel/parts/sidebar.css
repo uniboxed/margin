@@ -51,25 +51,25 @@
 
 /* The spaces: tabs on the line under them, the one in front in ink and underlined, a gray pill under the pointer. Their signs
    alone: the name of the one in front is the first crumb. */
-.vercel .margin-sidebar .spaces { position: relative; flex: none; display: flex; box-sizing: border-box; height: var(--tabs); margin: 0 calc(-1 * var(--pad)); padding: 0 6px; overflow: auto hidden; scrollbar-width: none; overscroll-behavior: contain; box-shadow: inset 0 -1px 0 var(--rule); }
-.vercel .margin-sidebar .chip { position: relative; flex: none; display: flex; align-items: center; min-width: 24px; height: 100%; padding: 0 2px; color: var(--muted); font-size: 14px; line-height: 20px; outline: none; }
+.vercel .margin-sidebar .spaces { flex: none; display: flex; box-sizing: border-box; height: var(--tabs); margin: 0 calc(-1 * var(--pad)); padding: 0 6px; overflow: auto hidden; scrollbar-width: none; overscroll-behavior: contain; box-shadow: inset 0 -1px 0 var(--rule); }
+.vercel .margin-sidebar .chip { flex: none; display: flex; align-items: center; min-width: 24px; height: 100%; padding: 0 2px; color: var(--muted); font-size: 14px; line-height: 20px; outline: none; }
 .vercel .margin-sidebar .chip-face { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 6px; pointer-events: none; }
-.vercel .margin-sidebar .chip-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 18px; height: 16px; font-size: 13px; line-height: 16px; }
-.vercel .margin-sidebar .chip.iconless .chip-icon { width: 14px; height: 14px; margin: 0 2px; border-radius: 50%; background: linear-gradient(135deg, var(--chip-color, var(--main)), color-mix(in srgb, var(--chip-color, var(--main)) 40%, var(--ground))); }
-.vercel .margin-sidebar .chip.making .chip-icon { background: none; border: 1.5px dashed var(--muted); box-sizing: border-box; }
+/* (An icon with a hair of the ink round it: a pale one, ✨, reads on a pale space, a dark one on a dark one.) */
+.vercel .margin-sidebar .chip-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 18px; height: 16px; color: var(--fg); font-size: 13px; line-height: 16px; text-shadow: 0 0 1px, 0 0 1px, 0 0 1px; }
+.vercel .margin-sidebar .chip.iconless .chip-icon { width: 14px; height: 14px; margin: 0 2px; border-radius: 50%; background: linear-gradient(135deg, var(--chip-color, var(--main)), color-mix(in srgb, var(--chip-color, var(--main)) 45%, var(--fg))); box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 65%, transparent); }
+.vercel .margin-sidebar .chip.making .chip-icon { background: none; box-shadow: none; border: 1.5px dashed var(--muted); box-sizing: border-box; }
 .vercel .margin-sidebar .chip:hover { color: var(--fg); }
 .vercel .margin-sidebar .chip:hover .chip-face { background: var(--active); }
 .vercel .margin-sidebar .chip:active .chip-face { background: var(--press); }
-.vercel .margin-sidebar .chip.active { color: var(--fg); }
-.vercel .margin-sidebar .chip.active::after { content: ""; position: absolute; left: 5px; right: 5px; bottom: 0; height: 2px; background: var(--under); }
+.vercel .margin-sidebar .chip.active { background: linear-gradient(var(--under), var(--under)) 50% 100% / calc(100% - 10px) 2px no-repeat; color: var(--fg); }
 .vercel .margin-sidebar .chip:focus-visible .chip-face { box-shadow: 0 0 0 2px var(--ring); }
 .vercel .margin-sidebar .chip.m-drop-into .chip-face { box-shadow: 0 0 0 2px var(--ring); background: var(--hover); }
 /* (Where more than fit, closer; still more, and the row scrolls.) */
 .vercel .margin-sidebar .spaces[m-crowded] .chip { padding: 0; }
 .vercel .margin-sidebar .spaces[m-crowded] .chip-face { min-width: 24px; padding: 0 3px; }
-.vercel .margin-sidebar .chip-tip { position: fixed; z-index: 6; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 32px; margin-top: 44px; padding: 0 12px; border-radius: 6px; background: var(--own-ink); color: var(--own-paper); font-size: 13px; white-space: nowrap; visibility: hidden; pointer-events: none; }
-.vercel .margin-sidebar .tip-name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
-.vercel .margin-sidebar .tip-profile { max-width: 110px; overflow: hidden; opacity: .72; text-overflow: ellipsis; }
+.vercel .margin-sidebar .chip-tip { position: absolute; z-index: 6; left: var(--pad); right: var(--pad); margin: calc(var(--tabs) + 40px) auto 0; display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: fit-content; max-width: calc(100% - 2 * var(--pad)); height: 32px; padding: 0 12px; border-radius: 6px; background: var(--own-ink); color: var(--own-paper); font-size: 13px; white-space: nowrap; visibility: hidden; pointer-events: none; }
+.vercel .margin-sidebar .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.vercel .margin-sidebar .tip-profile { flex: 0 9999 auto; min-width: 0; max-width: 110px; overflow: hidden; opacity: .72; text-overflow: ellipsis; }
 .vercel .margin-sidebar .tip-keys { display: inline-flex; gap: 2px; font-family: var(--mono); font-size: 12px; opacity: .8; }
 .vercel .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
 .arcadia.vercel.m-dragging .chip-tip { visibility: hidden; }

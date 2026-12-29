@@ -62,7 +62,7 @@ what's pressed. A press shrinks a thing a little (to 92 to 97 %). The search ope
 |---|---|
 | the header, the round search | the site's header scrolled a little: the small pill with its red button in the middle |
 | the window's buttons | the round steppers beside "Guests" |
-| the spaces | the category tabs: a 3D thing each, a black line under the one chosen, whose name is the heading under them |
+| the spaces | the category tabs: a 3D thing each, a black line under the one chosen, whose name is the heading under them; another's name on a small card in the sidebar's middle |
 | favorites | listing cards: a picture with round corners, the heart in its corner, the name under it |
 | the space's name | a section's heading with its small round arrow |
 | the tabs | the search's list of places: a small picture, a name, a gray line; the one in front like a chosen option card |

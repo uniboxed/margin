@@ -67,7 +67,7 @@
   --w-hov-edge: color-mix(in srgb, var(--accent) 34%, light-dark(#ffffff, #22313f));
   --w-idle: linear-gradient(light-dark(#fafafa, #243342), light-dark(#e6e8ea, #1e2b38));
   --w-idle-edge: light-dark(#cfd4d9, #3b4d5f);
-  --w-gloss: inset 0 0 0 1px light-dark(rgb(255 255 255 / 60%), rgb(255 255 255 / 7%));
+  --w-gloss: inset 0 0 0 1px light-dark(#fff9, rgb(255 255 255 / 7%));
   /* A push button: two grays with a step in the middle; blue under the pointer. */
   --w-btn: linear-gradient(light-dark(#f4f4f4, #3b4c5d), light-dark(#ececec, #314151) 48%, light-dark(#dedede, #263443) 50%, light-dark(#d1d1d1, #2b3b4b));
   --w-btn-edge: light-dark(#707070, #0a1118);
@@ -80,23 +80,42 @@
   --w-ring: light-dark(#1b5fae, #9fd2ff);
   --w-pick: #2272c3;
   /* A list's triangle, on its button; a round-cornered bar's green. */
-  --w-drop: linear-gradient(45deg, rgb(0 0 0 / 0) 50%, currentColor 50%) right 12px center / 4px 4px no-repeat, linear-gradient(135deg, currentColor 50%, rgb(0 0 0 / 0) 50%) right 8px center / 4px 4px no-repeat;
+  --w-drop: linear-gradient(45deg, #0000 50%, currentColor 50%) right 12px center / 4px 4px no-repeat, linear-gradient(135deg, currentColor 50%, #0000 50%) right 8px center / 4px 4px no-repeat;
   --w-red: linear-gradient(#f0a797, #d9654e 48%, #bf3a20 50%, #d96a4c);
-  --w-green: linear-gradient(rgb(255 255 255 / 62%), rgb(255 255 255 / 34%) 48%, rgb(255 255 255 / 0) 52%, rgb(255 255 255 / 12%)), #12b82a;
+  --w-green: linear-gradient(rgb(255 255 255 / 62%), rgb(255 255 255 / 34%) 48%, #fff0 52%, rgb(255 255 255 / 12%)), #12b82a;
 
   /* The glass. Its own light: two slanting streaks and a glow at the corner, one picture across the window. */
   --w-streak: light-dark(rgb(255 255 255 / 46%), rgb(255 255 255 / 9%));
-  --w-light: linear-gradient(115deg, rgb(255 255 255 / 0) 9%, var(--w-streak) 9.2%, rgb(255 255 255 / 0) 17%, rgb(255 255 255 / 0) 23%, var(--w-streak) 23.2%, rgb(255 255 255 / 0) 27%, rgb(255 255 255 / 0) 61%, var(--w-streak) 61.2%, rgb(255 255 255 / 0) 70%), radial-gradient(46vw 120px at 0 0, light-dark(rgb(255 255 255 / 62%), rgb(160 205 255 / 20%)), rgb(255 255 255 / 0));
+  --w-light: linear-gradient(115deg, #fff0 9%, var(--w-streak) 9.2%, #fff0 17%, #fff0 23%, var(--w-streak) 23.2%, #fff0 27%, #fff0 61%, var(--w-streak) 61.2%, #fff0 70%), radial-gradient(46vw 120px at 0 0, light-dark(rgb(255 255 255 / 62%), #a0cdff33), #fff0);
   --w-veil: linear-gradient(light-dark(rgb(255 255 255 / 34%), rgb(255 255 255 / 9%)), light-dark(rgb(255 255 255 / 10%), rgb(255 255 255 / 2%)));
   --w-glass-ink: light-dark(#0c1824, #ffffff);
-  --w-halo: 0 0 5px light-dark(rgb(255 255 255 / 95%), rgb(0 0 0 / 70%)), 0 0 9px light-dark(rgb(255 255 255 / 90%), rgb(0 0 0 / 55%)), 0 0 14px light-dark(rgb(255 255 255 / 80%), rgb(0 0 0 / 35%));
+  --w-halo: 0 0 5px light-dark(rgb(255 255 255 / 95%), rgb(0 0 0 / 70%)), 0 0 9px light-dark(rgb(255 255 255 / 90%), rgb(0 0 0 / 55%)), 0 0 14px light-dark(#fffc, rgb(0 0 0 / 35%));
   --w-rim: light-dark(rgb(45 70 98 / 72%), rgb(0 0 0 / 78%));
   --w-shine: light-dark(rgb(255 255 255 / 62%), rgb(255 255 255 / 24%));
+  /* The same glass on the window, the Library and the smaller windows over the page. */
+  --w-caption-hover: radial-gradient(80% 62% at 50% 108%, #a8f3ff, #82e6ff00), linear-gradient(#cfe6fa, #84b9e6 47%, #1c6db4 50%, #3b9adf);
+  --w-back: radial-gradient(78% 52% at 50% 103%, light-dark(#8df0ff, #58d2f7), #8df0ff00), linear-gradient(light-dark(#d3e4f8, #7ba4d2), light-dark(#6c9fdb, #3b6ca6) 47%, light-dark(#17509f, #0f3566) 50%, light-dark(#2f86d8, #1f619f));
+  --w-back-hover: radial-gradient(86% 62% at 50% 103%, light-dark(#c9fbff, #92e8ff), #8df0ff00), linear-gradient(light-dark(#e6f1fd, #9cc1ea), light-dark(#83b3ea, #4d84c5) 47%, light-dark(#2263ba, #174a8b) 50%, light-dark(#45a0f0, #2f7dc6));
+  --w-edge-right: -1px 0 0 var(--w-rim), -1px 1px 0 var(--w-rim), 0 1px 0 var(--w-rim), -2px 0 0 var(--w-shine), -2px 2px 0 var(--w-shine), 0 2px 0 var(--w-shine);
+  --w-progress: linear-gradient(light-dark(#f3f3f3, #33424f), light-dark(#d8d8d8, #212c36) 50%, light-dark(#cbcbcb, #18222b) 52%, light-dark(#dcdcdc, #25313c));
+  --w-edge-left: 1px 0 0 var(--w-rim), 1px 1px 0 var(--w-rim), 0 1px 0 var(--w-rim), 2px 0 0 var(--w-shine), 2px 2px 0 var(--w-shine), 0 2px 0 var(--w-shine);
+  --w-spinner-mask: radial-gradient(farthest-side, #0000 calc(100% - 5px), #000000 calc(100% - 4.5px));
+  --w-close-hover: radial-gradient(70% 66% at 50% 108%, #ffe08a, #ffbe5a00), linear-gradient(#ffc9b8, #f5836a 47%, #d3200a 50%, #ee5a2c);
+  --w-check: linear-gradient(135deg, light-dark(#cbcfd5, #0c141d), light-dark(#f6f6f6, #24333f) 75%);
+  --w-glass-border: 1px solid light-dark(rgb(42 68 98 / 66%), rgb(0 0 0 / 72%));
+  --w-close: linear-gradient(#e8b1a5, #d6806f 47%, #b53a24 50%, #c9553c 78%, #dd8f6c);
+  --w-spinner: conic-gradient(rgb(43 140 205 / 12%), #2a96d6 55%, #c8f3ff 82%, #2a96d6 97%, rgb(43 140 205 / 12%));
+  --w-caption: linear-gradient(rgb(255 255 255 / 62%), rgb(255 255 255 / 28%) 47%, light-dark(rgb(40 66 96 / 34%), rgb(0 0 0 / 42%)) 50%, light-dark(rgb(150 180 210 / 30%), #7896b433));
+  --w-next: linear-gradient(light-dark(rgb(255 255 255 / 95%), #405870), light-dark(#fff9, #33485d) 48%, light-dark(#d9e6f4, #283a4c) 50%, light-dark(#e6f0fa, #32475c));
+  --w-check-edge: inset 0 0 0 1px light-dark(#f4f4f4, #1a2632), inset 0 0 0 2px light-dark(#c5cad1, #0a1118);
+  --w-corner: linear-gradient(225deg, light-dark(#c9d5e1, #47596b) 7px, #fff0 7.5px), linear-gradient(light-dark(#ffffff, #2b3c4d), light-dark(#edf3f9, #223140));
+  --w-check-hover: linear-gradient(135deg, light-dark(#b1dff9, #1d4260), light-dark(#eaf7fe, #2c5a80) 75%);
+  --w-dialog-shadow: inset 0 0 0 1px var(--w-shine), 0 0 0 1px var(--w-rim), 0 10px 34px rgb(0 0 0 / 46%);
   /* The taskbar and the dark panes of glass: the same glass, deeper. */
-  --w-deep: linear-gradient(rgb(255 255 255 / 20%), rgb(255 255 255 / 7%) 48%, rgb(255 255 255 / 0) 50%, rgb(255 255 255 / 5%)), linear-gradient(light-dark(rgb(16 38 66 / 78%), rgb(4 9 16 / 72%)), light-dark(rgb(12 30 54 / 82%), rgb(3 7 12 / 80%)));
+  --w-deep: linear-gradient(#fff3, rgb(255 255 255 / 7%) 48%, #fff0 50%, rgb(255 255 255 / 5%)), linear-gradient(light-dark(rgb(16 38 66 / 78%), rgb(4 9 16 / 72%)), light-dark(rgb(12 30 54 / 82%), #03070ccc));
   /* A button of glass on it: the light along its edges, smoke behind the words, whatever the space's colour. */
-  --w-key: linear-gradient(rgb(255 255 255 / 34%), rgb(255 255 255 / 9%) 26%, rgb(255 255 255 / 5%) 48%, rgb(255 255 255 / 0) 50%, rgb(255 255 255 / 0) 74%, rgb(255 255 255 / 14%)), linear-gradient(rgb(6 22 42 / 34%), rgb(6 22 42 / 34%));
-  --w-key-on: linear-gradient(rgb(255 255 255 / 66%), rgb(255 255 255 / 22%) 27%, rgb(255 255 255 / 15%) 48%, rgb(255 255 255 / 6%) 50%, rgb(255 255 255 / 9%) 72%, rgb(255 255 255 / 40%)), linear-gradient(rgb(6 22 42 / 34%), rgb(6 22 42 / 34%));
+  --w-key: linear-gradient(rgb(255 255 255 / 34%), rgb(255 255 255 / 9%) 26%, rgb(255 255 255 / 5%) 48%, #fff0 50%, #fff0 74%, rgb(255 255 255 / 14%)), linear-gradient(rgb(6 22 42 / 34%), rgb(6 22 42 / 34%));
+  --w-key-on: linear-gradient(rgb(255 255 255 / 66%), rgb(255 255 255 / 22%) 27%, rgb(255 255 255 / 15%) 48%, rgb(255 255 255 / 6%) 50%, rgb(255 255 255 / 9%) 72%, #fff6), linear-gradient(rgb(6 22 42 / 34%), rgb(6 22 42 / 34%));
   --w-deep-solid: color-mix(in srgb, var(--frame) 26%, light-dark(#12294a, #060c14));
 
   --frame-inset: 7px;
@@ -137,8 +156,8 @@
 /* ---- The frame ------------------------------------------------------------- */
 /* The page and the pane beside it are one white window in the glass: a dark line round the two, a light one outside it. */
 .arcadia.aero .card-edge { box-shadow: 0 0 0 1px var(--w-rim), 0 0 0 2px var(--w-shine); }
-.arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: 1px 0 0 var(--w-rim), 1px 1px 0 var(--w-rim), 0 1px 0 var(--w-rim), 2px 0 0 var(--w-shine), 2px 2px 0 var(--w-shine), 0 2px 0 var(--w-shine); }
-.arcadia.aero[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: -1px 0 0 var(--w-rim), -1px 1px 0 var(--w-rim), 0 1px 0 var(--w-rim), -2px 0 0 var(--w-shine), -2px 2px 0 var(--w-shine), 0 2px 0 var(--w-shine); }
+.arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: var(--w-edge-left); }
+.arcadia.aero[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: var(--w-edge-right); }
 .arcadia.aero:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: none; }
 
 /* ---- The sidebar ----------------------------------------------------------- */
@@ -149,9 +168,9 @@
 .arcadia.aero[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding: var(--k-strip) var(--k-inset) calc(var(--k-foot) + var(--k-inset)) 0; }
 /* The white pane: the favorites, the space's folders and tabs, what's playing. */
 .aero .panes { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--w-pane); color: var(--k-fg); }
-.arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .panes { box-shadow: -1px 0 0 var(--w-rim), -1px 1px 0 var(--w-rim), 0 1px 0 var(--w-rim), -2px 0 0 var(--w-shine), -2px 2px 0 var(--w-shine), 0 2px 0 var(--w-shine); }
+.arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .panes { box-shadow: var(--w-edge-right); }
 .arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .panes::after { content: ""; position: absolute; z-index: 1; top: 0; bottom: 0; right: 0; width: 1px; pointer-events: none; background: light-dark(#d6e2ee, #0c141c); }
-.arcadia.aero[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .panes { box-shadow: 1px 0 0 var(--w-rim), 1px 1px 0 var(--w-rim), 0 1px 0 var(--w-rim), 2px 0 0 var(--w-shine), 2px 2px 0 var(--w-shine), 0 2px 0 var(--w-shine); }
+.arcadia.aero[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .panes { box-shadow: var(--w-edge-left); }
 .arcadia.aero[data-side="right"] .panes::after { right: auto; left: 0; }
 .aero .resizer::after { top: 0; bottom: 0; right: 7px; width: 3px; border-radius: 0; background: var(--accent); }
 .aero .resizer:hover::after, .aero .resizer.m-resizing::after { opacity: 0.55; }
@@ -175,7 +194,7 @@
 .aero .command { flex: none; display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border: 1px solid transparent; border-radius: 3px; color: var(--w-ink); font: 13px/1 var(--k-font); white-space: nowrap; }
 .aero .command svg { flex: none; width: 16px; height: 16px; pointer-events: none; }
 .aero .command .drop { width: 9px; height: 9px; margin: 1px -2px 0 -1px; }
-.aero .command:is(:hover, :focus-visible) { border-color: light-dark(#b3c3d6, #56708a); background: linear-gradient(light-dark(rgb(255 255 255 / 95%), #405870), light-dark(rgb(255 255 255 / 60%), #33485d) 48%, light-dark(#d9e6f4, #283a4c) 50%, light-dark(#e6f0fa, #32475c)); box-shadow: var(--w-gloss); }
+.aero .command:is(:hover, :focus-visible) { border-color: light-dark(#b3c3d6, #56708a); background: var(--w-next); box-shadow: var(--w-gloss); }
 .aero .command:active, .aero .command[aria-expanded="true"] { border-color: light-dark(#97a9bf, #0b1219); background: linear-gradient(light-dark(#d2e0ef, #1a2734), light-dark(#c2d3e7, #223344)); box-shadow: inset 0 1px 2px rgb(0 0 0 / 18%); }
 @media (max-width: 720px) { .aero .command.wide { display: none; } }
 
@@ -194,13 +213,13 @@
 .arcadia.aero :is(.w-button, .command):focus-visible { outline: 2px solid var(--w-ring); outline-offset: -2px; }
 
 /* A small window of glass: its frame, its title in the glass with a white glow, the white (or gray) sheet in it. */
-.aero .w-window { box-sizing: border-box; padding: 0 7px 7px; border-radius: 7px; background: var(--w-veil), var(--w-light) 0 0 / 1100px 700px, var(--frame); box-shadow: inset 0 0 0 1px var(--w-shine), 0 0 0 1px var(--w-rim), 0 10px 34px rgb(0 0 0 / 46%); color: var(--k-fg); font: 13px/1.35 var(--k-font); }
+.aero .w-window { box-sizing: border-box; padding: 0 7px 7px; border-radius: 7px; background: var(--w-veil), var(--w-light) 0 0 / 1100px 700px, var(--frame); box-shadow: var(--w-dialog-shadow); color: var(--k-fg); font: 13px/1.35 var(--k-font); }
 .aero .w-caption { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 1px; color: var(--w-glass-ink); font: 13px/1.4 var(--k-font); text-shadow: var(--w-halo); white-space: nowrap; }
 .aero .w-sheet { background: var(--w-pane); box-shadow: 0 0 0 1px var(--w-rim), 0 0 0 2px var(--w-shine); }
 /* The busy ring, light running round it; the bar whose green keeps moving where nobody knows how long. */
-.aero .w-ring { border-radius: 50%; background: conic-gradient(rgb(43 140 205 / 12%), #2a96d6 55%, #c8f3ff 82%, #2a96d6 97%, rgb(43 140 205 / 12%)); -webkit-mask: radial-gradient(farthest-side, rgb(0 0 0 / 0) calc(100% - 5px), #000000 calc(100% - 4.5px)); mask: radial-gradient(farthest-side, rgb(0 0 0 / 0) calc(100% - 5px), #000000 calc(100% - 4.5px)); animation: aero-turn 1000ms linear infinite; }
-.aero .w-bar { position: relative; display: block; box-sizing: border-box; height: 15px; overflow: hidden; border: 1px solid light-dark(#b2b2b2, #0a1118); border-radius: 3px; background: linear-gradient(light-dark(#f3f3f3, #33424f), light-dark(#d8d8d8, #212c36) 50%, light-dark(#cbcbcb, #18222b) 52%, light-dark(#dcdcdc, #25313c)); box-shadow: inset 0 0 0 1px light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 8%)); }
-.aero .w-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 45%; background: var(--w-green); -webkit-mask: linear-gradient(90deg, rgb(0 0 0 / 0), #000000 35% 65%, rgb(0 0 0 / 0)); mask: linear-gradient(90deg, rgb(0 0 0 / 0), #000000 35% 65%, rgb(0 0 0 / 0)); animation: aero-along 1700ms linear infinite; }
+.aero .w-ring { border-radius: 50%; background: var(--w-spinner); -webkit-mask: var(--w-spinner-mask); mask: var(--w-spinner-mask); animation: aero-turn 1000ms linear infinite; }
+.aero .w-bar { position: relative; display: block; box-sizing: border-box; height: 15px; overflow: hidden; border: 1px solid light-dark(#b2b2b2, #0a1118); border-radius: 3px; background: var(--w-progress); box-shadow: inset 0 0 0 1px light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 8%)); }
+.aero .w-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 45%; background: var(--w-green); -webkit-mask: linear-gradient(90deg, #0000, #000000 35% 65%, #0000); mask: linear-gradient(90deg, #0000, #000000 35% 65%, #0000); animation: aero-along 1700ms linear infinite; }
 @keyframes aero-turn { to { transform: rotate(1turn); } }
 @keyframes aero-along { from { transform: translateX(-105%); } to { transform: translateX(230%); } }
 @keyframes aero-show { from { opacity: 0; } }
@@ -210,10 +229,10 @@
 @media (prefers-reduced-motion: reduce) { .aero .w-ring, .aero .w-bar::after { animation: none; } .aero .w-bar::after { left: 27.5%; } }
 
 @media (prefers-contrast: more) {
-  .arcadia.aero, .arcadia.aero .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) { --w-hov-edge: currentColor; --w-sel-edge: currentColor; --w-line: currentColor; --w-field-edge: currentColor; --w-rim: light-dark(#000000, #ffffff); --w-streak: rgb(255 255 255 / 0); }
+  .arcadia.aero, .arcadia.aero .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) { --w-hov-edge: currentColor; --w-sel-edge: currentColor; --w-line: currentColor; --w-field-edge: currentColor; --w-rim: light-dark(#000000, #ffffff); --w-streak: #fff0; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .arcadia.aero, .arcadia.aero .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) { --w-streak: rgb(255 255 255 / 0); --w-deep: linear-gradient(var(--w-deep-solid), var(--w-deep-solid)); }
+  .arcadia.aero, .arcadia.aero .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) { --w-streak: #fff0; --w-deep: linear-gradient(var(--w-deep-solid), var(--w-deep-solid)); }
 }
 
 /* The browser's own controls, on the page and in every panel: a list on a button of glass, a check box, a slider, the gray
@@ -223,8 +242,8 @@
   select { appearance: none; box-sizing: border-box; height: 25px; padding: 0 24px 0 7px; border: 1px solid var(--w-btn-edge); border-radius: 3px; background: var(--w-drop), var(--w-btn); box-shadow: var(--w-gloss); color: light-dark(#111111, #f2f7fc); }
   select:hover { border-color: var(--w-btn-hov-edge); background: var(--w-drop), var(--w-btn-hov); }
   option { background: var(--w-field); color: var(--k-fg); }
-  input[type="checkbox"] { appearance: none; position: relative; flex: none; box-sizing: border-box; width: 15px; height: 15px; margin: 0; padding: 0; border: 1px solid light-dark(#8e8f8f, #5e7388); border-radius: 0; background: linear-gradient(135deg, light-dark(#cbcfd5, #0c141d), light-dark(#f6f6f6, #24333f) 75%); box-shadow: inset 0 0 0 1px light-dark(#f4f4f4, #1a2632), inset 0 0 0 2px light-dark(#c5cad1, #0a1118); }
-  input[type="checkbox"]:hover { border-color: var(--w-field-on); background: linear-gradient(135deg, light-dark(#b1dff9, #1d4260), light-dark(#eaf7fe, #2c5a80) 75%); }
+  input[type="checkbox"] { appearance: none; position: relative; flex: none; box-sizing: border-box; width: 15px; height: 15px; margin: 0; padding: 0; border: 1px solid light-dark(#8e8f8f, #5e7388); border-radius: 0; background: var(--w-check); box-shadow: var(--w-check-edge); }
+  input[type="checkbox"]:hover { border-color: var(--w-field-on); background: var(--w-check-hover); }
   input[type="checkbox"]::after { content: none; }
   input[type="checkbox"]:checked::after { content: ""; position: absolute; left: 4px; top: 0; box-sizing: content-box; width: 4px; height: 8px; border: solid light-dark(#21308c, #c4e4ff); border-width: 0 2px 2px 0; border-radius: 0; background: none; box-shadow: none; transform: rotate(40deg); }
   input[type="range"] { appearance: none; height: 24px; background: linear-gradient(light-dark(#9aa3ab, #070c11), light-dark(#e7eaea, #33475a)) 0 50% / 100% 4px no-repeat; border-radius: 2px; }
@@ -236,13 +255,13 @@
   ::-webkit-scrollbar-thumb { min-height: 26px; border: 1px solid light-dark(#979da3, #0b1218); border-radius: 3px; background: linear-gradient(light-dark(#7d868e, #b7c5d2), light-dark(#7d868e, #b7c5d2)) 50% calc(50% - 3px) / 6px 1px no-repeat, linear-gradient(light-dark(#7d868e, #b7c5d2), light-dark(#7d868e, #b7c5d2)) 50% 50% / 6px 1px no-repeat, linear-gradient(light-dark(#7d868e, #b7c5d2), light-dark(#7d868e, #b7c5d2)) 50% calc(50% + 3px) / 6px 1px no-repeat, linear-gradient(90deg, light-dark(#f7f8f9, #5a6c7e), light-dark(#e7eaed, #47586a) 48%, light-dark(#d5d9dd, #37475a) 52%, light-dark(#c9ced3, #3d4e60)); }
   ::-webkit-scrollbar-thumb:hover { border-color: var(--w-btn-hov-edge); background: linear-gradient(90deg, light-dark(#e6f5fd, #456c8f), light-dark(#d0ecfc, #375c7d) 48%, light-dark(#b0dff8, #264864) 52%, light-dark(#a0d4f2, #2f5776)); }
   ::-webkit-scrollbar-button { display: none; }
-  ::-webkit-scrollbar-button:vertical:is(:start:decrement, :end:increment) { display: block; height: 15px; background: conic-gradient(from 135deg at 50% 0, light-dark(#4b5b6b, #b7c7d6) 90deg, rgb(0 0 0 / 0) 0) no-repeat 50% 5px / 8px 4px, light-dark(#eeeff0, #141f29); }
-  ::-webkit-scrollbar-button:vertical:end:increment { background: conic-gradient(from -45deg at 50% 100%, light-dark(#4b5b6b, #b7c7d6) 90deg, rgb(0 0 0 / 0) 0) no-repeat 50% 6px / 8px 4px, light-dark(#eeeff0, #141f29); }
+  ::-webkit-scrollbar-button:vertical:is(:start:decrement, :end:increment) { display: block; height: 15px; background: conic-gradient(from 135deg at 50% 0, light-dark(#4b5b6b, #b7c7d6) 90deg, #0000 0) no-repeat 50% 5px / 8px 4px, light-dark(#eeeff0, #141f29); }
+  ::-webkit-scrollbar-button:vertical:end:increment { background: conic-gradient(from -45deg at 50% 100%, light-dark(#4b5b6b, #b7c7d6) 90deg, #0000 0) no-repeat 50% 6px / 8px 4px, light-dark(#eeeff0, #141f29); }
 }
 
 /* Every panel of Margin's: a white sheet, blue headings, push buttons of two grays that turn blue, square white fields. */
 @layer margin-panels {
-  .ui-window { border: 0; border-radius: 6px; background: var(--w-pane); color: var(--k-fg); box-shadow: 0 0 0 1px var(--w-rim), inset 0 0 0 1px var(--w-shine), 0 6px 22px rgb(0 0 0 / 40%); }
+  .ui-window { border: 0; border-radius: 6px; background: var(--w-pane); color: var(--k-fg); box-shadow: 0 0 0 1px var(--w-rim), inset 0 0 0 1px var(--w-shine), 0 6px 22px #0006; }
   .ui-heading { color: var(--w-head); font: 14px/18px var(--k-font); letter-spacing: 0; opacity: 1; }
   .ui-button { box-sizing: border-box; min-height: 26px; padding: 0 12px; border: 1px solid var(--w-btn-edge); border-radius: 3px; background: var(--w-btn); box-shadow: var(--w-gloss); color: light-dark(#111111, #f2f7fc); font: 13px/1.2 var(--k-font); }
   .ui-main { border-color: var(--w-btn-hov-edge); box-shadow: inset 0 0 0 1px light-dark(#62c5ee, #4b8fc4); }

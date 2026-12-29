@@ -4,6 +4,9 @@
     ".iconless": "the title has no icon in either case",
     "[m-page-toolbar]": "the bar over the page hides the address and the arrows itself; nothing here moves for it"
   },
+  "bottom": {
+    "prefers-color-scheme": "the application bar gets its light and dark colors from the window, its Library sign is the same in both"
+  },
   "rows": {
     "shows {{space.pinnedFlat[].icon}}": "the list is words alone, as the phone's lists of names were; a page's icon is on its live tile and in a split too narrow for words",
     "shows {{space.pinnedFlat[].isApp}}": "with the icon: the list is words alone",
@@ -30,7 +33,6 @@
     "[m-page-toolbar]": "the bar over the page hides the address and the arrows itself; nothing here moves for it"
   },
   "favorites": {
-    "[data-sidebar]": "the tiles are the same with the sidebar out over the page",
     "[m-page-toolbar]": "the bar over the page hides the address and the arrows itself; nothing here moves for it"
   },
   "library": {
