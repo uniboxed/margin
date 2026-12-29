@@ -294,14 +294,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     // Links another app opened, with Margin macOS's default browser (docs/LINK-ROUTING.md): each http(s) address opened by
     // the session, in Margin's window or a small one where the person is (Shell `opens`). Anything else handed to Margin (an
-    // HTML file from the Finder) is Safari's, as before. Addresses never logged.
+    // HTML file from the Finder) is the browser's Margin's pages are in (Settings › Browser), Safari's if that one is gone.
+    // Addresses never logged.
     private var early: [URL] = [] // the links it's started with: AppKit hands them over before anything of its shell is there
     func application(_ application: NSApplication, open urls: [URL]) {
         let web = urls.filter { ["http", "https"].contains($0.scheme?.lowercased() ?? "") }
         let others = urls.filter { !["http", "https"].contains($0.scheme?.lowercased() ?? "") }
-        if !others.isEmpty, let safari = NSWorkspace.shared.urlForApplication(withBundleIdentifier: LinkBrowser.safari) {
-            NSWorkspace.shared.open(others, withApplicationAt: safari, configuration: NSWorkspace.OpenConfiguration())
-            Diagnostics.note("\(others.count) file(s) handed to Margin: opened in Safari")
+        if !others.isEmpty, let browser = DefaultBrowser.forFiles(setting: UserDefaults.standard.string(forKey: DefaultBrowser.key), at: { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }) {
+            NSWorkspace.shared.open(others, withApplicationAt: browser, configuration: NSWorkspace.OpenConfiguration())
+            Diagnostics.note("\(others.count) file(s) handed to Margin: opened in \(browser.deletingPathExtension().lastPathComponent)")
         }
         guard !web.isEmpty else { return }
         guard idleCheck == nil else { return opens(web) }
