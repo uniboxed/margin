@@ -1098,24 +1098,24 @@ fn a_pin_or_favorite_dropped_between_two_tabs_lands_there() {
     };
     for (action, row, tab) in [
         ("unpin", json!({ "pinId": "p-open" }), "t-pin"),
-        ("unpin", json!({ "pinId": "p-shut" }), "t-new"),
-        ("removeFavorite", json!({ "favoriteId": "fav-x" }), "t-new"),
+        ("unpin", json!({ "pinId": "p-shut" }), "t-fresh"),
+        ("removeFavorite", json!({ "favoriteId": "fav-x" }), "t-fresh"),
     ] {
-        let next = after(&s, action, with(row), &["new"]);
+        let next = after(&s, action, with(row), &["fresh"]);
         assert_eq!(listed(&next, "a"), ["t-one", "t-two", tab, "t-six"], "{action} {tab}");
     }
     // Two pins, and a pin with a tab: together, in the order they had.
     for (rows, there) in [
         (
             json!([{ "pinId": "p-open", "tabId": "t-pin" }, { "pinId": "p-shut" }]),
-            vec!["t-one", "t-two", "t-pin", "t-new", "t-six"],
+            vec!["t-one", "t-two", "t-pin", "t-fresh", "t-six"],
         ),
-        (json!([{ "pinId": "p-shut" }, { "tabId": "t-one" }]), vec!["t-two", "t-new", "t-one", "t-six"]),
+        (json!([{ "pinId": "p-shut" }, { "tabId": "t-one" }]), vec!["t-two", "t-fresh", "t-one", "t-six"]),
     ] {
         let payload = with(json!({ "sourceSpace": "a", "selection": rows }));
-        let out = run(&s, "unpin", payload.clone(), &["new"]);
+        let out = run(&s, "unpin", payload.clone(), &["fresh"]);
         assert!(out.ok, "{:?}", out.error);
-        assert_eq!(listed(&after(&s, "unpin", payload, &["new"]), "a"), there);
+        assert_eq!(listed(&after(&s, "unpin", payload, &["fresh"]), "a"), there);
     }
 }
 
@@ -1138,8 +1138,8 @@ fn several_rows_dropped_on_the_favorites_are_favorites_in_their_order() {
 #[test]
 fn a_pin_or_favorite_in_a_split_is_the_same_open_or_not() {
     let s = dragged_library();
-    let split = |p: Value| after(&s, "newTab", p, &["new", "s"]);
-    for (pin, tab) in [("p-open", "t-pin"), ("p-shut", "t-new")] {
+    let split = |p: Value| after(&s, "newTab", p, &["fresh", "split"]);
+    for (pin, tab) in [("p-open", "t-pin"), ("p-shut", "t-fresh")] {
         let next = split(json!({ "windowId": 1, "split": true, "pinId": pin }));
         assert_eq!(next.splits[0].panes.iter().map(|p| &**p).collect::<Vec<_>>(), ["t-one", tab]);
         assert!(next.pins.iter().all(|p| *p.id != *pin), "{pin} left the pinned area");
@@ -1148,7 +1148,7 @@ fn a_pin_or_favorite_in_a_split_is_the_same_open_or_not() {
     }
     // A favorite stays one, its page the split's. Dropped at a side of a pane: there.
     let next = split(json!({ "windowId": 1, "split": true, "favoriteId": "fav-x", "nextTo": "t-two", "at": 0 }));
-    assert_eq!(next.splits[0].panes.iter().map(|p| &**p).collect::<Vec<_>>(), ["t-new", "t-two"]);
-    assert_eq!(next.kept.get("t-new").unwrap().favorite_id.as_deref(), Some("fav-x"));
+    assert_eq!(next.splits[0].panes.iter().map(|p| &**p).collect::<Vec<_>>(), ["t-fresh", "t-two"]);
+    assert_eq!(next.kept.get("t-fresh").unwrap().favorite_id.as_deref(), Some("fav-x"));
     assert_eq!(next.favorites.len(), 1);
 }

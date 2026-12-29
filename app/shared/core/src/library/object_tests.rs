@@ -919,7 +919,7 @@ fn a_page_opened_again_since_isnt_brought_back_twice() {
 #[test]
 fn what_isnt_open_comes_back_with_its_name_and_its_place() {
     let (_dir, lib) = full();
-    let was = lib.values();
+    let mut was = lib.values();
     for (action, payload, words) in [
         ("unpin", json!({ "pinId": "p-book" }), "Unpinned Tab"),
         ("unpin", json!({ "pinId": "p-mail" }), "Unpinned Tab"),
@@ -937,6 +937,11 @@ fn what_isnt_open_comes_back_with_its_name_and_its_place() {
         assert!(vectors::differ(&Value::Object(lib.values()), &Value::Object(was.clone())).is_some());
         undo(&lib);
         let mut now = lib.values();
+        // (The page in front went to the next space with the others: it's shown again, so used just now.)
+        if action == "deleteSpace" {
+            assert!(now["tabs"]["t-one"]["lastUsed"].as_f64() > was["tabs"]["t-one"]["lastUsed"].as_f64());
+            was["tabs"]["t-one"]["lastUsed"] = now["tabs"]["t-one"]["lastUsed"].clone();
+        }
         let kept = |v: &mut Map<String, Value>| v.retain(|_, c| c.as_object().is_some_and(|c| !c.is_empty()));
         kept(&mut now);
         // (Each written once by the rules has every key: the ones the test left out are read as their defaults.)
