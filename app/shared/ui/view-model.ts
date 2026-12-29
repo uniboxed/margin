@@ -28,7 +28,7 @@ import { hostOf } from '../../../extension/shared/dom.ts';
 import { ACTIONS_SCOPE, rankPalette, searchQueryOf, type CommandPart, type PaletteCtx, SWITCH_TO_TAB } from '../../../extension/shared/search.ts';
 import { matchOf } from '../../../extension/shared/ranking.ts';
 import { commandIcon, commandKeysOf } from './command-view.ts';
-import { contrast, hexToRgb } from './color.ts';
+import { contrast, hexToRgb, oklchOf } from './color.ts';
 import { siteById, siteFor, siteInk, siteVerb } from '../../../extension/shared/site-search.ts';
 import { checkIconUrl } from './sanitize.ts';
 import { appAddress, appIcon, appOfItem, isBundleId } from '../../../extension/shared/apps.ts';
@@ -96,7 +96,7 @@ export type UiState = {
   editing?: { kind: 'space' | 'folder' | 'tab' | 'pin' | 'favorite', id: string | number } | null,
   // (`fresh`: a space just made, shown once it's saved, gone if it's cancelled: `before`, the one shown till then;
   // `colored`: a swatch pressed; `profile`: the one picked.)
-  editor?: { spaceId?: string, name: string, emoji: string, color: string, colored?: boolean, theme?: string, profile?: string, confirmDelete?: boolean, fresh?: boolean, before?: string } | null,
+  editor?: { spaceId?: string, name: string, emoji: string, color: string, colored?: boolean, theme?: string, profile?: string, fresh?: boolean, before?: string } | null,
   newTabPending?: boolean,
   opening?: { title: string, url: string, from: number | null } | null,
   notice?: { id: string, text: string, actions?: { id: string, label: string, primary?: boolean }[] } | null,
@@ -1111,16 +1111,16 @@ function fresh(input: ViewModelInput): ViewModel {
       name: String(ui.editor.name ?? ''),
       emoji: String(ui.editor.emoji ?? ''),
       color: String(ui.editor.color ?? ''),
-      colors: swatches(ui.editor.color), ...profiles, hasProfiles: profiles.count > 1,
+      colors: swatches(ui.editor.color, edited.color), ...profiles, hasProfiles: profiles.count > 1,
       themes: choices.map((c) => ({ ...c, selected: c.id === editorTheme })),
       hasThemes: choices.length > 0,
       theme: editorTheme,
       themeLabel: `Theme: ${choices.find((c) => c.id === editorTheme)?.name ?? editorTheme}…`,
       canDelete: !only,
       cannotDelete: only,
-      confirmDelete: !!ui.editor.confirmDelete,
-      deleteLabel: ui.editor.confirmDelete ? CONFIRM_LABEL : 'Delete',
-      deleteTitle: only ? 'The last space can’t be deleted' : 'Tabs and pins move to the first space',
+      confirmDelete: false, // (nothing to confirm: Undo brings it back)
+      deleteLabel: 'Delete',
+      deleteTitle: only ? 'The last space can’t be deleted' : `Its tabs and pins move to ${state.spaces.find((s) => s.id !== edited.id)?.name || 'the first space'}. You can undo it.`,
       labels: EDITOR_LABELS,
     };
   }
@@ -1488,8 +1488,19 @@ function agoInWords(ts: number, now: number) {
   return `${n} ${unit}${n === 1 ? '' : 's'} ago`;
 }
 
-/** Margin's eight space colours, the one chosen marked. */
-const swatches = (chosen: string): Swatch[] => SPACE_COLORS.map((color, i) => ({ id: `c${i}`, color, label: SPACE_COLOR_NAMES[i], selected: color === chosen }));
+/** Margin's eight space colours, the one chosen marked. A space that has another one (`own`: Edit Theme Color's) shows it in
+ *  the place of the one it's nearest to: themes lay out eight. */
+function swatches(chosen: string, own?: string): Swatch[] {
+  const list = SPACE_COLORS.map((color, i) => ({ id: `c${i}`, color, label: SPACE_COLOR_NAMES[i] }));
+  const rgb = own && !SPACE_COLORS.includes(own) ? hexToRgb(own) : null;
+  if (rgb) {
+    // (OKLab's own distance: near is what looks near.)
+    const lab = (c: typeof rgb) => { const [l, chroma, h] = oklchOf(c), a = (h * Math.PI) / 180; return [l, chroma * Math.cos(a), chroma * Math.sin(a)]; };
+    const its = lab(rgb), far = SPACE_COLORS.map((c) => Math.hypot(...lab(hexToRgb(c)!).map((v, i) => v - its[i])));
+    Object.assign(list[far.indexOf(Math.min(...far))], { color: own, label: 'Its own color' });
+  }
+  return list.map((c) => ({ ...c, selected: c.color === chosen }));
+}
 /** A space's browser profile, by name, as its chip says it. */
 function profileView(space: unknown, features: Record<string, any> | null | undefined, picked: unknown) {
   const { list, id } = profilesOf(space, features, picked);

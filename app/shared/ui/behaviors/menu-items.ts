@@ -53,7 +53,7 @@ export function profilesOf(space: unknown, features: Record<string, any> | null 
   return { list, id: [picked, sp?.profile, known?.fallback?.[browser]].find(has) ?? list[0]?.id ?? '' };
 }
 /** `look`: the theme's way of drawing it (`arc`: Arc's "+" menu, the theme's `--m-add-menu`; ui/behaviors/menus.ts). */
-export type MenuTarget = { kind: 'tab' | 'pin' | 'favorite' | 'folder' | 'preview' | 'space' | 'add' | 'profile' | 'pane' | 'archived', id?: string | number | null, look?: string | null, group?: string, /** The profile picked so far (`profile`'s menu). */ profile?: string | null, selection?: Selection, /** The theme draws Create a Space (`newSpace`): New Space opens it, nothing made yet. */ creates?: boolean, /** False: the theme draws no question (its `prompt` part), so a space's deleting is confirmed in the menu. */ asks?: boolean, /** Its name is on screen (false: not, so there's nothing to rename in place). */ named?: boolean };
+export type MenuTarget = { kind: 'tab' | 'pin' | 'favorite' | 'folder' | 'preview' | 'space' | 'add' | 'profile' | 'pane' | 'archived', id?: string | number | null, look?: string | null, group?: string, /** The profile picked so far (`profile`'s menu). */ profile?: string | null, selection?: Selection, /** The theme draws Create a Space (`newSpace`): New Space opens it, nothing made yet. */ creates?: boolean, /** Its name is on screen (false: not, so there's nothing to rename in place). */ named?: boolean };
 
 /**
  * The items of the menu for `target`, from the stored state and the space
@@ -336,11 +336,10 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       }
       separator();
       item('New Space', target.creates ? 'newSpace.open' : 'space.new');
-      // The last space can't be deleted (the editor's rule); Margin asks first (`space.askDelete`).
+      // The last space can't be deleted (the editor's rule). Deleted at once: the toast has Undo.
       if (state.spaces!.length > 1) { // (sp is one of them)
         separator();
-        if (target.asks === false) item('Delete Space', 'space.delete', sp.id, { danger: true, confirm: true });
-        else item('Delete Space…', 'space.askDelete', sp.id, { danger: true });
+        item('Delete Space', 'space.delete', sp.id, { danger: true });
       }
       break;
     }

@@ -1046,7 +1046,7 @@ host. Immutable: rows that didn't change are the same objects.
   (`id`, `color`, `label`: its name, `selected`), `hasProfiles`, `profileLabel`,
   `themes[]` (`id`, `name`, `selected`: each theme the space can have, its own
   chosen; each space has its own theme) and `theme` (the chosen one's id),
-  `deleteLabel`, `deleteTitle`, `cannotDelete`, `confirmDelete`, `labels`:
+  `deleteLabel`, `deleteTitle`, `cannotDelete`, `confirmDelete` (never true any more: a space is deleted at once, with Undo), `labels`:
   `title`, `name`, `emoji`, `addIcon` (a "+" for its icon's field while empty), `colors`, `theme`, `profile`, `save`, `cancel`), `notice` and
   `prompt` (`text`, `title`, `actions[]`: `id`, `label`, `primary`,
   `danger`), `launcher` (`pins`, `archive`, `hasPins`, `hasArchive`, `more`,
@@ -1151,7 +1151,7 @@ else is ignored and logged.
 - Spaces: `space.switch`, `space.new`, `space.edit`, `space.rename`, `space.editBackground` (Edit Theme Color,
   Margin's own panel for the space's background, opened beside the button; the space's menu has it too), `space.icon`
   and `folder.icon` (Margin's icon picker, beside the button: emoji, symbols, a search, No Icon), `space.askDelete`
-  (Margin's question first, in your `prompt` part), `today.clear`.
+  (deleted at once, with Undo in your `toast` part), `today.clear`.
 - The palette: `palette.open` (on your address, with the class `address` or `m-toolbar-address`, it opens at the page's
   address to edit it, and Return goes there in the same tab), `palette.close`, `palette.run` (a row), `palette.scope`
   (what Tab does: `palette.siteHint`), `palette.forget` (a `deletable` row: its page gone from Margin's history; any

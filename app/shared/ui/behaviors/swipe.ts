@@ -708,7 +708,7 @@ export function installSwipe(rt: Rt) {
       if (held && rt.next?.theme && !rt.next.whole) return void rt.next.arrived().then(() => rt.later(land, 60));
       if (!s.target) return finish();
       // Back from Create a Space: cancelled, nothing made (and Arc's "+" going out of the edge).
-      if (s.target === BACK) { const el = s.el; finish(); rt.behaviors.ends?.cancelNewSpace(); pullLeave(el, true); return; }
+      if (s.target === BACK) { const el = s.el; finish(); rt.behaviors.ends?.cancelNewSpace({ left: true }); pullLeave(el, true); return; }
       // (Deleted meanwhile: what's shown now, at once.)
       if (!rt.host.getState()?.spaces?.some((sp) => sp.id === s.target)) { rt.holdSpace(s.anchor ?? '', 0); return finish(); }
       s.dispatched = true;
@@ -988,7 +988,7 @@ export function installSwipe(rt: Rt) {
       // (The space in front picked on its card: only the Library to slide away.)
       if (target === rt.vm?.space?.id && !rt.ui.newSpace && slideLibrary(false)) return true;
       rt.behaviors.ends?.closeLibrary();
-      rt.behaviors.ends?.cancelNewSpace();
+      rt.behaviors.ends?.cancelNewSpace({ left: true });
       return false;
     }
     const vm = rt.vm;

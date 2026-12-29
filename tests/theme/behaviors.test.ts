@@ -383,18 +383,14 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await page.keyboard.press('Escape');
         assert.equal((await ui()).menu, null);
         assert.deepEqual(await ev(() => T.rtFocus()), plusText, 'the button has the keys again');
-        // A space's menu: deleting asks first.
+        // A space's menu: it's deleted at once (the toast has Undo: tests/theme/space-editor.test.ts).
         const count = (await sent()).length;
         const chip = await rect('.chip', 1);
         await page.mouse.click(chip.x, chip.y, { button: 'right' });
-        assert.deepEqual((await vm()).menu, ['Edit Space…', 'Rename Space', 'Change Icon…', 'Edit Theme Color…', '', 'Move Left', 'Move Right', '', 'New Space', '', 'Delete Space…']);
-        const del = (await ev(() => T.rtBoxText('.menu-item', 'Delete Space…')))!;
+        assert.deepEqual((await vm()).menu, ['Edit Space…', 'Rename Space', 'Change Icon…', 'Edit Theme Color…', '', 'Move Left', 'Move Right', '', 'New Space', '', 'Delete Space']);
+        const del = (await ev(() => T.rtBoxText('.menu-item', 'Delete Space')))!;
         await page.mouse.click(del.x, del.y);
-        assert.equal((await sent()).length, count, 'nothing yet');
-        assert.deepEqual(await ev(() => T.rtText('.prompt-title')), ['Delete Work?']);
-        const yes = (await ev(() => T.rtBoxText('.prompt button', 'Delete Space')))!;
-        await page.mouse.click(yes.x, yes.y);
-        assert.deepEqual((await sent()).at(-1), ['deleteSpace', { spaceId: 'work' }]);
+        assert.deepEqual((await sent()).slice(count).map(([type, p]) => [type, p.spaceId]), [['deleteSpace', 'work']]);
         // The "+" button's menu, above it.
         await click('[aria-label="New folder, space or Easel"]');
         assert.deepEqual((await vm()).menu, ['New Folder', 'New Space', 'New Easel', 'View Easels', 'Site Boosts…', 'New Quick Tab', '', 'Settings…']);

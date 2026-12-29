@@ -12,8 +12,7 @@
 // with what's typed, as in the Mac's menus, Enter runs one, Escape closes (the
 // keys go back to where they were). A press
 // anywhere else, the window losing focus, or the row going away closes it.
-// An item that asks first (Delete Space, in a theme that draws none of
-// Margin's questions) says "Really delete?" on its first press.
+// An item that asks first (Clear Archive) says "Really delete?" on its first press.
 import { hoverSelector } from '../hover-marks.ts';
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
@@ -86,8 +85,8 @@ export function installMenus(rt: Rt) {
     // (A favorite's tile shows no name in most themes: nothing to rename there.)
     const named = target.kind === 'favorite' || target.kind === 'tab' ? rt.behaviors.rename.shown(target.kind, target.id) : undefined;
     if (!open()) [before, back, typed] = [focusToReturn(container.activeElement), false, ''];
-    const creates = view.reads('newSpace') || undefined, asks = rt.behaviors.editor.asks();
-    rt.setUi({ menu: { ...target, kind: target.kind, named, creates, asks, id: target.id ?? null, x: point.x, y: point.y, above, confirming: null, look: lookOf(target.kind), selection } });
+    const creates = view.reads('newSpace') || undefined;
+    rt.setUi({ menu: { ...target, kind: target.kind, named, creates, id: target.id ?? null, x: point.x, y: point.y, above, confirming: null, look: lookOf(target.kind), selection } });
     if (!rt.vm?.menu) { rt.setUi({ menu: null }); return false; }
     return true;
   }

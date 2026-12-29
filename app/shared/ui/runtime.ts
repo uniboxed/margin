@@ -144,6 +144,8 @@ export type Rt = {
   windowId: () => number | null,
   ownTab: () => number | null,
   frontTab: () => number | null,
+  /** The space shown is still to be drawn in its own theme, by another runtime. */
+  themeWaits: () => boolean,
   switchSpace: (spaceId: string, payload: Record<string, any>) => Promise<any> | null,
   holdSpace(spaceId: string, ms: number): void,
   switching: ReturnType<typeof createSwitching>,
@@ -1850,6 +1852,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     behaviors.swipe?.sendNow?.();
     if (SWITCH_REQUESTS.has(type) || opensNewTab(type, payload)) behaviors.scroll?.flush();
     if (SWITCH_REQUESTS.has(type)) switchAskedAt = Date.now();
+    // (A change shown ahead of the state would be drawn on over what's put back.)
+    if (type === 'undo') { pending.folders.clear(); pending.spaces.clear(); if (backgroundAhead?.until != null) backgroundAhead = null; }
     const request = type === 'setSpace' ? askSpace(payload) : host.send(type, payload);
     const state = (host.getState() as any);
     const target = type === 'activateTab' ? payload.tabId
@@ -2045,7 +2049,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       behaviors.selection.clear();
     }
     switch (request.kind) {
-      case 'send': return sent(name, arg, request.type, request.payload, info);
+      // (`undo`: a behavior's own change that spans several requests, one undo: ui/behaviors/undo.ts.)
+      case 'send': return sent(name, arg, request.type, origin === 'behavior' && info?.undo ? { ...request.payload, undo: info.undo } : request.payload, info);
       case 'local': return local(request.name, request.arg, info);
       case 'host': {
         if (host.perform?.(request.name, request.arg)) return true;
@@ -2297,12 +2302,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         return !!ui.peek && !ui.peek.littleArc && !!host.perform?.('peek.forward', {});
       case 'preview.reload':
         return !!ui.peek && !ui.peek.littleArc && !!host.perform?.('peek.reload', {});
-      case 'space.edit': return behaviors.editor.open(arg);
+      case 'space.edit': return behaviors.editor.open(arg, { coming: info?.coming === true });
       case 'space.editBackground': return behaviors.backgroundPicker.open(arg, info);
       case 'picker.run': return behaviors.backgroundPicker.run(arg, info);
       case 'space.rename': return behaviors.rename.start('space', arg);
       case 'space.icon': case 'folder.icon': return behaviors.iconPicker.openFor(name === 'space.icon' ? 'space' : 'folder', arg, info);
-      case 'space.askDelete': return behaviors.editor.askDelete(arg);
+      case 'space.askDelete': return behaviors.editor.deleteSpace(arg);
       case 'folder.rename': return behaviors.rename.start('folder', arg);
       case 'tab.rename': return behaviors.rename.start('tab', arg);
       case 'pin.rename':
@@ -2397,8 +2402,6 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         // (A notice the view model made, the app's switch's, isn't the UI's own: its id is the model's.)
         const id = ui[which]?.id ?? vm?.[which]?.id;
         setUi({ [which]: null });
-        // (Margin's own question, answered here: a space deleted.)
-        if (which === 'prompt' && behaviors.editor.answered(id, arg)) return true;
         host.perform?.(which, { id, action: arg });
         return true;
       }
@@ -2545,6 +2548,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     viewState: () => viewState(host.getState()),
     setUi, selectPalette, render, dispatch, send, refuse, warn, runQuery, showToast, hideToast, openPaletteAsKey, openAddress, runCard, loaderScheme, followScheme,
     windowId, ownTab, frontTab, switchSpace,
+    /** The space shown has a theme of its own still to come: it's drawn by a runtime of its own (host/overlay.ts). */
+    themeWaits: () => waiting || !!next?.otherTheme(vm?.space?.id),
     /** Space `spaceId` kept shown for `ms`, whatever the state says meanwhile (a swipe's slide coming in). */
     holdSpace(spaceId: string, ms: number) {
       pending.hold = typeof spaceId === 'string' ? { spaceId, until: Date.now() + Math.max(0, ms) } : null;

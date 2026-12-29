@@ -1,5 +1,5 @@
-// A space edited, made and deleted, and its icon and a folder's picked, as a person does it, in Arcadia (Create a Space,
-// Margin's question) and in the kit's example theme (neither), in WebKit and Chromium. What the icons are:
+// A space edited, made and deleted, and its icon and a folder's picked, as a person does it, in Arcadia (Create a Space)
+// and in the kit's example theme (none), in WebKit and Chromium. What the icons are:
 // tests/icon-picker.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -166,6 +166,7 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
       });
 
       await t.test('its browser profile: picked from the menu, saved with the space, said', async () => {
+        await ev(() => T.rtChange('switchSpace', 'work'));
         await clear();
         await run('space.edit', 'work');
         await page.getByRole('button', { name: 'Profile: Personal' }).click();
@@ -178,23 +179,117 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
         assert.match((await page.locator('m-toast').textContent())!, /^\s*New tabs in Work open in Office\s*$/);
       });
 
-      await t.test('deleting asks in Margin\'s question, from the menu and the editor: what becomes of its tabs; Cancel keeps it', async () => {
+      const shown = () => ev(() => (__rt as any).runtime.vm.space.id as string);
+      const go = (id: string) => ev((to) => T.rtChange('switchSpace', to), id);
+      const checked = () => page.locator('.editor [role="radio"][aria-checked="true"], .new-space [role="radio"][aria-checked="true"]').evaluateAll((all) => all.map((e) => e.getAttribute('aria-label')));
+
+      await t.test('deleted at once, from the menu and the editor, the toast\'s Undo its way back: no question', async () => {
+        await go('personal');
         await clear();
-        const question = page.getByRole('alertdialog');
-        for (const open of [() => run('space.askDelete', 'work'), async () => { await run('space.edit', 'work'); await page.locator('.editor .delete').click(); }]) {
-          await open();
-          assert.equal(await question.locator('.prompt-title').textContent(), 'Delete Work?');
-          assert.match((await question.locator('.prompt-text').textContent())!, /^Its \d+ tabs? and \d+ pins? move to Personal\. Its colors( and \d+ link rules?)? are deleted\.$/);
-          assert.equal(await question.locator('button:focus').textContent(), 'Cancel', 'a second press on the same spot deletes nothing');
-          await question.getByRole('button', { name: 'Cancel' }).click();
-          assert.deepEqual([await question.count(), await sent('deleteSpace')], [0, []]);
+        await run('menu.open', 'space');
+        await page.locator('m-menu').getByText('Delete Space').click();
+        assert.deepEqual([(await sent('deleteSpace')).map(([, p]) => p.spaceId), await page.getByRole('alertdialog').count()], [['personal'], 0]);
+        await clear();
+        await run('space.edit', 'personal');
+        const button = page.locator('.editor .delete');
+        assert.deepEqual([await button.textContent(), await button.getAttribute('title')], ['Delete', 'Its tabs and pins move to Work. You can undo it.']);
+        await button.click();
+        assert.deepEqual([(await sent('deleteSpace')).map(([, p]) => p.spaceId), await page.locator('.editor').count(), await page.getByRole('alertdialog').count()], [['personal'], 0, 0]);
+      });
+
+      await t.test('Edit Space on a space that isn\'t shown goes there first; leaving a space closes its editor, nothing saved', async () => {
+        await clear();
+        await run('space.edit', 'work');
+        assert.deepEqual([(await sent('setSpace')).map(([, p]) => p.spaceId), await page.locator('.editor').count()], [['work'], 0], 'its editor never under another space\'s name');
+        await go('work');
+        assert.deepEqual([await shown(), await page.locator('[m-input="space-name"]').inputValue()], ['work', 'Work']);
+        await page.locator('[m-input="space-name"]').fill('Works');
+        await clear();
+        await go('personal');
+        assert.deepEqual([await shown(), await page.locator('.editor').count(), await sent('renameSpace', 'setSpace')], ['personal', 0, []]);
+      });
+
+      await t.test('Return saves and Escape cancels wherever the keys are: a color pressed leaves them with nothing', async () => {
+        for (const [key, saved] of [['Enter', 1], ['Escape', 0]] as const) {
+          await clear();
+          await run('space.edit', 'personal');
+          await page.locator('.editor .swatch').nth(3).click();
+          await ev(() => (document.activeElement as HTMLElement | null)?.blur());
+          await page.keyboard.press(key);
+          assert.deepEqual([(await sent('renameSpace')).filter(([, p]) => 'name' in p).length, await page.locator('.editor').count()], [saved, 0], key);
+          await clear();
+          await run('newSpace.open');
+          await page.keyboard.type('Trips');
+          await page.getByRole('radio', { name: 'Orange' }).click();
+          await ev(() => (document.activeElement as HTMLElement | null)?.blur());
+          await page.keyboard.press(key);
+          assert.deepEqual([(await sent('createSpace')).map(([, p]) => p.name), await page.locator('.new-space').count()], [saved ? ['Trips'] : [], 0], `Create a Space, ${key}`);
         }
-        await page.locator('.editor .delete').click();
-        await question.getByRole('button', { name: 'Delete Space' }).click();
-        assert.deepEqual([(await sent('deleteSpace')).map(([, p]) => p.spaceId), await page.locator('.editor').count()], [['work'], 0]);
-        await run('space.askDelete', 'personal');
-        assert.match((await question.locator('.prompt-text').textContent())!, /moves? to Work\./, 'the first one left');
+        // (With the icon picker over it, both are the picker's.)
+        await run('space.edit', 'personal');
+        await icon.click();
         await page.keyboard.press('Escape');
+        assert.deepEqual([await picker.count(), await page.locator('.editor').count()], [0, 1]);
+        await run('editor.cancel');
+      });
+
+      await t.test('its colors are one stop for Tab, the arrow keys choose, in Edit Space and in Create a Space', async () => {
+        for (const [open, close, box] of [['space.edit', 'editor.cancel', '.editor'], ['newSpace.open', 'newSpace.cancel', '.new-space']] as const) {
+          await run(open, open === 'space.edit' ? 'personal' : undefined);
+          const stops = () => page.locator(`${box} [role="radio"]`).evaluateAll((all) => all.filter((e) => (e as HTMLElement).tabIndex === 0).map((e) => e.getAttribute('aria-label')));
+          const first = await checked();
+          assert.deepEqual([first.length, await stops()], [1, first], `${box}: the one chosen is the stop`);
+          await page.locator(`${box} [role="radio"][aria-checked="true"]`).focus();
+          await page.keyboard.press('ArrowRight');
+          const next = await checked();
+          assert.notDeepEqual(next, first);
+          assert.deepEqual([await stops(), await page.locator(`${box} [role="radio"]:focus`).getAttribute('aria-label')], [next, next[0]]);
+          await page.keyboard.press('ArrowLeft');
+          assert.deepEqual(await checked(), first);
+          await run(close);
+        }
+      });
+
+      await t.test('a space\'s own color, none of the eight, is shown as the one chosen, and saving leaves it', async () => {
+        const [{ color }] = await spaces();
+        const paint = (to: string) => ev((c) => { const { mock, host } = __rt as any; mock.state = { ...mock.state, spaces: mock.state.spaces.map((s: any) => (s.id === 'personal' ? { ...s, color: c } : s)) }; host.setState(mock.state); return T.rtFrames(1); }, to);
+        await paint('#0a7d6c');
+        await clear();
+        await run('space.edit', 'personal');
+        assert.deepEqual([await checked(), await page.locator('.editor .swatch').count()], [['Its own color'], SPACE_COLORS.length]);
+        await run('editor.save');
+        assert.deepEqual((await sent('renameSpace')).map(([, p]) => p.color), ['#0a7d6c']);
+        await paint(color);
+      });
+
+      await t.test('what one Save changes is one step for ⌘Z: its name, its color and its profile', async () => {
+        await clear();
+        await run('space.edit', 'personal');
+        await page.locator('[m-input="space-name"]').fill('Home');
+        await page.locator('.editor .swatch').nth(5).click();
+        await page.getByRole('button', { name: 'Profile: Personal' }).click();
+        await page.locator('m-menu').getByText('Office').click();
+        await run('editor.save');
+        const groups = (await sent('renameSpace', 'setSpaceProfile')).map(([, p]) => p.undo?.group);
+        assert.ok(groups.length > 1 && !!groups[0] && groups.every((g) => g === groups[0]), JSON.stringify(groups));
+      });
+
+      await t.test('Create a Space keeps what was typed when another space is shown meanwhile; Cancel and Create empty it', async () => {
+        await clear();
+        await run('newSpace.open');
+        await page.keyboard.type('Trips');
+        await page.getByRole('radio', { name: 'Orange' }).click();
+        await run('space.switch', 'work');
+        await go('work');
+        assert.equal(await page.locator('.new-space').count(), 0);
+        await run('newSpace.open');
+        assert.deepEqual([await page.locator('.ns-input').inputValue(), await checked()], ['Trips', ['Orange']]);
+        await run('newSpace.create');
+        assert.deepEqual((await sent('createSpace')).map(([, p]) => p.name), ['Trips']);
+        await run('newSpace.open');
+        assert.equal(await page.locator('.ns-input').inputValue(), '', 'made: empty again');
+        await run('newSpace.cancel');
+        await go('personal');
       });
 
       await t.test('New Space in a space\'s menu: Create a Space, its colour picked there, nothing made until it\'s asked for; no icon, none', async () => {
