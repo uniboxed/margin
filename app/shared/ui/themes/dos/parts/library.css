@@ -58,6 +58,7 @@
 .arcadia:where(.dos) .lib-list > .lib-row > .lib-link:active { background: var(--d-press); color: var(--d-press-ink); }
 :where(.dos) .lib-tools { position: absolute; top: 0; right: 9px; display: none; background: var(--d-hov); }
 :where(.dos) .lib-list > .lib-row:is(:hover, :focus-within) > .lib-tools { display: flex; }
+:where(.dos) .lib-list > .lib-row:is(:hover, :focus-within) .lib-sub { padding-right: calc(12ch + 36px); }
 .arcadia.dos .lib-list .lib-tool { margin-left: 9px; color: var(--d-hov-ink); }
 .arcadia.dos .lib-list .lib-tool > i { color: inherit; }
 .arcadia.dos .lib-list .lib-tool:hover { background: var(--d-press); color: var(--d-press-ink); }

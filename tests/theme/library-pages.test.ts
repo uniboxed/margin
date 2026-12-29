@@ -38,7 +38,7 @@ const measure = (stage: Stage) => stage.page.evaluate(() => {
   return {
     field: field ? { ...at(field)!, words: words0 ?? 0, over: main ? Math.max(at(field)!.left + at(field)!.width - main.right, main.left - at(field)!.left) : 0 } : null, hint, name: name && getComputedStyle(name).clipPath === 'none' ? { left: words(name).left, middle: (words(name).left + words(name).right) / 2, top: words(name).top } : null, cut,
     empty: empty && list ? { pictures: own('.empty svg').length + ['::before', '::after'].filter((p) => { const s = getComputedStyle(empty, p); return s.content !== 'none' && parseFloat(s.width) > 24 && parseFloat(s.height) > 24; }).length, scrolls: list.scrollHeight - list.clientHeight } : null,
-    foot: own('footer .ui-tab').map((e) => at(e)!),
+    foot: own('footer .ui-tab').map((e) => at(e)!), rows: new Set(own('footer button').map((e) => { const r = at(e)!; return Math.round((r.top + r.height / 2) / 4); })).size,
   };
 });
 const near = (a: number, b: number, by = 2) => Math.abs(a - b) <= by;
@@ -53,11 +53,14 @@ async function check(browser: Browser, id: string) {
     assert.ok(first, 'the archive\'s search');
     for (const [page, m] of seen) {
       const f = m.field;
+      if (m.rows > 1) off.push(`${page}: the foot's buttons are in ${m.rows} rows`);
       if (page !== 'boosts' && !f) off.push(`${page}: no field`);
       if (f && !near(f.left, first.left) && !near(f.words, first.words)) off.push(`${page}: the field starts at ${f.left}, the archive's at ${first.left}`);
       if (f && !(AT_THE_FOOT.has(id) && page === 'routing') && !near(f.top + f.height / 2, first.top + first.height / 2)) off.push(`${page}: the field's middle is at ${f.top + f.height / 2}, the archive's at ${first.top + first.height / 2}`);
       if (f && f.over > 0.5) off.push(`${page}: the field goes ${f.over} px past the Library's edge`);
-      if (f && !near(f.left + f.width, first.left + first.width, 12) && !(page === 'routing')) off.push(`${page}: the field ends at ${f.left + f.width}, the archive's at ${first.left + first.width}`);
+// (The archive's has its Filter beside it, a rule's is a form.)
+      const file = seen.get('downloads')!.field;
+      if (f && file && !['archive', 'routing'].includes(page) && !near(f.left + f.width, file.left + file.width)) off.push(`${page}: the field ends at ${f.left + f.width}, the downloads' at ${file.left + file.width}`);
       if (m.hint && m.hint.needs > m.hint.has + 0.5) off.push(`${page}: its hint needs ${m.hint.needs}, has ${m.hint.has}`);
     }
     const names = [...seen].filter(([, m]) => m.name);
@@ -70,6 +73,19 @@ async function check(browser: Browser, id: string) {
     }
     await on('archive-keys');
     if (!await stage.page.evaluate(() => document.activeElement?.matches('.lib-link') || [...(window as any).__roots].some((r) => r.activeElement?.matches('.lib-link')))) off.push('archive: the arrows find no row');
+    await on('archive-hover');
+    const under = await stage.page.evaluate(() => {
+      const row = [document, ...(window as any).__roots].flatMap((r) => [...r.querySelectorAll('.lib-row')] as HTMLElement[]).find((r) => r.matches(':hover'))!, tools = row.querySelector('.lib-tools');
+      if (!tools) return '';
+      const edge = tools.getBoundingClientRect().left;
+      return [...row.querySelectorAll<HTMLElement>('.lib-title, .lib-sub')].filter((e) => {
+        const r = document.createRange(), box = e.getBoundingClientRect(), s = getComputedStyle(e);
+        r.selectNodeContents(e);
+        const w = r.getBoundingClientRect(), t = tools.getBoundingClientRect();
+        return box.width > 0 && s.visibility !== 'hidden' && w.bottom > t.top && w.top < t.bottom && Math.min(w.right, box.right - parseFloat(s.paddingRight)) > edge + 1;
+      }).map((e) => e.className).join(' ');
+    });
+    if (under) off.push(`archive: a row's buttons are over its ${under}`);
     const options = await on('downloads-options');
     seen.set('downloads-options', options);
     if (JSON.stringify(options.foot) !== JSON.stringify(seen.get('downloads')!.foot)) off.push('the folder\'s options move the filters');

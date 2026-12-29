@@ -570,3 +570,9 @@ test('the Library\'s archived tabs as one list (items): each day\'s heading befo
   assert.equal(new Set(lib.items.map((i) => i.id)).size, 5, 'every key its own: a heading\'s never an archived tab\'s');
   assert.deepEqual(libraryView({ open: false, section: 'archive' } as never, [row('a', now)], now).items, [], 'nothing while it isn\'t shown');
 });
+
+test('the day of an archived tab goes by the calendar, as Yesterday does', async () => {
+  const { dayLabel } = await import('../app/shared/ui/view-model.ts');
+  const now = new Date(2026, 11, 6, 9).getTime(), at = (day: number, hour: number) => dayLabel(new Date(2026, 11, day, hour).getTime(), now);
+  assert.deepEqual([at(6, 0), at(5, 1), at(4, 22), at(3, 8), at(3, 23)], ['Today', 'Yesterday', '2 days ago', '3 days ago', '3 days ago'], 'the evening before yesterday is two days ago, 35 hours on');
+});

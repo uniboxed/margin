@@ -56,6 +56,7 @@
 .platinum .lib-link:active .lib-title { flex-basis: auto; max-width: var(--name); padding: 0 4px 0 3px; margin: 0 auto 0 -3px; background: var(--o-chip); color: var(--o-chip-ink); }
 .platinum .lib-tools { position: absolute; top: 1px; right: 3px; display: none; }
 .platinum .lib-row:is(:hover, :focus-within) .lib-tools { display: flex; }
+.platinum .lib-row:is(:hover, :focus-within) .lib-sub { padding-right: 60px; }
 .platinum .lib-tool { width: 26px; height: 21px; }
 .platinum .lib-tool + .lib-tool { margin-left: -1px; }
 .platinum .lib-note { flex: none; margin: 0; padding: 4px 12px 3px; border-top: 1px solid var(--o-line); background: var(--o-face); box-shadow: var(--o-soft); text-align: center; color: var(--o-ink); }

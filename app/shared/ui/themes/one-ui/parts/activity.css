@@ -28,6 +28,7 @@
   .docked .ui-list { flex: 0 1 auto; margin: 0 12px; border-radius: 24px; background: var(--card); color: var(--k-fg); }
   .docked .ui-list:has(.empty) { flex: 1; background: none; color: var(--fg); }
   .docked .ui-foot { padding: 10px 12px 12px; background: none; }
+  .docked .ui-foot .ui-tab { padding: 0 10px; }
   .docked .ui-list ~ :is(nav, .ui-foot) { margin-top: auto; }
   .docked nav:not([hidden]) + .ui-foot { margin-top: 0; }
   .bar { height: 6px; border: 0; border-radius: 3px; background: light-dark(#d5d7df, #4a4b54); }

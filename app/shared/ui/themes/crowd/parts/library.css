@@ -68,7 +68,8 @@
 :where(.crowd) .lib-row .avatar.letter { display: grid; place-items: center; padding: 0; background: var(--letter, var(--accent)); color: #ffffff; font: 700 13px/24px var(--k-font); }
 :where(.crowd) .lib-title { flex: 1 1 auto; min-width: 0; overflow: hidden; font-size: 15px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
 :where(.crowd) .lib-sub { flex: 0 100 auto; min-width: 72px; max-width: 45%; overflow: hidden; color: #b4bac3; text-align: right; white-space: nowrap; text-overflow: ellipsis; }
-:where(.crowd) .lib-row:is(:hover, :focus-within) .lib-sub { visibility: hidden; }
+:where(.crowd) .lib-row:is(:hover, :focus-within) .lib-sub { display: none; }
+:where(.crowd) .lib-row:is(:hover, :focus-within) .lib-link { padding-right: 70px; }
 :where(.crowd) .lib-tools { position: absolute; right: 6px; display: flex; gap: 2px; background: var(--t-sign-2); }
 :where(.crowd) .lib-row:not(:hover, :focus-within) .lib-tools { opacity: 0; pointer-events: none; }
 :where(.crowd) .lib-tool { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--k-r); background: none; color: #ffffff; outline: none; }
@@ -76,7 +77,7 @@
 :where(.crowd) .lib-tool:active { background: #c9ccc7; color: #14171b; }
 :where(.crowd) .lib-tool:focus-visible { box-shadow: inset 0 0 0 2px var(--t-out); }
 :where(.crowd) .lib-tool[data-help="Delete"]:hover { background: var(--t-red); color: #ffffff; }
-@container lib (max-width: 330px) { :where(.crowd) .lib-row .lib-sub, :where(.crowd) .lib-cols > :last-child { display: none; } }
+@container lib (max-width: 330px) { :where(.crowd) .lib-row .lib-sub, :where(.crowd) .lib-cols { display: none; } }
 :where(.crowd) .lib-note { margin: 12px 10px; color: #b4bac3; line-height: 20px; }
 
 /* Nothing in it: a sign with the section's pictogram. */

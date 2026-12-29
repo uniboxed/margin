@@ -1472,8 +1472,8 @@ export function dayLabel(ts: number, now: number) {
   const calendar = Math.round((startOf(now) - startOf(ts)) / 86_400_000);
   if (calendar <= 0) return 'Today';
   if (calendar === 1) return 'Yesterday';
-  const days = Math.max(1, Math.floor((now - ts) / 86_400_000));
-  const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+  // (By the calendar, as Yesterday is: the evening before that is two days ago, however few hours it's been.)
+  const days = calendar, plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'} ago`;
   if (days < 7) return plural(days, 'day');
   if (days < 30) return plural(Math.floor(days / 7), 'week');
   if (days < 365) return plural(Math.floor(days / 30), 'month');
