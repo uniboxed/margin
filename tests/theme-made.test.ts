@@ -86,3 +86,16 @@ test('a picture at the bottom: the quiet words are read on its land and its ligh
     }
   }
 });
+
+test('a groove in a wall and a row lifted off it: the words on them are read, on pale walls and on deep ones', () => {
+  const hex = (sheet: string, name: string, dark: boolean) => { const m = new RegExp(`${name}:(?:light-dark\\((#[0-9a-f]{6}),(#[0-9a-f]{6})\\)|(#[0-9a-f]{6}))[;}]`).exec(sheet)!; return hexToRgb(m[3] ?? m[dark ? 2 : 1])!; };
+  const cut = (sheet: string, dark: boolean) => { const all = [.../--b-cut:([^;]+);/.exec(sheet)![1].matchAll(/0 0 0\/(\d+)%/g)].map((m) => +m[1] / 100); return all[dark ? all.length - 1 : 0]; };
+  for (const ground of ['sage', 'butter', 'white', 'denim', 'emerald', 'burgundy', 'navy']) {
+    for (const dark of [false, true]) {
+      const v = { ground, accent: 'chocolate', pattern: 'linen', feel: 'wood' }, sheet = madeSheet(v, recipes), p = madePalette(v, dark), wall = hexToRgb(p.ground)!, where = `${ground}${dark ? ' at night' : ''}`;
+      const groove = lerp(wall, { r: 0, g: 0, b: 0 }, cut(sheet, dark));
+      assert.ok(contrast(hex(sheet, '--k-field-fg', dark), groove) >= 6, `a groove in ${where}: ${contrast(hex(sheet, '--k-field-fg', dark), groove).toFixed(2)}`);
+      if (p.deep) { const lifted = lerp(wall, hexToRgb(p.ink)!, 0.13); assert.ok(contrast(hex(sheet, '--k-active-fg', dark), lifted) >= 5, `a row on ${where}: ${contrast(hex(sheet, '--k-active-fg', dark), lifted).toFixed(2)}`); }
+    }
+  }
+});

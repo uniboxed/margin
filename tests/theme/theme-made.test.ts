@@ -10,13 +10,13 @@ import { auditAll } from '../../scripts/theme-audit.ts';
 import { Stage, SURFACES } from '../../scripts/theme-surfaces.ts';
 import { absent } from './engines.ts';
 
-const LOOKS = ['Sunday Kitchen', 'Matinee', 'Rainy Evening', 'Pinball', 'Tea House', 'Hi-Fi'];
+const LOOKS = ['Sunday Kitchen', 'Matinee', 'Rainy Evening', 'Pinball', 'Tea House', 'Hi-Fi', 'Moss and Stone'];
 const values = (name: string) => keptValues(readyTheme(READY_LOOKS.find((l) => l.name === name)!).values);
 
 test('themes made from words: all that\'s in the window is read, and nothing lies over something else', { skip: absent(webkit) }, async () => {
   const browser = await webkit.launch({ headless: true });
   try {
-    const surfaces = SURFACES.filter((s) => ['window', 'menu-tab', 'palette-results'].includes(s.id));
+    const surfaces = SURFACES.filter((s) => ['window', 'window-empty', 'menu-tab', 'palette-results'].includes(s.id));
     const { found, failed } = await auditAll(browser, LOOKS.map((l) => `blank:${l}`), surfaces, ['light', 'dark'], null, 3);
     assert.deepEqual(failed, []);
     // (The tab a menu was opened on is half under it.)
