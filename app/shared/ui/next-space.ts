@@ -66,7 +66,9 @@ const PRESSES = new Set(['space.switch', 'tab.activate', 'tab.close', 'tab.new',
 const TAG = 'margin-next-space';
 // (Two names for the same: one under way begins afresh only under another.)
 const SHEETS = ['a', 'b'].map((n) => `@keyframes m-next-${n} { from { opacity: var(--m-next-from); } to { opacity: var(--m-next-to); } }
-@keyframes m-next-circle-${n} { from { clip-path: circle(var(--m-next-from) at var(--m-next-at)); } to { clip-path: circle(var(--m-next-to) at var(--m-next-at)); } }`).join('\n');
+@keyframes m-next-circle-${n} { from { clip-path: circle(var(--m-next-from) at var(--m-next-at)); } to { clip-path: circle(var(--m-next-to) at var(--m-next-at)); } }`).join('\n')
+  // (Nothing in a drawing goes round and round: it's kept out of sight, for minutes, and is seen for a third of a second.)
+  + '\n:host *, :host *::before, :host *::after { animation-iteration-count: 1 !important; }';
 const REST = 'position:fixed;inset:0;display:block;margin:0;padding:0;border:0;pointer-events:none;contain:strict;visibility:hidden;opacity:0;';
 const INNER = 'position:absolute;inset:0;display:block;margin:0;padding:0;border:0;contain:strict;';
 const GROUND = 'position:fixed;inset:0;z-index:-2147483647;pointer-events:none;display:none;';
