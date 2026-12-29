@@ -239,6 +239,8 @@ pub struct Machine {
     ids: Ids,
     stands: BTreeMap<&'static str, Standing>,
     open: Option<Open>,
+    /// Each program's working files, until the platform says the program is gone.
+    runs: HashMap<u64, (PathBuf, &'static str)>,
     now: Option<Now>,
     doing: Option<Doing>,
     /// The person's last words wait for an AI that can answer.
@@ -271,6 +273,11 @@ type Outs = Vec<Value>;
 
 impl Machine {
     pub fn new(here: Here, choice: ChoiceStore, log: Log, now: f64) -> Machine {
+        // An interrupted quit may have left a transcript. Only these folders belong to chats.
+        if !here.root.as_os_str().is_empty() {
+            let _ = std::fs::remove_dir_all(here.root.join("Chat/runs"));
+            let _ = std::fs::remove_dir_all(here.root.join("Chat/grok/home/sessions"));
+        }
         Machine {
             here,
             choice,
@@ -279,6 +286,7 @@ impl Machine {
             ids: Ids::default(),
             stands: PROVIDERS.iter().map(|p| (p.id, Standing::default())).collect(),
             open: None,
+            runs: HashMap::new(),
             now: None,
             doing: None,
             held: false,
@@ -816,6 +824,9 @@ impl Machine {
                 out.push(timer("signin", setup::SIGN_IN_FOR));
                 if p.tool.as_ref().is_some_and(|t| t.sign_in.is_empty()) {
                     self.start(p, For::SignIn, w, out);
+                    if self.open.is_none() {
+                        self.is_at(p.id, At::NotFinished, w, out);
+                    }
                 } else {
                     self.job(p, Job::SignIn, w, out);
                 }
@@ -908,6 +919,9 @@ impl Machine {
         self.rows = true;
         out.push(timer("signin", 0.0));
         self.start(p, For::Check, w, out);
+        if self.open.is_none() {
+            return self.is_at(p.id, At::Unsure, w, out);
+        }
         out.push(timer("silent", SILENT));
         self.ask(
             &Question {
@@ -933,6 +947,9 @@ impl Machine {
         let Some(s) = self.stands.get_mut(p.id) else { return };
         s.requested = Some(w.now);
         self.start(p, For::Usage, w, out);
+        if self.open.is_none() {
+            return self.trouble(p, For::Usage, Trouble::Busy, w, out);
+        }
         out.push(timer("quiet", 20_000.0));
         let outs = self.open.as_mut().map_or_else(Vec::new, |o| o.wire.usage());
         self.carry(outs, w, out);
@@ -1003,38 +1020,50 @@ impl Machine {
             (program, args)
         });
         let model = self.model(p);
+        let run = self.here.root.join("Chat/runs").join(random_word(12));
+        let dir = run.join(&self.here.app);
+        // Only Grok needs its own sign-in to survive. Keep it separate from its sessions.
+        let home = if p.id == "grok" { self.here.root.join("Chat/grok/home") } else { run.join("home") };
         let setup = wire::Setup {
             system,
             model: model.clone(),
-            dir: self.folder(p, &self.here.app.clone()),
-            home: self.folder(p, "home"),
+            dir: dir.to_string_lossy().into_owned(),
+            home: home.to_string_lossy().into_owned(),
             app: self.here.app.clone(),
             version: self.here.version.clone(),
             opening: opening.text().to_owned(),
             port: self.choice.now.port,
             server,
         };
-        let dir = setup.dir.clone();
         let mut wire = wire::wire(p, setup);
         let launch = wire.launch();
         let framed = launch.as_ref().map_or(wire::Framed::Lines, |l| l.framed);
         let mut id = 0;
         if let Some(Launch { args, env: more, files, .. }) = launch {
-            for (name, text) in files {
-                let path = std::path::Path::new(&dir).join(name);
-                if let Some(parent) = path.parent() {
-                    let _ = std::fs::create_dir_all(parent);
-                }
-                let _ = std::fs::write(path, text);
+            // Without the agent file a program could start with its usual tools and history.
+            let Some(program) = self.stands[p.id].program.as_ref() else { return };
+            if self.here.root.as_os_str().is_empty() {
+                return;
+            }
+            if std::fs::create_dir_all(&dir).is_err()
+                || std::fs::create_dir_all(&home).is_err()
+                || files.into_iter().any(|(name, text)| {
+                    let path = dir.join(name);
+                    path.parent().is_none_or(|parent| std::fs::create_dir_all(parent).is_err())
+                        || std::fs::write(path, text).is_err()
+                })
+            {
+                let _ = std::fs::remove_dir_all(run);
+                return;
             }
             self.last += 1;
             id = self.last;
+            self.runs.insert(id, (run, p.id));
             let mut env = p.tool.as_ref().map_or_else(Vec::new, |t| {
                 providers::environment(t, &self.here.home, &self.here.user, self.here.system)
             });
             env.extend(more);
             let env: Object = env.into_iter().map(|(k, v)| (k, v.into())).collect();
-            let program = self.stands[p.id].program.clone().unwrap_or_default();
             out.push(json!({ "start": id, "program": program, "args": args, "env": env, "dir": dir }));
         }
         let begin = if why == For::SignIn { wire.sign_in() } else { wire.begin() };
@@ -1075,6 +1104,12 @@ impl Machine {
             }
             if o.id != 0 {
                 out.push(json!({ "end": o.id }));
+                if let Some((run, _)) = self.runs.get(&o.id) {
+                    let _ = std::fs::remove_dir_all(run);
+                }
+                if o.ai.id == "grok" {
+                    let _ = std::fs::remove_dir_all(self.here.root.join("Chat/grok/home/sessions"));
+                }
             } else if o.request != 0 {
                 out.push(json!({ "drop": o.request }));
             }
@@ -1142,6 +1177,13 @@ impl Machine {
                 self.job_ended(p, job, code, w, out);
             }
             return;
+        }
+        // It may have written once more while closing, after the request to end it.
+        if let Some((run, ai)) = self.runs.remove(&id) {
+            let _ = std::fs::remove_dir_all(run);
+            if ai == "grok" && self.open.as_ref().is_none_or(|o| o.id == id || o.ai.id != "grok") {
+                let _ = std::fs::remove_dir_all(self.here.root.join("Chat/grok/home/sessions"));
+            }
         }
         let Some(o) = self.open.take_if(|o| o.id == id) else { return };
         if o.stopping {
@@ -1514,6 +1556,10 @@ impl Machine {
         let knows = self.open.as_ref().is_some_and(|o| o.turns > 0);
         let before: Vec<(bool, String)> = if knows { vec![] } else { self.said_before() };
         self.answer(Some(p), w);
+        if self.open.is_none() {
+            let why = Trouble::Other("Couldn’t make a private folder for this chat.".into());
+            return self.trouble(p, For::Talk, why, w, out);
+        }
         let q = self.worded(&before, w);
         self.sent = Some(q.whole.clone());
         self.save(w);

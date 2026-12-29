@@ -40,6 +40,15 @@ pub fn private(state: &LibState) -> Vec<String> {
     for f in state.folders.iter() {
         add(&f.name);
     }
+    for title in state
+        .kept
+        .values()
+        .filter_map(|k| k.custom_title.as_deref())
+        .chain(state.pins.iter().filter_map(|p| p.custom_title.as_deref()))
+        .chain(state.favorites.iter().filter_map(|f| f.custom_title.as_deref()))
+    {
+        add(title);
+    }
     for (title, url) in state
         .kept
         .values()
@@ -64,20 +73,37 @@ const COMMON: &[&str] = &[
 
 /// A text with everything of the person's taken out.
 pub fn clean(text: &str, private: &[String]) -> String {
-    let mut out = text.to_owned();
-    for name in private {
-        loop {
-            let (low, find) = (out.to_lowercase(), name.to_lowercase());
-            // (A text whose small letters are longer than its large ones can't be cut by its places: kept from the start.)
-            if low.len() != out.len() || find.is_empty() {
-                break;
+    // Keep the original byte positions. Lowercasing one letter can change the length of the whole line.
+    let mut low = String::new();
+    let mut positions = Vec::new();
+    for (i, c) in text.char_indices() {
+        positions.push((low.len(), i));
+        low.extend(c.to_lowercase());
+    }
+    positions.push((low.len(), text.len()));
+    let original = |at| positions.binary_search_by_key(&at, |p| p.0).ok().map(|n| positions[n].1);
+    let mut ranges = vec![];
+    for name in private.iter().filter(|s| !s.is_empty()) {
+        let find: String = name.chars().flat_map(char::to_lowercase).collect();
+        for (at, _) in low.match_indices(&find) {
+            if whole_word(&low, at, find.len())
+                && let (Some(start), Some(end)) = (original(at), original(at + find.len()))
+            {
+                ranges.push((start, end));
             }
-            let Some(at) = low.match_indices(&find).map(|(i, _)| i).find(|i| whole_word(&low, *i, find.len())) else {
-                break;
-            };
-            out.replace_range(at..at + find.len(), "…");
         }
     }
+    ranges.sort_unstable();
+    let mut out = String::new();
+    let mut from = 0;
+    for (start, end) in ranges {
+        if start >= from {
+            out.push_str(&text[from..start]);
+            out.push('…');
+        }
+        from = from.max(end);
+    }
+    out.push_str(&text[from..]);
     out.split_inclusive(char::is_whitespace)
         .map(|w| {
             let bare = w.trim();
@@ -107,9 +133,9 @@ impl Draft {
     pub fn address(&self, private: &[String], versions: &str) -> String {
         let (title, what, why) =
             (cut(&clean(&self.title, private), 80), clean(&self.what, private), clean(&self.why, private));
-        let (mut what, why) = (cut(&what, 1_200), cut(&why, 600));
+        let (mut what, mut why) = (cut(&what, 1_200), cut(&why, 600));
         loop {
-            let mut url = url::Url::parse(NEW).map(|mut u| {
+            let url = url::Url::parse(NEW).map(|mut u| {
                 u.query_pairs_mut()
                     .append_pair("template", if self.problem { "bug.yml" } else { "feature.yml" })
                     .append_pair("title", &title)
@@ -118,14 +144,17 @@ impl Draft {
                     .append_pair("versions", versions);
                 u.to_string()
             });
-            if let Ok(u) = &mut url
-                && (u.len() <= ADDRESS_MAX || what.is_empty())
-            {
-                return std::mem::take(u);
+            let Ok(url) = url else { return ISSUES.into() };
+            if url.len() <= ADDRESS_MAX {
+                return url;
             }
-            what = cut(&what, what.chars().count() * 3 / 4);
-            if what == "…" || url.is_err() {
-                what.clear();
+            if what.is_empty() && why.is_empty() {
+                return NEW.into();
+            }
+            let longer = if what.len() >= why.len() { &mut what } else { &mut why };
+            *longer = cut(longer, longer.chars().count() * 3 / 4);
+            if longer == "…" {
+                longer.clear();
             }
         }
     }

@@ -198,9 +198,21 @@ impl Log {
 
     /// Kept as it is now, the list with it.
     pub fn write(&mut self, talk: &mut Talk) -> io::Result<()> {
+        if !id_ok(&talk.id) {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "Invalid chat id"));
+        }
         let mut text = talk.to_json().to_string();
-        while text.len() > TALK_MAX && talk.turns.len() > 2 {
-            talk.turns.remove(0);
+        while text.len() > TALK_MAX {
+            if talk.turns.len() > 2 {
+                talk.turns.remove(0);
+            } else if let Some(t) = talk.turns.iter_mut().filter(|t| t.text.len() > 4).max_by_key(|t| t.text.len()) {
+                // Escapes and long letters can put even the last answer over the byte limit. Keep the steps and Undo.
+                let keep = t.text.len().saturating_sub(text.len() - TALK_MAX + '…'.len_utf8());
+                t.text.truncate(t.text.floor_char_boundary(keep));
+                t.text.push('…');
+            } else {
+                return Err(io::Error::new(io::ErrorKind::InvalidData, "Chat too large"));
+            }
             text = talk.to_json().to_string();
         }
         let row = (talk.id.clone(), talk.named(), talk.at);

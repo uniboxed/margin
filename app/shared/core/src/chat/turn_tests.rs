@@ -1323,3 +1323,54 @@ fn a_sign_in_finishing_elsewhere_cannot_steal_a_running_answer() {
     s.answer("Once upon a time.");
     assert_eq!(s.last_text(), "Once upon a time.");
 }
+
+#[test]
+fn the_programs_copies_of_a_talk_go_with_it_even_after_a_late_write() {
+    let mut s = Stage::new(&["agy"]);
+    s.m.choice.now.ai = Some("gemini".into());
+    s.m.choice.now.agreed.push("gemini".into());
+    s.page(json!({ "server": ["/example/connector"] }));
+    s.page(json!({ "page": "ask.open" }));
+    s.answer_jobs();
+    s.send("Something private");
+    let id = s.program();
+    let call = s.started.last().unwrap();
+    let dir = PathBuf::from(call["dir"].as_str().unwrap());
+    let home = PathBuf::from(call["args"].as_array().unwrap().last().unwrap().as_str().unwrap());
+    assert!(home.starts_with(s.home.dir.path().join("Chat/runs")));
+    assert!(dir.join(".agents/agents/chat.md").is_file());
+    std::fs::write(home.join("transcript"), "Something private").unwrap();
+    s.page(json!({ "page": "ask.delete", "chat": "all" }));
+    assert!(!home.exists() && !dir.exists());
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::write(home.join("transcript"), "Last words").unwrap();
+    s.page(json!({ "ended": id, "code": 0 }));
+    assert!(!home.exists());
+}
+
+#[test]
+fn a_restart_removes_transcripts_and_preserves_the_separate_sign_in() {
+    let s = Stage::new(&[]);
+    let root = s.home.dir.path();
+    let grok = root.join("Chat/grok/home");
+    let leftover = root.join("Chat/runs/example");
+    let own = root.join("person/.grok/sessions");
+    for d in [&grok.join("sessions"), &leftover, &own] {
+        std::fs::create_dir_all(d).unwrap();
+        std::fs::write(d.join("text"), "Some words").unwrap();
+    }
+    std::fs::write(grok.join("login"), "Sign in").unwrap();
+    let _ = Machine::new(s.m.here.clone(), ChoiceStore::in_memory(), Log::in_memory(), NOW);
+    assert!(!leftover.exists() && !grok.join("sessions").exists());
+    assert!(grok.join("login").is_file() && own.join("text").is_file());
+}
+
+#[test]
+fn a_chat_cannot_start_without_its_private_folder() {
+    let mut s = Stage::ready();
+    std::fs::write(s.home.dir.path().join("Chat/runs"), "This isn't a folder").unwrap();
+    s.send("My question");
+    assert!(s.started.is_empty() && s.m.now.is_none());
+    assert_eq!(s.questions(), 0);
+    assert_eq!(s.card("trouble")["kind"], "trouble");
+}
