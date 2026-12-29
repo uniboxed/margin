@@ -56,7 +56,7 @@ test('each is asked with its argument checked, and nothing else goes with it', (
     ['theme.make', { base: 'arcadia', values: { rows: 44, tint: '#ffeedd' }, name: 'Rainy' }, { base: 'arcadia', values: { rows: 44, tint: '#ffeedd' }, name: 'Rainy' }], ['theme.delete', { theme: 'made-a1b2c3d4' }, { theme: 'made-a1b2c3d4' }],
     ['theme.make', { base: null, values: {}, name: 'Mine', space: 's1', copy: undefined }, { base: null, values: {}, name: 'Mine', space: 's1' }], ['theme.make', { copy: 'arcadia', row: 'r1', space: 's1' }, { copy: 'arcadia', row: 'r1', space: 's1' }],
     ['theme.delete', { theme: 'made-a1b2c3d4', forever: true }, { theme: 'made-a1b2c3d4', forever: true }],
-    ['theme.delete', { theme: 'made-a1b2c3d4', back: true, changes: 1 }, { theme: 'made-a1b2c3d4', back: true }], ['theme.delete', { theme: 'made-a1b2c3d4', changes: true }, { theme: 'made-a1b2c3d4', changes: true }],
+    ['theme.delete', { theme: 'made-a1b2c3d4', back: true, changes: false, x: 1 }, { theme: 'made-a1b2c3d4', back: true }], ['theme.delete', { theme: 'made-a1b2c3d4', changes: true }, { theme: 'made-a1b2c3d4', changes: true }],
   ];
   const lists = { ...ASK, ...THEME };
   assert.deepEqual([...new Set(good.map(([name]) => name))].sort(), Object.keys(lists).sort(), 'every name has its line here');
@@ -68,6 +68,7 @@ test('each is asked with its argument checked, and nothing else goes with it', (
     ['theme.back', { theme: 'a' }], ['theme.name', { theme: 'a', row: 'r', name: 'x' }], ['theme.name', { name: 'x' }], ['theme.name', { theme: 'a', name: ' ' }], ['theme.make', { base: 'arcadia', values: [], name: 'x' }], ['theme.delete', {}],
     ['theme.look', { theme: 'a', to: 'original', only: [] }], ['theme.look', { theme: 'a', rows: ['r1'] }], ['theme.look', { theme: 'a', without: ['r1/'] }], ['theme.look', { theme: 'a', parts: ['rows'] }],
     ['theme.changes', { of: 'pages' }], ['theme.change', { parts: [] }], ['theme.change', { parts: [{ what: 'rows' }] }], ['theme.change', { parts: [{ what: 'rows', to: 1, by: 1 }] }], ['theme.change', { parts: [{ what: 'rows', by: 0.5 }] }], ['theme.change', { theme: 7, parts: [{ what: 'rows', by: 1 }] }],
+    ['theme.delete', { theme: 'made-a1b2c3d4', back: true, changes: 1 }],
     ['theme.turn', { rows: ['r1/a/b'], on: true }], ['theme.make', { values: {}, name: 'x' }], ['theme.make', { base: null, values: {} }], ['theme.make', { copy: 'a', row: 5 }], ['theme.make', { copy: 'a', name: '' }], ['theme.delete', { theme: 'a', changes: 'true' }], ['theme.delete', { theme: 'a', back: true, changes: true }], ['theme.delete', { theme: 'a', changes: true, forever: true }],
   ];
   for (const [name, arg] of bad) assert.equal(lists[name](arg), null, `${name} ${JSON.stringify(arg)?.slice(0, 80)}`);
