@@ -60,7 +60,31 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
     }
   });
 
-  each('the site\'s panel opens where it fits, says nothing twice, and stays open over what\'s changed in it', ['one-ui', 'arcadia'], async (s) => {
+  // Pressed twice in the same place, Developer Mode is as it was: nothing comes between the row and the pointer.
+  each('a second press on the same spot takes back the first in the site\'s panel', ['arcadia', 'linear', 'aero', 'luna', 'metro', 'one-ui', 'dos'], async (s) => {
+    const { page } = s;
+    const under = (at: [number, number]) => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('aria-label') ?? null, at);
+    for (const [where, settings, split] of [['the sidebar out', { sidebarPinnedOpen: false, pageToolbar: false }, 0], ['the page\'s toolbar', { pageToolbar: true }, 0], ['in a split', { pageToolbar: false }, 2]] as const) {
+      await s.mount({ size: FULL, library: { full: true, ...(split ? { split } : {}) }, settings });
+      if (where === 'the sidebar out') { await s.host({ sidebarDocked: false }); await s.ui({ sidebar: 'peek' }); await s.still(); }
+      await page.locator(':is(m-site-tools, m-page-toolbar:not([m-face])) [data-tool=controls]').first().click();
+      const mode = page.locator('m-site-panel').getByRole('button', { name: 'Developer Mode', exact: true });
+      await mode.waitFor();
+      await s.still();
+      const b = (await mode.boundingBox())!;
+      const spot: [number, number] = [Math.round(b.x + b.width / 2), Math.round(b.y + b.height / 2)];
+      for (const on of ['true', 'false']) {
+        await page.mouse.click(...spot);
+        assert.deepEqual(await saved(s), ['developerSites']);
+        await s.still();
+        assert.equal(await under(spot), 'Developer Mode', `${where}, pressed ${on === 'true' ? 'on' : 'off'}`);
+        assert.equal(await mode.getAttribute('aria-pressed'), on, where);
+      }
+      await page.keyboard.press('Escape');
+    }
+  });
+
+  each('the site\'s panel opens where it fits, says nothing twice, and stays open over what\'s changed in it', ['one-ui', 'dos', 'arcadia'], async (s) => {
     const { page } = s;
     const panel = page.locator('m-site-panel');
     await s.mount({ library: { full: true }, settings: { pageToolbar: false }, answers: { pageTool: EXTENSIONS } });
@@ -78,17 +102,25 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
     const was = await at();
     const mode = panel.getByRole('button', { name: 'Developer Mode', exact: true });
     const pip = panel.getByRole('button', { name: 'Auto Picture in Picture', exact: true });
+    const apart = () => pip.evaluate((b) => {
+      const state = b.querySelector('small')!, words = document.createRange();
+      words.selectNodeContents(state.parentElement!);
+      words.setEndBefore(state);
+      const [w, d] = [words.getBoundingClientRect(), state.getBoundingClientRect()];
+      return d.top >= w.bottom - 1 || d.left >= w.right + 4;
+    });
     if (await pip.count()) {
       assert.equal(await pip.getAttribute('aria-pressed'), 'true');
       await pip.click();
       assert.deepEqual(await saved(s), ['autoPip']);
       assert.equal(await pip.getAttribute('aria-pressed'), 'false', 'still open, its new state shown');
+      assert.ok(await apart(), 'its name and its state run together');
       assert.deepEqual(await at(), was, 'in its place');
     }
     await mode.click();
     assert.deepEqual(await saved(s), ['developerSites']);
     assert.equal(await mode.getAttribute('aria-pressed'), 'true', 'still open, though its button moved to the page\'s toolbar');
-    assert.equal((await at())[0], was[0], 'where it was');
+    assert.deepEqual(await at(), was, 'where it was');
     await mode.click();
     await saved(s);
     assert.equal(await mode.getAttribute('aria-pressed'), 'false');
@@ -126,15 +158,26 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
     const manage = panel.getByRole('button', { name: /^(Manage Extensions|Extensions…)$/ });
     if (await manage.count()) await manage.click(); else await s.page.locator('m-page-toolbar [data-tool=extensions]').first().click();
     await panel.getByText('Reading ruler').waitFor();
-    await s.page.mouse.move(2, 600);
+    await s.page.addStyleTag({ content: 'm-site-panel *{transition:none!important}' });
     // (Its colour, its fill, a plate, a mask or a filter: each theme has its own way.)
-    const looks = await panel.locator('button[data-tool=pin]').evaluateAll((all) => all.map((b) => {
-      const of = (e: Element, pseudo?: string) => { const c = getComputedStyle(e, pseudo); return [c.color, c.backgroundColor, c.backgroundImage, c.boxShadow, c.clipPath, c.maskImage, c.filter, c.opacity, c.fill].join(' '); };
-      return { name: b.getAttribute('aria-label'), look: [of(b), of(b, '::before'), ...[...b.querySelectorAll('svg, svg *')].map((e) => of(e))].join(' | ') };
-    }));
-    const of = (name: string) => looks.find((l) => l.name === name)!.look;
-    assert.notEqual(of('Unpin Notes'), of('Pin Tide'), id);
-    assert.equal(of('Pin Reading ruler'), of('Pin Tide'), `${id}: only for that`);
+    const looks = async (over?: string) => {
+      if (over) await panel.getByRole('button', { name: over, exact: true }).hover(); else await s.page.mouse.move(2, 600);
+      await s.still();
+      const all = await panel.locator('button[data-tool=pin]').evaluateAll((all) => all.map((b) => {
+        const of = (e: Element, pseudo?: string) => { const c = getComputedStyle(e, pseudo); return [c.color, c.backgroundColor, c.backgroundImage, c.boxShadow, c.borderColor, c.clipPath, c.maskImage, c.filter, c.opacity, c.fill].join(' '); };
+        const [box, mark] = [b, b.querySelector('svg')!].map((e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; });
+        return { name: b.getAttribute('aria-label')!, look: [of(b), of(b, '::before'), ...[...b.querySelectorAll('svg, svg *')].map((e) => of(e))].join(' | '), off: mark[2] ? [mark[0] - box[0], mark[1] - box[1]] : [0, 0] };
+      }));
+      for (const l of all) assert.ok(l.off.every((d) => Math.abs(d) <= 1), `${id}: ${l.name}: its pin isn't in the middle: ${l.off.join(', ')}`);
+      return (name: string) => all.find((l) => l.name === name)!.look;
+    };
+    const rest = await looks();
+    assert.notEqual(rest('Unpin Notes'), rest('Pin Tide'), id);
+    assert.equal(rest('Pin Reading ruler'), rest('Pin Tide'), `${id}: only for that`);
+    // (Pressed, the pointer is still on it: what it is now is seen there too.)
+    const plain = (await looks('Pin Tide'))('Pin Tide'), full = (await looks('Unpin Notes'))('Unpin Notes');
+    assert.notEqual(full, plain, `${id}: under the pointer`);
+    assert.notEqual(rest('Unpin Notes'), plain, `${id}: not pinned, the pointer on it, as one that is`);
   });
 
   each('in a small window a split\'s panes end at the page\'s edge and a wide sidebar leaves the page its room', ['arcadia', 'dos'], async (s) => {
@@ -155,8 +198,44 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
         assert.ok(m.panes.every(([l, r]) => l >= m.page[0] - 1 && r <= m.page[1] + 1 && r - l > 40), `${size[0]}: ${JSON.stringify(m)}`);
       });
     }
+    // One of them opened by its arrow has nearly all the room, the others a strip with an arrow of their own.
+    await s.host({ paneMinimums: Object.fromEntries((await s.page.locator('m-pane').evaluateAll((all) => all.map((p) => p.getAttribute('m-pane-id')!))).map((id) => [id, [500, 300]])), paneTiles: true });
+    const arrows = s.page.locator('m-pane-open');
+    await eventually(async () => assert.equal(await arrows.count(), 3, 'an arrow on each'));
+    for (const i of [1, 2]) {
+      await s.page.locator('m-pane').nth(i).locator('m-pane-open').click();
+      await eventually(async () => {
+        const m = await measured();
+        const [a, b] = m.page, wide = m.panes.map(([l, r]) => r - l);
+        assert.ok(wide[i] >= (b - a) - 2 * 64 - 40, `the one opened: ${JSON.stringify(m)}`);
+        assert.ok(wide.every((w) => w >= 60) && m.panes.at(-1)![1] <= b + 1, `the others in reach: ${JSON.stringify(m)}`);
+      });
+    }
+    await s.page.locator('m-pane-open[m-opened]').click();
     await s.page.setViewportSize({ width: FULL[0], height: FULL[1] });
     await eventually(async () => assert.deepEqual(await measured(), wide, 'and as it was again with room for it'));
+  });
+
+  each('a pane as narrow as a small window makes it keeps its options and its close, and an address only with room for a word', ['arcadia', 'aero', 'metro', 'one-ui', 'dos'], async (s, id) => {
+    for (const [size, split, sidebarWidth] of [[SMALL, 3, 260], [LEAST, 3, 260], [SMALL, 2, 495], [LEAST, 2, 495], [[900, 600], 3, 260], [[980, 600], 3, 260]] as const) {
+      await s.mount({ size: [...size], library: { full: true, split, axis: 'horizontal' }, settings: { pageToolbar: true, sidebarWidth } });
+      const bars = await s.page.locator('m-page-toolbar').evaluateAll((all) => all.map((bar) => {
+        const { left, right, width } = bar.getBoundingClientRect();
+        const seen = [...bar.querySelectorAll<HTMLElement>('button')].filter((b) => b.offsetWidth).map((b) => {
+          const r = b.getBoundingClientRect(), x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2;
+          return { tool: b.dataset.tool ?? 'address', inside: r.left >= left - 1 && r.right <= right + 1, hit: x > left && x < right && b.contains(document.elementFromPoint(x, y)), width: r.width };
+        });
+        return { width, seen };
+      }).filter((b) => b.width));
+      const said = `${id} ${size.join(' × ')}, ${split} panes: ${JSON.stringify(bars)}`;
+      assert.equal(bars.length, split, said);
+      for (const bar of bars) {
+        for (const b of bar.seen) assert.ok(b.inside && b.hit, `${b.tool} cut away, ${said}`);
+        for (const tool of ['panes', 'close']) assert.ok(bar.seen.some((b) => b.tool === tool), `no ${tool}, ${said}`);
+        const address = bar.seen.find((b) => b.tool === 'address');
+        assert.ok(!address || address.width >= 60, `an address of a letter, ${said}`);
+      }
+    }
   });
 
   each('a pane\'s narrow toolbar: the address after Forward, the site controls in the pane\'s menu', ['dos', 'one-ui', 'arcadia'], async (s) => {
@@ -205,6 +284,20 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
     await page.keyboard.press('Escape');
     await page.mouse.up();
     assert.deepEqual(during, before);
+  });
+
+  each('the loader after a card is where it was before it', ['arcadia', 'aero', 'metro', 'one-ui'], async (s) => {
+    const words = () => s.page.evaluate(async () => {
+      T.rtPageState('loading', 'Google Chrome', 'com.google.Chrome');
+      await T.rtFrames(2);
+      const [w, p] = ['.opening-label', 'm-page-loader'].map((q) => document.querySelector(q)!.getBoundingClientRect());
+      return Math.round((w.top + w.bottom - p.top - p.bottom) / 2);
+    });
+    await s.mount({ size: LEAST, library: { full: true } });
+    const before = await words();
+    await s.page.evaluate(async () => { T.rtPageState('outside', 'Google Chrome', 'com.google.Chrome', null, true); await T.rtFrames(2); });
+    assert.ok(await s.page.locator('m-page-restore').count(), 'the card there');
+    assert.equal(await words(), before, 'the card pushed it up');
   });
 
   each('the card in the page\'s place: its words whole, what to do under them, all inside the page in any window, in every theme', PACKAGE_THEMES, async (s) => {

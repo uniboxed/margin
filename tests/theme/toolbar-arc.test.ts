@@ -326,6 +326,8 @@ for (const [name, engine] of ENGINES) {
         near(boxes[1][0] - boxes[0][0], 20, 'the address from Copy URL');
         assert.deepEqual([boxes[0][1], boxes[0][2], boxes[1][2]], [24, 24, 24]);
       }
+      // (A narrow sidebar: one of 260 takes less in the smallest of these windows, and the bar is wider.)
+      await page.evaluate(() => T.rtSettings({ sidebarWidth: 200 }));
       const sidebar = 1200 - (await bars(page))[0].width;
       for (const [width, gone] of [[600, []], [420, []], [360, ['reload']], [290, ['reload', 'controls', 'copy']]] as const) {
         await page.setViewportSize({ width: Math.round(width + sidebar), height: 600 });
