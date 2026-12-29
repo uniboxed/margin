@@ -103,7 +103,7 @@
 .luna .start .result > .detail { grid-area: 2 / 2; font-size: 11px; line-height: 14px; }
 .luna .start .result:has(> .detail) > .spacer, .luna .start .detail .dash { display: none; }
 
-.luna .start-more { position: absolute; z-index: 6; box-sizing: border-box; left: calc(50% - var(--start-w) / 2); bottom: calc(50% - var(--start-h) / 2); width: var(--start-w); height: var(--start-h); pointer-events: none; font: 13px/1.2 var(--k-font); color: #fff; }
+.luna .start-more { position: absolute; z-index: 55; box-sizing: border-box; left: calc(50% - var(--start-w) / 2); bottom: calc(50% - var(--start-h) / 2); width: var(--start-w); height: var(--start-h); pointer-events: none; font: 13px/1.2 var(--k-font); color: #fff; }
 .arcadia.luna:not([data-sidebar="hidden"], [data-sidebar="peek"]) .start-more { left: 0; bottom: var(--k-foot); }
 .luna .start-places { position: absolute; top: 84px; right: 2px; bottom: 40px; width: calc(var(--start-side) - 2px); box-sizing: border-box; padding: 5px 4px; overflow: hidden auto; overscroll-behavior: none; pointer-events: auto; border-top: 2px solid #f0912b; border-left: 1px solid light-dark(#95bdee, #46588f); background: light-dark(#d3e5fa, #26304f); color: light-dark(#0b2a66, #e2eaff); }
 .arcadia.luna .start-place { display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 7px; border-radius: 0; color: inherit; font: inherit; text-align: left; }

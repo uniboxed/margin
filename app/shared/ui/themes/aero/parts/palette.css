@@ -84,7 +84,7 @@
 .aero .start .search > * { position: relative; }
 .aero .start .query { font-size: 14px; }
 .aero .start .site-pill { order: 1; }
-.aero .start-more { position: absolute; z-index: 6; left: calc(2px + var(--start-w) - var(--start-side)); bottom: var(--start-up, 8px); box-sizing: border-box; display: flex; flex-direction: column; width: var(--start-side); height: var(--start-h); padding: 0 9px 9px 4px; color: #ffffff; font: 14px/1.3 var(--k-font); }
+.aero .start-more { position: absolute; z-index: 55; left: calc(2px + var(--start-w) - var(--start-side)); bottom: var(--start-up, 8px); box-sizing: border-box; display: flex; flex-direction: column; width: var(--start-side); height: var(--start-h); padding: 0 9px 9px 4px; color: #ffffff; font: 14px/1.3 var(--k-font); }
 .arcadia.aero[data-sidebar="peek"] .start-more { left: calc(var(--layer-left, calc(var(--float-inset) + var(--width))) + 8px + var(--start-w) - var(--start-side)); }
 .arcadia.aero[data-side="right"][data-sidebar="peek"] .start-more { left: auto; right: calc(var(--float-inset) + var(--width) + 8px); }
 /* (The space's picture in its glass frame, half out of the menu's top.) */
