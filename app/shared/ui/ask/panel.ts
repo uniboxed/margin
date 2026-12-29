@@ -1,5 +1,7 @@
 // One talk per window. Its script stays loaded across space and theme switches, while the box belongs to the space
 // in front. A closed box holds no elements, subscription or clock. The app keeps the actual history.
+import { themeCard } from '../theme-edit/card.ts';
+import { themeEditor } from '../theme-edit/editor.ts';
 import type { Rt } from '../runtime.ts';
 import { aiList, modelMenu } from './ais.ts';
 import { drawCard, type Controls } from './cards.ts';
@@ -19,7 +21,7 @@ export interface AskPanel {
   close(): void,
   field(): HTMLElement | null,
   update(on: boolean): void,
-  destroy(): void,
+  destroy(keepDrawing?: boolean): void,
   readonly small: boolean,
 }
 
@@ -36,6 +38,7 @@ export function askPanel(at: AskAt): AskPanel {
   keep.set(host, saved);
   const { talk } = saved;
   let gone = false, subscription: (() => void) | undefined, warmed = false, sending = false;
+  let editor: ReturnType<typeof themeEditor> | undefined, selectedRow: string | undefined;
   let list: ReturnType<typeof aiList> | undefined;
   let page: 'history' | 'models' | 'add' | 'sent' | 'link' | null = null;
   let sendingText = '', searchText = '', sentText: string | null = null;
@@ -84,6 +87,12 @@ export function askPanel(at: AskAt): AskPanel {
       draw();
       void ui.ask('ask.sent');
     },
+    theme(card, box) {
+      themeCard(rt, ui, card, box, (mode, row) => {
+        selectedRow = row;
+        at.change(mode);
+      });
+    },
     refresh: () => draw(),
   };
   function warn(line: string) {
@@ -114,7 +123,7 @@ export function askPanel(at: AskAt): AskPanel {
   function submit() {
     const text = field.value.trim();
     if (!enabled || !text || sending) return;
-    if (talk.busy) {
+    if (talk.busy && !talk.waiting) {
       if (!talk.queued) { talk.queued = text; write(''); draw(); }
       else warn('A question is waiting. Remove it to queue another.');
       return;
@@ -210,7 +219,7 @@ export function askPanel(at: AskAt): AskPanel {
   function contents() {
     paragraph = null;
     lastWords = '';
-    if (!talk.turns.size) return [start()];
+    if (!talk.turns.size) return talk.busy ? [el('div', 'line note', pulse(), talk.status.text)] : [start()];
     const blocks: HTMLElement[] = [];
     let previous = '';
     for (const t of talk.turns.values()) {
@@ -242,11 +251,15 @@ export function askPanel(at: AskAt): AskPanel {
     void ui.ask('ai.list');
   }
   function drawBar() {
-    const { kind, text, undo } = talk.status;
-    const open = () => { if (kind === 'question' || kind === 'error') at.change('talk'); restore(); };
+    const { kind, text, undo } = face !== 'talk' && !talk.busy && !talk.waiting ? { kind: 'done', text: names[face], undo: '' } : talk.status;
+    const open = () => {
+      if (kind === 'question' || kind === 'error') { page = null; at.change('talk'); }
+      if (saved.small) restore();
+    };
     const mark = kind === 'busy' ? pulse() : el('span', 'mark', kind === 'question' ? '?' : kind === 'error' ? '!' : talk.last ? '✓' : '↗');
     mark.setAttribute('aria-hidden', 'true');
     const label = button('Open Ask', open, 'open');
+    label.setAttribute('aria-label', 'Open Ask');
     label.replaceChildren(mark, el('span', 'cut', text));
     label.title = text;
     const actions = [label];
@@ -269,6 +282,7 @@ export function askPanel(at: AskAt): AskPanel {
     warning.hidden = saved.small;
     if (saved.small) return drawBar();
     const title = button('Earlier talks', () => { searchText = ''; page = 'history'; draw(); focus(); void ui.ask('ask.open'); }, 'title');
+    title.setAttribute('aria-label', 'Earlier talks');
     title.replaceChildren(el('span', 'cut', talk.title), '⌄');
     const top: HTMLElement[] = [];
     if (page || face !== 'talk') {
@@ -296,7 +310,10 @@ export function askPanel(at: AskAt): AskPanel {
       else redraw(body, el('pre', 'sent', text), el('div', 'actions', button('Copy', () => ui.copy(text)), button('Done', back, 'btn main')));
     }
     else if (page === 'link') redraw(body);
-    else if (face !== 'talk') redraw(body, el('h2', '', names[face]));
+    else if (face !== 'talk') {
+      editor ??= themeEditor(rt, { theme: rt.themeInfo.worn, mode: face, change: at.change, row: selectedRow });
+      if (editor.box.parentNode !== body) redraw(body, editor.box);
+    }
     else redraw(body, ...contents());
     if (talk.warning) warn(talk.warning);
     fit();
@@ -320,7 +337,7 @@ export function askPanel(at: AskAt): AskPanel {
     }, Math.max(0, 50 - (performance.now() - atTime)));
   }
   function listen() {
-    if (!enabled || subscription) return;
+    if (!enabled || subscription || face !== 'talk' && !talk.busy) return;
     subscription = host.onAsk?.((message) => {
       if (gone) return;
       if (message.type === 'ask.sent') {
@@ -360,21 +377,21 @@ export function askPanel(at: AskAt): AskPanel {
     });
     void ui.ask('ask.open');
   }
-  function animate() {
-    if (motion()) box.animate([{ transform: 'translateY(8px) scale(.96)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 195, easing: 'ease-out' });
+  function animate(from = 'translateY(8px) scale(.96)') {
+    if (motion()) box.animate([{ transform: from, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 195, easing: 'ease-out' });
   }
   function minimize() {
     saved.small = true;
     const active = (box.getRootNode() as ShadowRoot).activeElement;
     if (active instanceof HTMLElement) active.blur();
     draw();
-    animate();
+    animate('translateY(-5px) scale(1.13,1.35)');
   }
   function restore() {
     saved.small = false;
     at.size(false, false);
     draw();
-    animate();
+    animate('translateY(6px) scale(.82,.74)');
     focus();
   }
   function dismiss() {
@@ -404,25 +421,30 @@ export function askPanel(at: AskAt): AskPanel {
   return {
     get small() { return saved.small; },
     show(next, text) {
+      if (next === 'talk') { editor?.destroy(); editor = undefined; selectedRow = undefined; }
+      else if (face !== next) editor?.show(next);
       face = next;
+      listen();
       page = null;
       if (saved.small) restore(); else { draw(); focus(); }
       if (text) write(text);
     },
     close, field: () => saved.small ? null : composer.hidden ? body : field,
     update(on) {
+      editor?.update();
       if (on === enabled) return;
       enabled = on;
       if (on) listen();
       else { subscription?.(); subscription = undefined; talk.busy = false; }
       draw();
     },
-    destroy() {
+    destroy(keepDrawing = false) {
       gone = true;
+      editor?.destroy();
       clearTimeout(paint);
       subscription?.();
       box.removeEventListener('keydown', keys);
-      box.replaceChildren();
+      if (!keepDrawing) box.replaceChildren();
     },
   };
 }

@@ -182,6 +182,51 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.ok(await panel.getByText('The connection stopped.').isVisible());
         assert.deepEqual(errors, []);
       });
+
+      await t.test('the editor still works with Ask off and holds only a preview, even with the answer late', async () => {
+        const { page, errors } = await open(['themeChanges']);
+        const panel = page.locator('margin-ask .panel');
+        const last = (type: string) => page.evaluate((type) => (window as any).requests.filter((r: any) => r.type === type).at(-1)?.payload, type);
+        await page.evaluate(() => {
+          const w = window as any;
+          w.answer = ({ type, payload }: any) => {
+            if (type === 'theme.look') return new Promise((done) => { w.endLook = () => done({ values: {} }); });
+            if (type === 'theme.changes') return {
+              id: payload.theme, base: 'arcadia', name: null, fields: { warmth: 0, strength: 0, light: 'auto', rows: 'normal' },
+              original: false, turns: [], spaces: [{ id: 'home', name: 'Home' }, { id: 'office', name: 'Office' }],
+              changes: [{ id: 'r1', name: 'Warmer buttons', at: 10, on: true, by: 'asked', wish: 'Make it warmer', parts: [
+                { what: 'warmth', name: 'Warmer colors', on: true }, { what: 'accent', name: 'Gold buttons', on: true, covered: { name: 'Red buttons', row: 'r2' } },
+              ] }],
+            };
+          };
+        });
+        await key(page, 'ask-intelligence');
+        assert.equal(await page.locator('margin-ask,button.ask').count(), 0);
+        await key(page, 'edit-theme');
+        const hold = panel.getByText('Hold to See the Original');
+        await hold.waitFor();
+        assert.equal(await panel.locator('textarea:visible').count(), 0);
+        await hold.press('Space');
+        await page.evaluate(() => (window as any).endLook());
+        assert.equal((await last('theme.look')).to, 'original');
+        assert.equal(await hold.getAttribute('aria-pressed'), 'false');
+        assert.equal(await last('theme.change'), undefined);
+        await panel.getByText('Warmer', { exact: true }).click();
+        assert.deepEqual((await last('theme.change')).parts, [{ what: 'warmth', by: 1 }]);
+        await panel.getByText('Changes', { exact: true }).click();
+        await panel.locator('.disclose').click();
+        await panel.getByText('Covered by Red buttons').waitFor();
+        await panel.getByRole('switch', { name: 'Gold buttons' }).click();
+        const sent = await last('theme.turn');
+        assert.deepEqual([sent.rows, sent.parts, sent.on], [['r1'], ['accent'], false]);
+        await panel.locator('summary').getByText('More', { exact: true }).click();
+        await panel.getByText('Delete Changes…').click();
+        assert.equal(await last('theme.delete'), undefined);
+        await panel.getByText('Cancel').click();
+        assert.equal(await last('ask.open'), undefined);
+        assert.deepEqual(errors, []);
+        await page.close();
+      });
     } finally {
       await browser.close();
     }

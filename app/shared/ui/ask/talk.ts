@@ -34,13 +34,14 @@ export class Talk {
   edits = new Map<string, Record<string, string>>();
   get chosen() { return this.rows.find((r) => r.chosen === true); }
   get last() { return Array.from(this.turns.values()).at(-1); }
-  get title() { return words(this.earlier.find((r) => r.id === this.chat)?.name) || this.turns.values().next().value?.text.slice(0, 60) || 'Ask'; }
+  get title() { return words(this.earlier.find((r) => r.id === this.chat)?.name) || 'Ask'; }
   get waiting() {
     const open = Array.from(this.last?.cards.values() ?? []).filter((c) => c.state === 'open');
     return open.find((c) => ['permission', 'choice', 'question', 'address', 'connect'].includes(words(c.kind)));
   }
   get status() {
     const last = this.last, waiting = this.waiting;
+    if (this.warning && !this.busy) return { kind: 'error', text: this.warning };
     const cards = Array.from(last?.cards.values() ?? []);
     const error = cards.find((c) => c.state === 'open' && ['trouble', 'limit'].includes(words(c.kind)));
     const done = cards.find((c) => c.kind === 'done');
