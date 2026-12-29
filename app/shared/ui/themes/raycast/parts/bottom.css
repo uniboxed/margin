@@ -25,7 +25,7 @@
 /* (Its key first, then the arrows, then what Copy URL says: Actions stays.) */
 @container (max-width: 299px) { .arcadia.raycast .margin-sidebar .rc-more svg.k-i { display: none; } .raycast .rc-more { padding-right: 12px; } }
 @container (max-width: 262px) { .raycast .rc-act .rc-cap { display: none; } }
-@container (max-width: 226px) { .raycast .rc-act.rc-first:not(:only-child) { display: none; } }
+@container (max-width: 226px) { .raycast .rc-act.rc-first:not(:only-child) { display: none; } .raycast .rc-act + .rc-act.rc-more::after { display: none; } }
 @container (max-width: 160px) { .raycast .rc-act { padding: 0 9px; } .raycast .rc-more .rc-act-words { display: none; } .arcadia.raycast .margin-sidebar .rc-more svg.k-i { display: block; } .raycast .rc-more { padding: 0 10px; } }
 /* A download on its way: a line filling at the Library's foot. */
 .raycast .receiving { position: absolute; left: 9px; right: 9px; bottom: 4px; height: 2px; overflow: hidden; border-radius: 1px; background: var(--k-line); }

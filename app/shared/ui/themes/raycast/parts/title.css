@@ -17,5 +17,5 @@
 .raycast .space-title > .m-renaming[contenteditable] ~ :is(.rc-count, .title-more), .raycast .space-title:has(> .m-renaming[contenteditable]) > .title-chevron { visibility: hidden; }
 /* (The editor has the name in it.) */
 .raycast .space-pane:has(> .editor-slot > .editor) .space-title { display: none; }
-.arcadia.raycast[m-starting] .space-title > .title { width: 72px; height: 10px; border-radius: 5px; background: var(--k-press); }
+.arcadia.raycast[m-starting] .space-title > .title { width: 72px; height: 10px; border-radius: 5px; background: var(--k-press); color: transparent; }
 @media (prefers-reduced-motion: no-preference) { .raycast .title-chevron svg { transition: transform 200ms var(--row-press); } }

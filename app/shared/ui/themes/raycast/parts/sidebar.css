@@ -69,6 +69,7 @@
 .raycast .spaces[m-crowded] .chip-face { height: 28px; }
 .raycast .spaces[m-crowded] .chip-face::before { inset: 0 .5px; }
 .arcadia.raycast[m-starting] .spaces::before { content: ""; width: 96px; height: 20px; border-radius: 6px; background: var(--k-hover); }
+.arcadia.raycast[m-starting] .spaces > * { display: none; }
 /* Its name and its key, under it. */
 .raycast .chip-tip { position: absolute; z-index: 6; left: 0; top: calc(100% + 6px); max-width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 7px 0 11px; border-radius: 9px; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); color: var(--k-surface-fg); font: 500 12px/16px var(--k-font); white-space: nowrap; visibility: hidden; opacity: 0; pointer-events: none; }
 .raycast .chip-tip:not(:has(.tip-keys)) { padding-right: 11px; }
