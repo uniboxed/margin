@@ -1,0 +1,123 @@
+//! The readers: a browser's files as bytes in, a [`Plan`] out. No file is opened here: [`wanted`] says which ones a format
+//! needs, whoever may open files hands them over ([`Given`]).
+//!
+//! They're strangers' files. A part with another shape than expected is left out and counted, never a stop; a loop, a
+//! folder a thousand deep or a size past every reason ends in an answer; nothing in them is run or followed.
+//!
+//! Each format is a file of its own here and one line in [`READERS`]: leaving one out takes those away.
+
+pub mod arc;
+
+use serde_json::Value;
+
+use super::plan::Plan;
+use super::{FILE_MAX, UNPACKED_MAX, Why};
+use crate::browsers::sources::Format;
+
+/// How a file is handed over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Take {
+    /// As it is.
+    Bytes,
+    /// A property list, as JSON.
+    PropertyList,
+    /// This question's rows, as a JSON list of objects by the columns' names. (A database another app has open is
+    /// copied first, into a folder of Margin's own that's removed at once.)
+    Rows(&'static str),
+    /// Not opened: only that it's there, and when it last changed.
+    Time,
+}
+
+/// When a file is handed over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum When {
+    /// Always, if it's there.
+    Always,
+    /// Only if [`read`] answered [`Why::Broken`] without it: a copy the browser keeps.
+    Spare,
+}
+
+/// One of the files a format is in: its place in the source's folder, `*` for a name (or a part of one) that differs.
+/// Only regular files, no link that leads out of the folder, none past [`FILE_MAX`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Wanted {
+    pub path: &'static str,
+    pub take: Take,
+    pub when: When,
+}
+
+/// A file handed over.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Given {
+    /// Its place in the source's folder, with `/` between the names.
+    pub path: String,
+    /// Its bytes, or the JSON [`Take`] asks for; none for [`Take::Time`].
+    pub bytes: Vec<u8>,
+    /// When it last changed (ms since 1970).
+    pub at: f64,
+}
+
+struct Reader {
+    format: Format,
+    wanted: &'static [Wanted],
+    read: fn(&str, &[Given]) -> Result<Plan, Why>,
+}
+
+const READERS: &[Reader] = &[
+    Reader { format: Format::ArcSidebar, wanted: arc::WANTED, read: arc::read },
+];
+
+/// The files a format is in. None: there's no reader for it, only for a bookmarks file.
+pub fn wanted(format: Format) -> &'static [Wanted] {
+    READERS.iter().find(|r| r.format == format).map_or(&[], |r| r.wanted)
+}
+
+/// What the files have for Margin. `app`: the source's id. [`Why::WrongFolder`]: none of them is one of that browser's.
+pub fn read(format: Format, app: &str, files: &[Given]) -> Result<Plan, Why> {
+    let reader = READERS.iter().find(|r| r.format == format).ok_or(Why::Unknown)?;
+    let max = |f: &Given| match reader.wanted.iter().find(|w| place(w.path, &f.path).is_some()).map(|w| w.take) {
+        Some(Take::Rows(_) | Take::PropertyList) => UNPACKED_MAX,
+        _ => FILE_MAX,
+    };
+    if files.iter().any(|f| f.bytes.len() > max(f)) {
+        return Err(Why::Broken);
+    }
+    let plan = (reader.read)(app, files)?;
+    if plan.is_empty() { Err(Why::Empty) } else { Ok(plan) }
+}
+
+/// What a file's path has where the wanted one has its `*` (nothing, when it has none). None: another file.
+fn place<'a>(wanted: &str, path: &'a str) -> Option<&'a str> {
+    let Some((before, after)) = wanted.split_once('*') else {
+        return (wanted == path).then_some("");
+    };
+    let part = path.strip_prefix(before)?.strip_suffix(after)?;
+    (!part.is_empty() && !part.contains('/')).then_some(part)
+}
+
+/// The files at one place, each with what stands for its `*`.
+fn at<'a>(files: &'a [Given], wanted: &str) -> Vec<(&'a str, &'a Given)> {
+    files.iter().filter_map(|f| Some((place(wanted, &f.path)?, f))).collect()
+}
+
+/// A file's JSON. (Deeper than the parser goes, 128 levels, is broken too: nobody's file is.)
+fn json(f: &Given) -> Result<Value, Why> {
+    serde_json::from_slice(f.bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&f.bytes)).map_err(|_| Why::Broken)
+}
+
+fn text(v: Option<&Value>) -> &str {
+    v.and_then(Value::as_str).unwrap_or_default()
+}
+
+/// A colour from three parts, each 0 to 1 (outside of that: the nearest).
+fn hex([r, g, b]: [f64; 3]) -> String {
+    let part = |x: f64| if x.is_finite() { (x.clamp(0.0, 1.0) * 255.0).round() as u8 } else { 0 };
+    format!("#{:02x}{:02x}{:02x}", part(r), part(g), part(b))
+}
+
+/// The key of the profile there's only one of, and of a bookmarks file, which doesn't say its own: so both give the same
+/// ids.
+const ONLY: &str = "Default";
+
+#[cfg(test)]
+mod tests;

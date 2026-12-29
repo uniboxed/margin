@@ -38,6 +38,7 @@ mod library;
 pub mod look;
 pub mod marks;
 pub mod plan;
+pub mod read;
 pub mod record;
 
 pub use apply::{Choice, Done, Here, TakenOut};
