@@ -1,31 +1,100 @@
-/* Linear's look on Arcadia's window (looks/base.css): its colours, type and corners. */
+/* Linear (DESIGN.md): a list of work. A frame a shade dimmer than the page, the page in a panel with a hairline round it
+   and a header that says where you are; rows of 28 with a round mark for their state; gray in four steps, one violet,
+   hardly ever filled. Its parts are in parts/; here are its tokens, in both modes, and what it doesn't own. */
 .arcadia.linear {
   --space-default: #5e6ad2;
   --k-font: Inter, system-ui, sans-serif;
   --k-tint: 0%;
-  --k-base-light: #f5f5f6;
-  --k-base-dark: #0f1011;
+  --k-base-light: #f4f4f5;
+  --k-base-dark: #08090a;
   --k-own: 0%;
-  --k-accent: light-dark(#4f5abf, #a3acff);
-  --k-fg: light-dark(#1b1b1f, #f7f8f8);
-  --k-muted: light-dark(#5f6069, #9a9ca4);
-  --k-hover: color-mix(in srgb, var(--k-fg) 7%, transparent);
-  --k-active: color-mix(in srgb, var(--k-fg) 12%, transparent);
-  --k-behind: color-mix(in srgb, var(--k-fg) 5%, transparent);
-  --k-line: light-dark(#e4e4e8, #26272b);
-  --k-field: light-dark(#ffffff, #17181a);
-  --k-field-hover: light-dark(#ffffff, #17181a);
+  --k-accent: #5e6ad2;
+  /* The four grays: what's in front, what's in a list, what's beside it, what's switched off. */
+  --k-fg: light-dark(#23252a, #f7f8f8);
+  --ln-list: light-dark(#3c4149, #d0d6e0);
+  --k-muted: light-dark(#66656e, #8a8f98);
+  --ln-faint: light-dark(#8c8b93, #62666d);
+  --k-hover: light-dark(rgb(0 0 0 / 4%), rgb(255 255 255 / 5%));
+  --k-press: light-dark(rgb(0 0 0 / 9%), rgb(255 255 255 / 11%));
+  --k-active: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 9%));
+  --k-behind: light-dark(rgb(0 0 0 / 3%), rgb(255 255 255 / 4%));
+  --k-line: light-dark(rgb(0 0 0 / 9%), rgb(255 255 255 / 9%));
+  --k-field: light-dark(#ffffff, #141516);
+  --k-field-hover: light-dark(#fbfbfc, #191a1b);
   --k-surface: light-dark(#ffffff, #17181a);
-  --k-surface-fg: light-dark(#1b1b1f, #f7f8f8);
-  --k-surface-muted: light-dark(#5f6069, #9a9ca4);
-  --k-select: light-dark(#4f5abf, #a3acff);
-  --k-select-fg: light-dark(#ffffff, #101012);
-  --k-page: light-dark(#f5f5f6, #0f1011);
-  --k-page-card: light-dark(#ffffff, #17181a);
-  --k-shadow: 0 0 0 1px var(--k-line), 0 6px 18px rgb(0 0 0 / 12%);
-  --k-r: 6px;
-  --k-r-field: 6px;
+  --k-surface-fg: light-dark(#23252a, #f7f8f8);
+  --k-surface-muted: light-dark(#66656e, #8a8f98);
+  --k-surface-line: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 10%));
+  --k-select: light-dark(#f2f2f4, #232428);
+  --k-page: light-dark(#fdfdfd, #0f1011);
+  --k-page-card: light-dark(#ffffff, #151618);
+  --k-shadow: 0 0 0 1px var(--k-surface-line), 0 4px 12px light-dark(rgb(0 0 0 / 7%), rgb(0 0 0 / 30%)), 0 12px 32px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 40%));
+  /* Rows and corners. */
+  --k-row: 28px;
+  --k-gap: 1px;
+  --k-row-pad: 8px;
+  --k-icon-gap: 8px;
+  --k-tile: 28px;
+  --k-tile-gap: 4px;
+  --k-fav-end: 8px;
+  --k-r: 7px;
+  --k-r-field: 7px;
   --k-r-card: 10px;
-  --own-paper: light-dark(#f5f5f6, #0f1011); --own-ink: light-dark(#1b1b1f, #f7f8f8); --own-surface: light-dark(#ffffff, #17181a); --own-line: light-dark(#e4e4e8, #26272b);
-  --own-key: light-dark(#4f5abf, #a3acff); --own-r: 10px; --own-font: Inter, system-ui, sans-serif;
+  --k-size: 13px;
+  --k-weight: 450;
+  --k-active-weight: 510;
+  --k-mark: 16px;
+  --k-mark-s: 14px;
+  --k-mark-menu: 16px;
+  --k-sound: 1;
+  /* Its own: the panel, a filled button (the ink turned round), the violet's words, the ring round what has the keys. */
+  --ln-panel: var(--k-page);
+  --ln-band: light-dark(rgb(0 0 0 / 3%), rgb(255 255 255 / 4%));
+  --ln-words: color-mix(in srgb, var(--accent) 72%, var(--k-fg));
+  --ln-soft: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 7%));
+  --ln-soft-hover: light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 11%));
+  --ln-key: light-dark(#ffffff, #232428);
+  --ln-invert: light-dark(#23252a, #e5e5e6);
+  --ln-on-invert: light-dark(#ffffff, #0f1011);
+  --ring: color-mix(in srgb, var(--accent) 82%, light-dark(#000000, #ffffff));
+  --drop: var(--ring);
+  --quick: 100ms;
+  --quad: cubic-bezier(.25, .46, .45, .94);
+  --quart: cubic-bezier(.165, .84, .44, 1);
+  /* A thing's state, as a mark says it: open, in front (and loading), done, stopped. */
+  --ln-open: light-dark(#8c8b93, #7d828b);
+  --ln-front: light-dark(#c88a00, #f0bf00);
+  --ln-done: var(--accent);
+  --ln-green: light-dark(#1d8a37, #27a644);
+  --ln-orange: light-dark(#d9571b, #fc7840);
+  --ln-red: light-dark(#d03a3a, #eb5757);
+  /* The window: the page's panel 8 px in, its header over it. */
+  --frame-radius: 10px;
+  --float-inset: 8px;
+  --float-radius: 12px;
+  --k-lid: 40px;
+  --head: 32px;
+  --own-paper: var(--k-surface); --own-ink: var(--k-surface-fg); --own-surface: var(--k-page-card); --own-line: var(--k-surface-line);
+  --own-key: var(--ln-words); --own-r: 10px; --own-font: var(--k-font);
 }
+/* (Margin's toolbar over the page has the address and the ways back: the page's header goes, and the page has its corners.) */
+.arcadia.linear[m-page-toolbar] { --k-lid: 0px; }
+@media (prefers-contrast: more) {
+  .arcadia.linear {
+    --k-muted: light-dark(#45444c, #c4c8d0);
+    --ln-faint: light-dark(#5a5962, #a6abb4);
+    --ln-list: var(--k-fg);
+    --k-line: light-dark(rgb(0 0 0 / 52%), rgb(255 255 255 / 54%));
+    --k-surface-muted: light-dark(#45444c, #c4c8d0);
+    --k-surface-line: light-dark(rgb(0 0 0 / 52%), rgb(255 255 255 / 54%));
+    --ln-open: light-dark(#55545c, #c4c8d0);
+    --ln-front: light-dark(#8a5e00, #f0bf00);
+  }
+}
+
+/* The page's panel: a hairline round it and its header as one, no shadow. */
+.arcadia.linear .card-edge { box-shadow: 0 0 0 1px var(--k-line); }
+.arcadia.linear:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge, .arcadia.linear .page[m-resize-clipped] ~ .card-edge { box-shadow: none; }
+.arcadia.linear .page[m-resize-clipped]::after { box-shadow: 0 0 0 1px var(--k-line); }
+.arcadia.linear[m-page-slides].library-wide:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: 0 0 0 1px var(--k-line); opacity: calc(1 - var(--lib-p)); }
+.arcadia.linear[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { border-radius: var(--card-radius); }

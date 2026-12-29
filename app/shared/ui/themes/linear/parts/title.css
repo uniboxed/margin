@@ -1,0 +1,22 @@
+/* The workspace that's open: its square in the space's color, its name, a chevron right after it; a slab under the pointer. */
+.linear .margin-sidebar .space-title { position: relative; display: inline-flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: 100%; height: var(--head); padding: 0 6px 0 6px; border-radius: 7px; color: var(--fg); }
+.linear .margin-sidebar .space-title:hover { background: var(--hover); }
+.linear .margin-sidebar .space-title:has(> .title-more:active) { background: var(--press); }
+.linear .margin-sidebar .space-title > * { pointer-events: none; }
+.linear .margin-sidebar .space-title > :is(.title, .title-more) { pointer-events: auto; }
+.linear .margin-sidebar .space-title :is(.emoji, .ln-abbr) { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; background: var(--space-color); color: #ffffff; font-size: 12px; line-height: 1; box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 14%)); }
+.linear .margin-sidebar .space-title .ln-abbr { font-size: 10px; font-weight: 600; }
+@supports (color: oklch(from red calc(l * 2) 0 0)) { .linear .margin-sidebar .space-title :is(.emoji, .ln-abbr) { color: oklch(from var(--space-color) calc((0.7 - l) * 1000) 0 0); } }
+.linear .margin-sidebar .space-title:not(.iconless) .ln-abbr, .linear .margin-sidebar .space-title.iconless .emoji { display: none; }
+.linear .margin-sidebar .space-title .title { position: relative; z-index: 1; flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: 13px; font-weight: 560; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
+.linear .margin-sidebar .space-title .title.m-renaming { flex: 1 0 80px; }
+.linear .margin-sidebar .space-title .title-more { flex: none; display: grid; place-items: center end; width: 14px; height: 20px; margin-left: -4px; padding: 0; color: var(--muted); }
+.linear .margin-sidebar .space-title .title-more::after { content: ""; position: absolute; inset: 0; border-radius: 7px; } /* (all of the row is its press) */
+.arcadia.linear .margin-sidebar .space-title .title-more svg.k-i { width: 14px; height: 14px; opacity: 1; }
+.linear .margin-sidebar .space-title:hover .title-more { color: var(--fg); }
+.linear .margin-sidebar .space-title .title-more:focus-visible { outline: none; }
+.linear .margin-sidebar .space-title .title-more:focus-visible::after { outline: 2px solid var(--ring); outline-offset: -2px; }
+.linear .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ .title-more { visibility: hidden; }
+.arcadia.linear[m-starting] .space-title :is(.emoji, .ln-abbr) { background: var(--press); color: transparent; box-shadow: none; }
+.arcadia.linear[m-starting] .space-title .title { width: 76px; height: 10px; border-radius: 4px; background: var(--press); }
+.arcadia.linear[m-starting] .space-title .title-more { visibility: hidden; }
