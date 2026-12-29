@@ -127,6 +127,8 @@
 }
 
 /* The window: the rail and the list side by side, under the bar (docked) or the panel's first rows. */
+/* Without a player the list and its thumb reach the panel's rounded foot. */
+.arcadia.material:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mat-beside { clip-path: inset(0 round 0 0 var(--panel-radius) var(--panel-radius)); }
 .material .mat-beside { flex: 1; display: flex; min-height: 0; margin: 0 calc(-1 * var(--pad)); }
 .material .mat-rail { position: relative; z-index: 2; flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px; box-sizing: border-box; width: calc(var(--rail) - 8px); margin: 0 4px; padding: 0 0 10px; }
 .material .mat-pane { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; padding-right: var(--pad); }

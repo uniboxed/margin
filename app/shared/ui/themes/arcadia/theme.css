@@ -984,7 +984,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   grid-template-columns: var(--end) minmax(0, 1fr) var(--end);
   padding-inline: clamp(3px, (var(--width) - 194px) / 2, var(--pad));
 }
-.arcadia:not(.look) .margin-sidebar .bar .bar-button { width: var(--end, 32px); }
+.arcadia:not(.look) .margin-sidebar .bar .bar-button { width: var(--end, 32px); padding: 0; }
 /* With Ask beside +, the three buttons share the room left by the seven spaces. */
 .arcadia:not(.look) .margin-sidebar .bar:has(.ask):has(.chip:nth-of-type(3)) {
   --end: clamp(20px, (var(--width) - 200px) / 5 + 20px, 32px);
