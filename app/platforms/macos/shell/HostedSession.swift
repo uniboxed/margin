@@ -2109,6 +2109,7 @@ final class LibraryWindowSource: MarginWindowSource {
             return answer
         case "bring":
             onBring?(reply["name"] as? String ?? type, reply["payload"] as? JSONObject ?? [:], int(reply["window"]))
+            return nil
         case "theme":
             onTheme?(reply["name"] as? String ?? type, reply["payload"] as? JSONObject ?? [:], int(reply["window"]))
             return nil
