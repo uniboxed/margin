@@ -31,17 +31,17 @@ export async function openPrivateWindow(message: Record<string, unknown>, create
   if (url != null && (typeof url !== 'string' || url.length > URL_MAX || !WEB.test(url))) return { why: 'address' };
   const props = { incognito: true, type: 'normal', focused: true, ...(url ? { url } : {}) };
   const place = placeOf(message ?? {});
+  const answer = (window: unknown): PrivateAnswer =>
+    (window as { incognito?: boolean } | null)?.incognito === false ? { why: 'off' } : { made: true };
   try {
-    await create({ ...props, ...(place ?? {}) });
-    return { made: true };
+    return answer(await create({ ...props, ...(place ?? {}) }));
   } catch (e) {
     const why = privateRefusal(e);
     if (why !== 'place') return { why };
   }
   // (The place alone was refused, off its screen by the browser's own count: where it likes, private all the same.)
   try {
-    await create(props);
-    return { made: true };
+    return answer(await create(props));
   } catch (e) {
     const why = privateRefusal(e);
     return { why: why === 'place' ? 'failed' : why };

@@ -134,6 +134,8 @@ export function currentShortcuts(settings: any, keyDefaults: unknown): Record<st
     const shown = saved == null || kd.readAsDefault[command!]?.includes(saved) ? fallback : saved;
     out[id] = isAppKey(id) ? appKeyValue(id, shown) ?? '' : shown;
   }
+  // Older settings can already give ⇧⌘N to another command. It keeps the key, as in the core's bindings_from.
+  if (out.privateWindow && Object.entries(out).some(([id, key]) => id !== 'privateWindow' && combosOf(id, key).includes(out.privateWindow))) out.privateWindow = '';
   return out;
 }
 

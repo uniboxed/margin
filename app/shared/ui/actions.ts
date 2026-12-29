@@ -768,11 +768,13 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
     case 'palette.run': {
       const action = row?.action;
       if (!action) return { kind: 'none', reason: 'palette.run: no such row' };
+      // A private open never falls through to a command (even one that opens a normal window).
+      if (way === 'private' && !rowPage(row)) return { kind: 'none', reason: 'palette.run: nothing for these keys' };
       // A command (the core's: shared/search.ts commandItems): its steps, each one of these actions (the runtime runs
       // each through its checks, as Margin's own); greyed, nothing.
       if (Array.isArray(action.run)) return action.disabled || !action.run.length ? { kind: 'none', reason: 'palette.run: not available now' } : { kind: 'local', name: 'palette.command', arg: action.run };
       // Taken with a modifier (Arc's, extension/shared/palette-ways.ts): in a split, behind, or in the preview card.
-      if (way === 'none' || (way === 'private' && !rowPage(row))) return { kind: 'none', reason: 'palette.run: nothing for these keys' };
+      if (way === 'none') return { kind: 'none', reason: 'palette.run: nothing for these keys' };
       const other = way === 'plain' ? null : paletteWayRequest(way, row, { state, windowId: windowId ?? null, front: ui.tabId ?? null });
       if (other) return other;
       if (action.local) return { kind: 'local', name: `palette.${action.local}`, arg: action };
