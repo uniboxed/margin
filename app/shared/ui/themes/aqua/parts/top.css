@@ -52,8 +52,9 @@
 .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .nav:not(.loading) .tool-word.nav-stop, .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .nav.loading .tool-word.nav-reload { display: none; }
 /* (With Margin's toolbar over the page the title bar keeps the one tool: a white lozenge at its end.) */
 .arcadia.aqua[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .keep-open { position: absolute; left: auto; right: 8px; top: -2px; width: 28px; min-width: 0; height: 24px; padding: 7px 0 0; }
-.arcadia.aqua[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .tool-face { width: 20px; height: 11px; border-radius: 6px; background: var(--gel); box-shadow: var(--gel-shade); }
-.arcadia.aqua[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top :is(.tool-word, .tool-face svg.k-i, .tool-face::before) { display: none; }
+.arcadia.aqua[m-page-toolbar]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .keep-open { position: absolute; right: 8px; top: 0; height: 24px; padding: 6px 0 0; }
+.arcadia.aqua[m-page-toolbar] .margin-sidebar .top .tool-face { width: 20px; height: 11px; border-radius: 6px; background: var(--gel); box-shadow: var(--gel-shade); }
+.arcadia.aqua[m-page-toolbar] .margin-sidebar .top :is(.tool-word, .tool-face svg.k-i, .tool-face::before) { display: none; }
 @container (max-width: 520px) {
   .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top :is(.keep-open, .nav) { min-width: 32px; padding: 2px 0 0; }
   .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .tool-word { display: none; }
