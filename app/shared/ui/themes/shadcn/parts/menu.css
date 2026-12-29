@@ -1,6 +1,6 @@
 /* Every menu: a dropdown of 32 px items, 4 px in from its edge, icons quiet, keys at the end. "+" is one like the others. */
 .shadcn .menu-slot:focus { outline: none; }
-.shadcn .tab-menu { box-sizing: border-box; min-width: min(208px, 100vw - 8px); max-width: min(330px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 4px; overflow: hidden auto; overscroll-behavior: none; border-radius: 8px; background: var(--k-surface); box-shadow: 0 0 0 1px var(--k-surface-line), var(--k-shadow); color: var(--k-surface-fg); -webkit-font-smoothing: antialiased; }
+.shadcn .tab-menu { box-sizing: border-box; min-width: min(208px, 100vw - 8px); max-width: min(400px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 4px; overflow: hidden auto; overscroll-behavior: none; border-radius: 8px; background: var(--k-surface); box-shadow: 0 0 0 1px var(--k-surface-line), var(--k-shadow); color: var(--k-surface-fg); -webkit-font-smoothing: antialiased; }
 .shadcn .tab-menu.child { position: absolute; width: max-content; box-shadow: 0 0 0 1px var(--k-surface-line), 0 10px 15px -3px rgb(0 0 0 / 10%), 0 4px 6px -4px rgb(0 0 0 / 10%); }
 .shadcn m-menu:not([m-stacked]) .child :is(.menu-item[data-icon=return], .menu-item[data-icon=return] + .menu-separator) { display: none; }
 .shadcn m-menu[m-stacked] { visibility: hidden; }

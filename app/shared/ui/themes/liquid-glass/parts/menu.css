@@ -1,5 +1,5 @@
 /* Menus: large corners, pictures at the left, what's chosen on the accent, its corners the menu's less its margin. */
-.liquid-glass .tab-menu { box-sizing: border-box; min-width: min(204px, 100vw - 8px); max-width: min(330px, 100vw - 8px); max-height: calc(100vh - 8px); overflow: hidden auto; overscroll-behavior: none; padding: 6px; border-radius: 15px; background: var(--sheet); box-shadow: var(--rim), var(--k-shadow); color: var(--k-surface-fg); font: 450 13px/18px var(--k-font); }
+.liquid-glass .tab-menu { box-sizing: border-box; min-width: min(204px, 100vw - 8px); max-width: min(400px, 100vw - 8px); max-height: calc(100vh - 8px); overflow: hidden auto; overscroll-behavior: none; padding: 6px; border-radius: 15px; background: var(--sheet); box-shadow: var(--rim), var(--k-shadow); color: var(--k-surface-fg); font: 450 13px/18px var(--k-font); }
 .liquid-glass .tab-menu.child { position: absolute; width: max-content; }
 .liquid-glass m-menu:not([m-stacked]) .child .menu-item[data-icon=return], .liquid-glass m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator { display: none; }
 .liquid-glass m-menu[m-stacked] { visibility: hidden; }

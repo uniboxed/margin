@@ -1179,7 +1179,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   --selection: light-dark(var(--surface-focus), color-mix(in srgb, var(--space-color) 28%, #353438));
   --key: var(--surface-link);
   min-width: min(212px, 100vw - 8px);
-  max-width: min(330px, 100vw - 8px);
+  max-width: min(400px, 100vw - 8px);
   max-height: calc(100vh - 8px);
   overflow: hidden auto;
   overscroll-behavior: none;
