@@ -56,10 +56,15 @@ function swap(dir: string, { register = ':', safari = true, quitWait = 5, startW
   `;
   const child = spawn('/bin/sh', ['-c', sh, 'swap', dir], { env: { ...process.env, MARGIN_QUIT_WAIT: String(quitWait), MARGIN_START_WAIT: String(startWait), MARGIN_QUIT_MAX: String(quitMax), MARGIN_QUIT_BEAT: join(dir, 'quitting') } });
   let out = '';
-  child.stdout.on('data', (d) => { out += d; });
+  // On a busy Mac finding the process alone can take longer than the wait.
+  let extended: number | undefined;
+  child.stdout.on('data', (d) => {
+    out += d;
+    if (out.includes('still quitting')) extended ??= Date.now();
+  });
   child.stderr.on('data', (d) => { out += d; });
   const done = new Promise<{ code: number | null, out: string }>((resolve) => child.on('exit', (code) => resolve({ code, out })));
-  return { done };
+  return { done, waited: () => extended === undefined ? 0 : Date.now() - extended };
 }
 
 function folder() {
@@ -152,13 +157,17 @@ function beat(dir: string, beating: () => boolean) {
 
 test('app swap: one still quitting (its quit beat fresh) is waited for past the wait, and not killed', { skip: !mac }, async () => {
   const { dir, old } = folder();
-  // (Ignores the SIGTERM: the test ends it itself 3 s in, as a quit giving many apps back ends late.)
+  // (Ignores the SIGTERM: the test ends it itself 2 s into the extended wait, as a quit giving many apps back ends late.)
   const running = await run(old, { ignoreTerm: true });
   const t0 = Date.now();
-  const stopBeat = beat(dir, () => alive(running.pid));
-  const ending = setTimeout(() => { try { process.kill(running.pid, 'SIGINT'); } catch {} }, 3000);
+  const swapping = swap(dir, { quitWait: 1, safari: false });
+  const stopBeat = beat(dir, () => {
+    if (swapping.waited() < 2000) return alive(running.pid);
+    try { process.kill(running.pid, 'SIGINT'); } catch {}
+    return false;
+  });
   try {
-    const { code, out } = await swap(dir, { quitWait: 1, safari: false }).done;
+    const { code, out } = await swapping.done;
     assert.equal(code, 0, out);
     assert.match(out, /still quitting \(its quit beat is fresh\)/);
     assert.match(out, /Margin.app quit in \d+ s \(its quit beat waited for\)/);
@@ -166,7 +175,6 @@ test('app swap: one still quitting (its quit beat fresh) is waited for past the 
     assert.equal(await running.ended, 'SIGINT', 'ended by itself, never killed');
     assert.ok(Date.now() - t0 >= 2900, 'waited past the 1 s wait');
   } finally {
-    clearTimeout(ending);
     stopBeat();
     try { process.kill(running.pid, 'SIGKILL'); } catch {}
     rmSync(dir, { recursive: true, force: true });
@@ -174,20 +182,20 @@ test('app swap: one still quitting (its quit beat fresh) is waited for past the 
 });
 
 test('app swap: a quit beat that stops, or beats past the most, ends in a kill', { skip: !mac }, async () => {
-  // Beating 2 s then stopping (a quit stuck on its main thread): killed once the beat is stale (2 s), not at the 30 s cap.
+  // Beating 1 s into the extended wait then stopping (a quit stuck on its main thread): killed once the beat is stale (2 s), not at the 30 s cap.
   {
     const { dir, old } = folder();
     const running = await run(old, { ignoreTerm: true });
-    const t0 = Date.now();
-    const stopBeat = beat(dir, () => Date.now() - t0 < 2000);
+    const swapping = swap(dir, { quitWait: 1, safari: false });
+    const stopBeat = beat(dir, () => swapping.waited() < 1000);
     try {
-      const { code, out } = await swap(dir, { quitWait: 1, safari: false }).done;
+      const { code, out } = await swapping.done;
       assert.equal(code, 0, out);
       assert.match(out, /still quitting/);
       assert.match(out, /didn't quit in \d+ s: killed/);
       assert.equal(await running.ended, 'SIGKILL');
-      const took = Date.now() - t0;
-      assert.ok(took >= 3000 && took < 10000, `killed once the beat went stale (${took} ms)`);
+      const took = swapping.waited();
+      assert.ok(took >= 2000 && took < 9000, `killed once the beat went stale (${took} ms past the base wait)`);
     } finally {
       stopBeat();
       try { process.kill(running.pid, 'SIGKILL'); } catch {}
