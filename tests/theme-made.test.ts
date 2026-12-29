@@ -5,11 +5,13 @@ import assert from 'node:assert/strict';
 import { blankFiles, builtinThemeCss } from '../scripts/build.ts';
 import { sanitizeCss } from '../app/shared/ui/sanitize.ts';
 import { FIELDS, fieldsFor } from '../app/shared/ui/theme-fields.ts';
-import { chosenFor, tunedCss } from '../app/shared/ui/theme-options.ts';
+import { chosenFor, chosenOf, pageAccent, roomRoundPage, schemeOf, tunedCss } from '../app/shared/ui/theme-options.ts';
 import { contrast, hexToRgb, lerp } from '../app/shared/ui/color.ts';
 import { footOf } from '../app/shared/ui/theme-patterns.ts';
 import { keptValues, madeGround, madePalette, madeReads, madeSheet, madeShapes, madeValues, readRecipes, type MadeValues } from '../app/shared/ui/theme-made.ts';
 import { READY_LOOKS, readyTheme } from '../app/shared/ui/ready-looks.ts';
+import { cardGround, paintsCards, themeGround } from '../app/shared/ui/theme-grounds.ts';
+import { wearing } from '../app/shared/ui/theme-names.ts';
 import { WISHES } from '../scripts/theme-wishes.ts';
 
 const recipes = readRecipes(blankFiles()['recipes.txt'].toString());
@@ -117,4 +119,49 @@ test('ruled paper has the same spacing in the window and while switching spaces'
     const pitch = px('row') + px('gap');
     assert.ok(madeGround(v, false).under?.includes(` ${pitch}px)`), `${rows} ${tabs} with ${between} gap, every ${pitch}px`);
   }
+});
+
+test('the Library draws each made theme by the name worn, including two on the same blank window', () => {
+  const looks = READY_LOOKS.filter((l) => ['Rainy Evening', 'Sunday Kitchen'].includes(l.name));
+  const madeThemes = looks.map(({ name }, i) => ({ id: `made-look${i}`, name, base: 'blank' }));
+  const themes = Object.fromEntries(looks.map((look, i) => [madeThemes[i].id, keptValues(readyTheme(look).values)]));
+  const walls = madeThemes.map(({ id }, i) => {
+    const theme = wearing(id, { madeThemes }), chosen = chosenOf({ themes }, theme);
+    assert.ok(paintsCards(theme.id));
+    const mode = schemeOf({ themes }, theme) ?? 'light';
+    const card = cardGround(theme.id, null, mode, chosen)!;
+    assert.equal(card.color, madePalette(readyTheme(looks[i]).values, mode === 'dark').ground);
+    assert.ok(card.paint);
+    for (const key of ['--m-fg', '--m-fg-2']) assert.ok(contrast(hexToRgb(card.color)!, hexToRgb(card.vars[key])!) >= 4.5);
+    return card.color;
+  });
+  assert.notEqual(walls[0], walls[1]);
+});
+
+test('a tint follows a made theme through the slide without putting pale words on a pale wall', () => {
+  for (const ground of ['navy', 'ivory']) for (const mode of ['light', 'dark'] as const) {
+    const dark = mode === 'dark', base = madePalette({ ground }, dark), lightInk = dark || base.deep;
+    const space = lightInk ? '#fff8dd' : '#031024';
+    const seen = new Set([base.ground]);
+    for (const tint of ['normal', 'more', 'most']) {
+      const chosen = chosenFor('blank', keptValues({ ground, tint }));
+      const slide = themeGround('blank', space, mode, chosen)!;
+      assert.ok(!seen.has(slide.color), `${mode} ${ground} ${tint}`);
+      seen.add(slide.color);
+      assert.ok(contrast(hexToRgb(slide.color)!, hexToRgb(base.ink)!) >= 4.5);
+      const css = tunedCss(builtinThemeCss('blank'), 'blank', chosen, recipes);
+      assert.ok(css.includes('oklch(from var(--space-color) min(l, 0.4)'));
+      if (base.deep) assert.ok(!css.includes('oklch(from var(--space-color) max(l, 0.8)'));
+    }
+  }
+});
+
+test('the space round a hidden page and the store buttons follow the made theme', () => {
+  const theme = { id: 'blank', worn: 'made-photo' };
+  const saved = keptValues({ ground: 'ink', accent: 'cherry', accentNight: 'gold', gap: 0 });
+  assert.equal(roomRoundPage(theme, { themes: { blank: { marginGap: 16 }, 'made-photo': saved } }), false);
+  assert.equal(roomRoundPage(theme, {}), true);
+  const made = madeValues(saved);
+  assert.equal(pageAccent(theme.id, saved, null), `light-dark(${madePalette(made, false).on.accent},${madePalette(made, true).on.accent})`);
+  assert.equal(pageAccent(theme.id, { marginAccent: 'space' }, '#446688'), pageAccent('arcadia', { marginAccent: '#446688' }, null));
 });

@@ -13,7 +13,7 @@ import type { Appearance } from './background-look.ts';
 import { artFlat, artOf, artPoints, type ArtOf } from './ground-art.ts';
 import { heldColor, TONES, tintShare, type Chosen } from './theme-options.ts';
 import { painted, paintText } from './theme-own-options.ts';
-import { madeGround } from './theme-made.ts';
+import { madeGround, madeTint } from './theme-made.ts';
 import { repaint, wallsOf } from './theme-repaint.ts';
 import { stepped } from './theme-steps.ts';
 import { BLANK } from './themes/packages.ts';
@@ -217,7 +217,15 @@ export const knowsGround = (id: string | null | undefined) => typeof id === 'str
  * its light or dark, with what was `chosen` for the theme; null for a theme Margin doesn't know.
  */
 export function themeGround(id: string, color: string | null | undefined, appearance: Appearance, chosen: Chosen = {}): ThemeGround | null {
-  if (chosen.made) return madeGround(chosen.made, appearance === 'dark');
+  if (chosen.made) {
+    const ground = madeGround(chosen.made, appearance === 'dark'), share = madeTint(chosen.made) / 100;
+    const space = share && color && hexToRgb(color);
+    if (space) {
+      const wall = hex(ground.color);
+      ground.color = rgbToHex(mix(heldColor(space, 'more', oklchOf(wall)[0] < 0.62), share, wall));
+    }
+    return ground;
+  }
   const theme = Object.hasOwn(GROUNDS, id) ? GROUNDS[id] : null;
   if (!theme) return null;
   const paint = painted(id, chosen), re = repaint(id, chosen), side = appearance === 'dark' ? 'dark' : 'light', from = re?.from(side) ?? side;

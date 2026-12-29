@@ -11,7 +11,7 @@
 import { wornId, type Worn } from './theme-names.ts';
 import { hexToRgb, oklch, oklchExtended, oklchOf, rgbToHex, type Rgb } from './color.ts';
 import { BLANK, isPackaged, PACKAGE_THEMES } from './themes/packages.ts';
-import { madeSheet, madeValues, type MadeValues } from './theme-made.ts';
+import { madePalette, madeSheet, madeTint, madeValues, type MadeValues } from './theme-made.ts';
 import { fieldsFor, fieldValue } from './theme-fields.ts';
 import { repainted, spaceStepped, wallsOf } from './theme-repaint.ts';
 import { hasSteps, type Steps } from './theme-steps.ts';
@@ -186,14 +186,16 @@ export function roomRoundPage(theme: { id: string, worn?: string } | null | unde
   if (!theme || theme.id === 'omarchy') return true;
   if (FILLS.has(theme.id)) return false;
   const { id, worn = id } = theme, own = GAPS[id], gap = (settings as { themes?: Record<string, any> } | null | undefined)?.themes?.[worn]?.[optionKey('gap')];
+  if (BLANK.includes(id)) return typeof gap !== 'number' || Math.round(gap) !== 0;
   return own === undefined || Math.round(typeof gap === 'number' && gap >= (LEAST_GAP[id] ?? 0) && gap <= MOST_GAP ? gap : own) > 0;
 }
 
 /** The accent chosen for theme `id` as Margin's own pages draw it: to be read on their light and their dark (a CSS color);
  *  null: none chosen, theirs. `space`: the color of the space shown. */
 export function pageAccent(id: string, saved: unknown, space: string | null | undefined): string | null {
-  const { accent } = chosenFor(id, saved);
-  const rgb = hexToRgb((accent === 'space' ? space : accent) ?? '');
+  const { accent, made } = chosenFor(id, saved);
+  if (made && made.accent !== 'space') return `light-dark(${madePalette(made, false).on.accent},${madePalette(made, true).on.accent})`;
+  const rgb = hexToRgb((made || accent === 'space' ? space : accent) ?? '');
   if (!rgb) return null;
   const [l, c, h] = oklchOf(rgb);
   return `light-dark(${rgbToHex(oklch(Math.min(l, 0.5), c, h))},${rgbToHex(oklch(Math.max(l, 0.78), Math.min(c, 0.14), h))})`;
@@ -310,8 +312,9 @@ function changes(id: string, c: Chosen): Map<string, Change[]> {
       }
     }
   }
-  if (c.tint) {
-    const t = c.tint, walls = wallsOf(c.ground), deep = walls ? walls.deep : DARK_DESK.has(id);
+  if (c.tint || c.made && madeTint(c.made)) {
+    // Made themes already set the share. Hold the space's color to the same light as their wall, even at 16%.
+    const t = c.tint ?? 'more', walls = wallsOf(c.ground), deep = c.made ? madePalette(c.made, false).deep : walls ? walls.deep : DARK_DESK.has(id);
     const share = (own: string) => round(tintShare(Number(own) / 100, t) * 100);
     if (id === 'arcadia') {
       // (Its light and its dark are one color, `--base`: the space's, as each takes it, stands beside it.)
@@ -323,7 +326,7 @@ function changes(id: string, c: Chosen): Map<string, Change[]> {
     } else {
       // (Material's many surfaces, each its own share: kept apart by as many times as much instead.)
       const more = id === 'material' ? (own: string) => round(Number(own) * TONES[t]) : share;
-      on(['--k-tint', '--k-tint-dark'], (v) => v.replace(/(\d*\.?\d+)%/, (_, own) => `${more(own)}%`));
+      if (!c.made) on(['--k-tint', '--k-tint-dark'], (v) => v.replace(/(\d*\.?\d+)%/, (_, own) => `${more(own)}%`));
       if (id === 'material') on(['--sc-lowest', '--sc', '--sc-high', '--sc-highest'], (v) => v.replace(/(var\([\w-]+\)) (\d{1,2})%,\s*(#[0-9a-f]{6})/gi, (_, s, own, plain) => `${held(s, t, isDark(plain))} ${more(own)}%, ${plain}`));
       on(['--frame-own', '--k-to-light', '--k-to-dark'], (v) => v.replace(/(var\(--space-(?:color|to)\)) var\(--k-tint(-dark)?\)/g, (_, s, dark = '') => `${held(s, t, !!dark || deep)} var(--k-tint${dark})`));
     }

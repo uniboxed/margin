@@ -119,6 +119,9 @@ export function layWindow(template: ParentNode, values: MadeValues) {
   if (side && full(values).window !== 'dock') template.querySelector('.name-slot')?.after(side);
 }
 
+/** The share of the wall taken from a space's color, in percent. */
+export const madeTint = ({ tint }: MadeValues) => tint === 'normal' ? 16 : tint === 'more' ? 32 : tint === 'most' ? 55 : 0;
+
 /** A theme's own rules from the recipes it's made with (`recipes`: by name, ui/themes/blank/recipes/). */
 export function madeSheet(values: MadeValues, recipes: ReadonlyMap<string, string>): string {
   const v = full(values), l = madePalette(values, false), d = madePalette(values, true), l4 = four(l, false), d4 = four(d, true);
@@ -126,12 +129,11 @@ export function madeSheet(values: MadeValues, recipes: ReadonlyMap<string, strin
   const face = FACES[v.font] ?? FACES.system, name = NAMES[v.nameFont] ?? { stack: face.stack, size: 1, weight: Math.max(650, face.bold ?? 0) };
   const [r, card, field, page] = CORNERS[v.corners], { row, gap } = spacing(v);
   const size = Math.round(NAME_SIZE[v.nameSize] * name.size * 10) / 10, line = Math.max(28, Math.round(size * 1.4)), [m, ms, mm] = MARKS[v.icons], lw = LINE[v.lines];
-  const tint = v.tint === 'normal' ? 16 : v.tint === 'more' ? 32 : v.tint === 'most' ? 55 : 0;
   // (On something lifted off a deep wall words are white: lighter than the wall, it leaves them less.)
   const lit = l.deep ? both('#ffffff', d.ink) : wall('ink');
   const t: Record<string, string> = {
     '--k-font': face.stack, '--k-size': `${face.size}px`, '--k-weight': String(face.weight ?? 450), '--k-active-weight': String(face.bold ?? 600),
-    '--k-tint': `${tint}%`, '--k-own': v.accent === 'space' ? '100%' : '0%', '--k-base-light': l.ground, '--k-base-dark': d.ground, '--b-ground': wall('ground'),
+    '--k-tint': `${madeTint(values)}%`, '--k-own': v.accent === 'space' ? '100%' : '0%', '--k-base-light': l.ground, '--k-base-dark': d.ground, '--b-ground': wall('ground'),
     // Paper (menus, cards, Settings), and what's on it.
     '--k-surface': both(l.surface, d.surface), '--k-surface-fg': paper('ink'), '--k-surface-muted': paper('muted'), '--k-surface-line': paper('line'),
     '--k-accent': paper('accent'), '--k-on-accent': paper('onAccent'), '--b-accent-ink': paper('accentInk'), '--k-select': see(paper('accent'), '15%'),
