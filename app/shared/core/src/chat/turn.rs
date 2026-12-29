@@ -198,7 +198,8 @@ struct Doing {
     n: u64,
     requests: Vec<Request>,
     sent: usize,
-    came: usize,
+    received: HashSet<usize>,
+    succeeded: usize,
     results: Vec<Value>,
     failed: Option<String>,
     what: What,
@@ -358,7 +359,7 @@ impl Machine {
                 }
             }
         } else if told("clear") {
-            self.stop(w, &mut out);
+            self.leave(w, &mut out);
             self.log.clear();
             self.begin(Talk::new(w.now), w);
         }
@@ -376,24 +377,28 @@ impl Machine {
                 self.all(w);
             }
             "ask.new" => {
-                self.stop(w, out);
+                self.leave(w, out);
                 self.begin(Talk::new(w.now), w);
             }
             "ask.pick" => {
-                if let Some(talk) = self.log.read(text("chat")) {
-                    self.stop(w, out);
+                if let Some(talk) = self.log.read(text("chat")).filter(|t| t.id != self.talk.id) {
+                    self.leave(w, out);
                     self.begin(talk, w);
                 }
             }
             "ask.delete" => {
                 let chat = text("chat");
+                let current = chat == "all" || chat == self.talk.id;
+                // Stop saves the last words. Delete only after that last write.
+                if current {
+                    self.leave(w, out);
+                }
                 if chat == "all" {
                     self.log.clear();
                 } else {
                     self.log.delete(chat);
                 }
-                if chat == "all" || chat == self.talk.id {
-                    self.stop(w, out);
+                if current {
                     self.begin(Talk::new(w.now), w);
                 } else {
                     self.all(w);
@@ -402,6 +407,8 @@ impl Machine {
             // (The first letter: the program is warm when Return comes. Only one that was agreed to.)
             "ask.typing" => {
                 if self.now.is_none()
+                    && self.waiting.is_none()
+                    && self.open.as_ref().is_none_or(|o| !o.stopping)
                     && let Some(p) = self.chosen().filter(|p| self.stands[p.id].at.can_answer() && self.agreed(p))
                     && !self.goes_on(p)
                 {
@@ -489,6 +496,17 @@ impl Machine {
         }
     }
 
+    /// A reply still on its way belongs to this talk alone. Its turn number may occur again in the next one.
+    fn leave(&mut self, w: &World, out: &mut Outs) {
+        self.stop(w, out);
+        self.end(out);
+        self.doing = None;
+        self.undo_next = None;
+        for name in ["step", "quiet", "stop"] {
+            out.push(timer(name, 0.0));
+        }
+    }
+
     /// A talk put in front: a new one, or one from the list.
     fn begin(&mut self, talk: Talk, w: &World) {
         self.talk = talk;
@@ -522,7 +540,14 @@ impl Machine {
             .talk
             .turns
             .iter()
-            .map(|t| json!({ "n": t.n, "who": t.who, "name": provider(&t.who).map(|p| p.name), "text": t.text, "end": t.end, "at": crate::protocol::number(t.at) }))
+            .map(|t| {
+                let mut text = t.text.clone();
+                if let Some(now) = self.now.as_ref().filter(|now| now.n == t.n) {
+                    let mut held = String::new();
+                    text = claims::pour(&mut held, &format!("{}{}", now.before, now.words), w.facts);
+                }
+                json!({ "n": t.n, "who": t.who, "name": provider(&t.who).map(|p| p.name), "text": text, "end": t.end, "at": crate::protocol::number(t.at) })
+            })
             .collect();
         let cards: Vec<Value> = self.cards.iter().map(|(n, c)| json!({ "n": n, "card": c })).collect();
         let talks: Vec<Value> = self
@@ -531,7 +556,6 @@ impl Machine {
             .iter()
             .map(|(id, name, at)| json!({ "id": id, "name": name, "at": crate::protocol::number(*at) }))
             .collect();
-        let _ = w;
         self.add =
             vec![json!({ "all": { "turns": turns, "cards": cards, "talks": talks, "busy": self.now.is_some() } })];
         self.rows = true;
@@ -1192,6 +1216,10 @@ impl Machine {
                 self.pieces(pieces, w, out);
                 self.proceed(w, out);
             }
+            Heard::Stopped if why == For::Talk && self.now.is_some() => {
+                self.finish("stopped", w, out);
+                self.end(out);
+            }
             Heard::Stopped => self.stopped(w, out),
             Heard::Words(_) | Heard::Finished => {}
         }
@@ -1211,6 +1239,8 @@ impl Machine {
     /// What was written while something else was being done.
     fn next_words(&mut self, w: &World, out: &mut Outs) {
         if self.now.is_none()
+            && self.doing.is_none()
+            && self.open.as_ref().is_none_or(|o| !o.stopping)
             && let Some((text, about)) = self.waiting.take()
         {
             self.send(&text, about, w, out);
@@ -1238,19 +1268,25 @@ impl Machine {
             return;
         }
         // (Writing on is a no to a question, and a Stop for the rest.)
-        if self.now.is_some() {
+        if self.now.is_some() || self.held {
             self.stop(w, out);
         }
         if self.doing.is_some() || self.open.as_ref().is_some_and(|o| o.stopping) {
             self.waiting = Some((text, about));
             return;
         }
-        for (id, _) in self
-            .waits
-            .clone()
-            .into_iter()
-            .filter(|(_, x)| matches!(x, Waits::Choices(_) | Waits::Again | Waits::Use(_) | Waits::Quit(_)))
-        {
+        for (id, _) in self.waits.clone().into_iter().filter(|(_, x)| {
+            matches!(
+                x,
+                Waits::Choices(_)
+                    | Waits::Again
+                    | Waits::Use(_)
+                    | Waits::Quit(_)
+                    | Waits::Permission(_)
+                    | Waits::Which
+                    | Waits::Who(_)
+            )
+        }) {
             self.close_card(&id, "");
         }
         let n = self.talk.next();
@@ -1529,9 +1565,7 @@ impl Machine {
         self.pieces(pieces, w, out);
         let Some(now) = self.now.as_mut() else { return };
         if now.reader.too_long() && !now.whole {
-            // (Nobody reads this: cut, and its program stopped.)
-            now.whole = true;
-            self.stop_program(out);
+            return self.stop(w, out);
         }
         self.proceed(w, out);
     }
@@ -1791,7 +1825,9 @@ impl Machine {
     fn carry_out(&mut self, n: u64, requests: Vec<Request>, what: What, out: &mut Outs) {
         self.carried += 1;
         let results = vec![Value::Null; requests.len()];
-        self.doing = Some(Doing { n, requests, sent: 0, came: 0, results, failed: None, what });
+        self.doing =
+            Some(Doing { n, requests, sent: 0, received: HashSet::new(), succeeded: 0, results, failed: None, what });
+        out.push(timer("step", SILENT));
         self.send_off(out);
     }
 
@@ -1800,7 +1836,7 @@ impl Machine {
         let Some(d) = self.doing.as_mut() else { return };
         while d.sent < d.requests.len() {
             let r = &d.requests[d.sent];
-            if waits_for(&r.payload).is_some_and(|n| n >= d.came as i64) || (d.failed.is_some() && d.sent > 0) {
+            if waits_for(&r.payload).is_some_and(|n| !d.received.contains(&(n as usize))) || d.failed.is_some() {
                 break;
             }
             let payload = carry::fill(&r.payload, &d.results);
@@ -1814,9 +1850,11 @@ impl Machine {
             return;
         };
         let Some(d) = self.doing.as_mut().filter(|d| i < d.sent) else { return };
-        // (In order: the app does one after another.)
-        d.came = d.came.max(i + 1);
+        if !d.received.insert(i) {
+            return;
+        }
         if json::boolean(o.get("ok")) == Some(true) {
+            d.succeeded += 1;
             d.results[i] = o.get("result").cloned().unwrap_or(Value::Null);
         } else if d.failed.is_none() {
             let why = json::string(o.get("why")).unwrap_or("");
@@ -1828,11 +1866,13 @@ impl Machine {
 
     /// All of it is done, or one of it couldn't be.
     fn carried_out(&mut self, w: &World, out: &mut Outs) {
-        let Some(d) = self.doing.take_if(|d| d.came >= d.sent && (d.sent == d.requests.len() || d.failed.is_some()))
+        let Some(d) =
+            self.doing.take_if(|d| d.received.len() == d.sent && (d.sent == d.requests.len() || d.failed.is_some()))
         else {
             return;
         };
-        let some = d.results.iter().any(|r| !r.is_null()) || d.failed.is_none();
+        out.push(timer("step", 0.0));
+        let some = d.succeeded > 0 || d.failed.is_none();
         match d.what {
             What::Read { title, tool } => {
                 let todo = Todo { raw: json!({ "do": "read_page" }).as_object().cloned().unwrap_or_default(), tool };
@@ -2282,7 +2322,14 @@ impl Machine {
 
     /// Stop: at once on the screen, and to the program; what's done stays done.
     fn stop(&mut self, w: &World, out: &mut Outs) {
+        if self.held
+            && let Some(t) = self.talk.turns.last()
+        {
+            self.close_card(&format!("ai-{}", t.n), "");
+        }
         self.held = false;
+        self.waiting = None;
+        self.undo_next = None;
         let Some(now) = self.now.as_mut() else { return };
         now.queue.clear();
         if let Some((card, todo, _)) = now.asking.take() {
@@ -2322,7 +2369,15 @@ impl Machine {
 
     fn finish(&mut self, end: &str, w: &World, out: &mut Outs) {
         let Some(now) = self.now.take() else { return };
+        if let Some((id, ..)) = &now.asking {
+            self.close_card(id, "No");
+            out.push(timer("question", 0.0));
+        }
         let n = now.n;
+        if let Some(d) = self.doing.as_mut().filter(|d| d.n == n && d.sent < d.requests.len()) {
+            // The app may still tell us what it did. Never send the rest after Stop or a lost answer.
+            d.failed.get_or_insert_with(|| "Stopped before the rest.".into());
+        }
         let said = format!("{}{}", now.before, now.words);
         let checked = claims::check(said.trim(), w.facts, &w.settings());
         let did = self.did_of(n).iter().filter(|d| d.state == "done").count();
@@ -2354,7 +2409,7 @@ impl Machine {
         self.talk.at = w.now;
         self.add.push(json!({ "end": end, "n": n, "note": note }));
         self.save(w);
-        if let Some(o) = self.open.as_mut() {
+        if let Some(o) = self.open.as_mut().filter(|o| o.why == For::Talk && now.ai.is_some()) {
             o.signs += text.chars().count();
             if !o.stopping && end == "done" {
                 o.upto = n;
@@ -2363,7 +2418,7 @@ impl Machine {
             }
             out.push(timer("quiet", QUIET));
         }
-        for name in ["silent", "turn", "slow"] {
+        for name in ["silent", "turn", "slow", "slower"] {
             out.push(timer(name, 0.0));
         }
     }
@@ -2483,6 +2538,13 @@ impl Machine {
                 if self.open.as_ref().is_some_and(|o| o.stopping) {
                     self.end(out);
                     self.next_words(w, out);
+                }
+            }
+            "step" => {
+                if let Some(d) = self.doing.as_mut() {
+                    d.failed = Some("There was no answer in time.".into());
+                    d.received.extend(0..d.sent);
+                    self.carried_out(w, out);
                 }
             }
             "question" => {

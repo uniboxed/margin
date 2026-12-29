@@ -991,3 +991,119 @@ fn the_first_letter_warms_it_up_once() {
 
 #[path = "real_tests.rs"]
 mod real;
+
+#[test]
+fn deleting_a_running_talk_cannot_save_it_again() {
+    for all in [false, true] {
+        let mut s = Stage::ready();
+        s.m.log = Log::beside(s.home.dir.path(), NOW);
+        s.send("Something to forget");
+        let id = s.m.talk.id.clone();
+        let program = s.program();
+        s.page(json!({ "page": "ask.delete", "chat": if all { "all" } else { &id } }));
+        assert!(Log::beside(s.home.dir.path(), NOW).list().is_empty());
+        assert!(s.ended.contains(&program));
+        s.page(json!({ "line": program, "text": format!("{}\n", Stage::finished()) }));
+        assert!(s.turns.is_empty() && s.m.log.read(&id).is_none());
+    }
+}
+
+#[test]
+fn stop_cancels_the_rest_of_a_step_and_a_second_stop_cancels_waiting_words() {
+    let mut s = Stage::ready();
+    s.holds = true;
+    s.send("Put my tabs in a folder");
+    s.answer("{open}\n{\"do\":\"make_folder\",\"name\":\"Travel\",\"ids\":[\"t2\"]}\n```");
+    assert_eq!(s.did(), ["createFolder"]);
+    s.send("Do something else");
+    s.page(json!({ "page": "ask.stop" }));
+    let reply = s.held.pop().unwrap();
+    s.page(reply);
+    assert_eq!(s.did(), ["createFolder"]);
+    assert_eq!(s.questions(), 1);
+    assert!(s.m.can_undo(2));
+    assert!(s.card("done")["title"].as_str().unwrap().contains("not all"));
+}
+
+#[test]
+fn answers_to_steps_belong_to_the_talk_that_sent_them() {
+    let mut s = Stage::ready();
+    s.holds = true;
+    s.send("Read this");
+    s.answer("{open}\n{\"do\":\"read_page\",\"id\":\"t1\"}\n```");
+    let read = s.held.pop().unwrap();
+    s.page(json!({ "page": "ask.new" }));
+    s.send("Hello there");
+    assert_eq!(s.questions(), 2);
+    s.page(read);
+    s.answer("Hi.");
+    assert_eq!(s.last_end().0, "done");
+    assert!(!s.written.join("").contains("Sell more boats"));
+}
+
+#[test]
+fn every_request_gets_one_answer_even_when_they_come_backwards() {
+    let mut s = Stage::ready();
+    s.holds = true;
+    s.send("Close the first two tabs");
+    s.answer("{open}\n{\"do\":\"close\",\"ids\":[\"t1\",\"t2\"]}\n```");
+    let last = s.held.pop().unwrap();
+    for _ in 0..2 {
+        s.page(last.clone());
+        assert!(s.m.doing.is_some());
+    }
+    s.page(json!({ "did": "1.0", "ok": false, "why": "Gone" }));
+    assert!(s.m.doing.is_none());
+    assert!(s.card("done")["title"].as_str().unwrap().contains("not all"));
+}
+
+#[test]
+fn a_missing_step_reply_does_not_block_the_next_question() {
+    let mut s = Stage::ready();
+    s.holds = true;
+    s.send("Read this");
+    s.answer("{open}\n{\"do\":\"read_page\",\"id\":\"t1\"}\n```");
+    s.send("Actually, how are you?");
+    assert!(s.timers.contains_key("step"));
+    s.wait(SILENT);
+    s.page(json!({ "timer": "step" }));
+    assert!(s.asked().ends_with("how are you?"));
+}
+
+#[test]
+fn a_stop_reported_by_the_program_also_ends_the_turn() {
+    let mut s = Stage::ready();
+    s.send("Start here");
+    s.print(&[
+        Stage::piece("Half"),
+        json!({ "type": "result", "is_error": true, "terminal_reason": "aborted_streaming" }),
+    ]);
+    assert_eq!(s.last_end().0, "stopped");
+    assert_eq!(s.last_text(), "Half");
+    assert!(s.m.now.is_none());
+}
+
+#[test]
+fn reopening_the_panel_keeps_the_words_already_shown() {
+    let mut s = Stage::ready();
+    s.send("Tell me about boats");
+    s.print(&[Stage::piece("A boat")]);
+    s.page(json!({ "page": "ask.open" }));
+    assert_eq!(s.last_text(), "A boat");
+    s.print(&[Stage::piece(" floats."), Stage::finished()]);
+    assert_eq!(s.last_text(), "A boat floats.");
+}
+
+#[test]
+fn a_stopped_permission_card_cannot_send_a_later_question() {
+    let mut s = Stage::new(&["claude"]);
+    s.send("First question");
+    s.answer_jobs();
+    let old = s.card("permission")["id"].clone();
+    s.page(json!({ "page": "ask.stop" }));
+    s.send("Second question");
+    s.page(json!({ "page": "ask.press", "card": old, "button": "main" }));
+    assert_eq!(s.questions(), 0);
+    s.press("permission", "main".into());
+    assert_eq!(s.questions(), 1);
+}
