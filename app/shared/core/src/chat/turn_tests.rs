@@ -726,6 +726,8 @@ fn getting_one_and_signing_in_goes_on_by_itself() {
 #[test]
 fn a_stopped_installer_cannot_skip_the_signature_check() {
     let mut s = Stage::new(&[]);
+    s.page(json!({ "page": "ai.list" }));
+    assert_eq!(s.m.stands["claude"].at, At::Missing);
     s.page(json!({ "page": "ai.setup", "ai": "claude", "step": "get" }));
     let load = s.started.last().unwrap().clone();
     assert_eq!(load["args"][0], "--disable", "ignore curl's own startup file");
