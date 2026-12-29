@@ -67,7 +67,10 @@
 @media (prefers-reduced-motion: reduce) { .platinum .margin-sidebar { transition: none !important; } }
 
 /* ---- The Library comes in as a window of its own: this one rolls up to its bar over it, so its boxes stay where they are ---- */
-.arcadia.look.look-lid.look-foot.platinum:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > :is(.pl-list, .top) { opacity: 1; visibility: visible; }
+.arcadia.look.look-lid.look-foot.platinum:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > :is(.pl-list, .top) { opacity: var(--bars, 1); visibility: visible; }
+/* (From a hidden sidebar and back to one: it stays rolled up.) */
+.arcadia.look.platinum:is([m-library-over="hidden"], .library-open[m-library-over])[m-library-swipe] .margin-sidebar > .pl-list { flex: none; height: 22px; }
+.arcadia.look.platinum:is([m-library-over="hidden"], .library-open[m-library-over])[m-library-swipe] .pl-body { visibility: hidden; height: 0; }
 .arcadia.look.platinum.library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .pl-list { flex: none; height: 22px; }
 .arcadia.look.platinum.library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"]) .pl-body { visibility: hidden; height: 0; }
 

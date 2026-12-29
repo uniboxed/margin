@@ -1,0 +1,13 @@
+/* Media, Downloads and the pages visited: each file a card, as an archived tab. Its places have no track under them: the one
+   shown is grey, as a flat toggle's. */
+@layer margin-activity {
+  .ui-title { flex: 1; padding-left: 0; font-size: 14px; font-weight: 700; text-align: center; }
+  .docked .ui-foot :is(.ui-tab, .ui-button) { padding-inline: 10px; }
+  .docked .ui-list { padding: 0 12px 12px; }
+  .docked .ui-heading { align-items: flex-end; height: 38px; padding: 0 0 8px; font-size: 14px; line-height: 20px; }
+  .docked .row { margin: 2px 0 8px; border-radius: 12px; background: var(--k-page-card); box-shadow: var(--card-shadow); }
+  .docked .ui-row { min-height: 52px; padding: 0 8px 0 10px; border-radius: 12px; line-height: 19px; }
+  .docked .ui-row b { width: 24px; height: 24px; border-radius: 6px; }
+  .ui-tab.ui-on { background: var(--k-active); box-shadow: none; }
+  .ui-main { max-width: 100%; height: auto; padding: 7px 12px; white-space: normal; }
+}

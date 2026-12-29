@@ -71,7 +71,7 @@
 .arcadia.ubuntu[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .list { top: calc(var(--card-top) + 2 * var(--k-lid)); }
 
 /* The Library beside the dock: the panel and the dock stay. */
-.arcadia.look.ubuntu:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .dock { opacity: 1; visibility: visible; }
+.arcadia.look.ubuntu:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .dock { opacity: var(--bars, 1); visibility: visible; }
 
 .arcadia.ubuntu.m-resizing .margin-sidebar { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .arcadia.ubuntu .margin-sidebar { transition: none !important; } }

@@ -2,23 +2,19 @@
 @layer margin-library-panels {
   :host { gap: 4px; padding: 4px 0 0; font: 400 13px/20px var(--k-font); overflow: hidden; }
   /* (The tile's head says it.) */
-  .ui-bar { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
-  .ui-field { flex: none; width: auto; height: 30px; margin: 0 6px; }
-  .ui-field[type="search"] { padding-left: 27px; background: linear-gradient(112deg, transparent 43%, var(--o-cyan) 43% 57%, transparent 57%) 11px 50% / 8px 13px no-repeat, var(--o-fill); }
   form { gap: 6px; padding: 0 6px; }
-  form .ui-field { flex: 1 1 100%; margin: 0; }
   form .ui-select { appearance: none; flex: 1 1 90px; width: auto; height: 28px; padding-right: 26px; background: var(--o-pick), var(--o-fill); }
   form .ui-select:hover { background: var(--o-pick), var(--o-hover); }
   form .ui-button { flex: 0 0 auto; height: 28px; }
   .ui-list { margin-top: 2px; padding: 0 6px 8px; }
   .ui-row { gap: 8px; min-height: 28px; padding: 0 8px; border: 0; font-weight: 400; }
-  /* (Two lines, as a rule has: a title and the date it was changed don't fit beside each other.) */
-  .item { align-items: flex-start; height: 46px; padding: 4px 8px; }
+  /* One line as in the archive. A long title takes the room of the date after it. */
+  .item { height: 28px; padding: 0 8px; }
   .item:hover { color: var(--o-ink); }
   .item i { flex: none; width: 16px; height: 20px; background: none; }
   .item svg { width: 16px; height: 16px; }
   .item span { display: block; flex: 1; min-width: 0; overflow: hidden; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
-  .item small { display: block; margin: 0; line-height: 18px; }
+  .item small { display: inline; margin: 0 0 0 12px; line-height: 18px; }
   section span { padding: 4px 0; }
   section label { margin: 0; color: var(--o-muted); opacity: 1; font-size: 12px; }
   section label:hover { color: var(--o-fg); }

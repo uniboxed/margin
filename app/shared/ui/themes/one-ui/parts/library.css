@@ -24,8 +24,8 @@
 .one-ui .lib-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .one-ui .library :is(.lib-section, .lib-back, .lib-link, .lib-tool, .lib-filter, .lib-range, .lib-further, .lc-row, .lc-open, .lc-edit, .lc-more, .lc-clear):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .one-ui .lib-main { position: absolute; inset: 0 0 0 var(--lib-split); display: flex; flex-direction: column; min-width: 0; outline: none; color: var(--fg); }
-.one-ui .lib-head { flex: none; margin: 0; padding: 22px 14px 18px; overflow: hidden; font-size: 28px; font-weight: 600; line-height: 34px; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
-.one-ui .lib-top { flex: none; order: 9; display: flex; gap: 8px; padding: 8px 12px 12px; }
+.one-ui .lib-head { flex: none; margin: 0; padding: 22px 14px 14px; overflow: hidden; font-size: 28px; font-weight: 600; line-height: 34px; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.one-ui .lib-top { flex: none; display: flex; gap: 8px; padding: 0 12px 4px; }
 .one-ui .lib-search { flex: 1; display: flex; align-items: center; gap: 9px; box-sizing: border-box; min-width: 0; height: 42px; padding: 0 14px; border-radius: 21px; background: var(--pill-bg); box-shadow: var(--pill-shade); color: var(--k-fg); }
 .one-ui .lib-search:hover { background: var(--k-surface); }
 .one-ui .lib-search:focus-within { box-shadow: inset 0 0 0 2px var(--ring), var(--pill-shade); }
@@ -38,8 +38,8 @@
 .one-ui .lib-filter:hover { background: var(--k-surface); }
 .one-ui .lib-filter[aria-expanded="true"] { background: var(--wash); color: var(--key); }
 .one-ui .lib-filter.active { background: var(--fill); color: #ffffff; }
-.one-ui .lib-ranges { flex: none; order: 8; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 0; }
-.one-ui .lib-range { flex: 1 1 auto; height: 32px; padding: 0 13px; border-radius: 16px; background: var(--card); color: var(--k-fg); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.one-ui .lib-ranges { flex: none; display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 10px; }
+.one-ui .lib-range { flex: 1 1 auto; height: 32px; padding: 0 4px; border-radius: 16px; background: var(--card); color: var(--k-fg); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
 .one-ui .lib-range:hover { background: var(--k-field-hover); }
 .one-ui .lib-range.active { background: var(--fill); color: #ffffff; font-weight: 700; }
 /* The list: each day a card, its name small over it (Margin draws only the rows in sight). */
@@ -47,8 +47,8 @@
 .one-ui .lib-day { display: flex; align-items: flex-end; box-sizing: border-box; height: 38px; margin: 0; padding: 0 16px 7px; color: var(--muted); font-size: 13.5px; font-weight: 700; line-height: 18px; }
 .one-ui .lib-row { position: relative; display: flex; align-items: center; box-sizing: border-box; height: 62px; padding: 0 8px 0 0; background: var(--card); color: var(--k-fg); }
 .one-ui .lib-day + .lib-row { border-radius: 24px 24px 0 0; }
-.one-ui .lib-row:has(+ .lib-day), .one-ui .lib-row:last-child { border-radius: 0 0 24px 24px; }
-.one-ui .lib-day + .lib-row:is(:has(+ .lib-day), :last-child) { border-radius: 24px; }
+.one-ui .lib-row:has(+ :is(.lib-day, m-spacer)) { border-radius: 0 0 24px 24px; }
+.one-ui .lib-day + .lib-row:has(+ :is(.lib-day, m-spacer)) { border-radius: 24px; }
 .one-ui .lib-row + .lib-row::before { content: ""; position: absolute; top: 0; left: 62px; right: 16px; height: 1px; background: var(--k-line); }
 .one-ui .lib-link { position: relative; flex: 1; display: flex; align-items: center; gap: 14px; box-sizing: border-box; min-width: 0; height: 54px; margin: 0 0 0 6px; padding: 0 8px 0 10px; border-radius: 19px; color: inherit; }
 .one-ui .lib-link:hover { background: var(--k-hover); }

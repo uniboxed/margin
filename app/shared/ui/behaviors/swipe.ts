@@ -46,7 +46,7 @@
 // (ui/behaviors/ends.ts); `m-pull-leaving` while the "+" goes. From Create a Space, a swipe toward the previous space
 // (the space it was opened from, drawn beside it) cancels it.
 import type { Rt } from '../runtime.ts';
-import type { ViewModel } from '../view-model.ts';
+import { sidebarUnder, type ViewModel } from '../view-model.ts';
 import { canScrollX } from '../../../../extension/shared/gestures.ts';
 import { createSpaceSwipe, settle, rubberBand, settleArc, rubberBandArc, rubberBandArcInverse, springArc, springKeyframes, switchEasing, themedEasing, bezierOf, ARC, FEELS, DEFAULTS as SWIPE } from '../../../../extension/shared/space-swipe.ts';
 import { createSwipeFeedback } from '../swipe-feedback.ts';
@@ -156,8 +156,8 @@ export function installSwipe(rt: Rt) {
   let swiping: { el: HTMLElement, neighbours: Record<string, string | undefined>, width: number, base: { offset: number, events: number }, settling: boolean, frame: number, offset: number, panes: HTMLElement[], bases: { left: number, top: number, width: number, height: number }[], ghosts: Record<string, HTMLElement[] | null>, slot: SwipeSlot, target: string | null, dispatched: boolean, arc: boolean, scale: number, response: number, haptics: boolean, shown: number, feedback: ReturnType<typeof createSwipeFeedback>,
     anchor: string | null, origin: number, rebase: boolean, caught: boolean, requested: string | null, asked: Promise<unknown> | null, spring: ReturnType<typeof springArc> | null, settledAt: number, token: number, blendFrame: number,
     /** The ends (Arc's): `endsArc` the theme asks for them, `libEnd` the Library's end (-1: before the first space; 1,
-     *  the sidebar on the right: past the last, the pull then past the first), `libOpen` swiped from the Library, `creating` from Create a Space; `armed` the pull past PULL_ARM; `libFrame` the Library's settle; `libBase` the page's place before the Library moved it (its insets' left and right), `resizing` the host told the page area is moving (`setLibrary`). */
-    endsArc: boolean, libEnd: -1 | 1, libOpen: boolean, creating: boolean, armed: boolean, peeked: boolean, libFrame: number, libBase: [number, number] | null, resizing: boolean,
+     *  the sidebar on the right: past the last, the pull then past the first), `libOpen` swiped from the Library, `creating` from Create a Space; `armed` the pull past PULL_ARM; `libFrame` the Library's settle, `libTo` whether it's open once that's over; `libBase` the page's place before the Library moved it (its insets' left and right), `resizing` the host told the page area is moving (`setLibrary`). */
+    endsArc: boolean, libEnd: -1 | 1, libOpen: boolean, creating: boolean, armed: boolean, peeked: boolean, libFrame: number, libTo: boolean | null, libBase: [number, number] | null, resizing: boolean,
     // (A click's or a key's slide, `slideTo`: not a swipe's, its switch not told as one: `switched`.)
     slid: boolean } | null = null;
   // The trackpad's phases (the document's, `wheelPhases`), and when the last wheel event here happened: a touch since,
@@ -357,20 +357,70 @@ export function installSwipe(rt: Rt) {
     if (s.neighbours[s.libEnd] === LIBRARY && -s.libEnd * shown > 0) return Math.min(1, -s.libEnd * shown / s.width);
     return null;
   }
+  // The sidebar hidden, or brought out over the page: the Library slides in from there too, and back. It's docked for as
+  // long as it shows, so the page would first jump beside a sidebar that isn't there: the theme has it set out (and end)
+  // where it is with the sidebar hidden instead. `m-library-over` on the root (`peek`, brought out: it goes as the Library
+  // comes; `hidden`), `--m-library-home` how far the page is then from its place beside the sidebar, `--m-library-more`
+  // how much wider it is, `--m-library-y` how far down it has to go (under bars the Library's window has) and
+  // `--m-library-tall` how much taller it is (its size kept all the way: a hosted window only moves).
+  // Closed with the pointer where the sidebar is when it's out (or one its key brought out): it stands there from the first
+  // frame, as it does once the Library has gone, and the Library slides off it (`back`, `ontoSidebar`). With the pointer
+  // anywhere else it's put away as the Library begins to go, and nothing comes after it.
+  let alone: { near: number, far: number, top: number, bottom: number, theme: string } | null = null; // the page's insets with the sidebar hidden, as last seen
+  function ontoSidebar(root: HTMLElement) {
+    const shelf = root.querySelector<HTMLElement>('.library'), was = view.pageEl?.getBoundingClientRect();
+    // (The Library as it is: what a theme says of its place goes by the sidebar that's docked for it.)
+    if (shelf) {
+      const its = getComputedStyle(shelf), kept = Object.fromEntries(['display', 'top', 'width', 'height', 'background', 'box-shadow'].map((k) => [k, its.getPropertyValue(k)]));
+      for (const [k, v] of Object.entries({ ...kept, bottom: 'auto' })) shelf.style.setProperty(k, v);
+    }
+    root.setAttribute('m-library-over', 'back');
+    rt.behaviors.ends?.leave(true);
+    const now = view.pageEl?.getBoundingClientRect();
+    if (was && now) for (const [k, by] of [['x', libEnd() < 0 ? was.left - now.left : was.right - now.right], ['y', was.top - now.top]] as const) root.style.setProperty(`--m-library-${k}`, `${by}px`);
+  }
+  const edges = (s: NonNullable<typeof swiping>) => { const o = view.measure()?.outer; return o ? { ...(s.libEnd < 0 ? { near: o.left, far: o.right } : { near: o.right, far: o.left }), top: o.top, bottom: o.bottom } : null; };
+  function overPage(s: NonNullable<typeof swiping>, root: HTMLElement, under: string) {
+    root.setAttribute('m-library-over', under);
+    root.style.setProperty('--m-library-progress', '0');
+    const docked = edges(s);
+    if (!docked) return;
+    // (Never seen so in this theme: as far from both edges as it is from the far one now.)
+    const to = alone?.theme === rt.themeInfo.id ? alone : { ...docked, near: docked.far };
+    root.style.setProperty('--m-library-home', `${to.near - docked.near}px`);
+    root.style.setProperty('--m-library-more', `${docked.near + docked.far - to.near - to.far}px`);
+    root.style.setProperty('--m-library-y', `${docked.top - to.top}px`);
+    root.style.setProperty('--m-library-tall', `${docked.top + docked.bottom - to.top - to.bottom}px`);
+  }
   function setLibrary(s: NonNullable<typeof swiping>, p: number | null) {
     const root = view.rootElement() as HTMLElement | null;
     if (!root) return;
     if (p === null) {
-      if (root.hasAttribute('m-library-swipe')) { root.removeAttribute('m-library-swipe'); root.style.removeProperty('--m-library-progress'); view.flushLayout(); }
+      if (root.hasAttribute('m-library-swipe')) {
+        root.removeAttribute('m-library-swipe');
+        if (root.getAttribute('m-library-over') === 'back') for (const k of ['display', 'top', 'width', 'height', 'background', 'box-shadow', 'bottom']) root.querySelector<HTMLElement>('.library')?.style.removeProperty(k);
+        root.removeAttribute('m-library-over');
+        for (const v of ['progress', 'home', 'more', 'tall', 'x', 'y']) root.style.removeProperty(`--m-library-${v}`);
+        view.flushLayout();
+      }
       return;
     }
+    const begins = !root.hasAttribute('m-library-swipe');
+    if (begins && s.libOpen && rt.behaviors.peek?.reason() === 'hover') {
+      const width = (view.marked('m-swipe', 'spaces')[0] as HTMLElement | undefined)?.offsetWidth ?? 0;
+      if (!rt.behaviors.peek.overSidebar(width)) rt.behaviors.peek.hide();
+    }
+    const under = begins ? sidebarUnder(rt.ui, rt.state) : 'open';
+    if (under !== 'open' && !s.libOpen) { const at = edges(s); if (at) alone = { ...at, theme: rt.themeInfo.id }; }
     // (The page's place before the Library moves it: measured once, before its first progress, and before its rows are drawn, or
     // the page is laid out twice in that frame.)
     const place = () => { const g = view.measure(); return g ? [g.insets.left, g.insets.right] as [number, number] : null; };
     if (!s.resizing && !s.libBase) s.libBase = place();
     // (Its rows drawn while it can be seen: `peek`. Those in view: the rest once it's there, `fill`.)
     if (!s.peeked) { s.peeked = true; view.seenOnly = true; rt.behaviors.ends?.peek(true); }
-    if (!root.hasAttribute('m-library-swipe')) root.setAttribute('m-library-swipe', '');
+    if (begins) root.setAttribute('m-library-swipe', '');
+    if (s.libOpen && under === 'peek') { root.style.setProperty('--m-library-progress', '1'); ontoSidebar(root); }
+    else if (under !== 'open') overPage(s, root, under);
     root.style.setProperty('--m-library-progress', String(Math.round(Math.max(0, Math.min(1, p)) * 1000) / 1000));
     // (The page moved with it (Arcadia's Library slides the page right in Margin's window, as Arc's): the host told
     // once, as a drag of the sidebar's edge tells it, before the page's moved place is reported (just below), so
@@ -478,7 +528,7 @@ export function installSwipe(rt: Rt) {
     swiping = { el, neighbours: { [-1]: spaces[at - 1]?.id, [1]: spaces[at + 1]?.id }, width, base: { offset: 0, events: 0 }, settling: false, frame: 0, offset: 0,
       slot, panes, bases, ghosts: {}, target: null, dispatched: false, arc, scale: arc ? ARC.SCALE : 1, response: feel?.response ?? ARC.RESPONSE, haptics: feel?.haptics ?? false, shown: 0, feedback: null,
       anchor: typeof rt.vm?.space?.id === 'string' ? rt.vm.space.id : null, origin: 0, rebase: false, caught: false, requested: null, asked: null, spring: null, settledAt: 0, token: 0, blendFrame: 0,
-      endsArc, libEnd: libEnd(), libOpen, creating, armed: false, peeked: false, libFrame: 0, libBase: null, resizing: false, slid: false };
+      endsArc, libEnd: libEnd(), libOpen, creating, armed: false, peeked: false, libFrame: 0, libTo: null, libBase: null, resizing: false, slid: false };
     // (The ends: from the Library, the space it covers the way back; from Create a Space, the space it was opened from;
     // else before the first space the Library.)
     const l = swiping.libEnd;
@@ -504,7 +554,8 @@ export function installSwipe(rt: Rt) {
     rt.markSpace(null);
     rt.blendSpace?.(null, 0);
     setLibrary(s, null);
-    if (s.peeked && !rt.ui.library?.open) rt.behaviors.ends?.peek(false);
+    if (rt.ui.library?.leaving) rt.behaviors.ends?.closeLibrary();
+    else if (s.peeked && !rt.ui.library?.open) rt.behaviors.ends?.peek(false);
     if (s.peeked) rt.behaviors.scroll?.settled?.();
     if (view.seenOnly) rt.later(fill, FILL_MS); // (one the swipe before this one asked for too: it waited for this)
     if (!s.el.hasAttribute('m-pull-leaving')) setPull(s, 0);
@@ -724,9 +775,10 @@ export function installSwipe(rt: Rt) {
   // progress each frame (the theme draws it), then the Library open or closed (ui/behaviors/ends.ts) and the swipe done.
   function settleLibrary(s: NonNullable<typeof swiping>, dir: -1 | 0 | 1, velocity: number, curve: { duration: number, points: number[] } | null) {
     s.token++;
+    cancelAnimationFrame(s.libFrame);
     const token = s.token;
     const target = dir ? s.neighbours[dir] ?? null : null;
-    const open = s.libOpen ? target !== LIBRARY_BACK : target === LIBRARY;
+    const open = s.libTo = s.libOpen ? target !== LIBRARY_BACK : target === LIBRARY;
     const to = s.libOpen ? (open ? 0 : s.libEnd * s.width) : (open ? -s.libEnd * s.width : 0);
     const from = s.shown;
     const reduced = !!doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -742,7 +794,8 @@ export function installSwipe(rt: Rt) {
       if (swiping !== s || s.token !== token) return;
       draw(s, to, false);
       if (open && !s.libOpen) rt.behaviors.ends?.openLibrary({ keys: !!curve });
-      else if (!open && s.libOpen) rt.behaviors.ends?.closeLibrary();
+      else if (open) rt.behaviors.ends?.leave(false);
+      else if (s.libOpen) rt.behaviors.ends?.closeLibrary();
       finish();
     };
     if (!duration) return done();
@@ -1023,11 +1076,16 @@ export function installSwipe(rt: Rt) {
   }
 
   // The Library opened or closed by a click (the sidebar's box button, its back arrow), slid as a swipe's would be on
-  // Arc's switch spring, from any space; for a theme with Arc's ends, the sidebar docked, nothing under way, motion
-  // allowed. False: nothing slid (the caller opens or closes it at once).
+  // Arc's switch spring, from any space; for a theme with Arc's ends, nothing under way, motion allowed (the sidebar
+  // hidden or brought out too: `overPage`). False: nothing slid (the caller opens or closes it at once).
   function slideLibrary(open: boolean) {
     const vm = rt.vm;
-    if (swiping || !vm?.ready || vm.window.sidebar !== 'open' || rt.busy(api) || !!rt.ui.library?.open === open) return false;
+    // (Asked back while it slides: from where it is.)
+    if (swiping?.settling && swiping.libTo !== null) {
+      if (swiping.libTo !== open) settleLibrary(swiping, open === swiping.libOpen ? 0 : (open ? swiping.libEnd : -swiping.libEnd) as -1 | 1, 0, switchEasing());
+      return true;
+    }
+    if (swiping || !vm?.ready || rt.busy(api) || !!rt.ui.library?.open === open) return false;
     const el = view.marked('m-swipe', 'spaces')[0] as HTMLElement | undefined;
     if (!el) return false;
     const cs = getComputedStyle(el);
@@ -1137,6 +1195,8 @@ export function installSwipe(rt: Rt) {
     sendNow,
     slideLibrary,
     slideWide,
+    /** The Library sliding by itself: whether it's open once that's over (null: it isn't). */
+    libraryTo: () => (swiping?.settling ? swiping.libTo : null),
     slideCards,
     /** The request its own switch (`switchOwn`) to `spaceId` is: the one its settle already sent (that space asked of
      *  the copy as it slid in, Margin.app showing its item), which the switch takes rather than asking again (each ask

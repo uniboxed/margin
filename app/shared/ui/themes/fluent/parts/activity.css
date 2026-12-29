@@ -11,8 +11,13 @@
   .ui-card:hover { box-shadow: 0 0 0 2px var(--accent); }
   .bar { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--w-ink) 18%, transparent); }
   .bar i { border-radius: 2px; background: var(--accent); }
-  .docked .ui-window { box-sizing: border-box; padding: 16px 16px 12px; border: 0; border-radius: 0; background: none; box-shadow: none; }
-  .docked .ui-bar { height: auto; margin: 0; padding: 0; gap: 12px 8px; background: none; }
-  .docked .ui-title { font: 600 20px/28px var(--k-font); }
-  .docked .ui-foot { padding: 12px 0 0; background: none; }
+  .docked .ui-window { border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .docked .ui-list { padding: 0 8px 16px; }
+  .docked .ui-heading { height: 40px; margin: 0; padding: 8px 12px 0; }
+  .docked .grid { padding: 0 8px 4px; }
+  .docked .ui-row { gap: 12px; min-height: 52px; padding: 0 12px; }
+  .docked .ui-row b { width: 24px; height: 24px; }
+  .docked .ui-row small { margin: 0; }
+  .docked nav { padding: 6px 16px 0; }
+  .docked .ui-foot { margin: 0 16px; padding: 10px 0 12px; background: none; }
 }

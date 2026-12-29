@@ -23,7 +23,7 @@
   .ui-card > em { opacity: 1; }
   .bar { height: 8px; border: 1px solid currentColor; border-radius: 0; background: none; }
   .bar i { border-radius: 0; background: var(--p-gray); }
-  .empty { margin: 14% 24px 0; }
+  .empty svg { width: 32px; height: 32px; margin: 0 0 10px; opacity: 1; }
   .empty strong { font: 700 16px/20px var(--k-font); }
   .empty small { font: 400 16px/20px var(--k-font); }
   .empty .ui-button { display: inline-flex; margin: 6px; opacity: 1; font: 700 16px/16px var(--k-font); }
@@ -32,13 +32,18 @@
   nav { padding: 6px 10px; border: 0; border-top: 1px solid var(--blk); }
   .ui-foot { gap: 0; padding: 7px 10px; border-top: 1px solid var(--blk); }
   .docked .ui-window { border: 0; background: none; box-shadow: none; }
-  .docked .ui-bar { gap: 6px 10px; padding: 6px 8px; border: 0; background: none; }
-  .docked .ui-title { font: 700 16px/20px var(--k-font); }
-  .docked .ui-field { flex: 1 0 100%; padding: 0 6px; border: 1px solid var(--blk); background: var(--wht); }
   .docked :is(.ui-button, .ui-tab) { min-height: 20px; height: 20px; padding: 0 10px; font: 700 16px/16px var(--k-font); }
-  .docked .ui-heading { margin: 0; }
-  .docked b { width: 20px; height: 20px; background: none; }
-  .docked .ui-row { padding: 3px 9px; font: 400 16px/18px var(--k-font); }
+  .docked .ui-heading { height: 20px; margin: 0; padding: 0 8px 0 31px; }
+  .docked .ui-list:has(.grid) .ui-heading { padding-left: 8px; }
+  .docked .grid { padding: 2px 8px 10px; }
+  /* (One line to each, its size and time in the column the archive's addresses are in.) */
+  .docked .ui-row { gap: 7px; min-height: 24px; padding: 0 0 0 8px; font: 400 16px/18px var(--k-font); }
+  .docked .ui-row b { width: 16px; height: 16px; background: none; }
+  .docked .ui-row b svg { width: 16px; height: 16px; }
+  .docked .ui-row > span { display: flex; flex-wrap: wrap; align-items: center; }
+  .docked .ui-row strong { flex: 1 1 0; min-width: 0; }
+  .docked .ui-row small { flex: none; box-sizing: border-box; width: 129px; margin: 0; padding-right: 6px; font: 300 12px/14px var(--k-font); }
+  .docked .ui-row .bar { flex: 0 0 calc(100% - 8px); margin: 0 0 4px; }
   .docked .ui-list { padding: 0; }
   .docked nav { padding: 6px 8px; gap: 10px; border-top: 1px solid var(--blk); }
   .docked .ui-foot { padding: 7px 8px; border-top: 1px solid var(--blk); }

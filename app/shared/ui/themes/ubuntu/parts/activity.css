@@ -19,16 +19,18 @@
   .ui-foot .ui-tab:last-of-type { border-radius: 0 6px 6px 0; }
   .ui-foot .ui-tab.ui-on { background: light-dark(#c9c9c9, #5c5c5c); color: var(--u-strong); }
   .docked .ui-window { border-radius: 0; background: var(--k-page); box-shadow: none; }
-  .docked .ui-bar { min-height: 46px; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--u-line); background: var(--u-head); }
-  .docked .ui-title { flex: 1 0 100px; box-sizing: border-box; height: 34px; padding: 0 10px; border-radius: 6px; background: var(--k-hover); font-size: 14px; line-height: 34px; letter-spacing: 0; }
-  .docked .ui-field { flex: 1 1 140px; padding: 0 9px; background: var(--k-field); }
-  .docked .ui-field:focus-visible { outline: none; }
   .docked .ui-button { min-height: 34px; padding: 0 12px; font-size: 14px; }
   .docked nav { padding: 8px 12px; }
-  .docked section { padding: 0 10px 8px; }
-  .docked .row > button:first-child { gap: 12px; min-height: 46px; padding: 5px 10px; }
-  .docked .ui-row b { width: 32px; height: 32px; }
-  .empty { margin-top: 26%; }
+  .docked section { padding: 4px 12px 12px; }
+  .docked .ui-heading { height: 34px; margin: 0 0 4px; padding: 0 12px; border-bottom: 1px solid var(--u-rule); font-weight: 600; }
+  .docked .grid { padding: 4px 6px 8px; }
+  .docked .ui-row { min-height: 46px; padding: 0 12px 0 10px; font: 473 14px/18px var(--k-font); }
+  .docked .ui-row b { width: 22px; height: 22px; border-radius: 6px; background: var(--k-hover); }
+  .docked .ui-row b svg { width: 16px; height: 16px; }
+  .docked .ui-row small { margin: 0; }
+  @media (max-width: 1099px) { .docked section { padding: 4px 6px 8px; } }
+  .empty { padding-bottom: 58px; }
+  .empty svg { width: 72px; height: 72px; margin: 0 0 14px; stroke-width: 1; opacity: .55; }
   .empty strong { color: var(--u-strong); font-size: 20px; font-weight: 800; line-height: 26px; letter-spacing: 0; }
   .empty small { font-size: 14px; line-height: 20px; text-wrap: balance; }
   .note { border-radius: 12px; background: var(--u-card); box-shadow: 0 0 0 1px var(--u-card-line); font-size: 13px; }

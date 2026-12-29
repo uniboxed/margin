@@ -81,9 +81,9 @@ export const OWN_SURFACES = Object.freeze({
     window: ['.panel'], bar: ['.top'], field: ['input'], button: ['.none'], heading: ['h3'], list: ['.list'], tool: ['.icon'], tabs: ['.groups'], tab: ['.groups button'], note: ['.say'], foot: ['.groups'],
   }),
   'library-panels': surface('Easels, Link Routing and Boosts in the Library', 'panel', ':host', {
-    bar: ['header'], title: ['header>span'], field: ['input'], select: ['select'], button: ['footer button', 'form button'], main: ['form button'],
+    select: ['select'], button: ['footer button', 'form button'], main: ['form button'],
     list: ['main'], row: ['.item', 'section'], tool: ['section button:not([role=switch])'], switch: ['[role=switch]'], note: ['small', 'output', 'main>p'], foot: ['footer'],
-  }, ['title', 'form', 'search', 'list', 'status', 'foot']),
+  }, ['form', 'list', 'status', 'foot']),
   activity: surface('Media, Downloads and the pages visited, in the Library and by themselves', 'panel', 'dialog', {
     window: ['main'], bar: ['header'], title: ['header>strong'], heading: ['h3'], field: ['header>input'], main: ['.primary'],
     button: ['nav button', 'footer button', 'header>button', '.empty button', '.note button', '.primary'], tab: ['footer button[aria-pressed]', 'header>button[aria-pressed]'],

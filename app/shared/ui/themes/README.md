@@ -1108,8 +1108,10 @@ host. Immutable: rows that didn't change are the same objects.
   Each section also has a boolean for each section id. For example, inside a loop over `library.sections` as `sec`,
   `<m-if test="sec.media">` draws the media icon only for that button, so other buttons skip its SVG and animations.
   The app draws their private contents and the Media, Downloads and Boosts lists inside the open Library. The theme
-  gets no history results, file names or Easel contents. `search` means the theme draws a field (in Arcadia only for
-  Archived Tabs), with `searchLabel` (its placeholder, "Search Archive…") and `query`, `filter` (archive date ranges), `archive` (Archived Tabs shown) with `groups[]` (`label`: "Today", "Yesterday",
+  gets no history results, file names or Easel contents. `search` means the theme draws the field: one, at the same place
+  in every section but Spaces, whose list Margin draws under it (`.lib-main`'s last child, after your name and field; what
+  you give `.lib-list`, its room and its rows', say again in `parts/activity.css` and `parts/library-panels.css`), with
+  `searchLabel` (its placeholder, "Search Archive…") and `query`, `filter` (archive date ranges), `archive` (Archived Tabs shown) with `groups[]` (`label`: "Today", "Yesterday",
   "3 days ago"…, Arc's headings; `rows[]`: an archived tab's face, `id`, `address`: its URL as Arc writes it),
   `items[]` (the same as one list, for a windowed `<m-for>`: a day's heading, `day` true, `kind` 'day', `label`, before
   its rows, `day` false, `kind` 'archived', each as in `rows[]`) and `hasGroups`, `empty` (Arc's own words for a section with nothing to list: `title` ('' for none), `text`, and `x` with
@@ -1241,8 +1243,8 @@ else is ignored and logged.
   way, is answered "Not Now"). Draw a close on a notice, named
   `{{notice.closeLabel}}`: Escape closes it too.
 - Arc's Library: `library.open` (slid in where your swipe has Arc's ends, else at once), `library.close`,
-  `library.section` (one of `library.sections[].id`). The archive search is `<input m-input="library-search">` (Escape clears it,
-  then closes the Library); a row restores its tab with `archive.restore` and deletes it with `archive.remove`.
+  `library.section` (one of `library.sections[].id`). The search is `<input m-input="library-search">`, over every section (Escape clears it,
+  then closes the Library; Enter opens the first row, ↓ goes to the first in sight; in Link Routing it finds a rule and adds one); a row restores its tab with `archive.restore` and deletes it with `archive.remove`.
   Opened by a press it focuses that field, else your `.lib-main` (give it `tabindex="-1"`). On a space's card:
   `space.menu` (that space's menu, at your button), `today.clear` with the space's id, and `m-drag="space"` on what a
   card is moved by: Margin moves the cards (`m-drag-space` on your root, `m-dragging` on the card) and asks for the order.
@@ -1388,7 +1390,14 @@ Classes and variables Margin sets for you to style:
   `--m-library-progress` (0 to 1, how far it's come, every frame as it settles too; the box button's `library.open`
   and the back arrow's `library.close` slide it the same way), and you draw it (Arcadia: the Library sliding in, the
   space shrinking and fading, the page card beside it). Give the Library itself `m-swipe="spaces"` too: a swipe toward
-  the next space over it takes it back. Past the last space the rubber band as before, and the `m-swipe` element has
+  the next space over it takes it back. From a hidden sidebar (or one brought out over the page) and back to one,
+  the root has `m-library-over` meanwhile (`hidden`; `peek`, opening out of a sidebar brought out over the page; `back`,
+  closing onto one: it stands in its place from the first frame, the Library over it, and `--m-library-x` and `--m-library-y`
+  are how far the page has to go), `--m-library-home` (px from the page's place beside the
+  sidebar to where it is without one), `--m-library-y` (px down from there to clear any bars the Library brings),
+  `--m-library-more` and `--m-library-tall` (px wider and taller there). Move the page from there, at that size all the way
+  (Arcadia's `--card-shift`; a look has it by itself, its bars over the page come and go by `--bars`, and what it draws of the
+  sidebar outside the sidebar's own box goes by `--side-seen`, 0 then). Past the last space the rubber band as before, and the `m-swipe` element has
   `m-pull`, `--m-pull` (px drawn) and `--m-pull-progress` (0 to 1 of 24 px), `m-pull-armed` past 24 px; let go armed,
   Create a Space opens at once; `m-pull-leaving` for 160 ms after (let your "+" go). While Create a Space is open, mark
   its part `data-swipe-pane`: a swipe toward the previous space moves it, the space beside it, and takes it away;
@@ -1674,7 +1683,7 @@ and your own boxes round them. A piece you leave out still shows, after the rest
 | --- | --- |
 | `site-panel` | `title`, `actions`, `navigation`, `extensions`, `settings`, `foot`, `more` |
 | `picker` | `title`, `field`, `presets`, `picture`, `slider`, `dial`, `foot` |
-| `library-panels` | `title`, `form`, `search`, `list`, `status`, `foot` |
+| `library-panels` | `form`, `list`, `status`, `foot` |
 | `theme-store` | `title`, `back`, `space`, `find`, `modes`, `done`, `groups`, `sort`, `body` |
 
 **The windows outside the page** (`pip`, `quit`, `chat`) can't read a sheet. The page reads your tokens once a look
