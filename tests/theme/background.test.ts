@@ -18,6 +18,7 @@ import { harnessScript, readTheme, themeForPage, ARCADIA, EXAMPLE, themeDir, the
 import { minifyThemeCss } from '../../scripts/build.ts';
 import { decodePng } from './page-card.ts';
 import { lookOf } from '../../app/shared/ui/background-look.ts';
+import { themeGround } from '../../app/shared/ui/theme-grounds.ts';
 import { backgroundOf } from '../../extension/state/model.ts';
 import { ARCADIA_LOOKS } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness, HarnessRt } from './harness.ts';
@@ -81,12 +82,16 @@ for (const [engineName, engine] of ENGINES) {
           // A look whose sidebar is a solid window of its own (Mac OS 9's, KDE Plasma's …): the background is the desktop
           // round it, its words are on the window's own gray (their contrast is theme-audit's). Told by what's drawn.
           let solid = false;
+          // Liquid Glass has silk under its glass in every space (ui/ground-art.ts): with no background too, in one's colours.
+          const silk = String(id) === 'liquid-glass';
 
           await mount();
           await page.emulateMedia({ colorScheme: 'light', reducedMotion: null, contrast: null });
 
+          const none = [await attrs(), await ev(() => T.rtBackground())] as const;
           await tt.test('none: nothing of Margin\'s drawn, the root unmarked', async () => {
             const drawn = await ev(() => T.rtBackground());
+            if (silk) return void assert.deepEqual([await attrs(), drawn.shown, drawn.sets.map((s) => s.art.length)], [['', 'light'], true, [7]], 'its silk');
             assert.equal(drawn.shown, false);
             assert.deepEqual([drawn.sets.length, drawn.css], [0, '']);
             assert.deepEqual(await attrs(), [null, null]);
@@ -97,7 +102,8 @@ for (const [engineName, engine] of ENGINES) {
           await tt.test('one: the root marked, Margin\'s variables, the page showing through its box, the ground Margin\'s colour', async () => {
             await set(LIGHT);
             assert.deepEqual(await attrs(), ['', 'light']);
-            const want = lookOf(read(LIGHT), 'light', { size: { width: W, height: H } }).vars;
+            const art = silk ? { art: { colors: LIGHT.colors, much: themeGround(id, null, 'light')!.art!.much * (0.4 + 1.2 * LIGHT.intensity) } } : {};
+            const want = lookOf({ ...read(LIGHT), ...art }, 'light', { size: { width: W, height: H } }).vars;
             const vars = await ev((names) => T.rtVars(names), Object.keys(want));
             assert.deepEqual(vars, want, 'the variables on the theme\'s root');
             const drawn = await ev(() => T.rtBackground());
@@ -256,9 +262,9 @@ for (const [engineName, engine] of ENGINES) {
             await page.emulateMedia({ colorScheme: 'light', reducedMotion: null });
             await set(null);
             await set(null, 'work');
-            assert.deepEqual(await attrs(), [null, null]);
             const drawn = await ev(() => T.rtBackground());
-            assert.deepEqual([drawn.shown, drawn.sets.length, drawn.css], [false, 0, '']);
+            if (!silk) assert.deepEqual([drawn.shown, drawn.sets.length, drawn.css], [false, 0, '']);
+            assert.deepEqual([await attrs(), drawn], none);
             const after = await shot();
             const diff: unknown[] = [];
             // (By one of 255: an engine's rounding of a sign that moves, stopped for the picture.)

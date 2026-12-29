@@ -1703,8 +1703,11 @@ glass. Liquid Glass (`liquid-glass/`) is the example.
 ```
 
 The values, and nothing else (no `var()`, one keyword): `none`,
-`-apple-system-glass-material`, `-apple-system-glass-material-subdued`
-(for glass inside glass), `-apple-system-blur-material` and its `-thin`,
+`-apple-system-glass-material` (a panel, a menu),
+`-apple-system-glass-material-clear` (a button on it: what's behind shows
+and bends; nothing to read a lot on),
+`-apple-system-glass-material-subdued` (as the Mac's in a window that
+isn't in front), `-apple-system-blur-material` and its `-thin`,
 `-ultra-thin`, `-thick` and `-chrome`, `-apple-system-vibrancy-label`,
 `-apple-system-vibrancy-fill`.
 

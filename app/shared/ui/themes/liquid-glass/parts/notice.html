@@ -1,6 +1,6 @@
   <!-- A notice at the page's top corner: its words, a close, its buttons in a row. -->
   <template m-part="notice">
-    <div class="notice" role="status">
+    <div class="notice glass-float" role="status">
       <span class="text">{{notice.text}}</span>
       <button class="notice-close" m-action="notice.close" m-attr:aria-label="{{notice.closeLabel}}"><!-- icon: close --><svg class="line-icon"></svg></button>
       <m-if test="notice.hasActions"><div class="notice-actions"><m-for each="notice.actions" as="a">

@@ -1,6 +1,6 @@
 // Each built-in theme's ground as Margin draws it while a space of that theme slides in over a space of another
-// (ui/theme-grounds.ts), held to what the theme itself draws: its ground's colour, Pixel's dots, Liquid Glass's lights, in
-// light and dark, for a space with no colour of its own and for two that have one; in real engines (Playwright's WebKit
+// (ui/theme-grounds.ts), held to what the theme itself draws: its ground's colour, Pixel's dots (Liquid Glass's silk is
+// Margin's to draw in both: tests/theme/ground-art.test.ts), in light and dark, for a space with no colour of its own and for two that have one; in real engines (Playwright's WebKit
 // and Chromium, headless, every network request refused). And the slide itself (Margin.app's own window, a theme per
 // space): from Arcadia to a space of Pixel, Margin's layer draws Pixel's ground under Arcadia's, which
 // gives way to it; landed, it stays till that theme is drawn; another space asked for, it goes.
@@ -25,8 +25,10 @@ declare const T: Harness;
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const script = harnessScript();
-// Each theme: its package, and the variables its root draws its ground from: the colour, Pixel's dots, Liquid Glass's lights.
-const EVERY = PACKAGE_THEMES.map((id) => ({ id, dir: themeDir(id), dots: id === 'pixel' ? '--dots' : null, lights: id === 'liquid-glass' ? ['--glow-a', '--glow-b', '--glow-c'] : null }));
+// Each theme: its package, and the variables its root draws its ground from: the colour, Pixel's dots.
+const EVERY = PACKAGE_THEMES.map((id) => ({ id, dir: themeDir(id), dots: id === 'pixel' ? '--dots' : null }));
+/** Liquid Glass's ground with its silk off: the only one of its own it draws. */
+const PLAIN = { 'liquid-glass': { lights: 'off' } } as Record<string, Record<string, string>>;
 const GROUND = '--frame';
 // No colour of its own (the theme's default), a calm one, a bright one far from the defaults.
 const COLORS = ['', '#2a9d8f', '#e63946'];
@@ -51,26 +53,22 @@ for (const [name, engine] of ENGINES) {
     for (const theme of EVERY) {
       await t.test(theme.id, async () => {
         await ev(([p, id]) => T.loadBuiltin(p, id), [themeForPage(theme.dir), theme.id] as const);
-        await ev(() => T.mountRuntime({ width: 1000, height: 640, container: 'document', mode: 'fullscreen' }));
+        const plain = PLAIN[theme.id] ?? {}, own_ = Object.fromEntries(Object.entries(plain).map(([k, v]) => [optionKey(k as 'lights'), v]));
+        await ev((themes) => T.mountRuntime({ width: 1000, height: 640, container: 'document', mode: 'fullscreen', settings: { themes } }), { [theme.id]: own_ });
         await page.waitForFunction(() => T.rtLayouts().length > 0);
         const front = (await ev(() => T.rtVmFull())).space as string;
         for (const scheme of ['light', 'dark'] as const) {
           await page.emulateMedia({ colorScheme: scheme });
           for (const color of COLORS) {
             await ev(([s, c]) => { (window as any).__rt.mock.state.spaces.find((x: any) => x.id === s).color = c; T.rtChange('setBackground', s, null); }, [front, color] as const);
-            const names = [GROUND, ...(theme.dots ? [theme.dots] : []), ...(theme.lights ?? [])];
+            const names = [GROUND, ...(theme.dots ? [theme.dots] : [])];
             const drawn = (await ev((n) => T.rtColorsOf(n), names))!;
-            const ours = (await ev(([id, c, a]) => T.themeGround(id, c || null, a), [theme.id, color, scheme] as const))!;
+            const ours = (await ev(([id, c, a, o]) => T.themeGround(id, c || null, a, o), [theme.id, color, scheme, plain] as const))!;
             const at = `${scheme}, ${color || 'its default colour'}`;
             assert.ok(off(await rgba(drawn[GROUND]), await rgba(ours.color)) <= 2, `${at}: the ground ${ours.color}, the theme's ${drawn[GROUND]}`);
-            assert.equal(ours.faded, !!theme.lights, `${at}: only lights fade toward the page card`);
             if (theme.dots) {
               const dot = ours.under?.match(COLOR_IN)?.[0] ?? '';
               assert.ok(off(await rgba(drawn[theme.dots]), await rgba(dot)) <= 2, `${at}: the dots ${dot}, the theme's ${drawn[theme.dots]}`);
-            } else if (theme.lights) {
-              const lights = ours.under?.match(COLOR_IN) ?? [];
-              assert.equal(lights.length, theme.lights.length, `${at}: its lights ${ours.under}`);
-              for (const [i, v] of theme.lights.entries()) assert.ok(off(await rgba(drawn[v]), await rgba(lights[i])) <= 2, `${at}: light ${v} ${lights[i]}, the theme's ${drawn[v]}`);
             } else assert.equal(ours.under, null, `${at}: nothing painted on it`);
           }
         }
@@ -84,14 +82,14 @@ for (const [name, engine] of ENGINES) {
               mock.state.settings = { ...mock.state.settings, themes: { [id]: own } };
               T.rtChange('setBackground', s, null);
               return host.getState().settings;
-            }, [front, color, theme.id, { marginTint: tint }] as const);
+            }, [front, color, theme.id, { ...own_, marginTint: tint }] as const);
             const drawn = (await ev((n) => T.rtColorsOf(n), [GROUND]))![GROUND];
-            const ours = (await ev(([id, c, a, t]) => T.themeGround(id, c, a, { tint: t }), [theme.id, color, scheme, tint] as const))!;
+            const ours = (await ev(([id, c, a, t]) => T.themeGround(id, c, a, t), [theme.id, color, scheme, { ...plain, tint }] as const))!;
             assert.ok(off(await rgba(drawn), await rgba(ours.color)) <= 2, `${scheme}, ${color}, ${tint} of it: the ground ${ours.color}, the theme's ${drawn}`);
           }
         }
-        // Its color schemes and patterns, and its lights off: what's drawn under it is the same.
-        const own = ownOptions(theme.id).filter((o) => ['palette', 'pattern', 'lights'].includes(o.id)).flatMap((o) => o.choices.filter((c) => c.value !== null).map((c) => ({ [o.id]: c.value! })));
+        // Its color schemes and patterns: what's drawn under it is the same.
+        const own = ownOptions(theme.id).filter((o) => ['palette', 'pattern'].includes(o.id) || (o.id === 'lights' && !plain.lights)).flatMap((o) => o.choices.filter((c) => c.value !== null).map((c) => ({ [o.id]: c.value! })));
         for (const chosen of own) {
           for (const [scheme, color] of [['light', ''], ['dark', '#ffd23f']] as const) {
             await page.emulateMedia({ colorScheme: scheme });
@@ -102,7 +100,7 @@ for (const [name, engine] of ENGINES) {
               T.rtChange('setBackground', s, null);
             }, [front, color, theme.id, Object.fromEntries(Object.entries(chosen).map(([k, v]) => [optionKey(k as 'palette'), v]))] as const);
             const at = `${scheme}, ${color || 'its default color'}, ${JSON.stringify(chosen)}`;
-            const drawn = (await ev((n) => T.rtColorsOf(n), [GROUND, ...(theme.dots ? [theme.dots] : []), ...(theme.lights ?? [])]))!;
+            const drawn = (await ev((n) => T.rtColorsOf(n), [GROUND, ...(theme.dots ? [theme.dots] : [])]))!;
             const ours = (await ev(([id, c, a, set]) => T.themeGround(id, c || null, a, set), [theme.id, color, scheme, chosen] as const))!;
             assert.ok(off(await rgba(drawn[GROUND]), await rgba(ours.color)) <= 2, `${at}: the ground ${ours.color}, the theme's ${drawn[GROUND]}`);
             if (theme.dots) {
@@ -110,7 +108,6 @@ for (const [name, engine] of ENGINES) {
               else assert.ok(off(await rgba(drawn[theme.dots]), await rgba(ours.under!.match(COLOR_IN)![0])) <= 2, `${at}: the pattern ${ours.under}, the theme's ${drawn[theme.dots]}`);
               assert.equal((ours.under ?? '').startsWith('linear-gradient'), chosen.pattern === 'grid', at);
             }
-            if (theme.lights) assert.equal(ours.under === null, chosen.lights === 'off', at);
           }
         }
         await page.emulateMedia({ colorScheme: 'light' });
@@ -145,8 +142,10 @@ for (const [name, engine] of ENGINES) {
             for (let i = 0; i < 400 && await blend() < 0.2; i++) await ev(() => T.rtTrackpadRun('.margin-sidebar', [10]));
             assert.ok(await blend() >= 0.2, `${at}: came 0.2 of the way: ${await blend()}`);
             const sets = (await ev(() => T.rtBackground())).sets as any[];
-            assert.ok(sets.length === 1, `${at}: its ground drawn ${JSON.stringify(sets)} (${next})`);
-            assert.ok(off(await rgba(sets[0].underlay), await rgba(want.color)) <= 1, `${at}: ${sets[0].underlay}, the theme's ${want.color}`);
+            // (Liquid Glass's own silk is Margin's to draw too: the ground sliding in lies over it, no silk of this theme's in it.)
+            const silk = from.id === 'liquid-glass', its = sets.at(-1)!;
+            assert.ok(sets.length === (silk ? 2 : 1) && (!silk || (its.sliding && !its.art.length)), `${at}: its ground drawn ${JSON.stringify(sets)} (${next})`);
+            assert.ok(off(await rgba(its.underlay), await rgba(want.color)) <= 1, `${at}: ${its.underlay}, the theme's ${want.color}`);
             await ev(() => T.rtWheelPhase('ended'));
           }
         }

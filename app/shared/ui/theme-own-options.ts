@@ -144,9 +144,11 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
     { id: 'pattern', name: 'Pattern', choices: [own(null, 'Dots'), own('grid', 'Grid', grid), own('none', 'None', plain)] },
   ],
   'liquid-glass': [
-    // (As macOS's own Reduce Transparency has it, in this theme alone.)
-    { id: 'glass', name: 'Panels', choices: [own(null, 'Glass'), own('solid', 'Solid', (css) => css.replace(/@media \(prefers-reduced-transparency:\s*reduce\)/g, '@media all'))] },
-    { id: 'lights', name: 'Colored light behind them', choices: [own(null, 'On'), own('off', 'Off', (css) => decl(css, ['--glow-a', '--glow-b', '--glow-c'], () => 'transparent'))] },
+    // (Clear: the panel's own rule alone, the clear kind with a thin wash over it. Solid: as macOS's own Reduce Transparency has it, in this theme alone.)
+    { id: 'glass', name: 'Panels', choices: [own(null, 'Glass'), own('clear', 'Clear Glass', (css) => css.replace(/(\.glass-pane\s*\{[^{}]*-apple-visual-effect:\s*-apple-system-glass-material)(?=[;}])/g, '$1-clear').replace(/(--pane:)\s*transparent/g, '$1var(--pane-clear)')),
+      own('solid', 'Solid', (css) => css.replace(/@media \(prefers-reduced-transparency:\s*reduce\)/g, '@media all'))] },
+    // (Drawn by Margin: ui/theme-grounds.ts.)
+    { id: 'lights', name: 'Behind them', choices: [own(null, 'Silk'), own('off', 'Plain color')] },
   ],
   material: [{ id: 'palette', name: 'Color style', choices: [own(null, 'Tonal'), own('vibrant', 'Vibrant', roles(1.35, 2.6)), own('expressive', 'Expressive', roles(1, 2, 60)), own('neutral', 'Neutral', roles(0.35, 0.3))] }],
   blocks: [{ id: 'palette', name: 'Colors', sample: ['#e0201b', '#1746a8', '#ffd20a'], choices: [scheme(null, 'Primary'),

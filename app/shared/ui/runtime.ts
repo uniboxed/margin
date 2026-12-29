@@ -31,8 +31,7 @@ import { View, type Layout, type ViewOptions } from './render.ts';
 import { startSettingsPage, type SettingsView } from './settings-switch.ts';
 import { holeOf, parseColor } from './space-switch-motion.ts';
 import { createBackground } from './background.ts';
-import { appearanceOf } from './background-look.ts';
-import { drawsBackground } from '../../../extension/shared/space-background.ts';
+import { appearanceOf, drawsBackdrop, type Backdrop } from './background-look.ts';
 import type { PageBox } from './background.ts';
 import { livePanes, openingsIn } from './live-panes.ts';
 import { checkCssValue, checkIconUrl, iconFailed } from './sanitize.ts';
@@ -437,10 +436,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // every layout, its variables on the container.
   // (A space's picture loaded, or failed: drawn again.)
   const background = createBackground({ doc, container, onChange: () => { if (!destroyed) followBackground(); }, panes: () => view.measurePaneCorners() });
-  let sides = { left: 0, right: 0 }; // what's beside the page area, as last laid out
   let around: string | null = null; // the colour an imported theme draws round its page card, the last one read
   let ownTop: { id: string, out: boolean, hidden: boolean } | null = null; // (whether the theme has something of its own along the window's top, the sidebar out or hidden: `topGround`)
-  const lit = !!themeGround(themeInfo.id, null, 'light')?.faded; // this theme's ground has lights, as wide as what's beside the page
   // (An imported theme may fade its ground: read as the fade begins it's the old colour, so again as it ends.)
   if (!knowsGround(themeInfo.id)) {
     const faded = (e: Event) => { if (view.pageEl && (e.target as Node).contains(view.pageEl)) onTopGround?.(); };
@@ -457,8 +454,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       placeLoader();
       behaviors.card?.layout?.();
       placeBackground(geometry);
-      sides = { left: geometry.insets.left, right: geometry.insets.right };
-      onTopGround?.(); // (a theme's lights, as wide as the sidebar's side; the page card's top)
+      onTopGround?.(); // (the page card's top)
       followCards();
       host.reportLayout({ ...geometry, windowId: windowId(), mode: host.mode ?? 'inpage' });
     },
@@ -501,7 +497,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (vm?.space.id === id) return vm.space;
     return viewState(host.getState())?.spaces?.find(space => space.id === id) ?? null;
   }
-  function backgroundShown(space: GroundSpace | undefined): SpaceBackground | null {
+  const NO_BACKGROUND: SpaceBackground = { colors: [], wheel: 'analogous', intensity: 0.5, texture: 'grain', amount: 0, appearance: 'auto' };
+  function backgroundAsked(space: GroundSpace | undefined): SpaceBackground | null {
     const stored = space?.background ?? null;
     const ahead = backgroundAhead;
     if (!ahead || !space || ahead.spaceId !== space.id) return stored;
@@ -510,6 +507,17 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       return stored;
     }
     return ahead.value;
+  }
+  /** What's drawn under the theme for a space: its background, or the theme's own drawing in its place (Liquid Glass's silk:
+   *  ui/ground-art.ts) everywhere: slides, holes, the strip above the window, the panel out over the page. In the colours picked
+   *  for the space, as strong as they are, its texture over it; in the space's own colour with none. A picture stays the picture. */
+  function backgroundShown(space: GroundSpace | undefined): Backdrop | null {
+    const asked = backgroundAsked(space);
+    if (!space || !knowsGround(themeInfo.id) || asked?.image) return asked;
+    const art = themeGround(themeInfo.id, typeof space.color === 'string' ? space.color : null, 'light', chosenOf(host.getState()?.settings, themeInfo.id))?.art;
+    if (!art) return asked;
+    const picked = asked?.colors.length ? asked : null;
+    return { ...(asked ?? NO_BACKGROUND), art: { colors: picked?.colors ?? art.colors, much: art.much * (picked ? 0.4 + 1.2 * picked.intensity : 1), right: vm?.window?.side === 'right' } };
   }
   // The light or dark the space shown is drawn in whatever the Mac is: its background's, one with nothing drawn too, or its
   // theme's; null: the system's.
@@ -521,13 +529,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   let groundPanel: HTMLElement | null = null;
   // Each space's own background in the theme's elements marked `m-ground="space"` with its `data-space-id` (the
   // Library's Spaces cards, as Arc's): drawn by Margin (ui/background.ts cards), at each draw and each layout (a card's
-  // size); a space with none keeps the theme's own colour.
+  // size); a space with none keeps the theme's own colour, or has the theme's own drawing (in the light or dark on screen).
   function followCards() {
     const els = view.marked('m-ground', 'space') as HTMLElement[];
-    const spaces = (host.getState() as { spaces?: { id: string, background?: SpaceBackground | null }[] } | null)?.spaces ?? [];
+    const spaces = (host.getState() as { spaces?: GroundSpace[] } | null)?.spaces ?? [];
     background.cards(els.map((el) => {
-      const bg = spaces.find((sp) => sp.id === el.dataset.spaceId)?.background ?? null;
-      return { el, background: bg, picture: bg?.image ? host.pictureUrl?.(bg.image.id) ?? null : null };
+      const space = spaces.find((sp) => sp.id === el.dataset.spaceId), bg = space?.background ?? null;
+      return { el, background: backgroundShown(space), picture: bg?.image ? host.pictureUrl?.(bg.image.id) ?? null : null, dark: drawsBackdrop(bg) ? undefined : darkIn(vm?.space?.id) };
     }), { systemDark: systemDark(), moreContrast: media('(prefers-contrast: more)') });
   }
   // The sidebar out over the page (hidden or out: it floats where the layer is cut out for the page card): the background
@@ -646,16 +654,21 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // this theme's idea of the space, not the other theme's ground). Null: drawn as this theme draws it (the same theme,
   // an imported one's, a host without themes per space).
   function otherGround(id: string, dark: boolean): ThemeGround | null {
+    const other = otherTheme(id);
+    if (!other) return null;
+    const state = host.getState(), raw = state?.spaces?.find((sp: any) => sp?.id === id);
+    return themeGround(other, typeof raw?.color === 'string' ? raw.color : null, dark ? 'dark' : 'light', chosenOf(state?.settings, other));
+  }
+  function otherTheme(id: string): string | null {
     if (next?.otherTheme(id)) return null; // (it comes in whole, once the space has slid in: ui/next-space.ts)
     const features = (host.platform as any)?.features;
     if (!spaceThemesOn(features)) return null;
-    const state = host.getState();
-    const raw = state?.spaces?.find((sp: any) => sp?.id === id);
-    if (!raw) return null;
-    const other = spaceThemeId(raw, state?.settings, features);
-    if (other === themeInfo.id || !knowsGround(other)) return null;
-    return themeGround(other, typeof raw.color === 'string' ? raw.color : null, dark ? 'dark' : 'light', chosenOf(state?.settings, other));
+    const state = host.getState(), raw = state?.spaces?.find((sp: any) => sp?.id === id);
+    const other = raw ? spaceThemeId(raw, state?.settings, features) : null;
+    return other && other !== themeInfo.id && knowsGround(other) ? other : null;
   }
+  /** A space's background as it comes in: this theme's own drawing only where it's this theme that draws the space. */
+  const backgroundComing = (space: GroundSpace) => (otherTheme(space.id) ? backgroundAsked(space) : backgroundShown(space));
   // (Worked out once for the slide, again only if the system's light or dark changes meanwhile.)
   function groundFor(b: NonNullable<typeof blending>, dark: boolean) {
     if (b.ground?.dark !== dark) b.ground = { dark, value: otherGround(b.id, dark) };
@@ -673,8 +686,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   function drawnGrounds(to: GroundSpace, around?: string | null): DrawnGrounds | null {
     const space = vm?.space as GroundSpace | null | undefined;
     if (!themeClears || !space || vm?.window?.sidebar !== 'open' || host.layout?.panes) return null;
-    const now = backgroundShown(space), next = backgroundShown(to);
-    const fromOne = drawsBackground(now), toOne = drawsBackground(next);
+    const now = backgroundShown(space), next = backgroundComing(to);
+    const fromOne = drawsBackdrop(now), toOne = drawsBackdrop(next);
     if ((fromOne !== toOne && themeInfo.id !== 'arcadia') || otherGround(to.id, darkIn(to.id))) return null;
     const as = appearanceOf(now, darkIn(space.id)), will = appearanceOf(next, darkIn(to.id));
     const chosen = chosenOf(host.getState()?.settings, themeInfo.id);
@@ -682,7 +695,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const own = fromOne ? null : ground(space, as), its = toOne ? null : ground(to, will), from = fromOne ? null : around ?? groundAround(view.pageEl);
     // (A look whose page paints another color round it than its ground: it isn't clear with that, and would stand till the landing.)
     if (own && from && !sameColor(from, own.color)) return null;
-    if ((!fromOne && !from) || (own && its?.faded && its.under !== own.under)) return null;
+    if (!fromOne && !from) return null;
     return { from, to: its, turns: as !== will || fromOne || toOne };
   }
 
@@ -1002,9 +1015,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     releaseResize();
     releaseSlide();
     background.holes([]);
-    const shown = backgroundShown(space);
+    const shown = at.why === 'wait' ? backgroundComing(space) : backgroundShown(space);
     const dark = darkIn(at.spaceId);
-    const own = drawsBackground(shown);
+    const own = drawsBackdrop(shown);
     const ground = own ? null : groundOf(raw, appearanceOf(shown, dark));
     if (!own && !ground) { background.blend(null, 0); return true; }
     if (own) whole.appearance = appearanceOf(shown, dark);
@@ -1022,7 +1035,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (typeof id !== 'string') return false;
     return groundWhole({ spaceId: id, why: 'own' }, (raw, appearance) => knowsGround(themeInfo.id)
       ? themeGround(themeInfo.id, typeof raw.color === 'string' ? raw.color : null, appearance, chosenOf(host.getState()?.settings, themeInfo.id))
-      : fallback && checkCssValue(fallback) ? { color: fallback, under: null, faded: false, vars: {} } : null);
+      : fallback && checkCssValue(fallback) ? { color: fallback, under: null, vars: {} } : null);
   }
   // (Drawn as the page area waits, or not: each render.)
   function followWait(id: string | null) {
@@ -1037,7 +1050,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const card = (): ThemeGround | null => {
       const root = view.rootElement() as HTMLElement | null;
       const c = root ? loaderColor(root) : 'Canvas';
-      return c !== 'Canvas' && checkCssValue(c) ? { color: c, under: null, faded: false, vars: {} } : null;
+      return c !== 'Canvas' && checkCssValue(c) ? { color: c, under: null, vars: {} } : null;
     };
     groundWhole({ spaceId: next, why: 'wait' }, (_raw, appearance) => otherGround(next, appearance === 'dark') ?? card());
     // (Sliding in: the theme's own ground no longer let go clear for it in this same frame, not one of the other theme's between.)
@@ -1073,7 +1086,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const space = blending.space;
     if (!space) return blendSpace(null, 0);
     const p = Math.round(Math.min(1, Math.max(0, Number.isFinite(progress) ? progress : 0)) * 1000) / 1000;
-    const shown = backgroundShown(space);
+    const shown = backgroundComing(space);
     const dark = darkIn(space.id);
     if (blending.both === undefined) {
       blending.both = drawnGrounds(space, from);
@@ -1086,7 +1099,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       spaceId: space.id, background: shown,
       systemDark: dark, moreContrast: media('(prefers-contrast: more)'), reducedMotion: media('(prefers-reduced-motion: reduce)'),
       picture: shown?.image ? host.pictureUrl?.(shown.image.id) ?? null : null,
-      ground: drawsBackground(shown) ? null : both?.to ?? groundFor(blending, appearanceOf(shown, dark) === 'dark'),
+      ground: drawsBackdrop(shown) ? null : both?.to ?? groundFor(blending, appearanceOf(shown, dark) === 'dark'),
       own: both && !(both.to === null && both.from === null) ? both : null,
     }, p);
     // (Drawn with none shown: in the panel out over the page too, as the shown one's would be.)
@@ -1179,7 +1192,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       return toolbar.beforeLayout(model);
     }
     const bg = target?.background;
-    const appearance = drawsBackground(bg) ? appearanceOf(bg, darkIn(space.id)) : null;
+    const appearance = drawsBackdrop(bg) ? appearanceOf(bg, darkIn(space.id)) : null;
     toolbar.beforeLayout(model, {
       theme: next, space, appearance, palette: appearance ? background.paletteFor(space.id) : null,
     });
@@ -2748,6 +2761,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
      * is told is around the page's corners (host-app.ts cornerFill's `ground`). Null while the theme's own ground shows.
      */
     backgroundAt: (x: number, y: number) => background.colorAt(x, y),
+    /** Whether Margin draws the ground: the space's background, or the theme's own drawing in its place. */
+    groundDrawn: () => background.active(),
     /** What the windows outside the page are drawn in (ui/own-tokens.ts): the theme's own word on what Margin draws, in the
      *  space shown; null: it says nothing. An imported theme's: its colours and corners. */
     ownLook(): OwnLook | null {
@@ -2766,7 +2781,6 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (destroyed) return 'same'; // (another theme's runtime, being made, asks this one: gone, it has no ground)
       const { now, nowPicture, next, nextPicture, top } = background.looks(above, below);
       const space = (vm?.space ?? null) as GroundSpace | null;
-      const right = sides.right > sides.left, docked = vm?.window?.sidebar !== 'hidden' && vm?.window?.sidebar !== 'peek';
       // (Something of the theme's own along the window's top, its root's `--m-own-top: 1`: a title bar, a panel; with the
       // sidebar hidden `--m-own-top-hidden: 1`: its frame's title. Nothing of the ground over it. Nor over the line round a
       // page card that starts within these points, just outside its box.)
@@ -2777,24 +2791,23 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       }
       const its = vm?.window?.sidebar === 'hidden' ? ownTop?.hidden : ownTop?.out || (ownTop?.hidden && vm?.window?.sidebar === 'peek');
       const under = its ? 0 : top === null || top >= below ? below : Math.max(0, Math.floor(top) - 1);
-      const lights = docked ? { width: Math.max(sides.left, sides.right), right } : null;
       if (!knowsGround(themeInfo.id)) around = groundAround(view.pageEl) ?? around;
       // (Landed on a space of another theme: that theme's ground, held till it's drawn, as the window shows it.)
       const coming = blending && (blending.id !== space?.id || background.groundSliding()) ? blending : null;
       const dark = darkIn(space?.id), darkTo = coming ? darkIn(coming.id) : dark, chosen = chosenOf(host.getState()?.settings, themeInfo.id), size = { w: win.innerWidth, h: win.innerHeight, above, below: under };
-      const key = JSON.stringify([background.revision(), space?.id, space?.color, appearanceOf(backgroundShown(space ?? undefined), dark), themeInfo.id, chosen, dark, darkTo, size, coming?.id, coming ? blendedTo : 0, !!next, knowsGround(themeInfo.id) ? lit && lights : around]);
+      const key = JSON.stringify([background.revision(), space?.id, space?.color, appearanceOf(backgroundShown(space ?? undefined), dark), themeInfo.id, chosen, dark, darkTo, size, coming?.id, coming ? blendedTo : 0, !!next, knowsGround(themeInfo.id) ? null : around]);
       if (key === last) return 'same';
       const own = (s: GroundSpace | null): Ground | null => {
         const ground = s ? themeGround(themeInfo.id, typeof s.color === 'string' ? s.color : null, appearanceOf(backgroundShown(s), s === space ? dark : darkTo), chosen) : null;
-        return ground ? { ground } : around ? { ground: { color: around, under: null, faded: false, vars: {} } } : null;
+        return ground ? { ground } : around ? { ground: { color: around, under: null, vars: {} } } : null;
       };
       const from = now ? { look: now, picture: nowPicture } : own(space);
       if (!from) return null;
-      const shown = backgroundShown(coming?.space ?? undefined);
-      const other = coming && !drawsBackground(shown) ? groundFor(coming, appearanceOf(shown, darkTo) === 'dark') : null;
-      const to = !coming ? null : next ? { look: next, picture: nextPicture } : drawsBackground(shown) ? null : other ? { ground: other, under: true } : own(coming.space);
+      const shown = coming?.space ? backgroundComing(coming.space) : null;
+      const other = coming && !drawsBackdrop(shown) ? groundFor(coming, appearanceOf(shown, darkTo) === 'dark') : null;
+      const to = !coming ? null : next ? { look: next, picture: nextPicture } : drawsBackdrop(shown) ? null : other ? { ground: other } : own(coming.space);
       return {
-        ...topColors(from, to, blendedTo, { ...size, lights }), textures: topTextures(doc, from, to, blendedTo),
+        ...topColors(from, to, blendedTo, size), textures: topTextures(doc, from, to, blendedTo),
         key, of: `${space?.id ?? ''} ${themeInfo.id}`, below: under,
       };
     },

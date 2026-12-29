@@ -11,7 +11,7 @@
 @supports (-apple-visual-effect: -apple-system-glass-material) {
   @media (prefers-contrast: no-preference) { .arcadia.look.liquid-glass .lib-ground { background: none; box-shadow: none; } }
 }
-.liquid-glass .library > .window-controls { display: var(--library-buttons, flex); position: absolute; z-index: 1; top: var(--buttons-top); left: var(--pad); width: 66px; margin: 0; }
+.liquid-glass .library > .window-controls { display: var(--library-buttons, flex); position: absolute; z-index: 1; top: var(--buttons-top); left: var(--pad); width: 69px; margin: 0; }
 .arcadia.liquid-glass:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
 /* (Its sides are 8 px wider than its tiles, so the lens keeps its shadow.) */
 .liquid-glass .lib-rail { box-sizing: content-box; position: absolute; left: 6px; padding: 8px; top: max(46px, var(--rail-from, 0px) - 8px); bottom: 64px; width: 84px; display: flex; flex-direction: column; justify-content: safe center; gap: 2px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
@@ -82,6 +82,8 @@
 .arcadia.liquid-glass.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; background: var(--frame); }
 .arcadia.liquid-glass[m-background].library-wide:not([m-sidebar-fixed]) .library { background: var(--m-bg); }
 .arcadia.liquid-glass[m-background][m-page-slides].library-wide:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: none; }
+.liquid-glass .lib-silk { position: absolute; z-index: -2; inset: 0; pointer-events: none; }
+.arcadia.liquid-glass[m-sidebar-fixed] .lib-silk { display: none; }
 .arcadia.liquid-glass[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
 .liquid-glass .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 12px; margin: -9px -10px 0; padding: 8px 10px 9px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; border-radius: 16px; }
 .liquid-glass .lib-card { position: relative; flex: none; display: flex; flex-direction: column; width: 246px; height: 100%; padding: 8px; overflow: hidden; border-radius: 18px; background: var(--card-ground, light-dark(color-mix(in srgb, var(--card-color) 26%, #f6f6f9), color-mix(in srgb, var(--card-color) 26%, #1b1c20))); box-shadow: 0 0 0 .5px light-dark(rgb(0 0 0 / 14%), rgb(255 255 255 / 16%)), 0 3px 12px light-dark(rgb(0 0 0 / 9%), rgb(0 0 0 / 34%)); color: var(--k-fg); --space-color: var(--card-color); }

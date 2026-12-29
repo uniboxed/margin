@@ -5,6 +5,8 @@
        Margin's --m-library-progress draws it coming in and going. -->
   <m-if test="library.shown">
     <aside class="library" aria-label="Library" m-swipe="spaces">
+      <!-- (Across the window it lies on the silk too, drawn in here by Margin.) -->
+      <m-if test="library.wide"><span class="lib-silk" aria-hidden="true" m-ground="space" m-attr:data-space-id="{{space.id}}"></span></m-if>
       <span class="lib-panel glass-pane" aria-hidden="true"></span>
       <!-- look: controls -->
       <!-- (Where the sidebar has them, not moving as the Library comes over it.) -->

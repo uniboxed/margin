@@ -135,30 +135,15 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
       assert.deepEqual(await settings(), { space: 'work', page: false, tab: false }, 'Material, its own, still to come: not drawn in Pixel, no slide first');
       assert.deepEqual(await visible(), { ...live, held: true }, 'the old form stays visible and inert');
       assert.equal(await canFocus(), false, 'keyboard focus cannot enter the outgoing form');
-      // The destination ground still fills the area behind the old page.
+      // Behind the old page its own theme's ground, till its space's theme comes in over both (ui/next-space.ts): the other
+      // theme's there already was a flash of it round the page (2026-12-28).
       const ground = () => page.evaluate(() => {
         const rt = (window as any).__rt.runtime;
         const d = T.rtBackground();
         return { launcher: rt.vm.launcher != null, shown: d.shown, cut: (d.clip.match(/M/g) ?? []).length, colors: JSON.stringify(d.sets) };
       });
-      const waiting = await ground();
-      assert.equal(waiting.launcher, false, 'no destination form in the outgoing theme');
-      assert.equal(waiting.shown, true, 'a ground drawn');
-      assert.equal(waiting.cut, 1, `the layer whole, the card not cut out: ${JSON.stringify(waiting)}`);
-      // (Material's own ground for that space (ui/theme-grounds.ts), its colour as the page resolves it.)
-      const [color, dark] = await page.evaluate(() => {
-        const work = (window as any).__rt.host.getState().spaces.find((sp: any) => sp.id === 'work');
-        return [typeof work.color === 'string' ? work.color : null, matchMedia('(prefers-color-scheme: dark)').matches] as const;
-      });
-      const want = await page.evaluate((css) => {
-        const el = document.createElement('i');
-        el.style.background = css;
-        document.body.append(el);
-        const out = getComputedStyle(el).backgroundColor;
-        el.remove();
-        return out;
-      }, themeGround('material', color, dark ? 'dark' : 'light')!.color);
-      assert.ok(waiting.colors.includes(`"underlay":"${want}"`), `Material's ground ${want}: ${waiting.colors}`);
+      const held = await ground();
+      assert.deepEqual([held.launcher, held.shown], [false, false], 'no destination form in the outgoing theme, nor its ground');
       await page.waitForFunction(() => (window as any).__rt.runtime.vm.space.id === 'work');
       assert.deepEqual(await settings(), { space: 'work', page: false, tab: false }, 'shown: still not');
       // The app's word: Material is its theme, being drawn. Then drawn (here: no new runtime, as for a swap given up).
@@ -196,6 +181,23 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
         T.rtPageState('empty');
       });
       assert.equal(await page.locator('.settings-page').count(), 0, 'no cold Settings page in the outgoing theme');
+      // (No page there: its space's own ground fills the card meanwhile.)
+      const waiting = await ground();
+      assert.deepEqual([waiting.launcher, waiting.shown, waiting.cut], [false, true, 1], `a ground drawn, the layer whole, the card not cut out: ${JSON.stringify(waiting)}`);
+      // (Material's own ground for that space (ui/theme-grounds.ts), its colour as the page resolves it.)
+      const [color, dark] = await page.evaluate(() => {
+        const work = (window as any).__rt.host.getState().spaces.find((sp: any) => sp.id === 'work');
+        return [typeof work.color === 'string' ? work.color : null, matchMedia('(prefers-color-scheme: dark)').matches] as const;
+      });
+      const want = await page.evaluate((css) => {
+        const el = document.createElement('i');
+        el.style.background = css;
+        document.body.append(el);
+        const out = getComputedStyle(el).backgroundColor;
+        el.remove();
+        return out;
+      }, themeGround('material', color, dark ? 'dark' : 'light')!.color);
+      assert.ok(waiting.colors.includes(`"underlay":"${want}"`), `Material's ground ${want}: ${waiting.colors}`);
       assert.deepEqual(errors, []);
     } finally {
       await browser.close();

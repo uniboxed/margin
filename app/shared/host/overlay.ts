@@ -821,7 +821,7 @@ function makeNextSpaces() {
   if (!host || nextSpaces) return nextSpaces;
   nextSpaces = createNextSpaces({
     doc: document, host: host as unknown as StillHost, make: createRuntime, on: themesComeIn, less: lessMotion, themeFor,
-    live: () => ({ theme: drawn && !drawn.fallback ? String(drawn.pkg?.id ?? '') : null, space: shownSpace(), ui: runtime?.ui ?? {} }),
+    live: () => ({ theme: drawn && !drawn.fallback ? String(drawn.pkg?.id ?? '') : null, space: shownSpace(), ui: runtime?.ui ?? {}, ground: !!runtime?.groundDrawn() }),
     openings: (g) => g.panes?.map(({ rect: [left, top, width, height] }) => ({ left, top, width, height, radii: [0, 0, 0, 0] })) ?? [holeOf(g)],
     measure: (of) => geometryOf(of ?? runtime),
     edges: (of) => {

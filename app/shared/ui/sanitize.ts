@@ -1099,7 +1099,7 @@ function writesText(prop: string, items: Cv[]): string | null {
 // theme.json says `systemMaterials`; everywhere else the browser drops the declaration, so a theme writes its plain
 // look first and this inside `@supports (-apple-visual-effect: …)`). One keyword from this list and nothing else:
 // no var(), no second value, so a material Margin doesn't know never reaches the window server.
-export const VISUAL_EFFECTS = Object.freeze(['none', '-apple-system-glass-material', '-apple-system-glass-material-subdued',
+export const VISUAL_EFFECTS = Object.freeze(['none', '-apple-system-glass-material', '-apple-system-glass-material-clear', '-apple-system-glass-material-subdued',
   '-apple-system-blur-material', '-apple-system-blur-material-thin', '-apple-system-blur-material-ultra-thin',
   '-apple-system-blur-material-thick', '-apple-system-blur-material-chrome', '-apple-system-vibrancy-label', '-apple-system-vibrancy-fill']);
 function visualEffect(items: Cv[]): string | null {

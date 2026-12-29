@@ -86,20 +86,6 @@ test('the ground above the window is the window\'s own carried on: a theme\'s, a
   }
 });
 
-test('Liquid Glass\'s lights go on over the sidebar and end where the page card starts; on the right with the sidebar there; none with it hidden', () => {
-  const glass = theme('liquid-glass') as { ground: { color: string } }, flat = hexToRgb(glass.ground.color)!, width = 240;
-  const lit = (right: boolean) => topColors(glass as Ground, null, 0, { ...at, lights: { width, right } });
-  const left = lit(false), right = lit(true), { cols, rows } = left;
-  for (let i = 0; i < cols * rows; i++) {
-    const { x } = middle(cols, rows, i);
-    if (x > width) assert.ok(off(cell(left, i), flat) <= 0.5, `past the sidebar the plain ground, at ${x}`);
-    else if (x < width / 2) assert.ok(off(cell(left, i), flat) > 8, `lit over the sidebar, at ${x}: ${off(cell(left, i), flat)}`);
-    assert.ok(off(cell(right, i - (i % cols) + (cols - 1 - (i % cols))), cell(left, i)) <= 1, 'the other way round with the sidebar on the right');
-  }
-  const hidden = topColors(glass as Ground, null, 0, at);
-  assert.ok(Array.from({ length: hidden.cols * hidden.rows }, (_, i) => off(cell(hidden, i), flat)).every((d) => d <= 0.5), 'the sidebar hidden: no lights');
-});
-
 test('the ground\'s texture goes on above the window: a space\'s as strong as in the window, no theme\'s (Pixel\'s dots start under its sidebar); one two spaces share is drawn once as they slide', () => {
   const { doc } = page();
   const said = (now: Ground, next: Ground | null = null, p = 0) => topTextures(doc, now, next, p).map(({ url, ...t }) => { assert.match(url, /^data:image\//); return t; });

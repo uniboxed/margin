@@ -1,6 +1,8 @@
   <!-- The new-tab launcher (Arcadia's newtab.html): the search field, the
        space's pins as tiles, recently archived tabs, and Settings. -->
   <template m-part="launcher">
+    <!-- (On the silk, as the window: Margin draws it in here.) -->
+    <div class="look-page" m-ground="space" m-attr:data-space-id="{{space.id}}">
     <m-if test="launcher.brief">
       <main class="brief-page">
         <header><span>{{launcher.brief.space}}</span><h1>{{launcher.brief.title}}</h1></header>
@@ -13,7 +15,7 @@
       <!-- part: settings -->
     <m-else>
     <main class="launcher">
-      <m-if test="launcher.canSearch"><div class="search-field">
+      <m-if test="launcher.canSearch"><div class="search-field glass-drop">
         <input class="launcher-query" type="text" m-input="launcher" placeholder="Search or Enter URL…" aria-label="Search or enter address" spellcheck="false" autocomplete="off">
       </div></m-if>
       <m-if test="launcher.hasPins">
@@ -69,4 +71,5 @@
     </m-if>
     </m-else>
     </m-if>
+    </div>
   </template>

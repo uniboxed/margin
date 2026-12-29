@@ -3,6 +3,13 @@
 .liquid-glass .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: transparent; }
 .liquid-glass .palette { --row-h: 42px; --top: max(10px, calc(46% - 230px)); position: absolute; top: var(--top); left: calc(50% - var(--layer-left) / 2); transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; width: min(680px, calc(100% + var(--layer-left) - 32px)); max-height: min(520px, calc(100% - var(--top) - 16px)); direction: ltr; color: var(--k-surface-fg); font: 450 14px/20px var(--k-font); user-select: none; }
 .liquid-glass .palette .search { position: relative; flex: none; display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 14px 0 20px; border-radius: 28px; background: var(--sheet); box-shadow: var(--rim), var(--k-shadow); }
+/* (Under glass, whose own shadow is faint on a white page: the field's edge and shadow, behind it.) */
+@supports (-apple-visual-effect: -apple-system-glass-material) {
+  @media (prefers-contrast: no-preference) {
+    .liquid-glass .palette { isolation: isolate; }
+    .liquid-glass .palette::before { content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: 56px; border-radius: 28px; box-shadow: 0 0 0 .5px light-dark(rgb(0 0 0 / 16%), rgb(0 0 0 / 60%)), 0 6px 22px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 40%)); }
+  }
+}
 .arcadia.liquid-glass .palette .search-icon.k-i { flex: none; width: 22px; height: 22px; color: var(--k-surface-muted); }
 .liquid-glass .palette .field-icon { flex: none; width: 22px; height: 22px; border-radius: 6px; }
 .liquid-glass .palette .query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--k-surface-fg); caret-color: var(--accent); font: 450 20px/28px var(--k-font); letter-spacing: -.2px; }

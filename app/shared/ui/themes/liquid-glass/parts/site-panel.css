@@ -45,4 +45,10 @@
   &.site-card .site-origin { padding: 9px 6px 0; color: var(--k-surface-muted); font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
   &.site-card .site-origin[hidden] { display: none; }
   &.site-card button:focus-visible { outline: 0; box-shadow: var(--focus); }
+  @supports (-apple-visual-effect: -apple-system-glass-material) { @media (prefers-contrast: no-preference) {
+    & { --own-button: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 12%)); background: var(--tone, var(--sheet)); box-shadow: none; -apple-visual-effect: -apple-system-glass-material; }
+    &.site-card :is(section, footer) button:enabled:hover { background: light-dark(rgb(0 0 0 / 11%), rgb(255 255 255 / 18%)); }
+    &.site-card :is(section, footer) button:is(:enabled:active, [aria-expanded=true]) { background: light-dark(rgb(0 0 0 / 16%), rgb(255 255 255 / 24%)); }
+    &.site-card button.site-setting:enabled:hover { background: var(--k-select); }
+  } @media (prefers-reduced-transparency: reduce) { & { background: var(--sheet); box-shadow: var(--rim), var(--k-shadow); -apple-visual-effect: none; } } }
 }

@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { sanitizeCss } from '../app/shared/ui/sanitize.ts';
 import { OPTION_NAMES, themeOptions, tunedCss, type OptionId } from '../app/shared/ui/theme-options.ts';
 import { ownOptions } from '../app/shared/ui/theme-own-options.ts';
+import { themeGround } from '../app/shared/ui/theme-grounds.ts';
 import { classesOf, ownParts, SHARED, themeText, type OwnParts } from './look-parts.ts';
 
 const THEMES = new URL('../app/shared/ui/themes/', import.meta.url);
@@ -28,7 +29,7 @@ export const OPTION_FINDS: Readonly<Record<string, string>> = {
   'arcadia.accent': 'the accent as var(--accent)',
   'pixel.pattern': 'its dots as radial-gradient(var(--dots) 1px, transparent 1px)',
   'liquid-glass.glass': 'its solid panels under @media (prefers-reduced-transparency: reduce)',
-  'liquid-glass.lights': 'its lights as --glow-a, --glow-b, --glow-c',
+  'liquid-glass.lights': 'nothing: what lies under the glass is Margin’s to draw (ui/theme-grounds.ts)',
   'blocks.accent': 'the accent as var(--accent), its blue as --blue',
   'blocks.palette': 'its own colors as they were: #e0201b, #1746a8, #ffd20a',
   'luna.accent': 'the accent as var(--accent), its blue as --k-active',
@@ -123,12 +124,15 @@ export const optionsLostBy = (id: string, sheet: string, own: OwnParts = ownPart
 /** The line an option's loss is said in. */
 const line = (id: string, file: string, o: OptionId, what: string) => `${id}/${file}: ${what}. “${themeOptions(id).find((x) => x.id === o)?.name}” finds ${findsFor(id, o)}`;
 
-/** The options that change nothing in the whole sheet. */
+/** Whether a value changes what Margin itself draws under the theme (ui/theme-grounds.ts). */
+const drawn = (id: string, o: OptionId, v: string) => JSON.stringify(themeGround(id, null, 'light', { [o]: v })) !== JSON.stringify(themeGround(id, null, 'light'));
+
+/** The options that change nothing in the whole sheet, nor what Margin draws under the theme. */
 export function sheetLost(id: string, sheet: string): string[] {
   const css = sanitizeCss(sheet).css;
   return themeOptions(id).flatMap((o) => {
     const values = o.kind === 'px' ? [o.max!] : o.kind === 'accent' ? ['#d63031'] : o.choices!.map((c) => c.value).filter((v) => v !== null);
-    const same = values.filter((v) => tunedCss(css, id, { [o.id]: v }) === css);
+    const same = values.filter((v) => tunedCss(css, id, { [o.id]: v }) === css && !(typeof v === 'string' && drawn(id, o.id, v)));
     return same.length ? [line(id, 'theme.css', o.id, `nothing in it changes with “${o.name}”${same.length < values.length ? ` ${same.join(', ')}` : ''}`)] : [];
   });
 }

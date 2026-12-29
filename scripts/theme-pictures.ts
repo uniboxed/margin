@@ -1,12 +1,16 @@
 // The theme store's pictures of the built-in themes (docs/THEME-STORE.md): each real theme, as Margin's window draws
-// it (Playwright's WebKit, Margin.app's own engine), over the one invented library of ui/theme-store/sample.ts.
+// it (Playwright's WebKit, Margin.app's own engine), over the one invented library of ui/theme-store/sample.ts. A theme made
+// of the system's glass (theme.json `systemMaterials`) in macOS's own web view, off screen (tools/glass-shots: macOS 26 and
+// later; Playwright's has no such glass, and there it's drawn plain).
 //   node scripts/theme-pictures.ts                 every picture, into app/shared/ui/theme-store/ (committed: a build
 //                                                  has no browser to draw them with), with pictures.ts beside them
 //   node scripts/theme-pictures.ts --only luna     some themes only
 //   node scripts/theme-pictures.ts --out folder    into another folder, as PNGs too: to look at, nothing else changed
 // Run it after a built-in theme changes: tests/theme-pictures.test.ts fails while a theme's pictures are older than it.
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { release, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit, type Page } from 'playwright';
@@ -71,7 +75,12 @@ export async function stage(page: Page, id: string, shot: PictureShot, mode: Pic
       el.innerHTML = html;
       on.append(el);
     };
-    if (split) area.querySelectorAll('m-pane').forEach((pane, i) => put(pages[i ? 'chart' : 'article'], pane));
+    if (split) {
+      const panes = [...area.querySelectorAll('m-pane')];
+      panes.forEach((pane, i) => put(pages[i ? 'chart' : 'article'], pane));
+      // (Margin's own background is open where each page is, as in the app, never across the gap between them.)
+      T.rtGroundHoles(panes.map((pane) => { const b = pane.getBoundingClientRect(); return { left: b.left, top: b.top, width: b.width, height: b.height, radii: [0, 0, 0, 0] }; }));
+    }
     else if (!document.querySelector('.settings-page')) put(pages.article, area);
   }, [PAGE_CSS, PAGES, mode === 'dark', shot === 'split'] as const);
   if (shot === 'palette') await page.evaluate(() => { (window as never as { __rt: { runtime: { openPalette(o: object): void } } }).__rt.runtime.openPalette({ newTab: false }); });
@@ -114,12 +123,43 @@ export async function paperAndInk(page: Page, png: Buffer): Promise<{ paper: str
   }, `data:image/png;base64,${png.toString('base64')}`);
 }
 
-/** A PNG as WebP, `width` pixels wide: encoded by Chromium, so nothing else has to be installed. */
-async function webp(page: Page, png: Buffer, width: number, quality: number, most: number): Promise<Buffer> {
-  const out = await page.evaluate(async ([src, width, quality, most]) => {
-    const img = new Image();
-    img.src = src;
-    await img.decode();
+/** The day the pictures are drawn on: a theme's clock, the same at every drawing. */
+const DAY = '2027-01-05T10:09:00Z';
+
+/** The same picture with macOS's own glass: `stage`'s steps written down as a page, drawn in a web view of the system's outside
+ *  every display (tools/glass-shots/shot.swift). Null: no such glass here. */
+function glassShots(script: string): ((id: string, pkg: unknown, shot: PictureShot, mode: PictureMode) => Promise<Buffer>) | null {
+  const tools = fileURLToPath(new URL('../tools/glass-shots/', import.meta.url));
+  if (process.platform !== 'darwin' || parseInt(release(), 10) < 25) return null; // (Darwin 25: macOS 26)
+  execFileSync(join(tools, 'run.sh'), ['--build']);
+  return async (id, pkg, shot, mode) => {
+    const steps: string[] = [], say = (v: unknown) => (JSON.stringify(v) ?? 'undefined').replaceAll('</', '<\\/');
+    const page = { setViewportSize: async () => {}, emulateMedia: async () => {}, evaluate: async (fn: Function, arg?: unknown) => { steps.push(`await (${String(fn)})(${say(arg)});`); } };
+    await stage(page as unknown as Page, id, shot, mode);
+    const [width, height] = SHOT_VIEW[shot].size, dir = mkdtempSync(join(tmpdir(), 'margin-picture-'));
+    try {
+      const at = join(dir, 'page.html'), png = join(dir, 'page.png');
+      writeFileSync(at, `<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"><script>
+const Day = Date, day = Day.parse('${DAY}');
+Date = class extends Day { constructor(...a) { if (a.length) super(...a); else super(day); } static now() { return day; } };
+</script><script>${script.replaceAll('</script', '<\\/script')}</script><script>
+(async () => { await T.loadBuiltin(${say(pkg)}, ${say(id)}); ${steps.join('\n')} window.drawn = true; })().catch((e) => { window.drawn = String(e && e.stack || e); });
+</script></body></html>`);
+      const said = execFileSync(join(tools, 'build/shot'), [at, '--size', `${width}x${height}`, `--${mode}`, '--best', '--layers', '--js', 'String(window.drawn)', '--capture', png], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+      if (!/^js: true$/m.test(said) || !/^material layers: [1-9]/m.test(said)) throw new Error(`${id}, ${shot}, ${mode}: no glass in it\n${said}`);
+      return readFileSync(png);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  };
+}
+
+/** A PNG as WebP, `width` pixels wide: encoded by Chromium, so nothing else has to be installed. `part`: this much of a
+ *  picture of a whole window that wide. */
+async function webp(page: Page, png: Buffer, width: number, quality: number, most: number, part?: { x: number, y: number, width: number, height: number, of: number }): Promise<Buffer> {
+  const out = await page.evaluate(async ([src, width, quality, most, part]) => {
+    const whole = new Image();
+    whole.src = src;
+    await whole.decode();
+    const k = part ? whole.width / part.of : 1, img = part ? await createImageBitmap(whole, part.x * k, part.y * k, part.width * k, part.height * k) : whole;
     const c = Object.assign(document.createElement('canvas'), { width, height: Math.round(width * img.height / img.width) });
     const g = c.getContext('2d')!;
     g.imageSmoothingQuality = 'high';
@@ -127,7 +167,7 @@ async function webp(page: Page, png: Buffer, width: number, quality: number, mos
     let q = quality, data = c.toDataURL('image/webp', q).split(',')[1];
     while (data.length * 3 / 4 > most && q > 0.36) data = c.toDataURL('image/webp', q -= 0.06).split(',')[1];
     return data;
-  }, [`data:image/png;base64,${png.toString('base64')}`, width, quality, most] as const);
+  }, [`data:image/png;base64,${png.toString('base64')}`, width, quality, most, part] as const);
   return Buffer.from(out, 'base64');
 }
 
@@ -135,19 +175,22 @@ async function draw() {
   const { harnessScript, themeDir, themeForPage } = await import('../tests/theme/package.ts');
   const only = arg('only')?.split(',').filter(Boolean);
   const other = arg('out');
+  const themes = PACKAGE_THEMES.filter((id) => !only || only.includes(id));
+  const ofGlass = (id: string) => JSON.parse(readFileSync(new URL(`../app/shared/ui/themes/${id}/theme.json`, import.meta.url), 'utf8')).systemMaterials === true;
   const out = other ?? fileURLToPath(PICTURES);
   mkdirSync(out, { recursive: true });
   const [safari, chrome] = await Promise.all([webkit.launch({ headless: true }), chromium.launch({ headless: true })]);
   const script = harnessScript();
+  const glass = themes.some(ofGlass) ? glassShots(script) : null;
+  if (!glass) for (const id of themes.filter(ofGlass)) console.log(`${id}: drawn without the system's glass (macOS 26 and later has it)`);
   const drawn: Record<string, { hash: string } & Colors> = {};
-  const themes = PACKAGE_THEMES.filter((id) => !only || only.includes(id));
   const queue = [...themes];
   // (A few themes at a time, each in a page of its own: quick, and never the whole computer.)
   await Promise.all(Array.from({ length: 6 }, async () => {
     const encoder = await chrome.newPage();
     for (let id = queue.shift(); id; id = queue.shift()) {
       const page = await safari.newPage({ deviceScaleFactor: 2, locale: 'en-US', timezoneId: 'UTC' });
-      await page.clock.setFixedTime(new Date('2027-01-05T10:09:00Z')); // (a theme's clock: the same at every drawing)
+      await page.clock.setFixedTime(new Date(DAY)); // (a theme's clock: the same at every drawing)
       page.on('pageerror', (e) => { throw new Error(`${id}: ${e.message}`); });
       await page.route('**/*', (route) => route.abort());
       await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
@@ -157,8 +200,9 @@ async function draw() {
       const colors = {} as Colors;
       for (const shot of PICTURE_SHOTS) for (const mode of PICTURE_MODES) {
         await stage(page, id, shot, mode);
-        const png = await page.screenshot({ animations: 'disabled', clip: SHOT_VIEW[shot].clip });
-        writeFileSync(join(out, pictureName(id, shot, mode)), await webp(encoder, png, ...KEPT[shot], shot === 'card' ? MOST.card : MOST.page));
+        const { clip, size: [of] } = SHOT_VIEW[shot], real = glass && ofGlass(id);
+        const png = real ? await glass(id, themeForPage(themeDir(id)), shot, mode) : await page.screenshot({ animations: 'disabled', clip });
+        writeFileSync(join(out, pictureName(id, shot, mode)), await webp(encoder, png, ...KEPT[shot], shot === 'card' ? MOST.card : MOST.page, real && clip ? { ...clip, of } : undefined));
         if (other) writeFileSync(join(out, pictureName(id, shot, mode).replace('.webp', '.png')), png);
         if (shot === 'card') colors[mode] = await paperAndInk(page, png);
       }

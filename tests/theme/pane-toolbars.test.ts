@@ -74,7 +74,10 @@ for (const [name, engine] of ENGINES) {
           const up = getComputedStyle(d, '::before'), bar = d.closest('m-page')!.querySelector('m-page-toolbar')!.getBoundingClientRect();
           return { ground: getComputedStyle(d).backgroundColor, up: up.backgroundColor, top: d.getBoundingClientRect().top + parseFloat(up.top), bar: bar.top, width: parseFloat(up.width), of: d.getBoundingClientRect().width };
         });
-        assert.ok(gap.up === gap.ground && gap.ground !== 'rgba(0, 0, 0, 0)' && near(gap.top, gap.bar) && near(gap.width, gap.of, 0.5), `the gap painted up to the bars' top: ${JSON.stringify(gap)}`);
+        // (Liquid Glass's is Margin's to draw, its silk seen through the gap: clear there all the way up.)
+        const drawn = await ev(() => T.rtBackground().shown);
+        assert.equal(drawn, String(id) === 'liquid-glass');
+        assert.ok(gap.up === gap.ground && (gap.ground === 'rgba(0, 0, 0, 0)') === drawn && near(gap.top, gap.bar) && near(gap.width, gap.of, 0.5), `the gap painted up to the bars' top: ${JSON.stringify(gap)}`);
 
         // During a drag the bar and its shadow move with the real opening.
         const initial = await read();

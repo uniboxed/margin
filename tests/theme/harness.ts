@@ -8,6 +8,7 @@ import { createRuntime } from '../../app/shared/ui/runtime.ts';
 import { swipeTimes, wheelPhases } from '../../app/shared/ui/behaviors/swipe.ts';
 import { createMockHost } from './mock-host.ts';
 import { themeGround } from '../../app/shared/ui/theme-grounds.ts';
+import { artAt, artOf, artSvg, drawArt, type ArtOf } from '../../app/shared/ui/ground-art.ts';
 import { chromeRects, cornerFill, hitRects, sidebarFixed } from '../../app/shared/ui/host-app.ts';
 import { BEHAVIOR_ONLY, checkAction, contextFromState, type ActionContext } from '../../app/shared/ui/actions.ts';
 import { MockState, pngIcon } from './view-model.ts';
@@ -638,6 +639,22 @@ const withRuntime = Object.assign(T, {
   rtPanel() { return { open: rt.runtime!.panelOpen, rect: rt.runtime!.panelRect() }; },
   // A built-in theme's ground as Margin draws it for a space of another theme sliding in (ui/theme-grounds.ts).
   themeGround(id: string, color: string | null, appearance: 'light' | 'dark', chosen?: Parameters<typeof themeGround>[3]) { return themeGround(id, color, appearance, chosen); },
+  // The silk under Liquid Glass (ui/ground-art.ts) on a canvas three ways: its SVG as it lies in the window, the canvas the strip
+  // above the window is made with (`above` points of it), and the colour it's said to have at each point.
+  async artDrawn(of: ArtOf, appearance: 'light' | 'dark', w: number, h: number, above: number, points: [number, number][]) {
+    const art = artOf(of, appearance), right = !!of.right;
+    const canvas = (height: number) => { const c = document.createElement('canvas'); c.width = w; c.height = height; return c.getContext('2d', { willReadFrequently: true })!; };
+    const svg = new Image();
+    // (An SVG in a picture has a size of its own, no box to fill: the page's is laid out at the window's.)
+    svg.src = `data:image/svg+xml,${encodeURIComponent(artSvg(art, right).replace('width="100%" height="100%"', `width="${w}" height="${h}"`))}`;
+    await svg.decode();
+    const inPage = canvas(h), strip = canvas(h + above);
+    inPage.drawImage(svg, 0, 0, w, h);
+    strip.translate(0, above);
+    drawArt(strip, art, w, h, above, right);
+    const read = (g: CanvasRenderingContext2D, x: number, y: number) => [...g.getImageData(Math.round(x), Math.round(y), 1, 1).data].slice(0, 3);
+    return points.map(([x, y]) => { const c = artAt(art, x, y, w, h, right); return { page: y >= 0 ? read(inPage, x, y) : null, strip: read(strip, x, y + above), said: [c.r, c.g, c.b].map((v) => v * 255) }; });
+  },
   // Theme variables as the theme's root resolves them, each as a colour (a probe in the root, its colour the variable).
   rtColorsOf(names: string[]) {
     const root = rt.runtime!.view.rootElement();

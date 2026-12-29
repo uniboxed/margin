@@ -166,7 +166,7 @@ decisions/2026-12-27-theme-store-page.md). Before, a category of Settings.
   |---|---|
   | Arcadia | Selected tab: White, In the space's color |
   | 8-Bit | Palette: Arcade, Handheld, Berry, Ink. Pattern |
-  | Liquid Glass | Panels: Glass, Solid. Colored light behind them |
+  | Liquid Glass | Panels: Glass, Clear Glass, Solid. Behind them: Silk, Plain color |
   | Material | Color style: Tonal, Vibrant, Expressive, Neutral |
   | Mondrian | Colors: Primary, Secondary, Faded |
   | Transit Map | Each site's color. Thinner rows as tabs add up |
@@ -188,6 +188,8 @@ decisions/2026-12-27-theme-store-page.md). Before, a category of Settings.
   one back. A theme people add has its text size here, and what its `theme.json` offers while it's in use.
 - **Pictures** of Margin's own themes are drawn from the themes by `scripts/theme-pictures.ts`
   (decisions/2026-12-27-theme-store-pictures.md). Redraw them after changing a theme: `node scripts/theme-pictures.ts`.
+  A theme made of the system's glass (Liquid Glass) is drawn in a web view of the system's outside every display
+  (`tools/glass-shots`), on macOS 26 and later; its pictures are to be drawn on such a Mac.
   An uploader's picture is never shown. A theme from outside that's here is drawn by Margin as its card comes into view:
   the theme itself over the same invented library (`drawing.ts`, `drawings.ts`, decisions/2026-12-27-theme-drawings.md).
   One not here yet says so.

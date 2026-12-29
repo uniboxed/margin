@@ -10,6 +10,7 @@
 // imported theme has none: a space of one slides in as the theme on screen draws it, as before.
 import { clamp01, contrast, hexToRgb, lerp, oklch, oklchExtended, oklchOf, rgbCss, rgbToHex, type Rgb } from './color.ts';
 import type { Appearance } from './background-look.ts';
+import { artFlat, artOf, artPoints, type ArtOf } from './ground-art.ts';
 import { heldColor, TONES, tintShare, type Chosen } from './theme-options.ts';
 import { painted, paintText } from './theme-own-options.ts';
 
@@ -17,15 +18,17 @@ import { painted, paintText } from './theme-own-options.ts';
 export type ThemeGround = {
   /** The ground's colour (the page card's spread, the docked sidebar). */
   color: string,
-  /** Painted on it left of the page card, as wide as that is, as a CSS `background` (null: nothing): dots, or soft lights. */
+  /** Painted on it left of the page card, as wide as that is, as a CSS `background` (null: nothing): dots. */
   under: string | null,
-  /** Whether that fades toward the card (soft lights do). */
-  faded: boolean,
+  /** A drawing of the theme's own over the whole window in place of both (ui/ground-art.ts). */
+  art?: ArtOf,
   /** The palette a theme reads for what's drawn on it (`--m-bg` and the rest: ui/background-look.ts's names). */
   vars: Record<string, string>,
 };
 
 const hex = (v: string) => hexToRgb(v)!;
+/** How much of the space's colour a drawing has, with less or more of it chosen. */
+const SILK = { none: 0.06, more: 1.3, most: 1.6 } as const;
 /** CSS `color-mix(in srgb, a p%, b)`. */
 const mix = (a: Rgb, p: number, b: Rgb) => lerp(b, a, p);
 /** CSS `oklch(from c l c h+turn)` with its lightness or chroma replaced where given, as browsers work it out (its
@@ -65,7 +68,7 @@ function paletteOn(ground: Rgb, appearance: Appearance): Record<string, string> 
 
 // (`chosen`: what was changed about the theme on its page in the theme store: more or less of the space's color, another
 // color scheme or pattern: ui/theme-options.ts. `p`: a color of the theme's own as its scheme has it.)
-type Draw = (space: Rgb, appearance: Appearance, chosen: Chosen, p: (color: string) => string) => { ground: Rgb, under: string | null, faded?: boolean };
+type Draw = (space: Rgb, appearance: Appearance, chosen: Chosen, p: (color: string) => string) => { ground: Rgb, under: string | null, art?: ArtOf };
 /** A look's: its default colour, and `tint` of the space's colour over its own light or dark. */
 const look = (space: string, tint: number, light: string, dark: string, inDark = tint): { space: string, draw: Draw } => ({
   space, draw: (s, a, { tint: t }, p) => ({ ground: a === 'dark' ? tinted(s, inDark, p(dark), t) : tinted(s, tint, p(light), t), under: null }),
@@ -79,20 +82,13 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
     space: '#00e436',
     draw: (s, a, { tint: t, pattern }, p) => ({ ground: tinted(s, 0, p(a === 'dark' ? '#1d1b36' : '#f3eee2'), t), under: dots(p(a === 'dark' ? 'rgba(255, 255, 255, .06)' : 'rgba(43, 35, 64, .11)'), 16, pattern) }),
   },
-  // The space's colour 13% over #eef0f3 (12% over #101114 in dark), and its three soft lights left of the page card
-  // (the colour and two neighbours of it, its hue turned 42° and −36°).
+  // Folds of silk in the space's colour under the glass (ui/ground-art.ts); with those off, the colour alone (13% over #eef0f3, 12% over #101114 in dark).
   'liquid-glass': {
     space: '#7a8cff',
     draw: (s, a, { tint: t, lights }) => {
-      const dark = a === 'dark';
-      const b = fromOklch(s, { turn: 42 }), c = fromOklch(s, { turn: -36 });
-      const toward = hex(dark ? '#06060a' : '#ffffff');
-      const [ga, gb, gc] = dark ? [mix(s, 0.62, toward), mix(b, 0.5, toward), mix(c, 0.56, toward)] : [mix(s, 0.74, toward), mix(b, 0.58, toward), mix(c, 0.66, toward)];
-      return {
-        ground: tinted(s, dark ? 0.12 : 0.13, dark ? '#101114' : '#eef0f3', t),
-        faded: true,
-        under: lights === 'off' ? null : `radial-gradient(120% 46% at 8% 2%, ${rgbToHex(ga)} 0, transparent 74%), radial-gradient(105% 40% at 96% 50%, ${rgbToHex(gb)} 0, transparent 72%), radial-gradient(125% 44% at 14% 100%, ${rgbToHex(gc)} 0, transparent 74%)`,
-      };
+      if (lights === 'off') return { ground: tinted(s, a === 'dark' ? 0.12 : 0.13, a === 'dark' ? '#101114' : '#eef0f3', t), under: null };
+      const art = { colors: [rgbToHex(s)], much: t ? SILK[t] : 1, dark: a === 'dark' };
+      return { ground: artFlat(artPoints(artOf(art, a))), under: null, art };
     },
   },
   // The space's colour 13% over #f7f7f7 (10% over #161616 in dark), as its nearest surface, `--sc`.
@@ -151,5 +147,5 @@ export function themeGround(id: string, color: string | null | undefined, appear
   const space = (typeof color === 'string' ? hexToRgb(color.trim()) : null) ?? hex(p(theme.space));
   const drawn = theme.draw(space, appearance === 'dark' ? 'dark' : 'light', chosen, p);
   const ground = { r: clamp01(drawn.ground.r), g: clamp01(drawn.ground.g), b: clamp01(drawn.ground.b) }; // (as painted)
-  return { color: rgbToHex(ground), under: drawn.under, faded: !!drawn.faded, vars: paletteOn(ground, appearance) };
+  return { color: rgbToHex(ground), under: drawn.under, ...(drawn.art && { art: drawn.art }), vars: paletteOn(ground, appearance) };
 }

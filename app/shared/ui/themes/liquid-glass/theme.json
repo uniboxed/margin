@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "Margin",
   "tagline": "Clear panels over your color",
-  "description": "The sidebar is one floating sheet of glass over your space’s color, with glass buttons and a glass command bar. In Margin’s own window on macOS 26 and later it’s the system’s own glass.",
+  "description": "Folds of silk in your space’s color, seen through a floating sheet of glass with clear buttons on it. In Margin’s own window on macOS 26 and later it’s the system’s own glass.",
   "licence": "Icons: MIT, see icons/LICENSE-Iconoir.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "systemMaterials": true,

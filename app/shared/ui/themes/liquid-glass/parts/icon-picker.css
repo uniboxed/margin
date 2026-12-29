@@ -10,4 +10,7 @@
   .ui-foot { justify-content: center; gap: 0; padding: 6px 8px 9px; border: 0; }
   .groups button { height: 30px; border-radius: 12px; }
   .groups svg { width: 18px; height: 18px; }
+  @supports (-apple-visual-effect: -apple-system-glass-material) { @media (prefers-contrast: no-preference) {
+    .ui-window { overflow: hidden; background: var(--tone, var(--own-paper)); box-shadow: none; -apple-visual-effect: -apple-system-glass-material; }
+  } @media (prefers-reduced-transparency: reduce) { .ui-window { background: var(--own-paper); box-shadow: var(--rim), var(--k-shadow); -apple-visual-effect: none; } } }
 }

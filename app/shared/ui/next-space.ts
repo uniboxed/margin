@@ -16,7 +16,6 @@
 // It turns back from wherever it is: another slide begun, another space shown, its space's theme changed.
 import type { Geometry, Host } from './host.ts';
 import type { LoadedTheme } from './theme-loader.ts';
-import { drawsBackground } from '../../../extension/shared/space-background.ts';
 import { cutOutAll, type PageBox } from './background.ts';
 import type { UiState } from './view-model.ts';
 import type { createRuntime } from './runtime.ts';
@@ -110,7 +109,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   /** A theme by its id, read and ready; null: not yet (it's asked for then), or it can't be. */
   themeFor(id: string): LoadedTheme | null,
   /** What the page draws now: its theme's id, its space, what of its UI the still drawing follows. */
-  live(): { theme: string | null, space: string | null, ui: Partial<UiState> & Record<string, any> },
+  live(): { theme: string | null, space: string | null, ui: Partial<UiState> & Record<string, any>, ground?: boolean },
   /** Where windows show in a page area: all of it, or a split's panes. */
   openings(area: Geometry): PageBox[],
   /** A drawing's page area as the page tells it to the app (its corners' colours too); null: the page's own. */
@@ -476,7 +475,6 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
 
   // ---- the page area ----
 
-  const hasBackground = (layer: Layer) => drawsBackground(host.getState()?.spaces?.find((s) => s.id === layer.space)?.background);
   let windows: readonly PageBox[] = [], filled = false, windowsOf: string | null = null; // the app's holes, as it last said them, and in which space
   /** A drawing's ground: the space's background, or the theme's own colour round its card, whole while the card moves (what
    *  shows through is cut in all of it), else cut where the app's windows are. */
@@ -484,7 +482,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     const area = measure(layer.runtime), said = whole && layer === aim && windowsOf === layer.space;
     const holes = way ? [] : said ? windows : area && windowThere(layer) ? openings(area) : [];
     layer.runtime.groundHoles(holes, said && filled);
-    const { style } = layer.ground, color = hasBackground(layer) ? null : area?.fills?.find((c) => typeof c === 'string') ?? area?.under;
+    const { style } = layer.ground, color = layer.runtime.groundDrawn() ? null : area?.fills?.find((c) => typeof c === 'string') ?? area?.under;
     // (Round one window the app's own ground is there, in the colour told with its place; none round a square page.)
     style.visibility = color && area && (way || holes.length !== 1 || !said) ? '' : 'hidden'; // (its layer stays)
     if (!color || !area) return;
@@ -511,7 +509,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     for (const l of stack) {
       l.inner.style.clipPath = over ? WHOLE : cutAt(l.rings) || WHOLE;
       l.ground.style.clipPath = path;
-      if (over && hasBackground(l)) l.runtime.groundHoles(holes ?? []);
+      if (over && l.runtime.groundDrawn()) l.runtime.groundHoles(holes ?? []);
     }
     cut(over || !holes ? null : cutAt(way?.rings), holes ?? standing);
     ownGround.style.clipPath = holes ? path : standing ? through(standing) : '';
@@ -549,7 +547,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     if (!from || !to || (sameArea(from, to) && !way)) { way = null; return; }
     if (!way) {
       standing = own && top && !switchedTo(top) && pageOf(top.space) === 'margin' && pageHosted() && host.pageState === 'shown' ? openings(own) : null;
-      const color = drawsBackground(host.getState()?.spaces?.find((s) => s.id === live().space)?.background) ? null : own?.fills?.find((c) => typeof c === 'string') ?? own?.under;
+      const color = live().ground ? null : own?.fills?.find((c) => typeof c === 'string') ?? own?.under;
       ownGround.style.backgroundColor = color ?? '';
       ownGround.style.display = color ? 'block' : 'none';
       doc.documentElement.insertBefore(ownGround, doc.body);

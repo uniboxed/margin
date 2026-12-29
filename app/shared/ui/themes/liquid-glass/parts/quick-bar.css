@@ -1,7 +1,7 @@
 /* A quick window's own bar: clear, its lights, the address a capsule, Open in its space the one filled button. The menu's
    sizes are read by Margin, which makes room for it. */
 .arcadia.quick-bar-root.liquid-glass { --quick-row: 34; --quick-rows: 9; --quick-menu: 76; position: relative; color: var(--k-fg); font: 450 13px/18px var(--k-font); }
-.liquid-glass.quick-bar-root .quick-bar { position: relative; display: flex; align-items: center; gap: 12px; padding: 0 9px 0 14px; background: radial-gradient(60% 220% at 0 0, color-mix(in srgb, var(--glow-a) 40%, transparent), transparent), radial-gradient(50% 220% at 100% 100%, color-mix(in srgb, var(--glow-c) 30%, transparent), transparent), var(--ground); box-shadow: inset 0 -.5px 0 var(--k-line); }
+.liquid-glass.quick-bar-root .quick-bar { position: relative; display: flex; align-items: center; gap: 12px; padding: 0 9px 0 14px; background: radial-gradient(60% 220% at 0 0, color-mix(in srgb, var(--space-shown) 30%, transparent), transparent), radial-gradient(50% 220% at 100% 100%, color-mix(in srgb, var(--space-shown) 20%, transparent), transparent), var(--ground); box-shadow: inset 0 -.5px 0 var(--k-line); }
 .liquid-glass.quick-bar-root .quick-lights { flex: none; display: flex; gap: 0; margin: 0; }
 .arcadia.liquid-glass.quick-bar-root .quick-lights button.bead { flex: none; display: grid; width: 21px; height: 24px; margin: 0; border: 0; background: none; border-radius: 0; box-shadow: none; }
 .liquid-glass.quick-bar-root:not(.blurred) .bead-close, .liquid-glass.quick-bar-root .quick-lights:has([m-hover]) .bead-close { --bead: var(--red); }

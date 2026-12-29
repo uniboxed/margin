@@ -345,7 +345,7 @@ test('style attributes go through the same CSS rules', () => {
 });
 
 test('-apple-visual-effect: the system\'s materials by name, one keyword from the list and nothing else', () => {
-  assert.deepEqual([...VISUAL_EFFECTS], ['none', '-apple-system-glass-material', '-apple-system-glass-material-subdued', '-apple-system-blur-material',
+  assert.deepEqual([...VISUAL_EFFECTS], ['none', '-apple-system-glass-material', '-apple-system-glass-material-clear', '-apple-system-glass-material-subdued', '-apple-system-blur-material',
     '-apple-system-blur-material-thin', '-apple-system-blur-material-ultra-thin', '-apple-system-blur-material-thick', '-apple-system-blur-material-chrome',
     '-apple-system-vibrancy-label', '-apple-system-vibrancy-fill'], 'the list is exactly these');
   for (const value of VISUAL_EFFECTS) {
@@ -367,13 +367,13 @@ test('-apple-visual-effect: the system\'s materials by name, one keyword from th
   assert.equal(sanitizeDeclarations('-Apple-Visual-Effect: none').css, '', 'any case');
   // Refused: a material not on the list, a variable (it could hold one), two values, a wide keyword, a string, nothing,
   // a name split by a comment.
-  for (const bad of ['-apple-system-glass-material-clear', '-apple-system-hosted-material', 'var(--material)', '-apple-system-glass-material -apple-system-blur-material',
+  for (const bad of ['-apple-system-glass-material-media-controls', '-apple-system-hosted-material', 'var(--material)', '-apple-system-glass-material -apple-system-blur-material',
     'inherit', '"-apple-system-glass-material"', '', '-apple-system-glass-material/**/-subdued', '-apple-system-glass-material !important !important', 'env(material)']) {
     const r = sanitizeCss(`.a{color:red;-apple-visual-effect:${bad}}`);
     assert.equal(r.css, '.a{color:red;}', bad);
     assert.deepEqual(r.removed.map((x) => [x.kind, x.reason]), [['css-declaration', 'not one of the materials Margin knows']], bad);
   }
-  assert.equal(sanitizeDeclarations('-apple-visual-effect: -apple-system-glass-material-clear; color: red').css, 'color:red;');
+  assert.equal(sanitizeDeclarations('-apple-visual-effect: -apple-system-glass-material-media-controls; color: red').css, 'color:red;');
 });
 
 test('theme.json: systemMaterials is a plain yes or no, read before the theme loads', () => {

@@ -12,7 +12,7 @@
 .liquid-glass .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
 .arcadia.liquid-glass.creating .margin-sidebar .space-pane { display: none; }
 
-/* Out over the page: the panel is the sidebar, on the ground (nothing of the page is Margin's to bend). */
+/* Out over the page: the panel is the sidebar, on the ground. */
 .arcadia.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
   --pad: 10px; top: var(--float-inset); left: var(--float-inset); height: calc(100% - 2 * var(--float-inset)); border-radius: var(--float-radius); background: var(--ground);
   box-shadow: var(--panel-edge), var(--k-shadow); transform: translateX(calc(-100% - 2 * var(--float-inset))); visibility: hidden; transition: transform 236ms var(--peek-spring), visibility 0s linear 236ms;
@@ -21,16 +21,23 @@
 .arcadia.liquid-glass[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 2 * var(--float-inset))); }
 .arcadia.liquid-glass[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 236ms var(--peek-spring); }
 .arcadia.liquid-glass.m-resizing .margin-sidebar { transition: none; }
-.arcadia.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before {
-  content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; opacity: var(--k-ground); pointer-events: none;
-  background: radial-gradient(120% 46% at 8% 2%, color-mix(in srgb, var(--glow-a) 46%, transparent) 0, transparent 74%), radial-gradient(125% 44% at 14% 100%, color-mix(in srgb, var(--glow-c) 40%, transparent) 0, transparent 74%);
-}
-/* …over a space's own background, the same sheet over it as docked (above the background Margin draws in it, under the rows). */
+/* …over the silk or a space's own background, the same sheet over it as docked (above the background Margin draws in it, under the rows). */
 .arcadia.liquid-glass[m-background]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--panel-fill); pointer-events: none; }
 .arcadia.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after {
   --part: calc(100% * var(--m-space-blend, 0)); content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: linear-gradient(color-mix(in srgb, var(--panel-fill) var(--part), transparent) 0 100%), var(--ground); pointer-events: none;
 }
 .arcadia.liquid-glass[m-background]:is([data-sidebar="hidden"], [data-sidebar="peek"])[m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar::after { --part: calc(100% * (1 - var(--m-space-blend, 0))); }
+/* …and in the system's glass (look.css): over the silk it brings with it, never right over the page, which is mostly white. */
+@supports (-apple-visual-effect: -apple-system-glass-material) {
+  @media (prefers-contrast: no-preference) {
+    .arcadia.look.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: none; box-shadow: var(--k-shadow); }
+    .arcadia.look.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::after { content: ""; position: absolute; z-index: -1; inset: 0; overflow: hidden; border-radius: var(--float-radius); background: none !important; pointer-events: none; -apple-visual-effect: -apple-system-glass-material; }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .arcadia.look.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { box-shadow: var(--panel-edge), var(--k-shadow); }
+    .arcadia.look.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::after { background: var(--panel-fill) !important; -apple-visual-effect: none; }
+  }
+}
 /* Under the Library: it gives way as that comes in. */
 .arcadia.liquid-glass:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { opacity: max(0, calc(1 - var(--lib-p) / .55)); transform: translateX(calc(var(--lib-p) * 27px)); }
 .arcadia.liquid-glass[data-side="right"]:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: translateX(calc(var(--lib-p) * -27px)); }

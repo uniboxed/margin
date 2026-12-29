@@ -75,7 +75,8 @@ for (const [engineName, engine] of ENGINES) {
           assert.ok(dark, `${id}: Dark with no colour is saved (it was dropped: nothing sent)`);
           assert.deepEqual([dark.spaceId, dark.background.colors, dark.background.appearance], ['personal', [], 'dark']);
           await apply();
-          assert.deepEqual(await root(), { background: false, appearance: null }, 'no background drawn: the theme\'s own ground');
+          // (Liquid Glass's own ground is Margin's to draw, its silk (ui/ground-art.ts): in the light or dark asked for.)
+          assert.deepEqual(await root(), String(id) === 'liquid-glass' ? { background: true, appearance: 'dark' } : { background: false, appearance: null }, 'no background drawn: the theme\'s own ground');
           assert.deepEqual((await looks()).map((l: any) => l?.checked), [false, false, true], 'Dark shown in the picker');
 
           // (Opened again, what's saved kept (Escape would put back what it had): what the state has.)

@@ -25,7 +25,7 @@ const LIGHT = { colors: ['#f7c7d3', '#cfe8f7'], intensity: 0.6, texture: 'grain'
 // The window (the body's magenta through a hole, a pane's shadow over it or not: no green), or the background (pale:
 // green in it).
 const page_ = (px: number[]) => px[0] > 150 && px[2] > 150 && px[1] < 40;
-const ground = (px: number[]) => px[1] > 100;
+const ground = (px: number[], id: string = '') => px[1] > (id === 'liquid-glass' ? 50 : 100); // (Liquid Glass's silk in those colours: deeper)
 
 for (const [name, engine] of ENGINES) {
   for (const [id, dir] of THEMES) {
@@ -58,7 +58,8 @@ for (const [name, engine] of ENGINES) {
         });
         const clear = (c: string) => c === 'transparent' || /^rgba\(0, 0, 0, 0\)$/.test(c);
         const none = await paint();
-        assert.ok(none.dividers.length >= 1 && none.dividers.every(([c]) => !clear(c)), `no background: the theme's gap colour: ${JSON.stringify(none)}`);
+        // (Liquid Glass's ground is Margin's to draw with none too, its silk: clear over it.)
+        assert.ok(none.dividers.length >= 1 && none.dividers.every(([c]) => clear(c) === (String(id) === 'liquid-glass')), `no background: the theme's gap colour: ${JSON.stringify(none)}`);
 
         // A background, Margin.app's holes each pane's window (the core's: square where a pane meets another).
         await ev((b) => T.rtChange('setBackground', 'personal', b), LIGHT);
@@ -97,7 +98,7 @@ for (const [name, engine] of ENGINES) {
           : [[other.right - 2, other.top + 1], [other.right - 2, other.bottom - 2]];
         for (const [x, y] of inner) {
           const at = px(Math.round(x), Math.round(y));
-          if (radius >= 4) assert.ok(ground(at), `${id}: its inner corner at ${x},${y} the background, rounded: ${at}`);
+          if (radius >= 4) assert.ok(ground(at, id), `${id}: its inner corner at ${x},${y} the background, rounded: ${at}`);
           else assert.ok(page_(at), `${id}: a square pane: its corner the window's: ${at}`);
         }
 
@@ -111,16 +112,16 @@ for (const [name, engine] of ENGINES) {
         const left = o2.left > s.panes.find((p) => p.focused)!.left;
         const top = [left ? o2.left + 1 : o2.right - 2, o2.top + 1], bottom = [left ? o2.left + 1 : o2.right - 2, o2.bottom - 2];
         assert.ok(page_(px(Math.round(top[0]), Math.round(top[1]))), `${id}: under its bar, its window's corner square`);
-        if (radius >= 4) assert.ok(ground(px(Math.round(bottom[0]), Math.round(bottom[1]))), `${id}: its lower inner corner rounded`);
+        if (radius >= 4) assert.ok(ground(px(Math.round(bottom[0]), Math.round(bottom[1])), id), `${id}: its lower inner corner rounded`);
 
         // The background gone: the theme's colours back.
         await ev(() => T.rtChange('setBackground', 'personal', null));
         await until(async () => {
           const { dividers } = await paint();
-          return dividers.length > 0 && dividers.every(([c]) => !clear(c));
+          return dividers.length > 0 && dividers.every(([c]) => clear(c) === (String(id) === 'liquid-glass'));
         }, { what: 'the divider colours after changing the background' });
         const back = await paint();
-        assert.ok(back.dividers.every(([c]) => !clear(c)), `no background again: the theme's gap colour: ${JSON.stringify(back)}`);
+        assert.ok(back.dividers.every(([c]) => clear(c) === (String(id) === 'liquid-glass')), `no background again: the theme's gap colour: ${JSON.stringify(back)}`);
         assert.deepEqual(errors, []);
       } finally {
         await browser.close();

@@ -1,17 +1,19 @@
+/* Margin's own pages lie on the silk (its copy in here, so nothing of a window behind shows through). */
+.liquid-glass .look-page { --film: light-dark(rgb(255 255 255 / 60%), rgb(22 23 28 / 62%)); --k-page-card: light-dark(rgb(255 255 255 / 66%), rgb(58 60 70 / 46%)); position: relative; height: 100%; overflow: clip; background: var(--k-page); }
 /* A new tab's page: the field a wide capsule, the pinned pages as tiles, what was archived in one inset card. */
-.liquid-glass .launcher { display: flex; flex-direction: column; align-items: center; box-sizing: border-box; height: 100%; overflow: hidden auto; overscroll-behavior: none; padding: clamp(24px, 11vh, 104px) 28px 40px; background: var(--k-page); color: var(--k-surface-fg); font: 450 13px/18px var(--k-font); }
+.liquid-glass .launcher { display: flex; flex-direction: column; align-items: center; box-sizing: border-box; height: 100%; overflow: hidden auto; overscroll-behavior: none; padding: clamp(24px, 11vh, 104px) 28px 40px; background: light-dark(rgb(255 255 255 / 20%), rgb(10 11 16 / 18%)); color: var(--k-surface-fg); font: 450 13px/18px var(--k-font); }
 .liquid-glass .launcher > * { flex: none; box-sizing: border-box; width: min(640px, 100%); }
-.liquid-glass .search-field { position: relative; display: flex; align-items: center; }
-.liquid-glass .launcher-query { width: 100%; height: 54px; padding: 0 24px; border: 0; border-radius: 27px; outline: 0; background: var(--k-page-card); box-shadow: var(--rim), 0 0 0 .5px var(--k-surface-line), 0 8px 28px light-dark(rgb(0 0 0 / 9%), rgb(0 0 0 / 30%)); color: var(--k-surface-fg); caret-color: var(--accent); font: 450 20px/26px var(--k-font); }
+.liquid-glass .search-field { position: relative; display: flex; align-items: center; height: 54px; border-radius: 27px; background: var(--glass); box-shadow: var(--glass-edge); }
+.liquid-glass .launcher-query { width: 100%; height: 54px; padding: 0 24px; border: 0; border-radius: 27px; outline: 0; background: none; color: var(--k-surface-fg); caret-color: var(--accent); font: 450 20px/26px var(--k-font); }
 .liquid-glass .launcher-query::placeholder { color: var(--k-surface-muted); }
-.liquid-glass .launcher-query:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent), 0 8px 28px light-dark(rgb(0 0 0 / 9%), rgb(0 0 0 / 30%)); }
+.liquid-glass .launcher-query:focus { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 62%, transparent); }
 .liquid-glass .launcher h2 { margin: 0 0 10px; padding: 0 6px; font: 700 17px/22px var(--k-font); letter-spacing: -.2px; }
 .liquid-glass .pins-tiles { margin-top: 38px; }
 .liquid-glass .pin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .liquid-glass .tile { display: grid; justify-items: center; align-content: start; gap: 9px; padding: 12px 6px 10px; border-radius: 20px; color: inherit; text-align: center; }
 .liquid-glass .tile:hover { background: var(--k-select); }
 .liquid-glass .tile:active { background: var(--k-press); }
-.liquid-glass .launcher .tile .avatar { box-sizing: border-box; width: 56px; height: 56px; margin: 0; padding: 13px; border-radius: 17px; object-fit: contain; background: var(--k-page-card); box-shadow: var(--rim), 0 0 0 .5px var(--k-surface-line), 0 3px 10px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 28%)); }
+.liquid-glass .launcher .tile .avatar { box-sizing: border-box; width: 56px; height: 56px; margin: 0; padding: 13px; border-radius: 17px; object-fit: contain; background: light-dark(#ffffff, #3a3c46); box-shadow: 0 0 0 .5px var(--k-surface-line), 0 3px 10px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 28%)); }
 .liquid-glass .launcher .tile .avatar.app { padding: 4px; }
 .liquid-glass .launcher .tile .avatar.letter { display: grid; place-items: center; padding: 0; background: linear-gradient(rgb(255 255 255 / 24%), transparent), var(--letter-ground); color: #ffffff; font: 650 25px/1 var(--k-font); }
 .liquid-glass .tile .title { max-width: 100%; overflow: hidden; font-size: 12px; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
@@ -38,7 +40,7 @@
 .liquid-glass .settings-summary button:hover { background: light-dark(#dedee3, #4c4c55); }
 .liquid-glass .launcher .settings.open .settings-slot { display: block; margin-top: 18px; }
 /* A space's Brief: its own page, a title and its groups as inset cards. */
-.arcadia.liquid-glass .brief-page { padding: 34px clamp(18px, 5cqi, 56px) 48px; background: var(--k-page); color: var(--k-surface-fg); font: 450 13px/18px var(--k-font); }
+.arcadia.liquid-glass .brief-page { box-sizing: border-box; height: calc(100% - 16px); margin: 8px; padding: 26px clamp(18px, 5cqi, 56px) 40px; border-radius: 20px; background: var(--film); color: var(--k-surface-fg); font: 450 13px/18px var(--k-font); }
 .arcadia.liquid-glass .brief-page > * { max-width: 640px; }
 .arcadia.liquid-glass .brief-page header { padding: 0 6px 18px; }
 .arcadia.liquid-glass .brief-page h1 { margin: 0; font: 700 26px/32px var(--k-font); letter-spacing: -.5px; }

@@ -12,11 +12,7 @@ import { TILE_SIZE, tileUrl, type TileTexture } from './textures.ts';
 import type { ThemeGround } from './theme-grounds.ts';
 
 /** One ground: a space's background as it's drawn, or a theme's own. */
-export type Ground = { look: Look, picture?: { key: string, url: string } | null } | { ground: ThemeGround, under?: boolean };
-// (`under`: another theme's, drawn whole under the one on screen as it slides in: its lights with it.)
-
-/** Where a theme's soft lights are (Liquid Glass's): beside the page card, so wide, on the sidebar's side; none with it hidden. */
-export type Lights = { width: number, right: boolean };
+export type Ground = { look: Look, picture?: { key: string, url: string } | null } | { ground: ThemeGround };
 
 /** A texture over the colours: its tile's picture (`key` names it), its side in points (0: no tile, a picture as large as the strip), how strong it is (0 to 1). */
 export type TopTexture = { key: string, url: string, side: number, opacity: number };
@@ -28,43 +24,24 @@ export type TopGround = {
 };
 
 export const TOP_GRID = Object.freeze({ cols: 48, rows: 3 });
-// (Lights end within a hundred points: finer, or where they do shows.)
-const LIT_COLS = 192;
-
-/** A theme's lights over its colour (theme-grounds.ts `under`), carried on over the window's top, faded toward the page card as it fades them; `k`: how strong. */
-function lightsAt(css: string, at: Lights, w: number, h: number, k = 1): (x: number, y: number, under: Rgb) => Rgb {
-  const each = [...css.matchAll(/radial-gradient\(([\d.]+)% ([\d.]+)% at ([\d.]+)% ([\d.]+)%, (#[0-9a-f]{6}) 0, transparent ([\d.]+)%\)/g)]
-    .map((m) => ({ rx: +m[1], ry: +m[2], cx: +m[3], cy: +m[4], color: hexToRgb(m[5])!, end: +m[6] / 100 })).reverse(); // (the first painted last)
-  return (x, y, under) => {
-    const u = (at.right ? w - x : x) / at.width;
-    if (u >= 1) return under;
-    let c = under;
-    for (const l of each) c = lerp(c, l.color, Math.max(0, 1 - Math.hypot((u * 100 - l.cx) / l.rx, ((y / h) * 100 - l.cy) / l.ry) / l.end));
-    return lerp(under, c, k * Math.min(1, (1 - u) / 0.38));
-  };
-}
 
 /** How much of a ground its colours are: all, but with a picture, which lies over them (`topTextures`) as strong as its wash and colours leave it. */
 const share = (g: Ground) => ('look' in g && g.picture ? 1 - (1 - g.look.wash) * (1 - g.look.alpha) : 1);
 
 /** The colours `above` points over a w × h window and `below` into it; `next` over `now` as far as `p`. */
-export function topColors(now: Ground, next: Ground | null, p: number, { w, h, above, below, lights = null }: { w: number, h: number, above: number, below: number, lights?: Lights | null }): { cols: number, rows: number, colors: number[] } {
-  const lit = (g: Ground | null) => (g && 'ground' in g && lights && lights.width > 0 && g.ground.faded ? g.ground.under : null);
-  const { rows } = TOP_GRID, cols = lit(now) || lit(next) ? LIT_COLS : TOP_GRID.cols;
+export function topColors(now: Ground, next: Ground | null, p: number, { w, h, above, below }: { w: number, h: number, above: number, below: number }): { cols: number, rows: number, colors: number[] } {
+  const { cols, rows } = TOP_GRID;
   const read = (g: Ground): ((x: number, y: number) => Rgb) => {
     if ('look' in g) {
       const { look } = g, s = share(g);
       // (With its picture over them: its wash and its colours alone.)
       return g.picture && s > 0 ? (x, y) => lerp(look.underlay, layerAt(look.colors, x, y, w, h) ?? look.underlay, look.alpha / s) : (x, y) => groundAt(look, x, y, w, h);
     }
-    const flat = hexToRgb(g.ground.color) ?? { r: 0, g: 0, b: 0 }, css = g.under ? lit(g) : null, over = css ? lightsAt(css, lights!, w, h) : null;
-    return over ? (x, y) => over(x, y, flat) : () => flat;
+    const flat = hexToRgb(g.ground.color) ?? { r: 0, g: 0, b: 0 };
+    return () => flat;
   };
   const from = read(now), to = next && p > 0 ? read(next) : null;
   const t = Math.min(1, p), a0 = share(now) * (1 - t), b0 = next ? share(next) * t : 0, part = a0 + b0 > 0 ? b0 / (a0 + b0) : t;
-  // (The theme's own lights over both grounds, this space's going as the other's come: as it draws them.)
-  const glow = (g: Ground | null, k: number) => { const css = g && 'ground' in g && !g.under && k > 0 ? lit(g) : null; return css ? lightsAt(css, lights!, w, h, k) : null; };
-  const going = glow(now, next ? 1 - t : 1), coming = glow(next, t);
   const out: number[] = [];
   const byte = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 255);
   for (let j = 0; j < rows; j++) {
@@ -72,9 +49,7 @@ export function topColors(now: Ground, next: Ground | null, p: number, { w, h, a
       // (Each at the middle of its part: what's between two is blended, past the last ones it stays.)
       const x = ((i + 0.5) / cols) * w, y = -above + ((j + 0.5) / rows) * (above + below);
       const a = from(x, y);
-      let c = to ? lerp(a, to(x, y), part) : a;
-      if (going) c = going(x, y, c);
-      if (coming) c = coming(x, y, c);
+      const c = to ? lerp(a, to(x, y), part) : a;
       out.push(byte(c.r), byte(c.g), byte(c.b));
     }
   }

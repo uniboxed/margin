@@ -139,10 +139,24 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
               await stage.still();
               const ground = await page.evaluate(() => (window as any).__rt.runtime.topGround(34, 8, null)) as { cols: number, rows: number, colors: number[], below: number };
               const { width } = page.viewportSize()!, dots = await page.evaluate(() => devicePixelRatio);
+              // (Liquid Glass's silk goes up as a picture as large as the strip: that's what's compared then, column by column.)
+              const silk = await page.evaluate(async ([cols, below]) => {
+                const url = ((window as any).__rt.runtime.topGround(34, 8, null).textures as { url: string, side: number, opacity: number }[]).find((x) => x.side === 0 && x.opacity === 1)?.url;
+                if (!url) return null;
+                const img = Object.assign(new Image(), { src: url });
+                await img.decode();
+                const g = Object.assign(document.createElement('canvas'), { width: innerWidth, height: 34 + below }).getContext('2d')!;
+                g.drawImage(img, 0, 0, innerWidth, 34 + below);
+                return Array.from({ length: Math.min(below, 5) }, (_, y) => Array.from({ length: cols }, (_, i) => {
+                  const from = Math.ceil(i * innerWidth / cols), to = Math.floor((i + 1) * innerWidth / cols), d = g.getImageData(from, 34 + y, to - from, 1).data;
+                  return [0, 1, 2].map((c) => { let sum = 0; for (let at = c; at < d.length; at += 4) sum += d[at]; return sum / (to - from); });
+                }));
+              }, [ground.cols, ground.below] as const);
+              assert.equal(!!silk, id === 'liquid-glass', 'a picture of the ground: Liquid Glass alone');
               for (let y = 0; y < Math.min(ground.below, 5); y++) {
                 const strip = decodePng(await page.screenshot({ clip: { x: 0, y, width, height: 1 } }));
                 const off = Array.from({ length: ground.cols }, (_, i) => {
-                  const want = ground.colors.slice(3 * ((ground.rows - 1) * ground.cols + i));
+                  const want = silk ? silk[y][i] : ground.colors.slice(3 * ((ground.rows - 1) * ground.cols + i));
                   const from = Math.ceil(i * width * dots / ground.cols), to = Math.floor((i + 1) * width * dots / ground.cols), sum = [0, 0, 0];
                   for (let x = from; x < to; x++) { const got = strip(x, 0); for (const c of [0, 1, 2]) sum[c] += got[c]; }
                   return Math.max(...[0, 1, 2].map((c) => Math.round(Math.abs(want[c] - sum[c] / (to - from)))));
@@ -168,6 +182,8 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
             // ---- a row the keyboard goes to at either end of the list: its name seen as in the middle, nothing the theme draws over the
             // list's ends on it (their `scroll-padding`; the round arrow to the tab in front floats there, as in Arc) ----
             await page.evaluate(() => { const { mock, host, runtime } = (window as any).__rt; mock.activate(runtime.vm.space.today.at(1).id); host.setState(mock.state); });
+            // (Liquid Glass on its plain colour: a fold of its silk under the one place and not the other isn't the name's.)
+            if (id === 'liquid-glass') await page.evaluate(() => { const { mock, host } = (window as any).__rt; mock.state = { ...mock.state, settings: { ...mock.state.settings, themes: { ...mock.state.settings?.themes, 'liquid-glass': { marginLights: 'off' } } } }; host.setState(mock.state); });
             const apart = (a: number[], b: number[]) => Math.max(...[0, 1, 2].map((c) => Math.abs(a[c] - b[c]))) > 60;
             for (const [end, nth] of [['start', 1], ['end', -2]] as const) { // (one with enough of the list on its other side to get there)
               const name = await page.evaluateHandle((nth) => {

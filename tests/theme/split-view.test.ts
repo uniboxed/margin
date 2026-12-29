@@ -157,7 +157,7 @@ for (const [name, engine] of ENGINES) {
         assert.ok(p.panes[1].ring !== 'none' || p.panes[1].lines === 4 || (id as string) === 'carbon', `an unfocused pane's own edge: ${p.panes[1].ring}`);
         if (p.pageRadius > 0) {
           assert.ok(p.panes.every((x) => x.radii.every((r) => near(r, p.pageRadius, 0.5))), `the card's corners on each pane: ${JSON.stringify(p.panes.map((x) => x.radii))}, the card's ${p.pageRadius}`);
-          assert.ok(p.panes.every((x) => near(x.mask.radius, p.pageRadius, 0.5) && x.mask.shadow !== 'none' && !/rgba\(0, 0, 0, 0\)/.test(x.mask.shadow)), `its corners masked in the theme's ground: ${JSON.stringify(p.panes.map((x) => x.mask))}`);
+          assert.ok(p.panes.every((x) => near(x.mask.radius, p.pageRadius, 0.5) && x.mask.shadow !== 'none' && /rgba\(0, 0, 0, 0\)/.test(x.mask.shadow) === (String(id) === 'liquid-glass')), `its corners masked in the theme's ground (Liquid Glass's is Margin's, cut round the corners itself: split-background.test.ts): ${JSON.stringify(p.panes.map((x) => x.mask))}`);
         }
         // (Each half's edge on a whole CSS pixel: tests/theme/pane-mask-seam.test.ts.)
         // (One UI's pages are square under the window's bar: every corner of a pane is masked.)
