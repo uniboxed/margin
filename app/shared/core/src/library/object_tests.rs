@@ -973,6 +973,47 @@ fn a_split_taken_apart_or_arranged_is_as_it_was_again_and_shown() {
 }
 
 #[test]
+fn an_arrangement_whose_divider_was_moved_since_is_taken_back_whole() {
+    let (_dir, lib) = full();
+    by_person(&lib, "addToSplit", json!({ "windowId": 1, "splitId": "spv-1", "tabId": "t-three" }));
+    lib.perform("resizeSplit", &json!({ "windowId": 1, "splitId": "spv-1", "ratios": [0.5, 0.3, 0.2] }));
+    let split = || lib.item("splits", "spv-1").unwrap();
+    let was = split();
+    let laid = |s: &Value| ["panes", "axis", "tree", "ratios"].map(|k| s.get(k).cloned());
+    for (action, payload) in [
+        ("arrangeSplit", json!({ "preset": "grid" })),
+        ("arrangeSplit", json!({ "preset": "main", "main": "t-one" })),
+        ("arrangeSplit", json!({ "preset": "rows" })),
+        ("arrangeSplit", json!({ "preset": "columns" })),
+        ("toggleSplitAxis", json!({})),
+        ("swapSplit", json!({ "a": 0, "b": 2 })),
+        ("removeFromSplit", json!({ "tabId": "t-three" })),
+    ] {
+        by_person(&lib, "renameTab", json!({ "tabId": "t-app", "title": action }));
+        let mut p = payload.clone();
+        (p["windowId"], p["splitId"]) = (json!(1), json!("spv-1"));
+        by_person(&lib, action, p);
+        let arranged = split();
+        let kids = arranged.get("tree").map_or(arranged["panes"].clone(), |t| t["kids"].clone());
+        let moved: Vec<f64> = (0..kids.as_array().unwrap().len()).map(|i| if i == 0 { 0.8 } else { 0.2 }).collect();
+        lib.perform("resizeSplit", &json!({ "windowId": 1, "splitId": "spv-1", "ratios": moved }));
+        assert_ne!(split()["ratios"], arranged["ratios"], "{action} {payload}: a divider moved");
+        let out = undo(&lib);
+        assert_eq!(laid(&split()), laid(&was), "{action} {payload}");
+        assert_eq!(out.outcome.requests.len(), 1, "{action} {payload}: shown again");
+        assert_eq!(offered(&lib).unwrap()["words"], json!(""));
+        assert_eq!(lib.item("tabs", "t-app").unwrap()["customTitle"], json!(action), "the change before it stays");
+    }
+    // A change that isn't of its arrangement leaves a divider moved since where it is.
+    by_person(&lib, "moveTabToSpace", json!({ "tabId": "t-one", "spaceId": "b" }));
+    lib.perform("resizeSplit", &json!({ "windowId": 1, "splitId": "spv-1", "ratios": [0.2, 0.2, 0.6] }));
+    let moved = split()["ratios"].clone();
+    assert_eq!((split()["spaceId"].clone(), moved != was["ratios"]), (json!("b"), true));
+    undo(&lib);
+    assert_eq!((split()["spaceId"].clone(), split()["ratios"].clone()), (json!("a"), moved));
+}
+
+#[test]
 fn archived_tabs_deleted_come_back_in_their_places() {
     let (_dir, lib) = full();
     lib.perform("clearToday", &json!({ "windowId": 1 }));

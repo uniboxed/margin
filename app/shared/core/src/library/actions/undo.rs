@@ -5,7 +5,7 @@
 //! - **What's kept** is what an action changed and nothing else: each record as it was before and as the action left it
 //!   ([`Record`]). Putting it back touches only those: a record the action removed comes back, one it made goes, and of
 //!   one it changed only the fields it changed, and only where they're still as it left them. So a title that came in,
-//!   or a tab opened since, stays.
+//!   or a tab opened since, stays. How a split's panes lie is one field in this, a divider moved since a part of it.
 //! - **Which actions**: the ones [`words`] knows, asked by the person: the session marks those with `undo` in the
 //!   payload (session/ui.rs), so what Margin closes by itself (the auto-archive) is never offered. Any other action is
 //!   kept too when the page gives it words of its own (`undo: { words, group? }`): several requests with the same
@@ -217,7 +217,9 @@ fn put_back(s: &LibState, e: &Entry, values: &Map<String, Value>, cx: &Cx) -> Op
                 Some(before.clone())
             }
             (Some(before), Some(after), Some(now)) => {
-                let back = unchanged_back(before, after, &now);
+                let split = r.collection == "splits" && laid(Some(before)) != laid(Some(after));
+                let left = if split && lie(after) == lie(&now) { dividers_as(after, &now) } else { now.clone() };
+                let back = unchanged_back(before, after, &left);
                 if back == now {
                     continue;
                 }
@@ -322,6 +324,42 @@ fn unchanged_back(before: &Value, after: &Value, now: &Value) -> Value {
     Value::Object(out)
 }
 
+/// How a split's panes are laid out in a record: their order, which way they run, their tree, each one's share.
+const LAID: [&str; 4] = ["panes", "axis", "tree", "ratios"];
+
+fn laid(split: Option<&Value>) -> [Option<&Value>; 4] {
+    LAID.map(|k| split.and_then(|v| v.get(k)))
+}
+
+/// The same with no shares: what only a divider moved leaves as it is.
+fn lie(split: &Value) -> [Option<Value>; 3] {
+    fn bare(v: &Value) -> Value {
+        match v {
+            Value::Array(l) => l.iter().map(bare).collect(),
+            Value::Object(o) => {
+                Value::Object(o.iter().filter(|(k, _)| *k != "ratios").map(|(k, v)| (k.clone(), bare(v))).collect())
+            }
+            v => v.clone(),
+        }
+    }
+    ["panes", "axis", "tree"].map(|k| split.get(k).map(bare))
+}
+
+/// A split as it is now, its dividers where the action left them. (One dragged since is part of the arrangement that's
+/// taken back, and no change of its own to undo: its shares alone kept the whole arrangement.)
+fn dividers_as(after: &Value, now: &Value) -> Value {
+    let mut out = now.clone();
+    if let (Some(o), Some(a)) = (out.as_object_mut(), after.as_object()) {
+        for k in ["tree", "ratios"] {
+            match a.get(k) {
+                Some(v) => drop(o.insert(k.into(), v.clone())),
+                None => drop(o.shift_remove(k)),
+            }
+        }
+    }
+    out
+}
+
 /// The same value, a number whichever way it's written (`5`, `5.0`).
 fn same(a: Option<&Value>, b: Option<&Value>) -> bool {
     match (a, b) {
@@ -344,9 +382,10 @@ fn front_again<'e>(s: &LibState, e: &'e Entry, cx: &Cx) -> Option<&'e str> {
         panes.is_some_and(|l| l.iter().any(|p| p.as_str() == Some(&*shown.id)))
     };
     // (Its panes, their order or how they lie: laid out anew only when its item is shown.)
-    let laid = |v: &'e Option<Value>| ["panes", "axis", "tree"].map(|k| v.as_ref().and_then(|v| v.get(k)));
     let changed = |r: &'e Record| {
-        r.collection == "splits" && laid(&r.before) != laid(&r.after) && (holds(&r.before) || holds(&r.after))
+        r.collection == "splits"
+            && laid(r.before.as_ref()) != laid(r.after.as_ref())
+            && (holds(&r.before) || holds(&r.after))
     };
     e.records.iter().any(changed).then_some(front)
 }
