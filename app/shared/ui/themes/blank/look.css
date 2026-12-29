@@ -148,3 +148,6 @@
   .ui-main { background: var(--b-button); color: var(--b-button-ink); box-shadow: var(--b-button-edge); border-radius: var(--b-button-r); }
   .ui-card { border-radius: var(--k-r-card); }
 }
+
+.arcadia.blank.look-foot:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar.asking { grid-template-columns: 34px auto minmax(0, 1fr) 34px 34px; }
+.arcadia.blank.look-foot:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar.asking .ask { grid-column: 4; }

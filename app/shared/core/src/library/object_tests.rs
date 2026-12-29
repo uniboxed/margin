@@ -1132,6 +1132,55 @@ fn only_what_the_person_asked_for_is_offered_and_a_group_is_one_change() {
 }
 
 #[test]
+fn a_space_goes_back_to_the_name_icon_colors_theme_and_profile_it_had() {
+    let (_dir, lib) = full();
+    // Start with a saved icon so removing it really changes the space.
+    assert!(lib.perform("renameSpace", &json!({ "spaceId": "a", "emoji": "🏠", "color": "#789abc" })).outcome.ok);
+    let was = lib.live("spaces");
+    let background = json!({ "colors": ["#112233"], "wheel": "analogous", "intensity": 0.5, "texture": "none", "amount": 0.5, "appearance": "auto" });
+    for (action, change) in [
+        ("renameSpace", json!({ "name": "Renamed" })),
+        ("renameSpace", json!({ "name": "Renamed", "emoji": "🌴", "color": "#123456", "theme": "metro" })),
+        ("renameSpace", json!({ "emoji": null })),
+        ("renameSpace", json!({ "background": background, "color": "#112233" })),
+        ("setSpaceTheme", json!({ "theme": "dos" })),
+        ("setSpaceProfile", json!({ "profile": "work", "browser": "safari" })),
+    ] {
+        let mut p = change.clone();
+        p["windowId"] = json!(1);
+        p["spaceId"] = json!("a");
+        by_person(&lib, action, p);
+        assert_ne!(lib.live("spaces"), was, "{action} {change}");
+        assert_eq!(offered(&lib).unwrap()["words"], json!(""), "in sight: no toast");
+        undo(&lib);
+        assert_eq!(lib.live("spaces"), was, "{action} {change}");
+        assert_eq!(offered(&lib), None);
+    }
+}
+
+#[test]
+fn a_group_the_page_took_back_itself_leaves_nothing_to_undo() {
+    let (_dir, lib) = full();
+    let color = |color: Value, background: Value, group: &str| {
+        let p = json!({ "spaceId": "a", "color": color, "background": background, "undo": { "window": 1, "group": group } });
+        assert!(lib.perform("renameSpace", &p).outcome.ok);
+    };
+    let bg = |c: &str| json!({ "colors": [c], "wheel": "analogous", "intensity": 0.5, "texture": "none", "amount": 0.5, "appearance": "auto" });
+    color(json!("#111111"), bg("#111111"), "one");
+    let first = offered(&lib).unwrap()["id"].clone();
+    let one = lib.live("spaces");
+    color(json!("#222222"), bg("#222222"), "two");
+    color(json!("#111111"), bg("#111111"), "two");
+    assert_eq!(offered(&lib).unwrap()["id"], first, "the second is gone, the first is the last one again");
+    color(json!("#333333"), bg("#333333"), "one");
+    assert_eq!(offered(&lib).unwrap()["id"], first, "and goes on");
+    assert_ne!(lib.live("spaces"), one);
+    undo(&lib);
+    assert_eq!(offered(&lib), None);
+    assert!(lib.live("spaces")["a"].get("background").is_none());
+}
+
+#[test]
 fn a_rule_for_links_taken_out_comes_back_where_it_was() {
     let (_dir, lib) = full();
     for pattern in ["one.example", "two.example", "three.example"] {

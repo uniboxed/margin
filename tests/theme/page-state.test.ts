@@ -295,7 +295,7 @@ for (const [engineName, engine] of ENGINES) {
 // Margin's start screen (Tirth, 2026-11-19; ui/runtime.ts followStartup, HostedSession.swift resumeLast): while
 // Margin's default browser gets ready, `<m-startup>` covers the whole window, opaque, above everything (the sidebar
 // can't be pressed), each theme's own loader marks in it with no app's icon and no words; held up, what's wrong is said
-// with Try again and Continue without Safari, each the host's to run; gone once the start is over.
+// with Try Again and Continue Without Safari, each the host's to run, the marks standing still; gone once the start is over.
 for (const [engineName, engine] of ENGINES) {
   test(`Margin's start screen, in ${engineName}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
@@ -328,7 +328,9 @@ for (const [engineName, engine] of ENGINES) {
           const why = 'Safari is taking longer than usual to start.';
           const held = await ev((w) => T.rtStartup(w), why);
           assert.equal(held.text, why, `${id}: held up: what's wrong, said`);
-          assert.deepEqual(held.buttons!.map((b) => [b.label, b.action]), [['Try again', 'retry'], ['Continue without Safari', 'skip']], `${id}: the two choices`);
+          assert.deepEqual(held.buttons!.map((b) => [b.label, b.action]), [['Try Again', 'retry'], ['Continue Without Safari', 'skip']], `${id}: the two choices`);
+          const moving = await page.locator('m-startup').evaluate((e) => [getComputedStyle(e), getComputedStyle(e, '::before'), getComputedStyle(e, '::after'), ...[...e.children].map((c) => getComputedStyle(c))].map((s) => s.animationName).filter((n) => n !== 'none'));
+          assert.deepEqual(moving, [], `${id}: held up: nothing turns as if it were still getting ready`);
           assert.ok(held.buttons!.every((b) => b.inside), `${id}: both in the window`);
           for (const b of held.buttons!) await page.mouse.click(b.x, b.y);
           assert.deepEqual((await ev(() => T.rtPerformed())).filter((n) => n.startsWith('startup.')), ['startup.retry', 'startup.skip'], `${id}: each choice asked of the host`);

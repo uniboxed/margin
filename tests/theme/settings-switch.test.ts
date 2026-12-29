@@ -8,6 +8,36 @@ import { absent, enginesInScope } from './engines.ts';
 import { home, work, mountOverlay, stored } from './overlay-fixture.ts';
 
 for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
+  test(`Settings keeps the selected browser’s steps through a change of theme, ${name}`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
+      await mountOverlay(page);
+      const state = stored(true);
+      Object.assign(state.settings, { browserSetup: { chosen: 'safari', browsers: [
+        { id: 'safari', name: 'Safari', installed: true },
+        { id: 'chrome', name: 'Google Chrome', short: 'Chrome', installed: true, extension: 'off', hostFile: 'missing' },
+      ] } });
+      await page.evaluate(({ state, theme }) => {
+        const w = window as any;
+        w.send('state', { state });
+        w.send('theme', { theme });
+        w.send('marginPage', { page: 'settings' });
+        w.send('pageHosted', { on: false });
+        w.send('hostedFrame', { rect: null });
+        w.send('pageState', { state: 'empty' });
+      }, { state, theme: work });
+      const form = page.locator('.settings-page');
+      await form.locator('.settings-category[data-category="browser"]').click({ timeout: 5000 });
+      await form.getByRole('button', { name: /Show the Step/ }).click({ timeout: 5000 });
+      assert.match((await form.textContent())!, /To use Google Chrome/);
+      await page.evaluate((theme) => (window as any).send('theme', { theme }), home);
+      await page.waitForFunction((id) => (window as any).marginApp.stats().themeDrawn === id, home.id, { timeout: 5000 });
+      assert.match((await form.textContent())!, /To use Google Chrome/);
+      assert.equal(await form.locator('select').first().inputValue(), 'safari');
+    } finally { await browser.close(); }
+  });
+
   test(`Settings from a hosted site during a theme change, ${name}`, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {

@@ -27,10 +27,11 @@ import type { SpaceBackground, State } from '../../../types/margin';
 import * as V from '../../../extension/shared/view.ts';
 import { NEW_TAB } from '../../../extension/shared/switching.ts';
 import { hostOf } from '../../../extension/shared/dom.ts';
+import { smartState } from './brief-settings.ts';
 import { ACTIONS_SCOPE, rankPalette, searchQueryOf, type CommandPart, type PaletteCtx, SWITCH_TO_TAB } from '../../../extension/shared/search.ts';
 import { matchOf } from '../../../extension/shared/ranking.ts';
 import { commandIcon, commandKeysOf } from './command-view.ts';
-import { contrast, hexToRgb } from './color.ts';
+import { contrast, hexToRgb, oklchOf } from './color.ts';
 import { siteById, siteFor, siteInk, siteVerb } from '../../../extension/shared/site-search.ts';
 import { checkIconUrl } from './sanitize.ts';
 import { appAddress, appIcon, appOfItem, isBundleId } from '../../../extension/shared/apps.ts';
@@ -110,6 +111,7 @@ export type UiState = {
   prompt?: { id: string, title?: string, text: string, actions?: { id: string, label: string, primary?: boolean, danger?: boolean }[] } | null,
   launcher?: { allArchived?: boolean } | null,
   /** Ask's panel over the page, and what it shows (ui/behaviors/ask.ts); none: closed. */
+  askDot?: boolean,
   ask?: import('./ask/panel.ts').Face | null,
   settingsOpen?: boolean,
   settingsPage?: boolean,
@@ -124,13 +126,15 @@ export type UiState = {
   settingsNav?: boolean,
   /** The Settings page's category shown (ui/settings-form.ts SETTINGS_CATEGORIES); none: the first. */
   settingsCategory?: string | null,
+  /** Settings › Browsers: a browser whose steps were asked for while pages open in another. */
+  settingsBrowser?: string | null,
   /** What's typed in the Settings page's search field; while there's something, what it finds is shown for a category. */
   settingsSearch?: string,
   /** What Settings can put back while its page is open (ui/settings-form.ts). */
   settingsUndo?: import('./settings-form.ts').SettingsUndo | null,
   recording?: string | null,
   briefPreview?: import('./brief-settings.ts').BriefPreview | null,
-  settingsStatus?: Record<string, { text: string, error?: boolean } | undefined>,
+  settingsStatus?: import('./settings-form.ts').SettingsStatus,
   switchingTo?: number | string | null,
   /**
    * What's in front ahead of the state (ui/intents.ts): a row's tab after a close (`tab`, drawn as a switch's), a pin
@@ -487,6 +491,7 @@ export type SettingsFormView = { fields: import('./settings-form.ts').SettingsFi
 export type SettingsCategoryView = { id: string, label: string, help: string, selected: boolean, isAppearance: boolean, isTabs: boolean, isBrowsing: boolean, isApps: boolean, isBrowser: boolean, isBrief: boolean, isKeyboard: boolean };
 export type SettingsTabView = { title: string, categories: SettingsCategoryView[], current: SettingsCategoryView, canSearch: boolean, searchLabel: string, query: string, searching: boolean };
 export type ViewModel = {
+  ask?: { label: string, open: boolean, dot: boolean },
   version: number,
   ready: boolean,
   window: {
@@ -735,7 +740,7 @@ export function settingsContent(state: Pick<State, 'settings' | 'spaces' | 'airT
   const spaceTheme = shownSpace && spaceThemesOn(platform?.features) ? spaceThemeId(shownSpace, state.settings, platform?.features) : null;
   const session = briefPage ? (ui.briefSession?.space === spaceId ? ui.briefSession : { space: spaceId, request: 0 }) : null;
   const preview = ui.briefPreview?.space === spaceId && ui.briefPreview.page === session?.request ? ui.briefPreview : null;
-  const all = settingsFields(state.settings, platform?.features ?? {}, { os: platform?.os, briefSession: session, briefPreview: preview, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, undo: ui.settingsUndo ?? null, browsers: platform?.browsers, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
+  const all = settingsFields(state.settings, platform?.features ?? {}, { os: platform?.os, briefSession: session, briefPreview: preview, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, browser: ui.settingsBrowser ?? null, undo: ui.settingsUndo ?? null, browsers: platform?.browsers, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
   const query = settingsPage && ui.settingsNav && !briefPage ? (ui.settingsSearch ?? '') : '', searching = !!query.trim();
   const fields = searching ? searchFields(all, query, offered) : settingsPage && ui.settingsNav ? fieldsIn(all, category) : all;
   if (settingsPage) {
@@ -754,6 +759,11 @@ export function settingsContent(state: Pick<State, 'settings' | 'spaces' | 'airT
 
 // ---------------------------------------------------------------------------
 // The model, fresh (every object new), then shared with the last one.
+
+function askEnabled(settings: unknown) {
+  const smart = smartState(settings);
+  return smart.on && smart.ask;
+}
 
 /** The sidebar as it is, or will be once the Library over it has gone. */
 export function sidebarUnder(ui: UiState, state: { settings?: Partial<State['settings']> } | null | undefined): SidebarState {
@@ -1189,17 +1199,16 @@ function fresh(input: ViewModelInput): ViewModel {
       name: String(ui.editor.name ?? ''),
       emoji: String(ui.editor.emoji ?? ''),
       color: String(ui.editor.color ?? ''),
-      colors: swatches(ui.editor.color), ...profiles, hasProfiles: profiles.count > 1,
+      colors: swatches(ui.editor.color, edited.color), ...profiles, hasProfiles: profiles.count > 1,
       themes: choices.map((c) => ({ ...c, selected: c.id === editorTheme })),
       hasThemes: choices.length > 0,
       theme: editorTheme,
       themeLabel: `Theme: ${choices.find((c) => c.id === editorTheme)?.name ?? editorTheme}…`,
       canDelete: !only,
       cannotDelete: only,
-      // (Always false since 2026-12-29: Delete deletes, its toast has Undo. A theme's own may still read it.)
-      confirmDelete: false,
+      confirmDelete: false, // (nothing to confirm: Undo brings it back)
       deleteLabel: 'Delete',
-      deleteTitle: only ? 'The last space can’t be deleted' : 'Tabs and pins move to the first space',
+      deleteTitle: only ? 'The last space can’t be deleted' : `Its tabs and pins move to ${state.spaces.find((s) => s.id !== edited.id)?.name || 'the first space'}. You can undo it.`,
       labels: EDITOR_LABELS,
     };
   }
@@ -1369,6 +1378,9 @@ function fresh(input: ViewModelInput): ViewModel {
   return {
     version: VM_VERSION,
     ready: true,
+    ...(input.platform?.features?.ask && askEnabled(state.settings) && {
+      ask: { label: ui.askDot ? 'Ask, answer ready' : 'Ask', open: !!ui.ask && !ui.askDot, dot: !!ui.askDot },
+    }),
     window: tab?.loading ? { ...win, reloadLabel: 'Stop' } : win,
     space,
     spaces,
@@ -1583,8 +1595,19 @@ function agoInWords(ts: number, now: number) {
   return `${n} ${unit}${n === 1 ? '' : 's'} ago`;
 }
 
-/** Margin's eight space colours, the one chosen marked. */
-const swatches = (chosen: string): Swatch[] => SPACE_COLORS.map((color, i) => ({ id: `c${i}`, color, label: SPACE_COLOR_NAMES[i], selected: color === chosen }));
+/** Margin's eight space colours, the one chosen marked. A space that has another one (`own`: Edit Theme Color's) shows it in
+ *  the place of the one it's nearest to: themes lay out eight. */
+function swatches(chosen: string, own?: string): Swatch[] {
+  const list = SPACE_COLORS.map((color, i) => ({ id: `c${i}`, color, label: SPACE_COLOR_NAMES[i] }));
+  const rgb = own && !SPACE_COLORS.includes(own) ? hexToRgb(own) : null;
+  if (rgb) {
+    // (OKLab's own distance: near is what looks near.)
+    const lab = (c: typeof rgb) => { const [l, chroma, h] = oklchOf(c), a = (h * Math.PI) / 180; return [l, chroma * Math.cos(a), chroma * Math.sin(a)]; };
+    const its = lab(rgb), far = SPACE_COLORS.map((c) => Math.hypot(...lab(hexToRgb(c)!).map((v, i) => v - its[i])));
+    Object.assign(list[far.indexOf(Math.min(...far))], { color: own, label: 'Its own color' });
+  }
+  return list.map((c) => ({ ...c, selected: c.color === chosen }));
+}
 /** A space's browser profile, by name, as its chip says it. */
 function profileView(space: unknown, features: Record<string, any> | null | undefined, picked: unknown) {
   const { list, id } = profilesOf(space, features, picked);
@@ -1631,7 +1654,8 @@ function siteOf(p: NonNullable<UiState['palette']>, spaceColor = '') {
  *  choice), in their order. */
 export function settingsCategoriesOffered(features: Record<string, any> | null | undefined) {
   return SETTINGS_CATEGORIES.filter((c) => (c.id !== 'apps' || !!features?.appDock) &&
-    (c.id !== 'browser' || !!features?.browserChoice) && (c.id !== 'brief' || !!features?.briefAi));
+    (c.id !== 'browser' || !!features?.browserChoice) && (c.id !== 'brief' || !!features?.briefAi || !!features?.ask))
+    .map((c) => c.id === 'brief' && features?.ask ? { ...c, label: 'AI', help: 'Choose who answers your questions.' } : c);
 }
 
 /**
@@ -1660,7 +1684,21 @@ export function paletteContext(ui: UiState, platform: ViewModelInput['platform']
 export function paletteItems(rawState: any, ui: UiState, platform: ViewModelInput['platform']) {
   const state = usable(rawState);
   if (!state || !ui.palette?.open) return [];
-  return rankPalette(state, ui.palette.query ?? '', paletteContext(ui, platform, state));
+  return ranked(state, ui, platform);
+}
+
+// A last choice, never the first or an automatic completion. Only picking it puts the words in Ask's field.
+function ranked(state: State, ui: UiState, platform: ViewModelInput['platform']) {
+  const query = ui.palette?.query ?? '';
+  const items = rankPalette(state, query, paletteContext(ui, platform, state));
+  const text = query.trim();
+  if (platform?.features?.ask && askEnabled(state.settings)
+      && text && text.length <= 20_000 && items.length && !ui.palette?.site && !ui.palette?.split) {
+    const title = 'Ask “' + text + '”';
+    items.push({ id: 'ask:typed', kind: 'command', icon: 'ask', title, subtitle: '', parts: [{ text: title }],
+      action: { run: [{ name: 'ask.typed', arg: text }] } });
+  }
+  return items;
 }
 
 const EMPTY_PARTS: CommandPartRow[] = Object.freeze([]) as unknown as CommandPartRow[];
@@ -1770,7 +1808,7 @@ function paletteView(state: State, ui: UiState, platform: ViewModelInput['platfo
   let fieldIcon: string | null = null;
   if (paletteUi.open) {
     const compact = arcadiaBuilt(ui.theme?.id);
-    const items = rankPalette(state, paletteUi.query ?? '', paletteContext(ui, platform, state));
+    const items = ranked(state, ui, platform);
     const choose = items[0]?.requiresChoice && paletteUi.selected == null;
     const at = items.length && !choose ? Math.min(Math.max(0, paletteUi.selected ?? 0), items.length - 1) : -1;
     const typed = paletteUi.noComplete ? '' : paletteUi.query ?? '';

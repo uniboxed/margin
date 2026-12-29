@@ -11,7 +11,7 @@
 //!   kept too when the page gives it words of its own (`undo: { words, group? }`): several requests with the same
 //!   `group` are one change, undone together.
 //! - **What it says** (`words`): what the toast shows. Empty for a change whose result is in sight or has its own way
-//!   back (a row dragged in its list; one page closed, ⇧⌘T's): no toast, ⌘Z all the same.
+//!   back (a row dragged in its list; a space renamed; one page closed, ⇧⌘T's): no toast, ⌘Z all the same.
 //! - **Closed pages** come back as rows that aren't open, in their places, and only the one that was in front is shown.
 //!   A page brought back meanwhile (⇧⌘T, the Library) isn't brought back twice.
 //! - **A tab the change made and that's been opened**, by it or since, stays, with its page: only one never opened goes.
@@ -55,8 +55,11 @@ pub const TAKEN: &[&str] = &[
     "renameFavorite",
     "renameFolder",
     "renamePin",
+    "renameSpace",
     "renameTab",
     "setFolderIcon",
+    "setSpaceProfile",
+    "setSpaceTheme",
     "swapSplit",
     "toggleSplitAxis",
     "unpin",
@@ -134,6 +137,10 @@ impl Undo {
                 }
             }
             e.at = at;
+            // (Taken back meanwhile by the page itself, as Edit Theme Color's own ⌘Z does: nothing left of it to undo.)
+            if e.records.iter().all(|r| same(r.before.as_ref(), r.after.as_ref())) {
+                self.entries.pop();
+            }
             return;
         }
         let records = records.collect();

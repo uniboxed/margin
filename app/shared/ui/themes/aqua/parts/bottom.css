@@ -72,3 +72,6 @@
   .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .dock-item:hover > :is(.chip-face, .add-face, .dock-art) { transform: scale(1.36); }
   .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.dock-item:hover + .dock-item, .dock-item:has(+ .dock-item:hover)) > :is(.chip-face, .add-face, .dock-art) { transform: scale(1.14); }
 }
+
+.arcadia.aqua .bar.asking .dock { --item: 24px; }
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .bar.asking .dock .spaces[m-crowded] .chip { min-width: 16px; }

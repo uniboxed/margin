@@ -106,6 +106,13 @@ test('an earlier build\'s sleep page: known by its path at any copy\'s address; 
 
 // ---- sites that never sleep -------------------------------------------------------
 
+test('typed sites: a mail address, an incomplete number and empty labels never turn into other sites', () => {
+  const wrong = ['me@example.org', '1.2:443', 'https://1.2', 'file://a.example', '.example.net', 'test..a.example', 'a-.example'];
+  const typed = S.typedSites([...wrong, 'https://example.org/@me', '10.0.0.1:8080', '[::1]', '*.work.example', 'http://wiki'].join(', '));
+  assert.deepEqual(S.typedSites('1.2', ['1.0.0.2']).wrong, ['1.2']);
+  assert.deepEqual(typed, { sites: ['example.org', '10.0.0.1', '[::1]', 'work.example', 'wiki'], wrong, ports: ['10.0.0.1'] });
+});
+
 test('never-sleep list: what\'s typed is read generously, and a host matches itself and its subdomains, never a name that only ends the same', () => {
   assert.deepEqual(S.siteList('Mail.Google.com\nhttps://www.youtube.com/watch?v=1, *.slack.com  example.org:8080\n\nnot_a_host!\nexample.org'), ['mail.google.com', 'youtube.com', 'slack.com', 'example.org']);
   assert.deepEqual(S.siteList(['a.test', 'A.TEST', null, '', 'http://[::1]:8080/']), ['a.test', '[::1]']);

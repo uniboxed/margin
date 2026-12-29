@@ -27,5 +27,5 @@
 .raycast .settings-pane > * { max-width: 640px; margin-inline: auto; }
 .raycast .pane-title { margin: 0; padding: 0 12px; font: 600 20px/26px var(--k-font); letter-spacing: -.3px; }
 .raycast .pane-help { margin: 3px 0 18px; padding: 0 12px; color: var(--k-surface-muted); font-weight: 400; text-wrap: pretty; }
-@media (max-width: 560px) { .raycast .settings-page { grid-template-columns: 60px minmax(0, 1fr); } .raycast .settings-nav { padding: 12px 8px; } .raycast :is(.settings-title, .settings-search, .category-label) { display: none; } .raycast .settings-category { justify-content: center; padding: 0; } .raycast .settings-pane { padding-inline: 14px; } }
+@container (max-width: 460px) { .raycast .settings-page { grid-template-columns: 60px minmax(0, 1fr); } .raycast .settings-nav { padding: 12px 8px; } .raycast :is(.settings-title, .settings-search) { display: none; } .raycast .category-label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } .raycast .settings-category { justify-content: center; padding: 0; } .raycast .settings-pane { padding-inline: 14px; } }
 @media (prefers-contrast: more) { .raycast .settings-category.selected { box-shadow: inset 0 0 0 1.500px var(--k-surface-fg); } }

@@ -5,7 +5,7 @@ import { privateFront, type AddOn } from '../add-ons.ts';
 import { UNDO_MS } from './undo.ts';
 
 type Job = { stop: boolean, toast?: string | null, question?: { id: string, answer(yes: boolean): void } };
-type Window = { rt: Rt, job?: Job, listening?: boolean, last?: string | null };
+type Window = { rt: Rt, job?: Job, last?: string | null };
 const windows = new WeakMap<Rt['host'], Window>();
 
 export function addOnRunner(rt: Rt) {
@@ -37,17 +37,10 @@ export function addOnRunner(rt: Rt) {
   }
 
   async function ask(row: AddOn) {
-    if (!host.ask) return rt.showToast('Open Ask to connect your AI.');
-    rt.setUi({ ask: 'talk' });
-    await host.askScript?.();
-    if (!here.listening && host.onAsk) {
-      here.listening = true;
-      host.onAsk(push => {
-        if (push.type === 'ask' && push.add.some((a: any) => a?.turn?.addOn === true)) {
-          queueMicrotask(() => { if (!here.rt.destroyed) here.rt.behaviors.ask.minimizeRunning(); });
-        }
-      });
-    }
+    if (!host.ask || !rt.behaviors.ask.compose('')) return rt.showToast('Turn on Ask in Settings first.');
+    // Wait for the panel to hear the first reply, including a connection card if needed.
+    const ready = await host.askScript?.();
+    if (!ready || rt.destroyed || privateFront(rt.state)) return;
     const result = await host.ask('ask.send', { addOn: row.id, revision: row.revision });
     if (!result.ok) here.rt.showToast(result.error);
   }
