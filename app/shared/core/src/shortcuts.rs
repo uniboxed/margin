@@ -1218,7 +1218,7 @@ impl AppShortcuts {
 
     /// A guard's combination where the layout has its letter.
     fn placed(&self, combo: Combo) -> Combo {
-        self.letters.get(combo.code).map_or(combo, |code| Combo { code, modifiers: combo.modifiers })
+        self.letters.get(combo.code).map_or(combo, |&code| Combo { code, modifiers: combo.modifiers })
     }
 
     pub fn bindings(&self) -> &[(Combo, AppCommand)] {
