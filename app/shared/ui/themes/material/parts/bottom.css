@@ -29,11 +29,11 @@
 .material .margin-sidebar .spaces[m-crowded] .chip:is(.active, .making) { flex: 0 0 34px; }
 .material .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(14)) .chip:not(.active, :hover) .chip-icon { font-size: 15px; }
 /* The name of the one under the pointer, beside the rail (Material's plain tooltip). */
-.material .margin-sidebar .chip-tip { position: absolute; z-index: 6; top: 2px; left: calc(100% + 4px); display: flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: 260px; height: 28px; padding: 0 10px; border-radius: 8px; background: var(--inverse); color: var(--on-inverse); font: 500 12px/16px var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
+.material .margin-sidebar .chip-tip { position: absolute; z-index: 6; top: 2px; left: calc(100% + 4px); display: flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: min(260px, var(--width) - 56px); height: 28px; padding: 0 10px; border-radius: 8px; background: var(--inverse); color: var(--on-inverse); font: 500 12px/16px var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
 .arcadia.material[data-side="right"] .margin-sidebar .chip-tip { left: auto; right: calc(100% + 4px); }
 .material .margin-sidebar .spaces[m-crowded] .chip-tip { top: calc(50% - 14px); }
 .material .margin-sidebar .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.material .margin-sidebar .tip-profile { flex: none; max-width: 110px; overflow: hidden; opacity: .8; text-overflow: ellipsis; }
+.material .margin-sidebar .tip-profile { flex: 0 9999 auto; min-width: 0; max-width: 110px; overflow: hidden; opacity: .8; text-overflow: ellipsis; }
 .material .margin-sidebar .tip-keys { display: flex; gap: 2px; }
 .material .margin-sidebar .tip-key { display: grid; place-items: center; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 5px; background: color-mix(in srgb, currentColor 18%, transparent); font-size: 11px; }
 .material .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
