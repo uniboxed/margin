@@ -95,13 +95,13 @@
 .linear a.lc-row:hover { background: light-dark(#fafafb, #232428); color: var(--k-fg); }
 .linear a.lc-row:active { background: var(--k-select); }
 .linear .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.linear .lc-folder { flex: none; display: flex; align-items: center; gap: 8px; height: 26px; margin: 4px 0 -1px min(var(--depth, 0) * 18px, 40%); padding: 0 6px; font-size: 12px; font-weight: 510; }
+.linear .lc-folder { flex: none; display: flex; align-items: center; gap: 9px; height: 26px; margin: 4px 0 -1px min(var(--depth, 0) * 18px, 40%); padding: 0 10px; background: none; box-shadow: none; font-size: 12px; font-weight: 510; }
 .linear .lc-folder .folder-icon { flex: none; position: relative; display: grid; place-items: center; width: 16px; height: 16px; color: var(--k-muted); }
 .linear .lc-folder .folder-icon > svg { grid-area: 1 / 1; }
 .linear .lc-sign { font-size: 13px; line-height: 16px; }
 /* (A folder whose pins are under it is drawn open.) */
 .linear .lc-folder.open .lc-shut, .linear .lc-folder:not(.open) .lc-ajar { opacity: 0; }
-.linear .lc-split { flex: none; display: flex; align-items: center; gap: 8px; height: 26px; margin: 6px 0 -1px; padding: 0 2px 0 7px; font-size: 12px; font-weight: 510; }
+.linear .lc-split { flex: none; display: flex; align-items: center; gap: 10px; height: 26px; margin: 6px 0 -1px; padding: 0 2px 0 11px; font-size: 12px; font-weight: 510; }
 .linear .lc-split > .ln-day { flex: none; width: 14px; height: 14px; }
 .linear .lc-split > span { flex: 1; }
 .linear .lc-clear { height: 22px; padding: 0 7px; border-radius: 6px; color: var(--k-muted); font: inherit; font-weight: 450; }
