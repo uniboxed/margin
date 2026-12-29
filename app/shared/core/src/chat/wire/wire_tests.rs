@@ -20,6 +20,7 @@ const SAMPLES: &[(&str, &str)] = &[
     ("gemini-offline", include_str!("samples/gemini-offline.txt")),
     ("grok-signed-out", include_str!("samples/grok-signed-out.txt")),
     ("copilot-good", include_str!("samples/copilot-good.txt")),
+    ("copilot-usage", include_str!("samples/copilot-usage.txt")),
     ("anthropic-good", include_str!("samples/anthropic-good.txt")),
     ("openai-troubles", include_str!("samples/openai-troubles.txt")),
     ("local-good", include_str!("samples/local-good.txt")),

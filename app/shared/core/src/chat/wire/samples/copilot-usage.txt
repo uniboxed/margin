@@ -1,0 +1,12 @@
+# copilot: only how much is used, asked before it's there: it goes out once there's a chat to ask it in
+> {"id":1,"method":"connect"}
+%
+< {"jsonrpc":"2.0","id":1,"result":{"ok":true,"protocolVersion":4,"version":"1.0.114"}}
+> {"id":2,"method":"auth.getStatus"}
+< {"jsonrpc":"2.0","id":2,"result":{"isAuthenticated":true,"authType":"user","login":"someone"}}
+> {"id":3,"method":"session.create"}
+< {"jsonrpc":"2.0","id":3,"result":{"sessionId":"x"}}
+> {"id":4,"method":"session.quota.refresh"}
+= Ready { plan: None, models: [] }
+< {"jsonrpc":"2.0","id":4,"result":{"quotaSnapshots":{"chat":{"hasQuota":true,"remainingPercentage":77,"resetDateEpochMs":1798700000000}}}}
+= Usage([Bar { span: Month, models: Some("chat"), used: 23.0, resets: Some(1798700000000.0) }])
