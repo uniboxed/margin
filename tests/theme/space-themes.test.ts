@@ -34,6 +34,11 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
         // The editor: the theme the space is drawn with (none of its own: the profile's, Arcadia), on one button.
         await page.evaluate(() => T.rtDispatch('space.edit', 'work'));
         assert.deepEqual(await page.evaluate(() => T.rtText('.theme-choice')), ['Theme: Arcadia…']);
+        await page.waitForFunction(() => { // (come to its place)
+          const w = window as any, { x, y } = T.rtRect('.theme-choice')!, was = w.__at;
+          w.__at = `${x} ${y}`;
+          return was === w.__at;
+        }, null, { polling: 60 });
         const button = (await page.evaluate(() => T.rtRect('.theme-choice')))!;
         assert.ok(button.width > 0 && button.height >= 20 && button.left >= 0 && button.right <= 1440, JSON.stringify(button));
         // A real click: what's typed there is saved, and the store asked for, for the space edited (not the one shown).

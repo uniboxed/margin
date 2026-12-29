@@ -100,7 +100,14 @@ for (const [name, engine] of ENGINES) {
         assert.ok(r.width > 60 && r.height > 20 && r.left >= 0 && r.right <= 1280 && r.bottom <= 800, `inside the window: ${JSON.stringify(r)}`);
 
         // A real press on each button: the request for that tab.
+        // (Open first, as for a hand: it takes Chromium a frame or two, Windows 11's 25 ms, to give the presses to what comes out.)
         const press = async (label: string) => {
+          await page.locator('.mini-player').hover();
+          await page.waitForFunction((l) => {
+            const root = (window as any).__rt.runtime.view.rootElement().getRootNode() as ShadowRoot | Document;
+            const button = root.querySelector(`.mini-player [aria-label="${l}"]`)!, r = button.getBoundingClientRect();
+            return button.contains(root.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+          }, label);
           const at = (await ev((l) => T.rtRect(`.mini-player [aria-label="${l}"]`), label))!;
           await page.mouse.click(at.x, at.y);
         };

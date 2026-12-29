@@ -43,6 +43,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await page.emulateMedia({ colorScheme, contrast: 'more', reducedMotion: 'reduce' });
         await ev((c) => { T.rtChange('setBackground', 'personal', { colors: [c], intensity: 1 }); }, color);
         await ev(() => T.rtFrames(2));
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity)); // (its colors, not some on their way)
         for (const [what, found] of await ev(() => {
           const ctx = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })!;
           // (Over each other as they're drawn: the sidebar's ground, what's on it, the words or the lines.)
