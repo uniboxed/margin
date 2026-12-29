@@ -147,7 +147,7 @@ fn real_question() {
     for c in &shell.s.cards {
         println!("card {c}");
     }
-    shell.take(json!({ "page": "ai.usage" }));
+    shell.take(json!({ "page": "ai.usage", "ai": ai }));
     shell.run(|sh| sh.s.m.stands[ai].usage.known != Known::NotAsked);
     println!("used: {:?}", shell.s.m.stands[ai].usage.bars.iter().map(|b| b.span.id()).collect::<Vec<_>>());
     shell.take(json!({ "quit": true }));
