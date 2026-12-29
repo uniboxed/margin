@@ -39,6 +39,8 @@
 .arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: transparent; }
 .arcadia.blank:not([m-background]):is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: var(--b-pattern, linear-gradient(#0000, #0000)), var(--ground); }
 .arcadia.blank .card-edge { box-shadow: var(--b-edge), var(--b-shadow); }
+/* (An edge of ink or stitches is seen where a soft shadow isn't: the sidebar out over the page lies over it.) */
+.arcadia.blank:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { z-index: 1; }
 
 /* The list: the space's name, the favorites, the tabs, each a part of its own. What slides with a space is the name and the
    tabs, cut a little past the sidebar's rows (their shadows). */
@@ -57,6 +59,7 @@
 
 /* Rows and favorites. */
 .arcadia.blank .margin-sidebar .new-tab-row { color: var(--b-new-ink, color-mix(in srgb, var(--k-fg) 55%, var(--k-muted))); background: var(--b-new, none); box-shadow: var(--b-new-edge, none); }
+.arcadia.blank .margin-sidebar .new-tab-row .plus { color: inherit; }
 .arcadia.blank .mini-player { box-shadow: var(--b-card-edge, 0 0 0 1px var(--k-surface-line)); }
 .arcadia.blank .mini-card { background: var(--b-panel); }
 .arcadia.blank .margin-sidebar .today-split .rule { background: var(--k-line); height: max(1px, var(--b-lw)); }

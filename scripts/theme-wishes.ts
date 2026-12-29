@@ -1,7 +1,7 @@
 // The gate for themes made from ten words: twenty wishes that have nothing to do with each other, each drawn as a whole
 // window, Settings, a menu, the Library and the command bar, light and dark, to see that they're twenty themes and not one
 // in twenty colors.
-//   node scripts/theme-wishes.ts --out folder [--only "Harbor,Mixtape"] [--mode light] [--surfaces window,palette-results] [--from 0 --to 20]
+//   node scripts/theme-wishes.ts --out folder [--only "Harbor,Mixtape"] [--mode light] [--surfaces window,palette-results] [--from 0 --to 20] [--note heading] [--name file]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { webkit, type Browser } from 'playwright';
@@ -35,7 +35,7 @@ async function main(argv: string[]) {
   const names = value('surfaces')?.split(',') ?? ['window', 'settings', 'menu-tab', 'library-archive', 'palette-results'];
   const surfaces = names.map((n) => SURFACES.find((s) => s.id === n) ?? SURFACES.find((s) => s.id.startsWith(n))!);
   mkdirSync(out, { recursive: true });
-  const all = (only ? only.map((n) => WISHES.find(([w, l]) => l === n || w === n) ?? [n, n] as [string, string]) : [...WISHES]).slice(Number(value('from') ?? 0), Number(value('to') ?? 99));
+  const from = Number(value('from') ?? 0), all = (only ? only.map((n) => WISHES.find(([w, l]) => l === n || w === n) ?? [n, n] as [string, string]) : [...WISHES]).slice(from, Number(value('to') ?? 99));
   const browser = await webkit.launch({ headless: true });
   const drawn = new Map<string, Buffer[]>();
   try {
@@ -50,8 +50,8 @@ async function main(argv: string[]) {
       }
     }));
     const row = ([wish, name]: [string, string], ms: Mode[]) => ({ title: `“${wish}”`, line: wordsLine(READY_LOOKS.find((x) => x.name === name)!.words), shots: ms.flatMap((m) => drawn.get(`${name} ${m}`) ?? []) });
-    if (surfaces.length === 1) await sheet(browser, all.map((w) => row(w, modes)), surfaces[0].id === 'sidebar' ? 330 * Math.min(all.length, 7) * modes.length : 2000, `${all.length} wishes`, join(out, 'windows.jpg'), surfaces[0].id === 'sidebar' ? Math.min(all.length, 7) : modes.length > 1 ? 2 : 3);
-    else for (let i = 0; i < all.length; i += 4) for (const m of modes) await sheet(browser, all.slice(i, i + 4).map((w) => row(w, [m])), 2600, `Wishes ${i + 1} to ${Math.min(all.length, i + 4)}, ${m}`, join(out, `wishes-${i / 4 + 1}.${m}.jpg`));
+    if (surfaces.length === 1) await sheet(browser, all.map((w) => row(w, modes)), surfaces[0].id === 'sidebar' ? 330 * Math.min(all.length, 7) * modes.length : 2000, value('note') ?? `${all.length} wishes`, join(out, `${value('name') ?? 'windows'}.jpg`), surfaces[0].id === 'sidebar' ? Math.min(all.length, 7) : modes.length > 1 ? 2 : 3);
+    else for (let i = 0; i < all.length; i += 4) for (const m of modes) await sheet(browser, all.slice(i, i + 4).map((w) => row(w, [m])), 2600, `Wishes ${from + i + 1} to ${from + Math.min(all.length, i + 4)}, ${m}`, join(out, `wishes-${Math.floor((from + i) / 4) + 1}.${m}.jpg`));
   } finally { await browser.close(); }
 }
 if (process.argv[1]?.endsWith('theme-wishes.ts')) await main(process.argv.slice(2));

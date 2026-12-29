@@ -30,8 +30,8 @@ test('a made theme changed: its colors and sizes in place, its icons and its win
   try {
     const its = values('Tea House'), stage = await Stage.open(browser, 'blank', 'light', its), { page } = stage;
     const seen = () => page.evaluate(() => {
-      const root = [...(window as any).__roots as Iterable<ShadowRoot>].find((r) => r.host.isConnected && r.querySelector('.tab'))!;
-      return { ground: getComputedStyle(root.querySelector('.frame') ?? root.firstElementChild!).backgroundColor, row: root.querySelector('.tab')!.getBoundingClientRect().height };
+      const root = (window as any).__rt.runtime.view.rootElement() as HTMLElement;
+      return { ground: getComputedStyle(root).getPropertyValue('--b-ground'), row: root.querySelector('.tab')!.getBoundingClientRect().height };
     });
     const give = (changed: Record<string, unknown>) => page.evaluate((own) => {
       const { host } = (window as any).__rt, s = host.getState();
@@ -43,6 +43,7 @@ test('a made theme changed: its colors and sizes in place, its icons and its win
     const before = await seen();
     assert.equal(await give({ marginGround: 'navy', marginRows: 'tall' }), 0, 'colors and sizes ask for nothing');
     const after = await seen();
+    assert.notEqual(after.ground, before.ground, 'the wall is navy now');
     assert.ok(after.row > before.row, `rows ${before.row} to ${after.row}`);
     assert.equal(await give({ marginIcons: 'pixel' }), 1, 'other icons do');
     assert.equal(await give({ marginWindow: 'desktop' }), 1, 'and another shape of window');
