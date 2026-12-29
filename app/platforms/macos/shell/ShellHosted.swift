@@ -308,7 +308,8 @@ extension Shell {
             return theme["css"] as? String
         }
         OwnFonts.package = { [weak self] id in self?.builtinThemes.message(id) } // (an imported theme's type never reaches a window of Margin's)
-        windows.themePackage = { [weak self] id in ThemeStore.idOK(id) ? self?.userThemes.store.message(id) : nil }
+        // (Margin's own too: a theme made here is drawn in the store with the one it's made of.)
+        windows.themePackage = { [weak self] id in ThemeStore.idOK(id) ? self?.userThemes.store.message(id) ?? self?.builtinThemes.message(id) : nil }
         windows.profiles = { [weak self] in self?.profilesJSON() ?? "null" }
         windows.background = { [weak self] type, payload in await self?.performBackground(type, payload) ?? ["ok": false, "error": "Pictures aren’t available here."] }
         windows.browser = options.lastBrowser()
