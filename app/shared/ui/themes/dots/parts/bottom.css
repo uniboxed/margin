@@ -1,6 +1,6 @@
 /* The foot: three widgets, the Library a round one, the spaces a pill, + the round one turned black. */
-.dots .margin-sidebar .bar { position: relative; z-index: 5; flex: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; height: 44px; margin: 0 0 10px; color: var(--k-fg); --fg: var(--k-fg); --ink: var(--k-fg); --hover: var(--k-hover); }
-.dots .margin-sidebar .bar .bar-button { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 22px; background: var(--card); box-shadow: var(--line); color: var(--k-fg); }
+.dots .margin-sidebar .bar { position: relative; z-index: 5; flex: none; display: grid; grid-template-columns: 38px minmax(0, 1fr) 38px; gap: 4px; height: 38px; margin: 0 0 10px; color: var(--k-fg); --fg: var(--k-fg); --ink: var(--k-fg); --hover: var(--k-hover); }
+.dots .margin-sidebar .bar .bar-button { position: relative; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border-radius: 19px; background: var(--card); box-shadow: var(--line); color: var(--k-fg); }
 .dots .margin-sidebar .bar .bar-button::before { display: none; }
 .dots .margin-sidebar .bar .bar-button:hover { background: var(--k-field-hover); }
 .dots .margin-sidebar .bar .bar-button:active { background: var(--k-active); }
@@ -11,15 +11,15 @@
 .dots .margin-sidebar .bar .add .plus-icon { transition: transform 200ms var(--d-out); }
 .dots .margin-sidebar .bar .add[aria-expanded="true"] .plus-icon { transform: rotate(45deg); }
 /* Something coming down: a ring of dots round the Library's button, lit as far as it's come. */
-.dots .margin-sidebar .receiving { position: absolute; inset: 0; pointer-events: none; }
+.dots .margin-sidebar .receiving { position: absolute; inset: -3px; pointer-events: none; }
 .dots .margin-sidebar .receiving::before { content: ""; position: absolute; inset: 0; background: conic-gradient(var(--lit) calc(var(--received, 0) * 1turn), light-dark(#c4c4ca, #55555b) 0); mask: radial-gradient(circle at 24.9px 3.7px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 30.4px 5.5px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 35.1px 8.9px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 38.5px 13.6px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 40.3px 19.1px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 40.3px 24.9px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 38.5px 30.4px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 35.1px 35.1px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 30.4px 38.5px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 24.9px 40.3px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 19.1px 40.3px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 13.6px 38.5px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 8.9px 35.1px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 5.5px 30.4px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 3.7px 24.9px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 3.7px 19.1px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 5.5px 13.6px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 8.9px 8.9px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 13.6px 5.5px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 19.1px 3.7px, #000 1.4px, transparent 1.8px); }
 .dots .margin-sidebar .receiving.unsure::before { --received: .25; animation: dots-round 1.4s steps(20, end) infinite; }
 @keyframes dots-round { to { transform: rotate(1turn); } }
 
-.dots .margin-sidebar .spaces { display: flex; align-items: center; justify-content: center; min-width: 0; height: 44px; padding: 0 7px; border-radius: 22px; background: var(--card); box-shadow: var(--line); }
-.dots .margin-sidebar .chip { flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 26px; max-width: 34px; height: 44px; padding: 0; font-size: 13px; line-height: 1; color: var(--k-fg); }
+.dots .margin-sidebar .spaces { display: flex; align-items: center; justify-content: center; min-width: 0; height: 38px; padding: 0 4px; border-radius: 19px; background: var(--card); box-shadow: var(--line); }
+.dots .margin-sidebar .chip { flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 20px; max-width: 34px; height: 38px; padding: 0; font-size: 13px; line-height: 1; color: var(--k-fg); }
 .dots .margin-sidebar .chip-face { position: relative; pointer-events: none; display: grid; grid-template: 100% / 100%; place-items: center; width: 100%; height: 100%; }
-.dots .margin-sidebar .chip-face::before { content: ""; position: absolute; left: calc(50% - 15px); top: 7px; width: 30px; height: 30px; border-radius: 15px; }
+.dots .margin-sidebar .chip-face::before { content: ""; position: absolute; left: calc(50% - 14px); top: 5px; width: 28px; height: 28px; border-radius: 14px; }
 .dots .margin-sidebar .chip.active .chip-face::before { background: var(--k-active); }
 .dots .margin-sidebar .chip:not(.active):hover .chip-face::before { background: var(--k-hover); }
 .dots .margin-sidebar .chip:not(.active):active .chip-face::before { background: var(--k-press); }

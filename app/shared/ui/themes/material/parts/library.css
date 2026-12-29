@@ -1,5 +1,5 @@
 /* The Library: the rail with the way back and its sections in place of the spaces, the section shown a list pane beside it. */
-.material .library { --lib-split: var(--rail); --lib-room: 0 10px 0 0; position: absolute; z-index: 0; inset: 0 auto 0 0; width: var(--library-panel, var(--library-width)); background: var(--frame); color: var(--fg); font: 14px/20px var(--k-font); transform: translateX(calc((var(--lib-p) - 1) * 100%)); --m-swipe-feel: dia; -webkit-font-smoothing: antialiased; }
+.material .library { --lib-split: 76px; --lib-room: 0 10px 0 0; position: absolute; z-index: 0; inset: 0 auto 0 0; width: var(--library-panel, var(--library-width)); background: var(--frame); color: var(--fg); font: 14px/20px var(--k-font); transform: translateX(calc((var(--lib-p) - 1) * 100%)); --m-swipe-feel: dia; -webkit-font-smoothing: antialiased; }
 .arcadia.material:not(.library-open):not([m-library-swipe]) .library { visibility: hidden; }
 .arcadia.material:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
 .arcadia.material[m-background] .library { background: transparent; --fg: var(--m-fg); --state: var(--m-hover); }

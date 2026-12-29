@@ -21,7 +21,7 @@
 .pixel .margin-sidebar .bar .add[aria-expanded="true"] .plus-icon { transform: rotate(45deg); }
 
 .pixel .margin-sidebar .spaces { display: flex; align-items: center; justify-content: center; min-width: 0; height: 36px; }
-.pixel .margin-sidebar .chip { flex: 1 1 0; display: grid; min-width: 28px; max-width: 40px; height: 36px; margin: 0; padding: 0; font-size: 12px; line-height: 1; }
+.pixel .margin-sidebar .chip { flex: 1 1 0; display: grid; min-width: 23px; max-width: 40px; height: 36px; margin: 0; padding: 0; font-size: 12px; line-height: 1; }
 /* The path between two places: from edge to edge, and never in the pointer's way (it lies over the place before). */
 .pixel .margin-sidebar .px-way { pointer-events: none; position: absolute; left: calc(-50% + 15px); width: calc(100% - 30px); top: 17px; height: 2px; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--fg) 45%, transparent) 0 2px, transparent 2px 6px); }
 .pixel .margin-sidebar .chip-face { position: relative; grid-area: 1 / 1; display: grid; place-items: center; }

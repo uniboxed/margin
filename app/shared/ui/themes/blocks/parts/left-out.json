@@ -16,7 +16,6 @@
   "title": {
     "prefers-reduced-motion": "nothing in it moves: its colors change at once",
     ".iconless": "the plane of the space's color is its sign; with no icon it stands alone",
-    "[data-sidebar]": "only a look with its name in the window's bar (look-title) moves for it; here nothing does",
     "[m-page-toolbar]": "only a look with its name in the window's bar (look-title) moves for it; here nothing does"
   },
   "rows": {

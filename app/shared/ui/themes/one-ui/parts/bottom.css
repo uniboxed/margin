@@ -11,9 +11,9 @@
 .one-ui .margin-sidebar .bar :is(.bar-button, .chip):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 
 /* The spaces: signs side by side, the one in front with its name on a pill of its color. */
-.one-ui .margin-sidebar .spaces { flex: 1; display: flex; align-items: center; justify-content: center; min-width: 0; height: 42px; overflow: hidden; border-radius: 21px; }
-.one-ui .margin-sidebar .chip { position: relative; flex: 0 9999 38px; display: grid; min-width: 28px; height: 42px; margin: 0; padding: 0; color: var(--k-fg); font-size: 14px; font-weight: 600; line-height: 1; }
-.one-ui .margin-sidebar .chip-face { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; height: 100%; border-radius: 21px; pointer-events: none; }
+.one-ui .margin-sidebar .spaces { flex: 1; display: flex; align-items: center; justify-content: center; min-width: 0; height: 40px; overflow: hidden; border-radius: 20px; }
+.one-ui .margin-sidebar .chip { position: relative; flex: 0 9999 38px; display: grid; min-width: 20px; height: 40px; margin: 0; padding: 0; color: var(--k-fg); font-size: 14px; font-weight: 600; line-height: 1; }
+.one-ui .margin-sidebar .chip-face { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; height: 100%; overflow: clip; border-radius: 21px; pointer-events: none; }
 .one-ui .margin-sidebar .chip-face::before, .one-ui .margin-sidebar .chip-face::after { content: none; }
 .one-ui .margin-sidebar .chip-icon { position: relative; flex: none; display: block; font-size: 16px; line-height: 20px; filter: none; }
 .one-ui .margin-sidebar .chip .u-name { display: none; min-width: 0; overflow: hidden; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
@@ -21,13 +21,14 @@
 .one-ui .margin-sidebar .chip:not(.active):hover .chip-icon { opacity: 1; }
 .one-ui .margin-sidebar .chip:not(.active):hover .chip-face { background: var(--k-hover); }
 .one-ui .margin-sidebar .chip:active .chip-face { background: var(--k-press); }
-.one-ui .margin-sidebar .chip.active { flex: 0 1 auto; min-width: 42px; font-weight: 700; }
+.one-ui .margin-sidebar .chip.active { flex: 0 1 auto; min-width: 40px; font-weight: 700; }
 .one-ui .margin-sidebar .chip.active .chip-face { padding: 0 13px 0 11px; background: var(--wash); color: var(--key); }
 .one-ui .margin-sidebar .chip.active .u-name { display: block; }
 /* (A name only where at least "Home" fits whole beside the others, which close up first.) */
 .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(5)) .chip.active .u-name { display: none; }
+.one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(5)) .chip.active .chip-face.chip-face { padding: 0; }
 @container u-bar (max-width: 268px) { .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(4)) .chip.active .u-name { display: none; } }
-@container u-bar (max-width: 250px) { .one-ui .margin-sidebar .bar .bar-button { width: 38px; } .one-ui .margin-sidebar .chip.active .chip-face { gap: 5px; padding: 0 9px 0 8px; } }
+@container u-bar (max-width: 250px) { .one-ui .margin-sidebar .bar .bar-button { width: 36px; } .one-ui .margin-sidebar .chip.active { min-width: 36px; } .one-ui .margin-sidebar .chip.active .chip-face { gap: 5px; padding: 0 9px 0 8px; } }
 @container u-bar (max-width: 222px) { .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(3)) .chip.active .u-name { display: none; } }
 @container u-bar (max-width: 194px) { .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(2)) .chip.active .u-name { display: none; } }
 @container u-bar (max-width: 160px) { .one-ui .margin-sidebar .chip.active .u-name { display: none; } }
@@ -44,6 +45,11 @@
 .one-ui .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::after { content: ""; width: 6px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--k-fg) 46%, transparent); }
 .one-ui .margin-sidebar .spaces[m-crowded] .chip.iconless:is(.active, :hover) .chip-face::after { content: ""; width: 12px; height: 12px; border-radius: 6px; background: var(--chip-color, var(--key)); }
 @container u-bar (max-width: 150px) { .one-ui .margin-sidebar .bar .bar-button { width: 32px; } .one-ui .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex-basis: 28px; } }
+
+/* (Out over the page the row is lower: the list has the room.) */
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]):not([m-sidebar-fixed]) .u-tabs { height: 40px; }
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]):not([m-sidebar-fixed]) .margin-sidebar .bar .bar-button { height: 36px; }
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]):not([m-sidebar-fixed]) .margin-sidebar :is(.spaces, .chip) { height: 36px; }
 
 /* A space's name over its button, after a moment. */
 .one-ui .margin-sidebar .chip-tip { position: absolute; z-index: 6; left: 0; bottom: calc(100% + 10px); display: none; align-items: center; gap: 8px; box-sizing: border-box; width: max-content; max-width: 260px; height: 32px; padding: 0 14px; border-radius: 16px; background: var(--now); box-shadow: 0 4px 16px rgb(18 21 34 / 24%); color: var(--now-fg); font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; pointer-events: none; }

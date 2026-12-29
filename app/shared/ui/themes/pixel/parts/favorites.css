@@ -3,7 +3,7 @@
   --tiles: calc((100% - (var(--fav-cols, 3) - 1) * 8px) / var(--fav-cols, 3) - .1px);
   --fewer: calc((100% - (var(--fav-few, 3) - 1) * 8px) / var(--fav-few, 3) - .1px);
   display: grid; flex: none; gap: 8px; padding: 2px 2px 12px;
-  grid-template-columns: repeat(auto-fill, minmax(max(var(--tiles), min(var(--fewer), (var(--fav-cols, 3) * 48px - 8px - 100%) * 999)), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(max(var(--tiles), min(var(--fewer), (var(--fav-cols, 3) * 44px - 8px - 100%) * 999)), 1fr));
 }
 .pixel .favorite-tile { position: relative; display: grid; place-items: center; height: var(--k-tile); border-radius: 0; background: var(--slot); box-shadow: var(--edge), inset 0 4px 0 light-dark(rgb(43 35 64 / 10%), rgb(0 0 0 / 30%)); color: var(--k-fg); text-decoration: none; cursor: default; }
 .pixel .favorite-tile :is(.avatar, .avatar.app) { position: relative; width: 20px; height: 20px; border-radius: 0; }

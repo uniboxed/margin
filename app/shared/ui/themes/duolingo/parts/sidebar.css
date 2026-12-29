@@ -29,6 +29,10 @@
 .duolingo.creating .d-nav .nav { visibility: inherit; }
 .arcadia.duolingo[m-page-toolbar] .d-nav { display: none; }
 .arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .d-nav { height: 40px; justify-content: flex-start; gap: 6px; padding: 0; }
+/* (Out over the page they stand in the window's own row, between its buttons and the sidebar's, 240 px across and up; in a narrower
+   one that row hasn't the room, and they're the next.) */
+.arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"]):not([m-sidebar-fixed]) .margin-sidebar .d-nav { --up: clamp(0px, (var(--width) - 239px) * 999, 1px); position: relative; justify-content: flex-end; gap: 2px; margin: calc(-44 * var(--up)) calc(38 * var(--up)) calc(4 * var(--up)) calc(86 * var(--up)); }
+.arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"]):not([m-sidebar-fixed]) .margin-sidebar .d-nav .nav { flex: 0 1 36px; min-width: 24px; }
 
 /* The counters: a sign and its number in the sign's own color; gray at none. */
 .duolingo .d-counts { flex: none; display: flex; align-items: center; gap: 2px; margin-left: 6px; }

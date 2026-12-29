@@ -12,5 +12,5 @@
 .arcadia.vercel[m-starting] .space-title .title { width: 76px; height: 10px; border-radius: 4px; background: var(--press); }
 .arcadia.vercel[m-starting] .space-title .title-more { visibility: hidden; }
 /* Out over the page: a row of its own under the buttons. */
-.arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title { max-width: none; height: 40px; padding: 8px 4px 0; }
+.arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title { max-width: none; height: 34px; padding: 4px 4px 0; }
 .arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title .title { flex: 1; }

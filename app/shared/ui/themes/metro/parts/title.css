@@ -23,6 +23,23 @@
 .metro .look-pivot:has(> .active:last-child) > :nth-child(-n+2):not(.active), .metro .look-pivot:has(> .active:nth-last-child(2)) > :first-child:not(.active) { display: block; }
 .metro .look-pivot > :has(~ .active) { order: 1; }
 .metro[m-starting] .space-title > .title { width: 96px; height: 34px; margin-top: 18px; background: var(--press); color: transparent; }
+/* Out over the page, in a narrow sidebar or a low window: a pivot item's size, one line, and nobody else's name (the marks
+   at the bottom are there for that): the list has the room. */
+.metro:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title { --k-title-room: 34px; font-size: 26px; line-height: 32px; letter-spacing: -.02em; }
+.metro:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title > .title { text-overflow: ellipsis; }
+.metro:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .title-chevron { margin-top: 3px; }
+.metro:is([data-sidebar="hidden"], [data-sidebar="peek"]) .look-pivot { display: none; }
+@container pano (max-width: 211px) {
+  .arcadia.metro .margin-sidebar .space-title { --k-title-room: 34px; font-size: 26px; line-height: 32px; letter-spacing: -.02em; }
+  .metro .margin-sidebar .space-title > .title { text-overflow: ellipsis; }
+  .metro .margin-sidebar .title-chevron { margin-top: 3px; }
+  .metro .look-pivot { display: none; }
+}
+@media (max-height: 819px) {
+  .arcadia.metro .margin-sidebar .space-title { --k-title-room: 34px; font-size: 26px; line-height: 32px; letter-spacing: -.02em; }
+  .metro .margin-sidebar .space-title > .title { text-overflow: ellipsis; }
+  .metro .margin-sidebar .title-chevron { margin-top: 3px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .metro .margin-sidebar .title-chevron svg.k-i { transition: none; }
 }

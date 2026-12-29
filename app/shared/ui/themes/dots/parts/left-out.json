@@ -9,7 +9,6 @@
   },
   "title": {
     ".iconless": "the display has the name alone, in dots; the space's icon is its mark in the row of spaces",
-    "[data-sidebar]": "the display is the same with the sidebar out over the page",
     "[m-page-toolbar]": "the bar over the page hides the address and the arrows itself; nothing here moves for it"
   },
   "rows": {

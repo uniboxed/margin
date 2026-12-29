@@ -90,7 +90,7 @@
   --k-new-row: none;
   /* The switcher over the New Tab button. */
   --head: 40px;
-  --switch: 48px;
+  --switch: 32px;
 }
 .arcadia.shadcn.framed { --float-inset: var(--frame-inset); }
 /* (The Library: its nav 152 px, and beside it as much as Margin's own sections are drawn for.) */
