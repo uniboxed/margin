@@ -38,6 +38,6 @@
           <span class="drawer-pull" aria-hidden="true"><!-- icon: chevron-left --><svg class="line-icon" viewBox="0 0 16 16"></svg></span>
         </span>
         <button class="bar-button downs docked-only" data-help="Downloads" aria-label="Downloads" m-action="activity.downloads"><!-- icon: downloads --><svg class="line-icon" viewBox="0 0 16 16"></svg><m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if></button>
-        <m-if test="media"><button class="bar-button bar-sound docked-only" m-attr:data-help="{{media.sound}}" m-attr:aria-label="{{media.sound}}" m-class:muted="{{media.muted}}" m-action="media.mute"><!-- icon: sound+mute --><svg class="line-icon" viewBox="0 0 16 16"></svg></button></m-if>
+        <m-if test="media"><button data-player-control class="bar-button bar-sound docked-only" m-attr:data-help="{{media.sound}}" m-attr:aria-label="{{media.sound}}" m-class:muted="{{media.muted}}" m-action="media.mute"><!-- icon: sound+mute --><svg class="line-icon" viewBox="0 0 16 16"></svg></button></m-if>
       </div>
     </header>

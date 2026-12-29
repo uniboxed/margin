@@ -58,13 +58,13 @@
 /* The title, and the address at the end of the line: with no room for both it goes to a second line, out of sight. */
 .vercel .margin-sidebar .v-face { flex: 1; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0 12px; min-width: 0; height: 20px; overflow: hidden; pointer-events: none; }
 .vercel .margin-sidebar .v-face > .title { flex: 1 1 auto; max-width: 100%; box-sizing: border-box; pointer-events: auto; }
-.vercel .margin-sidebar .v-host { flex: none; color: var(--host, var(--faint)); font: 400 12px/20px var(--mono); white-space: nowrap; }
+.vercel .margin-sidebar .v-host { flex: none; color: var(--k-over-2, var(--host, var(--faint))); font: 400 12px/20px var(--mono); white-space: nowrap; }
 /* The dot: open and ready, busy, asleep or not open. */
 .vercel .margin-sidebar :is(.tab, .pin) > .v-dot { order: 2; flex: none; width: 6px; height: 6px; margin: 0 1px; border-radius: 50%; background: var(--ready); }
-.vercel .margin-sidebar .pin:not(.open) > .v-dot, .vercel .margin-sidebar :is(.tab.asleep, .tab.not-open, .pin.asleep) > .v-dot { background: var(--queued); }
-.arcadia.vercel[m-background] .margin-sidebar { --queued: color-mix(in srgb, var(--m-fg) 50%, transparent); }
-.arcadia.vercel[m-background] .margin-sidebar .v-host { color: var(--muted); }
-.arcadia.vercel[m-background] .margin-sidebar .active .v-host { color: var(--fg); }
+.vercel .margin-sidebar .pin:not(.open) > .v-dot, .vercel .margin-sidebar :is(.tab.asleep, .tab.not-open, .pin.asleep) > .v-dot { background: var(--over-dot, var(--queued)); }
+.vercel .margin-sidebar { --over-dot: color-mix(in srgb, var(--k-over) 50%, transparent); }
+.vercel .margin-sidebar .m-swipe-ghost { --over-dot: color-mix(in srgb, var(--k-over) 50%, transparent); }
+.arcadia.vercel .margin-sidebar .active .v-host { color: var(--k-over, var(--host, var(--faint))); }
 .vercel .margin-sidebar :is(.tab, .pin).busy > .v-dot { background: var(--building); }
 @media (prefers-reduced-motion: no-preference) { .vercel .margin-sidebar :is(.tab, .pin).busy > .v-dot { animation: vercel-pulse 1s ease-in-out infinite alternate; } }
 @keyframes vercel-pulse { from { opacity: 1; } to { opacity: .35; } }
@@ -181,7 +181,7 @@
 .vercel .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: calc(2px - var(--pad)); width: 4px; pointer-events: none; }
 .vercel .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; top: var(--m-scroller-top, 0px); width: 4px; height: var(--m-scroller-size, 0px); border-radius: 2px; background: var(--fg); opacity: 0; transition: opacity 160ms ease-out; }
 .vercel .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: .25; transition-duration: 60ms; }
-.vercel .margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, .vercel .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+.vercel .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
 
 /* Starting: skeletons in the list's place, drawn once. */
 .arcadia.vercel[m-starting] .tabs::after { content: ""; flex: none; height: 16px; margin: 8px 48px 88px 8px; border-radius: 4px; background: var(--hover); box-shadow: 0 34px 0 var(--hover), 0 68px 0 var(--hover); animation: vercel-fade 600ms ease-out; }
