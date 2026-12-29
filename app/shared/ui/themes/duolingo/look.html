@@ -5,3 +5,5 @@
   <button class="window-button d-min" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 6H9"/></svg></button>
   <button class="window-button d-full" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="grow" d="M6 2.8V9.2M2.8 6H9.2"/><path class="shrink" d="M3 4.4 6 7.4 9 4.4"/></svg></button>
 </m-window-controls>
+<!-- The theme store: its left menu with the kinds of themes, its bar on top, what's shown beside them. -->
+<template m-part="own-theme-store"><div class="d-top"><m-piece of="back"></m-piece><m-piece of="title"></m-piece><m-piece of="space"></m-piece><i class="d-gap"></i><m-piece of="find"></m-piece><m-piece of="modes"></m-piece><m-piece of="done"></m-piece></div><div class="d-cols"><div class="d-side"><m-piece of="groups"></m-piece><m-piece of="sort"></m-piece></div><m-piece of="body"></m-piece></div></template>
