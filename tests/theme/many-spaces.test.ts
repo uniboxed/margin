@@ -71,7 +71,7 @@ for (const [name, engine] of ENGINES) test(`a space is seen on a pale ground, it
   t.after(() => browser.close());
   for (const id of themesInScope(READ, (t) => t)) await t.test(id, async () => {
     const stage = await Stage.open(browser, id, 'light'), wrong: string[] = [];
-    for (const [as, width, over] of [['264 px', 264, false], ['200 px', 200, false], ['out over the page', 200, true]] as const) {
+    for (const [as, width, over] of [['264 px', 264, false], ['232 px', 232, false], ['200 px', 200, false], ['out over the page', 200, true]] as const) {
       const mount = async (library: object) => {
         await stage.mount({ size: [1280, 900], library, settings: { sidebarWidth: width, ...(over ? { sidebarPinnedOpen: false, frameWhenHidden: true } : {}) } });
         if (over) { await stage.host({ sidebarDocked: false }); await stage.ui({ sidebar: 'peek' }); }

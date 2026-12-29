@@ -9,7 +9,9 @@ Four of five spaces had the ✨ a new space gets, on a pale green to pink backgr
 - **A space without an icon has a mark of its own**: the first letters of its name (One UI, IBM Carbon, Nothing OS, shadcn) or a shape in
   its color with a line of the ink round it (the others). It was a number, a gray dot or a pale disc.
 - **Seven spaces are 20 px wide each at 200 px too** (Arc's go to 16). What gives way first, from the sixth space on: the Library's
-  button, + and the row's ends. More than fit are marks, or the row scrolls, as before.
+  button, + and the row's ends. More than fit are marks, or the row scrolls, as before; with twenty or more the marks shrink, so
+  they stay apart instead of being one gray line (Arcadia's too).
+- **How many tabs are open gives way before the space's name does** (One UI, shadcn).
 - **Windows Phone's spaces are one row**, not a large tile with two rows of small ones; in a sidebar under 240 px its … stands by the
   name. Its favorites are one row of small tiles out over the page.
 - `tests/theme/many-spaces.test.ts` holds sixteen themes to it (`READ`); add the others there once they've been looked at.
