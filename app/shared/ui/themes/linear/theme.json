@@ -4,8 +4,8 @@
   "name": "Linear",
   "version": "0.1.0",
   "author": "Margin",
-  "tagline": "Dark, quiet and quick, a key for everything",
-  "description": "A calm dark workspace with one violet accent: dense rows with a round mark for their state, menus you filter by typing and a key beside every command.",
+  "tagline": "Quiet and quick, a mark for every tab’s state",
+  "description": "Your tabs as a list of work: dense rows with a round mark that says open, asleep or loading, groups with their count, a header that says where you are, and one violet accent.",
   "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-Inter.txt. Icons: drawn for Margin, GNU GPL 3.0, see icons/LICENSE-Margin.txt",
   "modes": [
     "fullscreen",
