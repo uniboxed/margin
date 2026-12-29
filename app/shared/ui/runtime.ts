@@ -2311,6 +2311,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'space.editBackground': return behaviors.backgroundPicker.open(arg, info);
       case 'picker.run': return behaviors.backgroundPicker.run(arg, info);
       case 'space.rename': return behaviors.rename.start('space', arg);
+      case 'site.controls': return behaviors.toolbar.controls(arg as string | number);
       case 'space.icon': case 'folder.icon': return behaviors.iconPicker.openFor(name === 'space.icon' ? 'space' : 'folder', arg, info);
       case 'space.askDelete': return behaviors.editor.askDelete(arg);
       case 'folder.rename': return behaviors.rename.start('folder', arg);

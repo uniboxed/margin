@@ -306,10 +306,19 @@ export function installToolbar(rt: Rt) {
   // The browser's control asked for now, till it's answered (`pageTool`; one at a time).
   let pending: { key: string, done: Promise<unknown> } | null = null;
 
+  // The panel open now: whose page, which of the two, its button's name in the bar, and where it stands. What's changed in it
+  // (a pin, Developer Mode, Picture in Picture) comes back as a new state, which draws the bar anew: the panel stays, its
+  // contents drawn again with the change, in the same place and as unfolded, scrolled and sorted as it was.
+  type Open = { popup: HTMLElement, tab: number, url: string, extensions: boolean, tool: string,
+    rect: DOMRect | null, left: number, up: boolean, more: boolean, pressed: string | null, found: { items: Pin[], bare: boolean } | null, order: string[] };
+  let open: Open | null = null;
+  // (Unpin is the same button as Pin, pressed again.)
+  const nameOf = (el: Element | null | undefined) => el?.getAttribute('aria-label')?.replace(/^Unpin /, 'Pin ') ?? null;
+
   function close() {
     if (!panel) return;
     panel.remove();
-    panel = null;
+    panel = open = null;
     anchor?.setAttribute('aria-expanded', 'false');
     anchor = null;
     rt.panelChanged();
@@ -386,15 +395,19 @@ export function installToolbar(rt: Rt) {
     const persistent = settings?.pageToolbar === true && !vm.window.pageOutside;
     const localTitle = vm.localAddress || tab?.host || host.pageOpening || 'New Tab';
     const key = web ? [compact, tab.id, tab.url, browser, profile, shown.color, vm.window.side, vm.window.pinnedOpen, host.pageState, host.systemDark, strongInk(),
-      settings?.pageToolbar, settings?.developerSites, settings?.toolbarPins, paneMode, paneId, addsSplit] : persistent
+      settings?.pageToolbar, paneMode, paneId, addsSplit, settings?.developerSites, settings?.toolbarPins, settings?.autoPip] : persistent
       ? ['local', compact, vm.window.side, vm.window.pinnedOpen, host.systemDark, vm.localAddress, localTitle, paneMode, paneId, addsSplit] : [];
     if (next) key.push(next.theme, shown.id, shown.color, next.appearance, next.palette?.['--m-bg'], next.palette?.['--m-fg'], settings?.instantHighlights);
     if (!slot?.inert && key.length === previous.length && key.every((v, i) => same(v, previous[i])) && (!bar || bar.isConnected)) {
       if (tintTab && tintTab.loading !== loading) { tintTab.loading = loading; paintTint(); paintStop(bar, tintTab.id, loading); }
       return;
     }
+    // (Only what the panel itself changes, the key's last three: it stays.)
+    const stays = panel && open && !next && web && open.tab === tab.id && open.url === tab.url && !slot?.inert && key.length === previous.length
+      && key.every((v, i) => same(v, previous[i]) || i >= key.length - 3) ? open : null;
     previous = key;
-    close();
+    if (stays) panel = anchor = open = null;
+    else close();
     slot?.remove();
     slot = null;
     bar = null;
@@ -479,16 +492,20 @@ export function installToolbar(rt: Rt) {
     const developer = sites.includes(site), dev = developer && paneId == null;
     const above = settings?.pageToolbar === true || dev;
     const { pins, others } = pinsOf(profile);
-    const save = (patch: Record<string, unknown>) => { close(); void rt.send('updateSettings', { patch }); };
-    const toggleDev = () => {
-      if (!developer && sites.length >= 500) return rt.showToast('Turn off Developer Mode for another site first.');
-      save({ developerSites: developer ? sites.filter((s) => s !== site) : [...sites, site] });
+    // (Pressed in the panel, which stays and shows it changed.)
+    const save = (patch: Record<string, unknown>, el: HTMLElement) => {
+      if (open) open.pressed = nameOf(el);
+      void rt.send('updateSettings', { patch });
     };
-    const togglePin = (p: Pin) => {
+    const toggleDev = (el: HTMLElement) => {
+      if (!developer && sites.length >= 500) return rt.showToast('Turn off Developer Mode for another site first.');
+      save({ developerSites: developer ? sites.filter((s) => s !== site) : [...sites, site] }, el);
+    };
+    const togglePin = (p: Pin, el: HTMLElement) => {
       const next = pins.some((x) => x.id === p.id) ? pins.filter((x) => x.id !== p.id) : [...pins, p];
       const toolbarPins = [...others, ...next.map(({ name, id }) => JSON.stringify({ profile, name, id }))];
       if (toolbarPins.length > 500 || toolbarPins.some((s) => s.length > 500)) return rt.showToast('This extension can’t be pinned.');
-      save({ toolbarPins });
+      save({ toolbarPins }, el);
     };
     const asks = (action: string, id = '') => `${tabId} ${action} ${id}`;
     // (Something else under way: after it. `at`: Share's, whose menu hangs from that button.)
@@ -548,11 +565,25 @@ export function installToolbar(rt: Rt) {
     const navigation = () => (['back', 'forward', 'reload'] as const).map(name =>
       button(name[0].toUpperCase() + name.slice(1), name, () =>
         navigate(name)));
-    const tools = (where: HTMLElement, extensions = false) => {
-      const again = anchor === where;
-      close();
+    // (The bar's to turn on or off: the panel closes, the bar it hangs from going or coming.)
+    const toggleBar = () => { close(); void rt.send('updateSettings', { patch: { pageToolbar: !above } }); };
+    // (`was`: the panel that stays, drawn again.)
+    const tools = (where: HTMLElement, extensions = false, was: Open | null = null) => {
+      const again = !was && anchor === where;
+      if (!was) close();
       if (again) return;
-      const popup = doc.createElement('m-site-panel');
+      // (Its button left out of a narrow bar: from the pane's own.)
+      if (!where.offsetWidth) where = bar?.querySelector<HTMLElement>('[data-tool=panes]') ?? where;
+      const popup = was?.popup ?? doc.createElement('m-site-panel');
+      const active = was ? rt.container.activeElement : null;
+      const held = was ? popup.contains(active) ? nameOf(active) : was.pressed : null, scrolled = popup.scrollTop;
+      if (was) {
+        popup.replaceChildren();
+        popup.className = '';
+      }
+      const here: Open = was ?? { popup, tab: tabId, url: currentUrl, extensions, tool: where.dataset.tool ?? 'controls', rect: null, left: 0, up: false,
+        more: false, pressed: null, found: null, order: [] };
+      open = here;
       panel = popup;
       anchor = where;
       where.setAttribute('aria-expanded', 'true');
@@ -606,7 +637,7 @@ export function installToolbar(rt: Rt) {
           const tile = pinButton(p);
           tile.className = 'site-pin';
           const cell = doc.createElement('div');
-          const pin = button('Unpin ' + p.name, 'pin', () => togglePin(p));
+          const pin = button('Unpin ' + p.name, 'pin', (el) => togglePin(p, el));
           pin.setAttribute('aria-pressed', 'true');
           cell.append(tile, pin);
           tiles.append(cell);
@@ -617,7 +648,7 @@ export function installToolbar(rt: Rt) {
         into.push(tiles);
         into = parts.settings;
         heading('Settings');
-        function setting(label: string, icon: ToolIcon, title: string, detail: string, run: () => void) {
+        function setting(label: string, icon: ToolIcon, title: string, detail: string, run: (el: HTMLElement) => void) {
           const b = button(label, icon, run, title);
           b.className = 'site-setting';
           const line = doc.createElement('small');
@@ -632,7 +663,7 @@ export function installToolbar(rt: Rt) {
         // (One setting for every site, as Settings has it.)
         if (host.platform.features?.pip) {
           const on = rt.state?.settings?.autoPip !== false;
-          setting('Auto Picture in Picture', 'pip', 'Auto Picture in Picture', on ? 'On for all sites' : 'Off for all sites', () => save({ autoPip: !on })).setAttribute('aria-pressed', String(on));
+          setting('Auto Picture in Picture', 'pip', 'Auto Picture in Picture', on ? 'On for all sites' : 'Off for all sites', (el) => save({ autoPip: !on }, el)).setAttribute('aria-pressed', String(on));
         }
         if (developer && !visible('[data-tool=inspector]')) {
           row('Web Inspector', 'inspector', () => void perform('inspector'));
@@ -649,19 +680,20 @@ export function installToolbar(rt: Rt) {
         hostLabel.textContent = secure ? 'HTTPS' : 'HTTP · ' + url.host;
         hostLabel.setAttribute('aria-label', url.origin);
         status.append(hostLabel);
+        const unfold = (on: boolean) => {
+          here.more = on;
+          more.setAttribute('aria-expanded', String(on));
+          help(more, on ? 'Fewer site actions' : 'More site actions');
+          origin.hidden = !on;
+          for (const item of additional) item.hidden = !on;
+        };
         const more = button('More site actions', 'more', () => {
-          const open = more.getAttribute('aria-expanded') !== 'true';
-          more.setAttribute('aria-expanded', String(open));
-          const label = open ? 'Fewer site actions' : 'More site actions';
-          help(more, label);
-          origin.hidden = !open;
-          for (const item of additional) item.hidden = !open;
+          unfold(!here.more);
           place();
-          if (open) additional[0]?.focus();
+          if (here.more) additional[0]?.focus();
           else more.focus({ preventScroll: true });
           rt.panelChanged();
         });
-        more.setAttribute('aria-expanded', 'false');
         footer.append(status, more);
         const origin = doc.createElement('small');
         origin.className = 'site-origin';
@@ -673,8 +705,8 @@ export function installToolbar(rt: Rt) {
         if (cameraHere) row('Copy URL', 'copy', copy);
         row('Copy Markdown link', 'markdown', () => dispatch('tab.markdown', tabId));
         row('New Easel from Tab', 'easel', () => dispatch('tab.easel', tabId));
-        if (!dev) row('Show toolbar above page', 'top', () => save({ pageToolbar: !above })).setAttribute('aria-pressed', String(above));
-        for (const item of additional) item.hidden = true;
+        if (!dev) row('Show toolbar above page', 'top', toggleBar).setAttribute('aria-pressed', String(above));
+        unfold(here.more);
       } else if (!extensions) {
         heading(url.host);
         const more = () => into.push(doc.createElement('hr'));
@@ -695,7 +727,7 @@ export function installToolbar(rt: Rt) {
         if (!visible('[data-tool=extensions]')) row('Extensions…', 'extensions', () => { close(); tools(where, true); });
         if (!dev) {
           more();
-          row('Show toolbar above page', 'top', () => save({ pageToolbar: !above })).setAttribute('aria-pressed', String(above));
+          row('Show toolbar above page', 'top', toggleBar).setAttribute('aria-pressed', String(above));
         }
       } else {
         into = parts.extensions;
@@ -705,7 +737,10 @@ export function installToolbar(rt: Rt) {
         into.push(list);
         function show(items: Pin[] | null, bare = false) {
           list.replaceChildren();
-          const all = [...pins, ...(items ?? []).filter((p) => !pins.some((x) => x.id === p.id))];
+          // (The pinned first as it opens. A pin pressed leaves its row where it is: the pointer's still on it.)
+          const rank = (p: Pin) => (here.order.indexOf(p.id) + 1) || Infinity;
+          const all = [...pins, ...(items ?? []).filter((p) => !pins.some((x) => x.id === p.id))].sort((a, b) => rank(a) < rank(b) ? -1 : rank(a) > rank(b) ? 1 : 0);
+          here.order = all.map((p) => p.id);
           for (const p of all) {
             const line = doc.createElement('div');
             const pinned = pins.some((x) => x.id === p.id);
@@ -713,7 +748,7 @@ export function installToolbar(rt: Rt) {
             open.prepend(extMark(p));
             // (Not readable: the browser's own menu opens for it, to pick from.)
             open.disabled = !(bare && !tabbed) && !items?.some((x) => x.id === p.id);
-            const pin = button((pinned ? 'Unpin ' : 'Pin ') + p.name, 'pin', () => togglePin(p));
+            const pin = button((pinned ? 'Unpin ' : 'Pin ') + p.name, 'pin', (el) => togglePin(p, el));
             pin.setAttribute('aria-pressed', String(pinned));
             line.append(open, pin);
             list.append(line);
@@ -730,19 +765,21 @@ export function installToolbar(rt: Rt) {
             ? pinNote : `No extension buttons available. Check ${its} Settings › Extensions and ${its}’s toolbar.`;
           list.append(note);
         }
-        show(null);
-        void native('extensions').then((result) => {
+        show(here.found?.items ?? null, here.found?.bare);
+        // (Asked once as it opens, not at each pin.)
+        if (!here.found) void native('extensions').then((result) => {
           if (panel !== popup || token !== generation) return;
-          show(Array.isArray(result) ? result.filter(validPin) : [], result === 'no toolbar' || result === 'unread' || result === 'busy');
+          here.found = { items: Array.isArray(result) ? result.filter(validPin) : [], bare: result === 'no toolbar' || result === 'unread' || result === 'busy' };
+          show(here.found.items, here.found.bare);
           place();
           rt.panelChanged();
         });
       }
       popup.append(...arranged(own, 'site-panel', doc, parts));
-      root.append(popup);
+      if (!was) root.append(popup);
       paintHistory();
       function place() {
-        const rect = where.getBoundingClientRect();
+        const first = !here.rect, at = where.getBoundingClientRect(), rect = here.rect ??= at;
         const k = rt.scale?.() || 1;
         const width = rt.win.innerWidth * k, height = rt.win.innerHeight * k;
         const pill = where.closest('.address-bar');
@@ -750,29 +787,42 @@ export function installToolbar(rt: Rt) {
         const bounds = compact ? where.closest('m-page-toolbar')?.getBoundingClientRect() : null;
         const from = bounds ? Math.min(bounds.right * k, center + 54) - popup.offsetWidth
           : (compact ? pill?.getBoundingClientRect().left ?? rect.left : rect.left) * k;
-        const left = Math.max(6, Math.min(from, width - popup.offsetWidth - 6));
+        const left = here.left = first ? Math.max(6, Math.min(from, width - popup.offsetWidth - 6)) : here.left;
         // Keep the anchor in place as extra commands or a long list of
         // extensions appear. In short windows the list scrolls instead.
         // (Over its button where a theme has the address low in the window.)
         const gap = compact ? 12 : 5;
         const below = Math.floor(height - rect.bottom * k - gap - 6), over = Math.floor(rect.top * k - gap - 6);
-        const up = below < 180 && over > below;
+        // (Decided as it opens, by the height it asks for, an extensions list still to be read counted as a long one: it never
+        // jumps to the other side.)
+        if (first) here.up = over > below && below < Math.max(popup.scrollHeight, extensions ? 360 : 180);
+        const up = here.up;
         if (compact) popup.style.maxHeight = Math.max(below, over) >= 180 ? (up ? over : below) + 'px' : '';
         const top = Math.max(6, Math.min(up ? rect.top * k - gap - popup.offsetHeight : rect.bottom * k + gap, height - popup.offsetHeight - 6));
         popup.style.left = Math.round(left) + 'px';
         popup.style.top = Math.round(top) + 'px';
         popup.style.setProperty('--tip', Math.round(center - left) + 'px');
-        popup.toggleAttribute('m-pointed', compact && top >= rect.bottom * k + 9 && popup.scrollHeight <= popup.clientHeight);
+        popup.toggleAttribute('m-pointed', compact && Math.abs(at.left - rect.left) < 1 && Math.abs(at.top - rect.top) < 1 && top >= rect.bottom * k + 9 && popup.scrollHeight <= popup.clientHeight);
       }
       place();
-      popup.querySelector<HTMLButtonElement>('button:enabled:not(.own-bar>*)')?.focus({ preventScroll: true });
+      const buttons = [...popup.querySelectorAll<HTMLButtonElement>('button:enabled:not(.own-bar>*)')];
+      (was && buttons.find((b) => nameOf(b) === held) || buttons.find((b) => !b.hidden))?.focus({ preventScroll: true });
+      popup.scrollTop = scrolled;
+      rt.panelChanged();
+    };
+    // The panel that stays, under its button in the bar as it is now; the bar gone, so is the panel.
+    const stay = () => {
+      if (!stays) return;
+      const to = bar?.querySelector<HTMLElement>(`[data-tool="${stays.tool}"]`) ?? bar?.querySelector<HTMLElement>('[data-tool=controls]');
+      if (to) return tools(to, stays.extensions, stays);
+      stays.popup.remove();
       rt.panelChanged();
     };
 
     const siteButton = opensPanel(button('Site controls', 'controls', (b) => tools(b)));
     if (!above) {
       const address = root.querySelector('.address, .m-toolbar-address');
-      if (!address || view.actionAt(address)?.name !== 'palette.open') return;
+      if (!address || view.actionAt(address)?.name !== 'palette.open') return stay();
       let wrapper = address.closest('.address-bar, m-site-row');
       if (!wrapper) {
         wrapper = doc.createElement('m-site-row');
@@ -785,7 +835,7 @@ export function installToolbar(rt: Rt) {
       bar.append(siteButton);
       slot = bar;
       wrapper.append(slot);
-      return;
+      return stay();
     }
     if (!dev) tintTab = { id: tabId, url: currentUrl, loading };
     const act: Act = (key, el) => {
@@ -798,6 +848,7 @@ export function installToolbar(rt: Rt) {
       else void perform(key, el);
     };
     showBar(dev, ...pageParts(tools_, act, { url, compact, dev, pins, ends }, liveKeys));
+    stay();
   }
 
   // ---- what a toolbar holds -----------------------------------------------------------------------------------------
@@ -848,7 +899,8 @@ export function installToolbar(rt: Rt) {
     const button: Make = (label, icon, run, text = '') => {
       const el = doc.createElement('button');
       el.type = 'button';
-      help(el, label);
+      // (Words of its own say what it is: a hint would say them again, over the next row.)
+      if (!text) help(el, label);
       el.setAttribute('aria-label', label);
       if (icon) {
         el.append(glyph(icon));
@@ -930,9 +982,19 @@ export function installToolbar(rt: Rt) {
   }
 
   // A pane's Split View Options, under its button.
+  // (Its bar too narrow for the site controls' button: they open from here.)
   function paneMenu(el: HTMLElement, tabId: string | number) {
     const r = el.getBoundingClientRect();
-    rt.behaviors.menus.open({ kind: 'pane', id: tabId }, { x: r.left, y: r.bottom + 4 }, {});
+    const site = el.closest('m-page-toolbar')?.querySelector<HTMLElement>('[data-tool=controls]');
+    rt.behaviors.menus.open({ kind: 'pane', id: tabId, controls: !!site && !site.offsetWidth }, { x: r.left, y: r.bottom + 4 }, {});
+  }
+  /** The site controls of a split's pane, from its menu: at once for the pane with the keys, another's once it has them. */
+  function controls(tabId: string | number) {
+    if (!paneMode || !lastVm?.split?.panes.some((p) => p.tabId === tabId)) return false;
+    pendingPress = { tab: String(tabId), key: 'controls', at: Date.now() };
+    if (lastVm.tab && String(lastVm.tab.id) === String(tabId)) afterRender(lastVm);
+    else rt.dispatch('split.focus', tabId, 'behavior');
+    return true;
   }
 
   // ---- a split's panes' bars ----------------------------------------------------------------------------------------
@@ -1197,7 +1259,7 @@ export function installToolbar(rt: Rt) {
     rt.win.setTimeout(() => { if (!rt.destroyed) run(); }, 0);
   }
 
-  return { beforeLayout, afterRender, wantsBar, hold, close, busy: () => !!panel, destroy() {
+  return { beforeLayout, afterRender, wantsBar, hold, close, controls, busy: () => !!panel, destroy() {
     offTint?.(); offHistory?.(); warnings.stop(); close(); unplace(); watcher = null;
     lookWatch = null;
     darkQuery?.removeEventListener?.('change', lookChanged);
