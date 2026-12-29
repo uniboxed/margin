@@ -83,6 +83,16 @@ A theme made from words is drawn on the blank window (`app/shared/ui/themes/blan
 
 A new color: `NAMED` in `palette.ts`, with the names people have for it.
 
+## Let Ask draw another part of a theme
+
+Start in `app/shared/ui/theme-code/piece.ts`. Give the part a name in `parts` using its template attribute or class. `guide` reads the current clean tree. Asking for `window sidebar top rows` opens those groups together so a change can move something from one to another. A `data-keep` span refers to a whole existing part. Keep the protected slots and their ancestors out of the drawing layer.
+
+A new button uses the action table in `ui/actions.ts`. Add a command to `otherWays` only when it is reachable without the button. Keep inputs, labels, list bindings, the window controls and the ways to reach Settings, Ask, tabs and spaces.
+
+Use `draw_theme` with a part alone for its description, then the same part with a short name and HTML, CSS or both. List requested removals in `remove`. The window returns faults or a verdict through `ask.drawing`. The core saves its own copy as one change. Never put the code in a change's label.
+
+Exercise a new part in `tests/theme-code.test.ts` and `tests/theme/theme-code.test.ts`. Check both lights and a failing answer with the same invented data. `ui/theme-code/measure.ts` also runs inside the audit page. Keep `look` self-contained there.
+
 ## What is checked
 
 `tests/one-table.test.ts`, with the unit tests: no browser named in shared code, no OS asked for but where keys and words need it, nothing of one OS in the core, and every copy of a list the same. If it fails, add to the list it names instead of to its exceptions.

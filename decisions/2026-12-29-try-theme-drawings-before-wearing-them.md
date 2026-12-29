@@ -1,0 +1,11 @@
+# Try each theme drawing in both lights before wearing it (`feat/theme-own-code`, 2026-12-29)
+
+The ten fields still make a theme. A model that can draw may also change a part or rearrange a whole window, on a made theme or a built-in one. The model choice and the time and rounds for it come from `chat/models.rs`. A design starts fresh with the person's words. It gets no tabs, previous talk, page text or meanwhile messages. It cannot read a page in the same turn.
+
+`draw_theme` asks first for the current part. The window answers from the clean package tree with the changes already worn. It names the parts, classes, variables, actions and menus from code. A `data-keep` span stands for an unchanged subtree. The reply can move it but cannot write what it stands for. Settings, the command bar, the page, the window controls and the guarded surfaces stay intact. Rules only match marked elements on the editable side of that boundary. The Ask panel and Undo never get that mark.
+
+Both HTML and CSS go through the package sanitizer. HTML has 48 KiB, CSS 8 KiB in a separate layer. No fetches, inline styles, animation or expensive selectors. Inputs, lists, labels and actions must survive. A removal needs both the person's request and a command with another way in. New buttons need a name and a template action. A missing action gets a feature offer.
+
+The window draws the before and after with invented data at 1280 by 900, in light and dark. It shares the audit's text, clipping, overlap, hit and contrast limits. It composites computed colors without taking a picture of the person's window. This cannot judge every pixel of a pattern or every size of a window. A pass taking over 1.2 seconds fails. The model gets the faults and at most two corrections. Only the window asked can accept the trial and only the exact answer it checked is saved.
+
+Each drawing uses one named `theme.change` row. Its part is `drawing.<time>`, its setting `marginDrawing<time>`, at most 64 KiB. Up to twelve can be on together. The list shows the summary. The ordinary switch, Undo and Back to the Original work on the row. The window checks again on every load, including the first after an update. A piece that no longer fits stays in its row, switched off.
