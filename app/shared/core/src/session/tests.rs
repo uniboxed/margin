@@ -1021,6 +1021,8 @@ mod keys_tests;
 mod layouts_tests;
 #[path = "links_tests.rs"]
 mod links_tests;
+#[path = "private_tests.rs"]
+mod private_tests;
 #[path = "quiet_loader_tests.rs"]
 mod quiet_loader_tests;
 #[path = "relearn_tests.rs"]

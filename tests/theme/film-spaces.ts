@@ -24,10 +24,10 @@ export const holdClock = (page: Page) => page.evaluate(() => {
   w.cancelAnimationFrame = (n: number) => { frames = frames.filter(([i]) => i !== n); };
   const started = new WeakMap<Animation, number>();
   const animations = () => {
-    const roots: (Document | ShadowRoot)[] = [document, ...[...document.querySelectorAll('margin-next-space')].map((el) => w.roots.get(el.firstElementChild))];
+    const roots: (Document | ShadowRoot)[] = [document, ...[...document.querySelectorAll('margin-next-space')].map((el) => w.roots.get(el.firstElementChild)), ...[...document.querySelectorAll('margin-background')].flatMap((el) => w.roots.get(el) ?? [])];
     return roots.flatMap((r) => (r as Document).getAnimations()).filter((a) => a.timeline === document.timeline); // (none that follows a scroll)
   };
-  const hold = () => { for (const a of animations()) { if (!started.has(a)) { started.set(a, now); a.pause(); } a.currentTime = now - started.get(a)!; } };
+  const hold = () => { for (const a of animations()) { if (!started.has(a)) { started.set(a, now); a.pause(); } const at = now - started.get(a)!; if (at < Number(a.effect?.getComputedTiming().endTime ?? Infinity)) a.currentTime = at; else if (a.playState !== 'finished') a.finish(); } }; // (over: over, not held at its end on a layer of its own)
   const turn = () => new Promise<void>((r) => st(r, 0));
   w.tick = async (ms: number) => {
     const to = now + ms;
@@ -38,12 +38,14 @@ export const holdClock = (page: Page) => page.evaluate(() => {
       now = Math.max(now, next[1].at);
       due.delete(next[0]);
       next[1].fn();
+      hold();
       await turn();
     }
     now = to;
     const run = frames;
     frames = [];
     for (const [, fn] of run) fn(now);
+    hold(); // (begun by one of those: a busy Mac's next turn can be longer than the whole slide)
     await turn();
     hold();
   };
@@ -75,19 +77,24 @@ async function windowUnder(page: Page, dark: boolean, latency: number) {
   }, [PAGE_CSS, PAGES.article, PAGES.chart, dark, latency] as const);
 }
 
-export type FilmOptions = { from: string, to: string, way?: 'swipe' | 'click' | 'key', dark?: boolean, step?: number, engine?: 'webkit' | 'chromium', scale?: number, size?: [number, number], spaces?: Space[], more?: SpacesOptions, less?: boolean, peek?: boolean, latency?: number, frames?: number, meanwhile?: (page: Page, frame: number, ms: number) => Promise<void> };
+export type FilmOptions = { from: string, to: string, way?: 'swipe' | 'click' | 'key', dark?: boolean, step?: number, engine?: 'webkit' | 'chromium', scale?: number, size?: [number, number], spaces?: Space[], more?: SpacesOptions, peek?: boolean, less?: boolean, latency?: number, frames?: number, meanwhile?: (page: Page, frame: number, ms: number) => Promise<void> };
 /** The frames of a switch: when each was (ms from the lift, or the press), and its picture. */
-export async function film({ from, to, way = 'swipe', dark = false, step = 16, engine = 'webkit', scale = 1, size = [1280, 800], spaces, more = {}, less = false, peek = false, latency = 40, frames = 80, meanwhile }: FilmOptions): Promise<{ ms: number, png: Buffer }[]> {
+export async function film({ from, to, way = 'swipe', dark = false, step = 16, engine = 'webkit', scale = 1, size = [1280, 800], spaces, more = {}, peek = false, less = false, latency = 40, frames = 80, meanwhile }: FilmOptions): Promise<{ ms: number, png: Buffer }[]> {
   const browser = await (engine === 'webkit' ? webkit : chromium).launch({ headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: scale, colorScheme: dark ? 'dark' : 'light', reducedMotion: less ? 'reduce' : 'no-preference' });
-    const errors = await mountSpaces(page, { spaces: spaces ?? [{ id: 'home', theme: from, color: '#6c5ce7', name: 'Home' }, { id: 'work', theme: to, color: '#0a9d6c', name: 'Studio' }], crowded: true, ...more });
+    const errors = await mountSpaces(page, { spaces: spaces ?? [{ id: 'home', theme: from, color: '#6c5ce7', name: 'Home' }, { id: 'work', theme: to, color: '#0a9d6c', name: 'Studio' }], crowded: true, ...more, ...(peek ? { settings: { ...more.settings, sidebarPinnedOpen: false } } : {}) });
     if (from !== to) await made(page); // (nothing drawn ahead in the page's own theme)
     await windowUnder(page, dark, latency);
     await holdClock(page);
-    // (Out by the pointer at the edge, then on it.)
-    if (peek) for (const x of [600, 0, 100]) { await page.evaluate((x) => (window as any).send('pointer', { x, y: 400 }), x); for (let i = 0; i < 10; i++) await page.evaluate(() => (window as any).tick(16)); }
     for (let i = 0; i < 20; i++) await page.evaluate(() => (window as any).tick(16));
+    if (peek) {
+      await page.mouse.move(size[0] / 2, size[1] / 2);
+      await page.evaluate(() => (window as any).tick(150));
+      await page.mouse.move(1, size[1] / 2);
+      await page.evaluate(async () => { for (let i = 0; i < 6; i++) await (window as any).tick(100); });
+      if (!await page.locator('[data-sidebar="peek"]').count()) throw new Error('sidebar did not open');
+    }
     const out: { ms: number, png: Buffer }[] = [];
     const shoot = async (ms: number) => { out.push({ ms, png: await page.screenshot({ caret: 'hide' }) }); };
     await shoot(-1);
@@ -96,7 +103,11 @@ export async function film({ from, to, way = 'swipe', dark = false, step = 16, e
       for (let i = 0; i < 6; i++) { await page.evaluate(async (i) => { const w = window as any; w.wheel(14 + i * 6); await w.tick(16); }, i); if (i % 2) await shoot(-100 + i * 16); }
       await page.evaluate(() => (window as any).lift());
     } else if (way === 'key') await page.evaluate(() => (window as any).marginApp.devDispatch('space.switch', 'work'));
-    else await page.locator('.chip[data-space-id="work"]').click({ noWaitAfter: true });
+    else {
+      const box = await page.locator('.margin-sidebar .chip[data-space-id="work"]:visible').first().boundingBox();
+      if (!box) throw new Error('no chip in sight (use --peek to click with the sidebar out)');
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    }
     let over = 0;
     for (let i = 1; i < frames && over < 4; i++) {
       await page.evaluate((ms) => (window as any).tick(ms), step);
@@ -136,8 +147,8 @@ if (import.meta.filename === process.argv[1]) {
   const out = join(arg('out') ?? 'dist/film', `${from}-${to}-${way}${dark ? '-dark' : ''}${arg('name') ? `-${arg('name')}` : ''}`);
   const own = (theme: string, color: string, id: string): Space => ({ id, theme, color, name: id === 'home' ? 'Home' : 'Studio', page: (arg(id === 'home' ? 'from-page' : 'to-page') ?? undefined) as Space['page'], ...(process.argv.includes('--backgrounds') ? { background: backgroundOf({ colors: [color], appearance: dark ? 'dark' : 'light' }) } : {}) });
   mkdirSync(out, { recursive: true });
-  const frames = await film({ from, to, way, dark, step: Number(arg('step') ?? 16), engine: arg('engine') === 'chromium' ? 'chromium' : 'webkit', scale: Number(arg('scale') ?? 1), less: process.argv.includes('--less'), peek: process.argv.includes('--peek'),
-    spaces: [own(from, '#6c5ce7', 'home'), own(to, '#0a9d6c', 'work')], more: { settings: { pageToolbar: process.argv.includes('--toolbar'), ...(process.argv.includes('--hidden') || process.argv.includes('--peek') ? { sidebarPinnedOpen: false } : {}), ...(arg('transition') ? { spaceTransition: arg('transition') } : {}) }, ...(process.argv.includes('--split') ? { split: 'work', crowded: false } : {}) } });
+  const frames = await film({ from, to, way, dark, peek: process.argv.includes('--peek') || (way === 'click' && process.argv.includes('--hidden')), step: Number(arg('step') ?? 16), engine: arg('engine') === 'chromium' ? 'chromium' : 'webkit', scale: Number(arg('scale') ?? 1), less: process.argv.includes('--less'),
+    spaces: [own(from, '#6c5ce7', 'home'), own(to, '#0a9d6c', 'work')], more: { settings: { pageToolbar: process.argv.includes('--toolbar'), ...(process.argv.includes('--hidden') ? { sidebarPinnedOpen: false } : {}), ...(arg('transition') ? { spaceTransition: arg('transition') } : {}) }, ...(process.argv.includes('--split') ? { split: 'work', crowded: false } : {}) } });
   for (const [i, f] of frames.entries()) writeFileSync(join(out, `${String(i).padStart(3, '0')}-${f.ms}ms.png`), f.png);
   writeFileSync(join(out, 'sheet.png'), await sheetOf(frames));
   console.log(`${frames.length} frames in ${out}`);

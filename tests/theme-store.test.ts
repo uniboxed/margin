@@ -3,7 +3,7 @@
 // itself, drawn: tests/theme/theme-store.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FROM_WORDS, peopleWords, shownThemes, sidesWords, spacesByTheme, STORE_GROUPS, STORE_SORTS, storeThemes } from '../app/shared/ui/theme-store/entries.ts';
+import { groupsOf, FROM_WORDS, peopleWords, shownThemes, sidesWords, spacesByTheme, STORE_GROUPS, STORE_SORTS, storeThemes } from '../app/shared/ui/theme-store/entries.ts';
 import { ownLicence, sizeWords, themeFacts } from '../app/shared/ui/theme-store/facts.ts';
 import { PACKAGE_THEMES, PACKAGE_THEME_NAMES } from '../app/shared/ui/themes/packages.ts';
 import { newSpaceTheme } from '../app/shared/ui/space-theme.ts';
@@ -159,4 +159,18 @@ test('a theme\'s actions: each asks the app for one thing with the theme\'s id, 
   assert.equal(run('storeTry:dusk', false), null, 'no longer there to be asked about');
   for (const key of ['removeTheme:pixel', 'removeTheme:gone', 'themeShare:paper', 'nothing']) assert.equal(run(key), null, key);
   assert.equal(asked.length, before);
+});
+
+test('themes made here: first in the list, the last one made before the others, with what was asked for; a group of their own once there is one', () => {
+  const made = [
+    { id: 'made-1a2b3c4d', name: 'Sunday Kitchen', base: 'blank', at: 100, wish: 'a sunny kitchen' }, { id: 'made-green', name: 'Green Hills', base: 'luna', at: 200 },
+    { id: 'made-odd', name: '', base: 'blank' }, { id: 'made-lost', name: 'Lost', base: 'gone' }, { id: 'mine', name: 'Mine', base: 'blank' }, null,
+  ];
+  const list = storeThemes({ madeThemes: made });
+  assert.deepEqual(list.slice(0, 3).map((t) => [t.id, t.name, t.from, t.base]), [['made-green', 'Green Hills', 'made', 'luna'], ['made-1a2b3c4d', 'Sunday Kitchen', 'made', 'blank'], ['arcadia', 'Arcadia', 'margin', undefined]]);
+  assert.equal(list[1].tagline, 'a sunny kitchen');
+  assert.equal(storeThemes(null).some((t) => t.from === 'made' || t.id === 'blank'), false);
+  assert.deepEqual([groupsOf(list), groupsOf(storeThemes(null))].map((g) => g.some((x) => x.name === 'Yours')), [true, false]);
+  assert.deepEqual(shownThemes(list, { group: 'yours', used: new Map() }).map((t) => t.id), ['made-green', 'made-1a2b3c4d']);
+  assert.deepEqual(themeFacts(list[1], [], null).map(([k]) => k), ['Made by', 'Made', 'Sidebar', 'Used now in']);
 });

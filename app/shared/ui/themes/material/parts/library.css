@@ -1,5 +1,5 @@
 /* The Library: the rail with the way back and its sections in place of the spaces, the section shown a list pane beside it. */
-.material .library { --lib-split: 76px; --lib-room: 0 10px 0 0; position: absolute; z-index: 0; inset: 0 auto 0 0; width: var(--library-panel, var(--library-width)); background: var(--frame); color: var(--fg); font: 14px/20px var(--k-font); transform: translateX(calc((var(--lib-p) - 1) * 100%)); --m-swipe-feel: dia; -webkit-font-smoothing: antialiased; }
+.material .library { --lib-split: var(--rail); --lib-room: 0 10px 0 0; position: absolute; z-index: 0; inset: 0 auto 0 0; width: var(--library-panel, var(--library-width)); background: var(--frame); color: var(--fg); font: 14px/20px var(--k-font); transform: translateX(calc((var(--lib-p) - 1) * 100%)); --m-swipe-feel: dia; -webkit-font-smoothing: antialiased; }
 .arcadia.material:not(.library-open):not([m-library-swipe]) .library { visibility: hidden; }
 .arcadia.material:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
 .arcadia.material[m-background] .library { background: transparent; --fg: var(--m-fg); --state: var(--m-hover); }
@@ -22,7 +22,6 @@
 .material .library :is(.lib-link, .lc-row, .lc-open):focus-visible { outline: 3px solid var(--ring); outline-offset: -3px; }
 .material .lib-main { position: absolute; inset: 0 0 0 var(--lib-split); display: flex; flex-direction: column; min-width: 0; padding-right: 10px; outline: none; }
 .material .mat-lib-title { flex: none; margin: 0; padding: 10px 6px 14px; overflow: hidden; font-size: 24px; font-weight: 500; line-height: 32px; white-space: nowrap; text-overflow: ellipsis; }
-.material .lib-main:has(> [data-library-content]) .mat-lib-title { display: none; }
 .material .lib-top { flex: none; display: flex; gap: 8px; margin-bottom: 12px; }
 .material .lib-search { flex: 1; display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-width: 0; height: 48px; padding: 0 18px 0 16px; border-radius: 24px; background: var(--k-field); color: var(--on-surface-variant); }
 .material .lib-search:hover { background: var(--k-field-hover); }
@@ -44,10 +43,9 @@
 /* What was archived, by day: a surface a row, each day's ends rounder. */
 .material .lib-list { flex: 1; display: flex; flex-direction: column; gap: 2px; min-height: 0; padding: 0 0 16px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 20px 20px 0 0; }
 .material .lib-day { flex: none; display: flex; align-items: flex-end; box-sizing: border-box; height: 42px; margin: 0; padding: 0 6px 8px; font-size: 14px; font-weight: 600; line-height: 20px; }
-.material .lib-day:first-child { height: 32px; }
 .material .lib-row { position: relative; flex: none; display: flex; align-items: center; box-sizing: border-box; height: 60px; padding-right: 10px; border-radius: 6px; background: var(--item); color: var(--on-surface); }
 .material .lib-day + .lib-row { border-top-left-radius: 20px; border-top-right-radius: 20px; }
-.material .lib-row:has(+ .lib-day), .material .lib-row:last-child { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
+.material .lib-row:has(+ :is(.lib-day, m-spacer)) { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
 .material .lib-row:hover { background: var(--item-over); }
 .material .lib-row:has(> .lib-link:active) { border-radius: 30px; background: var(--item-press); }
 .material .lib-link { flex: 1; display: flex; align-items: center; gap: 14px; box-sizing: border-box; min-width: 0; height: 100%; padding: 0 8px 0 10px; border-radius: inherit; }
@@ -125,7 +123,7 @@
 .arcadia.material[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0 round 0 28px 0 0); }
 .arcadia.material[m-page-slides].library-wide:not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) .library { box-shadow: none; }
 .arcadia.material[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
-.arcadia.material[data-side="right"] .library { --lib-room: 0 0 0 10px; right: 0; left: auto; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
+.arcadia.material[data-side="right"] .library { right: 0; left: auto; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
 .arcadia.material[data-side="right"] .lib-rail { left: auto; right: 0; }
 .arcadia.material[data-side="right"] .lib-main { inset: 0 var(--lib-split) 0 0; padding: 0 0 0 10px; }
 .arcadia.material[data-side="right"].library-wide:not([m-sidebar-fixed]) .library { border-radius: 28px 0 0; clip-path: inset(0 0 0 -20px round 28px 0 0); }

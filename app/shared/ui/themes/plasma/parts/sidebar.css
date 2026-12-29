@@ -25,10 +25,10 @@
 .plasma .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
 .plasma .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: plasma-settle var(--m-swipe-settle, 0s) forwards; }
 @keyframes plasma-settle { from { transform: translateX(var(--m-swipe-from, 0px)); } }
-/* A light space beside a dark one: each on its own gray, never on one half way between them. */
+/* A light space beside a dark one: each on its own gray, never on one half way between them (short of the column's line to the page). */
 .arcadia.plasma[m-space-blend-appearance]:not([m-space-blend-past]) .margin-sidebar::before { background: var(--frame-own); }
-.arcadia.plasma[m-space-blend-appearance]:not([m-space-blend-past]) .panel { background: color-mix(in srgb, var(--frame-own) 86%, transparent); }
-.arcadia.plasma[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost { background: var(--win); box-shadow: 0 0 0 var(--pad) var(--win); color: var(--k-fg); }
+.arcadia.plasma[m-space-blend-appearance]:not([m-space-blend-past]) .panel { background: color-mix(in srgb, var(--frame-own) var(--part, 86%), transparent); }
+.arcadia.plasma[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost { background: var(--win); box-shadow: calc(1px - var(--pad)) 0 var(--win), calc(var(--pad) - 1px) 0 var(--win); color: var(--k-fg); }
 .arcadia.plasma.creating .margin-sidebar .space-pane { display: none; }
 .plasma .downloads-slot { flex: none; --download-r: 5px; }
 
@@ -41,5 +41,5 @@
 .plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
 
 /* With the Library open the list stays where it is: Kickoff is a popup over it (library.css). */
-.arcadia.plasma.look-strip:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > * { opacity: 1; visibility: visible; }
+.arcadia.plasma.look-strip:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > * { opacity: var(--bars, 1); visibility: visible; --m-moves: running; }
 @media (prefers-reduced-motion: reduce) { .arcadia.plasma .margin-sidebar { transition: none !important; } }

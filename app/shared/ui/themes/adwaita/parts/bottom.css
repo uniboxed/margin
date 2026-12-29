@@ -1,5 +1,7 @@
 /* The bottom bar: a view switcher, a place for each space's icon, between the Library and "+". */
-.adwaita .margin-sidebar .bar { position: relative; flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 46px; margin: 0 calc(-1 * var(--pad)); padding: 0 6px; }
+/* (--room: nothing in a sidebar under 226 px, where seven spaces need all there is; else 6 px.) */
+.adwaita .margin-sidebar .bar { --room: clamp(0px, (var(--width) - 225px) * 6, 6px); position: relative; flex: none; display: flex; align-items: center; gap: calc(var(--room) / 3); box-sizing: border-box; height: 46px; margin: 0 calc(-1 * var(--pad)); padding: 0 max(2px, var(--room)); }
+.adwaita .margin-sidebar .bar .bar-button { width: calc(28px + var(--room)); }
 .adwaita[m-list-more] .margin-sidebar .bar { box-shadow: 0 -1px var(--bar-rule); }
 .arcadia.adwaita .margin-sidebar .bar .bar-button svg.k-i { width: 16px; height: 16px; opacity: 1; transform: none; }
 .adwaita .margin-sidebar .bar .add[aria-expanded="true"] { background: var(--active); }
@@ -11,18 +13,20 @@
 .adwaita .margin-sidebar .chip:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .adwaita .margin-sidebar .chip.m-drop-into { background: color-mix(in srgb, var(--link) 14%, transparent); box-shadow: inset 0 0 0 2px var(--link); }
 .adwaita .margin-sidebar .chip-face { position: relative; flex: none; display: grid; place-items: center; width: 18px; height: 18px; pointer-events: none; }
-.adwaita .margin-sidebar .chip-icon { font-size: 14px; font-weight: 400; line-height: 18px; }
-.adwaita .margin-sidebar .chip-face::after { content: ""; position: absolute; left: calc(50% - 4px); top: calc(50% - 4px); width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: 0; }
+.adwaita .margin-sidebar .chip-icon { --hair: 0 0 1px var(--fg); font-size: 14px; font-weight: 400; line-height: 18px; text-shadow: var(--hair), var(--hair), var(--hair); }
 .adwaita .margin-sidebar .chip.iconless .chip-icon { display: none; }
-.adwaita .margin-sidebar .chip.iconless .chip-face::after { opacity: .7; }
-/* No room: closer, and smaller; then the row scrolls. */
+/* (Without one: the round avatar an account has here, its first letter on its color; the one being made a point.) */
+.adwaita .chip-mark { display: block; width: 18px; height: 18px; border-radius: 50%; background: oklch(from var(--chip-color, var(--space-color)) clamp(.42, l, .56) min(c, .15) h); color: #ffffff; font-size: 0; line-height: 18px; text-align: center; }
+.adwaita .chip-mark::first-letter { font-size: 11px; }
+.adwaita .margin-sidebar .making .chip-face::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .7; }
+/* No room: closer, 20 wide at the least; then the row scrolls. (In a narrow sidebar the keys beside it give it what seven need.) */
 .adwaita .margin-sidebar .spaces[m-crowded] { justify-content: flex-start; gap: 0; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
-.adwaita .margin-sidebar .spaces[m-crowded] .chip { flex: 1 0 16px; min-width: 16px; }
-.adwaita .margin-sidebar .spaces[m-crowded] .chip-icon { font-size: 11px; }
+.adwaita .margin-sidebar .spaces[m-crowded] .chip { flex: 1 0 20px; min-width: 20px; }
+.adwaita .margin-sidebar .spaces[m-crowded] .chip-icon { font-size: 13px; }
 .adwaita .margin-sidebar .chip.making { pointer-events: none; }
 /* A space's tip: a dark tooltip over the bar, its name and its key. */
-.adwaita .margin-sidebar .chip-tip { position: absolute; z-index: 5; left: 50%; bottom: calc(100% - 2px); display: flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: calc(100% - 12px); height: 32px; padding: 0 10px; border-radius: 9px; background: var(--osd); color: #ffffff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%); font-size: 13px; font-weight: 400; line-height: 16px; white-space: nowrap; transform: translateX(-50%); visibility: hidden; pointer-events: none; }
-.adwaita .margin-sidebar .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.adwaita .margin-sidebar .chip-tip { position: absolute; z-index: 5; left: 50%; bottom: calc(100% - 2px); display: flex; width: max-content; align-items: center; flex-wrap: wrap; gap: 2px 8px; box-sizing: border-box; max-width: calc(100% - 12px); min-height: 32px; padding: 0 10px; border-radius: 9px; background: var(--osd); color: #ffffff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%); font-size: 13px; font-weight: 400; line-height: 16px; white-space: nowrap; transform: translateX(-50%); visibility: hidden; pointer-events: none; }
+.adwaita .margin-sidebar .tip-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .adwaita .margin-sidebar .tip-profile { flex: none; max-width: 120px; overflow: hidden; opacity: .72; text-overflow: ellipsis; }
 .adwaita .margin-sidebar .tip-keys { display: flex; opacity: .72; }
 .adwaita .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 400ms; }

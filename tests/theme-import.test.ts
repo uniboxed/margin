@@ -208,6 +208,11 @@ test('zip payloads built by hand: duplicates, overlaps, a bomb, too many entries
 test('checkImport: a built-in\'s id refused; what was removed said by count and kind', async () => {
   const builtin = packageFromFiles({ ...MINE, 'theme.json': enc(JSON.stringify({ format: 2, id: 'arcadia', name: 'Fake', version: '9.0.0' })) });
   assert.match(checkImport((builtin as Read).pkg).errors.join(), /built-in theme's/);
+  // (Nor the window made themes are drawn on, nor a made theme's own id.)
+  for (const id of ['blank', 'made-3f9a2c1d']) {
+    const taken = packageFromFiles({ ...MINE, 'theme.json': enc(JSON.stringify({ format: 2, id, name: 'Fake', version: '9.0.0' })) });
+    assert.match(checkImport((taken as Read).pkg).errors.join(), /built-in theme's/, id);
+  }
   const css = packageFromFiles({ ...MINE, 'theme.css': enc('.a{background:url(https://evil.test/a)} .b{background:url(https://evil.test/b)} .c{color:red}') });
   const r = checkImport((css as Read).pkg);
   assert.equal(r.ok, true);

@@ -109,6 +109,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     windowedEngineTests() // windowed-engine-tests.swift: the windowed engine on a stand-in window manager (fake-host-world.swift)
     engineAppsTests() // engine-apps-tests.swift: the engine with other apps as they are: slow, stuck, asking, quitting, the person's own, other Desktops; Margin's quit and a crash
     engineBrowsersTests() // engine-browsers-tests.swift: the engine with Safari's, Chrome's and Edge's windows: made ahead, popups, questions, links' small windows, a browser gone
+    privateWindowTests() // private-window-tests.swift: a browser's private window: asked for, known, closed, never a normal one in its place; one nobody asked for; the keys in it
     outsideAppsTests() // outside-apps-tests.swift: other apps opened while Margin's own Desktop is shown
     engineViewsTests() // engine-views-tests.swift: what a person sees of splits, a card, drags, other apps in front, hiding, attached windows, Stage Manager
     hostedTests() // hosted-tests.swift: the library, the host engine and the Safari copies joined 
@@ -816,28 +817,35 @@ final class FakeRegistrar: HotKeyRegistrar {
   // When Margin.app quits by itself (IdleQuit.swift, AppDelegate.swift's 30 s check): never once the person opened
   // it or while anything is hosted; started in the background and never opened, after 60 s with nothing to do.
   static func idleQuit() {
-    let idle = IdleQuit.State(startedInBackground: true, shown: false, hosting: false, linked: false, browserOpen: false)
+    let idle = IdleQuit.State(startedInBackground: true, shown: false, hosting: false, linked: false)
     let t0 = Date(timeIntervalSince1970: 1_000_000)
-    check("idle quit: started in the background, never opened, nothing hosted, no copy, no browser: idle", IdleQuit.idle(idle))
+    check("idle quit: started in the background, never opened, nothing hosted, no copy, no browser: idle", IdleQuit.idle(idle, browserOpen: false))
     var s = idle; s.startedInBackground = false
-    check("idle quit: opened by the person: never", !IdleQuit.idle(s) && IdleQuit.check(s, since: t0, now: t0 + 3600) == (nil, false))
+    check("idle quit: opened by the person: never", !IdleQuit.idle(s, browserOpen: false) && IdleQuit.check(s, browserOpen: false, since: t0, now: t0 + 3600) == (nil, false))
     s = idle; s.shown = true
-    check("idle quit: a window of Margin's shown since (even closed again): never", !IdleQuit.idle(s) && !IdleQuit.check(s, since: t0, now: t0 + 86_400).quit)
+    check("idle quit: a window of Margin's shown since (even closed again): never", !IdleQuit.idle(s, browserOpen: false) && !IdleQuit.check(s, browserOpen: false, since: t0, now: t0 + 86_400).quit)
     s = idle; s.hosting = true
-    check("idle quit: something hosted: never", !IdleQuit.idle(s) && !IdleQuit.check(s, since: t0, now: t0 + 86_400).quit)
+    check("idle quit: something hosted: never", !IdleQuit.idle(s, browserOpen: false) && !IdleQuit.check(s, browserOpen: false, since: t0, now: t0 + 86_400).quit)
     s = idle; s.linked = true
-    check("idle quit: a copy linked: not idle", !IdleQuit.idle(s))
-    s = idle; s.browserOpen = true
-    check("idle quit: a browser open: not idle", !IdleQuit.idle(s))
-    let first = IdleQuit.check(idle, since: nil, now: t0)
+    check("idle quit: a copy linked: not idle", !IdleQuit.idle(s, browserOpen: false))
+    check("idle quit: a browser open: not idle", !IdleQuit.idle(idle, browserOpen: true))
+    var looks = 0
+    func browser() -> Bool { looks += 1; return false }
+    for key in [\IdleQuit.State.shown, \.hosting, \.linked] {
+        s = idle; s[keyPath: key] = true
+        _ = IdleQuit.check(s, browserOpen: browser(), since: t0, now: t0 + 60)
+    }
+    _ = IdleQuit.check(idle, browserOpen: browser(), since: t0, now: t0 + 60)
+    check("idle quit: the list of running apps read only when it decides the answer", looks == 1)
+    let first = IdleQuit.check(idle, browserOpen: false, since: nil, now: t0)
     check("idle quit: first seen idle: counted from now, no quit yet", first.since == t0 && !first.quit)
-    check("idle quit: 30 s idle: not yet", IdleQuit.check(idle, since: t0, now: t0 + 30) == (t0, false))
-    check("idle quit: 60 s idle: quits", IdleQuit.check(idle, since: t0, now: t0 + 60) == (t0, true) && IdleQuit.after == 60)
+    check("idle quit: 30 s idle: not yet", IdleQuit.check(idle, browserOpen: false, since: t0, now: t0 + 30) == (t0, false))
+    check("idle quit: 60 s idle: quits", IdleQuit.check(idle, browserOpen: false, since: t0, now: t0 + 60) == (t0, true) && IdleQuit.after == 60)
     // A browser opened in between: the count starts again.
-    let broken = IdleQuit.check(s, since: t0, now: t0 + 45)
-    let again = IdleQuit.check(idle, since: broken.since, now: t0 + 75)
+    let broken = IdleQuit.check(idle, browserOpen: true, since: t0, now: t0 + 45)
+    let again = IdleQuit.check(idle, browserOpen: false, since: broken.since, now: t0 + 75)
     check("idle quit: a break (a browser opened for a moment) starts the minute again", broken.since == nil && again.since == t0 + 75 && !again.quit
-          && IdleQuit.check(idle, since: again.since, now: t0 + 135).quit)
+          && IdleQuit.check(idle, browserOpen: false, since: again.since, now: t0 + 135).quit)
   }
 
   // One Margin.app at a time (BundleWatch.swift, AppDelegate.swift): a new instance ends the others of its bundle.

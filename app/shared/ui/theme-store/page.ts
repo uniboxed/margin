@@ -25,7 +25,7 @@ import type { DrawnShot } from './drawing.ts';
 import { pictureName, type PictureMode, type PictureShot } from './shots.ts';
 import { themeFacts } from './facts.ts';
 import { themeOptionsPart, type Child, type Props, type ResetOptions } from './options.ts';
-import { FROM_WORDS, peopleWords, shownThemes, sidesWords, spacesByTheme, STORE_GROUPS, STORE_SORTS, storeThemes, type SpaceUse, type StoreTheme } from './entries.ts';
+import { FROM_WORDS, peopleWords, groupsOf, shownThemes, sidesWords, spacesByTheme, STORE_SORTS, storeThemes, type SpaceUse, type StoreTheme } from './entries.ts';
 
 /** A picture turns once the pointer is still on it this long, or has been on it, moving, for the longer time: one only
  *  passing over, to a card further on, never turns it. */
@@ -405,7 +405,8 @@ export function installThemeStore(rt: Rt) {
     cards = new Map(list.map((t) => [t.id, makeCard(t)]));
     const grid = h('ul', { class: 'grid', 'aria-label': 'Themes', keydown: arrows });
     const nothing = h('div', { class: 'say', role: 'status' });
-    const groups = h('div', { class: 'groups', role: 'group', 'aria-label': 'Show' }, STORE_GROUPS.map((g) =>
+    const offered = groupsOf(list);
+    const groups = h('div', { class: 'groups', role: 'group', 'aria-label': 'Show' }, offered.map((g) =>
       h('button', { 'data-group': g.id, 'data-key': `group:${g.id}`, click: () => { kept.group = g.id; if (kept.before != null) kept.before = g.id; kept.top = body.scrollTop = 0; refresh(); } }, g.name)));
     const field = h('input', { type: 'search', placeholder: 'Search themes', 'aria-label': 'Search themes', 'data-key': 'find', spellcheck: 'false', autocomplete: 'off', maxlength: 80,
       input: () => { typed(field.value); body.scrollTop = 0; refresh(); } });
@@ -447,7 +448,7 @@ export function installThemeStore(rt: Rt) {
       const people = kept.group === 'people' && !kept.find.trim() ? peopleWords(features()) : '';
       nothing.hidden = !!shown.length && !people;
       // (Looked for in one group alone, chosen since it was typed: what the others have is a press away.)
-      const find = kept.find.trim(), within = find && kept.group !== 'all' ? STORE_GROUPS.find((g) => g.id === kept.group)?.name : null;
+      const find = kept.find.trim(), within = find && kept.group !== 'all' ? offered.find((g) => g.id === kept.group)?.name : null;
       const more = !shown.length && within ? shownThemes(list, { group: 'all', find, used }).length : 0;
       const words = shown.length ? people : people || (find ? `No theme${within ? ` in “${within}”` : ''} matches “${find}”.` : kept.group === 'used' ? 'No space uses one of these.' : 'No themes here.');
       const says = `${words}${more}`;
@@ -717,10 +718,10 @@ export function installThemeStore(rt: Rt) {
     const out: HTMLElement[] = [];
     const go = (key: string, label: string, bad = false) => out.push(h('button', { class: bad ? 'b no' : 'b', 'data-key': key, click: () => act(key) }, label));
     if (f?.themeStore && t.here && (t.from === 'copy' || t.from === 'folder')) go(`${THEME_SHARE}${t.id}`, 'Share…');
-    if (f?.themeStore && t.here && t.from !== 'margin') go(`${THEME_EXPORT}${t.id}`, 'Save a Copy…');
+    if (f?.themeStore && t.here && t.from !== 'margin' && t.from !== 'made') go(`${THEME_EXPORT}${t.id}`, 'Save a Copy…');
     if (t.row && t.row.state !== 'yours') go(`${STORE_REPORT}${t.id}`, 'Report…');
     if (t.from === 'folder') go(`${UNLINK_PREFIX}${t.id}`, 'Unlink');
-    if (t.here && t.from !== 'margin') go(`${REMOVE_PREFIX}${t.id}`, 'Remove…', true);
+    if (t.here && t.from !== 'margin' && t.from !== 'made') go(`${REMOVE_PREFIX}${t.id}`, 'Remove…', true);
     el.hidden = !out.length;
     el.replaceChildren(...out);
   }
@@ -754,7 +755,7 @@ export function installThemeStore(rt: Rt) {
     }
   }
   /** What the page is made for: anything else that changes is drawn into it as it stands. */
-  const madeFor = () => { const f = features(); return JSON.stringify([f?.userThemes ?? null, f?.themeStore ?? null]); };
+  const madeFor = () => { const f = features(); return JSON.stringify([f?.userThemes ?? null, f?.madeThemes ?? null, f?.themeStore ?? null]); };
 
   function make(slot: HTMLElement, under: HTMLElement | null) {
     mount = h('div', { 'data-theme-store': '' });

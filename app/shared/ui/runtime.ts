@@ -18,9 +18,10 @@ import { markCopied } from './copied-mark.ts';
 import { newSpaceTheme, spaceDark, spaceScheme, spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
 import { chosenOf } from './theme-options.ts';
 import { wearing, wornId, type Worn } from './theme-names.ts';
-import { arcadiaBuilt, PACKAGE_THEMES } from './themes/packages.ts';
+import { arcadiaBuilt, isPackaged } from './themes/packages.ts';
 import { hexToRgb } from './color.ts';
 import { cardGround, knowsGround, paintsCards, themeGround, type ThemeGround } from './theme-grounds.ts';
+import { yourThemes } from './made-themes.ts';
 import type { ArtOf } from './ground-art.ts';
 import { groundAround, topColors, topTextures, type Ground, type TopGround } from './top-ground.ts';
 import { readOwnLook, type OwnLook } from './own-tokens.ts';
@@ -96,6 +97,7 @@ import { afterClearRow, spaceFrontRow } from './picks.ts';
 import type { NextSpaces } from './next-space.ts';
 import type { Front } from './intents.ts';
 import { createRowMotion } from './row-motion.ts';
+import { createRoomMotion } from './room-motion.ts';
 import { browserOfBundle, pageCard, slowWords, type PageCard } from './page-card.ts';
 
 /** `run`: what its button does; `instead`: the one it takes the place of for good (an Undo's, by a newer Undo). */
@@ -391,6 +393,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   const themeInfo = Object.freeze({ id: theme.manifest?.id ?? theme.id, worn: theme.worn ?? theme.manifest?.id ?? theme.id, name: theme.manifest?.name ?? '', settings: theme.manifest?.settings ?? {}, layout: theme.manifest?.layout ?? {}, marks: theme.marks ?? null });
   // Whether the theme draws the Settings page's categories (set once its template is compiled, below).
   let drawsSettingsNav = false;
+  // (A theme made here goes by its own name, not by the one of what it's drawn on: ui/made-themes.ts.)
+  let info = themeInfo;
+  const named = () => {
+    const worn = (themeInfo as { worn?: string }).worn, name = worn && yourThemes(host.platform?.features as any).find((t) => t.id === worn)?.name || themeInfo.name;
+    if (name !== info.name) info = Object.freeze({ ...themeInfo, name });
+    return info;
+  };
   // A space switch's theme to come (UiState `themeComing`): another space shown than the one this theme is drawn for
   // (`themeSpace`: the one shown as it's first drawn, then each one shown not waiting), with a theme of its own still to
   // be drawn. A space with none of its own (the profile's, or the app's next down) never waits: which one the app draws
@@ -453,7 +462,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // The theme draws the Settings page's categories (it reads `settingsTab`): one category's fields at a time.
     settingsNav: drawsSettingsNav,
     // The active theme, for Settings' "Settings of …" (ui/settings-form.ts): its id, name and theme.json settings.
-    theme: themeInfo,
+    theme: named(),
     themeComing: waiting,
     justShown: (firstRender || Date.now() - lastShownAt < JUST_SHOWN_MS) && switchAskedAt <= lastShownAt,
     ...(passing ? { switchingTo: null, opening: null } : {}),
@@ -493,7 +502,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   drawsSettingsNav = view.reads('settingsTab');
   const bindsSettings = view.reads('settings');
   // Rows that come or go slide the others to their places (ui/row-motion.ts); not while a row is being dragged.
-  const motion = createRowMotion(view, win, { skip: () => still || !!behaviors.drag?.active?.() });
+  const motion = createRowMotion(view, win, { skip: () => still || !!behaviors.drag?.active?.(), dropped: () => !!behaviors.drag?.justDropped?.() });
+  // The player there and gone: its room opens and closes (ui/room-motion.ts).
+  const room = createRoomMotion(view, win, { skip: () => still });
 
   // The theme's settings: what's saved, with a width being dragged (resize).
   function themeSettings(state: (Partial<State> & Record<string, any>) | null) {
@@ -577,10 +588,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // the ground of its own theme where that's another, or has more than a colour (ui/theme-grounds.ts cardGround).
   function cardOf(el: HTMLElement, space: GroundSpace) {
     const state = host.getState(), features = (host.platform as any)?.features, raw = state?.spaces?.find((sp: any) => sp?.id === space.id);
-    const id = spaceThemesOn(features) && raw ? spaceThemeId(raw, state?.settings, features) ?? themeInfo.id : themeInfo.id;
-    const asked = backgroundAsked(space), art = asked?.image ? null : drawingUnder(id, space), dark = ownDarkIn(space.id);
+    const theme: Worn = spaceThemesOn(features) && raw ? wearing(spaceThemeId(raw, state?.settings, features), features) : themeInfo;
+    const asked = backgroundAsked(space), art = asked?.image ? null : drawingUnder(theme, space), dark = ownDarkIn(space.id);
     const shown: Backdrop | null = art ? { ...(asked ?? NO_BACKGROUND), art } : asked;
-    const ground = drawsBackdrop(shown) || id === themeInfo.id && !paintsCards(id) ? null : cardGround(id, space.color, asked?.appearance === 'light' || asked?.appearance === 'dark' ? asked.appearance : dark ? 'dark' : 'light', chosenOf(state?.settings, id));
+    const ground = drawsBackdrop(shown) || wornId(theme) === wornId(themeInfo) && !paintsCards(theme.id) ? null : cardGround(theme.id, space.color, asked?.appearance === 'light' || asked?.appearance === 'dark' ? asked.appearance : dark ? 'dark' : 'light', chosenOf(state?.settings, theme));
     return { el, space: space.id, background: shown, picture: asked?.image ? host.pictureUrl?.(asked.image.id, true) ?? null : null, dark, ground, scheme: true };
   }
   let cardsLater = 0;
@@ -663,13 +674,15 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     state = { ...state, activeSpaceByWindow: { ...state.activeSpaceByWindow, [w as number]: id } };
     // Only the moving sidebar panes are taken from this disposable copy.
     // Never construct a second Settings form just to take the sidebar.
+    // (Its row in front marked, as it will be: it came in with none, and one was lit all at once as it landed.)
+    const front = spaceFrontRow(state, id, w);
     const shown = (more: Partial<Ui>) => buildViewModel({ state: state!, platform: host.platform, settings, ui: {
       ...fullUi(), ...(host.appWindow ? { launcherPage: false, settingsPage: false, themesPage: false, settingsOpen: false } : {}),
       palette: {}, editing: null, notice: null, prompt: null, gesture: null, library: null, newSpace: null, ...more,
     } });
-    let out = shown({});
-    // A switch to a tab of another space under way (a swipe caught on its way there, before the app has answered): the
-    // sidebar is that tab's space's (shared/view.ts sidebar). This copy is `id`'s whatever is on its way elsewhere.
+    let out = shown({ switchingTo: front, front: null, justShown: false, opening: null });
+    // (Its row said to be in front is another space's by now: the sidebar would be that one's. This copy is `id`'s, whatever is
+    // on its way elsewhere.)
     if (out.space?.id !== id) out = shown({ switchingTo: null, front: null, justShown: false, opening: null });
     if (out.space?.id !== id) return null;
     // (No more of a long list than the window can show, from its top: the rest was laid out as the fingers began to move, never
@@ -687,7 +700,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (marked === null || model.spaces.some((s) => s.active && s.id === marked)) { marked = markedOf = null; return model; }
     if (markedOf === model && drawn) return drawn;
     markedOf = model;
-    return { ...model, spaces: model.spaces.map((s) => (s.active === (s.id === marked) ? s : { ...s, active: s.id === marked })) };
+    return { ...model, spaceAt: model.spaces.find((s) => s.id === marked)?.index ?? model.spaceAt, spaces: model.spaces.map((s) => (s.active === (s.id === marked) ? s : { ...s, active: s.id === marked })) };
   }
   function markSpace(id: string | null) {
     if (id === marked || destroyed || !vm) return;
@@ -998,8 +1011,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     s.shown = left;
     s.trim = trim;
     view.presentLibraryOffset(left - page.left, trim);
-    const dx = left - s.layout.insets.left;
-    const boxes = g.panes ? s.holes.map(b => ({ ...b, left: b.left + dx })) : [{ ...page, left }];
+    const dx = left - s.layout.insets.left, dy = g.insets.top - s.layout.insets.top;
+    const boxes = g.panes ? s.holes.map(b => ({ ...b, left: b.left + dx, top: b.top + dy })) : [{ ...page, left }];
     if (trim) {
       const from = left - Math.min(0, trim), to = left + page.width - Math.max(0, trim);
       for (const b of boxes) {
@@ -1215,6 +1228,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       settings = resolveSettings(theme.manifest, own);
       // (Its type or its sizes changed: whether the spaces' buttons fit is read again.)
       if (theme.setSettings?.(own)) behaviors.fit?.check();
+      if (theme.outgrown?.(own)) host.redrawTheme?.();
     }
   }
 
@@ -1258,12 +1272,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const target = host.getState()?.spaces?.[space.index];
     // Even with identical themes, the sidebar can still name the old profile
     // and its Developer Mode colours. Reuse the mounted sheets in that case.
-    const next = pageTheme ?? (space.id !== model.space.id && PACKAGE_THEMES.includes(themeInfo.id) && confirmed(themeInfo.worn) ? theme : null);
+    const next = pageTheme ?? (space.id !== model.space.id && isPackaged(themeInfo.id) && confirmed(themeInfo.worn) ? theme : null);
     if (!next) {
       // Don't put a new address in the previous Space's controls while the
       // host is sending the package or its fonts are still being checked.
       const id = target?.theme;
-      if (waiting && id && id !== themeInfo.worn && PACKAGE_THEMES.includes(wearing(id, (host.platform as any)?.features).id)) return toolbar.hold();
+      if (waiting && id && id !== themeInfo.worn && isPackaged(wearing(id, (host.platform as any)?.features).id)) return toolbar.hold();
       return toolbar.beforeLayout(model);
     }
     const bg = target?.background;
@@ -1378,10 +1392,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       || !!kept && (!!host.themesAsked && (view.holdLauncher || !!drawn?.launcher?.themes) || !!host.briefAsked && (view.holdLauncher || !!drawn?.launcher?.brief));
     const shows = asMarked(vm);
     if (shows !== drawn || holdLauncher !== view.holdLauncher) {
-      const moving = motion.before(drawn, shows), cards = behaviors.librarySpaces?.before(drawn, shows);
+      const moving = motion.before(drawn, shows), opening = room.before(drawn, shows), cards = behaviors.librarySpaces?.before(drawn, shows);
       drawn = shows;
       view.holdLauncher = holdLauncher;
       view.update(shows);
+      if (opening) room.after(); // (First: the rows are read as they stand before it opens.)
       if (moving) motion.after();
       if (cards) behaviors.librarySpaces.after();
       behaviors.librarySpaces?.place(shows);
@@ -1573,13 +1588,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // The browser of what the loader or the card is for (its icon's app); null: an app.
   function pageBrowser() { return browserOfBundle(host.platform.browsers, host.pageOpeningBundleId); }
   // A card's button (page-card.ts), the page's or a split's pane's: `again` asks for its item again.
-  function runCard(card: PageCard, again: () => void) {
-    if (card.action === 'retry') return again();
-    if (card.action === 'restore') return void host.perform?.('minimized.restore');
-    if (card.action === 'take') return void host.perform?.('outside.take');
-    if (card.action === 'quit' || card.action === 'show') return void host.perform?.('browser.fix', { browser: card.browser, action: card.action });
-    if (card.action === 'fix') return void host.perform?.('failed.fix', { why: card.why });
-    if (card.action === 'setup') {
+  function runCard(card: PageCard, again: () => void, action = card.action) {
+    if (action === 'retry') return again();
+    if (action === 'restore') return void host.perform?.('minimized.restore');
+    if (action === 'take') return void host.perform?.('outside.take');
+    if (action === 'quit' || action === 'show') return void host.perform?.('browser.fix', { browser: card.browser, action });
+    if (action === 'fix') return void host.perform?.('failed.fix', { why: card.why });
+    if (action === 'dismiss' || action === 'outside') return void host.perform?.(`private.${action}`);
+    if (action === 'setup') {
       // (Its steps, whatever browser pages open in; `settingsSearch`: a search left there would hide them.)
       setUi({ settingsCategory: 'browser', settingsBrowser: card.browser ?? null, settingsSearch: '', recording: null });
       void host.send('openLauncher', { settings: true });
@@ -1612,6 +1628,18 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       restoreNote.append(detail, button);
     }
     const [detail, button] = restoreNote.children as unknown as HTMLElement[];
+    // (The few cards with two things to do: the second under the first, there only then.)
+    let other = restoreNote.querySelector('[m-restore-other]');
+    if (!restoreCard.other) other?.remove();
+    else {
+      if (!other) {
+        other = button.cloneNode(true) as HTMLElement;
+        other.setAttribute('m-restore-other', '');
+        other.addEventListener('click', () => { if (restoreCard?.other) runCard(restoreCard, () => { host.perform?.('failed.retry'); }, restoreCard.other.action); });
+        restoreNote.append(other);
+      }
+      if (other.textContent !== restoreCard.other.label) other.textContent = restoreCard.other.label;
+    }
     if (detail.textContent !== restoreCard.detail) detail.textContent = restoreCard.detail;
     if (button.textContent !== restoreCard.button) button.textContent = restoreCard.button;
     restoreNote.toggleAttribute('m-with-detail', !!restoreCard.detail);
@@ -2156,10 +2184,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       return true;
     }
     if (name === 'palette.run') {
-      // (What was typed and the row picked for it: the host's core learns it, shared/ranking.ts `learned`. A site's
-      // search row has no key: nothing learned.)
-      const picked = items.find((i) => i.id === arg);
-      if (picked?.key && ui.palette.query?.trim()) host.picked?.(ui.palette.query, picked.key);
+      // The core learns ordinary picks only. Neither a private page nor the command to open a private window leaves a pick.
+      if (way !== 'private' && row?.id !== 'cmd:private-window' && row?.key && ui.palette.query?.trim()) host.picked?.(ui.palette.query, row.key);
       const wasNewTab = ui.palette.newTab, split = !!ui.palette.split;
       const opens = request.kind === 'send' && opensNewTab(request.type, request.payload);
       const shows = request.kind === 'send' && SHOWS_ANOTHER_TAB.has(request.type) && !opens;
@@ -2432,6 +2458,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         const url = ui.peek?.url ?? '';
         if (!/^https?:\/\//i.test(url)) return false;
         return copyText(url, 'Copied URL');
+      }
+      case 'private.preview': {
+        const url = ui.peek?.url ?? '';
+        if (!/^https?:\/\//i.test(url)) return false;
+        return host.send('private.open', { windowId: host.windowId, url });
       }
       case 'preview.setSpace':
         if (!ui.peek) return false;
@@ -3089,6 +3120,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       switching.destroy();
       intents.clear();
       motion.destroy();
+      room.destroy();
       clearTimeout(expiryTimer);
       clearTimeout(newTabTimer);
       clearTimeout(toastTimer);

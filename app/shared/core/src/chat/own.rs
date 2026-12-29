@@ -234,6 +234,9 @@ pub fn understood(wish: &str, facts: &Facts) -> Option<Vec<Object>> {
     if let Some(one) = named(wish, facts) {
         return Some(vec![one.step()]);
     }
+    if let Some(name) = facts.recipes.named(wish) {
+        return Some(vec![object(json!({ "do": "make_theme", "name": name }))]);
+    }
     // (Several names, one after another: one change, as it's one wish. Two for the same field aren't one.)
     let parts: Vec<&str> =
         w.split([',', ';']).flat_map(|p| p.split(" and ")).map(str::trim).filter(|p| !p.is_empty()).collect();

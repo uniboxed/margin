@@ -6,8 +6,7 @@
 .ubuntu .address-bar > :is(.path-space, .address), .ubuntu .address-bar :is(.address-tool, .path-reload) { height: 28px; padding: 0 8px; display: flex; align-items: center; border-radius: 4px; }
 .ubuntu .path-space { flex: none; }
 .ubuntu .path-space .emoji { flex: none; font-size: 13px; line-height: 20px; }
-.ubuntu .path-space.iconless .emoji { display: none; }
-.ubuntu .path-space.iconless::before { content: ""; width: 9px; height: 9px; border-radius: 5px; background: var(--accent); }
+.ubuntu .path-space .emoji.iconless { width: 9px; height: 9px; overflow: hidden; border-radius: 5px; background: var(--accent); font-size: 0; }
 .ubuntu .path-line { flex: none; }
 .ubuntu .address { flex: 1; min-width: 0; text-align: left; }
 .ubuntu .address .host { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--u-strong); font-weight: 700; }

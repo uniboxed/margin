@@ -947,12 +947,12 @@ fn what_isnt_open_comes_back_with_its_name_and_its_place() {
         by_person(&lib, action, payload.clone());
         assert_eq!(offered(&lib).unwrap()["words"], json!(words), "{action} {payload}");
         assert!(vectors::differ(&Value::Object(lib.values()), &Value::Object(was.clone())).is_some());
-        undo(&lib);
+        let back = undo(&lib);
         let mut now = lib.values();
-        // (The page in front went to the next space with the others: it's shown again, so used just now.)
+        // (The space deleted was the one shown: its tab in front is shown again, so it counts as used now, and from here on.)
         if action == "deleteSpace" {
-            assert!(now["tabs"]["t-one"]["lastUsed"].as_f64() > was["tabs"]["t-one"]["lastUsed"].as_f64());
-            was["tabs"]["t-one"]["lastUsed"] = now["tabs"]["t-one"]["lastUsed"].clone();
+            assert_eq!(kinds(&back), [("activateTab".into(), json!("t-one"), Value::Null)]);
+            was["tabs"]["t-one"]["lastUsed"] = json!(2000);
         }
         let kept = |v: &mut Map<String, Value>| v.retain(|_, c| c.as_object().is_some_and(|c| !c.is_empty()));
         kept(&mut now);
@@ -1178,6 +1178,22 @@ fn a_group_the_page_took_back_itself_leaves_nothing_to_undo() {
     undo(&lib);
     assert_eq!(offered(&lib), None);
     assert!(lib.live("spaces")["a"].get("background").is_none());
+}
+
+#[test]
+fn a_rule_for_links_taken_out_comes_back_where_it_was() {
+    let (_dir, lib) = full();
+    for pattern in ["one.example", "two.example", "three.example"] {
+        let rule = json!({ "pattern": pattern, "spaceId": "b", "at": 1 });
+        assert!(lib.perform("addAirTrafficRule", &rule).outcome.ok);
+    }
+    let was = lib.live("airTraffic");
+    let id = was.iter().find(|(_, r)| r["pattern"] == "two.example").unwrap().0.clone();
+    let mark = json!({ "window": 1, "words": "Removed Rule for two.example" });
+    assert!(lib.perform("removeAirTrafficRule", &json!({ "ruleId": id, "undo": mark })).outcome.ok);
+    assert_eq!((lib.live("airTraffic").len(), &offered(&lib).unwrap()["words"]), (was.len() - 1, &mark["words"]));
+    undo(&lib);
+    assert_eq!(lib.live("airTraffic"), was, "the rule and its place among the others");
 }
 
 #[test]

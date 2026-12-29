@@ -2,7 +2,7 @@
    breadcrumb address and the window's buttons in the glass; Explorer's strip of commands under it; a white pane of folders
    and tabs beside the page; the taskbar with its round button and the spaces. Each part is in parts/, what it's drawn after
    in DESIGN.md. Here: the colours, the window's frame, and the pieces several parts use (buttons, fields, small windows). */
-.arcadia.aero, .arcadia.aero .margin-sidebar .m-swipe-ghost {
+.arcadia.aero, .arcadia.aero .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) {
   --space-default: #4a9bd6;
   --k-font: Selawik, "Segoe UI", system-ui, sans-serif;
   --k-tint: 44%;
@@ -210,10 +210,10 @@
 @media (prefers-reduced-motion: reduce) { .aero .w-ring, .aero .w-bar::after { animation: none; } .aero .w-bar::after { left: 27.5%; } }
 
 @media (prefers-contrast: more) {
-  .arcadia.aero, .arcadia.aero .margin-sidebar .m-swipe-ghost { --w-hov-edge: currentColor; --w-sel-edge: currentColor; --w-line: currentColor; --w-field-edge: currentColor; --w-rim: light-dark(#000000, #ffffff); --w-streak: rgb(255 255 255 / 0); }
+  .arcadia.aero, .arcadia.aero .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) { --w-hov-edge: currentColor; --w-sel-edge: currentColor; --w-line: currentColor; --w-field-edge: currentColor; --w-rim: light-dark(#000000, #ffffff); --w-streak: rgb(255 255 255 / 0); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .arcadia.aero, .arcadia.aero .margin-sidebar .m-swipe-ghost { --w-streak: rgb(255 255 255 / 0); --w-deep: linear-gradient(var(--w-deep-solid), var(--w-deep-solid)); }
+  .arcadia.aero, .arcadia.aero .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) { --w-streak: rgb(255 255 255 / 0); --w-deep: linear-gradient(var(--w-deep-solid), var(--w-deep-solid)); }
 }
 
 /* The browser's own controls, on the page and in every panel: a list on a button of glass, a check box, a slider, the gray

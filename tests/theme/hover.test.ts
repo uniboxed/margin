@@ -327,6 +327,16 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           assert.equal(fills[0], 'rgba(0, 0, 0, 0)');
           assert.notEqual(fills[1], fills[0]);
           assert.equal(await direct.locator('[m-hover]').count(), 0);
+          // (The row whose menu is open looks as under the pointer here too, with no such reports to say so.)
+          await direct.keyboard.press('Escape');
+          const tabs = direct.locator('.tabs .tab:not(.active)'), fill = () => tabs.evaluateAll(els => els.map(el => getComputedStyle(el).backgroundColor));
+          await tabs.nth(1).click({ button: 'right' });
+          await direct.mouse.move(900, 600);
+          const [other, own] = await fill();
+          assert.notEqual(own, other);
+          await direct.keyboard.press('Escape');
+          await direct.waitForFunction(() => !document.querySelector('[m-menu-row]'));
+          assert.equal((await fill())[1], other);
         } finally { await direct.close(); }
       });
       assert.deepEqual(errors, []);

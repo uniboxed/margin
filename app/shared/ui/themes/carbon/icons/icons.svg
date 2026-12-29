@@ -76,6 +76,7 @@
 <g id="star"><path fill="none" stroke-width="1.15" d="M8 1.8l1.9 4 4.4.6-3.2 3 .8 4.3L8 11.6l-3.9 2.1.8-4.3-3.2-3 4.4-.6z"/></g>
 <g id="star-off"><path fill="none" stroke-width="1.15" d="M8 1.8l1.9 4 4.4.6-3.2 3 .8 4.3L8 11.6l-3.9 2.1.8-4.3-3.2-3 4.4-.6zM1.8 1.8l12.4 12.4"/></g>
 <g id="preview"><path fill="none" stroke-width="1.15" d="M1 8s2.6-4.8 7-4.8S15 8 15 8s-2.6 4.8-7 4.8S1 8 1 8zM8 5.8a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4z"/></g>
+<g id="private"><path fill="none" stroke-width="1.15" d="M9.91 12.49c-.59 .19-1.23 .31-1.91 .31c-4.4 0-7-4.8-7-4.8c0 0 .76-1.4 2.15-2.69M6.09 3.51c.59-.19 1.23-.31 1.91-.31c4.4 0 7 4.8 7 4.8c0 0-.76 1.4-2.15 2.69M2.4 2.1L13.6 13.9"/><path fill="none" stroke-width="1.15" d="M5.8 8a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0Z"/></g>
 <g id="sleep"><path fill="none" stroke-width="1.15" d="M13.9 9.9A6.4 6.4 0 1 1 6.1 2.1a5.2 5.2 0 0 0 7.8 7.8z"/></g>
 <g id="reset"><path fill="none" stroke-width="1.15" d="M2.5 8a5.5 5.5 0 1 0 1.9-4.2M4.3 1v3.2h3.2"/></g>
 <g id="open"><path fill="none" stroke-width="1.15" d="M9.5 1.8h4.7v4.7M14 2 8 8M6.5 2.5h-4v11h11v-4"/></g>

@@ -1,0 +1,10 @@
+/* Tickets: a bite out of each end, a stub to tear off where the × is. */
+.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row) {
+  border-radius: 4px; padding-inline: 15px 12px; color: var(--k-surface-fg);
+  background: repeating-linear-gradient(#0000 0 3px, color-mix(in srgb, var(--k-surface-fg) 40%, transparent) 3px 6px) right 36px center / 1.5px 100% no-repeat, radial-gradient(circle 6px at 0 50%, #0000 96%, var(--k-surface)) 0 0 / 51% 100% no-repeat, radial-gradient(circle 6px at 100% 50%, #0000 96%, var(--k-surface)) 100% 0 / 50% 100% no-repeat;
+}
+.arcadia.blank .margin-sidebar :is(.tab, .pin) > .title { margin-right: 26px; font-stretch: condensed; }
+.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row) :is(.icon, .row-sound, .title) { color: inherit; }
+.arcadia.blank .margin-sidebar .split-row { padding-inline: 9px; }
+.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row).active { --row: var(--b-lit); color: var(--b-on-lit); box-shadow: none;
+  background: repeating-linear-gradient(#0000 0 3px, currentColor 3px 6px) right 36px center / 1.5px 100% no-repeat, radial-gradient(circle 6px at 0 50%, #0000 96%, var(--b-lit)) 0 0 / 51% 100% no-repeat, radial-gradient(circle 6px at 100% 50%, #0000 96%, var(--b-lit)) 100% 0 / 50% 100% no-repeat; }

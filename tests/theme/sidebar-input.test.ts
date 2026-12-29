@@ -45,11 +45,15 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
               !['all', 'background', 'background-color'].includes(key.trim()) || durations[i % durations.length] === 0);
           });
           await page.mouse.move(1000, 500);
+          // A long list needn't lay out hundreds of Close buttons that only appear on hover or focus.
+          const close = arcadiaBuilt(id) ? row.locator('.icon.close') : null;
+          if (close) assert.equal(await close.evaluate((el) => el.getClientRects().length), 0);
           const plain = await fill();
           assert.ok(await instant(), 'leaving a row clears the fill at once');
           await row.hover({ timeout: 4000 });
           assert.ok(await instant(), 'entering a row lights it at once');
           assert.notEqual(await fill(), plain);
+          if (close) assert.ok(await close.isVisible(), 'Close appears on hover');
           await page.mouse.move(1000, 500);
           assert.equal(await fill(), plain);
         } finally { await page.evaluate(() => T.unmountRuntime()); }

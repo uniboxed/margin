@@ -103,7 +103,7 @@ private func safariStarts() {
         check("safari: ...they stay under Margin's base", r.inView.dropFirst(2).filter { $0.hasPrefix("Safari") }.count == 3, r.order)
         guard late == 0.25 else { continue }
         check("safari: ...started hidden, its toolbars out and an empty first window, for this run alone", hiddenThen == true
-              && w.lastArguments == r.engine.options.appArguments + FakeHostWorld.bareSafari + ["-NSConvolutionOverride1", "0.01", "-NewWindowBehavior", "1"], "hidden \(String(describing: hiddenThen)), \(w.lastArguments)")
+              && w.lastArguments == r.engine.options.appArguments + FakeHostWorld.bareSafari + ["-NSConvolutionOverride1", "0.01", "-NewWindowBehavior", "1"] + SafariBare.startsPlain, "hidden \(String(describing: hiddenThen)), \(w.lastArguments)")
     }
     // A key held as it starts is read by Safari as its own (⌥ opens its last session): waited for, and said.
     do {

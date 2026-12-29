@@ -29,6 +29,13 @@ const CHROME = { sleepTabs: false, blockGestures: false, newTabHint: false, sear
 type Saved = { type: 'updateSettings', payload: { patch: Record<string, any> } };
 const byId = (fields: SettingsField[]) => Object.fromEntries(fields.map((f) => [f.id, f]));
 
+test('a shortcut already given to another command leaves New Private Window off', () => {
+  const keys = (appKeys: Record<string, string>) => settingsFields({ appKeys }, SAFARI).find((f) => f.id === 'privateWindow')!.value;
+  assert.equal(keys({}), '⇧⌘N');
+  assert.equal(keys({ copyUrl: 'Shift+Meta+KeyN' }), '');
+  assert.equal(keys({ copyUrl: 'Shift+Meta+KeyN', privateWindow: 'Alt+Shift+KeyN' }), '⌥⇧N');
+});
+
 test('Settings covers today\'s form: theme, search engine, archive, sleep, never-sleep sites, gestures, frame, the ⌘T hint, shortcuts; Wake all where sleeping tabs are discarded', () => {
   const fields = settingsFields({ theme: 'arcadia', archiveAfterHours: 12, neverSleepSites: ['mail.example.com'] }, SAFARI, { browsers: BROWSERS });
   assert.deepEqual(fields.map((f) => `${f.id}:${f.kind}`), [
@@ -38,7 +45,7 @@ test('Settings covers today\'s form: theme, search engine, archive, sleep, never
     'linksGroup:group', 'autoPeekPins:toggle', 'newTabHint:toggle', 'searchGroup:group', 'engine:info',
     'trackpadGroup:group', 'blockGestures:toggle', 'swipeNavigation:toggle', 'pullToRefresh:toggle',
     'section:keyboard:group', 'shortcutsHelp:info', 'sidebarShortcut:shortcut', 'nextTab:shortcut', 'prevTab:shortcut', 'nextSpace:shortcut', 'prevSpace:shortcut',
-    'appShortcuts:group', 'focusAddress:shortcut', 'copyUrl:shortcut', 'togglePin:shortcut', 'reopenArchived:shortcut', 'littleArc:shortcut', 'addSplit:shortcut', 'spaceDigits:shortcut', 'itemDigits:shortcut', 'paneFocus:shortcut', 'paneMove:shortcut', 'resetShortcuts:button',
+    'appShortcuts:group', 'focusAddress:shortcut', 'copyUrl:shortcut', 'togglePin:shortcut', 'reopenArchived:shortcut', 'littleArc:shortcut', 'privateWindow:shortcut', 'addSplit:shortcut', 'spaceDigits:shortcut', 'itemDigits:shortcut', 'paneFocus:shortcut', 'paneMove:shortcut', 'resetShortcuts:button',
   ]);
   const f = byId(fields);
   assert.deepEqual([f.pullToRefresh.state, f.instantHighlights.state, f.engine.state], ['On', 'Off', ''], 'a switch’s word, Margin’s own');
@@ -181,7 +188,7 @@ test('the Settings page\'s categories: what a person changes most first; every f
   assert.equal(appearance.find((f) => f.id === 'unlinkTheme:mine')!.label, 'Unlink “Mine”');
   assert.deepEqual(ids('tabs'), ['archiveAfterHours', 'favoritesScope', 'memoryGroup', 'neverSleepSites', 'wakeAll']);
   assert.deepEqual(ids('browsing'), ['linksGroup', 'autoPeekPins', 'newTabHint', 'searchGroup', 'engine', 'trackpadGroup', 'blockGestures', 'swipeNavigation', 'pullToRefresh']);
-  assert.deepEqual(ids('keyboard'), ['shortcutsHelp', 'sidebarShortcut', 'nextTab', 'prevTab', 'nextSpace', 'prevSpace', 'appShortcuts', 'focusAddress', 'copyUrl', 'togglePin', 'reopenArchived', 'littleArc', 'addSplit', 'spaceDigits', 'itemDigits', 'paneFocus', 'paneMove', 'resetShortcuts'], 'its own heading goes: the page says Keyboard');
+  assert.deepEqual(ids('keyboard'), ['shortcutsHelp', 'sidebarShortcut', 'nextTab', 'prevTab', 'nextSpace', 'prevSpace', 'appShortcuts', 'focusAddress', 'copyUrl', 'togglePin', 'reopenArchived', 'littleArc', 'privateWindow', 'addSplit', 'spaceDigits', 'itemDigits', 'paneFocus', 'paneMove', 'resetShortcuts'], 'its own heading goes: the page says Keyboard');
   const shown = new Set(SETTINGS_CATEGORY_IDS.flatMap((c) => fieldsIn(all, c as any).map((f) => f.id)));
   assert.deepEqual(all.map((f) => f.id).filter((id) => !shown.has(id)), ['section:appearance', 'section:tabs', 'section:keyboard'], 'no field lost: only the categories\' own headings, the page\'s title');
   assert.equal(categoryOf('anything-new'), 'appearance', 'a field not listed still shows');
@@ -682,7 +689,7 @@ test('Settings: the search finds a setting by its words, or by another name for 
   const found = (q: string) => searchFields(all, q, offered).map((f) => f.isGroup ? `[${f.label}]` : f.id);
   assert.deepEqual(found('dock'), ['[Apps]', 'hideAppsFromDock'], 'by its name: not every row whose words mention the Dock');
   assert.deepEqual(found('from the menu or the dock'), ['[Apps › When Margin quits]', 'askBeforeQuit'], 'by what it does, where none is called that');
-  assert.equal(found('shortcut').filter((id) => !id.startsWith('[')).length, 17, 'every shortcut, the line on how, and the reset');
+  assert.equal(found('shortcut').filter((id) => !id.startsWith('[')).length, 18, 'every shortcut, the line on how, and the reset');
   assert.deepEqual(found('DEFAULT browser'), ['[Browsing › Links]', 'defaultBrowser']);
   assert.deepEqual(found('dark mode'), ['[Appearance]', 'theme'], 'what other people call it');
   assert.deepEqual(found('safari’s new'), found('safaris new'), 'an apostrophe or none');

@@ -3,12 +3,8 @@
     <div class="address-bar">
       <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
         <!-- icon: search --><svg class="line-icon shadcn-find" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg>
-        <m-if test="space.iconless">
-          <m-else>
-            <span class="shadcn-crumb" aria-hidden="true">{{space.emoji}}</span>
-            <!-- icon: chevron-right --><svg class="line-icon shadcn-sep" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg>
-          </m-else>
-        </m-if>
+        <span class="shadcn-crumb" data-swipe-swap m-class:iconless="{{space.iconless}}" aria-hidden="true">{{space.emoji}}</span>
+        <!-- icon: chevron-right --><svg class="line-icon shadcn-sep" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg>
         <m-if test="address.host">
           <span class="host">{{address.host}}</span>
           <m-else><span class="host hint">Search or Enter URL…</span></m-else>

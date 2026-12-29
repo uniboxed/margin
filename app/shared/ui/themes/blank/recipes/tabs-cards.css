@@ -1,0 +1,10 @@
+/* Index cards: a red line under the first one, the front one lifted off the pile. */
+.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row) {
+  border-radius: min(var(--k-r), 5px); color: var(--k-surface-fg);
+  background: linear-gradient(var(--k-accent), var(--k-accent)) 0 5px / 100% 1px no-repeat, var(--k-surface);
+  box-shadow: 0 0 0 1px var(--k-surface-line), 0 2px 3px rgb(0 0 0 / 13%);
+}
+.arcadia.blank .margin-sidebar :is(.tab, .pin) { padding-top: 5px; }
+.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row) :is(.icon, .row-sound, .title) { color: inherit; }
+.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row):hover { background: linear-gradient(var(--k-accent), var(--k-accent)) 0 5px / 100% 1px no-repeat, color-mix(in srgb, var(--k-accent) 7%, var(--k-surface)); }
+.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row).active { --row: var(--k-surface); color: var(--k-surface-fg); background: linear-gradient(var(--k-accent), var(--k-accent)) 0 0 / 100% 6px no-repeat, var(--k-surface); box-shadow: 0 0 0 1px var(--k-surface-line), 0 5px 14px rgb(0 0 0 / 24%); }

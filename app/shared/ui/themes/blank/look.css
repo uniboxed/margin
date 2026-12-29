@@ -1,0 +1,150 @@
+/* The window under a made theme (ui/theme-made.ts): what every one of them has, in its tokens. `--b-…` are the made sheet's
+   own: `--b-lit` the accent as it's seen on the wall, `--accent` as on paper; `--b-c1` to `4` and `--b-p1` to `4` four deep
+   and four pale colors that go together. What a feel changes: `--b-panel` (a panel's ground), `--b-panel-edge` (its edge and
+   shadow), `--b-field`, `--b-field-edge`, `--b-button`, `--b-button-ink`, `--b-button-edge`, `--b-pick`, `--b-pick-ink`, `--b-pick-edge` (what's chosen),
+   `--b-new`, `--b-new-ink`, `--b-new-edge` (New Tab). */
+.arcadia.blank {
+  --k-row-pad: 9px;
+  --k-icon-gap: 9px;
+  --k-shadow: 0 0 0 1px var(--k-surface-line), 0 10px 34px rgb(0 0 0 / 22%);
+  --frame-inset: 9px;
+  --b-panel: linear-gradient(var(--k-surface), var(--k-surface));
+  --b-panel-edge: var(--k-shadow);
+  --b-field: var(--k-field);
+  --b-field-edge: inset 0 0 0 var(--b-lw) var(--k-line);
+  --b-button: var(--k-accent);
+  --b-button-ink: var(--k-on-accent);
+  --b-button-edge: 0 0 #0000;
+  --b-quiet-edge: inset 0 0 0 1px var(--k-surface-line);
+  --b-pick: var(--k-select);
+  --b-pick-ink: var(--k-surface-fg);
+  --b-pick-edge: 0 0 #0000;
+  --own-paper: var(--k-surface); --own-ink: var(--k-surface-fg); --own-line: var(--k-surface-line);
+  --own-key: var(--k-accent); --own-on-key: var(--k-on-accent); --own-r: var(--k-r-card); --own-button-r: var(--b-button-r); --own-font: var(--k-font);
+  --own-edge: 1px solid var(--k-surface-line); --own-button: var(--k-surface); --own-on-button: var(--k-surface-fg); --own-button-edge: 1px solid var(--k-surface-line);
+  --own-main: var(--k-accent); --own-on-main: var(--k-on-accent);
+}
+/* On paper the palette already knows what reads on the accent. */
+.arcadia.blank,
+.arcadia.blank[m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar .m-swipe-ghost,
+.arcadia.blank[m-space-blend-past][m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar,
+.arcadia.blank.look-cards .margin-sidebar :is(.favorites, .space-title, .editor, .pins, .today-split, .tabs) { --on-accent: var(--k-on-accent); }
+/* On the wall the accent is the one that's told from it. */
+.arcadia.blank .margin-sidebar, .arcadia.blank .margin-sidebar .m-swipe-ghost { --accent: var(--b-lit); --on-accent: var(--b-on-lit); }
+.arcadia.blank .k-2 { fill: color-mix(in srgb, currentColor 22%, transparent); }
+
+/* The pattern lies round the page, its place cut out; a space's own background takes its place. */
+.blank .wall {
+  --l: var(--card-left); --r: calc(100% - var(--card-far) + var(--k-slid, 0px)); --t: calc(var(--card-top) + var(--k-lid, 0px)); --b: calc(100% - var(--card-inset) - var(--k-foot, 0px));
+  position: absolute; inset: 0; pointer-events: none; opacity: var(--k-ground); background: var(--b-pattern, none);
+  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, var(--l) var(--t), var(--r) var(--t), var(--r) var(--b), var(--l) var(--b), var(--l) var(--t));
+}
+/* (With the sidebar put away the bars are gone too, and the page has their place.) */
+.arcadia.blank:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --k-foot: 0px; --k-lid: 0px; --k-slid: 0px; }
+.blank[m-sidebar-fixed] .wall { --k-lid: 0px; --k-slid: 0px; }
+.blank[data-side="right"] .wall { --l: calc(var(--card-far) - var(--k-slid, 0px)); --r: calc(100% - var(--card-left)); }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: transparent; }
+.arcadia.blank:not([m-background]):is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: var(--b-pattern, linear-gradient(#0000, #0000)), var(--ground); }
+.arcadia.blank .card-edge { box-shadow: var(--b-edge), var(--b-shadow); }
+/* (An edge of ink or stitches is seen where a soft shadow isn't: the sidebar out over the page lies over it.) */
+.arcadia.blank:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { z-index: 1; }
+
+/* Over a space's own background what's written on the wall is written in that one's ink, whatever the wall's was. */
+.arcadia.blank[m-background]:not([m-space-blend-past]) .margin-sidebar, .arcadia.blank[m-space-blend-background] .margin-sidebar .m-swipe-ghost, .arcadia.blank[m-space-blend-past][m-space-blend-background] .margin-sidebar {
+  --k-fg: var(--m-fg); --k-muted: var(--m-fg-2); --k-field-fg: var(--m-fg); --address-fg: var(--m-fg); --b-lit-ink: var(--m-fg); --k-line: color-mix(in srgb, var(--m-fg) 22%, transparent); --k-active: var(--m-selected); --k-active-fg: var(--m-fg);
+}
+
+/* The list: the space's name, the favorites, the tabs, each a part of its own. What slides with a space is the name and the
+   tabs, cut a little past the sidebar's rows (their shadows). */
+.arcadia.blank .list { flex: 1; min-height: 0; display: flex; flex-direction: column; --m-swipe-bleed: 8px; }
+.arcadia.blank .name-slot { order: 1; }
+.arcadia.blank .list > .space-pane { order: 2; }
+.arcadia.blank.b-name-first .name-slot { order: -1; margin-bottom: 6px; }
+.arcadia.blank .margin-sidebar.m-swiping .name-slot { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.arcadia.blank .margin-sidebar.m-settling .name-slot { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.arcadia.blank:not(.look-strip) .strip-title, .arcadia.blank:not(.look-lid) .lid-title, .arcadia.blank:not(.look-foot) .open-page { display: none; }
+
+/* The space's name in its own face. */
+.arcadia.blank .margin-sidebar .space-title { height: max(var(--k-row), calc(var(--b-name-line) + 4px)); padding: 0 4px 0 3px; color: var(--k-fg); }
+.arcadia.blank .margin-sidebar .space-title .emoji { color: inherit; }
+.arcadia.blank .margin-sidebar .space-title .title { font-family: var(--b-name); font-size: var(--b-name-size); line-height: var(--b-name-line); font-weight: var(--b-name-weight); letter-spacing: var(--b-name-space); text-transform: var(--b-name-case); }
+
+/* A hidden tip sticking past the end of the taskbar counts in the width of its spaces. Only the tip that's
+   asked for needs to be positioned on its button (ui/behaviors/fit.ts). With names the tip isn't shown. */
+.arcadia.blank.look-foot .margin-sidebar .chip:not([m-hover-hint]) { position: static; }
+.arcadia.blank.look-names:not([data-sidebar="hidden"], [data-sidebar="peek"]) .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip-tip { display: none; }
+/* In the sidebar keep the room for the icons, even on pale glass. */
+.arcadia.blank.look-names:is([data-sidebar="hidden"], [data-sidebar="peek"]) .spaces .chip[m-hover-hint] .chip-tip { visibility: visible; }
+.arcadia.blank .margin-sidebar .chip:not(.active):not(:hover) .chip-icon { filter: saturate(.75); }
+.blank .chip.iconless .chip-icon { display: block; font: 700 10px/18px system-ui; text-shadow: none; }
+.arcadia.blank .spaces:not([m-crowded]) .chip.iconless:not(.making) .chip-face::after { display: none; }
+.arcadia.blank:is([data-sidebar="hidden"], [data-sidebar="peek"]).look-names .spaces .chip .look-name { display: none; }
+.arcadia.blank:is([data-sidebar="hidden"], [data-sidebar="peek"]).look-names .spaces .chip .chip-icon { display: block; }
+.arcadia.blank:is([data-sidebar="hidden"], [data-sidebar="peek"]).look-names .spaces .chip .chip-face { padding: 0; }
+
+/* Rows and favorites. */
+.arcadia.blank .margin-sidebar .new-tab-row { color: var(--b-new-ink, color-mix(in srgb, var(--k-fg) 55%, var(--k-muted))); background: var(--b-new, none); box-shadow: var(--b-new-edge, none); }
+.arcadia.blank .margin-sidebar .new-tab-row .plus { color: inherit; }
+.arcadia.blank .mini-player { box-shadow: var(--b-card-edge, 0 0 0 1px var(--k-surface-line)); }
+/* The next player peeks up 7px behind the first. Its pale top needs its own room below the last tab. */
+.arcadia.blank .mini-player:has(.mini-card + .mini-card) { margin-top: 8px; }
+.arcadia.blank .mini-card { background: var(--b-panel); }
+.arcadia.blank .margin-sidebar .today-split .rule { background: var(--k-line); height: max(1px, var(--b-lw)); }
+.arcadia.blank .favorites { gap: 6px; }
+.arcadia.blank .favorite-tile { box-shadow: var(--b-field-edge); }
+.arcadia.blank .favorite-tile .avatar { width: var(--b-icon, 18px); height: var(--b-icon, 18px); }
+.arcadia.blank .favorite-tile .avatar.app { width: calc(var(--b-icon, 18px) + 4px); height: calc(var(--b-icon, 18px) + 4px); }
+.arcadia.blank .favorite-tile.active { background: var(--k-active); box-shadow: inset 0 0 0 1.5px var(--b-lit); }
+.arcadia.blank .margin-sidebar .address { background: var(--b-field); box-shadow: var(--b-field-edge); }
+.arcadia.blank .margin-sidebar .address .hint { color: inherit; opacity: .9; }
+
+/* Panels. */
+.arcadia.blank .tab-menu, .arcadia.blank m-menu[m-creation] .tab-menu, .arcadia.blank :is(.palette, .notice, .prompt, .folder-card, .toast-pill, m-site-panel, m-tool-hint) { background: var(--b-panel); box-shadow: var(--b-panel-edge); }
+.arcadia.blank m-menu .tab-menu { --selection: var(--b-pick); }
+/* (A toast and the card of a new version are paper too, whatever the wall is: their words are paper's.) */
+.arcadia.blank .toast-pill { color: var(--k-surface-fg); }
+.arcadia.blank .toast-pill .toast-action { background: var(--k-select); color: inherit; }
+.arcadia.blank .toast-pill .toast-action:focus-visible { outline-color: var(--k-accent); }
+.arcadia.blank .release-card { background: var(--k-surface); }
+/* (A space being edited, or made, on the wall: its quiet buttons in the wall's own ink, whole.) */
+.arcadia.blank .margin-sidebar .theme-choice, .arcadia.blank .margin-sidebar .editor .actions button:not(.primary), .arcadia.blank .margin-sidebar :is(.ns-cancel, .ns-chip) { color: var(--fg); }
+.arcadia.blank .margin-sidebar :is(.theme-choice:not([aria-checked=true]), .ns-chip) { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent); }
+.arcadia.blank .margin-sidebar :is(.theme-choice:not(:hover, [aria-checked=true]), .ns-chip) { background: none; }
+/* (Margin's start, held up: its words and two choices in paper's ink.) */
+.arcadia.blank > m-startup, .arcadia.blank > m-startup [m-startup-action] { color: var(--k-surface-fg); }
+.arcadia.blank m-menu .menu-item[aria-expanded=true]:not([m-hover-away]), .arcadia.blank m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert), .arcadia.blank m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--b-pick); color: var(--b-pick-ink); box-shadow: var(--b-pick-edge); }
+.arcadia.blank .palette .result[aria-selected="true"] { background: var(--b-button); color: var(--b-button-ink); box-shadow: var(--b-button-edge); }
+/* (The accent is as light as its words can take: none of them see-through.) */
+.arcadia.blank .palette .result[aria-selected="true"] :is(.badge, .detail) { opacity: 1; }
+.arcadia.blank .palette { --pick-ink: var(--b-button-ink); }
+.arcadia.blank .palette .query { font-family: var(--k-font); }
+.arcadia.blank :is(.notice, .prompt) button.primary { background: var(--b-button); color: var(--b-button-ink); box-shadow: var(--b-button-edge); border-radius: var(--b-button-r); }
+
+/* Settings, New Tab, the Library. */
+.arcadia.blank .settings-page { font-family: var(--k-font); }
+.arcadia.blank :is(.settings-title, .pane-title, .lib-top h2, .prompt-title) { font-family: var(--b-name); font-weight: var(--b-name-weight); letter-spacing: var(--b-name-space); text-transform: var(--b-name-case); }
+.arcadia.blank .pane-help { color: color-mix(in srgb, var(--k-surface-muted) 60%, var(--k-surface-fg)); }
+.arcadia.blank .settings-title { font-size: calc(var(--b-name-size) * .6 + 12px); line-height: 1.25; }
+.arcadia.blank .pane-title { font-size: calc(var(--b-name-size) * .5 + 15px); line-height: 1.25; }
+.arcadia.blank:not(.b-colored) .settings-category .category-icon { color: var(--b-accent-ink); background: none; }
+.arcadia.blank:not(.b-colored) .settings-category .category-icon svg { width: 18px; height: 18px; }
+.arcadia.blank .settings-category.selected { background: var(--b-pick); color: var(--b-pick-ink); box-shadow: var(--b-pick-edge); }
+.arcadia.blank:not(.b-colored) .settings-category.selected .category-icon { color: inherit; }
+.arcadia.blank .library .lib-section { color: var(--fg); --lib-label: 80%; }
+.arcadia.blank .library .lib-section.active, .arcadia.blank .lib-section.active .routing { color: var(--b-lit-ink); }
+.arcadia.blank .setting-rows { border: 0; background: var(--b-panel); box-shadow: var(--b-card-edge, inset 0 0 0 max(1px, var(--b-lw)) var(--k-surface-line)); }
+.arcadia.blank .settings-form :is(select, button:not(.swatch, .toggle), input[type="text"], input[type="search"]), .arcadia.blank .settings-search { border-color: transparent; border-radius: var(--b-button-r); box-shadow: var(--b-quiet-edge); }
+.arcadia.blank .settings-form input.toggle:checked { background: var(--b-button); }
+.arcadia.blank .settings-form input.toggle:checked::before { background: var(--b-button-ink); }
+
+@media (prefers-contrast: more) {
+  .arcadia.blank { --k-line: var(--k-muted); --k-surface-line: var(--k-surface-muted); --b-lw: 1px; }
+  .arcadia.blank .wall { opacity: calc(var(--k-ground) * .4); }
+}
+@layer margin-panels {
+  :host { --ui-font: var(--k-font); font-family: var(--k-font); }
+  .ui-title { font-family: var(--b-name); font-weight: var(--b-name-weight); text-transform: var(--b-name-case); }
+  .ui-button.ui-on, .ui-tab.ui-on { color: var(--k-surface-fg); }
+  .ui-main { background: var(--b-button); color: var(--b-button-ink); box-shadow: var(--b-button-edge); border-radius: var(--b-button-r); }
+  .ui-card { border-radius: var(--k-r-card); }
+}

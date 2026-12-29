@@ -1,0 +1,7 @@
+/* A strip on the page's own box: where one is, and what it's called. */
+.arcadia.blank { --k-lid: 42px; }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .lid { background: var(--b-bar, var(--b-panel)); color: var(--b-bar-ink, var(--k-surface-fg)); box-shadow: 0 0 0 var(--b-lw) var(--k-line), inset 0 -1px 0 var(--k-surface-line); }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .lid .address-bar { order: 1; flex: 0 1 320px; height: 28px; }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .lid .address { --address-fg: var(--b-bar-ink, var(--k-surface-fg)); color: var(--b-bar-ink, var(--k-surface-fg)); background: color-mix(in srgb, currentColor 7%, transparent); box-shadow: none; }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .lid .address-tools { top: 0; }
+.blank .lid-title { order: 2; flex: 1 1 auto; min-width: 0; padding: 0 12px; overflow: hidden; font-family: var(--b-name); font-size: 14px; font-weight: 600; text-align: right; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }

@@ -1,0 +1,4 @@
+/* A ruled list: a line under each, the front one marked at the edge. */
+.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row, .folder, .new-tab-row) { border-radius: 0; padding-inline: 4px; box-shadow: inset 0 -1px 0 var(--k-line); }
+.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row).active { --row: transparent; background: none; color: var(--b-lit-ink); font-weight: 750; box-shadow: inset 0 -2px 0 var(--b-lit); }
+.arcadia.blank .margin-sidebar .split-row { padding-inline: 0; }

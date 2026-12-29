@@ -411,6 +411,12 @@ impl Core {
                 let ok = self.pip_press(window, k, &payload);
                 return json!({ "route": "answer", "value": { "ok": ok, "result": ok } });
             }
+            // (A browser's private window, an item of Margin's in memory only: private.rs.)
+            k if k.starts_with("private.") => {
+                return self.private_press(window, k, &payload).unwrap_or_else(
+                    || json!({ "route": "answer", "value": { "ok": false, "error": "no private window" } }),
+                );
+            }
             // (A quick window's bar, Margin's own over its Safari window: quick.rs `quick_press`; one that's gone: nothing.)
             k if k.starts_with("quick.") => {
                 return self.quick_press(k, &payload).unwrap_or_else(
@@ -426,6 +432,10 @@ impl Core {
                 // out of sight behind it. With nothing shown yet ⌘W did nothing while a first page loaded, 2026-12-29.)
                 let Some(w) = window else { return none() };
                 let Some(item) = self.front_in(w) else { return none() };
+                if self.private(&item).is_some() {
+                    self.close_private(&item);
+                    return ok();
+                }
                 // (A split shown is one row of the tab list: ⌘W closes the whole of it, Tirth 2026-12-06.)
                 let split = if self.shown_in(w).as_ref() == Some(&item) {
                     self.layout_of(w).is_some_and(|l| l.split.is_some())

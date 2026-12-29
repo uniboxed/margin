@@ -206,7 +206,7 @@
 .dos[data-paper="#fdcb6e"], .dos [data-paper="#fdcb6e"] { --d-paper: light-dark(#ffffff, #aaaaaa); --d-line: light-dark(#555555, #000000); --d-head: #000000; --d-strong: #000000; --d-cur: light-dark(#aaaaaa, #000000); }
 /* On a space's own background there is no paper: its letters and lines are Margin's for that background, its bars the
    two turned round. */
-.arcadia.dos[m-background], .arcadia.dos[m-background] .space-pane:not(.m-swipe-ghost), .arcadia.dos[m-space-blend-background] .m-swipe-ghost {
+.arcadia.dos[m-background], .arcadia.dos[m-background] .space-pane:not(.m-swipe-ghost), .arcadia.dos[m-space-blend-background] :is(.m-swipe-ghost, .m-space-coming) {
   --d-paper: transparent;
   --d-ground: var(--m-bg);
   --d-ink: var(--m-fg);

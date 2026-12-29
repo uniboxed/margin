@@ -67,6 +67,7 @@ export const APP_SHORTCUT_FIELDS = Object.freeze({
   togglePin: 'Pin or unpin the tab',
   reopenArchived: 'Reopen the last archived tab',
   littleArc: 'Open a Quick Tab', // (the stored key keeps its first name: settings.appKeys.littleArc)
+  privateWindow: 'Open a private window',
   addSplit: 'Add a split view',
   askIntelligence: 'Ask Smart Intelligence',
   editTheme: 'Edit the theme',
@@ -137,6 +138,8 @@ export function currentShortcuts(settings: any, keyDefaults: unknown): Record<st
     const shown = saved == null || kd.readAsDefault[command!]?.includes(saved) ? fallback : saved;
     out[id] = isAppKey(id) ? appKeyValue(id, shown) ?? '' : shown;
   }
+  // Older settings can already give ⇧⌘N to another command. It keeps the key, as in the core's bindings_from.
+  if (out.privateWindow && Object.entries(out).some(([id, key]) => id !== 'privateWindow' && combosOf(id, key).includes(out.privateWindow))) out.privateWindow = '';
   return out;
 }
 
@@ -438,7 +441,7 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
     }));
   }
   // The browser web pages open in, and what each browser needs (Margin.app on the Mac: `features.browserChoice`).
-  if (f.browserChoice) list.push(...browserFields(s, status, ui.browser ?? null));
+  if (f.browserChoice) list.push(...browserFields(s, status, ui.browser ?? null, !!f.privateWindows));
   // The active theme's own settings: after Margin's, under their own heading, so they don't read as Margin's.
   list.push(...themeOwnFields(s, ui.theme ?? null));
   // Keyboard shortcuts: recorded by pressing them. Their defaults are the core's for this OS (`features.shortcuts`):
@@ -499,6 +502,9 @@ const ACCESS_HOW: Record<Exclude<Access, 'on'>, string> = {
   protection: 'macOS asks for your permission first. In System Settings, open Privacy & Security, then System & App Protection Override, and allow Margin for every app.',
 };
 export const BROWSER_CHOICE = 'webBrowser';
+/** The browser private windows open in (margin-core session/private.rs `private_browser`); nothing kept: as web pages. */
+export const PRIVATE_CHOICE = 'privateBrowser';
+const SAME_BROWSER = 'same';
 export const BROWSER_GROUP = 'browserGroup:';
 export const BROWSER_NEED = 'browserNeed:';
 export const BROWSER_FIX = 'browserFix:';
@@ -585,7 +591,7 @@ export function browserList(setup: unknown): BrowserFacts[] {
 
 /** Settings › Browsers' fields: the choice, the steps the chosen one still needs, and a line for each other one here;
  *  `shown`, another one whose steps were asked for (its line here, a page's card), with its steps in place of its line. */
-function browserFields(s: any, status: SettingsStatus, shown: string | null): SettingsField[] {
+function browserFields(s: any, status: SettingsStatus, shown: string | null, privateWindows: boolean): SettingsField[] {
   const browsers = browserList(s.browserSetup);
   if (!browsers.length) return [];
   const said = (s.browserSetup as { chosen?: unknown }).chosen;
@@ -613,6 +619,18 @@ function browserFields(s: any, status: SettingsStatus, shown: string | null): Se
     options: browsers.map((b) => ({ id: b.id, label: b.installed ? nameOf(b) : `${nameOf(b)} (not installed)`, selected: b.id === chosen.id, disabled: !b.installed })),
     status: word, error: !!status[BROWSER_CHOICE]?.error,
   }));
+  if (privateWindows) {
+    // (The ones that are set up; and the one chosen, whatever became of it since: never another in its place.)
+    const kept = browsers.find((b) => b.id === s[PRIVATE_CHOICE]);
+    const offered = browsers.filter((b) => b.id === kept?.id || !missing(b).length);
+    out.push(field({
+      id: PRIVATE_CHOICE, kind: 'choice', label: 'Open private windows in',
+      help: 'Private windows open inside Margin. Margin keeps nothing of them.',
+      value: kept?.id ?? SAME_BROWSER,
+      options: [{ id: SAME_BROWSER, label: 'Same as web pages', selected: !kept }, ...offered.map((b) => ({ id: b.id, label: missing(b).length ? `${nameOf(b)} (needs one step)` : nameOf(b), selected: b.id === kept?.id }))],
+      status: status[PRIVATE_CHOICE]?.text ?? '', error: !!status[PRIVATE_CHOICE]?.error,
+    }));
+  }
   const ready = (b: BrowserFacts) => field({ id: `${BROWSER_NEED}${b.id}:ready`, kind: 'info', label: `${nameOf(b)} is ready.${b === chosen && b.running === false ? ' It opens with your first page.' : ''}`, isReady: true });
   const stepsOf = (b: BrowserFacts) => {
     const steps = missing(b);
@@ -730,7 +748,7 @@ const SETTINGS_GROUPS: Readonly<Record<SettingsCategory, readonly Placed[]>> = O
     { id: 'shortcuts', label: '', fields: ['shortcutsHelp', ...Object.keys(SHORTCUT_FIELDS)] },
     { id: 'appShortcuts', label: 'Tabs, spaces, split views and more', fields: [...Object.keys(APP_SHORTCUT_FIELDS), 'resetShortcuts'] },
   ],
-  browser: [{ id: 'browsers', label: '', fields: [`${BROWSER_FIX}margin:access`, BROWSER_CHOICE, new RegExp(`^(${BROWSER_GROUP}|${BROWSER_NEED}|${BROWSER_FIX}|${BROWSER_STEPS})`)] }],
+  browser: [{ id: 'browsers', label: '', fields: [`${BROWSER_FIX}margin:access`, BROWSER_CHOICE, PRIVATE_CHOICE, new RegExp(`^(${BROWSER_GROUP}|${BROWSER_NEED}|${BROWSER_FIX}|${BROWSER_STEPS})`)] }],
   apps: [
     { id: 'dockGroup', label: '', fields: ['hideAppsFromDock'] },
     { id: 'quitGroup', label: 'When Margin quits', fields: ['appsAtQuit', 'askBeforeQuit'] },
@@ -802,7 +820,7 @@ const OTHER_WORDS: Record<string, string> = {
   engine: 'search engine google duckduckgo bing', searchWith: 'search engine google duckduckgo bing ecosia yahoo brave default', searchSuggestions: 'autocomplete privacy palette', forgetPalette: 'privacy delete palette reset',
   keepHistory: 'privacy', clearHistory: 'privacy delete erase', blockGestures: 'pinch bounce swipe', pullToRefresh: 'refresh', autoPip: 'pip',
   openAtSignIn: 'login start boot launch', hideAppsFromDock: 'icon', askBeforeQuit: 'close exit warn', appsAtQuit: 'close exit',
-  [BROWSER_CHOICE]: 'safari chrome edge brave firefox default', resetShortcuts: 'keys hotkeys restore defaults',
+  [BROWSER_CHOICE]: 'safari chrome edge brave firefox default', [PRIVATE_CHOICE]: 'private incognito inprivate secret', resetShortcuts: 'keys hotkeys restore defaults',
   smartIntelligence: 'ai',
 };
 const plainWords = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '');
@@ -1121,6 +1139,8 @@ export function saveField(f: SettingsField | null | undefined, value: any, setti
     const b = browserList(settings?.browserSetup).find((x) => x.id === value);
     return b?.installed && value !== f.value ? patch({ [BROWSER_CHOICE]: value }) : null;
   }
+  // The browser of private windows: nothing kept, the same as web pages.
+  if (f.id === PRIVATE_CHOICE) return f.options.some((o) => o.id === value) && value !== f.value ? patch({ [PRIVATE_CHOICE]: value === SAME_BROWSER ? null : value }) : null;
   // (A length is chosen, a number of hours kept.)
   if (f.id === 'archiveAfterHours') return f.options.some((o) => o.id === value) && value !== f.value ? patch({ archiveAfterHours: Number(value) }) : null;
   switch (f.kind) {
