@@ -1,7 +1,7 @@
-/* The foot: three widgets, the Library a round one, the spaces a pill, + the round one turned black. (With six spaces and more
+/* The foot: three widgets, the Library a round one, the spaces a pill, + the round one turned black. (With five spaces and more
    both give way in a narrow sidebar, so seven are 20px wide each from 210 on.) */
 .dots .margin-sidebar .bar { --round: 38px; --room: 4px; position: relative; z-index: 5; flex: none; display: grid; grid-template-columns: var(--round) minmax(0, 1fr) var(--round); gap: var(--room); height: 38px; margin: 0 0 10px; color: var(--k-fg); --fg: var(--k-fg); --ink: var(--k-fg); --hover: var(--k-hover); }
-.dots .margin-sidebar .bar:has(.chip:nth-of-type(6)) { --round: clamp(24px, (var(--width) - 210px) * .28 + 24px, 38px); --room: clamp(2px, (var(--width) - 210px) * .045 + 2px, 4px); margin-inline: clamp(-4px, (var(--width) - 234px) / 3, 0px); }
+.dots .margin-sidebar .bar:has(.chip:nth-of-type(5)) { --round: clamp(24px, (var(--width) - 210px) * .28 + 24px, 38px); --room: clamp(2px, (var(--width) - 210px) * .045 + 2px, 4px); margin-inline: clamp(-4px, (var(--width) - 234px) / 3, 0px); }
 .dots .margin-sidebar .bar .bar-button { position: relative; display: grid; place-items: center; width: auto; height: 38px; padding: 0; border-radius: 19px; background: var(--card); box-shadow: var(--line); color: var(--k-fg); }
 .dots .margin-sidebar .bar .bar-button::before { display: none; }
 .dots .margin-sidebar .bar .bar-button:hover { background: var(--k-field-hover); }
@@ -43,7 +43,7 @@
 /* Its name, over the bar after a moment. */
 .dots .margin-sidebar .chip-tip { position: absolute; z-index: 3; left: 0; right: 0; bottom: calc(100% + 8px); display: flex; align-items: center; justify-content: center; gap: 10px; height: 36px; padding: 0 16px; border-radius: 18px; background: var(--turned); color: var(--on-turned); font-size: 14px; font-weight: 600; line-height: 20px; white-space: nowrap; visibility: hidden; pointer-events: none; }
 .dots .margin-sidebar .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.dots .margin-sidebar .tip-profile { flex: none; max-width: 90px; overflow: hidden; text-overflow: ellipsis; font-weight: 450; opacity: .8; }
+.dots .margin-sidebar .tip-profile { flex: 0 9999 auto; min-width: 0; max-width: 90px; overflow: hidden; text-overflow: ellipsis; font-weight: 450; opacity: .8; }
 .dots .margin-sidebar .tip-keys { flex: none; display: flex; gap: 1px; font-weight: 450; opacity: .8; }
 .dots .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 420ms; }
 .dots[m-list-more] .margin-sidebar .bar { box-shadow: none; }

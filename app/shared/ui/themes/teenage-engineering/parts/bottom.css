@@ -1,8 +1,8 @@
 /* The foot, one row of keys as high as the window's: the spaces' marks over a fader, whose orange cap stands under the one in
-   front. (With room for it, below: the knob. With six spaces and more the two keys give way in a narrow sidebar: seven marks
+   front. (With room for it, below: the knob. With five spaces and more the two keys give way in a narrow sidebar: seven marks
    are 20px wide each from 200 on.) */
 .teenage-engineering .margin-sidebar .bar { --key-w: calc(36px + clamp(0px, (var(--width) - 200px) * .0625, 4px)); position: relative; z-index: 5; flex: none; display: grid; grid-template-columns: var(--key-w) minmax(0, 1fr) var(--key-w); gap: 1px; height: 40px; color: var(--k-fg); }
-.teenage-engineering .margin-sidebar .bar:has(.chip:nth-of-type(6)) { --key-w: clamp(23px, (var(--width) - 200px) / 2 + 23px, 40px); }
+.teenage-engineering .margin-sidebar .bar:has(.chip:nth-of-type(5)) { --key-w: clamp(23px, (var(--width) - 200px) / 2 + 23px, 40px); }
 .teenage-engineering .margin-sidebar .bar > * { background: var(--face); box-shadow: var(--tile); }
 .teenage-engineering .margin-sidebar .bar > :first-child { border-radius: 0 0 0 6px; }
 .teenage-engineering .margin-sidebar .bar > :last-child { border-radius: 0 0 6px 0; }
@@ -53,9 +53,10 @@
   .teenage-engineering :is(.te-knob, .te-knob i) { transition: transform 220ms var(--turn); }
 }
 /* Its name, over the foot after a moment. */
-.teenage-engineering .margin-sidebar .chip-tip { position: absolute; z-index: 3; bottom: calc(100% + 5px); left: 50%; display: flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: 190px; height: 24px; padding: 0 8px; border-radius: 3px; background: var(--glass); box-shadow: var(--glass-edge), 0 4px 12px rgb(0 0 0 / 30%); color: var(--glass-ink); font-size: 12px; line-height: 24px; white-space: nowrap; transform: translateX(-50%); visibility: hidden; pointer-events: none; }
+.teenage-engineering .margin-sidebar .chip-tip { position: absolute; z-index: 3; bottom: calc(100% + 5px); left: 50%; display: flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: min(190px, var(--width) - 12px); height: 24px; padding: 0 8px; border-radius: 3px; background: var(--glass); box-shadow: var(--glass-edge), 0 4px 12px rgb(0 0 0 / 30%); color: var(--glass-ink); font-size: 12px; line-height: 24px; white-space: nowrap; transform: translateX(-50%); visibility: hidden; pointer-events: none; }
 .teenage-engineering .margin-sidebar .chip-tip .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .teenage-engineering .margin-sidebar .chip-tip :is(.tip-profile, .tip-keys) { flex: none; color: var(--glass-dim); font: 500 11px/24px var(--tech); }
+.teenage-engineering .margin-sidebar .chip-tip .tip-profile { flex: 0 9999 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .teenage-engineering .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 420ms; }
 .teenage-engineering .margin-sidebar .chip:focus-visible .chip-tip { visibility: visible; transition: none; }
 .teenage-engineering.m-dragging .margin-sidebar .chip-tip { display: none; }
@@ -77,6 +78,8 @@
   .teenage-engineering .te-knob i::before { content: ""; position: absolute; left: calc(50% - 1.5px); top: 3px; width: 3px; height: 15px; border-radius: 1px; background: var(--knob-mark); box-shadow: 0 0 0 .5px rgb(0 0 0 / 25%); }
   .teenage-engineering .margin-sidebar .spaces { display: block; height: auto; }
   .teenage-engineering .margin-sidebar .chip { --a: calc((var(--i) - 1 - (var(--n) - 1) / 2) * var(--step)); position: absolute; left: calc(50% - 13px); bottom: 16px; display: block; min-width: 0; padding: 0; width: 26px; height: 26px; transform: translate(calc(sin(var(--a)) * var(--rx)), calc(cos(var(--a)) * -1 * var(--ry))); }
+  /* (Its name over the whole ring, in the middle: from its own mark, at an end of the arc, it'd run out of the sidebar.) */
+  .teenage-engineering .margin-sidebar .chip-tip { bottom: calc(100% + 5px + (1 - cos(var(--a))) * var(--ry)); transform: translateX(calc(-50% - sin(var(--a)) * var(--rx))); }
   .teenage-engineering .margin-sidebar .chip.making { --i: calc(var(--n) + 1); }
   .teenage-engineering .margin-sidebar .chip-face { width: 100%; height: 100%; }
   /* The tick between the knob and a mark. */

@@ -1,8 +1,8 @@
 /* The foot: the Library and "+" as ghost buttons, the spaces between them as tabs on one track. */
 /* (--n: 0 in a sidebar 200 across, 4px from 264 on.) */
 .shadcn .margin-sidebar .bar { container-type: inline-size; --n: clamp(0px, (var(--width) - 200px) * .0625, 4px); --b: calc(28px + var(--n)); position: relative; flex: none; display: grid; grid-template-columns: var(--b) minmax(0, 1fr) var(--b); column-gap: 4px; align-items: center; height: 44px; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad); }
-/* (From six spaces on the buttons and the row's ends give way first: seven are 20px wide each in a sidebar of 200.) */
-.shadcn .margin-sidebar .bar:has(.chip:nth-of-type(6)) { --b: clamp(24px, (var(--width) - 200px) / 4 + 24px, 32px); column-gap: 2px; padding: 0 clamp(2px, (var(--width) - 200px) * .1875 + 2px, var(--pad)); }
+/* (From five spaces on the buttons and the row's ends give way first: seven are 20px wide each in a sidebar of 200.) */
+.shadcn .margin-sidebar .bar:has(.chip:nth-of-type(5)) { --b: clamp(24px, (var(--width) - 200px) / 4 + 24px, 32px); column-gap: 2px; padding: 0 clamp(2px, (var(--width) - 200px) * .1875 + 2px, var(--pad)); }
 .shadcn[m-list-more] .margin-sidebar .bar { box-shadow: 0 -1px 0 var(--bar-rule); }
 .shadcn .margin-sidebar .bar .bar-button { color: var(--muted); }
 .shadcn .margin-sidebar .bar .bar-button:hover, .shadcn .margin-sidebar .bar .add[aria-expanded="true"] { color: var(--fg); background: var(--hover); }
@@ -33,14 +33,15 @@
 .shadcn .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(5)) .chip:not(.active, :hover) .chip-icon { visibility: hidden; }
 .shadcn .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(5)) .chip:not(.active, :hover) .chip-face::after { left: 50%; top: 50%; width: min(5px, 100% - 1.5px); height: auto; aspect-ratio: 1; translate: -50% -50%; opacity: 1; }
 .shadcn .margin-sidebar .spaces .chip.making { flex: 0 0 28px; pointer-events: none; }
-/* A space's tip while it's a dot: over the foot, its name and its key. */
-.shadcn .margin-sidebar .chip-tip { position: absolute; z-index: 5; left: 50%; bottom: calc(100% - 4px); display: flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: calc(100% - 16px); height: 28px; padding: 0 5px 0 10px; border-radius: 6px; background: light-dark(#0a0a0a, #fafafa); color: light-dark(#fafafa, #0a0a0a); font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap; transform: translateX(-50%); visibility: hidden; pointer-events: none; }
+/* A space's tip: over the foot, its name and its key. */
+.shadcn .margin-sidebar .chip-tip { position: absolute; z-index: 5; left: 50%; bottom: calc(100% - 4px); display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: max-content; max-width: calc(100% - 16px); height: 28px; padding: 0 5px 0 10px; border-radius: 6px; background: light-dark(#0a0a0a, #fafafa); color: light-dark(#fafafa, #0a0a0a); font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap; transform: translateX(-50%); visibility: hidden; pointer-events: none; }
 .shadcn .margin-sidebar .chip-tip:not(:has(.tip-keys)) { padding-right: 10px; }
 .shadcn .margin-sidebar .tip-name { min-width: 0; overflow: hidden; line-height: 16px; text-overflow: ellipsis; }
-.shadcn .margin-sidebar .tip-profile { flex: none; max-width: 120px; overflow: hidden; opacity: .72; line-height: 16px; text-overflow: ellipsis; }
+.shadcn .margin-sidebar .tip-profile { flex: 0 9999 auto; min-width: 0; max-width: 120px; overflow: hidden; opacity: .72; line-height: 16px; text-overflow: ellipsis; }
+@container (width < 170px) { .shadcn .margin-sidebar .tip-profile { display: none; } }
 .shadcn .margin-sidebar .tip-keys { display: flex; gap: 2px; }
 .shadcn .margin-sidebar .tip-key { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 4px; background: light-dark(rgb(255 255 255 / 20%), rgb(0 0 0 / 10%)); font-size: 11px; }
-.shadcn .margin-sidebar .spaces[m-crowded] .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 400ms; }
+.shadcn .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 400ms; }
 .arcadia.shadcn[m-starting] .spaces { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   .shadcn .margin-sidebar .bar .add .plus-icon { transition: transform 150ms ease-out; }

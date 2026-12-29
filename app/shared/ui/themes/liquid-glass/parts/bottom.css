@@ -1,8 +1,8 @@
-/* The foot: the Library, the spaces and New on one capsule, the space in front on a lens. (With six spaces and more it runs
+/* The foot: the Library, the spaces and New on one capsule, the space in front on a lens. (With five spaces and more it runs
    nearer the edges of a narrow sidebar and its two buttons give way: seven are 20px wide each from 200 on.) */
 .liquid-glass .margin-sidebar .bar { container-type: inline-size; --n: clamp(0px, (var(--width) - 200px) * .0625, 4px); position: relative; flex: none; display: grid; grid-template-columns: calc(22px + var(--n) * 3) minmax(0, 1fr) calc(22px + var(--n) * 3); align-items: center; height: 42px; margin: 0 0 18px; padding: 0 calc(2px + var(--n) * .5); background: none; box-shadow: none; border: 0; }
 .arcadia.liquid-glass .margin-sidebar > .bar { z-index: 5; }
-.liquid-glass .margin-sidebar .bar:has(.chip:nth-of-type(6)) { --end: clamp(19px, (var(--width) - 200px) / 4 + 19px, 34px); --out: clamp(10px - var(--pad), 10px - var(--pad) + (var(--width) - 200px) / 4, 0px); grid-template-columns: var(--end) minmax(0, 1fr) var(--end); margin-inline: var(--out); padding: 0 1px; }
+.liquid-glass .margin-sidebar .bar:has(.chip:nth-of-type(5)) { --end: clamp(20px, (var(--width) - 200px) / 4 + 20px, 34px); --out: clamp(9px - var(--pad), 9px - var(--pad) + (var(--width) - 200px) / 4, 0px); grid-template-columns: var(--end) minmax(0, 1fr) var(--end); margin-inline: var(--out); padding: 0 1px; }
 .arcadia.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { margin-bottom: 10px; }
 .liquid-glass .look-dock { position: absolute; z-index: -1; inset: 0; border-radius: 21px; background: var(--glass); box-shadow: var(--glass-edge); }
 .liquid-glass .margin-sidebar .bar .bar-button { position: relative; display: grid; place-items: center; width: auto; height: 34px; padding: 0; border-radius: 17px; background: none; color: var(--k-fg); outline: 0; }
@@ -47,7 +47,7 @@
 .liquid-glass .chip-tip { position: absolute; z-index: 6; left: 0; right: 0; bottom: calc(100% + 8px); width: max-content; max-width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 9px 0 13px; border-radius: 15px; background: var(--k-surface); box-shadow: var(--rim), var(--k-shadow); color: var(--k-surface-fg); font: 550 12px/16px var(--k-font); white-space: nowrap; visibility: hidden; opacity: 0; pointer-events: none; }
 .liquid-glass .chip-tip:not(:has(.tip-keys)) { padding-right: 13px; }
 .liquid-glass .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.liquid-glass .tip-profile { flex: none; color: var(--k-surface-muted); font-weight: 450; }
+.liquid-glass .tip-profile { flex: 0 9999 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--k-surface-muted); font-weight: 450; }
 .liquid-glass .tip-keys { flex: none; display: flex; gap: 2px; }
 .liquid-glass .tip-key { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 6px; background: var(--k-select); color: var(--k-surface-muted); font: 550 11px/14px var(--k-font); }
 .liquid-glass .chip:is([m-hover-hint], :focus-visible) .chip-tip { visibility: visible; opacity: 1; }
