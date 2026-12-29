@@ -272,6 +272,29 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await page.mouse.up();
       });
 
+      await t.test('a drag past the list, down to a space\'s icon, leaves a list whose rows are all in sight where it is', async () => {
+        await mount(page, { count: 8 });
+        // (Every row in sight, some of the room under them not.)
+        for (let height = 860; height > 400 && await page.locator('.tabs-section').first().evaluate((el) => el.scrollHeight - el.clientHeight) < 30; height -= 20) {
+          await page.setViewportSize({ width: viewport.width, height });
+          await page.evaluate(() => T.rtFrames(2));
+        }
+        const list = page.locator('.tabs-section').first(), row = await at(page, '[data-tab-id="6"]');
+        const space = await page.evaluate(() => { const el = __rt.runtime.view.actionElements('space.switch').filter((e: Element) => e.getClientRects().length)[1], r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+        assert.ok(await list.evaluate((el) => el.scrollHeight - el.clientHeight) >= 30, 'room to scroll');
+        assert.ok(space.y > (await at(page, '.tabs-section')).bottom, 'the icon is under the list');
+        await page.mouse.move(row.x + 60, row.y + 10);
+        await page.mouse.down();
+        await page.mouse.move(row.x + 64, row.y + 24, { steps: 3 });
+        await page.mouse.move(space.x, space.y, { steps: 20 });
+        await elapse(500, 'the pointer held on the icon, long enough for the engine\'s own scrolling');
+        assert.equal(await list.evaluate((el) => el.scrollTop), 0, 'during the drag');
+        await page.mouse.up();
+        await eventually(async () => assert.deepEqual((await sent(page, 'moveTabToSpace')).map((p) => p.tabId), [6]), { timeout: 2000 });
+        assert.equal(await list.evaluate((el) => el.scrollTop), 0, 'after the drop');
+        await page.setViewportSize(viewport);
+      });
+
       await t.test('the copy dragged is beside the pointer, smaller, off the line it points at', async () => {
         await mount(page);
         const row = await at(page, '[data-tab-id="6"]'), to = await at(page, '[data-tab-id="3"]');
