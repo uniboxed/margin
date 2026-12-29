@@ -11,7 +11,8 @@ in all 31 themes (`tests/theme/library-pages.test.ts`; the drawings: `node scrip
 - **A removed rule comes back too.** The undo was there for every collection already, only a rule's removal never said its words.
 - **No Refresh in the Library.** Media and Downloads read their folder again by themselves as they open and as files come. What the folder can still be asked
   for (another one, Finder, none) is behind "•••" at the foot, and coming up it moves nothing beside it.
-- **Days, not "Today at".** Files are under the day's name as archived tabs are, with their size and time in one line.
+- **Days, not "Today at".** Files are under the day's name as archived tabs are, with their size and time in one line. A day is the calendar's: a tab
+  archived at eleven last night was "Today" until eleven this evening.
 - **One picture where there is nothing**, the section's own as the rail has it, in the middle (or where the theme sets its words: Metro, Carbon, Blocks), with
   what to do next as a button where there is something to do.
 - **From a hidden sidebar the Library slides in too.** It used to be there from one frame to the next, the page beside it, since a slide needs a docked sidebar.
@@ -20,6 +21,7 @@ in all 31 themes (`tests/theme/library-pages.test.ts`; the drawings: `node scrip
   theme (themes/README.md); `tests/theme/library-slide.test.ts` holds it for every theme, docked, brought out and hidden at the right.
 - **What still changes in one frame there:** a theme whose bars stand over the page (Fluent's, Macintosh's, Plasma's, …) shows them as long as its Library is open, so
   the page's top moves by their height as the slide begins, and back as it ends. Moving it with the slide would lay the page's window out anew in every
-  frame. The bars themselves fade with the slide.
+  frame. The bars themselves fade with the slide (Omarchy's and Plasma's stay as they are: they're the desk's). Of the sidebar itself nothing is seen
+  meanwhile (`--side-seen`): it isn't where it would be docked, and drew on the page.
 - **Left as it was:** the Spaces page and the Library's width (`fix/library-spaces`). A download that failed has no state of its own: the browsers don't tell
   Margin of one, the file is just not there.
