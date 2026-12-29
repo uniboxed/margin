@@ -41,7 +41,7 @@ export const PINNED = 'all:initial!important;position:fixed!important;inset:auto
   + 'opacity:1!important;visibility:visible!important;pointer-events:auto!important;transform:none!important;filter:none!important;';
 const SVG = 'http://www.w3.org/2000/svg';
 const W = 300; // the panel's width
-const FIELD_H = 216;
+const FIELD_H = 250;
 const KEY = 52, OTHER = 34; // the knobs' sizes
 const DIAL = 88, KNOB = 56; // the dial: its box, its knob
 
