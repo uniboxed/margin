@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fieldsIn, moveShortcut, saveField, settingsFields } from '../app/shared/ui/settings-form.ts';
+import { ROWS, rowById, OFTEN } from '../app/shared/ui/settings/table.ts';
 import { MAC_FEATURES, PAGE_BROWSERS } from './support/app-platform.ts';
 
 const shortcuts = JSON.parse(readFileSync(new URL('./fixtures/shortcut-defaults.json', import.meta.url), 'utf8')).mac;
@@ -10,6 +11,17 @@ const form = (settings: object, includeInactive = false, os = 'mac') => settings
   os, browsers: PAGE_BROWSERS, includeInactive, airTraffic: { spaces: [{ browser: 'safari' }] },
 });
 const byId = (settings: object, search = false) => Object.fromEntries(form(settings, search).map(f => [f.id, f]));
+
+test('each setting has one name, its default is offered, and a condition explains itself', () => {
+  assert.equal(rowById.size, ROWS.length);
+  assert.deepEqual(OFTEN.map(r => r.often), [1, 2, 3, 4, 5, 6]);
+  for (const row of ROWS) {
+    assert.ok(row.name && row.name.length <= 48, row.id);
+    assert.ok([row.note, row.otherwise].every(line => (line?.length ?? 0) <= 100), row.id);
+    if (row.when) assert.ok(row.otherwise, row.id);
+    if (row.values) assert.ok(row.values.some(([value]) => value === row.comes), row.id);
+  }
+});
 
 test('older choices survive opening Settings, mixed preferences change together only on request', () => {
   const old = Object.freeze({ archiveAfterHours: 36, nestAppTabs: false, swipeFeedback: 'enhanced', pickerFeedback: 'sound',
