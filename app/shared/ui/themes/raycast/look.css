@@ -63,7 +63,7 @@
   --rc-glass: var(--rc-sheen), linear-gradient(var(--rc-body), var(--rc-body));
   --rc-edge: inset 0 0 0 1px light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 9%)), inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 15%)), 0 0 0 1px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 70%));
   --rc-lift: 0 2px 6px light-dark(rgb(0 0 0 / 6%), rgb(0 0 0 / 34%));
-  --k-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 80%)), 0 14px 44px light-dark(rgb(0 0 0 / 20%), rgb(0 0 0 / 52%)), 0 3px 10px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 30%));
+  --k-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 80%)), 0 14px 44px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 52%)), 0 3px 10px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 30%));
   /* What floats is solid (a page may be under it): the same glass, its light the same. */
   --rc-sheet: radial-gradient(120% 70% at 4% 0, light-dark(#ffffff, #2b2b2f), light-dark(#f6f6f8, #19191b));
   --rc-rim: inset 0 0 0 1px light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 10%)), inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 9%));
@@ -73,7 +73,7 @@
   /* A key: a line round it, no fill. */
   --rc-cap-line: light-dark(rgb(0 0 0 / 22%), rgb(255 255 255 / 20%));
   --focus: 0 0 0 2px light-dark(#19191b, #f4f4f6);
-  --danger: light-dark(#c8222b, #ff6b6b);
+  --danger: light-dark(#a8141c, #ff7d7d);
   --rc-ok: light-dark(#1f8a4c, #59d499);
 }
 
@@ -105,10 +105,10 @@
 /* (Windows has other keys.) */
 .raycast .rc-key[data-os="windows"] { display: none; }
 .raycast .rc-heading { color: var(--k-muted); font: 500 11.5px/16px var(--k-font); }
-.raycast .rc-count { flex: none; color: color-mix(in srgb, var(--k-muted) 82%, transparent); font: 500 11.5px/16px var(--k-font); font-variant-numeric: tabular-nums; }
+.raycast .rc-count { flex: none; color: var(--k-muted); font: 500 11.5px/16px var(--k-font); font-variant-numeric: tabular-nums; }
 .raycast :is(input, textarea)::selection { background: color-mix(in srgb, var(--rc-blue) 40%, transparent); }
-.raycast .letter { --letter-ground: color-mix(in srgb, var(--letter, #6a6a72) 62%, #000000); }
-@supports (color: oklch(from red l c h)) { .raycast .letter { --letter-ground: oklch(from var(--letter, #6a6a72) min(l, .5) c h); } }
+.raycast .letter { --letter-ground: color-mix(in srgb, var(--letter, #6a6a72) 52%, #000000); }
+@supports (color: oklch(from red l c h)) { .raycast .letter { --letter-ground: oklch(from var(--letter, #6a6a72) min(l, .44) min(c, .15) h); } }
 @keyframes raycast-fade { from { opacity: 0; } }
 @keyframes raycast-gone { to { opacity: 0; } }
 /* As Raycast comes up: nearly there already, and there at once. */

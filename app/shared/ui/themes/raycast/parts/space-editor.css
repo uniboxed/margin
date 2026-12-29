@@ -18,7 +18,7 @@
 .raycast :is(.margin-sidebar, .lib-card) .editor .actions .spacer { display: none; }
 .raycast :is(.margin-sidebar, .lib-card) .editor .actions button:enabled:hover { background: var(--k-press); }
 .raycast :is(.margin-sidebar, .lib-card) .editor .actions .primary, .raycast :is(.margin-sidebar, .lib-card) .editor .actions .primary:enabled:hover { background: light-dark(#19191b, #f4f4f6); color: light-dark(#ffffff, #19191b); }
-.raycast :is(.margin-sidebar, .lib-card) .editor .actions .delete { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
+.raycast :is(.margin-sidebar, .lib-card) .editor .actions .delete { background: color-mix(in srgb, var(--danger) 13%, transparent); color: var(--danger); }
 .raycast :is(.margin-sidebar, .lib-card) .editor .actions .delete:enabled:hover { background: color-mix(in srgb, var(--danger) 24%, transparent); }
 .raycast :is(.margin-sidebar, .lib-card) .editor .actions .delete.confirming, .raycast :is(.margin-sidebar, .lib-card) .editor .actions .delete.confirming:enabled:hover { flex-basis: 100%; background: #c8222b; color: #ffffff; }
 .raycast :is(.margin-sidebar, .lib-card) .editor .delete:disabled { background: var(--k-behind); color: var(--k-muted); opacity: .6; }

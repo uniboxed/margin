@@ -36,11 +36,13 @@
   .raycast .mini-card { gap: 0; padding: 0 6px; }
   .raycast .mini-info { flex: none; width: 32px; }
   .raycast .mini-text { display: none; }
+  .raycast .mini-player:not(:hover, :has(:focus-visible)) .mini-dismiss { visibility: hidden; }
   .raycast .mini-controls { flex: 1; min-width: 0; justify-content: space-between; margin-left: 5px; }
   .raycast .mini-btn { flex: 0 1 24px; width: 24px; min-width: 20px; }
   .raycast .mini-player:is(:hover, :has(:focus-visible)) .mini-card { height: 84px; padding-top: 36px; }
   .raycast .mini-player:is(:hover, :has(:focus-visible)) .mini-text { position: absolute; left: 11px; right: 10px; top: 7px; display: grid; }
-  .raycast .mini-player:is(:hover, :has(:focus-visible)) .mini-dismiss { top: 44px; }
+  .raycast .mini-player:is(:hover, :has(:focus-visible)) .mini-dismiss { top: 5px; left: auto; right: 6px; width: 24px; height: 24px; }
+  .raycast .mini-player:is(:hover, :has(:focus-visible)) .mini-text { right: 34px; }
 }
 @media (max-height: 480px) { .raycast .mini-deck { max-height: 184px; } }
 @media (prefers-reduced-motion: no-preference) {

@@ -8,6 +8,7 @@
   .editor .well { border-radius: 12px; }
   .editor .tray { gap: 7px; }
   .editor .samples { border-radius: 12px; }
+  .editor label { min-height: 28px; }
   .editor .field select { height: 28px; opacity: 1; }
   .editor .tools { gap: 6px; }
   .editor .tools button { flex: 1; min-width: 0; padding: 0 8px; }

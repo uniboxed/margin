@@ -20,7 +20,7 @@
 .raycast .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar.letter { display: grid; place-items: center; background: linear-gradient(rgb(255 255 255 / 20%), transparent), var(--letter-ground); color: #ffffff; font: 600 11px/1 var(--k-font); }
 .raycast .margin-sidebar :is(.folder, .new-tab-row, .split-row) .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .raycast .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover { background: var(--k-hover); }
-.raycast .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):active { background: var(--k-press); }
+.raycast .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):is(:active, .m-pressed) { background: var(--k-press); }
 .raycast .margin-sidebar :is(.tab, .pin, .new-tab-row).behind { background: var(--k-behind); }
 /* In front: the slab. Chosen with others: a line round it too. */
 .raycast .margin-sidebar :is(.tab, .pin, .new-tab-row).active { --k-muted: var(--k-active-muted); background: var(--k-active); }

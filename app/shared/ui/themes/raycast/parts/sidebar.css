@@ -12,6 +12,10 @@
 .raycast .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
 .arcadia.raycast.creating .margin-sidebar .space-pane { display: none; }
 
+/* A space sliding in that's light where this one is dark: past halfway the glass takes its light, and all the words with it. */
+.arcadia.raycast[m-space-blend-past][m-space-blend-appearance="light"] .rc-panel { color-scheme: light; }
+.arcadia.raycast[m-space-blend-past][m-space-blend-appearance="dark"] .rc-panel { color-scheme: dark; }
+.arcadia.raycast[m-space-blend-appearance]:not([m-space-blend-past]) .margin-sidebar .m-swipe-ghost { color-scheme: inherit; }
 /* Out over the page: the panel is the sidebar itself, solid. */
 .arcadia.raycast:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
   --pad: 8px; top: var(--float-inset); left: var(--float-inset); height: calc(100% - 2 * var(--float-inset)); border-radius: var(--float-radius); background: var(--rc-glass), var(--frame);
@@ -58,12 +62,11 @@
 .raycast .chip.iconless .chip-icon { font-size: 0; }
 .raycast .chip.iconless .chip-icon::before { content: ""; width: 8px; height: 8px; border-radius: 4px; background: #ffffff; box-shadow: 0 0 0 .5px rgb(0 0 0 / 20%); }
 .raycast .chip.making { --chip-color: var(--space-shown); pointer-events: none; }
-/* Too many: the one in front whole, the others bars of their colors, each its icon under the pointer. */
-.raycast .margin-sidebar .spaces[m-crowded] { gap: 0; }
-.raycast .margin-sidebar .spaces[m-crowded] .chip { flex: 1 1 0; min-width: 0; }
-.raycast .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex: 0 0 32px; }
-.raycast .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::after { width: calc(100% - 3px); max-width: 14px; height: 6px; border-radius: 3px; }
-.raycast .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { visibility: hidden; }
+/* Too many for one row: the next row, each still whole and easy to hit. */
+.raycast .margin-sidebar .spaces[m-crowded] { flex-wrap: wrap; gap: 0; height: auto; }
+.raycast .margin-sidebar .spaces[m-crowded] .chip { flex: none; width: 29px; height: 28px; }
+.raycast .spaces[m-crowded] .chip-face { height: 28px; }
+.raycast .spaces[m-crowded] .chip-face::before { inset: 0 .5px; }
 .arcadia.raycast[m-starting] .spaces::before { content: ""; width: 96px; height: 20px; border-radius: 6px; background: var(--k-hover); }
 /* Its name and its key, under it. */
 .raycast .chip-tip { position: absolute; z-index: 6; left: 0; top: calc(100% + 6px); max-width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 7px 0 11px; border-radius: 9px; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); color: var(--k-surface-fg); font: 500 12px/16px var(--k-font); white-space: nowrap; visibility: hidden; opacity: 0; pointer-events: none; }
