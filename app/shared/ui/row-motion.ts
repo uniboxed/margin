@@ -8,8 +8,8 @@
 // Animations API (on the compositor, its end held until it's finished, then removed: nothing left in the theme's styles).
 //
 // Not on the first drawing, not when the space changes (its list is drawn whole), not for a drag's drop within the list
-// (the rows are where the person put them; the same by a menu or a key slides), not while a row is dragged, and never with reduced motion (the change
-// is drawn at once). Nothing is read or done for a drawing whose rows are the same: the view model's lists are the
+// (the rows are where the person put them; the same by a menu or a key slides), not while a row is dragged, and never
+// with reduced motion (the change is drawn at once). Nothing is read or done for a drawing whose rows are the same: the view model's lists are the
 // same objects then (ui/view-model.ts structural sharing), and comparing them is all it costs.
 import type { View } from './render.ts';
 import type { ViewModel } from './view-model.ts';
@@ -213,10 +213,13 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
           if (!away(now) && !gone.some((b) => Math.abs(b.top - now.top) < 1 && Math.abs(b.left - now.left) < 1)) fresh.push(el);
           continue;
         }
+        if ((away(was) && away(now)) || Math.abs(was.top - now.top) > height) continue;
         const by = with_.size ? carried(el) : null;
-        const dx = was.left - now.left - (by?.dx ?? 0);
-        const dy = was.top - now.top - (by?.dy ?? 0);
-        if ((Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) || (away(was) && away(now)) || Math.abs(dy) > height) continue;
+        const whole = { dx: was.left - now.left, dy: was.top - now.top };
+        const dx = whole.dx - (by?.dx ?? 0), dy = whole.dy - (by?.dy ?? 0);
+        // (A pin drawn in its folder's row, a mark for each: it goes with that row, not its way twice.)
+        if (by || Math.abs(whole.dx) >= 0.5 || Math.abs(whole.dy) >= 0.5) with_.set(el, whole);
+        if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
         moves.push([el, dx, dy]);
       }
       const arc = arcRows();

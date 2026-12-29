@@ -24,7 +24,7 @@ export const holdClock = (page: Page) => page.evaluate(() => {
   w.cancelAnimationFrame = (n: number) => { frames = frames.filter(([i]) => i !== n); };
   const started = new WeakMap<Animation, number>();
   const animations = () => {
-    const roots: (Document | ShadowRoot)[] = [document, ...[...document.querySelectorAll('margin-next-space')].map((el) => w.roots.get(el.firstElementChild))];
+    const roots: (Document | ShadowRoot)[] = [document, ...[...document.querySelectorAll('margin-next-space')].map((el) => w.roots.get(el.firstElementChild)), ...[...document.querySelectorAll('margin-background')].flatMap((el) => w.roots.get(el) ?? [])];
     return roots.flatMap((r) => (r as Document).getAnimations());
   };
   const hold = () => { for (const a of animations()) { if (!started.has(a)) { started.set(a, now); a.pause(); } const at = now - started.get(a)!; if (at < Number(a.effect?.getComputedTiming().endTime ?? Infinity)) a.currentTime = at; else if (a.playState !== 'finished') a.finish(); } }; // (over: over, not held at its end on a layer of its own)
