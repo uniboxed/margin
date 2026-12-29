@@ -394,12 +394,12 @@ extension Shell {
         session.onChange = { [weak self] in
             changed?()
             guard let self else { return }
-            self.chatPanel?.checkSource()
+            self.checkChat()
             self.briefSettings.activity.changed(self)
         }
         library.observe { [weak self] collections in
             guard let self else { return }
-            self.chatPanel?.checkSource()
+            self.checkChat()
             if collections.contains("spaces") {
                 self.briefSettings.activity.forgetMissingSpaces(Set(self.library.spaces().map(\.id)))
             }
