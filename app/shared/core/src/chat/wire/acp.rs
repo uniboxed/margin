@@ -21,6 +21,7 @@ pub struct Acp {
     asked: Vec<(i64, &'static str)>,
     session: Option<String>,
     pending: Option<String>,
+    thinking: Option<String>,
     waiting: Option<Question>,
     /// Something was said in this answer; the first sign of a failure said as if it were one.
     said: bool,
@@ -37,6 +38,7 @@ impl Acp {
             asked: vec![],
             session: None,
             pending: None,
+            thinking: None,
             waiting: None,
             said: false,
             failed: None,
@@ -236,32 +238,84 @@ impl Wire for Acp {
                 let Some(session) = json::string(result.get("sessionId")).map(str::to_owned) else {
                     return vec![Heard::Trouble(Trouble::TooOld)];
                 };
-                let models: Vec<(String, String)> = json::array(result.pointer("/models/availableModels"))
+                let option = |kind: &str| {
+                    json::array(result.get("configOptions"))
+                        .into_iter()
+                        .flatten()
+                        .find(|o| o["category"] == kind && o["type"] == "select" && json::string(o.get("id")).is_some())
+                };
+                let model_option = option("model");
+                let mut models = crate::chat::models::listed(
+                    result.pointer("/models/availableModels").or_else(|| model_option.and_then(|o| o.get("options"))),
+                );
+                // Only a control this session actually offers can change its thinking.
+                let control = option("thought_level");
+                let offered: Vec<String> = json::array(control.and_then(|o| o.get("options")))
                     .into_iter()
                     .flatten()
-                    .filter_map(|m| {
-                        let id = json::string(m.get("modelId"))?;
-                        Some((id.to_owned(), json::string(m.get("name")).unwrap_or(id).to_owned()))
-                    })
+                    .filter_map(|v| json::string(v.get("value")))
+                    .filter(|s| crate::chat::models::effort_ok(s))
+                    .map(str::to_owned)
                     .collect();
+                for m in &mut models {
+                    if m.thinking.is_empty() {
+                        m.thinking.clone_from(&offered);
+                    } else {
+                        m.thinking.retain(|v| offered.contains(v));
+                    }
+                }
+                if self.setup.listing {
+                    return vec![Heard::Ready { plan: None, models }];
+                }
                 // (Antigravity answers without the internet too, with no models then.)
                 if self.kind == Kind::Antigravity && models.is_empty() {
                     return vec![Heard::Trouble(Trouble::Offline)];
                 }
-                if !self.setup.model.is_empty() && models.iter().any(|(id, _)| *id == self.setup.model) {
+                let available = models.iter().any(|m| m.id == self.setup.model);
+                if self.setup.chosen && !available {
+                    return vec![Heard::Ready { plan: None, models }, Heard::Trouble(Trouble::ModelGone)];
+                }
+                if !self.setup.model.is_empty() && available {
                     self.pending = Some(session.clone());
-                    out.push(
-                        self.call("session/set_model", json!({ "sessionId": session, "modelId": self.setup.model })),
-                    );
+                    if models.iter().any(|m| m.id == self.setup.model && m.thinking.contains(&self.setup.thinking)) {
+                        self.thinking = control.and_then(|o| json::string(o.get("id"))).map(str::to_owned);
+                    }
+                    if result.pointer("/models/availableModels").is_none()
+                        && let Some(option) = model_option
+                    {
+                        out.push(self.call(
+                            "session/set_config_option",
+                            json!({
+                                "sessionId":session, "configId":option["id"],"value":self.setup.model
+                            }),
+                        ));
+                    } else {
+                        out.push(
+                            self.call(
+                                "session/set_model",
+                                json!({ "sessionId": session, "modelId": self.setup.model }),
+                            ),
+                        );
+                    }
                 } else {
                     self.ready(session, out);
                 }
                 let plan = json::string(result.pointer("/_meta/antigravity/tier/name")).map(str::to_owned);
                 vec![Heard::Ready { plan, models }]
             }
-            "session/set_model" => {
+            "session/set_model" | "session/set_config_option" => {
                 if let Some(session) = self.pending.take() {
-                    self.ready(session, out);
+                    if let Some(key) = self.thinking.take() {
+                        out.push(self.call(
+                            "session/set_config_option",
+                            json!({
+                                "sessionId": session, "configId":key, "value": self.setup.thinking
+                            }),
+                        ));
+                        self.pending = Some(session);
+                    } else {
+                        self.ready(session, out);
+                    }
                 }
                 vec![]
             }

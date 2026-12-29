@@ -63,6 +63,9 @@ impl Wire for Claude {
         if !self.setup.model.is_empty() {
             args.extend(["--model".into(), self.setup.model.clone()]);
         }
+        if !self.setup.thinking.is_empty() {
+            args.extend(["--effort".into(), self.setup.thinking.clone()]);
+        }
         args.extend(["--system-prompt".into(), self.setup.system.clone()]);
         Some(Launch { args, env: vec![], files: vec![], framed: Framed::Lines })
     }
@@ -120,14 +123,7 @@ impl Wire for Claude {
                         out.extend(self.ask(&q));
                     }
                     let plan = json::string(said.pointer("/account/subscriptionType")).map(str::to_owned);
-                    let models = json::array(said.get("models"))
-                        .into_iter()
-                        .flatten()
-                        .filter_map(|m| {
-                            let id = json::string(m.get("value"))?;
-                            Some((id.to_owned(), json::string(m.get("displayName")).unwrap_or(id).to_owned()))
-                        })
-                        .collect();
+                    let models = crate::chat::models::listed(said.get("models"));
                     return vec![Heard::Ready { plan, models }];
                 }
                 if id.starts_with("get_usage") {

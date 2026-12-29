@@ -569,27 +569,6 @@ fn writing_on_answers_a_question_with_no() {
 }
 
 #[test]
-fn a_ready_theme_in_the_chat_needs_no_account_and_undo_removes_just_that_theme() {
-    let mut s = Stage::new(&[]);
-    let look =
-        json!({"ground":"denim","accent":"honey","favorites":"drops","front":"glow","pattern":"rain","foot":"lights"});
-    s.home.facts = crate::chat::facts::Facts::from_json(&object(json!({
-        "themeRecipes": {
-            "ready": [{"name":"Rainy Evening","names":["rainy night"],"values":look}],
-            "defaults": {}, "colors": {}
-        }
-    })));
-    s.send("Make me a rainy night theme");
-    assert_eq!(s.did(), ["theme.make"]);
-    assert_eq!(s.done[0].1["values"], look);
-    assert_eq!(s.done[0].1["name"], "Rainy Evening");
-    s.send("undo");
-    assert_eq!(s.did(), ["theme.make", "theme.delete"]);
-    assert_eq!(s.done[1].1["theme"], "made-1234");
-    assert!(s.started.is_empty());
-}
-
-#[test]
 fn margin_knows_small_things_itself() {
     let mut s = Stage::new(&[]);
     s.send("bigger rows");
@@ -1457,6 +1436,104 @@ fn a_space_hidden_during_a_question_cannot_be_changed() {
     s.press("question", "main".into());
     assert!(s.done.is_empty() && s.open("t-pull"));
     assert!(!s.asked().contains("Pull request"));
+}
+
+fn with_choice() -> Stage {
+    let mut s = Stage::ready();
+    s.m.stands.get_mut("claude").unwrap().models = models::listed(Some(&json!([
+        {"value":"haiku","displayName":"Quick"},
+        {"value":"sonnet","displayName":"Sonnet","supportedEffortLevels":["low","high"]}
+    ])));
+    s.page(json!({"page":"ai.model","ai":"claude","model":"sonnet","thinking":"high"}));
+    s
+}
+
+#[test]
+fn the_menu_and_the_answer_use_the_same_model_and_level() {
+    let mut s = with_choice();
+    s.page(json!({"page":"ai.model","ai":"claude","model":"haiku","thinking":"high"}));
+    s.page(json!({"page":"ai.model","ai":"claude","model":"invented"}));
+    s.send("Build a new theme out of clouds.");
+    let args = s.started.last().unwrap()["args"].as_array().unwrap();
+    assert!(args.windows(2).any(|a| a[0] == "--model" && a[1] == "sonnet"));
+    assert!(args.windows(2).any(|a| a[0] == "--effort" && a[1] == "high"));
+    assert_eq!(s.timers["turn"], models::DRAWING.turn_ms as i64);
+    let t = s.m.talk.turns.last().unwrap();
+    assert_eq!(t.model_name.as_deref(), Some("Sonnet"));
+    assert_eq!(t.thinking.as_deref(), Some("high"));
+    s.answer("A cloud.");
+    s.page(json!({"page":"ai.model","ai":"claude","model":""}));
+    assert!(s.m.choice.now.models.is_empty() && s.m.choice.now.thinking.is_empty());
+    s.send("Tell me about birds.");
+    let t = s.m.talk.turns.last().unwrap();
+    assert_eq!(t.model.as_deref(), Some("haiku"));
+    assert_eq!(t.thinking, None);
+    assert_eq!(s.timers["turn"], models::USUAL.turn_ms as i64);
+}
+
+#[test]
+fn a_model_refused_by_the_plan_gets_one_retry_without_changing_the_choice() {
+    let mut s = with_choice();
+    s.send("Tell me about birds.");
+    s.page(json!({"ended":s.program(),"code":1,"said":"unknown model"}));
+    assert_eq!(s.questions(), 2);
+    assert_eq!(s.m.talk.turns.len(), 2);
+    assert_eq!(s.m.talk.turns.last().unwrap().model.as_deref(), Some("haiku"));
+    assert!(s.other.iter().any(|v| v["small"].as_str().is_some_and(|t| t.contains("Automatic"))));
+    assert_eq!(s.m.choice.now.models["claude"], "sonnet");
+    assert_eq!(s.m.choice.now.thinking["claude"], "high");
+    s.page(json!({"ended":s.program(),"code":1,"said":"unknown model"}));
+    assert_eq!(s.questions(), 2);
+    assert!(s.m.now.is_none());
+}
+
+#[test]
+fn a_model_error_after_the_first_words_never_repeats_the_question() {
+    let mut s = with_choice();
+    s.send("Tell me about birds.");
+    s.print(&[Stage::piece("A swift.")]);
+    s.page(json!({"ended":s.program(),"code":1,"said":"unknown model"}));
+    assert_eq!(s.questions(), 1);
+    assert!(s.m.now.is_none());
+}
+
+#[test]
+fn a_first_drawing_looks_for_a_strong_model_before_sending_the_question() {
+    let mut s = Stage::new(&[]);
+    s.page(json!({"keys":["openai"]}));
+    s.m.choice.now.ai = Some("openai".into());
+    s.m.choice.now.agreed.push("openai".into());
+    s.send("Design a new theme of blue waves.");
+    let req = s.other.iter().find(|v| v.get("http").is_some()).unwrap().clone();
+    assert_eq!(req["request"]["request"]["method"], "GET");
+    assert!(s.m.held);
+    let rows = json!({"data":[{"id":"gpt-5-mini"},{"id":"gpt-5-large"}]});
+    s.page(json!({"http":req["http"],"piece":rows.to_string(),"done":true}));
+    assert_eq!(s.m.talk.turns.last().unwrap().model.as_deref(), Some("gpt-5-large"));
+    assert!(!s.m.held);
+    assert_eq!(s.timers["turn"], models::DRAWING.turn_ms as i64);
+    let last = s.other.iter().rev().find(|v| v.get("http").is_some()).unwrap();
+    assert_eq!(last["request"]["request"]["method"], "POST");
+}
+
+#[test]
+fn a_list_can_be_empty_and_stop_during_discovery_sends_nothing() {
+    for stopped in [false, true] {
+        let mut s = Stage::new(&[]);
+        s.page(json!({"keys":["openai"]}));
+        s.m.choice.now.ai = Some("openai".into());
+        s.m.choice.now.agreed.push("openai".into());
+        s.page(json!({"page":"ai.list"}));
+        let req = s.other.iter().find(|v| v.get("http").is_some()).unwrap()["http"].clone();
+        s.send("Write an extension for reading.");
+        if stopped {
+            s.page(json!({"page":"ask.stop"}));
+        }
+        s.page(json!({"http":req,"piece":"{\"data\":[]}","done":true}));
+        assert!(s.m.stands["openai"].models.is_empty());
+        assert_eq!(s.other.iter().filter(|v| v.get("http").is_some()).count(), if stopped { 1 } else { 2 });
+        assert!(!s.m.held);
+    }
 }
 
 fn design() -> Stage {

@@ -22,6 +22,7 @@ pub struct Choice {
     pub ai: Option<String>,
     /// The model of each, where the person chose one.
     pub models: BTreeMap<String, String>,
+    pub thinking: BTreeMap<String, String>,
     /// The AIs on the web it was agreed to send questions to.
     pub agreed: Vec<String>,
     /// The spaces kept from AIs.
@@ -75,6 +76,14 @@ impl Choice {
                     Some((id.clone(), m.as_str().filter(|m| crate::brief::ai::model_ok(m))?.to_owned()))
                 })
                 .collect(),
+            thinking: json::object(v.get("thinking"))
+                .into_iter()
+                .flatten()
+                .filter(|(id, _)| known(id))
+                .filter_map(|(id, t)| {
+                    Some((id.clone(), t.as_str().filter(|v| super::models::effort_ok(v))?.to_owned()))
+                })
+                .collect(),
             agreed: texts("agreed").into_iter().filter(|id| known(id)).collect(),
             hidden: texts("hidden"),
             told: json::boolean(v.get("told")) == Some(true),
@@ -84,7 +93,7 @@ impl Choice {
 
     pub fn to_json(&self) -> Value {
         json!({
-            "version": 1, "ai": self.ai, "models": self.models, "agreed": self.agreed, "hidden": self.hidden, "told": self.told, "port": self.port,
+            "version": 1, "ai": self.ai, "models": self.models, "thinking": self.thinking, "agreed": self.agreed, "hidden": self.hidden, "told": self.told, "port": self.port,
         })
     }
 
@@ -104,6 +113,7 @@ mod tests {
         assert_eq!(store.now, Choice::default());
         store.now.ai = Some("claude".into());
         store.now.models.insert("claude".into(), "sonnet".into());
+        store.now.thinking.insert("claude".into(), "high".into());
         store.now.agreed.push("claude".into());
         store.save().unwrap();
         assert_eq!(ChoiceStore::beside(dir.path()).now, store.now);

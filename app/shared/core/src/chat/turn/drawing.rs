@@ -18,37 +18,36 @@ pub(super) struct Trial {
     todo: Todo,
 }
 
+// The choice and its limits belong to models. Only a design can open a template, not an add-on
+// or a question about the page that happens to use a large model.
 pub(super) fn requested(text: &str) -> bool {
     let lower = text.to_lowercase();
-    let has = |words: &[&str]| lower.split(|c: char| !c.is_alphanumeric()).any(|w| words.contains(&w));
-    has(&["theme", "sidebar", "tabs", "favorites", "address", "toolbar", "buttons", "button", "player", "css", "html"])
-        && has(&[
-            "theme",
-            "style",
-            "redesign",
-            "shape",
-            "draw",
-            "color",
-            "colors",
-            "decorate",
-            "top",
-            "bottom",
-            "horizontal",
-            "vertical",
-            "beside",
-            "round",
-            "corners",
-            "above",
-            "below",
-            "button",
-            "buttons",
-            "css",
-            "html",
-        ])
-        && has(&[
-            "make", "change", "design", "create", "add", "remove", "hide", "draw", "move", "put", "turn", "redesign",
-            "give", "show", "swap", "use", "want", "place", "shift", "style", "theme",
-        ])
+    if lower.contains("add-on") || lower.contains("add on") {
+        return false;
+    }
+    let words: Vec<_> = lower.split(|c: char| !c.is_alphanumeric()).collect();
+    !words.iter().any(|w| matches!(*w, "addon" | "extension" | "plugin"))
+        && words.iter().any(|w| {
+            matches!(
+                *w,
+                "theme"
+                    | "themes"
+                    | "look"
+                    | "skin"
+                    | "window"
+                    | "sidebar"
+                    | "tabs"
+                    | "tab"
+                    | "favorites"
+                    | "address"
+                    | "toolbar"
+                    | "buttons"
+                    | "button"
+                    | "player"
+                    | "css"
+                    | "html"
+            )
+        })
 }
 
 impl Machine {
@@ -67,7 +66,7 @@ impl Machine {
     }
 
     pub(super) fn can_draw(&self) -> bool {
-        self.open.as_ref().is_some_and(|o| models::can_draw(o.ai, &o.model))
+        self.open.as_ref().is_some_and(|o| o.pick.limits.full_theme)
     }
 
     pub(super) fn draw(&mut self, todo: Todo, step: Checked, w: &World, out: &mut Outs) {

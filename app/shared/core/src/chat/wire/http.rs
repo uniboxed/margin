@@ -10,10 +10,8 @@ use crate::brief::ai::http::ANTHROPIC_VERSION;
 use crate::data::theme_store::Request;
 use crate::json;
 
-/// An answer's length at most, in the makers' own counting.
-const LONGEST: u32 = 4096;
-/// No sign of life for so long: over.
-const TIMEOUT_S: u32 = 60;
+/// A model catalogue can include long descriptions. Read only the list and the capabilities.
+const LIST_MAX: usize = 8 * 1024 * 1024;
 
 pub struct Http {
     backend: Backend,
@@ -25,6 +23,8 @@ pub struct Http {
     done: bool,
     status: u16,
     body: String,
+    models: Vec<crate::chat::models::Model>,
+    pages: usize,
 }
 
 impl Http {
@@ -38,10 +38,68 @@ impl Http {
             done: true,
             status: 200,
             body: String::new(),
+            models: vec![],
+            pages: 0,
         }
     }
 
+    fn catalogue(&mut self, cursor: Option<&str>) -> Vec<Out> {
+        let mut headers = vec![("Accept".to_owned(), "application/json".to_owned())];
+        let (mut url, header, prefix) = match self.backend {
+            Backend::Anthropic => {
+                headers.push(("anthropic-version".into(), ANTHROPIC_VERSION.into()));
+                ("https://api.anthropic.com/v1/models".into(), "x-api-key", "")
+            }
+            Backend::OpenAi => ("https://api.openai.com/v1/models".into(), "Authorization", "Bearer "),
+            Backend::Google => ("https://generativelanguage.googleapis.com/v1beta/models".into(), "x-goog-api-key", ""),
+            Backend::OpenRouter => ("https://openrouter.ai/api/v1/models".into(), "Authorization", "Bearer "),
+            Backend::Local => (format!("http://127.0.0.1:{}/v1/models", self.setup.port), "", ""),
+            _ => return vec![],
+        };
+        if let Some(token) = cursor {
+            let key = if self.backend == Backend::Google { "pageToken" } else { "after_id" };
+            let Ok(page) = url::Url::parse_with_params(&url, [(key, token)]) else { return vec![] };
+            url = page.into();
+        }
+        self.pages += 1;
+        self.body.clear();
+        self.status = 200;
+        self.done = false;
+        let request = Request { method: "GET", url, headers, body: vec![] };
+        vec![Out::Http(json!({
+            "request": request.to_json(), "key": self.backend.key_account(), "authHeader": header, "authPrefix": prefix, "timeout": 15
+        }))]
+    }
+
+    fn read_catalogue(&mut self, v: &Value, out: &mut Vec<Out>) -> Vec<Heard> {
+        let piece = json::string(v.get("piece")).unwrap_or("");
+        if v.get("failed").is_some() || !(200..300).contains(&self.status) || self.body.len() + piece.len() > LIST_MAX {
+            self.done = true;
+            return vec![Heard::Ready { plan: None, models: vec![] }];
+        }
+        self.body.push_str(piece);
+        if json::boolean(v.get("done")) != Some(true) {
+            return vec![];
+        }
+        if let Ok(list) = serde_json::from_str::<Value>(&self.body) {
+            let rows = list.get("data").or(list.get("models"));
+            self.models.extend(crate::chat::models::listed(rows));
+            let cursor = match self.backend {
+                Backend::Google => json::string(list.get("nextPageToken")),
+                Backend::Anthropic if list["has_more"] == true => json::string(list.get("last_id")),
+                _ => None,
+            };
+            if let Some(token) = cursor.filter(|t| !t.is_empty() && t.len() <= 2048 && self.pages < 32) {
+                out.extend(self.catalogue(Some(token)));
+                return vec![];
+            }
+        }
+        self.done = true;
+        vec![Heard::Ready { plan: None, models: std::mem::take(&mut self.models) }]
+    }
+
     fn request(&self) -> Option<Value> {
+        let longest = self.setup.limits.output_tokens;
         let (system, model) = (self.setup.system.as_str(), self.setup.model.as_str());
         let turns = |ai: &str| -> Vec<Value> {
             self.said
@@ -52,20 +110,20 @@ impl Http {
         let chat = || {
             let mut all = vec![json!({ "role": "system", "content": system })];
             all.extend(turns("assistant"));
-            json!({ "model": model, "messages": all, "max_tokens": LONGEST, "stream": true })
+            json!({ "model": model, "messages": all, "max_tokens": longest, "stream": true })
         };
         let mut headers = vec![
             ("Content-Type".to_owned(), "application/json".to_owned()),
             ("Accept".to_owned(), "text/event-stream".to_owned()),
         ];
-        let (url, body, header, prefix) = match self.backend {
+        let (url, mut body, header, prefix) = match self.backend {
             Backend::Anthropic => {
                 headers.push(("anthropic-version".into(), ANTHROPIC_VERSION.into()));
-                let body = json!({ "model": model, "max_tokens": LONGEST, "system": system, "messages": turns("assistant"), "stream": true });
+                let body = json!({ "model": model, "max_tokens": longest, "system": system, "messages": turns("assistant"), "stream": true });
                 ("https://api.anthropic.com/v1/messages".to_owned(), body, "x-api-key", "")
             }
             Backend::OpenAi => {
-                let body = json!({ "model": model, "instructions": system, "input": turns("assistant"), "max_output_tokens": LONGEST, "store": false, "stream": true });
+                let body = json!({ "model": model, "instructions": system, "input": turns("assistant"), "max_output_tokens": longest, "store": false, "stream": true });
                 ("https://api.openai.com/v1/responses".to_owned(), body, "Authorization", "Bearer ")
             }
             Backend::Google => {
@@ -80,7 +138,7 @@ impl Http {
                     .iter()
                     .map(|(theirs, t)| json!({ "role": if *theirs { "model" } else { "user" }, "parts": [{ "text": t }] }))
                     .collect();
-                let body = json!({ "systemInstruction": { "parts": [{ "text": system }] }, "contents": turns, "generationConfig": { "maxOutputTokens": LONGEST } });
+                let body = json!({ "systemInstruction": { "parts": [{ "text": system }] }, "contents": turns, "generationConfig": { "maxOutputTokens": longest } });
                 (
                     format!(
                         "https://generativelanguage.googleapis.com/v1beta/models/{m}:streamGenerateContent?alt=sse"
@@ -97,9 +155,19 @@ impl Http {
             Backend::Local => (format!("http://127.0.0.1:{}/v1/chat/completions", self.setup.port), chat(), "", ""),
             _ => return None,
         };
+        if !self.setup.thinking.is_empty() {
+            let effort = self.setup.thinking.clone().into();
+            match self.backend {
+                Backend::OpenAi | Backend::OpenRouter => body["reasoning"]["effort"] = effort,
+                Backend::Anthropic => body["output_config"]["effort"] = effort,
+                Backend::Google => body["generationConfig"]["thinkingConfig"]["thinkingLevel"] = effort,
+                Backend::Local => body["reasoning_effort"] = effort,
+                _ => {}
+            }
+        }
         let request = Request { method: "POST", url, headers, body: body.to_string().into_bytes() };
         Some(json!({
-            "request": request.to_json(), "key": self.backend.key_account(), "authHeader": header, "authPrefix": prefix, "timeout": TIMEOUT_S,
+            "request": request.to_json(), "key": self.backend.key_account(), "authHeader": header, "authPrefix": prefix, "timeout": (self.setup.limits.silent_ms / 1000.0) as u32,
         }))
     }
 
@@ -204,7 +272,7 @@ impl Wire for Http {
     }
 
     fn begin(&mut self) -> Vec<Out> {
-        vec![]
+        if self.setup.listing { self.catalogue(None) } else { vec![] }
     }
 
     fn ask(&mut self, q: &Question) -> Vec<Out> {
@@ -227,13 +295,16 @@ impl Wire for Http {
     }
 
     /// `{ status?, piece?, done?, failed? }`, as the platform hears it.
-    fn heard(&mut self, message: &str, _: &mut Vec<Out>) -> Vec<Heard> {
+    fn heard(&mut self, message: &str, more: &mut Vec<Out>) -> Vec<Heard> {
         let Ok(v) = serde_json::from_str::<Value>(message) else { return vec![] };
         if self.done {
             return vec![];
         }
         if let Some(status) = json::int(v.get("status")) {
             self.status = u16::try_from(status).unwrap_or(0);
+        }
+        if self.setup.listing {
+            return self.read_catalogue(&v, more);
         }
         let mut out = Vec::new();
         let ok = (200..300).contains(&self.status);
@@ -267,6 +338,9 @@ impl Wire for Http {
         if done && !self.done {
             let trouble = match self.status {
                 200..=299 => Some(incomplete()),
+                403 | 400 if self.setup.chosen && self.body.to_ascii_lowercase().contains("model") => {
+                    Some(Trouble::ModelGone)
+                }
                 401 | 403 => Some(Trouble::SignedOut),
                 404 => Some(Trouble::ModelGone),
                 402 | 429 => Some(Trouble::UsedUp { until: None }),

@@ -54,7 +54,7 @@ pub enum Out {
 pub enum Heard {
     Ready {
         plan: Option<String>,
-        models: Vec<(String, String)>,
+        models: Vec<super::models::Model>,
     },
     Words(String),
     Usage(Vec<Bar>),
@@ -217,6 +217,11 @@ pub struct Setup {
     pub system: String,
     /// The model; empty: the program's own.
     pub model: String,
+    pub thinking: String,
+    pub limits: super::models::Limits,
+    pub chosen: bool,
+    /// Read only the maker's model list, without a question or a transcript.
+    pub listing: bool,
     /// The empty folder it runs in, and Margin's own one for its files.
     pub dir: String,
     pub home: String,
