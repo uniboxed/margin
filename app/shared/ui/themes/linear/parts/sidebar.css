@@ -61,7 +61,7 @@
 .arcadia.linear .ln-empty { display: grid; place-items: center; box-sizing: border-box; padding: 24px; background: var(--k-page); color: var(--k-surface-fg); font-family: var(--k-font); }
 .arcadia.linear:not([m-page-state="empty"]) .ln-empty, .arcadia.linear[m-starting] .ln-empty, .linear m-launcher:has(> *) ~ .ln-empty { display: none; }
 .linear .ln-empty-box { display: grid; justify-items: start; gap: 6px; width: min(100%, 320px); }
-.linear .ln-empty-rows { width: 104px; height: 72px; margin: 0 0 14px -6px; fill: none; stroke: var(--ln-open); stroke-width: 1.5; stroke-linecap: round; }
+.linear .ln-empty-rows { width: 104px; height: 72px; margin: 0 0 14px -1px; fill: none; stroke: var(--ln-open); stroke-width: 1.5; stroke-linecap: round; }
 .linear .ln-empty-rows .far { opacity: .45; }
 .linear .ln-empty-rows .near { fill: var(--k-surface); stroke: none; }
 .linear .ln-empty-rows .edge { stroke: var(--k-surface-line); }

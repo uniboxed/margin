@@ -1,5 +1,5 @@
-/* What plays behind: a cell over the foot from edge to edge, a line of controls until it's pointed at, then its name over them. */
-.vercel .mini-player { position: relative; z-index: 4; flex: none; height: 38px; margin: 0 calc(-1 * var(--pad)); color: var(--k-surface-fg); }
+/* What plays behind: a cell over the foot from edge to edge, the title above the controls, the artist with it when open. */
+.vercel .mini-player { position: relative; z-index: 4; flex: none; height: 52px; margin: 0 calc(-1 * var(--pad)); color: var(--k-surface-fg); }
 .vercel .mini-deck { position: absolute; inset: auto 0 0; display: flex; flex-direction: column-reverse; gap: 0; max-height: min(320px, 80vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; clip-path: inset(-1px 0 0); }
 .vercel .mini-card { position: relative; flex: none; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: 80px; padding: 46px 10px 4px; background: var(--k-surface); box-shadow: inset 0 1px 0 var(--rule); }
 .vercel .mini-player svg { pointer-events: none; }
@@ -21,9 +21,11 @@
 .vercel .mini-card button:enabled:active { background: var(--soft-2); }
 .vercel .mini-card button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .vercel .mini-card.paused .mini-art { opacity: .6; }
-/* Small: only the line of controls shows of the first card. */
-.vercel .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { overflow: clip; clip-path: inset(calc(100% - 38px) 0 0); }
-.vercel .mini-player:not(:hover, :has(:focus-visible)) :is(.mini-card ~ .mini-card, .mini-text, .mini-dismiss) { visibility: hidden; opacity: 0; pointer-events: none; }
+/* Keep the keys in place as the card opens above them. */
+.vercel .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { overflow: clip; clip-path: inset(calc(100% - 52px) 0 0); }
+.vercel .mini-player:not(:hover, :has(:focus-visible)) :is(.mini-card ~ .mini-card, .mini-dismiss) { visibility: hidden; opacity: 0; pointer-events: none; }
+.vercel .mini-player:not(:hover, :has(:focus-visible)) .mini-text { top: 30px; right: 16px; height: 16px; }
+.vercel .mini-player:not(:hover, :has(:focus-visible)) .mini-sub { display: none; }
 .vercel .mini-player::after { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: var(--rule); pointer-events: none; }
 /* (More than one: a second line over it, as another card's edge.) */
 .vercel .mini-player:has(.mini-card + .mini-card)::before { content: ""; position: absolute; inset: -4px 0 auto; height: 4px; background: var(--k-surface); box-shadow: inset 0 1px 0 var(--rule); pointer-events: none; }
@@ -31,7 +33,7 @@
 @media (max-height: 480px) { .vercel .mini-deck { max-height: 240px; } }
 @media (max-height: 395px) { .vercel .mini-deck { max-height: 160px; } }
 @media (max-height: 315px) { .vercel .mini-deck { max-height: 80px; } }
-@media (prefers-reduced-motion: no-preference) { .vercel :is(.mini-text, .mini-dismiss, .mini-card ~ .mini-card) { transition: opacity 100ms ease-out; } }
+@media (prefers-reduced-motion: no-preference) { .vercel :is(.mini-dismiss, .mini-card ~ .mini-card) { transition: opacity 100ms ease-out; } }
 .arcadia.vercel.creating .margin-sidebar .mini-player { display: none; }
 /* On a space's own background the small line of controls stands on it, as the foot under it does; pointed at, it's a card again. */
 .arcadia.vercel[m-background] .mini-player:not(:hover, :has(:focus-visible)) { color: var(--fg); }

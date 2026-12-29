@@ -5,7 +5,7 @@
 .arcadia.carbon .margin-sidebar .bar .bar-button svg.k-i { width: 20px; height: 20px; opacity: 1; transform: none; }
 .arcadia.carbon .margin-sidebar .bar :is(.archive, .ask) { background: var(--c-second); }
 .arcadia.carbon .margin-sidebar .bar :is(.archive, .ask):hover { background: var(--c-secondh); }
-.arcadia.carbon .margin-sidebar .bar :is(.archive, .ask):active { background: var(--c-secondp); }
+.arcadia.carbon .margin-sidebar .bar :is(.archive, .ask):active, .arcadia.carbon .margin-sidebar .bar .ask[aria-expanded="true"] { background: var(--c-secondp); }
 .arcadia.carbon .margin-sidebar .bar .new-tab-row { position: relative; box-sizing: border-box; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 48px; padding: 0 14px 0 16px; border-radius: 0; background: var(--c-fill); box-shadow: none; color: #ffffff; font: 400 14px/18px var(--k-font); text-align: left; transition: background-color 70ms var(--c-std); }
 .arcadia.carbon .margin-sidebar .bar .new-tab-row .title { flex: 0 1 auto; }
 .arcadia.carbon .margin-sidebar .bar .new-tab-row svg.k-i { flex: none; width: 20px; height: 20px; opacity: 1; }
@@ -24,6 +24,8 @@
 :where(.carbon) .margin-sidebar .bar .receiving.unsure::before { transform: scaleX(0.35); animation: carbon-unsure 1.4s linear infinite; }
 @keyframes carbon-unsure { from { translate: -40% 0; } to { translate: 105% 0; } }
 .arcadia:where(.carbon).creating .margin-sidebar .bar { display: none; }
+/* Leave a quarter of the foot for New, even at 160 with Ask. */
+.arcadia.carbon .margin-sidebar .bar.asking :is(.archive, .ask) { width: min(25%, 48px); }
 /* (A narrow sidebar: the sign alone.) */
 @container foot (max-width: 184px) { .arcadia.carbon .margin-sidebar .bar .new-tab-row { justify-content: center; padding: 0; } .arcadia.carbon .margin-sidebar .bar .new-tab-row .title { display: none; } }
 @media (prefers-reduced-motion: reduce) { .arcadia.carbon .margin-sidebar .bar :is(.bar-button, .new-tab-row, .add svg.k-i) { transition: none; } :where(.carbon) .margin-sidebar .bar .receiving.unsure::before { animation: none; } }

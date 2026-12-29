@@ -10,7 +10,7 @@
 .shadcn .margin-sidebar .space-title:has(> .title-more:active) { background: var(--press); }
 .shadcn .margin-sidebar .space-title > * { pointer-events: none; }
 .shadcn .margin-sidebar .space-title > :is(.title, .title-more) { pointer-events: auto; }
-.shadcn .margin-sidebar .space-title :is(.emoji, .shadcn-abbr) { grid-area: 1 / 1; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--primary); color: var(--on-primary); font-size: 14px; line-height: 1; }
+.shadcn .margin-sidebar .space-title :is(.emoji, .shadcn-abbr) { grid-area: 1 / 1; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--primary); color: var(--on-primary); font-size: 16px; line-height: 1; }
 .shadcn .margin-sidebar .space-title .shadcn-abbr { font-size: 12px; font-weight: 600; }
 .shadcn .margin-sidebar .space-title .emoji { text-shadow: 0 0 1px, 0 0 1px, 0 0 1px; }
 .shadcn .margin-sidebar .space-title:not(.iconless) .shadcn-abbr, .shadcn .margin-sidebar .space-title.iconless .emoji { display: none; }
