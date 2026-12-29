@@ -1070,13 +1070,23 @@ final class FakeRegistrar: HotKeyRegistrar {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("margin-reopen-\(ProcessInfo.processInfo.processIdentifier)")
     let url = dir.appendingPathComponent("Margin").appendingPathComponent(ReopenNote.fileName)
     defer { try? FileManager.default.removeItem(at: dir) }
-    check("reopen note: none, nothing to reopen", ReopenNote.take(url: url) == false)
+    check("reopen note: none, nothing to reopen", ReopenNote.take(url: url) == nil)
     ReopenNote.leave(url: url)
     check("reopen note: left, its folder made", FileManager.default.fileExists(atPath: url.path))
-    check("reopen note: taken fresh, the window reopened", ReopenNote.take(url: url) == true)
-    check("reopen note: read once (removed)", !FileManager.default.fileExists(atPath: url.path) && ReopenNote.take(url: url) == false)
+    check("reopen note: taken fresh, the window reopened", ReopenNote.take(url: url) == [])
+    check("reopen note: read once (removed)", !FileManager.default.fileExists(atPath: url.path) && ReopenNote.take(url: url) == nil)
     ReopenNote.leave(url: url)
     check("reopen note: one older than \(Int(ReopenNote.fresh)) s is stale (no window), and removed",
-          ReopenNote.take(url: url, now: Date().addingTimeInterval(ReopenNote.fresh + 5)) == false && !FileManager.default.fileExists(atPath: url.path))
+          ReopenNote.take(url: url, now: Date().addingTimeInterval(ReopenNote.fresh + 5)) == nil && !FileManager.default.fileExists(atPath: url.path))
+    // Asked for while it still quits: its Dock icon, then links from other apps, each kept for the one that starts after it.
+    ReopenNote.leave(url: url)
+    ReopenNote.leave(links: ["https://a.test/one"], url: url)
+    ReopenNote.leave(links: ["https://b.test/two?x=1"], url: url)
+    ReopenNote.leave(url: url)
+    let mode = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.posixPermissions] as? Int
+    check("reopen note: the links that came while it quit, in their order, its owner's alone to read", mode == 0o600 && ReopenNote.take(url: url) == ["https://a.test/one", "https://b.test/two?x=1"], "\(mode ?? 0)")
+    check("reopen note: ...opened once", ReopenNote.take(url: url) == nil)
+    ReopenNote.leave(links: ["https://a.test/one"], url: url)
+    check("reopen note: ...and never much later", ReopenNote.take(url: url, now: Date().addingTimeInterval(ReopenNote.fresh + 5)) == nil)
     check("reopen note: Application Support/Margin/reopen", ReopenNote.defaultURL.path.hasSuffix("Application Support/Margin/reopen"))
 }
