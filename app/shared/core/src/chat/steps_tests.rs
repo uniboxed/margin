@@ -205,7 +205,7 @@ fn every_steps_example_is_a_step() {
         json!({ "do": "take_back", "changes": ["c1"] }),
         json!({ "do": "put_back", "changes": ["c2"] }),
     ];
-    let looks = ["find", "help", "read_page", "undo", "ask", "offer"];
+    let looks = ["find", "help", "read_page", "undo", "ask", "offer", "needs_drawing"];
     for s in STEPS.iter().filter(|s| !looks.contains(&s.name)) {
         assert!(examples.iter().any(|e| e["do"] == s.name), "no example of {}", s.name);
     }

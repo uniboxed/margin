@@ -357,6 +357,12 @@ pub const STEPS: &[Step] = &[
         back: Back::Opposite,
     },
     Step {
+        name: "needs_drawing",
+        fields: &[],
+        line: r#"{"do":"needs_drawing"}   if the layout or button they ask for is beyond your theme steps, use this alone, first"#,
+        back: Back::Nothing,
+    },
+    Step {
         name: "change_theme",
         fields: &[],
         line: r#"{"do":"change_theme", one or more of the fields under "The theme's fields"}   changes the theme they're on"#,
