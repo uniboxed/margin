@@ -115,7 +115,10 @@ test('ranked among the rows: a command typed in full by its own name first of al
 
 test('the Actions scope: commands only, all of them in the core\'s order with nothing typed; typed, the best first', () => {
   const s = state();
-  const all = rankPalette(s, '', { ...ctx, site: ACTIONS_SCOPE });
+  // The full catalogue includes the two commands for first start and importing, when the app has them.
+  const all = rankPalette(s, '', { ...ctx, site: ACTIONS_SCOPE, importing: true, firstStart: true });
+  const common = rankPalette(s, '', { ...ctx, site: ACTIONS_SCOPE });
+  assert.deepEqual(ids(common), ids(all).filter(id => id !== 'cmd:import-browser' && id !== 'cmd:set-up'));
   assert.ok(all.every((r) => r.kind === 'command'));
   assert.deepEqual(ids(all).slice(0, 3), ['cmd:focus-space:work', 'cmd:focus-space:play', 'cmd:move-to-space:work']);
   assert.equal(all.length, COMMANDS.list.filter((c: { category?: string }) => !c.category).length + 8, 'every Settings category without a list of drawn ones');
