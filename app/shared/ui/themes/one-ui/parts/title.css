@@ -2,7 +2,7 @@
    thing, so it goes as the list is scrolled; where the engine can tie a motion to the scroll, it stays as a small bar. */
 /* (A narrow sidebar has smaller letters, so a name isn't cut at its fourth. The size is a number without a unit, as what the name
    shrinks by is worked out from it: small, it's 18 px whatever it was.) */
-.arcadia.one-ui { --u-size: clamp(23, var(--m-sidebar-width, 260) * .12, 34); --u-small: calc(18 / var(--u-size)); }
+.arcadia.one-ui { --u-size: clamp(23, var(--m-sidebar-width, 260) * .12, 33); --u-small: calc(18 / var(--u-size)); }
 .arcadia.one-ui[m-sidebar-fixed] { --u-size: 28; }
 .one-ui .margin-sidebar .space-title { --u-down: calc(var(--k-title-room) / 2 - 15px); position: relative; z-index: 2; flex: none; display: flex; align-items: center; gap: clamp(0px, var(--width) * .05 - 8px, 4px); box-sizing: border-box; height: var(--k-title-room); margin-top: var(--u-top, 0px); padding: 0; color: var(--k-title-fg, var(--fg)); font-size: calc(var(--u-size) * 1px); }
 /* (On one line, --u-line, the count is beside the name while there's room for both, else it's on a second line that isn't seen.) */

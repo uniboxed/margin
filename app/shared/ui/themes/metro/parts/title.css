@@ -1,6 +1,5 @@
-/* The panorama's title. (Its size and room are found by the option "Space's name". Its letters stand low in their line: it's 4px
-   up, so a "p" ends clear of the tiles under it.) */
-.metro .margin-sidebar .space-title { position: relative; display: flex; align-items: baseline; height: var(--k-title-room); margin: -4px calc(-1 * var(--pad)) 4px -.05em; overflow: clip; color: var(--fg); font-size: 50px; font-weight: 300; line-height: 1.24; letter-spacing: -.035em; white-space: nowrap; text-transform: lowercase; }
+/* The panorama starts below the status row's drag region. Leave 4px under the name for the tail of a "p" before the tiles. */
+.metro .margin-sidebar .space-title { position: relative; display: flex; align-items: baseline; height: var(--k-title-room); margin: 0 calc(-1 * var(--pad)) 4px -.05em; overflow: clip; color: var(--fg); font-size: 50px; font-weight: 300; line-height: 1.24; letter-spacing: -.035em; white-space: nowrap; text-transform: lowercase; }
 /* (A long name runs off the edge. Its end makes room for the arrow only while that's there.) */
 .metro .margin-sidebar .space-title > .title { flex: 0 0 auto; max-width: 100%; text-overflow: clip; }
 .metro .margin-sidebar .space-title:is(:hover, :focus-within, :has(> .title-chevron[aria-expanded="false"])) > .title:not(.m-renaming) { max-width: calc(100% - 26px); }
