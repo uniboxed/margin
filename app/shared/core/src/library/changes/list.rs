@@ -21,7 +21,7 @@ use super::super::values::Change;
 use super::*;
 use crate::data::themes::BUILTINS;
 use crate::session::app_settings::{SETTINGS as APP_SETTINGS, THEME_SETTINGS};
-use crate::session::window_source::{THEME_KEYS_MAX, THEMES_MAX, theme_value};
+use crate::session::window_source::{THEME_KEYS_MAX, THEMES_MAX, drawing_key, theme_value};
 
 /// Who made a change, and what was said.
 #[derive(Clone, Copy, Debug, Default)]
@@ -268,6 +268,9 @@ impl List {
             out.push(Change::Deleted { collection: CHANGES, id: id.into() });
         }
         let is = self.look();
+        if is.keys().filter(|k| drawing_key(k)).count() > 12 {
+            return Err("too many drawings on this theme");
+        }
         let mut next = self.rest;
         next.extend(is.iter().filter(|(k, v)| theme_value(k, v)).map(|(k, v)| (k.clone(), v.clone())));
         let same_as = |m: &Map<String, Value>| {
@@ -317,7 +320,10 @@ fn mark_id(theme: &str) -> String {
 
 /// By hand, a moment later on the same controls. By asking, the next step of the same wish (talk and turn).
 fn goes_on(last: &Row, parts: &[Part], now: f64, how: &How) -> bool {
-    if !last.kind().is_empty() || last.value.contains_key("named") || last.parts.iter().any(|p| !p.on) {
+    if !last.kind().is_empty()
+        || last.value.contains_key("named")
+        || last.parts.iter().any(|p| !p.on || p.what.starts_with("drawing."))
+    {
         return false;
     }
     if how.asked {
@@ -424,6 +430,9 @@ pub(crate) fn by_hand(
     let mut list = List::open(lib, t.clone(), theme, &all, at);
     let (mut parts, mut besides) = (Vec::new(), Vec::new());
     for (k, v) in patch {
+        if drawing_key(k) {
+            continue;
+        }
         match t.by_key(&list.base, k) {
             // (None of its values: refused, as one that isn't a setting is.)
             Some(f) => {
@@ -662,6 +671,12 @@ impl Library {
                             o_.insert("behind".into(), "background".into());
                         }
                     }
+                    None if drawing_key(&t.key(&base, &p.what)) => {
+                        // The list and the model get the person's summary, never the code as a label.
+                        o_.insert("name".into(), r.name().into());
+                        o_.insert("to".into(), true.into());
+                        o_.remove("was");
+                    }
                     None => drop(o_.insert("gone".into(), true.into())),
                 }
                 if let Some(c) = covered_by(&list.rows, i, &p.what).filter(|_| p.on) {
@@ -741,11 +756,32 @@ impl Library {
         let theme = self.asked_theme(payload)?;
         let given = payload.get("parts").and_then(Value::as_array).ok_or("nothing to change")?;
         let (mut list, all) = self.open(t.clone(), &theme);
-        let (parts, left) = fitting(&t, &list.base, given);
+        // The page checked this against this theme in both lights. A distinct field per drawing makes
+        // switches independent, including two edits in the same turn. Only the core supplies the field id.
+        let how = How::of(payload);
+        let (parts, left) = if let [one] = given.as_slice()
+            && one["what"] == "drawing"
+        {
+            let text = one["to"].as_str().ok_or("missing drawing")?;
+            let number = format!("{:013}", list.next_at() as u64);
+            if !how.asked
+                || how.name.is_none()
+                || how.wish.is_none()
+                || !BUILTINS.contains(&list.base.as_str())
+                || !theme_value(&format!("marginDrawing{number}"), &one["to"])
+                || !serde_json::from_str::<Value>(text)
+                    .is_ok_and(|v| v["part"].is_string() && (v["css"].is_string() || v["html"].is_string()))
+            {
+                return Err("invalid theme drawing");
+            }
+            (vec![Part::to(&format!("drawing.{number}"), text.into())], Vec::new())
+        } else {
+            fitting(&t, &list.base, given)
+        };
         if parts.is_empty() {
             return Err("this theme has none of that");
         }
-        let row = list.edit(parts, &How::of(payload));
+        let row = list.edit(parts, &how);
         let changes = written(self, list, &all)?;
         let mut result = change_told(row.as_ref());
         result.insert("theme".into(), theme.clone().into());

@@ -16,6 +16,7 @@ const ALL: &[At] = &[
     At::Checking,
     At::Ready,
     At::Unsure,
+    At::NoVersion,
     At::NoPlan,
     At::TooOld,
     At::Offline,
@@ -60,6 +61,8 @@ fn from_nothing_to_the_first_question() {
     assert_eq!(next(p, Job::Signer, 3, "", true), Next::Is(At::NotTheirs));
     assert_eq!(next(p, Job::Version, 0, "2.1.400 (Claude Code)", true), Next::Run(Job::Status));
     assert_eq!(next(p, Job::Version, 0, "2.0.1", false), Next::Is(At::TooOld));
+    assert_eq!(next(p, Job::Version, 0, "unavailable", false), Next::Is(At::NoVersion));
+    assert_eq!(next(p, Job::Version, 1, "2.1.400", false), Next::Is(At::NoVersion));
     assert_eq!(next(p, Job::SignIn, 0, "", false), Next::Is(At::Checking));
     assert_eq!(next(p, Job::SignIn, 1, "", false), Next::Is(At::NotFinished));
     // (One without a call for it is opened to see, unless it has just been got.)

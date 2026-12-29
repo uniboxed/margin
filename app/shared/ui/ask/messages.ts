@@ -20,6 +20,12 @@ export const isId = id;
 export const isWords = words;
 export const isPlain = plain;
 
+/** The maker's model names and allowed Thinking values in each AI row. Null model means Automatic.
+ *  Each answer's turn carries model, modelName and thinking for the choice that actually answered. */
+export type AskModel = { id: string, name: string, thinking: string[], images: boolean };
+export type AskModelChoice = { models: AskModel[], model: string | null, thinking: string | null };
+export type AskModelChange = { ai: string, model: string, thinking?: string };
+
 /** What the panel may ask: its argument as it's sent, null when it isn't one. */
 export const ASK: Readonly<Record<string, Check>> = Object.freeze({
   'ask.open': nothing,
@@ -42,6 +48,12 @@ export const ASK: Readonly<Record<string, Check>> = Object.freeze({
     return fits ? { card: a.card, button: a.button, fields: Object.fromEntries(fields) } : null;
   },
   'ask.sent': nothing,
+  'ask.drawing': (a) => {
+    if (!id(a?.id) || [a.guide, a.fault, a.fits].filter((v) => v !== undefined).length !== 1) return null;
+    if (words(a.guide, 96 * 1024)) return { id: a.id, guide: a.guide };
+    if (words(a.fault, 800)) return { id: a.id, fault: a.fault };
+    return a.fits === true ? { id: a.id, fits: true } : null;
+  },
   'ai.list': nothing,
   'ai.usage': (a) => (id(a?.ai) ? { ai: a.ai } : null),
   'ai.use': (a) => (id(a?.ai) ? { ai: a.ai } : null),

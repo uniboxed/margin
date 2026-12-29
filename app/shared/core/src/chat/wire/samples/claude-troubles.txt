@@ -1,5 +1,7 @@
 # claude: signed out; used up; declined; a request of its own is refused; one that asks how much is used
 > {"request":{"subtype":"initialize"}}
+< {"type":"control_response","response":{"subtype":"success","request_id":"initialize-1","response":{}}}
+= Ready { plan: None, models: [] }
 ? One
 > {"type":"user"}
 < {"type":"assistant","error":"authentication_failed","message":{"content":[{"type":"text","text":"Not logged in · Please run /login"}]}}

@@ -7,6 +7,9 @@ fn moments_are_read_however_theyre_said() {
     assert_eq!(iso("2026-12-29T14:00:00.512+02:00"), Some(1_798_545_600_000.0));
     assert_eq!(iso("2024-02-29T00:00:00-0530"), Some(1_709_184_600_000.0));
     assert_eq!(iso("soon"), None);
+    assert_eq!(iso("2026-02-29T00:00:00Z"), None);
+    assert_eq!(iso("2026-12-29T14:00:00+03:64"), None);
+    assert_eq!(iso("2026-12-29T14:00:00-999999999999999999"), None);
     assert_eq!(moment(Some(&json!(1_798_552_800))), Some(1_798_552_800_000.0));
     assert_eq!(moment(Some(&json!(1_798_552_800_000i64))), Some(1_798_552_800_000.0));
     assert_eq!(moment(Some(&json!(null))), None);

@@ -20,6 +20,8 @@ pub struct Acp {
     n: i64,
     asked: Vec<(i64, &'static str)>,
     session: Option<String>,
+    pending: Option<String>,
+    thinking: Option<String>,
     waiting: Option<Question>,
     /// Something was said in this answer; the first sign of a failure said as if it were one.
     said: bool,
@@ -35,6 +37,8 @@ impl Acp {
             n: 0,
             asked: vec![],
             session: None,
+            pending: None,
+            thinking: None,
             waiting: None,
             said: false,
             failed: None,
@@ -51,6 +55,13 @@ impl Acp {
     fn prompt(&mut self, q: &Question, session: &str) -> Out {
         (self.said, self.failed) = (false, None);
         self.call("session/prompt", json!({ "sessionId": session, "prompt": [{ "type": "text", "text": q.whole }] }))
+    }
+
+    fn ready(&mut self, session: String, out: &mut Vec<Out>) {
+        if let Some(q) = self.waiting.take() {
+            out.push(self.prompt(&q, &session));
+        }
+        self.session = Some(session);
     }
 
     fn session(&mut self) -> Out {
@@ -173,6 +184,9 @@ impl Wire for Acp {
             if method == "session/update" && json::string(update.get("sessionUpdate")) == Some("agent_message_chunk") {
                 let text = json::string(update.pointer("/content/text")).unwrap_or("");
                 // (A failure comes as if it were the answer, with this sign before it.)
+                if json::string(params.get("sessionId")) != self.session.as_deref() {
+                    return vec![];
+                }
                 if !self.said && (text.trim_start().starts_with('\u{26A0}') || self.failed.is_some()) {
                     self.failed.get_or_insert_default().push_str(text);
                     return vec![];
@@ -196,9 +210,12 @@ impl Wire for Acp {
             } else {
                 Trouble::from_words(said)
             };
-            return if what == "session/set_model" { vec![] } else { vec![Heard::Trouble(trouble)] };
+            return vec![Heard::Trouble(trouble)];
         }
         match what {
+            "initialize" if json::int(result.get("protocolVersion")) != Some(1) => {
+                vec![Heard::Trouble(Trouble::TooOld)]
+            }
             "initialize" if self.signing => {
                 let method = json::array(result.get("authMethods"))
                     .into_iter()
@@ -221,29 +238,86 @@ impl Wire for Acp {
                 let Some(session) = json::string(result.get("sessionId")).map(str::to_owned) else {
                     return vec![Heard::Trouble(Trouble::TooOld)];
                 };
-                let models: Vec<(String, String)> = json::array(result.pointer("/models/availableModels"))
+                let option = |kind: &str| {
+                    json::array(result.get("configOptions"))
+                        .into_iter()
+                        .flatten()
+                        .find(|o| o["category"] == kind && o["type"] == "select" && json::string(o.get("id")).is_some())
+                };
+                let model_option = option("model");
+                let mut models = crate::chat::models::listed(
+                    result.pointer("/models/availableModels").or_else(|| model_option.and_then(|o| o.get("options"))),
+                );
+                // Only a control this session actually offers can change its thinking.
+                let control = option("thought_level");
+                let offered: Vec<String> = json::array(control.and_then(|o| o.get("options")))
                     .into_iter()
                     .flatten()
-                    .filter_map(|m| {
-                        let id = json::string(m.get("modelId"))?;
-                        Some((id.to_owned(), json::string(m.get("name")).unwrap_or(id).to_owned()))
-                    })
+                    .filter_map(|v| json::string(v.get("value")))
+                    .filter(|s| crate::chat::models::effort_ok(s))
+                    .map(str::to_owned)
                     .collect();
+                for m in &mut models {
+                    if m.thinking.is_empty() {
+                        m.thinking.clone_from(&offered);
+                    } else {
+                        m.thinking.retain(|v| offered.contains(v));
+                    }
+                }
+                if self.setup.listing {
+                    return vec![Heard::Ready { plan: None, models }];
+                }
                 // (Antigravity answers without the internet too, with no models then.)
                 if self.kind == Kind::Antigravity && models.is_empty() {
                     return vec![Heard::Trouble(Trouble::Offline)];
                 }
-                if models.iter().any(|(id, _)| *id == self.setup.model) {
-                    out.push(
-                        self.call("session/set_model", json!({ "sessionId": session, "modelId": self.setup.model })),
-                    );
+                let available = models.iter().any(|m| m.id == self.setup.model);
+                if self.setup.chosen && !available {
+                    return vec![Heard::Ready { plan: None, models }, Heard::Trouble(Trouble::ModelGone)];
                 }
-                self.session = Some(session.clone());
-                if let Some(q) = self.waiting.take() {
-                    out.push(self.prompt(&q, &session));
+                if !self.setup.model.is_empty() && available {
+                    self.pending = Some(session.clone());
+                    if models.iter().any(|m| m.id == self.setup.model && m.thinking.contains(&self.setup.thinking)) {
+                        self.thinking = control.and_then(|o| json::string(o.get("id"))).map(str::to_owned);
+                    }
+                    if result.pointer("/models/availableModels").is_none()
+                        && let Some(option) = model_option
+                    {
+                        out.push(self.call(
+                            "session/set_config_option",
+                            json!({
+                                "sessionId":session, "configId":option["id"],"value":self.setup.model
+                            }),
+                        ));
+                    } else {
+                        out.push(
+                            self.call(
+                                "session/set_model",
+                                json!({ "sessionId": session, "modelId": self.setup.model }),
+                            ),
+                        );
+                    }
+                } else {
+                    self.ready(session, out);
                 }
                 let plan = json::string(result.pointer("/_meta/antigravity/tier/name")).map(str::to_owned);
                 vec![Heard::Ready { plan, models }]
+            }
+            "session/set_model" | "session/set_config_option" => {
+                if let Some(session) = self.pending.take() {
+                    if let Some(key) = self.thinking.take() {
+                        out.push(self.call(
+                            "session/set_config_option",
+                            json!({
+                                "sessionId": session, "configId":key, "value": self.setup.thinking
+                            }),
+                        ));
+                        self.pending = Some(session);
+                    } else {
+                        self.ready(session, out);
+                    }
+                }
+                vec![]
             }
             "session/prompt" => {
                 if let Some(failed) = self.failed.take() {
