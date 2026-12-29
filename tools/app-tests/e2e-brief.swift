@@ -17,45 +17,6 @@ func briefScenario() async {
   let link = SocketLink(dispatch: FakeDispatch(), safariSince: { nil }, wake: Notification.Name("com.unibox.margin.test.brief.\(ProcessInfo.processInfo.processIdentifier)"))
   let shell = Shell(link: link, apps: ScriptedApps(), hotKeys: FakeKeys(), options: options)
   let live = env["MARGIN_BRIEF_AI_LIVE"]?.split(separator: ",").contains("on-device") == true
-  if live {
-    let source = ChatSource(window: 1, space: "sample", item: "example", pid: 1, number: 1, profile: "example",
-                            title: "Orchard plan", address: "https://example.test/")
-    let chat = SmartChat(source: source, available: true, current: { true },
-                         read: { _ in "The orchard opens on Tuesday. The fruit stall opens on Thursday." },
-                         run: { call in await BriefRunner.perform(call) })
-    chat.attach(excerpt: true)
-    let attached = await until(2) { !chat.busy }
-    chat.draft = "On which day does the fruit stall open? Give only the day."
-    chat.send()
-    let replied = await until(55) { !chat.busy }
-    check("chat: Apple's on-device model answers from the explicitly attached sample",
-          attached && replied && chat.turns.first?.answer.lowercased().contains("thursday") == true)
-    chat.send(summary: true)
-    let summarized = await until(55) { !chat.busy }
-    check("brief: Apple's model writes a short summary from the attachment", summarized && chat.turns.last?.summary == true
-          && chat.turns.last?.answer.lowercased().contains("thursday") == true)
-    chat.clear()
-    chat.sample = { _, first in
-      ChatSample(text: first == nil ? "The orchard opens on Tuesday." : "The orchard opens on Friday.", identity: "orchard")
-    }
-    chat.compare(.page)
-    let baseline = await until(3) { !chat.busy }
-    chat.draftChanges = true
-    chat.recheck()
-    let finished = await until(55) { !chat.busy }
-    check("brief: Apple's model describes the revised day using the two comparison passages",
-          baseline && finished && chat.turns.last?.summary == true
-          && chat.turns.last?.answer.lowercased().contains("friday") == true)
-    chat.clear()
-    chat.brief = { "App shown · 2026-12-10 09:10 · Editor\nSummary saved · 2026-12-10 09:15 · Editor — The orchard opens on Friday.\nRecent page · 2026-12-10 09:12 · Orchard map" }
-    chat.attachBrief()
-    chat.draft = "Which day does the saved summary give for the orchard opening?"
-    chat.send()
-    let answered = await until(55) { !chat.busy }
-    check("brief: Apple's model answers from the reviewed cross-app activity",
-          answered && chat.turns.last?.answer.lowercased().contains("friday") == true)
-    chat.clear()
-  }
   var calls = 0
   var localURL: String?
   let ai = BriefAI(root: root) { call in
@@ -86,29 +47,6 @@ func briefScenario() async {
   let c = made.open()
   defer { made.closeAll() }
   guard await until(10, { c.isReady }) else { return check("brief: Margin's window draws its page", false) }
-  // The actual panel's key-window callback, with synthetic excerpts and no model.
-  do {
-    let source = ChatSource(window: c.id, space: "sample", item: "t-example", pid: 1, number: 1,
-                            profile: "example", title: "Schedule", address: "https://example.test/")
-    let chat = SmartChat(source: source, available: true, current: { true }, read: { _ in nil }, run: { _ in [:] })
-    var reads = 0
-    chat.sample = { _, _ in
-      reads += 1
-      return ChatSample(text: reads == 1 ? "Original schedule" : "Revised schedule", identity: "sample")
-    }
-    let panel = SmartChatPanel(chat, beside: c.panel)
-    c.panel.addChildWindow(panel, ordered: .above)
-    chat.compare(.page)
-    let ready = await until(3) { !chat.busy }
-    panel.becomeKey()
-    let compared = await until(3) { !chat.busy }
-    check("brief: returning to the panel compares the original page once",
-          ready && compared && reads == 2 && chat.comparison?.change?.after == "Revised schedule")
-    panel.close()
-    chat.recheck()
-    check("brief: closing the panel erases both excerpts and stops comparisons",
-          chat.comparison == nil && chat.attachment.isEmpty && !chat.busy)
-  }
   let web = c.webView
   shell.briefSettings.offersProviders = true // (as once something uses them: the rows and their requests stay whole)
   _ = made.source.perform("openLauncher", ["windowId": c.id, "settings": true])
@@ -274,17 +212,11 @@ func briefScenario() async {
   activity.record(space: space, bundle: "test.example", name: "Example Editor", at: now)
   shell.briefSettings.morning.publish(shell)
   check("brief: app names are shown without a model run", await waitJS(web, "return document.body.innerText.includes('Example Editor')") && calls == 5)
-  let digestData = shell.library.briefPreview(window: c.id, space: space, at: now, digest: true, onDevice: false)
-  let passage = activity.passage(space: space, digest: digestData)
-  check("brief: chat passage combines approved summaries, shown apps and recent pages from this space",
-        passage.contains(sample) && passage.contains("Example Editor") && passage.contains("Recent page") &&
-        !passage.contains("Other space only") && !passage.contains("test.example") && !passage.contains("example.test"))
   // The switches (Settings › Smart Intelligence), each kept as Settings keeps it.
   func setting(_ key: String, _ on: Bool) { _ = made.source.perform("updateSettings", ["patch": [key: on]]) }
   setting("smartApps", false)
-  check("brief: App activity switched off takes its names out of the page and of a chat’s attachment",
-        await waitJS(web, "return !document.body.innerText.includes('Example Editor') && document.body.innerText.includes('The fruit stall opens')")
-        && !activity.passage(space: space, digest: digestData, showsApps: shell.smartEnabled("smartApps")).contains("Example Editor"))
+  check("brief: App activity switched off takes its names out of the page",
+        await waitJS(web, "return !document.body.innerText.includes('Example Editor') && document.body.innerText.includes('The fruit stall opens')"))
   setting("smartApps", true)
   check("brief: ...and on again they're back", await waitJS(web, "return document.body.innerText.includes('Example Editor')"))
   setting("smartIntelligence", false)

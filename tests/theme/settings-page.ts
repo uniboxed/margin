@@ -48,7 +48,7 @@ export async function settingsPageChecks(page: Page) {
   await page.click('.settings-category[data-category="keyboard"]');
   assert.deepEqual(await text('.pane-title'), ['Keyboard']);
   assert.deepEqual(await text('.settings-category.selected .category-label'), ['Keyboard']);
-  assert.equal(await count('.settings-form input.shortcut'), 15, 'the five, and Margin.app\'s ten (the split\'s two: docs/FLEX-SPLIT.md step 4)');
+  assert.equal(await count('.settings-form input.shortcut'), 16, 'five shared and eleven in the app, including New Private Window');
   assert.deepEqual(await text('.settings-form .group-label'), ['Tabs, spaces, split views and more'], 'Margin.app\'s under their own heading');
   assert.equal(await count('.settings-form select'), 0);
   await page.click('.settings-category[data-category="tabs"]');
@@ -139,20 +139,16 @@ export async function settingsPageChecks(page: Page) {
   assert.deepEqual(await ev(() => T.rtRefused()), []);
   await ev(() => T.unmountRuntime());
 
-  // The active hosted row can open the native panel. Only the row number leaves the theme.
-  const active = await ev((p) => {
-    let active = -1;
-    T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, closed: false, platform: p,
-      prepare(mock) {
-        active = Number(mock.space.today[0].id);
-        mock.activate(active);
-      },
-    });
-    return active;
-  }, brief);
+  // The active hosted row opens Ask in this page. No request for text is made by opening it.
+  await ev((p) => T.mountRuntime({
+    container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, appWindow: true, closed: false,
+    platform: { ...p, features: { ...p.features, ask: true } },
+    prepare(mock) { mock.activate(Number(mock.space.today[0].id)); },
+  }), brief);
   await page.locator('a.tab:not(.pin)').first().click({ button: 'right' });
-  await page.getByText('Ask Smart Intelligence…', { exact: true }).click();
-  assert.deepEqual(await ev(() => T.rtPerformedFull().at(-1)), ['intelligence.open', { tabId: active }]);
+  await page.getByText('Ask', { exact: true }).click();
+  await page.locator('margin-ask').waitFor({ state: 'attached' });
+  assert.ok(!(await ev(() => T.rtPerformedFull())).some(([name]) => name === 'intelligence.open'));
   assert.deepEqual(await ev(() => T.rtRefused()), []);
   await ev(() => T.unmountRuntime());
 
