@@ -72,12 +72,17 @@ test('a made taskbar shows each space by name, with a legible mark in a pulled-o
     await stage.mount({ library: { spaces: 3 } });
     const labels = await stage.page.locator('.margin-sidebar .spaces .chip .look-name:visible').allTextContents();
     assert.deepEqual(labels, ['Home', 'Studio', 'Lisbon']);
+    await stage.host({ sidebarDocked: false });
+    await stage.ui({ sidebar: 'peek' });
+    await stage.dress();
+    const icons = () => stage.page.locator('.margin-sidebar .spaces .chip-icon:visible').allTextContents();
+    assert.deepEqual(await icons(), ['◆', '●', '▲']);
+    assert.equal(await stage.page.locator('.margin-sidebar .spaces .look-name:visible').count(), 0);
     await stage.mount({ library: { plain: true }, settings: { sidebarPinnedOpen: false, frameWhenHidden: true } });
     await stage.host({ sidebarDocked: false });
     await stage.ui({ sidebar: 'peek' });
     await stage.dress();
-    const visible = await stage.page.locator('.margin-sidebar .spaces .chip-icon:visible').allTextContents();
-    assert.deepEqual(visible, ['PE', '✨', '✨', '✨', '✨']);
+    assert.deepEqual(await icons(), ['PE', '✨', '✨', '✨', '✨']);
     assert.deepEqual(stage.errors, []);
     await stage.close();
   } finally { await browser.close(); }
