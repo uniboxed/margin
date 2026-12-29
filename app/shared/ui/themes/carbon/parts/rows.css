@@ -68,7 +68,7 @@
 :where(.carbon) .margin-sidebar :is(.cell-site, .head-site) { display: none; flex: 0 0 38%; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
 :where(.carbon) .cell-site { color: var(--c-text2); font: 400 12px/16px var(--c-mono); }
 :where(.carbon) :is(.tab, .pin).active > .cell-site { color: var(--c-text); }
-@container table (min-width: 340px) {
+@container table (min-width: 339px) {
   :where(.carbon) .margin-sidebar :is(.cell-site, .head-site) { display: block; position: absolute; left: 60%; right: 72px; }
   :where(.carbon) .margin-sidebar :is(.tab, .pin):not(.drifted), :where(.carbon) .margin-sidebar :is(.tab, .pin):not(.drifted):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: calc(40% + 12px); }
   :where(.carbon) .margin-sidebar :is(.tab, .pin):not(.drifted) > .row-sound { position: absolute; right: 36px; margin: 0; }
