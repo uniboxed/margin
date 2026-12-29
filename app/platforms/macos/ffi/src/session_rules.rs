@@ -33,7 +33,7 @@ fn mac_browsers() -> Vec<Value> {
             "id": b.id, "name": b.name, "engine": b.engine.name(), "tabbed": b.pages == Pages::Tabs,
             "private": { "word": mac.private.word, "key": mac.private.key, "starts": mac.private.way == PrivateWay::MenuOrStart },
             "connector": b.link == Link::Connector, "bundles": mac.bundles, "app": mac.app, "data": mac.data,
-            "hosts": mac.hosts.or(mac.data), "extensions": mac.extensions, "developerMode": mac.developer_mode,
+            "hosts": mac.hosts.or(mac.data), "extensions": mac.extensions, "developerMode": mac.developer_mode, "settingsPage": mac.settings,
         }))
     };
     browsers::ALL.iter().filter_map(row).collect()

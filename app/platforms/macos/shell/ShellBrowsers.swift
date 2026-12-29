@@ -151,6 +151,62 @@ extension Shell {
         return true
     }
 
+    // The space in front chooses the profile. A late hello must never open an
+    // unexpected window after a timeout, or use another profile in its place.
+    private func openBrowserSettings(_ b: Browser, bundle: String) {
+        guard !options.harness, !PrivateCalls.inTests, !trial else { return }
+        let id = b.id, token = UUID()
+        let here = hosted?.window(nil).flatMap { library.space(ofWindow: $0.id) }
+        let space = library.spaces().first { $0.id == here }?.value
+        let selected = space?["browser"] as? String == id ? space : pageChoice
+        let profile = selected?["browser"] as? String == id ? selected?["profile"] as? String : nil
+        openingSettings[id] = (token, profile)
+        browserStages[id] = "opening"
+        hostedSettings?.readBrowserSetup()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in self?.settingsOpened(id, token, false) }
+        if b.developerMode != nil {
+            if !showSettingsWhenReady(id) { Task { _ = await host?.start(bundleId: bundle) } }
+            return
+        }
+        // Browsers whose own settings cannot be opened by extensions have a
+        // Settings command. Find it by the menu shortcut in any language.
+        Task { [weak self] in
+            guard let self, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else { return }
+            let existing = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first
+            let app: NSRunningApplication?
+            if let existing { app = existing }
+            else { app = try? await NSWorkspace.shared.openApplication(at: url, configuration: .init()) }
+            guard let app, openingSettings[id]?.token == token else { return }
+            app.activate()
+            let ok = await BrowserToolbarAX().settingsMenu(app.processIdentifier)
+            settingsOpened(id, token, ok)
+        }
+    }
+
+    @discardableResult func showSettingsWhenReady(_ id: String) -> Bool {
+        guard let (token, profile) = openingSettings[id], browserStages[id] == "opening",
+              let url = Browsers.named(id)?.settingsPage,
+              let link = links.values.map(\.connection).first(where: {
+                  $0.isUp && $0.hello.browser == id && (profile == nil || $0.hello.profile == profile)
+              }) else { return false }
+        browserStages[id] = "showing"
+        Task { [weak self] in
+            let answer = try? await link.request(type: "hostBrowserPage", payload: ["page": "settings", "url": url], windowId: nil) { request in
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak link] in _ = link?.cancel(request) }
+            }
+            let opened = (answer?["result"] as? JSONObject)?["windowId"] != nil
+            self?.settingsOpened(id, token, opened)
+        }
+        return true
+    }
+
+    private func settingsOpened(_ id: String, _ token: UUID, _ opened: Bool) {
+        guard openingSettings[id]?.token == token else { return }
+        openingSettings[id] = nil
+        browserStages[id] = opened ? nil : "notOpened"
+        hostedSettings?.readBrowserSetup()
+    }
+
     // A check is an explicit request, never part of opening Settings. A closed browser starts through
     // the usual host. The next hello, or the answer from an existing link, completes that request.
     func checkBrowser(_ id: String, bundle: String) {
@@ -230,6 +286,8 @@ extension Shell {
                 "undo": ["words": "New pages open in Safari."]])
             hostedSettings?.readBrowserSetup()
             return
+        case "settings":
+            return openBrowserSettings(b, bundle: bundle)
         case "check":
             return checkBrowser(browser, bundle: bundle)
         case "get":

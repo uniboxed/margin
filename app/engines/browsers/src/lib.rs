@@ -90,6 +90,7 @@ pub struct Mac {
     /// Its own page for its extensions, which Settings can open.
     pub extensions: Option<&'static str>,
     /// Where Developer mode is, if this browser takes an unpacked folder.
+    pub settings: Option<&'static str>,
     pub developer_mode: Option<&'static str>,
     pub private: Private,
 }
@@ -134,6 +135,7 @@ pub const ALL: &[Browser] = &[
             data: None,
             hosts: None,
             extensions: None,
+            settings: None,
             developer_mode: None,
             private: Private { word: "Private", key: "N", way: PrivateWay::Menu },
         }),
@@ -152,6 +154,7 @@ pub const ALL: &[Browser] = &[
             data: Some("Google/Chrome"),
             hosts: None,
             extensions: Some("chrome://extensions"),
+            settings: Some("chrome://settings/"),
             developer_mode: Some("top right"),
             private: Private { word: "Incognito", key: "N", way: PrivateWay::Extension },
         }),
@@ -170,6 +173,7 @@ pub const ALL: &[Browser] = &[
             data: Some("Microsoft Edge"),
             hosts: None,
             extensions: Some("edge://extensions"),
+            settings: Some("edge://settings/"),
             developer_mode: Some("bottom left"),
             private: Private { word: "InPrivate", key: "N", way: PrivateWay::Extension },
         }),
@@ -193,6 +197,7 @@ pub const ALL: &[Browser] = &[
             data: Some("BraveSoftware/Brave-Browser"),
             hosts: Some("Google/Chrome"),
             extensions: Some("brave://extensions"),
+            settings: Some("brave://settings/"),
             developer_mode: Some("top right"),
             private: Private { word: "Private", key: "N", way: PrivateWay::Extension },
         }),
@@ -211,6 +216,7 @@ pub const ALL: &[Browser] = &[
             data: Some("Firefox"),
             hosts: Some("Mozilla"),
             extensions: Some("about:addons"),
+            settings: None,
             developer_mode: None,
             private: Private { word: "Private", key: "P", way: PrivateWay::MenuOrStart },
         }),

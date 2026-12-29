@@ -59,9 +59,13 @@ export function browserRows(s: any, spaces: any[], expanded: string | null, prof
       const names = b.names?.map(n => n.name).join(', ');
       rows.push(button('profileHelp:' + b.id, names ? 'Profiles in Margin · ' + names : 'Profiles in Margin', 'Add a Profile…'));
       if (profileHelp) rows.push(button(fix(b, 'extensions'), 'Open ' + short(b) + ' with the other profile and add Margin there too.', 'Open Extensions'));
-      rows.push(button('browserSettings:' + b.id, 'Passwords, cookies, extensions and the rest are in ' + short(b) + '.', short(b) + '’s Settings…'));
+      const opening = b.stage === 'opening' || b.stage === 'showing';
+      const failed = b.stage === 'notOpened';
+      const settings = button('browserSettings:' + b.id, 'Passwords, cookies, extensions and the rest are in ' + short(b) + '.',
+        failed ? 'Try Again' : short(b) + '’s Settings…', failed ? short(b) + ' didn’t open.' : opening ? 'Opening ' + short(b) + '…' : '');
+      rows.push({ ...settings, disabled: opening });
       const check = button(fix(b, 'check'), 'Something wrong?', 'Check ' + short(b), b.stage === 'answered' ? short(b) + ' answered. All is well.' : b.stage === 'checking' ? 'Checking…' : '');
-      rows.push({ ...check, disabled: b.stage === 'checking' });
+      rows.push({ ...check, disabled: b.stage === 'checking' || opening });
       if (b !== chosen) rows.push(button('useBrowser:' + b.id, '', 'Open Web Pages in ' + short(b)));
       continue;
     }

@@ -551,7 +551,7 @@ export const handlers = {
     if (!sender?.app) throw new Error('the app only');
     return upgrade(build);
   },
-  async hostBrowserPage(message: { itemId?: string, page?: string }, sender: BrowserMessageSender) {
+  async hostBrowserPage(message: { itemId?: string, page?: string, url?: string }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
     return hostedTabs.browserPage(message, api.windows as unknown as HostedWindowsApi);
   },

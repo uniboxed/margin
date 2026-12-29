@@ -102,6 +102,7 @@ final class Shell: ExtensionLinkDelegate {
     var browserSetupBegun = Set<String>()
     var browserWaiting: String?
     var browserMove: JSONObject?
+    var openingSettings = [String: (token: UUID, profile: String?)]()
     var checkingBrowsers = [String: UUID]()
     var browserIcons = [String: String]()
     var safariExtensionOn: Bool? // Margin's extension in Safari, as macOS last said it (nil: not known)
@@ -385,6 +386,7 @@ final class Shell: ExtensionLinkDelegate {
         links[connection.key] = entry
         options.sawBrowser?(connection.hello.browser)
         answeredCheck(connection.hello.browser)
+        showSettingsWhenReady(connection.hello.browser)
         if !options.harness && !trial {
             let hello = connection.hello
             if let build = hello.build, let current = ExtensionFolder.current, build < current.build {
