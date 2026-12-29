@@ -1,7 +1,7 @@
 // Colors for a theme somebody asked for: a ground and an accent, said by name or by `#rrggbb`, made into everything a window
 // needs, by day and by night. The person (or an AI) picks two colors; that words can be read on them is worked out here, so
 // no choice can make a window that can't be read. tests/palette.test.ts goes through every pair of the names.
-import { contrast, hexToRgb, oklch, oklchOf, rgbToHex, type Rgb } from './color.ts';
+import { contrast, hexToRgb, lerp, oklch, oklchOf, rgbToHex, type Rgb } from './color.ts';
 
 /** The colors with a name, plain ones first: what people say. */
 export const NAMED = {
@@ -46,48 +46,57 @@ export function nearestName(hex: string): ColorName {
   return best;
 }
 
-export interface Palette {
-  /** What the window stands on, and what lies on it (a field, a card, a menu). */
-  ground: string, surface: string,
-  ink: string, muted: string, line: string,
-  /** What's to press or is chosen; words on it; and itself as words. */
-  accent: string, onAccent: string, accentInk: string,
-}
+/** What's drawn on one color: words, quiet words, lines; what's to press, words on it, and itself as words. */
+export interface Inks { ink: string, muted: string, line: string, accent: string, onAccent: string, accentInk: string }
+/** The window's ground with what's on it, and what lies on it (a card, a menu, a page of Margin's own) with what's on that. */
+export interface Palette extends Inks { ground: string, surface: string, on: Inks, /** The ground is dark in a light window too: a painted wall. */ deep: boolean }
 const rgb = (hex: string) => hexToRgb(hex)!;
 export const apart = (a: number, b: number) => { const k = Math.abs(a - b) % 360; return Math.min(k, 360 - k); };
 /** Lightness moved away from the grounds till the color can be told from each of them this well. */
-function until(l: number, c: number, h: number, on: Rgb[], want: number, dark: boolean): string {
-  for (let k = l; k >= 0 && k <= 1; k += dark ? 0.01 : -0.01) {
+function until(l: number, c: number, h: number, on: Rgb[], want: number, lighter: boolean): string {
+  for (let k = l; k >= 0 && k <= 1; k += lighter ? 0.01 : -0.01) {
     const hex = rgbToHex(oklch(k, c, h));
     if (on.every((g) => contrast(rgb(hex), g) >= want)) return hex;
   }
-  return dark ? '#ffffff' : '#000000';
+  return lighter ? '#ffffff' : '#000000';
 }
 /** Grounds that are no color: there an accent may be none either. */
 const COLORLESS = 0.02;
+/** Under this a ground is a deep one, with light words on it by day too. */
+const DEEP = 0.62;
 
 /**
- * Everything from two colors. `strength`: how much of the ground's color stays in it (1: as a room has it by day);
- * `named`: the colors the wish names, for when the accent it came with can't be told from the ground.
+ * Everything from two colors. A ground is what was said: a pale one stays pale, a deep one is a painted wall with light
+ * words on it, by day too, and the cards on it are paper. `strength`: how much of the ground's color stays in it; `shade`: a
+ * pattern lies on the ground, whose darkest spot is so much nearer the words (0 to 1); `named`: the colors the wish names, for
+ * when the accent it came with can't be told from the ground.
  */
-export function palette(ground: string, accent: string, dark: boolean, { strength = 1, named = [] }: { strength?: number, named?: readonly string[] } = {}): Palette {
+export function palette(ground: string, accent: string, dark: boolean, { strength = 1, shade = 0, named = [] }: { strength?: number, shade?: number, named?: readonly string[] } = {}): Palette {
   const [l, c, h] = oklchOf(rgb(ground));
-  const most = (dark ? 0.05 : 0.055) * strength;
-  // (A light window's ground is light and a dark one's dark, whatever was said: words of one color have to be read on all of it.)
-  const gl = dark ? Math.min(Math.max(l, 0.17), 0.3) : Math.min(Math.max(l, 0.89), 0.985);
-  const gc = Math.min(c * Math.max(1, strength), most, dark ? 1 : (1 - gl) * 1.1 + 0.02);
-  const under = rgbToHex(oklch(gl, gc, h)), surface = rgbToHex(oklch(gl + (dark ? 0.045 : Math.min(0.035, 0.995 - gl)), gc * (dark ? 0.85 : 0.55), h));
-  const on = [rgb(under), rgb(surface)];
-  const ink = until(dark ? 0.94 : 0.27, Math.min(gc, 0.03), h, on, 7, dark), muted = until(dark ? 0.72 : 0.5, Math.min(gc, 0.035), h, on, 4.5, dark);
+  const deep = !dark && l < DEEP, light = !dark && !deep;
+  let gl = dark ? Math.min(Math.max(l, 0.17), 0.3) : deep ? Math.min(l, 0.5) : Math.min(Math.max(l, 0.8), 0.985);
+  const gc = Math.min(c * strength, dark ? 0.085 : deep ? 0.16 : (1 - gl) * 0.42 + 0.025);
+  const pale = rgb('#fdfbf6'), spot = (hex: string, ink: Rgb) => (shade ? rgb(rgbToHex(lerp(rgb(hex), ink, shade))) : rgb(hex));
+  // (A wall is as deep as light words on it need, pattern and all.)
+  if (deep) while (gl > 0.18 && contrast(spot(rgbToHex(oklch(gl, gc, h)), pale), pale) < 7.4) gl -= 0.01;
+  const under = rgbToHex(oklch(gl, gc, h));
+  const surface = dark ? rgbToHex(oklch(gl + 0.045, gc * 0.8, h)) : deep ? rgbToHex(oklch(0.972, Math.min(gc, 0.016), h)) : rgbToHex(oklch(Math.max(Math.min(gl + 0.035, 0.995), 0.955), gc * 0.4, h));
   let [al, ac, ah] = oklchOf(rgb(accent));
   // (The ground again, or gray on a colored one: the strongest color that was named, else the ground's own hue made strong.)
-  if ((ac < 0.05 && c >= COLORLESS && ac < c) || (ac >= 0.02 && ac < 0.06 && c >= COLORLESS && apart(ah, h) < 25)) {
-    const other = named.map((n) => colorHex(n)).filter((x) => !!x).map((x) => oklchOf(rgb(x!))).filter((x) => x[1] >= 0.08).sort((a, b) => b[1] - a[1])[0];
-    [al, ac, ah] = other ?? [dark ? 0.75 : 0.5, 0.13, h];
+  if ((ac < 0.05 && c >= COLORLESS && ac < c && !named.length) || (ac >= 0.02 && c >= COLORLESS && apart(ah, h) < 25 && Math.abs(al - l) < 0.12)) {
+    const other = named.map((n) => colorHex(n)).filter((x) => !!x).map((x) => oklchOf(rgb(x!))).filter((x) => x[1] >= 0.08 && !(apart(x[2], h) < 25 && Math.abs(x[0] - l) < 0.12)).sort((a, b) => b[1] - a[1])[0];
+    [al, ac, ah] = other ?? [dark || deep ? 0.8 : 0.5, 0.13, h];
   }
-  const shown = until(al, ac, ah, on, 3, dark), a = rgb(shown);
-  const onAccent = ['#ffffff', '#111111', '#000000'].find((x) => contrast(a, rgb(x)) >= 4.5) ?? '#000000';
-  return { ground: under, surface, ink, muted, line: rgbToHex(oklch(gl + (dark ? 0.1 : -0.09), gc, h)), accent: shown, onAccent, accentInk: until(al, Math.min(ac, 0.17), ah, on, 4.5, dark) };
+  const inks = (at: string, lighter: boolean, tint: number, shaded = false): Inks => {
+    const base = lighter ? pale : rgb('#1a1a1a'), on = [shaded ? spot(at, base) : rgb(at)], [sl] = oklchOf(rgb(at));
+    const shown = until(al, ac, ah, [rgb(at)], 3, lighter), a = rgb(shown);
+    return {
+      ink: until(lighter ? 0.95 : 0.26, Math.min(tint, 0.03), h, on, 7, lighter), muted: until(lighter ? 0.74 : 0.5, Math.min(tint, 0.04), h, on, 4.5, lighter),
+      line: rgbToHex(oklch(sl + (lighter ? 0.1 : -0.1), Math.min(tint, 0.05), h)), accent: shown,
+      onAccent: ['#ffffff', '#111111', '#000000'].find((x) => contrast(a, rgb(x)) >= 4.5) ?? '#000000', accentInk: until(al, Math.min(ac, 0.17), ah, on, 4.5, lighter),
+    };
+  };
+  return { ground: under, surface, deep, ...inks(under, !light, gc, true), on: inks(surface, dark, Math.min(gc, dark ? 1 : 0.03)) };
 }
 
 /** A ground's own night: its hue kept, a yellow pulled to brown (a dark yellow is an olive). */
@@ -95,10 +104,5 @@ export function nightOf(ground: string): string {
   const [l, c, h0] = oklchOf(rgb(ground));
   if (l < 0.32) return ground; // (one that's night already)
   if (c < 0.012) return rgbToHex(oklch(0.2, Math.min(c, 0.004), h0));
-  return rgbToHex(oklch(0.215, Math.min(0.045, Math.max(0.02, c)), h0 > 70 && h0 < 115 ? 62 : h0));
-}
-/** A ground's own day, for a night that was asked for and is seen by day too. */
-export function dayOf(ground: string): string {
-  const [l, c, h] = oklchOf(rgb(ground));
-  return l > 0.6 ? ground : rgbToHex(oklch(0.93, Math.min(0.045, c), h));
+  return rgbToHex(oklch(0.215, Math.min(0.075, Math.max(0.02, c)), h0 > 70 && h0 < 115 ? 62 : h0));
 }
