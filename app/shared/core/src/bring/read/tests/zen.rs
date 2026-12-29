@@ -97,7 +97,7 @@ fn a_usual_session() {
         ]
     );
     assert_eq!(keys(&work.rows), ["t1", "f1", "t2", "f2", "t3", "t4"]);
-    let back = work.background.as_ref().expect("a background").value();
+    let back = work.background.as_ref().expect("a background");
     assert_eq!(back["colors"], json!(["#ff8000", "#0000ff"]), "the first is the space's own");
     assert_eq!((work.color.as_deref(), &back["intensity"]), (Some("#ff8000"), &json!(0.4)));
     assert_eq!((home.emoji.as_str(), &home.color, &home.background), ("⭐", &None, &None));
@@ -172,4 +172,27 @@ fn whatever_the_file_says_there_is_an_answer() {
     let files = [file(&usual())];
     cut_off(&files, 0, &read);
     wrong_types(&files, 0, &pack, &usual(), &read);
+}
+
+#[test]
+fn custom_names_and_colors_come_with_the_tabs_and_a_split_needs_no_folder() {
+    let session = json!({
+        "spaces": [{ "uuid": "w", "name": "Work", "theme": {
+            "gradientColors": [{ "isPrimary": true, "isCustom": true, "c": "#AA5522" }]
+        }}],
+        "folders": [
+            { "id": "docs", "name": "Docs" },
+            { "id": "pair", "splitViewGroup": true, "parentId": "docs" }
+        ],
+        "tabs": [
+            tab("a", "w", "Start", "https://a.test/", json!({ "zenStaticLabel": "My guide", "groupId": "pair" })),
+            tab("b", "w", "End", "https://b.test/", json!({ "groupId": "pair" })),
+            tab("c", "w", "Mail", "https://c.test/", json!({ "zenStaticLabel": "Inbox", "zenEssential": true })),
+        ]
+    });
+    let plan = read(&[file(&session)]).unwrap();
+    let work = &plan.spaces[0];
+    assert_eq!(work.color.as_deref(), Some("#aa5522"));
+    assert_eq!(lines(&work.rows), ["[Docs]", "  My guide: Start https://a.test/", "  End https://b.test/"]);
+    assert_eq!(plan.favorites[0].name.as_deref(), Some("Inbox"));
 }

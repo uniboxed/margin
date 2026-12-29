@@ -86,10 +86,10 @@ pub(super) fn read(app: &str, files: &[Given]) -> Result<Plan, Why> {
             maker.leave(LeftWhy::Unreadable, &p.name);
         }
         let name = (profiles.len() > 1).then_some(p.name.as_str());
-        plan.spaces.extend(all.space(name, Some(&p.key), true));
+        plan.spaces.extend(all.space(name, Some(&p.key), true, &mut maker));
     }
     plan.profiles = profiles;
-    let plan = maker.finish(plan);
+    let plan = super::bookmarks(maker, plan);
     match (plan.is_empty(), gone, why) {
         (true, true, _) => Err(Why::NoBookmarks),
         (true, false, Some(why)) => Err(why),

@@ -58,6 +58,16 @@ impl Made {
         self.lists().into_iter().flat_map(|(c, l)| l.iter().map(move |id| (c, id.as_str())))
     }
 
+    /// Restored by another run: taking this one out must no longer affect them.
+    pub(crate) fn release(&mut self, restored: &HashSet<(&str, &str)>) {
+        self.spaces.retain(|id| !restored.contains(&("spaces", id.as_str())));
+        self.folders.retain(|id| !restored.contains(&("folders", id.as_str())));
+        self.pins.retain(|id| !restored.contains(&("pins", id.as_str())));
+        self.favorites.retain(|id| !restored.contains(&("favorites", id.as_str())));
+        self.rules.retain(|id| !restored.contains(&("rules", id.as_str())));
+        self.archive.retain(|id| !restored.contains(&("archive", id.as_str())));
+    }
+
     /// Those that are in the library now.
     pub(crate) fn still_in(&self, s: &LibState) -> Made {
         fn keep<'a>(ids: &[String], there: impl Iterator<Item = &'a str>) -> Vec<String> {
@@ -118,6 +128,10 @@ pub struct Run {
     /// ms since 1970.
     pub at: f64,
     pub made: Made,
+    /// Chosen spaces, including those already here from a previous run. Only the ones in `made` belong to this run.
+    pub chosen: Vec<String>,
+    /// Other bookmarks offered after this run, including when the person changes the browser.
+    pub other: usize,
     /// The browser its spaces, pins and favorites open in.
     pub opens_in: String,
     /// The profile (its folder's name) each space belongs to, by the space's id, when it came from a browser Margin shows
@@ -131,6 +145,12 @@ pub struct Run {
 }
 
 impl Run {
+    /// After Take Out only the fact that it already happened is needed. Don't keep thousands of ids for
+    /// every change of choice, or let this record claim things a later run brings back.
+    pub(crate) fn taken_out(&self, now: f64) -> Run {
+        Run { app: self.app.clone(), at: self.at, opens_in: self.opens_in.clone(), undone: Some(now), ..Run::default() }
+    }
+
     /// The spaces that still wait for their profile, as [`Run::waits`].
     pub fn waiting(&self) -> BTreeMap<String, String> {
         if self.opens_in == self.app { self.waits.clone() } else { BTreeMap::new() }
@@ -141,6 +161,7 @@ impl Run {
         let left: Map<String, Value> = self.left.groups().map(|(w, g)| (w.word().to_owned(), json!(g.n))).collect();
         let mut o = json!({
             "v": VERSION, "app": self.app, "at": number(self.at), "made": made, "opensIn": self.opens_in,
+            "chosen": self.chosen, "other": self.other,
             "waits": self.waits, "left": left, "undone": self.undone.and_then(number),
         });
         if let (Some(w), Value::Object(o)) = (&self.went, &mut o) {
@@ -171,6 +192,11 @@ impl Run {
         Some(Run {
             app: text(o.get("app")),
             at: js::finite(o.get("at"))?,
+            chosen: o
+                .get("chosen")
+                .and_then(Value::as_array)
+                .map_or_else(|| ids("spaces"), |l| l.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect()),
+            other: o.get("other").and_then(Value::as_u64).and_then(|n| n.try_into().ok()).unwrap_or_default(),
             made: Made {
                 spaces: ids("spaces"),
                 folders: ids("folders"),

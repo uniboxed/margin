@@ -10,7 +10,7 @@ use std::rc::Rc;
 
 use serde_json::{Map, Value, json};
 
-use super::plan::{Closed, Left, LeftWhy, Link, Plan, PlanRule, PlanSpace, Row, digest, links_in};
+use super::plan::{Closed, Left, LeftWhy, Link, Plan, PlanRule, PlanSpace, Row, digest};
 use super::record::{Counts, Made, Run, Went, brought, run_id, runs};
 use crate::browsers;
 use crate::library::js;
@@ -18,7 +18,7 @@ use crate::library::model::kept::ARCHIVE_CAP;
 use crate::library::model::links::{AIR_TRAFFIC_CAP, normalize_pattern};
 use crate::library::model::{FAVORITES_CAP, favorites, settle_bindings};
 use crate::library::state::{
-    ArchiveEntry, Favorite, Folder, Item, LibState, LibTarget, Pin, Rule, Space, Split, Str, folder_icon,
+    ArchiveEntry, Favorite, Folder, Item, LibState, LibTarget, Pin, Rule, Space, Split, Str, background_of, folder_icon,
 };
 use crate::library::values::{self, Change};
 use crate::session::first_run::FIRST_SPACE;
@@ -155,7 +155,7 @@ impl Here {
             spaces: made.spaces,
             opens_in: run.opens_in.clone(),
             left: run.left.clone(),
-            other: 0,
+            other: run.other,
             alone,
         }
     }
@@ -212,21 +212,28 @@ pub(crate) fn id_of(app: &str, key: &str) -> String {
     id
 }
 
-/// Whether the library is as Margin made it: its own first space, with nothing in it but Margin's own pages.
+fn own_page_or_empty(item: &Item) -> bool {
+    match item.target {
+        LibTarget::Margin { .. } => true,
+        LibTarget::Web { .. } => item.custom_title.is_none() && matches!(&*item.url, "" | "about:blank"),
+        LibTarget::App { .. } => false,
+    }
+}
+
+/// Whether the library is as Margin made it: its own first space, with only empty tabs and Margin's own pages.
 pub fn untouched(s: &LibState) -> bool {
     let [only] = s.spaces.as_slice() else { return false };
     (&*only.name, &*only.emoji, &*only.color) == FIRST_SPACE
         && only.theme.is_none()
         && only.background.is_none()
+        && only.profile.is_none()
+        && only.profiles.is_empty()
         && s.pins.is_empty()
         && s.folders.is_empty()
         && s.favorites.is_empty()
         && s.splits.is_empty()
         && s.air_traffic.is_empty()
-        && s.kept.values().all(|k| {
-            matches!(k.target, LibTarget::Margin { .. })
-                || (matches!(k.target, LibTarget::Web { .. }) && matches!(&*k.url, "" | "about:blank"))
-        })
+        && s.kept.values().all(|k| own_page_or_empty(k))
 }
 
 /// Whether nobody has anything in the library yet: no space, or the untouched first one.
@@ -256,14 +263,13 @@ pub fn bring(s: &LibState, imports: &Map<String, Value>, plan: &Plan, choice: &C
     let (instead, into) = (of(&choice.instead), of(&choice.into));
     let opens_in = if browsers::known(&choice.opens_in) { &choice.opens_in } else { browsers::DEFAULT };
 
+    let file = file_space(plan, &runs);
     let taken: Vec<&PlanSpace> = plan
         .spaces
         .iter()
-        .filter(|sp| match (&choice.spaces, into) {
-            (Some(keys), _) => keys.contains(&sp.key),
-            (None, Some((_, run))) => run.made.spaces.contains(&id_of(&plan.app, &sp.key)),
-            (None, None) => true,
-        })
+        .filter(|sp| choice.spaces.as_ref().is_none_or(|keys| keys.contains(&sp.key)))
+        .map(|sp| file.as_ref().unwrap_or(sp))
+        .filter(|sp| into.is_none_or(|(_, run)| run.chosen.contains(&id_of(&plan.app, &sp.key))))
         .collect();
 
     // What the run before had and this choice doesn't: out first.
@@ -284,8 +290,10 @@ pub fn bring(s: &LibState, imports: &Map<String, Value>, plan: &Plan, choice: &C
         all
     };
     let mut w = Work::new(&base, plan, opens_in, gone, instead.map(|(_, r)| &r.made));
-    for sp in &taken {
-        w.space(sp);
+    if into.is_none() {
+        for sp in &taken {
+            w.space(sp);
+        }
     }
     let personal =
         (!env.keep_personal && untouched(&base)).then(|| base.spaces[0].clone()).filter(|_| !w.made.spaces.is_empty());
@@ -293,8 +301,23 @@ pub fn bring(s: &LibState, imports: &Map<String, Value>, plan: &Plan, choice: &C
         w.favorites(&plan.favorites, env.per_profile, &taken);
     }
     for sp in &taken {
-        w.rows_of(sp, choice.other);
+        if into.is_none() {
+            w.rows_of(sp);
+        }
+        if choice.other {
+            w.other(sp);
+        }
     }
+    // The offer counts only what pressing it would add, by the very same rules as the press itself.
+    let other = if !choice.other && taken.iter().any(|sp| !sp.other.is_empty()) {
+        let mut more = Work::new(&w.state, plan, opens_in, w.gone.clone(), None);
+        for sp in &taken {
+            more.other(sp);
+        }
+        more.made.pins.len()
+    } else {
+        0
+    };
     if choice.rules {
         w.rules(&plan.rules, &taken);
     }
@@ -310,21 +333,50 @@ pub fn bring(s: &LibState, imports: &Map<String, Value>, plan: &Plan, choice: &C
     // The record.
     let new = made.counts();
     let mut run = Run { app: plan.app.clone(), at: env.now, opens_in: opens_in.to_owned(), ..Run::default() };
+    run.chosen = taken.iter().map(|sp| id_of(&plan.app, &sp.key)).collect();
     run.went = personal.map(|p| Went { id: p.id.to_string(), browser: p.browser.to_string() });
     left.add_all(&plan.left);
-    if choice.other {
+    if let Some((_, old)) = into {
+        // The plan still has the titles. The saved record has only the counts.
+        for (why, group) in old.left.groups() {
+            left.count(why, group.n.saturating_sub(plan.left.n(why)));
+        }
+    }
+    if choice.other && (into.is_none() || !made.is_empty()) {
         left.add_all(&plan.left_of_other);
     }
     // (Several profiles of a browser Margin shows pages with: each space gets its own once it's known here.)
     if browsers::known(&plan.app) && plan.profiles.len() > 1 {
         for sp in &taken {
             let id = id_of(&plan.app, &sp.key);
-            if let (Some(profile), true) = (&sp.profile, made.spaces.contains(&id) || had.spaces.contains(&id)) {
-                run.waits.insert(id, profile.clone());
+            let waiting = instead.is_some_and(|(_, old)| old.waits.contains_key(&id));
+            if let Some(profile) = &sp.profile {
+                if made.spaces.contains(&id) || (had.spaces.contains(&id) && waiting) {
+                    run.waits.insert(id, profile.clone());
+                }
             }
         }
     }
     let mut records = Vec::new();
+    if !runs.is_empty() && !made.is_empty() {
+        // A removed pin brought back by request or a folder made anew now belongs to this run alone.
+        let restored: HashSet<_> = made.ids().collect();
+        for (id, old) in &runs {
+            if old.app != plan.app
+                || old.undone.is_some()
+                || Some(id) == choice.instead.as_ref()
+                || Some(id) == choice.into.as_ref()
+            {
+                continue;
+            }
+            if old.made.ids().any(|item| restored.contains(&item)) {
+                let mut prior = old.clone();
+                prior.made.release(&restored);
+                prior.waits.retain(|space, _| !restored.contains(&("spaces", space.as_str())));
+                records.push((id.clone(), prior));
+            }
+        }
+    }
     let id = match (instead, into) {
         (Some((old_id, old)), _) => {
             // (What stays is this run's now, and so is what the person removed of it: it stays removed.)
@@ -336,13 +388,11 @@ pub fn bring(s: &LibState, imports: &Map<String, Value>, plan: &Plan, choice: &C
             if old.opens_in != opens_in {
                 state = targets(&state, &had, opens_in);
             }
-            records.push((old_id.clone(), Run { undone: Some(env.now), ..old.clone() }));
+            records.push((old_id.clone(), old.taken_out(env.now)));
             run_id(env.now, env.letters)
         }
         (None, Some((old_id, old))) => {
             run = Run { left: Left::default(), made: joined(&old.made, &made), ..old.clone() };
-            // (The favorites it pinned are there already now: counted as before.)
-            left.count(LeftWhy::Favorites, old.left.n(LeftWhy::Favorites).saturating_sub(left.n(LeftWhy::Favorites)));
             old_id.clone()
         }
         (None, None) => {
@@ -351,6 +401,7 @@ pub fn bring(s: &LibState, imports: &Map<String, Value>, plan: &Plan, choice: &C
         }
     };
     run.left = left;
+    run.other = other;
     let id = if new.is_empty() && instead.is_none() {
         // (Nothing new: no record, but for a run that's there already.)
         into.map(|(id, _)| id.clone()).unwrap_or_default()
@@ -358,8 +409,59 @@ pub fn bring(s: &LibState, imports: &Map<String, Value>, plan: &Plan, choice: &C
         records.push((id.clone(), run.clone()));
         id
     };
-    let other = if choice.other { 0 } else { taken.iter().map(|sp| links_in(&sp.other)).sum() };
     Done { state, records, id, run, new, other }
+}
+
+/// A bookmarks file chosen without a browser has no profile id. Match a later export by the bookmarks it shares
+/// with a previous one (including links since removed). A different file gets its own space and folders: deleting
+/// one file's space must never keep somebody from bringing in an unrelated file.
+fn file_space(plan: &Plan, runs: &[(String, Run)]) -> Option<PlanSpace> {
+    if plan.app != super::FROM_FILE {
+        return None;
+    }
+    let [sp] = plan.spaces.as_slice() else { return None };
+    fn collect(rows: &[Row], pins: &mut HashSet<String>) {
+        for row in rows {
+            match row {
+                Row::Link(l) => {
+                    pins.insert(id_of(super::FROM_FILE, &l.key));
+                }
+                Row::Folder(f) => collect(&f.rows, pins),
+            }
+        }
+    }
+    let mut pins = HashSet::new();
+    collect(&sp.rows, &mut pins);
+    collect(&sp.other, &mut pins);
+    let previous = runs
+        .iter()
+        .map(|(_, r)| r)
+        .filter(|r| r.app == plan.app && r.undone.is_none())
+        .filter_map(|r| {
+            let (_, key) = r.chosen.first()?.split_once(':')?;
+            let common = r.made.pins.iter().filter(|id| pins.contains(*id)).count();
+            (common > 0).then_some((common, key))
+        })
+        .max_by_key(|(common, _)| *common);
+    let key = match previous {
+        Some((_, key)) => key.to_owned(),
+        None => format!("{}-{}", sp.key, digest(pins.iter().min()?)),
+    };
+    fn scope(rows: &mut [Row], key: &str) {
+        for row in rows {
+            if let Row::Folder(f) = row {
+                f.key = format!("{key}:{}", f.key);
+                scope(&mut f.rows, key);
+            }
+        }
+    }
+    let mut sp = sp.clone();
+    if key != sp.key {
+        sp.key = key;
+        scope(&mut sp.rows, &sp.key);
+        scope(&mut sp.other, &sp.key);
+    }
+    Some(sp)
 }
 
 /// Every id in the library, with its collection as the record names it.
@@ -500,6 +602,8 @@ struct Work<'a> {
     /// What the run it stands in for made.
     old: HashSet<(&'static str, &'a str)>,
     space_ids: HashSet<Str>,
+    /// The browser's profile already chosen for each space.
+    profiles: HashMap<Str, Str>,
     pin_ids: HashSet<Str>,
     favorite_ids: HashSet<Str>,
     /// Each folder's space.
@@ -530,6 +634,7 @@ impl<'a> Work<'a> {
             gone,
             old: old.map(|m| m.ids().collect()).unwrap_or_default(),
             space_ids: base.spaces.iter().map(|x| x.id.clone()).collect(),
+            profiles: profiles_in(base, opens_in),
             pin_ids: base.pins.iter().map(|x| x.id.clone()).collect(),
             favorite_ids: base.favorites.iter().map(|x| x.id.clone()).collect(),
             folder_space: base.folders.iter().map(|x| (x.id.clone(), x.space_id.clone())).collect(),
@@ -594,7 +699,7 @@ impl<'a> Work<'a> {
             profile: None,
             profiles: Rc::default(),
             theme: None,
-            background: sp.background.clone().map(Rc::new),
+            background: background_of(sp.background.as_ref()).map(Rc::new),
         }));
         self.space_ids.insert(key);
         self.made.spaces.push(id);
@@ -633,7 +738,6 @@ impl<'a> Work<'a> {
                 continue;
             }
             if n >= FAVORITES_CAP {
-                self.left.add(LeftWhy::Favorites, &f.title);
                 rest.push(f);
                 continue;
             }
@@ -652,13 +756,26 @@ impl<'a> Work<'a> {
             self.favorite_ids.insert(key);
             self.made.favorites.push(id);
         }
-        // (No space of this import is there: nowhere to pin them but among the person's own.)
+        if rest.is_empty() {
+            return;
+        }
+        // With only Favorites checked, the person's first space stays. Use its free places above their pins.
         let first = taken.iter().map(|sp| id_of(self.app, &sp.key)).find(|id| self.space_ids.contains(id.as_str()));
-        let Some(first) = first.map(|id| Str::from(id.as_str())) else { return };
-        let n = rest.len();
-        let top = self.top_places(&first, n);
+        let first =
+            first.map(|id| Str::from(id.as_str())).or_else(|| self.state.spaces.first().map(|sp| sp.id.clone()));
+        let Some(first) = first else {
+            for f in rest {
+                self.left.add(LeftWhy::Unreadable, &f.title);
+            }
+            return;
+        };
+        let top = self.top_places(&first, rest.len());
         for (i, f) in rest.into_iter().enumerate() {
+            let before = self.made.pins.len();
             self.pin(f, &first, None, Some(top + i as f64));
+            if self.made.pins.len() > before {
+                self.left.add(LeftWhy::Favorites, &f.title);
+            }
         }
     }
 
@@ -667,7 +784,8 @@ impl<'a> Work<'a> {
         let s = &self.state;
         let pins = s.pins.iter().filter(|p| p.space_id == *space && p.folder_id.is_none()).filter_map(|p| p.pos);
         let folders = s.folders.iter().filter(|f| f.space_id == *space && f.parent_id.is_none());
-        let first = pins.chain(folders.filter_map(|f| f.pos)).reduce(f64::min);
+        let splits = s.splits.iter().filter(|g| g.pinned && g.space_id == *space && g.folder_id.is_none());
+        let first = pins.chain(folders.filter_map(|f| f.pos)).chain(splits.filter_map(|g| g.pos)).reduce(f64::min);
         match first {
             Some(first) => first.floor() - n as f64,
             None => {
@@ -677,7 +795,7 @@ impl<'a> Work<'a> {
         }
     }
 
-    fn rows_of(&mut self, sp: &PlanSpace, other: bool) {
+    fn rows_of(&mut self, sp: &PlanSpace) {
         let id = id_of(self.app, &sp.key);
         if !self.space_ids.contains(id.as_str()) {
             // (The person removed the whole space: what's new in it stays away with it.)
@@ -686,8 +804,15 @@ impl<'a> Work<'a> {
         }
         let space: Str = id.as_str().into();
         self.rows(&sp.rows, &space, None);
-        if other && !sp.other.is_empty() {
-            self.folder(&other_key(sp), OTHER_BOOKMARKS, None, &sp.other, &space, None);
+    }
+
+    fn other(&mut self, sp: &PlanSpace) {
+        if sp.other.is_empty() {
+            return;
+        }
+        let id = id_of(self.app, &sp.key);
+        if self.space_ids.contains(id.as_str()) {
+            self.folder(&other_key(sp), OTHER_BOOKMARKS, None, &sp.other, &Str::from(id.as_str()), None);
         }
     }
 
@@ -778,7 +903,7 @@ impl<'a> Work<'a> {
             custom_title: l.name.as_deref().map(Str::from),
             folder_id: folder.cloned(),
             pos: Some(pos),
-            target: Some(self.target.clone()),
+            target: Some(LibTarget::web(&self.browser, self.profiles.get(space).map(|p| &**p))),
         }));
         self.pin_ids.insert(key);
         self.made.pins.push(id);
@@ -872,6 +997,16 @@ pub fn opens(s: &LibState, run: &Run, browser: &str) -> (LibState, Run) {
     (targets(s, &run.made, browser), Run { opens_in: browser.to_owned(), ..run.clone() })
 }
 
+fn profiles_in(s: &LibState, browser: &str) -> HashMap<Str, Str> {
+    s.spaces
+        .iter()
+        .filter_map(|sp| {
+            let profile = if &*sp.browser == browser { sp.profile.as_ref() } else { sp.profiles.get(browser) };
+            Some((sp.id.clone(), profile?.clone()))
+        })
+        .collect()
+}
+
 fn targets(s: &LibState, made: &Made, browser: &str) -> LibState {
     fn each<T: Clone>(list: &mut Rc<Vec<Rc<T>>>, ids: &[String], id: impl Fn(&T) -> &str, set: impl Fn(&mut T)) {
         let ids: HashSet<&str> = ids.iter().map(String::as_str).collect();
@@ -904,13 +1039,7 @@ fn targets(s: &LibState, made: &Made, browser: &str) -> LibState {
         },
     );
     // (A space's profile there is its pins' too: none, or the one it had before.)
-    let own: HashSet<&str> = made.spaces.iter().map(String::as_str).collect();
-    let profiles: HashMap<Str, Str> = next
-        .spaces
-        .iter()
-        .filter(|sp| own.contains(&*sp.id))
-        .filter_map(|sp| Some((sp.id.clone(), sp.profile.clone()?)))
-        .collect();
+    let profiles = profiles_in(&next, browser);
     let target = |space: Option<&Str>| Some(LibTarget::web(browser, space.and_then(|s| profiles.get(s)).map(|p| &**p)));
     each(&mut next.pins, &made.pins, |x| &x.id, |x| x.target = target(Some(&x.space_id)));
     each(&mut next.favorites, &made.favorites, |x| &x.id, |x| x.target = target(None));
@@ -930,17 +1059,19 @@ pub fn linked(
 ) -> (LibState, Vec<(String, Run)>) {
     let mut next = s.clone();
     let mut records = Vec::new();
-    for (id, mut run) in runs(imports) {
-        if run.app != browser || run.undone.is_some() || run.opens_in != run.app {
-            continue;
-        }
+    let active: Vec<_> = runs(imports)
+        .into_iter()
+        .filter(|(_, r)| r.app == browser && r.undone.is_none() && r.opens_in == browser)
+        .collect();
+    let mut given: HashSet<Str> = HashSet::new();
+    // A second import may have added pins to the first one's space while it was waiting.
+    let mut pins = HashSet::new();
+    for (id, mut run) in active {
+        pins.extend(run.made.pins.iter().cloned());
         let spaces: HashSet<String> = run.waits.iter().filter(|(_, f)| *f == folder).map(|(s, _)| s.clone()).collect();
         if spaces.is_empty() {
             continue;
         }
-        let pins: HashSet<&str> = run.made.pins.iter().map(String::as_str).collect();
-        let target = LibTarget::web(browser, Some(profile));
-        let mut given: HashSet<Str> = HashSet::new();
         for sp in Rc::make_mut(&mut next.spaces) {
             // (One the person gave a browser or profile of their own meanwhile keeps it.)
             if spaces.contains(&*sp.id) && *sp.browser == *browser && sp.profile.is_none() {
@@ -948,13 +1079,17 @@ pub fn linked(
                 Rc::make_mut(sp).profile = Some(profile.into());
             }
         }
+        run.waits.retain(|space, _| !spaces.contains(space));
+        records.push((id, run));
+    }
+    if !given.is_empty() {
+        let target = LibTarget::web(browser, Some(profile));
+        let default = Some(LibTarget::web(browser, None));
         for p in Rc::make_mut(&mut next.pins) {
-            if given.contains(&p.space_id) && pins.contains(&*p.id) && p.target == Some(LibTarget::web(browser, None)) {
+            if given.contains(&p.space_id) && pins.contains(&*p.id) && p.target == default {
                 Rc::make_mut(p).target = Some(target.clone());
             }
         }
-        run.waits.retain(|space, _| !spaces.contains(space));
-        records.push((id, run));
     }
     (next, records)
 }
@@ -968,7 +1103,7 @@ pub fn take_out(s: &LibState, id: &str, run: &Run, now: f64, letters: &str) -> (
     let counts = run.made.still_in(s).counts();
     let (next, stayed) = without(s, &run.made, run.went.as_ref(), letters);
     let counts = Counts { spaces: counts.spaces - stayed.spaces.len(), ..counts };
-    (next, Run { undone: Some(now), ..run.clone() }, TakenOut { run: id.to_owned(), counts, stayed })
+    (next, run.taken_out(now), TakenOut { run: id.to_owned(), counts, stayed })
 }
 
 fn without(s: &LibState, made: &Made, went: Option<&Went>, letters: &str) -> (LibState, Stayed) {
@@ -1000,7 +1135,7 @@ fn without(s: &LibState, made: &Made, went: Option<&Went>, letters: &str) -> (Li
     let spaces = set(&made.spaces);
     for sp in next.spaces.iter().filter(|sp| spaces.contains(&*sp.id)) {
         let own = own_things(&next, &sp.id);
-        if own == 0 {
+        if own == 0 && !next.air_traffic.iter().any(|r| r.space_id == sp.id) {
             go.push(sp.id.clone());
         } else {
             stayed.n += own;
@@ -1041,9 +1176,7 @@ fn own_things(s: &LibState, space: &Str) -> usize {
     let pins: HashSet<&str> = s.pins.iter().filter(|p| p.space_id == *space).map(|p| &*p.id).collect();
     // (A pin and its open page are one thing.)
     let tab = |k: &Rc<Item>| {
-        k.space_id == *space
-            && !matches!(k.target, LibTarget::Margin { .. })
-            && k.pinned_by.as_deref().is_none_or(|p| !pins.contains(p))
+        k.space_id == *space && !own_page_or_empty(k) && k.pinned_by.as_deref().is_none_or(|p| !pins.contains(p))
     };
     pins.len() + s.folders.iter().filter(|f| f.space_id == *space).count() + s.kept.values().filter(|k| tab(k)).count()
 }

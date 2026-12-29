@@ -266,6 +266,21 @@ fn twice_changes_nothing_and_what_the_person_did_stays() {
 }
 
 #[test]
+fn a_restored_pin_belongs_only_to_the_run_that_brought_it_back() {
+    let mut imports = Map::new();
+    let first = bring(&library_values(&own_library()), &mut imports, &sidebar(), &Choice::all("safari"));
+    let mut v = stored(&first.state);
+    v["pins"].as_object_mut().unwrap().remove("arc:mail");
+    let again = Choice { again: true, ..Choice::all("safari") };
+    let second = bring(&library_values(&v), &mut imports, &sidebar(), &again);
+    assert_eq!(second.new, Counts { pins: 1, ..Counts::default() });
+    let (after, out) = take_out(&second.state, &mut imports, &first.id);
+    assert_eq!(out.counts.pins, 4);
+    assert_eq!(area(&after, "arc:w"), ["https://mail.test/"]);
+    assert_eq!(take_out(&after, &mut imports, &second.id).1.counts.pins, 1);
+}
+
+#[test]
 fn an_address_already_pinned_in_that_space_doesnt_come_twice() {
     let mut plan = sidebar();
     plan.spaces[0].rows.push(link("mail2", "https://MAIL.test"));
@@ -386,6 +401,24 @@ fn the_untouched_first_space_goes_and_margins_page_is_in_the_first_new_one() {
     }
 }
 
+#[test]
+fn empty_tabs_follow_set_up_but_a_chosen_profile_keeps_personal() {
+    let mut v = new_library();
+    v["tabs"]["t-blank"] = json!({ "spaceId": "sp-1", "url": "about:blank" });
+    let s = library_values(&v);
+    assert!(untouched(&s));
+    let mut imports = Map::new();
+    let done = bring(&s, &mut imports, &sidebar(), &Choice::all("safari"));
+    assert_eq!(&*done.state.kept.get("t-blank").unwrap().space_id, "arc:w");
+    let (restored, _) = take_out(&done.state, &mut imports, &done.id);
+    assert_eq!(stored(&restored), stored(&s));
+    for (key, value) in [("profile", json!("work")), ("profiles", json!({ "chrome": "work" }))] {
+        let mut v = new_library();
+        v["spaces"]["sp-1"][key] = value;
+        assert!(!untouched(&library_values(&v)), "{key}");
+    }
+}
+
 // ---- taking out ------------------------------------------------------------------------------------------------------
 
 fn take_out(s: &LibState, imports: &mut Map<String, Value>, id: &str) -> (LibState, apply::TakenOut) {
@@ -486,9 +519,13 @@ fn a_new_choice_stands_in_for_the_run_before() {
     let all = runs(&imports);
     assert_eq!(all.iter().filter(|(_, r)| r.undone.is_none()).map(|(id, _)| id).collect::<Vec<_>>(), [&next.id]);
     assert_eq!(next.run.made.spaces, ["arc:h"]);
-    // Out again: Margin's own first space is back, with its page.
-    let (after, _) = take_out(&next.state, &mut imports, &next.id);
+    assert!(all.iter().find(|(id, _)| id == &first.id).unwrap().1.made.is_empty());
+    // Try the same undo with the page open and closed. Each needs the record from before the undo.
+    let mut open = imports.clone();
+    let (after, _) = take_out(&next.state, &mut open, &next.id);
     assert_eq!(names(&after), ["Home"], "the open page is the person's: that space stays with it");
+    let (again, _) = take_out(&after, &mut open, &next.id);
+    assert_eq!(stored(&again), stored(&after), "nothing more goes on a second undo");
     let mut v = stored(&next.state);
     v["tabs"].as_object_mut().unwrap().remove("t-news");
     let (after, _) = take_out(&library_values(&v), &mut imports, &next.id);
@@ -594,6 +631,65 @@ fn the_other_bookmarks_come_when_asked_for() {
     assert_eq!(stored(&after), stored(&s));
 }
 
+#[test]
+fn other_bookmarks_follow_the_chosen_spaces_even_on_a_second_visit() {
+    let dir = temp();
+    let (lib, _) = with(dir.path(), &own_library());
+    let mut plan = profiles();
+    let first = lib.import_plan(&plan, &Choice::all("chrome")).unwrap();
+    assert_eq!(first.other, 2);
+    assert_eq!(lib.import_opens(&first.run, "safari").unwrap().other, 2);
+    assert_eq!(lib.import_here(&first.run).unwrap().other, 2);
+
+    plan.spaces[0].rows.push(link("c", "https://c.test/"));
+    plan.spaces[0].other.push(link("d", "https://c.test/#same"));
+    plan.spaces[1].other.push(link("e", "https://e.test/"));
+    let choice = Choice { spaces: Some(vec!["Default".into()]), ..Choice::all("chrome") };
+    let second = lib.import_plan(&plan, &choice).unwrap();
+    assert_eq!(second.counts, Counts { pins: 1, ..Counts::default() });
+    assert_eq!(second.other, 2, "only this space and no doubles");
+    plan.spaces[0].rows.push(link("later", "https://later.test/"));
+    let more = lib.import_more(&plan, &second.run).unwrap();
+    assert_eq!(more.counts, Counts { pins: 3, folders: 2, ..Counts::default() });
+    assert_eq!(more.run, second.run);
+    assert_eq!(more.other, 0);
+    assert_eq!(lib.import_look(&plan, &choice).other, 0, "already brought");
+    assert_eq!(lib.import_look(&plan, &Choice::all("chrome")).other, 1, "the other profile");
+    assert_eq!(lib.import_look(&plan, &choice).counts.pins, 1, "only other bookmarks came");
+    assert_eq!(lib.take_out(&second.run).unwrap().counts, more.counts);
+    assert_eq!(lib.import_here(&first.run).unwrap().counts, first.counts);
+    assert_eq!(lib.import_look(&plan, &choice).other, 2);
+}
+
+#[test]
+fn unrelated_bookmarks_files_do_not_share_a_space_or_its_deletions() {
+    let file = |urls: &[&str]| {
+        let mut html = String::from("<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><H3>Docs</H3><DL>");
+        for url in urls {
+            html.push_str(&format!("<DT><A HREF=\"https://{url}.test/\">{url}</A>"));
+        }
+        read::html::read(FROM_FILE, html.as_bytes()).unwrap()
+    };
+    let (a, b) = (file(&["a"]), file(&["b"]));
+    let mut imports = Map::new();
+    let choice = Choice::all("safari");
+    let first = bring(&library_values(&own_library()), &mut imports, &a, &choice);
+    let second = bring(&first.state, &mut imports, &b, &choice);
+    assert_eq!(second.new, Counts { spaces: 1, folders: 1, pins: 1, ..Counts::default() });
+    let key = &second.run.made.spaces[0];
+    assert_eq!(area(&second.state, key), ["[Docs]", "  https://b.test/"]);
+    let updated = bring(&second.state, &mut imports, &file(&["c", "b"]), &choice);
+    assert_eq!(updated.new, Counts { pins: 1, ..Counts::default() });
+    assert_eq!(area(&updated.state, key).len(), 3);
+    let mut removed = stored(&first.state);
+    removed["spaces"].as_object_mut().unwrap().remove(&first.run.made.spaces[0]);
+    let mut imports = Map::new();
+    keep(&mut imports, &first.records);
+    let other = bring(&library_values(&removed), &mut imports, &b, &choice);
+    assert_eq!(other.new.pins, 1);
+    assert_eq!(other.run.left.n(LeftWhy::Removed), 0);
+}
+
 // ---- the record and the look ----------------------------------------------------------------------------------------
 
 #[test]
@@ -689,6 +785,12 @@ fn texts_and_addresses_are_cleaned() {
     ] {
         assert_eq!(address(bad), None, "{bad:.40}");
     }
+    let mut maker = Maker::new();
+    assert!(maker.link("long", &long, "Report", None).is_none());
+    assert!(maker.closed("open", &long, "Report", "w", None).is_none());
+    let plan = maker.finish(Plan::new(FROM_FILE));
+    assert_eq!(plan.left.n(LeftWhy::NotWeb), 0, "a long web address is still a web address");
+    assert_eq!(plan.left.n(LeftWhy::Unreadable), 2);
     assert_eq!(site_of("https://www.example.test/x"), "example.test");
     assert_eq!(site_of("https://www./"), "www.");
     assert_eq!(emoji(" 🏳️‍🌈 ").as_deref(), Some("🏳️‍🌈"));
@@ -706,7 +808,7 @@ fn rows_hold_every_limit() {
         r.open(&format!("f{i}"), &format!("Level {i}"), None);
         r.link(m.link(&format!("l{i}"), &format!("https://l{i}.test/"), "", None));
     }
-    let rows = r.finish();
+    let rows = r.finish(&mut m);
     fn deep(rows: &[Row]) -> (usize, usize) {
         let under = rows.iter().filter_map(|r| if let Row::Folder(f) = r { Some(deep(&f.rows)) } else { None }).max();
         under.map_or((0, rows.len()), |(d, last)| (d + 1, last))
@@ -723,7 +825,7 @@ fn rows_hold_every_limit() {
     r.close();
     r.close();
     r.link(m.link("y", "javascript:1", "Bookmarklet", None));
-    let rows = r.finish();
+    let rows = r.finish(&mut m);
     let [Row::Folder(b)] = rows.as_slice() else { panic!("{rows:?}") };
     assert_eq!(b.name.len(), 40);
     assert_eq!(
@@ -747,7 +849,7 @@ fn bookmarks_go_by_their_folders_and_address() {
         let mut r = Rows::by_path("Default", "bar");
         names.iter().for_each(|n| r.open("their own", n, None));
         r.link(m.link("7", url, "T", None));
-        let mut rows = r.finish();
+        let mut rows = r.finish(&mut m);
         loop {
             match rows.remove(0) {
                 Row::Link(l) => return l.key,
@@ -769,7 +871,7 @@ fn bookmarks_go_by_their_folders_and_address() {
         r.link(m.link("", url, "", None));
         r.close();
     }
-    let rows = r.finish();
+    let rows = r.finish(&mut m);
     let [Row::Folder(f)] = rows.as_slice() else { panic!("{rows:?}") };
     assert_eq!(f.rows.len(), 2);
 }
@@ -854,6 +956,8 @@ fn an_import_is_one_save_and_one_round_of_observers() {
     assert_eq!((out.counts.pins, rev(&lib)), (5, before + 3));
     assert_eq!(names(&lib.state()), ["Personal"]);
     assert_eq!(lib.take_out(&here.run).map(|o| o.counts), Ok(Counts::default()), "out already");
+    let taken = runs(&lib.live("imports")).pop().unwrap().1;
+    assert!(taken.undone.is_some() && taken.made.is_empty() && taken.chosen.is_empty());
     assert_eq!(lib.import_opens(&here.run, "safari"), Err(Why::Unknown));
     assert_eq!(lib.take_out("run:1-none"), Err(Why::Unknown));
     // The log: counts, no title, no address.
@@ -906,6 +1010,36 @@ fn a_save_that_fails_leaves_nothing_of_the_import() {
 }
 
 #[test]
+fn stopping_between_files_never_leaves_half_an_import() {
+    for n in 0..16 {
+        let dir = temp();
+        let (before, _) = with(dir.path(), &own_library());
+        before.flush();
+        let expected = stored(&before.state());
+        drop(before);
+        let mut store = DataStore::new(dir.path()).flat();
+        store.crash_after_writes = Some(n);
+        let lib =
+            Library::new(LibraryStore::new(store), Box::new(Host { told: Told::default() }), Box::new(CodePointOrder));
+        let result = lib.import_plan(&sidebar(), &Choice::all("safari"));
+        drop(lib);
+        let after = open(dir.path()).0;
+        if let Ok(here) = result {
+            assert_eq!(after.import_here(&here.run), Some(here));
+            return;
+        }
+        assert_eq!(result, Err(Why::Save));
+        assert_eq!(stored(&after.state()), expected, "after {n} files");
+        assert!(after.live("imports").is_empty(), "after {n} files");
+        let again = after.import_plan(&sidebar(), &Choice::all("safari")).unwrap();
+        assert_eq!(again.counts.pins, 5, "a retry after {n} files");
+        after.take_out(&again.run).unwrap();
+        assert_eq!(stored(&after.state()), expected);
+    }
+    panic!("the save never finished");
+}
+
+#[test]
 fn reopen_closed_tab_brings_back_the_one_the_person_closed() {
     let dir = temp();
     let (lib, _) = with(dir.path(), &own_library());
@@ -919,6 +1053,53 @@ fn reopen_closed_tab_brings_back_the_one_the_person_closed() {
     assert!(lib.perform("restoreLastArchive", &json!({ "windowId": "1" })).outcome.ok);
     assert_eq!(urls(&lib).len(), 2);
     assert!(urls(&lib).contains(&"https://a.test/".to_string()));
+}
+
+#[test]
+fn a_profiles_later_bookmarks_open_in_the_right_account() {
+    let mut imports = Map::new();
+    let mut plan = profiles();
+    let choice = Choice::all("chrome");
+    let first = bring(&library_values(&own_library()), &mut imports, &plan, &choice);
+    plan.spaces[0].rows.push(link("early", "https://early.test/"));
+    let early = bring(&first.state, &mut imports, &plan, &choice);
+    let (linked, records) = apply::linked(&early.state, &imports, "chrome", "Default", "work-id");
+    keep(&mut imports, &records);
+    let more = bring(&linked, &mut imports, &plan, &Choice::more(&first.id, &first.run));
+    plan.spaces[0].rows.push(link("late", "https://late.test/"));
+    let late = bring(&more.state, &mut imports, &plan, &choice);
+    let v = stored(&late.state);
+    for key in ["chrome:a", "chrome:early", "chrome:r1", "chrome:r2", "chrome:late"] {
+        assert_eq!(v["pins"][key]["target"]["profile"], "work-id", "{key}");
+    }
+    assert_eq!(v["pins"]["chrome:b"]["target"]["profile"], Value::Null);
+    assert_eq!(v["pins"]["p-1"]["target"]["profile"], "P1");
+}
+
+#[test]
+fn favorites_chosen_alone_still_keep_the_overflow() {
+    let s = library_values(&new_library());
+    let mut plan = sidebar();
+    plan.favorites = (0..17).map(|i| one(&format!("f{i}"), &format!("https://f{i}.test/"))).collect();
+    let choice = Choice { spaces: Some(vec![]), ..Choice::all("safari") };
+    let mut imports = Map::new();
+    let done = bring(&s, &mut imports, &plan, &choice);
+    assert_eq!(done.new, Counts { pins: 5, favorites: 12, ..Counts::default() });
+    assert_eq!(done.run.left.n(LeftWhy::Favorites), 5);
+    assert_eq!(area(&done.state, "sp-1")[0], "https://f12.test/");
+    assert_eq!(stored(&take_out(&done.state, &mut imports, &done.id).0), stored(&s));
+}
+
+#[test]
+fn taking_out_an_import_keeps_a_rule_the_person_added() {
+    let mut imports = Map::new();
+    let first = bring(&library_values(&own_library()), &mut imports, &sidebar(), &Choice::all("safari"));
+    let mut v = stored(&first.state);
+    v["airTraffic"]["mine"] = json!({ "spaceId": "arc:h", "pattern": "home.test", "enabled": true, "order": 3 });
+    let (after, out) = take_out(&library_values(&v), &mut imports, &first.id);
+    assert_eq!(out.stayed.spaces, ["arc:h"]);
+    assert_eq!(stored(&after)["airTraffic"]["mine"]["spaceId"], "arc:h");
+    assert_eq!(names(&after), ["Mine", "Second", "Home"]);
 }
 
 /// 2,000 pins in 100 folders, through the library with its files.

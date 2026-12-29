@@ -91,7 +91,7 @@ fn sidebar<'a>(root: &'a Value, plan: &mut Plan, maker: &mut Maker) {
             name: if name.is_empty() { format!("Space {}", areas.len()) } else { name },
             emoji: icon(text(s.get("icon"))).unwrap_or_default(),
             color: background.as_ref().and_then(|b| b.colors.first()).map(|c| c.to_string()),
-            background,
+            background: background.map(|b| b.value()),
             profile: None,
             rows: Vec::new(),
             other: Vec::new(),
@@ -114,7 +114,7 @@ fn sidebar<'a>(root: &'a Value, plan: &mut Plan, maker: &mut Maker) {
         };
         if is(tab, "zenEssential") {
             if !empty {
-                plan.favorites.extend(maker.link(&key, url, title, None));
+                plan.favorites.extend(maker.link(&key, url, title, label(tab)));
             }
             continue;
         }
@@ -127,7 +127,7 @@ fn sidebar<'a>(root: &'a Value, plan: &mut Plan, maker: &mut Maker) {
             if !empty {
                 let used = js::finite(tab.get("lastAccessed"));
                 let space = plan.spaces[from + at].key.clone();
-                plan.archive.extend(maker.closed(&key, url, title, &space, used));
+                plan.archive.extend(maker.closed(&key, url, label(tab).unwrap_or(title), &space, used));
             }
             continue;
         }
@@ -168,17 +168,24 @@ fn rows(area: &Area, folders: &HashMap<&str, &Value>, maker: &mut Maker) -> Vec<
                     "" => digest(&format!("{}\n{url}", text(tab.get("zenWorkspace")))),
                     id => id.to_owned(),
                 };
-                rows.link(maker.link(&key, url, title, None));
+                rows.link(maker.link(&key, url, title, label(tab)));
             }
             Some(Node::Folder(id)) => {
                 let f = folders[id];
-                rows.open(id, text(f.get("name")), icon(text(f.get("userIcon"))));
-                todo.push(None);
+                // A split's tabs sit next to each other in its enclosing folder.
+                if !is(f, "splitViewGroup") {
+                    rows.open(id, text(f.get("name")), icon(text(f.get("userIcon"))));
+                    todo.push(None);
+                }
                 todo.extend(area.under.get(id).into_iter().flatten().rev().map(|n| Some(*n)));
             }
         }
     }
-    rows.finish()
+    rows.finish(maker)
+}
+
+fn label(tab: &Value) -> Option<&str> {
+    tab.get("zenStaticLabel")?.as_str().filter(|label| !label.trim().is_empty())
 }
 
 /// A tab's address and title: where it was pinned, else the page it's on.
@@ -204,8 +211,15 @@ fn background(theme: Option<&Value>) -> Option<Background> {
     let mut colors: Vec<(bool, String)> = list(theme, "gradientColors")
         .iter()
         .filter_map(|c| {
-            let part = |i: usize| js::finite(c.get("c")?.get(i)).map(|n| n / 255.0);
-            Some((!is(c, "isPrimary"), hex([part(0)?, part(1)?, part(2)?])))
+            let rgb = c.get("c")?;
+            let part = |i: usize| js::finite(rgb.get(i)).map(|n| n / 255.0);
+            let color = match rgb.as_str() {
+                Some(s) if s.len() == 7 && s.starts_with('#') && s[1..].bytes().all(|b| b.is_ascii_hexdigit()) => {
+                    s.to_owned()
+                }
+                _ => hex([part(0)?, part(1)?, part(2)?]),
+            };
+            Some((!is(c, "isPrimary"), color))
         })
         .collect();
     colors.sort_by_key(|(second, _)| *second);

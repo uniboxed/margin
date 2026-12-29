@@ -17,9 +17,10 @@ pub mod zen;
 use serde_json::Value;
 
 use super::apply::OTHER_BOOKMARKS;
-use super::plan::{Maker, Part, Plan, PlanFolder, PlanSpace, Row, Rows, links_in};
+use super::plan::{Maker, Part, Plan, PlanFolder, PlanSpace, Row, Rows};
 use super::{FILE_MAX, UNPACKED_MAX, Why};
 use crate::browsers::sources::Format;
+use crate::library::model::MAX_FOLDER_DEPTH;
 use crate::session::first_run::FIRST_SPACE;
 
 /// How a file is handed over.
@@ -155,21 +156,15 @@ impl Bookmarks {
 
     /// The space they make, named after the profile (the only one: as Margin's own first space). `bar`: the file says
     /// which of them is the bar; if not, all of it comes. None: no bookmarks at all.
-    fn space(self, name: Option<&str>, profile: Option<&str>, bar: bool) -> Option<PlanSpace> {
-        let (mut rows, mut other) = (self.bar.finish(), self.other.finish());
+    fn space(self, name: Option<&str>, profile: Option<&str>, bar: bool, maker: &mut Maker) -> Option<PlanSpace> {
+        maker.part(Part::Bar);
+        let mut rows = self.bar.finish(maker);
+        maker.part(Part::Other);
+        let mut other = self.other.finish(maker);
         if !bar {
             rows.append(&mut other);
-        } else if links_in(&rows) == 0 && links_in(&other) > 0 {
-            // (Somebody without a bar has all of theirs in the others: what they have comes.)
-            let folder = PlanFolder {
-                key: format!("{}:other", self.key),
-                name: OTHER_BOOKMARKS.to_owned(),
-                emoji: None,
-                rows: std::mem::take(&mut other),
-            };
-            rows = vec![Row::Folder(folder)];
         }
-        if rows.is_empty() {
+        if rows.is_empty() && other.is_empty() {
             return None;
         }
         Some(PlanSpace {
@@ -183,6 +178,46 @@ impl Bookmarks {
             other,
         })
     }
+}
+
+/// Apply the shared limit before promoting the other bookmarks of a profile with an empty bar.
+fn bookmarks(maker: Maker, plan: Plan) -> Plan {
+    // Leave one level for the enclosing Other Bookmarks folder.
+    fn nest(rows: &mut Vec<Row>, depth: usize) {
+        if depth == MAX_FOLDER_DEPTH {
+            *rows = std::mem::take(rows)
+                .into_iter()
+                .flat_map(|r| match r {
+                    Row::Folder(f) => f.rows,
+                    link => vec![link],
+                })
+                .collect();
+        } else {
+            for row in rows {
+                if let Row::Folder(f) = row {
+                    nest(&mut f.rows, depth + 1);
+                }
+            }
+        }
+    }
+
+    let mut plan = maker.finish(plan);
+    plan.spaces.retain(|sp| !sp.rows.is_empty() || !sp.other.is_empty());
+    for sp in &mut plan.spaces {
+        nest(&mut sp.other, 1);
+        if sp.rows.is_empty() {
+            sp.rows.push(Row::Folder(PlanFolder {
+                key: format!("{}:other", sp.key),
+                name: OTHER_BOOKMARKS.to_owned(),
+                emoji: None,
+                rows: std::mem::take(&mut sp.other),
+            }));
+        }
+    }
+    if plan.spaces.iter().all(|sp| sp.other.is_empty()) {
+        plan.left.add_all(&std::mem::take(&mut plan.left_of_other));
+    }
+    plan
 }
 
 #[cfg(test)]

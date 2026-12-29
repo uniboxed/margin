@@ -65,9 +65,9 @@ pub(super) fn read(app: &str, files: &[Given]) -> Result<Plan, Why> {
         let mut all = Bookmarks::new(key);
         profile(&rows, &mut all, &mut maker);
         let name = (places.len() > 1).then_some(name.as_str());
-        plan.spaces.extend(all.space(name, Some(folder), true));
+        plan.spaces.extend(all.space(name, Some(folder), true, &mut maker));
     }
-    let plan = maker.finish(plan);
+    let plan = super::bookmarks(maker, plan);
     match why {
         Some(why) if plan.is_empty() => Err(why),
         _ => Ok(plan),
