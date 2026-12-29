@@ -189,18 +189,27 @@ impl Apple {
         )
     }
 
+    /// The facts a question found, without the command bar's own names where anything else says it too.
+    fn told(&self) -> Vec<&String> {
+        let better: Vec<&String> = self.q.lines.iter().filter(|l| !l.starts_with(COMMAND)).collect();
+        if better.is_empty() { self.q.lines.iter().collect() } else { better }
+    }
+
+    /// It picks the facts that answer, and Margin says them: what it writes by itself about an app isn't to be relied on.
     fn answer(&mut self) -> Out {
-        let lines = self.q.lines.join("\n");
+        let lines = self.told();
+        let mut names: Vec<String> = (1..=lines.len()).map(|n| format!("line {n}")).collect();
+        let text: Vec<String> =
+            lines.iter().zip(&names).map(|(l, n)| format!("{n}: {}", crate::chat::cut(l, 240))).collect();
+        names.push(NO_LINE.into());
+        let prompt = format!("{}\n\nThe question: {}", text.join("\n"), self.wish());
         let app = self.setup.app.clone();
-        let prompt = format!("{lines}\n\nThe question: {}", self.wish());
+        let one = json!({ "type": "string", "enum": names });
         self.form(
             At::Answer,
-            &format!("Answer a question about {app}, a Mac app, from these lines and nothing else. If they don't say it, known is false."),
+            &format!("A person asks about {app}, a Mac app. Pick the line that answers the question best. Pick a second line only if it adds what to press or where to go. If no line answers it, pick none."),
             prompt,
-            vec![
-                ("known", json!({ "type": "boolean", "description": "true only if the lines answer it" })),
-                ("answer", json!({ "type": "string", "maxLength": 400, "description": "one or two short sentences, in the question's language" })),
-            ],
+            vec![("best", one.clone()), ("second", one)],
         )
     }
 
@@ -311,6 +320,32 @@ impl Apple {
     fn cant(&mut self) -> Vec<Heard> {
         self.say("That's more than the AI on this Mac can do. Another AI could.")
     }
+}
+
+const NO_LINE: &str = "none";
+const COMMAND: &str = "Command: ";
+
+/// A fact's line ([`super::super::facts::Fact::line`]) as words for the person.
+fn plain(line: &str, app: &str) -> String {
+    let parts: Vec<&str> = line.split(" | ").map(str::trim).filter(|p| !p.is_empty()).collect();
+    let (first, rest) = parts.split_first().map_or(("", &[][..]), |(f, r)| (*f, r));
+    let last = rest.last().copied().unwrap_or("");
+    let end = |s: String| if s.ends_with(['.', '!', '?']) { s } else { format!("{s}.") };
+    if let Some(name) = first.strip_prefix("Doesn't have: ") {
+        return [end(format!("{app} doesn't have this: {name}")), last.to_owned()].join(" ").trim().to_owned();
+    }
+    if let Some(name) = first.strip_prefix(COMMAND) {
+        return format!("Type \u{201c}{name}\u{201d} in the command bar.");
+    }
+    if first.starts_with('[') {
+        let place = rest.first().copied().unwrap_or("");
+        let now = rest.iter().find_map(|p| p.strip_prefix("now: ")).map(|n| n.replace(" (the default)", ""));
+        // (Its values come before its help; a help that only repeats its name says nothing.)
+        let help = if rest.len() > 3 && !place.ends_with(last) { last } else { "" };
+        let is = now.map_or_else(String::new, |n| format!(" It's now: {n}."));
+        return format!("{}{is} {help}", end(place.to_owned())).trim().to_owned();
+    }
+    end(format!("{first}: {}", rest.join(". ").replace(".. ", ". "))).trim().to_owned()
 }
 
 /// Whether a wish is plainly a question, by its first words. ("Can you …", "could you …" ask for something to be done.)
@@ -531,12 +566,15 @@ impl Wire for Apple {
                 self.does(&kind, out)
             }
             At::Answer => {
-                let words = json::string(answer.get("answer")).unwrap_or("").trim().to_owned();
-                if json::boolean(answer.get("known")) == Some(true) && !words.is_empty() {
-                    self.say(&words)
-                } else {
-                    self.say("I don't know.")
-                }
+                let told = self.told();
+                let mut picked: Vec<usize> = ["best", "second"]
+                    .iter()
+                    .filter_map(|k| json::string(answer.get(*k))?.strip_prefix("line ")?.parse::<usize>().ok())
+                    .collect();
+                picked.dedup();
+                let said: Vec<String> =
+                    picked.iter().filter_map(|n| told.get(n - 1)).map(|l| plain(l, &self.setup.app)).collect();
+                if said.is_empty() { self.say("I don't know. Another AI might.") } else { self.say(&said.join("\n\n")) }
             }
             At::Open => {
                 let what = json::string(answer.get("what")).unwrap_or("").trim().to_owned();
@@ -611,13 +649,13 @@ mod tests {
             ..Question::default()
         };
         let Some(Out::Apple(form)) = a.ask(&q).into_iter().next() else { panic!() };
-        assert!(form["schema"]["properties"]["known"].is_object(), "{form}");
+        assert!(form["schema"]["properties"]["best"].is_object(), "{form}");
         // Another language's: the model says it's a question, and the next form is the answer's.
         a.ask(&Question { wish: "wie öffne ich ein privates Fenster?".into(), ..q.clone() });
         let mut out = vec![];
         a.heard(&json!({ "answer": { "kind": QUESTION } }).to_string(), &mut out);
         let Some(Out::Apple(form)) = out.pop() else { panic!() };
-        assert!(form["schema"]["properties"]["known"].is_object(), "{form}");
+        assert!(form["schema"]["properties"]["best"].is_object(), "{form}");
     }
 
     #[test]
@@ -631,5 +669,39 @@ mod tests {
         };
         assert!(!kinds(&mut a, "never close my tabs").contains(DOES[2]));
         assert!(kinds(&mut a, "close my tabs").contains(DOES[2]));
+    }
+
+    #[test]
+    fn a_fact_picked_is_said_in_its_own_words() {
+        let say = |l: &str| plain(l, "Margin");
+        assert_eq!(
+            say(
+                "Open a private window | \u{21e7}\u{2318}N | Settings \u{203a} Keyboard \u{203a} Window | You can change this shortcut."
+            ),
+            "Open a private window: \u{21e7}\u{2318}N. Settings \u{203a} Keyboard \u{203a} Window. You can change this shortcut."
+        );
+        assert_eq!(
+            say("Doesn't have: Built-in ad blocker or VPN | Use a compatible extension."),
+            "Margin doesn't have this: Built-in ad blocker or VPN. Use a compatible extension."
+        );
+        assert_eq!(
+            say(
+                "[archiveAfterHours] | Settings \u{203a} Tabs \u{203a} Close unused tabs | now: After 12 hours (the default) | 12 After 12 hours, 0 Never | They wait in the Archive."
+            ),
+            "Settings \u{203a} Tabs \u{203a} Close unused tabs. It's now: After 12 hours. They wait in the Archive."
+        );
+        assert_eq!(say("Command: Themes | In the command bar."), "Type \u{201c}Themes\u{201d} in the command bar.");
+        // The command's own name isn't offered where a better line is, and what it picks is what's said.
+        let mut a = Apple::new(Setup { app: "Margin".into(), ..Setup::default() });
+        a.ask(&Question {
+            wish: "How do I open a private window?".into(),
+            lines: vec![
+                "Command: New Private Window | In the command bar.".into(),
+                "Open a private window | \u{21e7}\u{2318}N".into(),
+            ],
+            ..Question::default()
+        });
+        let said = a.heard(&json!({ "answer": { "best": "line 1", "second": "none" } }).to_string(), &mut vec![]);
+        assert!(matches!(&said[0], Heard::Words(w) if w == "Open a private window: \u{21e7}\u{2318}N."));
     }
 }

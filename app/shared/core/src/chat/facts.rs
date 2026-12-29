@@ -286,6 +286,10 @@ impl Facts {
                 score += best;
             }
             if score > 0.0 {
+                // (The question names it whole: "What's a space?" is about spaces, more than about a space's color.)
+                if !f.name_words.is_empty() && f.name_words.iter().all(|w| asked.contains(w)) {
+                    score *= 1.5;
+                }
                 // (A long line has more words to be hit by chance.)
                 let long = 1.0 + (f.text_words.len() as f64 / 60.0).min(0.5);
                 found.push((score * f.kind.weight() / long, at, f));
