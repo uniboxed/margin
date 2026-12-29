@@ -100,19 +100,28 @@ const searchUrl = (query: string) => SAFARI_DEFAULT.template.replace('%s', encod
 const engineLabel = (browserCan: Pick<P.Capabilities, 'search'> = P.capabilities) =>
   (browserCan?.search === 'browser' ? 'Chrome’s search engine' : SAFARI_DEFAULT.name);
 
-const WITH_SCHEME = /^(https?|file|ftp):\/\//i;
+// (A whole address: "https://" alone, or with a space in its host or a word after it, is searched. A space further in is
+// an address's own, a file's name in it: browsers open it.)
+const WITH_SCHEME = /^(?:https?|ftp):\/\/[^\s/?#]+(?:[/?#].*)?$|^file:\/\/\/?\S/i;
 const OPAQUE_SCHEME = /^(about|data|mailto|view-source):/i;
 const LOCAL = /^(localhost|\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:]+\])(:\d+)?([/?#]\S*)?$/i;
-// (Any script's letters: "müller.de".)
-const DOMAIN = /^([\p{L}\p{M}\p{N}-]+\.)+\p{L}[\p{L}\p{M}\p{N}-]*\.?(:\d+)?([/?#]\S*)?$/iu;
+// (Any script's letters: "müller.de". An ending of two at least, as every one is: "U.S." and "Ph.D." are words.)
+const DOMAIN = /^([\p{L}\p{M}\p{N}-]+\.)+\p{L}[\p{L}\p{M}\p{N}-]+\.?(:\d+)?([/?#]\S*)?$/iu;
 // A machine of one's own, by a name kept for them or by one word with a port ("mybox:8080"): no https there.
 const OWN_MACHINE = /^(?:(?:[\p{L}\p{M}\p{N}-]+\.)+(?:localhost|local|test)\.?(:\d+)?|(?=[^:]*\p{L})[\p{L}\p{M}\p{N}-]+:\d{2,5})([/?#]\S*)?$/iu;
 // A file's name, not a site's ("node.js", "package.json"): one word whose ending is a file's and no real domain's
 // (md, sh, zip and rs are). Searched, with "Open node.js" as the second row. The core's the same (session/suggest.rs
 // FILE_ENDINGS; both held to tests/fixtures/typed-addresses.json).
 const FILE_NAME = /^[^\s/?#:]+\.(?:jsx?|mjs|cjs|tsx?|vue|json|txt|html?|s?css|csv|xml|ya?ml|toml|ini|log|sql|php|cpp|pdf|png|jpe?g|gif|svg|webp|docx?|xlsx?|pptx?|exe|dll|dmg|pkg|iso|apk|rar|gz|mp3|mp4|wav)$/i;
+// One word that is a site's address and as well a file's name or a person's ("readme.md", "setup.py", "Mr.Bean"): opened,
+// with a search for it as the second row.
+const MAYBE_WORDS = /^[^\s/?#:]+\.(?:(?:md|py|rs|sh|zip|cc|pl|mov|swift|java|go|kt|rb|lua)|\p{Lu}\p{Ll}+)$/u;
 // A browser's own pages: the extension can't open them, and they're nothing to search for.
+export const NOT_OURS = 'Margin can’t open a browser’s own pages';
 const BROWSER_PAGE = /^(?:(?:chrome|edge|brave|vivaldi|opera|firefox|moz|safari|safari-web)(?:-[a-z]+)?:\/\/|about:(?!blank$))/i;
+
+/** Whether what's typed is a browser's own page ("chrome://settings"), which Margin can't open (`NOT_OURS` says so). */
+export const isBrowserPage = (input: string) => BROWSER_PAGE.test(String(input ?? '').trim());
 
 // Reserved for Margin's own fields. Never offer these to the browser or
 // search provider, including while typing an incomplete address.
@@ -124,7 +133,13 @@ export const isLocalAddress = (input: string) => /^(?:app|margin):/i.test(input.
 function resolveInput(text: string): { kind: 'url', url: string } | { kind: 'search', query: string } | null {
   const input = (text ?? '').trim();
   if (!input || isLocalAddress(input) || BROWSER_PAGE.test(input)) return null;
-  if (WITH_SCHEME.test(input) || OPAQUE_SCHEME.test(input)) return { kind: 'url', url: input };
+  if (OPAQUE_SCHEME.test(input)) return { kind: 'url', url: input };
+  if (WITH_SCHEME.test(input)) {
+    try {
+      const { href } = new URL(input);
+      return { kind: 'url', url: /\s/.test(input) ? href : input };
+    } catch { /* (no address after all: searched) */ }
+  }
   if (!/\s/.test(input)) {
     if (LOCAL.test(input) || OWN_MACHINE.test(input)) return { kind: 'url', url: `http://${input}` };
     if (DOMAIN.test(input) && !FILE_NAME.test(input)) return { kind: 'url', url: `https://${input}` };
@@ -621,7 +636,11 @@ function byKey(items: Ranked[]) {
 // commands: the Actions scope lists them). In the Actions scope (`ctx.site` ACTIONS_SCOPE): commands only, all of
 // them with nothing typed, in the core's order. With a page's address edited (`ctx.inPlace`): not that page's own tab,
 // and a page of the archive goes there too. `ctx.now`: the time recency is measured from (the clock's).
-type PaletteCtx = OpensCtx & { tabId: number | null; site?: string | null; now?: number } & CommandCtx;
+// `ctx.kept`: the rows down to the one chosen by key or pointer (`keptRow`), which stay where they were seen as answers
+// come late: below them, or a click would land on another row. A suggestion the new answer doesn't have stays too.
+type PaletteCtx = OpensCtx & { tabId: number | null; site?: string | null; now?: number; kept?: readonly string[] } & CommandCtx;
+/** A row as `ctx.kept` knows it: a suggestion by its words (its id is its place in the engine's answer), others by id. */
+export const keptRow = (r: { id: string, kind: string, title: string }) => (r.kind === 'suggestion' ? `says:${r.title}` : r.id);
 function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40): PaletteItem[] {
   const q = (query ?? '').trim();
   const apps = (state as { apps?: InstalledApp[] | null }).apps;
@@ -651,7 +670,7 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40): 
     }];
   }
   if (BROWSER_PAGE.test(q)) return [{
-    id: 'browser-page', kind: 'go', title: 'Margin can’t open a browser’s own pages', subtitle: '', search: false, disabled: true,
+    id: 'browser-page', kind: 'go', title: NOT_OURS, subtitle: '', search: false, disabled: true,
     action: { run: [], disabled: true },
   }];
   const now = ctx.now ?? Date.now();
@@ -711,6 +730,11 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40): 
     id: 'go-open', kind: 'go', title: `Open ${q}`, subtitle: '', badge: '', emoji: '↗', search: false,
     action: opens(ctx, { url: `https://${q}` }),
   });
+  // (And the other way round, a site's address that is as well a file's name: it can be searched.)
+  if (go && isUrl && MAYBE_WORDS.test(q)) out.splice(out.indexOf(go) + 1, 0, {
+    id: 'go-search', kind: 'go', title: `Search for ${q}`, subtitle: '', badge: '', emoji: '⌕', search: true, key: GO_KEY,
+    action: opens(ctx, { query: q }),
+  });
   // Four engine suggestions after the typed row can fill the whole palette.
   // Keep a matching homepage in view, including one we already offer as a
   // tab, pin or past visit. Preserve the top hit and the typed action.
@@ -727,10 +751,10 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40): 
       url, emoji: '↗', search: false,
       action: opens(ctx, { url }),
     };
-    // Engine rows are contiguous after the query. Reinsert them after the
-    // strongest personal matches and the homepage so a push cannot move it.
+    // Reinsert the engine's rows after the strongest personal matches and
+    // the homepage so a push cannot move it.
     const afterQuery = out.indexOf(go) + 1;
-    if (suggested.length) out.splice(afterQuery, suggested.length);
+    if (suggested.length) out.splice(0, out.length, ...out.filter((r) => !suggested.includes(r)));
     const previous = existing ? out.indexOf(existing) : -1;
     // Leave the fourth row for navigation at the latest, with one engine
     // suggestion still visible in a five-row palette.
@@ -749,7 +773,10 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40): 
       out.splice(at, 0, ...terms);
     }
   }
-  return out.slice(0, limit).map(item => {
+  const kept = (ctx.kept ?? []).map((of, i): PaletteItem | undefined => out.find((r) => keptRow(r) === of) ?? (of.startsWith('says:') ? {
+    id: `suggest:k${i}`, kind: 'suggestion', title: of.slice(5), subtitle: '', emoji: '⌕', search: true, key: GO_KEY, action: opens(ctx, { query: of.slice(5) }),
+  } : undefined)).filter((r) => !!r);
+  return [...kept, ...out.filter((r) => !kept.includes(r))].slice(0, limit).map(item => {
     const row = asArc(item);
     if (website?.existing === item && (row.kind === 'tab' || row.kind === 'pin') && row.title !== row.completion) row.detail = row.completion;
     if (row.kind === 'app' && apps) {

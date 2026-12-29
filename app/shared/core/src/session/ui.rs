@@ -397,6 +397,7 @@ impl Core {
                 let url = typed
                     .or_else(|| (!query.is_empty()).then(|| self.search_address(&prefix_characters(&query, 1000))));
                 let Some(url) = url else {
+                    self.little_arc_refused(window);
                     return json!({ "route": "answer", "value": { "ok": false, "error": "no address" } });
                 };
                 self.little_arc_go(window, &url, json::string(payload.get("spaceId")));

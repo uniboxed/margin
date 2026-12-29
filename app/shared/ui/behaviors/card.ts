@@ -32,7 +32,7 @@
 // - Escape anywhere in Margin's UI while the card is open (no menu, palette or field of another kind in the way)
 //   closes it; ⌘↩ expands it.
 import type { Rt } from '../runtime.ts';
-import { isLocalAddress, resolveInput } from '../../../../extension/shared/search.ts';
+import { isBrowserPage, isLocalAddress, NOT_OURS, resolveInput } from '../../../../extension/shared/search.ts';
 import { cardKeyframes, openProgress, type Box } from '../card-motion.ts';
 
 /** The card's open and close: about 150 ms (Tirth, 2026-11-21), transform and opacity only. */
@@ -273,6 +273,7 @@ export function installCard(rt: Rt) {
       return close({ into: false });
     }
     const target = resolveInput(text);
+    if (cur?.littleArc && isBrowserPage(text)) rt.showToast(NOT_OURS);
     if (!cur?.littleArc || !target) return false;
     const spaceId = cur.spaceId ?? spaceNow();
     const payload = target.kind === 'url' ? { url: target.url, spaceId } : { query: target.query, spaceId };
