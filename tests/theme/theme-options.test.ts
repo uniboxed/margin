@@ -69,7 +69,9 @@ const drawn = (page: Page): Promise<Drawn> => page.evaluate(() => {
   const root = page.closest<HTMLElement>('[data-sidebar]') ?? page.parentElement!;
   const p = box(page);
   return {
-    all: all('*').map((e) => { const r = box(e); return [e.localName, n(r.left), n(r.top), n(r.width), n(r.height), says(getComputedStyle(e)), says(getComputedStyle(e, '::before')), says(getComputedStyle(e, '::after'))].join(); }).join('\n'),
+    all: all('*').map((e) => { const r = box(e); return [e.localName, n(r.left), n(r.top), n(r.width), n(r.height), says(getComputedStyle(e)), says(getComputedStyle(e, '::before')), says(getComputedStyle(e, '::after'))].join(); })
+      // (What Margin draws under it, Liquid Glass's silk, by the colors of its folds: they have more of the space's with more of it chosen.)
+      .concat(T.rtBackground().sets.map((s) => s.art.join())).join('\n'),
     rows: rows.map((e) => ({ top: box(e).top, height: n(box(e).height), radius: parseFloat(getComputedStyle(e).borderTopLeftRadius) })),
     titles: rows.map((e) => e.querySelector<HTMLElement>('.title') ?? e).map((e) => { const c = getComputedStyle(e); return { size: parseFloat(c.fontSize), face: c.fontFamily, cut: (parseFloat(c.lineHeight) || parseFloat(c.fontSize) * 1.2) - box(e).height }; }),
     // (One UI's are apps on a taskbar as high as ever: wider, with a bigger icon.)
@@ -182,7 +184,9 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
             const other = patterned ? (await give(page, id, {}, value === 'rain' ? '#0984e3' : '#e17055'), await drawn(page)) : before;
             await give(page, id, { [o.id]: value });
             const it = await drawn(page), at = `${o.id} ${value}`;
-            if (value !== o.own) ok(it.all !== other.all, `${at}: nothing changed`);
+            // (macOS's own clear glass is drawn by the system: nothing to see in an engine without it, but its rule is found, optionsLostBy above.)
+            const theirs = at === 'glass clear' && !await page.evaluate(() => CSS.supports('-apple-visual-effect', '-apple-system-glass-material'));
+            if (value !== o.own && !theirs) ok(it.all !== other.all, `${at}: nothing changed`);
             if (o.id === 'thinner') ok(it.rows[0].height > before.rows[0].height * 1.2, `${at}: a row of many ${before.rows[0].height} → ${it.rows[0].height}`);
             const times = (a: number, b: number) => a / b;
             if (o.id === 'text') {
