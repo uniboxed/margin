@@ -80,6 +80,12 @@ fn a_hosted_apps_window_keys_by_which_of_its_windows_has_them() {
     );
     // ⌘M over the page: Margin put away with it, never the page's window alone out of Margin.
     assert_eq!(app(&s, AppKey::Minimize, hosted("app:com.x")), json!({ "do": "minimize", "window": 1 }));
+    // ⌃⌘F over the page: Margin's own full page and back, never the page's window full screen by itself; nothing over the
+    // preview card or in a window of the app's outside.
+    assert_eq!(app(&s, AppKey::FullScreen, hosted("app:com.x")), json!({ "do": "fullPage", "window": 1 }));
+    for at in [hosted("safari:p#card"), json!({ "kind": "other", "number": 5 })] {
+        assert!(app(&s, AppKey::FullScreen, at)["done"].is_string());
+    }
     assert_eq!(
         app(&s, AppKey::Hide, hosted("app:com.x"))["done"],
         json!("in the window Margin hosts: nothing (it would take it out of Margin)")
@@ -106,6 +112,7 @@ fn a_hosted_apps_window_keys_by_which_of_its_windows_has_them() {
     set(&s, json!({ "hostingWindow": { "del": [null] } }));
     assert_eq!(app(&s, AppKey::CloseTab, hosted("app:com.x"))["done"], json!("no Margin window: nothing"));
     assert!(app(&s, AppKey::Minimize, hosted("app:com.x"))["done"].is_string());
+    assert!(app(&s, AppKey::FullScreen, hosted("app:com.x"))["done"].is_string());
     assert_eq!(
         KeyWindow::read(Some(&json!({ "kind": "hosted" }))),
         KeyWindow::Unread,

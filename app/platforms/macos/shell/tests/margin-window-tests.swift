@@ -254,10 +254,14 @@ func marginWindowTests() {
     let items = bar.items.flatMap { $0.submenu?.items ?? [] }
     let fullScreen = items.first { $0.action == #selector(NSWindow.toggleFullScreen(_:)) }
     check("hosted: Enter Full Screen is the window's own (⌃⌘F, titled by AppKit), no target", fullScreen?.keyEquivalent == "f" && fullScreen?.keyEquivalentModifierMask == [.command, .control] && fullScreen?.target == nil)
-    // (Tirth, 2026-11-15) while hosting is on Margin is always full screen: no item to leave it, no ⌃⌘F.
-    let always = MarginMenu.build(target: target, fullScreenItem: false).items.flatMap { $0.submenu?.items ?? [] }
-    check("hosted: always full screen: no Enter/Exit Full Screen item, no ⌃⌘F, Toggle Sidebar still there", !always.contains { $0.action == #selector(NSWindow.toggleFullScreen(_:)) }
-          && !always.contains { $0.keyEquivalent == "f" && $0.keyEquivalentModifierMask == [.command, .control] } && always.contains { $0.representedObject as? String == MarginMenuAction.toggleSidebar.rawValue })
+    // (Tirth, 2026-11-15) while hosting is on Margin is always full screen: no item to leave it. ⌃⌘F is the page alone, and
+    // the way back from it (decisions/2026-12-28-full-page-way-back.md).
+    let over = MarginMenu.build(target: target, fullScreenItem: false)
+    let always = over.items.flatMap { $0.submenu?.items ?? [] }
+    let page = always.filter { $0.keyEquivalent == "f" && $0.keyEquivalentModifierMask == [.command, .control] }
+    check("hosted: always full screen: no Enter/Exit Full Screen item, ⌃⌘F is Full Page alone, Toggle Sidebar still there", !always.contains { $0.action == #selector(NSWindow.toggleFullScreen(_:)) }
+          && page.map(\.title) == ["Full Page"] && page.first?.representedObject as? String == MarginMenuAction.fullPage.rawValue && always.contains { $0.representedObject as? String == MarginMenuAction.toggleSidebar.rawValue })
+    check("hosted: Full Page is the UI's; in a window, none of it", MarginMenuAction.fullPage.effect == .page(#"{"type":"command","name":"full-page"}"#) && MarginMenu.item(.fullPage, in: bar) == nil)
     check("hosted: ...nor Zoom, which has no window to act on there; Minimize is Margin's own", items.contains { $0.action == #selector(NSWindow.performZoom(_:)) } && !always.contains { $0.action == #selector(NSWindow.performZoom(_:)) }
           && always.contains { $0.representedObject as? String == MarginMenuAction.minimize.rawValue })
     check("hosted: Margin's windows are always full screen by default", MarginWindows.Options().alwaysFullScreen && !MarginWindowController.Options().alwaysFullScreen)
@@ -292,7 +296,7 @@ func marginWindowTests() {
     check("hosted: ⌘W closes the tab, ⇧⌘W the window (Margin's own item)", MarginMenu.item(.closeWindow, in: bar).map { $0.keyEquivalent == "w" && $0.keyEquivalentModifierMask == [.command, .shift] } == true
           && MarginMenuAction.closeWindow.effect == .closeWindow)
     for action in MarginMenuAction.allCases {
-        guard let item = MarginMenu.item(action, in: bar), let selector = item.action, let to = item.target as? MarginMenuTarget, to === target else { check("hosted: an item for \(action), to Margin's target", false); continue }
+        guard let item = MarginMenu.item(action, in: action == .fullPage ? over : bar), let selector = item.action, let to = item.target as? MarginMenuTarget, to === target else { check("hosted: an item for \(action), to Margin's target", false); continue }
         _ = to.perform(selector, with: item) // as AppKit sends a chosen item's action to its target
     }
     check("hosted: each of Margin's items says its own action", ran == MarginMenuAction.allCases, "\(ran)")

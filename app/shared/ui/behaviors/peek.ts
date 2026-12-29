@@ -29,6 +29,9 @@ import * as V from '../../../../extension/shared/view.ts';
 
 export const HIDE_DELAY_MS = 300;
 export const FLASH_MS = 1200;
+/** Out by the top edge of a page that's alone: the sidebar can be a way off from there. */
+export const TOP_HIDE_MS = 1500;
+const TOP_PX = 2;
 
 export function installPeek(rt: Rt) {
   const { view, win, container } = rt;
@@ -37,6 +40,8 @@ export function installPeek(rt: Rt) {
   // space switch by key ('flash'). Null: not out.
   let reason: 'hover' | 'toggle' | 'flash' | null = null;
   let hideTimer: Timer | null = null;
+  // Out by the page's top edge, the pointer not on the sidebar yet.
+  let byTop = false;
   let flashTimer: Timer | null = null;
   let drawnZone = '';
   // Out for Create a Space: asked for, then open, and gone with it.
@@ -60,7 +65,10 @@ export function installPeek(rt: Rt) {
     return { width: r.width, height: r.height, left: r.left, top: r.top };
   };
   // Whether a point (the container's coordinates) is in the reveal zone of one of the theme's edges.
+  // (With the page alone, its top edge itself too: where the window's buttons are looked for, nothing of Margin's in sight.)
+  const atTop = (y: number) => rt.ui.fullPage === true && y <= TOP_PX;
   const atEdge = (x: number, y: number) => {
+    if (atTop(y)) return true;
     const px = zonePx() / (rt.scale?.() || 1);
     const { width, height } = size();
     return edges().some((edge) => (edge === 'left' ? x <= px : edge === 'right' ? x >= width - px : edge === 'top' ? y <= px : y >= height - px));
@@ -81,15 +89,19 @@ export function installPeek(rt: Rt) {
     if (why !== 'flash') stopFlash();
     if (rt.ui.sidebar !== 'peek') rt.setUi({ sidebar: 'peek' });
   }
-  const show = () => showFor('hover');
+  const show = (top = false) => {
+    if (top && reason == null) byTop = true;
+    return showFor('hover');
+  };
   function hide() {
     clearTimeout(hideTimer);
     hideTimer = null;
     stopFlash();
     reason = page = null;
+    byTop = false;
     if (rt.ui.sidebar === 'peek') rt.setUi({ sidebar: null });
   }
-  function reset() { clearTimeout(hideTimer); hideTimer = null; stopFlash(); reason = page = null; }
+  function reset() { clearTimeout(hideTimer); hideTimer = null; stopFlash(); reason = page = null; byTop = false; }
   // Waits while the sidebar is busy, and hides once that's done if the
   // pointer is still away (show cancels).
   function scheduleHide() {
@@ -99,9 +111,9 @@ export function installPeek(rt: Rt) {
       if (rt.busy()) { hideTimer = setTimeout(tryHide, HIDE_DELAY_MS); return; }
       hideTimer = null;
       hide();
-    }, HIDE_DELAY_MS);
+    }, byTop ? TOP_HIDE_MS : HIDE_DELAY_MS);
   }
-  const stay = () => { if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; } };
+  const stay = () => { byTop = false; if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; } };
 
   // Over the theme: in a zone brings it out; over the sidebar keeps it; over
   // the page (`<m-page>` takes no pointer: the theme's root under it) or the
@@ -152,7 +164,7 @@ export function installPeek(rt: Rt) {
      * theme's own UI then, the same rules as its pointermove.
      */
     pagePointer({ x, y }: { x: number, y: number }) {
-      if (atEdge(x, y)) return void show();
+      if (atEdge(x, y)) return void show(atTop(y));
       const target = container.nodeType === 9 ? (container as Document).elementFromPoint(x, y) : null;
       if (target && view.behaviorAt(target, 'm-peek')) return void show();
       const inside = !!target && view.owns(target) && target !== view.rootElement() && target !== view.pageEl;
@@ -174,11 +186,12 @@ export function installPeek(rt: Rt) {
     },
     /**
      * The show/hide key: with Keep open on, it turns it off (the sidebar
-     * goes); out over the page, it goes back; else it comes out until the
+     * goes); with the page alone, back from that; out over the page, it goes back; else it comes out until the
      * key again, Escape or a click on the page. The Library goes with it.
      */
     toggle() {
-      if (rt.vm?.window.pinnedOpen) return rt.dispatch('sidebar.toggle', undefined, 'behavior');
+      // (The page alone, the sidebar kept open otherwise: back to it.)
+      if (rt.vm?.window.pinnedOpen || (rt.ui.fullPage && (rt.viewState()?.settings as { sidebarPinnedOpen?: boolean } | undefined)?.sidebarPinnedOpen)) return rt.dispatch('sidebar.toggle', undefined, 'behavior');
       if (forLibrary()) { reset(); rt.setUi({ sidebar: null }); return rt.behaviors.ends?.closeLibrary(); }
       if (reason) return void hide();
       showFor('toggle');

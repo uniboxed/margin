@@ -194,7 +194,7 @@ test('every command the core has maps to the UI\'s actions, each one a request t
   // (A state where the fixture's items, spaces, folders, split and row 7 exist.)
   const anything = { hasTab: () => true, hasSpace: () => true, hasFolder: () => true, hasPin: () => true, hasFavorite: () => true, hasSplit: () => true, hasRule: () => true, hasArchived: () => true, hasPaletteRow: () => true };
   const LOCAL_RUN = new Set(['activity.history', 'activity.media', 'activity.downloads', 'boost.gallery', 'boost.open', 'easel.new', 'easel.open', 'split.new', 'tab.rename', 'pin.rename', 'favorite.rename', 'tab.copyUrl', 'quickTab.open', 'pip.open', 'newSpace.open', 'library.open', 'library.section', 'settings.category']);
-  const HOST_RUN = new Set(['window.close', 'nav.reload', 'nav.back', 'nav.forward']);
+  const HOST_RUN = new Set(['window.close', 'window.fullscreen', 'nav.reload', 'nav.back', 'nav.forward']);
   for (const name of written) {
     assert.ok(Object.hasOwn(ACTIONS, name), `${name}: one of the UI's actions`);
     const step = said.flatMap((c) => c.run).find(([n]) => n === name);

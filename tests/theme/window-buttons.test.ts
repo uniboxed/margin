@@ -7,8 +7,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { EXAMPLE, harnessScript, themeDir, themeForPage } from './package.ts';
+import { EXAMPLE, harnessScript, themeDir, themeForPage, themesInScope } from './package.ts';
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
+import { eventually } from '../support/wait.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 
 declare const T: Harness;
@@ -71,7 +72,7 @@ for (const [name, engine] of ENGINES) {
       return found;
     };
 
-    for (const id of PACKAGE_THEMES) await t.test(id, () => open(() => null, async (page) => {
+    for (const id of themesInScope(PACKAGE_THEMES, (t) => t)) await t.test(id, () => open(() => null, async (page) => {
       const pkg = themeForPage(themeDir(id));
       const width = JSON.parse(pkg.manifest).settings.sidebarWidth as { min: number, max: number, default: number };
       const loaded = await page.evaluate(([p, i]) => T.loadBuiltin(p, i), [pkg, id] as const);
@@ -142,15 +143,39 @@ for (const [name, engine] of ENGINES) {
       await page.mouse.move(700, 500);
       const alone = await page.evaluate(async () => { await T.rtFrames(3); const r = document.querySelector('m-page')!.getBoundingClientRect(); return { box: [r.left, r.top, r.right, r.bottom], hidden: !document.querySelector('.margin-sidebar') || document.querySelector('.margin-sidebar')!.getBoundingClientRect().right <= 0 || getComputedStyle(document.querySelector('.margin-sidebar')!).visibility === 'hidden', asked: T.rtPerformed().filter((n) => n.startsWith('window.')) }; });
       assert.deepEqual([alone.box, alone.asked], [[0, 0, 1280, 800], []], 'the page to the display\'s edges, nothing asked of the app');
+      // (Nothing of Margin's is in sight then: it says the way back.)
+      const said = page.locator('m-toast');
+      assert.match((await said.textContent())!, /Full page\. Press ⌃⌘F to go back\.\s*Go Back/);
       await page.evaluate(() => T.rtSetUi({ sidebar: 'peek' } as any));
       const [, , back] = there(await read(page), 'the page alone, the sidebar out over it', 'Exit Full Page');
       await page.mouse.click(back.x, back.y);
       const again = await page.evaluate(async () => { await T.rtFrames(3); return T.rtLayouts().at(-1)!; });
       assert.deepEqual(again, kept, 'as it was');
+      await eventually(async () => assert.equal((await said.count()) ? (await said.textContent())!.trim() : '', '', 'and says it no more'));
+      // Or by the button on what it said.
+      await page.evaluate(async () => { T.rtDispatch('window.fullscreen'); await T.rtFrames(2); });
+      await said.getByRole('button', { name: 'Go Back' }).click();
+      assert.deepEqual(await page.evaluate(async () => { await T.rtFrames(3); return T.rtLayouts().at(-1)!; }), kept, 'back by its button');
       // Or by the sidebar's own button, out over the page.
       if (id !== 'arcadia') return;
       const toggled = await page.evaluate(async () => { T.rtDispatch('window.fullscreen'); await T.rtFrames(2); T.rtSentClear(); T.rtDispatch('sidebar.toggle'); await T.rtFrames(3); return { at: T.rtLayouts().at(-1)!, sent: T.rtSent().filter(([type]: any) => type === 'updateSettings') }; });
       assert.deepEqual(toggled, { at: kept, sent: [] }, 'as it was, Keep open not touched');
+      // Or from the display's top edge, where a full-screen app's way back is on the Mac: the sidebar comes out, its buttons with it.
+      await page.evaluate(() => { T.rtDispatch('window.fullscreen'); });
+      // (Margin.app says where the pointer is over the page.)
+      const point = (x: number, y: number) => page.evaluate(([px, py]) => { T.rtPointer(px, py); }, [x, y]);
+      await point(700, 300);
+      await point(700, 0);
+      await page.waitForFunction(() => __rt.runtime.ui.sidebar === 'peek');
+      await point(700, 300);
+      const [, , out] = there(await read(page), 'out by the top edge', 'Exit Full Page');
+      await page.mouse.move(out.x, out.y, { steps: 6 });
+      await page.mouse.click(out.x, out.y);
+      assert.deepEqual(await page.evaluate(async () => { await T.rtFrames(3); return T.rtLayouts().at(-1)!; }), kept, 'back by the sidebar\'s button');
+      // (With Margin round the page the top edge is the page's own.)
+      await point(700, 0);
+      await page.evaluate(() => T.rtFrames(3));
+      assert.equal(await page.evaluate(() => __rt.runtime.ui.sidebar), null);
     }));
 
     await t.test('a theme that says only where they are: Margin\'s plain ones there, in its own ink', () => open(() => null, async (page) => {

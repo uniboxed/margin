@@ -264,7 +264,7 @@ enum MarginWindowGeometry {
 
 enum MarginMenuAction: String, CaseIterable {
     case settings = "settings", intelligence = "intelligence"
-    case newTab = "new-tab", newWindow = "new-window", closeTab = "close-tab", closeWindow = "close-window", minimize, toggleSidebar = "toggle-sidebar"
+    case newTab = "new-tab", newWindow = "new-window", closeTab = "close-tab", closeWindow = "close-window", minimize, toggleSidebar = "toggle-sidebar", fullPage = "full-page"
     case about = "about", setUp = "set-up"
     case reopenTab = "reopen-tab", pinTab = "pin-tab", nextTab = "next-tab", previousTab = "previous-tab"
     case editAddress = "edit-address", copyAddress = "copy-address", back = "back", forward = "forward", reload = "reload"
@@ -296,6 +296,7 @@ extension MarginMenuAction {
         case .intelligence: return .source("intelligence.open")
         case .newTab: return .page(#"{"type":"command","name":"palette"}"#) // the palette, as ⌘T opens it
         case .toggleSidebar: return .page(#"{"type":"command","name":"toggle-sidebar"}"#)
+        case .fullPage: return Self.command("full-page")
         case .closeTab: return .source("closeTab")
         case .newWindow: return .newWindow
         case .closeWindow: return .closeWindow
@@ -328,7 +329,7 @@ extension MarginMenuAction {
         case .editAddress: return .focusAddress
         case .copyAddress: return .copyUrl
         case .addSplit: return .addSplit
-        case .closeTab, .closeWindow, .minimize, .about, .settings, .setUp, .back, .forward, .reload, .shortcuts: return nil
+        case .closeTab, .closeWindow, .minimize, .fullPage, .about, .settings, .setUp, .back, .forward, .reload, .shortcuts: return nil
         }
     }
 }
@@ -418,7 +419,7 @@ enum MarginMenu {
     // The whole menu bar: Margin's app menu, File, Edit (a field of the UI needs its keys), View, Tabs, Spaces, Window, Help
     // (whose search finds any of them). What has a command of Margin's shows its key (`setKeys`).
     // `fullScreenItem`: View › Enter Full Screen (⌃⌘F), and Window's Zoom; none while Margin is always full screen,
-    // or on its own Desktop: its window there is nothing they could act on.
+    // or on its own Desktop: its window there is nothing they could act on. Full Page then, under the same key.
     static func build(target: MarginMenuTarget, appName: String = "Margin", fullScreenItem: Bool = true) -> NSMenu {
         let bar = NSMenu(title: "Main Menu")
         func menu(_ title: String, _ items: [NSMenuItem]) -> NSMenu {
@@ -482,7 +483,8 @@ enum MarginMenu {
                           own("Back", .back), own("Forward", .forward), own("Reload Page", .reload),
                           .separator(),
                           own("Ask Smart Intelligence…", .intelligence)]
-                 + (fullScreenItem ? [.separator(), item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])] : []))
+                 + [.separator(), fullScreenItem ? item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])
+                    : own("Full Page", .fullPage, "f", [.command, .control])])
         _ = menu("Tabs", [
             own("Next Tab", .nextTab), own("Previous Tab", .previousTab),
             .separator(),

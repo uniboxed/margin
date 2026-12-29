@@ -120,6 +120,13 @@ pub const CATALOGUE: &[Spec] = &[
         "sidebar",
         Some("toggle-sidebar"),
     ),
+    spec(
+        "full-page",
+        "Full Page",
+        &["Full Screen", "Enter Full Page", "Exit Full Page", "Enter Full Screen", "Exit Full Screen"],
+        "window",
+        None,
+    ),
     spec("new-window", "New Window", &["Open New Window", "Window", "New Margin Window"], "window", Some("new-window")),
     spec("close-window", "Close Window", &["Close This Window", "Close Margin Window"], "close", None),
     spec(
@@ -656,6 +663,7 @@ pub fn commands(s: &LibState, w: Window<'_>) -> Vec<Command> {
 
     // Margin's window, sidebar, spaces, Library and Settings.
     out.push(plain("toggle-sidebar", true, vec![("sidebar.toggle", Value::Null)]));
+    out.push(plain("full-page", true, vec![("window.fullscreen", Value::Null)]));
     out.push(plain("new-window", w.new_windows, vec![("window.new", Value::Null)]));
     out.push(plain("close-window", w.new_windows, vec![("window.close", Value::Null)]));
     out.push(plain("view-history", true, vec![("activity.history", Value::Null)]));

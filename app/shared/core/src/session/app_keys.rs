@@ -95,7 +95,7 @@ impl Core {
     /// A hosted app's own window key (⌘W, ⌘M and the others the app-key guard holds) in the window of its that has
     /// the keys: `{ do: "closeTab", window }` (Margin's Close Tab in the window hosting, else the one in front),
     /// `{ do: "closeWindow", window }` (that Margin window, one of several), `{ do: "minimize", window }` (Margin put away
-    /// from it, as its own minimize button does),
+    /// from it, as its own minimize button does), `{ do: "fullPage", window }` (as that window's third button),
     /// `{ do: "closeOther" | "minimizeOther", number }` (that window of the app's, through the OS), or `{ done }`
     /// (nothing, or the preview card closed here), its words for the log.
     pub(crate) fn app_key(&self, key: AppKey, at: &KeyWindow) -> Value {
@@ -124,6 +124,10 @@ impl Core {
             }
             // (The page's window can't go into the Dock by itself, out of Margin: Margin does.)
             (AppKey::Minimize, KeyWindow::Hosted(_)) if w.is_some() => json!({ "do": "minimize", "window": w }),
+            // (⌃⌘F in the page: Margin's own full page or full screen and back, the page's window never full screen by itself.)
+            (AppKey::FullScreen, KeyWindow::Hosted(id)) if w.is_some() && !id.ends_with("#card") => {
+                json!({ "do": "fullPage", "window": w })
+            }
             (_, KeyWindow::Unread) => json!({ "done": "the window with its keys unread: nothing" }),
             (_, KeyWindow::Hosted(_)) => {
                 json!({ "done": "in the window Margin hosts: nothing (it would take it out of Margin)" })

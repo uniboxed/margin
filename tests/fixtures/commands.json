@@ -829,6 +829,32 @@
       ]
     },
     {
+      "id": "full-page",
+      "command": "full-page",
+      "title": [
+        {
+          "text": "Full Page"
+        }
+      ],
+      "words": [
+        "full page",
+        "full screen",
+        "enter full page",
+        "exit full page",
+        "enter full screen",
+        "exit full screen"
+      ],
+      "icon": "window",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "window.fullscreen",
+          null
+        ]
+      ]
+    },
+    {
       "id": "new-window",
       "command": "new-window",
       "title": [
