@@ -202,7 +202,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           rt.mock.state = { ...rt.mock.state, folders: rt.mock.state.folders.map(f => ({ ...f, emoji: '💡' })) };
           rt.host.setState(rt.mock.state);
         });
-        assert.equal(await page.locator('.margin-sidebar :is(.folder-mark, .folder-emoji)').first().textContent(), '💡');
+        assert.equal(await page.locator('[m-swipe="spaces"] :is(.folder-mark, .folder-emoji)').first().textContent(), '💡');
         await page.evaluate(() => T.rtDispatch('menu.open', 'add'));
         await page.locator('m-menu button').filter({ hasText: 'New Easel' }).first().click();
         const panel = page.locator('[data-easels]');
