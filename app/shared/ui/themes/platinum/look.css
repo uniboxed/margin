@@ -210,7 +210,7 @@
 .platinum .pt-pal-bar { display: flex; align-items: center; gap: 3px; height: 11px; padding: 0 0 1px; }
 .platinum .pt-pal-bar::after { content: ""; flex: 1; height: 8px; background: var(--o-dots); }
 /* The small palette box has the same press area as Find's. Keep it inside the left and top edges of the frame. */
-.platinum .pt-pal-bar > .pt-box { width: 9px; height: 9px; }
+.platinum .pt-pal-bar > .pt-box { align-self: flex-end; width: 9px; height: 9px; }
 .platinum .pt-pal-bar > .pt-box::after, .platinum .find-close::after { inset: -4px auto auto -4px; width: 24px; height: 20px; }
 .platinum .pt-pal-bar > .pt-box::before { background: linear-gradient(135deg, var(--b1, #999999) 12%, var(--b2, #ffffff) 92%); }
 .platinum .pt-pal-body { position: relative; border: 1px solid var(--o-line); background: var(--o-face); }
