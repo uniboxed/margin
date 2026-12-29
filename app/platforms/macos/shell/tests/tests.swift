@@ -124,6 +124,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     storeClientTests() // store-client-tests.swift: the theme store's client, a stand-in transport
     briefAITests() // brief-ai-tests.swift: the Brief's AI: Settings' Test through a stand-in, the runner's processes, the on-device schema
     askProcessTests()
+    askRunnerTests()
     appsTests() // apps-tests.swift: installed apps for the palette, fake bundles in a temporary folder
     mediaTests() // media-tests.swift: the Library's Media, the pictures and videos of the folders read
     downloadsTests() // downloads-tests.swift: a download as each browser writes it, the downloads folder read and watched
