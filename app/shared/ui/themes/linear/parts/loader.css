@@ -41,6 +41,7 @@
 .arcadia.linear > m-startup:has(> [m-startup-stuck])::before { border-color: var(--ln-orange); }
 .arcadia.linear > m-startup:has(> [m-startup-stuck])::after { background: conic-gradient(var(--ln-orange) 50%, transparent 0); animation: none; }
 .arcadia.linear m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark mark" auto "spin label" auto / auto minmax(0, auto); place-content: center; align-items: center; gap: 18px 8px; background: var(--load-bg); color: var(--load-fg); font: 450 13px/18px var(--k-font); }
+.arcadia.linear m-pane > m-pane-loader:not([m-with-icon]) { row-gap: 0; }
 .arcadia.linear m-pane-loader > img[m-pane-icon] { grid-area: mark; justify-self: center; width: 40px; height: 40px; }
 .arcadia.linear m-pane-loader > m-pane-spinner { grid-area: spin; position: relative; box-sizing: border-box; width: 14px; height: 14px; border: 1.5px solid var(--ln-front); border-radius: 50%; background: none; -webkit-mask: none; mask: none; animation: none; }
 .arcadia.linear m-pane-loader > m-pane-spinner::after { content: ""; position: absolute; inset: 2px; border-radius: 50%; background: conic-gradient(var(--ln-front) 25%, transparent 0); animation: linear-turn 1200ms steps(4, end) infinite; }

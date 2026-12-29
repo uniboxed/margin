@@ -28,6 +28,8 @@ export const OPTION_FINDS: Readonly<Record<string, string>> = {
   'arcadia.front': 'the row in front as var(--active)',
   'arcadia.accent': 'the accent as var(--accent)',
   'pixel.pattern': 'its dots as radial-gradient(var(--dots) 1px, transparent 1px)',
+  'linear.finish': 'its lines as --k-line and --k-surface-line in %, its grays as --k-muted, --ln-list, --ln-open and --ln-faint',
+  'linear.sites': 'a row\'s mark as .ln-mark and its icon as .avatar, right in .tab and .pin',
   'liquid-glass.glass': 'its solid panels under @media (prefers-reduced-transparency: reduce)',
   'liquid-glass.lights': 'nothing: what lies under the glass is Margin’s to draw (ui/theme-grounds.ts)',
   'blocks.accent': 'the accent as var(--accent), its blue as --blue',

@@ -1,6 +1,7 @@
 /* Favorites: rows with their names, up to six; more, and each is a small button with its icon, wrapped. */
 .linear .favorites { flex: none; display: flex; flex-direction: column; gap: var(--k-gap); margin: 0 0 var(--k-fav-end); padding: 0; }
 .linear .favorite-tile { position: relative; flex: none; display: flex; align-items: center; gap: var(--k-icon-gap); box-sizing: border-box; height: var(--k-row); padding: 0 var(--k-row-pad); border-radius: var(--k-r); background: var(--row, none); color: var(--ln-list); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 18px; text-decoration: none; cursor: default; outline: none; }
+.linear .favorite-tile:not(.open, .active) { color: var(--muted); }
 .linear .favorite-tile:hover { --row: var(--hover); }
 .linear .favorite-tile.active { --row: var(--active); color: var(--fg); font-weight: var(--k-active-weight); }
 .linear .favorite-tile.m-pressed { --row: var(--press); }
