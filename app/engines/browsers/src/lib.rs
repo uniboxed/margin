@@ -52,6 +52,31 @@ pub enum Pages {
     Windows,
 }
 
+/// How a private window of a browser's is opened (margin-core session/private.rs). Never by a switch at its start where
+/// that could open a normal window instead: Chromium's `--incognito` does, where private windows are turned off.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PrivateWay {
+    /// Asked of Margin's copy in the space's profile; its menu's item where none is linked.
+    Extension,
+    /// Its menu's item.
+    Menu,
+    /// Its menu's item; with an address, the browser started once more with the address and `PRIVATE_SWITCH`, which hands it to
+    /// the one that runs. (Its own copy may not open one.)
+    MenuOrStart,
+}
+
+/// What that second start says before the address.
+pub const PRIVATE_SWITCH: &str = "-private-window";
+
+/// A browser's private windows on the Mac: its own word for one, its menu item's key (always with ⇧⌘: Brave's ⌥⌘N is
+/// a window with Tor), and how Margin opens one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Private {
+    pub word: &'static str,
+    pub key: &'static str,
+    pub way: PrivateWay,
+}
+
 /// A browser on the Mac.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Mac {
@@ -65,6 +90,7 @@ pub struct Mac {
     pub hosts: Option<&'static str>,
     /// Its own page for its extensions, which Settings can open.
     pub extensions: Option<&'static str>,
+    pub private: Private,
 }
 
 /// A browser on Windows.
@@ -107,6 +133,7 @@ pub const ALL: &[Browser] = &[
             data: None,
             hosts: None,
             extensions: None,
+            private: Private { word: "Private", key: "N", way: PrivateWay::Menu },
         }),
         windows: None,
     },
@@ -123,6 +150,7 @@ pub const ALL: &[Browser] = &[
             data: Some("Google/Chrome"),
             hosts: None,
             extensions: Some("chrome://extensions"),
+            private: Private { word: "Incognito", key: "N", way: PrivateWay::Extension },
         }),
         windows: Some(Windows { exe: "chrome.exe", data: &["Google", "Chrome", "User Data"] }),
     },
@@ -139,6 +167,7 @@ pub const ALL: &[Browser] = &[
             data: Some("Microsoft Edge"),
             hosts: None,
             extensions: Some("edge://extensions"),
+            private: Private { word: "InPrivate", key: "N", way: PrivateWay::Extension },
         }),
         windows: Some(Windows { exe: "msedge.exe", data: &["Microsoft", "Edge", "User Data"] }),
     },
@@ -160,6 +189,7 @@ pub const ALL: &[Browser] = &[
             data: Some("BraveSoftware/Brave-Browser"),
             hosts: Some("Google/Chrome"),
             extensions: Some("brave://extensions"),
+            private: Private { word: "Private", key: "N", way: PrivateWay::Extension },
         }),
         windows: Some(Windows { exe: "brave.exe", data: &["BraveSoftware", "Brave-Browser", "User Data"] }),
     },
@@ -176,6 +206,7 @@ pub const ALL: &[Browser] = &[
             data: Some("Firefox"),
             hosts: Some("Mozilla"),
             extensions: Some("about:addons"),
+            private: Private { word: "Private", key: "P", way: PrivateWay::MenuOrStart },
         }),
         windows: None,
     },
@@ -212,6 +243,11 @@ pub fn by_connector(id: &str) -> bool {
 /// The Mac's bundle id its pages are shown with: the everyday edition's.
 pub fn mac_bundle(id: &str) -> Option<&'static str> {
     get(id)?.mac?.bundles.first().copied()
+}
+
+/// How its private windows open on the Mac (None: not a browser there).
+pub fn private(id: &str) -> Option<Private> {
+    Some(get(id)?.mac?.private)
 }
 
 /// The browser a Mac app is, by its bundle id: one of its editions here exactly (not one Margin doesn't host pages in,
@@ -282,6 +318,24 @@ mod tests {
         // (One Margin doesn't know: neither, and called by the default's name.)
         assert!(!tabbed("opera") && !by_connector("opera"));
         assert_eq!((name("edge"), name("opera")), ("Edge", "Safari"));
+    }
+
+    #[test]
+    fn a_private_window_never_by_a_switch_that_could_open_a_normal_one() {
+        let of = |id: &str| private(id).map(|p| (p.word, p.key, p.way));
+        assert_eq!(of("safari"), Some(("Private", "N", PrivateWay::Menu)));
+        assert_eq!(of("chrome"), Some(("Incognito", "N", PrivateWay::Extension)));
+        assert_eq!(of("edge"), Some(("InPrivate", "N", PrivateWay::Extension)));
+        assert_eq!(of("brave"), Some(("Private", "N", PrivateWay::Extension)));
+        assert_eq!(
+            of("firefox"),
+            Some(("Private", "P", PrivateWay::MenuOrStart)),
+            "its ⇧⌘N opens the last closed window"
+        );
+        assert_eq!(of("opera"), None);
+        for b in ALL.iter().filter(|b| b.engine == Engine::Chromium) {
+            assert_ne!(b.mac.map(|m| m.private.way), Some(PrivateWay::MenuOrStart), "{}", b.id);
+        }
     }
 
     #[test]
