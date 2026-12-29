@@ -167,6 +167,9 @@ impl Core {
                     out[key] = value.into();
                 }
             }
+            if said.as_ref().is_some_and(|u| u["quiet"] == true) {
+                out["words"] = "".into();
+            }
             Some(out)
         };
         let perform = |action: &str, mut p: Object| {

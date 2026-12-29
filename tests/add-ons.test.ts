@@ -71,3 +71,26 @@ test('a press waits for a real answer, runs once, and offers one Undo after the 
   assert.equal(calls.at(-1)[1].stop, true);
   assert.equal(calls.filter(c => c[0] === 'newTab').length, 1);
 });
+
+test('a saved request opens Ask, keeps connection help visible and minimizes only its own answer', async () => {
+  let minimized = 0, open = false, push: any;
+  const host = {
+    onAsk(f: any) { push = f; return () => { push = null; }; },
+    async ask(name: string, arg: any) {
+      assert.equal(name, 'ask.send');
+      assert.deepEqual(arg, { addOn: ask.id, revision: ask.revision });
+      return { ok: true };
+    },
+  };
+  const rt = { host, state: {}, setUi(ui: any) { open = ui.ask === 'talk'; },
+    behaviors: { ask: { minimizeRunning() { minimized++; } } } } as unknown as Rt;
+  await addOnRunner(rt).run(ask);
+  assert.ok(open);
+  push({ type: 'ask', add: [{ turn: { who: 'person' } }, { card: { kind: 'connect' } }] });
+  push({ type: 'ask', add: [{ turn: { who: 'answer' } }] });
+  await Promise.resolve();
+  assert.equal(minimized, 0);
+  push({ type: 'ask', add: [{ turn: { who: 'answer', addOn: true } }] });
+  await Promise.resolve();
+  assert.equal(minimized, 1);
+});

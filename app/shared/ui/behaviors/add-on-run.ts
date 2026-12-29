@@ -5,7 +5,7 @@ import { privateFront, type AddOn } from '../add-ons.ts';
 import { UNDO_MS } from './undo.ts';
 
 type Job = { stop: boolean, toast?: string | null, question?: { id: string, answer(yes: boolean): void } };
-type Window = { rt: Rt, job?: Job };
+type Window = { rt: Rt, job?: Job, listening?: boolean, last?: string | null };
 const windows = new WeakMap<Rt['host'], Window>();
 
 export function addOnRunner(rt: Rt) {
@@ -23,7 +23,11 @@ export function addOnRunner(rt: Rt) {
   function confirm(job: Job, q: any): Promise<boolean> {
     const id = 'personal-' + q.id;
     return new Promise(resolve => {
-      job.question = { id, answer(yes) { delete job.question; resolve(yes); } };
+      const timer = setTimeout(() => {
+        if (here.rt.ui.prompt?.id === id) here.rt.setUi({ prompt: null });
+        job.question?.answer(false);
+      }, 180000);
+      job.question = { id, answer(yes) { clearTimeout(timer); delete job.question; resolve(yes); } };
       here.rt.setUi({ prompt: {
         id, title: q.title, text: q.text || q.title, actions: [
           { id: 'cancel', label: 'Cancel' }, { id: 'allow', label: q.main.words, primary: true },
@@ -35,17 +39,17 @@ export function addOnRunner(rt: Rt) {
   async function ask(row: AddOn) {
     if (!host.ask) return rt.showToast('Open Ask to connect your AI.');
     rt.setUi({ ask: 'talk' });
-    // Show the picker in full if there's no AI. Only a turn actually starting needs the small bar.
     await host.askScript?.();
-    const leave = host.onAsk?.(push => {
-      if (push.type !== 'ask' || !push.add.some((a: any) => a?.turn && a.turn.who !== 'person')) return;
-      queueMicrotask(() => here.rt.behaviors.ask.minimizeRunning());
-      leave?.();
-    });
+    if (!here.listening && host.onAsk) {
+      here.listening = true;
+      host.onAsk(push => {
+        if (push.type === 'ask' && push.add.some((a: any) => a?.turn?.addOn === true)) {
+          queueMicrotask(() => { if (!here.rt.destroyed) here.rt.behaviors.ask.minimizeRunning(); });
+        }
+      });
+    }
     const result = await host.ask('ask.send', { addOn: row.id, revision: row.revision });
     if (!result.ok) here.rt.showToast(result.error);
-    // A connection card can be the answer, or this window can close before the app replies.
-    here.rt.win.setTimeout(() => leave?.(), 3000);
   }
 
   function show(place: string, id?: string) {
@@ -64,6 +68,8 @@ export function addOnRunner(rt: Rt) {
     if (here.job) return;
     if (privateFront(here.rt.state)) return here.rt.showToast('Add-ons don’t run in private windows.');
     if (row.kind === 'ask') return ask(row);
+    if (here.last) here.rt.hideToast(here.last);
+    here.last = null;
     const job: Job = { stop: false };
     here.job = job;
     const stop = () => {
@@ -111,7 +117,7 @@ export function addOnRunner(rt: Rt) {
       const error = reply?.error ?? (!reply && (host.takeFailure?.()?.error || 'Couldn’t run that add-on.'));
       if (reply?.undo && !undo) {
         const runId = reply.run;
-        current.showToast(error || (job.stop ? 'Stopped ' : 'Ran ') + row.name,
+        here.last = current.showToast(error || (job.stop ? 'Stopped ' : 'Ran ') + row.name,
           { ms: UNDO_MS, instead: job.toast, action: { label: 'Undo', run: () => void run(row, runId) } });
       } else {
         if (job.toast) current.hideToast(job.toast);

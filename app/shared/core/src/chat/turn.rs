@@ -1743,6 +1743,12 @@ impl Machine {
         self.add.push(
             json!({ "turn": { "n": n, "who": who, "name": p.map(|p| p.name), "model": pick.id, "modelName": pick.name, "thinking": pick.thinking, "at": crate::protocol::number(w.now) } }),
         );
+        // A connection card stays full size. Only the actual answer starts the small bar.
+        if self.saved
+            && let Some(message) = self.add.last_mut()
+        {
+            message["turn"]["addOn"] = true.into();
+        }
         let opening = self.open.as_ref().map_or_else(|| Opening::new(&self.here.app), |o| o.opening.clone());
         self.now = Some(Now {
             n,
@@ -2225,6 +2231,10 @@ impl Machine {
                         let group = self.group(n);
                         for r in plan.requests.iter_mut().filter(|_| plan.undoes) {
                             r.payload["undo"]["group"] = group.clone().into();
+                            if self.local {
+                                // The press offers one Undo for both library edits and the other steps.
+                                r.payload["undo"]["quiet"] = true.into();
+                            }
                         }
                         if let Some(show) = &plan.show {
                             let mut page = show.clone();
