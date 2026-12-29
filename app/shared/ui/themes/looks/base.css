@@ -104,12 +104,12 @@
    colour says --mark and --mark-fg for them. */
 .look .margin-sidebar .m-renaming { --mark: color-mix(in srgb, var(--accent) 30%, transparent); }
 
-/* What's on the accent: white, or black on a light one. */
+/* What's on the accent: white, or black on a light one; a look may say its own (--k-on-accent). */
 @supports (color: oklch(from red calc(l * 2) 0 0)) {
   .arcadia.look,
   .arcadia.look[m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar .m-swipe-ghost,
   .arcadia.look[m-space-blend-past][m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar,
-  .arcadia.look-cards .margin-sidebar :is(.favorites, .space-title, .editor, .pins, .today-split, .tabs) { --on-accent: oklch(from var(--accent) calc((0.67 - l) * 1000) 0 0); }
+  .arcadia.look-cards .margin-sidebar :is(.favorites, .space-title, .editor, .pins, .today-split, .tabs) { --on-accent: var(--k-on-accent, oklch(from var(--accent) calc((0.67 - l) * 1000) 0 0)); }
 }
 .arcadia.look {
   --panel: var(--k-surface);

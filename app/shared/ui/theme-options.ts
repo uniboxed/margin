@@ -9,7 +9,8 @@
 // another's type sizes can be changed, whatever it is. What one theme alone has (its color schemes, its pattern):
 // ui/theme-own-options.ts. tests/theme/theme-options.test.ts draws each choice in each theme.
 import { hexToRgb, oklch, oklchExtended, oklchOf, rgbToHex, type Rgb } from './color.ts';
-import { PACKAGE_THEMES } from './themes/packages.ts';
+import { BLANK, isPackaged, MADE_ID, PACKAGE_THEMES } from './themes/packages.ts';
+import { madeSheet, madeValues, type MadeValues } from './theme-made.ts';
 import { ownCss, ownOptions, painted, type OwnChosen, type OwnId } from './theme-own-options.ts';
 
 export type OptionId = 'scheme' | 'accent' | 'tint' | 'font' | 'text' | 'rows' | 'tiles' | 'corners' | 'gap' | 'shadow' | OwnId;
@@ -25,6 +26,8 @@ export interface Chosen extends OwnChosen {
   corners?: keyof typeof CORNERS,
   gap?: number,
   shadow?: 'none' | 'soft' | 'deep',
+  /** On the window under a made theme: everything that was asked for (ui/theme-made.ts). */
+  made?: MadeValues,
 }
 /** An option as the theme's page offers it. `value: null`: the theme's own, which is what nothing chosen is. */
 export interface ThemeOption {
@@ -81,8 +84,8 @@ const PLAIN_GROUND = new Set(['pixel', 'blocks', 'metro', 'gray', 'ubuntu', 'pla
 /** Drawn in cells, as a text screen: one size of letters, rows of whole points (its own `lines`), eight papers for a space's color. */
 const CELLS = new Set(['dos']);
 
-/** The key an option is kept under. */
-export const optionKey = (id: OptionId) => `margin${id[0].toUpperCase()}${id.slice(1)}`;
+/** The key an option is kept under. (A function said so, not a constant: ui/theme-fields.ts and this file read each other.) */
+export function optionKey(id: OptionId) { return `margin${id[0].toUpperCase()}${id.slice(1)}`; }
 const pick = (own: string, ...more: [string, string][]) => (list: [string, string][]) => [...list, [null, own] as const, ...more].map(([value, name]) => ({ value, name }));
 
 /**
@@ -120,6 +123,10 @@ const HEX = /^#[0-9a-f]{6}$/i;
 /** What's chosen for theme `id` in its saved settings, each checked: only what it offers, only values it has. */
 export function chosenFor(id: string, saved: unknown): Chosen {
   const out: Record<string, string | number> = {};
+  if (BLANK.includes(id)) {
+    const { light, text, ...made } = madeValues(saved);
+    return { ...(light && { scheme: light }), ...(text && { text }), made } as Chosen;
+  }
   if (!saved || typeof saved !== 'object') return out;
   const s = saved as Record<string, unknown>;
   for (const o of themeOptions(id, { scheme: true })) {
@@ -139,7 +146,7 @@ export const resetPatch = (id: string) => Object.fromEntries(themeOptions(id, { 
 /** The light or dark chosen for theme `id` (`settings.themes`), or null: the system's. */
 export function schemeOf(settings: unknown, id: string | null | undefined): 'light' | 'dark' | null {
   const own = id && settings && typeof settings === 'object' ? (settings as { themes?: Record<string, unknown> }).themes?.[id] : null;
-  const v = own && typeof own === 'object' && PACKAGE_THEMES.includes(id!) ? (own as Record<string, unknown>)[optionKey('scheme')] : null;
+  const v = own && typeof own === 'object' && (isPackaged(id) || MADE_ID.test(id!)) ? (own as Record<string, unknown>)[optionKey('scheme')] : null;
   return v === 'light' || v === 'dark' ? v : null;
 }
 
@@ -294,9 +301,10 @@ function accentOn(own: string | null): string {
   return `light-dark(${rgbToHex(oklch(Math.min(l, 0.48), c, h))},${rgbToHex(oklch(Math.max(l, 0.76), Math.min(c, 0.14), h))})`;
 }
 
-/** A theme's checked style sheet with what's chosen in it. The same text for a theme with nothing chosen. */
-export function tunedCss(sheet: string, id: string, chosen: Chosen): string {
-  const css = ownCss(sheet, id, chosen); // (first: a color the person picked isn't painted over)
+/** A theme's checked style sheet with what's chosen in it. The same text for a theme with nothing chosen. `recipes`: what a
+ *  made theme is drawn with (its package's own: ui/theme-made.ts `readRecipes`). */
+export function tunedCss(sheet: string, id: string, chosen: Chosen, recipes?: ReadonlyMap<string, string>): string {
+  const css = chosen.made ? sheet + madeSheet(chosen.made, recipes ?? new Map()) : ownCss(sheet, id, chosen); // (first: a color the person picked isn't painted over)
   const by = changes(id, chosen);
   const text = by.size ? css.replace(/(?<=[{;])([\w-]+):([^;{}]*)/g, (all, name: string, value: string) => {
     const own = by.get(name);

@@ -17,7 +17,8 @@ import { cssIn, type Scheme } from './scheme-css.ts';
 import { checkManifest, settingValueOk } from './theme-schema.ts';
 import { buildTemplate } from './render.ts';
 import { takeMarks, type LookMarks } from './look-marks.ts';
-import { PACKAGE_THEMES } from './themes/packages.ts';
+import { BLANK, isPackaged, PACKAGE_THEMES } from './themes/packages.ts';
+import { layWindow, readRecipes, wearIcons, type MadeValues } from './theme-made.ts';
 import { chosenFor, tunedCss } from './theme-options.ts';
 import { ownBlocks, pageCss, panelCss, saysOwn, type OwnBlocks, type OwnName, type OwnStyle } from './own-surfaces.ts';
 import { takeLayouts } from './own-layout.ts';
@@ -269,7 +270,7 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
   // (Its own settings as variables; what Margin's own options change, in its sheet: ui/theme-options.ts. Read again only
   // when one of those changed: a sidebar's edge being dragged comes through here with each step.)
   // (What a built-in says of Margin's own panels is taken out of it, each panel's a sheet made as it first opens.)
-  const builtin = PACKAGE_THEMES.includes(manifest.id);
+  const builtin = isPackaged(manifest.id);
   let blocks: OwnBlocks = {};
   const pageOf = (text: string) => {
     if (!builtin) return text;
@@ -281,12 +282,22 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
   const panels = new Map<OwnName, CSSStyleSheet>();
   let theme: LoadedTheme | null = null;
   let made: Partial<Record<Scheme, CSSStyleSheet>> = {};
+  // (The window under a made theme: how each thing asked for is drawn, from its own package, and the icons asked for put in
+  // its template. Another set, or another shape of window, is the theme loaded anew: ui/theme-fields.ts `redraw`.)
+  const blank = BLANK.includes(manifest.id), text = (path: string) => (files[path] ? new TextDecoder().decode(files[path]) : '');
+  const recipes = blank ? readRecipes(text('recipes.txt')) : undefined;
+  if (blank) {
+    const made = chosenFor(manifest.id, settings).made as MadeValues, set = made.icons && text(`icons/${made.icons}.svg`);
+    const icons = set && buildTemplate(sanitizeTemplate(set).tree!).firstElementChild;
+    if (icons) wearIcons(template, icons);
+    layWindow(template, made);
+  }
   const setSettings = (saved: Record<string, any> | null | undefined) => {
     settingsSheet.replaceSync(settingsCss(resolveSettings(manifest, saved)));
     const chosen = chosenFor(manifest.id, saved), now = JSON.stringify(chosen);
     if (now === tuned) return false;
     tuned = now;
-    css = pageOf(tunedCss(report.css, manifest.id, chosen));
+    css = pageOf(tunedCss(report.css, manifest.id, chosen, recipes));
     if (!theme) return true; // (being read: its sheets are made of this)
     theme.sheet.replaceSync(css);
     for (const [name, sheet] of panels) { sheet.replaceSync(panelCss(blocks, name)); theme.rewritten?.(sheet); }

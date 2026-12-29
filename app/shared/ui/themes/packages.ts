@@ -52,6 +52,12 @@ export const PACKAGE_THEMES: readonly string[] = Object.freeze(['arcadia', ...Ob
 /** The window a made theme is drawn on (ui/theme-made.ts): put together as the looks are, with nothing of its own, and in no list
  *  of themes. What was asked for is laid over it. */
 export const BLANK: readonly string[] = Object.freeze(['blank']);
+/** Its sidebar has every shape a window can have (blank/parts/sidebar.html); its root only the classes of the one asked for. */
+export const BLANK_SHAPES: Look = Object.freeze({ strip: true, foot: true, side: true, lid: true, title: true, rows: true, names: true });
+/** The icon sets a made theme can have, each one a look draws already (`plain`: the ones the blank window comes with). */
+export const ICON_SETS: Readonly<Record<string, string>> = Object.freeze({ plain: 'linear', thin: 'ubuntu', round: 'duolingo', square: 'omarchy', solid: 'crowd', etched: 'nextstep', dots: 'dots', pixel: 'pixel', sketch: 'blank' });
+/** A made theme's own id: what somebody asked for, drawn on the blank window or on a built-in (its `base`). */
+export const MADE_ID = /^made-[a-z0-9]{8}$/;
 /** Whether Margin's own files have theme `id`: one of the built-ins, or the window under a made one. */
 export const isPackaged = (id: unknown): boolean => typeof id === 'string' && (PACKAGE_THEMES.includes(id) || BLANK.includes(id));
 /** Whether theme `id` is drawn with Arcadia's template (Arcadia, or a look on it): what Margin draws for that template

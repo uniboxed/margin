@@ -1,0 +1,20 @@
+/* Tapes: a label with two stripes, and a window with the reels. */
+.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row) {
+  border-radius: 5px; padding: 0 58px 5px 10px; color: var(--k-surface-fg);
+  background:
+    radial-gradient(circle, var(--k-surface) 0 2.2px, var(--k-surface-fg) 2.6px 3.6px, #0000 4px) right 32px top 11px / 14px 14px no-repeat,
+    radial-gradient(circle, var(--k-surface) 0 2.2px, var(--k-surface-fg) 2.6px 3.6px, #0000 4px) right 11px top 11px / 14px 14px no-repeat,
+    linear-gradient(color-mix(in srgb, var(--k-surface-fg) 26%, var(--k-surface)), color-mix(in srgb, var(--k-surface-fg) 26%, var(--k-surface))) right 9px top 9px / 41px 18px no-repeat,
+    linear-gradient(var(--b-c1) 0 3px, var(--b-c3) 3px 5px) 0 100% / 100% 5px no-repeat, var(--k-surface);
+  box-shadow: 0 0 0 1px var(--k-surface-line), 0 2px 0 1px color-mix(in srgb, var(--k-surface-fg) 18%, var(--k-surface));
+}
+.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row) :is(.icon, .row-sound, .title) { color: inherit; }
+.arcadia.blank .margin-sidebar .split-row { padding: 3px 58px 6px 3px; }
+.arcadia.blank .margin-sidebar :is(.tab, .pin) .icon { right: 60px; }
+.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row).active { --row: var(--k-accent); color: var(--k-on-accent);
+  background:
+    radial-gradient(circle, var(--k-accent) 0 2.2px, var(--k-on-accent) 2.6px 3.6px, #0000 4px) right 32px top 11px / 14px 14px no-repeat,
+    radial-gradient(circle, var(--k-accent) 0 2.2px, var(--k-on-accent) 2.6px 3.6px, #0000 4px) right 11px top 11px / 14px 14px no-repeat,
+    linear-gradient(rgb(0 0 0 / 30%), rgb(0 0 0 / 30%)) right 9px top 9px / 41px 18px no-repeat,
+    linear-gradient(rgb(255 255 255 / 75%) 0 3px, rgb(0 0 0 / 30%) 3px 5px) 0 100% / 100% 5px no-repeat, var(--k-accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--k-accent) 70%, #000), 0 2px 0 1px color-mix(in srgb, var(--k-accent) 60%, #000), 0 6px 12px rgb(0 0 0 / 25%); }

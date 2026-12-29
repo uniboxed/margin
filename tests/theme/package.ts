@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
-import { ARCADIA_LOOKS, PACKAGE_THEMES, type Look } from '../../app/shared/ui/themes/packages.ts';
-import { builtinThemeCss, builtinThemeHtml, builtinThemeSource, minifyThemeCss, type Trial } from '../../scripts/build.ts';
+import { ARCADIA_LOOKS, BLANK, PACKAGE_THEMES, type Look } from '../../app/shared/ui/themes/packages.ts';
+import { blankFiles, builtinThemeCss, builtinThemeHtml, builtinThemeSource, minifyThemeCss, type Trial } from '../../scripts/build.ts';
 import { LOOK_SHAPES, shapeFor } from '../../scripts/look-parts.ts';
 
 export const ARCADIA = fileURLToPath(new URL('../../app/shared/ui/themes/arcadia/', import.meta.url));
@@ -61,7 +61,7 @@ export function readTheme(dir = EXAMPLE): { manifest: string, html: string, css:
   const text = (f: string) => readFileSync(join(dir, f), 'utf8');
   // (A look on Arcadia's window is put together as it's built: scripts/build.ts.)
   const builtin = BUILTIN_DIRS.get(resolve(dir));
-  return { manifest: text('theme.json'), html: builtin ? builtinThemeHtml(builtin) : text('theme.html'), css: builtin ? builtinThemeSource(builtin) : text('theme.css'), files };
+  return { manifest: text('theme.json'), html: builtin ? builtinThemeHtml(builtin) : text('theme.html'), css: builtin ? builtinThemeSource(builtin) : text('theme.css'), files: builtin && BLANK.includes(builtin) ? blankFiles() : files };
 }
 
 const folders = new Map<string, string>();
@@ -84,7 +84,7 @@ export function themeFolder(id: string) {
 
 // The same, with the files as base64 strings (for page.evaluate), and a built-in theme's theme.css as Margin ships it
 // (minified: scripts/build.ts builtinThemeCss), so the browser tests draw what Margin's window draws.
-const BUILTIN_DIRS = new Map(PACKAGE_THEMES.map((id) => [resolve(themeDir(id)), id]));
+const BUILTIN_DIRS = new Map([...PACKAGE_THEMES, ...BLANK].map((id) => [resolve(themeDir(id)), id]));
 export function themeForPage(dir = EXAMPLE) {
   const t = readTheme(dir);
   const builtin = BUILTIN_DIRS.get(resolve(dir));

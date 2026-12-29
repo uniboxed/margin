@@ -175,14 +175,16 @@ export class Stage {
   readonly page: Page;
   readonly id: string;
   readonly mode: Mode;
-  constructor(page: Page, id: string, mode: Mode) { this.page = page; this.id = id; this.mode = mode; }
+  /** What's saved for the theme (its options; on the blank window, a made theme). */
+  readonly saved: Record<string, unknown>;
+  constructor(page: Page, id: string, mode: Mode, saved: Record<string, unknown> = {}) { this.page = page; this.id = id; this.mode = mode; this.saved = saved; }
 
   /** A page of `browser` with the theme loaded, and no network but the store's own pictures. */
-  static async open(browser: Browser, id: string, mode: Mode) {
+  static async open(browser: Browser, id: string, mode: Mode, saved: Record<string, unknown> = {}) {
     const context = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: WINDOW[0], height: WINDOW[1] }, colorScheme: mode, reducedMotion: 'reduce' });
     context.setDefaultTimeout(5000 * Math.max(1, Number(process.env.MARGIN_E2E_SLOW) || 1)); // (as the tests' own waits: a busy Mac says how much longer)
     const page = await context.newPage();
-    const stage = new Stage(page, id, mode);
+    const stage = new Stage(page, id, mode, saved);
     page.on('pageerror', (e) => stage.errors.push(e.message));
     await page.route('**/*', (route) => {
       const { pathname } = new URL(route.request().url());
@@ -225,7 +227,7 @@ export class Stage {
       Math.random = () => 0.3;
     }, NOW);
     await this.page.addScriptTag({ content: harness() });
-    const loaded = await this.page.evaluate(([p, id]) => T.loadBuiltin(p, id), [pkg(this.id), this.id] as const);
+    const loaded = await this.page.evaluate(([p, id, saved]) => T.loadBuiltin(p, id, undefined, saved), [pkg(this.id), this.id, this.saved] as const);
     if (!loaded.ok) throw new Error(`${this.id} didn't load`);
   }
 
@@ -237,9 +239,9 @@ export class Stage {
     await page.mouse.move(-10, -10);
     await page.setViewportSize({ width, height });
     const own = o.over === 'own';
-    const theme = { [id]: { sidebarWidth: 260, ...(o.settings?.sidebarWidth ? { sidebarWidth: o.settings.sidebarWidth } : {}) } };
+    const theme = { [id]: { ...this.saved, sidebarWidth: 260, ...(o.settings?.sidebarWidth ? { sidebarWidth: o.settings.sidebarWidth } : {}) } };
     const { sidebarWidth: _, ...settings } = o.settings ?? {};
-    const state = library(id, { ...settings, ...(o.settings?.sidebarWidth ? { themes: theme } : {}) }, o.library);
+    const state = library(id, { ...settings, ...(o.settings?.sidebarWidth || Object.keys(this.saved).length ? { themes: theme } : {}) }, o.library);
     await page.evaluate(([state, width, height, look, own, tab, features, answers, ui]) => {
       const w = window as any;
       w.__roots.clear();

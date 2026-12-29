@@ -1,0 +1,20 @@
+/* A title bar with the space's name on it. */
+.arcadia.blank { --k-strip: 46px; --k-inset: var(--frame-inset); }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { background: var(--b-bar, var(--b-panel)); color: var(--b-bar-ink, var(--k-surface-fg)); box-shadow: var(--b-bar-edge, 0 max(1px, var(--b-lw)) 0 var(--k-surface-line)); }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip :is(.bar-button, .keep-open) { color: inherit; }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .nav { order: 1; }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .spacer { order: 2; }
+.blank .strip-title { position: absolute; left: 50%; max-width: calc(100% - 420px); overflow: hidden; transform: translateX(-50%); font-family: var(--b-name); font-size: min(var(--b-name-size), 27px); font-weight: var(--b-name-weight); letter-spacing: var(--b-name-space); text-transform: var(--b-name-case); text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+/* A bar along the bottom: the Library, the spaces by name, the page that's open. */
+.arcadia.blank { --k-foot: 46px; }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { grid-template-columns: 34px auto minmax(0, 1fr) 34px; column-gap: 8px; padding: 0 8px; background: var(--b-bar, var(--b-panel)); color: var(--b-bar-ink, var(--k-surface-fg)); box-shadow: var(--b-bar-edge, 0 calc(-1 * max(1px, var(--b-lw))) 0 var(--k-surface-line)); }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .bar-button { color: inherit; }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces { min-width: calc(var(--width) - 88px); justify-content: flex-start; }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip.active .chip-face { color: var(--k-on-accent); }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip.active .chip-face::before { background: var(--k-accent); opacity: 1; }
+.blank .open-page { justify-self: start; max-width: min(100%, 340px); padding: 6px 13px; overflow: hidden; border-radius: var(--b-button-r); box-shadow: var(--b-quiet-edge); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.blank .open-page:empty { display: none; }
+.arcadia.blank { --k-strip: 34px; --k-foot: 42px; --k-inset: var(--frame-inset); }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { background: var(--b-bar, var(--k-accent)); color: var(--b-bar-ink, var(--k-on-accent)); }
+.blank .strip-title { left: var(--k-row-pad); transform: none; position: static; order: 3; margin: 0 auto 0 8px; font-size: min(var(--b-name-size), 19px); }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .spacer { order: 4; }

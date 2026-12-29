@@ -13,6 +13,8 @@ import type { Appearance } from './background-look.ts';
 import { artFlat, artOf, artPoints, type ArtOf } from './ground-art.ts';
 import { heldColor, TONES, tintShare, type Chosen } from './theme-options.ts';
 import { painted, paintText } from './theme-own-options.ts';
+import { madeGround } from './theme-made.ts';
+import { BLANK } from './themes/packages.ts';
 
 /** A theme's ground as Margin draws it: its colour, and what's painted on it left of the page card. */
 export type ThemeGround = {
@@ -145,14 +147,15 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
 };
 
 /** Whether Margin knows theme `id`'s ground (a built-in's). */
-export const knowsGround = (id: string | null | undefined) => typeof id === 'string' && Object.hasOwn(GROUNDS, id);
+export const knowsGround = (id: string | null | undefined) => typeof id === 'string' && (Object.hasOwn(GROUNDS, id) || BLANK.includes(id));
 
 /**
  * Theme `id`'s ground for a space of colour `color` (`#rrggbb`; anything else, or none: the theme's default colour) in
  * its light or dark, with what was `chosen` for the theme; null for a theme Margin doesn't know.
  */
 export function themeGround(id: string, color: string | null | undefined, appearance: Appearance, chosen: Chosen = {}): ThemeGround | null {
-  const theme = knowsGround(id) ? GROUNDS[id] : null;
+  if (chosen.made) return madeGround(chosen.made, appearance === 'dark');
+  const theme = Object.hasOwn(GROUNDS, id) ? GROUNDS[id] : null;
   if (!theme) return null;
   const paint = painted(id, chosen), p = (c: string) => (paint ? paintText(c, paint) : c);
   const space = (typeof color === 'string' ? hexToRgb(color.trim()) : null) ?? hex(p(theme.space));

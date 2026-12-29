@@ -1,0 +1,4 @@
+.arcadia.blank .margin-sidebar .favorites { padding-bottom: 12px; gap: 7px; }
+.arcadia.blank .favorite-tile { border-radius: max(6px, var(--k-r)); background: linear-gradient(var(--k-surface), color-mix(in srgb, var(--k-surface) 91%, #000)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--k-surface) 72%, #000), inset 0 1px 0 light-dark(#fff, rgb(255 255 255 / 14%)), 0 5px 0 1px color-mix(in srgb, var(--k-surface) 64%, #000); }
+.arcadia.blank .favorite-tile.open:not(.active) { box-shadow: 0 0 0 1px color-mix(in srgb, var(--k-surface) 72%, #000), inset 0 1px 0 light-dark(#fff, rgb(255 255 255 / 14%)), inset 0 -3px 0 var(--k-accent), 0 5px 0 1px color-mix(in srgb, var(--k-surface) 64%, #000); }
+.arcadia.blank .favorite-tile.active { translate: 0 4px; background: var(--k-accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--k-accent) 62%, #000), 0 1px 0 1px color-mix(in srgb, var(--k-accent) 55%, #000); }
