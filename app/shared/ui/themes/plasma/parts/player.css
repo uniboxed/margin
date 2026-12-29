@@ -41,6 +41,7 @@
 /* The skip keys unfold together to the left. Pause and Mute stay under the pointer. */
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-btn.skip { display: none; order: -1; }
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player:is(:hover, :has(:focus-visible)) .mini-btn.skip { display: grid; }
+.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player:is(:hover, :has(:focus-visible)) .mini-card:first-child .mini-more { display: none; }
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player { min-width: 0; }
 /* At the intermediate size the name fits beside the keys if it borrows the cover's room. */
 @container (min-width: 211px) and (max-width: 260px) {
@@ -49,6 +50,5 @@
 @container (max-width: 210px) {
   .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player:is(:hover, :has(:focus-visible)) .mini-text { display: none; }
   .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player .mini-btn { width: 26px; }
-  .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player:is(:hover, :has(:focus-visible)) .mini-more { display: none; }
   .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .mini-dismiss { top: -6px; right: calc(100% + 22px); width: 20px; height: 20px; border-radius: 50%; background: var(--win); box-shadow: 0 0 0 1px var(--ring); }
 }

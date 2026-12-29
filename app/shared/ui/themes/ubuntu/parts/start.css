@@ -1,6 +1,7 @@
 @layer margin-start {
   .ui-title { flex: 0 1 auto; }
   /* The picture fills the card. Give its name room above the rounded edge. */
-  .ui-card { padding-bottom: 8px; text-indent: 10px; }
+  .ui-card { padding-bottom: 8px; }
+  .ui-card span { margin-inline-start: 10px; }
   .ui-card img { border-radius: 12px 12px 0 0; }
 }
