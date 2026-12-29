@@ -143,6 +143,8 @@ uint8_t *margin_keys_rebind(MarginKeys *keys, const uint8_t *bindings_json, size
 uint8_t *margin_keys_set_active(MarginKeys *keys, bool active, size_t *out_len);
 uint8_t *margin_keys_set_quit_guard(MarginKeys *keys, bool active, size_t *out_len);
 uint8_t *margin_keys_set_app_key_guard(MarginKeys *keys, bool active, size_t *out_len);
+// The keyboard layout's letters for the guards' keys ({ "KeyW": key code, … }): { taken }.
+uint8_t *margin_keys_set_letters(MarginKeys *keys, const uint8_t *letters_json, size_t len, size_t *out_len);
 // Open in ⟨space⟩'s key in a quick window held or let go: { taken }.
 uint8_t *margin_keys_set_quick_key_guard(MarginKeys *keys, bool active, size_t *out_len);
 MarginKeyHit margin_keys_press(MarginKeys *keys, uint32_t id, double now, double delay, double interval);

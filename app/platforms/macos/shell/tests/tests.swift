@@ -697,6 +697,35 @@ final class FakeRegistrar: HotKeyRegistrar {
     if let w { fake.onHit?(w) }
     check("app keys: let go, they're the front app's again", fake.held.isEmpty && appKeyHits.count == 2)
 
+    // By the letter typed, not the key's place (KeyboardLetters.swift): macOS's own layouts, read and never turned on.
+    func letters(_ id: String) -> [String: Int]? {
+        let all = TISCreateInputSourceList([kTISPropertyInputSourceID as String: "com.apple.keylayout.\(id)"] as CFDictionary, true)?.takeRetainedValue() as? [TISInputSource] ?? []
+        return all.first.flatMap(KeyboardLetters.layout).map { KeyboardLetters.places([$0]) }
+    }
+    if let us = letters("US"), let french = letters("French"), let dvorak = letters("Dvorak"), let german = letters("German"), let both = letters("DVORAK-QWERTYCMD") {
+        func at(_ l: [String: Int]) -> [Int?] { ["KeyW", "KeyQ", "KeyM", "KeyH", "KeyF", "KeyO"].map { l[$0] } }
+        let usual: [Int?] = [kVK_ANSI_W, kVK_ANSI_Q, kVK_ANSI_M, kVK_ANSI_H, kVK_ANSI_F, kVK_ANSI_O]
+        check("letters: a US and a German keyboard's where they were", at(us) == usual && at(german) == usual, "\(us) \(german)")
+        check("letters: a French one's W, Q and M", at(french) == [kVK_ANSI_Z, kVK_ANSI_A, kVK_ANSI_Semicolon, kVK_ANSI_H, kVK_ANSI_F, kVK_ANSI_O], "\(french)")
+        check("letters: Dvorak's, and none moved on the one that is QWERTY with ⌘ held", at(dvorak) == [kVK_ANSI_Comma, kVK_ANSI_X, kVK_ANSI_M, kVK_ANSI_J, kVK_ANSI_Y, kVK_ANSI_S] && at(both) == usual, "\(dvorak) \(both)")
+        keys.setAppKeyGuard(active: true)
+        keys.setQuitGuard(active: true)
+        keys.setLetters(french)
+        let its = Set(fake.held.values)
+        check("letters: on a French keyboard the guards hold its ⌘W and ⌘Q, and its ⌘Z, ⌘A and ⌘, are the app's",
+              [kVK_ANSI_Z, kVK_ANSI_A, kVK_ANSI_Semicolon].allSatisfy { its.contains(Combo(keyCode: UInt32($0), modifiers: UInt32(cmdKey))) }
+              && ![kVK_ANSI_W, kVK_ANSI_Q, kVK_ANSI_M].contains { its.contains(Combo(keyCode: UInt32($0), modifiers: UInt32(cmdKey))) }, "\(its)")
+        if let z = fake.held.first(where: { $0.value == Combo.parse("Meta+KeyZ") })?.key { fake.onHit?(z) }
+        check("letters: ...pressed there: Close Tab", appKeyHits.last == .closeTab && appKeyHits.count == 3)
+        keys.setLetters([:])
+        check("letters: another layout: back at once", fake.held.values.contains(Combo.parse("Meta+KeyW")!) && !fake.held.values.contains(Combo.parse("Meta+KeyZ")!))
+        keys.setAppKeyGuard(active: false)
+        keys.setQuitGuard(active: false)
+        appKeyHits.removeLast()
+        check("letters: the quit prompt's ⌘Q too", QuitPrompt.choice(keyCode: UInt16(kVK_ANSI_A), command: true, q: UInt16(french["KeyQ"] ?? 99)) == .quit
+              && QuitPrompt.choice(keyCode: 12, command: true, q: UInt16(french["KeyQ"] ?? 99)) == nil)
+    } else { check("letters: macOS's own layouts are there to read", false) }
+
     // A held key repeats at the Mac's repeat (a test clock), until let go.
     var waits: [(TimeInterval, () -> Void)] = []
     var mods = true

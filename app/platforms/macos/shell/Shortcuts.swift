@@ -328,6 +328,12 @@ final class AppShortcuts {
         return KeysCore.combos(state?["bindings"]).compactMap { c, name in name.flatMap(AppCommand.init(rawValue:)).map { (c, $0) } }
     }
 
+    // Where the keyboard has the letters the guards below go by (KeyboardLetters.swift): the ones held now moved there.
+    func setLetters(_ places: [String: Int]) {
+        let answer = KeysCore.bytes(KeysCore.json(places)) { p, n in KeysCore.answer { margin_keys_set_letters(core, p, n, $0) } } as? [String: Any]
+        for (combo, _) in KeysCore.combos(answer?["taken"]) { Diagnostics.warn("\(combo) is another app's, after a change of keyboard") }
+    }
+
     // ---- the quit guard ----
     // ⌘Q and ⌥⌘Q (a browser's Quit and Keep Windows), taken while Margin or an app it hosts is in front and Margin asks
     // before it quits (ShortcutSet.guardsQuit, held by Shell.updateHostedKeys): Margin's first, so the key in a hosted

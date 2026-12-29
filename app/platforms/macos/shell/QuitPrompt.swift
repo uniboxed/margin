@@ -61,11 +61,11 @@ final class QuitPrompt: NSPanel {
     static let behavior: NSWindow.CollectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]
 
     /// What a key does while it's up (nil: nothing). Return quits, Escape cancels, ⌘Q quits.
-    static func choice(keyCode: UInt16, command: Bool) -> QuitChoice? {
+    static func choice(keyCode: UInt16, command: Bool, q: UInt16 = KeyboardLetters.keyCode("KeyQ", us: 12)) -> QuitChoice? {
         switch keyCode {
         case 36, 76: return .quit // Return, Enter
         case 53: return .cancel // Escape
-        case 12 where command: return .quit // ⌘Q again
+        case q where command: return .quit // ⌘Q again
         default: return nil
         }
     }
