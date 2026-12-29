@@ -159,6 +159,8 @@ struct Now {
     /// This round's words, and the ones of rounds before in which something was done.
     words: String,
     before: String,
+    /// The start of a setting's id that isn't whole yet: not on the page.
+    held: String,
     queue: VecDeque<Todo>,
     /// The step Margin asks the person about: its card.
     asking: Option<(String, Todo, Checked)>,
@@ -1375,6 +1377,7 @@ impl Machine {
             reader: Reader::new(&opening),
             words: String::new(),
             before: String::new(),
+            held: String::new(),
             queue: VecDeque::new(),
             asking: None,
             results: vec![],
@@ -1503,7 +1506,10 @@ impl Machine {
                         self.add.push(json!({ "doing": null }));
                     }
                     now.words.push_str(&text);
-                    self.add.push(json!({ "n": now.n, "words": text }));
+                    let shown = claims::pour(&mut now.held, &text, w.facts);
+                    if !shown.is_empty() {
+                        self.add.push(json!({ "n": now.n, "words": shown }));
+                    }
                 }
                 Piece::Begun => self.doing_words(Some("Doing it…")),
                 Piece::Steps(lines) => {
@@ -1516,7 +1522,6 @@ impl Machine {
                 }
             }
         }
-        let _ = w;
     }
 
     /// The next step, or the end of the round.
@@ -1583,7 +1588,8 @@ impl Machine {
         if kept && !words.trim().is_empty() {
             now.before.push_str(&format!("{}\n\n", words.trim()));
         }
-        self.add.push(json!({ "n": now.n, "text": now.before }));
+        now.held.clear();
+        self.add.push(json!({ "n": now.n, "text": claims::with_names(&now.before, w.facts) }));
         self.doing_words(Some("Looking…"));
         out.push(timer("silent", SILENT));
         self.ask(&Question { whole, ..Question::default() }, w, out);
@@ -2281,7 +2287,7 @@ impl Machine {
             // (Every sentence of it was wrong, or it said nothing.)
             text = "I don’t know.".into();
         }
-        if text != said.trim() || end != "done" {
+        if text != said.trim() || end != "done" || !now.held.is_empty() {
             self.add.push(json!({ "n": n, "text": text }));
         }
         for row in &checked.settings {

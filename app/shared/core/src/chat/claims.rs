@@ -8,7 +8,7 @@ use crate::json::Object;
 
 use super::facts::Facts;
 
-/// An answer's text for the page: the text, and what each `[id]` in it stands for.
+/// An answer's text for the page: the text, with each `[id]`'s name in its place, and what they stand for.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Checked {
     pub text: String,
@@ -51,7 +51,7 @@ pub fn check(text: &str, facts: &Facts, settings: &Object) -> Checked {
                     );
                 }
             }
-            out.push_str(sentence);
+            out.push_str(&with_names(sentence, facts));
         }
     }
     Checked { text: out.trim().to_owned(), settings: named, wrong }
@@ -94,6 +94,27 @@ fn bracketed(s: &str) -> Vec<&str> {
         rest = &rest[end + 1..];
     }
     out
+}
+
+/// `[archiveAfterHours]` as a person reads it: the setting's name.
+pub fn with_names(text: &str, facts: &Facts) -> String {
+    bracketed(text).into_iter().fold(text.to_owned(), |out, id| match facts.setting(id) {
+        Some(f) => out.replace(&format!("[{id}]"), &f.name),
+        None => out,
+    })
+}
+
+/// The longest id waited for.
+const ID_MAX: usize = 48;
+
+/// More of an answer while it's still coming, as the page may show it: a setting's id never stands there, not even half
+/// of it. What's held back until it's whole is in `held`.
+pub fn pour(held: &mut String, more: &str, facts: &Facts) -> String {
+    held.push_str(more);
+    let id = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | ':');
+    let open = held.rfind('[').filter(|at| held.len() - at <= ID_MAX && held[at + 1..].chars().all(id));
+    let rest = held.split_off(open.unwrap_or(held.len()));
+    with_names(&std::mem::replace(held, rest), facts)
 }
 
 /// Combinations of keys: one of ⌃ ⌥ ⇧ ⌘ or more, then the key.

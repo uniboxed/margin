@@ -586,7 +586,7 @@ fn it_says_done_only_when_its_done() {
     s.send("Where do closed tabs go?");
     assert!(s.asked().contains("archiveAfterHours"), "the facts go along: {}", s.asked());
     s.answer("To the archive, see [archiveAfterHours]. Press ⌘⌥J for it.");
-    assert_eq!(s.last_text(), "To the archive, see [archiveAfterHours].", "a key that doesn't exist is out");
+    assert_eq!(s.last_text(), "To the archive, see Archive unused tabs.", "a key that doesn't exist is out");
     assert_eq!(s.card("setting")["title"], "Archive unused tabs");
 }
 
