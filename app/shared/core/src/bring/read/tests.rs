@@ -15,6 +15,7 @@ mod bookmarks_json;
 mod html;
 mod places;
 mod safari;
+mod zen;
 
 pub(super) fn given(path: &str, v: &Value) -> Given {
     bytes(path, v.to_string().into_bytes())
