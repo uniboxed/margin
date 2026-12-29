@@ -76,7 +76,7 @@
 /* Playing: a small button at the row's end. The close button comes in the dot's place. */
 .vercel .margin-sidebar .row-sound { position: relative; order: 1; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0 -4px; border-radius: 6px; color: var(--muted); outline: none; }
 .vercel .margin-sidebar .row-sound:hover { background: var(--active); color: var(--fg); }
-.arcadia.vercel .margin-sidebar .row-sound svg.k-i { width: 14px; height: 14px; }
+.arcadia.vercel .margin-sidebar .row-sound svg.k-i { width: 14px; height: 14px; opacity: 1; }
 .vercel .margin-sidebar :is(.row-sound, .fav-sound):not(.muted) > .k-off, .vercel .margin-sidebar :is(.row-sound, .fav-sound).muted > .k-i:not(.k-off) { display: none; }
 .vercel .margin-sidebar .icon { position: absolute; top: calc((var(--k-row) - 24px) / 2); right: 4px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 6px; color: var(--muted); outline: none; visibility: hidden; }
 .arcadia.vercel .margin-sidebar .icon svg.k-i { width: 14px; height: 14px; }

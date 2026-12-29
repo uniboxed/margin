@@ -136,6 +136,7 @@
   input[type="range"] { appearance: none; height: 20px; background: linear-gradient(var(--soft-2), var(--soft-2)) no-repeat 50% / 100% 4px; }
   input[type="range"]::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border: 0; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 1px rgb(0 0 0 / 20%), 0 1px 2px rgb(0 0 0 / 16%); }
   input[type="range"]:focus-visible { outline: none; }
+  input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 1px rgb(0 0 0 / 20%), 0 0 0 2px var(--k-surface), 0 0 0 4px var(--ring); }
 }
 @layer margin-panels {
   .ui-title { font-size: 16px; font-weight: 600; line-height: 24px; letter-spacing: -.32px; }

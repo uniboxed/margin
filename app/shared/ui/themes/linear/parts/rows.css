@@ -94,7 +94,7 @@
 .linear .margin-sidebar .row-sound { position: relative; order: 2; flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: 0 -5px 0 auto; border-radius: 5px; color: var(--muted); }
 .linear .margin-sidebar .row-sound:has(~ .ln-host) { margin-left: 0; }
 .linear .margin-sidebar .row-sound:hover { background: var(--press); color: var(--fg); }
-.arcadia.linear .margin-sidebar .row-sound svg.k-i { width: 14px; height: 14px; }
+.arcadia.linear .margin-sidebar .row-sound svg.k-i { width: 14px; height: 14px; opacity: 1; }
 .linear .margin-sidebar :is(.row-sound, .fav-sound):not(.muted) > .k-off, .linear .margin-sidebar :is(.row-sound, .fav-sound).muted > .k-i:not(.k-off) { display: none; }
 .linear .margin-sidebar .icon { position: absolute; top: calc((var(--k-row) - 22px) / 2); right: 3px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border-radius: 5px; color: var(--muted); visibility: hidden; }
 .arcadia.linear .margin-sidebar .icon svg.k-i { width: 14px; height: 14px; opacity: 1; }

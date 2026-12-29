@@ -24,6 +24,7 @@
 .arcadia.linear m-site-tools button { border-radius: 6px; color: var(--k-muted); }
 .arcadia.linear m-site-tools button:hover { color: var(--k-fg); }
 .arcadia.linear m-site-tools button:is([aria-expanded="true"], [aria-busy="true"]) { background: var(--k-press); color: var(--k-fg); }
+.arcadia.linear m-site-tools button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .arcadia.linear.creating:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .address-bar { display: none; }
 
 /* In the page's header: the space, the site, the page, one after another; the window is dragged by what's left of the row. */

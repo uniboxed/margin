@@ -14,7 +14,7 @@
 .linear .favorite-tile > .fav-sound { flex: none; order: 2; display: grid; place-items: center; width: 22px; height: 22px; margin-right: -4px; padding: 0; border-radius: 5px; color: var(--muted); }
 .linear .favorite-tile > .fav-sound:hover { background: var(--press); color: var(--fg); }
 .linear .favorite-tile > .fav-sound:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-.arcadia.linear .margin-sidebar .favorite-tile > .fav-sound svg.k-i { width: 14px; height: 14px; }
+.arcadia.linear .margin-sidebar .favorite-tile > .fav-sound svg.k-i { width: 14px; height: 14px; opacity: 1; }
 /* Seven or more: small buttons in rows, as the tabs of a view. */
 .linear .favorites:has(.favorite-tile:nth-of-type(7)) { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: var(--k-tile-gap); max-height: calc(4 * (var(--k-tile) + var(--k-tile-gap))); overflow-y: auto; scrollbar-width: none; }
 .linear .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-tile { justify-content: center; height: var(--k-tile); padding: 0; background: var(--row, var(--ln-band)); }

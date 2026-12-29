@@ -50,7 +50,7 @@
 /* (Said once more in its block, which is over the sheet: cells have no corners of their own.) */
 @layer margin-site-panel {
   .site-tiles [data-tool="pin"] { border-radius: 4px; color: var(--k-surface-muted); }
-  .site-tiles [data-tool="pin"][aria-pressed="true"] { color: var(--on-main); }
+  .site-tiles [data-tool="pin"][aria-pressed="true"] { background: var(--main); color: var(--on-main); }
   .site-actions .ui-button, .site-tiles .ui-button { height: 44px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
   .site-actions .ui-button + .ui-button { box-shadow: -1px 0 0 var(--k-surface-line); }
   .site-tiles .site-manage { box-shadow: 0 -1px 0 var(--k-surface-line); }

@@ -22,4 +22,4 @@
 .vercel .favorite-tile > .fav-sound { position: absolute; z-index: 1; bottom: 4px; right: 4px; display: grid; place-items: center; width: 20px; height: 18px; padding: 0; border-radius: 4px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line); outline: none; }
 .vercel .favorite-tile > .fav-sound:hover { background: var(--soft); }
 .vercel .favorite-tile > .fav-sound:focus-visible { box-shadow: 0 0 0 2px var(--ring); }
-.arcadia.vercel .margin-sidebar .favorite-tile > .fav-sound svg.k-i { width: 12px; height: 12px; }
+.arcadia.vercel .margin-sidebar .favorite-tile > .fav-sound svg.k-i { width: 12px; height: 12px; opacity: 1; }
