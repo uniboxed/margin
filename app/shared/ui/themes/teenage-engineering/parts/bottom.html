@@ -2,7 +2,7 @@
          there's no room for a ring. (The knob itself is the next space's: a press on it goes one on.) -->
     <footer class="bar">
       <button class="bar-button archive" data-help="Library" aria-label="Library" m-action="library.open"><!-- icon: library --><svg class="fill-icon archive-icon"></svg><span class="te-tag" aria-hidden="true">library</span><m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if></button>
-      <div class="te-dial">
+      <div class="te-dial" m-style:--n="{{spaces.length}}">
         <span class="te-knob" aria-hidden="true" m-style:--at="{{space.index}}"><i></i></span>
         <nav class="spaces" aria-label="Spaces" m-fit="items">
           <m-for each="spaces" as="s">

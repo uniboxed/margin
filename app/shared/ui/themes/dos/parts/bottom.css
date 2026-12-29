@@ -1,6 +1,6 @@
 /* The spaces are drives: C:Home D:Studio. Too many for the row: the one in front keeps its name, the others their letter and
    colon, then the letter alone. */
-:where(.dos) .spaces { flex: none; display: flex; height: 20px; margin: 0 2px; overflow: hidden; }
+:where(.dos) .spaces { flex: none; display: flex; height: 20px; margin: 0 2px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
 :where(.dos) .chip { flex: none; box-sizing: border-box; min-width: 0; height: 20px; margin: 0; padding: 0; border: 0; background: none; color: var(--d-ink); font: inherit; text-align: left; white-space: nowrap; }
 :where(.dos) .chip-face { display: flex; height: 20px; }
 :where(.dos) .chip-face::before { content: ""; flex: 0 1 auto; width: 9px; min-width: 0; }

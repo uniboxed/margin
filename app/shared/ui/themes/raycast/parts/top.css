@@ -13,7 +13,7 @@
 .raycast .margin-sidebar .top :is(.keep-open, .nav):hover { background: var(--k-hover); color: var(--k-fg); }
 .raycast .margin-sidebar .top :is(.keep-open, .nav):active { background: var(--k-press); color: var(--k-fg); }
 .raycast .margin-sidebar .top :is(.keep-open, .nav):focus-visible { box-shadow: inset var(--focus); }
-.arcadia.raycast .margin-sidebar .top svg.k-i { width: 16px; height: 16px; }
+.arcadia.raycast .margin-sidebar .top svg.k-i { width: 16px; height: 16px; opacity: 1; }
 .arcadia.raycast .margin-sidebar .top .keep-open svg.k-i { width: 18px; height: 18px; }
 .arcadia.raycast .margin-sidebar .top .nav-stop { position: absolute; inset: 0; margin: auto; }
 .arcadia.raycast .margin-sidebar .top .nav:not(.loading) > .nav-stop, .arcadia.raycast .margin-sidebar .top .nav.loading > .nav-reload { opacity: 0; }

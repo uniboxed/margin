@@ -30,8 +30,8 @@
 .shadcn .margin-sidebar .spaces[m-crowded]:not(:has(.chip:nth-of-type(5))) .chip { flex: 1 1 28px; min-width: 20px; max-width: 32px; }
 /* No room for every icon: the one in front, and dots. */
 .shadcn .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(5)) { padding: 3px 2px; }
-.shadcn .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(5)) .chip { flex: 1 1 14px; min-width: 0; }
-.shadcn .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(5)) .chip:is(.active, :hover) { flex: 0 0 26px; }
+.shadcn .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(5)) .chip { flex: 1 1 auto; width: 14px; min-width: 0; } /* (a width: WebKit makes a track for what's in it as wide as that, whatever the basis) */
+.shadcn .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(5)) .chip:is(.active, :hover) { flex: 0 0 auto; width: 26px; }
 .shadcn .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(5)) .chip:not(.active, :hover) .chip-icon { visibility: hidden; }
 .shadcn .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(5)) .chip:not(.active, :hover) .chip-face::after { opacity: 1; }
 .shadcn .margin-sidebar .spaces .chip.making { flex: 0 0 28px; pointer-events: none; }

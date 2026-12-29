@@ -21,7 +21,7 @@
 .raycast .favorite-tile.muted > .avatar { opacity: .55; }
 .raycast .favorite-tile > .drift-dot { position: absolute; left: calc(var(--k-row-pad) + var(--k-icon) - 5px); top: calc(50% - 13px); width: 8px; height: 8px; border-radius: 4px; background: var(--accent); box-shadow: 0 0 0 2px light-dark(#f0f0f2, #1c1c1f); }
 .raycast .favorite-tile > .fav-sound { order: 1; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-right: -4px; padding: 0; border-radius: 7px; background: none; color: var(--k-muted); outline: 0; }
-.arcadia.raycast .margin-sidebar .fav-sound svg.k-i { width: 15px; height: 15px; }
+.arcadia.raycast .margin-sidebar .fav-sound svg.k-i { width: 15px; height: 15px; opacity: 1; }
 .raycast .fav-sound:not(.muted) .k-off, .raycast .fav-sound.muted .k-i:not(.k-off) { display: none; }
 .raycast .favorite-tile > .fav-sound:hover { background: var(--k-active); color: var(--k-fg); }
 .raycast .favorite-tile > .fav-sound:active { background: var(--k-press); }

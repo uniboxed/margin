@@ -96,7 +96,7 @@
 .raycast .window-controls:is([data-front], :hover) .lamp-full { --lamp: #2ac840; }
 .raycast .window-controls:is(:hover, :has(:focus-visible)) .lamp path { opacity: 1; }
 .raycast .lamp:active svg { background: linear-gradient(rgb(0 0 0 / 28%), rgb(0 0 0 / 28%)), var(--lamp); }
-.raycast .lamp:focus-visible svg { box-shadow: 0 0 0 2px var(--k-base-dark), var(--focus); }
+.raycast .lamp:focus-visible svg { box-shadow: var(--focus); }
 .raycast .window-controls[data-full] .grow, .raycast .window-controls:not([data-full]) .shrink { display: none; }
 
 /* What several parts share: a key, a section's heading, a site's letter, an extension's icon. */

@@ -18,22 +18,8 @@
 .teenage-engineering .margin-sidebar .receiving.unsure { --received: .3; }
 @media (prefers-reduced-motion: no-preference) { .teenage-engineering .margin-sidebar .receiving.unsure { animation: teenage-engineering-reel 1.2s linear infinite; } }
 
-/* The knob, 44 across, its middle at --cx, --cy. A mark for each space at its own angle, --step between two of them. */
+/* The knob, 44 across, its middle at --cx, --cy. A mark for each of the --n spaces at its own angle, --step between two of them. */
 .teenage-engineering .te-dial { --n: 1; --rx: 58px; --ry: 50px; --step: calc(min(44deg, 200deg / max(1, var(--n) - 1))); position: relative; min-width: 0; }
-.teenage-engineering .te-dial:has(.chip:nth-of-type(2):last-of-type) { --n: 2; }
-.teenage-engineering .te-dial:has(.chip:nth-of-type(3):last-of-type) { --n: 3; }
-.teenage-engineering .te-dial:has(.chip:nth-of-type(4):last-of-type) { --n: 4; }
-.teenage-engineering .te-dial:has(.chip:nth-of-type(5):last-of-type) { --n: 5; }
-.teenage-engineering .te-dial:has(.chip:nth-of-type(6):last-of-type) { --n: 6; }
-.teenage-engineering .te-dial:has(.chip:nth-of-type(7):last-of-type) { --n: 7; }
-.teenage-engineering .te-dial:has(.chip:nth-of-type(8):last-of-type) { --n: 8; }
-.teenage-engineering .te-dial:has(.chip:nth-of-type(9):last-of-type) { --n: 9; }
-.teenage-engineering .te-dial:has(.chip:nth-of-type(10):last-of-type) { --n: 10; }
-.teenage-engineering .te-dial:has(.chip:nth-of-type(11):last-of-type) { --n: 11; }
-.teenage-engineering .te-dial:has(.chip:nth-of-type(12):last-of-type) { --n: 12; }
-.teenage-engineering .te-dial:has(.chip:nth-of-type(13):last-of-type) { --n: 13; }
-.teenage-engineering .te-dial:has(.chip:nth-of-type(14):last-of-type) { --n: 14; }
-.teenage-engineering .te-dial:has(.chip:nth-of-type(15):last-of-type) { --n: 15; }
 .teenage-engineering .te-knob { position: absolute; left: calc(50% - 23px); bottom: 6px; box-sizing: border-box; width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle, var(--knob) 14.5px, rgb(0 0 0 / 30%) 15px, transparent 16.5px), color-mix(in srgb, var(--knob) 88%, #000); box-shadow: inset 0 1px 0 rgb(255 255 255 / 50%), inset 0 0 0 1px rgb(0 0 0 / 28%), 0 3px 5px rgb(0 0 0 / 38%), 0 0 0 4px var(--k-press); pointer-events: none; }
 /* (Its pointer: a white line from the middle to the edge.) */
 .teenage-engineering .te-knob i { position: absolute; inset: 0; transform: rotate(calc((var(--at, 0) - (var(--n) - 1) / 2) * var(--step))); }
@@ -71,9 +57,9 @@
 .teenage-engineering .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 420ms; }
 .teenage-engineering .margin-sidebar .chip:focus-visible .chip-tip { visibility: visible; transition: none; }
 .teenage-engineering.m-dragging .margin-sidebar .chip-tip { display: none; }
-/* Nine and more: a dot each, further round. */
+/* Nine and more: a dot each, further round, as much of the arc its own as there is. */
 .teenage-engineering .te-dial:has(.chip:nth-of-type(9)) { --step: calc(236deg / (var(--n) - 1)); --rx: 57px; --ry: 47px; }
-.teenage-engineering .te-dial:has(.chip:nth-of-type(9)) .chip { left: calc(50% - 10px); bottom: 19px; width: 20px; height: 20px; }
+.teenage-engineering .te-dial:has(.chip:nth-of-type(9)) .chip { --w: min(20px, 210px / (var(--n) - 1)); left: calc(50% - var(--w) / 2); bottom: calc(29px - var(--w) / 2); width: var(--w); height: var(--w); }
 .teenage-engineering .te-dial:has(.chip:nth-of-type(9)) .chip-icon { display: none; }
 .teenage-engineering .te-dial:has(.chip:nth-of-type(9)) .chip-face::before { transform: rotate(var(--a)) translateY(15px); }
 .teenage-engineering .te-dial:has(.chip:nth-of-type(9)) .chip-face::after { left: calc(50% - 3px); top: calc(50% - 3px); width: 6px; height: 6px; opacity: 1; }

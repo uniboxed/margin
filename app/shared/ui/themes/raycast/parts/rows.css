@@ -56,7 +56,7 @@
 .raycast .margin-sidebar .row-sound:hover { background: var(--k-active); color: var(--k-fg); }
 .raycast .margin-sidebar .row-sound:active { background: var(--k-press); }
 .raycast .margin-sidebar .row-sound:focus-visible { box-shadow: inset var(--focus); }
-.arcadia.raycast .margin-sidebar .row-sound svg.k-i { width: 16px; height: 16px; pointer-events: none; }
+.arcadia.raycast .margin-sidebar .row-sound svg.k-i { width: 16px; height: 16px; opacity: 1; pointer-events: none; }
 /* A name typed where it stands. */
 .raycast .margin-sidebar .m-renaming[contenteditable] ~ :is(.icon, .rc-sub) { visibility: hidden; }
 .raycast .margin-sidebar .rc-words > .m-renaming[contenteditable] { flex: 1 1 100%; }

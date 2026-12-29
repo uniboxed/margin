@@ -37,6 +37,7 @@
 .arcadia.raycast .margin-sidebar m-site-tools button svg { opacity: 1; }
 .arcadia.raycast .margin-sidebar m-site-tools button:is(:hover, [aria-expanded=true]) { background: var(--k-active); color: var(--k-fg); }
 .arcadia.raycast .margin-sidebar m-site-tools button:is(:active, [aria-busy=true]) { background: var(--k-press); }
+.arcadia.raycast .margin-sidebar m-site-tools button:focus-visible { outline: 0; box-shadow: inset var(--focus); }
 /* The line: at rest a hairline that fades at its ends; loading, a short bright run along it. */
 .raycast .rc-line { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; overflow: hidden; background: linear-gradient(90deg, transparent, var(--k-line) 12% 88%, transparent); pointer-events: none; }
 .raycast .rc-line i { position: absolute; top: 0; bottom: 0; left: 0; width: 45%; background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: 0; }
