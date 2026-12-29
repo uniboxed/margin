@@ -110,7 +110,7 @@ export const OWN_SURFACES = Object.freeze({
     window: ['.try'], title: ['span'], button: ['button'], main: ['button.go'],
   }),
   ask: surface('Ask, the theme’s controls and its list of changes, over the page', 'panel', '.panel', {
-    window: ['.panel'], bar: ['.head'], title: ['.title'], close: ['.close'], tool: ['.tool:not(.close)'],
+    window: ['.panel:not(.embedded)'], bar: ['.head'], title: ['.title'], close: ['.close'], tool: ['.tool:not(.close)'],
     button: ['button.btn'], main: ['button.main'], card: ['.card'], field: ['.field'], select: ['.selector'],
     tabs: ['.tabs'], tab: ['.tabs button'], note: ['.note'], link: ['.link'],
   }),

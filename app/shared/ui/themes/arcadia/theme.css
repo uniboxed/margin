@@ -968,8 +968,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar .bar {
   flex: none;
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) 32px;
-  grid-auto-columns: 32px;
+  grid-template-columns: 32px minmax(0, 1fr) 32px auto;
   column-gap: 1px;
   align-items: center;
   height: 48px;
@@ -3097,6 +3096,6 @@ a.lc-row:hover { background: var(--hover); }
 }
 
 /* The answer stays marked until the talk is read. */
-.arcadia .margin-sidebar .ask { position: relative; }
+.arcadia .ask { position: relative; }
 .arcadia .ask .ask-icon { position: relative; width: 18px; height: 18px; flex: none; }
 .arcadia .ask .answer-dot { position: absolute; right: 2px; top: 2px; width: 7px; height: 7px; border-radius: 50%; background: #ed4939; box-shadow: 0 0 0 1px #fff; }

@@ -31,6 +31,7 @@ export class Talk {
   /** The field and card edits survive a space's window being drawn anew, never on disk. */
   draft = '';
   queued = '';
+  about: string[] = [];
   edits = new Map<string, Record<string, string>>();
   get chosen() { return this.rows.find((r) => r.chosen === true); }
   get last() { return Array.from(this.turns.values()).at(-1); }

@@ -30,6 +30,7 @@ summary{padding:5px 0}
 .head,.pair,.actions,.tools,.small,.choice,.line,.warning,.step,.tabs{display:flex;align-items:center;gap:7px}
 .head,.tools,.small,.warning{flex:none}
 .head{min-height:44px;padding:6px 9px 6px 13px;gap:3px}
+.head>span.title{align-content:center}
 .title{flex:1;font-weight:650;text-align:left;justify-content:start;min-height:30px;padding:0 4px}
 .cut{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;display:block}
 .scroll{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;padding:10px 16px 14px;scrollbar-width:thin}
@@ -54,6 +55,7 @@ summary{padding:5px 0}
 .privacy{margin-top:10px}
 .privacy .link{color:var(--m-ink)}
 .pair{justify-content:space-between}
+.embedded>h3{padding:0 0 10px}
 .ais .card{margin-top:0;padding:1px 12px}
 .ais .other{padding:8px 0}
 .plan,.ai>.card{margin:0 0 10px}
@@ -70,6 +72,10 @@ progress{accent-color:var(--m-key);width:100%;display:block;height:8px}
 .send{margin-left:auto}
 .warning{padding:4px 13px;justify-content:space-between;max-height:7em;overflow:auto}
 .small{padding:6px;gap:4px;min-height:41px}
+.panel[data-look=beos].minimized{padding:0;background:var(--m-paper)}
+.panel[data-look=beos].minimized::before{inset:0}
+.panel[data-look=beos] .head{justify-content:end}
+.small .btn{padding-inline:8px}
 .small .open{flex:1;justify-content:start;font-weight:550;gap:8px;padding:0 6px;height:29px}
 .mark{display:inline-grid;place-items:center;min-width:16px;height:16px;font-weight:700;color:var(--m-key)}
 [data-kind=question] .mark,[data-kind=error] .mark{background:var(--m-main);color:var(--m-on-main);border-radius:50%;font-size:11px}

@@ -11,7 +11,7 @@ import { STYLE } from './style.ts';
 
 export function within(rt: Rt, mount: HTMLElement) {
   const root = panelRoot(mount, rt, 'ask', ':host{display:block;margin:12px 0}.panel{color:var(--m-ink);font:13px/1.4 system-ui,sans-serif}' + panelTokens('.panel'));
-  const box = el('div', 'panel');
+  const box = el('div', 'panel embedded');
   panelTheme(box, rt.themeInfo, rt.state?.settings);
   followAppearance(box, rt);
   root.append(el('style', '', STYLE), box);
@@ -33,14 +33,14 @@ export function settingsAI(rt: Rt, mount: HTMLElement) {
     copy(text) { if (rt.host.perform?.('copyUrl', { url: text })) note.textContent = 'Copied'; },
     refresh() { list.draw(); },
   };
-  const list = aiList(ui);
+  const title = el('h3', '', 'Who answers'), list = aiList(ui);
   const back = () => {
     preview = false;
     note.textContent = '';
-    redraw(box, list.box, note);
+    redraw(box, title, list.box, note);
     list.box.querySelector<HTMLElement>('.privacy .link')?.focus();
   };
-  box.append(list.box, note);
+  box.append(title, list.box, note);
   const off = rt.host.onAsk?.((m) => {
     if (m.type === 'ai') { talk.rows = rowsOf(m.rows); list.draw(); }
     if (m.type === 'ask.sent' && preview) {

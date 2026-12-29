@@ -2,12 +2,14 @@
 // in front. A closed box holds no elements, subscription or clock. The app keeps the actual history.
 import { themeCard } from '../theme-edit/card.ts';
 import { themeEditor } from '../theme-edit/editor.ts';
+import type { Selection } from '../behaviors/tab-selection.ts';
+import { isId } from './messages.ts';
 import type { Rt } from '../runtime.ts';
 import { aiList, modelMenu } from './ais.ts';
 import { drawCard, type Controls } from './cards.ts';
 import { button, el, redraw } from './elements.ts';
 import { renderText, appendWords } from './markdown.ts';
-import { Talk, rowsOf, words, type Data } from './talk.ts';
+import { Talk, rowsOf, words } from './talk.ts';
 import { STYLE } from './style.ts';
 
 export type Face = 'talk' | 'edit' | 'changes';
@@ -25,7 +27,7 @@ export interface AskPanel {
   readonly small: boolean,
 }
 
-const keep = new WeakMap<Rt['host'], { talk: Talk, small: boolean, visited: boolean }>();
+const keep = new WeakMap<Rt['host'], { talk: Talk, small: boolean }>();
 const names = { talk: 'Ask', edit: 'Edit Theme', changes: 'Changes' };
 const pulse = () => el('span', 'pulse', el('i'), el('i'), el('i'));
 const unseen = (talk: Talk) => ['error', 'question'].includes(talk.status.kind) || !!talk.last && !talk.busy;
@@ -34,7 +36,7 @@ const motion = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
 export function askPanel(at: AskAt): AskPanel {
   const { rt, box } = at, { host } = rt;
   let face = at.face, enabled = at.enabled;
-  const saved = keep.get(host) ?? { talk: new Talk(), small: false, visited: false };
+  const saved = keep.get(host) ?? { talk: new Talk(), small: false };
   keep.set(host, saved);
   const { talk } = saved;
   let gone = false, subscription: (() => void) | undefined, warmed = false, sending = false;
@@ -123,8 +125,10 @@ export function askPanel(at: AskAt): AskPanel {
   function submit() {
     const text = field.value.trim();
     if (!enabled || !text || sending) return;
+    const selection = rt.behaviors.selection?.current() as Selection | null;
+    const about = (selection?.picks ?? []).map((p) => p.tabId ?? p.pinId).filter(isId).slice(0, 20);
     if (talk.busy && !talk.waiting) {
-      if (!talk.queued) { talk.queued = text; write(''); draw(); }
+      if (!talk.queued) { talk.queued = text; talk.about = about; write(''); draw(); }
       else warn('A question is waiting. Remove it to queue another.');
       return;
     }
@@ -133,12 +137,14 @@ export function askPanel(at: AskAt): AskPanel {
     warmed = false;
     sending = true;
     write('');
+    talk.warning = '';
+    warning.replaceChildren();
     sendingText = text;
     live.textContent = 'Ask is working';
     talk.busy = true;
     talk.doing = '';
     draw();
-    void ui.ask('ask.send', { text }).then((a) => {
+    void ui.ask('ask.send', { text, about }).then((a) => {
       sending = false;
       if (!a.ok && sendingText) {
         sendingText = '';
@@ -276,6 +282,7 @@ export function askPanel(at: AskAt): AskPanel {
 
   function draw() {
     if (gone) return;
+    box.classList.toggle('minimized', saved.small);
     mini.hidden = !saved.small;
     head.hidden = body.hidden = saved.small;
     composer.hidden = saved.small || !!page || !enabled;
@@ -315,7 +322,7 @@ export function askPanel(at: AskAt): AskPanel {
       if (editor.box.parentNode !== body) redraw(body, editor.box);
     }
     else redraw(body, ...contents());
-    if (talk.warning) warn(talk.warning);
+    if (talk.warning && !warning.childElementCount) warn(talk.warning);
     fit();
     if (bottom && !page && face === 'talk') body.scrollTop = body.scrollHeight;
   }
@@ -370,9 +377,15 @@ export function askPanel(at: AskAt): AskPanel {
       else if (!was && talk.busy) live.textContent = 'Ask is working';
       if (!page || page === 'history') draw();
       if (!talk.busy && !talk.waiting && talk.queued && talk.status.kind === 'done') {
-        const text = talk.queued;
+        const text = talk.queued, about = talk.about;
         talk.queued = '';
-        void ui.ask('ask.send', { text }).then((a) => { if (!a.ok) { talk.queued = text; draw(); } });
+        sendingText = text;
+        talk.busy = true;
+        live.textContent = 'Ask is working';
+        draw();
+        void ui.ask('ask.send', { text, about }).then((a) => {
+          if (!a.ok) { talk.busy = false; sendingText = ''; write([text, field.value].filter(Boolean).join('\n')); draw(); }
+        });
       }
     });
     void ui.ask('ask.open');

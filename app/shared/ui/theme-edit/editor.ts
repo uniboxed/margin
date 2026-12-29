@@ -21,7 +21,7 @@ export function themeEditor(rt: Rt, at: At) {
   box.append(el('style', '', EDIT), tabs, message, body);
   let mode = at.mode, latest = 0, data: ThemeChanges | null = null;
   let held = false, preview = false, gone = false, busy = false, more = false;
-  let saved = rt.state?.settings.themes?.[theme], front = theme === rt.themeInfo.worn;
+  let saved = rt.state?.settings?.themes?.[theme], front = theme === rt.themeInfo.worn;
   const open = new Set(at.row ? [at.row] : []);
   async function read() {
     const seq = ++latest;
@@ -55,7 +55,7 @@ export function themeEditor(rt: Rt, at: At) {
     comparing++;
     rt.win.removeEventListener('blur', release);
     box.querySelector('.hold')?.setAttribute('aria-pressed', 'false');
-    if (preview) rt.theme.setSettings(rt.state?.settings.themes?.[theme]);
+    if (preview) rt.theme.setSettings(rt.state?.settings?.themes?.[theme]);
     preview = false;
   }
   function compare() {
@@ -198,7 +198,7 @@ export function themeEditor(rt: Rt, at: At) {
   return {
     box, show,
     update() {
-      const now = rt.state?.settings.themes?.[theme], here = theme === rt.themeInfo.worn;
+      const now = rt.state?.settings?.themes?.[theme], here = theme === rt.themeInfo.worn;
       if (here === front && saved === now) return;
       saved = now;
       front = here;

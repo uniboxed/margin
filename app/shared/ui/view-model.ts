@@ -26,6 +26,7 @@ import type { SpaceBackground, State } from '../../../types/margin';
 import * as V from '../../../extension/shared/view.ts';
 import { NEW_TAB } from '../../../extension/shared/switching.ts';
 import { hostOf } from '../../../extension/shared/dom.ts';
+import { smartState } from './brief-settings.ts';
 import { ACTIONS_SCOPE, rankPalette, searchQueryOf, type CommandPart, type PaletteCtx, SWITCH_TO_TAB } from '../../../extension/shared/search.ts';
 import { matchOf } from '../../../extension/shared/ranking.ts';
 import { commandIcon, commandKeysOf } from './command-view.ts';
@@ -719,6 +720,11 @@ export function settingsContent(state: Pick<State, 'settings' | 'spaces' | 'airT
 // ---------------------------------------------------------------------------
 // The model, fresh (every object new), then shared with the last one.
 
+function askEnabled(settings: unknown) {
+  const smart = smartState(settings);
+  return smart.on && smart.ask;
+}
+
 function fresh(input: ViewModelInput): ViewModel {
   const ui = input.ui ?? {};
   const state = usable(input.state);
@@ -1318,7 +1324,7 @@ function fresh(input: ViewModelInput): ViewModel {
   return {
     version: VM_VERSION,
     ready: true,
-    ...(input.platform?.features?.ask && state.settings.smartAsk !== false && state.settings.smartIntelligence !== false && {
+    ...(input.platform?.features?.ask && askEnabled(state.settings) && {
       ask: { label: ui.askDot ? 'Ask, answer ready' : 'Ask', open: !!ui.ask && !ui.askDot, dot: !!ui.askDot },
     }),
     window: tab?.loading ? { ...win, reloadLabel: 'Stop' } : win,
@@ -1609,7 +1615,7 @@ function ranked(state: State, ui: UiState, platform: ViewModelInput['platform'])
   const query = ui.palette?.query ?? '';
   const items = rankPalette(state, query, paletteContext(ui, platform, state));
   const text = query.trim();
-  if (platform?.features?.ask && state.settings.smartAsk !== false && state.settings.smartIntelligence !== false
+  if (platform?.features?.ask && askEnabled(state.settings)
       && text && text.length <= 20_000 && items.length && !ui.palette?.site && !ui.palette?.split) {
     const title = 'Ask “' + text + '”';
     items.push({ id: 'ask:typed', kind: 'command', icon: 'ask', title, subtitle: '', parts: [{ text: title }],

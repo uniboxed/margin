@@ -41,6 +41,17 @@ function plan(ui: Controls, r: Data) {
 export function aiList(ui: Controls, pick?: () => void) {
   let expanded = '', more = false, keys = false;
   const box = el('div', 'ais');
+  if (!pick) { box.setAttribute('role', 'radiogroup'); box.setAttribute('aria-label', 'Who answers'); }
+  box.addEventListener('keydown', (e) => {
+    if (!(e.target instanceof HTMLButtonElement) || e.target.getAttribute('role') !== 'radio') return;
+    const by = ['ArrowUp', 'ArrowLeft'].includes(e.key) ? -1 : ['ArrowRight', 'ArrowDown'].includes(e.key) ? 1 : 0;
+    if (!by) return;
+    e.preventDefault();
+    const rows = Array.from(box.querySelectorAll<HTMLButtonElement>('[role=radio]'));
+    const to = rows[(rows.indexOf(e.target) + by + rows.length) % rows.length];
+    to.focus();
+    to.click();
+  });
   const read = new Set<string>();
   const use = (r: Data) => {
     void ui.ask('ai.use', { ai: r.id }).then((a) => { if (a.ok) pick?.(); });
@@ -66,6 +77,7 @@ export function aiList(ui: Controls, pick?: () => void) {
       const radio = button(`Use ${name}`, () => use(r), 'radio', '');
       radio.setAttribute('role', 'radio');
       radio.setAttribute('aria-checked', String(!!r.chosen));
+      radio.tabIndex = !r.chosen && ui.talk.chosen ? -1 : 0;
       row.append(radio);
     }
     row.append(b);
