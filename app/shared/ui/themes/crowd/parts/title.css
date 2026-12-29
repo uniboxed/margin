@@ -1,6 +1,6 @@
 /* The station's name: its line's round badge, the name as large as the sign allows. */
 .crowd .space-title { position: relative; flex: none; display: flex; align-items: center; min-width: 0; height: 34px; border-radius: var(--k-r-field); color: #ffffff; }
-.arcadia.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title { width: calc(var(--width) - 40px); max-width: 34vw; margin: 0 6px 0 2px; }
+.arcadia.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title { width: max(154px, var(--width) - 40px); max-width: 34vw; margin: 0 6px 0 2px; }
 .arcadia.crowd[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title { width: auto; max-width: 24vw; margin: 0 14px 0 0; }
 .crowd .space-title:is(:hover, :focus-within) { background: rgb(255 255 255 / 14%); }
 .crowd .space-title .emoji { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin: 0 9px 0 4px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font: 700 16px/26px var(--k-font); }
