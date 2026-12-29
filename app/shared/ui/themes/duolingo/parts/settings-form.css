@@ -31,7 +31,7 @@
 .duolingo .settings-form .setting input.shortcut.recording { border-color: var(--pick-line); background-color: var(--pick); color: var(--key); }
 /* A switch: a thick white knob standing on its edge on a wide track. */
 .duolingo .settings-form input.toggle { flex: none; appearance: none; position: relative; box-sizing: border-box; width: 56px; height: 26px; margin: 5px 0 7px; padding: 0; border: 0; border-radius: 13px; background: light-dark(#cfcfcf, #37464f); box-shadow: none; cursor: default; }
-.duolingo .settings-form input.toggle::before { content: ""; position: absolute; left: 0; top: -4px; box-sizing: border-box; width: 32px; height: 32px; border: 2px solid light-dark(#afafaf, #52656d); border-radius: 11px; background: var(--snow); box-shadow: 0 2px 0 light-dark(#afafaf, #52656d); transform: translateX(-1px); }
+.duolingo .settings-form input.toggle::before { content: ""; position: absolute; left: 0; top: -4px; box-sizing: border-box; width: 32px; height: 32px; border: 2px solid light-dark(#afafaf, #52656d); border-radius: 11px; background: light-dark(#ffffff, #f1f7fb); box-shadow: 0 2px 0 light-dark(#afafaf, #52656d); transform: translateX(-1px); }
 .duolingo .settings-form input.toggle::after { content: none; }
 .duolingo .settings-form input.toggle:checked { background: var(--accent); }
 .duolingo .settings-form input.toggle:checked::before { border-color: color-mix(in srgb, var(--accent) 82%, #000000); box-shadow: 0 2px 0 color-mix(in srgb, var(--accent) 82%, #000000); transform: translateX(25px); }

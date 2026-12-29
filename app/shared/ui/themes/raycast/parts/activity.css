@@ -26,6 +26,7 @@
   .docked .ui-heading { height: 32px; margin: 0; padding: 7px 9px 0; }
   .docked .grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); padding: 0 8px 8px; }
   .docked .ui-row { gap: 9px; min-height: 46px; padding: 0 9px 0 7px; font: 500 13px/18px var(--k-font); }
+  .docked .ui-row:is(:focus-visible, :hover) small { color: color-mix(in srgb, var(--k-surface-fg) 20%, var(--k-surface-muted)); }
   .docked .ui-row b { width: 24px; height: 24px; border-radius: 7px; background: var(--k-select); }
   .docked .ui-foot, .docked nav { gap: 2px; padding: 8px; }
   .docked .ui-tab { padding: 0 8px; white-space: nowrap; }

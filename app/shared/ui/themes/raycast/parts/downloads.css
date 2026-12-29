@@ -13,3 +13,6 @@
   .ui-tool:hover { background: var(--k-hover); }
   .tools { gap: 2px; }
 }
+/* Make room above the player. The add-ons scroll, and an open editor keeps its height. */
+@media (max-height: 580px) { .raycast .downloads-slot > [data-add-ons]:not([editing]) { max-height: 70px; } }
+@media (max-height: 480px) { .raycast .downloads-slot > [data-add-ons]:not([editing]) { max-height: 37px; } }

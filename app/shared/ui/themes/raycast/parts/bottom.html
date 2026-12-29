@@ -9,11 +9,13 @@
       <button class="bar-button add" aria-haspopup="menu" m-attr:aria-expanded="{{menu.arc}}" data-help="Create new…" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add">
         <!-- icon: plus --><svg class="line-icon plus-icon"></svg>
       </button>
-      <div class="rc-pill">
-        <m-if test="address.host">
-          <button class="rc-act rc-first" aria-label="Copy this tab’s URL" m-action="tab.copyUrl"><span class="rc-act-words">Copy URL</span><kbd class="rc-cap rc-key" m-attr:data-os="{{platform.os}}" aria-hidden="true">⇧⌘C</kbd></button>
-          <m-else><button class="rc-act rc-first" aria-label="Search or enter a URL" m-action="palette.open"><span class="rc-act-words">Search</span><kbd class="rc-cap rc-key" m-attr:data-os="{{platform.os}}" aria-hidden="true">⌘L</kbd></button></m-else>
-        </m-if>
-        <m-if test="tab"><button class="rc-act rc-more" aria-haspopup="menu" aria-label="Actions for this tab" m-action="menu.open" m-arg="tab"><span class="rc-act-words">Actions</span><!-- icon: expand --><svg></svg></button></m-if>
+      <div class="rc-actions">
+        <div class="rc-pill">
+          <m-if test="address.host">
+            <button class="rc-act rc-first" aria-label="Copy this tab’s URL" m-action="tab.copyUrl"><span class="rc-act-words">Copy URL</span><kbd class="rc-cap rc-key" m-attr:data-os="{{platform.os}}" aria-hidden="true">⇧⌘C</kbd></button>
+            <m-else><button class="rc-act rc-first" aria-label="Search or enter a URL" m-action="palette.open"><!-- icon: search --><svg></svg><span class="rc-act-words">Search</span><kbd class="rc-cap rc-key" m-attr:data-os="{{platform.os}}" aria-hidden="true">⌘L</kbd></button></m-else>
+          </m-if>
+          <m-if test="tab"><button class="rc-act rc-more" aria-haspopup="menu" aria-label="Actions for this tab" m-action="menu.open" m-arg="tab"><span class="rc-act-words">Actions</span><!-- icon: expand --><svg></svg></button></m-if>
+        </div>
       </div>
     </footer>
