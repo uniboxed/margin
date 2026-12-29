@@ -8,6 +8,7 @@ import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import { Stage, SURFACES } from '../../scripts/theme-surfaces.ts';
 import { absent } from './engines.ts';
 import type { Harness } from './harness.ts';
+import { themesInScope } from './package.ts';
 
 declare const T: Harness;
 const surface = (id: string) => SURFACES.find((s) => s.id === id)!;
@@ -16,7 +17,7 @@ test('Spaces in every theme', { skip: absent(webkit), concurrency: 2 }, async (t
   let browser: Browser;
   before(async () => { browser = await webkit.launch({ headless: true }); });
   after(() => browser?.close());
-  await Promise.all(PACKAGE_THEMES.map((id) => t.test(id, async () => {
+  await Promise.all(themesInScope(PACKAGE_THEMES, (id) => id).map((id) => t.test(id, async () => {
     const stage = await Stage.open(browser, id, id.length % 2 ? 'light' : 'dark');
     const { page } = stage;
     const read = () => page.evaluate(() => {

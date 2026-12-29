@@ -9,6 +9,7 @@ import { Stage } from '../../scripts/theme-surfaces.ts';
 import { holdClock } from './film-spaces.ts';
 import { absent } from './engines.ts';
 import type { Harness } from './harness.ts';
+import { themesInScope } from './package.ts';
 
 declare const T: Harness;
 type Frame = { panel: number, page: number };
@@ -19,7 +20,7 @@ test('Spaces\' slides in every theme, on both sides', { skip: absent(webkit), co
   let browser: Browser;
   before(async () => { browser = await webkit.launch({ headless: true }); });
   after(() => browser?.close());
-  await Promise.all(PACKAGE_THEMES.flatMap((id) => (['left', 'right'] as const).map((side) => t.test(`${id}, ${side}`, async () => {
+  await Promise.all(themesInScope(PACKAGE_THEMES, (id) => id).flatMap((id) => (['left', 'right'] as const).map((side) => t.test(`${id}, ${side}`, async () => {
     const stage = await Stage.open(browser, id, side === 'left' ? 'dark' : 'light');
     const { page } = stage;
     await stage.mount({ library: { spaces: 3, varied: true }, size: [1440, 860], settings: { sidebarSide: side } });
