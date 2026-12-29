@@ -42,7 +42,7 @@ async function main(argv: string[]) {
     const jobs = all.flatMap(([, name]) => modes.map((mode) => ({ name, mode })));
     await Promise.all(Array.from({ length: 4 }, async () => {
       for (let job = jobs.shift(); job; job = jobs.shift()) {
-        const l = READY_LOOKS.find((x) => x.name === job.name)!, stage = await Stage.open(browser, 'blank', job.mode, keptValues(readyTheme(l).values));
+        const l = READY_LOOKS.find((x) => x.name === job.name)!, stage = await Stage.open(browser, 'blank', job.mode, keptValues(readyTheme(l).values), l.name);
         const shots: Buffer[] = [];
         for (const s of surfaces) { try { shots.push(await stage.picture(s)); } catch (e) { console.error(`${job.name} ${s.id} ${job.mode}: ${(e as Error).message.split('\n')[0]}`); } }
         drawn.set(`${job.name} ${job.mode}`, shots);

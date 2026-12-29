@@ -75,11 +75,13 @@ export function palette(ground: string, accent: string, dark: boolean, { strengt
   const [l, c, h] = oklchOf(rgb(ground));
   const deep = !dark && l < DEEP, light = !dark && !deep;
   let gl = dark ? Math.min(Math.max(l, 0.17), 0.26) : deep ? Math.min(l, 0.5) : Math.min(Math.max(l, 0.8), 0.985);
-  const gc = Math.min(c * strength, dark ? 0.085 : deep ? 0.16 : (1 - gl) * 1.15 + 0.02);
+  // (A strong color made that much lighter is made softer with it, and a red-brown turns a little to orange: terracotta stays baked earth, not salmon.)
+  const lifted = light ? Math.max(0, gl - l) : 0, gh = h > 20 && h < 60 ? h + lifted * 90 : h;
+  const gc = Math.min(c * strength * (1 - lifted * 1.9), dark ? 0.085 : deep ? 0.16 : (1 - gl) * 1.15 + 0.02);
   const pale = rgb('#fdfbf6'), spot = (hex: string, ink: Rgb) => (shade ? rgb(rgbToHex(lerp(rgb(hex), ink, shade))) : rgb(hex));
   // (A wall is as deep as light words on it need, pattern and all.)
-  if (deep) while (gl > 0.18 && contrast(spot(rgbToHex(oklch(gl, gc, h)), pale), pale) < 7.4) gl -= 0.01;
-  const under = rgbToHex(oklch(gl, gc, h));
+  if (deep) while (gl > 0.18 && contrast(spot(rgbToHex(oklch(gl, gc, gh)), pale), pale) < 7.4) gl -= 0.01;
+  const under = rgbToHex(oklch(gl, gc, gh));
   let [al, ac, ah] = oklchOf(rgb(accent));
   // (Paper on a painted wall is cream when the wall or the accent is a warm one, brass on green, and the wall's own white beside any other.)
   const cream = (ac > 0.05 && ah > 40 && ah < 112) || (gc > 0.03 && h > 32 && h < 112), hue = deep && cream ? 84 : h, own = h;

@@ -49,7 +49,8 @@ const CUES: readonly [RegExp, Values][] = ([
   [/cabin|lodge|log fire|sauna|ski/, { feel: 'wood', window: 'dock', icons: 'round', nameFont: 'slab', nameSize: 'large', favorites: 'circles' }],
   [/kitchen|picnic|grandm\w*|granny|cottage|bakery|jam|quilt/, { feel: 'cloth', window: 'plain', icons: 'round', nameFont: 'script', nameSize: 'large', favorites: 'circles', lines: 'none' }],
   [/cinema|matinee|theat(?:er|re)|movie|film/, { feel: 'plain', window: 'title', icons: 'solid', nameFont: 'slab', nameCase: 'capitals', nameSize: 'large', favorites: 'stamps', shadow: 'deep' }],
-  [/memphis|party|confetti|birthday|celebration|new year/, { feel: 'ink', window: 'sheet', nameFont: 'heavy', nameSize: 'huge', icons: 'solid', favorites: 'circles', lines: 'strong', gap: 20, patternStrength: 'strong' }],
+  [/birthday|celebration|new year/, { feel: 'ink', window: 'taskbar', nameFont: 'heavy', nameSize: 'huge', icons: 'solid', favorites: 'circles', lines: 'strong', gap: 16, patternStrength: 'strong' }],
+  [/memphis|party|confetti/, { feel: 'ink', window: 'dock', nameFont: 'heavy', nameSize: 'huge', icons: 'solid', favorites: 'circles', lines: 'strong', gap: 20, patternStrength: 'strong' }],
   [/circus|carnival|fair|fairground/, { feel: 'ink', nameFont: 'slab', nameSize: 'huge', icons: 'solid', favorites: 'circles', lines: 'strong' }],
   [/art deco|deco|gatsby|jazz|grand hotel|ballroom/, { feel: 'glass', window: 'title', icons: 'thin', nameFont: 'engraved', nameCase: 'capitals', nameSize: 'large', favorites: 'tiles', lines: 'strong', front: 'outline' }],
   [/garden|botanic\w*|herbarium|flower|meadow|greenhouse/, { feel: 'paper', window: 'sheet', icons: 'sketch', nameFont: 'script', nameSize: 'large', favorites: 'polaroids', lines: 'none' }],
@@ -92,7 +93,7 @@ const WITH: Readonly<Record<string, Values>> = {
   'pattern.stars': { feel: 'glass', icons: 'thin', favorites: 'circles', window: 'dock', nameFont: 'elegant', nameSize: 'large' },
   'pattern.rays': { nameFont: 'engraved', nameCase: 'capitals', nameSize: 'large', window: 'title', icons: 'thin' },
   'pattern.scanlines': { feel: 'screen', icons: 'square', window: 'taskbar' },
-  'pattern.confetti': { feel: 'ink', window: 'sheet', nameFont: 'heavy', nameSize: 'huge', icons: 'solid', favorites: 'circles' },
+  'pattern.confetti': { feel: 'ink', window: 'dock', nameFont: 'heavy', nameSize: 'huge', icons: 'solid', favorites: 'circles' },
   'font.pixel': { feel: 'screen', icons: 'pixel', nameFont: 'pixel', window: 'desktop', favorites: 'tray' },
   'font.mono': { feel: 'screen', icons: 'square', favorites: 'list' },
   'font.typewriter': { feel: 'paper', icons: 'etched', favorites: 'stamps' },
@@ -138,7 +139,7 @@ const NOTHING: Readonly<Record<string, string | number>> = { light: 'auto', font
 
 /** Every color named in some words, in their order, each once (`dark green` is one color, not green). */
 export function colorsIn(text: string): string[] {
-  const said = ` ${text.toLowerCase().replace(/[^a-z0-9#]+/g, ' ')} `, out: [number, string][] = [], taken = new Set<number>();
+  const said = ` ${text.toLowerCase().replace(/[^a-z0-9#]+/g, ' ').replace(/\bice creams?\b/g, '')} `, out: [number, string][] = [], taken = new Set<number>();
   for (const m of said.matchAll(/#[0-9a-f]{6}\b/g)) out.push([m.index, m[0]]);
   for (const name of [...COLOR_NAMES, ...Object.keys(ALSO)].sort((a, b) => b.length - a.length)) {
     for (let at = said.indexOf(` ${name} `); at >= 0; at = said.indexOf(` ${name} `, at + 1)) {

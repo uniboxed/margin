@@ -158,6 +158,8 @@ const once = <V>(make: () => V) => { let made: V | undefined; return () => (made
 const harness = once(harnessScript);
 const packed = new Map<string, ReturnType<typeof themeForPage>>();
 const pkg = (id: string) => { let p = packed.get(id); if (!p) packed.set(id, p = themeForPage(themeDir(id))); return p; };
+/** A package under another name: a made theme's window. */
+const called = (p: ReturnType<typeof pkg>, name: string | null) => (name ? { ...p, manifest: JSON.stringify({ ...JSON.parse(p.manifest), name }) } : p);
 const STORE = new URL('../app/shared/ui/theme-store/', import.meta.url);
 
 type Mount = {
@@ -178,15 +180,17 @@ export class Stage {
   readonly mode: Mode;
   /** What's saved for the theme (its options; on the blank window, a made theme). */
   readonly saved: Record<string, unknown>;
-  constructor(page: Page, id: string, mode: Mode, saved: Record<string, unknown> = {}) { this.page = page; this.id = id; this.mode = mode; this.saved = saved; }
+  /** A made theme's name, for where the window says it. */
+  readonly called: string | null;
+  constructor(page: Page, id: string, mode: Mode, saved: Record<string, unknown> = {}, called: string | null = null) { this.page = page; this.id = id; this.mode = mode; this.saved = saved; this.called = called; }
 
   /** A page of `browser` with the theme loaded, and no network but the store's own pictures. */
-  static async open(browser: Browser, id: string, asked: Mode, saved: Record<string, unknown> = {}) {
+  static async open(browser: Browser, id: string, asked: Mode, saved: Record<string, unknown> = {}, called: string | null = null) {
     const mode = schemeOf({ themes: { [id]: saved } }, id) ?? asked; // (its own light or dark, chosen for it)
     const context = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: WINDOW[0], height: WINDOW[1] }, colorScheme: mode, reducedMotion: 'reduce' });
     context.setDefaultTimeout(5000 * Math.max(1, Number(process.env.MARGIN_E2E_SLOW) || 1)); // (as the tests' own waits: a busy Mac says how much longer)
     const page = await context.newPage();
-    const stage = new Stage(page, id, mode, saved);
+    const stage = new Stage(page, id, mode, saved, called);
     page.on('pageerror', (e) => stage.errors.push(e.message));
     await page.route('**/*', (route) => {
       const { pathname } = new URL(route.request().url());
@@ -229,7 +233,7 @@ export class Stage {
       Math.random = () => 0.3;
     }, NOW);
     await this.page.addScriptTag({ content: harness() });
-    const loaded = await this.page.evaluate(([p, id, saved]) => T.loadBuiltin(p, id, undefined, saved), [pkg(this.id), this.id, this.saved] as const);
+    const loaded = await this.page.evaluate(([p, id, saved]) => T.loadBuiltin(p, id, undefined, saved), [called(pkg(this.id), this.called), this.id, this.saved] as const);
     if (!loaded.ok) throw new Error(`${this.id} didn't load`);
   }
 
@@ -255,7 +259,7 @@ export class Stage {
       const { host } = w.__rt, send = host.send.bind(host);
       host.send = async (type: string, payload: any) => (type in answers ? (answers as any)[type] : send(type, payload));
       if (ui) T.rtSetUi(ui as never);
-    }, [state, width, height, o.look ?? 'windowed', own, o.over === 'browser', { ...FEATURES, ...o.features }, o.answers ?? {}, o.ui ?? null] as const);
+    }, [state, width, height, o.look ?? 'windowed', own, o.over === 'browser', { ...FEATURES, ...(this.called && { userThemes: [{ id, name: this.called }] }), ...o.features }, o.answers ?? {}, o.ui ?? null] as const);
     await this.dress(o.over !== 'browser');
   }
 

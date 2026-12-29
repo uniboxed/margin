@@ -158,7 +158,7 @@ export async function audit(page: Page, helper: Page, clip: Box | null): Promise
 function opened(browser: Browser, theme: string, mode: Mode) {
   const [id, name] = theme.split(':'), look = name && READY_LOOKS.find((x) => x.name === name);
   if (name && !look) throw new Error(`no ready look ${name}`);
-  return Stage.open(browser, id, mode, look ? keptValues(readyTheme(look).values) : undefined);
+  return Stage.open(browser, id, mode, look ? keptValues(readyTheme(look).values) : undefined, name ?? null);
 }
 
 /** The findings of themes' surfaces, a few pages at a time. */

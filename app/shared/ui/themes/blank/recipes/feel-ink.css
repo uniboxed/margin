@@ -1,6 +1,6 @@
 /* Ink: everything outlined, and a hard shadow under what stands out. */
 .arcadia.blank {
-  --b-new: var(--k-surface); --b-new-edge: inset 0 0 0 2px var(--b-ink);
+  --b-new: var(--k-surface); --b-new-ink: color-mix(in srgb, var(--k-surface-fg) 55%, var(--k-surface-muted)); --b-new-edge: inset 0 0 0 2px var(--b-ink);
   --b-ink: light-dark(var(--k-surface-fg), #000);
   --b-panel-edge: 0 0 0 2.5px var(--b-ink), 7px 7px 0 2px var(--b-ink);
   --b-card-edge: 0 0 0 2px var(--b-ink), 4px 4px 0 1px var(--b-ink);

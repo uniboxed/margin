@@ -10,7 +10,7 @@ import { auditAll } from '../../scripts/theme-audit.ts';
 import { Stage, SURFACES } from '../../scripts/theme-surfaces.ts';
 import { absent } from './engines.ts';
 
-const LOOKS = ['Sunday Kitchen', 'Matinee', 'Neon Street', 'Comic Book', 'Tea House', 'Hi-Fi'];
+const LOOKS = ['Sunday Kitchen', 'Matinee', 'Neon Street', 'Pinball', 'Tea House', 'Hi-Fi'];
 const values = (name: string) => keptValues(readyTheme(READY_LOOKS.find((l) => l.name === name)!).values);
 
 test('themes made from words: all that\'s in the window is read, and nothing lies over something else', { skip: absent(webkit) }, async () => {

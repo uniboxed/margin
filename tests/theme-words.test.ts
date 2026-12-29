@@ -44,10 +44,17 @@ test('a name nobody owns, of letters', () => {
 test('a theme as a line of words comes back as the same theme', () => {
   for (const l of READY_LOOKS) {
     const again = wordsOf(wordsLine(l.words))!;
-    assert.deepEqual(fromWords({ ...again, scene: l.looks }, l.name), readyTheme(l), l.name);
+    assert.deepEqual(fromWords({ ...again, scene: l.looks }), readyTheme(l), l.name);
   }
   assert.equal(wordsOf('hello: how are you, my friend'), null);
   assert.equal(wordsOf('no colon here'), null);
+});
+
+test('a ready look wears the two colors it says, whatever its name; ice cream is no color', () => {
+  for (const l of READY_LOOKS) assert.deepEqual([readyTheme(l).values.ground, readyTheme(l).values.accent], [l.words.ground, l.words.accent], l.name);
+  const van = READY_LOOKS.find((l) => l.name === 'Ice Cream Van')!, made = fromWords(van.words, 'an ice cream van').values;
+  assert.deepEqual([made.ground, made.accent], [van.words.ground, van.words.accent]);
+  assert.equal(fromWords(van.words, 'an ice cream van, in lilac').values.ground, 'lilac');
 });
 
 test('what people say finds the look that\'s ready for it', () => {

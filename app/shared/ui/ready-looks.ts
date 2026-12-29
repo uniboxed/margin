@@ -76,7 +76,8 @@ export const READY_LOOKS: readonly ReadyLook[] = Object.freeze([
 ]);
 
 /** A ready look as a theme. */
-export const readyTheme = (l: ReadyLook): Made => fromWords(l.words, l.name);
+// (Its name isn't a wish: Rose Tea is blush, and says so.)
+export const readyTheme = (l: ReadyLook): Made => fromWords(l.words);
 const bare = (s: string) => ` ${s.toLowerCase().replace(/[’']s\b/g, 's').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
 /** The ready looks nearest to what was said, best first: ones it names, then ones it shares a word with. Empty: none is near. */
 export function readyFor(wish: string): ReadyLook[] {
