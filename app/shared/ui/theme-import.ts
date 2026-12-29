@@ -15,8 +15,9 @@
 // DecompressionStream('deflate-raw') while counting (never past what it
 // says it holds, nor past the caps), and its CRC-32 checked. Pure: runs in
 // Node, WebKit and Chromium.
-import { checkPackage, sanitizeTheme, BUILTIN_THEMES, PACKAGE_LIMITS } from './theme-loader.ts';
+import { checkPackage, sanitizeTheme, PACKAGE_LIMITS } from './theme-loader.ts';
 import { LIMITS } from './sanitize.ts';
+import { isPackaged, MADE_ID } from './themes/packages.ts';
 
 export const IMPORT_LIMITS = Object.freeze({
   zipBytes: 4 * 1024 * 1024, // a .margintheme file
@@ -362,7 +363,7 @@ export function checkImport(pkg: import('./theme-loader.ts').ThemePackage): Impo
   const missing = missingWaysOut(report.structure);
   if (missing.length) return { ok: false, errors: [`theme.html: no ${missing.join(', no ')} (an imported theme must draw Margin's Settings, prompts and notices, so it can be switched away from)`], removed: removedSummary(report.removed), manifest: null };
   const m = report.manifest;
-  if (BUILTIN_THEMES.includes(m.id)) return { ok: false, errors: [`its id "${m.id}" is a built-in theme's: give it your own`], removed: [], manifest: null };
+  if (isPackaged(m.id) || MADE_ID.test(m.id)) return { ok: false, errors: [`its id "${m.id}" is a built-in theme's: give it your own`], removed: [], manifest: null };
   return { ok: true, errors: [], removed: removedSummary(report.removed), manifest: { id: m.id, name: m.name, version: m.version, author: m.author ?? '' } };
 }
 

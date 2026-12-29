@@ -149,6 +149,7 @@ final class Shell: ExtensionLinkDelegate {
     var hosted: HostedSession?
     var searchRecord: SearchEngineRecord? // (macOS's web search record followed, for the palette: SearchEngineRecord.swift)
     var browserPrepared = false // (the default browser made ready once per launch: prepareBrowserOnce)
+    var privateKeys = false // the keys held are the ones for a browser's private window (ShellHostedGlue.swift `privateFront`)
     var hostedKeysRun: [String] = [] // Margin's keys run while hosting, newest last (the tests read it)
     var quitPrompt: QuitPrompt? // Margin's quit prompt, while it's up (ShellQuit.swift)
     var quitChoices: [QuitChoice] = [] // how each prompt was taken down, the last few (the tests read them)

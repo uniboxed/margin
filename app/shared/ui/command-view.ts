@@ -44,6 +44,8 @@ const ICONS: Record<string, string> = {
   sidebar: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M9.5 5v14"/>',
   window: '<rect x="3.5" y="7.5" width="13" height="12" rx="2"/><path d="M3.5 11h13M7.5 7.5V6a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2"/>',
   pip: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><rect x="11.5" y="11.5" width="6.5" height="5" rx="1"/>',
+  // (Margin's own: an eye that's shut out, a line through it.)
+  'private-window': '<path d="M10.6 6.4A9.6 9.6 0 0 1 12 6.3c5 0 8.2 3.9 9 5.7-.4.9-1.3 2.3-2.7 3.5M6.7 7.8C4.6 9.1 3.4 11 3 12c.8 1.8 4 5.7 9 5.7 1.6 0 3-.4 4.2-1M10 10.1a2.8 2.8 0 0 0 3.9 3.9M4.5 4.5l15 15"/>',
   'quick-tab': '<rect x="8" y="8" width="12.5" height="11" rx="2"/><path d="M4 15.5V6a2 2 0 0 1 2-2h9.5"/>',
   'space-new': '<rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M12 9v6M9 12h6"/>',
   boost: '<path d="M9 14 19 3a2 2 0 0 1 3 3L11 16M9 14c-6-2-3 6-7 7 8 1 11-3 7-7Z"/>',
@@ -92,7 +94,7 @@ export function commandIcon(name: string, light = false, compact = false, marks:
 const FIELD_OF: Record<string, string> = {
   palette: 'newTab', 'toggle-sidebar': 'sidebarShortcut', 'next-tab': 'nextTab', 'prev-tab': 'prevTab',
   'next-space': 'nextSpace', 'prev-space': 'prevSpace', 'focus-address': 'focusAddress', 'copy-url': 'copyUrl',
-  'toggle-pin': 'togglePin', 'reopen-archived': 'reopenArchived', 'little-arc': 'littleArc', 'add-split': 'addSplit',
+  'toggle-pin': 'togglePin', 'reopen-archived': 'reopenArchived', 'little-arc': 'littleArc', 'new-private-window': 'privateWindow', 'add-split': 'addSplit',
 };
 const SPACE_KEY = /^space-([1-9])$/;
 

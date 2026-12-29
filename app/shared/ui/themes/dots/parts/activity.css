@@ -18,13 +18,12 @@
   .grid > button > i { right: 6px; bottom: 6px; border-radius: 10px; background: var(--turned); color: var(--on-turned); font: 550 12px/16px var(--k-font); }
   .note { border-radius: 20px; background: var(--k-page); }
   .docked .ui-window { border-radius: 0; background: none; box-shadow: none; }
-  .docked .ui-bar { gap: 8px; min-height: 0; padding: 0 0 8px; }
-  /* (The section's name is on the display over it.) */
-  .docked .ui-title { display: none; }
-  .docked .ui-field { height: 40px; border-radius: 20px; background: var(--card); }
   .docked section { padding: 6px; border-radius: 26px; background: var(--card); box-shadow: var(--line); color: var(--k-fg); }
-  .docked .ui-heading { margin: 8px 12px 4px; }
-  .docked .grid { padding: 4px; }
+  .docked .ui-heading { gap: 10px; height: 36px; margin: 0; padding: 0 12px; }
+  .docked .ui-heading::after { content: ""; flex: 1; height: 3px; background: var(--dotted); }
+  .docked .ui-row { gap: 8px; min-height: 48px; padding: 0 12px 0 10px; font-size: 14px; font-weight: 500; line-height: 18px; }
+  .docked .ui-row b { width: 26px; height: 26px; border-radius: 13px; font-size: 13px; }
+  .docked .ui-row small { margin: 0; font-size: 12px; font-weight: 450; line-height: 16px; }
   .docked .ui-foot { gap: 6px; padding: 8px 0 0; }
   .docked .ui-button:not(.ui-on, .ui-main, :hover, :active) { background: var(--card); }
   .docked nav { padding: 0 0 8px; }

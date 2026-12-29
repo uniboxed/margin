@@ -143,6 +143,8 @@ impl Core {
                 self.show_elsewhere(&item, w, None);
             }
         }
+        // (A private window's card says it its own way, private.rs: asked for again too.)
+        self.failed_over(super::private::why::OUTSIDE, Some(browser));
         let Some(w) = front.filter(|w| self.hosting() == Some(*w) && self.requested_in(*w).is_none()) else { return };
         let (Some(item), Some(c)) = (self.shown_in(w).filter(|_| split_without.contains(&w)), self.rc()) else {
             return;
@@ -207,6 +209,10 @@ impl Core {
         let Some((item, space)) = items
             .into_iter()
             .filter_map(|i| {
+                // (A private window: only its own item has it. Closed out of sight, a page in it asks first.)
+                if let Some(p) = self.private(&i) {
+                    return Some((0.0, i, p.space));
+                }
                 let v = self.item_value(&i)?;
                 let used = json::num(v.get("lastUsed")).unwrap_or(0.0);
                 Some((used, i, json::string(v.get("spaceId")).map(str::to_string)))
@@ -231,7 +237,11 @@ impl Core {
         self.note(format!(
             "Margin's window {w}: {item}'s app opened by the person, its window parked: Margin in front, showing it"
         ));
-        self.perform("activateTab", object(json!({ "windowId": w, "tabId": item })));
+        if self.private(&item).is_some() {
+            self.private_pick(w, &item);
+        } else {
+            self.perform("activateTab", object(json!({ "windowId": w, "tabId": item })));
+        }
         self.ports.front_window(w);
     }
 

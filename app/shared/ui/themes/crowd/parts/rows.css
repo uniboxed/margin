@@ -13,6 +13,8 @@
 :where(.crowd) .margin-sidebar :is(.tab, .pin, .new-tab-row) > .title { flex: 1; margin-left: 8px; }
 :where(.crowd) .margin-sidebar :is(.tab, .pin) > .avatar, :where(.crowd) .split-pane-btn > .avatar { position: relative; flex: none; width: var(--k-icon); height: var(--k-icon); }
 :where(.crowd) .margin-sidebar :is(.tab, .pin) > .avatar.app, :where(.crowd) .split-pane-btn > .avatar.app { width: calc(var(--k-icon) + 4px); height: calc(var(--k-icon) + 4px); margin: -2px; }
+/* (A private window's mark stands beside the plate, not on it: the page's ink, chosen or not.) */
+:where(.crowd) .margin-sidebar .private-row > .private-mark { color: var(--k-fg); }
 :where(.crowd) .margin-sidebar :is(.tab, .pin).asleep > .avatar, :where(.crowd) .split-pane-btn.asleep > .avatar { opacity: 0.45; }
 :where(.crowd) .margin-sidebar :is(.tab, .pin).asleep > .title { color: var(--muted); }
 
@@ -85,6 +87,7 @@
 :where(.crowd) .margin-sidebar .icon svg { width: 14px; height: 14px; opacity: 1; }
 :where(.crowd) .margin-sidebar :is(.icon, .row-sound):hover { background: color-mix(in srgb, currentColor 18%, transparent); }
 :where(.crowd) .margin-sidebar :is(.icon, .row-sound):active { background: color-mix(in srgb, currentColor 32%, transparent); }
+:where(.crowd) .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 :where(.crowd) .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 :where(.crowd) .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 32px; }
 :where(.crowd) .margin-sidebar :is(.icon, .row-sound, .pin-home, .scroll-jump, .clear):focus-visible { outline: 2px solid var(--t-focus); outline-offset: -2px; }

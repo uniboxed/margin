@@ -3,7 +3,8 @@
 .luna .margin-sidebar .bar { --fg: #fff; --ink: #fff; position: relative; flex: none; box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: stretch; height: 36px; margin: 0 calc(-1 * var(--pad)); padding: 0; background: var(--x-task); color: #fff; font: 12px/1.3 var(--k-font); }
 /* (Over the player and the update's card: a space's name comes up in front of them.) */
 .luna .margin-sidebar .bar, .arcadia.luna.look.look-foot:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar { z-index: 6; }
-.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { border-radius: 0 0 var(--panel-radius) var(--panel-radius); overflow: hidden; }
+/* Out over the page the ten buttons share the room past 200 px. */
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { --room: clamp(0px, (var(--width) - 200px) / 10, 6px); border-radius: 0 0 var(--panel-radius) var(--panel-radius); overflow: hidden; }
 
 .luna .start-button { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 7px; box-sizing: border-box; width: 42px; height: 100%; padding: 0 5px 1px 0; border: 0; border-radius: 0 11px 12px 0 / 0 16px 18px 0; background: linear-gradient(rgb(255 255 255 / 30%), rgb(255 255 255 / 0) 14%), linear-gradient(#4faa4a, #3a943a 18%, #349034 50%, #3a9a38 82%, #2a7029); box-shadow: inset -2px 0 3px rgb(20 60 15 / 55%), inset 0 -2px 3px rgb(20 60 15 / 45%), 2px 0 4px rgb(0 0 0 / 45%); color: #fff; }
 .luna .start-button svg { flex: none; width: 18px; height: 18px; }
@@ -19,13 +20,20 @@
 .luna .margin-sidebar .chip-face { position: relative; container-type: inline-size; display: flex; align-items: center; gap: 7px; box-sizing: border-box; width: 100%; height: 100%; padding: 0 4px 0 5px; border-radius: 3px; background: linear-gradient(light-dark(#6ba5f8, #6a82c0), light-dark(#2e70e0, #4a64a4) 16%, light-dark(#2e6ee0, #425b98) 82%, light-dark(#2660cc, #35497e)); box-shadow: inset 1px 1px 0 rgb(255 255 255 / 25%), inset -1px -1px 1px rgb(0 0 0 / 28%); }
 .luna .margin-sidebar .chip:hover .chip-face { background: linear-gradient(light-dark(#8abaff, #8098d8), light-dark(#2e6fef, #5670b4) 16%, light-dark(#2e6fef, #4f6cb0) 82%, light-dark(#4f8bff, #425994)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 45%); }
 .luna .margin-sidebar .chip.active .chip-face, .luna .margin-sidebar .chip:active .chip-face { background: linear-gradient(light-dark(#1a48a6, #1b2850), light-dark(#1f53b8, #22325f) 30%, light-dark(#2159c4, #263a6b)); box-shadow: inset 1px 2px 3px rgb(0 0 0 / 60%), inset -1px -1px 0 rgb(255 255 255 / 14%); }
-.luna .margin-sidebar .chip-icon { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 18px; height: 18px; border: 1px solid rgb(255 255 255 / 88%); border-radius: 3px; background: linear-gradient(145deg, rgb(255 255 255 / 45%), rgb(255 255 255 / 0) 55%), var(--chip-color, var(--space-color)); font-size: 11px; line-height: 1; }
+.luna .margin-sidebar .chip-icon { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 18px; height: 18px; border: 1px solid rgb(255 255 255 / 88%); border-radius: 3px; background: linear-gradient(145deg, rgb(255 255 255 / 45%), rgb(255 255 255 / 0) 55%), var(--chip-color, var(--space-color)); font-size: 11px; line-height: 1; --hair: 0 0 1px oklch(from var(--chip-color, var(--space-color)) calc((0.62 - l) * 1000) 0 0); text-shadow: var(--hair), var(--hair), var(--hair); }
+/* (Without one: its first letter on the same tile; the one being made a point.) */
+.luna .margin-sidebar .chip.iconless:not(.making) .chip-icon { display: none; }
+.luna .chip-mark { flex: none; display: block; box-sizing: border-box; width: 18px; height: 18px; border: 1px solid rgb(255 255 255 / 88%); border-radius: 3px; background: linear-gradient(145deg, rgb(255 255 255 / 45%), rgb(255 255 255 / 0) 45%), oklch(from var(--chip-color, var(--space-color)) clamp(.42, l, .56) min(c, .15) h); color: #fff; font-size: 0; font-weight: 700; line-height: 16px; text-align: center; }
+.luna .chip-mark::first-letter { font-size: 11px; }
 .luna .margin-sidebar .chip.iconless .chip-icon::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
 .luna .chip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-shadow: 0 1px 1px rgb(0 0 0 / 35%); }
 .luna .margin-sidebar .chip.active .chip-name { font-weight: 700; }
-/* (Many: smaller words, cut as a full taskbar's were. Too narrow for any: the picture alone.) */
-@container (max-width: 48px) { .luna .chip-name { display: none; } .luna .chip-icon { margin: 0 auto; } }
-.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces { gap: 1px; padding: 0 3px; }
+/* (Too narrow for words: the picture alone.) */
+@container (max-width: 48px) { .luna .chip-name { display: none; } .luna :is(.chip-icon, .chip-mark) { margin: 0 auto; } }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces { gap: calc(var(--room) / 6); padding: 0 calc(var(--room) / 2); }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .start-button { width: calc(20px + 3 * var(--room)); padding-right: var(--room); }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .tray { padding-inline: var(--room); }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .tray .bar-button { width: calc(20px + var(--room)); }
 .arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip { flex: 0 1 30px; min-width: 20px; }
 .arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip-face { justify-content: center; padding: 0; }
 .luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .chip-name { display: none; }
@@ -40,10 +48,13 @@
 
 /* A space's name, its profile and keys: a tooltip over its button. (Fixed: in the row it would count as its overflow, which
    is what m-fit measures.) */
-.luna .margin-sidebar .chip-tip { position: fixed; z-index: 3; bottom: 39px; display: flex; align-items: center; gap: 8px; width: max-content; max-width: 260px; min-height: 21px; padding: 1px 6px 2px; border: 1px solid var(--x-tip-edge); background: var(--x-tip); box-shadow: 2px 2px 3px rgb(0 0 0 / 30%); color: var(--x-tip-ink); font: 12px/1.3 var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
+.luna .margin-sidebar .chip-tip { position: fixed; z-index: 3; bottom: 39px; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; width: max-content; max-width: 260px; min-height: 21px; padding: 1px 6px 2px; border: 1px solid var(--x-tip-edge); background: var(--x-tip); box-shadow: 2px 2px 3px rgb(0 0 0 / 30%); color: var(--x-tip-ink); font: 12px/1.3 var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
 .arcadia.luna.look .margin-sidebar .spaces .chip .chip-tip { left: auto; right: auto; } /* (over its own button, wherever that is along the taskbar) */
 .luna .margin-sidebar .chip:nth-last-of-type(-n+3):nth-of-type(n+4) .chip-tip { translate: calc(30px - 100%); }
-.luna .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* (Out over the page from the sidebar's edge: the row may have scrolled, and at the right there's no window beside it.) */
+.arcadia.luna.look:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces .chip .chip-tip { left: 16px; box-sizing: border-box; max-width: calc(var(--width) - 16px); translate: none; }
+.arcadia.luna.look[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces .chip .chip-tip { left: auto; right: 16px; }
+.luna .tip-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .luna .tip-profile, .luna .tip-keys { opacity: .8; }
 .luna .tip-keys { display: flex; gap: 1px; }
 .luna .margin-sidebar .chip[m-hover-hint] .chip-tip, .luna .margin-sidebar .spaces:not([m-crowded]) .chip:hover .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }

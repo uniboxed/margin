@@ -1,0 +1,4 @@
+.arcadia.blank .favorite-tile, .arcadia.blank .favorite-tile.open:not(.active) { background: none; box-shadow: none; }
+.arcadia.blank .favorite-tile .avatar { width: calc(var(--b-icon) + 3px); height: calc(var(--b-icon) + 3px); }
+.arcadia.blank .favorite-tile:hover { background: var(--k-hover); }
+.arcadia.blank .favorite-tile.active { background: none; box-shadow: inset 0 -2.5px 0 var(--b-lit); border-radius: 0; }

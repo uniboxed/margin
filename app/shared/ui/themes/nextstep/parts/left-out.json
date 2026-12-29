@@ -1,7 +1,4 @@
 {
-  "sidebar": {
-    "[m-library-swipe]": "The Dock and the page's bar move with the page by the shared rules (looks/across.css); nothing of its own to move"
-  },
   "top": {
     "class=\"keep-open\"": "The key that keeps the sidebar open is on the viewer's own title bar (parts/title.html)",
     "prefers-reduced-motion": "Its keys go in and out in one frame: nothing moves",

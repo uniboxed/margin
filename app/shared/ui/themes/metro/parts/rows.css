@@ -50,6 +50,7 @@
 .metro .margin-sidebar :is(.row-sound, .icon, .pin-home):focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
 .metro .margin-sidebar :is(.row-sound, .icon, .pin-home) svg.k-i { width: 18px; height: 18px; opacity: 1; }
 .metro .margin-sidebar .icon { position: absolute; top: calc((var(--k-row) - 28px) / 2); right: calc(var(--pad) - 4px); visibility: hidden; }
+.metro .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .metro .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .metro .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: calc(var(--pad) + 22px); }
 .metro .margin-sidebar .row-sound:not(.muted) .k-off, .metro .margin-sidebar .row-sound.muted .k-i:not(.k-off) { display: none; }
@@ -107,6 +108,7 @@
 .metro .margin-sidebar .split-row .split-pane-btn:not(.active):active { color: var(--accent-ink); }
 .metro .margin-sidebar .split-pane-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--fg); }
 .metro .margin-sidebar .split-pane-btn > .avatar { display: none; width: 18px; height: 18px; margin: 0; border-radius: 0; }
+.metro .margin-sidebar .private-row > .avatar { flex: none; width: 20px; height: 20px; margin: 0 6px 0 0; border-radius: 0; }
 .metro .margin-sidebar .split-pane-btn > .icon { right: 2px; }
 .metro .margin-sidebar .split-pane-btn > .apart, .metro[m-option] .margin-sidebar .split-pane-btn > .close { display: none; }
 .metro[m-option] .margin-sidebar .split-pane-btn > .apart { display: grid; }

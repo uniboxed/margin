@@ -36,6 +36,36 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
     });
   const drawn = async (page: Page, rows: string[], what?: string) => { await frames(page, 3); assert.deepEqual(await lit(page), rows, what); };
 
+  keysTest('private windows between pins and tabs open with their own action in both directions', { front: 't-12' }, async (page) => {
+    await page.evaluate(() => {
+      const w = window as any, { state, say } = w.core, answer = w.answer;
+      state.private = [1, 2].map((n) => ({ id: 'private-' + n, spaceId: 'home', browser: 'Chrome', name: 'Private Window', active: false, private: true }));
+      w.answer = async (request: any) => {
+        if (request.type === 'private.show') {
+          const id = request.payload.id;
+          w.core.asked.push('private.show:' + id);
+          for (const tab of Object.values(state.openTabs.tabs) as any[]) tab.active = false;
+          for (const row of state.private) row.active = row.id === id;
+          say();
+          return {};
+        }
+        if (request.type === 'activateTab') for (const row of state.private) row.active = false;
+        return answer(request);
+      };
+      say();
+    });
+    await frames(page, 3);
+    for (const [way, id] of [['prev-tab', 2], ['prev-tab', 1], ['next-tab', 2]] as const) {
+      await key(page, way);
+      await frames(page, 3);
+      assert.equal((await asked(page)).at(-1), 'private.show:private-' + id);
+      assert.equal(await page.locator('[data-private-id="private-' + id + '"].active').count(), 1);
+    }
+    await key(page, 'next-tab');
+    await drawn(page, ['t-12']);
+    assert.equal((await asked(page)).at(-1), 'activateTab:12');
+  });
+
   keysTest('one press on a sleeping pin: lit at once, opened at once as its click opens it', { front: 'f3', open: ['f3'], lag: 500 }, async (page) => {
     await key(page, 'next-tab');
     await drawn(page, ['a'], 'before the core has answered');

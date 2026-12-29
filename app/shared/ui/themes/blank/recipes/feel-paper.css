@@ -1,0 +1,15 @@
+/* Paper: sheets with one more under them, words on a line in place of boxes. */
+.arcadia.blank {
+  --b-panel-edge: 0 0 0 1px var(--k-surface-line), 5px 6px 0 -1px var(--k-surface), 5px 6px 0 0 var(--k-surface-line), 0 14px 34px rgb(0 0 0 / 20%);
+  --b-card-edge: 0 0 0 1px var(--k-surface-line), 0 2px 5px rgb(0 0 0 / 9%);
+  --b-field: transparent;
+  --b-field-edge: inset 0 -1.5px 0 var(--k-muted);
+  --b-quiet-edge: inset 0 -1.5px 0 var(--k-surface-muted);
+  --b-button-r: 3px;
+  --b-pick: linear-gradient(color-mix(in srgb, var(--k-accent) 26%, transparent), color-mix(in srgb, var(--k-accent) 26%, transparent)) 0 62% / 100% 60% no-repeat;
+}
+.arcadia.blank .margin-sidebar .address { border-radius: 0; }
+/* The name on a strip of tape. */
+.arcadia.blank .margin-sidebar .space-title .title { flex: 0 1 auto; padding: 0 12px; margin-left: 2px; background: color-mix(in srgb, var(--b-p1) 82%, transparent); color: light-dark(#1c1a16, #f8f4ea); clip-path: polygon(0 0, 3px 12%, 0 25%, 3px 37%, 0 50%, 3px 62%, 0 75%, 3px 88%, 0 100%, 100% 100%, calc(100% - 3px) 88%, 100% 75%, calc(100% - 3px) 62%, 100% 50%, calc(100% - 3px) 37%, 100% 25%, calc(100% - 3px) 12%, 100% 0); rotate: -1.4deg; }
+.arcadia.blank .margin-sidebar .space-title .title-more { margin-left: auto; }
+.arcadia.blank .margin-sidebar .today-split .rule { height: 0; background: none; border-top: 1.5px dashed var(--k-muted); opacity: .55; }

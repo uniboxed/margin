@@ -1,0 +1,7 @@
+/* Stamps: a perforated edge all round. */
+.arcadia.blank .margin-sidebar .favorites { gap: 8px; padding: 3px 3px 10px; }
+.arcadia.blank .favorite-tile { border-radius: 0; box-shadow: none; background: linear-gradient(var(--b-p2), var(--b-p2)) 50% / calc(100% - 9px) calc(100% - 9px) no-repeat, linear-gradient(light-dark(#fffef9, #f0ebe0), light-dark(#fffef9, #f0ebe0)) 50% / calc(100% - 3px) calc(100% - 3px) no-repeat, radial-gradient(circle, light-dark(#fffef9, #f0ebe0) 2.1px, #0000 2.5px) 0 0 / 6px 6px; filter: none; }
+.arcadia.blank .favorite-tile.open:not(.active) { box-shadow: none; }
+.arcadia.blank .favorite-tile:nth-of-type(3n + 1) { background-image: linear-gradient(var(--b-p3), var(--b-p3)), linear-gradient(light-dark(#fffef9, #f0ebe0), light-dark(#fffef9, #f0ebe0)), radial-gradient(circle, light-dark(#fffef9, #f0ebe0) 2.1px, #0000 2.5px); }
+.arcadia.blank .favorite-tile:nth-of-type(3n) { background-image: linear-gradient(var(--b-p4), var(--b-p4)), linear-gradient(light-dark(#fffef9, #f0ebe0), light-dark(#fffef9, #f0ebe0)), radial-gradient(circle, light-dark(#fffef9, #f0ebe0) 2.1px, #0000 2.5px); }
+.arcadia.blank .favorite-tile.active { background-image: linear-gradient(var(--k-accent), var(--k-accent)), linear-gradient(light-dark(#fffef9, #f0ebe0), light-dark(#fffef9, #f0ebe0)), radial-gradient(circle, light-dark(#fffef9, #f0ebe0) 2.1px, #0000 2.5px); box-shadow: none; }

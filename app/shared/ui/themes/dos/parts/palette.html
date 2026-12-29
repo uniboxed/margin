@@ -6,7 +6,7 @@
     <div class="palette tbox" m-class:dark-ink="{{palette.darkInk}}" role="dialog" aria-label="Margin command palette" m-style:--site="{{palette.site.color}}" m-style:--site-ink="{{palette.site.ink}}">
       <span class="box-name" aria-hidden="true">Command</span>
       <div class="search">
-        <span class="cli" aria-hidden="true" m-style:--i="{{space.index}}"><i class="drive"><i>CDEFGHIJKLMNOPQRSTUVWXYZ</i></i>:\<span class="dir">{{space.name}}</span>&gt;</span>
+        <span class="cli" aria-hidden="true" m-style:--i="{{space.index}}"><i class="drive"><i>CDEFGHIJKLMNOPQRSTUVWXYZ123456789</i></i>:\<span class="dir">{{space.name}}</span>&gt;</span>
         <m-if test="palette.site"><span class="site-pill">{{palette.site.name}}</span></m-if>
         <m-if test="palette.fieldIcon"><img class="field-icon" alt="" m-icon="{{palette.fieldIcon}}"></m-if>
         <span class="typed"><input class="query" type="text" m-input="palette" placeholder="Search or Enter URL…" aria-label="Command palette" spellcheck="false" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="margin-results"><i class="cursor" aria-hidden="true"></i></span>

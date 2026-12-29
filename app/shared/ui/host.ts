@@ -40,16 +40,17 @@ export type Geometry = {
   panes?: { id: string, rect: number[] }[],
 };
 
-/** Only a horizontal translation, including every pane. Any reflow needs a fresh native layout. */
+/** How far to the side the page has moved, as it is and every pane with it (a look's bars may move it up or down too); null: laid
+ *  out anew, which needs a fresh native layout. */
 export function pageTranslation(a: Geometry, b: Geometry): number | null {
-  const dx = b.insets.left - a.insets.left;
+  const dx = b.insets.left - a.insets.left, dy = b.insets.top - a.insets.top;
   if (a.container.width !== b.container.width || a.container.height !== b.container.height
-    || a.insets.top !== b.insets.top || a.insets.bottom !== b.insets.bottom || a.insets.right - b.insets.right !== dx
+    || a.insets.bottom - b.insets.bottom !== dy || a.insets.right - b.insets.right !== dx
     || a.split !== b.split || a.panes?.length !== b.panes?.length) return null;
   if (!a.panes) return dx;
   for (const [i, pane] of a.panes.entries()) {
     const next = b.panes?.[i];
-    if (!next || next.id !== pane.id || pane.rect.some((n, j) => n + (j === 0 ? dx : 0) !== next.rect[j])) return null;
+    if (!next || next.id !== pane.id || pane.rect.some((n, j) => n + ([dx, dy][j] ?? 0) !== next.rect[j])) return null;
   }
   return dx;
 }
@@ -186,6 +187,8 @@ export type Host = {
   /** A theme beside the window's own, for its page in the theme store (ui/theme-store/worn.ts): as it's kept, else once it's
    *  read (null: it can't be). Held until the next one asked for, or none. */
   wearTheme?(id: string | null): LoadedTheme | null | Promise<LoadedTheme | null>,
+  /** The window's own theme read and drawn anew: another shape of window was asked for, or other icons. */
+  redrawTheme?(): void,
   // Margin.app's theme store as its page shows it (`{ state, rows, message }`), for its Report prompt.
   readonly themeStore?: any,
 };

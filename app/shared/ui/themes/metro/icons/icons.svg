@@ -76,6 +76,7 @@
 <g id="star"><path fill="currentColor" stroke="none" d="M12 2.5L14.9 9L22 9.6L16.6 14.3L18.3 21.2L12 17.5L5.7 21.2L7.4 14.3L2 9.6L9.1 9Z"/></g>
 <g id="star-off"><path stroke-width="1.7" d="M12 4.9L14.2 9.9L19.6 10.4L15.5 14L16.7 19.3L12 16.5L7.3 19.3L8.5 14L4.4 10.4L9.8 9.9Z"/></g>
 <g id="preview"><path stroke-width="1.9" d="M2.4 12C6 6.2 18 6.2 21.6 12C18 17.8 6 17.8 2.4 12Z"/><path fill="currentColor" stroke="none" d="M12 9.1A2.9 2.9 0 1 0 12 14.9A2.9 2.9 0 1 0 12 9.1Z"/></g>
+<g id="private"><path stroke-width="1.9" d="M12.35 16.35c-4.01 .09-8.1-1.36-9.95-4.35c.76-1.22 1.88-2.18 3.22-2.89M11.65 7.65c4.01-.09 8.1 1.36 9.95 4.35c-.76 1.22-1.88 2.18-3.22 2.89M3.6 3L20.4 21"/><path fill="currentColor" stroke="none" d="M9.1 12a2.9 2.9 0 1 0 5.8 0a2.9 2.9 0 1 0-5.8 0Z"/></g>
 <g id="sleep"><path fill="currentColor" stroke="none" d="M13.6 2.8A9.3 9.3 0 1 0 21.2 14.4A7.6 7.6 0 0 1 13.6 2.8Z"/></g>
 <g id="reset"><path stroke-width="2" d="M5.6 8.1A7.5 7.5 0 1 1 4.5 12"/><path fill="currentColor" stroke="none" d="M3.5 3V10.2H10.7Z"/></g>
 <g id="open"><path stroke-width="2" d="M10.8 4.8H4V20H19.2V13.2M13.6 3.8H20.2V10.4M20 4L10.6 13.4"/></g>

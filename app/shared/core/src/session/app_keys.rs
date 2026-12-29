@@ -111,6 +111,13 @@ impl Core {
                 };
                 json!({ "done": done })
             }
+            // (A private window's tabs and its window are its browser's own: its keys aren't held there (shortcuts.rs), and
+            // one that comes all the same does nothing here, never Margin's Close Tab.)
+            (AppKey::CloseTab | AppKey::CloseWindow | AppKey::CloseOthers, KeyWindow::Hosted(id))
+                if super::private::is_private_host(id) =>
+            {
+                json!({ "done": "in a private window: its browser's own" })
+            }
             (AppKey::CloseTab, KeyWindow::Hosted(_)) => match w {
                 Some(w) => json!({ "do": "closeTab", "window": w }),
                 None => json!({ "done": "no Margin window: nothing" }),

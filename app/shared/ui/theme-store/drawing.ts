@@ -36,8 +36,8 @@ export function readPackage(text: unknown): StoredPackage | null {
 }
 
 /** The host of a still drawing on this computer (`on`): the sample, its page showing, and nobody to ask. */
-function sampleHost(id: string, small: boolean, on: Host['platform']): Host {
-  const state = sampleState(id, {}, { small });
+function sampleHost(id: string, small: boolean, on: Host['platform'], look: Record<string, any> | null): Host {
+  const state = sampleState(id, look ? { themes: { [id]: look } } : {}, { small });
   return {
     platform: { ...on, features: { spaceThemes: true, nestedTabs: true, sleepTabs: 'close' } },
     windowId: 1, tabId: null, mode: 'windowed', inNewTab: false, launcher: false,
@@ -47,9 +47,10 @@ function sampleHost(id: string, small: boolean, on: Host['platform']): Host {
   } as unknown as Host;
 }
 
-/** Theme `pkg` drawn as `shot` into `box`, which is in the page of `platform`'s Margin; null: it can't be (refused by the checks, or `box` left
+/** `look`: what's kept for a theme made here, drawn on `pkg` (null: none).
+ *  Theme `pkg` drawn as `shot` into `box`, which is in the page of `platform`'s Margin; null: it can't be (refused by the checks, or `box` left
  *  meanwhile). */
-export async function drawTheme(box: HTMLElement, pkg: StoredPackage, shot: DrawnShot, mode: PictureMode, platform: Host['platform']): Promise<Drawing | null> {
+export async function drawTheme(box: HTMLElement, pkg: StoredPackage, shot: DrawnShot, mode: PictureMode, platform: Host['platform'], look: Record<string, any> | null = null): Promise<Drawing | null> {
   const doc = box.ownerDocument;
   const { size: [width, height], clip = { x: 0, y: 0, width, height } } = SHOT_VIEW[shot];
   const el = doc.createElement('div');
@@ -84,10 +85,10 @@ export async function drawTheme(box: HTMLElement, pkg: StoredPackage, shot: Draw
 
   let undo = () => { sized.disconnect(); el.remove(); };
   try {
-    const theme = await loadTheme({ manifest: pkg.manifest, html: pkg.html, css: pkg.css, files: Object.fromEntries(Object.entries(pkg.files).map(([path, data]) => [path, bytes(data)])) }, { document: inner });
+    const theme = await loadTheme({ manifest: pkg.manifest, html: pkg.html, css: pkg.css, files: Object.fromEntries(Object.entries(pkg.files).map(([path, data]) => [path, bytes(data)])) }, { document: inner, settings: look });
     if (!theme.ok) { undo(); return null; }
     if (frame.contentDocument !== inner || !el.isConnected) { undo(); return null; }
-    const runtime = createRuntime({ host: sampleHost(theme.id, shot === 'card', platform), theme, container: inner, onWarn: () => {} });
+    const runtime = createRuntime({ host: sampleHost(theme.id, shot === 'card', platform, look), theme, container: inner, onWarn: () => {} });
     const before = undo;
     undo = () => { runtime.destroy(); theme.unload(); before(); };
     page.innerHTML = PAGES.article;

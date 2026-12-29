@@ -1,0 +1,2 @@
+.arcadia.blank .favorites { justify-items: center; }
+.arcadia.blank .favorite-tile { width: var(--k-tile); max-width: 100%; border-radius: 50%; }

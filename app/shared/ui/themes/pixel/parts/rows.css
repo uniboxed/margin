@@ -41,6 +41,7 @@
 .pixel .margin-sidebar .icon svg.k-i { width: 15px; height: 15px; }
 .pixel .margin-sidebar .icon:hover { background: var(--k-press); }
 .pixel .margin-sidebar .icon:active svg { transform: translateY(2px); }
+.pixel .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .pixel .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: inherit; }
 .pixel .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 32px; }
 .pixel .margin-sidebar :is(.icon, .row-sound, .clear):focus-visible { outline: 2px solid var(--drop); outline-offset: -2px; }

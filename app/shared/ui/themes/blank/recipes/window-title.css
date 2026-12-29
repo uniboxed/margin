@@ -1,0 +1,7 @@
+/* A title bar in the accent, the page's name on it as on a marquee. */
+.arcadia.blank { --k-strip: 46px; --k-inset: var(--frame-inset); }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { background: var(--b-bar, var(--k-accent)); color: var(--b-bar-ink, var(--k-on-accent)); box-shadow: var(--b-bar-edge, 0 max(1px, var(--b-lw)) 0 rgb(0 0 0 / 22%)); }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip :is(.bar-button, .keep-open) { color: inherit; }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .nav { order: 1; }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .spacer { order: 2; }
+.blank .strip-title { position: absolute; left: 50%; max-width: calc(100% - 400px); overflow: hidden; transform: translateX(-50%); font-family: var(--b-name); font-size: min(var(--b-name-size), 23px); font-weight: var(--b-name-weight); letter-spacing: var(--b-name-space); text-transform: var(--b-name-case); text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }

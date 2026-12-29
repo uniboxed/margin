@@ -329,13 +329,15 @@ extension Shell {
             return theme["css"] as? String
         }
         OwnFonts.package = { [weak self] id in self?.builtinThemes.message(id) } // (an imported theme's type never reaches a window of Margin's)
-        windows.themePackage = { [weak self] id in ThemeStore.idOK(id) ? self?.userThemes.store.message(id) : nil }
+        // (Margin's own too: a theme made here is drawn in the store with the one it's made of.)
+        windows.themePackage = { [weak self] id in ThemeStore.idOK(id) ? self?.userThemes.store.message(id) ?? self?.builtinThemes.message(id) : nil }
         windows.profiles = { [weak self] in self?.profilesJSON() ?? "null" }
         windows.background = { [weak self] type, payload in await self?.performBackground(type, payload) ?? ["ok": false, "error": "Pictures aren’t available here."] }
         windows.browser = options.lastBrowser()
         // (A download is a page's of Margin's while Margin or an app it hosts is in front: Downloads.swift.)
         windows.downloads.inFront = { [weak self] in
             guard let self, let front = apps.frontPid else { return false }
+            if host?.privateShown == true { return false } // (what comes while a private window is in front is never listed)
             return front == ProcessInfo.processInfo.processIdentifier || host?.pids.contains(front) == true
         }
         if !o.harness { windows.downloads.start() }
