@@ -64,3 +64,21 @@ test('a made theme changed: its colors and sizes in place, its icons and its win
     await stage.close();
   } finally { await browser.close(); }
 });
+
+test('a made taskbar shows each space by name, with a legible mark in a pulled-out sidebar', { skip: absent(webkit) }, async () => {
+  const browser = await webkit.launch({ headless: true });
+  try {
+    const stage = await Stage.open(browser, 'blank', 'dark', values('Hi-Fi'));
+    await stage.mount({ library: { spaces: 3 } });
+    const labels = await stage.page.locator('.margin-sidebar .spaces .chip .look-name:visible').allTextContents();
+    assert.deepEqual(labels, ['Home', 'Studio', 'Lisbon']);
+    await stage.mount({ library: { plain: true }, settings: { sidebarPinnedOpen: false, frameWhenHidden: true } });
+    await stage.host({ sidebarDocked: false });
+    await stage.ui({ sidebar: 'peek' });
+    await stage.dress();
+    const visible = await stage.page.locator('.margin-sidebar .spaces .chip-icon:visible').allTextContents();
+    assert.deepEqual(visible, ['PE', '✨', '✨', '✨', '✨']);
+    assert.deepEqual(stage.errors, []);
+    await stage.close();
+  } finally { await browser.close(); }
+});

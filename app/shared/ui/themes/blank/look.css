@@ -64,6 +64,14 @@
 .arcadia.blank .margin-sidebar .space-title .emoji { color: inherit; }
 .arcadia.blank .margin-sidebar .space-title .title { font-family: var(--b-name); font-size: var(--b-name-size); line-height: var(--b-name-line); font-weight: var(--b-name-weight); letter-spacing: var(--b-name-space); text-transform: var(--b-name-case); }
 
+/* On the taskbar a few spaces have names. In the sidebar keep the room for their icons, even on pale glass. */
+.arcadia.blank .margin-sidebar .chip:not(.active):not(:hover) .chip-icon { filter: saturate(.75); }
+.blank .chip.iconless .chip-icon { display: block; font: 700 10px/18px system-ui; text-shadow: none; }
+.arcadia.blank .spaces:not([m-crowded]) .chip.iconless:not(.making) .chip-face::after { display: none; }
+.arcadia.blank:is([data-sidebar="hidden"], [data-sidebar="peek"]).look-names .spaces .chip .look-name { display: none; }
+.arcadia.blank:is([data-sidebar="hidden"], [data-sidebar="peek"]).look-names .spaces .chip .chip-icon { display: block; }
+.arcadia.blank:is([data-sidebar="hidden"], [data-sidebar="peek"]).look-names .spaces .chip .chip-face { padding: 0; }
+
 /* Rows and favorites. */
 .arcadia.blank .margin-sidebar .new-tab-row { color: var(--b-new-ink, color-mix(in srgb, var(--k-fg) 55%, var(--k-muted))); background: var(--b-new, none); box-shadow: var(--b-new-edge, none); }
 .arcadia.blank .margin-sidebar .new-tab-row .plus { color: inherit; }
