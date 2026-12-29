@@ -33,4 +33,5 @@ Original switches all of them off without losing one, and Margin's ⌘Z takes ba
 - **Nothing in the page changed for it.** `updateThemeSettings` and `updateSettings` go the same way as before and become rows in the core, so no
   way of changing an option slips past the list.
 
-Left: an imported theme that was removed keeps its changes for good (they're there if it's added again); the design let them go after 60 days.
+An imported theme keeps its changes under its id when removed, so they're there if it's added again. The 60 days apply to
+themes made here. A restored theme takes one of the same 50 places as a new one, including when restored with Undo.

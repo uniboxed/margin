@@ -150,6 +150,14 @@ fn what_cant_be_made_is_refused_and_nothing_is_left_of_it() {
     }
     assert!(!w.try_ask("theme.make", json!({ "name": "one more" })).outcome.ok);
     assert_eq!(listed(&w.lib).len(), MADE_MAX);
+    let first = listed(&w.lib)[0]["id"].clone();
+    w.ask("theme.delete", json!({ "theme": first }));
+    let replaced = w.ask("theme.make", json!({ "name": "Another", "values": {} }));
+    assert!(!w.try_ask("theme.delete", json!({ "theme": first, "back": true })).outcome.ok);
+    let undo = json!({ "made": first, "back": true });
+    assert!(taken_back(&w.lib, first.as_str().unwrap(), &undo, w.now.get()).is_none());
+    assert_eq!(listed(&w.lib).len(), MADE_MAX);
+    assert!(is_live(&w.lib, replaced["theme"].as_str().unwrap()));
 }
 
 #[test]

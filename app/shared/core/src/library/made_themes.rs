@@ -311,6 +311,10 @@ fn put_back(lib: &Library, id: &str, mut value: Value, now: f64) -> Option<(Vec<
 pub(super) fn taken_back(lib: &Library, id: &str, own: &Value, now: f64) -> Option<Vec<Change>> {
     let value = lib.item(MADE_THEMES, id)?;
     if own.get("back").is_some() {
+        // Another theme can have taken its place before the toast's Undo is pressed.
+        if listed(lib).len() >= MADE_MAX {
+            return None;
+        }
         return put_back(lib, id, value, now).map(|(changes, _)| changes);
     }
     (!is_removed(&value)).then(|| lib.removed(id, value, now))
