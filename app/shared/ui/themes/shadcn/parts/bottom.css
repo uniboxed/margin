@@ -22,15 +22,6 @@
 .shadcn .margin-sidebar .chip.iconless .chip-icon { display: none; }
 .shadcn .margin-sidebar .chip.iconless .chip-face::after { opacity: 1; }
 .shadcn .margin-sidebar .chip.iconless.active .chip-face::after { background: currentColor; }
-.shadcn .margin-sidebar .shadcn-name { display: none; max-width: 92px; padding: 0 9px; overflow: hidden; line-height: 26px; white-space: nowrap; text-overflow: ellipsis; }
-/* (Up to four stand by name in a docked sidebar with the room; elsewhere, by their icons.) */
-@container foot (min-width: 300px) {
-  .shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .shadcn-name { display: block; }
-  .shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip:not(.making) :is(.chip-icon, .chip-face::after) { display: none; }
-  .shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces:not([m-crowded], :has(.chip:nth-of-type(5))) .chip:not(.making) .chip-face::after { content: none; }
-}
-/* (No room for four names is still room for their icons.) */
-.shadcn .margin-sidebar .spaces[m-crowded]:not(:has(.chip:nth-of-type(5))) .chip { flex: 1 1 28px; min-width: 20px; max-width: 32px; }
 /* No room for every icon: the one in front, and dots. */
 .shadcn .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(5)) { padding: 3px 2px; }
 .shadcn .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(5)) .chip { flex: 1 1 auto; width: 14px; min-width: 0; } /* (a width: WebKit makes a track for what's in it as wide as that, whatever the basis) */

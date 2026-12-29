@@ -1,7 +1,7 @@
 /* The space's name on the display, seven dots high, and how many tabs it has. (Its size and room are found by the option "Space's name".) */
 .dots .margin-sidebar .space-title { position: relative; display: flex; align-items: center; height: clamp(34px, (var(--width) - 239px) * 999, var(--k-title-room)); padding: 27px 12px 0; color: var(--k-fg); font: 30px/33px var(--matrix); white-space: nowrap; }
 .dots .margin-sidebar .space-title > .emoji { display: none; }
-.dots .margin-sidebar .space-title > .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: clip; }
+.dots .margin-sidebar .space-title > .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .dots .margin-sidebar .dots-count { flex: none; margin: 0 -3px 0 9px; color: var(--dim); }
 /* Out over the page, in a narrow sidebar or a low window the display is one line, without the day and the time (sidebar.css). */
 .arcadia.dots:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title { padding-top: 0; font: 22px/32px var(--matrix); }

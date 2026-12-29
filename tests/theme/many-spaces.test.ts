@@ -14,7 +14,7 @@ import { scaled } from '../support/wait.ts';
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const WAIT = { timeout: scaled(8000) };
 /** Those whose row scrolls: the ones past its end are had by scrolling it. */
-const SCROLLS = ['carbon', 'vercel', 'ubuntu', 'dos'];
+const SCROLLS = ['airbnb', 'carbon', 'vercel', 'ubuntu', 'dos'];
 
 for (const [name, engine] of ENGINES) test(`seven spaces, and eighteen: each in its own place, the one in front in view, ${name}`, { skip: absent(engine) }, async (t) => {
   const browser = await engine.launch({ headless: true });
