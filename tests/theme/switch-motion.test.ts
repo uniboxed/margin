@@ -42,6 +42,8 @@ async function switches(browser: Browser, theme: string) {
   try {
     const errors = await mountSpaces(page, { spaces: SPACES(theme), crowded: true, dark: false, settings: { pageToolbar: false } });
     await page.evaluate(() => document.fonts.ready.then(() => 0));
+    // (Its theme in: a switch before then starts at once, the theme's own coming is its motion.)
+    await page.waitForFunction((theme) => { const s = (window as any).marginApp.stats(); return s.themeDrawn === theme && !s.swapsPending; }, theme);
     await holdClock(page);
     await tick(page, 100, 6);
     // What stays of the window: its colours, and what it says of its space.
