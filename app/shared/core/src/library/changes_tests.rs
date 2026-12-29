@@ -353,6 +353,26 @@ fn the_same_way_the_same_row_by_hand_by_a_step_and_by_asking() {
 }
 
 #[test]
+fn steps_of_the_same_wish_make_one_row_and_the_next_wish_its_own() {
+    let w = World::new();
+    let step = |chat: &str, what: &str| {
+        w.ask("theme.change", json!({ "by": "asked", "chat": chat, "parts": [{ "what": what, "by": 1 }] }))["change"]
+            .clone()
+    };
+    let first = step("c-1:2", "warmth");
+    assert_eq!(step("c-1:2", "rows"), first);
+    assert_eq!(step("c-1:2", "warmth"), first);
+    assert_eq!(w.names("arcadia").len(), 1);
+    assert_eq!(w.kept("arcadia"), json!({ "marginWarmth": 2, "marginRows": "roomy" }));
+    assert_ne!(step("c-1:3", "text"), first);
+    assert_eq!(w.names("arcadia").len(), 2);
+    w.undo();
+    w.undo();
+    assert_eq!(w.kept("arcadia"), Value::Null);
+    assert!(w.undo().is_null());
+}
+
+#[test]
 fn two_steps_the_first_taken_back_leave_one() {
     let w = World::new();
     let first = change(&w, json!([{ "what": "warmth", "by": 1 }]));

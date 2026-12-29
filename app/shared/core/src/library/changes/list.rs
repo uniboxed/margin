@@ -190,17 +190,16 @@ impl List {
         if kept.is_empty() {
             return None;
         }
+        for p in &mut kept {
+            p.was = was(p);
+        }
         let at = self.next_at();
-        if !how.asked
-            && how.name.is_none()
-            && let Some(last) = self.rows.last().filter(|r| goes_on(r, &parts, self.now))
+        if how.name.is_none()
+            && let Some(last) = self.rows.last().filter(|r| goes_on(r, &parts, self.now, how))
         {
             let mut row = last.clone();
-            for p in &mut row.parts {
-                let next = parts.iter().find(|x| x.what == p.what).expect("the same things");
-                *p = p.then(next, t.field(&base, &p.what).map(|f| &**f));
-            }
-            row.parts.retain(|p| p.to.is_some() || p.by != 0);
+            row.parts.extend(kept);
+            row.parts = single(&t, &base, row.parts);
             row.at = at;
             row.edit_at(self.now);
             row.value.insert("name".into(), name_of(&t, &base, &row.parts).into());
@@ -212,9 +211,6 @@ impl List {
                 self.rows.pop();
             }
             return Some(row);
-        }
-        for p in &mut kept {
-            p.was = was(&*p);
         }
         kept.truncate(PARTS_MAX);
         let name = how.name.map_or_else(|| name_of(&t, &base, &kept), |n| cut(n, NAME_MAX));
@@ -319,14 +315,21 @@ fn mark_id(theme: &str) -> String {
     format!("mark-{theme}")
 }
 
-/// An edit by hand goes on with the last row: by hand too, a plain change of the same things, all on, a moment ago.
-fn goes_on(last: &Row, parts: &[Part], now: f64) -> bool {
+/// By hand, a moment later on the same controls. By asking, the next step of the same wish (talk and turn).
+fn goes_on(last: &Row, parts: &[Part], now: f64, how: &How) -> bool {
+    if !last.kind().is_empty() || last.value.contains_key("named") || last.parts.iter().any(|p| !p.on) {
+        return false;
+    }
+    if how.asked {
+        return last.text("by") == "asked"
+            && how.chat.is_some_and(|id| id.contains(':') && last.text("chat") == id)
+            && last.parts.len() + parts.iter().filter(|p| !last.parts.iter().any(|k| k.what == p.what)).count()
+                <= PARTS_MAX;
+    }
     last.by_hand()
-        && last.kind().is_empty()
-        && !last.value.contains_key("named")
         && last.recent(now)
         && last.parts.len() == parts.len()
-        && last.parts.iter().all(|p| p.on && parts.iter().any(|x| x.what == p.what))
+        && last.parts.iter().all(|p| parts.iter().any(|x| x.what == p.what))
 }
 
 /// The changes past [`ALL_MAX`] in all: the themes with the most rows give up theirs, none of them looking different.

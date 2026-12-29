@@ -23,7 +23,7 @@ Original switches all of them off without losing one, and Margin's ⌘Z takes ba
 - **Tidying never changes the look.** Past 200 rows for a theme or 2,000 in all, rows that are off go first, then the two oldest become one,
   "Earlier changes". The design held a row to 2 KB; a switch of 200 rows is longer, so rows are held by what's in them (48 things, 280 characters of what was asked).
 - **By hand, a minute is one change:** a dragged slider is one row, and back where it began none. Changes in the same millisecond still have
-  an order. The minute is measured from the last edit, even when the time used to order the rows ran ahead.
+  an order. Asked for together, the steps of one wish share a row by talk and turn (`chat`: `c-…:12`). The minute is measured from the last edit, even when the time used to order the rows ran ahead.
 - **A made theme** is a name, a base and a first row that can't be switched off, so its Original is the theme as it was made. Deleted, it's marked and kept
   for 60 days, and its spaces go back to what the first one wore before. "Only Here" is a copy with its list, worn in that space, and the change taken out of the
   other. Delete All Changes (`changes: true`) keeps the theme's first row and its name. Delete Forever (`forever: true`) removes the theme as well.
