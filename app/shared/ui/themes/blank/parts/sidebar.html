@@ -1,4 +1,4 @@
-<!-- Every shape of window a made theme can have, in one sidebar (looks/across.css): a bar across the top with the space's name in
+<!-- Every shape of window a made theme can have, in one sidebar (looks/across.css): a bar across the top with the page's name in
      it, a strip on the page's box with the address, a dock with the favorites. Each is only there when the window's root has its
      class (ui/theme-made.ts `madeShapes`); without it what's in it is a row of the sidebar as ever. The name is a part of the
      list on its own: over the favorites when it's large, under them when it isn't (look.css); the
@@ -6,7 +6,7 @@
 <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
   <div class="strip">
     <!-- part: top -->
-    <span class="strip-title docked-only" aria-hidden="true">{{space.name}}</span>
+    <span class="strip-title docked-only" aria-hidden="true"><m-if test="tab.title">{{tab.title}}<m-else>{{space.name}}</m-else></m-if></span>
   </div>
   <div class="lid" m-resize-box="inset">
     <span class="lid-title docked-only" aria-hidden="true">{{tab.title}}</span>

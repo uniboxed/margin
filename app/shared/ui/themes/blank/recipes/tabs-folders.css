@@ -1,12 +1,13 @@
-/* Folders in a drawer: each with an ear, each a little over the one behind it. */
+/* Folders in a drawer: card, each with an ear cut out at its top, some of it older than the rest. */
+.arcadia.blank { --b-f1: color-mix(in srgb, light-dark(#edd6a2, #5a4a2d) 82%, var(--k-surface)); --b-f2: color-mix(in srgb, light-dark(#f4e3b9, #675637) 82%, var(--k-surface)); --b-f3: color-mix(in srgb, light-dark(#dfc48b, #4d3f27) 86%, var(--k-surface)); }
 .arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row) {
-  padding-top: 7px; border-radius: 0 6px 0 0; color: var(--k-surface-fg);
-  background: linear-gradient(var(--b-p2), var(--b-p2)) 0 7px / 100% 100% no-repeat, radial-gradient(circle at 0 100%, #0000 6px, var(--b-p2) 6.5px) 38% 0 / 0 0 no-repeat, linear-gradient(var(--b-p2), var(--b-p2)) 0 0 / 40% 8px no-repeat;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%), 0 -1px 0 rgb(0 0 0 / 9%), 0 4px 0 -1px var(--b-p2), 0 5px 0 -1px rgb(0 0 0 / 16%);
+  --e: 0%; --b-f: var(--b-f1); padding-top: 8px; border-radius: 0; color: var(--k-surface-fg);
+  background: linear-gradient(light-dark(rgb(255 255 255 / 55%), rgb(255 255 255 / 12%)), #0000 1px) 0 8px / 100% 9px no-repeat, linear-gradient(#0000 calc(100% - 7px), rgb(0 0 0 / 13%)), var(--b-f);
+  clip-path: polygon(0 8px, var(--e) 8px, calc(var(--e) + 6px) 0, calc(var(--e) + 36%) 0, calc(var(--e) + 36% + 6px) 8px, 100% 8px, 100% 100%, 0 100%);
 }
-.arcadia.blank .margin-sidebar :is(.tabs, .pins) > :nth-child(3n) { background: linear-gradient(var(--b-p3), var(--b-p3)) 0 7px / 100% 100% no-repeat, linear-gradient(var(--b-p3), var(--b-p3)) 50% 0 / 40% 8px no-repeat; box-shadow: 0 -1px 0 rgb(0 0 0 / 9%), 0 4px 0 -1px var(--b-p3), 0 5px 0 -1px rgb(0 0 0 / 16%); }
-.arcadia.blank .margin-sidebar :is(.tabs, .pins) > :nth-child(3n + 1) { background: linear-gradient(var(--b-p4), var(--b-p4)) 0 7px / 100% 100% no-repeat, linear-gradient(var(--b-p4), var(--b-p4)) 92% 0 / 40% 8px no-repeat; box-shadow: 0 -1px 0 rgb(0 0 0 / 9%), 0 4px 0 -1px var(--b-p4), 0 5px 0 -1px rgb(0 0 0 / 16%); }
+.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row):focus-visible { outline-offset: -4px; }
+.arcadia.blank .margin-sidebar :is(.tabs, .pins) > :nth-child(3n) { --e: 28%; --b-f: var(--b-f2); }
+.arcadia.blank .margin-sidebar :is(.tabs, .pins) > :nth-child(3n + 1) { --e: 56%; --b-f: var(--b-f3); }
 .arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row) :is(.icon, .row-sound, .title) { color: inherit; }
-.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row) .icon { top: calc((var(--k-row) - 17px) / 2); }
-.arcadia.blank .margin-sidebar :is(.tabs, .pins) > :is(.new-tab-row, .folder) { background: none; box-shadow: none; }
-.arcadia.blank .margin-sidebar :is(.tabs, .pins) > :is(.tab, .pin, .split-row).active { --row: var(--k-accent); background: linear-gradient(var(--k-accent), var(--k-accent)) 0 7px / 100% 100% no-repeat, linear-gradient(var(--k-accent), var(--k-accent)) 0 0 / 40% 8px no-repeat; color: var(--k-on-accent); box-shadow: 0 -2px 8px rgb(0 0 0 / 20%), 0 4px 0 -1px var(--k-accent), 0 6px 8px rgb(0 0 0 / 22%); }
+.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row) .icon { top: calc((var(--k-row) - 16px) / 2); }
+.arcadia.blank .margin-sidebar :is(.tabs, .pins) > :is(.tab, .pin, .split-row).active { --row: var(--k-accent); --b-f: var(--k-accent); color: var(--k-on-accent); }

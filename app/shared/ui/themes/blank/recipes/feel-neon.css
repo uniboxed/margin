@@ -1,5 +1,6 @@
 /* Neon: dark panels, thin tubes round them, lit. */
 .arcadia.blank {
+  --b-new-edge: inset 0 0 0 1px color-mix(in srgb, var(--b-lit) 40%, var(--k-line));
   --b-tube: 0 0 0 1.5px var(--k-accent), 0 0 14px color-mix(in srgb, var(--k-accent) 55%, transparent);
   --b-panel-edge: var(--b-tube), 0 18px 50px rgb(0 0 0 / 45%);
   --b-card-edge: 0 0 0 1px color-mix(in srgb, var(--k-accent) 55%, var(--k-surface-line));

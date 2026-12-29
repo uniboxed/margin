@@ -74,22 +74,32 @@ const DEEP = 0.62;
 export function palette(ground: string, accent: string, dark: boolean, { strength = 1, shade = 0, named = [] }: { strength?: number, shade?: number, named?: readonly string[] } = {}): Palette {
   const [l, c, h] = oklchOf(rgb(ground));
   const deep = !dark && l < DEEP, light = !dark && !deep;
-  let gl = dark ? Math.min(Math.max(l, 0.17), 0.3) : deep ? Math.min(l, 0.5) : Math.min(Math.max(l, 0.8), 0.985);
-  const gc = Math.min(c * strength, dark ? 0.085 : deep ? 0.16 : (1 - gl) * 0.42 + 0.025);
+  let gl = dark ? Math.min(Math.max(l, 0.17), 0.26) : deep ? Math.min(l, 0.5) : Math.min(Math.max(l, 0.8), 0.985);
+  const gc = Math.min(c * strength, dark ? 0.085 : deep ? 0.16 : (1 - gl) * 1.15 + 0.02);
   const pale = rgb('#fdfbf6'), spot = (hex: string, ink: Rgb) => (shade ? rgb(rgbToHex(lerp(rgb(hex), ink, shade))) : rgb(hex));
   // (A wall is as deep as light words on it need, pattern and all.)
   if (deep) while (gl > 0.18 && contrast(spot(rgbToHex(oklch(gl, gc, h)), pale), pale) < 7.4) gl -= 0.01;
   const under = rgbToHex(oklch(gl, gc, h));
-  const surface = dark ? rgbToHex(oklch(gl + 0.045, gc * 0.8, h)) : deep ? rgbToHex(oklch(0.972, Math.min(gc, 0.016), h)) : rgbToHex(oklch(Math.max(Math.min(gl + 0.035, 0.995), 0.955), gc * 0.4, h));
   let [al, ac, ah] = oklchOf(rgb(accent));
+  // (Paper on a painted wall is cream beside a warm accent, brass on green, and the wall's own white beside any other.)
+  const warm = ac > 0.05 && ah > 40 && ah < 112;
+  const surface = dark ? rgbToHex(oklch(gl + 0.045, gc * 0.8, h)) : deep ? rgbToHex(oklch(0.972, warm ? 0.026 : Math.min(gc, 0.014), warm ? 84 : h)) : rgbToHex(oklch(Math.max(Math.min(gl + 0.035, 0.995), 0.955), Math.min(gc * 0.4, 0.055), h));
   // (The ground again, or gray on a colored one: the strongest color that was named, else the ground's own hue made strong.)
   if ((ac < 0.05 && c >= COLORLESS && ac < c && !named.length) || (ac >= 0.02 && c >= COLORLESS && apart(ah, h) < 25 && Math.abs(al - l) < 0.12)) {
     const other = named.map((n) => colorHex(n)).filter((x) => !!x).map((x) => oklchOf(rgb(x!))).filter((x) => x[1] >= 0.08 && !(apart(x[2], h) < 25 && Math.abs(x[0] - l) < 0.12)).sort((a, b) => b[1] - a[1])[0];
     [al, ac, ah] = other ?? [dark || deep ? 0.8 : 0.5, 0.13, h];
   }
+  // (What's pressed: told from the ground, and with white words on it where that takes only a little: red, not salmon. A pale
+  // one made darker is made stronger with it: apricot turns orange, not brown.)
+  const pressed = (at: string, lighter: boolean): string => {
+    const chroma = (k: number) => (ac < 0.04 ? ac : Math.min(0.2, ac + Math.max(0, al - k) * 0.3)), hexAt = (k: number) => rgbToHex(oklch(k, chroma(k), ah)), told = (k: number) => contrast(rgb(hexAt(k)), rgb(at)) >= 3;
+    for (let d = 0; d <= 0.1; d += 0.01) for (const k of [al - d, al + d]) if (told(k) && contrast(rgb(hexAt(k)), rgb('#ffffff')) >= 4.5) return hexAt(k);
+    for (let k = al; k > 0 && k < 1; k += lighter ? 0.01 : -0.01) if (told(k)) return hexAt(k);
+    return until(al, ac, ah, [rgb(at)], 3, lighter);
+  };
   const inks = (at: string, lighter: boolean, tint: number, shaded = false): Inks => {
     const base = lighter ? pale : rgb('#1a1a1a'), on = [shaded ? spot(at, base) : rgb(at)], [sl] = oklchOf(rgb(at));
-    const shown = until(al, ac, ah, [rgb(at)], 3, lighter), a = rgb(shown);
+    const shown = pressed(at, lighter), a = rgb(shown);
     return {
       ink: until(lighter ? 0.95 : 0.26, Math.min(tint, 0.03), h, on, 7, lighter), muted: until(lighter ? 0.74 : 0.5, Math.min(tint, 0.04), h, on, 4.5, lighter),
       line: rgbToHex(oklch(sl + (lighter ? 0.1 : -0.1), Math.min(tint, 0.05), h)), accent: shown,

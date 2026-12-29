@@ -1,5 +1,6 @@
 /* Wood: grooves cut into it, brass for what's to press, a plate with the name. */
 .arcadia.blank {
+  --b-new: color-mix(in srgb, #000 16%, transparent); --b-new-edge: inset 0 1px 3px rgb(0 0 0 / 35%), 0 1px 0 rgb(255 255 255 / 12%);
   --b-brass: linear-gradient(#f3dc9d, #d0a550 45%, #b98a35 55%, #dcb868);
   --b-field: color-mix(in srgb, #000 22%, transparent);
   --b-field-edge: inset 0 2px 4px rgb(0 0 0 / 40%), 0 1px 0 rgb(255 255 255 / 16%);

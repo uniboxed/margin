@@ -41,17 +41,20 @@
 .arcadia.blank .list { flex: 1; min-height: 0; display: flex; flex-direction: column; --m-swipe-bleed: 8px; }
 .arcadia.blank .name-slot { order: 1; }
 .arcadia.blank .list > .space-pane { order: 2; }
-.arcadia.blank.b-name-first .name-slot { order: -1; }
+.arcadia.blank.b-name-first .name-slot { order: -1; margin-bottom: 6px; }
 .arcadia.blank .margin-sidebar.m-swiping .name-slot { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
 .arcadia.blank .margin-sidebar.m-settling .name-slot { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
 .arcadia.blank:not(.look-strip) .strip-title, .arcadia.blank:not(.look-lid) .lid-title, .arcadia.blank:not(.look-foot) .open-page { display: none; }
 
 /* The space's name in its own face. */
 .arcadia.blank .margin-sidebar .space-title { height: max(var(--k-row), calc(var(--b-name-line) + 4px)); padding: 0 4px 0 3px; color: var(--k-fg); }
+.arcadia.blank .margin-sidebar .space-title .emoji { color: inherit; }
 .arcadia.blank .margin-sidebar .space-title .title { font-family: var(--b-name); font-size: var(--b-name-size); line-height: var(--b-name-line); font-weight: var(--b-name-weight); letter-spacing: var(--b-name-space); text-transform: var(--b-name-case); }
 
 /* Rows and favorites. */
-.arcadia.blank .margin-sidebar .new-tab-row { color: var(--k-muted); }
+.arcadia.blank .margin-sidebar .new-tab-row { color: var(--k-muted); background: var(--b-new, none); box-shadow: var(--b-new-edge, none); }
+.arcadia.blank .mini-player { box-shadow: var(--b-card-edge, 0 0 0 1px var(--k-surface-line)); }
+.arcadia.blank .mini-card { background: var(--b-panel); }
 .arcadia.blank .margin-sidebar .today-split .rule { background: var(--k-line); height: max(1px, var(--b-lw)); }
 .arcadia.blank .favorites { gap: 6px; }
 .arcadia.blank .favorite-tile { box-shadow: var(--b-field-edge); }
@@ -74,9 +77,12 @@
 .arcadia.blank :is(.settings-title, .pane-title, .lib-top h2, .prompt-title) { font-family: var(--b-name); font-weight: var(--b-name-weight); letter-spacing: var(--b-name-space); text-transform: var(--b-name-case); }
 .arcadia.blank .settings-title { font-size: calc(var(--b-name-size) * .6 + 12px); line-height: 1.25; }
 .arcadia.blank .pane-title { font-size: calc(var(--b-name-size) * .5 + 15px); line-height: 1.25; }
-.arcadia.blank .settings-category .category-icon { color: var(--b-accent-ink); }
+.arcadia.blank:not(.b-colored) .settings-category .category-icon { color: var(--b-accent-ink); background: none; }
+.arcadia.blank:not(.b-colored) .settings-category .category-icon svg { width: 18px; height: 18px; }
 .arcadia.blank .settings-category.selected { background: var(--b-pick); color: var(--b-pick-ink); box-shadow: var(--b-pick-edge); }
-.arcadia.blank .settings-category.selected .category-icon { color: inherit; }
+.arcadia.blank:not(.b-colored) .settings-category.selected .category-icon { color: inherit; }
+.arcadia.blank .library .lib-section { color: var(--fg); }
+.arcadia.blank .library .lib-section.active, .arcadia.blank .lib-section.active .routing { color: var(--b-lit-ink); }
 .arcadia.blank .setting-rows { border: 0; background: var(--b-panel); box-shadow: var(--b-card-edge, inset 0 0 0 max(1px, var(--b-lw)) var(--k-surface-line)); }
 .arcadia.blank .settings-form :is(select, button:not(.swatch, .toggle), input[type="text"], input[type="search"]), .arcadia.blank .settings-search { border-color: transparent; border-radius: var(--b-button-r); box-shadow: var(--b-quiet-edge); }
 .arcadia.blank .settings-form input.toggle:checked { background: var(--b-button); }

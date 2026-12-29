@@ -16,7 +16,7 @@ export const WISHES: readonly [string, string][] = [
   ['a sunny kitchen on Sunday', 'Sunday Kitchen'], ['the morning newspaper', 'Morning Edition'], ['my old mixtapes', 'Mixtape'], ['a quiet library with green lamps', 'Reading Room'],
   ['an old cinema with paper tickets', 'Matinee'], ['under the stars', 'Under the Stars'], ['neon city at two in the morning', 'Neon Street'], ['the first video games', 'Player One'],
   ['my grandmother’s garden', 'Garden Diary'], ['a swimming pool in July', 'Swimming Pool'], ['a comic book', 'Comic Book'], ['a blueprint of a house', 'Drafting Table'],
-  ['a detective’s office', 'Law Office'], ['a grand hotel in the twenties', 'Grand Hotel'], ['a harbor in the morning', 'Harbor'], ['a tea house', 'Paper Garden Tea'],
+  ['a detective’s office', 'Law Office'], ['a grand hotel in the twenties', 'Grand Hotel'], ['a harbor in the morning', 'Harbor'], ['somewhere quiet to drink tea', 'Tea House'],
   ['a school blackboard', 'Chalkboard'], ['a stereo from the seventies', 'Hi-Fi'], ['loud eighties party', 'Memphis'], ['clouds and toys for my daughter', 'Cloud Nursery'],
 ];
 /** Values as they're kept (`settings.themes[id]`). */
@@ -25,8 +25,8 @@ export const kept = (v: MadeValues) => Object.fromEntries(FIELDS.filter((f) => f
 async function sheet(browser: Browser, rows: { title: string, line: string, shots: Buffer[] }[], wide: number, note: string, out: string, columns = 1) {
   const page = await browser.newPage({ viewport: { width: wide, height: 800 } });
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  await page.setContent(`<!doctype html><meta charset="utf-8"><style>body{margin:0;padding:26px;background:#fff;color:#17181a;font:15px/21px system-ui}h1{font:650 24px/32px system-ui;margin:0 0 18px}main{display:grid;grid-template-columns:repeat(${columns},1fr);gap:26px}h2{font:600 18px/24px system-ui;margin:0}p{margin:0 0 8px;color:#666}.r{display:flex;gap:10px;align-items:flex-start}.r img{display:block;flex:1 1 0;min-width:0;width:0;border-radius:6px}</style><h1>${esc(note)}</h1><main>${rows.map((r) => `<section><h2>${esc(r.title)}</h2><p>${esc(r.line)}</p><div class="r">${r.shots.map((s) => `<img style="flex-grow:${s.readUInt32BE(16) / s.readUInt32BE(20)}" src="data:image/png;base64,${s.toString('base64')}">`).join('')}</div></section>`).join('')}</main>`);
-  await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode())));
+  await page.setContent(`<!doctype html><meta charset="utf-8"><style>body{margin:0;padding:26px;background:#fff;color:#17181a;font:15px/21px system-ui}h1{font:650 24px/32px system-ui;margin:0 0 18px}main{display:grid;grid-template-columns:repeat(${columns},1fr);gap:26px}h2{font:600 18px/24px system-ui;margin:0}p{margin:0 0 8px;color:#666}.r{display:flex;gap:10px;align-items:flex-start}.r img{display:block;flex:1 1 0;min-width:0;width:0;border-radius:6px}</style><h1>${esc(note)}</h1><main>${rows.map((r) => `<section><h2>${esc(r.title)}</h2><p>${esc(r.line)}</p><div class="r">${r.shots.map((s) => `<img decoding="sync" style="flex-grow:${(100 * s.readUInt32BE(16)) / s.readUInt32BE(20)}" src="data:image/png;base64,${s.toString('base64')}">`).join('')}</div></section>`).join('')}</main>`);
+  await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode())).then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))));
   writeFileSync(out, await page.screenshot({ type: 'jpeg', quality: 88, fullPage: true }));
   await page.close();
   console.log(out);
@@ -53,7 +53,7 @@ async function main(argv: string[]) {
       }
     }));
     const row = ([wish, name]: [string, string], ms: Mode[]) => ({ title: `“${wish}”`, line: wordsLine(READY_LOOKS.find((x) => x.name === name)!.words), shots: ms.flatMap((m) => drawn.get(`${name} ${m}`) ?? []) });
-    if (surfaces.length === 1) await sheet(browser, all.map((w) => row(w, modes)), 2000, `${all.length} wishes`, join(out, 'windows.jpg'), modes.length > 1 ? 2 : 3);
+    if (surfaces.length === 1) await sheet(browser, all.map((w) => row(w, modes)), surfaces[0].id === 'sidebar' ? 330 * Math.min(all.length, 7) * modes.length : 2000, `${all.length} wishes`, join(out, 'windows.jpg'), surfaces[0].id === 'sidebar' ? Math.min(all.length, 7) : modes.length > 1 ? 2 : 3);
     else for (let i = 0; i < all.length; i += 4) for (const m of modes) await sheet(browser, all.slice(i, i + 4).map((w) => row(w, [m])), 2600, `Wishes ${i + 1} to ${Math.min(all.length, i + 4)}, ${m}`, join(out, `wishes-${i / 4 + 1}.${m}.jpg`));
   } finally { await browser.close(); }
 }

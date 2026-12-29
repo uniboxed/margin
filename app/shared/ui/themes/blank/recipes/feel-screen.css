@@ -1,5 +1,6 @@
 /* A screen: lines and letters only, what's chosen turned round, a cursor by the name. */
 .arcadia.blank {
+  --b-new-edge: inset 0 0 0 1px var(--k-line);
   --b-panel-edge: 0 0 0 1px var(--k-surface-fg), 0 0 0 4px var(--k-surface), 0 0 0 5px var(--k-surface-fg), 0 16px 40px rgb(0 0 0 / 35%);
   --b-card-edge: inset 0 0 0 1px var(--k-surface-fg);
   --b-field: transparent;
@@ -7,7 +8,7 @@
   --b-quiet-edge: inset 0 0 0 1px var(--k-surface-fg);
   --b-button: var(--k-surface-fg); --b-button-ink: var(--k-surface);
   --b-pick: var(--k-surface-fg); --b-pick-ink: var(--k-surface);
-  --b-bar: var(--k-fg); --b-bar-ink: var(--b-ground);
+  --b-bar: var(--b-lit); --b-bar-ink: var(--b-on-lit);
 }
 .arcadia.blank .margin-sidebar .space-title .emoji { display: none; }
 .arcadia.blank .margin-sidebar .space-title .title { flex: 0 1 auto; margin-left: 4px; color: var(--b-lit-ink); }

@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Browser, Page } from 'playwright';
 import { PAGE_CSS, PAGES, sampleState } from '../app/shared/ui/theme-store/sample.ts';
+import { schemeOf } from '../app/shared/ui/theme-options.ts';
 import { toStorage } from '../extension/shared/stored.ts';
 import { backgroundOf } from '../extension/shared/space-background.ts';
 import { themePackage } from './build.ts';
@@ -180,7 +181,8 @@ export class Stage {
   constructor(page: Page, id: string, mode: Mode, saved: Record<string, unknown> = {}) { this.page = page; this.id = id; this.mode = mode; this.saved = saved; }
 
   /** A page of `browser` with the theme loaded, and no network but the store's own pictures. */
-  static async open(browser: Browser, id: string, mode: Mode, saved: Record<string, unknown> = {}) {
+  static async open(browser: Browser, id: string, asked: Mode, saved: Record<string, unknown> = {}) {
+    const mode = schemeOf({ themes: { [id]: saved } }, id) ?? asked; // (its own light or dark, chosen for it)
     const context = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: WINDOW[0], height: WINDOW[1] }, colorScheme: mode, reducedMotion: 'reduce' });
     context.setDefaultTimeout(5000 * Math.max(1, Number(process.env.MARGIN_E2E_SLOW) || 1)); // (as the tests' own waits: a busy Mac says how much longer)
     const page = await context.newPage();

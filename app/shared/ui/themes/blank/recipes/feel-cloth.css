@@ -1,9 +1,10 @@
 /* Cloth: patches sewn on, a stitch inside every edge. */
 .arcadia.blank {
+  --b-new-edge: inset 0 0 0 1.5px var(--k-line);
   --b-stitch: inset 0 0 0 4px var(--k-surface), inset 0 0 0 5px var(--k-surface-line);
   --b-panel-edge: 0 0 0 1px var(--k-surface-line), 0 12px 30px rgb(0 0 0 / 22%);
 }
-.arcadia.blank .margin-sidebar .space-title .title { flex: 0 1 auto; margin: 2px 0 2px 3px; padding: 1px 13px 2px; border-radius: 3px; background: var(--b-lit); color: var(--b-on-lit); outline: 1.5px dashed color-mix(in srgb, var(--b-on-lit) 72%, transparent); outline-offset: -4px; }
+.arcadia.blank .margin-sidebar .space-title .title { flex: 0 1 auto; margin: 2px 0 2px 3px; padding: 1px 13px 2px; border-radius: 3px; background: var(--k-accent); color: var(--k-on-accent); outline: 1.5px dashed color-mix(in srgb, var(--k-on-accent) 72%, transparent); outline-offset: -4px; }
 .arcadia.blank .margin-sidebar .space-title .title-more { margin-left: auto; }
 .arcadia.blank .margin-sidebar .address, .arcadia.blank .favorite-tile:not(.active) { box-shadow: none; outline: 1.5px dashed color-mix(in srgb, var(--b-lit) 55%, var(--k-line)); outline-offset: -4px; }
 .arcadia.blank .margin-sidebar .address { height: 34px; }

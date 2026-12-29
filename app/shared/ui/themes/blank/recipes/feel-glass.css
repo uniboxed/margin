@@ -1,5 +1,6 @@
 /* Glass: clear, a bright rim above, a glow behind what's chosen. */
 .arcadia.blank {
+  --b-new: linear-gradient(color-mix(in srgb, var(--k-fg) 9%, transparent), color-mix(in srgb, var(--k-fg) 3%, transparent)); --b-new-edge: inset 0 1px 0 color-mix(in srgb, #fff 26%, transparent);
   --b-rim: inset 0 1px 0 light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 30%)), inset 0 0 0 1px light-dark(rgb(255 255 255 / 45%), rgb(255 255 255 / 10%));
   --b-panel: linear-gradient(160deg, color-mix(in srgb, var(--k-surface) 88%, #fff), var(--k-surface) 45%, color-mix(in srgb, var(--k-accent) 9%, var(--k-surface)));
   --b-panel-edge: var(--b-rim), 0 0 0 1px light-dark(rgb(0 0 0 / 7%), rgb(0 0 0 / 35%)), 0 18px 50px rgb(0 0 0 / 28%);

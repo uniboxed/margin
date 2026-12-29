@@ -6,7 +6,7 @@
 // - the shape of the window, as classes on its root (`madeShapes`), and a set of icons put in the template (`wearIcons`).
 // Its pattern (ui/theme-patterns.ts) lies on a sheet of its own round the page, `.wall`.
 import { contrast, hexToRgb, lerp, oklch, oklchOf, rgbToHex } from './color.ts';
-import { colorHex, nightOf, palette, type Inks, type Palette } from './palette.ts';
+import { apart, colorHex, nightOf, palette, type Inks, type Palette } from './palette.ts';
 import { patternOf, SHADE } from './theme-patterns.ts';
 import { stepped, type Steps } from './theme-steps.ts';
 import { FIELDS, fieldValue } from './theme-fields.ts';
@@ -83,10 +83,12 @@ export function madePalette(values: MadeValues, dark: boolean): Palette {
 /** Four colors that go together, for things that come in several (books, stickers, folders): deep ones for light words, pale ones for ink. */
 function four(values: MadeValues, dark: boolean): { deep: string[], pale: string[] } {
   const p = madePalette(values, dark), [, c, h] = oklchOf(hexToRgb(p.on.accent)!), [, gc, gh] = oklchOf(hexToRgb(p.ground)!);
-  const gray = c < 0.03, hues = [h, gc > 0.03 ? gh : h + 150, h + 42, h - 48], chroma = gray ? 0.012 : 0.105;
+  const gray = c < 0.03, hues = [h, gc > 0.03 ? gh : h + 150, h + 42, h - 48], chroma = gray ? 0.012 : 0.105, loud = !p.deep && !dark && gc > 0.11;
+  // (Beside a loud wall the pale one of its own hue is lost: the one across from it instead. A pale yellow is only yellow when it's light.)
+  const pale = (x: number, i: number) => { const at = i === 1 && loud ? x + 180 : x, yellow = apart(at, 100) < 26; return rgbToHex(oklch(dark ? 0.32 + i * 0.012 : gray ? 0.9 - i * 0.03 : yellow ? 0.935 : 0.89, gray ? 0.006 : dark ? 0.055 : yellow ? 0.1 : 0.07, at)); };
   return {
     deep: hues.map((x, i) => rgbToHex(oklch((dark ? 0.37 : 0.42) - (gray ? i * 0.055 : i === 2 ? 0.05 : 0), chroma * (i === 1 ? 0.8 : 1), x))),
-    pale: hues.map((x, i) => rgbToHex(oklch(dark ? 0.32 + i * 0.012 : 0.9 - (gray ? i * 0.03 : 0), gray ? 0.006 : dark ? 0.055 : 0.062, x))),
+    pale: hues.map(pale),
   };
 }
 const both = (light: string, dark: string) => (light === dark ? light : `light-dark(${light},${dark})`);
@@ -97,8 +99,8 @@ const titled = (v: Full) => v.nameSize === 'large' || v.nameSize === 'huge';
 /** The classes on the window's root that lay it out so (looks/across.css, looks/base.css). */
 export function madeShapes(values: MadeValues): string[] {
   const v = full(values);
-  const window: Record<string, string[]> = { title: ['strip'], desktop: ['strip', 'foot', 'names'], taskbar: ['foot', 'names'], dock: ['side'], frame: ['lid'] };
-  return [...[...(window[v.window] ?? []), ...(v.favorites === 'list' ? ['rows'] : [])].map((c) => `look-${c}`), ...(titled(v) ? ['b-name-first'] : [])];
+  const window: Record<string, string[]> = { title: ['strip'], desktop: ['strip', 'foot', 'names'], taskbar: ['foot', 'names'], dock: ['side'], frame: ['lid'], sheet: ['cards'] };
+  return [...[...(window[v.window] ?? []), ...(v.favorites === 'list' ? ['rows'] : [])].map((c) => `look-${c}`), ...(titled(v) ? ['b-name-first'] : []), ...(v.icons === 'round' ? ['b-colored'] : [])];
 }
 
 /** Lays the window out so, in its template: the classes on its root, and the favorites into the list, by the space's name,
