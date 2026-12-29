@@ -358,6 +358,7 @@ m-startup [m-startup-actions]{display:flex;flex-wrap:wrap;justify-content:center
 m-startup [m-startup-action]{font:inherit;color:inherit;padding:6px 14px;border-radius:8px;border:1px solid color-mix(in srgb,currentColor 30%,transparent);background:color-mix(in srgb,currentColor 8%,transparent);cursor:pointer}
 m-startup [m-startup-action]:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){m-startup>[m-startup-spin]{animation:none}}
+:where(select[m-input="setting-choice"]){field-sizing:content}
 template{display:none!important}
 [m-passthrough]{pointer-events:none!important}
 :where([m-passthrough])>:where(:not(m-page)){pointer-events:auto}

@@ -13,7 +13,7 @@ import { pickTransition } from '../space-transitions.ts';
 import { spaceThemesOn } from '../space-theme.ts';
 import { themeActs } from '../theme-store/acts.ts';
 import type { Rt } from '../runtime.ts';
-import { saveField, saveThemeField, runField, undoOf, browserFixOf, shortcutWrong, wokeText, forgotText, clearHistoryPrompt, BROWSER_CHOICE, SHORTCUT_FIELDS } from '../settings-form.ts';
+import { type SettingsField, saveField, saveThemeField, runField, undoOf, browserFixOf, browserStepsOf, sitesSaid, shortcutWrong, wokeText, forgotText, clearHistoryPrompt, BROWSER_CHOICE, SHORTCUT_FIELDS } from '../settings-form.ts';
 import { briefRequest, forgetKeyPrompt, isBriefField, BRIEF_CHOOSE, BRIEF_FORGET, BRIEF_TEST, BRIEF_TAB, sourceButton } from '../brief-settings.ts';
 import * as shortcuts from '../../../../extension/shared/shortcuts.ts';
 import { isAppKey } from '../../../../extension/shared/app-keys.ts';
@@ -38,7 +38,8 @@ export function installSettings(rt: SettingsHost) {
   };
   const macKeys = () => (rt.host.platform as { os?: string } | undefined)?.os !== 'win'; // (⌘ or Ctrl)
   const focused = () => (container as any).activeElement ?? doc.activeElement;
-  const status = (key: string, text: string | null, error = false) => rt.setUi({ settingsStatus: { ...(rt.ui.settingsStatus ?? {}), [key]: text == null ? undefined : { text, error } } });
+  let gone = false; // (as it goes, nothing is said any more: there's no page to say it on)
+  const status = (key: string, text: string | null, error = false) => { if (!gone) rt.setUi({ settingsStatus: { ...(rt.ui.settingsStatus ?? {}), [key]: text == null ? undefined : { text, error } } }); };
 
   const filled = new WeakSet<Element>(); // the switches that have had their state once
   function sync() {
@@ -73,10 +74,10 @@ export function installSettings(rt: SettingsHost) {
           filled.add(el);
           break;
         case 'setting-choice': {
-          const key = f.options.map((o) => `${o.id}=${o.label}`).join('\n');
+          const key = f.options.map((o) => `${o.id}=${o.label}${o.disabled ? ' -' : ''}`).join('\n');
           if (input.__options !== key) {
             input.__options = key;
-            input.replaceChildren(...f.options.map((o) => Object.assign(doc.createElement('option'), { value: o.id, textContent: o.label })));
+            input.replaceChildren(...f.options.map((o) => Object.assign(doc.createElement('option'), { value: o.id, textContent: o.label, disabled: !!o.disabled })));
           }
           if (input.value !== f.value) input.value = f.value;
           break;
@@ -99,8 +100,27 @@ export function installSettings(rt: SettingsHost) {
     }
   }
 
+  // Typed and not saved yet: a field saves as it's left (its `change`), and one taken away with its page, by a key, a
+  // swipe or another space's theme, is never left. Saved as it goes, then.
+  let typed: { el: Element, field: SettingsField, value: string } | null = null;
+  rt.listen(container, 'input', (e: Event) => {
+    const el = e.target as HTMLInputElement, name = nameOf(el), f = name === 'setting-list' || name === 'setting-number' ? fieldOf(el) : null;
+    if (f) typed = { el, field: f, value: el.value };
+  });
+  function keepTyped(left: boolean) {
+    if (!typed || (!left && typed.el.isConnected && fieldOf(typed.el)?.id === typed.field.id)) return;
+    const { field, value } = typed;
+    typed = null;
+    saveValue(field, value);
+  }
+  if (doc.defaultView) rt.listen(doc.defaultView, 'pagehide', () => keepTyped(true));
+
   function save(el: Element, value: string | boolean) {
-    const f = fieldOf(el);
+    if (typed?.el === el) typed = null;
+    return saveValue(fieldOf(el), value);
+  }
+  function saveValue(f: SettingsField | null, value: string | boolean) {
+    const settings = rt.state?.settings;
     // Settings › Brief: a tier's AI chosen, Margin.app's to keep (it may ask for a model's name first: ShellBrief.swift).
     if (f?.id.startsWith(BRIEF_CHOOSE)) {
       const ask = briefRequest(f.id, String(value));
@@ -117,12 +137,14 @@ export function installSettings(rt: SettingsHost) {
       return ok;
     }
     // The active theme's own settings (fields Margin made from its theme.json) save only updateThemeSettings for it.
-    const request = f?.fromTheme ? saveThemeField(f, value, rt.themeInfo ?? null) : saveField(f, value, rt.state?.settings);
+    const request = f?.fromTheme ? saveThemeField(f, value, rt.themeInfo ?? null) : saveField(f, value, settings);
     if (!request) { sync(); return false; } // back to what's saved
     void rt.host.send(request.type, request.payload);
     // (The OS's own setting: the switch goes back to what it is until the app says what it asked.)
     if (f?.id === 'defaultBrowser') sync();
-    if (f?.id === BROWSER_CHOICE) status(BROWSER_CHOICE, 'Done: new tabs in every space open in it. Tabs you already have stay in theirs.');
+    // (What it still needs, or that it's done: ui/settings-form.ts, from what's so then. The one chosen has its steps shown.)
+    if (f?.id === BROWSER_CHOICE) rt.setUi({ settingsBrowser: null, settingsStatus: { ...(rt.ui.settingsStatus ?? {}), [BROWSER_CHOICE]: { text: '', browser: String(value) } } });
+    if (f?.id === 'neverSleepSites') { const said = sitesSaid(String(value), settings); status(f.id, said?.text ?? null, said?.error); }
     // (Keep history turned off: nothing more is kept; what was is offered to clear, in Margin's prompt.)
     if (f?.id === 'keepHistory' && value === false && rt.host.clearHistory) rt.setUi({ prompt: clearHistoryPrompt(true) });
     return true;
@@ -257,6 +279,7 @@ export function installSettings(rt: SettingsHost) {
 
   return {
     afterRender() {
+      keepTyped(false);
       // (A field gone while it recorded, its page left: no focusout comes.)
       if (rt.ui.recording && !rt.vm?.settingsForm?.fields.some((f) => f.id === rt.ui.recording)) stop();
       sync();
@@ -267,7 +290,7 @@ export function installSettings(rt: SettingsHost) {
     onInput(name: string, value: string) {
       if (name === 'settings-search') rt.setUi({ settingsSearch: String(value ?? '').slice(0, 100) });
     },
-    destroy() { tellKeys(false); },
+    destroy() { gone = true; keepTyped(true); tellKeys(false); },
     /** A button of the form (settings.run). */
     run(id: string) {
       acts.pressed();
@@ -349,6 +372,8 @@ export function installSettings(rt: SettingsHost) {
       }
       // Clear history… (Margin.app): which range, asked in Margin's prompt; cleared on its answer (ui/host-app.ts).
       if (id === 'clearHistory' && f && rt.host.clearHistory) { rt.setUi({ prompt: clearHistoryPrompt() }); return true; }
+      const steps = f ? browserStepsOf(id) : null;
+      if (steps) { rt.setUi({ settingsBrowser: steps }); return true; }
       const undo = rt.ui.settingsUndo ?? null;
       const request = runField(f, (rt.host.platform as any)?.features?.shortcuts, undo);
       if (!request) return false;

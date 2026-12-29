@@ -13,7 +13,7 @@ import { SIDES, ownChoice, sidebarSide, themeSides } from './sidebar-side.ts';
 import * as S from '../../../extension/shared/search.ts';
 import * as shortcuts from '../../../extension/shared/shortcuts.ts';
 import { appKeyCommand, appKeysFor, appKeyValue, combosOf, formatAppKey, isAppKey, isArrowKey, isDigitKey } from '../../../extension/shared/app-keys.ts';
-import { siteList } from '../../../extension/shared/sleep.ts';
+import { siteList, typedSites } from '../../../extension/shared/sleep.ts';
 import { PACKAGE_THEMES, PACKAGE_THEME_NAMES, USER_THEME_ID } from './themes/packages.ts';
 import { settingValueOk, themeOwnSettings, SIDEBAR_WIDTH } from './theme-schema.ts';
 import { SETTINGS_CATEGORY_IDS } from './actions.ts';
@@ -38,13 +38,15 @@ export type SettingsField = {
   id: string, kind: 'number' | 'toggle' | 'choice' | 'list' | 'shortcut' | 'color' | 'button' | 'info' | 'group',
   label: string, help: string, value: string, checked: boolean, state: string, disabled: boolean,
   min: number | null, max: number | null, step: string,
-  options: { id: string, label: string, selected: boolean }[],
+  options: { id: string, label: string, selected: boolean, disabled?: boolean }[],
   status: string, error: boolean, recording: boolean, placeholder: string,
   isNumber: boolean, isToggle: boolean, isChoice: boolean, isList: boolean, isShortcut: boolean,
   isColor: boolean, isButton: boolean, isInfo: boolean, isGroup: boolean, hasHelp: boolean, hasStatus: boolean,
   fromTheme: boolean,
   title: string, hasTitle: boolean, note: string, hasNote: boolean, joined: boolean, isReady: boolean,
 };
+/** What was said of a field, by its id; the browser just chosen is said by its id, its words as its steps are now. */
+export type SettingsStatus = Record<string, { text: string, error?: boolean, browser?: string } | undefined>;
 /** The fields under one heading (`label`; none: the first ones of a category), as a card draws them. */
 export type SettingsGroup = { id: string, label: string, hasLabel: boolean, fields: SettingsField[], hasFields: boolean };
 
@@ -71,9 +73,11 @@ export const APP_SHORTCUT_FIELDS = Object.freeze({
   paneFocus: 'Go to the pane beside, in a split view',
   paneMove: 'Move the pane, in a split view',
 });
-const SHORTCUT_NAMES = Object.freeze({ newTab: 'New tab (the command palette)', ...SHORTCUT_FIELDS, ...APP_SHORTCUT_FIELDS });
-export const SHORTCUT_HELP = 'Click a shortcut, then press the new keys, with ⌘, ⌥ or ⌃. Esc cancels, and Delete turns it off.';
-const SHORTCUT_HELP_WINDOWS = 'Click a shortcut, then press the new keys, with Ctrl or Alt. Esc cancels, and Delete turns it off.';
+const SHORTCUT_NAMES = Object.freeze({ newTab: 'New tab (the command bar)', ...SHORTCUT_FIELDS, ...APP_SHORTCUT_FIELDS });
+export const SHORTCUT_HELP = 'Click a shortcut, then press the new keys, with ⌘, ⌥ or ⌃. Esc cancels.';
+const SHORTCUT_HELP_WINDOWS = 'Click a shortcut, then press the new keys, with Ctrl or Alt. Esc cancels.';
+// (Over the ones it's true of: the first five can only be changed.)
+export const SHORTCUT_OFF_HELP = 'Press Delete in place of new keys to turn one of these off.';
 
 /**
  * The shortcuts' defaults as Margin.app's core says them (the page's hello `shortcuts`, `features.shortcuts` here:
@@ -183,7 +187,7 @@ function unloadsPages(s: any, browsers: readonly PageBrowser[] = []) {
  * and the form's own state (`ui`: the
  * shortcut being recorded, the statuses, the active theme: its id, name and theme.json settings).
  * */
-export function settingsFields(settings: any, features: any = {}, ui: { os?: string, browsers?: readonly PageBrowser[], undo?: SettingsUndo | null, briefPreview?: BriefPreview | null, briefSession?: BriefPage | null, recording?: string | null, status?: Record<string, { text: string, error?: boolean } | undefined>, theme?: { id: string, name: string, settings: Record<string, any>, layout?: Record<string, any> } | null, spaceTheme?: string | null, airTraffic?: { rules?: unknown, spaces?: unknown } | null } = {}): SettingsField[] {
+export function settingsFields(settings: any, features: any = {}, ui: { os?: string, browsers?: readonly PageBrowser[], undo?: SettingsUndo | null, briefPreview?: BriefPreview | null, briefSession?: BriefPage | null, recording?: string | null, status?: SettingsStatus, browser?: string | null, theme?: { id: string, name: string, settings: Record<string, any>, layout?: Record<string, any> } | null, spaceTheme?: string | null, airTraffic?: { rules?: unknown, spaces?: unknown } | null } = {}): SettingsField[] {
   const s = settings ?? {};
   const f = features ?? {};
   const status = ui.status ?? {};
@@ -201,7 +205,7 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
   const options = [...PACKAGE_THEMES.map((id) => ({ id, label: (PACKAGE_THEME_NAMES as Record<string, string>)[id] ?? id })), ...imported.map((t) => ({ id: t.id, label: t.name || t.id }))];
   // (In Margin.app's own window a space's theme is chosen in the theme store: ui/theme-store/, where themes from outside
   // are added and removed too.)
-  if (spaced) list.push(field({ id: 'themeStore', kind: 'button', title: 'Theme', label: 'Change Theme…', status: status.theme?.text ?? `This space uses ${options.find((o) => o.id === theme)?.label}.`, error: !!status.theme?.error }));
+  if (spaced) list.push(field({ id: 'themeStore', kind: 'button', title: 'Theme', label: 'Change Theme…', status: status.theme?.text ?? `This space uses ${options.find((o) => o.id === theme)?.label}. Its text size, corners and other options are there too. For its colors and picture, right-click the space and choose Edit Theme Color.`, error: !!status.theme?.error }));
   else {
     list.push(field({ id: 'theme', kind: 'choice', label: 'Theme', options: options.map((o) => ({ ...o, selected: o.id === theme })), value: theme, status: status.theme?.text ?? '', error: !!status.theme?.error }));
     list.push(...importFields(f, status, imported));
@@ -434,7 +438,7 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
     }));
   }
   // The browser web pages open in, and what each browser needs (Margin.app on the Mac: `features.browserChoice`).
-  if (f.browserChoice) list.push(...browserFields(s, status));
+  if (f.browserChoice) list.push(...browserFields(s, status, ui.browser ?? null));
   // The active theme's own settings: after Margin's, under their own heading, so they don't read as Margin's.
   list.push(...themeOwnFields(s, ui.theme ?? null));
   // Keyboard shortcuts: recorded by pressing them. Their defaults are the core's for this OS (`features.shortcuts`):
@@ -449,6 +453,7 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
   }
   // (Ask's only where its switch is on: ui/brief-settings.ts.)
   const smart = smartState(s), asks = !!f.briefAi && smart.on && smart.ask;
+  if (Object.keys(APP_SHORTCUT_FIELDS).some((id) => Object.hasOwn(keys, id))) list.push(field({ id: 'appShortcutsHelp', kind: 'info', label: SHORTCUT_OFF_HELP }));
   const appIds = Object.keys(APP_SHORTCUT_FIELDS).filter((id) => Object.hasOwn(keys, id) && (id !== 'askIntelligence' || asks));
   for (const id of appIds) {
     const recording = ui.recording === id;
@@ -497,6 +502,8 @@ export const BROWSER_CHOICE = 'webBrowser';
 export const BROWSER_GROUP = 'browserGroup:';
 export const BROWSER_NEED = 'browserNeed:';
 export const BROWSER_FIX = 'browserFix:';
+/** Another browser's steps shown, the one pages open in left as it is: `browserSteps:<browser>`. */
+export const BROWSER_STEPS = 'browserSteps:';
 const BROWSER_IDS = /^[a-z]{2,12}$/;
 const FIX_ACTIONS = ['register', 'extensions', 'quit', 'access'] as const;
 export type BrowserFix = typeof FIX_ACTIONS[number];
@@ -576,8 +583,9 @@ export function browserList(setup: unknown): BrowserFacts[] {
   return out;
 }
 
-/** Settings › Browsers' fields: the choice, the steps the chosen one still needs, and a line for each other one here. */
-function browserFields(s: any, status: Record<string, { text: string, error?: boolean } | undefined>): SettingsField[] {
+/** Settings › Browsers' fields: the choice, the steps the chosen one still needs, and a line for each other one here;
+ *  `shown`, another one whose steps were asked for (its line here, a page's card), with its steps in place of its line. */
+function browserFields(s: any, status: SettingsStatus, shown: string | null): SettingsField[] {
   const browsers = browserList(s.browserSetup);
   if (!browsers.length) return [];
   const said = (s.browserSetup as { chosen?: unknown }).chosen;
@@ -591,37 +599,51 @@ function browserFields(s: any, status: Record<string, { text: string, error?: bo
   const nameOf = (b: BrowserFacts) => themeText(b.name, 40) || b.id;
   // (Not connected is what comes of another one missing: said alone.)
   const missing = (b: BrowserFacts) => BROWSER_NEEDS.filter((n) => n.applies(b) && (n.id === 'installed' || b.installed) && !n.ok(b)).filter((n, _, all) => n.id !== 'linked' || all.length === 1);
+  const needs = (b: BrowserFacts) => { const n = missing(b).length; return `${nameOf(b)} needs ${n === 1 ? 'one step' : `${n} steps`} first`; };
+  // (Just chosen: done only once nothing is left to do for it.)
+  const picked = browsers.find((b) => b.id === status[BROWSER_CHOICE]?.browser);
+  const word = !picked ? status[BROWSER_CHOICE]?.text ?? ''
+    : missing(picked).length ? `${needs(picked)}, below.`
+    : access && access !== 'on' ? 'One thing is left: let Margin show your apps and pages, above.'
+    : 'Done: new tabs in every space open in it. Tabs you already have stay in theirs.';
   out.push(field({
     id: BROWSER_CHOICE, kind: 'choice', label: 'Open web pages in',
     help: 'New tabs in every space open in this browser. Tabs you already have stay in theirs.',
     value: chosen.id,
-    options: browsers.map((b) => ({ id: b.id, label: b.installed ? nameOf(b) : `${nameOf(b)} (not installed)`, selected: b.id === chosen.id })),
-    status: status[BROWSER_CHOICE]?.text ?? '', error: !!status[BROWSER_CHOICE]?.error,
+    options: browsers.map((b) => ({ id: b.id, label: b.installed ? nameOf(b) : `${nameOf(b)} (not installed)`, selected: b.id === chosen.id, disabled: !b.installed })),
+    status: word, error: !!status[BROWSER_CHOICE]?.error,
   }));
-  const steps = missing(chosen);
-  if (!steps.length) {
-    const opens = chosen.running === false ? ' It opens with your first page.' : '';
-    out.push(field({ id: `${BROWSER_NEED}${chosen.id}:ready`, kind: 'info', label: `${nameOf(chosen)} is ready.${opens}`, isReady: true }));
-  } else {
-    out.push(field({ id: `${BROWSER_GROUP}${chosen.id}`, kind: 'group', label: `To use ${nameOf(chosen)}` }));
+  const ready = (b: BrowserFacts) => field({ id: `${BROWSER_NEED}${b.id}:ready`, kind: 'info', label: `${nameOf(b)} is ready.${b === chosen && b.running === false ? ' It opens with your first page.' : ''}`, isReady: true });
+  const stepsOf = (b: BrowserFacts) => {
+    const steps = missing(b);
+    if (!steps.length) return void out.push(ready(b));
     for (const [i, n] of steps.entries()) {
-      const title = `${steps.length > 1 ? `${i + 1}. ` : ''}${browserText(n.step(chosen), chosen)}`, how = browserText(n.how(chosen), chosen);
+      const title = `${steps.length > 1 ? `${i + 1}. ` : ''}${browserText(n.step(b), b)}`, how = browserText(n.how(b), b);
       if (n.fix) {
-        const id = `${BROWSER_FIX}${chosen.id}:${n.fix.action}`;
-        out.push(field({ id, kind: 'button', title, label: browserText(n.fix.label, chosen), status: status[id]?.text ?? how, error: !!status[id]?.error }));
-      } else out.push(field({ id: `${BROWSER_NEED}${chosen.id}:${n.id}`, kind: 'info', label: `${title}. ${how}` }));
+        const id = `${BROWSER_FIX}${b.id}:${n.fix.action}`;
+        out.push(field({ id, kind: 'button', title, label: browserText(n.fix.label, b), status: status[id]?.text ?? how, error: !!status[id]?.error }));
+      } else out.push(field({ id: `${BROWSER_NEED}${b.id}:${n.id}`, kind: 'info', label: `${title}. ${how}` }));
     }
-  }
+  };
+  const heading = (b: BrowserFacts) => out.push(field({ id: `${BROWSER_GROUP}${b.id}`, kind: 'group', label: `To use ${nameOf(b)}` }));
+  // (The one asked for first: it's what the page was opened for.)
+  const asked = browsers.find((b) => b.id === shown && b.id !== chosen.id) ?? null;
+  if (asked) { heading(asked); stepsOf(asked); }
+  if (asked || missing(chosen).length) heading(chosen);
+  stepsOf(chosen);
   // (One not installed: the choice above says so.)
-  const others = browsers.filter((b) => b.id !== chosen.id && b.installed && BROWSER_NEEDS.some((n) => n.id !== 'installed' && n.applies(b)));
+  const others = browsers.filter((b) => b.id !== chosen.id && b !== asked && b.installed && BROWSER_NEEDS.some((n) => n.id !== 'installed' && n.applies(b)));
   if (others.length) {
     out.push(field({ id: `${BROWSER_GROUP}others`, kind: 'group', label: 'Other browsers' }));
-    for (const b of others) {
-      const n = missing(b).length;
-      out.push(field({ id: `${BROWSER_NEED}${b.id}:ready`, kind: 'info', label: n ? `${nameOf(b)} needs ${n === 1 ? 'one step' : `${n} steps`} first. Choose it above to see ${n === 1 ? 'it' : 'them'}.` : `${nameOf(b)} is ready.`, isReady: !n }));
-    }
+    for (const b of others) out.push(missing(b).length ? field({ id: `${BROWSER_STEPS}${b.id}`, kind: 'button', title: `${needs(b)}.`, label: missing(b).length === 1 ? 'Show the Step' : 'Show the Steps' }) : ready(b));
   }
   return out;
+}
+
+/** The browser whose steps a button shows (`browserSteps:<browser>`); null: not one. */
+export function browserStepsOf(id: string): string | null {
+  const browser = id.startsWith(BROWSER_STEPS) ? id.slice(BROWSER_STEPS.length) : '';
+  return BROWSER_IDS.test(browser) ? browser : null;
 }
 
 /** A Browser button's browser and what it does (`browserFix:<browser>:<action>`); null: not one. */
@@ -706,9 +728,9 @@ const SETTINGS_GROUPS: Readonly<Record<SettingsCategory, readonly Placed[]>> = O
   ],
   keyboard: [
     { id: 'shortcuts', label: '', fields: ['shortcutsHelp', ...Object.keys(SHORTCUT_FIELDS)] },
-    { id: 'appShortcuts', label: 'Tabs and Addresses', fields: [...Object.keys(APP_SHORTCUT_FIELDS), 'resetShortcuts'] },
+    { id: 'appShortcuts', label: 'Tabs, spaces, split views and more', fields: ['appShortcutsHelp', ...Object.keys(APP_SHORTCUT_FIELDS), 'resetShortcuts'] },
   ],
-  browser: [{ id: 'browsers', label: '', fields: [`${BROWSER_FIX}margin:access`, BROWSER_CHOICE, new RegExp(`^(${BROWSER_GROUP}|${BROWSER_NEED}|${BROWSER_FIX})`)] }],
+  browser: [{ id: 'browsers', label: '', fields: [`${BROWSER_FIX}margin:access`, BROWSER_CHOICE, new RegExp(`^(${BROWSER_GROUP}|${BROWSER_NEED}|${BROWSER_FIX}|${BROWSER_STEPS})`)] }],
   apps: [
     { id: 'dockGroup', label: '', fields: ['hideAppsFromDock'] },
     { id: 'quitGroup', label: 'When Margin quits', fields: ['appsAtQuit', 'askBeforeQuit'] },
@@ -768,8 +790,10 @@ export function groupsOf(fields: SettingsField[]): SettingsGroup[] {
 
 // ---- looking for a setting (the Settings page's search field) ----------------------------------------------
 // What else people call a setting, over its own words, its heading's and its category's.
+// (The Theme row's: what's in the theme store's options and in a space's own menu too, since its line says where they are.)
+const THEME_WORDS = 'look design skin style dark light mode color colour font text size bigger smaller zoom corners rounded round accent highlight width row height spacing density compact background gradient picture wallpaper photo image';
 const OTHER_WORDS: Record<string, string> = {
-  theme: 'look design skin style dark light mode color font', themeStore: 'look design skin style dark light mode color font',
+  theme: THEME_WORDS, themeStore: THEME_WORDS,
   sidebarSide: 'left right side', frameWhenHidden: 'border margin edge', pageToolbar: 'address bar url back forward reload navigation',
   spaceTransition: 'animation effect motion', swipeFeedback: 'haptic vibration trackpad', pickerFeedback: 'haptic sound click vibration', instantHighlights: 'animation hover motion speed',
   archiveAfterHours: 'close old auto automatically hours days', favoritesScope: 'favorite profile pins', nestWebTabs: 'tree children indent', nestAppTabs: 'tree children indent',
@@ -1023,7 +1047,7 @@ function themeSideField(s: Record<string, any>, theme: { id: string; name: strin
   if (themeSides(theme.layout as any).length < 2) return null;
   const all = s.sidebarSide === 'right' ? 'right' : 'left';
   const value = ownChoice(s, theme.id) ?? SIDE_ALL;
-  const labels: Record<string, string> = { [SIDE_ALL]: `Same as every theme (${all === 'left' ? 'Left' : 'Right'})`, left: 'Left', right: 'Right' };
+  const labels: Record<string, string> = { [SIDE_ALL]: `${all === 'left' ? 'Left' : 'Right'}, as in every theme`, left: 'Left', right: 'Right' };
   return field({
     id: `${SIDE_OF_PREFIX}${theme.id}`, kind: 'choice', label: `Sidebar position in ${themeText(theme.name, 40) || theme.id}`,
     help: 'For this theme alone, in place of the one for every theme.',
@@ -1110,7 +1134,7 @@ export function saveField(f: SettingsField | null | undefined, value: any, setti
       if (typeof value !== 'boolean') return null;
       return patch({ [f.id]: value });
     case 'choice': return f.options.some((o) => o.id === value) && value !== f.value ? patch({ [f.id]: value }) : null;
-    case 'list': return f.id === 'neverSleepSites' ? patch({ neverSleepSites: siteList(String(value ?? '')) }) : null;
+    case 'list': return f.id === 'neverSleepSites' ? patch({ neverSleepSites: typedSites(String(value ?? ''), siteList(settings?.neverSleepSites ?? [])).sites }) : null;
     case 'shortcut': {
       const combo = String(value ?? '');
       // Margin.app's keys: '' turns one off; a numbered one's digit stands for 1–9.
@@ -1124,6 +1148,17 @@ export function saveField(f: SettingsField | null | undefined, value: any, setti
     }
     default: return null;
   }
+}
+
+/** What to say of the sites typed (`neverSleepSites`): what wasn't one, or was kept as something else; null: nothing. */
+export function sitesSaid(typed: string, settings: any): { text: string, error: boolean } | null {
+  const { wrong, ports } = typedSites(typed, siteList(settings?.neverSleepSites ?? []));
+  const quoted = (list: string[]) => `${andList(list.slice(0, 3).map((w) => `“${themeText(w, 40)}”`))}${list.length > 3 ? ` and ${list.length - 3} more` : ''}`;
+  const text = [
+    wrong.length ? `Left out ${quoted(wrong)}: ${wrong.length === 1 ? 'that isn’t a website’s address' : 'those aren’t websites’ addresses'}, such as mail.example.com.` : '',
+    ports.length ? `Kept ${andList(ports.slice(0, 3))} without ${ports.length === 1 ? 'its port' : 'their ports'}: a site counts whatever its port.` : '',
+  ].filter(Boolean).join(' ');
+  return text ? { text, error: wrong.length > 0 } : null;
 }
 
 /**

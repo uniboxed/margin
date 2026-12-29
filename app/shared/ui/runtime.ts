@@ -1516,7 +1516,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (card.action === 'quit' || card.action === 'show') return void host.perform?.('browser.fix', { browser: card.browser, action: card.action });
     if (card.action === 'fix') return void host.perform?.('failed.fix', { why: card.why });
     if (card.action === 'setup') {
-      setUi({ settingsCategory: 'browser', recording: null });
+      // (Its steps, whatever browser pages open in; `settingsSearch`: a search left there would hide them.)
+      setUi({ settingsCategory: 'browser', settingsBrowser: card.browser ?? null, settingsSearch: '', recording: null });
       void host.send('openLauncher', { settings: true });
     }
   }
@@ -2429,7 +2430,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'launcher.more': setUi({ launcher: { ...ui.launcher, allArchived: !ui.launcher?.allArchived } }); return true;
       case 'settings.toggle': setUi({ settingsOpen: !ui.settingsOpen, recording: null }); return true;
       case 'settings.run': return (settingsAction(info)?.controls ?? behaviors.settings).run(arg);
-      case 'settings.category': setUi({ settingsCategory: arg, settingsSearch: '', recording: null }); return true;
+      case 'settings.category': setUi({ settingsCategory: arg, settingsBrowser: null, settingsSearch: '', recording: null }); return true;
       // The palette's own rows (shared/search.ts `local` actions).
       // A command (margin-core library/commands.rs): its steps in order, each an action checked and run as Margin's own.
       case 'palette.command': {

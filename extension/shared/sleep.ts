@@ -38,26 +38,55 @@ export function oldSleepPage(url: unknown): { url: string | null, title: string 
 // (www.example.com means example.com and its subdomains). Anything that
 // isn't a hostname is left out.
 const SITES_MAX = 200;
+/** One typed or saved entry's host; '' none. */
+function hostOf(entry: unknown): string {
+  const text = String(entry ?? '').trim().toLowerCase().replace(/^\*\./, '');
+  if (!text) return '';
+  let host;
+  try {
+    host = new URL(/^[a-z][a-z0-9+.-]*:\/\//.test(text) ? text : `http://${text}`).hostname;
+  } catch {
+    return '';
+  }
+  host = host.replace(/\.$/, '').replace(/^www\./, '');
+  return /^[a-z0-9.[\]:-]+$/.test(host) ? host : '';
+}
 /** @param input text (one per line, or separated by commas or spaces) or a list */
 export function siteList(input: unknown): string[] {
   const items = Array.isArray(input) ? input : String(input ?? '').split(/[\s,]+/);
   const out: string[] = [];
   for (const item of items) {
-    let text = String(item ?? '').trim().toLowerCase();
-    if (!text) continue;
-    text = text.replace(/^\*\./, '');
-    let host;
-    try {
-      host = new URL(/^[a-z][a-z0-9+.-]*:\/\//.test(text) ? text : `http://${text}`).hostname;
-    } catch {
-      continue;
-    }
-    host = host.replace(/\.$/, '').replace(/^www\./, '');
-    if (!host || !/^[a-z0-9.[\]:-]+$/.test(host) || out.includes(host)) continue;
+    const host = hostOf(item);
+    if (!host || out.includes(host)) continue;
     out.push(host);
     if (out.length >= SITES_MAX) break;
   }
   return out;
+}
+/**
+ * The same as a person types it, in Settings: `sites`, only addresses (a name with a dot, localhost, or a whole address
+ * with its http://); `wrong`, what isn't one, words that stand together together ("not a site" is one thing that's
+ * wrong, not three sites); `ports`, the sites kept that had a port, which the list doesn't look at. (`saved`: the ones it has, whatever they look like.)
+ */
+export function typedSites(input: string, saved: readonly string[] = []): { sites: string[], wrong: string[], ports: string[] } {
+  const sites: string[] = [], wrong: string[] = [], ports: string[] = [];
+  const add = (list: string[], v: string) => { if (!list.includes(v) && list.length < SITES_MAX) list.push(v); };
+  for (const part of input.split(/[\n,]+/)) {
+    let words: string[] = [];
+    const flush = () => { if (words.length) add(wrong, words.join(' ')); words = []; };
+    for (const word of part.trim().split(/\s+/).filter(Boolean)) {
+      const host = hostOf(word), port = /^(?:[a-z][a-z0-9+.-]*:\/\/)?[^/?#]*:\d+(?:[/?#]|$)/i.test(word);
+      const whole = /^https?:\/\//i.test(word);
+      // (Digits and dots alone: only a whole one, 192.168.0.1; `new URL` reads 1.2 as 1.0.0.2.)
+      const real = !!host && (whole || saved.includes(host) || port || host === 'localhost' || host.startsWith('[') || (/^[\d.]+$/.test(host) ? word.startsWith(host) : /[^.]\.[^.]*[a-z][^.]*$/.test(host)));
+      if (!real || (!whole && /^[a-z][a-z0-9+.-]*:\/\//i.test(word))) { words.push(word); continue; }
+      flush();
+      add(sites, host);
+      if (port) add(ports, host);
+    }
+    flush();
+  }
+  return { sites, wrong, ports };
 }
 
 // Whether a page's address is on the list (a site that never sleeps).

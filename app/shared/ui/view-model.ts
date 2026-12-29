@@ -114,13 +114,15 @@ export type UiState = {
   settingsNav?: boolean,
   /** The Settings page's category shown (ui/settings-form.ts SETTINGS_CATEGORIES); none: the first. */
   settingsCategory?: string | null,
+  /** Settings › Browsers: a browser whose steps were asked for while pages open in another. */
+  settingsBrowser?: string | null,
   /** What's typed in the Settings page's search field; while there's something, what it finds is shown for a category. */
   settingsSearch?: string,
   /** What Settings can put back while its page is open (ui/settings-form.ts). */
   settingsUndo?: import('./settings-form.ts').SettingsUndo | null,
   recording?: string | null,
   briefPreview?: import('./brief-settings.ts').BriefPreview | null,
-  settingsStatus?: Record<string, { text: string, error?: boolean } | undefined>,
+  settingsStatus?: import('./settings-form.ts').SettingsStatus,
   switchingTo?: number | string | null,
   /**
    * What's in front ahead of the state (ui/intents.ts): a row's tab after a close (`tab`, drawn as a switch's), a pin
@@ -686,7 +688,7 @@ export function settingsContent(state: Pick<State, 'settings' | 'spaces' | 'airT
   const spaceTheme = shownSpace && spaceThemesOn(platform?.features) ? spaceThemeId(shownSpace, state.settings, platform?.features) : null;
   const session = briefPage ? (ui.briefSession?.space === spaceId ? ui.briefSession : { space: spaceId, request: 0 }) : null;
   const preview = ui.briefPreview?.space === spaceId && ui.briefPreview.page === session?.request ? ui.briefPreview : null;
-  const all = settingsFields(state.settings, platform?.features ?? {}, { os: platform?.os, briefSession: session, briefPreview: preview, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, undo: ui.settingsUndo ?? null, browsers: platform?.browsers, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
+  const all = settingsFields(state.settings, platform?.features ?? {}, { os: platform?.os, briefSession: session, briefPreview: preview, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, browser: ui.settingsBrowser ?? null, undo: ui.settingsUndo ?? null, browsers: platform?.browsers, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
   const query = settingsPage && ui.settingsNav && !briefPage ? (ui.settingsSearch ?? '') : '', searching = !!query.trim();
   const fields = searching ? searchFields(all, query, offered) : settingsPage && ui.settingsNav ? fieldsIn(all, category) : all;
   if (settingsPage) {
