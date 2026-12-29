@@ -1,6 +1,6 @@
 /* The New Tab page: a bright desktop in the space's colour, light rising over its edge, drawn with gradients alone; the pins
    as its icons, one window of glass on it. */
-.aero .launcher { --desk: var(--space-color); --desk-shade: linear-gradient(#0000, #0000); position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: center; height: 100%; box-sizing: border-box; padding: clamp(16px, 13vh, 150px) 24px 40px; overflow: hidden auto; overscroll-behavior: none; font: 13px/1.35 var(--k-font);
+.aero .launcher { --desk: var(--space-color); --desk-shade: linear-gradient(#0000, #0000); position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: center; height: 100%; padding: clamp(16px, 13vh, 150px) 24px 40px; overflow: hidden auto; overscroll-behavior: none; font: 13px/1.35 var(--k-font);
   background:
     var(--desk-shade),
     linear-gradient(203deg, #fff0 41%, light-dark(rgb(255 255 255 / 15%), rgb(255 255 255 / 5%)) 41.3%, #fff0 52%),
@@ -15,8 +15,8 @@
 .aero .launcher:has(.pin-tiles) { --desk-shade: linear-gradient(90deg, light-dark(rgb(3 32 70 / 54%), rgb(0 6 14 / 34%)) 150px, #03204600 400px); }
 /* The icons on the desktop: down the left side, or in a row over the window where there's no room beside it. */
 .aero .pin-tiles { justify-self: start; position: absolute; top: 14px; left: 10px; bottom: 14px; display: grid; grid-auto-flow: column; grid-template-rows: repeat(auto-fill, 92px); grid-auto-columns: 88px; align-content: start; gap: 4px 2px; margin: 0; padding: 0; list-style: none; }
-.aero .launcher .tile { display: flex; flex-direction: column; align-items: center; gap: 5px; box-sizing: border-box; height: 92px; padding: 9px 5px 3px; border: 1px solid transparent; border-radius: 3px; color: #ffffff; text-decoration: none; }
-.aero .launcher .tile:is(:hover, :focus-visible) { border-color: #fff9; background: linear-gradient(rgb(255 255 255 / 34%), rgb(255 255 255 / 16%)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 24%); }
+.aero .launcher .tile { display: flex; flex-direction: column; align-items: center; gap: 5px; height: 92px; padding: 9px 5px 3px; border: 1px solid transparent; border-radius: 3px; color: #fff; text-decoration: none; }
+.aero .launcher .tile:is(:hover, :focus-visible) { border-color: #fff9; background: var(--w-caption-idle); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 24%); }
 .aero .launcher .tile:active { background: linear-gradient(#fff3, rgb(255 255 255 / 32%)); }
 .aero .launcher .tile .avatar { flex: none; width: 36px; height: 36px; border-radius: 5px; box-shadow: 0 2px 5px rgb(0 0 0 / 32%); }
 .aero .launcher .tile img.avatar.app { width: 42px; height: 42px; margin: -3px; border-radius: 0; box-shadow: none; }
@@ -32,7 +32,7 @@
 .aero .desk-name { color: var(--w-glass-ink); font-size: 15px; text-shadow: var(--w-halo); }
 .aero .launcher .search-field { flex: 1; min-width: 0; position: relative; }
 .aero .launcher .search-field svg { position: absolute; right: 9px; top: 8px; width: 16px; height: 16px; color: var(--k-muted); pointer-events: none; }
-.aero .launcher .launcher-query { box-sizing: border-box; width: 100%; height: 32px; padding: 0 32px 0 10px; border: var(--w-glass-border); border-radius: 2px; outline: none; background: light-dark(rgb(255 255 255 / 92%), rgb(9 17 27 / 82%)); box-shadow: 0 0 0 1px var(--w-shine); color: var(--k-fg); font: 15px/1.3 var(--k-font); }
+.aero .launcher .launcher-query { width: 100%; height: 32px; padding: 0 32px 0 10px; border: var(--w-glass-border); border-radius: 2px; outline: none; background: light-dark(rgb(255 255 255 / 92%), rgb(9 17 27 / 82%)); box-shadow: 0 0 0 1px var(--w-shine); color: var(--k-fg); font: 15px/1.3 var(--k-font); }
 .aero .launcher .launcher-query::placeholder { color: var(--k-muted); font-style: italic; }
 .aero .launcher .launcher-query:focus { border-color: var(--w-field-on); background: var(--w-field); }
 .aero .desk-sheet { min-height: 132px; padding: 12px 13px 13px; }

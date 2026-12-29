@@ -12,7 +12,7 @@
 .teenage-engineering .te-lamp { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #4a494f; }
 .teenage-engineering.loading .te-lamp { background: #58a6ff; }
 .teenage-engineering .te-day { flex: 1; min-width: 0; overflow: hidden; }
-.teenage-engineering .te-time { flex: none; color: var(--glass-ink); font: 10.5px/13px var(--seg); }
+.teenage-engineering .te-time { flex: none; color: var(--glass-ink); font: 11px/13px var(--seg); }
 .teenage-engineering .te-page { display: block; min-height: 21px; margin-top: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; font-weight: 300; line-height: 21px; }
 .teenage-engineering .margin-sidebar .address .host { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--glass-dim); font: 500 12px/16px var(--tech); }
 .teenage-engineering .margin-sidebar .address .hint { color: var(--glass-ink); font: 400 13px/16px var(--k-font); }

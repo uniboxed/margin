@@ -10,12 +10,12 @@
   .arcadia.dots .margin-sidebar .space-title { height: 34px; padding-top: 0; font: 20px/32px var(--matrix); }
 }
 /* What it can do, in the count's place. */
-.dots .margin-sidebar .space-title > :is(.title-chevron, .title-more) { position: absolute; bottom: 5px; display: grid; place-items: center; width: 28px; height: 28px; margin: 0; padding: 0; border-radius: 14px; background: var(--card); color: var(--k-fg); visibility: hidden; }
+.dots .margin-sidebar .space-title > :is(.title-chevron, .title-more) { position: absolute; bottom: min(5px, 50% - 14px); display: grid; place-items: center; width: 28px; height: 28px; margin: 0; padding: 0; border-radius: 14px; background: var(--card); color: var(--k-fg); visibility: hidden; }
 .dots .margin-sidebar .title-chevron { right: 38px; }
 .dots .margin-sidebar .title-more { right: 8px; }
 .dots .margin-sidebar .space-title:is(:hover, :focus-within) > :is(.title-chevron, .title-more) { visibility: visible; }
-.dots .margin-sidebar .space-title:is(:hover, :focus-within) > .dots-count { visibility: hidden; }
-.dots .margin-sidebar .space-title:is(:hover, :focus-within) > .title:not(.m-renaming) { margin-right: 28px; }
+.dots .margin-sidebar .space-title:is(:hover, :focus-within) > .dots-count { display: none; }
+.dots .margin-sidebar .space-title:is(:hover, :focus-within) > .title:not(.m-renaming) { margin-right: 58px; }
 .dots .margin-sidebar .space-title > button:hover { background: var(--k-active); }
 .dots .margin-sidebar .space-title > button:active { background: var(--turned); color: var(--on-turned); }
 .dots .margin-sidebar .space-title > button:focus-visible { outline: var(--focus); outline-offset: -2px; }
@@ -25,7 +25,7 @@
 .dots .margin-sidebar .title-chevron[aria-expanded="false"] { visibility: visible; right: 8px; }
 .dots .margin-sidebar .space-title:is(:hover, :focus-within) > .title-chevron[aria-expanded="false"] { right: 38px; }
 .dots .margin-sidebar .space-title:has(> .title-chevron[aria-expanded="false"]) > .dots-count { display: none; }
-.dots .margin-sidebar .space-title:has(> .title-chevron[aria-expanded="false"]) > .title:not(.m-renaming) { margin-right: 28px; }
+.dots .margin-sidebar .space-title:not(:hover, :focus-within):has(> .title-chevron[aria-expanded="false"]) > .title:not(.m-renaming) { margin-right: 28px; }
 .dots .margin-sidebar .space-title > .m-renaming[contenteditable][contenteditable] ~ :is(.dots-count, button) { display: none; }
 .dots .margin-sidebar .space-title.m-drop-into { background: var(--k-active); }
 .dots[m-starting] .space-title > .title { color: transparent; background: none; }

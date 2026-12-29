@@ -1,16 +1,16 @@
 /* An Easel: a window of glass, its paper white with dots, its tools on the strip Paint had, its notes the desktop's sticky
    ones. */
 @layer margin-easels {
-  .ui-window { padding: 0 7px 7px; border-radius: 7px; background: var(--w-veil), var(--w-light) 0 0 / max(100%, 1100px) max(100%, 700px), var(--frame); box-shadow: var(--w-dialog-shadow); font: 13px/1.35 var(--k-font); }
+  .ui-window { padding: 0 7px 7px; border-radius: 7px; background: var(--w-dialog); box-shadow: var(--w-dialog-shadow); font: 13px/1.35 var(--k-font); }
   .ui-bar { min-height: 40px; padding: 4px 2px; border: 0; background: none; color: var(--w-glass-ink); }
   .ui-title, header output { color: var(--w-glass-ink); font: 14px/1.4 var(--k-font); text-shadow: var(--w-halo); letter-spacing: 0; opacity: 1; }
   .ui-bar .ui-field { height: 27px; font: 14px/1.4 var(--k-font); }
-  .more summary { box-sizing: border-box; height: 26px; border: 1px solid var(--w-btn-edge); border-radius: 3px; background: var(--w-btn); box-shadow: var(--w-gloss); color: light-dark(#111111, #f2f7fc); }
+  .more summary { box-sizing: border-box; height: 26px; border: 1px solid var(--w-btn-edge); border-radius: 3px; background: var(--w-btn); box-shadow: var(--w-gloss); color: var(--w-btn-ink); }
   .more summary:hover, .more[open] summary { border-color: var(--w-btn-hov-edge); background: var(--w-btn-hov); }
   .more > div { border: 0; border-radius: 3px; background: var(--w-pane); box-shadow: 0 0 0 1px var(--w-rim), 0 6px 18px rgb(0 0 0 / 38%); }
   .sharing { border: 0; border-bottom: 1px solid var(--k-line); background: var(--w-face); box-shadow: 0 0 0 1px var(--w-rim); }
-  .ui-list { background-color: var(--w-pane); box-shadow: 0 0 0 1px var(--w-rim), 0 0 0 2px var(--w-shine); }
-  .grid { flex: 1; min-height: 0; gap: 8px; padding: 16px; background: var(--w-pane); box-shadow: 0 0 0 1px var(--w-rim), 0 0 0 2px var(--w-shine); }
+  .ui-list { background-color: var(--w-pane); box-shadow: var(--w-glass-edge); }
+  .grid { flex: 1; min-height: 0; gap: 8px; padding: 16px; background: var(--w-pane); box-shadow: var(--w-glass-edge); }
   nav { gap: 1px; padding: 3px 5px; border: 1px solid var(--w-strip-line); border-radius: 3px; background: var(--w-strip); box-shadow: 0 2px 7px rgb(0 0 0 / 24%); color: var(--w-ink); }
   nav button { min-height: 28px; border: 1px solid transparent; border-radius: 3px; font: 13px/1.2 var(--k-font); }
   nav button:not(.swatch):hover { border-color: var(--w-hov-edge); background: var(--w-hov); box-shadow: none; }
@@ -21,7 +21,7 @@
   article textarea, article input { border-radius: 0; }
   article.link { border-top: 5px solid var(--m-stripe); }
   figure, figure img { border-radius: 0; }
-  figure { box-shadow: 0 0 0 4px light-dark(#ffffff, #33475a), 0 0 0 5px light-dark(#c3ced9, #0b1219), 2px 4px 9px rgb(0 0 0 / 30%); }
+  figure { box-shadow: 0 0 0 4px light-dark(#fff, #33475a), 0 0 0 5px light-dark(#c3ced9, #0b1219), 2px 4px 9px rgb(0 0 0 / 30%); }
   .grid button { border: 1px solid transparent; border-radius: 3px; background: none; box-shadow: none; font: 13px/1.35 var(--k-font); }
   .grid button:hover { border-color: var(--w-hov-edge); background: var(--w-hov); box-shadow: var(--w-gloss); }
   .grid svg { width: 48px; height: 48px; }

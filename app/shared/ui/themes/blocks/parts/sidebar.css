@@ -22,6 +22,8 @@
 /* Out over the page: the same column, drawn across from the window's edge. The frame round it is the line, black over a space's
    own background too. */
 .arcadia.blocks:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom)); border-radius: 0; outline: 0; --half: calc(var(--panel-x) / 2); --aside: calc(var(--half) * -1 * var(--m-toward-page, 1)); box-shadow: var(--aside) calc(-1 * var(--half)) 0 var(--half) var(--line), var(--aside) var(--half) 0 var(--half) var(--line); transform: translateX(calc(-100% - var(--panel-x))); visibility: hidden; transition: transform 180ms cubic-bezier(.7, 0, 1, .5), visibility 0s linear 180ms; }
+/* The frame is ink. The open field below the tabs keeps its paper, even while changing spaces. */
+.blocks.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]):not([m-background], [m-space-blend-background], [m-space-blend-drawn]) .margin-sidebar { background: color-mix(in srgb, var(--frame-own), var(--frame-to) calc(var(--m-space-blend, 0) * 100%)); }
 .arcadia.blocks[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 220ms var(--slide); }
 .blocks.m-resizing .margin-sidebar { transition: none !important; }
 

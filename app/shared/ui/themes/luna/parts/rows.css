@@ -1,7 +1,9 @@
 /* The lists: panels of links on pale blue. The pins are the space's panel, today's tabs their own; the row in front is
    filled blue, a name is underlined under the pointer. */
 .luna .tab-viewport { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.luna .margin-sidebar .tabs-section { flex: 1; min-height: 0; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad) 121px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.luna .margin-sidebar .tabs-section { flex: 1; min-height: 0; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+/* Leave room to scroll past the last tab without making the list overlap the player in a low window. */
+.luna .margin-sidebar .tabs-section::after { content: ""; display: block; height: 121px; }
 .luna .margin-sidebar :is(.pins, .tabs) { display: flex; flex-direction: column; gap: var(--k-gap); box-sizing: border-box; padding: 5px 0; border: 1px solid var(--x-body-edge); border-top: 0; background: var(--x-body); color: var(--x-link); }
 .luna .margin-sidebar .pins { position: relative; }
 .luna .margin-sidebar .pins:not(.has), .luna .margin-sidebar .pins:not(.expanded) { display: none; }

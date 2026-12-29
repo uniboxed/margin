@@ -22,20 +22,20 @@
 .arcadia.aero .site-card :is(section, footer) button { justify-content: center; padding: 0; }
 .arcadia.aero .site-card .site-actions button { height: 32px; border-color: var(--w-btn-edge); background: var(--w-btn); box-shadow: var(--w-gloss); }
 .arcadia.aero .site-card .site-actions button:enabled:is(:hover, [aria-expanded="true"]) { border-color: var(--w-btn-hov-edge); background: var(--w-btn-hov); }
-.arcadia.aero .site-card .site-actions button:enabled:active { background: var(--w-btn-down); box-shadow: inset 0 1px 3px rgb(0 0 0 / 26%); }
+.arcadia.aero .site-card .site-actions button:enabled:active { background: var(--w-btn-down); box-shadow: var(--w-sunken); }
 .arcadia.aero .site-card .site-actions svg { width: 18px; height: 18px; }
 .arcadia.aero .site-card .site-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .arcadia.aero .site-card .site-manage { grid-column: 1 / -1; }
 .arcadia.aero .site-tiles > div { position: relative; }
 .arcadia.aero .site-card .site-tiles > button, .arcadia.aero .site-card .site-pin { height: 34px; border-color: var(--w-idle-edge); background: var(--w-idle); box-shadow: var(--w-gloss); font-size: 15px; color: var(--w-ink); }
 .arcadia.aero .site-card .site-pin m-ext-icon { width: 20px; height: 20px; }
-.arcadia.aero .site-tiles button[data-tool="pin"] { position: absolute; right: -3px; bottom: -3px; width: 20px; height: 20px; border-color: light-dark(#6d7f93, #0a1118); border-radius: 3px; background: linear-gradient(light-dark(#ffffff, #4a5d70), light-dark(#d9e2ec, #26343f)); }
+.arcadia.aero .site-tiles button[data-tool="pin"] { position: absolute; right: -3px; bottom: -3px; width: 20px; height: 20px; border-color: light-dark(#6d7f93, #0a1118); border-radius: 3px; background: linear-gradient(light-dark(#fff, #4a5d70), light-dark(#d9e2ec, #26343f)); }
 .arcadia.aero .site-tiles button[data-tool="pin"]::before { content: ""; position: absolute; inset: -3px -2px -2px -3px; }
 .arcadia.aero .site-tiles [data-tool="pin"] svg { width: 11px; height: 11px; }
 .arcadia.aero .site-card button.site-setting { gap: 9px; height: 42px; padding: 0 5px; color: inherit; font: 13px/16px var(--k-font); }
 .arcadia.aero .site-setting > * { pointer-events: none; }
 .arcadia.aero .site-setting small { padding: 0; }
-.arcadia.aero .site-setting svg { box-sizing: border-box; width: 26px; height: 26px; padding: 1px; }
+.arcadia.aero .site-setting svg { width: 26px; height: 26px; padding: 1px; }
 .arcadia.aero .site-setting[aria-pressed="false"] svg { opacity: 0.5; filter: grayscale(1); }
 .arcadia.aero .site-card .site-setting[aria-pressed]::after { content: none; }
 .arcadia.aero .site-card .site-setting[aria-pressed="true"] small { color: light-dark(#23701f, #93dd85); }
@@ -49,7 +49,7 @@
 @media (prefers-reduced-motion: no-preference) { .arcadia.aero m-site-panel { animation: aero-balloon 150ms ease-out; } }
 @layer margin-site-panel {
   /* The extensions' list: one that's pinned has its pin filled, as in the tiles; the others' are plain. */
-  :host:not(.site-card) button[data-tool=pin][aria-pressed=true] { border-radius: 3px; background: linear-gradient(light-dark(#d6ecf9, #2b5f82), light-dark(#a6d3ef, #17405c)); box-shadow: inset 0 0 0 1px light-dark(#3c7fb1, #6fbfe8); color: light-dark(#0b3a5b, #ffffff); }
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=true] { border-radius: 3px; background: linear-gradient(light-dark(#d6ecf9, #2b5f82), light-dark(#a6d3ef, #17405c)); box-shadow: inset 0 0 0 1px light-dark(#3c7fb1, #6fbfe8); color: light-dark(#0b3a5b, #fff); }
   /* (Under the pointer, still there as it's pressed, too: the full one brighter, an empty edge round the others.) */
   :host:not(.site-card) button[data-tool=pin][aria-pressed=true]:enabled:hover { background: linear-gradient(light-dark(#e8f6fe, #3b7ba6), light-dark(#bfe2f7, #215878)); }
   :host:not(.site-card) button[data-tool=pin][aria-pressed=false]:enabled:hover { background: none; box-shadow: inset 0 0 0 1px light-dark(rgb(60 127 177 / 55%), rgb(111 191 232 / 55%)); }
