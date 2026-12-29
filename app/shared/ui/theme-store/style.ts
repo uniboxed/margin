@@ -126,6 +126,7 @@ h1{font-size:25px;line-height:1.15;font-weight:680;letter-spacing:-.018em}
 .lead{font-size:15.5px;line-height:1.5;max-width:64ch;margin-top:26px;text-wrap:pretty;user-select:text;-webkit-user-select:text}
 .one h2{font-size:17px;font-weight:650;margin:30px 0 4px}
 .oh{display:flex;align-items:flex-end;gap:12px;margin:30px 0 2px;min-height:30px}.one .oh h2{margin:0 auto 0 0}
+.oh .again{display:flex;align-items:center;gap:10px;text-align:right}
 .soft{color:var(--m-soft)}
 .link{color:var(--m-key);text-decoration:underline;text-underline-offset:2px;border-radius:4px}.link:hover{text-decoration-thickness:2px}
 .options{max-width:820px}.opts{margin-top:8px}
