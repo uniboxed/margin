@@ -208,11 +208,11 @@ export function briefFields(briefAi: unknown, smart: SmartState, status: Status,
   const head: any[] = [];
   if (!page) {
     head.push(make({ id: SMART_ON, kind: 'toggle', label: 'Smart Intelligence', checked: smart.on,
-      help: 'Ask, your Brief and Calendar. Your pages, text and events stay on this Mac.' }));
+      help: 'Ask, your local Brief and Calendar. You choose which AI answers questions.' }));
     if (!smart.on) return [...head, make({ id: 'smartOff', kind: 'info', label: 'Smart Intelligence is off. Turn it on to use Ask, your Brief, morning updates and Calendar.' })];
     head.push(
       make({ id: 'smartFeaturesGroup', kind: 'group', label: 'Features' }),
-      make({ id: SMART_ASK, kind: 'toggle', label: 'Ask', checked: smart.ask, help: 'Right-click a tab or app to ask about it. Chat stays on this Mac.' }),
+      make({ id: SMART_ASK, kind: 'toggle', label: 'Ask', checked: smart.ask, help: 'Ask about Margin or a tab. A web AI receives your question and details from Margin.' }),
       make({ id: SMART_LOCAL, kind: 'toggle', label: 'Local Brief', checked: smart.local, help: 'Group recent tabs and write a cited Brief of your activity, on this Mac. Morning updates need it.' }),
       ...(smart.local ? [make({ id: SMART_MORNING, kind: 'toggle', label: 'Morning updates', checked: smart.morning, help: 'Prepare your Brief automatically each morning, for one space you choose.' })] : []),
       make({ id: SMART_APPS, kind: 'toggle', label: 'App activity', checked: smart.apps, help: 'Include the names of apps shown in a space, and when, in your Brief. No window contents are read.' }),
@@ -230,8 +230,8 @@ export function briefFields(briefAi: unknown, smart: SmartState, status: Status,
     ...(page || !smart.ask ? [] : [
       make({ id: 'briefChatGroup', kind: 'group', label: 'Ask Smart Intelligence' }),
       make({ id: 'briefChatHelp', kind: 'info', label: st.onDevice
-        ? 'Right-click the active tab or app to ask a question. Only its title is included until you attach text. Chat stays on this Mac.'
-        : 'Chat requires Apple Intelligence on macOS 26 or later. Check Apple Intelligence in System Settings.' }),
+        ? 'Ask about the active tab or app. Check what will be sent before choosing a web AI.'
+        : 'To ask on this Mac without a web AI, check Apple Intelligence in System Settings.' }),
     ]),
     // The Brief page opens from here; its own features (morning, calendar, app activity) have their switches above, so
     // Open Brief stays even with Local Brief off. On the page, the local-Brief rows appear only with it on.
