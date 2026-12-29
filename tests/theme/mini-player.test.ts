@@ -43,6 +43,7 @@ const PLAYERS: Record<string, number[]> = {
   nextstep: [141, 118],
   platinum: [82, 82],
   ubuntu: [60, 60],
+  raycast: [48, 48],
 };
 
 for (const [name, engine] of ENGINES) {
