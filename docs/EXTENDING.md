@@ -64,7 +64,7 @@ Words that name an OS's own things ("macOS asks you to confirm") are in `extensi
 A theme made from words is drawn on the blank window (`app/shared/ui/themes/blank/`, decisions/2026-12-29-a-made-theme-is-ten-words-on-a-blank-window.md).
 
 1. A value more in its field in `app/shared/ui/theme-fields.ts`: its name, what a change to it is called, and words people say for it.
-2. How it's drawn. A tab shape, favorites, a feel, a window's shape, the tab in front: `blank/recipes/<field>-<value>.css`, with the variables of `madeSheet` (`theme-made.ts`); a tab shape says its height in `THING` there. A pattern: a line in `theme-patterns.ts`, and in `SHADE` how much darker its darkest spot is. Icons: a set in `themes/packages.ts` `ICON_SETS`, drawn for Margin.
+2. How it's drawn. A tab shape, favorites, a feel, a window's shape, the tab in front: `blank/recipes/<field>-<value>.css`, with the variables of `madeSheet` (`theme-made.ts`); a tab shape says its height in `THING` there. A pattern: a line in `theme-patterns.ts`, and in `SHADE` how much darker its darkest spot is. A picture at the bottom: a case in `footOf` there, land made with `near`, `mid` and `far`, which keep the words on it readable. Icons: a set in `themes/packages.ts` `ICON_SETS`, drawn for Margin.
 3. When it's chosen: a rule in `theme-words.ts` (what people say, and what it goes with), and a ready look or two in `ready-looks.ts`.
 4. Look at it: `node scripts/theme-wishes.ts --out <folder> --only "<ready look>"`, light and dark, and `node scripts/theme-audit.ts "blank:<ready look>"`.
 

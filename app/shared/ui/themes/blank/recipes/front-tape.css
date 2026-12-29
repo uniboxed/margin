@@ -1,0 +1,2 @@
+/* A strip of paper tape, torn at both ends, not quite level. */
+.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row):is(.active, .active:hover) { --row: transparent; color: var(--k-surface-fg); border-radius: 0; rotate: -.7deg; box-shadow: none; background: repeating-linear-gradient(115deg, rgb(255 255 255 / 26%) 0 5px, #0000 5px 12px), var(--b-p1); clip-path: polygon(3px 0, 100% 0, calc(100% - 4px) 17%, 100% 33%, calc(100% - 4px) 50%, 100% 67%, calc(100% - 4px) 84%, 100% 100%, 0 100%, 4px 84%, 0 67%, 4px 50%, 0 33%, 4px 17%, 0 0); }

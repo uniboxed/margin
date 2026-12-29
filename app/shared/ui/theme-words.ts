@@ -1,9 +1,9 @@
 // A theme from ten words. Somebody says a mood, a place or a thing; an AI (or a ready look, ui/ready-looks.ts) fills in ten
-// words; what those mean for a whole window is said here: the taste is this file. So the smallest model makes a theme as
+// words, thirteen at the most; what those mean for a whole window is said here: the taste is this file. So the smallest model makes a theme as
 // carefully made as the largest, and none can make one that can't be read.
 //
 // The ten: what it looks like, the color that covers most, the one that stands out, light or dark, letters, corners, room,
-// pattern, tabs, a name. From them come the rest: what panels are made of, the window's shape, how favorites are drawn,
+// pattern, tabs, a name. Three more that may be left out: the picture at the bottom, favorites, the tab in front. From them come the rest: what panels are made of, the window's shape, how favorites are drawn,
 // which icons, the face of the space's name. First by what's in the picture (`CUES`), then by the tabs, the pattern and the
 // letters (`WITH`); then the rules between them (`settle`).
 import { ALSO, colorHex, COLOR_NAMES, colorSaid } from './palette.ts';
@@ -13,6 +13,7 @@ import type { MadeValues } from './theme-made.ts';
 /** The ten words, as they're asked for. */
 export interface Words {
   scene?: string, ground: string, accent: string, light?: string, font?: string, corners?: string, room?: string, pattern?: string, tabs?: string, name?: string,
+  foot?: string, favorites?: string, front?: string,
 }
 /** What each may be: the closed lists an AI chooses from (ui/theme-fields.ts has their names for people). */
 export const WORDS = Object.freeze({
@@ -20,8 +21,12 @@ export const WORDS = Object.freeze({
   font: ['plain', 'rounded', 'serif', 'typewriter', 'handwritten', 'mono', 'condensed', 'geometric', 'pixel'],
   corners: ['square', 'slightly round', 'round', 'very round'],
   room: ['tight', 'normal', 'roomy'],
-  pattern: ['none', 'paper', 'grid', 'dots', 'stripes', 'gingham', 'linen', 'wood', 'tiles', 'leaves', 'waves', 'clouds', 'rain', 'stars', 'rays', 'scanlines', 'confetti'],
+  pattern: ['none', 'paper', 'grid', 'dots', 'stripes', 'gingham', 'linen', 'wood', 'tiles', 'leaves', 'waves', 'clouds', 'rain', 'snow', 'stars', 'rays', 'scanlines', 'confetti'],
   tabs: ['plain', 'pills', 'cards', 'folders', 'tickets', 'cassettes', 'stickers', 'books', 'keys', 'lines'],
+  // (Left out, or `any`: by what's in the picture.)
+  foot: ['any', 'none', 'lights', 'city', 'hills', 'mountains', 'trees', 'sea', 'flowers'],
+  favorites: ['any', 'tiles', 'circles', 'drops', 'jars', 'tickets', 'stamps', 'polaroids', 'keys', 'tray', 'list', 'bare'],
+  front: ['any', 'fill', 'accent', 'glow', 'outline', 'underline', 'bar', 'tape', 'stamp', 'invert'],
 } as const);
 export interface Made { name: string, values: MadeValues }
 type Values = Record<string, string | number>;
@@ -36,42 +41,46 @@ const CUES: readonly [RegExp, Values][] = ([
   [/chalk(?:board)?|blackboard|classroom/, { feel: 'paper', nameFont: 'chalk', nameSize: 'large', icons: 'sketch', favorites: 'bare', front: 'outline', lines: 'none' }],
   [/newspaper|broadsheet|gazette|morning edition|headline/, { feel: 'print', window: 'plain', nameFont: 'elegant', nameSize: 'huge', favorites: 'bare', icons: 'thin', siteIcons: 'quiet', front: 'invert', shadow: 'none' }],
   [/magazine|fashion|runway|vogue|editorial|atelier/, { feel: 'print', window: 'title', nameFont: 'elegant', nameSize: 'huge', nameCase: 'capitals', favorites: 'bare', icons: 'thin', siteIcons: 'quiet', shadow: 'none' }],
-  [/comic|cartoon|pop art|superhero/, { feel: 'ink', nameFont: 'heavy', nameSize: 'large', nameCase: 'capitals', icons: 'solid', favorites: 'tiles', lines: 'strong' }],
+  [/comic|cartoon|pop art|superhero/, { feel: 'ink', nameFont: 'heavy', nameSize: 'large', nameCase: 'capitals', icons: 'solid', favorites: 'tiles', lines: 'strong', foot: 'city' }],
   [/arcade|8-bit|game|pixel|console/, { feel: 'screen', window: 'desktop', nameFont: 'pixel', nameSize: 'normal', icons: 'pixel', favorites: 'tray', front: 'invert', lines: 'strong' }],
   [/terminal|hacker|mainframe|phosphor|coder?|command line/, { feel: 'screen', window: 'taskbar', icons: 'square', favorites: 'list', front: 'invert', nameCase: 'small' }],
-  [/neon|cyber\w*|nightclub|tokyo|city at night|synthwave/, { feel: 'neon', window: 'dock', icons: 'thin', nameFont: 'condensed', nameSize: 'large', nameCase: 'capitals', favorites: 'tiles', front: 'outline' }],
+  [/neon|cyber\w*|nightclub|tokyo|city at night|synthwave/, { feel: 'neon', window: 'dock', icons: 'thin', nameFont: 'condensed', nameSize: 'large', nameCase: 'capitals', favorites: 'tiles', front: 'outline', foot: 'city' }],
   [/space ?(?:ship|craft|station|program)|rocket|cockpit|apollo|control room|mission/, { feel: 'metal', window: 'frame', icons: 'dots', nameFont: 'poster', nameCase: 'capitals', nameSize: 'normal', favorites: 'keys' }],
   [/tape|cassette|mixtape|boombox|walkman/, { feel: 'metal', window: 'plain', icons: 'solid', nameFont: 'marker', nameSize: 'large', favorites: 'keys' }],
   [/hi-?fi|stereo|radio|synthesi[sz]er|studio|amplifier/, { feel: 'metal', window: 'taskbar', icons: 'dots', nameFont: 'poster', nameCase: 'small', nameSize: 'large', favorites: 'circles', rows: 'normal' }],
   [/workshop|garage|machine|factory|engine|tool/, { feel: 'metal', window: 'desktop', icons: 'square', nameFont: 'condensed', nameCase: 'capitals', nameSize: 'large', favorites: 'keys' }],
   [/library|reading room|bookshop|scholar|old books|study/, { feel: 'wood', window: 'plain', icons: 'etched', nameFont: 'engraved', nameSize: 'normal', favorites: 'tray' }],
   [/law|attorney|detective|noir|bureau|office/, { feel: 'wood', window: 'title', icons: 'etched', nameFont: 'typewriter', nameSize: 'normal', nameCase: 'capitals', favorites: 'tray' }],
-  [/cabin|lodge|log fire|sauna|ski/, { feel: 'wood', window: 'dock', icons: 'round', nameFont: 'slab', nameSize: 'large', favorites: 'circles' }],
-  [/kitchen|picnic|grandm\w*|granny|cottage|bakery|jam|quilt/, { feel: 'cloth', window: 'plain', icons: 'round', nameFont: 'script', nameSize: 'large', favorites: 'circles', lines: 'none' }],
+  [/cabin|lodge|log fire|sauna|ski/, { feel: 'wood', foot: 'trees', window: 'dock', icons: 'round', nameFont: 'slab', nameSize: 'large', favorites: 'circles' }],
+  [/kitchen|picnic|grandm\w*|granny|cottage|bakery|jam/, { feel: 'cloth', window: 'plain', icons: 'round', nameFont: 'script', nameSize: 'large', favorites: 'jars', lines: 'none' }],
+  [/quilt|sewing|patchwork/, { feel: 'cloth', window: 'plain', icons: 'round', nameFont: 'script', nameSize: 'large', favorites: 'circles', lines: 'none' }],
   [/cinema|matinee|theat(?:er|re)|movie|film/, { feel: 'plain', window: 'title', icons: 'solid', nameFont: 'slab', nameCase: 'capitals', nameSize: 'large', favorites: 'stamps', shadow: 'deep' }],
   [/birthday|celebration|new year/, { feel: 'ink', window: 'taskbar', nameFont: 'heavy', nameSize: 'huge', icons: 'solid', favorites: 'circles', lines: 'strong', gap: 16, patternStrength: 'strong' }],
   [/memphis|party|confetti/, { feel: 'ink', window: 'dock', nameFont: 'heavy', nameSize: 'huge', icons: 'solid', favorites: 'circles', lines: 'strong', gap: 20, patternStrength: 'strong' }],
   [/circus|carnival|fair|fairground/, { feel: 'ink', nameFont: 'slab', nameSize: 'huge', icons: 'solid', favorites: 'circles', lines: 'strong' }],
-  [/art deco|deco|gatsby|jazz|grand hotel|ballroom/, { feel: 'glass', window: 'title', icons: 'thin', nameFont: 'engraved', nameCase: 'capitals', nameSize: 'large', favorites: 'tiles', lines: 'strong', front: 'outline' }],
-  [/garden|botanic\w*|herbarium|flower|meadow|greenhouse/, { feel: 'paper', window: 'sheet', icons: 'sketch', nameFont: 'script', nameSize: 'large', favorites: 'polaroids', lines: 'none' }],
+  [/art deco|deco|gatsby|jazz|grand hotel|ballroom/, { feel: 'glass', window: 'title', icons: 'thin', nameFont: 'engraved', nameCase: 'capitals', nameSize: 'large', favorites: 'tiles', lines: 'strong', front: 'outline', foot: 'city' }],
+  [/garden|botanic\w*|herbarium|flower|meadow|greenhouse/, { feel: 'paper', foot: 'flowers', front: 'tape', window: 'sheet', icons: 'sketch', nameFont: 'script', nameSize: 'large', favorites: 'polaroids', lines: 'none' }],
   [/japan\w*|zen|ryokan|tea ?house|stationery|muji|minimal\w*/, { feel: 'plain', window: 'frame', icons: 'thin', nameFont: 'serif', nameSize: 'small', favorites: 'bare', shadow: 'soft', lines: 'none', siteIcons: 'quiet', gap: 16 }],
   [/pool|swim\w*|summer|beach holiday|ice cream|popsicle/, { feel: 'clay', window: 'dock', icons: 'round', nameFont: 'rounded', nameSize: 'large', favorites: 'circles', lines: 'none' }],
   [/cand(?:y|ies)|bubblegum|marshmallow|toy|nursery|kid|bab(?:y|ies)/, { feel: 'clay', window: 'taskbar', icons: 'round', nameFont: 'rounded', nameSize: 'huge', favorites: 'circles', lines: 'none' }],
-  [/sea|sailor|harbo[u]?r|nautical|lighthouse|ocean|boat|fisher\w*/, { feel: 'cloth', window: 'title', icons: 'solid', nameFont: 'slab', nameCase: 'capitals', nameSize: 'large', favorites: 'circles', lines: 'strong' }],
-  [/rain|storm|fog|window ?pane/, { feel: 'glass', window: 'frame', icons: 'thin', nameFont: 'serif', nameSize: 'large', favorites: 'circles', lines: 'none' }],
-  [/star|night sky|galaxy|moon|planetarium|observatory/, { feel: 'glass', window: 'dock', icons: 'thin', nameFont: 'elegant', nameSize: 'large', favorites: 'circles', lines: 'none', shadow: 'deep' }],
+  [/sea|sailor|harbo[u]?r|nautical|lighthouse|ocean|boat|fisher\w*/, { feel: 'cloth', foot: 'sea', window: 'title', icons: 'solid', nameFont: 'slab', nameCase: 'capitals', nameSize: 'large', favorites: 'circles', lines: 'strong' }],
+  [/train|railway|sleeper/, { feel: 'plain', window: 'plain', icons: 'thin', nameFont: 'poster', nameCase: 'capitals', nameSize: 'large', favorites: 'tickets', lines: 'strong', foot: 'mountains' }],
+  [/rain(?:y|ing)?|drizzle|storm(?:y)?|fog(?:gy)?|window ?pane/, { feel: 'glass', window: 'plain', icons: 'thin', nameFont: 'rounded', nameSize: 'large', favorites: 'drops', front: 'glow', foot: 'lights', lines: 'none' }],
+  [/snow(?:y|ing)?|winter|frost|alps|mountain/, { feel: 'glass', window: 'frame', icons: 'thin', nameFont: 'elegant', nameSize: 'large', favorites: 'circles', foot: 'mountains', lines: 'none', shadow: 'soft' }],
+  [/star|night sky|galaxy|moon|planetarium|observatory/, { foot: 'hills', front: 'glow', feel: 'glass', window: 'dock', icons: 'thin', nameFont: 'elegant', nameSize: 'large', favorites: 'circles', lines: 'none', shadow: 'deep' }],
   [/blueprint|architect\w*|draft\w*|engineer\w*|graph paper|notebook|lab/, { feel: 'print', window: 'frame', icons: 'square', nameFont: 'condensed', nameCase: 'capitals', nameSize: 'large', favorites: 'tiles', front: 'underline', shadow: 'none' }],
-  [/scrapbook|diary|journal|sketchbook|postcard|travel|letters home/, { feel: 'paper', window: 'sheet', icons: 'sketch', nameFont: 'marker', nameSize: 'large', favorites: 'polaroids', lines: 'none' }],
-  [/post office|stamp|mail/, { feel: 'paper', window: 'title', icons: 'etched', nameFont: 'typewriter', nameCase: 'capitals', favorites: 'stamps' }],
+  [/scrapbook|diary|journal|sketchbook|postcard|travel|letters home/, { front: 'tape', feel: 'paper', window: 'sheet', icons: 'sketch', nameFont: 'marker', nameSize: 'large', favorites: 'polaroids', lines: 'none' }],
+  [/post office|stamp|mail/, { front: 'stamp', feel: 'paper', window: 'title', icons: 'etched', nameFont: 'typewriter', nameCase: 'capitals', favorites: 'stamps' }],
   [/70s|seventies|disco|lava|mid-?century|sixties|60s|eames/, { feel: 'plain', window: 'taskbar', icons: 'solid', nameFont: 'poster', nameCase: 'small', nameSize: 'huge', favorites: 'circles', lines: 'none' }],
-  [/skate|street|graffiti|punk|zine|band|gig/, { feel: 'ink', window: 'plain', icons: 'solid', nameFont: 'marker', nameSize: 'huge', favorites: 'tiles', lines: 'strong' }],
-  [/western|saloon|desert|ranch|cowboy|canyon/, { feel: 'wood', window: 'plain', icons: 'solid', nameFont: 'slab', nameCase: 'capitals', nameSize: 'large', favorites: 'tray' }],
+  [/skate|street ?(?:art|wear)|graffiti|punk|zine|band|gig/, { feel: 'ink', window: 'plain', icons: 'solid', nameFont: 'marker', nameSize: 'huge', favorites: 'tiles', lines: 'strong' }],
+  [/western|saloon|desert|ranch|cowboy|canyon/, { feel: 'wood', window: 'plain', icons: 'solid', nameFont: 'slab', nameCase: 'capitals', nameSize: 'large', favorites: 'tray', foot: 'mountains' }],
+  [/forest|woods|hiking|camping|campfire/, { feel: 'wood', window: 'plain', icons: 'round', nameFont: 'slab', nameSize: 'large', favorites: 'circles', foot: 'trees' }],
 ] as [RegExp, Values][]).map(([is, v]) => [new RegExp(`\\b(?:${is.source})(?:e?s)?\\b`), v]);
 /** What goes with a way of drawing tabs, a pattern, a way of writing, when the picture didn't say. */
 const WITH: Readonly<Record<string, Values>> = {
   'tabs.cassettes': { feel: 'metal', favorites: 'keys', icons: 'solid', nameFont: 'marker', nameSize: 'large' },
   'tabs.books': { feel: 'wood', favorites: 'tray', icons: 'etched', nameFont: 'engraved' },
-  'tabs.tickets': { favorites: 'stamps', icons: 'solid', nameFont: 'slab', nameCase: 'capitals', nameSize: 'large', window: 'title' },
+  'tabs.tickets': { favorites: 'tickets', icons: 'solid', nameFont: 'slab', nameCase: 'capitals', nameSize: 'large', window: 'title' },
   'tabs.folders': { feel: 'paper', favorites: 'tray', icons: 'etched', nameFont: 'typewriter', window: 'frame' },
   'tabs.cards': { feel: 'paper', favorites: 'polaroids', icons: 'sketch' },
   'tabs.stickers': { feel: 'ink', favorites: 'circles', icons: 'solid', nameFont: 'heavy', nameSize: 'large' },
@@ -88,9 +97,10 @@ const WITH: Readonly<Record<string, Values>> = {
   'pattern.tiles': { feel: 'clay', favorites: 'circles', window: 'dock' },
   'pattern.leaves': { feel: 'paper', window: 'sheet', nameFont: 'script', nameSize: 'large', favorites: 'polaroids', icons: 'sketch' },
   'pattern.waves': { feel: 'cloth', favorites: 'circles', nameFont: 'slab', nameSize: 'large' },
-  'pattern.clouds': { feel: 'clay', favorites: 'circles', icons: 'round', window: 'dock' },
-  'pattern.rain': { feel: 'glass', icons: 'thin', favorites: 'circles', window: 'frame' },
-  'pattern.stars': { feel: 'glass', icons: 'thin', favorites: 'circles', window: 'dock', nameFont: 'elegant', nameSize: 'large' },
+  'pattern.clouds': { foot: 'hills', feel: 'clay', favorites: 'circles', icons: 'round', window: 'dock' },
+  'pattern.rain': { feel: 'glass', icons: 'thin', favorites: 'drops', front: 'glow', foot: 'lights' },
+  'pattern.snow': { feel: 'glass', icons: 'thin', favorites: 'circles', foot: 'mountains' },
+  'pattern.stars': { front: 'glow', foot: 'hills', feel: 'glass', icons: 'thin', favorites: 'circles', window: 'dock', nameFont: 'elegant', nameSize: 'large' },
   'pattern.rays': { nameFont: 'engraved', nameCase: 'capitals', nameSize: 'large', window: 'title', icons: 'thin' },
   'pattern.scanlines': { feel: 'screen', icons: 'square', window: 'taskbar' },
   'pattern.confetti': { feel: 'ink', window: 'dock', nameFont: 'heavy', nameSize: 'huge', icons: 'solid', favorites: 'circles' },
@@ -107,7 +117,7 @@ const WITH: Readonly<Record<string, Values>> = {
 const BUSY = new Set(['cards', 'folders', 'tickets', 'cassettes', 'stickers', 'books', 'keys']);
 
 /** Patterns with room between their marks (and none at all): things can lie on them. */
-const OPEN = new Set(['none', 'clouds', 'confetti', 'stars', 'tiles', 'rain']);
+const OPEN = new Set(['none', 'clouds', 'confetti', 'stars', 'tiles', 'rain', 'snow']);
 
 /** The rules between words: what doesn't go with what, whoever asked for it. */
 function settle(v: Values): Values {
@@ -118,14 +128,16 @@ function settle(v: Values): Values {
     // (A thing drawn whole says which one is in front by itself.)
     delete out.front;
   }
-  if (out.tabs === 'pills') delete out.front;
+  if (out.tabs === 'pills' && out.front !== 'glow') delete out.front;
+  // (The rays come up from where the picture would stand, and scan lines and rules are for a page with nothing drawn on it.)
+  if (['rays', 'scanlines', 'paper', 'grid'].includes(out.pattern as string)) delete out.foot;
   if (out.tabs === 'lines' && out.front !== 'invert') delete out.front;
   if (out.corners === 'square' && (out.feel === 'clay')) out.feel = 'ink';
   if (out.feel === 'clay' && out.tabs === 'lines') out.feel = 'plain';
   if (out.feel === 'neon' && out.light !== 'dark') { out.feel = 'ink'; }
   if (out.favorites === 'list' && out.window === 'dock') out.window = 'plain';
   if (out.window === 'dock' && (out.nameSize === 'huge')) out.nameSize = 'large';
-  if (out.feel === 'print') { out.corners = 'square'; out.shadow = 'none'; }
+  if (out.feel === 'print') { out.corners = 'square'; out.shadow = 'none'; delete out.foot; }
   // (Letters that join up aren't read in capitals.)
   if (out.nameFont === 'script' || (out.nameFont ?? 'own') === 'own' && out.font === 'handwritten') delete out.nameCase;
   // (A strong pattern under words written by hand is too much of it.)
@@ -133,7 +145,7 @@ function settle(v: Values): Values {
   for (const [k, x] of Object.entries(out)) if (NOTHING[k] === x) delete out[k];
   return out;
 }
-const NOTHING: Readonly<Record<string, string | number>> = { light: 'auto', font: 'system', nameFont: 'own', nameSize: 'normal', nameCase: 'typed', pattern: 'none', patternStrength: 'normal', tabs: 'plain', rows: 'normal', favorites: 'tiles', window: 'plain', feel: 'plain', corners: 'normal', shadow: 'normal', lines: 'normal', icons: 'plain', siteIcons: 'color', gap: 9, front: 'own' };
+const NOTHING: Readonly<Record<string, string | number>> = { light: 'auto', font: 'system', nameFont: 'own', nameSize: 'normal', nameCase: 'typed', pattern: 'none', patternStrength: 'normal', foot: 'none', tabs: 'plain', rows: 'normal', favorites: 'tiles', window: 'plain', feel: 'plain', corners: 'normal', shadow: 'normal', lines: 'normal', icons: 'plain', siteIcons: 'color', gap: 9, front: 'own' };
 
 // ---- colors ----
 
@@ -178,7 +190,8 @@ const title = (s: string) => s.replace(/(^|[\s-])\p{Ll}/gu, (c) => c.toUpperCase
 export function fromWords(w: Words, wish = ''): Made {
   const has = <K extends keyof typeof WORDS>(k: K): string => { const x = String(w[k] ?? '').trim().toLowerCase(); return (WORDS[k] as readonly string[]).includes(x) ? x : (k === 'corners' ? 'round' : k === 'room' ? 'normal' : k === 'light' ? 'auto' : WORDS[k][0]); };
   const { ground, accent } = colors(w, wish), font = has('font'), tabs = has('tabs'), pattern = has('pattern');
-  const said: Values = { ground, accent, light: has('light'), font: font === 'plain' ? 'system' : font, corners: CORNERS[has('corners')], rows: ROOM[has('room')], pattern, tabs };
+  const may = (['foot', 'favorites', 'front'] as const).filter((k) => w[k] && has(k) !== 'any').map((k) => [k, has(k)]);
+  const said: Values = { ground, accent, light: has('light'), font: font === 'plain' ? 'system' : font, corners: CORNERS[has('corners')], rows: ROOM[has('room')], pattern, tabs, ...Object.fromEntries(may) };
   const picture = `${wish} ${w.name ?? ''} ${w.scene ?? ''}`.toLowerCase(), cues = CUES.filter(([is]) => is.test(picture)).map(([, v]) => v);
   // (Later ones give way: the letters, then the pattern, then the tabs, then what's in the picture, the first cue before the rest.)
   const taste: Values = Object.assign({}, WITH[`font.${font}`], WITH[`pattern.${pattern}`], WITH[`tabs.${tabs}`], ...cues.slice(0, 2).reverse());
@@ -216,6 +229,7 @@ const PATTERN_DOWN: Readonly<Record<string, string>> = { strong: 'normal', norma
 export function quieter(v: MadeValues): Record<string, string | number | null> {
   const out: Record<string, string | number | null> = { strength: Math.max(-3, Number(v.strength ?? 0) - 1) };
   if (v.pattern) { const down = PATTERN_DOWN[String(v.patternStrength ?? 'normal')]; if (down) out.patternStrength = down === 'normal' ? null : down; else { out.pattern = null; out.patternStrength = null; } }
+  if (!v.pattern && v.foot) out.foot = null;
   if (BUSY.has(String(v.tabs))) out.tabs = null;
   if (v.nameSize === 'huge') out.nameSize = 'large';
   return out;

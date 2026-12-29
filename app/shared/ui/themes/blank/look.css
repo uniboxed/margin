@@ -33,7 +33,7 @@
   clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, var(--l) var(--t), var(--r) var(--t), var(--r) var(--b), var(--l) var(--b), var(--l) var(--t));
 }
 /* (With the sidebar put away the bars are gone too, and the page has their place.) */
-.blank:is([data-sidebar="hidden"], [data-sidebar="peek"]) .wall { --k-foot: 0px; --k-lid: 0px; --k-slid: 0px; }
+.arcadia.blank:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --k-foot: 0px; --k-lid: 0px; --k-slid: 0px; }
 .blank[m-sidebar-fixed] .wall { --k-lid: 0px; --k-slid: 0px; }
 .blank[data-side="right"] .wall { --l: calc(var(--card-far) - var(--k-slid, 0px)); --r: calc(100% - var(--card-left)); }
 .arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: transparent; }
@@ -74,7 +74,7 @@
 .arcadia.blank .favorite-tile .avatar.app { width: calc(var(--b-icon, 18px) + 4px); height: calc(var(--b-icon, 18px) + 4px); }
 .arcadia.blank .favorite-tile.active { background: var(--k-active); box-shadow: inset 0 0 0 1.5px var(--b-lit); }
 .arcadia.blank .margin-sidebar .address { background: var(--b-field); box-shadow: var(--b-field-edge); }
-.arcadia.blank .margin-sidebar .address .hint { color: inherit; opacity: .8; }
+.arcadia.blank .margin-sidebar .address .hint { color: inherit; opacity: .9; }
 
 /* Panels. */
 .arcadia.blank .tab-menu, .arcadia.blank m-menu[m-creation] .tab-menu, .arcadia.blank :is(.palette, .notice, .prompt, .folder-card, .toast-pill, m-site-panel, m-tool-hint) { background: var(--b-panel); box-shadow: var(--b-panel-edge); }

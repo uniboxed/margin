@@ -6,8 +6,8 @@
 // - the shape of the window, as classes on its root (`madeShapes`), and a set of icons put in the template (`wearIcons`).
 // Its pattern (ui/theme-patterns.ts) lies on a sheet of its own round the page, `.wall`.
 import { contrast, hexToRgb, lerp, oklch, oklchOf, rgbToHex } from './color.ts';
-import { apart, colorHex, nightOf, palette, type Inks, type Palette } from './palette.ts';
-import { patternOf, SHADE } from './theme-patterns.ts';
+import { apart, colorHex, eveningOf, nightOf, palette, type Inks, type Palette } from './palette.ts';
+import { FOOT_SHADE, footOf, patternOf, SHADE } from './theme-patterns.ts';
 import { stepped, type Steps } from './theme-steps.ts';
 import { FIELDS, fieldValue } from './theme-fields.ts';
 import type { ThemeGround } from './theme-grounds.ts';
@@ -78,9 +78,9 @@ const PLAIN = { ground: '#f3f1ec', accent: '#2b6be0' };
 /** Its colors by day or by night. */
 export function madePalette(values: MadeValues, dark: boolean): Palette {
   const v = full(values), steps = stepsOf(v), of = (id: string) => (v[id] === 'own' ? null : colorHex(v[id]));
-  const day = of('ground') ?? PLAIN.ground, ground = (dark && of('groundNight')) || (dark ? nightOf(day) : day), accent = (dark && of('accentNight')) || of('accent') || PLAIN.accent;
-  const shade = SHADE[v.pattern as string] ?? 0;
-  return palette(stepped(ground, steps), stepped(accent, { ...steps, depth: 0 }), dark, { shade: shade * (v.patternStrength === 'strong' ? 1.7 : v.patternStrength === 'faint' ? 0.5 : 1) });
+  const day = of('ground') ?? PLAIN.ground, ground = (dark && of('groundNight')) || (!dark ? day : v.light === 'dark' ? eveningOf(day) : nightOf(day)), accent = (dark && of('accentNight')) || of('accent') || PLAIN.accent;
+  const how = v.patternStrength === 'strong' ? 1.7 : v.patternStrength === 'faint' ? 0.5 : 1, shade = Math.max((SHADE[v.pattern as string] ?? 0) * how, FOOT_SHADE[v.foot as string] ?? 0);
+  return palette(stepped(ground, steps), stepped(accent, { ...steps, depth: 0 }), dark, { shade, evening: v.light === 'dark' });
 }
 /** Four colors that go together, for things that come in several (books, stickers, folders): deep ones for light words, pale ones for ink. */
 function four(values: MadeValues, dark: boolean): { deep: string[], pale: string[] } {
@@ -143,7 +143,8 @@ export function madeSheet(values: MadeValues, recipes: ReadonlyMap<string, strin
     '--b-name-case': v.nameCase === 'capitals' ? 'uppercase' : v.nameCase === 'small' ? 'lowercase' : 'none',
   };
   const drawn = (['window', 'tabs', 'favorites', 'feel', 'front', 'siteIcons'] as const).map((f) => recipes.get(`${f}-${v[f]}`) ?? '').join('');
-  const lights = patternOf(v.pattern, l, l4.deep, row + gap, v.patternStrength), darks = patternOf(v.pattern, d, d4.deep, row + gap, v.patternStrength);
+  const papered = (p: Palette, more: readonly string[]) => [footOf(v.foot, p, more, 'var(--k-foot,0px)'), patternOf(v.pattern, p, more, row + gap, v.patternStrength)].filter(Boolean).join(',') || null;
+  const lights = papered(l, l4.deep), darks = papered(d, d4.deep);
   // (A picture can't be `light-dark()`: the one for the dark is said for each way a window is dark.)
   const wallpaper = lights === null ? '' : `.arcadia.blank{--b-pattern:${lights}}@media (prefers-color-scheme:dark){.arcadia.blank:not([m-appearance="light"]){--b-pattern:${darks}}}.arcadia.blank[m-appearance="dark"]{--b-pattern:${darks}}${recipes.get('pattern') ?? ''}`;
   return `.arcadia.look.blank{${Object.entries(t).map(([k, x]) => `${k}:${x}`).join(';')}}${wallpaper}${drawn}`;
@@ -152,7 +153,8 @@ export function madeSheet(values: MadeValues, recipes: ReadonlyMap<string, strin
 /** Its ground as Margin draws it while a space of it slides in (ui/theme-grounds.ts). */
 export function madeGround(values: MadeValues, dark: boolean): ThemeGround {
   const p = madePalette(values, dark), v = full(values), [row0, gap0] = ROOM[v.rows], [least, room] = THING[v.tabs] ?? [0, 0];
-  return { color: p.ground, under: patternOf(v.pattern, p, four(values, dark).deep, Math.max(row0, least) + Math.max(gap0, room), v.patternStrength), vars: {} };
+  const more = four(values, dark).deep, bar = v.window === 'taskbar' ? '46px' : v.window === 'desktop' ? '42px' : '0px';
+  return { color: p.ground, under: [footOf(v.foot, p, more, bar), patternOf(v.pattern, p, more, Math.max(row0, least) + Math.max(gap0, room), v.patternStrength)].filter(Boolean).join(',') || null, vars: {} };
 }
 
 // ---- icons ----

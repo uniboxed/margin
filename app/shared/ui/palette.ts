@@ -71,10 +71,10 @@ const DEEP = 0.62;
  * pattern lies on the ground, whose darkest spot is so much nearer the words (0 to 1); `named`: the colors the wish names, for
  * when the accent it came with can't be told from the ground.
  */
-export function palette(ground: string, accent: string, dark: boolean, { strength = 1, shade = 0, named = [] }: { strength?: number, shade?: number, named?: readonly string[] } = {}): Palette {
+export function palette(ground: string, accent: string, dark: boolean, { strength = 1, shade = 0, named = [], evening = false }: { strength?: number, shade?: number, named?: readonly string[], evening?: boolean } = {}): Palette {
   const [l, c, h] = oklchOf(rgb(ground));
   const deep = !dark && l < DEEP, light = !dark && !deep;
-  let gl = dark ? Math.min(Math.max(l, 0.17), 0.26) : deep ? Math.min(l, 0.5) : Math.min(Math.max(l, 0.8), 0.985);
+  let gl = dark ? Math.min(Math.max(l, 0.17), evening ? 0.31 : 0.26) : deep ? Math.min(l, 0.5) : Math.min(Math.max(l, 0.8), 0.985);
   // (A strong color made that much lighter is made softer with it, and a red-brown turns a little to orange: terracotta stays baked earth, not salmon.)
   const lifted = light ? Math.max(0, gl - l) : 0, gh = h > 20 && h < 60 ? h + lifted * 90 : h;
   const gc = Math.min(c * strength * (1 - lifted * 1.9), dark ? 0.085 : deep ? 0.16 : (1 - gl) * 1.15 + 0.02);
@@ -111,6 +111,11 @@ export function palette(ground: string, accent: string, dark: boolean, { strengt
   return { ground: under, surface, deep, ...inks(under, !light, gc, true, own), on: inks(surface, dark, Math.min(gc, dark ? 1 : 0.03)) };
 }
 
+/** The wall of a theme that's always dark: dark as it's called, still that color (a blackboard is green, a rainy evening blue). */
+export function eveningOf(ground: string): string {
+  const [l, c, h] = oklchOf(rgb(ground));
+  return l < 0.31 ? ground : c < 0.03 ? nightOf(ground) : rgbToHex(oklch(0.3, Math.min(c, h > 25 && h < 110 ? 0.045 : 0.07), h));
+}
 /** A ground's own night: its hue kept, a yellow pulled to brown (a dark yellow is an olive). */
 export function nightOf(ground: string): string {
   const [l, c, h0] = oklchOf(rgb(ground));

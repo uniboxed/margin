@@ -1,7 +1,7 @@
-// The gate for themes made from ten words: twenty wishes that have nothing to do with each other, each drawn as a whole
-// window, Settings, a menu, the Library and the command bar, light and dark, to see that they're twenty themes and not one
-// in twenty colors.
-//   node scripts/theme-wishes.ts --out folder [--only "Harbor,Mixtape"] [--mode light] [--surfaces window,palette-results] [--from 0 --to 20] [--note heading] [--name file]
+// The gate for themes made from ten words: two dozen wishes that have nothing to do with each other, each drawn as a whole
+// window, Settings, a menu, the Library and the command bar, light and dark, to see that they're as many themes and not one
+// in as many colors.
+//   node scripts/theme-wishes.ts --out folder [--only "Harbor,Mixtape"] [--mode light] [--surfaces window,palette-results] [--from 0 --to 24] [--note heading] [--name file]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { webkit, type Browser } from 'playwright';
@@ -17,6 +17,7 @@ export const WISHES: readonly [string, string][] = [
   ['my grandmother’s garden', 'Garden Diary'], ['a swimming pool in July', 'Swimming Pool'], ['a comic book', 'Comic Book'], ['a blueprint of a house', 'Drafting Table'],
   ['a detective’s office', 'Law Office'], ['a grand hotel in the twenties', 'Grand Hotel'], ['a harbor in the morning', 'Harbor'], ['somewhere quiet to drink tea', 'Tea House'],
   ['a school blackboard', 'Chalkboard'], ['a stereo from the seventies', 'Hi-Fi'], ['loud eighties party', 'Memphis'], ['clouds and toys for my daughter', 'Cloud Nursery'],
+  ['a rainy evening', 'Rainy Evening'], ['a night train through the mountains', 'Night Train'], ['a cabin in the woods', 'Log Cabin'], ['the first snow', 'First Snow'],
 ];
 
 async function sheet(browser: Browser, rows: { title: string, line: string, shots: Buffer[] }[], wide: number, note: string, out: string, columns = 1) {

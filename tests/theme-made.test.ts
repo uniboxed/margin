@@ -6,7 +6,9 @@ import { blankFiles, builtinThemeCss } from '../scripts/build.ts';
 import { sanitizeCss } from '../app/shared/ui/sanitize.ts';
 import { FIELDS, fieldsFor } from '../app/shared/ui/theme-fields.ts';
 import { chosenFor, tunedCss } from '../app/shared/ui/theme-options.ts';
-import { keptValues, madeGround, madeReads, madeSheet, madeShapes, madeValues, readRecipes, type MadeValues } from '../app/shared/ui/theme-made.ts';
+import { contrast, hexToRgb, lerp } from '../app/shared/ui/color.ts';
+import { footOf } from '../app/shared/ui/theme-patterns.ts';
+import { keptValues, madeGround, madePalette, madeReads, madeSheet, madeShapes, madeValues, readRecipes, type MadeValues } from '../app/shared/ui/theme-made.ts';
 import { READY_LOOKS, readyTheme } from '../app/shared/ui/ready-looks.ts';
 import { WISHES } from '../scripts/theme-wishes.ts';
 
@@ -48,9 +50,9 @@ test('the ready looks: each can be read, none is another, each says what it look
   assert.ok(READY_LOOKS.length >= 55, String(READY_LOOKS.length));
 });
 
-test('twenty wishes are twenty themes: no two share their tabs, letters and favorites, or a wall and its pattern', () => {
+test('two dozen wishes are as many themes: no two share their tabs, letters and favorites, or a wall and its pattern', () => {
   const themes = WISHES.map(([, name]) => readyTheme(READY_LOOKS.find((l) => l.name === name)!));
-  assert.equal(themes.length, 20);
+  assert.ok(themes.length >= 20);
   for (const parts of [['tabs', 'font', 'favorites', 'nameFont'], ['ground', 'pattern'], ['window', 'feel', 'tabs', 'icons']]) {
     const all = themes.map((t) => parts.map((k) => t.values[k] ?? '').join());
     const twice = all.filter((x, i) => all.indexOf(x) !== i);
@@ -65,4 +67,22 @@ test('it\'s drawn on the blank window: its values as they\'re kept, its sheet af
   assert.equal(chosen.made!.tabs, undefined, 'a value it doesn\'t have');
   assert.equal(chosen.made!.gap, FIELDS.find((f) => f.id === 'gap')!.max);
   assert.ok(tunedCss(css, 'blank', chosen, recipes).startsWith(css.slice(0, 2000)));
+});
+
+test('a picture at the bottom: the quiet words are read on its land and its lights, by day and by night', () => {
+  const made = (ground: string, foot: string) => ({ ground, accent: 'honey', foot });
+  for (const ground of ['white', 'cream', 'mint', 'powder blue', 'terracotta', 'slate', 'navy', 'burgundy', 'black']) {
+    for (const foot of FIELDS.find((f) => f.id === 'foot')!.values!.map((x) => x.value).filter((x) => x !== 'none')) {
+      for (const dark of [false, true]) {
+        const p = madePalette(made(ground, foot), dark), drawn = decodeURIComponent(/^url\("([^"]+)"/.exec(footOf(foot, p, ['#a03030', '#30a030', '#3030a0', '#a0a030'])!)![1]);
+        // (Land is said whole, `#rrggbb`; a light is seen through. Flowers' heads, a sail, a window that's lit are small.)
+        const land = [...drawn.matchAll(/<path fill='(#[0-9a-f]{6})'/g)].map((m) => m[1]).filter((c) => c !== p.surface);
+        const lamps = foot === 'lights' ? [...drawn.matchAll(/<circle [^>]*r='[^']+' fill='rgba?\((\d+)[ ,]+(\d+)[ ,]+(\d+)[ ,/]+([\d.]+)(%?)\)'/g)] : [];
+        assert.ok(land.length + lamps.length > 0, `${foot} is drawn`);
+        const under = hexToRgb(p.ground)!, muted = hexToRgb(p.muted)!;
+        for (const c of land) assert.ok(contrast(muted, hexToRgb(c)!) >= 4.4, `${foot} on ${ground}${dark ? ' at night' : ''}: ${contrast(muted, hexToRgb(c)!).toFixed(2)}`);
+        for (const [, r, g, b, a, pc] of lamps) { const at = lerp(under, { r: +r / 255, g: +g / 255, b: +b / 255 }, +a / (pc ? 100 : 1)); assert.ok(contrast(muted, at) >= 4.4, `${foot} on ${ground}${dark ? ' at night' : ''}: ${contrast(muted, at).toFixed(2)}`); }
+      }
+    }
+  }
 });
