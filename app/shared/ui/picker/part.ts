@@ -181,7 +181,7 @@ export function createPickerPart({ rt, spaceId, state: start, point, events, pic
         empty: f ? (f.querySelector('[m-picker-empty]') as HTMLElement | null)?.style.display !== 'none' : null,
         sliders: [...sliders.keys()].map((el) => ({ ...box(el), value: el.getAttribute('m-value'), variant: el.getAttribute('m-variant'), now: el.getAttribute('aria-valuenow') })),
         dials: [...dials.keys()].map((el) => ({ ...box(el), value: el.getAttribute('aria-valuetext') })),
-        focused: ((sl?.getRootNode() as Document | ShadowRoot | undefined)?.activeElement as HTMLElement | null)?.getAttribute('aria-label') ?? null,
+        focused: ((on) => on && sl!.contains(on) ? on.getAttribute('aria-label') ?? on.title : null)((sl?.getRootNode() as Document | ShadowRoot | undefined)?.activeElement as HTMLElement | null | undefined),
         page: ui.page,
         note: ui.note ?? '', dropping: !!ui.dropping,
       };
