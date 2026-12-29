@@ -40,7 +40,7 @@
 .aero .margin-sidebar .chip-icon { position: relative; flex: none; display: grid; place-items: center; width: 20px; height: 20px; font-size: 17px; line-height: 20px; --hair: 0 0 1px #fff; text-shadow: var(--hair), var(--hair); }
 .aero .margin-sidebar .chip.iconless:not(.making) .chip-icon { display: none; }
 /* (Without one: its first letter on a small pane of its colour; the one being made the pane alone.) */
-.aero .chip-mark { position: relative; flex: none; display: block; width: 18px; height: 18px; border: 1px solid #fffc; border-radius: 3px; background: linear-gradient(145deg, rgb(255 255 255 / 45%), #fff0 50%), oklch(from var(--chip-color, var(--space-color)) clamp(.42, l, .56) min(c, .15) h); color: #fff; font-size: 0; font-weight: 600; line-height: 16px; text-align: center; }
+.aero .chip-mark { position: relative; flex: none; display: block; width: 18px; height: 18px; border: 1px solid #fffc; border-radius: 3px; background: linear-gradient(145deg, rgb(255 255 255 / 24%), #fff0 50%), oklch(from var(--chip-color, var(--space-color)) clamp(.42, l, .5) min(c, .15) h); color: #fff; font-size: 0; font-weight: 600; line-height: 16px; text-align: center; }
 .aero .chip-mark::first-letter { font-size: 11px; }
 .aero .margin-sidebar .chip.iconless .chip-icon::after { content: ""; width: 16px; height: 16px; border: 1px solid #fffc; border-radius: 3px; background: linear-gradient(145deg, #fff9, #fff0 60%), var(--chip-color, var(--space-color)); }
 .aero .margin-sidebar .chip.m-drop-into .chip-face { outline: 2px solid #fff; outline-offset: -3px; }
