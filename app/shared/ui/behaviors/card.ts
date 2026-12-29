@@ -249,6 +249,7 @@ export function installCard(rt: Rt) {
   }
 
   function openLittleArc() {
+    if (rt.vm?.prompt) return false; // (under a question of Margin's its field would take the keys unseen)
     rt.behaviors.menus?.close?.();
     if (rt.ui.palette?.open) rt.dispatch('palette.close', undefined, 'behavior');
     stopClosing();

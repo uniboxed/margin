@@ -1637,6 +1637,7 @@ function openPaletteTimed(options: { newTab?: boolean, address?: boolean, split?
   if (!runtime) return;
   const from = performance.now();
   runtime.openPalette(options);
+  if (!runtime.paletteOpen) return; // (a question of Margin's is up)
   // Its style and layout worked out now (what the next frame would do first).
   document.querySelector('.palette-layer, [m-input="palette"]')?.getBoundingClientRect();
   const workMs = performance.now() - from;

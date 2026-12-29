@@ -1346,6 +1346,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         instantHighlights = instant;
       }
     }
+    // (The command bar over everything: a notice stands over it then, to be read and pressed: ui/render.ts BASE_CSS.)
+    view.rootElement()?.toggleAttribute('m-bar-open', !!vm.palette.open);
     // The loader and page covers measure the content below this render's toolbar.
     followToolbar(vm);
     followPage();
@@ -2198,6 +2200,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         return true;
       }
       case 'palette.open': {
+        // (Under a question of Margin's, the field would take the keys unseen.)
+        if (vm?.prompt) return false;
         // (At an address, to edit it: Return goes there in its own tab. An app's or a Margin page's opens another tab.)
         // (A preview card's page over an app or a page of Margin's: the address shown is the card's.)
         const at = arg?.address && (vm?.address.preview || !vm?.localAddress) ? editedAddress(arg.tab) : null;
