@@ -249,6 +249,9 @@ for (const [engineName, engine] of ENGINES) {
         const s = (await saves()).slice(n);
         assert.deepEqual(s.map((p) => p.spaceId).sort(), ['personal', 'studio', 'work'].sort());
         assert.ok(s.every((p) => JSON.stringify(p.background) === JSON.stringify(mine)));
+        // (The library's own undo, for ⌘Z once the panel is closed: one step, apart from what was picked before it.)
+        const of = (list: any[]) => new Set(list.map((p) => p.undo.group));
+        assert.deepEqual([of(s).size, of((await saves()).slice(0, n)).has(s[0].undo.group)], [1, false]);
         assert.equal((await parts())!.all.text, 'Undo for All Spaces');
         await apply();
       });
@@ -310,6 +313,10 @@ for (const [engineName, engine] of ENGINES) {
         const { x, y, width, height } = p.panel;
         for (const b of [p.field, p.slider, p.dial, p.prev, p.next, p.all, p.done, ...p.swatches, ...p.appearance] as { x: number, y: number, width: number, height: number }[]) {
           assert.ok(b.x >= x + 8 && b.x + b.width <= x + width - 8 && b.y >= y + 8 && b.y + b.height <= y + height, JSON.stringify([b, p.panel]));
+        }
+        // (A knob goes anywhere in the field: no button is in it, or the knob could lie under one.)
+        for (const b of [...p.appearance, p.plus, p.minus] as { x: number, y: number, width: number, height: number }[]) {
+          assert.ok(b.y + b.height <= p.field.y || b.y >= p.field.y + p.field.height, `a button in the field: ${JSON.stringify([b, p.field])}`);
         }
       });
 

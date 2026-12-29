@@ -32,10 +32,14 @@
   .nextstep .pane-head { flex-wrap: wrap; gap: 8px; }
   .nextstep .settings-search { flex: 1 1 100%; }
 }
+/* (Cells too slim for a name on one line: on two; slimmer still, the pictures alone.) */
+@container (max-width: 720px) { .nextstep .settings-nav { height: 92px; } .nextstep .category-label { white-space: normal; } }
+@container (max-width: 520px) { .nextstep .settings-nav { height: 58px; } .nextstep .category-label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } }
 @media (max-height: 460px) {
-  .nextstep .settings-nav { height: 27px; }
-  .nextstep .category-icon { display: none; }
-  .nextstep .settings-category { line-height: 22px; }
+  .nextstep .settings-nav { height: 30px; }
+  .nextstep .category-icon { height: 27px; padding-top: 2px; }
+  .nextstep .category-icon i { width: 22px; height: 22px; }
+  .nextstep .category-label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 }
 /* The theme store, opened from here, and the bar of a theme being tried. */
 @layer margin-theme-store {

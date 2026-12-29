@@ -6,7 +6,7 @@
 :where(.dos) .group-label::before, :where(.dos) .group-label::after { content: ""; flex: 0 0 13px; height: 20px; background: linear-gradient(#000000, #000000) 0 9px / 100% 1px no-repeat; }
 :where(.dos) .group-label::after { flex: 1; }
 :where(.dos) .launcher .group-label { margin-inline: -18px; }
-:where(.dos) .setting { display: flex; gap: 18px; margin: 20px 0 0; }
+:where(.dos) .setting { display: flex; flex-wrap: wrap; gap: 0 18px; margin: 20px 0 0; }
 :where(.dos) .setting:first-child, :where(.dos) .setting.joined { margin-top: 0; }
 :where(.dos) .setting.joined { margin-top: 10px; }
 :where(.dos) .setting.check { position: relative; margin-inline: 0; padding: 0 9px; gap: 9px; background: var(--g-box); }
@@ -17,7 +17,7 @@
 :where(.dos) .setting.stacked { flex-direction: column; gap: 0; }
 :where(.dos) .setting.info { gap: 9px; }
 .arcadia:where(.dos) .setting .ready-mark { flex: none; width: 16px; height: 16px; margin: 2px 0; }
-:where(.dos) .words { flex: 1; min-width: 0; }
+:where(.dos) .words { flex: 1; min-width: min(100%, 130px); }
 :where(.dos) .words > span { display: block; overflow-wrap: anywhere; }
 :where(.dos) .settings-form .help { color: #0000aa; }
 :where(.dos) .settings-form .help.error { color: var(--g-hot); }
@@ -27,7 +27,7 @@
 
 .arcadia.dos .settings-form .field { flex: none; }
 .arcadia.dos .settings-form select.choice {
-  -webkit-appearance: none; appearance: none; width: 252px; max-width: 50%; padding: 0 36px 0 9px; text-overflow: ellipsis; cursor: default;
+  -webkit-appearance: none; appearance: none; width: auto; min-width: 144px; max-width: 100%; padding: 0 36px 0 9px; text-overflow: ellipsis; cursor: default;
   background: linear-gradient(#000000, #000000) right 8px top 4px / 2px 10px no-repeat, linear-gradient(#000000, #000000) right 6px top 11px / 6px 1px no-repeat, linear-gradient(#000000, #000000) right 7px top 12px / 4px 1px no-repeat, linear-gradient(#000000, #000000) right 8px top 13px / 2px 1px no-repeat, linear-gradient(#000000, #000000) right 5px top 10px / 8px 1px no-repeat,
     linear-gradient(90deg, #0000aa calc(100% - 22px), var(--g-paper) 0 calc(100% - 18px), #00aa00 0);
 }

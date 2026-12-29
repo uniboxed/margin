@@ -44,3 +44,4 @@
 .platinum .settings-form .color { width: 44px; height: 20px; padding: 0; border: 1px solid var(--o-line); border-radius: 0; background: var(--o-face); }
 .platinum .settings-form .setting-button { border-radius: 4px; }
 @media (max-width: 760px) { .platinum .settings-form { --names: 38%; } }
+@container (max-width: 400px) { .platinum .setting:not(.checks, .info) { grid-template-columns: minmax(0, 1fr); } .platinum .setting:not(.checks, .info) > * { grid-column: 1; } .platinum .setting:not(.checks, .info) > .label { text-align: left; } }

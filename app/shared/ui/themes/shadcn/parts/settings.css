@@ -1,5 +1,5 @@
 /* Settings as its own page: a heading over a rule, plain buttons at the left, the form's cards at the right. */
-.shadcn .settings-page { display: grid; grid-template: auto minmax(0, 1fr) / clamp(148px, 28%, 208px) minmax(0, 1fr); box-sizing: border-box; height: 100%; padding: 0 clamp(16px, 4%, 40px); background: var(--k-page); color: var(--k-surface-fg); font-family: var(--k-font); }
+.shadcn .settings-page { display: grid; grid-template: auto minmax(0, 1fr) / clamp(188px, 28%, 208px) minmax(0, 1fr); box-sizing: border-box; height: 100%; padding: 0 clamp(16px, 4%, 40px); background: var(--k-page); color: var(--k-surface-fg); font-family: var(--k-font); }
 .shadcn .settings-head { grid-column: 1 / -1; padding: 32px 0 24px; border-bottom: 1px solid var(--k-surface-line); }
 .shadcn .settings-title { margin: 0; font-size: 24px; font-weight: 600; line-height: 32px; }
 .shadcn .settings-nav { display: flex; flex-direction: column; gap: 4px; margin: 0 -4px; padding: 24px 4px; overflow-y: auto; overscroll-behavior: none; }
@@ -20,3 +20,5 @@
 .shadcn .settings-pane > * { max-width: 640px; }
 .shadcn .pane-title { margin: 0; font-size: 18px; font-weight: 600; line-height: 28px; }
 .shadcn .pane-help { margin: 2px 0 24px; color: var(--k-surface-muted); font-size: 14px; line-height: 20px; text-wrap: pretty; }
+/* A narrow page (a small window, the sidebar open): the places are their pictures alone. */
+@container (max-width: 460px) { .shadcn .settings-page { grid-template-columns: 40px minmax(0, 1fr); } .shadcn .settings-head { padding: 18px 0 14px; } .shadcn .settings-search { display: none; } .shadcn .category-label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } .shadcn .settings-category { justify-content: center; padding: 0; } }

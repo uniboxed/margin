@@ -154,6 +154,8 @@ export type Rt = {
   windowId: () => number | null,
   ownTab: () => number | null,
   frontTab: () => number | null,
+  /** The space shown is still to be drawn in its own theme, by another runtime. */
+  themeWaits: () => boolean,
   switchSpace: (spaceId: string, payload: Record<string, any>) => Promise<any> | null,
   /** The space asked of the app for this window, else the one shown (a slide keeps the one it leaves shown meanwhile). */
   readonly spaceAsked: string | null,
@@ -1598,7 +1600,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (action === 'fix') return void host.perform?.('failed.fix', { why: card.why });
     if (action === 'dismiss' || action === 'outside') return void host.perform?.(`private.${action}`);
     if (action === 'setup') {
-      setUi({ settingsCategory: 'browser', recording: null });
+      // (Its steps, whatever browser pages open in; `settingsSearch`: a search left there would hide them.)
+      setUi({ settingsCategory: 'browser', settingsBrowser: card.browser ?? null, settingsSearch: '', recording: null });
       void host.send('openLauncher', { settings: true });
     }
   }
@@ -1749,7 +1752,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // resumeLast): the start screen. `<m-startup>`, Margin's, over the whole window and everything in it, takes the
   // pointer (nothing under it can be pressed); a theme draws its loader's own marks in it, with no app's icon and no
   // words (its CSS: `> m-startup`, `::before` and `::after`, its `[m-startup-spin]` hidden), Margin's quiet spinner
-  // otherwise. Held up (host.pageStuck), it says what's wrong, with Try again and Continue without Safari.
+  // otherwise. Held up (host.pageStuck), it says what's wrong, with Try Again and Continue Without Safari.
   let startup: HTMLElement | null = null;
   function followStartup(root: HTMLElement) {
     const on = host.pageState === 'loading' && host.pageStarting === true;
@@ -1788,6 +1791,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (keysSaid.textContent !== keys) keysSaid.textContent = keys;
     }
     const stuck = host.pageStuck ?? null;
+    // (Nothing is getting ready any more: whatever turns in a theme's mark stands still, BASE_CSS.)
+    startup.toggleAttribute('m-held', !!stuck);
     let said = startup.querySelector('[m-startup-stuck]');
     if (!stuck) said?.remove();
     else if (said?.querySelector('[m-startup-text]')?.textContent !== stuck) {
@@ -1799,7 +1804,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       text.textContent = stuck;
       const actions = doc.createElement('div');
       actions.setAttribute('m-startup-actions', '');
-      for (const [action, label] of [['retry', 'Try again'], ['skip', 'Continue without Safari']] as const) {
+      for (const [action, label] of [['retry', 'Try Again'], ['skip', 'Continue Without Safari']] as const) {
         const b = doc.createElement('button');
         b.setAttribute('type', 'button');
         b.setAttribute('m-startup-action', action);
@@ -1996,6 +2001,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     behaviors.swipe?.sendNow?.();
     if (SWITCH_REQUESTS.has(type) || opensNewTab(type, payload)) behaviors.scroll?.flush();
     if (SWITCH_REQUESTS.has(type)) switchAskedAt = Date.now();
+    // (A change shown ahead of the state would be drawn on over what's put back.)
+    if (type === 'undo') { pending.folders.clear(); pending.spaces.clear(); if (backgroundAhead?.until != null) backgroundAhead = null; }
     const request = type === 'setSpace' ? askSpace(payload) : host.send(type, payload);
     const state = (host.getState() as any);
     // (A favorite's page of another space comes to the one shown, in Margin's own window: a switch to it would draw that
@@ -2215,7 +2222,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       behaviors.selection.clear();
     }
     switch (request.kind) {
-      case 'send': return sent(name, arg, request.type, request.payload, info);
+      // (`undo`: a behavior's own change that spans several requests, one undo: ui/behaviors/undo.ts.)
+      case 'send': return sent(name, arg, request.type, origin === 'behavior' && info?.undo ? { ...request.payload, undo: info.undo } : request.payload, info);
       case 'local': return local(request.name, request.arg, info);
       case 'host': {
         if (host.perform?.(request.name, request.arg)) return true;
@@ -2488,7 +2496,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         return !!ui.peek && !ui.peek.littleArc && !!host.perform?.('peek.forward', {});
       case 'preview.reload':
         return !!ui.peek && !ui.peek.littleArc && !!host.perform?.('peek.reload', {});
-      case 'space.edit': return behaviors.editor.open(arg);
+      case 'space.edit': return behaviors.editor.open(arg, { coming: info?.coming === true });
       case 'space.editBackground': return behaviors.backgroundPicker.open(arg, info);
       case 'picker.run': return behaviors.backgroundPicker.run(arg, info);
       case 'space.rename':
@@ -2617,7 +2625,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'launcher.more': setUi({ launcher: { ...ui.launcher, allArchived: !ui.launcher?.allArchived } }); return true;
       case 'settings.toggle': setUi({ settingsOpen: !ui.settingsOpen, recording: null }); return true;
       case 'settings.run': return (settingsAction(info)?.controls ?? behaviors.settings).run(arg);
-      case 'settings.category': setUi({ settingsCategory: arg, settingsSearch: '', recording: null }); return true;
+      case 'settings.category': setUi({ settingsCategory: arg, settingsBrowser: null, settingsSearch: '', recording: null }); return true;
       // The palette's own rows (shared/search.ts `local` actions).
       // A command (margin-core library/commands.rs): its steps in order, each an action checked and run as Margin's own.
       case 'palette.command': {
@@ -2738,6 +2746,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     viewState: () => viewState(host.getState()),
     setUi, selectPalette, render, dispatch, send, refuse, warn, runQuery, showToast, hideToast, openPaletteAsKey, openAddress, runCard, loaderScheme, followScheme,
     windowId, ownTab, frontTab, switchSpace,
+    /** The space shown has a theme of its own still to come: it's drawn by a runtime of its own (host/overlay.ts). */
+    themeWaits: () => waiting || !!next?.otherTheme(vm?.space?.id),
     get spaceAsked() { return spaceAsked ?? vm?.space?.id ?? null; },
     pass(row: Front | null, draw = true) {
       if (row === passing) return false;

@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { settingsFields, saveField, runField, shortcutTaken, shortcutWrong, undoOf, groupsOf, searchFields, wokeText, SHORTCUT_HELP, SETTINGS_CATEGORIES, SETTINGS_CATEGORY_IDS, categoryOf, categoryNamed, fieldsIn, browserFixOf, browserList, BROWSER_NEEDS, type SettingsField } from '../app/shared/ui/settings-form.ts';
+import { settingsFields, saveField, runField, shortcutTaken, shortcutWrong, undoOf, groupsOf, searchFields, wokeText, SHORTCUT_HELP, SETTINGS_CATEGORIES, SETTINGS_CATEGORY_IDS, categoryOf, categoryNamed, fieldsIn, browserFixOf, browserStepsOf, sitesSaid, browserList, BROWSER_NEEDS, type SettingsField } from '../app/shared/ui/settings-form.ts';
 import { settingsCategoriesOffered } from '../app/shared/ui/view-model.ts';
 import type { CleanElement, CleanNode } from '../app/shared/ui/sanitize.ts';
 import type { UiState } from '../app/shared/ui/view-model.ts';
@@ -63,10 +63,10 @@ test('Settings covers today\'s form: theme, search engine, archive, sleep, never
   // A space shown (each has a theme of its own): the theme store's button, saying which it has; no list, and no imports
   // here (the store's). Without one, the profile's list, as before.
   const spaced = byId(settingsFields({ theme: 'arcadia' }, { ...SAFARI, importThemes: true }, { spaceTheme: 'pixel' }));
-  assert.deepEqual([spaced.themeStore.isButton, spaced.themeStore.title, spaced.themeStore.label, spaced.themeStore.status], [true, 'Theme', 'Change Theme…', 'This space uses 8-Bit.']);
+  assert.deepEqual([spaced.themeStore.isButton, spaced.themeStore.title, spaced.themeStore.label, spaced.themeStore.status.split('. ')[0]], [true, 'Theme', 'Change Theme…', 'This space uses 8-Bit']);
   assert.ok(!('theme' in spaced) && !('themeImport' in spaced));
   assert.deepEqual([f.theme.label, f.theme.help, 'themeStore' in f], ['Theme', '', false], 'no space: the profile\'s, as before');
-  assert.equal(byId(settingsFields({ theme: 'arcadia' }, SAFARI, { spaceTheme: 'gone' })).themeStore.status, 'This space uses Arcadia.', 'one not there: Arcadia');
+  assert.equal(byId(settingsFields({ theme: 'arcadia' }, SAFARI, { spaceTheme: 'gone' })).themeStore.status.split('. ')[0], 'This space uses Arcadia', 'one not there: Arcadia');
   const discards = byId(settingsFields({}, DISCARDS));
   assert.ok(discards.wakeAll?.isButton, 'Wake all where they\'re discarded');
   // Never unload these sites: where a browser whose pages have windows of their own can be used (installed, as the app says).
@@ -105,7 +105,7 @@ test('Settings: what a field saves is checked against the field, never taken fro
   assert.deepEqual((saveField(f.theme, 'pixel', {}) as Saved).payload.patch, { theme: 'pixel' });
   assert.equal(saveField(f.theme, 'evil', {}), null, 'only a listed theme');
   assert.equal(saveField(f.theme, 'arcadia', {}), null, 'the one already chosen: nothing');
-  assert.deepEqual((saveField(f.neverSleepSites, 'https://Mail.Example.com/x\nnews.test, bad host!', {}) as Saved).payload.patch, { neverSleepSites: ['mail.example.com', 'news.test', 'bad'] });
+  assert.deepEqual((saveField(f.neverSleepSites, 'https://Mail.Example.com/x\nnews.test, bad host!', {}) as Saved).payload.patch, { neverSleepSites: ['mail.example.com', 'news.test'] });
   assert.deepEqual((saveField(f.sidebarShortcut, 'Alt+KeyD', {}) as Saved).payload.patch, { sidebarShortcut: 'Alt+KeyD' });
   const nav = (saveField(f.nextTab, 'Ctrl+Alt+KeyN', { shortcuts: {} }) as Saved).payload.patch.shortcuts;
   assert.equal(nav.nextTab, 'Ctrl+Alt+KeyN');
@@ -520,12 +520,13 @@ test('Settings › Browser: offered in Margin.app\'s window on the Mac only, its
   assert.match(f['browserFix:chrome:extensions'].note, /turned off\. Turn it on in Chrome’s list of extensions/);
   assert.match(f['browserFix:chrome:quit'].note, /^It’s open outside Margin\./);
   assert.deepEqual([f['browserFix:chrome:register'].label, f['browserFix:chrome:extensions'].label, f['browserFix:chrome:quit'].label], ['Connect Chrome', 'Open Chrome’s Extensions', 'Quit Chrome']);
-  // The others here: one line each, what they'd need said by its number.
+  assert.deepEqual(f.webBrowser.options.map((o) => !!o.disabled), [false, false, true], 'one that isn\'t installed can\'t be chosen');
+  // The others here: one line each, what they'd need said by its number, and shown without choosing it.
   const browser = (setup: object) => byId(fieldsIn(settingsFields({ browserSetup: setup }, mac), 'browser'));
   const other = browser({ ...SETUP, chosen: 'safari' });
   assert.equal(other['browserNeed:safari:ready'].label, 'Safari is ready.');
-  assert.deepEqual([other['browserNeed:chrome:ready'].label, other['browserNeed:chrome:ready'].isReady], ['Google Chrome needs 3 steps first. Choose it above to see them.', false]);
-  assert.ok(!Object.keys(other).some((id) => id.startsWith('browserFix:')), 'no button for one that isn\'t chosen');
+  assert.deepEqual([other['browserSteps:chrome'].title, other['browserSteps:chrome'].label, browserStepsOf('browserSteps:chrome')], ['Google Chrome needs 3 steps first.', 'Show the Steps', 'chrome']);
+  assert.ok(!Object.keys(other).some((id) => id.startsWith('browserFix:')), 'no step of one that isn\'t chosen');
   // Firefox's is added from a file.
   const fox = { chosen: 'firefox', browsers: [{ id: 'firefox', name: 'Firefox', installed: true, running: false, outside: false, linked: false, extension: 'missing', hostFile: 'ok', fromFile: true }] };
   assert.match(browser(fox)['browserFix:firefox:extensions'].note, /Install Add-on From File/);
@@ -550,6 +551,54 @@ test('Settings › Browser: offered in Margin.app\'s window on the Mac only, its
   assert.deepEqual(its.filter((x) => x.isButton).map((x) => x.id), ['browserFix:safari:extensions']);
   // A table: each need says whether it applies, from what the browser said.
   assert.deepEqual(BROWSER_NEEDS.map((n) => n.id), ['installed', 'hostFile', 'extension', 'sites', 'outside', 'linked']);
+});
+
+test('Settings › Browser: another browser\'s steps, asked for by a page\'s card or its line, are shown with pages still opening in the one chosen', () => {
+  const rows = (browser: string | null, setup = SETUP) => fieldsIn(settingsFields({ browserSetup: { ...setup, chosen: 'safari' } }, { ...SAFARI, browserChoice: true }, { browser }), 'browser');
+  assert.deepEqual(rows('chrome').map((f) => f.id), ['webBrowser', 'browserGroup:chrome', 'browserFix:chrome:register', 'browserFix:chrome:extensions', 'browserFix:chrome:quit', 'browserGroup:safari', 'browserNeed:safari:ready']);
+  assert.equal(rows('chrome')[0].value, 'safari', 'the choice as it was');
+  assert.deepEqual(rows('safari').map((f) => f.id), rows(null).map((f) => f.id), 'the one chosen: as ever');
+  assert.deepEqual(rows('vivaldi').map((f) => f.id), rows(null).map((f) => f.id), 'none Margin knows: nothing more');
+  for (const bad of ['browserSteps:', 'browserSteps:Chrome', 'browserFix:chrome:quit']) assert.equal(browserStepsOf(bad), null, bad);
+});
+
+test('Settings › Browser: a browser just chosen says what it still needs, and that it\'s done only once nothing is left', () => {
+  const said = (setup: object, browser: string) => byId(settingsFields({ browserSetup: setup }, { ...SAFARI, browserChoice: true }, { status: { webBrowser: { text: '', browser } } })).webBrowser.status;
+  assert.equal(said(SETUP, 'chrome'), 'Google Chrome needs 3 steps first, below.');
+  // (Said at once, before Margin.app says the choice is made.)
+  assert.equal(said({ ...SETUP, chosen: 'safari' }, 'chrome'), 'Google Chrome needs 3 steps first, below.');
+  const ready = { chosen: 'chrome', browsers: [SETUP.browsers[0], { ...SETUP.browsers[1], outside: false, linked: true, extension: 'on', hostFile: 'ok' }] };
+  assert.match(said(ready, 'chrome'), /^Done: new tabs in every space open in it\./);
+  assert.match(said({ ...ready, access: 'accessibility' }, 'chrome'), /^One thing is left: let Margin show your apps and pages/);
+  assert.equal(said(SETUP, ''), '', 'none just chosen: nothing said');
+});
+
+test('Settings › Keyboard: Delete turns off any shortcut and each group names its keys', () => {
+  const f = byId(fieldsIn(settingsFields({}, SAFARI), 'keyboard'));
+  assert.match(f.shortcutsHelp.label, /Delete turns it off/);
+  assert.equal(f.appShortcuts.label, 'Tabs, spaces, split views and more', 'what\'s under it');
+  assert.match(shortcutTaken('nextTab', 'Meta+KeyT', {}, MAC_KEYS)!, /New tab \(the command bar\)/, 'by the name it has everywhere');
+});
+
+test('Settings › Tabs: only addresses are kept of the sites typed, and what wasn\'t one is said', () => {
+  const list = byId(settingsFields({}, SAFARI, { browsers: BROWSERS })).neverSleepSites;
+  const kept = (typed: string, had: string[] = []) => (saveField(list, typed, { neverSleepSites: had }) as Saved).payload.patch.neverSleepSites;
+  assert.deepEqual(kept('not a site\nmail.example.com'), ['mail.example.com'], 'not three sites called not, a and site');
+  assert.equal(sitesSaid('not a site\nmail.example.com', {})!.text, 'Left out “not a site”: that isn’t a website’s address, such as mail.example.com.');
+  assert.deepEqual(kept('one.example two.example, three.example'), ['one.example', 'two.example', 'three.example'], 'several on a line');
+  assert.equal(sitesSaid('one.example two.example, three.example', {}), null, 'all kept: nothing to say');
+  assert.deepEqual(kept('localhost:3000'), ['localhost']);
+  assert.deepEqual(sitesSaid('localhost:3000', {}), { text: 'Kept localhost without its port: a site counts whatever its port.', error: false });
+  assert.deepEqual(kept('http://wiki/start\nwiki'), ['wiki'], 'a name without a dot, as a whole address');
+  assert.deepEqual(kept('wiki', ['wiki']), ['wiki'], '…and once it\'s there it stays');
+});
+
+test('looking for what a space\'s theme or its colors are called finds the Theme row, which says where each is', () => {
+  const all = settingsFields({ theme: 'arcadia' }, SAFARI, { spaceTheme: 'arcadia' });
+  for (const typed of ['text size', 'corners', 'accent', 'width', 'row height', 'background', 'picture', 'colour']) {
+    assert.ok(searchFields(all, typed, settingsCategoriesOffered(SAFARI)).some((f) => f.id === 'themeStore'), typed);
+  }
+  assert.match(byId(all).themeStore.status, /text size, corners.*colors and picture.*right-click the space.*Edit Theme Color/);
 });
 
 test('Settings › Browser is where Margin is set up: its own permission first, with the way to it while it is missing', () => {

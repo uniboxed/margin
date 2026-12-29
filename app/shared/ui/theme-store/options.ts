@@ -17,6 +17,8 @@ export type Props = Record<string, string | number | boolean | null | undefined 
 type Make = <K extends keyof HTMLElementTagNameMap>(tag: K, props?: Props, ...kids: Child[]) => HTMLElementTagNameMap[K];
 type Spec = { type: string, default?: any, label?: string, min?: number, max?: number, step?: number, choices?: any[] };
 type Row = { el: HTMLElement, mark(): void };
+/** What a theme's options were before Reset Options, for its Undo: its own settings, and its sidebar's side. */
+export type ResetOptions = { theme: string, patch: Record<string, unknown>, side: 'left' | 'right' | null };
 
 /** The options theme `t` has in this app: Margin's, and its sidebar's. */
 export function optionCount(t: StoreTheme, features: Record<string, any> | null | undefined): number {
@@ -24,7 +26,7 @@ export function optionCount(t: StoreTheme, features: Record<string, any> | null 
 }
 
 /** The options of theme `t`: their section, and its marks drawn again from what's saved. */
-export function themeOptionsPart(rt: Rt, h: Make, t: StoreTheme, { say, tryIt }: { say(text: string): void, tryIt(): void }) {
+export function themeOptionsPart(rt: Rt, h: Make, t: StoreTheme, { say, tryIt, kept }: { say(text: string): void, tryIt(): void, kept: { reset: ResetOptions | null } }) {
   const features = () => (rt.host.platform as { features?: Record<string, any> }).features ?? null;
   const settings = (): Record<string, any> => rt.state?.settings ?? {};
   const saved = (): Record<string, any> => { const own = settings().themes?.[t.id]; return own && typeof own === 'object' ? own : {}; };
@@ -49,8 +51,10 @@ export function themeOptionsPart(rt: Rt, h: Make, t: StoreTheme, { say, tryIt }:
       busy = false;
     })();
   }
-  const save = (patch: Record<string, unknown>) => send(Object.keys(patch).join(), () => rt.host.send('updateThemeSettings', { themeId: t.id, patch }));
-  const saveAll = (patch: Record<string, unknown>) => send(Object.keys(patch).join(), () => rt.host.send('updateSettings', { patch }));
+  const save = (patch: Record<string, unknown>) => { spent(); send(Object.keys(patch).join(), () => rt.host.send('updateThemeSettings', { themeId: t.id, patch })); };
+  const saveAll = (patch: Record<string, unknown>) => { spent(); send(Object.keys(patch).join(), () => rt.host.send('updateSettings', { patch })); };
+  /** Something changed since the reset: there's no going back to before it. */
+  function spent() { if (kept.reset) { kept.reset = null; back.hidden = true; } }
 
   // ---- the kinds of row ------------------------------------------------------------------------------------------
   const row = (id: string, name: string, help: string | null | undefined, control: Child, mark: () => void): Row => ({
@@ -156,13 +160,28 @@ export function themeOptionsPart(rt: Rt, h: Make, t: StoreTheme, { say, tryIt }:
 
   const list = h('div', { class: 'opts' });
   const reset = h('button', { class: 'b', 'data-key': 'opt:reset', click: () => {
-    save({ ...resetPatch(drawnWith()), ...Object.fromEntries(offered().map(([key]) => [key, null])) });
-    if (ownChoice(settings(), t.id)) saveAll({ sidebarSides: sidesWith(null) });
+    const patch = { ...resetPatch(drawnWith()), ...Object.fromEntries(offered().map(([key]) => [key, null])) }, had = saved(), side = ownChoice(settings(), t.id);
+    save(patch);
+    if (side) saveAll({ sidebarSides: sidesWith(null) });
+    // (Done at once, with a way back while this page is open: as Settings' Reset Shortcuts.)
+    kept.reset = { theme: t.id, patch: Object.fromEntries(Object.keys(patch).filter((key) => Object.hasOwn(had, key)).map((key) => [key, had[key]])), side };
     say(`${t.name}’s options are its own again.`);
-    list.querySelector<HTMLElement>('button,input')?.focus({ preventScroll: true });
+    showBack();
+    undo.focus({ preventScroll: true });
   } }, 'Reset Options');
+  const undo = h('button', { class: 'b', 'data-key': 'opt:undo', click: () => {
+    const was = kept.reset;
+    if (!was) return;
+    if (Object.keys(was.patch).length) save(was.patch);
+    if (was.side) saveAll({ sidebarSides: sidesWith(was.side) });
+    spent();
+    say(`${t.name}’s options are as they were.`);
+    list.querySelector<HTMLElement>('button,input')?.focus({ preventScroll: true });
+  } }, 'Undo Reset');
+  const back = h('span', { class: 'again', hidden: true }, h('span', { class: 'soft' }, 'They’re its own again.'), undo);
+  function showBack() { back.hidden = kept.reset?.theme !== t.id; if (!back.hidden) reset.hidden = true; }
   const about = h('p', { class: 'soft' });
-  const el = h('section', { class: 'options', 'aria-label': 'Options' }, h('div', { class: 'oh' }, h('h2', {}, 'Options'), reset), about, list);
+  const el = h('section', { class: 'options', 'aria-label': 'Options' }, h('div', { class: 'oh' }, h('h2', {}, 'Options'), reset, back), about, list);
   let rows: Row[] = [];
   let made = '', told = '', marked = '';
 
@@ -187,7 +206,8 @@ export function themeOptionsPart(rt: Rt, h: Make, t: StoreTheme, { say, tryIt }:
       if (now === marked) return;
       marked = now;
       for (const r of rows) r.mark();
-      reset.hidden = !Object.keys(chosen()).length && !ownChoice(settings(), t.id) && !offered().some(([key]) => Object.hasOwn(saved(), key));
+      showBack();
+      reset.hidden = !back.hidden || !Object.keys(chosen()).length && !ownChoice(settings(), t.id) && !offered().some(([key]) => Object.hasOwn(saved(), key));
     },
   };
 }

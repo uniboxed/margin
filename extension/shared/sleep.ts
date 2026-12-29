@@ -38,26 +38,64 @@ export function oldSleepPage(url: unknown): { url: string | null, title: string 
 // (www.example.com means example.com and its subdomains). Anything that
 // isn't a hostname is left out.
 const SITES_MAX = 200;
+/** One typed or saved entry's host; '' none. */
+function hostOf(entry: unknown): string {
+  const text = String(entry ?? '').trim().toLowerCase().replace(/^\*\./, '');
+  if (!text) return '';
+  let host;
+  try {
+    host = new URL(/^[a-z][a-z0-9+.-]*:\/\//.test(text) ? text : `http://${text}`).hostname;
+  } catch {
+    return '';
+  }
+  host = host.replace(/\.$/, '').replace(/^www\./, '');
+  return /^[a-z0-9.[\]:-]+$/.test(host) ? host : '';
+}
 /** @param input text (one per line, or separated by commas or spaces) or a list */
 export function siteList(input: unknown): string[] {
   const items = Array.isArray(input) ? input : String(input ?? '').split(/[\s,]+/);
   const out: string[] = [];
   for (const item of items) {
-    let text = String(item ?? '').trim().toLowerCase();
-    if (!text) continue;
-    text = text.replace(/^\*\./, '');
-    let host;
-    try {
-      host = new URL(/^[a-z][a-z0-9+.-]*:\/\//.test(text) ? text : `http://${text}`).hostname;
-    } catch {
-      continue;
-    }
-    host = host.replace(/\.$/, '').replace(/^www\./, '');
-    if (!host || !/^[a-z0-9.[\]:-]+$/.test(host) || out.includes(host)) continue;
+    const host = hostOf(item);
+    if (!host || out.includes(host)) continue;
     out.push(host);
     if (out.length >= SITES_MAX) break;
   }
   return out;
+}
+// A whole address or port can name a local server. Otherwise a word on its own is only a site if already saved.
+// Compare a number as it was typed: URL expands a short one (1.2 becomes 1.0.0.2), even with a port.
+function typedHost(host: string, address: string, local: boolean): boolean {
+  if (host.startsWith('[')) return true;
+  if (/^[\d.]+$/.test(host)) return address.replace(/:\d+$/, '').replace(/\.$/, '') === host;
+  return (local || host === 'localhost' || host.includes('.'))
+    && host.split('.').every((label) => /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label));
+}
+
+/**
+ * The same as a person types it, in Settings: `sites`, only addresses (a name with a dot, localhost, or a whole address
+ * with its http://); `wrong`, what isn't one, words that belong together ("not a site" is one thing that's
+ * wrong, not three sites); `ports`, the sites kept that had a port, which the list doesn't look at. (`saved`: the ones it has, whatever they look like.)
+ */
+export function typedSites(input: string, saved: readonly string[] = []): { sites: string[], wrong: string[], ports: string[] } {
+  const sites: string[] = [], wrong: string[] = [], ports: string[] = [];
+  const add = (list: string[], v: string) => { if (!list.includes(v) && list.length < SITES_MAX) list.push(v); };
+  for (const part of input.split(/[\n,]+/)) {
+    let words: string[] = [];
+    const flush = () => { if (words.length) add(wrong, words.join(' ')); words = []; };
+    for (const word of part.trim().split(/\s+/).filter(Boolean)) {
+      const host = hostOf(word), whole = /^https?:\/\//i.test(word);
+      const address = word.replace(/^https?:\/\//i, '').split(/[/?#]/, 1)[0], port = /:\d+$/.test(address);
+      // An email would be read as a login at that site.
+      if (!host || !address || address.includes('@') || (!whole && /^[a-z][a-z0-9+.-]*:\/\//i.test(word))
+        || (!saved.includes(word.toLowerCase()) && !typedHost(host, address, whole || port))) { words.push(word); continue; }
+      flush();
+      add(sites, host);
+      if (port) add(ports, host);
+    }
+    flush();
+  }
+  return { sites, wrong, ports };
 }
 
 // Whether a page's address is on the list (a site that never sleeps).

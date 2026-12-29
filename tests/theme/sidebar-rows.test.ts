@@ -223,7 +223,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       await t.test('Rename Space for a space that isn\'t shown: its editor, the name selected', async () => {
         await mount(page);
         const other = await page.evaluate(() => T.rtState().spaces.find((s) => s.id !== 'personal')!.id);
-        await page.evaluate((id) => __rt.runtime.dispatch('space.rename', id, 'behavior'), other);
+        await page.evaluate((id) => { __rt.runtime.dispatch('space.rename', id, 'behavior'); T.rtChange('switchSpace', id); }, other);
+        assert.deepEqual((await sent(page, 'setSpace')).map((p) => p.spaceId), [other]);
         assert.equal((await page.evaluate(() => T.rtUi())).editor?.spaceId, other);
         assert.equal((await page.evaluate(() => T.rtFocus()))?.input, 'space-name');
       });

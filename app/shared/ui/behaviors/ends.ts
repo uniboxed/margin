@@ -14,14 +14,20 @@
 // until Create Space, as Arc. It opens in one of the eight colours (the page is drawn in it, and the space gets it);
 // `newSpace.color` picks another. Create Space asks for the space with its name, icon, colour and profile (the host's
 // createSpace: shown in the window as it's made; no icon given, none: the dot the page showed); `newSpace.theme`, for a
-// theme with a button for it, does the same, then opens Edit Theme Color for it once it's there. Enter in its name
-// creates, Escape cancels.
+// theme with a button for it, does the same, then opens Edit Theme Color for it once it's there. Enter creates, Escape
+// cancels (ui/behaviors/form-keys.ts). Left another way (a space clicked, a swipe), what was filled in is there again when
+// it's opened next, in whatever theme: only Cancel, or the space made, empties it.
 import { newSpaceTheme } from '../space-theme.ts';
 import type { Rt } from '../runtime.ts';
 import { SPACE_COLORS } from './menu-items.ts';
 import { LIBRARY_SECTIONS } from '../view-model.ts';
 import { oneIcon } from '../icon-text.ts';
 import { listKeys, type ListKeys } from './list-keys.ts';
+import { formKeys } from './form-keys.ts';
+import { keptByWindow } from './kept.ts';
+
+type Filled = NonNullable<Rt['ui']['newSpace']>;
+const drafts = keptByWindow<Filled>();
 
 export function installEnds(rt: Rt) {
   const { view, container } = rt;
@@ -31,7 +37,6 @@ export function installEnds(rt: Rt) {
   let focusLibrary = false; // opened by a press: its search focused once it's drawn
 
   const lib = () => rt.ui.library ?? {};
-  const fieldOf = (el: EventTarget | null) => (el ? view.inputs.get(el as Element) : undefined);
 
   // (`keys`: not a swipe's, which takes none.)
   function openLibrary({ keys = true } = {}) {
@@ -99,12 +104,15 @@ export function installEnds(rt: Rt) {
   function openNewSpace() {
     rt.behaviors.menus?.close();
     const color = SPACE_COLORS[Math.floor(Math.random() * SPACE_COLORS.length)];
+    const draft = drafts.get(rt.host);
     rt.behaviors.peek?.bringOut('page');
     focusName = true;
-    rt.setUi({ newSpace: { name: '', emoji: '', color, profile: null }, library: { ...lib(), open: false, query: '' } });
+    rt.setUi({ newSpace: draft ?? { name: '', emoji: '', color, profile: null }, library: { ...lib(), open: false, query: '' } });
     return true;
   }
-  function cancelNewSpace() {
+  /** `left`: gone by another way than its Cancel, what's filled in kept. */
+  function cancelNewSpace({ left = false } = {}) {
+    if (!left) drafts.set(rt.host, null);
     if (!rt.ui.newSpace) return true;
     rt.setUi({ newSpace: null });
     return true;
@@ -120,8 +128,9 @@ export function installEnds(rt: Rt) {
     const wears = newSpaceTheme(rt.state?.settings, rt.host.platform?.features);
     if (wears) payload.theme = wears;
     if (v.hasProfiles && v.profileId) payload.profile = v.profileId;
-    rt.setUi({ newSpace: null });
+    cancelNewSpace({ left: true });
     void Promise.resolve(rt.send('createSpace', payload)).then((res: any) => {
+      if (res != null && drafts.get(rt.host) === ns) drafts.set(rt.host, null); // (not made: there to try again)
       if (theme && typeof res?.spaceId === 'string') { themeFor = { spaceId: res.spaceId, until: Date.now() + 3000 }; openThemeWhenThere(); }
     }).catch(() => {});
     return true;
@@ -156,14 +165,12 @@ export function installEnds(rt: Rt) {
     rt.setUi({ newSpace: { ...ns, emoji: icon } });
   }
 
+  const keys = formKeys(rt, { open: () => !!rt.ui.newSpace, fields: ['new-space-name', 'new-space-emoji'], color: 'newSpace.color', done: () => createNewSpace(), cancel: () => cancelNewSpace() });
   rt.listen(container, 'keydown', (e: KeyboardEvent) => {
     if (e.isComposing) return;
-    const field = fieldOf(e.target);
-    if (rt.ui.newSpace && (field === 'new-space-name' || field === 'new-space-emoji')) {
-      if (e.key === 'Enter') { e.preventDefault(); createNewSpace(); } else if (e.key === 'Escape') { e.preventDefault(); cancelNewSpace(); }
-    } else if (lib().open && (field === 'library-search' || (e.target as Element).matches?.('.library .lib-link')) && libraryKeys(e, field === 'library-search')) {
-      return;
-    } else if (e.key === 'Escape' && !e.defaultPrevented && !rt.ui.menu && !rt.ui.prompt && !rt.ui.palette?.open && !rt.ui.editor && !rt.behaviors.rename?.active()) {
+    const field = view.inputs.get(e.target as Element);
+    if (lib().open && (field === 'library-search' || (e.target as Element).matches?.('.library .lib-link')) && libraryKeys(e, field === 'library-search')) return;
+    if (e.key === 'Escape' && !e.defaultPrevented && !rt.ui.menu && !rt.ui.prompt && !rt.ui.palette?.open && !rt.ui.editor && !rt.behaviors.rename?.active()) {
       // A slide can turn round before the Library has taken focus from the button that opened it.
       const at = e.target as Element;
       if (rt.behaviors.swipe?.libraryTo() !== true && (!lib().open ||
@@ -196,6 +203,11 @@ export function installEnds(rt: Rt) {
     },
     afterRender() {
       openThemeWhenThere();
+      const filled = rt.ui.newSpace;
+      if (filled) {
+        keys.mark();
+        drafts.set(rt.host, filled);
+      }
       // (Escape, another section or a rule added empties the search: the field says what's looked for.)
       const search = view.input('library-search') as HTMLInputElement | null, query = String(lib().query ?? '');
       if (search && search.value.slice(0, 200) !== query) search.value = query;
