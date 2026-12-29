@@ -1,6 +1,6 @@
 /* Every menu: a popover. Words alone, 32 high, 6 in from its edge; keys dimmed at the end. "+" has the arrow that says where from. */
 .adwaita .menu-slot:focus { outline: none; }
-.adwaita .tab-menu { box-sizing: border-box; min-width: min(200px, 100vw - 8px); max-width: min(330px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 6px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border-radius: 15px; background: var(--k-surface); box-shadow: var(--k-shadow); color: var(--k-surface-fg); font: 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
+.adwaita .tab-menu { box-sizing: border-box; min-width: min(200px, 100vw - 8px); max-width: min(400px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 6px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border-radius: 15px; background: var(--k-surface); box-shadow: var(--k-shadow); color: var(--k-surface-fg); font: 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
 .adwaita .tab-menu.child { position: absolute; width: max-content; }
 .adwaita m-menu:not([m-stacked]) .child :is(.menu-item[data-icon=return], .menu-item[data-icon=return] + .menu-separator) { display: none; }
 .adwaita m-menu[m-stacked] { visibility: hidden; }

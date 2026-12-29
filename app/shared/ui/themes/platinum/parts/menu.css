@@ -1,6 +1,6 @@
 /* Menus, square and there at once; the chosen line in the accent's dark tone, white. */
 .platinum .menu-slot:focus { outline: 0; }
-.platinum .tab-menu { box-sizing: border-box; min-width: min(150px, 100vw - 8px); max-width: min(330px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 1px 0; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border: 1px solid var(--o-line); background: var(--o-face); box-shadow: var(--o-soft), var(--o-drop); color: var(--o-ink); }
+.platinum .tab-menu { box-sizing: border-box; min-width: min(150px, 100vw - 8px); max-width: min(400px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 1px 0; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border: 1px solid var(--o-line); background: var(--o-face); box-shadow: var(--o-soft), var(--o-drop); color: var(--o-ink); }
 .platinum .tab-menu.child { position: absolute; width: max-content; }
 .platinum m-menu:not([m-stacked]) .child .menu-item[data-icon=return], .platinum m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator { display: none; }
 .platinum m-menu[m-stacked] { visibility: hidden; }

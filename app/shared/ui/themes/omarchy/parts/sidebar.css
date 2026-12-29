@@ -25,12 +25,12 @@
 
 /* Hidden, and out over the page: a floating tile, the bar's buttons its first row. */
 .arcadia:where(.omarchy):is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
-  top: var(--float-inset); left: var(--float-inset); width: calc(var(--width) - var(--frame-inset)); height: calc(100% - 2 * var(--float-inset));
-  padding: var(--k-strip) 0 0; border: 2px solid var(--o-accent); background: var(--o-bg); outline: none; box-shadow: var(--o-edge);
-  transform: translateX(calc(-100% - 2 * var(--float-inset))); visibility: hidden;
+  z-index: 1; top: calc(var(--panel-top) - var(--o-out)); left: calc(var(--panel-x) - var(--o-out)); width: calc(var(--width) - var(--frame-inset)); height: calc(100% - var(--panel-top) - var(--panel-bottom) + 2 * var(--o-out));
+  padding: var(--k-strip) 0 0; border: 2px solid var(--o-accent); background: var(--o-bg); outline: none; box-shadow: var(--panel-shade, var(--o-edge));
+  transform: translateX(calc(-100% - var(--panel-x) - 8px)); visibility: hidden;
   transition: transform 236ms var(--peek-spring), visibility 0s linear 236ms;
 }
-.arcadia:where(.omarchy)[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--float-inset); transform: translateX(calc(100% + 2 * var(--float-inset))); }
+.arcadia:where(.omarchy)[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: calc(var(--panel-x) - var(--o-out)); transform: translateX(calc(100% + var(--panel-x) + 8px)); }
 .arcadia.omarchy[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 236ms var(--peek-spring); }
 .arcadia:where(.omarchy):is([data-sidebar="hidden"], [data-sidebar="peek"]) .side-tile { border: 0; box-shadow: none; }
 .arcadia:where(.omarchy).m-resizing .margin-sidebar { transition: none !important; }

@@ -11,7 +11,7 @@
 // A tab's row pressed and dragged onto the page (docs/FLEX-SPLIT.md step 2) goes beside or into what was shown before
 // the press: the drag asks for that back (`switchBack`) as it first reaches the page.
 // In Margin's own window with a window hosted in the page area, a switch is a whole hosted window's swap: a tab's row
-// that drags doesn't switch on the press there, or a drag onto the page would swap the page to the dragged tab and back
+// that drags (or an open pin's) doesn't switch on the press there, or a drag onto the page would swap the page to the dragged tab and back
 // before the split (a flash, unfrozen). Its switch waits: on the release, no drag begun, or once the press has held
 // still SWITCH_HOLD_MS (a long press still switches as the button's held); a drag begun takes it back unsent, so there's
 // nothing to switch back (decisions/2026-12-20-split-drop-smooth.md).
@@ -35,7 +35,7 @@ export function installPress(rt: Rt) {
   let before: number | string | null = null;
   // A press's switch not sent yet (Margin's window, a page hosted, a tab's row that drags): its action, the press's
   // point, its pointer, its timer, and whether the pointer has moved off the drag's start since.
-  let deferred: { name: string, arg: unknown, el: Element, event: PointerEvent, pointerId: number, x: number, y: number, moved: boolean, timer: ReturnType<typeof setTimeout> } | null = null;
+  let deferred: { name: string, arg: unknown, tabId: number, el: Element, event: PointerEvent, pointerId: number, x: number, y: number, moved: boolean, timer: ReturnType<typeof setTimeout> } | null = null;
   const drop = () => { if (deferred) rt.cancel(deferred.timer); deferred = null; };
   // The switch sent (what was shown before it kept, for switchBack).
   const send = (name: string, arg: unknown, el: Element, event: PointerEvent, tabId: number | null) => {
@@ -47,12 +47,12 @@ export function installPress(rt: Rt) {
     const d = deferred;
     drop();
     if (!d || rt.behaviors.drag?.active()) return;
-    send(d.name, d.arg, d.el, d.event, d.arg as number);
+    send(d.name, d.arg, d.el, d.event, d.tabId);
   };
-  // Whether a press's switch waits (a tab's row that drags, or a split's, Margin's window with a page hosted).
+  // Whether a press's switch waits (a tab's row that drags, an open pin's or a split's, Margin's window with a page hosted).
   const waits = (name: string, target: EventTarget | null) => {
     const h = rt.host as { appWindow?: boolean, pageHosted?: boolean };
-    return TABS.has(name) && !!h.appWindow && !!h.pageHosted && ['tab', 'split'].includes(view.behaviorAt(target, 'm-drag')?.value ?? '');
+    return (TABS.has(name) || name === 'pin.open') && !!h.appWindow && !!h.pageHosted && ['tab', 'split', 'pin'].includes(view.behaviorAt(target, 'm-drag')?.value ?? '');
   };
 
   const release = () => {
@@ -100,7 +100,7 @@ export function installPress(rt: Rt) {
     if (tabId != null && rt.ui.switchingTo === tabId) { pressed = { name: hit.name, arg: hit.arg }; return; }
     pressed = { name: hit.name, arg: hit.arg };
     if (tabId != null && waits(hit.name, e.target)) {
-      deferred = { name: hit.name, arg: hit.arg, el: hit.el, event: e, pointerId: e.pointerId, x: e.clientX, y: e.clientY, moved: false, timer: rt.later(() => { if (deferred && !deferred.moved) fire(); }, SWITCH_HOLD_MS) };
+      deferred = { name: hit.name, arg: hit.arg, tabId, el: hit.el, event: e, pointerId: e.pointerId, x: e.clientX, y: e.clientY, moved: false, timer: rt.later(() => { if (deferred && !deferred.moved) fire(); }, SWITCH_HOLD_MS) };
       return;
     }
     const own = rt.ownTab();

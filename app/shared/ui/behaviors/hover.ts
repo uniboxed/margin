@@ -76,6 +76,8 @@ export function installHover(rt: Rt) {
   rt.listen(rt.doc, 'visibilitychange', () => { if (rt.doc.hidden) leave(); });
   return {
     dismiss,
+    /** Whether the pointer is on it. */
+    on: (el: Element) => !!target && el.contains(target),
     panel(root: ShadowRoot) {
       // The root owns these listeners so closing the panel releases them.
       if (!fromWindow) {

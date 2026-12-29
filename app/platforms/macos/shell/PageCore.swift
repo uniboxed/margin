@@ -494,13 +494,26 @@ final class PageCore {
         var pass: Bool
         var inside: Bool
         var push: Push?
+        init(_ out: MarginPointer) {
+            (pass, inside) = (out.pass, out.inside)
+            push = out.push == 1 ? .at(out.x, out.y) : out.push == 2 ? .left(out.x, out.y) : nil
+        }
     }
     func moved(_ at: CGPoint, content: CGRect, buttonsDown: Bool, now: TimeInterval) -> Moved {
         var out = MarginPointer()
         margin_page_pointer(page, at.margin, content.raw, buttonsDown, now, &out)
-        let push: Moved.Push? = out.push == 1 ? .at(out.x, out.y) : out.push == 2 ? .left(out.x, out.y) : nil
-        return Moved(pass: out.pass, inside: out.inside, push: push)
+        return Moved(out)
     }
+    // With no event of its own: told whenever it isn't where the page was last told (core/passthrough.rs `look`).
+    func look(_ at: CGPoint, content: CGRect, buttonsDown: Bool, now: TimeInterval) -> Moved {
+        var out = MarginPointer()
+        margin_page_pointer_look(page, at.margin, content.raw, buttonsDown, now, &out)
+        return Moved(out)
+    }
+    // Over the window no more, wherever it is: whether its page is told so.
+    func gone() -> Bool { margin_page_pointer_gone(page) }
+    // A sidebar is out over its page: the pointer is followed everywhere.
+    var follows: Bool { margin_page_pointer_follows(page) }
     func again(_ at: CGPoint, content: CGRect) -> Bool { margin_page_pointer_again(page, at.margin, content.raw) }
     func gets(_ at: CGPoint) -> Bool { margin_page_gets(page, at.margin) }
     // Where a press goes (the core's: page/press.rs `press_route`), and whether it tells the page it was outside.

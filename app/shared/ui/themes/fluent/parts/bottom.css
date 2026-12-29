@@ -1,18 +1,15 @@
-/* The spaces: the title bar's top navigation, an item each, the one in front with the accent's short line under it. */
+/* The spaces: the title bar's top navigation, an icon each, the one in front with the accent's short line under it. */
 .fluent .margin-sidebar .spaces { flex: 0 1 auto; display: flex; align-items: center; justify-content: flex-start; gap: 2px; min-width: 40px; height: 40px; margin-left: 6px; }
-.fluent .margin-sidebar .chip { position: relative; flex: none; display: block; box-sizing: border-box; min-width: 0; max-width: 148px; height: 36px; margin: 0; padding: 0; border-radius: 4px; color: var(--fg); font: 400 14px/20px var(--k-font); }
-.fluent .margin-sidebar .chip-face { position: relative; container-type: normal; display: flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; height: 100%; padding: 0 11px; border-radius: 4px; }
+.fluent .margin-sidebar .chip { position: relative; flex: none; display: block; box-sizing: border-box; width: 40px; min-width: 0; height: 36px; margin: 0; padding: 0; border-radius: 4px; color: var(--fg); font: 400 14px/20px var(--k-font); }
+.fluent .margin-sidebar .chip-face { position: relative; container-type: normal; display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 100%; border-radius: 4px; }
 .fluent .margin-sidebar .chip-face::before { content: none; }
 .fluent .margin-sidebar .chip:hover .chip-face { background: var(--hover); }
 .fluent .margin-sidebar .chip:active .chip-face { background: var(--press); }
-.fluent .margin-sidebar .chip:not(.active) .chip-name { color: var(--muted); }
-.fluent .margin-sidebar .chip:not(.active):hover .chip-name { color: var(--fg); }
 .fluent .margin-sidebar .chip-face::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 16px; height: 3px; margin-left: -8px; border-radius: 2px; background: var(--accent); opacity: 0; transform: scaleX(.3); transition: transform var(--w-fast) var(--w-in), opacity 83ms linear; }
 .fluent .margin-sidebar .chip.active .chip-face::after { opacity: 1; transform: none; }
 .fluent .margin-sidebar .chip-icon { position: static; flex: none; display: grid; place-items: center; min-width: 16px; font-size: 14px; line-height: 16px; filter: none; transition: none; }
 .fluent .margin-sidebar .chip.iconless .chip-icon { display: grid; }
 .fluent .margin-sidebar .chip.iconless .chip-icon::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--chip-color, var(--muted)); }
-.fluent .chip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .fluent .margin-sidebar .chip:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
 .fluent .margin-sidebar .chip.m-drop-into { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--k-field-hover); }
 .fluent .margin-sidebar .chip.making { pointer-events: none; }
@@ -21,8 +18,7 @@
 .fluent .margin-sidebar .spaces[m-crowded] { gap: 0; }
 .fluent .margin-sidebar .spaces[m-crowded] .chip { flex: 0 1 34px; width: 34px; min-width: 0; }
 .fluent .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex: 0 0 34px; }
-.fluent .margin-sidebar .spaces[m-crowded] .chip-face { container-type: inline-size; padding: 0; }
-.fluent .margin-sidebar .spaces[m-crowded] .chip-name { display: none; }
+.fluent .margin-sidebar .spaces[m-crowded] .chip-face { container-type: inline-size; }
 @container (max-width: 19px) { .fluent .margin-sidebar .chip .chip-icon { width: 5px; min-width: 0; height: 5px; border-radius: 50%; background: var(--muted); font-size: 0; color: transparent; text-shadow: none; } .fluent .margin-sidebar .chip.iconless .chip-icon::before { content: none; } }
 
 /* A space's name, its profile and its keys: a tooltip under it. */
@@ -72,7 +68,7 @@
 }
 /* Out over the page: the flyout's foot, its apps in rows above the Library and New Tab. */
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { container-type: inline-size; flex-wrap: wrap; height: auto; min-height: 48px; padding: 4px 6px; align-items: flex-end; justify-content: flex-start; gap: 2px; }
-.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar::before { border-radius: 0 0 var(--float-radius) var(--float-radius); }
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar::before { border-radius: 0 0 var(--panel-radius) var(--panel-radius); }
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .w-apps { flex: 1 1 0; align-items: flex-end; gap: 2px; height: auto; }
 @container (max-width: 200px) {
   .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .w-apps { display: contents; }

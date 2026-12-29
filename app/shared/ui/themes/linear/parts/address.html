@@ -1,8 +1,8 @@
-    <!-- Where you are, as a path: the space, the site, the page. A press opens the command bar at the address; Copy URL and Site
+    <!-- Where you are, as a path: the space (its square alone, its name is in the sidebar), the site, the page. A press opens the command bar at the address; Copy URL and Site
          Boosts at the header's other end. Between them the window is dragged. -->
     <div class="address-bar">
       <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
-        <span class="ln-crumb ln-where" aria-hidden="true"><i class="ln-square"></i><span class="ln-name" data-swipe-swap>{{space.name}}</span></span>
+        <span class="ln-crumb ln-where" aria-hidden="true"><i class="ln-square"></i></span>
         <svg class="ln-sep" viewBox="0 0 16 16" aria-hidden="true"><path d="m6.5 4.5 3.5 3.5-3.5 3.5"/></svg>
         <m-if test="address.host">
           <span class="host">{{address.host}}</span>

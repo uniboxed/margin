@@ -1,6 +1,6 @@
 // A film strip of a switch between two spaces of different themes, frame by frame, for the eye:
 //   node tests/theme/film-spaces.ts --from arcadia --to luna [--way swipe|click|key] [--dark] [--step 16] [--out folder]
-//     [--from-page themes] [--to-page settings] (one of Margin's own pages there) [--hidden|--peek] (the sidebar)
+//     [--from-page themes] [--to-page settings] (one of Margin's own pages there) [--hidden | --peek] (the sidebar, or that out over the page)
 // Margin's real page with Margin.app's part played (spaces-fixture.ts) and a window of an app's under it, its clock held:
 // every timer, frame and CSS animation runs by the step, so each picture is what's on screen at that moment. Writes one
 // PNG a frame, and them all on one sheet.
@@ -25,7 +25,7 @@ export const holdClock = (page: Page) => page.evaluate(() => {
   const started = new WeakMap<Animation, number>();
   const animations = () => {
     const roots: (Document | ShadowRoot)[] = [document, ...[...document.querySelectorAll('margin-next-space')].map((el) => w.roots.get(el.firstElementChild)), ...[...document.querySelectorAll('margin-background')].flatMap((el) => w.roots.get(el) ?? [])];
-    return roots.flatMap((r) => (r as Document).getAnimations());
+    return roots.flatMap((r) => (r as Document).getAnimations()).filter((a) => a.timeline === document.timeline); // (none that follows a scroll)
   };
   const hold = () => { for (const a of animations()) { if (!started.has(a)) { started.set(a, now); a.pause(); } const at = now - started.get(a)!; if (at < Number(a.effect?.getComputedTiming().endTime ?? Infinity)) a.currentTime = at; else if (a.playState !== 'finished') a.finish(); } }; // (over: over, not held at its end on a layer of its own)
   const turn = () => new Promise<void>((r) => st(r, 0));

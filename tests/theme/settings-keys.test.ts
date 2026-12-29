@@ -55,6 +55,12 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       await page.keyboard.press('Meta+Alt+Shift+u');
       await eventually(async () => assert.deepEqual((await said()).at(-1), ['keys.recording', { on: false }]));
       assert.equal(await wrong.count(), 0, 'nothing left of the one before');
+      // Delete turns it off, the sidebar's key as any other (it said it couldn't be, under a line that says it can).
+      await page.keyboard.press('Enter');
+      await eventually(async () => assert.deepEqual((await said()).at(-1), ['keys.recording', { on: true }]));
+      await page.keyboard.press('Backspace');
+      await eventually(async () => assert.deepEqual((await said()).at(-1), ['keys.recording', { on: false }], 'Delete: taken'));
+      assert.equal(await wrong.count(), 0, 'nothing refused');
       await shortcut.evaluate((el) => (el as HTMLElement).blur());
       await eventually(async () => assert.equal(await keys(), false, 'nothing of it with the focus: the keys go back'));
       assert.deepEqual(errors, []);

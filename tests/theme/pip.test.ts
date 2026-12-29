@@ -12,7 +12,7 @@ import { buildSync } from 'esbuild';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { scaled } from '../support/wait.ts';
-import { PIP } from '../../app/shared/ui/pip-motion.ts';
+import { PIP, sizeClass } from '../../app/shared/ui/pip-motion.ts';
 import { themePackage } from '../../scripts/build.ts';
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
@@ -279,6 +279,32 @@ for (const [name, engine] of ENGINES) {
     } finally {
       await browser.close();
     }
+  });
+
+  test(`picture in picture in ${name}: a video that can't be shown there: the words clear of the buttons at every size`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage();
+      await page.route('**/*', (route) => route.abort());
+      await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
+      await page.addScriptTag({ content: bundle });
+      await page.evaluate((screens) => {
+        const pip = (window as any).createPip({ doc: document, perform: () => {}, screens: () => screens, moveTo: () => {} });
+        pip.show({ id: 9, title: 'Making of a wooden kayak, part three', host: 'video.example', manual: false, playing: false, time: 12, duration: 300, aspect: 16 / 9, unavailable: 'protected' });
+      }, [MAIN]);
+      for (const [width, size] of [[200, sizeClass(200)], [300, sizeClass(300)], [400, sizeClass(400)], [720, sizeClass(720)]] as const) {
+        await page.setViewportSize({ width, height: Math.round(width * 9 / 16) });
+        const over = await page.evaluate((size) => {
+          const el = document.querySelector('m-pip')!;
+          el.setAttribute('m-size', size);
+          const words = el.querySelector('[m-pip-poster] span')!, range = document.createRange();
+          range.selectNodeContents(words);
+          const w = range.getBoundingClientRect(), shown = [...el.querySelectorAll('button')].map((b) => [b.title || b.getAttribute('aria-label'), b.getBoundingClientRect()] as const).filter(([, r]) => r.width > 0);
+          return { words: [w.x, w.y, w.right, w.bottom].map(Math.round), buttons: shown.length, over: shown.filter(([, r]) => r.x < w.right && r.right > w.x && r.y < w.bottom && r.bottom > w.y).map(([t]) => t), inside: w.x >= 0 && w.right <= innerWidth && w.y >= 0 && w.bottom <= innerHeight };
+        }, size);
+        assert.deepEqual([over.over, over.inside, over.buttons > 0], [[], true, true], `${width} (${size}): ${JSON.stringify(over)}`);
+      }
+    } finally { await browser.close(); }
   });
 
   test(`picture in picture's page in ${name}: in the theme's look and its own font, from the package the app answers with`, { skip: absent(engine) }, async () => {

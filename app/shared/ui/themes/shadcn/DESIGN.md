@@ -48,11 +48,11 @@ What pops up fades in from 96 % of its size in 120 to 150 ms and only fades goin
 |---|---|
 | the window: a quiet shell, the page a card 8 px in with its own header | [Sidebar, `variant="inset"`](https://ui.shadcn.com/docs/components/sidebar), [blocks sidebar-08](https://ui.shadcn.com/blocks/sidebar) |
 | the window's buttons | Button, outline, at its smallest icon size (`icon-xs`): 24, corners of 6, a 12 px sign, 4 apart. In muted ink; all three in full with the pointer on any, close in the destructive red; with another window in front, no fill and half the ink |
-| the space's name | that block's team switcher: a tile, a name, what's under it, up and down arrows |
+| the space's name | that block's team switcher in one line of 32: a tile, a name, how many tabs, up and down arrows |
 | New Tab, with its key | [Button, outline](https://ui.shadcn.com/docs/components/button), [Kbd](https://ui.shadcn.com/docs/components/kbd) |
 | favorites | [Button Group](https://ui.shadcn.com/docs/components/button-group) |
 | pinned tabs, folders, tabs | `SidebarGroupLabel`, `SidebarMenu`, `SidebarMenuSub` and its rail, `SidebarMenuBadge`, `Collapsible`; a folder with an icon of its own shows it alone |
-| the spaces at the foot | [Tabs](https://ui.shadcn.com/docs/components/tabs) |
+| the spaces at the foot | [Tabs](https://ui.shadcn.com/docs/components/tabs), icons alone: the name is in the team switcher |
 | the header | [Breadcrumb](https://ui.shadcn.com/docs/components/breadcrumb) and ghost buttons after a [Separator](https://ui.shadcn.com/docs/components/separator) |
 | the command bar | [Command](https://ui.shadcn.com/docs/components/command), as the docs' own search: a ring round it, its field a box, the keys along the foot |
 | menus | [Dropdown Menu](https://ui.shadcn.com/docs/components/dropdown-menu) |

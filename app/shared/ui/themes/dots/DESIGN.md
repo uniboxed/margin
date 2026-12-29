@@ -11,7 +11,7 @@ that's on, the button that goes. What's chosen in a list is turned round, white 
 
 | What | Size |
 |---|---|
-| Dots | Margin Dots, five by seven round dots to a letter, ten dots to the em: 15 px for a small word (status, a day, a heading), 20 for a title, 30 for a name or what's typed (dots 3 apart), 40 for a page's title (4), 100 for the clock (10). Always one of these, so the dots stay round |
+| Dots | Margin Dots, five by seven round dots to a letter, ten dots to the em: 15 px for a small word (status, a day, a heading), 20 for a title and the space's name with little room, 30 for a name or what's typed (dots 3 apart), 40 for a page's title (4), 100 for the clock (10). Always one of these, so the dots stay round |
 | Words | Hanken Grotesk: 14/20 rows and text, 15 in the command bar and for a setting's name, 13 and 12 for quiet words; 450 at rest, 500 to 650 for names and buttons |
 | Signs | nine by nine dots, 18 px (dots 2 apart); 13.5, 27 and 54 where they're smaller or larger, never between |
 | Unlit dots | the field behind a display, 3, 4, 6 or 10 apart as its letters are, so a lit dot stands on an unlit one |
@@ -44,10 +44,10 @@ row of lit dots.
 
 | Surface | Model |
 |---|---|
-| Sidebar's head, Library's head | a two-line character display: the status small above, what matters large below |
+| Sidebar's head, Library's head | a two-line character display: the status small above, what matters large below. Under 240 across, out over the page and in a window under 820 high the sidebar's is one line, the name and how many are open |
 | Favorites, the site's panel | the round keys of a pocket instrument |
 | Pins and today's tabs | a widget each, a plain list in it |
-| Player | a level meter: sixteen columns of dots; more than one, the next one's edge shows over it, and open they are one tall widget |
+| Player | a line with its picture and its words; with the pointer on it, its buttons and a level meter: sixteen columns of dots; more than one, the next one's edge shows over it, and open they are one tall widget |
 | Command bar, Quick Tab | a till's or a synthesizer's display you type on, its answers under it |
 | New Tab | a station clock made of lamps, dark lamps and all |
 | Window's buttons | three indicator lamps that come apart into their signs |

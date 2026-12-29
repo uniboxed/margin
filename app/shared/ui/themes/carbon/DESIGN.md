@@ -58,7 +58,7 @@ player and the buttons on the bottom edge stay solid.
 | Favorites | tiles with a hairline between them |
 | Pins and tabs | a compact data table with "Pinned" and "Today" as heads; folders open as a tree view's branches. A sidebar of 340 or wider has a second column, *Site*, in Plex Mono |
 | The foot | a button set: the Library (secondary), **New tab +** (primary), and a cell that opens what else can be made |
-| Player | a tile: the cover flush at its corner, a row of cells |
+| Player | a tile 48 high: the cover flush at its corner, play at the other; with the pointer on it, a row of cells |
 | Command bar | a search over a data table with a head, tags for where each thing is, and a line that says the keys |
 | Menus | the overflow menu: rows of 40, a hairline between groups, red words that turn into a red row |
 | New Tab | a page with a large light greeting and tiles on the grid, an arrow at a tile's foot |

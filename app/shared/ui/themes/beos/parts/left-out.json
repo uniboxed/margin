@@ -36,6 +36,7 @@
     "prefers-reduced-motion": "nothing in it moves"
   },
   "bottom": {
+    "[m-crowded]": "the desktops get narrower by themselves, then the board scrolls",
     "[m-list-more]": "the Deskbar ends above the board, with an edge and an arrow of its own",
     "prefers-reduced-motion": "nothing in it moves",
     "prefers-color-scheme": "light and dark are one rule (light-dark) for each color"

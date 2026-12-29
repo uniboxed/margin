@@ -2,7 +2,6 @@
   "title": {
     "shows {{space.emoji}}": "the panorama is the name alone, in 50 px type; the space's icon is its mark in the application bar",
     ".iconless": "the title has no icon in either case",
-    "[data-sidebar]": "the title is the same with the sidebar out over the page",
     "[m-page-toolbar]": "the bar over the page hides the address and the arrows itself; nothing here moves for it"
   },
   "rows": {

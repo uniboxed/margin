@@ -11,8 +11,8 @@
 .arcadia.ubuntu[data-side="right"] .dock { left: auto; right: 0; border-right: 0; border-left: 1px solid #202020; }
 .ubuntu .dock-fit { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
 .ubuntu .dock-fits { flex: none; height: 100%; display: flex; flex-direction: column; align-items: center; }
-.ubuntu .dock-fit[m-crowded], .ubuntu .dock-fits[m-crowded] { --k-tile: 52px; --u-app: 40px; }
-.ubuntu .dock-fit[m-crowded] > .dock-fits[m-crowded] { --k-tile: 42px; --u-app: 32px; }
+.ubuntu .dock-fit[m-crowded], .ubuntu .dock-fits[m-crowded] { --k-tile: 32px; --u-app: 26px; }
+.ubuntu .dock-fit[m-crowded] > .dock-fits[m-crowded] { --k-tile: 28px; --u-app: 24px; }
 /* (Longer still: it scrolls, its ends faded; not by a mask, which would cut the names off beside it.) */
 .ubuntu .dock-fit[m-crowded]:has(> .dock-fits[m-crowded])::before, .ubuntu .dock-fit[m-crowded]:has(> .dock-fits[m-crowded])::after { content: ""; position: sticky; z-index: 1; flex: none; width: 100%; height: 10px; pointer-events: none; }
 /* (Glass over a space's own background, as over any wallpaper: in the full-screen look nothing else shows it.) */
@@ -56,6 +56,7 @@
 
 /* Out over the page: the dock and the list side by side, flush with the window's edge, the header's rows over the list; the same in
    a window only as wide as the sidebar, under the panel. */
+.arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --panel-x: 0px; --panel-top: 0px; --panel-bottom: 0px; }
 .arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
   z-index: 1; display: grid; grid-template: auto auto minmax(0, 1fr) / var(--u-dock) minmax(0, 1fr); padding: 0;
   outline: none; background: linear-gradient(var(--u-line), var(--u-line)) 0 91px / 100% 1px no-repeat, linear-gradient(var(--u-head), var(--u-head)) 0 0 / 100% 91px no-repeat, var(--u-side); box-shadow: 0 0 0 1px rgb(0 0 0 / 14%), 0 0 24px rgb(0 0 0 / 40%);

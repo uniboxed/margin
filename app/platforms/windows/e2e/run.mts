@@ -996,7 +996,7 @@ async function apps() {
     must(running('minimized'), 'its app ended');
     await minimizedCardInEachTheme();
     markLog();
-    await pressButton('Show it here');
+    await pressButton('Show It Here');
     const w = await until('its window hosted', () => { const x = testApp('minimized'); return x && !x.minimized && x.z > margin().z ? x : undefined; }, 20)
       .catch((e) => { throw new Error(`${e.message}: ${since().slice(-800)}`); });
     hostedUnder(w);

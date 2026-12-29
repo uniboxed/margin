@@ -34,7 +34,6 @@
 .arcadia.gray .margin-sidebar .top .nav:not(.loading) > .nav-stop, .arcadia.gray .margin-sidebar .top .nav.loading > .nav-reload { display: none; }
 .arcadia.gray[data-side="right"] .margin-sidebar .toggle-icon { transform: scaleX(-1); }
 .gray .cap-icon { flex: none; width: 16px; height: 16px; object-fit: contain; }
-.gray .cap-icon ~ .cap-space { display: none; }
 .gray .cap-words { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* Across the window: its title bar, and the toolbar under it (looks/bar.css lays them out). */
 .arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .top { background: linear-gradient(var(--navy), var(--navy)) no-repeat 3px 3px / calc(100% - 6px) 22px; }

@@ -44,7 +44,7 @@
 .platinum .find-head > .pt-th:first-child { flex: 1; padding-left: 32px; }
 .platinum .find-head > .pt-th:nth-child(2) { width: 170px; border-left: 1px solid var(--o-line); }
 .platinum .find-head > i { width: 16px; padding: 0; border-left: 1px solid var(--o-line); }
-.platinum .palette .results { box-sizing: border-box; min-height: calc(min(var(--rows), var(--m-results-floor, 0)) * var(--line)); max-height: calc(var(--rows) * var(--line)); margin: 0; padding: 0; background: linear-gradient(90deg, var(--o-col) calc(100% - 186px), var(--o-list) 0); overflow-anchor: none; scroll-padding: 0; }
+.platinum .palette .results { box-sizing: border-box; max-height: calc(var(--rows) * var(--line)); margin: 0; padding: 0; background: linear-gradient(90deg, var(--o-col) calc(100% - 186px), var(--o-list) 0); overflow-anchor: none; scroll-padding: 0; }
 .platinum .palette .result { position: relative; display: flex; align-items: center; gap: 7px; box-sizing: border-box; height: var(--line); padding: 0 0 1px 9px; border-bottom: 1px solid var(--o-rule); color: var(--o-ink); font: 12px/16px var(--k-font); }
 .platinum .palette .result:hover { background: var(--o-hover); }
 .platinum .palette .result[aria-selected="true"] { background: var(--o-hl); color: var(--o-hl-ink); }

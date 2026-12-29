@@ -29,7 +29,7 @@
 .blocks .palette:not(:has(.result)) .search { height: 68px; border-bottom: 0; }
 
 /* What it finds: a table. The line at its left stops at the chosen row, where the plane comes in. */
-.blocks .palette .results { grid-area: list; box-sizing: border-box; min-height: min(100%, calc(min(var(--rows), var(--m-results-floor, 0)) * 42px)); max-height: calc(var(--rows) * 42px); overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; }
+.blocks .palette .results { grid-area: list; box-sizing: border-box; max-height: calc(var(--rows) * 42px); overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; }
 .blocks .palette .result { position: relative; display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 42px; padding: 0 10px 0 12px; border: solid var(--line); border-width: 0 0 var(--l1) var(--l3); color: inherit; }
 .blocks .palette .result:last-child { border-bottom-width: 0; }
 .blocks .palette .result[aria-disabled="true"]:hover { background: var(--k-hover); }

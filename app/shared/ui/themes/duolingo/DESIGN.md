@@ -47,7 +47,7 @@ words over a list, as theirs.
 
 ## What stands for what
 
-- The space's name is a unit's banner, in the space's color, with its number over it and its menu as the button at its end.
+- The space's name is a unit's banner, in the space's color, one line of 32, its menu the button at its end.
 - Favorites are the path: coins that wind, in the units' six colors; the one in front has the ring.
 - The sidebar's rows are its left menu: what's in front is pale blue in a blue line.
 - The page's head is a lesson's: the way back, the address where the bar is, the counters (tabs, playing, downloads), which

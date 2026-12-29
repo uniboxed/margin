@@ -8,11 +8,11 @@
 .arcadia.nextstep[m-space-blend-appearance]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: transparent; }
 /* Hidden or out over the page: a window of its own, there at once, in black lines. */
 .arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
-  top: var(--float-inset); left: var(--float-inset); height: calc(100% - 2 * var(--float-inset)); padding: 0; gap: 0; outline: 1px solid #000000; outline-offset: 0; border-radius: 0; box-shadow: none;
-  transform: translateX(calc(-100% - 2 * var(--float-inset))); visibility: hidden;
+  top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom)); padding: 0; gap: 0; outline: 1px solid #000000; outline-offset: 0; border-radius: 0; box-shadow: none;
+  transform: translateX(calc(-100% - var(--panel-x) - 4px)); visibility: hidden;
 }
-.arcadia.nextstep[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--float-inset); }
-.arcadia.nextstep[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 2 * var(--float-inset))); }
+.arcadia.nextstep[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--panel-x); }
+.arcadia.nextstep[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + var(--panel-x) + 4px)); }
 .arcadia.nextstep[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; }
 .arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after {
   content: ""; position: absolute; inset: 0; z-index: -1; background: var(--ground); pointer-events: none;
@@ -160,7 +160,11 @@
 /* ---- A slim sidebar: the menu as wide as it, the Player a strip under it ---- */
 .nextstep .nx-head { container: nx-head / inline-size; }
 
-/* ---- Low windows: the menu folds to its title and opens over what's below ---- */
+/* ---- Out over the page, and in low windows: the menu folds to its title and opens over what's below ---- */
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .nx-menu:not(:hover, :focus-within) .nx-cell { display: none; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .nx-menu { height: 22px; overflow: visible; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .nx-menu:is(:hover, :focus-within) { height: auto; margin-bottom: -119px; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .nx-mt .nx-sub { display: block; }
 @media (max-height: 640px) {
   .nextstep .nx-menu:not(:hover, :focus-within) .nx-cell { display: none; }
   .nextstep .nx-menu { height: 22px; overflow: visible; }

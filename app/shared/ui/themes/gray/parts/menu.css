@@ -1,6 +1,6 @@
 .gray m-menu { color: var(--words); }
 .gray .menu-slot:focus { outline: none; }
-.gray .tab-menu { min-width: min(190px, 100vw - 8px); max-width: min(330px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 3px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; background: var(--face); box-shadow: var(--frame-up); font: 12px/16px var(--k-font); }
+.gray .tab-menu { min-width: min(190px, 100vw - 8px); max-width: min(400px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 3px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; background: var(--face); box-shadow: var(--frame-up); font: 12px/16px var(--k-font); }
 .gray .tab-menu.child { position: absolute; width: max-content; }
 .gray m-menu:not([m-stacked]) .child .menu-item[data-icon=return], .gray m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator { display: none; }
 .gray m-menu[m-stacked] { visibility: hidden; }

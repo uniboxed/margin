@@ -33,6 +33,7 @@
 .plasma .editor button:disabled { opacity: .5; }
 .plasma .lib-card .editor-slot:not(:empty) { flex: none; margin: 8px 8px 0; }
 .plasma .lib-card .editor .actions { flex-wrap: wrap; }
+.plasma .lib-card .editor .swatches { gap: 8px 0; padding: 2px 0; }
 @media (max-width: 380px) { .plasma .editor .actions button { min-width: 0; } .plasma .editor .actions svg { display: none; } }
 .plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .editor .actions button { min-width: 0; padding: 0 8px; }
 .plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .editor .actions button svg { display: none; }

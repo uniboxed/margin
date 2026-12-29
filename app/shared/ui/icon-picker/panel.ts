@@ -89,7 +89,7 @@ export function createIconPanel({ rt, value, near, pick, close }: {
   const place = el('style'); // (where it is: from inside, after the pin and in its layer)
   const panel = el('div', { class: 'panel', role: 'dialog', 'aria-label': ICON_WORDS.title });
   followAppearance(panel, rt);
-  panelTheme(panel, rt.themeInfo.id, rt.state?.settings);
+  panelTheme(panel, rt.themeInfo, rt.state?.settings);
   const field = el('input', { type: 'text', placeholder: ICON_WORDS.search, 'aria-label': ICON_WORDS.search, role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'list', 'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: 'false' });
   const none = el('button', { type: 'button', class: 'none' }, ICON_WORDS.none);
   none.hidden = !value;

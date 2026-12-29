@@ -43,7 +43,7 @@ dark, pale in light. The space's own icon has its color whole. Nothing else is c
 ## Room
 
 300 wide at first, 160 to 500. What doesn't fit goes in this order: a tab's gray site, the keys, "Copy URL", then "Actions" is an
-arrow alone. More spaces than one row holds go on in the next row, each still whole. What's playing is a row of 48 over the
+arrow alone. The spaces are one row of icons: more than fit close up to narrow bars of their colors, the one in front whole. What's playing is a row of 48 over the
 action bar; the list ends fading under both, and the tab in front is always scrolled clear of them.
 
 ## Options

@@ -7,9 +7,6 @@
 .aero .margin-sidebar .address > :not(.address-fill) { position: relative; }
 .aero .address-icon { flex: none; width: 16px; height: 16px; border-radius: 2px; }
 .aero .margin-sidebar .address svg { width: 16px; height: 16px; }
-/* Keep the space's crumb in the drawing even with no site, ready as soon as a site comes in during the slide. */
-.aero .address:has(.hint) :is(.crumb, .crumb-arrow) { display: none; }
-.aero .crumb { flex: 0 1 auto; min-width: 0; max-width: 34%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: light-dark(#4b5d71, #b2c3d4); }
 .aero .crumb-arrow { flex: none; width: 0; height: 0; border: solid rgb(0 0 0 / 0); border-width: 4px 0 4px 5px; border-left-color: light-dark(#4b5d71, #9db1c6); }
 .aero .margin-sidebar .address .host { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .aero .margin-sidebar .address .hint { color: light-dark(#4f6072, #b2c3d4); }
@@ -32,6 +29,4 @@
   .arcadia.aero.loading .address-fill { transition: transform 9s cubic-bezier(0.06, 0.8, 0.2, 1), opacity 120ms linear; }
   .aero .address-fill { transition: transform 0s linear 320ms, opacity 300ms linear; }
 }
-@media (max-width: 760px) { .aero .crumb, .aero .crumb + .crumb-arrow { display: none; } }
-.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.crumb, .crumb + .crumb-arrow) { display: none; }
 .arcadia.aero :is(.address, .address-tool):focus-visible { outline: 2px solid var(--w-ring); outline-offset: -2px; }

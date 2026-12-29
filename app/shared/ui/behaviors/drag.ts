@@ -5,18 +5,19 @@
 // (the tabs, the pinned area, a folder, a space's chip). Pressed and moved
 // DRAG_START_PX, the row stays where it is (class `m-dragging`, the theme's
 // root `m-dragging` and `m-drag-<kind>`) and a copy of it (`m-drag-ghost`)
-// follows the pointer; where it would go is marked with `m-drop-before`,
+// follows the pointer, a little smaller and under it (it slides out from the
+// row over the first COPY_OUT_PX), so the mark stays in sight; where it would go is marked with `m-drop-before`,
 // `m-drop-after` (a row; a favorite's tile too, with `m-drop-beside` where
-// they stand side by side), `m-drop-into` (a folder, a chip, the tabs for a pin
+// they stand side by side), `m-drop-into` (a folder, a chip, a list of no tabs for a pin
 // to unpin) or `m-drop-end` (the pinned area's end). The rules are today's
 // (ui/behaviors/drop-rules.ts); a drop runs the checked action for it, which
 // sends moveTab, movePin, moveFolder, moveTabToSpace, moveToSpace, pinTab, pinFavorite or unpin. Let
 // go, the copy waits for the list's new order and glides into the row's new
 // place (`m-landing` on it until it's there); nowhere to go, Escape, or the
 // page left, it glides back. Near the list's top or bottom edge, the list
-// (`m-scroll="tabs"`) scrolls. A tab drags here once it's the one in front
+// (`m-scroll="tabs"`) scrolls, down to its last row and no further. A tab drags here once it's the one in front
 // (a press on another switches to it in a page: that page is on its way out).
-// In Margin's own window a tab's row also drops on the page (docs/FLEX-SPLIT.md step 2): the split behavior says
+// In Margin's own window a tab's, pin's or favorite's row also drops on the page (docs/FLEX-SPLIT.md step 2): the split behavior says
 // where (ui/behaviors/split.ts dropAt: beside the page shown, between two panes, in a pane's place) and draws its mark
 // (`m-drop-zone`); the drop runs `split.drop`, and the mark and the copy stay until the page shows the drop (the split
 // with the row's pane, or its panes' loaders: split.ts keepDrop), so the screen Margin.app freezes for it still has
@@ -31,6 +32,10 @@ export const DRAG_START_PX = 4;
 const GLIDE_MS = 300;
 const FADE_MS = 180;
 const LAND_WAIT_MS = 1200; // the new order not here by then: back where it was
+// The copy beside the pointer: how far the pointer goes until it's there, how small it gets, where it stands.
+const COPY_OUT_PX = 24;
+const COPY_SCALE = 0.86;
+const COPY_BESIDE_PX = 10;
 const EDGE_PX = 36; // the list scrolls with the pointer this close to its edge
 const MARKS = ['m-drop-before', 'm-drop-after', 'm-drop-into', 'm-drop-end', 'm-drop-beside'];
 
@@ -45,6 +50,9 @@ export function installDrag(rt: Rt) {
   let marked: Element | null = null;
   // A copy dropped on the page, waiting for the page to show it (split.ts keepDrop) before it fades.
   let handing: HTMLElement | null = null;
+  // Where the copy is moved to from its row's place, and how small (its transform).
+  const copies = new WeakMap<HTMLElement, { x: number, y: number, s: number }>();
+  const placeCopy = (at: { x: number, y: number, s: number }) => `translate(${at.x}px, ${at.y}px) scale(${at.s})`;
 
   // Whether a move is still the press's: its button held. In Margin's own window, until its release: a press there
   // gets its moves and its release wherever they go (Margin.app's press tap delivers a press on its panel with its drags
@@ -124,6 +132,16 @@ export function installDrag(rt: Rt) {
   // selection take the gesture over (the copy left where the drag began, no drop: CI, 2026-12-03).
   rt.listen(container, 'selectstart', (e: Event) => { if (pending || dragging) e.preventDefault(); });
   rt.listen(container, 'dragstart', (e: Event) => { if (pending || dragging) e.preventDefault(); });
+  // Nor the list scrolled by WebKit itself: it takes the press for a selection's, and with the pointer over the page ran
+  // the list to its end, saved there (its edges scroll by Margin's own step). Only the press refused keeps it from that,
+  // so the keys are moved here as the press would have: to the row, or away from the field they were in.
+  rt.listen(container, 'mousedown', (e: MouseEvent) => {
+    if (!pending || e.defaultPrevented) return;
+    e.preventDefault();
+    const row = (e.target as Element).closest<HTMLElement>('[tabindex], a[href]');
+    if (row && view.owns(row)) row.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+    else ((container as unknown as ShadowRoot).activeElement as HTMLElement | null)?.blur?.();
+  });
   rt.listen(doc, 'pointercancel', (e: PointerEvent) => {
     if (pending?.pointerId === e.pointerId) pending = null;
     if (dragging?.pointerId === e.pointerId) cancel();
@@ -175,13 +193,13 @@ export function installDrag(rt: Rt) {
     ghost.setAttribute('aria-hidden', 'true');
     ghost.inert = true;
     for (const n of [ghost, ...ghost.querySelectorAll('[id]')]) n.removeAttribute('id');
-    Object.assign(ghost.style, { left: `${box.left * k}px`, top: `${box.top * k}px`, width: `${box.width * k}px`, height: `${box.height * k}px` });
+    Object.assign(ghost.style, { left: `${box.left * k}px`, top: `${box.top * k}px`, width: `${box.width * k}px`, height: `${box.height * k}px`, transformOrigin: '0 0' });
     el.parentNode.appendChild(ghost);
     el.classList.remove('m-pressed');
     el.classList.add('m-dragging');
     const root = view.rootElement();
     root?.classList.add('m-dragging', `m-drag-${from.kind}`);
-    dragging = { ...from, selection, groupPins, el, ghost, x0: from.x, y0: from.y, x: e.clientX, y: e.clientY, where: null, over: null, k };
+    dragging = { ...from, selection, groupPins, el, ghost, box: { x: box.left * k, y: box.top * k, w: box.width * k, h: box.height * k }, x0: from.x, y0: from.y, x: e.clientX, y: e.clientY, where: null, over: null, k };
     // Its moves and its release come here wherever the pointer goes (and
     // the click after it lands on the theme's root: no row's action).
     try { root?.setPointerCapture(from.pointerId); } catch {}
@@ -256,21 +274,37 @@ export function installDrag(rt: Rt) {
     return tabs;
   }
 
-  // On the page: where the split behavior says the row goes (none: not a drop there). A tab's press that switched the
+  // The copy at its row's place as it's picked up, then under the pointer and beside it: lower than a row's end can be (the
+  // line there is seen whole), on the pointer's other side where the window ends.
+  function follow(d: any, x: number, y: number) {
+    const { k, box } = d, dx = (x - d.x0) * k, dy = (y - d.y0) * k;
+    const t = Math.min(1, Math.hypot(dx, dy) / COPY_OUT_PX), s = 1 - (1 - COPY_SCALE) * t;
+    const below = Math.min(24, Math.max(16, box.h / 2 + 2));
+    const right = x * k + COPY_BESIDE_PX + box.w * COPY_SCALE <= win.innerWidth * k;
+    const down = y * k + below + box.h * COPY_SCALE <= win.innerHeight * k;
+    const px = d.x0 * k - box.x + (right ? COPY_BESIDE_PX : -COPY_BESIDE_PX - box.w * COPY_SCALE);
+    const py = d.y0 * k - box.y + (down ? below : -below - box.h * COPY_SCALE);
+    const at = { x: dx + t * px, y: dy + t * py, s };
+    copies.set(d.ghost, at);
+    d.ghost.style.transform = placeCopy(at);
+  }
+
+  // On the page: where the split behavior says the row goes (none: not a drop there). A tab's (or an open pin's) press that switched the
   // page to it (a long press, held still before it dragged): the first time it's over the page, what was shown before
   // the press is asked back, and the row goes beside or into that (behaviors/press.ts switchBack; its marks once it's
   // shown). A press whose switch waited switched nothing: nothing asked back.
   function pageAt(x: number, y: number, d: { kind: string, id: any }) {
-    if (d.kind === 'tab' && rt.behaviors.split?.onPage?.(x, y)) rt.behaviors.press?.switchBack?.();
+    if ((d.kind === 'tab' || d.kind === 'pin') && rt.behaviors.split?.onPage?.(x, y)) rt.behaviors.press?.switchBack?.();
     const place = rt.behaviors.split?.dropAt?.(x, y, { kind: d.kind, id: d.id });
     return place ? { zone: 'page', drop: place.drop, place } : null;
   }
 
   // Why the core wouldn't take it there (null: it would): the favorites full, or its page among them, or pinned there.
-  function refusal(d: { kind: string, id: any, selection?: unknown }, where: Target | null): string | null {
+  function refusal(d: { kind: string, id: any, selection?: any }, where: Target | null): string | null {
     const state = rt.viewState();
     const w = (where as any);
-    if (!w || !state || d.selection) return null;
+    if (!w || !state) return null;
+    if (d.selection) return rt.behaviors.selection.refusal(d.selection, w);
     const list = d.kind === 'pin' ? state.pins : d.kind === 'favorite' ? state.favorites : null;
     const url = list ? list.find((p) => p.id === d.id)?.url : (state.keptTabs?.[d.id] ?? state.tabs?.[d.id])?.url;
     if (!url) return null;
@@ -285,22 +319,21 @@ export function installDrag(rt: Rt) {
     if (!d) return;
     d.x = x;
     d.y = y;
-    d.ghost.style.transform = `translate(${(x - d.x0) * d.k}px, ${(y - d.y0) * d.k}px)`;
+    follow(d, x, y);
     const side = overAt(x, y);
     const over = side ?? (d.selection ? null : pageAt(x, y, d));
     let where = dropTarget(d, (over as any), rt.vm?.space);
-    if (d.selection && where && !rt.behaviors.selection.canDrop(d.selection, where)) where = null;
     // (Not taken there: no mark, and letting go says why.)
     d.refused = refusal(d, where);
-    if (d.refused) where = null;
+    if (d.refused || (d.selection && where && !rt.behaviors.selection.canDrop(d.selection, where))) where = null;
     d.over = over;
     d.where = where;
     // (A drop target only over something: dropTarget says none over nothing.)
     const w = (where as any);
     // (On the page: its mark is the split behavior's, the list's none.)
-    rt.behaviors.split?.markDrop?.(w?.page ? (over as any).place : null);
+    rt.behaviors.split?.markDrop?.(w?.page ? (over as any).place : null, d.el);
     if (w?.page) { mark(); return; }
-    if (w?.space || w?.unpin || w?.unfavorite) mark(side!.el, 'm-drop-into');
+    if (w?.space || ((w?.unpin || w?.unfavorite) && w.tab == null)) mark(side!.el, 'm-drop-into');
     else if (w?.favoriteAdd || 'favoriteBefore' in (w ?? {})) {
       // (Among the tiles: a line beside the one pointed at; past them, after the last. None yet: the whole place.)
       const { rowEl: tile, last, x: along, beside } = side as { rowEl: Element | null, last?: Element | null, x: number, beside?: boolean };
@@ -334,7 +367,11 @@ export function installDrag(rt: Rt) {
       const speed = top < EDGE_PX ? -(EDGE_PX - top) / 2 : bottom < EDGE_PX ? (EDGE_PX - bottom) / 2 : 0;
       if (!speed) return;
       const before = list.scrollTop;
-      list.scrollTop += Math.max(-16, Math.min(16, speed));
+      // (Down: until the last row is in sight, not on through the room a theme leaves under it.)
+      const last = speed > 0 ? view.marked('m-drag').filter((r) => list.contains(r) && !r.classList.contains('m-drag-ghost')).at(-1) : null;
+      const under = parseFloat(win.getComputedStyle(list).scrollPaddingBottom) || 0;
+      const left = last ? (last.getBoundingClientRect().bottom - box.bottom) * d.k + under + 8 : Infinity;
+      list.scrollTop += Math.max(-16, Math.min(16, speed, Math.max(0, left)));
       if (list.scrollTop === before) return;
       move(d.x, d.y); // schedules the next step, once
     };
@@ -505,9 +542,9 @@ export function installDrag(rt: Rt) {
     const list = rt.behaviors.scroll?.element();
     const lb = list?.getBoundingClientRect();
     if (list?.contains(el) && (r.bottom < lb.top || r.top > lb.bottom)) return fadeOut(ghost);
-    const startTransform = ghost.style.transform || 'none';
-    const end = `${startTransform === 'none' ? '' : startTransform} translate(${(r.left - g.left) * k}px, ${(r.top - g.top) * k}px)`.trim();
-    settle(ghost, [{ transform: startTransform, opacity: 0.9 }, { transform: end, opacity: 1 }], GLIDE_MS, 'cubic-bezier(0.2, 0.8, 0.2, 1)', el);
+    const at = copies.get(ghost) ?? { x: 0, y: 0, s: 1 };
+    const end = { x: at.x + (r.left - g.left) * k, y: at.y + (r.top - g.top) * k, s: 1 };
+    settle(ghost, [{ transform: placeCopy(at), opacity: 0.9 }, { transform: placeCopy(end), opacity: 1 }], GLIDE_MS, 'cubic-bezier(0.2, 0.8, 0.2, 1)', el);
   }
   function glideBack(ghost: HTMLElement, kind: string, id: string | number) {
     const el = rowEl(kind, id);
@@ -515,8 +552,8 @@ export function installDrag(rt: Rt) {
     else fadeOut(ghost);
   }
   function fadeOut(ghost: HTMLElement) {
-    const t = ghost.style.transform || 'none';
-    settle(ghost, [{ transform: t, opacity: 0.9 }, { transform: `${t === 'none' ? '' : t} scale(0.9)`.trim(), opacity: 0 }], FADE_MS, 'ease-out');
+    const at = copies.get(ghost) ?? { x: 0, y: 0, s: 1 };
+    settle(ghost, [{ transform: placeCopy(at), opacity: 0.9 }, { transform: placeCopy({ ...at, s: at.s * 0.9 }), opacity: 0 }], FADE_MS, 'ease-out');
   }
 
   return {

@@ -3355,6 +3355,10 @@ pub fn run(login: bool, link: Option<String>) -> i32 {
         log::warn(format!("hosted: the page's files couldn't be read ({e}): Margin's window stays empty"));
         OverlayFiles::default()
     });
+    // (What Margin knows about itself, beside its page: scripts/facts.ts.)
+    if !files.get(margin_core::chat::facts::FILE).is_some_and(margin_core::chat::facts::set) {
+        log::warn("hosted: what Margin knows about itself couldn't be read");
+    }
     let weak = Rc::downgrade(&runner);
     // (Its own user data folder: an environment's arguments are one per folder. Chromium's occlusion
     // check off: on the PC it took Margin's shown window for hidden (`document.visibilityState` "hidden", 2026-11-30) and

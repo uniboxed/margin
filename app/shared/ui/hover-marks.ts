@@ -6,8 +6,11 @@ export function hoverSelector(windowHover?: boolean) {
   return windowHover ? '[m-hover]' : ':hover';
 }
 
+/** The row whose menu is open: its hover look is kept while the pointer is on the menu (ui/behaviors/menus.ts). */
+export const MENU_ROW_ATTR = 'm-menu-row';
+
 export function hoverAttribute(name: string | null) {
-  return name === HOVER_ATTR || name === 'm-hover-hint' || name === 'm-hover-away' || name === 'm-chosen';
+  return name === HOVER_ATTR || name === MENU_ROW_ATTR || name === 'm-hover-hint' || name === 'm-hover-away' || name === 'm-chosen';
 }
 
 /** Update the marked path, including the host above a shadow panel. */
@@ -21,7 +24,7 @@ export function markHover(previous: Element[], at: Element | null, hostAtPoint?:
   // root, touching only the two short branches that changed.
   let old = previous.length, fresh = chain.length;
   while (old && fresh && previous[old - 1] === chain[fresh - 1]) { old--; fresh--; }
-  for (let i = 0; i < old; i++) previous[i].removeAttribute(HOVER_ATTR);
+  for (let i = 0; i < old; i++) if (!previous[i].hasAttribute(MENU_ROW_ATTR)) previous[i].removeAttribute(HOVER_ATTR);
   for (let i = 0; i < fresh; i++) chain[i].setAttribute(HOVER_ATTR, '');
   return chain;
 }

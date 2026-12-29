@@ -186,6 +186,28 @@ export function themeOwnSettings(settings: any, manifest: any, id: string): Reco
   return settingValueOk(spec, value) ? { ...(saved ?? {}), [SIDEBAR_WIDTH]: value } : saved;
 }
 
+/** The most of the window a docked sidebar takes. */
+export const SIDEBAR_MOST = 0.45;
+/**
+ * A theme's own settings (`themeOwnSettings`) as they're drawn in a window `room` px wide: a sidebar dragged wide in a
+ * large window takes no more than SIDEBAR_MOST of a small one (never under the theme's least), and is as wide as saved
+ * again in a larger one. The same settings where it fits.
+ */
+export function sidebarWithin(own: Record<string, any> | null, manifest: any, room: number): Record<string, any> | null {
+  const spec = manifest?.settings?.[SIDEBAR_WIDTH];
+  const most = sidebarMost(manifest, room);
+  const wide = parseFloat(String(own?.[SIDEBAR_WIDTH] ?? spec?.default));
+  if (!spec || (spec.type !== 'number' && spec.type !== 'length') || !(wide > most)) return own;
+  return { ...(own ?? {}), [SIDEBAR_WIDTH]: spec.type === 'length' ? `${most}px` : most };
+}
+/** The widest a theme's sidebar is drawn in a window `room` px wide, on the setting's own steps (DOS: whole columns). */
+export function sidebarMost(manifest: any, room: number): number {
+  if (!(room > 0)) return Infinity;
+  const spec = manifest?.settings?.[SIDEBAR_WIDTH];
+  const step = spec?.step > 0 ? spec.step : 1;
+  return Math.max(manifest?.layout?.sidebarMin ?? 0, spec?.min ?? 0, Math.floor((room * SIDEBAR_MOST) / step) * step);
+}
+
 export function settingValueOk(spec: { type: string, choices?: any[], min?: number, max?: number }, value: any) {
   switch (spec?.type) {
     case 'toggle': return typeof value === 'boolean';

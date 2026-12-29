@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "Margin",
   "tagline": "A rail, soft cards, your space’s own palette",
-  "description": "Material 3 as Android has it on a tablet. Every shade is worked out from your space’s color, a rail holds your spaces and one big New Tab button, and shapes spring as you press them.",
+  "description": "Material 3 as Android has it on a tablet. Every shade is worked out from your space’s color, a narrow rail holds New Tab and your spaces, and shapes spring as you press them.",
   "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-GoogleSansFlex.txt. Icons: Apache License 2.0, see icons/LICENSE-MaterialSymbols.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "fonts": [

@@ -597,7 +597,11 @@ fn set_space(s: &LibState, cx: &mut Cx) -> Done {
     let (Some(w), Some(space_id)) = (cx.win(), given_space(s, cx.get("spaceId"))) else {
         return refuse("no such window or space");
     };
-    let next = spaces::set_active_space(s, &w, space_id);
+    Ok(show_space(s, &w, space_id, cx))
+}
+
+fn show_space(s: &LibState, w: &str, space_id: &str, cx: &mut Cx) -> (LibState, Value) {
+    let next = spaces::set_active_space(s, w, space_id);
     let front = picks::space_front(&next, space_id, cx.compare);
     let mut request = json!({
         "type": "setSpace", "windowId": cx.window_id(), "spaceId": space_id, "item": front.map(|k| &*k.id),
@@ -608,7 +612,21 @@ fn set_space(s: &LibState, cx: &mut Cx) -> Done {
     }
     let result = json!({ "spaceId": space_id, "shown": front.map(|k| &*k.id) });
     cx.push(request);
-    Ok((next, result))
+    (next, result)
+}
+
+/// What the window shows once rows have left its space for another (`s`: before). The page in front went: the space's
+/// next one, as after a close; none left there: the window goes along with it.
+fn after_leaving(s: &LibState, next: LibState, cx: &mut Cx) -> LibState {
+    let Some(w) = cx.win() else { return next };
+    let Some(from) = some_id(window_space(s, Some(&w))) else { return next };
+    let Some(front) = front_of(s, from, None, cx) else { return next };
+    let Some(moved) = next.kept.get(&front.id).filter(|k| *k.space_id != *from).cloned() else { return next };
+    if front_of(&next, from, None, cx).is_some() {
+        return show_space(&next, &w, from, cx).0;
+    }
+    cx.push(item_request("activateTab", cx.window_id(), &moved));
+    used(&next, &moved.id, Some(&w), cx.now)
 }
 
 /// LT:293 `createSpace`: a new space (its browser, profile and theme as asked, else those of the space the window
@@ -747,8 +765,12 @@ fn order_spaces(s: &LibState, cx: &mut Cx) -> Done {
 /// kept behind, not shown and never picked (its last use none: no space's front, no split's partner; it opens when
 /// it's picked, as a tab not open does); `split: true` (⌥⏎), the item into the split of the item in front of its space,
 /// or a new split of the two, as `addToSplit` puts an item there, shown as that split (never alone first), refused as
-/// that refuses (nothing made then).
+/// that refuses (nothing made then). With `pinId` or `favoriteId`, that one's page ([`kept_into_split`]).
 fn new_tab(s: &LibState, cx: &mut Cx) -> Done {
+    let split = cx.get("split").and_then(Value::as_bool) == Some(true);
+    if split && let Some(done) = kept_into_split(s, cx) {
+        return done;
+    }
     let w = cx.win();
     let given = given_space(s, cx.get("spaceId"));
     let matched = match (given, cx.str("url")) {
@@ -789,15 +811,62 @@ fn new_tab(s: &LibState, cx: &mut Cx) -> Done {
         }
         return Ok((next, json!({ "tabId": id })));
     }
-    if cx.get("split").and_then(Value::as_bool) == Some(true) {
-        let Some(k) = next.kept.get(&id).cloned() else { return refuse("not added") };
-        let (next, mut answer) = into_split(&next, &k, cx)?;
-        answer["tabId"] = json!(id);
-        return Ok((next, answer));
+    if split {
+        return new_in_split(&next, &id, cx);
     }
     let next = used(&next, &id, w.as_deref(), cx.now);
     cx.push(request);
     Ok((next, json!({ "tabId": id })))
+}
+
+fn new_in_split(s: &LibState, id: &str, cx: &mut Cx) -> Done {
+    let Some(k) = s.kept.get(id).cloned() else { return refuse("not added") };
+    let (next, mut answer) = into_split(s, &k, cx)?;
+    answer["tabId"] = json!(id);
+    Ok((next, answer))
+}
+
+/// A pin's or favorite's page into a split, open or not (one that isn't open: a new item of its own at its address). The
+/// same either way: the pin leaves the pinned area with it ([`unpin_panes`]), the favorite stays one. None: neither is
+/// named.
+fn kept_into_split(s: &LibState, cx: &mut Cx) -> Option<Done> {
+    let pin = cx.str("pinId").and_then(|id| s.pins.iter().find(|p| *p.id == *id)).cloned();
+    let fav = favorite_of(s, cx).cloned();
+    let (space_id, open): (Str, Option<Rc<Item>>) = match (&pin, &fav) {
+        (Some(p), _) => (p.space_id.clone(), pin_item(s, p).cloned()),
+        (None, Some(f)) => (some_id(window_space(s, cx.win().as_deref()))?.into(), favorite_item(s, f, cx).cloned()),
+        _ => return None,
+    };
+    if let Some(k) = open {
+        return Some(new_in_split(&brought_to(s, &k, &space_id), &k.id, cx));
+    }
+    let id = cx.ids.tab();
+    let (url, title, target) = match (&pin, &fav) {
+        (Some(p), _) => (&p.url, &p.title, &p.target),
+        (_, Some(f)) => (&f.url, &f.title, &f.target),
+        _ => return None,
+    };
+    let mut next = add_item(
+        s,
+        &id,
+        NewItem {
+            space_id: &space_id,
+            url,
+            title,
+            icon: "",
+            target: target.as_ref().map_or_else(|| space_target(s, &space_id), checked_target),
+            now: cx.now,
+            pinned_by: pin.as_ref().map(|p| &*p.id),
+            favorite_id: fav.as_ref().filter(|_| pin.is_none()).map(|f| &*f.id),
+        },
+    );
+    // (The pin goes: its own name stays with its page.)
+    if let Some(name) = pin.as_ref().and_then(|p| p.custom_title.clone())
+        && let Some(k) = next.kept.get(&id).cloned()
+    {
+        Rc::make_mut(&mut next.kept).insert(k.id.clone(), Rc::new(Item { custom_title: Some(name), ..(*k).clone() }));
+    }
+    Some(new_in_split(&next, &id, cx))
 }
 
 /// LT:355 `addItem`: an item the hosting opened itself, added (and used now when `front`), not shown by the library.
@@ -1116,7 +1185,8 @@ fn move_tab_to_space(s: &LibState, cx: &mut Cx) -> Done {
     };
     let rows = row_items(s, k);
     if rows.len() < 2 || *k.space_id == *space_id {
-        return done(kept::move_tab(s, &js::to_string(tab_id), space_id));
+        let next = kept::move_tab(s, &js::to_string(tab_id), space_id);
+        return done(after_leaving(s, next, cx));
     }
     let moving = rows.iter().map(|k| &*k.id).collect();
     let mut next = kept::move_block(s, &rows, &moving, space_id, None);
@@ -1129,18 +1199,34 @@ fn move_tab_to_space(s: &LibState, cx: &mut Cx) -> Done {
             })
             .collect(),
     );
-    done(next)
+    done(after_leaving(s, next, cx))
+}
+
+fn side_of(cx: &Cx) -> Option<Side> {
+    match cx.str("side") {
+        Some("before") => Some(Side::Before),
+        Some("after") => Some(Side::After),
+        _ => None,
+    }
+}
+
+/// Tabs dropped between two others (`nextTo`, `side`): there, in their order; else where they are.
+fn dropped_beside(s: &LibState, ids: &[Str], cx: &Cx) -> LibState {
+    let rows: Vec<&Item> = ids.iter().filter_map(|id| s.kept.get(id)).map(|k| &**k).collect();
+    let near = cx.str("nextTo").and_then(|id| s.kept.get(id)).and_then(|n| row_items(s, n).first().copied());
+    let (Some(near), Some(side), Some(first)) = (near, side_of(cx), rows.first()) else { return s.clone() };
+    let moving: HashSet<&str> = rows.iter().map(|k| &*k.id).collect();
+    if moving.contains(&*near.id) || near.space_id != first.space_id {
+        return s.clone();
+    }
+    kept::move_block(s, &rows, &moving, &first.space_id, Some((near, side)))
 }
 
 /// LT:488 `moveTab`: dragged in the list beside another item (`before`: above); whether its place changed. A split is one
 /// row there, in its newest pane's place: dragged, its panes go together; dropped beside, that place counts.
 fn move_tab(s: &LibState, cx: &mut Cx) -> Done {
     let k = item_of(s, cx.get("tabId"));
-    let side = match cx.str("side") {
-        Some("before") => Some(Side::Before),
-        Some("after") => Some(Side::After),
-        _ => None,
-    };
+    let side = side_of(cx);
     let (Some(k), Some(next_to), Some(side)) = (k, cx.str("nextTo"), side) else { return refuse("no such item") };
     if cx.get("nest") == Some(&Value::Bool(true)) {
         let Some(next) = kept::under(s, &k.id, next_to) else { return refuse("invalid opener") };
@@ -1305,20 +1391,25 @@ fn pin_tab(s: &LibState, cx: &mut Cx) -> Done {
 }
 
 /// LT:535 `unpin`: the pin gone; its item stays, unbound. `keep` (dropped on the tabs): one that isn't open stays too, as
-/// a tab that isn't open, with its name.
+/// a tab that isn't open, with its name; `nextTo` and `side`, dropped between two of them: there.
 fn unpin(s: &LibState, cx: &mut Cx) -> Done {
     let Some(pin) = cx.str("pinId").and_then(|id| s.pins.iter().find(|x| *x.id == *id)) else {
         return refuse("no such pin");
     };
-    unpinned(s, pin, cx)
+    let (next, tab) = unpinned(s, pin, cx)?;
+    done(dropped_beside(&next, tab.as_slice(), cx))
 }
 
-fn unpinned(s: &LibState, pin: &Pin, cx: &mut Cx) -> Done {
-    if cx.get("keep") == Some(&Value::Bool(true)) && pin_item(s, pin).is_none() {
-        let kept = kept_unopened(s, &pin.space_id, &pin.url, &pin.title, &pin.custom_title, &pin.target, cx);
-        return remove_pin(&kept, pin, cx);
+/// The pin gone, and the tab it is now (none: it wasn't open, and isn't kept).
+fn unpinned(s: &LibState, pin: &Pin, cx: &mut Cx) -> Result<(LibState, Option<Str>), Fail> {
+    if let Some(k) = pin_item(s, pin) {
+        return Ok((remove_pin(s, pin, cx)?.0, Some(k.id.clone())));
     }
-    remove_pin(s, pin, cx)
+    if cx.get("keep") != Some(&Value::Bool(true)) {
+        return Ok((remove_pin(s, pin, cx)?.0, None));
+    }
+    let (kept, id) = kept_unopened(s, &pin.space_id, &pin.url, &pin.title, &pin.custom_title, &pin.target, cx);
+    Ok((remove_pin(&kept, pin, cx)?.0, Some(id)))
 }
 
 /// What a pin or favorite was, as a tab of the space that isn't open: its address, title, own name and target, at the top
@@ -1331,7 +1422,7 @@ fn kept_unopened(
     custom_title: &Option<Str>,
     target: &Option<LibTarget>,
     cx: &mut Cx,
-) -> LibState {
+) -> (LibState, Str) {
     let id = cx.ids.tab();
     let target = target.as_ref().map_or_else(|| space_target(s, space_id), checked_target);
     let item = NewItem { space_id, url, title, icon: "", target, now: cx.now, pinned_by: None, favorite_id: None };
@@ -1340,7 +1431,7 @@ fn kept_unopened(
         let k = Item { last_active: 0.0, custom_title: custom_title.clone(), ..(*k).clone() };
         Rc::make_mut(&mut next.kept).insert(k.id.clone(), Rc::new(k));
     }
-    next
+    (next, id.into())
 }
 
 fn remove_pin(s: &LibState, pin: &Pin, cx: &mut Cx) -> Done {
@@ -1523,6 +1614,7 @@ fn move_to_space(s: &LibState, cx: &mut Cx) -> Done {
     };
     let next = entry_to_space(s, &what, space_id);
     let moved = !next.same(s);
+    let next = after_leaving(s, next, cx);
     Ok((next, if moved { json!(&*what.id) } else { Value::Null }))
 }
 
@@ -1556,6 +1648,10 @@ fn add_favorite(s: &LibState, cx: &mut Cx) -> Done {
         (None, Some(id)) => s.pins.iter().find(|x| *x.id == *id),
         _ => None,
     };
+    favorite_made(s, k.map(|k| &**k), pin.map(|p| &**p), cx)
+}
+
+fn favorite_made(s: &LibState, k: Option<&Item>, pin: Option<&Pin>, cx: &mut Cx) -> Done {
     let w = cx.win();
     let space_id: Option<&str> = match (k, pin) {
         (Some(k), _) => Some(&k.space_id),
@@ -1614,17 +1710,19 @@ fn favorite_of<'s>(s: &'s LibState, cx: &Cx) -> Option<&'s Rc<Favorite>> {
 }
 
 /// LT:606 `removeFavorite`. `keep` (dropped on the tabs): it's a tab of the space the window shows from now on: its open
-/// page brought there, or, not open, as a tab that isn't open.
+/// page brought there, or, not open, as a tab that isn't open; between two of them as `unpin`'s.
 fn remove_favorite(s: &LibState, cx: &mut Cx) -> Done {
     let Some(fav) = favorite_of(s, cx) else { return refuse("no such favorite") };
     let mut next = favorites::remove_favorite(s, &fav.id);
     if cx.get("keep") == Some(&Value::Bool(true))
         && let Some(space_id) = some_id(window_space(s, cx.win().as_deref()))
     {
-        next = match favorite_item(s, fav, cx) {
-            Some(k) => brought_to(&next, k, space_id),
+        let tab;
+        (next, tab) = match favorite_item(s, fav, cx) {
+            Some(k) => (brought_to(&next, k, space_id), k.id.clone()),
             None => kept_unopened(&next, space_id, &fav.url, &fav.title, &fav.custom_title, &fav.target, cx),
         };
+        next = dropped_beside(&next, &[tab], cx);
     }
     done(next)
 }

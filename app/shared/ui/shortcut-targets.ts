@@ -5,7 +5,7 @@
 //   to another tab), which would only be a second pin of the same page. The toast says what happened, once the
 //   request has come back.
 // - ⌘1–9 (item-index): the favorites, then the pins in the order the sidebar shows them (in open folders, and the
-//   one shown in a closed folder; none while the pinned area is folded away), then the list's rows, a split one row.
+//   one shown in a closed folder, or in the pinned area folded away), then the list's rows, a split one row.
 import type { FavoriteRow, FolderRow, PinRow, ViewModel } from './view-model.ts';
 
 type Vm = Pick<ViewModel, 'tab' | 'space' | 'favorites'> | null | undefined;
@@ -71,7 +71,7 @@ export function numberedRows(vm: Vm): NumberedRow[] {
   if (!vm) return [];
   return [
     ...(vm.favorites?.items ?? []).map((f: FavoriteRow) => ({ kind: 'favorite' as const, id: f.id })),
-    ...(vm.space.pinsExpanded === false ? [] : vm.space.pinnedFlat ?? []).filter((g): g is PinRow => !g.isFolder).map((p) => ({ kind: 'pin' as const, id: p.id })),
+    ...(vm.space.pinnedFlat ?? []).filter((g): g is PinRow => !g.isFolder).map((p) => ({ kind: 'pin' as const, id: p.id })),
     ...(vm.space.rows ?? []).map((r) => (r.kind === 'split'
       ? { kind: 'pane' as const, id: (r.panes.find((p) => p.active) ?? r.panes[0]).tabId }
       : { kind: 'tab' as const, id: r.id })),

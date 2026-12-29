@@ -2,14 +2,16 @@
 // themes/README.md "What Margin draws itself"): each token here is that one, else Margin's for the theme.
 import { arcadiaBuilt } from './themes/packages.ts';
 import { chosenOf } from './theme-options.ts';
+import type { Worn } from './theme-names.ts';
 import { painted, paintText } from './theme-own-options.ts';
 
 /** Marks a panel with the theme it's drawn in: a look on Arcadia's window is laid out as Arcadia's, in the look's own
  *  colours and corners (`data-look`, below); in the color scheme chosen for the theme (`settings.themes`). */
-export function panelTheme(dialog: HTMLElement, id: string, settings?: unknown) {
+export function panelTheme(dialog: HTMLElement, theme: Worn, settings?: unknown) {
+  const { id } = theme;
   dialog.dataset.theme = arcadiaBuilt(id) ? 'arcadia' : id;
   if (dialog.dataset.theme !== id) dialog.dataset.look = id;
-  const colors = panelScheme(id, settings);
+  const colors = panelScheme(theme, settings);
   // (A theme's own `--own-*` come painted already: they're in its sheet.)
   for (const name of SCHEMED) if (colors[name]) dialog.style.setProperty(name, `var(${ownName(name)},${colors[name]})`); else dialog.style.removeProperty(name);
 }
@@ -24,9 +26,9 @@ export const OWN_TOKENS = Object.freeze({
 });
 const ownName = (name: string) => `--own-${name.replace(/^--m-/, '')}`;
 const SCHEMED = ['--m-paper', '--m-ink', '--m-surface', '--m-key', '--m-edge'] as const;
-/** The panel's colors in the scheme chosen for theme `id`: none with none chosen (the rules below are its own). */
-export function panelScheme(id: string, settings: unknown): Partial<Record<(typeof SCHEMED)[number], string>> {
-  const paint = painted(id, chosenOf(settings, id));
+/** The panel's colors in the scheme chosen for its theme: none with none chosen (the rules below are its own). */
+export function panelScheme(theme: Worn, settings: unknown): Partial<Record<(typeof SCHEMED)[number], string>> {
+  const { id } = theme, paint = painted(id, chosenOf(settings, theme));
   if (!paint) return {};
   const own = `;${BASE};${arcadiaBuilt(id) ? ARCADIA_PANEL : ''};${LOOK_PANELS[id] ?? ''}`;
   return Object.fromEntries(SCHEMED.map((name) => [name, own.slice(own.lastIndexOf(`;${name}:`) + name.length + 2).split(';')[0]]).filter(([, v]) => /#|rgb/.test(v)).map(([name, v]) => [name, paintText(v, paint)]));

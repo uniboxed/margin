@@ -72,7 +72,7 @@
 :where(.dos) .panel:has(:focus-visible:not(.m-renaming)) ~ .lid > .lid-title { background: none; color: var(--d-ink); }
 :where(.dos) .navs { flex: none; display: flex; }
 /* Out over the page, or a tile as wide as the sidebar: Back, Forward and Reload are in the panel's last line. */
-.arcadia:where(.dos):is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .lid-side:first-child { position: absolute; z-index: 1; right: 54px; bottom: 20px; }
+.arcadia:where(.dos):is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .lid-side:first-child { position: absolute; z-index: 1; right: 54px; bottom: 20px; min-width: 0; }
 .arcadia:where(.dos)[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .lid-side:first-child { bottom: 40px; }
 
 /* ---- The command line and the keys ------------------------------------------------------------------------------------------ */
@@ -92,8 +92,10 @@
 @media (max-width: 503px) { :where(.dos) .fk { width: round(down, 50%, 9px); } :where(.dos) .fk:nth-child(3), :where(.dos) .fk:nth-child(10) { display: none; } }
 
 /* ---- Hidden, or out over the page: the panel alone, with its command line --------------------------------------------------------- */
+/* (Flush with the window, as docked: its double line runs on in the window's own, above and below the page.) */
+.arcadia.dos:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --panel-x: 0px; --panel-top: 0px; --panel-bottom: 0px; }
 .arcadia:where(.dos):is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
-  top: var(--float-inset); left: var(--float-inset); height: calc(100% - 2 * var(--float-inset));
+  z-index: 1; top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom));
   background: var(--d-ground); box-shadow: var(--drop-shadow);
   transform: translateX(calc(-100% - 40px)); visibility: hidden;
   transition: transform 90ms steps(3), visibility 0s linear 90ms;
@@ -117,6 +119,6 @@
 
 /* On the right: the same panel at the window's other edge. */
 .arcadia:where(.dos)[data-side="right"] .margin-sidebar { left: auto; right: 0; }
-.arcadia:where(.dos)[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { right: var(--float-inset); box-shadow: -18px 20px 0 var(--shade); }
+.arcadia:where(.dos)[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { right: var(--panel-x); box-shadow: -18px 20px 0 var(--shade); }
 .arcadia:where(.dos)[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 40px)); }
 .arcadia:where(.dos)[data-side="right"] .resizer { right: auto; left: -6px; }

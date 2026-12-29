@@ -56,7 +56,7 @@ message comes down, the pole's stripes slide. All of it stands still with Reduce
 ## What each part is modelled on
 
 - **Sidebar:** the Deskbar in its expando form: the leaf's place is the space's name, then the tray, then the list.
-- **Favorites:** Replicants in the tray. **Player:** the CD player, its display in seven segments. **Spaces:** the Workspaces board.
+- **Favorites:** Replicants in the tray. **Player:** the CD player, its tab, its display in seven segments and its other keys there under the pointer. **Spaces:** the Workspaces board, one row, no names.
 - **Page:** a NetPositive window: site's icon, address, green arrows. In a split each pane has a tab of its own.
 - **Command bar:** Tracker's Find. **Library, New Tab, a closed folder's card:** folder windows, with column heads. (No count in the corner: a theme can't be sure of one.)
 - **Settings:** the preferences panels: groups, labels at the right of their column, check boxes, pop-ups.

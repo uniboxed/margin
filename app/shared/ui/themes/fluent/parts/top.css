@@ -43,7 +43,7 @@
 .arcadia.fluent .window-button:focus-visible svg { outline: 0; }
 
 /* Another window in front: the bar's words and signs quieter, still there to press. */
-.fluent .strip:not([data-front]) :is(.keep-open, .nav, .add, .chip-name):not(:hover) { color: var(--muted); }
+.fluent .strip:not([data-front]) :is(.keep-open, .nav, .add):not(:hover) { color: var(--muted); }
 .fluent .strip:not([data-front]) .chip.active .chip-face::after { background: var(--muted); }
 
 /* Out over the page: a flyout's head. The pane's button and the window's cells (a drag between them moves the window), then
@@ -56,7 +56,7 @@
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .w-drag { display: none; }
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .spacer { grid-area: 1 / 2 / 2 / -1; width: auto; height: 100%; margin-right: 108px; }
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .keep-open { position: relative; right: auto; grid-area: 1 / 1; width: 32px; height: 30px; }
-.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .window-controls { grid-area: 1 / 2 / 2 / -1; justify-self: end; margin-right: calc(-1 * var(--pad)); overflow: hidden; border-radius: 0 var(--float-radius) 0 0; }
+.arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .window-controls { grid-area: 1 / 2 / 2 / -1; justify-self: end; margin-right: calc(-1 * var(--pad)); overflow: hidden; border-radius: 0 var(--panel-radius) 0 0; }
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .window-button { width: 38px; }
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .nav { grid-row: 2; width: 32px; height: 32px; }
 .arcadia.fluent:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .address-bar { grid-area: 2 / 4 / 3 / -1; min-width: 0; margin-left: 4px; }

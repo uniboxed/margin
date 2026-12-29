@@ -38,7 +38,7 @@ black at the top and left, white at the bottom and right.
 | In Margin | There |
 |---|---|
 | The bar's buttons | the main menu, a column of words ([desktop](https://guidebookgallery.org/pics/gui/desktop/full/openstep42.png)) |
-| The sidebar | the File Viewer, its shelf the spaces ([File Viewer](https://guidebookgallery.org/pics/gui/system/managers/filemanager/openstep42.png)) |
+| The sidebar | the File Viewer, its shelf the spaces, one row without names; out over the page the menu is folded to its title ([File Viewer](https://guidebookgallery.org/pics/gui/system/managers/filemanager/openstep42.png)) |
 | Favorites, clock, Archived Tabs | the Dock; its recycler |
 | Player | [CD Player](https://guidebookgallery.org/pics/gui/applications/multimedia/cdplayer/openstep42.png) |
 | Command bar, the empty page, a quick window | the [Finder panel](https://guidebookgallery.org/pics/gui/system/features/search/openstep42.png) ("Find or Open") |

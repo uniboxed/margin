@@ -17,6 +17,8 @@
 .arcadia.ubuntu:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark { opacity: .6; }
 .arcadia.ubuntu:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark::after { content: none; animation: none; }
 .arcadia.ubuntu:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { color: light-dark(#1f1f1f, #ffffff); font-weight: 600; }
+/* What it says when it stands still is read whole: up to three lines of it. */
+.arcadia.ubuntu:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; overflow-wrap: anywhere; text-align: center; text-wrap: balance; }
 .arcadia.ubuntu > m-page-picture { background: var(--u-side); }
 .arcadia.ubuntu > m-page-picture > [m-picture-label] { border-radius: 16px; background: rgb(0 0 0 / 90%); color: var(--u-white); }
 /* Margin's start: the same over the whole window; held up, what's wrong and two choices. */

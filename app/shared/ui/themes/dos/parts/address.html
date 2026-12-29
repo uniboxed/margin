@@ -1,7 +1,7 @@
-<!-- The command line: the drive, the space's directory and the site. A press opens the command box. -->
+<!-- The command line: the space's drive and the site. A press opens the command box. -->
 <div class="address-bar">
   <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
-    <span class="cli" data-swipe-swap aria-hidden="true" m-style:--i="{{space.index}}"><i class="drive"><i>CDEFGHIJKLMNOPQRSTUVWXYZ</i></i>:\<span class="dir">{{space.name}}</span>&gt;</span>
+    <span class="cli" data-swipe-swap aria-hidden="true" m-style:--i="{{space.index}}"><i class="drive"><i>CDEFGHIJKLMNOPQRSTUVWXYZ</i></i>:\&gt;</span>
     <m-if test="address.host">
       <span class="host">{{address.host}}</span>
       <m-else><span class="host hint">Search or Enter URL…</span></m-else>

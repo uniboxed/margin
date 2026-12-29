@@ -34,6 +34,8 @@ attributes and Margin's own elements, styled by CSS.
 - The opened pane gets its app's minimum along each node's axis on its way from the root, capped at the room less
   each other kid's floor (`floorOf`: PANE_FLOOR's 220, a node's own panes and gaps, a Safari pane's band).
 - The others share what's left by their sizes now. None goes below its floor: they just get narrower, nothing folds.
+- In a window too small for every floor (a split made in a larger one) the others keep a strip each instead (`openFloors`, 64 pt), so
+  the one opened is as good as alone and any other is one press of its own arrow away.
 - A pane that already fits, or whose neighbours are at their floors already, has nothing to open: no arrow.
 - The ratios are never saved. A divider dragged while a pane is open saves the sizes shown then and ends the open
   state.
@@ -97,12 +99,13 @@ Built 2026-11-28 on feat/split-drop.
 
 ### What a drop runs
 
-- **Which rows:** tab rows only (an open item, or a kept one): the rows Add to Split View is on. Only in Margin's own
+- **Which rows:** a tab's, a pin's or a favorite's, open or not: the rows Add to Split View is on. A pin leaves the
+  pinned area with its page (a split's pages are tabs; Undo pins it again); a favorite stays one. Only in Margin's own
   window with a window hosted in the page area. Never one of Margin's own pages, the item shown, or a pane of the
   split shown.
 - **The behavior:** the sidebar's drag (drag.ts) asks the split behavior over the page when no sidebar zone is under
   the pointer (`dropAt`). The behavior draws the mark, `<m-drop-zone m-kind>`: Margin's own element on the theme's
-  root, styled by the theme's CSS. A drop runs `split.drop` (behavior-only). It is refused with a toast when the
+  root, styled by the theme's CSS. A drop runs `split.drop`, for a pin `split.dropPin`, for a favorite `split.dropFavorite` (behavior-only). It is refused with a toast when the
   panes wouldn't fit at their least sizes (`refusesDrop`, the same room check as an add).
 - **The library:** `split.drop` asks the library's `addToSplit` with three more fields, in both copies (library.ts
   over model.ts, and margin-core's port; the shared vectors re-recorded):

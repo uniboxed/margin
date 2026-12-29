@@ -20,7 +20,7 @@
 .shadcn .palette .site-hint:hover { background: var(--soft); color: inherit; }
 .shadcn .palette .site-hint:focus-visible { outline: 2px solid var(--ring); outline-offset: -1px; }
 .shadcn .palette .site-hint kbd, .shadcn .palette .cap { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--soft); color: var(--k-surface-muted); font: 500 12px/1 var(--k-font); }
-.shadcn .palette .results { flex: 0 1 auto; box-sizing: border-box; min-height: min(calc(50vh + 212px - 120px), calc(min(var(--rows), var(--m-results-floor, 0)) * 40px + 8px)); margin: 0 -8px; padding: 8px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; scroll-padding: 8px 0; }
+.shadcn .palette .results { flex: 0 1 auto; box-sizing: border-box; margin: 0 -8px; padding: 8px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; scroll-padding: 8px 0; }
 .shadcn .palette:not(:has(.result)) .results { display: none; }
 .shadcn .palette:not(:has(.result)) .search { margin-bottom: 8px; }
 .shadcn .palette .result-section { padding: 10px 12px 6px; overflow: hidden; color: var(--k-surface-muted); font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }

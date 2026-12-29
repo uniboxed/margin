@@ -9,7 +9,6 @@
   },
   "title": {
     ".iconless": "the display has the name alone, in dots; the space's icon is its mark in the row of spaces",
-    "[data-sidebar]": "the display is the same with the sidebar out over the page",
     "[m-page-toolbar]": "the bar over the page hides the address and the arrows itself; nothing here moves for it"
   },
   "rows": {
@@ -20,8 +19,7 @@
   },
   "library": {
     "[aria-checked]": "a space edited on its card is the space editor's part (space-editor.css)",
-    "[m-changed]": "a section's widget gives way under the press; its sign has no motion of its own",
-    "[m-grounded]": "a space's card is the same black or white widget whatever the space's colors: its color is the dot on its display"
+    "[m-changed]": "a section's widget gives way under the press; its sign has no motion of its own"
   },
   "progress": {
     "[data-sidebar]": "the pill of dots hangs on the page's top edge wherever the sidebar is"

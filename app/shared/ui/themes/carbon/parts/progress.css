@@ -1,6 +1,6 @@
 /* A bar of 4 on a track of the rule's gray, along the header's foot, over the page. */
 .arcadia:where(.carbon).look-strip .loader, :where(.carbon) .loader { position: absolute; z-index: 3; top: 0; left: 0; right: 0; height: 4px; overflow: hidden; border-radius: 0; background: var(--c-sel); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 110ms var(--c-std), visibility 0s linear 110ms; }
-.arcadia.carbon.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: 0; }
+.arcadia.carbon.look-strip[data-sidebar] .loader { top: 0; }
 .arcadia.carbon.loading .loader { opacity: 1; visibility: visible; transition: opacity 110ms var(--c-std); }
 :where(.carbon) .loader-bar { position: absolute; inset: 0; width: 25%; border-radius: 0; background: var(--c-line); }
 .arcadia.carbon.loading .loader-bar { animation: carbon-load 1.4s linear infinite; }
