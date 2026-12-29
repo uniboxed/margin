@@ -1,9 +1,9 @@
 /* Round buttons on the bar of the page's window, and the pill with the window's own. */
-.one-ui .margin-sidebar .top { flex: none; display: flex; align-items: center; column-gap: clamp(0px, 100% - 262px, 2px); height: 40px; margin: 0 -6px 2px; }
+.one-ui .margin-sidebar .top { flex: none; display: flex; align-items: center; column-gap: clamp(0px, 100% - 262px, 2px); height: 40px; margin: 0 min(-6px, (var(--width) - 176px) / 2) 2px; }
 .one-ui .margin-sidebar .top :is(.keep-open, .nav) { position: relative; flex: 0 1 34px; display: grid; place-items: center; min-width: 20px; width: 34px; height: 34px; margin: 0; padding: 0; border-radius: 17px; background: none; color: var(--fg); isolation: auto; }
 .one-ui .margin-sidebar .top :is(.keep-open, .nav)::before { content: none; }
 .one-ui .margin-sidebar .top :is(.keep-open, .nav) svg { grid-area: 1 / 1; position: static; margin: 0; opacity: 1; pointer-events: none; }
-.arcadia.one-ui .margin-sidebar .top :is(.keep-open, .nav) svg.k-i { width: 20px; height: 20px; }
+.arcadia.one-ui .margin-sidebar .top :is(.keep-open, .nav) svg.k-i { width: min(20px, 80%); height: 20px; }
 .one-ui .margin-sidebar .top :is(.keep-open, .nav):hover { background: var(--hover); }
 .one-ui .margin-sidebar .top :is(.keep-open, .nav):active { background: var(--press); }
 .one-ui .margin-sidebar .top :is(.keep-open, .nav, .u-win-btn):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }

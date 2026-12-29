@@ -103,7 +103,7 @@
 /* A split: two apps in one row with the split screen's own dots between them. */
 .one-ui .split-row { position: relative; flex: none; display: flex; align-items: center; gap: 9px; box-sizing: border-box; height: var(--k-row); padding: 3px; border-radius: 20px; color: var(--k-fg); font-size: 13.5px; font-weight: var(--k-weight); line-height: 20px; }
 .one-ui .split-row.active { background: var(--k-active); }
-.one-ui .split-pane-btn { position: relative; flex: 1 1 0; display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-width: 0; height: 100%; padding: 0 9px 0 8px; border-radius: 17px; container-type: inline-size; outline: none; }
+.one-ui .split-pane-btn { position: relative; flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-width: 0; height: 100%; padding: 0 9px 0 8px; border-radius: 17px; container-type: inline-size; outline: none; }
 .one-ui .margin-sidebar .split-pane-btn + .split-pane-btn::before { content: ""; position: absolute; left: -6px; top: calc(50% - 8px); width: 3px; height: 16px; border-radius: 2px; background: light-dark(#c4c6ce, #5a5b65); }
 .one-ui .split-pane-btn:hover { background: var(--k-hover); }
 .one-ui .split-pane-btn.m-pressed { background: var(--k-press); }
@@ -118,12 +118,25 @@
 .one-ui .split-pane-btn > .apart, .one-ui[m-option] .split-pane-btn > .close { display: none; }
 .one-ui[m-option] .split-pane-btn > .apart { display: grid; }
 .one-ui .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
-.one-ui .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 18px; }
-@container (max-width: 60px) {
+.one-ui .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 22px; }
+.one-ui .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 31px; }
+@container (max-width: 48px) {
   .one-ui .margin-sidebar .split-pane-btn > .title { display: none; }
-  .one-ui .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }
-  .one-ui .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
+  .one-ui .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar { visibility: hidden; }
   .one-ui .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 12px); }
+}
+/* No room for even an initial and an ellipsis beside both controls. */
+@container (max-width: 92px) {
+  .one-ui .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .row-sound ~ .title:not(.m-renaming) { visibility: hidden; }
+}
+/* A narrow pane with sound: the speaker stays beside the site icon when Close takes its place. */
+@container (max-width: 68px) {
+  .one-ui .margin-sidebar .split-pane-btn > .row-sound ~ .title { display: none; }
+  .one-ui .margin-sidebar .split-pane-btn > .avatar:has(+ .row-sound) { position: absolute; right: 50%; width: min(42%, 20px); height: auto; aspect-ratio: 1; margin: 0 2px 0 0; }
+  .one-ui .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > :is(.avatar:has(+ .row-sound), .title:not(.m-renaming)) { visibility: hidden; }
+  .one-ui .margin-sidebar .split-pane-btn > .row-sound { position: absolute; left: 50%; width: min(50%, 24px); margin: 0; }
+  .arcadia.one-ui .margin-sidebar .split-pane-btn > .row-sound svg.k-i { width: min(14px, 90%); }
+  .one-ui .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 50%; width: min(50%, 24px); }
 }
 
 /* Dragging: what's carried is lifted off the card; where it goes, a round line in the accent. */

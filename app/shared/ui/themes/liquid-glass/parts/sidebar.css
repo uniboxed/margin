@@ -21,21 +21,21 @@
 .arcadia.liquid-glass[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + var(--panel-x) + 48px)); }
 .arcadia.liquid-glass[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 236ms var(--peek-spring); }
 .arcadia.liquid-glass.m-resizing .margin-sidebar { transition: none; }
-/* …over the silk or a space's own background, the same sheet over it as docked (above the background Margin draws in it, under the rows). */
-.arcadia.liquid-glass[m-background]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--panel-fill); pointer-events: none; }
+/* The same pane as docked, over the silk, a picture or the plain ground. */
+.arcadia.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--panel-fill); pointer-events: none; }
+/* Sliding between a flat ground and a picture, paint the changing ground over the picture and under the pane. */
 .arcadia.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after {
-  --part: calc(100% * var(--m-space-blend, 0)); content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: linear-gradient(color-mix(in srgb, var(--panel-fill) var(--part), transparent) 0 100%), var(--ground); pointer-events: none;
+  background: linear-gradient(var(--panel-fill) 0 100%), var(--ground);
 }
-.arcadia.liquid-glass[m-background]:is([data-sidebar="hidden"], [data-sidebar="peek"])[m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar::after { --part: calc(100% * (1 - var(--m-space-blend, 0))); }
 /* …and in the system's glass (look.css): over the silk it brings with it, never right over the page, which is mostly white. */
 @supports (-apple-visual-effect: -apple-system-glass-material) {
   @media (prefers-contrast: no-preference) {
-    .arcadia.look.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: none; box-shadow: var(--panel-shade, var(--k-shadow)); }
-    .arcadia.look.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::after { content: ""; position: absolute; z-index: -1; inset: 0; overflow: hidden; border-radius: var(--panel-radius); background: none !important; pointer-events: none; -apple-visual-effect: -apple-system-glass-material; }
+    .arcadia.look.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { box-shadow: var(--panel-shade, var(--k-shadow)); }
+    .arcadia.look.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::after { overflow: hidden; background: var(--pane); -apple-visual-effect: -apple-system-glass-material; }
   }
   @media (prefers-reduced-transparency: reduce) {
     .arcadia.look.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { box-shadow: var(--panel-edge), var(--panel-shade, var(--k-shadow)); }
-    .arcadia.look.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::after { background: var(--panel-fill) !important; -apple-visual-effect: none; }
+    .arcadia.look.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::after { background: var(--panel-fill); -apple-visual-effect: none; }
   }
 }
 /* Under the Library: it gives way as that comes in. */
