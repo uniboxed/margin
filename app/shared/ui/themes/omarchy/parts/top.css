@@ -70,9 +70,9 @@
 .arcadia:where(.omarchy)[m-starting] .spaces::before { content: ""; flex: none; width: 10px; height: 10px; margin: 8px 0 8px 7px; background: var(--o-press); }
 .arcadia:where(.omarchy)[m-starting] :is(.chip-new, .clock) { visibility: hidden; }
 /* A space's name and key, under its number, as the bar's tooltips are. */
-:where(.omarchy) .margin-sidebar .chip-tip { position: fixed; z-index: 6; top: 32px; display: flex; align-items: center; gap: 14px; height: 32px; padding: 0 10px; border: 2px solid var(--o-fg); background: var(--o-bg); color: var(--o-fg); font-size: 12px; white-space: nowrap; visibility: hidden; pointer-events: none; }
-.arcadia:where(.omarchy):is([data-sidebar="hidden"], [data-sidebar="peek"]) .chip-tip { position: absolute; top: 30px; left: 4px; }
-:where(.omarchy) .margin-sidebar .tip-name { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+:where(.omarchy) .margin-sidebar .chip-tip { position: fixed; z-index: 6; top: 32px; display: flex; width: max-content; align-items: center; flex-wrap: wrap; gap: 2px 14px; min-height: 32px; padding: 0 10px; border: 2px solid var(--o-fg); background: var(--o-bg); color: var(--o-fg); font-size: 12px; white-space: nowrap; visibility: hidden; pointer-events: none; }
+.arcadia:where(.omarchy):is([data-sidebar="hidden"], [data-sidebar="peek"]) .chip-tip { position: absolute; top: 30px; left: 4px; box-sizing: border-box; max-width: calc(100% - 8px); }
+:where(.omarchy) .margin-sidebar .tip-name { max-width: 240px; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 :where(.omarchy) .margin-sidebar .tip-profile { max-width: 120px; overflow: hidden; color: var(--o-muted); text-overflow: ellipsis; }
 :where(.omarchy) .margin-sidebar .tip-keys { color: var(--o-muted); }
 :where(.omarchy) .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
