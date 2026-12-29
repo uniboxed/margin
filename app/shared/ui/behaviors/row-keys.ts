@@ -5,8 +5,8 @@
 // keys from where they are, and nothing is counted as the sidebar is drawn.
 import type { Rt } from '../runtime.ts';
 
-const LISTS = { pins: ['pin.open', 'folder.toggle'], tabs: ['tab.new', 'tab.activate', 'split.focus'] };
-const KIND: Record<string, 'tab' | 'pin' | 'folder' | 'favorite'> = { 'favorite.open': 'favorite', 'pin.open': 'pin', 'folder.toggle': 'folder', 'tab.activate': 'tab', 'split.focus': 'tab' };
+const LISTS = { pins: ['pin.open', 'folder.toggle'], tabs: ['tab.new', 'private.show', 'tab.activate', 'split.focus'] };
+const KIND: Record<string, 'tab' | 'pin' | 'folder' | 'favorite' | 'private'> = { 'favorite.open': 'favorite', 'pin.open': 'pin', 'folder.toggle': 'folder', 'tab.activate': 'tab', 'split.focus': 'tab', 'private.show': 'private' };
 
 export function installRowKeys(rt: Rt) {
   const { view, container } = rt;
@@ -87,7 +87,7 @@ export function installRowKeys(rt: Rt) {
     if (kind && ((e.key === 'Enter' && e.ctrlKey && !e.metaKey && !e.altKey) || (e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu')) rt.behaviors.menus.showAt(el);
     else if (!plain) return;
     else if (e.key === 'Enter' || e.key === ' ') { if (!e.repeat) rt.dispatch(hit.name, hit.arg, 'behavior'); }
-    else if (e.key === 'F2' && kind) { if (rt.behaviors.rename.shown(kind, hit.arg as string)) rt.behaviors.rename.start(kind, hit.arg as string); }
+    else if (e.key === 'F2' && kind && kind !== 'private') { if (rt.behaviors.rename.shown(kind, hit.arg as string)) rt.behaviors.rename.start(kind, hit.arg as string); }
     else if (e.key === 'Home') go(rows[0]);
     else if (e.key === 'End') go(rows.at(-1));
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {

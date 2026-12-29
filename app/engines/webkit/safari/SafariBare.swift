@@ -30,13 +30,15 @@ import Foundation
 
 nonisolated enum SafariBare {
     // The toolbar identifiers Safari 27.3 gives a browser window (`_toolbarIdentifierForBrowsingMode:profileServerID:`):
-    // the default profile's and private browsing's for each Tab Layout (Compact, Separate, Vertical), and each other
-    // profile's, its server id after them.
+    // the default profile's for each Tab Layout (Compact, Separate, Vertical), and each other profile's, its server id after
+    // them. (Private browsing's three, `PrivateBrowsingCompactTabBar…-v3`, `…StandaloneTabBar…-v3` and `…VerticalTabBar…-v2`,
+    // aren't among them: a private window is shown whole, its address field and its tabs are its own, HostPrivate.swift.)
     static let identifiers = [
         "BrowserToolbarIdentifier-v6", "BrowserStandaloneTabBarToolbarIdentifier-v4", "BrowserVerticalTabBarToolbarIdentifier-v2",
-        "PrivateBrowsingCompactTabBarBrowserToolbarIdentifier-v3", "PrivateBrowsingBrowserStandaloneTabBarToolbarIdentifier-v3",
-        "PrivateBrowsingVerticalTabBarBrowserToolbarIdentifier-v2",
     ]
+    // A Safari of Margin's starts with no private window and with none of the last run's, whatever the person chose for their
+    // own: nobody asked Margin for those.
+    static let startsPlain = ["-OpenPrivateWindowWhenNotRestoringSessionAtLaunch", "NO", "-AlwaysRestoreSessionAtLaunch", "NO"]
     static func profileIdentifiers(_ serverId: String) -> [String] {
         ["ProfileCompactTabBarBrowserToolbarIdentifier-v3-\(serverId)", "ProfileStandaloneTabBarBrowserToolbarIdentifier-v3-\(serverId)",
          "ProfileVerticalTabBarBrowserToolbarIdentifier-v2-\(serverId)"]
@@ -80,7 +82,7 @@ nonisolated enum SafariBare {
         return id.contains(style.intValue == 1 ? "StandaloneTabBar" : "CompactTabBar") || style.intValue != 1 && id == identifiers[0]
     }
 
-    // The identifiers pinned for these profiles (the default profile's and private browsing's, then each other one's).
+    // The identifiers pinned for these profiles (the default profile's, then each other one's).
     static func pinnedIdentifiers(profiles: [String]) -> [String] {
         var ids = identifiers
         for p in profiles where !p.isEmpty && p != SafariProfiles.defaultServerId && p.count <= 64

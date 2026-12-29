@@ -25,8 +25,11 @@ nonisolated enum GeckoSetup {
     // How Margin starts it for its web items' windows: with a private one. (An ordinary first window brings back the windows of
     // the person's last run, where they chose that, and those would be Margin's then: decisions/2026-12-26-firefox-pages.md.)
     static func started(_ b: Browser) -> HostTarget.ItemBrowser {
-        HostTarget.ItemBrowser(id: b.id, name: b.name, bundle: bundle, arguments: ["-private-window"], startsWithWindow: true, barred: CGSize(width: 500, height: 120))
+        HostTarget.ItemBrowser(id: b.id, name: b.name, bundle: bundle, arguments: privately(), startsWithWindow: true, barred: CGSize(width: 500, height: 120))
     }
+    // A private window at that address: Firefox started with it, or started once more as it runs (that start hands it over and
+    // ends).
+    static func privately(_ address: String? = nil) -> [String] { ["-private-window"] + (address.map { [$0] } ?? []) }
     static func edition(of there: [String], data: URL, bundle: (URL) -> String?) -> String {
         guard there.count > 1 else { return there.first ?? editions[0] }
         let ini = (try? String(contentsOf: data.appendingPathComponent("profiles.ini"), encoding: .utf8)) ?? ""

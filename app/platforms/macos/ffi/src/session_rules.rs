@@ -6,7 +6,7 @@
 
 use std::ffi::c_void;
 
-use margin_core::browsers::{self, Browser, Link, Pages};
+use margin_core::browsers::{self, Browser, Link, Pages, PrivateWay};
 use margin_core::json::{self, Object};
 use margin_core::protocol::{MAX_PANES, PageLayout};
 use margin_core::session::card::{self, WebAddress};
@@ -31,6 +31,7 @@ fn mac_browsers() -> Vec<Value> {
         let mac = b.mac?;
         Some(json!({
             "id": b.id, "name": b.name, "engine": b.engine.name(), "tabbed": b.pages == Pages::Tabs,
+            "private": { "word": mac.private.word, "key": mac.private.key, "starts": mac.private.way == PrivateWay::MenuOrStart },
             "connector": b.link == Link::Connector, "bundles": mac.bundles, "app": mac.app, "data": mac.data,
             "hosts": mac.hosts.or(mac.data), "extensions": mac.extensions,
         }))

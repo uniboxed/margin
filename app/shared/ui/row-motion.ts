@@ -31,13 +31,14 @@ export const ARC_ROWS = Object.freeze({
 });
 
 // The sidebar's rows by kind and id, in a set: today's tabs, the pinned area's folders and pins (a folder's shown ones),
-// the launcher's pins.
+// its private windows, the launcher's pins.
 function rowKeys(vm: ViewModel) {
   const keys = new Set<string>();
   for (const t of vm.space.today) keys.add(`t:${t.id}`);
   for (const g of vm.space.pinned) {
     if (g.isFolder) { keys.add(`f:${g.id}`); for (const p of g.shown) keys.add(`p:${p.id}`); } else keys.add(`p:${g.id}`);
   }
+  for (const p of vm.space.privates) keys.add(`w:${p.id}`);
   for (const p of vm.launcher?.pins ?? []) keys.add(`l:${p.id}`);
   return keys;
 }
@@ -48,7 +49,7 @@ function rowKeys(vm: ViewModel) {
  * */
 export function rowsChanged(prev: ViewModel | null, next: ViewModel | null) {
   if (!prev?.ready || !next?.ready || prev.space.id !== next.space.id) return false;
-  if (prev.space.today === next.space.today && prev.space.pinned === next.space.pinned && (prev.launcher?.pins ?? null) === (next.launcher?.pins ?? null)) return false;
+  if (prev.space.today === next.space.today && prev.space.pinned === next.space.pinned && prev.space.privates === next.space.privates && (prev.launcher?.pins ?? null) === (next.launcher?.pins ?? null)) return false;
   const a = rowKeys(prev);
   const b = rowKeys(next);
   if (a.size !== b.size) return true;
@@ -72,7 +73,7 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
   const keyOf = (el: Element) => {
     const v = view.subjectOf?.(el) as { kind?: string, id?: unknown, isFolder?: boolean } | null;
     if (!v || v.id == null) return null;
-    return v.isFolder ? `f:${v.id}` : v.kind === 'tab' ? `t:${v.id}` : v.kind === 'pin' ? `p:${v.id}` : null;
+    return v.isFolder ? `f:${v.id}` : v.kind === 'tab' ? `t:${v.id}` : v.kind === 'pin' ? `p:${v.id}` : v.kind === 'private' ? `w:${v.id}` : null;
   };
   function copyLeaving(prev: ViewModel, next: ViewModel) {
     leaving = [];

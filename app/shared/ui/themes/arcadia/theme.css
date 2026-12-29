@@ -861,6 +861,9 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
    inside their image, so the app's glyph would look smaller than a site's icon at the same size. Drawn bigger, in
    its own shape (no tile or frame), the negative margin keeping the row's height and the title where they were. */
 .arcadia img.avatar.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; }
+/* A private window's mark, in a site icon's place: the theme's own drawing in the row's ink, with no tile of an icon's. */
+.arcadia .margin-sidebar .tab.private-row > .avatar.private-mark { display: grid; place-items: center; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; clip-path: none; filter: none; color: inherit; }
+.arcadia .margin-sidebar .tab.private-row > .private-mark > svg { display: block; width: 100%; height: 100%; margin: 0; }
 .arcadia .avatar.letter {
   display: inline-flex;
   align-items: center;
