@@ -220,6 +220,16 @@ fn a_copy_never_crowds_another_themes_side_out_and_a_forgotten_theme_frees_its_p
 fn deleting_just_the_changes_keeps_the_theme_and_its_own_look() {
     let w = World::new();
     let made = rainy(&w, Some("b"));
+    for flags in [
+        json!({ "changes": "true" }),
+        json!({ "back": true, "forever": true }),
+        json!({ "changes": true, "forever": true }),
+    ] {
+        let mut payload = flags;
+        payload["theme"] = made.clone().into();
+        assert!(!w.try_ask("theme.delete", payload).outcome.ok);
+        assert!(is_live(&w.lib, &made));
+    }
     for id in ["arcadia", made.as_str()] {
         let original = w.kept(id);
         w.hand(id, json!({ "marginGap": 15 }));

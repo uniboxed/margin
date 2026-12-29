@@ -68,12 +68,12 @@ test('each is asked with its argument checked, and nothing else goes with it', (
     ['theme.back', { theme: 'a' }], ['theme.name', { theme: 'a', row: 'r', name: 'x' }], ['theme.name', { name: 'x' }], ['theme.name', { theme: 'a', name: ' ' }], ['theme.make', { base: 'arcadia', values: [], name: 'x' }], ['theme.delete', {}],
     ['theme.look', { theme: 'a', to: 'original', only: [] }], ['theme.look', { theme: 'a', rows: ['r1'] }], ['theme.look', { theme: 'a', without: ['r1/'] }], ['theme.look', { theme: 'a', parts: ['rows'] }],
     ['theme.changes', { of: 'pages' }], ['theme.change', { parts: [] }], ['theme.change', { parts: [{ what: 'rows' }] }], ['theme.change', { parts: [{ what: 'rows', to: 1, by: 1 }] }], ['theme.change', { parts: [{ what: 'rows', by: 0.5 }] }], ['theme.change', { theme: 7, parts: [{ what: 'rows', by: 1 }] }],
-    ['theme.turn', { rows: ['r1/a/b'], on: true }], ['theme.make', { values: {}, name: 'x' }], ['theme.make', { base: null, values: {} }], ['theme.make', { copy: 'a', row: 5 }], ['theme.make', { copy: 'a', name: '' }], ['theme.delete', { theme: 'a', back: true, changes: true }], ['theme.delete', { theme: 'a', changes: true, forever: true }],
+    ['theme.turn', { rows: ['r1/a/b'], on: true }], ['theme.make', { values: {}, name: 'x' }], ['theme.make', { base: null, values: {} }], ['theme.make', { copy: 'a', row: 5 }], ['theme.make', { copy: 'a', name: '' }], ['theme.delete', { theme: 'a', changes: 'true' }], ['theme.delete', { theme: 'a', back: true, changes: true }], ['theme.delete', { theme: 'a', changes: true, forever: true }],
   ];
   for (const [name, arg] of bad) assert.equal(lists[name](arg), null, `${name} ${JSON.stringify(arg)?.slice(0, 80)}`);
 });
 
-test('asked through the host: only while the app has the feature, and nothing answers it yet', async () => {
+test('asked through the host only while the app has the feature, including an older app’s reply', async () => {
   const both = app(['ask', 'themeChanges']);
   assert.deepEqual(await both.host.ask!('ask.send', { text: 'bigger rows', about: ['t3'], key: 'x' }), { ok: false, code: 'notYet', error: 'not there yet' });
   assert.deepEqual(await both.host.ask!('theme.changes', { theme: 'arcadia' }), { ok: false, code: 'notYet', error: 'not there yet' });
@@ -85,7 +85,11 @@ test('asked through the host: only while the app has the feature, and nothing an
   assert.equal((await both.host.ask!('updateSettings', { x: 1 })).ok, false, 'no other request goes this way');
   assert.equal(both.asked.length, 3);
 
-  const list = app(['themeChanges']);
+  const reply = { ok: true, result: { change: 'e-123', name: 'Bigger rows', theme: 'arcadia' } };
+  const list = app(['themeChanges'], reply);
+  const part = { what: 'rows', by: 1 };
+  assert.deepEqual(await list.host.ask!('theme.change', { theme: 'arcadia', parts: [part], by: 'asked' }), reply);
+  assert.deepEqual(list.asked, [{ type: 'theme.change', payload: { theme: 'arcadia', parts: [part], windowId: W } }]);
   assert.equal((await list.host.ask!('ask.open')).ok, false, 'no Ask in this app');
   assert.equal(list.host.perform('ask.open', undefined), false);
   assert.equal(list.host.perform('theme.changes', { theme: 'arcadia' }), true);

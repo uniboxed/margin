@@ -218,9 +218,6 @@ impl Library {
         let value = self.item(MADE_THEMES, id).ok_or("only a theme of your own can be deleted")?;
         let now = self.clock();
         if is("forever") {
-            if is("back") {
-                return Err("choose what to delete");
-            }
             let mut changes = self.worn_no_more(id, &value, now);
             changes.extend(gone(self, &[id.to_owned()]));
             return Ok(self.answered(json!({ "theme": id }), changes));

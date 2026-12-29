@@ -597,8 +597,7 @@ impl Library {
             "theme.back" => self.theme_back(t, payload),
             "theme.name" => self.theme_name(payload),
             "theme.make" => self.theme_make(t, payload),
-            "theme.delete" if payload.get("changes") == Some(&Value::Bool(true)) => self.delete_changes(t, payload),
-            "theme.delete" => self.theme_delete(payload),
+            "theme.delete" => self.delete(t, payload),
             _ => Err("no such request"),
         };
         done.unwrap_or_else(refused)
@@ -840,11 +839,16 @@ impl Library {
     }
 
     /// Delete All Changes is separate from deleting a theme. Keep the made look and anything outside the list.
-    fn delete_changes(&self, t: Arc<Table>, payload: &Value) -> Result<Performed, &'static str> {
+    fn delete(&self, t: Arc<Table>, payload: &Value) -> Result<Performed, &'static str> {
+        let flags = ["back", "changes", "forever"].into_iter().filter_map(|key| payload.get(key));
         if payload.get("theme").and_then(Value::as_str).is_none()
-            || ["back", "forever"].iter().any(|k| payload.get(*k) == Some(&Value::Bool(true)))
+            || flags.clone().any(|v| !v.is_boolean())
+            || flags.filter(|v| **v == true).count() > 1
         {
             return Err("choose what to delete");
+        }
+        if payload.get("changes") != Some(&Value::Bool(true)) {
+            return self.theme_delete(payload);
         }
         let theme = self.asked_theme(payload)?;
         let (mut list, all) = self.open(t, &theme);

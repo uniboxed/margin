@@ -81,7 +81,9 @@ export const THEME: Readonly<Record<string, Check>> = Object.freeze({
   },
   // (`back`: put a deleted theme back. `changes`: forget its changes only. `forever`: delete the whole theme.)
   'theme.delete': (a) => {
-    if (!isId(a?.theme) || [a.back, a.changes, a.forever].filter((v) => v === true).length > 1) return null;
+    if (!isId(a?.theme)) return null;
+    const flags = [a.back, a.changes, a.forever];
+    if (flags.some((v) => v !== undefined && typeof v !== 'boolean') || flags.filter(Boolean).length > 1) return null;
     return { theme: a.theme, ...(a.back === true && { back: true }), ...(a.changes === true && { changes: true }), ...(a.forever === true && { forever: true }) };
   },
 });
