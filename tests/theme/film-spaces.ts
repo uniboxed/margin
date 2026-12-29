@@ -27,7 +27,7 @@ export const holdClock = (page: Page) => page.evaluate(() => {
     const roots: (Document | ShadowRoot)[] = [document, ...[...document.querySelectorAll('margin-next-space')].map((el) => w.roots.get(el.firstElementChild))];
     return roots.flatMap((r) => (r as Document).getAnimations());
   };
-  const hold = () => { for (const a of animations()) { if (!started.has(a)) { started.set(a, now); a.pause(); } a.currentTime = now - started.get(a)!; } };
+  const hold = () => { for (const a of animations()) { if (!started.has(a)) { started.set(a, now); a.pause(); } const at = now - started.get(a)!; if (at < Number(a.effect?.getComputedTiming().endTime ?? Infinity)) a.currentTime = at; else if (a.playState !== 'finished') a.finish(); } }; // (over: over, not held at its end on a layer of its own)
   const turn = () => new Promise<void>((r) => st(r, 0));
   w.tick = async (ms: number) => {
     const to = now + ms;
