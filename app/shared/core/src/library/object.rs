@@ -129,6 +129,7 @@ pub struct Library {
     undo: RefCell<Undo>,
     /// The themes people added that Margin has ([`Library::set_themes`]); `None`: not said yet.
     themes: RefCell<Option<Rc<BTreeSet<Rc<str>>>>>,
+    press: RefCell<Option<Box<crate::chat::turn::pressed::Press>>>,
 }
 
 /// A row picked in the command bar (`{ query, key }`): learned (learned.rs). Margin.app's own: not one of the library's
@@ -175,6 +176,7 @@ impl Library {
             history: RefCell::new(history),
             undo: RefCell::new(Undo::default()),
             themes: RefCell::new(None),
+            press: RefCell::new(None),
             store: RefCell::new(store),
             host,
             compare,
@@ -290,6 +292,11 @@ impl Library {
         after.push_str(&picks);
         after.push(',');
         after.push_str(&commands);
+        let add_ons = super::add_ons::list(self);
+        if !add_ons.is_empty() {
+            after.push_str(",\"addOns\":");
+            after.push_str(&Value::Array(add_ons).to_string());
+        }
         if let Some(l) = learned {
             after.push(',');
             after.push_str(&l);
@@ -455,6 +462,14 @@ impl Library {
     /// One action with its payload (L:205 `perform`): the rules on the state now, the changes stored, the observers
     /// told, then the requests kept and given to the sink, each in turn. A failure changes nothing and asks nothing.
     pub fn perform(&self, action: &str, payload: &Value) -> Performed {
+        if matches!(action, "addOn.run" | "addOn.next") {
+            let now = self.host.now();
+            let result = crate::chat::turn::pressed::pressed(&mut self.press.borrow_mut(), self, action, payload, now);
+            return Performed {
+                outcome: Outcome { ok: true, result, error: None, changes: vec![], requests: vec![] },
+                changed: BTreeSet::new(),
+            };
+        }
         if action == LEARN_PICK || action == LEARN_FORGET {
             return self.learn(action, payload);
         }
@@ -494,7 +509,11 @@ impl Library {
         let state = self.state();
         let env = self.host.env();
         let at = env.now;
-        let outcome = actions::perform(&state, action, payload, env, &*self.compare);
+        let outcome = if matches!(action, "addOn.save" | "addOn.remove" | "addOn.read" | "addOn.choices") {
+            super::add_ons::perform(self, action, payload, at)
+        } else {
+            actions::perform(&state, action, payload, env, &*self.compare)
+        };
         if outcome.ok {
             let before = |c: &str, id: &str| self.item(c, id);
             self.undo.borrow_mut().keep(&state, (action, payload), &outcome, &before, at, &*self.compare);

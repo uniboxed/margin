@@ -147,6 +147,31 @@ fn job(wish: &str) -> Job {
         has(&["redesign", "overhaul", "rebuild", "remake", "completely", "entire", "whole", "layout", "css", "html"]);
     let theme = has(&["theme", "themes", "look", "skin"]);
     let small = has(&["warmer", "cooler", "darker", "lighter", "quieter", "smaller", "bigger", "larger", "brighter"]);
+    // A personal button has work to do. Keep it out of the theme-only turn, where
+    // ordinary steps and saved questions are deliberately unavailable.
+    if has(&["button"])
+        && (building || has(&["add"]))
+        && !theme
+        && !large
+        && !small
+        && (has(&["open", "opens", "translate", "translates", "close", "closes", "run", "runs", "launch", "launches"])
+            || !has(&[
+                "sidebar",
+                "toolbar",
+                "forward",
+                "back",
+                "arrow",
+                "player",
+                "navigation",
+                "bar",
+                "theme",
+                "color",
+                "shape",
+                "round",
+            ]))
+    {
+        return Job::AddOn;
+    }
     let control = has(&[
         "button",
         "buttons",
@@ -355,6 +380,13 @@ mod tests {
             assert_eq!(tier(wish), Tier::Small);
             assert!(pick(p, &list, Some("sonnet"), None, wish, false).limits.full_theme);
         }
-        assert!(!drawing_requested("Write a new extension with a toolbar button"));
+        for personal in [
+            "Write a new extension with a toolbar button",
+            "Make a Work button",
+            "Add a button to translate the page",
+            "Add a sidebar button that opens my calendar",
+        ] {
+            assert!(!drawing_requested(personal), "{personal}");
+        }
     }
 }

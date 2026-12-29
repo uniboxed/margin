@@ -16,6 +16,7 @@
 // list, the space, the whole model) IS `prev`'s object. The renderer skips a
 // row whose item is the same object (ui/render.ts), so this is what keeps an
 // update down to the rows that changed. Pure: no browser APIs, runs in Node.
+import { addOnCommands, addOnKey } from './add-ons.ts';
 import { pageCard } from './page-card.ts';
 import type { PageBrowser } from './platform.ts';
 import { canonical, mapLeaves, storedTree, type SplitNode } from '../../../extension/shared/split-tree.ts';
@@ -1622,7 +1623,7 @@ function profileView(space: unknown, features: Record<string, any> | null | unde
 const LAUNCHER_ARCHIVE = 12;
 // The words of Margin's own parts (the menu's and the editor's), which a
 // theme binds rather than writes (ui/sanitize.ts GUARDED_PARTS).
-const MENU_LABELS = Object.freeze({ tab: 'Tab', pin: 'Pin', favorite: 'Favorite', folder: 'Folder', preview: 'Open in space', space: 'Space', add: 'New', profile: 'Profile', pane: 'Split View', archived: 'Archived tab', private: 'Private window' });
+const MENU_LABELS = Object.freeze({ addOn: 'Add-on', tab: 'Tab', pin: 'Pin', favorite: 'Favorite', folder: 'Folder', preview: 'Open in space', space: 'Space', add: 'New', profile: 'Profile', pane: 'Split View', archived: 'Archived tab', private: 'Private window' });
 const EDITOR_LABELS = Object.freeze({ title: 'Edit space', name: 'Space name', emoji: 'Space icon', addIcon: '+', colors: 'Space color', theme: 'Space theme', profile: 'Profile', save: 'Save', cancel: 'Cancel' });
 
 // Rows that go somewhere (Arcadia's arrow button).
@@ -1669,11 +1670,13 @@ export function settingsCategoriesOffered(features: Record<string, any> | null |
  * */
 export function paletteContext(ui: UiState, platform: ViewModelInput['platform'], state?: { settings?: unknown } | null): PaletteCtx {
   const features = platform?.features ?? null;
+  const keyFor = commandKeysOf(state?.settings, features?.shortcuts ?? null);
   return {
+    personal: platform?.app ? addOnCommands(state, features) : undefined,
     windowId: ui.windowId ?? null, tabId: ui.tabId ?? null, inNewTab: !!ui.inNewTab, site: ui.palette?.site ?? null,
     inPlace: ui.palette?.inPlace ?? null, kept: ui.palette?.kept,
+    keyFor: key => /^personal-[A-Z]$/.test(key) ? addOnKey(key.slice(-1), platform?.os) : keyFor(key),
     importing: !!features?.importing, firstStart: !!features?.firstStart,
-    keyFor: commandKeysOf(state?.settings, features?.shortcuts ?? null),
     categories: settingsCategoriesOffered(features).map((c) => c.id),
     switching: ui.switchingTo === NEW_TAB ? null : ui.switchingTo ?? null,
   };

@@ -588,6 +588,20 @@ fn ui(s: &Session, kind: &str, payload: Value) -> Value {
 }
 
 #[test]
+fn add_ons_route_the_real_window_and_keep_the_group_without_an_extra_toast() {
+    let (s, _, _) = session();
+    let saved = ui(&s, "addOn.save", json!({"windowId":1,"undo":{"words":"Added Work","group":"g"}}));
+    assert_eq!(saved["action"], "addOn.save");
+    assert_eq!(saved["payload"]["undo"], json!({"window":1,"words":"Added Work","group":"g"}));
+    let run = ui(&s, "addOn.run", json!({"windowId":1,"live":[{"item":"invented"}]}));
+    assert_eq!(run["action"], "addOn.run");
+    assert!(run["payload"]["live"].as_array().unwrap().iter().all(|a| a["item"] != "invented"));
+    let close =
+        ui(&s, "closeTab", json!({"windowId":1,"tabId":"a","undo":{"words":"Closed a tab","group":"g","quiet":true}}));
+    assert_eq!(close["payload"]["undo"], json!({"window":1,"words":"","group":"g"}));
+}
+
+#[test]
 fn the_uis_requests_routed() {
     let (s, world, _) = session();
     set(&s, json!({ "shown": { "put": [[1, "a"]] }, "open": { "put": [["a", "app:com.a", null]] } }));
@@ -680,7 +694,7 @@ fn the_uis_requests_routed() {
             "{name}"
         );
     }
-    assert_eq!((crate::chat::NAMES.len(), crate::library::changes::NAMES.len()), (16, 8));
+    assert_eq!((crate::chat::NAMES.len(), crate::library::changes::NAMES.len()), (17, 8));
     for name in ["ask.other", "ai.key", "theme.turned"] {
         assert_eq!(ui(&s, name, json!({}))["route"], json!("perform"), "{name}: only those");
     }

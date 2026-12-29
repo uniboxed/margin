@@ -12,7 +12,7 @@ import type { ViewModel } from '../view-model.ts';
 import { panelAt, panelRoot } from '../panel-root.ts';
 import { arranged } from '../own-layout.ts';
 import { panelTheme } from '../easel-style.ts';
-import { REMOVE_PREFIX, STORE_REPORT, STORE_TRY, THEME_EXPORT, THEME_SHARE, themeText, UNLINK_PREFIX } from '../settings-form.ts';
+import { macKeysFor, REMOVE_PREFIX, STORE_REPORT, STORE_TRY, THEME_EXPORT, THEME_SHARE, themeText, UNLINK_PREFIX } from '../settings-form.ts';
 import { NEW_SPACE_THEME, newSpaceTheme, spaceThemeId, themeChoices } from '../space-theme.ts';
 import { pageAccent, schemeOf } from '../theme-options.ts';
 import { wearing, wornId } from '../theme-names.ts';
@@ -816,7 +816,7 @@ export function installThemeStore(rt: Rt) {
   }
 
   // ⌘F (Ctrl F), wherever the keys are: the search field, back on the list from a theme's page.
-  const macKeys = () => (rt.host.platform as { os?: string } | undefined)?.os !== 'win';
+  const macKeys = () => macKeysFor(rt.host.platform?.os);
   function lookFor(e: KeyboardEvent) {
     if (!mount || e.defaultPrevented || e.isComposing || e.altKey || e.shiftKey || e.code !== 'KeyF' || rt.ui.palette?.open || rt.ui.prompt) return;
     if (macKeys() ? !e.metaKey || e.ctrlKey : !e.ctrlKey || e.metaKey) return;
