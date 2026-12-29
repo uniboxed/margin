@@ -4,7 +4,9 @@
 //   Chrome, Edge and the other Chromium browsers, dist/gecko/ for Firefox), and dist/app/ (Margin.app's host page).
 // Each build takes only its own engine's code: shared code reaches it as `#engine` and `#engine/capabilities`
 // (package.json "imports"), which the build resolves by its engine's condition (CONDITIONS); unbuilt (unit
-// tests), they pick either engine's by the extension's URL. Usage: node scripts/build.ts
+// tests), they pick either engine's by the extension's URL. Usage: node scripts/build.ts [chrome|safari|firefox]
+// (one browser's extension alone, without the others' and the app's page).
+import { createRequire } from 'node:module';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildSync, transformSync } from 'esbuild';
@@ -16,7 +18,6 @@ import { markName } from '../app/shared/ui/look-marks.ts';
 import { ownMistakes } from '../app/shared/ui/own-surfaces.ts';
 import { cleanTheme } from '../app/shared/ui/theme-loader.ts';
 import { ARCADIA_LOOKS, BLANK, BLANK_SHAPES, ICON_SETS, PACKAGE_THEMES, type Look } from '../app/shared/ui/themes/packages.ts';
-import { FACTS_FILE, facts } from './facts.ts';
 import { themeRecipes } from './theme-recipes.ts';
 import { additions, ownParts, shapeFits, sharedSheets, withoutUnplayed, withOwnParts, type OwnParts } from './look-parts.ts';
 
@@ -186,6 +187,7 @@ export const PIP_FILES = ['pip.html', 'pip.js'];
 // Margin's own bar over a quick window (app/shared/host/quick-bar.ts), for its panel (QuickBar.swift).
 export const QUICK_BAR_FILES = ['quick-bar.html', 'quick-bar.js'];
 export const PICTURES_DIR = 'pictures';
+const FACTS_FILE = 'facts.json';
 export const APP_FILES = ['website-notice.txt', 'overlay.html', 'overlay.js', 'ask.js', 'start.js', 'margin-icon.png', FACTS_FILE, 'arcadia.js', ...[...BUILTIN_THEMES, ...BLANK].flatMap((id) => [builtinThemeFile(id), cleanThemeFile(id)]), ...QUIT_PROMPT_FILES, ...PIP_FILES, ...QUICK_BAR_FILES];
 export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile?: Target } = {}) {
   const out = outDir instanceof URL ? fileURLToPath(outDir) : outDir;
@@ -200,6 +202,8 @@ export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile
   bundleScript(out, 'start', 'ui/start', profile, 'index');
   bundleScript(out, 'ask', 'ui/ask', profile, 'index');
   // What Margin knows about itself, for the core at the app's start (facts.ts).
+  // (Read here: the add-on alone is built from sources without them, scripts/sign-firefox.sh.)
+  const { facts } = createRequire(import.meta.url)('./facts.ts') as typeof import('./facts.ts');
   writeFileSync(`${out}/${FACTS_FILE}`, JSON.stringify({ ...facts(), themeRecipes: themeRecipes() }));
   // Margin's quit prompt's page, for the window of its own the app shows it in.
   bundleScript(out, 'quit-prompt', 'ui', profile);
@@ -427,10 +431,14 @@ function fallbackScript() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  for (const target of TARGETS) {
+  const only = process.argv[2];
+  if (only && !(TARGETS as string[]).includes(only)) throw new Error(`No build for ${only}: ${TARGETS.join(', ')}`);
+  for (const target of TARGETS.filter((t) => !only || t === only)) {
     buildTo(new URL(`dist/${DIST[target]}/`, root), { profile: target });
     console.log(`dist/${DIST[target]}/`);
   }
-  buildApp(new URL('dist/app/', root));
-  console.log('dist/app/');
+  if (!only) {
+    buildApp(new URL('dist/app/', root));
+    console.log('dist/app/');
+  }
 }

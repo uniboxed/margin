@@ -31,12 +31,12 @@ Margin's add-on for Firefox, from https://github.com/uniboxed/margin ($commit).
 Node 26, macOS or Linux:
 
     npm ci --ignore-scripts
-    node scripts/build.ts
+    node scripts/build.ts firefox
 
 The add-on is dist/gecko/, bundled by esbuild (package-lock.json has its version). Its manifest's version is then set to $version.
 END
 (cd "$work/src" && COPYFILE_DISABLE=1 zip -qr "$work/source.zip" .)
-(cd "$work/src" && npm ci --ignore-scripts --no-audit --no-fund --silent && node scripts/build.ts)
+(cd "$work/src" && npm ci --ignore-scripts --no-audit --no-fund --silent && node scripts/build.ts firefox)
 node -e 'const f = require("node:fs"), [p, v] = process.argv.slice(1), m = JSON.parse(f.readFileSync(p)); m.version = v; f.writeFileSync(p, JSON.stringify(m, null, 2) + "\n")' "$work/src/dist/gecko/manifest.json" "$version"
 npx --yes "$WEB_EXT" lint --source-dir="$work/src/dist/gecko" --self-hosted --no-config-discovery
 echo "Margin for Firefox $version, $(du -h "$work/source.zip" | cut -f1 | tr -d ' ') of sources with it"
