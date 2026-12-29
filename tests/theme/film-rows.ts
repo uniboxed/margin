@@ -57,7 +57,9 @@ export async function changes(browser: Browser, theme: string, { side = 'docked'
       await page.evaluate(() => {
         const w = window as any, side = document.querySelector('.margin-sidebar')!;
         const seen = (e: Element) => { const c = getComputedStyle(e), r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && c.visibility === 'visible' && Number(c.opacity) > 0.1 && (e.matches('img, svg') || [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()) || (c.backgroundColor !== 'rgba(0, 0, 0, 0)' && !/, 0\)$/.test(c.backgroundColor)) || c.boxShadow !== 'none'); };
-        w.places = () => new Map([...side.querySelectorAll('*')].filter((e) => !e.closest('svg *, .m-row-ghost, .tab-scroller') && seen(e)).map((e) => { const r = e.getBoundingClientRect(); return [e, [r.left, r.top]]; }));
+        // (Tied to the list's own scrolling: where it stands is how far that has gone, a shorter list less.)
+        const scrolls = (e: Element) => { for (let n: Element | null = e; n && n !== side; n = n.parentElement) if (n.getAnimations().some((a) => a.timeline && !(a.timeline instanceof DocumentTimeline))) return true; return false; };
+        w.places = () => new Map([...side.querySelectorAll('*')].filter((e) => !e.closest('svg *, .m-row-ghost, .tab-scroller') && seen(e) && !scrolls(e)).map((e) => { const r = e.getBoundingClientRect(), row = e.parentElement!.closest('.tab, .pin, .folder')?.getBoundingClientRect(); return [e, [r.left, r.top, row ? Math.round(row.width) + ' ' + Math.round(row.height) : '']]; }));
         w.was = w.places();
       });
       if (change.media) await media(change.media[1]); else await say(to);
@@ -71,11 +73,12 @@ export async function changes(browser: Browser, theme: string, { side = 'docked'
         const w = window as any, end = w.places(), out: string[] = [];
         const name = (e: Element) => { const path: string[] = []; for (let n: Element | null = e; n && path.length < 2 && !n.matches('.margin-sidebar'); n = n.parentElement) { const c = [...n.classList].filter((c) => !c.startsWith('m-')).slice(0, 2).join('.'); path.unshift(c || n.localName); } return path.join(' > '); };
         const bad = new Set<Element>();
-        for (const [e, [x0, y0]] of w.was) {
+        for (const [e, [x0, y0, row]] of w.was) {
           const a = w.first.get(e), z = end.get(e);
           if (!a || !z) continue;
           const far = Math.hypot(z[0] - x0, z[1] - y0), at = Math.hypot(a[0] - x0, a[1] - y0);
           if (far < 4 || at < far * 0.5) continue;
+          if (row !== z[2]) continue; // (its tile drawn in another size: its words stand elsewhere in it)
           bad.add(e);
           if (e.parentElement && [...bad].some((b) => b !== e && b.contains(e))) continue;
           out.push(`${name(e)} by ${Math.round(z[1] - y0)}${Math.abs(z[0] - x0) > 1 ? `, ${Math.round(z[0] - x0)} across` : ''}`);

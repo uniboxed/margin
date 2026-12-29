@@ -73,8 +73,8 @@
 .arcadia.look[m-space-blend-appearance="dark"] .margin-sidebar .m-swipe-ghost,
 .arcadia.look[m-space-blend-past][m-space-blend-appearance="dark"] .margin-sidebar { color-scheme: dark; }
 
-/* Arcadia's tokens from the look's: the window, and the space sliding in (its own colour). Over a background, Arcadia's
-   own rules give the sidebar Margin's words for it, and a look with cards (.look-cards) keeps its own words on them. */
+/* Arcadia's tokens from the look's: the window, and the space sliding in. Over a background, Arcadia's own rules give
+   the sidebar Margin's words for it, and a look with cards (.look-cards) keeps its own on them. */
 .arcadia.look,
 .arcadia.look[m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar :is(.m-swipe-ghost, .m-space-coming),
 .arcadia.look[m-space-blend-past][m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar,
@@ -100,18 +100,16 @@
   --active-shadow: var(--k-active-shadow);
   --behind: var(--k-behind);
 }
-/* (Over a background too, a space coming in has its own accent.) */
 .arcadia.look[m-space-blend-background] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) { --accent: color-mix(in srgb, var(--space-color) var(--k-own), var(--k-accent)); }
 @media (prefers-reduced-motion: no-preference) { .look .scroll-jump { animation: look-jump-in 140ms ease; } }
 @keyframes look-jump-in { from { opacity: 0; } }
-/* A name edited in place (Arcadia's .m-renaming): marked in the look's own accent. A look with rows filled in a strong
-   colour says --mark and --mark-fg for them. */
+/* A name edited in place, marked in the look's accent (a look with rows filled in a strong colour: --mark, --mark-fg). */
 .look .margin-sidebar .m-renaming { --mark: color-mix(in srgb, var(--accent) 30%, transparent); }
 
 /* What's on the accent: white, or black on a light one. */
 @supports (color: oklch(from red calc(l * 2) 0 0)) {
   .arcadia.look,
-  .arcadia.look[m-space-blend-appearance]:is([m-space-blend-background], :not([m-space-blend-background])) .margin-sidebar :is(.m-swipe-ghost, .m-space-coming),
+  .arcadia.look.look[m-space-blend-appearance] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming),
   .arcadia.look[m-space-blend-past][m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar,
   .arcadia.look-cards .margin-sidebar :is(.favorites, .space-title, .editor, .pins, .today-split, .tabs) { --on-accent: oklch(from var(--accent) calc((0.67 - l) * 1000) 0 0); }
 }

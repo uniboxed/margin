@@ -24,7 +24,9 @@
     "[m-page-toolbar]": "the strip is inside the page's own window: nothing beside it gives way"
   },
   "rows": {
-    "[m-scrolling]": "the arrows at the list's ends are there as long as there's more, scrolled or not"
+    "[m-scrolling]": "the arrows at the list's ends are there as long as there's more, scrolled or not",
+    ".m-swiping": "the arrow over the list is the Deskbar's own and stays while the spaces slide under it",
+    ".m-settling": "the arrow over the list is the Deskbar's own and stays while the spaces slide under it"
   },
   "player": {
     "prefers-reduced-motion": "nothing in it moves",

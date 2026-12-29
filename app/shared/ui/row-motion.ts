@@ -132,6 +132,7 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
     const own = new Set(rows), around = new Set<Element>([list]);
     for (const row of rows) for (let up = row.parentElement; up && !around.has(up) && list.contains(up); up = up.parentElement) around.add(up);
     for (const box of around) {
+      if (own.has(box)) continue; // (a row with rows in it goes as a row)
       if (box !== list && painted(box)) parts.push(box);
       for (const el of box.children) if (!own.has(el) && !around.has(el) && !el.classList.contains('m-row-ghost')) parts.push(el);
     }

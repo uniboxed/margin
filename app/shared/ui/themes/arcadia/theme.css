@@ -84,10 +84,9 @@
 @supports (color: AccentColor) {
   .arcadia { --accent: AccentColor; }
 }
-/* Light or dark: the space's own (`m-appearance`, its background's), else the system's; the copy of a space sliding in,
-   and past halfway (m-space-blend-past) the rest of the sidebar, that space's. Every colour below is one `light-dark()`,
-   so it follows in Margin.app, whose window takes the space's light or dark, and in the browsers and on Windows, whose
-   window keeps the system's. */
+/* Light or dark: the space's own (`m-appearance`), else the system's; the copy of a space sliding in, and past halfway
+   (m-space-blend-past) the rest of the sidebar, that space's. Every colour below is one `light-dark()`, so it follows
+   whether the window takes the space's light or dark (Margin.app) or keeps the system's (browsers, Windows). */
 .arcadia[m-appearance="light"], .arcadia[m-space-blend-appearance="light"] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-appearance="light"] .margin-sidebar { color-scheme: light; }
 .arcadia[m-appearance="dark"], .arcadia[m-space-blend-appearance="dark"] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-appearance="dark"] .margin-sidebar { color-scheme: dark; }
 /* The words and the fills. (The sliding copy says them again: what's mixed from the ground is mixed from its own.) */
@@ -96,15 +95,13 @@
      there: Theme.swift's ink), so a yellow space's words are a deep olive, a blue one's a deep navy. */
   --fg: light-dark(color-mix(in srgb, var(--space-shown) 13.5%, #000), rgba(255, 255, 255, 0.92));
   --muted: light-dark(rgba(0, 0, 0, 0.56), rgba(255, 255, 255, 0.65));
-  /* Fainter: "New Tab" (Arc's window in Zapier's review, measured: black at 31% beside its + at 50%, which goes on a
-     strong red or a dark tint; here 53% beside 60%). */
+  /* Fainter: "New Tab" (Arc's, measured: black at 31% beside its + at 50%, on a strong red; here 53% beside 60%). */
   --faint: light-dark(rgba(0, 0, 0, 0.53), rgba(255, 255, 255, 0.6));
   --ink: light-dark(#000, #fff);
   --icon: light-dark(rgba(0, 0, 0, 0.6), rgba(255, 255, 255, 0.55));
-  /* Arc's, measured: a row under the pointer, the address pill and a favorite's tile darken what's under them by 5%
-     (black at 5%, every channel × 0.95; in dark, white at 10%); the tab shown is the ground with about 78% white in it,
-     a crisp shadow under it and a brighter top edge; the Today line a hairline of black at 15%, the bottom bar's edge
-     1 pt of black at 5%. The fills made with white are one colour each (a row's × stands on the same). */
+  /* Arc's, measured: a row under the pointer, the address pill and a favorite's tile darken what's under them by 5% (in
+     dark, white at 10%); the tab shown is the ground with about 78% white in it, a crisp shadow under it and a brighter
+     top edge; the Today line black at 15%, the bottom bar's edge at 5%. The fills made with white are one colour each. */
   --hover: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.1));
   --pill: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.1));
   --pill-hover: light-dark(rgba(0, 0, 0, 0.09), rgba(255, 255, 255, 0.145));
@@ -143,26 +140,22 @@
     --panel-edge: light-dark(rgba(0, 0, 0, 0.5), rgba(255, 255, 255, 0.5));
   }
 }
-/* A space sliding in (the themes README, "A space sliding in"): the ground mixed toward its own as it's drawn in its
-   light or dark, whichever this window's is now. */
+/* A space sliding in (the themes README): the ground mixed toward its own, in its light or dark, whichever this
+   window's is now. */
 .arcadia[m-space-blend-appearance="light"] { --base-to: #f0f0f0; }
 .arcadia[m-space-blend-appearance="dark"] { --base-to: #2a2a2a; }
-/* Its copy beside this one (Margin's .m-swipe-ghost) in its own colour, light or dark and ground, as it'll be drawn
-   once it lands: its text never dark on the dark ground it slides onto. What stays of the window (its favorites, its bar)
-   is in that space's colours from halfway on (.m-space-coming, set there), with the sidebar's light or dark. */
+/* Its copy beside this one, and from halfway on what stays of the window (.m-space-coming: its favorites, its bar), in
+   its own colour, light or dark and ground, as once it lands: never dark text on the dark ground it slides onto. */
 .arcadia[m-space-blend-appearance] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) { --space-color: var(--space-to); --space-shown: var(--space-to); --frame: var(--frame-to); }
 .arcadia[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost { color: var(--fg); }
-/* A space's background (Margin draws it under the theme: the themes README, "A space's background"; the root has
-   m-background while one shows, m-appearance its light or dark). The ground gives way to it: the frame's spread and
-   the docked sidebar are clear. The frame's colour is the background as one colour (--m-bg), for what lies over the
-   page (the sidebar out as a card, a divider, the page's picture) and the fills mixed from it. On the
-   docked sidebar, which lies on the background, the text is Margin's palette and the fills are translucent whites,
-   as Arcadia's own are over its tint (the menus and panels keep theirs, drawn in the page's appearance: the background's
-   in Margin.app's window, the system's in the extension's overlay). */
+/* A space's background (Margin draws it under the theme: the themes README, "A space's background"). The ground gives
+   way to it: the frame's spread and the docked sidebar are clear. The frame's colour is the background as one colour
+   (--m-bg), for what lies over the page (the sidebar out as a card, a divider, the page's picture) and the fills mixed
+   from it. On the docked sidebar the text is Margin's palette and the fills are translucent whites, as Arcadia's own
+   are over its tint (the menus and panels keep theirs, in the page's appearance). */
 .arcadia[m-background] { --frame-own: var(--m-bg); --ground: transparent; }
-/* A space sliding in with a background of its own: the frame toward its colour; its copy on it in its palette
-   (Margin's --m-space-blend-fg and the rest, as --m-fg and the rest are this one's). Painted: its background is drawn
-   whole under the ground (Margin's), which gives way to it as far as it's come. */
+/* A space sliding in with a background of its own: the frame toward its colour, its copy in its palette (Margin's
+   --m-space-blend-fg and the rest). Its background is drawn under the ground, which gives way as far as it's come. */
 .arcadia[m-space-blend-background] { --frame-to: var(--m-space-blend-bg); }
 .arcadia:not([m-background])[m-space-blend-background] { --ground: color-mix(in srgb, var(--frame-own) calc((1 - var(--m-space-blend, 0)) * 100%), transparent); }
 .arcadia[m-space-blend-background] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-background] .margin-sidebar { --m-bg: var(--m-space-blend-bg); --m-fg: var(--m-space-blend-fg); --m-fg-2: var(--m-space-blend-fg-2); --m-hover: var(--m-space-blend-hover); --m-selected: var(--m-space-blend-selected); }
@@ -178,15 +171,14 @@
   --field-hover: light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.13));
   --behind: light-dark(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.1));
 }
-/* (Both drawn by Margin, the one coming in over this one as far as it's come (m-space-blend-drawn): this theme's ground is
-   clear, nothing here changes with each frame but the dots of the window's buttons, which are its color, and the copy is
-   mixed from its own.) */
+/* (Both drawn by Margin, the one coming in over this one (m-space-blend-drawn): the ground is clear, and nothing here
+   changes with each frame but the dots of the window's buttons, which are its color.) */
 .arcadia[m-space-blend-drawn][m-space-blend-drawn][m-space-blend-appearance] { --ground: transparent; }
 .arcadia[m-space-blend-drawn] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) { --space-shown: var(--space-to); --frame: var(--frame-to); }
 .arcadia[m-space-blend-drawn] .window-controls { --frame: color-mix(in srgb, var(--frame-own), var(--frame-to) calc(var(--m-space-blend, 0) * 100%)); }
-/* What stays turns softly; what the window says of its space there (`data-swipe-swap`: its name in a title bar) comes as softly. */
+/* What stays turns softly; what the window says of its space (`data-swipe-swap`) comes as softly. */
 @media (prefers-reduced-motion: no-preference) {
-  :where(.m-swiping .m-space-coming, .m-swiping .m-space-coming *) { transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease, fill 120ms ease, stroke 120ms ease; }
+  :where(.m-swiping .m-space-coming, .m-swiping .m-space-coming *) { transition: 120ms ease; transition-property: background-color, border-color, box-shadow, fill, stroke; }
   .m-swapped { animation: m-swapped-in 120ms ease; }
 }
 @keyframes m-swapped-in { from { opacity: 0; } }
@@ -306,13 +298,10 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   box-shadow: 0 1px 7px rgba(0, 0, 0, calc(0.25 * var(--card-edge-a, 1))); pointer-events: none;
 }
 
-/* The page card while an item opens (Margin.app: the root's m-page-state):
-   opaque, exactly over the page's place with the card's corners, whatever
-   the app behind it is doing. A soft tile in the space's colour, a thin ring
-   turning in it, Margin's words under it. It's there (see-through, the
-   pointer let through) in every other state, so it can fade out over the
-   window that's shown: the part in it goes at once, the card in 120 ms.
-   Starting (m-starting, before the first data): the same card, no words. */
+/* The page card while an item opens (Margin.app: the root's m-page-state): opaque, exactly over the page's place,
+   whatever the app behind it is doing. A soft tile in the space's colour, a thin ring turning in it, Margin's words
+   under it. There (see-through, the pointer let through) in every other state too, so it can fade out over the window
+   that's shown: the part in it at once, the card in 120 ms. Starting (m-starting): the same card, no words. */
 :is(.arcadia .page-loader, .arcadia > :is(m-startup, m-page-restore), .arcadia m-pane > m-pane-loader) {
   color-scheme: light dark;
   --load-bg: light-dark(#fff, #1b1b1f);
@@ -2973,9 +2962,9 @@ a.lc-row:hover { background: var(--hover); }
 .arcadia[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-button { transform: translateX(-30px); }
 
 /* What a slide changes with each frame, and where that stops. Margin writes how far one has come on one element, the
-   sidebar (--m-swipe-offset, --m-pull) or the root (--m-library-progress), and all in it inherits it: every row was styled anew for
-   each frame, 8 ms with 60 tabs, 20 with 200. Only a few parts move with it, so what's in those has it said again as one
-   value, and nothing further in is touched. (A part added that reads one of these belongs above what's listed here.) */
+   sidebar (--m-swipe-offset, --m-pull) or the root (--m-library-progress), and all in it would be styled anew for each
+   frame (20 ms with 200 tabs). Only a few parts move with it: what's in those has it said again as one value. (A part
+   added that reads one of these belongs above what's listed here.) */
 .margin-sidebar.m-swiping :is(.top, .address-bar, .favorites, .bar, .mini-player, .release-slot, .tabs-section, .new-space > *) {
   --m-swipe-offset: 0px; --m-swipe-progress: 0; --m-pull: 0px; --m-pull-progress: 0;
 }
