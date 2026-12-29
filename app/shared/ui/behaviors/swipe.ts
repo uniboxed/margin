@@ -15,8 +15,8 @@
 // the swiping part; shared/space-swipe.ts ARC and FEELS, from their code): the
 // sidebar at half the fingers' distance, their choice at the lift (the speed
 // over the last 100 ms, else the nearest space), their rubber band, the settle
-// their spring (Arc 0.4 s, Dia 0.25 s) played as one CSS animation sampled at
-// 240 Hz (`--m-swipe-settle`, its time and a `linear()` easing, from
+// their spring (Arc 0.4 s, Dia 0.25 s) played as one CSS animation the system
+// runs (`--m-swipe-settle`, its time and the `cubic-bezier()` nearest to it, from
 // `--m-swipe-from`, under `m-settling`: the theme's moving part plays its own
 // keyframes with them, its end held). For themes that enable trackpad feedback,
 // the user selects the cues in Appearance. The trackpad's own phases say when
@@ -48,7 +48,7 @@
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
 import { canScrollX } from '../../../../extension/shared/gestures.ts';
-import { createSpaceSwipe, settle, rubberBand, settleArc, rubberBandArc, rubberBandArcInverse, springArc, springKeyframes, switchEasing, ARC, FEELS, DEFAULTS as SWIPE } from '../../../../extension/shared/space-swipe.ts';
+import { createSpaceSwipe, settle, rubberBand, settleArc, rubberBandArc, rubberBandArcInverse, springArc, springKeyframes, switchEasing, themedEasing, bezierOf, ARC, FEELS, DEFAULTS as SWIPE } from '../../../../extension/shared/space-swipe.ts';
 import { createSwipeFeedback } from '../swipe-feedback.ts';
 import { View } from '../render.ts';
 import { spaceShowsSplit } from '../picks.ts';
@@ -83,6 +83,8 @@ const STILL_MS = 60;
 const THEMED_MS = 1800;
 // (A space whose page is one of Margin's own, asked for once its drawing covers what's there: at the latest.)
 const COVERS_MS = 1500;
+// A slide that waits to be painted where it starts (`slideTo`) goes by itself after this.
+const SEEN_MS = 120;
 // The ends' places among the neighbours: the Library (before the first space), back from it (the space it covers),
 // back from Create a Space (the space it was opened from).
 const LIBRARY = '\u0000library', LIBRARY_BACK = '\u0000library-back', BACK = '\u0000back';
@@ -422,8 +424,8 @@ export function installSwipe(rt: Rt) {
   // The space that way coming in, as far as it's drawn at `x` (none past the first or last space).
   function blendAt(s: NonNullable<typeof swiping>, x: number) {
     if (!rt.blendsSpaces?.()) return;
-    // (Back from Create a Space: toward the space it was opened from; the Library: no space's colour.)
-    const id = x ? s.neighbours[x > 0 ? -1 : 1] : null;
+    // (Back from Create a Space: toward the space it was opened from; the Library: no space's colour. A click's, not begun yet: its own.)
+    const id = x ? s.neighbours[x > 0 ? -1 : 1] : s.settling ? s.target : null;
     const to = id === BACK ? s.anchor : !id || ends(id) ? null : id;
     rt.blendSpace(to, to ? Math.abs(x) / s.width : 0);
   }
@@ -536,7 +538,7 @@ export function installSwipe(rt: Rt) {
     settleTo(s, settle({ offset: fuller ? told!.offset : offset - s.base.offset, speed: told?.velocity ?? speed, events: precise || fuller ? Infinity : events - s.base.events, width: s.width, has: (d) => !!s.neighbours[d] }) as -1 | 0 | 1, 0);
   }
 
-  // Arc's or Dia's settle as the theme plays it: its time and curve (`--m-swipe-settle`, e.g. `250ms linear(…)`; none:
+  // Arc's or Dia's settle as the theme plays it: its time and curve (`--m-swipe-settle`, e.g. `250ms cubic-bezier(…)`; none:
   // at once) and where it starts (`--m-swipe-from`, the offset drawn now), the offset its end, under `m-settling`. The
   // theme's moving part plays its own keyframes from there, its end held (`forwards`) until the settle is over. A CSS
   // animation, not a transition, which can't hold its end: in WebKit one that just ended put the moving part near its
@@ -568,10 +570,10 @@ export function installSwipe(rt: Rt) {
   // Once it's as good as in where the app's answer would be seen in it (ms, `askAfter`):
   // - to or from a split: the app holds the whole screen still while it lays one out (margin-core session/screen.rs),
   //   the slide with it;
-  // - to a space of another theme in the other light or dark: the window turns to it all at once.
+  // - to a space of another theme in the other light or dark: the window turns to it all at once (where the app can't wait).
   function askAfter(s: NonNullable<typeof swiping>, spaceId: string, from: number, duration: number, points: readonly number[]) {
     let after = ASK_FRAMES;
-    if (rt.next?.turns(spaceId)) after = Math.max(after, nearlyAt(s, from, duration, points, s.width * TURNS));
+    if (rt.next?.turnsBefore(spaceId)) after = Math.max(after, nearlyAt(s, from, duration, points, s.width * TURNS));
     if (rt.host.layout?.panes || spaceShowsSplit(rt.host.getState(), spaceId)) after = Math.max(after, nearlyAt(s, from, duration, points, NEARLY));
     return after;
   }
@@ -626,7 +628,7 @@ export function installSwipe(rt: Rt) {
       duration = curve.duration;
       s.spring = null;
       s.settledAt = performance.now();
-      playSettle(s, `${duration}ms linear(${curve.points.join(', ')})`, dir ? -dir * s.width : 0);
+      playSettle(s, `${duration}ms ${bezierOf(curve.points)}`, dir ? -dir * s.width : 0);
       s.el.style.setProperty('--m-swipe-progress', dir ? '1' : '0');
     } else if (s.arc) {
       // From where it's drawn (rubber band and all), at the lift's speed only when that heads where it goes (Arc).
@@ -639,9 +641,9 @@ export function installSwipe(rt: Rt) {
       if (points) curved = points;
       s.spring = points ? spring : null;
       s.settledAt = performance.now();
-      // As Dia plays it (keyframes Core Animation moves, not the app each frame): one animation of the moving part, its
-      // easing the spring's positions every 1/240 s, from where it's drawn to where it goes; the browser runs it.
-      playSettle(s, points ? `${duration}ms linear(${points.join(', ')})` : null, to);
+      // As Dia plays it (Core Animation moves it, not the app each frame): one animation of the moving part, from where it's
+      // drawn to where it goes, its easing the spring's; the system runs it, whatever the page does (`bezierOf`).
+      playSettle(s, points ? `${duration}ms ${bezierOf(points)}` : null, to);
       s.el.style.setProperty('--m-swipe-progress', dir ? '1' : '0');
     } else {
       s.settling = true;
@@ -652,6 +654,8 @@ export function installSwipe(rt: Rt) {
     }
     s.target = dir ? s.neighbours[dir] ?? null : null;
     followBlend(s, token);
+    // (The colour by the same curve, the system's to play as the slide is: not where it turns round on its way.)
+    if (s.arc && duration && at * -dir >= 0) rt.playSpace({ ms: duration, easing: bezierOf(curved), to: dir ? 1 : 0 });
     // Asked for as it settles, not once the slide is in (reported 2026-11-07: "it takes a while for me to see that space
     // is switching"): its tab asked of the copy now, Safari bringing it while the slide comes in; drawn here as before,
     // in the frame the slide ends (the space left kept shown till then, holdSpace), so nothing jumps. One asked for
@@ -783,6 +787,7 @@ export function installSwipe(rt: Rt) {
     s.token++; // (its end never comes)
     rt.markSpace(null);
     s.settling = false;
+    rt.playSpace(null);
     // Stop where it's drawn. On a switch, begin() reads the new panes' geometry
     // synchronously, so there's no need to flush styles on the outgoing rows too.
     draw(s, x);
@@ -972,7 +977,8 @@ export function installSwipe(rt: Rt) {
   // A space switched to by a click or a key, slid in as Arc does (M2.10, docs/ARC-SIDEBAR.md "Motion", measured: its page
   // beside this one, on the side it lies in the list, both sliding together on Arc's switch spring, about 251 ms;
   // its tab asked for at once and the space drawn as it lands, as a swipe's settle does): for a theme that moves its
-  // space with a feel (`--m-swipe-feel`: Arcadia), the sidebar docked, nothing under way, motion allowed. False:
+  // space with a feel (`--m-swipe-feel`: Arcadia), the sidebar docked, nothing under way, motion allowed. From rest instead
+  // (`themedEasing`) for one that asks (`--m-swipe-click: soft`), and to a space of another theme. False:
   // nothing slid (the caller switches at once, as before).
   function slideTo(target: string) {
     // A switch while the Library or Create a Space is open (a key's: their chips can't be clicked then): they go, and
@@ -988,7 +994,9 @@ export function installSwipe(rt: Rt) {
     const from = vm?.space?.id;
     if (swiping || !vm?.ready || !from || target === from || vm.window.sidebar !== 'open' || rt.busy(api)) return false;
     const el = view.marked('m-swipe', 'spaces')[0] as HTMLElement | undefined;
-    if (!el || !FEELS[getComputedStyle(el).getPropertyValue('--m-swipe-feel').trim()]) return false;
+    const its = el && getComputedStyle(el);
+    if (!its || !FEELS[its.getPropertyValue('--m-swipe-feel').trim()]) return false;
+    const soft = its.getPropertyValue('--m-swipe-click').trim() === 'soft';
     if (doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
     const ids = vm.spaces.map((sp) => sp.id);
     const a = ids.indexOf(from), b = ids.indexOf(target);
@@ -1000,7 +1008,15 @@ export function installSwipe(rt: Rt) {
     s.neighbours[dir] = target; // (Arc: the space it goes to beside this one, however far it is in the list)
     ghost(s, String(dir));
     if (!s.ghosts[String(dir)]) { finish(); return false; }
-    settleTo(s, dir, 0, switchEasing());
+    if (!soft) { settleTo(s, dir, 0, rt.next?.otherTheme(target) ? themedEasing(s.width) : switchEasing()); return true; }
+    // (Such a theme's space takes more than a frame to paint: drawn where it starts first, moved once that's on screen. In the one
+    // frame, the slide was half over by the time it was seen, 2026-12-29.)
+    const token = ++s.token, go = () => { if (swiping === s && s.token === token) settleTo(s, dir, 0, themedEasing(s.width)); };
+    s.settling = true;
+    s.target = target;
+    blendAt(s, 0);
+    requestAnimationFrame(() => requestAnimationFrame(go));
+    rt.later(go, SEEN_MS); // (a window given no frames)
     return true;
   }
 

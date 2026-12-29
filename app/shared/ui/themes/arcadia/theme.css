@@ -483,8 +483,9 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 }
 /* Out over the page and back in: Arc's springyFast both ways (its preset, response 0.18 s, damping ratio 0.80, read
    from its code; on screen it fits within 0.83 px out and 1.7 px back in: docs/ARC-MOTION.md), a 1.5% overshoot,
-   sampled into one linear() easing the browser runs, settled at 236 ms. */
-.arcadia { --peek-spring: linear(0, 0.049, 0.1627, 0.3035, 0.4473, 0.58, 0.6943, 0.7877, 0.8608, 0.9154, 0.9546, 0.9813, 0.9984, 1.0084, 1.0134, 1.0151, 1.0147, 1.0132, 1.0111, 1.0089, 1.0069, 1.005, 1.0035, 1.0024, 1); }
+   settled at 236 ms. The nearest cubic-bezier() to it (3% off at the most): the system plays that by itself. A linear() of
+   the spring's points is moved by the page, and its first half was gone whenever the page was busy opening it. */
+.arcadia { --peek-spring: cubic-bezier(.324, .59, .09, 1.144); }
 .arcadia[data-sidebar="peek"] .margin-sidebar {
   transform: none;
   visibility: visible;
@@ -798,7 +799,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 }
 /* An open pin put back (its minus, ⌘W): Arc's, the row at 0.9 at once and back with no overshoot. */
 @media (prefers-reduced-motion: no-preference) {
-  .margin-sidebar .pin[m-changed]:not(.open) { animation: pin-back 480ms linear(0, .109, .309, .5, .653, .769, .849, .903, .938, .961, .976, .985, 1); }
+  .margin-sidebar .pin[m-changed]:not(.open) { animation: pin-back 480ms cubic-bezier(.273, .313, .204, .968); }
 }
 @keyframes pin-back { from { scale: .9; } }
 /* The tab shown: a clearly lighter pill (near-white, a soft shadow under it). */
@@ -1465,7 +1466,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   }
   /* Arc's toast grows from its top's middle, 0.4 to its size on a spring (stiffness 440, damping 28: past it by 3.5%
      at 0.2 s), no fade. */
-  .arcadia .toast-pill { transform-origin: 50% 0; animation: arcadia-toast-in 400ms linear(0, 0.11 6.25%, 0.33 12.5%, 0.57 18.75%, 0.77 25%, 0.92 31.25%, 1 37.5%, 1.05 43.75%, 1.06 50%, 1.05 56.25%, 1.04 62.5%, 1.01 75%, 1); }
+  .arcadia .toast-pill { transform-origin: 50% 0; animation: arcadia-toast-in 400ms cubic-bezier(.433, 1.075, .091, 1.111); }
   .arcadia m-tool-hint { animation: arcadia-pop-show 50ms var(--ease-out-cubic); }
   .site-card :is(.site-actions, .site-tiles, footer) button svg, .site-setting svg {
     transition: transform 155ms cubic-bezier(.2,.85,.32,1.35);

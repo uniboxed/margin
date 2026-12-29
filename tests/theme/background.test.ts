@@ -264,7 +264,9 @@ for (const [engineName, engine] of ENGINES) {
             await set(null, 'work');
             const drawn = await ev(() => T.rtBackground());
             if (!silk) assert.deepEqual([drawn.shown, drawn.sets.length, drawn.css], [false, 0, '']);
-            assert.deepEqual([await attrs(), drawn], none);
+            // (Its layer stays in the page once it was needed, hidden: how it's clipped and placed is nothing on screen.)
+            const seen = (d: typeof drawn) => silk ? d : { ...d, clip: '', position: '' };
+            assert.deepEqual([await attrs(), seen(drawn)], none);
             const after = await shot();
             const diff: unknown[] = [];
             // (By one of 255: an engine's rounding of a sign that moves, stopped for the picture.)

@@ -524,7 +524,7 @@ for (const [name, engine] of ENGINES) {
         const trace = JSON.stringify(shown.map((f) => [f.t.toFixed(1), f.drawn, f.settling ? 'settling' : '', f.pane, f.anim, f.animTime === null ? null : +f.animTime.toFixed(1), f.timeline === null ? null : +f.timeline.toFixed(1)]));
         const during = settle.filter((f) => f.settling);
         assert.ok(during.length > 0 && during.every((f) => f.offset === -width), `the offset at its end at once: the browser moves it (${JSON.stringify(during.slice(0, 2))}; [t, drawn, settling, pane, animation, its time, timeline] ${trace})`);
-        assert.match(during[0].settle, /^\d+ms linear\(0, [\d., ]+, 1\)$/, 'its spring as one animation (a linear() easing)');
+        assert.match(during[0].settle, /^\d+ms cubic-bezier\([\d., ]+\)$/, 'its spring as one animation, which the system plays by itself (a linear() the page does)');
         // (Every frame its animation was read in, its end held: WebKit's last millisecond.)
         const read = during.filter((f) => f.anim != null);
         assert.ok(read.every((f) => f.fill === 'forwards'), `its end held (WebKit's last millisecond: ${JSON.stringify(during.map((f) => f.fill))})`);
@@ -1653,8 +1653,7 @@ for (const [engineName, engine] of ENGINES) {
         const during = await ev((id) => { T.rtDispatch('space.switch', id); return (window as any).__sliding() as Sliding; }, next);
         const later = await ev(() => (window as any).__sliding() as Sliding);
         assert.deepEqual(during.classes, ['m-settling', 'm-swiping'], 'sliding');
-        assert.match(during.settle, /^251ms linear\(0, 0\.\d+, /, `Arc's switch spring (${during.settle.slice(0, 60)})`);
-        assert.equal(during.settle.split(',').length, 61, 'its 61 samples');
+        assert.match(during.settle, /^251ms cubic-bezier\([\d., ]+\)$/, `Arc's switch spring (${during.settle.slice(0, 60)})`);
         assert.ok(during.ghosts >= 1, 'the space it goes to drawn beside this one');
         assert.ok(parseFloat(during.offset) < -200, `sliding toward it (${during.offset})`);
         assert.equal((await ev(() => T.rtSent())).slice(sentBefore).filter(([k]) => k === 'setSpace').at(0)?.[1].spaceId, next, 'its tab asked for at once');
@@ -2166,9 +2165,9 @@ for (const [engineName, engine] of ENGINES) {
         await watch();
         await ev(() => T.rtSetUi({ menu: null }));
         await gone([]);
-        // The peek: Arc's spring out and back in, one linear() easing (236 ms).
+        // The peek: Arc's spring out and back in, one cubic-bezier() a little past its end (236 ms).
         await ev(() => T.mountRuntime({ width: 1280, height: 800, mode: 'inpage', container: 'document', settings: { sidebarPinnedOpen: false } }));
-        const feel = () => ev(() => { const s = getComputedStyle(document.querySelector('.margin-sidebar')!); return [s.transitionDuration.split(', ')[0], /^linear\(0[ ,%0-9.]*, 0\.049[ ,%0-9.]*, 0\.1627.*1\.0151/.test(s.transitionTimingFunction) || s.transitionTimingFunction]; });
+        const feel = () => ev(() => { const s = getComputedStyle(document.querySelector('.margin-sidebar')!); return [s.transitionDuration.split(', ')[0], /^cubic-bezier\(0\.324, 0\.59, 0\.09, 1\.144\)/.test(s.transitionTimingFunction) || s.transitionTimingFunction]; });
         const hidden = await feel();
         await ev(() => T.rtSetUi({ sidebar: 'peek' }));
         assert.deepEqual([hidden, await feel()], [['0.236s', true], ['0.236s', true]], 'in and out alike');

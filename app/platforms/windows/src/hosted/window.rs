@@ -270,7 +270,7 @@ impl<S: Surface> MarginWindow<S> {
             // page: features.rs.)
             Said::None
             | Said::Counts { .. }
-            | Said::Want
+            | Said::Want { .. }
             | Said::Resizing { .. }
             | Said::Haptic { .. }
             | Said::Drawn { .. } => Heard::Done,

@@ -175,6 +175,23 @@ for (const [name, engine] of ENGINES) test(`a sidebar brought out is over each p
   }));
 });
 
+for (const [name, engine] of ENGINES) test(`the app is told while something of Margin's is open over the page, to bring it in front of a second window there, ${name}`, { skip: absent(engine) }, async (t) => {
+  const browser = await engine.launch({ headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(scaled(5000));
+  await mountOverlay(page);
+  const told = (over: boolean) => page.waitForFunction((over) => (window as any).wanted?.over === over, over);
+  await told(false);
+  await page.evaluate(() => (window as any).marginApp.devDispatch('palette.open'));
+  await told(true);
+  await page.keyboard.press('Escape');
+  await told(false);
+  await page.evaluate(() => (window as any).marginApp.devDispatch('sidebar.toggle'));
+  await page.evaluate(() => (window as any).marginApp.devDispatch('newSpace.open')); // (the sidebar brought out for its card)
+  await told(true);
+});
+
 for (const [name, engine] of ENGINES) test(`a new person's first start: the sidebar docked, the card for their space in it, ${name}`, { skip: absent(engine) }, async () => {
   const browser = await engine.launch({ headless: true });
   try {

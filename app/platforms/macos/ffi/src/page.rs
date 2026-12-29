@@ -1652,7 +1652,8 @@ pub unsafe extern "C" fn margin_page_ground_holes(
 /// An op's route (page/said.rs `Said`): `kind` 0 nothing, 1 ready, 2 layout (`flag` taken, `flag2` a split's panes
 /// changed), 3 the card's rect (`has_rect`: `rect`, in the window), 4 hits (`flag`: all; the rects: `rects` of them,
 /// `margin_page_said_rects`), 5 chrome (`has_rect`: the controls' `rect`; the drag regions as the hits'), 6 focus
-/// (`flag`), 7 counts (`a` spaces, `b` items), 8 the pointer's wants (kept), 9 full screen, 10 resizing (`flag` on,
+/// (`flag`), 7 counts (`a` spaces, `b` items), 8 the pointer's wants (kept; `flag`: something of
+/// Margin's is open over the page), 9 full screen, 10 resizing (`flag` on,
 /// `flag2` a divider, `has_rect`: the size its follow keeps, `rect`'s), 11 the haptic tick (`flag`: a level's change, else the alignment), 12 unused (a cut pane's slide,
 /// removed 2026-11-28), 13 a request of the source (`text`: `{ name, arg }`'s JSON), 14 a log line (`flag` a warning; `text`).
 /// `text` is allocated (free it with `margin_buffer_free`), null when there's none.
@@ -1757,7 +1758,10 @@ pub unsafe extern "C" fn margin_page_said(
             (out.a, out.b) = (spaces, items);
             7
         }
-        Said::Want => 8,
+        Said::Want { over } => {
+            out.flag = over;
+            8
+        }
         Said::FullScreen => 9,
         Said::Resizing { on, divider, keep } => {
             (out.flag, out.flag2) = (on, divider);

@@ -7,6 +7,7 @@ ${panelTokens('.store')}
 .store{--m-soft:color-mix(in srgb,var(--m-ink) 74%,var(--m-paper));--m-fill:color-mix(in srgb,var(--m-ink) 7%,transparent);--m-fill2:color-mix(in srgb,var(--m-ink) 13%,transparent);
  --m-go:var(--m-main);--m-on-go:var(--m-on-main);--m-rb:var(--m-button-r);--m-rc:calc(var(--m-r)*.86);--m-out:cubic-bezier(.2,.8,.2,1);
  position:absolute;inset:0;display:flex;flex-direction:column;container:store/inline-size;overflow:hidden;
+ border-radius:inherit!important; /* (the page card's it lies in, whatever a window of the theme's has) */
  color:var(--m-ink);background:var(--m-paper);font-size:13.5px;font-weight:400;line-height:1.45;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;cursor:default}
 .store[data-look]{--m-go:var(--own-main,var(--m-key))}
 .store.comes{animation:store-comes .34s cubic-bezier(.3,.1,.3,1)}

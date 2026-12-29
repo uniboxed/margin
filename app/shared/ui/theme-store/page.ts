@@ -15,6 +15,7 @@ import { panelTheme } from '../easel-style.ts';
 import { REMOVE_PREFIX, STORE_REPORT, STORE_TRY, THEME_EXPORT, THEME_SHARE, themeText, UNLINK_PREFIX } from '../settings-form.ts';
 import { NEW_SPACE_THEME, newSpaceTheme, spaceThemeId } from '../space-theme.ts';
 import { pageAccent, schemeOf } from '../theme-options.ts';
+import { artOf, artSvg } from '../ground-art.ts';
 import { wearAgain, wornRoot, type Worn } from './worn.ts';
 import { themeActs } from './acts.ts';
 import { STORE_STYLE, TRY_STYLE } from './style.ts';
@@ -679,6 +680,12 @@ export function installThemeStore(rt: Rt) {
     panelTheme(store, id, rt.state?.settings);
     const key = pageAccent(id, saved, rt.vm?.space?.color);
     if (key) store.style.setProperty('--m-key', key); // (else the theme's, or its scheme's: `panelTheme`)
+    // What the theme draws under itself lies under its page too (a theme says it: `background: var(--m-drawn)`).
+    const art = rt.drawingUnder(id), as = worn?.mode ?? appearance(), drawing = art ? JSON.stringify([art, as]) : '';
+    if (drawing !== (store.dataset.drawn ?? '')) {
+      store.dataset.drawn = drawing;
+      if (art) store.style.setProperty('--m-drawn', `url("data:image/svg+xml,${encodeURIComponent(artSvg(artOf(art, as), art.right))}")`); else store.style.removeProperty('--m-drawn');
+    }
   }
   /** What the page is made for: anything else that changes is drawn into it as it stands. */
   const madeFor = () => { const f = features(); return JSON.stringify([f?.userThemes ?? null, f?.themeStore ?? null]); };

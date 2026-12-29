@@ -1,6 +1,6 @@
-/* The theme store, as the App Store: a large title, its groups as capsules, each theme on a rounded picture. */
+/* The theme store, as the App Store: on the silk (`--m-drawn`), fainter than under Settings since its words stand right on it; a large title, its groups as capsules, each theme on a rounded picture. */
 @layer margin-theme-store {
-  :host { font: 450 13px/18px var(--k-font); background: var(--k-page); color: var(--k-surface-fg); }
+  :host { --film: light-dark(rgb(255 255 255 / 74%), rgb(22 23 28 / 74%)); font: 450 13px/18px var(--k-font); background: linear-gradient(var(--film), var(--film)), var(--m-drawn, none) 0 0 / 100% 100% no-repeat, var(--k-page); box-shadow: none; color: var(--k-surface-fg); }
   .find input { height: 34px; padding-left: 36px; border-radius: 17px; }
   .find > svg { left: 13px; z-index: 1; opacity: 1; color: var(--k-surface-muted); }
   .pick select { height: 100%; padding: 0 25px 0 11px; background: none; border-radius: inherit; }

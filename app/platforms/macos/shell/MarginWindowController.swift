@@ -874,6 +874,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // constraints never change for it (the hosted window is a member of its Space under it, not a tile).
     func setHosting(_ on: Bool) {
         guard let hadVisible = core.setHosting(on) else { return }
+        // (One of Margin's own pages, or the launcher, where a window was: the hole stays until it's drawn there. Closed with the page
+        // area's layout, before the state's own change below, the bare ground was seen for a frame, 2026-12-29.)
+        let covers = !on && pageState == .shown && keepsHole
+        if covers { holeKept = true }
+        defer { if covers { letHoleGo() } }
         if on {
             let display = options.onDesktop ? nil : window.screen.map { MarginWindowGeometry.fullScreenArea($0) }
             let area = display ?? contentFrame
@@ -960,8 +965,12 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         case .moved: return hostedMoved()
         case .changed: break
         }
-        // (The base under it before its hole opens: another app's window of the Desktop was seen through it, 2026-12-23.)
-        if options.onDesktop { stand(); DispatchQueue.main.async { [weak self] in self?.settle() } }
+        // (The base under it before its hole opens: another app's window of the Desktop was seen through it, 2026-12-23. None any
+        // more: over it once what its page draws there instead is on the screen, `letHoleGo`.)
+        if options.onDesktop {
+            if number != nil || pageState != .shown || !keepsHole { stand() }
+            DispatchQueue.main.async { [weak self] in self?.settle() }
+        }
         toolHandoff = nil
         Diagnostics.note("Margin's window \(id): \(number.map { "in front of the hosted window \($0)" } ?? "no hosted window under it")")
         saySlides()
@@ -1438,7 +1447,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // From the front: Margin's panel, the apps shown, the base (the page's ground), then the apps held and not shown.
     // The panel a level up while Margin or an app it holds is in front, so an app coming forward is never over it. With
     // another app in front, or a second window of an app shown let in: at the ordinary level, right over the apps shown.
-    private var letIn: Int?
+    // (Over that one too while something of Margin's is open over the page: the sidebar brought out where such a window lay came
+    // out behind it, 2026-12-29.)
+    private var letIn: Int?, openOver = false
     private var band: DesktopLook.Band?
     private var panelHeld: Bool { options.onDesktop || panel.parent === window }
     private(set) var stands = 0, corrected = 0
@@ -1587,7 +1598,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         var back = shown.max { at[$0]! < at[$1]! }
         // (Its app's other windows behind it, in view beside a window smaller than the page: the base under them too.)
         if let seconds = owner?.secondWindows(), !seconds.isEmpty { while let b = back, at[b]! + 1 < list.count, seconds.contains(list[at[b]! + 1]) { back = list[at[b]! + 1] } }
-        let up = !away && letIn == nil
+        let up = !away && (letIn == nil || openOver)
         var right = true
         // (Behind all of it already, with another window between: over that one. "Under the last of them", said just as a press
         // brought that one in front, was over the other: a frame or two of plain page there, 2026-12-25.)
@@ -1609,7 +1620,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             if at[base].map({ $0 > at[other] ?? -1 }) ?? true { window.order(.above, relativeTo: other); right = false }
         } else if let back {
             under(back)
-        } else if !away, let other = owner?.heldWindows().filter({ at[$0] != nil && !expected.contains($0) }).min(by: { at[$0]! < at[$1]! }), let b = at[base], at[other]! < b {
+        } else if !away, !holeKept, let other = owner?.heldWindows().filter({ at[$0] != nil && !expected.contains($0) }).min(by: { at[$0]! < at[$1]! }), let b = at[base], at[other]! < b {
             // (Nothing shown: over what it holds. Never over those on their way in: with Stage Manager on the one before is hidden
             // first. And a split's come one by one, their loaders over them: the base went over the first before the second was
             // there, and they were asked for again, each by itself, 0.4 s later.)
@@ -2004,6 +2015,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             }
             holeKept = false
             updateHole()
+            // (And its base over what was shown, which was seen through the hole until now.)
+            if options.onDesktop, hosted == nil { settle() }
         }
         look()
     }
@@ -2320,12 +2333,17 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
     // What covered a window's title bar or its buttons as nothing is hosted any more: gone a moment later. The window is on
     // the screen a frame or two longer, and what the page draws in its place (Settings, its loader) comes above these as late:
-    // its three buttons stood there till then (2026-12-27).
+    // its three buttons stood there till then (2026-12-27). And not while the window is still seen through the hole kept for
+    // a page that takes longer (`letHoleGo`): on a busy Mac they came back for 0.05 s before Settings did (2026-12-29).
     private var leaving: [NSView] = []
     private func leave(_ covers: [NSView]) {
         guard !covers.isEmpty else { return }
         leaving += covers
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+        leave(covers, in: 0.1, looks: 10)
+    }
+    private func leave(_ covers: [NSView], in time: TimeInterval, looks: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + time) { [weak self] in
+            if let self, self.holeKept, looks > 0, covers.contains(where: self.leaving.contains) { return self.leave(covers, in: 0.05, looks: looks - 1) }
             for view in covers { view.removeFromSuperview() }
             self?.leaving.removeAll { covers.contains($0) }
         }
@@ -3937,10 +3955,22 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // Only Margin's own page: the hosted windows, Safari's pages among them, keep theirs. Set before the state that
     // shows the space is pushed (both go to the page in order), so its background and its theme change together.
     func followAppearance() {
-        guard let owner else { return }
+        guard let owner, appearanceHeld == nil else { return }
         let name: NSAppearance.Name? = owner.source.spaceAppearance(window: id).map { $0 == .dark ? .darkAqua : .aqua }
         guard webView.appearance?.name != name else { return }
         webView.appearance = name.flatMap { NSAppearance(named: $0) }
+    }
+    // Kept as it is while a space's own theme comes in over the one before, which is still in sight (ui/next-space.ts): it
+    // went from dark to light, or back, all at once first. Followed as the page lets go, or `appearanceHeldFor` later.
+    private var appearanceHeld: DispatchWorkItem?
+    static let appearanceHeldFor: TimeInterval = 3
+    func pageHoldsAppearance(_ on: Bool) {
+        appearanceHeld?.cancel()
+        appearanceHeld = nil
+        guard on, !isClosed else { return followAppearance() }
+        let over = DispatchWorkItem { [weak self] in self?.pageHoldsAppearance(false) }
+        appearanceHeld = over
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.appearanceHeldFor, execute: over)
     }
 
     // The source's state changed: drawn again; its theme too, if that changed (another theme chosen, or this window
@@ -4031,6 +4061,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         sidebarResizing(false) // (a page loaded again mid-drag never says it's over)
         recordsKeys(false) // (nor that it stopped recording)
         guard let owner else { return "null" }
+        appearanceHeld?.cancel()
+        appearanceHeld = nil // (a page loaded again never lets go)
         followAppearance() // (before the page draws anything: its first frame is in the space's light or dark)
         // (The facts this window reads, in the order the Swift read them; the hello itself the core's: its fields, their
         // order, the card's state and words, core/page/hello.rs.)
@@ -4547,7 +4579,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             guard rowCounts?.spaces != spaces || rowCounts?.items != items else { return }
             rowCounts = (spaces, items)
             owner?.onCounts?(self)
-        case .want, .none:
+        case .want(let over):
+            guard over != openOver else { return }
+            openOver = over
+            if letIn != nil { keepFront() }
+        case .none:
             break
         case .fullScreen:
             toggleFullScreen()

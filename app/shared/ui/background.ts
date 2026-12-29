@@ -408,7 +408,7 @@ export function createBackground({ doc, container, onChange, panes }: {
   }
 
   // Each space's own background in the theme's elements marked `m-ground="space"` (`cards`), by element.
-  const cardGrounds = new Map<HTMLElement, { host: HTMLElement, set: HTMLElement, key: string, isolation: string }>();
+  const cardGrounds = new Map<HTMLElement, { host: HTMLElement, set: HTMLElement, key: string, space: string | null, isolation: string }>();
   function letGoCard(el: HTMLElement, card: { host: HTMLElement, isolation: string }) {
     card.host.remove();
     el.style.isolation = card.isolation;
@@ -424,8 +424,12 @@ export function createBackground({ doc, container, onChange, panes }: {
   // (`own`: this theme's ground drawn here too: the colour under the set, and the set's, each where it isn't a background.)
   type Own = { from: Rgb | null, to: Rgb | null, p: number, under: HTMLElement | null };
   let preview: { spaceId: string, sets: Map<object, HTMLElement>, key: string, vars: Record<string, string>, ground: boolean, own: Own | null, look: Look | null, picture: Pictured } | null = null;
+  // Its opacity as the system plays it with the slide (`play`), over the one written frame by frame.
+  let playing: Animation[] = [];
+  function unplay() { for (const a of playing) a.cancel(); playing = []; }
   function dropPreview() {
     if (!preview) return;
+    unplay();
     for (const set of preview.sets.values()) set.remove();
     preview.own?.under?.remove();
     preview = null;
@@ -601,6 +605,7 @@ export function createBackground({ doc, container, onChange, panes }: {
       const fade = !landed && !!main.current && shownId !== null && shownId !== input.spaceId && !input.reducedMotion;
       if (landed) {
         clearLeaving();
+        unplay();
         for (const sf of surfaces()) {
           const set = preview!.sets.get(sf);
           if (!set) { drawInto(sf, next, pictureBg, false); continue; }
@@ -691,6 +696,18 @@ export function createBackground({ doc, container, onChange, panes }: {
       if (!shown) { clip(); show(true); }
       return preview.vars;
     },
+    /** The space sliding in goes on to `to` (0 or 1) by itself, as the slide does: the system plays it, so its colour keeps to the slide
+     *  while the page is busy (drawing the space's own theme, it stood still for five frames, then came on at once, 2026-12-29).
+     *  `blend` writes on under it. Null: as that has it again. */
+    play(run: { ms: number, easing: string, to: number } | null) {
+      unplay();
+      if (!run || !preview) return;
+      for (const set of preview.sets.values()) {
+        if (set.style.willChange !== 'opacity') continue; // (whole, under the theme's ground: that gives way to it)
+        const { ms: duration, easing, to } = run;
+        try { playing.push(set.animate([{ opacity: Number(set.style.opacity) }, { opacity: to }], { duration, easing, fill: 'both' })); } catch { /* frame by frame, then */ }
+      }
+    },
     /** Out of sight as it stays, or back (another drawing of the whole window over it: ui/next-space.ts). */
     conceal(on: boolean) {
       if (on === concealed) return;
@@ -762,10 +779,11 @@ export function createBackground({ doc, container, onChange, panes }: {
      * the element's content, clipped to its corners, the element isolated. None for a space with no background (the
      * theme's own colour there). Each drawn again only when its space's background, the appearance or its size
      * changed; elements no longer listed let go. `picture`: the host's address of its picture (Margin.app's).
+     * One that's another space's now (the page area's, in a switch) cross-fades, as the window's does.
      */
-    cards(list: { el: HTMLElement, background: Backdrop | null, picture: string | null, dark?: boolean }[], opts: { systemDark: boolean, moreContrast: boolean }) {
+    cards(list: { el: HTMLElement, space?: string | null, background: Backdrop | null, picture: string | null, dark?: boolean }[], opts: { systemDark: boolean, moreContrast: boolean, reducedMotion?: boolean }) {
       const seen = new Set<HTMLElement>();
-      for (const { el, background: bg, picture: pictureAddress, dark } of list) {
+      for (const { el, space = null, background: bg, picture: pictureAddress, dark } of list) {
         if (!drawsBackdrop(bg) || !el.isConnected) continue;
         seen.add(el);
         let card = cardGrounds.get(el);
@@ -778,7 +796,7 @@ export function createBackground({ doc, container, onChange, panes }: {
           sheetEl.textContent = FLOAT_CSS;
           const set = makeSet();
           inner.append(sheetEl, set);
-          card = { host, set, key: '', isolation: el.style.isolation };
+          card = { host, set, key: '', space, isolation: el.style.isolation };
           el.style.isolation = 'isolate';
           el.append(host);
           cardGrounds.set(el, card);
@@ -794,7 +812,18 @@ export function createBackground({ doc, container, onChange, panes }: {
         let samples: PictureSamples | null = null;
         if (pic?.state === 'ready' && bg.image) samples = pictureSamples(doc, pic.img, bg.image, width, height, rgbToHex(underlayOf(bg, appearance)));
         const l = lookOf(bg, appearance, { moreContrast: opts.moreContrast, size: { width, height }, picture: samples });
+        if (card.space !== space) {
+          card.space = space;
+          if (!opts.reducedMotion) {
+            const old = card.set, set = makeSet();
+            set.classList.add('entering');
+            old.after(set);
+            card.set = set;
+            setTimeout(() => old.remove(), FADE_MS + 50); // (not with the window's own: a slide that lands ends those)
+          }
+        }
         paint(card.set, l, url && bg.image ? pictureCss(url, bg.image) : 'none');
+        if (card.set.classList.contains('entering')) { card.set.getBoundingClientRect(); card.set.classList.remove('entering'); }
         // (Its space's own text colours on it (light on a dark space), for the theme to read: `m-grounded`.)
         for (const [k, v] of Object.entries(l.vars)) if (checkCssValue(v)) el.style.setProperty(k, v);
         el.setAttribute('m-grounded', '');

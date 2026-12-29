@@ -1296,12 +1296,14 @@ Classes and variables Margin sets for you to style:
   Settings → Appearance → Swipe Feedback controls its cues. Both modes tick once at
   halfway or earlier on a quick flick. Subtle (the default) uses the lighter alignment pattern and
   Enhanced uses a level change. Both give a light tick at the edge. Off disables swipe ticks. Under `m-settling` Margin gives the settle's time and
-  curve as `--m-swipe-settle` (e.g. `250ms linear(…)`: the spring sampled into a `linear()`
-  easing; unset: at once) and where it starts as `--m-swipe-from` (px). Play it on the
+  curve as `--m-swipe-settle` (e.g. `250ms cubic-bezier(…)`: the one nearest to the spring, which the system plays by
+  itself; a `linear()` of several points stands still while the page is busy; unset: at once) and where it starts as `--m-swipe-from` (px). Play it on the
   moving part as a CSS animation that holds its end, never a transition (WebKit puts a
   transition that just ends back near its start for its last frame):
   `@keyframes my-settle { from { transform: translateX(var(--m-swipe-from, 0px)); } }` and
-  `animation: my-settle var(--m-swipe-settle, 0s) forwards` (Arcadia does this);
+  `animation: my-settle var(--m-swipe-settle, 0s) forwards` (Arcadia does this).
+  A click's or a key's switch goes at Arc's own pace, more than half of the way in its first frame; `--m-swipe-click: soft`
+  there has it start from rest, for a theme whose whole window changes with the space's color (Liquid Glass does this);
 - what changes with every frame is one inherited variable on one element (`--m-swipe-offset` and `--m-pull` on the `m-swipe`
   element, `--m-library-progress` on the root), so by itself it has everything in that element styled anew each time, a long list too.
   Say it again as a constant on what's inside the parts you move (`.my-list { --m-swipe-offset: 0px; }` in the part that
@@ -1595,6 +1597,8 @@ the app's own, is drawn from them. One left out is Margin's.
 - Your own variables reach all of them. Margin's own in there begin with `--m-` (`--m-paper`, `--m-ink`, …, each already your
   `--own-…` or Margin's): read them if you like, and don't set them. A color swatch's own color is `--m-c`.
 - A block costs nothing until its panel opens; it's taken out of the page's sheet as the theme loads.
+- The store's page lies in the page card and has its corners, whatever `.ui-window` says. What Margin draws under a theme (Liquid
+  Glass's silk: `ui/ground-art.ts`) is there as `--m-drawn`, an image to lay under the page, in the space's color.
 - `site-panel` and `picker` get a title bar with a close button, hidden unless you show it (`.ui-bar { display: flex }`).
 
 **An arrangement** is for a layout of your own: `<template m-part="own-<name>">`, an `<m-piece of="…">` where each piece goes

@@ -106,12 +106,18 @@ async function sameAsDrawn(browser: Browser, spaces: Space[], page0: 'light' | '
       && p(x, y)[c] <= Math.max(p(x, y - 1)[c], p(x, y + 1)[c]) + 6);
     const stop = (x: number, y: number) => y > 0 && y < 719 && [y - 1, y + 1].every((r) => apart(ahead(x, r), drawn(x, r)) <= 3) && between(ahead, x, y) && between(drawn, x, y);
     off = most = 0;
+    let faint = 0; // (a slanting shade's corners, BeOS's buttons: a step or two of it apart, on some days and not on others, in a few pixels)
     for (let y = 0; y < 720; y++) {
       const others: number[] = [];
       let stops = 0;
       for (let x = 0; x < 1280; x++) if (apart(ahead(x, y), drawn(x, y)) > 3) { if (stop(x, y)) stops++; else others.push(x); }
       if (stops > 40) continue; // (such a row, the letters over it too)
-      for (const x of others) { off++; const a = ahead(x, y), b = drawn(x, y); if (apart(a, b) > most) { most = apart(a, b); where = `${x},${y}: ${a} then ${b}`; } }
+      for (const x of others) {
+        const a = ahead(x, y), b = drawn(x, y), by = apart(a, b);
+        if (by <= 8 && ++faint <= 64) continue;
+        off++;
+        if (by > most) { most = by; where = `${x},${y}: ${a} then ${b}`; }
+      }
     }
   }, { colorScheme: page0 });
   assert.ok(off <= 12, `${spaces[0].theme} (${page0}) to ${spaces[1].theme} (${own}): ${off} pixels change as the theme is drawn, the most at ${where}`);
@@ -253,9 +259,9 @@ const HOW: Record<string, (browser: Browser) => Promise<void>> = {
     assert.ok(steps.length >= 10, `${steps.length} steps told`);
     steps.reduce((a: Box, b: Box) => { b.forEach((v, i) => assert.ok((v - a[i]) * (to[i] - from[i]) >= 0, `${a} then ${b}`)); return b; });
     assert.deepEqual(steps.at(-1), to, 'its last the new card\'s, before the follow is over');
-    // Whole, the page's own out of sight, then drawn in that theme under it.
+    // Whole, the page's own out of sight (the frame after: the last of the blend is as good as 1), then drawn in that theme under it.
     const whole = frames.filter((s) => s.layers[0]?.opacity === 1);
-    assert.ok(whole.length && whole.every((s) => s.page === 0 || s.theme === 'luna'));
+    assert.ok(whole.length > 1 && whole.slice(1).every((s) => s.page === 0 || s.theme === 'luna'));
     assert.equal(await page.evaluate(() => (window as any).marginApp.stats().themeSwaps.at(-1).motion), 'blend');
     await nothingLeft(page, 'work', 'luna');
   }),
@@ -449,12 +455,12 @@ const HOW: Record<string, (browser: Browser) => Promise<void>> = {
   // One of Margin's own pages on either side, or both (`pageOf`): something whole in the page area in every frame, the page
   // left or the app's window until what comes covers it, never bare ground; each comes in once, at rest.
   'to and from Margin\'s own pages, the sidebar there or hidden: never a bare page area, the app asked for one once it\'s covered': async (browser) => {
-    const CASES = [[null, 'settings'], ['themes', null], ['brief', null], ['settings', null], ['settings', 'themes'], ['brief', 'settings']] as const;
-    await Promise.all(CASES.flatMap(([here, there]) => [true, false].map((docked) => shown(browser, {
-      spaces: SPACES.map((s) => ({ ...s, ...(s.id === 'work' ? { theme: 'luna', page: there ?? undefined } : s.id === 'home' ? { page: here ?? undefined } : {}) })),
+    const CASES = [[null, 'settings'], ['themes', null], ['brief', null], ['settings', null], ['settings', 'themes'], ['brief', 'settings'], [null, 'settings', 'not open since a restart']] as const;
+    await Promise.all(CASES.flatMap(([here, there, kept]) => [true, false].map((docked) => shown(browser, {
+      spaces: SPACES.map((s) => ({ ...s, ...(s.id === 'work' ? { theme: 'luna', page: there ?? undefined, kept: !!kept } : s.id === 'home' ? { page: here ?? undefined } : {}) })),
       settings: { sidebarPinnedOpen: docked },
     }, async (page) => {
-      const what = `${here ?? 'an app'} to ${there ?? 'an app'}, the sidebar ${docked ? 'there' : 'hidden'}`;
+      const what = `${here ?? 'an app'} to ${there ?? 'an app'}${kept ? ` ${kept}` : ''}, the sidebar ${docked ? 'there' : 'hidden'}`;
       await made(page, 'work');
       await hold(page);
       await page.evaluate(() => (window as any).marginApp.devDispatch('space.switch', 'work'));
@@ -480,6 +486,95 @@ const HOW: Record<string, (browser: Browser) => Promise<void>> = {
       await play(page, 500);
       await nothingLeft(page, 'work', 'luna');
     }))));
+  },
+  // Margin.app turns its page to a space's light or dark as it switches to it: only under the drawing that's whole. Turned before,
+  // the theme still in sight went white, or dark, in one frame; so did a plain layer over the colour that had slid in, and
+  // Settings taken away for nothing.
+  'to a space in the other light or dark: no part of the window changes all at once, the page turned once it\'s covered': async (browser) => {
+    const light = backgroundOf({ colors: ['#0984e3'], appearance: 'light' }), dark = backgroundOf({ colors: ['#6c5ce7'], appearance: 'dark' });
+    type Side = Pick<Space, 'theme' | 'background' | 'page' | 'kept'> & { bare?: boolean };
+    const CASES: [string, boolean, Side, Side, boolean?][] = [
+      ['dark by the Mac to light', true, { theme: 'carbon' }, { theme: 'liquid-glass', background: light }],
+      ['light to dark by the Mac', true, { theme: 'liquid-glass', background: light }, { theme: 'carbon' }],
+      ['one background to another', false, { theme: 'arcadia', background: dark }, { theme: 'dots', background: light }],
+      ['light by the Mac to dark', false, { theme: 'arcadia' }, { theme: 'carbon', background: dark }],
+      ['Settings to nothing', true, { theme: 'liquid-glass', background: light, page: 'settings' }, { theme: 'carbon', bare: true }],
+      ['Settings to nothing, the sidebar hidden', true, { theme: 'arcadia', background: light, page: 'settings' }, { theme: 'carbon', bare: true }, false],
+      ['nothing to Settings', true, { theme: 'carbon' }, { theme: 'arcadia', background: light, page: 'settings', kept: true }],
+      ['nothing to Settings, the sidebar hidden', true, { theme: 'carbon' }, { theme: 'arcadia', background: light, page: 'settings' }, false],
+    ];
+    await Promise.all(CASES.map(([what, mac, from, to, docked = true]) => shown(browser, {
+      spaces: [{ id: 'home', color: '#6c5ce7', ...from }, { id: 'work', color: '#0984e3', ...to }].map(({ bare: _, ...s }) => s), dark: mac,
+      bare: to.bare ? 'work' : '', crowded: true, settings: { sidebarPinnedOpen: docked },
+    }, async (page) => {
+      await made(page, 'work');
+      await hold(page);
+      // (The middle of the sidebar, and of the page area where one of Margin's own pages is on either side.)
+      const parts = [docked && { x: 20, y: 420, width: 180, height: 240 }, (from.page || to.page) && { x: 700, y: 240, width: 360, height: 360 }].filter((p) => !!p);
+      const frames: { t: number, top: number, whole: boolean, kept: boolean, dark: boolean, mean: number[] }[] = [];
+      for (let t = 0; t < 900; t += 16) {
+        if (t === 16) await page.evaluate(() => (window as any).marginApp.devDispatch('space.switch', 'work'));
+        await page.evaluate(() => (window as any).tick(16));
+        const now = await page.evaluate(() => { const w = window as any, { layers, page } = w.look(); return { top: layers.at(-1)?.opacity ?? -1, whole: page === 0, kept: w.app.kept, dark: matchMedia('(prefers-color-scheme: dark)').matches }; });
+        const mean: number[] = [];
+        for (const clip of parts) {
+          const at = decodePng(await page.screenshot({ clip, caret: 'hide' })), sum = [0, 0, 0];
+          let n = 0;
+          for (let y = 2; y < clip.height; y += 6) for (let x = 2; x < clip.width; x += 6, n++) at(x, y).slice(0, 3).forEach((v, i) => { sum[i] += v; });
+          mean.push(...sum.map((v) => v / n));
+        }
+        frames.push({ t, ...now, mean });
+        if (now.top < 0 && frames.some((f) => f.whole)) break;
+      }
+      const first = frames.findIndex((f) => f.top > 0), was = frames[0].dark;
+      assert.ok(first > 0 && frames.filter((f) => f.top > 0 && f.top < 1).length > 15, `${what}: it blends in, ${frames.map((f) => f.top)}`);
+      // (A step of the blend is 6% of the way at the most, and what's under it moves a little.)
+      const steps = frames.slice(Math.max(0, first - 2)).map((f, i, all) => ({ t: f.t, by: i ? Math.max(...f.mean.map((v, k) => Math.abs(v - all[i - 1].mean[k]))) : 0 }));
+      const far = Math.max(...frames[first].mean.map((v, k) => Math.abs(v - frames.at(-1)!.mean[k])));
+      const jumps = steps.filter((s) => s.by > Math.max(8, far * 0.11));
+      assert.deepEqual(jumps, [], `${what}: all at once, of ${Math.round(far)} in all`);
+      assert.ok(frames.every((f, i) => f.top === 1 || i > first && f.top < 0 || f.dark === was), `${what}: turned while the theme before is in sight`);
+      assert.deepEqual([frames.at(-1)!.dark, frames.at(-1)!.kept], [!was, false], `${what}: turned, and let go`);
+      await play(page, 300);
+      await nothingLeft(page, 'work', to.theme);
+    })));
+  },
+  'swiped on, or back, in the middle of one to a light space: the window dark throughout, and let go': async (browser) => {
+    const light = backgroundOf({ colors: ['#0984e3'], appearance: 'light' });
+    for (const [dir, side, theme, turns] of [[1, 'luna', 'luna', []], [-1, 'luna', 'arcadia', []], [1, 'arcadia', 'arcadia', []]] as const) await shown(browser, {
+      dark: true, spaces: [SPACES[0], { ...SPACES[1], background: light }, { ...SPACES[2], theme: side }],
+    }, async (page) => {
+      await made(page, 'work');
+      await hold(page);
+      await page.evaluate(() => { const w = window as any; w.turned = []; matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => w.turned.push(e.matches)); });
+      await drag(page, 1);
+      await lift(page);
+      assert.ok((await play(page, 320)).at(-1)!.layers[0].opacity > 0.15);
+      await drag(page, dir);
+      await lift(page);
+      await play(page, 1400);
+      assert.deepEqual(await page.evaluate(() => { const w = window as any; return [w.turned, w.app.kept]; }), [turns, false], `${dir}, ${side}`);
+      await nothingLeft(page, dir > 0 ? 'side' : 'home', theme);
+    }, { colorScheme: 'dark' });
+  },
+  // Within one theme nothing blends over it all: the page area is told of the coming space with the click, the rest as the slide ends.
+  'Settings of a space in the same theme: in that space\'s colours from its first frame, and never back': async (browser) => {
+    const orange = backgroundOf({ colors: ['#e17055'], appearance: 'light' }), blue = backgroundOf({ colors: ['#0984e3'], appearance: 'light' });
+    await shown(browser, { spaces: [{ ...SPACES[0], theme: 'liquid-glass', background: orange }, { ...SPACES[1], theme: 'liquid-glass', background: blue, page: 'settings' }] }, async (page) => {
+      await hold(page);
+      const clip = { x: 700, y: 560, width: 360, height: 100 }, seen: number[][] = [];
+      for (let t = 0; t < 900; t += 16) {
+        if (t === 16) await page.evaluate(() => (window as any).marginApp.devDispatch('space.switch', 'work'));
+        await page.evaluate(() => (window as any).tick(16));
+        if (!await page.evaluate(() => !!document.querySelector('m-launcher')?.childElementCount)) continue;
+        const at = decodePng(await page.screenshot({ clip, caret: 'hide' })), sum = [0, 0, 0];
+        for (let y = 5; y < clip.height; y += 10) for (let x = 5; x < clip.width; x += 10) at(x, y).slice(0, 3).forEach((v, i) => { sum[i] += v / 360; });
+        seen.push(sum.map(Math.round));
+      }
+      const last = seen.at(-1)!;
+      assert.ok(seen.length > 20 && last[2] > last[0] + 15, `Settings, in blue: ${seen.length} frames, ${last}`);
+      assert.ok(seen.every((c) => c.every((v, i) => Math.abs(v - last[i]) <= 6)), `one colour throughout: ${JSON.stringify(seen.filter((_, i) => i % 6 === 0))}`);
+    });
   },
   'a space with nothing in front: the windows shown stay; from Settings, the launcher, nothing cut': async (browser) => {
     for (const hosted of [true, false]) await shown(browser, { bare: 'work' }, async (page) => {

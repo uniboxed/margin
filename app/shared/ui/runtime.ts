@@ -20,6 +20,7 @@ import { chosenOf } from './theme-options.ts';
 import { arcadiaBuilt, PACKAGE_THEMES } from './themes/packages.ts';
 import { hexToRgb } from './color.ts';
 import { knowsGround, themeGround, type ThemeGround } from './theme-grounds.ts';
+import type { ArtOf } from './ground-art.ts';
 import { groundAround, topColors, topTextures, type Ground, type TopGround } from './top-ground.ts';
 import { readOwnLook, type OwnLook } from './own-tokens.ts';
 import { pageTranslation, type Host } from './host.ts';
@@ -157,6 +158,8 @@ export type Rt = {
   /** The space `to` sliding in, `progress` (0 to 1) of the way as drawn (null: none): its background drawn over this
    *  one's, its colour on the theme's root for a theme that mixes it in. True while something is blended. */
   blendSpace(to: string | null, progress: number): boolean,
+  /** That background goes on to `to` (0 or 1) by itself with the slide, whatever the page does; null: by `blendSpace` again. */
+  playSpace(run: { ms: number, easing: string, to: number } | null): void,
   /** The space marked as the one shown in the list of them, before it's drawn (null: as the state has it). */
   markSpace(id: string | null): void,
   /** The spaces of other themes, drawn in their own to come in once they've slid in (ui/next-space.ts); null: none here, or this is one. */
@@ -165,6 +168,8 @@ export type Rt = {
   still: boolean,
   slidePage(on: boolean): void,
   resizePage(on: boolean): void,
+  /** What theme `id` draws under itself in the space shown (Liquid Glass's silk: ui/ground-art.ts); null: nothing. */
+  drawingUnder(id: string): ArtOf | null,
   /** Whether a space sliding in changes anything drawn (the theme mixes its colour, or a background shows). */
   blendsSpaces(): boolean,
   /** A short note at the top of the window (the `toast` part, or Margin's own), for `ms` (else by how long its words are);
@@ -512,12 +517,16 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
    *  ui/ground-art.ts) everywhere: slides, holes, the strip above the window, the panel out over the page. In the colours picked
    *  for the space, as strong as they are, its texture over it; in the space's own colour with none. A picture stays the picture. */
   function backgroundShown(space: GroundSpace | undefined): Backdrop | null {
-    const asked = backgroundAsked(space);
-    if (!space || !knowsGround(themeInfo.id) || asked?.image) return asked;
-    const art = themeGround(themeInfo.id, typeof space.color === 'string' ? space.color : null, 'light', chosenOf(host.getState()?.settings, themeInfo.id))?.art;
-    if (!art) return asked;
-    const picked = asked?.colors.length ? asked : null;
-    return { ...(asked ?? NO_BACKGROUND), art: { colors: picked?.colors ?? art.colors, much: art.much * (picked ? 0.4 + 1.2 * picked.intensity : 1), right: vm?.window?.side === 'right' } };
+    const asked = backgroundAsked(space), art = asked?.image ? null : drawingUnder(themeInfo.id, space);
+    return art ? { ...(asked ?? NO_BACKGROUND), art } : asked;
+  }
+  /** What theme `id` draws under itself in a space (null: only a colour, or nothing Margin knows of). */
+  function drawingUnder(id: string, space: GroundSpace | null | undefined): ArtOf | null {
+    if (!space || !knowsGround(id)) return null;
+    const art = themeGround(id, typeof space.color === 'string' ? space.color : null, 'light', chosenOf(host.getState()?.settings, id))?.art;
+    if (!art) return null;
+    const asked = backgroundAsked(space), picked = asked?.colors.length ? asked : null;
+    return { colors: picked?.colors ?? art.colors, much: art.much * (picked ? 0.4 + 1.2 * picked.intensity : 1), right: vm?.window?.side === 'right' };
   }
   // The light or dark the space shown is drawn in whatever the Mac is: its background's, one with nothing drawn too, or its
   // theme's; null: the system's.
@@ -534,9 +543,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const els = view.marked('m-ground', 'space') as HTMLElement[];
     const spaces = (host.getState() as { spaces?: GroundSpace[] } | null)?.spaces ?? [];
     background.cards(els.map((el) => {
-      const space = spaces.find((sp) => sp.id === el.dataset.spaceId), bg = space?.background ?? null;
-      return { el, background: backgroundShown(space), picture: bg?.image ? host.pictureUrl?.(bg.image.id) ?? null : null, dark: drawsBackdrop(bg) ? undefined : darkIn(vm?.space?.id) };
-    }), { systemDark: systemDark(), moreContrast: media('(prefers-contrast: more)') });
+      // (The page area's own, the model's space still the one a slide leaves: the one it shows a page of already. Settings
+      // came on the colours of the space before, and turned to its own as the slide ended, 2026-12-28.)
+      const page = !!pageSpace && el.dataset.spaceId === vm?.space?.id && !!el.closest('m-launcher');
+      const space = spaces.find((sp) => sp.id === (page ? pageSpace : el.dataset.spaceId)), bg = space?.background ?? null;
+      return { el, space: space?.id ?? null, background: backgroundShown(space), picture: bg?.image ? host.pictureUrl?.(bg.image.id) ?? null : null, dark: drawsBackdrop(bg) ? undefined : darkIn(page ? pageSpace! : vm?.space?.id) };
+    }), { systemDark: systemDark(), moreContrast: media('(prefers-contrast: more)'), reducedMotion: media('(prefers-reduced-motion: reduce)') });
   }
   // The sidebar out over the page (hidden or out: it floats where the layer is cut out for the page card): the background
   // drawn in the theme's panel too (`m-ground="float"`, ui/background.ts float), the shown space's or one sliding in's.
@@ -1225,11 +1237,15 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // that window is there, and its space's own theme begins to come in over it (ui/next-space.ts). Taken away as the
   // window was asked for, the bare ground stood in the card meanwhile: a white or a red flash as long as the switch
   // (2026-12-28). Not while the app starts, has nothing to show or is slow: the loader says so then. LINGERS_MS at most.
+  // Nothing in its place (a space with nothing in front): it stays till that space's own theme covers it. An empty page area
+  // the same, to a space of another theme: the coming space's colour filled it till the window was there.
   const LINGERS_MS = 900;
   let lingering: { until: number, timer: ReturnType<typeof setTimeout> } | null = null;
   function pageLingers(): boolean {
-    const comes = !still && !!host.appWindow && !host.launcher && !!(host as { pageHosted?: boolean }).pageHosted && ownPageUp()
-      && (host.pageState === 'shown' ? !!next?.waits || (waiting && !!next?.otherTheme(pageSpace)) && !next.theme : (host.pageState === 'loading' || host.pageState === 'empty') && !host.pageStarting && !host.pageSlow); // ('empty': hosted, its state said next)
+    const hosted = !!(host as { pageHosted?: boolean }).pageHosted;
+    const comes = !still && !!host.appWindow && (ownPageUp() || (!!drawn?.launcher && waiting && !!next?.otherTheme(pageSpace))) && (hosted
+      ? !host.launcher && (host.pageState === 'shown' ? !!next?.waits || (waiting && !!next?.otherTheme(pageSpace)) && !next.theme : (host.pageState === 'loading' || host.pageState === 'empty') && !host.pageStarting && !host.pageSlow) // ('empty': hosted, its state said next)
+      : waiting && !host.settingsAsked && !host.themesAsked && !host.briefAsked && !!next?.otherTheme(pageSpace) && !next.whole);
     if (comes && !lingering) lingering = { until: performance.now() + LINGERS_MS, timer: rt.later(() => render(), LINGERS_MS + 1) };
     if (comes && performance.now() < lingering!.until) return true;
     // (Its time up: never again for the same window.)
@@ -2558,10 +2574,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
      *  one; null if it isn't one. */
     spaceView,
     blendSpace,
+    playSpace: (run) => background.play(run),
     markSpace,
     slidePage,
     resizePage,
     blendsSpaces: () => themeBlends || background.active(),
+    drawingUnder: (id) => drawingUnder(id, vm?.space),
   } satisfies Omit<Rt, 'behaviors'> as Rt;
   rt.behaviors = behaviors;
   Object.assign(behaviors, {
@@ -2763,6 +2781,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     backgroundAt: (x: number, y: number) => background.colorAt(x, y),
     /** Whether Margin draws the ground: the space's background, or the theme's own drawing in its place. */
     groundDrawn: () => background.active(),
+    /** Whether it draws that of a space sliding in (`blendSpace`): whole, or under the theme's own, which is clear for it. */
+    groundSlides: () => background.sliding(),
     /** What the windows outside the page are drawn in (ui/own-tokens.ts): the theme's own word on what Margin draws, in the
      *  space shown; null: it says nothing. An imported theme's: its colours and corners. */
     ownLook(): OwnLook | null {

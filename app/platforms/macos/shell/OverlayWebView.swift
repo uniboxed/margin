@@ -235,6 +235,8 @@ protocol OverlayPageOwner: AnyObject {
     func pageTheme(_ id: String) -> String?
     // ...with what Margin's build made of it (`[package, clean]`), when it's one of Margin's own (BuiltinThemes `clean`).
     func cleanTheme(_ package: String) -> String?
+    // { op: 'appearance', hold }: its window's light or dark kept as it is, or let go.
+    func pageHoldsAppearance(_ on: Bool)
     // Everything else ({ op: 'layout' | 'hits' | 'ready' | 'focus' | 'perform' | 'log' }).
     func pageSaid(_ op: String, _ body: JSONObject)
 }
@@ -244,6 +246,7 @@ extension OverlayPageOwner {
     func pageWillSendTool(_ payload: JSONObject) {}
     func pageCover(_ body: JSONObject, reply: @escaping (Any) -> Void) { reply(false) }
     func pageTheme(_ id: String) -> String? { nil }
+    func pageHoldsAppearance(_ on: Bool) {}
     func cleanTheme(_ package: String) -> String? { nil }
 }
 
@@ -292,6 +295,12 @@ final class OverlayBridge: NSObject, WKScriptMessageHandlerWithReply {
                 }
             }
         case "appearance":
+            // ...or for its window to stay in the light or dark it's in, while a space's own theme comes in over the one
+            // before (ui/next-space.ts).
+            if let hold = body["hold"] as? Bool {
+                owner.pageHoldsAppearance(hold)
+                return replyHandler(true, nil)
+            }
             // The page asks for WebKit's system appearance while something it draws uses the system's materials (a
             // theme whose theme.json says `systemMaterials`: Liquid Glass; Edit Theme Color's panel while it's open),
             // before that one's style sheet is made, and turns it off again (app/shared/host/materials.ts). The

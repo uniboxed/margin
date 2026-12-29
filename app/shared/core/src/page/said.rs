@@ -35,8 +35,9 @@ pub enum Said {
     Focus { on: bool, was: bool },
     /// Its sidebar's spaces and numbered rows.
     Counts { spaces: i64, items: i64 },
-    /// The positions the page wants, kept (the pointer's).
-    Want,
+    /// The positions the page wants, kept (the pointer's); `over`: something of Margin's is open over the page (the
+    /// sidebar brought out, the command bar, a menu).
+    Want { over: bool },
     /// The window's own full screen toggled (`window.fullscreen`).
     FullScreen,
     /// A drag or theme switch began or ended. `keep` is the largest page area during a switch.
@@ -169,7 +170,7 @@ impl Page {
             },
             "pointerWant" => {
                 self.pointer.set_want(pointer_want(&body).want());
-                Said::Want
+                Said::Want { over: flag(body.get("over")) }
             }
             "perform" => {
                 let name = json::string(body.get("name")).unwrap_or("");
@@ -261,7 +262,11 @@ mod tests {
         assert_eq!(said(&mut p, "counts", json!({ "spaces": -1, "items": 3 })), Said::None);
         assert_eq!(
             said(&mut p, "pointerWant", json!({ "mode": "edges", "edges": ["left", 3], "zone": true })),
-            Said::Want
+            Said::Want { over: false }
+        );
+        assert_eq!(
+            said(&mut p, "pointerWant", json!({ "mode": "all", "edges": [], "zone": 24, "over": true })),
+            Said::Want { over: true }
         );
         let w = pointer_want(
             json!({ "mode": "edges", "edges": ["left"], "zone": true }).as_object().unwrap_or(&Object::new()),

@@ -443,7 +443,9 @@ function followFills() {
 // them): none while the sidebar is docked (nothing to bring out), those in
 // the reveal zone of the theme's peek edges while it's hidden, all of them
 // while it's out over the page (to put it away once the pointer leaves).
-// Told to the app when it changes (app/platforms/macos/shell/MarginWindowController.swift pointerMoved).
+// Told to the app when it changes (app/platforms/macos/shell/MarginWindowController.swift pointerMoved). `over`: something of Margin's
+// is open over the page (the sidebar brought out, the command bar, a menu): in front of an app's second window there too.
+const floats = () => { const vm = runtime?.vm; return !!vm && (vm.window.sidebar === 'peek' || !!vm.palette?.open || !!(vm.menu || vm.folderCard || vm.picker || vm.editor || vm.prompt || vm.preview) || !!runtime?.panelOpen); };
 let lastWant = '';
 function reportWant() {
   const vm = runtime?.vm;
@@ -454,7 +456,7 @@ function reportWant() {
   // (The page alone: the display's top edge brings the sidebar out too, the window's buttons with it: ui/behaviors/peek.ts.)
   if (runtime?.ui.fullPage) edges.push('top');
   const mode = vm.window.sidebar === 'peek' ? 'all' : vm.window.sidebar === 'hidden' && edges.length ? 'edges' : 'none';
-  const want = { mode, edges: [...new Set(edges)].sort(), zone: REVEAL_ZONE_MAX };
+  const want = { mode, edges: [...new Set(edges)].sort(), zone: REVEAL_ZONE_MAX, over: floats() };
   const key = JSON.stringify(want);
   if (key === lastWant) return;
   lastWant = key;
@@ -821,7 +823,7 @@ function makeNextSpaces() {
   if (!host || nextSpaces) return nextSpaces;
   nextSpaces = createNextSpaces({
     doc: document, host: host as unknown as StillHost, make: createRuntime, on: themesComeIn, less: lessMotion, themeFor,
-    live: () => ({ theme: drawn && !drawn.fallback ? String(drawn.pkg?.id ?? '') : null, space: shownSpace(), ui: runtime?.ui ?? {}, ground: !!runtime?.groundDrawn() }),
+    live: () => ({ theme: drawn && !drawn.fallback ? String(drawn.pkg?.id ?? '') : null, space: shownSpace(), ui: runtime?.ui ?? {}, ground: !!runtime?.groundDrawn() || !!runtime?.groundSlides() }),
     openings: (g) => g.panes?.map(({ rect: [left, top, width, height] }) => ({ left, top, width, height, radii: [0, 0, 0, 0] })) ?? [holeOf(g)],
     measure: (of) => geometryOf(of ?? runtime),
     edges: (of) => {
@@ -831,7 +833,7 @@ function makeNextSpaces() {
       // through that colour, and Settings went before the next theme's came, the bare ground between, 2026-12-28.)
       return page ? [...cardParts(page).slice(1).filter((p) => !p.localName.startsWith('m-')), ...[...page.querySelectorAll<HTMLElement>('m-pane, m-pane-card')].filter((p) => !p.childElementCount)] : [];
     },
-    floats: () => { const vm = runtime?.vm; return !!vm && (vm.window.sidebar === 'peek' || !!vm.palette?.open || !!(vm.menu || vm.folderCard || vm.picker || vm.editor || vm.prompt || vm.preview) || !!runtime?.panelOpen); },
+    floats,
     rings: (of) => [...((of ?? runtime)?.view.pageEl?.querySelectorAll('m-pane[m-focused]') ?? [])].map((p) => p.getBoundingClientRect()),
     cut: (path, ground) => {
       document.body.style.clipPath = path ?? '';
@@ -1352,6 +1354,7 @@ const PICTURES_MAX_MS = 600;
 async function swapUnder(pkg: any) {
   const asked = performance.now(), next = nextSpaces!;
   if (!(await next.arrived())) return DEFERRED;
+  await next.turned();
   if (pkg !== pendingTheme) return skipped(pkg, 'superseded');
   const from = performance.now();
   const result = await mount(pkg);

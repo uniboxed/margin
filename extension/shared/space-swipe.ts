@@ -301,4 +301,56 @@ function switchEasing({ response, damping, velocity, rest, steps } = ARC_SWITCH)
   return { duration, points };
 }
 
-export { createSpaceSwipe, settle, rubberBand, settleArc, rubberBandArc, rubberBandArcInverse, springArc, springKeyframes, switchEasing, ARC, ARC_SWITCH, FEELS, DEFAULTS };
+/** A curve sampled at even times (0 to 1) as the `cubic-bezier()` nearest to it. WebKit moves a `linear()` of several points itself,
+ *  frame by frame, on the page's own thread: a slide stood still for as long as the page was busy (four frames of a switch to a space
+ *  of another theme, 2026-12-29). A bézier the system plays by itself. 0.3% off Arc's switch and 0.7% off a settle's spring on average, 2.4% at most (in the first
+ *  frame); 4% where a finger flung it back. */
+function bezierOf(points: readonly number[]): string {
+  const last = points.length - 1, n = 24;
+  const want = Array.from({ length: n }, (_, i) => {
+    const x = ((i + 1) / (n + 1)) * last, k = Math.floor(x);
+    return points[k] + (points[Math.min(last, k + 1)] - points[k]) * (x - k);
+  });
+  // For the two times a curve is best off with the heights least squares give: only those two are searched for.
+  const of = (x1: number, x2: number) => {
+    let aa = 0, ab = 0, bb = 0, ay = 0, by = 0;
+    const rows: [number, number, number][] = [];
+    for (let i = 0; i < n; i++) {
+      const t = (i + 1) / (n + 1);
+      let lo = 0, hi = 1, u = t;
+      for (let k = 0; k < 14; k++) {
+        const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u - t;
+        if (Math.abs(x) < 1e-5) break;
+        if (x < 0) lo = u; else hi = u;
+        const next = u - x / (3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2));
+        u = next > lo && next < hi ? next : (lo + hi) / 2;
+      }
+      const a = 3 * (1 - u) * (1 - u) * u, b = 3 * (1 - u) * u * u, y = want[i] - u * u * u;
+      rows.push([a, b, y]);
+      aa += a * a; ab += a * b; bb += b * b; ay += a * y; by += b * y;
+    }
+    const det = aa * bb - ab * ab, y1 = (ay * bb - by * ab) / det, y2 = (by * aa - ay * ab) / det;
+    return { y1, y2, off: rows.reduce((sum, [a, b, y]) => sum + (a * y1 + b * y2 - y) ** 2, 0) };
+  };
+  let x1 = 0.2, x2 = 0.2, best = of(x1, x2);
+  for (let step = 0.16; step > 0.0005; step /= 2) {
+    for (let moved = true; moved;) {
+      moved = false;
+      for (const [dx, dy] of [[step, 0], [-step, 0], [0, step], [0, -step], [step, -step], [-step, step]]) {
+        const a = Math.min(1, Math.max(0, x1 + dx)), b = Math.min(1, Math.max(0, x2 + dy)), its = of(a, b);
+        if (its.off < best.off - 1e-9) { [x1, x2, best, moved] = [a, b, its, true]; }
+      }
+    }
+  }
+  return `cubic-bezier(${[x1, best.y1, x2, best.y2].map((v) => Math.round(v * 1000) / 1000).join(', ')})`;
+}
+
+/** A click's or a key's switch to a space of another theme: the settle's own spring, from rest. (Arc's is more than half the way there
+ *  with its first frame: with the whole look another after it, that was seen as a flash, 2026-12-29.) */
+const THEMED_RESPONSE = 0.28;
+function themedEasing(width: number) {
+  const spring = springArc(0, 0, width, THEMED_RESPONSE);
+  return { duration: Math.round(spring.duration * 1000), points: springKeyframes(spring, 0, width) ?? [0, 1] };
+}
+
+export { bezierOf, themedEasing, createSpaceSwipe, settle, rubberBand, settleArc, rubberBandArc, rubberBandArcInverse, springArc, springKeyframes, switchEasing, ARC, ARC_SWITCH, FEELS, DEFAULTS };

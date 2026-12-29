@@ -48,6 +48,7 @@ export async function mountOverlay(page: Page, extraSpaces = 0, os: 'mac' | 'win
       };
       if (m.op === 'ready') w.ready = true;
       if (m.op === 'layout') w.laidOut = m.geometry ?? JSON.parse(m.json);
+      if (m.op === 'pointerWant') w.wanted = m;
       if (m.op === 'cover') return true;
       if (m.op === 'themePackage') return w.themePackage?.(m.id) ?? null;
       if (m.op === 'send') { w.requests.push(m); return JSON.stringify({ ok: true, result: {} }); }

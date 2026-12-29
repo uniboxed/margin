@@ -102,3 +102,7 @@ Things to revisit. Remove an item once it's done.
   once more for a frame.
 - **A theme from somebody else drawn in the store** (decisions/2026-12-27-theme-drawings.md): Margin for Windows has no store of them yet
   (its host would answer `theme.package`), and in its engine a theme that only asks `prefers-color-scheme` would be drawn in the system's.
+- **The page alone keeps a hosted window's own border** (one point, faint) at the display's right and bottom edges
+  (decisions/2026-12-28-full-page-way-back.md): macOS ends a window at the bottom edge, so that side can't be laid past it.
+- **From a space with no background to one of another theme** its plain color stands for about five frames, then goes with the rest
+  (decisions/2026-12-29-smooth-from-theme-to-theme.md; seen from Carbon).

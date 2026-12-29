@@ -74,7 +74,9 @@
   --blue: color-mix(in srgb, var(--accent) 88%, #000000);
   --on-blue: #ffffff;
   --danger: light-dark(#c4162a, #ff7b74);
-  --spring: linear(0, .171, .461, .704, .863, .951, .992, 1.007, 1.009, 1.007, 1.005, 1.003, 1);
+  --spring: cubic-bezier(.34, .718, .119, 1.1);
+  /* (The whole window is a picture in the space's color: at Arc's own pace, half of it changed with the first frame.) */
+  --m-swipe-click: soft;
   /* The window's lights: the Mac's three. */
   --red: #ff5f57;
   --yellow: #febc2e;

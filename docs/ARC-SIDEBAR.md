@@ -162,10 +162,10 @@ Measured by dragging the sidebar from 500 to 260 pt with 10 spaces, reading ever
 | a row's hover | at once, on and off | `transition: none` |
 | the dock's hover swap | ≈ 230 ms, ease in and out | `230ms cubic-bezier(.42, 0, .58, 1)` (to verify side by side) |
 | the tooltip | 470 ms delay, no fade | `transition: visibility 0s 470ms` |
-| switching spaces (a key, a dock click) | the pages side by side one sidebar width apart, sliding; a spring with a fast start: response 130 ms, damping 1.35, initial velocity 72 widths/s (RMS 2.5 pt over 15 frames) | a `linear()` easing sampled from that spring, ≈ 200 ms; `cubic-bezier(.1, .7, 0, 1) 200ms` is within 3.4 pt |
+| switching spaces (a key, a dock click) | the pages side by side one sidebar width apart, sliding; a spring with a fast start: response 130 ms, damping 1.35, initial velocity 72 widths/s (RMS 2.5 pt over 15 frames) | the `cubic-bezier()` nearest to that spring, ≈ 200 ms (0.3% off on average, 2.4% at most; the system plays it, a `linear()` the page does and it stands still while the page is busy) |
 | hiding the sidebar | the page's left edge 259 → 10 pt in ≈ 70 ms | Margin.app's (native) |
 | showing it | ≈ 70 ms, a steep ease-out (61%, 83%, 95%, 99.6% of the way at each frame) | Margin.app's |
-| the peek (pointer at the window's left edge, sidebar hidden) | a spring with a slight overshoot: response ≈ 205 ms, damping ≈ 0.79 (from 10 to 274 pt, back to 270) | `linear()` from that spring |
+| the peek (pointer at the window's left edge, sidebar hidden) | a spring with a slight overshoot: response ≈ 205 ms, damping ≈ 0.79 (from 10 to 274 pt, back to 270) | the nearest `cubic-bezier()` to that spring (the system plays it; a `linear()` the page does) |
 
 The pages of a space switch: the outgoing one moves out as the incoming one comes in, both at the same speed; the space's
 colour changes with it (M2.9 draws that).

@@ -63,10 +63,10 @@ async function windowUnder(page: Page, dark: boolean, latency: number) {
     const lay = (g: any) => { const { insets: i, container: c } = g; Object.assign(el.style, { left: `${i.left}px`, top: `${i.top}px`, width: `${c.width - i.left - i.right}px`, height: `${c.height - i.top - i.bottom}px` }); };
     lay(w.app.area());
     // (Gone while one of Margin's own pages is there; there again as the app places it.)
-    const there = () => { el.style.display = w.app.page || w.app.coming ? 'none' : ''; };
+    const there = () => { el.style.display = w.app.page || w.app.none || w.app.coming ? 'none' : ''; };
     const place = w.app.place, show = w.app.show;
     w.app.place = function (g: any) { this.coming = false; there(); return place.call(this, g); };
-    w.app.show = function (id: string) { this.coming = !!this.page && !this.pageIn(id); show.call(this, id); there(); };
+    w.app.show = function (id: string) { const own = !!this.page || this.none; show.call(this, id); this.coming = own && !this.page && !this.none; there(); };
     there();
     w.app.laid = (g: any) => requestAnimationFrame(() => { lay(g); if (!w.app.coming) w.app.place(g); });
     w.app.latency = latency;
@@ -82,7 +82,7 @@ export async function film({ from, to, way = 'swipe', dark = false, step = 16, e
   try {
     const page = await browser.newPage({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: scale, colorScheme: dark ? 'dark' : 'light', reducedMotion: less ? 'reduce' : 'no-preference' });
     const errors = await mountSpaces(page, { spaces: spaces ?? [{ id: 'home', theme: from, color: '#6c5ce7', name: 'Home' }, { id: 'work', theme: to, color: '#0a9d6c', name: 'Studio' }], crowded: true, ...more });
-    await made(page);
+    if (from !== to) await made(page); // (nothing drawn ahead in the page's own theme)
     await windowUnder(page, dark, latency);
     await holdClock(page);
     for (let i = 0; i < 20; i++) await page.evaluate(() => (window as any).tick(16));
@@ -101,7 +101,7 @@ export async function film({ from, to, way = 'swipe', dark = false, step = 16, e
       await meanwhile?.(page, i, i * step);
       await shoot(i * step);
       const rest = await page.evaluate((theme) => { const s = (window as any).marginApp.stats(); return s.themeDrawn === theme && !s.swapsPending && ![...document.querySelectorAll('margin-next-space')].some((el) => getComputedStyle(el).visibility === 'visible' && !el.hasAttribute('m-ready')); }, to);
-      if (rest) over++;
+      if (rest && (from !== to || i * step > 600)) over++;
     }
     if (errors.length) throw Error(errors.join('\n'));
     return out;

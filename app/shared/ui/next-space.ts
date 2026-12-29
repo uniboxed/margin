@@ -33,6 +33,8 @@ type Box = Pick<PageBox, 'left' | 'top' | 'width' | 'height'>;
 export type StillHost = Host & {
   holdLayout(on: boolean): void,
   reportLayout(geometry: Geometry, options?: { motion?: boolean }): void,
+  /** The window kept in the light or dark it's in, whatever space is switched to (Margin.app's own window). Whether it is. */
+  holdAppearance?(on: boolean): boolean,
 };
 
 /** The blend, long enough to be seen as one (at 300 it was gone before the eye had followed it, 2026-12-28), and one with less motion asked for. */
@@ -40,7 +42,7 @@ export const BLEND_MS = FADE_MS, LESS_MS = 150;
 /** Its way back, from all the way in; from less, less. */
 const BACK_MS = 200;
 const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
-const CURVE = `linear(${Array.from({ length: 25 }, (_, i) => Math.round(smooth(i / 24) * 1e4) / 1e4).join(', ')})`;
+const CURVE = 'cubic-bezier(0.3333, 0, 0.6667, 1)'; // (that very curve; as a `linear()`, WebKit moves it itself: shared/space-swipe.ts `bezierOf`)
 // The part of the card's way that its shadow takes to go, and to come.
 const RIM = 0.4;
 // A whole one whose theme never comes (refused, another chosen meanwhile) goes back by itself after this long.
@@ -72,6 +74,8 @@ const GROUND = 'position:fixed;inset:0;z-index:-2147483647;pointer-events:none;d
 // the drawing itself, all of that was painted anew for each step.)
 const UNDER = 'position:absolute;inset:0;z-index:-1;pointer-events:none;display:none;will-change:transform;';
 const LOW = 2147483000;
+// A slide over, the space's own theme begins to come in within this.
+const LANDS_MS = 150;
 // How wide the edge of a focused pane is left uncut for its ring.
 const RING = 4;
 // (Nothing cut. An opening's shape added or taken off paints a drawing anew, another shape for it doesn't: always one.)
@@ -307,6 +311,15 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     const [madeBase, madeTheme] = layer.made;
     layer.root.adoptedStyleSheets = [...others, ...sheets.map((s) => (s === base ? madeBase ?? s : s === layer.theme.sheet ? madeTheme ?? s : s))];
   }
+  /** Whether the space `id` is in the other light or dark than the page is now. */
+  const turns = (id: string) => (schemeOf(id) === 'dark') !== !!pageDark?.matches;
+  // Margin.app turns its page to a space's light or dark as it switches to it: not while the theme before still shows, which went
+  // white, or dark, all at once before the next one had come in over it (2026-12-28). Turned under that, once it's whole.
+  let holdsTurn = false;
+  function holdTurn(on: boolean): boolean {
+    if (on !== holdsTurn) holdsTurn = host.holdAppearance?.(on) === true && on;
+    return holdsTurn;
+  }
   const schemeChanged = () => { for (const l of layers) if (l.shown || l === warm) dress(l); };
   pageDark?.addEventListener?.('change', schemeChanged);
 
@@ -496,10 +509,10 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
 
   /** Where the card is this instant (null: at the page's own place). */
   const area = (now = performance.now()) => (way ? mixArea(way.from, way.to, smooth(way.ms ? (now - way.at) / way.ms : 1)) : stands);
-  /** The card at `g`: the opening through every drawing over the page and the page's own, the app told. */
-  function put(g: Geometry) {
+  /** The card at `g`: the opening through every drawing over the page and the page's own, the app told (`standing`: as it's `over`). */
+  function put(g: Geometry, over = false) {
     const top = aim ?? stack[stack.length - 1];
-    const holes = top && windowThere(top) ? openings(g) : null, over = floats();
+    const holes = top && windowThere(top) ? openings(g) : null, floating = floats();
     // (A box within an opening is drawn again: a focused pane's ring, where that drawing has it. It came on all at once at the end.)
     const through = (boxes: readonly PageBox[]) => `path(evenodd, "${cutOutAll(doc.defaultView!.innerWidth, doc.defaultView!.innerHeight, [...boxes])}")`;
     const cutAt = (its: Box[] = []) => (holes ? through([...holes, ...ringIn(its, holes)]) : '');
@@ -507,14 +520,16 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     // (What floats over the page is in the drawings themselves: only the grounds under them are cut then, or the window under
     // it all was gone until the end.)
     for (const l of stack) {
-      l.inner.style.clipPath = over ? WHOLE : cutAt(l.rings) || WHOLE;
+      l.inner.style.clipPath = floating ? WHOLE : cutAt(l.rings) || WHOLE;
       l.ground.style.clipPath = path;
-      if (over && l.runtime.groundDrawn()) l.runtime.groundHoles(holes ?? []);
+      if (floating && l.runtime.groundDrawn()) l.runtime.groundHoles(holes ?? []);
     }
-    cut(over || !holes ? null : cutAt(way?.rings), holes ?? standing);
+    cut(floating || !holes ? null : cutAt(way?.rings), holes ?? standing);
     ownGround.style.clipPath = holes ? path : standing ? through(standing) : '';
     if (pictured) picture?.cut({ ...cardBox(g), radii: Array(4).fill(g.outer.radius) });
-    host.reportLayout({ ...g, ...(top ? { pageHosted: windowThere(top) } : {}) }, { motion: true });
+    // (Told that nothing stands there, the app closes its own opening at once: the web page went grey, and Safari stopped drawing
+    // it, before Settings had come in over it, 2026-12-29.)
+    if (over || !standing) host.reportLayout({ ...g, ...(top ? { pageHosted: windowThere(top) } : {}) }, { motion: true });
   }
   /** The edges of `its` that lie in the openings `holes`. */
   const ringIn = (its: Box[], holes: readonly PageBox[]): PageBox[] => its.flatMap(({ left: x, top: y, width: w, height: h }) =>
@@ -612,7 +627,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     clearTimeout(timer!);
     frame = 0;
     const g = way?.to ?? (aim && !whole ? measure(aim.runtime) : null);
-    if (way) put(way.to);
+    if (way) put(way.to, true);
     if (!aim) return rest();
     if (whole) return;
     whole = true;
@@ -620,6 +635,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     if (!way && g) host.reportLayout({ ...g, pageHosted: windowThere(aim) }, { motion: true }); // (its colours round the card)
     bring(aim, 1, 0);
     conceal(true);
+    holdTurn(false);
     for (const l of stack) if (l !== aim) hide(l);
     stack = [aim];
     moved();
@@ -642,6 +658,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     const over = !!stack.length;
     aim = null;
     whole = taken = false;
+    if (!sliding) holdTurn(false); // (else as that slide ends)
     conceal(false);
     for (const l of layers) hide(l);
     stack = [];
@@ -706,6 +723,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     stack = [...stack.filter((l) => l !== layer), layer];
     stack.forEach((l, i) => { l.el.style.zIndex = String(LOW + i); });
     aim = layer;
+    if (turns(id)) holdTurn(true);
     whole = false;
     begin = () => {
       begin = null;
@@ -763,9 +781,11 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     go(ms);
   }
 
-  /** What's over the page goes back, from as far in as it is: the page's own drawing is under it. */
-  function back() {
+  /** What's over the page goes back, from as far in as it is: the page's own drawing is under it. (`on`: to another slide, which
+   *  says itself whether the window turns.) */
+  function back({ on = false } = {}) {
     if (taken) return rest();
+    if (!on) holdTurn(false);
     if (!aim) { unpicture(); if (!stack.length) for (const l of layers) if (l !== warm) hide(l); return; }
     const most = Math.max(...stack.map((l) => inAt(l)));
     aim = null;
@@ -790,6 +810,16 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     if (!aim) return Promise.resolve(false);
     if (whole) return Promise.resolve(true);
     return new Promise((resolve) => { waiting.push((l) => resolve(!!l)); });
+  }
+
+  // Once the page is in the light or dark of the space that's in (`holdTurn` let go), a moment at the most.
+  const TURN_MS = 250;
+  function turned(): Promise<void> {
+    if (!aim || !pageDark || !switchedTo(aim) || !turns(aim.space)) return Promise.resolve();
+    return new Promise((resolve) => {
+      const over = () => { clearTimeout(late); pageDark.removeEventListener('change', over); resolve(); }, late = setTimeout(over, TURN_MS);
+      pageDark.addEventListener('change', over);
+    });
   }
 
   /** The page's own drawing drew again (its state, its page, what's typed in the command bar): what's over it follows, or
@@ -822,16 +852,25 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   for (const type of presses) doc.addEventListener(type, pressed, true);
 
   return {
-    otherTheme, early, readThemes, warmUp, arm, come, arrived, follow,
+    otherTheme, early, readThemes, warmUp, arm, come, arrived, turned, follow,
     /** The app has said something of the state or of its page (`follow` once the page has drawn it). */
     stateChanged() { said++; },
-    /** Whether a space's light or dark isn't the page's own: the window turns to it as the app switches. */
-    turns: (id: string | null | undefined) => !!otherTheme(id) && (schemeOf(id!) === 'dark') !== !!pageDark?.matches,
+    /** Whether the window turns to a space's light or dark as the app switches to it, the theme before still in sight. Where the app
+     *  can, it's kept as it is from here until the space's own theme is in: false. */
+    turnsBefore(id: string | null | undefined) {
+      if (id && otherTheme(id)) return turns(id) && !holdTurn(true);
+      // (Swiped on from one in the other to one of the page's own theme: turned with that, or not at all.)
+      if (id && turns(id)) holdTurn(false);
+      return false;
+    },
     /** A slide of the sidebar's begins (what's over the page turns back: the fingers move the page's own), or is over. */
     slides(on: boolean) {
       sliding = on;
-      if (on) back();
-      else if (!aim) for (const l of layers) if (!stack.includes(l) && l !== warm) hide(l);
+      if (on) return back({ on });
+      if (aim) return;
+      for (const l of layers) if (!stack.includes(l) && l !== warm) hide(l);
+      // (Its theme comes in as it's switched to, a split's: just after this.)
+      if (holdsTurn) setTimeout(() => { if (!aim && !sliding) holdTurn(false); }, LANDS_MS);
     },
     /** The page area is about to move by itself (the Library, a drag of the sidebar's edge): it's the page's own from here. */
     still() { if (stack.length) rest(); else unpicture(); },

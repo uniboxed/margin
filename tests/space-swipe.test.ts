@@ -1,7 +1,7 @@
 // shared/space-swipe.ts: the sidebar's swipe between spaces.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSpaceSwipe, settle, rubberBand, settleArc, rubberBandArc, rubberBandArcInverse, springArc, springKeyframes, switchEasing, ARC, ARC_SWITCH, FEELS } from '../extension/shared/space-swipe.ts';
+import { createSpaceSwipe, settle, rubberBand, settleArc, rubberBandArc, rubberBandArcInverse, springArc, springKeyframes, switchEasing, bezierOf, themedEasing, ARC, ARC_SWITCH, FEELS } from '../extension/shared/space-swipe.ts';
 
 type Swipe = ReturnType<typeof createSpaceSwipe>;
 
@@ -275,6 +275,35 @@ test('Arc\'s switch spring: about 251 ms, rising only, within 3 pt of Arc\'s fra
   }
   const rms = Math.sqrt(arc.reduce((sum, [frame, offset]) => sum + (259 * (1 - at(((frame - 67.8) * 1000) / 60)) - offset) ** 2, 0) / arc.length);
   assert.ok(rms <= 3, `RMS ${rms.toFixed(2)} pt`);
+});
+
+// Where a `cubic-bezier()` is at each of the times, 0 to 1.
+function bezierAt(css: string) {
+  const [x1, y1, x2, y2] = css.match(/^cubic-bezier\(([^)]+)\)$/)![1].split(',').map(Number);
+  const on = (a: number, b: number, u: number) => 3 * (1 - u) ** 2 * u * a + 3 * (1 - u) * u * u * b + u ** 3;
+  return (t: number) => {
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (on(x1, x2, mid) < t) lo = mid; else hi = mid; }
+    return on(y1, y2, lo);
+  };
+}
+
+test('a slide\'s curve as one cubic-bezier(): Arc\'s switch, a settle\'s springs and the switch to another theme all but the same', () => {
+  const settles = [[-120, 0], [-120, -3000], [-40, -900], [-250, -200], [-200, 2000]].map(([from, speed]) => springKeyframes(springArc(from, speed, -260, 0.25), from, -260)!);
+  for (const [name, points, most] of [['Arc\'s switch', switchEasing().points, 0.025], ['to another theme', themedEasing(260).points, 0.025],
+    ...settles.map((k, i) => [`settle ${i}`, k, 0.05])] as [string, number[], number][]) {
+    const css = bezierOf(points), at = bezierAt(css);
+    const off = Math.max(...points.map((y, i) => Math.abs(at(i / (points.length - 1)) - y)));
+    assert.ok(off <= most, `${name}: ${(off * 100).toFixed(2)}% off at most (${css})`);
+  }
+});
+
+test('the switch to a space of another theme starts from rest: no more than a tenth of the way in its first frame', () => {
+  const { duration, points } = themedEasing(260);
+  assert.ok(duration >= 250 && duration <= 600, `${duration} ms`);
+  const first = points[Math.round((1000 / 60 / duration) * (points.length - 1))];
+  assert.ok(first <= 0.1, `${(first * 100).toFixed(1)}% of the way`);
+  assert.ok(points.every((y, i) => !i || y >= points[i - 1]) && points[0] === 0 && points.at(-1) === 1, 'on its way all along, to its end');
 });
 
 test('arc tracking, a trackpad\'s touch told (precise): a short flick\'s merged events switch, as Arc; untold, the notch rule keeps them back', () => {

@@ -79,7 +79,8 @@ final class PageCore {
     // An op's route (`Said`): what the window's mechanism does with it; the Page's own (its layout, the theme's hits,
     // the pointer's wants) kept in the core already.
     enum Said {
-        case none, ready, want, fullScreen
+        case none, ready, fullScreen
+        case want(over: Bool) // the positions its page wants (kept by the core); something of Margin's is open over the page
         case haptic(level: Bool)
         case layout(taken: Bool, panesChanged: Bool)
         // Its corners' radius, as the theme's card draws them, and how much of Margin's own is right above it.
@@ -120,7 +121,7 @@ final class PageCore {
         case 5: return .chrome(controls: rect, drags: listed())
         case 6: return .focus(out.flag, was: out.flag2)
         case 7: return .counts(spaces: Int(out.a), items: Int(out.b))
-        case 8: return .want
+        case 8: return .want(over: out.flag)
         case 9: return .fullScreen
         case 10: return .resizing(on: out.flag, divider: out.flag2, keep: rect?.size)
         case 11: return .haptic(level: out.flag)

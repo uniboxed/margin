@@ -105,6 +105,30 @@ type Page1 = { what: string, seen: number, look?: string, ground: string, covers
 const frames = (page: Page) => page.evaluate(() => { const w = window as any, all = w.__frames; w.__frames = []; return all; }) as Promise<Page1[][]>;
 
 for (const [name, engine] of ENGINES) {
+  test(`a theme's page has the corners of the card it lies in, and what the theme draws under itself under it, ${name}`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      for (const [win, id] of [['arcadia', 'liquid-glass'], ['liquid-glass', 'liquid-glass'], ['arcadia', 'dots'], ['dots', 'fluent']]) {
+        const { page, errors } = await storePage(browser, script, { mode: 'light', width: 1180, height: 860 });
+        await mountStore(page, win, {}, null, id);
+        if (win !== id) await wear(page, id);
+        const look = () => store(page).evaluate((el) => {
+          const its = el.shadowRoot!.querySelector<HTMLElement>('.store')!, cs = getComputedStyle(its), r = (c: CSSStyleDeclaration) => [c.borderTopLeftRadius, c.borderTopRightRadius, c.borderBottomRightRadius, c.borderBottomLeftRadius].join(' ');
+          return { its: r(cs), card: r(getComputedStyle(el)), drawn: /^url\("data:image\/svg/.test(cs.getPropertyValue('--m-drawn').trim()) && cs.backgroundImage.includes('data:image/svg') };
+        });
+        const list = await look();
+        assert.equal(list.its, list.card, `${win}: the list`);
+        assert.equal(list.drawn, win === 'liquid-glass', `${win}: the list, on what its theme draws`);
+        await store(page).locator(`.card[data-id=${id}] .cap`).click();
+        await still(page);
+        const one = await look();
+        assert.equal(one.its, one.card, `${id} over ${win}`);
+        assert.equal(one.drawn, id === 'liquid-glass', `${id} over ${win}: on what that theme draws, and no other`);
+        assert.deepEqual(errors, []);
+        await page.close();
+      }
+    } finally { await browser.close(); }
+  });
   test(`a theme's page comes in over the list and goes from over it in its own look, the window round it as it was, ${name}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
