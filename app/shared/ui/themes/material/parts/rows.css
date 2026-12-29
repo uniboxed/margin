@@ -82,7 +82,7 @@
 
 /* Two or more pages side by side: joined buttons in one row. */
 .material .margin-sidebar .split-row { gap: 3px; padding: 3px; }
-.material .split-pane-btn { position: relative; flex: 1 1 0; display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-width: 0; height: 100%; padding: 0 8px; border-radius: 6px; background: var(--k-hover); container-type: inline-size; outline: none; }
+.material .split-pane-btn { position: relative; flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-width: 0; height: 100%; padding: 0 6px; border-radius: 6px; background: var(--k-hover); container-type: inline-size; outline: none; }
 .material .split-pane-btn:first-child { border-radius: 14px 6px 6px 14px; }
 .material .split-pane-btn:last-child { border-radius: 6px 14px 14px 6px; }
 .material .split-pane-btn:hover { background: var(--k-press); }
@@ -98,11 +98,23 @@
 .material[m-option] .split-pane-btn > .apart { display: grid; }
 .material .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .material .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 22px; }
-@container (max-width: 56px) {
+.material .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 26px; }
+@container (max-width: 46px) {
   .material .margin-sidebar .split-pane-btn > .title { display: none; }
-  .material .split-pane-btn > .avatar { margin-inline: auto; }
-  .material .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
+  .material .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar { visibility: hidden; }
   .material .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 12px); }
+}
+/* No room for even an initial and an ellipsis beside both controls. */
+@container (max-width: 92px) {
+  .material .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .row-sound ~ .title:not(.m-renaming) { visibility: hidden; }
+}
+/* A narrow pane with sound: the speaker stays beside the site icon when Close takes its place. */
+@container (max-width: 68px) {
+  .material .margin-sidebar .split-pane-btn > .row-sound ~ .title { display: none; }
+  .material .margin-sidebar .split-pane-btn > .avatar:has(+ .row-sound) { position: absolute; right: 50%; width: min(42%, 18px); height: auto; aspect-ratio: 1; margin: 0 2px 0 0; }
+  .material .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > :is(.avatar:has(+ .row-sound), .title:not(.m-renaming)) { visibility: hidden; }
+  .material .margin-sidebar .split-pane-btn > .row-sound { position: absolute; left: 50%; width: min(50%, 24px); margin: 0; }
+  .material .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 50%; width: min(50%, 24px); }
 }
 
 /* Held and dragged; where a row would land. */
