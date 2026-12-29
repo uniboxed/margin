@@ -30,6 +30,7 @@ use super::actions::{self, ACTION_NAMES, Env, Outcome, Request};
 #[path = "easels.rs"]
 mod easels;
 
+use super::changes;
 use super::history::{self, HistoryStore, Seen};
 use super::import::{self, Counts, ImportSet};
 use super::js::{self, LocaleCompare};
@@ -470,6 +471,9 @@ impl Library {
                 changed: BTreeSet::new(),
             };
         }
+        if changes::NAMES.contains(&action) {
+            return self.theme(action, payload);
+        }
         if action == undo::UNDO {
             return self.undo(payload);
         }
@@ -494,14 +498,38 @@ impl Library {
         let state = self.state();
         let values = self.values();
         let now = self.host.now();
-        let outcome = self.undo.borrow_mut().perform(&state, &values, payload, now, &*self.compare);
+        // (Nothing in it calls out: the undo is held.)
+        let own = |own: &Value| changes::own_back(self, own, now);
+        let outcome = self.undo.borrow_mut().perform(&state, &values, payload, now, &*self.compare, &own);
         drop(state);
         self.carry_out(outcome)
     }
 
+    /// A change that isn't one of the rules' (a theme's, a setting's: changes.rs) kept for Margin's undo: `own` is what
+    /// `changes::own_back` takes it back with, the window as the payload names it.
+    pub(crate) fn keep_undo(&self, own: Value, words: &str, payload: &Value, at: f64) {
+        self.undo.borrow_mut().keep_own(own, words, payload.get("windowId"), at);
+    }
+
+    /// The host's now.
+    pub(super) fn clock(&self) -> f64 {
+        self.host.now()
+    }
+
+    /// Whether the space a window shows has a background of its own: it lies over its theme's.
+    pub(super) fn has_background(&self, window: i64) -> bool {
+        let s = self.state();
+        let id = s.windows.get(&window.to_string());
+        s.spaces
+            .iter()
+            .find(|sp| Some(&sp.id) == id)
+            .or_else(|| s.spaces.first())
+            .is_some_and(|sp| sp.background.is_some())
+    }
+
     /// An action's outcome: its changes stored, the observers told, then its requests kept and given to the sink. A
     /// failure changes nothing and asks nothing.
-    fn carry_out(&self, outcome: Outcome) -> Performed {
+    pub(super) fn carry_out(&self, outcome: Outcome) -> Performed {
         if !outcome.ok {
             return Performed { outcome, changed: BTreeSet::new() };
         }
@@ -697,7 +725,7 @@ impl Library {
 
     /// The rules' changes stored (L:230 `apply`): timed at the host's now, merged, the cache's revision moved on, then
     /// the observers told. The collections changed (none: nothing told).
-    fn commit(&self, changes: &[Change]) -> BTreeSet<String> {
+    pub(super) fn commit(&self, changes: &[Change]) -> BTreeSet<String> {
         if changes.is_empty() {
             return BTreeSet::new();
         }

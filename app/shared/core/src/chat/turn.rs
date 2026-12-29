@@ -44,6 +44,7 @@ use super::choice::ChoiceStore;
 use super::draft::{self, Draft};
 
 use super::log::{Did, Log, Talk, Turn};
+use super::models::{self, Model, Pick};
 use super::providers::{self, PROVIDERS, Provider, Speaks, System, provider};
 use super::setup::{self, At, Job, Next};
 use super::state_text::{Form, Ids, Is, Teller, one_line, quoted};
@@ -54,13 +55,10 @@ use super::world::World;
 use super::{cards, claims, cut, own, prompt, random_word, tools};
 
 /// Rounds of a turn, steps in one answer, steps in a turn.
-const ROUNDS: u32 = 6;
 const STEPS_AN_ANSWER: usize = 8;
 const STEPS_A_TURN: usize = 40;
-/// Work in a turn, without the time a question waits for the person (ms).
-const TURN_MAX: f64 = 180_000.0;
 /// No sign of life for this long: no answer.
-const SILENT: f64 = 60_000.0;
+const SILENT: f64 = models::USUAL.silent_ms;
 /// A program that doesn't stop when it's asked is ended after this.
 const STOP_WAIT: f64 = 5_000.0;
 /// A question of Margin's nobody answers is a no.
@@ -114,7 +112,8 @@ struct Standing {
     since: f64,
     usage: Usage,
     requested: Option<f64>,
-    models: Vec<(String, String)>,
+    models: Vec<Model>,
+    listed: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -123,6 +122,7 @@ enum For {
     Check,
     SignIn,
     Usage,
+    Models,
 }
 
 /// The one AI that's open: a program, or just its wire.
@@ -135,7 +135,8 @@ struct Open {
     wire: Box<dyn Wire>,
     messages: Messages,
     opening: Opening,
-    model: String,
+    pick: Pick,
+    reported: Option<String>,
     pass: String,
     why: For,
     talk: String,
@@ -160,6 +161,7 @@ struct Now {
     /// Its number in the talk (the answer's), and the person's words.
     n: u64,
     wish: String,
+    pick: Pick,
     ai: Option<&'static Provider>,
     reader: Reader,
     /// This round's words, and the ones of rounds before in which something was done.
@@ -241,6 +243,10 @@ pub struct Machine {
     talk: Talk,
     ids: Ids,
     stands: BTreeMap<&'static str, Standing>,
+    listings: VecDeque<&'static Provider>,
+    retry: bool,
+    /// Only while Automatic restarts a quick answer as a drawing. Never saved.
+    drawing_again: bool,
     open: Option<Open>,
     /// Each program's working files, until the platform says the program is gone.
     runs: HashMap<u64, (PathBuf, &'static str)>,
@@ -292,6 +298,9 @@ impl Machine {
             log,
             talk: Talk::new(now),
             ids: Ids::default(),
+            listings: VecDeque::new(),
+            retry: false,
+            drawing_again: false,
             stands: PROVIDERS.iter().map(|p| (p.id, Standing::default())).collect(),
             open: None,
             runs: HashMap::new(),
@@ -367,6 +376,7 @@ impl Machine {
                 self.meanwhile.push(cut(words, 80));
             }
         } else if told("sleep") || told("quit") || told("off") {
+            self.listings.clear();
             self.stop(w, &mut out);
             self.end(&mut out);
             out.push(timer("quiet", 0.0));
@@ -383,6 +393,7 @@ impl Machine {
             self.log.clear();
             self.begin(Talk::new(w.now), w);
         }
+        self.next_list(w, &mut out);
         self.flush(w, &mut out);
         out
     }
@@ -428,7 +439,8 @@ impl Machine {
             "ask.typing" => {
                 if self.now.is_none()
                     && self.waiting.is_none()
-                    && self.open.as_ref().is_none_or(|o| !o.stopping)
+                    && !self.held
+                    && self.open.as_ref().is_none_or(|o| !o.stopping && o.why == For::Talk)
                     && let Some(p) = self.chosen().filter(|p| self.stands[p.id].at.can_answer() && self.agreed(p))
                     && !self.goes_on(p)
                 {
@@ -488,6 +500,11 @@ impl Machine {
                 for p in PROVIDERS.iter().filter(|p| p.on) {
                     self.look(p, w, out);
                 }
+                self.listings = PROVIDERS.iter().filter(|p| p.on && p.speaks != Speaks::Apple).collect();
+                if let Some(p) = self.chosen().filter(|p| p.speaks != Speaks::Apple) {
+                    self.listings.retain(|q| q.id != p.id);
+                    self.listings.push_front(p);
+                }
                 self.rows = true;
             }
             "ai.usage" => {
@@ -502,11 +519,23 @@ impl Machine {
             }
             "ai.model" => {
                 let (ai, model) = (text("ai"), text("model"));
-                if let Some(p) = provider(ai) {
-                    if model.is_empty() {
-                        self.choice.now.models.remove(p.id);
-                    } else if crate::brief::ai::model_ok(model) {
-                        self.choice.now.models.insert(p.id.to_owned(), model.to_owned());
+                if let Some(p) = provider(ai).filter(|p| p.on && p.speaks != Speaks::Apple) {
+                    let thinking = text("thinking");
+                    let offered = self.stands[p.id].models.iter().find(|m| m.id == model);
+                    if !model.is_empty() && (offered.is_none() || !crate::brief::ai::model_ok(model))
+                        || !thinking.is_empty() && !offered.is_some_and(|m| m.thinking.iter().any(|s| s == thinking))
+                    {
+                        self.rows = true;
+                        return;
+                    }
+                    let c = &mut self.choice.now;
+                    c.models.remove(ai);
+                    c.thinking.remove(ai);
+                    if !model.is_empty() {
+                        c.models.insert(ai.into(), model.into());
+                        if !thinking.is_empty() {
+                            c.thinking.insert(ai.into(), thinking.into());
+                        }
                     }
                     let _ = self.choice.save();
                     self.rows = true;
@@ -515,6 +544,16 @@ impl Machine {
             "ai.port" => {
                 self.choice.now.port = json::int(o.get("port")).and_then(|p| u16::try_from(p).ok()).unwrap_or(0);
                 let _ = self.choice.save();
+                if self.open.as_ref().is_some_and(|o| o.ai.id == "local" && o.why == For::Models) {
+                    self.end(out);
+                }
+                if let Some(s) = self.stands.get_mut("local") {
+                    s.models.clear();
+                    s.listed = None;
+                }
+                if let Some(p) = provider("local") {
+                    self.listings.push_front(p);
+                }
                 self.look_again("local", w, out);
             }
             "ai.setup" => {
@@ -534,6 +573,7 @@ impl Machine {
                     }
                     c.agreed.retain(|a| a != p.id);
                     c.models.remove(p.id);
+                    c.thinking.remove(p.id);
                     let _ = self.choice.save();
                     self.rows = true;
                 }
@@ -590,7 +630,7 @@ impl Machine {
                     let mut held = String::new();
                     text = claims::pour(&mut held, &format!("{}{}", now.before, now.words), w.facts);
                 }
-                json!({ "n": t.n, "who": t.who, "name": provider(&t.who).map(|p| p.name), "text": text, "end": t.end, "at": crate::protocol::number(t.at) })
+                json!({ "n": t.n, "who": t.who, "name": provider(&t.who).map(|p| p.name), "model": t.model, "modelName": t.model_name, "thinking": t.thinking, "text": text, "end": t.end, "at": crate::protocol::number(t.at) })
             })
             .collect();
         let cards: Vec<Value> = self.cards.iter().map(|(n, c)| json!({ "n": n, "card": c })).collect();
@@ -639,7 +679,8 @@ impl Machine {
                     "card": setup::card(p, &stand), "chosen": self.choice.now.ai.as_deref() == Some(p.id),
                     "agreed": self.agreed(p), "usage": s.usage.to_json(w.now),
                     "model": self.choice.now.models.get(p.id),
-                    "models": s.models.iter().map(|(id, name)| json!({ "id": id, "name": name })).collect::<Vec<_>>(),
+                    "thinking": self.choice.now.thinking.get(p.id),
+                    "models": s.models.iter().map(Model::to_json).collect::<Vec<_>>(),
                 });
                 if let (Some(row), Some(more)) = (row.as_object_mut(), more.as_object()) {
                     row.extend(more.clone());
@@ -830,6 +871,10 @@ impl Machine {
             return;
         }
         s.at = at.clone();
+        if !at.is_busy() && !at.can_answer() {
+            s.models.clear();
+            s.listed = None;
+        }
         self.rows = true;
         if !at.is_busy() && at != At::Unknown {
             self.go_if_held(w, out);
@@ -1011,6 +1056,9 @@ impl Machine {
             }
             return;
         }
+        if self.open.as_ref().is_some_and(|o| o.why == For::Models) {
+            return;
+        }
         if self.open.as_ref().is_none_or(|o| o.ai.id != p.id) {
             // (Somebody's question goes first.)
             if self.now.is_some() || self.open.as_ref().is_some_and(|o| o.why != For::Usage) {
@@ -1025,8 +1073,50 @@ impl Machine {
 
     // ---- programs ----------------------------------------------------------------------------------------------------
 
-    fn model(&self, p: &Provider) -> String {
-        self.choice.now.models.get(p.id).cloned().unwrap_or_else(|| p.quick_model().to_owned())
+    /// At most one discovery at a time. A question, sign-in or running program always has priority.
+    fn next_list(&mut self, w: &World, out: &mut Outs) {
+        if self.listings.is_empty()
+            || self.open.as_ref().is_some_and(|o| o.stopping || o.why != For::Talk)
+            || self.now.is_some()
+            || self.held
+            || self.waiting.is_some()
+        {
+            return;
+        }
+        for _ in 0..self.listings.len() {
+            let Some(p) = self.listings.pop_front() else { break };
+            let Some(s) = self.stands.get_mut(p.id) else { continue };
+            if s.at.is_busy() {
+                self.listings.push_back(p);
+                continue;
+            }
+            if !s.at.can_answer()
+                || (p.on_the_web() && !self.online)
+                || s.listed.is_some_and(|at| w.now >= at && w.now - at < super::usage::EVERY)
+            {
+                continue;
+            }
+            s.listed = Some(w.now);
+            self.start(p, For::Models, w, out);
+            if self.open.is_some() {
+                out.push(timer("quiet", 20_000.0));
+                break;
+            }
+        }
+    }
+
+    fn pick(&self, p: &Provider) -> Pick {
+        let c = &self.choice.now;
+        let wish = self.talk.turns.last().filter(|t| t.who == "person").map_or("", |t| t.text.as_str());
+        let tier = if self.drawing_again { crate::brief::ai::Tier::Large } else { models::tier(wish) };
+        models::pick_at(
+            p,
+            &self.stands[p.id].models,
+            c.models.get(p.id).map(String::as_str),
+            c.thinking.get(p.id).map(String::as_str),
+            tier,
+            self.retry,
+        )
     }
 
     /// The open one knows this talk up to its last word: only the new words have to be sent.
@@ -1041,7 +1131,7 @@ impl Machine {
                 && (o.turns == 0 || (o.talk == self.talk.id && o.upto == known))
                 && o.turns < TURNS_IN_ONE
                 && o.signs < SIGNS_IN_ONE
-                && o.model == self.model(p)
+                && o.pick == self.pick(p)
         })
     }
 
@@ -1058,14 +1148,18 @@ impl Machine {
             args.extend(tools::server_args(&pass));
             (program, args)
         });
-        let model = self.model(p);
+        let pick = if why == For::Talk { self.pick(p) } else { Pick::default() };
         let run = self.here.root.join("Chat/runs").join(random_word(12));
         let dir = run.join(&self.here.app);
         // Only Grok needs its own sign-in to survive. Keep it separate from its sessions.
         let home = if p.id == "grok" { self.here.root.join("Chat/grok/home") } else { run.join("home") };
         let setup = wire::Setup {
             system,
-            model: model.clone(),
+            model: pick.id.clone(),
+            thinking: pick.thinking.clone(),
+            limits: pick.limits,
+            chosen: pick.chosen,
+            listing: why == For::Models,
             dir: dir.to_string_lossy().into_owned(),
             home: home.to_string_lossy().into_owned(),
             app: self.here.app.clone(),
@@ -1113,7 +1207,8 @@ impl Machine {
             wire,
             messages: Messages::new(framed),
             opening,
-            model,
+            pick,
+            reported: None,
             pass,
             why,
             talk: self.talk.id.clone(),
@@ -1259,16 +1354,29 @@ impl Machine {
             now.life = w.now;
         }
         match h {
+            Heard::Model(id) => {
+                if let Some(o) = self.open.as_mut().filter(|o| o.why == For::Talk && o.reported.as_deref() != Some(&id))
+                {
+                    o.reported = Some(id);
+                    self.model_used();
+                }
+            }
             Heard::Ready { plan, models } => {
                 if let Some(s) = self.stands.get_mut(p.id) {
                     if let Some(plan) = plan.filter(|p| !p.is_empty()) {
                         s.usage.plan = Some(setup::plan_name(&plan));
                     }
-                    if !models.is_empty() {
-                        s.models = models.into_iter().take(40).collect();
+                    if why == For::Models || !models.is_empty() {
+                        s.models = models;
+                        s.listed = Some(w.now);
                     }
                 }
                 self.rows = true;
+                if why == For::Models {
+                    self.end(out);
+                    return self.go_if_held(w, out);
+                }
+                self.model_used();
                 // (These lines come only when somebody is signed in.)
                 let only_here = p.tool.as_ref().is_some_and(|t| t.status.is_empty());
                 if only_here && matches!(self.stands[p.id].at, At::Looking | At::Unsure) {
@@ -1281,6 +1389,10 @@ impl Machine {
                 }
                 self.rows = true;
                 self.nearly(p, w);
+                if why == For::Usage && !self.listings.is_empty() {
+                    self.end(out);
+                    self.go_if_held(w, out);
+                }
             }
             Heard::SignIn { page, code } => {
                 if why != For::SignIn || setup::page_in(p, &page).as_deref() != Some(&page) {
@@ -1512,6 +1624,31 @@ impl Machine {
         if self.cards.iter().any(|(_, c)| c["id"] == *id && c["state"] == "open") {
             self.close_card(&id, &format!("{} answers", p.name));
         }
+        // A first drawing can arrive before the menu opens. Find an available model
+        // before sending any of the question. The same wait also covers a local server.
+        let list_first = p.speaks != Speaks::Apple
+            && (self.online || !p.on_the_web())
+            && !self.choice.now.models.contains_key(p.id)
+            && self.stands[p.id].models.is_empty()
+            && (p.backend().is_some_and(|b| b.needs_model())
+                || self.talk.turns.last().is_some_and(|t| models::tier(&t.text) == crate::brief::ai::Tier::Large));
+        if list_first {
+            if self.open.as_ref().is_some_and(|o| o.ai.id == p.id && o.why == For::Models) {
+                self.doing_words(Some("Checking available models…"));
+                return;
+            }
+            if let Some(s) = self.stands.get_mut(p.id)
+                && s.listed.is_none_or(|at| w.now < at || w.now - at >= super::usage::EVERY)
+            {
+                s.listed = Some(w.now);
+                self.start(p, For::Models, w, out);
+                if self.open.is_some() {
+                    self.doing_words(Some("Checking available models…"));
+                    out.push(timer("quiet", 20_000.0));
+                    return;
+                }
+            }
+        }
         self.held = false;
         if p.on_the_web() && !self.online {
             self.answer(Some(p), w);
@@ -1551,20 +1688,50 @@ impl Machine {
         }
     }
 
+    /// An alias can resolve to a particular version. Keep its name with the answer.
+    fn model_used(&mut self) {
+        let Some(o) = self.open.as_ref().filter(|o| o.why == For::Talk && !o.stopping) else { return };
+        let Some(n) = self.now.as_ref().filter(|n| n.ai.is_some_and(|p| p.id == o.ai.id)) else { return };
+        let Some(t) = self.talk.turns.last_mut().filter(|t| t.n == n.n) else { return };
+        let id = o.reported.as_deref().unwrap_or(&n.pick.id);
+        if id.is_empty() {
+            return;
+        }
+        let list = &self.stands[o.ai.id].models;
+        let name = list
+            .iter()
+            .find(|m| m.id == id)
+            .or_else(|| {
+                list.iter().find(|m| {
+                    m.id == n.pick.id && id.strip_prefix("claude-").unwrap_or(id).starts_with(&format!("{}-", m.id))
+                })
+            })
+            .map_or(id, |m| m.name.as_str());
+        if t.model.as_deref() != Some(id) || t.model_name.as_deref() != Some(name) {
+            t.model = Some(id.into());
+            t.model_name = Some(name.into());
+            self.add.push(json!({"n":t.n,"model":id,"modelName":name}));
+        }
+    }
+
     /// The answer's turn begun.
     fn answer(&mut self, p: Option<&'static Provider>, w: &World) {
         let n = self.talk.next();
         let wish = self.talk.turns.last().map_or(String::new(), |t| t.text.clone());
-        let model = p.map(|p| self.model(p)).filter(|m| !m.is_empty());
+        let pick = p.map(|p| self.pick(p)).unwrap_or_default();
+        let model = (!pick.id.is_empty()).then(|| pick.id.clone());
+        let model_name = (!pick.name.is_empty()).then(|| pick.name.clone());
+        let thinking = (!pick.thinking.is_empty()).then(|| pick.thinking.clone());
         let who = p.map_or("own", |p| p.id);
-        self.talk.turns.push(Turn { n, who: who.into(), model, at: w.now, ..Turn::default() });
+        self.talk.turns.push(Turn { n, who: who.into(), model, model_name, thinking, at: w.now, ..Turn::default() });
         self.add.push(
-            json!({ "turn": { "n": n, "who": who, "name": p.map(|p| p.name), "at": crate::protocol::number(w.now) } }),
+            json!({ "turn": { "n": n, "who": who, "name": p.map(|p| p.name), "model": pick.id, "modelName": pick.name, "thinking": pick.thinking, "at": crate::protocol::number(w.now) } }),
         );
         let opening = self.open.as_ref().map_or_else(|| Opening::new(&self.here.app), |o| o.opening.clone());
         self.now = Some(Now {
             n,
             wish,
+            pick,
             ai: p,
             reader: Reader::new(&opening),
             words: String::new(),
@@ -1599,19 +1766,36 @@ impl Machine {
         let knows = self.open.as_ref().is_some_and(|o| o.turns > 0);
         let before: Vec<(bool, String)> = if knows { vec![] } else { self.said_before() };
         self.answer(Some(p), w);
+        self.model_used();
+        if std::mem::take(&mut self.retry) || self.drawing_again {
+            self.all(w);
+        }
+        if let Some(now) = self.now.as_ref().filter(|n| n.pick.missed) {
+            self.add
+                .push(json!({ "n": now.n, "small": "Your model isn’t available. Using Automatic for this answer." }));
+        }
         if self.open.is_none() {
             let why = Trouble::Other("Couldn’t make a private folder for this chat.".into());
             return self.trouble(p, For::Talk, why, w, out);
         }
         let q = self.worded(&before, w);
-        self.sent = Some(q.whole.clone());
+        if self.drawing_again
+            && let Some(sent) = self.sent.as_mut()
+        {
+            sent.push_str("\n\n");
+            sent.push_str(&q.whole);
+        } else {
+            self.sent = Some(q.whole.clone());
+        }
         self.save(w);
         if let Some(o) = self.open.as_mut() {
             o.turns += 1;
             o.talk.clone_from(&self.talk.id);
         }
+        let limits = self.now.as_ref().map_or(models::USUAL, |n| n.pick.limits);
         self.doing_words(Some(&format!("Asking {}…", p.name)));
-        for (name, wait) in [("quiet", 0.0), ("silent", SILENT), ("turn", TURN_MAX), ("slow", 10_000.0)] {
+        for (name, wait) in [("quiet", 0.0), ("silent", limits.silent_ms), ("turn", limits.turn_ms), ("slow", 10_000.0)]
+        {
             out.push(timer(name, wait));
         }
         self.ask(&q, w, out);
@@ -1773,10 +1957,10 @@ impl Machine {
             return self.finish("done", w, out);
         }
         now.rounds += 1;
-        if now.rounds >= ROUNDS {
+        if now.rounds >= now.pick.limits.rounds {
             return self.finish("done", w, out);
         }
-        let last = now.rounds + 1 >= ROUNDS;
+        let last = now.rounds + 1 >= now.pick.limits.rounds;
         let results = std::mem::take(&mut now.results);
         let meanwhile = std::mem::take(&mut self.meanwhile);
         let Some(o) = self.open.as_ref() else { return self.finish("done", w, out) };
@@ -1800,8 +1984,8 @@ impl Machine {
         }
         now.held.clear();
         self.add.push(json!({ "n": now.n, "text": claims::with_names(&now.before, w.facts) }));
+        out.push(timer("silent", now.pick.limits.silent_ms));
         self.doing_words(Some("Looking…"));
-        out.push(timer("silent", SILENT));
         // See What's Sent includes each follow-up, in particular a page the person agreed to read.
         if let Some(sent) = self.sent.as_mut() {
             sent.push_str("\n\n");
@@ -1879,6 +2063,42 @@ impl Machine {
         self.perform(todo, step, w, out);
     }
 
+    /// Only Automatic can change models. The sole first step can restart the same
+    /// wish in a fresh session. Nothing the quick model wrote goes to the next one.
+    fn needs_drawing(&mut self, todo: Todo, w: &World, out: &mut Outs) {
+        let Some(now) = self.now.as_ref() else { return };
+        let Some(p) = now.ai else { return };
+        let alone = now.steps == 1
+            && now.rounds == 0
+            && now.queue.is_empty()
+            && !now.repaired
+            && self.talk.turns.iter().rev().nth(1).is_some_and(|t| t.who == "person" && t.about.is_empty());
+        if !alone
+            || self.choice.now.hidden.contains(&w.space())
+            || now.pick.limits.full_theme
+            || self.choice.now.ai.as_deref() != Some(p.id)
+            || !self.agreed(p)
+        {
+            self.reply(&todo, "Only a new design can ask for a drawing, as its only step.", w, out);
+            return self.give_up("I couldn’t start a new drawing for this request.", w, out);
+        }
+        let strong = models::pick_at(p, &self.stands[p.id].models, None, None, crate::brief::ai::Tier::Large, false);
+        if now.pick.chosen || now.pick.missed || self.choice.now.models.contains_key(p.id) || !strong.limits.full_theme
+        {
+            self.reply(&todo, "The model stays as chosen.", w, out);
+            return self.give_up("This needs a model that can draw a theme. Choose one in Ask and try again.", w, out);
+        }
+        if todo.tool.is_some() {
+            self.reply(&todo, "The design continues in a new session.", w, out);
+        }
+        self.end(out);
+        self.now = None;
+        self.talk.turns.pop();
+        self.drawing_again = true;
+        self.question(p, w, out);
+        self.drawing_again = false;
+    }
+
     /// A step that's in order and doesn't need the person, or has their yes.
     fn perform(&mut self, todo: Todo, step: Checked, w: &World, out: &mut Outs) {
         let app = self.here.app.clone();
@@ -1887,6 +2107,7 @@ impl Machine {
         let Some(now) = self.now.as_mut() else { return };
         let n = now.n;
         match step.name {
+            "needs_drawing" => self.needs_drawing(todo, w, out),
             "find" => {
                 let text = Teller { world: w, ids: &mut self.ids, opening: &opening, hidden: &hidden, app: &app }
                     .find(&step.args);
@@ -1970,7 +2191,9 @@ impl Machine {
             }
             _ => {
                 let names = Names { ids: &self.ids, new: now.new.clone() };
-                match carry::plan(&step, &names, w, &now.wish, &self.talk.id) {
+                // All the steps of one wish share a place in the list of changes.
+                let chat = format!("{}:{n}", self.talk.id);
+                match carry::plan(&step, &names, w, &now.wish, &chat) {
                     Err(why) => self.refused(&todo, &why, w, out),
                     Ok(mut plan) => {
                         self.said.opened += steps::opened(&step, &self.ids, w);
@@ -2567,6 +2790,10 @@ impl Machine {
         {
             self.close_card(&format!("ai-{}", t.n), "");
         }
+        if self.held && self.open.as_ref().is_some_and(|o| o.why == For::Models) {
+            self.end(out);
+            self.doing_words(None);
+        }
         self.held = false;
         self.waiting = None;
         self.undo_next = None;
@@ -2664,6 +2891,27 @@ impl Machine {
     }
 
     fn trouble(&mut self, p: &'static Provider, why: For, t: Trouble, w: &World, out: &mut Outs) {
+        if why == For::Models {
+            self.end(out);
+            return self.go_if_held(w, out);
+        }
+        // Retry only before a single word or change. Repeating an action could do it twice.
+        if why == For::Talk
+            && matches!(t, Trouble::ModelGone | Trouble::NoPlan)
+            && self.now.as_ref().is_some_and(|now| {
+                now.pick.chosen
+                    && now.words.is_empty()
+                    && now.steps == 0
+                    && now.rounds == 0
+                    && now.ai.is_some_and(|ai| ai.id == p.id)
+            })
+        {
+            self.end(out);
+            self.now = None;
+            self.talk.turns.pop();
+            self.retry = true;
+            return self.question(p, w, out);
+        }
         if why == For::Usage && self.stands[p.id].at == At::Looking {
             self.end(out);
             if let Some(s) = self.stands.get_mut(p.id) {
@@ -2711,10 +2959,6 @@ impl Machine {
             return;
         };
         let n = now.n;
-        if t == Trouble::ModelGone {
-            self.choice.now.models.remove(p.id);
-            let _ = self.choice.save();
-        }
         let kept = self.did_of(n).iter().filter(|d| d.state == "done").count();
         let other = match t {
             Trouble::Offline => self.instead(p, true),
@@ -2772,10 +3016,10 @@ impl Machine {
                         self.rows = true;
                     }
                 }
-                if matches!(why, For::Talk | For::Usage) {
+                if matches!(why, For::Talk | For::Usage | For::Models) {
                     self.end(out);
                 }
-                if why == For::Usage {
+                if matches!(why, For::Usage | For::Models) {
                     self.go_if_held(w, out);
                 }
             }
@@ -2815,17 +3059,17 @@ impl Machine {
                 let Some(now) = self.now.as_ref().filter(|n| !n.whole) else { return };
                 let Some(p) = now.ai else { return };
                 let since = if now.asking.is_some() || self.doing.is_some() { 0.0 } else { w.now - now.life };
-                if since + 500.0 >= SILENT {
+                if since + 500.0 >= now.pick.limits.silent_ms {
                     let t = if self.online { Trouble::Busy } else { Trouble::Offline };
                     self.trouble(p, For::Talk, t, w, out);
                 } else {
-                    out.push(timer("silent", SILENT - since));
+                    out.push(timer("silent", now.pick.limits.silent_ms - since));
                 }
             }
             "turn" => {
                 let Some(now) = self.now.as_ref() else { return };
                 let asked = now.waited + if now.asking.is_some() { (w.now - now.since).max(0.0) } else { 0.0 };
-                let left = TURN_MAX - (w.now - now.began - asked);
+                let left = now.pick.limits.turn_ms - (w.now - now.began - asked);
                 if left <= 500.0 {
                     self.give_up("That took too long, so I stopped.", w, out);
                 } else {

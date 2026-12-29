@@ -37,7 +37,11 @@
 .aero .margin-sidebar .chip:is(:hover, :focus-visible) .chip-face::before { opacity: 0.85; }
 .aero .margin-sidebar .chip.active .chip-face { background: var(--w-key-on); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 48%); }
 .aero .margin-sidebar .chip:active .chip-face { background: linear-gradient(rgb(0 0 0 / 34%), rgb(255 255 255 / 10%)); box-shadow: inset 0 1px 4px rgb(0 0 0 / 60%); }
-.aero .margin-sidebar .chip-icon { position: relative; flex: none; display: grid; place-items: center; width: 20px; height: 20px; font-size: 17px; line-height: 20px; }
+.aero .margin-sidebar .chip-icon { position: relative; flex: none; display: grid; place-items: center; width: 20px; height: 20px; font-size: 17px; line-height: 20px; --hair: 0 0 1px #ffffff; text-shadow: var(--hair), var(--hair); }
+.aero .margin-sidebar .chip.iconless:not(.making) .chip-icon { display: none; }
+/* (Without one: its first letter on a small pane of its colour; the one being made the pane alone.) */
+.aero .chip-mark { position: relative; flex: none; display: block; box-sizing: border-box; width: 18px; height: 18px; border: 1px solid rgb(255 255 255 / 80%); border-radius: 3px; background: linear-gradient(145deg, rgb(255 255 255 / 45%), rgb(255 255 255 / 0) 50%), oklch(from var(--chip-color, var(--space-color)) clamp(.42, l, .56) min(c, .15) h); color: #ffffff; font-size: 0; font-weight: 600; line-height: 16px; text-align: center; }
+.aero .chip-mark::first-letter { font-size: 11px; }
 .aero .margin-sidebar .chip.iconless .chip-icon::after { content: ""; box-sizing: border-box; width: 16px; height: 16px; border: 1px solid rgb(255 255 255 / 80%); border-radius: 3px; background: linear-gradient(145deg, rgb(255 255 255 / 60%), rgb(255 255 255 / 0) 60%), var(--chip-color, var(--space-color)); }
 .aero .margin-sidebar .chip.m-drop-into .chip-face { outline: 2px solid #ffffff; outline-offset: -3px; }
 .aero .margin-sidebar .chip.making { pointer-events: none; }
@@ -46,8 +50,10 @@
 .aero .margin-sidebar .spaces[m-crowded] .chip { flex: 1 0 20px; min-width: 20px; max-width: 34px; }
 
 /* A space's name over its button: Aero's small dark window of glass, as a taskbar button showed its page. */
-.aero .margin-sidebar .chip-tip { position: absolute; z-index: 6; bottom: calc(100% + 9px); display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: max-content; max-width: 260px; height: 28px; padding: 0 10px; border: 1px solid light-dark(#5b7590, #02060b); border-radius: 4px; background: linear-gradient(rgb(255 255 255 / 26%), rgb(255 255 255 / 8%) 48%, rgb(255 255 255 / 0) 50%), var(--w-deep-solid); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 30%), 0 3px 10px rgb(0 0 0 / 45%); color: #ffffff; font: 13px/1 var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
-.aero .margin-sidebar .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 18px; }
+.aero .margin-sidebar .chip-tip { position: absolute; z-index: 6; bottom: calc(100% + 9px); display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; box-sizing: border-box; width: max-content; max-width: 260px; min-height: 28px; padding: 0 10px; border: 1px solid light-dark(#5b7590, #02060b); border-radius: 4px; background: linear-gradient(rgb(255 255 255 / 26%), rgb(255 255 255 / 8%) 48%, rgb(255 255 255 / 0) 50%), var(--w-deep-solid); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 30%), 0 3px 10px rgb(0 0 0 / 45%); color: #ffffff; font: 13px/1 var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
+/* (Out over the page from the sidebar's edge: the row may have scrolled, and at the right there's no window beside it.) */
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip-tip { left: 8px; max-width: calc(100% - 16px); }
+.aero .margin-sidebar .tip-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; line-height: 18px; }
 .aero .margin-sidebar :is(.tip-profile, .tip-key) { flex: none; box-sizing: border-box; height: 18px; padding: 0 6px; border-radius: 2px; background: rgb(0 8 20 / 46%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 24%); font: 12px/18px var(--k-font); }
 .aero .margin-sidebar .tip-keys { display: flex; gap: 2px; }
 .aero .margin-sidebar .chip:is([m-hover-hint], :hover) .chip-tip { visibility: visible; transition: visibility 0s linear 420ms; }
@@ -58,16 +64,19 @@
 .aero .show-page::before { content: ""; position: absolute; inset: 2px 0 0 10px; border-left: 1px solid rgb(5 14 26 / 85%); background: linear-gradient(rgb(255 255 255 / 34%), rgb(255 255 255 / 12%) 48%, rgb(255 255 255 / 2%) 50%, rgb(255 255 255 / 12%)); box-shadow: inset 1px 0 0 rgb(255 255 255 / 34%); }
 .aero .show-page:is(:hover, :focus-visible)::before { background: radial-gradient(90% 60% at 50% 100%, rgb(190 235 255 / 80%), rgb(190 235 255 / 0)), linear-gradient(rgb(255 255 255 / 60%), rgb(255 255 255 / 26%)); }
 .aero .show-page:active::before { background: rgb(0 0 0 / 30%); }
-.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { gap: 1px; }
-.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces { gap: 1px; padding: 0; }
+/* Seven spaces and three keys fit at 20 px each. The orb and the gaps grow with the bar. */
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { --room: clamp(0px, (var(--width) - 200px) / 10, 6px); gap: calc(var(--room) / 6); }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces { gap: calc(var(--room) / 6); padding: 0; }
 .arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces:not([m-crowded]) .chip { flex-basis: 34px; min-width: 20px; }
 .arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip-icon { width: 100%; font-size: 14px; }
-.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .orb { margin: 0 2px 0 4px; }
-.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .archive { width: 30px; }
-.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .add { width: 26px; margin-right: 3px; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .orb { width: calc(20px + 3 * var(--room)); height: auto; aspect-ratio: 1; margin: 0 calc(var(--room) / 2); }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .orb svg { width: 100%; height: 100%; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .archive { width: calc(20px + 1.5 * var(--room)); }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .archive svg { width: calc(18px + var(--room)); }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .add { width: calc(20px + var(--room)); margin-right: calc(var(--room) / 2); }
 .arcadia.aero[m-starting] .spaces::before { content: ""; flex: none; width: 120px; height: 34px; border-radius: 3px; background: rgb(255 255 255 / 12%); }
 @media (max-width: 640px) { .aero .tray { display: none; } }
 /* (White: the taskbar is dark in both.) */
 .arcadia.aero :is(.chip, .bar-button, .orb):focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
 @media (prefers-reduced-motion: no-preference) { .aero :is(.orb::after, .chip-face::before) { transition: opacity 220ms ease-out; } .aero :is(.orb:hover::after, .chip:hover .chip-face::before) { transition-duration: 90ms; } }
-@media (prefers-reduced-motion: reduce) { .aero .receiving::before { transition: none; animation: none; } }
+@media (prefers-reduced-motion: reduce) { .aero .receiving::before { transition: none; animation: none !important; } }

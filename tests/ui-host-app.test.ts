@@ -47,6 +47,19 @@ function bridge(answer = (body: Record<string, any>) => JSON.stringify({ ok: tru
 
 const hello = (extra = {}) => ({ windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: MAC, state: stored(), windows: [{ windowId: W, state: 'fullscreen', focused: true }], theme: null, ...extra });
 
+test('the themes made here: beside the settings in each state, none when a state says none', () => {
+  const made = (id: string) => ({ id, name: 'Rainy Evening', base: 'arcadia', at: 1 });
+  const host = createAppHost({ hello: hello({ state: { ...stored(), madeThemes: [made('made-aaaaaaaa')] } }), post: bridge().post });
+  const now = () => (host.platform.features as any).madeThemes.map((t: any) => t.id);
+  assert.deepEqual(now(), ['made-aaaaaaaa']);
+  host.receive({ type: 'state', state: { ...stored(), madeThemes: [made('made-aaaaaaaa'), made('made-bbbbbbbb')] } });
+  assert.deepEqual(now(), ['made-aaaaaaaa', 'made-bbbbbbbb']);
+  host.receive({ type: 'changes', changes: { madeThemes: { newValue: [made('made-bbbbbbbb')] } } });
+  assert.deepEqual(now(), ['made-bbbbbbbb'], 'an updated list on its own');
+  host.receive({ type: 'state', state: stored() });
+  assert.deepEqual(now(), [], 'the last one deleted');
+});
+
 test('the app host: the state from the hello, in the pages\' shape, drawable', () => {
   const b = bridge();
   const host = createAppHost({ hello: hello(), post: b.post });
@@ -268,6 +281,12 @@ test('a Library translation must preserve all pane identities, gaps and sizes', 
     panes: [{ id: 'one', rect: [260 + x, 48, 500, 744] }, { id: 'two', rect: [772 + x, 48, 500, 744] }],
   });
   assert.equal(pageTranslation(at(100), at(30)), -70);
+  const under = at(30);
+  under.insets.top += 40;
+  under.insets.bottom -= 40;
+  assert.equal(pageTranslation(at(100), under), null, 'its panes stayed');
+  for (const p of under.panes) p.rect[1] += 40;
+  assert.equal(pageTranslation(at(100), under), -70, 'down under a look\u2019s bars on the way');
   const moved = at(30);
   moved.panes[1].rect[0]++;
   assert.equal(pageTranslation(at(0), moved), null);

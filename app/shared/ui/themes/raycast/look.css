@@ -82,7 +82,7 @@
 .raycast[data-side="right"] .rc-ground { left: auto; right: 0; }
 .raycast:is([data-sidebar="hidden"], [data-sidebar="peek"]) .rc-ground { display: none; }
 .raycast .rc-panel { position: absolute; inset: var(--panel-in); border-radius: var(--panel-r); background: var(--rc-glass); box-shadow: var(--rc-edge), var(--rc-lift); }
-.arcadia.raycast:is(.library-open, [m-library-swipe]) .rc-panel { opacity: calc(1 - var(--lib-p)); }
+.arcadia.raycast:is(.library-open, [m-library-swipe]) .rc-panel { opacity: calc((1 - var(--lib-p)) * var(--side-seen, 1)); }
 /* The page: a second window beside it, the same bright line round it. */
 .raycast .card-edge { box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 11%), rgb(255 255 255 / 12%)), 0 2px 8px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 40%)); }
 

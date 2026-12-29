@@ -1132,6 +1132,22 @@ fn only_what_the_person_asked_for_is_offered_and_a_group_is_one_change() {
 }
 
 #[test]
+fn a_rule_for_links_taken_out_comes_back_where_it_was() {
+    let (_dir, lib) = full();
+    for pattern in ["one.example", "two.example", "three.example"] {
+        let rule = json!({ "pattern": pattern, "spaceId": "b", "at": 1 });
+        assert!(lib.perform("addAirTrafficRule", &rule).outcome.ok);
+    }
+    let was = lib.live("airTraffic");
+    let id = was.iter().find(|(_, r)| r["pattern"] == "two.example").unwrap().0.clone();
+    let mark = json!({ "window": 1, "words": "Removed Rule for two.example" });
+    assert!(lib.perform("removeAirTrafficRule", &json!({ "ruleId": id, "undo": mark })).outcome.ok);
+    assert_eq!((lib.live("airTraffic").len(), &offered(&lib).unwrap()["words"]), (was.len() - 1, &mark["words"]));
+    undo(&lib);
+    assert_eq!(lib.live("airTraffic"), was, "the rule and its place among the others");
+}
+
+#[test]
 fn a_group_is_undone_by_its_name_and_what_came_between_stays() {
     let (_dir, lib) = full();
     let color = |id: &str, to: &str, group: &str| {

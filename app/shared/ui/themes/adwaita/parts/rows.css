@@ -58,6 +58,7 @@
 .adwaita .margin-sidebar :is(.icon, .row-sound):hover { background: var(--press); }
 .adwaita .margin-sidebar :is(.icon, .row-sound):active { background: light-dark(rgb(0 0 6 / 24%), rgb(255 255 255 / 26%)); }
 .adwaita .margin-sidebar :is(.icon, .row-sound):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.adwaita .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .adwaita .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: visible; }
 .adwaita .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 34px; }
 .adwaita .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ .icon { visibility: hidden; }

@@ -43,6 +43,7 @@
 .blocks .margin-sidebar .icon:hover { background: var(--red); color: #ffffff; }
 .blocks .margin-sidebar .active > .icon:hover { background: #0c0c0e; color: #ffffff; }
 .blocks .margin-sidebar .icon:active { background: var(--yellow); color: #0c0c0e; }
+.blocks .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .blocks .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: inherit; }
 .blocks .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 34px; }
 .blocks .margin-sidebar :is(.icon, .row-sound, .clear):focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }

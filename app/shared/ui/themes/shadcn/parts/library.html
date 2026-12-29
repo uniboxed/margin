@@ -25,7 +25,7 @@
         </m-for>
       </nav>
       <section class="lib-main" tabindex="-1" m-attr:aria-label="{{library.label}}">
-        <m-for each="library.sections" as="sec"><m-if test="sec.active"><m-if test="sec.archive"><h2 class="lib-head">{{sec.label}}</h2></m-if><m-if test="sec.spaces"><h2 class="lib-head">{{sec.label}}</h2></m-if></m-if></m-for>
+        <h2 class="lib-head">{{library.label}}</h2>
         <m-if test="library.search">
           <div class="lib-top">
             <label class="lib-search"><!-- icon: search --><svg class="lib-magnifier" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg><input type="text" m-input="library-search" m-attr:placeholder="{{library.searchLabel}}" m-attr:aria-label="{{library.searchLabel}}" autocomplete="off" spellcheck="false"></label>

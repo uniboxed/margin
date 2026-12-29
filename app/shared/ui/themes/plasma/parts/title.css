@@ -1,6 +1,6 @@
 /* A heading: the regular weight, muted, no line (Dolphin's Places). */
 .plasma .margin-sidebar .space-title { position: relative; flex: none; display: flex; align-items: center; gap: 7px; height: var(--k-row); padding: 0 4px 0 8px; border-radius: 5px; color: var(--k-muted); font-size: 13px; line-height: 18px; }
-.plasma .margin-sidebar .space-title .emoji { flex: none; width: 18px; font-size: 13px; line-height: 18px; text-align: center; color: var(--k-muted); }
+.plasma .margin-sidebar .space-title .emoji { flex: none; width: 18px; font-size: 13px; line-height: 18px; text-align: center; color: var(--k-muted); text-shadow: 0 0 1px var(--k-fg), 0 0 1px var(--k-fg); }
 .plasma .margin-sidebar .space-title .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .plasma .margin-sidebar .space-title.iconless .emoji { display: grid; place-items: center; height: 18px; }
 .plasma .margin-sidebar .space-title.iconless .emoji::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }

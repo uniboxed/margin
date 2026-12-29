@@ -1,27 +1,36 @@
-// Arcadia supplies the rail and space for a list. Keep history, file names, rule
-// controls and Easel data inside Margin, out of the theme's view model.
+// Arcadia supplies the rail, the section's name with the one search field all of them have, and space for a list. Keep
+// history, file names, rule controls and Easel data inside Margin, out of the theme's view model.
 import { panelRoot } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
-import type { ViewModel } from '../view-model.ts';
+import { dayLabel, noResults, type ViewModel } from '../view-model.ts';
+import { focusRow, listKeys, type ListKeys } from './list-keys.ts';
 import { normalizePattern } from '../../../../extension/shared/air-traffic.ts';
 import { boosts, boostWords } from '../../../../extension/shared/boosts.ts';
 import { installActivity } from './activity.ts';
 import { drawMark } from '../look-marks.ts';
+import { LIBRARY_SHAPES } from '../library-shapes.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
 import { arranged } from '../own-layout.ts';
 
+/** A section as the Library works it: the keys its search field gives it, and what's typed there. */
+export interface LibraryPart {
+  keys: ListKeys;
+  /** What's looked for (the view model's `library.query`) is another now. */
+  look(): void;
+  /** Enter in the field, for one that does something with what's typed. */
+  enter?(): void;
+}
+
 const style = `
-:host{position:absolute;inset:0;display:flex;flex-direction:column;padding:10px 9px;gap:9px;
+:host{display:flex;flex-direction:column;padding:0 8px 10px;gap:9px;
   color:var(--fg);font:400 14px/1.35 var(--own-font,-apple-system,system-ui,sans-serif);overflow:auto;overscroll-behavior:contain;
   --m-wash:color-mix(in srgb,currentColor 8%,transparent);--m-edge:color-mix(in srgb,currentColor 15%,transparent)}
 *{box-sizing:border-box;min-width:0}
-header,footer,form,section{display:flex;align-items:center;gap:6px}
-header{padding:4px 6px;font-size:17px;font-weight:650;letter-spacing:-.4px;justify-content:space-between}
+footer,form,section{display:flex;align-items:center;gap:6px}
 footer{border-top:1px solid var(--m-edge);padding-top:8px;flex-wrap:wrap}
-input,button,select{margin:0;font:inherit;color:inherit;appearance:none;border:none;background:none;border-radius:9px;padding:8px}
-input,select{background:var(--m-wash);width:100%;padding:9px 11px;user-select:text;-webkit-user-select:text}
-input::placeholder{color:light-dark(color-mix(in srgb,currentColor 74%,transparent),color-mix(in srgb,currentColor 94%,transparent));opacity:1}input:focus-visible{outline:1.5px solid color-mix(in srgb,currentColor 26%,transparent);outline-offset:-1px}
-select{appearance:auto}form select{height:34px;border-radius:9px;background:var(--m-wash);font:inherit}
+footer:empty{display:none}
+button,select{margin:0;font:inherit;color:inherit;appearance:none;border:none;background:none;border-radius:9px;padding:8px}
+select{appearance:auto;background:var(--m-wash);width:100%;padding:0 12px}form select{height:34px;border-radius:9px;background:var(--m-wash);font:inherit}
 option{color:CanvasText;background:Canvas}
 button{cursor:default;font-weight:500;flex:none}
 button:hover{background:var(--m-wash)}button:active{background:var(--m-edge)}
@@ -30,12 +39,12 @@ footer button,form button{background:var(--own-button,var(--m-wash));color:var(-
 footer button:hover,form button:hover{background:var(--m-edge)}
 small,output{font-size:12px;opacity:.86;line-height:1.4;display:block}
 output:empty{display:none}
-form{flex-wrap:wrap}form select{flex:1.5}form button{--m-go:color-mix(in srgb,var(--accent) 90%,black);color:var(--own-on-main,white);background:var(--own-main,var(--m-go))}
+form select{flex:1.5}form button{--m-go:color-mix(in srgb,var(--accent) 90%,black);color:var(--own-on-main,white);background:var(--own-main,var(--m-go))}
 @supports (color:oklch(from red l c h)){form button{--m-go:oklch(from color-mix(in srgb,var(--accent) 90%,black) min(l,.56) c h)}}
 form button:hover{background:color-mix(in srgb,var(--own-main,var(--m-go)) 88%,black)}
 main{overflow:auto;overscroll-behavior:contain;flex:1;min-height:90px}
-section{padding:9px 5px;border-bottom:1px solid var(--m-wash);gap:4px}
-section button{font-size:12px;padding:5px}
+section{min-height:56px;padding:0 4px;gap:4px}
+section button{font-size:12px;padding:5px}section button svg{display:block;width:12px;height:12px;stroke-width:2.4}
 label{position:relative;display:flex;max-width:100%;align-items:center;gap:3px;width:max-content;font-size:12px;opacity:.9;line-height:1.4;border-radius:5px}
 label:hover,label:focus-within{opacity:1}label:focus-within{outline:2px solid Highlight;outline-offset:1px}
 label b{overflow:hidden;text-overflow:ellipsis;font-weight:400}
@@ -47,9 +56,9 @@ button[aria-checked=true]{background:var(--accent,Highlight)}
 button[aria-checked=true]:after{margin-left:auto}
 span{flex:1;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 strong{font-weight:570}
-.item{display:flex;gap:11px;align-items:center;width:100%;text-align:left;padding:10px 9px}
-.item small,section small{margin-top:2px;overflow:hidden;text-overflow:ellipsis}
-.item i{display:grid;place-items:center;font-style:normal;width:32px;height:33px;border-radius:8px;background:var(--m-wash)}
+.item{display:flex;gap:8px;align-items:center;width:100%;min-height:56px;padding:0 9px 0 8px;font-weight:400;line-height:17px;text-align:left}
+.item small{margin-top:2px;overflow:hidden;color:var(--own-note,color-mix(in srgb,currentColor 86%,transparent));opacity:1;line-height:15px;text-overflow:ellipsis}
+.item i{display:grid;place-items:center;font-style:normal;width:28px;height:28px;border-radius:8px;background:var(--m-wash)}
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:100%;padding:20px;text-align:center;text-wrap:balance}
 .empty svg{width:42px;height:42px;margin-bottom:8px;opacity:.72}
@@ -57,12 +66,6 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.65;strok
 .empty small{font-size:13px}
 [hidden]{display:none!important}
 `;
-
-const symbols = {
-  easels: 'M7 3H17Q21 3 21 7V17Q21 21 17 21H7Q3 21 3 17V7Q3 3 7 3M6 14c5-12 10-7 5-1s5 1 7-3',
-  routing: 'M4 20v-5q0-3 3-3h7q3 0 3-3V3m-4 4 4-4 4 4M10 12h4q3 0 3 3v6m-4-4 4 4 4-4',
-  boosts: 'M3 18L15 6L18 9L6 21Z M12 9L15 12M5 3V9M2 6H8M18 16V20M16 18H20',
-};
 
 export function installLibraryPanels(rt: Rt) {
   const { doc } = rt;
@@ -72,21 +75,23 @@ export function installLibraryPanels(rt: Rt) {
   let host: HTMLElement | undefined, current = '', version = '';
   let styles: readonly string[] | undefined;
   let update: (() => void) | undefined;
-  let searchField: HTMLInputElement | null = null;
+  let part: LibraryPart | null = null;
+  let looked = ''; // what it was last asked to look for
   function destroy() {
     activity.destroy();
     host?.remove();
-    searchField = null;
+    part = null;
     host = update = undefined;
     current = version = '';
     styles = undefined;
   }
   function drawSection(vm: ViewModel) {
-    const { open, section } = vm.library;
-    if (!open || !arcadiaBuilt(rt.themeInfo.id) || section === 'archive' || section === 'spaces') {
+    const { shown, section } = vm.library;
+    if (!shown || !arcadiaBuilt(rt.themeInfo.id) || section === 'archive' || section === 'spaces') {
       if (host) destroy();
       return;
     }
+    if (part && host?.isConnected && section === current && looked !== vm.library.query) { looked = vm.library.query; part.look(); }
     const state = rt.state;
     const saved = state?.settings?.siteBoosts;
     if (section === 'boosts' && section === current && host?.isConnected &&
@@ -107,9 +112,10 @@ export function installLibraryPanels(rt: Rt) {
     const node = doc.createElement('div');
     node.dataset.libraryContent = section;
     host = node;
+    looked = vm.library.query;
     slot.append(node);
     if (section === 'downloads' || section === 'media') {
-      searchField = activity.dock(section === 'downloads', node);
+      part = activity.dock(section === 'downloads', node);
       return;
     }
     if (section !== 'easels' && section !== 'routing' && section !== 'boosts') return;
@@ -132,8 +138,15 @@ export function installLibraryPanels(rt: Rt) {
       const svg = doc.createElementNS(ns, 'svg'), path = doc.createElementNS(ns, 'path');
       svg.setAttribute('viewBox', '0 0 24 24');
       svg.setAttribute('aria-hidden', 'true');
-      path.setAttribute('d', symbols[section]);
+      path.setAttribute('d', LIBRARY_SHAPES[section]);
       svg.append(path);
+      return svg;
+    };
+    const cross = () => {
+      const own = drawMark(doc, rt.themeInfo.marks, 'panel', 'close');
+      if (own) return own;
+      const svg = chevron();
+      svg.firstElementChild!.setAttribute('d', 'm6 6 12 12M18 6 6 18');
       return svg;
     };
     const chevron = () => {
@@ -144,23 +157,24 @@ export function installLibraryPanels(rt: Rt) {
       svg.append(path);
       return svg;
     };
-    const label = vm.library.sections.find(s => s.id === section)!.label;
-    const heading = el('header'), search = el('input'), list = el('main'), footer = el('footer'), status = el('output');
-    heading.append(el('span', label));
-    search.type = 'search';
-    search.placeholder = 'Search ' + label + '…';
-    search.setAttribute('aria-label', 'Search ' + label);
+    const list = el('main'), footer = el('footer'), status = el('output');
     status.setAttribute('aria-live', 'polite');
+    // Link Routing's field finds a rule as its site is typed, and adds one: its form is what else a rule needs.
     const form = section === 'routing' ? el('form') : null;
-    searchField = search;
-    root.append(...arranged(rt.theme?.own, 'library-panels', doc, { title: heading, form, search, list, status, foot: footer }));
+    const field = () => rt.view.input('library-search') as HTMLInputElement | null;
+    root.append(...arranged(rt.theme?.own, 'library-panels', doc, { form, list, status, foot: footer }));
+    // (A rule's row is its switch.)
+    const keys: ListKeys = form ? { rows: () => [...list.querySelectorAll<HTMLElement>('section:not([hidden]) [role=switch]')],
+      remove: (row: HTMLElement) => row.closest('section')!.querySelector<HTMLElement>('[data-does=remove]')!.click() }
+      : { rows: () => [...list.querySelectorAll<HTMLElement>('.item:not([hidden])')] };
+    part = { keys, look: () => { status.textContent = ''; filter(); list.scrollTop = 0; }, enter: form ? () => form.requestSubmit() : undefined };
     root.addEventListener('keydown', event => {
       const e = event as KeyboardEvent;
       e.stopPropagation();
+      if (!(form && e.key === 'Enter') && listKeys(e, field(), keys)) return;
       if (e.key !== 'Escape' || e.isComposing) return;
       e.preventDefault();
-      if (search.value) { search.value = ''; filter(); }
-      else rt.dispatch('library.close', undefined, 'behavior');
+      rt.behaviors.ends.back();
     });
     const empty = (title: string, text: string) => {
       const hint = el('div');
@@ -177,19 +191,21 @@ export function installLibraryPanels(rt: Rt) {
       b.append(mark, text);
       list.append(b);
     };
-    const none = el('p', 'No matches');
+    // (Nothing found, said as the archive says it.)
+    const none = el('div');
+    none.className = 'empty none';
     function filter() {
-      const query = search.value.trim().toLowerCase();
+      const typed = looked.trim(), query = typed.toLowerCase();
       let count = 0;
       none.remove();
+      if (list.querySelector('.empty')) return; // (nothing here yet to look through)
       for (const row of list.children as HTMLCollectionOf<HTMLElement>) {
-        row.hidden = !row.textContent?.toLowerCase().includes(query);
+        // (What a menu in it could say isn't what it says.)
+        row.hidden = !(row.dataset.words ?? row.textContent ?? '').toLowerCase().includes(query);
         if (!row.hidden) count++;
       }
-      if (!count && query) list.append(none);
-      search.hidden = !!list.querySelector('.empty') && !query;
+      if (!count && query) { none.replaceChildren(icon(), el('small', form ? 'No rule for this yet. Choose a space to add one.' : noResults(typed))); list.append(none); }
     }
-    search.oninput = filter;
     if (section === 'easels') {
       footer.append(button('Join…', () => rt.behaviors.easels.open(false, undefined, 'join')),
         button('+ New Easel', () => rt.behaviors.easels.open(true)));
@@ -203,7 +219,7 @@ export function installLibraryPanels(rt: Rt) {
         if (!Array.isArray(rows)) { empty('Couldn’t load Easels', 'Reopen this section to try again.'); return; }
         list.replaceChildren();
         for (const row of rows) {
-          item(row.title.trim() || 'Untitled Easel', row.count + (row.count === 1 ? ' item' : ' items') + ' · ' + new Date(row.updated).toLocaleDateString(),
+          item(row.title.trim() || 'Untitled Easel', row.count + (row.count === 1 ? ' item' : ' items') + ' · ' + dayLabel(new Date(row.updated).getTime(), Date.now()),
             () => rt.behaviors.easels.open(false, undefined, { id: row.id }));
         }
         if (!rows.length) empty('Your first Easel', 'Collect notes, links and sketches as you browse.');
@@ -223,20 +239,15 @@ export function installLibraryPanels(rt: Rt) {
         filter();
       };
     } else {
-      const pattern = el('input'), destination = el('select');
-      pattern.placeholder = 'example.com or *.example.com';
-      pattern.setAttribute('aria-label', 'Link pattern');
-      pattern.maxLength = 200;
-      pattern.autocomplete = 'off';
-      pattern.spellcheck = false;
+      const destination = el('select');
       destination.setAttribute('aria-label', 'Destination space');
       const submit = el('button', 'Add rule');
-      form!.append(pattern, destination, submit);
-      footer.append(el('small', 'The most exact rule wins: docs.example.com before *.example.com.'));
+      form!.append(destination, submit);
+      const exact = el('small', 'The most exact rule wins: docs.example.com before *.example.com.');
       form!.onsubmit = async e => {
         e.preventDefault();
-        const normalized = normalizePattern(pattern.value);
-        if (!normalized) { status.textContent = 'Enter a domain, wildcard or domain with a path.'; return; }
+        const normalized = normalizePattern(looked);
+        if (!normalized) { status.textContent = looked.trim() ? 'Enter a domain, wildcard or domain with a path.' : 'Type a site first.'; field()?.focus({ preventScroll: true }); return; }
         const rules = rt.state?.airTraffic ?? [];
         // (One it has already: moved to the space chosen, and on.)
         const had = rules.find(r => r.pattern === normalized);
@@ -246,7 +257,7 @@ export function installLibraryPanels(rt: Rt) {
         const result = await rt.host.send('addAirTrafficRule', { pattern: normalized, spaceId: destination.value }).catch(() => null);
         submit.disabled = false;
         if (!result || result.error || result.ok === false) { status.textContent = 'Couldn’t add the rule.'; return; }
-        pattern.value = '';
+        rt.behaviors.ends.onInput('library-search', '');
         const to = rt.state?.spaces?.find(s => s.id === destination.value)?.name;
         status.textContent = had && to ? normalized + ' opens in ' + to + ' now.' : '';
       };
@@ -269,6 +280,7 @@ export function installLibraryPanels(rt: Rt) {
         for (const r of rules) {
           const row = el('section'), info = el('span', r.pattern);
           row.dataset.pattern = r.pattern;
+          row.dataset.words = r.pattern + ' ' + (spaces.find(s => s.id === r.spaceId)?.name ?? '');
           rt.view.help(info, r.pattern);
           const where = el('label'), space = el('select'), name = el('b');
           const now = spaces.find(s => s.id === r.spaceId);
@@ -292,29 +304,37 @@ export function installLibraryPanels(rt: Rt) {
           toggle.setAttribute('aria-checked', String(r.enabled !== false));
           toggle.setAttribute('aria-label', 'Route ' + r.pattern);
           toggle.dataset.does = 'toggle';
-          const remove = button('×', () => {
-            if (remove.textContent === 'Remove?') rt.dispatch('linkRules.remove', r.id);
-            else { remove.focus(); remove.textContent = 'Remove?'; }
+          // (Out at once: the toast has Undo. Its keys go to the rule that takes its place.)
+          const remove = button('', () => {
+            if (root.activeElement === remove) {
+              const all = [...list.querySelectorAll<HTMLElement>('section:not([hidden]) [data-does=remove]')], i = all.indexOf(remove), next = all[i + 1] ?? all[i - 1];
+              if (next) focusRow(next); else field()?.focus({ preventScroll: true });
+            }
+            rt.dispatch('linkRules.remove', r.id);
           });
+          remove.append(cross());
           remove.setAttribute('aria-label', 'Remove ' + r.pattern);
           remove.dataset.does = 'remove';
           remove.onmousedown = e => e.preventDefault();
-          remove.onblur = () => { remove.textContent = '×'; };
           row.append(info, toggle, remove);
           list.append(row);
         }
-        if (!rules.length) empty('No rules yet', 'Choose a site and the space where its links belong.');
+        // (Said only where it's a question: a rule for a whole site beside one for a part of it.)
+        const host = (r: { pattern: string }) => r.pattern.split('/')[0];
+        const covers = (all: string, one: string) => (all.startsWith('*.') ? one !== all && one.endsWith(all.slice(1)) : one === all);
+        footer.replaceChildren(...(rules.some(r => rules.some(o => o !== r && covers(host(o), host(r)))) ? [exact] : []));
+        if (!rules.length) empty('No rules yet', 'Type a site in the search field, or *.example.com for all of it, and choose the space its links open in.');
         filter();
         if (kept) {
           const row = [...list.querySelectorAll<HTMLElement>('section')].find(s => s.dataset.pattern === kept[0]);
-          (row?.querySelector<HTMLElement>(`[data-does="${kept[1]}"]`) ?? search).focus({ preventScroll: true });
+          (row?.querySelector<HTMLElement>(`[data-does="${kept[1]}"]`) ?? field())?.focus({ preventScroll: true });
         }
       };
     }
     update();
   }
   return { afterRender(vm: ViewModel) { drawSection(vm); rt.behaviors.ends.takeKeys(); }, destroy, refresh: () => update?.(),
-    /** The section's own search field, for the Library to focus as it opens (none: the section has none, or isn't drawn). */
-    field: (): HTMLInputElement | null => (host?.isConnected ? searchField : null),
+    /** The section shown, for the keys of the Library's search field; null: the archive's (the theme's own), or none drawn. */
+    part: (): LibraryPart | null => (host?.isConnected ? part : null),
   };
 }

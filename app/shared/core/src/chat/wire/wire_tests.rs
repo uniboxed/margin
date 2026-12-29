@@ -37,6 +37,7 @@ fn setup() -> Setup {
         opening: "```harbor-abc234".into(),
         port: 11434,
         server: None,
+        ..Setup::default()
     }
 }
 
@@ -302,4 +303,87 @@ fn an_interrupted_stream_is_not_a_complete_answer() {
         assert_eq!(heard[1] == Heard::Finished, complete);
         assert_eq!(matches!(heard[1], Heard::Trouble(_)), !complete);
     }
+}
+
+#[test]
+fn listing_starts_no_thread_and_sends_no_question() {
+    for (ai, method) in [("chatgpt", "model/list"), ("copilot", "models.list")] {
+        let mut w = wire(provider(ai).unwrap(), Setup { listing: true, ..setup() });
+        w.begin();
+        let mut out = vec![];
+        w.heard(r#"{"id":1,"result":{"ok":true}}"#, &mut out);
+        out.clear();
+        w.heard(r#"{"id":2,"result":{"isAuthenticated":true,"account":{"type":"chatgpt"}}}"#, &mut out);
+        assert_eq!(out.len(), 1);
+        assert_eq!(written(&out[0])["method"], method);
+        out.clear();
+        let ready = w.heard(
+            r#"{"id":3,"result":{"models":[{"id":"fast","name":"Fast","supportedReasoningEfforts":["low","high"]}]}}"#,
+            &mut out,
+        );
+        assert!(out.is_empty());
+        let [Heard::Ready { models, .. }] = ready.as_slice() else { panic!("{ready:?}") };
+        assert_eq!(models[0].thinking, ["low", "high"]);
+    }
+}
+
+#[test]
+fn the_service_lists_in_pages_and_only_the_complete_list_is_shown() {
+    let mut w = wire(provider("google").unwrap(), Setup { listing: true, ..setup() });
+    let req = written(&w.begin()[0]);
+    assert_eq!(req["request"]["method"], "GET");
+    assert_eq!(req["key"], "google");
+    let mut out = vec![];
+    let list = json!({"models":[{"name":"models/alpha","displayName":"Alpha"}],"nextPageToken":"a&b"});
+    let page = json!({"piece":list.to_string(),"done":true});
+    assert!(w.heard(&page.to_string(), &mut out).is_empty());
+    let req = written(&out[0]);
+    assert!(req["request"]["url"].as_str().unwrap().ends_with("models?pageToken=a%26b"));
+    out.clear();
+    let list = json!({"models":[{"name":"models/beta","displayName":"Beta"}]});
+    let ready = w.heard(&json!({"done":true,"piece":list.to_string()}).to_string(), &mut out);
+    let [Heard::Ready { models, .. }] = ready.as_slice() else { panic!("{ready:?}") };
+    assert_eq!(models.len(), 2);
+    assert_eq!(models[0].name, "Alpha");
+    assert_eq!(models[1].id, "models/beta");
+}
+
+#[test]
+fn the_prompt_waits_for_the_chosen_model_and_thinking_level() {
+    let mut w = wire(provider("gemini").unwrap(), Setup { chosen: true, thinking: "high".into(), ..setup() });
+    w.begin();
+    assert!(w.ask(&Question { whole: "A question".into(), ..Question::default() }).is_empty());
+    let mut out = vec![];
+    w.heard(r#"{"id":1,"result":{"protocolVersion":1}}"#, &mut out);
+    out.clear();
+    let session = json!({"id":2,"result":{"sessionId":"s","models":{"availableModels":[{"modelId":"small","name":"Small"}]},
+        "configOptions":[{"id":"level","category":"thought_level","type":"select","options":[{"value":"high"}]}]}});
+    let ready = w.heard(&session.to_string(), &mut out);
+    let [Heard::Ready { models, .. }] = ready.as_slice() else { panic!("{ready:?}") };
+    assert_eq!(models[0].thinking, ["high"]);
+    assert_eq!(out.len(), 1);
+    assert_eq!(written(&out[0])["method"], "session/set_model");
+    out.clear();
+    w.heard(r#"{"id":3,"result":{}}"#, &mut out);
+    assert_eq!(out.len(), 1);
+    assert!(holds(
+        &written(&out[0]),
+        &json!({"method":"session/set_config_option","params":{"configId":"level","value":"high"}})
+    ));
+    out.clear();
+    w.heard(r#"{"id":4,"result":{}}"#, &mut out);
+    assert_eq!(out.len(), 1);
+    assert_eq!(written(&out[0])["method"], "session/prompt");
+}
+
+#[test]
+fn a_missing_choice_stops_before_sending_the_first_question() {
+    let mut w = wire(provider("claude").unwrap(), Setup { chosen: true, ..setup() });
+    w.begin();
+    assert!(w.ask(&Question { whole: "A question".into(), ..Question::default() }).is_empty());
+    let mut out = vec![];
+    let reply=w.heard(r#"{"type":"control_response","response":{"request_id":"initialize-1","subtype":"success","response":{"models":[{"value":"older"}]}}}"#,&mut out);
+    assert!(out.is_empty());
+    assert!(matches!(reply.as_slice(), [Heard::Ready { .. }, Heard::Trouble(Trouble::ModelGone)]));
+    assert_eq!(Trouble::from_words("That model is not available for your plan."), Trouble::ModelGone);
 }

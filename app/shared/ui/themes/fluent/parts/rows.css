@@ -86,6 +86,7 @@
 .fluent .row-sound:not(.muted) .k-off, .fluent .row-sound.muted .k-i:not(.k-off) { display: none; }
 .fluent .margin-sidebar .icon { position: absolute; top: calc((var(--k-row) - 28px) / 2); right: 4px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 4px; background: none; color: var(--fg); visibility: hidden; }
 .arcadia.fluent .margin-sidebar .icon svg.k-i { width: 13px; height: 13px; opacity: 1; }
+.fluent .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .fluent .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: visible; }
 .fluent .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 36px; }
 .fluent .margin-sidebar .icon:hover { background: var(--hover); }

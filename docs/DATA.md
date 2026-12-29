@@ -32,6 +32,8 @@ Every item is `{ updatedAt, value }`, or a tombstone `{ updatedAt, deleted: true
 | `archive` | the entry's id | `url`, `title`, `spaceId`, `icon`, `closedAt` |
 | `settings` | the setting's name | the setting's value (any JSON); every setting but `themes` |
 | `themeSettings` | the theme's id | that theme's settings object |
+| `changes` | the row's id (`e-…`, `mark-<theme>`) | a change to a theme or a setting (Margin.app's library only: `core/library/changes.rs`): `themeSettings` is worked out from these |
+| `madeThemes` | the theme's id (`made-…`) | a theme made here: its name, its base, when, what was asked for (Margin.app's library only: `core/library/made_themes.rs`) |
 | `siteIcons` | the site's origin | `data` (a `data:` image), `href`, `at` |
 | `userThemes` | the theme's id | unused: imported themes belong to the Mac, kept by Margin.app outside the data sets (margin-core's `data/themes.rs`, the Mac's through `app/platforms/macos/shell/ThemeStore.swift`); copies get the index by `req userThemes` (`docs/PROTOCOL.md` "User themes") |
 

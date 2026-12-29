@@ -63,6 +63,9 @@ impl Wire for Claude {
         if !self.setup.model.is_empty() {
             args.extend(["--model".into(), self.setup.model.clone()]);
         }
+        if !self.setup.thinking.is_empty() {
+            args.extend(["--effort".into(), self.setup.thinking.clone()]);
+        }
         args.extend(["--system-prompt".into(), self.setup.system.clone()]);
         Some(Launch { args, env: vec![], files: vec![], framed: Framed::Lines })
     }
@@ -99,6 +102,7 @@ impl Wire for Claude {
     fn heard(&mut self, message: &str, out: &mut Vec<Out>) -> Vec<Heard> {
         let Ok(v) = serde_json::from_str::<Value>(message) else { return vec![] };
         match json::string(v.get("type")) {
+            Some("system") if v["subtype"] == "init" => super::reported(v.get("model")).into_iter().collect(),
             Some("control_response") => {
                 let r = v.get("response").cloned().unwrap_or_default();
                 let id = json::string(r.get("request_id")).unwrap_or("");
@@ -115,19 +119,15 @@ impl Wire for Claude {
                             "Remote control is on. Turn it off before asking here.".into(),
                         ))];
                     }
+                    let plan = json::string(said.pointer("/account/subscriptionType")).map(str::to_owned);
+                    let models = crate::chat::models::listed(said.get("models"));
+                    if self.setup.chosen && !models.is_empty() && !models.iter().any(|m| m.id == self.setup.model) {
+                        return vec![Heard::Ready { plan, models }, Heard::Trouble(Trouble::ModelGone)];
+                    }
                     self.ready = true;
                     if let Some(q) = self.waiting.take() {
                         out.extend(self.ask(&q));
                     }
-                    let plan = json::string(said.pointer("/account/subscriptionType")).map(str::to_owned);
-                    let models = json::array(said.get("models"))
-                        .into_iter()
-                        .flatten()
-                        .filter_map(|m| {
-                            let id = json::string(m.get("value"))?;
-                            Some((id.to_owned(), json::string(m.get("displayName")).unwrap_or(id).to_owned()))
-                        })
-                        .collect();
                     return vec![Heard::Ready { plan, models }];
                 }
                 if id.starts_with("get_usage") {

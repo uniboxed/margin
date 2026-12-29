@@ -22,6 +22,8 @@ export type SpacesOptions = {
   crowded?: boolean,
   /** So many tabs in each space (2; 60, crowded). */
   tabs?: number,
+  /** Tab ids that are loading from the first drawing, even in a neighbouring space. */
+  loading?: number[],
   /** The Mac's light or dark (none: the page's own as it's opened). */
   dark?: boolean,
 };
@@ -29,7 +31,7 @@ export type SpacesOptions = {
 const WORDS = ['Quarterly plan', 'The quiet return of the film camera', 'Hydration chart: stiff dough to open crumb', 'Inbox', 'Lisbon in three days', 'Typeface shortlist', 'Ten-day forecast', 'Release notes', 'Issue 4127', 'Where to stay'];
 
 /** The library as Margin.app says it with `at` the space shown: open tabs in each (its front row, `picks`) but `bare`. */
-export function library(spaces: Space[], at: string, { settings = {}, split = '', bare = '', crowded = false, tabs }: Omit<SpacesOptions, 'spaces'> = {}) {
+export function library(spaces: Space[], at: string, { settings = {}, split = '', bare = '', crowded = false, tabs, loading }: Omit<SpacesOptions, 'spaces'> = {}) {
   const s: any = stored(false);
   const open = s.openTabs;
   s.spaces = spaces.map(({ page: _, kept: __, ...sp }, i) => ({ name: `Space ${i}`, emoji: '', ...sp }));
@@ -46,6 +48,7 @@ export function library(spaces: Space[], at: string, { settings = {}, split = ''
       const id = 100 + i * apart + n;
       open.tabs[id] = { ...base, id, index: i * per + n, url: `https://${sp.id}${n}.example/`, title: `${sp.id} page ${n}${crowded && n % 3 ? ` · ${WORDS[(n + i) % WORDS.length]}` : ''}`, ...(sp.page && !n ? { url: `margin://${sp.page}`, title: sp.page } : {}), active: sp.id === at && n === 0, mid: `t-${id}`, lastActive: 100 - n };
       open.tabSpace[id] = sp.id;
+      if (loading?.includes(id)) open.tabs[id].loading = true;
       if (sp.kept && sp.id !== at) {
         const { url, title, mid } = open.tabs[id];
         open.keptTabs = { ...open.keptTabs, [mid]: { id: mid, url, title, favIconUrl: '', spaceId: sp.id, order: n, lastActive: 100 - n, keptAt: 1, why: 'app' } };

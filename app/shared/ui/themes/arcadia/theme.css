@@ -895,6 +895,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 }
 .margin-sidebar .icon .close-icon { width: 10.522px; height: 10.522px; stroke-width: 2.016; }
 .margin-sidebar .pin .close-icon { width: 14px; height: 14px; }
+.margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: visible; }
 .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 31px; }
 .margin-sidebar .icon { transition: background-color 100ms cubic-bezier(0, 0, 0.58, 1); }
@@ -984,7 +985,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .receiving::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--accent); transform-origin: 0 0; transform: scaleX(var(--received, 0)); transition: transform 450ms linear; }
 .receiving.unsure::before { transform: none; animation: receiving 1.1s ease-in-out infinite alternate; }
 @keyframes receiving { from { opacity: .25; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .receiving::before { transition: none; animation: none; } }
+@media (prefers-reduced-motion: reduce) { .receiving::before { transition: none; animation: none !important; } }
 .downloads-slot { flex: none; }
 /* Arc's (measured 2026-11-27): its Library button (below) at the left, a 14 pt "+" (2 pt strokes) at the right, both dark. */
 .margin-sidebar .bar .plus-icon { width: 13.937px; height: 13.937px; stroke-width: 1.969; }
@@ -2401,6 +2402,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   -webkit-font-smoothing: antialiased;
   font-size: 13.5px;
 }
+.arcadia:not(.look) .library { --own-note: light-dark(var(--muted), color-mix(in srgb, var(--fg) 80%, transparent)); }
 .arcadia:not(.library-open):not([m-library-swipe]) .library { visibility: hidden; }
 .arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
 .arcadia[m-background] .library { background: transparent; --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); }
@@ -2618,10 +2620,11 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .lib-search .lib-magnifier { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.45; stroke-linecap: round; }
 .lib-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--fg); font: inherit; font-size: 14px; }
 .lib-search input::placeholder { color: var(--muted); }
+.arcadia:not(.look) .lib-search:focus-within { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--fg) 45%, transparent); }
 .lib-filter { flex: none; width: 73px; height: 36px; display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: 10px; background: var(--hover); color: var(--muted); font-size: 13px; font-weight: 500; }
 .lib-filter .line-icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
 .lib-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 12px; }
-.lib-day { margin: 0; height: 28px; padding: 0 4px; display: flex; align-items: center; font-size: 12px; font-weight: 600; color: var(--muted); }
+.lib-day { margin: 0; height: 28px; padding: 0 4px; display: flex; align-items: center; font-size: 12px; font-weight: 600; color: var(--own-note, var(--muted)); }
 .lib-row { height: 56px; display: flex; align-items: center; gap: 14px; padding: 0 10px 0 0; border-radius: 10px; }
 .lib-row:hover, .lib-row:focus-within { background: var(--hover); }
 .lib-link { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 14px; padding-left: 14px; border-radius: inherit; }
@@ -2635,9 +2638,9 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .lib-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .lib-title, .lib-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .lib-title { font-size: 14px; line-height: 17px; color: var(--fg); }
-.lib-sub { font-size: 12px; line-height: 15px; color: var(--muted); }
+.lib-sub { font-size: 12px; line-height: 15px; color: var(--own-note, var(--muted)); }
 /* A section with nothing to list (Arc's look for one: its icon, a heading, a line, in the middle of the list's place). */
-.lib-empty { margin: auto; padding: 0 20px 56px; display: flex; flex-direction: column; align-items: center; text-align: center; color: var(--muted); }
+.lib-empty { margin: auto; padding: 0 20px 56px; display: flex; flex-direction: column; align-items: center; text-align: center; color: var(--own-note, var(--muted)); }
 .lib-empty .li { width: 70px; height: 70px; --li-px: 70px; opacity: 0.55; }
 .lib-empty .lib-x { display: inline-block; width: 12px; height: 12px; margin: 0 2px; vertical-align: -1px; padding: 1px; border-radius: 3px; background: var(--hover); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 .lib-empty-title { margin-top: 12px; margin-bottom: -4px; font-size: 17px; line-height: 20px; font-weight: 700; color: var(--fg); }
@@ -2755,7 +2758,24 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .arcadia[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: var(--lib-full); }
 /* (In Margin's own window the page slides with it, as for the Library (Tirth, 2026-11-26: "shift the tab content
    similarly"): its left at the panel's edge, what the panel leaves of the window showing, the rest past the window's edge.) */
-.arcadia[m-page-slides]:not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) { --card-shift: round(calc((var(--library-width) - var(--width) + (var(--lib-full) - var(--library-width)) * var(--lib-wide)) * var(--lib-p)), 1px); }
+.arcadia[m-page-slides]:not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) { --card-shift: round(calc((var(--library-width) - var(--width) + (var(--lib-full) - var(--library-width)) * var(--lib-wide)) * var(--lib-p) + var(--m-library-home, 0px) * (1 - var(--lib-p))), 1px); }
+/* (Opened from a hidden sidebar, or left for one (behaviors/swipe.ts `overPage`): the page moves from its place there and back,
+   as wide as it is there; the sidebar, by its name for a look that draws its own, isn't seen meanwhile.) */
+.arcadia[m-library-over][m-library-swipe]:not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) { --bars: var(--lib-p); }
+.arcadia[m-library-over][m-page-slides][m-library-swipe]:not([m-sidebar-fixed], [data-side="right"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { right: calc(var(--card-far) - var(--m-library-more, 0px)) !important; }
+.arcadia[data-side="right"][m-library-over][m-page-slides][m-library-swipe]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: calc(var(--card-far) - var(--m-library-more, 0px)) !important; }
+/* (Up to where it is without the bars a look's Library has over it, as tall all the way: its foot goes under the window's.) */
+.arcadia[m-library-over]:not([m-library-over="back"])[m-library-swipe] { --lib-up: round(calc(var(--m-library-y, 0px) * (var(--lib-p) - 1)), 1px); }
+.arcadia[m-library-over]:not([m-library-over="back"])[m-page-slides][m-library-swipe] :is(.page, .card-edge, .launcher-slot, .page-loader) { margin-bottom: calc(-1 * var(--m-library-tall, 0px)); translate: var(--m-library-offset, 0px) var(--lib-up) !important; }
+.arcadia[m-library-over="hidden"][m-library-swipe] { --side-seen: 0; }
+.arcadia[m-library-over="hidden"][m-library-swipe] > aside[aria-label="Margin"] { visibility: hidden !important; }
+.arcadia[m-library-over]:not([m-library-over="back"])[m-library-swipe] m-window-controls { opacity: var(--bars); }
+/* (Left for a sidebar that's out over the page, `back`: it stands in its place from the first frame and comes up as the
+   Library slides off it; the page comes home from where it was beside the Library.) */
+.arcadia[m-library-over="back"] > aside[aria-label="Margin"] { opacity: max(0, calc(1 - var(--lib-p) / 0.55)); transition: none !important; }
+.arcadia[m-library-over="back"] > aside[aria-label="Library"] { z-index: 4; }
+.arcadia[m-library-over="back"] > aside[aria-label="Library"] m-window-controls { opacity: var(--lib-p); }
+.arcadia[m-library-over="back"][m-page-slides] :is(.page, .card-edge, .launcher-slot, .page-loader) { translate: round(calc(var(--m-library-x, 0px) * var(--lib-p)), 1px) round(calc(var(--m-library-y, 0px) * var(--lib-p)), 1px); }
 /* (Over the page card's edge and shadow too: the page under it, a sliver of it showing at the right, as Arc's.) */
 .arcadia.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; box-shadow: 1px 0 7px rgba(0, 0, 0, 0.18); }
 /* (In Margin's own window the page slides out beside the panel (fix/library-follow): no shadow between them, the
@@ -2991,14 +3011,15 @@ a.lc-row:hover { background: var(--hover); }
 /* What a slide changes with each frame, and where that stops. Margin writes how far one has come on one element, the
    sidebar (--m-swipe-offset, --m-pull) or the root (--m-library-progress), and all in it inherits it: every row was styled anew for
    each frame, 8 ms with 60 tabs, 20 with 200. Only a few parts move with it, so what's in those has it said again as one
-   value, and nothing further in is touched. (A part added that reads one of these belongs above what's listed here.) */
+   value, and nothing further in is touched. (A part added that reads one of these belongs above what's listed here; a header's
+   few buttons go with the page.) */
 .margin-sidebar.m-swiping :is(.top, .address-bar, .favorites, .bar, .mini-player, .release-slot, .tabs-section, .new-space > *) {
   --m-swipe-offset: 0px; --m-swipe-progress: 0; --m-pull: 0px; --m-pull-progress: 0;
 }
-.arcadia:is([m-library-swipe], [m-library-wide-slide]) :is(.margin-sidebar > * > :not(.look-new), .library > :not(.window-controls),
+.arcadia:is([m-library-swipe], [m-library-wide-slide]) :is(.margin-sidebar > :not(.top, .address-bar) > :not(.look-new, .top, .address-bar), .library > :not(.window-controls),
   :is(.card-edge, .launcher-slot, .page-loader, m-page-toolbar) > *, .page > :not(m-page-toolbar)) {
   --m-library-progress: 0; --m-library-wide-progress: 0; --m-library-cards: 1; --lib-p: 0; --lib-wide: 0; --library-panel: 0px; --lib-full: 0px;
-  --card-shift: 0px; --card-left: 0px; --k-slid: 0px; --m-library-offset: 0px; --m-library-clip: 0px;
+  --card-shift: 0px; --card-left: 0px; --k-slid: 0px; --m-library-offset: 0px; --m-library-clip: 0px; --bars: 1; --lib-up: 0px;
 }
 
 /* A child stays an ordinary tab with the same close and drag targets. */
@@ -3020,6 +3041,7 @@ a.lc-row:hover { background: var(--hover); }
 .quick-site, .quick-source { font-size: .9em; opacity: .7; }
 .quick-source { flex: none; margin-left: auto; }
 
+.lib-link:focus-visible { outline: 2px solid color-mix(in srgb, currentColor 45%, transparent); outline-offset: -2px; }
 .lib-ranges { flex: none; display: flex; flex-wrap: wrap; gap: 2px; padding: 0 8px 8px; }
 .lib-range { flex: 1; padding: 7px 4px; font-size: 12px; font-weight: 500; white-space: nowrap; border-radius: 8px; }
 .lib-range:hover, .lib-filter:hover { background: var(--hover); color: var(--fg); }
@@ -3070,7 +3092,7 @@ a.lc-row:hover { background: var(--hover); }
   .arcadia .library .lib-rail { top: max(8px, var(--rail-from, 0px)); gap: 2px; }
   .arcadia .lib-rail .li { width: 21px; height: 21px; --li-px: 21px; }
 }
-[data-library-content] { position: absolute; inset: 0; color: var(--fg); }
+[data-library-content] { position: relative; flex: 1; min-height: 0; color: var(--fg); }
 
 .folder-mark {
   position: absolute; top: 1px; left: 3px; width: 10px; height: 10px;

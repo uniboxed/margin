@@ -44,9 +44,9 @@ Microsoft's Windows 7 design guide; the ones without were set by eye, from memor
 
 | Here | There |
 |---|---|
-| The window | Explorer: Back and Forward as two joined balls of glass, the address as a path (the space, then the site), Refresh a box at its end, the window's buttons hanging from the top edge, the strip with Organize under it |
+| The window | Explorer: Back and Forward as two joined balls of glass, the address as a path (the page's picture, then the site), Refresh a box at its end, the window's buttons hanging from the top edge, the strip with Organize under it |
 | The sidebar | its navigation pane: Favorites with the star, the space's folders and pins as a tree with small triangles, Today a group |
-| The switcher | the taskbar: the round button with Margin's mark, the Library, a button a space with its picture (its name is over its pins), "+", the clock over the date, the sliver at the end. A file coming in fills the Library's button with green from its left, as a window's button did while it copied. Many spaces: pictures alone, the front one keeps its name |
+| The switcher | the taskbar: the round button with Margin's mark, the Library, a button a space with its picture (its name is over its pins), "+", the clock over the date, the sliver at the end. A file coming in fills the Library's button with green from its left, as a window's button did while it copied. Many spaces: narrower buttons, then the row scrolls |
 | The command bar | the Start menu: what's found on white with the field under it, Margin's own places on dark glass, the space's picture over its edge. From the address: the list under the address |
 | New Tab | the desktop: pins with their names under them, and one window at the right, where the gadgets were, with what was closed last |
 | What plays | the details pane: a picture, a name, the round blue button between its neighbours |

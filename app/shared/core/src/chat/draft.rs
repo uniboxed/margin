@@ -74,17 +74,18 @@ const COMMON: &[&str] = &[
 /// A text with everything of the person's taken out.
 pub fn clean(text: &str, private: &[String]) -> String {
     // Keep the original byte positions. Lowercasing one letter can change the length of the whole line.
+    let lower = |c: char| if c == 'İ' { 'i' } else { c };
     let mut low = String::new();
     let mut positions = Vec::new();
     for (i, c) in text.char_indices() {
         positions.push((low.len(), i));
-        low.extend(c.to_lowercase());
+        low.extend(lower(c).to_lowercase());
     }
     positions.push((low.len(), text.len()));
     let original = |at| positions.binary_search_by_key(&at, |p| p.0).ok().map(|n| positions[n].1);
     let mut ranges = vec![];
     for name in private.iter().filter(|s| !s.is_empty()) {
-        let find: String = name.chars().flat_map(char::to_lowercase).collect();
+        let find: String = name.chars().map(lower).flat_map(char::to_lowercase).collect();
         for (at, _) in low.match_indices(&find) {
             if whole_word(&low, at, find.len())
                 && let (Some(start), Some(end)) = (original(at), original(at + find.len()))

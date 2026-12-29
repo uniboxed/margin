@@ -925,8 +925,10 @@ pub fn plan(step: &Checked, names: &Names, world: &World, wish: &str, chat: &str
             let before: Object =
                 patch.keys().map(|k| (k.clone(), settings.get(k).cloned().unwrap_or(Value::Null))).collect();
             send("updateSettings", json!({ "windowId": w, "patch": patch, "by": "asked", "wish": wish, "chat": chat }));
-            p.back =
-                vec![Request { kind: "updateSettings".into(), payload: json!({ "windowId": w, "patch": before }) }];
+            p.back = vec![Request {
+                kind: "updateSettings".into(),
+                payload: json!({ "windowId": w, "patch": before, "after": patch, "chat": chat }),
+            }];
             p.say = format!("{}: {}", setting.name, setting.named(shown));
         }
         "link_rule" => {
@@ -1011,7 +1013,7 @@ pub fn plan(step: &Checked, names: &Names, world: &World, wish: &str, chat: &str
             let before = settings.get("siteBoosts").cloned().unwrap_or(Value::Null);
             p.back = vec![Request {
                 kind: "updateSettings".into(),
-                payload: json!({ "windowId": w, "patch": { "siteBoosts": before } }),
+                payload: json!({ "windowId": w, "patch": { "siteBoosts": before }, "after": { "siteBoosts": list }, "chat": chat }),
             }];
             p.say = format!("{name}: {}", said.join(", "));
         }

@@ -146,13 +146,16 @@
 .arcadia.ubuntu[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .wall-corner.three,
 .arcadia.ubuntu:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .wall { display: none; }
 /* (The page moved past the window's edge by the Library: its edge there with it.) */
-.arcadia.ubuntu[m-page-slides]:not([m-sidebar-fixed]) :is(.wall-far, .wall-corner.three) { translate: var(--card-shift); }
-.arcadia.ubuntu[m-page-slides][data-side="right"]:not([m-sidebar-fixed]) :is(.wall-far, .wall-corner.four) { translate: calc(-1 * var(--card-shift)); }
+.arcadia.ubuntu[m-page-slides]:not([m-sidebar-fixed]) :is(.wall-far, .wall-corner.three) { translate: var(--k-slid); }
+.arcadia.ubuntu[m-page-slides][data-side="right"]:not([m-sidebar-fixed]) :is(.wall-far, .wall-corner.four) { translate: calc(-1 * var(--k-slid)); }
 
 /* The window: the list's pane and the header's ground, under what's in them (here, so a space sliding in fades their light into
    its own); the page's place is theirs too. */
 .ubuntu :is(.win-list, .win-head) { position: absolute; pointer-events: none; }
 .ubuntu .win-list { left: calc(var(--u-dock) + var(--u-gap)); width: calc(var(--width) - var(--u-dock) - var(--u-gap)); top: var(--card-top); bottom: var(--card-inset); background: var(--u-side-shown, var(--u-side)); border-right: 1px solid var(--u-line-shown, var(--u-line)); border-radius: var(--frame-radius) 0 0 var(--frame-radius); }
+/* (From a hidden sidebar and back to one: it goes with the page's edge, in from behind the dock, never over the page.) */
+.arcadia.ubuntu[m-library-over][m-library-swipe] .win-list { --in: min(0px, var(--card-shift)); translate: var(--in); clip-path: inset(0 0 0 calc(-1 * var(--in))); }
+.arcadia.ubuntu[data-side="right"][m-library-over][m-library-swipe] .win-list { translate: calc(-1 * var(--in)); clip-path: inset(0 calc(-1 * var(--in)) 0 0); }
 .ubuntu .win-head { left: var(--card-left); right: calc(var(--card-far) - var(--k-slid)); top: var(--card-top); height: var(--k-lid); background: var(--u-head-shown, var(--u-head)); border-bottom: 1px solid var(--u-line-shown, var(--u-line)); border-radius: 0 var(--frame-radius) 0 0; }
 .arcadia.ubuntu[data-side="right"] .win-list { left: auto; right: calc(var(--u-dock) + var(--u-gap)); border-right: 0; border-left: 1px solid var(--u-line-shown, var(--u-line)); border-radius: 0 var(--frame-radius) var(--frame-radius) 0; }
 .arcadia.ubuntu[data-side="right"] .win-head { left: calc(var(--card-far) - var(--k-slid)); right: var(--card-left); border-radius: var(--frame-radius) 0 0; }

@@ -35,13 +35,13 @@
 .nextstep .margin-sidebar .window-button:disabled { color: #555555; }
 
 /* ---- The main menu: a black title, then a raised cell for every command ---- */
-.nextstep .nx-head { position: relative; z-index: 3; flex: none; display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 8px; }
+.nextstep .nx-head { position: relative; z-index: 5; flex: none; display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 8px; container: nx-head / inline-size; }
 .nextstep .nx-menu { flex: none; width: 114px; border: solid #000000; border-width: 0 1px 1px 0; background: var(--n-face); }
 .nextstep .nx-mt {
   display: flex; align-items: center; height: 21px; padding: 0 5px; border-bottom: 1px solid #000000; background: var(--n-title); color: #ffffff; font-weight: 700; line-height: 20px;
   box-shadow: inset 1px 1px 0 var(--n-hi), inset -1px -1px 0 #555555;
 }
-.nextstep .nx-mt .nx-sub { display: none; margin: 1px 3px 0 auto; --n-sk: #ffffff; --n-so: #ffffff; --n-sl: #8c8c8c; }
+.nextstep .nx-mt .nx-sub { display: block; margin: 1px 3px 0 auto; --n-sk: #ffffff; --n-so: #ffffff; --n-sl: #8c8c8c; }
 .nextstep .nx-cell {
   position: relative; display: flex; align-items: center; width: 100%; height: 20px; padding: 0 6px 2px 5px; border: 0; border-bottom: 1px solid #000000; border-radius: 0; background: var(--n-face); color: var(--n-fg); box-shadow: var(--n-cell);
   font: 13px/17px var(--n-font); text-align: left; white-space: nowrap; outline: none;
@@ -161,19 +161,18 @@
 .arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > :is(.nx-head, .nx-viewer) { order: 0; }
 .arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .side > .docked-only { display: none; }
 
-/* ---- A slim sidebar: the menu as wide as it, the Player a strip under it ---- */
-.nextstep .nx-head { container: nx-head / inline-size; }
+/* ---- In a slim sidebar and out over the page the player has the whole width under the menu. ---- */
+@container nx-head (max-width: 229px) { .nextstep .nx-menu { width: 100%; border-right-width: 0; } }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .nx-head { gap: 0; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .nx-menu { width: 100%; border-right-width: 0; }
 
-/* ---- Out over the page, and in low windows: the menu folds to its title and opens over what's below ---- */
-.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .nx-menu:not(:hover, :focus-within) .nx-cell { display: none; }
-.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .nx-menu { height: 22px; overflow: visible; }
-.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .nx-menu:is(:hover, :focus-within) { height: auto; margin-bottom: -119px; }
-.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .nx-mt .nx-sub { display: block; }
-@media (max-height: 640px) {
-  .nextstep .nx-menu:not(:hover, :focus-within) .nx-cell { display: none; }
-  .nextstep .nx-menu { height: 22px; overflow: visible; }
-  .nextstep .nx-menu:is(:hover, :focus-within) { height: auto; margin-bottom: -119px; }
-  .nextstep .nx-mt .nx-sub { display: block; }
+/* Out over the page and in low windows the cells are clipped until pointed at or reached with the keyboard.
+   The title keeps its place while the menu opens over the viewer. */
+.nextstep .nx-menu { position: relative; z-index: 2; height: 22px; overflow: clip; }
+.nextstep .nx-menu:is(:hover, :focus-within) { overflow: visible; }
+@media (min-height: 641px) {
+  .arcadia.nextstep:not([data-sidebar="hidden"], [data-sidebar="peek"]) .nx-menu { height: auto; overflow: visible; }
+  .arcadia.nextstep:not([data-sidebar="hidden"], [data-sidebar="peek"]) .nx-mt .nx-sub { display: none; }
 }
 
 /* ---- The resize edge: the joint between the two windows ---- */
@@ -183,6 +182,9 @@
 .nextstep[data-side="right"] .resizer { right: auto; left: -4px; }
 .nextstep[data-side="right"] .resizer::after { right: auto; left: 7px; }
 .arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
+
+/* (The dock is past the window's edge while the Library is open: not seen on its way from a hidden sidebar and back to one.) */
+.arcadia.look.nextstep[m-library-over]:not([m-library-over="back"])[m-library-swipe] .margin-sidebar > .side { visibility: hidden; }
 
 /* ---- A space being made: its card in the viewer's place ---- */
 .arcadia.nextstep.creating .margin-sidebar :is(.space-pane, .tab-scroller, .nx-status, .nx-tools, .nx-shelf) { display: none; }

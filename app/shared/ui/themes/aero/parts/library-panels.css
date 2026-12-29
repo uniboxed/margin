@@ -1,20 +1,19 @@
 /* Easels, Link Routing and Boosts in the Library: the section's name in blue, rows as sheets of paper, a gray foot. */
 @layer margin-library-panels {
-  :host { gap: 8px; padding: 9px 10px 0; color: var(--k-fg); font: 13px/1.35 var(--k-font); }
-  .ui-bar { min-height: 26px; padding: 0 3px; }
-  .ui-title { color: var(--w-head); font: 18px/1.35 var(--k-font); letter-spacing: 0; }
+  :host { gap: 8px; padding: 9px 0 0; color: var(--k-fg); font: 13px/1.35 var(--k-font); }
   .ui-select { height: 27px; padding: 0 24px 0 7px; border-radius: 3px; font: 13px/1.3 var(--k-font); }
   label .ui-select { height: 100%; }
-  form { gap: 7px; }
+  form { gap: 7px; margin: 0 10px 0 13px; }
+  .ui-list { padding: 0 6px 10px; }
   .ui-main:hover { background: var(--w-btn-hov); }
-  .ui-row { border: 1px solid transparent; padding: 5px 7px; }
-  .item { gap: 9px; min-height: 46px; }
+  .ui-row { min-height: 46px; padding: 0 4px; border: 1px solid transparent; }
+  .item { gap: 9px; padding: 0 5px 0 12px; line-height: 17px; }
+  .item small { margin: 0; line-height: 16px; }
   .item:is(:hover, :focus-visible) { border-color: var(--w-hov-edge); background: var(--w-hov); box-shadow: var(--w-gloss); }
   .item:active { border-color: var(--w-sel-edge); background: var(--w-sel); }
   .item i { box-sizing: border-box; width: 27px; height: 34px; border: 1px solid light-dark(#a9b4bf, #596b7d); border-radius: 0; background: linear-gradient(225deg, light-dark(#c9d5e1, #47596b) 7px, rgb(255 255 255 / 0) 7.5px), linear-gradient(light-dark(#ffffff, #2b3c4d), light-dark(#edf3f9, #223140)); box-shadow: 1px 1px 2px rgb(0 0 0 / 16%); }
   .item i svg { width: 17px; height: 17px; }
   strong { font-weight: 400; }
-  section + section { border-top-color: var(--k-line); }
   /* (A rule on or off: a check box, as everything on or off was.) */
   .ui-switch { position: relative; box-sizing: border-box; width: 15px; height: 15px; margin: 0 6px; padding: 0; border: 1px solid light-dark(#8e8f8f, #5e7388); border-radius: 0; background: linear-gradient(135deg, light-dark(#cbcfd5, #0c141d), light-dark(#f6f6f6, #24333f) 75%); box-shadow: inset 0 0 0 1px light-dark(#f4f4f4, #1a2632), inset 0 0 0 2px light-dark(#c5cad1, #0a1118); }
   .ui-switch::before { content: ""; position: absolute; inset: -6px; }
@@ -23,7 +22,7 @@
   .ui-switch:hover { border-color: var(--w-field-on); background: linear-gradient(135deg, light-dark(#b1dff9, #1d4260), light-dark(#eaf7fe, #2c5a80) 75%); }
   .ui-switch:focus-visible { outline: 2px solid var(--w-ring); outline-offset: 1px; }
   .ui-tool { width: 24px; height: 24px; padding: 0; }
-  .ui-foot { gap: 7px; margin: 0 -10px; padding: 8px 10px; border-top: 1px solid light-dark(#dfdfdf, #0d151d); background: var(--w-foot); }
+  .ui-foot { gap: 7px; padding: 8px 10px; border-top: 1px solid light-dark(#dfdfdf, #0d151d); background: var(--w-foot); }
   .empty strong { color: var(--w-head); font: 17px/1.35 var(--k-font); letter-spacing: 0; }
   .empty svg { width: 64px; height: 64px; opacity: 1; }
 }

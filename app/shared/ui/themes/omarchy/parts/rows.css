@@ -71,6 +71,7 @@
 :where(.omarchy) .margin-sidebar .icon { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; color: inherit; visibility: hidden; }
 .arcadia.omarchy .margin-sidebar .icon svg.k-i { width: 14px; height: 14px; opacity: 1; }
 :where(.omarchy) .margin-sidebar .icon:hover { background: var(--o-press); }
+:where(.omarchy) .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 :where(.omarchy) .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 :where(.omarchy) .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 28px; }
 :where(.omarchy) .margin-sidebar :is(.icon, .row-sound, .pin-home, .scroll-jump):focus-visible { outline: 1px solid var(--o-fg); outline-offset: -3px; }

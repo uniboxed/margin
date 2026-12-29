@@ -182,6 +182,7 @@ fn every_steps_example_is_a_step() {
     let home = Home::new();
     let ids = ids();
     let examples = [
+        json!({ "do": "add_on", "name": "Work", "steps": [{ "do":"open", "what":["s2"] }] }),
         json!({ "do": "open", "what": ["t2", "example.com", "bread"], "where": "background" }),
         json!({ "do": "close", "ids": ["t2"] }),
         json!({ "do": "move", "ids": ["t2", "p1"], "to": "f1" }),
@@ -205,7 +206,7 @@ fn every_steps_example_is_a_step() {
         json!({ "do": "take_back", "changes": ["c1"] }),
         json!({ "do": "put_back", "changes": ["c2"] }),
     ];
-    let looks = ["find", "help", "read_page", "undo", "ask", "offer"];
+    let looks = ["find", "help", "read_page", "undo", "ask", "offer", "needs_drawing"];
     for s in STEPS.iter().filter(|s| !looks.contains(&s.name)) {
         assert!(examples.iter().any(|e| e["do"] == s.name), "no example of {}", s.name);
     }
@@ -247,6 +248,8 @@ fn every_steps_example_is_a_step() {
                     "historyClear",
                     "historyDelete",
                     "paletteForget",
+                    "addOn.save",
+                    "addOn.remove",
                     "duplicateTab",
                 ]
                 .contains(&r.kind.as_str());

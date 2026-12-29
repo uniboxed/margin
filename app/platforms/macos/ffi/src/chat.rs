@@ -191,7 +191,10 @@ mod tests {
         assert!(kinds.contains(&"ask") && kinds.contains(&"ai"), "{out}");
         // Nothing is chosen: the question stays, and the person is asked which AI.
         let out = take(json!([{ "page": "ask.send", "text": "why do my tabs disappear?" }]));
-        assert!(out.to_string().contains("\"which\""), "{out}");
+        let card = &out["out"][0]["page"]["add"][1]["card"];
+        assert_eq!(card["kind"], "connect", "{out}");
+        assert_eq!(card["title"], "Which AI do you use?");
+        assert!(card["items"].as_array().is_some_and(|items| !items.is_empty()));
         assert_eq!(call(chat, library, &json!({ "type": "state" }))["open"], Value::Null);
 
         for (bad, why) in [
