@@ -112,13 +112,29 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         early += (left ?? []).compactMap(URL.init(string:)) // (links that came as the last one was ending)
         // (It ended without its quit, what it had open running on: its window is the one way to them, and it's back by itself.)
         let ended = others.isEmpty && shell.lastLeftSomething
+        let forLink = Self.startedForLink()
+        shell.beginSetUp(background: !reopen && !ended && (background || watching || forLink || !early.isEmpty))
+        shell.bringing.finish = { [weak self] in
+            guard let self else { return }
+            shell.enterAfterSetUp()
+            if !shell.trial { addLoginItemOnce() }
+        }
+        shell.bringing.again = { [weak self] in self?.wanted(); NSApp.terminate(nil) }
+        if !shell.trial {
+            shell.bringing.login = { [weak self] in Self.hasHelper ? self?.helperOn == true : SMAppService.mainApp.status == .enabled }
+            shell.bringing.setLogin = { on in
+                let service = Self.hasHelper ? SMAppService.agent(plistName: Self.helperPlist) : .mainApp
+                do {
+                    if on { try service.register() } else { try service.unregister() }
+                } catch { Diagnostics.warn("Couldn’t change the login item") }
+            }
+        }
         if reopen || ended {
             watching = false // (no waiting for a browser: the person's window is open)
             StartTrace.mark("reopened: its window asked for")
-            _ = Self.startedForLink() // (its note read and removed: this start is the person's)
             showMarginWindow()
             Diagnostics.note("Margin.app started again \(ended ? "after it ended without its quit, what it had open still there" : "after an update with its window open before, or asked for as it was ending"): Margin's own window opened")
-        } else if background || Self.startedForLink() {
+        } else if background || forLink {
             startedInBackground = true
             if Self.seemsOpened { shell.pages.dropsAhead() }
             NSApp.setActivationPolicy(.accessory)
@@ -139,7 +155,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         terminating?.resume()
         // (The login item first: whether margin-helper is on decides whether this app waits for a browser at all.)
-        addLoginItemOnce()
+        if !shell.startQuietly && !shell.trial { addLoginItemOnce() }
         endOthers()
     }
 
@@ -325,7 +341,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         // Margin's own window: in front, or a new one.
-        if ending.on { wanted() } else { showMarginWindow() }
+        if ending.on { wanted() } else {
+            if shell.library.startMark["is"] as? String == "waiting" { shell.beginSetUp(background: false) }
+            showMarginWindow()
+        }
         return false
     }
 
@@ -356,7 +375,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // (No activation of its own after it: Margin is the active app by then, or its page's app is again. One more took the
         // keys from that app, and the page came back a tenth of a second late.)
         shell.showMarginWindow()
-        if !HostDestination.hostsAppsHere { NSApp.activate() }
+        if shell.startQuietly || !HostDestination.hostsAppsHere { NSApp.activate() }
     }
 
     // Asked for while it's ending, which takes a while with windows to give back (its Dock icon clicked, a link in another

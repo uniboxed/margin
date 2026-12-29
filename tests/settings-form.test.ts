@@ -550,7 +550,7 @@ test('Settings › Browser is where Margin is set up: its own permission first, 
   const rows = (access: unknown, browsers: object[] = SETUP.browsers) => fieldsIn(settingsFields({ browserSetup: { ...SETUP, browsers, access } }, mac), 'browser');
   assert.equal(rows('on')[0].id, 'webBrowser', 'given: nothing to do, nothing said');
   // (Where macOS keeps it differs by its version.)
-  for (const [access, where] of [['accessibility', /then Accessibility, and turn on Margin/], ['protection', /then System & App Protection Override/]] as const) {
+  for (const [access, where] of [['accessibility', /turn on Margin/], ['protection', /every app/]] as const) {
     const [fix, choice] = rows(access);
     assert.deepEqual([fix.id, fix.kind, fix.title, fix.label, choice.id], ['browserFix:margin:access', 'button', 'Let Margin show your apps and pages', 'Open System Settings', 'webBrowser']);
     assert.match(fix.note, /^macOS asks for your permission first/);

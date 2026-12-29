@@ -192,7 +192,7 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
       select.append(o);
     }
     select.onchange = () => change(select.value);
-    return select;
+    return h('span', 'picker', select);
   }
   function error(s: Source, why: Why) {
     const canPick = why === 'blocked' || why === 'wrongFolder';
@@ -427,7 +427,7 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
       }
       items.append(item);
     }
-    if (blocked) return div('col', div('line', blocked.icon && img('icon', blocked.icon), h('bdi', '', blocked.title)),
+    if (blocked) return div('col', div('line', blocked.icon?.startsWith('data:image/') && img('icon', blocked.icon), h('bdi', '', blocked.title)),
       title(n ? `${things(n, 'step')} until this page opens` : 'Opening this page…'), items,
       div('under', link('outside', `Open It in ${rows().find(b => b.id === DEFAULT_BROWSER)?.name ?? 'Browser'} Instead`, () => ask('start.outside'))));
     return div('col', title('Let pages open here'), h('p', 'lead', `${things(n, 'thing')} to allow, once.`), items,
@@ -518,7 +518,7 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
       if (next === 'steps' && !silent) check = win.setInterval(checkNow, 1000);
       if (next === 'ready' && !k.older && !list.some(s => !s.done)) {
         say('Pages open here now.');
-        if (!k.done && k.view !== 'import') { k.done = true; ask('start.ready'); }
+        if (!k.done && k.view !== 'import' && list.length) { k.done = true; ask('start.ready'); }
       }
     }
     const done = before.find(b => !b.done && list.some(s => s.id === b.id && s.done));
@@ -540,7 +540,11 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
       (target(to || focus || key || k.focus || '') ?? (welcome ? box.querySelector<HTMLElement>('.row,.link') : null) ?? target('title'))?.focus({ preventScroll: !to && !focus });
     }
     focus = '';
-    if (blocked && !list.some(s => !s.done) && !k.done) { k.done = true; ask('failed.retry'); }
+    if (blocked && list.length && !list.some(s => !s.done) && !k.done) {
+      k.done = true;
+      ask('start.ready');
+      if (host.pageState === 'failed') ask('failed.retry');
+    }
   }
 
   function draw(next?: View) {

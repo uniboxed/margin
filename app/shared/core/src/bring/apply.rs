@@ -104,6 +104,8 @@ pub struct Env<'a> {
     pub letters: &'a str,
     /// Favorites are shown per profile (`settings.favoritesScope`).
     pub per_profile: bool,
+    /// A person who already had a library keeps their own first space.
+    pub keep_personal: bool,
 }
 
 /// A run worked out: nothing is written yet.
@@ -221,7 +223,10 @@ pub fn untouched(s: &LibState) -> bool {
         && s.favorites.is_empty()
         && s.splits.is_empty()
         && s.air_traffic.is_empty()
-        && s.kept.values().all(|k| matches!(k.target, LibTarget::Margin { .. }))
+        && s.kept.values().all(|k| {
+            matches!(k.target, LibTarget::Margin { .. })
+                || (matches!(k.target, LibTarget::Web { .. }) && matches!(&*k.url, "" | "about:blank"))
+        })
 }
 
 /// Whether nobody has anything in the library yet: no space, or the untouched first one.
@@ -282,7 +287,8 @@ pub fn bring(s: &LibState, imports: &Map<String, Value>, plan: &Plan, choice: &C
     for sp in &taken {
         w.space(sp);
     }
-    let personal = untouched(&base).then(|| base.spaces[0].clone()).filter(|_| !w.made.spaces.is_empty());
+    let personal =
+        (!env.keep_personal && untouched(&base)).then(|| base.spaces[0].clone()).filter(|_| !w.made.spaces.is_empty());
     if choice.favorites {
         w.favorites(&plan.favorites, env.per_profile, &taken);
     }

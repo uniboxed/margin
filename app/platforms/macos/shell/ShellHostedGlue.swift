@@ -317,7 +317,12 @@ extension Shell {
         }
         session.inviteSafari = { [weak self] in self?.link.inviteSafari() }
         session.readSafariExtension = { CardFixes.safariExtension($0) }
-        if !options.harness { session.browserFiles = { [connector = Connector.url] browser in await Task.detached(priority: .userInitiated) { PageBrowsers.files(browser, connector: connector) }.value } }
+        if !options.harness {
+            session.browserFiles = { [weak self] browser in
+                guard let self else { return nil }
+                return .init(hostFile: "ok", extensionState: self.everLinked(browser) ? "on" : "missing", profilesOn: self.linkedProfiles(browser).count)
+            }
+        }
         let fixes = CardFixes(over: { [weak session] in _ = session?.uiRequest("failed.over", $0) }, safari: { [weak self] in await self?.host?.safariForPerson() })
         session.onFailedCard = { [weak fixes] in fixes?.card($0, $1, $2) }
         cardFixes = fixes
@@ -352,6 +357,7 @@ extension Shell {
     // engine are up (either may come first), in the background: Margin's own window isn't held up for it.
     func prepareBrowserOnce() {
         guard let session = hosted, host != nil, !browserPrepared else { return }
+        if startQuietly { session.preparationOver(); return }
         browserPrepared = true
         // (`defaults write com.unibox.margin MarginPrepareBrowser -bool NO`: no browser started or asked for a window at
         // launch; the first web item opens it then. The on-screen checks that use only their own test apps set it.)

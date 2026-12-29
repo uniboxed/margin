@@ -3,6 +3,12 @@ import Foundation
 import SQLite3
 
 func bringFileTests() {
+    for (major, minor, expected) in [(26, 0, "Accessibility"), (27, 0, "Device Control and Data Access"),
+                                    (27, 2, "Device Control and Data Access"), (27, 3, "System & App Protection Override"),
+                                    (28, 0, "System & App Protection Override")] {
+        let version = OperatingSystemVersion(majorVersion: major, minorVersion: minor, patchVersion: 0)
+        check("Set Up uses the name of this version’s page", SystemSettings.name(for: version) == expected)
+    }
     let fm = FileManager.default
     let temp = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
     defer { try? fm.removeItem(at: temp) }

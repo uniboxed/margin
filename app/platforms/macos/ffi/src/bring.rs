@@ -118,6 +118,9 @@ fn call(owner: &MarginLibrary, reading: Option<&mut MarginReading>, req: &Value)
     let lib = &owner.library;
     match name {
         "catalog" => return Ok(catalog(lib)),
+        "download" => return Ok(json!({"url": sources::source(s("browser")).and_then(|b| b.download())})),
+        "readable" => return Ok(json!({"ok": lib.readable(),"different":lib.different_format()})),
+        "begin" => return lib.first_start(arg["background"] == true, at, s("app")),
         "mark" => return margin_core::session::bring::mark(lib, s("action"), s("from")),
         "linked" => return lib.import_linked(s("browser"), s("folder"), s("profile")).map(|n| json!({"n":n})),
         "addresses" => {

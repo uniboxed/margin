@@ -110,7 +110,7 @@ final class Bring {
         if name == "import.sources" { return sources(shell, window) }
         if name == "start.check" { shell.hostedSettings?.readBrowserSetup(); return }
         if name == "import.stop" || name == "start.close" {
-            if owner == nil || window == owner { stop(lib) }
+            if owner == nil || window == owner || window == nil { stop(lib) }
             if name == "start.close" { lib.bring("mark", ["action": name]); just = nil }
             else { tell(shell, ["type": "import", "step": "stopped"], window) }
             return
@@ -158,7 +158,7 @@ final class Bring {
                 let files = BringFiles(root: root, source: source ?? [:], html: html)
                 self.read(shell, id, files, first, window)
             }
-            if html || way == "folder" {
+            if name == "import.pick" || way == "folder" {
                 let p = NSOpenPanel()
                 p.canChooseFiles = html
                 p.canChooseDirectories = !html
@@ -265,5 +265,42 @@ extension Shell {
               let address = item.value["url"] as? String, let url = URL(string: address),
               ["https", "http"].contains(url.scheme), let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: safariIdentifier) else { return }
         NSWorkspace.shared.open([url], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+    }
+}
+
+extension Shell {
+    // By didFinishLaunching, the login event and any URL that launched us have arrived. Until then, even
+    // checking trust is deferred. Every check goes through SafariAX.trusted, including the Desktop's.
+    func beginSetUp(background: Bool) {
+        guard !options.harness else { return }
+        guard firstStartEnabled else {
+            SafariAX.deferCheck(false)
+            SafariAX.askOnce()
+            return
+        }
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        let mark = library.bring("begin", ["background": background, "app": version])
+        guard let state = mark["is"] as? String else {
+            let alert = NSAlert()
+            alert.messageText = "Margin couldn’t save your spaces."
+            alert.informativeText = "Check that this Mac has room, then open Margin again."
+            alert.runModal()
+            exit(EXIT_FAILURE)
+        }
+        startQuietly = ["waiting", "open", "skipped"].contains(state)
+        SafariAX.deferCheck((state == "open" || state == "waiting") && mark["asked"] as? Bool != true)
+        if state == "before" || state == "done" { SafariAX.askOnce() }
+        if state == "open", startObserver == nil {
+            startObserver = library.observe { [weak self] changes in
+                guard changes.contains("tabs") else { return }
+                // The import and its undo move the same tab between spaces in a single change.
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.library.startMark["is"] as? String == "open",
+                          !self.library.items().contains(where: { ($0.value["target"] as? JSONObject)?["page"] as? String == "start" }) else { return }
+                    self.bringing.perform(self, "start.close", [:], nil)
+                    self.stepCard.dismiss()
+                }
+            }
+        }
     }
 }

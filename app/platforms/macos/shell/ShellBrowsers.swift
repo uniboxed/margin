@@ -36,8 +36,8 @@ extension Shell {
         var safari: JSONObject = ["id": "safari", "name": "Safari", "short": "Safari", "installed": true,
                                   "running": NSRunningApplication.runningApplications(withBundleIdentifier: safariIdentifier).isEmpty == false,
                                   "outside": theirs, "linked": links.values.contains { $0.connection.isUp && $0.connection.hello.browser == "safari" }]
-        if let on = safariExtensionOn { safari["extension"] = on ? "on" : "off" }
-        if let sites = UserDefaults.standard.object(forKey: Self.allSitesKey) as? Bool { safari["sites"] = sites }
+        safari["extension"] = (safariExtensionOn ?? everLinked("safari")) ? "on" : "off"
+        safari["sites"] = UserDefaults.standard.bool(forKey: Self.allSitesKey)
         CardFixes.safariExtension { [weak self] on in
             guard let self, self.safariExtensionOn != on else { return }
             self.safariExtensionOn = on
@@ -50,12 +50,13 @@ extension Shell {
             // (Open outside Margin: running, and not the instance Margin started.)
             let ours = host?.launchedPid(bundleId: bundle) != nil
             let linked = links.values.contains { $0.connection.isUp && $0.connection.hello.browser == id }
-            list.append(ChromiumSetup.facts(id: id, name: name, short: short, installed: installed, running: running, outside: running && !ours, linked: linked, files: installed ? PageBrowsers.files(id, connector: Connector.url) : nil))
+            list.append(ChromiumSetup.facts(id: id, name: name, short: short, installed: installed, running: running, outside: running && !ours, linked: linked, files: installed ? .init(hostFile: "ok", extensionState: everLinked(id) ? "on" : "missing", profilesOn: linkedProfiles(id).count) : nil))
         }
         for b in ChromiumBrowser.all { add(b.id, b.name, b.short, b.bundle) }
         add(GeckoSetup.id, GeckoSetup.name, GeckoSetup.name, GeckoSetup.bundle)
         if list[list.count - 1]["installed"] as? Bool == true { list[list.count - 1]["fromFile"] = true }
-        return ["chosen": DefaultBrowser.chosen, "browsers": list, "access": SafariAX.trusted ? "on" : SystemSettings.access.rawValue]
+        return ["chosen": DefaultBrowser.chosen, "browsers": list, "access": SafariAX.accessState,
+                "accessName": SystemSettings.accessName, "older": ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27]
     }
 
     // Whether Margin in Safari may run on every website: only it can see that, and it says so as it changes
@@ -95,13 +96,26 @@ extension Shell {
     // it. The rows are read again after.
     func browserFix(_ browser: String, _ action: String) {
         // (What it needs of macOS itself: `margin`.)
-        if action == "access" { return SystemSettings.access.open() }
+        if action == "access" {
+            guard !options.harness, !PrivateCalls.inTests else { return }
+            library.bring("mark", ["action": "access"])
+            SafariAX.deferCheck(false)
+            SafariAX.askOnce()
+            SystemSettings.access.open()
+            stepCard.show { [weak self] in self?.hostedSettings?.readBrowserSetup() }
+            return
+        }
         if action == "desktop" { return SystemSettings.desktop.open() }
         guard let b = Browsers.named(browser), case let bundle = browser == GeckoSetup.id ? GeckoSetup.bundle : b.bundle else { return }
         // (Only an instance Margin didn't start: Margin's own is quit with Margin, or as its last window closes.)
         let ours = host?.launchedPid(bundleId: bundle)
         let theirs = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).filter { $0.processIdentifier != ours }
         switch action {
+        case "get":
+            guard !options.harness, let address = library.bring("download", ["browser": browser])["url"] as? String,
+                  let url = URL(string: address),
+                  let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: safariIdentifier) else { return }
+            NSWorkspace.shared.open([url], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
         case "register":
             Connector.installHostFiles()
         case "extensions":

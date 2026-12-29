@@ -71,6 +71,12 @@ for (const [engine, api] of enginesInScope([['webkit', webkit], ['chromium', chr
       assert.match(await page.locator('[data-start] .inside').innerText(), /Press Allow/);
       assert.equal((await last())[0], 'import.sources', 'the row was only opened');
       await capture('folder');
+      for (const way of ['browser', 'none', 'folder']) {
+        await reply({ ...sources, rows: rows.map(s => s.id === 'chrome' ? { ...s, way } : s) });
+        const line = await page.locator('[data-start] .inside').innerText();
+        assert.match(line, way === 'browser' ? /Add Margin/ : way === 'none' ? /Export Bookmarks/ : /Press Allow/);
+        await capture('chrome-' + way);
+      }
       await press('Escape');
       await press('ArrowUp');
       await press('Enter');
@@ -109,6 +115,7 @@ for (const [engine, api] of enginesInScope([['webkit', webkit], ['chromium', chr
       await capture('steps');
       await press('Enter');
       assert.equal((await last())[0], 'browser.fix');
+      await capture('waiting');
       await page.evaluate(s => (window as any).facts({ browserSetup: s }), { ...setup, access: 'on', browsers: [{ ...setup.browsers[0], sites: true }] });
       assert.equal(await name(), 'Pages open here now');
       await capture('ready');
@@ -123,6 +130,8 @@ for (const [engine, api] of enginesInScope([['webkit', webkit], ['chromium', chr
         if (id === 'arcadia') {
           await reply({ ...sources, rows: [...rows, ...['Other', 'More', 'Another'].map(name => ({ ...rows[0], id: name, name }))] });
           await capture('many');
+          await page.locator('[data-start] [data-key="another"]').press('Enter');
+          await capture('expanded');
         }
         await reply(here);
         for (const colorScheme of ['dark', 'light'] as const) {

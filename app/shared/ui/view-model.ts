@@ -187,8 +187,13 @@ export type ViewModelInput = {
  * in their own shape, with no tile or frame.
  * */
 /** What stands for an app's address, or a page of Margin's own, in a toolbar; '' a web page's. */
+const localTitles: Record<string, string> = {
+  'margin://start': 'Set Up', 'margin://brief': 'Brief', 'margin://themes': 'Themes',
+  'margin://settings': 'Settings', 'margin://newtab': 'New Tab', 'margin://newspace': 'New Space',
+};
+export const localTitleOf = (address: string) => localTitles[address] ?? '';
 export const localAddressOf = (apps: InstalledApp[] | undefined, bundle: string | null | undefined, url: string | undefined) => bundle ? appAddress(apps, bundle)
-  : /^margin:\/\/(settings|brief|themes)\/?$/i.exec(url ?? '')?.[0].toLowerCase().replace(/\/$/, '') ?? '';
+  : /^margin:\/\/(settings|brief|themes|start)\/?$/i.exec(url ?? '')?.[0].toLowerCase().replace(/\/$/, '') ?? '';
 export type Face = { title: string, url: string, host: string, icon: string | null, letter: string, color: string, isApp: boolean };
 /** What a row's speaker does, its name and tooltip; '' for a row with none. A muted tab keeps its speaker, crossed out, when it
  *  falls silent: browsers differ in whether a muted tab still counts as playing, and it's the way to its sound. */
@@ -1198,7 +1203,7 @@ function fresh(input: ViewModelInput): ViewModel {
   // (A page's loader names the browser it opens in, for its icon: its address stays the page's own.)
   const bundle = /^https?:/i.test(current?.url ?? '') ? null : loadingApp ?? activeBundleId;
   const localAddress = !ui.appWindow ? '' : newSpace ? 'margin://newspace'
-    : ui.startPage && launcher ? 'Set Up' : briefPage ? 'margin://brief' : ui.settingsPage && ui.launcherPage ? 'margin://settings' : themesPage && launcher ? 'margin://themes' : launcher ? 'margin://newtab'
+    : ui.startPage && launcher ? 'margin://start' : briefPage ? 'margin://brief' : ui.settingsPage && ui.launcherPage ? 'margin://settings' : themesPage && launcher ? 'margin://themes' : launcher ? 'margin://newtab'
     : localAddressOf((state as { apps?: InstalledApp[] }).apps, bundle, tab?.url);
   const mediaSources: MediaSource[] = (Array.isArray(ui.media) ? ui.media : ui.media ? [ui.media] : []).filter((m) => !!m && typeof m === 'object');
   const reported = new Set(mediaSources.filter((m) => m.source === 'tab').map((m) => m.tabId));
@@ -1326,7 +1331,7 @@ function fresh(input: ViewModelInput): ViewModel {
     tab,
     localAddress,
     address: preview && !preview.quickTab && !preview.closing && preview.host ? { url: preview.url, host: preview.host, preview: true, crumbs: crumbsOf(preview.url, preview.host) }
-      : launcher?.start ? { url: '', host: 'Set Up', preview: false, crumbs: [] }
+      : localTitleOf(localAddress) ? { url: '', host: localTitleOf(localAddress), preview: false, crumbs: [] }
       : { url: tab?.url ?? '', host: tab?.host ?? '', preview: false, crumbs: crumbsOf(tab?.url ?? '', tab?.host ?? '') },
     archive,
     hasArchive: !ui.settingsPage && archive.length > 0,

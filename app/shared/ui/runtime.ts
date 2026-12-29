@@ -1595,7 +1595,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     restoreCard = state === 'minimized' || state === 'outside' || state === 'failed'
       ? pageCard({ state, name: host.pageOpening ?? '', browser: pageBrowser(), why: host.pageWhy, restorable: host.pageRestorable === true, activates: host.outsideActivates === true }) : null;
     if (!restoreCard?.button && !restoreCard?.detail) {
-      if (restoreNote) { restoreNote.remove(); restoreNote = null; unstack(root); }
+      if (restoreNote) { behaviors.start.steps(null); restoreNote.remove(); restoreNote = null; unstack(root); }
       if (root.hasAttribute('m-page-restore')) root.removeAttribute('m-page-restore');
       return;
     }
@@ -1617,6 +1617,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     restoreNote.toggleAttribute('m-with-detail', !!restoreCard.detail);
     if (!root.hasAttribute('m-page-restore')) root.setAttribute('m-page-restore', '');
     if (restoreNote.parentNode !== root) root.appendChild(restoreNote);
+    const steps = state === 'outside' || (state === 'failed' && ['accessibility', 'protection', 'off', 'missing'].includes(host.pageWhy ?? ''));
+    const tab = host.getState()?.tabs?.[frontTab() ?? -1] as any;
+    behaviors.start.steps(steps ? restoreNote : null, restoreCard.browser, tab?.title || host.pageOpening, tab?.favIconUrl);
   }
   // The quiet loader (host.pageQuiet: margin-core session/quiet_loader.rs, issue #43): while it's `loading` only for a
   // browser bringing an open tab in front, `<m-page-quiet>`, Margin's own, over the page's place and above whatever
@@ -1869,6 +1872,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const parts = card ? [...card.children] as HTMLElement[] : [];
     note.style.translate = '';
     unstack(root);
+    if (note.querySelector('[data-start]')) return;
     const page = note.getBoundingClientRect();
     const said = [...note.children].map((el) => el.getBoundingClientRect()).filter((r) => r.height > 0);
     if (!card || !page.height || !said.length) return;

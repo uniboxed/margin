@@ -33,7 +33,9 @@ button:disabled{opacity:.6}
 .under .link,.section .link{text-decoration:none;color:var(--soft)}
 .link:hover{text-decoration:underline}
 .button,select{padding:6px 14px;font-weight:560;min-height:32px;border-radius:var(--m-button-r);background:var(--own-button,var(--wash));color:var(--own-on-button,var(--m-ink));border:var(--own-button-edge,0)}
-select{min-height:28px;padding:2px 6px}.main{background:var(--m-main);color:var(--m-on-main)}
+.picker{display:inline-grid;position:relative;max-width:100%}
+.picker::after{content:"";position:absolute;inset-inline-end:10px;top:42%;width:5px;height:5px;transform:rotate(45deg);border:solid currentColor;border-width:0 1.5px 1.5px 0;pointer-events:none}
+.picker select{appearance:none;height:30px;min-height:28px;padding-block:2px;padding-inline:9px 24px}.main{background:var(--m-main);color:var(--m-on-main)}
 .button:hover{filter:brightness(.94)}button:active{opacity:.78}
 .list{background:var(--m-surface);border:1px solid var(--m-line);border-radius:var(--round);overflow:hidden}
 .swatch{display:inline-block;width:12px;height:12px;margin-inline-end:8px;border-radius:50%}.item{position:relative}.stop{position:absolute;inset-inline-end:14px;top:16px}
@@ -75,6 +77,10 @@ input{width:20px;accent-color:var(--m-key)}summary{padding-block:5px}.detail{dis
 .start:is([data-look=dos],[data-look=pixel],[data-look=macintosh]) h1{font-size:32px}
 .start:is([data-look=dos],[data-look=pixel],[data-look=macintosh]) :is(.row,h2,.lead){font-size:16px}
 .start[data-look=luna] h1{font-size:27px}.start[data-look=duolingo] h1{font-weight:800}
+@container start (height < 670px) or (width < 560px){
+ .wide footer{display:contents}.wide footer .facts{margin-block-start:24px}
+ .wide footer .next{border-block-start:1px solid var(--m-line);margin-block-start:10px}
+}
 @container start (width < 560px){
  .col{width:calc(100% - 32px)}.looks{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:2em}
  .row{gap:7px;padding-inline:10px}.inside{padding-inline:14px}.option{flex-wrap:wrap}.option>div{flex-basis:100%}

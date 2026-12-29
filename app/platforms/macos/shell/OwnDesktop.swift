@@ -93,8 +93,8 @@ final class OwnDesktop {
         goesOn()
     }
     // Margin's window opened without one, the permission not given yet, and it is by now. True: on its way.
-    func entersAfterAll() -> Bool {
-        guard id == 0, refused || missed, DesktopCalls.allowed, !isAtWork, !quitting else { return false }
+    func entersAfterAll(setUp: Bool = false) -> Bool {
+        guard id == 0, setUp || refused || missed, DesktopCalls.allowed, !isAtWork, !quitting else { return false }
         afterAll = true
         enter()
         return true
