@@ -1,6 +1,6 @@
 // A pin dragged under the pinned area unpins wherever it's let go: on the tabs, on the line between, or in the room under
-// the last tab (ui/behaviors/drag.ts below: the list's lower part is the tabs' drop, as Arc's; that room glided it back,
-// still pinned, before). Real engines, Arcadia.
+// the last tab (ui/behaviors/drag.ts below: the list's lower part is the tabs' drop; that room glided it back,
+// still pinned, before). It lands where the line is, after the last one there. Real engines, Arcadia.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
@@ -51,9 +51,9 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       const hit = await ev(({ x, y }) => T.rtHitClasses(x, y), at);
       assert.ok(!hit.some((c) => /^div\.tabs(\.|$)/.test(c)) && hit.some((c) => /tabs-section/.test(c)), `under the tabs, in the list: ${hit}`);
       await page.mouse.move(at.x, at.y, { steps: 10 });
-      await eventually(async () => assert.ok((await ev(() => T.rtClasses('.tabs')))!.includes('m-drop-into'), 'the tabs marked as the drop\'s place'), { timeout: 2000 });
+      await eventually(async () => assert.ok((await ev(() => T.rtClasses('.tabs > :last-child')))!.includes('m-drop-after'), 'the line under the last tab'), { timeout: 2000 });
       await page.mouse.up();
-      await eventually(async () => assert.ok((await ev(() => T.rtSent())).some(([type, p]) => type === 'unpin' && p?.pinId === pinId), `asked to unpin it: ${JSON.stringify(await ev(() => T.rtSent()))}`), { timeout: 2000 });
+      await eventually(async () => assert.ok((await ev(() => T.rtSent())).some(([type, p]) => type === 'unpin' && p?.pinId === pinId && p.side === 'after' && p.nextTo != null), `asked to unpin it: ${JSON.stringify(await ev(() => T.rtSent()))}`), { timeout: 2000 });
       assert.deepEqual(errors, []);
     } finally {
       await browser.close();

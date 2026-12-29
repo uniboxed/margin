@@ -1,0 +1,262 @@
+// The sidebar's rows in use, in Arcadia and real engines (Playwright's WebKit and Chromium, headless, every network
+// request refused): whose menu is open stays in sight, a folder's card stays under its tab's menu, names are saved,
+// limited and brought into sight, a folder doesn't fold as it's renamed, the page in front stays in sight among folded
+// pins, a new pin is never lost, the lists by the keyboard alone, right-to-left names, and what a drag draws.
+// `npm run test:theme`.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium, webkit, type Page } from 'playwright';
+import { absent, enginesInScope } from './engines.ts';
+import { ARCADIA, harnessScript, themeForPage } from './package.ts';
+import type { Harness, HarnessRt } from './harness.ts';
+import { elapse, eventually } from '../support/wait.ts';
+
+declare const T: Harness;
+declare const __rt: HarnessRt;
+const script = harnessScript();
+const viewport = { width: 1200, height: 640 };
+type Names = Record<number, string>;
+
+// Tabs 1 to `count` in Personal (tab 1 pinned as p-1), the pins p-2 and p-3 not open, a closed folder with two pins and
+// an open one with one.
+async function mount(page: Page, { count = 8, front = 5, names = {}, settings = {} }: { count?: number, front?: number, names?: Names, settings?: Record<string, unknown> } = {}) {
+  await page.goto('about:blank');
+  await page.setContent('<!doctype html><body style="margin:0"></body>');
+  await page.addScriptTag({ content: script });
+  await page.evaluate((pkg) => T.loadBuiltin(pkg, 'arcadia'), themeForPage(ARCADIA));
+  await page.evaluate(({ size, count, front, names, settings }) => T.mountRuntime({
+    ...size, container: 'document', mode: 'fullscreen', closed: false, appWindow: true, hosted: true, settings,
+    platform: { os: 'mac', browser: 'safari', app: true },
+    replies: { closeTab: true, pinTab: 'p-made', createFolder: 'f-made', deleteSpace: true },
+    prepare(mock) {
+      const s = mock.state;
+      s.tabs = {};
+      s.tabSpace = {};
+      for (let n = 1; n <= count; n++) {
+        s.tabs[n] = { id: n, mid: `t-${n}`, windowId: 1, index: n, active: n === front, lastActive: n, title: names[n] ?? `Example ${n}`, url: `https://example.org/${n}`, favIconUrl: '' };
+        s.tabSpace[n] = 'personal';
+      }
+      const pin = (id: string, pos: number, folderId: string | undefined = undefined, n = 90 + pos) => ({ id, title: `Pin ${id}`, url: `https://pins.example/${n}`, spaceId: 'personal', pos, folderId });
+      s.pins = [{ ...pin('p-1', 0), url: s.tabs[1].url }, pin('p-2', 1), pin('p-3', 2), pin('p-4', 0, 'f-shut', 94), pin('p-5', 1, 'f-shut', 95), pin('p-6', 0, 'f-open', 96)];
+      s.tabs[1].pinnedBy = 'p-1';
+      s.folders = [{ id: 'f-shut', name: 'Shut', open: false, spaceId: 'personal', pos: 3 }, { id: 'f-open', name: 'Open', open: true, spaceId: 'personal', pos: 4 }];
+    },
+  }), { size: viewport, count, front, names, settings });
+  await page.evaluate(() => T.rtFrames(2));
+  await page.evaluate(() => T.rtSentClear());
+  page.setDefaultTimeout(4000);
+}
+const sent = (page: Page, type: string) => page.evaluate((t) => T.rtSent().filter(([n]) => n === t).map(([, p]) => p), type);
+const at = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; });
+const inSight = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => {
+  const r = el.getBoundingClientRect(), l = el.closest('.tabs-section')!.getBoundingClientRect();
+  return r.height > 0 && r.top >= l.top - 1 && r.bottom <= l.bottom + 1;
+});
+
+for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
+  test(`the sidebar's rows in use, in ${name}`, { skip: absent(engine) }, async (t) => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.route('**/*', (route) => (route.request().url().startsWith('about:') ? route.continue() : route.abort()));
+
+      await t.test('the row whose menu is open is marked until it closes', async () => {
+        await mount(page);
+        await page.locator('[data-tab-id="3"]').click({ button: 'right' });
+        assert.deepEqual(await page.locator('[m-menu-row]').evaluateAll((els) => els.map((e) => e.getAttribute('data-tab-id'))), ['3']);
+        await page.locator('[data-pin-id="p-2"]').click({ button: 'right' });
+        await eventually(async () => assert.deepEqual(await page.locator('[m-menu-row]').evaluateAll((els) => els.map((e) => e.getAttribute('data-pin-id'))), ['p-2'], 'another row\'s now'), { timeout: 2000 });
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('[m-menu-row]').count(), 0);
+      });
+
+      await t.test('a menu\'s own words are whole, a long site name shortened', async () => {
+        await mount(page);
+        await page.evaluate(() => { const s = T.rtState(); T.rtPatch({ tabs: { ...s.tabs, 3: { ...s.tabs[3], url: 'https://the-very-long-name-of-a-site.breadnotes.example/a' } } }); });
+        await page.locator('[data-tab-id="3"]').click({ button: 'right' });
+        const label = page.locator('.menu-label', { hasText: 'Always Open' });
+        const got = await label.evaluate((el) => ({ text: el.textContent!, cut: el.scrollWidth > el.clientWidth + 1 }));
+        assert.match(got.text, /^Always Open .*… in This Space$/);
+        assert.equal(got.cut, false, got.text);
+        await page.keyboard.press('Escape');
+      });
+
+      await t.test('a closed folder\'s card stays while the menu of one of its tabs is open, and goes after', async () => {
+        await mount(page);
+        const folder = await at(page, '[data-folder-id="f-shut"]');
+        await page.mouse.move(folder.x + 50, folder.y + 8);
+        await page.mouse.move(folder.x + 52, folder.y + 10);
+        const card = page.locator('m-folder-card:not([m-closing]) .folder-card');
+        await card.waitFor();
+        await elapse(250, 'its open motion over');
+        await page.locator('.folder-tab').first().click({ button: 'right' });
+        assert.equal(await page.locator('m-menu .menu-item').count() > 0, true, 'its menu');
+        assert.deepEqual([await card.count(), await page.locator('.folder-tab[m-menu-row]').count()], [1, 1], 'the card under it, that tab marked');
+        await page.mouse.move(900, 600);
+        await elapse(400, 'long after the pointer left the card');
+        assert.equal(await card.count(), 1);
+        await page.keyboard.press('Escape');
+        await eventually(async () => assert.equal(await card.count(), 0, 'gone with the menu'), { timeout: 3000 });
+      });
+
+      await t.test('a name typed is saved when another space is shown, at 80 characters the field takes no more', async () => {
+        await mount(page);
+        await page.locator('[data-tab-id="3"] .title').dblclick();
+        await page.locator('.m-renaming').waitFor();
+        await page.keyboard.insertText('n'.repeat(70));
+        await page.keyboard.type('m'.repeat(20));
+        assert.equal(await page.locator('.m-renaming').evaluate((el) => el.textContent!.length), 80);
+        await page.evaluate(() => T.rtChange('switchSpace', 'work'));
+        await eventually(async () => assert.deepEqual((await sent(page, 'renameTab')).map((p) => p.name ?? p.title), ['n'.repeat(70) + 'm'.repeat(10)]), { timeout: 2000 });
+      });
+
+      await t.test('a double-click on a folder\'s name renames it, the folder still; one click opens it', async () => {
+        await mount(page);
+        await page.locator('[data-folder-id="f-open"] .title').dblclick();
+        await page.locator('.m-renaming').waitFor();
+        await elapse(400, 'long enough for a folding to be asked for');
+        assert.deepEqual(await sent(page, 'setFolderOpen'), [], 'nothing folded');
+        await page.keyboard.press('Escape');
+        await page.locator('[data-folder-id="f-shut"] .title').click();
+        await eventually(async () => assert.deepEqual((await sent(page, 'setFolderOpen')).map((p) => [p.folderId, p.open]), [['f-shut', true]]), { timeout: 2000 });
+      });
+
+      await t.test('pins folded: the one in front stays; pinning a tab unfolds them', async () => {
+        await mount(page, { front: 1 });
+        await page.evaluate(() => __rt.runtime.dispatch('pins.toggle', undefined, 'behavior'));
+        assert.deepEqual(await page.locator('.pins .pin').evaluateAll((els) => els.filter((e) => e.getClientRects().length && !e.closest('[m-closing]')).map((e) => e.getAttribute('data-pin-id'))), ['p-1']);
+        assert.ok((await at(page, '[data-pin-id="p-1"]')).h > 20, 'drawn');
+        await page.evaluate(() => __rt.runtime.dispatch('tab.pin', 3, 'behavior'));
+        await eventually(async () => assert.equal(await page.locator('[data-pin-id="p-2"]').count(), 1, 'unfolded'), { timeout: 2000 });
+      });
+
+      await t.test('Pin Tab with the pinned area out of sight says so, with Undo; New Folder goes to its name', async () => {
+        await mount(page, { count: 40 });
+        await page.evaluate(() => T.rtSetScroll('.tabs-section', 1e6));
+        await page.evaluate(() => T.rtFrames(2));
+        await page.evaluate(() => __rt.runtime.dispatch('tab.pin', 3, 'behavior'));
+        await eventually(async () => assert.match((await page.locator('m-toast').textContent())!, /Pinned Tab.*Undo/s), { timeout: 2000 });
+        await page.evaluate(() => { __rt.runtime.dispatch('folder.new', undefined, 'behavior'); });
+        await eventually(async () => assert.equal((await sent(page, 'createFolder')).length, 1), { timeout: 2000 });
+        await page.evaluate(() => { const s = T.rtState(); T.rtPatch({ folders: [...s.folders, { id: 'f-made', name: 'New Folder', open: true, spaceId: 'personal', pos: 5 }] }); });
+        await page.locator('[data-folder-id="f-made"] .m-renaming').waitFor();
+        assert.equal(await inSight(page, '[data-folder-id="f-made"]'), true);
+      });
+
+      await t.test('Rename Space for a space that isn\'t shown: its editor, the name selected', async () => {
+        await mount(page);
+        const other = await page.evaluate(() => T.rtState().spaces.find((s) => s.id !== 'personal')!.id);
+        await page.evaluate((id) => __rt.runtime.dispatch('space.rename', id, 'behavior'), other);
+        assert.equal((await page.evaluate(() => T.rtUi())).editor?.spaceId, other);
+        assert.equal((await page.evaluate(() => T.rtFocus()))?.input, 'space-name');
+      });
+
+      await t.test('by the keyboard alone: one stop for each list, the arrows inside, opened, renamed, its menu', async () => {
+        await mount(page);
+        const focused = () => page.evaluate(() => { const e = document.activeElement!; return e.getAttribute('data-favorite-id') ? 'favorite' : e.getAttribute('data-pin-id') ?? e.getAttribute('data-folder-id') ?? e.getAttribute('data-tab-id') ?? (e.classList.contains('new-tab-row') ? 'new' : e.localName); });
+        const stops: string[] = [];
+        for (let i = 0; i < 40; i++) { await page.keyboard.press('Tab'); stops.push(await focused()); if (stops.at(-1) === '5') break; }
+        assert.ok(stops.includes('5'), `the tab in front reached: ${stops}`);
+        assert.ok(stops.filter((s) => s.startsWith('p-') || s.startsWith('f-')).length === 1, `the pins, one stop: ${stops}`);
+        await page.keyboard.press('ArrowDown');
+        assert.equal(await focused(), '4');
+        assert.ok(await page.evaluate(() => { const s = getComputedStyle(document.activeElement!); return s.boxShadow !== 'none' || (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0); }), 'a ring');
+        await page.keyboard.press('Enter');
+        assert.deepEqual((await sent(page, 'activateTab')).map((p) => p.tabId), [4]);
+        await page.keyboard.press('Home');
+        assert.equal(await focused(), 'new');
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Control+Enter');
+        assert.ok(await page.locator('m-menu .menu-item').count() > 0, 'its menu');
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('F2');
+        assert.equal(await page.locator('.m-renaming').count(), 1);
+        await page.keyboard.press('Escape');
+        await page.locator('[data-tab-id="3"]').click();
+        assert.equal(await page.locator('[data-tab-id][tabindex="0"]').count(), 0, 'a press takes no keys from where they are');
+      });
+
+      await t.test('a name written from right to left keeps its beginning, and a short one stands where the others do', async () => {
+        const long = 'خبز العجين المخمر: كل ما تحتاج إلى معرفته عن الترطيب والتخمير البطيء والخبز في المنزل';
+        await mount(page, { names: { 3: long, 4: 'خبز' } });
+        const text = (n: number) => page.locator(`[data-tab-id="${n}"] .title`).evaluate((el) => {
+          const range = document.createRange(), node = el.firstChild as Text, box = el.getBoundingClientRect();
+          range.setStart(node, 0); range.setEnd(node, 1);
+          const first = range.getBoundingClientRect();
+          return { firstInside: first.left >= box.left - 1 && first.right <= box.right + 1, left: Math.round(range.startContainer.parentElement!.getBoundingClientRect().left), first: first.right - box.left, dir: getComputedStyle(el).direction };
+        });
+        assert.deepEqual([(await text(3)).firstInside, (await text(3)).dir], [true, 'rtl'], 'its first letter in sight');
+        assert.ok((await text(4)).first < 60, `a short one at the left: ${(await text(4)).first}`);
+        assert.equal((await text(5)).dir, 'ltr');
+      });
+
+      await t.test('a drag near the list\'s end scrolls no further than its last row', async () => {
+        await mount(page, { count: 40 });
+        const list = await at(page, '.tabs-section'), row = await at(page, '[data-tab-id="38"]');
+        await page.mouse.move(row.x + 60, row.y + 10);
+        await page.mouse.down();
+        await page.mouse.move(row.x + 60, row.y + 30, { steps: 4 });
+        await page.mouse.move(list.x + 80, list.bottom - 6, { steps: 6 });
+        await eventually(async () => assert.equal(await inSight(page, '[data-tab-id="2"]'), true, 'the last row comes in sight'), { timeout: 8000 });
+        await elapse(500, 'the pointer still near the end');
+        const last = await at(page, '[data-tab-id="2"]');
+        assert.ok(last.bottom > list.bottom - last.h * 2.5, `and stays at the end: ${last.bottom} of ${list.bottom}`);
+        await page.keyboard.press('Escape');
+        await page.mouse.up();
+      });
+
+      await t.test('the copy dragged is beside the pointer, smaller, off the line it points at', async () => {
+        await mount(page);
+        const row = await at(page, '[data-tab-id="6"]'), to = await at(page, '[data-tab-id="3"]');
+        await page.mouse.move(row.x + 60, row.y + row.h / 2);
+        await page.mouse.down();
+        await page.mouse.move(row.x + 60, row.y + 30, { steps: 4 });
+        await page.mouse.move(to.x + 60, to.bottom - 4, { steps: 6 });
+        await page.locator('.m-drop-after[data-tab-id="3"]').waitFor();
+        const copy = await at(page, '.m-drag-ghost');
+        assert.ok(copy.y > to.bottom + 2 && copy.w < row.w, `below the line: ${JSON.stringify({ copy, to })}`);
+        await page.keyboard.press('Escape');
+        await page.mouse.up();
+      });
+
+      await t.test('a pin dragged onto the page makes a split there', async () => {
+        await mount(page);
+        const pin = await at(page, '[data-pin-id="p-2"]'), box = await at(page, 'm-page');
+        await page.mouse.move(pin.x + 60, pin.y + 10);
+        await page.mouse.down();
+        await page.mouse.move(pin.x + 60, pin.y + 24, { steps: 4 });
+        await page.mouse.move(box.right - 30, box.y + box.h / 2, { steps: 8 });
+        await page.locator('m-drop-zone').waitFor();
+        await page.mouse.up();
+        await eventually(async () => assert.deepEqual((await sent(page, 'newTab')).map((p) => [p.split, p.pinId, p.nextTo, p.axis, p.at]), [[true, 'p-2', 5, 'horizontal', 1]]), { timeout: 2000 });
+      });
+
+      await t.test('the mark on the page lies under the sidebar pulled out over it', async () => {
+        await mount(page, { settings: { sidebarPinnedOpen: false } });
+        await page.evaluate(() => T.rtSetUi({ sidebar: 'peek' }));
+        await page.evaluate(() => T.rtFrames(2));
+        await eventually(async () => assert.equal(await page.evaluate(() => T.rtVmFull().sidebar), 'peek'), { timeout: 2000 });
+        await elapse(500, 'the sidebar out');
+        const row = await at(page, '[data-tab-id="3"]'), bar = await at(page, '.margin-sidebar');
+        await page.mouse.move(row.x + 60, row.y + 10);
+        await page.mouse.down();
+        await page.mouse.move(row.x + 60, row.y + 24, { steps: 4 });
+        await page.mouse.move(bar.right + 30, 320, { steps: 8 });
+        await page.locator('m-drop-zone').waitFor();
+        const over = await page.evaluate(({ x, y }) => {
+          const zone = document.querySelector<HTMLElement>('m-drop-zone')!, z = zone.getBoundingClientRect();
+          zone.style.setProperty('pointer-events', 'auto', 'important');
+          return { covers: z.left < x && z.right > x, top: document.elementFromPoint(x, y)?.localName };
+        }, { x: bar.right - 12, y: 320 });
+        assert.equal(over.covers, true, 'the mark reaches under the sidebar');
+        assert.notEqual(over.top, 'm-drop-zone');
+        await page.keyboard.press('Escape');
+        await page.mouse.up();
+      });
+
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  });
+}

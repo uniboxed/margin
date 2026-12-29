@@ -178,23 +178,15 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
         assert.match((await page.locator('m-toast').textContent())!, /^\s*New tabs in Work open in Office\s*$/);
       });
 
-      await t.test('deleting asks in Margin\'s question, from the menu and the editor: what becomes of its tabs; Cancel keeps it', async () => {
+      await t.test('deleting asks nothing, from the menu and the editor: at once, the toast has Undo', async () => {
         await clear();
-        const question = page.getByRole('alertdialog');
-        for (const open of [() => run('space.askDelete', 'work'), async () => { await run('space.edit', 'work'); await page.locator('.editor .delete').click(); }]) {
-          await open();
-          assert.equal(await question.locator('.prompt-title').textContent(), 'Delete Work?');
-          assert.match((await question.locator('.prompt-text').textContent())!, /^Its \d+ tabs? and \d+ pins? move to Personal\. Its colors( and \d+ link rules?)? are deleted\.$/);
-          assert.equal(await question.locator('button:focus').textContent(), 'Cancel', 'a second press on the same spot deletes nothing');
-          await question.getByRole('button', { name: 'Cancel' }).click();
-          assert.deepEqual([await question.count(), await sent('deleteSpace')], [0, []]);
-        }
+        const deleted = async () => (await sent('deleteSpace')).map(([, p]) => p.spaceId);
+        await run('space.askDelete', 'work');
+        assert.deepEqual([await deleted(), await page.getByRole('alertdialog').count()], [['work'], 0]);
+        await clear();
+        await run('space.edit', 'work');
         await page.locator('.editor .delete').click();
-        await question.getByRole('button', { name: 'Delete Space' }).click();
-        assert.deepEqual([(await sent('deleteSpace')).map(([, p]) => p.spaceId), await page.locator('.editor').count()], [['work'], 0]);
-        await run('space.askDelete', 'personal');
-        assert.match((await question.locator('.prompt-text').textContent())!, /moves? to Work\./, 'the first one left');
-        await page.keyboard.press('Escape');
+        assert.deepEqual([await deleted(), await page.locator('.editor').count(), await page.getByRole('alertdialog').count()], [['work'], 0, 0]);
       });
 
       await t.test('New Space in a space\'s menu: Create a Space, its colour picked there, nothing made until it\'s asked for; no icon, none', async () => {
