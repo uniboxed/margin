@@ -15,8 +15,11 @@
         <m-if test="picker.colors.hasRule"><button class="pick-box" m-attr:title="{{picker.colors.rule.label}}" m-attr:aria-label="{{picker.colors.rule.label}}" m-action="picker.run" m-arg="{{picker.colors.rule.id}}">{{picker.colors.rule.text}}</button></m-if>
       </div>
       <div class="pick-set"><span class="pick-label">{{picker.intensity.label}}</span><span class="pick-value">{{picker.intensity.text}}</span><m-picker-slider m-value="intensity" m-variant="bar" class="pick-slider"></m-picker-slider></div>
-      <div class="pick-pivot" role="radiogroup">
-        <m-for each="picker.appearances" as="a"><button role="radio" m-class:on="{{a.selected}}" m-attr:aria-checked="{{a.selected}}" m-attr:title="{{a.label}}" m-attr:aria-label="{{a.label}}" m-action="picker.run" m-arg="{{a.id}}">{{a.short}}</button></m-for>
+      <div class="pick-looks">
+        <div class="pick-pivot" role="radiogroup">
+          <m-for each="picker.appearances" as="a"><button role="radio" m-class:on="{{a.selected}}" m-attr:aria-checked="{{a.selected}}" m-attr:title="{{a.label}}" m-attr:aria-label="{{a.label}}" m-action="picker.run" m-arg="{{a.id}}">{{a.short}}</button></m-for>
+        </div>
+        <button class="pick-own" m-action="picker.run" m-arg="{{picker.own.id}}" m-attr:disabled="{{picker.own.disabled}}" m-attr:title="{{picker.own.hint}}">{{picker.own.label}}</button>
       </div>
       <div class="pick-set"><span class="pick-label">{{picker.texture.label}}</span><span class="pick-value">{{picker.texture.text}}</span></div>
       <div class="pick-row">

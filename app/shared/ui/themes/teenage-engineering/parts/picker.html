@@ -9,7 +9,7 @@
         <button class="pick-step" m-attr:title="{{picker.prev.label}}" m-attr:aria-label="{{picker.prev.label}}" m-action="picker.run" m-arg="{{picker.prev.id}}"><!-- icon: chevron-left --><svg></svg></button>
         <button class="pick-step" m-attr:title="{{picker.next.label}}" m-attr:aria-label="{{picker.next.label}}" m-action="picker.run" m-arg="{{picker.next.id}}"><!-- icon: chevron-right --><svg></svg></button>
       </div>
-      <div class="pick-glass"><h2 class="pick-title">{{picker.title}}</h2>
+      <div class="pick-glass"><div class="pick-title"><h2>{{picker.title}}</h2><button class="pick-own" m-action="picker.run" m-arg="{{picker.own.id}}" m-attr:disabled="{{picker.own.disabled}}" m-attr:title="{{picker.own.hint}}">{{picker.own.label}}</button></div>
         <m-picker-field m-variant="cells" class="pick-field"></m-picker-field></div>
       <div class="pick-row">
         <span class="pick-words">{{picker.colors.countLabel}}</span>

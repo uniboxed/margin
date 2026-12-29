@@ -48,7 +48,7 @@ fn every_vector_through_the_entry_with_the_macs_sorter() {
 #[test]
 fn the_ffi_entry_is_library_js() {
     assert_eq!(rules(std::ptr::null(), "nope", &json!([])), json!({ "error": "no function nope" }));
-    assert_eq!(rules(std::ptr::null(), "actions", &json!([]))["value"].as_array().map(Vec::len), Some(64));
+    assert_eq!(rules(std::ptr::null(), "actions", &json!([]))["value"].as_array().map(Vec::len), Some(65));
     // Ties by the person's sorter (en-US here): `a` < `A` < `b`, `_` before `-`.
     let values =
         json!({ "spaces": { "b": { "name": "B" }, "A": { "name": "A" }, "a": { "name": "a" }, "x_1": {}, "x-1": {} } });
@@ -286,7 +286,7 @@ fn the_library_object_through_the_ffi_called_back_into() {
     assert_eq!(appearance(l, 1), 2, "a dark alone (no colour picked yet): dark");
     set(json!(null));
     assert_eq!(appearance(l, 1), 0, "none again");
-    assert_eq!(lib_call(l, json!({ "type": "actions" }))["actions"].as_array().map(Vec::len), Some(64));
+    assert_eq!(lib_call(l, json!({ "type": "actions" }))["actions"].as_array().map(Vec::len), Some(65));
     let refused = lib_call(l, json!({ "type": "perform", "action": "renameSpace", "payload": { "spaceId": "none" } }));
     assert_eq!((refused["ok"].clone(), refused["error"].clone()), (json!(false), json!("no such space")));
     // The stored rev and the values (Library.swift's reads: all, or one collection's).
@@ -349,6 +349,29 @@ fn without_callbacks_library_swifts_defaults() {
         .and_then(|s| s.set.item("spaces", id).map(|i| i.updated_at))
         .expect("stored");
     assert!(at > 1.7e12, "stored at the wall clock's ms: {at}");
+    // SAFETY: from margin_library_new, freed once.
+    unsafe { margin_library_free(l) };
+}
+
+#[test]
+fn the_themes_margin_has_said_through_the_ffi() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let root = dir.path().to_string_lossy().to_string();
+    // SAFETY: the root's bytes; no ctx needed.
+    let l =
+        unsafe { margin_library_new(root.as_ptr(), root.len(), false, std::ptr::null_mut(), None, None, None, None) };
+    let ask =
+        |action: &str, payload: Value| lib_call(l, json!({ "type": "perform", "action": action, "payload": payload }));
+    let made = ask("createSpace", json!({ "name": "A", "color": "#ff8800", "theme": "gone" }));
+    let id = made["result"]["spaceId"].clone();
+    ask("renameSpace", json!({ "spaceId": id, "background": { "colors": ["#ff8800"] } }));
+    assert_eq!(lib_call(l, json!({ "type": "themes", "ids": ["mine", 5] })), json!({ "log": [] }));
+    let named = ask("renameSpace", json!({ "spaceId": id, "name": "B", "theme": null }));
+    assert_eq!(named["ok"], json!(true));
+    let mut store = margin_core::data::store::DataStore::new(dir.path()).flat();
+    let set = store.load(&margin_core::data::library::key()).expect("stored");
+    let space = set.set.item("spaces", id.as_str().expect("an id")).and_then(|i| i.value.as_ref());
+    assert_eq!(space.expect("kept")["background"]["colors"], json!(["#ff8800"]), "a theme that isn't there: no change");
     // SAFETY: from margin_library_new, freed once.
     unsafe { margin_library_free(l) };
 }

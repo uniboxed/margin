@@ -8,8 +8,8 @@
 //   or analogous (38°; with three, 38° each way). Margin's angles: Arc's own weren't read.
 // - A background read from storage keeps its colours as they are (`free`) until the key moves or the rule or count
 //   changes; then the others follow again. A preset sets the key to its exact colour.
-// - What's saved (`backgroundFrom`) goes through the model's own reading (extension/state/model.ts backgroundOf), so
-//   the picker never sends what the library would read otherwise; none (no colour, no picture): null, the theme's own.
+// - What's saved (`backgroundFrom`) goes through the model's own reading (extension/shared/space-background.ts), so
+//   the picker never sends what the library would read otherwise; none (no colour, picture or appearance): null, the theme's own.
 import { backgroundOf, BG_TEXTURES } from '../../../../extension/shared/space-background.ts';
 import { hexToRgb, oklch, oklchOf, rgbToHex } from '../color.ts';
 import { SPACE_COLORS } from '../behaviors/menu-items.ts';
@@ -104,13 +104,16 @@ export function stateOf(bg: SpaceBackground | null | undefined, own: string | nu
   };
 }
 
-/** What's saved for the state: the model's reading of it; null for none (no colour and no picture). */
+/** What's saved for the state: the model's reading of it; null for none (no colour, picture or appearance). */
 export function backgroundFrom(s: PickerState): SpaceBackground | null {
   return backgroundOf({
     colors: s.colors, wheel: s.wheel, intensity: s.intensity, texture: s.texture, amount: s.amount, appearance: s.appearance,
     ...(s.image ? { image: s.image } : {}),
   });
 }
+
+/** Whether the space wears the theme's own ground: no colour, picture or appearance chosen. */
+export const isOwn = (s: PickerState) => !s.colors.length && !s.image && s.appearance === 'auto';
 
 // ---- the edits ---------------------------------------------------------------------------------------------------
 
@@ -142,6 +145,9 @@ export function removeColor(s: PickerState): PickerState {
   if (s.colors.length === 1) return { ...s, colors: [], free: false };
   return follow(s, s.key!, s.colors.length - 1, s.colors[0]);
 }
+
+/** The theme's own ground again: nothing chosen, as a space that never had a background. */
+export const themesOwn = (s: PickerState): PickerState => (isOwn(s) ? s : stateOf(null, s.own));
 
 /** The rule the others follow: complementary ⇄ analogous (they follow it at once). */
 export function toggleWheel(s: PickerState): PickerState {

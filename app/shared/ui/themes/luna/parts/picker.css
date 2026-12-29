@@ -57,5 +57,6 @@
 .luna .picker.dropping .picker-body { outline: 2px solid #fbc761; outline-offset: -4px; }
 
 .luna .picker-foot { flex: none; display: flex; justify-content: flex-end; gap: 6px; padding: 12px; }
+.luna .picker-own { margin-right: auto; }
 @media (max-width: 480px) { .luna .picker { width: 260px; } }
 @media (prefers-reduced-motion: no-preference) { .luna .picker { animation: luna-in 80ms linear; } }

@@ -25,7 +25,7 @@
 //   theme.export { id }     a theme that's here (never one of Margin's own) saved as a .margintheme file where the person
 //                           says (NSSavePanel), as it's stored; its line as theirs (`themeExport:<id>`).
 //   theme.remove { id }     gone from the store (and its link); Margin's settings and every linked copy
-//                           whose theme it was set back to Arcadia.
+//                           whose theme it was set back to Arcadia, a space whose own it was to Margin's.
 //
 // A linked folder is followed by FSEvents (`FolderWatch`). On each change it's read again within the import's caps
 // and handed to a Margin window's page, which checks it with the same code as every load (ui/theme-import.ts) and
@@ -340,8 +340,10 @@ extension Shell {
             for entry in links.values where (entry.mirror.value("settings") as? JSONObject)?["theme"] as? String == id {
                 Task { _ = try? await entry.connection.request(type: "updateSettings", payload: ["patch": ["theme": "arcadia"]], windowId: nil) }
             }
+            // (A space that had it as its own has the profile's from now on, with the background it had there.)
+            library.perform("forgetTheme", ["themeId": id])
             themesListChanged()
-            marginWindows?.themeStored() // (a space that had it: drawn with the next one down, hostedTheme)
+            marginWindows?.themeStored()
         default:
             Diagnostics.note("\(name) isn't the app's yet")
         }
@@ -385,6 +387,7 @@ extension Shell {
     // The index changed: every Margin window and every linked copy told; and the theme store's page, if it was shown, what each
     // store theme is now (installed, an update, yours).
     func themesListChanged() {
+        sayThemesToLibrary()
         marginWindows?.tellThemes()
         for entry in links.values { themesTellCopy(entry) }
         if userThemes.storeShown?["state"] as? String == "ready" {
@@ -393,6 +396,8 @@ extension Shell {
             marginWindows?.tell(jsonString(shown.merging(["type": "themeStore"]) { $1 }) ?? "{}")
         }
     }
+
+    func sayThemesToLibrary() { library.setThemes(userThemes.store.list().compactMap { $0["id"] as? String }) }
 
     // What a store request came to, for the Settings line `key` (a field's id): `{ type: "themeStoreResult", key, ok,
     // message?, data? }` (the page words what was done).

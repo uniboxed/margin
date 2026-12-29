@@ -23,6 +23,9 @@ export interface Space {
   /** its background (Edit Theme Color, M2.9: docs/SPACE-BACKGROUNDS.md), as state/model.ts backgroundOf reads it;
    *  none: the theme's own */
   background?: SpaceBackground;
+  /** its color is one picked for a background it isn't shown with any more: its theme is drawn in its own color
+   *  (app/shared/ui/space-theme.ts themeColor; margin-core: library/state.rs) */
+  painted?: boolean;
 }
 /** A space's background, read by state/model.ts backgroundOf (margin-core: library/state.rs background_of). */
 export interface SpaceBackground {

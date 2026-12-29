@@ -41,14 +41,14 @@
 @layer margin-picker {
   :host { gap: 7px; padding: 0 0 9px; overflow: hidden; border: 1px solid #000000; background: var(--n-face); box-shadow: none; }
   :host > :not(header) { margin-inline: 9px; }
-  .field, .swatches button, .thumb, .fits, .slider, [m-thumb], [m-dot], [m-pointer], .wheel, .appearance button, .pm button { border-radius: 0; }
+  .field, .swatches button, .thumb, .fits, .slider, [m-thumb], [m-dot], [m-pointer], .wheel, .own, .appearance button, .pm button { border-radius: 0; }
   .ui-list { background: radial-gradient(circle, var(--n-lo) 0.8px, transparent 1px) 0 0 / 9px 9px, var(--n-list); box-shadow: var(--n-well); }
   [m-picker-empty] { background: linear-gradient(var(--n-list), var(--n-list)) center / 154px 24px no-repeat; color: var(--n-second); opacity: 1; }
   .appearance { gap: 0; }
   .appearance button { width: 34px; height: 28px; }
   .pm { gap: 0; }
-  .pm button { width: 30px; height: 26px; }
-  .wheel { top: 4px; height: 26px; padding: 1px 10px 3px; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/20px var(--n-font); }
+  .pm button { width: 30px; height: 26px; margin-top: 4px; }
+  .wheel, .own { top: 4px; height: 26px; padding: 1px 5px 3px; background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); font: 13px/20px var(--n-font); }
   .presets { gap: 4px; }
   .presets .nav { width: 20px; height: 26px; }
   .swatches { gap: 2px; }

@@ -78,7 +78,7 @@
     <!-- (Beside the layer, not in it: a press outside the layer closes the menu and does what it's on.) -->
     <m-if test="palette.newTab">
       <div class="start-more">
-        <span class="start-picture" aria-hidden="true" m-style:--chip-color="{{space.color}}"><span>{{space.emoji}}</span></span>
+        <span class="start-picture" aria-hidden="true" m-style:--chip-color="{{space.chipColor}}"><span>{{space.emoji}}</span></span>
         <nav class="start-places" aria-label="Places">
           <button class="start-place" m-action="space.edit" m-arg="{{space.id}}"><span>{{space.name}}</span></button>
           <button class="start-place" m-action="library.open"><span>Library</span></button>

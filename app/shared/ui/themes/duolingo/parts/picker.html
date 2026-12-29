@@ -3,7 +3,7 @@
        intensity as a lesson's bar in ten steps, and one wide green button. -->
   <template m-part="background-picker">
     <div class="d-paint" role="dialog" m-attr:aria-label="{{picker.title}}" m-class:dropping="{{picker.picture.dropping}}">
-      <h2 class="d-paint-head">{{picker.title}}</h2>
+      <div class="d-paint-head"><h2>{{picker.title}}</h2><button class="d-own" m-action="picker.run" m-arg="{{picker.own.id}}" m-attr:disabled="{{picker.own.disabled}}" m-attr:title="{{picker.own.hint}}">{{picker.own.label}}</button></div>
       <div class="d-choose" role="radiogroup" m-attr:aria-label="{{picker.appearanceLabel}}">
         <m-for each="picker.appearances" as="a" key="id"><button role="radio" m-action="picker.run" m-arg="{{a.id}}" m-attr:aria-checked="{{a.selected}}" m-attr:title="{{a.label}}">{{a.short}}</button></m-for>
       </div>

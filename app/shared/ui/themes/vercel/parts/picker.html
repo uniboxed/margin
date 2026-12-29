@@ -10,8 +10,8 @@
         </div>
       </header>
       <m-picker-field class="vp-field" m-variant="cells"></m-picker-field>
-      <div class="vp-row">
-        <span class="vp-quiet">{{picker.colors.countLabel}}</span>
+      <div class="vp-row vp-colors">
+        <button class="v-button vp-small vp-own" m-action="picker.run" m-arg="{{picker.own.id}}" m-attr:disabled="{{picker.own.disabled}}" m-attr:title="{{picker.own.hint}}">{{picker.own.label}}</button>
         <m-if test="picker.colors.hasRule"><button class="v-button vp-small" m-action="picker.run" m-arg="{{picker.colors.rule.id}}" m-attr:aria-label="{{picker.colors.rule.label}}" m-attr:title="{{picker.colors.rule.label}}">{{picker.colors.rule.text}}</button></m-if>
         <span class="vp-pair">
           <button m-action="picker.run" m-arg="{{picker.colors.remove.id}}" m-attr:aria-label="{{picker.colors.remove.label}}" m-attr:title="{{picker.colors.remove.label}}" m-attr:disabled="{{picker.colors.remove.disabled}}"><!-- icon: minus --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"></svg></button>

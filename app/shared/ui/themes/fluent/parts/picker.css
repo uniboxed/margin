@@ -27,10 +27,9 @@
 .fluent .w-spectrum [m-picker-empty] { padding: 0 24px; background: rgb(255 255 255 / 50%); color: #1a1a1a; font: 400 12px/16px var(--k-font); text-align: center; }
 .fluent .w-spectrum [m-knob] { border: 2px solid #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 45%), 0 2px 4px rgb(0 0 0 / 26%); }
 .fluent .w-count { display: grid; grid-template-columns: 32px 32px; gap: 6px; }
-.fluent .w-count-word, .fluent .w-rule { grid-column: 1 / -1; }
+.fluent .w-rule { grid-column: 1 / -1; }
 .arcadia.fluent .w-button.w-square { min-width: 32px; width: 32px; padding: 0; }
 .arcadia.fluent .w-button.w-rule { justify-self: start; min-width: 0; width: max-content; padding-inline: 11px; }
-.fluent .w-count-word { white-space: nowrap; color: var(--w-dim); font: 400 12px/16px var(--k-font); }
 /* The sliders: a line, the accent up to the round thumb with a dot of it inside. */
 .fluent .w-slide { display: grid; grid-template-columns: 68px minmax(0, 1fr) 40px; gap: 8px; align-items: center; min-height: 28px; }
 .fluent .w-slide-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

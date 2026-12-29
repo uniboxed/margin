@@ -9,7 +9,7 @@
       <m-picker-field class="bk-field" m-variant="cells"></m-picker-field>
       <div class="bk-cells bk-count-row">
         <button class="bk-one" m-action="picker.run" m-arg="{{picker.colors.remove.id}}" m-attr:disabled="{{picker.colors.remove.disabled}}" m-attr:aria-label="{{picker.colors.remove.label}}"><!-- icon: minus --><svg></svg></button>
-        <span class="bk-said">{{picker.colors.countLabel}}</span>
+        <button class="bk-said" m-action="picker.run" m-arg="{{picker.own.id}}" m-attr:disabled="{{picker.own.disabled}}" m-attr:title="{{picker.own.hint}}">{{picker.own.label}}</button>
         <button class="bk-one" m-action="picker.run" m-arg="{{picker.colors.add.id}}" m-attr:disabled="{{picker.colors.add.disabled}}" m-attr:aria-label="{{picker.colors.add.label}}"><!-- icon: plus --><svg></svg></button>
         <m-if test="picker.colors.hasRule"><button class="bk-rule" m-action="picker.run" m-arg="{{picker.colors.rule.id}}" m-attr:title="{{picker.colors.rule.label}}">{{picker.colors.rule.text}}</button></m-if>
       </div>

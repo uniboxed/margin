@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, ARCADIA } from './package.ts';
+import { cardGround } from '../../app/shared/ui/theme-grounds.ts';
 import type { Harness } from './harness.ts';
 
 declare const T: Harness;
@@ -274,6 +275,29 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await openAt('spaces');
         assert.equal(await page.locator('.library .inert, .library [title*="not in Margin"]').count(), 0);
         await ev(() => T.rtDispatch('library.close'));
+        assert.deepEqual(errors, []);
+      });
+
+      await t.test("another space's card uses its own theme and leaves the last background's color behind", async () => {
+        const colors = await ev(async () => {
+          const features = { spaceThemes: true, themeScheme: true, madeThemes: [{ id: 'made-rain', name: 'Rain', base: 'arcadia' }] };
+          T.mountRuntime({ width: 1180, height: 720, container: 'document', hosted: true, appWindow: true, mode: 'fullscreen', platform: { browser: 'safari', os: 'mac', app: true, features } });
+          const rt = (window as any).__rt, s = rt.mock.state, other = s.spaces.find((sp: any) => sp.id !== rt.runtime.vm.space.id).id;
+          const settings = { ...s.settings, theme: 'arcadia', themes: { 'made-rain': { marginScheme: 'dark' } } };
+          T.rtDispatch('library.open');
+          T.rtDispatch('library.section', 'spaces');
+          const colors = [];
+          for (const theme of ['arcadia', 'made-rain']) {
+            const spaces = s.spaces.map((sp: any) => sp.id === other ? { ...sp, theme, color: '#ff7a1a', painted: true, background: null } : sp);
+            rt.mock.state = { ...s, settings, spaces };
+            rt.host.setState(rt.mock.state);
+            await T.rtFrames(3);
+            const card = [...document.querySelectorAll<HTMLElement>('.lib-card')].find((c) => c.dataset.spaceId === other)!;
+            colors.push(card.style.getPropertyValue('--m-bg'));
+          }
+          return colors;
+        });
+        assert.deepEqual(colors, (['light', 'dark'] as const).map((scheme) => cardGround('arcadia', '', scheme)!.vars['--m-bg']));
         assert.deepEqual(errors, []);
       });
     } finally { await browser.close(); }

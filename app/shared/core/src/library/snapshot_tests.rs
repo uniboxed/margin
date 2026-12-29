@@ -302,4 +302,12 @@ fn a_space_s_background_in_the_text_and_the_values() {
     assert_eq!(stored["spaces"]["a"]["background"], parsed["spaces"][0]["background"], "stored as drawn");
     let none = json!({ "spaces": { "a": { "name": "A", "order": 0, "background": { "colors": [] } } } });
     assert!(!snapshot(none.as_object().unwrap(), &CodePointOrder).contains("background"), "none: no key");
+    // A color picked for a background it isn't shown with any more: said, and kept, there and in a theme it has left.
+    let left = json!([{ "theme": "luna", "color": "#f7c7d3", "painted": true }]);
+    let painted = json!({ "spaces": { "a": { "name": "A", "emoji": "", "color": "#f7c7d3", "order": 0, "painted": true, "backgrounds": left } } });
+    let text = snapshot(painted.as_object().unwrap(), &CodePointOrder);
+    assert!(text.contains(r##""color":"#f7c7d3","browser":"safari","profile":null,"painted":true}"##), "{text}");
+    let s = state_of(painted.as_object().unwrap(), &CodePointOrder);
+    let stored = crate::library::values::values_of(&s, &serde_json::Map::new());
+    assert_eq!((&stored["spaces"]["a"]["painted"], &stored["spaces"]["a"]["backgrounds"]), (&json!(true), &left));
 }
