@@ -1,15 +1,16 @@
 // The command bar and what stands beside it, as a person goes through them (headless, Playwright's WebKit and Chromium):
 // a row chosen by key or pointer stays under the hand as the engine's answers come late; the list keeps its height while
-// typing goes on; no bar behind a question of Margin's; what's marked in the field never closes it; a notice up is read
-// and pressed over it; an Undo comes back after a word without a button; the players keep their places under the pointer;
-// a long address in a hint is one line; Quick Tab says why it opens nothing. And in the themes whose bar is their own
-// (Windows 7, Windows XP, One UI): all of it in the window, whatever the sidebar does, with the Start menu's places
-// pressed. `npm run test:theme`.
+// typing goes on; no bar behind a question of Margin's; what's marked in the field never closes it; an Undo comes back
+// after a word without a button; the players keep their places under the pointer; a long address in a hint is one line;
+// Quick Tab says why it opens nothing. In every theme: a notice's button, and a toast's, pressed over the bar, which stays
+// with what's typed. And in the themes whose bar is their own (Windows 7, Windows XP, One UI): all of it in the window,
+// whatever the sidebar does, each button of the Start menu pressed. `npm run test:theme`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit, type Page } from 'playwright';
+import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, ARCADIA } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA } from './package.ts';
 import { eventually, scaled } from '../support/wait.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 
@@ -18,7 +19,8 @@ const script = harnessScript();
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const dirOf = (id: string) => ARCADIA.replace(/arcadia(?=[^/]*\/?$)/, id);
 
-async function open(page: Page, id: string, size: { width: number, height: number }, hidden = false) {
+type Size = { width: number, height: number };
+async function open(page: Page, id: string, size: Size, hidden = false) {
   page.setDefaultTimeout(scaled(4000));
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -26,6 +28,10 @@ async function open(page: Page, id: string, size: { width: number, height: numbe
   await page.setContent('<!doctype html><body style="margin:0"></body>');
   await page.addScriptTag({ content: script });
   assert.ok((await page.evaluate(({ p, i }) => T.loadBuiltin(p, i), { p: themeForPage(dirOf(id)), i: id })).ok);
+  await mount(page, size, hidden);
+  return errors;
+}
+async function mount(page: Page, size: Size, hidden = false) {
   await page.evaluate(({ width, height, hidden }) => {
     T.mountRuntime({ width, height, container: 'document', hosted: true, appWindow: true, mode: 'fullscreen', platform: { browser: 'safari', os: 'mac', app: true, features: { history: true } },
       prepare(mock) {
@@ -38,7 +44,6 @@ async function open(page: Page, id: string, size: { width: number, height: numbe
     if (hidden) { Object.assign(rt.host, { pageOutside: false, sidebarDocked: false }); T.rtSettings({ sidebarPinnedOpen: false }); }
   }, { ...size, hidden });
   if (hidden) await page.waitForFunction(() => (window as any).__rt.runtime.vm.window.sidebar === 'hidden');
-  return errors;
 }
 const bar = (page: Page, options: object = { newTab: true }) => page.evaluate((o) => (window as any).__rt.runtime.openPalette(o), options);
 const answer = (page: Page, query: string, items: string[]) => page.evaluate((search) => T.rtPatch({ search: { ...search, engine: { id: 'google', name: 'Google' } } }), { query, items });
@@ -157,17 +162,6 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual((await page.evaluate(() => T.rtSent())).filter(([type]) => type === 'undo').map(([, p]) => p.id), [2]);
       });
 
-      await t.test('a notice stands over the bar: its button is pressed there', async () => {
-        await page.evaluate(() => T.rtSetUi({ notice: { id: 'n1', text: 'Margin can’t reach Safari.', actions: [{ id: 'ok', label: 'OK', primary: true }] } }));
-        const button = page.locator('m-notice button').last();
-        await button.waitFor();
-        await bar(page);
-        assert.equal(await button.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), true);
-        await page.keyboard.press('Escape');
-        await closed();
-        await page.evaluate(() => T.rtSetUi({ notice: null }));
-      });
-
       await t.test('two players: one paused under the pointer keeps its place, so the next press plays it again', async () => {
         const source = (tabId: number, extra = {}) => ({ id: `tab:${tabId}`, source: 'tab', tabId, title: `Song ${tabId}`, subtitle: 'The Band', playing: true, muted: false, canPrev: true, canNext: true, updatedAt: 1000 + tabId, pausedAt: null, ...extra });
         const ids = await page.evaluate(() => { const { front, today } = T.rtMedia(); return today.filter((id) => id !== front).slice(0, 2) as number[]; });
@@ -229,6 +223,77 @@ for (const [name, engine] of ENGINES) {
     } finally { await browser.close(); }
   });
 
+  test(`every theme: a notice's button and a toast's are pressed over the bar, which stays as it was, in ${name}`, { skip: absent(engine) }, async (t) => {
+    const browser = await engine.launch({ headless: true });
+    const size = { width: 1280, height: 800 };
+    try {
+      for (const [id] of themesInScope(PACKAGE_THEMES.map((id) => [id] as const))) await t.test(id, async () => {
+        const page = await browser.newPage({ viewport: size, reducedMotion: 'reduce' });
+        const errors = await open(page, id, size);
+        const press = async (what: string) => {
+          const button = page.locator(what).last();
+          await button.waitFor();
+          const at = await button.evaluate((el) => { const r = el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return { x, y, hit: el.contains(document.elementFromPoint(x, y)) }; });
+          assert.ok(at.hit, `${what}: nothing over it`);
+          await page.mouse.click(at.x, at.y);
+          const now = await page.evaluate(() => { const { ui, vm } = (window as any).__rt.runtime; return [ui.palette.open, ui.palette.query, document.activeElement === document.querySelector('[m-input="palette"]'), !!vm.notice, !!vm.toast]; });
+          assert.deepEqual(now, [true, 'lisbon', true, false, false], `${what}: pressed, and the bar as it was, the keys in its field`);
+        };
+        const notice = (id: string) => page.evaluate((id) => {
+          T.rtSetUi({ notice: { id, text: 'Margin can’t reach Safari.', actions: [{ id: 'never', label: 'Don’t show again' }, { id: 'ok', label: 'OK', primary: true }] } });
+          return document.querySelector('m-notice > *')!.getBoundingClientRect().top;
+        }, id);
+        const top = await notice('n1');
+        await bar(page);
+        await page.locator('[m-input="palette"]').fill('lisbon');
+        // (Nor over the field: where its corner is the bar's too, it's at the window's foot meanwhile.)
+        assert.ok(await page.evaluate(() => {
+          const [a, b] = ['m-notice > *', '[m-input="palette"]'].map((s) => document.querySelector(s)!.getBoundingClientRect());
+          return a.bottom <= innerHeight && (a.left >= b.right || a.right <= b.left || a.top >= b.bottom || a.bottom <= b.top);
+        }), 'the field in sight');
+        await press('m-notice button:not([aria-label])');
+        await page.evaluate(() => { const w = window as any; w.__rt.runtime.showToast('Download finished', { ms: 60_000, action: { label: 'Open', run: () => { w.__opened = true; } } }); });
+        await press('m-toast:not([hidden]) button:not([aria-label])');
+        assert.equal(await page.evaluate(() => (window as any).__opened), true);
+        await notice('n2');
+        await page.keyboard.press('Escape');
+        assert.deepEqual(await page.evaluate(() => [(window as any).__rt.runtime.ui.palette.open, document.querySelector('m-notice > *')!.getBoundingClientRect().top]), [false, top], 'the bar closed: the notice in its own place');
+        assert.deepEqual(errors, []);
+        await page.close();
+      });
+    } finally { await browser.close(); }
+  });
+
+  for (const id of ['aero', 'luna']) {
+    test(`${id}: each button of its Start menu does what it says and closes it, in ${name}`, { skip: absent(engine) }, async () => {
+      const browser = await engine.launch({ headless: true });
+      const size = { width: 1280, height: 720 };
+      try {
+        const page = await browser.newPage({ viewport: size, reducedMotion: 'reduce' });
+        const errors = await open(page, id, size);
+        const seen: Record<string, unknown> = {};
+        for (let i = 0; ; i++) {
+          await mount(page, size);
+          await bar(page);
+          const at = await page.evaluate((i) => {
+            T.rtSentClear();
+            const el = document.querySelectorAll('.start-more button')[i], r = el?.getBoundingClientRect();
+            return el ? { name: (window as any).__rt.runtime.view.actionOf(el).name as string, x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;
+          }, i);
+          if (!at) break;
+          await page.mouse.click(at.x, at.y);
+          await page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open);
+          // (What it asked for, or what's drawn now.)
+          seen[at.name] = await page.evaluate(() => { const { ui, vm } = (window as any).__rt.runtime; const [type, p] = T.rtSent().at(-1) ?? []; return vm.library.open ? 'library' : ui.editor ? 'editor' : ui.newSpace ? 'newSpace' : [type, p?.page ?? p?.settings ?? p?.spaceId].filter((x) => x != null).join(' '); });
+        }
+        assert.deepEqual(seen, id === 'aero'
+          ? { 'space.edit': 'editor', 'library.open': 'library', 'activity.downloads': 'downloads', 'activity.media': 'media', 'archive.open': 'openLauncher', 'newSpace.open': 'newSpace', 'themes.open': 'openMarginPage themes', 'settings.open': 'openLauncher true', 'window.new': 'newWindow' }
+          : { 'space.switch': 'setSpace studio', 'library.open': 'library', 'settings.open': 'openLauncher true', 'themes.open': 'openMarginPage themes', 'newSpace.open': 'newSpace', 'palette.close': '' });
+        assert.deepEqual(errors, []);
+      } finally { await browser.close(); }
+    });
+  }
+
   for (const id of ['aero', 'luna', 'one-ui']) {
     test(`${id}: its command bar in the window at every size, the sidebar away or not, on either side, in ${name}`, { skip: absent(engine) }, async () => {
       const browser = await engine.launch({ headless: true });
@@ -245,7 +310,7 @@ for (const [name, engine] of ENGINES) {
                 const inside = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; };
                 const hit = (el: Element) => { const r = el.getBoundingClientRect(), at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!at && (el.contains(at) || at.contains(el)); };
                 const box = document.querySelector('.palette')!, field = document.querySelector('[m-input="palette"]')!, r = box.getBoundingClientRect();
-                const places = [...document.querySelectorAll('.start-place')].filter((p) => p.getBoundingClientRect().width > 0);
+                const places = [...document.querySelectorAll('.start-more button')].filter((p) => p.getBoundingClientRect().width > 0);
                 return { box: [r.x, r.y, r.right, r.bottom].map(Math.round), inside: inside(box), field: inside(field) && hit(field), places: places.length, dead: places.filter((p) => !p.contains(document.elementFromPoint(p.getBoundingClientRect().x + p.getBoundingClientRect().width / 2, p.getBoundingClientRect().y + p.getBoundingClientRect().height / 2))).map((p) => p.textContent!.trim()) };
               });
               assert.ok(seen.inside && seen.field, `${said}: ${JSON.stringify(seen)}`);

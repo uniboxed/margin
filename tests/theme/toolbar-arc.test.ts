@@ -17,14 +17,14 @@ const tintScript = buildSync({ entryPoints: ['extension/content/toolbar-tint.ts'
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const SITE = 'https://www.example.org/a';
 
-async function mount(page: Page, width: number, url = SITE, replies: Record<string, unknown> = {}) {
+async function mount(page: Page, width: number, url = SITE, replies: Record<string, unknown> = {}, settings: Record<string, unknown> = {}) {
   await page.route('**/*', (route) => route.abort());
   await page.setContent('<!doctype html><body style="margin:0"></body>');
   await page.addScriptTag({ content: script });
   await page.evaluate((pkg) => T.loadBuiltin(pkg, 'arcadia'), themeForPage(ARCADIA));
-  await page.evaluate(({ width, url, replies }) => T.mountRuntime({ width, replies, height: 600, container: 'document', hosted: true, appWindow: true, mode: 'fullscreen',
-    platform: { browser: 'safari', os: 'mac', app: true, features: { newSplit: true } }, settings: { pageToolbar: true, sidebarPinnedOpen: true },
-    prepare(mock) { mock.state.tabs[1000].url = url; } }), { width, url, replies });
+  await page.evaluate(({ width, url, replies, settings }) => T.mountRuntime({ width, replies, height: 600, container: 'document', hosted: true, appWindow: true, mode: 'fullscreen',
+    platform: { browser: 'safari', os: 'mac', app: true, features: { newSplit: true } }, settings: { pageToolbar: true, sidebarPinnedOpen: true, ...settings },
+    prepare(mock) { mock.state.tabs[1000].url = url; } }), { width, url, replies, settings });
   await page.locator('m-page-toolbar').first().waitFor();
 }
 // Each bar's seen buttons: their middles from its left edge, and from its right one.
@@ -311,7 +311,8 @@ for (const [name, engine] of ENGINES) {
     const browser = await engine.launch({ headless: true });
     try {
       const page = await browser.newPage({ viewport: { width: 1200, height: 600 } });
-      await mount(page, 1200);
+      // (A sidebar of the usual width takes less in the smallest of these windows, and the bar is wider.)
+      await mount(page, 1200, SITE, {}, { themes: { arcadia: { sidebarWidth: 220 } } });
       for (const pins of [0, 3]) {
         await page.evaluate((n) => T.rtSettings({ toolbarPins: Array.from({ length: n }, (_, i) => JSON.stringify({ id: 'org.' + i, name: 'Pin ' + i, profile: '' })) }), pins);
         const [bar] = await bars(page);
@@ -326,8 +327,6 @@ for (const [name, engine] of ENGINES) {
         near(boxes[1][0] - boxes[0][0], 20, 'the address from Copy URL');
         assert.deepEqual([boxes[0][1], boxes[0][2], boxes[1][2]], [24, 24, 24]);
       }
-      // (A narrow sidebar: one of 260 takes less in the smallest of these windows, and the bar is wider.)
-      await page.evaluate(() => T.rtSettings({ sidebarWidth: 200 }));
       const sidebar = 1200 - (await bars(page))[0].width;
       for (const [width, gone] of [[600, []], [420, []], [360, ['reload']], [290, ['reload', 'controls', 'copy']]] as const) {
         await page.setViewportSize({ width: Math.round(width + sidebar), height: 600 });

@@ -42,7 +42,7 @@ const APPS = [
 ];
 const ART = `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2b2350"/><circle cx="42" cy="22" r="11" fill="#f2b36b"/><path d="M0 46q16-12 32 0t32 0v18H0z" fill="#7d5bd0"/><path d="M0 54q16-10 32 0t32 0v10H0z" fill="#4a3796"/></svg>')}`;
 
-type Library = { full?: boolean, spaces?: number, empty?: boolean, page?: string, split?: number, axis?: 'horizontal' | 'vertical', tree?: unknown, appInFront?: boolean, archive?: boolean, background?: unknown, sound?: boolean, varied?: boolean, plain?: boolean, names?: string[], quiet?: boolean };
+type Library = { full?: boolean, spaces?: number, empty?: boolean, page?: string, split?: number, axis?: 'horizontal' | 'vertical', ratios?: number[], tree?: unknown, appInFront?: boolean, archive?: boolean, background?: unknown, sound?: boolean, varied?: boolean, plain?: boolean, names?: string[], quiet?: boolean };
 
 const NAMES = ['Home', 'Studio', 'Lisbon', 'Reading', 'Kitchen', 'Garden', 'Taxes', 'Band', 'Thesis', 'Moving house', 'Films', 'Running', 'Family', 'Side project', 'Wishlist'];
 const EMOJI = ['◆', '●', '▲', '📚', '🍋', '🌿', '🧾', '🎸', '🎓', '📦', '🎬', '', '🏡', '🛠️', '✨'];
@@ -127,7 +127,7 @@ export function library(theme: string, settings: Record<string, unknown>, o: Lib
     // (The pages of the split are the first of the list.)
     const panes = [100, 101, 102, 104].slice(0, o.split);
     for (const id of panes) { delete s.tabs[id].sleeping; delete s.tabs[id].loading; }
-    s.splits = [{ id: 'front', spaceId: 'home', axis: o.axis ?? 'horizontal', panes: panes.map(String), ratios: panes.map(() => 1 / panes.length), ...(o.tree ? { tree: o.tree } : {}) }, ...(s.splits ?? [])];
+    s.splits = [{ id: 'front', spaceId: 'home', axis: o.axis ?? 'horizontal', panes: panes.map(String), ratios: o.ratios ?? panes.map(() => 1 / panes.length), ...(o.tree ? { tree: o.tree } : {}) }, ...(s.splits ?? [])];
   }
   if (o.quiet) for (const t of Object.values(s.tabs as Record<string, any>)) { delete t.audible; delete t.muted; }
   if (o.archive) {
