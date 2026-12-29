@@ -26,7 +26,11 @@ const store = (page: Page) => page.locator('[data-theme-store]');
 const card = (page: Page, id: string) => store(page).locator(`.card[data-id=${id}]`);
 const ids = (page: Page) => store(page).locator('.card').evaluateAll((all) => all.map((c) => (c as HTMLElement).dataset.id));
 const turned = (page: Page) => store(page).locator('.card.turned').evaluateAll((all) => all.map((c) => (c as HTMLElement).dataset.id));
-const sent = (page: Page, type: string) => page.evaluate((t) => T.rtSent().filter(([k]) => k === t).map(([, payload]) => payload), type);
+const asSent = (page: Page, type: string) => page.evaluate((t) => T.rtSent().filter(([k]) => k === t).map(([, payload]) => payload), type);
+/** What was asked for, without which undo it's a step of (`steps`). */
+const sent = async (page: Page, type: string) => (await asSent(page, type)).map(({ undo: _, ...payload }) => payload);
+/** How many ⌘Zs take back what was asked for: the different steps. */
+const steps = async (page: Page, type: string) => new Set((await asSent(page, type)).map((p) => p.undo?.group)).size;
 /** The library's answer to a theme asked for: the space has it now. */
 const give = (page: Page, themes: Record<string, string | null>) => page.evaluate((t) => {
   const { host } = (window as any).__rt;
@@ -124,12 +128,39 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
           assert.equal((await ids(page)).length, PACKAGE_THEMES.length);
           await store(page).getByRole('button', { name: 'In use', exact: true }).click();
           assert.deepEqual(await ids(page), [id]);
+          // Typed in a group: every group is looked in; a group pressed then has what it has, the others' a press away.
+          const elsewhere = PACKAGE_THEMES.find((x) => x !== id && x !== 'arcadia')!, its = (PACKAGE_THEME_NAMES as Record<string, string>)[elsewhere];
+          const pressed = () => store(page).locator('[data-group][aria-pressed=true]').textContent();
+          await find.fill(its);
+          assert.deepEqual([(await ids(page))[0], await pressed()], [elsewhere, 'All']);
+          await store(page).getByRole('button', { name: 'In use', exact: true }).click();
+          assert.deepEqual([await ids(page), await store(page).locator('.say p').textContent()], [[], `No theme in “In use” matches “${its}”.`]);
+          await store(page).locator('.say').getByRole('button').click();
+          assert.equal((await ids(page))[0], elsewhere);
+          assert.equal(await find.evaluate((e) => (e.getRootNode() as ShadowRoot).activeElement === e), true, 'the keys stay in the field');
+          await find.fill('');
+          assert.deepEqual([await ids(page), await pressed()], [[id], 'In use'], 'emptied: the group it was in');
           await store(page).getByRole('button', { name: 'From other people', exact: true }).click();
           assert.match((await store(page).locator('.say').textContent())!, /aren’t offered here yet/);
           await store(page).getByRole('button', { name: 'All', exact: true }).click();
           await store(page).getByLabel('Order').selectOption('name');
           assert.deepEqual(await store(page).locator('.cap b').allTextContents(), [...NAMES].sort((a, b) => a.localeCompare(b, 'en')));
           await store(page).getByLabel('Order').selectOption('margin');
+        });
+
+        await t.test('⌘F: the search field, what\'s in it selected; from a theme\'s page, back on the list', async () => {
+          const find = store(page).getByRole('searchbox');
+          const selected = () => find.evaluate((e: HTMLInputElement) => (e.getRootNode() as ShadowRoot).activeElement === e ? e.value.slice(e.selectionStart!, e.selectionEnd!) : null);
+          await find.fill('a');
+          await store(page).getByLabel('Order').focus();
+          await page.keyboard.press('Meta+f');
+          assert.equal(await selected(), 'a');
+          await store(page).locator('.card .cap').first().click();
+          assert.equal(await store(page).locator('.one').count(), 1);
+          await page.keyboard.press('Meta+f');
+          assert.equal(await store(page).locator('.one').count(), 0);
+          await eventually(async () => assert.equal(await selected(), 'a'));
+          await find.fill('');
         });
 
         const pick = PACKAGE_THEMES.find((x) => x !== id)!, name = (PACKAGE_THEME_NAMES as Record<string, string>)[pick];
@@ -168,6 +199,7 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
           await page.evaluate(() => T.rtSentClear());
           await store(page).getByRole('button', { name: 'Use in Every Space' }).click();
           assert.equal((await sent(page, 'setSpaceTheme')).filter((p) => p.theme === pick).length, spaces);
+          assert.equal(await steps(page, 'setSpaceTheme'), 1, 'one ⌘Z for them all');
         });
 
         await t.test('used in every space: Margin\'s bar says so and takes it back, but not a space given another theme since', async () => {
@@ -185,6 +217,12 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
           assert.deepEqual(await sent(page, 'setSpaceTheme'), all.flatMap((s, i) => (i === 1 ? [] : [{ spaceId: s, theme: [null, 'metro', 'carbon'][i % 3] }])));
           assert.equal(await bar.count(), 0);
           await give(page, Object.fromEntries(all.map((s) => [s, null])));
+          // Taken back with ⌘Z instead: the bar has nothing left to say.
+          await store(page).getByRole('button', { name: 'Use in Every Space' }).click();
+          await give(page, Object.fromEntries(all.map((s) => [s, pick])));
+          assert.equal(await bar.count(), 1);
+          await give(page, Object.fromEntries(all.map((s) => [s, null])));
+          assert.equal(await bar.count(), 0);
         });
 
         await t.test('its options: said how many, saved one by one as they change, seen at once, put back', async () => {
@@ -243,6 +281,13 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
           await eventually(async () => assert.deepEqual((await sent(page, 'updateSettings')).at(-1), { patch: { sidebarSides: { [pick]: 'left' } } }));
           await save(page, { themes: {} });
           assert.equal(await size(), own);
+          // Done at once, so there's a way back beside the words: what they were, and its side.
+          const back = part.getByRole('button', { name: 'Undo Reset' });
+          assert.deepEqual([await part.locator('.again .soft').textContent(), await back.evaluate((e) => (e.getRootNode() as ShadowRoot).activeElement === e)], ['They’re its own again.', true]);
+          await back.click();
+          await eventually(async () => assert.deepEqual((await sent(page, 'updateThemeSettings')).at(-1), { themeId: id, patch: { ...sized.patch, ...(Object.hasOwn(resetPatch(id), 'sidebarWidth') ? { sidebarWidth: 240 } : {}) } }));
+          await eventually(async () => assert.deepEqual((await sent(page, 'updateSettings')).at(-1), { patch: { sidebarSides: { [id]: 'right' } } }));
+          assert.equal(await part.locator('.again').isVisible(), false, 'one undo');
           // Another theme's, which this space doesn't use: said, and tried from there.
           await store(page).getByRole('button', { name: 'Themes', exact: true }).click();
           await card(page, pick).locator('.cap').click();
@@ -256,8 +301,12 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
           assert.deepEqual(await sent(page, 'setSpaceTheme'), [{ spaceId: space, theme: pick }]);
           await give(page, { [space]: pick });
           assert.match((await bar.getByRole('status').textContent())!, new RegExp(`^Trying ${name} in `));
+          // (Over the page's foot, whatever a theme keeps below it at the window's.)
+          const low = await page.evaluate(() => { const root = (window as any).__rt.runtime.view.rootElement(); return [document.querySelector('[data-theme-try]')!.getBoundingClientRect().bottom, root.querySelector('m-page').getBoundingClientRect().bottom]; });
+          assert.ok(low[0] <= low[1], `the bar ends at ${low[0]}, the page at ${low[1]}`);
           await bar.getByRole('button', { name: 'Put Back' }).click();
           assert.deepEqual((await sent(page, 'setSpaceTheme')).at(-1), { spaceId: space, theme: null }, 'it had none of its own');
+          assert.equal(await steps(page, 'setSpaceTheme'), 1, 'tried and put back: nothing left for ⌘Z');
           assert.equal(await bar.count(), 0);
           await give(page, { [space]: null });
           await store(page).getByRole('button', { name: `Try ${name} in` }).click();

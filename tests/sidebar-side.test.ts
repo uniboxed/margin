@@ -84,7 +84,7 @@ test('a theme\'s own side over the one for every theme: chosen, drawn, kept by t
   assert.equal(sidebarSide(LEFT_ONLY, chosenSide({ sidebarSides: { mine: 'right' } }, 'mine')), 'left');
 });
 
-test('Settings: the theme\'s own Sidebar position in its settings (Same as every theme, Left, Right), saved in Margin\'s map', () => {
+test('Settings: the theme\'s own Sidebar position in its settings (as in every theme, Left, Right), saved in Margin\'s map', () => {
   const theme = { id: 'arcadia', name: 'Arcadia', settings: {}, layout: BOTH };
   const fields = (s: Record<string, unknown>, t: any = theme) => settingsFields(s, {}, { theme: t });
   const own = (s: Record<string, unknown>) => fields(s).find((f) => f.id === 'sidebarSideOf:arcadia')!;
@@ -93,7 +93,7 @@ test('Settings: the theme\'s own Sidebar position in its settings (Same as every
   const f = own({ sidebarSide: 'right' });
   assert.equal(f.kind, 'choice');
   assert.equal(f.value, 'all', 'following every theme\'s by default');
-  assert.deepEqual(f.options.map((o) => [o.id, o.label]), [['all', 'Same as every theme (Right)'], ['left', 'Left'], ['right', 'Right']]);
+  assert.deepEqual(f.options.map((o) => [o.id, o.label]), [['all', 'Right, as in every theme'], ['left', 'Left'], ['right', 'Right']]);
   assert.deepEqual(saveField(f, 'left', { sidebarSides: { pixel: 'right' } }), { type: 'updateSettings', payload: { patch: { sidebarSides: { pixel: 'right', arcadia: 'left' } } } });
   const set = own({ sidebarSide: 'right', sidebarSides: { arcadia: 'left', pixel: 'right' } });
   assert.equal(set.value, 'left');

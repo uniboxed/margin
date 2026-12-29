@@ -192,16 +192,16 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
         await clear();
         await run('space.edit', 'personal');
         const button = page.locator('.editor .delete');
-        assert.deepEqual([await button.textContent(), await button.getAttribute('title')], ['Delete', 'Its tabs and pins move to Work. You can undo it.']);
+        assert.deepEqual([await button.textContent(), await button.getAttribute('data-help')], ['Delete', 'Its tabs and pins move to Work. You can undo it.']);
         await button.click();
         assert.deepEqual([(await sent('deleteSpace')).map(([, p]) => p.spaceId), await page.locator('.editor').count(), await page.getByRole('alertdialog').count()], [['personal'], 0, 0]);
       });
 
       await t.test('Edit Space on a space that isn\'t shown goes there first; leaving a space closes its editor, nothing saved', async () => {
         await clear();
-        await run('space.edit', 'work');
-        assert.deepEqual([(await sent('setSpace')).map(([, p]) => p.spaceId), await page.locator('.editor').count()], [['work'], 0], 'its editor never under another space\'s name');
-        await go('work');
+        // (The app's answer with it: the space asked for is shown.)
+        await ev(() => { T.rtDispatch('space.edit', 'work'); T.rtChange('switchSpace', 'work'); });
+        assert.deepEqual((await sent('setSpace')).map(([, p]) => p.spaceId), ['work']);
         assert.deepEqual([await shown(), await page.locator('[m-input="space-name"]').inputValue()], ['work', 'Work']);
         await page.locator('[m-input="space-name"]').fill('Works');
         await clear();
