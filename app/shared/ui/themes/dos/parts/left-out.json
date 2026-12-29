@@ -14,7 +14,6 @@
     "[m-page-toolbar]": "The page's toolbar has its own row; the sidebar gives up nothing for it"
   },
   "title": {
-    "shows {{space.pinsExpanded}}": "The Pinned line in the list (parts/rows.html) shows and folds them",
     "[aria-expanded]": "The space's name is no fold: the Pinned line has the triangle",
     "prefers-reduced-motion": "Nothing in it moves, so there is nothing to keep still",
     "[data-sidebar]": "Off to the side its own rules in look.css and the window place it; the part looks the same",

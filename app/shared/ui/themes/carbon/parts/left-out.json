@@ -7,7 +7,6 @@
   },
   "title": {
     "shows {{space.emoji}}": "The header has the space's name, as a product's in Carbon's shell; its sign is on its tab right under it",
-    "shows {{space.pinsExpanded}}": "The pins fold at their own heading in the table (rows.html)",
     "prefers-reduced-motion": "Nothing in it moves",
     ".iconless": "No sign in the header, so none to do without",
     "[data-sidebar]": "A row of the header, the same docked and out over the page (sidebar.css gives it its place)",

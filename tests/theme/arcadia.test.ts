@@ -2194,7 +2194,9 @@ for (const [engineName, engine] of ENGINES) {
         assert.deepEqual([await ev(() => T.rtSent().length), await ev(() => T.rtPerformed().length)], before, 'nothing asked of the host');
         assert.equal((await ev(() => T.rtUi())).menu, null, 'and no menu');
         assert.equal(await ev(() => T.rtAttr('.title-chevron', 'aria-expanded')), 'false');
-        assert.equal(await ev(() => getComputedStyle(document.querySelector('.pins')!).display), 'none');
+        // (The pin in front stays, as in a closed folder.)
+        const drawn = await ev(() => [...document.querySelectorAll('.pins :is(.pin, .folder):not(.m-row-ghost, [m-closing] *)')].filter((e) => e.getClientRects().length).map((e) => e.classList.contains('active')));
+        assert.ok(drawn.length <= 1 && drawn.every(Boolean), `at most the one in front: ${drawn}`);
         await page.mouse.move(title.x, title.y);
         await page.mouse.click(chevron.x, chevron.y);
         assert.equal(await ev(() => T.rtAttr('.title-chevron', 'aria-expanded')), 'true');

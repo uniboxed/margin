@@ -1,6 +1,5 @@
 {
   "title": {
-    "shows {{space.pinsExpanded}}": "The band over the pinned tabs folds them, as a group's header does in a list (parts/rows.html).",
     "[aria-expanded]": "Nothing in the head folds: the triangle is on the pinned tabs' band (parts/rows.css).",
     "prefers-reduced-motion": "Nothing in the head moves.",
     "[data-sidebar]": "The head has the same place in the sidebar wherever the sidebar is.",

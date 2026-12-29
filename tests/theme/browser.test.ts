@@ -135,6 +135,7 @@ for (const [name, engine] of ENGINES) {
         // (Its space slid in, as a swipe's, with Dia's feel since 2026-12-09: the clicks after it once it's in.)
         await page.waitForFunction(() => !T.rtClasses('[m-swipe="spaces"]')?.some((c) => c === 'm-swiping' || c === 'm-settling'));
         await click('.folder-head', 0);
+        await page.waitForFunction(() => T.rtSent().some(([type]) => type === 'setFolderOpen')); // (its name waits for a second press)
         await click('[aria-label="Back"]');
         await click('.clear');
         await click('[aria-label="Archive and library"]');
