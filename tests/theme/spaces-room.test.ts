@@ -345,9 +345,11 @@ async function compactPanel(stage: Stage, id: string, wrong: string[]) {
     const fit = await pane.evaluate((e) => {
       const box = e.getBoundingClientRect(), mute = e.querySelector('.row-sound')!, close = e.querySelector('.close')!;
       const a = mute.getBoundingClientRect(), b = close.getBoundingClientRect();
-      return b.left >= box.left - 1 && b.right <= a.left + 1 && a.right <= box.right + 1 && [mute, close].every((el) => {
+      // In a wide pane Arcadia puts the speaker before the name and Close after it.
+      const apart = a.right <= b.left + 1 || b.right <= a.left + 1;
+      return apart && [mute, close].every((el) => {
         const r = el.getBoundingClientRect();
-        return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+        return r.left >= box.left - 1 && r.right <= box.right + 1 && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
       });
     });
     if (!fit) wrong.push(`Mute and Close must each be reachable inside their pane at ${width}px`);
