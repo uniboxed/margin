@@ -967,6 +967,13 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   margin: 0 calc(-1 * var(--pad));
   padding: 0 var(--pad);
 }
+/* Seven spaces at 200 pt: 24 for the one in front, 20 each for the rest. The ends draw in first. */
+.arcadia:not(.look) .margin-sidebar .bar:has(.chip:nth-of-type(5)) {
+  --end: clamp(24px, (var(--width) - 162px) / 2, 32px);
+  grid-template-columns: var(--end) minmax(0, 1fr) var(--end);
+  padding-inline: clamp(3px, (var(--width) - 194px) / 2, var(--pad));
+}
+.arcadia:not(.look) .margin-sidebar .bar .bar-button { width: var(--end, 32px); }
 /* (Arc's edge: only while the list goes on under the bar.) */
 .arcadia[m-list-more] .margin-sidebar .bar { box-shadow: 0 -1px 0 var(--bar-rule); }
 .margin-sidebar .bar .archive { justify-self: start; }
@@ -988,11 +995,11 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
      saying when they overflow); else (m-crowded) the space in front's icon in a 24 pt slot and the others as dots
      sharing the rest;
    - the icons 12 px (their ink as Arc's, 14 × 15 pt); the others' greyed and faded, in colour under the pointer on a 28 pt rounded square; a dot 5 pt,
-     the ink at 45% (Arc's 4 pt at 26% is hard to find on a strong colour), a space with no icon in front the ink's own;
+     the ink at 55% (Arc's 4 pt at 26% is hard to find on a strong colour), a space with no icon in front the ink's own;
    - crowded, a dot under the pointer grows into its icon as the front one's shrinks to a dot (230 ms, in and out;
      the slots swap at once, only the icon and the dot move: the compositor's). */
 .margin-sidebar .bar { position: relative; }
-.margin-sidebar .spaces { --dot: color-mix(in srgb, var(--fg) 45%, transparent); display: flex; align-items: center; justify-content: center; min-width: 0; height: 34px; }
+.margin-sidebar .spaces { --dot: color-mix(in srgb, var(--fg) 55%, transparent); display: flex; align-items: center; justify-content: center; min-width: 0; height: 34px; }
 .margin-sidebar .chip {
   flex: 1 1 0;
   display: grid;
@@ -1044,7 +1051,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar .space-title.iconless:hover .emoji { display: none; }
 /* Arc's tooltip over a dot (crowded; measured: none over the icons): 470 ms after the pointer comes, at once, no fade;
    gone at once. Over the bar, 7 pt in: a dark pill in the space's colour, its name in white, its key as light caps.
-   Its profile as a light chip between them (Margin.app's profiles' names; none elsewhere). */
+   Its profile as a light chip between them (Margin.app's profiles' names; none elsewhere), cut before the name is. */
 .margin-sidebar .chip-tip {
   position: absolute;
   z-index: 6; /* (over the mini player and the update's card, which are drawn just above the bar) */
@@ -1069,7 +1076,9 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 }
 .margin-sidebar .chip-tip:not(:has(.tip-keys)) { padding-right: 12px; }
 .margin-sidebar .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.margin-sidebar .tip-profile { flex: none; max-width: 120px; height: 21px; padding: 0 9px; overflow: hidden; border-radius: 10.5px; background: color-mix(in srgb, var(--space-color) 18%, #f4efe1); color: color-mix(in srgb, var(--space-color) 35%, #2b2810); font-size: 12px; line-height: 21px; text-overflow: ellipsis; }
+.margin-sidebar .tip-profile { flex: 0 9999 auto; min-width: 0; max-width: 120px; height: 21px; padding: 0 9px; overflow: hidden; border-radius: 10.5px; background: color-mix(in srgb, var(--space-color) 18%, #f4efe1); color: color-mix(in srgb, var(--space-color) 35%, #2b2810); font-size: 12px; line-height: 21px; text-overflow: ellipsis; }
+.arcadia:not(.look) .margin-sidebar .bar { container: space-bar / inline-size; }
+@container space-bar (width < 172px) { .margin-sidebar .tip-profile { display: none; } }
 .margin-sidebar .tip-keys { display: flex; gap: 3px; }
 .margin-sidebar .tip-key { display: grid; place-items: center; min-width: 19px; height: 19px; padding: 0 4px; border-radius: 5px; background: color-mix(in srgb, var(--space-color) 18%, #f4efe1); color: color-mix(in srgb, var(--space-color) 35%, #2b2810); font-size: 12px; font-weight: 700; box-shadow: inset 0 -1.5px 0 rgba(0, 0, 0, 0.18); }
 /* (In a look over an icon too, where its name isn't written.) */
