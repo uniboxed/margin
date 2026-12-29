@@ -1,11 +1,11 @@
 {
   "format": 2,
-  "id": "geist",
-  "name": "Geist",
+  "id": "vercel",
+  "name": "Vercel",
   "version": "0.1.0",
   "author": "Margin",
   "tagline": "Black, white and one very good typeface",
-  "description": "Black, white and thin gray lines on a grid, set in Geist and Geist Mono: a bar that says where you are, underlined tabs and small dots for what is going on.",
+  "description": "Like Geist, Vercel’s design system: black, white and thin gray lines on a grid, a bar that says where you are, underlined tabs and small dots for what is going on. Set in the Geist typeface.",
   "licence": "Icons: ISC, see icons/LICENSE-Lucide.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "settings": {

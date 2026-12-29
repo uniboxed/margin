@@ -69,14 +69,14 @@ const FLAT = new Set(['material', 'carbon', 'luna', 'metro']);
 /** Favorites that are tiles (the others' are rows, as high as the rest). */
 const TILED = new Set(['arcadia', 'pixel', 'liquid-glass', 'material', 'blocks', 'crowd', 'one-ui', 'dots', 'metro', 'shadcn', 'carbon', 'aqua', 'fluent',
   'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos',
-  'linear', 'geist', 'airbnb', 'duolingo', 'teenage-engineering', 'raycast']);
+  'linear', 'vercel', 'airbnb', 'duolingo', 'teenage-engineering', 'raycast']);
 /** The accent these start with is their own or the Mac's, not the space's color. */
 const OWN_ACCENT = new Set(['arcadia', 'liquid-glass', 'blocks', 'dots', 'aqua', 'aero', 'gray',
   'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos',
-  'linear', 'geist', 'airbnb', 'duolingo', 'teenage-engineering', 'raycast']);
+  'linear', 'vercel', 'airbnb', 'duolingo', 'teenage-engineering', 'raycast']);
 /** No space's color in the ground these start with. */
 const PLAIN_GROUND = new Set(['pixel', 'blocks', 'metro', 'gray', 'ubuntu', 'plasma', 'macintosh', 'nextstep', 'beos', 'dos',
-  'linear', 'geist', 'airbnb', 'duolingo', 'teenage-engineering', 'raycast']);
+  'linear', 'vercel', 'airbnb', 'duolingo', 'teenage-engineering', 'raycast']);
 
 /** Drawn in cells, as a text screen: one size of letters, rows of whole points (its own `lines`), eight papers for a space's color. */
 const CELLS = new Set(['dos']);

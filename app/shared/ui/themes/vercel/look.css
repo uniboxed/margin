@@ -1,5 +1,5 @@
-/* Geist's look on Arcadia's window (looks/base.css): its colours, type and corners. */
-.arcadia.geist {
+/* Vercel's look (its design system is called Geist) on Arcadia's window (looks/base.css): its colours, type and corners. */
+.arcadia.vercel {
   --space-default: #000000;
   --k-font: Geist, Inter, system-ui, sans-serif;
   --k-tint: 0%;

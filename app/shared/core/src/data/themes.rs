@@ -73,7 +73,7 @@ pub const BUILTINS: [&str; 31] = [
     "beos",
     "dos",
     "linear",
-    "geist",
+    "vercel",
     "airbnb",
     "duolingo",
     "teenage-engineering",

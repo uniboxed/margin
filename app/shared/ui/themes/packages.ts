@@ -42,7 +42,7 @@ export const ARCADIA_LOOKS: Readonly<Record<string, Look>> = Object.freeze({
   beos: { cards: true },
   dos: { strip: true, foot: true, lid: true },
   linear: { cards: true },
-  geist: { cards: true },
+  vercel: { cards: true },
   airbnb: { cards: true },
   duolingo: { cards: true },
   'teenage-engineering': { cards: true },
@@ -58,7 +58,7 @@ export const PACKAGE_THEME_NAMES = Object.freeze({ arcadia: 'Arcadia', 'liquid-g
   dots: 'Nothing OS', metro: 'Windows Phone', aqua: 'Mac OS X', aero: 'Windows 7', luna: 'Windows XP', gray: 'Windows 95',
   omarchy: 'Omarchy', ubuntu: 'Ubuntu', plasma: 'KDE Plasma', platinum: 'Mac OS 9',
   macintosh: 'Macintosh', nextstep: 'NeXTSTEP', beos: 'BeOS', dos: 'MS-DOS',
-  linear: 'Linear', geist: 'Geist', airbnb: 'Airbnb', duolingo: 'Duolingo', 'teenage-engineering': 'Teenage Engineering', raycast: 'Raycast' });
+  linear: 'Linear', vercel: 'Vercel', airbnb: 'Airbnb', duolingo: 'Duolingo', 'teenage-engineering': 'Teenage Engineering', raycast: 'Raycast' });
 
 // Where the index of the user's imported themes is kept (storage.local).
 export const USER_THEMES_KEY = 'userThemes';
