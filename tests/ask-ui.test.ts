@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildViewModel, paletteItems } from '../app/shared/ui/view-model.ts';
+import { settingsFields } from '../app/shared/ui/settings-form.ts';
 import { smallState, W } from './ui/fixtures.ts';
 
 import { ASK } from '../app/shared/ui/ask/messages.ts';
@@ -16,6 +17,12 @@ test('Ask replaces the old choices in Settings and marks an unread answer', () =
   assert.equal(vm.settingsTab?.current.label, 'AI');
   assert.deepEqual(vm.settingsForm?.fields.map((f) => f.label), ['Ask in Margin']);
   assert.equal(vm.ask?.dot, true);
+});
+
+test('Edit Theme is next to the store in Appearance, even with Ask switched off', () => {
+  const look = (themeChanges: boolean) => settingsFields({ smartAsk: false }, { themeChanges }, { spaceTheme: 'arcadia' });
+  assert.deepEqual(look(true).slice(0, 2).map((f) => f.label), ['Change Theme…', 'Edit Theme…']);
+  assert.ok(!look(false).some((f) => f.id === 'themeEdit'));
 });
 
 test('the last choice puts the words in Ask, with no completion and only while enabled', () => {

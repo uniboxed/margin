@@ -203,8 +203,10 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
   const options = [...PACKAGE_THEMES.map((id) => ({ id, label: (PACKAGE_THEME_NAMES as Record<string, string>)[id] ?? id })), ...added.map((t) => ({ id: t.id, label: t.name || t.id }))];
   // (In Margin.app's own window a space's theme is chosen in the theme store: ui/theme-store/, where themes from outside
   // are added and removed too.)
-  if (spaced) list.push(field({ id: 'themeStore', kind: 'button', title: 'Theme', label: 'Change Theme…', status: status.theme?.text ?? `This space uses ${options.find((o) => o.id === theme)?.label}.`, error: !!status.theme?.error }));
-  else {
+  if (spaced) {
+    list.push(field({ id: 'themeStore', kind: 'button', title: 'Theme', label: 'Change Theme…', status: status.theme?.text ?? `This space uses ${options.find((o) => o.id === theme)?.label}.`, error: !!status.theme?.error }));
+    if (f.themeChanges) list.push(field({ id: 'themeEdit', kind: 'button', title: 'Colors, letters and tabs', label: 'Edit Theme…' }));
+  } else {
     list.push(field({ id: 'theme', kind: 'choice', label: 'Theme', options: options.map((o) => ({ ...o, selected: o.id === theme })), value: theme, status: status.theme?.text ?? '', error: !!status.theme?.error }));
     list.push(...importFields(f, status, imported));
   }
@@ -690,7 +692,7 @@ const AIR_TRAFFIC_UNDO = 'undoLinkRule';
 type Placed = { id: string, label: string, fields: readonly (string | RegExp)[] };
 const SETTINGS_GROUPS: Readonly<Record<SettingsCategory, readonly Placed[]>> = Object.freeze({
   appearance: [
-    { id: 'look', label: '', fields: ['theme', 'themeStore', 'sidebarSide', 'frameWhenHidden', 'pageToolbar'] },
+    { id: 'look', label: '', fields: ['theme', 'themeStore', 'themeEdit', 'sidebarSide', 'frameWhenHidden', 'pageToolbar'] },
     { id: 'motionGroup', label: 'Motion and feel', fields: ['spaceTransition', 'previewTransition', 'swipeFeedback', 'pickerFeedback', 'instantHighlights'] },
     { id: 'ownSettings', label: '', fields: [/^(themeSettings$|sidebarSideOf:|themeSetting:)/] },
     { id: 'themesGroup', label: 'Your themes', fields: ['themeImport', 'themeImportAbout', 'themeLink', 'themeLinkAbout', /^(userTheme|unlinkTheme|themeShare|removeTheme):/] },
