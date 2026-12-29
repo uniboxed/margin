@@ -106,7 +106,7 @@
 .raycast .rc-key[data-os="windows"] { display: none; }
 .raycast .rc-heading { color: var(--k-muted); font: 500 11.5px/16px var(--k-font); }
 .raycast .rc-count { flex: none; color: var(--k-muted); font: 500 11.5px/16px var(--k-font); font-variant-numeric: tabular-nums; }
-.raycast :is(input, textarea)::selection { background: color-mix(in srgb, var(--rc-blue) 40%, transparent); }
+.raycast :is(input, textarea)::selection, .raycast .margin-sidebar .m-renaming::selection { background: color-mix(in srgb, var(--rc-blue) 40%, transparent); }
 .raycast .letter { --letter-ground: color-mix(in srgb, var(--letter, #6a6a72) 52%, #000000); }
 @supports (color: oklch(from red l c h)) { .raycast .letter { --letter-ground: oklch(from var(--letter, #6a6a72) min(l, .44) min(c, .15) h); } }
 @keyframes raycast-fade { from { opacity: 0; } }

@@ -20,7 +20,7 @@ middle of the page. Menus are its action panel, Settings and the Library its set
 | Search | a row 64 high, words of 18 straight on the glass, a sign at the left, keys in outlined caps at the right | 46 high in the sidebar (words 16.5), 62 in the command bar (words 18) |
 | Headings | 11 to 12, medium, gray, the count beside them in a dimmer gray | Favorites; the space's name and count; Today |
 | Rows | 38 apart, no gap, the slab 8 in from the window's edge, corners 9 to 10; icon 22, title 13 medium, gray subtitle beside it, its kind in gray at the right | 32 in the sidebar with icons of 20 (as Raycast's own narrower lists, its chats and notes), so six of the day's tabs are in view in a window 800 high; 38 in the command bar with icons of 22 |
-| Grid | an extension's grid: tiles on a slab, the chosen one with a bright ring | Favorites from four on (three or fewer are rows), the icon picker, the theme store |
+| Grid | an extension's grid: tiles on a slab, the chosen one with a bright ring | Favorites from four on (three or fewer are rows), the icon picker, the colors in Edit Theme Color, the theme store |
 | Action bar | round pills of darker glass over the list's end, 35 high, 8 in; what Return does in white, Actions in gray, keys in outlined caps of 18 | the same, 34 high |
 | Action panel | over the action bar's right end, about 350 wide, corners 14 to 16, a gray title, rows of 36 with line icons of 16, red words for what deletes | the menus |
 | Extension icons | rounded squares with a gradient and a white sign | the spaces, the commands, the Library's sections, Settings' pages |
@@ -48,8 +48,8 @@ action bar; the list ends fading under both, and the tab in front is always scro
 
 ## Options
 
-Its glass in five shades (Graphite, and four of Margin's own with a little color), favorites always as a list or always as a
-grid, the keys shown or hidden; the rest (text, rows, corners, accent, the space's color) are every theme's.
+Its glass in five shades (Graphite, and four of Margin's own with a little color), favorites a grid from four on or always a
+list, the keys shown or hidden; the rest (text, rows, corners, accent, the space's color) are every theme's.
 
 ## Keys
 

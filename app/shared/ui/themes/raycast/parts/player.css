@@ -3,7 +3,7 @@
 .raycast .mini-player { container-type: inline-size; position: relative; z-index: 4; flex: none; height: 48px; margin: 8px 0 0; color: var(--k-fg); font: 400 11.500px/15px var(--k-font); }
 .raycast .margin-sidebar > .mini-player { z-index: 6; }
 .raycast .mini-deck { position: absolute; inset: auto 0 0; display: flex; flex-direction: column-reverse; max-height: min(280px, 70vh); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 14px; background: var(--rc-pill); box-shadow: var(--rc-pill-edge); }
-.raycast .mini-player:is(:hover, :has(:focus-visible)) .mini-deck:has(.mini-card + .mini-card) { box-shadow: var(--rc-pill-edge), var(--k-shadow); }
+.raycast .mini-player:is(:hover, :has(:focus-visible)) .mini-deck:has(.mini-card + .mini-card) { box-shadow: var(--rc-pill-edge), 0 -5px 20px light-dark(rgb(0 0 0 / 15%), rgb(0 0 0 / 42%)); }
 .raycast .mini-player:not(:hover, :has(:focus-visible)) .mini-card ~ .mini-card { display: none; }
 .raycast .mini-player:not(:hover, :has(:focus-visible)):has(.mini-card + .mini-card)::before { content: ""; position: absolute; left: 12px; right: 12px; top: -5px; height: 12px; border-radius: 10px; background: var(--rc-pill); box-shadow: var(--rc-pill-edge); clip-path: inset(-1px -1px 7px); }
 .raycast .mini-card { position: relative; flex: none; display: flex; align-items: center; gap: 4px; height: 48px; padding: 0 8px; }

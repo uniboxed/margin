@@ -57,6 +57,7 @@
 .arcadia.raycast .palette .cmd-chip-folder.k-i { flex: none; width: 14px; height: 14px; color: var(--capsule, currentColor); }
 .raycast .palette .keys { flex: none; display: inline-flex; gap: 3px; }
 .raycast .palette .rc-cap { color: var(--k-surface-muted); }
+.raycast .palette .result[aria-selected="true"] .rc-cap { color: var(--k-surface-fg); }
 .raycast .palette .result[aria-disabled="true"]:is(:hover, :active) { background: none; }
 .raycast .palette .result.disabled > * { opacity: .5; }
 .raycast .palette .result.disabled[aria-selected="true"] { background: var(--k-behind); }
