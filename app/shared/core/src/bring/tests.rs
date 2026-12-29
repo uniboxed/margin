@@ -266,6 +266,21 @@ fn twice_changes_nothing_and_what_the_person_did_stays() {
 }
 
 #[test]
+fn a_restored_pin_belongs_only_to_the_run_that_brought_it_back() {
+    let mut imports = Map::new();
+    let first = bring(&library_values(&own_library()), &mut imports, &sidebar(), &Choice::all("safari"));
+    let mut v = stored(&first.state);
+    v["pins"].as_object_mut().unwrap().remove("arc:mail");
+    let again = Choice { again: true, ..Choice::all("safari") };
+    let second = bring(&library_values(&v), &mut imports, &sidebar(), &again);
+    assert_eq!(second.new, Counts { pins: 1, ..Counts::default() });
+    let (after, out) = take_out(&second.state, &mut imports, &first.id);
+    assert_eq!(out.counts.pins, 4);
+    assert_eq!(area(&after, "arc:w"), ["https://mail.test/"]);
+    assert_eq!(take_out(&after, &mut imports, &second.id).1.counts.pins, 1);
+}
+
+#[test]
 fn an_address_already_pinned_in_that_space_doesnt_come_twice() {
     let mut plan = sidebar();
     plan.spaces[0].rows.push(link("mail2", "https://MAIL.test"));
@@ -486,9 +501,13 @@ fn a_new_choice_stands_in_for_the_run_before() {
     let all = runs(&imports);
     assert_eq!(all.iter().filter(|(_, r)| r.undone.is_none()).map(|(id, _)| id).collect::<Vec<_>>(), [&next.id]);
     assert_eq!(next.run.made.spaces, ["arc:h"]);
-    // Out again: Margin's own first space is back, with its page.
-    let (after, _) = take_out(&next.state, &mut imports, &next.id);
+    assert!(all.iter().find(|(id, _)| id == &first.id).unwrap().1.made.is_empty());
+    // Try the same undo with the page open and closed. Each needs the record from before the undo.
+    let mut open = imports.clone();
+    let (after, _) = take_out(&next.state, &mut open, &next.id);
     assert_eq!(names(&after), ["Home"], "the open page is the person's: that space stays with it");
+    let (again, _) = take_out(&after, &mut open, &next.id);
+    assert_eq!(stored(&again), stored(&after), "nothing more goes on a second undo");
     let mut v = stored(&next.state);
     v["tabs"].as_object_mut().unwrap().remove("t-news");
     let (after, _) = take_out(&library_values(&v), &mut imports, &next.id);
@@ -592,6 +611,36 @@ fn the_other_bookmarks_come_when_asked_for() {
     assert_eq!(runs(&imports).len(), 1, "that run's record");
     let (after, _) = take_out(&more.state, &mut imports, &done.id);
     assert_eq!(stored(&after), stored(&s));
+}
+
+#[test]
+fn other_bookmarks_follow_the_chosen_spaces_even_on_a_second_visit() {
+    let dir = temp();
+    let (lib, _) = with(dir.path(), &own_library());
+    let mut plan = profiles();
+    let first = lib.import_plan(&plan, &Choice::all("chrome")).unwrap();
+    assert_eq!(first.other, 2);
+    assert_eq!(lib.import_opens(&first.run, "safari").unwrap().other, 2);
+    assert_eq!(lib.import_here(&first.run).unwrap().other, 2);
+
+    plan.spaces[0].rows.push(link("c", "https://c.test/"));
+    plan.spaces[0].other.push(link("d", "https://c.test/#same"));
+    plan.spaces[1].other.push(link("e", "https://e.test/"));
+    let choice = Choice { spaces: Some(vec!["Default".into()]), ..Choice::all("chrome") };
+    let second = lib.import_plan(&plan, &choice).unwrap();
+    assert_eq!(second.counts, Counts { pins: 1, ..Counts::default() });
+    assert_eq!(second.other, 2, "only this space and no doubles");
+    plan.spaces[0].rows.push(link("later", "https://later.test/"));
+    let more = lib.import_more(&plan, &second.run).unwrap();
+    assert_eq!(more.counts, Counts { pins: 3, folders: 2, ..Counts::default() });
+    assert_eq!(more.run, second.run);
+    assert_eq!(more.other, 0);
+    assert_eq!(lib.import_look(&plan, &choice).other, 0, "already brought");
+    assert_eq!(lib.import_look(&plan, &Choice::all("chrome")).other, 1, "the other profile");
+    assert_eq!(lib.import_look(&plan, &choice).counts.pins, 1, "only other bookmarks came");
+    assert_eq!(lib.take_out(&second.run).unwrap().counts, more.counts);
+    assert_eq!(lib.import_here(&first.run).unwrap().counts, first.counts);
+    assert_eq!(lib.import_look(&plan, &choice).other, 2);
 }
 
 // ---- the record and the look ----------------------------------------------------------------------------------------
@@ -860,6 +909,8 @@ fn an_import_is_one_save_and_one_round_of_observers() {
     assert_eq!((out.counts.pins, rev(&lib)), (5, before + 3));
     assert_eq!(names(&lib.state()), ["Personal"]);
     assert_eq!(lib.take_out(&here.run).map(|o| o.counts), Ok(Counts::default()), "out already");
+    let taken = runs(&lib.live("imports")).pop().unwrap().1;
+    assert!(taken.undone.is_some() && taken.made.is_empty() && taken.chosen.is_empty());
     assert_eq!(lib.import_opens(&here.run, "safari"), Err(Why::Unknown));
     assert_eq!(lib.take_out("run:1-none"), Err(Why::Unknown));
     // The log: counts, no title, no address.

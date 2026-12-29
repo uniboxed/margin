@@ -41,12 +41,12 @@ impl Library {
     pub fn import_plan(&self, plan: &Plan, choice: &Choice) -> Result<Here, Why> {
         let before = self.state();
         let done = self.with_env(|env| apply::bring(&before, &self.live("imports"), plan, choice, env));
-        let Done { state, records, id, run, new, other } = done;
+        let Done { state, records, id, run, new, .. } = done;
         self.save_import(&before, &state, &records)?;
         if !records.is_empty() {
             self.say(format!("library: brought from {}: {}{}", plan.app, new.line(), left_line(&run.left)));
         }
-        Ok(Here { other, ..Here::of(&id, &run, &self.state()) })
+        Ok(Here::of(&id, &run, &self.state()))
     }
 
     /// The other bookmarks of a run's spaces, into them and that run's record ("Bring Them Too").

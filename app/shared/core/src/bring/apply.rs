@@ -10,7 +10,7 @@ use std::rc::Rc;
 
 use serde_json::{Map, Value, json};
 
-use super::plan::{Closed, Left, LeftWhy, Link, Plan, PlanRule, PlanSpace, Row, digest, links_in};
+use super::plan::{Closed, Left, LeftWhy, Link, Plan, PlanRule, PlanSpace, Row, digest};
 use super::record::{Counts, Made, Run, Went, brought, run_id, runs};
 use crate::browsers;
 use crate::library::js;
@@ -153,7 +153,7 @@ impl Here {
             spaces: made.spaces,
             opens_in: run.opens_in.clone(),
             left: run.left.clone(),
-            other: 0,
+            other: run.other,
             alone,
         }
     }
@@ -254,11 +254,8 @@ pub fn bring(s: &LibState, imports: &Map<String, Value>, plan: &Plan, choice: &C
     let taken: Vec<&PlanSpace> = plan
         .spaces
         .iter()
-        .filter(|sp| match (&choice.spaces, into) {
-            (Some(keys), _) => keys.contains(&sp.key),
-            (None, Some((_, run))) => run.made.spaces.contains(&id_of(&plan.app, &sp.key)),
-            (None, None) => true,
-        })
+        .filter(|sp| choice.spaces.as_ref().is_none_or(|keys| keys.contains(&sp.key)))
+        .filter(|sp| into.is_none_or(|(_, run)| run.chosen.contains(&id_of(&plan.app, &sp.key))))
         .collect();
 
     // What the run before had and this choice doesn't: out first.
@@ -279,16 +276,33 @@ pub fn bring(s: &LibState, imports: &Map<String, Value>, plan: &Plan, choice: &C
         all
     };
     let mut w = Work::new(&base, plan, opens_in, gone, instead.map(|(_, r)| &r.made));
-    for sp in &taken {
-        w.space(sp);
+    if into.is_none() {
+        for sp in &taken {
+            w.space(sp);
+        }
     }
     let personal = untouched(&base).then(|| base.spaces[0].clone()).filter(|_| !w.made.spaces.is_empty());
     if choice.favorites {
         w.favorites(&plan.favorites, env.per_profile, &taken);
     }
     for sp in &taken {
-        w.rows_of(sp, choice.other);
+        if into.is_none() {
+            w.rows_of(sp);
+        }
+        if choice.other {
+            w.other(sp);
+        }
     }
+    // The offer counts only what pressing it would add, by the very same rules as the press itself.
+    let other = if !choice.other && taken.iter().any(|sp| !sp.other.is_empty()) {
+        let mut more = Work::new(&w.state, plan, opens_in, w.gone.clone(), None);
+        for sp in &taken {
+            more.other(sp);
+        }
+        more.made.pins.len()
+    } else {
+        0
+    };
     if choice.rules {
         w.rules(&plan.rules, &taken);
     }
@@ -304,21 +318,50 @@ pub fn bring(s: &LibState, imports: &Map<String, Value>, plan: &Plan, choice: &C
     // The record.
     let new = made.counts();
     let mut run = Run { app: plan.app.clone(), at: env.now, opens_in: opens_in.to_owned(), ..Run::default() };
+    run.chosen = taken.iter().map(|sp| id_of(&plan.app, &sp.key)).collect();
     run.went = personal.map(|p| Went { id: p.id.to_string(), browser: p.browser.to_string() });
     left.add_all(&plan.left);
-    if choice.other {
+    if let Some((_, old)) = into {
+        // The plan still has the titles. The saved record has only the counts.
+        for (why, group) in old.left.groups() {
+            left.count(why, group.n.saturating_sub(plan.left.n(why)));
+        }
+    }
+    if choice.other && (into.is_none() || !made.is_empty()) {
         left.add_all(&plan.left_of_other);
     }
     // (Several profiles of a browser Margin shows pages with: each space gets its own once it's known here.)
     if browsers::known(&plan.app) && plan.profiles.len() > 1 {
         for sp in &taken {
             let id = id_of(&plan.app, &sp.key);
-            if let (Some(profile), true) = (&sp.profile, made.spaces.contains(&id) || had.spaces.contains(&id)) {
-                run.waits.insert(id, profile.clone());
+            let waiting = instead.is_some_and(|(_, old)| old.waits.contains_key(&id));
+            if let Some(profile) = &sp.profile {
+                if made.spaces.contains(&id) || (had.spaces.contains(&id) && waiting) {
+                    run.waits.insert(id, profile.clone());
+                }
             }
         }
     }
     let mut records = Vec::new();
+    if !runs.is_empty() && !made.is_empty() {
+        // A removed pin brought back by request or a folder made anew now belongs to this run alone.
+        let restored: HashSet<_> = made.ids().collect();
+        for (id, old) in &runs {
+            if old.app != plan.app
+                || old.undone.is_some()
+                || Some(id) == choice.instead.as_ref()
+                || Some(id) == choice.into.as_ref()
+            {
+                continue;
+            }
+            if old.made.ids().any(|item| restored.contains(&item)) {
+                let mut prior = old.clone();
+                prior.made.release(&restored);
+                prior.waits.retain(|space, _| !restored.contains(&("spaces", space.as_str())));
+                records.push((id.clone(), prior));
+            }
+        }
+    }
     let id = match (instead, into) {
         (Some((old_id, old)), _) => {
             // (What stays is this run's now, and so is what the person removed of it: it stays removed.)
@@ -330,13 +373,11 @@ pub fn bring(s: &LibState, imports: &Map<String, Value>, plan: &Plan, choice: &C
             if old.opens_in != opens_in {
                 state = targets(&state, &had, opens_in);
             }
-            records.push((old_id.clone(), Run { undone: Some(env.now), ..old.clone() }));
+            records.push((old_id.clone(), old.taken_out(env.now)));
             run_id(env.now, env.letters)
         }
         (None, Some((old_id, old))) => {
             run = Run { left: Left::default(), made: joined(&old.made, &made), ..old.clone() };
-            // (The favorites it pinned are there already now: counted as before.)
-            left.count(LeftWhy::Favorites, old.left.n(LeftWhy::Favorites).saturating_sub(left.n(LeftWhy::Favorites)));
             old_id.clone()
         }
         (None, None) => {
@@ -345,6 +386,7 @@ pub fn bring(s: &LibState, imports: &Map<String, Value>, plan: &Plan, choice: &C
         }
     };
     run.left = left;
+    run.other = other;
     let id = if new.is_empty() && instead.is_none() {
         // (Nothing new: no record, but for a run that's there already.)
         into.map(|(id, _)| id.clone()).unwrap_or_default()
@@ -352,7 +394,6 @@ pub fn bring(s: &LibState, imports: &Map<String, Value>, plan: &Plan, choice: &C
         records.push((id.clone(), run.clone()));
         id
     };
-    let other = if choice.other { 0 } else { taken.iter().map(|sp| links_in(&sp.other)).sum() };
     Done { state, records, id, run, new, other }
 }
 
@@ -671,7 +712,7 @@ impl<'a> Work<'a> {
         }
     }
 
-    fn rows_of(&mut self, sp: &PlanSpace, other: bool) {
+    fn rows_of(&mut self, sp: &PlanSpace) {
         let id = id_of(self.app, &sp.key);
         if !self.space_ids.contains(id.as_str()) {
             // (The person removed the whole space: what's new in it stays away with it.)
@@ -680,8 +721,15 @@ impl<'a> Work<'a> {
         }
         let space: Str = id.as_str().into();
         self.rows(&sp.rows, &space, None);
-        if other && !sp.other.is_empty() {
-            self.folder(&other_key(sp), OTHER_BOOKMARKS, None, &sp.other, &space, None);
+    }
+
+    fn other(&mut self, sp: &PlanSpace) {
+        if sp.other.is_empty() {
+            return;
+        }
+        let id = id_of(self.app, &sp.key);
+        if self.space_ids.contains(id.as_str()) {
+            self.folder(&other_key(sp), OTHER_BOOKMARKS, None, &sp.other, &Str::from(id.as_str()), None);
         }
     }
 
@@ -962,7 +1010,7 @@ pub fn take_out(s: &LibState, id: &str, run: &Run, now: f64, letters: &str) -> (
     let counts = run.made.still_in(s).counts();
     let (next, stayed) = without(s, &run.made, run.went.as_ref(), letters);
     let counts = Counts { spaces: counts.spaces - stayed.spaces.len(), ..counts };
-    (next, Run { undone: Some(now), ..run.clone() }, TakenOut { run: id.to_owned(), counts, stayed })
+    (next, run.taken_out(now), TakenOut { run: id.to_owned(), counts, stayed })
 }
 
 fn without(s: &LibState, made: &Made, went: Option<&Went>, letters: &str) -> (LibState, Stayed) {
