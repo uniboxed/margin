@@ -33,7 +33,7 @@ strengths are read from libadwaita's own style sheets, colors from its documenta
 | Sidebar | a navigation sidebar: rows of 9, the chosen one grey, sections with a heading or a line |
 | A folder | `AdwExpanderRow`: an arrow that turns, in the accent while open |
 | A split's row | `AdwToggleGroup`, the page with the keys raised |
-| Spaces | `AdwViewSwitcherBar`: an icon over a name |
+| Spaces | `AdwViewSwitcherBar`, its icons alone: the name in front is the list's heading |
 | Mini player | the shell's media controls |
 | Command bar | a search dialog: an entry over one boxed list, the chosen row in the accent at a quarter |
 | New Tab | GNOME Web's overview: cards with their names under them |

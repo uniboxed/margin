@@ -34,7 +34,7 @@ On the whole blue the words are `#141618` (Breeze's white is 2.5:1). A row's hig
 - **Window:** Breeze's title bar (the page's icon, a pin, its title in the middle, down, up and ✕ at the right end: thin signs, a round under
   the pointer) over Dolphin's toolbar. The address is Dolphin's path. Behind another window both bars take the places' gray.
 - **Sidebar:** Dolphin's Places; what's in a folder, and a tab under a tab, hangs on the thin lines of its detail list.
-- **Panel:** launcher (the Library), pager with names (spaces), icons-only tasks (favorites), and from its other end peek, clock, downloads,
+- **Panel:** launcher (the Library), pager with their signs (spaces), icons-only tasks (favorites), and from its other end peek, clock, downloads,
   player. A space's own background is the wallpaper: the window on it stays solid.
 - **Command bar:** KRunner, its groups named once in a column at the left. **Library:** Kickoff; each of its Spaces is a small screen.
 - **Settings:** System Settings: names against their controls, check boxes before their words.

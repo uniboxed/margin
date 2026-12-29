@@ -103,7 +103,7 @@ export function installActivity(rt: Rt) {
     host.setAttribute('data-activity', '');
     const shadow = panelRoot(host, rt, 'activity', style);
     const dialog = el('dialog');
-    panelTheme(dialog, rt.themeInfo.id, rt.state?.settings);
+    panelTheme(dialog, rt.themeInfo, rt.state?.settings);
     dialog.style.setProperty('--m-tint', rt.vm?.space.color || '#bcc2fc');
     followAppearance(dialog, rt);
     const main = el('main'), header = el('header'), nav = el('nav'), footer = el('footer'), list = el('section');

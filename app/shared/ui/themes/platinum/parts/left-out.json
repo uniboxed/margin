@@ -83,7 +83,6 @@
   "[aria-checked]": "the space's editor on a card has its own rules (space-editor.css), as in the list",
   "[m-background]": "its window is opaque in its own colors; between the spaces' windows the desktop shows, by --ground",
   "[m-changed]": "its pictures are still, so none has to skip its first drawing",
-  "[m-page-slides]": "it has one hard shadow point, whether the page slides or makes room",
-  "[m-grounded]": "a space's card is a window in the system's own colors, whatever the space's background"
+  "[m-page-slides]": "it has one hard shadow point, whether the page slides or makes room"
  }
 }

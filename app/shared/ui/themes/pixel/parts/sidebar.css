@@ -7,9 +7,10 @@
 .pixel.creating .margin-sidebar .space-pane { display: none; }
 
 /* Hidden, and out over the page: the menu screen as one box. */
-.pixel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { top: var(--float-inset); left: var(--float-inset); height: calc(100% - 2 * var(--float-inset)); background: var(--ground); box-shadow: var(--edge), 6px 6px 0 2px var(--float-shade); transform: translateX(calc(-100% - 2 * var(--float-inset))); visibility: hidden; transition: transform 180ms cubic-bezier(.2, 0, .3, 1), visibility 0s linear 180ms; }
-.pixel[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--float-inset); }
-.pixel[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 2 * var(--float-inset))); }
+.pixel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom)); background: var(--ground); box-shadow: var(--edge), 6px 6px 0 2px var(--float-shade); transform: translateX(calc(-100% - var(--panel-x) - 8px)); visibility: hidden; transition: transform 180ms cubic-bezier(.2, 0, .3, 1), visibility 0s linear 180ms; }
+.pixel.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { box-shadow: calc(8px * var(--m-toward-page, 1)) 0 0 var(--float-shade), var(--edge); }
+.pixel[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--panel-x); }
+.pixel[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + var(--panel-x) + 8px)); }
 .pixel[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 180ms cubic-bezier(.2, 0, .3, 1); }
 .pixel.m-resizing .margin-sidebar { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .pixel .margin-sidebar { transition: none !important; } }

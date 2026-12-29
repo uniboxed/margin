@@ -60,7 +60,7 @@ export function profilesOf(space: unknown, features: Record<string, any> | null 
   return { list, id: [picked, sp?.profile, known?.fallback?.[browser]].find(has) ?? list[0]?.id ?? '' };
 }
 /** `look`: the theme's way of drawing it (`arc`: Arc's "+" menu, the theme's `--m-add-menu`; ui/behaviors/menus.ts). */
-export type MenuTarget = { kind: 'tab' | 'pin' | 'favorite' | 'folder' | 'preview' | 'space' | 'add' | 'profile' | 'pane' | 'archived', id?: string | number | null, look?: string | null, group?: string, /** The profile picked so far (`profile`'s menu). */ profile?: string | null, selection?: Selection, /** The theme draws Create a Space (`newSpace`): New Space opens it, nothing made yet. */ creates?: boolean, /** Its name is on screen (false: not, so there's nothing to rename in place). */ named?: boolean };
+export type MenuTarget = { kind: 'tab' | 'pin' | 'favorite' | 'folder' | 'preview' | 'space' | 'add' | 'profile' | 'pane' | 'archived', id?: string | number | null, look?: string | null, group?: string, /** The profile picked so far (`profile`'s menu). */ profile?: string | null, selection?: Selection, /** The theme draws Create a Space (`newSpace`): New Space opens it, nothing made yet. */ creates?: boolean, /** Its name is on screen (false: not, so there's nothing to rename in place). */ named?: boolean, /** A pane's bar with no room for the site controls' button. */ controls?: boolean };
 
 /**
  * The items of the menu for `target`, from the stored state and the space
@@ -96,10 +96,11 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
         if (to >= 0) item(label, 'split.swapPanes', { split: split.id, a: at, b: to }, { icon });
       }
     }
-    item(split.axis === 'vertical' ? 'Side by Side' : 'Stacked', 'split.toggleAxis', split.id, { icon: split.axis === 'vertical' ? 'layout' : 'stacked' });
+    // (Three or more in one row or column: Arrange in Columns and in Rows below say the same.)
+    const now = layoutOf(tree);
+    if (two || (now !== 'columns' && now !== 'rows')) item(split.axis === 'vertical' ? 'Side by Side' : 'Stacked', 'split.toggleAxis', split.id, { icon: split.axis === 'vertical' ? 'layout' : 'stacked' });
     // (Its layouts, docs/FLEX-SPLIT.md step 4: from three panes a grid, and this pane as the main one. The one it's in has a checkmark.)
     if (two) return;
-    const now = layoutOf(tree);
     const arrange = (label: string, preset: string, main: unknown, on: boolean) =>
       item(label, 'split.arrange', { split: split.id, preset, main }, { icon: preset, ...(on ? { keys: '✓' } : {}) });
     arrange('Arrange in Columns', 'columns', null, now === 'columns');
@@ -385,6 +386,10 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       const tabId = target.id;
       const split = splitOf(tabId);
       if (!split || tabId == null) return [];
+      if (target.controls) {
+        item('Site Controls', 'site.controls', tabId, { icon: 'settings' });
+        separator();
+      }
       splitItems(split, tabId);
       separator();
       item('Close Split Pane', 'split.closePane', tabId);

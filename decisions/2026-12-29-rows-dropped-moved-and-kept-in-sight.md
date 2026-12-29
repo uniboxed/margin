@@ -29,5 +29,5 @@ These choices cover tabs, pins, folders and favorites in the sidebar.
   in its place. A click elsewhere ends keyboard navigation, so a later close or change of space leaves focus alone.
 - **Keyboard focus is easier to see** with a darker accent in light mode and a lighter one in dark mode. This applies
   to Arcadia and Liquid Glass, and to the active tab in Ubuntu and BeOS. On the sample green space in Arcadia's dark mode,
-  the favorite's ring has a contrast of 3.7 to 1 against its tile.
+  the ring has a contrast of 3.7 to 1 against the active favorite and 4.8 to 1 against a closed one.
 - **A name takes the direction it is written in** (`dir="auto"`), still at the left beside its icon.

@@ -346,10 +346,25 @@ test('Margin\'s own words: the menu\'s and the editor\'s labels, a notice\'s and
   assert.equal(plain.prompt, null);
 });
 
+test('the bar says "No matches" only for something typed: just opened with nothing to offer, it says nothing', () => {
+  const bare = { ...smallState(), tabs: {}, pins: [], favorites: [], archive: [] } as unknown as State;
+  const said = (query: string) => build(bare, { palette: { open: true, query, site: null } }).palette;
+  assert.deepEqual([said('').rows.length, said('').noMatches, said('  ').noMatches], [0, false, false]);
+  assert.equal(said('app://nothing').noMatches, true);
+});
+
+test('a search\'s card says the words searched for till its address comes; Quick Tab\'s field nothing', () => {
+  const host = (peek: object) => build(smallState(), { peek } as never).preview!.host;
+  assert.equal(host({ url: '', title: 'film camera repair', loading: true }), 'film camera repair');
+  assert.equal(host({ url: 'https://www.google.com/search?q=film', title: 'film camera repair', loading: false }), 'google.com');
+  assert.equal(host({ url: '', title: '', littleArc: true }), '');
+});
+
 test('the window\'s frame when hidden, and the new-tab launcher: the space\'s pins as tiles, the latest archived tabs', () => {
   const state = smallState();
   assert.equal(build(state).window.frameWhenHidden, true);
   assert.equal(build({ ...state, settings: { frameWhenHidden: false } }).window.frameWhenHidden, false);
+  assert.equal(build({ ...state, settings: { themes: { arcadia: { marginGap: 0 } } } }, { theme: { id: 'arcadia', name: 'Arcadia', settings: {} } }).window.frameWhenHidden, false, 'no room round the page: no frame');
   assert.equal(build(state).launcher, null, 'only in Margin\'s new-tab page');
   const now = Date.now();
   // Entries without an icon field (as the test needs them).
@@ -514,7 +529,7 @@ test('the page card\'s loader: the opening item\'s icon (the app\'s, Safari\'s f
   assert.deepEqual(loader({ name: 'Notes', bundleId: 'com.apple.Notes', minimized: true, restorable: true }),
     { name: 'Notes', label: 'Notes is minimized.', icon: notes, minimized: true, restorable: true }, 'minimized, its window can be brought back');
   assert.deepEqual(loader({ name: 'Notes', bundleId: 'com.apple.Notes', minimized: true }),
-    { name: 'Notes', label: 'Notes is minimized and can\'t be shown here.', icon: notes, minimized: true, restorable: false }, 'minimized, it can\'t be brought back');
+    { name: 'Notes', label: 'Notes is minimized and can’t be shown here.', icon: notes, minimized: true, restorable: false }, 'minimized, it can\'t be brought back');
   assert.equal(loader({ name: '', minimized: true, restorable: true })?.label, 'This app is minimized.', 'no name said: "This app"');
   assert.equal(loader({ name: 'Notes', restorable: true })?.restorable, undefined, 'restorable alone, not minimized: nothing of it');
   // The keys an app reads as it starts still held (Margin.app's `keysHeld`, margin-core host/keys.rs): to let go of them.

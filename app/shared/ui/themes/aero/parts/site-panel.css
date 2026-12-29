@@ -47,3 +47,10 @@
 .arcadia.aero .site-card .site-origin { padding: 9px 3px 10px; white-space: normal; overflow-wrap: anywhere; }
 .arcadia.aero m-site-panel button:focus-visible { outline: 2px solid var(--w-ring); outline-offset: -2px; }
 @media (prefers-reduced-motion: no-preference) { .arcadia.aero m-site-panel { animation: aero-balloon 150ms ease-out; } }
+@layer margin-site-panel {
+  /* The extensions' list: one that's pinned has its pin filled, as in the tiles; the others' are plain. */
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=true] { border-radius: 3px; background: linear-gradient(light-dark(#d6ecf9, #2b5f82), light-dark(#a6d3ef, #17405c)); box-shadow: inset 0 0 0 1px light-dark(#3c7fb1, #6fbfe8); color: light-dark(#0b3a5b, #ffffff); }
+  /* (Under the pointer, still there as it's pressed, too: the full one brighter, an empty edge round the others.) */
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=true]:enabled:hover { background: linear-gradient(light-dark(#e8f6fe, #3b7ba6), light-dark(#bfe2f7, #215878)); }
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=false]:enabled:hover { background: none; box-shadow: inset 0 0 0 1px light-dark(rgb(60 127 177 / 55%), rgb(111 191 232 / 55%)); }
+}

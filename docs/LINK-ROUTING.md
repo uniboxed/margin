@@ -43,8 +43,8 @@ outside link comes to Margin and the same rules decide where it lands.
 **Windows** (mechanism only, app/platforms/windows/src/browser.rs; 2026-12-03):
 - Registered for this user at every start (HKCU, no installer yet), rewritten only where it differs, Windows told only
   when something was written: the `MarginURL` class (`"<margin.exe>" --link %1`), Margin under
-  `Clients\StartMenuInternet` with `Capabilities` (`URLAssociations` for `http` and `https`; no file types, as the Mac
-  leaves HTML files to Safari) and its line in `RegisteredApplications`, so Settings › Apps › Default apps lists it.
+  `Clients\StartMenuInternet` with `Capabilities` (`URLAssociations` for `http` and `https`; no file types: the Mac,
+  which can't leave them out, opens an HTML file in the browser chosen in Margin) and its line in `RegisteredApplications`, so Settings › Apps › Default apps lists it.
   `UserChoice` is never touched. A test run registers under its own key (`MARGIN_TEST_RUN_KEY`), never the person's.
 - The address: everything after `--link `, taken from the whole command line (`GetCommandLineW`), never split into
   arguments, as Chrome's `--single-argument` (args.rs `link_of`): an address holding `"` can't add flags of its own.

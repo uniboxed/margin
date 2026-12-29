@@ -92,8 +92,10 @@ test('background-look: the palette reads over every part of the colours (WCAG): 
             const colors = Array.from({ length: n }, (_, i) => pick(L - i * 0.1, C, (h + i * 120) % 360));
             const look = lookOf(bg({ colors, intensity: 1, texture: 'grain', amount: 0.5 }), appearance, { moreContrast: more, size: { width: 1280, height: 800 } });
             const { darkest, lightest } = groundRange(look, { width: 1280, height: 800 });
-            const need = more ? 7 : 4.5;
+            const need = more ? 7 : 4.5, card = lookOf(bg({ colors, intensity: 1, texture: 'grain', amount: 0.5 }), appearance, { moreContrast: more, quiet: 0.75, size: { width: 1280, height: 800 } });
             for (const ground of [darkest, lightest]) {
+              const most = contrast(appearance === 'dark' ? { r: 1, g: 1, b: 1 } : { r: 0, g: 0, b: 0 }, ground);
+              assert.ok(contrast(card.palette.fg2, ground) >= Math.min(need + 0.75, most) - 1e-9, `quieter words on a card ${appearance} ${more} ${colors}`);
               assert.ok(contrast(look.palette.fg, ground) >= need - 1e-9, `fg ${appearance} ${more} ${colors}`);
               assert.ok(contrast(look.palette.fg2, ground) >= need - 1e-9, `fg2 ${appearance} ${more} ${colors}`);
               assert.ok(contrast(look.palette.accent, ground) >= 3 - 1e-9, `accent ${appearance} ${more} ${colors}`);

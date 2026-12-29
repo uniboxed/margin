@@ -126,7 +126,7 @@ m-site-panel button:disabled{opacity:.55}
 m-site-panel>button[aria-pressed=true]::after{content:'✓';margin-left:auto}
 m-site-panel>div>div{display:flex}
 m-site-panel>div>div>button:first-child{flex:1}
-m-site-panel button[data-tool="pin"]{width:32px}
+m-site-panel button[data-tool="pin"]{justify-content:center;width:32px;padding:0}
 m-site-panel [data-tool="pin"][aria-pressed=true] svg{fill:currentColor}
 /* The compact bar (docs/ARC-SIDEBAR.md "The page toolbar"): the address in the middle of the bar, not between its buttons, moved
    only as far as they make it (each side takes the same room, never less than its buttons and a gap); Copy URL hangs off
@@ -149,9 +149,15 @@ m-site-panel [data-tool="pin"][aria-pressed=true] svg{fill:currentColor}
 @container (max-width:375px){[m-page-toolbar=compact] m-page-toolbar :is([data-tool="reload"],[data-tool="extensions"]){display:none}}
 @container (max-width:308px){
   [m-page-toolbar=compact] m-page-toolbar :is([data-tool="copy"],[data-tool="controls"]){display:none}
-  [m-page-toolbar=compact] m-page-toolbar>div:nth-child(2){margin-left:0}
+  /* (No Copy URL to hang there, however far a theme has it: the address starts after Forward.) */
+  [m-page-toolbar=compact] m-page-toolbar>div:nth-child(2){margin-left:0!important}
   [m-page-toolbar=compact] m-page-toolbar>div:first-child::after{width:8px}
 }
+/* (A split's pane in a small window: its options and its close to the last, the options alone in a strip of one, Close Split
+   Pane among them; the address before Back and Forward, and only with room for a word of it.) */
+@container (max-width:250px){m-page>m-page-toolbar :is([data-tool="back"],[data-tool="forward"]){display:none!important}}
+@container (max-width:150px){m-page>m-page-toolbar .m-tool-url{display:none!important}}
+@container (max-width:84px){m-page>m-page-toolbar [data-tool="panes"]~[data-tool="close"]{display:none!important}}
 @container (max-width:450px){[m-page-toolbar=""] m-page-toolbar:not(:has(.m-tool-title)) :is([data-tool="copy"],[data-tool="camera"],[data-tool="inspector"],[data-tool="console"]){display:none}}
 @container (max-width:250px){m-page-toolbar :is([data-tool="extensions"],[data-tool="sidebar"]){display:none}}
 /* A windowed list's spacers (ListWindow): the undrawn rows' room, nothing of their own. */
@@ -362,12 +368,15 @@ m-startup [m-startup-actions]{display:flex;flex-wrap:wrap;justify-content:center
 m-startup [m-startup-action]{font:inherit;color:inherit;padding:6px 14px;border-radius:8px;border:1px solid color-mix(in srgb,currentColor 30%,transparent);background:color-mix(in srgb,currentColor 8%,transparent);cursor:pointer}
 m-startup [m-startup-action]:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){m-startup>[m-startup-spin]{animation:none}}
+/* What moves by itself in the sidebar (what's playing, a row loading, a download) moves while it's seen: hidden, or behind the Library, it stands still. */
+:is([data-sidebar="hidden"] .margin-sidebar,.library-open .margin-sidebar>:not(.bar)) :is([data-media-id],.busy) *,:is([data-sidebar="hidden"] .margin-sidebar,.library-open .margin-sidebar>:not(.bar)) :is([data-media-id] *,.busy,.busy *,[style*="--received"])::before,:is([data-sidebar="hidden"] .margin-sidebar,.library-open .margin-sidebar>:not(.bar)) :is([data-media-id] *,.busy,.busy *,[style*="--received"])::after{animation-play-state:paused!important}
 template{display:none!important}
 [m-passthrough]{pointer-events:none!important}
 :where([m-passthrough])>:where(:not(m-page)){pointer-events:auto}
 [m-away]{visibility:hidden!important}
 [m-sidebar-fixed] [m-resize]{display:none!important}
 [m-away] :is(m-notice,m-prompt){visibility:visible!important}
+[m-bar-open] m-notice>*{z-index:56!important}
 .m-drag-ghost{position:fixed!important;margin:0!important;pointer-events:none!important;z-index:2147483601!important;box-sizing:border-box}
 .m-landing{opacity:0!important;visibility:visible!important}
 [m-selected][aria-selected=true]{outline:2px solid var(--accent,var(--m-accent,#2876dc));outline-offset:-2px;background-color:color-mix(in srgb,var(--accent,var(--m-accent,#2876dc)) 17%,transparent)}

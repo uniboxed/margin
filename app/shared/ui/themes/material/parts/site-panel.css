@@ -55,6 +55,8 @@
   .site-host { height: 34px; padding: 0 14px 0 11px; border-radius: 10px; background: none; box-shadow: inset 0 0 0 1px var(--outline-variant); }
   footer > button { width: 40px; height: 40px; border-radius: 20px; background: none; }
   hr { margin: 8px 12px; background: var(--outline-variant); }
+  /* The extensions' list: one that's pinned has its pin filled, as in the tiles; the others' are plain. */
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=true] { background: radial-gradient(circle, var(--primary) 13px, transparent 13.5px); color: var(--on-primary); }
 }
 .arcadia.material m-site-panel[m-pointed] { overflow: visible; }
 .arcadia.material m-site-panel button[aria-expanded="true"] { background: color-mix(in srgb, var(--on-surface) 12%, var(--sc-high)); }

@@ -122,7 +122,8 @@ const FILE_ENDINGS: &[&str] = &[
     "docx", "xls", "xlsx", "ppt", "pptx", "exe", "dll", "dmg", "pkg", "iso", "apk", "rar", "gz", "mp3", "mp4", "wav",
 ];
 
-/// Whether one word is an address: with a dot (a file's name isn't), this machine, or a name with a port.
+/// Whether one word is an address: with a dot (a file's name isn't, nor letters with dots, "U.S."), this machine, or a
+/// name with a port.
 fn is_address(word: &str) -> bool {
     let host = word.split(['/', '?', '#']).next().unwrap_or(word);
     if let Some((name, port)) = host.split_once(':') {
@@ -130,7 +131,9 @@ fn is_address(word: &str) -> bool {
         return name.contains('.') || name == "localhost" || (numbered && name.chars().any(char::is_alphabetic));
     }
     let file = host == word && word.rsplit_once('.').is_some_and(|(_, end)| FILE_ENDINGS.contains(&end));
-    host == "localhost" || (word.contains('.') && !file)
+    let ending = host.trim_end_matches('.').rsplit_once('.').map_or("", |(_, end)| end);
+    let letters = ending.chars().count() == 1 && ending.chars().all(char::is_alphabetic);
+    host == "localhost" || (word.contains('.') && !file && !letters)
 }
 
 /// What's typed, as asked for: trimmed, 1 to MOST_TYPED characters, never an address (a scheme's `://`, or one word

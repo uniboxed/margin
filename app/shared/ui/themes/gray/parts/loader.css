@@ -1,4 +1,4 @@
-.arcadia.gray .page-loader { background: var(--desk); }
+.arcadia.gray .page-loader { grid-template-columns: minmax(0, 1fr); background: var(--desk); }
 .arcadia.gray:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; }
 .gray .opening { display: flex; flex-direction: column; width: min(340px, 100% - 32px); }
 .gray .opening-show { position: relative; height: 56px; margin: 10px 12px 0; }
@@ -17,12 +17,14 @@
 }
 @keyframes gray-fly { from { transform: translate(-22px, 4px); } 50% { transform: translate(44px, -7px); } to { transform: translate(110px, 4px); } }
 @keyframes gray-blocks { from { transform: translateX(-40px); } to { transform: translateX(320px); } }
-/* Its window is elsewhere, minimized or outside: nothing moves, and Margin's button has its place in the box. */
-.arcadia.gray:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening { height: 200px; translate: 0 26px; }
+/* Its window is elsewhere, minimized or outside: nothing moves, and what Margin says and its button have their place in the box. */
+.arcadia.gray:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening { min-height: 164px; }
+.arcadia.gray[m-page-restore] .opening { padding-bottom: calc(var(--m-card-note, 25px) + 36px); }
+.arcadia.gray > m-page-restore { --m-card-gap: 14px; }
+.arcadia.gray > m-page-restore > [m-restore-detail] { max-width: min(308px, 100% - 64px); }
 .arcadia.gray:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) :is(.opening-bar, .copying) { display: none; }
 .arcadia.gray:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark { right: auto; left: calc(50% - 16px); top: 26px; }
 .arcadia.gray:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { margin-top: 24px; text-align: center; }
-.arcadia.gray[m-page-state="elsewhere"] .opening { height: 164px; translate: none; }
 .arcadia.gray m-page-restore > [m-restore-action], .arcadia.gray > m-startup [m-startup-action] { min-width: 75px; height: 25px; padding: 0 12px; border: 0; border-radius: 0; background: var(--face); box-shadow: var(--up-default); color: var(--words); font: 400 12px/16px var(--k-font); }
 .arcadia.gray m-page-restore > [m-restore-action]:active, .arcadia.gray > m-startup [m-startup-action]:active { padding: 2px 11px 0 13px; box-shadow: var(--pressed); }
 .arcadia.gray m-page-restore > [m-restore-action]:focus-visible, .arcadia.gray > m-startup [m-startup-action]:focus-visible { outline: 1px dotted var(--words); outline-offset: -4px; box-shadow: var(--up-default); }

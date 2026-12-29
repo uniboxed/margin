@@ -11,7 +11,6 @@
     "prefers-color-scheme": "Arcadia's is for its Library icon's two colors; this one is a line in the text's color."
   },
   "library": {
-    "[m-grounded]": "A space's card is the theme's own surface with the space's color as its mark, so its words need no other color.",
     "[aria-checked]": "The colors are the space's form's, wherever it's shown (parts/space-editor.css)."
   },
   "palette": {

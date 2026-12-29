@@ -21,6 +21,8 @@
 .arcadia.luna:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-icon { opacity: .6; }
 .arcadia.luna:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { top: 0; color: var(--x-ink); }
 .arcadia.luna:is([m-page-state="minimized"], [m-page-state="outside"]) .opening-label { font-weight: 700; }
+/* What it says when it stands still is read whole: up to three lines of it. */
+.arcadia.luna:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; overflow-wrap: anywhere; text-align: center; text-wrap: balance; }
 /* (What to do about it, Margin's words over the card, and its button.) */
 .arcadia.luna > m-page-restore { font-family: var(--k-font); }
 .arcadia.luna > m-page-restore > [m-restore-detail] { color: var(--x-dim); opacity: 1; font: 12px/1.45 var(--k-font); }

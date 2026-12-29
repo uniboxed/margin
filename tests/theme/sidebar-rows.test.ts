@@ -7,6 +7,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit, type Page } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
+import { decodePng } from './page-card.ts';
+import { contrast } from '../../app/shared/ui/color.ts';
 import { ARCADIA, harnessScript, themeForPage } from './package.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 import { elapse, eventually } from '../support/wait.ts';
@@ -284,13 +286,29 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       await t.test('the ring on a favorite is the rows\' own', async () => {
         await page.emulateMedia({ colorScheme: 'dark' });
         await mount(page);
-        await page.evaluate(() => T.rtPatch({ favorites: [{ id: 'fav-1', scope: 'global', url: 'https://one.example/', title: 'One', pos: 0 }, { id: 'fav-2', scope: 'global', url: 'https://two.example/', title: 'Two', pos: 1 }] }));
+        await page.evaluate(() => {
+          const s = T.rtState();
+          T.rtPatch({
+            spaces: s.spaces.map((sp) => ({ ...sp, color: '#a9d8bf' })),
+            favorites: [{ id: 'fav-1', scope: 'global', url: s.tabs[5].url, title: 'One', pos: 0 }, { id: 'fav-2', scope: 'global', url: 'https://two.example/', title: 'Two', pos: 1 }],
+          });
+        });
         const rings: Record<string, string> = {};
         for (let i = 0; i < 40 && !(rings.favorite && rings.tab); i++) {
           await page.keyboard.press('Tab');
+          // A favorite in front leaves the tab list's stop on New Tab. Go down to its first tab.
+          if (await page.evaluate(() => document.activeElement?.matches('.new-tab-row'))) await page.keyboard.press('ArrowDown');
           const kind = await page.evaluate(() => { const e = document.activeElement!; return e.matches('.favorite-tile') ? 'favorite' : e.matches('.tab') ? 'tab' : ''; });
           // (A tile's comes in over a few frames.)
           if (kind) await eventually(async () => { rings[kind] = await page.evaluate(() => getComputedStyle(document.activeElement!).boxShadow); assert.match(rings[kind], / 2px inset$/, kind); }, { timeout: 2000 });
+          if (kind === 'favorite') {
+            // The active tile's fill is lightest. Sample the ring and the tile just inside it, away from the icon.
+            const box = await at(page, '.favorite-tile.active:focus-visible');
+            const px = decodePng(await page.screenshot({ animations: 'disabled', clip: { x: Math.round(box.x), y: Math.round(box.y + box.h / 2), width: 10, height: 1 } }));
+            const color = (x: number) => { const [r, g, b] = px(x, 0); return { r: r / 255, g: g / 255, b: b / 255 }; };
+            const ratio = contrast(color(1), color(7));
+            assert.ok(ratio >= 3, `ring against the active favorite: ${ratio}`);
+          }
         }
         assert.ok(rings.tab, 'both reached');
         assert.equal(rings.favorite, rings.tab);

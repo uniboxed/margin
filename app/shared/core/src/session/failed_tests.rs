@@ -111,6 +111,21 @@ fn a_card_goes_for_another_pick_a_closed_row_and_a_closed_window() {
     }
 }
 
+// ⌘W over a card: its item's row is the one highlighted; the tab shown before it, put away under it, isn't the one to close.
+#[test]
+fn close_tab_over_a_card_closes_its_item() {
+    let (s, world, lib) = session();
+    app(&lib, "n", NOTES, "Notes");
+    app(&lib, "m", "com.apple.Maps", "Maps");
+    pump(&s, &world, pick(&s, "m"), &mut usual);
+    pump(&s, &world, pick(&s, "n"), &mut |c| match c {
+        Command::Engine { op, .. } if op == "open" => json!({ "failed": "window", "why": "showed no window" }),
+        c => usual(c),
+    });
+    assert_eq!((s.core().card_item(1).as_deref(), s.core().requested_in(1)), (Some("n"), None));
+    assert_eq!(ui(&s, "closeTab", json!({})).reply.unwrap()["payload"]["tabId"], "n");
+}
+
 #[test]
 fn a_pick_given_up_for_another_or_as_margin_quits_never_has_a_card() {
     let (s, world, lib) = session();
@@ -144,7 +159,8 @@ fn a_page_whose_row_is_closed_as_it_opens_puts_nothing_away() {
     lib.delete("tabs", "w1");
     let out = s.answer(held[0].0, json!({ "result": { "tabId": 501, "created": false } }));
     let seen = pump(&s, &world, out, &mut usual);
-    assert!(seen.is_empty() && failed(&world).is_empty(), "{:?} {:?}", kinds(&seen), s.done());
+    // (The tab its copy has for it goes, no row left to reach it by.)
+    assert!(kinds(&seen) == ["ask hostClose"] && failed(&world).is_empty(), "{:?} {:?}", kinds(&seen), s.done());
     assert_eq!((s.core().shown_in(1).as_deref(), s.core().hosting()), (Some("a1"), Some(1)), "the app stays");
 }
 

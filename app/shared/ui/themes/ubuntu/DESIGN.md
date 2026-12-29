@@ -10,7 +10,7 @@ round corners, 10 px from every edge: a list pane and the page under one header.
 |---|---|
 | Type | Ubuntu Sans; text 14/20 at 473, names and buttons 600, titles and the row in front 700, small 12 and 13, dialog titles 20/26 at 800 |
 | Panel | 32 high; its buttons 26 high, round |
-| Dock | 68 wide, tiles 60, icons 48; full: 52/40, then 42/32, then it scrolls |
+| Dock | 44 wide, tiles 36, icons 28 (a small size of the system's own setting, so the list has the room); full: 32/26, then 28/24, then it scrolls |
 | Window | 10 of wallpaper round it, corners 12, header 46, header buttons 34 |
 | List | rows 34, 2 apart, corners 6, 8 inside; the row's pill and its dots in the gutter: 14 at the dock's side, 8 at the other |
 | Bubbles | corners 16, 6 inside, rows 34 with corners 10, arrow 16 × 8 |

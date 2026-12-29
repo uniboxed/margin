@@ -1,11 +1,11 @@
-    <!-- The address as Explorer's: the page's icon, the space, the site, each after a small arrow; a press opens the command
+    <!-- The address as Explorer's: the page's icon, the site after a small arrow; a press opens the command
          bar. While a page loads a green light fills it. Its tools before Reload: Copy URL, and Site Boosts. -->
     <div class="address-bar">
       <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
         <span class="address-fill" aria-hidden="true"></span>
         <m-if test="address.host"><m-if test="tab.icon"><img class="address-icon" alt="" m-icon="{{tab.icon}}"><m-else><!-- icon: globe --><svg class="line-icon address-icon" viewBox="0 0 24 24"></svg></m-else></m-if><m-else><!-- icon: search --><svg class="line-icon address-icon" viewBox="0 0 24 24"></svg></m-else></m-if>
         <m-if test="address.host">
-          <span class="crumb-arrow" aria-hidden="true"></span><span class="crumb" aria-hidden="true">{{space.name}}</span><span class="crumb-arrow" aria-hidden="true"></span>
+          <span class="crumb-arrow" aria-hidden="true"></span>
           <span class="host">{{address.host}}</span>
           <m-else><span class="host hint">Search or Enter URL…</span></m-else>
         </m-if>

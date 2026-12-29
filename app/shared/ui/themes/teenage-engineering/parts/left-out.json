@@ -19,14 +19,12 @@
   },
   "bottom": {
     "[m-starting]": "the knob is there from the first frame; its marks come with the spaces",
-    "[m-crowded]": "the marks stand on the dial closer to each other the more there are, by their number; none is left out",
     "[m-list-more]": "the foot is a tile with its own line, whether or not the list goes on under it",
     "prefers-color-scheme": "the machine's values are light-dark() ones; no rule of their own for either"
   },
   "library": {
     "[aria-checked]": "a space edited on its cartridge is the space editor's part (space-editor.css)",
-    "[m-changed]": "a section's key goes down under the press and its lamp is lit; its sign has no motion of its own",
-    "[m-grounded]": "a cartridge is the machine's plastic whatever the space's colors: its color is the band on its label"
+    "[m-changed]": "a section's key goes down under the press and its lamp is lit; its sign has no motion of its own"
   },
   "progress": {
     "[data-sidebar]": "the counter hangs on the page's top edge wherever the sidebar is"
