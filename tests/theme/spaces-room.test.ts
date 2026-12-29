@@ -85,7 +85,9 @@ const read = (page: Page) => page.evaluate((names) => {
     const box = seen(range.getBoundingClientRect(), el);
     // (A bar across the window has the room for names; the sidebar's own row hasn't.)
     const bar = el.closest('.spaces')?.parentElement;
-    if (box) said.push({ name, high: range.getBoundingClientRect().height, wide: !!bar && bar.getBoundingClientRect().width > 600, inside: box.left > own.left - 1 && box.right < own.right + 1, where: (el.className || el.localName) + '' });
+    // The first breadcrumb is in the window bar when docked, back in the sidebar when pulled out.
+    const crumbs = el.closest('.v-crumbs')?.getBoundingClientRect(), room = crumbs?.width ? crumbs : own;
+    if (box) said.push({ name, high: range.getBoundingClientRect().height, wide: !!bar && bar.getBoundingClientRect().width > 600, inside: box.left > room.left - 1 && box.right < room.right + 1, where: (el.className || el.localName) + '' });
   }
   // (What's beside the spaces on their line, each a press of its own from side to side: nothing over it, but the edge that sizes the sidebar.)
   const row = buttons[0].closest('.spaces')!, middle = (r: Box) => (r.top + r.bottom) / 2, line = middle(row.getBoundingClientRect());
@@ -131,8 +133,9 @@ const tip = async (page: Page, nth: number) => {
     parts.forEach((e, i) => { e.style.pointerEvents = had[i]; });
     return over ? 'covered' : '';
   });
-  await untilOr(async () => !(await amiss()), { timeout: scaled(2000) });
-  const what = await amiss();
+  // Making the card a pointer target for the check starts a fresh measurement, resetting the delay on crowded dots.
+  let what = '';
+  await untilOr(async () => !(what = await amiss()), { timeout: scaled(2000) });
   await away(page);
   return what;
 };
