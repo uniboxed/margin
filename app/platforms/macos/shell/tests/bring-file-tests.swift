@@ -19,7 +19,8 @@ func bringFileTests() {
         let html = temp.appendingPathComponent("Saved.html")
         let body = """
         <!DOCTYPE NETSCAPE-Bookmark-file-1>
-        <DL><DT><A HREF="https://only.invalid/" ICON="data:image/png;base64,iVBORw0KGgo=">Test</A></DL>
+        <DL><DT><H3 PERSONAL_TOOLBAR_FOLDER="true">Bar</H3>
+        <DL><DT><A HREF="https://only.invalid/" ICON="data:image/png;base64,iVBORw0KGgo=">Test</A></DL></DL>
         """
         try Data(body.utf8).write(to: html)
         try fm.createSymbolicLink(at: root.appendingPathComponent("linked"), withDestinationURL: temp)
@@ -33,6 +34,27 @@ func bringFileTests() {
         let plan = try picked.read("file")
         check("Bring reads a picked bookmarks file and its picture", plan.why == nil && plan.embedded["https://only.invalid/"] == "iVBORw0KGgo=")
         check("No picture for an address not brought", picked.pictures(["https://other.invalid/"], embedded: plan.embedded).isEmpty)
+
+        // Through the app's bridge, with a new library and an actual (made-up) file.
+        let data = temp.appendingPathComponent("Data")
+        let library = Library.open(dataRoot: data, background: false)
+        let waiting = library.bring("begin", ["background": true, "app": "1"])
+        check("A login gets no welcome tab", waiting["is"] as? String == "waiting" && library.items().isEmpty)
+        let first = library.bring("begin", ["background": false, "app": "1"])
+        check("A later start by hand opens Set Up", first["is"] as? String == "open" &&
+              first["asked"] as? Bool == false && library.items().first?.value["url"] as? String == "margin://start")
+        let list = library.bring("catalog")
+        check("Before a choice the app sends names and counts, never a plan", list["first"] as? Bool == true && library.liveValues("pins").isEmpty)
+        let here = library.bring("finish", ["from": "file", "first": true, "opensIn": "safari"], reading: plan)
+        guard let run = here["run"] as? String, here["step"] as? String == "here" else { throw BringIssue.broken }
+        check("The picked file brings its one pin", library.liveValues("pins").count == 1)
+        check("Only the brought address can supply a picture", library.bring("addresses", ["run": run])["urls"] as? [String] == ["https://only.invalid/"])
+        library.bring("mark", ["action": "here", "from": "file"])
+        check("The sidebar docks after bringing", library.settings()["sidebarPinnedOpen"] as? Bool == true)
+        let later = Library.open(dataRoot: data, background: false)
+        let undo = later.bring("import.undo", ["run": run])
+        check("Take Out works after the reading and the app are gone", undo["step"] as? String == "undone" && later.liveValues("pins").isEmpty)
+        check("No site pictures after Take Out", later.bring("addresses", ["run": run])["urls"] == nil)
         let plist = try PropertyListSerialization.data(fromPropertyList: ["Title": "Example", "ignored": Date()] as JSONObject, format: .binary, options: 0)
         let converted = try BringFiles.plist(plist)
         check("Unknown property list data stays out", same(object(converted), ["Title": "Example"]))
