@@ -45,6 +45,27 @@ const answer = (page: Page, query: string, items: string[]) => page.evaluate((se
 const chosen = (page: Page) => page.evaluate(() => { const rows = (window as any).__rt.runtime.vm.palette.rows; const i = rows.findIndex((r: { selected: boolean }) => r.selected); return [i, rows[i]?.title]; });
 const palette = (page: Page) => page.evaluate(() => (window as any).__rt.runtime.ui.palette);
 
+/** Letters and the answers to them, all at once in the page (a slow Mac's turns between them aren't the person's pauses). */
+async function holdsHeight(page: Page) {
+  const seen = await page.evaluate(() => {
+    const { runtime } = (window as any).__rt;
+    const field = () => document.querySelector('[m-input="palette"]') as HTMLInputElement;
+    const height = () => Math.round(document.querySelector('.palette')!.getBoundingClientRect().height);
+    const type = (q: string) => { field().value = q; field().dispatchEvent(new InputEvent('input', { bubbles: true })); return height(); };
+    const answer = (query: string, items: string[]) => { T.rtPatch({ search: { query, items, engine: { id: 'google', name: 'Google' } } }); return height(); };
+    runtime.openPalette({ newTab: true });
+    const heights = [type('zeb'), answer('zeb', ['zebra crossing', 'zebra fish', 'zebra print', 'zebra finch', 'zebra tail'])];
+    const rows = runtime.vm.palette.rows.length;
+    heights.push(type('zebra x'), answer('zebra x', []));
+    return { heights, rows, left: runtime.vm.palette.rows.length };
+  });
+  const [, full, letter, answered] = seen.heights;
+  assert.ok(seen.rows > 4 && seen.left === 1, `fewer rows: ${JSON.stringify(seen)}`);
+  assert.deepEqual([letter, answered], [full, full], 'the next letter, and its answer with fewer rows');
+  await page.waitForFunction((h) => document.querySelector('.palette')!.getBoundingClientRect().height < h - 40, full);
+  await page.evaluate(() => (window as any).__rt.runtime.closePalette());
+}
+
 for (const [name, engine] of ENGINES) {
   test(`the command bar and what stands beside it, in ${name}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
@@ -96,22 +117,7 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual([title.kind, sent.some(([type]) => type === 'activateTab'), sent.some(([type]) => type === 'search')], ['tab', true, false]);
       });
 
-      await t.test('the list holds its height while typing goes on, and settles once', async () => {
-        await bar(page);
-        await field.fill('zeb');
-        await answer(page, 'zeb', ['zebra crossing', 'zebra fish', 'zebra print', 'zebra finch', 'zebra tail']);
-        await page.waitForFunction(() => (window as any).__rt.runtime.vm.palette.rows.length > 4);
-        const height = () => page.locator('.palette').evaluate((el) => Math.round(el.getBoundingClientRect().height));
-        const full = await height();
-        await field.fill('zebra x');
-        assert.ok((await page.evaluate(() => (window as any).__rt.runtime.vm.palette.rows.length)) < 5, 'fewer rows till the answer');
-        assert.equal(await height(), full, 'the next letter');
-        await answer(page, 'zebra x', []);
-        assert.equal(await height(), full, 'its answer, with fewer: held still');
-        await page.waitForFunction((h) => document.querySelector('.palette')!.getBoundingClientRect().height < h - 40, full);
-        await page.keyboard.press('Escape');
-        await closed();
-      });
+      await t.test('the list holds its height while typing goes on, and settles once', () => holdsHeight(page));
 
       await t.test('what\'s marked in the field and let go over the sidebar leaves the bar open; a press on the sidebar closes it', async () => {
         await bar(page);
@@ -208,6 +214,18 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => (window as any).__rt.runtime.card.show(null));
       });
       assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  });
+
+  test(`One UI, DOS and Linear, rows of their own height: the list holds still the same, in ${name}`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      for (const id of ['one-ui', 'dos', 'linear']) {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+        assert.deepEqual(await open(page, id, { width: 1280, height: 800 }), []);
+        await holdsHeight(page);
+        await page.close();
+      }
     } finally { await browser.close(); }
   });
 

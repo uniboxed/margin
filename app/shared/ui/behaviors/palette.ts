@@ -19,7 +19,7 @@
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
 import { siteFor } from '../../../../extension/shared/site-search.ts';
-import { ACTIONS_SCOPE, isLocalAddress, PALETTE_FOLD, type SearchSuggestions } from '../../../../extension/shared/search.ts';
+import { ACTIONS_SCOPE, isLocalAddress, type SearchSuggestions } from '../../../../extension/shared/search.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
 import { focusToReturn } from '../focus-back.ts';
 
@@ -32,27 +32,28 @@ export function installPalette(rt: Rt) {
   let editing = false;
   let composing = false;
   let list: HTMLElement | null = null;
-  let reserved = 0;
+  let held = 0; // px, of the list
   let release: ReturnType<typeof setTimeout> | null = null;
-  let lastRows = 0;
   let typedAt = 0;
 
   // The list keeps the height it had while typing goes on, each letter's rows and the answers to it as they come: it
   // settles once, a moment after the last letter and with what was asked in (or late). Never stale rows, nor new ones
-  // held back: only the room of the most there were (PALETTE_FOLD of them; a theme that shows fewer caps it itself).
+  // held back: only the room of the most there were, as the theme draws them.
   const PAUSE_MS = 400, LATE_MS = 1000;
   function settle() {
     if (release != null) rt.cancel(release);
     release = null;
-    if (reserved) list?.style.removeProperty('--m-results-floor');
-    reserved = 0;
+    if (held) list?.style.removeProperty('min-height');
+    held = 0;
+  }
+  function hold() {
+    const height = list ? parseFloat(rt.win.getComputedStyle(list).height) || 0 : 0; // (none: not drawn, with no rows)
+    if (height > held) list!.style.minHeight = `${held = height}px`;
   }
 
   function fitResults(vm: ViewModel) {
     if (!list || !arcadiaBuilt(rt.themeInfo.id)) return;
     const { rows, query, site } = vm.palette;
-    const most = Math.max(lastRows, reserved);
-    lastRows = Math.min(PALETTE_FOLD, rows.length);
     if (site || !query.trim() || isLocalAddress(query)) return settle();
     if (editing) typedAt = performance.now();
     else if (release == null) return; // (nothing typed just now: as it comes)
@@ -62,10 +63,9 @@ export function installPalette(rt: Rt) {
       && (rt.state as { search?: SearchSuggestions | null } | null)?.search?.query !== query.trim();
     const left = typedAt + (asked ? LATE_MS : PAUSE_MS) - performance.now();
     if (left <= 0) return settle();
-    if (most > lastRows && most !== reserved) list.style.setProperty('--m-results-floor', String(reserved = most));
+    hold();
     release = rt.later(() => {
       release = null;
-      if (!reserved) return;
       settle();
       view.scheduleLayout();
     }, left);
@@ -237,6 +237,7 @@ export function installPalette(rt: Rt) {
     if (value === rt.ui.palette.query && !rt.vm?.palette.completion) return;
     const shrank = value.length <= (rt.ui.palette.query ?? '').length;
     const atEnd = !field || field.selectionStart === value.length;
+    if (arcadiaBuilt(rt.themeInfo.id)) hold(); // (as it is before the letter)
     editing = true;
     try {
       rt.setUi({ palette: { ...rt.ui.palette, query: value, selected: undefined, noComplete: committed || shrank || !atEnd } });
@@ -277,7 +278,6 @@ export function installPalette(rt: Rt) {
         if (input) {
           if (!wasOpen || field !== input) {
             settle();
-            lastRows = 0;
             list = input.closest('[role="dialog"]')?.querySelector<HTMLElement>('[role="listbox"]') ?? null;
           }
           field = input;

@@ -22,7 +22,7 @@
 :where(.omarchy) .palette .site-hint:hover { color: var(--o-fg); }
 :where(.omarchy) .palette .site-hint:focus-visible { outline: 1px solid var(--o-fg); }
 
-:where(.omarchy) .palette .results { box-sizing: border-box; min-height: min(calc(50vh + 187px - 104px), calc(min(var(--rows), var(--m-results-floor, 0)) * 46px)); max-height: calc(var(--rows) * 46px); margin-top: 10px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; }
+:where(.omarchy) .palette .results { box-sizing: border-box; max-height: calc(var(--rows) * 46px); margin-top: 10px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; }
 :where(.omarchy) .palette:not(:has(.result)) .results { display: none; }
 :where(.omarchy) .palette .result { position: relative; display: flex; align-items: center; gap: 14px; height: 46px; padding: 0 14px; }
 :where(.omarchy) .palette .result-section { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 0 0 14px; color: var(--o-muted); font-size: 12px; }
