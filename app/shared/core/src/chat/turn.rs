@@ -2395,7 +2395,20 @@ impl Machine {
     fn timer(&mut self, name: &str, w: &World, out: &mut Outs) {
         match name {
             "quiet" => {
-                if self.now.is_none() && self.open.as_ref().is_some_and(|o| matches!(o.why, For::Talk | For::Usage)) {
+                let Some((ai, why)) = self.open.as_ref().filter(|_| self.now.is_none()).map(|o| (o.ai.id, o.why))
+                else {
+                    return;
+                };
+                if why == For::Usage
+                    && let Some(s) = self.stands.get_mut(ai)
+                {
+                    // (No word of it in all that time.)
+                    if s.usage.is_old(w.now) {
+                        (s.usage.known, s.usage.read_at) = (Known::Failed, w.now);
+                        self.rows = true;
+                    }
+                }
+                if matches!(why, For::Talk | For::Usage) {
                     self.end(out);
                 }
             }

@@ -754,6 +754,35 @@ fn a_plan_nearly_used_up_is_said_once() {
 }
 
 #[test]
+fn whats_used_of_a_plan_is_read_when_somebody_looks_and_not_all_the_time() {
+    let mut s = Stage::ready();
+    s.other.clear();
+    let look = json!({ "page": "ai.usage", "ai": "claude" });
+    let usage = |s: &Stage| {
+        let rows = s.other.iter().rev().find_map(|o| o.pointer("/page/rows")).expect("the rows");
+        rows.as_array().unwrap().iter().find(|r| r["id"] == "claude").unwrap()["usage"].clone()
+    };
+    s.page(look.clone());
+    assert_eq!(s.started.len(), 1);
+    let asked: Vec<Value> = s.written.iter().map(|l| serde_json::from_str(l).unwrap()).collect();
+    assert!(asked.iter().all(|l| l["type"] == "control_request"), "no question for it: {asked:?}");
+    let id = asked.last().unwrap()["request_id"].clone();
+    s.print(&[json!({ "type": "control_response", "response": { "subtype": "success", "request_id": id, "response":
+        { "rate_limits": { "five_hour": { "utilization": 34, "resets_at": "2099-01-01T00:00:00Z" }, "seven_day": null } } } })]);
+    assert_eq!((usage(&s)["state"].as_str(), &usage(&s)["windows"][0]["used"]), (Some("known"), &json!(34)));
+    s.page(json!({ "timer": "quiet" }));
+    assert!(s.m.open.is_none(), "nothing runs on for it");
+    s.page(look.clone());
+    assert_eq!(s.started.len(), 1, "it's read already");
+    // One that says nothing: that's what is said, not that nothing is used.
+    s.wait(crate::chat::usage::EVERY);
+    s.page(look);
+    assert_eq!(s.started.len(), 2);
+    s.page(json!({ "timer": "quiet" }));
+    assert_eq!(usage(&s)["state"], "failed");
+}
+
+#[test]
 fn a_wish_that_cant_be_done_becomes_a_letter_the_person_sends() {
     let mut s = Stage::ready();
     s.send("I want tabs on the moon");
