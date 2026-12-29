@@ -16,7 +16,7 @@ type Row = Record<string, number>;
 
 /** The theme's page, and what gives one round of it. */
 async function open(browser: Browser, theme: string, tabs: number): Promise<{ round(): Promise<Row>, close(): Promise<void> }> {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'dark' });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1200 }, deviceScaleFactor: 2, colorScheme: 'dark' });
   const other = theme === 'arcadia' ? 'gray' : 'arcadia';
   const spaces: Space[] = [{ id: 'home', theme, color: '#6c5ce7' }, { id: 'work', theme, color: '#0a9d6c' }, { id: 'side', theme: other, color: '#0984e3' }];
   const errors = await mountSpaces(page, { spaces, crowded: true, tabs });
@@ -50,7 +50,8 @@ async function open(browser: Browser, theme: string, tabs: number): Promise<{ ro
       row.tab = await cost([() => { all[90000] = { ...all[first], id: 90000, mid: 't-90000', active: false, title: 'New', url: 'https://new.example/', index: -1 }; state.openTabs.tabSpace[90000] = 'home'; say(); },
         () => { delete all[90000]; delete state.openTabs.tabSpace[90000]; say(); }], 24);
       // The pointer over ten rows, as the app says where it is.
-      const rows = [...document.querySelectorAll('.margin-sidebar .tabs-section .tab')].map((r) => r.getBoundingClientRect()).filter((r) => r.top > 100 && r.bottom < innerHeight - 80).slice(0, 10);
+      const rows = [...document.querySelectorAll('.margin-sidebar .tabs-section :is(.tab, .pin)')].map((r) => r.getBoundingClientRect()).filter((r) => r.top > 100 && r.bottom < innerHeight - 80).slice(0, 10);
+      if (rows.length < 10) throw Error(`${theme}: only ${rows.length} rows for the pointer`);
       row.hover = await cost(rows.map((r) => () => { w.send('pointer', { x: r.left + r.width / 2, y: r.top + r.height / 2 }); }), 3);
       w.send('pointer', { x: 800, y: 400 });
       w.phase('mayBegin'); w.phase('began');
@@ -60,7 +61,7 @@ async function open(browser: Browser, theme: string, tabs: number): Promise<{ ro
       while (document.querySelector('.m-swiping')) await frame();
       go('tab.new')();
       await idle(20);
-      const input = document.querySelector<HTMLInputElement>('[m-input="palette"], input')!, word = 'page 1';
+      const input = document.querySelector<HTMLInputElement>('input[m-input="palette"]')!, word = 'page 1';
       row.type = await cost([...word].map((_, i) => () => { input.value = word.slice(0, i + 1); input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, data: word[i], inputType: 'insertText' })); }));
       go('palette.close')();
       await idle(20);
@@ -69,10 +70,11 @@ async function open(browser: Browser, theme: string, tabs: number): Promise<{ ro
       w.app.show('side');
       await drawn(other);
       await idle(10);
-      const before = w.marginApp.stats().themeSwaps.length;
       w.app.show('home');
       await drawn(theme);
-      row.draw = w.marginApp.stats().themeSwaps.slice(before).at(-1)?.ms ?? NaN;
+      const swap = w.marginApp.stats().themeSwaps.at(-1);
+      if (swap?.id !== theme) throw Error(`${theme}: the last drawing was ${swap?.id}`);
+      row.draw = swap.ms;
       await idle(10);
       return row;
     };
