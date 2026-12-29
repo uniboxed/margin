@@ -53,6 +53,7 @@ final class CardFixes {
         Diagnostics.note("page card: \(why): its button pressed")
         guard !PrivateCalls.inTests else { return }
         if let place = Self.permission(why) { return place.open() }
+        if why == "privateLimited" { return SystemSettings.screenTime.open() }
         guard why == "off" else { return }
         SFSafariApplication.showPreferencesForExtension(withIdentifier: marginExtensionIdentifier) { error in
             let failed = error != nil

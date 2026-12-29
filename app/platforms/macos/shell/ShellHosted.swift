@@ -315,6 +315,7 @@ extension Shell {
         // (A download is a page's of Margin's while Margin or an app it hosts is in front: Downloads.swift.)
         windows.downloads.inFront = { [weak self] in
             guard let self, let front = apps.frontPid else { return false }
+            if host?.privateShown == true { return false } // (what comes while a private window is in front is never listed)
             return front == ProcessInfo.processInfo.processIdentifier || host?.pids.contains(front) == true
         }
         if !o.harness { windows.downloads.start() }
