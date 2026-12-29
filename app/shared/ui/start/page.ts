@@ -374,8 +374,8 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
     const a = current(), s = source(a?.from);
     const col = div(k.view === 'import' ? 'col' : 'col wide');
     if (a) {
-      col.append(div('line', title(heading(a)), div('spacer'), btn('undo', 'Undo', () => undo(a)),
-        a.found && btn('choose', 'Choose…', () => choose(a.found!))), h('p', 'lead', counts(a.counts)));
+      col.append(div('line', title(heading(a)), div('spacer'), div('acts', btn('undo', 'Undo', () => undo(a)),
+        a.found && btn('choose', 'Choose…', () => choose(a.found!)))), h('p', 'lead', counts(a.counts)));
       if (k.why) col.append(error(s, k.why));
       if (k.choice && a.found) { col.append(choices(a.found)); return col; }
       if (k.groups) { col.append(behind(s)); return col; }

@@ -23,6 +23,7 @@ h1:focus{outline:none}h2,.lead{font-size:1.21em;line-height:1.45}h2{font-weight:
 .welcome.many .section,.welcome.many .end{margin-block-start:26px}
 .wide{width:min(720px,100% - 48px)}
 .mark{display:block;width:84px;height:84px;margin:-8px 0 22px -9px}
+.line>.acts{margin-inline-start:auto}
 .line,.under,.acts,footer,.option,.facts p{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .spacer{flex:1}.under,footer,.option{justify-content:space-between}.under{margin-block-start:16px}
 .section{margin-block:38px 10px}.welcome .section{margin-block-start:44px}
@@ -82,8 +83,13 @@ input{width:20px;accent-color:var(--m-key)}summary{padding-block:5px}.detail{dis
 .start:is([data-look=dos],[data-look=pixel],[data-look=macintosh]) :is(.row,h2,.lead){font-size:16px}
 .start[data-look=luna] h1{font-size:27px}.start[data-look=duolingo] h1{font-weight:800}
 @container start (height < 670px) or (width < 560px){
+ .wide :is(.look,.link,.button,select){scroll-margin-block:12px 62px}
  .wide footer{display:contents}.wide footer .facts{margin-block-start:24px}
  .wide footer .next{border-block-start:1px solid var(--m-line);margin-block-start:10px}
+}
+@container start (height < 670px) and (width >= 560px){
+ .wide{padding-block-start:24px}.wide .section{margin-block-start:24px}
+ .wide .looks{row-gap:14px}.wide .look img{max-height:18cqh;object-fit:cover;object-position:top}
 }
 @container start (width < 560px){
  .col{width:calc(100% - 32px)}.looks{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:2em}

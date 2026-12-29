@@ -190,6 +190,10 @@ for (const [engine, api] of enginesInScope([['webkit', webkit], ['chromium', chr
           });
           if (pictures) await page.screenshot({ path: join(pictures, 'looks-' + id + '-' + colorScheme + '.png'), scale: 'css' });
           assert.deepEqual(problems, [], id + ' ' + colorScheme);
+          assert.equal(await page.locator('[data-start] .line .acts').evaluate(el => {
+            const [undo, choose] = el.querySelectorAll('button');
+            return undo.offsetTop === choose.offsetTop;
+          }), true, id + ' keeps Undo and Choose together');
         }
         assert.deepEqual(stage.errors, [], id);
         await stage.close();
