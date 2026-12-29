@@ -746,7 +746,7 @@ Also observed: with "Keep open" on, on github.com the sidebar appears only once 
 ## M2 sidebar overlay
 
 - [ ] On a normal site, the sidebar is hidden. Move the cursor to the very left edge: it slides in over the page (the page does not shift).
-- [ ] Move the cursor right, past the sidebar: it hides after about 300ms. Moving back in before that keeps it open.
+- [ ] Move the cursor onto the page: it hides after about 150ms, with no further move too. Just beside the sidebar (16 px), or as far over the window's top edge, it waits about 0.6 s; back on it before that keeps it open.
 - [ ] Sites with fixed headers or sticky elements (e.g. github.com, nytimes.com) look unchanged while the sidebar is open.
 - [ ] Tab rows show favicon (or letter), title, and close button on hover. Clicking a row switches to that tab, clicking × closes it.
 - [ ] Right-click (or ⌃-click) a tab: a menu with Pin Tab, Move to <each other space>, Close Tab. No 📌 on hover. Pin Tab pins it; the pin appears above the divider. Right-click a pin: Unpin (and Close Tab if it's open). Esc, or a click anywhere else, closes the menu; ↓/↑ and Return work in it. Clicking the pin focuses its tab; after closing the tab, clicking the pin reopens it.
@@ -819,7 +819,9 @@ Also observed: with "Keep open" on, on github.com the sidebar appears only once 
 
 ## Tab and space shortcuts
 
-- [ ] On a website, ⌘⌥↓ switches to the next tab in the sidebar's order (open pins first), and ⌘⌥↑ to the previous. Both wrap around at the ends.
+- [ ] On a website, ⌘⌥↓ goes to the next row of the sidebar, top to bottom: the favorites, the pins with each folder's own where the folder stands (a closed folder's too: the one stood on shows under it, the folder stays closed), then the tabs. ⌘⌥↑ is the same way back. Both wrap around at the ends.
+- [ ] Favorites and pins that aren't open: one press opens the one it lands on, at once. Hold the key over several of them: the highlight goes past each, and only the one it stops on opens, a moment after you let go. A click, ⌘W or another space in between: nothing opens that you only went past.
+- [ ] A sidebar with more rows than fit (favorites in a grid that scrolls, a long list): the row landed on comes into sight; one in sight already doesn't move the list.
 - [ ] ⌘⌥→ / ⌘⌥← switch to the next/previous space. In auto-hide mode the sidebar peeks open for about a second showing the new space. With "Keep open" it just switches.
 - [ ] Both work on Margin's new-tab page (click the page first; Safari focuses the address bar on a new tab).
 - [ ] Note any of the four combos that Safari or macOS swallows (nothing happens). Record them in DECISIONS.md.
@@ -1268,7 +1270,12 @@ Settings › Browser is the one page for it; the set-up window of 2026-10-28 is 
 - [ ] Over an app: no key beside Settings…, Pin Tab, Edit Address or Reopen Closed Tab, all of them again with Margin in front.
 - [ ] Edit › Copy, Paste, Undo and Select All with text selected in the page shown, then in the command bar's field: they act there.
 - [ ] The last window closed with ⇧⌘W: New Tab, New Quick Tab, a space, Set Up Margin and Keyboard Shortcuts each open one and do it there.
-- [ ] A split shown: View › Go to Pane and Move Pane. Close Tab is gray with nothing shown.
+- [ ] A split shown: View › Go to Pane and Move Pane, gray without one. Close Tab is gray with nothing shown.
+- [ ] ⌘W while a window's first page still loads, and over a card (an app minimized, one that couldn't open): the highlighted row goes, never the
+  page shown before it.
+- [ ] The keyboard set to Polish Pro while Margin runs: ⌥S in a page and in the command bar types ś, and View › Toggle Sidebar shows no key there; with Margin
+  in front and no field open it hides the sidebar. Back to US: ⌥S brings the sidebar over a page.
+- [ ] Settings › Shortcuts › Show or hide the sidebar, then Delete: Off, and ⌥S is the page's. ⌘[, ⌘] and ⌘R can't be recorded for anything.
 - [ ] Quit, and at once the Dock icon, or a link clicked in Mail: Margin starts again once it's gone, the link opened.
 - [ ] A French keyboard chosen in System Settings while Margin runs: ⌘Z over a page undoes, ⌘W (the W's key) closes the tab.
 
@@ -2659,7 +2666,7 @@ Stop at the first thing that's wrong.
 
 1. **Dictionary, not running.** ⌘T, Dictionary: Margin's page with the loading bar until it's in place, its window never seen on its own over Margin. Its row closed: Dictionary quits.
 2. **The loading bar.** ⌘T, TextEdit (first open): the theme's bar on the page card's top edge while it opens, gone once it's shown; its row lit at once. ⌘T, type a slow address (a web item): the bar while Safari's tab loads, gone when it's loaded. Switch back and forth between TextEdit and Notes: no bar (instant).
-3. **Margin's keys.** With TextEdit in front (type in it first): ⌥⌘↓ and ⌥⌘↑ go to the next and previous item of the space (Notes, a web item…), each shown as a sidebar click would; held, they repeat. ⌘T opens Margin's palette, Escape closes it. With Margin itself in front, the same. Switch to Finder (⌘-Tab): ⌥⌘↓ and ⌘T are Finder's again. TextEdit never also gets the press (⌘T in it: no Fonts panel).
+3. **Margin's keys.** With TextEdit in front (type in it first): ⌥⌘↓ and ⌥⌘↑ go to the next and previous row of the sidebar (a favorite, a pin, Notes, a web item…), each shown as a sidebar click would; held, they repeat, and Tabs › Next Tab and Previous Tab do the same. ⌘T opens Margin's palette, Escape closes it. With Margin itself in front, the same. Switch to Finder (⌘-Tab): ⌥⌘↓ and ⌘T are Finder's again. TextEdit never also gets the press (⌘T in it: no Fonts panel).
 4. **The page card's corners.** TextEdit shown, Arcadia: the card's four corners rounded over its window at the card's own radius, the frame's colour around them, no dark arc or line along the page area's edges; click right at a corner: TextEdit gets the click. Neubrutalism: its ink border and the bottom right's ink shadow round the corners; Pixel: square corners, nothing drawn. TextEdit's own menu and a sheet: both above the corners. Close its row (nothing hosted): no corner squares left.
 
 ## Hosted: the quit prompt and the sidebar's edge (2026-11-17)

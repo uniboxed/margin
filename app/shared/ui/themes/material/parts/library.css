@@ -84,7 +84,7 @@
 .arcadia.material .library .lc-add:focus-visible { outline: 3px solid var(--ring); outline-offset: 1px; }
 .material .lib-card { position: relative; --tone: var(--card-color, var(--space-color)); flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 280px; min-height: 168px; max-height: 100%; overflow: hidden; border-radius: 28px; background: light-dark(color-mix(in oklab, var(--tone) 24%, #ffffff), color-mix(in oklab, var(--tone) 24%, #161616)); color: var(--on-surface); font-size: 14px; }
 .material .lib-card.active { box-shadow: inset 0 0 0 3px var(--ring); }
-.material .lib-card[m-grounded] { --on-surface: var(--m-fg); --on-surface-variant: color-mix(in srgb, var(--m-fg) 84%, transparent); --state: color-mix(in srgb, var(--on-surface) 9%, transparent); }
+.material .lib-card[m-grounded] { --on-surface: var(--m-fg); --on-surface-variant: var(--m-fg-2); --state: color-mix(in srgb, var(--on-surface) 9%, transparent); }
 .material .lc-head { flex: none; display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: 72px; padding: 0 12px; cursor: grab; }
 .material .lc-open { flex: 1; display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-width: 0; height: 48px; padding: 0 8px 0 4px; border-radius: 24px; color: inherit; }
 .material .lc-open:hover { background: var(--k-hover); }
@@ -121,15 +121,15 @@
 .material .lc-move { cursor: grab; }
 
 /* On its way in and out, wide, on the right, and in a narrow window. */
-.arcadia.material[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
 .arcadia.material.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; border-radius: 0 28px 0 0; box-shadow: var(--elev-3); clip-path: inset(0 -20px 0 0 round 0 28px 0 0); }
+.arcadia.material[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0 round 0 28px 0 0); }
 .arcadia.material[m-page-slides].library-wide:not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) .library { box-shadow: none; }
 .arcadia.material[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
 .arcadia.material[data-side="right"] .library { --lib-room: 0 0 0 10px; right: 0; left: auto; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
 .arcadia.material[data-side="right"] .lib-rail { left: auto; right: 0; }
 .arcadia.material[data-side="right"] .lib-main { inset: 0 var(--lib-split) 0 0; padding: 0 0 0 10px; }
-.arcadia.material[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
 .arcadia.material[data-side="right"].library-wide:not([m-sidebar-fixed]) .library { border-radius: 28px 0 0; clip-path: inset(0 0 0 -20px round 28px 0 0); }
+.arcadia.material[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) round 28px 0 0); }
 .arcadia.material[m-sidebar-fixed] .library { --lib-split: 60px; }
 .arcadia.material[m-sidebar-fixed] .lib-section { width: 58px; }
 .arcadia.material[m-sidebar-fixed] .lib-section::before { left: 5px; width: 48px; }

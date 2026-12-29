@@ -32,6 +32,42 @@ test('an address or words to search: as the core takes them too; a file\'s name 
   for (const typed of ['chrome://extensions', 'edge://settings', 'about:config', 'chrome-extension://abc/x.html']) assert.equal(resolveInput(typed), null, typed);
 });
 
+test('resolveInput: with a scheme only a whole address is one, the rest is searched', () => {
+  for (const typed of ['https://', 'http://', 'https:///', 'https://exa mple.com', 'https://example.com great read', 'https://?', 'https://[x', 'file://']) {
+    assert.deepEqual(resolveInput(typed), { kind: 'search', query: typed }, typed);
+  }
+  assert.deepEqual(resolveInput('https://example.com/a file.pdf'), { kind: 'url', url: 'https://example.com/a%20file.pdf' }, 'a space in its path is its own');
+  assert.deepEqual(resolveInput('file:///Users/me/a.html'), { kind: 'url', url: 'file:///Users/me/a.html' });
+  assert.deepEqual(resolveInput('http://localhost:3000'), { kind: 'url', url: 'http://localhost:3000' });
+});
+
+test('palette: an address that is as well a file\'s name, or a person\'s: opened first, its search second', () => {
+  const rows = (q: string) => rankPalette(paletteState(), q, { windowId: 1, tabId: 11, inNewTab: false }).filter((r) => r.kind === 'go').map((r) => [r.id, r.title, r.search]);
+  for (const q of ['readme.md', 'setup.py', 'main.rs', 'run.sh', 'archive.zip', 'Mr.Bean']) assert.deepEqual(rows(q), [['go', q, false], ['go-search', `Search for ${q}`, true]], q);
+  for (const q of ['example.com', 'EXAMPLE.COM', 'readme.md/x', 'https://readme.md']) assert.deepEqual(rows(q).length, 1, q);
+  assert.deepEqual(rows('U.S.'), [['go', 'U.S.', true]], 'letters with dots: words');
+});
+
+test('palette: the rows down to the one chosen stay where they were as answers come late', () => {
+  const ctx = { windowId: 1, tabId: 11, inNewTab: false };
+  const trips = paletteState({ tabs: [tab(5, 3, 'Lisbon trip', 'https://trip.example'), tab(6, 4, 'Flights to Lisbon', 'https://fly.example')] });
+  const at = (items: string[], extra: object = {}) => rankPalette({ ...trips, search: { query: 'lis', items } } as never, 'lis', { ...ctx, ...extra });
+  const before = at([]);
+  assert.deepEqual(before.slice(0, 3).map((r) => r.id), ['tab:5', 'go', 'tab:6']);
+  const kept = before.slice(0, 3).map(search.keptRow);
+  const late = at(['lisbon weather', 'lisbon tram', 'lisa'], { kept });
+  assert.deepEqual(late.slice(0, 3).map((r) => r.id), before.slice(0, 3).map((r) => r.id), 'the chosen one third still');
+  assert.deepEqual(late.slice(3, 6).map((r) => r.title), ['lisbon weather', 'lisbon tram', 'lisa'], 'the answer below');
+  assert.equal(new Set(late.map((r) => r.id)).size, late.length, 'each once');
+  // A suggestion chosen that the next answer doesn't have: still there, at its place, and run by its own words.
+  const seen = at(['lisbon weather', 'lisbon tram']);
+  const i = seen.findIndex((r) => r.title === 'lisbon tram');
+  const next = at(['lisa'], { kept: seen.slice(0, i + 1).map(search.keptRow) });
+  assert.equal(next[i].title, 'lisbon tram');
+  assert.equal((next[i].action as { query: string }).query, 'lisbon tram');
+  assert.equal(new Set(next.map((r) => r.id)).size, next.length);
+});
+
 test('no search engine of Margin\'s own, none guessed: the old settings are gone, also from saved settings', () => {
   assert.equal('searchEngine' in DEFAULT_SETTINGS, false);
   assert.equal('safariSearch' in DEFAULT_SETTINGS, false);

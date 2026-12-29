@@ -20,7 +20,7 @@
 .material .palette .site-hint:hover { background: var(--k-hover); color: var(--on-surface); }
 .material .palette .site-hint:focus-visible { outline: 3px solid var(--ring); outline-offset: 1px; }
 .material .palette :is(.site-hint kbd, .cap) { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 7px; background: var(--sc-highest); color: var(--on-surface-variant); font: 600 12px/1 var(--k-font); }
-.material .palette .results { flex: 0 1 auto; box-sizing: border-box; min-height: min(calc(50vh + 240px - 120px), calc(min(var(--rows), var(--m-results-floor, 0)) * 52px + 16px)); padding: 8px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; scroll-padding: 8px 0; }
+.material .palette .results { flex: 0 1 auto; box-sizing: border-box; padding: 8px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; scroll-padding: 8px 0; }
 .material .palette:not(:has(.result)) .results { display: none; }
 .material .palette:not(:has(.result)) .search { border-bottom-color: transparent; }
 .material .palette .result-section { padding: 14px 16px 6px; overflow: hidden; color: var(--primary); font-size: 14px; font-weight: 600; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }

@@ -200,11 +200,12 @@ pub fn pointer(x: f64, y: f64, held: bool) -> String {
     format!("{{\"type\":\"pointer\",\"x\":{},\"y\":{}{held}}}", swift_double(x), swift_double(y))
 }
 /// (NaN: it isn't over the window any more, wherever it is.)
-pub fn pointer_left(x: f64, y: f64) -> String {
+pub fn pointer_left(x: f64, y: f64, held: bool) -> String {
     if x.is_nan() {
         return "{\"type\":\"pointerLeft\",\"gone\":true}".into();
     }
-    format!("{{\"type\":\"pointerLeft\",\"x\":{},\"y\":{}}}", swift_double(x), swift_double(y))
+    let held = if held { ",\"held\":true" } else { "" };
+    format!("{{\"type\":\"pointerLeft\",\"x\":{},\"y\":{}{held}}}", swift_double(x), swift_double(y))
 }
 
 /// Where the pointer hovers over what's under the page (l.1176), None: nowhere any more (l.1180).
@@ -382,8 +383,9 @@ mod tests {
         assert_eq!(page_slides(false), r#"{"type":"pageSlides","on":false}"#);
         assert_eq!(pointer(10.0, 467.5, false), r#"{"type":"pointer","x":10.0,"y":467.5}"#);
         assert_eq!(pointer(10.0, 467.5, true), r#"{"type":"pointer","x":10.0,"y":467.5,"held":true}"#);
-        assert_eq!(pointer_left(f64::NAN, 0.0), r#"{"type":"pointerLeft","gone":true}"#);
-        assert_eq!(pointer_left(-1.0, 0.0), r#"{"type":"pointerLeft","x":-1.0,"y":0.0}"#);
+        assert_eq!(pointer_left(f64::NAN, 0.0, false), r#"{"type":"pointerLeft","gone":true}"#);
+        assert_eq!(pointer_left(-1.0, 0.0, false), r#"{"type":"pointerLeft","x":-1.0,"y":0.0}"#);
+        assert_eq!(pointer_left(-1.0, 0.0, true), r#"{"type":"pointerLeft","x":-1.0,"y":0.0,"held":true}"#);
         assert_eq!(hover_at(Some((3.0, 4.25))), r#"{"type":"hoverAt","x":3.0,"y":4.25}"#);
         assert_eq!(hover_at(None), r#"{"type":"hoverAt"}"#);
         assert_eq!(press_outside(), r#"{"type":"pressOutside"}"#);

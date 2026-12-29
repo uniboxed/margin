@@ -184,6 +184,11 @@ final class PointerWatch {
 
     static var location: CGPoint { ScreenGeometry.topLeftPoint(NSEvent.mouseLocation) }
     static var buttonsDown: Bool { NSEvent.pressedMouseButtons != 0 }
+    // Whether a button of the mouse itself was let go after `then` (the system's uptime), whoever heard of it.
+    static func cameUp(since then: TimeInterval) -> Bool {
+        let ago = ProcessInfo.processInfo.systemUptime - then
+        return [CGEventType.leftMouseUp, .rightMouseUp, .otherMouseUp].contains { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) < ago }
+    }
 }
 
 // The region that isn't the page's (PassThrough.swift CatchRegion), filled at alpha 0.01 so the window

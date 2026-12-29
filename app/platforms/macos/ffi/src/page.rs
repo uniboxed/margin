@@ -2038,8 +2038,8 @@ fn bytes_out(text: String, out_len: *mut usize) -> *mut u8 {
 }
 
 /// One of the page's plain pushes as the core builds them (margin-core page/push.rs), its bytes freed with
-/// `margin_buffer_free`: `kind` 0 pageHosted (`on`), 1 pageSlides (`on`), 2 pointer (`x`, `y`), 3 pointerLeft, 4 hoverAt
-/// (`x` NaN: none), 5 pressOutside; else null.
+/// `margin_buffer_free`: `kind` 0 pageHosted (`on`), 1 pageSlides (`on`), 2 pointer (`x`, `y`; `on` a button held), 3
+/// pointerLeft (the same), 4 hoverAt (`x` NaN: none), 5 pressOutside; else null.
 ///
 /// # Safety
 /// `out_len` writable.
@@ -2050,7 +2050,7 @@ pub unsafe extern "C" fn margin_page_push_message(kind: u8, on: bool, x: f64, y:
         0 => push::page_hosted(on),
         1 => push::page_slides(on),
         2 => push::pointer(x, y, on),
-        3 => push::pointer_left(x, y),
+        3 => push::pointer_left(x, y, on),
         4 => push::hover_at((!x.is_nan()).then_some((x, y))),
         5 => push::press_outside(),
         _ => return std::ptr::null_mut(),

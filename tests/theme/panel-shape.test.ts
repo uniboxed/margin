@@ -7,6 +7,8 @@ import { chromium, webkit, type Page } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeDir, themeForPage, themesInScope } from './package.ts';
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
+import { themeOptions } from '../../app/shared/ui/theme-options.ts';
+import { backgroundOf } from '../../extension/shared/space-background.ts';
 import type { Harness } from './harness.ts';
 import { scaled } from '../support/wait.ts';
 
@@ -22,6 +24,9 @@ const [W, H, WIDE, NARROW] = [1440, 900, 264, 160];
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const script = harnessScript();
+
+/** The space with a background of its own, and as many beside it. */
+const BACK = backgroundOf({ colors: ['#9fe3b4', '#f3a6c8'], intensity: 0.8, texture: 'none', amount: 0, appearance: 'light' });
 
 type Seen = { left: number, top: number, right: number, bottom: number, width: number, corners: number[] };
 /** A box of the page's, from the sidebar's side: how far in it is there, at the top and at the bottom, how wide, its corners there and by the page. */
@@ -45,12 +50,25 @@ for (const [name, engine] of ENGINES) test(`the sidebar out over the page fits t
       await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
       await page.addScriptTag({ content: script });
       await page.evaluate(([p, i]) => T.loadBuiltin(p, i), [themeForPage(themeDir(id)), id] as const);
-      const mount = async (side: 'left' | 'right', frame: boolean, pinned: boolean, wide = WIDE) => {
-        await page.evaluate(([theme, side, frame, pinned, W, H, wide]) => T.mountRuntime({ container: 'document', width: W, height: H, mode: 'fullscreen', appWindow: true,
-          settings: { sidebarPinnedOpen: pinned, sidebarSide: side, frameWhenHidden: frame, sharedSidebarWidth: wide, theme },
-          platform: { browser: 'safari', os: 'mac', app: true, features: { spaceThemes: true, importThemes: true } } } as any), [id, side, frame, pinned, W, H, wide] as const);
+      const mount = async (side: 'left' | 'right', frame: boolean, pinned: boolean, { wide = WIDE, own = {}, back = null, spaces = 0 }: { wide?: number, own?: Record<string, unknown>, back?: typeof BACK | null, spaces?: number } = {}) => {
+        await page.evaluate(([theme, side, frame, pinned, W, H, wide, own, back, spaces]) => T.mountRuntime({ container: 'document', width: W, height: H, mode: 'fullscreen', appWindow: true,
+          settings: { sidebarPinnedOpen: pinned, sidebarSide: side, frameWhenHidden: frame, sharedSidebarWidth: wide, theme, themes: { [theme]: own } },
+          prepare: (mock: { state: any }) => { const s = mock.state; if (back) s.spaces[0].background = back; for (let i = s.spaces.length; i < spaces; i++) s.spaces.push({ ...s.spaces[1], id: `more${i}`, name: `Space ${i}` }); },
+          platform: { browser: 'safari', os: 'mac', app: true, features: { spaceThemes: true, importThemes: true } } } as any), [id, side, frame, pinned, W, H, wide, own, back, spaces] as const);
         await page.evaluate(() => T.rtFrames(2));
       };
+      /** Out over the page, at rest. */
+      const out = async (side: 'left' | 'right' = 'left') => { await page.evaluate(() => { T.rtSidebarKey(); }); return past(side); };
+      /** A part of the window once it's drawn: the same twice (icons and grounds come a frame or more after the mount on a busy machine). */
+      const drawn = async (clip: { x: number, y: number, width: number, height: number }) => {
+        let last = await page.screenshot({ clip, animations: 'disabled' });
+        for (let i = 0; i < 12; i++) { const now = await page.screenshot({ clip, animations: 'disabled' }); if (now.equals(last)) break; last = now; }
+        return last;
+      };
+      /** The frame beside the card (its own line left out), as it's drawn: the same with the sidebar out. */
+      const around = (side: 'left' | 'right', card: Seen, rim: number) => { const width = Math.max(1, Math.floor(card.left - rim - 2)); return drawn({ x: side === 'left' ? 0 : W - width, y: 0, width, height: H }); };
+      /** What it's dressed as: what differs between one on the card and one of its own. */
+      const dress = () => page.evaluate(() => { const c = getComputedStyle(document.querySelector('.margin-sidebar')!); return [c.boxShadow, c.outlineStyle, c.outlineWidth, c.borderWidth, c.borderRadius]; });
       /** Its way in, step by step: how far past where it comes to rest it goes, from the window's edge. */
       const past = (side: 'left' | 'right') => page.evaluate((side) => {
         const el = document.querySelector<HTMLElement>('.margin-sidebar')!, at = () => { const b = el.getBoundingClientRect(); return side === 'left' ? b.left : innerWidth - b.right; };
@@ -72,18 +90,18 @@ for (const [name, engine] of ENGINES) test(`the sidebar out over the page fits t
           // (Nothing of it at the window's edge while it's hidden: the same picture with no sidebar at all.)
           const strip = side === 'left' ? { x: 0, y: 0, width: 24, height: H } : { x: W - 24, y: 0, width: 24, height: H };
           const hide = (on: boolean) => page.evaluate((on) => { document.querySelector<HTMLElement>('.margin-sidebar')!.style.display = on ? 'none' : ''; }, on);
-          const hidden = await page.screenshot({ clip: strip, animations: 'disabled' });
+          const hidden = await drawn(strip);
           await hide(true);
-          assert.ok(hidden.equals(await page.screenshot({ clip: strip, animations: 'disabled' })), `${what}: something of the hidden sidebar shows at the window's edge`);
+          assert.ok(hidden.equals(await drawn(strip)), `${what}: something of the hidden sidebar shows at the window's edge`);
           await hide(false);
-          await page.evaluate(() => { T.rtSidebarKey(); });
-          const move = await past(side);
+          const on = card.left > 0 && !FLUSH.has(id), rim = RIM[id] ?? 0, before = on ? await around(side, card, rim) : null;
+          const move = await out(side);
           const panel = await seen(page, '.margin-sidebar', side);
           const said = `${what}: the panel ${JSON.stringify(panel)}, the card ${JSON.stringify(card)}`;
           assert.equal(TILE.has(id) ? panel.right : panel.width, docked, `${said}: as wide as docked`);
-          const on = card.left > 0 && !FLUSH.has(id);
+          if (!FLUSH.has(id)) assert.equal(await page.evaluate(() => !!document.querySelector('.framed')), card.left > 0, `${said}: the theme is told of a frame where there is one, and nowhere else`);
           if (on) {
-            const rim = RIM[id] ?? 0;
+            assert.ok(before!.equals(await around(side, card, rim)), `${what}: something of it falls on the frame round the card`);
             assert.deepEqual([panel.left, panel.top, panel.bottom], [card.left - rim, card.top - rim, card.bottom - rim], `${said}: on the card`);
             // (A point less: at the very same curve the white card is seen in the panel's softened edge.)
             assert.deepEqual(panel.corners, card.corners.map((r) => Math.max(0, r - 1)), `${said}: the card's corners`);
@@ -96,16 +114,64 @@ for (const [name, engine] of ENGINES) test(`the sidebar out over the page fits t
           if (move.first !== null) assert.ok(move.first <= -move.wide + 1, `${what}: it comes in from out of sight, not from ${move.first}`);
         }
       }
-      // (As narrow as it goes its buttons close up: none stands out over the page.)
-      await mount('left', true, false, NARROW);
-      await page.evaluate(() => { T.rtSidebarKey(); });
-      await past('left');
-      const out = await page.evaluate(() => {
-        const x = document.querySelector('.margin-sidebar')!.getBoundingClientRect().right + 2, found = new Set<string>();
-        for (let y = 2; y < innerHeight; y += 4) { const b = document.elementFromPoint(x, y)?.closest('.margin-sidebar button'); if (b) found.add(b.getAttribute('aria-label') || b.className); }
-        return [...found];
-      });
-      assert.deepEqual(out, [], 'at its narrowest something of it stands out over the page');
+      // (With no room left round the page it's as with the frame off; with room given, on the card, whatever the theme's own.)
+      const gap = themeOptions(id).find((o) => o.id === 'gap');
+      if (gap && !FLUSH.has(id)) {
+        await mount('left', false, false); await out();
+        const bare = [await seen(page, '.margin-sidebar', 'left'), await dress()];
+        if (!gap.min && id !== 'omarchy') {
+          await mount('left', true, false, { own: { [gap.key]: 0 } }); await out();
+          assert.deepEqual([await seen(page, '.margin-sidebar', 'left'), await dress()], bare, 'no room round the page: a panel of its own, as with no frame');
+        }
+        await mount('left', true, false, { own: { [gap.key]: 20 } });
+        const card = await seen(page, '.page', 'left'), rim = RIM[id] ?? 0, frame = await around('left', card, rim); await out();
+        const panel = await seen(page, '.margin-sidebar', 'left');
+        assert.deepEqual([panel.left, panel.top, panel.bottom], [card.left - rim, card.top - rim, card.bottom - rim], '20 px round the page: on the card');
+        assert.ok(frame.equals(await around('left', card, rim)), '20 px round the page: something of it falls on the frame');
+      }
+
+      // The command bar's layer beside it begins where it ends: no strip of the page between, and it's not under it.
+      for (const side of ['left', 'right'] as const) {
+        await mount(side, true, false); await out(side);
+        await page.evaluate(() => { (window as any).__rt.runtime.openPalette({ newTab: true }); return T.rtFrames(3); });
+        const at = await page.evaluate(() => {
+          const p = document.querySelector('.margin-sidebar')!.getBoundingClientRect(), l = document.querySelector('.palette-layer')?.getBoundingClientRect(), shade = getComputedStyle(document.querySelector('.palette-layer .backdrop') ?? document.body, '::before');
+          return { panel: [p.left, p.right], layer: l ? [l.left, l.right] : null, before: shade.content === 'none' ? null : [parseFloat(shade.left), parseFloat(shade.right)] };
+        });
+        assert.ok(at.layer, 'the command bar is open');
+        const between = side === 'left' ? at.layer[0] - at.panel[1] : at.panel[0] - at.layer[1];
+        assert.ok(between <= 0.5, `on the ${side}: ${between}px of the page between it and the command bar's layer`);
+        // (A shade of the layer's own: not over a part of it. One UI's is over the whole window.)
+        if (at.before) { const over = -at.before[side === 'left' ? 0 : 1], from = side === 'left' ? at.layer[0] : W - at.layer[1]; assert.ok(over <= 0 || Math.abs(over - from) < 1, `on the ${side}: the layer's shade reaches ${over}px over it`); }
+      }
+
+      // Nothing of it stands out over the page: as narrow as it goes, and with more spaces than there's room for.
+      for (const [wide, spaces] of [[NARROW, 0], [NARROW, 15], [WIDE, 10], [WIDE, 15]] as const) {
+        await mount('left', true, false, { wide, spaces }); await out();
+        const past = await page.evaluate(() => {
+          const right = document.querySelector('.margin-sidebar')!.getBoundingClientRect().right, found = new Set<string>();
+          for (const x of [right + 2, right + 24]) for (let y = 2; y < innerHeight; y += 4) { const b = document.elementFromPoint(x, y)?.closest('.margin-sidebar button'); if (b) found.add(b.getAttribute('aria-label') || b.className); }
+          return [...found];
+        });
+        assert.deepEqual(past, [], `${wide}px wide${spaces ? `, ${spaces} spaces` : ''}: something of it stands out over the page`);
+      }
+
+      // (Blocks' frame is the lines' own black: over a space's background the panel has that round it all the same.)
+      if (id === 'blocks') for (const side of ['left', 'right'] as const) {
+        const round = async (back: typeof BACK | null) => {
+          await mount(side, true, false, { back }); await out(side);
+          const x = side === 'left' ? 0 : W - 6 - WIDE, at = side === 'left' ? 0 : W - 6;
+          return Promise.all([{ x: at, y: 0, width: 6, height: H }, { x, y: 0, width: 6 + WIDE, height: 6 }, { x, y: H - 6, width: 6 + WIDE, height: 6 }].map(drawn));
+        };
+        const plain = await round(null), over = await round(BACK);
+        assert.ok(plain.every((p, i) => p.equals(over[i])), `on the ${side}: over a space's background, no line round the panel`);
+      }
+      // (Its tools fill their row: what's left beside them is a cell of its own, never a strip like a button cut off.)
+      if (id === 'blocks') for (const wide of [250, WIDE, 280, 288, 292, 330]) {
+        await mount('left', true, false, { wide }); await out();
+        const [last, left] = await page.evaluate(() => { const at = (q: string) => [...document.querySelectorAll(q)].pop()!.getBoundingClientRect(), row = at('.margin-sidebar .top'); return [row.right - at('.margin-sidebar .top .nav').right, at('.margin-sidebar .top .spacer').width]; });
+        assert.ok(Math.abs(last) < 0.5 || left >= 24, `${wide}px wide: ${last}px beside its last tool`);
+      }
     });
   }));
 });

@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../extension/state/model.ts';
 import * as view from '../extension/shared/view.ts';
-import { PERSONAL, plainState } from './ui/plain-state.ts';
+import { PERSONAL, plainState, pressTab } from './ui/plain-state.ts';
 import type { PlainTab } from './ui/plain-state.ts';
 import type { Folder, Pin, State } from '../types/margin.d.ts';
 
@@ -53,16 +53,17 @@ test('view: folders with their pins in order; a closed folder still shows the ta
   assert.equal(closed.open, false);
   assert.deepEqual(closed.peek.map((p) => p.id), ['b'], 'the shown tab\'s pin stays visible');
   assert.deepEqual(view.sidebar(s, 1, 2).pinned.find((item) => item.kind === 'folder')!.peek, [], 'none when it isn\'t shown');
-  assert.equal(view.cycleTab(s, 1, 1, 1), 2, 'open pins in the order shown (b, then d), then tabs');
-  assert.equal(view.cycleTab(s, 1, 2, 1), 3);
+  assert.equal(pressTab(s, 1, 1, 1), 2, 'the pins in the order shown (b, then d), then the tabs');
+  assert.equal(pressTab(s, 1, 2, 1), 3);
 });
 
-test('view: next/previous skips the tabs of a closed folder unless one is shown; at equal positions a folder comes before a pin', () => {
+test('view: next/previous goes through the tabs of a closed folder where it stands; at equal positions a folder comes before a pin', () => {
   // Pins x, closed folder F (a), y; tabs x (in front), a, y.
   const tabs = [tab(10, 'https://x.com/', 10, { order: 0, active: true }), tab(11, 'https://a.com/', 11, { order: 1 }), tab(12, 'https://y.com/', 12, { order: 2 })];
   const s = plainState({ tabs, pins: [pin('x', 0), pin('a', 0, 'f'), pin('y', 2)], folders: [folder('f', 'F', 1, false)] });
-  assert.equal(view.cycleTab(s, 1, 10, 1), 12, 'a (in the closed folder) skipped');
-  assert.equal(view.cycleTab(s, 1, 11, 1), 12, 'from a, shown under its closed folder: on to y');
+  assert.equal(pressTab(s, 1, 10, 1), 11, 'a, in the closed folder');
+  assert.equal(pressTab(s, 1, 11, 1), 12, 'from a, shown under its closed folder: on to y');
+  assert.equal(pressTab(s, 1, 12, -1), 11, 'and back');
   const tie = plainState({ tabs, pins: [pin('x', 0), pin('a', 0, 'f'), pin('y', 1)], folders: [folder('f', 'F', 1, false)] });
   assert.deepEqual(view.sidebar(tie, 1).pinned.map((item) => item.id), ['x', 'f', 'y']);
 });

@@ -55,7 +55,7 @@ test('matching: each typed word the start of a word of the title or an alias (ca
   assert.equal(commandMatch('switch to', words).exact, false);
 });
 
-test('ranked among the rows: an alias typed in full first of all; otherwise below a tab or pin that\'s a clear match; never for one letter', () => {
+test('ranked among the rows: a command typed in full by its own name first of all, by another of its names right below the search; otherwise below a tab or pin that\'s a clear match; never for one letter', () => {
   const s = state();
   assert.equal(rankPalette(s, 'pin', ctx)[0].id, 'cmd:pin', 'an alias typed in full ("Pin"): first, above the tab it starts');
   assert.equal(rankPalette(s, 'pin', ctx)[1].id, 'tab:8', 'then the tab, the top hit');
@@ -66,9 +66,31 @@ test('ranked among the rows: an alias typed in full first of all; otherwise belo
   for (const [typed, id] of [['print', 'cmd:pip'], ['find', 'cmd:pip'], ['quit', 'cmd:quick-tab'], ['news', 'cmd:add-split']]) {
     assert.ok(!ids(rankPalette(s, typed, ctx)).includes(id), `${typed}: nothing to do with ${id}`);
   }
-  // The everyday words.
-  for (const [typed, id] of [['reload', 'cmd:reload'], ['refresh', 'cmd:reload'], ['back', 'cmd:go-back'], ['forward', 'cmd:go-forward'], ['browser', 'cmd:settings-browser'], ['smart', 'cmd:settings-brief'], ['brief', 'cmd:settings-brief']]) {
+  // Its own name: Return runs it. An everyday word it's also known by, or the start of its name, is searched, the command
+  // right below: Return never opens Settings, or mutes every tab, for a word that was meant to be searched.
+  for (const [typed, id] of [['reload', 'cmd:reload'], ['settings', 'cmd:settings'], ['theme', 'cmd:settings-themes'], ['new space', 'cmd:new-space'], ['new sp', 'cmd:new-space'], ['full screen', 'cmd:full-page'], ['change theme', 'cmd:settings-themes'], ['smart intelligence', 'cmd:settings-brief']]) {
     assert.equal(rankPalette(s, typed, ctx)[0].id, id, typed);
+  }
+  for (const [typed, id] of [['refresh', 'cmd:reload'], ['back', 'cmd:go-back'], ['forward', 'cmd:go-forward'], ['browser', 'cmd:settings-browser'], ['smart', 'cmd:settings-brief'], ['brief', 'cmd:settings-brief'],
+    ['quit', 'cmd:settings-apps'], ['ask', 'cmd:settings-apps'], ['apps', 'cmd:settings-apps'], ['the', 'cmd:settings-themes'], ['change', 'cmd:settings-themes'], ['memory', 'cmd:settings-tabs'], ['search', 'cmd:settings-browsing'],
+    ['default', 'cmd:settings-browsing'], ['archive', 'cmd:archive'], ['new tab', 'cmd:quick-tab']]) {
+    assert.deepEqual(ids(rankPalette(s, typed, ctx)).slice(0, 2), ['go', id], typed);
+  }
+  // A space's or folder's name alone is searched too, of one word or more (Return pinned the page in front into the folder
+  // Machine Learning); its verb and some of the name run it.
+  const named = (id: string, name: string, title: object[], ...words: string[]) => ({ ...COMMANDS.list[0], id, key: null, front: false, run: [['space.switch', id]], title, words: words.map((w) => w.replace('{}', name.toLowerCase())) });
+  const people = state({ commands: { ...COMMANDS, list: [...COMMANDS.list,
+    named('focus-space:ny', 'New York', [{ text: 'Focus on' }, { space: { name: 'New York', emoji: '', color: '#22aa55' } }], 'focus on {}', 'switch to {}', 'go to {}', 'open {}', '{} space'),
+    named('pin-to-folder:ml', 'Machine Learning', [{ text: 'Pin to' }, { folder: { name: 'Machine Learning' } }], 'pin to {}', 'move to {}', 'add to {}', 'pin in {}')] } });
+  for (const [typed, id] of [['work', 'cmd:focus-space:work'], ['reading', 'cmd:pin-to-folder:f-read'], ['new york', 'cmd:focus-space:ny'], ['New  York', 'cmd:focus-space:ny'], ['machine learning', 'cmd:pin-to-folder:ml'], ['in machine learning', 'cmd:pin-to-folder:ml'], ['new york spa', 'cmd:focus-space:ny']]) {
+    assert.deepEqual(ids(rankPalette(people, typed, ctx)).slice(0, 2), ['go', id], typed);
+  }
+  for (const [typed, id] of [['go to work', 'cmd:focus-space:work'], ['work space', 'cmd:focus-space:work'], ['focus new york', 'cmd:focus-space:ny'], ['new york space', 'cmd:focus-space:ny'], ['pin to reading', 'cmd:pin-to-folder:f-read'], ['add machine learning', 'cmd:pin-to-folder:ml']]) {
+    assert.equal(rankPalette(people, typed, ctx)[0].id, id, typed);
+  }
+  for (const typed of ['space', 'page', 'icon', 'open', 'show', 'tabs', 'video']) {
+    const [first, ...rest] = rankPalette(s, typed, ctx);
+    assert.ok(first.kind !== 'command' && rest.some((r) => r.kind === 'command'), `${typed}: ${first.id}`);
   }
   const settled = rankPalette(s, 'set', ctx);
   assert.equal(settled[0].id, 'tab:7', 'a tab typed from its title\'s start stays first');

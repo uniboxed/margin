@@ -75,6 +75,14 @@ m-pip [m-pip-poster]{position:absolute;inset:0;display:none;flex-direction:colum
 m-pip[m-unavailable] [m-pip-poster],m-pip[m-waiting] [m-pip-poster]{display:flex}
 m-pip [m-pip-poster] b{font-weight:600;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 m-pip [m-pip-poster] span{opacity:.7}
+/* (It can't be shown, its buttons stay: the words right above the ones in the middle, the name given up to them, it's on
+   the way back beside the close. The least one: below, in small.) */
+m-pip[m-unavailable] [m-pip-poster]{justify-content:flex-end;padding-bottom:0}
+m-pip[m-unavailable] [m-pip-poster]::after{content:"";flex:none;height:calc(50% + 28px)}
+m-pip[m-unavailable][m-size="large"] [m-pip-poster]::after{height:calc(50% + 36px)}
+m-pip[m-unavailable]:is([m-hover],[m-paused],[m-dragging]) [m-pip-poster] b{display:none}
+m-pip[m-unavailable][m-size="tiny"] [m-pip-poster]{padding:4px;font-size:10.5px}
+m-pip[m-unavailable][m-size="tiny"] [m-pip-poster]::after{height:4px}
 m-pip [m-pip-controls]{position:absolute;inset:0;opacity:0;transition:opacity .16s ease;background:linear-gradient(rgba(0,0,0,.35),transparent 30%,transparent 64%,rgba(0,0,0,.5) 88%,rgba(0,0,0,.55))}
 m-pip:is([m-hover],[m-paused],[m-dragging]) [m-pip-controls]{opacity:1}
 m-pip[m-dragging] [m-pip-controls] button{pointer-events:none}

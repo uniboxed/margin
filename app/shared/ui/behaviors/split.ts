@@ -56,7 +56,9 @@
 //   pointing out; it takes the pointer (`hitRects`). Pressed, the pane opens to fit its app
 //   (docs/FLEX-SPLIT.md step 1, Tirth 2026-11-28: never by itself, no hover, no folding): in each node on its way from
 //   the root its kid gets its app's minimum along that node's axis (`expandSizes`), the others just narrower, none
-//   below its own floor, moving there over EXPAND_TIME through the drag's own path (`split.resizing`). Its arrow then
+//   below its own floor (or in a window too small for every floor: a strip of each, so one pane is as good as alone and
+//   the others are an arrow away: `openFloors`), moving there over EXPAND_TIME through the drag's own path
+//   (`split.resizing`). Its arrow then
 //   points back (`m-opened`); pressed, the split is back at its sizes. A divider dragged keeps the sizes shown. The
 //   ratios are never saved for it.
 // - Another split shown (a switch to its row, a pane added or taken out), Margin's own window: the windows on screen
@@ -200,6 +202,11 @@ export function expandSizes(sizes: number[], needs: (number | null | undefined)[
     if (!free.length) return out;
   }
 }
+
+/** What's left of the other panes, px, with one opened where there's no room for them all: enough for their arrow. */
+export const STRIP = 64;
+/** The floors one kid opens against in `room` (px): each kid's own, or a strip of each where they don't all fit. */
+export const openFloors = (floors: number[], room: number) => floors.reduce((a, b) => a + b, 0) <= room + 0.5 ? floors : floors.map((f) => Math.min(f, STRIP));
 
 /** A pane's part at each edge where a row dropped goes beside it (the rest: in its place). */
 export const DROP_EDGE = 0.25;
@@ -657,7 +664,7 @@ export function installSplit(rt: Rt) {
     let axis: Axis | null = null;
     for (const { key, node, index } of chain) {
       const rest = drawn ? sizesOf(key, node.axis) : restOf(split, key, node);
-      const floors = node.kids.map((k) => floorOf(split, k, node.axis, gap));
+      const floors = openFloors(node.kids.map((k) => floorOf(split, k, node.axis, gap)), rest.reduce((a, b) => a + b, 0));
       const to = expandSizes(rest, node.kids.map((_, i) => (i === index ? needOf(item, node.axis) : null)), index, floors);
       if (to.every((v, i) => Math.abs(v - rest[i]) < 0.5)) continue;
       sizes.set(key, to);

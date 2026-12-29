@@ -234,14 +234,18 @@ What holds in all of them, and what your rules must leave so:
 - **Out over the page** the sidebar lies exactly on the page card: its top, its bottom, its edge at the window's side and its corners there, as
   wide as docked. Arcadia works that out for every look: place the panel with `--panel-x`, `--panel-top` and `--panel-bottom` (its height is
   `calc(100% - var(--panel-top) - var(--panel-bottom))`), turn it with `--panel-radius`, on the right with `right: var(--panel-x)`, and hide it with
-  `translateX(calc(-100% - var(--panel-x) - <how far its shadow reaches>))`. With no card round the page (the frame off, or a look with none) the same
-  names are your own floating panel: `--float-inset` in on all three sides, `--float-radius` round. On a card (`.framed`):
-  - its shadow is `--panel-shade`, which falls on the page alone (`box-shadow: var(--panel-shade, <your floating panel's>)`): any on the frame is a second shape round the card;
+  `translateX(calc(-100% - var(--panel-x) - <how far its shadow reaches>))`. With no card round the page (the frame off, "Space around the
+  page" at 0, or a look whose page fills the window) the root isn't `.framed` and the same names are your own floating panel: `--float-inset` in on
+  all three sides, `--float-radius` round. On a card (`.framed`):
+  - its shadow is `--panel-shade`, which falls on the page alone (`box-shadow: var(--panel-shade, <your floating panel's>)`): any on the frame is a second shape round the card (Blocks alone
+    fills its narrow frame with its black line, which is what its frame is);
   - the card's own line goes round them both, so the panel has none but at the page (`calc(1px * var(--m-toward-page, 1)) 0 0 <line>`);
   - it comes in without going past its place (`--peek-spring` doesn't, there), or the card shows beside it for a moment.
 
   A sidebar that is part of how the window is built (a dock at the side, a desktop's strip, an overlay pane) may stay flush with the window instead, and is
-  whole then: 0 on all three sides, square, nothing of the page over or under it (today Adwaita, BeOS, DOS, Ubuntu). `tests/theme/panel-shape.test.ts` measures every theme.
+  whole then: 0 on all three sides, square, nothing of the page over or under it (today Adwaita, BeOS, DOS, Ubuntu). It sets `--panel-x`, `--panel-top` and
+  `--panel-bottom` to `0px` for itself: the command bar's layer begins at `--panel-x` plus the width, so a wrong one leaves a strip of the page undimmed.
+  Give a hidden window's rules `.framed` or not by what they need (a card, or none), never by the setting. `tests/theme/panel-shape.test.ts` measures every theme.
 - Margin's toolbar over the page (`[m-page-toolbar]`) takes the address and Back, Forward and Reload out of the window. The strip and
   the taskbar stay; Arcadia's `bar` goes, as there's nothing left in it.
 - The page, the Library, the resize edge, a space sliding in and the place a browser's window is put all follow `--k-strip`,
@@ -489,7 +493,7 @@ Margin's slots:
 | `<m-folder-card>` | the `folder-card` part (a closed folder's tabs, the pointer resting on its row, below); placed by Margin at `--m-folder-card-x`, `--m-folder-card-y`, `m-left` on it where the sidebar is on the right | `folderCard` |
 | `<m-editor>` | the `space-editor` part | `editor` |
 | `<m-palette>` | the `palette` part (or draw it yourself inside `<m-if test="palette.open">`) | `palette.open` |
-| `<m-notice>` | the `notice` part | `notice` |
+| `<m-notice>` | the `notice` part (while the command bar is open, `m-bar-open` on the theme's outermost element, its first element is lifted over the bar, and lowered to the window's foot where it would cover the field) | `notice` |
 | `<m-prompt>` | the `prompt` part | `prompt` |
 | `<m-toast>` | the `toast` part (guarded: Margin's transient toast pill, e.g. `Copied URL`) | `toast` |
 | `<m-preview>` | the `preview` part (guarded: the preview card and Quick Tab, below) | `preview` |
@@ -1001,7 +1005,8 @@ host. Immutable: rows that didn't change are the same objects.
 
 - `window`: `id`, `mode`, `focused` (in front, or an app Margin shows is), `buttons`, `full`, `closeLabel`, `minimizeLabel`,
   `fullLabel` ("The window's buttons" above), `sidebar` (`open`, `hidden`, `peek`),
-  `sidebarOpen`, `peek`, `pinnedOpen` (Keep open), `frameWhenHidden`. Every page follows Keep open, Margin's own
+  `sidebarOpen`, `peek`, `pinnedOpen` (Keep open), `frameWhenHidden` (there is a card round the page then: the setting, and never where the
+  theme leaves no room round it, `ui/theme-options.ts` `roomRoundPage`). Every page follows Keep open, Margin's own
   too (the launcher, Settings: give them your sidebar's button and lay them out hidden as any page); only before the
   first data does the launcher keep the sidebar `open` (your start skeleton).
 - `space`: `id`, `name`, `emoji` (`''` with its icon removed: `iconless`), `color`, `abbr`, `index` (from 0),
@@ -1209,6 +1214,8 @@ else is ignored and logged.
   address to edit it, and Return goes there in the same tab), `palette.close`, `palette.run` (a row), `palette.scope`
   (what Tab does: `palette.siteHint`), `palette.forget` (a `deletable` row: its page gone from Margin's history; any
   other row: nothing).
+- Ask's panel over the page: `ask.toggle`; the controls of the theme shown and the list of its changes, in it: `theme.edit`,
+  `theme.changes`. Each only where the app has it; elsewhere they do nothing.
 - Margin's own lists: `activity.history` (the pages visited), `activity.media`, `activity.downloads`.
 - Menus: `menu.open` (`add`: New Folder and New Space; `space`: the space in front's menu, as its name's right-click
   opens it; `tab`: the open tab's, pin's or favorite's, as its row's), `menu.run` (an item), `menu.close`. Set `--m-add-menu: arc` on your root for Arc's "+" instead: New
@@ -1591,6 +1598,7 @@ The one table is `ui/own-surfaces.ts`, and `tests/own-surfaces.test.ts` holds th
 | `boosts` | the Boost editor and gallery | block |
 | `theme-store` | the theme store, and a theme's own page with its options | block, arrangement |
 | `try-bar` | the bar while a theme is tried | block |
+| `ask` | Ask, the theme's controls and its list of changes, over the page on the side away from the sidebar | block |
 | `pip` | picture in picture | tokens |
 | `quit` | the question at ⌘Q | tokens |
 | `chat` | Ask, beside the page | tokens |

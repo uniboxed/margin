@@ -1,0 +1,14 @@
+# anthropic: a key's answer in pieces, and the talk so far with the next question
+? Hello there
+> {"request":{"method":"POST","url":"https://api.anthropic.com/v1/messages"},"key":"anthropic","authHeader":"x-api-key"}
+< {"status":200,"piece":"event: message_start\ndata: {\"type\":\"message_start\"}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"Good \"}}\n\ndata: {\"type\":\"content_blo"}
+= Words("Good ")
+< {"piece":"ck_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"day.\"}}\n\n"}
+= Words("day.")
+< {"piece":"data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"}}\n\ndata: {\"type\":\"message_stop\"}\n\n"}
+= Finished
+< {"done":true}
+? More
+> {"key":"anthropic"}
+!
+> "drop"

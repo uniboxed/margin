@@ -370,6 +370,7 @@ extension Shell {
         session.options.hostsWindowed = windows.options.hostsWindowed
         // (A Margin window brought in front takes back its item from another one; one closed forgets its card.)
         windows.onKey = { [weak session] id in session?.focused(id) }
+        windows.onTabKey = { [weak session] id in session?.cycled(windowId: id) }
         windows.onClosing = { [weak session] controller, done in
             guard let session else { return done() }
             session.windowClosing(controller, then: done) // (what it shows parked first)
@@ -382,6 +383,7 @@ extension Shell {
         windows.onLook = { [weak self] controller in
             if let chat = self?.chatPanel, chat.source.window == controller.id { chat.wear(controller.look) }
         }
+        windows.askOn = { [weak self] in self?.smartEnabled("smartAsk") == true }
         windows.canAsk = { [weak self] controller in self?.smartEnabled("smartAsk") == true && self?.chatSource(controller) != nil }
         windows.onRecordsKeys = { [weak self] in self?.updateHostedKeys() }
         windows.onClosed = { [weak self, weak session] id, quitting in
@@ -437,7 +439,10 @@ extension Shell {
         windows.onCardRect = { [weak session] controller in session?.cardRectChanged(controller) }
         windows.onPanesMove = { [weak self] in self?.host?.panesMove() }
         windows.onPanes = { [weak session] controller in session?.pageRectChanged(controller) }
-        windows.onFieldKeys = { [weak self] in self?.tellMenuKeys() }
+        windows.onFieldKeys = { [weak self] in
+            if self?.shortcuts.isActive == true { self?.rebindHostedKeys() } // (`typed`)
+            self?.tellMenuKeys()
+        }
         windows.onFieldClosed = { [weak session] controller in session?.fieldClosed(controller) }
         windows.onOpen = { [weak session] controller in session?.resumeLast(controller) }
         windows.hostedCorners = { [weak self] window in PublicOnly.on ? [16, 16, 16, 16] : self?.skyLight?.cornerRadii(of: window) }
@@ -477,8 +482,14 @@ extension Shell {
     // Margin's bar stands in for, only those held there: the others are the page's or the app's, ⌘, the browser's own settings.
     // (A field of Margin's open over it: Margin's all, the menu's own keys work then.)
     func tellMenuKeys() {
-        let ours = !shortcuts.isActive || apps.frontPid == ProcessInfo.processInfo.processIdentifier || marginWindows?.controllers.contains(where: \.pageWantsKeyboard) == true
-        marginWindows?.setMenuKeys(ours ? hostedKeyBindings.filter { $0.value != .askIntelligence || smartEnabled("smartAsk") } : heldKeys, settings: ours)
+        let ours = !shortcuts.isActive || apps.frontPid == ProcessInfo.processInfo.processIdentifier || fieldOpen
+        marginWindows?.setMenuKeys(ours ? typed(hostedKeyBindings.filter { $0.value != .askIntelligence || smartEnabled("smartAsk") }) : heldKeys, settings: ours)
+    }
+    private var fieldOpen: Bool { marginWindows?.controllers.contains(where: \.pageWantsKeyboard) == true }
+    // Without the keys that type a letter of the keyboard's language, Polish's ⌥S, wherever the person types: in a page, an app
+    // or a field of Margin's.
+    private func typed(_ keys: [Combo: AppCommand]) -> [Combo: AppCommand] {
+        apps.frontPid == ProcessInfo.processInfo.processIdentifier && !fieldOpen ? keys : KeyboardLetters.whileTyping(keys)
     }
     // What the menus go by, for that window (nil: none open, the spaces alone).
     func menuFacts(_ window: Int?) -> MarginMenuFacts {
@@ -486,7 +497,9 @@ extension Shell {
         if let window, let hosted {
             facts.split = hosted.layout[window]?.split != nil
             // (As the core's `closeTab` goes: session/ui.rs.)
-            facts.closes = hosted.shown[window] != nil || hosted.requested[window] != nil || hosted.littleArcs[window] != nil || hosted.cards.values.contains { $0.window == window && $0.open }
+            let carded = [.minimized, .outside, .failed, .elsewhere].contains(marginWindows?.controllers.first { $0.id == window }?.pageState ?? .empty)
+            facts.closes = hosted.shown[window] != nil || hosted.requested[window] != nil || carded || hosted.littleArcs[window] != nil
+                || hosted.cards.values.contains { $0.window == window && $0.open }
         }
         if let id = window.flatMap({ hosted?.shown[$0] }), let item = library.chatItem(id) {
             facts.item = true
@@ -533,7 +546,7 @@ extension Shell {
         if guards != shortcuts.guardsQuit { Diagnostics.note("⌘Q \(guards ? "is Margin's first: it asks before it quits" : "let go: the front app's own")") }
         shortcuts.setQuitGuard(active: guards)
         let appKeys = !records && ShortcutSet.guardsAppKeys(quitting: hostQuitting || quitsAsked > 0, frontPid: apps.frontPid, ownPid: own,
-                                                hostedPids: hostedPids.subtracting(host?.personsSafari.map { [$0] } ?? []),
+                                                hostedPids: hostedPids, personsPid: host?.personsSafari,
                                                 marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here)
         if appKeys != shortcuts.guardsAppKeys { Diagnostics.note("a hosted app's ⌘W, ⌘M, ⌘H, ⌃⌘F \(appKeys ? "are Margin's while it's in front" : "let go")") }
         shortcuts.setAppKeyGuard(active: appKeys)
@@ -591,8 +604,8 @@ extension Shell {
     var hostedKeyBindings: [Combo: AppCommand] { hostedSettings?.keyBindings ?? ShortcutSet.bindings }
 
     // Those of them held for what's in front now. (A hosted app in front: ⌘L, ⌘D,
-    // ⌘1–9… unless it's a browser (Safari's window, Chrome's or Edge's); a numbered key with no space or row behind it
-    // in the window the keys go to (runHosted's) isn't held, so the app in front gets the press.)
+    // ⌘1–9… unless it's a browser (Safari's window, Chrome's or Edge's), and the ones `typed` leaves out; a numbered key with
+    // no space or row behind it in the window the keys go to (runHosted's) isn't held, so the app in front gets the press.)
     func rebindHostedKeys() { shortcuts.rebind(heldKeys) }
     private var heldKeys: [Combo: AppCommand] {
         let own = ProcessInfo.processInfo.processIdentifier
@@ -606,7 +619,7 @@ extension Shell {
                                     spaces: counts?.spaces, items: counts?.items)
         // (Ask off, or all of Smart Intelligence: its key is the front app's.)
         if !smartEnabled("smartAsk") { keys = keys.filter { $0.value != .askIntelligence } }
-        return keys
+        return typed(keys)
     }
 
     // Margin's settings changed (a key changed in its Settings, Reset, the set's own settings): held at once while the
@@ -625,7 +638,8 @@ extension Shell {
         // (Each press said, never a held key's repeats: whether a key reached Margin at all is then in its log, 2026-11-19:
         // ⌥⌘↓ after Journal's Touch ID prompt did nothing and the log couldn't say whether Margin heard it.)
         if !isRepeat { Diagnostics.note("Margin's key: \(command.rawValue), the front app \(apps.frontPid.flatMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier } ?? "unread")") }
-        if command == .askIntelligence {
+        // (Ask's own panel is its page's, as any key of Margin's; the chat there was before, a window of the app's.)
+        if command == .askIntelligence, !AppFeature.here.contains(.ask) {
             if let w = hosted?.keysWindow().flatMap({ id in windows.controllers.first { $0.id == id } }) { showChat(w, tab: nil) }
             return
         }

@@ -22,7 +22,7 @@
 .airbnb .palette .site-hint:hover { border-color: var(--a-ink); }
 .airbnb .palette .site-hint:focus-visible { outline: 2px solid var(--a-ring); outline-offset: 1px; }
 .airbnb .palette :is(.site-hint kbd, .cap) { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 6px; background: var(--a-fill); color: var(--a-ink); font: 500 12px/1 var(--k-font); }
-.airbnb .palette .results { flex: 0 1 auto; box-sizing: border-box; min-height: calc(min(var(--rows), var(--m-results-floor, 0)) * 60px + 32px); padding: 16px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; scroll-padding: 16px 0; border-radius: 32px; background: var(--a-raised); box-shadow: var(--a-lift-3); }
+.airbnb .palette .results { flex: 0 1 auto; box-sizing: border-box; padding: 16px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; scroll-padding: 16px 0; border-radius: 32px; background: var(--a-raised); box-shadow: var(--a-lift-3); }
 .airbnb .palette:not(:has(.result)) .results { display: none; }
 .airbnb .palette .result-section { padding: 14px 12px 6px; overflow: hidden; color: var(--a-ink); font-size: 12px; font-weight: 500; line-height: 1.333; white-space: nowrap; text-overflow: ellipsis; }
 .airbnb .palette .result-section:first-child { padding-top: 4px; }

@@ -74,7 +74,7 @@ Part A is the study; Part B is the plan. Built on the branch (2026-11-25): steps
   white at 30% (luma 188 over 160); a soft shadow over the page, black at about 16.5%, σ ≈ 4 pt (read on its right
   side, over a white page).
   When it comes out and when it goes is Margin's own rule, one for every theme: at the edge at once, and away 150 ms after the pointer is
-  off it (a moment longer just beside it), looked at also with no move (`../decisions/2026-12-29-peek-goes-with-the-pointer.md`).
+  off it (a moment longer just beside it or just over the window's edge), looked at also with no move (`../decisions/2026-12-29-peek-goes-with-the-pointer.md`).
 - **The window out of focus** pales the sidebar (to about `#ECEBE5` over a light desktop) and greys the traffic lights.
 
 ## The sidebar, top to bottom (259 pt wide)
@@ -376,7 +376,8 @@ on Arc 1.170 to 1.178. All in points; every shape is Margin's own drawing.
   address and ✕ till the pointer is on its bar. In Margin every pane's bar has all it has, whichever pane has the keys
   (Tirth, 2026-12-27; decisions/2026-12-27-a-splits-bars-stay-the-same.md).
 - **Narrow**: ↻ goes under about 375, site controls and Copy URL under about 308. A pane whose bar has no room for the site
-  controls has them in its Split View Options' menu (Site Controls).
+  controls has them in its Split View Options' menu (Site Controls). A small window's pane loses ← → under 250 and the address under
+  150; its options and its close stay to the last, the options alone in a strip under 84 (Close Split Pane is in their menu).
 - **Loading**: ↻ is ✕ once half a second has passed.
 - **Developer Mode**: 40 tall, boxes of 28 edge to edge, rules between the groups (28, 17 and 17 apart), the lock 14, the address from 40. Not in a
   split: its tools are in the site controls there.

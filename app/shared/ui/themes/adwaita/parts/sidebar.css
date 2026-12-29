@@ -5,6 +5,7 @@
 }
 .arcadia.adwaita[data-side="right"] .margin-sidebar { left: auto; right: 0; }
 /* Hidden, or out over the page: an overlay pane, square against the window's edge, its shade on the page beside it. */
+.arcadia.adwaita:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --panel-x: 0px; --panel-top: 0px; --panel-bottom: 0px; }
 .arcadia.adwaita:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
   top: 0; left: 0; height: 100%; box-shadow: 0 0 0 1px var(--k-line), 0 0 14px 3px rgb(0 0 6 / 12%);
   transform: translateX(calc(-100% - 20px)); visibility: hidden; transition: transform 220ms var(--out), visibility 0s linear 220ms;

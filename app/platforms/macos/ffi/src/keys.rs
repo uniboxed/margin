@@ -606,7 +606,7 @@ mod tests {
             let notes = "com.apple.Notes";
             assert!(!margin_keys_is_browser_app(notes.as_ptr(), notes.len(), linked.as_ptr(), linked.len()));
             let c = take(margin_keys_constants(&mut len), len);
-            assert_eq!(c["commands"].as_array().map(Vec::len), Some(40));
+            assert_eq!(c["commands"].as_array().map(Vec::len), Some(42));
             assert_eq!(c["appKeys"][0]["name"], json!("⌘W"));
             assert_eq!(c["quit"][1]["keepWindows"], json!(true));
 

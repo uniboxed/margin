@@ -19,7 +19,7 @@
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
 import { siteFor } from '../../../../extension/shared/site-search.ts';
-import { ACTIONS_SCOPE, isLocalAddress } from '../../../../extension/shared/search.ts';
+import { ACTIONS_SCOPE, isLocalAddress, type SearchSuggestions } from '../../../../extension/shared/search.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
 import { focusToReturn } from '../focus-back.ts';
 
@@ -32,39 +32,43 @@ export function installPalette(rt: Rt) {
   let editing = false;
   let composing = false;
   let list: HTMLElement | null = null;
-  let reserved = 0;
+  let held = 0; // px, of the list
   let release: ReturnType<typeof setTimeout> | null = null;
-  let lastRows = 0;
+  let typedAt = 0;
 
-  // Keep only the previous footprint during a burst of typing. Never display
-  // stale actions, delay new results, or retain the old list in memory.
+  // The list keeps the height it had while typing goes on, each letter's rows and the answers to it as they come: it
+  // settles once, a moment after the last letter and with what was asked in (or late). Never stale rows, nor new ones
+  // held back: only the room of the most there were, as the theme draws them.
+  const PAUSE_MS = 400, LATE_MS = 1000;
   function settle() {
     if (release != null) rt.cancel(release);
     release = null;
-    if (reserved) list?.style.removeProperty('--m-results-floor');
-    reserved = 0;
+    if (held) list?.style.removeProperty('min-height');
+    held = 0;
+  }
+  function hold() {
+    const height = list ? parseFloat(rt.win.getComputedStyle(list).height) || 0 : 0; // (none: not drawn, with no rows)
+    if (height > held) list!.style.minHeight = `${held = height}px`;
   }
 
   function fitResults(vm: ViewModel) {
     if (!list || !arcadiaBuilt(rt.themeInfo.id)) return;
     const { rows, query, site } = vm.palette;
-    const count = Math.min(5, rows.length); // the visible rows in this theme
-    const mayGrow = !site && query.trim() && !isLocalAddress(query) && rows.some(r => r.isSearch)
-      && rt.state?.settings?.searchSuggestions !== false && !!rt.host.suggest;
-    if (!mayGrow || count >= Math.max(lastRows, reserved)) settle();
-    else if (editing) {
-      if (release != null) rt.cancel(release);
-      if (lastRows > reserved) {
-        reserved = lastRows;
-        list.style.setProperty('--m-results-floor', String(reserved));
-      }
-      release = rt.later(() => {
-        release = null;
-        settle();
-        view.scheduleLayout();
-      }, 150);
-    }
-    lastRows = count;
+    if (site || !query.trim() || isLocalAddress(query)) return settle();
+    if (editing) typedAt = performance.now();
+    else if (release == null) return; // (nothing typed just now: as it comes)
+    if (release != null) rt.cancel(release);
+    release = null;
+    const asked = rows.some((r) => r.isSearch) && rt.state?.settings?.searchSuggestions !== false && !!rt.host.suggest
+      && (rt.state as { search?: SearchSuggestions | null } | null)?.search?.query !== query.trim();
+    const left = typedAt + (asked ? LATE_MS : PAUSE_MS) - performance.now();
+    if (left <= 0) return settle();
+    hold();
+    release = rt.later(() => {
+      release = null;
+      settle();
+      view.scheduleLayout();
+    }, left);
   }
   // The selection moved to a row by ↑/↓ since the last thing typed: ⇧⌫ deletes a history row then (typing a capital
   // and correcting it with ⇧ still held never deletes one).
@@ -195,9 +199,12 @@ export function installPalette(rt: Rt) {
   // no outside to press (its scrim's own press closes it). At the click, not the press: the press saw it open (a
   // double-click on the sidebar's empty part then closes it, never opening it again: ui/behaviors/empty.ts).
   // (Only a press begun with it open: the click that ends a press begun before it opened (the press that opened it, a
-  // press still under way as ⌘T opens it) never closes it: Margin.app's ⌘T bar closed again at once, 2026-11-27.)
+  // press still under way as ⌘T opens it) never closes it: Margin.app's ⌘T bar closed again at once, 2026-11-27. Nor
+  // one begun inside it: what's typed marked with the pointer and let go over the sidebar. Nor one on what stands over
+  // it, a notice, a toast or a question: answered, the bar is as it was, what's typed still there, the keys in its field.)
   let pressedOpen = false;
-  rt.listen(container, 'mousedown', () => { pressedOpen = !!rt.ui.palette.open; }, true);
+  const over = (e: MouseEvent) => (e.target as Element).closest?.('m-notice, m-toast, m-prompt');
+  rt.listen(container, 'mousedown', (e: MouseEvent) => { pressedOpen = !!rt.ui.palette.open && !over(e) && !layerOf()?.contains(e.target as Node); }, true);
   // The palette's own layer (null: not drawn).
   function layerOf(): Element | null {
     const root = view.rootElement();
@@ -216,7 +223,7 @@ export function installPalette(rt: Rt) {
   let scrolling = false;
   rt.listen(container, 'mousedown', (e: MouseEvent) => {
     const on = e.target as HTMLElement;
-    if (!rt.ui.palette.open || isField(on) || !layerOf()?.contains(on)) return;
+    if (!rt.ui.palette.open || rt.vm?.prompt || isField(on) || !(over(e) || layerOf()?.contains(on))) return;
     scrolling = on.scrollHeight > on.clientHeight && e.offsetX >= on.clientWidth;
     if (!scrolling) e.preventDefault();
   });
@@ -232,6 +239,7 @@ export function installPalette(rt: Rt) {
     if (value === rt.ui.palette.query && !rt.vm?.palette.completion) return;
     const shrank = value.length <= (rt.ui.palette.query ?? '').length;
     const atEnd = !field || field.selectionStart === value.length;
+    if (arcadiaBuilt(rt.themeInfo.id)) hold(); // (as it is before the letter)
     editing = true;
     try {
       rt.setUi({ palette: { ...rt.ui.palette, query: value, selected: undefined, noComplete: committed || shrank || !atEnd } });
@@ -272,7 +280,6 @@ export function installPalette(rt: Rt) {
         if (input) {
           if (!wasOpen || field !== input) {
             settle();
-            lastRows = 0;
             list = input.closest('[role="dialog"]')?.querySelector<HTMLElement>('[role="listbox"]') ?? null;
           }
           field = input;

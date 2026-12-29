@@ -34,23 +34,44 @@ export function installLibrarySpaces(rt: Rt) {
     const by = c.left + c.width / 2 - b.left - b.width / 2;
     return Math.max(-box.scrollLeft, Math.min(box.scrollWidth - box.clientWidth - box.scrollLeft, by));
   }
-  function play(el: HTMLElement, frame: Keyframe) {
-    // (From there to its own place, the end held and then let go: row-motion.ts says why.)
+  function play(el: HTMLElement, frame: Keyframe, over = false) {
+    // (From there to its own place, the end held and then let go: row-motion.ts says why. The one let go over the others.)
     let a: Animation;
-    try { a = el.animate([{ ...frame, offset: 0 }], { ...timing(), fill: 'forwards' }); } catch { return; }
+    try { a = el.animate([{ ...frame, offset: 0 }, ...(over ? [{ zIndex: 1, offset: 0 }, { zIndex: 1, offset: 1 }] : [])], { ...timing(), fill: 'forwards' }); } catch { return; }
     running.add(a);
     a.onfinish = () => a.cancel();
     a.oncancel = () => running.delete(a);
   }
 
+  const still = () => { for (const a of [...running]) a.cancel(); };
+  /** Each of `els` slides from where it was (`old`) to the place it has now, one that wasn't there fades in: how far each came. */
+  function glide(old: Map<HTMLElement, number>, els: HTMLElement[], over?: HTMLElement) {
+    still();
+    const moves = els.map((el) => [el, old.has(el) ? old.get(el)! - el.getBoundingClientRect().left : null] as const);
+    if (!win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) for (const [el, dx] of moves) {
+      if (dx === null) play(el, { opacity: 0 });
+      else if (Math.abs(dx) >= 0.5) play(el, { transform: `translateX(${dx * (rt.scale?.() || 1)}px)` }, el === over);
+    }
+    return moves;
+  }
+  const lefts = (els: Iterable<HTMLElement>) => new Map([...els].map((el) => [el, el.getBoundingClientRect().left]));
+
   return {
+    /** Every card at its place, none on its way there. */
+    still,
+    /** Cards let go: from where they are drawn to where `change` leaves them, `over` over the others. */
+    settle(els: HTMLElement[], change: () => void, over: HTMLElement) {
+      const old = lefts(els);
+      change();
+      glide(old, els, over);
+    },
     /** Called with the model on screen and the one about to be drawn: true when its cards change (call after()). */
     before(prev: ViewModel | null, next: ViewModel | null) {
       before = null;
       if (!shown(prev) || !shown(next) || rt.behaviors.spaceOrder?.busy()) return false;
       const ids = (vm: ViewModel) => vm.library.spaces.map((s) => s.id).join();
       if (ids(prev!) === ids(next!)) return false;
-      before = new Map([...cards().found.keys()].map((el) => [el, el.getBoundingClientRect().left]));
+      before = lefts(cards().found.keys());
       follows = null;
       slides = !!rt.behaviors.swipe?.slideCards?.(prev!.library.count, next!.library.count, (k: number) => follows?.(k));
       return true;
@@ -59,13 +80,10 @@ export function installLibrarySpaces(rt: Rt) {
       const old = before;
       before = null;
       if (!old) return;
-      for (const a of [...running]) a.cancel();
+      // (One dropped in its new place: the drag's hold on the cards let go first, so they're measured where they belong.)
+      const dropped = rt.behaviors.spaceOrder?.landed();
       const { box, found } = cards();
-      const moves = [...found.keys()].map((el) => [el, old.has(el) ? old.get(el)! - el.getBoundingClientRect().left : null] as const);
-      if (!win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) for (const [el, dx] of moves) {
-        if (dx === null) play(el, { opacity: 0 });
-        else if (Math.abs(dx) >= 0.5) play(el, { transform: `translateX(${dx}px)` });
-      }
+      const moves = glide(old, [...found.keys()], dropped);
       // (A new one past the list's end: the list goes to it as its edge slides. How far, by the width it comes to: by the
       // one it has on the way it went there and back.)
       const fresh = moves.find(([, dx]) => dx === null)?.[0], root = view.rootElement() as HTMLElement | null;
@@ -88,6 +106,6 @@ export function installLibrarySpaces(rt: Rt) {
       const here = [...found].find(([, id]) => id === vm.space?.id)?.[0];
       if (here) box.scrollLeft += toSight(box, here);
     },
-    destroy() { for (const a of [...running]) a.cancel(); before = null; follows = null; },
+    destroy() { still(); before = null; follows = null; },
   };
 }

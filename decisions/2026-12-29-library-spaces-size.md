@@ -17,5 +17,13 @@
   picture on every card the full ones were decoded over and over. Windows still serves the full one.
 - With 25 spaces the grounds were most of the opening's work: those in the window are drawn at once, the rest four a
   frame (`ui/background.ts` `cards`).
+- Words on a card are in the colors chosen for its ground (`--m-fg`, `--m-fg-2`, each at least 4.5 to 1), never thinned:
+  that fell under it. The sections' names on a space's color too. A space edited on its card has a ground of the theme's own under its fields, so they read
+  on a picture too.
+- A card let go slides from under the pointer to its new place, the others from where they made room (`space-order.ts`
+  holds them there until the new order is drawn, half a second at most, then `library-spaces.ts` slides them on). It used
+  to jump back to where it came from and slide the whole way again.
+- Airbnb's cards lie under its sections, not beside them: its rail is as wide as its other sections, which left a small
+  window room for one card, and on the right-hand side they were squeezed to nothing.
 - Not made: dragging a tab from one card to another. The cards' rows aren't a list the drag code knows; tabs move
   between spaces from their menu.

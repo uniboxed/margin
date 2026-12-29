@@ -104,6 +104,13 @@ test('Settings: what a field saves is checked against the field, never taken fro
   assert.equal(nav.nextTab, 'Ctrl+Alt+KeyN');
   assert.ok(['prevTab', 'nextSpace', 'prevSpace'].every((k) => typeof nav[k] === 'string'), 'the others kept');
   assert.equal(saveField(f.nextTab, 'nonsense', {}), null);
+  // Delete turns any of them off, as the line over them says: the sidebar's key too, held over every page.
+  assert.deepEqual((saveField(f.sidebarShortcut, '', {}) as Saved).payload.patch, { sidebarShortcut: '' });
+  assert.equal((saveField(f.nextTab, '', { shortcuts: {} }) as Saved).payload.patch.shortcuts.nextTab, '');
+  const off = byId(settingsFields({ sidebarShortcut: '', shortcuts: { nextTab: '' } }, SAFARI));
+  assert.deepEqual([off.sidebarShortcut, off.nextTab, off.prevTab].map((x) => [x.value, x.placeholder]), [['', 'Off'], ['', 'Off'], ['⌥⌘↑', 'Off']]);
+  assert.equal(off.resetShortcuts.disabled, false, 'Reset brings them back');
+  assert.equal(shortcutTaken('nextTab', 'Alt+KeyS', { sidebarShortcut: '' }, MAC_KEYS), null, 'and its key is free for another');
   assert.equal(saveField(f.engine, 'x', {}), null, 'a paragraph saves nothing');
   const disabled = byId(settingsFields({ blockGestures: false }, SAFARI)).swipeNavigation;
   assert.equal(saveField(disabled, true, {}), null, 'a disabled field saves nothing');
@@ -290,6 +297,16 @@ test('Settings: Margin.app\'s own keys (⌘L, ⌘D, ⌃1–9, ⌘1–9…) can b
   assert.equal(byId(settingsFields({}, smart)).askIntelligence.value, '⌃⌘I');
   for (const [settings, platform] of [[{}, SAFARI], [{ smartAsk: false }, smart], [{ smartIntelligence: false }, smart]] as const)
     assert.equal(settingsFields(settings, platform).some((x) => x.id === 'askIntelligence'), false, 'no key for what isn\'t there');
+  // Ask itself, and the theme's two: only where the app has them (`features.ask`, `features.themeChanges`) and says a key.
+  const later = { ...MAC_KEYS, defaults: { ...MAC_KEYS.defaults, 'edit-theme': 'Ctrl+Meta+KeyE', 'theme-changes': 'Ctrl+Shift+Meta+KeyE' } };
+  const all = byId(settingsFields({}, { ...SAFARI, ask: true, themeChanges: true, shortcuts: later }));
+  assert.deepEqual([all.askIntelligence, all.editTheme, all.themeChanges].map((x) => [x.label, x.value]), [['Ask', '⌃⌘I'], ['Edit the theme', '⌃⌘E'], ['Show the theme’s changes', '⌃⇧⌘E']]);
+  assert.equal((saveField(all.editTheme, 'Alt+Meta+KeyE', {}) as Saved).payload.patch.appKeys.editTheme, 'Alt+Meta+KeyE');
+  for (const platform of [SAFARI, { ...SAFARI, shortcuts: later }, { ...SAFARI, themeChanges: true }]) {
+    const ids = settingsFields({}, platform).map((x) => x.id);
+    assert.ok(!ids.includes('editTheme') && !ids.includes('themeChanges'), 'off: no row');
+  }
+  assert.equal(shortcutTaken('togglePin', 'Ctrl+Meta+KeyE', {}, MAC_KEYS), null, 'and its key is free');
   // Taken: a numbered key's nine combinations count.
   assert.match(shortcutTaken('togglePin', 'Meta+Digit3', {}, MAC_KEYS)!, /already used for “Go to favorite, pin or tab 1–9”/);
   assert.equal(shortcutTaken('itemDigits', 'Meta+Digit4', {}, MAC_KEYS), null, 'its own');
@@ -572,7 +589,7 @@ test('Settings › Browser: only an installed browser is chosen; what Margin.app
 
 test('Settings: a shortcut is refused by name when Margin\'s menu has it, or when it would only be typing', () => {
   const taken = (id: string, combo: string) => shortcutTaken(id, combo, {}, MAC_KEYS);
-  for (const [combo, name] of [['Meta+KeyC', 'Copy'], ['Meta+KeyV', 'Paste'], ['Meta+KeyN', 'New Window'], ['Meta+KeyW', 'Close Tab'], ['Meta+KeyQ', 'Quit'], ['Meta+Comma', 'Settings']]) {
+  for (const [combo, name] of [['Meta+KeyC', 'Copy'], ['Meta+KeyV', 'Paste'], ['Meta+KeyN', 'New Window'], ['Meta+KeyW', 'Close Tab'], ['Meta+KeyQ', 'Quit'], ['Meta+Comma', 'Settings'], ['Meta+KeyR', 'Reload Page'], ['Meta+BracketLeft', 'Back'], ['Meta+BracketRight', 'Forward']]) {
     assert.match(taken('nextTab', combo) ?? '', new RegExp(`already used for “${name}`), combo);
   }
   for (const id of ['sidebarShortcut', 'nextTab']) assert.equal(taken(id, 'Ctrl+Meta+KeyS'), null, `nothing has ⌃⌘S any more: ${id}`);

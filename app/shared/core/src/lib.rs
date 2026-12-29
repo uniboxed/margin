@@ -59,3 +59,6 @@ pub mod bring;
 // The Brief (docs/BRIEF.md): what happened across the person's work, grouped into efforts; its data and rules (step 1:
 // no AI, no UI).
 pub mod brief;
+
+// Ask Margin: the chat as a machine (what happened in, what to do out), the steps an AI may ask for, one wire per AI.
+pub mod chat;
