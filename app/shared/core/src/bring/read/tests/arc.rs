@@ -141,7 +141,7 @@ fn a_usual_sidebar() {
         ]
     );
     assert_eq!(keys(&work.rows), ["T1", "L1", "T2", "L2", "T3", "T4", "T5"], "its own ids");
-    let back = work.background.as_ref().expect("a background").value();
+    let back = work.background.as_ref().expect("a background");
     assert_eq!(back["colors"], json!(["#ff8000", "#0000ff"]), "outside of 0 to 1: the nearest");
     assert_eq!((&back["wheel"], &back["appearance"]), (&json!("complementary"), &json!("dark")));
     assert_eq!((&back["intensity"], &back["amount"]), (&json!(0.61), &json!(0.3)));
@@ -299,4 +299,15 @@ fn whatever_the_file_says_there_is_an_answer() {
     (0..3).for_each(|which| cut_off(&all, which, &read));
     wrong_types(&all[..1], 0, &plain, &usual(), &read);
     wrong_types(&all[..2], 1, &plain, &rules(), &read);
+}
+
+#[test]
+fn a_plan_can_come_from_the_thread_that_read_it() {
+    let plan = std::thread::spawn(|| read(&files()).unwrap()).join().unwrap();
+    let s = crate::library::state::LibState::default();
+    let env = crate::bring::apply::Env { now: 1.0, letters: "abc", per_profile: false };
+    let choice = crate::bring::Choice::all("safari");
+    let done = crate::bring::apply::bring(&s, &Default::default(), &plan, &choice, &env);
+    let back = done.state.spaces[0].background.as_ref().unwrap();
+    assert_eq!(Some(back.value()), plan.spaces[0].background);
 }

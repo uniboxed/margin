@@ -74,7 +74,7 @@ pub(super) fn read(app: &str, files: &[Given]) -> Result<Plan, Why> {
             name: if name.is_empty() { format!("Space {}", i + 1) } else { name },
             emoji: icon(info).unwrap_or_default(),
             color: background.as_ref().and_then(|b| b.colors.first()).map(|c| c.to_string()),
-            background,
+            background: background.map(|b| b.value()),
             profile: Some(profile),
             rows: rows.finish(),
             other: Vec::new(),

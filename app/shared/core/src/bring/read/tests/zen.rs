@@ -97,7 +97,7 @@ fn a_usual_session() {
         ]
     );
     assert_eq!(keys(&work.rows), ["t1", "f1", "t2", "f2", "t3", "t4"]);
-    let back = work.background.as_ref().expect("a background").value();
+    let back = work.background.as_ref().expect("a background");
     assert_eq!(back["colors"], json!(["#ff8000", "#0000ff"]), "the first is the space's own");
     assert_eq!((work.color.as_deref(), &back["intensity"]), (Some("#ff8000"), &json!(0.4)));
     assert_eq!((home.emoji.as_str(), &home.color, &home.background), ("⭐", &None, &None));

@@ -11,7 +11,6 @@ use super::{ADDRESS_MAX, LINKS_MAX};
 use crate::library::js;
 use crate::library::model::order::CUSTOM_TITLE_MAX;
 use crate::library::model::{FOLDER_NAME_MAX, MAX_FOLDER_DEPTH};
-use crate::library::state::Background;
 
 /// The titles kept of what stayed behind, a group.
 const TITLES_KEPT: usize = 200;
@@ -54,7 +53,8 @@ pub struct PlanSpace {
     pub emoji: String,
     /// `#rrggbb`; None: Margin's own first.
     pub color: Option<String>,
-    pub background: Option<Background>,
+    /// The library's normalized background value. Its in-memory Background uses Rc and stays on the library thread.
+    pub background: Option<serde_json::Value>,
     /// Its profile ([`Profile::key`]).
     pub profile: Option<String>,
     pub rows: Vec<Row>,

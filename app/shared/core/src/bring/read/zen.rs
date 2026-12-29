@@ -91,7 +91,7 @@ fn sidebar<'a>(root: &'a Value, plan: &mut Plan, maker: &mut Maker) {
             name: if name.is_empty() { format!("Space {}", areas.len()) } else { name },
             emoji: icon(text(s.get("icon"))).unwrap_or_default(),
             color: background.as_ref().and_then(|b| b.colors.first()).map(|c| c.to_string()),
-            background,
+            background: background.map(|b| b.value()),
             profile: None,
             rows: Vec::new(),
             other: Vec::new(),

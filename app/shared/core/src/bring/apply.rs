@@ -18,7 +18,7 @@ use crate::library::model::kept::ARCHIVE_CAP;
 use crate::library::model::links::{AIR_TRAFFIC_CAP, normalize_pattern};
 use crate::library::model::{FAVORITES_CAP, favorites, settle_bindings};
 use crate::library::state::{
-    ArchiveEntry, Favorite, Folder, Item, LibState, LibTarget, Pin, Rule, Space, Split, Str, folder_icon,
+    ArchiveEntry, Favorite, Folder, Item, LibState, LibTarget, Pin, Rule, Space, Split, Str, background_of, folder_icon,
 };
 use crate::library::values::{self, Change};
 use crate::session::first_run::FIRST_SPACE;
@@ -588,7 +588,7 @@ impl<'a> Work<'a> {
             profile: None,
             profiles: Rc::default(),
             theme: None,
-            background: sp.background.clone().map(Rc::new),
+            background: background_of(sp.background.as_ref()).map(Rc::new),
         }));
         self.space_ids.insert(key);
         self.made.spaces.push(id);
