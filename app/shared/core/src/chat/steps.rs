@@ -1,0 +1,1215 @@
+//! The closed list of what an AI may ask Margin to do, and the check of each step against it.
+//!
+//! - One table ([`STEPS`]): a step's fields with what each may hold, its line in the instructions, and how it's taken
+//!   back. Nothing that isn't in it can be asked for: an unknown step, field, value or id is refused with one line the AI
+//!   can act on, never patched.
+//! - What Margin asks the person first is decided here too ([`asks`]), from what the step would do now, in Margin's own
+//!   words: an AI can't word the question, press it, or see it.
+//! - Every action Margin has, the page's and the library's, has a place ([`PLACES`]): the step that reaches it, or that
+//!   it's the person's own hand's only, or never an AI's. A new action without one fails a test.
+//! - Never in the list: passwords, cookies, keys and sign-ins, anything typed, pressed or run in a page, sharing,
+//!   installing, files, private windows, Margin's own questions, and the AI's own settings.
+
+use std::collections::HashSet;
+
+use serde_json::Value;
+
+use crate::json::{self, Object};
+use crate::library::js;
+
+use super::state_text::{Ids, Is, site};
+use super::world::World;
+use super::{count, cut};
+
+/// Things in one step at most.
+pub const THINGS_MAX: usize = 200;
+/// More pages closed or put to sleep at once than this: asked first.
+pub const CLOSED_UNASKED: usize = 10;
+/// More pages opened at once than this: asked first.
+pub const OPENED_UNASKED: usize = 8;
+
+/// What a field may hold.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Holds {
+    /// Words, so many signs at most.
+    Text(usize),
+    /// One of these.
+    OneOf(&'static [&'static str]),
+    /// One of the browsers Margin works with, by its id in the table.
+    Browser,
+    /// An id of these kinds.
+    Id(&'static [Is]),
+    /// A list of them, so many at most.
+    Ids(&'static [Is], usize),
+    /// A list of texts: how many, how long.
+    Texts(usize, usize),
+    /// A whole number.
+    Whole(i64, i64),
+    /// On or off.
+    Flag,
+    /// An id of one kind, or one of these words.
+    Place(&'static [Is], &'static [&'static str]),
+}
+
+/// How a step is taken back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Back {
+    /// It changes nothing: it looks, shows, or talks.
+    Nothing,
+    /// The library's own undo puts it back.
+    Library,
+    /// By the step's own record: the theme's row, the setting as it was.
+    Kept,
+    /// By doing the opposite.
+    Opposite,
+    /// Not at all: always asked first.
+    Never,
+}
+
+pub struct Step {
+    pub name: &'static str,
+    /// Its fields: name, what it holds, whether it has to be there.
+    pub fields: &'static [(&'static str, Holds, bool)],
+    /// As the instructions write it.
+    pub line: &'static str,
+    pub back: Back,
+}
+
+impl Step {
+    /// Its line in the instructions.
+    pub fn told(&self, app: &str) -> String {
+        self.line.replace("{app}", app).replace("{browsers}", &browsers().join("|"))
+    }
+}
+
+/// The browsers' ids, from their table.
+pub fn browsers() -> Vec<&'static str> {
+    crate::browsers::ALL.iter().map(|b| b.id).collect()
+}
+
+const ANY_ROW: &[Is] = &[Is::Tab, Is::Pin, Is::Favorite];
+const MOVED: &[Is] = &[Is::Tab, Is::Pin, Is::Favorite, Is::Folder, Is::Space];
+const SPACE: &[Is] = &[Is::Space];
+
+/// The fields a theme's change has that aren't in the table of the theme's own fields (facts.rs `fields`).
+pub const THEME_STEPS: [&str; 2] = ["change_theme", "make_theme"];
+
+pub const STEPS: &[Step] = &[
+    Step {
+        name: "find",
+        fields: &[
+            (
+                "list",
+                Holds::OneOf(&[
+                    "tabs",
+                    "open_tabs",
+                    "pins",
+                    "favorites",
+                    "folders",
+                    "splits",
+                    "archive",
+                    "history",
+                    "downloads",
+                    "apps",
+                    "link_rules",
+                    "easels",
+                    "site_looks",
+                    "media",
+                    "windows",
+                ]),
+                true,
+            ),
+            ("words", Holds::Text(100), false),
+            ("space", Holds::Id(SPACE), false),
+            ("unused_hours", Holds::Whole(0, 8760), false),
+            ("limit", Holds::Whole(1, 200), false),
+        ],
+        line: r#"{"do":"find","list":"tabs|pins|favorites|folders|archive|history|downloads|apps|easels|link_rules|site_looks","words":"…"?,"space":"s2"?,"unused_hours":24?}"#,
+        back: Back::Nothing,
+    },
+    Step {
+        name: "help",
+        fields: &[("words", Holds::Text(200), true)],
+        line: r#"{"do":"help","words":"…"}   settings, keys and features of {app}"#,
+        back: Back::Nothing,
+    },
+    Step {
+        name: "read_page",
+        fields: &[("id", Holds::Id(ANY_ROW), true)],
+        line: r#"{"do":"read_page","id":"t4"}"#,
+        back: Back::Nothing,
+    },
+    Step {
+        name: "open",
+        fields: &[
+            ("what", Holds::Texts(20, 2048), true),
+            ("where", Holds::OneOf(&["front", "background", "beside", "small", "new_window"]), false),
+            ("space", Holds::Id(SPACE), false),
+        ],
+        line: r#"{"do":"open","what":["t4","https://…","words to search"],"where":"front|background|beside|small|new_window"?,"space":"s2"?}"#,
+        back: Back::Opposite,
+    },
+    Step {
+        name: "close",
+        fields: &[
+            ("ids", Holds::Ids(&[Is::Tab, Is::Pin, Is::Favorite, Is::Split, Is::Space], THINGS_MAX), true),
+            ("how", Holds::OneOf(&["close", "sleep"]), false),
+        ],
+        line: r#"{"do":"close","ids":[],"how":"close|sleep"?}   an id of a space: all of its tabs"#,
+        back: Back::Library,
+    },
+    Step {
+        name: "move",
+        fields: &[
+            ("ids", Holds::Ids(MOVED, THINGS_MAX), true),
+            ("to", Holds::Place(&[Is::Space, Is::Folder, Is::Tab], &["pins", "favorites", "tabs", "spaces"]), true),
+            ("before", Holds::Id(MOVED), false),
+        ],
+        line: r#"{"do":"move","ids":[],"to":"pins|favorites|tabs|s2|f2","before":"t9"?}"#,
+        back: Back::Library,
+    },
+    Step {
+        name: "rename",
+        fields: &[("id", Holds::Id(MOVED), true), ("name", Holds::Text(40), false), ("icon", Holds::Text(16), false)],
+        line: r#"{"do":"rename","id":"t4","name":"…"?,"icon":"one emoji"?}"#,
+        back: Back::Library,
+    },
+    Step {
+        name: "make_folder",
+        fields: &[
+            ("name", Holds::Text(40), true),
+            ("icon", Holds::Text(16), false),
+            ("ids", Holds::Ids(&[Is::Tab, Is::Pin, Is::Favorite, Is::Folder], THINGS_MAX), false),
+            ("space", Holds::Id(SPACE), false),
+            ("inside", Holds::Id(&[Is::Folder]), false),
+        ],
+        line: r#"{"do":"make_folder","name":"…","ids":[],"space":"s2"?,"inside":"f2"?}"#,
+        back: Back::Library,
+    },
+    Step {
+        name: "make_space",
+        fields: &[
+            ("name", Holds::Text(40), true),
+            ("icon", Holds::Text(16), false),
+            ("color", Holds::Text(10), false),
+            ("theme", Holds::Text(40), false),
+            ("browser", Holds::Browser, false),
+            ("open", Holds::Texts(20, 2048), false),
+        ],
+        line: r#"{"do":"make_space","name":"…","color":"…"?,"theme":"…"?,"browser":"{browsers}"?,"open":[]?}"#,
+        back: Back::Library,
+    },
+    Step {
+        name: "change_space",
+        fields: &[
+            ("space", Holds::Id(SPACE), true),
+            ("name", Holds::Text(40), false),
+            ("icon", Holds::Text(16), false),
+            ("color", Holds::Text(10), false),
+            ("theme", Holds::Text(40), false),
+            ("browser", Holds::Browser, false),
+        ],
+        line: r#"{"do":"change_space","space":"s2","name":"…"?,"color":"…"?,"theme":"…"?,"browser":"…"?}"#,
+        back: Back::Library,
+    },
+    Step {
+        name: "split",
+        fields: &[
+            (
+                "ids",
+                Holds::Ids(
+                    &[Is::Tab, Is::Pin, Is::Favorite, Is::App, Is::Split],
+                    crate::library::state::MAX_SPLIT_PANES,
+                ),
+                true,
+            ),
+            ("shape", Holds::OneOf(&["columns", "rows", "grid", "main", "apart"]), false),
+        ],
+        line: r#"{"do":"split","ids":["t4","t9"],"shape":"columns|rows|grid|main|apart"}   main: the first one large"#,
+        back: Back::Library,
+    },
+    Step {
+        name: "page",
+        fields: &[
+            (
+                "what",
+                Holds::OneOf(&[
+                    "back",
+                    "forward",
+                    "reload",
+                    "stop",
+                    "mute",
+                    "unmute",
+                    "play_pause",
+                    "next_track",
+                    "previous_track",
+                    "picture_in_picture",
+                    "copy_address",
+                    "copy_as_markdown",
+                    "duplicate",
+                    "back_to_pinned",
+                    "preview",
+                ]),
+                true,
+            ),
+            ("id", Holds::Id(ANY_ROW), false),
+        ],
+        line: r#"{"do":"page","what":"back|forward|reload|stop|mute|unmute|play_pause|next_track|previous_track|picture_in_picture|copy_address|copy_as_markdown|duplicate|back_to_pinned|preview","id":"t4"?}"#,
+        back: Back::Nothing,
+    },
+    Step {
+        name: "window",
+        fields: &[(
+            "what",
+            Holds::OneOf(&["new", "close", "minimize", "full_page", "show_sidebar", "hide_sidebar"]),
+            true,
+        )],
+        line: r#"{"do":"window","what":"new|close|minimize|full_page|show_sidebar|hide_sidebar"}"#,
+        back: Back::Nothing,
+    },
+    Step {
+        name: "delete",
+        fields: &[(
+            "ids",
+            Holds::Ids(
+                &[Is::Space, Is::Folder, Is::Favorite, Is::Pin, Is::Rule, Is::Archived, Is::Easel, Is::Visited],
+                THINGS_MAX,
+            ),
+            true,
+        )],
+        line: r#"{"do":"delete","ids":[]}   spaces, folders, pins, favorites, archived tabs, easels, link rules"#,
+        back: Back::Library,
+    },
+    Step {
+        name: "bring_back",
+        fields: &[("ids", Holds::Ids(&[Is::Archived], 50), false)],
+        line: r#"{"do":"bring_back","ids":["r7"]?}   closed tabs; no ids: the last one"#,
+        back: Back::Opposite,
+    },
+    Step {
+        name: "change_setting",
+        fields: &[("setting", Holds::Text(60), true), ("value", Holds::Text(500), false)],
+        line: r#"{"do":"change_setting","setting":"its id","value":"…"}   no value: back to the default"#,
+        back: Back::Kept,
+    },
+    Step {
+        name: "link_rule",
+        fields: &[("site", Holds::Text(200), true), ("space", Holds::Place(SPACE, &["none"]), true)],
+        line: r#"{"do":"link_rule","site":"example.com","space":"s2|none"}   its links always open in that space"#,
+        back: Back::Library,
+    },
+    Step {
+        name: "site_look",
+        fields: &[
+            ("site", Holds::Text(253), true),
+            ("colors", Holds::OneOf(&["original", "sepia", "cool", "gray", "vivid", "dimmer", "contrast"]), false),
+            ("size", Holds::OneOf(&["80", "90", "100", "110", "125", "150", "175", "200"]), false),
+            ("font", Holds::OneOf(&["default", "sans", "serif", "mono", "rounded"]), false),
+            ("less_motion", Holds::Flag, false),
+            ("hide_pictures", Holds::Flag, false),
+        ],
+        line: r#"{"do":"site_look","site":"example.com","colors":"original|sepia|cool|gray|vivid|dimmer|contrast"?,"size":"80|90|100|110|125|150|175|200"?,"font":"default|sans|serif|mono|rounded"?,"less_motion":true?,"hide_pictures":true?}   how one web site looks"#,
+        back: Back::Kept,
+    },
+    Step {
+        name: "show",
+        fields: &[
+            (
+                "place",
+                Holds::OneOf(&[
+                    "settings",
+                    "themes",
+                    "history",
+                    "archive",
+                    "downloads",
+                    "media",
+                    "easels",
+                    "site_looks",
+                    "link_rules",
+                    "spaces",
+                    "brief",
+                ]),
+                true,
+            ),
+            ("words", Holds::Text(100), false),
+        ],
+        line: r#"{"do":"show","place":"settings|themes|history|archive|downloads|media|easels|spaces","words":"…"?}"#,
+        back: Back::Nothing,
+    },
+    Step {
+        name: "clear",
+        fields: &[(
+            "what",
+            Holds::OneOf(&["history_last_hour", "history_today", "history_all", "command_bar", "archive"]),
+            true,
+        )],
+        line: r#"{"do":"clear","what":"history_last_hour|history_today|history_all|command_bar|archive"}"#,
+        back: Back::Never,
+    },
+    Step {
+        name: "make_easel",
+        fields: &[
+            ("name", Holds::Text(40), true),
+            ("ids", Holds::Ids(ANY_ROW, 60), false),
+            ("note", Holds::Text(2000), false),
+        ],
+        line: r#"{"do":"make_easel","name":"…","ids":[],"note":"…"?}   a board with links to tabs"#,
+        back: Back::Opposite,
+    },
+    Step {
+        name: "change_theme",
+        fields: &[],
+        line: r#"{"do":"change_theme", one or more of the fields under "The theme's fields"}   changes the theme they're on"#,
+        back: Back::Kept,
+    },
+    Step {
+        name: "make_theme",
+        fields: &[("name", Holds::Text(40), true), ("from", Holds::Text(40), false)],
+        line: r#"{"do":"make_theme","name":"…","from":"one of the themes"?, and the fields}   a new theme beside the ones they have"#,
+        back: Back::Kept,
+    },
+    Step {
+        name: "take_back",
+        fields: &[
+            ("changes", Holds::Texts(50, 20), false),
+            ("to", Holds::Id(&[Is::Change]), false),
+            ("keep", Holds::Texts(20, 30), false),
+        ],
+        line: "{\"do\":\"take_back\",\"changes\":[\"c3\"],\"keep\":[\"accent\"]?}   from the list of changes; [\"all\"] is the original\n{\"do\":\"take_back\",\"to\":\"c3\"}   everything after c3",
+        back: Back::Kept,
+    },
+    Step {
+        name: "put_back",
+        fields: &[("changes", Holds::Ids(&[Is::Change], 50), true)],
+        line: r#"{"do":"put_back","changes":["c3"]}"#,
+        back: Back::Kept,
+    },
+    Step {
+        name: "undo",
+        fields: &[("id", Holds::Id(&[Is::Done]), false)],
+        line: r#"{"do":"undo","id":"d1"?}   something else done in this chat"#,
+        back: Back::Nothing,
+    },
+    Step {
+        name: "ask",
+        fields: &[("question", Holds::Text(120), true), ("choices", Holds::Texts(4, 60), true)],
+        line: r#"{"do":"ask","question":"…","choices":["…","…"]}   only when a wish can really mean two things"#,
+        back: Back::Nothing,
+    },
+    Step {
+        name: "offer",
+        fields: &[
+            ("card", Holds::OneOf(&["feature", "problem", "set_up_browser", "allow_access", "default_browser"]), true),
+            ("title", Holds::Text(80), false),
+            ("text", Holds::Text(1200), false),
+            ("browser", Holds::Browser, false),
+        ],
+        line: r#"{"do":"offer","card":"feature|problem","title":"…","text":"…"}   a card to write to {app}'s makers; no names or addresses in it"#,
+        back: Back::Nothing,
+    },
+];
+
+pub fn step(name: &str) -> Option<&'static Step> {
+    STEPS.iter().find(|s| s.name == name)
+}
+
+/// A step that's in order: its row and its fields, as the AI wrote them, each one checked.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Checked {
+    pub name: &'static str,
+    pub args: Object,
+}
+
+impl Checked {
+    pub fn text(&self, key: &str) -> Option<&str> {
+        json::string(self.args.get(key))
+    }
+
+    pub fn list(&self, key: &str) -> Vec<&str> {
+        json::array(self.args.get(key)).into_iter().flatten().filter_map(Value::as_str).collect()
+    }
+
+    pub fn back(&self) -> Back {
+        step(self.name).map_or(Back::Nothing, |s| s.back)
+    }
+
+    /// It only looks something up: its answer goes to the AI, the person sees no card.
+    pub fn looks(&self) -> bool {
+        matches!(self.name, "find" | "help" | "read_page")
+    }
+}
+
+/// A step the AI wrote, against the table: in order, or why not, in one line for it.
+pub fn check(raw: &Object, ids: &Ids, world: &World) -> Result<Checked, String> {
+    let name = json::string(raw.get("do")).unwrap_or("");
+    let Some(row) = step(name) else {
+        return Err(format!("There's no step called {}.", cut(&plain(name), 30)));
+    };
+    let theme = THEME_STEPS.contains(&row.name);
+    let mut args = Object::new();
+    for (key, value) in raw {
+        if key == "do" || value.is_null() {
+            continue;
+        }
+        let holds = row.fields.iter().find(|(k, ..)| k == key).map(|(_, holds, _)| *holds);
+        let value = match holds {
+            Some(holds) => held(holds, value, ids).map_err(|why| format!("{name}: {key} {why}"))?,
+            None if theme => super::carry::field(key, value, world.facts).map_err(|why| format!("{name}: {why}"))?,
+            None => return Err(format!("{name} has no {}.", cut(&plain(key), 30))),
+        };
+        args.insert(key.clone(), value);
+    }
+    if let Some((key, ..)) = row.fields.iter().find(|(k, _, needed)| *needed && !args.contains_key(*k)) {
+        return Err(format!("{name} needs {key}."));
+    }
+    let step = Checked { name: row.name, args };
+    whole(&step, world)?;
+    Ok(step)
+}
+
+/// What one field says that another has to agree with.
+fn whole(step: &Checked, world: &World) -> Result<(), String> {
+    let some = |keys: &[&str]| keys.iter().any(|k| step.args.contains_key(*k));
+    match step.name {
+        "rename" if !some(&["name", "icon"]) => Err("rename needs a name or an icon.".into()),
+        "change_space" if step.args.len() < 2 => Err("change_space needs something to change.".into()),
+        "change_theme" if step.args.is_empty() => Err("change_theme needs at least one of the theme's fields.".into()),
+        "site_look" if !some(&["colors", "size", "font", "less_motion", "hide_pictures"]) => {
+            Err("site_look needs something to change.".into())
+        }
+        "take_back" if !some(&["changes", "to"]) => Err("take_back needs changes, or to.".into()),
+        "split" if step.text("shape") != Some("apart") && step.list("ids").len() < 2 => {
+            Err("split needs two things or more.".into())
+        }
+        "ask" if step.list("choices").len() < 2 => Err("ask needs two choices or more.".into()),
+        "offer" if matches!(step.text("card"), Some("feature" | "problem")) && step.text("title").is_none() => {
+            Err("offer needs a title.".into())
+        }
+        "change_setting" => {
+            let id = step.text("setting").unwrap_or("").trim_matches(['[', ']']);
+            let Some(setting) = world.facts.setting(id).filter(|f| !off_limits(&f.id)) else {
+                return Err(format!("There's no setting {}. help lists them.", cut(&plain(id), 40)));
+            };
+            match step.text("value") {
+                Some(v) if setting.read(v).is_none() => {
+                    let line = setting.line(&world.settings());
+                    Err(format!("{} isn't one of its values. {line}", cut(&plain(v), 40)))
+                }
+                _ => Ok(()),
+            }
+        }
+        "make_space" | "change_space" | "make_theme" => {
+            for key in ["theme", "from"] {
+                if let Some(name) = step.text(key)
+                    && world.facts.theme(name).is_none()
+                {
+                    return Err(format!("There's no theme called {}.", cut(&plain(name), 40)));
+                }
+            }
+            if let Some(color) = step.text("color")
+                && super::carry::color(color).is_none()
+            {
+                return Err(format!(
+                    "{} isn't a color {} knows. Write it as #rrggbb.",
+                    cut(&plain(color), 20),
+                    super::APP_NAME
+                ));
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
+/// A word of the AI's own, for a line that goes back to it: no signs that could mean something else there.
+fn plain(word: &str) -> String {
+    word.chars().filter(|c| c.is_alphanumeric() || " _-.#".contains(*c)).collect()
+}
+
+fn held(holds: Holds, value: &Value, ids: &Ids) -> Result<Value, String> {
+    let one_id = |v: &Value, kinds: &[Is]| -> Result<Value, String> {
+        let id = v.as_str().map(str::trim).ok_or("isn't an id.")?;
+        // (What the step before made: known once that's done.)
+        if id == "new" {
+            return Ok(id.into());
+        }
+        match ids.real(id) {
+            Some((is, _)) if kinds.contains(&is) => Ok(id.into()),
+            Some(_) => Err(format!("can't be {id}.")),
+            None => Err(format!("names {}, which doesn't exist.", cut(&plain(id), 20))),
+        }
+    };
+    let as_text = |v: &Value| match v {
+        Value::String(s) => Some(s.trim().to_owned()),
+        Value::Number(n) => Some(n.to_string()),
+        Value::Bool(b) => Some(b.to_string()),
+        _ => None,
+    };
+    // (One thing where a list is wanted is a list of one.)
+    let as_list = |v: &Value| v.as_array().cloned().unwrap_or_else(|| vec![v.clone()]);
+    match holds {
+        Holds::Text(most) => {
+            let text = as_text(value).filter(|t| !t.is_empty()).ok_or("has to be a text.")?;
+            if text.chars().count() > most {
+                return Err(format!("is longer than {most} signs."));
+            }
+            Ok(text.into())
+        }
+        Holds::OneOf(words) => {
+            let said = as_text(value).ok_or("has to be one of its words.")?.to_lowercase();
+            words
+                .iter()
+                .find(|w| **w == said)
+                .map(|w| Value::from(*w))
+                .ok_or_else(|| format!("can be {}, not {}.", words.join(", "), cut(&plain(&said), 30)))
+        }
+        Holds::Browser => {
+            let said = as_text(value).ok_or("has to be one of its words.")?.to_lowercase();
+            let known = crate::browsers::get(&said).map(|b| Value::from(b.id));
+            known.ok_or_else(|| format!("can be {}, not {}.", browsers().join(", "), cut(&plain(&said), 30)))
+        }
+        Holds::Id(kinds) => one_id(value, kinds),
+        Holds::Ids(kinds, most) => {
+            let mut out: Vec<Value> = Vec::new();
+            for v in as_list(value) {
+                let id = one_id(&v, kinds)?;
+                if !out.contains(&id) {
+                    out.push(id);
+                }
+            }
+            if out.len() > most {
+                return Err(format!("has more than {most} things."));
+            }
+            Ok(Value::Array(out))
+        }
+        Holds::Texts(most, long) => {
+            let list = as_list(value);
+            if list.len() > most {
+                return Err(format!("has more than {most} things."));
+            }
+            let mut out = Vec::new();
+            for v in &list {
+                let text = as_text(v).filter(|t| !t.is_empty()).ok_or("has to be a list of texts.")?;
+                if text.chars().count() > long {
+                    return Err(format!("has one longer than {long} signs."));
+                }
+                out.push(text.into());
+            }
+            Ok(Value::Array(out))
+        }
+        Holds::Whole(least, most) => {
+            let n = json::int(Some(value)).or_else(|| value.as_str().and_then(|s| s.trim().parse().ok()));
+            n.filter(|n| (least..=most).contains(n))
+                .map(Value::from)
+                .ok_or_else(|| format!("has to be a number from {least} to {most}."))
+        }
+        Holds::Flag => value.as_bool().map(Value::from).ok_or_else(|| "has to be true or false.".into()),
+        Holds::Place(kinds, words) => {
+            let said = as_text(value).unwrap_or_default();
+            match words.iter().find(|w| **w == said) {
+                Some(word) => Ok((*word).into()),
+                None => one_id(value, kinds).map_err(|why| format!("{why} It can be {} or an id.", words.join(", "))),
+            }
+        }
+    }
+}
+
+// ---- what Margin asks first ------------------------------------------------------------------------------------------
+
+/// A question of Margin's to the person before a step: its words, what it's about, the button that does it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Question {
+    pub title: String,
+    pub text: String,
+    pub yes: String,
+}
+
+/// What the chat knows that decides whether something has to be asked.
+#[derive(Default)]
+pub struct Said {
+    /// The addresses and bare words the person typed in this chat, and which rows they pointed at.
+    pub typed: String,
+    pub about: HashSet<String>,
+    /// A page was read in this chat: what's in it may be behind the AI's next search.
+    pub read: bool,
+}
+
+/// Whether Margin asks the person before this step, and how. Never softer than a press of the same thing by hand.
+pub fn asks(step: &Checked, ids: &Ids, world: &World, said: &Said) -> Option<Question> {
+    let state = world.library.state();
+    let ask = |title: String, text: &str, yes: &str| Some(Question { title, text: text.into(), yes: yes.into() });
+    let named = |id: &str| ids.real(id).map(|(is, real)| super::carry::name_of(&state, is, real)).unwrap_or_default();
+    match step.name {
+        "close" => {
+            let items = super::carry::pages(step, ids, world);
+            let sleep = step.text("how") == Some("sleep");
+            let mut apps: Vec<String> = items
+                .iter()
+                .filter_map(|i| state.kept.get(i.as_str()))
+                .filter(|k| matches!(k.target, crate::library::state::LibTarget::App { .. }) && world.is_open(&k.id))
+                .map(|k| cut(&k.title, 40))
+                .collect();
+            apps.dedup();
+            if items.len() > CLOSED_UNASKED {
+                let titles: Vec<String> = items
+                    .iter()
+                    .take(4)
+                    .filter_map(|i| state.kept.get(i.as_str()))
+                    .map(|k| cut(&k.title, 40))
+                    .collect();
+                let text = format!("{}, and {} more.", titles.join(", "), items.len() - titles.len());
+                let (title, yes) = if sleep {
+                    (format!("Put {} tabs to sleep?", items.len()), format!("Put {} Tabs to Sleep", items.len()))
+                } else {
+                    (format!("Close {} tabs?", items.len()), format!("Close {} Tabs", items.len()))
+                };
+                return ask(title, &text, &yes);
+            }
+            match apps.as_slice() {
+                [] => None,
+                [one] => ask(format!("Quit {one}?"), "Its window closes too.", &format!("Quit {one}")),
+                more => ask(format!("Quit {}?", more.join(" and ")), "Their windows close too.", "Quit Them"),
+            }
+        }
+        "open" | "make_space" => {
+            let what = if step.name == "open" { step.list("what") } else { step.list("open") };
+            if what.len() > OPENED_UNASKED {
+                return ask(
+                    format!("Open {} pages?", what.len()),
+                    "They open in the background.",
+                    &format!("Open {} Pages", what.len()),
+                );
+            }
+            for w in what {
+                match reach(w, ids) {
+                    Reach::Address(url) if !known(&url, said, world) => {
+                        return ask("Open this page?".into(), &cut(&url, 300), "Open It");
+                    }
+                    Reach::Search if said.read && !said.typed.to_lowercase().contains(&w.to_lowercase()) => {
+                        return ask("Search the web for this?".into(), &cut(w, 300), "Search");
+                    }
+                    _ => {}
+                }
+            }
+            None
+        }
+        "clear" => {
+            let (what, yes) = match step.text("what") {
+                Some("history_last_hour") => ("the last hour of your history", "Clear the Last Hour"),
+                Some("history_today") => ("today's history", "Clear Today"),
+                Some("history_all") => ("all of your history", "Clear All History"),
+                Some("command_bar") => ("what the command bar learned", "Clear What It Learned"),
+                _ => ("the whole archive", "Clear the Archive"),
+            };
+            ask(format!("Clear {what}?"), "This can't be taken back.", yes)
+        }
+        "delete" => {
+            let of = |kind: Is| {
+                step.list("ids").into_iter().filter(move |id| ids.real(id).is_some_and(|(is, _)| is == kind))
+            };
+            if let Some(space) = of(Is::Space).next() {
+                let name = named(space);
+                let real = ids.real(space).map(|(_, r)| r.to_owned()).unwrap_or_default();
+                let pins = state.pins.iter().filter(|p| *p.space_id == *real).count();
+                let tabs = state.kept.values().filter(|k| *k.space_id == *real && k.pinned_by.is_none()).count();
+                let to = state.spaces.iter().find(|s| *s.id != *real).map_or(String::new(), |s| s.name.to_string());
+                let text = format!(
+                    "Its {} and {} go to {}.",
+                    count(pins, "pin", "pins"),
+                    count(tabs, "tab", "tabs"),
+                    cut(&to, 40)
+                );
+                return ask(format!("Delete {name}?"), &text, &format!("Delete {name}"));
+            }
+            if let Some(easel) = of(Is::Easel).next() {
+                let name = ids.real(easel).map(|(_, id)| super::carry::easel_name(world, id)).unwrap_or_default();
+                return ask(format!("Delete the easel “{name}”?"), "This can't be taken back.", "Delete Easel");
+            }
+            if let Some(page) = of(Is::Visited).next() {
+                let site = named(page);
+                return ask(format!("Take {site} out of your history?"), "This can't be taken back.", "Take It Out");
+            }
+            let n = step.list("ids").len();
+            (n > CLOSED_UNASKED).then(|| Question {
+                title: format!("Delete {n} things?"),
+                text: step
+                    .list("ids")
+                    .iter()
+                    .take(4)
+                    .map(|id| named(id))
+                    .filter(|n| !n.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                yes: format!("Delete {n}"),
+            })
+        }
+        "read_page" => {
+            let id = step.text("id").unwrap_or("");
+            let item = super::carry::item_of(id, ids, world)?;
+            let title = state.kept.get(item.as_str()).map(|k| cut(&k.title, 60)).unwrap_or_default();
+            let pointed = said.about.contains(&item) || words_named(&said.typed, &title);
+            if world.front() == Some(item.as_str()) || pointed {
+                return None;
+            }
+            ask(format!("Read “{title}”?"), "Its text goes to the AI you chose.", "Read It")
+        }
+        "find" if step.text("list") == Some("downloads") => {
+            ask("Show the names of your downloads?".into(), "They go to the AI you chose.", "Show Them")
+        }
+        "change_setting" => {
+            let id = step.text("setting").unwrap_or("").trim_matches(['[', ']']);
+            match (id, step.text("value")) {
+                ("keepHistory", Some(v))
+                    if world.facts.setting(id).and_then(|s| s.read(v)) == Some(Value::Bool(false)) =>
+                {
+                    ask(
+                        "Stop keeping history?".into(),
+                        "Pages you visit from now on aren't kept.",
+                        "Stop Keeping History",
+                    )
+                }
+                ("defaultBrowser", _) => {
+                    ask("Change what opens your links?".into(), "macOS asks you too.", "Change It")
+                }
+                ("openAtSignIn", _) => ask("Change what opens when you sign in?".into(), "", "Change It"),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+/// The person wrote a good part of its title: they mean it.
+fn words_named(typed: &str, title: &str) -> bool {
+    let typed = super::facts::words(typed);
+    let title = super::facts::words(title);
+    let hit = title.iter().filter(|w| typed.contains(w)).count();
+    hit > 0 && hit * 2 >= title.len()
+}
+
+/// What one entry of `open` names.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Reach {
+    Id(Is, String),
+    New,
+    Address(String),
+    Search,
+    /// An id that was never given, or an address that isn't the web's.
+    Nothing,
+}
+
+pub fn reach(what: &str, ids: &Ids) -> Reach {
+    let what = what.trim();
+    if what == "new" {
+        return Reach::New;
+    }
+    if let Some((is, real)) = ids.real(what) {
+        return Reach::Id(is, real.to_owned());
+    }
+    let short_id = what.len() <= 5
+        && what.starts_with(|c: char| c.is_ascii_lowercase())
+        && what[1..].bytes().all(|b| b.is_ascii_digit())
+        && what.len() > 1;
+    if short_id {
+        return Reach::Nothing;
+    }
+    let low = what.to_ascii_lowercase();
+    if low.starts_with("http://") || low.starts_with("https://") {
+        return js::url_parts(what).map_or(Reach::Nothing, |_| Reach::Address(what.to_owned()));
+    }
+    // (Any other kind of address, a file's or a script's, is never opened.)
+    if what.contains("://")
+        || ["javascript:", "data:", "file:", "about:", "margin:", "mailto:", "tel:"].iter().any(|k| low.starts_with(k))
+    {
+        return Reach::Nothing;
+    }
+    let host = what.split(['/', '?', '#']).next().unwrap_or("");
+    // (A colon there is a port's, or of an address of some app: never one of a site.)
+    let port = host.split_once(':').is_none_or(|(_, p)| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
+    if !what.contains(char::is_whitespace)
+        && port
+        && host.contains('.')
+        && !host.ends_with('.')
+        && !host.starts_with('.')
+    {
+        let url = format!("https://{what}");
+        if js::url_parts(&url).is_some_and(|p| !p.hostname.is_empty()) {
+            return Reach::Address(url);
+        }
+    }
+    Reach::Search
+}
+
+/// An address that opens by itself: the person typed it, Margin has it, or it's a bare site (nothing can be carried out
+/// in one).
+fn known(url: &str, said: &Said, world: &World) -> bool {
+    let Some(parts) = js::url_parts(url) else { return false };
+    let bare = matches!(parts.pathname.as_str(), "" | "/") && parts.search.is_empty() && !url.contains(['#', '@']);
+    // (A name before the site can carry words too: only a short one is bare.)
+    if bare && parts.hostname.split('.').count() <= 4 && parts.hostname.len() <= 60 {
+        return true;
+    }
+    let short = |u: &str| {
+        js::normalize_url(u)
+            .trim_start_matches("https://")
+            .trim_start_matches("http://")
+            .trim_end_matches('/')
+            .to_owned()
+    };
+    let asked = short(url);
+    if said
+        .typed
+        .split_whitespace()
+        .any(|w| short(w.trim_matches(|c: char| "\"'“”()<>,".contains(c)).trim_end_matches('.')) == asked)
+    {
+        return true;
+    }
+    let state = world.library.state();
+    let same = |u: &str| short(u) == asked;
+    state.kept.values().any(|k| same(&k.url))
+        || state.pins.iter().any(|p| same(&p.url))
+        || state.favorites.iter().any(|f| same(&f.url))
+        || state.archive.iter().any(|a| same(&a.url))
+}
+
+/// The bare site of a `link_rule` or a `site_look`.
+pub fn bare_site(said: &str) -> Option<String> {
+    let said = said.trim().trim_end_matches('/');
+    let url = if said.contains("://") { said.to_owned() } else { format!("https://{said}") };
+    let parts = js::url_parts(&url)?;
+    let host = site(&url);
+    (host.contains('.') && !host.contains('*') && !parts.hostname.is_empty()).then_some(host)
+}
+
+// ---- a place for every action ------------------------------------------------------------------------------------------
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    /// The step that reaches it.
+    By(&'static str),
+    /// Only the person's own hand: it opens, closes or fills a menu, a field or a panel.
+    Hand,
+    /// Never an AI's: it answers a question Margin asks the person, starts the AI itself, or is the app's own.
+    Never,
+}
+
+/// Every action of the page (ui/actions.ts `ACTIONS`) and of the library (`ACTION_NAMES`), by its place.
+pub const PLACES: &[(Place, &[&str])] = &[
+    (
+        Place::By("open"),
+        &[
+            "tab.activate",
+            "tab.new",
+            "pin.open",
+            "favorite.open",
+            "space.switch",
+            "space.new",
+            "preview.openIn",
+            "preview.split",
+            "newSpace.open",
+            "media.focus",
+            "preview.expand",
+            "preview.setSpace",
+            "quickTab.open",
+            "quickBar.open",
+            "quickBar.openIn",
+            "split.open",
+            "split.focus",
+            "activateTab",
+            "newTab",
+            "openFavorite",
+            "openMarginPage",
+            "openPin",
+            "openSplit",
+            "setSpace",
+        ],
+    ),
+    (
+        Place::By("close"),
+        &[
+            "tab.close",
+            "tab.unload",
+            "today.clear",
+            "media.dismiss",
+            "preview.close",
+            "quickBar.close",
+            "split.closePane",
+            "clearToday",
+            "closeSplitPane",
+            "closeTab",
+            "unloadTab",
+        ],
+    ),
+    (
+        Place::By("move"),
+        &[
+            "tab.pin",
+            "tab.unpin",
+            "tab.moveToSpace",
+            "tab.nest",
+            "tab.move",
+            "tab.pinAt",
+            "pin.move",
+            "pin.moveToSpace",
+            "pin.toTabs",
+            "favorite.add",
+            "favorite.addPin",
+            "favorite.addAt",
+            "favorite.addPinAt",
+            "favorite.pinAt",
+            "favorite.toTabs",
+            "favorite.move",
+            "folder.move",
+            "folder.nest",
+            "folder.moveToSpace",
+            "space.move",
+            "addFavorite",
+            "moveFavorite",
+            "moveFolder",
+            "movePin",
+            "moveTab",
+            "moveTabToSpace",
+            "moveToSpace",
+            "nestFolder",
+            "orderSpaces",
+            "pinFavorite",
+            "pinTab",
+            "unpin",
+        ],
+    ),
+    (
+        Place::By("rename"),
+        &[
+            "tab.setTitle",
+            "pin.setTitle",
+            "favorite.setTitle",
+            "folder.setIcon",
+            "folder.setName",
+            "space.setName",
+            "renameFavorite",
+            "renameFolder",
+            "renamePin",
+            "renameSpace",
+            "renameTab",
+            "setFolderIcon",
+        ],
+    ),
+    (
+        Place::By("make_folder"),
+        &["folder.new", "folder.newIn", "folder.newWithTab", "folder.newWithPin", "createFolder"],
+    ),
+    (Place::By("make_space"), &["newSpace.create", "createSpace"]),
+    (
+        Place::By("change_space"),
+        &[
+            "space.update",
+            "space.setTheme",
+            "space.setBackground",
+            "space.setProfile",
+            "setSpaceProfile",
+            "setSpaceTheme",
+        ],
+    ),
+    (
+        Place::By("split"),
+        &[
+            "pin.separate",
+            "split.add",
+            "split.addPin",
+            "split.addFavorite",
+            "split.addPane",
+            "split.drop",
+            "split.new",
+            "split.breakOut",
+            "split.separate",
+            "split.remove",
+            "split.swap",
+            "split.toggleAxis",
+            "split.swapPanes",
+            "split.arrange",
+            "addToSplit",
+            "arrangeSplit",
+            "breakOutSplit",
+            "createSplit",
+            "removeFromSplit",
+            "separatePin",
+            "swapSplit",
+            "toggleSplitAxis",
+        ],
+    ),
+    (
+        Place::By("page"),
+        &[
+            "tab.copyUrl",
+            "tab.markdown",
+            "tab.preview",
+            "tab.duplicate",
+            "tab.mute",
+            "pin.reset",
+            "pin.copyUrl",
+            "favorite.reset",
+            "favorite.copyUrl",
+            "nav.back",
+            "nav.forward",
+            "nav.reload",
+            "nav.stop",
+            "nav.reloadOrStop",
+            "folder.copyLinks",
+            "media.toggle",
+            "media.prev",
+            "media.next",
+            "media.mute",
+            "preview.copyUrl",
+            "preview.back",
+            "preview.forward",
+            "preview.reload",
+            "pip.open",
+            "quickBar.copy",
+            "duplicateTab",
+            "mediaControl",
+            "muteTab",
+            "navigateTab",
+            "resetFavorite",
+            "resetPin",
+        ],
+    ),
+    (
+        Place::By("delete"),
+        &[
+            "favorite.remove",
+            "folder.delete",
+            "space.askDelete",
+            "space.delete",
+            "archive.remove",
+            "palette.forget",
+            "deleteFolder",
+            "deleteSpace",
+            "removeArchive",
+            "removeFavorite",
+        ],
+    ),
+    (Place::By("bring_back"), &["archive.restore", "archive.restoreLast", "restoreArchive", "restoreLastArchive"]),
+    (
+        Place::By("link_rule"),
+        &[
+            "linkRules.addHost",
+            "linkRules.remove",
+            "linkRules.toggle",
+            "addAirTrafficRule",
+            "removeAirTrafficRule",
+            "toggleAirTrafficRule",
+        ],
+    ),
+    (
+        Place::By("window"),
+        &[
+            "sidebar.toggle",
+            "quickBar.minimize",
+            "quickBar.zoom",
+            "window.close",
+            "window.minimize",
+            "window.minimise",
+            "window.fullscreen",
+            "window.new",
+        ],
+    ),
+    (
+        Place::By("show"),
+        &[
+            "palette.open",
+            "archive.open",
+            "activity.history",
+            "activity.media",
+            "activity.downloads",
+            "boost.gallery",
+            "boost.open",
+            "easel.open",
+            "library.open",
+            "library.section",
+            "library.searchHistory",
+            "settings.open",
+            "themes.open",
+            "settings.category",
+        ],
+    ),
+    (Place::By("clear"), &["archive.clear"]),
+    (Place::By("make_easel"), &["tab.easel", "easel.new", "folder.easel"]),
+    (Place::By("undo"), &["toast.run", "undo"]),
+    (
+        Place::Hand,
+        &[
+            "library.filter",
+            "tab.rename",
+            "pin.rename",
+            "favorite.rename",
+            "folder.toggle",
+            "folder.rename",
+            "folder.icon",
+            "space.edit",
+            "space.rename",
+            "space.icon",
+            "space.editBackground",
+            "picker.run",
+            "space.menu",
+            "palette.close",
+            "palette.run",
+            "palette.scope",
+            "menu.open",
+            "menu.run",
+            "menu.close",
+            "editor.save",
+            "editor.cancel",
+            "editor.delete",
+            "editor.color",
+            "editor.theme",
+            "editor.profile",
+            "pins.toggle",
+            "quickTab.pick",
+            "library.close",
+            "newSpace.cancel",
+            "newSpace.theme",
+            "newSpace.color",
+            "newSpace.profile",
+            "quickBar.menu",
+            "split.resize",
+            "notice.close",
+            "launcher.more",
+            "resizeSplit",
+            "setFolderOpen",
+        ],
+    ),
+    (
+        Place::Never,
+        &[
+            "tab.ask",
+            "notice.run",
+            "prompt.run",
+            "prompt.close",
+            "settings.run",
+            "addItem",
+            "updateItem",
+            "itemClosed",
+            "removeItem",
+            "forgetWindow",
+            "routeUrl",
+            // (The chat's own and the theme editor's: an AI neither opens nor closes what it's asked in.)
+            "ask.toggle",
+            "theme.edit",
+            "theme.changes",
+        ],
+    ),
+];
+
+pub fn place(action: &str) -> Option<Place> {
+    PLACES.iter().find(|(_, names)| names.contains(&action)).map(|(p, _)| *p)
+}
+
+/// The settings an AI may never change, whatever the facts say: which AI it is and what it may do.
+pub fn off_limits(setting: &str) -> bool {
+    let low = setting.to_lowercase();
+    ["ask", "ai.", "brief", "intelligence"].iter().any(|k| low.starts_with(k)) || low == "ai"
+}
+
+#[cfg(test)]
+#[path = "steps_tests.rs"]
+mod tests;

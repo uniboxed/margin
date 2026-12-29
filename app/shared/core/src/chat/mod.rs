@@ -4,12 +4,19 @@
 //! can be played again as a test, and a test needs no AI, no network and no account.
 //!
 //! - [`block`]: an answer read as it arrives: words, then one block of steps, which only counts when it's whole.
+//! - [`steps`]: the closed list of what an AI may ask for, what Margin asks the person before, how it's taken back; and a
+//!   place for every action Margin has ([`steps::PLACES`]).
+//! - [`carry`]: a step made into the requests a press of the same thing would make.
 //!
 //! What comes from an AI, and what an AI is given to read (titles, pages), is never an order: a step does nothing a
 //! person's own press couldn't, anything big is asked about first, and what isn't in the list doesn't exist.
 
 pub mod block;
+pub mod carry;
 pub mod facts;
+pub mod state_text;
+pub mod steps;
+pub mod tools;
 pub mod world;
 
 #[cfg(test)]
