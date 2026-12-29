@@ -36,7 +36,7 @@
 .duolingo .margin-sidebar .spaces[m-crowded] .chip.active { margin: 0 1px; }
 .duolingo .margin-sidebar .spaces[m-crowded] .chip { min-width: 0; flex: 1 1 11px; max-width: 30px; }
 .duolingo .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex: 0 6 36px; min-width: 30px; max-width: 36px; }
-.duolingo .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { width: 10px; height: 9px; margin-bottom: 2px; overflow: hidden; border-radius: 50%; background: var(--chip-color, var(--hare)); box-shadow: 0 2px 0 color-mix(in srgb, var(--chip-color, var(--hare)) 78%, #000000); text-indent: 99px; }
+.duolingo .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { width: min(10px, 100% - 1.5px); height: auto; aspect-ratio: 10 / 9; margin-bottom: 2px; overflow: hidden; border-radius: 50%; background: var(--chip-color, var(--hare)); box-shadow: 0 2px 0 color-mix(in srgb, var(--chip-color, var(--hare)) 78%, #000000); text-indent: 99px; }
 .duolingo[m-starting] .spaces::before { content: ""; width: 42px; height: 42px; border-radius: 12px; background: var(--polar); }
 
 /* A space's name over the row, in the middle of the foot. */

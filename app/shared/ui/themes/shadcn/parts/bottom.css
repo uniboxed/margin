@@ -9,7 +9,7 @@
 .shadcn .margin-sidebar .bar .bar-button:active { background: var(--press); }
 .shadcn .margin-sidebar .bar .bar-button svg.k-i { width: 16px; height: 16px; opacity: 1; }
 .shadcn .margin-sidebar .bar .bar-button { justify-self: center; width: min(32px, 100%); }
-.shadcn .margin-sidebar .spaces { --dot: color-mix(in srgb, var(--fg) 34%, transparent); justify-self: center; display: flex; align-items: center; box-sizing: border-box; min-width: 0; max-width: 100%; height: 32px; padding: 3px calc(2px + var(--n) * .25); border-radius: 8px; background: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 7%)); }
+.shadcn .margin-sidebar .spaces { --dot: color-mix(in srgb, var(--fg) 45%, transparent); justify-self: center; display: flex; align-items: center; box-sizing: border-box; min-width: 0; max-width: 100%; height: 32px; padding: 3px calc(2px + var(--n) * .25); border-radius: 8px; background: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 7%)); }
 .shadcn .margin-sidebar .spaces:not(:has(.chip:nth-of-type(2))) { background: none; }
 .shadcn .margin-sidebar .chip { flex: 0 1 28px; display: grid; width: 28px; min-width: 20px; height: 26px; padding: 0; border-radius: 6px; color: var(--muted); font-size: 13px; font-weight: 500; line-height: 1; }
 .shadcn .margin-sidebar .chip:hover { color: var(--fg); }
@@ -31,7 +31,7 @@
 .shadcn .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(5)) .chip { flex: 1 1 auto; width: 14px; min-width: 0; } /* (a width: WebKit makes a track for what's in it as wide as that, whatever the basis) */
 .shadcn .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(5)) .chip:is(.active, :hover) { flex: 0 0 auto; width: 26px; }
 .shadcn .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(5)) .chip:not(.active, :hover) .chip-icon { visibility: hidden; }
-.shadcn .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(5)) .chip:not(.active, :hover) .chip-face::after { opacity: 1; }
+.shadcn .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(5)) .chip:not(.active, :hover) .chip-face::after { left: 50%; top: 50%; width: min(5px, 100% - 1.5px); height: auto; aspect-ratio: 1; translate: -50% -50%; opacity: 1; }
 .shadcn .margin-sidebar .spaces .chip.making { flex: 0 0 28px; pointer-events: none; }
 /* A space's tip while it's a dot: over the foot, its name and its key. */
 .shadcn .margin-sidebar .chip-tip { position: absolute; z-index: 5; left: 50%; bottom: calc(100% - 4px); display: flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: calc(100% - 16px); height: 28px; padding: 0 5px 0 10px; border-radius: 6px; background: light-dark(#0a0a0a, #fafafa); color: light-dark(#fafafa, #0a0a0a); font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap; transform: translateX(-50%); visibility: hidden; pointer-events: none; }

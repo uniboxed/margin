@@ -37,7 +37,7 @@
 .one-ui .margin-sidebar .spaces[m-crowded] .chip { flex: 1 1 0; min-width: 0; }
 .one-ui .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex: 0 0 40px; }
 .one-ui .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { display: none; }
-.one-ui .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::after { content: ""; width: 6px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--k-fg) 46%, transparent); }
+.one-ui .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::after { content: ""; width: min(6px, 100% - 1.5px); aspect-ratio: 1; border-radius: 3px; background: color-mix(in srgb, var(--k-fg) 46%, transparent); }
 @container u-bar (max-width: 150px) { .one-ui .margin-sidebar .bar .bar-button { width: 32px; } .one-ui .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex-basis: 28px; } }
 
 /* (Out over the page the row is lower: the list has the room.) */

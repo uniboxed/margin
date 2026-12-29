@@ -1020,9 +1020,12 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
    pale space, 🖤 on a dark one: nothing left to see); so the ink is drawn round it, and every icon reads on every ground
    (decisions/2026-12-27-arcadia-details.md). */
 .margin-sidebar .chip-icon { filter: saturate(1) opacity(1); }
-.margin-sidebar .chip:not(.active):not(:hover) .chip-icon { --hair: 0 0 1px var(--fg); text-shadow: var(--hair), var(--hair), var(--hair); filter: saturate(0.2) opacity(0.8); }
+.margin-sidebar .chip:not(.active):not(:hover) .chip-icon { --hair: 0 0 1px var(--fg); text-shadow: var(--hair), var(--hair), var(--hair); filter: saturate(0.2) opacity(0.9); }
 /* Crowded: the space in front's icon (24 pt), the others dots; a dot under the pointer and the front one swap. */
 .margin-sidebar .spaces[m-crowded] .chip { min-width: 0; }
+/* (Each dot in the middle of its slot, however wide the icon it stands for; twenty and more shrink, or they're one gray line.) */
+.arcadia:not(.look) .margin-sidebar .spaces[m-crowded] .chip-face { min-width: 0; }
+.arcadia:not(.look) .margin-sidebar .spaces[m-crowded] .chip-face::after { width: min(5px, 100% - 3.5px); height: auto; aspect-ratio: 1; margin: 0; translate: -50% -50%; }
 .margin-sidebar .spaces[m-crowded] .chip.active,
 .margin-sidebar .spaces[m-crowded] .chip:not(.active):hover { flex: 0 0 24px; }
 .margin-sidebar .spaces[m-crowded]:has(.chip:not(.active):hover) .chip.active { flex: 1 1 0; }

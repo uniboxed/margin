@@ -30,7 +30,7 @@
 .linear .margin-sidebar .spaces[m-crowded] .chip { flex: 1 1 12px; width: auto; min-width: 0; max-width: 24px; }
 .linear .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex: 0 0 26px; max-width: none; }
 .linear .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { visibility: hidden; }
-.linear .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::after { left: calc(50% - 3px); top: calc(50% - 3px); width: 6px; height: 6px; border-radius: 2px; opacity: .8; }
+.linear .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::after { left: 50%; top: 50%; width: min(6px, 100% - 1.5px); height: auto; aspect-ratio: 1; border-radius: 30%; translate: -50% -50%; opacity: .8; }
 .linear .margin-sidebar .spaces .chip.making { flex: 0 0 28px; pointer-events: none; }
 .linear .margin-sidebar .chip.making .chip-face::after { left: calc(50% - 6px); top: calc(50% - 6px); width: 12px; height: 12px; border: 1.5px dashed var(--fg); border-radius: 50%; background: none; box-shadow: none; opacity: .8; }
 /* A space's tip while it's a square: over the foot, its name and its keys. */

@@ -43,10 +43,10 @@
 .pixel .margin-sidebar .chip.m-drop-into { outline: 2px dashed var(--chip-color); outline-offset: -2px; }
 .pixel .margin-sidebar .spaces .chip.making { pointer-events: none; }
 /* Too many for places: stones on the path, the one in front and the one under the pointer whole. */
-.pixel .margin-sidebar .spaces[m-crowded] .chip { min-width: 0; }
+.pixel .margin-sidebar .spaces[m-crowded] :is(.chip, .chip-face) { min-width: 0; }
 .pixel .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex: 0 0 28px; }
 .pixel .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { visibility: hidden; }
-.pixel .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::before { inset: calc(50% - 3px); background: var(--fg); box-shadow: none; opacity: .62; }
+.pixel .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::before { inset: calc(50% - 3px) max(.5px, 50% - 3px); background: var(--fg); box-shadow: none; opacity: .62; }
 .pixel .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::after { opacity: 0; }
 .pixel .margin-sidebar .spaces[m-crowded] .px-way { left: -50%; width: 100%; opacity: .5; }
 .pixel[m-starting] .spaces::before { content: ""; flex: none; width: 20px; height: 20px; margin-right: 76px; background: var(--press); box-shadow: 38px 0 0 var(--press), 76px 0 0 var(--press); }
