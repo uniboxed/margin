@@ -106,7 +106,7 @@
 
 /* A split: a row of joined halves, the one in front filled. */
 .ubuntu .split-row { position: relative; flex: none; display: flex; gap: 2px; height: var(--k-row); border-radius: var(--k-r); color: var(--k-fg); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 20px; }
-.ubuntu .split-pane-btn { position: relative; flex: 1 1 0; min-width: 0; box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 8px; background: color-mix(in srgb, var(--k-fg) 6%, transparent); container-type: inline-size; outline: none; }
+.ubuntu .split-pane-btn { position: relative; flex: 1 1 0; min-width: 0; box-sizing: border-box; display: flex; align-items: center; gap: 4px; height: 100%; padding: 0 5px; background: color-mix(in srgb, var(--k-fg) 6%, transparent); container-type: inline-size; outline: none; }
 .ubuntu .split-pane-btn:first-child { border-radius: 6px 0 0 6px; }
 .ubuntu .split-pane-btn:last-child { border-radius: 0 6px 6px 0; }
 .ubuntu .split-pane-btn:hover { background: var(--k-hover); }
@@ -116,15 +116,26 @@
 .arcadia.ubuntu[data-side="right"] .split-row.active::before { left: auto; right: -9px; }
 .ubuntu .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .close { display: grid; }
 .arcadia.ubuntu[m-option] .margin-sidebar .split-pane-btn > .close { display: none; }
-.arcadia.ubuntu[m-option] .margin-sidebar .split-pane-btn:is(:hover, :focus-visible) > .apart { display: grid; }
-/* (No room for a name, four in a slim list: the icon alone, ✕ in its place.) */
-@container (max-width: 56px) {
-  .ubuntu .split-pane-btn > .title { display: none; }
-  .ubuntu .split-pane-btn > .avatar { margin-inline: auto; }
-  .ubuntu .split-pane-btn > .avatar.app { margin-inline: auto; }
-  .ubuntu .split-pane-btn:is(:hover, :focus-visible) > .avatar { display: none; }
-  .ubuntu .margin-sidebar .split-pane-btn > .icon { margin: 0 auto; }
-  .ubuntu .margin-sidebar .split-pane-btn > .row-sound { width: 14px; margin: 0 auto 0 -6px; }
+.arcadia.ubuntu[m-option] .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .apart { display: grid; }
+.ubuntu .margin-sidebar .split-pane-btn > .icon { position: absolute; right: 3px; margin: 0; }
+/* In a playing pane the speaker stays put. Close takes the site's place, as it does where it would cut the name. */
+.ubuntu .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar:has(+ .row-sound) { visibility: hidden; }
+.ubuntu .margin-sidebar .split-pane-btn > .row-sound ~ .icon { left: 3px; right: auto; }
+@container (width > 74px) {
+  .ubuntu .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar + .title { margin-right: 22px; }
+}
+@container (max-width: 74px) {
+  .ubuntu .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar { visibility: hidden; }
+  .ubuntu .margin-sidebar .split-pane-btn > .icon { left: 3px; right: auto; }
+  .ubuntu .margin-sidebar .split-pane-btn > .row-sound + .title { display: none; }
+  .ubuntu .margin-sidebar .split-pane-btn > .avatar:has(+ .row-sound) { position: absolute; right: 50%; margin: 0 clamp(0px, 50% - 18px, 3px) 0 0; max-width: 50%; object-fit: contain; }
+  .ubuntu .margin-sidebar .split-pane-btn > .row-sound { position: absolute; left: 50%; width: min(50%, 22px); margin: 0; }
+  .ubuntu .margin-sidebar .split-pane-btn > .row-sound ~ .icon { left: auto; right: 50%; width: min(50%, 22px); }
+}
+@container (max-width: 45px) {
+  .ubuntu .margin-sidebar .split-pane-btn > .title { display: none; }
+  .ubuntu .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }
+  .ubuntu .margin-sidebar .split-pane-btn > .icon { left: calc(50% - 11px); right: auto; }
 }
 
 /* A name edited in place: only marked, nothing round it and nothing moved. */
