@@ -1,6 +1,6 @@
 /* What stands in a page's place: its buttons turn blue under the pointer, as every other. */
 @layer margin-page-cards {
-  p:where(m-startup p) { padding: 5px 44px; background: radial-gradient(closest-side, rgb(3 36 78 / 62%) 55%, rgb(3 36 78 / 0)); color: #ffffff; font-size: 15px; }
+  p:where(m-startup p) { padding: 5px 44px; background: radial-gradient(closest-side, rgb(3 36 78 / 62%) 55%, rgb(3 36 78 / 0)); color: #fff; font-size: 15px; }
   .ui-button { min-height: 28px; padding: 0 14px; background: var(--w-btn); }
   .ui-button:is(:hover, [m-hover]) { border-color: var(--w-btn-hov-edge); background: var(--w-btn-hov); }
 }

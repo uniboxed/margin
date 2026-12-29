@@ -21,12 +21,12 @@
   .groups button { height: 25px; padding: 0 8px; color: var(--w-ink); }
   /* A few to choose one of: joined buttons, the one chosen pressed in. */
   .seg { gap: 0; padding: 0; border: 1px solid var(--w-btn-edge); border-radius: 3px; background: var(--w-btn); }
-  .seg button { height: 24px; padding: 0 11px; border-radius: 0; color: light-dark(#111111, #f2f7fc); }
+  .seg button { height: 24px; padding: 0 11px; border-radius: 0; color: var(--w-btn-ink); }
   .seg button + button { box-shadow: inset 1px 0 0 light-dark(#a9aeb3, #0a1118); }
   .seg button:first-child { border-radius: 2px 0 0 2px; }
   .seg button:last-child { border-radius: 0 2px 2px 0; }
   .seg button:hover { background: var(--w-btn-hov); }
-  .seg button.ui-on { background: linear-gradient(light-dark(#dff1fb, #26425b), light-dark(#c2e3f5, #2c5273)); box-shadow: inset 0 1px 3px rgb(0 0 0 / 30%); color: light-dark(#0c2b47, #ffffff); }
+  .seg button.ui-on { background: linear-gradient(light-dark(#dff1fb, #26425b), light-dark(#c2e3f5, #2c5273)); box-shadow: inset 0 1px 3px rgb(0 0 0 / 30%); color: light-dark(#0c2b47, #fff); }
   .body { padding: 14px 13px 40px; background: var(--w-pane); }
   .grid { gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 262px), 1fr)); }
   .card { box-sizing: border-box; padding: 8px; border: 1px solid transparent; border-radius: 3px; }
@@ -36,7 +36,7 @@
   .cap { padding-top: 8px; }
   .cap b { font: 14px/1.4 var(--k-font); }
   .cap .line { color: var(--k-muted); }
-  .back .b { border-color: rgb(0 0 0 / 30%); background: linear-gradient(rgb(255 255 255 / 92%), rgb(255 255 255 / 78%) 48%, rgb(226 230 235 / 88%) 50%, rgb(240 243 247 / 92%)) #e8ebef; color: #111111; }
+  .back .b { border-color: rgb(0 0 0 / 30%); background: linear-gradient(rgb(255 255 255 / 92%), rgb(255 255 255 / 78%) 48%, rgb(226 230 235 / 88%) 50%, rgb(240 243 247 / 92%)) #e8ebef; color: #111; }
   .back .b:hover { background: linear-gradient(#eaf6fd, #d9f0fc 48%, #bee6fd 50%, #a7d9f5) #cfeafb; }
   .big { box-shadow: 0 0 0 1px light-dark(#8fa3b7, #0a1219), 0 3px 12px rgb(0 0 0 / 28%); }
   .th[aria-pressed="true"] span { box-shadow: 0 0 0 2px var(--w-pane), 0 0 0 4px var(--w-btn-hov-edge); }
@@ -49,7 +49,7 @@
   .sw .ink, .any .ink { border-radius: 3px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 42%), inset 0 0 0 2px rgb(255 255 255 / 40%); }
   .sw:hover .ink { transform: none; }
   .sw[aria-pressed="true"] { box-shadow: 0 0 0 2px light-dark(#1c6db4, #9fd2ff); }
-  .any { height: 26px; border: 1px solid var(--w-btn-edge); border-radius: 3px; background: var(--w-btn); color: light-dark(#111111, #f2f7fc); }
-  .any:hover { border-color: var(--w-btn-hov-edge); background: var(--w-btn-hov); color: light-dark(#111111, #f2f7fc); }
+  .any { height: 26px; border: 1px solid var(--w-btn-edge); border-radius: 3px; background: var(--w-btn); color: var(--w-btn-ink); }
+  .any:hover { border-color: var(--w-btn-hov-edge); background: var(--w-btn-hov); color: var(--w-btn-ink); }
   @container store (max-width: 700px) { .a-head { padding-inline: 13px; } .a-strip { padding-inline: 8px; flex-wrap: wrap; } }
 }

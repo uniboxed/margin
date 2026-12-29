@@ -23,7 +23,7 @@
 .aero .margin-sidebar :is(.tab, .pin, .split-pane-btn).muted .avatar { opacity: 0.6; }
 .aero .margin-sidebar :is(.tab, .pin, .split-pane-btn).asleep > .title { color: var(--k-muted); }
 /* (No picture yet, its page on the way: the empty page of a file.) */
-.aero .margin-sidebar :is(.tab, .pin).busy .avatar.letter { width: 14px; height: 16px; margin: 0 1px; border: 1px solid light-dark(#9fb0c2, #5f7488); border-radius: 1px; background: linear-gradient(light-dark(#ffffff, #2a3b4c), light-dark(#eaf1f8, #1f2e3d)) light-dark(#eaf1f8, #1f2e3d); color: transparent; }
+.aero .margin-sidebar :is(.tab, .pin).busy .avatar.letter { width: 14px; height: 16px; margin: 0 1px; border: 1px solid light-dark(#9fb0c2, #5f7488); border-radius: 1px; background: linear-gradient(light-dark(#fff, #2a3b4c), light-dark(#eaf1f8, #1f2e3d)) light-dark(#eaf1f8, #1f2e3d); color: transparent; }
 .aero .margin-sidebar .new-tab-row { color: var(--k-muted); }
 .aero .margin-sidebar .new-tab-row:is(:hover, .active) { color: var(--k-fg); }
 .aero .margin-sidebar .new-tab-row .plus { flex: none; display: grid; width: 16px; height: 16px; }
@@ -51,19 +51,19 @@
 .aero .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .aero .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .aero .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 25px; }
-.aero .margin-sidebar .close:is(:hover, :focus-visible) { color: #ffffff; }
+.aero .margin-sidebar .close:is(:hover, :focus-visible) { color: #fff; }
 .aero .margin-sidebar .close:is(:hover, :focus-visible)::before { background: var(--w-red); box-shadow: inset 0 0 0 1px #8d2517, inset 0 0 0 2px rgb(255 255 255 / 30%); }
 .aero .margin-sidebar .close:active::before { background: linear-gradient(#b8604f, #8f2a16); }
-.aero .margin-sidebar .apart:is(:hover, :focus-visible)::before { background: var(--w-btn-hov); box-shadow: inset 0 0 0 1px var(--w-btn-hov-edge); }
+.aero .margin-sidebar .apart:is(:hover, :focus-visible)::before { background: var(--w-btn-hov); box-shadow: var(--w-tool-edge); }
 .aero .margin-sidebar .row-sound { position: relative; flex: none; display: grid; place-items: center; order: 1; width: 24px; height: 24px; margin: 0 -5px 0 -3px; padding: 0; border-radius: 2px; }
 .aero .margin-sidebar .row-sound svg { width: 16px; height: 16px; }
 .aero .margin-sidebar .row-sound:not(.muted) .k-off, .aero .margin-sidebar .row-sound.muted .k-i:not(.k-off) { display: none; }
-.aero .margin-sidebar .row-sound:hover { background: var(--w-btn-hov); box-shadow: inset 0 0 0 1px var(--w-btn-hov-edge); }
+.aero .margin-sidebar .row-sound:hover { background: var(--w-btn-hov); box-shadow: var(--w-tool-edge); }
 
 /* A pin away from its address: a small arrow after its picture, which is the way back; under the pointer the two words of it. */
 .aero .margin-sidebar .pin.drifted .avatar { position: relative; z-index: 1; pointer-events: none; }
 .aero .margin-sidebar .pin .pin-home { position: absolute; z-index: 0; left: 18px; top: 0; bottom: 0; width: 26px; padding: 0; border: 0; border-radius: 2px; background: none; }
-.aero .margin-sidebar .pin .pin-home:is(:hover, :focus-visible) { background: var(--w-btn-hov); box-shadow: inset 0 0 0 1px var(--w-btn-hov-edge); }
+.aero .margin-sidebar .pin .pin-home:is(:hover, :focus-visible) { background: var(--w-btn-hov); box-shadow: var(--w-tool-edge); }
 .aero .margin-sidebar .pin-slash { flex: none; width: 0; height: 0; margin: 0 -1px 0 -1px; border: solid transparent; border-width: 4px 0 4px 5px; border-left-color: light-dark(#e08a1a, #ffbe5c); }
 .aero .margin-sidebar .pin-hint { position: absolute; left: 50px; right: 8px; top: 0; bottom: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--w-link); font: 12px/26px var(--k-font); visibility: hidden; pointer-events: none; }
 .aero .margin-sidebar .pin-hint .apart, .arcadia.aero[m-command] .margin-sidebar .pin-hint .back { display: none; }
@@ -103,7 +103,7 @@
 }
 
 /* A name being typed stays where it was, no box round it; what's marked in it on the system's blue. */
-.arcadia.aero .margin-sidebar .m-renaming { --mark: var(--w-pick); --mark-fg: #ffffff; }
+.arcadia.aero .margin-sidebar .m-renaming { --mark: var(--w-pick); --mark-fg: #fff; }
 .aero .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ .icon { visibility: hidden; }
 
 /* Dragging: the row goes with the pointer, see-through, as Windows drags; a black mark with ends where it would land. */
@@ -113,11 +113,11 @@
 .arcadia.aero.m-dragging .margin-sidebar :is(.tab, .pin, .split-pane-btn):hover > .icon { visibility: hidden; }
 .arcadia.aero.m-dragging .margin-sidebar :is(.tab, .pin):hover:has(> .icon) { padding-right: 8px; }
 .arcadia.aero.m-dragging .margin-sidebar .split-row:not(.active) .split-pane-btn { background: none; }
-.arcadia.aero .margin-sidebar .m-drop-before::before, .arcadia.aero .margin-sidebar .m-drop-after::after, .arcadia.aero .margin-sidebar .pins.m-drop-end::after { content: ""; position: absolute; z-index: 1; left: 18px; right: 2px; height: 7px; pointer-events: none; background: linear-gradient(light-dark(#1b2a38, #dcebfa), light-dark(#1b2a38, #dcebfa)) 0 50% / 100% 1px no-repeat, linear-gradient(light-dark(#1b2a38, #dcebfa), light-dark(#1b2a38, #dcebfa)) 0 0 / 1px 100% no-repeat, linear-gradient(light-dark(#1b2a38, #dcebfa), light-dark(#1b2a38, #dcebfa)) 100% 0 / 1px 100% no-repeat; }
+.arcadia.aero .margin-sidebar .m-drop-before::before, .arcadia.aero .margin-sidebar .m-drop-after::after, .arcadia.aero .margin-sidebar .pins.m-drop-end::after { content: ""; position: absolute; z-index: 1; left: 18px; right: 2px; height: 7px; pointer-events: none; background: var(--w-drop-line) 0 50% / 100% 1px no-repeat, var(--w-drop-line) 0 0 / 1px 100% no-repeat, var(--w-drop-line) 100% 0 / 1px 100% no-repeat; }
 .arcadia.aero .margin-sidebar .m-drop-before::before { top: -5px; bottom: auto; }
 .arcadia.aero .margin-sidebar .pins > .m-drop-before:first-child::before { top: -3px; }
 .arcadia.aero .margin-sidebar .m-drop-after::after, .arcadia.aero .margin-sidebar .pins.m-drop-end::after { top: auto; bottom: -5px; }
-.arcadia.aero .margin-sidebar .m-drop-beside.m-drop-before::before, .arcadia.aero .margin-sidebar .m-drop-beside.m-drop-after::after { top: 0; bottom: 0; left: -6px; right: auto; width: 7px; height: auto; background: linear-gradient(light-dark(#1b2a38, #dcebfa), light-dark(#1b2a38, #dcebfa)) 50% 0 / 1px 100% no-repeat, linear-gradient(light-dark(#1b2a38, #dcebfa), light-dark(#1b2a38, #dcebfa)) 0 0 / 100% 1px no-repeat, linear-gradient(light-dark(#1b2a38, #dcebfa), light-dark(#1b2a38, #dcebfa)) 0 100% / 100% 1px no-repeat; }
+.arcadia.aero .margin-sidebar .m-drop-beside.m-drop-before::before, .arcadia.aero .margin-sidebar .m-drop-beside.m-drop-after::after { top: 0; bottom: 0; left: -6px; right: auto; width: 7px; height: auto; background: var(--w-drop-line) 50% 0 / 1px 100% no-repeat, var(--w-drop-line) 0 0 / 100% 1px no-repeat, var(--w-drop-line) 0 100% / 100% 1px no-repeat; }
 .arcadia.aero .margin-sidebar .m-drop-beside.m-drop-after::after { left: auto; right: -6px; }
 .aero .margin-sidebar .folder.m-drop-into { border-color: var(--w-sel-edge); background: var(--w-sel); box-shadow: var(--w-gloss); }
 .aero .margin-sidebar .tabs.m-drop-into { outline: 1px solid var(--w-field-on); outline-offset: 1px; border-radius: 3px; background: light-dark(#f4f9fe, #1a2937); }
@@ -127,7 +127,7 @@
 
 /* The scroll bar's gray glass, only while the list moves; the two buttons to the tab in front. */
 .aero .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: 1px; width: 9px; pointer-events: none; }
-.aero .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; box-sizing: border-box; width: 9px; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px); border: 1px solid light-dark(#979da3, #0b1218); border-radius: 3px; background: linear-gradient(light-dark(#8a939b, #b7c5d2), light-dark(#8a939b, #b7c5d2)) 50% calc(50% - 3px) / 5px 1px no-repeat, linear-gradient(light-dark(#8a939b, #b7c5d2), light-dark(#8a939b, #b7c5d2)) 50% 50% / 5px 1px no-repeat, linear-gradient(light-dark(#8a939b, #b7c5d2), light-dark(#8a939b, #b7c5d2)) 50% calc(50% + 3px) / 5px 1px no-repeat, linear-gradient(90deg, light-dark(#f7f8f9, #5a6c7e), light-dark(#e7eaed, #47586a) 48%, light-dark(#d5d9dd, #37475a) 52%, light-dark(#c9ced3, #3d4e60)); opacity: 0; transition: opacity 160ms linear; }
+.aero .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; width: 9px; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px); border: 1px solid light-dark(#979da3, #0b1218); border-radius: 3px; background: var(--w-tab-grip) 50% calc(50% - 3px) / 5px 1px no-repeat, var(--w-tab-grip) 50% 50% / 5px 1px no-repeat, var(--w-tab-grip) 50% calc(50% + 3px) / 5px 1px no-repeat, var(--w-thumb); opacity: 0; transition: opacity 160ms linear; }
 .aero .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: 1; transition-duration: 60ms; }
 .aero .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
 .aero .margin-sidebar .scroll-jump { position: absolute; z-index: 3; left: calc(50% - 20px); display: grid; place-items: center; width: 40px; height: 24px; padding: 0; border: 1px solid var(--w-btn-edge); border-radius: 3px; background: var(--w-btn); box-shadow: var(--w-gloss), 0 1px 4px rgb(0 0 0 / 28%); color: var(--w-ink); }
