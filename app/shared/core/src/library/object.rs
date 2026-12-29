@@ -475,7 +475,26 @@ impl Library {
         let state = self.state();
         let env = self.host.env();
         let at = env.now;
-        let outcome = actions::perform(&state, action, payload, env, &*self.compare);
+        let outcome = match action {
+            "browser.remember" | "browser.choose" => {
+                actions::choose_browser(&state, payload, action == "browser.remember", self.item("imports", "webPages"))
+            }
+            "createSpace" | "renameSpace" | "setSpaceProfile"
+                if payload.is_object()
+                    && (payload.get("ownBrowser") == Some(&Value::Bool(false))
+                        || action == "createSpace"
+                            && payload.get("browser").is_none()
+                            && payload.get("profile").is_none()) =>
+            {
+                let mut request = payload.clone();
+                if let Some(choice) = self.item("imports", "webPages") {
+                    request["browser"] = choice["browser"].clone();
+                    request["profile"] = choice["profile"].clone();
+                }
+                actions::perform(&state, action, &request, env, &*self.compare)
+            }
+            _ => actions::perform(&state, action, payload, env, &*self.compare),
+        };
         if outcome.ok {
             let before = |c: &str, id: &str| self.item(c, id);
             self.undo.borrow_mut().keep(&state, (action, payload), &outcome, &before, at, &*self.compare);

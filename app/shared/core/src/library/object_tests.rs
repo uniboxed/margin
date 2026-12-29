@@ -1278,3 +1278,34 @@ fn a_front_tab_moved_away_is_in_front_again_once_undone() {
     assert_eq!(kinds(&back), [("activateTab".into(), json!("t-three"), Value::Null)]);
     assert_eq!(lib.item("tabs", "t-three").unwrap()["spaceId"], json!("a"));
 }
+
+#[test]
+fn choosing_a_browser_preserves_existing_spaces_and_undo_includes_the_default() {
+    let (_dir, lib) = full();
+    lib.perform("setSpaceProfile", &json!({"spaceId":"a","browser":"safari","profile":"personal"}));
+    lib.perform("setSpaceProfile", &json!({"spaceId":"b","browser":"edge","profile":"work"}));
+    let tabs = lib.live("tabs");
+    let migrate = || lib.perform("browser.remember", &json!({"browser":"safari"}));
+    assert!(migrate().outcome.ok);
+    let was = lib.live("spaces");
+    assert_eq!(was["b"]["ownBrowser"], true);
+    assert_eq!(was["b"]["profile"], "work");
+    assert_eq!(was["a"]["profile"], "personal");
+    let change = lib.perform("browser.choose", &json!({"browser":"chrome","profile":"two","undo":{"words":"Changed"}}));
+    assert_eq!(change.outcome.result["moved"], 1);
+    assert_eq!(lib.live("spaces")["b"], was["b"]);
+    assert_eq!(lib.live("spaces")["a"]["profile"], "two");
+    assert_eq!(lib.live("tabs"), tabs);
+    assert!(migrate().changed.is_empty());
+    assert_eq!(lib.live("imports")["webPages"]["browser"], "chrome");
+    lib.perform("setSpace", &json!({"spaceId":"b","windowId":1}));
+    let made = lib.perform("createSpace", &json!({"name":"New","windowId":1}));
+    let new = made.outcome.result["spaceId"].as_str().unwrap();
+    assert_eq!(lib.live("spaces")[new]["browser"], "chrome");
+    assert_eq!(lib.live("spaces")[new]["profile"], "two");
+    undo(&lib);
+    assert_eq!(lib.live("imports")["webPages"]["browser"], "safari");
+    assert_eq!(lib.live("spaces")["a"], was["a"]);
+    assert_eq!(lib.live("spaces")["b"], was["b"]);
+    assert_eq!(lib.live("tabs"), tabs);
+}

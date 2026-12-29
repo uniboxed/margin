@@ -101,6 +101,7 @@ final class BrowserProfiles {
         }
         return out
     }
+    var hasAnswered: Bool { info.values.contains { $0.lastSeen > 0 } }
     var saves: Int { call(["type": "saves"])["saves"] as? Int ?? 0 }
 
     // ---- profiles ----

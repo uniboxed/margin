@@ -98,6 +98,10 @@ final class Shell: ExtensionLinkDelegate {
     var ownAhead: OwnDesktop? // its own Desktop, asked for before they're made (ShellHosted.swift `asksDesktop`)
     var hostedSettings: DataSetWindowSource? // the settings Margin's windows draw and change (ShellHostedGlue makeHostedSource)
     var cardFixes: CardFixes? // what macOS has in the way of a page, from its card (CardFixes.swift)
+    var browserStages = [String: String]()
+    var browserSetupBegun = Set<String>()
+    var browserWaiting: String?
+    var browserIcons = [String: String]()
     var safariExtensionOn: Bool? // Margin's extension in Safari, as macOS last said it (nil: not known)
     var browserQuits: NSObjectProtocol? // (ShellBrowsers.swift `watchBrowsersQuit`)
     // (A harness's: its page folder's, when it gives one (dist/app has every built-in's package); none otherwise.)
@@ -380,6 +384,8 @@ final class Shell: ExtensionLinkDelegate {
         if !options.harness && !trial {
             let hello = connection.hello
             UserDefaults.standard.set(true, forKey: "setup.linked." + hello.browser)
+            if hello.browser == GeckoSetup.id { UserDefaults.standard.set(GeckoSetup.bundle, forKey: GeckoSetup.editionKey) }
+            if browserStages[hello.browser] == "silent" { browserStages[hello.browser] = nil }
             if let folder = profilesOf(hello.browser).info[hello.profile]?.browserId, !folder.isEmpty {
                 library.bring("linked", ["browser": hello.browser, "profile": hello.profile, "folder": folder])
             }

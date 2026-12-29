@@ -655,7 +655,12 @@ fn create_space(s: &LibState, cx: &mut Cx) -> Done {
         .iter()
         .map(|sp| {
             if *sp.id == *id {
-                Rc::new(Space { browser: browser.clone(), profile: profile.clone(), ..(**sp).clone() })
+                Rc::new(Space {
+                    browser: browser.clone(),
+                    profile: profile.clone(),
+                    own_browser: cx.get("ownBrowser").and_then(Value::as_bool).unwrap_or(false),
+                    ..(**sp).clone()
+                })
             } else {
                 sp.clone()
             }
@@ -708,35 +713,57 @@ fn set_space_profile(s: &LibState, cx: &mut Cx) -> Done {
 
 fn with_space_profile(s: &LibState, cx: &Cx) -> Option<LibState> {
     let space_id = given_space(s, cx.get("spaceId"))?;
-    let profile: Option<Str> = some_id(cx.str("profile")).map(|x| Str::from(js::slice16(x, 256)));
-    let browser: Option<Str> = cx.str("browser").filter(|b| browsers::known(b)).map(Str::from);
-    let list: Vec<Rc<Space>> = s
-        .spaces
-        .iter()
-        .map(|sp| {
-            if *sp.id != *space_id {
-                return sp.clone();
-            }
-            let mut out = (**sp).clone();
-            if let Some(b) = browser.as_ref().filter(|b| **b != sp.browser) {
-                let mut kept = (*sp.profiles).clone();
-                match &sp.profile {
-                    Some(p) => kept.insert(sp.browser.clone(), Str::from(js::slice16(p, 256))),
-                    None => kept.remove(&sp.browser),
-                };
-                out.profile = kept.remove(b);
-                out.profiles = Rc::new(kept);
-                out.browser = b.clone();
-            }
-            if cx.p.contains_key("profile") {
-                out.profile = profile.clone();
-            }
-            Rc::new(out)
-        })
-        .collect();
     let mut next = s.clone();
-    next.spaces = Rc::new(list);
+    let sp = Rc::make_mut(&mut next.spaces).iter_mut().find(|sp| *sp.id == *space_id)?;
+    assign_browser(Rc::make_mut(sp), cx.p);
     Some(next)
+}
+
+fn assign_browser(sp: &mut Space, p: &Map<String, Value>) {
+    if let Some(b) = p.get("browser").and_then(Value::as_str).filter(|b| browsers::known(b) && *b != &*sp.browser) {
+        let kept = Rc::make_mut(&mut sp.profiles);
+        match &sp.profile {
+            Some(profile) => kept.insert(sp.browser.clone(), js::slice16(profile, 256).into()),
+            None => kept.remove(&sp.browser),
+        };
+        sp.browser = b.into();
+        sp.profile = kept.remove(&sp.browser);
+    }
+    if let Some(profile) = p.get("profile") {
+        sp.profile = some_id(profile.as_str()).map(|x| Str::from(js::slice16(x, 256)));
+    }
+    if let Some(own) = p.get("ownBrowser").and_then(Value::as_bool) {
+        sp.own_browser = own;
+    }
+}
+
+/// Remember the Mac's choice alongside the spaces, so even with no followers one undo restores it.
+/// An older library is classified once, without changing any browser, profile or existing item.
+pub(super) fn choose_browser(s: &LibState, payload: &Value, migrate: bool, previous: Option<Value>) -> Outcome {
+    let Some(browser) = payload.get("browser").and_then(Value::as_str).filter(|id| browsers::known(id)) else {
+        return Outcome::failed("no such browser".into());
+    };
+    let mut next = s.clone();
+    let mut own = Vec::new();
+    let mut moved = 0;
+    if !migrate || previous.is_none() {
+        for sp in Rc::make_mut(&mut next.spaces) {
+            if migrate {
+                Rc::make_mut(sp).own_browser = sp.own_browser || &*sp.browser != browser;
+            } else if sp.own_browser {
+                own.push(sp.name.to_string());
+            } else {
+                assign_browser(Rc::make_mut(sp), payload.as_object().unwrap());
+                moved += 1;
+            }
+        }
+    }
+    let mut changes = diff(s, &next);
+    let choice = json!({"browser":browser, "profile":some_id(payload["profile"].as_str()).map(|p| js::slice16(p,256))});
+    if (!migrate || previous.is_none()) && previous.as_ref() != Some(&choice) {
+        changes.push(Change::Set { collection: "imports", id: "webPages".into(), value: choice });
+    }
+    Outcome { ok: true, result: json!({"own":own,"moved":moved}), changes, requests: Vec::new(), error: None }
 }
 
 /// LT:326 `deleteSpace`: its items, pins, folders, archive entries and windows to the first space left.

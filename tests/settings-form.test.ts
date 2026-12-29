@@ -509,7 +509,7 @@ test('Settings › Browser: offered in Margin.app\'s window on the Mac only, its
   assert.deepEqual(fields.map((f) => [f.id, f.title]), [
     ['webBrowser', ''],
     ['browserGroup:chrome', ''],
-    ['browserFix:chrome:register', '1. Connect Chrome to Margin'],
+    ['browserFix:chrome:register', '1. Couldn’t connect to Chrome'],
     ['browserFix:chrome:extensions', '2. Turn on Margin in Chrome'],
     ['browserFix:chrome:quit', '3. Quit Chrome once'],
   ], 'Safari needs nothing more than being there; Edge isn\'t installed and isn\'t chosen');

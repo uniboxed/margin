@@ -165,6 +165,7 @@ fn rule(req: &Object) -> Value {
             json!({ "changes": changes, "sent": sent.into_iter().collect::<Vec<_>>() })
         }
         "target" => json!({ "target": req.get("target").and_then(Target::read).map(|t| t.json()) }),
+        "browserState" => margin_core::session::browser_setup::state(req),
         "defaultBrowser" => {
             let (name, bundle, supported) = choice::default_browser(json::string(req.get("setting")));
             json!({ "name": name, "bundleId": bundle, "supported": supported })

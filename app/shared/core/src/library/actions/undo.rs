@@ -222,7 +222,20 @@ impl Undo {
             };
             let Some(e) = at.map(|i| self.entries.remove(i)) else { break };
             let mut next = put_back(s, &e, values, &cx);
-            let besides = e.own.as_ref().and_then(own);
+            let mut besides = e.own.as_ref().and_then(own);
+            // The default lives beside the migration mark, outside the model's ordinary collections.
+            for r in &e.records {
+                if r.collection == "imports"
+                    && r.id == "webPages"
+                    && values.get("imports").and_then(|v| v.get("webPages")) == r.after.as_ref()
+                {
+                    let back = match &r.before {
+                        Some(v) => Change::Set { collection: "imports", id: r.id.clone(), value: v.clone() },
+                        None => Change::Deleted { collection: "imports", id: r.id.clone() },
+                    };
+                    besides.get_or_insert_with(Vec::new).push(back);
+                }
+            }
             if next.is_none() && besides.is_none() && named.is_none() {
                 continue;
             }
