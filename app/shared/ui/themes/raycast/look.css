@@ -34,7 +34,7 @@
   --k-page-card: light-dark(#ffffff, #1b1b1e);
   /* Raycast's own list rows of 32 (its chats, its notes), so a day's tabs are in view; icons of 20, a slab 8 in from the
      window's edge with corners of 9. */
-  --k-row: 32px; --buttons-top: 16px;
+  --k-row: 32px; --buttons-top: 14px;
   --k-gap: 0px;
   --k-r: 9px;
   --k-r-field: 10px;

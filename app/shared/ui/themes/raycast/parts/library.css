@@ -6,7 +6,7 @@
 /* (Where a drag moves the window is the sidebar's own row, under the Library: lifted over its buttons and its field.) */
 .arcadia.raycast.library-open .margin-sidebar .top .spacer { transform-origin: 50% 0; transform: translateY(-15px) scaleY(.31); }
 .raycast .lib-panel { position: absolute; z-index: -1; inset: var(--panel-in); border-radius: var(--panel-r); background: var(--rc-glass); box-shadow: var(--rc-edge), var(--rc-lift); pointer-events: none; }
-.raycast .library > .window-controls { display: var(--library-buttons, flex); position: absolute; z-index: 1; top: var(--buttons-top); left: calc(var(--pad) + 4px); width: 60px; margin: 0; }
+.raycast .library > .window-controls { display: var(--library-buttons, flex); position: absolute; z-index: 1; top: var(--buttons-top); left: clamp(13px, var(--width) * .08, 16px); width: 60px; margin: 0; }
 .arcadia.raycast:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
 /* Its sections. */
 .raycast .lib-rail { box-sizing: border-box; position: absolute; left: 16px; top: 16px; bottom: 16px; width: 144px; display: flex; flex-direction: column; gap: 0; padding: 38px 6px 50px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 13px; background: linear-gradient(160deg, light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 7.5%)), light-dark(rgb(0 0 0 / 2%), rgb(255 255 255 / 3%)) 70%); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 9%), rgb(255 255 255 / 11%)); }

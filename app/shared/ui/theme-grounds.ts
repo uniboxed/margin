@@ -136,7 +136,8 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   airbnb: look('#ff385c', 0, '#ffffff', '#181818'),
   duolingo: look('#58cc02', 0, '#ffffff', '#131f24'),
   'teenage-engineering': look('#ff4b14', 0, '#dcdcd8', '#1b1b1c'),
-  raycast: look('#ff6363', 0, '#f3f3f4', '#151517'),
+  // What its glass floats on: the space's color, deep in dark, pale in light.
+  raycast: look('#ff6363', 0.13, '#dfdfe3', '#0b0b0d', 0.11),
 };
 
 /** Whether Margin knows theme `id`'s ground (a built-in's). */

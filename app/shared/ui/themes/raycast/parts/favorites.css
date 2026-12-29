@@ -8,7 +8,7 @@
 .raycast .favorite-tile > .avatar.app { width: calc(var(--k-icon) * 1.200); height: calc(var(--k-icon) * 1.200); margin: calc(var(--k-icon) * -.1); border-radius: 0; }
 .raycast .favorite-tile > .avatar.letter { display: grid; place-items: center; background: linear-gradient(rgb(255 255 255 / 20%), transparent), var(--letter-ground); color: #ffffff; font: 600 11px/1 var(--k-font); }
 .raycast .rc-words { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; height: 18px; overflow: hidden; }
-.raycast .rc-words > .title { flex: 0 1 auto; max-width: 100%; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.raycast .rc-words > .title { flex: 0 1 auto; max-width: 100%; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; unicode-bidi: plaintext; text-align: left; }
 /* (What's gray beside a title goes when there's no room for all of it.) */
 .raycast .rc-sub { flex: 0 0 auto; height: 18px; color: var(--k-muted); font-weight: 400; white-space: nowrap; }
 .raycast .favorite-tile:hover { background: var(--k-hover); }

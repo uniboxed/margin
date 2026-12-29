@@ -76,7 +76,7 @@ const OWN_ACCENT = new Set(['arcadia', 'liquid-glass', 'blocks', 'dots', 'aqua',
   'linear', 'vercel', 'airbnb', 'duolingo', 'teenage-engineering', 'raycast']);
 /** No space's color in the ground these start with. */
 const PLAIN_GROUND = new Set(['pixel', 'blocks', 'metro', 'gray', 'ubuntu', 'plasma', 'macintosh', 'nextstep', 'beos', 'dos',
-  'linear', 'vercel', 'airbnb', 'duolingo', 'teenage-engineering', 'raycast']);
+  'linear', 'vercel', 'airbnb', 'duolingo', 'teenage-engineering']);
 
 /** Drawn in cells, as a text screen: one size of letters, rows of whole points (its own `lines`), eight papers for a space's color. */
 const CELLS = new Set(['dos']);
