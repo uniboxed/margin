@@ -70,6 +70,8 @@ impl Theme {
                 .into_iter()
                 .flatten()
                 .filter_map(Value::as_object)
+                // A made theme's first row is its original look. Ask can only offer to undo later edits.
+                .filter(|c| json::boolean(c.get("fixed")) != Some(true))
                 .map(|c| Change {
                     id: text(c, "id"),
                     name: text(c, "name"),

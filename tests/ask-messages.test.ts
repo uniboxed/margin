@@ -29,12 +29,12 @@ function app(features: string[], answer: unknown = { ok: false, code: 'notYet', 
   return { host: createAppHost({ hello: hello(features), post } as any), asked };
 }
 
-test('the names are the core\'s, 16 of Ask and the AIs and 7 of a theme\'s list', () => {
+test('the names are the core\'s, 16 of Ask and the AIs and 8 of a theme\'s list', () => {
   const list = (file: string) => [...read(file).split('pub const NAMES')[1].split('];')[0].matchAll(/"([a-z]+\.[a-z]+)"/g)].map((m) => m[1]);
   assert.deepEqual(Object.keys(ASK), list('app/shared/core/src/chat/mod.rs'));
   assert.deepEqual(Object.keys(THEME), list('app/shared/core/src/library/changes.rs'));
   assert.equal(Object.keys(ASK).length, 16);
-  assert.equal(Object.keys(THEME).length, 7);
+  assert.equal(Object.keys(THEME).length, 8);
 });
 
 test('each is asked with its argument checked, and nothing else goes with it', () => {
@@ -46,9 +46,18 @@ test('each is asked with its argument checked, and nothing else goes with it', (
     ['ai.list', undefined, {}], ['ai.usage', { ai: 'here' }, { ai: 'here' }], ['ai.port', { port: 8080, x: 1 }, { port: 8080 }], ['ai.port', { port: 0 }, { port: 0 }], ['ai.use', { ai: 'here' }, { ai: 'here' }], ['ai.model', { ai: 'here', model: 'small-2.1' }, { ai: 'here', model: 'small-2.1' }],
     ['ai.setup', { ai: 'here', step: 'code', code: ' ab-12 ' }, { ai: 'here', step: 'code', code: 'ab-12' }], ['ai.stop', { ai: 'here' }, { ai: 'here' }],
     ['theme.changes', { theme: 'made-a1b2c3d4' }, { theme: 'made-a1b2c3d4' }], ['theme.look', { theme: 'arcadia' }, { theme: 'arcadia' }], ['theme.look', { theme: 'arcadia', without: ['r1'] }, { theme: 'arcadia', without: ['r1'] }],
+    ['theme.look', { theme: 'luna', to: 'original' }, { theme: 'luna', to: 'original' }], ['theme.look', { theme: 'a', only: [] }, { theme: 'a', only: [] }],
+    ['theme.look', { theme: 'luna', without: ['r1/less.red'] }, { theme: 'luna', without: ['r1/less.red'] }],
+    ['theme.look', { theme: 'a', rows: ['r1'], on: false, parts: ['rows'] }, { theme: 'a', rows: ['r1'], on: false, parts: ['rows'] }],
+    ['theme.changes', { of: 'settings', x: 1 }, { of: 'settings' }],
+    ['theme.change', { parts: [{ what: 'rows', by: 1, x: 2 }] }, { parts: [{ what: 'rows', by: 1 }] }], ['theme.change', { theme: 'luna', parts: [{ what: 'only.palette', to: 'olive' }], by: 'asked' }, { theme: 'luna', parts: [{ what: 'only.palette', to: 'olive' }] }],
+    ['theme.turn', { rows: ['r1/less.red'], on: false }, { rows: ['r1/less.red'], on: false }],
     ['theme.turn', { rows: ['r1', 'r2'], on: false }, { rows: ['r1', 'r2'], on: false }], ['theme.turn', { rows: ['r1'], parts: ['p1'], on: true }, { rows: ['r1'], parts: ['p1'], on: true }],
     ['theme.back', { theme: 'arcadia', to: 'original' }, { theme: 'arcadia', to: 'original' }], ['theme.name', { row: 'r1', name: ' Warmer ' }, { row: 'r1', name: 'Warmer' }],
     ['theme.make', { base: 'arcadia', values: { rows: 44, tint: '#ffeedd' }, name: 'Rainy' }, { base: 'arcadia', values: { rows: 44, tint: '#ffeedd' }, name: 'Rainy' }], ['theme.delete', { theme: 'made-a1b2c3d4' }, { theme: 'made-a1b2c3d4' }],
+    ['theme.make', { base: null, values: {}, name: 'Mine', space: 's1', copy: undefined }, { base: null, values: {}, name: 'Mine', space: 's1' }], ['theme.make', { copy: 'arcadia', row: 'r1', space: 's1' }, { copy: 'arcadia', row: 'r1', space: 's1' }],
+    ['theme.delete', { theme: 'made-a1b2c3d4', forever: true }, { theme: 'made-a1b2c3d4', forever: true }],
+    ['theme.delete', { theme: 'made-a1b2c3d4', back: true, changes: false, x: 1 }, { theme: 'made-a1b2c3d4', back: true }], ['theme.delete', { theme: 'made-a1b2c3d4', changes: true }, { theme: 'made-a1b2c3d4', changes: true }],
   ];
   const lists = { ...ASK, ...THEME };
   assert.deepEqual([...new Set(good.map(([name]) => name))].sort(), Object.keys(lists).sort(), 'every name has its line here');
@@ -58,11 +67,15 @@ test('each is asked with its argument checked, and nothing else goes with it', (
     ['ask.press', { card: 'a', button: 'b', fields: { x: { y: 1 } } }], ['ask.press', { card: 'a', button: 'b', fields: [] }], ['ai.use', { ai: 5 }], ['ai.usage', {}], ['ai.port', { port: 70_000 }], ['ai.port', { port: '8080' }], ['ai.model', { ai: 'here' }], ['ai.setup', { ai: 'here', step: 'code', code: '' }],
     ['theme.changes', undefined], ['theme.look', { theme: 'a', without: ['r'], only: ['r'] }], ['theme.look', { theme: 'a', only: [{}] }], ['theme.turn', { rows: [], on: true }], ['theme.turn', { rows: ['r1'] }],
     ['theme.back', { theme: 'a' }], ['theme.name', { theme: 'a', row: 'r', name: 'x' }], ['theme.name', { name: 'x' }], ['theme.name', { theme: 'a', name: ' ' }], ['theme.make', { base: 'arcadia', values: [], name: 'x' }], ['theme.delete', {}],
+    ['theme.look', { theme: 'a', to: 'original', only: [] }], ['theme.look', { theme: 'a', rows: ['r1'] }], ['theme.look', { theme: 'a', without: ['r1/'] }], ['theme.look', { theme: 'a', parts: ['rows'] }],
+    ['theme.changes', { of: 'pages' }], ['theme.change', { parts: [] }], ['theme.change', { parts: [{ what: 'rows' }] }], ['theme.change', { parts: [{ what: 'rows', to: 1, by: 1 }] }], ['theme.change', { parts: [{ what: 'rows', by: 0.5 }] }], ['theme.change', { theme: 7, parts: [{ what: 'rows', by: 1 }] }],
+    ['theme.delete', { theme: 'made-a1b2c3d4', back: true, changes: 1 }],
+    ['theme.turn', { rows: ['r1/a/b'], on: true }], ['theme.make', { values: {}, name: 'x' }], ['theme.make', { base: null, values: {} }], ['theme.make', { copy: 'a', row: 5 }], ['theme.make', { copy: 'a', name: '' }], ['theme.delete', { theme: 'a', changes: 'true' }], ['theme.delete', { theme: 'a', back: true, changes: true }], ['theme.delete', { theme: 'a', changes: true, forever: true }],
   ];
   for (const [name, arg] of bad) assert.equal(lists[name](arg), null, `${name} ${JSON.stringify(arg)?.slice(0, 80)}`);
 });
 
-test('asked through the host: only while the app has the feature, and nothing answers it yet', async () => {
+test('asked through the host only while the app has the feature, including an older app’s reply', async () => {
   const both = app(['ask', 'themeChanges']);
   assert.deepEqual(await both.host.ask!('ask.send', { text: 'bigger rows', about: ['t3'], key: 'x' }), { ok: false, code: 'notYet', error: 'not there yet' });
   assert.deepEqual(await both.host.ask!('theme.changes', { theme: 'arcadia' }), { ok: false, code: 'notYet', error: 'not there yet' });
@@ -74,7 +87,11 @@ test('asked through the host: only while the app has the feature, and nothing an
   assert.equal((await both.host.ask!('updateSettings', { x: 1 })).ok, false, 'no other request goes this way');
   assert.equal(both.asked.length, 3);
 
-  const list = app(['themeChanges']);
+  const reply = { ok: true, result: { change: 'e-123', name: 'Bigger rows', theme: 'arcadia' } };
+  const list = app(['themeChanges'], reply);
+  const part = { what: 'rows', by: 1 };
+  assert.deepEqual(await list.host.ask!('theme.change', { theme: 'arcadia', parts: [part], by: 'asked' }), reply);
+  assert.deepEqual(list.asked, [{ type: 'theme.change', payload: { theme: 'arcadia', parts: [part], windowId: W } }]);
   assert.equal((await list.host.ask!('ask.open')).ok, false, 'no Ask in this app');
   assert.equal(list.host.perform('ask.open', undefined), false);
   assert.equal(list.host.perform('theme.changes', { theme: 'arcadia' }), true);

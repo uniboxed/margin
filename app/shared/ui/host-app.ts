@@ -704,8 +704,10 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // Themes: Margin.app imports them (its file picker), and keeps the index (`themes`: docs/PROTOCOL.md "User themes").
    (platform.features as any).importThemes = true;
    (platform.features as any).userThemes = Array.isArray(hello?.themes) ? hello.themes : [];
-  // The themes made here (`madeThemes`: ui/theme-names.ts), each drawn with one of Margin's own.
-  (platform.features as any).madeThemes = Array.isArray(hello?.madeThemes) ? hello.madeThemes : [];
+  // The themes made here (`madeThemes`, in each state beside its settings: core library/made_themes.rs), each drawn with one
+  // of Margin's own.
+  const takeMade = () => { (platform.features as any).madeThemes = Array.isArray(raw?.madeThemes) ? raw.madeThemes : []; };
+  takeMade();
   // The theme store (docs/THEME-STORE.md §4): in Margin.app's own window (its app asks the store):
   // what it was last told (`themeStore`), `{}` until then (Settings asks for it when Themes is drawn).
   (platform.features as any).themeStore = can('themeStore') ? {} : false;
@@ -1403,6 +1405,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           const icons = raw?.favicons;
           raw = msg.state && typeof msg.state === 'object' ? msg.state : null;
           if (raw && icons && !('favicons' in raw)) raw.favicons = icons;
+          takeMade();
           if (Array.isArray(msg.windows)) { windows = msg.windows; focused = inFrontNow(); }
           rebuild();
           return emit();
@@ -1410,6 +1413,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'changes':
           if (!raw) return;
           raw = applyChanges(raw, msg.changes, msg.favicons);
+          takeMade();
           rebuild();
           return emit();
         case 'apps':
