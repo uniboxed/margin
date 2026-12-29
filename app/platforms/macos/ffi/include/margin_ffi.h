@@ -511,6 +511,8 @@ ptrdiff_t margin_page_text(const MarginPage *page, uint8_t which, uint8_t *buf, 
 // `rects` of them), 5 chrome (has_rect: controls; drags as rects), 6 focus (flag; flag2: one wanted the keys before), 7 counts (a, b), 8 the pointer's
 // wants, 9 full screen, 10 resizing (flag on, flag2 divider), 11 haptic (flag: a level's change), 12 unused (was a cut pane's slide), 13 ask (text
 // `{ name, arg }`), 14 log (flag warn; text), 15 drawn (a: the last layout push it drew)); `text` freed with margin_buffer_free. `said_rects`: the rects it read.
+// Whether the app has a feature, by its name (page/features.rs): what its page is told in the hello, asked by the Swift.
+bool margin_has_feature(const uint8_t *name, size_t len);
 // The hello: its JSON text (freed with margin_buffer_free).
 typedef struct MarginSaid { uint8_t kind; bool flag; bool flag2; bool has_rect; int64_t a; int64_t b; MarginRect rect; size_t rects; uint8_t *text; size_t text_len; } MarginSaid;
 typedef struct MarginHelloFacts {

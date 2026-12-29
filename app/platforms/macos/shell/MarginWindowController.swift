@@ -4767,6 +4767,7 @@ final class MarginWindows {
     var onClosing: ((MarginWindowController, @escaping () -> Void) -> Void)?
     var onIntelligence: ((MarginWindowController, Int?) -> Void)?
     var onRecordsKeys: (() -> Void)? // a window's Settings began to record a shortcut, or stopped (`recordingKeys`)
+    var askOn: (() -> Bool)? // Ask's switch: its panel opens over anything, and over nothing too
     var canAsk: ((MarginWindowController) -> Bool)? // whether there's something in it to ask about, with Ask switched on (the View menu's item)
     var onClosed: ((Int, Bool) -> Void)? // a window closed (its id; true: as Margin quits, closeAll): gone from `controllers`
     // The keys back to the hosted app shown (a field of Margin's let go of them, a press in Margin's UI ended, a menu
@@ -4929,6 +4930,7 @@ final class MarginWindows {
             guard let self, let front = self.front else { return false }
             switch action {
             case .intelligence: return self.canAsk?(front) == true
+            case .ask: return self.askOn?() == true
             case .back, .forward, .reload, .copyAddress: return self.menuFacts(front).web
             case .pinTab, .addSplit: return self.menuFacts(front).item
             case .reopenTab: return self.menuFacts(front).closed()

@@ -102,11 +102,19 @@ pub enum AppCommand {
     MovePaneUp,
     MovePaneDown,
     /// Ask Smart Intelligence about what's shown (docs/BRIEF.md): the Mac's, and only while Ask is on (the shell's).
+    /// Ask's own panel opened or closed instead, where there is one (page/features.rs `Ask`).
     AskIntelligence,
+    /// The controls of the theme shown, and the list of its changes, in that panel (page/features.rs `ThemeChanges`).
+    EditTheme,
+    ThemeChanges,
 }
 
 impl AppCommand {
-    pub const ALL: [AppCommand; 40] = [
+    /// Built and on no OS yet, so without a key: none held, none in Settings, none taken from a person's own. Empty once
+    /// the apps have `Feature::ThemeChanges` (the Mac's test of it, app/platforms/macos/ffi/src/features.rs).
+    pub const LATER: &[AppCommand] = &[AppCommand::EditTheme, AppCommand::ThemeChanges];
+
+    pub const ALL: [AppCommand; 42] = [
         AppCommand::NextTab,
         AppCommand::PrevTab,
         AppCommand::NextSpace,
@@ -147,6 +155,8 @@ impl AppCommand {
         AppCommand::MovePaneUp,
         AppCommand::MovePaneDown,
         AppCommand::AskIntelligence,
+        AppCommand::EditTheme,
+        AppCommand::ThemeChanges,
     ];
 
     /// Its name in the `keys` message and the overlay's `command` push.
@@ -192,6 +202,8 @@ impl AppCommand {
             AppCommand::MovePaneUp => "move-pane-up",
             AppCommand::MovePaneDown => "move-pane-down",
             AppCommand::AskIntelligence => "ask-intelligence",
+            AppCommand::EditTheme => "edit-theme",
+            AppCommand::ThemeChanges => "theme-changes",
         }
     }
 
@@ -457,6 +469,11 @@ impl fmt::Display for Combo {
 /// numbered space and row keys) have none on Windows until its hosted design decides them: the Windows shell's old
 /// design binds none of them, whatever a copy sends ([`bindings_from`]).
 pub fn default_for(command: AppCommand, os: Os) -> Option<&'static str> {
+    if AppCommand::LATER.contains(&command) { None } else { planned(command, os) }
+}
+
+/// [`default_for`], with what's on no OS yet.
+fn planned(command: AppCommand, os: Os) -> Option<&'static str> {
     use AppCommand as C;
     Some(match (os, command) {
         (Os::MacOs, C::NextTab) => "Alt+Meta+ArrowDown",
@@ -499,6 +516,8 @@ pub fn default_for(command: AppCommand, os: Os) -> Option<&'static str> {
         (Os::MacOs, C::MovePaneUp) => "Ctrl+Alt+Shift+ArrowUp",
         (Os::MacOs, C::MovePaneDown) => "Ctrl+Alt+Shift+ArrowDown",
         (Os::MacOs, C::AskIntelligence) => "Ctrl+Meta+KeyI",
+        (Os::MacOs, C::EditTheme) => "Ctrl+Meta+KeyE",
+        (Os::MacOs, C::ThemeChanges) => "Ctrl+Shift+Meta+KeyE",
         (Os::Windows, C::NextTab) => "Ctrl+Alt+ArrowDown",
         (Os::Windows, C::PrevTab) => "Ctrl+Alt+ArrowUp",
         (Os::Windows, C::NextSpace) => "Ctrl+Alt+ArrowRight",
@@ -663,7 +682,7 @@ enum AppKeyField {
 
 /// Margin.app's own keys' fields (`settings.appKeys`: extension/shared/app-keys.ts `APP_KEYS`, `COMMANDS`): a field's
 /// id, its command's name (a numbered one's prefix, its digit after; an arrow one's, its arrow's end after), its kind.
-const APP_KEY_FIELDS: [(&str, &str, AppKeyField); 11] = [
+const APP_KEY_FIELDS: [(&str, &str, AppKeyField); 13] = [
     ("focusAddress", "focus-address", AppKeyField::One),
     ("copyUrl", "copy-url", AppKeyField::One),
     ("togglePin", "toggle-pin", AppKeyField::One),
@@ -671,6 +690,8 @@ const APP_KEY_FIELDS: [(&str, &str, AppKeyField); 11] = [
     ("littleArc", "little-arc", AppKeyField::One),
     ("addSplit", "add-split", AppKeyField::One),
     ("askIntelligence", "ask-intelligence", AppKeyField::One),
+    ("editTheme", "edit-theme", AppKeyField::One),
+    ("themeChanges", "theme-changes", AppKeyField::One),
     ("spaceDigits", "space-", AppKeyField::Digits),
     ("itemDigits", "item-", AppKeyField::Digits),
     ("paneFocus", "focus-pane-", AppKeyField::Arrows),
@@ -1498,7 +1519,7 @@ mod tests {
             assert_eq!(AppCommand::parse(command.name()), Some(command));
         }
         assert!(AppCommand::NextSpace.repeats() && !AppCommand::Palette.repeats() && !AppCommand::NewWindow.repeats());
-        assert_eq!(AppCommand::ALL.len(), 40);
+        assert_eq!(AppCommand::ALL.len(), 42);
         assert_eq!(AppCommand::parse("move-pane-down"), Some(AppCommand::MovePaneDown));
         assert!(
             !AppCommand::FocusPaneLeft.browser_only() && !AppCommand::FocusPaneLeft.repeats(),
@@ -1547,6 +1568,17 @@ mod tests {
     fn the_defaults() {
         let mac = default_bindings(Os::MacOs);
         assert_eq!(mac.len(), 40, "every command a key by default on the Mac");
+        // (Those on no OS yet have none, whatever a person's settings say; the ones they'll have are free.)
+        for command in AppCommand::LATER {
+            assert_eq!(default_for(*command, Os::MacOs), None, "{command:?}");
+            let own = keys(&[(command.name(), &["Meta+F6"])]);
+            assert_eq!(bindings_from(&own, Os::MacOs, false).get(&c("Meta+F6")), None, "{command:?}");
+            let text = planned(*command, Os::MacOs).expect("one planned");
+            assert_eq!(c(text).text(), text, "{command:?}: as it's written");
+            assert_eq!(mac.get(&c(text)), None, "{command:?}: free");
+            assert!(reserved(Os::MacOs).iter().all(|(r, _)| *r != text), "{command:?}: no menu's");
+            assert_eq!(default_for(*command, Os::Windows), None);
+        }
         assert_eq!(mac.get(&c("Meta+KeyN")), Some(&AppCommand::NewWindow));
         assert_eq!(mac.values().collect::<HashSet<_>>().len(), 40);
         // The Mac app's own, exactly.

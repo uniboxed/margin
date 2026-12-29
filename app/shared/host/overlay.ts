@@ -1961,6 +1961,10 @@ function onMessage(msg: any) {
       else if (msg.name === 'settings' && host?.appWindow) runtime?.setUi({ settingsOpen: true, recording: null });
       // The menu bar's Set Up Margin…, and Help › Keyboard Shortcuts.
       else if ((msg.name === 'set-up' || msg.name === 'keyboard-shortcuts') && host?.appWindow) openSettings(msg.name === 'set-up' ? 'browser' : 'keyboard');
+      // Ask's panel and the theme's two (behaviors/ask.ts), where the app has them; the same key closes what it opened.
+      else if (msg.name === 'ask-intelligence') runtime?.dispatch('ask.toggle', undefined, 'behavior');
+      else if (msg.name === 'edit-theme') runtime?.dispatch('theme.edit', undefined, 'behavior');
+      else if (msg.name === 'theme-changes') runtime?.dispatch('theme.changes', undefined, 'behavior');
       else if (msg.name === 'copy-url') runtime?.dispatch('tab.copyUrl', undefined, 'behavior');
       else if (msg.name === 'focus-address') openPaletteTimed({ address: true }, '⌘L');
       else if (msg.name === 'toggle-pin') {

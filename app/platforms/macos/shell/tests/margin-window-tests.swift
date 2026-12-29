@@ -230,6 +230,13 @@ func marginWindowTests() {
     check("hosted: a changed key is the menu's too, one taken away is gone from it", key(.toggleSidebar).map { $0 == ("b", [.command, .control]) } == true && key(.newTab).map { $0 == ("t", .command) } == true
           && key(.copyAddress)?.0 == "" && key(.pinTab)?.0 == "" && key(.intelligence).map { $0 == (arrow(NSF5FunctionKey), .command) } == true, "\(String(describing: key(.toggleSidebar))) \(String(describing: key(.newTab))) \(String(describing: key(.copyAddress))) \(String(describing: key(.intelligence)))")
     MarginMenu.setKeys(ShortcutSet.bindings, in: bar, target: target)
+    // Ask and the theme's two only where the app has them (`AppFeature`): ⌃⌘I is Ask's own item then, the chat's gone.
+    let with = MarginMenu.build(target: target, features: [.ask, .themeChanges]), without = MarginMenu.build(target: target, features: [])
+    func titles(_ bar: NSMenu) -> [String] { [MarginMenuAction.ask, .intelligence, .editTheme, .themeChanges].compactMap { MarginMenu.item($0, in: bar)?.title } }
+    check("hosted: View: Ask, Edit Theme and Theme Changes only where the app has them", titles(with) == ["Ask", "Edit Theme", "Theme Changes"] && titles(without) == ["Ask Smart Intelligence…"], "\(titles(with)) \(titles(without))")
+    check("hosted: Ask keeps ⌃⌘I", MarginMenu.item(.ask, in: with).map { $0.keyEquivalent == "i" && $0.keyEquivalentModifierMask == [.command, .control] } == true)
+    check("hosted: each is a word to the window's page", MarginMenuAction.ask.effect == .page(#"{"type":"command","name":"ask-intelligence"}"#) && MarginMenuAction.editTheme.effect == .page(#"{"type":"command","name":"edit-theme"}"#)
+          && MarginMenuAction.themeChanges.effect == .page(#"{"type":"command","name":"theme-changes"}"#))
     // The Spaces menu: them by name as it opens, the one shown ticked, once however often it opens; Pin Tab by what's shown.
     if let spaces = bar.items[5].submenu {
         var went: [Int] = []

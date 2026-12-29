@@ -67,6 +67,8 @@ export const APP_SHORTCUT_FIELDS = Object.freeze({
   littleArc: 'Open a Quick Tab', // (the stored key keeps its first name: settings.appKeys.littleArc)
   addSplit: 'Add a split view',
   askIntelligence: 'Ask Smart Intelligence',
+  editTheme: 'Edit the theme',
+  themeChanges: 'Show the theme’s changes',
   spaceDigits: 'Go to space 1–9',
   itemDigits: 'Go to favorite, pin or tab 1–9',
   paneFocus: 'Go to the pane beside, in a split view',
@@ -449,11 +451,12 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
     list.push(field({ id, kind: 'shortcut', label, value: recording ? '' : shortcuts.format(keys[id]), recording, placeholder: 'Press keys…' }));
   }
   // (Ask's only where its switch is on: ui/brief-settings.ts.)
-  const smart = smartState(s), asks = !!f.briefAi && smart.on && smart.ask;
-  const appIds = Object.keys(APP_SHORTCUT_FIELDS).filter((id) => Object.hasOwn(keys, id) && (id !== 'askIntelligence' || asks));
+  const smart = smartState(s), asks = (!!f.ask || !!f.briefAi) && smart.on && smart.ask;
+  const there = (id: string) => (id === 'askIntelligence' ? asks : id === 'editTheme' || id === 'themeChanges' ? !!f.themeChanges : true);
+  const appIds = Object.keys(APP_SHORTCUT_FIELDS).filter((id) => Object.hasOwn(keys, id) && there(id));
   for (const id of appIds) {
     const recording = ui.recording === id;
-    const label = (APP_SHORTCUT_FIELDS as Record<string, string>)[id];
+    const label = id === 'askIntelligence' && f.ask ? 'Ask' : (APP_SHORTCUT_FIELDS as Record<string, string>)[id];
     list.push(field({ id, kind: 'shortcut', label, value: recording ? '' : formatAppKey(id, keys[id]), recording, placeholder: recording ? (isDigitKey(id) ? 'Press keys with a digit…' : isArrowKey(id) ? 'Press keys with an arrow…' : 'Press keys…') : 'Off' }));
   }
   // (Put back at once, with a way back while this page is open: `ui.undo.shortcuts`, behaviors/settings.ts.)
