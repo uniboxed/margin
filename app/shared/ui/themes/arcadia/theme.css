@@ -47,7 +47,7 @@
   --ease-out-cubic: cubic-bezier(0.215, 0.61, 0.355, 1); /* Arc's easeOutCubic (docs/ARC-MOTION.md) */
   /* Where the page card is: inside the frame, right of the sidebar when it's docked; its corner Arc's, 6 pt (measured:
      docs/ARC-SIDEBAR.md "The window and the page card"; Arc's look throughout since 2026-12-18,
-     decisions/2026-12-18-arcadia-as-arc.md). The sidebar out over the page is Arc's own panel (--float-*). */
+     decisions/2026-12-18-arcadia-as-arc.md). The sidebar out over the page lies on it (--panel-*). */
   /* The same 8 pt on every side (Tirth, 2026-12-18, decisions/2026-12-18-card-even-frame.md): the top level with the top
      row's buttons (their hover's top, 8 pt down), the right and bottom as much, and on the left the sidebar's own 8 pt
      padding (--pad) between its rows and the card. Arc's is 10 pt. */
@@ -194,6 +194,16 @@
    the whole window. The same on every page, the launcher's and Settings' too. */
 .arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-left: var(--frame-inset); --card-shift: 0px; }
 .arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-left: 0px; --card-inset: 0px; --card-top: 0px; --card-radius: 0px; }
+/* The sidebar out over the page lies exactly on the card (decisions/2026-12-29-the-panel-on-the-page-card.md); where the card
+   fills the window it's a panel of its own (--float-*): --panel-free is 0 with a frame, else more than any of those. */
+.arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) {
+  --panel-free: calc(100 * max(0px, 1px - var(--card-left)));
+  --panel-x: max(var(--card-left), min(var(--float-inset), var(--panel-free)));
+  --panel-top: max(var(--card-top), min(var(--float-inset), var(--panel-free)));
+  --panel-bottom: max(var(--card-inset), min(var(--float-inset), var(--panel-free)));
+  --panel-radius: max(var(--card-radius) - 1px, min(var(--float-radius), var(--panel-free)));
+}
+.arcadia.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --panel-shade: calc(18px * var(--m-toward-page, 1)) 0 18px -18px light-dark(rgb(0 0 0 / 34%), rgb(0 0 0 / 60%)); }
 
 /* ---- The frame and the page card ------------------------------------------- */
 
@@ -465,19 +475,19 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   color: var(--fg);
   -webkit-font-smoothing: antialiased;
 }
-/* Hidden or out over the page: Arc's floating panel (docs/ARC-SIDEBAR.md, the peek): 5 pt from the window's left, top
-   and bottom, its corner 12 pt, which never moves the page. Arc's rim (a 1 pt line of white at 30% just inside its
+/* Hidden or out over the page, which it never moves: right on the page card, its height and its corners; with no frame
+   Arc's floating panel (docs/ARC-SIDEBAR.md, the peek), 5 pt from the window's left, top and bottom, its corner 12 pt. Arc's rim (a 1 pt line of white at 30% just inside its
    edge: an outline, so it lies over the space's background Margin draws in the panel, m-ground) and soft shadow
    (black at about 17%, σ 4 pt: 9 px in WebKit, as the page card's 3 pt is 7 px). */
 .arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
-  top: var(--float-inset);
-  left: var(--float-inset);
-  height: calc(100% - 2 * var(--float-inset));
-  border-radius: var(--float-radius);
+  top: var(--panel-top);
+  left: var(--panel-x);
+  height: calc(100% - var(--panel-top) - var(--panel-bottom));
+  border-radius: var(--panel-radius);
   outline: 1px solid rgba(255, 255, 255, 0.3);
   outline-offset: -1px;
-  box-shadow: 0 1px 9px rgba(0, 0, 0, 0.17);
-  transform: translateX(calc(-100% - 2 * var(--float-inset)));
+  box-shadow: var(--panel-shade, 0 1px 9px rgba(0, 0, 0, 0.17));
+  transform: translateX(calc(-100% - var(--panel-x) - 20px)); /* (its shadow too: out of sight before it's gone) */
   visibility: hidden;
   transition: transform 236ms var(--peek-spring), visibility 0s linear 236ms;
 }
@@ -486,6 +496,8 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
    settled at 236 ms. The nearest cubic-bezier() to it (3% off at the most): the system plays that by itself. A linear() of
    the spring's points is moved by the page, and its first half was gone whenever the page was busy opening it. */
 .arcadia { --peek-spring: cubic-bezier(.324, .59, .09, 1.144); }
+/* On the card it doesn't go past: the card would show at its far side. */
+.arcadia.framed { --peek-spring: cubic-bezier(.3, .45, .1, 1); }
 .arcadia[data-sidebar="peek"] .margin-sidebar {
   transform: none;
   visibility: visible;
@@ -1515,7 +1527,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
    neither takes the pointer, a press on the page reaching it (ui/host-app.ts hitRects).) */
 .palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 55; }
 .arcadia:not([data-sidebar="hidden"]):not([data-sidebar="peek"]) .palette-layer { --layer-left: var(--width); }
-.arcadia[data-sidebar="peek"] .palette-layer { --layer-left: calc(var(--float-inset) + var(--width)); }
+.arcadia[data-sidebar="peek"] .palette-layer { --layer-left: calc(var(--panel-x) + var(--width)); }
 /* Catches clicks outside; the page isn't dimmed. */
 .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: transparent; }
 .palette {
@@ -2932,8 +2944,8 @@ a.lc-row:hover { background: var(--hover); }
   transform: translateX(calc(-1 * var(--card-shift)));
 }
 .arcadia[data-side="right"] .margin-sidebar { left: auto; right: 0; }
-.arcadia[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { right: var(--float-inset); }
-.arcadia[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 2 * var(--float-inset))); }
+.arcadia[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { right: var(--panel-x); }
+.arcadia[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + var(--panel-x) + 20px)); }
 .arcadia[data-side="right"] .peek-zone { left: auto; right: 0; }
 .arcadia[data-side="right"] .resizer { right: auto; left: -4px; }
 .arcadia[data-side="right"] .resizer::after { right: auto; left: 6px; }

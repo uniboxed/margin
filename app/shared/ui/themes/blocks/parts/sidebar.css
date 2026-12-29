@@ -20,7 +20,7 @@
 .blocks:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--ground); pointer-events: none; }
 
 /* Out over the page: the same column, drawn across from the window's edge. */
-.arcadia.blocks:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { top: 0; left: 0; height: 100%; border-radius: 0; outline: 0; box-shadow: none; transform: translateX(-100%); visibility: hidden; transition: transform 180ms cubic-bezier(.7, 0, 1, .5), visibility 0s linear 180ms; }
+.arcadia.blocks:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom)); border-radius: 0; outline: 0; box-shadow: none; transform: translateX(calc(-100% - var(--panel-x))); visibility: hidden; transition: transform 180ms cubic-bezier(.7, 0, 1, .5), visibility 0s linear 180ms; }
 .arcadia.blocks[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 220ms var(--slide); }
 .blocks.m-resizing .margin-sidebar { transition: none !important; }
 
@@ -32,8 +32,8 @@
 .blocks:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
 
 .blocks[data-side="right"] .margin-sidebar { left: auto; right: 0; border-width: 0 0 0 var(--l3); }
-.arcadia.blocks[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: 0; }
-.arcadia.blocks[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(100%); }
+.arcadia.blocks[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--panel-x); }
+.arcadia.blocks[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + var(--panel-x))); }
 .blocks[data-side="right"] .resizer { right: auto; left: calc(-1 * var(--l3) - 4px); }
 .blocks[data-side="right"] .resizer::after { right: auto; left: 4px; }
 @media (prefers-reduced-motion: reduce) { .blocks .margin-sidebar { transition: none !important; } }

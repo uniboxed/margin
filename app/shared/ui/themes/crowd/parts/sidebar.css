@@ -25,12 +25,12 @@
 
 /* Hidden, and out over the page: a map of its own, unfolded, with the sign at its head. */
 .arcadia:where(.crowd):is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
-  top: var(--float-inset, 8px); left: var(--float-inset, 8px); height: calc(100% - 2 * var(--float-inset, 8px)); overflow: hidden;
-  border-radius: var(--k-r-card); background: var(--ground); outline: 1px solid light-dark(rgb(20 23 27 / 40%), #4a515b); box-shadow: var(--k-shadow);
-  transform: translateX(calc(-100% - 2 * var(--float-inset, 8px))); visibility: hidden;
+  top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom)); overflow: hidden;
+  border-radius: var(--panel-radius); background: var(--ground); outline: 1px solid light-dark(rgb(20 23 27 / 40%), #4a515b); box-shadow: var(--k-shadow);
+  transform: translateX(calc(-100% - var(--panel-x) - 30px)); visibility: hidden;
   transition: transform 236ms var(--peek-spring), visibility 0s linear 236ms;
 }
-.arcadia:where(.crowd)[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--float-inset, 8px); transform: translateX(calc(100% + 2 * var(--float-inset, 8px))); }
+.arcadia:where(.crowd)[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--panel-x); transform: translateX(calc(100% + var(--panel-x) + 30px)); }
 .arcadia:where(.crowd)[m-background]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: none; }
 .arcadia.crowd[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 236ms var(--peek-spring); }
 .arcadia.crowd:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip { flex: none; display: block; padding: 6px 6px 10px; }

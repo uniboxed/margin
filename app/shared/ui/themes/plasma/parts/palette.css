@@ -1,7 +1,7 @@
 /* KRunner: from the window's top edge, 640 wide at most and never over the window's buttons; square above, 5 px below. */
 .plasma .palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 55; }
 .plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .palette-layer { --layer-left: var(--width); }
-.plasma[data-sidebar="peek"] .palette-layer { --layer-left: calc(var(--float-inset) + var(--width)); }
+.plasma[data-sidebar="peek"] .palette-layer { --layer-left: calc(var(--panel-x) + var(--width)); }
 .plasma[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
 .plasma .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: transparent; }
 .arcadia.plasma .palette {
