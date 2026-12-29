@@ -1,5 +1,6 @@
 // A theme's two names (app/shared/ui/theme-names.ts): a theme made here is drawn with one of Margin's own and worn under
 // its own name, and everything kept for a theme is looked up by the name worn. One made theme, walked through each lookup.
+import { nameShown } from '../app/shared/ui/made-themes.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { madeThemes, wearing, wornId } from '../app/shared/ui/theme-names.ts';
@@ -51,4 +52,11 @@ test('Settings shows and saves under the name worn', () => {
   assert.equal(of('sidebarSideOf:made-rain').value, 'right');
   assert.deepEqual(saveThemeField(of('themeSetting:blur'), '5', theme)?.payload, { themeId: 'made-rain', patch: { blur: 5 } });
   assert.deepEqual(saveField(of('sidebarSideOf:made-rain'), 'left', settings)?.payload, { patch: { sidebarSides: { luna: 'left', 'made-rain': 'left' } } });
+});
+
+test('a theme made here is called by its own name, any other by its package’s', () => {
+  const features = { madeThemes: [{ id: 'made-abc12345', name: 'Winter hush', base: 'blank', at: 1, wish: '' }] };
+  assert.equal(nameShown({ worn: 'made-abc12345', name: 'Blank' }, features), 'Winter hush');
+  assert.equal(nameShown({ worn: 'arcadia', name: 'Arcadia' }, features), 'Arcadia');
+  assert.equal(nameShown({ worn: 'made-gone1234', name: 'Blank' }, null), 'Blank');
 });
