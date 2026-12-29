@@ -1,31 +1,108 @@
-/* Vercel's look (its design system is called Geist) on Arcadia's window (looks/base.css): its colours, type and corners. */
+/* Vercel (DESIGN.md; its design system is called Geist): black and white, 1 px lines on a grid that runs through the window,
+   Geist and Geist Mono, a bar that says where you are. Its parts are in parts/; here are its tokens, in both modes. The
+   numbers are the design system's own (gray-100 … gray-1000, its alpha grays, its blue, its status dots). */
 .arcadia.vercel {
   --space-default: #000000;
   --k-font: Geist, Inter, system-ui, sans-serif;
+  --mono: "Geist Mono", ui-monospace, Menlo, monospace;
   --k-tint: 0%;
   --k-base-light: #fafafa;
   --k-base-dark: #000000;
   --k-own: 0%;
   --k-accent: light-dark(#171717, #ededed);
   --k-fg: light-dark(#171717, #ededed);
-  --k-muted: light-dark(#5c5c5c, #a1a1a1);
-  --k-hover: color-mix(in srgb, var(--k-fg) 7%, transparent);
-  --k-active: color-mix(in srgb, var(--k-fg) 12%, transparent);
-  --k-behind: color-mix(in srgb, var(--k-fg) 5%, transparent);
-  --k-line: light-dark(#e5e5e5, #2e2e2e);
+  --k-muted: light-dark(#4d4d4d, #a1a1a1);
+  --k-hover: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 9%));
+  --k-press: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 13%));
+  --k-active: light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 13%));
+  --k-behind: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 7%));
+  --k-line: light-dark(#e6e6e6, #2e2e2e);
   --k-field: light-dark(#ffffff, #0a0a0a);
-  --k-field-hover: light-dark(#ffffff, #0a0a0a);
+  --k-field-hover: light-dark(#f2f2f2, #1a1a1a);
   --k-surface: light-dark(#ffffff, #0a0a0a);
   --k-surface-fg: light-dark(#171717, #ededed);
-  --k-surface-muted: light-dark(#5c5c5c, #a1a1a1);
-  --k-select: light-dark(#171717, #ededed);
-  --k-select-fg: light-dark(#ffffff, #101012);
+  --k-surface-muted: light-dark(#4d4d4d, #a1a1a1);
+  --k-surface-line: light-dark(#ebebeb, #2e2e2e);
+  --k-select: light-dark(#f2f2f2, #1f1f1f);
+  --k-select-fg: var(--k-surface-fg);
   --k-page: light-dark(#fafafa, #000000);
   --k-page-card: light-dark(#ffffff, #0a0a0a);
-  --k-shadow: 0 0 0 1px var(--k-line), 0 6px 18px rgb(0 0 0 / 12%);
+  --k-shadow: 0 1px 1px rgb(0 0 0 / 2%), 0 4px 8px -4px rgb(0 0 0 / 4%), 0 16px 24px -8px rgb(0 0 0 / 6%);
+  --k-row: 32px;
+  --k-gap: 2px;
+  --k-row-pad: 8px;
+  --k-tile: 44px;
   --k-r: 6px;
   --k-r-field: 6px;
   --k-r-card: 12px;
-  --own-paper: light-dark(#fafafa, #000000); --own-ink: light-dark(#171717, #ededed); --own-surface: light-dark(#ffffff, #0a0a0a); --own-line: light-dark(#e5e5e5, #2e2e2e);
-  --own-key: light-dark(#171717, #ededed); --own-r: 12px; --own-font: Geist, Inter, system-ui, sans-serif;
+  --k-size: 14px;
+  --k-weight: 400;
+  --k-active-weight: 500;
+  --k-icon-gap: 10px;
+  --k-mark: 16px;
+  --k-mark-s: 16px;
+  --k-sound: 1;
+  --k-switch: 28px;
+  --k-switch-h: 14px;
+  /* Its own: a second ground and its strip, the gray of a filled part, a stronger line, what's destructive, the blue of links
+     and of what has the keys, the dots of a deployment's state, how a floating card stands on its ground. */
+  --strip: light-dark(#fafafa, #000000);
+  --soft: light-dark(#f2f2f2, #1a1a1a);
+  --soft-2: light-dark(#ebebeb, #1f1f1f);
+  --edge: light-dark(#c9c9c9, #454545);
+  --faint: light-dark(#6b6b6b, #8f8f8f);
+  --main: light-dark(#171717, #ededed);
+  --main-hover: light-dark(#383838, #cccccc);
+  --on-main: light-dark(#ffffff, #0a0a0a);
+  --red: light-dark(#cb2a2f, #ff6166);
+  --blue: light-dark(#0068d6, #52a8ff);
+  --ring: light-dark(#0072f5, #52a8ff);
+  --ready: #50e3c2;
+  --building: #f5a623;
+  --error: light-dark(#ee0000, #ff3333);
+  --queued: light-dark(#d4d4d4, #454545);
+  --cross: light-dark(#8f8f8f, #878787);
+  --drop: var(--ring);
+  --float: 0 0 0 1px light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 14%)), var(--k-shadow);
+  /* The window: the page flush in the grid, a bar of 48 over it, the spaces' tabs over the list. */
+  --frame-inset: 0px;
+  --frame-radius: 0px;
+  --float-inset: 8px;
+  --k-strip: 48px;
+  --k-inset: var(--frame-inset);
+  --tabs: 40px;
+  --cell: max(100%, 208px); /* the bar's first cell: the sidebar's width while the buttons have room in it */
+  --own-paper: light-dark(#ffffff, #0a0a0a);
+  --own-ink: light-dark(#171717, #ededed);
+  --own-line: light-dark(#ebebeb, #2e2e2e);
+  --own-surface: light-dark(#ffffff, #0a0a0a);
+  --own-key: light-dark(#171717, #ededed);
+  --own-on-key: light-dark(#ffffff, #0a0a0a);
+  --own-lift: 0 0 0 0 transparent;
+  --own-r: 12px;
+  --own-edge: 1px solid var(--k-surface-line);
+  --own-font: Geist, Inter, system-ui, sans-serif;
+  --own-button: light-dark(#ffffff, #0a0a0a);
+  --own-on-button: light-dark(#171717, #ededed);
+  --own-main: light-dark(#171717, #ededed);
+  --own-on-main: light-dark(#ffffff, #0a0a0a);
+  --own-button-r: 6px;
+  --own-button-edge: 1px solid var(--k-surface-line);
+  --own-bar: light-dark(#ffffff, #0a0a0a);
+  --own-on-bar: light-dark(#171717, #ededed);
 }
+.arcadia.vercel.framed { --float-inset: max(8px, var(--frame-inset)); }
+@media (prefers-contrast: more) {
+  .arcadia.vercel { --faint: var(--k-muted); --edge: var(--k-line); --queued: light-dark(#7d7d7d, #a1a1a1); }
+}
+/* The page has no edge of its own: the grid's lines (parts/sidebar.css) are the only ones. */
+.vercel .card-edge { box-shadow: none; }
+.arcadia.vercel .page-loader, .arcadia.vercel > m-startup, .arcadia.vercel m-pane > m-pane-loader { --load-bg: var(--k-page); --load-tile: var(--k-page-card); --load-edge: 0 0 0 1px var(--k-line); --load-fg: var(--k-surface-muted); }
+/* A key, wherever one's shown: a small outlined cap. */
+.vercel .v-key { flex: none; display: inline-grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--k-surface-line); color: var(--k-surface-muted); font: 400 12px/1 var(--k-font); }
+.vercel :is(input, textarea)::selection { background: var(--main); color: var(--on-main); }
+/* What pops up comes from a little smaller, with its small overshoot; what goes fades. */
+@keyframes vercel-in { from { opacity: 0; transform: scale(.96); } }
+@keyframes vercel-fade { from { opacity: 0; } }
+@keyframes vercel-out { to { opacity: 0; } }
+@keyframes vercel-up { from { opacity: 0; transform: translateY(16px); } }
