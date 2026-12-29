@@ -56,5 +56,5 @@ pub mod library;
 // no AI, no UI).
 pub mod brief;
 
-// Ask: the talk with the AI a person chose (its page: app/shared/ui/ask/).
+// Ask Margin: the chat as a machine (what happened in, what to do out), the steps an AI may ask for, one wire per AI.
 pub mod chat;

@@ -9,9 +9,9 @@
 //
 // Out by the pointer, where the pointer is decides, and nothing else
 // (`where`): on the sidebar, what hangs from it (a menu, a folder's card), or
-// between it and the window's edge, it stays; a few pixels beside it, NEAR_MS;
-// anywhere else (the page, one of Margin's own pages or a notice over it, out
-// of the window), HIDE_DELAY_MS. Not while something is under way in it
+// between it and the window's edge, it stays; a few pixels off it, beside it or
+// over the window's edge, NEAR_MS; anywhere else (the page, one of Margin's own
+// pages or a notice over it, out of the window), HIDE_DELAY_MS. Not while something is under way in it
 // (renaming, a drag, a menu: rt.busy), and decided at once when that's over,
 // also with no move: the last place is kept (`at`), and looked at again
 // whenever something is drawn. The hosts hand the places in (runtime.pointer,
@@ -20,7 +20,7 @@
 //
 // The host can bring it out too (runtime.sidebar): the show/hide key
 // ('toggle': it stays until the key again, Escape, or a press on the page; once
-// the pointer has been on it, it goes with the pointer, as a hovered one:
+// the pointer has been on it, it goes with the pointer too, as a hovered one:
 // decisions/2026-12-29-peek-goes-with-the-pointer.md), and a moment after a
 // space switch by key ('flash').
 //
@@ -37,7 +37,7 @@ import * as V from '../../../../extension/shared/view.ts';
 
 /** Off the sidebar: gone this soon. */
 export const HIDE_DELAY_MS = 150;
-/** Beside it, within NEAR_PX: a hand that slipped, or on its way back. */
+/** Off it by less than NEAR_PX, over the window's edge too: a hand that slipped, or on its way back. */
 export const NEAR_MS = 600;
 const NEAR_PX = 16;
 /** In the zone, not against the edge itself: this long. */
@@ -49,8 +49,11 @@ const PAST_PX = 40;
 const SHOWN_MS = 300;
 /** Something under way in it: looked at again this often. */
 const BUSY_MS = 100;
-/** Moved this long with no button held, a press still under way: its release went unheard. */
+/** No button held for this long, a press still under way: its release went unheard. */
 const LOST_MS = 400;
+const MOVED_PX = 4;
+/** Put away or let go with the pointer in the zone: so long after, one against the edge is meant again. */
+const AGAIN_MS = 300;
 export const FLASH_MS = 1200;
 /** Out by the top edge of a page that's alone: the sidebar can be a way off from there. */
 export const TOP_HIDE_MS = 1500;
@@ -70,7 +73,7 @@ type Edge = 'left' | 'right' | 'top' | 'bottom';
 type At = { x: number, y: number, by: Edge | 'gone' | null };
 const GONE: At = { x: 0, y: 0, by: 'gone' };
 /** What a runtime leaves the next one (another theme drawn in this one's place). */
-export type PeekKept = { reason: Why, at: At | null, byTop: boolean };
+export type PeekKept = { reason: Why, at: At | null, byTop: boolean, byKey: boolean };
 
 export function installPeek(rt: Rt, kept: PeekKept | null = null) {
   const { view, win, container } = rt;
@@ -84,9 +87,11 @@ export function installPeek(rt: Rt, kept: PeekKept | null = null) {
   let outAt = -Infinity;
   // Out by the page's top edge, the pointer not on the sidebar yet.
   let byTop = kept?.byTop ?? false;
+  let byKey = kept?.byKey ?? false; // brought out by its key, wherever the pointer has been since: Escape takes it back
   let resting: Timer | null = null; // in the zone, not against the edge
-  // Not brought out before the pointer has left the zone: put away with the pointer in it, or a button held there.
-  let barred = false;
+  // Not brought out by resting in the zone before the pointer has left that: put away with the pointer in it, or a button
+  // held there, since when; and whether the pointer has been against the edge all the time since.
+  let barredAt: number | null = null, stuck = false;
   let unsureTill = -Infinity; // hidden, where the pointer is not known: a place in the zone told by then is where it rested
   let was: string | null = null; // the sidebar as last drawn
   let flashTimer: Timer | null = null;
@@ -116,12 +121,12 @@ export function installPeek(rt: Rt, kept: PeekKept | null = null) {
   // (With the page alone, its top edge itself too: where the window's buttons are looked for, nothing of Margin's in sight.)
   const atTop = (p: At) => rt.ui.fullPage === true && (p.by == null ? p.y <= TOP_PX
     // (Where the menu bar keeps a strip over the window, the display's top edge is in that, out of the window: gone up into it.)
-    : p.by === 'top' && p.y >= -STRIP_PX && p.x >= 0 && p.x <= size().width);
-  // Whether a place is within `px` of one of the edges the sidebar comes out at, a throw past it too.
+    : p.by === 'top' && p.y <= TOP_PX && p.y >= -STRIP_PX && p.x >= 0 && p.x <= size().width);
+  // Whether a place is within `px` of one of the edges the sidebar comes out at; out of the window, a throw past that one.
   const within = (p: At, px: number) => {
     if (p.by === 'gone') return false;
     const box = size();
-    return edges().some((edge) => { const d = past(p, edge, box); return p.by == null ? d >= -px : p.by === edge && d <= PAST_PX; });
+    return edges().some((edge) => { const d = past(p, edge, box); return d >= -px && (p.by == null || p.by === edge && d <= PAST_PX); });
   };
   const inZone = (p: At, target?: Element | null) => atTop(p) || within(p, zonePx() / (rt.scale?.() || 1)) || !!target && !!view.behaviorAt(target, 'm-peek');
   // Against the edge itself: meant, however fast it came.
@@ -166,8 +171,8 @@ export function installPeek(rt: Rt, kept: PeekKept | null = null) {
   }
   function where(p: At | null, target?: Element | null): 'on' | 'near' | 'away' {
     if (!p || p.by === 'gone') return 'away';
-    // (Out by the side it came out at, not far: a push that went over the edge. Up or down out of the zone it's gone.)
-    if (p.by) return atTop(p) || inZone(p) ? 'near' : 'away';
+    // (Over the window's edge: a push past the one it came out at, or a slip over the top on the way to the window's buttons.)
+    if (p.by) return inZone(p) || off(p) <= NEAR_PX ? 'near' : 'away';
     if (inZone(p, target)) return 'on';
     const box = size();
     const under = target ?? (container as Document | ShadowRoot).elementFromPoint?.(p.x + box.left, p.y + box.top) ?? null;
@@ -191,6 +196,7 @@ export function installPeek(rt: Rt, kept: PeekKept | null = null) {
   /** whether it's out */
   function showFor(why: Why): boolean {
     if (!hidden() && reason == null) return false; // docked (Keep open): nothing to bring out
+    if (why === 'toggle') byKey = true;
     out(why);
     return true;
   }
@@ -209,7 +215,7 @@ export function installPeek(rt: Rt, kept: PeekKept | null = null) {
     stopFlash();
     stopResting();
     reason = page = null;
-    byTop = false;
+    byTop = byKey = false;
     offAt = 0;
   }
   function hide() {
@@ -221,7 +227,8 @@ export function installPeek(rt: Rt, kept: PeekKept | null = null) {
   function look(target?: Element | null) {
     clearTimeout(timer);
     timer = null;
-    if (rt.destroyed || reason !== 'hover') return;
+    // (The Library docks it as long as that's open: where the pointer is as it closes decides, `afterRender`.)
+    if (rt.destroyed || reason !== 'hover' || forLibrary()) return;
     const its = where(at, target);
     if (its === 'on') {
       offAt = 0;
@@ -237,22 +244,31 @@ export function installPeek(rt: Rt, kept: PeekKept | null = null) {
   }
   /** A place of the pointer, from its own events or the host's word (`target`: what's there, where that's known). */
   function moved(p: At, held: boolean, target?: Element | null) {
-    if (reason == null && !hidden()) return; // (docked: nothing to bring out or put away)
+    // (Docked, nothing to bring out or put away. The app tells no places then: the last one it told is no longer it.)
+    if (reason == null && !hidden()) { at = rt.host.windowHover ? null : p; return; }
     at = p;
     if (reason == null) return zoned(p, held, target);
     // Flashed or toggled out, the pointer on it: it goes with the pointer from here.
     if (reason !== 'hover' && !page && where(p, target) === 'on') { reason = 'hover'; stopFlash(); }
     look(target);
   }
+  function bar(p: At | null) { barredAt = performance.now(); stuck = !!p && against(p); stopResting(); }
   function zoned(p: At, held: boolean, target?: Element | null) {
-    if (!inZone(p, target)) { barred = false; unsureTill = -Infinity; return stopResting(); }
-    if (held || performance.now() < unsureTill) { barred = true; stopResting(); }
-    if (barred) return;
-    if (against(p)) { byTop = atTop(p); return void showFor('hover'); }
+    const now = performance.now();
+    // (Out of the window it isn't brought out: the pointer went over the edge to a display beside it, or another window came over it.)
+    if ((p.by && !atTop(p)) || !inZone(p, target)) { barredAt = null; unsureTill = -Infinity; return stopResting(); }
+    if (held || now < unsureTill) return bar(p);
+    const edge = against(p);
+    if (barredAt == null && edge) { byTop = atTop(p); return void showFor('hover'); }
+    // Barred: only against the edge itself, come to it since, or still pushed against it a while after.
+    const soon = barredAt == null ? 0 : barredAt + AGAIN_MS - now;
+    if (barredAt != null && (!edge || (stuck && soon > 0))) { stuck &&= edge; return stopResting(); }
     resting ??= setTimeout(() => {
       resting = null;
-      if (!rt.destroyed && reason == null && hidden() && !barred && at && inZone(at, target)) showFor('hover');
-    }, REVEAL_MS);
+      if (rt.destroyed || reason != null || !hidden() || !at || !(barredAt == null ? inZone(at, target) : against(at))) return;
+      byTop = atTop(at);
+      showFor('hover');
+    }, Math.max(REVEAL_MS, soon));
   }
 
   rt.listen(container, 'pointermove', (e: PointerEvent) => {
@@ -279,27 +295,33 @@ export function installPeek(rt: Rt, kept: PeekKept | null = null) {
     at = GONE;
     offAt = outAt = -Infinity;
     look();
-    barred = true;
+    bar(null);
   }
   rt.listen(container, 'pointerdown', (e: PointerEvent) => {
-    press = e.pointerId;
-    freeSince = 0;
+    const { left, top } = size();
+    press = { id: e.pointerId, x: e.clientX - left, y: e.clientY - top };
+    stopFree();
     if (reason === 'toggle' && !isOn(e.target as Element)) pressedAway();
   }, true);
   // A press whose release never came (let go in Mission Control, or as its window went) would hold a drag, and the sidebar
   // with it, for good. Margin.app says where the pointer is and whether a button is held: cancelled then, as a browser does.
-  let press: number | null = null, freeSince = 0;
-  for (const type of ['pointerup', 'pointercancel']) rt.listen(rt.doc, type, () => { press = null; }, true);
-  function released() {
-    if (press == null || !rt.host.windowHover) return;
-    freeSince ||= performance.now();
-    if (performance.now() - freeSince < LOST_MS) return;
-    (view.rootElement() ?? container).dispatchEvent(new (win as Window & typeof globalThis).PointerEvent('pointercancel', { pointerId: press, pointerType: 'mouse', isPrimary: true, bubbles: true, composed: true }));
-    press = null;
+  // (Its release can still be on its way to the page: only after LOST_MS with none, whether the pointer moves on or lies still.
+  // A place where the press was says nothing: it can be from just before that.)
+  let press: { id: number, x: number, y: number } | null = null, free: Timer | null = null;
+  const stopFree = () => { clearTimeout(free); free = null; };
+  for (const type of ['pointerup', 'pointercancel']) rt.listen(rt.doc, type, () => { press = null; stopFree(); }, true);
+  function released(x: number, y: number) {
+    if (!press || !rt.host.windowHover || Math.hypot(x - press.x, y - press.y) < MOVED_PX) return;
+    free ??= setTimeout(() => {
+      free = null;
+      if (!press || rt.destroyed) return;
+      (view.rootElement() ?? container).dispatchEvent(new (win as Window & typeof globalThis).PointerEvent('pointercancel', { pointerId: press.id, pointerType: 'mouse', isPrimary: true, bubbles: true, composed: true }));
+      press = null;
+    }, LOST_MS);
   }
-  // Toggled out: Escape takes it back (not one a menu, the palette or an edit takes).
+  // Brought out by its key: Escape takes it back (not one a menu, the palette or an edit takes).
   rt.listen(rt.doc, 'keydown', (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && reason === 'toggle' && !rt.ui.palette?.open && !rt.ui.menu && !busy()) hide();
+    if (e.key === 'Escape' && byKey && !rt.ui.palette?.open && !rt.ui.menu && !busy()) hide();
   }, true);
 
   return {
@@ -309,8 +331,14 @@ export function installPeek(rt: Rt, kept: PeekKept | null = null) {
       const now = vm.window.sidebar;
       // (Docked, where the pointer goes isn't followed. Hidden by a key or a press with the pointer resting at the edge, it
       // doesn't come straight back.)
-      if (now === 'open' && !reason) at = null;
-      if (now === 'hidden' && was && was !== 'hidden') { barred = !!at && inZone(at); if (!at) unsureTill = performance.now() + SHOWN_MS; }
+      if (now === 'open' && !reason && rt.host.windowHover) at = null;
+      if (now === 'hidden' && was && was !== 'hidden') {
+        barredAt = null;
+        if (!at) unsureTill = performance.now() + SHOWN_MS;
+        else if (!at.by && inZone(at)) bar(at);
+      }
+      // (The Library closed, that docked it: where the pointer is decides, at once.)
+      if (now === 'peek' && was === 'open' && reason === 'hover') { offAt = -Infinity; clearTimeout(timer); timer = null; }
       was = now;
       if (page) {
         if (rt.ui.newSpace) page = 'open';
@@ -334,12 +362,12 @@ export function installPeek(rt: Rt, kept: PeekKept | null = null) {
      * button is down.
      */
     pagePointer({ x, y, held = false }: { x: number, y: number, held?: boolean }) {
-      if (held) freeSince = 0; else released();
+      if (held) stopFree(); else released(x, y);
       moved({ x, y, by: null }, held);
     },
-    /** The pointer is out of the window, at `x`, `y`; `gone`: nowhere it could come back from soon (another Desktop, another window over it). */
-    pageLeft({ x, y, gone = false }: { x: number, y: number, gone?: boolean }) {
-      if (!gone) return leftAt(x, y);
+    /** The pointer is out of the window, at `x`, `y` (`held`: a button is down); `gone`: nowhere it could come back from soon (another Desktop, another window over it). */
+    pageLeft({ x, y, held = false, gone = false }: { x: number, y: number, held?: boolean, gone?: boolean }) {
+      if (!gone) { if (held) stopFree(); else released(x, y); return leftAt(x, y); }
       if (reason === 'hover') offAt = outAt = -Infinity;
       moved(GONE, false);
     },
@@ -375,8 +403,8 @@ export function installPeek(rt: Rt, kept: PeekKept | null = null) {
     reset,
     reason: () => reason,
     /** For the runtime of the theme drawn next in this one's place; null: not out. */
-    kept: (): PeekKept | null => (reason && rt.ui.sidebar === 'peek' ? { reason: reason === 'flash' || page ? 'hover' : reason, at, byTop } : null),
+    kept: (): PeekKept | null => (reason && rt.ui.sidebar === 'peek' ? { reason: reason === 'flash' || page ? 'hover' : reason, at, byTop, byKey } : null),
     busy: () => false,
-    destroy() { clearTimeout(timer); stopFlash(); stopResting(); },
+    destroy() { clearTimeout(timer); stopFlash(); stopResting(); stopFree(); },
   };
 }

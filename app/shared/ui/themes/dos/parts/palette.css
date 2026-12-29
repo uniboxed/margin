@@ -23,7 +23,7 @@
 :where(.dos) .palette > .heads, :where(.dos) .palette .result { display: grid; grid-template-columns: 26px minmax(0, 27fr) 90px minmax(0, 37fr); padding: 0 9px 0 10px; height: 20px; white-space: nowrap; }
 :where(.dos) .palette > .heads { flex: none; }
 :where(.dos) .palette .h-name { grid-column: 2; }
-:where(.dos) .palette > .results { flex: 0 1 auto; min-height: calc(min(8, var(--m-results-floor, 0)) * 20px); overflow: hidden auto; overscroll-behavior: none; overflow-anchor: none; scrollbar-width: none; }
+:where(.dos) .palette > .results { flex: 0 1 auto; overflow: hidden auto; overscroll-behavior: none; overflow-anchor: none; scrollbar-width: none; }
 :where(.dos) .palette .result { position: relative; box-sizing: border-box; color: #ffffff; text-decoration: none; cursor: default; }
 :where(.dos) .palette .result > * { min-width: 0; height: 20px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 :where(.dos) .palette .result > .pic { width: 16px; height: 16px; margin-top: 2px; }

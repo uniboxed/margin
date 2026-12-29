@@ -128,6 +128,74 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.deepEqual((await sent('orderSpaces')).at(-1), { spaceIds: [spaces[1], spaces[0], ...spaces.slice(2)] });
       });
 
+      await t.test('a card let go slides on from under the pointer to its place, the others from where they made room; put back, home the same way', async () => {
+        await page.setViewportSize({ width: 1700, height: 720 });
+        await openAt('spaces');
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        const { spaces } = await vm();
+        // (The order asked for comes back as Margin.app answers it: a moment later, in the state.)
+        await ev(() => {
+          const rt = (window as any).__rt, { sent } = rt.host, push = sent.push;
+          sent.push = (m: any) => {
+            if (m.type === 'orderSpaces') setTimeout(() => {
+              const s = rt.mock.state;
+              rt.mock.state = { ...s, spaces: m.payload.spaceIds.map((id: string) => s.spaces.find((x: any) => x.id === id)) };
+              rt.host.setState(rt.mock.state);
+            }, 30);
+            return push.call(sent, m);
+          };
+        });
+        // Every frame from here until all are still: where each space's card is.
+        const film = () => ev(() => {
+          const lefts = () => Object.fromEntries([...document.querySelectorAll<HTMLElement>('.lib-card')].map((c) => [c.dataset.spaceId!, c.getBoundingClientRect().left]));
+          (window as any).filmed = (async () => {
+            const out = [lefts()];
+            const root = document.querySelector('.arcadia')!;
+            for (let still = 0; still < 6 && out.length < 400;) {
+              await new Promise(requestAnimationFrame);
+              out.push(lefts());
+              still = root.classList.contains('m-drag-space') || Object.entries(out.at(-1)!).some(([id, x]) => x !== out.at(-2)![id]) || [...document.querySelectorAll('.lib-card')].some((c) => c.getAnimations().length) ? 0 : still + 1;
+            }
+            return out;
+          })();
+        });
+        const filmed = () => ev(() => (window as any).filmed as Promise<Record<string, number>[]>);
+        const grab = async (by: number) => { const b = (await page.locator('.lib-card').first().locator('.lc-move').boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + by, y, { steps: 6 }); };
+        /** Each card's way from the frame it was let go in: to `end`, never past it nor back. */
+        const oneWay = (frames: Record<string, number>[], end: Record<string, number>, what: string) => {
+          for (const id of Object.keys(end)) {
+            const way = frames.map((f) => Math.round(f[id])), down = way[0] >= end[id];
+            assert.equal(way.at(-1), Math.round(end[id]), `${what}: ${id} at its place (${way.join(' ')})`);
+            assert.ok(way.every((x, i) => !i || (down ? x <= way[i - 1] + 1 : x >= way[i - 1] - 1)), `${what}: ${id} one way (${way.join(' ')})`);
+          }
+        };
+        const at = () => ev(() => Object.fromEntries([...document.querySelectorAll<HTMLElement>('.lib-card')].map((c) => [c.dataset.spaceId!, c.getBoundingClientRect().left])));
+        // (At rest first: the last one let go is back at its place, and what's on its way in has motion now too.)
+        const rest = () => ev(async () => { while ([...document.querySelectorAll('.library, .library .lib-card')].some((e) => e.getAnimations().length) || document.querySelector('.arcadia:is([m-library-wide-slide], .m-drag-space)')) await T.rtFrames(1); });
+        await rest();
+        const home = await at();
+
+        await grab(300); // (past the next one's middle, short of the one after it)
+        await film();
+        await page.mouse.up();
+        const dropped = await filmed();
+        assert.equal(Math.round(dropped[0][spaces[0]] - home[spaces[0]]), 300, 'under the pointer');
+        oneWay(dropped, { ...home, [spaces[0]]: home[spaces[1]], [spaces[1]]: home[spaces[0]] }, 'dropped');
+        assert.ok(new Set(dropped.map((f) => Math.round(f[spaces[0]]))).size > 2, 'it slides, no jump');
+        assert.deepEqual((await vm()).spaces, [spaces[1], spaces[0], ...spaces.slice(2)]);
+
+        const now = await at();
+        await grab(300);
+        await film();
+        await page.keyboard.press('Escape');
+        const back = await filmed();
+        await page.mouse.up();
+        oneWay(back, now, 'put back');
+        assert.deepEqual((await vm()).spaces, [spaces[1], spaces[0], ...spaces.slice(2)]);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.setViewportSize({ width: 1180, height: 720 });
+      });
+
       await t.test('a tab, a pin or a space picked on a card: asked for, and the Library goes', async () => {
         for (const [row, type] of [['a.lc-row', null], ['.lc-split ~ .lc-row', 'activateTab'], ['.lc-open', null]] as const) {
           await openAt('spaces');

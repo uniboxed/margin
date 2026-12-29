@@ -34,6 +34,8 @@ attributes and Margin's own elements, styled by CSS.
 - The opened pane gets its app's minimum along each node's axis on its way from the root, capped at the room less
   each other kid's floor (`floorOf`: PANE_FLOOR's 220, a node's own panes and gaps, a Safari pane's band).
 - The others share what's left by their sizes now. None goes below its floor: they just get narrower, nothing folds.
+- In a window too small for every floor (a split made in a larger one) the others keep a strip each instead (`openFloors`, 64 pt), so
+  the one opened is as good as alone and any other is one press of its own arrow away.
 - A pane that already fits, or whose neighbours are at their floors already, has nothing to open: no arrow.
 - The ratios are never saved. A divider dragged while a pane is open saves the sizes shown then and ends the open
   state.

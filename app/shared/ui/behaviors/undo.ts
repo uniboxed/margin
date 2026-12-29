@@ -35,7 +35,7 @@ export function installUndo(rt: Rt) {
     // (The first draw, another theme's too: only a change of just now, for what's left of its time.)
     const left = before == null ? UNDO_MS - (Date.now() - u.at) : UNDO_MS;
     if (left < 800 || left > UNDO_MS) return;
-    toast = { id: rt.showToast(u.words, { ms: left, action: { label: 'Undo', run: () => { toast = null; undo(u.id); } } }), of: u.id };
+    toast = { id: rt.showToast(u.words, { ms: left, instead: toast?.id, action: { label: 'Undo', run: () => { toast = null; undo(u.id); } } }), of: u.id };
   }
 
   const typing = (e: Event) => {

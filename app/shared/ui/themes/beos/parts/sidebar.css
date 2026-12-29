@@ -6,6 +6,7 @@
 }
 .arcadia.beos[m-space-blend-appearance]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: transparent; }
 /* Out over the page: a strip of the desktop with the Deskbar on it, where it always is. */
+.arcadia.beos:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --panel-x: 0px; --panel-top: 0px; --panel-bottom: 0px; }
 .arcadia.beos:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { z-index: 2; padding-right: calc(var(--b-side) - 1px); background-clip: border-box; border-right: 1px solid var(--b-edge); transform: translateX(-101%); visibility: hidden; }
 .arcadia.beos[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; }
 @media (prefers-reduced-motion: no-preference) {

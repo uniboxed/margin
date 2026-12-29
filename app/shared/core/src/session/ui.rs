@@ -8,7 +8,6 @@ use std::collections::BTreeSet;
 
 use serde_json::{Value, json};
 
-use super::target::Target;
 use super::unicode::{COMPOSED_EXTEND, GRAPHEME_EXTEND, contains_characters, has};
 use super::{Core, suggest, swift_int};
 use crate::json::{self, Object};
@@ -401,6 +400,7 @@ impl Core {
                 let url = typed
                     .or_else(|| (!query.is_empty()).then(|| self.search_address(&prefix_characters(&query, 1000))));
                 let Some(url) = url else {
+                    self.little_arc_refused(window);
                     return json!({ "route": "answer", "value": { "ok": false, "error": "no address" } });
                 };
                 self.little_arc_go(window, &url, json::string(payload.get("spaceId")));
@@ -422,19 +422,17 @@ impl Core {
                 if self.close_card_for_key(window) {
                     return ok();
                 }
-                // A loading app already owns the highlighted row. Never close the previous page behind it.
-                if let Some(item) = window.and_then(|w| self.requested_in(w))
-                    && matches!(self.target_of(&item), Some(Target::App { .. }))
-                {
-                    if self.split_of_item(&item).is_some() {
-                        payload.insert("split".into(), true.into());
-                    }
-                    payload.insert("tabId".into(), item.into());
-                    return perform(kind, payload);
-                }
-                let Some(item) = window.and_then(|w| self.shown_in(w)) else { return none() };
+                // (One on its way, or whose card the window draws, already has the highlighted row: never the page before it,
+                // out of sight behind it. With nothing shown yet ⌘W did nothing while a first page loaded, 2026-12-29.)
+                let Some(w) = window else { return none() };
+                let Some(item) = self.front_in(w) else { return none() };
                 // (A split shown is one row of the tab list: ⌘W closes the whole of it, Tirth 2026-12-06.)
-                if window.and_then(|w| self.layout_of(w)).is_some_and(|l| l.split.is_some()) {
+                let split = if self.shown_in(w).as_ref() == Some(&item) {
+                    self.layout_of(w).is_some_and(|l| l.split.is_some())
+                } else {
+                    self.split_of_item(&item).is_some()
+                };
+                if split {
                     payload.insert("split".into(), true.into());
                 }
                 payload.insert("tabId".into(), item.into());
@@ -504,7 +502,7 @@ impl Core {
             let (outside, minimized, failed) = (self.outside.borrow(), self.minimized.borrow(), self.failed.borrow());
             outside.keys().chain(minimized.keys()).chain(failed.keys()).min().copied()
         };
-        let (window, front, mut listed) = self.read(|s| {
+        let (window, mut listed) = self.read(|s| {
             let window = of
                 .or(s.hosting_window)
                 .or_else(|| s.shown.keys().next().copied())
@@ -513,14 +511,10 @@ impl Core {
                 .unwrap_or(1);
             let mut listed: BTreeSet<String> = s.open.keys().cloned().collect();
             listed.extend(s.margin_open.iter().cloned());
-            (window, s.requested.get(&window).cloned(), listed)
+            (window, listed)
         });
-        // (A card is what its window draws: anything shown since takes it off, host.rs `host` and requests.rs `show_in`;
-        // what's shown there before it stays parked under it.)
-        let front = front
-            .or_else(|| self.card_item(window))
-            .or_else(|| self.elsewhere_in(window))
-            .or_else(|| self.shown_in(window));
+        // (A card is what its window draws: anything shown since takes it off, host.rs `host` and requests.rs `show_in`.)
+        let front = self.front_in(window);
         listed.extend(front.iter().cloned());
         if listed.is_empty() {
             return None;

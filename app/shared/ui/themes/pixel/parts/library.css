@@ -84,7 +84,8 @@
 .arcadia.pixel .library .lc-add:active { background: var(--k-press); }
 .arcadia.pixel .library .lc-add:focus-visible { outline: 2px solid var(--k-fg); outline-offset: -2px; }
 .pixel .lib-card { --plate: oklch(from var(--card-color) min(l, .5) min(c, .16) h); position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 256px; min-height: 168px; max-height: 100%; padding: 0 6px 8px; background: var(--win); box-shadow: var(--edge), inset 0 0 0 2px var(--win), inset 0 0 0 4px var(--inner); color: var(--k-fg); }
-.pixel .lib-card[m-grounded] { --fg: var(--m-fg); --muted: color-mix(in srgb, var(--m-fg) 84%, transparent); --k-muted: color-mix(in srgb, var(--m-fg) 84%, transparent); --k-hover: var(--m-hover); --k-line: color-mix(in srgb, var(--m-fg) 30%, transparent); box-shadow: var(--edge); color: var(--m-fg); }
+.pixel .lib-card[m-grounded] { --fg: var(--m-fg); --muted: var(--m-fg-2); --k-muted: var(--m-fg-2); --k-hover: var(--m-hover); --k-line: color-mix(in srgb, var(--m-fg) 30%, transparent); box-shadow: var(--edge); color: var(--m-fg); }
+.pixel .lib-card[m-grounded] .editor { margin: 2px 4px 4px; padding: 6px 8px 12px; background-color: light-dark(rgb(255 255 255 / 72%), rgb(20 15 44 / 72%)); }
 .pixel .lc-head { flex: none; display: flex; align-items: center; gap: 4px; height: 40px; margin-top: -14px; padding: 0 2px 0 4px; }
 .pixel .lc-head .lc-open { margin-bottom: 10px; color: #fff; font-size: 20px; line-height: 24px; cursor: default; }
 .pixel .lc-head .lc-open:hover { background: color-mix(in srgb, var(--plate) 88%, #000); }

@@ -188,7 +188,12 @@ final class Shell: ExtensionLinkDelegate {
         shortcuts.onQuit = { [weak self] _ in self?.quitKey() }
         shortcuts.onAppKey = { [weak self] key in self?.runAppKey(key) }
         shortcuts.onQuickOpen = { [weak self] in self?.quickOpenKey() }
-        if !options.harness { KeyboardLetters.follow { [weak self] in self?.shortcuts.setLetters($0) } }
+        if !options.harness {
+            KeyboardLetters.follow { [weak self] in
+                self?.shortcuts.setLetters($0)
+                if self?.shortcuts.isActive == true { self?.updateHostedKeys() } // (`KeyboardLetters.whileTyping`)
+            }
+        }
         StartTrace.mark("its shell made")
     }
 

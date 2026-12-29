@@ -66,6 +66,7 @@ func marginWindowTests() {
         check("page pushes: the pointer's bytes as the Swift wrote them", same, values.map { PageCore.pushMessage(.pointer, x: $0, y: -$0) + " vs " + old($0, -$0) }.joined(separator: "; "))
         check("page pushes: pointerLeft, hoverAt and none, pageHosted, pageSlides, pressOutside",
               PageCore.pushMessage(.pointerLeft, x: 3, y: 4.5) == #"{"type":"pointerLeft","x":3.0,"y":4.5}"#
+              && PageCore.pushMessage(.pointerLeft, on: true, x: 3, y: 4.5) == #"{"type":"pointerLeft","x":3.0,"y":4.5,"held":true}"#
                 && PageCore.pushMessage(.hoverAt, x: 10, y: 20) == #"{"type":"hoverAt","x":10.0,"y":20.0}"#
                 && PageCore.pushMessage(.hoverAt) == #"{"type":"hoverAt"}"#
                 && PageCore.pushMessage(.pageHosted, on: true) == #"{"type":"pageHosted","on":true}"#
@@ -231,12 +232,16 @@ func marginWindowTests() {
     MarginMenu.setKeys(rebound.filter { $0.value != .togglePin }, in: bar, target: target)
     check("hosted: a changed key is the menu's too, one taken away is gone from it", key(.toggleSidebar).map { $0 == ("b", [.command, .control]) } == true && key(.newTab).map { $0 == ("t", .command) } == true
           && key(.copyAddress)?.0 == "" && key(.pinTab)?.0 == "" && key(.intelligence).map { $0 == (arrow(NSF5FunctionKey), .command) } == true, "\(String(describing: key(.toggleSidebar))) \(String(describing: key(.newTab))) \(String(describing: key(.copyAddress))) \(String(describing: key(.intelligence)))")
+    // ⌘R given to a command before it was Reload's (Settings gives it to none now): that command's alone, never on two items.
+    MarginMenu.setKeys(ShortcutSet.bindings(from: ["toggle-pin": ["Meta+KeyR"]]), in: bar, target: target)
+    check("hosted: a page's own key on a command of Margin's: beside that one alone", key(.pinTab).map { $0 == ("r", .command) } == true && key(.reload)?.0 == "" && key(.back)?.0 == "[",
+          "\(String(describing: key(.pinTab))) \(String(describing: key(.reload)))")
     // Over an app only what's held there shows its key: ⌘L, ⌘D and ⇧⌘T are the app's, and ⌘, its own settings.
     MarginMenu.setKeys(ShortcutSet.held(ShortcutSet.bindings, marginInFront: false, browser: false, spaces: 3, items: 4), settings: false, in: bar, target: target)
     check("hosted: over an app the menu shows the keys Margin holds there alone", [.editAddress, .pinTab, .reopenTab, .settings].allSatisfy { key($0)?.0 == "" }
           && [.newTab, .toggleSidebar, .nextTab, .paneLeft].allSatisfy { key($0)?.0.isEmpty == false }, "\(MarginMenuAction.allCases.filter { key($0)?.0 == "" })")
     MarginMenu.setKeys(ShortcutSet.bindings, in: bar, target: target)
-    check("hosted: …all of them again with Margin in front", key(.settings).map { $0 == (",", .command) } == true && key(.pinTab).map { $0 == ("d", .command) } == true)
+    check("hosted: …all of them again with Margin in front", key(.settings).map { $0 == (",", .command) } == true && key(.pinTab).map { $0 == ("d", .command) } == true && key(.reload)?.0 == "r")
     // Ask and the theme's two only where the app has them (`AppFeature`): ⌃⌘I is Ask's own item then, the chat's gone.
     let with = MarginMenu.build(target: target, features: [.ask, .themeChanges]), without = MarginMenu.build(target: target, features: [])
     func titles(_ bar: NSMenu) -> [String] { [MarginMenuAction.ask, .intelligence, .editTheme, .themeChanges].compactMap { MarginMenu.item($0, in: bar)?.title } }
@@ -345,8 +350,20 @@ func marginWindowTests() {
     target.enabled = { $0 == .newWindow }
     check("hosted: an item is enabled as the windows say (no window: only New Window)",
           MarginMenu.item(.newWindow, in: bar).map(target.validateMenuItem) == true && MarginMenu.item(.newTab, in: bar).map(target.validateMenuItem) == false)
+    // Gray with nothing to act on, by what the window shows.
+    do {
+        let panes: Set<MarginMenuAction> = [.paneLeft, .paneRight, .paneUp, .paneDown, .movePaneLeft, .movePaneRight, .movePaneUp, .movePaneDown]
+        let page: Set<MarginMenuAction> = [.back, .forward, .reload, .copyAddress], tab: Set<MarginMenuAction> = [.pinTab, .addSplit]
+        func gray(_ facts: MarginMenuFacts) -> Set<MarginMenuAction> { Set(MarginMenuAction.allCases.filter { !facts.can($0) }) }
+        let none = gray(MarginMenuFacts()), app = gray(MarginMenuFacts(item: true, closes: true)), split = gray(MarginMenuFacts(item: true, web: true, closes: true, split: true, closed: { true }))
+        check("hosted: nothing shown: what acts on a tab, a page or a split is gray", none == panes.union(page).union(tab).union([.closeTab, .reopenTab]), "\(none)")
+        check("hosted: an app shown: a page's items and a split's are gray; in a split of pages none is", app == panes.union(page).union([.reopenTab]) && split.isEmpty, "\(app) \(split)")
+    }
     check("hosted: New Tab opens the palette (the same word as ⌘T)", MarginMenuAction.newTab.effect == .page(#"{"type":"command","name":"palette"}"#))
     check("hosted: Toggle Sidebar is the UI's", MarginMenuAction.toggleSidebar.effect == .page(#"{"type":"command","name":"toggle-sidebar"}"#))
+    check("hosted: Next Tab and Previous Tab are the UI's, the keys' own words; held, a repeat",
+          MarginMenuAction.nextTab.effect == .page(#"{"type":"command","name":"next-tab"}"#) && MarginMenuAction.previousTab.effect == .page(#"{"type":"command","name":"prev-tab"}"#)
+          && MarginMenuAction.held(#"{"type":"command","name":"next-tab"}"#) == #"{"type":"command","name":"next-tab","repeat":true}"#)
     check("hosted: Close Tab is the source's (it knows the tab in front)", MarginMenuAction.closeTab.effect == .source("closeTab"))
     check("backdrop: the whole display (the menu bar's band too: hosted toolbars reach into it), a window with no display its own frame",
           MarginBackdrop.frame(window: NSRect(x: 0, y: 0, width: 1512, height: 949), screen: NSRect(x: 0, y: 0, width: 1512, height: 982)) == NSRect(x: 0, y: 0, width: 1512, height: 982)

@@ -21,7 +21,7 @@ async function mounted(page: Page, features: readonly Feature[]) {
     const attach = Element.prototype.attachShadow;
     Element.prototype.attachShadow = function (opts) { return attach.call(this, this.matches('margin-ask') ? { mode: 'open' } : opts); };
   });
-  await mountOverlay(page, 0, 'mac', features);
+  await mountOverlay(page, 0, 'mac', { more: features });
   await page.route('https://margin.test/ask.js', (route) => { read.times++; return route.fulfill({ contentType: 'text/javascript', body: its }); });
   return read;
 }

@@ -1,6 +1,6 @@
 /* Two pages at once: an interchange. Their joint is the map's paper with the white capsule of an interchange in it, the handle;
    the one with the keys has the line's color round it. */
-.arcadia.crowd { --m-split-gap: 10px; --pane-shadow: 0 0 0 1px var(--k-line); }
+.arcadia.crowd[data-sidebar] { --m-split-gap: 10px; --pane-shadow: 0 0 0 1px var(--k-line); }
 .arcadia:where(.crowd) m-pane { border-radius: 0; box-shadow: var(--pane-shadow); --m-pane-ground: var(--frame); --folder-tint: var(--space-shown); }
 .arcadia:where(.crowd) m-pane[m-focused] { box-shadow: 0 0 0 3px var(--accent), 0 0 0 4px var(--t-edge); }
 .arcadia.crowd:has(> .page[m-split]) .card-edge { box-shadow: none; }

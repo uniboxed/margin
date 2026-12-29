@@ -3,7 +3,7 @@
 // tests/theme/theme-options.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chosenFor, chosenOf, heldColor, optionKey, pageAccent, resetPatch, schemeOf, themeOptions, tintShare, tunedCss } from '../app/shared/ui/theme-options.ts';
+import { chosenFor, chosenOf, heldColor, optionKey, pageAccent, resetPatch, roomRoundPage, schemeOf, themeOptions, tintShare, tunedCss } from '../app/shared/ui/theme-options.ts';
 import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
 import { contrast, hexToRgb, oklchOf } from '../app/shared/ui/color.ts';
 import { ownOptions, painted, paintText } from '../app/shared/ui/theme-own-options.ts';
@@ -58,6 +58,14 @@ test('a sheet with nothing chosen is the same text; what\'s chosen changes its n
   assert.equal(tunedCss(css, 'arcadia', { rows: 'compact', gap: 0 }), css.replace('--row-h:36px', '--row-h:31px').replace('--frame-inset:8px', '--frame-inset:0px'));
   assert.match(tunedCss(css, 'arcadia', { font: 'serif' }), /font:13px\/36px ui-serif,/);
   assert.match(tunedCss(css, 'arcadia', { corners: 'square' }), /border-radius:0px/);
+});
+
+test('a page with no room round it has no frame: with the room at 0, and in the themes drawn that way', () => {
+  for (const [id, saved, want] of [['arcadia', undefined, true], ['arcadia', { marginGap: 0 }, false], ['arcadia', { marginGap: 0.4 }, false], ['arcadia', { marginGap: 900 }, true], ['arcadia', { marginGap: '0' }, true],
+    ['crowd', undefined, false], ['crowd', { marginGap: 20 }, true], ['metro', {}, false], ['metro', { marginGap: 4 }, true], ['platinum', { marginGap: 0 }, true],
+    ['omarchy', { marginGap: 0 }, true], ['vercel', undefined, false], ['blocks', { marginGap: 0 }, true], ['mine', undefined, true]] as const) assert.equal(roomRoundPage({ id }, { themes: { [id]: saved } }), want, `${id} ${JSON.stringify(saved)}`);
+  assert.equal(roomRoundPage({ id: 'arcadia', worn: 'made-1' }, { themes: { arcadia: { marginGap: 0 }, 'made-1': { marginGap: 12 } } }), true, 'as its own options have it');
+  for (const none of [null, undefined]) assert.equal(roomRoundPage(none, none), true);
 });
 
 test('put back: every option it has, as nothing', () => {

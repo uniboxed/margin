@@ -41,7 +41,8 @@ import { chosenSide, sidebarSide } from './sidebar-side.ts';
 import { buildViewModel, updatePalette, selectPaletteRow, letGoWords, paletteItems, LIBRARY_SECTIONS } from './view-model.ts';
 import { BEHAVIOR_ONLY, checkAction, contextFromState, requestFor } from './actions.ts';
 import { paletteWay, type PaletteWay } from '../../../extension/shared/palette-ways.ts';
-import { isLocalAddress } from '../../../extension/shared/search.ts';
+import { hoverSelector } from './hover-marks.ts';
+import { isLocalAddress, keptRow } from '../../../extension/shared/search.ts';
 import { resolveSettings } from './theme-loader.ts';
 import { sidebarWithin, themeOwnSettings } from './theme-schema.ts';
 import { menuItems } from './behaviors/menu-items.ts';
@@ -79,6 +80,7 @@ import { installScroll } from './behaviors/scroll.ts';
 import { installSwipe } from './behaviors/swipe.ts';
 import { installPress } from './behaviors/press.ts';
 import { installTabSelection } from './behaviors/tab-selection.ts';
+import { installTabKeys } from './behaviors/tab-keys.ts';
 import { installSettings } from './behaviors/settings.ts';
 import { installEmpty } from './behaviors/empty.ts';
 import { frontRow } from './shortcut-targets.ts';
@@ -96,8 +98,8 @@ import type { Front } from './intents.ts';
 import { createRowMotion } from './row-motion.ts';
 import { browserOfBundle, pageCard, slowWords, type PageCard } from './page-card.ts';
 
-/** `run`: what its button does. */
-export type ToastOptions = { ms?: number, action?: { label: string, run: () => void } | null };
+/** `run`: what its button does; `instead`: the one it takes the place of for good (an Undo's, by a newer Undo). */
+export type ToastOptions = { ms?: number, action?: { label: string, run: () => void } | null, instead?: string | null };
 
 const CLOSED_PALETTE = Object.freeze({ open: false, query: '', selected: 0, newTab: false, selectAll: false });
 // How long a toast stays: 1.8 s for a few words, a sentence as long as it takes to read (up to 6 s).
@@ -149,6 +151,10 @@ export type Rt = {
   ownTab: () => number | null,
   frontTab: () => number | null,
   switchSpace: (spaceId: string, payload: Record<string, any>) => Promise<any> | null,
+  /** The space asked of the app for this window, else the one shown (a slide keeps the one it leaves shown meanwhile). */
+  readonly spaceAsked: string | null,
+  /** A row highlighted with nothing asked for (null: none): the tab keys going past it (behaviors/tab-keys.ts). True: a change. */
+  pass(row: Front | null, draw?: boolean): boolean,
   holdSpace(spaceId: string, ms: number): void,
   switching: ReturnType<typeof createSwitching>,
   readonly lastToggle: { folderId: string, wasOpen: boolean, at: number } | null,
@@ -179,7 +185,7 @@ export type Rt = {
   /** A short note at the top of the window (the `toast` part, or Margin's own), for `ms` (else by how long its words are);
    *  `action`: its one button, gone with it once pressed. Its id. */
   showToast(text: string, options?: number | ToastOptions): string | null,
-  /** That toast gone, if it's still the one shown. */
+  /** That toast gone, shown or covered by another (one with a button comes back after what covered it). */
   hideToast(id: string | null): void,
   /** A page card's button, or a pane's box's (ui/page-card.ts); `again`: its item asked for again. */
   runCard(card: PageCard, again: () => void): void,
@@ -286,6 +292,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // the state (`front`) is the UI state's, as the last viewState worked it out.
   const intents = createIntents({ onChange: () => { if (!destroyed) render(); } });
   let front: Front | null = null;
+  // A row only stood on, with nothing asked for: the tab keys going past it (ui/behaviors/tab-keys.ts). In front of all
+  // the rest while it's set, a switch under way too.
+  let passing: Front | null = null;
   // Re-drawn when the soonest of them runs out.
   let expiryTimer: Timer | null = null;
   function expireLater() {
@@ -372,6 +381,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     onFailed: () => { if (!destroyed) onSwitchFailed?.(); },
     doc,
     front: stays ? () => { const id = frontTab(); const mid = id != null ? host.getState()?.tabs?.[id]?.mid : null; return mid && mid === ui.switchingTo ? mid : id; } : null,
+    passes: (id) => typeof id === 'number' && intents.passes(host.getState()?.tabs?.[id]),
     onRun: stays && onSwitchRun ? (run) => { if (!destroyed) onSwitchRun(run); } : null,
   });
 
@@ -405,9 +415,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const own = state?.spaces?.find((s: { id: string }) => s.id === id)?.theme;
     return typeof own === 'string' && themeChoices(features).some((c) => c.id === own) && themeComing(own);
   }
+  const mediaOrder = () => (drawn?.mediaDeck.length && view.rootElement()?.querySelector(`.mini-player:is(${hoverSelector(host.windowHover)},:focus-within)`)
+    ? drawn.mediaDeck.map((m) => m.id) : null);
   // The UI state with what the host knows (its window, tab and mode).
   const fullUi = () => ({
     ...ui,
+    mediaOrder: mediaOrder(),
     // Which side the sidebar is on: the person's choice where this theme draws it there (ui/sidebar-side.ts).
     sidebarSide: sidebarSide(theme.manifest?.layout, chosenSide(host.getState()?.settings, themeInfo.worn)),
     windowId: windowId(),
@@ -441,7 +454,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     theme: themeInfo,
     themeComing: waiting,
     justShown: (firstRender || Date.now() - lastShownAt < JUST_SHOWN_MS) && switchAskedAt <= lastShownAt,
-    front,
+    ...(passing ? { switchingTo: null, opening: null } : {}),
+    front: passing ?? front,
   });
 
   // The shown space's background (M2.9: ui/background.ts): Margin's layer under the theme, cut out of the page card at
@@ -1313,7 +1327,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       : r.kind === 'suggestion' && r.title === chosenSuggestion);
     if (at < 0) {
       chosenRow = chosenSuggestion = null;
-      ui = { ...ui, palette: { ...ui.palette, selected: undefined } };
+      ui = { ...ui, palette: { ...ui.palette, selected: undefined, kept: undefined } };
       return updatePalette(model, viewState(host.getState()), fullUi(), host.platform);
     }
     chosenRow = model.palette.rows[at].id;
@@ -1378,6 +1392,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         instantHighlights = instant;
       }
     }
+    // (The command bar over everything: a notice stands over it then, to be read and pressed: ui/render.ts BASE_CSS.)
+    view.rootElement()?.toggleAttribute('m-bar-open', !!vm.palette.open);
     // The loader and page covers measure the content below this render's toolbar.
     followToolbar(vm);
     followPage();
@@ -1408,29 +1424,44 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   let toastTimer: Timer | null = null;
   let toastSeq = 0;
   let toastAction: (() => void) | null = null;
+  let toastEnds = 0;
+  // One with a button (Undo) that another came over: back once that one goes, for what was left of its time.
+  type Toast = NonNullable<UiState['toast']>;
+  let covered: { toast: Toast, run: () => void, left: number }[] = [];
+  const COVERED_MS = 2000; // (at least: long enough to find it again and press it)
   function showToast(text: string, options: number | ToastOptions = {}): string | null {
-    const { ms = null, action = null } = typeof options === 'number' ? { ms: options } : options;
+    const { ms = null, action = null, instead = null } = typeof options === 'number' ? { ms: options } : options;
     const clean = String(text ?? '').trim().slice(0, 140);
     if (!clean || destroyed) return null;
-    clearTimeout(toastTimer);
+    if (ui.toast && toastAction && ui.toast.id !== instead) covered.push({ toast: ui.toast, run: toastAction, left: Math.max(COVERED_MS, toastEnds - performance.now()) });
+    covered = covered.filter((c) => c.toast.id !== instead).slice(-3);
     const id = `toast-${++toastSeq}`;
-    toastAction = action?.run ?? null;
-    setUi({ toast: { id, text: clean, ...(action ? { action: action.label } : {}) } });
+    putToast({ id, text: clean, ...(action ? { action: action.label } : {}) }, action?.run ?? null, Math.max(300, ms ?? toastMs(clean)));
+    return id;
+  }
+  function putToast(toast: Toast, run: (() => void) | null, ms: number) {
+    const { id } = toast;
+    clearTimeout(toastTimer);
+    toastAction = run;
+    toastEnds = performance.now() + ms;
+    setUi({ toast });
     const over = () => {
       toastTimer = null;
       // (Under the pointer, where a theme's takes it, or its button focused: being read.)
       if (ui.toast?.id === id && view.rootElement()?.querySelector('m-toast:is(:hover, :focus-within)')) toastTimer = setTimeout(over, 600);
       else hideToast(id);
     };
-    toastTimer = setTimeout(over, Math.max(300, ms ?? toastMs(clean)));
-    return id;
+    toastTimer = setTimeout(over, ms);
   }
   function hideToast(id: string | null) {
-    if (destroyed || !id || ui.toast?.id !== id) return;
+    if (destroyed || !id) return;
+    covered = covered.filter((c) => c.toast.id !== id);
+    if (ui.toast?.id !== id) return;
     clearTimeout(toastTimer);
     toastTimer = null;
     toastAction = null;
-    setUi({ toast: null });
+    const back = covered.pop();
+    if (back) putToast(back.toast, back.run, back.left); else setUi({ toast: null });
   }
   function followToast() {
     const root = (view.rootElement() as HTMLElement | null);
@@ -1561,7 +1592,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     restoreCard = state === 'minimized' || state === 'outside' || state === 'failed'
       ? pageCard({ state, name: host.pageOpening ?? '', browser: pageBrowser(), why: host.pageWhy, restorable: host.pageRestorable === true, activates: host.outsideActivates === true }) : null;
     if (!restoreCard?.button && !restoreCard?.detail) {
-      if (restoreNote) { restoreNote.remove(); restoreNote = null; }
+      if (restoreNote) { restoreNote.remove(); restoreNote = null; unstack(root); }
       if (root.hasAttribute('m-page-restore')) root.removeAttribute('m-page-restore');
       return;
     }
@@ -1825,12 +1856,16 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // they are, the button always in sight. A theme that has them in one box of its own (MS-DOS's dialog) gives
   // `--m-card-gap`, the space under its words, on `m-page-restore`, and makes room with `--m-card-note`, the height of
   // what Margin says, on its loader.
+  // Moved so only while the card's there: the loader that comes after it is where the theme has it.
+  const unstack = (root: Element | null) => {
+    for (const el of root?.querySelectorAll<HTMLElement>('m-page-loader > *') ?? []) el.style.transform = el.style.paddingBottom = '';
+  };
   const CARD_GAP = 10, CARD_EDGE = 12, CARD_FOOT = 72; // px: under the words; at the page's edges at least; under the button while there's room above
   function stackRestore(note: HTMLElement) {
-    const card = view.rootElement()?.querySelector<HTMLElement>('m-page-loader');
+    const root = view.rootElement(), card = root?.querySelector<HTMLElement>('m-page-loader');
     const parts = card ? [...card.children] as HTMLElement[] : [];
     note.style.translate = '';
-    for (const el of parts) el.style.transform = el.style.paddingBottom = '';
+    unstack(root);
     const page = note.getBoundingClientRect();
     const said = [...note.children].map((el) => el.getBoundingClientRect()).filter((r) => r.height > 0);
     if (!card || !page.height || !said.length) return;
@@ -1883,7 +1918,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
 
   function selectPalette(index: number) {
     if (destroyed || !vm?.palette.open || !vm.palette.rows[index]) return;
-    ui = { ...ui, palette: { ...ui.palette, selected: index } };
+    ui = { ...ui, palette: { ...ui.palette, selected: index, kept: vm.palette.rows.slice(0, index + 1).map(keptRow) } };
     vm = selectPaletteRow(vm, index);
     chosenRow = vm.palette.selected;
     chosenSuggestion = vm.palette.rows[index].kind === 'suggestion' ? vm.palette.rows[index].title : null;
@@ -1896,7 +1931,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   }
 
   function setUi(patch: Partial<UiState> & Record<string, any>) {
-    if (patch.palette) chosenRow = chosenSuggestion = null;
+    if (patch.palette) {
+      chosenRow = chosenSuggestion = null;
+      patch = { ...patch, palette: { ...patch.palette, kept: undefined } };
+    }
     const edited = patch.palette?.open && ui.palette.open && patch.palette.newTab === ui.palette.newTab
       && Object.keys(patch).length === 1;
     ui = { ...ui, ...patch };
@@ -1924,14 +1962,18 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (SWITCH_REQUESTS.has(type)) switchAskedAt = Date.now();
     const request = type === 'setSpace' ? askSpace(payload) : host.send(type, payload);
     const state = (host.getState() as any);
+    // (A favorite's page of another space comes to the one shown, in Margin's own window: a switch to it would draw that
+    // space's list on the way, so the favorite is drawn in front instead, as one with no page.)
+    const favoriteTab = (id: number | null) => (id == null || !host.appWindow || id === frontTab() || !vm?.space.id || state.tabSpace?.[id] === vm.space.id ? id : null);
     const target = type === 'activateTab' ? payload.tabId
       : type === 'openPin' && state ? V.pinTabId(state, payload.pinId, payload.windowId ?? windowId())
-      : type === 'openFavorite' && state ? V.favoriteTabId(state, payload.favoriteId, payload.windowId ?? windowId())
+      : type === 'openFavorite' && state ? favoriteTab(V.favoriteTabId(state, payload.favoriteId, payload.windowId ?? windowId()))
       : opensNewTab(type, payload) ? NEW_TAB : null;
     if (Number.isInteger(target) || typeof target === 'string') {
       // Back to the tab in front: a switch away still under way ends, or, in
-      // a chain on screen, goes on to it (shared/switching.ts toFront).
-      if (target === frontTab()) switching.toFront(target, request);
+      // a chain on screen, goes on to it (shared/switching.ts toFront). (A pin or favorite being opened may still come
+      // in front on the way: a switch to it then, held till that's past.)
+      if (target === frontTab() && !intents.list().some((i) => i.kind === 'open')) switching.toFront(target, request);
       else if (target !== ui.switchingTo) switching.start(target, request);
     } else if (type === 'openPin' && state) {
       // A pin with no tab yet: the switch has nothing to highlight, so the pin is drawn in front (ui/intents.ts).
@@ -1939,6 +1981,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (pin) {
         switching.end();
         intents.open(pin, payload.windowId ?? windowId(), request);
+      }
+    } else if (type === 'openFavorite' && state) {
+      const favorite = state.favorites?.find((f: { id: string }) => f.id === payload.favoriteId);
+      if (favorite) {
+        switching.end();
+        intents.openFavorite(favorite, payload.windowId ?? windowId(), request);
       }
     }
     return request;
@@ -2011,6 +2059,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // True or false (ran, or not), a request's answer to come (tab.move), or a behavior's own.
   function dispatch(name: string, arg: any, origin: 'theme' | 'behavior' | 'menu' = 'theme', info: any = null): unknown {
     if (destroyed) return false;
+    behaviors.tabKeys?.acted();
     // (A preview's card up: the address is its page's, and so is what goes with it, the key that copies it too.)
     if ((origin === 'theme' || (origin === 'behavior' && name === 'tab.copyUrl')) && vm?.address.preview && (arg == null || arg === '')) name = IN_CARD[name] ?? name;
     // (One button for both: what it shows is what it does.)
@@ -2278,6 +2327,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         return true;
       }
       case 'palette.open': {
+        // (Under a question of Margin's, the field would take the keys unseen.)
+        if (vm?.prompt) return false;
         // (At an address, to edit it: Return goes there in its own tab. An app's or a Margin page's opens another tab.)
         // (A preview card's page over an app or a page of Margin's: the address shown is the card's.)
         const at = arg?.address && (vm?.address.preview || !vm?.localAddress) ? editedAddress(arg.tab) : null;
@@ -2635,6 +2686,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     viewState: () => viewState(host.getState()),
     setUi, selectPalette, render, dispatch, send, refuse, warn, runQuery, showToast, hideToast, openPaletteAsKey, openAddress, runCard, loaderScheme, followScheme,
     windowId, ownTab, frontTab, switchSpace,
+    get spaceAsked() { return spaceAsked ?? vm?.space?.id ?? null; },
+    pass(row: Front | null, draw = true) {
+      if (row === passing) return false;
+      passing = row;
+      if (draw) render();
+      return true;
+    },
     /** Space `spaceId` kept shown for `ms`, whatever the state says meanwhile (a swipe's slide coming in). */
     holdSpace(spaceId: string, ms: number) {
       pending.hold = typeof spaceId === 'string' ? { spaceId, until: Date.now() + Math.max(0, ms) } : null;
@@ -2720,6 +2778,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     boosts: installBoosts(rt),
     easels: installEasels(rt),
     drag: installDrag(rt),
+    // (Before the scroll, which brings the row they land on into sight.)
+    tabKeys: installTabKeys(rt),
     scroll: installScroll(rt),
     rowKeys: installRowKeys(rt),
     swipe: installSwipe(rt),
@@ -2823,8 +2883,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (!destroyed) behaviors.hover.hostHover(target, refresh);
     },
     resetDrag: () => behaviors.drag.reset(),
-    /** The pointer is out of the window (`x`, `y`: where), or `gone`: nowhere over it (behaviors/peek.ts `pageLeft`). */
-    pointerLeft: (point: { x: number; y: number; gone?: boolean }) => behaviors.peek.pageLeft(point),
+    /** The pointer is out of the window (`x`, `y`: where; `held`: a button is down), or `gone`: nowhere over it (behaviors/peek.ts `pageLeft`). */
+    pointerLeft: (point: { x: number; y: number; held?: boolean; gone?: boolean }) => behaviors.peek.pageLeft(point),
     /**
      * The sidebar out over the page by the host's word: `hover` (as the
      * pointer at the edge does), `toggle` (the show/hide key: it stays until
@@ -2861,6 +2921,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
      *  address of what's in front (⌘L). */
     openPalette: ({ newTab = false, query = '', selectAll = false, address = false, split = false }: { newTab?: boolean, query?: string, selectAll?: boolean, address?: boolean, split?: boolean } = {}) =>
       (address ? openAddress() : local('palette.open', { newTab, query, selectAll, split }, null)),
+    /** The next/previous-tab keys, as the app hands them on (behaviors/tab-keys.ts); `drop`: something else came between. */
+    tabKeys: {
+      press: (dir: 1 | -1, repeat: boolean) => behaviors.tabKeys.press(dir, repeat),
+      drop: () => behaviors.tabKeys.acted(),
+    },
     closePalette: () => { if (ui.palette.open) local('palette.close', undefined, null); },
     get paletteOpen() { return !!ui.palette.open; },
     /** A download as the app says it (host/overlay.ts `download`). */

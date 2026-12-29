@@ -98,6 +98,7 @@
 /* (Its ground is Margin's to draw, a picture too: a light sheet over it keeps its words clear.) */
 .liquid-glass .lib-card::before { content: ""; position: absolute; z-index: 0; inset: 0; border-radius: inherit; background: light-dark(rgb(255 255 255 / 50%), rgb(28 29 34 / 50%)); pointer-events: none; }
 .liquid-glass .lib-card > * { position: relative; }
+.liquid-glass .lib-card[m-grounded] .editor { background: light-dark(rgb(255 255 255 / 58%), rgb(28 29 34 / 60%)); }
 .liquid-glass .lib-card.active { box-shadow: 0 0 0 2px var(--accent), 0 3px 12px light-dark(rgb(0 0 0 / 9%), rgb(0 0 0 / 34%)); }
 .liquid-glass .lc-head { flex: none; display: flex; align-items: center; gap: 4px; height: 38px; margin-bottom: 4px; cursor: grab; }
 .liquid-glass .lc-open { flex: 1; min-width: 0; height: 34px; display: flex; align-items: center; gap: 7px; padding: 0 10px; border-radius: 12px; color: inherit; }

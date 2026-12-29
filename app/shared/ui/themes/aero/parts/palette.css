@@ -19,7 +19,7 @@
 .aero .palette .site-hint:focus-visible { outline: 2px solid var(--w-ring); outline-offset: -2px; }
 .aero .palette :is(.site-hint kbd, .cap) { box-sizing: border-box; min-width: 19px; height: 19px; padding: 0 4px; border: 1px solid light-dark(#aeb8c2, #0c141c); border-radius: 3px; background: linear-gradient(light-dark(#ffffff, #3d4e5f), light-dark(#e4e9ee, #2a3948)); color: light-dark(#3f4f60, #d3e1ee); font: 12px/16px var(--k-font); text-align: center; }
 /* The answers. */
-.aero .palette .results { flex: 0 1 auto; box-sizing: border-box; min-height: min(340px, calc(var(--m-results-floor, 0) * 33px + 9px)); padding: 4px; overflow: hidden auto; overflow-anchor: none; overscroll-behavior: none; scroll-padding: 4px; }
+.aero .palette .results { flex: 0 1 auto; box-sizing: border-box; padding: 4px; overflow: hidden auto; overflow-anchor: none; overscroll-behavior: none; scroll-padding: 4px; }
 .aero .palette:not(.start, :has(.result)) .results { display: none; }
 .aero .palette:not(.start, :has(.result)) .search { border-bottom: 0; }
 .aero .palette .result { position: relative; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 32px; padding: 0 7px 0 4px; border: 1px solid transparent; border-radius: 3px; color: var(--k-fg); }

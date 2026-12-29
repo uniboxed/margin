@@ -3,6 +3,7 @@
 .arcadia.linear:not(.library-open):not([m-library-swipe]) .library { visibility: hidden; }
 .arcadia.linear:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
 .arcadia.linear[m-background] .library { background: transparent; --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); }
+.arcadia.linear[m-background] .lib-rail { --ln-list: color-mix(in srgb, var(--fg) 92%, transparent); }
 .linear .library > .window-controls { position: absolute; z-index: 1; top: var(--buttons-top); left: var(--pad); margin: 0; }
 .arcadia.linear:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
 .linear .library > .lib-drag { position: absolute; top: 0; left: 76px; width: calc(var(--lib-split) - 76px); height: 40px; }
@@ -85,7 +86,9 @@
 .arcadia.linear .library .lc-add:hover { background: var(--k-press); color: var(--k-fg); }
 .arcadia.linear .library .lc-add:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .linear .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 272px; min-height: 168px; max-height: 100%; overflow: hidden; border-radius: 8px; background: var(--ln-band); color: var(--k-fg); }
-.linear .lib-card[m-grounded] { --k-fg: var(--m-fg); --k-muted: color-mix(in srgb, var(--m-fg) 84%, transparent); }
+.linear .lib-card[m-grounded] { --k-fg: var(--m-fg); --k-muted: var(--m-fg-2); }
+.linear .lib-card[m-grounded] .lc-folder { color: var(--m-fg); }
+.linear .lib-card[m-grounded] .editor { background: light-dark(rgb(255 255 255 / 80%), rgb(27 28 30 / 80%)); }
 .linear .lib-card.active { background: light-dark(rgb(0 0 0 / 5.5%), rgb(255 255 255 / 6.5%)); }
 .linear .lc-head { flex: none; display: flex; align-items: center; gap: 1px; box-sizing: border-box; height: 40px; padding: 0 7px 0 5px; cursor: grab; }
 .linear .lc-emoji { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; background: var(--card-color, var(--ln-soft)); color: #ffffff; font-size: 11px; line-height: 1; }

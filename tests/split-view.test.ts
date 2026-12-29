@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { checkAction, contextFromState, requestFor } from '../app/shared/ui/actions.ts';
 import { menuItems } from '../app/shared/ui/behaviors/menu-items.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
-import { appKeyOf, dragRatios, floorsWithin, dropPlace, equalRatios, expandSizes, floorCss, maskClip, nextSplitPane, nodeDividers, paneEdges, paneToward, topPanes, treeMin, placedIn, PAGE_BAR, SAFARI_TOOLBAR, developerSite, pageBarHeight, SNAP, SNAP_HAPTIC_SPEED } from '../app/shared/ui/behaviors/split.ts';
+import { appKeyOf, dragRatios, floorsWithin, dropPlace, equalRatios, expandSizes, floorCss, openFloors, STRIP, maskClip, nextSplitPane, nodeDividers, paneEdges, paneToward, topPanes, treeMin, placedIn, PAGE_BAR, SAFARI_TOOLBAR, developerSite, pageBarHeight, SNAP, SNAP_HAPTIC_SPEED } from '../app/shared/ui/behaviors/split.ts';
 import { createHostedTabs } from '../extension/background/hosted.ts';
 import type { SplitNode } from '../extension/shared/split-tree.ts';
 import type { SplitGroup, State } from '../types/margin';
@@ -256,6 +256,11 @@ test('split view, UI: a pane opened to fit its app (docs/FLEX-SPLIT.md step 1): 
   // Already as big as its app needs, or the others at their floors already: nothing changes.
   assert.deepEqual(expandSizes([600, 400], [500, 700], 0, 220), [600, 400]);
   assert.deepEqual(expandSizes([780, 220], [900, 0], 0, 220), [780, 220]);
+  // In a small window, where the floors don't all fit: nearly all of it, the others a strip each, and any of those as wide in its turn.
+  const small = (sizes: number[], i: number) => round(expandSizes(sizes, [500, 500, 500], i, openFloors([220, 220, 220], 424)));
+  assert.deepEqual(small([141, 141, 142], 1), [STRIP, 424 - 2 * STRIP, STRIP]);
+  assert.deepEqual(small([STRIP, 424 - 2 * STRIP, STRIP], 2), [STRIP, STRIP, 424 - 2 * STRIP]);
+  assert.deepEqual(openFloors([220, 220], 440), [220, 220], 'room for both: as they are');
   // Its need not known, an index past the panes, a single pane, no room: nothing changes.
   assert.deepEqual(expandSizes([500, 500], [null, 400], 0, 220), [500, 500]);
   assert.deepEqual(expandSizes([500, 500], [800, 400], 2, 220), [500, 500]);

@@ -387,12 +387,16 @@ final class QuickBarController: NSObject, OverlayPageOwner {
         pages.ready { [weak webView] in webView?.load(URLRequest(url: OverlaySchemeHandler.quickBarPage)) }
     }
 
-    private(set) var last: String?
+    private(set) var last: String? // the core's word on the bar, the newest (its page loaded again, or its bar made anew, has it first)
     var frame: CGRect { follow.with { $0.base } }
     private let since = ProcessInfo.processInfo.systemUptime
     var isNew: Bool { ProcessInfo.processInfo.systemUptime - since < 2 }
     func push(_ json: String) {
         last = json
+        say(json)
+    }
+    // (What isn't the bar: how its rows light up.)
+    func say(_ json: String) {
         guard ready else { waiting.append(json); return }
         tell(json)
     }
@@ -422,9 +426,9 @@ final class QuickBarController: NSObject, OverlayPageOwner {
             tellRoom()
             let early = waiting
             waiting = []
-            for json in early { tell(json) }
             // (Its page loaded again, its process ended: what it showed. Empty it lay over the browser's own buttons, 2026-12-29.)
-            if early.isEmpty, let last { tell(last) }
+            if let last, !early.contains(last) { tell(last) }
+            for json in early { tell(json) }
             owner?.refresh(self)
         case "perform":
             guard let name = body["name"] as? String, name.hasPrefix("quickBar."), name.count <= 32 else { return }
@@ -794,7 +798,7 @@ final class QuickBars {
     func highlightsChanged() {
         guard !bars.isEmpty else { return }
         let message = #"{"type":"quickBarHighlights","instant":\#(instantHighlights())}"#
-        for bar in bars.values { bar.push(message) }
+        for bar in bars.values { bar.say(message) }
     }
     var profiles: () -> String = { "null" }
     // Its buttons for the core: `quickBar.close`, `quickBar.copy`, `quickBar.open` (and its space).

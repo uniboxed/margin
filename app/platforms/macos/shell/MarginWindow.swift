@@ -288,10 +288,22 @@ enum MarginMenuAction: String, CaseIterable {
 // What the menus go by as they open: what the window in front shows, and the spaces.
 struct MarginMenuFacts {
     var item = false, web = false, pinned = false // a tab is shown; a web page's; it's a pin
-    var closes = false // there's something Close Tab closes: the tab shown, an app on its way, a preview
+    var closes = false // there's something Close Tab closes: the tab shown, one on its way or with a card in its place, a preview
     var split = false // the tab shown is a split
     var closed: () -> Bool = { false } // a closed tab is there to open again
     var spaces: [String] = [], space: Int?
+
+    // Whether an item has anything to act on; gray without.
+    func can(_ action: MarginMenuAction) -> Bool {
+        switch action {
+        case .back, .forward, .reload, .copyAddress: return web
+        case .pinTab, .addSplit: return item
+        case .closeTab: return closes
+        case .paneLeft, .paneRight, .paneUp, .paneDown, .movePaneLeft, .movePaneRight, .movePaneUp, .movePaneDown: return split
+        case .reopenTab: return closed()
+        default: return true
+        }
+    }
 }
 
 // What each of Margin's own items does: a word to the window's page, a request of its source, or a window.
@@ -330,6 +342,8 @@ extension MarginMenuAction {
     }
     // (As the page is told the same key.)
     static func command(_ name: String) -> MarginWindowEffect { .page(#"{"type":"command","name":"\#(name)"}"#) }
+    // ...its key held down on the menu's item: a repeat, as a held hot key's (margin-core shortcuts.rs `command_push`).
+    static func held(_ command: String) -> String { command.dropLast() + #","repeat":true}"# }
 
     // The command whose key it is: Settings › Shortcuts can change it, or take it away. None: a key of its own (⌘W), or no key.
     var command: AppCommand? {
@@ -462,18 +476,27 @@ enum MarginMenu {
         EditKey(title: "Select All", action: #selector(NSText.selectAll(_:)), key: "a", shift: false),
     ]
 
+    // Every browser's own keys, over a page too. (One that a command was given before they were the menu's is that command's.)
+    static let pageKeys: [MarginMenuAction: String] = [.back: "[", .forward: "]", .reload: "r"]
+
     // The keys Margin's items show: the ones it holds now (`bindings`: Settings › Shortcuts' own, over the defaults; over a page or
     // an app only what's held there). A command with none left shows none. `settings`: ⌘, is Margin's (over a page it's the browser's).
     static func setKeys(_ bindings: [Combo: AppCommand], settings: Bool = true, in bar: NSMenu, target: MarginMenuTarget) {
         (target.keys, target.settingsKey) = (bindings, settings)
+        let given = Set(bindings.keys.compactMap { equivalent($0) }.filter { $0.mods == .command }.map(\.key))
         for item in items(of: bar) {
             guard let action = (item.representedObject as? String).flatMap(MarginMenuAction.init(rawValue:)) else { continue }
             if action == .settings { item.keyEquivalent = settings ? "," : "" }
+            if let key = pageKeys[action] { item.keyEquivalent = given.contains(key) ? "" : key }
             if let command = action.command { shows(command, on: item, of: bindings) }
         }
     }
     // Every item, those in a menu's own menus too.
-    static func items(of menu: NSMenu) -> [NSMenuItem] { menu.items.flatMap { [$0] + ($0.submenu.map(items(of:)) ?? []) } }
+    static func items(of menu: NSMenu) -> [NSMenuItem] {
+        var all: [NSMenuItem] = []
+        for item in menu.items { all.append(item); if let own = item.submenu { all += items(of: own) } }
+        return all
+    }
     static func shows(_ command: AppCommand, on item: NSMenuItem, of bindings: [Combo: AppCommand]) {
         // (⌘T opens the command bar whatever other key it has.)
         let its = bindings.filter { $0.value == command }.keys.sorted { ($0.description != "⌘KeyT" ? 1 : 0, $0.description) < ($1.description != "⌘KeyT" ? 1 : 0, $1.description) }
@@ -566,8 +589,7 @@ enum MarginMenu {
                           ways("Go to Pane", [own("Left", .paneLeft), own("Right", .paneRight), own("Above", .paneUp), own("Below", .paneDown)]),
                           ways("Move Pane", [own("Left", .movePaneLeft), own("Right", .movePaneRight), own("Up", .movePaneUp), own("Down", .movePaneDown)]),
                           .separator(),
-                          // (Every browser's own keys, over a page too.)
-                          own("Back", .back, "["), own("Forward", .forward, "]"), own("Reload Page", .reload, "r"),
+                          own("Back", .back), own("Forward", .forward), own("Reload Page", .reload),
                           .separator(),
                           features.contains(.ask) ? own("Ask", .ask) : own("Ask Smart Intelligence…", .intelligence)]
                  + (features.contains(.themeChanges) ? [own("Edit Theme", .editTheme), own("Theme Changes", .themeChanges)] : [])

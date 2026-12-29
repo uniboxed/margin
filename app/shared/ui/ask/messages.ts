@@ -26,6 +26,7 @@ export const ASK: Readonly<Record<string, Check>> = Object.freeze({
   'ask.new': nothing,
   'ask.pick': (a) => (id(a?.chat) ? { chat: a.chat } : null),
   'ask.delete': (a) => (id(a?.chat) ? { chat: a.chat } : null), // (`all`: every one)
+  'ask.typing': nothing, // (the first letters of a question: the AI is started meanwhile)
   'ask.send': (a) => {
     const about = a?.about === undefined ? [] : idList(a.about, 20);
     return words(a?.text, TEXT_MAX) && about ? { text: a.text, about } : null;
@@ -41,8 +42,11 @@ export const ASK: Readonly<Record<string, Check>> = Object.freeze({
   },
   'ask.sent': nothing,
   'ai.list': nothing,
+  'ai.usage': (a) => (id(a?.ai) ? { ai: a.ai } : null),
   'ai.use': (a) => (id(a?.ai) ? { ai: a.ai } : null),
   'ai.model': (a) => (id(a?.ai) && id(a.model) ? { ai: a.ai, model: a.model } : null),
+  // (Where an AI on this computer listens; 0: found by itself.)
+  'ai.port': (a) => (Number.isSafeInteger(a?.port) && a.port >= 0 && a.port <= 65_535 ? { port: a.port } : null),
   // (`code`: the one a sign-in page shows to be typed in here. A key never comes this way: the app asks for it itself.)
   'ai.setup': (a) => {
     if (!id(a?.ai) || !id(a.step)) return null;

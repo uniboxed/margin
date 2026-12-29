@@ -86,7 +86,7 @@ mod tests {
         let set = |file: &[u8]| unsafe { margin_facts_set(file.as_ptr(), file.len()) };
         assert!(!unsafe { margin_facts_set(std::ptr::null(), 3) } && !set(b"{"));
         assert!(set(br#"{"v":1,"lines":[{"id":"margin","kind":"thing","name":"Margin","words":[],"text":"It is."}]}"#));
-        assert_eq!(margin_core::chat::facts::now().lines[0].text, "It is.");
+        assert_eq!(margin_core::chat::facts::now().all[0].help, "It is.");
     }
 
     #[test]
