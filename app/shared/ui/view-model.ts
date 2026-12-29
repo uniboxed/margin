@@ -706,6 +706,14 @@ export function settingsContent(state: Pick<State, 'settings' | 'spaces' | 'airT
 // ---------------------------------------------------------------------------
 // The model, fresh (every object new), then shared with the last one.
 
+/** The sidebar as it is, or will be once the Library over it has gone. */
+export function sidebarUnder(ui: UiState, state: { settings?: Partial<State['settings']> } | null | undefined): SidebarState {
+  const pageAlone = ui.fullPage === true && !ui.pageOutside;
+  if (ui.pageOutside || ui.sidebarDocked && !pageAlone) return 'open';
+  if (ui.sidebar === 'open' || ui.sidebar === 'hidden' || ui.sidebar === 'peek') return ui.sidebar;
+  return !pageAlone && state?.settings?.sidebarPinnedOpen || (ui.launcherPage && !state) ? 'open' : 'hidden';
+}
+
 function fresh(input: ViewModelInput): ViewModel {
   const ui = input.ui ?? {};
   const state = usable(input.state);
@@ -723,8 +731,9 @@ function fresh(input: ViewModelInput): ViewModel {
   // the sidebar was).
   // (Before the first data, Keep open isn't known yet: the launcher keeps the sidebar beside it, its skeleton the start's
   // look, as it always has.)
-  // (The Library takes the sidebar's place and more of the window: with a hidden sidebar it's docked for as long.)
-  const sidebar = ui.pageOutside || ui.sidebarDocked && !pageAlone || ui.library?.open ? 'open' : ui.sidebar === 'open' || ui.sidebar === 'hidden' || ui.sidebar === 'peek' ? ui.sidebar : pinnedOpen || (ui.launcherPage && !state) ? 'open' : 'hidden';
+  // (The Library takes the sidebar's place and more of the window: with a hidden sidebar it's docked for as long, and for as
+  // long as it's sliding in or out: `peek`.)
+  const sidebar = ui.library?.open || ui.library?.peek ? 'open' : sidebarUnder(ui, state);
   const windowId = ui.windowId ?? null;
   const mode = ui.mode ?? 'inpage';
   const full = ui.windowLook === false ? pageAlone : mode === 'fullscreen';

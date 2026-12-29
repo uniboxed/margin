@@ -2739,6 +2739,14 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 /* (In Margin's own window the page slides with it, as for the Library (Tirth, 2026-11-26: "shift the tab content
    similarly"): its left at the panel's edge, its first 56 pt showing, the rest past the window's edge.) */
 .arcadia[m-page-slides]:not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) { --card-shift: round(calc((var(--library-width) - var(--width) + (100vw - 56px - var(--library-width)) * var(--lib-wide)) * var(--lib-p)), 1px); }
+/* (Opened from a hidden sidebar, or left for one: the page moves from its place there and back, as wide as it is there,
+   never beside a sidebar first (behaviors/swipe.ts `overPage`); the sidebar isn't seen meanwhile but as one brought out goes.) */
+.arcadia[m-library-over][m-library-swipe]:not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) { --card-shift: round(calc((var(--library-width) - var(--width)) * var(--lib-p) + var(--m-library-home, 0px) * (1 - var(--lib-p))), 1px); }
+.arcadia[m-library-over][m-page-slides][m-library-swipe]:not([m-sidebar-fixed]) :is(.page, .card-edge, .pane-heads, .launcher-slot, .page-loader, .wall) { right: calc(var(--card-far) - var(--m-library-more, 0px)) !important; }
+.arcadia[data-side="right"][m-library-over][m-page-slides][m-library-swipe]:not([m-sidebar-fixed]) :is(.page, .card-edge, .pane-heads, .launcher-slot, .page-loader, .wall) { right: var(--width) !important; left: calc(var(--card-far) - var(--m-library-more, 0px)) !important; }
+.arcadia:is([m-library-over="hidden"], .library-open[m-library-over])[m-library-swipe]:not(.look-side, .look-lid) .margin-sidebar { visibility: hidden; }
+.arcadia:is([m-library-over="hidden"], .library-open[m-library-over])[m-library-swipe] .margin-sidebar > .side { visibility: hidden; }
+.arcadia[m-library-over="gone"] .margin-sidebar { transition: none !important; }
 /* (Over the page card's edge and shadow too: the page under it, a sliver of it showing at the right, as Arc's.) */
 .arcadia.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; box-shadow: 1px 0 7px rgba(0, 0, 0, 0.18); }
 /* (In Margin's own window the page slides out beside the panel (fix/library-follow): no shadow between them, the
@@ -2993,6 +3001,7 @@ a.lc-row:hover { background: var(--hover); }
 .quick-site, .quick-source { font-size: .9em; opacity: .7; }
 .quick-source { flex: none; margin-left: auto; }
 
+.lib-link:focus-visible { outline: 2px solid color-mix(in srgb, currentColor 45%, transparent); outline-offset: -2px; }
 .lib-ranges { flex: none; display: flex; flex-wrap: wrap; gap: 2px; padding: 0 8px 8px; }
 .lib-range { flex: 1; padding: 7px 4px; font-size: 12px; font-weight: 500; white-space: nowrap; border-radius: 8px; }
 .lib-range:hover, .lib-filter:hover { background: var(--hover); color: var(--fg); }
