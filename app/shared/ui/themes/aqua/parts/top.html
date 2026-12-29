@@ -7,7 +7,7 @@
       </m-window-controls>
       <m-drag-region class="spacer"></m-drag-region>
       <span class="caption" aria-hidden="true">
-        <span class="caption-page docked-only"><m-if test="tab.title"><m-if test="tab.icon"><img class="caption-icon" alt="" m-icon="{{tab.icon}}"></m-if><span class="caption-words">{{tab.title}}</span><m-else><span class="caption-words" data-swipe-swap>{{space.name}}</span></m-else></m-if></span>
+        <span class="caption-page docked-only"><m-if test="tab.title"><m-if test="tab.icon"><img class="caption-icon" alt="" m-icon="{{tab.icon}}"></m-if><span class="caption-words caption-tab">{{tab.title}}</span></m-if><span class="caption-words caption-fallback" data-swipe-swap>{{space.name}}</span></span>
         <span class="caption-words caption-space">Margin</span>
       </span>
       <m-if test="window.pinnedOpen">
