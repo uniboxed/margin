@@ -991,3 +991,6 @@ fn the_first_letter_warms_it_up_once() {
 
 #[path = "real_tests.rs"]
 mod real;
+
+#[path = "wishes_tests.rs"]
+mod wishes;

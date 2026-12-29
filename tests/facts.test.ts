@@ -9,6 +9,7 @@ import { themeOptions } from '../app/shared/ui/theme-options.ts';
 import { ACTIONS } from '../app/shared/ui/actions.ts';
 import { format } from '../extension/shared/shortcuts.ts';
 import { chapters } from '../scripts/facts-help.ts';
+import { wishes, trial } from '../scripts/ask-try.ts';
 import { FACTS_FILE, facts, form } from '../scripts/facts.ts';
 import { APP_FILES } from '../scripts/build.ts';
 
@@ -143,4 +144,39 @@ test('handwritten help cannot assume a vanished control, a command, a key or a m
   for (const action of ['tabsAtTop', 'syncSpaces', 'cmd:tabs-at-top']) {
     assert.throws(() => chapters(lines, [...actions, action], browsers, 'mac'), /may now do it/);
   }
+});
+
+test('the fixed wishes specify real answers or steps, and the trial needs a separate, explicit start', () => {
+  const { lines } = facts('mac');
+  assert.deepEqual([wishes.themes.length, wishes.other.length], [60, 49]);
+  assert.ok(wishes.questions.length >= 130);
+  const all = Object.values(wishes).flat();
+  assert.equal(new Set(all.map((r) => r.ask)).size, all.length);
+  const source = read('app/shared/core/src/chat/steps.rs');
+  for (const row of wishes.questions) assert.ok(lines.some((l) => l.id === row.fact), row.ask);
+  for (const row of [...wishes.themes, ...wishes.other]) {
+    if (!row.step) { assert.ok(row.reply, row.ask); continue; }
+    assert.ok(source.includes(`name: "${row.step.do}"`), row.ask);
+    if (row.step.do === 'change_setting') assert.ok(lines.some((l) => l.id === row.step?.setting && l.kind === 'setting'), row.ask);
+    if ((row.step.do === 'make_theme' || row.step.do === 'change_theme') && lines.some((l) => l.kind === 'field')) {
+      for (const [id, value] of Object.entries(row.step)) {
+        if (id === 'do' || id === 'name') continue;
+        const field = lines.find((l) => l.kind === 'field' && l.id === id);
+        assert.ok(field, `${row.ask}: ${id}`);
+        if (field.form === 'steps' && typeof value === 'number') assert.ok([-2, -1, 1, 2].includes(value));
+        else if (field.form === 'color' && String(value).startsWith('#')) assert.match(String(value), /^#[a-f0-9]{6}$/i);
+        else assert.ok(field.values?.some((v) => v.id === value), `${row.ask}: ${id} = ${value}`);
+      }
+    }
+  }
+  const trialSet = trial(['sample']);
+  assert.equal(trialSet.count, all.length);
+  assert.equal(trialSet.run, false);
+  assert.doesNotMatch(trialSet.data, /margin|\/Users\/|@[\w.]+\./i);
+  assert.match(trialSet.data, /Harbor/);
+  const first = trial(['sample', '--only', 'questions', '--first', '2', '--count', '1']);
+  assert.deepEqual(JSON.parse(first.data).rows, [wishes.questions[1]]);
+  assert.throws(() => trial(['sample', '--count', '0']));
+  assert.throws(() => trial(['sample', '--only', 'else']));
+  assert.throws(() => trial(['sample', '--first', '0']));
 });
