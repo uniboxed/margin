@@ -314,6 +314,8 @@ uint8_t *margin_chat_call(MarginChat *chat, const MarginLibrary *library, const 
 // JSON only when there's more (else NULL). The facade's fields typed: `rows` (each to a sink, its texts valid during
 // the call) and `edit_row`.
 typedef struct MarginSession MarginSession;
+// Like margin_chat_call, with the window's rows and library read straight from its session.
+uint8_t *margin_chat_window(MarginChat *chat, const MarginSession *session, const uint8_t *request, size_t len, size_t *out_len);
 typedef struct MarginPortOut MarginPortOut;
 typedef struct MarginBytes { const uint8_t *ptr; size_t len; } MarginBytes;
 typedef struct MarginPortArgs { int64_t window; bool has_window; bool flag; MarginBytes a; MarginBytes b; MarginBytes c; } MarginPortArgs;

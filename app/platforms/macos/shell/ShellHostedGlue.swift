@@ -349,6 +349,18 @@ extension Shell {
         }
         source.onTheme = { [weak self] name, payload, window in self?.themeAsked(name, payload, window: window) }
         source.onBrief = { [weak self] name, payload, window in self?.briefAsked(name, payload, window: window) }
+        source.onAsk = { [weak self] event, window in
+            self?.askFromPage(event, window: window) ?? ["ok": false, "code": "gone"]
+        }
+        source.onHistoryClear = { [weak self] payload in
+            guard let self else { return }
+            var event: JSONObject = ["clear": true]
+            if payload["range"] as? String == "hour" { event["since"] = self.library.now() - 3_600_000 }
+            if payload["range"] as? String == "today" { event["since"] = payload["since"] }
+            if let asking = self.asking { asking.take([event]) }
+            else { ShellAsk(self).take([event]) }
+        }
+        source.onHand = { [weak self] name in self?.asking?.changed(name) }
         source.onSuggest = { [weak self] fetch in self?.fetchSuggestions(fetch) }
         source.onNewWindow = { [weak self] from in
             guard let windows = self?.marginWindows else { return }
@@ -398,15 +410,11 @@ extension Shell {
             (self?.host?.switching ?? false, session?.resuming != nil)
         }
         windows.switching = { [weak self] in self?.host?.switching ?? false }
-        windows.onIntelligence = { [weak self] controller, tab in self?.showChat(controller, tab: tab) }
-        windows.onLook = { [weak self] controller in
-            if let chat = self?.chatPanel, chat.source.window == controller.id { chat.wear(controller.look) }
-        }
         windows.askOn = { [weak self] in self?.smartEnabled("smartAsk") == true }
-        windows.canAsk = { [weak self] controller in self?.smartEnabled("smartAsk") == true && self?.chatSource(controller) != nil }
+        windows.showAsk(smartEnabled("smartAsk"))
         windows.onRecordsKeys = { [weak self] in self?.updateHostedKeys() }
         windows.onClosed = { [weak self, weak session] id, quitting in
-            if self?.chatPanel?.source.window == id { self?.chatPanel?.close() }
+            self?.asking?.closed(id)
             self?.cardFixes?.card(id, nil, nil) // (its card went with it)
             session?.windowClosed(id, quitting: quitting)
         }
@@ -415,12 +423,10 @@ extension Shell {
         session.onChange = { [weak self] in
             changed?()
             guard let self else { return }
-            self.checkChat()
             self.briefSettings.activity.changed(self)
         }
         library.observe { [weak self] collections in
             guard let self else { return }
-            self.checkChat()
             if collections.contains("spaces") {
                 self.briefSettings.activity.forgetMissingSpaces(Set(self.library.spaces().map(\.id)))
             }
@@ -675,11 +681,7 @@ extension Shell {
         // (Each press said, never a held key's repeats: whether a key reached Margin at all is then in its log, 2026-11-19:
         // ⌥⌘↓ after Journal's Touch ID prompt did nothing and the log couldn't say whether Margin heard it.)
         if !isRepeat { Diagnostics.note("Margin's key: \(command.rawValue), the front app \(apps.frontPid.flatMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier } ?? "unread")") }
-        // (Ask's own panel is its page's, as any key of Margin's; the chat there was before, a window of the app's.)
-        if command == .askIntelligence, !AppFeature.here.contains(.ask) {
-            if let w = hosted?.keysWindow().flatMap({ id in windows.controllers.first { $0.id == id } }) { showChat(w, tab: nil) }
-            return
-        }
+        if command == .askIntelligence, !smartEnabled("smartAsk") { return }
         // (Which window, what its page is told, and when not at all, is the core's: core/session/app_keys.rs.)
         guard let r = hosted?.runKey(command.rawValue, isRepeat: isRepeat) else { return }
         if r["refused"] != nil { return }

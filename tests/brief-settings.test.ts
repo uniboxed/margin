@@ -188,7 +188,7 @@ test('the Settings page: Brief is a category only in Margin.app\'s own window on
 test('Ask in the active row\'s menu: with Smart Intelligence and Ask on only', () => {
   const s = plainState({ tabs: [{ id: 2, index: 0, url: 'https://example.com', title: 'Example', active: true }] });
   const vm = buildViewModel({ state: s, ui: { windowId: 1, tabId: 2 } });
-  const asks = (settings: Record<string, unknown>, features: Record<string, unknown> | null = { briefAi: {} }) =>
+  const asks = (settings: Record<string, unknown>, features: Record<string, unknown> | null = { ask: true }) =>
     menuItems({ kind: 'tab', id: 2 }, { state: { ...s, settings: { ...s.settings, ...settings } }, space: vm.space, features }).some((i) => i.action === 'tab.ask');
   assert.ok(asks({}));
   assert.ok(!asks({ smartAsk: false }) && !asks({ smartIntelligence: false }) && asks({ smartLocal: false }));
@@ -213,7 +213,7 @@ test('the app host: Brief\'s requests in Margin.app\'s window on the Mac only, c
   const host = createAppHost({ hello, post: async (op: string, body: Record<string, any> = {}) => { posts.push({ op, ...body }); return null; }, onMessage: (m) => got.push(m) });
   const told = (): any => (host.platform.features as any).briefAi;
   assert.deepEqual(told(), {}, 'offered, nothing told yet');
-  assert.equal(host.perform('intelligence.open', { tabId: 14, question: 'untrusted', page: true }), true);
+  assert.equal(host.perform('intelligence.open', { tabId: 14, question: 'untrusted', page: true }), false);
   assert.equal(host.perform('intelligence.open', { tabId: 'wrong' }), false);
   assert.equal(host.perform('brief.ai.open'), true);
   assert.equal(host.perform('brief.ai.set', { tier: 'small', backend: 'anthropic' }), true);
@@ -228,7 +228,7 @@ test('the app host: Brief\'s requests in Margin.app\'s window on the Mac only, c
   assert.deepEqual([host.perform('keys.recording', { on: true }), host.perform('keys.recording', {}), host.perform('keys.recording', { on: false, extra: 1 })], [true, false, true]);
   await tick();
   assert.deepEqual(posts.filter((p) => p.op === 'perform').map((p) => [p.name, p.arg]), [
-    ['intelligence.open', { tabId: 14 }], ['brief.ai.open', {}], ['brief.ai.set', { tier: 'small', backend: 'anthropic' }], ['brief.ai.ask', { backend: 'anthropic', what: 'key' }],
+    ['brief.ai.open', {}], ['brief.ai.set', { tier: 'small', backend: 'anthropic' }], ['brief.ai.ask', { backend: 'anthropic', what: 'key' }],
     ['brief.ai.forget', { backend: 'anthropic' }], ['keys.recording', { on: true }], ['keys.recording', { on: false }],
   ]);
   assert.ok(!JSON.stringify(posts).includes('sk-not-sent'), 'a key never goes from the page');

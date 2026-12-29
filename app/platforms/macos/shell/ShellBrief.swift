@@ -25,7 +25,7 @@ final class BriefSettings {
     var keys: (has: (String) -> Bool, save: (String, String) -> Bool, remove: (String) -> Bool)
     var onDevice: () -> Bool
     // Something uses the AI chosen for each task, so Settings offers the choice, its test and its keys. Nothing yet: the
-    // Brief and Ask use the Mac's own model (decisions/2026-12-28-settings.md).
+    // Brief uses the Mac's own model. Ask makes its own choice.
     var offersProviders = false
 
     init(ai: BriefAI = BriefAI(), prompt: ((_ title: String, _ text: String, _ initial: String, _ placeholder: String, _ secure: Bool, _ then: @escaping (String?) -> Void) -> Void)? = nil,
@@ -226,7 +226,7 @@ enum BriefPrompt {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = text
-        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: secure ? "Save Key" : "Save")
         alert.addButton(withTitle: "Cancel")
         let field: NSTextField = secure ? NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24)) : NSTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
         field.stringValue = initial
@@ -256,7 +256,7 @@ extension Shell {
     // Margin's settings changed (Settings' own writes: the library's observers aren't told of them): a conversation goes
     // with Ask, and the morning's timer follows its switch.
     func smartSettingsChanged() {
-        checkChat()
+        askSettingsChanged()
         briefSettings.morning.settingsChanged(self)
     }
 

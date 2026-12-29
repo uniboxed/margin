@@ -13,6 +13,7 @@
 //! | `{ tool: "x", pass, name, args }` | an AI that works itself uses a step ([`super::tools`]) |
 //! | `{ timer: "quiet" }` | the time asked for is over |
 //! | `{ online }`, `{ mac: "ready" \| "off" \| "coming" \| "cannot" }`, `{ keys: ["openai"] }`, `{ server: [program, …] }` | what only the platform knows; at the start and when it changes |
+//! | `{ local: 11434, models: ["…"] }` | a server on this Mac, or zero if none answered |
 //! | `{ changed: "Closed Invoice" }` | the person did something themselves meanwhile |
 //! | `{ sleep: true }`, `{ quit: true }`, `{ off: true }`, `{ clear: true }` | the Mac sleeps; Margin ends; Ask is switched off; the history was cleared |
 //!
@@ -23,6 +24,7 @@
 //! | `{ start: 7, program, args, env, dir }` | a program started, in a process group of its own, with these surroundings and no others |
 //! | `{ write: 7, line }`, `{ write: 7, text }`, `{ end: 7 }` | a line, or a text as it is, to it; its whole group ended |
 //! | `{ http: 3, request }`, `{ drop: 3 }`, `{ apple: 3, ask }` | a request, dropped; the Mac's own model |
+//! | `{ findLocal: [11434, 1234] }` | look for models on the loopback address at these ports |
 //! | `{ do: "13.0", type, payload }` | a request as the page would send it, through the same door |
 //! | `{ open: "https://…" }` | a page, in Margin itself |
 //! | `{ timer: "quiet", in: 120000 }` | one timer of each name: a new one takes its place, `in: 0` ends it |
@@ -271,6 +273,7 @@ pub struct Machine {
     nearly: HashSet<String>,
     online: bool,
     keys: Vec<String>,
+    local_port: u16,
     server: Option<(String, Vec<String>)>,
     /// The groups of changes the library's undo still knows.
     groups: HashSet<String>,
@@ -322,6 +325,7 @@ impl Machine {
             nearly: HashSet::new(),
             online: true,
             keys: vec![],
+            local_port: 0,
             server: None,
             groups: HashSet::new(),
             sent: None,
@@ -374,6 +378,17 @@ impl Machine {
                 let at = if self.keys.iter().any(|k| k == p.id) { At::Ready } else { At::NoKey };
                 self.is_at(p.id, at, w, &mut out);
             }
+        } else if let Some(port) = json::int(event.get("local")) {
+            if self.choice.now.port == 0 && self.stands["local"].at == At::Looking {
+                let models = models::listed(event.get("models"));
+                let ready = matches!(port, 11434 | 1234) && !models.is_empty();
+                self.local_port = if ready { port as u16 } else { 0 };
+                if let Some(s) = self.stands.get_mut("local") {
+                    s.models = if ready { models } else { vec![] };
+                    s.listed = ready.then_some(w.now);
+                }
+                self.is_at("local", if ready { At::Ready } else { At::NoServer }, w, &mut out);
+            }
         } else if let Some(server) = json::array(event.get("server")) {
             let mut words = server.iter().filter_map(Value::as_str).map(str::to_owned);
             self.server = words.next().map(|program| (program, words.collect()));
@@ -387,18 +402,32 @@ impl Machine {
             self.stop(w, &mut out);
             self.end(&mut out);
             out.push(timer("quiet", 0.0));
-            if told("off") {
-                for s in self.stands.values_mut() {
-                    if let Some((job, _)) = s.job.take() {
-                        out.push(json!({ "end": job }));
-                    }
-                    (s.at, s.heard) = (At::Unknown, String::new());
+            // A lookup or sign-in killed at sleep will never send a completion. Keep the
+            // conversation and let the next press look again instead of waiting forever.
+            for s in self.stands.values_mut() {
+                if let Some((job, _)) = s.job.take() {
+                    out.push(json!({ "end": job }));
+                }
+                if s.at.is_busy() || told("off") {
+                    (s.at, s.heard, s.page) = (At::Unknown, String::new(), None);
+                    self.rows = true;
                 }
             }
         } else if told("clear") {
-            self.leave(w, &mut out);
-            self.log.clear();
-            self.begin(Talk::new(w.now), w);
+            let since = json::num(event.get("since"));
+            let current = since.is_none_or(|at| self.talk.at >= at);
+            if current {
+                self.leave(w, &mut out);
+            }
+            match since {
+                Some(at) => self.log.clear_since(at),
+                None => self.log.clear(),
+            }
+            if current {
+                self.begin(Talk::new(w.now), w);
+            } else {
+                self.all(w);
+            }
         }
         self.next_list(w, &mut out);
         self.flush(w, &mut out);
@@ -800,8 +829,15 @@ impl Machine {
             // (Its state comes from the platform.)
             Speaks::Apple => return,
             Speaks::Http if p.id == "local" => {
-                let at = if self.choice.now.port == 0 { At::NoServer } else { At::Ready };
-                return self.is_at(p.id, at, w, out);
+                self.local_port = self.choice.now.port;
+                if let Some(s) = self.stands.get_mut(p.id) {
+                    s.models.clear();
+                }
+                if self.local_port == 0 {
+                    out.push(json!({ "findLocal": [11434, 1234] }));
+                    return self.is_at(p.id, At::Looking, w, out);
+                }
+                return self.is_at(p.id, At::Ready, w, out);
             }
             Speaks::Http => {
                 let at = if self.keys.iter().any(|k| k == p.id) { At::Ready } else { At::NoKey };
@@ -814,7 +850,9 @@ impl Machine {
             .places(&self.here.home, &self.here.folders, self.here.system)
             .into_iter()
             .find(|f| std::path::Path::new(f).is_file());
+        let verify = self.awaiting_signature(p).exists();
         let Some(s) = self.stands.get_mut(p.id) else { return };
+        s.got |= verify;
         s.program = program;
         if s.program.is_none() {
             let at = if s.got { At::NotGot } else { At::Missing };
@@ -822,6 +860,8 @@ impl Machine {
         }
         // (What Margin got itself is looked at before it's ever started.)
         let first = if s.got && self.here.system == System::Mac { Job::Signer } else { Job::Version };
+        // After an interrupted Get, another window can open Ask before the signature
+        // check ends. It must see the lookup in progress and not start a second one.
         if s.at != At::Getting {
             s.at = At::Looking;
         }
@@ -865,13 +905,23 @@ impl Machine {
         }
         let env: Object = env.into_iter().map(|(k, v)| (k, v.into())).collect();
         let dir = self.folder(p, &self.here.app.clone());
-        out.push(json!({ "start": self.last, "program": program, "args": args, "env": env, "dir": dir }));
+        let mut call = json!({ "start": self.last, "program": program, "args": args, "env": env, "dir": dir });
+        if job == Job::SignIn {
+            call["signIn"] = true.into();
+        }
+        out.push(call);
     }
 
     /// Where its maker's installer is kept while it's got.
     fn installer(&self, p: &Provider) -> PathBuf {
         let end = if self.here.system == System::Windows { ".ps1" } else { "" };
         self.here.root.join("Chat").join(format!("get-{}{end}", p.id))
+    }
+
+    // An installer can leave a program behind even if it failed or was stopped. Until the
+    // maker's signature has passed, a later look (even after a restart) must check it first.
+    fn awaiting_signature(&self, p: &Provider) -> PathBuf {
+        self.installer(p).with_extension("verify")
     }
 
     /// A folder of Margin's for an AI's program, there and empty of anything of the person's.
@@ -905,6 +955,9 @@ impl Machine {
     }
 
     fn setup(&mut self, p: &'static Provider, step: &str, code: &str, w: &World, out: &mut Outs) {
+        if step == "sign_in" && self.awaiting_signature(p).exists() {
+            return;
+        }
         let signing_in = self.stands.values().any(|s| matches!(s.at, At::SigningIn | At::Checking));
         let Some(s) = self.stands.get_mut(p.id) else { return };
         self.rows = true;
@@ -987,10 +1040,16 @@ impl Machine {
         let got = s.got;
         let file = self.installer(p);
         let mut then = setup::next(p, job, code, &text, got);
-        if then == Next::Run(Job::Install) && !setup::is_script(&file, self.here.system) {
+        if then == Next::Run(Job::Install)
+            && (!setup::is_script(&file, self.here.system)
+                || (self.here.system == System::Mac && std::fs::write(self.awaiting_signature(p), []).is_err()))
+        {
             then = Next::Is(At::NotGot);
         }
-        if matches!(job, Job::Install) {
+        if job == Job::Signer && code == 0 {
+            let _ = std::fs::remove_file(self.awaiting_signature(p));
+        }
+        if job == Job::Install || (job == Job::Load && then != Next::Run(Job::Install)) {
             let _ = std::fs::remove_file(&file);
         }
         match then {
@@ -1150,9 +1209,10 @@ impl Machine {
             o.ai.id == p.id
                 && o.why == For::Talk
                 && !o.stopping
-                && (!p.works_itself || o.turns == 0)
                 // (One that was asked nothing yet can take any talk: it's told what was said before.)
                 && (o.turns == 0 || (o.talk == self.talk.id && o.upto == known))
+                // The step server gets a new pass each turn. A first letter can still warm it.
+                && (!p.works_itself || o.turns == 0)
                 && o.turns < TURNS_IN_ONE
                 && o.signs < SIGNS_IN_ONE
                 && o.pick == self.pick(p)
@@ -1173,6 +1233,7 @@ impl Machine {
             args.extend(tools::server_args(&pass));
             (program, args)
         });
+        let steps = server.is_some();
         let run = self.here.root.join("Chat/runs").join(random_word(12));
         let dir = run.join(&self.here.app);
         // Only Grok needs its own sign-in to survive. Keep it separate from its sessions.
@@ -1189,7 +1250,7 @@ impl Machine {
             app: self.here.app.clone(),
             version: self.here.version.clone(),
             opening: opening.text().to_owned(),
-            port: self.choice.now.port,
+            port: self.local_port,
             server,
         };
         let mut wire = wire::wire(p, setup);
@@ -1221,7 +1282,11 @@ impl Machine {
             });
             env.extend(more);
             let env: Object = env.into_iter().map(|(k, v)| (k, v.into())).collect();
-            out.push(json!({ "start": id, "program": program, "args": args, "env": env, "dir": dir }));
+            let mut run = json!({ "start": id, "program": program, "args": args, "env": env, "dir": dir });
+            if steps {
+                run["steps"] = true.into();
+            }
+            out.push(run);
         }
         let begin = if why == For::SignIn { wire.sign_in() } else { wire.begin() };
         self.open = Some(Open {
@@ -1310,7 +1375,8 @@ impl Machine {
                 s.heard.push_str(text);
             }
             // (Its maker's page, for Open Again; its program opens it itself.)
-            if s.at == At::SigningIn && s.page.is_none() {
+            // A piece can end in the middle of the address, including its query string.
+            if s.at == At::SigningIn {
                 s.page = provider(ai).and_then(|p| setup::page_in(p, &s.heard));
             }
             return;

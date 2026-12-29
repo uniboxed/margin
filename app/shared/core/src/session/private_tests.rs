@@ -132,6 +132,18 @@ fn gone(s: &Session, world: &World, host: &str) -> Vec<Command> {
 }
 
 #[test]
+fn no_ask_request_from_a_private_window_even_as_it_opens() {
+    let (s, _world, _lib) = world("chrome");
+    assert_eq!(ui(&s, "ask.open", json!({})).reply.unwrap()["route"], "chat");
+    let _ = ui(&s, "private.open", json!({}));
+    for name in crate::chat::NAMES {
+        let reply = ui(&s, name, json!({})).reply.unwrap();
+        assert_eq!(reply["route"], "answer", "{name}");
+        assert_eq!(reply["value"]["ok"], false);
+    }
+}
+
+#[test]
 fn a_private_window_has_its_row_at_once_and_is_asked_of_the_spaces_own_copy() {
     for (browser, app) in
         [("chrome", "com.google.Chrome"), ("edge", "com.microsoft.edgemac"), ("brave", "com.brave.Browser")]
