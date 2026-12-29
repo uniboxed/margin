@@ -107,6 +107,7 @@
 .metro .margin-sidebar .split-row .split-pane-btn:not(.active):active { color: var(--accent-ink); }
 .metro .margin-sidebar .split-pane-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--fg); }
 .metro .margin-sidebar .split-pane-btn > .avatar { display: none; width: 18px; height: 18px; margin: 0; border-radius: 0; }
+.metro .margin-sidebar .private-row > .avatar { flex: none; width: 20px; height: 20px; margin: 0 6px 0 0; border-radius: 0; }
 .metro .margin-sidebar .split-pane-btn > .icon { right: 2px; }
 .metro .margin-sidebar .split-pane-btn > .apart, .metro[m-option] .margin-sidebar .split-pane-btn > .close { display: none; }
 .metro[m-option] .margin-sidebar .split-pane-btn > .apart { display: grid; }

@@ -11,6 +11,8 @@
 .macintosh :is(.tab, .pin, .split-pane-btn) > .avatar { flex: none; width: 16px; height: 16px; }
 /* (An app's has air round it: bigger, so it looks as big.) */
 .macintosh :is(.tab, .pin, .split-pane-btn) > .avatar.app { width: 20px; height: 20px; margin: -2px; }
+/* (A private window's mark: the row's own ink, no picture to turn to black and white.) */
+.macintosh .tab > .avatar.private-mark { border: 0; background: none; color: inherit; clip-path: none; filter: none; mix-blend-mode: normal; }
 .macintosh :is(.tab, .pin, .folder, .split-pane-btn) .title { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .macintosh .pins :is(.pin.nested, .folder) { padding-left: calc(8px + round(down, min(var(--depth, 0) * 16px, 40%), 1px)); }
 .macintosh .tab.child-tab { padding-left: calc(8px + round(down, min(var(--tab-depth, 1) * 16px, 40%), 1px)); }
