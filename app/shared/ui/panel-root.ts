@@ -36,6 +36,25 @@ function lend(host: HTMLElement, root: Element | null, id: string): string {
   return scheme ? `dialog,.panel,.store,.try{color-scheme:${scheme}!important}` : '';
 }
 
+/** A panel in the light or dark its space's ground is drawn in (the theme's root: `m-appearance`), and in the other as that turns with
+ *  the Mac's while the panel is open: taken once, half its words stayed as they were (2026-12-28). None there: the page's own. */
+export function followAppearance(panel: HTMLElement, rt: Rt) {
+  const root = rt.view.rootElement(), win = rt.doc.defaultView;
+  const put = (el: HTMLElement) => { const a = rt.view.rootElement()?.getAttribute('m-appearance'); el.style.colorScheme = a === 'light' || a === 'dark' ? a : ''; };
+  put(panel);
+  if (!root || !win) return;
+  let at = following.get(rt);
+  if (!at) {
+    const open = new Set<HTMLElement>();
+    at = { open, seen: new win.MutationObserver(() => { for (const el of open) if (el.isConnected) put(el); else open.delete(el); }) };
+    following.set(rt, at);
+  }
+  for (const el of at.open) if (!el.isConnected) at.open.delete(el);
+  at.open.add(panel);
+  at.seen.observe(root, { attributes: true, attributeFilter: ['m-appearance'] });
+}
+const following = new WeakMap<Rt, { open: Set<HTMLElement>, seen: MutationObserver }>();
+
 export function panelAt(host: Element) {
   return panels.get(host);
 }

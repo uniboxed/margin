@@ -9,7 +9,7 @@
 // light or dark are the theme's as for Margin's other panels (ui/easel-style.ts `panelTokens`). What opens it, and what a pick does: ui/behaviors/icon-picker.ts.
 import { panelTheme, panelTokens } from '../easel-style.ts';
 import { iconsIn, isEmoji } from '../icon-text.ts';
-import { panelRoot, placePanel } from '../panel-root.ts';
+import { followAppearance, panelRoot, placePanel } from '../panel-root.ts';
 import { marginStyle } from '../own-surfaces.ts';
 import { PINNED } from '../picker/panel.ts';
 import type { Rt } from '../runtime.ts';
@@ -88,8 +88,7 @@ export function createIconPanel({ rt, value, near, pick, close }: {
   const root = panelRoot(host, rt, 'icon-picker', CSS);
   const place = el('style'); // (where it is: from inside, after the pin and in its layer)
   const panel = el('div', { class: 'panel', role: 'dialog', 'aria-label': ICON_WORDS.title });
-  const appearance = view.rootElement()?.getAttribute('m-appearance');
-  if (appearance === 'light' || appearance === 'dark') panel.style.colorScheme = appearance;
+  followAppearance(panel, rt);
   panelTheme(panel, rt.themeInfo.id, rt.state?.settings);
   const field = el('input', { type: 'text', placeholder: ICON_WORDS.search, 'aria-label': ICON_WORDS.search, role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'list', 'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: 'false' });
   const none = el('button', { type: 'button', class: 'none' }, ICON_WORDS.none);

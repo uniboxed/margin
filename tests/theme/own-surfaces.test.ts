@@ -31,6 +31,7 @@ for (const [engineName, engine] of ENGINES) {
             const box = await openOwn(page, view);
             for (const mode of ['light', 'dark'] as const) {
               await page.emulateMedia({ colorScheme: mode });
+              await page.evaluate(() => T.rtFrames(2)); // (a ground Margin draws follows with the next frame)
               const it = await readOwn(view, box);
               wrong.push(...[...it.poor, ...it.out].map((w) => `${mode} ${w}`));
               if (mode === 'light') controls.set(view, new Set(it.controls));

@@ -2,7 +2,7 @@ import { curated, look, lookName, readLook, shareLook, type Look } from '../../.
 import { boosts, boostSite, cases, fonts, initialBoost, sizes, tones, type Boost } from '../../../../extension/shared/boosts.ts';
 import { menuGlyphs } from '../compact-glyphs.ts';
 import { PANEL_STYLE, panelTheme } from '../easel-style.ts';
-import { panelRoot, placePanel } from '../panel-root.ts';
+import { followAppearance, panelRoot, placePanel } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
 import { drawMark } from '../look-marks.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
@@ -130,8 +130,7 @@ export function installBoosts(rt: Rt) {
     panelTheme(dialog, rt.themeInfo.id, rt.state?.settings);
     dialog.classList.toggle('right', rt.vm?.window.side !== 'right');
     dialog.style.setProperty('--m-tint', rt.vm?.space.color || '#bac7fd');
-    const appearance = rt.view.rootElement()?.getAttribute('m-appearance');
-    if (appearance === 'light' || appearance === 'dark') dialog.style.colorScheme = appearance;
+    followAppearance(dialog, rt);
     const main = el('main'), header = el('header'), body = el('section'), footer = el('footer');
     const error = el('small');
     error.setAttribute('role', 'alert');

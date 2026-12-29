@@ -1,6 +1,6 @@
 // Boards live in Margin's library, outside a theme's view model. A single panel owns editing and input.
 import { identify, documentDrawing, mergeDrawing, type DocumentDrawing } from '../shared-easel.ts';
-import { panelRoot, placePanel } from '../panel-root.ts';
+import { followAppearance, panelRoot, placePanel } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
 import { EASEL_STYLE, BOARD_ICONS, panelTheme } from '../easel-style.ts';
 
@@ -75,8 +75,7 @@ function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
   dialog.setAttribute('aria-label', 'Easels');
   panelTheme(dialog, rt.themeInfo.id, rt.state?.settings);
   dialog.style.setProperty('--m-tint', rt.vm?.space.color || '#b9bdfe');
-  const appearance = rt.view.rootElement()?.getAttribute('m-appearance');
-  if (appearance === 'light' || appearance === 'dark') dialog.style.colorScheme = appearance;
+  followAppearance(dialog, rt);
   const main = el('main');
   const header = el('header');
   const status = el('output');
