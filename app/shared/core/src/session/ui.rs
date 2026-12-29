@@ -12,7 +12,7 @@ use super::target::Target;
 use super::unicode::{COMPOSED_EXTEND, GRAPHEME_EXTEND, contains_characters, has};
 use super::{Core, suggest, swift_int};
 use crate::json::{self, Object};
-use crate::library::actions::undo;
+use crate::library::{actions::undo, changes};
 
 /// Safari's default engine, Google's.
 pub const GOOGLE: &str = "https://www.google.com/search?client=safari&rls=en&q=%s&ie=UTF-8&oe=UTF-8";
@@ -194,6 +194,10 @@ impl Core {
             | "brief.ai.forget" | "brief.ai.test" => {
                 return json!({ "route": "brief", "name": kind, "payload": payload, "window": window });
             }
+            // Ask and the AIs (chat/mod.rs), and a theme's list of changes (library/changes.rs): their own modules say
+            // where each goes, on every OS the same.
+            name if crate::chat::NAMES.contains(&name) => return crate::chat::asked(name, &payload, window),
+            name if changes::NAMES.contains(&name) => return changes::asked(name, &payload, window),
             "copyUrl" => {
                 let mut out = ok();
                 if let Some(url) = json::string(payload.get("url")).filter(|u| !u.is_empty()) {

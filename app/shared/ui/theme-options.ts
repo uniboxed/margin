@@ -8,6 +8,7 @@
 // chosen is exactly the sheet it was. Only a built-in theme's numbers are known well enough for all of them (`offered`);
 // another's type sizes can be changed, whatever it is. What one theme alone has (its color schemes, its pattern):
 // ui/theme-own-options.ts. tests/theme/theme-options.test.ts draws each choice in each theme.
+import { wornId, type Worn } from './theme-names.ts';
 import { hexToRgb, oklch, oklchExtended, oklchOf, rgbToHex, type Rgb } from './color.ts';
 import { PACKAGE_THEMES } from './themes/packages.ts';
 import { ownCss, ownOptions, painted, type OwnChosen, type OwnId } from './theme-own-options.ts';
@@ -136,15 +137,15 @@ export function chosenFor(id: string, saved: unknown): Chosen {
 /** The patch that puts every option of theme `id` back to the theme's own. */
 export const resetPatch = (id: string) => Object.fromEntries(themeOptions(id, { scheme: true }).map((o) => [o.key, null]));
 
-/** The light or dark chosen for theme `id` (`settings.themes`), or null: the system's. */
-export function schemeOf(settings: unknown, id: string | null | undefined): 'light' | 'dark' | null {
-  const own = id && settings && typeof settings === 'object' ? (settings as { themes?: Record<string, unknown> }).themes?.[id] : null;
-  const v = own && typeof own === 'object' && PACKAGE_THEMES.includes(id!) ? (own as Record<string, unknown>)[optionKey('scheme')] : null;
+/** The light or dark chosen for a theme (`settings.themes`), or null: the system's. */
+export function schemeOf(settings: unknown, theme: Worn | null | undefined): 'light' | 'dark' | null {
+  const own = theme && settings && typeof settings === 'object' ? (settings as { themes?: Record<string, unknown> }).themes?.[wornId(theme)] : null;
+  const v = own && typeof own === 'object' && PACKAGE_THEMES.includes(theme!.id) ? (own as Record<string, unknown>)[optionKey('scheme')] : null;
   return v === 'light' || v === 'dark' ? v : null;
 }
 
-/** What was chosen for theme `id` (`settings.themes`). */
-export const chosenOf = (settings: unknown, id: string): Chosen => chosenFor(id, (settings as { themes?: Record<string, unknown> } | null)?.themes?.[id]);
+/** What was chosen for a theme (`settings.themes`). */
+export const chosenOf = (settings: unknown, theme: Worn): Chosen => chosenFor(theme.id, (settings as { themes?: Record<string, unknown> } | null)?.themes?.[wornId(theme)]);
 
 /** The accent chosen for theme `id` as Margin's own pages draw it: to be read on their light and their dark (a CSS color);
  *  null: none chosen, theirs. `space`: the color of the space shown. */

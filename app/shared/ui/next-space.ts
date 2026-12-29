@@ -24,6 +24,7 @@ import { baseSheet, baseSheetIn } from './render.ts';
 import type { Scheme } from './scheme-css.ts';
 import { ownPageOf, spaceFrontRow, spaceShowsSplit, type OwnPage } from './picks.ts';
 import { spaceDark, spaceThemeId, spaceThemesOn } from './space-theme.ts';
+import { wornId } from './theme-names.ts';
 import { markHover } from './hover-marks.ts';
 import { FADE_MS, REVEAL_MS, keptSize, mixArea, revealCircle, revealDuration, sameArea, type Cover } from './space-switch-motion.ts';
 
@@ -287,7 +288,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
       layer.runtime = make({ host: hostFor(layer), theme, container: root, ui, still: true, onWarn: () => {} });
     } catch (e) {
       el.remove();
-      log?.(`the next space's theme ${JSON.stringify(theme.id.slice(0, 64))} couldn't be drawn ahead (${e instanceof Error ? e.message : e})`);
+      log?.(`the next space's theme ${JSON.stringify(wornId(theme).slice(0, 64))} couldn't be drawn ahead (${e instanceof Error ? e.message : e})`);
       return null;
     }
     dress(layer);
@@ -362,7 +363,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   /** Nothing goes on, the neighbours are drawn: the one used last is painted. */
   function warmUp() {
     if (warm || !near || sliding || stack.length || layers.some((l) => l.shown)) return;
-    const layer = layers.find((l) => otherTheme(l.space) === l.theme.id);
+    const layer = layers.find((l) => otherTheme(l.space) === wornId(l.theme));
     if (!layer) return;
     warm = layer;
     layer.el.setAttribute('m-ready', '');
@@ -390,7 +391,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     dress(layer);
     if (layer.shown) grounds(layer);
   }
-  const kept = (id: string, theme: string) => layers.find((l) => l.space === id && l.theme.id === theme) ?? null;
+  const kept = (id: string, theme: string) => layers.find((l) => l.space === id && wornId(l.theme) === theme) ?? null;
   const used = (layer: Layer) => { layers.splice(layers.indexOf(layer), 1); layers.unshift(layer); };
   /** The space `id` drawn ahead, while somebody's there. Whether it was drawn now (kept from before, it's brought up to date
    *  as it's needed). `beside`: the ones drawn ahead now, each of which keeps its own. */
@@ -411,7 +412,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     if (!layer) {
       // (Those of the page's own theme go first; then one of the same theme shows this space instead; then the one used
       // longest ago makes room.)
-      for (const l of [...layers]) if (l.theme.id === live().theme && !l.shown) drop(l);
+      for (const l of [...layers]) if (wornId(l.theme) === live().theme && !l.shown) drop(l);
       const spare = layers.length >= LAYERS + stack.length ? layers.filter((l) => !l.shown && !beside.includes(l.space)) : [];
       const again = spare.reverse().find((l) => l.theme === theme);
       if (again) {
@@ -716,7 +717,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
    */
   function come(id: string | null | undefined): boolean {
     const theme = otherTheme(id);
-    if (aim && aim.space === id && aim.theme.id === theme) return true;
+    if (aim && aim.space === id && wornId(aim.theme) === theme) return true;
     const layer = theme ? drawing(id) : null;
     unread = theme && !layer ? id! : null;
     clearTimeout(unreadTimer!);
@@ -841,7 +842,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     if (unread && !aim && !sliding && !(otherTheme(unread) && active(host.getState()) === unread)) { unread = null; holdTurn(false); }
     if (begin && aim && !spaceShowsSplit(host.getState(), aim.space) && switchedTo(aim) && !awaited(aim)) begin();
     // (While it slides in still, the page shows the space it left.)
-    if (aim && (otherTheme(aim.space) !== aim.theme.id || (!sliding && live().space !== aim.space))) return back();
+    if (aim && (otherTheme(aim.space) !== wornId(aim.theme) || (!sliding && live().space !== aim.space))) return back();
     const was = aim && drawnOf.get(aim);
     for (const l of layers) if (l.shown) sync(l);
     if (!way || !aim || drawnOf.get(aim) === was) return;
@@ -901,14 +902,14 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     /** Whether one waits still for what's to be in its page area. */
     get waits() { return !!begin; },
     /** The theme on its way in, or whole, over the page: its id; null: none. */
-    get theme() { return aim?.theme.id ?? null; },
+    get theme() { return aim ? wornId(aim.theme) : null; },
     get whole() { return whole; },
     /** Whether the next one comes in under the app's picture of the window: as it stands then, so once nothing moves in it. */
     get pictures() { return !!picture && !less() && effects(); },
     /** What the page's own drawing, made anew in the theme `theme`, takes the place of: true, it's in front and stays until
      *  `release`; anything else over the page goes. */
     taking(theme: string) {
-      if (!aim || !whole || aim.theme.id !== theme) { if (stack.length) rest(); else unpicture(); return false; }
+      if (!aim || !whole || wornId(aim.theme) !== theme) { if (stack.length) rest(); else unpicture(); return false; }
       clearTimeout(wholeTimer!);
       taken = true;
       conceal(false);
@@ -930,7 +931,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     /** The themes drawn here now (kept read while they are). */
     uses: (theme: LoadedTheme) => layers.some((l) => l.theme === theme),
     /** For the tests: each one kept, its layer, its drawing. */
-    get layers() { return layers.map((l) => ({ space: l.space, theme: l.theme.id, el: l.el, runtime: l.runtime, shown: l.shown })); },
+    get layers() { return layers.map((l) => ({ space: l.space, theme: wornId(l.theme), el: l.el, runtime: l.runtime, shown: l.shown })); },
     destroy() {
       rest();
       clearTimeout(dropTimer!);

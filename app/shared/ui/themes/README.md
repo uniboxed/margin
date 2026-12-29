@@ -1209,6 +1209,8 @@ else is ignored and logged.
   address to edit it, and Return goes there in the same tab), `palette.close`, `palette.run` (a row), `palette.scope`
   (what Tab does: `palette.siteHint`), `palette.forget` (a `deletable` row: its page gone from Margin's history; any
   other row: nothing).
+- Ask's panel over the page: `ask.toggle`; the controls of the theme shown and the list of its changes, in it: `theme.edit`,
+  `theme.changes`. Each only where the app has it; elsewhere they do nothing.
 - Margin's own lists: `activity.history` (the pages visited), `activity.media`, `activity.downloads`.
 - Menus: `menu.open` (`add`: New Folder and New Space; `space`: the space in front's menu, as its name's right-click
   opens it; `tab`: the open tab's, pin's or favorite's, as its row's), `menu.run` (an item), `menu.close`. Set `--m-add-menu: arc` on your root for Arc's "+" instead: New
@@ -1591,6 +1593,7 @@ The one table is `ui/own-surfaces.ts`, and `tests/own-surfaces.test.ts` holds th
 | `boosts` | the Boost editor and gallery | block |
 | `theme-store` | the theme store, and a theme's own page with its options | block, arrangement |
 | `try-bar` | the bar while a theme is tried | block |
+| `ask` | Ask, the theme's controls and its list of changes, over the page on the side away from the sidebar | block |
 | `pip` | picture in picture | tokens |
 | `quit` | the question at ⌘Q | tokens |
 | `chat` | Ask, beside the page | tokens |

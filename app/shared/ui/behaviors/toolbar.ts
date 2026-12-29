@@ -1016,7 +1016,7 @@ export function installToolbar(rt: Rt) {
   const attrs = (el: Element, skip: (n: string) => boolean) =>
     el.getAttributeNames().filter((n) => !skip(n)).sort().map((n) => n + '=' + (n === 'style' ? (el.getAttribute(n) ?? '').replace(/--m-library-[\w-]+:[^;]*;?/g, '') : el.getAttribute(n)));
   function lookKey(el: HTMLElement, root: Element) {
-    return JSON.stringify([rt.themeInfo.id, dark(), attrs(el, (n) => n === 'style' || n === 'm-pane-id' || n.startsWith('m-tools')), attrs(root, () => false)]);
+    return JSON.stringify([rt.themeInfo.worn, dark(), attrs(el, (n) => n === 'style' || n === 'm-pane-id' || n.startsWith('m-tools')), attrs(root, () => false)]);
   }
   function lookOf(el: HTMLElement, root: Element) {
     const key = lookKey(el, root);
@@ -1211,7 +1211,7 @@ export function installToolbar(rt: Rt) {
         if (id === focusedId || !b) continue;
         wanted.add(id);
         const tab = typeof p.tabId === 'number' ? p.tabId : null;
-        const key = JSON.stringify([p.tabId, p.url, p.title, p.host, compact, host.systemDark, strongInk(), rt.themeInfo.id, localAddressOf(rt.state?.apps, appOfItem(p), p.url), facePins(p)]);
+        const key = JSON.stringify([p.tabId, p.url, p.title, p.host, compact, host.systemDark, strongInk(), rt.themeInfo.worn, localAddressOf(rt.state?.apps, appOfItem(p), p.url), facePins(p)]);
         let f = faces.get(id);
         if (!f || f.key !== key || !f.el.isConnected || f.el.parentElement !== page) {
           f?.el.remove();

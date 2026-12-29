@@ -55,3 +55,6 @@ pub mod library;
 // The Brief (docs/BRIEF.md): what happened across the person's work, grouped into efforts; its data and rules (step 1:
 // no AI, no UI).
 pub mod brief;
+
+// Ask: the talk with the AI a person chose (its page: app/shared/ui/ask/).
+pub mod chat;

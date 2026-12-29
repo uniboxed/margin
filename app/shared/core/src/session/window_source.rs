@@ -102,31 +102,46 @@ pub fn drawn_settings(set: &Object, set_themes: &Object, ui: &Object, ui_themes:
     s
 }
 
+/// Themes with settings of their own kept at most (31 built in, and as many made and imported as anyone has), and the
+/// entries of one of [`STRING_MAPS`] (`sidebarSides` has one a theme).
+pub const THEMES_MAX: usize = 200;
+/// Settings kept of one theme at most.
+pub const THEME_KEYS_MAX: usize = 80;
+
 /// A change of Margin's Settings (`updateSettings`'s patch) over what was changed before: its keys, `themes` never
-/// (each theme's are `update_theme_settings`'). Kept: `clean_settings`'.
+/// (each theme's are `update_theme_settings`'). Kept: `clean_settings`'; a map with one entry too many is refused, the
+/// one before it stays.
 pub fn update_settings(ui: &Object, patch: &Object) -> Object {
     let mut out = ui.clone();
     for (k, v) in patch {
-        if k != "themes" {
+        let full = STRING_MAPS.contains(&k.as_str()) && v.as_object().is_some_and(|m| m.len() > THEMES_MAX);
+        if k != "themes" && !full {
             out.insert(k.clone(), v.clone());
         }
     }
     clean_settings(&out)
 }
 
-/// A change of a theme's own settings (`updateThemeSettings`) over what was changed before. Kept:
-/// `clean_theme_settings`'.
+/// A change of a theme's own settings (`updateThemeSettings`) over what was changed before. Kept: `theme_values`'. Only
+/// that theme's are touched: past [`THEMES_MAX`] a new one is refused, never another's dropped for it.
 pub fn update_theme_settings(ui_themes: &Map<String, Value>, theme: &str, patch: &Object) -> Map<String, Value> {
     let mut out = ui_themes.clone();
     let mut own = match out.remove(theme) {
         Some(Value::Object(o)) => o,
+        _ if out.len() >= THEMES_MAX || chars(theme) > 60 => return ui_themes.clone(),
         _ => Map::new(),
     };
     for (k, v) in patch {
-        own.insert(k.clone(), v.clone());
+        // (A new one past the limit: refused, as a theme is. A null only takes one away.)
+        if own.contains_key(k) || own.len() < THEME_KEYS_MAX && theme_value(k, v) {
+            own.insert(k.clone(), v.clone());
+        }
     }
-    out.insert(theme.to_string(), Value::Object(own));
-    clean_theme_settings(&Value::Object(out))
+    let own = theme_values(&own);
+    if !own.is_empty() {
+        out.insert(theme.to_string(), Value::Object(own));
+    }
+    out
 }
 
 fn chars(s: &str) -> usize {
@@ -138,11 +153,12 @@ fn chars(s: &str) -> usize {
 /// 'left' or 'right': app/shared/ui/sidebar-side.ts).
 const STRING_MAPS: [&str; 3] = ["shortcuts", "appKeys", "sidebarSides"];
 
-/// One of [`STRING_MAPS`]' values as it's kept: at most 50 entries, keys up to 60 characters, strings up to 200; None:
-/// not that shape (dropped whole).
+/// One of [`STRING_MAPS`]' values as it's kept: at most [`THEMES_MAX`] entries, keys up to 60 characters, strings up to
+/// 200; None: not that shape (dropped whole).
 fn string_map(v: &Value) -> Option<Value> {
     let Value::Object(map) = v else { return None };
-    let ok = map.len() <= 50 && map.iter().all(|(k, v)| chars(k) <= 60 && v.as_str().is_some_and(|s| chars(s) <= 200));
+    let ok = map.len() <= THEMES_MAX
+        && map.iter().all(|(k, v)| chars(k) <= 60 && v.as_str().is_some_and(|s| chars(s) <= 200));
     ok.then(|| v.clone())
 }
 
@@ -176,38 +192,34 @@ pub fn clean_settings(raw: &Object) -> Object {
     out
 }
 
-/// Each theme's own settings changed in Margin's window as they're kept: at most 50 themes (by id, ids up to 60
-/// characters) of at most 50 settings each (by key, keys up to 60): numbers, switches, strings up to 200 characters.
-/// A theme left with none is dropped.
+/// Whether a theme's setting is one that's kept: its key up to 60 characters; a number, a switch, a string up to 200.
+fn theme_value(key: &str, value: &Value) -> bool {
+    chars(key) <= 60
+        && match value {
+            Value::Number(_) | Value::Bool(_) => true,
+            Value::String(s) => chars(s) <= 200,
+            _ => false,
+        }
+}
+
+/// One theme's own settings as they're kept ([`theme_value`]): at most [`THEME_KEYS_MAX`], by key.
+fn theme_values(raw: &Map<String, Value>) -> Map<String, Value> {
+    let mut keys: Vec<&String> = raw.iter().filter(|(k, v)| theme_value(k, v)).map(|(k, _)| k).collect();
+    keys.sort();
+    keys.into_iter().take(THEME_KEYS_MAX).map(|k| (k.clone(), raw[k].clone())).collect()
+}
+
+/// Each theme's own settings changed in Margin's window as they're kept, read whole (a file's, a seed's): at most
+/// [`THEMES_MAX`] themes (by id, ids up to 60 characters), each [`theme_values`]'. A theme left with none is dropped.
 pub fn clean_theme_settings(raw: &Value) -> Map<String, Value> {
     let Value::Object(raw) = raw else { return Map::new() };
-    let mut ids: Vec<&String> = raw.keys().collect();
+    let mut ids: Vec<&String> = raw.keys().filter(|id| chars(id) <= 60).collect();
     ids.sort();
-    let mut out = Map::new();
-    for id in ids.into_iter().take(50) {
-        let Value::Object(values) = &raw[id] else { continue };
-        if chars(id) > 60 {
-            continue;
-        }
-        let mut keys: Vec<&String> = values
-            .iter()
-            .filter(|(k, v)| {
-                chars(k) <= 60
-                    && match v {
-                        Value::Number(_) | Value::Bool(_) => true,
-                        Value::String(s) => chars(s) <= 200,
-                        _ => false,
-                    }
-            })
-            .map(|(k, _)| k)
-            .collect();
-        keys.sort();
-        let kept: Map<String, Value> = keys.into_iter().take(50).map(|k| (k.clone(), values[k].clone())).collect();
-        if !kept.is_empty() {
-            out.insert(id.clone(), Value::Object(kept));
-        }
-    }
-    out
+    let kept = ids.into_iter().filter_map(|id| {
+        let own = theme_values(raw[id].as_object()?);
+        (!own.is_empty()).then(|| (id.clone(), Value::Object(own)))
+    });
+    kept.take(THEMES_MAX).collect()
 }
 
 #[cfg(test)]
@@ -344,7 +356,8 @@ mod tests {
 
     #[test]
     fn shortcuts_of_a_bad_shape_are_dropped() {
-        let many: Map<String, Value> = (0..51).map(|i| (format!("k{i:02}"), json!("Meta+KeyA"))).collect();
+        let keys =
+            |n: usize| -> Map<String, Value> { (0..n).map(|i| (format!("k{i:03}"), json!("Meta+KeyA"))).collect() };
         let raw = obj(json!({
             "shortcuts": { "nextTab": 3 },
             "appKeys": ["Meta+KeyD"],
@@ -356,14 +369,13 @@ mod tests {
             json!({ "nextTab": "x".repeat(201) }),
             json!({ "k".repeat(61): "Meta+KeyA" }),
             json!({ "nextTab": { "a": 1 } }),
-            Value::Object(many),
+            Value::Object(keys(201)),
         ] {
             assert!(clean_settings(&obj(json!({ "shortcuts": bad.clone() }))).is_empty(), "{bad}");
         }
-        let fifty: Map<String, Value> = (0..50).map(|i| (format!("k{i:02}"), json!("Meta+KeyA"))).collect();
         assert_eq!(
-            clean_settings(&obj(json!({ "appKeys": Value::Object(fifty) })))["appKeys"].as_object().map(Map::len),
-            Some(50)
+            clean_settings(&obj(json!({ "appKeys": Value::Object(keys(200)) })))["appKeys"].as_object().map(Map::len),
+            Some(200)
         );
     }
 
@@ -383,7 +395,37 @@ mod tests {
             &obj(json!({ "w": 300 })),
         );
         assert_eq!(Value::Object(up), json!({ "arcadia": { "w": 300, "h": 1 } }));
-        let many = Value::Object((0..60).map(|i| (format!("t{i:02}"), json!({ "a": i }))).collect());
-        assert_eq!(clean_theme_settings(&many).len(), 50, "at most 50 themes");
+        let many = Value::Object((0..210).map(|i| (format!("t{i:03}"), json!({ "a": i }))).collect());
+        assert_eq!(clean_theme_settings(&many).len(), 200, "at most 200 themes");
+    }
+
+    #[test]
+    fn a_theme_a_setting_and_a_side_too_many_are_refused_and_none_is_dropped_for_them() {
+        let themes =
+            |n: usize| -> Map<String, Value> { (0..n).map(|i| (format!("t{i:03}"), json!({ "a": i }))).collect() };
+        let w = obj(json!({ "w": 1 }));
+        // The 51st theme with a setting of its own: the last by name kept its own (it lost them).
+        let up = update_theme_settings(&themes(50), "arcadia", &w);
+        assert_eq!((up.len(), &up["t049"], &up["arcadia"]), (51, &json!({ "a": 49 }), &json!({ "w": 1 })));
+        // Full: a new one refused, one that's there changed, one taken back makes room.
+        let full = themes(200);
+        assert_eq!(update_theme_settings(&full, "arcadia", &w), full);
+        assert_eq!(update_theme_settings(&full, "t199", &w)["t199"], json!({ "a": 199, "w": 1 }));
+        let less = update_theme_settings(&full, "t000", &obj(json!({ "a": null })));
+        assert_eq!(less.len(), 199);
+        assert_eq!(update_theme_settings(&less, "arcadia", &w).len(), 200);
+        // More than that kept already (a newer Margin's): a change of one leaves the others.
+        assert_eq!(update_theme_settings(&themes(230), "t001", &w).len(), 230);
+        // A theme's own settings the same way.
+        let own: Map<String, Value> = (0..THEME_KEYS_MAX).map(|i| (format!("k{i:03}"), json!(i))).collect();
+        let all = obj(json!({ "arcadia": own }));
+        assert_eq!(update_theme_settings(&all, "arcadia", &obj(json!({ "a": 1 }))), all, "refused, k079 stays");
+        assert_eq!(update_theme_settings(&all, "arcadia", &obj(json!({ "k001": 9 })))["arcadia"]["k001"], 9);
+        // Each theme's own sidebar side: 200, and the one after them leaves the map as it was (it was dropped whole).
+        let sides =
+            |n: usize| -> Value { Value::Object((0..n).map(|i| (format!("t{i:03}"), json!("left"))).collect()) };
+        let at = |n: usize| obj(json!({ "sidebarSides": sides(n) }));
+        assert_eq!(update_settings(&at(50), &at(51)), at(51));
+        assert_eq!(update_settings(&at(200), &at(201)), at(200));
     }
 }

@@ -191,6 +191,8 @@ uint8_t *margin_library_rules(MarginLibrary *library, const uint8_t *name, size_
 // The theme of the space a Margin window shows (its own space's, else the first's), typed (a draw's): its length (over
 // `cap`: ask again), -1: none (the profile's).
 ptrdiff_t margin_library_space_theme(const MarginLibrary *library, int64_t window, uint8_t *buf, size_t cap);
+// The theme `id` is drawn with (one made here: the built-in one it was made of; any other: itself), the same way.
+ptrdiff_t margin_library_theme_base(const MarginLibrary *library, const uint8_t *id, size_t len, uint8_t *buf, size_t cap);
 // The appearance of the space a Margin window shows (its background's, the space found as its theme is): 1 light,
 // 2 dark, 0 none (the system's).
 int32_t margin_library_space_appearance(const MarginLibrary *library, int64_t window);
@@ -514,6 +516,11 @@ ptrdiff_t margin_page_text(const MarginPage *page, uint8_t which, uint8_t *buf, 
 // `rects` of them), 5 chrome (has_rect: controls; drags as rects), 6 focus (flag; flag2: one wanted the keys before), 7 counts (a, b), 8 the pointer's
 // wants, 9 full screen, 10 resizing (flag on, flag2 divider), 11 haptic (flag: a level's change), 12 unused (was a cut pane's slide), 13 ask (text
 // `{ name, arg }`), 14 log (flag warn; text), 15 drawn (a: the last layout push it drew)); `text` freed with margin_buffer_free. `said_rects`: the rects it read.
+// Whether the app has a feature, by its name (page/features.rs): what its page is told in the hello, asked by the Swift.
+bool margin_has_feature(const uint8_t *name, size_t len);
+// What Margin knows about itself (dist/app/facts.json, chat/facts.rs), handed over once at the start; any thread. False:
+// it couldn't be read, and nothing changed.
+bool margin_facts_set(const uint8_t *file, size_t len);
 // The hello: its JSON text (freed with margin_buffer_free).
 typedef struct MarginSaid { uint8_t kind; bool flag; bool flag2; bool has_rect; int64_t a; int64_t b; MarginRect rect; size_t rects; uint8_t *text; size_t text_len; } MarginSaid;
 typedef struct MarginHelloFacts {

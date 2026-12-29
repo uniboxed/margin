@@ -659,6 +659,19 @@ fn the_uis_requests_routed() {
         );
     }
     assert_eq!(ui(&s, "brief.other", json!({}))["route"], json!("perform"), "only those");
+    // Ask, the AIs and a theme's list of changes: known by name, and each says that nothing answers yet.
+    let (ask, list) = (crate::chat::NAMES, crate::library::changes::NAMES);
+    assert_eq!((ask.len(), list.len()), (13, 7));
+    for name in ask.into_iter().chain(list) {
+        assert_eq!(
+            ui(&s, name, json!({ "windowId": 3, "text": "x" })),
+            json!({ "route": "answer", "value": { "ok": false, "code": "notYet", "error": "not there yet" } }),
+            "{name}"
+        );
+    }
+    for name in ["ask.other", "ai.key", "theme.turned"] {
+        assert_eq!(ui(&s, name, json!({}))["route"], json!("perform"), "{name}: only those");
+    }
     // The command bar's New Window: the platform's, a Margin window of its own as ⌘N makes it; a pick learned and
     // Settings' clear: the library object's (library/learned.rs), as they came.
     assert_eq!(

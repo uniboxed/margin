@@ -27,6 +27,9 @@ use crate::library::Library;
 pub const SETTINGS: &str = "settings";
 pub const THEME_SETTINGS: &str = "themeSettings";
 pub const SITE_ICONS: &str = "siteIcons";
+/// The themes made here, one per theme by its id (`made-…`): `{ name, base, … }`, `base` the built-in one it's drawn with
+/// (`Library::base_of`).
+pub const MADE_THEMES: &str = "madeThemes";
 /// The seed's marker: `imports.settings` (the import's own is `imports.done`).
 pub const IMPORTS: &str = "imports";
 pub const SEEDED: &str = "settings";

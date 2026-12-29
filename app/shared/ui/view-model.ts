@@ -102,6 +102,8 @@ export type UiState = {
   notice?: { id: string, text: string, actions?: { id: string, label: string, primary?: boolean }[] } | null,
   prompt?: { id: string, title?: string, text: string, actions?: { id: string, label: string, primary?: boolean, danger?: boolean }[] } | null,
   launcher?: { allArchived?: boolean } | null,
+  /** Ask's panel over the page, and what it shows (ui/behaviors/ask.ts); none: closed. */
+  ask?: import('./ask/panel.ts').Face | null,
   settingsOpen?: boolean,
   settingsPage?: boolean,
   briefPage?: boolean,

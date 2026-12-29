@@ -382,6 +382,7 @@ extension Shell {
         windows.onLook = { [weak self] controller in
             if let chat = self?.chatPanel, chat.source.window == controller.id { chat.wear(controller.look) }
         }
+        windows.askOn = { [weak self] in self?.smartEnabled("smartAsk") == true }
         windows.canAsk = { [weak self] controller in self?.smartEnabled("smartAsk") == true && self?.chatSource(controller) != nil }
         windows.onRecordsKeys = { [weak self] in self?.updateHostedKeys() }
         windows.onClosed = { [weak self, weak session] id, quitting in
@@ -625,7 +626,8 @@ extension Shell {
         // (Each press said, never a held key's repeats: whether a key reached Margin at all is then in its log, 2026-11-19:
         // ⌥⌘↓ after Journal's Touch ID prompt did nothing and the log couldn't say whether Margin heard it.)
         if !isRepeat { Diagnostics.note("Margin's key: \(command.rawValue), the front app \(apps.frontPid.flatMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier } ?? "unread")") }
-        if command == .askIntelligence {
+        // (Ask's own panel is its page's, as any key of Margin's; the chat there was before, a window of the app's.)
+        if command == .askIntelligence, !AppFeature.here.contains(.ask) {
             if let w = hosted?.keysWindow().flatMap({ id in windows.controllers.first { $0.id == id } }) { showChat(w, tab: nil) }
             return
         }
