@@ -1,0 +1,23 @@
+# openai: no key, a key that isn't one, nothing left, no network
+? One
+> {"key":"openai"}
+< {"failed":"no-key"}
+= Trouble(SignedOut)
+? Two
+> {"key":"openai"}
+< {"status":401,"piece":"{\"error\":{\"message\":\"Incorrect API key\"}}"}
+< {"done":true}
+= Trouble(SignedOut)
+? Three
+> {"key":"openai"}
+< {"status":429,"piece":"{}","done":true}
+= Trouble(UsedUp { until: None })
+? Four
+> {"key":"openai"}
+< {"failed":"The network connection was lost."}
+= Trouble(Offline)
+? Five
+> {"key":"openai"}
+< {"status":200,"piece":"data: {\"type\":\"response.output_text.delta\",\"delta\":\"Yes.\"}\ndata: {\"type\":\"response.completed\"}\n"}
+= Words("Yes.")
+= Finished

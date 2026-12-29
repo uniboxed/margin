@@ -278,6 +278,18 @@ MarginBriefAi *margin_brief_ai_new(const uint8_t *root, size_t root_len);
 void margin_brief_ai_free(MarginBriefAi *client);
 uint8_t *margin_brief_ai_call(MarginBriefAi *client, const uint8_t *request, size_t len, size_t *out_len);
 
+// Ask Margin (margin-core's chat/, ffi chat.rs): one object for the run (`about`: `{ root, now, home, user, version,
+// versions }`), one JSON call. `take` hands it what happened (`events`) with what the machine can't know (the window, its
+// open rows, the time, the theme worn) and answers `{ out }`: what to start, send, carry out and show, in that order
+// (chat/turn.rs lists both). `library` (from margin_library_new) is only read. A key never crosses. Freed with
+// margin_buffer_free.
+typedef struct MarginChat MarginChat;
+
+MarginChat *margin_chat_new(const uint8_t *about, size_t len);
+void margin_chat_free(MarginChat *chat);
+uint8_t *margin_chat_call(MarginChat *chat, const MarginLibrary *library, const uint8_t *request, size_t len,
+                          size_t *out_len);
+
 // The session (session/, ffi session.rs: HostedSession's flows as async steps): one object per app over the library
 // object (the library's requests' sink from `new` on, or from `take_requests`, of several over one library: they reach
 // it inside a perform; a perform Swift makes itself is followed by the `edited` input, which answers what they left),

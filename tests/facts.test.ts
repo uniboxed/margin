@@ -10,13 +10,13 @@ const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.ur
 
 test('the build’s facts and the core’s test file have the core’s shape, each id once', () => {
   const core = read('app/shared/core/src/chat/facts.rs');
-  const asked = /pub struct Line \{([^}]*)\}/.exec(core)![1].match(/pub (\w+):/g)!.map((m) => m.slice(4, -1));
+  const kinds = [...core.matchAll(/"(\w+)" => Kind::/g)].map((m) => m[1]);
+  assert.ok(kinds.length > 4 && kinds.includes('setting'), 'the core\'s kinds are found');
   for (const [of, file] of [['the build', facts()], ['the fixture', JSON.parse(read('tests/fixtures/facts.json'))]] as const) {
-    assert.deepEqual(Object.keys(file), ['v', 'lines'], of);
-    assert.ok(file.lines.length, of);
+    assert.ok(file.v === 1 && file.lines.length, of);
     for (const line of file.lines) {
-      assert.deepEqual(Object.keys(line), asked, `${of}: ${line.id}`);
-      assert.ok(line.name && line.text && Array.isArray(line.words), `${of}: ${line.id}`);
+      assert.ok(kinds.includes(line.kind), `${of}: ${line.id} is a ${line.kind}, which the core passes over`);
+      assert.ok(line.id && line.name && line.text && Array.isArray(line.words), `${of}: ${line.id}`);
     }
     assert.equal(new Set(file.lines.map((l: { id: string }) => l.id)).size, file.lines.length, of);
   }

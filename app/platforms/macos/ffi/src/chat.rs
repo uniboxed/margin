@@ -1,0 +1,208 @@
+//! Ask Margin (margin-core's `chat`) for the Mac app's Swift: one object for the app's run, holding the machine
+//! (`chat::turn::Machine`) with its choice and its talks (`ai.json`, `chats/` under the app's data folder). What happened
+//! goes in, what to do comes out ([`Machine::take`] says both); Swift starts the programs, sends the requests, carries
+//! out what it's told to and says what came of it. One JSON call; nothing panics on what it's given: a bad request is
+//! `{"error": …}`. A key never crosses here.
+//!
+//! Calls (`type`):
+//! - `take` { events: [ … ], window, now, live?, theme?, language?, lists? } → `{ out: [ … ] }`: each event in its order,
+//!   what each asks for one after another. Beside them what the machine can't know: the window it's asked from, the time
+//!   (ms), that window's open rows (`{ item, number, index, active, visible, audible, muted }`), the theme it wears
+//!   (`{ id, name, fields, changes }`), the language the person writes in ("English"), and what only the app has a list of
+//!   (`{ downloads, apps, media }`).
+//! - `state` → where it stands, for a report of a trouble: nobody's words in it.
+
+use std::path::PathBuf;
+
+use margin_core::chat::choice::ChoiceStore;
+use margin_core::chat::log::Log;
+use margin_core::chat::providers::{FOLDERS, System};
+use margin_core::chat::turn::{Here, Machine};
+use margin_core::chat::world::{Theme, World};
+use margin_core::chat::{APP_NAME, facts};
+use margin_core::json;
+use margin_core::library::Library;
+use margin_core::session::LiveRow;
+use serde_json::{Value, json};
+
+use crate::data::{MarginLibrary, answer, text};
+
+pub struct MarginChat {
+    machine: Machine,
+}
+
+fn live_row(v: &Value) -> Option<LiveRow> {
+    let o = v.as_object()?;
+    let is = |k: &str| json::boolean(o.get(k)) == Some(true);
+    Some(LiveRow {
+        item: json::string(o.get("item"))?.to_owned(),
+        number: json::int(o.get("number")).unwrap_or_default(),
+        index: json::int(o.get("index")).unwrap_or_default(),
+        active: is("active"),
+        visible: is("visible"),
+        audible: is("audible"),
+        muted: is("muted"),
+    })
+}
+
+impl MarginChat {
+    fn new(about: &json::Object) -> Option<MarginChat> {
+        let said = |k: &str| json::string(about.get(k)).unwrap_or("").to_owned();
+        let root = PathBuf::from(json::string(about.get("root")).filter(|r| !r.is_empty())?);
+        let now = json::num(about.get("now"))?;
+        let here = Here {
+            home: said("home").into(),
+            user: said("user"),
+            folders: FOLDERS.map(str::to_owned).to_vec(),
+            system: System::Mac,
+            version: said("version"),
+            versions: said("versions"),
+            app: APP_NAME.into(),
+            root: root.clone(),
+        };
+        Some(MarginChat { machine: Machine::new(here, ChoiceStore::beside(&root), Log::beside(&root, now), now) })
+    }
+
+    fn call(&mut self, library: Option<&Library>, o: &json::Object) -> Value {
+        match json::string(o.get("type")).unwrap_or("") {
+            "take" => {
+                let Some(library) = library else { return json!({ "error": "no library object" }) };
+                let (Some(window), Some(now)) = (json::int(o.get("window")), json::num(o.get("now"))) else {
+                    return json!({ "error": "bad request: no window or no time" });
+                };
+                let facts = facts::now();
+                let world = World {
+                    library,
+                    facts: &facts,
+                    window,
+                    live: json::array(o.get("live")).into_iter().flatten().filter_map(live_row).collect(),
+                    now,
+                    theme: Theme::from_json(o.get("theme")),
+                    language: json::string(o.get("language")).map(str::to_owned),
+                    lists: json::object(o.get("lists")).cloned().unwrap_or_default(),
+                };
+                let mut out = Vec::new();
+                for event in json::array(o.get("events")).into_iter().flatten().filter_map(Value::as_object) {
+                    out.append(&mut self.machine.take(event, &world));
+                }
+                json!({ "out": out })
+            }
+            "state" => self.machine.state(),
+            other => json!({ "error": format!("bad request: no call {other:?}") }),
+        }
+    }
+}
+
+/// The object for this run. `about`: `{ root, now, home, user, version, versions }` as JSON: the app's data folder
+/// (`~/Library/Application Support/Margin/data/app`), the time (ms), the person's folder and short name, this version,
+/// and "Margin 1.2, macOS 27.3" for a report. Null: no folder, or no time.
+///
+/// # Safety
+/// `about` points to `len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_chat_new(about: *const u8, len: usize) -> *mut MarginChat {
+    let about = text(about, len).and_then(|t| serde_json::from_str::<Value>(t).ok());
+    match about.as_ref().and_then(Value::as_object).and_then(MarginChat::new) {
+        Some(chat) => Box::into_raw(Box::new(chat)),
+        None => std::ptr::null_mut(),
+    }
+}
+
+/// # Safety
+/// `chat` from [`margin_chat_new`], not freed yet (or null).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_chat_free(chat: *mut MarginChat) {
+    if !chat.is_null() {
+        // SAFETY: made by Box::into_raw in margin_chat_new and not freed (the caller's contract).
+        drop(unsafe { Box::from_raw(chat) });
+    }
+}
+
+/// One call → its answer (UTF-8 JSON, freed with `margin_buffer_free`).
+///
+/// # Safety
+/// `chat` from [`margin_chat_new`], not freed; `library` from `margin_library_new`, not freed (null: for the calls that
+/// need none); `request` points to `len` readable bytes; one call at a time.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_chat_call(
+    chat: *mut MarginChat,
+    library: *const MarginLibrary,
+    request: *const u8,
+    len: usize,
+    out_len: *mut usize,
+) -> *mut u8 {
+    // SAFETY: from margin_chat_new and not freed (the caller's contract); one call at a time.
+    let Some(c) = (!chat.is_null()).then(|| unsafe { &mut *chat }) else {
+        return answer(&json!({ "error": "no chat object" }), out_len);
+    };
+    // SAFETY: null, or from margin_library_new and not freed (the caller's contract); only read here.
+    let library = unsafe { library.as_ref() }.map(|l| &l.library);
+    let Some(req) = text(request, len).and_then(|t| serde_json::from_str::<Value>(t).ok()) else {
+        return answer(&json!({ "error": "bad request: not JSON" }), out_len);
+    };
+    let Some(o) = req.as_object() else { return answer(&json!({ "error": "bad request: not an object" }), out_len) };
+    answer(&c.call(library, o), out_len)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::margin_buffer_free;
+
+    fn call(chat: *mut MarginChat, library: *const MarginLibrary, v: &Value) -> Value {
+        let request = v.to_string();
+        let mut len = 0;
+        // SAFETY: both objects are alive, the request too; the answer is read and freed once.
+        unsafe {
+            let out = margin_chat_call(chat, library, request.as_ptr(), request.len(), &mut len);
+            let v = serde_json::from_slice(std::slice::from_raw_parts(out, len)).unwrap();
+            margin_buffer_free(out, len);
+            v
+        }
+    }
+
+    #[test]
+    fn a_question_goes_through_the_c_interface() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().to_str().unwrap();
+        // SAFETY: a readable path; no callbacks (the library's own clock and ids).
+        let library = unsafe {
+            crate::margin_library_new(root.as_ptr(), root.len(), false, std::ptr::null_mut(), None, None, None, None)
+        };
+        let about =
+            json!({ "root": root, "now": 1.0e12, "home": "/Users/mia", "user": "mia", "version": "1.0" }).to_string();
+        // SAFETY: a readable text; not freed twice below.
+        let chat = unsafe { margin_chat_new(about.as_ptr(), about.len()) };
+        assert!(!chat.is_null());
+
+        let facts = json!({ "v": 1, "lines": [{ "kind": "setting", "id": "keepHistory", "name": "Keep history", "form": "toggle", "default": true }] });
+        assert!(facts::set(facts.to_string().as_bytes()));
+        let take = |events: Value| {
+            call(chat, library, &json!({ "type": "take", "window": 1, "now": 1.0e12, "events": events }))
+        };
+        let out = take(json!([{ "page": "ask.open" }, { "page": "ai.list" }]));
+        let kinds: Vec<&str> =
+            out["out"].as_array().unwrap().iter().filter_map(|o| o["page"]["type"].as_str()).collect();
+        assert!(kinds.contains(&"ask") && kinds.contains(&"ai"), "{out}");
+        // Nothing is chosen: the question stays, and the person is asked which AI.
+        let out = take(json!([{ "page": "ask.send", "text": "why do my tabs disappear?" }]));
+        assert!(out.to_string().contains("\"which\""), "{out}");
+        assert_eq!(call(chat, library, &json!({ "type": "state" }))["open"], Value::Null);
+
+        for (bad, why) in [
+            (json!([]), "not an object"),
+            (json!({ "type": "nope" }), "no call"),
+            (json!({ "type": "take" }), "no window"),
+        ] {
+            assert!(call(chat, library, &bad)["error"].as_str().unwrap().contains(why));
+        }
+        assert!(call(chat, std::ptr::null(), &json!({ "type": "take" }))["error"].is_string());
+        assert!(call(std::ptr::null_mut(), library, &json!({}))["error"].is_string());
+        // SAFETY: made above, freed once.
+        unsafe {
+            assert!(margin_chat_new(b"{}".as_ptr(), 2).is_null());
+            margin_chat_free(chat);
+            crate::margin_library_free(library);
+        }
+    }
+}

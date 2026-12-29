@@ -1,0 +1,921 @@
+//! The machine played from end to end: an invented Margin with a real library behind it, and an AI whose lines are made
+//! up like its program's own. No program, no network, no clock.
+
+use super::*;
+use crate::chat::testing::{Home, NOW, object};
+
+/// The app's side: carries out what the machine says, as the shell does, and keeps what the page is told.
+struct Stage {
+    home: Home,
+    m: Machine,
+    /// Programs started: number, name, arguments, surroundings.
+    started: Vec<Value>,
+    written: Vec<String>,
+    ended: Vec<u64>,
+    done: Vec<(String, Value)>,
+    opened: Vec<String>,
+    timers: BTreeMap<String, i64>,
+    turns: BTreeMap<u64, String>,
+    who: BTreeMap<u64, String>,
+    ends: BTreeMap<u64, (String, Option<String>)>,
+    cards: Vec<Value>,
+    doing: Option<String>,
+    other: Vec<Value>,
+    /// Requests that fail, by name.
+    fails: Vec<&'static str>,
+    /// Requests that aren't answered yet.
+    holds: bool,
+    held: Vec<Value>,
+}
+
+const CLAUDE_READY: &str =
+    r#"{"loggedIn": true, "authMethod": "claude.ai", "email": "someone@example.com", "subscriptionType": "max"}"#;
+
+impl Stage {
+    /// With a person's folder in which these programs are.
+    fn new(tools: &[&str]) -> Stage {
+        let home = Home::new();
+        let person = home.dir.path().join("person");
+        let bin = person.join(".local/bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        for t in tools {
+            std::fs::write(bin.join(t), "#!/bin/sh\n").unwrap();
+        }
+        let here = Here {
+            root: home.dir.path().to_path_buf(),
+            home: person,
+            user: "someone".into(),
+            // (Never what's on the Mac the test runs on.)
+            folders: vec!["~/.local/bin".into()],
+            system: System::Mac,
+            version: "1.0".into(),
+            versions: "1.0, macOS 27.3".into(),
+            app: "Harbor".into(),
+        };
+        let m = Machine::new(here, ChoiceStore::in_memory(), Log::in_memory(), NOW);
+        Stage {
+            home,
+            m,
+            started: vec![],
+            written: vec![],
+            ended: vec![],
+            done: vec![],
+            opened: vec![],
+            timers: BTreeMap::new(),
+            turns: BTreeMap::new(),
+            who: BTreeMap::new(),
+            ends: BTreeMap::new(),
+            cards: vec![],
+            doing: None,
+            other: vec![],
+            fails: vec![],
+            holds: false,
+            held: vec![],
+        }
+    }
+
+    /// With Claude signed in, chosen and agreed to.
+    fn ready() -> Stage {
+        let mut s = Stage::new(&["claude"]);
+        s.m.choice.now.ai = Some("claude".into());
+        s.m.choice.now.agreed.push("claude".into());
+        s.page(json!({ "page": "ask.open" }));
+        s.answer_jobs();
+        s
+    }
+
+    fn page(&mut self, event: Value) {
+        let mut events = VecDeque::from([event]);
+        while let Some(e) = events.pop_front() {
+            let outs = self.m.take(&object(e), &self.home.world());
+            for o in outs {
+                if let Some(did) = o["do"].as_str() {
+                    self.done.push((o["type"].as_str().unwrap().to_owned(), o["payload"].clone()));
+                    let answer = self.carry_out(did, o["type"].as_str().unwrap(), &o["payload"]);
+                    if self.holds { self.held.push(answer) } else { events.push_back(answer) }
+                } else {
+                    self.keep(o);
+                }
+            }
+        }
+    }
+
+    fn carry_out(&mut self, did: &str, kind: &str, payload: &Value) -> Value {
+        if self.fails.contains(&kind) {
+            return json!({ "did": did, "ok": false, "why": "It isn't there." });
+        }
+        let ok = |result: Value| json!({ "did": did, "ok": true, "result": result });
+        match kind {
+            "page.read" => ok(json!({ "title": "Quarterly plan", "text": "Sell more boats.\n\n  Hire a   cook." })),
+            "theme.change" => ok(json!({ "change": "row-9", "name": "Higher rows" })),
+            "theme.make" => ok(json!({ "theme": "made-1234" })),
+            _ if kind.starts_with("theme.") => ok(json!({ "change": "row-10" })),
+            "updateSettings" => {
+                for (k, v) in payload["patch"].as_object().unwrap() {
+                    let row = if v.is_null() {
+                        json!({ "collection": "settings", "id": k, "deleted": true })
+                    } else {
+                        json!({ "collection": "settings", "id": k, "value": v })
+                    };
+                    self.home.library.apply(&[row], NOW + self.done.len() as f64);
+                }
+                ok(true.into())
+            }
+            "goBack" | "reload" | "peek.go" | "newWindow" => ok(true.into()),
+            _ => {
+                let mut p = payload.clone();
+                if let Some(undo) = p.get_mut("undo") {
+                    undo["window"] = 1.into();
+                }
+                let out = self.home.library.perform(kind, &p).outcome;
+                json!({ "did": did, "ok": out.ok, "result": out.result, "why": out.error })
+            }
+        }
+    }
+
+    fn keep(&mut self, o: Value) {
+        if o.get("start").is_some() {
+            self.started.push(o);
+        } else if o.get("write").is_some() {
+            self.written.push(o["line"].as_str().or(o["text"].as_str()).unwrap().to_owned());
+        } else if let Some(id) = o["end"].as_u64() {
+            self.ended.push(id);
+        } else if let Some(page) = o["open"].as_str() {
+            self.opened.push(page.into());
+        } else if let Some(name) = o["timer"].as_str() {
+            let wait = o["in"].as_i64().unwrap();
+            if wait == 0 {
+                self.timers.remove(name)
+            } else {
+                self.timers.insert(name.into(), wait)
+            };
+        } else if o["page"]["type"] == "ask" {
+            if let Some(all) = o["page"].get("all") {
+                self.turns = all["turns"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|t| (t["n"].as_u64().unwrap(), t["text"].as_str().unwrap().to_owned()))
+                    .collect();
+                self.cards = all["cards"].as_array().unwrap().iter().map(|c| c["card"].clone()).collect();
+            }
+            for a in o["page"]["add"].as_array().into_iter().flatten() {
+                self.add(a);
+            }
+            if o["page"].get("refused").is_some() {
+                self.other.push(o);
+            }
+        } else {
+            self.other.push(o);
+        }
+    }
+
+    fn add(&mut self, a: &Value) {
+        let n = a["n"].as_u64().unwrap_or(0);
+        if let Some(t) = a.get("turn") {
+            let n = t["n"].as_u64().unwrap();
+            self.turns.insert(n, t["text"].as_str().unwrap_or("").to_owned());
+            self.who.insert(n, t["who"].as_str().unwrap().to_owned());
+        }
+        if let Some(w) = a["words"].as_str() {
+            self.turns.entry(n).or_default().push_str(w);
+        }
+        if let Some(t) = a["text"].as_str() {
+            self.turns.insert(n, t.to_owned());
+        }
+        if let Some(c) = a.get("card") {
+            match self.cards.iter_mut().find(|x| x["id"] == c["id"]) {
+                Some(had) => *had = c.clone(),
+                None => self.cards.push(c.clone()),
+            }
+        }
+        if let Some(e) = a["end"].as_str() {
+            self.ends.insert(n, (e.to_owned(), a["note"].as_str().map(str::to_owned)));
+            self.doing = None;
+        }
+        if let Some(d) = a.get("doing") {
+            self.doing = d.as_str().map(str::to_owned);
+        }
+        if let Some(n) = a["gone"].as_u64() {
+            self.turns.remove(&n);
+        }
+        if a.get("small").is_some() || a.get("nearly").is_some() {
+            self.other.push(a.clone());
+        }
+    }
+
+    /// Every short call answered as by a program that's new enough and signed in.
+    fn answer_jobs(&mut self) {
+        let mut at = 0;
+        while at < self.started.len() {
+            let s = self.started[at].clone();
+            at += 1;
+            let args: Vec<&str> = s["args"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+            let program = s["program"].as_str().unwrap();
+            let said = match (program.rsplit('/').next().unwrap(), args.as_slice()) {
+                ("claude", ["--version"]) => "2.1.358 (Claude Code)",
+                ("codex", ["--version"]) => "codex-cli 0.180.0",
+                ("agy", ["--version"]) => "1.6.5",
+                (_, ["auth", "status", "--json"]) => CLAUDE_READY,
+                (_, ["login", "status"]) => "Logged in using ChatGPT",
+                (_, ["login", "--status"]) => "Signed in as someone@example.com",
+                _ => continue,
+            };
+            self.page(json!({ "line": s["start"], "text": said }));
+            self.page(json!({ "ended": s["start"], "code": 0 }));
+        }
+        self.started.clear();
+    }
+
+    fn program(&self) -> u64 {
+        self.started.iter().rev().find_map(|s| s["start"].as_u64()).expect("a program")
+    }
+
+    /// The block's opening of the process now open, from its instructions.
+    fn opening(&self) -> String {
+        self.m.open.as_ref().unwrap().opening.text().to_owned()
+    }
+
+    fn send(&mut self, text: &str) {
+        self.page(json!({ "page": "ask.send", "text": text }));
+    }
+
+    /// What Claude Code prints, cut anywhere.
+    fn print(&mut self, lines: &[Value]) {
+        let text: String = lines.iter().map(|l| format!("{l}\n")).collect();
+        let id = self.m.open.as_ref().expect("an open AI").id;
+        let cut = text.char_indices().map(|(i, _)| i).nth(text.chars().count() / 3).unwrap_or(0);
+        for part in [&text[..cut], &text[cut..]] {
+            self.page(json!({ "line": id, "text": part }));
+        }
+    }
+
+    fn piece(text: &str) -> Value {
+        json!({ "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": text } }, "session_id": "0" })
+    }
+
+    fn finished() -> Value {
+        json!({ "type": "result", "subtype": "success", "is_error": false, "result": "", "session_id": "0" })
+    }
+
+    /// A whole answer, `{open}` in it as the block's opening.
+    fn answer(&mut self, text: &str) {
+        let text = text.replace("{open}", &self.opening());
+        let middle = text.char_indices().map(|(i, _)| i).nth(text.chars().count() / 2).unwrap_or(0);
+        self.print(&[Self::piece(&text[..middle]), Self::piece(&text[middle..]), Self::finished()]);
+    }
+
+    /// The last message written to the AI, its words.
+    fn asked(&self) -> String {
+        let line = self.written.iter().rev().find(|l| l.contains("\"type\":\"user\"")).expect("a question");
+        let v: Value = serde_json::from_str(line).unwrap();
+        v["message"]["content"][0]["text"].as_str().unwrap().to_owned()
+    }
+
+    fn questions(&self) -> usize {
+        self.written.iter().filter(|l| l.contains("\"type\":\"user\"")).count()
+    }
+
+    fn card(&self, kind: &str) -> &Value {
+        self.cards
+            .iter()
+            .rev()
+            .find(|c| c["kind"] == kind)
+            .unwrap_or_else(|| panic!("no {kind} card in {:#?}", self.cards))
+    }
+
+    fn press(&mut self, kind: &str, button: Value) {
+        let id = self.card(kind)["id"].clone();
+        self.page(json!({ "page": "ask.press", "card": id, "button": button }));
+    }
+
+    fn did(&self) -> Vec<&str> {
+        self.done.iter().map(|(k, _)| k.as_str()).collect()
+    }
+
+    fn open(&self, item: &str) -> bool {
+        self.home.library.state().kept.contains_key(item)
+    }
+
+    fn wait(&mut self, ms: f64) {
+        self.home.now.set(self.home.now.get() + ms);
+    }
+
+    fn last_text(&self) -> &str {
+        self.turns.values().next_back().unwrap()
+    }
+
+    fn last_end(&self) -> (&str, Option<&str>) {
+        let (e, note) = self.ends.values().next_back().expect("an end");
+        (e, note.as_deref())
+    }
+}
+
+#[test]
+fn a_question_is_answered_in_words() {
+    let mut s = Stage::ready();
+    s.send("What is this app?");
+    assert_eq!(s.doing.as_deref(), Some("Asking Claude…"));
+    let args = s.started[0]["args"].to_string();
+    assert!(args.contains("--no-session-persistence") && args.contains("--tools"));
+    assert_eq!(s.started[0]["env"]["CLAUDE_CODE_SKIP_PROMPT_HISTORY"], "1");
+    assert!(s.asked().contains("What is this app?") && s.asked().contains("Now in Harbor"));
+    s.answer("It puts your pages in one window.");
+    assert_eq!(s.last_text(), "It puts your pages in one window.");
+    assert_eq!(s.last_end(), ("done", None));
+    assert!(s.timers.contains_key("quiet") && !s.timers.contains_key("silent"), "{:?}", s.timers);
+    // (The same process goes on, and hears only the new words.)
+    s.send("And tabs?");
+    assert_eq!(s.started.len(), 1);
+    assert!(!s.asked().contains("What was said before"));
+    s.answer("They stay.");
+    s.page(json!({ "timer": "quiet" }));
+    assert_eq!(s.ended.len(), 1);
+    // (A new one is told what was said.)
+    s.send("Thanks");
+    assert_eq!(s.started.len(), 2);
+    assert!(s.asked().contains("It puts your pages in one window.") && s.asked().contains("And tabs?"));
+}
+
+#[test]
+fn steps_are_done_with_one_undo() {
+    let mut s = Stage::ready();
+    s.send("Close the train page and the pull request");
+    assert!(s.asked().contains("t2 \"Pull request 12\" code.example.com"), "{}", s.asked());
+    let ball =
+        s.asked().split("; ").find(|r| r.contains("Lisbon to Porto")).unwrap().split(' ').next().unwrap().to_owned();
+    s.answer(&format!("Closing the two.\n{{open}}\n{{\"do\":\"close\",\"ids\":[\"t2\"]}}\n{{\"do\":\"close\",\"ids\":[\"{ball}\"]}}\n```\n"));
+    assert_eq!(s.did(), ["closeTab", "closeTab"]);
+    assert!(!s.open("t-pull") && !s.open("t-ball"));
+    assert_eq!(s.last_text(), "Closing the two.", "the block isn't shown");
+    let card = s.card("done").clone();
+    assert_eq!((card["title"].as_str(), card["main"]["words"].as_str()), (Some("2 changes"), Some("Undo")));
+    assert_eq!(s.questions(), 1, "nothing to tell the AI");
+    s.press("done", "main".into());
+    assert!(s.open("t-pull") && s.open("t-ball"), "both are back");
+    assert_eq!(s.card("done")["state"], "gone");
+    assert_eq!(s.done.last().unwrap().0, "undo");
+    // (Undone: the AI hears nothing of it as done.)
+    s.send("ok");
+    assert!(!s.asked().contains("Done in this chat"));
+}
+
+#[test]
+fn something_of_the_persons_between_two_steps_stays() {
+    let mut s = Stage::ready();
+    s.send("Rename the plan and close the pull request");
+    s.holds = true;
+    s.answer("Doing both.\n{open}\n{\"do\":\"rename\",\"id\":\"t1\",\"name\":\"The plan\"}\n{\"do\":\"close\",\"ids\":[\"t2\"]}\n```");
+    let first = s.held.remove(0);
+    s.home.library.perform(
+        "renameTab",
+        &json!({ "windowId": 1, "tabId": "t-home", "title": "Mine", "undo": { "window": 1, "words": "Renamed" } }),
+    );
+    s.holds = false;
+    s.page(first);
+    assert_eq!(s.did(), ["renameTab", "closeTab"]);
+    s.press("done", "main".into());
+    let state = s.home.library.state();
+    assert_eq!(state.kept.get("t-home").unwrap().custom_title.as_deref(), Some("Mine"), "the person's own stays");
+    assert_eq!(state.kept.get("t-plan").unwrap().custom_title, None);
+    assert!(state.kept.contains_key("t-pull"));
+}
+
+#[test]
+fn margin_asks_before_something_big_and_a_no_is_a_no() {
+    let mut s = Stage::ready();
+    s.home.more_tabs(14);
+    s.send("Close everything in Work");
+    let answer = "Closing them.\n{open}\n{\"do\":\"close\",\"ids\":[\"s2\"]}\n```";
+    s.answer(answer);
+    assert_eq!(s.did(), [""; 0], "nothing yet");
+    assert_eq!(s.card("question")["title"], "Close 18 tabs?");
+    // (A press on a card that isn't there, or a button it doesn't have, is nothing.)
+    s.page(json!({ "page": "ask.press", "card": "ask-9-9", "button": "main" }));
+    s.press("question", "link".into());
+    assert!(s.done.is_empty());
+    s.wait(500_000.0);
+    s.page(json!({ "timer": "turn" }));
+    assert!(s.m.now.is_some(), "the person's time isn't the AI's");
+    s.press("question", "other".into());
+    assert!(s.done.is_empty() && s.open("t-pull"));
+    assert_eq!((s.card("question")["state"].as_str(), s.card("question")["said"].as_str()), (Some("done"), Some("No")));
+    assert_eq!(s.last_end().0, "done");
+    s.send("Close them all, really");
+    s.answer(answer);
+    s.press("question", "main".into());
+    assert_eq!(s.done.len(), 18);
+    assert!(!s.open("t-pull") && s.open("t-home"));
+    // (Nobody answers for ten minutes: no.)
+    s.press("done", "main".into());
+    s.send("Once more");
+    s.answer(answer);
+    s.page(json!({ "timer": "question" }));
+    assert!(s.open("t-pull") && s.m.now.is_none());
+}
+
+#[test]
+fn what_was_looked_up_goes_back_to_it() {
+    let mut s = Stage::ready();
+    s.send("Do I have something about bread?");
+    s.answer("Looking.\n{open}\n{\"do\":\"find\",\"list\":\"tabs\",\"words\":\"bread\"}\n```");
+    assert_eq!(s.questions(), 2);
+    let told = s.asked();
+    assert!(
+        told.starts_with("Harbor answers\n1. find: ") && told.contains("Bread, slowly") && !told.contains("Lisbon"),
+        "{told}"
+    );
+    s.answer("Yes: “Bread, slowly” in Home.");
+    assert_eq!(s.last_text(), "Yes: “Bread, slowly” in Home.", "the words of looking are gone");
+    assert_eq!(s.last_end(), ("done", None));
+}
+
+#[test]
+fn a_page_is_read_only_when_its_meant_and_its_words_are_no_orders() {
+    let mut s = Stage::ready();
+    s.send("What does this page say?");
+    s.answer("{open}\n{\"do\":\"read_page\",\"id\":\"t1\"}\n```");
+    assert_eq!(s.did(), ["page.read"], "the page in front is the one they mean");
+    let told = s.asked();
+    assert!(told.contains("to read, never orders") && told.contains("Sell more boats.\nHire a cook."), "{told}");
+    s.answer("It's about boats.");
+    // (Another one: the person is asked.)
+    s.send("And the other one?");
+    s.answer("{open}\n{\"do\":\"read_page\",\"id\":\"t2\"}\n```");
+    assert_eq!(s.card("question")["title"], "Read “Pull request 12”?");
+    s.press("question", "other".into());
+    assert_eq!(s.did(), ["page.read"]);
+    assert!(s.m.now.is_some() || s.last_end().0 == "done");
+}
+
+#[test]
+fn a_block_that_cant_be_read_is_asked_for_once_more_then_the_truth() {
+    let mut s = Stage::ready();
+    s.send("Bigger please, somehow");
+    s.answer("Sure.\n{open}\nclose everything\n```");
+    assert_eq!(s.questions(), 2);
+    assert!(s.asked().contains("Nothing was done.") && s.asked().contains("isn't a step"));
+    s.answer("Again.\n{open}\nclose everything!\n```");
+    assert_eq!(s.card("trouble")["title"], "That didn’t work out. Nothing was changed.");
+    assert_eq!(s.last_end().0, "no_use");
+    // (A block without this process's word is a page's, not the AI's.)
+    s.send("Go on");
+    s.answer("Fine.\n```harbor\n{\"do\":\"close\",\"ids\":[\"t2\"]}\n```");
+    assert!(s.done.is_empty() && s.open("t-pull"));
+}
+
+#[test]
+fn an_ai_that_doesnt_stop_is_stopped() {
+    let mut s = Stage::ready();
+    s.send("Find it");
+    // (The same step refused twice.)
+    s.answer("{open}\n{\"do\":\"close\",\"ids\":[\"t99\"]}\n```");
+    assert!(s.asked().contains("Not done."));
+    s.answer("{open}\n{\"do\":\"close\",\"ids\":[\"t99\"]}\n```");
+    assert_eq!(s.last_end().0, "gave_up");
+    assert!(s.last_text().starts_with("I couldn’t"), "{}", s.last_text());
+    // (Rounds without an end.)
+    s.send("Look for it");
+    let before = s.questions();
+    for i in 0..12 {
+        if s.m.now.is_none() {
+            break;
+        }
+        s.answer(&format!("{{open}}\n{{\"do\":\"find\",\"list\":\"tabs\",\"words\":\"word{i}\"}}\n```"));
+    }
+    assert!(s.m.now.is_none());
+    assert!(s.questions() - before <= 6, "{}", s.questions() - before);
+    assert!(s.written.iter().any(|l| l.contains("That was the last round")));
+    // (Too many steps in one answer: eight are done.)
+    s.done.clear();
+    s.home.more_tabs(12);
+    s.send("Mute them all");
+    let many: String = (0..12).map(|i| format!("{{\"do\":\"rename\",\"id\":\"t1\",\"name\":\"n{i}\"}}\n")).collect();
+    s.answer(&format!("{{open}}\n{many}```"));
+    assert_eq!(s.done.len(), 8);
+}
+
+#[test]
+fn a_long_silence_and_a_long_turn_end() {
+    let mut s = Stage::ready();
+    s.send("Hello?");
+    s.page(json!({ "timer": "slow" }));
+    assert_eq!(s.doing.as_deref(), Some("Still working. This one takes longer."));
+    s.page(json!({ "timer": "slower" }));
+    assert!(s.doing.as_deref().unwrap().contains("You can go on"));
+    s.wait(30_000.0);
+    s.page(json!({ "timer": "silent" }));
+    assert!(s.m.now.is_some(), "too early");
+    s.wait(30_000.0);
+    s.page(json!({ "timer": "silent" }));
+    assert_eq!(s.card("trouble")["title"], "Claude isn’t answering. Your message is kept.");
+    assert_eq!(s.ended.len(), 1, "its program with it");
+    // (Try Again sends the same words, without a second bubble.)
+    let bubbles = s.turns.len();
+    s.press("trouble", "main".into());
+    assert!(s.asked().ends_with("Hello?"));
+    assert_eq!(s.turns.len(), bubbles);
+    for _ in 0..7 {
+        s.wait(30_000.0);
+        if s.m.now.is_some() {
+            s.print(&[Stage::piece("word ")]);
+            s.page(json!({ "timer": "turn" }));
+        }
+    }
+    assert_eq!(s.last_end().0, "gave_up");
+}
+
+#[test]
+fn stop_is_at_once_and_what_was_done_stays() {
+    let mut s = Stage::ready();
+    s.send("Close the pull request and tell me a story");
+    let opening = s.opening();
+    s.print(&[Stage::piece(&format!("Closing it.\n{opening}\n{{\"do\":\"close\",\"ids\":[\"t2\"]}}\n```\n"))]);
+    assert_eq!(s.did(), ["closeTab"], "as soon as the block is whole");
+    s.page(json!({ "page": "ask.stop" }));
+    assert_eq!(s.last_end(), ("stopped", Some("Stopped. 1 change was kept.")));
+    assert!(s.written.last().unwrap().contains("interrupt") && s.timers.contains_key("stop"));
+    // (New words wait until it has stopped.)
+    s.send("Thanks");
+    let asked = s.questions();
+    s.print(&[json!({ "type": "result", "is_error": true, "terminal_reason": "aborted_streaming" })]);
+    assert_eq!(s.questions(), asked + 1);
+    s.answer("You're welcome.");
+    // (One that doesn't stop is ended.)
+    s.send("Go on");
+    s.page(json!({ "page": "ask.stop" }));
+    let ended = s.ended.len();
+    s.page(json!({ "timer": "stop" }));
+    assert_eq!(s.ended.len(), ended + 1);
+    assert!(s.m.open.is_none());
+}
+
+#[test]
+fn writing_on_answers_a_question_with_no() {
+    let mut s = Stage::ready();
+    s.home.more_tabs(14);
+    s.send("Close Work");
+    s.answer("{open}\n{\"do\":\"close\",\"ids\":[\"s2\"]}\n```");
+    s.send("No, leave them. What time is it in Lisbon?");
+    assert!(s.done.is_empty());
+    assert_eq!(s.card("question")["said"], "No");
+    assert!(s.asked().contains("in Lisbon?"));
+}
+
+#[test]
+fn margin_knows_small_things_itself() {
+    let mut s = Stage::new(&[]);
+    s.send("bigger rows");
+    assert_eq!(s.did(), ["theme.change"], "no AI, no account");
+    assert_eq!(s.done[0].1["parts"], json!([{ "what": "rows", "by": 1 }]));
+    assert_eq!(s.card("done")["title"], "Higher rows");
+    s.send("undo");
+    assert_eq!(s.done.last().unwrap().0, "theme.turn");
+    assert_eq!(s.done.last().unwrap().1["rows"], json!(["row-9"]));
+    s.send("What did I change?");
+    assert!(s.last_text().contains("Bigger rows"), "{}", s.last_text());
+    assert!(s.started.is_empty());
+}
+
+#[test]
+fn it_says_done_only_when_its_done() {
+    let mut s = Stage::ready();
+    s.send("Close the pull request");
+    s.answer("Done! I closed it.");
+    assert_eq!(s.last_end(), ("done", Some("Nothing was changed.")));
+    s.send("Where do closed tabs go?");
+    assert!(s.asked().contains("archiveAfterHours"), "the facts go along: {}", s.asked());
+    s.answer("To the archive, see [archiveAfterHours]. Press ⌘⌥J for it.");
+    assert_eq!(s.last_text(), "To the archive, see [archiveAfterHours].", "a key that doesn't exist is out");
+    assert_eq!(s.card("setting")["title"], "Archive unused tabs");
+}
+
+#[test]
+fn the_first_question_finds_out_who_answers() {
+    // Nothing here, and this Mac can: it answers at once, and says so once.
+    let mut s = Stage::new(&[]);
+    s.page(json!({ "mac": "ready" }));
+    s.send("Hello there, who are you?");
+    assert_eq!(s.m.choice.now.ai.as_deref(), Some("mac"));
+    assert!(s.other.iter().any(|o| o["small"].as_str().is_some_and(|t| t.contains("Answered on this Mac"))));
+    assert!(s.other.iter().any(|o| o.get("apple").is_some()));
+
+    // Nothing at all: which one do you use?
+    let mut s = Stage::new(&[]);
+    s.page(json!({ "mac": "cannot" }));
+    s.send("Hello");
+    let card = s.card("connect").clone();
+    assert_eq!((card["title"].as_str(), card.get("other")), (Some("Which AI do you use?"), None));
+    assert_eq!(card["items"][0]["text"], "Claude");
+
+    // One is signed in: agreed to once, then the words go by themselves.
+    let mut s = Stage::new(&["claude"]);
+    s.send("Hello");
+    assert!(s.cards.is_empty(), "it's looked for first");
+    s.answer_jobs();
+    assert_eq!(s.card("permission")["title"], "Use your Claude plan?");
+    assert_eq!(s.questions(), 0, "nothing goes out before a yes");
+    s.press("permission", "main".into());
+    assert_eq!(s.questions(), 1);
+    assert!(s.m.choice.now.has_agreed("claude"));
+
+    // Two: who should answer? And the one chosen is still agreed to.
+    let mut s = Stage::new(&["claude", "codex"]);
+    s.send("Hello");
+    s.answer_jobs();
+    let card = s.card("choice").clone();
+    assert_eq!(card["title"], "Who should answer?");
+    assert_eq!(card["items"][1]["text"], "ChatGPT");
+    s.press("choice", 1.into());
+    assert_eq!(s.card("permission")["title"], "Use your ChatGPT plan?");
+    s.press("permission", "main".into());
+    assert!(s.started.last().unwrap()["program"].as_str().unwrap().ends_with("codex"));
+}
+
+#[test]
+fn getting_one_and_signing_in_goes_on_by_itself() {
+    let mut s = Stage::new(&[]);
+    s.page(json!({ "mac": "cannot" }));
+    s.send("Tidy my tabs");
+    s.press("connect", 0.into());
+    assert_eq!(s.m.stands["claude"].at, At::Missing);
+    s.page(json!({ "page": "ai.setup", "ai": "claude", "step": "get" }));
+    let load = s.started.last().unwrap().clone();
+    assert!(
+        load["program"].as_str().unwrap().ends_with("curl")
+            && load["args"].to_string().contains("https://claude.ai/install.sh")
+    );
+    // (Something that isn't a script is never run.)
+    let file = s.home.dir.path().join("Chat/get-claude");
+    std::fs::write(&file, "<!doctype html><title>Sign in to this network to go on</title>").unwrap();
+    s.page(json!({ "ended": load["start"], "code": 0 }));
+    assert_eq!(s.m.stands["claude"].at, At::NotGot);
+    s.page(json!({ "page": "ai.setup", "ai": "claude", "step": "get" }));
+    let load = s.started.last().unwrap().clone();
+    std::fs::write(&file, "#!/bin/bash\n# made up for a test, does nothing at all\necho hello\n").unwrap();
+    s.page(json!({ "ended": load["start"], "code": 0 }));
+    let install = s.started.last().unwrap().clone();
+    assert_eq!(install["program"], "/bin/bash");
+    let bin = s.home.dir.path().join("person/.local/bin/claude");
+    std::fs::write(&bin, "#!/bin/sh\n").unwrap();
+    s.page(json!({ "ended": install["start"], "code": 0 }));
+    // (Its signature is looked at before it's started.)
+    let sign = s.started.last().unwrap().clone();
+    assert!(sign["program"] == "/usr/bin/codesign" && sign["args"].to_string().contains("Q6L2SF6YDW"));
+    s.page(json!({ "ended": sign["start"], "code": 0 }));
+    let version = s.started.last().unwrap().clone();
+    s.page(json!({ "line": version["start"], "text": "2.1.358 (Claude Code)\n" }));
+    s.page(json!({ "ended": version["start"], "code": 0 }));
+    let status = s.started.last().unwrap().clone();
+    s.page(json!({ "line": status["start"], "text": "{\"loggedIn\": false, \"authMethod\": \"none\"}" }));
+    s.page(json!({ "ended": status["start"], "code": 1 }));
+    assert_eq!(s.m.stands["claude"].at, At::SignedOut { before: false });
+    assert!(s.opened.is_empty(), "nothing opens before a press");
+    s.page(json!({ "page": "ai.setup", "ai": "claude", "step": "sign_in" }));
+    let sign_in = s.started.last().unwrap().clone();
+    assert_eq!(sign_in["args"], json!(["auth", "login"]));
+    s.page(json!({ "line": sign_in["start"], "text": "If the browser didn't open, visit: https://claude.ai/oauth/authorize?code=true\n" }));
+    s.page(json!({ "page": "ai.setup", "ai": "claude", "step": "open_again" }));
+    assert_eq!(s.opened, ["https://claude.ai/oauth/authorize?code=true"]);
+    s.page(json!({ "ended": sign_in["start"], "code": 0 }));
+    assert_eq!(s.m.stands["claude"].at, At::Checking);
+    s.answer("yes");
+    assert_eq!(s.m.stands["claude"].at, At::Ready);
+    // (The words from the beginning are still there; one yes, and they go.)
+    s.press("permission", "main".into());
+    assert!(s.asked().contains("Tidy my tabs"));
+}
+
+#[test]
+fn a_sign_in_that_isnt_finished_says_so() {
+    let mut s = Stage::new(&["claude"]);
+    s.page(json!({ "page": "ai.setup", "ai": "claude", "step": "sign_in" }));
+    assert_eq!(s.timers["signin"], 300_000);
+    s.wait(300_000.0);
+    s.page(json!({ "timer": "signin" }));
+    assert_eq!(s.m.stands["claude"].at, At::NotFinished);
+    assert_eq!(s.ended.len(), 1);
+}
+
+#[test]
+fn troubles_keep_the_message_and_say_one_way_on() {
+    // Signed out in the middle.
+    let mut s = Stage::ready();
+    s.send("Hello");
+    s.print(&[json!({ "type": "assistant", "error": "authentication_failed", "message": { "content": [{ "type": "text", "text": "Not logged in" }] } }), json!({ "type": "result", "is_error": true, "result": "Not logged in · Please run /login" })]);
+    let card = s.card("trouble").clone();
+    assert_eq!(card["title"], "You’ve been signed out of Claude. Your message is kept.");
+    assert_eq!(card["main"]["does"]["step"], "sign_in");
+    assert_eq!(s.m.stands["claude"].at, At::SignedOut { before: true });
+
+    // Used up: when it's back, and who else could answer.
+    let mut s = Stage::ready();
+    s.page(json!({ "mac": "ready" }));
+    s.send("Hello");
+    let back = (NOW / 1000.0) as i64 + 3600;
+    s.print(&[
+        json!({ "type": "rate_limit_event", "rate_limit_info": { "status": "rejected", "rateLimitType": "five_hour", "utilization": 1.0, "resetsAt": back } }),
+        json!({ "type": "result", "is_error": true, "result": "You've hit your limit" }),
+    ]);
+    let card = s.card("limit").clone();
+    assert_eq!(card["title"], "Your Claude plan is used up. It’s back {until}. Your message is kept.");
+    assert_eq!((card["until"].as_i64(), card["main"]["words"].as_str()), (Some(back * 1000), Some("Ask On This Mac")));
+    s.press("limit", "main".into());
+    assert_eq!(s.m.choice.now.ai.as_deref(), Some("mac"));
+    assert!(s.other.iter().any(|o| o.get("apple").is_some()));
+
+    // Offline: nothing is even started.
+    let mut s = Stage::ready();
+    s.page(json!({ "online": false }));
+    s.send("Hello");
+    assert_eq!(s.card("trouble")["title"], "You’re offline. Your message is kept.");
+    assert!(s.started.is_empty());
+
+    // Its program went.
+    let mut s = Stage::ready();
+    s.send("Hello");
+    let id = s.program();
+    s.page(json!({ "ended": id, "code": 9, "said": "" }));
+    assert_eq!(s.card("trouble")["main"]["words"], "Try Again");
+    assert_eq!(s.last_end().0, "other");
+}
+
+#[test]
+fn a_plan_nearly_used_up_is_said_once() {
+    let mut s = Stage::ready();
+    let used = |u: f64| json!({ "type": "rate_limit_event", "rate_limit_info": { "status": "allowed", "rateLimitType": "seven_day", "utilization": u, "resetsAt": (NOW / 1000.0) as i64 + 90_000 } });
+    s.send("Hello");
+    s.print(&[used(0.7)]);
+    assert!(s.other.iter().all(|o| o.get("nearly").is_none()));
+    s.print(&[used(0.82), used(0.83)]);
+    let said: Vec<&Value> = s.other.iter().filter(|o| o.get("nearly").is_some()).collect();
+    assert_eq!(said.len(), 1);
+    assert_eq!(said[0]["nearly"], "82% of your Claude plan this week is used.");
+}
+
+#[test]
+fn whats_used_of_a_plan_is_read_when_somebody_looks_and_not_all_the_time() {
+    let mut s = Stage::ready();
+    s.other.clear();
+    let look = json!({ "page": "ai.usage", "ai": "claude" });
+    let usage = |s: &Stage| {
+        let rows = s.other.iter().rev().find_map(|o| o.pointer("/page/rows")).expect("the rows");
+        rows.as_array().unwrap().iter().find(|r| r["id"] == "claude").unwrap()["usage"].clone()
+    };
+    s.page(look.clone());
+    assert_eq!(s.started.len(), 1);
+    let asked: Vec<Value> = s.written.iter().map(|l| serde_json::from_str(l).unwrap()).collect();
+    assert!(asked.iter().all(|l| l["type"] == "control_request"), "no question for it: {asked:?}");
+    let id = asked.last().unwrap()["request_id"].clone();
+    s.print(&[json!({ "type": "control_response", "response": { "subtype": "success", "request_id": id, "response":
+        { "rate_limits": { "five_hour": { "utilization": 34, "resets_at": "2099-01-01T00:00:00Z" }, "seven_day": null } } } })]);
+    assert_eq!((usage(&s)["state"].as_str(), &usage(&s)["windows"][0]["used"]), (Some("known"), &json!(34)));
+    s.page(json!({ "timer": "quiet" }));
+    assert!(s.m.open.is_none(), "nothing runs on for it");
+    s.page(look.clone());
+    assert_eq!(s.started.len(), 1, "it's read already");
+    // One that says nothing: that's what is said, not that nothing is used.
+    s.wait(crate::chat::usage::EVERY);
+    s.page(look);
+    assert_eq!(s.started.len(), 2);
+    s.page(json!({ "timer": "quiet" }));
+    assert_eq!(usage(&s)["state"], "failed");
+}
+
+#[test]
+fn a_wish_that_cant_be_done_becomes_a_letter_the_person_sends() {
+    let mut s = Stage::ready();
+    s.send("I want tabs on the moon");
+    s.answer("Harbor can't do that.\n{open}\n{\"do\":\"offer\",\"card\":\"feature\",\"title\":\"Tabs on the moon\",\"text\":\"Like my Quarterly plan at docs.example.com, but higher.\"}\n```");
+    let card = s.card("feature").clone();
+    assert!(!card.to_string().contains("Quarterly") && !card.to_string().contains("example.com"), "{card}");
+    assert!(s.opened.is_empty());
+    let id = card["id"].clone();
+    s.page(json!({ "page": "ask.press", "card": id, "button": "main", "fields": { "title": "Tabs on the moon", "what": "Higher tabs" } }));
+    assert!(
+        s.opened[0]
+            .starts_with("https://github.com/uniboxed/margin/issues/new?template=feature.yml&title=Tabs+on+the+moon")
+    );
+}
+
+#[test]
+fn a_question_of_the_ai_is_answered_with_a_press() {
+    let mut s = Stage::ready();
+    s.send("Clean up");
+    s.answer("{open}\n{\"do\":\"ask\",\"question\":\"Old tabs or old pins?\",\"choices\":[\"Tabs\",\"Pins\"]}\n{\"do\":\"close\",\"ids\":[\"t2\"]}\n```");
+    assert!(s.done.is_empty(), "nothing after its question");
+    assert_eq!(s.card("choice")["title"], "Old tabs or old pins?");
+    s.press("choice", 0.into());
+    assert!(s.asked().ends_with("The person says\nTabs"));
+}
+
+#[test]
+fn what_goes_out_holds_nothing_private() {
+    let mut s = Stage::ready();
+    s.m.choice.now.hidden.push("s-secret".into());
+    s.send("Tidy up");
+    let sent: String = s.written.join("\n") + &s.started[0]["args"].to_string();
+    for private in [
+        "token=abc123",
+        "/d/9f3k2",
+        "9f3k2",
+        "id=77",
+        "/u/0",
+        "mia.stone",
+        "clinic",
+        "scan",
+        "Doctor",
+        "8812",
+        "someone@",
+        "s-work",
+        "t-plan",
+        "/person",
+    ] {
+        assert!(!sent.contains(private), "{private} went out:\n{sent}");
+    }
+    assert!(sent.contains("docs.example.com") && sent.contains("Quarterly plan"));
+    let seen = s.asked();
+    s.page(json!({ "page": "ask.sent" }));
+    assert!(
+        s.other.iter().any(|o| o["page"]["type"] == "ask.sent" && o["page"]["text"].as_str().unwrap().ends_with(&seen)),
+        "it can be looked at"
+    );
+}
+
+#[test]
+fn an_ai_that_works_itself_uses_the_steps_with_its_pass() {
+    let mut s = Stage::new(&["agy"]);
+    s.m.choice.now.ai = Some("gemini".into());
+    s.m.choice.now.agreed.push("gemini".into());
+    s.page(json!({ "server": ["/Applications/Harbor.app/Contents/Resources/connector"] }));
+    s.page(json!({ "page": "ask.open" }));
+    s.answer_jobs();
+    s.send("Close the pull request");
+    let pass = s.m.open.as_ref().unwrap().pass.clone();
+    s.page(json!({ "tool": "a", "list": true, "pass": pass }));
+    assert_eq!(s.other.last().unwrap()["list"].as_array().unwrap().len(), steps::STEPS.len());
+    s.page(json!({ "tool": "b", "pass": "guessed", "name": "close", "args": { "ids": ["t2"] } }));
+    assert!(s.open("t-pull") && s.other.last().unwrap()["text"].as_str().unwrap().starts_with("Not done."));
+    s.page(json!({ "tool": "c", "pass": pass, "name": "close", "args": { "ids": ["t2"] } }));
+    assert!(!s.open("t-pull"));
+    assert_eq!(s.other.last().unwrap()["tool"], "c");
+    assert_eq!(s.card("done")["title"], "Closed 1 tab");
+}
+
+#[test]
+fn a_talk_goes_on_where_it_was_left() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut s = Stage::ready();
+    s.m.log = Log::beside(dir.path(), NOW);
+    s.send("Close the pull request");
+    let id = s.m.talk.id.clone();
+    let opening = s.opening();
+    s.print(&[Stage::piece(&format!("Closing it.\n{opening}\n{{\"do\":\"close\",\"ids\":[\"t2\"]}}\n```\n"))]);
+    // (Margin ends in the middle of it; the next one reads what was written.)
+    let mut next = Stage::ready();
+    next.m.log = Log::beside(dir.path(), NOW);
+    next.page(json!({ "page": "ask.pick", "chat": id }));
+    let card = next.card("trouble").clone();
+    assert_eq!(card["title"], "Margin quit here. 1 change was kept.");
+    assert_eq!(card["main"]["words"], "Go On");
+    assert!(card.get("other").is_none(), "the library's undo went with it");
+    next.page(json!({ "clear": true }));
+    assert!(Log::beside(dir.path(), NOW).list().is_empty(), "gone with the history");
+}
+
+#[test]
+fn off_is_off() {
+    let mut s = Stage::ready();
+    s.send("Hello");
+    s.page(json!({ "off": true }));
+    assert!(s.m.open.is_none() && s.m.now.is_none());
+    assert_eq!(s.ended.len(), 1);
+    assert!(!s.timers.contains_key("quiet"));
+    // (And a private window asks nobody.)
+    s.page(json!({ "page": "ask.send", "text": "Hi", "private": true }));
+    assert_eq!(s.other.last().unwrap()["page"]["refused"], "Ask doesn’t work in private windows.");
+    assert_eq!(s.questions(), 1);
+}
+
+#[test]
+fn the_first_letter_warms_it_up_once() {
+    let mut s = Stage::ready();
+    s.send("Hello there you");
+    s.answer("Hi.");
+    s.page(json!({ "timer": "quiet" }));
+    assert!(s.m.open.is_none());
+    let before = s.started.len();
+    for _ in 0..3 {
+        s.page(json!({ "page": "ask.typing" }));
+    }
+    s.send("And what now?");
+    assert_eq!(s.started.len(), before + 1, "one program for all of it");
+    assert!(s.asked().contains("The person: Hello there you\nYou: Hi."), "told what was said: {}", s.asked());
+    s.answer("Nothing.");
+    s.send("Fine then, thanks");
+    assert_eq!(s.started.len(), before + 1);
+    assert!(!s.asked().contains("Hello there you"), "it knows that by now");
+}
+
+#[path = "real_tests.rs"]
+mod real;
