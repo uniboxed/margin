@@ -770,7 +770,11 @@ fn a_picture_of_a_theme_the_space_has_left_is_kept_and_back_with_it_after_a_rest
     assert!(pictures.path(&b).is_none());
     lib.flush();
     drop(lib);
+    // An older app opens the library. It only counts the current background at cleanup.
+    std::fs::remove_file(pictures.path(&a).unwrap().0).unwrap();
     let (lib, _, _) = library(&root, false);
+    assert_eq!(lib.prune_pictures(&pictures).unwrap(), PicturesPruned::Removed(0));
+    assert!(pictures.path(&a).is_some(), "a remembered picture must survive the old cleanup");
     ask(&lib, "setSpaceTheme", json!({ "spaceId": id, "theme": "luna" }));
     let its = lib.state().spaces[0].background.as_ref().map(|b| b.value());
     assert_eq!(its, Some(background), "colors, wheel, intensity, texture, light or dark, picture: as it was");

@@ -12,6 +12,8 @@
 //! one file, and a file is never written over. Each written as the data sets' files are (a temporary file, flushed, a
 //! rename). A space's background names its picture by id (library/state.rs `bg_image_id_ok`); a file no space names is
 //! removed when the library opens (`prune`), not as a space changes, so ⌘Z and Escape can always bring one back.
+//! A second name under `by-theme/` keeps the same bytes safe when an older app opens the library. Its cleanup
+//! only knows the pictures on view and leaves subfolders alone. The next cleanup here puts missing names back.
 //! Served to Margin's page by id alone (`path`): the id checked, the file looked up, no path made of anything else.
 
 use std::collections::HashSet;
@@ -211,6 +213,8 @@ impl BackgroundStore {
         if !path.is_file() {
             write_atomically(bytes, &path)?;
         }
+        // It may be put aside before this version next opens the library.
+        link(&path, &self.by_theme()?.root)?;
         Ok(Kept { id, kind, width, height, bytes: bytes.len() })
     }
 
@@ -250,12 +254,36 @@ impl BackgroundStore {
             .collect()
     }
 
+    fn by_theme(&self) -> io::Result<BackgroundStore> {
+        let root = self.root.join("by-theme");
+        match fs::create_dir(&root) {
+            Ok(()) => {}
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists && root.symlink_metadata()?.is_dir() => {}
+            Err(e) => return Err(e),
+        }
+        Ok(BackgroundStore::new(root))
+    }
+
     /// Removes every picture no space names (`keep`), and what a write left behind (a temporary file, a `.bak`):
     /// how many files went.
     pub fn prune(&self, keep: &HashSet<String>) -> io::Result<usize> {
+        if !self.root.exists() {
+            return Ok(0);
+        }
+        let other = self.by_theme()?;
+        for (path, id) in other.files() {
+            if let Some(id) = id {
+                if keep.contains(&id) {
+                    link(&path, &self.root)?;
+                } else {
+                    fs::remove_file(path)?;
+                }
+            }
+        }
         let mut removed = 0;
         for (path, id) in self.files() {
             if id.as_ref().is_some_and(|id| keep.contains(id)) {
+                link(&path, &other.root)?;
                 continue;
             }
             match fs::remove_file(&path) {
@@ -266,6 +294,15 @@ impl BackgroundStore {
         }
         Ok(removed)
     }
+}
+
+// One name per folder, never replace a file. Both stores are on the same volume.
+fn link(path: &Path, folder: &Path) -> io::Result<()> {
+    let dest = folder.join(path.file_name().expect("picture file"));
+    if dest.symlink_metadata().is_ok_and(|m| m.is_file()) {
+        return Ok(());
+    }
+    fs::hard_link(path, dest)
 }
 
 #[cfg(test)]
@@ -397,6 +434,29 @@ mod tests {
             assert!(store.path(bad).is_none(), "{bad:?}");
         }
         assert!(store.path(&"0".repeat(64)).is_none(), "an id that is one, no file");
+    }
+
+    #[test]
+    fn an_older_cleanup_can_take_the_name_but_not_the_only_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = BackgroundStore::new(dir.path().to_path_buf());
+        let bytes = png(20, 24);
+        let id = store.add(&bytes).unwrap().id;
+        let path = store.path(&id).unwrap().0;
+        // Chosen and then put aside in one run, before this version has opened the library again.
+        fs::remove_file(&path).unwrap();
+        let keep = HashSet::from([id.clone()]);
+        assert_eq!(store.prune(&keep).unwrap(), 0);
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+        // A file kept before backgrounds belonged to themes has just the name at the root.
+        fs::remove_dir_all(dir.path().join("by-theme")).unwrap();
+        assert_eq!(store.prune(&keep).unwrap(), 0);
+        fs::remove_file(&path).unwrap();
+        assert_eq!(store.prune(&keep).unwrap(), 0);
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+        assert_eq!(store.prune(&HashSet::new()).unwrap(), 1);
+        store.prune(&keep).unwrap();
+        assert!(store.path(&id).is_none(), "forget both names when the last theme lets go");
     }
 
     #[test]
