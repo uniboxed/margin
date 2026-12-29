@@ -271,6 +271,7 @@ export function installSettings(rt: SettingsHost) {
       const f = rt.vm?.settingsForm?.fields.find((x) => x.id === id && x.isButton);
       // The theme store, for the space shown (Margin.app's own window); a theme imported, followed or removed from here
       // over a browser.
+      if (id === 'importBrowser' && f) return rt.dispatch('import.open', undefined, 'behavior') !== false;
       if (id === 'themeStore' && f) return rt.dispatch('themes.open', undefined, 'behavior') !== false;
       const theme = acts.run(id, () => !!f && !!rt.vm?.settingsForm?.fields.some((row) => row.id === id && row.isButton));
       if (theme != null) return theme;

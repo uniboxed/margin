@@ -504,7 +504,7 @@ test('Settings › Browser: offered in Margin.app\'s window on the Mac only, its
     ['browserGroup:chrome', ''],
     ['browserFix:chrome:register', '1. Connect Chrome to Margin'],
     ['browserFix:chrome:extensions', '2. Turn on Margin in Chrome'],
-    ['browserFix:chrome:quit', '3. Quit Chrome'],
+    ['browserFix:chrome:quit', '3. Quit Chrome once'],
   ], 'Safari needs nothing more than being there; Edge isn\'t installed and isn\'t chosen');
   const f = byId(fields);
   assert.equal(f['browserGroup:chrome'].label, 'To use Google Chrome');
@@ -563,7 +563,7 @@ test('Settings › Browser is where Margin is set up: its own permission first, 
   assert.equal(safari(undefined)['browserNeed:safari:ready'].label, 'Safari is ready.');
   assert.equal(safari(true)['browserNeed:safari:ready'].label, 'Safari is ready.');
   assert.equal(safari(false)['browserFix:safari:extensions'].title, 'Allow Margin on every website');
-  assert.match(safari(false)['browserFix:safari:extensions'].note, /choose Edit Websites, and allow it on all of them/);
+  assert.match(safari(false)['browserFix:safari:extensions'].note, /then Edit Websites, and allow it on every website/);
 });
 
 test('Settings › Browser: only an installed browser is chosen; what Margin.app says is checked, never trusted as it came', () => {
