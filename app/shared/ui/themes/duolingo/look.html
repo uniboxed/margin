@@ -1,0 +1,7 @@
+<!-- part: controls -->
+<!-- (The window's buttons: three thick round coins, their signs always on them; the pressed one sinks.) -->
+<m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+  <button class="window-button d-close" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.4 3.4 8.6 8.6M8.6 3.4 3.4 8.6"/></svg></button>
+  <button class="window-button d-min" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 6H9"/></svg></button>
+  <button class="window-button d-full" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="grow" d="M6 2.8V9.2M2.8 6H9.2"/><path class="shrink" d="M3 4.4 6 7.4 9 4.4"/></svg></button>
+</m-window-controls>

@@ -1,0 +1,43 @@
+/* Favorites: the path. Round thick coins, side by side but each a little lower or higher than the last, so the row winds, in
+   the units' colors; one that isn't open has its sign on a tint instead of on white, the one in front has a ring round it. */
+.duolingo .margin-sidebar .favorites { --wave: 9px; --t: min(var(--k-tile), calc((var(--width) - 2 * var(--pad)) / var(--fav-cols, 4) - 10px)); --ring: min(7px, calc(var(--t) * .15)); flex: none; display: grid; grid-template-columns: repeat(var(--fav-cols, 4), minmax(0, 1fr)); gap: calc(var(--k-tile-gap) + 7px) 0; max-height: 42vh; margin: 0 calc(-1 * var(--pad)) 6px; padding: 9px var(--pad) calc(var(--wave) + 15px); overflow: hidden auto; scrollbar-width: none; }
+.duolingo .margin-sidebar .favorite-tile { --c: #58cc02; --cl: #58a700; position: relative; justify-self: center; display: grid; place-items: center; box-sizing: border-box; width: calc(var(--t) + 4px); height: calc(var(--t) - 4px); border-radius: 50%; background: var(--c); box-shadow: 0 6px 0 var(--cl); color: var(--k-fg); outline: none; }
+/* (Eight to a turn, whatever the row: down, round, up, round.) */
+.duolingo .margin-sidebar .favorite-tile:is(:nth-of-type(8n+2), :nth-of-type(8n+3), :nth-of-type(8n+5), :nth-of-type(8n+8)) { top: var(--wave); }
+.duolingo .margin-sidebar .favorite-tile:nth-of-type(6n+2) { --c: #1cb0f6; --cl: #1899d6; }
+.duolingo .margin-sidebar .favorite-tile:nth-of-type(6n+3) { --c: #ce82ff; --cl: #a568cc; }
+.duolingo .margin-sidebar .favorite-tile:nth-of-type(6n+4) { --c: #ff9600; --cl: #cd7900; }
+.duolingo .margin-sidebar .favorite-tile:nth-of-type(6n+5) { --c: #ff86d0; --cl: #cc6ba6; }
+.duolingo .margin-sidebar .favorite-tile:nth-of-type(6n+6) { --c: #ffc800; --cl: #e7a601; }
+.duolingo .margin-sidebar .favorite-tile::before { content: ""; position: absolute; left: 50%; top: 50%; width: calc(var(--t) * .64); height: calc(var(--t) * .64); border-radius: 50%; background: #ffffff; transform: translate(-50%, -50%); }
+.duolingo .margin-sidebar .favorite-tile:not(.open, .active)::before { background: color-mix(in srgb, var(--c) 34%, #ffffff); }
+.duolingo .margin-sidebar .favorite-tile .avatar { position: relative; width: calc(var(--t) * .4); height: calc(var(--t) * .4); border-radius: 4px; }
+.duolingo .margin-sidebar .favorite-tile .avatar.app { width: calc(var(--t) * .52); height: calc(var(--t) * .52); }
+.duolingo .margin-sidebar .favorite-tile .avatar.letter { border-radius: 50%; font-weight: 800; }
+.duolingo .margin-sidebar .favorite-tile:hover { background: color-mix(in srgb, var(--c) 86%, #ffffff); }
+.duolingo .margin-sidebar .favorite-tile:active { transform: translateY(6px); box-shadow: none; }
+/* In front: the ring, which comes with a pop. */
+.duolingo .margin-sidebar .favorite-tile.active::after { content: ""; position: absolute; inset: calc(-1 * var(--ring)) calc(-1 * var(--ring)) calc(-6px - var(--ring)); border: min(4px, calc(var(--ring) * .6)) solid var(--c); border-radius: 50%; pointer-events: none; }
+.duolingo .margin-sidebar .favorite-tile.active:active::after { inset: calc(-6px - var(--ring)) calc(-1 * var(--ring)) calc(-1 * var(--ring)); }
+.duolingo .margin-sidebar .favorite-tile:focus-visible { outline: 3px solid var(--key); outline-offset: 3px; }
+.duolingo .favorite-tile.muted .avatar { opacity: .7; }
+.duolingo .margin-sidebar .fav-sound { position: absolute; z-index: 1; top: -8px; right: -9px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 2px solid var(--snow); border-radius: 50%; background: var(--beetle); color: #2d0a47; outline: none; }
+.duolingo .margin-sidebar .fav-sound.muted { background: var(--swan); color: var(--k-fg); }
+.duolingo .margin-sidebar .fav-sound:active { transform: translateY(2px); }
+.duolingo .margin-sidebar .fav-sound:focus-visible { outline: 3px solid var(--key); }
+.arcadia.duolingo .margin-sidebar .fav-sound svg.k-i { width: 14px; height: 14px; opacity: 1; }
+.duolingo .margin-sidebar .drift-dot { position: absolute; z-index: 1; right: -3px; bottom: -4px; width: 10px; height: 10px; border: 2px solid var(--snow); border-radius: 50%; background: var(--cardinal); }
+.duolingo .margin-sidebar .favorites.m-drop-into { border-radius: 16px; background: var(--pick); }
+.duolingo .margin-sidebar .favorites-drop { display: none; }
+.duolingo:is(.m-drag-tab, .m-drag-pin) .margin-sidebar .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
+/* (Over the list: a drag moves no row.) */
+.duolingo .margin-sidebar .favorites-drop-zone { position: absolute; left: 0; right: 0; top: 0; height: 62px; box-sizing: border-box; border: 2px dashed var(--pick-line); border-radius: 14px; background: var(--pick); }
+.duolingo .margin-sidebar .favorites-drop.m-drop-into .favorites-drop-zone { border-style: solid; border-color: var(--accent); }
+.duolingo .margin-sidebar .favorite-tile.m-drop-before::before, .duolingo .margin-sidebar .favorite-tile.m-drop-after::after { content: ""; position: absolute; z-index: 2; top: -2px; bottom: -8px; left: -9px; right: auto; width: 6px; height: auto; border: 0; border-radius: 3px; background: var(--accent); transform: none; }
+.duolingo .margin-sidebar .favorite-tile.m-drop-after::after { left: auto; right: -9px; inset: -2px -9px -8px auto; }
+.duolingo .m-drag-ghost.favorite-tile { top: 0; }
+.duolingo.creating .margin-sidebar .favorites { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .duolingo .margin-sidebar .favorite-tile.active::after { animation: duolingo-ring 280ms linear; }
+}
+@keyframes duolingo-ring { 0% { transform: scale(.86); } 55% { transform: scale(1.05); } 78% { transform: scale(.99); } 100% { transform: none; } }

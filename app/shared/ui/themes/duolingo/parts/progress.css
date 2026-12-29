@@ -1,0 +1,26 @@
+/* A page loading: the lesson's own bar, thick, round and glossy, on the line under the head. It fills, slower and slower,
+   until the page is there. */
+.duolingo .loader { position: absolute; z-index: 1; top: -5px; left: 14px; right: 14px; width: auto; height: 10px; overflow: hidden; border-radius: 5px; background: var(--swan); visibility: hidden; pointer-events: none; }
+.arcadia.duolingo:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: -6px; }
+.arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: 6px; }
+.duolingo.loading .loader { visibility: visible; }
+.duolingo .loader-bar { position: absolute; inset: 0; border-radius: 5px; background: linear-gradient(rgb(255 255 255 / 30%), rgb(255 255 255 / 30%)) calc(100% - 7px) 2px / calc(100% - 14px) 3px no-repeat, var(--btn); transform: translateX(-30%); }
+@media (prefers-reduced-motion: no-preference) {
+  .duolingo.loading .loader-bar { animation: duolingo-fill 9s cubic-bezier(.12, .75, .2, 1) both; }
+}
+@keyframes duolingo-fill { from { transform: translateX(-96%); } to { transform: translateX(-8%); } }
+
+/* The trackpad's pull and swipes: a coin that comes in with the fingers, green once letting go does it. */
+.duolingo .gesture { --gesture: 0; --g: var(--gesture-live, var(--gesture)); position: absolute; display: grid; place-items: center; width: 48px; height: 44px; border-radius: 50%; box-sizing: border-box; background: var(--snow); box-shadow: inset 0 0 0 2px var(--swan), 0 var(--lip) 0 var(--swan); color: var(--k-muted); pointer-events: none; opacity: min(1, calc(var(--g) * 2.5)); will-change: transform, opacity; }
+.duolingo .gesture svg.k-i { position: relative; width: 22px; height: 22px; }
+.duolingo .gesture.pull { top: calc(var(--gesture-top, 0px) + 14px); left: calc((100% + var(--gesture-left, 0px) - var(--gesture-right, 0px)) / 2 - 24px); transform: translateY(calc((var(--g) - 1) * 56px)); }
+.duolingo .gesture.swipe { top: calc((100% + var(--gesture-top, 0px) - var(--gesture-bottom, 0px)) / 2 - 22px); }
+.duolingo .gesture.swipe.back { left: calc(var(--gesture-left, 0px) + 12px); transform: translateX(calc((var(--g) - 1) * 56px)); }
+.duolingo .gesture.swipe.forward { right: calc(var(--gesture-right, 0px) + 12px); transform: translateX(calc((1 - var(--g)) * 56px)); }
+.duolingo .gesture.swipe.forward svg.k-i { scale: -1 1; }
+.duolingo .gesture.armed { background: var(--btn); box-shadow: 0 var(--lip) 0 var(--btn-lip); color: var(--on-btn); }
+.duolingo .gesture.done { opacity: 0; transition: opacity 160ms linear 160ms, translate 200ms var(--slide); }
+.duolingo .gesture.swipe.back.done { translate: 28px 0; }
+.duolingo .gesture.swipe.forward.done { translate: -28px 0; }
+.duolingo .gesture.leaving { transition: opacity 160ms linear; }
+@media (prefers-reduced-motion: reduce) { .duolingo :is(.gesture, .gesture svg) { animation: none !important; transition: none; translate: none; } }
