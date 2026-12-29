@@ -1,0 +1,68 @@
+// A made theme (ui/theme-made.ts): every value of every field draws something, whatever it's put together with passes the
+// checks a theme from outside has to pass, and the ready looks (ui/ready-looks.ts) can all be read.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { blankFiles, builtinThemeCss } from '../scripts/build.ts';
+import { sanitizeCss } from '../app/shared/ui/sanitize.ts';
+import { FIELDS, fieldsFor } from '../app/shared/ui/theme-fields.ts';
+import { chosenFor, tunedCss } from '../app/shared/ui/theme-options.ts';
+import { madeGround, madeReads, madeSheet, madeShapes, madeValues, readRecipes, type MadeValues } from '../app/shared/ui/theme-made.ts';
+import { READY_LOOKS, readyTheme } from '../app/shared/ui/ready-looks.ts';
+import { WISHES, kept } from '../scripts/theme-wishes.ts';
+
+const recipes = readRecipes(blankFiles()['recipes.txt'].toString());
+const PLAIN: MadeValues = { ground: 'butter', accent: 'cherry' };
+/** What's drawn with some values: its sheet, its window's shape, its icons, and the light it's given. */
+const drawn = (v: MadeValues) => JSON.stringify([madeSheet(v, recipes), madeShapes(v), v.icons ?? 'plain', v.text ?? 'normal', v.light ?? 'auto', madeGround(v, true)]);
+
+test('each value of each field makes another theme', () => {
+  const same: string[] = [];
+  for (const f of fieldsFor('blank')) {
+    const values = f.kind === 'steps' ? [f.min!, f.max!].filter((x) => x !== f.own) : f.kind === 'px' ? [f.min!, f.max!] : f.kind === 'color' ? ['teal'] : f.values!.map((x) => x.value).filter((x) => x !== f.own);
+    // (Less of a hue shows where there's some of it; a pattern's strength where there's a pattern.)
+    const from: MadeValues = f.id.startsWith('less.') ? { ground: f.id.slice(5), accent: f.id.slice(5) } : f.id === 'patternStrength' ? { ...PLAIN, pattern: 'dots' } : PLAIN;
+    for (const value of values) if (drawn({ ...from, [f.id]: value }) === drawn(from)) same.push(`${f.id}: ${value}`);
+  }
+  assert.deepEqual(same, []);
+});
+
+test('its sheet passes the checks of a theme from outside, with nothing taken out', () => {
+  for (const f of FIELDS) for (const x of f.values ?? []) {
+    const { removed, errors } = sanitizeCss(madeSheet({ ...PLAIN, [f.id]: x.value }, recipes).replace(/url\("data:[^"]*"\)/g, 'none'), { files: [], assetUrl: (p: string) => p });
+    assert.deepEqual([removed, errors], [[], []], `${f.id}: ${x.value}`);
+  }
+});
+
+test('the ready looks: each can be read, none is another, each says what it looks like and has no name of anybody\'s', () => {
+  const seen = new Map<string, string>();
+  for (const l of READY_LOOKS) {
+    const { name, values } = readyTheme(l);
+    assert.equal(name, l.name);
+    assert.ok(madeReads(values) >= 0.995, `${name}: ${madeReads(values).toFixed(3)} of the contrast it needs`);
+    const look = JSON.stringify([values.ground, values.tabs, values.pattern, values.font, values.favorites, values.window]);
+    assert.equal(seen.get(look), undefined, `${name} is ${seen.get(look)}`);
+    seen.set(look, name);
+    assert.ok(l.looks.length > 12 && l.looks.length < 130 && l.for.length > 0, name);
+    for (const [k, v] of Object.entries(madeValues(kept(values)))) assert.equal(v, values[k], `${name}: ${k} is kept`);
+  }
+  assert.ok(READY_LOOKS.length >= 55, String(READY_LOOKS.length));
+});
+
+test('twenty wishes are twenty themes: no two share their tabs, letters and favorites, or a wall and its pattern', () => {
+  const themes = WISHES.map(([, name]) => readyTheme(READY_LOOKS.find((l) => l.name === name)!));
+  assert.equal(themes.length, 20);
+  for (const parts of [['tabs', 'font', 'favorites', 'nameFont'], ['ground', 'pattern'], ['window', 'feel', 'tabs', 'icons']]) {
+    const all = themes.map((t) => parts.map((k) => t.values[k] ?? '').join());
+    const twice = all.filter((x, i) => all.indexOf(x) !== i);
+    assert.deepEqual(twice, [], parts.join());
+  }
+});
+
+test('it\'s drawn on the blank window: its values as they\'re kept, its sheet after the window\'s own', () => {
+  const saved = kept(readyTheme(READY_LOOKS[0]).values), css = builtinThemeCss('blank');
+  const chosen = chosenFor('blank', { ...saved, marginGround: 'butter', marginTabs: 'nothing like it', marginGap: 9000 });
+  assert.equal(chosen.made!.ground, 'butter');
+  assert.equal(chosen.made!.tabs, undefined, 'a value it doesn\'t have');
+  assert.equal(chosen.made!.gap, FIELDS.find((f) => f.id === 'gap')!.max);
+  assert.ok(tunedCss(css, 'blank', chosen, recipes).startsWith(css.slice(0, 2000)));
+});
