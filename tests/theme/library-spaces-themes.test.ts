@@ -50,7 +50,8 @@ test('Spaces in every theme', { skip: absent(webkit), concurrency: 2 }, async (t
     assert.deepEqual([...new Set(three.cards.map((c) => Math.round(c.top)))].length, 1, 'lined up at the top');
     const [home, studio, trip] = three.cards;
     assert.ok(home.rows > studio.rows && studio.rows > trip.rows, JSON.stringify([home.rows, studio.rows, trip.rows]));
-    assert.ok(home.height > studio.height + 20 && studio.height > trip.height + 20 && trip.height >= 160, `each as high as its tabs: ${JSON.stringify(three.cards.map((c) => c.height))}`);
+    // (Or as the window allows: Airbnb's has its sections over it.)
+    assert.ok((home.height > studio.height + 20 || home.bottom >= three.list.bottom - 20) && studio.height > trip.height + 20 && trip.height >= 160, `each as high as its tabs: ${JSON.stringify(three.cards.map((c) => c.height))}`);
 
     // ---- each on its own space's ground, in its card alone ----
     for (const [i, c] of three.cards.entries()) {
