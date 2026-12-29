@@ -284,7 +284,12 @@ pub fn field(key: &str, value: &Value, facts: &Facts) -> Result<Value, String> {
             if let Some(c) = f.values.iter().find(|c| c.id == said.to_lowercase()) {
                 return Ok(c.id.clone().into());
             }
-            color(&said).map(Value::from).ok_or_else(|| format!("{key} has to be a color, like #2b6be0."))
+            facts
+                .recipes
+                .color(&said)
+                .or_else(|| color(&said))
+                .map(Value::from)
+                .ok_or_else(|| format!("{key} has to be a color, like #2b6be0."))
         }
         "steps" => {
             // (`+1`, `1` as a number, or one of the values by name.)
@@ -1084,6 +1089,9 @@ pub fn plan(step: &Checked, names: &Names, world: &World, wish: &str, chat: &str
                         part.get("to").or_else(|| part.get("by")).cloned().unwrap_or(Value::Null),
                     );
                 }
+            }
+            if base.is_none() {
+                world.facts.recipes.complete(name, wish, &mut values);
             }
             send(
                 "theme.make",

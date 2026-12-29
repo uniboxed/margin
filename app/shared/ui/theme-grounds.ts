@@ -13,6 +13,10 @@ import type { Appearance } from './background-look.ts';
 import { artFlat, artOf, artPoints, type ArtOf } from './ground-art.ts';
 import { heldColor, TONES, tintShare, type Chosen } from './theme-options.ts';
 import { painted, paintText } from './theme-own-options.ts';
+import { madeGround, madeTint } from './theme-made.ts';
+import { repaint, wallsOf } from './theme-repaint.ts';
+import { stepped } from './theme-steps.ts';
+import { BLANK } from './themes/packages.ts';
 
 /** A theme's ground as Margin draws it: its colour, and what's painted on it left of the page card. */
 export type ThemeGround = {
@@ -68,7 +72,8 @@ function paletteOn(ground: Rgb, appearance: Appearance): Record<string, string> 
 
 // (`chosen`: what was changed about the theme on its page in the theme store: more or less of the space's color, another
 // color scheme or pattern: ui/theme-options.ts. `p`: a color of the theme's own as its scheme has it.)
-type Draw = (space: Rgb, appearance: Appearance, chosen: Chosen, p: (color: string) => string) => { ground: Rgb, under: string | null, art?: ArtOf };
+// `was`: the space's color as it was picked, before any step (ui/theme-steps.ts).
+type Draw = (space: Rgb, appearance: Appearance, chosen: Chosen, p: (color: string) => string, was: Rgb) => { ground: Rgb, under: string | null, art?: ArtOf };
 /** A look's: its default colour, and `tint` of the space's colour over its own light or dark. */
 const look = (space: string, tint: number, light: string, dark: string, inDark = tint): { space: string, draw: Draw } => ({
   space, draw: (s, a, { tint: t }, p) => ({ ground: a === 'dark' ? tinted(s, inDark, p(dark), t) : tinted(s, tint, p(light), t), under: null }),
@@ -76,7 +81,7 @@ const look = (space: string, tint: number, light: string, dark: string, inDark =
 // Each theme's: its default colour (a space with none of its own), and its ground from the space's colour.
 const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   // --frame: color-mix(in srgb, var(--space-color) 30%, var(--base)); --base #f0f0f0, #2a2a2a in dark.
-  arcadia: { space: '#6c5ce7', draw: (s, a, { tint: t }) => ({ ground: tinted(s, 0.3, a === 'dark' ? '#2a2a2a' : '#f0f0f0', t), under: null }) },
+  arcadia: { space: '#6c5ce7', draw: (s, a, { tint: t }, p) => ({ ground: tinted(s, 0.3, p(a === 'dark' ? '#2a2a2a' : '#f0f0f0'), t), under: null }) },
   // Paper arcade's #f3eee2, Quiet night's #1d1b36 (whatever the space's colour), dotted under the sidebar (16 px).
   pixel: {
     space: '#00e436',
@@ -85,14 +90,14 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   // Folds of silk in the space's colour under the glass (ui/ground-art.ts); with those off, the colour alone (13% over #eef0f3, 12% over #101114 in dark).
   'liquid-glass': {
     space: '#7a8cff',
-    draw: (s, a, { tint: t, lights }) => {
-      if (lights === 'off') return { ground: tinted(s, a === 'dark' ? 0.12 : 0.13, a === 'dark' ? '#101114' : '#eef0f3', t), under: null };
+    draw: (s, a, { tint: t, lights }, p) => {
+      if (lights === 'off') return { ground: tinted(s, a === 'dark' ? 0.12 : 0.13, p(a === 'dark' ? '#101114' : '#eef0f3'), t), under: null };
       const art = { colors: [rgbToHex(s)], much: t ? SILK[t] : 1, dark: a === 'dark' };
       return { ground: artFlat(artPoints(artOf(art, a))), under: null, art };
     },
   },
   // The space's colour 13% over #f7f7f7 (10% over #161616 in dark), as its nearest surface, `--sc`.
-  material: { space: '#6750a4', draw: (s, a, { tint: t }) => ({ ground: tinted(s, a === 'dark' ? 0.1 : 0.13, a === 'dark' ? '#161616' : '#f7f7f7', t, t ? TONES[t] : 1), under: null }) },
+  material: { space: '#6750a4', draw: (s, a, { tint: t }, p) => ({ ground: tinted(s, a === 'dark' ? 0.1 : 0.13, p(a === 'dark' ? '#161616' : '#f7f7f7'), t, t ? TONES[t] : 1), under: null }) },
   // The looks on Arcadia's window: their --k-tint (Aero's less in dark) of the space's colour over --k-base-light, --k-base-dark (each look.css).
   blocks: look('#1746a8', 0, '#ffffff', '#26272c'),
   crowd: look('#0b61c4', 0.05, '#f7f7f4', '#181b20'),
@@ -106,7 +111,7 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   aqua: look('#3f7fd6', 0.72, '#ffffff', '#0b0d12', 0.42),
   aero: look('#4a9bd6', 0.44, '#dbe8f4', '#0b131d', 0.32),
   luna: look('#316ac5', 0.05, '#ece9d8', '#232a40'),
-  gray: look('#000080', 0, '#c0c0c0', '#333336'),
+  gray: look('#008080', 0, '#c0c0c0', '#333336'),
   omarchy: look('#7d7aa8', 0.16, '#e7dee1', '#404168'),
   ubuntu: look('#e95420', 0, '#ebebeb', '#2c2c2c'),
   plasma: look('#3daee9', 0, '#eff0f1', '#202326'),
@@ -114,23 +119,23 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   macintosh: look('#000000', 0, '#ffffff', '#000000'),
   // The workspace: the space's own hue at the slate's depth (--n-ground-light, --n-ground-dark: its look.css), or one color for every
   // space (ui/theme-own-options.ts `workspace`, `display`). More of the space's color comes over it as over a dark ground in both.
-  nextstep: { space: '#555577', draw: (s, a, { tint: t, workspace, display }) => {
+  nextstep: { space: '#555577', draw: (s, a, { tint: t, workspace, display }, p) => {
     const dark = a === 'dark';
-    if (display) return { ground: hex(dark ? '#000000' : '#555555'), under: null };
-    const own = workspace === 'slate' ? (dark ? '#23233a' : '#555577') : workspace ? (dark ? '#262626' : '#555555') : rgbToHex(fromOklch(s, dark ? { L: 0.27, maxC: 0.045 } : { L: 0.46, maxC: 0.055 }));
+    if (display) return { ground: hex(p(dark ? '#000000' : '#555555')), under: null };
+    const own = workspace === 'slate' ? p(dark ? '#23233a' : '#555577') : workspace ? p(dark ? '#262626' : '#555555') : rgbToHex(fromOklch(s, dark ? { L: 0.27, maxC: 0.045 } : { L: 0.46, maxC: 0.055 }));
     return { ground: tinted(s, 0, own, t), under: null };
   } },
   // The desktop: the space's color, as deep as white names are read on (--b-desk, --b-more, and theirs in dark), or Ember's brown.
   beos: {
     space: '#4d85c0',
-    draw: (s, a, { tint: t, palette }) => {
+    draw: (s, a, { tint: t, palette }, p) => {
       const dark = a === 'dark', [l] = oklchOf(s), L = dark ? Math.min(0.4, Math.max(0.28, 0.04 + l * 0.5)) : Math.min(0.52, Math.max(0.43, 0.19 + l * 0.5));
-      const desk = palette === 'ember' ? hex(dark ? '#2c2320' : '#4a3a36') : fromOklch(s, { L, maxC: dark ? 0.07 : 0.1 });
+      const desk = palette === 'ember' ? hex(p(dark ? '#2c2320' : '#4a3a36')) : fromOklch(s, { L, maxC: dark ? 0.07 : 0.1 });
       return { ground: mix(fromOklch(s, { L, maxC: dark ? 0.12 : 0.17 }), tintShare(0, t) * 3, desk), under: null };
     },
   },
   // The nearest of eight papers, white in light mode (its look.css `data-paper`); a screen of one ink is dark in both.
-  dos: { space: '#0000aa', draw: (s, a, { palette }, p) => ({ ground: hex(a === 'light' ? '#ffffff' : p((palette !== 'turbo' && ({ '#0984e3': '#00aaaa', '#00b894': '#00aa00', '#fdcb6e': '#aaaaaa', '#e17055': '#aa5500', '#d63031': '#aa0000', '#e84393': '#aa00aa', '#636e72': '#000000' } as Record<string, string>)[rgbToHex(s)]) || '#0000aa')), under: null }) },
+  dos: { space: '#0000aa', draw: (_, a, { palette }, p, s) => ({ ground: hex(a === 'light' ? '#ffffff' : p((palette !== 'turbo' && ({ '#0984e3': '#00aaaa', '#00b894': '#00aa00', '#fdcb6e': '#aaaaaa', '#e17055': '#aa5500', '#d63031': '#aa0000', '#e84393': '#aa00aa', '#636e72': '#000000' } as Record<string, string>)[rgbToHex(s)]) || '#0000aa')), under: null }) },
   linear: look('#5e6ad2', 0, '#f4f4f5', '#08090a'),
   vercel: look('#000000', 0, '#fafafa', '#000000'),
   airbnb: look('#ff385c', 0, '#ffffff', '#111111'),
@@ -186,7 +191,9 @@ export function cardGround(id: string, color: string | null | undefined, appeara
   const ground = themeGround(id, color, appearance, chosen);
   if (!ground) return null;
   let { under: paint, vars } = ground, all = [hex(ground.color)];
-  const space = (typeof color === 'string' ? hexToRgb(color.trim()) : null) ?? hex(GROUNDS[id].space), wall = chosen.lights === 'off' ? null : WALLS[id];
+  // Made looks carry their words' colors in their own sheet. A card has only the ground.
+  if (!vars['--m-fg']) vars = paletteOn(all[0], appearance);
+  const space = (typeof color === 'string' ? hexToRgb(color.trim()) : null) ?? hex(GROUNDS[id]?.space ?? ground.color), wall = chosen.lights === 'off' ? null : WALLS[id];
   // (As strong as words still read all over it: in some colours half, or a quarter; none, its colour alone.)
   if (wall) for (const k of [1, 0.5, 0.25]) {
     const { paint: drawn, on } = wall(space, appearance === 'dark', hex(ground.color), k);
@@ -200,21 +207,40 @@ export function cardGround(id: string, color: string | null | undefined, appeara
   return { color: ground.color, paint, vars, dark: oklchOf(hex(vars['--m-fg']))[0] > 0.5 };
 }
 /** Whether the theme's own cards are drawn on its desktop by Margin too: every other theme draws its own spaces' cards itself. */
-export const paintsCards = (id: string) => id === 'aqua' || id === 'aero' || id === 'omarchy';
+export const paintsCards = (id: string) => id === 'aqua' || id === 'aero' || id === 'omarchy' || BLANK.includes(id);
 
 /** Whether Margin knows theme `id`'s ground (a built-in's). */
-export const knowsGround = (id: string | null | undefined) => typeof id === 'string' && Object.hasOwn(GROUNDS, id);
+export const knowsGround = (id: string | null | undefined) => typeof id === 'string' && (Object.hasOwn(GROUNDS, id) || BLANK.includes(id));
 
 /**
  * Theme `id`'s ground for a space of colour `color` (`#rrggbb`; anything else, or none: the theme's default colour) in
  * its light or dark, with what was `chosen` for the theme; null for a theme Margin doesn't know.
  */
 export function themeGround(id: string, color: string | null | undefined, appearance: Appearance, chosen: Chosen = {}): ThemeGround | null {
-  const theme = knowsGround(id) ? GROUNDS[id] : null;
+  if (chosen.made) {
+    const ground = madeGround(chosen.made, appearance === 'dark'), share = madeTint(chosen.made) / 100;
+    const space = share && color && hexToRgb(color);
+    if (space) {
+      const wall = hex(ground.color);
+      ground.color = rgbToHex(mix(heldColor(space, 'more', oklchOf(wall)[0] < 0.62), share, wall));
+    }
+    return ground;
+  }
+  const theme = Object.hasOwn(GROUNDS, id) ? GROUNDS[id] : null;
   if (!theme) return null;
-  const paint = painted(id, chosen), p = (c: string) => (paint ? paintText(c, paint) : c);
-  const space = (typeof color === 'string' ? hexToRgb(color.trim()) : null) ?? hex(p(theme.space));
-  const drawn = theme.draw(space, appearance === 'dark' ? 'dark' : 'light', chosen, p);
+  const paint = painted(id, chosen), re = repaint(id, chosen), side = appearance === 'dark' ? 'dark' : 'light', from = re?.from(side) ?? side;
+  const own = (c: string) => (paint ? paintText(c, paint) : c), p = (c: string) => (re ? paintText(own(c), (x) => re.at(x, side)) : own(c));
+  const was = (typeof color === 'string' ? hexToRgb(color.trim()) : null) ?? hex(own(theme.space)), space = re?.space(was) ?? was;
+  const drawn = theme.draw(space, from, chosen, p, was);
+  // (One of the person's own: the space's color in it only where it's asked for.)
+  const walls = wallsOf(chosen.ground), plain = walls && hex(stepped(walls[side], chosen.steps ?? {}));
+  if (plain) drawn.ground = chosen.tint && id !== 'material' ? mix(heldColor(space, chosen.tint, side === 'dark' || walls!.deep), tintShare(0, chosen.tint), plain) : plain;
+  if (plain && drawn.art) { drawn.art.colors = [rgbToHex(plain)]; drawn.ground = artFlat(artPoints(artOf(drawn.art, from))); }
   const ground = { r: clamp01(drawn.ground.r), g: clamp01(drawn.ground.g), b: clamp01(drawn.ground.b) }; // (as painted)
   return { color: rgbToHex(ground), under: drawn.under, ...(drawn.art && { art: drawn.art }), vars: paletteOn(ground, appearance) };
+}
+/** Theme `id`'s ground with none of a space's color in it: what everything drawn on it goes with (ui/theme-repaint.ts). */
+export function plainGround(id: string, appearance: Appearance, chosen: Chosen): Rgb {
+  const theme = Object.hasOwn(GROUNDS, id) ? GROUNDS[id] : GROUNDS.arcadia, paint = painted(id, chosen), p = (c: string) => (paint ? paintText(c, paint) : c), space = hex(p(theme.space));
+  return theme.draw(space, appearance, { palette: chosen.palette, daylight: chosen.daylight, tint: 'none', lights: 'off' }, p, space).ground;
 }

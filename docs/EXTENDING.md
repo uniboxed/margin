@@ -9,6 +9,7 @@ Where a new browser, a new OS, a new browser ability or a new feature goes. Shar
 | What an OS's app can do that not every one does | `app/shared/core/src/page/features.rs`, and each app's own list: `app/platforms/macos/ffi/src/features.rs`, `app/platforms/windows/src/features.rs` | the page (`host.platform.features`) |
 | What the core asks of an OS's window engine | `app/shared/core/src/session/engine_op.rs` | each app's engine, which matches the whole list |
 | What the core reads of an OS and tells it | the trait `Ports`, `app/shared/core/src/session/mod.rs` | each app's session |
+| What can be changed about a theme | `app/shared/ui/theme-fields.ts` `FIELDS` | the theme store, a theme's sheet, the core (the table as data) |
 | The keys | `Os`, `app/shared/core/src/shortcuts.rs` | the core and Settings |
 | The AIs somebody can choose, and how each is spoken to | `app/shared/core/src/chat/providers.rs` `PROVIDERS`, and its wire in `chat/wire/` | the chat's machine, Settings (the rows it's sent) |
 | What an AI may do in Margin | `app/shared/core/src/chat/steps.rs` `STEPS`, and `PLACES`: the step for each action Margin has, or none | the chat's machine, its instructions |
@@ -71,6 +72,19 @@ Linux is the likely one; `app/platforms/linux/README.md` has its open question (
 
 Words that name an OS's own things ("macOS asks you to confirm") are in `extension/shared/notices.ts` and `app/shared/ui/settings-form.ts`.
 
+## Add something a made theme can wear
+
+A theme made from words is drawn on the blank window (`app/shared/ui/themes/blank/`, decisions/2026-12-29-a-made-theme-is-ten-words-on-a-blank-window.md).
+
+1. A value more in its field in `app/shared/ui/theme-fields.ts`: its name, what a change to it is called, and words people say for it.
+2. How it's drawn. A tab shape, favorites, a feel, a window's shape, the tab in front: `blank/recipes/<field>-<value>.css`, with the variables of `madeSheet` (`theme-made.ts`); a tab shape says its height in `THING` there. A pattern: a line in `theme-patterns.ts`, and in `SHADE` how much darker its darkest spot is. A picture at the bottom: a case in `footOf` there, land made with `near`, `mid` and `far`, which keep the words on it readable. Icons: a set in `themes/packages.ts` `ICON_SETS`, drawn for Margin.
+3. When it's chosen: a rule in `theme-words.ts` (what people say, and what it goes with), and a ready look or two in `ready-looks.ts`.
+4. Look at it: `node scripts/theme-wishes.ts --out <folder> --only "<ready look>"`, light and dark, and `node scripts/theme-audit.ts "blank:<ready look>"`.
+
+A new color: `NAMED` in `palette.ts`, with the names people have for it.
+
 ## What is checked
 
 `tests/one-table.test.ts`, with the unit tests: no browser named in shared code, no OS asked for but where keys and words need it, nothing of one OS in the core, and every copy of a list the same. If it fails, add to the list it names instead of to its exceptions.
+
+`tests/theme-made.test.ts`, `tests/palette.test.ts`: every value of every field draws something else, passes the checks of a theme from outside, and every color is read on every other.

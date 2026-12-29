@@ -1,0 +1,5 @@
+/* A dock at the far edge, the favorites on it. */
+.arcadia.blank { --k-side: 68px; }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .side { justify-content: center; }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .side .favorites { flex: 0 1 auto; grid-template-columns: 44px; gap: 8px; min-height: 0; margin: 0; padding: 8px 6px; overflow: hidden auto; scrollbar-width: none; border-radius: max(var(--k-r-card), 12px); background: var(--b-panel); box-shadow: var(--b-panel-edge); }
+.arcadia.blank:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .side .favorite-tile { width: 44px; height: 44px; }

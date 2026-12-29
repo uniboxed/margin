@@ -49,9 +49,20 @@ export const ARCADIA_LOOKS: Readonly<Record<string, Look>> = Object.freeze({
   raycast: { cards: true },
 });
 export const PACKAGE_THEMES: readonly string[] = Object.freeze(['arcadia', ...Object.keys(ARCADIA_LOOKS)]);
+/** The window a made theme is drawn on (ui/theme-made.ts): put together as the looks are, with nothing of its own, and in no list
+ *  of themes. What was asked for is laid over it. */
+export const BLANK: readonly string[] = Object.freeze(['blank']);
+/** Its sidebar has every shape a window can have (blank/parts/sidebar.html); its root only the classes of the one asked for. */
+export const BLANK_SHAPES: Look = Object.freeze({ strip: true, foot: true, side: true, lid: true, title: true, rows: true, names: true });
+/** The icon sets a made theme can have, each one a look draws already (`plain`: the ones the blank window comes with). */
+export const ICON_SETS: Readonly<Record<string, string>> = Object.freeze({ plain: 'linear', thin: 'ubuntu', round: 'duolingo', square: 'omarchy', solid: 'crowd', etched: 'nextstep', dots: 'dots', pixel: 'pixel', sketch: 'blank' });
+/** A made theme's own id: what somebody asked for, drawn on the blank window or on a built-in (its `base`). */
+export const MADE_ID = /^made-[a-z0-9]{1,36}$/;
+/** Whether Margin's own files have theme `id`: one of the built-ins, or the window under a made one. */
+export const isPackaged = (id: unknown): boolean => typeof id === 'string' && (PACKAGE_THEMES.includes(id) || BLANK.includes(id));
 /** Whether theme `id` is drawn with Arcadia's template (Arcadia, or a look on it): what Margin draws for that template
  *  (its compact menus, bar over the page, Library panels) it draws for these too. */
-export const arcadiaBuilt = (id: unknown): boolean => id === 'arcadia' || (typeof id === 'string' && Object.hasOwn(ARCADIA_LOOKS, id));
+export const arcadiaBuilt = (id: unknown): boolean => id === 'arcadia' || (typeof id === 'string' && (Object.hasOwn(ARCADIA_LOOKS, id) || BLANK.includes(id)));
 // Their names, as Settings' theme picker shows them (ui/settings-form.ts): what each is like. Ids never change: spaces keep them.
 export const PACKAGE_THEME_NAMES = Object.freeze({ arcadia: 'Arcadia', 'liquid-glass': 'Liquid Glass', material: 'Material', pixel: '8-Bit',
   blocks: 'Mondrian', crowd: 'Transit Map', fluent: 'Windows 11', adwaita: 'GNOME', carbon: 'IBM Carbon', shadcn: 'shadcn', 'one-ui': 'One UI',

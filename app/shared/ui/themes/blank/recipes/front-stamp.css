@@ -1,0 +1,2 @@
+/* Pressed on with a rubber stamp. */
+.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row):is(.active, .active:hover) { --row: transparent; background: none; color: var(--b-lit-ink); font-weight: 700; rotate: -.6deg; box-shadow: inset 0 0 0 2px var(--b-lit), inset 0 0 0 3.5px var(--b-ground), inset 0 0 0 4.5px var(--b-lit); }

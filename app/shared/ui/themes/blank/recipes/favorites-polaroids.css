@@ -1,0 +1,9 @@
+/* Prints on the wall, each hung by hand. */
+.arcadia.blank .margin-sidebar .favorites { gap: 7px; padding: 4px 2px 12px; }
+.arcadia.blank .favorite-tile { padding-bottom: 9px; border-radius: 2px; background: linear-gradient(var(--b-p2), var(--b-p2)) 50% 4px / calc(100% - 8px) calc(100% - 17px) no-repeat, light-dark(#fffefa, #efeae0); box-shadow: 0 0 0 .5px rgb(0 0 0 / 22%), 0 3px 7px rgb(0 0 0 / 22%); }
+.arcadia.blank .favorite-tile.open:not(.active) { box-shadow: 0 0 0 .5px rgb(0 0 0 / 22%), 0 3px 7px rgb(0 0 0 / 22%); }
+.arcadia.blank .favorite-tile:nth-of-type(3n + 1) { rotate: -2.6deg; background-image: linear-gradient(var(--b-p3), var(--b-p3)); }
+.arcadia.blank .favorite-tile:nth-of-type(3n + 2) { rotate: 1.8deg; }
+.arcadia.blank .favorite-tile:nth-of-type(3n) { rotate: -1deg; background-image: linear-gradient(var(--b-p4), var(--b-p4)); }
+.arcadia.blank .favorite-tile:hover { background-color: #fff; }
+.arcadia.blank .favorite-tile.active { background-image: linear-gradient(var(--k-accent), var(--k-accent)); box-shadow: 0 0 0 1.5px var(--k-accent), 0 4px 10px rgb(0 0 0 / 28%); }

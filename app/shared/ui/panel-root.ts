@@ -3,7 +3,7 @@ import type { Rt } from './runtime.ts';
 import { marginStyle, type OwnName, type OwnStyle } from './own-surfaces.ts';
 import { groundScheme, ownVars, readOwnLook } from './own-tokens.ts';
 import { OWN_TOKENS } from './easel-style.ts';
-import { PACKAGE_THEMES } from './themes/packages.ts';
+import { isPackaged } from './themes/packages.ts';
 import { ownMenusOnly } from './own-menus.ts';
 
 // These panels keep their DOM private from the theme. The app's pointer bridge
@@ -20,7 +20,7 @@ export function panelRoot(host: HTMLElement, rt: Rt, name: OwnName, css: string,
   const style = host.ownerDocument.createElement('style');
   const id = as?.id ?? rt.themeInfo.id;
   const its = (rt.view.options.controlHints ? HINT_STYLE : '') + css;
-  if (PACKAGE_THEMES.includes(id)) style.textContent = marginStyle(its);
+  if (isPackaged(id)) style.textContent = marginStyle(its);
   else { borrowed.set(host, { style, css: its }); lendAgain(host, as ? as.root : rt.view.rootElement(), id); }
   root.append(style);
   const own = (as ? as.own : rt.theme?.own)?.sheet(name);
@@ -71,7 +71,7 @@ export function panelAt(host: Element) {
  *  reach it; an imported theme's rules are kept further off. */
 export function placePanel(host: HTMLElement, rt: Rt) {
   const { container, doc, view } = rt;
-  const root = PACKAGE_THEMES.includes(rt.themeInfo.id) ? view.rootElement() : null;
+  const root = isPackaged(rt.themeInfo.id) ? view.rootElement() : null;
   if (root) root.append(host);
   else (container.nodeType === 9 ? doc.body : container).appendChild(host);
 }

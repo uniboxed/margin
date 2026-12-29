@@ -115,6 +115,7 @@ pub struct Choice {
 #[derive(Clone, Debug, Default)]
 pub struct Facts {
     pub all: Vec<Fact>,
+    pub(super) recipes: super::looks::Recipes,
     /// How many lines hold a word: a rare one says more.
     held_by: HashMap<String, usize>,
     /// Words that mean the same here, by each of them.
@@ -197,7 +198,8 @@ impl Facts {
                 same.entry(w.clone()).or_default().extend(group.iter().filter(|g| *g != w).cloned());
             }
         }
-        Facts { all, held_by, same }
+        let recipes = o.get("themeRecipes").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
+        Facts { all, held_by, same, recipes }
     }
 
     pub fn of(&self, kind: Kind) -> impl Iterator<Item = &Fact> {
