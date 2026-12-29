@@ -40,6 +40,7 @@ const look = (page: Page, kind: Kind, within = '') => page.evaluate(([kind, with
   document.querySelector('[data-seen]')?.removeAttribute('data-seen');
   const el = [...document.querySelectorAll(`${within} [m-rename=${kind}]`)].find((e) => e.getClientRects().length && e.getBoundingClientRect().width > 4);
   el?.setAttribute('data-seen', '');
+  el?.scrollIntoView({ block: 'nearest' }); // (all of it: a press doesn't move the list, and half a row shows half its marking)
   return !!el;
 }, [kind, within] as const);
 

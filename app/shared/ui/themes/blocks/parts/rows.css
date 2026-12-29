@@ -1,7 +1,7 @@
 /* The list: a table of planes. Each row has its icon in a cell of the first column and its name in the next, a line under both;
    the one in front is red beside its icon. */
 .blocks .tab-viewport { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; margin: 0; }
-.blocks .margin-sidebar .tabs-section { flex: 1; min-height: 0; padding: 0 0 40px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.blocks .margin-sidebar .tabs-section { flex: 1; min-height: 0; padding: 0 0 40px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; scroll-padding-bottom: 8px; } /* (the player's yellow edge over its end) */
 .blocks .margin-sidebar .pins { position: relative; display: flex; flex-direction: column; gap: var(--k-gap); }
 .blocks .margin-sidebar .pins:not(.expanded, .m-drop-end), .blocks .margin-sidebar .pins:not(.has) { display: none; }
 .blocks .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder) { --col: var(--paper); position: relative; flex: none; display: flex; align-items: center; gap: 0; box-sizing: border-box; height: var(--k-row); margin: 0; padding: 0; border: solid var(--line); border-width: 0 0 var(--l1); border-radius: 0; background: linear-gradient(var(--line), var(--line)) var(--cell) 0 / var(--l1) 100% no-repeat, linear-gradient(var(--col), var(--col)) 0 0 / var(--cell) 100% no-repeat, var(--row, var(--paper)); color: var(--k-fg); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 20px; outline: none; }

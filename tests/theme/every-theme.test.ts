@@ -165,6 +165,28 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
               await eventually(async () => assert.equal(await clear(), 'row, row, row', nth < 0 ? 'the last tab' : 'the second tab'), { timeout: 3000 });
             }
 
+            // ---- a row the keyboard goes to at either end of the list: its name seen as in the middle, nothing the theme draws over the
+            // list's ends on it (their `scroll-padding`; the round arrow to the tab in front floats there, as in Arc) ----
+            await page.evaluate(() => { const { mock, host, runtime } = (window as any).__rt; mock.activate(runtime.vm.space.today.at(1).id); host.setState(mock.state); });
+            const apart = (a: number[], b: number[]) => Math.max(...[0, 1, 2].map((c) => Math.abs(a[c] - b[c]))) > 60;
+            for (const [end, nth] of [['start', 1], ['end', -2]] as const) { // (one with enough of the list on its other side to get there)
+              const name = await page.evaluateHandle((nth) => {
+                const root = (window as any).__rt.runtime.view.rootElement().getRootNode() as ShadowRoot;
+                return [...root.querySelectorAll<HTMLElement>('.tabs-section .tab:not(.active) .title')].filter((e) => e.getBoundingClientRect().width > 40).at(nth)!;
+              }, nth);
+              const drawn = async (block: ScrollLogicalPosition) => {
+                await name.evaluate((e, block) => e.closest('.tab')!.scrollIntoView({ block, behavior: 'instant' }), block);
+                await stage.still();
+                const { x, y, height } = (await name.asElement()!.boundingBox())!, size = { width: 40, height: Math.floor(height) }, dots = await page.evaluate(() => devicePixelRatio);
+                const at = decodePng(await page.screenshot({ clip: { x: Math.ceil(x), y: Math.round(y), ...size }, style: '.scroll-jump { visibility: hidden !important; }' }));
+                return Array.from({ length: size.height * size.width * dots * dots }, (_, i) => [...at(i % (size.width * dots), Math.floor(i / (size.width * dots)))].slice(0, 3));
+              };
+              const middle = await drawn('center'), ink = middle.filter((c) => apart(c, middle[0])).length;
+              assert.ok(ink > 40, `a name drawn: ${ink} points`);
+              const off = (await drawn(end)).filter((c, i) => apart(c, middle[i])).length / ink;
+              assert.ok(off < 0.1, `a row at the list's ${end}: ${Math.round(off * 100)} % of its name isn't as in the middle`);
+            }
+
             // ---- the command bar opened over a preview card: over it whole, its field and its rows (Ubuntu's lay under the card) ----
             for (const how of [{ address: true }, { newTab: true }]) {
               await stage.mount({ ui: { peek: { url: 'https://harbor.example/boats', title: 'Boats', loading: false } } });

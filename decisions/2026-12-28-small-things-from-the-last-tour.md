@@ -40,6 +40,10 @@ A second reading of these fixes found what they left or brought:
 - **Macintosh on Phosphor or Portable** had sites' and apps' icons in full white: dimmed with the rest again.
 - **Selected words in the theme store** had lost their right-click menu in WebKit, which tells nobody of a selection in a closed root.
 
+**A row under what a theme draws over its list's ends:** BeOS's arrow bars and Mac OS 9's bar of the part you're in lay over a row the keyboard went to, half of it or
+all; Mondrian's player lay over the foot of one. They say so now (`scroll-padding`), and every theme's rows are looked at there (tests/theme/every-theme.test.ts). Pressed with the mouse, a row half in sight stays
+where it is: the list doesn't move under the pointer.
+
 **Tried:** the menu emptied in the web view alone: macOS then put its AutoFill in it, over the command bar's list.
 
 **Looked at, right as it is:** a new folder made right before a quit, a stop signal and a hard kill was there after each start; the window's three buttons; Margin put away and back; Cloth, Burn and Ripple, 60 frames a second each.

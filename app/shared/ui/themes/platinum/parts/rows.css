@@ -1,6 +1,6 @@
 /* The list: Finder's, as rows with a white line between; its one column is the sorted one, shaded all the way down. */
 .platinum .tab-viewport { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--o-col); }
-.platinum .tabs-section { flex: 1; min-height: 0; }
+.platinum .tabs-section { flex: 1; min-height: 0; scroll-padding-top: 22px; } /* (the bar of the part of the list you are in stays on top) */
 /* (The headers run over the scroll bar, which starts below them: its first piece is drawn as the rest of a header.) */
 .platinum .tabs-section::-webkit-scrollbar-button:vertical:start:decrement { display: block; height: 21px; border: 0; border-bottom: 1px solid var(--o-line); background: var(--o-sorted); box-shadow: inset 0 1px var(--o-solo), inset -1px -1px var(--o-lo); opacity: 1; }
 .platinum .tabs-section::-webkit-scrollbar-button:vertical:start:increment { display: none; }

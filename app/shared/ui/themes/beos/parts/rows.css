@@ -1,7 +1,7 @@
 /* The Deskbar's rows: 24 each, joined, a light line over and a dark one under. They paint the panel themselves, so the bar
    ends with its last row and the desktop shows under it. */
 .beos .margin-sidebar .tab-viewport { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.beos .margin-sidebar .tabs-section { flex: 1; min-height: 0; margin: 0; padding: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+.beos .margin-sidebar .tabs-section { flex: 1; min-height: 0; margin: 0; padding: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; scroll-padding: 13px 0; } /* (the arrow bars over its ends) */
 .beos .margin-sidebar :is(.pins, .tabs) { position: relative; display: flex; flex-direction: column; gap: var(--k-gap); border-right: 1px solid var(--b-edge); background: var(--b-panel); color: var(--b-ink); }
 .beos .margin-sidebar .tabs { border-bottom: 1px solid var(--b-edge); }
 .beos .margin-sidebar .pins:is(:not(.has), :not(.expanded)) { display: none; }
