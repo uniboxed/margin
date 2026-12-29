@@ -2,14 +2,16 @@
 // foot of the sidebar, in the theme's `.downloads-slot`: its name, how far it is, and once it's done a press opens it.
 // The card is Margin's own: a theme gets the place, the colours it hands down and, for a mark on its Library button,
 // that something is coming and how much of it (`downloading`), never a file's name. With the sidebar out of sight, a
-// toast says one has started and one is done. The Library's Downloads (activity.ts) shows the same ones over its files.
+// toast says one has started and one is done, with a button that opens it; its card waits for the sidebar. The
+// Library's Downloads (activity.ts) shows the same ones over its files.
 import { panelRoot } from '../panel-root.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
 import type { Rt } from '../runtime.ts';
 
 export type Download = { id: string, title: string, done: boolean, part: number | null, size: number };
 const SHOWN = 3; // cards at once: the last ones
-const DONE_MS = 8000; // a finished one's card stays this long, and as long as it's pointed at
+const DONE_MS = 8000; // a finished one's card stays this long from when it's first in sight, and as long as it's pointed at
+const SAID_MS = 6000; // its toast, long enough to press its button (an Undo's)
 
 /** A size as the Finder writes it. */
 export function fileSize(bytes: number): string {
@@ -70,6 +72,8 @@ export function installDownloads(rt: Rt) {
   let list: Download[] = [];
   const hidden = new Set<string>(); // coming, its card closed: said again once it's done
   const leaving = new Map<string, ReturnType<typeof setTimeout>>();
+  const unseen = new Set<string>(); // done with the sidebar out of sight: their time starts once it's there
+  let toast: { id: string | null, of: string } | null = null;
   let host: HTMLElement | null = null, items: HTMLUListElement | null = null, said: HTMLOutputElement | null = null;
   const watchers = new Set<() => void>();
 
@@ -95,8 +99,12 @@ export function installDownloads(rt: Rt) {
     list = had ? list.map((x) => (x.id === d.id ? next : x)) : [...list, next];
     if (next.done && !had?.done) {
       hidden.delete(next.id);
-      wait(next.id);
-      if (!seen()) rt.showToast('Download finished');
+      if (seen()) wait(next.id);
+      else {
+        unseen.add(next.id);
+        for (const id of [...unseen].slice(0, -SHOWN)) drop(id);
+        toast = { of: next.id, id: rt.showToast('Download finished', { ms: SAID_MS, instead: toast?.id, action: { label: 'Open', run: () => void open(next, false) } }) };
+      }
     } else if (!had && !seen()) rt.showToast('Downloading…');
     if (said && (!had || (next.done && !had.done))) said.textContent = next.done ? next.title + ' downloaded' : 'Downloading ' + (next.title || 'a file');
     changed();
@@ -113,6 +121,8 @@ export function installDownloads(rt: Rt) {
     clearTimeout(leaving.get(id));
     leaving.delete(id);
     hidden.delete(id);
+    unseen.delete(id);
+    if (toast?.of === id) { rt.hideToast(toast.id); toast = null; }
     if (!list.some((d) => d.id === id)) return;
     list = list.filter((d) => d.id !== id);
     changed();
@@ -206,7 +216,10 @@ export function installDownloads(rt: Rt) {
     items: (): readonly Download[] => list,
     /** `f` called as they change; what stops it. */
     follow(f: () => void) { watchers.add(f); return () => { watchers.delete(f); }; },
-    afterRender() { if (list.some((d) => !hidden.has(d.id)) ? host?.parentNode !== slot() : host?.isConnected) draw(); },
+    afterRender() {
+      if (unseen.size && seen()) { for (const id of unseen) wait(id); unseen.clear(); }
+      if (list.some((d) => !hidden.has(d.id)) ? host?.parentNode !== slot() : host?.isConnected) draw();
+    },
     destroy() { for (const t of leaving.values()) clearTimeout(t); leaving.clear(); host?.remove(); list = []; watchers.clear(); },
   };
 }

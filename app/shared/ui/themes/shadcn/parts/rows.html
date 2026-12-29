@@ -8,7 +8,7 @@
           <m-if test="space.hasPinned">
             <button class="title-chevron shadcn-label" aria-label="Pinned tabs" m-attr:aria-expanded="{{space.pinsExpanded}}" m-action="pins.toggle"><span aria-hidden="true">Pinned</span><!-- icon: chevron-right --><svg class="line-icon shadcn-fold" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
           </m-if>
-          <div class="pins" m-class:expanded="{{space.pinsExpanded}}" role="list" aria-label="Pinned" m-class:has="{{space.hasPinned}}" m-drop="pins">
+          <div class="pins" m-class:expanded="{{space.pinsShown}}" role="list" aria-label="Pinned" m-class:has="{{space.hasPinned}}" m-drop="pins">
             <m-for each="space.pinnedFlat" as="g">
               <m-if test="g.isFolder">
                 <a class="folder" data-motion-class="open" role="button" tabindex="0" data-folder-id="{{g.id}}" m-class:open="{{g.open}}" m-style:--depth="{{g.depth}}" m-attr:aria-expanded="{{g.open}}" m-action="folder.toggle" m-arg="{{g.id}}" m-drag="folder" m-drop="folder">

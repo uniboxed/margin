@@ -22,7 +22,7 @@
 .vercel .palette .v-esc { color: inherit; outline: none; }
 .vercel .palette .v-esc:hover { background: var(--soft); }
 .vercel .palette .site-hint kbd, .vercel .palette .cap { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 4px; background: var(--k-surface); box-shadow: inset 0 0 0 1px var(--k-surface-line); color: var(--k-surface-muted); font: 400 12px/1 var(--k-font); }
-.vercel .palette .results { flex: 0 1 auto; box-sizing: border-box; min-height: min(calc(100vh - var(--at) - 80px), calc(min(var(--rows), var(--m-results-floor, 0)) * 36px + 16px)); padding: 8px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; scroll-padding: 8px 0; }
+.vercel .palette .results { flex: 0 1 auto; box-sizing: border-box; padding: 8px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; scroll-padding: 8px 0; }
 .vercel .palette:not(:has(.result)) .results { display: none; }
 .vercel .palette:not(:has(.result)) .search { box-shadow: none; }
 .vercel .palette .result-section { height: 36px; padding: 0 8px; overflow: hidden; color: var(--k-surface-muted); font-size: 13px; line-height: 36px; white-space: nowrap; text-overflow: ellipsis; }

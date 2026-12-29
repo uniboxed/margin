@@ -45,12 +45,9 @@
   --drop: var(--accent);
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --ease-out-cubic: cubic-bezier(0.215, 0.61, 0.355, 1); /* Arc's easeOutCubic (docs/ARC-MOTION.md) */
-  /* Where the page card is: inside the frame, right of the sidebar when it's docked; its corner Arc's, 6 pt (measured:
-     docs/ARC-SIDEBAR.md "The window and the page card"; Arc's look throughout since 2026-12-18,
-     decisions/2026-12-18-arcadia-as-arc.md). The sidebar out over the page is Arc's own panel (--float-*). */
-  /* The same 8 pt on every side (Tirth, 2026-12-18, decisions/2026-12-18-card-even-frame.md): the top level with the top
-     row's buttons (their hover's top, 8 pt down), the right and bottom as much, and on the left the sidebar's own 8 pt
-     padding (--pad) between its rows and the card. Arc's is 10 pt. */
+  /* Where the page card is: inside the frame, beside the docked sidebar, under it when it's out (--panel-*). 8 pt on every
+     side, level with the top row's buttons (decisions/2026-12-18-card-even-frame.md), its corner Arc's
+     (docs/ARC-SIDEBAR.md "The window and the page card"). */
   --frame-inset: 8px;
   --frame-top: var(--frame-inset);
   --frame-radius: 6px;
@@ -59,7 +56,7 @@
   /* The page card's left: beside the sidebar, or beside Arc's Library (417 pt) as far as it's come in (--lib-p): moved
      by --card-shift (in Margin's own window the card keeps its width and slides past the window's right edge, Arc's). */
   /* (Whole points: the card's left and right move together, so its width never changes by a rounding point, and a
-     window hosted in it is only moved, never resized: 2026-11-26, a 1273 among 1274s placed Safari again.) */
+     window hosted in it is only moved, never resized.) */
   --card-shift: round(calc((var(--library-width) - var(--width)) * var(--lib-p)), 1px);
   --card-left: calc(var(--width) + var(--card-shift));
   --card-inset: var(--frame-inset);
@@ -190,10 +187,16 @@
 .arcadia ul { list-style: none; margin: 0; padding: 0; }
 .arcadia .spacer { flex: 1; }
 
-/* Hidden: the page in the frame (10 pt all round), or, with the frame off,
-   the whole window. The same on every page, the launcher's and Settings' too. */
-.arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-left: var(--frame-inset); --card-shift: 0px; }
-.arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-left: 0px; --card-inset: 0px; --card-top: 0px; --card-radius: 0px; }
+/* Hidden: the page in the frame, and the sidebar out over it exactly on its card (decisions/2026-12-29-the-panel-on-the-page-card.md);
+   with no frame the page has the whole window, and the sidebar is a panel of its own (--float-*). */
+.arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) {
+  --card-left: var(--frame-inset); --card-shift: 0px;
+  --panel-x: var(--card-left); --panel-top: var(--card-top); --panel-bottom: var(--card-inset); --panel-radius: max(0px, var(--card-radius) - 1px);
+}
+.arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) {
+  --card-left: 0px; --card-inset: 0px; --card-top: 0px; --card-radius: 0px;
+  --panel-x: var(--float-inset); --panel-top: var(--float-inset); --panel-bottom: var(--float-inset); --panel-radius: var(--float-radius);
+}
 
 /* ---- The frame and the page card ------------------------------------------- */
 
@@ -341,6 +344,8 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .arcadia:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) :is(.page-loader, m-page-restore) { --load-fg: light-dark(rgba(0, 0, 0, 0.72), rgba(255, 255, 255, 0.76)); }
 .arcadia:is([m-page-state="minimized"],[m-page-state="outside"]) .opening-label { font-weight: 600; }
 .arcadia:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .opening-label { color: light-dark(rgba(0, 0, 0, 0.86), rgba(255, 255, 255, 0.92)); }
+/* (To be read, however long the name in them: up to three lines.) */
+.arcadia:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .opening-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: normal; overflow-wrap: anywhere; text-align: center; text-wrap: balance; }
 .arcadia > m-page-restore > [m-restore-detail] { color: var(--load-fg); opacity: 1; }
 /* A web item's picture over it (m-page-picture, Margin's): the page faded into the frame, the words on a chip. */
 .arcadia > m-page-picture { background: var(--frame); }
@@ -465,27 +470,29 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   color: var(--fg);
   -webkit-font-smoothing: antialiased;
 }
-/* Hidden or out over the page: Arc's floating panel (docs/ARC-SIDEBAR.md, the peek): 5 pt from the window's left, top
-   and bottom, its corner 12 pt, which never moves the page. Arc's rim (a 1 pt line of white at 30% just inside its
-   edge: an outline, so it lies over the space's background Margin draws in the panel, m-ground) and soft shadow
-   (black at about 17%, σ 4 pt: 9 px in WebKit, as the page card's 3 pt is 7 px). */
+/* Hidden or out over the page, which it never moves: right on the page card; with no frame Arc's floating panel
+   (docs/ARC-SIDEBAR.md, the peek). Arc's rim (a line just inside its edge: an outline, so it lies over the space's
+   background in the panel, m-ground) and soft shadow (black at about 17%, σ 4 pt: 9 px here). */
 .arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
-  top: var(--float-inset);
-  left: var(--float-inset);
-  height: calc(100% - 2 * var(--float-inset));
-  border-radius: var(--float-radius);
+  top: var(--panel-top);
+  left: var(--panel-x);
+  height: calc(100% - var(--panel-top) - var(--panel-bottom));
+  border-radius: var(--panel-radius);
   outline: 1px solid rgba(255, 255, 255, 0.3);
   outline-offset: -1px;
-  box-shadow: 0 1px 9px rgba(0, 0, 0, 0.17);
-  transform: translateX(calc(-100% - 2 * var(--float-inset)));
+  box-shadow: var(--panel-shade, 0 1px 9px rgba(0, 0, 0, 0.17));
+  transform: translateX(calc(-100% - var(--panel-x) - 20px)); /* (its shadow too) */
   visibility: hidden;
   transition: transform 236ms var(--peek-spring), visibility 0s linear 236ms;
 }
-/* Out over the page and back in: Arc's springyFast both ways (its preset, response 0.18 s, damping ratio 0.80, read
-   from its code; on screen it fits within 0.83 px out and 1.7 px back in: docs/ARC-MOTION.md), a 1.5% overshoot,
-   settled at 236 ms. The nearest cubic-bezier() to it (3% off at the most): the system plays that by itself. A linear() of
-   the spring's points is moved by the page, and its first half was gone whenever the page was busy opening it. */
+/* Out over the page and back in: Arc's springyFast both ways (docs/ARC-MOTION.md), settled at 236 ms, as the nearest
+   cubic-bezier(): the system plays that by itself. (A linear() of its points lost its first half to a page busy opening it.) */
 .arcadia { --peek-spring: cubic-bezier(.324, .59, .09, 1.144); }
+/* On the card it doesn't go past its place, and its shadow falls on the page alone. */
+.arcadia.framed {
+  --peek-spring: cubic-bezier(.3, .45, .1, 1);
+  --panel-shade: calc(18px * var(--m-toward-page, 1)) 0 18px -18px light-dark(rgb(0 0 0 / 34%), rgb(0 0 0 / 60%));
+}
 .arcadia[data-sidebar="peek"] .margin-sidebar {
   transform: none;
   visibility: visible;
@@ -787,7 +794,6 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   content: ""; position: absolute; inset: 100% 0 -3px;
 }
 .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):hover { --row: var(--hover); }
-.margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):focus-visible { box-shadow: inset 0 0 0 2px var(--drop); }
 /* A press (Margin's m-pressed), Arc's (Cra's reading of Arc's code): a tab, a pin and "+ New Tab" shrink to 0.992 on
    a spring (response 0.2 s, damping 0.5, sampled into one linear() easing) while the button is down, and spring back
    as it comes up; a folder's row doesn't move. */
@@ -804,6 +810,8 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 @keyframes pin-back { from { scale: .9; } }
 /* The tab shown: a clearly lighter pill (near-white, a soft shadow under it). */
 .margin-sidebar :is(.tab, .pin, .new-tab-row).active { --row: var(--active); box-shadow: var(--active-shadow); }
+/* (After the active row's own shadow: the keyboard's ring shows on it too.) */
+.margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):focus-visible { box-shadow: inset 0 0 0 2px var(--drop); }
 /* While a new tab is being chosen (⌘T, "+ New Tab"): the tab whose page is
    still on screen under the palette, softly; "+ New Tab" fully. */
 .margin-sidebar :is(.tab, .pin, .new-tab-row).behind { --row: var(--behind); box-shadow: none; }
@@ -1180,7 +1188,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   --selection: light-dark(var(--surface-focus), color-mix(in srgb, var(--space-color) 28%, #353438));
   --key: var(--surface-link);
   min-width: min(212px, 100vw - 8px);
-  max-width: min(330px, 100vw - 8px);
+  max-width: min(400px, 100vw - 8px);
   max-height: calc(100vh - 8px);
   overflow: hidden auto;
   overscroll-behavior: none;
@@ -1509,14 +1517,15 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
     --bar-inner: light-dark(#ffffffb3, #ffffff80);
   }
 }
+.palette-layer { --layer-left: 0px; } /* (alone: every look has it, one with a bar of its own too) */
 /* The sidebar stays the person's while it's open, as Arc's (its rows' hover, its scrolling; a press there closes the
    bar and does what it's on: ui/behaviors/palette.ts): the layer starts at its right edge, docked or out over the
    page (Tirth, 2026-11-27: the sidebar took neither the wheel nor the pointer under it); hidden, the whole window.
    The panel still centred on the window. (The layer and its backdrop one size, as before: over a browser's window
    neither takes the pointer, a press on the page reaching it (ui/host-app.ts hitRects).) */
-.palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 55; }
+.palette-layer { position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 55; }
 .arcadia:not([data-sidebar="hidden"]):not([data-sidebar="peek"]) .palette-layer { --layer-left: var(--width); }
-.arcadia[data-sidebar="peek"] .palette-layer { --layer-left: calc(var(--float-inset) + var(--width)); }
+.arcadia[data-sidebar="peek"] .palette-layer { --layer-left: calc(var(--panel-x) + var(--width)); }
 /* Catches clicks outside; the page isn't dimmed. */
 .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: transparent; }
 .palette {
@@ -1601,7 +1610,6 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .palette [aria-selected="true"] .avatar.search-glyph { color: inherit; }
 .palette .results {
   box-sizing: border-box;
-  min-height: min(calc(50vh + 168.5px - 96px), calc(min(var(--rows), var(--m-results-floor, 0)) * 50px + 14px)); /* (n rows, the gaps between, 6 over and 12 under) */
   overflow-anchor: none;
   margin: 0;
   padding: 6px 10px 12px;
@@ -1913,7 +1921,9 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   transition: box-shadow 120ms var(--ease);
 }
 .favorite-tile:hover { background: var(--pill-hover); }
-.favorite-tile.active { background: var(--active); box-shadow: var(--active-shadow); }
+/* (In dark the tile's own fill stays under the highlight's: the highlight alone is hardly more than it, and the tab keys
+   going from one favorite to the next were not to be seen.) */
+.favorite-tile.active { --own: light-dark(transparent, var(--pill)); background: linear-gradient(var(--own), var(--own)), var(--active); box-shadow: var(--active-shadow); }
 .favorite-tile .avatar { width: 16px; height: 16px; border-radius: 4px; }
 .favorite-tile .avatar.app { width: 20px; height: 20px; border-radius: 0; }
 .favorite-tile .drift-dot {
@@ -2362,6 +2372,11 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .arcadia { --lib-wide: 0; }
 .arcadia.library-wide { --lib-wide: 1; }
 .arcadia[m-library-wide-slide] { --lib-wide: var(--m-library-wide-progress, 0); }
+/* (How wide Spaces is, each look with its own three numbers: README.md `library.wide`.) */
+.arcadia {
+  --lib-edge: 56px; --lib-step: 264px; --lib-rest: 200px;
+  --lib-full: max(var(--library-width), min(100vw - var(--lib-edge), var(--lib-rest) + var(--m-library-cards, var(--lib-cards, 1)) * var(--lib-step)));
+}
 .arcadia[m-sidebar-fixed] { --library-width: var(--width); }
 .arcadia[m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { right: calc(var(--card-far) - var(--card-shift)); }
 .arcadia.library-open { --lib-p: 1; }
@@ -2426,7 +2441,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 /* (A part behind another: cut out where the front one rests while the insides are clear; in the one shown, whose parts move,
    whole under the front one's inside.) */
 .lib-section.active .li-cut, .lib-section:not(.active) .li-whole { display: none; }
-.lib-label { font-size: 11px; line-height: 13px; font-weight: 700; color: color-mix(in srgb, var(--fg) var(--lib-label, 70%), transparent); white-space: nowrap; }
+.lib-label { font-size: 11px; line-height: 13px; font-weight: 700; color: color-mix(in srgb, var(--fg) var(--lib-label, 80%), transparent); white-space: nowrap; }
 .lib-section.active .lib-label { color: var(--fg); }
 /* The Library icons' motion (generated from Arc's measured motion; see above). */
 
@@ -2725,21 +2740,23 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 /* The space being made, in front in the switcher (a dot, as Arc's dock draws it). */
 .margin-sidebar .spaces .chip.making { pointer-events: none; }
 
-/* The Library's Spaces: Arc's space manager across the window (its panel all but 56 pt of the window wide, over the
-   page, which stays where it was: 417 pt in), a row of 240 pt cards 24 pt apart, 48 pt down and up, each in its space's
-   colour (its background's colours where it has one): its name, icon and profile, its pencil, its folders, pins and
-   today's tabs as its sidebar has them, Arc's move handle and ••• at its foot. */
+/* The Library's Spaces: Arc's space manager, a row of 240 pt cards 24 pt apart, 48 pt down and up, each on its space's
+   own background: its name, icon and profile, its pencil, its folders, pins and today's tabs as its sidebar has them,
+   Arc's move handle and ••• at its foot; after the last, a new one. Arc's covers the window but 56 pt however few there
+   are, its cards as high as it; here the page is as wide as the cards need and a card as high as its tabs (the owner,
+   2026-12-29), the window's page beside it. */
 /* (At once: Arcadia animates no layout, tests/theme-motion.test.ts.) */
 .library { width: var(--library-panel, var(--library-width)); }
-.arcadia:not([m-sidebar-fixed]) .library { --library-panel: calc(var(--library-width) + (100% - 56px - var(--library-width)) * var(--lib-wide)); }
+.arcadia:not([m-sidebar-fixed]) .library { --library-panel: calc(var(--library-width) + (var(--lib-full) - var(--library-width)) * var(--lib-wide)); }
 /* (Into Spaces: the panel its whole width from the slide's first frame, cut back to where it has come (clip-path: 100%
    there is the panel's own width), so every card is laid out and drawn at once, never painted a frame or two behind
    the panel's edge as it's revealed: Tirth's screen, 2026-11-26, two frames of empty panel before the cards. Out of
    it nothing new is revealed: its width follows.) */
-.arcadia[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: var(--lib-full); }
 /* (In Margin's own window the page slides with it, as for the Library (Tirth, 2026-11-26: "shift the tab content
-   similarly"): its left at the panel's edge, its first 56 pt showing, the rest past the window's edge.) */
-.arcadia[m-page-slides]:not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) { --card-shift: round(calc((var(--library-width) - var(--width) + (100vw - 56px - var(--library-width)) * var(--lib-wide)) * var(--lib-p)), 1px); }
+   similarly"): its left at the panel's edge, what the panel leaves of the window showing, the rest past the window's edge.) */
+.arcadia[m-page-slides]:not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) { --card-shift: round(calc((var(--library-width) - var(--width) + (var(--lib-full) - var(--library-width)) * var(--lib-wide)) * var(--lib-p)), 1px); }
 /* (Over the page card's edge and shadow too: the page under it, a sliver of it showing at the right, as Arc's.) */
 .arcadia.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; box-shadow: 1px 0 7px rgba(0, 0, 0, 0.18); }
 /* (In Margin's own window the page slides out beside the panel (fix/library-follow): no shadow between them, the
@@ -2752,11 +2769,12 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
    there. In Margin's own window with the sidebar docked the page slides out from under it, so the panel is over the
    background itself: see-through, its grain showing as in the Library's other sections (Tirth, 2026-11-26).) */
 .arcadia[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
-.lib-spaces { flex: 1; min-height: 0; display: flex; gap: 24px; padding: 48px 24px; overflow-x: auto; overscroll-behavior: contain; }
+.lib-spaces { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 24px; padding: 48px 24px; overflow-x: auto; overscroll-behavior: contain; }
 .lib-card {
-  position: relative; flex: none; width: 240px; height: 100%; display: flex; flex-direction: column; overflow: hidden;
+  position: relative; flex: none; width: 240px; min-height: 168px; max-height: 100%; display: flex; flex-direction: column; overflow: hidden;
   border-radius: 10px; background: var(--card-ground, color-mix(in srgb, var(--card-color) 30%, light-dark(#f0f0f0, #2a2a2a)));
   box-shadow: 0 0.5px 16px rgba(0, 0, 0, 0.155); color: var(--fg); font-size: 13px;
+  --quiet: color-mix(in srgb, var(--fg) 40%, var(--muted)); /* its quieter words: small ones, on a color */
 }
 /* (Each card drawn on its own space's background by Margin (m-ground="space": its colours, its grain, its picture), as
    Arc's Spaces; the card's text in that space's own colours (light on a dark space), `m-grounded` while it's drawn.
@@ -2768,13 +2786,15 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .lc-open { flex: 1; min-width: 0; height: 30px; margin-left: -6px; padding: 0 6px; display: flex; align-items: center; gap: 6px; border-radius: 8px; }
 .lc-open:hover { background: var(--hover); }
 .lc-open:hover .lc-name, .lib-card.active .lc-name { color: var(--fg); }
-.lc-name { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; color: var(--muted); }
-.lc-profile { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 6px; border-radius: 10px; background: rgba(0, 0, 0, 0.06); font-size: 10.5px; font-weight: 600; color: var(--muted); }
+/* (The space shown: a ring round its card, in its own words' colour.) */
+.lib-card.active::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--fg); border-radius: inherit; opacity: 0.55; pointer-events: none; }
+.lc-name { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; color: var(--quiet); }
+.lc-profile { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 6px; border-radius: 10px; background: rgba(0, 0, 0, 0.06); font-size: 10.5px; font-weight: 600; color: color-mix(in srgb, var(--fg) 60%, var(--quiet)); }
 .lc-profile-icon { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; }
 .lc-edit { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); }
 .lc-edit:hover { background: var(--hover); color: var(--fg); }
 .lc-edit svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
-.lc-list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 8px 8px; display: flex; flex-direction: column; gap: 5px; }
+.lc-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 8px 8px; display: flex; flex-direction: column; gap: 5px; }
 .lc-row { flex: none; height: 36px; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 calc(10px + min(var(--depth, 0) * 16px, 40%)); border-radius: 10px; }
 a.lc-row:hover { background: var(--hover); }
 .lc-row .fav, .lc-row .avatar { flex: none; width: 16px; height: 16px; border-radius: 4px; object-fit: contain; }
@@ -2783,13 +2803,18 @@ a.lc-row:hover { background: var(--hover); }
 .lc-folder .folder-icon { margin-right: -4.5px; } /* (as wide in the row as the other icons, its name under theirs) */
 .lc-split { flex: none; position: relative; display: flex; align-items: center; height: 30px; padding: 0 10px; }
 .lc-rule { flex: 1; height: 0.5px; background: var(--rule); }
-.lib-card .lc-clear { margin: 0 -6px 0 2px; height: 20px; padding: 0 6px; border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--muted); }
+.lib-card .lc-clear { margin: 0 -6px 0 2px; height: 20px; padding: 0 6px; border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--quiet); }
 .lib-card .lc-clear:hover { background: var(--hover); color: var(--fg); }
 .lc-foot { flex: none; height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 0 6px; color: var(--muted); }
 .lc-foot > * { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; }
 .lc-foot > :hover { background: var(--hover); color: var(--fg); }
 .lc-foot svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; }
 .lc-more svg circle { fill: currentColor; stroke: none; }
+/* A new space, after the last: its "+" beside the names. */
+.lc-new { flex: none; }
+.lc-add { width: 40px; height: 40px; margin-top: 3px; display: grid; place-items: center; border-radius: 50%; color: var(--muted); }
+.lc-add:hover { background: var(--hover); color: var(--fg); }
+.lc-add svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
 /* A card moved among the others (Margin's drag: behaviors/space-order.ts): it's over them, they make room. */
 .lc-move, .lc-head { cursor: grab; }
 .m-drag-space, .m-drag-space * { cursor: grabbing; }
@@ -2800,6 +2825,8 @@ a.lc-row:hover { background: var(--hover); }
   flex: none; padding: 0 8px; --space-color: var(--card-color);
   --field: light-dark(rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.1)); --input: light-dark(rgba(255, 255, 255, 0.65), rgba(0, 0, 0, 0.22));
 }
+/* (On a space's own background, a picture maybe: enough of a ground for its words.) */
+.lib-card[m-grounded] .editor-slot:not(:empty) { --field: light-dark(rgba(255, 255, 255, 0.72), rgba(24, 25, 30, 0.66)); }
 .lib-main { outline: none; }
 /* A folder's icon, as Arc's: two flat panels, 16 pt, hinged at their bottom left corner. Open, they turn away from each
    other in depth and the shades over them come in. Closed, neither has a transform (no layer of its own). Its colours are
@@ -2923,18 +2950,18 @@ a.lc-row:hover { background: var(--hover); }
   clip-path: inset(var(--m-library-clip) round var(--card-radius) var(--card-radius) 0 0);
 }
 .arcadia[m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) {
-  left: var(--width);
+  left: calc(var(--card-left) - var(--card-shift));
   right: var(--card-far);
   transform: translateX(var(--card-shift));
 }
 .arcadia[data-side="right"][m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) {
   left: var(--card-far);
-  right: var(--width);
+  right: calc(var(--card-left) - var(--card-shift));
   transform: translateX(calc(-1 * var(--card-shift)));
 }
 .arcadia[data-side="right"] .margin-sidebar { left: auto; right: 0; }
-.arcadia[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { right: var(--float-inset); }
-.arcadia[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 2 * var(--float-inset))); }
+.arcadia[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { right: var(--panel-x); }
+.arcadia[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + var(--panel-x) + 20px)); }
 .arcadia[data-side="right"] .peek-zone { left: auto; right: 0; }
 .arcadia[data-side="right"] .resizer { right: auto; left: -4px; }
 .arcadia[data-side="right"] .resizer::after { right: auto; left: 6px; }
@@ -2971,7 +2998,7 @@ a.lc-row:hover { background: var(--hover); }
 }
 .arcadia:is([m-library-swipe], [m-library-wide-slide]) :is(.margin-sidebar > * > :not(.look-new), .library > :not(.window-controls),
   :is(.card-edge, .launcher-slot, .page-loader, m-page-toolbar) > *, .page > :not(m-page-toolbar)) {
-  --m-library-progress: 0; --m-library-wide-progress: 0; --lib-p: 0; --lib-wide: 0; --library-panel: 0px;
+  --m-library-progress: 0; --m-library-wide-progress: 0; --m-library-cards: 1; --lib-p: 0; --lib-wide: 0; --library-panel: 0px; --lib-full: 0px;
   --card-shift: 0px; --card-left: 0px; --k-slid: 0px; --m-library-offset: 0px; --m-library-clip: 0px;
 }
 

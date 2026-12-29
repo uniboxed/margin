@@ -8,7 +8,6 @@
 :where(.dos) .address:is(:hover, :focus-visible) .host { background: var(--d-hov); color: var(--d-hov-ink); }
 :where(.dos) .address:active .host { background: var(--d-dos-ink); color: var(--d-dos); }
 :where(.dos) .cli { flex: 0 1 auto; min-width: 45px; overflow: hidden; color: var(--d-dos-dim); }
-:where(.dos) .cli > .dir { text-transform: uppercase; }
 :where(.dos) .host { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 :where(.dos) .address .hint { color: var(--d-dos-dim); }
 :where(.dos) .address-tools { position: absolute; top: 0; right: 9px; display: flex; height: 20px; visibility: hidden; background: var(--d-dos); }

@@ -297,10 +297,12 @@ function buttons(color: string, edge: string, letters: string) {
 function thick(value: string, name: string, color: string, edge: string, letters: string): Choice {
   return own(value, name, buttons(`light-dark(${color})`, `light-dark(${edge})`, `light-dark(${letters})`));
 }
-/** Airbnb's spaces with the signs they were given, a space with none a dot in its color; and its category tabs as words alone. */
+/** Airbnb's spaces with the signs they were given, a space with none a dot in its color; and its category tabs as words alone, docked
+    and where they all have the room. */
 const SIGNS = '.arcadia.airbnb :is(.chip,.lib-card) .air-thing:not(.air-large)>b{--move:airbnb-hop;--steps:cubic-bezier(.3,0,.3,1);right:0;width:auto;background:none;font-size:calc(var(--size,44px)*.56)}'
   + '.arcadia.airbnb :is(.chip,.lib-card).iconless .air-thing:not(.air-large)>b{font-size:0;background:none}.arcadia.airbnb :is(.chip,.lib-card).iconless .air-thing:not(.air-large)>b::before{content:"";width:calc(var(--size,44px)*.36);height:calc(var(--size,44px)*.36);border-radius:50%;background:var(--chip-color,var(--space-color))}';
-const NAMES = '.airbnb .margin-sidebar .spaces:not([m-crowded]) .chip{height:36px;justify-content:center;padding:0 4px;font-size:13px}.airbnb .margin-sidebar .spaces:not([m-crowded]) .chip-face{display:none}';
+const NAMES = ['.chip{min-width:50px;max-width:none;height:36px;justify-content:center;padding:0 4px;font-size:13px}', '.chip-face{display:none}', '.air-name{display:block}']
+  .map((rule) => `.airbnb:not([data-sidebar="hidden"],[data-sidebar="peek"]) .margin-sidebar .spaces:not([m-crowded]) ${rule}`).join('');
 /** Teenage Engineering's machine in the space's color: each of its values at its own lightness, in the light and the dark. */
 function inBody(css: string) {
   const to: Record<string, [light: number, c: number, dark: number, c2: number]> = {

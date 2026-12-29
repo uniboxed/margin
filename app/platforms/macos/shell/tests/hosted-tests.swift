@@ -626,6 +626,11 @@ func preparedBrowserTests(_ library: Library) {
               DefaultBrowser.resolve(nil) == ("safari", safariIdentifier) && DefaultBrowser.resolve("Safari").bundleId == safariIdentifier
               && DefaultBrowser.resolve("chrome") == ("chrome", "com.google.Chrome") && DefaultBrowser.resolve("edge") == ("edge", "com.microsoft.edgemac")
               && DefaultBrowser.resolve("brave") == ("brave", "com.brave.Browser") && DefaultBrowser.resolve("firefox") == ("firefox", "org.mozilla.firefox"))
+        // An HTML file from the Finder, Margin the default browser: the browser chosen in Margin has it.
+        func opens(_ setting: String?, there: [String]) -> String? { DefaultBrowser.forFiles(setting: setting) { there.contains($0) ? URL(fileURLWithPath: "/\($0)") : nil }?.lastPathComponent }
+        check("files: opened in the browser chosen, Safari with none chosen or once that one is gone",
+              opens("chrome", there: ["com.google.Chrome", safariIdentifier]) == "com.google.Chrome" && opens(nil, there: ["com.google.Chrome", safariIdentifier]) == safariIdentifier
+              && opens("chrome", there: [safariIdentifier]) == safariIdentifier)
         hostRun { await r.engine.quitAll() }
     }
     do {

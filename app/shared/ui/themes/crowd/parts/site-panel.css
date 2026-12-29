@@ -55,5 +55,7 @@
   :host footer button { width: 34px; height: 30px; background: var(--t-sign-2); }
   :host .site-origin { padding: 6px 0; overflow-wrap: anywhere; white-space: normal; }
   :host .site-origin[hidden] { display: none; }
+  /* The extensions' list: one that's pinned has its pin filled, as in the tiles; the others' are plain. */
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=true] { background: radial-gradient(circle, #ffffff 11px, transparent 11.5px); color: #14171b; }
 }
 @media (prefers-reduced-motion: no-preference) { .arcadia:where(.crowd) m-site-panel { animation: crowd-shown 80ms linear; } }

@@ -13,6 +13,8 @@
 .arcadia.liquid-glass:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; }
 .arcadia.liquid-glass:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark::after { content: none; }
 .arcadia.liquid-glass:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { color: var(--k-surface-fg); font-weight: 600; }
+/* What it says when it stands still is read whole: up to three lines of it. */
+.arcadia.liquid-glass:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; overflow-wrap: anywhere; text-align: center; text-wrap: balance; }
 .liquid-glass > m-page-picture { background: var(--frame); }
 .liquid-glass > m-page-picture > [m-picture-label] { border-radius: 15px; background: var(--sheet); box-shadow: var(--rim), var(--k-shadow); color: var(--k-surface-fg); font: 550 13px/18px var(--k-font); }
 /* Margin starting; held up, what's wrong with two choices. */

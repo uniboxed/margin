@@ -5,9 +5,17 @@
 .dots.creating .margin-sidebar :is(.space-pane, .dots-display) { display: none; }
 
 /* The display. Its dots are 3 apart; the name's are the same size and fall on them. */
-.dots .dots-display { --p: 3px; position: relative; flex: none; height: var(--k-title-room); margin: 2px 0 8px; overflow: clip; border-radius: 18px; background: var(--field-of-dots) 0 0 / 3px 3px var(--card); color: var(--k-fg); }
+.dots .dots-display { --p: 3px; container: display / inline-size; position: relative; flex: none; height: clamp(34px, (var(--width) - 239px) * 999, var(--k-title-room)); margin: 2px 0 8px; overflow: clip; border-radius: 18px; background: var(--field-of-dots) 0 0 / 3px 3px var(--card); color: var(--k-fg); }
 .dots .dots-display::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--line); pointer-events: none; }
 .dots .dots-status { position: absolute; left: 12px; right: 12px; top: 9px; display: flex; justify-content: space-between; color: var(--dim); font: 15px/18px var(--matrix); white-space: nowrap; pointer-events: none; }
+/* (One line: the name alone. A swipe's ghost of it is as high.) */
+.arcadia.dots:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --k-title-room: 34px; }
+.dots:is([data-sidebar="hidden"], [data-sidebar="peek"]) .dots-status { display: none; }
+@container display (max-width: 219px) { .dots .dots-status { display: none; } }
+@media (max-height: 819px) {
+  .arcadia.arcadia.dots { --k-title-room: 34px; }
+  .dots .dots-status { display: none; }
+}
 
 .dots .margin-sidebar.m-swiping { overflow: clip; }
 .dots .margin-sidebar.m-swiping :is(.space-pane, .swipes) { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
@@ -17,7 +25,8 @@
 .dots:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--ground); pointer-events: none; }
 
 /* Out over the page: a panel of its own, a little in from the edges. */
-.dots:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { top: var(--float-inset); left: var(--float-inset); height: calc(100% - 2 * var(--float-inset)); border-radius: var(--float-radius); outline: 1px solid var(--k-surface-line); outline-offset: -1px; box-shadow: var(--k-shadow); transform: translateX(calc(-100% - 2 * var(--float-inset))); visibility: hidden; transition: transform 200ms cubic-bezier(.4, 0, 1, 1), visibility 0s linear 200ms; }
+.dots:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom)); border-radius: var(--panel-radius); outline: 1px solid var(--k-surface-line); outline-offset: -1px; box-shadow: var(--k-shadow); transform: translateX(calc(-100% - var(--panel-x) - 50px)); visibility: hidden; transition: transform 200ms cubic-bezier(.4, 0, 1, 1), visibility 0s linear 200ms; }
+.dots.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline: 0; box-shadow: calc(1px * var(--m-toward-page, 1)) 0 0 var(--k-surface-line), var(--panel-shade); } /* (The card's own line goes round them both.) */
 .dots[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 240ms var(--d-out); }
 .dots.m-resizing .margin-sidebar { transition: none !important; }
 
@@ -33,8 +42,8 @@
 .dots:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
 
 .dots[data-side="right"] .margin-sidebar { left: auto; right: 0; }
-.dots[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { right: var(--float-inset); }
-.dots[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 2 * var(--float-inset))); }
+.dots[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { right: var(--panel-x); }
+.dots[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + var(--panel-x) + 50px)); }
 .dots[data-side="right"] .resizer { right: auto; left: -6px; }
 .dots[data-side="right"]:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: translateX(calc(var(--lib-p) * -48px)); }
 @media (prefers-reduced-motion: reduce) {

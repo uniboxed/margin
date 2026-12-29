@@ -18,28 +18,26 @@
 
 /* The pager: a cell for each space with its mark and name; more than fit, and the names go, then a second line comes. */
 .arcadia.plasma .margin-sidebar .spaces { flex: 0 1 auto; display: flex; justify-content: flex-start; align-items: center; gap: 2px; min-width: 40px; height: auto; margin: 0 8px 0 4px; }
-.arcadia.plasma .margin-sidebar .chip { position: relative; flex: none; display: grid; place-items: center; width: 72px; min-width: 0; max-width: none; height: 34px; margin: 0; padding: 0 5px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--task-line); color: var(--k-fg); font-size: 12px; line-height: 16px; outline: none; }
+.arcadia.plasma .margin-sidebar .chip { position: relative; flex: none; display: grid; place-items: center; width: 40px; min-width: 0; max-width: none; height: 34px; margin: 0; padding: 0; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--task-line); color: var(--k-fg); font-size: 12px; line-height: 16px; outline: none; }
 .arcadia.plasma .margin-sidebar .chip-face { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; max-width: 100%; }
 .arcadia.plasma .margin-sidebar .chip-face::before { display: none; }
 .arcadia.plasma .margin-sidebar .chip-face::after { display: none; }
-.arcadia.plasma .margin-sidebar .chip .chip-icon { flex: none; display: block; font-size: 11px; opacity: 1; transform: none; filter: none; text-shadow: none; transition: none; }
+.arcadia.plasma .margin-sidebar .chip .chip-icon { flex: none; display: block; font-size: 14px; opacity: 1; transform: none; filter: none; text-shadow: none; transition: none; }
 .arcadia.plasma .margin-sidebar .chip.iconless .chip-icon { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
-.plasma .chip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .arcadia.plasma .margin-sidebar .chip.active { background: var(--wash); box-shadow: inset 0 0 0 1px var(--accent); }
 .arcadia.plasma .margin-sidebar .chip:not(.active):hover { background: var(--hov); box-shadow: inset 0 0 0 1px var(--accent); }
 .arcadia.plasma .margin-sidebar .chip:not(.active):active { background: var(--prs); }
 .arcadia.plasma .margin-sidebar .chip:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .arcadia.plasma .margin-sidebar .chip.m-drop-into { background: var(--prs); box-shadow: inset 0 0 0 1px var(--accent); outline: none; }
-.arcadia.plasma .margin-sidebar .spaces[m-crowded] { min-width: 72px; max-width: 278px; }
+.arcadia.plasma .margin-sidebar .spaces[m-crowded] { min-width: 72px; max-width: 278px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
 .arcadia.plasma .margin-sidebar .spaces[m-crowded] .chip { flex: 0 1 32px; width: 32px; min-width: 20px; padding: 0; }
-.arcadia.plasma .margin-sidebar .spaces[m-crowded] .chip-name { display: none; }
 .arcadia.plasma .margin-sidebar .spaces[m-crowded] .chip .chip-icon { font-size: 13px; }
-.arcadia.plasma .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(9)) { flex-wrap: wrap; }
-.arcadia.plasma .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(9)) .chip { flex: none; height: 20px; }
-.arcadia.plasma .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(17)) { max-width: 448px; }
-.arcadia.plasma .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(27)) { max-height: 42px; overflow: hidden auto; scrollbar-width: none; }
+.arcadia.plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(9)) { flex-wrap: wrap; }
+.arcadia.plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(9)) .chip { flex: none; height: 20px; }
+.arcadia.plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(17)) { max-width: 448px; }
+.arcadia.plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(27)) { max-height: 42px; overflow: hidden auto; scrollbar-width: none; }
 /* Margin starting: the pager's cells, still empty. */
-.arcadia.plasma[m-starting] .margin-sidebar .spaces::before { content: ""; flex: none; width: 220px; height: 34px; margin: 0; border-radius: 3px; background: repeating-linear-gradient(90deg, var(--hov) 0 72px, transparent 72px 74px); box-shadow: none; opacity: .7; }
+.arcadia.plasma[m-starting] .margin-sidebar .spaces::before { content: ""; flex: none; width: 124px; height: 34px; margin: 0; border-radius: 3px; background: repeating-linear-gradient(90deg, var(--hov) 0 40px, transparent 40px 42px); box-shadow: none; opacity: .7; }
 
 /* The end of the panel. */
 .plasma .panel-rest { flex: 1; min-width: 0; }

@@ -4,7 +4,6 @@
   },
   "title": {
     ".iconless": "The large name stands alone, with no icon before it, so a space without one looks the same.",
-    "[data-sidebar]": "The name is the first thing of the list itself, wherever the list is.",
     "[m-page-toolbar]": "The name is the first thing of the list itself, with the page's toolbar too."
   },
   "update": {

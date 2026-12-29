@@ -14,7 +14,6 @@
     "[m-page-toolbar]": "The page's toolbar has its own row; the sidebar gives up nothing for it"
   },
   "title": {
-    "shows {{space.pinsExpanded}}": "The Pinned line in the list (parts/rows.html) shows and folds them",
     "[aria-expanded]": "The space's name is no fold: the Pinned line has the triangle",
     "prefers-reduced-motion": "Nothing in it moves, so there is nothing to keep still",
     "[data-sidebar]": "Off to the side its own rules in look.css and the window place it; the part looks the same",
@@ -42,8 +41,7 @@
     "shows {{library.spaces[].ground}}": "A space's panel has its own paper out of the eight, found by its color",
     "[aria-checked]": "A chosen color is told in the space's editor part",
     "prefers-reduced-motion": "Nothing in it moves, so there is nothing to keep still",
-    "[m-changed]": "The sections have no pictures to move",
-    "[m-library-wide-slide]": "The Library is the same width in every section, so it never slides wider"
+    "[m-changed]": "The sections have no pictures to move"
   },
   "palette": {
     "lists palette.rows[].keyCaps": "The keys are one word, as in a menu, not a cap for each",

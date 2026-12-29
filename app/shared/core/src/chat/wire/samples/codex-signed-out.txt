@@ -1,0 +1,8 @@
+# chatgpt: signed out is said at once, not after its own forty seconds
+> {"method":"initialize"}
+? Hello
+< {"id":1,"result":{}}
+> {"method":"initialized"}
+> {"method":"account/read"}
+< {"id":2,"result":{"account":null,"requiresOpenaiAuth":true}}
+= Trouble(SignedOut)

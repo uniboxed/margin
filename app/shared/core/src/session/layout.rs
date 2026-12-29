@@ -50,12 +50,13 @@ pub struct PaneRoom<'a> {
     pub least: Option<Size>,
 }
 
-/// The panes that must leave a split laid out at these rects (`None`: every pane fits): one whose rect isn't within
-/// the page area (1 pt either way) or is under its window's known minimum (1 pt slack) makes it not fit. Then the
-/// panes coming in (not in `had`, main never), else the ones that don't fit (main never), else the last pane: the
-/// split as it was before stays. Cards aren't panes (their own rect). Main is the first pane given; rects measured as
-/// CoreGraphics does (standardized).
-pub fn no_room(panes: &[PaneRoom<'_>], page: Rect, had: &[&str]) -> Option<Vec<String>> {
+/// The panes that must leave a split laid out at these rects (`None`: none has to): one whose rect isn't within the page
+/// area (1 pt either way) or is under its window's known minimum (1 pt slack) makes it not fit, and the panes coming in
+/// now (`new`: just added to what's shown, main never) go, the split as it was before stays. A pane that was in it
+/// already never leaves, however little its room (a split made in a larger window: the page shares out what there is, and
+/// it's whole again in a larger one). Cards aren't panes (their own rect). Rects measured as CoreGraphics does
+/// (standardized).
+pub fn no_room(panes: &[PaneRoom<'_>], page: Rect, new: &[&str]) -> Option<Vec<String>> {
     let page = cg::standard(&page);
     let fits = |r: &Rect, m: Option<Size>| {
         let r = cg::standard(r);
@@ -65,21 +66,12 @@ pub fn no_room(panes: &[PaneRoom<'_>], page: Rect, had: &[&str]) -> Option<Vec<S
             && r.max_y() <= page.max_y() + 1.0;
         inside && m.is_none_or(|m| r.width + 1.0 >= m.width && r.height + 1.0 >= m.height)
     };
-    // (Each pane with its place in the whole list: main is the first, whatever comes after it.)
+    // (Main is the first of the list, whatever comes after it.)
     let laid = || panes.iter().enumerate().filter(|(_, p)| p.role != Role::Card);
-    let cramped = || laid().filter(|(_, p)| p.rect.is_some_and(|r| !fits(&r, p.least)));
-    cramped().next()?;
-    let others = || laid().filter(|(i, _)| *i > 0);
-    let incoming: Vec<String> =
-        others().filter(|(_, p)| !had.contains(&p.item)).map(|(_, p)| p.item.to_owned()).collect();
-    if !incoming.is_empty() {
-        return Some(incoming);
-    }
-    let cut: Vec<String> = cramped().filter(|(i, _)| *i > 0).map(|(_, p)| p.item.to_owned()).collect();
-    if !cut.is_empty() {
-        return Some(cut);
-    }
-    others().next_back().map(|(_, p)| vec![p.item.to_owned()])
+    laid().find(|(_, p)| p.rect.is_some_and(|r| !fits(&r, p.least)))?;
+    let out: Vec<String> =
+        laid().filter(|(i, p)| *i > 0 && new.contains(&p.item)).map(|(_, p)| p.item.to_owned()).collect();
+    (!out.is_empty()).then_some(out)
 }
 
 /// A drag's line in the log: what's dragged (a split's divider, the sidebar's edge) and how many hosted windows follow
@@ -147,7 +139,7 @@ mod tests {
         let notes = no_room(
             &[pane("s", Role::Main, r(240.0, 41.0, 628.0, 933.0)), pane("n", Role::Pane, r(876.0, 41.0, 628.0, 933.0))],
             PAGE,
-            &[],
+            &["n"],
         );
         assert_eq!(notes, None);
     }
@@ -157,7 +149,7 @@ mod tests {
         let past = no_room(
             &[pane("s", Role::Main, r(949.0, 41.0, 574.0, 933.0)), pane("n", Role::Pane, r(240.0, 41.0, 701.0, 933.0))],
             PAGE,
-            &[],
+            &["n"],
         );
         assert_eq!(past, Some(vec!["n".to_owned()]), "the newcomer goes, main never");
         let thin = no_room(
@@ -167,7 +159,7 @@ mod tests {
                 pane("c", Role::Pane, r(1292.0, 41.0, 212.0, 933.0)),
             ],
             PAGE,
-            &["a", "b"],
+            &["c"],
         );
         assert_eq!(thin, Some(vec!["c".to_owned()]), "the newcomer first, though another is cramped");
         let four: Vec<PaneRoom<'_>> = ["p0", "p1", "p2", "p3"]
@@ -177,11 +169,11 @@ mod tests {
                 pane(id, if i == 0 { Role::Main } else { Role::Pane }, r(240.0 + i as f64 * 316.0, 41.0, 308.0, 933.0))
             })
             .collect();
-        assert_eq!(no_room(&four, PAGE, &["p0", "p1", "p2"]), None, "four of 308 in 1264: room");
+        assert_eq!(no_room(&four, PAGE, &["p3"]), None, "four of 308 in 1264: room");
         let edge = no_room(
             &[pane("s", Role::Main, r(239.5, 41.0, 628.0, 933.0)), pane("n", Role::Pane, r(876.0, 41.0, 219.4, 933.0))],
             PAGE,
-            &[],
+            &["n"],
         );
         assert_eq!(edge, None, "within a point either way (rounding): fits");
     }
@@ -189,7 +181,7 @@ mod tests {
     #[test]
     fn the_slack_at_its_edges() {
         let full = r(240.0, 41.0, 628.0, 933.0);
-        let at = |rect| no_room(&[pane("m", Role::Main, full), pane("p", Role::Pane, rect)], PAGE, &[]);
+        let at = |rect| no_room(&[pane("m", Role::Main, full), pane("p", Role::Pane, rect)], PAGE, &["p"]);
         assert_eq!(
             no_room(
                 &[
@@ -197,7 +189,7 @@ mod tests {
                     pane("p", Role::Pane, r(876.0, 41.0, 629.0, 934.0))
                 ],
                 PAGE,
-                &[]
+                &["p"]
             ),
             None
         );
@@ -214,65 +206,45 @@ mod tests {
                     PaneRoom { least: None, ..pane("p", Role::Pane, r(876.0, 41.0, 10.0, 10.0)) }
                 ],
                 PAGE,
-                &[]
+                &["p"]
             ),
             None
         );
-        assert_eq!(no_room(&[pane("m", Role::Main, None), pane("p", Role::Pane, None)], PAGE, &[]), None);
+        assert_eq!(no_room(&[pane("m", Role::Main, None), pane("p", Role::Pane, None)], PAGE, &["p"]), None);
         assert_eq!(
-            no_room(&[pane("m", Role::Main, r(0.0, 0.0, 10.0, 10.0))], PAGE, &[]),
+            no_room(&[pane("m", Role::Main, r(0.0, 0.0, 10.0, 10.0))], PAGE, &["m"]),
             None,
             "main alone: nothing to take out"
         );
         assert_eq!(
-            no_room(&[pane("m", Role::Main, full), pane("p", Role::Pane, full)], Rect::ZERO, &[]),
+            no_room(&[pane("m", Role::Main, full), pane("p", Role::Pane, full)], Rect::ZERO, &["p"]),
             Some(vec!["p".to_owned()])
         );
     }
 
     #[test]
-    fn which_leave_when_every_pane_was_had() {
-        let main_cramped = no_room(
-            &[
-                pane("m", Role::Main, r(240.0, 41.0, 100.0, 933.0)),
-                pane("p", Role::Pane, r(876.0, 41.0, 300.0, 933.0)),
-                pane("q", Role::Pane, r(1180.0, 41.0, 300.0, 933.0)),
-            ],
-            PAGE,
-            &["m", "p", "q"],
-        );
-        assert_eq!(main_cramped, Some(vec!["q".to_owned()]), "the last pane");
-        let one = no_room(
-            &[
-                pane("m", Role::Main, r(240.0, 41.0, 628.0, 933.0)),
-                pane("p", Role::Pane, r(876.0, 41.0, 100.0, 933.0)),
-                pane("q", Role::Pane, r(1180.0, 41.0, 300.0, 933.0)),
-            ],
-            PAGE,
-            &["m", "p", "q"],
-        );
-        assert_eq!(one, Some(vec!["p".to_owned()]), "the cramped ones");
-        let new = no_room(
-            &[
-                pane("m", Role::Main, r(240.0, 41.0, 628.0, 933.0)),
-                pane("p", Role::Pane, r(876.0, 41.0, 300.0, 933.0)),
-                pane("q", Role::Pane, r(1180.0, 41.0, 100.0, 933.0)),
-            ],
-            PAGE,
-            &["m"],
-        );
-        assert_eq!(new, Some(vec!["p".to_owned(), "q".to_owned()]), "every newcomer");
+    fn a_pane_that_was_in_it_stays_however_little_its_room() {
+        // (Made in full screen, opened in a small window: nothing taken out of the library's split.)
+        let three = [
+            pane("m", Role::Main, r(240.0, 41.0, 100.0, 933.0)),
+            pane("p", Role::Pane, r(876.0, 41.0, 300.0, 933.0)),
+            pane("q", Role::Pane, r(1180.0, 41.0, 700.0, 933.0)),
+        ];
+        assert_eq!(no_room(&three, PAGE, &[]), None);
+        assert_eq!(no_room(&three, PAGE, &["p"]), Some(vec!["p".to_owned()]), "the newcomer alone");
+        assert_eq!(no_room(&three, PAGE, &["p", "q"]), Some(vec!["p".to_owned(), "q".to_owned()]), "every newcomer");
+        assert_eq!(no_room(&three, PAGE, &["m"]), None, "main never");
     }
 
     #[test]
     fn a_card_is_never_a_pane() {
         let full = r(240.0, 41.0, 628.0, 933.0);
         assert_eq!(
-            no_room(&[pane("m", Role::Main, full), pane("k", Role::Card, r(-5000.0, 0.0, 1.0, 1.0))], PAGE, &[]),
+            no_room(&[pane("m", Role::Main, full), pane("k", Role::Card, r(-5000.0, 0.0, 1.0, 1.0))], PAGE, &["k"]),
             None
         );
         assert_eq!(
-            no_room(&[pane("m", Role::Main, r(0.0, 0.0, 10.0, 10.0)), pane("k", Role::Card, full)], PAGE, &[]),
+            no_room(&[pane("m", Role::Main, r(0.0, 0.0, 10.0, 10.0)), pane("k", Role::Card, full)], PAGE, &["k"]),
             None
         );
         // (A card first: its place still counts, so the pane after it isn't main.)

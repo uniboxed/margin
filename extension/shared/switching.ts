@@ -85,9 +85,11 @@ export function describeSwitchRun(run: SwitchRun) {
  * `failed`: whether a request's result means it didn't switch (default: never);
  * `front`: the tab in front as the state has it, for a UI that stays on
  * screen (above): with it, a switch ends as the state says it landed;
- * `onRun`: each chain as it ends (SwitchRun, above).
+ * `onRun`: each chain as it ends (SwitchRun, above);
+ * `passes`: whether a tab the state has in front was asked for by a click this switch came after, with no tab to
+ * highlight then (a pin or favorite being opened: ui/intents.ts): the chain's own echo too.
  */
-export function createSwitching({ onChange, onSlow, failed = () => false, onFailed = () => {}, doc = document, front = null, onRun = null }: { onChange: (tabId: TabKey | null) => void, onSlow: (slow: boolean) => void, failed?: (result: unknown) => boolean, onFailed?: (tabId: TabKey) => void, doc?: Document, front?: (() => TabKey | null) | null, onRun?: ((run: SwitchRun) => void) | null }) {
+export function createSwitching({ onChange, onSlow, failed = () => false, onFailed = () => {}, doc = document, front = null, onRun = null, passes = () => false }: { onChange: (tabId: TabKey | null) => void, onSlow: (slow: boolean) => void, failed?: (result: unknown) => boolean, onFailed?: (tabId: TabKey) => void, doc?: Document, front?: (() => TabKey | null) | null, onRun?: ((run: SwitchRun) => void) | null, passes?: (tabId: TabKey) => boolean }) {
   let target: TabKey | null = null;
   let current: object | null = null; // this start's token: an older start's request can't end a newer one
   let slow = false;
@@ -139,6 +141,7 @@ export function createSwitching({ onChange, onSlow, failed = () => false, onFail
     if (f !== target) chain.other = true;
     if (f === target) return !chain.stale || chain.other ? true : null;
     if (f === chain.from) return null;
+    if (f != null && !chain.passed.has(f) && passes(f)) chain.passed.set(f, null);
     if (f != null && chain.passed.has(f)) {
       const at = chain.passed.get(f) ?? Date.now();
       if (chain.passed.get(f) == null) chain.passed.set(f, at);
@@ -225,25 +228,4 @@ export function createSwitching({ onChange, onSlow, failed = () => false, onFail
   doc.addEventListener('visibilitychange', () => { if (doc.hidden) end(); }, { signal: listening.signal });
   doc.defaultView?.addEventListener('pagehide', () => end(), { signal: listening.signal });
   return { start, toFront, end: () => end(), settle, target: () => target, destroy: () => { end(); listening.abort(); } };
-}
-
-// A chain of next/previous-tab presses: each goes on from the one before for this long, else from the tab in front
-// (Margin.app's overlay: app/shared/host/overlay.ts navTab).
-export const NAV_CHAIN_MS = 1500;
-
-/**
- * The tab a next/previous-tab press goes to, picked where it's pressed (Margin.app's overlay: overlay.ts navTab), by the
- * copy's rule (`cycle`: shared/view.ts cycleTab, the order the sidebar shows, wrapping): from the last press's target
- * while the chain lasts (NAV_CHAIN_MS, that tab still known), else from the tab in front of the window. Null: nothing
- * to go to; undefined: nothing in front known yet (the copy works it out).
- * */
-export function pickNavTab(state: { tabs?: Record<string, any>, keptTabs?: Record<string, any> } | null, windowId: number, last: { tabId: TabKey, at: number } | null, dir: number, cycle: (state: any, windowId: number, from: TabKey, dir: number) => TabKey | null, now: number = Date.now()): TabKey | null | undefined {
-  if (!state?.tabs) return undefined;
-  const previous = last && now - last.at < NAV_CHAIN_MS ? last.tabId : null;
-  const live = previous == null ? null : state.tabs[previous] ?? Object.values(state.tabs).find((t) => t.mid === previous);
-  const chained = live?.id ?? (previous != null && state.keptTabs?.[previous] ? previous : null);
-  const front = Object.values(state.tabs).find((t) => t?.windowId === windowId && t?.active)?.id;
-  const from = chained ?? front;
-  if (!(Number.isInteger(from) || typeof from === 'string')) return undefined;
-  return cycle(state, windowId, from, dir);
 }

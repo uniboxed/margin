@@ -1,11 +1,11 @@
-/* The space's name: the list's headline (Material's headline small), what folds its pinned tabs beside it, its menu at the end. */
-.material .margin-sidebar .space-title { position: relative; flex: none; display: flex; align-items: center; gap: 4px; height: 48px; padding: 0 0 0 6px; border-radius: 0; color: var(--k-title-fg, var(--on-surface)); }
+/* The space's name: the list's headline (Material's title large), what folds its pinned tabs beside it, its menu at the end. */
+.material .margin-sidebar .space-title { position: relative; flex: none; display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 0 0 6px; border-radius: 0; color: var(--k-title-fg, var(--on-surface)); }
 .arcadia.material[m-background] .margin-sidebar .space-title, .arcadia.material[m-background] .margin-sidebar .today-split { --k-title-fg: var(--m-fg); --state: var(--m-hover); }
 .material .margin-sidebar .space-title .emoji { flex: none; margin-right: 6px; font-size: 20px; line-height: 1; }
 .material .margin-sidebar .space-title.iconless .emoji { display: none; }
-.material .margin-sidebar .space-title > .title { flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: 22px; font-weight: 500; line-height: 32px; white-space: nowrap; text-overflow: ellipsis; }
+.material .margin-sidebar .space-title > .title { flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: 20px; font-weight: 500; line-height: 28px; white-space: nowrap; text-overflow: ellipsis; }
 .material .margin-sidebar .space-title > .title.m-renaming { flex: 1; }
-.material .margin-sidebar .space-title > :is(.title-more, .title-chevron) { position: relative; flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 16px; color: inherit; opacity: 1; visibility: inherit; }
+.material .margin-sidebar .space-title > :is(.title-more, .title-chevron) { position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 14px; color: inherit; opacity: 1; visibility: inherit; }
 .material .margin-sidebar .space-title > .title-chevron { width: 26px; height: 26px; border-radius: 13px; }
 .material .margin-sidebar .space-title > .title-more { margin-left: auto; }
 .arcadia.material .margin-sidebar .space-title :is(.title-more, .title-chevron) svg.k-i { width: 20px; height: 20px; pointer-events: none; }
@@ -18,7 +18,7 @@
 .material .margin-sidebar .space-title { container-type: inline-size; }
 @container (max-width: 190px) {
   .material .margin-sidebar .space-title .emoji { display: none; }
-  .material .margin-sidebar .space-title > .title { font-size: 20px; }
+  .material .margin-sidebar .space-title > .title { font-size: 18px; }
 }
 .arcadia.material[m-starting] .space-title .title { width: 96px; height: 18px; border-radius: 9px; background: var(--state-press); }
 .arcadia.material[m-starting] .space-title > button { visibility: hidden; }

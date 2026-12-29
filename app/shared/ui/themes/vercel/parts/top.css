@@ -3,7 +3,7 @@
    while the edge is dragged. */
 .arcadia.look.vercel .margin-sidebar > .strip.strip { position: static; display: contents; }
 .arcadia.look.vercel:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip.strip { display: block; flex: none; width: auto; height: var(--k-strip); margin: calc(-1 * var(--k-strip)) 0 0; padding: 0; border: 0; background: none; box-shadow: none; }
-.arcadia.vercel .margin-sidebar .top.top { position: relative; flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 48px; margin: 0 -8px; padding: 0 8px 0 12px; overflow: visible; }
+.arcadia.vercel .margin-sidebar .top.top { position: relative; flex: none; display: flex; align-items: center; gap: clamp(0px, 100% - 184px, 2px); box-sizing: border-box; height: 48px; margin: 0 -8px; padding: 0 8px 0 12px; overflow: visible; }
 .arcadia.look.vercel:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top.top { position: absolute; z-index: 2; display: flex; top: 0; left: 0; width: var(--cell); height: var(--k-strip); margin: 0; }
 .arcadia.vercel .margin-sidebar .top .spacer { order: 0; flex: 1; align-self: stretch; height: auto; min-width: 0; }
 /* (On the right the row is as long as the window: the window's buttons, Back, Forward and Reload in its first 190 px, the crumbs over
@@ -40,6 +40,8 @@
 
 /* A sign alone: 28 square, gray until the pointer's on it. */
 .arcadia.vercel .margin-sidebar :is(.keep-open, .bar-button, .address-tool, .v-switch) { position: relative; order: 0; flex: none; display: grid; place-items: center; box-sizing: border-box; width: 28px; min-width: 0; height: 28px; margin: 0; padding: 0; border-radius: 6px; color: var(--muted); outline: none; }
+/* (A narrow row keeps them all: they close up rather than stand out over the page.) */
+.arcadia.vercel .margin-sidebar .top > :is(.keep-open, .nav) { flex: 0 1 28px; min-width: 18px; }
 .arcadia.vercel .margin-sidebar :is(.keep-open, .bar-button)::before { content: none; }
 .arcadia.vercel .margin-sidebar :is(.keep-open, .bar-button, .address-tool) svg.k-i { grid-area: 1 / 1; width: 16px; height: 16px; opacity: 1; transition: none; transform: none; }
 .arcadia.vercel .margin-sidebar :is(.keep-open, .bar-button, .address-tool, .v-switch):is(:hover, [aria-expanded="true"]) { background: var(--active); color: var(--fg); }

@@ -61,7 +61,6 @@
   },
   "site-panel": {
     "[m-pointed]": "a popup of the panel or the toolbar has no arrow",
-    ":hover": "its buttons are Margin's own, drawn with all of them in look.css (margin-controls)",
     ":active": "its buttons are Margin's own, drawn with all of them in look.css (margin-controls)",
     "[aria-expanded]": "Extensions has its chevron, and what it opens is right under it",
     "prefers-reduced-motion": "it comes at once, nothing moves"

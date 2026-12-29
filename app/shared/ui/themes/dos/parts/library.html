@@ -81,6 +81,7 @@
               <footer class="lc-foot"><span class="lc-move sg" m-drag="space" data-help="Drag to move" aria-hidden="true"><i>[</i><b>↕</b><i>]</i></span><i class="ln"></i><button class="lc-more sg" data-help="Space options" aria-label="Space options" m-action="space.menu" m-arg="{{sp.id}}"><i>[</i><b>≡</b><i>]</i></button><button class="lc-edit sg" title="Edit Space" aria-label="Edit Space" m-action="space.edit" m-arg="{{sp.id}}"><i>[</i><b>…</b><i>]</i></button></footer>
             </section>
           </m-for>
+          <div class="lc-new" role="listitem"><button class="lc-add sg" data-help="New Space" aria-label="New Space" m-action="space.new"><i>[</i><b>+</b><i>]</i></button></div>
         </div>
       </m-if>
       <m-if test="library.search">

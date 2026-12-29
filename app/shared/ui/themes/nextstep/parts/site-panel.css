@@ -61,3 +61,8 @@
 .arcadia.nextstep m-site-panel:not(.site-card) button[data-tool="pin"] { width: 30px; padding: 0; justify-content: center; }
 .arcadia.nextstep m-site-panel:not(.site-card) > .own-bar button { background: #aaaaaa; box-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #555555; }
 .arcadia.nextstep m-site-panel [data-tool="extensions"]::after { content: ""; width: 6px; height: 6px; margin-left: auto; border: solid currentColor; border-width: 1px 1px 0 0; transform: rotate(45deg); }
+@layer margin-site-panel {
+  /* The extensions' list: one that's pinned has its pin pressed in and white, also under the pointer; the others are gray there. */
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=true]:enabled:hover { background: var(--n-sel); box-shadow: var(--n-down); color: #000000; }
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=false]:enabled:hover { background: var(--n-face); box-shadow: var(--n-up); color: var(--n-fg); }
+}

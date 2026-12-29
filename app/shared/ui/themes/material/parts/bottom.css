@@ -1,11 +1,10 @@
-/* The rail's destinations: an icon in a pill, its name under it; the one in front's pill filled. */
-.material .margin-sidebar .bar { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; min-height: 0; margin: 0; padding: 0; }
-.material .margin-sidebar .spaces { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; min-height: 0; }
-.material .margin-sidebar .bar :is(.chip, .bar-button) { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; box-sizing: border-box; width: 68px; height: auto; min-width: 0; margin: 0; padding: 0; border-radius: 16px; background: none; color: var(--fg); font-size: 12px; font-weight: 500; line-height: 16px; }
-.material .margin-sidebar .bar .bar-button::before { content: ""; position: absolute; z-index: 0; top: 0; left: 6px; width: 56px; height: 32px; border-radius: 16px; background: none; transform: none; }
+/* The rail's destinations: an icon in a pill, the one in front's filled. */
+.material .margin-sidebar .bar { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; min-height: 0; margin: 0; padding: 0; }
+.material .margin-sidebar .spaces { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; min-height: 0; }
+.material .margin-sidebar .bar :is(.chip, .bar-button) { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; box-sizing: border-box; width: 44px; height: auto; min-width: 0; margin: 0; padding: 0; border-radius: 16px; background: none; color: var(--fg); }
+.material .margin-sidebar .bar .bar-button::before { content: ""; position: absolute; z-index: 0; top: 0; left: 2px; width: 40px; height: 32px; border-radius: 16px; background: none; transform: none; }
 .arcadia.material .margin-sidebar .bar .bar-button svg.k-i { position: relative; flex: none; box-sizing: border-box; width: 24px; height: 32px; padding: 4px 0; opacity: 1; pointer-events: none; }
-.material .margin-sidebar .mat-name { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
-.material .margin-sidebar .chip-face { position: relative; display: grid; place-items: center; width: 56px; height: 32px; border-radius: 16px; pointer-events: none; }
+.material .margin-sidebar .chip-face { position: relative; display: grid; place-items: center; width: 40px; height: 32px; border-radius: 16px; pointer-events: none; }
 .material .margin-sidebar .chip-icon { font-size: 19px; line-height: 1; }
 /* A space with no icon of its own has one of Material's shapes in its colour. */
 .material .margin-sidebar .chip.iconless .chip-icon { display: none; }
@@ -17,21 +16,18 @@
 .material .margin-sidebar .chip:hover .chip-face, .material .margin-sidebar .bar .bar-button:hover::before { background: var(--state); }
 .material .margin-sidebar .chip:active .chip-face, .material .margin-sidebar .bar .bar-button:active::before { border-radius: 10px; background: var(--state-press); }
 .material .margin-sidebar .chip.active .chip-face, .material .margin-sidebar .bar .add[aria-expanded="true"]::before { background: var(--secondary-container); }
-.material .margin-sidebar .chip.active { font-weight: 700; }
 .material .margin-sidebar .bar .add[aria-expanded="true"] svg { color: var(--on-secondary-container); }
 .material .margin-sidebar .bar :is(.chip, .bar-button):focus-visible { outline: 3px solid var(--ring); outline-offset: 1px; }
 .material .margin-sidebar .chip.m-drop-into .chip-face { background: var(--primary-container); box-shadow: 0 0 0 3px var(--ring); }
 .material .margin-sidebar .chip.making { pointer-events: none; }
-/* More spaces than the rail holds with their names: pills alone, each as high as there's room for. */
-.material .margin-sidebar .bar:has(.spaces[m-crowded]) :is(.mat-name) { display: none; }
-.material .margin-sidebar .bar:has(.spaces[m-crowded]) { gap: 8px; }
+/* More spaces than the rail holds: lower pills, each as high as there's room for. */
 .material .margin-sidebar .spaces[m-crowded] { gap: 2px; justify-content: flex-start; }
 .material .margin-sidebar .spaces[m-crowded] .chip { flex: 0 1 34px; min-height: 0; }
-.material .margin-sidebar .spaces[m-crowded] .chip-face { flex: 1 1 auto; width: 48px; height: 100%; min-height: 0; }
+.material .margin-sidebar .spaces[m-crowded] .chip-face { flex: 1 1 auto; height: 100%; min-height: 0; }
 .material .margin-sidebar .spaces[m-crowded] .chip-icon { font-size: 16px; }
 .material .margin-sidebar .spaces[m-crowded] .chip:is(.active, .making) { flex: 0 0 34px; }
 .material .margin-sidebar .spaces[m-crowded]:has(.chip:nth-of-type(14)) .chip:not(.active, :hover) .chip-icon { font-size: 15px; }
-/* The name of the one under the pointer, beside the rail (Material's plain tooltip): names cut short, and none while crowded. */
+/* The name of the one under the pointer, beside the rail (Material's plain tooltip). */
 .material .margin-sidebar .chip-tip { position: absolute; z-index: 6; top: 2px; left: calc(100% + 4px); display: flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: 260px; height: 28px; padding: 0 10px; border-radius: 8px; background: var(--inverse); color: var(--on-inverse); font: 500 12px/16px var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
 .arcadia.material[data-side="right"] .margin-sidebar .chip-tip { left: auto; right: calc(100% + 4px); }
 .material .margin-sidebar .spaces[m-crowded] .chip-tip { top: calc(50% - 14px); }
@@ -41,11 +37,10 @@
 .material .margin-sidebar .tip-key { display: grid; place-items: center; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 5px; background: color-mix(in srgb, currentColor 18%, transparent); font-size: 11px; }
 .material .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
 /* A download on its way: a short line under the Library's icon, filled as far as it has come. */
-.material .receiving { position: absolute; top: 28px; left: 16px; width: 36px; height: 4px; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--primary) 28%, var(--ground)); pointer-events: none; }
+.material .receiving { position: absolute; top: 28px; left: 8px; width: 28px; height: 4px; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--primary) 28%, var(--ground)); pointer-events: none; }
 .material .receiving::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--primary); transform: scaleX(var(--received, 0)); transform-origin: 0 0; }
 .material .receiving.unsure::before { transform: scaleX(.4); }
 .arcadia.material[m-starting] .spaces { visibility: hidden; }
-@media (max-height: 560px) { .material .margin-sidebar .bar { gap: 6px; } .material .margin-sidebar .bar .bar-button .mat-name { display: none; } }
 @media (prefers-contrast: more) { .material .margin-sidebar .chip.active .chip-face { outline: 2px solid currentColor; outline-offset: -2px; } }
 @media (prefers-reduced-motion: no-preference) {
   .material .margin-sidebar .chip-face, .material .margin-sidebar .bar .bar-button::before { transition: border-radius 220ms var(--spring); }

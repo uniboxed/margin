@@ -219,6 +219,8 @@ function base64(bytes: Uint8Array<ArrayBufferLike>) {
  */
 export type LoadedTheme = {
   ok: true, id: string, manifest: any, report: any,
+  /** The name it's worn under (ui/theme-names.ts), where that isn't its `id`. */
+  worn?: string,
   template: DocumentFragment, marks?: LookMarks | null, sheet: CSSStyleSheet, settingsSheet: CSSStyleSheet,
   /** What a built-in says of what Margin draws itself (ui/own-surfaces.ts); null for an imported theme. */
   own?: OwnStyle | null,
@@ -252,11 +254,12 @@ export function cleanTheme(pkg: ThemePackage) {
  * document's fonts. A font that doesn't load is reported, not fatal.
  * @param options `clean`: what `cleanTheme` gives for this package, worked out as Margin was built (scripts/build.ts): only
  *   for one of Margin's own, said so by the app beside the package, never by the package (host/overlay.ts `cleanOnes`);
- *   none: worked out here (a third of a slow start's page, 2026-12-28); `settings`: the user's saved ones (settings.themes[id]); `schemes`: its sheets for either light or
+ *   none: worked out here (a third of a slow start's page, 2026-12-28); `worn`: the name it's worn under, where that isn't the
+ *   package's; `settings`: the user's saved ones (settings.themes[worn]); `schemes`: its sheets for either light or
  *   dark (`inScheme`) made now, with it (a theme of the system's materials, which a sheet keeps only as it's read:
  *   host/materials.ts)
  * */
-export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.document, clean = null, settings = null, schemes = false }: { document?: Document, clean?: CleanTheme | null, settings?: Record<string, any> | null, schemes?: boolean } = {}): Promise<LoadedTheme | { ok: false, report: { errors: string[], removed: any[] } }> {
+export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.document, clean = null, worn, settings = null, schemes = false }: { document?: Document, clean?: CleanTheme | null, worn?: string, settings?: Record<string, any> | null, schemes?: boolean } = {}): Promise<LoadedTheme | { ok: false, report: { errors: string[], removed: any[] } }> {
   const files = pkg.files ?? {};
   const report = clean ? { ok: true as const, ...clean, errors: [], removed: [] } : cleanTheme(pkg);
   if (!report.ok) return { ok: false, report };
@@ -318,6 +321,7 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
   const own: LoadedTheme = theme = {
     ok: true,
     id: manifest.id,
+    ...(worn && worn !== manifest.id && { worn }),
     manifest,
     report,
     template,

@@ -63,7 +63,7 @@ test('open outside Margin: an app is taken in; a browser is asked to quit, what 
 });
 
 test('minimized: with its way back, or none', () => {
-  assert.deepEqual([pageCard({ state: 'minimized', name: 'Notes', restorable: true }).button, pageCard({ state: 'minimized', name: 'Notes' }).button], ['Show it here', '']);
+  assert.deepEqual([pageCard({ state: 'minimized', name: 'Notes', restorable: true }).button, pageCard({ state: 'minimized', name: 'Notes' }).button], ['Show It Here', '']);
 });
 
 test('the browser by the icon\'s app; the slow words name it, never always Safari', () => {

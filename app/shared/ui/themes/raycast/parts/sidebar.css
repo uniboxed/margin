@@ -19,11 +19,11 @@
 .arcadia.raycast[m-space-blend-appearance]:not([m-space-blend-past]) .margin-sidebar .m-swipe-ghost { color-scheme: inherit; }
 /* Out over the page: the panel is the sidebar itself, solid. */
 .arcadia.raycast:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
-  --pad: 8px; top: var(--float-inset); left: var(--float-inset); height: calc(100% - 2 * var(--float-inset)); border-radius: var(--float-radius); background: var(--rc-glass), var(--frame);
-  box-shadow: var(--rc-edge), var(--k-shadow); transform: translateX(calc(-100% - 2 * var(--float-inset))); visibility: hidden; transition: transform 220ms var(--peek-spring), visibility 0s linear 220ms;
+  --pad: 8px; top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom)); border-radius: var(--panel-radius); background: var(--rc-glass), var(--frame);
+  box-shadow: var(--rc-edge), var(--panel-shade, var(--k-shadow)); transform: translateX(calc(-100% - var(--panel-x) - 44px)); visibility: hidden; transition: transform 220ms var(--peek-spring), visibility 0s linear 220ms;
 }
-.arcadia.raycast[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--float-inset); }
-.arcadia.raycast[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 2 * var(--float-inset))); }
+.arcadia.raycast[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--panel-x); }
+.arcadia.raycast[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + var(--panel-x) + 44px)); }
 .arcadia.raycast[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 220ms var(--peek-spring); }
 .arcadia.raycast.m-resizing .margin-sidebar { transition: none; }
 /* …over a space's own background: the same glass over it (above the background Margin draws in it, under the rows). */
@@ -46,8 +46,8 @@
 
 /* The spaces: extension icons side by side under the search, a rounded square of the space's color each with its emoji on
    it (a white dot with none); the one in front on a slab. */
-.raycast .spaces { flex: none; display: flex; align-items: center; gap: 2px; height: 32px; margin: 5px 0 3px; }
-.raycast .margin-sidebar .chip { position: static; flex: 0 1 32px; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 26px; height: 32px; padding: 0; background: none; outline: 0; }
+.raycast .spaces { flex: none; display: flex; align-items: center; gap: 1px; height: 32px; margin: 5px 0 3px; }
+.raycast .margin-sidebar .chip { position: static; flex: 0 1 32px; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 22px; height: 32px; padding: 0; background: none; outline: 0; }
 .raycast .chip-face { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; height: 32px; }
 .raycast .chip-face::before { content: ""; position: absolute; inset: 0 max(0px, calc((100% - 32px) / 2)); border-radius: 9px; }
 .raycast .chip:not(.active):hover .chip-face::before { background: var(--k-hover); }
@@ -63,11 +63,12 @@
 .raycast .chip.iconless .chip-icon { font-size: 0; }
 .raycast .chip.iconless .chip-icon::before { content: ""; width: 8px; height: 8px; border-radius: 4px; background: #ffffff; box-shadow: 0 0 0 .5px rgb(0 0 0 / 20%); }
 .raycast .chip.making { --chip-color: var(--space-shown); pointer-events: none; }
-/* Too many for one row: the next row, each still whole and easy to hit. */
-.raycast .margin-sidebar .spaces[m-crowded] { flex-wrap: wrap; gap: 0; height: auto; }
-.raycast .margin-sidebar .spaces[m-crowded] .chip { flex: none; width: 29px; height: 28px; }
-.raycast .spaces[m-crowded] .chip-face { height: 28px; }
-.raycast .spaces[m-crowded] .chip-face::before { inset: 0 .5px; }
+/* Too many for the row: small bars in the spaces' colors, the one in front and the one under the pointer whole. */
+.raycast .margin-sidebar .spaces[m-crowded] { gap: 0; }
+.raycast .margin-sidebar .spaces[m-crowded] .chip { flex: 1 1 0; min-width: 0; max-width: 24px; }
+.raycast .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex: 0 0 28px; max-width: none; }
+.raycast .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { visibility: hidden; }
+.raycast .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::after { width: min(8px, 100% - 3px); height: 16px; border-radius: 3px; }
 .arcadia.raycast[m-starting] .spaces::before { content: ""; width: 96px; height: 20px; border-radius: 6px; background: var(--k-hover); }
 .arcadia.raycast[m-starting] .spaces > * { display: none; }
 /* Its name and its key, under it. */
