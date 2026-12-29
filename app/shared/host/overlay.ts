@@ -37,7 +37,8 @@ import { themeOwnSettings, wantsSystemMaterials } from '../ui/theme-schema.ts';
 import { readThemeFile } from '../ui/theme-import.ts';
 import { motionSummary } from '../ui/theme-motion.ts';
 import { createPreviewBar } from '../ui/theme-preview.ts';
-import { accessOf, storeKey, storeWords } from '../ui/settings-form.ts';
+import { showFromAsk } from './ask-show.ts';
+import { accessOf, settingsFields, storeKey, storeWords } from '../ui/settings-form.ts';
 import { briefKey, previewReply, calendarReply, briefActivity } from '../ui/brief-settings.ts';
 import { chromeRects, cornerFill, createAppHost, hitRects, sidebarFixed } from '../ui/host-app.ts';
 import type { Geometry } from '../ui/host.ts';
@@ -1829,6 +1830,16 @@ async function endPreview(text: string | null) {
 
 function onMessage(msg: any) {
   switch (msg.type) {
+    case 'show': {
+      const app = host, page = runtime;
+      if (!app?.appWindow || !app.platform.features?.ask || !page) return;
+      return showFromAsk(msg, (action, target, search) => {
+        if (action === 'brief.open') { app.perform?.('brief.open'); return; }
+        if (action === 'settings.open') page.setUi({ settingsSearch: search, recording: null });
+        page.dispatch(action, undefined, 'behavior', { askTarget: target, askSearch: search });
+      }, (id) => settingsFields(app.getState()?.settings ?? {}, app.platform.features, { os: app.platform.os })
+        .find((field) => field.id === id)?.label);
+    }
     case 'themeFile':
       void themeFile(msg);
       return;

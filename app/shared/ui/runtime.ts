@@ -2103,7 +2103,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (!host.appWindow) return refuse(name, arg, 'themes.open: no theme store here');
       const edited = ui.editor?.spaceId ?? null;
       if (edited) behaviors.editor.save();
-      behaviors.themeStore.aim(arg || edited);
+      behaviors.themeStore.aim(arg || edited, info?.askSearch);
     }
     // (Margin's window covers the display and is never a window: the third button leaves the page alone on it.)
     if (name === 'window.fullscreen' && now.windowLook === false) return pageAlone(!ui.fullPage);
@@ -2395,14 +2395,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'ask.toggle': return behaviors.ask.toggle('talk');
       case 'theme.edit': return behaviors.ask.toggle('edit');
       case 'theme.changes': return behaviors.ask.toggle('changes');
-      case 'activity.history': return behaviors.activity.visited();
-      case 'activity.media': return behaviors.activity.open(false);
-      case 'activity.downloads': return behaviors.activity.open(true);
+      case 'activity.history': return behaviors.activity.visited(info?.askSearch);
+      case 'activity.media': return behaviors.activity.open(false, info?.askSearch);
+      case 'activity.downloads': return behaviors.activity.open(true, info?.askSearch);
       case 'boost.gallery': return behaviors.boosts.open(true);
       case 'boost.open': return behaviors.boosts.open();
       case 'site.controls': return behaviors.toolbar.controls(arg as string | number);
       case 'easel.new': return behaviors.easels.open(true);
-      case 'easel.open': return behaviors.easels.open(false);
+      case 'easel.open': return behaviors.easels.open(false, undefined, info?.askTarget ? { id: info.askTarget } : undefined);
       case 'quickTab.pick': return behaviors.card.pick(Number(arg));
       case 'preview.split': return behaviors.card.split();
       case 'folder.copyLinks':
@@ -2508,7 +2508,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'editor.profile': return behaviors.editor.profile(arg.profile);
       // Arc's Library and Create a Space (behaviors/ends.ts).
       // (Slid in or out as a swipe's would be, where the theme has Arc's ends; else at once.)
-      case 'library.open': return behaviors.swipe?.slideLibrary?.(true) || behaviors.ends.openLibrary();
+      case 'library.open': {
+        if (info?.askTarget && (LIBRARY_SECTIONS as readonly string[]).includes(info.askTarget)) {
+          return behaviors.ends.openLibrary({ section: info.askTarget, query: info.askSearch });
+        }
+        return behaviors.swipe?.slideLibrary?.(true) || behaviors.ends.openLibrary();
+      }
       case 'library.close': return behaviors.swipe?.slideLibrary?.(false) || behaviors.ends.closeLibrary();
       case 'library.filter': {
         const library = ui.library;

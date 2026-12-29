@@ -89,7 +89,7 @@ export function installActivity(rt: Rt) {
   const { doc, win } = rt;
   const dock = (downloads: boolean, node: HTMLElement) => { let field: HTMLInputElement | null = null; open(downloads, node, (f) => { field = f; }); return field; };
   /** `visits`: every page visited (View History), beside the media and the downloads. */
-  function open(downloads: boolean, dock?: HTMLElement, drawn?: (search: HTMLInputElement) => void, visits = false) {
+  function open(downloads: boolean, dock?: HTMLElement, drawn?: (search: HTMLInputElement) => void, visits = false, query = '') {
     if (close && docked && !dock) close();
     if (close || rt.behaviors.easels.busy() || rt.behaviors.boosts.busy()) return false;
     rt.behaviors.menus.close();
@@ -446,7 +446,7 @@ export function installActivity(rt: Rt) {
       status.textContent = !answer ? 'History unavailable.' : downloads ? '' : off ? 'Keep history is off.' : visits ? 'Kept for 90 days, only on this computer' : 'Recently played in Margin';
       draw();
     }
-    function switchTo(next: boolean, all = false) {
+    function switchTo(next: boolean, all = false, query = '') {
       win.clearTimeout(timer);
       downloads = next;
       visits = all;
@@ -457,7 +457,7 @@ export function installActivity(rt: Rt) {
       choose.hidden = mediaMode;
       nav.hidden = !folders || all;
       rows = [];
-      search.value = '';
+      search.value = query;
       search.placeholder = visits ? 'Search history' : downloads ? 'Search downloads' : 'Search media';
       search.setAttribute('aria-label', search.placeholder);
       visited.setAttribute('aria-pressed', String(visits));
@@ -509,11 +509,12 @@ export function installActivity(rt: Rt) {
     }
     docked = !!dock;
     drawn?.(search);
-    switchTo(downloads, visits);
+    switchTo(downloads, visits, query);
     if (!dock) search.focus();
     return true;
   }
   // (In the Library it's a part of it, beside the page: only the panel over the whole window takes the keys and the pointer.)
-  return { open: (downloads: boolean) => open(downloads), visited: () => open(false, undefined, undefined, true), dock, busy: () => !!close && !docked, destroy: () => close?.(),
+  return { open: (downloads: boolean, query?: string) => open(downloads, undefined, undefined, false, query),
+    visited: (query?: string) => open(false, undefined, undefined, true, query), dock, busy: () => !!close && !docked, destroy: () => close?.(),
     rect: () => close && !docked ? [0, 0, win.innerWidth, win.innerHeight] : null };
 }

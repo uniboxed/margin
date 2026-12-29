@@ -33,11 +33,12 @@ export function installEnds(rt: Rt) {
   const fieldOf = (el: EventTarget | null) => (el ? view.inputs.get(el as Element) : undefined);
 
   // (`keys`: not a swipe's, which takes none.)
-  function openLibrary({ keys = true } = {}) {
+  function openLibrary({ keys = true, section = '', query = '' } = {}) {
     rt.behaviors.menus?.close();
     if (rt.ui.editor) rt.behaviors.editor?.cancel();
     focusLibrary = keys;
-    rt.setUi({ library: { ...lib(), open: true, peek: false, query: '' }, newSpace: null });
+    rt.setUi({ library: { ...lib(), open: true, peek: false, query,
+      ...(section ? { section, filtering: false, range: 'all' } : {}) }, newSpace: null });
     return true;
   }
   function closeLibrary() {
@@ -68,10 +69,15 @@ export function installEnds(rt: Rt) {
   function takeKeys() {
     if (!focusLibrary) return;
     if (!lib().open) { focusLibrary = false; return; }
-    const field = rt.behaviors.libraryPanels?.field() ?? view.input('library-search');
+    const panel = rt.behaviors.libraryPanels?.field();
+    const field = panel ?? view.input('library-search');
     const el = field ?? view.rootElement()?.querySelector<HTMLElement>('.library .lib-main');
     if (!el?.getClientRects().length) return;
     focusLibrary = false;
+    if (panel && lib().query) {
+      panel.value = lib().query;
+      panel.dispatchEvent(new Event('input'));
+    }
     el.focus({ preventScroll: true });
   }
 
