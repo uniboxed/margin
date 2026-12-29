@@ -172,7 +172,7 @@ final class OverlaySchemeHandler: NSObject, WKURLSchemeHandler {
     // inline, images and fonts from data and blobs (a theme's bundled files),
     // no connections, no frames, nothing posted anywhere.
     static let policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'"
-    private static let types = ["html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8"]
+    private static let types = ["html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8", "png": "image/png"]
 
     let root: URL
     // The pictures spaces' backgrounds name (M2.9 step 7: BackgroundStore.swift), served at `/background/<id>`.

@@ -171,6 +171,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         let json = #"{"type":"command","name":"space-index","index":\#(n)}"#
         if isReady { push(json) } else { onceDrawn.append(json) }
     }
+    // Replies to what its page asked for before it was drawn, told once it is (and kept nowhere after).
+    private var repliesOnceDrawn: [String] = []
+    func replyOnceDrawn(_ json: String) {
+        if isReady { push(json, kept: false) } else { repliesOnceDrawn.append(json) }
+    }
     private(set) var isShown = false
     private var asked = false // its page asked for its hello: pushes reach it
     private(set) var hasTabSelection = false // several rows picked in its sidebar: Close Tab closes them
@@ -4605,6 +4610,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             let wanted = onceDrawn
             onceDrawn = []
             for json in wanted { push(json) }
+            let replies = repliesOnceDrawn
+            repliesOnceDrawn = []
+            for json in replies { push(json, kept: false) }
             if owner?.safariBare == true { sayBare() }
             if keysHeld != nil { push(keysHeldJSON) }
         case .layout(let taken, let panesChanged):
