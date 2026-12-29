@@ -371,22 +371,34 @@ function tight(css: string) {
   const cut = (start: number, end: number) => { out += css.slice(from, start); from = end; };
   tokens.forEach((t, i) => {
     const before = tokens[i - 1]?.t, after = tokens[i + 1]?.t;
-    if (t.t === 'ws') { if (before === ',' || after === ',' || (before === ':' && after !== ';' && after !== '}')) cut(t.s, t.e); return; }
+    if (t.t === 'ws') {
+      if (before === ',' || after === ',' || (before === ':' && after !== ';' && after !== '}')
+        || numericSlash(tokens[i - 1], tokens[i + 1])) cut(t.s, t.e);
+      return;
+    }
     if (t.t !== 'num' && t.t !== 'dim' && t.t !== 'pct') return;
     const zero = /^[+-]?0(?=\.\d)/.exec(css.slice(t.s, t.e));
     if (zero) cut(t.s + zero[0].length - 1, t.s + zero[0].length);
   });
   return out + css.slice(from);
 }
+// In e.g. rgb(0 0 0 / 40%), a slash separates the numbers on its own. Keep spaces beside
+// other delimiters so we never make a comment opener or join the signs of a calculation.
+function numericSlash(p?: Token, q?: Token) {
+  if (!p || !q) return false;
+  const number = (t: Token) => t.t === 'num' || t.t === 'dim' || t.t === 'pct';
+  return (p.t === 'delim' && p.v === '/' && number(q))
+    || (q.t === 'delim' && q.v === '/' && (number(p) || p.t === ')'));
+}
 // Whether `minified` is `source` with only comments, a block's last `;`, the whitespace no token needs (beside `,` `:`
-// `;` `{` `}`, around a combinator, before `!`, a media query's `and`/`or` after a `)`, an at-rule's name before its
+// `;` `{` `}`, beside a numeric slash, around a combinator, before `!`, a media query's `and`/`or` after a `)`, an at-rule's name before its
 // `(`) and an attribute selector's quotes around a plain name ([a="b"] as [a=b]) taken out: the same tokens in the same
 // order. Why not, when not (null: the same). For a theme's own style sheet minified as it's packed
 // (scripts/pack-theme.ts), whatever it holds: Margin's built-ins are checked rule for rule by tests/theme-minify.test.ts.
 export function sameStyleSheet(source: string, minified: string): string | null {
   const PUNCT = new Set([',', ':', ';', '{', '}']);
   const needless = (p: Token, q: Token) => PUNCT.has(p.t) || PUNCT.has(q.t) || (p.t === 'delim' && /^[>+~]$/.test(p.v)) || (q.t === 'delim' && /^[>+~!]$/.test(q.v))
-    || (p.t === ')' && q.t === 'ident' && /^(and|or)$/.test(q.v)) || (p.t === 'at' && q.t === '(');
+    || (p.t === ')' && q.t === 'ident' && /^(and|or)$/.test(q.v)) || (p.t === 'at' && q.t === '(') || numericSlash(p, q);
   const solid = (css: string) => {
     const out: { t: Token, ws: boolean }[] = [];
     let ws = false;

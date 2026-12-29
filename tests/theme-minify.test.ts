@@ -1,6 +1,6 @@
 // A built-in theme's theme.css as Margin ships it (scripts/build.ts minifyThemeCss: esbuild, whitespace only) is the
 // same style sheet as its readable source: the sanitizer keeps and removes the same, rule for rule, and what it writes
-// out is the source's tokens, but for whitespace no token needs (after a comma or a colon, around a combinator, before
+// out is the source's tokens, but for whitespace no token needs (after a comma or a colon, beside a numeric slash, around a combinator, before
 // !important, after a media feature's `)`) and an attribute selector's quotes around a plain name ([a="b"] as [a=b]).
 // The browser tests draw the minified one (tests/theme/package.ts themeForPage); the source stays as written.
 import { test } from 'node:test';
@@ -13,6 +13,8 @@ const name = (t: Token) => `${t.t}:${JSON.stringify(t.v)}${t.unit ?? ''}${t.type
 // Whitespace no token needs: beside these tokens, or a media query's `and`/`or` after a `)` (its `(` keeps its space).
 const PUNCT = new Set([',', ':', ';', '{', '}']);
 const needless = (p: Token, q: Token) => PUNCT.has(p.t) || PUNCT.has(q.t) || (p.t === 'delim' && /^[>+~]$/.test(p.v)) || (q.t === 'delim' && /^[>+~!]$/.test(q.v))
+  || (p.t === 'delim' && p.v === '/' && ['num', 'dim', 'pct'].includes(q.t))
+  || (q.t === 'delim' && q.v === '/' && ['num', 'dim', 'pct', ')'].includes(p.t))
   || (p.t === ')' && q.t === 'ident' && /^(and|or)$/.test(q.v));
 
 for (const id of PACKAGE_THEMES) {
@@ -65,7 +67,7 @@ test('the minifier keeps what the browser would drop as it is: a stray `}` still
 
 test('a custom property\'s value is minified too: no space beside a comma, no 0 before a point; one that means something stays', () => {
   assert.equal(minifyThemeCss('.a { --x: light-dark(rgb(0 0 0 / 0.5), #fff); --y: calc(100% - 0.25px); --z: ; margin: -0.5px; content: "0.5, a"; }'),
-    '.a{--x:light-dark(rgb(0 0 0 / .5),#fff);--y:calc(100% - .25px);--z: ;margin:-.5px;content:"0.5, a"}\n');
+    '.a{--x:light-dark(rgb(0 0 0/.5),#fff);--y:calc(100% - .25px);--z: ;margin:-.5px;content:"0.5, a"}\n');
 });
 
 test('a pack\'s check (scripts/build.ts sameStyleSheet): comments, needless spaces and a block\'s last `;` may go; a token or a space that matters may not', () => {
@@ -73,4 +75,12 @@ test('a pack\'s check (scripts/build.ts sameStyleSheet): comments, needless spac
   assert.match(sameStyleSheet('a .b { c: d }', 'a.b{c:d}') ?? '', /space taken out/, 'a descendant combinator is a space');
   assert.match(sameStyleSheet('a { c: 1px 2px }', 'a{c:1px2px}') ?? '', /tokens became|became/);
   assert.match(sameStyleSheet('a { c: d }', 'a{c:e}') ?? '', /became/);
+});
+
+test('a numeric slash separates tokens on its own, including the alpha in a color', () => {
+  const source = '.a { grid-area: 1 / 2; --ink: rgb(12 14 16 / 40%); --ratio: calc(var(--x) / 2); }';
+  const compact = minifyThemeCss(source);
+  assert.equal(compact, '.a{grid-area:1/2;--ink:rgb(12 14 16/40%);--ratio:calc(var(--x)/2)}\n');
+  assert.equal(sameStyleSheet(source, compact), null);
+  assert.ok(sameStyleSheet('.a { --x: 1 / * 2; }', '.a{--x:1/* 2;}'));
 });
