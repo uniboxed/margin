@@ -1382,6 +1382,7 @@ pub const PLACES: &[(Place, &[&str])] = &[
             "itemClosed",
             "removeItem",
             "forgetWindow",
+            "forgetTheme",
             "routeUrl",
             // (The chat's own and the theme editor's: an AI neither opens nor closes what it's asked in.)
             "ask.toggle",
