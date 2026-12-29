@@ -10,6 +10,8 @@
 .arcadia:where(.dos):not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { box-shadow: none; }
 
 :where(.dos) .card-edge { pointer-events: none; }
+/* The page frame lies outside the sidebar. Turn its title and lines with the panel's. */
+:where(.dos)[m-space-blend-past][m-space-blend-background] .card-edge { --d-line: var(--m-space-blend-fg); --d-cur: var(--m-space-blend-fg); --d-cur-ink: var(--m-space-blend-bg); }
 :where(.dos) .card-edge::after {
   content: ""; position: absolute; inset: 0 -9px -15px; pointer-events: none;
   background:

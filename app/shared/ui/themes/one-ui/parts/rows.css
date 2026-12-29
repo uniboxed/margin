@@ -8,8 +8,8 @@
 /* A group's heading, on the ground between two cards; Clear at its end. */
 .one-ui .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: 36px; padding: 2px 4px 0 14px; color: var(--k-title-fg, var(--k-muted)); }
 .one-ui .margin-sidebar .today-split .rule { display: none; }
-.one-ui .margin-sidebar .u-head { min-width: 0; overflow: hidden; color: var(--k-muted); font-size: 13px; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
-.one-ui .margin-sidebar .clear { display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 12px 0 9px; border-radius: 14px; color: var(--key); font-size: 13px; font-weight: 700; opacity: 0; }
+.one-ui .margin-sidebar .u-head { min-width: 0; overflow: hidden; color: var(--k-over, var(--k-muted)); font-size: 13px; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+.one-ui .margin-sidebar .clear { display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 12px 0 9px; border-radius: 14px; color: var(--k-over, var(--key)); font-size: 13px; font-weight: 700; opacity: 0; }
 .arcadia.one-ui .margin-sidebar .clear-icon.k-i { width: 15px; height: 15px; }
 .one-ui .margin-sidebar:hover .clear, .one-ui .margin-sidebar .clear:focus-visible { opacity: 1; }
 .one-ui .margin-sidebar .clear:hover { background: var(--hover); }
@@ -154,7 +154,7 @@
 .one-ui .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: calc(4px - var(--pad)); width: 4px; pointer-events: none; }
 .one-ui .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; top: var(--m-scroller-top, 0px); width: 4px; height: var(--m-scroller-size, 0px); border-radius: 2px; background: var(--fg); opacity: 0; transition: opacity 240ms ease; }
 .one-ui .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: .36; transition-duration: 60ms; }
-.one-ui .margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, .one-ui .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+.one-ui .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
 
 /* Starting: the card with its rows' places. */
 .arcadia.one-ui[m-starting] .tabs::after { content: ""; flex: none; height: 12px; margin: 14px 70px 94px 44px; border-radius: 6px; background: var(--k-press); box-shadow: 0 40px 0 var(--k-press), 0 80px 0 var(--k-press); }

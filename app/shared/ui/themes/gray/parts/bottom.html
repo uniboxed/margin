@@ -11,5 +11,5 @@
         </m-for>
         <m-if test="newSpace"><span class="chip active iconless making" aria-hidden="true"><span class="chip-face"><span class="chip-in"><span class="chip-icon"></span><span class="look-name">New Space</span></span></span></span></m-if>
       </nav>
-      <span class="bar-tray" aria-hidden="true"><!-- icon: tabs --><svg class="tray-icon" viewBox="0 0 16 16"></svg><span class="tray-count">{{space.tabCount}}</span><time m-clock="time"></time></span>
+      <span class="bar-tray" aria-hidden="true"><!-- icon: tabs --><svg class="tray-icon" viewBox="0 0 16 16"></svg><span class="tray-count" data-swipe-swap>{{space.tabCount}}</span><time m-clock="time"></time></span>
     </footer>

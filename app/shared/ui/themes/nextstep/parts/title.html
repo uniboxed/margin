@@ -5,7 +5,7 @@
     <button class="nx-wb keep-open m-toolbar-toggle" data-help="Auto-hide the sidebar" aria-label="Auto-hide the sidebar" aria-pressed="true" m-action="sidebar.toggle"><svg viewBox="0 0 15 15" aria-hidden="true"><path class="f" d="M3 3h9v9H3zM4 6h7v5H4z"/></svg></button>
     <m-else><button class="nx-wb keep-open m-toolbar-toggle" data-help="Keep the sidebar open" aria-label="Keep the sidebar open" aria-pressed="false" m-action="sidebar.toggle"><svg viewBox="0 0 15 15" aria-hidden="true"><path class="f" d="M2 2h11v11H2zM3 5h9v7H3z"/></svg></button></m-else>
   </m-if>
-  <span class="title" m-rename="space">{{space.name}}</span>
+  <span class="title" data-swipe-swap m-rename="space">{{space.name}}</span>
   <button class="nx-wb title-chevron" data-help="Toggle pinned tabs" aria-label="Pinned tabs" m-attr:aria-expanded="{{space.pinsExpanded}}" m-action="pins.toggle"><svg viewBox="0 0 15 15" aria-hidden="true"><path class="f open" d="M3 5h9l-4.5 6z"/><path class="f shut" d="M5 3v9l6-4.5z"/></svg></button>
   <button class="nx-wb title-more" data-help="Space options" aria-label="Space options" m-action="menu.open" m-arg="space"><svg viewBox="0 0 15 15" aria-hidden="true"><path class="f" d="M3 4h9v1H3zM3 7h9v1H3zM3 10h9v1H3z"/></svg></button>
 </div>

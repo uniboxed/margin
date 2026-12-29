@@ -7,8 +7,8 @@ import { cleanBuiltin, themePackage } from '../../scripts/build.ts';
 import { W, icon } from '../ui/fixtures.ts';
 
 /** `page`: one of Margin's own pages in front there (margin://…), no app's window. `kept`: its tabs not open since a
- *  restart, till it's switched to. */
-export type Space = { id: string, theme: string, color?: string, background?: object | null, name?: string, page?: 'settings' | 'brief' | 'themes', kept?: boolean };
+ *  restart, till it's switched to. `tabs`, `pins`: so many of its own, whatever the others have. */
+export type Space = { id: string, theme: string, color?: string, background?: object | null, name?: string, emoji?: string, page?: 'settings' | 'brief' | 'themes', kept?: boolean, tabs?: number, pins?: boolean };
 export const SPACES: Space[] = [
   { id: 'home', theme: 'arcadia', color: '#6c5ce7' },
   { id: 'work', theme: 'liquid-glass', color: '#0984e3' },
@@ -26,6 +26,8 @@ export type SpacesOptions = {
   loading?: number[],
   /** The Mac's light or dark (none: the page's own as it's opened). */
   dark?: boolean,
+  /** The space shown first (the first one). */
+  at?: string,
 };
 
 const WORDS = ['Quarterly plan', 'The quiet return of the film camera', 'Hydration chart: stiff dough to open crumb', 'Inbox', 'Lisbon in three days', 'Typeface shortlist', 'Ten-day forecast', 'Release notes', 'Issue 4127', 'Where to stay'];
@@ -34,7 +36,7 @@ const WORDS = ['Quarterly plan', 'The quiet return of the film camera', 'Hydrati
 export function library(spaces: Space[], at: string, { settings = {}, split = '', bare = '', crowded = false, tabs, loading }: Omit<SpacesOptions, 'spaces'> = {}) {
   const s: any = stored(false);
   const open = s.openTabs;
-  s.spaces = spaces.map(({ page: _, kept: __, ...sp }, i) => ({ name: `Space ${i}`, emoji: '', ...sp }));
+  s.spaces = spaces.map(({ page: _, kept: __, tabs: ___, pins: ____, ...sp }, i) => ({ name: `Space ${i}`, emoji: '', ...sp }));
   s.settings = { ...s.settings, theme: 'arcadia', pageToolbar: false, spaceTransition: 'fade', ...settings };
   const base = Object.values(open.tabs as Record<string, any>)[0];
   open.tabs = {};
@@ -44,7 +46,7 @@ export function library(spaces: Space[], at: string, { settings = {}, split = ''
   const per = tabs ?? (crowded ? 60 : 2), apart = tabs ? 1000 : crowded ? 100 : 10;
   spaces.forEach((sp, i) => {
     if (sp.id === bare) return;
-    for (let n = 0; n < per; n++) {
+    for (let n = 0; n < (sp.tabs ?? per); n++) {
       const id = 100 + i * apart + n;
       open.tabs[id] = { ...base, id, index: i * per + n, url: `https://${sp.id}${n}.example/`, title: `${sp.id} page ${n}${crowded && n % 3 ? ` · ${WORDS[(n + i) % WORDS.length]}` : ''}`, ...(sp.page && !n ? { url: `margin://${sp.page}`, title: sp.page } : {}), active: sp.id === at && n === 0, mid: `t-${id}`, lastActive: 100 - n };
       open.tabSpace[id] = sp.id;
@@ -58,7 +60,7 @@ export function library(spaces: Space[], at: string, { settings = {}, split = ''
       if (crowded) s.favicons[`https://${sp.id}${n}.example`] = icon([(40 + n * 37) % 256, (90 + i * 60 + n * 11) % 256, (200 + n * 71) % 256]);
     }
     fronts[sp.id] = `t-${100 + i * apart}`;
-    if (!crowded) return;
+    if (!crowded || sp.pins === false) return;
     for (const f of [0, 1]) s.folders.push({ id: `f-${sp.id}-${f}`, spaceId: sp.id, name: ['Reading', 'Projects'][f], open: !f, pos: f * 5 });
     for (let n = 0; n < 9; n++) s.pins.push({ id: `p-${sp.id}-${n}`, spaceId: sp.id, url: `https://${sp.id}${n + 10}.example/pin`, title: WORDS[(n + i) % WORDS.length], pos: n < 6 ? n : n + 6, ...(n < 6 ? { folderId: `f-${sp.id}-${n < 3 ? 0 : 1}` } : {}) });
   });
@@ -74,7 +76,7 @@ export function library(spaces: Space[], at: string, { settings = {}, split = ''
  * Margin's page with the app played: a switch answered with that space's state, then its theme (`app.theme` false: held).
  * The errors its script threw come back, as they come.
  */
-export async function mountSpaces(page: Page, { spaces = SPACES, dark, ...options }: SpacesOptions = {}) {
+export async function mountSpaces(page: Page, { spaces = SPACES, dark, at = spaces[0].id, ...options }: SpacesOptions = {}) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const packages = Object.fromEntries([...new Set(spaces.map((s) => s.theme))].map((id) => [id, themePackage(id)]));
@@ -93,14 +95,14 @@ export async function mountSpaces(page: Page, { spaces = SPACES, dark, ...option
   const mac = dark ?? await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches);
   const looks = Object.fromEntries(spaces.map((s) => [s.id, (s.background as any)?.appearance === 'dark' || (s.background as any)?.appearance !== 'light' && mac]));
   await page.exposeFunction('turnTo', (dark: boolean) => page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' }));
-  await page.evaluate(({ packages, states, spaces, looks, mac, bare }) => {
+  await page.evaluate(({ packages, states, spaces, looks, mac, bare, at }) => {
     const w = window as any;
     w.app = {
       theme: true, answers: true,
       themeOf: (id: string) => packages[spaces.find((s: any) => s.id === id)!.theme],
       pageIn: (id: string) => spaces.find((s: any) => s.id === id)!.page ?? null,
       /** The space whose light or dark the window is in, and whether the page asked for it to be kept meanwhile; each of its asks. */
-      at: spaces[0].id, kept: false, keeps: [] as boolean[],
+      at, kept: false, keeps: [] as boolean[],
       // (`turnsAfter`: so long after, in ms, as on a busy Mac.)
       turnsAfter: 0,
       turn() {
@@ -151,7 +153,7 @@ export async function mountSpaces(page: Page, { spaces = SPACES, dark, ...option
       return own(m);
     };
     w.send('systemAppearance', { dark: mac });
-    w.app.show(spaces[0].id);
+    w.app.show(at);
     // A two-finger swipe as Margin.app hands it to the page (DevHooks.swift devSwipe): toward the next space (1) or back.
     w.phase = (phase: string) => w.marginApp.receive(JSON.stringify({ type: 'wheelPhase', phase }));
     w.frame = () => new Promise((r) => requestAnimationFrame(r));
@@ -167,7 +169,7 @@ export async function mountSpaces(page: Page, { spaces = SPACES, dark, ...option
       await w.frame();
     };
     w.lift = () => { w.phase('ended'); w.phase('momentum'); w.phase('momentumEnd'); };
-  }, { packages, states, spaces, looks, mac, bare: options.bare ?? '' });
+  }, { packages, states, spaces, looks, mac, bare: options.bare ?? '', at });
   return errors;
 }
 

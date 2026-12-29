@@ -498,6 +498,8 @@ export type ViewModel = {
   },
   space: SpaceView,
   spaces: SpaceChip[],
+  /** Which of them is `active`, its place from 0: from half way on the one sliding in, as there (a knob that turns to it). */
+  spaceAt: number,
   favorites: FavoritesView,
   tab: ActiveTab | null,
   /** Display and copy address for the local page, independent of the stored item URL. */
@@ -841,7 +843,7 @@ function fresh(input: ViewModelInput): ViewModel {
     return {
       version: VM_VERSION, ready: false, window: win,
       space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinsShown: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, privates: [], hasPrivates: false, canClear: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
-      spaces: [], favorites: { items: [], hasItems: false, columns: 3, few: 3 }, tab: null, localAddress: '', address: { url: '', host: '', preview: false, crumbs: [] }, archive: [], hasArchive: false,
+      spaces: [], spaceAt: 0, favorites: { items: [], hasItems: false, columns: 3, few: 3 }, tab: null, localAddress: '', address: { url: '', host: '', preview: false, crumbs: [] }, archive: [], hasArchive: false,
       palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows: [], hasRows: false, selected: null, completion: '', fieldIcon: null, darkInk: false, site: null, siteHint: null, noMatches: false },
       menu: null, folderCard: null, picker: null, editing, editor: null, notice, prompt, toast, downloading, media: null, mediaDeck: [], updateAvailable: false, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
       library: libraryView(ui.library, [], Date.now(), [], arcadiaBuilt(ui.theme?.id)), newSpace: null,
@@ -1372,6 +1374,7 @@ function fresh(input: ViewModelInput): ViewModel {
     window: tab?.loading ? { ...win, reloadLabel: 'Stop' } : win,
     space,
     spaces,
+    spaceAt: Math.max(0, spaces.findIndex((s) => s.active)),
     favorites,
     tab,
     localAddress,

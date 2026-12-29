@@ -24,12 +24,13 @@
 @supports (color: oklch(from red calc(l * 2) 0 0)) { .crowd .chip-face { color: oklch(from var(--chip-color, var(--accent)) calc((0.59 - l) * 1000) 0 0); } }
 .crowd .chip:not(.iconless) .chip-n, .crowd .chip.iconless .chip-icon { display: none; }
 .crowd .chip-icon { font: 12px/16px system-ui, sans-serif; --hair: 0 0 1px currentColor; text-shadow: var(--hair), var(--hair), var(--hair); }
-.crowd .chip:hover .chip-face { box-shadow: 0 0 0 var(--gap) var(--ground), 0 0 0 calc(var(--gap) + var(--room) / 3) var(--muted); }
-.crowd .chip:active .chip-face { box-shadow: 0 0 0 var(--gap) var(--ground), 0 0 0 calc(var(--gap) + var(--room) / 3) var(--fg); }
-.crowd .chip.active .chip-face { box-shadow: 0 0 0 var(--gap) var(--ground), 0 0 0 calc(var(--gap) + var(--room) / 2.4) var(--fg); }
-.crowd .chip:focus-visible .chip-face { box-shadow: 0 0 0 var(--gap) var(--ground), 0 0 0 calc(var(--gap) + var(--room) / 2) var(--t-focus); }
-.crowd .chip.m-drop-into .chip-face { transform: scale(1.2); box-shadow: 0 0 0 var(--gap) var(--ground), 0 0 0 calc(var(--gap) + var(--room) / 2) var(--fg); }
-.crowd .chip.making .chip-face { border: 2px dashed var(--fg); box-shadow: none; background: none; }
+/* (A gap in the ring, whatever is under it: the ground is clear over a background, and while a space slides in.) */
+.crowd .chip:hover .chip-face { outline: calc(var(--room) / 3) solid var(--muted); outline-offset: var(--gap); }
+.crowd .chip:active .chip-face { outline: calc(var(--room) / 3) solid var(--fg); outline-offset: var(--gap); }
+.crowd .chip.active .chip-face { outline: calc(var(--room) / 2.4) solid var(--fg); outline-offset: var(--gap); }
+.crowd .chip:focus-visible .chip-face { outline: calc(var(--room) / 2) solid var(--t-focus); outline-offset: var(--gap); }
+.crowd .chip.m-drop-into .chip-face { transform: scale(1.2); outline: calc(var(--room) / 2) solid var(--fg); outline-offset: var(--gap); }
+.crowd .chip.making .chip-face { border: 2px dashed var(--fg); outline: 0; background: none; }
 /* A space's name over the key, as a small sign. */
 .crowd .chip-tip { position: absolute; z-index: 6; left: 6px; right: 6px; bottom: calc(100% + 6px); display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; width: max-content; max-width: calc(100% - 12px); box-sizing: border-box; min-height: 30px; padding: 0 10px; border-radius: var(--k-r-field); background: var(--t-sign); box-shadow: 0 0 0 1px light-dark(transparent, #3a4049), inset 0 -3px 0 var(--chip-color, var(--accent)), var(--k-shadow); color: #ffffff; font: 600 14px/20px var(--k-font); white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; }
 .crowd .chip-tip .tip-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }

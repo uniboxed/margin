@@ -100,7 +100,7 @@
 /* The accent's uses, each strong enough for what's read on it or in it, whatever the space's color: a fill under white
    words (`--fill`), words and signs of its own (`--key`), a pale wash with words on it (`--wash`). Said wherever the accent is. */
 .arcadia.one-ui,
-.arcadia.one-ui[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost,
+.arcadia.one-ui[m-space-blend-appearance] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming),
 .arcadia.one-ui[m-space-blend-past][m-space-blend-appearance] .margin-sidebar,
 .arcadia.one-ui .margin-sidebar :is(.space-title, .editor, .pins, .today-split, .tabs) {
   --fill: var(--accent);
@@ -110,7 +110,7 @@
 }
 @supports (color: oklch(from red min(l, .5) c h)) {
   .arcadia.one-ui,
-  .arcadia.one-ui[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost,
+  .arcadia.one-ui[m-space-blend-appearance] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming),
   .arcadia.one-ui[m-space-blend-past][m-space-blend-appearance] .margin-sidebar,
   .arcadia.one-ui .margin-sidebar :is(.space-title, .editor, .pins, .today-split, .tabs) {
     --fill: oklch(from var(--accent) clamp(.4, l, .55) c h);

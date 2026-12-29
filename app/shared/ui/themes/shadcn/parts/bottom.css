@@ -9,7 +9,7 @@
 .shadcn .margin-sidebar .bar .bar-button { justify-self: center; }
 .shadcn .margin-sidebar .spaces { --dot: color-mix(in srgb, var(--fg) 34%, transparent); justify-self: center; display: flex; align-items: center; box-sizing: border-box; min-width: 0; max-width: 100%; height: 32px; padding: 3px calc(2px + var(--n) * .25); border-radius: 8px; background: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 7%)); }
 .shadcn .margin-sidebar .spaces:not(:has(.chip:nth-of-type(2))) { background: none; }
-.shadcn .margin-sidebar .chip { flex: 0 1 28px; display: grid; width: 28px; min-width: calc(16px + var(--n) * 1.5); height: 26px; padding: 0; border-radius: 6px; color: var(--muted); font-size: 13px; font-weight: 500; line-height: 1; }
+.shadcn .margin-sidebar .chip { flex: 0 1 28px; display: grid; width: 28px; min-width: calc(16px + var(--n) * 1.5); height: 26px; padding: 0; border-radius: 6px; color: var(--k-over, var(--muted)); font-size: 13px; font-weight: 500; line-height: 1; }
 .shadcn .margin-sidebar .chip:hover { color: var(--fg); }
 .shadcn .margin-sidebar .chip:active { color: var(--fg); }
 .shadcn .margin-sidebar .chip.active { background: light-dark(#ffffff, rgb(255 255 255 / 12%)); color: var(--fg); box-shadow: 0 1px 2px 0 rgb(0 0 0 / 10%), 0 0 0 .5px rgb(0 0 0 / 6%); }
