@@ -939,7 +939,10 @@ fn an_ai_that_works_itself_uses_the_steps_with_its_pass() {
     s.send("Close the pull request");
     let pass = s.m.open.as_ref().unwrap().pass.clone();
     s.page(json!({ "tool": "a", "list": true, "pass": pass }));
-    assert_eq!(s.other.last().unwrap()["list"].as_array().unwrap().len(), steps::STEPS.len());
+    let listed = s.other.last().unwrap()["list"].as_array().unwrap();
+    let names: Vec<_> = listed.iter().map(|t| t["name"].as_str().unwrap()).collect();
+    let short: Vec<_> = steps::STEPS.iter().map(|s| s.name).filter(|name| *name != "draw_theme").collect();
+    assert_eq!(names, short);
     s.page(json!({ "tool": "b", "pass": "guessed", "name": "close", "args": { "ids": ["t2"] } }));
     assert!(s.open("t-pull") && s.other.last().unwrap()["text"].as_str().unwrap().starts_with("Not done."));
     s.page(json!({ "tool": "c", "pass": pass, "name": "close", "args": { "ids": ["t2"] } }));
