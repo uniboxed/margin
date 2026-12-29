@@ -31,7 +31,8 @@
   "palette": {
     ".folder": "a folder's name has the blue folder before it, in the same frame as a space's",
     "prefers-color-scheme": "its signs are drawn in colors that hold on both grounds; the rest is light-dark()",
-    "[m-appearance]": "its signs are drawn in colors that hold on both grounds; the rest is light-dark()"
+    "[m-appearance]": "its signs are drawn in colors that hold on both grounds; the rest is light-dark()",
+    ".dark-ink": "the chosen answer is pale with words in the accent's own dark or light shade; what's on a site's full color is black or white by that color alone"
   },
   "prompt": {
     ":focus-visible": "its buttons are a notice's (parts/notice.css), which has this state for both",

@@ -64,7 +64,7 @@
 .duolingo .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 28px; padding: 0 4px; color: var(--m-fg-2, var(--k-muted)); }
 .duolingo .d-today { flex: none; font: 800 13px/18px var(--k-font); letter-spacing: .8px; text-transform: uppercase; }
 .duolingo .margin-sidebar .today-split .rule { display: block; flex: 1; height: 2px; margin: 0; border-radius: 1px; background: var(--swan); }
-.duolingo .margin-sidebar .clear { position: absolute; right: 0; top: 1px; display: flex; align-items: center; gap: 5px; height: 26px; margin: 0; padding: 0 8px; border-radius: 9px; background: none; color: var(--key); font: 800 13px/18px var(--k-font); letter-spacing: .8px; text-transform: uppercase; visibility: hidden; outline: none; }
+.duolingo .margin-sidebar .clear { position: absolute; z-index: 3; right: 0; top: 1px; display: flex; align-items: center; gap: 5px; height: 26px; margin: 0; padding: 0 8px; border-radius: 9px; background: none; color: var(--key); font: 800 13px/18px var(--k-font); letter-spacing: .8px; text-transform: uppercase; visibility: hidden; outline: none; }
 .duolingo .margin-sidebar .clear svg { display: none; }
 /* (On a space's own color: words, signs and lines in the ink that reads on it.) */
 .duolingo[m-background] .margin-sidebar .clear, .duolingo[m-background] .margin-sidebar .tabs-section :is(.tab, .pin):not(.active, .behind, [m-selected]) .row-sound { color: var(--m-fg); }
@@ -151,4 +151,7 @@
 /* Back at its own page, or a folder opened: its sign pops, too large and then right. */
 @media (prefers-reduced-motion: no-preference) {
   .duolingo .margin-sidebar .pin[m-changed]:not(.open) > .avatar, .duolingo .margin-sidebar .folder[m-changed] .folder-icon svg.k-i { animation: duolingo-ring 280ms linear; }
+  /* Today cleared by hand: a few flat pieces fly off the button, once, as it's let go. (Nothing else here ever celebrates.) */
+  .duolingo .margin-sidebar .today-split::after { content: ""; position: absolute; z-index: 2; right: -6px; top: -28px; width: 78px; height: 84px; background: linear-gradient(#58cc02, #58cc02) 6px 10px / 7px 7px no-repeat, linear-gradient(#ffc800, #ffc800) 26px 0px / 6px 9px no-repeat, radial-gradient(circle closest-side, #1cb0f6 92%, transparent) 46px 6px / 8px 8px no-repeat, linear-gradient(#ff4b4b, #ff4b4b) 66px 14px / 7px 5px no-repeat, radial-gradient(circle closest-side, #ce82ff 92%, transparent) 70px 38px / 7px 7px no-repeat, linear-gradient(#ff9600, #ff9600) 60px 64px / 6px 8px no-repeat, radial-gradient(circle closest-side, #ff4b4b 92%, transparent) 40px 74px / 8px 8px no-repeat, linear-gradient(#1cb0f6, #1cb0f6) 18px 68px / 8px 5px no-repeat, radial-gradient(circle closest-side, #ffc800 92%, transparent) 0px 46px / 7px 7px no-repeat, linear-gradient(#ff4b4b, #ff4b4b) 12px 28px / 5px 7px no-repeat; opacity: 0; pointer-events: none; transition: transform 520ms cubic-bezier(.15, .8, .35, 1), opacity 260ms linear 260ms; }
+  .duolingo .margin-sidebar .today-split:has(.clear:active)::after { opacity: 1; transform: rotate(-24deg) scale(.2); transition: none; }
 }

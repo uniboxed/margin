@@ -11,8 +11,8 @@
 .duolingo .palette .query::placeholder { color: var(--k-muted); opacity: 1; }
 .duolingo .palette .query::selection { background: color-mix(in srgb, var(--accent) 34%, transparent); }
 .duolingo .palette .site-pill { flex: none; max-width: 40%; padding: 5px 11px; overflow: hidden; border-radius: 10px; background: var(--site); color: var(--site-ink, #ffffff); font-size: 15px; font-weight: 800; line-height: 22px; white-space: nowrap; text-overflow: ellipsis; }
-/* (White on a site's own color: that color a little deeper, so it's read.) */
-.duolingo .palette:not(.dark-ink) .site-pill { background: color-mix(in srgb, var(--site) 88%, #000000); }
+/* (Black or white on a site's own color: whichever is read better.) */
+@supports (color: oklch(from red l c h)) { .duolingo .palette .site-pill { color: oklch(from var(--site) clamp(0, calc((.57 - l) * 1000), 1) 0 0); } }
 .duolingo .palette .site-hint { flex: none; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 4px 0 8px; border: 0; border-radius: 9px; background: none; color: var(--k-muted); font: 700 14px/20px var(--k-font); white-space: nowrap; }
 .duolingo .palette .site-hint:hover { background: var(--k-press); color: var(--k-fg); }
 .duolingo .palette .site-hint:focus-visible { outline: 3px solid var(--key); outline-offset: 0; }

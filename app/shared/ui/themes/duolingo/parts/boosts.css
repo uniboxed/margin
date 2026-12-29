@@ -5,6 +5,8 @@
   .ui-bar .ui-title, .ui-bar .ui-close, .ui-bar .ui-tool { color: inherit; }
   .ui-bar :is(.ui-close, .ui-tool):hover { background: rgb(255 255 255 / 28%); color: inherit; }
   .ui-bar .ui-title { font: 800 16px/22px var(--k-font); }
+  /* (No bar at the side: the banner goes from edge to edge, as every unit's does.) */
+  ::-webkit-scrollbar { display: none; }
   .ui-list { font: 700 14px/20px var(--k-font); }
   .ui-tabs { gap: 4px; }
   .ui-window nav { background: none; box-shadow: none; }

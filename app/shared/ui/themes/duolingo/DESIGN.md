@@ -55,4 +55,14 @@ words over a list, as theirs.
 - The command bar is an exercise: the field, answers as cards, and the green button that does what Return does.
 - The toast is the answer bar.
 
+- Clear on Today's line is the end of a lesson: a few flat pieces fly off the button, once, for half a second. Only that press
+  does it (not a last tab closed, not a space that's empty), and not with Reduce Motion.
+
 Left out on purpose: streaks, points, hearts, reminders and anything else that asks to come back.
+
+## Its own options
+
+- **Button color**: green, blue, purple, orange or the space's. The edge and the letters follow (letters in the color's deepest
+  shade, white on a dark space's color).
+- **Favorites' path**: winding or straight.
+- **Counters over the page**: on or off.
