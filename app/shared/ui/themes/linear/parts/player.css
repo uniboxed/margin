@@ -11,7 +11,7 @@
 .linear .mini-text { flex: 1; min-width: 0; }
 .linear :is(.mini-title, .mini-sub) { display: block; overflow: hidden; line-height: 14px; white-space: nowrap; text-overflow: ellipsis; }
 .linear .mini-title { font-size: 12px; font-weight: 510; }
-.linear .mini-sub { color: var(--k-surface-muted); font-size: 11px; }
+.linear .mini-sub { color: color-mix(in srgb, var(--k-surface-muted) 90%, var(--k-surface-fg)); font-size: 11px; }
 .linear .mini-controls { display: contents; }
 .linear :is(.mini-btn, .mini-dismiss) { display: grid; place-items: center; width: 28px; height: 26px; padding: 0; border-radius: 6px; color: var(--k-surface-muted); }
 .arcadia.linear .mini-btn svg.k-i { width: 16px; height: 16px; }
