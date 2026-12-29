@@ -192,12 +192,22 @@ impl Core {
                 next = Some(next.map_or(at, |n: f64| n.min(at)));
             }
         }
+        let mut count = 0;
         for id in due {
             let hours = format!("{:.3}", after / 3600.0);
             let hours = hours.trim_end_matches('0').trim_end_matches('.');
             self.note(format!("auto-archive: {id} unused for more than {hours} h: archived"));
             self.first_seen.borrow_mut().remove(&id);
-            self.perform("closeTab", object(json!({ "tabId": id })));
+            if self.perform("closeTab", object(json!({ "tabId": id }))).ok {
+                count += 1;
+            }
+        }
+        if count > 0 && self.library.item("imports", "archiveNoticed").is_none()
+            && let Some(window) = self.ports.window(None)
+        {
+            self.perform("archive.noticed", object(json!({})));
+            let note = json!({ "type": "hostNote", "kind": "unused-tabs", "count": count });
+            self.ports.push(window, &note.to_string());
         }
         next
     }

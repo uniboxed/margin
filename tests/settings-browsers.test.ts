@@ -35,3 +35,18 @@ test('a browser’s own settings can time out without changing where new pages o
   assert.equal(open('notOpened').label, 'Try Again');
   assert.match(open('notOpened').help, /didn’t open/);
 });
+
+import { keepThisSite } from '../app/shared/ui/browsers/places.ts';
+test('Keep This Site Open uses the tab’s own browser and keeps earlier sites', () => {
+  const state = {
+    settings: { browserSetup: { browsers: [{ id: 'chrome', tabbed: false }, { id: 'safari', tabbed: true }] }, neverSleepSites: ['old.example'] },
+    spaces: [{ id: 'a', browser: 'safari' }], tabSpace: { 1: 'a' },
+    tabs: { 1: { url: 'https://news.example/games', target: { browser: 'chrome' } } },
+  };
+  assert.deepEqual(keepThisSite(state, 1), ['old.example', 'news.example']);
+  state.settings.neverSleepSites.push('news.example');
+  assert.equal(keepThisSite(state, 1), null);
+  state.tabs[1].target.browser = 'safari';
+  state.settings.neverSleepSites.pop();
+  assert.equal(keepThisSite(state, 1), null);
+});

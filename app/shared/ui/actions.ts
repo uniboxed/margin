@@ -6,7 +6,7 @@
 // too, some of which only they may run (BEHAVIOR_ONLY). Nothing here runs an
 // action: the runtime does, once it's checked against the state. An unknown
 // action or a bad argument is ignored and logged.
-import { placePatch } from './browsers/places.ts';
+import { keepThisSite, placePatch } from './browsers/places.ts';
 import { rowById, SHORTCUT_NAMES } from './settings/table.ts';
 import { MAX_SPLIT_PANES, pathOf } from '../../../extension/shared/split-tree.ts';
 import type { State } from '../../../types/margin';
@@ -222,6 +222,7 @@ export const ACTIONS = Object.freeze({
   'quickBar.open': 'none',
   'quickBar.menu': 'none',
   'quickBar.openIn': 'space',
+  'tab.keepOpen': 'tab',
   'linkRules.addHost': 'tab',
   // A link rule (Link Rules, state.airTraffic): removed, or turned off and on again (a tab's menu, Settings).
   'linkRules.remove': 'rule',
@@ -823,6 +824,10 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
     case 'media.next': return send('mediaControl', { command: 'next' });
     case 'media.mute': return send('mediaControl', { command: 'mute' });
     case 'media.focus': return send('mediaControl', { command: 'focus' });
+    case 'tab.keepOpen': {
+      const sites = keepThisSite(state, arg);
+      return sites ? send('updateSettings', { patch: { neverSleepSites: sites } }) : { kind: 'none', reason: 'no site to keep open' };
+    }
     case 'linkRules.addHost': {
       const item = typeof arg === 'string' ? state?.keptTabs?.[arg] : state?.tabs?.[arg];
       let host = '';

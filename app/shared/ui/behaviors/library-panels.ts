@@ -1,5 +1,6 @@
 // Arcadia supplies the rail, the section's name with the one search field all of them have, and space for a list. Keep
 // history, file names, rule controls and Easel data inside Margin, out of the theme's view model.
+import { browserList } from '../browsers/needs.ts';
 import { panelRoot } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
 import { dayLabel, noResults, type ViewModel } from '../view-model.ts';
@@ -192,10 +193,12 @@ export function installLibraryPanels(rt: Rt) {
       list.append(b);
     };
     // (Nothing found, said as the archive says it.)
+    let describeRoute: ((typed: string) => void) | undefined;
     const none = el('div');
     none.className = 'empty none';
     function filter() {
       const typed = looked.trim(), query = typed.toLowerCase();
+      describeRoute?.(typed);
       let count = 0;
       none.remove();
       if (list.querySelector('.empty')) return; // (nothing here yet to look through)
@@ -242,7 +245,31 @@ export function installLibraryPanels(rt: Rt) {
       const destination = el('select');
       destination.setAttribute('aria-label', 'Destination space');
       const submit = el('button', 'Add rule');
-      form!.append(destination, submit);
+      const preview = el('output');
+      preview.setAttribute('aria-live', 'polite');
+      preview.style.flexBasis = '100%';
+      preview.style.overflowWrap = 'anywhere';
+      form!.style.flexWrap = 'wrap';
+      destination.style.flex = '1 1 90px';
+      form!.append(preview, destination, submit);
+      let request = 0;
+      describeRoute = async typed => {
+        const token = ++request;
+        preview.hidden = true;
+        preview.textContent = '';
+        const pattern = normalizePattern(typed);
+        if (!pattern || pattern.includes('*')) return;
+        let url: URL;
+        try { url = new URL(/^https?:\/\//i.test(typed) ? typed : 'https://' + typed); } catch { return; }
+        const result = await rt.host.send('where.opens', { url: url.href, space: rt.vm?.space.id, windowId: rt.ui.windowId }).catch(() => null);
+        if (!result?.name || token !== request || !form!.isConnected) return;
+        const browser = browserList((rt.state?.settings as any)?.browserSetup).find(b => b.id === result.browser);
+        const profile = browser?.names?.find(n => n.id === result.profile);
+        const place = [browser?.short || browser?.name, profile?.name].filter(Boolean).join(' · ');
+        preview.textContent = 'Opens in ' + result.name + (place ? ', in ' + place : '') + '. ' +
+          (result.rule ? 'Because of the rule ' + result.rule + '.' : 'No rule. Always open ' + pattern + ' in');
+        preview.hidden = false;
+      };
       const exact = el('small', 'The most exact rule wins: docs.example.com before *.example.com.');
       form!.onsubmit = async e => {
         e.preventDefault();

@@ -33,6 +33,7 @@ const shortHost = (host: string) => {
 
 // Margin.app's key for a new split (Settings' `appKeys.addSplit`, ⌃⇧= by default), '' when it's off.
 const splitKeys = (settings: unknown) => formatAppKey('addSplit', appKeysFor(settings).addSplit);
+import { keepThisSite } from '../browsers/places.ts';
 import { matchAirTrafficRule } from '../../../../extension/shared/air-traffic.ts';
 
 // The space editor's swatches (Arcadia's).
@@ -316,6 +317,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       if (isWeb && spaceId) {
         let host = '';
         try { host = new URL(url).hostname.toLowerCase(); } catch {}
+        if (keepThisSite(state, tabId)) item('Keep This Site Open', 'tab.keepOpen', tabId);
         if (host && !(state.airTraffic ?? []).some((r) => r.pattern === host && r.spaceId === spaceId && r.enabled !== false)) {
           // (A long site's name is cut in its middle, never the words after it; its tooltip has it whole.)
           const said = (name: string) => `Always Open ${name} in This Space`, name = shortHost(host);

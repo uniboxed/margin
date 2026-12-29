@@ -325,3 +325,8 @@ the existing site and extension requests do.
 On the Mac `openAtSignIn` and `openAtSignInTurnedOff` describe the window’s
 system login item. The app handles the former in `updateSettings` before
 saving the rest. `settings.login` opens the system’s Login Items page.
+
+`where.opens { url, windowId?, space? }` reads an HTTP(S) link in the current
+space. Its answer names the destination space, browser, profile and rule, or
+is null for an invalid link. It never opens a page. The first automatic
+archive can send `hostNote { kind: "unused-tabs", count }` to the front window.

@@ -99,6 +99,25 @@ pub fn link_way(from: LinkFrom, card: bool, quick: bool) -> LinkWay {
 }
 
 impl Core {
+    fn route_for_link(&self, url: &str) -> super::Performed {
+        self.perform("routeUrl", object(json!({ "url": url })))
+    }
+
+    /// Link Rules asks the same question as a real link. No page, window or profile is started.
+    pub(crate) fn where_opens(&self, raw: &str, window: Option<i64>, here: Option<&str>) -> Option<Value> {
+        let url = link_address(raw)?;
+        let route = self.route_for_link(&url);
+        let rule = route.ok.then_some(&route.result).filter(|r| r["spaceId"].is_string());
+        let space = rule.and_then(|r| r["spaceId"].as_str()).or(here).map(str::to_owned)
+            .or_else(|| self.ports.window(window).and_then(|w| self.space_of_window(w)))?;
+        let own = self.library.item("spaces", &space)?;
+        let target = rule.map(|r| &r["target"]).unwrap_or(&own);
+        Some(json!({
+            "space":space, "name":self.space_name(&space), "browser":target["browser"], "profile":target["profile"],
+            "why":if rule.is_some() { "rule" } else { "space" }, "rule":rule.map(|r| &r["pattern"])
+        }))
+    }
+
     /// A link another app handed over, where the person was (`from`) and the display area they're on (`area`: the
     /// platform makes quick windows; None: it doesn't): the card, a quick window, or an item in a Margin window (None:
     /// the front one). Its way, said back to the platform (`card`, `quick`, `item`; `kept` with no Margin window yet,
@@ -118,7 +137,7 @@ impl Core {
         // (The space its rules choose, else the front window's, and that space's profile: the card's and the quick
         // window's, as an item there would have.)
         let w = self.ports.window(window);
-        let route = self.perform("routeUrl", object(json!({ "url": url })));
+        let route = self.route_for_link(&url);
         let ruled = route.ok.then(|| json::string(route.result.get("spaceId")).map(str::to_string)).flatten();
         // (A card: over the item Margin's hosting window shows, never the launcher, another card or Quick Tab's field.)
         let main = w.filter(|w| Some(*w) == self.hosting()).and_then(|w| {
@@ -172,7 +191,7 @@ impl Core {
         };
         let Some(w) = self.ports.window(window) else { return self.keep_link(url) };
         let here = self.space_of_window(w);
-        let route = self.perform("routeUrl", object(json!({ "url": url })));
+        let route = self.route_for_link(&url);
         let rule = route.ok.then_some(&route.result).and_then(Value::as_object).and_then(|r| {
             Some((
                 json::string(r.get("spaceId"))?.to_string(),

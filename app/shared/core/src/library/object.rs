@@ -476,6 +476,13 @@ impl Library {
         let env = self.host.env();
         let at = env.now;
         let outcome = match action {
+            "archive.noticed" => actions::Outcome {
+                ok: true,
+                result: Value::Null,
+                error: None,
+                changes: vec![Change::Set { collection: "imports", id: "archiveNoticed".into(), value: json!(true) }],
+                requests: Vec::new(),
+            },
             "browser.move" | "browser.replace" => {
                 actions::move_saved(&state, payload, action == "browser.replace", self.item("imports", "webPages"))
             }
