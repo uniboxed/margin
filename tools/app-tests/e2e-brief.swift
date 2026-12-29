@@ -76,8 +76,12 @@ func briefScenario() async {
       };
     })();
     """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-  web.reload()
-  guard await waitJS(web, "return window.briefOnly && !!\(category)") else { return check("brief: a window with Brief alone", false) }
+  c.webViewWebContentProcessDidTerminate(web)
+  guard await until(10, { c.isReady }), await waitJS(web, "return window.briefOnly === true") else {
+    return check("brief: a window with Brief alone", false, "ready \(c.isReady), page \(String(describing: c.marginPage))")
+  }
+  _ = made.source.perform("openLauncher", ["windowId": c.id, "settings": true])
+  guard await waitJS(web, "return !!\(category)") else { return check("brief: the fresh page offers Brief", false) }
   await click(category, 2)
   guard await waitJS(web, "return document.querySelectorAll('.settings-form select').length === 2") else {
     return check("brief: the app answered with both tiers", false, "\(c.asks)")
