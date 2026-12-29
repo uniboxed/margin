@@ -123,15 +123,24 @@
 :where(.omarchy) .split-pane-btn > .apart, .arcadia:where(.omarchy)[m-option] .split-pane-btn > .close { display: none; }
 .arcadia:where(.omarchy)[m-option] .split-pane-btn > .apart { display: grid; }
 :where(.omarchy) .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
-:where(.omarchy) .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 16px; }
-/* (No room for a name: the icon alone, the × in its place.) */
-@container (max-width: 56px) {
-  :where(.omarchy) .split-pane-btn > .title { display: none; }
-  :where(.omarchy) .split-pane-btn > .avatar { margin-inline: auto; }
-  :where(.omarchy) .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
-  :where(.omarchy) .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 12px); }
-  :where(.omarchy) .margin-sidebar .split-pane-btn > .row-sound { width: 16px; margin: 0 auto 0 -6px; }
-  :where(.omarchy) .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: auto; left: 2px; }
+/* In a playing pane the speaker stays put. Close takes the site's place, as it does where it would cut the name. */
+:where(.omarchy) .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar:has(+ .row-sound) { visibility: hidden; }
+:where(.omarchy) .margin-sidebar .split-pane-btn > .row-sound ~ .icon { left: 4px; right: auto; }
+@container (width > 68px) {
+  :where(.omarchy) .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar + .title { margin-right: 16px; }
+}
+@container (max-width: 68px) {
+  :where(.omarchy) .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar { visibility: hidden; }
+  :where(.omarchy) .margin-sidebar .split-pane-btn > .icon { left: 4px; right: auto; }
+  :where(.omarchy) .margin-sidebar .split-pane-btn > .row-sound + .title { display: none; }
+  :where(.omarchy) .margin-sidebar .split-pane-btn > .avatar:has(+ .row-sound) { position: absolute; right: 50%; margin: 0 clamp(0px, 50% - 18px, 3px) 0 0; max-width: 50%; object-fit: contain; }
+  :where(.omarchy) .margin-sidebar .split-pane-btn > .row-sound { position: absolute; left: 50%; width: min(50%, 24px); margin: 0; }
+  :where(.omarchy) .margin-sidebar .split-pane-btn > .row-sound ~ .icon { left: auto; right: 50%; width: min(50%, 24px); }
+}
+@container (max-width: 49px) {
+  :where(.omarchy) .margin-sidebar .split-pane-btn > .title { display: none; }
+  :where(.omarchy) .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }
+  :where(.omarchy) .margin-sidebar .split-pane-btn > .icon { left: calc(50% - 12px); right: auto; }
 }
 
 /* Dragged: a small floating tile with the accent's border; where it goes, a line of the accent. */
