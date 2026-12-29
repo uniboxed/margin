@@ -173,3 +173,26 @@ fn whatever_the_file_says_there_is_an_answer() {
     cut_off(&files, 0, &read);
     wrong_types(&files, 0, &pack, &usual(), &read);
 }
+
+#[test]
+fn custom_names_and_colors_come_with_the_tabs_and_a_split_needs_no_folder() {
+    let session = json!({
+        "spaces": [{ "uuid": "w", "name": "Work", "theme": {
+            "gradientColors": [{ "isPrimary": true, "isCustom": true, "c": "#AA5522" }]
+        }}],
+        "folders": [
+            { "id": "docs", "name": "Docs" },
+            { "id": "pair", "splitViewGroup": true, "parentId": "docs" }
+        ],
+        "tabs": [
+            tab("a", "w", "Start", "https://a.test/", json!({ "zenStaticLabel": "My guide", "groupId": "pair" })),
+            tab("b", "w", "End", "https://b.test/", json!({ "groupId": "pair" })),
+            tab("c", "w", "Mail", "https://c.test/", json!({ "zenStaticLabel": "Inbox", "zenEssential": true })),
+        ]
+    });
+    let plan = read(&[file(&session)]).unwrap();
+    let work = &plan.spaces[0];
+    assert_eq!(work.color.as_deref(), Some("#aa5522"));
+    assert_eq!(lines(&work.rows), ["[Docs]", "  My guide: Start https://a.test/", "  End https://b.test/"]);
+    assert_eq!(plan.favorites[0].name.as_deref(), Some("Inbox"));
+}
