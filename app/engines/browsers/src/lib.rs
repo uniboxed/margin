@@ -89,6 +89,8 @@ pub struct Mac {
     pub hosts: Option<&'static str>,
     /// Its own page for its extensions, which Settings can open.
     pub extensions: Option<&'static str>,
+    /// Where Developer mode is, if this browser takes an unpacked folder.
+    pub developer_mode: Option<&'static str>,
     pub private: Private,
 }
 
@@ -132,6 +134,7 @@ pub const ALL: &[Browser] = &[
             data: None,
             hosts: None,
             extensions: None,
+            developer_mode: None,
             private: Private { word: "Private", key: "N", way: PrivateWay::Menu },
         }),
         windows: None,
@@ -149,6 +152,7 @@ pub const ALL: &[Browser] = &[
             data: Some("Google/Chrome"),
             hosts: None,
             extensions: Some("chrome://extensions"),
+            developer_mode: Some("top right"),
             private: Private { word: "Incognito", key: "N", way: PrivateWay::Extension },
         }),
         windows: Some(Windows { exe: "chrome.exe", data: &["Google", "Chrome", "User Data"] }),
@@ -166,6 +170,7 @@ pub const ALL: &[Browser] = &[
             data: Some("Microsoft Edge"),
             hosts: None,
             extensions: Some("edge://extensions"),
+            developer_mode: Some("bottom left"),
             private: Private { word: "InPrivate", key: "N", way: PrivateWay::Extension },
         }),
         windows: Some(Windows { exe: "msedge.exe", data: &["Microsoft", "Edge", "User Data"] }),
@@ -188,6 +193,7 @@ pub const ALL: &[Browser] = &[
             data: Some("BraveSoftware/Brave-Browser"),
             hosts: Some("Google/Chrome"),
             extensions: Some("brave://extensions"),
+            developer_mode: Some("top right"),
             private: Private { word: "Private", key: "N", way: PrivateWay::Extension },
         }),
         windows: Some(Windows { exe: "brave.exe", data: &["BraveSoftware", "Brave-Browser", "User Data"] }),
@@ -205,6 +211,7 @@ pub const ALL: &[Browser] = &[
             data: Some("Firefox"),
             hosts: Some("Mozilla"),
             extensions: Some("about:addons"),
+            developer_mode: None,
             private: Private { word: "Private", key: "P", way: PrivateWay::MenuOrStart },
         }),
         windows: None,

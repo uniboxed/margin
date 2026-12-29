@@ -61,6 +61,14 @@ extension Shell {
             guard let id = list[i]["id"] as? String else { continue }
             var row = list[i]
             row["tabbed"] = Browsers.named(id)?.tabbed
+            if !options.harness && !PrivateCalls.inTests && !trial {
+                if let corner = Browsers.named(id)?.developerMode {
+                    row["corner"] = corner
+                    row["way"] = ExtensionFolder.current == nil ? "absent" : "folder"
+                } else if row["fromFile"] as? Bool == true {
+                    row["way"] = ExtensionFolder.signedFile == nil ? "absent" : "file"
+                }
+            }
             let profiles = profilesOf(id)
             row["names"] = profiles.profiles.map { ["id": $0, "name": profiles.name($0)] }
             row["stage"] = browserStages[id]
@@ -232,11 +240,27 @@ extension Shell {
         case "register":
             Connector.installHostFiles()
         case "extensions":
+            guard !options.harness, !PrivateCalls.inTests else { return }
             browserSetupBegun.insert(browser)
             if b.connector { Connector.installHostFiles() }
             if b.tabbed { cardFixes?.fix("off"); break }
             guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle), let page = b.extensions.flatMap(URL.init(string:)) else { return }
-            NSWorkspace.shared.open([page], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+            if b.developerMode != nil, let folder = ExtensionFolder.current {
+                NSWorkspace.shared.open([page], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration()) { _, _ in
+                    DispatchQueue.main.async { NSWorkspace.shared.activateFileViewerSelecting([folder.url]) }
+                }
+            } else {
+                let file = browser == GeckoSetup.id ? ExtensionFolder.signedFile : nil
+                NSWorkspace.shared.open([file ?? page], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+            }
+            if !everLinked(browser) {
+                browserStages[browser] = "waiting"
+                DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
+                    guard let self, self.browserStages[browser] == "waiting", !self.everLinked(browser) else { return }
+                    self.browserStages[browser] = "silent"
+                    self.hostedSettings?.readBrowserSetup()
+                }
+            }
         case "quit":
             for app in theirs { app.terminate() }
             stage(browser, theirs.isEmpty ? nil : "quitting")

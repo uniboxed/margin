@@ -4,12 +4,19 @@
 // The copy's own spaces, pins, folders, favorites, splits, tabs and archive are gone (DECISIONS.md 2026-12-02, the TS
 // copy's retirement, step f): Margin's library (margin-core) has them. What's left: its pages' own requests, Margin.app's
 // requests for the windows it hosts, the import of what the copy stored, the settings its pages read, and the themes.
+import { upgradeWhenIdle } from './upgrade.ts';
 import { chatExcerpt } from './chat-excerpt.ts';
 import { capabilities } from '../shared/capabilities.ts';
 import * as V from '../shared/view.ts';
 import { api, isOwner, mutate, thisCopy } from './store.ts';
 import { importSetFrom } from '../shared/data-set.ts';
 import { MOUSE_WHEEL } from '../shared/stored.ts';
+
+const upgrade = upgradeWhenIdle({
+  query: () => api.tabs.query({}),
+  listen: fn => { api.tabs.onRemoved.addListener(fn); api.tabs.onCreated.addListener(fn); api.tabs.onUpdated.addListener(fn); },
+  reload: () => api.runtime.reload?.(),
+});
 
 // The settings a copy's pages read, which Margin.app tells it (margin-core session/page_settings.rs `PAGE_SETTINGS`).
 const PAGE_SETTINGS = ['blockGestures', 'pullToRefresh', 'swipeNavigation', 'autoPeekPins', 'neverSleepSites', 'siteBoosts', 'newTabHint'] as const;
@@ -539,6 +546,10 @@ export const handlers = {
     if (!sender?.app) throw new Error('the app\'s request only');
     const scripting = api.scripting as Parameters<typeof holdPage>[0];
     return hostedTabs.hold(message, (tabId, on) => on === undefined ? pageDrawn(scripting, tabId) : holdPage(scripting, tabId, on, capabilities?.sidePanels === true));
+  },
+  async hostUpgrade({ build }: { build: number }, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app only');
+    return upgrade(build);
   },
   async hostBrowserPage(message: { itemId?: string, page?: string }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');

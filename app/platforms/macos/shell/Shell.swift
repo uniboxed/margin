@@ -249,6 +249,7 @@ final class Shell: ExtensionLinkDelegate {
         if !trial {
             link.relay = RelayHub()
             Connector.installHostFiles()
+            if !options.harness && !PrivateCalls.inTests { _ = ExtensionFolder.current }
             StartTrace.mark("Chrome's and Edge's host files checked")
         }
         let shell = Shell(link: link, apps: WorkspaceApps(), hotKeys: CarbonHotKeys(), options: options)
@@ -386,9 +387,16 @@ final class Shell: ExtensionLinkDelegate {
         answeredCheck(connection.hello.browser)
         if !options.harness && !trial {
             let hello = connection.hello
+            if let build = hello.build, let current = ExtensionFolder.current, build < current.build {
+                Task {
+                    _ = try? await connection.request(type: "hostUpgrade", payload: ["build": current.build], windowId: nil) { request in
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak connection] in _ = connection?.cancel(request) }
+                    }
+                }
+            }
             UserDefaults.standard.set(true, forKey: "setup.linked." + hello.browser)
             if hello.browser == GeckoSetup.id { UserDefaults.standard.set(GeckoSetup.bundle, forKey: GeckoSetup.editionKey) }
-            if browserStages[hello.browser] == "silent" { browserStages[hello.browser] = nil }
+            if browserStages[hello.browser] == "silent" || browserStages[hello.browser] == "waiting" { browserStages[hello.browser] = nil }
             if let folder = profilesOf(hello.browser).info[hello.profile]?.browserId, !folder.isEmpty {
                 library.bring("linked", ["browser": hello.browser, "profile": hello.profile, "folder": folder])
             }

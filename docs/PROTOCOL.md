@@ -312,3 +312,8 @@ The latter two use the library's `browser.replace` (only where the missing brows
 was used) and `browser.move` (saved destinations, returning `moved` and `left`).
 Space changes send `ownBrowser` alongside `browser` and `profile`. The menu sends
 only a combination the current list offers.
+
+A worker bundled with the Mac app adds its own positive integer `build` to
+`hello`. With a higher build in place, the app requests `hostUpgrade { build }`.
+Only an app request to a numbered worker can schedule a reload. A tab with no
+known address, one navigating and any open site all postpone it.

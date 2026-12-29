@@ -129,9 +129,14 @@ export function stepsFor(setup: any, id?: string): Step[] {
       current.how = (b.state === 'silent' ? 'If Margin is in the list, turn it on. Otherwise, ' : '') +
         `Turn on Developer mode at the ${b.corner || 'top right'}. Drag the Margin folder onto the page. Leave the folder where it is. If that doesn’t work, press Load unpacked and drag the folder there.`;
     }
+    if (n.id === 'extension' && b.way === 'absent') {
+      steps.at(-1)!.how = b.fromFile ? 'This copy of Margin doesn’t include the signed extension. If you have the file, use Install Add-on From File in the gear menu.' :
+        'This copy of Margin couldn’t prepare the folder. If you already added Margin, turn it on in Extensions.';
+    }
     if (n.id === 'extension' && b.way === 'file') {
       Object.assign(steps.at(-1)!, { button: `Open ${short}`, how: `${short} asks once. Press Add.` });
     }
+    if (n.id === 'extension' && b.stage === 'waiting') steps.at(-1)!.how += ' Waiting for ' + short + '…';
   }
   if (setup.access) steps.push(accessStep(setup.access, setup.accessName));
   if (b.outside && (b.state || steps.every(s => s.done))) {
