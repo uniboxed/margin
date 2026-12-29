@@ -27,7 +27,7 @@
   .docked .ui-bar { padding: 12px 12px 10px; gap: 8px; border: 0; background: none; }
   .docked .ui-title { padding: 0 6px; color: var(--eel); font: 800 20px/26px var(--k-font); }
   .docked .ui-list { padding: 0 10px 10px; }
-  .docked .ui-button:not(.ui-tab, .ui-main) { min-height: 32px; padding: 0 10px; }
+  .docked .ui-button:not(.ui-tab, .ui-main) { min-height: 32px; padding: 0 8px; }
   .docked .ui-foot { gap: 6px; padding: 10px 12px 12px; border-top: 2px solid var(--swan); }
   .docked :is(small, .ui-note) { color: var(--wolf); }
 }
