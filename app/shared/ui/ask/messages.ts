@@ -34,6 +34,8 @@ export const ASK: Readonly<Record<string, Check>> = Object.freeze({
   'ask.delete': (a) => (id(a?.chat) ? { chat: a.chat } : null), // (`all`: every one)
   'ask.typing': nothing, // (the first letters of a question: the AI is started meanwhile)
   'ask.send': (a) => {
+    if (a?.addOn !== undefined) return id(a.addOn) && Number.isSafeInteger(a.revision) && a.revision > 0
+      ? { addOn: a.addOn, revision: a.revision } : null;
     const about = a?.about === undefined ? [] : idList(a.about, 20);
     return words(a?.text, TEXT_MAX) && about ? { text: a.text, about } : null;
   },

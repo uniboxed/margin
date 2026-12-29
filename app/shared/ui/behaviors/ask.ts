@@ -94,6 +94,10 @@ export function installAsk(rt: Rt) {
 
   return {
     toggle,
+    minimizeRunning() {
+      const panel = open?.in as (AskPanel & { small?: boolean, close?(): void }) | null;
+      if (open?.face === 'talk' && !panel?.small) panel?.close?.();
+    },
     afterRender() {
       const face = rt.ui.ask && has(rt.ui.ask) ? rt.ui.ask : null;
       if (!face) { if (open) hide(); return; }

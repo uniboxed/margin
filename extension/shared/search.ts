@@ -408,6 +408,7 @@ function commandMatch(q: string, words: string[]): { score: number, exact: boole
 }
 
 type CommandCtx = {
+  personal?: CoreCommand[],
   /** The combination Margin's shortcut settings hold for a key's command (`toggle-pin`), as its key cap ("⌘D"); ''. */
   keyFor?: ((command: string) => string) | null,
   /** The Settings categories this platform's Settings draws (null: every one). */
@@ -424,7 +425,7 @@ function commandItems(state: State, ctx: CommandCtx): Ranked[] {
   // (A switch drawn ahead of the core's word: the item in front isn't the one the commands name yet.)
   const ahead = ctx.switching != null && ctx.switching !== said.row;
   const out: Ranked[] = [];
-  for (const c of said.list) {
+  for (const c of ctx.personal ? [...ctx.personal, ...said.list] : said.list) {
     if (c.category && ctx.categories && !ctx.categories.includes(c.category)) continue;
     const on = (perProfile && typeof c.onPerProfile === 'boolean' ? c.onPerProfile : c.on) && !(c.front && ahead) && c.run.length > 0;
     const keys = typeof c.key === 'string' && ctx.keyFor ? ctx.keyFor(c.key) : '';

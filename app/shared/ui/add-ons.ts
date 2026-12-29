@@ -23,3 +23,30 @@ export const marks: Record<string, string> = {
   heart: 'M12 21 4 13C-2 6 7 0 12 7c5-7 14-1 8 6Z',
   split: 'M3 4h18v16H3zM12 4v16',
 };
+
+/** Personal commands are ranked alongside the built-ins. They carry an id and revision only.
+ * A command-only add-on still has its menu, including the way to turn it back on. */
+export function addOnCommands(state: unknown, features?: Record<string, any> | null): import('../../../extension/shared/search.ts').CoreCommand[] {
+  type Command = import('../../../extension/shared/search.ts').CoreCommand;
+  const commands: Command[] = [];
+  function add(verb: string, text: string, words: string[], row?: AddOn) {
+    const press = verb === 'press';
+    commands.push({
+      id: 'personal-' + verb + (row ? '-' + row.id : ''), command: 'personal-' + verb,
+      title: [{ text }], words: [text.toLowerCase(), ...words], icon: press ? 'star' : 'rename',
+      on: true, key: press && row?.key ? 'personal-' + row.key : null,
+      run: [['personal', { verb, id: row?.id, revision: row?.revision }]],
+    });
+  }
+  add('new', 'New Add-on…', ['new add-on', 'make add-on', 'create addon', 'add button']);
+  for (const row of addOns(state, features)) {
+    const name = row.name.toLowerCase();
+    if (row.on) add('press', row.name, ['run ' + name, 'add-on ' + name], row);
+    add('menu', row.name + ' Menu…', ['change ' + name, 'manage add-on ' + name, 'rename ' + name, 'remove ' + name], row);
+  }
+  return commands;
+}
+
+export function privateFront(state: any) {
+  return Array.isArray(state?.private) && state.private.some((row: any) => row?.active);
+}
