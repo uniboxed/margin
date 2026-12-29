@@ -41,4 +41,5 @@
 }
 @keyframes adwaita-pass { from { transform: translateX(0) scaleX(.4); } to { transform: translateX(60%) scaleX(.4); } }
 
-.adwaita .margin-sidebar .bar.asking .bar-button { width: 28px; flex-basis: 28px; }
+.adwaita .margin-sidebar .bar.asking .bar-button { width: calc(23px + var(--room)); flex: none; }
+.adwaita .margin-sidebar .bar.asking .spaces[m-crowded] .chip { flex-basis: 18px; min-width: 18px; }

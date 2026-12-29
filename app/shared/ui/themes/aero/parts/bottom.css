@@ -82,3 +82,8 @@
 @media (prefers-reduced-motion: reduce) { .aero .receiving::before { transition: none; animation: none !important; } }
 
 .aero .margin-sidebar .bar.asking .bar-button { width: 30px; }
+/* While Ask is here, grow the orb more slowly so the seventh space still fits. */
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar.asking { --room: clamp(0px, (var(--width) - 200px) / 16, 6px); }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .ask { width: calc(20px + var(--room)); }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar.asking .spaces[m-crowded] .chip { flex-basis: 17px; min-width: 17px; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .ask svg { width: calc(16px + var(--room)); }

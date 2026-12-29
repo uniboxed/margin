@@ -1,5 +1,5 @@
 <!-- A taskbar: the Library, the spaces, the page that's open, +. (Docked. Out over the page it's the sidebar's bottom row.) -->
-<footer class="bar">
+<footer class="bar" m-class:asking="{{ask}}">
   <button class="bar-button archive" data-help="Library" aria-label="Library" m-action="library.open">
     <!-- icon: library --><svg class="fill-icon archive-icon"></svg>
     <m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if>
