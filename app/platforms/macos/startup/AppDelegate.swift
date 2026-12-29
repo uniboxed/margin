@@ -235,6 +235,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         idleCheck = Timer.scheduledTimer(withTimeInterval: Self.idleCheckEvery, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkIdle() }
         }
+        idleCheck?.tolerance = 5 // (with whatever else wakes the Mac then)
         let web = early
         early = []
         if !web.isEmpty { opens(web) }
@@ -251,10 +252,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func checkIdle() {
         // Another build in this one's place: quits, whatever is open (BundleWatch.swift).
         if bundle?.check("the 30 s check") == true { return }
-        let state = IdleQuit.State(startedInBackground: startedInBackground,
-                                   shown: shown || shell.marginWindows != nil,
+        let opened = shown || shell.marginWindows != nil
+        let state = IdleQuit.State(startedInBackground: startedInBackground, shown: opened,
                                    hosting: shell.host?.hasHosts == true || shell.host?.hasLeftSafariWindows == true,
-                                   linked: !shell.links.isEmpty, browserOpen: Self.browserRunning())
+                                   // (Every running app is read for it: only where it's what would keep Margin.)
+                                   linked: !shell.links.isEmpty, browserOpen: startedInBackground && !opened && Self.browserRunning())
         let (since, quit) = IdleQuit.check(state, since: idleSince, now: Date())
         idleSince = since
         guard quit else { return }
