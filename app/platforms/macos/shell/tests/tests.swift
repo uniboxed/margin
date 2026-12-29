@@ -725,6 +725,17 @@ final class FakeRegistrar: HotKeyRegistrar {
         check("letters: the quit prompt's ⌘Q too", QuitPrompt.choice(keyCode: UInt16(kVK_ANSI_A), command: true, q: UInt16(french["KeyQ"] ?? 99)) == .quit
               && QuitPrompt.choice(keyCode: 12, command: true, q: UInt16(french["KeyQ"] ?? 99)) == nil)
     } else { check("letters: macOS's own layouts are there to read", false) }
+    // A key that types a letter of the keyboard's own language is left to it over a page: ⌥S is Polish's ś, on a US one it's ß.
+    func leavesSidebarKey(_ id: String) -> Bool? {
+        let all = TISCreateInputSourceList([kTISPropertyInputSourceID as String: "com.apple.keylayout.\(id)"] as CFDictionary, true)?.takeRetainedValue() as? [TISInputSource] ?? []
+        return all.first.flatMap(KeyboardLetters.Own.init).map { own in own.types(Combo.parse("Alt+KeyS")!) }
+    }
+    let typing = ["PolishPro", "Turkish-QWERTY", "Latvian"].map(leavesSidebarKey), notTyping = ["US", "German", "French", "Russian", "Dvorak"].map(leavesSidebarKey)
+    check("letters: ⌥S is a letter on Polish, Turkish and Latvian keyboards, none of theirs on US, German, French, Russian and Dvorak ones", typing == [true, true, true] && notTyping == [false, false, false, false, false], "\(typing) \(notTyping)")
+    if let polish = (TISCreateInputSourceList([kTISPropertyInputSourceID as String: "com.apple.keylayout.PolishPro"] as CFDictionary, true)?.takeRetainedValue() as? [TISInputSource])?.first.flatMap(KeyboardLetters.Own.init) {
+        let kept = ShortcutSet.bindings.filter { !polish.types($0.key) }
+        check("letters: on a Polish one ⌥S is the only key of Margin's left to it", Set(ShortcutSet.bindings.keys).subtracting(kept.keys) == [Combo.parse("Alt+KeyS")!], "\(ShortcutSet.bindings.count - kept.count)")
+    }
 
     // A held key repeats at the Mac's repeat (a test clock), until let go.
     var waits: [(TimeInterval, () -> Void)] = []
