@@ -1255,7 +1255,7 @@
         "bookmarks",
         "move",
         "switch",
-        "from arc"
+        "migrate"
       ],
       "icon": "browser",
       "key": null,

@@ -393,7 +393,7 @@ pub(crate) mod tests {
         assert_eq!(say("archiveAfter", 24.0.into()), "Archive tabs after: 24 hours");
         assert_eq!(say("archiveAfter", 5.into()), "Archive tabs after: 5");
         assert_eq!(say("newTabHint", false.into()), "Hint in a new tab: Off");
-        assert_eq!(say("peek", serde_json::json!({ "size": 70 })), "Peek size");
+        assert_eq!(say("peek", serde_json::json!({ "size": 70 })), "Preview size");
         assert_eq!(t.setting("sidebarSide").unwrap().say(None), "Sidebar side as it came");
         assert!(t.setting("archive").is_none(), "a thing isn't a setting");
     }

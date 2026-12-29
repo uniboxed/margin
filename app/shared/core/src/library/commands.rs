@@ -171,7 +171,7 @@ pub const CATALOGUE: &[Spec] = &[
     spec(
         "import-browser",
         "Import from Another Browser",
-        &["Bring", "Bookmarks", "Move", "Switch", "From Arc"],
+        &["Bring", "Bookmarks", "Move", "Switch", "Migrate"],
         "browser",
         None,
     ),

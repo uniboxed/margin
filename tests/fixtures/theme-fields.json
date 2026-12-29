@@ -4,7 +4,7 @@
   {"id":"newTabHint","kind":"setting","name":"Hint in a new tab","words":[],"text":"Whether a new tab shows a hint.","place":"General","form":"switch","default":true},
   {"id":"sidebarSide","kind":"setting","name":"Sidebar side","words":[],"text":"Which side the sidebar is on.","place":"Appearance","form":"choice","default":"left","values":[{"id":"left","name":"Left","value":"left"},{"id":"right","name":"Right","value":"right"}]},
   {"id":"archiveAfter","kind":"setting","name":"Archive tabs after","words":[],"text":"When a tab left alone goes to the Archive.","place":"General","form":"choice","default":12,"values":[{"id":"12","name":"12 hours","value":12},{"id":"24","name":"24 hours","value":24}]},
-  {"id":"peekSize","kind":"setting","name":"Peek size","words":[],"text":"How big a Peek is.","place":"Peek","form":"number","default":80,"path":["peek","size"]}
+  {"id":"peekSize","kind":"setting","name":"Preview size","words":[],"text":"How big a preview is.","place":"Preview","form":"number","default":80,"path":["peek","size"]}
 ],
 "themeFields": {"colors": ["white","snow","ivory","cream","butter","sand","stone","silver","gray","slate","charcoal","ink","black","coffee","chocolate","walnut","caramel","honey","mustard","yellow","apricot","orange","terracotta","rust","brick","red","cherry","burgundy","blush","rose","pink","hot pink","lilac","lavender","purple","plum","aubergine","ice","powder blue","sky","blue","denim","navy","midnight","teal","sea green","mint","sage","olive","moss","meadow","green","emerald","forest","lime"],
 "fields": [
