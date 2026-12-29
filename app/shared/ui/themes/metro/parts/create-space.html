@@ -10,7 +10,7 @@
         </div>
         <m-if test="newSpace.hasProfiles">
           <div class="ns-field ns-profile">
-            <span class="ns-label">profile<span class="ns-info inert" title="Where this space’s tabs open" aria-hidden="true"><!-- icon: info --><svg class="line-icon"></svg></span></span>
+            <span class="ns-label">{{newSpace.placeName}}<span class="ns-info inert" title="Where this space’s tabs open" aria-hidden="true"><!-- icon: info --><svg class="line-icon"></svg></span></span>
             <button class="ns-pick" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><span>{{newSpace.profile}}</span><!-- icon: chevron-down --><svg class="line-icon ns-chevron"></svg></button>
           </div>
         </m-if>
