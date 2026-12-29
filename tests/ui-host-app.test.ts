@@ -54,6 +54,8 @@ test('the themes made here: beside the settings in each state, none when a state
   assert.deepEqual(now(), ['made-aaaaaaaa']);
   host.receive({ type: 'state', state: { ...stored(), madeThemes: [made('made-aaaaaaaa'), made('made-bbbbbbbb')] } });
   assert.deepEqual(now(), ['made-aaaaaaaa', 'made-bbbbbbbb']);
+  host.receive({ type: 'changes', changes: { madeThemes: { newValue: [made('made-bbbbbbbb')] } } });
+  assert.deepEqual(now(), ['made-bbbbbbbb'], 'an updated list on its own');
   host.receive({ type: 'state', state: stored() });
   assert.deepEqual(now(), [], 'the last one deleted');
 });

@@ -1412,6 +1412,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'changes':
           if (!raw) return;
           raw = applyChanges(raw, msg.changes, msg.favicons);
+          takeMade();
           rebuild();
           return emit();
         case 'apps':
