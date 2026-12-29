@@ -4,11 +4,13 @@
 
 - **A command is first only by its own name**: three fifths of its title ("setti", "settings") or of one of its names of
   several words ("quick t"), or a two-word title's first word that is one of its names ("pin", "reload", "close"). An
-  everyday word a command is also known by ("memory", "search", "back", "smart") is searched: Return opens the results, the
-  command is the row right below, over the engine's suggestions. Picked once for that word, it comes first, as
-  anything learned. Before, "memory" and Return opened a page of Margin's. Rust and TypeScript hold the same rule
-  (`own_name`, `ownName`), checked by `tests/fixtures/ranking.json`. The commands' other names all stay: they still find
-  them.
+  everyday word a command is also known by ("memory", "search", "back", "smart") is searched: Return opens the results,
+  the command is the row right below, over the engine's suggestions. Picked once for that word, it comes first, as
+  anything learned. Before, "memory" and Return opened a page of Margin's. **A space's or folder's name alone is
+  searched too**, "home" as "new york" or "machine learning" (with a folder of that name, Return pinned the page in
+  front into it). Its command is right below, and first with its verb: "go to home", "new york space", "pin recipes".
+  Rust and TypeScript hold the same rule (`own_name`, `ownName`), checked by `tests/fixtures/ranking.json`. The
+  commands' other names all stay: they still find them.
 - **Half an address is searched.** With `https://` before it, only a whole address opens; a space in its path is encoded.
   An ending of one letter ("U.S.") is words. What is a site's address and a file's name as well ("readme.md", "Mr.Bean")
   opens as before, with "Search for …" as the second row.
@@ -28,5 +30,7 @@
   messages: the undo itself is still ⌘Z.
 - **A download done with the sidebar away** is told by a toast with Open. It doesn't name the file, which a theme never gets
   (2026-12-28-downloads-seen.md); its card's 8 s begin once the sidebar is there.
-- **A notice stands over the open command bar.** Under a question of Margin's (a password, a theme to add) neither the bar nor
-  Quick Tab opens: its field would take the keys unseen.
+- **A notice stands over the open command bar**, and its button, or a toast's, leaves the bar as it was, what's typed
+  and the keys still in its field: answering Margin costs no words. In a small window, where its corner is the bar's
+  too, it's at the window's foot while the bar is open, clear of the field. Under a question of Margin's (a password, a
+  theme to add) neither the bar nor Quick Tab opens: its field would take the keys unseen.
