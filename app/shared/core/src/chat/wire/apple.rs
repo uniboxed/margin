@@ -13,21 +13,23 @@ use crate::chat::facts::Facts;
 use crate::chat::own::SMALL;
 use crate::json::{self, Object};
 
-const SMALL_CHANGE: &str = "a small change to one or two things";
-const WHOLE_LOOK: &str = "a whole look: a mood, a place, a style, a brand";
-const TAKE_BACK: &str = "take back an earlier change";
+const SMALL_CHANGE: &str = "a small change to colors, text, corners or spacing";
+const WHOLE_LOOK: &str = "a whole new look: a mood, a place, a style, a film, a brand";
+const TAKE_BACK: &str = "take back an earlier change to the look";
 const OTHER: &str = "something else";
 
 /// What else it can do, a form each.
 const DOES: [&str; 7] = [
-    "answer a question",
-    "open a page or search the web",
-    "close tabs",
-    "go to a tab",
+    QUESTION,
+    "open a website or search the web",
+    "close tabs now",
+    "go to a tab that is open",
     "make a space",
-    "change a setting",
+    HOW_IT_WORKS,
     "none of these",
 ];
+const QUESTION: &str = "a question to answer";
+const HOW_IT_WORKS: &str = "change how the app works: where the sidebar is, when tabs close, which browser";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum At {
@@ -267,9 +269,70 @@ impl Apple {
         vec![Heard::Words(words.to_owned()), Heard::Finished]
     }
 
+    /// The form of one of the things it does ([`DOES`]).
+    fn does(&mut self, kind: &str, out: &mut Vec<Out>) -> Vec<Heard> {
+        let next = match DOES.iter().position(|d| *d == kind) {
+            Some(0) => (!self.q.lines.is_empty()).then(|| self.answer()),
+            Some(1) => {
+                let wish = self.wish();
+                Some(self.form(
+                    At::Open,
+                    "Say what to open: a web address the person wrote, or the words to search the web for.",
+                    wish,
+                    vec![("what", json!({ "type": "string", "maxLength": 300 }))],
+                ))
+            }
+            Some(2) => self.tabs(At::Close),
+            Some(3) => self.tabs(At::Go),
+            Some(4) => {
+                let wish = self.wish();
+                Some(self.form(
+                    At::Space,
+                    "A space holds tabs that belong together. Give the one the person wants a short name and a color that fits.",
+                    wish,
+                    vec![
+                        ("name", json!({ "type": "string", "maxLength": 40 })),
+                        ("color", json!({ "type": "string", "enum": ["purple", "blue", "green", "yellow", "orange", "red", "pink", "gray"] })),
+                    ],
+                ))
+            }
+            Some(5) => self.setting(),
+            _ => None,
+        };
+        match next {
+            Some(form) => {
+                out.push(form);
+                vec![]
+            }
+            None => self.cant(),
+        }
+    }
+
     fn cant(&mut self) -> Vec<Heard> {
         self.say("That's more than the AI on this Mac can do. Another AI could.")
     }
+}
+
+/// Whether a wish is plainly a question, by its first words. ("Can you …", "could you …" ask for something to be done.)
+/// Other languages, and a question said another way: the model says.
+fn asks(wish: &str) -> bool {
+    let low = wish.trim().to_lowercase().replace('\u{2019}', "'");
+    let mut words = low.split_whitespace();
+    let (first, second) = (words.next().unwrap_or(""), words.next().unwrap_or(""));
+    match first.split('\'').next().unwrap_or("") {
+        "how" => second != "about",
+        "why" | "where" | "when" | "which" | "who" => second != "",
+        "what" => !matches!(second, "" | "about" | "if"),
+        "is" | "are" | "does" | "do" | "did" | "has" => low.ends_with('?'),
+        "can" | "could" | "will" | "would" => low.ends_with('?') && second != "you",
+        _ => false,
+    }
+}
+
+/// Whether a wish begins by saying what should not happen: then nothing is closed for it.
+fn never(wish: &str) -> bool {
+    let low = wish.trim().to_lowercase().replace('\u{2019}', "'");
+    ["never ", "don't ", "do not ", "stop "].iter().any(|w| low.starts_with(w))
 }
 
 const FONTS: &[(&str, &str)] = &[
@@ -316,12 +379,19 @@ impl Wire for Apple {
         }
         self.q = q.clone();
         self.picked = Object::new();
-        let wish = self.wish();
+        // (A question is answered, never taken for a look: it isn't left to the model where the words say it.)
+        if !q.lines.is_empty() && asks(&q.wish) {
+            return vec![self.answer()];
+        }
+        let app = self.setup.app.clone();
+        let (wish, never) = (self.wish(), never(&q.wish));
+        let kinds: Vec<&str> =
+            [SMALL_CHANGE, WHOLE_LOOK, TAKE_BACK].into_iter().chain(DOES).filter(|k| !never || *k != DOES[2]).collect();
         vec![self.form(
             At::Kind,
-            "A person types a wish about how an app should look. A name alone, like a film or a brand, is a look they want. Say what kind of wish it is.",
+            &format!("A person types to {app}, a Mac app that has their tabs in a sidebar. They may ask something, want something done, or want the app to look different. Say which it is. A sentence that asks how, why, what or where is a question to answer. A name or a scene alone, like a film, a brand or a place, or something like them, is a whole new look."),
             wish,
-            vec![("kind", json!({ "type": "string", "enum": [SMALL_CHANGE, WHOLE_LOOK, TAKE_BACK, "not about how the app looks"] }))],
+            vec![("kind", json!({ "type": "string", "enum": kinds }))],
         )]
     }
 
@@ -366,7 +436,11 @@ impl Wire for Apple {
                     Some(WHOLE_LOOK) => self.make(),
                     Some(TAKE_BACK) if self.q.changes.is_empty() => self.which(),
                     Some(TAKE_BACK) => self.back(),
-                    _ => self.which(),
+                    Some(kind) => {
+                        let kind = kind.to_owned();
+                        return self.does(&kind, out);
+                    }
+                    None => self.which(),
                 };
                 out.push(next);
                 vec![]
@@ -454,41 +528,7 @@ impl Wire for Apple {
             }
             At::Which => {
                 let kind = json::string(answer.get("kind")).unwrap_or("").to_owned();
-                let next = match DOES.iter().position(|d| *d == kind) {
-                    Some(0) => (!self.q.lines.is_empty()).then(|| self.answer()),
-                    Some(1) => {
-                        let wish = self.wish();
-                        Some(self.form(
-                            At::Open,
-                            "Say what to open: a web address the person wrote, or the words to search the web for.",
-                            wish,
-                            vec![("what", json!({ "type": "string", "maxLength": 300 }))],
-                        ))
-                    }
-                    Some(2) => self.tabs(At::Close),
-                    Some(3) => self.tabs(At::Go),
-                    Some(4) => {
-                        let wish = self.wish();
-                        Some(self.form(
-                            At::Space,
-                            "A space holds tabs that belong together. Give the one the person wants a short name and a color that fits.",
-                            wish,
-                            vec![
-                                ("name", json!({ "type": "string", "maxLength": 40 })),
-                                ("color", json!({ "type": "string", "enum": ["purple", "blue", "green", "yellow", "orange", "red", "pink", "gray"] })),
-                            ],
-                        ))
-                    }
-                    Some(5) => self.setting(),
-                    _ => None,
-                };
-                match next {
-                    Some(form) => {
-                        out.push(form);
-                        vec![]
-                    }
-                    None => self.cant(),
-                }
+                self.does(&kind, out)
             }
             At::Answer => {
                 let words = json::string(answer.get("answer")).unwrap_or("").trim().to_owned();
@@ -527,5 +567,69 @@ impl Wire for Apple {
             }
             At::Rest => vec![],
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_question_is_known_by_its_first_words() {
+        for q in [
+            "How do I open a private window?",
+            "how can I get a closed tab back",
+            "What's a space?",
+            "What\u{2019}s a space?",
+            "Is there a dark mode?",
+            "Can I have two pages side by side?",
+            "Does Margin work with Firefox?",
+        ] {
+            assert!(asks(q), "{q}");
+        }
+        for w in [
+            "Can you make it pink?",
+            "could you use a warmer color",
+            "How about a cosy cabin?",
+            "what if it was blue",
+            "Is this real life",
+            "Blade Runner",
+            "do it like last time",
+            "bigger letters please",
+            "",
+        ] {
+            assert!(!asks(w), "{w}");
+        }
+    }
+
+    #[test]
+    fn a_question_is_answered_and_never_made_a_look() {
+        let mut a = Apple::new(Setup::default());
+        let q = Question {
+            wish: "How do I open a private window?".into(),
+            lines: vec!["New private window: Shift-Command-N.".into()],
+            ..Question::default()
+        };
+        let Some(Out::Apple(form)) = a.ask(&q).into_iter().next() else { panic!() };
+        assert!(form["schema"]["properties"]["known"].is_object(), "{form}");
+        // Another language's: the model says it's a question, and the next form is the answer's.
+        a.ask(&Question { wish: "wie öffne ich ein privates Fenster?".into(), ..q.clone() });
+        let mut out = vec![];
+        a.heard(&json!({ "answer": { "kind": QUESTION } }).to_string(), &mut out);
+        let Some(Out::Apple(form)) = out.pop() else { panic!() };
+        assert!(form["schema"]["properties"]["known"].is_object(), "{form}");
+    }
+
+    #[test]
+    fn nothing_is_closed_for_a_wish_that_says_never() {
+        let mut a = Apple::new(Setup::default());
+        let kinds = |a: &mut Apple, w: &str| {
+            let Some(Out::Apple(form)) = a.ask(&Question { wish: w.into(), ..Question::default() }).pop() else {
+                panic!()
+            };
+            form["schema"]["properties"]["kind"]["enum"].to_string()
+        };
+        assert!(!kinds(&mut a, "never close my tabs").contains(DOES[2]));
+        assert!(kinds(&mut a, "close my tabs").contains(DOES[2]));
     }
 }

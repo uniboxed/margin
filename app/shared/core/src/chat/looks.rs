@@ -243,7 +243,10 @@ mod tests {
         let wish = "A storm over the lake, make the buttons teal and the background #183040";
         let mut wire = Apple::with(Setup::default(), Arc::new(h.facts.clone()));
         let mut out = wire.ask(&Question { wish: wish.into(), ..Question::default() });
-        wire.heard(&json!({"answer":{"kind":"a whole look: a mood, a place, a style, a brand"}}).to_string(), &mut out);
+        wire.heard(
+            &json!({"answer":{"kind":"a whole new look: a mood, a place, a style, a film, a brand"}}).to_string(),
+            &mut out,
+        );
         let Out::Apple(form) = out.last().unwrap() else { panic!() };
         let options = &form["schema"]["properties"];
         for field in ["pattern", "tabs", "favorites", "foot", "front"] {
