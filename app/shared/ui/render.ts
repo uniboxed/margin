@@ -277,6 +277,8 @@ m-preview[m-default][m-morphing]>[m-preview-card]{box-shadow:0 18px 48px rgba(0,
 @keyframes m-preview-fade-out{from{opacity:1}to{opacity:0}}
 @media (prefers-reduced-motion:reduce){m-preview[m-default]>[m-preview-card]{animation-name:m-preview-fade-in}m-preview[m-default][m-closing]>[m-preview-card]{animation-name:m-preview-fade-out}}
 m-menu{position:fixed;left:var(--m-menu-x,0px);top:var(--m-menu-y,0px);z-index:2147483600;outline:none}
+/* The host is already shortened in the middle. Let this one submenu fit its words in the theme's font. */
+.arcadia m-menu .tab-menu.child:has([data-icon="linkRules.addHost"]){width:max-content;max-width:calc(100vw - 8px)}
 m-folder-card{position:fixed;left:var(--m-folder-card-x,0px);top:var(--m-folder-card-y,0px);z-index:2147483590}
 m-picker{position:fixed;left:var(--m-picker-x,0px);top:var(--m-picker-y,0px);z-index:2147483600;outline:none}
 [m-arrived] m-launcher,[m-arrived] m-launcher :is(*,::before,::after){animation-duration:0s!important;animation-delay:0s!important}

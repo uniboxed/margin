@@ -455,7 +455,7 @@ function grouped(list: MenuItem[], target: MenuTarget): MenuItem[] {
     }
     const short = (label: string) => (group === 'spaces' || group === 'folders' ? label.replace(/^(Pin|Move) to /, '') : label);
     const label = short(row.label);
-    groups.get(group)!.push({ ...row, label, hint: label, ...(row.plain === undefined ? {} : { plain: short(row.plain) }) });
+    groups.get(group)!.push({ ...row, label, hint: row.hint ?? label, ...(row.plain === undefined ? {} : { plain: short(row.plain) }) });
   }
   // Keep Preview alongside Copy URL. Secondary actions sit beside destinations.
   const more = result.findIndex(r => r.group === 'more');

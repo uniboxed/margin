@@ -105,6 +105,24 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
             const own = await items();
             assert.equal(new Set(own.map((i) => i.shape)).size, new Set(own.map((i) => i.does)).size, `a space's menu: no two commands with the same icon (${own.map((i) => `${i.words}: ${i.does}`)})`);
 
+            // ---- a menu's words whole, a long site's name shortened ----
+            await stage.mount({ size: [1280, 1100] });
+            await page.evaluate(() => {
+              const { mock, host } = (window as any).__rt;
+              const tab = { ...mock.state.tabs[101], url: 'https://mammoth-workshop.example/x' };
+              mock.state = { ...mock.state, tabs: { ...mock.state.tabs, 101: tab } };
+              host.setState(mock.state);
+            });
+            await stage.menu('tab', 101);
+            await stage.click('menu.run', 'group-more');
+            const always = page.locator('m-menu .menu-item', { hasText: /Always Open/i });
+            await always.waitFor();
+            const cut = await always.evaluate((e) => { const l = e.querySelector('.menu-label') ?? e; return [l.textContent!.trim(), l.scrollWidth - l.clientWidth] as const; });
+            assert.match(cut[0], /^Always Open \S+…\S+ in This Space$/i);
+            assert.ok(cut[1] <= 1, `whole: ${cut.join(', ')} too long`);
+            await page.keyboard.press('Escape');
+            await page.keyboard.press('Escape');
+
             // ---- a space's card in the Library: an open folder open, every name under the one above ----
             await surface('library-spaces').draw(stage);
             await stage.still();
