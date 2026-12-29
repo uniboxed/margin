@@ -52,7 +52,7 @@
 .arcadia.raycast.creating .margin-sidebar .favorites { display: none; }
 /* In a low window let the favorites scroll before the player reaches the first tab. */
 @media (max-height: 580px) {
-  .raycast .favorites { max-height: clamp(var(--k-tile) + 12px, 100vh - 420px, 190px); }
+  .raycast .favorites { max-height: clamp(var(--k-tile), 100vh - 420px, 190px); }
   .raycast .favorites > .rc-heading { display: none; }
-  .raycast .favorites:has(.favorite-tile:nth-child(2):nth-last-child(-n+3)) { max-height: clamp(var(--k-tile), 100vh - 420px, 190px); }
+  .raycast .favorites:has(> .favorite-tile:nth-child(2):nth-last-child(n+4)) { max-height: clamp(var(--k-tile) + 12px, 100vh - 420px, 190px); }
 }

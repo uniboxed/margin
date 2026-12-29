@@ -1,5 +1,5 @@
 /* Favorites: little listing cards, a picture on a soft tint with a heart in its corner; four a row, more in smaller ones. */
-.airbnb .favorites { flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(max(44px, (100% - 16px) / 3), 1fr)); gap: 8px; box-sizing: border-box; margin: 0 calc(-1 * var(--pad)); padding: 8px var(--pad) 0; max-height: 42%; overflow: hidden auto; scrollbar-width: none; }
+.airbnb .favorites { flex: 0 4 auto; min-height: calc(var(--k-tile) + 8px); display: grid; grid-template-columns: repeat(auto-fill, minmax(max(44px, (100% - 16px) / 3), 1fr)); gap: 8px; box-sizing: border-box; margin: 0 calc(-1 * var(--pad)); padding: 8px var(--pad) 0; max-height: 42%; overflow: hidden auto; scrollbar-width: none; }
 .airbnb .favorites:has(.favorite-tile:nth-of-type(4):last-of-type) { grid-template-columns: repeat(auto-fill, minmax(max(34px, (100% - 24px) / 4), 1fr)); }
 .airbnb .favorites:has(.favorite-tile:nth-of-type(7)) { grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px; }
 .airbnb .margin-sidebar .favorite-tile { position: relative; display: flex; flex-direction: column; gap: 5px; min-width: 0; height: auto; border-radius: 14px; background: none; box-shadow: none; color: var(--a-ink); cursor: default; font-size: 12px; font-weight: 500; line-height: 1.25; }
@@ -36,7 +36,7 @@
   .airbnb .margin-sidebar .favorite-tile:hover .air-heart { animation: airbnb-beat 420ms var(--a-move) 1; }
 }
 @keyframes airbnb-beat { 0%, 100% { transform: none; animation-timing-function: linear; } 35% { transform: scale(1.22); } 65% { transform: scale(.94); } }
-/* Leave the tabs a turn to scroll even with several rows of favorites. */
+/* The grid yields to the list first, down to one row of favorites. */
 @media (max-height: 580px) {
-  .airbnb .favorites { padding-top: 4px; max-height: clamp(var(--k-tile) + 4px, 100vh - 440px, 42%); }
+  .airbnb .favorites { padding-top: 4px; min-height: calc(var(--k-tile) + 4px); }
 }

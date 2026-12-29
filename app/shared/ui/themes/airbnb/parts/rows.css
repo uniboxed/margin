@@ -1,7 +1,8 @@
 /* The list: a pinned page as a listing, a small rounded picture, its title and under it, in gray, the site; today's tabs one
    line each. The one in front as a chosen option card: a black line round it. */
 .airbnb .tab-viewport { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.airbnb .margin-sidebar .space-pane { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+/* Ask for the heading and three rows before sharing out the height with the favorites. */
+.airbnb .margin-sidebar .space-pane { flex: 1 1 calc(36px + 3 * var(--k-row)); display: flex; flex-direction: column; min-height: 0; }
 .airbnb .margin-sidebar .tabs-section { --out: 6px; flex: 1; min-height: 0; margin: 0 calc(-1 * var(--pad)); padding: 0 calc(var(--pad) - var(--out)) 24px; overflow: clip auto; overscroll-behavior: contain; scrollbar-width: none; }
 .airbnb .margin-sidebar :is(.pins, .tabs) { display: flex; flex-direction: column; gap: var(--k-gap); }
 .airbnb .margin-sidebar .pins { position: relative; }

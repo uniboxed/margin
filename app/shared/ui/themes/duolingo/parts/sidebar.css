@@ -2,7 +2,8 @@
 .duolingo .margin-sidebar { position: absolute; z-index: 0; top: 0; left: 0; display: flex; flex-direction: column; box-sizing: border-box; width: var(--width); height: 100%; padding: 0 var(--pad); background: var(--ground); color: var(--fg); -webkit-font-smoothing: antialiased; }
 .duolingo .list { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad); }
 .duolingo .list > .swipes { flex: none; }
-.duolingo .margin-sidebar .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* Keep room for three rows as the favorites give way, then let both lists scroll. */
+.duolingo .margin-sidebar .space-pane { flex: 1 1 calc(3 * var(--k-row)); min-height: 0; display: flex; flex-direction: column; }
 .duolingo.creating .margin-sidebar :is(.space-pane, .swipes) { display: none; }
 .duolingo .margin-sidebar.m-swiping :is(.space-pane, .swipes) { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
 .duolingo .margin-sidebar.m-settling :is(.space-pane, .swipes) { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
