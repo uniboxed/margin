@@ -50,3 +50,9 @@
 .raycast .favorites-drop-zone { position: absolute; left: 0; right: 0; top: 0; display: grid; place-items: center; height: 44px; border-radius: 10px; background: var(--rc-sheet); color: var(--k-surface-muted); font: 500 12.500px/16px var(--k-font); box-shadow: inset 0 0 0 1px var(--k-line), var(--rc-lift); }
 .raycast .favorites-drop.m-drop-into .favorites-drop-zone { box-shadow: inset 0 0 0 2px var(--accent), var(--rc-lift); }
 .arcadia.raycast.creating .margin-sidebar .favorites { display: none; }
+/* In a low window let the favorites scroll before the player reaches the first tab. */
+@media (max-height: 580px) {
+  .raycast .favorites { max-height: clamp(var(--k-tile), 100vh - 420px, 190px); }
+  .raycast .favorites > .rc-heading { display: none; }
+  .raycast .favorites:has(> .favorite-tile:nth-child(2):nth-last-child(n+4)) { max-height: clamp(var(--k-tile) + 12px, 100vh - 420px, 190px); }
+}

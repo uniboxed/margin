@@ -284,6 +284,74 @@ for (const [name, engine] of ENGINES) test(`the spaces, their names and what pla
         if (ratio < 3) wrong.push(`${state}: the default icon has only ${ratio.toFixed(2)}:1 contrast`);
       }
     }
+    if (['arcadia', 'material', 'one-ui', 'liquid-glass'].includes(id)) await compactPanel(stage, id, wrong);
     assert.deepEqual(wrong, []);
   });
 });
+
+/** At the panel's foot, with and without a player, and with Ask beside New. */
+async function compactPanel(stage: Stage, id: string, wrong: string[]) {
+  const { page } = stage;
+  const show = async (width: number, split: number) => {
+    await stage.mount({ size: [900, 600], features: { ask: true }, library: { full: true, quiet: true, spaces: 6, split },
+      settings: { sharedSidebarWidth: width, sidebarPinnedOpen: false, frameWhenHidden: true } });
+    await stage.host({ sidebarDocked: false });
+    await stage.ui({ sidebar: 'peek' });
+    await stage.still();
+  };
+  await show(id === 'material' || id === 'one-ui' ? 264 : 200, 3);
+  const off = await page.locator('.margin-sidebar .ask').evaluate((e) => {
+    const b = e.getBoundingClientRect(), i = e.querySelector('svg')!.getBoundingClientRect();
+    return Math.max(Math.abs(b.left + b.right - i.left - i.right), Math.abs(b.top + b.bottom - i.top - i.bottom)) / 2;
+  });
+  if (off > 1) wrong.push(`Ask off centre by ${off}px`);
+  if (id === 'material' || id === 'one-ui') {
+    const widths = await page.locator('.split-row[data-split-id="front"] .title').evaluateAll((titles) => titles.map((e) => e.getBoundingClientRect().width));
+    if (widths.length !== 3 || widths.some((w) => w < 22)) wrong.push(`three panes have room for short names: ${widths}`);
+  }
+  // With no player the list reaches the panel's curved foot. Stop halfway through a card.
+  if (id === 'material') {
+    const outside = await page.locator('.margin-sidebar').evaluate((panel) => {
+      const list = panel.querySelector('.tabs-section')!, box = panel.getBoundingClientRect();
+      const card = [...list.querySelectorAll('.tab')].find((e) => e.getBoundingClientRect().top > box.bottom)!;
+      const r = card.getBoundingClientRect();
+      list.scrollTop += r.top + r.height / 2 - box.bottom;
+      return panel.contains(document.elementFromPoint(r.right - 1, box.bottom - 1));
+    });
+    if (outside) wrong.push("a scrolled card sticks out past the panel's corner");
+  }
+  if (id === 'liquid-glass' || id === 'one-ui') {
+    if (id === 'one-ui') await show(200, 3);
+    const pill = page.locator(id === 'one-ui' ? '.margin-sidebar .u-tabs' : '.margin-sidebar .bar');
+    const inset = await pill.evaluate((e) => e.getBoundingClientRect().left - e.closest('.margin-sidebar')!.getBoundingClientRect().left);
+    if (inset < 8) wrong.push(`the capsule reaches the panel's edge: ${inset}px`);
+  }
+
+  for (const [width, panes] of [[160, 4], [340, 3]]) {
+    await show(width, panes);
+    if (id === 'one-ui') {
+      const over = await page.locator('.top .window-controls').evaluate((e) => e.getBoundingClientRect().right - e.parentElement!.getBoundingClientRect().right);
+      if (over > 1) wrong.push(`window buttons run past the header by ${over}px`);
+    }
+    // The speaker and Close used to fall on one another or the next pane.
+    await page.evaluate(() => {
+      const { host } = (window as any).__rt, s = host.getState();
+      host.setState({ ...s, tabs: { ...s.tabs, 100: { ...s.tabs[100], audible: true } } });
+    });
+    await stage.still();
+    const pane = page.locator('.split-row[data-split-id="front"] .split-pane-btn').first();
+    await pane.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await pane.hover({ position: { x: 6, y: 12 }, timeout: scaled(3000) });
+    const fit = await pane.evaluate((e) => {
+      const box = e.getBoundingClientRect(), mute = e.querySelector('.row-sound')!, close = e.querySelector('.close')!;
+      const a = mute.getBoundingClientRect(), b = close.getBoundingClientRect();
+      // In a wide pane Arcadia puts the speaker before the name and Close after it.
+      const apart = a.right <= b.left + 1 || b.right <= a.left + 1;
+      return apart && [mute, close].every((el) => {
+        const r = el.getBoundingClientRect();
+        return r.left >= box.left - 1 && r.right <= box.right + 1 && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      });
+    });
+    if (!fit) wrong.push(`Mute and Close must each be reachable inside their pane at ${width}px`);
+  }
+}

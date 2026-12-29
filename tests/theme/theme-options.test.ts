@@ -28,7 +28,7 @@ type Drawn = {
   /** Everything drawn: where, how big, in what color, type and corners. */
   all: string,
   rows: { top: number, height: number, radius: number }[], titles: { size: number, face: string, cut: number }[],
-  tiles: number[], page: { left: number, right: number, top: number, bottom: number }, ground: string,
+  tiles: number[], page: { left: number, right: number, top: number, bottom: number }, ground: string, silk: string,
 };
 
 /** The theme's window with the sample library in it: rows, a folder, favorites, something playing. */
@@ -68,10 +68,12 @@ const drawn = (page: Page): Promise<Drawn> => page.evaluate(() => {
   const page = all('m-page')[0];
   const root = page.closest<HTMLElement>('[data-sidebar]') ?? page.parentElement!;
   const p = box(page);
+  // Liquid Glass draws its tint in the folds under the window. Read the latest, even while the previous one fades.
+  const art = T.rtBackground().sets.map((s) => s.art.join());
   return {
     all: all('*').map((e) => { const r = box(e); return [e.localName, n(r.left), n(r.top), n(r.width), n(r.height), says(getComputedStyle(e)), says(getComputedStyle(e, '::before')), says(getComputedStyle(e, '::after'))].join(); })
-      // (What Margin draws under it, Liquid Glass's silk, by the colors of its folds: they have more of the space's with more of it chosen.)
-      .concat(T.rtBackground().sets.map((s) => s.art.join())).join('\n'),
+      .concat(art).join('\n'),
+    silk: art.at(-1) ?? '',
     rows: rows.map((e) => ({ top: box(e).top, height: n(box(e).height), radius: parseFloat(getComputedStyle(e).borderTopLeftRadius) })),
     titles: rows.map((e) => e.querySelector<HTMLElement>('.title') ?? e).map((e) => { const c = getComputedStyle(e); return { size: parseFloat(c.fontSize), face: c.fontFamily, cut: (parseFloat(c.lineHeight) || parseFloat(c.fontSize) * 1.2) - box(e).height }; }),
     // (One UI's are apps on a taskbar as high as ever: wider, with a bigger icon.)
@@ -184,9 +186,7 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
             const other = patterned ? (await give(page, id, {}, value === 'rain' ? '#0984e3' : '#e17055'), await drawn(page)) : before;
             await give(page, id, { [o.id]: value });
             const it = await drawn(page), at = `${o.id} ${value}`;
-            // (macOS's own clear glass is drawn by the system: nothing to see in an engine without it, but its rule is found, optionsLostBy above.)
-            const theirs = at === 'glass clear' && !await page.evaluate(() => CSS.supports('-apple-visual-effect', '-apple-system-glass-material'));
-            if (value !== o.own && !theirs) ok(it.all !== other.all, `${at}: nothing changed`);
+            if (value !== o.own) ok(it.all !== other.all, `${at}: nothing changed`);
             if (o.id === 'thinner') ok(it.rows[0].height > before.rows[0].height * 1.2, `${at}: a row of many ${before.rows[0].height} → ${it.rows[0].height}`);
             const times = (a: number, b: number) => a / b;
             if (o.id === 'text') {
@@ -206,7 +206,10 @@ for (const [name, engine] of enginesInScope(ENGINES)) {
             // (Over a look's bar along the window's bottom, Windows 7's taskbar.)
             const foot = o.id === 'gap' ? parseFloat(await page.evaluate(() => T.rtVars(['--k-foot'])?.['--k-foot'] ?? '')) || 0 : 0;
             if (o.id === 'gap') ok(Math.abs(it.page.right - Number(value)) <= 2 && Math.abs(it.page.bottom - foot - Number(value)) <= 4, `${at}: the page is ${JSON.stringify(it.page)} from the window's edges`);
-            if (o.id === 'tint') ok(it.all !== own.all, `${at}: the same ground`);
+            if (o.id === 'tint') {
+              ok(it.all !== own.all, `${at}: the same ground`);
+              if (id === 'liquid-glass') ok(own.silk && it.silk && it.silk !== own.silk, `${at}: the same silk`);
+            }
           }
           if (patterned) { await windowOf(page, id); await give(page, id, {}); }
           if (o.id === 'thinner') await many(false);
