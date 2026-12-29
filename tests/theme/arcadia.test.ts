@@ -326,17 +326,16 @@ for (const [name, engine] of ENGINES) {
         assert.equal((await page.evaluate(() => T.rtLayouts())).at(-1)!.left, 0, 'out over the page, the sidebar moves nothing');
       });
 
-      // Arc's floating panel (decisions/2026-12-18-arcadia-as-arc.md; docs/ARC-SIDEBAR.md, the peek): 5 pt from the
-      // window's left, top and bottom, its corner 12 pt, the 10 pt / 6 pt card beside it; every page has the sidebar's
-      // button, Margin's own too.
-      await t.test('out over the page, the sidebar as Arc\'s floating panel: 5 pt from the window\'s edges, its corner 12 pt', async () => {
-        await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, mode: 'inpage', container: 'document', settings: { sidebarPinnedOpen: false } }));
+      // On the page card (decisions/2026-12-29-the-panel-on-the-page-card.md), its corner a point tighter; with no frame Arc's
+      // floating panel (docs/ARC-SIDEBAR.md, the peek): 5 pt from the window's left, top and bottom, its corner 12 pt.
+      for (const [frameWhenHidden, round, out] of [[true, [8, 8, 8, 6], { left: 8, top: 8, bottom: 8, radius: '5px', corners: 1 }], [false, [0, 0, 0, 0], { left: 5, top: 5, bottom: 5, radius: '12px', corners: 1 }]] as const) await t.test(`out over the page, the sidebar ${frameWhenHidden ? 'on the page card' : 'with no frame as Arc\'s floating panel'}`, async () => {
+        await page.evaluate((frameWhenHidden) => T.mountRuntime({ width: 1280, height: 800, mode: 'inpage', container: 'document', settings: { sidebarPinnedOpen: false, frameWhenHidden } }), frameWhenHidden);
         const card = (await layout())!;
         await page.evaluate(() => T.rtSetUi({ sidebar: 'peek' }));
         await page.waitForFunction(() => document.querySelector('.margin-sidebar')!.getAnimations().length === 0);
         const panel = await page.evaluate(() => { const el = document.querySelector('.margin-sidebar')!; const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, bottom: innerHeight - r.bottom, radius: getComputedStyle(el).borderTopLeftRadius, corners: new Set(['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomRightRadius', 'borderBottomLeftRadius'].map((k) => (getComputedStyle(el) as any)[k])).size }; });
-        assert.deepEqual([card.left, card.top, card.bottom, card.radius], [8, 8, 8, 6], 'the card in its frame, 8 pt all round');
-        assert.deepEqual(panel, { left: 5, top: 5, bottom: 5, radius: '12px', corners: 1 }, 'Arc\'s panel: 5 pt in, its corner 12 pt');
+        assert.deepEqual([card.left, card.top, card.bottom, card.radius], round, 'the card in its frame, 8 pt all round, or the whole window');
+        assert.deepEqual(panel, out);
         await page.evaluate(() => T.rtSetUi({ sidebar: null }));
       });
 
@@ -1017,7 +1016,7 @@ for (const [name, engine] of ENGINES) {
           await page.waitForFunction(() => T.rtVm().sidebar === 'peek');
           await still();
           const out = (await box('.margin-sidebar'))!;
-          assert.deepEqual([out.right, out.top, out.bottom, out.width], [W - 5, 5, H - 5, 260], 'out over the page from the right edge, Arc\'s panel 5 pt in');
+          assert.deepEqual([out.right, out.top, out.bottom, out.width], [W - 8, 8, H - 8, 260], 'out over the page from the right edge, on the page card');
           assert.deepEqual(await layout(), hiddenLeft, 'moving nothing');
           await page.evaluate(() => T.rtSetUi({ sidebar: null }));
           await page.mouse.move(640, 400);
@@ -2165,12 +2164,14 @@ for (const [engineName, engine] of ENGINES) {
         await watch();
         await ev(() => T.rtSetUi({ menu: null }));
         await gone([]);
-        // The peek: Arc's spring out and back in, one cubic-bezier() a little past its end (236 ms).
-        await ev(() => T.mountRuntime({ width: 1280, height: 800, mode: 'inpage', container: 'document', settings: { sidebarPinnedOpen: false } }));
-        const feel = () => ev(() => { const s = getComputedStyle(document.querySelector('.margin-sidebar')!); return [s.transitionDuration.split(', ')[0], /^cubic-bezier\(0\.324, 0\.59, 0\.09, 1\.144\)/.test(s.transitionTimingFunction) || s.transitionTimingFunction]; });
-        const hidden = await feel();
-        await ev(() => T.rtSetUi({ sidebar: 'peek' }));
-        assert.deepEqual([hidden, await feel()], [['0.236s', true], ['0.236s', true]], 'in and out alike');
+        // The peek: Arc's spring out and back in, one cubic-bezier() a little past its end (236 ms); on the page card not past it.
+        const feel = () => ev(() => { const s = getComputedStyle(document.querySelector('.margin-sidebar')!); return [s.transitionDuration.split(', ')[0], s.transitionTimingFunction.split(/, (?=[a-z])/)[0]]; });
+        for (const [frameWhenHidden, curve] of [[true, 'cubic-bezier(0.3, 0.45, 0.1, 1)'], [false, 'cubic-bezier(0.324, 0.59, 0.09, 1.144)']] as const) {
+          await ev((frameWhenHidden) => T.mountRuntime({ width: 1280, height: 800, mode: 'inpage', container: 'document', settings: { sidebarPinnedOpen: false, frameWhenHidden } }), frameWhenHidden);
+          const hidden = await feel();
+          await ev(() => T.rtSetUi({ sidebar: 'peek' }));
+          assert.deepEqual([hidden, await feel()], [['0.236s', curve], ['0.236s', curve]], 'in and out alike');
+        }
         await ev(() => T.rtSetUi({ sidebar: null }));
         await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
         // (Mounted again as the "+" test left it: the next test starts there.)
