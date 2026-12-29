@@ -192,7 +192,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.deepEqual(await page.evaluate(() => [(window as any).opened, (window as any).revealed]), ['opaque', 'opaque']);
         await activity.getByRole('button', { name: 'Pages', exact: true }).click();
         await activity.getByText('Download requested ·', { exact: false }).waitFor();
-        await activity.getByText('Files', { exact: true }).click();
+        await activity.getByRole('button', { name: 'Files', exact: true }).click();
         await activity.getByText('Stop Showing').click();
         await activity.getByText('Photo.jpg').waitFor({state:'detached'});
         await activity.getByText('Done').click();

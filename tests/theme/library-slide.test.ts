@@ -21,10 +21,11 @@ const slide = (page: import('playwright').Page, action: string, right: boolean) 
     const p = root.hasAttribute('m-library-swipe') ? parseFloat(root.style.getPropertyValue('--m-library-progress')) : null;
     const r = find('.page')!.getBoundingClientRect(), s = side.getBoundingClientRect();
     const out = getComputedStyle(side).visibility === 'hidden' ? 0 : right ? wide - Math.max(0, s.left) : Math.min(s.right, wide);
-    // (Halfway down: a look's bars over the page's top and bottom belong there.)
-    const y = innerHeight * 0.55, seen = (e: Element | null): boolean => !e || (getComputedStyle(e).opacity !== '0' && seen(e.parentElement));
+    // (Halfway down: a look's bars over the page's top and bottom belong there. The edge's handle draws nothing, and a dock that has
+    // all but faded as the page comes to its place is gone.)
+    const y = innerHeight * 0.55, seen = (e: Element): number => +getComputedStyle(e).opacity * (e.parentElement ? seen(e.parentElement) : 1);
     const over = root.hasAttribute('m-library-over') && p !== null ? [8, 40, 90, 140, 200].map((x) => (root.getRootNode() as ShadowRoot).elementFromPoint(right ? r.right - x : r.left + x, y))
-      .find((e) => e && side.contains(e) && e !== side && seen(e)) : null;
+      .find((e) => e && side.contains(e) && e !== side && !e.matches('.resizer') && seen(e) > 0.1) : null;
     const head = [...side.querySelectorAll('.top button')].map((e) => e.getBoundingClientRect()).map((b) => right ? wide - b.right : b.left);
     all.push({ p, near: right ? wide - r.right : r.left, width: r.width, out, over: over ? `${over.localName}.${over.classList}` : '', head });
   };
