@@ -12,6 +12,7 @@ import { library, mountSpaces, type Space } from './spaces-fixture.ts';
 import { scaled } from '../support/wait.ts';
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
+const METERS: Readonly<Record<string, string>> = { crowd: 'crowd-run', dots: 'dots-level-a', omarchy: 'omarchy-dots' };
 const THEMES = themesInScope(PACKAGE_THEMES, (t) => t), SOON = { timeout: scaled(15000) };
 /** The space beside it: the next theme, so each is drawn as one once (alone: one whose rows move while they load). */
 const beside = (theme: string) => (THEMES.length > 1 ? THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length] : theme === 'dots' ? 'crowd' : 'dots');
@@ -35,7 +36,8 @@ const endless = async (page: Page) => {
       const effect = a.effect as KeyframeEffect, el = effect.target;
       if (a.timeline !== document.timeline || effect.getComputedTiming().endTime !== Infinity || !el?.checkVisibility()) continue;
       const r = el.getBoundingClientRect();
-      const seen = el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+      // A loading mark can light one part at a time. A dark quarter of a visible mark isn't a hidden row.
+      const seen = el.checkVisibility({ visibilityProperty: true }) && (el.closest('.busy') ?? el).checkVisibility({ opacityProperty: true })
         && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight;
       const where = root instanceof ShadowRoot ? ` in ${root.host.closest('margin-next-space, [data-downloads]')?.localName ?? 'a panel'}` : '';
       const name = `${(a as CSSAnimation).animationName} on ${el.localName}.${el.getAttribute('class') ?? ''}${effect.pseudoElement ?? ''}${where}`;
@@ -85,7 +87,16 @@ for (const [name, engine] of ENGINES) test(`a theme's loops move only in sight, 
       found.push(...(await endless(page)).running.map((l) => `${theme}, at rest: ${l}`));
       await say(true, true);
       const docked = await look('docked');
-      if (theme === 'crowd' && !docked.some((l) => l.startsWith('crowd-run on '))) found.push('Crowd: the meter stopped');
+      const meter = METERS[theme];
+      if (meter) {
+        // These players show the meter only while the controls are in use.
+        await page.evaluate(() => {
+          const r = document.querySelector('.mini-player')!.getBoundingClientRect();
+          (window as any).send('hoverAt', { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+        });
+        if (!(await look('over the player')).some((l) => l.startsWith(meter + ' on '))) found.push(`${theme}: the meter stopped`);
+        await page.evaluate(() => (window as any).send('hoverAt', { x: 800, y: 400 }));
+      }
       if (!docked.some((l) => l.startsWith('coming on '))) found.push(`${theme}: no moving download card`);
       await page.evaluate(() => (window as any).marginApp.devDispatch('library.open'));
       await page.waitForFunction(() => !!document.querySelector('.library-open'), undefined, SOON);
