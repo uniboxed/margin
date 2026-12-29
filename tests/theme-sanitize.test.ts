@@ -450,6 +450,8 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   const settingsTab = ['settings.category'];
   // A theme per space (2026-11-20): the editor's theme, a space's menu's and Settings' Theme.
   const spaceThemes = ['editor.theme', 'space.setTheme'];
+  // The first start, and bringing things from another browser (2026-12-29).
+  const firstStart = ['setup.open', 'import.open'];
   // A space's icon picked, its browser profile, its deleting asked about (2026-12-28).
   const spaceEdits = ['space.icon', 'editor.profile', 'space.setProfile', 'space.askDelete'];
   // Track 2 M2.1 (Arc QoL): copy URL, duplicate, mute, unload/sleep, reopen last archived (a toast goes by itself: no close).
@@ -502,7 +504,7 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   const undo = ['undo', 'toast.run', 'pin.toTabs', 'pin.moveToSpace', 'folder.moveToSpace', 'favorite.addAt', 'favorite.addPinAt', 'favorite.pinAt', 'favorite.toTabs', 'split.addPin', 'split.addFavorite', 'pin.toTabsAt', 'favorite.toTabsAt', 'split.dropPin', 'split.dropFavorite'];
   // A browser's private window (⇧⌘N, 2026-12-29): its row's two, and what the menus open one with.
   const privates = ['private.new', 'private.show', 'private.close', 'private.tab', 'private.pin', 'private.favorite', 'private.archived', 'private.preview'];
-  assert.deepEqual(Object.keys(ACTIONS).sort(), [...plan, ...privates, ...undo, ...stop, 'palette.run', ...step2, ...step3, ...step4, ...settingsTab, ...spaceThemes, ...spaceEdits, ...arcQol, ...arcM22, ...arcM23, ...arcM24, ...arcM25, ...arcM26, ...arcM27, ...arcM29, ...arcM210, ...flexSplit, ...arcEnds, ...themeStore, ...narrowPane, ...askPanel, ...commandBar, ...scope, ...history, ...pip, ...windowButtons, ...quickBar].sort());
+  assert.deepEqual(Object.keys(ACTIONS).sort(), [...plan, ...privates, ...undo, ...stop, 'palette.run', ...step2, ...step3, ...step4, ...settingsTab, ...spaceThemes, ...firstStart, ...spaceEdits, ...arcQol, ...arcM22, ...arcM23, ...arcM24, ...arcM25, ...arcM26, ...arcM27, ...arcM29, ...arcM210, ...flexSplit, ...arcEnds, ...themeStore, ...narrowPane, ...askPanel, ...commandBar, ...scope, ...history, ...pip, ...windowButtons, ...quickBar].sort());
   assert.ok(isAction('tab.activate'));
   assert.equal(isAction('toString'), false);
   assert.equal(isAction('__proto__'), false);
