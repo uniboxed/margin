@@ -204,6 +204,9 @@
    or white as a site's. */
 .macintosh .mac-sign { position: relative; display: block; overflow: hidden; background: #fff; color: #000; font-style: normal; text-align: center; filter: var(--bit); mix-blend-mode: difference; }
 .macintosh .mac-sign::after { content: ""; position: absolute; inset: 0; background: var(--dither); }
+/* On a yellow tile the mark can be dark or white. Check the middle tones so that both marks keep their edges. */
+.macintosh .avatar.mac-sign { --dither: repeating-conic-gradient(rgb(0 0 0 / 44%) 0 25%, transparent 0 50%) 0 0 / 2px 2px; }
+.macintosh .avatar > img { display: block; width: 100%; height: 100%; object-fit: contain; }
 
 /* A scroll bar: 16 wide, hollow arrows at its ends; the pattern and a white box only when there's more to see. */
 .macintosh .mac-scroll::-webkit-scrollbar { width: 16px; height: 16px; background: var(--wht); }

@@ -86,20 +86,7 @@
 .arcadia.nextstep .library .lc-add:hover { background: #bbbbbb; }
 .arcadia.nextstep .library .lc-add:active { background: #ffffff; box-shadow: inset 1px 1px 0 #555555, 0 0 0 1px #000000; }
 .arcadia.nextstep .library .lc-add:focus-visible { outline: 1px dotted #000000; outline-offset: -4px; }
-.nextstep .lib-card { --solid: var(--p-gem); position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 208px; min-height: 168px; max-height: 100%; border-right: 1px solid #000000; background: var(--n-list); }
-.nextstep .lib-card:nth-of-type(8n+2) { --solid: var(--p-ball); }
-.nextstep .lib-card:nth-of-type(8n+3) { --solid: var(--p-pyr); }
-.nextstep .lib-card:nth-of-type(8n+4) { --solid: var(--p-box); }
-.nextstep .lib-card:nth-of-type(8n+5) { --solid: var(--p-can); }
-.nextstep .lib-card:nth-of-type(8n+6) { --solid: var(--p-cone); }
-.nextstep .lib-card:nth-of-type(8n+7) { --solid: var(--p-ring); }
-.nextstep .lib-card:nth-of-type(8n+8) { --solid: var(--p-star); }
-.nextstep .lib-card[data-mark="◆"] { --solid: var(--p-gem); }
-.nextstep .lib-card[data-mark="●"] { --solid: var(--p-ball); }
-.nextstep .lib-card[data-mark="▲"] { --solid: var(--p-pyr); }
-.nextstep .lib-card[data-mark="■"] { --solid: var(--p-box); }
-.nextstep .lib-card[data-mark="★"] { --solid: var(--p-star); }
-.nextstep .lib-card[data-mark="○"] { --solid: var(--p-ring); }
+.nextstep .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 208px; min-height: 168px; max-height: 100%; border-right: 1px solid #000000; background: var(--n-list); }
 .nextstep .lib-card:not(.iconless, [data-mark="◆"], [data-mark="●"], [data-mark="▲"], [data-mark="■"], [data-mark="★"], [data-mark="○"]) .chip-icon { display: block; font-weight: 400; }
 .nextstep .lib-card:not(.iconless, [data-mark="◆"], [data-mark="●"], [data-mark="▲"], [data-mark="■"], [data-mark="★"], [data-mark="○"]) .nx-plate::before { display: none; }
 .nextstep .lc-head { position: relative; flex: none; height: 76px; border-bottom: 1px solid var(--n-lo); box-shadow: 0 1px 0 var(--n-hi); cursor: grab; }

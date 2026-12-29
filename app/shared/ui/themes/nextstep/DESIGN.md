@@ -17,7 +17,7 @@ What the real system never had is marked *own*: it's made from its pieces. All p
 | Keys | 24 px high; navigation 26 × 24 |
 | Fields | 2 px `#555` top and left, white bottom and right; 24 px, 32 px in Find or Open |
 | Scroller | 18 px and a line, always at the left; both arrows below; no knob when nothing scrolls |
-| Dock | tiles 64 × 64, touching, 3 px from the edge |
+| Dock | tiles 64 × 64, touching, 3 px from the edge. Over the page they fill the width of each column |
 | Between things | 8 px of workspace |
 | Corners | square; round (5 px) only on the white plate of a chosen place |
 
@@ -38,7 +38,7 @@ black at the top and left, white at the bottom and right.
 | In Margin | There |
 |---|---|
 | The bar's buttons | the main menu, a column of words ([desktop](https://guidebookgallery.org/pics/gui/desktop/full/openstep42.png)) |
-| The sidebar | the File Viewer, its shelf the spaces, one row without names; out over the page the menu is folded to its title ([File Viewer](https://guidebookgallery.org/pics/gui/system/managers/filemanager/openstep42.png)) |
+| The sidebar | the File Viewer, one shelf of spaces without names, Ask beside it while it scrolls; out over the page the menu is folded to its title ([File Viewer](https://guidebookgallery.org/pics/gui/system/managers/filemanager/openstep42.png)) |
 | Favorites, clock, Archived Tabs | the Dock; its recycler |
 | Player | [CD Player](https://guidebookgallery.org/pics/gui/applications/multimedia/cdplayer/openstep42.png), beside the menu in a roomy window, otherwise a strip under it with its well and the key at work, the rest folded under them |
 | Command bar, the empty page, a quick window | the [Finder panel](https://guidebookgallery.org/pics/gui/system/features/search/openstep42.png) ("Find or Open") |
