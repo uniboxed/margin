@@ -43,7 +43,7 @@
 .arcadia.fluent .window-button:focus-visible svg { outline: 0; }
 
 /* Another window in front: the bar's words and signs quieter, still there to press. */
-.fluent .strip:not([data-front]) :is(.keep-open, .nav, .add, .chip-name):not(:hover) { color: var(--muted); }
+.fluent .strip:not([data-front]) :is(.keep-open, .nav, .add):not(:hover) { color: var(--muted); }
 .fluent .strip:not([data-front]) .chip.active .chip-face::after { background: var(--muted); }
 
 /* Out over the page: a flyout's head. The pane's button and the window's cells (a drag between them moves the window), then
