@@ -859,6 +859,7 @@ function makeNextSpaces() {
       // through that colour, and Settings went before the next theme's came, the bare ground between, 2026-12-28.)
       return page ? [...cardParts(page).slice(1).filter((p) => !p.localName.startsWith('m-')), ...[...page.querySelectorAll<HTMLElement>('m-pane, m-pane-card')].filter((p) => !p.childElementCount)] : [];
     },
+    panels: (of) => { const its = of ?? runtime; return its?.vm?.window.sidebar === 'peek' ? its.view.marked('m-swipe', 'spaces') as HTMLElement[] : []; },
     floats,
     rings: (of) => [...((of ?? runtime)?.view.pageEl?.querySelectorAll('m-pane[m-focused]') ?? [])].map((p) => p.getBoundingClientRect()),
     cut: (path, ground) => {

@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { chromium, webkit, type Browser } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeDir, themeForPage, themesInScope } from './package.ts';
-import { mountSpaces } from './spaces-fixture.ts';
+import { made, mountSpaces } from './spaces-fixture.ts';
+import { holdClock } from './film-spaces.ts';
 import { openRoots } from './store-page.ts';
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness, HarnessRt } from './harness.ts';
@@ -261,6 +262,43 @@ for (const [name, engine] of ENGINES) test(`a space of another theme chosen in i
     assert.deepEqual(await page.evaluate(() => [...new Set((window as any).seen)]), ['peek'], 'in every frame');
     await to(900, 400);
     await page.waitForFunction(() => document.querySelector('[data-sidebar]')?.getAttribute('data-sidebar') === 'hidden');
+    assert.deepEqual(errors, []);
+  });
+  // (It was drawn ahead with the sidebar hidden: that slid in, see-through, over the one there. And what of the old one is beside
+  // a narrower new one stood there to the last frame.)
+  await t.test('the next theme\'s sidebar comes in where it is, the one before gone as it\'s in', async (t) => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'no-preference' });
+    t.after(() => page.close());
+    page.setDefaultTimeout(scaled(10_000));
+    const errors = await mountSpaces(page, { spaces: [{ id: 'home', theme: 'arcadia' }, { id: 'work', theme: 'macintosh' }], settings: { sidebarPinnedOpen: false } });
+    await made(page);
+    await holdClock(page);
+    const tick = () => page.evaluate(async () => {
+      const w = window as any;
+      await w.tick(16);
+      const el = [...document.querySelectorAll<HTMLElement>('margin-next-space')].find((el) => el.style.visibility === 'visible' && !el.hasAttribute('m-ready'));
+      const opacity = (el: Element) => Number(getComputedStyle(el).opacity), side = (r: ParentNode) => r.querySelector('.margin-sidebar')!;
+      return { drawn: w.marginApp.stats().themeDrawn as string, in: el ? opacity(el) : 0, left: el ? side(w.roots.get(el.firstElementChild)).getBoundingClientRect().left : null, old: opacity(side(document)) };
+    });
+    for (const x of [600, 0, 100]) { await page.evaluate((x) => (window as any).send('pointer', { x, y: 400 }), x); for (let i = 0; i < 20; i++) await tick(); }
+    await page.evaluate(() => (window as any).marginApp.devDispatch('space.switch', 'work'));
+    const seen = [];
+    for (let i = 0; i < 90 && seen.at(-1)?.drawn !== 'macintosh'; i++) seen.push(await tick());
+    const coming = seen.filter((f) => f.in > 0 && f.in < 1);
+    assert.ok(coming.length > 10 && seen.at(-1)!.drawn === 'macintosh', `${coming.length} frames of it coming in`);
+    const place = await page.evaluate(() => document.querySelector('.margin-sidebar')!.getBoundingClientRect().left);
+    assert.deepEqual(coming.filter((f) => Math.abs(f.left! - place) > 0.5).map((f) => [f.in, f.left]), [], `at ${place} in every frame`);
+    assert.ok(coming.every((f) => f.in > 0.7 || f.old === 1), 'the one before whole under it at first');
+    assert.ok(coming.at(-1)!.old < 0.25, `and nearly gone in its last frame: ${coming.at(-1)!.old}`);
+    // Turned round while that goes: it's all there again.
+    await page.evaluate(() => (window as any).marginApp.devDispatch('space.switch', 'home'));
+    let now = await tick();
+    for (let i = 0; i < 90 && now.old > 0.6; i++) now = await tick();
+    assert.ok(now.old <= 0.6 && now.in < 1 && now.drawn === 'macintosh', `on its way: ${JSON.stringify(now)}`);
+    await page.evaluate(() => (window as any).marginApp.devDispatch('space.switch', 'work'));
+    for (let i = 0; i < 90 && now.in > 0; i++) now = await tick();
+    assert.deepEqual([now.drawn, now.in, now.old], ['macintosh', 0, 1]);
+    assert.equal(await page.evaluate(() => document.querySelector<HTMLElement>('.margin-sidebar')!.style.animation), '');
     assert.deepEqual(errors, []);
   });
 });

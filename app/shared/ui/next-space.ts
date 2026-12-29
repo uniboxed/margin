@@ -45,6 +45,9 @@ const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t 
 const CURVE = 'cubic-bezier(0.3333, 0, 0.6667, 1)'; // (that very curve; as a `linear()`, WebKit moves it itself: shared/space-swipe.ts `bezierOf`)
 // The part of the card's way that its shadow takes to go, and to come.
 const RIM = 0.4;
+// The sidebar out over the page, from here on: nearly all under the next theme's by then, it goes. (Till the end, what of it is
+// beside a narrower one stood there, then was gone at once, 2026-12-29.)
+const PANEL = 0.7;
 // A whole one whose theme never comes (refused, another chosen meanwhile) goes back by itself after this long.
 const WHOLE_MAX_MS = 4000;
 // A split's windows are laid out under a screen the app holds still: what began before would stand, then jump.
@@ -70,6 +73,9 @@ const SHEETS = ['a', 'b'].map((n) => `@keyframes m-next-${n} { from { opacity: v
 const REST = 'position:fixed;inset:0;display:block;margin:0;padding:0;border:0;pointer-events:none;contain:strict;visibility:hidden;opacity:0;';
 const INNER = 'position:absolute;inset:0;display:block;margin:0;padding:0;border:0;contain:strict;';
 const GROUND = 'position:fixed;inset:0;z-index:-2147483647;pointer-events:none;display:none;';
+// (Nothing in the still drawing goes from one look to another by itself: a sidebar brought out since it was made slid in, half
+// seen, over the one there, as the drawing came in, 2026-12-29.)
+const STILL = '*, *::before, *::after { transition: none !important; }';
 // (A layer of its own under the drawing: a plain colour, its opening a shape over it, so the opening moves and nothing is painted. In
 // the drawing itself, all of that was painted anew for each step.)
 const UNDER = 'position:absolute;inset:0;z-index:-1;pointer-events:none;display:none;will-change:transform;';
@@ -103,7 +109,7 @@ type Layer = {
 
 export type NextSpaces = ReturnType<typeof createNextSpaces>;
 
-export function createNextSpaces({ doc, host, make, on, less, themeFor, live, openings, measure, edges, rings, floats, cut, remeasure, conceal, style, effects, picture, pointer, press, cameIn, begun, ownPage, ahead, log }: {
+export function createNextSpaces({ doc, host, make, on, less, themeFor, live, openings, measure, edges, panels, rings, floats, cut, remeasure, conceal, style, effects, picture, pointer, press, cameIn, begun, ownPage, ahead, log }: {
   doc: Document,
   host: StillHost,
   /** `createRuntime`, given (this module is one of its own parts). */
@@ -122,6 +128,8 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   measure(runtime: Runtime | null): Geometry | null,
   /** What a theme draws round its card and round a split's panes, their shadows and rings; null: the page's own. */
   edges(runtime: Runtime | null): HTMLElement[],
+  /** A drawing's sidebar while it's out over the page; null: the page's own. */
+  panels(runtime: Runtime | null): HTMLElement[],
   /** Whether something of the page's floats over its page area now (the sidebar out over it, the command bar, a menu): nothing is
    *  cut through that, each drawing's card is as it is. */
   floats(): boolean,
@@ -170,7 +178,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   // The one painted already with nothing going on (`warmUp`), so a slide has no such work in it: while the pointer is over what
   // slides, as it is for a swipe or a press on a space's chip. One at the most, and none COOL_MS after it has gone: it's as much memory as the window.
   let warm: Layer | null = null, near = false, coolTimer: ReturnType<typeof setTimeout> | null = null;
-  let sheet: CSSStyleSheet | null = null;
+  let sheet: CSSStyleSheet | null = null, stillSheet: CSSStyleSheet | null = null;
   let turn = 0; // (which of the two names is next)
   let pictured = 0; // the app's picture over the window, by its number (`Cover.up`); 0: none of this one's
 
@@ -275,8 +283,10 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
       sheet = new (doc.defaultView as Window & typeof globalThis).CSSStyleSheet();
       sheet.replaceSync(SHEETS);
       doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
+      stillSheet = new (doc.defaultView as Window & typeof globalThis).CSSStyleSheet();
+      stillSheet.replaceSync(STILL);
     }
-    root.adoptedStyleSheets = [sheet];
+    root.adoptedStyleSheets = [sheet, stillSheet!];
     doc.documentElement.append(el);
     const layer = { el, inner, root, theme, space, ground, raw: null, state: null, shown: false, from: 0, to: 0, at: 0, ms: 0, circle: null, hover: [], rings: [], scheme: null, made: [] } as unknown as Layer;
     try {
@@ -543,10 +553,10 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   // The card's shadow (a pane's ring) in each theme stays where that theme's card is: gone before the card is far from the old one, in as it
   // comes to the new one.
   type Edge = { els: HTMLElement[], from: number, to: number, at: number, ms: number };
-  const rims: { old: Edge | null, next: Edge | null } = { old: null, next: null };
+  const rims: { old: Edge | null, next: Edge | null, panel: Edge | null } = { old: null, next: null, panel: null };
   const rimAt = (e: Edge | null, rest: number) => (e ? e.from + (e.to - e.from) * Math.min(1, Math.max(0, (performance.now() - e.at) / e.ms)) : rest);
-  function rim(which: 'old' | 'next', els: HTMLElement[], to: number, wait: number, ms: number) {
-    const was = rims[which], from = rimAt(was, (which === 'old') === (to === 0) ? 1 : 0);
+  function rim(which: 'old' | 'next' | 'panel', els: HTMLElement[], to: number, wait: number, ms: number) {
+    const was = rims[which], from = rimAt(was, (which !== 'next') === (to === 0) ? 1 : 0);
     for (const el of was?.els ?? []) if (!els.includes(el)) unrim(el);
     rims[which] = { els, from, to, at: performance.now() + wait, ms };
     const name = `m-next-${'ab'[turn++ % 2]}`;
@@ -557,6 +567,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     }
   }
   function unrim({ style }: HTMLElement) { for (const p of ['animation', '--m-next-from', '--m-next-to']) style.removeProperty(p); }
+  function unpanel() { rims.panel?.els.forEach(unrim); rims.panel = null; }
   /** The card begins its way to `to` from where it is (the page's own place, at rest); `at`: later (Infinity: not yet). */
   function move(to: Geometry | null, ms: number, at = performance.now()) {
     const own = measure(null), from = area() ?? own, top = aim ?? stack[stack.length - 1];
@@ -608,7 +619,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
       const late = now - began;
       for (const l of stack) l.at += late;
       if (way) way.at += late;
-      for (const e of [rims.old, rims.next]) if (e) e.at += late;
+      for (const e of [rims.old, rims.next, rims.panel]) if (e) e.at += late;
     }
     const over = now >= top.at + top.ms && (!way || now >= way.at + way.ms);
     if (over) return arrive();
@@ -637,6 +648,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     if (!way && g) host.reportLayout({ ...g, pageHosted: windowThere(aim) }, { motion: true }); // (its colours round the card)
     bring(aim, 1, 0);
     conceal(true);
+    unpanel();
     holdTurn(false);
     for (const l of stack) if (l !== aim) hide(l);
     stack = [aim];
@@ -661,6 +673,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     aim = null;
     whole = taken = false;
     if (!sliding) holdTurn(false); // (else as that slide ends)
+    unpanel();
     conceal(false);
     for (const l of layers) hide(l);
     stack = [];
@@ -751,6 +764,8 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
       move(to, less() ? 0 : BLEND_MS);
       bring(layer, 1, comes);
       if (!comes) conceal(true);
+      const out = comes ? [null, ...stack.filter((l) => l !== layer).map((l) => l.runtime)].flatMap(panels) : [];
+      if (out.length) rim('panel', out, 0, Math.round(comes * PANEL), Math.round(comes * (1 - PANEL)));
       cameIn?.(layer.runtime);
       go(ms);
     };
@@ -808,6 +823,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     const ms = less() ? LESS_MS : Math.round(60 + BACK_MS * most * 0.7);
     if (held) move(measure(null), ms);
     for (const l of stack) bring(l, 0, ms);
+    if (rims.panel) rim('panel', rims.panel.els, 1, 0, Math.round(ms * (1 - PANEL)));
     cameIn?.(null);
     go(ms);
   }

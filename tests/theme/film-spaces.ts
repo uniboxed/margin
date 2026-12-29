@@ -1,6 +1,6 @@
 // A film strip of a switch between two spaces of different themes, frame by frame, for the eye:
 //   node tests/theme/film-spaces.ts --from arcadia --to luna [--way swipe|click|key] [--dark] [--step 16] [--out folder]
-//     [--from-page themes] [--to-page settings] (one of Margin's own pages there) [--hidden] (the sidebar)
+//     [--from-page themes] [--to-page settings] (one of Margin's own pages there) [--hidden | --peek] (the sidebar, or that out over the page)
 // Margin's real page with Margin.app's part played (spaces-fixture.ts) and a window of an app's under it, its clock held:
 // every timer, frame and CSS animation runs by the step, so each picture is what's on screen at that moment. Writes one
 // PNG a frame, and them all on one sheet.
@@ -75,9 +75,9 @@ async function windowUnder(page: Page, dark: boolean, latency: number) {
   }, [PAGE_CSS, PAGES.article, PAGES.chart, dark, latency] as const);
 }
 
-export type FilmOptions = { from: string, to: string, way?: 'swipe' | 'click' | 'key', dark?: boolean, step?: number, engine?: 'webkit' | 'chromium', scale?: number, size?: [number, number], spaces?: Space[], more?: SpacesOptions, less?: boolean, latency?: number, frames?: number, meanwhile?: (page: Page, frame: number, ms: number) => Promise<void> };
+export type FilmOptions = { from: string, to: string, way?: 'swipe' | 'click' | 'key', dark?: boolean, step?: number, engine?: 'webkit' | 'chromium', scale?: number, size?: [number, number], spaces?: Space[], more?: SpacesOptions, less?: boolean, peek?: boolean, latency?: number, frames?: number, meanwhile?: (page: Page, frame: number, ms: number) => Promise<void> };
 /** The frames of a switch: when each was (ms from the lift, or the press), and its picture. */
-export async function film({ from, to, way = 'swipe', dark = false, step = 16, engine = 'webkit', scale = 1, size = [1280, 800], spaces, more = {}, less = false, latency = 40, frames = 80, meanwhile }: FilmOptions): Promise<{ ms: number, png: Buffer }[]> {
+export async function film({ from, to, way = 'swipe', dark = false, step = 16, engine = 'webkit', scale = 1, size = [1280, 800], spaces, more = {}, less = false, peek = false, latency = 40, frames = 80, meanwhile }: FilmOptions): Promise<{ ms: number, png: Buffer }[]> {
   const browser = await (engine === 'webkit' ? webkit : chromium).launch({ headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: scale, colorScheme: dark ? 'dark' : 'light', reducedMotion: less ? 'reduce' : 'no-preference' });
@@ -85,6 +85,8 @@ export async function film({ from, to, way = 'swipe', dark = false, step = 16, e
     if (from !== to) await made(page); // (nothing drawn ahead in the page's own theme)
     await windowUnder(page, dark, latency);
     await holdClock(page);
+    // (Out by the pointer at the edge, then on it.)
+    if (peek) for (const x of [600, 0, 100]) { await page.evaluate((x) => (window as any).send('pointer', { x, y: 400 }), x); for (let i = 0; i < 10; i++) await page.evaluate(() => (window as any).tick(16)); }
     for (let i = 0; i < 20; i++) await page.evaluate(() => (window as any).tick(16));
     const out: { ms: number, png: Buffer }[] = [];
     const shoot = async (ms: number) => { out.push({ ms, png: await page.screenshot({ caret: 'hide' }) }); };
@@ -134,8 +136,8 @@ if (import.meta.filename === process.argv[1]) {
   const out = join(arg('out') ?? 'dist/film', `${from}-${to}-${way}${dark ? '-dark' : ''}${arg('name') ? `-${arg('name')}` : ''}`);
   const own = (theme: string, color: string, id: string): Space => ({ id, theme, color, name: id === 'home' ? 'Home' : 'Studio', page: (arg(id === 'home' ? 'from-page' : 'to-page') ?? undefined) as Space['page'], ...(process.argv.includes('--backgrounds') ? { background: backgroundOf({ colors: [color], appearance: dark ? 'dark' : 'light' }) } : {}) });
   mkdirSync(out, { recursive: true });
-  const frames = await film({ from, to, way, dark, step: Number(arg('step') ?? 16), engine: arg('engine') === 'chromium' ? 'chromium' : 'webkit', scale: Number(arg('scale') ?? 1), less: process.argv.includes('--less'),
-    spaces: [own(from, '#6c5ce7', 'home'), own(to, '#0a9d6c', 'work')], more: { settings: { pageToolbar: process.argv.includes('--toolbar'), ...(process.argv.includes('--hidden') ? { sidebarPinnedOpen: false } : {}), ...(arg('transition') ? { spaceTransition: arg('transition') } : {}) }, ...(process.argv.includes('--split') ? { split: 'work', crowded: false } : {}) } });
+  const frames = await film({ from, to, way, dark, step: Number(arg('step') ?? 16), engine: arg('engine') === 'chromium' ? 'chromium' : 'webkit', scale: Number(arg('scale') ?? 1), less: process.argv.includes('--less'), peek: process.argv.includes('--peek'),
+    spaces: [own(from, '#6c5ce7', 'home'), own(to, '#0a9d6c', 'work')], more: { settings: { pageToolbar: process.argv.includes('--toolbar'), ...(process.argv.includes('--hidden') || process.argv.includes('--peek') ? { sidebarPinnedOpen: false } : {}), ...(arg('transition') ? { spaceTransition: arg('transition') } : {}) }, ...(process.argv.includes('--split') ? { split: 'work', crowded: false } : {}) } });
   for (const [i, f] of frames.entries()) writeFileSync(join(out, `${String(i).padStart(3, '0')}-${f.ms}ms.png`), f.png);
   writeFileSync(join(out, 'sheet.png'), await sheetOf(frames));
   console.log(`${frames.length} frames in ${out}`);
