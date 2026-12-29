@@ -305,7 +305,7 @@ for (const [name, engine] of ENGINES) test(`a theme's page while things change r
     await page.waitForFunction(() => (window as any).asked === 1);
     await store(page).locator('[data-key="mode:dark"]').focus();
     await store(page).locator('.one').evaluate((el) => { (window as any).was = el; });
-    for (let n = 0; n < 4; n++) { await changed(page, {}); await page.evaluate(() => new Promise((f) => setTimeout(f, 30))); }
+    for (let n = 0; n < 4; n++) { await changed(page, {}); await elapse(30, 'a negative check: longer than the answer takes, and it isn\'t asked for again'); }
     assert.deepEqual(await page.evaluate(() => [(window as any).asked, (window as any).was.isConnected]), [1, true], 'asked for once, its page the same');
     assert.equal((await seen(page)).keys, 'mode:dark');
     await page.keyboard.press('Escape');
