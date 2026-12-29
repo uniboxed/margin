@@ -92,11 +92,11 @@
 .arcadia.vercel:not([m-page-state="empty"]) .v-empty, .arcadia.vercel[m-starting] .v-empty, .vercel m-launcher:has(> *) ~ .v-empty { display: none; }
 .vercel .v-grid { position: absolute; inset: 0; pointer-events: none; }
 .vercel .v-grid i { position: absolute; background: var(--k-line); }
-.vercel .v-grid i:nth-child(1), .vercel .v-grid i:nth-child(2) { top: 0; bottom: 0; width: 1px; left: calc(50% - 200px); }
-.vercel .v-grid i:nth-child(2) { left: calc(50% + 199px); }
+.vercel .v-grid i:nth-child(1), .vercel .v-grid i:nth-child(2) { top: 0; bottom: 0; width: 1px; left: calc(50% - var(--cell-w) / 2); }
+.vercel .v-grid i:nth-child(2) { left: calc(50% + var(--cell-w) / 2 - 1px); }
 .vercel .v-grid i:nth-child(3), .vercel .v-grid i:nth-child(4) { left: 0; right: 0; height: 1px; top: calc(50% - 100px); }
 .vercel .v-grid i:nth-child(4) { top: calc(50% + 99px); }
-.vercel .v-empty-box { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; width: min(400px, 100%); height: 200px; padding: 24px; background: linear-gradient(var(--k-page-card), var(--k-page-card)) 1px 1px / calc(100% - 2px) calc(100% - 2px) no-repeat; text-align: center; font-size: 14px; line-height: 20px; }
+.vercel .v-empty-box { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; width: var(--cell-w); height: 200px; padding: 24px; background: linear-gradient(var(--k-page-card), var(--k-page-card)) 1px 1px / calc(100% - 2px) calc(100% - 2px) no-repeat; text-align: center; font-size: 14px; line-height: 20px; }
 .vercel .v-empty-box::before, .vercel .v-empty-box::after { content: ""; position: absolute; width: 17px; height: 17px; background: linear-gradient(var(--cross), var(--cross)) 50% / 100% 1px no-repeat, linear-gradient(var(--cross), var(--cross)) 50% / 1px 100% no-repeat; }
 .vercel .v-empty-box::before { left: -8px; top: -8px; }
 .vercel .v-empty-box::after { right: -8px; bottom: -8px; }
