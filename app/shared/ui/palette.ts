@@ -105,7 +105,7 @@ export function palette(ground: string, accent: string, dark: boolean, { strengt
     return {
       ink: until(lighter ? 0.95 : 0.26, Math.min(tint, 0.03), h, on, 7, lighter), muted: until(lighter ? 0.74 : 0.5, Math.min(tint, 0.04), h, on, 4.5, lighter),
       line: rgbToHex(oklch(sl + (lighter ? 0.1 : -0.1), Math.min(tint, 0.05), h)), accent: shown,
-      onAccent: ['#ffffff', '#111111', '#000000'].find((x) => contrast(a, rgb(x)) >= 4.5) ?? '#000000', accentInk: until(al, Math.min(ac, 0.17), ah, on, 4.5, lighter),
+      onAccent: ['#ffffff', '#111111', '#000000'].find((x) => contrast(a, rgb(x)) >= 4.5) ?? '#000000', accentInk: until(al, Math.min(ac, 0.17), ah, on, shaded ? 5.2 : 4.5, lighter),
     };
   };
   return { ground: under, surface, deep, ...inks(under, !light, gc, true, own), on: inks(surface, dark, Math.min(gc, dark ? 1 : 0.03)) };
