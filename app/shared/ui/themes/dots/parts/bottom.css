@@ -17,9 +17,9 @@
 @keyframes dots-round { to { transform: rotate(1turn); } }
 
 .dots .margin-sidebar .spaces { display: flex; align-items: center; justify-content: center; min-width: 0; height: 38px; padding: 0 4px; border-radius: 19px; background: var(--card); box-shadow: var(--line); }
-.dots .margin-sidebar .chip { flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 20px; max-width: 34px; height: 38px; padding: 0; font-size: 13px; line-height: 1; color: var(--k-fg); }
+.dots .margin-sidebar .chip { flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 16px; max-width: 34px; height: 38px; padding: 0; font-size: 13px; line-height: 1; color: var(--k-fg); }
 .dots .margin-sidebar .chip-face { position: relative; pointer-events: none; display: grid; grid-template: 100% / 100%; place-items: center; width: 100%; height: 100%; }
-.dots .margin-sidebar .chip-face::before { content: ""; position: absolute; left: calc(50% - 14px); top: 5px; width: 28px; height: 28px; border-radius: 14px; }
+.dots .margin-sidebar .chip-face::before { content: ""; position: absolute; inset: 5px max(-4px, 50% - 14px); border-radius: 14px; }
 .dots .margin-sidebar .chip.active .chip-face::before { background: var(--k-active); }
 .dots .margin-sidebar .chip:not(.active):hover .chip-face::before { background: var(--k-hover); }
 .dots .margin-sidebar .chip:not(.active):active .chip-face::before { background: var(--k-press); }
