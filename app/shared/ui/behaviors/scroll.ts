@@ -183,7 +183,7 @@ export function installScroll(rt: Rt) {
     // (Its `scroll-padding`: what the theme has lying over the list's ends, a player say.)
     const css = rt.win.getComputedStyle(el), above = parseFloat(css.scrollPaddingTop) || 0, below = parseFloat(css.scrollPaddingBottom) || 0;
     const height = at.offsetHeight, room = Math.min(height, Math.max(0, (el.clientHeight - above - below - height) / 2));
-    if (y >= el.scrollTop + above && y + height <= el.scrollTop + el.clientHeight - below) return null;
+    if (y + 1 >= el.scrollTop + above && y + height - 1 <= el.scrollTop + el.clientHeight - below) return null; // (laid out between points)
     return Math.max(0, y < el.scrollTop + above ? y - room - above : y + height + room + below - el.clientHeight);
   }
   function into(el: HTMLElement, at: HTMLElement) {
@@ -241,13 +241,14 @@ export function installScroll(rt: Rt) {
       saveTimer = null;
       void rt.host.send('setSidebarScroll', { top: 0, ...where() });
     },
-    /** What's in one of the list's rows brought into sight (a name about to be typed), at once. */
+    /** What's in one of the list's rows brought into sight (a name about to be typed), its row whole, at once. In sight
+     *  already it stays where it is, though its row may reach past the list's end: nothing moves as a name's edited. */
     reveal(at: Element) {
       const el = list();
       const own = view.behaviorAt(at, 'm-drag')?.el as HTMLElement | undefined;
       // (An open folder's element can hold its rows too: its name then.)
       const row = own && own.offsetHeight < 80 ? own : at as HTMLElement;
-      const to = el?.contains(row) ? outOfSight(el, row) : null;
+      const to = el?.contains(row) && outOfSight(el, at as HTMLElement) != null ? outOfSight(el, row) : null;
       if (el && to != null) { endFollow(); el.scrollTo({ top: to, behavior: 'instant' }); }
     },
     /** Whether a row of the list is out of its sight (none drawn: it is). */
