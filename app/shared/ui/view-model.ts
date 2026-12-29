@@ -68,6 +68,9 @@ export type UiState = {
     inPlace?: number | string | null,
     /** Opened to pick a split's new pane (⌃⇧= with nothing else to split with): what's taken opens beside the page in front. */
     split?: boolean,
+    /** The rows down to the chosen one, as they were when it was chosen (shared/search.ts `keptRow`): they stay in their
+     *  places, what comes late goes below them. None once something else is typed. */
+    kept?: string[],
     /** No completion in the field until the next character typed (a Backspace took it, as Arc's). */
     noComplete?: boolean,
     /** Searching a site (shared/site-search.ts: its id; `actions`, shared/search.ts ACTIONS_SCOPE: Margin's commands
@@ -1548,7 +1551,7 @@ export function paletteContext(ui: UiState, platform: ViewModelInput['platform']
   const features = platform?.features ?? null;
   return {
     windowId: ui.windowId ?? null, tabId: ui.tabId ?? null, inNewTab: !!ui.inNewTab, site: ui.palette?.site ?? null,
-    inPlace: ui.palette?.inPlace ?? null,
+    inPlace: ui.palette?.inPlace ?? null, kept: ui.palette?.kept,
     keyFor: commandKeysOf(state?.settings, features?.shortcuts ?? null),
     categories: settingsCategoriesOffered(features).map((c) => c.id),
     switching: ui.switchingTo === NEW_TAB ? null : ui.switchingTo ?? null,
