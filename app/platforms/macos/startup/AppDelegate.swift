@@ -308,7 +308,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             Diagnostics.note("\(others.count) file(s) handed to Margin: opened in \(browser.deletingPathExtension().lastPathComponent)")
         }
         guard !web.isEmpty else { return }
-        guard !ending else { return wanted(web) }
+        guard !ending.on else { return wanted(web) }
         guard idleCheck == nil else { return opens(web) }
         early += web
         if browserLaunch != nil { startShell() }
@@ -323,13 +323,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         // Margin's own window: in front, or a new one.
-        if ending { wanted() } else { showMarginWindow() }
+        if ending.on { wanted() } else { showMarginWindow() }
         return false
     }
 
     // Its Dock icon's menu, from wherever the person is. (Not as it goes: nothing opens then.)
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
-        guard !ending else { return nil }
+        guard !ending.on else { return nil }
         let menu = NSMenu()
         for (title, action) in [("New Window", #selector(dockNewWindow)), ("New Tab", #selector(dockNewTab))] { menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self }
         return menu
@@ -359,10 +359,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     // Asked for while it's ending, which takes a while with windows to give back (its Dock icon clicked, a link in another
     // app): this one can't open anything any more. Kept in a note, and Margin starts again as this one is gone.
-    private var ending = false, startsAgain = false
+    private var ending = Ending()
     private func wanted(_ links: [URL] = []) {
-        ReopenNote.leave(links: links.map(\.absoluteString))
-        startsAgain = true
+        ending.wants(links.map(\.absoluteString))
         Diagnostics.note("asked for while it quits\(links.isEmpty ? "" : " (\(links.count) link(s))"): Margin starts again once it's gone")
     }
     // (`then` once macOS has started it, or won't: a quit never waits for more. The new one waits for this one's end: `endOthers`.)
@@ -384,15 +383,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var signalled = false // a SIGTERM's quit: an installer's (scripts/app-swap.sh), or a newer Margin's endOthers
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let windows = shell.marginWindows
-        // (Asked again meanwhile: a logout, the Dock's Quit. It stays gone, whatever was asked for before that.)
-        if ending {
-            if startsAgain, !signalled { startsAgain = false; _ = ReopenNote.take() }
-            return .terminateLater
-        }
-        ending = true
         // (Quitting for another build with Margin's window open: that build opens its window: ReopenNote.swift.)
-        if signalled || bundle?.quitting == true, windows?.controllers.isEmpty == false {
-            ReopenNote.leave()
+        let update = signalled || bundle?.quitting == true, window = windows?.controllers.isEmpty == false
+        guard ending.asked(update: update, window: window) else { return .terminateLater }
+        if update, window {
             Diagnostics.note("Margin.app quits for another build with its window open: the next start opens its window")
         }
         let beat = QuitBeat.start()
@@ -405,8 +399,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             windows?.desktop?.giveBackNow()
             beat.stop()
             self.shell.library.flush() // (what its windows and its apps left as they went)
-            // (Quitting for another build: that one is started for it, and has the note.)
-            guard self.startsAgain, !self.signalled, self.bundle?.quitting != true else { return NSApp.reply(toApplicationShouldTerminate: true) }
+            guard self.ending.startsAgain(told: self.signalled) else { return NSApp.reply(toApplicationShouldTerminate: true) }
             self.startAgain { NSApp.reply(toApplicationShouldTerminate: true) }
         }
         if let windows { windows.quits(then: done) } else { done() }

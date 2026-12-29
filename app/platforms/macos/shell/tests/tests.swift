@@ -1090,13 +1090,24 @@ final class FakeRegistrar: HotKeyRegistrar {
     check("reopen note: one older than \(Int(ReopenNote.fresh)) s is stale (no window), and removed",
           ReopenNote.take(url: url, now: Date().addingTimeInterval(ReopenNote.fresh + 5)) == nil && !FileManager.default.fileExists(atPath: url.path))
     // Asked for while it still quits: its Dock icon, then links from other apps, each kept for the one that starts after it.
-    ReopenNote.leave(url: url)
-    ReopenNote.leave(links: ["https://a.test/one"], url: url)
-    ReopenNote.leave(links: ["https://b.test/two?x=1"], url: url)
-    ReopenNote.leave(url: url)
+    var ending = Ending(note: url)
+    check("ending: asked to quit: once, whatever asks again; nothing left, and not started again", ending.asked(update: false, window: true) && ending.on
+          && !ending.asked(update: false, window: true) && !ending.startsAgain(told: false) && ReopenNote.take(url: url) == nil)
+    ending.wants()
+    ending.wants(["https://a.test/one"])
+    ending.wants(["https://b.test/two?x=1"])
+    ending.wants()
     let mode = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.posixPermissions] as? Int
     check("reopen note: the links that came while it quit, in their order, its owner's alone to read", mode == 0o600 && ReopenNote.take(url: url) == ["https://a.test/one", "https://b.test/two?x=1"], "\(mode ?? 0)")
     check("reopen note: ...opened once", ReopenNote.take(url: url) == nil)
+    check("ending: asked for meanwhile: started again, its links there however long it took", ending.startsAgain(told: false) && ReopenNote.take(url: url) == ["https://a.test/one", "https://b.test/two?x=1"])
+    check("ending: ...not by itself when an installer or a newer Margin starts the next one", !ending.startsAgain(told: true) && ReopenNote.take(url: url) == nil)
+    ending.wants()
+    check("ending: another build in its place meanwhile: still started again", !ending.asked(update: true, window: true) && ending.startsAgain(told: false))
+    check("ending: ...a quit asked for after that: it stays gone, its note too", !ending.asked(update: false, window: true) && !ending.startsAgain(told: false) && ReopenNote.take(url: url) == nil)
+    var updated = Ending(note: url), closed = Ending(note: url)
+    check("ending: for another build, Margin's window open: left for that one, which starts by itself", updated.asked(update: true, window: true) && ReopenNote.take(url: url) == [] && !updated.startsAgain(told: false))
+    check("ending: ...with no window open: nothing", closed.asked(update: true, window: false) && ReopenNote.take(url: url) == nil)
     ReopenNote.leave(links: ["https://a.test/one"], url: url)
     check("reopen note: ...and never much later", ReopenNote.take(url: url, now: Date().addingTimeInterval(ReopenNote.fresh + 5)) == nil)
     check("reopen note: Application Support/Margin/reopen", ReopenNote.defaultURL.path.hasSuffix("Application Support/Margin/reopen"))
