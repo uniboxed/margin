@@ -1,0 +1,4 @@
+@layer margin-start {
+  /* Leave the last letters of the browser's name clear of the arrow. */
+  .ui-select { padding-inline-end: 24px; }
+}

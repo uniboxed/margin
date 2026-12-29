@@ -8,7 +8,7 @@
 .plasma :is(.mini-title, .mini-sub) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .plasma .mini-title { font-size: 13px; }
 .plasma .mini-sub { color: var(--k-muted); font-size: 11px; line-height: 14px; }
-.plasma .mini-controls { flex: none; display: flex; align-items: center; }
+.plasma .mini-controls { position: relative; flex: none; display: flex; align-items: center; }
 .plasma .margin-sidebar :is(.mini-btn, .mini-dismiss) { position: relative; flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 5px; color: var(--k-fg); outline: none; }
 .arcadia.plasma .mini-player :is(.mini-btn, .mini-dismiss) svg.k-i { width: 22px; height: 22px; opacity: 1; transform: none; }
 .plasma :is(.mini-btn):not(.muted) .k-off, .plasma .mini-btn.muted .k-i:not(.k-off) { display: none; }
@@ -16,10 +16,8 @@
 .plasma .margin-sidebar :is(.mini-btn, .mini-dismiss):enabled:hover { background: var(--hov); box-shadow: inset 0 0 0 1px var(--accent); }
 .plasma .margin-sidebar :is(.mini-btn, .mini-dismiss):enabled:active { background: var(--prs); }
 .plasma .margin-sidebar :is(.mini-btn, .mini-dismiss, .mini-info):focus-visible { border-radius: 5px; box-shadow: inset 0 0 0 2px var(--accent); }
-.plasma .margin-sidebar .mini-dismiss { position: absolute; right: 100%; display: none; }
-.plasma .margin-sidebar .mini-dismiss { width: 24px; height: 24px; }
+.plasma .margin-sidebar .mini-dismiss { position: absolute; right: 100%; display: none; width: 24px; height: 24px; }
 .arcadia.plasma .mini-player .mini-dismiss svg.k-i { width: 16px; height: 16px; }
-.plasma .mini-controls { position: relative; }
 .plasma .mini-player:is(:hover, :has(:focus-visible)) .mini-dismiss { display: grid; }
 /* (Its words end before the ✕, where they stand.) */
 .plasma .mini-player:is(:hover, :has(:focus-visible)) :is(.mini-title, .mini-sub) { padding-right: 20px; }
@@ -40,12 +38,17 @@
 @media (max-width: 720px) { .plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player { flex-basis: 108px; min-width: 108px; } .plasma:not([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-btn.skip { display: none; } }
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-info { justify-content: flex-start; padding-left: 8px; }
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-text { display: grid; flex-basis: auto; }
-.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-btn.skip { display: none; }
+/* The skip keys unfold together to the left. Pause and Mute stay under the pointer. */
+.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-btn.skip { display: none; order: -1; }
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player:is(:hover, :has(:focus-visible)) .mini-btn.skip { display: grid; }
+.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player:is(:hover, :has(:focus-visible)) .mini-card:first-child .mini-more { display: none; }
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player { min-width: 0; }
+/* At the intermediate size the name fits beside the keys if it borrows the cover's room. */
+@container (min-width: 211px) and (max-width: 260px) {
+  .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player:is(:hover, :has(:focus-visible)) .mini-art { display: none; }
+}
 @container (max-width: 210px) {
-  .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-text { display: none; }
-  .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player:is(:hover, :has(:focus-visible)) .mini-btn { width: 26px; }
-  .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player:is(:hover, :has(:focus-visible)) .mini-more { display: none; }
+  .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player:is(:hover, :has(:focus-visible)) .mini-text { display: none; }
+  .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player .mini-btn { width: 26px; }
   .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .mini-dismiss { top: -6px; right: calc(100% + 22px); width: 20px; height: 20px; border-radius: 50%; background: var(--win); box-shadow: 0 0 0 1px var(--ring); }
 }

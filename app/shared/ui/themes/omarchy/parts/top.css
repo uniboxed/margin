@@ -54,7 +54,7 @@
 /* The spaces: 24 wide a number, two digits too; the one in front a square of 10; more than the bar has room for: they scroll.
    (Out over the page a little closer, the next free number left out when full: + is at the foot.) */
 .arcadia.omarchy .margin-sidebar .spaces { flex: 0 1 auto; display: flex; justify-content: flex-start; min-width: 0; height: 26px; overflow: auto hidden; scrollbar-width: none; overscroll-behavior: contain; counter-reset: space; }
-.arcadia.omarchy .margin-sidebar .chip { flex: 0 1 24px; display: block; min-width: 20px; max-width: none; width: auto; height: 26px; margin: 0; padding: 0; color: var(--o-fg); font-size: 12px; line-height: 26px; counter-increment: space; }
+.arcadia.omarchy .margin-sidebar .chip { flex: none; display: block; min-width: 24px; max-width: none; width: auto; height: 26px; margin: 0; padding: 0; color: var(--o-fg); font-size: 12px; line-height: 26px; counter-increment: space; }
 :where(.omarchy) .margin-sidebar .chip-face { display: flex; align-items: center; justify-content: center; gap: 6px; height: 26px; }
 :where(.omarchy) .margin-sidebar .chip:not(.active):hover { background: var(--o-hover); }
 :where(.omarchy) .margin-sidebar .chip:active { background: var(--o-press); }
@@ -64,9 +64,11 @@
 :where(.omarchy) .margin-sidebar :is(.chip-icon, .chip-name) { display: none; }
 :where(.omarchy) .margin-sidebar .chip-icon { font-family: system-ui, sans-serif; }
 :where(.omarchy) .margin-sidebar .chip-name { max-width: 104px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-/* (They end before the clock. Too many: the names go first, but for the space in front; then they scroll.) */
+/* End before the clock. Measure with names first, then fold to numbers. The head still gives the current name. */
 @media (min-width: 761px) { .arcadia.omarchy:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces { max-width: calc(var(--o-w) / 2 - 68px - 10ch); } }
-.arcadia.omarchy .margin-sidebar .spaces[m-crowded] .chip:not(.active) .chip-name { display: none; }
+.arcadia.omarchy .margin-sidebar .spaces[m-crowded] .chip { flex: 0 1 24px; min-width: 20px; }
+.arcadia.omarchy .margin-sidebar .spaces[m-crowded] .chip-name { display: none; }
+.arcadia.omarchy .margin-sidebar .spaces[m-crowded] .chip-face { padding: 0; }
 :where(.omarchy) .margin-sidebar .chip.m-drop-into { box-shadow: inset 0 0 0 2px var(--o-accent); }
 /* (The free number after the last: a + under the pointer.) */
 .arcadia.omarchy .margin-sidebar .chip-new { display: grid; place-items: center; width: 24px; color: var(--o-muted); }

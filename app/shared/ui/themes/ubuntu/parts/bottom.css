@@ -14,7 +14,7 @@
 .ubuntu .dock-fits[m-crowded] .chip-icon { font-size: 13px; }
 /* (Without one: its first letter; the one being made a white point.) */
 .ubuntu .chip.iconless:not(.making) .chip-icon { display: none; }
-.ubuntu .chip-mark { display: block; height: 18px; color: oklch(from var(--chip-color, #e95421) calc((0.62 - l) * 1000) 0 0); font-size: 0; font-weight: 700; line-height: 18px; }
+.ubuntu .chip-mark { display: block; height: 18px; color: oklch(from var(--chip-color, #e95421) calc((.56 - l) * 1000) 0 0); font-size: 0; font-weight: 700; line-height: 18px; }
 .ubuntu .chip-mark::first-letter { font-size: 13px; }
 .ubuntu .chip.making .chip-icon { width: 8px; height: 8px; border-radius: 4px; background: #ffffff; }
 /* Its tabs, one dot each, up to four; none in an empty space. */
