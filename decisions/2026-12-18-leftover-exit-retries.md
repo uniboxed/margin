@@ -68,7 +68,7 @@ into the leftover empty space too".
       exit under the freeze in 767 ms".
     - The recording at 10 frames a second shows the normal 0.6 s of black at the entry. From then to its end, through
       the freeze, every frame is Margin with Reminders shown, unchanged.
-  - The person's own full-screen Spaces (Safari, T3 Code, Dia) were untouched.
+  - The person's own full-screen Spaces were untouched.
 - **Unit checks:** 3,342. The stand-in's Dock now takes out the tile it's given and the Space with its last, and a
   Space made current can be taken from it (`takeScreen`). The new checks:
   - each tile in turn;

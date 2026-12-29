@@ -52,7 +52,7 @@ Mission Control: a full-screen Space holding only placeholder tiles of closed wi
   then Margin quit. Margin was then launched with the screen recording:
   - The log: the cover up 10 ms after the window was shown, then "leftover full-screen Space 15657 … taken away by the
     Dock's exit under the screen's cover in 749 ms, Margin's Space 15711 current again", then the cover down.
-  - Afterwards no leftover was listed, and the person's other full-screen Spaces (T3 Code, Dia) were untouched.
+  - Afterwards no leftover was listed, and the person's other full-screen Spaces were untouched.
   - The recording at 10 frames a second shows Margin's page under the cover throughout. Calendar's picture never shows.
 - **Unit checks:**
   - which Spaces are touched;
