@@ -33,6 +33,8 @@ export const EDIT = `@layer own{
 .switch[aria-checked=true]{background:var(--m-main)}
 .switch::after{content:'';position:absolute;width:13px;height:13px;left:3px;top:3px;border-radius:50%;background:var(--m-paper)}
 .switch[aria-checked=true]::after{left:16px;background:var(--m-on-main)}
+.editor .day{margin:14px 0 6px}
+.tabs .count{margin-left:6px;font-weight:400;font-variant-numeric:tabular-nums}
 .entry{border-top:1px solid var(--m-line);padding:4px 0}
 .entry .disclose{flex:1;text-align:left;justify-content:start;min-height:35px;padding:4px 0}
 .disclose>span{flex:1}

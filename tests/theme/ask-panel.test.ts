@@ -249,6 +249,9 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await panel.getByText('Warmer', { exact: true }).click();
         assert.deepEqual((await last('theme.change')).parts, [{ what: 'warmth', by: 1 }]);
         await panel.getByText('Changes', { exact: true }).click();
+        assert.equal(await panel.locator('.tabs .count').textContent(), '1');
+        assert.equal(await panel.locator('.entry .wish').textContent(), '“Make it warmer”');
+        assert.equal(await panel.locator('.day').count(), 1);
         await panel.locator('.disclose').click();
         await panel.getByText('Covered by Red buttons').waitFor();
         await panel.getByRole('switch', { name: 'Gold buttons' }).click();

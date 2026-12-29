@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createAppHost } from '../app/shared/ui/host-app.ts';
 import { ASK, answerOf, askPush, type AskPush } from '../app/shared/ui/ask/messages.ts';
+import { Talk } from '../app/shared/ui/ask/talk.ts';
 import { THEME } from '../app/shared/ui/theme-edit/messages.ts';
 import { toStorage } from '../extension/shared/stored.ts';
 import { smallState, W } from './ui/fixtures.ts';
@@ -91,27 +92,6 @@ test('an answer is always one of the shapes', async () => {
   assert.deepEqual(await app(['ask'], { ok: true, result: { chat: 'c1' } }).host.ask!('ask.open'), { ok: true, result: { chat: 'c1' } });
 });
 
-test('a piece of a talk and the AIs there are: the panel\'s alone, nothing drawn for them', () => {
-  const { host } = app(['ask']);
-  const heard: AskPush[] = [];
-  let drawn = 0;
-  host.onState(() => { drawn++; });
-  const letGo = host.onAsk!((msg) => heard.push(msg));
-  host.receive({ type: 'ask', chat: 'c1', rev: 4, add: [{ p: 1, text: 'Hel' }], more: 1 });
-  host.receive({ type: 'ai', rows: [{ ai: 'here' }, 'x'] });
-  assert.deepEqual(heard, [{ type: 'ask', chat: 'c1', rev: 4, add: [{ p: 1, text: 'Hel' }] }, { type: 'ai', rows: [{ ai: 'here' }] }]);
-  host.receive({ type: 'ask', chat: 'c1', rev: -1, add: [] });
-  assert.equal(askPush({ type: 'state' }), null);
-  letGo();
-  host.receive({ type: 'ai', rows: [] });
-  assert.equal(heard.length, 2);
-  assert.equal(drawn, 0);
-  host.receive({ type: 'pageHosted', on: true });
-  assert.equal(drawn, 1, '(a word that is drawn, for comparison)');
-  // (The page's own message switch gives both to the host first, before anything of its drawing.)
-  assert.match(read('app/shared/host/overlay.ts'), /msg\?\.type === 'ask' \|\| msg\?\.type === 'ask.sent' \|\| msg\?\.type === 'ai'\) \{ host\.receive\(msg\); return; \}/);
-});
-
 test('the chat machine’s first drawing, numbered choices, Automatic and the text it sent survive the page door', async () => {
   const { host, asked } = app(['ask'], { ok: true });
   const heard: AskPush[] = [];
@@ -130,8 +110,6 @@ test('the chat machine’s first drawing, numbered choices, Automatic and the te
   assert.equal(asked[1].payload.model, '');
   for (const button of [null, -1, 0.2, 200]) assert.equal(ASK['ask.press']({ card: 'x', button }), null);
 });
-
-import { Talk } from '../app/shared/ui/ask/talk.ts';
 
 test('a talk resumes, appends words in order and keeps a question ahead of a partial result', () => {
   const talk = new Talk();
@@ -152,4 +130,25 @@ test('a talk resumes, appends words in order and keeps a question ahead of a par
   push(11, { gone: 2 }, { turn: { n: 3, who: 'person', text: 'Why?' } }, { n: 3, card: { ...q, kind: 'choice' } });
   assert.equal(talk.busy, false);
   assert.equal(talk.turns.size, 1);
+});
+
+test('a piece of a talk and the AIs there are: the panel\'s alone, nothing drawn for them', () => {
+  const { host } = app(['ask']);
+  const heard: AskPush[] = [];
+  let drawn = 0;
+  host.onState(() => { drawn++; });
+  const letGo = host.onAsk!((msg) => heard.push(msg));
+  host.receive({ type: 'ask', chat: 'c1', rev: 4, add: [{ p: 1, text: 'Hel' }], more: 1 });
+  host.receive({ type: 'ai', rows: [{ ai: 'here' }, 'x'] });
+  assert.deepEqual(heard, [{ type: 'ask', chat: 'c1', rev: 4, add: [{ p: 1, text: 'Hel' }] }, { type: 'ai', rows: [{ ai: 'here' }] }]);
+  host.receive({ type: 'ask', chat: 'c1', rev: -1, add: [] });
+  assert.equal(askPush({ type: 'state' }), null);
+  letGo();
+  host.receive({ type: 'ai', rows: [] });
+  assert.equal(heard.length, 2);
+  assert.equal(drawn, 0);
+  host.receive({ type: 'pageHosted', on: true });
+  assert.equal(drawn, 1, '(a word that is drawn, for comparison)');
+  // (The page's own message switch gives both to the host first, before anything of its drawing.)
+  assert.match(read('app/shared/host/overlay.ts'), /msg\?\.type === 'ask' \|\| msg\?\.type === 'ask.sent' \|\| msg\?\.type === 'ai'\) \{ host\.receive\(msg\); return; \}/);
 });

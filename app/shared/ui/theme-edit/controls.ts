@@ -12,7 +12,7 @@ const STEPS: Record<string, string[]> = { warmth: ['Cooler', 'Warmer'], strength
 const GROUPS = { colors: 'Colors', letters: 'Letters', tabs: 'Tabs', window: 'Window', only: 'This theme' };
 
 function row(f: ThemeField, data: ThemeChanges, change: (part: ThemePart) => void) {
-  const what = f.id, title = what === 'light' ? 'Appearance' : f.name;
+  const what = f.id, title = what === 'light' ? 'Appearance' : what === 'font' ? 'Font' : f.name;
   const value = data.fields[what] ?? f.own;
   const options = [...(f.values ?? [])];
   const put = (to: string | number) => { if (to !== value) change({ what, to }); };

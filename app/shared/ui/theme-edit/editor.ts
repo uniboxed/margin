@@ -127,7 +127,8 @@ export function themeEditor(rt: Rt, at: At) {
   }
   function entry(r: ThemeChange, newest: boolean) {
     const expanded = open.has(r.id), name = r.name || 'Change';
-    const short = why(r) || [r.by === 'asked' ? 'Asked' : 'By hand', when(r.at)].join(' ');
+    const time = new Date(r.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const short = why(r) || [r.by === 'asked' ? 'Asked' : 'By hand', time].join(' · ');
     const line = button(name, () => {
       if (expanded) open.delete(r.id); else open.add(r.id);
       draw();
@@ -145,8 +146,8 @@ export function themeEditor(rt: Rt, at: At) {
       return b;
     };
     const row = el('div', 'entry', el('div', 'pair', line, !r.fixed && turn()));
-    if (!expanded) return row;
     if (r.wish) row.append(el('p', 'note wish', '“' + r.wish + '”'));
+    if (!expanded) return row;
     for (const part of r.parts) {
       row.append(el('div', 'pair part', el('span', '', part.name || 'Earlier option', el('span', 'note', why(part))), !r.fixed && turn(part)));
     }
@@ -163,16 +164,27 @@ export function themeEditor(rt: Rt, at: At) {
         if (mode === m) return;
         if (at.change) at.change(m); else show(m);
       }, 'option');
+      if (m === 'changes' && data?.changes.length) {
+        b.replaceChildren(el('span', '', 'Changes'), el('span', 'count', String(data.changes.length)));
+      }
       b.setAttribute('aria-pressed', String(mode === m));
       return b;
     });
     redraw(tabs, ...buttons);
     if (!data) return;
     const d = data, rows: HTMLElement[] = [];
-    if (d.spaces.length > 1) rows.push(el('p', 'note', 'Changes show in ' + d.spaces.map((s) => s.name).join(', ') + '.'));
+    if (d.spaces.length > 1) {
+      const space = rt.vm?.space.id, others = d.spaces.filter((s) => s.id !== space);
+      const note = el('p', 'note', 'Changes show in ' + d.spaces.map((s) => s.name).join(', ') + '. ');
+      if (space && front && others.length < d.spaces.length) {
+        note.append(button('Change Only Here', () => apply('theme.make', { copy: theme, space }), 'link'));
+      }
+      rows.push(note);
+    }
     const putBack = d.turns?.[0];
-    if (putBack) rows.push(el('div', 'actions', button(putBack.why === 'original' ? 'Put My Changes Back' : 'Put Back', () =>
-      apply('theme.turn', { rows: [putBack.id], on: false }))));
+    if (putBack) rows.push(el('div', 'actions', el('span', 'note', putBack.name + ' ' + when(putBack.at)),
+      button(putBack.why === 'original' ? 'Put My Changes Back' : 'Put Back', () =>
+        apply('theme.turn', { rows: [putBack.id], on: false }))));
     if (!d.original) rows.push(el('div', 'actions', front ? compare() : at.tryIt && button('Try It Here', at.tryIt)));
     if (mode === 'edit') {
       const parts = controls(d, (part) => void apply('theme.change', { theme, parts: [part] }));
@@ -183,7 +195,21 @@ export function themeEditor(rt: Rt, at: At) {
       const more = details(d, []);
       if (more) rows.push(more);
       if (!d.changes.length) rows.push(el('p', 'note', 'No changes yet. Changes you make or ask for will appear here.'));
-      else rows.push(...d.changes.map((r, i) => entry(r, i === 0)));
+      else {
+        const today = new Date(), yesterday = new Date();
+        yesterday.setDate(today.getDate() - 1);
+        let day = '';
+        for (const r of d.changes) {
+          const date = new Date(r.at), key = date.toDateString();
+          if (key !== day) {
+            const name = key === today.toDateString() ? 'Today' : key === yesterday.toDateString() ? 'Yesterday'
+              : date.toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' });
+            rows.push(el('h3', 'day', name));
+            day = key;
+          }
+          rows.push(entry(r, r === d.changes[0]));
+        }
+      }
     }
     redraw(body, ...rows);
   }
