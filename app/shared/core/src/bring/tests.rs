@@ -905,6 +905,22 @@ fn a_save_that_fails_leaves_nothing_of_the_import() {
     assert_eq!(lib.import_plan(&sidebar(), &Choice::all("safari")).map(|h| h.counts.pins), Ok(5));
 }
 
+#[test]
+fn reopen_closed_tab_brings_back_the_one_the_person_closed() {
+    let dir = temp();
+    let (lib, _) = with(dir.path(), &own_library());
+    lib.import_plan(&sidebar(), &Choice::all("safari")).expect("brought");
+    // The window shows a space that came, with only tabs open there in its Archive.
+    lib.perform("setActiveSpace", &json!({ "windowId": "1", "spaceId": "arc:w" }));
+    let urls = |lib: &Library| lib.state().kept.values().map(|k| k.url.to_string()).collect::<Vec<_>>();
+    assert!(lib.perform("restoreLastArchive", &json!({ "windowId": "1" })).outcome.ok);
+    assert_eq!(urls(&lib), ["https://closed.test/"]);
+    // Nothing closed here any more: then those.
+    assert!(lib.perform("restoreLastArchive", &json!({ "windowId": "1" })).outcome.ok);
+    assert_eq!(urls(&lib).len(), 2);
+    assert!(urls(&lib).contains(&"https://a.test/".to_string()));
+}
+
 /// 2,000 pins in 100 folders, through the library with its files.
 fn big() -> Plan {
     let rows = (0..100)

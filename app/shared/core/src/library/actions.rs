@@ -1371,10 +1371,15 @@ fn remove_archive(s: &LibState, cx: &mut Cx) -> Done {
     }
 }
 
-/// LT:516 `restoreLastArchive` (⇧⌘T): the space's newest archive entry back (else the newest of all).
+/// LT:516 `restoreLastArchive` (⇧⌘T): the space's newest archive entry back (else the newest of all). One that was a tab
+/// left open in another browser when it was brought (bring/mod.rs) only when nothing was closed here.
 fn restore_last_archive(s: &LibState, cx: &mut Cx) -> Done {
     let space_id = some_id(window_space(s, cx.win().as_deref()));
-    let entry = space_id.and_then(|sp| s.archive.iter().find(|a| *a.space_id == *sp)).or_else(|| s.archive.first());
+    let newest = |of: &dyn Fn(&ArchiveEntry) -> bool| {
+        let here = space_id.and_then(|sp| s.archive.iter().find(|a| *a.space_id == *sp && of(a)));
+        here.or_else(|| s.archive.iter().find(|a| of(a)))
+    };
+    let entry = newest(&|a| !crate::bring::was_open_there(&a.id)).or_else(|| newest(&|_| true));
     let Some(entry) = entry else { return done(s.clone()) };
     restore_entry(s, Some(&entry.id), cx)
 }
