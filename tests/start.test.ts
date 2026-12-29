@@ -1,0 +1,42 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { face } from '../app/shared/ui/start/faces.ts';
+import { counts, explain, failure } from '../app/shared/ui/start/words.ts';
+import { stepsFor } from '../app/shared/ui/browsers/steps.ts';
+
+test('Set Up follows the library, this visit and what the browser still needs', () => {
+  for (const is of ['before', 'waiting', 'open', 'skipped', 'done'] as const) for (const picked of [undefined, 'empty', 'file']) {
+    for (const view of ['first', 'setup', 'import'] as const) for (const missing of [0, 1, 4]) {
+      const mark = { is, picked };
+      const newHere = is === 'open' && !picked;
+      const after = missing && (is !== 'skipped' || view === 'setup') ? 'steps' : 'ready';
+      assert.equal(face({ mark, view, missing }), newHere || view === 'import' ? 'where' : after);
+      assert.equal(face({ mark, view, missing, just: {} }), newHere ? 'where' : 'here');
+      assert.equal(face({ mark, view, missing, just: { goneOn: true } }), newHere ? 'where' : after);
+    }
+  }
+});
+
+test('counts, failures and the three ways a browser can give its bookmarks', () => {
+  assert.equal(counts({ pins: 5, folders: 1 }, false, true), '5 pinned tabs and 1 folder');
+  assert.equal(counts({ spaces: 25, pins: 310, folders: 40, favorites: 12, archive: 1 }), '25 spaces, 310 pinned tabs, 40 folders, 12 favorites');
+  for (const why of ['blocked', 'broken', 'unknown', 'empty', 'wrongFolder', 'noBookmarks', 'save', 'offline', 'busy', 'notNew'] as const)
+    assert.doesNotMatch(failure(why, 'Example'), /!|Accessibility|\bOK\b/);
+  const source = { name: 'Chrome', id: 'chrome', brings: 'bookmarks', profiles: true } as const;
+  assert.match(explain({ ...source, way: 'folder' }), /Press Allow/);
+  assert.match(explain({ ...source, way: 'browser' }), /gives the permission back/);
+  assert.match(explain({ ...source, way: 'none' }), /Export Bookmarks/);
+});
+
+test('the browser, then the permission, and only then a warning before quitting a browser', () => {
+  const b = { id: 'safari', name: 'Safari', installed: true, extension: 'off', sites: false, outside: true };
+  const list = (access: string) => stepsFor({ browsers: [b], access, accessName: 'System & App Protection Override' });
+  assert.deepEqual(list('off').map(s => s.id), ['extension', 'sites', 'access']);
+  b.extension = 'on'; b.sites = true;
+  assert.match(list('some').at(-1)!.how, /some apps/);
+  assert.equal(list('again').at(-1)!.button, 'Open Margin Again');
+  assert.equal(list('on').at(-1)!.title, 'Quit Safari once');
+  assert.match(list('on').at(-1)!.how, /private windows/);
+  b.outside = false;
+  assert.ok(list('on').every(s => s.done));
+});

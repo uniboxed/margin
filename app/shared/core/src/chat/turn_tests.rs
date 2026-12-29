@@ -1096,3 +1096,6 @@ fn finding_a_local_ai_keeps_its_models_in_memory_and_respects_a_port_set_by_hand
     assert_eq!(s.m.local_port, 5678);
     assert!(s.m.stands["local"].models.is_empty());
 }
+
+#[path = "wishes_tests.rs"]
+mod wishes;

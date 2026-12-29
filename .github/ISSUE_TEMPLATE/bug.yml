@@ -22,9 +22,7 @@ body:
     attributes:
       label: Browser
       multiple: true
-      options: [Safari, Chrome, Edge, Another Chromium browser]
-    validations:
-      required: true
+      options: [Safari, Chrome, Edge, Brave, Firefox, Another Chromium browser, None]
   - type: input
     id: versions
     attributes:

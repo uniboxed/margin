@@ -19,7 +19,8 @@ impl Library {
         let letters = asked.ids.into_iter().find(|id| !id.is_empty() && id.bytes().all(|c| c.is_ascii_alphanumeric()));
         let letters = letters.unwrap_or_else(|| js::random_letters(4));
         let per_profile = self.item(SETTINGS, "favoritesScope").is_some_and(|v| v == "profile");
-        f(&Env { now: asked.now, letters: &letters, per_profile })
+        let keep_personal = self.item(SETTINGS, "firstStart").is_some_and(|m| m["is"] != "open");
+        f(&Env { now: asked.now, letters: &letters, per_profile, keep_personal })
     }
 
     /// What a plan would bring now: nothing is written.
@@ -30,7 +31,9 @@ impl Library {
     /// The first start's one press: everything of a plan (but the other bookmarks), only while nobody has anything in the
     /// library ([`Why::NotNew`]).
     pub fn import_first(&self, plan: &Plan, opens_in: &str) -> Result<Here, Why> {
-        if !apply::is_new(&self.state()) {
+        if self.item(SETTINGS, "firstStart").is_some_and(|m| m["is"] != "open" || !m["picked"].is_null())
+            || !apply::is_new(&self.state())
+        {
             return Err(Why::NotNew);
         }
         self.import_plan(plan, &Choice::all(opens_in))

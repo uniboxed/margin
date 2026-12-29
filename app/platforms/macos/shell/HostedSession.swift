@@ -2028,6 +2028,7 @@ final class LibraryWindowSource: MarginWindowSource {
     var onChange: (() -> Void)?
     // A theme imported or linked (the core's `theme` route, docs/THEME-STORE.md §1): the shell's (ShellThemes.swift
     // `themeAsked`), with the window that asked.
+    var onBring: ((String, JSONObject, Int?) -> Void)?
     var onTheme: ((String, JSONObject, Int?) -> Void)?
     // Settings › Brief (the core's `brief` route, docs/BRIEF.md §5): the shell's (ShellBrief.swift), with the window that asked.
     var onBrief: ((String, JSONObject, Int?) -> Void)?
@@ -2102,6 +2103,8 @@ final class LibraryWindowSource: MarginWindowSource {
             let answer = profileSource.perform(reply["kind"] as? String ?? type, reply["payload"] as? JSONObject ?? [:])
             if answer?["ok"] as? Bool == true { onHand?(type) }
             return answer
+        case "bring":
+            onBring?(reply["name"] as? String ?? type, reply["payload"] as? JSONObject ?? [:], int(reply["window"]))
         case "theme":
             onTheme?(reply["name"] as? String ?? type, reply["payload"] as? JSONObject ?? [:], int(reply["window"]))
             return nil

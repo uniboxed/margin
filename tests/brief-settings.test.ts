@@ -96,6 +96,8 @@ test('Settings › Smart Intelligence: each tier its choice; a chosen one its mo
   const none = fieldsOf(briefState(withProviders({ small: null, large: null })));
   assert.deepEqual(ids(none), [...HEAD, 'briefChatGroup', 'briefChatHelp', 'briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAi:large']);
   assert.match(none.find((f) => f.id === 'briefChatHelp')!.label, /Right-click the active tab or app/);
+  assert.match(none.find((f) => f.id === 'briefChatHelp')!.label, /what will be sent/);
+  assert.match(none.find((f) => f.id === 'smartAsk')!.help, /web AI receives your question/);
   assert.match(none.find((f) => f.id === 'briefAiAbout')!.label, /sample question with no browsing data/);
   const small = none.find((f) => f.id === 'briefAi:small')!;
   assert.equal(small.value, 'none');

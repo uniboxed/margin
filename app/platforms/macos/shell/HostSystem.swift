@@ -289,7 +289,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
     }
 
     func window(pid: pid_t, number: Int) async -> HostWindow? {
-        guard !refuses, AXIsProcessTrusted() else { return nil }
+        guard !refuses, SafariAX.trusted else { return nil }
         return await withCheckedContinuation { c in queue.async { c.resume(returning: self.find(pid, number)) } }
     }
 
@@ -321,12 +321,12 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
     }
 
     func windows(pid: pid_t) async -> [HostWindow]? {
-        guard !refuses, AXIsProcessTrusted() else { return nil }
+        guard !refuses, SafariAX.trusted else { return nil }
         return await withCheckedContinuation { c in queue.async { c.resume(returning: self.read(pid)) } }
     }
 
     func focusPage(pid: pid_t, window: Int) async -> Bool {
-        guard !refuses, AXIsProcessTrusted() else { return false }
+        guard !refuses, SafariAX.trusted else { return false }
         return await withCheckedContinuation { c in
             queue.async {
                 guard let w = self.element(pid, window) else { return c.resume(returning: false) }
@@ -355,7 +355,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
     // A Safari window's head: whether its toolbar is in it (a child of its window), and from its top edge down to its page
     // (nil: no page to read yet). A toolbar's own children are never read.
     func safariHead(pid: pid_t, window: Int) async -> (toolbar: Bool, page: CGFloat?)? {
-        guard !refuses, AXIsProcessTrusted() else { return nil }
+        guard !refuses, SafariAX.trusted else { return nil }
         return await withCheckedContinuation { c in
             queue.async {
                 guard let w = self.element(pid, window), let kids = self.attr(w, kAXChildrenAttribute) as? [AXUIElement], let origin = self.point(w, kAXPositionAttribute) else { return c.resume(returning: nil) }
@@ -382,7 +382,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
     // the panel's edge and shadow round it in the same window. The browser's own frames only, never its page, whose tree the
     // browser builds for whoever asks. Nil: none there (yet).
     func panelPage(pid: pid_t, window: Int) async -> CGRect? {
-        guard !refuses, AXIsProcessTrusted() else { return nil }
+        guard !refuses, SafariAX.trusted else { return nil }
         return await withCheckedContinuation { c in
             queue.async {
                 func frame(_ e: AXUIElement) -> CGRect? {
@@ -410,7 +410,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
     // of one anywhere, the tab only goes on loading. Its words and buttons are then straight in the page's place (window →
     // split group → tab group → groups), with no scroll area or page beside them. (A PDF's is a group of its own.)
     func safariWarns(pid: pid_t, window: Int) async -> Bool {
-        guard !refuses, AXIsProcessTrusted() else { return false }
+        guard !refuses, SafariAX.trusted else { return false }
         return await withCheckedContinuation { c in
             queue.async {
                 guard let w = self.element(pid, window) else { return c.resume(returning: false) }
@@ -440,7 +440,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
     }
 
     func setFullScreen(pid: pid_t, window: Int, _ on: Bool) async -> Bool {
-        guard !refuses, AXIsProcessTrusted() else { return false }
+        guard !refuses, SafariAX.trusted else { return false }
         return await withCheckedContinuation { c in
             queue.async {
                 guard let e = self.element(pid, window) else { return c.resume(returning: false) }
@@ -450,7 +450,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
     }
 
     func isFullScreen(pid: pid_t, window: Int) async -> Bool? {
-        guard !refuses, AXIsProcessTrusted() else { return nil }
+        guard !refuses, SafariAX.trusted else { return nil }
         return await withCheckedContinuation { c in
             queue.async {
                 guard let e = self.element(pid, window) else { return c.resume(returning: nil) }
@@ -465,7 +465,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
 
     // The number of the app's window an attribute of its element names (its main or focused window).
     private func appWindow(_ pid: pid_t, _ name: String) async -> Int? {
-        guard !refuses, AXIsProcessTrusted() else { return nil }
+        guard !refuses, SafariAX.trusted else { return nil }
         return await withCheckedContinuation { c in
             queue.async {
                 let app = axApp(pid)
@@ -485,7 +485,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
     // first button right and the others off by the way it went, their covers beside them (2026-12-28): read again then, and
     // nil for one still on the move after that.
     func titleButtons(pid: pid_t, window: Int) async -> [CGRect]? {
-        guard !refuses, AXIsProcessTrusted() else { return nil }
+        guard !refuses, SafariAX.trusted else { return nil }
         return await withCheckedContinuation { c in
             queue.async {
                 var silent = false
@@ -557,7 +557,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
     }
 
     func setFrame(pid: pid_t, window: Int, _ frame: CGRect, size: Bool, live: Bool = false, from: CGRect? = nil, placed: (@Sendable () -> Void)? = nil) async -> AXError {
-        guard !refuses, AXIsProcessTrusted(), frame.width.isFinite, frame.height.isFinite, frame.minX.isFinite, frame.minY.isFinite else { return .cannotComplete }
+        guard !refuses, SafariAX.trusted, frame.width.isFinite, frame.height.isFinite, frame.minX.isFinite, frame.minY.isFinite else { return .cannotComplete }
         return await withCheckedContinuation { c in
             queue.async {
                 guard let e = self.element(pid, window) else { return c.resume(returning: .invalidUIElement) }
@@ -573,7 +573,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
     // The window found again by its number (its windows, its main and focused ones, its children: as a first look), the
     // element found kept in place of the old one. Not found (not listed now): the old one kept as it was.
     func refresh(pid: pid_t, window: Int) async -> Bool {
-        guard !refuses, AXIsProcessTrusted() else { return false }
+        guard !refuses, SafariAX.trusted else { return false }
         return await withCheckedContinuation { c in
             queue.async {
                 let old = self.elements[window]
@@ -587,7 +587,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
 
     // The app made the front app: AXFrontmost on its application element (an attribute, never a click).
     func frontmost(pid: pid_t, allowed: @escaping @Sendable () -> Bool) async -> Bool {
-        guard !refuses, AXIsProcessTrusted() else { return false }
+        guard !refuses, SafariAX.trusted else { return false }
         return await withCheckedContinuation { c in
             queue.async {
                 let app = axApp(pid)
@@ -608,7 +608,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
     // The window raised and made its app's main one (actions and attributes, never a click). (`then`: the moment its app
     // has answered the raise, on this queue.)
     func raise(pid: pid_t, window: Int, allowed: @escaping @Sendable () -> Bool, then: (@Sendable () -> Void)? = nil) async -> Bool {
-        guard !refuses, AXIsProcessTrusted() else { return false }
+        guard !refuses, SafariAX.trusted else { return false }
         let late = DispatchTime.now() + 1.5
         return await withCheckedContinuation { c in
             queue.async {
@@ -627,7 +627,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
     // brought in front. (A raise puts it right under the active app's window: between a split's two apps, seen beside one of
     // them for two frames, 2026-12-23.)
     func makeMain(pid: pid_t, window: Int) async {
-        guard !refuses, AXIsProcessTrusted() else { return }
+        guard !refuses, SafariAX.trusted else { return }
         await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
             queue.async {
                 if let e = self.element(pid, window) { _ = AXUIElementSetAttributeValue(e, kAXMainAttribute as CFString, kCFBooleanTrue) }
@@ -639,7 +639,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
     // The accessory policy can refuse NSRunningApplication.hide(). Change visibility
     // on the AX queue, with a bounded timeout and a fresh check of the launch.
     func setHidden(_ hidden: Bool, for launch: HostApp) async -> Bool {
-        guard !refuses, launch.pid > 1, launch.pid != getpid(), AXIsProcessTrusted() else { return false }
+        guard !refuses, launch.pid > 1, launch.pid != getpid(), SafariAX.trusted else { return false }
         return await withCheckedContinuation { c in
             queue.async {
                 guard let running = NSRunningApplication(processIdentifier: launch.pid),
@@ -658,7 +658,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
     // AXHidden answers once the app is back (40 to 150 ms); NSRunningApplication's unhide() answers at once, and every
     // switch slid (0 of 8 against 9 of 9 on the real screen, 2026-12-23).
     func inPlace(_ now: [pid_t], front: pid_t, out: [pid_t]) async -> Bool {
-        guard !refuses, AXIsProcessTrusted() else { return false }
+        guard !refuses, SafariAX.trusted else { return false }
         return await withCheckedContinuation { c in
             // (On no app's own queue: behind what waits there for one that hangs, a second each, it held every switch.)
             DispatchQueue.global(qos: .userInteractive).async {
@@ -694,7 +694,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
     // Its close button pressed (an action, never a click): Accessibility's answer (`.success`: taken), or `.noValue`
     // when the window or its close button isn't found.
     func close(pid: pid_t, window: Int) async -> AXError {
-        guard !refuses, AXIsProcessTrusted() else { return .apiDisabled }
+        guard !refuses, SafariAX.trusted else { return .apiDisabled }
         return await withCheckedContinuation { c in
             queue.async {
                 guard let e = self.element(pid, window), let b = self.attr(e, kAXCloseButtonAttribute), CFGetTypeID(b) == AXUIElementGetTypeID() else { return c.resume(returning: .noValue) }
@@ -708,7 +708,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
     // (`anyWindow`: none in particular). Its reads wait 0.25 s at most (an app busy elsewhere). Nil: the app doesn't answer.
     static let anyWindow = -1
     func asking(pid: pid_t, window: Int) async -> Bool? {
-        guard !refuses, AXIsProcessTrusted() else { return nil }
+        guard !refuses, SafariAX.trusted else { return nil }
         return await withCheckedContinuation { c in
             queue.async {
                 let app = axApp(pid)
@@ -738,7 +738,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
     // What its app asks, and where (top left): the sheets on its windows (one on another's too), and its modal windows. Nil:
     // the app doesn't answer. (An AXSheet's frame is the sheet as drawn, its window's is larger.)
     func questions(pid: pid_t) async -> [CGRect]? {
-        guard !refuses, AXIsProcessTrusted() else { return nil }
+        guard !refuses, SafariAX.trusted else { return nil }
         return await withCheckedContinuation { c in
             queue.async {
                 let app = axApp(pid)
@@ -768,7 +768,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
 
     // Brought back (AXMinimized cleared).
     func restore(pid: pid_t, window: Int) async -> Bool {
-        guard !refuses, AXIsProcessTrusted() else { return false }
+        guard !refuses, SafariAX.trusted else { return false }
         return await withCheckedContinuation { c in
             queue.async {
                 guard let e = self.element(pid, window) else { return c.resume(returning: false) }
@@ -1089,7 +1089,7 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
         elements = elements.filter { keep[$0.key] == $0.value.pid }
         let missing = panes.filter { elements[$0.window] == nil }
         lock.unlock()
-        guard !refuses, !missing.isEmpty, AXIsProcessTrusted() else { return }
+        guard !refuses, !missing.isEmpty, SafariAX.trusted else { return }
         warmQueue.async {
             for p in missing { _ = self.element(pid: p.pid, window: p.window, until: self.now() + 0.5) }
         }

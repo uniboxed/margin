@@ -952,7 +952,8 @@ fn open_margin_page(s: &LibState, cx: &mut Cx) -> Done {
     let finite = |x: f64| if x.is_finite() { x } else { 0.0 };
     let mut had: Option<&Rc<Item>> = None;
     for k in s.kept.values() {
-        if *k.space_id != *space_id || !matches!(TargetView::of(&k.target), TargetView::Margin { page: p } if p == page)
+        if (page != "start" && *k.space_id != *space_id)
+            || !matches!(TargetView::of(&k.target), TargetView::Margin { page: p } if p == page)
         {
             continue;
         }
@@ -968,7 +969,7 @@ fn open_margin_page(s: &LibState, cx: &mut Cx) -> Done {
     if let Some(had) = had {
         cx.push(json!({
             "type": "activateTab", "windowId": cx.window_id(), "item": &*had.id, "url": &*had.url,
-            "target": target_json(&target), "spaceId": space_id,
+            "target": target_json(&target), "spaceId": &*had.space_id,
         }));
         return Ok((used(s, &had.id, w.as_deref(), cx.now), json!({ "tabId": &*had.id })));
     }

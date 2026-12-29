@@ -113,7 +113,7 @@ nonisolated class BrowserToolbarAX: @unchecked Sendable {
 
     /// On the acts' own queue: nil in the tests, and with no Accessibility.
     func act<T: Sendable>(_ work: @escaping @Sendable () -> T?) async -> T? {
-        guard !PrivateCalls.inTests, AXIsProcessTrusted() else { return nil }
+        guard !PrivateCalls.inTests, SafariAX.trusted else { return nil }
         return await withCheckedContinuation { c in acts.async { c.resume(returning: work()) } }
     }
 }

@@ -10,7 +10,17 @@ body:
     validations:
       required: true
   - type: textarea
+    id: why
+    attributes:
+      label: What it's for
+      description: When would this help you?
+  - type: textarea
     id: how
     attributes:
       label: How it could work
-      description: Optional. How Arc or another browser does it, a sketch, anything.
+      description: Optional. A few words or a sketch are enough.
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: If it matters, tell us which versions of Margin and your system you use.

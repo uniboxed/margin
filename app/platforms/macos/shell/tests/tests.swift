@@ -72,6 +72,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     let started = Date()
     // (Step 4's baselines, a process each: MARGIN_LIBRARY_BASELINE=<items>, library-vectors-tests.swift.)
     if let n = ProcessInfo.processInfo.environment["MARGIN_LIBRARY_BASELINE"].flatMap({ Int($0) }) { libraryBaseline(items: n); exit(failures == 0 ? 0 : 1) }
+    bringFileTests()
     linkMessages()
     appMessages()
     stateMessages()
