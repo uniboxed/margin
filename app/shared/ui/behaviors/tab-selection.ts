@@ -37,7 +37,7 @@ export function installTabSelection(rt: Rt, copyText: (text: string, label: stri
     const state = rt.state;
     const result: Entry[] = [];
     // The model also contains the rows outside the viewport of a windowed list.
-    if (space.pinsExpanded) for (const row of space.pinnedFlat) {
+    for (const row of space.pinnedFlat) {
       if (row.isFolder || row.away) continue;
       const tabId = itemOfRow(state, row.tabId);
       if (tabId && space.splits.some(s => s.panes.some(p => p.id === tabId))) continue;
