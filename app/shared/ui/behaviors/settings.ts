@@ -298,6 +298,7 @@ export function installSettings(rt: SettingsHost) {
       const f = rt.vm?.settingsForm?.fields.find((x) => x.id === id && x.isButton);
       // The theme store, for the space shown (Margin.app's own window); a theme imported, followed or removed from here
       // over a browser.
+      if (id === 'importBrowser' && f) return rt.dispatch('import.open', undefined, 'behavior') !== false;
       if (id === 'themeStore' && f) return rt.dispatch('themes.open', undefined, 'behavior') !== false;
       const theme = acts.run(id, () => !!f && !!rt.vm?.settingsForm?.fields.some((row) => row.id === id && row.isButton));
       if (theme != null) return theme;
@@ -367,6 +368,9 @@ export function installSettings(rt: SettingsHost) {
       // Settings › Browser's fixes (Margin.app on the Mac): what it did shows as the rows are read again.
       const fix = f ? browserFixOf(id) : null;
       if (fix) {
+        if (fix.action === 'access' && (rt.host.getState()?.settings as any)?.browserSetup?.access === 'again') {
+          return rt.host.perform?.('start.again') === true;
+        }
         const done = rt.host.perform?.('browser.fix', fix) === true;
         status(id, done ? (fix.action === 'quit' ? 'Asked it to quit…' : fix.action === 'register' ? 'Connecting…' : 'Opened.') : 'Margin couldn’t do it here.');
         return done;

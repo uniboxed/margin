@@ -560,6 +560,7 @@ const isSettingsPage = (url: unknown) => typeof url === 'string' && /^margin:\/\
 
 function iconFor(state: State, item: { url?: string, favIconUrl?: string, target?: unknown } | null | undefined) {
   if (isSettingsPage(item?.url)) return SETTINGS_ICON;
+  if (/^margin:\/\/start\/?$/i.test(item?.url ?? '')) return 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iOCIgZmlsbD0iIzY1NTFkMCIvPjxyZWN0IHg9IjUiIHk9IjYiIHdpZHRoPSIyMiIgaGVpZ2h0PSIyMCIgcng9IjQiIGZpbGw9IndoaXRlIi8+PHBhdGggc3Ryb2tlPSIjNjU1MWQwIiBzdHJva2Utd2lkdGg9IjIiIGQ9Ik0xMiA2VjI2Ii8+PC9zdmc+';
   if (/^margin:\/\/brief\/?$/i.test(item?.url ?? '')) return BRIEF_ICON;
   if (/^margin:\/\/themes\/?$/i.test(item?.url ?? '')) return THEMES_ICON;
   const app = appOfItem(item);

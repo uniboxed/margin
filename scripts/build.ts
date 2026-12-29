@@ -186,7 +186,7 @@ export const PIP_FILES = ['pip.html', 'pip.js'];
 // Margin's own bar over a quick window (app/shared/host/quick-bar.ts), for its panel (QuickBar.swift).
 export const QUICK_BAR_FILES = ['quick-bar.html', 'quick-bar.js'];
 export const PICTURES_DIR = 'pictures';
-export const APP_FILES = ['website-notice.txt', 'overlay.html', 'overlay.js', 'ask.js', FACTS_FILE, 'arcadia.js', ...[...BUILTIN_THEMES, ...BLANK].flatMap((id) => [builtinThemeFile(id), cleanThemeFile(id)]), ...QUIT_PROMPT_FILES, ...PIP_FILES, ...QUICK_BAR_FILES];
+export const APP_FILES = ['website-notice.txt', 'overlay.html', 'overlay.js', 'ask.js', 'start.js', 'margin-icon.png', FACTS_FILE, 'arcadia.js', ...[...BUILTIN_THEMES, ...BLANK].flatMap((id) => [builtinThemeFile(id), cleanThemeFile(id)]), ...QUIT_PROMPT_FILES, ...PIP_FILES, ...QUICK_BAR_FILES];
 export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile?: Target } = {}) {
   const out = outDir instanceof URL ? fileURLToPath(outDir) : outDir;
   rmSync(out, { recursive: true, force: true });
@@ -196,6 +196,8 @@ export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile
   cpSync(fileURLToPath(new URL('app/shared/core/websites/NOTICE.txt', root)), `${out}/website-notice.txt`);
   cpSync(fileURLToPath(new URL('app/shared/host/overlay.html', root)), `${out}/overlay.html`);
   // Ask's panel, read by the page when it's first opened.
+  cpSync(fileURLToPath(new URL('brand/margin-logo/png/margin-icon-256.png', root)), `${out}/margin-icon.png`);
+  bundleScript(out, 'start', 'ui/start', profile, 'index');
   bundleScript(out, 'ask', 'ui/ask', profile, 'index');
   // What Margin knows about itself, for the core at the app's start (facts.ts).
   writeFileSync(`${out}/${FACTS_FILE}`, JSON.stringify({ ...facts(), themeRecipes: themeRecipes() }));

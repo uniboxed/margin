@@ -584,13 +584,13 @@ for (const [name, engine] of ENGINES) {
           await checkLocal('app://notes', 'm-page-loader');
         }
         await page.evaluate(() => T.rtPageState('empty'));
-        await checkLocal('margin://newtab', 'm-launcher');
+        await checkLocal('New Tab', 'm-launcher');
         await bar.locator('.m-tool-title').click();
         await page.locator('[m-input=palette]').fill('margin://settings');
         await page.keyboard.press('Enter');
         assert.deepEqual(await page.evaluate(() => T.rtSent().at(-1)), ['openLauncher', { windowId: 1, settings: true }]);
         await page.evaluate(() => T.rtSetUi({ settingsPage: true }));
-        await checkLocal('margin://settings', '.settings-page');
+        await checkLocal('Settings', '.settings-page');
         await page.evaluate(() => T.rtSettings({ pageToolbar: false }));
         await frames(page);
         assert.equal(await bar.count(), 0);

@@ -66,16 +66,33 @@ const COMMON: &[&str] = &[
 pub fn clean(text: &str, private: &[String]) -> String {
     let mut out = text.to_owned();
     for name in private {
-        loop {
-            let (low, find) = (out.to_lowercase(), name.to_lowercase());
-            // (A text whose small letters are longer than its large ones can't be cut by its places: kept from the start.)
-            if low.len() != out.len() || find.is_empty() {
-                break;
+        let find = name.to_lowercase();
+        if find.is_empty() {
+            continue;
+        }
+        let low = out.to_lowercase();
+        // A lower-case letter can take a different number of bytes. Map the ends of a match back to
+        // the original before cutting. Work backwards so every earlier place stays good.
+        let original = |pos| {
+            if low.len() == out.len() && out.is_char_boundary(pos) {
+                return pos;
             }
-            let Some(at) = low.match_indices(&find).map(|(i, _)| i).find(|i| whole_word(&low, *i, find.len())) else {
-                break;
-            };
-            out.replace_range(at..at + find.len(), "…");
+            let mut bytes = 0;
+            for (at, c) in out.char_indices() {
+                if bytes >= pos {
+                    return at;
+                }
+                bytes += c.to_lowercase().map(char::len_utf8).sum::<usize>();
+            }
+            out.len()
+        };
+        let ranges: Vec<_> = low
+            .match_indices(&find)
+            .filter(|(at, _)| whole_word(&low, *at, find.len()))
+            .map(|(at, _)| original(at)..original(at + find.len()))
+            .collect();
+        for range in ranges.into_iter().rev() {
+            out.replace_range(range, "…");
         }
     }
     out.split_inclusive(char::is_whitespace)
@@ -107,26 +124,22 @@ impl Draft {
     pub fn address(&self, private: &[String], versions: &str) -> String {
         let (title, what, why) =
             (cut(&clean(&self.title, private), 80), clean(&self.what, private), clean(&self.why, private));
-        let (mut what, why) = (cut(&what, 1_200), cut(&why, 600));
+        let (mut what, mut why) = (cut(&what, 1_200), cut(&why, 600));
+        let versions = cut(versions, 120);
         loop {
-            let mut url = url::Url::parse(NEW).map(|mut u| {
-                u.query_pairs_mut()
-                    .append_pair("template", if self.problem { "bug.yml" } else { "feature.yml" })
-                    .append_pair("title", &title)
-                    .append_pair("what", &what)
-                    .append_pair("why", &why)
-                    .append_pair("versions", versions);
-                u.to_string()
-            });
-            if let Ok(u) = &mut url
-                && (u.len() <= ADDRESS_MAX || what.is_empty())
-            {
-                return std::mem::take(u);
+            let Ok(mut url) = url::Url::parse(NEW) else { return ISSUES.into() };
+            url.query_pairs_mut()
+                .append_pair("template", if self.problem { "bug.yml" } else { "feature.yml" })
+                .append_pair("title", &title)
+                .append_pair("what", &what)
+                .append_pair(if self.problem { "steps" } else { "why" }, &why)
+                .append_pair("versions", &versions);
+            if url.as_str().len() <= ADDRESS_MAX {
+                return url.into();
             }
-            what = cut(&what, what.chars().count() * 3 / 4);
-            if what == "…" || url.is_err() {
-                what.clear();
-            }
+            // Either field alone may be too long after encoding.
+            let longer = if what.len() >= why.len() { &mut what } else { &mut why };
+            *longer = cut(longer, longer.chars().count() * 3 / 4);
         }
     }
 }

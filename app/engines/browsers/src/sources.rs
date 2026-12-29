@@ -88,6 +88,22 @@ pub struct Source {
     pub mac: SourceMac,
 }
 
+impl Source {
+    pub fn download(&self) -> Option<&'static str> {
+        match self.id {
+            "chrome" => Some("https://www.google.com/chrome/"),
+            "edge" => Some("https://www.microsoft.com/edge/download"),
+            "firefox" => Some("https://www.mozilla.org/firefox/new/"),
+            "brave" => Some("https://brave.com/download/"),
+            _ => None,
+        }
+    }
+
+    pub fn locked_pins(&self) -> bool {
+        self.id == "dia"
+    }
+}
+
 /// Every source, in the order the page lists them (the Mac's default browser goes before the ones with bookmarks only).
 pub const SOURCES: &[Source] = &[
     Source {

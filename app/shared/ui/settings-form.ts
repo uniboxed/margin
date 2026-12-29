@@ -77,7 +77,7 @@ export const APP_SHORTCUT_FIELDS = Object.freeze({
   paneFocus: 'Go to the pane beside, in a split view',
   paneMove: 'Move the pane, in a split view',
 });
-const SHORTCUT_NAMES = Object.freeze({ newTab: 'New tab (the command bar)', ...SHORTCUT_FIELDS, ...APP_SHORTCUT_FIELDS });
+export const SHORTCUT_NAMES = Object.freeze({ newTab: 'New tab (the command bar)', ...SHORTCUT_FIELDS, ...APP_SHORTCUT_FIELDS });
 export const SHORTCUT_HELP = 'Click a shortcut, then press the new keys, with ⌘, ⌥ or ⌃. Esc cancels, and Delete turns it off.';
 const SHORTCUT_HELP_WINDOWS = 'Click a shortcut, then press the new keys, with Ctrl or Alt. Esc cancels, and Delete turns it off.';
 
@@ -108,7 +108,7 @@ export function keyDefaultsOf(v: unknown): KeyDefaults | null {
 
 // Each field's command, as the core names it (the palette's is the new tab's; Margin.app's own keys: shared/app-keys.ts).
 const FIELD_COMMANDS: Record<string, string> = { newTab: 'palette', sidebarShortcut: 'toggle-sidebar', nextTab: 'next-tab', prevTab: 'prev-tab', nextSpace: 'next-space', prevSpace: 'prev-space' };
-const commandOf = (id: string) => FIELD_COMMANDS[id] ?? appKeyCommand(id);
+export const commandOf = (id: string) => FIELD_COMMANDS[id] ?? appKeyCommand(id);
 
 /** A field's setting as saved ('' off), or undefined: none saved (or not a combination: ⇧ alone with a key is typing). */
 function savedShortcut(settings: any, id: string): string | undefined {
@@ -442,6 +442,7 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
   }
   // The browser web pages open in, and what each browser needs (Margin.app on the Mac: `features.browserChoice`).
   if (f.browserChoice) list.push(...browserFields(s, status, ui.browser ?? null, !!f.privateWindows));
+  if (f.importing) list.push(field({ id: 'importBrowser', kind: 'button', title: 'Bring things from another browser', label: 'Import…', help: 'Spaces, pinned tabs and bookmarks. Passwords stay where they are.' }));
   // The active theme's own settings: after Margin's, under their own heading, so they don't read as Margin's.
   list.push(...themeOwnFields(s, ui.theme ?? null));
   // Keyboard shortcuts: recorded by pressing them. Their defaults are the core's for this OS (`features.shortcuts`):
@@ -482,25 +483,12 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
 // here get one line each. The needs are one table for every browser (BROWSER_NEEDS); a browser that doesn't have one
 // (Safari: no host file, no toolbar setting Margin reads) leaves it out of what it says.
 
-/** One browser as Margin.app says it (`browserSetup.browsers[]`); a fact it doesn't say is left out. */
-export type BrowserFacts = {
-  id: string, name: string, short?: string, installed: boolean,
-  running?: boolean, outside?: boolean, linked?: boolean,
-  extension?: 'on' | 'off' | 'missing' | 'unknown', profiles?: number,
-  hostFile?: 'ok' | 'missing' | 'other',
-  /** Margin is added to it from a file (Firefox's .xpi), not from a folder. */
-  fromFile?: boolean,
-  /** Margin in it may run on every website (Safari's, as its copy said it last). */
-  sites?: boolean,
-};
+import { BROWSER_IDS, BROWSER_NEEDS, FIX_ACTIONS, accessStep, browserList, type BrowserFacts, type BrowserFix } from './browsers/steps.ts';
+export { BROWSER_NEEDS, browserList, type BrowserFacts, type BrowserFix } from './browsers/steps.ts';
 /** Margin's own permission to place other apps' windows (`browserSetup.access`): given, or where macOS keeps it. */
-export const ACCESS_KINDS = ['on', 'accessibility', 'protection'] as const;
+export const ACCESS_KINDS = ['on', 'accessibility', 'protection', 'off', 'some', 'again'] as const;
 export type Access = typeof ACCESS_KINDS[number];
 export const accessOf = (settings: any): Access | null => { const a = settings?.browserSetup?.access; return (ACCESS_KINDS as readonly unknown[]).includes(a) ? a : null; };
-const ACCESS_HOW: Record<Exclude<Access, 'on'>, string> = {
-  accessibility: 'macOS asks for your permission first. In System Settings, open Privacy & Security, then Accessibility, and turn on Margin.',
-  protection: 'macOS asks for your permission first. In System Settings, open Privacy & Security, then System & App Protection Override, and allow Margin for every app.',
-};
 export const BROWSER_CHOICE = 'webBrowser';
 /** The browser private windows open in (margin-core session/private.rs `private_browser`); nothing kept: as web pages. */
 export const PRIVATE_CHOICE = 'privateBrowser';
@@ -510,83 +498,9 @@ export const BROWSER_NEED = 'browserNeed:';
 export const BROWSER_FIX = 'browserFix:';
 /** Another browser's steps shown, the one pages open in left as it is: `browserSteps:<browser>`. */
 export const BROWSER_STEPS = 'browserSteps:';
-const BROWSER_IDS = /^[a-z]{2,12}$/;
-const FIX_ACTIONS = ['register', 'extensions', 'quit', 'access'] as const;
-export type BrowserFix = typeof FIX_ACTIONS[number];
-
-type Need = {
-  id: string,
-  /** Whether this browser says this fact at all (none: the need isn't one of its). */
-  applies: (b: BrowserFacts) => boolean,
-  ok: (b: BrowserFacts) => boolean,
-  /** The step, when it isn't met: what to do, and how or why. */
-  step: (b: BrowserFacts) => string,
-  how: (b: BrowserFacts) => string,
-  fix?: { action: BrowserFix, label: string },
-};
-/** What a browser needs to work in Margin, in the order it's set up: `{name}` its name, `{short}` its short one. */
-export const BROWSER_NEEDS: readonly Need[] = Object.freeze([
-  {
-    id: 'installed', applies: () => true, ok: (b) => b.installed,
-    step: () => 'Install {name}', how: () => 'It isn’t on this Mac.',
-  },
-  {
-    id: 'hostFile', applies: (b) => b.hostFile != null, ok: (b) => b.hostFile === 'ok',
-    step: () => 'Connect {short} to Margin',
-    how: (b) => b.hostFile === 'other' ? '{short} is connected to another copy of Margin.' : 'It lets the two reach each other.',
-    fix: { action: 'register', label: 'Connect {short}' },
-  },
-  {
-    // (Linked: added and on, whatever its profiles' files say, as with a profile kept in a folder of its own.)
-    id: 'extension', applies: (b) => b.extension != null, ok: (b) => b.extension === 'on' || b.linked === true,
-    step: (b) => b.extension === 'off' ? 'Turn on Margin in {short}' : b.extension === 'unknown' ? 'Check that Margin is in {short}' : 'Add Margin to {short}',
-    how: (b) => b.extension === 'off' ? 'It’s there, but turned off. Turn it on in {short}’s list of extensions.'
-      : b.extension === 'unknown' ? 'Margin couldn’t read {short}’s extensions. Make sure Margin is there and turned on.'
-      : b.fromFile ? 'In {short}’s list of extensions, open the gear menu, choose Install Add-on From File, and pick the firefox-extension file that came with Margin.'
-      : 'In {short}’s list of extensions, turn on Developer mode, choose Load unpacked, and pick the chromium-extension folder that came with Margin.',
-    fix: { action: 'extensions', label: 'Open {short}’s Extensions' },
-  },
-  {
-    id: 'sites', applies: (b) => b.sites != null, ok: (b) => b.sites === true,
-    step: () => 'Allow Margin on every website', how: () => 'In {short}’s Settings, open Extensions, select Margin, choose Edit Websites, and allow it on all of them.',
-    fix: { action: 'extensions', label: 'Open {short}’s Extension Settings' },
-  },
-  {
-    id: 'outside', applies: (b) => b.outside != null, ok: (b) => b.outside !== true,
-    step: () => 'Quit {short}', how: () => 'It’s open outside Margin. Margin opens it again when it shows a page.',
-    fix: { action: 'quit', label: 'Quit {short}' },
-  },
-  {
-    // (Only while it runs: one that isn't open connects as Margin opens it for a page.)
-    id: 'linked', applies: (b) => b.linked != null && b.running === true, ok: (b) => b.linked === true,
-    step: () => 'Wait for {short}', how: () => 'It’s open but hasn’t connected to Margin yet. If it doesn’t, quit it and open a page in Margin.',
-  },
-] satisfies Need[]);
-
 function browserText(text: string, b: BrowserFacts) {
   const name = themeText(b.name, 40) || b.id;
   return text.replaceAll('{name}', name).replaceAll('{short}', themeText(b.short ?? '', 20) || name);
-}
-
-/** The browsers Margin.app says, each only with the facts it gave and their kinds as they should be. */
-export function browserList(setup: unknown): BrowserFacts[] {
-  const list = (setup as { browsers?: unknown } | null)?.browsers;
-  if (!Array.isArray(list)) return [];
-  const out: BrowserFacts[] = [];
-  const one = <T extends string>(v: unknown, ok: readonly T[]) => (ok.includes(v as T) ? v as T : undefined);
-  for (const b of list.slice(0, 8)) {
-    if (!b || typeof b !== 'object' || typeof b.id !== 'string' || !BROWSER_IDS.test(b.id) || out.some((o) => o.id === b.id)) continue;
-    const facts: BrowserFacts = { id: b.id, name: typeof b.name === 'string' ? b.name : b.id, installed: b.installed === true };
-    if (typeof b.short === 'string') facts.short = b.short;
-    for (const k of ['running', 'outside', 'linked', 'fromFile', 'sites'] as const) if (typeof b[k] === 'boolean') facts[k] = b[k];
-    const ext = one(b.extension, ['on', 'off', 'missing', 'unknown'] as const);
-    if (ext) facts.extension = ext;
-    if (Number.isInteger(b.profiles) && b.profiles >= 0) facts.profiles = b.profiles;
-    const host = one(b.hostFile, ['ok', 'missing', 'other'] as const);
-    if (host) facts.hostFile = host;
-    out.push(facts);
-  }
-  return out;
 }
 
 /** Settings › Browsers' fields: the choice, the steps the chosen one still needs, and a line for each other one here;
@@ -600,7 +514,8 @@ function browserFields(s: any, status: SettingsStatus, shown: string | null, pri
   const access = accessOf(s);
   if (access && access !== 'on') {
     const id = `${BROWSER_FIX}margin:access`;
-    out.push(field({ id, kind: 'button', title: 'Let Margin show your apps and pages', label: 'Open System Settings', status: status[id]?.text ?? ACCESS_HOW[access], error: !!status[id]?.error }));
+    const step = accessStep(access, s.browserSetup.accessName);
+    out.push(field({ id, kind: 'button', title: step.title, label: step.button, status: status[id]?.text ?? step.how, error: !!status[id]?.error }));
   }
   const nameOf = (b: BrowserFacts) => themeText(b.name, 40) || b.id;
   // (Not connected is what comes of another one missing: said alone.)
@@ -748,7 +663,7 @@ const SETTINGS_GROUPS: Readonly<Record<SettingsCategory, readonly Placed[]>> = O
     { id: 'shortcuts', label: '', fields: ['shortcutsHelp', ...Object.keys(SHORTCUT_FIELDS)] },
     { id: 'appShortcuts', label: 'Tabs, spaces, split views and more', fields: [...Object.keys(APP_SHORTCUT_FIELDS), 'resetShortcuts'] },
   ],
-  browser: [{ id: 'browsers', label: '', fields: [`${BROWSER_FIX}margin:access`, BROWSER_CHOICE, PRIVATE_CHOICE, new RegExp(`^(${BROWSER_GROUP}|${BROWSER_NEED}|${BROWSER_FIX}|${BROWSER_STEPS})`)] }],
+  browser: [{ id: 'browsers', label: '', fields: [`${BROWSER_FIX}margin:access`, BROWSER_CHOICE, PRIVATE_CHOICE, 'importBrowser', new RegExp(`^(${BROWSER_GROUP}|${BROWSER_NEED}|${BROWSER_FIX}|${BROWSER_STEPS})`)] }],
   apps: [
     { id: 'dockGroup', label: '', fields: ['hideAppsFromDock'] },
     { id: 'quitGroup', label: 'When Margin quits', fields: ['appsAtQuit', 'askBeforeQuit'] },
@@ -812,17 +727,26 @@ export function groupsOf(fields: SettingsField[]): SettingsGroup[] {
 const THEME_WORDS = 'look design skin style dark light mode color colour font text size bigger smaller zoom corners rounded round accent highlight width row height spacing density compact background gradient picture wallpaper photo image';
 const OTHER_WORDS: Record<string, string> = {
   theme: THEME_WORDS, themeStore: THEME_WORDS,
-  sidebarSide: 'left right side', frameWhenHidden: 'border margin edge', pageToolbar: 'address bar url back forward reload navigation',
-  spaceTransition: 'animation effect motion', swipeFeedback: 'haptic vibration trackpad', pickerFeedback: 'haptic sound click vibration', instantHighlights: 'animation hover motion speed',
-  archiveAfterHours: 'close old auto automatically hours days', favoritesScope: 'favorite profile pins', nestWebTabs: 'tree children indent', nestAppTabs: 'tree children indent',
+  sidebarSide: 'left right side panel', frameWhenHidden: 'border margin edge', pageToolbar: 'address bar url back forward reload navigation',
+  spaceTransition: 'animation effect motion', swipeFeedback: 'haptic vibration trackpad buzz', pickerFeedback: 'haptic sound click vibration noise', instantHighlights: 'animation hover motion speed',
+  archiveAfterHours: 'close old auto automatically hours days disappear vanished missing gone', favoritesScope: 'favorite profile pins different work', nestWebTabs: 'tree children indent', nestAppTabs: 'tree children indent',
   neverSleepSites: 'memory sleep suspend discard ram', saveMemory: 'ram performance speed', wakeAll: 'sleep',
   defaultBrowser: 'default browser mail messages', quickWindows: 'little small mail messages', autoPeekPins: 'peek card', newTabHint: 'homepage home page',
-  engine: 'search engine google duckduckgo bing', searchWith: 'search engine google duckduckgo bing ecosia yahoo brave default', searchSuggestions: 'autocomplete privacy palette', forgetPalette: 'privacy delete palette reset',
-  keepHistory: 'privacy', clearHistory: 'privacy delete erase', blockGestures: 'pinch bounce swipe', pullToRefresh: 'refresh', autoPip: 'pip',
-  openAtSignIn: 'login start boot launch', hideAppsFromDock: 'icon', askBeforeQuit: 'close exit warn', appsAtQuit: 'close exit',
+  engine: 'search engine google duckduckgo bing', searchWith: 'search engine google duckduckgo bing ecosia yahoo brave default', searchSuggestions: 'autocomplete privacy palette typing send google', forgetPalette: 'privacy delete palette reset',
+  keepHistory: 'privacy remember browsing sites visited', clearHistory: 'privacy delete erase wipe forget', blockGestures: 'pinch bounce swipe', pullToRefresh: 'refresh', autoPip: 'pip',
+  openAtSignIn: 'login start boot launch startup', hideAppsFromDock: 'icon', askBeforeQuit: 'close exit warn confirmation', appsAtQuit: 'close exit',
   [BROWSER_CHOICE]: 'safari chrome edge brave firefox default', [PRIVATE_CHOICE]: 'private incognito inprivate secret', resetShortcuts: 'keys hotkeys restore defaults',
-  smartIntelligence: 'ai',
+  smartIntelligence: 'ai', smartAsk: 'ai disable',
 };
+// Settings and Ask share the other words for each row and these common pairs.
+export const SAME_WORDS = [
+  ['sound', 'noise'], ['shortcut', 'hotkey'], ['website', 'site'], ['address', 'url'],
+  ['color', 'colour'], ['bigger', 'larger'], ['night', 'dark'], ['folder', 'folders'],
+];
+export function settingWords(id: string): string[] {
+  const words = OTHER_WORDS[id]?.split(' ') ?? [];
+  return [...new Set([...words, ...SAME_WORDS.filter((g) => g.some((w) => words.includes(w))).flat()])];
+}
 const plainWords = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '');
 
 /** The fields with every word of `query` (each the start of one of theirs), in `categories`' order, under where they are:
@@ -834,7 +758,7 @@ export function searchFields(fields: SettingsField[], query: string, categories:
     const text = ` ${plainWords(words.join(' ')).replace(/[^\p{L}\p{N}]+/gu, ' ')}`;
     return asked.every((w) => text.includes(` ${w}`));
   };
-  const named = (f: SettingsField) => [f.label, f.title, ...f.options.map((o) => o.label), OTHER_WORDS[f.id] ?? '', f.isShortcut ? 'keyboard shortcut keys hotkey' : ''];
+  const named = (f: SettingsField) => [f.label, f.title, ...f.options.map((o) => o.label), ...settingWords(f.id), f.isShortcut ? 'keyboard shortcut keys hotkey' : ''];
   const look = (more: (c: string, g: string, f: SettingsField) => string[]) => categories.flatMap((c) => groupsOf(fieldsIn(fields, c.id)).flatMap((g) => {
     // (A row and those that belong to it are found together.)
     const rows: SettingsField[][] = [];
