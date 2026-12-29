@@ -984,7 +984,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   grid-template-columns: var(--end) minmax(0, 1fr) var(--end);
   padding-inline: clamp(3px, (var(--width) - 194px) / 2, var(--pad));
 }
-.arcadia:not(.look) .margin-sidebar .bar .bar-button { width: var(--end, 32px); }
+.arcadia:not(.look) .margin-sidebar .bar .bar-button { width: var(--end, 32px); padding: 0; }
 /* With Ask beside +, the three buttons share the room left by the seven spaces. */
 .arcadia:not(.look) .margin-sidebar .bar:has(.ask):has(.chip:nth-of-type(3)) {
   --end: clamp(20px, (var(--width) - 200px) / 5 + 20px, 32px);
@@ -2073,9 +2073,10 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
   .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 10px); }
   /* (Playing: the speaker small beside the icon, the × still in the icon's place.) */
-  .margin-sidebar .split-pane-btn > .row-sound { width: 12px; margin: 0 auto 0 -6px; }
+  .margin-sidebar .split-pane-btn > .avatar:has(+ .row-sound) { position: absolute; right: 50%; width: min(45%, 16px); height: auto; aspect-ratio: 1; margin: 0 1px 0 0; }
+  .margin-sidebar .split-pane-btn > .row-sound { position: absolute; left: 50%; width: min(50%, 16px); margin: 0; }
   .margin-sidebar .split-pane-btn > .row-sound svg { width: 12px; height: 7.9px; }
-  .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: auto; left: calc(50% - 18px); }
+  .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 50%; width: min(50%, 18px); }
 }
 .arcadia.m-dragging .margin-sidebar .split-row:not(.active, .m-drag-ghost), .arcadia.m-dragging .margin-sidebar .split-row:not(.active) .split-pane-btn { background: none; }
 .arcadia.m-dragging .margin-sidebar .split-pane-btn > .icon { visibility: hidden; }

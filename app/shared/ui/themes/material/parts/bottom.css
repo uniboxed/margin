@@ -3,7 +3,7 @@
 .material .margin-sidebar .spaces { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; min-height: 0; }
 .material .margin-sidebar .bar :is(.chip, .bar-button) { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; box-sizing: border-box; width: 44px; height: auto; min-width: 0; margin: 0; padding: 0; border-radius: 16px; background: none; color: var(--fg); }
 .material .margin-sidebar .bar .bar-button::before { content: ""; position: absolute; z-index: 0; top: 0; left: 2px; width: 40px; height: 32px; border-radius: 16px; background: none; transform: none; }
-.arcadia.material .margin-sidebar .bar .bar-button svg.k-i { position: relative; flex: none; box-sizing: border-box; width: 24px; height: 32px; padding: 4px 0; opacity: 1; pointer-events: none; }
+.arcadia.material .margin-sidebar .bar .bar-button :is(svg.k-i, .ask-icon) { position: relative; flex: none; box-sizing: border-box; width: 24px; height: 32px; padding: 4px 0; opacity: 1; pointer-events: none; }
 .material .margin-sidebar .chip-face { position: relative; display: grid; place-items: center; width: 40px; height: 32px; border-radius: 16px; pointer-events: none; }
 /* (An icon with a hair of the ink round it, so a pale one, ✨, reads on a pale rail.) */
 .material .margin-sidebar .chip-icon { font-size: 19px; line-height: 1; text-shadow: 0 0 1px, 0 0 1px, 0 0 1px; }
@@ -16,8 +16,8 @@
 .material .margin-sidebar .chip.active.iconless .chip-face::after { background: var(--on-secondary-container); box-shadow: none; }
 .material .margin-sidebar .chip:hover .chip-face, .material .margin-sidebar .bar .bar-button:hover::before { background: var(--state); }
 .material .margin-sidebar .chip:active .chip-face, .material .margin-sidebar .bar .bar-button:active::before { border-radius: 10px; background: var(--state-press); }
-.material .margin-sidebar .chip.active .chip-face, .material .margin-sidebar .bar .add[aria-expanded="true"]::before { background: var(--secondary-container); }
-.material .margin-sidebar .bar .add[aria-expanded="true"] svg { color: var(--on-secondary-container); }
+.material .margin-sidebar .chip.active .chip-face, .material .margin-sidebar .bar .bar-button[aria-expanded="true"]::before { background: var(--secondary-container); }
+.material .margin-sidebar .bar .bar-button[aria-expanded="true"] svg { color: var(--on-secondary-container); }
 .material .margin-sidebar .bar :is(.chip, .bar-button):focus-visible { outline: 3px solid var(--ring); outline-offset: 1px; }
 .material .margin-sidebar .chip.m-drop-into .chip-face { background: var(--primary-container); box-shadow: 0 0 0 3px var(--ring); }
 .material .margin-sidebar .chip.making { pointer-events: none; }
