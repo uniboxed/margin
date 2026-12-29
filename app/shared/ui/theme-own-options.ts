@@ -236,7 +236,7 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   airbnb: [
     { id: 'things', name: 'Spaces’ icons', choices: [own(null, 'Small and 3D'), own('signs', 'As you chose them', (css) => css + SIGNS), own('names', 'Names only', (css) => css + NAMES)] },
     { id: 'hearts', name: 'Hearts on favorites', choices: [own(null, 'On'), own('off', 'Off', (css) => `${css}.airbnb .air-heart{display:none}`)] },
-    { id: 'sites', name: 'Sites under pinned tabs', help: 'Without them, more rows fit.', choices: [own(null, 'On'), own('off', 'Off', (css) => `${decl(css, ['--row-two'], () => 'var(--row-fold)')}.airbnb .margin-sidebar .air-site{display:none}`)] },
+    { id: 'sites', name: 'Sites under pinned tabs', help: 'Without them, more rows fit.', choices: [own(null, 'On'), own('off', 'Off', (css) => `${decl(css, ['--row-two'], () => 'var(--k-row)')}.airbnb .margin-sidebar .air-site{display:none}.airbnb .margin-sidebar .pin .air-pic{--pic:min(26px,var(--k-row) - 4px);width:var(--pic);height:var(--pic);margin:0 calc((28px - var(--pic))/2)}`)] },
   ],
   dos: [
     { id: 'palette', name: 'Colors', sample: ['#0000aa', '#55fffe', '#fffffe'], choices: [scheme(null, 'Commander'), { value: 'turbo', name: 'Turbo', paint: swap({ '#55fffe': '#ffff55' }), css: turbo },
