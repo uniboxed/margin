@@ -237,7 +237,7 @@ textarea { caret-color: var(--primary); }
   .appearance button { width: 44px; height: 36px; box-shadow: none; }
   .pm button { width: 32px; height: 36px; background: var(--secondary-container); color: var(--on-secondary-container); }
   .pm button:enabled:hover { background: color-mix(in srgb, var(--on-secondary-container) 8%, var(--secondary-container)); }
-  .wheel, .own { top: 2px; height: 32px; padding: 0 8px; border-radius: 10px; background: var(--sc-highest); color: var(--on-surface); font-size: 12px; font-weight: 600; }
+  .wheel, .own { top: 2px; height: 32px; padding: 0 5px; border-radius: 10px; background: var(--sc-highest); color: var(--on-surface); font-size: 12px; font-weight: 600; }
   .picture { gap: 8px; padding: 0; }
   .picture .thumb { width: 52px; height: 36px; border-radius: 12px; box-shadow: none; }
   .fits { height: 36px; }

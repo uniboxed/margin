@@ -8,8 +8,8 @@
 //   or analogous (38°; with three, 38° each way). Margin's angles: Arc's own weren't read.
 // - A background read from storage keeps its colours as they are (`free`) until the key moves or the rule or count
 //   changes; then the others follow again. A preset sets the key to its exact colour.
-// - What's saved (`backgroundFrom`) goes through the model's own reading (extension/state/model.ts backgroundOf), so
-//   the picker never sends what the library would read otherwise; none (no colour, no picture): null, the theme's own.
+// - What's saved (`backgroundFrom`) goes through the model's own reading (extension/shared/space-background.ts), so
+//   the picker never sends what the library would read otherwise; none (no colour, picture or appearance): null, the theme's own.
 import { backgroundOf, BG_TEXTURES } from '../../../../extension/shared/space-background.ts';
 import { hexToRgb, oklch, oklchOf, rgbToHex } from '../color.ts';
 import { SPACE_COLORS } from '../behaviors/menu-items.ts';
@@ -104,7 +104,7 @@ export function stateOf(bg: SpaceBackground | null | undefined, own: string | nu
   };
 }
 
-/** What's saved for the state: the model's reading of it; null for none (no colour and no picture). */
+/** What's saved for the state: the model's reading of it; null for none (no colour, picture or appearance). */
 export function backgroundFrom(s: PickerState): SpaceBackground | null {
   return backgroundOf({
     colors: s.colors, wheel: s.wheel, intensity: s.intensity, texture: s.texture, amount: s.amount, appearance: s.appearance,
@@ -112,8 +112,8 @@ export function backgroundFrom(s: PickerState): SpaceBackground | null {
   });
 }
 
-/** Whether the space wears the theme's own ground: no colour and no picture chosen. */
-export const isOwn = (s: PickerState) => !s.colors.length && !s.image;
+/** Whether the space wears the theme's own ground: no colour, picture or appearance chosen. */
+export const isOwn = (s: PickerState) => !s.colors.length && !s.image && s.appearance === 'auto';
 
 // ---- the edits ---------------------------------------------------------------------------------------------------
 

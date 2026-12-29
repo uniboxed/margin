@@ -61,6 +61,9 @@ test('picker items: each does its edit; nothing for what isn\'t one', () => {
   const back = runItem(ui(picture), 'own');
   assert.equal(back?.kind === 'commit' && backgroundFrom(back.state), null, 'a picture alone: gone too');
   assert.equal(runItem(ui(stateOf(null)), 'own'), null, 'worn already');
+  // (A light or dark chosen alone: something to go back from too, and gone with it.)
+  const dark = some({ colors: [], appearance: 'dark' }), auto = runItem(ui(dark), 'own') as Extract<ReturnType<typeof runItem>, { kind: 'commit' }>;
+  assert.deepEqual([pickerView(ui(dark)).own.disabled, auto?.kind, auto?.state.appearance, backgroundFrom(auto.state)], [false, 'commit', 'auto', null]);
   assert.equal(commit('preset:2').state.colors[0], SPACE_COLORS[1]);
   assert.equal(runItem(ui(undefined, 1), 'preset:2')?.kind === 'commit' && (runItem(ui(undefined, 1), 'preset:2') as any).state.colors[0], PRESET_PAGES[1][2], 'the page shown');
   assert.deepEqual(runItem(u, 'presets:next'), { kind: 'page', page: 1 });

@@ -39,7 +39,7 @@ export const PINNED = 'all:initial!important;position:fixed!important;inset:auto
   + 'background:transparent!important;display:block!important;z-index:2147483646!important;overflow:visible!important;'
   + 'opacity:1!important;visibility:visible!important;pointer-events:auto!important;transform:none!important;filter:none!important;';
 const SVG = 'http://www.w3.org/2000/svg';
-const W = 300; // the panel's width
+const W = 324; // room for Complementary beside the centred − and + in every panel font
 const FIELD_H = 250;
 const KEY = 52, OTHER = 34; // the knobs' sizes
 const DIAL = 88, KNOB = 56; // the dial: its box, its knob
@@ -71,12 +71,12 @@ box-shadow:0 2px 8px rgba(0,0,0,.3),0 0 0 .5px rgba(0,0,0,.2);transition:transfo
 [m-knob=key]{width:${KEY}px;height:${KEY}px;margin:-${KEY / 2}px 0 0 -${KEY / 2}px;padding:5px;z-index:2}
 [m-knob]>i{display:block;width:100%;height:100%;border-radius:50%;background:var(--m-knob-color);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.14)}
 .field[m-dragging] [m-knob],.field.still [m-knob]{transition:none}
-.bar{position:absolute;left:8px;right:8px;bottom:8px;height:34px;z-index:3;pointer-events:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:start}
+.bar{position:absolute;left:8px;right:8px;bottom:8px;height:34px;z-index:3;pointer-events:none;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start}
 .bar>*{pointer-events:auto}
-.wheel,.own{position:relative;justify-self:start;top:6px;padding:4px 8px;white-space:nowrap;border-radius:999px;background:var(--m-ctl);color:var(--m-soft);font-size:11.5px}
-.own{justify-self:end}
+.wheel,.own{grid-area:1/1;position:relative;justify-self:start;top:6px;max-width:100%;padding:4px 8px;white-space:nowrap;border-radius:999px;background:var(--m-ctl);color:var(--m-soft);font-size:11.5px}
+.own{grid-column:3;justify-self:end}
 .wheel:hover,.own:hover:not(:disabled){color:var(--m-ink)}
-.pm{display:flex}
+.pm{grid-area:1/2;display:flex}
 .pm button{width:32px;height:34px;border-radius:10px;color:var(--m-soft)}
 .pm button:hover:not(:disabled){background:var(--m-ctl);color:var(--m-ink)}
 .presets{display:flex;align-items:center;gap:2px}

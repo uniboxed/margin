@@ -22,7 +22,7 @@ export const WORDS = Object.freeze({
   field: 'Color', key: 'Hue and lightness', empty: 'Click to pick a color',
   add: 'Add a color', remove: 'Remove a color',
   // The way back to the ground the theme itself draws (the background of each theme a space had is its own).
-  own: 'Theme’s Own', ownHint: 'Back to the theme’s own look, with no color or picture chosen',
+  own: 'Theme’s Own', ownHint: 'Use the theme’s own colors and appearance and remove any picture',
   complementary: 'Complementary', analogous: 'Analogous', wheel: 'How the other colors follow the first',
   presets: 'Presets', prev: 'Previous presets', next: 'Next presets', preset: 'Set space color to',
   intensity: 'Intensity', texture: 'Texture', amount: 'Texture amount', textureHint: 'Click for the next texture; turn, drag or scroll for its amount',
