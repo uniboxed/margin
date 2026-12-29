@@ -96,7 +96,7 @@ export type UiState = {
   editing?: { kind: 'space' | 'folder' | 'tab' | 'pin' | 'favorite', id: string | number } | null,
   // (`fresh`: a space just made, shown once it's saved, gone if it's cancelled: `before`, the one shown till then;
   // `colored`: a swatch pressed; `profile`: the one picked.)
-  editor?: { spaceId?: string, name: string, emoji: string, color: string, colored?: boolean, theme?: string, profile?: string, confirmDelete?: boolean, fresh?: boolean, before?: string } | null,
+  editor?: { spaceId?: string, name: string, emoji: string, color: string, colored?: boolean, theme?: string, profile?: string, fresh?: boolean, before?: string } | null,
   newTabPending?: boolean,
   opening?: { title: string, url: string, from: number | null } | null,
   notice?: { id: string, text: string, actions?: { id: string, label: string, primary?: boolean }[] } | null,
@@ -253,7 +253,8 @@ export type SpaceChip = {
   hasProfile: boolean,
 };
 export type SpaceView = SpaceChip & {
-  pinsExpanded: boolean,
+  /** The pinned area open, or folded by its arrow; `pinsShown`: drawn at all (open, or folded with a pin in front: `pinnedFlat` is that one then). */
+  pinsExpanded: boolean, pinsShown: boolean,
   pinned: (FolderRow | PinRow)[], pinnedFlat: (FolderRow | PinRow)[], folders: FolderRow[], pins: PinRow[],
   splits: SplitRow[], hasSplits: boolean,
   today: TabRow[], hasToday: boolean, hasPinned: boolean,
@@ -783,7 +784,7 @@ function fresh(input: ViewModelInput): ViewModel {
   if (!state) {
     return {
       version: VM_VERSION, ready: false, window: win,
-      space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, canClear: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
+      space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinsShown: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, canClear: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
       spaces: [], favorites: { items: [], hasItems: false, columns: 3, few: 3 }, tab: null, localAddress: '', address: { url: '', host: '', preview: false, crumbs: [] }, archive: [], hasArchive: false,
       palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows: [], hasRows: false, selected: null, completion: '', fieldIcon: null, darkInk: false, site: null, siteHint: null, noMatches: false },
       menu: null, folderCard: null, picker: null, editing, editor: null, notice, prompt, toast, downloading, media: null, mediaDeck: [], updateAvailable: false, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
@@ -808,7 +809,11 @@ function fresh(input: ViewModelInput): ViewModel {
   const folderById = new Map<string, FolderRow>();
   const pinById = new Map<string, PinRow>();
   const toFlatRow = (entry: any): FolderRow | PinRow => {
-    if (entry.kind !== 'folder') return pinById.get(entry.id) ?? pinRow(state, entry, (entry.depth ?? 0) > 0, entry.depth ?? 0);
+    if (entry.kind !== 'folder') {
+      const depth = entry.depth ?? 0, row = pinById.get(entry.id) ?? pinRow(state, entry, depth > 0, depth);
+      // (The one in front of a closed folder: a step in from that folder, not from its own.)
+      return row.depth === depth ? row : { ...row, depth };
+    }
     const existing = folderById.get(entry.id);
     if (existing) return existing;
     const inside = (entry.pins ?? []).map((p: any) => pinById.get(p.id) ?? pinRow(state, p, true, (entry.depth ?? 0) + 1));
@@ -944,6 +949,9 @@ function fresh(input: ViewModelInput): ViewModel {
   }
   const past = (n: number, ...steps: number[]) => steps.filter((s) => n > s).length;
   const favItems = (view.favorites ?? []).map((f: any) => favoriteRow(state, f));
+  // (Its page in the split shown: the split's row is the one lit, once.)
+  const lit = splits.find((s) => s.active)?.panes.map((p) => p.tabId) ?? [];
+  for (const f of favItems) if (f.tabId != null && lit.includes(f.tabId)) f.active = false;
   const favorites: FavoritesView = { items: favItems, hasItems: favItems.length > 0, columns: favoriteColumns(favItems.length), few: favoriteFew(favItems.length) };
 
   // A space's tab count: its tabs open in any window of the profile (pinned or not: a space's list is the
@@ -984,11 +992,15 @@ function fresh(input: ViewModelInput): ViewModel {
     hasProfile: !!profileOf(s),
   }));
   const chip = spaces.find((s) => s.active) ?? spaces[0];
+  // The pins folded: the one in front stays in sight, as in a closed folder.
+  const folded = !!ui.foldedPins?.includes(chip.id);
+  const inFront = folded ? [...pinById.values()].filter((p) => p.active || p.behind).map((p) => ({ ...p, nested: false, depth: 0 })) : [];
   const space: SpaceView = {
     ...chip,
-    pinsExpanded: !ui.foldedPins?.includes(chip.id),
+    pinsExpanded: !folded,
+    pinsShown: !folded || inFront.length > 0,
     pinned,
-    pinnedFlat,
+    pinnedFlat: folded ? inFront : pinnedFlat,
     folders,
     pins,
     splits,
@@ -1118,8 +1130,9 @@ function fresh(input: ViewModelInput): ViewModel {
       themeLabel: `Theme: ${choices.find((c) => c.id === editorTheme)?.name ?? editorTheme}…`,
       canDelete: !only,
       cannotDelete: only,
-      confirmDelete: !!ui.editor.confirmDelete,
-      deleteLabel: ui.editor.confirmDelete ? CONFIRM_LABEL : 'Delete',
+      // (Always false since 2026-12-29: Delete deletes, its toast has Undo. A theme's own may still read it.)
+      confirmDelete: false,
+      deleteLabel: 'Delete',
       deleteTitle: only ? 'The last space can’t be deleted' : 'Tabs and pins move to the first space',
       labels: EDITOR_LABELS,
     };

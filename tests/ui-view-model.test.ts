@@ -397,6 +397,26 @@ test('a row\'s speaker says what it does: Mute Tab while it plays, Unmute Tab fo
   assert.deepEqual([vm.media?.tabId, vm.media?.sound], [3, 'Unmute Tab']);
 });
 
+test('the pins folded: the one in front stays, at the list\'s edge, and the list is shown for it; none in front, none', () => {
+  const state = (front: number) => plainState({
+    folders: [{ id: 'f', name: 'F', spaceId: 'personal', open: true, pos: 0 }],
+    pins: [{ id: 'p', spaceId: 'personal', url: 'https://t7.test/', title: 'Seven', folderId: 'f', pos: 0 }, { id: 'q', spaceId: 'personal', url: 'https://q.test/', title: 'Q', pos: 1 }],
+    tabs: [{ id: 7, windowId: W, url: 'https://t7.test/', title: 'Seven', active: front === 7, pinnedBy: 'p' }, { id: 8, windowId: W, url: 'https://t8.test/', title: 'Eight', active: front === 8 }],
+  });
+  const folded = (front: number) => { const { space } = build(state(front), { foldedPins: ['personal'] }); return [space.pinsExpanded, space.pinsShown, space.pinnedFlat.map((r) => [r.id, r.depth])]; };
+  assert.deepEqual(folded(7), [false, true, [['p', 0]]]);
+  assert.deepEqual(folded(8), [false, false, []]);
+});
+
+test('a favorite whose page is in the split shown: the split\'s row is the one lit', () => {
+  const vm = build(plainState({
+    favorites: [{ id: 'fa', url: 'https://t5.test/', title: 'Five', scope: 'global' }],
+    tabs: [{ id: 5, windowId: W, url: 'https://t5.test/', title: 'Five', active: true, favoriteId: 'fa' }, { id: 6, windowId: W, url: 'https://t6.test/', title: 'Six' }],
+    splits: [{ id: 'sp', spaceId: 'personal', axis: 'horizontal', panes: ['t-5', 't-6'], ratios: [0.5, 0.5] }],
+  }));
+  assert.deepEqual([vm.space.splits[0].active, vm.favorites.items.map((f) => [f.active, f.open])], [true, [[false, true]]]);
+});
+
 test('dedicated Settings shows its controls without start-page sections in every theme', () => {
   const state = smallState();
   const vm = buildViewModel({ state, ui: { windowId: 1, launcherPage: true, settingsPage: true }, platform: {}, settings: {} } as Parameters<typeof buildViewModel>[0]);
