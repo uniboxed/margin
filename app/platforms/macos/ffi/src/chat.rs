@@ -22,13 +22,14 @@ use margin_core::chat::world::{Theme, World};
 use margin_core::chat::{APP_NAME, facts};
 use margin_core::json;
 use margin_core::library::Library;
-use margin_core::session::LiveRow;
+use margin_core::session::{LiveRow, Session};
 use serde_json::{Value, json};
 
 use crate::data::{MarginLibrary, answer, text};
 
 pub struct MarginChat {
     machine: Machine,
+    lists: json::Object,
 }
 
 fn live_row(v: &Value) -> Option<LiveRow> {
@@ -43,6 +44,24 @@ fn live_row(v: &Value) -> Option<LiveRow> {
         audible: is("audible"),
         muted: is("muted"),
     })
+}
+
+fn worn(library: &Library, facts: &facts::Facts, id: &str) -> Theme {
+    let made = library.item("madeThemes", id);
+    let name = made.as_ref().and_then(|v| v["name"].as_str()).or_else(|| facts.theme(id).map(|f| f.name.as_str()));
+    let of = format!("theme:{id}");
+    let mut changes = vec![];
+    for (key, mut change) in library.live("changes") {
+        if change["of"] == of && change.is_object() {
+            change["id"] = key.into();
+            changes.push(change);
+        }
+    }
+    let mut theme = Theme::from_json(Some(&json!({
+        "id": id, "name": name.unwrap_or(id), "fields": library.item("themeSettings", id), "changes": changes,
+    })));
+    theme.changes.sort_by(|a, b| a.at.total_cmp(&b.at));
+    theme
 }
 
 impl MarginChat {
@@ -63,10 +82,13 @@ impl MarginChat {
             app: APP_NAME.into(),
             root: root.clone(),
         };
-        Some(MarginChat { machine: Machine::new(here, ChoiceStore::beside(&root), Log::beside(&root, now), now) })
+        Some(MarginChat {
+            machine: Machine::new(here, ChoiceStore::beside(&root), Log::beside(&root, now), now),
+            lists: json::Object::new(),
+        })
     }
 
-    fn call(&mut self, library: Option<&Library>, o: &json::Object) -> Value {
+    fn call(&mut self, library: Option<&Library>, session: Option<&Session>, o: &json::Object) -> Value {
         match json::string(o.get("type")).unwrap_or("") {
             "take" => {
                 let Some(library) = library else { return json!({ "error": "no library object" }) };
@@ -74,20 +96,39 @@ impl MarginChat {
                     return json!({ "error": "bad request: no window or no time" });
                 };
                 let facts = facts::now();
+                // The same rows, numbers, split and playing state as this window's sidebar. No round
+                // trip of the library, site icons or page addresses through the shell on each word.
+                let live = match session {
+                    Some(session) => session
+                        .live_plan(Some(window), &mut |id| library.keeps(id))
+                        .map(|(_, rows)| rows)
+                        .unwrap_or_default(),
+                    None => json::array(o.get("live")).into_iter().flatten().filter_map(live_row).collect(),
+                };
+                let theme = match json::string(o.get("worn")) {
+                    Some(id) => worn(library, &facts, id),
+                    None => Theme::from_json(o.get("theme")),
+                };
+                // The app sends its lists at the start of a question or a press. Keep them
+                // here, so a streamed answer never has to send all the apps again for each word.
+                if let Some(lists) = json::object(o.get("lists")) {
+                    self.lists.clone_from(lists);
+                }
                 let world = World {
                     library,
                     facts: &facts,
                     window,
-                    live: json::array(o.get("live")).into_iter().flatten().filter_map(live_row).collect(),
+                    live,
                     now,
-                    theme: Theme::from_json(o.get("theme")),
+                    theme,
                     language: json::string(o.get("language")).map(str::to_owned),
-                    lists: json::object(o.get("lists")).cloned().unwrap_or_default(),
+                    lists: std::mem::take(&mut self.lists),
                 };
                 let mut out = Vec::new();
                 for event in json::array(o.get("events")).into_iter().flatten().filter_map(Value::as_object) {
                     out.append(&mut self.machine.take(event, &world));
                 }
+                self.lists = world.lists;
                 json!({ "out": out })
             }
             "state" => self.machine.state(),
@@ -145,7 +186,29 @@ pub unsafe extern "C" fn margin_chat_call(
         return answer(&json!({ "error": "bad request: not JSON" }), out_len);
     };
     let Some(o) = req.as_object() else { return answer(&json!({ "error": "bad request: not an object" }), out_len) };
-    answer(&c.call(library, o), out_len)
+    answer(&c.call(library, None, o), out_len)
+}
+
+/// A call from a window: its rows come from the session that draws it.
+///
+/// # Safety
+/// As for [`margin_chat_call`], with a live session made over that library.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_chat_window(
+    chat: *mut MarginChat,
+    session: *const crate::session::MarginSession,
+    request: *const u8,
+    len: usize,
+    out_len: *mut usize,
+) -> *mut u8 {
+    // SAFETY: both objects live; one call at a time (the caller's contract).
+    let (Some(chat), Some(session)) = (unsafe { chat.as_mut() }, unsafe { session.as_ref() }) else {
+        return answer(&json!({ "error": "no chat or session" }), out_len);
+    };
+    let Some(o) = text(request, len).and_then(|t| serde_json::from_str::<json::Object>(t).ok()) else {
+        return answer(&json!({ "error": "bad request" }), out_len);
+    };
+    answer(&chat.call(crate::data::library(session.library), Some(&session.session), &o), out_len)
 }
 
 #[cfg(test)]
@@ -179,6 +242,21 @@ mod tests {
         // SAFETY: a readable text; not freed twice below.
         let chat = unsafe { margin_chat_new(about.as_ptr(), about.len()) };
         assert!(!chat.is_null());
+
+        // A real window takes its live rows from the session over the same library.
+        let request = json!({ "type": "take", "window": 1, "now": 1.0e12, "worn": "arcadia",
+            "events": [{ "page": "ask.open" }] })
+        .to_string();
+        // SAFETY: session and chat share the live library above. No callbacks, one call at a time.
+        unsafe {
+            let session = crate::margin_session_new(library, b"{}".as_ptr(), 2, std::ptr::null_mut(), None, None, None);
+            let mut len = 0;
+            let out = margin_chat_window(chat, session, request.as_ptr(), request.len(), &mut len);
+            let reply: Value = serde_json::from_slice(std::slice::from_raw_parts(out, len)).unwrap();
+            margin_buffer_free(out, len);
+            crate::margin_session_free(session);
+            assert!(reply["out"].as_array().unwrap().iter().any(|o| o["page"]["type"] == "ask"));
+        }
 
         let facts = json!({ "v": 1, "lines": [{ "kind": "setting", "id": "keepHistory", "name": "Keep history", "form": "toggle", "default": true }] });
         assert!(facts::set(facts.to_string().as_bytes()));
