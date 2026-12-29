@@ -345,7 +345,7 @@ export async function pageLoaderChecks(t: TestContext, browser: Browser, o: Load
     assert.deepEqual((await ev(() => T.rtPerformed())).slice(before), ['minimized.restore'], 'minimized: its click asked of the app');
     // Its window can't be brought back: the card alone, its words saying so, no Show it here.
     const stuck = await ev(() => T.rtPageState('minimized', 'TextEdit', 'com.apple.TextEdit', null, false));
-    assert.equal(stuck.loader?.text.trim(), 'TextEdit is minimized and can\'t be shown here.');
+    assert.equal(stuck.loader?.text.trim(), 'TextEdit is minimized and can’t be shown here.');
     assert.equal(await ev(() => !!document.querySelector('m-page-restore')), false, "can't be brought back: no Show it here");
 
     // ---- outside: its item's app is open outside Margin (Tirth, 2026-12-07): the theme's card seen, still, with

@@ -494,7 +494,7 @@ test('the page card\'s loader: the opening item\'s icon (the app\'s, Safari\'s f
   assert.deepEqual(loader({ name: 'Notes', bundleId: 'com.apple.Notes', minimized: true, restorable: true }),
     { name: 'Notes', label: 'Notes is minimized.', icon: notes, minimized: true, restorable: true }, 'minimized, its window can be brought back');
   assert.deepEqual(loader({ name: 'Notes', bundleId: 'com.apple.Notes', minimized: true }),
-    { name: 'Notes', label: 'Notes is minimized and can\'t be shown here.', icon: notes, minimized: true, restorable: false }, 'minimized, it can\'t be brought back');
+    { name: 'Notes', label: 'Notes is minimized and can’t be shown here.', icon: notes, minimized: true, restorable: false }, 'minimized, it can\'t be brought back');
   assert.equal(loader({ name: '', minimized: true, restorable: true })?.label, 'This app is minimized.', 'no name said: "This app"');
   assert.equal(loader({ name: 'Notes', restorable: true })?.restorable, undefined, 'restorable alone, not minimized: nothing of it');
   // The keys an app reads as it starts still held (Margin.app's `keysHeld`, margin-core host/keys.rs): to let go of them.
