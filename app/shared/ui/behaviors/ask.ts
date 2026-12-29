@@ -6,6 +6,8 @@
 // Here: the box, its place, its keys. What's in it is a script of its own (ui/ask/), read the first time it's opened.
 import { panelTheme, panelTokens } from '../easel-style.ts';
 import { followAppearance, panelRoot, placePanel } from '../panel-root.ts';
+import { smartState } from '../brief-settings.ts';
+import { readOwnLook, ownVars } from '../own-tokens.ts';
 import { marginStyle } from '../own-surfaces.ts';
 import type { AskPanel, Face } from '../ask/panel.ts';
 import type { Rt } from '../runtime.ts';
@@ -17,26 +19,32 @@ const PINNED = 'all:initial!important;position:fixed!important;margin:0!importan
   + 'background:transparent!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important;transform:none!important;filter:none!important;';
 const CSS = `:host{${PINNED}z-index:50!important}:host::before,:host::after{display:none!important;content:none!important}
 *{box-sizing:border-box}[hidden]{display:none!important}
-.panel{all:initial;box-sizing:border-box;display:flex;flex-direction:column;width:100%;height:100%;overflow:hidden;color-scheme:light dark;
+.panel{all:initial;box-sizing:border-box;display:flex;flex-direction:column;width:100%;max-height:inherit;overflow:hidden;color-scheme:light dark;
 background:var(--m-paper);color:var(--m-ink);border:var(--m-edge);border-radius:var(--m-r);box-shadow:var(--m-lift);
 font:13px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;cursor:default}
 .panel:focus{outline:0}
-textarea{all:unset;box-sizing:border-box;margin:auto 10px 10px;min-height:34px;padding:7px 10px;border-radius:calc(var(--m-r)*.6);background:var(--m-surface);box-shadow:inset 0 0 0 1px var(--m-line);cursor:text;overflow-wrap:anywhere}
-textarea:focus{box-shadow:inset 0 0 0 1.5px var(--m-key)}
 ${panelTokens('.panel')}`;
 
 const NAMES: Readonly<Record<Face, string>> = { talk: 'Ask', edit: 'Edit Theme', changes: 'Theme Changes' };
 
 export function installAsk(rt: Rt) {
   const { doc, view } = rt;
-  type Open = { host: HTMLElement, root: ShadowRoot, panel: HTMLElement, place: HTMLStyleElement, face: Face, in: AskPanel | null };
+  type Open = { host: HTMLElement, root: ShadowRoot, panel: HTMLElement, place: HTMLStyleElement, face: Face, in: AskPanel | null, small: boolean, resized: ResizeObserver };
   let open: Open | null = null;
   /** The app has it (an OS's list of features), in Margin.app's own window. */
-  const has = (face: Face) => !!rt.host.appWindow && !!rt.host.platform.features?.[face === 'talk' ? 'ask' : 'themeChanges'];
+  const has = (face: Face) => {
+    if (!rt.host.appWindow) return false;
+    if (face !== 'talk') return !!rt.host.platform.features?.themeChanges;
+    const smart = smartState(rt.state?.settings);
+    return !!rt.host.platform.features?.ask && smart.on && smart.ask;
+  };
 
   function toggle(face: Face) {
     if (!has(face)) return false;
-    rt.setUi({ ask: rt.ui.ask === face ? null : face });
+    if (open?.in && (open.face === face || face === 'talk' && !open.small)) {
+      if (open.small) open.in.show(open.face);
+      else open.in.close();
+    } else rt.setUi({ ask: rt.ui.ask === face ? null : face });
     return true;
   }
   const close = () => { if (rt.ui.ask) rt.setUi({ ask: null }); };
@@ -56,19 +64,34 @@ export function installAsk(rt: Rt) {
     // (Its keys are its own: neither the page's shortcuts nor the theme hear them.)
     panel.addEventListener('keydown', (e) => {
       e.stopPropagation();
-      if (e.key !== 'Escape' || e.isComposing) return;
+      if (open?.in || e.key !== 'Escape' || e.isComposing) return;
       e.preventDefault();
       close();
     });
     root.append(place, panel);
-    const at: Open = open = { host, root, panel, place, face, in: null };
+    const resized = new rt.win.ResizeObserver(() => { if (host.isConnected) rt.panelChanged(); });
+    const at: Open = open = { host, root, panel, place, face, in: null, small: false, resized };
+    resized.observe(host);
     follow();
     placePanel(host, rt);
     panel.focus({ preventScroll: true });
     rt.panelChanged();
     void rt.host.askScript?.().then((script) => {
-      if (open !== at || !script) return;
-      at.in = script.askPanel({ box: panel, face: at.face, host: { ask: rt.host.ask, onAsk: rt.host.onAsk }, close });
+      if (open !== at) return;
+      if (!script) { close(); rt.showToast('Couldn’t open the panel. Try again.'); return; }
+      // The same checked light and dark colors Margin uses for the windows it draws outside this page.
+      const source = view.rootElement(), look = source && readOwnLook(source, rt.themeInfo.id);
+      if (look) for (const [name, value] of Object.entries(ownVars(look))) {
+        if (['--own-muted', '--own-ink', '--own-on-button', '--own-on-main'].includes(name)) panel.style.setProperty(name, value);
+      }
+      at.in = script.askPanel({ box: panel, face: at.face, rt, close, enabled: has('talk'),
+        change: (ask) => { if (has(ask)) rt.setUi({ ask }); },
+        size(small, dot) {
+          at.small = small;
+          follow();
+          if (!!rt.ui.askDot !== dot) rt.setUi({ askDot: dot });
+        },
+      });
       // (The person may have gone elsewhere with the keys while it was read.)
       if (root.activeElement === panel) at.in.field()?.focus({ preventScroll: true });
       rt.panelChanged();
@@ -77,6 +100,7 @@ export function installAsk(rt: Rt) {
   function hide() {
     const at = open!;
     open = null;
+    at.resized.disconnect();
     at.in?.destroy();
     at.host.remove();
     rt.panelChanged();
@@ -87,8 +111,13 @@ export function installAsk(rt: Rt) {
     const g = open && view.measure();
     if (!open || !g) return;
     const { insets, container } = g, page = container.width - insets.left - insets.right;
-    const width = Math.max(0, Math.min(WIDTH, page - 2 * GAP)), left = rt.vm?.window.side === 'right' ? insets.left + GAP : container.width - insets.right - GAP - width;
-    const css = marginStyle(`:host{left:${Math.round(left)}px!important;top:${Math.round(insets.top + GAP)}px!important;bottom:${Math.round(insets.bottom + GAP)}px!important;width:${Math.round(width)}px!important}`);
+    const size = open.small ? 280 : container.width < 700 ? page : WIDTH;
+    const width = Math.max(0, Math.min(size, page - 2 * GAP)), left = rt.vm?.window.side === 'right' ? insets.left + GAP : container.width - insets.right - GAP - width;
+    const bottom = insets.bottom + GAP;
+    const height = Math.max(0, container.height - insets.top - GAP - bottom);
+    const css = marginStyle(`:host{left:${Math.round(left)}px!important;top:auto!important;bottom:${Math.round(bottom)}px!important;max-height:${Math.floor(height)}px!important;width:${Math.round(width)}px!important}
+      .panel{transform-origin:${rt.vm?.window.side === 'right' ? 'left' : 'right'} bottom}
+      ${rt.ui.fullPage ? ':host{display:none!important}' : ''}`);
     if (open.place.textContent !== css) { open.place.textContent = css; if (open.host.isConnected) rt.panelChanged(); }
   }
 
@@ -98,6 +127,7 @@ export function installAsk(rt: Rt) {
       const face = rt.ui.ask && has(rt.ui.ask) ? rt.ui.ask : null;
       if (!face) { if (open) hide(); return; }
       if (!open) return show(face);
+      open.in?.update(has('talk'));
       if (open.face !== face) {
         open.face = face;
         open.panel.setAttribute('aria-label', NAMES[face]);
@@ -113,6 +143,6 @@ export function installAsk(rt: Rt) {
     },
     /** What's in it, for the tests (closed to the page). */
     parts: () => open?.root ?? null,
-    destroy: () => { if (open) { open.in?.destroy(); open.host.remove(); open = null; } },
+    destroy: () => { if (open) { open.resized.disconnect(); open.in?.destroy(); open.host.remove(); open = null; } },
   };
 }

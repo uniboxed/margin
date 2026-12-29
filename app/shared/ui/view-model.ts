@@ -109,6 +109,7 @@ export type UiState = {
   prompt?: { id: string, title?: string, text: string, actions?: { id: string, label: string, primary?: boolean, danger?: boolean }[] } | null,
   launcher?: { allArchived?: boolean } | null,
   /** Ask's panel over the page, and what it shows (ui/behaviors/ask.ts); none: closed. */
+  askDot?: boolean,
   ask?: import('./ask/panel.ts').Face | null,
   settingsOpen?: boolean,
   settingsPage?: boolean,
@@ -465,6 +466,7 @@ export type SettingsFormView = { fields: import('./settings-form.ts').SettingsFi
 export type SettingsCategoryView = { id: string, label: string, help: string, selected: boolean, isAppearance: boolean, isTabs: boolean, isBrowsing: boolean, isApps: boolean, isBrowser: boolean, isBrief: boolean, isKeyboard: boolean };
 export type SettingsTabView = { title: string, categories: SettingsCategoryView[], current: SettingsCategoryView, canSearch: boolean, searchLabel: string, query: string, searching: boolean };
 export type ViewModel = {
+  ask?: { label: string, open: boolean, dot: boolean },
   version: number,
   ready: boolean,
   window: {
@@ -1316,6 +1318,9 @@ function fresh(input: ViewModelInput): ViewModel {
   return {
     version: VM_VERSION,
     ready: true,
+    ...(input.platform?.features?.ask && state.settings.smartAsk !== false && state.settings.smartIntelligence !== false && {
+      ask: { label: ui.askDot ? 'Ask, answer ready' : 'Ask', open: !!ui.ask && !ui.askDot, dot: !!ui.askDot },
+    }),
     window: tab?.loading ? { ...win, reloadLabel: 'Stop' } : win,
     space,
     spaces,

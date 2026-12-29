@@ -71,7 +71,7 @@ export class Talk {
     this.rev = msg.rev;
     let justWords = !all;
     for (const a of list(msg.add)) {
-      if (typeof a.words !== 'string') justWords = false;
+      if (typeof a.words !== 'string' && a.doing !== null) justWords = false;
       if (isPlain(a.turn) && this.turn(a.turn)) {
         this.busy = true;
         this.doing = this.code = '';

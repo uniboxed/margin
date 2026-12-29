@@ -1,36 +1,428 @@
-// What's inside Ask's panel: the talk, or the theme's two faces (its controls, the list of its changes). It's a script of
-// its own (index.ts, dist/app/ask.js), read the first time the panel is opened: the page around it (ui/behaviors/ask.ts)
-// draws the box, puts it over the page and closes it, and imports no more than these types.
-import type { Host } from '../host.ts';
+// One talk per window. Its script stays loaded across space and theme switches, while the box belongs to the space
+// in front. A closed box holds no elements, subscription or clock. The app keeps the actual history.
+import type { Rt } from '../runtime.ts';
+import { aiList, modelMenu } from './ais.ts';
+import { drawCard, type Controls } from './cards.ts';
+import { button, el, redraw } from './elements.ts';
+import { renderText, appendWords } from './markdown.ts';
+import { Talk, rowsOf, words, type Data } from './talk.ts';
+import { STYLE } from './style.ts';
 
-/** What the panel shows: the talk, the controls of the theme shown, or the list of its changes. */
 export type Face = 'talk' | 'edit' | 'changes';
-
 export interface AskAt {
-  /** The panel's own box, empty, in its closed root. */
-  box: HTMLElement,
-  face: Face,
-  /** The app's side of it: a request with its answer, and what the app says by itself (ui/ask/messages.ts). */
-  host: Pick<Host, 'ask' | 'onAsk'>,
-  close(): void,
+  box: HTMLElement, rt: Rt, face: Face, enabled: boolean,
+  close(): void, change(face: Face): void,
+  size(small: boolean, dot: boolean): void,
 }
-
 export interface AskPanel {
-  /** Another of its faces shown, in the same box. */
-  show(face: Face): void,
-  /** Where the keys go as it opens; null: the box itself. */
+  show(face: Face, text?: string): void,
+  close(): void,
   field(): HTMLElement | null,
-  /** The box is closed. The talk and what's asked go on in the app. */
+  update(on: boolean): void,
   destroy(): void,
+  readonly small: boolean,
 }
 
-const FIELDS: Readonly<Record<Face, string>> = { talk: 'Ask', edit: 'Edit Theme', changes: 'Changes' };
+const keep = new WeakMap<Rt['host'], { talk: Talk, small: boolean, visited: boolean }>();
+const names = { talk: 'Ask', edit: 'Edit Theme', changes: 'Changes' };
+const pulse = () => el('span', 'pulse', el('i'), el('i'), el('i'));
+const unseen = (talk: Talk) => ['error', 'question'].includes(talk.status.kind) || !!talk.last && !talk.busy;
+const motion = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** (Empty for now: a field with the face's name, for the box, its keys and its place to be tried.) */
-export function askPanel({ box, face }: AskAt): AskPanel {
-  const field = box.ownerDocument.createElement('textarea');
-  const show = (next: Face) => { field.setAttribute('aria-label', FIELDS[next]); };
-  show(face);
-  box.append(field);
-  return { show, field: () => field, destroy: () => field.remove() };
+export function askPanel(at: AskAt): AskPanel {
+  const { rt, box } = at, { host } = rt;
+  let face = at.face, enabled = at.enabled;
+  const saved = keep.get(host) ?? { talk: new Talk(), small: false, visited: false };
+  keep.set(host, saved);
+  const { talk } = saved;
+  let gone = false, subscription: (() => void) | undefined, warmed = false, sending = false;
+  let list: ReturnType<typeof aiList> | undefined;
+  let page: 'history' | 'models' | 'add' | 'sent' | 'link' | null = null;
+  let sendingText = '', searchText = '', sentText: string | null = null;
+  let beforeSent: null | 'add' | 'models' = null;
+  let lastWords = '', paragraph: HTMLElement | null = null, paint: number | undefined, atTime = 0;
+  const head = el('div', 'head'), body = el('div', 'scroll'), mini = el('div', 'small');
+  const field = el('textarea'), warning = el('div', 'warning note'), live = el('div', 'live');
+  const pick = button('Choose an AI', () => { page = 'models'; draw(); void ui.ask('ai.list'); }, 'pick');
+  const send = button('Send', () => talk.busy ? stop() : submit(), 'btn send', '↑');
+  const composer = el('div', 'composer', field, el('div', 'tools', pick, send));
+  const style = el('style', '', STYLE);
+  live.setAttribute('role', 'status');
+  live.setAttribute('aria-atomic', 'true');
+  body.tabIndex = -1;
+  field.placeholder = 'Ask, or say what to change';
+  field.rows = 1;
+  field.maxLength = 20_000;
+  field.value = talk.draft;
+  field.addEventListener('input', () => {
+    talk.draft = field.value;
+    if (!warmed && talk.draft.trim()) { warmed = true; void ui.ask('ask.typing'); }
+    fit();
+  });
+  field.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+    e.preventDefault();
+    submit();
+  });
+  composer.addEventListener('click', (e) => { if (!(e.target as Element).closest('button')) field.focus(); });
+  box.append(style, head, body, warning, composer, mini, live);
+  const ui: Controls = {
+    talk,
+    async ask(name, arg) {
+      const a = await host.ask?.(name, arg) ?? { ok: false, code: 'gone', error: '' } as const;
+      if (!a.ok && !gone && name !== 'ask.typing') {
+        const line = name === 'ask.send' ? 'Couldn’t send. Your message is kept.' : 'Margin couldn’t do that. Try again.';
+        warn(line);
+      }
+      return a;
+    },
+    copy(text) { if (text && host.perform?.('copyUrl', { url: text })) live.textContent = 'Copied'; },
+    sent() {
+      beforeSent = page === 'add' || page === 'models' ? page : null;
+      sentText = null;
+      page = 'sent';
+      draw();
+      void ui.ask('ask.sent');
+    },
+    refresh: () => draw(),
+  };
+  function warn(line: string) {
+    warning.replaceChildren(el('span', '', line), button('Dismiss', () => { talk.warning = ''; warning.replaceChildren(); }, 'tool', '×'));
+    live.textContent = line;
+  }
+  function fit() {
+    const stop = talk.busy;
+    send.disabled = !stop && (!field.value.trim() || sending);
+    send.textContent = stop ? '■' : '↑';
+    send.title = stop ? 'Stop' : 'Send';
+    send.setAttribute('aria-label', send.title);
+    send.classList.toggle('main', !send.disabled && !stop && !body.querySelector('.main'));
+    if (composer.hidden) return;
+    field.style.height = 'auto';
+    field.style.height = Math.min(114, field.scrollHeight) + 'px';
+  }
+  function write(text: string) {
+    talk.draft = field.value = text;
+    fit();
+    field.focus({ preventScroll: true });
+    field.setSelectionRange(text.length, text.length);
+  }
+  function stop() {
+    talk.queued = '';
+    void ui.ask('ask.stop');
+  }
+  function submit() {
+    const text = field.value.trim();
+    if (!enabled || !text || sending) return;
+    if (talk.busy) {
+      if (!talk.queued) { talk.queued = text; write(''); draw(); }
+      else warn('A question is waiting. Remove it to queue another.');
+      return;
+    }
+    page = null;
+    if (face !== 'talk') at.change('talk');
+    warmed = false;
+    sending = true;
+    write('');
+    sendingText = text;
+    live.textContent = 'Ask is working';
+    talk.busy = true;
+    talk.doing = '';
+    draw();
+    void ui.ask('ask.send', { text }).then((a) => {
+      sending = false;
+      if (!a.ok && sendingText) {
+        sendingText = '';
+        talk.busy = false;
+        talk.draft = [text, talk.draft].filter(Boolean).join('\n');
+        if (!gone) { write(talk.draft); draw(); }
+      }
+      if (!gone) fit();
+    });
+  }
+
+  function history() {
+    const search = el('input', 'field'), rows = el('div');
+    search.type = 'search';
+    search.value = searchText;
+    search.placeholder = 'Search earlier talks';
+    search.setAttribute('aria-label', search.placeholder);
+    function remove(id: string, title: string, here: HTMLElement) {
+      const yes = button('Delete', () => { void ui.ask('ask.delete', { chat: id }); back(); }, 'btn main');
+      here.replaceChildren(el('h3', '', title), el('div', 'actions', yes, button('Cancel', showRows)));
+      here.querySelector('button:last-child')?.scrollIntoView({ block: 'nearest' });
+      here.querySelector<HTMLButtonElement>('button:last-child')?.focus();
+    }
+    function showRows() {
+      rows.replaceChildren();
+      for (const t of talk.earlier) {
+        const name = words(t.name), id = words(t.id);
+        if (!name.toLowerCase().includes(search.value.toLowerCase())) continue;
+        const row = el('div', 'pair');
+        const pick = button(name, () => { void ui.ask('ask.pick', { chat: id }); back(); }, 'choice');
+        pick.disabled = talk.busy;
+        const del = button(`Delete ${name}`, () => remove(id, 'Delete this talk?', row), 'tool', '×');
+        del.disabled = talk.busy;
+        row.append(pick, del);
+        rows.append(row);
+      }
+      if (!rows.childElementCount) rows.append(el('p', 'note', search.value ? 'No matching talks.' : 'No earlier talks.'));
+      if (talk.earlier.length && !talk.busy) rows.append(button('Delete All Talks…', () => remove('all', 'Delete all talks? Your theme changes stay.', rows), 'link'));
+    }
+    search.addEventListener('input', () => { searchText = search.value; showRows(); });
+    showRows();
+    return el('div', 'earlier', search, rows, el('p', 'note', 'Talks are kept on this Mac for 90 days.'));
+  }
+
+  function start() {
+    const block = el('div', 'start', el('h2', '', 'What would you like?'));
+    for (const [cls, name, line, space] of [['kitchen', 'Sunday Kitchen', 'Gingham and cherry red', 'Home'], ['train', 'Night Train', 'Brass, tickets for tabs', 'Trips'], ['edition', 'Morning Edition', 'Ink on newsprint', 'Daily']]) {
+      const b = button(name, () => write('Make me a theme like ' + name), 'look');
+      const sample = el('span', 'sample ' + cls, el('span', 'side', '● ● ●', el('i'), space, el('i'), el('i')), el('span', 'page', el('small', '', 'The Lantern'), 'The quiet return', el('i'), el('i')));
+      sample.setAttribute('aria-hidden', 'true');
+      b.replaceChildren(sample, el('span', 'caption', name, el('span', 'note', line)));
+      block.append(b);
+    }
+    const space = rt.vm?.space.name;
+    for (const wish of [space ? `Tidy up my tabs in ${space}` : 'Tidy up my tabs', 'Why do my tabs disappear?', `Make ${rt.themeInfo.name} warmer`]) {
+      block.append(button(wish, () => write(wish), 'suggest'));
+    }
+    return block;
+  }
+
+  function openLink(url: string) {
+    page = 'link';
+    draw();
+    const go = button('Open', () => { void host.send('newTab', { url, windowId: host.windowId }); back(); }, 'btn main');
+    body.append(el('section', 'card', el('h3', '', 'Open this page?'), el('p', '', url), el('div', 'actions', go, button('Cancel', back))));
+  }
+  function back() {
+    page = page === 'sent' ? beforeSent : null;
+    draw();
+    focus();
+  }
+  function focus() {
+    if (saved.small) mini.querySelector('button')?.focus();
+    else if (page) body.querySelector<HTMLElement>('input,button')?.focus();
+    else if (!composer.hidden) field.focus({ preventScroll: true });
+    else body.focus();
+  }
+  function contents() {
+    paragraph = null;
+    lastWords = '';
+    if (!talk.turns.size) return [start()];
+    const blocks: HTMLElement[] = [];
+    let previous = '';
+    for (const t of talk.turns.values()) {
+      const person = t.who === 'person';
+      const block = el('div', 'turn' + (person ? ' person' : ''));
+      if (person) block.append(el('h3', '', t.text));
+      else {
+        if (t.name && previous && previous !== t.name) block.append(el('div', 'note change', 'From here on, ' + t.name));
+        if (t.name) previous = t.name;
+        const text = el('div', 'answer');
+        if (t.end || !talk.busy) renderText(text, t.text, openLink);
+        else { paragraph = text; lastWords = t.text; appendWords(text, t.text); }
+        block.append(text);
+      }
+      if (t.note) block.append(el('div', 'note', t.note));
+      for (const card of t.cards.values()) block.append(drawCard(ui, card));
+      if (t.small) block.append(el('div', 'note', t.small, ' ', button('Choose an AI', addAI, 'link')));
+      blocks.push(block);
+    }
+    if (talk.busy && !talk.waiting && (talk.doing || !lastWords)) blocks.push(el('div', 'line note', pulse(), talk.status.text));
+    if (talk.queued) blocks.push(el('div', 'pair note', `Next · ${talk.queued}`, button('Remove waiting question', () => { const text = talk.queued; talk.queued = ''; if (!field.value) write(text); draw(); }, 'tool', '×')));
+    return blocks;
+  }
+  function addAI() {
+    list = undefined;
+    page = 'add';
+    draw();
+    focus();
+    void ui.ask('ai.list');
+  }
+  function drawBar() {
+    const { kind, text, undo } = talk.status;
+    const open = () => { if (kind === 'question' || kind === 'error') at.change('talk'); restore(); };
+    const mark = kind === 'busy' ? pulse() : el('span', 'mark', kind === 'question' ? '?' : kind === 'error' ? '!' : talk.last ? '✓' : '↗');
+    mark.setAttribute('aria-hidden', 'true');
+    const label = button('Open Ask', open, 'open');
+    label.replaceChildren(mark, el('span', 'cut', text));
+    label.title = text;
+    const actions = [label];
+    if (kind === 'busy') actions.push(button('Stop', stop));
+    else if (kind === 'question' || kind === 'error') actions.push(button(kind === 'question' ? 'Answer' : 'Open', open, 'btn main'));
+    else {
+      if (undo) actions.push(button('Undo', () => { void ui.ask('ask.press', { card: undo, button: 'main' }); }));
+      actions.push(button('Close Ask', dismiss, 'tool', '×'));
+    }
+    mini.dataset.kind = kind;
+    redraw(mini, ...actions);
+    at.size(true, unseen(talk));
+  }
+
+  function draw() {
+    if (gone) return;
+    mini.hidden = !saved.small;
+    head.hidden = body.hidden = saved.small;
+    composer.hidden = saved.small || !!page || !enabled;
+    warning.hidden = saved.small;
+    if (saved.small) return drawBar();
+    const title = button('Earlier talks', () => { searchText = ''; page = 'history'; draw(); focus(); void ui.ask('ask.open'); }, 'title');
+    title.replaceChildren(el('span', 'cut', talk.title), '⌄');
+    const top: HTMLElement[] = [];
+    if (page || face !== 'talk') {
+      if (page || enabled) top.push(button('Back', () => page ? back() : at.change('talk'), 'tool', '‹'));
+      top.push(el('span', 'title cut', page ? { history: 'Earlier talks', add: 'Who answers', models: 'Who answers', sent: 'What’s Sent', link: 'Open a page' }[page] : rt.themeInfo.name));
+    } else {
+      top.push(title);
+      if (talk.last && !talk.busy) top.push(button('New talk', () => { void ui.ask('ask.new'); write(''); }, 'tool', '+'));
+    }
+    top.push(button('Minimize Ask', minimize, 'tool', '−'), button('Close', close, 'tool close', '×'));
+    redraw(head, ...top);
+    field.setAttribute('aria-label', names[face]);
+    pick.textContent = (words(talk.chosen?.name) || 'Choose an AI') + ' ⌄';
+    pick.hidden = !talk.chosen && !talk.last;
+    const bottom = body.scrollHeight - body.clientHeight - body.scrollTop < 36;
+    if (page === 'history') redraw(body, history());
+    else if (page === 'add') {
+      if (!list) list = aiList(ui, back);
+      else list.draw();
+      if (list.box.parentNode !== body) redraw(body, list.box);
+    } else if (page === 'models') redraw(body, modelMenu(ui, back, addAI));
+    else if (page === 'sent') {
+      const text = sentText;
+      if (text === null) redraw(body, el('p', 'note', 'Getting the text…'));
+      else redraw(body, el('pre', 'sent', text), el('div', 'actions', button('Copy', () => ui.copy(text)), button('Done', back, 'btn main')));
+    }
+    else if (page === 'link') redraw(body);
+    else if (face !== 'talk') redraw(body, el('h2', '', names[face]));
+    else redraw(body, ...contents());
+    if (talk.warning) warn(talk.warning);
+    fit();
+    if (bottom && !page && face === 'talk') body.scrollTop = body.scrollHeight;
+  }
+
+  // Keep a stream to twenty small paints a second. On the final push the checked answer replaces it, links included.
+  function stream() {
+    if (paint !== undefined || page || saved.small || face !== 'talk') return;
+    paint = window.setTimeout(() => {
+      paint = undefined;
+      if (gone || page || saved.small || face !== 'talk') return;
+      atTime = performance.now();
+      const text = talk.last?.text ?? '';
+      if (!paragraph || !text.startsWith(lastWords)) return draw();
+      const bottom = body.scrollHeight - body.clientHeight - body.scrollTop < 36;
+      appendWords(paragraph, text.slice(lastWords.length));
+      lastWords = text;
+      if (!talk.doing) body.querySelector('.line')?.remove();
+      if (bottom) body.scrollTop = body.scrollHeight;
+    }, Math.max(0, 50 - (performance.now() - atTime)));
+  }
+  function listen() {
+    if (!enabled || subscription) return;
+    subscription = host.onAsk?.((message) => {
+      if (gone) return;
+      if (message.type === 'ask.sent') {
+        if (page === 'sent') { sentText = message.text; draw(); focus(); }
+        return;
+      }
+      if (message.type === 'ask.refused') {
+        talk.busy = false;
+        if (sendingText) write([sendingText, field.value].filter(Boolean).join('\n'));
+        sendingText = '';
+        talk.warning = message.text;
+        draw();
+        return;
+      }
+      if (message.type === 'ai') {
+        talk.rows = rowsOf(message.rows);
+        if (page === 'add' || page === 'models' || talk.waiting?.kind === 'connect') draw();
+        else { pick.textContent = (words(talk.chosen?.name) || 'Choose an AI') + ' ⌄'; pick.hidden = !talk.chosen && !talk.last; }
+        return;
+      }
+      const was = talk.busy, chat = talk.chat;
+      const what = talk.take(message);
+      if (what === 'old') return;
+      if (what === 'missed') { void ui.ask('ask.open'); return; }
+      sendingText = '';
+      if (what === 'words') return stream();
+      if (paint !== undefined) { clearTimeout(paint); paint = undefined; }
+      if (chat !== talk.chat) field.value = talk.draft;
+      if (was && !talk.busy || talk.waiting) live.textContent = talk.status.text;
+      else if (!was && talk.busy) live.textContent = 'Ask is working';
+      if (!page || page === 'history') draw();
+      if (!talk.busy && !talk.waiting && talk.queued && talk.status.kind === 'done') {
+        const text = talk.queued;
+        talk.queued = '';
+        void ui.ask('ask.send', { text }).then((a) => { if (!a.ok) { talk.queued = text; draw(); } });
+      }
+    });
+    void ui.ask('ask.open');
+  }
+  function animate() {
+    if (motion()) box.animate([{ transform: 'translateY(8px) scale(.96)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 195, easing: 'ease-out' });
+  }
+  function minimize() {
+    saved.small = true;
+    const active = (box.getRootNode() as ShadowRoot).activeElement;
+    if (active instanceof HTMLElement) active.blur();
+    draw();
+    animate();
+  }
+  function restore() {
+    saved.small = false;
+    at.size(false, false);
+    draw();
+    animate();
+    focus();
+  }
+  function dismiss() {
+    saved.small = false;
+    at.size(false, false);
+    at.close();
+  }
+  function close() { if (talk.busy || talk.waiting) { if (!saved.small) minimize(); } else dismiss(); }
+  function keys(e: KeyboardEvent) {
+    if (e.isComposing) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (page && !saved.small && !talk.busy) back();
+      else close();
+    } else if (e.metaKey && e.ctrlKey && e.key.toLowerCase() === 'i') {
+      e.preventDefault();
+      if (saved.small) restore(); else close();
+    } else if (e.metaKey && !e.shiftKey && e.key.toLowerCase() === 'z' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement && e.target.value)) {
+      e.preventDefault();
+      void host.send('undo', { windowId: host.windowId });
+    }
+  }
+  box.addEventListener('keydown', keys);
+  draw();
+  listen();
+  animate();
+  return {
+    get small() { return saved.small; },
+    show(next, text) {
+      face = next;
+      page = null;
+      if (saved.small) restore(); else { draw(); focus(); }
+      if (text) write(text);
+    },
+    close, field: () => saved.small ? null : composer.hidden ? body : field,
+    update(on) {
+      if (on === enabled) return;
+      enabled = on;
+      if (on) listen();
+      else { subscription?.(); subscription = undefined; talk.busy = false; }
+      draw();
+    },
+    destroy() {
+      gone = true;
+      clearTimeout(paint);
+      subscription?.();
+      box.removeEventListener('keydown', keys);
+      box.replaceChildren();
+    },
+  };
 }
