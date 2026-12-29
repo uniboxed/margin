@@ -299,6 +299,10 @@ final class Library {
         core.call(["type": "settings.perform", "kind": kind, "payload": payload, "at": now()])["changed"] as? Bool == true
     }
 
+    // As Margin opens, once what can be changed of a theme is known (Shell.swift `handFacts`): each theme's list of changes
+    // and its settings brought into line (the core's library/changes.rs `start`). What's written is told as any edit is.
+    @discardableResult func startChanges() -> Bool { core.call(["type": "settings.start"])["changed"] as? Bool == true }
+
     var settingsSeeded: Bool { core.call(["type": "settings.seeded"])["seeded"] as? Bool == true }
 
     // Once: the settings a window drew before the library's set had them (the picked profile's set, `ui` and
