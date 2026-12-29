@@ -219,17 +219,18 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
     });
   }
   // (`active` alone says nothing of what's drawn. In dark, Arcadia's, 8-Bit's and shadcn's lit favorite was the plain one but
-  // for a shade nobody sees, 8-Bit's cursor drawn round an open one only: while the keys were on favorites nothing moved, 2026-12-29.)
+  // for a shade nobody sees, 8-Bit's cursor drawn round an open one only: while the keys were on favorites nothing moved, 2026-12-29.
+  // Nine favorites: from seven on, themes that list them by name have them as tiles, Linear's lit one no different either.)
   for (const theme of PACKAGE_THEMES) {
-    keysTest(`${theme}, in dark: the highlight can be seen, on a favorite and a pin that aren't open`, { theme, settings: { appearance: 'dark' }, front: 'f3', open: ['f3'], lag: 60_000 }, async (page) => {
+    keysTest(`${theme}, in dark: the highlight can be seen, on a favorite and a pin that aren't open`, { theme, settings: { appearance: 'dark' }, favorites: 9, front: 'a', open: ['a', 'f1'], lag: 60_000 }, async (page) => {
       await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
-      const goes = async (id: string, sel: string, go: () => Promise<void>) => {
+      const next = async (id: string, sel: string) => {
         const box = (await page.locator(`.margin-sidebar ${sel}`).first().boundingBox())!;
         // (With what's round it: Metro's is a frame round the tile.)
         const clip = { x: Math.max(0, Math.floor(box.x) - 3), y: Math.floor(box.y) - 3, width: Math.ceil(box.width) + 6, height: Math.ceil(box.height) + 6 };
         const shot = async () => decodePng(await page.screenshot({ clip }));
         const plain = await shot();
-        await go();
+        await key(page, 'next-tab');
         await drawn(page, [id]);
         await eventually(async () => {
           const now = await shot();
@@ -239,8 +240,11 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           assert.ok(share >= 2, `${id}: ${share.toFixed(1)} % of it looks any different`);
         });
       };
-      await goes('a', '[data-pin-id="a"]', () => key(page, 'next-tab'));
-      await goes('f2', '[data-favorite-id="f2"]', async () => { await key(page, 'prev-tab'); await apart(); await key(page, 'prev-tab'); });
+      await next('b', '[data-pin-id="b"]');
+      await page.locator('.margin-sidebar [data-favorite-id="f1"]').click();
+      await drawn(page, ['f1']);
+      await page.mouse.move(700, 500);
+      await next('f2', '[data-favorite-id="f2"]');
     });
   }
   assert.ok(LOOKS.every((id) => PACKAGE_THEMES.includes(id as typeof PACKAGE_THEMES[number])));

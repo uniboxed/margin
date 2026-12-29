@@ -21,7 +21,8 @@
 .adwaita .margin-sidebar:has(.favorite-tile:nth-of-type(25)) .favorites { overflow-y: auto; scrollbar-width: none; }
 .adwaita .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-tile { justify-content: center; height: var(--k-tile); padding: 0; background: var(--field); }
 .adwaita .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-tile:hover { background: var(--field-hover); }
-.adwaita .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-tile:is(.active, .m-pressed) { background: var(--press); }
+.adwaita .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-tile.m-pressed { background: var(--press); }
+.adwaita .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-tile.active { background: linear-gradient(var(--active), var(--active)), var(--field); }
 .adwaita .favorites:has(.favorite-tile:nth-of-type(7)) .adw-name { display: none; }
 .adwaita .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-tile .avatar { width: 20px; height: 20px; }
 .adwaita .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-tile .avatar.app { width: 24px; height: 24px; }

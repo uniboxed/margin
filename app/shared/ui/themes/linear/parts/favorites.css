@@ -18,6 +18,7 @@
 /* Seven or more: small buttons in rows, as the tabs of a view. */
 .linear .favorites:has(.favorite-tile:nth-of-type(7)) { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: var(--k-tile-gap); max-height: calc(4 * (var(--k-tile) + var(--k-tile-gap))); overflow-y: auto; scrollbar-width: none; }
 .linear .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-tile { justify-content: center; height: var(--k-tile); padding: 0; background: var(--row, var(--ln-band)); }
+.linear .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-tile.active { background: linear-gradient(var(--row), var(--row)), var(--ln-band); }
 .linear .favorites:has(.favorite-tile:nth-of-type(7)) .ln-fav-name { display: none; }
 .linear .favorites:has(.favorite-tile:nth-of-type(7)) .drift-dot { position: absolute; top: 3px; right: 3px; }
 .linear .favorites:has(.favorite-tile:nth-of-type(7)) .fav-sound { position: absolute; z-index: 1; top: 2px; right: 1px; width: 16px; height: 15px; margin: 0; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line); }
