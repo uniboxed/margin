@@ -774,13 +774,14 @@ impl Drop for DataStore {
 pub fn write_atomically(data: &[u8], path: &Path) -> io::Result<()> {
     let dir = path.parent().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no folder"))?;
     fs::create_dir_all(dir)?;
-    write_file(data, path, true)?;
+    take_place(&write_beside(data, path)?, path)?;
     sync_directory(dir);
     Ok(())
 }
 
-/// The files in order, each whole or not at all. `Ok(false)`: a test's crash stopped it (the next file left as a
-/// temporary file).
+/// The files in order, each whole or not at all. All of them are written beside their places first, then each takes its
+/// place: a save that can't be finished (a full disk) changes none, so half of what belongs together is never there.
+/// `Ok(false)`: a test's crash stopped it (the next file left as a temporary file).
 fn write_all(
     files: &[(PathBuf, Vec<u8>)],
     dirs: &[&Path],
@@ -790,13 +791,41 @@ fn write_all(
     for dir in dirs {
         fs::create_dir_all(dir)?;
     }
-    for (path, data) in files {
-        if allowed.is_some_and(|a| *written >= a) {
-            let _ = write_file(data, path, false); // the crash: a temporary file left, the file as it was
-            return Ok(false);
+    // (The crash: one more written beside its place than may take it.)
+    let places = allowed.map_or(files.len(), |a| a.saturating_sub(*written).min(files.len()));
+    let mut beside: Vec<PathBuf> = Vec::with_capacity(files.len());
+    let failed = files.iter().take(places + 1).find_map(|(path, data)| match write_beside(data, path) {
+        Ok(tmp) => {
+            beside.push(tmp);
+            None
         }
-        write_file(data, path, true)?;
+        Err(e) => Some(e),
+    });
+    if let Some(e) = failed {
+        beside.iter().for_each(|tmp| drop(fs::remove_file(tmp)));
+        return Err(e);
+    }
+    let mut were: Vec<Was> = Vec::with_capacity(places);
+    for (i, (path, _)) in files.iter().take(places).enumerate() {
+        match take_place(&beside[i], path) {
+            Ok(was) => were.push(was),
+            Err(e) => {
+                beside[i..].iter().for_each(|tmp| drop(fs::remove_file(tmp)));
+                // The ones that took theirs already back to what they replaced.
+                for ((path, _), was) in files.iter().zip(&were).rev() {
+                    let _ = match was {
+                        Was::Kept => fs::rename(bak_of(path), path),
+                        Was::Nothing => fs::remove_file(path),
+                        Was::Lost => Ok(()),
+                    };
+                }
+                return Err(e);
+            }
+        }
         *written += 1;
+    }
+    if places < files.len() {
+        return Ok(false);
     }
     for dir in dirs {
         sync_directory(dir);
@@ -804,9 +833,8 @@ fn write_all(
     Ok(true)
 }
 
-/// `data` to `.<name>.<random>.tmp` beside `path`, flushed; then (with `replace`) the file it replaces linked as
-/// `<name>.bak` and the temporary file renamed over it.
-fn write_file(data: &[u8], path: &Path, replace: bool) -> io::Result<()> {
+/// `data` to `.<name>.<random>.tmp` beside `path`, flushed: that file.
+fn write_beside(data: &[u8], path: &Path) -> io::Result<PathBuf> {
     let name = file_name_of(path);
     let dir = path.parent().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no folder"))?;
     let tmp = dir.join(format!(".{name}.{}.tmp", random_hex(4)));
@@ -820,24 +848,34 @@ fn write_file(data: &[u8], path: &Path, replace: bool) -> io::Result<()> {
         let _ = fs::remove_file(&tmp);
         return Err(context(&name, "write", e));
     }
-    drop(file);
-    if !replace {
-        return Ok(());
-    }
+    Ok(tmp)
+}
+
+/// What a file replaced.
+enum Was {
+    Nothing,
+    /// It's `<name>.bak` now.
+    Kept,
+    /// No copy of it could be made (a `.bak` there is an older one).
+    Lost,
+}
+
+/// The file `tmp` renamed over `path`, the one it replaces linked as `<name>.bak` first.
+fn take_place(tmp: &Path, path: &Path) -> io::Result<Was> {
+    let mut was = Was::Nothing;
     // The version it replaces, kept: a hard link (the file stays where it is throughout), else a copy.
     if path.exists() {
         let bak = bak_of(path);
         let bak_tmp = PathBuf::from(format!("{}.tmp", bak.display()));
         let _ = fs::remove_file(&bak_tmp);
-        if fs::hard_link(path, &bak_tmp).is_ok() || fs::copy(path, &bak_tmp).is_ok() {
-            let _ = fs::rename(&bak_tmp, &bak);
-        }
+        let copied = fs::hard_link(path, &bak_tmp).is_ok() || fs::copy(path, &bak_tmp).is_ok();
+        was = if copied && fs::rename(&bak_tmp, &bak).is_ok() { Was::Kept } else { Was::Lost };
     }
-    if let Err(e) = fs::rename(&tmp, path) {
-        let _ = fs::remove_file(&tmp);
-        return Err(context(&name, "rename", e));
+    if let Err(e) = fs::rename(tmp, path) {
+        let _ = fs::remove_file(tmp);
+        return Err(context(&file_name_of(path), "rename", e));
     }
-    Ok(())
+    Ok(was)
 }
 
 fn context(name: &str, what: &str, e: io::Error) -> io::Error {
@@ -1421,6 +1459,41 @@ mod tests {
         assert!(to.starts_with(root.path().join("chrome/.archived")) && to.join("set.json").exists() && !dir.exists());
         assert!(store.profiles(None).is_empty() && store.load(&p).is_none(), "out of the profiles");
         assert!(store.archive(&p).is_none(), "nothing to put away");
+    }
+
+    #[test]
+    fn a_save_that_fails_changes_no_file() {
+        let root = temp();
+        let p = DataProfile::new("safari", "P");
+        let mut store = test_store(root.path());
+        let first = set_of(&[change("pins", "p", 1.0, Some(json!(1))), change("spaces", "a", 1.0, Some(space("A")))]);
+        store.save(&p, Stored::new(first.clone(), 0.0), None).expect("saved");
+        let items = store.directory(&p).join("items");
+        let mut more = first;
+        more.merge(&[
+            change("folders", "f", 2.0, Some(json!(1))),
+            change("pins", "q", 2.0, Some(json!(2))),
+            change("spaces", "b", 2.0, Some(space("B"))),
+        ]);
+        let all = BTreeSet::from(["folders".into(), "pins".into(), "spaces".into()]);
+        // The spaces' file can't take its place: a folder is in it.
+        let at = items.join("spaces.json");
+        let own = fs::read(&at).expect("read");
+        fs::remove_file(&at).expect("moved away");
+        fs::create_dir_all(at.join("x")).expect("in its place");
+        let result = store.save(&p, Stored::new(more.clone(), 0.0), Some(&all));
+        fs::remove_dir_all(&at).expect("gone again");
+        fs::write(&at, own).expect("as it was");
+        assert!(matches!(result, Err(SaveError::Io(_))), "it says so");
+        let mut after = test_store(root.path());
+        let read = after.load(&p).expect("read").set.clone();
+        assert_eq!(read.live_values("pins").len(), 1, "what took its place already is back");
+        assert_eq!(read.live_values("spaces").len(), 1);
+        assert!(read.live_values("folders").is_empty(), "a file that wasn't there isn't there");
+        assert_eq!(after.removed_temps(), 0, "nothing left lying");
+        assert_eq!(store.load(&p).map(|s| s.set.live_values("pins").len()), Some(1), "nor in memory");
+        store.save(&p, Stored::new(more, 0.0), Some(&all)).expect("saved now");
+        assert_eq!(test_store(root.path()).load(&p).map(|s| s.set.live_values("folders").len()), Some(1));
     }
 
     #[test]
