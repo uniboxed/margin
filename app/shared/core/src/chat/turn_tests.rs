@@ -687,6 +687,33 @@ fn getting_one_and_signing_in_goes_on_by_itself() {
 }
 
 #[test]
+fn a_stopped_installer_cannot_skip_the_signature_check() {
+    let mut s = Stage::new(&[]);
+    s.page(json!({ "page": "ai.setup", "ai": "claude", "step": "get" }));
+    let load = s.started.last().unwrap().clone();
+    assert_eq!(load["args"][0], "--disable", "ignore curl's own startup file");
+    std::fs::write(
+        s.home.dir.path().join("Chat/get-claude"),
+        "#!/bin/bash\n# made up for this test only\necho hello\n",
+    )
+    .unwrap();
+    s.page(json!({ "ended": load["start"], "code": 0 }));
+    assert_eq!(s.started.last().unwrap()["program"], "/bin/bash");
+    std::fs::write(s.home.dir.path().join("person/.local/bin/claude"), "#!/bin/sh\n").unwrap();
+    s.page(json!({ "page": "ai.setup", "ai": "claude", "step": "cancel" }));
+    let sign = s.started.last().unwrap().clone();
+    assert_eq!(sign["program"], "/usr/bin/codesign");
+    s.page(json!({ "ended": sign["start"], "code": 1 }));
+    assert_eq!(s.m.stands["claude"].at, At::NotTheirs);
+    s.page(json!({ "page": "ai.setup", "ai": "claude", "step": "sign_in" }));
+    assert_eq!(s.started.last().unwrap(), &sign);
+    s.m = Machine::new(s.m.here.clone(), ChoiceStore::in_memory(), Log::in_memory(), NOW);
+    s.started.clear();
+    s.page(json!({ "page": "ask.open" }));
+    assert_eq!(s.started[0]["program"], "/usr/bin/codesign");
+}
+
+#[test]
 fn a_sign_in_that_isnt_finished_says_so() {
     let mut s = Stage::new(&["claude"]);
     s.page(json!({ "page": "ai.setup", "ai": "claude", "step": "sign_in" }));

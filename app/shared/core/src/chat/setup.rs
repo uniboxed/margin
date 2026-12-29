@@ -161,6 +161,12 @@ pub fn command(
             Some((
                 curl.into(),
                 words(&[
+                    // Ignore personal options (including headers and extra addresses).
+                    "--disable",
+                    "--max-time",
+                    "120",
+                    "--max-filesize",
+                    "4194304",
                     "--fail",
                     "--silent",
                     "--show-error",

@@ -689,7 +689,9 @@ impl Machine {
             .places(&self.here.home, &self.here.folders, self.here.system)
             .into_iter()
             .find(|f| std::path::Path::new(f).is_file());
+        let verify = self.awaiting_signature(p).exists();
         let Some(s) = self.stands.get_mut(p.id) else { return };
+        s.got |= verify;
         s.program = program;
         if s.program.is_none() {
             let at = if s.got { At::NotGot } else { At::Missing };
@@ -749,6 +751,12 @@ impl Machine {
         self.here.root.join("Chat").join(format!("get-{}{end}", p.id))
     }
 
+    // An installer can leave a program behind even if it failed or was stopped. Until the
+    // maker's signature has passed, a later look (even after a restart) must check it first.
+    fn awaiting_signature(&self, p: &Provider) -> PathBuf {
+        self.installer(p).with_extension("verify")
+    }
+
     /// A folder of Margin's for an AI's program, there and empty of anything of the person's.
     fn folder(&self, p: &Provider, name: &str) -> String {
         let dir = self.here.root.join("Chat").join(p.id).join(name);
@@ -776,14 +784,17 @@ impl Machine {
     }
 
     fn setup(&mut self, p: &'static Provider, step: &str, code: &str, w: &World, out: &mut Outs) {
+        if step == "sign_in" && self.awaiting_signature(p).exists() {
+            return;
+        }
         let Some(s) = self.stands.get_mut(p.id) else { return };
         self.rows = true;
         match step {
-            "get" if s.at != At::Getting => {
+            "get" if p.tool.is_some() && s.job.is_none() && !s.at.is_busy() => {
                 (s.at, s.got, s.fresh) = (At::Getting, true, true);
                 self.job(p, Job::Load, w, out);
             }
-            "sign_in" if s.at != At::SigningIn => {
+            "sign_in" if p.tool.is_some() && s.job.is_none() && !s.at.is_busy() => {
                 (s.at, s.fresh, s.code, s.page, s.since) = (At::SigningIn, true, false, None, w.now);
                 out.push(timer("signin", setup::SIGN_IN_FOR));
                 if p.tool.as_ref().is_some_and(|t| t.sign_in.is_empty()) {
@@ -826,7 +837,7 @@ impl Machine {
                 self.held &= was != At::SigningIn && was != At::Getting;
                 self.find(p, w, out);
             }
-            "look" => self.look_again(p.id, w, out),
+            "look" if s.job.is_none() => self.look_again(p.id, w, out),
             "plans" if !p.plan_page.is_empty() => out.push(json!({ "open": p.plan_page })),
             // (The rest is the platform's own: its question for a key, the system's settings, the card opened.)
             _ => {}
@@ -850,10 +861,16 @@ impl Machine {
         let got = s.got;
         let file = self.installer(p);
         let mut then = setup::next(p, job, code, &text, got);
-        if then == Next::Run(Job::Install) && !setup::is_script(&file, self.here.system) {
+        if then == Next::Run(Job::Install)
+            && (!setup::is_script(&file, self.here.system)
+                || (self.here.system == System::Mac && std::fs::write(self.awaiting_signature(p), []).is_err()))
+        {
             then = Next::Is(At::NotGot);
         }
-        if matches!(job, Job::Install) {
+        if job == Job::Signer && code == 0 {
+            let _ = std::fs::remove_file(self.awaiting_signature(p));
+        }
+        if job == Job::Install || (job == Job::Load && then != Next::Run(Job::Install)) {
             let _ = std::fs::remove_file(&file);
         }
         match then {
