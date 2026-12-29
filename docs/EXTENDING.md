@@ -15,7 +15,7 @@ Where a new browser, a new OS, a new browser ability or a new feature goes. Shar
 
 **One built on an engine Margin has** (Vivaldi: Chromium; Brave was added so, decisions/2026-12-27-brave.md):
 
-1. Its row in `app/engines/browsers/src/lib.rs`. Its `id` is saved in libraries, so it never changes afterwards. `program` is what its program's name has in it: the connector says the browser by it, and the copy takes the connector's word.
+1. Its row in `app/engines/browsers/src/lib.rs`. Its `id` is saved in libraries, so it never changes afterwards. `program` is what its program's name has in it: the connector says the browser by it, and the copy takes the connector's word. `private` is how a private window of it opens on the Mac: its own word for one, its menu's key and the way (never a switch that could open a normal window instead: read the browser's source).
 2. Where it looks for native-messaging host files: `app/engines/chromium/src/lib.rs` `BROWSERS`, by its data folder, and `mac_hosts` with the row's `hosts` where it looks in another's (Brave: Chrome's). See it in the browser itself, with a host file in each place: a folder that looks right may never be read.
 3. How its copy of the extension knows itself with no word of the connector's: `browser` in the engine's `capabilities.ts`, and `BrowserName` in `extension/shared/capabilities.ts`. There too, what differs in it: its own new tab (`ownNewTab`; open the address in it and look).
 4. The two copies of the list the test compares: `app/platforms/macos/helper/main.swift` and `tests/support/app-platform.ts`. The Mac's tests that say the whole list: `session-rules-tests.swift`, `hosted-tests.swift`, `chromium-setup-tests.swift`.

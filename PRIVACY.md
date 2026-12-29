@@ -54,6 +54,11 @@ app uses Cloudflare when you choose an online feature.
   Margin never reads your browser's own history. Settings › Browsing: "Keep history" turns it off (nothing more is
   kept and none is shown; it offers to clear what was kept); "Clear history…" removes the last hour, today or all of
   it; a page's ✕ in the command bar removes it.
+- **Private windows** (Margin.app on a Mac): one opened from Margin is your browser's own private window, shown inside
+  Margin. Margin keeps nothing of it: no address, title or icon, not in your spaces, history or archive, and nothing of it
+  comes back after Margin quits. While it's open Margin knows only which browser it's in, its space and the window's
+  number, in memory; its logs say the browser, that number and how long it took. Smart Intelligence can't read it. The
+  browser forgets it when it closes. Files you download and bookmarks you add stay.
 - **Firefox's recently closed windows:** Margin takes its own windows out of that list as they close, so they don't push yours out.
   It looks through the list for them, on your device, and keeps nothing of it.
 - **Media and Downloads** use the same history entries and clearing controls. A visit can record audio or video
