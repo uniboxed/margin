@@ -40,8 +40,8 @@ test('the cards: what happened, what to do, and the one button', () => {
   assert.equal(failed('window').detail, 'It didn’t show a window.');
   assert.equal(failed('ended').detail, 'It quit while it was starting.');
   assert.deepEqual(all(failed(null, null, '')), ['Couldn’t open it', 'Try Again', 'retry']);
-  assert.deepEqual(all(failed('accessibility')), ['Margin needs Accessibility to show your apps and pages.', 'Open System Settings', 'fix']);
-  assert.match(failed('protection').detail, /System & App Protection Override/, 'where macOS 27.3 has it');
+  assert.deepEqual(all(failed('accessibility')), ['Margin needs your permission to show your apps and pages.', 'Open System Settings', 'fix']);
+  assert.match(failed('protection').detail, /every app/, 'allow Margin to place windows');
   assert.deepEqual(all(failed('off', safari, 'Docs')), ['Margin is turned off in Safari.', 'Turn On in Safari…', 'fix']);
   assert.deepEqual(all(failed('off', chrome, 'Docs')), ['Margin is turned off in Chrome.', 'Set Up Chrome…', 'setup']);
   assert.deepEqual(all(failed('missing', chrome, 'Docs')), ['Margin isn’t added to Chrome yet.', 'Set Up Chrome…', 'setup']);

@@ -373,7 +373,7 @@ extension Shell {
             self?.updateHostedKeys()
         }
         bars.onGone = { [weak self] id, window, pid, frame in self?.quickWindowClosed(id, window, of: pid, at: frame) }
-        if o.onDesktop, !o.harness {
+        if o.onDesktop, !o.harness, !startQuietly {
             windows.own = ownAhead ?? makeOwnDesktop()
             ownAhead = nil
         }
@@ -542,9 +542,18 @@ extension Shell {
     // Its own Desktop is the longest wait of a start, most of it macOS's: asked for before Margin's session and its window are
     // made, which takes as long as the cover's fade. (What it tells is heard by then: nothing comes of it in this turn.)
     private func asksDesktop() {
-        guard marginWindows == nil, ownAhead == nil, !options.harness, HostDestination.hostsAppsHere else { return }
+        guard !startQuietly, marginWindows == nil, ownAhead == nil, !options.harness, HostDestination.hostsAppsHere else { return }
         ownAhead = makeOwnDesktop()
         ownAhead?.enter(ahead: true)
+    }
+
+    func enterAfterSetUp() {
+        guard startQuietly else { return }
+        startQuietly = false
+        prepareBrowserOnce()
+        guard !options.harness, HostDestination.hostsAppsHere, let windows = marginWindows else { return }
+        if windows.own == nil { windows.own = makeOwnDesktop() }
+        _ = windows.entersAfterAll(setUp: true)
     }
 
     func showMarginWindow() {

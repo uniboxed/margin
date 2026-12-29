@@ -1265,6 +1265,8 @@ pub const PLACES: &[(Place, &[&str])] = &[
             "library.searchHistory",
             "settings.open",
             "themes.open",
+            "import.open",
+            "setup.open",
             "settings.category",
         ],
     ),
@@ -1344,7 +1346,10 @@ pub fn place(action: &str) -> Option<Place> {
 /// The settings an AI may never change, whatever the facts say: which AI it is and what it may do.
 pub fn off_limits(setting: &str) -> bool {
     let low = setting.to_lowercase();
-    ["ask", "ai.", "brief", "intelligence"].iter().any(|k| low.starts_with(k))
+    if low == "askbeforequit" {
+        return false;
+    }
+    ["ask", "ai.", "brief", "intelligence", "smart"].iter().any(|k| low.starts_with(k))
         || low == "ai"
         || setting.strip_prefix("ai").is_some_and(|s| s.starts_with(char::is_uppercase))
 }

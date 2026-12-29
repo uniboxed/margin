@@ -253,6 +253,14 @@ impl Core {
             return;
         }
         let settings = self.ports.settings();
+        if let Some(mark) = settings.get("firstStart")
+            && mark["is"] != "before"
+            && (mark["is"] == "open"
+                || mark["is"] == "waiting"
+                || mark["at"].as_f64().is_some_and(|at| self.ports.wall() * 1000. - at < 86_400_000.))
+        {
+            return;
+        }
         let is_default = settings.get("defaultBrowser").and_then(Value::as_bool);
         let asked = settings.get("defaultBrowserAsked").and_then(Value::as_bool) == Some(true);
         if !should_ask_default_browser(is_default, asked, self.browser_asked.get()) {

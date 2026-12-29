@@ -56,3 +56,39 @@ fn a_letter_that_changes_length_does_not_expose_other_names() {
     let draft = Draft { title: "A title".into(), why: "🌑".repeat(600), ..Draft::default() };
     assert!(draft.address(&[], "1").len() <= ADDRESS_MAX);
 }
+
+#[test]
+fn each_value_goes_to_a_text_field_on_its_form() {
+    for (problem, form) in [
+        (false, include_str!("../../../../../.github/ISSUE_TEMPLATE/feature.yml")),
+        (true, include_str!("../../../../../.github/ISSUE_TEMPLATE/bug.yml")),
+    ] {
+        let draft = Draft { problem, title: "A & B".into(), what: "First line\nSecond".into(), why: "For this".into() };
+        let page = url::Url::parse(&draft.address(&[], "1.0")).unwrap();
+        let fields: std::collections::HashMap<_, _> = page.query_pairs().into_owned().collect();
+        assert_eq!(fields[if problem { "steps" } else { "why" }], "For this");
+        assert_eq!(fields["what"], draft.what);
+        assert_eq!(fields["versions"], "1.0");
+        for key in fields.keys().filter(|k| !matches!(k.as_str(), "template" | "title")) {
+            let matches = form.lines().filter(|line| line.trim() == format!("id: {key}")).count();
+            assert_eq!(matches, 1, "Missing or repeated {key} in {}", fields["template"]);
+        }
+    }
+}
+
+#[test]
+fn even_two_long_answers_fit_and_both_keep_their_start() {
+    let draft =
+        Draft { title: "🌕".repeat(80), what: "🌑".repeat(1200), why: "🌒".repeat(600), ..Draft::default() };
+    let link = draft.address(&[], "1.0");
+    assert!(link.len() <= ADDRESS_MAX);
+    let page = url::Url::parse(&link).unwrap();
+    let fields: std::collections::HashMap<_, _> = page.query_pairs().into_owned().collect();
+    assert_eq!(fields["title"], draft.title);
+    assert!(fields["what"].starts_with('🌑') && fields["why"].starts_with('🌒'));
+}
+
+#[test]
+fn a_letter_that_changes_length_cannot_expose_another_name() {
+    assert_eq!(clean("İstanbul and My Trip", &["My Trip".into()]), "İstanbul and …");
+}
