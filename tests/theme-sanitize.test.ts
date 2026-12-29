@@ -318,14 +318,14 @@ test('css: kept rules come out equivalent, with bundled and data: URLs, and comm
   assert.match(r.css, /@layer base, theme;/);
 });
 
-test('css: classes named only in a last part\'s `:is()` are written out, where each is as strong as the others and nothing else changes', () => {
-  const as = (css: string, to = css) => { const r = sanitizeCss(css); assert.deepEqual([r.css, r.errors, r.removed], [to, [], []]); };
-  as('.a, .list > :is(.tab, .pin):not(.busy):hover::before{top:0;}', '.a,.list > .tab:not(.busy):hover::before,.list > .pin:not(.busy):hover::before{top:0;}');
-  as('@media (min-width:1px){.x :is(.a,.b) :is(.c,.d) , .z{top:0;}}', '@media (min-width:1px){.x :is(.a,.b) .c,.x :is(.a,.b) .d,.z{top:0;}}');
-  // Not one class each (as strong as the strongest, all of them; a way to `.b` that begins above `.list`), filed already, or not the part it's about.
-  for (const same of ['.list :is(.tab,m-pane)', '.list :is(.tab,.pin.open)', '.list :is(.a .b,.c .d)', '.list .tab:is(.a,.b)', ':is(.a,.b) .tab', '.list :is(.a,.b):not(.c) .tab',
-    '.x:not(.y :is(.a,.b))', '.x:has(> :is(.a,.b)):hover', '.list :where(.a,.b)', '.x[data-a=":is(.b,.c)"]']) as(`${same}{top:0;}`);
-  as('.a{&:is(.b,.c){top:0;}}');
+test('css: keep selector lists intact, including forgiving :is() lists', () => {
+  // An invalid choice in :is() is ignored. Moving it into the outer list would lose the whole rule.
+  for (const selector of ['.a, .list > :is(.tab, .pin):not(.busy):hover::before', '.list :is(.tab,.1)', '.x :is(.a,.b) :is(.c,.d)',
+    '.list :is(.tab,m-pane)', '.list :is(.tab,.pin.open)', '.list :is(.a .b,.c .d)', '.list .tab:is(.a,.b)', ':is(.a,.b) .tab',
+    '.list :is(.a,.b):not(.c) .tab', '.x:not(.y :is(.a,.b))', '.x:has(> :is(.a,.b)):hover', '.list :where(.a,.b)', '.x[data-a=":is(.b,.c)"]']) {
+    const css = `${selector}{top:0;}`, r = sanitizeCss(css);
+    assert.deepEqual([r.css, r.errors, r.removed], [css, [], []]);
+  }
 });
 
 test('css tokenizer: escapes are decoded where CSS decodes them, so u\\72l( is a url token', () => {
