@@ -28,27 +28,49 @@ impl Machine {
              Unless they name a theme to copy, omit from so all fields work. Use foot for scenery along the bottom. If it also needs a drawing, include a draw_theme request in the same answer. For an edit use change_theme if the fields suffice. \
              For anything else, including a new shape, button or layout, ask draw_theme for the current template first, then give draw_theme the replacement. \
              Parts include window, sidebar, top, address, favorites, title, rows, tabs, tab, player, bottom, spaces. \
-             Use \"window sidebar top rows\" to open several parts together. Never write code outside a step. Do only what the person asks.\nThe person says\n{wish}",
-            drawing.theme
+             Use \"window sidebar top rows\" to open several parts together. Never write code outside a step. Do only what the person asks. \
+             To take something away, open the part it is in and leave it out, or hide it with a rule. If you can't tell which thing they mean, ask with a few choices named by what is in the template. \
+             A template shows what Margin has. It can't count, fetch or run anything, so for a timer, the weather or the like use offer and say in one sentence that Margin can't do that yet.{}\nThe person says\n{wish}",
+            drawing.theme,
+            self.asked_before()
         );
         Some(Question { whole, wish, ..Question::default() })
+    }
+
+    /// The person's own words just before these ("can you just hide it?" says nothing alone). Theirs only: no answer,
+    /// and nothing that came with a page or a tab.
+    fn asked_before(&self) -> String {
+        let Some(open) = self.open.as_ref() else { return String::new() };
+        let turns = &self.talk.turns;
+        let own = turns[..turns.len().saturating_sub(2)].iter().rev().filter(|t| t.who == "person").take(3);
+        let words: Vec<String> =
+            own.take_while(|t| t.about.is_empty()).map(|t| cut(&open.opening.clean(&t.text), 300)).collect();
+        if words.is_empty() {
+            return String::new();
+        }
+        let list: Vec<String> = words.into_iter().rev().map(|t| format!("- {t}")).collect();
+        format!("\nThey asked before, to know what is meant now\n{}", list.join("\n"))
     }
 
     pub(super) fn can_draw(&self) -> bool {
         self.open.as_ref().is_some_and(|o| o.pick.limits.full_theme)
     }
 
-    pub(super) fn draw(&mut self, todo: Todo, step: Checked, w: &World, out: &mut Outs) {
+    pub(super) fn draw(&mut self, todo: Todo, mut step: Checked, w: &World, out: &mut Outs) {
         let Some(now) = self.now.as_mut() else { return };
         let Some(drawing) = now.drawing.as_mut() else {
             return self.no_drawing(&todo, w, out);
         };
-        let writing = step.text("css").is_some() || step.text("html").is_some();
-        if writing
-            && (step.text("part") != drawing.part.as_deref()
-                || step.text("name").is_none_or(|name| name.contains(['<', '>', '{', '}', '\n', '`'])))
-        {
-            return self.no_drawing(&todo, w, out);
+        let mut writing = step.text("css").is_some() || step.text("html").is_some();
+        if writing && step.text("part") != drawing.part.as_deref() {
+            // Written blind, before it saw this part: it gets the part first.
+            for field in ["css", "html", "name", "remove"] {
+                step.args.remove(field);
+            }
+            writing = false;
+        }
+        if writing && step.text("name").is_none_or(|name| name.contains(['<', '>', '{', '}', '\n', '`'])) {
+            return self.wrong_drawing(&todo, "Give the change a short plain name.", w, out);
         }
         let id = format!("d-{}", random_word(20));
         out.push(json!({ "page": { "type":"ask.draw", "id": id, "theme": drawing.theme,
@@ -132,6 +154,17 @@ impl Machine {
         } else {
             return self.no_drawing(&todo, w, out);
         }
+        self.proceed(w, out);
+    }
+
+    /// A step that isn't in order: told why, within the same few tries as a drawing that doesn't fit.
+    pub(super) fn wrong_drawing(&mut self, todo: &Todo, why: &str, w: &World, out: &mut Outs) {
+        let Some(drawing) = self.now.as_mut().and_then(|n| n.drawing.as_mut()) else { return };
+        drawing.failures += 1;
+        if drawing.failures >= 3 {
+            return self.no_drawing(todo, w, out);
+        }
+        self.told(todo, format!("Not worn. Fix and try again: {}", cut(why, 800)), w, out);
         self.proceed(w, out);
     }
 

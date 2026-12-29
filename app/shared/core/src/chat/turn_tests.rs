@@ -1714,6 +1714,54 @@ fn drawing_never_replaces_a_chosen_model_or_replays_a_change() {
     }
 }
 
+/// 2026-12-29: "can you just change the visibility to none please?" was refused at once, though the model knew what to
+/// do: which words ask for a drawing had been guessed before it answered.
+#[test]
+fn a_model_that_can_draw_starts_the_design_whatever_the_words() {
+    for first in ["draw_theme\",\"part\":\"bottom", "needs_drawing"] {
+        let mut s = with_choice();
+        s.page(json!({"page":"ai.model","ai":"claude","model":"sonnet"}));
+        s.send("I don't like that thing down there.");
+        assert!(!s.asked().contains("Theme design only"));
+        let old = s.program();
+        s.answer(&format!("Hiding it.\n{{open}}\n{{\"do\":\"{first}\"}}\n```"));
+        assert_ne!(old, s.program());
+        assert_eq!(s.m.choice.now.models["claude"], "sonnet");
+        assert!(s.asked().contains("Theme design only") && s.asked().contains("I don't like that thing down there."));
+        assert!(!s.asked().contains("Hiding it.") && !s.asked().contains("Quarterly plan"));
+        let id = trial(&mut s, false);
+        s.page(json!({"page":"ask.drawing","id":id,"guide":"one tab, invented"}));
+        assert!(s.asked().contains("one tab, invented"));
+        assert!(s.m.now.is_some());
+    }
+}
+
+#[test]
+fn a_design_knows_what_was_asked_before_and_no_answer() {
+    let mut s = with_choice();
+    s.page(json!({"page":"ai.model","ai":"claude","model":"sonnet"}));
+    s.send("I don't like the strip on the left.");
+    s.answer("Which strip, the one with Quarterly plan?");
+    s.send("Can you just hide it?");
+    s.answer("{open}\n{\"do\":\"draw_theme\",\"part\":\"bottom\"}\n```");
+    let asked = s.asked();
+    assert!(
+        asked.contains("- I don't like the strip on the left.") && asked.ends_with("Can you just hide it?"),
+        "{asked}"
+    );
+    assert!(!asked.contains("Quarterly plan"));
+}
+
+#[test]
+fn a_part_written_before_it_was_seen_is_shown_first() {
+    let mut s = design();
+    trial(&mut s, true);
+    let piece = &s.other.iter().rev().find(|o| o["page"]["type"] == "ask.draw").unwrap()["page"]["piece"];
+    assert_eq!(piece["part"], "tab");
+    assert!(piece.get("css").is_none() && piece.get("name").is_none());
+    assert!(s.m.now.is_some());
+}
+
 fn design() -> Stage {
     let mut s = Stage::ready();
     let ai = s.m.choice.now.ai.clone().unwrap();
@@ -1807,6 +1855,11 @@ fn a_trial_after_make_asks_for_the_new_theme_and_ignores_a_malformed_first_answe
     let trial = &s.other.iter().find(|o| o["page"]["type"] == "ask.draw").unwrap()["page"];
     assert_eq!(trial["theme"], "made-1234");
     s.page(json!({"page":"ask.drawing","id":trial["id"],"guide":"one tab"}));
+    // (Told what's wrong, twice, then left alone.)
+    for _ in 0..2 {
+        s.answer("{open}\n{\"do\":\"draw_theme\",\"css\":\".tab{color:red}\"}\n```");
+        assert!(s.asked().contains("Fix and try again"));
+    }
     s.answer("{open}\n{\"do\":\"draw_theme\",\"css\":\".tab{color:red}\"}\n```");
     assert_eq!(s.did(), ["theme.make"]);
     assert_eq!(s.turns.values().next_back().unwrap(), drawing::LEFT);

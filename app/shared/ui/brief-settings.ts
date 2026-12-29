@@ -218,7 +218,7 @@ export function briefFields(briefAi: unknown, smart: SmartState, status: Status,
       make({ id: SMART_APPS, kind: 'toggle', label: 'App activity', checked: smart.apps, help: 'Include the names of apps shown in a space, and when, in your Brief. No window contents are read.' }),
       make({ id: SMART_CALENDAR, kind: 'toggle', label: 'Calendar', checked: smart.calendar, help: 'Show today’s and tomorrow’s events in your Brief. Titles and times stay on this Mac.' }),
     );
-  } else if (!smart.on) return [make({ id: 'smartOff', kind: 'info', label: 'Smart Intelligence is off. Turn it on in Settings › Smart Intelligence to use your Brief.' })];
+  } else if (!smart.on) return [make({ id: 'smartOff', kind: 'info', label: 'Smart Intelligence is off. Turn it on in Settings › AI to use your Brief.' })];
   const st = briefState(briefAi);
   const line = (id: string, fallback = '') => ({ status: status[id]?.text ?? fallback, error: !!status[id]?.error });
   const out = !st.providers ? [] : [

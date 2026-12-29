@@ -202,11 +202,35 @@ fn job(wish: &str) -> Job {
     let control = navigation
         || has(&["button", "buttons", "control", "controls", "arrow", "arrows", "player", "toolbar", "navigation"]);
     let part = control || has(&["sidebar", "window", "tabs", "tab", "bar", "address", "favorites", "spaces", "rows"]);
+    // What a theme draws round the tabs and pages. Nothing in the library is called this.
+    let piece = has(&[
+        "section",
+        "sections",
+        "clock",
+        "label",
+        "labels",
+        "logo",
+        "badge",
+        "badges",
+        "divider",
+        "header",
+        "footer",
+        "taskbar",
+        "statusbar",
+        "widget",
+        "widgets",
+        "visibility",
+        "visible",
+        "invisible",
+    ]) || lower.contains("status bar")
+        || lower.contains("bottom bar")
+        || lower.contains("start button");
     let move_part = has(&moving);
     let change_control = has(&changing) || lower.contains("take away") || lower.contains("take out");
     if theme && (large || building && !small)
         || part && (large || move_part && place)
         || control && (change_control || move_part || building && !small)
+        || piece && (change_control || move_part || has(&["change", "make", "turn", "set"]))
     {
         Job::Drawing
     } else {

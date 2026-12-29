@@ -101,6 +101,9 @@ export const ROWS: readonly Row[] = [
   { id: 'hideAppsFromDock', at: 'apps', name: 'Hide app icons in the Dock', kind: 'toggle', comes: true, feature: 'appDock',
     note: 'While an app is in Margin’s window. Some, like Music, always show theirs.', find: 'remove too many icons dock' },
   { id: 'smartAsk', at: 'brief', name: 'Ask in Margin', kind: 'toggle', feature: 'ask', comes: true, find: 'ai intelligence chat chatgpt connect provider assistant model usage' },
+  { id: 'briefOpen', at: 'brief', name: 'Daily summary', kind: 'button', button: 'Open Brief…', feature: 'briefAi',
+    note: 'What you looked at, written on this Mac. Morning updates, apps and Calendar are in it.',
+    find: 'brief recap summary summaries morning update calendar activity history today day smart intelligence' },
 ];
 
 export const rowById = new Map(ROWS.map(r => [r.id, r]));

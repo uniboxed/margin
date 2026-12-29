@@ -2145,7 +2145,13 @@ impl Machine {
         }
         let step = match steps::check(&todo.raw, &self.ids, w) {
             Ok(step) => step,
-            Err(_) if json::string(todo.raw.get("do")) == Some("draw_theme") => return self.no_drawing(&todo, w, out),
+            Err(why) if json::string(todo.raw.get("do")) == Some("draw_theme") => {
+                return if now.drawing.is_some() {
+                    self.wrong_drawing(&todo, &why, w, out)
+                } else {
+                    self.needs_drawing(todo, w, out)
+                };
+            }
             Err(why) => return self.refused(&todo, &why, w, out),
         };
         if step.name.contains("add_on") && (self.saved || self.local || self.said.read) {
@@ -2203,19 +2209,19 @@ impl Machine {
         self.perform(todo, step, w, out);
     }
 
-    /// Only Automatic can change models. The sole first step can restart the same
-    /// wish in a fresh session. Nothing the quick model wrote goes to the next one.
+    /// The same wish again as a design, in a fresh session. Nothing the first answer wrote or read goes to it.
+    /// A model that can draw stays, whoever chose it, as long as nothing was changed yet. Only Automatic can go from
+    /// a quick model to one that can, and only as its first step.
     fn needs_drawing(&mut self, todo: Todo, w: &World, out: &mut Outs) {
         let Some(now) = self.now.as_ref() else { return };
         let Some(p) = now.ai else { return };
-        let alone = now.steps == 1
-            && now.rounds == 0
-            && now.queue.is_empty()
-            && !now.repaired
+        let draws = now.pick.limits.full_theme;
+        let first = now.steps == 1 && now.rounds == 0 && now.queue.is_empty() && !now.repaired;
+        let alone = (first || draws && self.talk.turns.last().is_some_and(|t| t.did.is_empty()))
+            && now.drawing.is_none()
             && self.talk.turns.iter().rev().nth(1).is_some_and(|t| t.who == "person" && t.about.is_empty());
         if !alone
             || self.choice.now.hidden.contains(&w.space())
-            || now.pick.limits.full_theme
             || self.choice.now.ai.as_deref() != Some(p.id)
             || !self.agreed(p)
         {
@@ -2223,7 +2229,11 @@ impl Machine {
             return self.give_up("I couldn’t start a new drawing for this request.", w, out);
         }
         let strong = models::pick_at(p, &self.stands[p.id].models, None, None, crate::brief::ai::Tier::Large, false);
-        if now.pick.chosen || now.pick.missed || self.choice.now.models.contains_key(p.id) || !strong.limits.full_theme
+        if !draws
+            && (now.pick.chosen
+                || now.pick.missed
+                || self.choice.now.models.contains_key(p.id)
+                || !strong.limits.full_theme)
         {
             self.reply(&todo, "The model stays as chosen.", w, out);
             return self.give_up("This needs a model that can draw a theme. Choose one in Ask and try again.", w, out);
@@ -2247,6 +2257,8 @@ impl Machine {
         let Some(now) = self.now.as_mut() else { return };
         let n = now.n;
         match step.name {
+            // (Which words ask for a drawing is a guess made before the answer. A model that reaches for one is right.)
+            "draw_theme" if now.drawing.is_none() => self.needs_drawing(todo, w, out),
             "draw_theme" => self.draw(todo, step, w, out),
             "needs_drawing" => self.needs_drawing(todo, w, out),
             "find" => {
