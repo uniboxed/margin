@@ -20,6 +20,7 @@ pub struct Acp {
     n: i64,
     asked: Vec<(i64, &'static str)>,
     session: Option<String>,
+    pending: Option<String>,
     waiting: Option<Question>,
     /// Something was said in this answer; the first sign of a failure said as if it were one.
     said: bool,
@@ -35,6 +36,7 @@ impl Acp {
             n: 0,
             asked: vec![],
             session: None,
+            pending: None,
             waiting: None,
             said: false,
             failed: None,
@@ -51,6 +53,13 @@ impl Acp {
     fn prompt(&mut self, q: &Question, session: &str) -> Out {
         (self.said, self.failed) = (false, None);
         self.call("session/prompt", json!({ "sessionId": session, "prompt": [{ "type": "text", "text": q.whole }] }))
+    }
+
+    fn ready(&mut self, session: String, out: &mut Vec<Out>) {
+        if let Some(q) = self.waiting.take() {
+            out.push(self.prompt(&q, &session));
+        }
+        self.session = Some(session);
     }
 
     fn session(&mut self) -> Out {
@@ -173,6 +182,9 @@ impl Wire for Acp {
             if method == "session/update" && json::string(update.get("sessionUpdate")) == Some("agent_message_chunk") {
                 let text = json::string(update.pointer("/content/text")).unwrap_or("");
                 // (A failure comes as if it were the answer, with this sign before it.)
+                if json::string(params.get("sessionId")) != self.session.as_deref() {
+                    return vec![];
+                }
                 if !self.said && (text.trim_start().starts_with('\u{26A0}') || self.failed.is_some()) {
                     self.failed.get_or_insert_default().push_str(text);
                     return vec![];
@@ -196,9 +208,12 @@ impl Wire for Acp {
             } else {
                 Trouble::from_words(said)
             };
-            return if what == "session/set_model" { vec![] } else { vec![Heard::Trouble(trouble)] };
+            return vec![Heard::Trouble(trouble)];
         }
         match what {
+            "initialize" if json::int(result.get("protocolVersion")) != Some(1) => {
+                vec![Heard::Trouble(Trouble::TooOld)]
+            }
             "initialize" if self.signing => {
                 let method = json::array(result.get("authMethods"))
                     .into_iter()
@@ -233,17 +248,22 @@ impl Wire for Acp {
                 if self.kind == Kind::Antigravity && models.is_empty() {
                     return vec![Heard::Trouble(Trouble::Offline)];
                 }
-                if models.iter().any(|(id, _)| *id == self.setup.model) {
+                if !self.setup.model.is_empty() && models.iter().any(|(id, _)| *id == self.setup.model) {
+                    self.pending = Some(session.clone());
                     out.push(
                         self.call("session/set_model", json!({ "sessionId": session, "modelId": self.setup.model })),
                     );
-                }
-                self.session = Some(session.clone());
-                if let Some(q) = self.waiting.take() {
-                    out.push(self.prompt(&q, &session));
+                } else {
+                    self.ready(session, out);
                 }
                 let plan = json::string(result.pointer("/_meta/antigravity/tier/name")).map(str::to_owned);
                 vec![Heard::Ready { plan, models }]
+            }
+            "session/set_model" => {
+                if let Some(session) = self.pending.take() {
+                    self.ready(session, out);
+                }
+                vec![]
             }
             "session/prompt" => {
                 if let Some(failed) = self.failed.take() {

@@ -250,6 +250,7 @@ pub struct Messages {
     held: String,
     /// A message too long to be one: dropped to its end.
     skipping: bool,
+    discard: usize,
 }
 
 /// A message longer than this isn't read.
@@ -257,7 +258,7 @@ const MESSAGE_MAX: usize = 4 * 1024 * 1024;
 
 impl Messages {
     pub fn new(framed: Framed) -> Messages {
-        Messages { framed, held: String::new(), skipping: false }
+        Messages { framed, held: String::new(), skipping: false, discard: 0 }
     }
 
     pub fn push(&mut self, text: &str) -> Vec<String> {
@@ -268,7 +269,7 @@ impl Messages {
                 while let Some(end) = rest.find('\n') {
                     if self.skipping {
                         self.skipping = false;
-                    } else {
+                    } else if self.held.len() + end <= MESSAGE_MAX {
                         self.held.push_str(&rest[..end]);
                         let line = std::mem::take(&mut self.held);
                         let line = line.trim();
@@ -290,6 +291,15 @@ impl Messages {
             Framed::Length => {
                 self.held.push_str(text);
                 loop {
+                    // Skip the whole body of an oversized message. A header in its text isn't another message.
+                    if self.discard != 0 {
+                        let n = self.discard.min(self.held.len());
+                        self.held.drain(..self.held.ceil_char_boundary(n));
+                        self.discard -= n;
+                        if self.held.is_empty() {
+                            break;
+                        }
+                    }
                     // (Whatever stands before a header, a line of a log, isn't a message.)
                     let Some(at) = self.held.find("Content-Length:") else {
                         if self.held.len() > MESSAGE_MAX {
@@ -297,12 +307,22 @@ impl Messages {
                         }
                         break;
                     };
-                    let Some(end) = self.held[at..].find("\r\n\r\n").map(|e| at + e + 4) else { break };
+                    let Some(end) = self.held[at..].find("\r\n\r\n").map(|e| at + e + 4) else {
+                        if self.held.len() > MESSAGE_MAX {
+                            self.held.clear();
+                        }
+                        break;
+                    };
                     let long = self.held[at + "Content-Length:".len()..end]
                         .lines()
                         .next()
                         .and_then(|n| n.trim().parse::<usize>().ok());
-                    let Some(long) = long.filter(|n| *n <= MESSAGE_MAX) else {
+                    let Some(long) = long else {
+                        self.held.drain(..end);
+                        continue;
+                    };
+                    if long > MESSAGE_MAX {
+                        self.discard = long;
                         self.held.drain(..end);
                         continue;
                     };

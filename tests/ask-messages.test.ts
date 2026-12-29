@@ -128,3 +128,13 @@ test('a piece of a talk and the AIs there are: the panel\'s alone, nothing drawn
   // (The page's own message switch gives both to the host first, before anything of its drawing.)
   assert.match(read('app/shared/host/overlay.ts'), /msg\?\.type === 'ask' \|\| msg\?\.type === 'ai'\) \{ host\.receive\(msg\); return; \}/);
 });
+
+test('the model menu can restore Automatic and send a maker’s Thinking value', () => {
+  const change = ASK['ai.model']!;
+  assert.deepEqual(change({ ai: 'here', model: '' }), { ai: 'here', model: '' });
+  const pick = { ai: 'here', model: 'maker/model:large', thinking: 'high' };
+  assert.deepEqual(change({ ...pick, extra: 42 }), pick);
+  assert.equal(change({ ...pick, model: '' }), null);
+  assert.equal(change({ ...pick, thinking: 42 }), null);
+  assert.equal(change({ ...pick, model: 'x y' }), null);
+});

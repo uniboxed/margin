@@ -46,7 +46,7 @@ use super::draft::{self, Draft};
 use super::log::{Did, Log, Talk, Turn};
 use super::providers::{self, PROVIDERS, Provider, Speaks, System, provider};
 use super::setup::{self, At, Job, Next};
-use super::state_text::{Form, Ids, Is, Teller, quoted};
+use super::state_text::{Form, Ids, Is, Teller, one_line, quoted};
 use super::steps::{self, Checked, Said};
 use super::usage::{Known, NEARLY, Usage};
 use super::wire::{self, Heard, Launch, Messages, Out, Question, Trouble, Wire};
@@ -113,6 +113,7 @@ struct Standing {
     page: Option<String>,
     since: f64,
     usage: Usage,
+    requested: Option<f64>,
     models: Vec<(String, String)>,
 }
 
@@ -168,7 +169,7 @@ struct Now {
     held: String,
     queue: VecDeque<Todo>,
     /// The step Margin asks the person about: its card.
-    asking: Option<(String, Todo, Checked)>,
+    asking: Option<(String, Todo, Checked, Vec<String>)>,
     /// For the AI: what came of this round's steps.
     results: Vec<String>,
     /// It has to hear them: something was looked up, or wasn't done.
@@ -198,7 +199,8 @@ struct Doing {
     n: u64,
     requests: Vec<Request>,
     sent: usize,
-    came: usize,
+    received: HashSet<usize>,
+    succeeded: HashSet<usize>,
     results: Vec<Value>,
     failed: Option<String>,
     what: What,
@@ -207,7 +209,7 @@ struct Doing {
 enum What {
     Step { step: Box<Checked>, plan: Box<Plan>, tool: Option<Value> },
     Read { title: String, tool: Option<Value> },
-    Undo { turn: u64, ids: Vec<String>, tool: Option<Value>, step: bool },
+    Undo { turn: u64, targets: Vec<(String, std::ops::Range<usize>)>, tool: Option<Value>, step: bool },
 }
 
 /// What pressing a card means.
@@ -237,6 +239,8 @@ pub struct Machine {
     ids: Ids,
     stands: BTreeMap<&'static str, Standing>,
     open: Option<Open>,
+    /// Each program's working files, until the platform says the program is gone.
+    runs: HashMap<u64, (PathBuf, &'static str)>,
     now: Option<Now>,
     doing: Option<Doing>,
     /// The person's last words wait for an AI that can answer.
@@ -269,6 +273,11 @@ type Outs = Vec<Value>;
 
 impl Machine {
     pub fn new(here: Here, choice: ChoiceStore, log: Log, now: f64) -> Machine {
+        // An interrupted quit may have left a transcript. Only these folders belong to chats.
+        if !here.root.as_os_str().is_empty() {
+            let _ = std::fs::remove_dir_all(here.root.join("Chat/runs"));
+            let _ = std::fs::remove_dir_all(here.root.join("Chat/grok/home/sessions"));
+        }
         Machine {
             here,
             choice,
@@ -277,6 +286,7 @@ impl Machine {
             ids: Ids::default(),
             stands: PROVIDERS.iter().map(|p| (p.id, Standing::default())).collect(),
             open: None,
+            runs: HashMap::new(),
             now: None,
             doing: None,
             held: false,
@@ -307,6 +317,9 @@ impl Machine {
         let text = |k: &str| json::string(event.get(k)).unwrap_or("");
         let told = |k: &str| json::boolean(event.get(k)) == Some(true);
         if let Some(kind) = json::string(event.get("page")) {
+            if told("private") {
+                return vec![json!({ "page": { "type": "ask", "refused": "Ask doesn’t work in private windows." } })];
+            }
             self.page(kind, event, w, &mut out);
         } else if let Some(n) = id("line") {
             self.printed(n, text("text"), w, &mut out);
@@ -358,7 +371,7 @@ impl Machine {
                 }
             }
         } else if told("clear") {
-            self.stop(w, &mut out);
+            self.leave(w, &mut out);
             self.log.clear();
             self.begin(Talk::new(w.now), w);
         }
@@ -376,24 +389,28 @@ impl Machine {
                 self.all(w);
             }
             "ask.new" => {
-                self.stop(w, out);
+                self.leave(w, out);
                 self.begin(Talk::new(w.now), w);
             }
             "ask.pick" => {
-                if let Some(talk) = self.log.read(text("chat")) {
-                    self.stop(w, out);
+                if let Some(talk) = self.log.read(text("chat")).filter(|t| t.id != self.talk.id) {
+                    self.leave(w, out);
                     self.begin(talk, w);
                 }
             }
             "ask.delete" => {
                 let chat = text("chat");
+                let current = chat == "all" || chat == self.talk.id;
+                // Stop saves the last words. Delete only after that last write.
+                if current {
+                    self.leave(w, out);
+                }
                 if chat == "all" {
                     self.log.clear();
                 } else {
                     self.log.delete(chat);
                 }
-                if chat == "all" || chat == self.talk.id {
-                    self.stop(w, out);
+                if current {
                     self.begin(Talk::new(w.now), w);
                 } else {
                     self.all(w);
@@ -402,6 +419,8 @@ impl Machine {
             // (The first letter: the program is warm when Return comes. Only one that was agreed to.)
             "ask.typing" => {
                 if self.now.is_none()
+                    && self.waiting.is_none()
+                    && self.open.as_ref().is_none_or(|o| !o.stopping)
                     && let Some(p) = self.chosen().filter(|p| self.stands[p.id].at.can_answer() && self.agreed(p))
                     && !self.goes_on(p)
                 {
@@ -417,11 +436,7 @@ impl Machine {
                     .take(20)
                     .map(str::to_owned)
                     .collect();
-                if json::boolean(o.get("private")) == Some(true) {
-                    out.push(json!({ "page": { "type": "ask", "chat": self.talk.id, "refused": "Ask doesn’t work in private windows." } }));
-                } else {
-                    self.send(text("text"), about, w, out);
-                }
+                self.send(text("text"), about, w, out);
             }
             "ask.stop" => self.stop(w, out),
             "ask.press" => {
@@ -489,18 +504,26 @@ impl Machine {
         }
     }
 
+    /// A reply still on its way belongs to this talk alone. Its turn number may occur again in the next one.
+    fn leave(&mut self, w: &World, out: &mut Outs) {
+        self.stop(w, out);
+        self.end(out);
+        self.doing = None;
+        self.undo_next = None;
+        for name in ["step", "quiet", "stop"] {
+            out.push(timer(name, 0.0));
+        }
+    }
+
     /// A talk put in front: a new one, or one from the list.
     fn begin(&mut self, talk: Talk, w: &World) {
         self.talk = talk;
         self.ids = Ids::default();
         (self.cards, self.waits) = (vec![], HashMap::new());
-        self.said = Said::default();
+        self.said = Said { read: self.talk.read, ..Said::default() };
         self.meanwhile.clear();
         (self.held, self.waiting, self.sent) = (false, None, None);
         for t in self.talk.turns.clone() {
-            if t.who == "person" {
-                self.said.typed.push_str(&format!("{}\n", t.text));
-            }
             self.done_card(t.n);
             // (Its end was never written: Margin went in the middle of it.)
             if t.who != "person" && t.end.is_none() {
@@ -522,7 +545,14 @@ impl Machine {
             .talk
             .turns
             .iter()
-            .map(|t| json!({ "n": t.n, "who": t.who, "name": provider(&t.who).map(|p| p.name), "text": t.text, "end": t.end, "at": crate::protocol::number(t.at) }))
+            .map(|t| {
+                let mut text = t.text.clone();
+                if let Some(now) = self.now.as_ref().filter(|now| now.n == t.n) {
+                    let mut held = String::new();
+                    text = claims::pour(&mut held, &format!("{}{}", now.before, now.words), w.facts);
+                }
+                json!({ "n": t.n, "who": t.who, "name": provider(&t.who).map(|p| p.name), "text": text, "end": t.end, "at": crate::protocol::number(t.at) })
+            })
             .collect();
         let cards: Vec<Value> = self.cards.iter().map(|(n, c)| json!({ "n": n, "card": c })).collect();
         let talks: Vec<Value> = self
@@ -531,7 +561,6 @@ impl Machine {
             .iter()
             .map(|(id, name, at)| json!({ "id": id, "name": name, "at": crate::protocol::number(*at) }))
             .collect();
-        let _ = w;
         self.add =
             vec![json!({ "all": { "turns": turns, "cards": cards, "talks": talks, "busy": self.now.is_some() } })];
         self.rows = true;
@@ -697,7 +726,7 @@ impl Machine {
         }
         // (What Margin got itself is looked at before it's ever started.)
         let first = if s.got && self.here.system == System::Mac { Job::Signer } else { Job::Version };
-        if !s.got {
+        if s.at != At::Getting {
             s.at = At::Looking;
         }
         self.rows = true;
@@ -776,25 +805,33 @@ impl Machine {
     }
 
     fn setup(&mut self, p: &'static Provider, step: &str, code: &str, w: &World, out: &mut Outs) {
+        let signing_in = self.stands.values().any(|s| matches!(s.at, At::SigningIn | At::Checking));
         let Some(s) = self.stands.get_mut(p.id) else { return };
         self.rows = true;
         match step {
-            "get" if s.at != At::Getting => {
+            "get" if matches!(s.at, At::Missing | At::NotGot | At::NotTheirs | At::TooOld) && p.tool.is_some() => {
                 (s.at, s.got, s.fresh) = (At::Getting, true, true);
                 self.job(p, Job::Load, w, out);
             }
-            "sign_in" if s.at != At::SigningIn => {
+            "sign_in"
+                if self.now.is_none()
+                    && matches!(s.at, At::SignedOut { .. } | At::NotFinished)
+                    && s.program.is_some()
+                    && p.tool.is_some()
+                    && !signing_in =>
+            {
                 (s.at, s.fresh, s.code, s.page, s.since) = (At::SigningIn, true, false, None, w.now);
                 out.push(timer("signin", setup::SIGN_IN_FOR));
                 if p.tool.as_ref().is_some_and(|t| t.sign_in.is_empty()) {
                     self.start(p, For::SignIn, w, out);
-                    let outs = self.open.as_mut().map_or_else(Vec::new, |o| o.wire.sign_in());
-                    self.carry(outs, w, out);
+                    if self.open.is_none() {
+                        self.is_at(p.id, At::NotFinished, w, out);
+                    }
                 } else {
                     self.job(p, Job::SignIn, w, out);
                 }
             }
-            "open_again" => {
+            "open_again" if s.at == At::SigningIn => {
                 if let Some(page) = s.page.clone() {
                     out.push(json!({ "open": page }));
                 }
@@ -814,19 +851,19 @@ impl Machine {
                     out.push(json!({ "write": id, "line": code }));
                 }
             }
-            "cancel" => {
+            "cancel" if matches!(s.at, At::Getting | At::SigningIn) => {
                 let was = s.at.clone();
                 if let Some((id, _)) = s.job.take() {
                     out.push(json!({ "end": id }));
                 }
-                (s.got, s.at) = (false, At::Unknown);
+                s.at = At::Unknown;
                 if self.open.as_ref().is_some_and(|o| o.ai.id == p.id && o.why == For::SignIn) {
                     self.end(out);
                 }
                 self.held &= was != At::SigningIn && was != At::Getting;
                 self.find(p, w, out);
             }
-            "look" => self.look_again(p.id, w, out),
+            "look" if !s.at.is_busy() && s.job.is_none() => self.look_again(p.id, w, out),
             "plans" if !p.plan_page.is_empty() => out.push(json!({ "open": p.plan_page })),
             // (The rest is the platform's own: its question for a key, the system's settings, the card opened.)
             _ => {}
@@ -862,7 +899,7 @@ impl Machine {
             Next::Open => self.open_to_see(p, w, out),
             Next::Is(At::Checking) => self.check(p, w, out),
             Next::Is(at) => {
-                if let Some(s) = self.stands.get_mut(p.id).filter(|_| at != At::NotGot) {
+                if let Some(s) = self.stands.get_mut(p.id).filter(|_| !matches!(at, At::NotGot | At::NotTheirs)) {
                     s.got = false;
                 }
                 self.is_at(p.id, at, w, out);
@@ -872,12 +909,19 @@ impl Machine {
 
     /// One tiny real question: only its answer proves that everything works.
     fn check(&mut self, p: &'static Provider, w: &World, out: &mut Outs) {
+        // A sign-in started elsewhere may have finished while another AI was answering.
+        if self.now.is_some() {
+            return self.is_at(p.id, At::Unsure, w, out);
+        }
         if let Some(s) = self.stands.get_mut(p.id) {
             s.at = At::Checking;
         }
         self.rows = true;
         out.push(timer("signin", 0.0));
         self.start(p, For::Check, w, out);
+        if self.open.is_none() {
+            return self.is_at(p.id, At::Unsure, w, out);
+        }
         out.push(timer("silent", SILENT));
         self.ask(
             &Question {
@@ -900,19 +944,30 @@ impl Machine {
     }
 
     fn open_for_usage(&mut self, p: &'static Provider, w: &World, out: &mut Outs) {
+        let Some(s) = self.stands.get_mut(p.id) else { return };
+        s.requested = Some(w.now);
         self.start(p, For::Usage, w, out);
+        if self.open.is_none() {
+            return self.trouble(p, For::Usage, Trouble::Busy, w, out);
+        }
         out.push(timer("quiet", 20_000.0));
         let outs = self.open.as_mut().map_or_else(Vec::new, |o| o.wire.usage());
         self.carry(outs, w, out);
     }
 
     fn read_usage(&mut self, p: &'static Provider, w: &World, out: &mut Outs) {
-        let Some(s) = self.stands.get(p.id) else { return };
-        if !s.usage.is_old(w.now) || !s.at.can_answer() || !p.on_the_web() || p.tool.is_none() {
+        let Some(s) = self.stands.get_mut(p.id) else { return };
+        if s.requested.is_some_and(|t| w.now >= t && w.now - t < super::usage::EVERY)
+            || !s.usage.is_old(w.now)
+            || !s.at.can_answer()
+            || !p.on_the_web()
+            || p.tool.is_none()
+        {
             return;
         }
         if p.id == "gemini" {
             if s.job.is_none() {
+                s.requested = Some(w.now);
                 self.job(p, Job::Usage, w, out);
             }
             return;
@@ -924,6 +979,7 @@ impl Machine {
             }
             return self.open_for_usage(p, w, out);
         }
+        s.requested = Some(w.now);
         let outs = self.open.as_mut().map_or_else(Vec::new, |o| o.wire.usage());
         self.carry(outs, w, out);
     }
@@ -941,6 +997,7 @@ impl Machine {
             o.ai.id == p.id
                 && o.why == For::Talk
                 && !o.stopping
+                && (!p.works_itself || o.turns == 0)
                 // (One that was asked nothing yet can take any talk: it's told what was said before.)
                 && (o.turns == 0 || (o.talk == self.talk.id && o.upto == known))
                 && o.turns < TURNS_IN_ONE
@@ -963,41 +1020,53 @@ impl Machine {
             (program, args)
         });
         let model = self.model(p);
+        let run = self.here.root.join("Chat/runs").join(random_word(12));
+        let dir = run.join(&self.here.app);
+        // Only Grok needs its own sign-in to survive. Keep it separate from its sessions.
+        let home = if p.id == "grok" { self.here.root.join("Chat/grok/home") } else { run.join("home") };
         let setup = wire::Setup {
             system,
             model: model.clone(),
-            dir: self.folder(p, &self.here.app.clone()),
-            home: self.folder(p, "home"),
+            dir: dir.to_string_lossy().into_owned(),
+            home: home.to_string_lossy().into_owned(),
             app: self.here.app.clone(),
             version: self.here.version.clone(),
             opening: opening.text().to_owned(),
             port: self.choice.now.port,
             server,
         };
-        let dir = setup.dir.clone();
         let mut wire = wire::wire(p, setup);
         let launch = wire.launch();
         let framed = launch.as_ref().map_or(wire::Framed::Lines, |l| l.framed);
         let mut id = 0;
         if let Some(Launch { args, env: more, files, .. }) = launch {
-            for (name, text) in files {
-                let path = std::path::Path::new(&dir).join(name);
-                if let Some(parent) = path.parent() {
-                    let _ = std::fs::create_dir_all(parent);
-                }
-                let _ = std::fs::write(path, text);
+            // Without the agent file a program could start with its usual tools and history.
+            let Some(program) = self.stands[p.id].program.as_ref() else { return };
+            if self.here.root.as_os_str().is_empty() {
+                return;
+            }
+            if std::fs::create_dir_all(&dir).is_err()
+                || std::fs::create_dir_all(&home).is_err()
+                || files.into_iter().any(|(name, text)| {
+                    let path = dir.join(name);
+                    path.parent().is_none_or(|parent| std::fs::create_dir_all(parent).is_err())
+                        || std::fs::write(path, text).is_err()
+                })
+            {
+                let _ = std::fs::remove_dir_all(run);
+                return;
             }
             self.last += 1;
             id = self.last;
+            self.runs.insert(id, (run, p.id));
             let mut env = p.tool.as_ref().map_or_else(Vec::new, |t| {
                 providers::environment(t, &self.here.home, &self.here.user, self.here.system)
             });
             env.extend(more);
             let env: Object = env.into_iter().map(|(k, v)| (k, v.into())).collect();
-            let program = self.stands[p.id].program.clone().unwrap_or_default();
             out.push(json!({ "start": id, "program": program, "args": args, "env": env, "dir": dir }));
         }
-        let begin = wire.begin();
+        let begin = if why == For::SignIn { wire.sign_in() } else { wire.begin() };
         self.open = Some(Open {
             ai: p,
             id,
@@ -1022,12 +1091,25 @@ impl Machine {
     fn end(&mut self, out: &mut Outs) {
         if let Some(o) = self.open.take() {
             // (Closed before it said whether it's signed in.)
-            if let Some(s) = self.stands.get_mut(o.ai.id).filter(|s| o.why == For::Usage && s.at == At::Looking) {
-                s.at = At::Unsure;
-                self.rows = true;
+            if let Some(s) = self.stands.get_mut(o.ai.id) {
+                let next = match (&o.why, &s.at) {
+                    (For::Usage, At::Looking) | (For::Check, At::Checking) => Some(At::Unsure),
+                    (For::SignIn, At::SigningIn) => Some(At::NotFinished),
+                    _ => None,
+                };
+                if let Some(at) = next {
+                    s.at = at;
+                    self.rows = true;
+                }
             }
             if o.id != 0 {
                 out.push(json!({ "end": o.id }));
+                if let Some((run, _)) = self.runs.get(&o.id) {
+                    let _ = std::fs::remove_dir_all(run);
+                }
+                if o.ai.id == "grok" {
+                    let _ = std::fs::remove_dir_all(self.here.root.join("Chat/grok/home/sessions"));
+                }
             } else if o.request != 0 {
                 out.push(json!({ "drop": o.request }));
             }
@@ -1096,6 +1178,13 @@ impl Machine {
             }
             return;
         }
+        // It may have written once more while closing, after the request to end it.
+        if let Some((run, ai)) = self.runs.remove(&id) {
+            let _ = std::fs::remove_dir_all(run);
+            if ai == "grok" && self.open.as_ref().is_none_or(|o| o.id == id || o.ai.id != "grok") {
+                let _ = std::fs::remove_dir_all(self.here.root.join("Chat/grok/home/sessions"));
+            }
+        }
         let Some(o) = self.open.take_if(|o| o.id == id) else { return };
         if o.stopping {
             self.next_words(w, out);
@@ -1155,7 +1244,7 @@ impl Machine {
                 self.nearly(p, w);
             }
             Heard::SignIn { page, code } => {
-                if setup::page_in(p, &page).is_none() {
+                if why != For::SignIn || setup::page_in(p, &page).as_deref() != Some(&page) {
                     return;
                 }
                 if let Some(s) = self.stands.get_mut(p.id) {
@@ -1188,9 +1277,17 @@ impl Machine {
                     return self.stopped(w, out);
                 };
                 now.whole = true;
+                let in_block = now.reader.in_block();
                 let pieces = now.reader.end(true);
+                if in_block && pieces.is_empty() && !now.reader.stranger() {
+                    now.wrong.push("The block wasn't closed.".into());
+                }
                 self.pieces(pieces, w, out);
                 self.proceed(w, out);
+            }
+            Heard::Stopped if why == For::Talk && self.now.is_some() => {
+                self.finish("stopped", w, out);
+                self.end(out);
             }
             Heard::Stopped => self.stopped(w, out),
             Heard::Words(_) | Heard::Finished => {}
@@ -1211,6 +1308,8 @@ impl Machine {
     /// What was written while something else was being done.
     fn next_words(&mut self, w: &World, out: &mut Outs) {
         if self.now.is_none()
+            && self.doing.is_none()
+            && self.open.as_ref().is_none_or(|o| !o.stopping)
             && let Some((text, about)) = self.waiting.take()
         {
             self.send(&text, about, w, out);
@@ -1238,24 +1337,34 @@ impl Machine {
             return;
         }
         // (Writing on is a no to a question, and a Stop for the rest.)
-        if self.now.is_some() {
+        if self.now.is_some() || self.held {
             self.stop(w, out);
         }
         if self.doing.is_some() || self.open.as_ref().is_some_and(|o| o.stopping) {
             self.waiting = Some((text, about));
             return;
         }
-        for (id, _) in self
-            .waits
-            .clone()
-            .into_iter()
-            .filter(|(_, x)| matches!(x, Waits::Choices(_) | Waits::Again | Waits::Use(_) | Waits::Quit(_)))
-        {
+        for (id, _) in self.waits.clone().into_iter().filter(|(_, x)| {
+            matches!(
+                x,
+                Waits::Choices(_)
+                    | Waits::Again
+                    | Waits::Use(_)
+                    | Waits::Quit(_)
+                    | Waits::Permission(_)
+                    | Waits::Which
+                    | Waits::Who(_)
+            )
+        }) {
             self.close_card(&id, "");
         }
         let n = self.talk.next();
-        self.said.typed.push_str(&format!("{text}\n"));
-        self.said.about.extend(about.iter().cloned());
+        self.said = Said {
+            typed: text.clone(),
+            about: about.iter().cloned().collect(),
+            read: self.said.read,
+            ..Said::default()
+        };
         let turn = Turn {
             n,
             who: "person".into(),
@@ -1294,7 +1403,7 @@ impl Machine {
     /// Whether Margin's own steps can be done here: else the wish goes to an AI like any other.
     fn own_can(&self, all: &[Object], w: &World) -> bool {
         all.iter().all(|raw| match json::string(raw.get("do")) {
-            Some("undo") => self.last_done().is_some(),
+            Some("undo") => self.talk.turns.iter().any(|t| self.can_undo(t.n)),
             _ => steps::check(raw, &self.ids, w).is_ok_and(|step| {
                 !w.theme.id.is_empty() && carry::plan(&step, &Names { ids: &self.ids, new: None }, w, "", "").is_ok()
             }),
@@ -1447,6 +1556,10 @@ impl Machine {
         let knows = self.open.as_ref().is_some_and(|o| o.turns > 0);
         let before: Vec<(bool, String)> = if knows { vec![] } else { self.said_before() };
         self.answer(Some(p), w);
+        if self.open.is_none() {
+            let why = Trouble::Other("Couldn’t make a private folder for this chat.".into());
+            return self.trouble(p, For::Talk, why, w, out);
+        }
         let q = self.worded(&before, w);
         self.sent = Some(q.whole.clone());
         self.save(w);
@@ -1500,12 +1613,20 @@ impl Machine {
             .map(|k| teller.item_id(k))
             .collect();
         let settings = w.settings();
-        let lines: Vec<String> = w.facts.find(&turn.text, 6).into_iter().map(|f| f.line(&settings)).collect();
-        let changes = w.theme.changes.iter().map(|c| (self.ids.of(Is::Change, &c.id), c.name.clone())).collect();
+        let lines: Vec<String> =
+            w.facts.find(&turn.text, 6).into_iter().map(|f| one_line(&opening, &f.line(&settings))).collect();
+        let visible = !hidden.contains(&w.space());
+        let changes = w
+            .theme
+            .changes
+            .iter()
+            .filter(|_| visible)
+            .map(|c| (self.ids.of(Is::Change, &c.id), one_line(&opening, &c.name)))
+            .collect();
         let said = opening.clean(&turn.text);
         let wish =
             if about.is_empty() { said.clone() } else { format!("{said}\n(They point at {}.)", about.join(", ")) };
-        let whole = prompt::question(&app, &prompt::before(before), &whole, &lines, "", &wish);
+        let whole = prompt::question(&app, &opening.clean(&prompt::before(before)), &whole, &lines, "", &wish);
         Question { whole, wish: said, lines, state: small, changes }
     }
 
@@ -1529,9 +1650,7 @@ impl Machine {
         self.pieces(pieces, w, out);
         let Some(now) = self.now.as_mut() else { return };
         if now.reader.too_long() && !now.whole {
-            // (Nobody reads this: cut, and its program stopped.)
-            now.whole = true;
-            self.stop_program(out);
+            return self.stop(w, out);
         }
         self.proceed(w, out);
     }
@@ -1553,10 +1672,13 @@ impl Machine {
                 }
                 Piece::Begun => self.doing_words(Some("Doing it…")),
                 Piece::Steps(lines) => {
+                    if lines.iter().any(|l| matches!(l, Line::Bad(_))) {
+                        now.wrong.push("One line isn't a step.".into());
+                        continue;
+                    }
                     for line in lines {
-                        match line {
-                            Line::Step(raw) => now.queue.push_back(Todo { raw, tool: None }),
-                            Line::Bad(text) => now.wrong.push(format!("This line isn't a step: {}", cut(&text, 120))),
+                        if let Line::Step(raw) = line {
+                            now.queue.push_back(Todo { raw, tool: None });
                         }
                     }
                 }
@@ -1611,7 +1733,9 @@ impl Machine {
         let last = now.rounds + 1 >= ROUNDS;
         let results = std::mem::take(&mut now.results);
         let meanwhile = std::mem::take(&mut self.meanwhile);
-        let whole = prompt::answers(&self.here.app, &results, &meanwhile, last);
+        let Some(o) = self.open.as_ref() else { return self.finish("done", w, out) };
+        let meanwhile = meanwhile.into_iter().map(|s| one_line(&o.opening, &s)).collect::<Vec<_>>();
+        let whole = o.opening.clean(&prompt::answers(&self.here.app, &results, &meanwhile, last));
         self.round(whole, w, out);
     }
 
@@ -1632,12 +1756,17 @@ impl Machine {
         self.add.push(json!({ "n": now.n, "text": claims::with_names(&now.before, w.facts) }));
         self.doing_words(Some("Looking…"));
         out.push(timer("silent", SILENT));
+        // See What's Sent includes each follow-up, in particular a page the person agreed to read.
+        if let Some(sent) = self.sent.as_mut() {
+            sent.push_str("\n\n");
+            sent.push_str(&whole);
+        }
         self.ask(&Question { whole, ..Question::default() }, w, out);
     }
 
     // ---- a step ------------------------------------------------------------------------------------------------------
 
-    fn step(&mut self, todo: Todo, w: &World, out: &mut Outs) {
+    fn step(&mut self, mut todo: Todo, w: &World, out: &mut Outs) {
         let Some(now) = self.now.as_mut() else { return };
         now.in_answer += 1;
         now.steps += 1;
@@ -1647,14 +1776,24 @@ impl Machine {
         if now.steps > STEPS_A_TURN {
             return self.give_up("That’s as much as fits into one go. Say how to go on.", w, out);
         }
+        if let Some((is, real)) = now.new.take() {
+            steps::resolve_new(&mut todo.raw, &self.ids.of(is, &real));
+        }
         let step = match steps::check(&todo.raw, &self.ids, w) {
             Ok(step) => step,
             Err(why) => return self.refused(&todo, &why, w, out),
         };
+        if now.ai.is_some() && steps::hidden(&step, &self.ids, w, &self.choice.now.hidden) {
+            return self.refused(&todo, "That space is hidden from you.", w, out);
+        }
+        let targets = if step.name == "close" { carry::pages(&step, &self.ids, w) } else { vec![] };
+        if targets.len() > steps::THINGS_MAX || steps::opened(&step, &self.ids, w) > steps::THINGS_MAX {
+            return self.refused(&todo, "Too many pages for one step.", w, out);
+        }
         if let Some(q) = steps::asks(&step, &self.ids, w, &self.said) {
             let id = format!("ask-{}-{}", now.n, now.steps);
             let card = cards::question(&id, step.name, &q);
-            (now.asking, now.since) = (Some((id, todo, step)), w.now);
+            (now.asking, now.since) = (Some((id, todo, step, targets)), w.now);
             let n = now.n;
             self.card(n, card, Some(Waits::Step));
             self.doing_words(None);
@@ -1679,8 +1818,12 @@ impl Machine {
             }
             "help" => {
                 let settings = w.settings();
-                let rows: Vec<String> =
-                    w.facts.find(step.text("words").unwrap_or(""), 10).into_iter().map(|f| f.line(&settings)).collect();
+                let rows: Vec<String> = w
+                    .facts
+                    .find(step.text("words").unwrap_or(""), 10)
+                    .into_iter()
+                    .map(|f| one_line(&opening, &f.line(&settings)))
+                    .collect();
                 let text = if rows.is_empty() {
                     format!("{app} has nothing on that: say you don't know.")
                 } else {
@@ -1711,36 +1854,30 @@ impl Machine {
                 self.reply(&todo, "The card is shown.", w, out);
             }
             "undo" => {
-                let id = step
-                    .text("id")
-                    .and_then(|id| self.ids.real(id))
-                    .map(|(_, real)| real.to_owned())
-                    .or_else(|| self.last_done());
-                let turn = id
-                    .as_ref()
-                    .and_then(|id| {
-                        self.talk.turns.iter().find(|t| t.did.iter().any(|d| d.id == *id && d.state == "done"))
-                    })
-                    .map(|t| t.n);
-                match (id, turn) {
-                    (Some(id), Some(turn)) => {
-                        // (A turn's library changes are one undo; a step beside them can go alone.)
-                        let alone = self.did_of(turn).iter().find(|d| d.id == id).is_some_and(|d| d.group.is_none());
-                        let ids = self
-                            .did_of(turn)
-                            .iter()
-                            .filter(|d| d.state == "done" && (d.id == id || (!alone && d.group.is_some())))
-                            .map(|d| d.id.clone())
-                            .collect();
-                        self.undo(turn, ids, todo.tool, true, w, out);
-                    }
-                    _ => self.refused(&todo, "There's nothing done in this chat that could be undone.", w, out),
-                }
+                // As with the card, “undo” takes back a whole answer. A named step can go alone.
+                let id = step.text("id").and_then(|id| self.ids.real(id)).map(|(_, real)| real);
+                let turn = self.talk.turns.iter().rev().find(|t| {
+                    id.map_or_else(|| self.can_undo(t.n), |id| t.did.iter().any(|d| d.id == id && d.state == "done"))
+                });
+                let Some(turn) = turn else {
+                    return self.refused(&todo, "There's nothing done in this chat that could be undone.", w, out);
+                };
+                let group = turn.did.iter().find(|d| Some(d.id.as_str()) == id).and_then(|d| d.group.as_ref());
+                let ids = turn
+                    .did
+                    .iter()
+                    .filter(|d| id.is_none_or(|id| d.id == id) || group.is_some() && d.group.as_ref() == group)
+                    .map(|d| d.id.clone())
+                    .collect();
+                self.undo(turn.n, ids, todo.tool, true, w, out);
             }
             "read_page" => {
                 let item = step.text("id").and_then(|id| carry::item_of(id, &self.ids, w));
                 let state = w.library.state();
-                let Some(page) = item.as_ref().and_then(|i| state.kept.get(i.as_str())) else {
+                let Some(page) = item.as_ref().and_then(|i| state.kept.get(i.as_str())).filter(|k| {
+                    matches!(k.target, crate::library::state::LibTarget::Web { .. })
+                        && crate::library::js::is_http(&k.url)
+                }) else {
                     return self.refused(&todo, "That page isn't open. Open it first.", w, out);
                 };
                 if hidden.contains(&*page.space_id) {
@@ -1750,6 +1887,8 @@ impl Machine {
                 let request =
                     Request { kind: "page.read".into(), payload: json!({ "windowId": w.window, "tabId": &*page.id }) };
                 self.said.read = true;
+                self.talk.read = true;
+                self.save(w);
                 self.doing_words(Some("Reading the page…"));
                 self.carry_out(n, vec![request], What::Read { title, tool: todo.tool }, out);
             }
@@ -1760,6 +1899,13 @@ impl Machine {
                 match carry::plan(&step, &names, w, &now.wish, &chat) {
                     Err(why) => self.refused(&todo, &why, w, out),
                     Ok(mut plan) => {
+                        self.said.opened += steps::opened(&step, &self.ids, w);
+                        match step.name {
+                            "close" => self.said.closed += plan.requests.len(),
+                            "move" | "make_folder" => self.said.moved += step.list("ids").len(),
+                            "delete" => self.said.deleted += step.list("ids").len(),
+                            _ => {}
+                        }
                         let group = self.group(n);
                         for r in plan.requests.iter_mut().filter(|_| plan.undoes) {
                             r.payload["undo"]["group"] = group.clone().into();
@@ -1793,7 +1939,17 @@ impl Machine {
     fn carry_out(&mut self, n: u64, requests: Vec<Request>, what: What, out: &mut Outs) {
         self.carried += 1;
         let results = vec![Value::Null; requests.len()];
-        self.doing = Some(Doing { n, requests, sent: 0, came: 0, results, failed: None, what });
+        self.doing = Some(Doing {
+            n,
+            requests,
+            sent: 0,
+            received: HashSet::new(),
+            succeeded: HashSet::new(),
+            results,
+            failed: None,
+            what,
+        });
+        out.push(timer("step", SILENT));
         self.send_off(out);
     }
 
@@ -1802,7 +1958,13 @@ impl Machine {
         let Some(d) = self.doing.as_mut() else { return };
         while d.sent < d.requests.len() {
             let r = &d.requests[d.sent];
-            if waits_for(&r.payload).is_some_and(|n| n >= d.came as i64) || (d.failed.is_some() && d.sent > 0) {
+            if d.failed.is_some() {
+                break;
+            }
+            if !resolved(&r.payload, &d.results) {
+                if d.received.len() == d.sent {
+                    d.failed = Some("The previous step didn't give an id.".into());
+                }
                 break;
             }
             let payload = carry::fill(&r.payload, &d.results);
@@ -1816,9 +1978,11 @@ impl Machine {
             return;
         };
         let Some(d) = self.doing.as_mut().filter(|d| i < d.sent) else { return };
-        // (In order: the app does one after another.)
-        d.came = d.came.max(i + 1);
+        if !d.received.insert(i) {
+            return;
+        }
         if json::boolean(o.get("ok")) == Some(true) {
+            d.succeeded.insert(i);
             d.results[i] = o.get("result").cloned().unwrap_or(Value::Null);
         } else if d.failed.is_none() {
             let why = json::string(o.get("why")).unwrap_or("");
@@ -1830,11 +1994,13 @@ impl Machine {
 
     /// All of it is done, or one of it couldn't be.
     fn carried_out(&mut self, w: &World, out: &mut Outs) {
-        let Some(d) = self.doing.take_if(|d| d.came >= d.sent && (d.sent == d.requests.len() || d.failed.is_some()))
+        let Some(d) =
+            self.doing.take_if(|d| d.received.len() == d.sent && (d.sent == d.requests.len() || d.failed.is_some()))
         else {
             return;
         };
-        let some = d.results.iter().any(|r| !r.is_null()) || d.failed.is_none();
+        out.push(timer("step", 0.0));
+        let some = !d.succeeded.is_empty() || d.failed.is_none();
         match d.what {
             What::Read { title, tool } => {
                 let todo = Todo { raw: json!({ "do": "read_page" }).as_object().cloned().unwrap_or_default(), tool };
@@ -1844,11 +2010,10 @@ impl Machine {
                 } else {
                     let app = &self.here.app;
                     let opening = self.open.as_ref().map_or_else(|| Opening::new(app), |o| o.opening.clone());
-                    let text = opening.clean(&text);
                     let text = cut(
                         &text
                             .split('\n')
-                            .map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "))
+                            .map(|l| one_line(&opening, l))
                             .filter(|l| !l.is_empty())
                             .collect::<Vec<_>>()
                             .join("\n"),
@@ -1862,13 +2027,23 @@ impl Machine {
                     self.told(&todo, said, w, out);
                 }
             }
-            What::Undo { turn, ids, tool, step } => {
+            What::Undo { turn, targets, tool, step } => {
                 let ok = d.failed.is_none();
-                if ok {
+                if some {
                     if let Some(t) = self.talk.turns.iter_mut().find(|t| t.n == turn) {
-                        t.did.iter_mut().filter(|d| ids.contains(&d.id)).for_each(|d| d.state = "undone".into());
+                        for (id, mut range) in targets {
+                            let Some(item) = t.did.iter_mut().find(|a| a.id == id) else { continue };
+                            if range.clone().all(|i| d.succeeded.contains(&i)) {
+                                item.state = "undone".into();
+                                if let Some(group) = &item.group {
+                                    self.groups.remove(group);
+                                }
+                            } else if item.group.is_none() {
+                                // A retry only takes back what is still there.
+                                item.back.retain(|_| range.next().is_none_or(|i| !d.succeeded.contains(&i)));
+                            }
+                        }
                     }
-                    self.groups.remove(&self.group(turn));
                     self.done_card(turn);
                     self.save(w);
                 }
@@ -1958,8 +2133,8 @@ impl Machine {
                 back: plan
                     .back
                     .iter()
+                    .filter(|r| resolved(&r.payload, results))
                     .map(|r| (r.kind.clone(), carry::fill(&r.payload, results)))
-                    .filter(|(_, p)| !p.to_string().contains("\"$\""))
                     .collect(),
                 group: group.clone(),
             });
@@ -1968,7 +2143,7 @@ impl Machine {
             }
         }
         if let Some(now) = self.now.as_mut().filter(|now| now.n == n) {
-            now.new = new.or(now.new.take());
+            now.new = new;
             now.in_a_row = 0;
         }
         self.done_card(n);
@@ -1977,6 +2152,7 @@ impl Machine {
             Some(why) => format!("{say}. {why}{made}"),
             None => format!("{say}.{made}"),
         };
+        let line = if let Some(o) = self.open.as_ref() { one_line(&o.opening, &line) } else { line };
         self.done_line(todo, &line, w, out);
     }
 
@@ -1999,16 +2175,6 @@ impl Machine {
         })
     }
 
-    fn last_done(&self) -> Option<String> {
-        self.talk
-            .turns
-            .iter()
-            .rev()
-            .find(|t| self.can_undo(t.n))
-            .and_then(|t| t.did.iter().rfind(|d| d.state == "done"))
-            .map(|d| d.id.clone())
-    }
-
     fn undo_turn(&mut self, turn: u64, w: &World, out: &mut Outs) {
         let ids: Vec<String> = self.did_of(turn).iter().filter(|d| d.state == "done").map(|d| d.id.clone()).collect();
         self.undo(turn, ids, None, false, w, out);
@@ -2017,21 +2183,30 @@ impl Machine {
     /// Steps taken back, the last one first: the library's as one, the others each by its own way.
     fn undo(&mut self, turn: u64, ids: Vec<String>, tool: Option<Value>, step: bool, w: &World, out: &mut Outs) {
         let mut requests: Vec<Request> = Vec::new();
-        let mut groups: HashSet<String> = HashSet::new();
-        for d in self.did_of(turn).iter().rev().filter(|d| ids.contains(&d.id)) {
-            match &d.group {
+        let mut groups = HashMap::new();
+        let mut targets = vec![];
+        for d in self.did_of(turn).iter().rev().filter(|d| d.state == "done" && ids.contains(&d.id)) {
+            let range = match &d.group {
                 Some(g) if self.groups.contains(g) => {
-                    if groups.insert(g.clone()) {
+                    let i = *groups.entry(g).or_insert_with(|| {
                         requests.push(Request {
                             kind: "undo".into(),
                             payload: json!({ "windowId": w.window, "group": g }),
                         });
-                    }
+                        requests.len() - 1
+                    });
+                    i..i + 1
                 }
-                _ => requests.extend(
-                    d.back.iter().map(|(kind, payload)| Request { kind: kind.clone(), payload: payload.clone() }),
-                ),
-            }
+                _ if !d.back.is_empty() => {
+                    let start = requests.len();
+                    requests.extend(
+                        d.back.iter().map(|(kind, payload)| Request { kind: kind.clone(), payload: payload.clone() }),
+                    );
+                    start..requests.len()
+                }
+                _ => continue,
+            };
+            targets.push((d.id.clone(), range));
         }
         if requests.is_empty() {
             let todo = Todo { raw: json!({ "do": "undo" }).as_object().cloned().unwrap_or_default(), tool };
@@ -2040,7 +2215,7 @@ impl Machine {
             }
             return;
         }
-        self.carry_out(turn, requests, What::Undo { turn, ids, tool, step }, out);
+        self.carry_out(turn, requests, What::Undo { turn, targets, tool, step }, out);
     }
 
     /// Something was looked up: the AI has to hear it.
@@ -2058,6 +2233,13 @@ impl Machine {
 
     /// One line of what came of a step, to whoever waits for it.
     fn reply(&mut self, todo: &Todo, text: &str, _w: &World, out: &mut Outs) {
+        let clean;
+        let text = if let Some(o) = self.open.as_ref() {
+            clean = o.opening.clean(text);
+            &clean
+        } else {
+            text
+        };
         if let Some(call) = &todo.tool {
             out.push(json!({ "tool": call, "text": text }));
             return;
@@ -2106,7 +2288,7 @@ impl Machine {
             out.push(json!({ "tool": call, "list": list }));
             return;
         }
-        if !self.pass_ok(o) || self.now.is_none() {
+        if !self.pass_ok(o) || self.now.as_ref().is_none_or(|n| n.ai.is_none() || n.whole) {
             out.push(json!({ "tool": call, "text": "Not done. Nobody asked for anything now." }));
             return;
         }
@@ -2121,9 +2303,15 @@ impl Machine {
 
     fn pass_ok(&self, o: &Object) -> bool {
         let pass = json::string(o.get("pass")).unwrap_or("");
-        self.open
-            .as_ref()
-            .is_some_and(|o| o.ai.works_itself && o.why == For::Talk && !pass.is_empty() && o.pass == pass)
+        self.open.as_ref().is_some_and(|o| {
+            o.ai.works_itself
+                && o.why == For::Talk
+                && !o.stopping
+                && !pass.is_empty()
+                && o.pass == pass
+                && (o.turns == 0
+                    || self.now.as_ref().is_some_and(|n| !n.whole && n.ai.is_some_and(|ai| ai.id == o.ai.id)))
+        })
     }
 
     // ---- presses -----------------------------------------------------------------------------------------------------
@@ -2138,12 +2326,21 @@ impl Machine {
                 if !yes && button != "other" {
                     return;
                 }
-                let Some((card, todo, step)) = self.now.as_mut().and_then(|n| n.asking.take_if(|a| a.0 == id)) else {
+                let Some((card, todo, step, targets)) = self.now.as_mut().and_then(|n| n.asking.take_if(|a| a.0 == id))
+                else {
                     return;
                 };
                 self.answered(w, out);
-                self.close_card(&card, if yes { "Yes" } else { "No" });
-                if yes {
+                let changed = yes
+                    && (step.name == "close" && carry::pages(&step, &self.ids, w) != targets
+                        || steps::hidden(&step, &self.ids, w, &self.choice.now.hidden));
+                self.close_card(&card, if yes && !changed { "Yes" } else { "No" });
+                if changed {
+                    // A space can gain tabs or become private while the question is up. Check again.
+                    if let Some(now) = self.now.as_mut() {
+                        now.queue.push_front(todo);
+                    }
+                } else if yes {
                     self.perform(todo, step, w, out);
                 } else {
                     self.reply(&todo, "The person said no. Leave it.", w, out);
@@ -2284,10 +2481,17 @@ impl Machine {
 
     /// Stop: at once on the screen, and to the program; what's done stays done.
     fn stop(&mut self, w: &World, out: &mut Outs) {
+        if self.held
+            && let Some(t) = self.talk.turns.last()
+        {
+            self.close_card(&format!("ai-{}", t.n), "");
+        }
         self.held = false;
+        self.waiting = None;
+        self.undo_next = None;
         let Some(now) = self.now.as_mut() else { return };
         now.queue.clear();
-        if let Some((card, todo, _)) = now.asking.take() {
+        if let Some((card, todo, ..)) = now.asking.take() {
             self.close_card(&card, "No");
             out.push(timer("question", 0.0));
             if todo.tool.is_some() {
@@ -2324,7 +2528,15 @@ impl Machine {
 
     fn finish(&mut self, end: &str, w: &World, out: &mut Outs) {
         let Some(now) = self.now.take() else { return };
+        if let Some((id, ..)) = &now.asking {
+            self.close_card(id, "No");
+            out.push(timer("question", 0.0));
+        }
         let n = now.n;
+        if let Some(d) = self.doing.as_mut().filter(|d| d.n == n && d.sent < d.requests.len()) {
+            // The app may still tell us what it did. Never send the rest after Stop or a lost answer.
+            d.failed.get_or_insert_with(|| "Stopped before the rest.".into());
+        }
         let said = format!("{}{}", now.before, now.words);
         let checked = claims::check(said.trim(), w.facts, &w.settings());
         let did = self.did_of(n).iter().filter(|d| d.state == "done").count();
@@ -2356,7 +2568,7 @@ impl Machine {
         self.talk.at = w.now;
         self.add.push(json!({ "end": end, "n": n, "note": note }));
         self.save(w);
-        if let Some(o) = self.open.as_mut() {
+        if let Some(o) = self.open.as_mut().filter(|o| o.why == For::Talk && now.ai.is_some()) {
             o.signs += text.chars().count();
             if !o.stopping && end == "done" {
                 o.upto = n;
@@ -2365,7 +2577,7 @@ impl Machine {
             }
             out.push(timer("quiet", QUIET));
         }
-        for name in ["silent", "turn", "slow"] {
+        for name in ["silent", "turn", "slow", "slower"] {
             out.push(timer(name, 0.0));
         }
     }
@@ -2411,7 +2623,12 @@ impl Machine {
             }
             return;
         }
-        let Some(now) = self.now.as_ref() else { return };
+        let Some(now) = self.now.as_ref().filter(|n| n.ai.is_some_and(|ai| ai.id == p.id)) else {
+            // Failed while warming up or stopping. It can't take another question.
+            self.end(out);
+            self.next_words(w, out);
+            return;
+        };
         let n = now.n;
         if t == Trouble::ModelGone {
             self.choice.now.models.remove(p.id);
@@ -2487,6 +2704,13 @@ impl Machine {
                     self.next_words(w, out);
                 }
             }
+            "step" => {
+                if let Some(d) = self.doing.as_mut() {
+                    d.failed = Some("There was no answer in time.".into());
+                    d.received.extend(0..d.sent);
+                    self.carried_out(w, out);
+                }
+            }
             "question" => {
                 if let Some((id, ..)) = self.now.as_ref().and_then(|n| n.asking.as_ref()) {
                     let id = id.clone();
@@ -2556,7 +2780,7 @@ impl Machine {
                         Job::Signer => self.is_at(id, At::NotGot, w, out),
                         _ => {
                             s.got = false;
-                            self.is_at(id, At::Unsure, w, out);
+                            self.is_at(id, if job == Job::Version { At::NoVersion } else { At::Unsure }, w, out);
                         }
                     }
                 }
@@ -2605,12 +2829,13 @@ fn timer(name: &str, wait: f64) -> Value {
     json!({ "timer": name, "in": wait.max(0.0).round() as i64 })
 }
 
-/// The latest result a payload waits for.
-fn waits_for(payload: &Value) -> Option<i64> {
+/// Every id needed from an earlier request has arrived. A missing id can't mean the front tab.
+fn resolved(payload: &Value, results: &[Value]) -> bool {
     match payload {
-        Value::Object(o) => json::int(o.get("$")).or_else(|| o.values().filter_map(waits_for).max()),
-        Value::Array(list) => list.iter().filter_map(waits_for).max(),
-        _ => None,
+        Value::Object(o) if o.contains_key("$") => !carry::fill(payload, results).is_null(),
+        Value::Object(o) => o.values().all(|v| resolved(v, results)),
+        Value::Array(list) => list.iter().all(|v| resolved(v, results)),
+        _ => true,
     }
 }
 

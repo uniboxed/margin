@@ -11,6 +11,8 @@ use crate::json;
 pub struct Claude {
     setup: Setup,
     asked: u32,
+    ready: bool,
+    waiting: Option<Question>,
     /// The answer's words came in pieces (else they're read from the whole one).
     pieces: bool,
     /// What the answer's own message said went wrong.
@@ -20,7 +22,7 @@ pub struct Claude {
 
 impl Claude {
     pub fn new(setup: Setup) -> Claude {
-        Claude { setup, asked: 0, pieces: false, wrong: None, limit: None }
+        Claude { setup, asked: 0, ready: false, waiting: None, pieces: false, wrong: None, limit: None }
     }
 
     fn control(&mut self, request: Value) -> Out {
@@ -70,7 +72,11 @@ impl Wire for Claude {
     }
 
     fn ask(&mut self, q: &Question) -> Vec<Out> {
-        (self.pieces, self.wrong) = (false, None);
+        if !self.ready {
+            self.waiting = Some(q.clone());
+            return vec![];
+        }
+        (self.pieces, self.wrong, self.limit) = (false, None, None);
         let line = json!({
             "type": "user",
             "message": { "role": "user", "content": [{ "type": "text", "text": q.whole }] },
@@ -81,6 +87,7 @@ impl Wire for Claude {
     }
 
     fn stop(&mut self) -> Vec<Out> {
+        self.waiting = None;
         vec![self.control(json!({ "subtype": "interrupt" }))]
     }
 
@@ -95,11 +102,23 @@ impl Wire for Claude {
             Some("control_response") => {
                 let r = v.get("response").cloned().unwrap_or_default();
                 let id = json::string(r.get("request_id")).unwrap_or("");
-                if id.starts_with("initialize") {
+                if id == "initialize-1" {
                     if json::string(r.get("subtype")) == Some("error") {
                         return vec![Heard::Trouble(Trouble::from_words(json::string(r.get("error")).unwrap_or("")))];
                     }
                     let said = r.get("response").cloned().unwrap_or_default();
+                    if json::string(r.get("subtype")) != Some("success") || !said.is_object() {
+                        return vec![Heard::Trouble(Trouble::TooOld)];
+                    }
+                    if json::boolean(said.get("remote_control_auto_enable")) == Some(true) {
+                        return vec![Heard::Trouble(Trouble::Other(
+                            "Remote control is on. Turn it off before asking here.".into(),
+                        ))];
+                    }
+                    self.ready = true;
+                    if let Some(q) = self.waiting.take() {
+                        out.extend(self.ask(&q));
+                    }
                     let plan = json::string(said.pointer("/account/subscriptionType")).map(str::to_owned);
                     let models = json::array(said.get("models"))
                         .into_iter()
