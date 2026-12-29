@@ -158,7 +158,7 @@ extension ShortcutSet {
     /// Chrome or Edge, any channel (the core's rule).
     static func isChromium(_ bundle: String) -> Bool { KeysCore.bytes(bundle) { margin_keys_is_chromium($0, $1) } }
 
-    /// The keys Margin holds now (the core's `held`): a hosted app in front keeps its sidebar key and its own ⌘L, ⌘D,
+    /// The keys Margin holds now (the core's `held`): a hosted app in front keeps its own ⌘L, ⌘D,
     /// ⌘1–9… unless it's a browser; a numbered key with nothing behind it (more than the window's spaces or rows, its
     /// page says them) isn't held, so the press reaches the app in front. Counts not said yet: every number held.
     static func held(_ bindings: [Combo: AppCommand], marginInFront: Bool, browser: Bool, spaces: Int?, items: Int?) -> [Combo: AppCommand] {
@@ -326,6 +326,12 @@ final class AppShortcuts {
     var bindings: [(Combo, AppCommand)] {
         let state = KeysCore.answer { margin_keys_state(core, $0) } as? [String: Any]
         return KeysCore.combos(state?["bindings"]).compactMap { c, name in name.flatMap(AppCommand.init(rawValue:)).map { (c, $0) } }
+    }
+
+    // Where the keyboard has the letters the guards below go by (KeyboardLetters.swift): the ones held now moved there.
+    func setLetters(_ places: [String: Int]) {
+        let answer = KeysCore.bytes(KeysCore.json(places)) { p, n in KeysCore.answer { margin_keys_set_letters(core, p, n, $0) } } as? [String: Any]
+        for (combo, _) in KeysCore.combos(answer?["taken"]) { Diagnostics.warn("\(combo) is another app's, after a change of keyboard") }
     }
 
     // ---- the quit guard ----

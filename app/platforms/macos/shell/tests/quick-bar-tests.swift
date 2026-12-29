@@ -116,6 +116,20 @@ func quickBarTests() {
     check("quick bar: key while its menu is typed in", panel.canBecomeKey && bars.typing && !panel.canBecomeMain)
     placed.pageSaid("keys", ["on": false])
     check("quick bar: its menu closed: never key again", !panel.canBecomeKey && !bars.typing)
+    // Its page loaded again by itself (its process ended): told what it showed, which nothing else said before its title changed.
+    let shows = #"{"type":"quickBar","quickId":"quick-2","bar":{"quickId":"quick-2","host":"news.example"}}"#
+    let shown = { placed.told.filter { shows.hasPrefix($0) }.count }
+    placed.push(shows)
+    placed.pageSaid("ready", [:])
+    let first = shown()
+    placed.pageSaid("ready", [:])
+    check("quick bar: its page there: told what it shows, once; loaded again: told that again", first == 1 && shown() == 2, "\(placed.told)")
+    // A display plugged in while its window is open.
+    let displaysNow = QuickBarController.displaysNow, was = placed.displays, more = was + [CGRect(x: 5000, y: 0, width: 1920, height: 1080)]
+    QuickBarController.displaysNow = { more }
+    NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
+    check("quick bar: a display plugged in: it goes by those there now", was == displaysNow() && placed.displays == more, "\(placed.displays)")
+    QuickBarController.displaysNow = displaysNow
     placed.windowGone()
     check("quick bar: its window closed: the bar dropped, its number out of the quick set, told", bars.bars.isEmpty && bars.windows.isEmpty && windows.last == [], "\(windows)")
     placed.windowGone()

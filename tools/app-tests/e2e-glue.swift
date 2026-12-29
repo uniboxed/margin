@@ -963,6 +963,8 @@ func glueScenario() async {
         && engine.shown == calculator && session.shown[c.id] == calcItem, "\(shell.hostedKeysRun.suffix(2))")
   world.focused[calcPid] = calcWindow
   await h.front(FakeHostWorld.own)
+  let menuKey = { (a: MarginMenuAction) in MarginMenu.item(a, in: made.menu)?.keyEquivalent }
+  check("menu: Margin in front: every key it has beside its items, ⌘, too", menuKey(.settings) == "," && menuKey(.pinTab) == "d" && menuKey(.newTab) == "t")
   check("keys: Margin itself in front: held, its sidebar key too", shell.shortcuts.isActive && keys.held.values.contains(Combo.parse("Alt+KeyS")!))
   check("app keys: Margin itself in front: let go (its own menu has Close Tab, Minimize, Hide)", !shell.shortcuts.guardsAppKeys && !keys.held.values.contains(Combo.parse("Meta+KeyW")!))
   let pushes = c.pushes
@@ -975,6 +977,7 @@ func glueScenario() async {
   // ---- ⌘T with the hosted app in front (bug of 2026-11-17: the palette opened behind the hosted window): drawn over
   // the page area; the pointer there Margin's; Escape: the app has the keys again ----
   await h.front(calcPid)
+  check("menu: an app shown in front: only the keys Margin holds there (⌘T, not ⌘D or ⌘,, which are the app's)", menuKey(.settings) == "" && menuKey(.pinTab) == "" && menuKey(.newTab) == "t")
   let paletteAsks = c.keyAsks, paletteMargin = c.activations.count
   // (Nothing its first responder, as a panel that never had the keys: the field's keys must make the web view it.)
   c.panel.makeFirstResponder(nil)

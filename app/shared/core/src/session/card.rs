@@ -708,7 +708,7 @@ impl Core {
             // (Its page opened as a tab of its space instead, as a click does with no preview: never dropped, never
             // left to the browser outside Margin (three links clicked and lost, the real Mac 2026-12-18 23:43).)
             if !self.open_card_as_tab(w, &after) {
-                self.ports.push(w, r#"{"type":"toast","text":"Couldn't open that preview"}"#);
+                self.ports.push(w, r#"{"type":"toast","text":"Couldn’t open that preview"}"#);
             }
             return;
         }

@@ -527,7 +527,7 @@ extension Shell {
     func showMarginWindow() {
         asksDesktop()
         let windows = makeMarginWindows()
-        windows.setMenuKeys(menuKeys)
+        tellMenuKeys()
         windows.installMenu()
         windows.reopen()
     }

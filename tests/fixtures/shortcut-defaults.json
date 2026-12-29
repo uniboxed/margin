@@ -55,7 +55,6 @@
       {"combo": "Meta+KeyM", "name": "Minimize"},
       {"combo": "Meta+Comma", "name": "Settings"},
       {"combo": "Ctrl+Meta+KeyF", "name": "Enter Full Screen"},
-      {"combo": "Ctrl+Meta+KeyS", "name": "Toggle Sidebar"},
       {"combo": "Meta+KeyO", "name": "Open in Space"},
       {"combo": "Meta+KeyC", "name": "Copy"},
       {"combo": "Meta+KeyV", "name": "Paste"},

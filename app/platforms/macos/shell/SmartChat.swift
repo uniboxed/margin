@@ -11,10 +11,17 @@ struct ChatSource: Equatable {
     let pid: pid_t
     let number: Int
     let profile: String?
-    let title: String
+    var title: String
     // Used only to invalidate the conversation after navigation, never included in a model request.
     let address: String
     var appBundle: String? = nil
+
+    // The same page or app, whatever it's called by now: a mail's count, a chat or a timer changes a page's title all the time.
+    func isStill(_ other: ChatSource) -> Bool {
+        var its = other
+        its.title = title
+        return its == self
+    }
 }
 
 final class SmartChat: ObservableObject {
@@ -30,6 +37,7 @@ final class SmartChat: ObservableObject {
     let current: () -> Bool
     let read: (Bool) async -> String?
     let run: (JSONObject) async -> JSONObject
+    @Published var title: String // (the page's now)
     @Published var draft = ""
     @Published private(set) var attachment = ""
     @Published private(set) var turns: [Turn] = []
@@ -49,6 +57,7 @@ final class SmartChat: ObservableObject {
     init(source: ChatSource, available: Bool, current: @escaping () -> Bool,
          read: @escaping (Bool) async -> String?, run: @escaping (JSONObject) async -> JSONObject) {
         self.source = source
+        title = source.title
         self.available = available
         self.current = current
         self.read = read
@@ -200,7 +209,7 @@ final class SmartChat: ObservableObject {
             : summary ? "Summarize the attached text in one short sentence for my Brief. Use only facts from the excerpt. Do not infer what I did. Use at most 300 characters."
             : draft.trimmingCharacters(in: .whitespacesAndNewlines)
         let history = turns.suffix(summary ? 0 : 2).map { ["question": String($0.question.prefix(250)), "answer": String($0.answer.prefix(500))] }
-        var data: JSONObject = ["title": source.title, "previous": history, "question": question]
+        var data: JSONObject = ["title": title, "previous": history, "question": question]
         if usingBrief {
             data["title"] = "Recent activity in this space (partial, local time)"
             data["excerpt"] = attachment
@@ -268,7 +277,7 @@ private struct ChatView: View {
                 Button { chat.clear(); typing = true } label: { Image(systemName: "square.and.pencil") }.help("Clear conversation")
                 Button(action: close) { Image(systemName: "xmark.circle.fill") }.help("Close and clear chat")
             }.buttonStyle(.plain)
-            Label(chat.source.title, systemImage: chat.source.profile == nil ? "app" : "globe")
+            Label(chat.title, systemImage: chat.source.profile == nil ? "app" : "globe")
                 .lineLimit(2).foregroundStyle(.secondary)
             if chat.available {
                 if let comparison = chat.comparison {
@@ -480,7 +489,11 @@ final class SmartChatPanel: NSPanel {
         effectiveAppearance.performAsCurrentDrawingAppearance { contentView?.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor }
     }
 
-    func checkSource() { if !chat.current() { close() } }
+    // What its window shows now: the conversation ends with the page it's about, and a new title is only its heading.
+    func checkSource(now: ChatSource?) {
+        guard chat.current(), let now, now.isStill(source) else { return close() }
+        if chat.title != now.title { chat.title = now.title }
+    }
 
     override func becomeKey() {
         super.becomeKey()
@@ -525,15 +538,20 @@ extension Shell {
                           address: record["url"] as? String ?? "", appBundle: appBundle)
     }
 
+    func checkChat() {
+        guard let panel = chatPanel else { return }
+        panel.checkSource(now: marginWindows?.controllers.first { $0.id == panel.source.window }.flatMap(chatSource))
+    }
+
     func showChat(_ controller: MarginWindowController, tab: Int?) {
         guard smartEnabled("smartAsk") else { return } // Ask off (or Smart Intelligence off): the panel never opens.
         guard let source = chatSource(controller), tab == nil || tab.flatMap({ hosted?.item(ofTab: $0) }) == source.item else { return }
-        if let panel = chatPanel, panel.source == source { panel.makeKeyAndOrderFront(nil); return }
+        if let panel = chatPanel, panel.source.isStill(source) { panel.makeKeyAndOrderFront(nil); return }
         chatPanel?.close()
         let model = SmartChat(source: source, available: briefSettings.onDevice(), current: { [weak self, weak controller] in
             // Ask switched off mid-conversation closes the panel (SmartChat clears when current() goes false).
             guard let self, let controller, self.smartEnabled("smartAsk") else { return false }
-            return self.chatSource(controller) == source
+            return self.chatSource(controller)?.isStill(source) == true
         }, read: { [weak self] excerpt in
             if let profile = source.profile {
                 let result = await self?.hosted?.links.request(profile: profile, "hostChatText", ["itemId": source.item, "page": excerpt])
@@ -563,9 +581,9 @@ extension Shell {
             return await HostAX().chatSample(pid: source.pid, window: source.number, excerpt: true,
                                              comparing: true, expected: expected)
         }
-        model.save = { [weak self] text in
+        model.save = { [weak self, weak model] text in
             guard let self else { return }
-            self.briefSettings.activity.save(space: source.space, title: source.title, text: text, at: self.library.now())
+            self.briefSettings.activity.save(space: source.space, title: model?.title ?? source.title, text: text, at: self.library.now())
             self.briefSettings.morning.publish(self)
         }
         let panel = SmartChatPanel(model, beside: controller.panel, look: controller.look)

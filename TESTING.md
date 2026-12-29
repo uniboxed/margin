@@ -1265,6 +1265,12 @@ Settings › Browser is the one page for it; the set-up window of 2026-10-28 is 
 - [ ] Margin › About Margin opens over Margin's window.
 - [ ] Two windows (⌘N): the Window menu names each by its space and what it shows.
 - [ ] The Dock icon's menu, from another app: New Window and New Tab, with a window open and with none.
+- [ ] Over an app: no key beside Settings…, Pin Tab, Edit Address or Reopen Closed Tab, all of them again with Margin in front.
+- [ ] Edit › Copy, Paste, Undo and Select All with text selected in the page shown, then in the command bar's field: they act there.
+- [ ] The last window closed with ⇧⌘W: New Tab, New Quick Tab, a space, Set Up Margin and Keyboard Shortcuts each open one and do it there.
+- [ ] A split shown: View › Go to Pane and Move Pane. Close Tab is gray with nothing shown.
+- [ ] Quit, and at once the Dock icon, or a link clicked in Mail: Margin starts again once it's gone, the link opened.
+- [ ] A French keyboard chosen in System Settings while Margin runs: ⌘Z over a page undoes, ⌘W (the W's key) closes the tab.
 
 ## A tab Safari hasn't loaded (2026-10-29)
 

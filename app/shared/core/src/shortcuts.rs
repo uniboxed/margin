@@ -571,7 +571,6 @@ pub fn reserved(os: Os) -> &'static [(&'static str, &'static str)] {
             ("Meta+KeyM", "Minimize"),
             ("Meta+Comma", "Settings"),
             ("Ctrl+Meta+KeyF", "Enter Full Screen"),
-            ("Ctrl+Meta+KeyS", "Toggle Sidebar"),
             ("Meta+KeyO", "Open in Space"),
             ("Meta+KeyC", "Copy"),
             ("Meta+KeyV", "Paste"),
@@ -769,8 +768,9 @@ pub fn bindings_for_front(
 }
 
 /// The keys Margin holds now, of `bindings` (Margin hosting apps in its own window): a hosted app in front
-/// (`margin_in_front` false) keeps its sidebar key, and its own ⌘L, ⌘D, ⌘1–9… unless it's a browser
-/// ([`AppCommand::browser_only`]); a numbered key with nothing behind it (more than the window's `spaces`, or its
+/// (`margin_in_front` false) keeps its own ⌘L, ⌘D, ⌘1–9… unless it's a browser
+/// ([`AppCommand::browser_only`]); the sidebar's key is Margin's over it too (in full screen with the sidebar hidden
+/// it's the only key to it); a numbered key with nothing behind it (more than the window's `spaces`, or its
 /// sidebar's rows, `items`: its page says them) isn't held at all, so the press reaches the app in front (a hot key
 /// can't pass one on). Counts not said yet: every number held.
 pub fn held(
@@ -783,7 +783,7 @@ pub fn held(
     bindings
         .iter()
         .filter(|(_, command)| {
-            if !margin_in_front && (**command == AppCommand::ToggleSidebar || (command.browser_only() && !browser)) {
+            if !margin_in_front && command.browser_only() && !browser {
                 return false;
             }
             if let (Some(n), Some(spaces)) = (command.space_number(), spaces) {
@@ -1133,6 +1133,26 @@ pub struct AppShortcuts {
     /// Mac's unless told another OS's.
     quit: &'static [(&'static str, bool)],
     os: Os,
+    /// The guards' keys by letter ([`AppShortcuts::set_letters`]).
+    letters: Letters,
+}
+
+/// Where a keyboard layout has the letters macOS's own keys go by: a letter's key as [`KEYS`] names it (`KeyW`: its
+/// place on a US keyboard), and the key that types it with ⌘ held. One not named: that same place.
+pub type Letters = BTreeMap<&'static str, &'static str>;
+
+/// The letters the guards hold ([`AppKey`], [`QUIT_KEYS`], [`QUICK_KEY`]).
+pub const GUARD_LETTERS: [&str; 6] = ["KeyW", "KeyM", "KeyH", "KeyQ", "KeyF", "KeyO"];
+
+/// The letters from a layout's Mac key codes (`{ "KeyW": 6, … }`); a key that isn't one of [`KEYS`]: left out.
+pub fn letters_from_mac(codes: &HashMap<String, u16>) -> Letters {
+    GUARD_LETTERS
+        .iter()
+        .filter_map(|l| {
+            let code = codes.get(*l)?;
+            KEYS.iter().find(|k| k.2 == *code).map(|k| (*l, k.0))
+        })
+        .collect()
 }
 
 impl AppShortcuts {
@@ -1159,6 +1179,7 @@ impl AppShortcuts {
             repeating: None,
             quit: &QUIT_KEYS,
             os: Os::MacOs,
+            letters: Letters::new(),
         }
     }
 
@@ -1168,6 +1189,36 @@ impl AppShortcuts {
         self.quit = quit_keys(os);
         self.os = os;
         self
+    }
+
+    /// The keyboard's layout, at start and as it changes. The guards hold macOS's own keys, and those go by the letter
+    /// typed: on a French keyboard ⌘W is the key a US one has for Z, and the guard held that one's place, so ⌘Z closed a
+    /// tab and the real ⌘W the hosted window. (Margin's own keys go by their place, as they are recorded.) The ones held
+    /// now are let go and taken again. Returns the combinations another app holds.
+    pub fn set_letters(&mut self, registrar: &mut dyn HotKeyRegistrar, letters: Letters) -> Vec<Combo> {
+        if letters == self.letters {
+            return Vec::new();
+        }
+        Self::guard(registrar, false, &self.guards_held());
+        self.letters = letters;
+        Self::guard(registrar, true, &self.guards_held())
+    }
+
+    fn guards_held(&self) -> Vec<(u32, Combo)> {
+        [
+            (self.guards_quit, self.quit_ids()),
+            (self.guards_app_keys, self.app_keys()),
+            (self.guards_quick_keys, self.quick_ids()),
+        ]
+        .into_iter()
+        .filter(|g| g.0)
+        .flat_map(|g| g.1)
+        .collect()
+    }
+
+    /// A guard's combination where the layout has its letter.
+    fn placed(&self, combo: Combo) -> Combo {
+        self.letters.get(combo.code).map_or(combo, |&code| Combo { code, modifiers: combo.modifiers })
     }
 
     pub fn bindings(&self) -> &[(Combo, AppCommand)] {
@@ -1193,8 +1244,7 @@ impl AppShortcuts {
             return Vec::new();
         }
         self.guards_quick_keys = active;
-        let keys: Vec<(u32, Combo)> = Combo::parse(QUICK_KEY).map(|c| (Self::QUICK_KEY_ID, c)).into_iter().collect();
-        Self::guard(registrar, active, &keys)
+        Self::guard(registrar, active, &self.quick_ids())
     }
 
     /// The quit guard held or let go (⌘Q, ⌥⌘Q: [`guards_quit`] says when). Returns the combinations another app
@@ -1225,7 +1275,8 @@ impl AppShortcuts {
             .iter()
             .enumerate()
             .filter_map(|(i, k)| {
-                app_key_combo(*k, self.os).map(|c| (Self::APP_KEY_ID_BASE + u32::try_from(i).unwrap_or(0), c))
+                app_key_combo(*k, self.os)
+                    .map(|c| (Self::APP_KEY_ID_BASE + u32::try_from(i).unwrap_or(0), self.placed(c)))
             })
             .collect()
     }
@@ -1234,8 +1285,14 @@ impl AppShortcuts {
         self.quit
             .iter()
             .enumerate()
-            .filter_map(|(i, (t, _))| Combo::parse(t).map(|c| (Self::QUIT_ID_BASE + u32::try_from(i).unwrap_or(0), c)))
+            .filter_map(|(i, (t, _))| {
+                Combo::parse(t).map(|c| (Self::QUIT_ID_BASE + u32::try_from(i).unwrap_or(0), self.placed(c)))
+            })
             .collect()
+    }
+
+    fn quick_ids(&self) -> Vec<(u32, Combo)> {
+        Combo::parse(QUICK_KEY).map(|c| (Self::QUICK_KEY_ID, self.placed(c))).into_iter().collect()
     }
 
     fn guard(registrar: &mut dyn HotKeyRegistrar, active: bool, keys: &[(u32, Combo)]) -> Vec<Combo> {
@@ -1820,9 +1877,10 @@ mod tests {
         assert_eq!(moved.get(&c("Meta+Digit1")), None);
         assert_eq!(moved.get(&c("Meta+Digit2")), Some(&AppCommand::Item2));
         let native = held(&all, false, false, Some(3), Some(5));
-        for k in ["Meta+KeyL", "Meta+KeyD", "Meta+Digit1", "Alt+KeyS"] {
+        for k in ["Meta+KeyL", "Meta+KeyD", "Meta+Digit1"] {
             assert_eq!(native.get(&c(k)), None, "a native app in front keeps its {k}");
         }
+        assert_eq!(native.get(&c("Alt+KeyS")), Some(&AppCommand::ToggleSidebar), "the sidebar's key over an app");
         assert_eq!(native.get(&c("Ctrl+Digit3")), Some(&AppCommand::Space3));
         assert_eq!(native.get(&c("Ctrl+Digit4")), None, "past the window's spaces");
         assert_eq!(native.get(&c("Ctrl+Shift+Equal")), Some(&AppCommand::AddSplit));
@@ -1837,7 +1895,7 @@ mod tests {
         assert_eq!(chrome.get(&c("Meta+KeyL")), Some(&AppCommand::FocusAddress));
         assert_eq!(chrome.get(&c("Meta+Digit5")), Some(&AppCommand::Item5));
         assert_eq!(chrome.get(&c("Meta+Digit6")), None, "past the sidebar's rows");
-        assert_eq!(chrome.get(&c("Alt+KeyS")), None, "the sidebar key stays the app's");
+        assert_eq!(chrome.get(&c("Alt+KeyS")), Some(&AppCommand::ToggleSidebar), "and over a page");
         assert_eq!(held(&all, true, false, None, None).len(), all.len(), "Margin in front, counts not said: all");
         assert!(
             held(&all, true, false, Some(1), Some(0))
@@ -2009,6 +2067,50 @@ mod tests {
             keys_.press(u32::try_from(t).expect("an id"), 0.0),
             Some(Hit::Command(Run { command: AppCommand::Palette, is_repeat: false }))
         );
+    }
+
+    #[test]
+    fn the_guards_go_by_the_letter_the_layout_types() {
+        let mut fake = FakeRegistrar::default();
+        let mut keys_ = AppShortcuts::new(default_bindings(Os::MacOs), KeyRepeat::default());
+        keys_.set_quit_guard(&mut fake, true);
+        keys_.set_app_key_guard(&mut fake, true);
+        let held = |fake: &FakeRegistrar| fake.held.values().map(Combo::text).collect::<HashSet<_>>();
+        let us = held(&fake);
+        // A French keyboard: W where a US one has Z, Q where it has A, M where it has the semicolon.
+        let french: HashMap<String, u16> =
+            [("KeyW", 6), ("KeyQ", 0), ("KeyM", 41), ("KeyH", 4), ("KeyF", 3), ("KeyO", 31)]
+                .map(|(l, n)| (l.to_string(), n))
+                .into();
+        assert!(keys_.set_letters(&mut fake, letters_from_mac(&french)).is_empty());
+        let now = held(&fake);
+        for k in ["Meta+KeyZ", "Shift+Meta+KeyZ", "Alt+Meta+KeyZ", "Meta+KeyA", "Alt+Meta+KeyA", "Meta+Semicolon"] {
+            assert!(now.contains(k), "{k} held: {now:?}");
+        }
+        for k in ["Meta+KeyW", "Meta+KeyQ", "Meta+KeyM"] {
+            assert!(!now.contains(k), "{k} is another letter there: {now:?}");
+        }
+        assert_eq!(now.len(), us.len());
+        assert_eq!(keys_.press(fake.id("Meta+KeyZ"), 0.0), Some(Hit::AppKey(AppKey::CloseTab)));
+        assert_eq!(keys_.press(fake.id("Meta+KeyA"), 0.0), Some(Hit::Quit { keep_windows: false }));
+        // The same layout said again: nothing done. Margin's own keys stay where they were recorded.
+        let before = fake.registrations;
+        keys_.set_letters(&mut fake, letters_from_mac(&french));
+        assert_eq!(fake.registrations, before);
+        keys_.set_active(&mut fake, true);
+        assert!(held(&fake).contains("Meta+KeyT"));
+        keys_.set_active(&mut fake, false);
+        // A guard taken later goes by it too, and all are let go as they were taken.
+        keys_.set_quick_key_guard(&mut fake, true);
+        keys_.set_letters(&mut fake, Letters::from([("KeyO", "KeyS"), ("KeyW", "Comma")]));
+        assert!(held(&fake).contains("Meta+KeyS") && held(&fake).contains("Meta+Comma"));
+        assert!(held(&fake).contains("Meta+KeyQ"), "one not named: its own place");
+        keys_.set_quick_key_guard(&mut fake, false);
+        keys_.set_quit_guard(&mut fake, false);
+        keys_.set_app_key_guard(&mut fake, false);
+        assert!(fake.held.is_empty(), "{:?}", fake.held);
+        // (A key of the layout's that isn't one Margin knows: the letter stays at its own place.)
+        assert!(letters_from_mac(&HashMap::from([("KeyW".to_string(), 200)])).is_empty());
     }
 
     #[test]

@@ -1194,7 +1194,7 @@ impl Core {
         let text = if room {
             format!("Not enough room for {name} in Split View")
         } else {
-            format!("{name} couldn't open in Split View")
+            format!("{name} couldn’t open in Split View")
         };
         self.ports.push(w, &json!({ "type": "toast", "text": text }).to_string());
     }

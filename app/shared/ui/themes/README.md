@@ -674,7 +674,7 @@ your root element, `m-page-state`:
 | `loading` | an item is being opened, made ready or fitted again | an opaque card with a loader: whatever happens to the app behind it isn't seen. The pointer is Margin's. |
 | `empty` | nothing to show | your launcher, as before. |
 | `elsewhere` | its item is shown in another Margin window | your card, still (no loader running), with Margin's words ("Notes is in another window. Click to show it here."); the pointer goes through to the window. |
-| `minimized` | its item's app has only minimized windows | your card, still, with Margin's words ("TextEdit is minimized.", or "… and can't be shown here."); Margin draws its own **Show it here** over it when the window can be brought back (below). |
+| `minimized` | its item's app has only minimized windows | your card, still, with Margin's words ("TextEdit is minimized.", or "… and can’t be shown here."); Margin draws its own **Show It Here** over it when the window can be brought back (below). |
 | `outside` | its item can't be shown as it is: its app or browser is open outside Margin, or it couldn't be opened | your card, still, with Margin's words ("Chrome is open outside Margin.", "Couldn’t open “Notes”"); Margin draws what to do about it and one button over it (below). |
 | `outside` | its item's app is open outside Margin, in a window of the person's own | your card, still, with Margin's words ("TextEdit is open outside Margin."); Margin draws its own **Open in Margin** over it (below). |
 
@@ -720,7 +720,7 @@ the card, its icon is always there and sharp, and a site's icon is often a
 While the state is `minimized` and the app's window can be brought back,
 Margin lays its own `<m-page-restore>` over the page's place (as it does
 `<m-page-slow>`, "Safari is taking a while…"), holding one button, `[m-restore-action]`
-("Show it here"), its middle 100 px below the page's centre: under your
+("Show It Here"), its middle 100 px below the page's centre: under your
 card's words when they sit within about 60 px under the centre, as every
 built-in theme's do. Its click asks Margin.app to bring the window back and
 show it. Restyle it with a rule on `m-page-restore > [m-restore-action]` if you
