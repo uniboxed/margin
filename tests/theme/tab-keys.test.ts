@@ -182,7 +182,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
     assert.ok(Math.abs(await top() - was) < 80, 'only as far as it takes');
   }, { width: 1280, height: 620 });
 
-  // (Blocks: tiles in a grid that scrolls by itself; Ubuntu: a dock that does.)
+  // (Blocks: tiles in a grid that scrolls by itself, from its top; Ubuntu: a dock that does, from its end, where its spaces are.)
   for (const theme of ['blocks', 'ubuntu']) {
     keysTest(`${theme}: favorites that scroll come into sight too, the last and the first`, { theme, favorites: 28, lag: 60_000 }, async (page) => {
       const cut = (id: string) => page.locator(`[data-favorite-id="${id}"]`).evaluate((el) => {
@@ -195,7 +195,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         }
         return cut;
       });
-      assert.ok(await cut('f27') > 1, 'the last is out of sight to begin with');
+      assert.ok(Math.max(await cut('f0'), await cut('f27')) > 1, 'they don\'t all fit');
       await hold(page, 'next-tab', 27, 25);
       await drawn(page, ['f27']);
       await eventually(async () => assert.ok(await cut('f27') <= 1, `the last: ${await cut('f27')}`));
