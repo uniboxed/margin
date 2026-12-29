@@ -38,7 +38,7 @@ const PLAYERS: Record<string, number[]> = {
   dots: [48, 84, 1],
   duolingo: [48, 92, 1],
   dos: [60, 40],
-  material: [56, 100, 1],
+  material: [48, 92, 1],
   fluent: [56, 96, 1],
   linear: [40, 72, 1],
   airbnb: [48, 88, 1],

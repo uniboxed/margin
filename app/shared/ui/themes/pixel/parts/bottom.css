@@ -1,7 +1,8 @@
 /* The bottom: a map. The spaces are places on a path of dots, the one in front marked from above; the Library's shelf at one
    end, + at the other. */
-.pixel .margin-sidebar .bar { position: relative; flex: none; display: grid; grid-template-columns: 32px minmax(0, 1fr) 32px; column-gap: 4px; align-items: center; height: 44px; margin: 0; padding: 0 0 8px; }
-.pixel .margin-sidebar .bar > .bar-button { position: relative; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 0; color: var(--fg); }
+/* (--n: 0 in a sidebar 200 across, 4px from 264 on: seven places fit in both.) */
+.pixel .margin-sidebar .bar { container-type: inline-size; --n: clamp(0px, (var(--width) - 200px) * .0625, 4px); position: relative; flex: none; display: grid; grid-template-columns: calc(28px + var(--n)) minmax(0, 1fr) calc(28px + var(--n)); column-gap: calc(2px + var(--n) * .5); align-items: center; height: 44px; margin: 0; padding: 0 0 8px; }
+.pixel .margin-sidebar .bar > .bar-button { position: relative; display: grid; place-items: center; width: auto; height: 32px; padding: 0; border-radius: 0; color: var(--fg); }
 .pixel .margin-sidebar .bar > .bar-button::before { content: none; }
 .pixel .margin-sidebar .bar > .bar-button:is(:hover, [aria-expanded="true"]) { background: var(--hover); }
 .pixel .margin-sidebar .bar > .bar-button:active { background: var(--press); }
@@ -21,14 +22,15 @@
 .pixel .margin-sidebar .bar .add[aria-expanded="true"] .plus-icon { transform: rotate(45deg); }
 
 .pixel .margin-sidebar .spaces { display: flex; align-items: center; justify-content: center; min-width: 0; height: 36px; }
-.pixel .margin-sidebar .chip { flex: 1 1 0; display: grid; min-width: 23px; max-width: 40px; height: 36px; margin: 0; padding: 0; font-size: 12px; line-height: 1; }
+.pixel .margin-sidebar .chip { flex: 1 1 0; display: grid; min-width: calc(16px + var(--n) * 1.75); max-width: 40px; height: 36px; margin: 0; padding: 0; font-size: 12px; line-height: 1; }
 /* The path between two places: from edge to edge, and never in the pointer's way (it lies over the place before). */
 .pixel .margin-sidebar .px-way { pointer-events: none; position: absolute; left: calc(-50% + 15px); width: calc(100% - 30px); top: 17px; height: 2px; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--fg) 45%, transparent) 0 2px, transparent 2px 6px); }
 .pixel .margin-sidebar .chip-face { position: relative; grid-area: 1 / 1; display: grid; place-items: center; }
-.pixel .margin-sidebar .chip-face::before { content: ""; position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; background: color-mix(in srgb, var(--chip-color, var(--fg)) 14%, var(--win)); box-shadow: var(--edge); }
+.pixel .margin-sidebar .chip-face::before { content: ""; position: absolute; inset: calc(50% - 10px) max(1px, 50% - 10px); background: color-mix(in srgb, var(--chip-color, var(--fg)) 14%, var(--win)); box-shadow: var(--edge); }
 .pixel .margin-sidebar .chip-icon { position: relative; display: block; color: var(--k-fg); }
+@container (max-width: 224px) { .pixel .margin-sidebar .spaces:has(.chip:nth-of-type(6)) .chip-icon { font-size: 10px; } }
 .pixel .margin-sidebar .chip:not(.active):hover .chip-face { transform: translateY(-2px); }
-.pixel .margin-sidebar .chip.active .chip-face::before { width: 24px; height: 24px; margin: -12px 0 0 -12px; background: oklch(from var(--chip-color, var(--space-color)) min(l, .5) min(c, .16) h); box-shadow: var(--edge), inset 0 -3px 0 rgb(0 0 0 / 22%), inset 0 2px 0 rgb(255 255 255 / 22%); }
+.pixel .margin-sidebar .chip.active .chip-face::before { inset: calc(50% - 12px) max(-1px, 50% - 12px); background: oklch(from var(--chip-color, var(--space-color)) min(l, .5) min(c, .16) h); box-shadow: var(--edge), inset 0 -3px 0 rgb(0 0 0 / 22%), inset 0 2px 0 rgb(255 255 255 / 22%); }
 .pixel .margin-sidebar .chip.active .chip-icon { color: #fff; }
 .pixel .margin-sidebar .chip:first-child .px-way { visibility: hidden; }
 /* You are here. */
@@ -43,7 +45,7 @@
 .pixel .margin-sidebar .spaces[m-crowded] .chip { min-width: 0; }
 .pixel .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex: 0 0 28px; }
 .pixel .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { visibility: hidden; }
-.pixel .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::before { width: 6px; height: 6px; margin: -3px 0 0 -3px; background: var(--fg); box-shadow: none; opacity: .62; }
+.pixel .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::before { inset: calc(50% - 3px); background: var(--fg); box-shadow: none; opacity: .62; }
 .pixel .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::after { opacity: 0; }
 .pixel .margin-sidebar .spaces[m-crowded] .px-way { left: -50%; width: 100%; opacity: .5; }
 .pixel[m-starting] .spaces::before { content: ""; flex: none; width: 20px; height: 20px; margin-right: 76px; background: var(--press); box-shadow: 38px 0 0 var(--press), 76px 0 0 var(--press); }

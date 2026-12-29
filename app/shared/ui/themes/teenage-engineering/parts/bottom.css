@@ -1,6 +1,6 @@
 /* The foot, one row of keys as high as the window's: the spaces' marks over a fader, whose orange cap stands under the one in
    front. (With room for it, below: the knob.) */
-.teenage-engineering .margin-sidebar .bar { position: relative; z-index: 5; flex: none; display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; gap: 1px; height: 40px; color: var(--k-fg); }
+.teenage-engineering .margin-sidebar .bar { --near: clamp(0px, (var(--width) - 200px) * .0625, 4px); position: relative; z-index: 5; flex: none; display: grid; grid-template-columns: calc(36px + var(--near)) minmax(0, 1fr) calc(36px + var(--near)); gap: 1px; height: 40px; color: var(--k-fg); }
 .teenage-engineering .margin-sidebar .bar > * { background: var(--face); box-shadow: var(--tile); }
 .teenage-engineering .margin-sidebar .bar > :first-child { border-radius: 0 0 0 6px; }
 .teenage-engineering .margin-sidebar .bar > :last-child { border-radius: 0 0 6px 0; }
@@ -26,7 +26,7 @@
 .teenage-engineering .te-knob i { position: absolute; left: calc(50% - min(9px, 50%)); width: min(18px, 100%); height: 9px; border-radius: 2.5px; background: linear-gradient(90deg, transparent calc(50% - .75px), var(--knob-mark) 0 calc(50% + .75px), transparent 0), var(--knob); box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), inset 0 0 0 .5px rgb(0 0 0 / 35%), 0 1px 2px rgb(0 0 0 / 45%); }
 .teenage-engineering .margin-sidebar .spaces { display: flex; height: 100%; }
 /* (Not the box its name is placed in: a long one would count as more than fits.) */
-.teenage-engineering .margin-sidebar .chip { flex: 1 1 0; display: flex; justify-content: center; min-width: 20px; height: 100%; padding: 2px 0 0; font-size: 13px; line-height: 1; color: var(--k-fg); }
+.teenage-engineering .margin-sidebar .chip { flex: 1 1 0; display: flex; justify-content: center; min-width: calc(16px + var(--near)); height: 100%; padding: 2px 0 0; font-size: 13px; line-height: 1; color: var(--k-fg); }
 .teenage-engineering .margin-sidebar .chip-face { position: relative; pointer-events: none; display: grid; flex: none; grid-template: 100% / 100%; place-items: center; width: min(26px, 100%); height: 24px; border-radius: 5px; }
 .teenage-engineering .margin-sidebar .chip-face::after { content: ""; position: absolute; left: calc(50% - 4px); top: calc(50% - 4px); width: 8px; height: 8px; border-radius: 50%; background: var(--k-muted); opacity: 0; }
 .teenage-engineering .margin-sidebar .chip-icon { position: relative; display: block; }

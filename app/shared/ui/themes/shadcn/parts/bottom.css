@@ -1,14 +1,15 @@
 /* The foot: the Library and "+" as ghost buttons, the spaces between them as tabs on one track. */
-.shadcn .margin-sidebar .bar { container: foot / inline-size; position: relative; flex: none; display: grid; grid-template-columns: 32px minmax(0, 1fr) 32px; column-gap: 4px; align-items: center; height: 44px; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad); }
+/* (--n: 0 in a sidebar 200 across, 4px from 264 on: seven icons fit in both.) */
+.shadcn .margin-sidebar .bar { container-type: inline-size; --n: clamp(0px, (var(--width) - 200px) * .0625, 4px); position: relative; flex: none; display: grid; grid-template-columns: calc(28px + var(--n)) minmax(0, 1fr) calc(28px + var(--n)); column-gap: 4px; align-items: center; height: 44px; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad); }
 .shadcn[m-list-more] .margin-sidebar .bar { box-shadow: 0 -1px 0 var(--bar-rule); }
 .shadcn .margin-sidebar .bar .bar-button { color: var(--muted); }
 .shadcn .margin-sidebar .bar .bar-button:hover, .shadcn .margin-sidebar .bar .add[aria-expanded="true"] { color: var(--fg); background: var(--hover); }
 .shadcn .margin-sidebar .bar .bar-button:active { background: var(--press); }
 .shadcn .margin-sidebar .bar .bar-button svg.k-i { width: 16px; height: 16px; opacity: 1; }
 .shadcn .margin-sidebar .bar .bar-button { justify-self: center; }
-.shadcn .margin-sidebar .spaces { --dot: color-mix(in srgb, var(--fg) 34%, transparent); justify-self: center; display: flex; align-items: center; box-sizing: border-box; min-width: 0; max-width: 100%; height: 32px; padding: 3px; border-radius: 8px; background: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 7%)); }
+.shadcn .margin-sidebar .spaces { --dot: color-mix(in srgb, var(--fg) 34%, transparent); justify-self: center; display: flex; align-items: center; box-sizing: border-box; min-width: 0; max-width: 100%; height: 32px; padding: 3px calc(2px + var(--n) * .25); border-radius: 8px; background: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 7%)); }
 .shadcn .margin-sidebar .spaces:not(:has(.chip:nth-of-type(2))) { background: none; }
-.shadcn .margin-sidebar .chip { flex: 0 1 28px; display: grid; width: 28px; min-width: 22px; height: 26px; padding: 0; border-radius: 6px; color: var(--muted); font-size: 13px; font-weight: 500; line-height: 1; }
+.shadcn .margin-sidebar .chip { flex: 0 1 28px; display: grid; width: 28px; min-width: calc(16px + var(--n) * 1.5); height: 26px; padding: 0; border-radius: 6px; color: var(--muted); font-size: 13px; font-weight: 500; line-height: 1; }
 .shadcn .margin-sidebar .chip:hover { color: var(--fg); }
 .shadcn .margin-sidebar .chip:active { color: var(--fg); }
 .shadcn .margin-sidebar .chip.active { background: light-dark(#ffffff, rgb(255 255 255 / 12%)); color: var(--fg); box-shadow: 0 1px 2px 0 rgb(0 0 0 / 10%), 0 0 0 .5px rgb(0 0 0 / 6%); }
@@ -18,6 +19,7 @@
 .shadcn .margin-sidebar .chip-face { position: relative; display: grid; place-items: center; min-width: 0; pointer-events: none; }
 .shadcn .margin-sidebar .chip-face::after { content: ""; position: absolute; left: calc(50% - 2.5px); top: calc(50% - 2.5px); width: 5px; height: 5px; border-radius: 50%; background: var(--dot); opacity: 0; }
 .shadcn .margin-sidebar .chip-icon { display: block; font-size: 13px; }
+@container (max-width: 224px) { .shadcn .margin-sidebar .spaces:has(.chip:nth-of-type(6)) .chip-icon { font-size: 12px; } }
 .shadcn .margin-sidebar .chip:not(.active, :hover) .chip-icon { opacity: .7; }
 .shadcn .margin-sidebar .chip.iconless .chip-icon { display: none; }
 .shadcn .margin-sidebar .chip.iconless .chip-face::after { opacity: 1; }
