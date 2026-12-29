@@ -39,7 +39,7 @@ import { type BriefPreview, type BriefPage, briefFields, isBriefField, smartStat
  */
 export type SettingsField = {
   id: string, kind: 'number' | 'toggle' | 'choice' | 'list' | 'shortcut' | 'color' | 'button' | 'info' | 'group',
-  page?: Page, group?: string, inactive?: boolean,
+  page?: Page, group?: string, inactive?: boolean, find?: string,
   label: string, help: string, value: string, checked: boolean, state: string, disabled: boolean,
   min: number | null, max: number | null, step: string,
   options: { id: string, label: string, selected: boolean, disabled?: boolean }[],
@@ -54,33 +54,8 @@ export type SettingsStatus = Record<string, { text: string, error?: boolean, bro
 /** The fields under one heading (`label`; none: the first ones of a category), as a card draws them. */
 export type SettingsGroup = { id: string, label: string, hasLabel: boolean, fields: SettingsField[], hasFields: boolean };
 
-// The keyboard shortcuts' fields: the setting each records.
-export const SHORTCUT_FIELDS = Object.freeze({
-  sidebarShortcut: 'Show or hide the sidebar',
-  nextTab: 'Next tab',
-  prevTab: 'Previous tab',
-  nextSpace: 'Next space',
-  prevSpace: 'Previous space',
-});
-// Margin.app's own keys (shared/app-keys.ts: Settings' `appKeys`), under their own heading; each can be turned off.
-// The numbered ones: a combination with a digit, its modifiers for 1 to 9.
-export const APP_SHORTCUT_FIELDS = Object.freeze({
-  focusAddress: 'Edit the address',
-  copyUrl: 'Copy the address',
-  togglePin: 'Pin or unpin the tab',
-  reopenArchived: 'Reopen the last closed tab',
-  littleArc: 'Open a Quick Tab', // (the stored key keeps its first name: settings.appKeys.littleArc)
-  privateWindow: 'Open a private window',
-  addSplit: 'Add a split view',
-  askIntelligence: 'Ask Smart Intelligence',
-  editTheme: 'Edit the theme',
-  themeChanges: 'Show the theme’s changes',
-  spaceDigits: 'Go to space 1–9',
-  itemDigits: 'Go to favorite, pin or tab 1–9',
-  paneFocus: 'Go to the pane beside, in a split view',
-  paneMove: 'Move the pane, in a split view',
-});
-export const SHORTCUT_NAMES = Object.freeze({ newTab: 'New tab (the command bar)', ...SHORTCUT_FIELDS, ...APP_SHORTCUT_FIELDS });
+import { SHORTCUT_FIELDS, APP_SHORTCUT_FIELDS, SHORTCUT_NAMES } from './settings/table.ts';
+export { SHORTCUT_FIELDS, APP_SHORTCUT_FIELDS, SHORTCUT_NAMES };
 export const SHORTCUT_HELP = 'Click a shortcut, then press the new keys, with ⌘, ⌥ or ⌃. Esc cancels, and Delete turns it off.';
 const SHORTCUT_HELP_WINDOWS = 'Click a shortcut, then press the new keys, with Ctrl or Alt. Esc cancels, and Delete turns it off.';
 

@@ -6,6 +6,7 @@
 // too, some of which only they may run (BEHAVIOR_ONLY). Nothing here runs an
 // action: the runtime does, once it's checked against the state. An unknown
 // action or a bad argument is ignored and logged.
+import { rowById, SHORTCUT_NAMES } from './settings/table.ts';
 import { MAX_SPLIT_PANES, pathOf } from '../../../extension/shared/split-tree.ts';
 import type { State } from '../../../types/margin';
 import { backgroundOf } from '../../../extension/shared/space-background.ts';
@@ -275,6 +276,7 @@ export const ACTIONS = Object.freeze({
   'private.archived': 'archive',
   'private.preview': 'none',
   'settings.open': 'none',
+  'settings.show': { id: 'setting' },
   'import.open': 'none',
   'setup.open': 'none',
   // The theme store (margin://themes, ui/theme-store/), for a space (none: the one in front).
@@ -330,7 +332,7 @@ export type ActionContext = {
   hasPin(id: any): boolean, hasFavorite?(id: any): boolean, hasSplit?(id: any): boolean, hasRule?(id: any): boolean, hasArchived(id: any): boolean, hasPaletteRow(id: any): boolean,
   hasMenuItem?(id: any): boolean, hasColor?(id: any): boolean,
   hasNoticeItem?(id: any): boolean, hasPromptItem?(id: any): boolean,
-  hasSettingItem?(id: any): boolean,
+  hasSettingItem?(id: any): boolean, hasSettingTarget?(id: string): boolean,
   /** One of the open picker's items (a theme's own picker: ui/picker/view.ts). */
   hasPickerItem?(id: any): boolean,
   /** A private window that's there (margin-core session/private.rs). */
@@ -371,6 +373,7 @@ function valueOk(kind: string | readonly unknown[], v: any, ctx: ActionContext) 
     case 'path': return pathOf(v) !== null;
     // A pane's index among a split's panes.
     case 'pane-index': return Number.isInteger(v) && v >= 0 && v < MAX_SPLIT_PANES;
+    case 'setting': return typeof v === 'string' && (rowById.has(v) || v !== 'newTab' && Object.hasOwn(SHORTCUT_NAMES, v) || !!ctx.hasSettingTarget?.(v));
     case 'theme': return isId(v) && !!ctx.hasTheme?.(v);
     // A space's background: one the model reads as one (extension/state/model.ts backgroundOf), as plain data.
     case 'background': return isPlainObject(v) && backgroundOf(v) !== null;
@@ -469,6 +472,7 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
     hasNoticeItem: (id) => notices.has(id),
     hasPromptItem: (id) => prompts.has(id),
     hasSettingItem: (id) => settingButtons.has(id),
+    hasSettingTarget: (id) => id.startsWith('browser:') && !!(state?.settings as any)?.browserSetup?.browsers?.some?.((b: any) => b?.id === id.slice(8)),
     hasTheme: (id) => themes.has(id),
     hasPickerItem: (id) => pickerItems.has(id),
   };
@@ -594,7 +598,7 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 export type ActionRequest = { kind: 'send', type: string, payload: Record<string, any> } | { kind: 'local', name: string, arg?: any } | { kind: 'host', name: string, arg?: any, fallback?: { type: string, payload: Record<string, any> } } | { kind: 'none', reason: string };
 
 const LOCAL = new Set(['private.preview', 'media.dismiss', 'tab.markdown', 'tab.preview', 'tab.easel', 'library.filter', 'quickTab.pick', 'preview.split', 'folder.copyLinks', 'folder.easel', 'split.new', 'space.edit', 'space.editBackground', 'space.rename', 'folder.rename', 'folder.icon', 'tab.rename', 'pin.rename', 'favorite.rename', 'palette.open', 'palette.close', 'palette.scope', 'menu.open', 'menu.run', 'menu.close', 'picker.run', 'editor.save', 'editor.cancel', 'editor.delete', 'editor.color', 'editor.theme', 'editor.profile', 'space.icon', 'space.askDelete',
-  'notice.run', 'notice.close', 'prompt.run', 'prompt.close', 'toast.run', 'launcher.more', 'settings.run', 'settings.category', 'tab.copyUrl', 'pin.copyUrl', 'favorite.copyUrl', 'preview.close', 'preview.expand', 'preview.copyUrl', 'preview.setSpace', 'preview.back', 'preview.forward', 'preview.reload', 'quickTab.open', 'pip.open',
+  'notice.run', 'notice.close', 'prompt.run', 'prompt.close', 'toast.run', 'launcher.more', 'settings.run', 'settings.category', 'settings.show', 'tab.copyUrl', 'pin.copyUrl', 'favorite.copyUrl', 'preview.close', 'preview.expand', 'preview.copyUrl', 'preview.setSpace', 'preview.back', 'preview.forward', 'preview.reload', 'quickTab.open', 'pip.open',
   // (The quick window's bar: its own panel's page runs them, ui/quick-bar.ts; never Margin's window's.)
   'quickBar.close', 'quickBar.minimize', 'quickBar.zoom', 'quickBar.copy', 'quickBar.open', 'quickBar.menu', 'quickBar.openIn',
   'ask.toggle', 'theme.edit', 'theme.changes', 'pins.toggle', 'activity.history', 'activity.media', 'activity.downloads', 'boost.gallery', 'boost.open', 'site.controls', 'easel.new', 'easel.open', 'preview.openIn', 'library.open', 'library.close', 'library.section', 'library.searchHistory', 'space.menu', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.color', 'newSpace.profile']);

@@ -71,7 +71,7 @@ test('ranked among the rows: a command typed in full by its own name first of al
   for (const [typed, id] of [['reload', 'cmd:reload'], ['settings', 'cmd:settings'], ['theme', 'cmd:settings-themes'], ['new space', 'cmd:new-space'], ['new sp', 'cmd:new-space'], ['full screen', 'cmd:full-page'], ['change theme', 'cmd:settings-themes'], ['smart intelligence', 'cmd:settings-brief']]) {
     assert.equal(rankPalette(s, typed, ctx)[0].id, id, typed);
   }
-  for (const [typed, id] of [['refresh', 'cmd:reload'], ['back', 'cmd:go-back'], ['forward', 'cmd:go-forward'], ['browser', 'cmd:settings-browser'], ['smart', 'cmd:settings-brief'], ['brief', 'cmd:settings-brief'],
+  for (const [typed, id] of [['refresh', 'cmd:reload'], ['back', 'cmd:go-back'], ['forward', 'cmd:go-forward'], ['browser', 'cmd:settings-browsing'], ['smart', 'cmd:settings-brief'], ['brief', 'cmd:settings-brief'],
     ['quit', 'cmd:settings-apps'], ['ask', 'cmd:settings-apps'], ['apps', 'cmd:settings-apps'], ['the', 'cmd:settings-themes'], ['change', 'cmd:settings-themes'], ['memory', 'cmd:settings-tabs'], ['search', 'cmd:settings-browsing'],
     ['default', 'cmd:settings-browsing'], ['archive', 'cmd:archive'], ['new tab', 'cmd:quick-tab']]) {
     assert.deepEqual(ids(rankPalette(s, typed, ctx)).slice(0, 2), ['go', id], typed);
@@ -115,10 +115,10 @@ test('ranked among the rows: a command typed in full by its own name first of al
 
 test('the Actions scope: commands only, all of them in the core\'s order with nothing typed; typed, the best first', () => {
   const s = state();
-  const all = rankPalette(s, '', { ...ctx, site: ACTIONS_SCOPE });
+  const all = rankPalette(s, '', { ...ctx, site: ACTIONS_SCOPE, importing: true, firstStart: true });
   assert.ok(all.every((r) => r.kind === 'command'));
   assert.deepEqual(ids(all).slice(0, 3), ['cmd:focus-space:work', 'cmd:focus-space:play', 'cmd:move-to-space:work']);
-  assert.equal(all.length, COMMANDS.list.filter((c: { category?: string }) => !c.category).length + 8, 'every Settings category without a list of drawn ones');
+  assert.equal(all.length, COMMANDS.list.filter((c: { category?: string }) => !c.category).length + 7, 'every Settings category without a list of drawn ones');
   const typed = rankPalette(s, 'f', { ...ctx, site: ACTIONS_SCOPE });
   assert.ok(typed.length && typed.every((r) => r.kind === 'command'), 'one letter is enough there');
   assert.equal(rankPalette(s, 'new quick tab', { ...ctx, site: ACTIONS_SCOPE })[0].id, 'cmd:quick-tab');

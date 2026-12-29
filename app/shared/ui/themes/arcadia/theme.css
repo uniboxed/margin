@@ -1824,7 +1824,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .settings-form .help.error { color: var(--danger); }
 .settings-form :is(select, input, textarea) { font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; }
 .settings-form ::placeholder { color: var(--muted); }
-.settings-form select { flex: none; max-width: 100%; text-overflow: ellipsis; }
+.settings-form select { flex: none; min-height: 26px; max-width: 100%; text-overflow: ellipsis; }
 .settings-form input.number { width: 6em; flex: none; }
 .settings-form input.color { flex: none; width: 44px; height: 26px; padding: 2px; border-radius: 6px; cursor: default; }
 .settings-form input.toggle { flex: none; width: auto; padding: 0; margin: 0; accent-color: var(--accent); cursor: default; }
@@ -1905,7 +1905,11 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 @container (max-width: 420px) {
   .settings-page { grid-template-columns: 52px minmax(0, 1fr); }
   .settings-nav { padding: 18px 7px; }
-  .settings-nav > :is(.settings-title, .settings-search) { display: none; }
+  .settings-nav > .settings-title { display: none; }
+  .settings-nav > .settings-search { position: relative; justify-content: center; }
+  .settings-nav > .settings-search input { position: absolute; inset: 0; opacity: 0; }
+  .settings-nav > .settings-search:focus-within { z-index: 2; width: 184px; }
+  .settings-nav > .settings-search:focus-within input { position: static; opacity: 1; }
   .category-label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 }
 /* ---- Track 2: Favorites, nested folders, sticky pin reset, split rows, mini player, preview, toast ---- */

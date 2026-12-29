@@ -866,7 +866,11 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // them, each argument checked, and an answer the page can tell apart, unlike `send`'s, which says why only in the log.
   const imports = new Set<(msg: ImportPush) => void>();
   const askTakers = new Set<(msg: AskPush) => void>();
+  // A window can always read its settings changes. Without theme editing, it can turn only those rows.
+  const settingChanges = new Set<string>();
   function askArg(name: string, arg: any) {
+    if (appWindow && (name === 'theme.changes' && arg?.of === 'settings' || name === 'theme.turn' && Array.isArray(arg?.rows) &&
+        arg.rows.length === 1 && settingChanges.has(arg.rows[0]))) return THEME[name](arg);
     const [list, feature] = Object.hasOwn(ASK, name) ? [ASK, 'ask' as const] : [THEME, 'themeChanges' as const];
     return Object.hasOwn(list, name) && can(feature) ? list[name](arg) : null;
   }
@@ -875,7 +879,13 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     if (!checked || destroyed) return { ok: false, code: checked ? 'gone' : 'refused', error: checked ? 'the window is closing' : 'not a request' };
     try {
       const said = await post('send', { type: name, payload: { ...checked, windowId } });
-      return answerOf(typeof said === 'string' ? JSON.parse(said) : said);
+      const answer = answerOf(typeof said === 'string' ? JSON.parse(said) : said);
+      if (answer.ok && name === 'theme.changes' && arg?.of === 'settings') {
+        settingChanges.clear();
+        const changes = (answer.result as any)?.changes;
+        if (Array.isArray(changes)) for (const row of changes.slice(0,100)) if (typeof row?.id === 'string') settingChanges.add(row.id);
+      }
+      return answer;
     } catch (err) {
       return { ok: false, code: 'gone', error: String((err as any)?.message ?? err).slice(0, 300) };
     }
@@ -1314,6 +1324,10 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           return true;
         // Settings › Browser's buttons (settings-form.ts BROWSER_NEEDS; app/engines/chromium/mac/ChromiumSetup.swift) and the
         // page's cards': a browser's host file written again, its Extensions page opened, or one open outside Margin quit or shown.
+        case 'settings.about':
+          if (!appWindow) return false;
+          void post('perform', { name, arg: {} }).catch(() => {});
+          return true;
         case 'browser.fix':
           if (!appWindow || typeof arg?.browser !== 'string' || !/^[a-z]{2,12}$/.test(arg.browser) || !['register', 'extensions', 'quit', 'show', 'access', 'desktop', 'get'].includes(arg?.action)) return false;
           void post('perform', { name, arg: { browser: arg.browser, action: arg.action } }).catch(() => {});

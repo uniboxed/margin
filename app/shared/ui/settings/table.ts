@@ -102,3 +102,31 @@ export const ROWS: readonly Row[] = [
 
 export const rowById = new Map(ROWS.map(r => [r.id, r]));
 export const OFTEN = ROWS.filter(r => r.often).sort((a,b) => a.often! - b.often!);
+
+// The keyboard shortcuts' fields: the setting each records.
+export const SHORTCUT_FIELDS = Object.freeze({
+  sidebarShortcut: 'Show or hide the sidebar',
+  nextTab: 'Next tab',
+  prevTab: 'Previous tab',
+  nextSpace: 'Next space',
+  prevSpace: 'Previous space',
+});
+// Margin.app's own keys (shared/app-keys.ts: Settings' `appKeys`), under their own heading; each can be turned off.
+// The numbered ones: a combination with a digit, its modifiers for 1 to 9.
+export const APP_SHORTCUT_FIELDS = Object.freeze({
+  focusAddress: 'Edit the address',
+  copyUrl: 'Copy the address',
+  togglePin: 'Pin or unpin the tab',
+  reopenArchived: 'Reopen the last closed tab',
+  littleArc: 'Open a Quick Tab', // (the stored key keeps its first name: settings.appKeys.littleArc)
+  privateWindow: 'Open a private window',
+  addSplit: 'Add a split view',
+  askIntelligence: 'Ask Smart Intelligence',
+  editTheme: 'Edit the theme',
+  themeChanges: 'Show the theme’s changes',
+  spaceDigits: 'Go to space 1–9',
+  itemDigits: 'Go to favorite, pin or tab 1–9',
+  paneFocus: 'Go to the pane beside, in a split view',
+  paneMove: 'Move the pane, in a split view',
+});
+export const SHORTCUT_NAMES = Object.freeze({ newTab: 'New tab (the command bar)', ...SHORTCUT_FIELDS, ...APP_SHORTCUT_FIELDS });
