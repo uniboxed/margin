@@ -1793,8 +1793,47 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const els = [defaultLoader, picture, slowNote, restoreNote, quiet].filter((el): el is HTMLElement => !!el?.isConnected);
     const g = els.length ? view.measure() : null;
     if (g) for (const el of els) place(el, g);
+    if (restoreNote?.isConnected) stackRestore(restoreNote);
     const root = quiet?.isConnected ? (view.rootElement() as HTMLElement | null) : null;
     if (root) paintQuiet(root);
+  }
+  // The theme's card (its picture and words) and what Margin says under them are one stack: what to do starts under the
+  // last line of the words however many there are, and both go up together where the page is too short for them where
+  // they are, the button always in sight. A theme that has them in one box of its own (MS-DOS's dialog) gives
+  // `--m-card-gap`, the space under its words, on `m-page-restore`, and makes room with `--m-card-note`, the height of
+  // what Margin says, on its loader.
+  const CARD_GAP = 10, CARD_EDGE = 12, CARD_FOOT = 72; // px: under the words; at the page's edges at least; under the button while there's room above
+  function stackRestore(note: HTMLElement) {
+    const card = view.rootElement()?.querySelector<HTMLElement>('m-page-loader');
+    const parts = card ? [...card.children] as HTMLElement[] : [];
+    note.style.translate = '';
+    for (const el of parts) el.style.transform = el.style.paddingBottom = '';
+    const page = note.getBoundingClientRect();
+    const said = [...note.children].map((el) => el.getBoundingClientRect()).filter((r) => r.height > 0);
+    if (!card || !page.height || !said.length) return;
+    const from = said[0].top, to = said.at(-1)!.bottom;
+    card.style.setProperty('--m-card-note', `${Math.ceil(to - from)}px`);
+    // (A box the page's own size is its ground, not a part of the stack.)
+    const ground = (r: DOMRect) => r.height > page.height * 0.9;
+    let top = from, bottom = -Infinity, foot = -Infinity;
+    for (const el of card.querySelectorAll('*')) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || ground(r)) continue;
+      top = Math.min(top, r.top);
+      bottom = Math.max(bottom, r.bottom);
+      if ([...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue?.trim())) foot = Math.max(foot, r.bottom);
+    }
+    if (foot === -Infinity) return;
+    const gap = parseFloat(win.getComputedStyle(note).getPropertyValue('--m-card-gap'));
+    const down = gap >= 0 ? foot + gap - from : Math.max(0, foot + CARD_GAP - from);
+    bottom = Math.max(bottom, to + down);
+    const middle = (top + bottom - page.top - page.bottom) / 2;
+    const up = Math.round(Math.max(0, Math.min(bottom + CARD_FOOT - page.bottom, middle), bottom + CARD_EDGE - page.bottom));
+    note.style.translate = `0 ${Math.round(down) - up}px`;
+    if (up) for (const el of parts) {
+      if (ground(el.getBoundingClientRect())) el.style.paddingBottom = `${2 * up}px`;
+      else el.style.transform = `translateY(${-up}px)`;
+    }
   }
   function place(el: HTMLElement, g: NonNullable<ReturnType<typeof view.measure>>) {
     const s = el.style;
@@ -2272,6 +2311,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'activity.downloads': return behaviors.activity.open(true);
       case 'boost.gallery': return behaviors.boosts.open(true);
       case 'boost.open': return behaviors.boosts.open();
+      case 'site.controls': return behaviors.toolbar.controls(arg as string | number);
       case 'easel.new': return behaviors.easels.open(true);
       case 'easel.open': return behaviors.easels.open(false);
       case 'quickTab.pick': return behaviors.card.pick(Number(arg));
@@ -2311,7 +2351,6 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'space.editBackground': return behaviors.backgroundPicker.open(arg, info);
       case 'picker.run': return behaviors.backgroundPicker.run(arg, info);
       case 'space.rename': return behaviors.rename.start('space', arg);
-      case 'site.controls': return behaviors.toolbar.controls(arg as string | number);
       case 'space.icon': case 'folder.icon': return behaviors.iconPicker.openFor(name === 'space.icon' ? 'space' : 'folder', arg, info);
       case 'space.askDelete': return behaviors.editor.askDelete(arg);
       case 'folder.rename': return behaviors.rename.start('folder', arg);
@@ -2664,6 +2703,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       view.rootElement()?.toggleAttribute(name, on);
     }
   };
+  // The window's size changed: the sidebar as wide as there's room for now, before the page's place is measured (the app's
+  // own listener, host/overlay.ts).
+  rt.listen(win, 'resize', () => { if (vm && !rt.busy() && JSON.stringify(drawnSettings(host.getState()) ?? null) !== savedKey) render(); }, true);
   for (const type of ['keydown', 'keyup']) rt.listen(win, type, hold, true);
   for (const type of ['pointerover', 'pointermove']) rt.listen(container, type, hold, true);
   rt.listen(win, 'blur', () => hold({ metaKey: false, altKey: false }));
@@ -2704,9 +2746,6 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (incoming && view.holdLauncher) render();
       else if (behaviors.toolbar.wantsBar?.(vm)) {
         followToolbar(vm);
-  // The window's size changed: the sidebar as wide as there's room for now, before the page's place is measured (the app's
-  // own listener, host/overlay.ts).
-  rt.listen(win, 'resize', () => { if (vm && !rt.busy() && JSON.stringify(drawnSettings(host.getState()) ?? null) !== savedKey) render(); }, true);
         view.scheduleLayout();
       }
     },
