@@ -14,7 +14,7 @@ import { elapse, eventually } from '../support/wait.ts';
 declare const T: Harness;
 declare const __rt: HarnessRt;
 const script = harnessScript();
-const viewport = { width: 1200, height: 640 };
+const viewport = { width: 1200, height: 860 };
 type Names = Record<number, string>;
 
 // Tabs 1 to `count` in Personal (tab 1 pinned as p-1), the pins p-2 and p-3 not open, a closed folder with two pins and
@@ -76,6 +76,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await mount(page);
         await page.evaluate(() => { const s = T.rtState(); T.rtPatch({ tabs: { ...s.tabs, 3: { ...s.tabs[3], url: 'https://the-very-long-name-of-a-site.breadnotes.example/a' } } }); });
         await page.locator('[data-tab-id="3"]').click({ button: 'right' });
+        await page.locator('.menu-label', { hasText: 'More Actions' }).click();
         const label = page.locator('.menu-label', { hasText: 'Always Open' });
         const got = await label.evaluate((el) => ({ text: el.textContent!, cut: el.scrollWidth > el.clientWidth + 1 }));
         assert.match(got.text, /^Always Open .*… in This Space$/);
@@ -137,7 +138,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await page.evaluate(() => T.rtSetScroll('.tabs-section', 1e6));
         await page.evaluate(() => T.rtFrames(2));
         await page.evaluate(() => __rt.runtime.dispatch('tab.pin', 3, 'behavior'));
-        await eventually(async () => assert.match((await page.locator('m-toast').textContent())!, /Pinned Tab.*Undo/s), { timeout: 2000 });
+        // (The library shows the words with its Undo.)
+        await eventually(async () => assert.deepEqual((await sent(page, 'pinTab')).map((p) => p.undo?.words), ['Pinned Tab']), { timeout: 2000 });
         await page.evaluate(() => { __rt.runtime.dispatch('folder.new', undefined, 'behavior'); });
         await eventually(async () => assert.equal((await sent(page, 'createFolder')).length, 1), { timeout: 2000 });
         await page.evaluate(() => { const s = T.rtState(); T.rtPatch({ folders: [...s.folders, { id: 'f-made', name: 'New Folder', open: true, spaceId: 'personal', pos: 5 }] }); });

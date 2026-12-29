@@ -129,8 +129,9 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await shown();
         await elapse(200, 'its open motion over');
         await page.locator('.folder-tab').nth(4).click({ button: 'right' });
-        await gone();
+        assert.deepEqual([await cards(), await page.locator('.folder-tab[m-menu-row]').count()], [1, 1], 'the card stays under its menu, that tab marked');
         await page.locator('.menu-item', { hasText: 'Rename Pin' }).click();
+        await gone();
         await page.waitForFunction(() => T.rtSent().some(([t]) => t === 'setFolderOpen'), null, { timeout: scaled(3000) });
         await ev(() => { const f = T.rtState().folders.find((x) => x.spaceId === 'personal' && x.name === 'Lisbon')!; T.rtApply('toggleFolder', f.id); });
         await page.waitForFunction((p) => document.querySelector('.m-renaming')?.closest('.pin')?.getAttribute('data-pin-id') === p, pins[4], { timeout: scaled(3000) });
