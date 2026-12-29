@@ -183,13 +183,13 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       item(label, action, arg(sp.id), { ...extra, ...(why ? { inert: true, hint: why } : {}) });
     }
   };
-  // Ask Smart Intelligence, about the page or app that's shown (the Mac app's, while Ask is on: docs/BRIEF.md): the active
+  // Ask about the page or app shown, while Ask is on: the active
   // row's menu, an open tab's, a pin's or a favorite's.
   const smart = smartState(state.settings);
   const ask = (row: { active: boolean; away: boolean } | null | undefined, tabId: number | null | undefined, url: string) => {
     const live = tabId != null ? state.tabs?.[tabId] : null;
-    if (!features?.briefAi || !smart.on || !smart.ask || !live?.active || !row?.active || row.away || /^margin:/i.test(live.url || url)) return;
-    item('Ask Smart Intelligence…', 'tab.ask', tabId);
+    if (!features?.ask || !smart.on || !smart.ask || !live?.active || !row?.active || row.away || /^margin:/i.test(live.url || url)) return;
+    item('Ask', 'tab.ask', tabId);
     separator();
   };
   switch (target.kind) {

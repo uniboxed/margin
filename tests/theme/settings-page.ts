@@ -139,20 +139,16 @@ export async function settingsPageChecks(page: Page) {
   assert.deepEqual(await ev(() => T.rtRefused()), []);
   await ev(() => T.unmountRuntime());
 
-  // The active hosted row can open the native panel. Only the row number leaves the theme.
-  const active = await ev((p) => {
-    let active = -1;
-    T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, closed: false, platform: p,
-      prepare(mock) {
-        active = Number(mock.space.today[0].id);
-        mock.activate(active);
-      },
-    });
-    return active;
-  }, brief);
+  // The active hosted row opens Ask in this page. No request for text is made by opening it.
+  await ev((p) => T.mountRuntime({
+    container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, appWindow: true, closed: false,
+    platform: { ...p, features: { ...p.features, ask: true } },
+    prepare(mock) { mock.activate(Number(mock.space.today[0].id)); },
+  }), brief);
   await page.locator('a.tab:not(.pin)').first().click({ button: 'right' });
-  await page.getByText('Ask Smart Intelligence…', { exact: true }).click();
-  assert.deepEqual(await ev(() => T.rtPerformedFull().at(-1)), ['intelligence.open', { tabId: active }]);
+  await page.getByText('Ask', { exact: true }).click();
+  await page.locator('margin-ask').waitFor({ state: 'attached' });
+  assert.ok(!(await ev(() => T.rtPerformedFull())).some(([name]) => name === 'intelligence.open'));
   assert.deepEqual(await ev(() => T.rtRefused()), []);
   await ev(() => T.unmountRuntime());
 

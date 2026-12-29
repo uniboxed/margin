@@ -106,6 +106,7 @@ const req = (name: string, arg?: unknown, extra: Partial<ReqOptions> = {}) => re
 test('the mapping: each action becomes the request the background handles', () => {
   const send = (type: string, payload: Record<string, unknown>) => ({ kind: 'send', type, payload });
   assert.deepEqual(req('tab.activate', 14), send('activateTab', { tabId: 14 }));
+  assert.deepEqual(req('tab.ask', 14), { kind: 'local', name: 'ask.toggle' });
   assert.deepEqual(req('tab.close', 14), send('closeTab', { tabId: 14 }));
   assert.deepEqual(req('tab.new', undefined), { kind: 'local', name: 'palette.open', arg: { newTab: true } }, 'Arcadia\'s + New Tab: the palette');
   assert.deepEqual(req('tab.new', 'side'), send('newTab', { windowId: W, spaceId: 'side' }));

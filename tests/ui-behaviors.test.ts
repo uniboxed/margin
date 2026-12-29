@@ -189,24 +189,24 @@ test('menus: a folder or a space has the icon it was given beside its name, and 
   assert.deepEqual(drawn(menu({ kind: 'tab', id: 14 }, 'my-theme'))[0], ['Pin to ⭐ Reading', '⭐', ''], 'a theme that draws its own menu: in the words');
 });
 
-test('only the active tab offers Ask Smart Intelligence in the Mac app', () => {
+test('only the active tab offers Ask in the Mac app', () => {
   const state = smallState();
   for (const t of Object.values(state.tabs)) t.active = t.id === 14;
   const space = buildViewModel({ state, ui: { windowId: W } }).space;
-  const ask = (id: number, enabled: boolean) => menuItems(tab(id), { state, space, features: { briefAi: enabled ? {} : false } }).find((i) => i.action === 'tab.ask');
+  const ask = (id: number, enabled: boolean) => menuItems(tab(id), { state, space, features: { ask: enabled } }).find((i) => i.action === 'tab.ask');
   assert.equal(ask(14, true)?.arg, 14);
   assert.equal(ask(12, true), undefined);
   assert.equal(ask(14, false), undefined);
 });
 
-test('the shown pin or favorite offers Ask Smart Intelligence as a tab does, and none of them while Ask is off', () => {
+test('the shown pin or favorite offers Ask as a tab does, and none of them while Ask is off', () => {
   const state = smallState();
   Object.assign(state, { favorites: [{ id: 'fa', url: 'https://mail.example/', rootUrl: 'https://mail.example/', title: 'Mail', scope: 'global' }] });
   const at = (shown: number, settings: Record<string, unknown> = {}) => {
     for (const t of Object.values(state.tabs)) t.active = t.id === shown;
     Object.assign(state.settings, { smartIntelligence: true, smartAsk: true }, settings);
-    const { space, favorites } = buildViewModel({ state, ui: { windowId: W }, platform: { browser: 'safari', os: 'mac', features: { briefAi: {} } } });
-    return (target: MenuTarget) => menuItems(target, { state, space, favorites, features: { briefAi: {} } })[0];
+    const { space, favorites } = buildViewModel({ state, ui: { windowId: W }, platform: { browser: 'safari', os: 'mac', features: { ask: true } } });
+    return (target: MenuTarget) => menuItems(target, { state, space, favorites, features: { ask: true } })[0];
   };
   const pinTab = space.pinnedFlat.find((p) => !p.isFolder && p.id === 'pa');
   assert.ok(pinTab && !pinTab.isFolder && pinTab.tabId != null, 'the fixture: its page is open');

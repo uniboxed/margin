@@ -1233,10 +1233,6 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           return true;
         // Settings › Smart Intelligence (ShellBrief.swift): a tier's AI chosen, a model, port or key asked for in the app's own prompt,
         // a key removed, a tier tested. Only ids go: a key is typed in the app's prompt, never here.
-        case 'intelligence.open':
-          if (!(platform.features as any).briefAi || !Number.isSafeInteger(arg?.tabId)) return false;
-          void post('perform', { name, arg: { tabId: arg.tabId } }).catch(() => {});
-          return true;
         case 'brief.open':
         case 'brief.page':
         case 'brief.activity':
