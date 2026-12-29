@@ -22,6 +22,7 @@ import { BLANK, isPackaged, PACKAGE_THEMES } from './themes/packages.ts';
 import { madeShapes, layWindow, readRecipes, wearIcons, type MadeValues } from './theme-made.ts';
 import { chosenFor, tunedCss } from './theme-options.ts';
 import { ownBlocks, pageCss, panelCss, saysOwn, type OwnBlocks, type OwnName, type OwnStyle } from './own-surfaces.ts';
+import { dress, drawingKeys, savedDrawings, type Draw } from './theme-code/wear.ts';
 import { takeLayouts } from './own-layout.ts';
 
 /** The themes Margin ships as packages (app/shared/ui/themes/<id>/, themes/packages.ts). */
@@ -223,6 +224,8 @@ export type LoadedTheme = {
   ok: true, id: string, manifest: any, report: any,
   /** The name it's worn under (ui/theme-names.ts), where that isn't its `id`. */
   worn?: string,
+  /** Try one answer against this exact theme without changing what's worn. Built-ins and made themes only. */
+  draw?: Draw, refusedDrawings?: string[],
   template: DocumentFragment, marks?: LookMarks | null, sheet: CSSStyleSheet, settingsSheet: CSSStyleSheet,
   /** What a built-in says of what Margin draws itself (ui/own-surfaces.ts); null for an imported theme. */
   own?: OwnStyle | null,
@@ -271,7 +274,7 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
   if (!report.ok) return { ok: false, report };
   // (A live document, with its window: themes are drawn only in one.)
   const win = doc.defaultView!;
-  const template = buildTemplate(report.tree!); // (ok: the template parsed, so there's a tree)
+  let template = buildTemplate(report.tree!); // (ok: the template parsed, so there's a tree)
   const sheetOf = (css: string) => { const sheet = new win.CSSStyleSheet(); sheet.replaceSync(css); return sheet; };
   const settingsSheet = new win.CSSStyleSheet();
   const manifest = report.manifest;
@@ -296,18 +299,27 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
   const recipes = blank ? readRecipes(text('recipes.txt')) : undefined;
   const drawnAs = (saved: Record<string, any> | null | undefined) => { const made = chosenFor(manifest.id, saved).made as MadeValues; return JSON.stringify([made.icons, ...madeShapes(made)]); };
   const shape = blank ? drawnAs(settings) : '';
-  if (blank) {
+  let current = settings;
+  const arrange = (template: DocumentFragment) => {
+    if (!blank) return;
     const made = chosenFor(manifest.id, settings).made as MadeValues, set = made.icons && text(`icons/${made.icons}.svg`);
     const icons = set && buildTemplate(sanitizeTemplate(set).tree!).firstElementChild;
     if (icons) wearIcons(template, icons);
     layWindow(template, made);
-  }
+  };
+  arrange(template);
+  let extra = '';
+  const drawings = builtin ? savedDrawings(settings) : [];
+  const changed = (saved?: Record<string, any> | null) => builtin && (JSON.stringify(savedDrawings(saved)) !== JSON.stringify(drawings)
+    || drawings.length > 0 && JSON.stringify(chosenFor(manifest.id, saved)) !== tuned);
   const setSettings = (saved: Record<string, any> | null | undefined) => {
+    if (theme && changed(saved)) return false;
+    current = saved ?? null;
     settingsSheet.replaceSync(settingsCss(resolveSettings(manifest, saved)));
     const chosen = chosenFor(manifest.id, saved), now = JSON.stringify(chosen);
     if (now === tuned) return false;
     tuned = now;
-    css = pageOf(tunedCss(report.css, manifest.id, chosen, recipes));
+    css = pageOf(tunedCss(report.css, manifest.id, chosen, recipes)) + extra;
     if (!theme) return true; // (being read: its sheets are made of this)
     theme.sheet.replaceSync(css);
     for (const [name, sheet] of panels) { sheet.replaceSync(panelCss(blocks, name)); theme.rewritten?.(sheet); }
@@ -316,6 +328,15 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
     return true;
   };
   setSettings(settings);
+  // Keep the packaged tree and rules separate. When nothing is saved, pay for the sample window only on a request.
+  const drawOn = () => dress({ doc, id: manifest.id, settings: resolveSettings(manifest, current), vars: settingsCss(resolveSettings(manifest, current)) },
+    report.tree!, (tree) => { const fragment = buildTemplate(tree); arrange(fragment); return fragment; }, { template, css }, drawings);
+  const drawn = drawings.length ? drawOn() : null;
+  if (drawn) {
+    extra = drawn.css.slice(css.length);
+    template = drawn.template;
+    css = drawn.css;
+  }
   let named: { of: string, names: readonly string[] } | null = null;
   const names = () => {
     if (named?.of !== css) named = { of: css, names: [...new Set(`${css}${settingsCss(resolveSettings(manifest, null))}`.match(/--[a-zA-Z][\w-]*(?=\s*:)/g))] };
@@ -343,6 +364,7 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
     manifest,
     report,
     template,
+    ...(builtin && { draw: drawn?.draw ?? ((request) => drawOn().draw(request)), refusedDrawings: drawn?.refused.map((i) => drawingKeys(settings)[i].replace('marginDrawing', 'drawing.')) }),
     marks: takeMarks(manifest.id, template),
     own: !builtin ? null : {
       says: (name) => saysOwn(blocks, name),
@@ -358,7 +380,7 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
     fonts,
     fontErrors,
     setSettings,
-    outgrown: (saved) => blank && drawnAs(saved) !== shape,
+    outgrown: (saved) => changed(saved) || blank && drawnAs(saved) !== shape,
     inScheme,
     names,
     remake(schemes) { own.sheet = sheetOf(css); made = {}; panels.clear(); if (schemes) both(); },

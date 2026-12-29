@@ -1,0 +1,149 @@
+// A drawing over the store's invented library. The frame has its own viewport and no bridge, actions, input
+// or picture of the person's screen. Compare the same package before and after: a hover-only close button
+// or an item below the fold isn't missing. A new button has no such exemption.
+import { contrast, over, type Rgb } from '../color.ts';
+import { View } from '../render.ts';
+import { cssIn, type Scheme } from '../scheme-css.ts';
+import { sampleState } from '../theme-store/sample.ts';
+import { buildViewModel } from '../view-model.ts';
+import { look, needs, overlaps, type Words } from './measure.ts';
+import { LIMIT, MARK } from './piece.ts';
+
+export type Control = { name: string, action: string, visible: boolean, hit: boolean, size: number, outside: boolean };
+export type Reading = { controls: Control[], faults: string[], page: number[] };
+export function faults(before: Reading, after: Reading, remove: string[], elapsed: number) {
+  const out = after.faults.filter((s) => !before.faults.includes(s));
+  if (elapsed > LIMIT.ms) out.push(`Drawing took over ${LIMIT.ms} ms.`);
+  if (!after.page.length || before.page.some((v, i) => Math.abs(v - after.page[i]) > 0.5)) out.push('The page moved.');
+  const left = [...before.controls];
+  for (const c of after.controls) {
+    const index = left.findIndex((x) => c.action === x.action && x.name === c.name);
+    const original = index < 0 ? null : left.splice(index, 1)[0];
+    const what = c.name || c.action;
+    if (!c.name && !original) out.push(`${what} has no name.`);
+    if (!c.visible && original?.visible !== false) out.push(`${what} is hidden.`);
+    if (!c.hit && original?.hit !== false) out.push(`${what} is covered.`);
+    if (c.outside && !original?.outside) out.push(`${what} is outside the window.`);
+    if (c.size < Math.min(18, original?.size ?? 18)) out.push(`${what} is too small to press (${Math.round(c.size)} px).`);
+  }
+  for (const c of left) if (!remove.includes(c.action)) out.push(`Missing ${c.name || c.action}.`);
+  return [...new Set(out)].slice(0, 8);
+}
+
+export function weak(w: Pick<Words, 'off' | 'size' | 'bold'>, ratio: number) {
+  return ratio < needs(w) ? `contrast ${ratio.toFixed(2)} (needs ${(needs(w) + 0.02).toFixed(1)})` : '';
+}
+
+// The audit can take two pictures. Margin never captures the screen: composite the computed colors of the
+// run and its ancestors, letting the same words over an unchanged theme keep their original ground.
+function colors(doc: Document, dark: boolean) {
+  const ctx = doc.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  const colors = new Map<string, { rgb: Rgb, alpha: number }>();
+  const read = (css: string) => {
+    const found = colors.get(css);
+    if (found) return found;
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = css;
+    ctx.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+    const value = { rgb: { r: r / 255, g: g / 255, b: b / 255 }, alpha: a / 255 };
+    colors.set(css, value);
+    return value;
+  };
+  const ground = new Map<Element, Rgb>();
+  const behind = (el: Element | null): Rgb => {
+    if (!el) return read(dark ? '#222' : '#fff').rgb;
+    const old = ground.get(el);
+    if (old) return old;
+    const c = read(doc.defaultView!.getComputedStyle(el).backgroundColor);
+    const value = over(c.rgb, c.alpha, behind(el.parentElement));
+    ground.set(el, value);
+    return value;
+  };
+  return (el: Element, w: Words) => {
+    const bg = behind(el), fg = read(w.color);
+    return contrast(bg, over(fg.rgb, fg.alpha * w.alpha, bg));
+  };
+}
+
+function read(doc: Document, view: View, mode: Scheme): Reading {
+  const win = doc.defaultView!, controls: Control[] = [], faults: string[] = [];
+  const ratio = colors(doc, mode === 'dark');
+  const positioned = [...doc.querySelectorAll('svg')].filter((e) => {
+    const style = win.getComputedStyle(e);
+    return style.position === 'absolute' && e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  }).map((e) => ({ e, r: e.getBoundingClientRect() }));
+  const seen = look(doc, (el, w) => {
+    for (const box of w.boxes) {
+      const x = box.x + box.width / 2, y = box.y + box.height / 2;
+      const top = doc.elementFromPoint(x, y);
+      if (top && !top.contains(el) || positioned.some(({ e, r }) => !e.contains(el) && r.left < x && r.right > x && r.top < y && r.bottom > y)) {
+        faults.push(w.path + ' covered: ' + w.words.slice(0, 40));
+        break;
+      }
+    }
+    const problem = weak(w, ratio(el, w));
+    if (problem) faults.push(`${w.path} “${w.words.slice(0, 40)}”: ${problem}`);
+  });
+  overlaps(seen.words, seen.found);
+  for (const f of seen.found) faults.push(`${f.what}: ${f.path} ${f.words.slice(0, 40)} ${f.note}`);
+  for (const e of doc.querySelectorAll('button,a,input,textarea,select')) {
+    const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const top = doc.elementFromPoint(x, y);
+    const action = view.actions.get(e)?.name ?? view.inputs.get(e) ?? e.localName;
+    const name = (e.getAttribute('aria-label') || e.getAttribute('title') || e.textContent || '').trim();
+    const visible = !!r.width && !!r.height && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+      && !e.closest('[aria-hidden=true],[inert]') && win.getComputedStyle(e).pointerEvents !== 'none';
+    const hit = visible && !!top && e.contains(top) && (top === e || !view.actions.has(top));
+    controls.push({ action, name, visible, hit, size: Math.min(r.width, r.height),
+      outside: r.left < -1 || r.right > win.innerWidth + 1 || r.top < -1 || r.bottom > win.innerHeight + 1 });
+  }
+  const page = view.pageEl?.getBoundingClientRect();
+  if (!page?.width || !page.height) throw Error('No room for the page.');
+  for (const e of doc.querySelectorAll('[' + MARK + ']')) {
+    if (e.closest('svg') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    const r = e.getBoundingClientRect();
+    const what = e.localName + (e.classList.length ? '.' + e.classList[0] : '');
+    if (r.width && r.height && (r.left < -1 || r.right > win.innerWidth + 1 || r.top < -1 || r.bottom > win.innerHeight + 1)
+      && !e.closest('[m-scroll]')) faults.push(what + ' is outside the window.');
+    if (Math.min(r.right, page.right) - Math.max(r.left, page.left) > 2 && Math.min(r.bottom, page.bottom) - Math.max(r.top, page.top) > 2)
+      faults.push(what + ' covers the page.');
+  }
+  return { controls, faults, page: [page.x, page.y, page.width, page.height] };
+}
+
+export type Drawing = { template: DocumentFragment, css: string };
+export type Paper = { doc: Document, id: string, settings: Record<string, string | number | boolean>, vars: string };
+export function tryDrawing(paper: Paper, base: Drawing, next: Drawing, remove: string[]) {
+  const { doc, id, settings, vars } = paper;
+  const frame = doc.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.tabIndex = -1;
+  frame.style.cssText = 'position:fixed;left:0;top:0;width:1280px;height:900px;border:none;pointer-events:none;opacity:0';
+  doc.body.append(frame);
+  try {
+    const inner = frame.contentDocument!, win = inner.defaultView!;
+    const model = buildViewModel({
+      state: sampleState(id), settings,
+      ui: { windowId: 1, sidebar: 'open', mode: 'windowed', focused: true, appWindow: true, windowButtons: true, sidebarDocked: true },
+      platform: { app: true, features: { ask: true, spaceThemes: true, nestedTabs: true, sleepTabs: 'close' } },
+    });
+    const sheet = (text: string) => { const s = new win.CSSStyleSheet(); s.replaceSync(text); return s; };
+    const draw = (drawing: Drawing, mode: Scheme) => {
+      const stop = 'html,body{width:100%;height:100%;margin:0;overflow:hidden}*,*::before,*::after{animation:none!important;transition:none!important;color-scheme:' + mode + '!important}';
+      const view = new View(inner, drawing.template, { sheets: [sheet(cssIn(drawing.css, mode)), sheet(vars), sheet(stop)] });
+      try {
+        view.update(model);
+        if (!view.rootElement()) throw Error('Missing window.');
+        return read(inner, view, mode);
+      } finally { view.destroy(); }
+    };
+    for (const mode of ['light', 'dark'] as const) {
+      const before = draw(base, mode), start = performance.now();
+      const after = draw(next, mode);
+      const wrong = faults(before, after, remove, performance.now() - start);
+      if (wrong.length) throw Error(`${mode}: ${wrong.join(' ')}`);
+    }
+    if (!next.template.querySelector(`[${MARK}]`)) throw Error('No editable part.');
+  } finally { frame.remove(); }
+}

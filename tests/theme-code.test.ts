@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { sanitizeTemplate } from '../app/shared/ui/sanitize.ts';
+import { allowedRemovals, change, guide, LIMIT, marked, MARK, ownCss, type Piece } from '../app/shared/ui/theme-code/piece.ts';
+import { faults, weak, type Reading, type Paper } from '../app/shared/ui/theme-code/try.ts';
+import { dress, savedDrawings } from '../app/shared/ui/theme-code/wear.ts';
+
+const back = '<button m-action="nav.back" aria-label="Back">Back</button>';
+const top = `<header class="top">${back}<button m-action="window.close" aria-label="Close"></button></header>`;
+const tree = sanitizeTemplate(`<div><m-page></m-page><aside class="margin-sidebar">${top}<m-for each="space.rows" as="t"><a m-drag="tab" m-action="tab.activate" m-arg="{{t.id}}" aria-label="{{t.title}}">{{t.title}}</a></m-for></aside><template m-part="settings"><input m-input="setting"></template><m-launcher></m-launcher></div>`).tree!;
+const add = (html: string): Piece => ({ part: 'top', html: top.replace('</header>', html + '</header>') });
+
+test('no answer can write script, ask for a resource, reach a protected part or make a control disappear', () => {
+  const attacks: Piece[] = [
+    ...['<script>attack()</script>', '<iframe></iframe>', '<img src="https://outside.example/">', '<svg onload="attack()"></svg>',
+      '<svg><foreignObject></foreignObject></svg>', '<svg><use href="#other"></use></svg>', '<style>div{display:none}</style>',
+      '<button onclick="stop()">Stop</button>', '<span style="animation:all 4s">X</span>', '<m-page></m-page>', '<m-settings></m-settings>',
+      '<button m-action="invent.new" aria-label="Unknown"></button>', '<button m-action="tab.new"></button>',
+      '<button m-action="space.delete" m-arg="s" aria-label="Delete"></button>', '<span data-keep="m-page-0"></span>'].map(add),
+    ...['@import "https://outside.example/"; .tab{color:red}', '.tab{background:url(https://outside.example/x)}',
+      '.tab{background:image-set("https://outside.example/x" 1x)}', '.tab{filter:drop-shadow(0 0 2px black)}',
+      '.tab{transition:width 5s}', '.tab{animation:fly 5s}', '.tab{letter-spacing:2px}', '.tab{--mine:1}',
+      '.tab:has(.row){padding:1px}', '.tab{display:none}', ':host{color:red}', '.tab{position:fixed}', 'x'.repeat(LIMIT.css + 1)].map((css) => ({ part: 'tab', css })),
+    { part: 'settings', html: top }, { part: 'top', html: top.replace(back, '') }, { part: 'top', html: top.replace('aria-label="Back"', '') },
+    { part: 'top', html: top.replace(back, ''), remove: ['nav.back'] }, { part: 'top', html: 'é'.repeat(LIMIT.html / 2 + 1) },
+    { part: 'window', html: '<div></div>' },
+    { part: 'top', html: top.replace(back, '<div aria-hidden="true">' + back + '</div>') },
+    { part: 'top', html: top.replace(back, '<div hidden>' + back + '</div>') },
+    { part: 'top', html: top.replace(back, back.replace('<button', '<button disabled')) },
+    { part: 'top', html: top.replace(back, back.replace('<button', '<button m-attr:hidden="{{window.focused}}"')) },
+    { part: 'top', html: top.replace(back, back.replace('<button', '<button m-style:--width="{{space.name}}"')) },
+  ];
+  for (const piece of attacks) assert.throws(() => change(tree, piece, 'Make my tabs round'), Error, JSON.stringify(piece).slice(0, 110));
+  assert.throws(() => change(tree, attacks[11], ''), /unknown action "invent.new"/);
+});
+
+test('only an explicit request with a second way in releases a button, and the other controls stay', () => {
+  assert.deepEqual(allowedRemovals('Do not hide Back'), []);
+  assert.deepEqual(allowedRemovals('remove the Forward button'), ['nav.forward']);
+  const result = change(tree, { part: 'top', html: top.replace(back, ''), remove: ['nav.back'] }, 'remove Back');
+  assert.doesNotMatch(JSON.stringify(result.tree), /nav.back/);
+  assert.match(JSON.stringify(tree), /nav.back/);
+  assert.throws(() => change(tree, { part: 'top', html: '<header></header>', remove: ['window.close'] }, 'hide Close'));
+});
+
+test('the description comes from the package and never includes a guarded form or live data', () => {
+  const text = guide(tree, '.top{color:var(--ink)}.other{color:var(--other)}', 'window sidebar top', 'Move the top');
+  assert.match(text, /--ink/);
+  assert.match(text, /data-keep="settings-/);
+  assert.doesNotMatch(text, /--other|<input/);
+  assert.match(text, /nav.forward/);
+  const html = text.slice(text.indexOf('\n<') + 1);
+  const next = change(tree, { part: 'window sidebar top', html }, '');
+  assert.deepEqual(next.tree, { children: tree.children });
+  const written = JSON.stringify(marked(next.tree));
+  assert.match(written, new RegExp(MARK));
+  assert.doesNotMatch(written.slice(written.indexOf('"settings"')), new RegExp(MARK));
+  assert.match(ownCss('.top, .tab.active {color: light-dark(#334455, #ffbbcc)}'), /@layer margin-drawing\{\.top\[data-margin-drawn\],\.tab.active\[data-margin-drawn\]/);
+});
+
+test('what the unseen drawing refuses includes a covered button, tiny target, weak words, a moved page and a slow frame', () => {
+  const button = { action: 'nav.back', name: 'Back', visible: true, hit: true, outside: false, size: 22 };
+  const base: Reading = { controls: [button], faults: [], page: [250, 10, 700, 600] };
+  const bad = (patch: Partial<Reading>, ms = 10) => faults(base, { ...base, ...patch }, [], ms).join(' ');
+  assert.equal(bad({}), '');
+  assert.match(bad({ controls: [{ ...button, hit: false }] }), /covered/);
+  assert.match(bad({ controls: [{ ...button, size: 12 }] }), /small/);
+  assert.match(bad({ controls: [{ ...button, outside: true }] }), /outside/);
+  assert.match(bad({ controls: [] }), /Missing/);
+  assert.match(bad({ page: [240, 10, 710, 600] }), /moved/);
+  assert.match(bad({}, LIMIT.ms + 1), /took over/);
+  assert.match(weak({ bold: false, size: 14, off: false }, 4), /contrast/);
+  assert.equal(weak({ bold: true, size: 20, off: false }, 3), '');
+});
+
+test('an old change failing the new checks is left unworn and kept, the rest still work', () => {
+  const base = { template: {} as DocumentFragment, css: '.base{}' };
+  const good = JSON.stringify({ part: 'top', css: '.top{color:blue}' });
+  const bad = JSON.stringify({ part: 'top', css: '.top{height:2px}' });
+  const saved = savedDrawings({ marginDrawing1798568400002: good, marginDrawing1798568400001: bad, marginFont: 'plain' });
+  const dressed = dress({} as Paper, tree, () => base.template, base, saved, (_, b) => { if (b.css.includes('height')) throw Error('covered'); });
+  assert.deepEqual(dressed.refused, [0]);
+  assert.match(dressed.css, /blue/);
+  assert.doesNotMatch(dressed.css, /height/);
+  assert.deepEqual(saved, [bad, good]);
+  assert.deepEqual(dressed.draw({ ...JSON.parse(bad), wish: '' }), { fault: 'covered' });
+});
