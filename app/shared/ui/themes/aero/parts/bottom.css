@@ -60,7 +60,7 @@
 .aero .show-page:active::before { background: rgb(0 0 0 / 30%); }
 .arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { gap: 1px; }
 .arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces { gap: 1px; padding: 0; }
-.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip { flex-basis: 34px; min-width: 20px; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces:not([m-crowded]) .chip { flex-basis: 34px; min-width: 20px; }
 .arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip-icon { width: 100%; font-size: 14px; }
 .arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .orb { margin: 0 2px 0 4px; }
 .arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .archive { width: 30px; }
