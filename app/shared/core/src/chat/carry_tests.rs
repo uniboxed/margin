@@ -40,6 +40,10 @@ fn a_setting_comes_back_as_it_was() {
         planned(&home, json!({ "do": "change_setting", "setting": "archiveAfterHours", "value": "Never" })).unwrap();
     assert_eq!(p.requests[0].payload["patch"], json!({ "archiveAfterHours": 0 }));
     assert_eq!(p.back[0].payload["patch"], json!({ "archiveAfterHours": null }), "it was as it comes");
+    assert_eq!(p.back[0].payload["after"], p.requests[0].payload["patch"]);
+    assert_eq!(p.back[0].payload["chat"], "c-1");
+    let site = planned(&home, json!({ "do": "site_look", "site": "news.example", "colors": "sepia" })).unwrap();
+    assert_eq!(site.back[0].payload["after"], site.requests[0].payload["patch"]);
     assert_eq!(p.say, "Archive unused tabs: Never");
     assert!(
         planned(&home, json!({ "do": "change_setting", "setting": "archiveAfterHours", "value": "After 12 hours" }))
