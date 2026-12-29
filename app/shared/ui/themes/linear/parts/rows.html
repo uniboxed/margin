@@ -22,7 +22,7 @@
                 </a>
                 <m-else>
                   <a class="pin" data-motion-class="open" data-pin-id="{{g.id}}" m-class:nested="{{g.nested}}" m-class:active="{{g.active}}" m-class:behind="{{g.behind}}" m-class:away="{{g.away}}" m-class:open="{{g.open}}" m-class:drifted="{{g.drifted}}" m-class:muted="{{g.muted}}" m-class:asleep="{{g.asleep}}" m-class:busy="{{g.loading}}" m-style:--depth="{{g.depth}}" aria-label="{{g.title}}" m-action="pin.open" m-arg="{{g.id}}" m-drag="pin">
-                      <svg class="ln-mark" viewBox="0 0 14 14" aria-hidden="true"><circle class="ln-ring" cx="7" cy="7" r="5.75" pathLength="36"/><path class="ln-pie" d="M7 3.6a3.4 3.4 0 0 1 0 6.8Z"/><g class="ln-fill"><path d="M7 7V3.6A3.4 3.4 0 0 1 10.4 7Z"/><path d="M7 7h3.4A3.4 3.4 0 0 1 7 10.4Z"/><path d="M7 7v3.4A3.4 3.4 0 0 1 3.6 7Z"/><path d="M7 7H3.6A3.4 3.4 0 0 1 7 3.6Z"/></g></svg>
+                      <m-if test="g.loading"><svg class="ln-mark" viewBox="0 0 14 14" aria-hidden="true"><circle class="ln-ring" cx="7" cy="7" r="5.75" pathLength="36"/><g class="ln-fill"><path d="M7 7V3.6A3.4 3.4 0 0 1 10.4 7Z"/><path d="M7 7h3.4A3.4 3.4 0 0 1 7 10.4Z"/><path d="M7 7v3.4A3.4 3.4 0 0 1 3.6 7Z"/><path d="M7 7H3.6A3.4 3.4 0 0 1 7 3.6Z"/></g></svg><m-else><svg class="ln-mark" viewBox="0 0 14 14" aria-hidden="true"><circle class="ln-ring" cx="7" cy="7" r="5.75" pathLength="36"/><path class="ln-pie" d="M7 3.6a3.4 3.4 0 0 1 0 6.8Z"/></svg></m-else></m-if>
                       <m-if test="g.icon">
                         <img class="avatar" alt="" m-class:app="{{g.isApp}}" m-icon="{{g.icon}}">
                         <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{g.color}}">{{g.letter}}</span></m-else>
@@ -88,7 +88,7 @@
               </div>
             <m-else>
             <a class="tab" data-tab-id="{{t.id}}" m-class:active="{{t.active}}" m-class:behind="{{t.behind}}" m-class:away="{{t.away}}" m-class:muted="{{t.muted}}" m-class:asleep="{{t.asleep}}" m-class:busy="{{t.loading}}" m-class:not-open="{{t.notOpen}}" aria-label="{{t.title}}" m-action="tab.activate" m-arg="{{t.id}}" m-drag="tab" m-class:child-tab="{{t.nested}}" m-style:--tab-depth="{{t.depth}}">
-                <svg class="ln-mark" viewBox="0 0 14 14" aria-hidden="true"><circle class="ln-ring" cx="7" cy="7" r="5.75" pathLength="36"/><path class="ln-pie" d="M7 3.6a3.4 3.4 0 0 1 0 6.8Z"/><g class="ln-fill"><path d="M7 7V3.6A3.4 3.4 0 0 1 10.4 7Z"/><path d="M7 7h3.4A3.4 3.4 0 0 1 7 10.4Z"/><path d="M7 7v3.4A3.4 3.4 0 0 1 3.6 7Z"/><path d="M7 7H3.6A3.4 3.4 0 0 1 7 3.6Z"/></g></svg>
+                <m-if test="t.loading"><svg class="ln-mark" viewBox="0 0 14 14" aria-hidden="true"><circle class="ln-ring" cx="7" cy="7" r="5.75" pathLength="36"/><g class="ln-fill"><path d="M7 7V3.6A3.4 3.4 0 0 1 10.4 7Z"/><path d="M7 7h3.4A3.4 3.4 0 0 1 7 10.4Z"/><path d="M7 7v3.4A3.4 3.4 0 0 1 3.6 7Z"/><path d="M7 7H3.6A3.4 3.4 0 0 1 7 3.6Z"/></g></svg><m-else><svg class="ln-mark" viewBox="0 0 14 14" aria-hidden="true"><circle class="ln-ring" cx="7" cy="7" r="5.75" pathLength="36"/><path class="ln-pie" d="M7 3.6a3.4 3.4 0 0 1 0 6.8Z"/></svg></m-else></m-if>
                 <m-if test="t.icon">
                   <img class="avatar" alt="" m-class:app="{{t.isApp}}" m-icon="{{t.icon}}">
                   <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{t.color}}">{{t.letter}}</span></m-else>

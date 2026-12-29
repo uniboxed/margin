@@ -16,6 +16,7 @@
 .plasma .cap-title { position: absolute; left: 120px; right: 120px; top: 6px; overflow: hidden; font-size: 13px; line-height: 18px; text-align: center; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 /* The busy ring: where the icon of what's loading is. */
 .plasma .busy-ring { flex: none; width: 16px; height: 16px; border: 2px solid color-mix(in srgb, currentColor 22%, transparent); border-top-color: var(--accent); border-radius: 50%; animation: plasma-turn 900ms linear infinite; }
+.plasma[data-sidebar="hidden"] .margin-sidebar .busy-ring { animation: none; }
 @keyframes plasma-turn { to { transform: rotate(360deg); } }
 
 /* The window's buttons: a sign alone; under the pointer a round in the ink with the sign cut out of it, ✕ in red. */

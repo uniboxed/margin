@@ -14,6 +14,7 @@
 // view and the unit tests.
 import { checkCssValue, sanitizeCss, sanitizeTemplate } from './sanitize.ts';
 import { cssIn, type Scheme } from './scheme-css.ts';
+import { subjectsCss } from './subject-css.ts';
 import { checkManifest, settingValueOk } from './theme-schema.ts';
 import { buildTemplate } from './render.ts';
 import { takeMarks, type LookMarks } from './look-marks.ts';
@@ -243,7 +244,8 @@ export function cleanTheme(pkg: ThemePackage) {
   if (sizes.length) return { ok: false as const, errors: sizes, removed: [] };
   const files = pkg.files ?? {};
   const assetUrl = (path: string) => `data:${MIME[path.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream'};base64,${base64(files[path])}`;
-  return sanitizeTheme({ manifest: pkg.manifest, html: pkg.html, css: pkg.css, files: Object.keys(files) }, { assetUrl });
+  const clean = sanitizeTheme({ manifest: pkg.manifest, html: pkg.html, css: pkg.css, files: Object.keys(files) }, { assetUrl });
+  return { ...clean, css: subjectsCss(clean.css) };
 }
 
 /**
