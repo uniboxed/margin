@@ -575,8 +575,7 @@ test('Settings: a shortcut is refused by name when Margin\'s menu has it, or whe
   for (const [combo, name] of [['Meta+KeyC', 'Copy'], ['Meta+KeyV', 'Paste'], ['Meta+KeyN', 'New Window'], ['Meta+KeyW', 'Close Tab'], ['Meta+KeyQ', 'Quit'], ['Meta+Comma', 'Settings']]) {
     assert.match(taken('nextTab', combo) ?? '', new RegExp(`already used for “${name}`), combo);
   }
-  assert.equal(taken('sidebarShortcut', 'Ctrl+Meta+KeyS'), null, 'the menu\'s own key for the same command');
-  assert.match(taken('nextTab', 'Ctrl+Meta+KeyS') ?? '', /Toggle Sidebar/);
+  for (const id of ['sidebarShortcut', 'nextTab']) assert.equal(taken(id, 'Ctrl+Meta+KeyS'), null, `nothing has ⌃⌘S any more: ${id}`);
   const wrong = (id: string, combo: string, mac = true) => shortcutWrong(id, combo, {}, { shortcuts: MAC_KEYS }, mac);
   assert.equal(wrong('togglePin', 'Shift+KeyA'), 'Add ⌘, ⌥ or ⌃ to that key.');
   assert.equal(wrong('togglePin', 'Shift+KeyA', false), 'Add Ctrl or Alt to that key.');

@@ -1135,12 +1135,10 @@ export function shortcutTaken(id: string, combo: string, settings: any, keyDefau
   const mine = isAppKey(id) ? combosOf(id, appKeyValue(id, combo) ?? '') : [combo];
   const all = Object.entries(currentShortcuts(settings, keyDefaults)).map(([k, v]): [string, string[]] => [k, isAppKey(k) ? combosOf(k, v) : [v]]);
   const taken = all.find(([other, values]) => other !== id && values.some((v) => mine.includes(v)));
-  // (The menu's own key for this same command is no clash: Show Sidebar's.)
-  const kept = keyDefaultsOf(keyDefaults)?.reserved.find((r) => mine.includes(r.combo) && r.name !== RESERVED_AS[id]);
+  const kept = keyDefaultsOf(keyDefaults)?.reserved.find((r) => mine.includes(r.combo));
   const name = taken ? (SHORTCUT_NAMES as Record<string, string>)[taken[0]] : kept?.name;
   return name ? `${shortcuts.format(taken || !kept ? combo : kept.combo)} is already used for “${name}”.` : null;
 }
-const RESERVED_AS: Record<string, string> = { sidebarShortcut: 'Toggle Sidebar' };
 
 /** What's wrong with a combination pressed for a field, before it's kept; null: nothing. */
 export function shortcutWrong(id: string, combo: string, settings: any, features: any, mac = true): string | null {

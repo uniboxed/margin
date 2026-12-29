@@ -571,7 +571,6 @@ pub fn reserved(os: Os) -> &'static [(&'static str, &'static str)] {
             ("Meta+KeyM", "Minimize"),
             ("Meta+Comma", "Settings"),
             ("Ctrl+Meta+KeyF", "Enter Full Screen"),
-            ("Ctrl+Meta+KeyS", "Toggle Sidebar"),
             ("Meta+KeyO", "Open in Space"),
             ("Meta+KeyC", "Copy"),
             ("Meta+KeyV", "Paste"),
