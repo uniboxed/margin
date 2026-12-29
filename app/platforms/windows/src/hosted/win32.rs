@@ -3366,7 +3366,7 @@ pub fn run(login: bool, link: Option<String>) -> i32 {
     });
     // (What Margin knows about itself, beside its page: scripts/facts.ts.)
     let facts = files.get(margin_core::chat::facts::FILE);
-    if !facts.is_some_and(margin_core::chat::facts::set) {
+    if !facts.is_some_and(|file| margin_core::chat::facts::set(file, crate::features::FEATURES)) {
         log::warn("hosted: what Margin knows about itself couldn't be read");
     }
     // (What can be changed of a theme is a part of it: the themes' lists of changes brought into line.)
