@@ -327,27 +327,29 @@ async function compactPanel(stage: Stage, id: string, wrong: string[]) {
     if (inset < 8) wrong.push(`the capsule reaches the panel's edge: ${inset}px`);
   }
 
-  await show(160, 4);
-  if (id === 'one-ui') {
-    const over = await page.locator('.top .window-controls').evaluate((e) => e.getBoundingClientRect().right - e.parentElement!.getBoundingClientRect().right);
-    if (over > 1) wrong.push(`window buttons run past the header by ${over}px`);
-  }
-  // In a four-way split the speaker and Close used to fall on one another or the next pane.
-  await page.evaluate(() => {
-    const { host } = (window as any).__rt, s = host.getState();
-    host.setState({ ...s, tabs: { ...s.tabs, 100: { ...s.tabs[100], audible: true } } });
-  });
-  await stage.still();
-  const pane = page.locator('.split-row[data-split-id="front"] .split-pane-btn').first();
-  await pane.evaluate((e) => e.scrollIntoView({ block: 'center' }));
-  await pane.hover({ position: { x: 6, y: 12 }, timeout: scaled(3000) });
-  const fit = await pane.evaluate((e) => {
-    const box = e.getBoundingClientRect(), mute = e.querySelector('.row-sound')!, close = e.querySelector('.close')!;
-    const a = mute.getBoundingClientRect(), b = close.getBoundingClientRect();
-    return b.left >= box.left - 1 && b.right <= a.left + 1 && a.right <= box.right + 1 && [mute, close].every((el) => {
-      const r = el.getBoundingClientRect();
-      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+  for (const [width, panes] of [[160, 4], [340, 3]]) {
+    await show(width, panes);
+    if (id === 'one-ui') {
+      const over = await page.locator('.top .window-controls').evaluate((e) => e.getBoundingClientRect().right - e.parentElement!.getBoundingClientRect().right);
+      if (over > 1) wrong.push(`window buttons run past the header by ${over}px`);
+    }
+    // The speaker and Close used to fall on one another or the next pane.
+    await page.evaluate(() => {
+      const { host } = (window as any).__rt, s = host.getState();
+      host.setState({ ...s, tabs: { ...s.tabs, 100: { ...s.tabs[100], audible: true } } });
     });
-  });
-  if (!fit) wrong.push('Mute and Close must each be reachable inside their pane');
+    await stage.still();
+    const pane = page.locator('.split-row[data-split-id="front"] .split-pane-btn').first();
+    await pane.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await pane.hover({ position: { x: 6, y: 12 }, timeout: scaled(3000) });
+    const fit = await pane.evaluate((e) => {
+      const box = e.getBoundingClientRect(), mute = e.querySelector('.row-sound')!, close = e.querySelector('.close')!;
+      const a = mute.getBoundingClientRect(), b = close.getBoundingClientRect();
+      return b.left >= box.left - 1 && b.right <= a.left + 1 && a.right <= box.right + 1 && [mute, close].every((el) => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      });
+    });
+    if (!fit) wrong.push(`Mute and Close must each be reachable inside their pane at ${width}px`);
+  }
 }
