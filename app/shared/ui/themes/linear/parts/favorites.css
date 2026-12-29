@@ -1,4 +1,4 @@
-/* Favorites: rows with their names, up to six; more, and each is a small button with its icon, wrapped. */
+/* Favorites: rows with their names, up to six; more, or out over the page, and each is a small button with its icon, wrapped. */
 .linear .favorites { flex: none; display: flex; flex-direction: column; gap: var(--k-gap); margin: 0 0 var(--k-fav-end); padding: 0; }
 .linear .favorite-tile { position: relative; flex: none; display: flex; align-items: center; gap: var(--k-icon-gap); box-sizing: border-box; height: var(--k-row); padding: 0 var(--k-row-pad); border-radius: var(--k-r); background: var(--row, none); color: var(--ln-list); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 18px; text-decoration: none; cursor: default; outline: none; }
 .linear .favorite-tile:not(.open, .active) { color: var(--muted); }
@@ -15,14 +15,14 @@
 .linear .favorite-tile > .fav-sound:hover { background: var(--press); color: var(--fg); }
 .linear .favorite-tile > .fav-sound:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .arcadia.linear .margin-sidebar .favorite-tile > .fav-sound svg.k-i { width: 14px; height: 14px; opacity: 1; }
-/* Seven or more: small buttons in rows, as the tabs of a view. */
-.linear .favorites:has(.favorite-tile:nth-of-type(7)) { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: var(--k-tile-gap); max-height: calc(4 * (var(--k-tile) + var(--k-tile-gap))); overflow-y: auto; scrollbar-width: none; }
-.linear .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-tile { justify-content: center; height: var(--k-tile); padding: 0; background: var(--row, var(--ln-band)); }
-.linear .favorites:has(.favorite-tile:nth-of-type(7)) .ln-fav-name { display: none; }
-.linear .favorites:has(.favorite-tile:nth-of-type(7)) .drift-dot { position: absolute; top: 3px; right: 3px; }
-.linear .favorites:has(.favorite-tile:nth-of-type(7)) .fav-sound { position: absolute; z-index: 1; top: 2px; right: 1px; width: 16px; height: 15px; margin: 0; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line); }
-.linear .favorites:has(.favorite-tile:nth-of-type(7)) .fav-sound::after { content: ""; position: absolute; inset: -2px -1px -8px -5px; }
-.arcadia.linear .margin-sidebar .favorites:has(.favorite-tile:nth-of-type(7)) .fav-sound svg.k-i { width: 11px; height: 11px; }
+/* Seven or more, or out over the page (where the tabs have the room): small buttons in rows, as the tabs of a view. */
+.linear .favorites:is(:has(.favorite-tile:nth-of-type(7)), [data-sidebar="hidden"] *, [data-sidebar="peek"] *) { display: grid; grid-template-columns: repeat(auto-fit, minmax(34px, 1fr)); gap: var(--k-tile-gap); max-height: calc(4 * (var(--k-tile) + var(--k-tile-gap))); overflow-y: auto; scrollbar-width: none; }
+.linear .favorites:is(:has(.favorite-tile:nth-of-type(7)), [data-sidebar="hidden"] *, [data-sidebar="peek"] *) .favorite-tile { justify-content: center; height: var(--k-tile); padding: 0; background: var(--row, var(--ln-band)); }
+.linear .favorites:is(:has(.favorite-tile:nth-of-type(7)), [data-sidebar="hidden"] *, [data-sidebar="peek"] *) .ln-fav-name { display: none; }
+.linear .favorites:is(:has(.favorite-tile:nth-of-type(7)), [data-sidebar="hidden"] *, [data-sidebar="peek"] *) .drift-dot { position: absolute; top: 3px; right: 3px; }
+.linear .favorites:is(:has(.favorite-tile:nth-of-type(7)), [data-sidebar="hidden"] *, [data-sidebar="peek"] *) .fav-sound { position: absolute; z-index: 1; top: 2px; right: 1px; width: 16px; height: 15px; margin: 0; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line); }
+.linear .favorites:is(:has(.favorite-tile:nth-of-type(7)), [data-sidebar="hidden"] *, [data-sidebar="peek"] *) .fav-sound::after { content: ""; position: absolute; inset: -2px -1px -8px -5px; }
+.arcadia.linear .margin-sidebar .favorites:is(:has(.favorite-tile:nth-of-type(7)), [data-sidebar="hidden"] *, [data-sidebar="peek"] *) .fav-sound svg.k-i { width: 11px; height: 11px; }
 @media (prefers-contrast: more) { .linear .favorite-tile.active { outline: 1.5px solid currentColor; outline-offset: -1.5px; } }
 .linear .favorites.m-drop-into { border-radius: var(--k-r); box-shadow: 0 0 0 2px var(--ring); }
 .linear .favorites-drop { display: none; }

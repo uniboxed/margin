@@ -1,5 +1,6 @@
 /* The Now Bar: a dark pill, the cover round, the title over the artist, its buttons. Others that play wait as edges behind it. */
 .one-ui .mini-player { position: relative; z-index: 5; flex: none; box-sizing: border-box; height: 50px; margin: 0; color: var(--now-fg); }
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player { margin-top: -2px; }
 .one-ui .mini-deck { position: absolute; inset: auto 0 0; display: flex; flex-direction: column-reverse; gap: 6px; max-height: min(330px, 80vh); overflow-y: auto; overscroll-behavior: contain; border-radius: 25px; scrollbar-width: none; }
 .one-ui .mini-card { position: relative; flex: none; display: flex; align-items: center; box-sizing: border-box; height: 50px; padding: 0 6px; border-radius: 25px; background: var(--now); }
 .one-ui .mini-player svg { pointer-events: none; }

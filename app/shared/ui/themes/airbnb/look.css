@@ -110,6 +110,7 @@
 /* The sidebar ends over its tab bar. */
 .arcadia.airbnb .margin-sidebar { padding-bottom: var(--nav); }
 .arcadia.airbnb.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline: 0; box-shadow: calc(1px * var(--m-toward-page, 1)) 0 0 var(--k-surface-line), var(--panel-shade); } /* (The card's own line goes round them both.) */
+.arcadia.airbnb:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --nav: 44px; }
 
 /* The 3D things. Each is a strip of 18 drawings, first and last the same: at rest the first; once, when it's pointed at or
    chosen, all of them. What isn't one of ours (a space's own sign) is drawn as it is, and hops. */

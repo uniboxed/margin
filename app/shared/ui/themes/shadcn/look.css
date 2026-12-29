@@ -91,7 +91,7 @@
   --k-new-row: none;
   /* The switcher over the New Tab button. */
   --head: 40px;
-  --switch: 48px;
+  --switch: 32px;
 }
 /* (The Library: its nav 152 px, and beside it as much as Margin's own sections are drawn for.) */
 .arcadia.shadcn:not([m-sidebar-fixed]) { --library-width: max(457px, var(--width)); }

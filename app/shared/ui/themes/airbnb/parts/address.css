@@ -21,6 +21,7 @@
 /* In a row as narrow as the sidebar: the site alone, its tools under the pointer. */
 .arcadia.airbnb:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .address :is(.air-rule, .air-page) { display: none; }
 .arcadia.airbnb:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .address { padding-left: 18px; }
+.arcadia.airbnb:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .address-bar { margin-bottom: 4px; }
 .arcadia.airbnb:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .address .host { flex: 1; }
 .arcadia.airbnb:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .address-bar:not(:hover, :focus-within) .address-tools { opacity: 0; visibility: hidden; }
 .arcadia.airbnb:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .address-bar:is(:hover, :focus-within) .host { margin-right: 58px; }

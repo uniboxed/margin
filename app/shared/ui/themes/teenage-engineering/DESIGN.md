@@ -33,9 +33,9 @@ corner anywhere, on `#e5e5e5`, `#f0f0ef`, white and black with ink `#0f0e12`; li
 | Labels on the machine and the glass | Jura 500: numbers 10, a label 11 or 12; always two figures (01, 02) |
 | Figures on a display | DSEG7: the time and a count; nothing else |
 | The body | 6 round the machine and between it and the page; its corners 6, out over the page 12 |
-| Tiles | one hairline apart: the top row 40, the display 88, a pad 54, a row 30, the player 79, the foot 92 |
+| Tiles | one hairline apart: the top row 40, the display 80 (62 without its day and time), a pad 54, a row 30, the player 44 and with the pointer on it 79, the foot 92 with the knob, 40 with the fader |
 | Keys | 3 to 5 inside their tile, corners 4 or 5, or round; pressed they go down 1 at once |
-| The knob | 46 across; the spaces on an arc of 58 by 50 round it, 44° apart at most, 236° in all; nine and more are dots |
+| The knob | 46 across; the spaces on an arc of 58 by 50 round it, 44° apart at most, 236° in all; nine and more are dots. Only docked, 249 across and more, in a window 820 high and more: else the list has the room and the spaces are one row, a fader under them with its cap at the one in front |
 | Paper | no round corner, a line of 1, a side drawn 5 deep to the right and down |
 | Hairlines | 1, `--seam` between tiles, `--k-line` between rows |
 
