@@ -568,6 +568,11 @@ fn margin_knows_small_things_itself() {
     s.send("bigger rows");
     assert_eq!(s.did(), ["theme.change"], "no AI, no account");
     assert_eq!(s.done[0].1["parts"], json!([{ "what": "rows", "by": 1 }]));
+    assert!(
+        s.done[0].1["chat"]
+            .as_str()
+            .is_some_and(|chat| chat.ends_with(&format!(":{}", s.m.talk.turns.last().unwrap().n)))
+    );
     assert_eq!(s.card("done")["title"], "Higher rows");
     s.send("undo");
     assert_eq!(s.done.last().unwrap().0, "theme.turn");
