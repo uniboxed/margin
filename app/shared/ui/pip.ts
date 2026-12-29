@@ -586,7 +586,7 @@ export function createPip({ doc, perform, screens, moveTo, shown = () => {}, pla
     const poster = e.querySelector('[m-pip-poster]');
     if (poster) {
       (poster.querySelector('b') as HTMLElement).textContent = next.title || next.host || '';
-      (poster.querySelector('span') as HTMLElement).textContent = next.unavailable ? 'This video can\'t be shown here' : next.host || '';
+      (poster.querySelector('span') as HTMLElement).textContent = next.unavailable ? 'This video can’t be shown here' : next.host || '';
     }
     const play = e.querySelector('[m-pip-play]');
     if (play) {

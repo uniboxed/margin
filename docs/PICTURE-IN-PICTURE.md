@@ -76,7 +76,7 @@ Measured in Safari 27.2 on the real Mac (2026-12-05, a local test page: 1280×72
 
 What it can't show: a protected video (DRM), another site's video served without CORS (its pixels can't be read:
 `SecurityError`), and a video in a frame (Margin's page script runs in a page's top frame only: an embedded player
-isn't seen, as the mini player doesn't see it). Then the box shows the page's title and "This video can't be shown here", with its buttons working
+isn't seen, as the mini player doesn't see it). Then the box shows the page's title and "This video can’t be shown here", with its buttons working
 (play, pause, seek, back to the tab).
 
 ## How it's built
