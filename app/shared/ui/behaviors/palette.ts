@@ -200,9 +200,11 @@ export function installPalette(rt: Rt) {
   // double-click on the sidebar's empty part then closes it, never opening it again: ui/behaviors/empty.ts).
   // (Only a press begun with it open: the click that ends a press begun before it opened (the press that opened it, a
   // press still under way as ⌘T opens it) never closes it: Margin.app's ⌘T bar closed again at once, 2026-11-27. Nor
-  // one begun inside it: what's typed marked with the pointer and let go over the sidebar.)
+  // one begun inside it: what's typed marked with the pointer and let go over the sidebar. Nor one on what stands over
+  // it, a notice, a toast or a question: answered, the bar is as it was, what's typed still there, the keys in its field.)
   let pressedOpen = false;
-  rt.listen(container, 'mousedown', (e: MouseEvent) => { pressedOpen = !!rt.ui.palette.open && !layerOf()?.contains(e.target as Node); }, true);
+  const over = (e: MouseEvent) => (e.target as Element).closest?.('m-notice, m-toast, m-prompt');
+  rt.listen(container, 'mousedown', (e: MouseEvent) => { pressedOpen = !!rt.ui.palette.open && !over(e) && !layerOf()?.contains(e.target as Node); }, true);
   // The palette's own layer (null: not drawn).
   function layerOf(): Element | null {
     const root = view.rootElement();
@@ -221,7 +223,7 @@ export function installPalette(rt: Rt) {
   let scrolling = false;
   rt.listen(container, 'mousedown', (e: MouseEvent) => {
     const on = e.target as HTMLElement;
-    if (!rt.ui.palette.open || isField(on) || !layerOf()?.contains(on)) return;
+    if (!rt.ui.palette.open || rt.vm?.prompt || isField(on) || !(over(e) || layerOf()?.contains(on))) return;
     scrolling = on.scrollHeight > on.clientHeight && e.offsetX >= on.clientWidth;
     if (!scrolling) e.preventDefault();
   });
