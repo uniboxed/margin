@@ -122,6 +122,8 @@ export function madeSheet(values: MadeValues, recipes: ReadonlyMap<string, strin
   const row = Math.max(row0, least + (v.rows === 'tall' ? 6 : v.rows === 'roomy' ? 2 : v.rows === 'compact' && least ? -3 : 0)), gap = v.between === 'none' ? Math.min(gap0, room && room - 3) : Math.max(gap0, room) + (v.between === 'more' ? 5 : 0);
   const size = Math.round(NAME_SIZE[v.nameSize] * name.size * 10) / 10, line = Math.max(28, Math.round(size * 1.4)), [m, ms, mm] = MARKS[v.icons], lw = LINE[v.lines];
   const tint = v.tint === 'normal' ? 16 : v.tint === 'more' ? 32 : v.tint === 'most' ? 55 : 0;
+  // (On something lifted off a deep wall words are white: lighter than the wall, it leaves them less.)
+  const lit = l.deep ? both('#ffffff', d.ink) : wall('ink');
   const t: Record<string, string> = {
     '--k-font': face.stack, '--k-size': `${face.size}px`, '--k-weight': String(face.weight ?? 450), '--k-active-weight': String(face.bold ?? 600),
     '--k-tint': `${tint}%`, '--k-own': v.accent === 'space' ? '100%' : '0%', '--k-base-light': l.ground, '--k-base-dark': d.ground, '--b-ground': wall('ground'),
@@ -132,8 +134,10 @@ export function madeSheet(values: MadeValues, recipes: ReadonlyMap<string, strin
     // The wall, and what's on it.
     '--k-fg': wall('ink'), '--k-muted': wall('muted'), '--faint': wall('muted'), '--k-line': wall('line'), '--b-lit': wall('accent'), '--b-on-lit': wall('onAccent'), '--b-lit-ink': wall('accentInk'),
     '--k-hover': see(wall('ink'), '7%'), '--k-press': see(wall('ink'), '13%'), '--k-behind': see(wall('ink'), '6%'),
-    '--k-active': l.deep ? see(wall('ink'), '16%') : both(l.surface, see(d.ink, '14%')), '--k-active-fg': wall('ink'),
-    '--k-field': l.deep ? see(wall('ink'), '11%') : both(l.surface, see(d.ink, '9%')), '--k-field-hover': l.deep ? see(wall('ink'), '17%') : both(see(l.surface, '80%'), see(d.ink, '14%')), '--k-field-fg': wall('ink'),
+    '--k-active': l.deep ? see(wall('ink'), '13%') : both(l.surface, see(d.ink, '14%')), '--k-active-fg': lit,
+    '--k-field': l.deep ? see(wall('ink'), '9%') : both(l.surface, see(d.ink, '9%')), '--k-field-hover': l.deep ? see(wall('ink'), '17%') : both(see(l.surface, '80%'), see(d.ink, '14%')), '--k-field-fg': lit,
+    // (What's cut into a wall: less deep where the words on it are dark.)
+    '--b-cut': both(l.deep ? 'rgb(0 0 0/24%)' : 'rgb(0 0 0/9%)', 'rgb(0 0 0/24%)'),
     ...Object.fromEntries(l4.deep.flatMap((c, i) => [[`--b-c${i + 1}`, both(c, d4.deep[i])], [`--b-p${i + 1}`, both(l4.pale[i], d4.pale[i])]])),
     '--k-row': `${row}px`, '--k-gap': `${gap}px`, '--k-r': `${r}px`, '--k-r-card': `${card}px`, '--k-r-field': `${field}px`, '--b-button-r': `${v.corners === 'more' ? 99 : field}px`, '--frame-radius': `${page}px`, '--frame-inset': `${v.gap}px`,
     '--k-tile': `${TILE[v.tiles] + (TILE_OF[v.favorites] ?? 0)}px`, '--b-icon': `${Math.round(TILE[v.tiles] * 0.45)}px`,
