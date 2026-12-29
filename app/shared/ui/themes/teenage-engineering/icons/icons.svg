@@ -29,7 +29,7 @@
 <g id="play"><path fill="currentColor" stroke="none" d="M7 4.5v15L19.5 12z"/></g>
 <g id="pause"><path fill="currentColor" stroke="none" d="M6 5h4.25v14H6zM13.75 5H18v14h-4.25z"/></g>
 <g id="next"><path fill="currentColor" stroke="none" d="M5 5v14l10.5-7z"/><path stroke-width="1.6" d="M18 5v14"/></g>
-<g id="stop"><path fill="currentColor" stroke="none" d="M5.5 5.5h13v13h-13z"/></g>
+<g id="stop"><path stroke-width="1.6" d="M5.25 5.25h13.5v13.5H5.25z"/><path fill="currentColor" stroke="none" d="M8.5 8.5h7v7h-7z"/></g>
 <g id="library"><path stroke-width="1.6" d="M4 4.5h4.25v11.75H4zM15.75 4.5H20v11.75h-4.25zM3.5 19.75h17"/><path fill="currentColor" stroke="none" d="M9.25 7.5h5.5v9.5h-5.5z"/></g>
 <g id="easel"><path stroke-width="1.6" d="M4.5 5h15v10.5h-15zM8 15.5l-2.5 5M16 15.5l2.5 5M12 2.5V5M12 15.5V19"/></g>
 <g id="route"><path stroke-width="1.6" d="M7.75 12H11l5-4.75M11 12l5 4.75M15.75 5.75a2.25 2.25 0 1 0 4.5 0 2.25 2.25 0 1 0 -4.5 0zM15.75 18.25a2.25 2.25 0 1 0 4.5 0 2.25 2.25 0 1 0 -4.5 0z"/><path fill="currentColor" stroke="none" d="M2.75 12a2.75 2.75 0 1 0 5.5 0 2.75 2.75 0 1 0 -5.5 0z"/></g>

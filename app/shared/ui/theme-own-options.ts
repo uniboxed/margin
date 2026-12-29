@@ -233,7 +233,7 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
     { id: 'finish', name: 'Drawn', choices: [own(null, 'Flat, as Release 5'), own('soft', 'Soft, as Haiku', (css) => css + SOFT)] },
   ],
   'teenage-engineering': [
-    { id: 'palette', name: 'Body', choices: [own(null, 'Gray'), { value: 'black', name: 'Black', paint: swap({ '#bdbcb7': '#0b0b0c' }), css: (css) => css + BLACK }, own('space', 'In the space’s color', (css) => inBody(css))] },
+    { id: 'palette', name: 'Body', choices: [own(null, 'Gray'), own('black', 'Black', (css) => css + BLACK), own('space', 'In the space’s color', (css) => inBody(css))] },
     { id: 'button', name: 'Knob', choices: [own(null, 'In the accent color'), knob('white', 'White', '#efeeeb', '#ff4b14'), knob('black', 'Black', '#2d2c2f', '#ffffff'), knob('space', 'In the space’s color', 'var(--space-color)', '#ffffff')] },
     { id: 'display', name: 'Display', choices: [own(null, 'Black glass'), own('lcd', 'Gray LCD', lcd)] },
   ],
@@ -253,7 +253,7 @@ function inBody(css: string) {
   const at = (l: number, c: number) => `oklch(from var(--space-color) ${l} min(c,${c}) h)`;
   return decl(css, Object.keys(to), (_, name) => { const [l, c, l2, c2] = to[name]; return name.startsWith('--k-base') ? at(l, c) : `light-dark(${at(l, c)},${at(l2, c2)})`; });
 }
-/** Its machine black in the light too (its ground by `paint`); what's paper stays. */
+/** Its machine black in the light too, on the same light table; what's paper stays. */
 const BLACK = '.arcadia.teenage-engineering{--seam:#000000}.arcadia.teenage-engineering :is(.margin-sidebar,.library,m-page-toolbar,m-chrome-bar,m-divider,.pick){color-scheme:dark;color:var(--k-fg)}';
 /** Its displays as gray LCDs: dark letters, no light behind them. */
 function lcd(css: string) {

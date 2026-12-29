@@ -62,7 +62,7 @@ down 6 to 8 px in 100 to 160 ms. With Reduce Motion nothing turns or runs.
 
 | Option | Choices |
 |---|---|
-| Body | Gray; Black, in light and dark alike, as their black machines; In the space's color, the tiles in a quiet tint of it |
+| Body | Gray; Black, in light and dark alike, on the same table, as their black machines; In the space's color, the tiles in a quiet tint of it |
 | Knob | In the accent color; White; Black; In the space's color |
 | Display | Black glass; Gray LCD, dark figures on gray green, as on a pocket calculator |
 
