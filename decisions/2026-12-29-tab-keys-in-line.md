@@ -22,9 +22,16 @@ weren't in it at all. Now they go through all the sidebar shows for the space.
   for, and opened once the run rests on it for 250 ms. So a key held over ten closed pins doesn't start ten apps. The
   first press of a hold is a press like any other: the row it lands on opens.
 - **margin-core's own hold** for an app that isn't running (`cycle_hold`, 0.35 s) is counted from the key now, not from
-  when the page asks: one wait, not one after the other.
+  when the page asks: one wait, not one after the other. The page asks for nothing the keys only go past, so the core
+  can't tell from what is asked next that the first press's app was gone past: pressed again, it's held on until the row
+  rested on is asked for, or 1 s after the last press with none asked for (`passed_over`). A pin or favorite never opened
+  has no item to name yet, and counts as the newest asked for all the same (`asks`).
 - **Anything else in between ends the run**: a click, another key of Margin's, a space switch, the page in front closed or
   changed by something else. What was waiting is dropped and the highlight is where the page in front is.
 - **The highlight is at once for every kind of row**: a favorite with no page yet, a split's row, a pin under its closed
   folder. A favorite's page open in another space is highlighted where it's shown, without that space's list flashing by.
+- **It can be seen on every kind of row, in light and dark.** A favorite's tile has a fill of its own, and in dark the lit
+  one was hardly different from it in Arcadia and shadcn, the same with Linear's and Adwaita's tiles (seven favorites or
+  more), and not different at all in 8-Bit while its page wasn't open. The highlight goes over the tile's fill now, not
+  in its place. `tests/theme/tab-keys.test.ts` measures it in every theme (2% of the row at 1.2 to 1 or more).
 - **The menu's Next Tab and Previous Tab** are the keys: the core is told they are a cycle's too, and one held repeats.

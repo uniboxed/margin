@@ -7,7 +7,8 @@
 // opened as its click opens it: at once on a single press; in a run of them (a held key, or a press soon after another)
 // it's only gone past, highlighted with nothing asked for (runtime.ts `pass`), and opened once the run rests on it. A
 // key held over ten closed pins opens the one it stops at, not ten pages or apps. (margin-core has a like rule for an
-// app that isn't running, session/requests.rs `cycle_hold`: it waits only for what's left of its own, from the key.)
+// app that isn't running, session/requests.rs `passed_over`: the one the first press asked for is started only if the
+// keys go no further. It counts from the key, so the one rested on doesn't wait twice.)
 //
 // A held key repeats faster than a highlight is drawn (reported 2026-11-08: "when i stop holding it, it still keeps
 // moving"): the presses that come are added up and taken once a frame, one move for where they end, so none wait in
