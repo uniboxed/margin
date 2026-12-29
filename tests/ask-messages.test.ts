@@ -16,7 +16,7 @@ import { MAC } from './support/app-platform.ts';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file: string) => readFileSync(join(root, file), 'utf8');
 const state = toStorage(smallState(), ['spaces', 'pins', 'folders', 'archive', 'settings', 'tabs', 'tabSpace', 'activeSpaceByWindow', 'favicons'], { origin: 'x', since: 1, synced: true });
-const hello = (features: string[]) => ({ host: 'app-window', windowId: W, platform: { ...MAC, features: [...MAC.features, ...features] }, state, windows: [{ windowId: W, state: 'fullscreen', focused: true }], theme: null });
+const hello = (features: string[]) => ({ host: 'app-window', windowId: W, platform: { ...MAC, features: [...MAC.features.filter((f) => f !== 'ask' && f !== 'themeChanges'), ...features] }, state, windows: [{ windowId: W, state: 'fullscreen', focused: true }], theme: null });
 /** An app that says `answer` to every request (its JSON, or a promise that fails), and keeps what it was asked. */
 function app(features: string[], answer: unknown = { ok: false, code: 'notYet', error: 'not there yet' }) {
   const asked: any[] = [];
@@ -78,7 +78,7 @@ test('asked through the host: only while the app has the feature, and nothing an
   assert.equal(list.host.perform('ask.open', undefined), false);
   assert.equal(list.host.perform('theme.changes', { theme: 'arcadia' }), true);
   const none = app([]);
-  assert.deepEqual([(none.host.platform.features as any).ask, (none.host.platform.features as any).themeChanges], [false, false], 'on no OS yet');
+  assert.deepEqual([(none.host.platform.features as any).ask, (none.host.platform.features as any).themeChanges], [false, false], 'neither in this app');
   assert.equal(none.host.perform('theme.changes', { theme: 'arcadia' }), false);
   assert.equal(none.asked.length, 0);
 });

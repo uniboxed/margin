@@ -41,7 +41,9 @@
       "move-pane-right": "Ctrl+Alt+Shift+ArrowRight",
       "move-pane-up": "Ctrl+Alt+Shift+ArrowUp",
       "move-pane-down": "Ctrl+Alt+Shift+ArrowDown",
-      "ask-intelligence": "Ctrl+Meta+KeyI"
+      "ask-intelligence": "Ctrl+Meta+KeyI",
+      "edit-theme": "Ctrl+Meta+KeyE",
+      "theme-changes": "Ctrl+Shift+Meta+KeyE"
     },
     "readAsDefault": {},
     "reserved": [

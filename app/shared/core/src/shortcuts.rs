@@ -112,7 +112,7 @@ pub enum AppCommand {
 impl AppCommand {
     /// Built and on no OS yet, so without a key: none held, none in Settings, none taken from a person's own. Empty once
     /// the apps have `Feature::ThemeChanges` (the Mac's test of it, app/platforms/macos/ffi/src/features.rs).
-    pub const LATER: &[AppCommand] = &[AppCommand::EditTheme, AppCommand::ThemeChanges];
+    pub const LATER: &[AppCommand] = &[];
 
     pub const ALL: [AppCommand; 42] = [
         AppCommand::NextTab,
@@ -1630,7 +1630,7 @@ mod tests {
     #[test]
     fn the_defaults() {
         let mac = default_bindings(Os::MacOs);
-        assert_eq!(mac.len(), 40, "every command a key by default on the Mac");
+        assert_eq!(mac.len(), 42, "every command a key by default on the Mac");
         // (Those on no OS yet have none, whatever a person's settings say; the ones they'll have are free.)
         for command in AppCommand::LATER {
             assert_eq!(default_for(*command, Os::MacOs), None, "{command:?}");
@@ -1643,7 +1643,7 @@ mod tests {
             assert_eq!(default_for(*command, Os::Windows), None);
         }
         assert_eq!(mac.get(&c("Meta+KeyN")), Some(&AppCommand::NewWindow));
-        assert_eq!(mac.values().collect::<HashSet<_>>().len(), 40);
+        assert_eq!(mac.values().collect::<HashSet<_>>().len(), 42);
         // The Mac app's own, exactly.
         for (command, text) in [
             (AppCommand::CopyUrl, "Shift+Meta+KeyC"),
@@ -1661,6 +1661,8 @@ mod tests {
             (AppCommand::MovePaneRight, "Ctrl+Alt+Shift+ArrowRight"),
             (AppCommand::MovePaneUp, "Ctrl+Alt+Shift+ArrowUp"),
             (AppCommand::AskIntelligence, "Ctrl+Meta+KeyI"),
+            (AppCommand::EditTheme, "Ctrl+Meta+KeyE"),
+            (AppCommand::ThemeChanges, "Ctrl+Shift+Meta+KeyE"),
         ] {
             assert_eq!(mac.get(&c(text)), Some(&command), "{text}");
         }
