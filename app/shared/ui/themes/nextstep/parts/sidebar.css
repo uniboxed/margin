@@ -164,7 +164,11 @@
 /* ---- A slim sidebar: the menu as wide as it, the Player a strip under it ---- */
 .nextstep .nx-head { container: nx-head / inline-size; }
 
-/* ---- Low windows: the menu folds to its title and opens over what's below ---- */
+/* ---- Out over the page, and in low windows: the menu folds to its title and opens over what's below ---- */
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .nx-menu:not(:hover, :focus-within) .nx-cell { display: none; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .nx-menu { height: 22px; overflow: visible; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .nx-menu:is(:hover, :focus-within) { height: auto; margin-bottom: -119px; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .nx-mt .nx-sub { display: block; }
 @media (max-height: 640px) {
   .nextstep .nx-menu:not(:hover, :focus-within) .nx-cell { display: none; }
   .nextstep .nx-menu { height: 22px; overflow: visible; }

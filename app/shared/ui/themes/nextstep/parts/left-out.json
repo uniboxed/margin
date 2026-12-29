@@ -38,7 +38,6 @@
   "bottom": {
     "[m-list-more]": "The shelf is over the list, which is a sunken well with an edge of its own",
     "prefers-reduced-motion": "Nothing in it moves or fades",
-    "[m-crowded]": "The shelf takes another row instead of turning spaces into dots",
     "[aria-expanded]": "New is a cell of the main menu (parts/sidebar.html), white while its list is open",
     "prefers-color-scheme": "The Library is a cell of the main menu, with no light of its own in dark"
   },
