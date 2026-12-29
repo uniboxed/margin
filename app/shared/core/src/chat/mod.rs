@@ -9,6 +9,11 @@
 //! person's own press couldn't, anything big is asked about first, and what isn't in the list doesn't exist.
 
 pub mod block;
+pub mod facts;
+pub mod world;
+
+#[cfg(test)]
+pub(crate) mod testing;
 
 /// The app's name in everything an AI is sent: here and nowhere else, so another can stand in for it (a trial with a
 /// real AI uses one).
