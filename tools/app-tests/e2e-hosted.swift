@@ -1154,13 +1154,15 @@ func hostedScenario() async {
     // (Its page's process ends with the command bar open: the keys aren't kept for a field that's gone.)
     let had = await until(5) { first.pageWantsKeyboard }
     first.webViewWebContentProcessDidTerminate(first.webView)
-    check("its page stopped with a field open: no field of Margin's has the keys any more, and none once it's there again",
-          had && !first.pageWantsKeyboard && !first.hasKeys && !first.panel.allowKey && (await until(10) { first.isReady }) && !first.pageWantsKeyboard, "had \(had) wants \(first.pageWantsKeyboard) has \(first.hasKeys)")
+    let gone = !first.pageWantsKeyboard && !first.hasKeys && !first.panel.allowKey
+    let again = await until(10) { first.isReady }
+    check("its page stopped with a field open: no field of Margin's has the keys any more, and none once it's there again", had && gone && again && !first.pageWantsKeyboard, "had \(had) wants \(first.pageWantsKeyboard) has \(first.hasKeys)")
     first.close()
   } else { check("menu: New Tab: a window opened", false) }
   _ = await until(3) { made.controllers.isEmpty }
   made.menuTarget.goes(1)
-  check("menu: a space picked with no window: one opened, told which", made.controllers.count == 1 && (await until(10) { made.controllers.first?.pushed.contains(#"{"type":"command","name":"space-index","index":1}"#) == true }))
+  let told = await until(10) { made.controllers.first?.pushed.contains(#"{"type":"command","name":"space-index","index":1}"#) == true }
+  check("menu: a space picked with no window: one opened, told which", told && made.controllers.count == 1)
   made.controllers.first?.close()
   _ = await until(3) { made.controllers.isEmpty }
   made.perform(.settings)
