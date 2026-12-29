@@ -60,9 +60,11 @@ for (const [name, engine] of ENGINES) test(`seven spaces, and eighteen: each in 
       if (id === 'carbon' && n === 18) {
         // Letting the row overflow on hover reset its scroll and put the button out from under the pointer.
         const last = page.locator('.margin-sidebar .spaces [data-space-id]').last();
-        await last.hover(WAIT);
+        const [x, y] = (await row()).front!.at.split(',').map(Number);
+        await page.mouse.move(x, y);
+        await page.evaluate((p) => (window as any).send('hoverAt', p), { x, y });
         await last.locator('.chip-tip').waitFor({ state: 'visible', ...WAIT });
-        assert.ok((await row()).front?.there, 'the last space stays under the pointer while its name shows');
+        assert.ok(await last.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), { x, y }), 'the last space stays under the pointer while its name shows');
       }
       assert.deepEqual(errors, []);
       await page.close();
