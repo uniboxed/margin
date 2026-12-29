@@ -7,5 +7,5 @@
 .arcadia.linear m-divider:hover::after { background: var(--k-muted); }
 .arcadia.linear m-divider:is(:focus-visible, [m-dragging])::after { background: var(--ring); }
 .arcadia.linear m-divider:focus-visible { outline: none; }
-.arcadia.linear m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 1.5px var(--ring); pointer-events: none; }
+.arcadia.linear m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--ring); pointer-events: none; }
 .arcadia.linear > m-drop-zone { border-radius: 10px; background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 0 0 0 2px var(--ring); }
