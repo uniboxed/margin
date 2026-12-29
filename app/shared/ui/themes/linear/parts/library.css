@@ -3,7 +3,6 @@
 .arcadia.linear:not(.library-open):not([m-library-swipe]) .library { visibility: hidden; }
 .arcadia.linear:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
 .arcadia.linear[m-background] .library { background: transparent; --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); }
-.arcadia.linear:not([m-sidebar-fixed]) .library { --library-panel: calc(var(--library-width) + (100% - 56px - var(--library-width)) * var(--lib-wide)); }
 .linear .library > .window-controls { position: absolute; z-index: 1; top: var(--buttons-top); left: var(--pad); margin: 0; }
 .arcadia.linear:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
 .linear .library > .lib-drag { position: absolute; top: 0; left: 76px; width: calc(var(--lib-split) - 76px); height: 40px; }
@@ -74,11 +73,19 @@
 .arcadia.linear[m-sidebar-fixed] .library .lib-main { top: 44px; }
 .arcadia.linear[m-sidebar-fixed] .library:has(> .lib-drag) > .lib-drag { width: auto; right: 0; }
 /* Its Spaces: a board over the page, a column for each, a card for each thing in it. */
-.arcadia.linear[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia.linear[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
 .arcadia.linear.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
 .arcadia.linear[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
-.linear .lib-spaces { flex: 1; display: flex; gap: 8px; min-height: 0; padding: 8px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
-.linear .lib-card { flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 272px; height: 100%; overflow: hidden; border-radius: 8px; background: var(--ln-band); color: var(--k-fg); }
+.arcadia.linear { --lib-step: 280px; --lib-rest: 200px; }
+.linear .lib-spaces { flex: 1; display: flex; align-items: flex-start; gap: 8px; min-height: 0; padding: 8px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
+/* After the last, a new one. */
+.linear .lc-new { flex: none; }
+.arcadia.linear .library .lc-add { display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 28px; margin-top: 6px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--k-muted); }
+.arcadia.linear .library .lc-add svg.k-i { width: 14px; height: 14px; }
+.arcadia.linear .library .lc-add:hover { background: var(--k-press); color: var(--k-fg); }
+.arcadia.linear .library .lc-add:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.linear .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 272px; min-height: 168px; max-height: 100%; overflow: hidden; border-radius: 8px; background: var(--ln-band); color: var(--k-fg); }
+.linear .lib-card[m-grounded] { --k-fg: var(--m-fg); --k-muted: color-mix(in srgb, var(--m-fg) 84%, transparent); }
 .linear .lib-card.active { background: light-dark(rgb(0 0 0 / 5.5%), rgb(255 255 255 / 6.5%)); }
 .linear .lc-head { flex: none; display: flex; align-items: center; gap: 1px; box-sizing: border-box; height: 40px; padding: 0 7px 0 5px; cursor: grab; }
 .linear .lc-emoji { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; background: var(--card-color, var(--ln-soft)); color: #ffffff; font-size: 11px; line-height: 1; }

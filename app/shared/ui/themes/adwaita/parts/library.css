@@ -65,12 +65,20 @@
 .arcadia.adwaita[m-sidebar-fixed] :is(.lib-filter, .lib-ranges) { display: none; }
 .arcadia.adwaita[m-sidebar-fixed] :is(.lib-top, .lib-list) { padding-inline: 8px; }
 /* Its Spaces: over the page, a card for each, as the overview's. */
-.arcadia.adwaita[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia.adwaita[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
 .arcadia.adwaita.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; box-shadow: 1px 0 0 var(--k-line), 0 0 14px 3px rgb(0 0 6 / 12%); }
 .arcadia.adwaita[m-page-slides].library-wide:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .library { box-shadow: none; }
 .arcadia.adwaita[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
-.adwaita .lib-spaces { flex: 1; display: flex; gap: 18px; min-height: 0; padding: 6px 18px 18px; overflow-x: auto; overscroll-behavior: contain; }
-.adwaita .lib-card { flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 262px; height: 100%; overflow: hidden; border-radius: 16px; background: var(--k-page-card); color: var(--k-surface-fg); box-shadow: var(--card-shadow); }
+.arcadia.adwaita { --lib-step: 280px; --lib-rest: 226px; }
+.adwaita .lib-spaces { flex: 1; display: flex; align-items: flex-start; gap: 18px; min-height: 0; padding: 6px 18px 18px; overflow-x: auto; overscroll-behavior: contain; }
+/* After the last, a new one. */
+.adwaita .lc-new { flex: none; }
+.arcadia.adwaita .library .lc-add { display: grid; place-items: center; box-sizing: border-box; width: 34px; height: 34px; margin-top: 6px; padding: 0; border: 0; border-radius: 9px; background: none; }
+.arcadia.adwaita .library .lc-add svg.k-i { width: 16px; height: 16px; }
+.arcadia.adwaita .library .lc-add:hover { background: var(--k-hover); }
+.arcadia.adwaita .library .lc-add:active { background: var(--k-press); }
+.arcadia.adwaita .library .lc-add:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.adwaita .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 262px; min-height: 168px; max-height: 100%; overflow: hidden; border-radius: 16px; background: var(--k-page-card); color: var(--k-surface-fg); box-shadow: var(--card-shadow); }
 .adwaita .lib-card.active { outline: 3px solid var(--link); outline-offset: 0; }
 .adwaita .lc-head { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 48px; padding: 0 7px; cursor: grab; }
 .adwaita .lc-emoji { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--card-color, var(--k-field)); color: #ffffff; font-size: 13px; }
@@ -106,6 +114,7 @@
 .arcadia.adwaita[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], [m-sidebar-fixed]) .library { top: var(--k-top); }
 .arcadia.adwaita.library-wide:not([m-page-slides], [m-sidebar-fixed], [m-library-wide-slide], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .library { clip-path: inset(0 -20px); }
 .adwaita .library[m-grounded] .lib-card { color: var(--k-surface-fg); }
+.arcadia.adwaita .library .lib-card[m-grounded] { --k-surface-fg: var(--m-fg); --k-surface-muted: color-mix(in srgb, var(--m-fg) 84%, transparent); color: var(--m-fg); }
 /* With Margin's toolbar over the page the Library covers the sidebar's own row, and has the window's buttons in the same place. */
 .adwaita .library > .window-controls { display: none; }
 .arcadia.adwaita[m-page-toolbar] .library > .window-controls:not(:empty) { display: flex; position: absolute; z-index: 1; top: 0; left: calc(var(--width) - 7px - var(--controls-r)); width: var(--controls-r); gap: 0; }

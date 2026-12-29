@@ -19,7 +19,7 @@ import { newSpaceTheme, spaceDark, spaceScheme, spaceThemeId, spaceThemesOn, the
 import { chosenOf } from './theme-options.ts';
 import { arcadiaBuilt, PACKAGE_THEMES } from './themes/packages.ts';
 import { hexToRgb } from './color.ts';
-import { knowsGround, themeGround, type ThemeGround } from './theme-grounds.ts';
+import { cardGround, knowsGround, paintsCards, themeGround, type ThemeGround } from './theme-grounds.ts';
 import type { ArtOf } from './ground-art.ts';
 import { groundAround, topColors, topTextures, type Ground, type TopGround } from './top-ground.ts';
 import { readOwnLook, type OwnLook } from './own-tokens.ts';
@@ -69,6 +69,7 @@ import { installThemeStore } from './theme-store/page.ts';
 import { installEasels } from './behaviors/easels.ts';
 import { installEnds } from './behaviors/ends.ts';
 import { installSpaceOrder } from './behaviors/space-order.ts';
+import { installLibrarySpaces } from './behaviors/library-spaces.ts';
 import { installDownloads } from './behaviors/downloads.ts';
 import { installDrag } from './behaviors/drag.ts';
 import { installScroll } from './behaviors/scroll.ts';
@@ -549,16 +550,29 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // Each space's own background in the theme's elements marked `m-ground="space"` with its `data-space-id` (the
   // Library's Spaces cards, as Arc's): drawn by Margin (ui/background.ts cards), at each draw and each layout (a card's
   // size); a space with none keeps the theme's own colour, or has the theme's own drawing (in the light or dark on screen).
+  // A card of the Library's is its space's whatever the window shows: in its own light or dark, and with no background, on
+  // the ground of its own theme where that's another, or has more than a colour (ui/theme-grounds.ts cardGround).
+  function cardOf(el: HTMLElement, space: GroundSpace) {
+    const state = host.getState(), features = (host.platform as any)?.features, raw = state?.spaces?.find((sp: any) => sp?.id === space.id);
+    const id = spaceThemesOn(features) && raw ? spaceThemeId(raw, state?.settings, features) ?? themeInfo.id : themeInfo.id;
+    const asked = backgroundAsked(space), art = asked?.image ? null : drawingUnder(id, space), dark = ownDarkIn(space.id);
+    const shown: Backdrop | null = art ? { ...(asked ?? NO_BACKGROUND), art } : asked;
+    const ground = drawsBackdrop(shown) || id === themeInfo.id && !paintsCards(id) ? null : cardGround(id, space.color, asked?.appearance === 'light' || asked?.appearance === 'dark' ? asked.appearance : dark ? 'dark' : 'light', chosenOf(state?.settings, id));
+    return { el, space: space.id, background: shown, picture: asked?.image ? host.pictureUrl?.(asked.image.id, true) ?? null : null, dark, ground, scheme: true };
+  }
+  let cardsLater = 0;
   function followCards() {
     const els = view.marked('m-ground', 'space') as HTMLElement[];
     const spaces = (host.getState() as { spaces?: GroundSpace[] } | null)?.spaces ?? [];
-    background.cards(els.map((el) => {
+    const left = background.cards(els.map((el) => {
       // (The page area's own, the model's space still the one a slide leaves: the one it shows a page of already. Settings
       // came on the colours of the space before, and turned to its own as the slide ended, 2026-12-28.)
       const page = !!pageSpace && el.dataset.spaceId === vm?.space?.id && !!el.closest('m-launcher');
       const space = spaces.find((sp) => sp.id === (page ? pageSpace : el.dataset.spaceId)), bg = space?.background ?? null;
+      if (space && el.closest('.library')) return cardOf(el, space);
       return { el, space: space?.id ?? null, background: backgroundShown(space, !page), picture: bg?.image ? host.pictureUrl?.(bg.image.id) ?? null : null, dark: drawsBackdrop(bg) ? undefined : darkIn(page ? pageSpace! : vm?.space?.id) };
     }), { systemDark: systemDark(), moreContrast: media('(prefers-contrast: more)'), reducedMotion: media('(prefers-reduced-motion: reduce)') });
+    if (left && !cardsLater) cardsLater = win.requestAnimationFrame?.(() => { cardsLater = 0; if (!destroyed) followCards(); }) ?? 0;
   }
   // The sidebar out over the page (hidden or out: it floats where the layer is cut out for the page card): the background
   // drawn in the theme's panel too (`m-ground="float"`, ui/background.ts float), the shown space's or one sliding in's.
@@ -1331,11 +1345,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       || !!kept && (!!host.themesAsked && (view.holdLauncher || !!drawn?.launcher?.themes) || !!host.briefAsked && (view.holdLauncher || !!drawn?.launcher?.brief));
     const shows = asMarked(vm);
     if (shows !== drawn || holdLauncher !== view.holdLauncher) {
-      const moving = motion.before(drawn, shows);
+      const moving = motion.before(drawn, shows), cards = behaviors.librarySpaces?.before(drawn, shows);
       drawn = shows;
       view.holdLauncher = holdLauncher;
       view.update(shows);
       if (moving) motion.after();
+      if (cards) behaviors.librarySpaces.after();
+      behaviors.librarySpaces?.place(shows);
     }
     const instant = raw?.settings?.instantHighlights === true;
     if (instant !== instantHighlights) {
@@ -2622,6 +2638,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     iconPicker: installIconPicker(rt),
     ends: installEnds(rt),
     spaceOrder: installSpaceOrder(rt),
+    librarySpaces: installLibrarySpaces(rt),
     downloads: installDownloads(rt),
     activity: installActivity(rt),
     libraryPanels: installLibraryPanels(rt),

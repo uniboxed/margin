@@ -1,6 +1,9 @@
 /* The Library fills the window but for a strip of the page, as the Spaces have it in every look; its first panel stands where
    the sidebar's did. (A window as wide as the sidebar: one panel over the other.) */
 .arcadia.dos:not([m-sidebar-fixed]) { --library-width: max(417px, var(--width), 100vw - 56px); }
+/* (Its other sections fill the window, two panes side by side; Spaces is only as wide as its panels, so it closes up to them.) */
+.arcadia.dos:not([m-sidebar-fixed]) { --lib-full: max(417px, min(100vw - 56px, var(--lib-rest) + var(--m-library-cards, var(--lib-cards, 1)) * var(--lib-step))); }
+.arcadia.dos[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(var(--library-width) + (var(--lib-full) - var(--library-width)) * var(--lib-wide)); }
 :where(.dos) .library {
   --on-paper: var(--d-btn);
   position: absolute; z-index: 0; top: 0; left: 0; bottom: 0; width: var(--library-panel, var(--library-width)); display: flex; overflow: hidden; background: var(--d-ground); color: var(--d-ink); font: 400 16px/20px var(--k-font);
@@ -81,9 +84,12 @@
 :where(.dos) .lib-x { padding: 0 9px; color: var(--d-sign); }
 
 /* The spaces, a panel each, on its own paper. */
-:where(.dos) .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 18px; padding: 20px 11px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
+.arcadia.dos { --lib-step: 270px; --lib-rest: 351px; }
+:where(.dos) .lib-spaces { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 18px; padding: 20px 11px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
+/* After the last, a new one. */
+:where(.dos) .lc-new { flex: none; }
 :where(.dos) .lib-card {
-  position: relative; flex: none; box-sizing: border-box; width: 252px; height: 100%; display: flex; flex-direction: column; overflow: hidden; padding: 0 7px; color: var(--d-ink);
+  position: relative; flex: none; box-sizing: border-box; width: 252px; min-height: 168px; max-height: 100%; display: flex; flex-direction: column; overflow: hidden; padding: 0 7px; color: var(--d-ink);
   background:
     linear-gradient(var(--d-line), var(--d-line)) 2px 7px / 2px calc(100% - 17px), linear-gradient(var(--d-line), var(--d-line)) 5px 9px / 2px calc(100% - 21px),
     linear-gradient(var(--d-line), var(--d-line)) right 2px top 7px / 2px calc(100% - 17px), linear-gradient(var(--d-line), var(--d-line)) right 5px top 9px / 2px calc(100% - 21px), var(--d-paper);

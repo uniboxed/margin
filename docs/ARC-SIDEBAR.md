@@ -242,6 +242,9 @@ Tirth: the same icons, spaces and UI as Arc's, even where the feature isn't buil
   24 pt apart, 48 pt from the top and bottom, each in its space's colour (its background's colours as a gradient where
   it has one): its icon, name, profile chip and pencil (Edit Space), its folders and pins and today's tabs as its
   sidebar has them (a row opens it), Arc's move handle and ••• at its foot (drawn).
+  Since 2026-12-29 the panel is only as wide as its cards need (Arc's was the whole width with one space too), the page
+  live beside it; a card is as high as its rows; each has its space's own background, as its window draws it
+  (`decisions/2026-12-29-library-spaces-size.md`).
 
 ## The Library's icons (2026-11-27, `feat/arcadia-icons`)
 

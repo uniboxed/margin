@@ -1105,6 +1105,8 @@ for (const [engineName, engine] of ENGINES) {
       await ev(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'windowed', hosted: true }));
       await page.waitForFunction(() => T.rtLayouts().length > 0);
       const rect = (s: string, n = 0) => ev(([sel, i]) => T.rtRect(sel, i), [s, n] as const);
+      // (How wide the Library's Spaces is: its cards, 240 pt and 24 apart, its rail and the column for a new one; all but 56 pt at most.)
+      const spacesWide = () => ev(() => Math.max(417, Math.min(innerWidth - 56, 200 + 264 * (window as any).__rt.runtime.vm.spaces.length)));
       const away = async () => { await page.mouse.move(900, 400); await page.waitForTimeout(40); };
       // The "+"'s popover in: there, not closing, and nothing of its way in (its grow, the "+" turning) still running,
       // on the page's own clock (a virtual Mac's frames come 100-450 ms apart: a fixed wait read it mid-grow).
@@ -2455,7 +2457,7 @@ for (const [engineName, engine] of ENGINES) {
         const [panelShadow, cardShadow] = await shadows();
         assert.equal(panelShadow, 'none', 'the panel casts none on the page');
         assert.match(cardShadow, /^rgba\(0, 0, 0, 0\) /, `the card's shadow gone (${cardShadow})`);
-        assert.equal(await cutAt(), 1280 - 56 + 6, 'the background cut out only where the page\'s sliver is');
+        assert.equal(await cutAt(), await spacesWide() + 6, 'the background cut out only where the page is, beside the panel');
         await ev(() => { const r = document.querySelector('.arcadia')!; r.removeAttribute('m-page-state'); r.removeAttribute('m-page-slides'); });
         await page.waitForTimeout(50);
         assert.notEqual(await panel(), 'rgba(0, 0, 0, 0)', 'the overlay: the background\'s one colour over the page');
@@ -2509,7 +2511,7 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => { const r = document.querySelector('.arcadia')!; r.setAttribute('m-page-state', 'shown'); r.setAttribute('m-page-slides', ''); });
         await ev((b) => T.rtChange('setBackground', 'personal', b), { colors: ['#f7c7d3', '#cfe8f7'], intensity: 0.6, texture: 'grain', amount: 0, appearance: 'light' });
         await page.waitForTimeout(450);
-        const vw = await ev(() => innerWidth);
+        const full = await spacesWide();
         await ev(() => T.rtDispatch('library.open'));
         await page.waitForFunction(() => (window as any).__rt.runtime.vm.library.open && !document.querySelector('.arcadia')!.hasAttribute('m-library-swipe'), null, { timeout: scaled(3000) });
         await page.waitForTimeout(100);
@@ -2535,7 +2537,7 @@ for (const [engineName, engine] of ENGINES) {
           T.rtDispatch('library.section', sec);
           requestAnimationFrame(tick);
         }), section);
-        for (const [section, from, to] of [['spaces', 417, vw - 56], ['archive', vw - 56, 417]] as const) {
+        for (const [section, from, to] of [['spaces', 417, full], ['archive', full, 417]] as const) {
           const { frames, over } = await slide(section);
           const lefts = frames.map(([l]) => l);
           // (Its first frame where it was: the section's own first draw comes before any move, so a hosted window never
@@ -2546,7 +2548,7 @@ for (const [engineName, engine] of ENGINES) {
           assert.deepEqual(frames.filter(([l, p]) => Math.abs(l - p) > 1), [], `${section}: the panel's edge where the page's is, every frame`);
           // (Into Spaces, the panel its whole width all the way, so every card is drawn before it's revealed.)
           const sliding = frames.filter((f) => f[4] !== -1);
-          if (section === 'spaces') assert.deepEqual([...new Set(sliding.map((f) => f[4]))], [vw - 56], 'into Spaces: the panel its whole width while it slides');
+          if (section === 'spaces') assert.deepEqual([...new Set(sliding.map((f) => f[4]))], [full], 'into Spaces: the panel its whole width while it slides');
           await motion(st, `${section}: slid through the frames between, over within 50 frames`, () => {
             assert.ok(lefts.some((l) => l > Math.min(from, to) + 5 && l < Math.max(from, to) - 5), `slid through the frames between (${lefts.join(' ')})`);
             if (section === 'spaces') assert.ok(sliding.length > 2, `into Spaces: frames of the slide (${sliding.length})`);
@@ -2561,7 +2563,7 @@ for (const [engineName, engine] of ENGINES) {
         // With less motion: at once, nothing told.
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await ev(() => { (window as any).__told = T.rtResizing().length; T.rtDispatch('library.section', 'spaces'); });
-        assert.equal(Math.round((await rect('.card-edge'))!.left), vw - 56, 'less motion: there at once');
+        assert.equal(Math.round((await rect('.card-edge'))!.left), full, 'less motion: there at once');
         assert.equal(await ev(() => document.querySelector('.arcadia')!.hasAttribute('m-library-wide-slide')), false);
         await ev(() => T.rtDispatch('library.section', 'archive'));
         await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -2792,13 +2794,13 @@ for (const [engineName, engine] of ENGINES) {
         const places = await ev(() => T.rtPlaces());
         assert.ok(places.length > 1 && places.every(([l, r]: number[]) => l + r === places[0][0] + places[0][1] && Number.isInteger(l) && Number.isInteger(r)), `each place as wide, at whole points (${JSON.stringify(places)})`);
         assert.deepEqual(await ev(() => T.rtResizing().slice((window as any).__resized0)), [[true, null], [false, 417]], 'over once open, after its last place (417) was reported');
-        // The Library's Spaces (Arc's whole-window manager): the page slides on to the panel's edge, its first 56 pt showing,
+        // The Library's Spaces (as wide as its cards need): the page slides on to the panel's edge,
         // its width kept (slid there on Arc's switch curve: the next test).
         await page.locator('.lib-section[data-icon="spaces"]').first().click();
         await page.waitForFunction(() => { const r = document.querySelector('.arcadia')!; return r.classList.contains('library-wide') && !r.hasAttribute('m-library-wide-slide'); }, null, { timeout: scaled(2000) });
         await page.waitForTimeout(50);
         const wide = (await rect('.card-edge'))!;
-        assert.deepEqual([Math.round(wide.left), Math.round(wide.width)], [vw - 56, Math.round(card0.width)], 'Spaces: the page past the panel, 56 pt of it showing, as wide');
+        assert.deepEqual([Math.round(wide.left), Math.round(wide.width)], [await spacesWide(), Math.round(card0.width)], 'Spaces: the page past the panel, as wide as it was');
         await page.locator('.lib-section[data-icon="archive"]').first().click();
         await page.waitForFunction(() => { const r = document.querySelector('.arcadia')!; return !r.classList.contains('library-wide') && !r.hasAttribute('m-library-wide-slide'); }, null, { timeout: scaled(2000) });
         await page.waitForTimeout(50);
@@ -2887,7 +2889,7 @@ for (const [engineName, engine] of ENGINES) {
         const names = await ev(() => (window as any).__rt.runtime.vm.spaces.map((s: any) => s.name));
         assert.deepEqual(cards.map((c) => c.name), names, 'every space, in order');
         assert.ok(cards.every((c) => c.width === 240 && c.rows > 0), `240 pt cards with their rows (${JSON.stringify(cards)})`);
-        assert.equal((await rect('.library'))!.width, 1280 - 56, 'across the window but its last 56 pt');
+        assert.equal((await rect('.library'))!.width, await spacesWide(), 'as wide as its cards need');
         assert.equal(Math.round((await rect('.card-edge'))!.left), 417, 'the page where it was, under it');
         // (Its own controls: tests/theme/library-spaces.test.ts.)
         await page.locator('.lib-card').nth(1).locator('.lc-edit').click();

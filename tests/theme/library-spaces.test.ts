@@ -142,6 +142,66 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.equal((await vm()).open, false);
       });
 
+      await t.test('a new space after the last card: made there, its name with the keys; the page as wide as the cards need, its edge and the window\'s page sliding together, the cards after one deleted closing up', async () => {
+        await page.setViewportSize({ width: 1700, height: 720 });
+        await openAt('spaces');
+        await page.locator('.lc-add').click();
+        assert.equal((await sent('createSpace')).length, 1);
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await ev(() => { const r = document.querySelector('.arcadia')!; r.setAttribute('m-page-state', 'shown'); r.setAttribute('m-page-slides', ''); });
+        const change = (kind: 'add' | 'remove') => ev(async (kind) => {
+          const rt = (window as any).__rt, root = document.querySelector<HTMLElement>('.arcadia')!, s = rt.mock.state, box = (e: Element) => e.getBoundingClientRect();
+          const out: { panel: number, page: number, cards: number[], scroll: number }[] = [];
+          const look = () => out.push({ panel: box(document.querySelector('.library')!).right, page: box(document.querySelector('.card-edge')!).left, cards: [...document.querySelectorAll('.lib-card')].map((c) => Math.round(box(c).left)), scroll: document.querySelector('.lib-spaces')!.scrollLeft });
+          const told = T.rtResizing().length;
+          look();
+          rt.mock.state = { ...s, spaces: kind === 'add' ? [...s.spaces, { id: 'fresh', name: 'Fresh', color: '#e07aa8', emoji: '' }] : s.spaces.filter((_: unknown, i: number) => i !== 1) };
+          rt.host.setState(rt.mock.state);
+          look();
+          for (let i = 0; i < 300 && root.hasAttribute('m-library-wide-slide'); i++) { await new Promise(requestAnimationFrame); look(); }
+          return { out, told: T.rtResizing().slice(told).map(([on]) => on), left: [root.getAttribute('m-library-wide-slide'), root.style.getPropertyValue('--m-library-cards')], own: [...document.querySelectorAll<HTMLElement>('.lib-card')].at(-1)!.dataset.spaceId };
+        }, kind);
+        const count = (await vm()).spaces.length, wide = (n: number) => 200 + n * 264;
+        for (const [kind, to] of [['add', count + 1], ['remove', count]] as const) {
+          const { out, told, left, own } = await change(kind);
+          const edges = out.map((f) => f.panel);
+          assert.deepEqual([edges[0], edges[1], edges.at(-1)], [wide(kind === 'add' ? count : count + 1), edges[0], wide(to)], `${kind}: from where it was to what the cards need (${edges.join(' ')})`);
+          assert.ok(edges.every((e, i) => !i || (kind === 'add' ? e >= edges[i - 1] : e <= edges[i - 1])), `${kind}: one way (${edges.join(' ')})`);
+          assert.deepEqual(out.filter((f) => Math.abs(f.panel - f.page) > 1), [], `${kind}: the page at its edge in every frame`);
+          assert.deepEqual([told, left], [[true, false], [null, '']], `${kind}: the app told it moves, then that it's over; nothing left on the root`);
+          assert.ok(out.every((f) => f.scroll === 0), `${kind}: nothing scrolls`);
+          assert.equal(own, 'fresh');
+          // (The cards after the one deleted: where they were in the first frame, closed up in the last.)
+          if (kind === 'remove') assert.deepEqual([out[1].cards.at(-1), out.at(-1)!.cards.at(-1)], [out[0].cards.at(-1), out[0].cards.at(-1)! - 264], 'closes up from where it was');
+        }
+        await ev(() => { const r = document.querySelector('.arcadia')!; r.removeAttribute('m-page-state'); r.removeAttribute('m-page-slides'); });
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.setViewportSize({ width: 1180, height: 720 });
+      });
+
+      await t.test('twenty-five spaces: the ones in sight on their ground at once, those past the edge a few a frame, none once it closes', async () => {
+        await openAt('media');
+        const r = await ev(async () => {
+          const rt = (window as any).__rt, s = rt.mock.state, root = document.querySelector('.arcadia')!;
+          const background = { colors: ['#6c5ce7', '#e07aa8'], wheel: 'analogous', intensity: 0.6, texture: 'grain', amount: 0.2, appearance: 'dark', image: null };
+          rt.mock.state = { ...s, spaces: Array.from({ length: 25 }, (_, i) => ({ ...(s.spaces[i] ?? { id: `n${i}`, name: `Space ${i}`, color: '#3fa58a', emoji: '' }), background })) };
+          rt.host.setState(rt.mock.state);
+          const cards = () => [...root.querySelectorAll('.lib-card')].map((c) => ({ on: c.hasAttribute('m-grounded'), past: c.getBoundingClientRect().left > innerWidth || c.getBoundingClientRect().right < 0 }));
+          T.rtDispatch('library.section', 'spaces');
+          const first = cards(), on = [];
+          for (let i = 0; i < 12; i++) { await T.rtFrames(1); on.push(cards().filter((c) => c.on).length); }
+          T.rtDispatch('library.close');
+          await T.rtFrames(3);
+          const closed = document.querySelectorAll('.lib-card, .lib-card margin-background').length;
+          rt.mock.state = s; rt.host.setState(s);
+          return { first, on, closed };
+        });
+        assert.equal(r.first.length, 25);
+        assert.ok(r.first.filter((c) => !c.past).every((c) => c.on) && r.first.filter((c) => c.on).length <= 10, `in sight first: ${JSON.stringify(r.first)}`);
+        assert.ok(r.on.at(-1) === 25 && r.on.every((n, i) => !i || n - r.on[i - 1] <= 4), `then a few a frame: ${r.on}`);
+        assert.equal(r.closed, 0);
+      });
+
       await t.test('nothing on it that does nothing', async () => {
         await openAt('spaces');
         assert.equal(await page.locator('.library .inert, .library [title*="not in Margin"]').count(), 0);
