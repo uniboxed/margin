@@ -287,7 +287,8 @@ pub(crate) fn library<'a>(library: *const MarginLibrary) -> Option<&'a Library> 
 /// `item` (`collection`, `id`: `{ value }`, null: none), `requests` (the last 100), `imported`; Margin's own
 /// settings and site icons (session/app_settings.rs): `settings.drawn` (`extra`: laid over, never kept: `{ settings }`),
 /// `settings.tail` (`extra`) and `icons.tail` (`{ tail }`, the state's tail text), `settings.perform` (`kind`, `payload`, `at`:
-/// `{ changed }`), `icons.merge` (`icons`, `at`: `{ taken }`), `settings.seeded` (`{ seeded }`).
+/// `{ changed }`), `icons.merge` (`icons`, `at`: `{ taken }`), `settings.seeded` (`{ seeded }`), `settings.start` (once the
+/// seed ran and what Margin knows was handed over: the themes' changes brought into line, `{ changed }`).
 ///
 /// # Safety
 /// `library` from [`margin_library_new`], not freed; `request` points to `len` readable bytes; on its thread.
@@ -380,6 +381,7 @@ pub unsafe extern "C" fn margin_library_call(
             json!({ "taken": app_settings::merge_icons(lib, &icons, at) })
         }
         "settings.seeded" => json!({ "seeded": app_settings::is_seeded(lib) }),
+        "settings.start" => json!({ "changed": app_settings::start(lib) }),
         other => json!({ "error": format!("bad request: {other:?} isn't one") }),
     };
     log.extend(lib.take_log());

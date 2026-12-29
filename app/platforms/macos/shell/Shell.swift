@@ -283,7 +283,11 @@ final class Shell: ExtensionLinkDelegate {
         startSafariNames()
         appsStart()
         let pages = options.root ?? OverlayPages.appRoot
-        DispatchQueue.global(qos: .utility).async { _ = Self.handFacts(from: pages) }
+        // The library stays on the main thread. Nothing waits for the file to be read.
+        let ready: @MainActor @Sendable () -> Void = { [weak self] in _ = self?.library.startChanges() }
+        DispatchQueue.global(qos: .utility).async {
+            if Self.handFacts(from: pages) { DispatchQueue.main.async(execute: ready) }
+        }
         // DEV-HOOK: heard only while MarginDevHooks is YES.
         if let on = options.devHooksOn, devHooks == nil {
             devHooks = DevHooks(world: self, isOn: on)
