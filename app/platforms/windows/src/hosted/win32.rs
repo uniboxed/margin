@@ -1982,6 +1982,13 @@ impl Runner {
                 if !done.outcome.requests.is_empty() {
                     self.input(json!({ "type": "edited" }));
                 }
+                // (A setting or a theme's change taken back, or changed in the list: as when Settings changes one.)
+                if ["settings", "themeSettings", "madeThemes"].iter().any(|c| done.changed.contains(*c)) {
+                    self.settings_changed();
+                    let _ = self.input(json!({ "type": "settingsChanged" }));
+                    self.keys_from_settings();
+                    self.draw();
+                }
                 if done.outcome.ok {
                     json!({ "ok": true, "result": done.outcome.result })
                 } else {
@@ -3356,8 +3363,13 @@ pub fn run(login: bool, link: Option<String>) -> i32 {
         OverlayFiles::default()
     });
     // (What Margin knows about itself, beside its page: scripts/facts.ts.)
-    if !files.get(margin_core::chat::facts::FILE).is_some_and(margin_core::chat::facts::set) {
+    let facts = files.get(margin_core::chat::facts::FILE);
+    if !facts.is_some_and(margin_core::chat::facts::set) {
         log::warn("hosted: what Margin knows about itself couldn't be read");
+    }
+    // (What can be changed of a theme is a part of it: the themes' lists of changes brought into line.)
+    if facts.is_some_and(margin_core::library::fields::set) {
+        margin_core::session::app_settings::start(&runner.library);
     }
     let weak = Rc::downgrade(&runner);
     // (Its own user data folder: an environment's arguments are one per folder. Chromium's occlusion

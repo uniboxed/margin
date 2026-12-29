@@ -22,13 +22,13 @@ use super::window_source::{
 };
 use crate::data::store::{DataProfile, DataStore};
 use crate::json::Object;
-use crate::library::Library;
+use crate::library::{Library, changes, fields, made_themes};
 
 pub const SETTINGS: &str = "settings";
 pub const THEME_SETTINGS: &str = "themeSettings";
 pub const SITE_ICONS: &str = "siteIcons";
 /// The themes made here, one per theme by its id (`made-…`): `{ name, base, … }`, `base` the built-in one it's drawn with
-/// (`Library::base_of`).
+/// (`Library::base_of`; library/made_themes.rs).
 pub const MADE_THEMES: &str = "madeThemes";
 /// The seed's marker: `imports.settings` (the import's own is `imports.done`).
 pub const IMPORTS: &str = "imports";
@@ -66,7 +66,7 @@ pub fn tail(lib: &Library, extra: &Object) -> String {
     format!("{},{}", settings_tail(lib, extra), icons_tail(lib))
 }
 
-/// Its settings (`"settings":{…}`): the Mac says the icons apart, only when they changed (MarginWindowController `sendState`).
+/// Its settings (`"settings":{…}`, and the themes made here, when there are any: `"madeThemes":[…]`): the Mac says the icons apart, only when they changed (MarginWindowController `sendState`).
 pub fn settings_tail(lib: &Library, extra: &Object) -> String {
     let mut s = drawn(lib);
     for (k, v) in extra {
@@ -74,7 +74,17 @@ pub fn settings_tail(lib: &Library, extra: &Object) -> String {
             s.insert(k.clone(), v.clone());
         }
     }
-    format!("\"settings\":{}", Value::Object(s))
+    let made = made_themes::listed(lib);
+    if made.is_empty() {
+        return format!("\"settings\":{}", Value::Object(s));
+    }
+    format!("\"settings\":{},\"madeThemes\":{}", Value::Object(s), Value::Array(made))
+}
+
+/// As Margin opens, after [`seed_once`] and once what can be changed of a theme is known (library/fields.rs `set`): the
+/// themes' lists and their settings brought into line (library/changes.rs `start`). True: something was written.
+pub fn start(lib: &Library) -> bool {
+    changes::start(lib)
 }
 
 /// Its site icons (`"favicons":{…}`).
@@ -84,19 +94,48 @@ pub fn icons_tail(lib: &Library) -> String {
 
 /// A change made in Margin's Settings (`updateSettings { patch }`, `updateThemeSettings { themeId, patch }`), kept at
 /// `at` (ms): only the items that changed written; a setting the rules drop (a null, a value past their limits) is
-/// deleted, so it's drawn as its default. True: something changed. Any other kind: nothing.
+/// deleted, so it's drawn as its default. Each is a row of the list of changes too, taken back there or with Margin's
+/// undo (library/changes.rs; `by: "asked"`, `wish`, `chat` in the payload: Ask's). True: something changed. Any other
+/// kind: nothing.
 pub fn perform(lib: &Library, kind: &str, payload: &Value, at: f64) -> bool {
     let patch = payload.get("patch").and_then(Value::as_object).cloned().unwrap_or_default();
+    let table = fields::now();
     let entries = match kind {
         "updateSettings" => {
-            let patch: Object = patch.into_iter().filter(|(k, _)| !NEVER_KEPT.contains(&k.as_str())).collect();
             let now = lib.live(SETTINGS);
-            diff(SETTINGS, &now, &update_settings(&now, &patch))
+            // Undo on a card can come much later. Keep anything changed since, just as the list and ⌘Z do.
+            let after = payload.get("after").and_then(Value::as_object);
+            let still = |k: &str| {
+                after.is_none_or(|a| a.get(k).is_some_and(|v| fields::same(now.get(k).unwrap_or(&Value::Null), v)))
+            };
+            let patch: Object =
+                patch.into_iter().filter(|(k, _)| !NEVER_KEPT.contains(&k.as_str()) && still(k)).collect();
+            if patch.is_empty() {
+                return false;
+            }
+            let next = update_settings(&now, &patch);
+            let mut entries = diff(SETTINGS, &now, &next);
+            if entries.is_empty() {
+                return false;
+            }
+            let (rows, undo) = changes::settings_by_hand(lib, table.as_deref(), &now, &next, payload, at);
+            entries.extend(rows);
+            if lib.apply(&entries, at).changed.is_empty() {
+                return false;
+            }
+            if let Some(undo) = undo {
+                lib.keep_undo(undo, "", payload, at);
+            }
+            return true;
         }
         "updateThemeSettings" => {
             let Some(theme) = payload.get("themeId").and_then(Value::as_str).filter(|t| !t.is_empty()) else {
                 return false;
             };
+            // (Its options are its list's: the change is a row there, and these are what the rows make.)
+            if let Some(t) = table {
+                return changes::by_hand(lib, t, theme, &patch, payload, at);
+            }
             let now = lib.live(THEME_SETTINGS);
             diff(THEME_SETTINGS, &now, &update_theme_settings(&now, theme, &patch))
         }

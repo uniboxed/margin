@@ -2030,7 +2030,9 @@ impl Machine {
             }
             _ => {
                 let names = Names { ids: &self.ids, new: now.new.clone() };
-                match carry::plan(&step, &names, w, &now.wish, &self.talk.id) {
+                // All the steps of one wish share a place in the list of changes.
+                let chat = format!("{}:{n}", self.talk.id);
+                match carry::plan(&step, &names, w, &now.wish, &chat) {
                     Err(why) => self.refused(&todo, &why, w, out),
                     Ok(mut plan) => {
                         self.said.opened += steps::opened(&step, &self.ids, w);
