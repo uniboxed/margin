@@ -38,6 +38,7 @@
 .duolingo .margin-sidebar .active > .icon { color: var(--key); }
 .duolingo .margin-sidebar .active > .icon:hover { background: color-mix(in srgb, var(--accent) 30%, var(--snow)); color: var(--key); }
 .duolingo .margin-sidebar .icon:active { transform: translateY(2px); }
+.duolingo .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .duolingo .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: inherit; }
 .duolingo .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 40px; }
 .duolingo .margin-sidebar :is(.icon, .row-sound, .clear):focus-visible { outline: 3px solid var(--key); outline-offset: -2px; }

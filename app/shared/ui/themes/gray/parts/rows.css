@@ -49,6 +49,7 @@
 .gray .margin-sidebar .icon:active::before { box-shadow: var(--pressed); }
 .gray .margin-sidebar .icon:focus-visible { outline: 1px dotted var(--words); outline-offset: -1px; }
 .arcadia.gray .margin-sidebar .icon svg.k-i { position: relative; width: 16px; height: 16px; pointer-events: none; }
+.gray .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .gray .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .gray .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 27px; }
 .gray .margin-sidebar .row-sound { order: 1; flex: none; display: grid; place-items: center; width: 20px; height: 24px; margin-left: auto; padding: 0; border-radius: 0; color: var(--words); }

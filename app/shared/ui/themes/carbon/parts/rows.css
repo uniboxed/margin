@@ -85,6 +85,7 @@
 .arcadia.carbon .margin-sidebar .icon svg.k-i { width: 16px; height: 16px; opacity: 1; }
 :where(.carbon) .margin-sidebar .icon:hover { background: var(--c-press); }
 :where(.carbon) .margin-sidebar .icon:active { background: var(--c-strong); }
+:where(.carbon) .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 :where(.carbon) .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 :where(.carbon) .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 40px; }
 :where(.carbon) .margin-sidebar :is(.icon, .row-sound, .pin-home, .scroll-jump, .clear):focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }

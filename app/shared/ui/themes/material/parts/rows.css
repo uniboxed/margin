@@ -46,6 +46,7 @@
 .material .margin-sidebar :is(.icon, .row-sound):hover { background: var(--k-press); }
 .material .margin-sidebar :is(.icon, .row-sound):active { border-radius: 8px; }
 .material .margin-sidebar :is(.icon, .row-sound):focus-visible { outline: 3px solid var(--ring); outline-offset: -3px; }
+.material .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .material .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: visible; }
 .material .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 38px; }
 .material .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ .icon { visibility: hidden; }
