@@ -326,6 +326,11 @@ pub unsafe extern "C" fn margin_library_call(
             json!({})
         }
         "rev" => json!({ "rev": lib.stored_rev() }),
+        "themes" => {
+            let ids = o.get("ids").and_then(Value::as_array).cloned().unwrap_or_default();
+            lib.set_themes(ids.iter().filter_map(Value::as_str));
+            json!({})
+        }
         "perform" => {
             let payload = o.get("payload").cloned().unwrap_or_else(|| Value::Object(Map::new()));
             lib.perform(s(o, "action"), &payload).to_json()

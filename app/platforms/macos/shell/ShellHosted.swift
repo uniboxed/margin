@@ -297,6 +297,7 @@ extension Shell {
         // for the ordering way; unset or anything else: its level, the ordering way if the window server doesn't hold it.)
         if !o.harness, windowOptions == nil, UserDefaults.standard.string(forKey: FrontMechanism.key) == FrontMechanism.order.rawValue { o.front = .order }
         let source = makeHostedSource()
+        sayThemesToLibrary()
         StartTrace.mark("the library's session made")
         let windows = MarginWindows(pages: pages, source: source, options: o)
         windows.theme = { [weak self] _, own in self?.hostedTheme(spaceTheme: own) }

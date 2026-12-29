@@ -387,6 +387,7 @@ extension Shell {
     // The index changed: every Margin window and every linked copy told; and the theme store's page, if it was shown, what each
     // store theme is now (installed, an update, yours).
     func themesListChanged() {
+        sayThemesToLibrary()
         marginWindows?.tellThemes()
         for entry in links.values { themesTellCopy(entry) }
         if userThemes.storeShown?["state"] as? String == "ready" {
@@ -395,6 +396,8 @@ extension Shell {
             marginWindows?.tell(jsonString(shown.merging(["type": "themeStore"]) { $1 }) ?? "{}")
         }
     }
+
+    func sayThemesToLibrary() { library.setThemes(userThemes.store.list().compactMap { $0["id"] as? String }) }
 
     // What a store request came to, for the Settings line `key` (a field's id): `{ type: "themeStoreResult", key, ok,
     // message?, data? }` (the page words what was done).

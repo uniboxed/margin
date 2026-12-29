@@ -162,7 +162,8 @@ impl Core {
             "space": space,
             "spaceName": space.as_deref().map(|s| self.space_name(s)),
             "emoji": text(&its, "emoji"),
-            "color": text(&its, "color"),
+            // (None where its color is one picked for a background it isn't shown with any more: the theme's own, as its window.)
+            "color": if its.get("painted") == Some(&Value::Bool(true)) { String::new() } else { text(&its, "color") },
             "background": its.get("background").cloned().unwrap_or(Value::Null),
             "spaces": spaces,
             "key": QUICK_OPEN_KEY,

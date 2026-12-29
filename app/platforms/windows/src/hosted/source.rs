@@ -138,6 +138,12 @@ impl Source {
         serde_json::to_string(&self.themes.list()).unwrap_or_else(|_| "[]".into())
     }
 
+    /// The library told which imported themes there are (`Library::set_themes`), at start and as they change.
+    pub fn say_themes(&self, lib: &Library) {
+        let list = self.themes.list();
+        lib.set_themes(list.iter().filter_map(|t| t.get("id")?.as_str()));
+    }
+
     /// A theme the page checked and the person chose to use (`theme.save`), stored (the core's `ThemeStore::save`): its
     /// id and size; else why not, in words for the page.
     pub fn save_theme(&mut self, value: &Object, now_ms: f64) -> Result<(String, i64), String> {

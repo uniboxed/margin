@@ -52,6 +52,7 @@ fn made() -> LibState {
                 profiles: Default::default(),
                 theme: theme.map(s),
                 background: None,
+                painted: false,
                 looks: Default::default(),
             })
         };
@@ -83,6 +84,7 @@ fn made() -> LibState {
     .collect();
     LibState {
         theme: None,
+        added: None,
         spaces: Rc::new(vec![
             space("b", "B", "✨", "#00b894", "safari", None, Some("Bad")),
             space("a", "A", "", "", "chrome", Some(""), None),

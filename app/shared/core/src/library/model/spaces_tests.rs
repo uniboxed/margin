@@ -12,6 +12,19 @@ fn lib(v: Value) -> LibState {
     state_of(v.as_object().unwrap(), &CodePointOrder)
 }
 
+/// `update_space` with nothing said of `painted`.
+fn update_space(
+    s: &LibState,
+    id: &str,
+    name: Arg<'_>,
+    emoji: Arg<'_>,
+    color: Arg<'_>,
+    theme: Arg<'_>,
+    background: Arg<'_>,
+) -> LibState {
+    super::update_space(s, id, name, emoji, color, theme, background, Arg::Undefined)
+}
+
 fn space_ids(s: &LibState) -> Vec<&str> {
     s.spaces.iter().map(|sp| &*sp.id).collect()
 }
@@ -296,6 +309,94 @@ fn a_theme_and_a_background_given_together() {
     let again =
         update_space(&next, "a", Arg::Str("A"), Arg::Undefined, Arg::Str("#00aa55"), Arg::Str("pixel"), Arg::Undefined);
     assert_eq!(look(&again).1, "#ff8800");
+}
+
+#[test]
+fn a_color_picked_for_a_background_is_not_what_the_next_theme_is_drawn_in() {
+    let paint = |s: &LibState| (s.spaces[0].color.to_string(), s.spaces[0].painted);
+    let said = |s: &LibState, color: &str, background: Value, painted: bool| {
+        let (bg, painted) = (Arg::Value(&background), Value::Bool(painted));
+        super::update_space(
+            s,
+            "a",
+            Arg::Undefined,
+            Arg::Undefined,
+            Arg::Str(color),
+            Arg::Undefined,
+            bg,
+            Arg::Value(&painted),
+        )
+    };
+    let s = painted(&three(), "#ff8800", json!({ "colors": ["#ff8800", "#00aa55"] }));
+    assert_eq!(paint(&s), ("#ff8800".into(), false), "shown with that background: the window's");
+    let dots = themed(&s, Some("dots"));
+    assert_eq!(paint(&dots), ("#ff8800".into(), true), "still known by it, not drawn in it");
+    assert!(themed(&dots, Some("luna")).spaces[0].painted, "nor in the one after that");
+    assert_eq!(paint(&themed(&dots, Some("pixel"))), ("#ff8800".into(), false), "back as it was");
+    // A color of the space's own is what each theme is drawn in, as ever.
+    let own = painted(&three(), "#111111", json!(null));
+    assert!(!themed(&own, Some("dots")).spaces[0].painted);
+    let picture = painted(&three(), "#111111", json!({ "colors": ["#ff8800"] }));
+    assert!(!themed(&picture, Some("dots")).spaces[0].painted, "a color that isn't the background's");
+    // The background taken away: said, or by what was there.
+    assert_eq!(paint(&said(&s, "#ff8800", json!(null), true)), ("#ff8800".into(), true));
+    assert_eq!(paint(&painted(&s, "#ff8800", json!(null))), ("#ff8800".into(), true));
+    assert_eq!(paint(&said(&s, "#111111", json!(null), false)), ("#111111".into(), false), "the one it had before");
+    // A color picked for the space again: its own.
+    let same = super::update_space(
+        &dots,
+        "a",
+        Arg::Undefined,
+        Arg::Undefined,
+        Arg::Str("#ff8800"),
+        Arg::Undefined,
+        Arg::Undefined,
+        Arg::Value(&json!(false)),
+    );
+    assert_eq!(paint(&same), ("#ff8800".into(), false));
+    assert_eq!(paint(&painted(&dots, "#0044ff", json!(null))), ("#0044ff".into(), false));
+    let named =
+        update_space(&dots, "a", Arg::Str("New"), Arg::Undefined, Arg::Str("#ff8800"), Arg::Undefined, Arg::Undefined);
+    assert!(named.spaces[0].painted, "a new name, its color sent with it: nothing changed");
+    // Never with a background's colors, whatever's said; with a light or dark alone, as it was.
+    assert!(!said(&dots, "#0044ff", json!({ "colors": ["#0044ff"] }), true).spaces[0].painted);
+    assert!(said(&dots, "#ff8800", json!({ "colors": [], "appearance": "dark" }), true).spaces[0].painted);
+    // Remembered with a theme, as the rest.
+    let back = themed(&themed(&dots, Some("luna")), Some("dots"));
+    assert!(back.spaces[0].painted && back.spaces[0].looks.iter().any(|l| &*l.theme == "luna" && l.painted));
+}
+
+#[test]
+fn a_space_that_names_a_theme_margin_hasn_t() {
+    let gone = LibState {
+        added: Some(Rc::new(["mine".into()].into())),
+        ..lib(json!({ "spaces": { "a": { "name": "A", "order": 0, "theme": "gone", "color": "#ff8800",
+            "background": { "colors": ["#ff8800"] } } } }))
+    };
+    assert_eq!(&*gone.theme_of(&gone.spaces[0]), "arcadia", "as it's drawn");
+    // Its name changed in the space editor, which sends no theme then.
+    let named = update_space(
+        &gone,
+        "a",
+        Arg::Str("New"),
+        Arg::Undefined,
+        Arg::Str("#ff8800"),
+        Arg::Value(&Value::Null),
+        Arg::Undefined,
+    );
+    assert_eq!((look(&named).0, named.spaces[0].theme.as_deref()), (Some("#ff8800".into()), None), "it stays");
+    let forgotten = forget_theme(&gone, "gone");
+    assert_eq!(look(&forgotten).0, Some("#ff8800".into()), "already gone: keep the fallback's background");
+    let back = themed(&themed(&gone, Some("dots")), Some("arcadia"));
+    assert_eq!(look(&back).0, Some("#ff8800".into()), "and comes back with the theme it was seen in");
+    // Added after all: another theme for the space, with its own ground; gone again, the one before.
+    let there = set_added(&gone, Rc::new(["mine".into(), "gone".into()].into()));
+    assert_eq!((look(&there).0, &*there.theme_of(&there.spaces[0])), (None, "gone"));
+    assert_eq!(look(&set_added(&there, Rc::default())).0, Some("#ff8800".into()));
+    assert!(set_added(&gone, Rc::default()).spaces[0].background.is_some(), "one no space names: nothing");
+    // The profile's, gone the same way, isn't a space's either.
+    let profile = LibState { theme: Some("gone".into()), ..themed(&gone, None) };
+    assert_eq!(look(&set_profile_theme(&profile, Some("dots".into()))).2, vec!["arcadia".to_string()]);
 }
 
 #[test]

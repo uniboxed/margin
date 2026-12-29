@@ -138,7 +138,7 @@ fn opt(o: &mut Map<String, Value>, key: &str, v: Option<&str>) {
     }
 }
 
-/// LT:141: `{ name, emoji, color, order: i, browser, profile, profiles?, theme?, background?, backgrounds? }`.
+/// LT:141: `{ name, emoji, color, order: i, browser, profile, profiles?, theme?, background?, painted?, backgrounds? }`.
 #[derive(PartialEq)]
 struct SpaceRow<'a> {
     name: &'a str,
@@ -150,6 +150,7 @@ struct SpaceRow<'a> {
     profiles: &'a BTreeMap<Str, Str>,
     theme: Option<&'a str>,
     background: Option<&'a Background>,
+    painted: bool,
     looks: &'a [Look],
 }
 
@@ -169,6 +170,9 @@ impl Row for SpaceRow<'_> {
         opt(&mut o, "theme", self.theme);
         if let Some(b) = self.background {
             o.insert("background".into(), b.value());
+        }
+        if self.painted {
+            o.insert("painted".into(), Value::Bool(true));
         }
         if !self.looks.is_empty() {
             o.insert("backgrounds".into(), self.looks.iter().map(Look::value).collect());
@@ -423,6 +427,7 @@ fn space_rows(s: &LibState) -> Rows<'_, SpaceRow<'_>> {
                     profiles: &sp.profiles,
                     theme: sp.theme.as_deref().filter(|t| theme_id_ok(t)),
                     background: sp.background.as_deref(),
+                    painted: sp.painted,
                     looks: &sp.looks,
                 },
             )

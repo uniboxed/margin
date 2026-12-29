@@ -768,6 +768,37 @@ fn a_picture_of_a_theme_the_space_has_left_is_kept_and_back_with_it_after_a_rest
 }
 
 #[test]
+fn the_themes_people_added_are_told_and_a_space_naming_one_that_isn_t_there_keeps_its_background() {
+    let dir = temp();
+    let (lib, seen, _) = library(dir.path(), false);
+    let made = lib.perform("createSpace", &json!({ "name": "A", "color": "#ff8800", "theme": "mine" }));
+    let id = made.outcome.result["spaceId"].as_str().unwrap().to_string();
+    let orange = json!({ "colors": ["#ff8800"] });
+    lib.perform("renameSpace", &json!({ "spaceId": id, "background": orange }));
+    let theme = || lib.state().theme_of(&lib.state().spaces[0]).to_string();
+    let has = || lib.state().spaces[0].background.is_some();
+    assert_eq!(theme(), "mine", "not said yet: each one named is taken to be there");
+    let rev = lib.stored_rev();
+    lib.set_themes(["other"]);
+    assert_eq!(
+        (theme().as_str(), has(), lib.stored_rev()),
+        ("arcadia", true, rev),
+        "as it starts: read anew, nothing written"
+    );
+    lib.perform("renameSpace", &json!({ "spaceId": id, "name": "B", "color": "#ff8800", "theme": null }));
+    assert!(has(), "renamed: its background stays");
+    lib.perform("setSpaceTheme", &json!({ "spaceId": id, "theme": "other" }));
+    assert!(!has());
+    // Removed: the space has what it had in the one it goes back to.
+    seen.take();
+    lib.set_themes([]);
+    assert_eq!(seen.take(), ["now", "changed spaces"], "the other windows are told too");
+    assert_eq!((theme().as_str(), has()), ("arcadia", true));
+    lib.set_themes(["other"]);
+    assert_eq!((theme().as_str(), has()), ("other", false), "there again: as any other theme it's given");
+}
+
+#[test]
 fn a_library_that_didnt_load_removes_no_picture() {
     // A later format's set (a newer Margin's): the store leaves it alone, so the library shows no spaces of it.
     let dir = temp();

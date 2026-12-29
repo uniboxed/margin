@@ -10,7 +10,8 @@
 //! - The settings drawn before this store are seeded once (`imports.settings`), only from a profile's set that's really
 //!   there, never over what the store already had.
 //!
-//! The library's rules never read these collections: they reach the UI through the state's tail.
+//! They reach the UI through the state's tail. The library's rules read one of them, the profile's theme (a space's with none of
+//! its own: `LibState::theme_of`): a change of it changes the spaces' backgrounds in the same save (`spaces_in`).
 
 use std::collections::BTreeMap;
 

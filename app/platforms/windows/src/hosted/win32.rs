@@ -1914,8 +1914,9 @@ impl Runner {
         }
     }
 
-    /// The imported themes' list told to Margin's page again (Settings lists them).
+    /// The imported themes' list told to the library, and to Margin's page again (Settings lists them).
     fn themes_changed(&self) {
+        self.source.borrow().say_themes(&self.library);
         let list = self.source.borrow().themes_list();
         for w in self.desk.windows.borrow().clone() {
             w.tell(&format!(r#"{{"type":"themes","list":{list}}}"#));
@@ -2944,6 +2945,7 @@ pub fn run(login: bool, link: Option<String>) -> i32 {
     }
     // (Margin's own settings in the library's set: seeded once from what a window drew before, said in the log.)
     source.seed(&library, wall_ms(), &|t| log::note(format!("hosted: {t}")));
+    source.say_themes(&library);
     let key_bindings = source.key_bindings(&library);
     let runner = Rc::new(Runner {
         desk: desk.clone(),

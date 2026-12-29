@@ -341,3 +341,25 @@ fn without_callbacks_library_swifts_defaults() {
     // SAFETY: from margin_library_new, freed once.
     unsafe { margin_library_free(l) };
 }
+
+#[test]
+fn the_themes_margin_has_said_through_the_ffi() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let root = dir.path().to_string_lossy().to_string();
+    // SAFETY: the root's bytes; no ctx needed.
+    let l =
+        unsafe { margin_library_new(root.as_ptr(), root.len(), false, std::ptr::null_mut(), None, None, None, None) };
+    let ask =
+        |action: &str, payload: Value| lib_call(l, json!({ "type": "perform", "action": action, "payload": payload }));
+    let made = ask("createSpace", json!({ "name": "A", "color": "#ff8800", "theme": "gone" }));
+    let id = made["result"]["spaceId"].clone();
+    ask("renameSpace", json!({ "spaceId": id, "background": { "colors": ["#ff8800"] } }));
+    assert_eq!(lib_call(l, json!({ "type": "themes", "ids": ["mine", 5] })), json!({}));
+    let named = ask("renameSpace", json!({ "spaceId": id, "name": "B", "theme": null }));
+    assert_eq!(named["ok"], json!(true));
+    let set = margin_core::data::store::DataStore::new(dir.path()).flat().load(&margin_core::data::library::key());
+    let space = set.expect("stored").set.item("spaces", id.as_str().expect("an id")).and_then(|i| i.value.clone());
+    assert_eq!(space.expect("kept")["background"]["colors"], json!(["#ff8800"]), "a theme that isn't there: no change");
+    // SAFETY: from margin_library_new, freed once.
+    unsafe { margin_library_free(l) };
+}
