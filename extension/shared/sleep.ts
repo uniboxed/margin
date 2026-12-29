@@ -63,9 +63,18 @@ export function siteList(input: unknown): string[] {
   }
   return out;
 }
+// A whole address or port can name a local server. Otherwise a word on its own is only a site if already saved.
+// Compare a number as it was typed: URL expands a short one (1.2 becomes 1.0.0.2), even with a port.
+function typedHost(host: string, address: string, local: boolean): boolean {
+  if (host.startsWith('[')) return true;
+  if (/^[\d.]+$/.test(host)) return address.replace(/:\d+$/, '').replace(/\.$/, '') === host;
+  return (local || host === 'localhost' || host.includes('.'))
+    && host.split('.').every((label) => /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label));
+}
+
 /**
  * The same as a person types it, in Settings: `sites`, only addresses (a name with a dot, localhost, or a whole address
- * with its http://); `wrong`, what isn't one, words that stand together together ("not a site" is one thing that's
+ * with its http://); `wrong`, what isn't one, words that belong together ("not a site" is one thing that's
  * wrong, not three sites); `ports`, the sites kept that had a port, which the list doesn't look at. (`saved`: the ones it has, whatever they look like.)
  */
 export function typedSites(input: string, saved: readonly string[] = []): { sites: string[], wrong: string[], ports: string[] } {
@@ -75,11 +84,11 @@ export function typedSites(input: string, saved: readonly string[] = []): { site
     let words: string[] = [];
     const flush = () => { if (words.length) add(wrong, words.join(' ')); words = []; };
     for (const word of part.trim().split(/\s+/).filter(Boolean)) {
-      const host = hostOf(word), port = /^(?:[a-z][a-z0-9+.-]*:\/\/)?[^/?#]*:\d+(?:[/?#]|$)/i.test(word);
-      const whole = /^https?:\/\//i.test(word);
-      // (Digits and dots alone: only a whole one, 192.168.0.1; `new URL` reads 1.2 as 1.0.0.2.)
-      const real = !!host && (whole || saved.includes(host) || port || host === 'localhost' || host.startsWith('[') || (/^[\d.]+$/.test(host) ? word.startsWith(host) : /[^.]\.[^.]*[a-z][^.]*$/.test(host)));
-      if (!real || (!whole && /^[a-z][a-z0-9+.-]*:\/\//i.test(word))) { words.push(word); continue; }
+      const host = hostOf(word), whole = /^https?:\/\//i.test(word);
+      const address = word.replace(/^https?:\/\//i, '').split(/[/?#]/, 1)[0], port = /:\d+$/.test(address);
+      // An email would be read as a login at that site.
+      if (!host || !address || address.includes('@') || (!whole && /^[a-z][a-z0-9+.-]*:\/\//i.test(word))
+        || (!saved.includes(word.toLowerCase()) && !typedHost(host, address, whole || port))) { words.push(word); continue; }
       flush();
       add(sites, host);
       if (port) add(ports, host);
