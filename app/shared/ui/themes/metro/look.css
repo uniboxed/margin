@@ -62,11 +62,11 @@
    it goes to the page's own ink. Everywhere the accent is set: the
    window, and the copy of a space sliding in.) */
 .arcadia.metro,
-.arcadia.metro .m-swipe-ghost,
+.arcadia.metro :is(.m-swipe-ghost, .m-space-coming),
 .arcadia.metro .margin-sidebar { --fill: color-mix(in srgb, var(--accent) 80%, #000); --accent-ink: light-dark(color-mix(in srgb, var(--accent) 76%, #000), color-mix(in srgb, var(--accent) 80%, #fff)); }
 @supports (color: oklch(from red min(l, .5) c h)) {
   .arcadia.metro,
-.arcadia.metro .m-swipe-ghost,
+.arcadia.metro :is(.m-swipe-ghost, .m-space-coming),
 .arcadia.metro .margin-sidebar { --fill: light-dark(oklch(from var(--accent) min(l, .54) c h), oklch(from var(--accent) clamp(.36, l, .54) c h)); --accent-ink: light-dark(oklch(from var(--accent) min(l, .5, c * 12) c h), oklch(from var(--accent) max(l, .76, 1 - c * 6) min(c, .16) h)); }
 }
 /* On a space's own colors or its picture: that ground's ink. */

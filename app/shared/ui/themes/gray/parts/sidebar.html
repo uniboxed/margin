@@ -1,0 +1,35 @@
+  <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+    <!-- part: top -->
+
+    <!-- part: address -->
+
+    <!-- part: favorites -->
+
+    <!-- part: create-space -->
+
+    <!-- The tree's box stays; what's in it slides, cut at its bevel. -->
+    <div class="g-tree">
+      <div class="g-cut" data-swipe-box>
+        <div class="space-pane">
+          <!-- part: title -->
+
+          <!-- (Edited from the Library's Spaces: on the space's card there.) -->
+          <m-if test="library.editing"><m-else><m-editor class="editor-slot"></m-editor></m-else></m-if>
+
+          <!-- part: rows -->
+        </div>
+      </div>
+    </div>
+
+    <!-- part: player -->
+
+    <!-- part: update -->
+
+    <!-- What's being downloaded and what just was: Margin's own cards (their names are never a theme's). -->
+    <div class="downloads-slot"></div>
+
+    <!-- part: bottom -->
+
+    <!-- Resize handle: the sidebar's edge by the page. -->
+    <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
+  </aside>

@@ -3,7 +3,7 @@
     <div class="address-bar">
       <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
         <!-- icon: search --><svg class="line-icon shadcn-find" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg>
-        <span class="shadcn-crumb" aria-hidden="true">{{space.name}}</span>
+        <span class="shadcn-crumb" data-swipe-swap aria-hidden="true">{{space.name}}</span>
         <!-- icon: chevron-right --><svg class="line-icon shadcn-sep" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg>
         <m-if test="address.host">
           <span class="host">{{address.host}}</span>

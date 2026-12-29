@@ -21,7 +21,8 @@
 .arcadia.linear:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--ground); pointer-events: none; }
 
 /* The head: the space at the left (it slides with its space), search and New Tab at the right. */
-.linear .ln-head { container-type: inline-size; flex: none; height: var(--head); margin: 0 0 10px; padding-right: 64px; }
+.linear .ln-top { flex: none; height: var(--head); margin: 0 64px 10px 0; }
+.linear .ln-head { container-type: inline-size; height: 100%; }
 .linear .ln-tools { position: absolute; z-index: 2; top: 0; right: var(--pad); display: flex; align-items: center; gap: 4px; height: var(--head); }
 .linear .ln-tool { position: relative; display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 28px; padding: 0; border-radius: 14px; color: var(--muted); }
 .arcadia.linear .margin-sidebar .ln-tool svg.k-i { width: 16px; height: 16px; opacity: 1; pointer-events: none; }
@@ -35,7 +36,7 @@
 .linear .margin-sidebar.m-settling .ln-head { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
 .linear .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
 .linear .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
-.arcadia.linear.creating .margin-sidebar :is(.space-pane, .ln-head, .ln-tools) { display: none; }
+.arcadia.linear.creating .margin-sidebar :is(.space-pane, .ln-top, .ln-tools) { display: none; }
 
 /* The edge by the page, to drag: a hairline of violet while the pointer has it. */
 .linear .resizer { position: absolute; z-index: 2; top: 0; right: -6px; width: 12px; height: 100%; cursor: col-resize; touch-action: none; }

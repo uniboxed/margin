@@ -7,8 +7,8 @@
       </m-window-controls>
       <m-drag-region class="spacer"></m-drag-region>
       <span class="caption" aria-hidden="true">
-        <span class="caption-page docked-only"><m-if test="tab.title"><m-if test="tab.icon"><img class="caption-icon" alt="" m-icon="{{tab.icon}}"></m-if><span class="caption-words">{{tab.title}}</span><m-else><span class="caption-words">{{space.name}}</span></m-else></m-if></span>
-        <span class="caption-words caption-space">{{space.name}}</span>
+        <span class="caption-page docked-only"><m-if test="tab.title"><m-if test="tab.icon"><img class="caption-icon" alt="" m-icon="{{tab.icon}}"></m-if><span class="caption-words">{{tab.title}}</span><m-else><span class="caption-words" data-swipe-swap>{{space.name}}</span></m-else></m-if></span>
+        <span class="caption-words caption-space" data-swipe-swap>{{space.name}}</span>
       </span>
       <m-if test="window.pinnedOpen">
         <button class="keep-open" data-help="Auto-hide the sidebar" aria-label="Auto-hide the sidebar" aria-pressed="true" m-action="sidebar.toggle">

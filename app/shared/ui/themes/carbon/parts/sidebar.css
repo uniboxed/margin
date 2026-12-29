@@ -89,4 +89,5 @@
 .arcadia.carbon[m-background] .margin-sidebar .favorite-tile { box-shadow: 0 0 0 1px var(--c-rule); }
 /* (One space's background comes in as another goes: what lies on it clears as far as it has come.) */
 .arcadia.carbon:is([m-space-blend-background], [m-space-blend-appearance]) .margin-sidebar { --tile: transparent; }
-.arcadia.carbon:is([m-space-blend-background], [m-space-blend-appearance]) .margin-sidebar .favorites { background: none; }
+.arcadia.carbon:is([m-space-blend-background], [m-space-blend-appearance]) .margin-sidebar .favorites { overflow: clip; background: none; }
+.arcadia.carbon:is([m-space-blend-background], [m-space-blend-appearance]) .margin-sidebar .favorite-tile { box-shadow: 1px 0 var(--c-rule), 0 1px var(--c-rule); }

@@ -52,7 +52,7 @@ import { createSpaceSwipe, settle, rubberBand, settleArc, rubberBandArc, rubberB
 import { createSwipeFeedback } from '../swipe-feedback.ts';
 import { View } from '../render.ts';
 import { spaceShowsSplit } from '../picks.ts';
-import { closeSlot, openSlot, panesOf, type SwipeSlot } from '../swipe-slot.ts';
+import { closeSlot, openSlot, panesOf, staysOf, type SwipeSlot } from '../swipe-slot.ts';
 
 export const SETTLE_MS = 220;
 // (A theme's own settle, without Arc's or Dia's feel: about the ease-out themes give it, for what's drawn beside it.)
@@ -153,7 +153,7 @@ export function installSwipe(rt: Rt) {
   // yet; `requested`: the space asked of the copy for it (at the lift, before the slide is in), `asked` that request
   // (its own switch as it lands takes it, never asking again: ui/runtime.ts switchSpace); `spring` and
   // `settledAt`: the settle under way (its curve, when it began, its `token`: a caught one's end never comes).
-  let swiping: { el: HTMLElement, neighbours: Record<string, string | undefined>, width: number, base: { offset: number, events: number }, settling: boolean, frame: number, offset: number, panes: HTMLElement[], bases: { left: number, top: number, width: number, height: number }[], ghosts: Record<string, HTMLElement[] | null>, slot: SwipeSlot, target: string | null, dispatched: boolean, arc: boolean, scale: number, response: number, haptics: boolean, shown: number, feedback: ReturnType<typeof createSwipeFeedback>,
+  let swiping: { el: HTMLElement, neighbours: Record<string, string | undefined>, width: number, base: { offset: number, events: number }, settling: boolean, frame: number, offset: number, panes: HTMLElement[], bases: { left: number, top: number, width: number, height: number }[], ghosts: Record<string, HTMLElement[] | null>, swaps: Record<string, HTMLElement[]>, turned: Turned | null, slot: SwipeSlot, target: string | null, dispatched: boolean, arc: boolean, scale: number, response: number, haptics: boolean, shown: number, feedback: ReturnType<typeof createSwipeFeedback>,
     anchor: string | null, origin: number, rebase: boolean, caught: boolean, requested: string | null, asked: Promise<unknown> | null, spring: ReturnType<typeof springArc> | null, settledAt: number, token: number, blendFrame: number,
     /** The ends (Arc's): `endsArc` the theme asks for them, `libEnd` the Library's end (-1: before the first space; 1,
      *  the sidebar on the right: past the last, the pull then past the first), `libOpen` swiped from the Library, `creating` from Create a Space; `armed` the pull past PULL_ARM; `libFrame` the Library's settle; `libBase` the page's place before the Library moved it (its insets' left and right), `resizing` the host told the page area is moving (`setLibrary`). */
@@ -166,6 +166,8 @@ export function installSwipe(rt: Rt) {
   // with TOUCH_SLACK_MS. The new tracker has no gesture to continue.
   const phases = wheelPhases(doc);
   let lastWheel = -Infinity;
+  // What of the window has turned to the space coming in (`turn`): its parts that stay, and what's put in the place of its own words.
+  type Turned = { id: string, stays: HTMLElement[], swaps: { was: HTMLElement, display: string, copy: HTMLElement }[] };
   // The page moved by a slide of ours (the Library's, into Spaces or out), told to the host once for all of them:
   // `sidebar.resizing` on as the first starts moving it, off as the last is over. Each slide said its own before, and
   // the host keeps one: two at once (a trackpad swipe begun during Spaces' slide), the first over turned the live follow
@@ -188,7 +190,8 @@ export function installSwipe(rt: Rt) {
   // its moving parts copied, and its theme root's custom properties as drawn for it, its colour among them); null: it
   // can't be. The page's work of a swipe's first move (10-18 ms on the Mac, 2026-12-11), so done ahead where it can be
   // (`prepare`).
-  type Made = { sources: HTMLElement[], props: [string, string][] };
+  // (`swaps`: what the window says of its space outside of them, a name in its title bar: `data-swipe-swap`.)
+  type Made = { sources: HTMLElement[], swaps: HTMLElement[], props: [string, string][] };
   function render(id: string): Made | null {
     const model = rt.spaceView?.(id);
     if (!model) return null;
@@ -205,9 +208,11 @@ export function installSwipe(rt: Rt) {
       const panes = panesOf(root);
       const nested = panes.some((p) => p.parentElement?.closest('[data-swipe-pane], .space-pane, .swipes'));
       const sources = nested ? panes.map((p) => p.cloneNode(true) as HTMLElement) : panes;
+      const swaps = [...root.querySelectorAll<HTMLElement>('[data-swipe-swap]')];
       v.destroy();
       if (!nested) for (const p of panes) p.remove();
-      return { sources, props };
+      for (const el of swaps) el.remove();
+      return { sources, swaps, props };
     } catch { return null; }
   }
   // The neighbours' copies made ahead, as Dia keeps its neighbour pages loaded (PagingContainerViewController's
@@ -274,6 +279,14 @@ export function installSwipe(rt: Rt) {
     if (ahead) rt.next?.warmUp();
     if (ahead) rt.next?.readThemes(spaces.map((sp, i) => ({ id: sp.id, far: Math.abs(i - at) })).sort((a, b) => a.far - b.far).map((sp) => sp.id));
   }
+  // A copy is only a picture of its space, in that space's own colours.
+  function dressed(el: HTMLElement, props: [string, string][]) {
+    el.removeAttribute('id');
+    el.setAttribute('aria-hidden', 'true');
+    el.setAttribute('inert', '');
+    for (const [name, value] of props) el.style.setProperty(name, value);
+    return el;
+  }
   function ghost(s: NonNullable<typeof swiping>, dir: string) {
     if (s.ghosts[dir] !== undefined) return;
     s.ghosts[dir] = null;
@@ -284,18 +297,15 @@ export function installSwipe(rt: Rt) {
     if (!m || m.sources.length !== s.panes.length) return;
     const { sources, props } = m;
     const copies: HTMLElement[] = [];
+    for (const el of s.swaps[dir] = m.swaps) dressed(el, props);
     s.panes.forEach((p, i) => {
       const copy = sources[i];
       if (!p.parentNode) return;
-      copy.removeAttribute('id');
-      copy.setAttribute('aria-hidden', 'true');
-      copy.setAttribute('inert', '');
-      copy.classList.add('m-swipe-ghost');
-      for (const [name, value] of props) copy.style.setProperty(name, value);
+      dressed(copy, props).classList.add('m-swipe-ghost');
       const b = s.bases[i];
       // (Its whole box the part's, `b` its border box: a part sized by its content box, padded, drawn as wide.)
       Object.assign(copy.style, { position: 'absolute', top: `${b.top}px`, left: `${b.left + Number(dir) * s.width}px`, width: `${b.width}px`, height: `${b.height}px`, boxSizing: 'border-box', margin: '0', pointerEvents: 'none', visibility: '' });
-      s.slot.box.append(copy);
+      s.slot.holders[i].append(copy);
       copies.push(copy);
     });
     s.ghosts[dir] = copies;
@@ -350,11 +360,37 @@ export function installSwipe(rt: Rt) {
     setPull(s, s.endsArc && !s.libOpen && !s.creating && !s.neighbours[-s.libEnd] && pull > 0 ? pull : 0);
     if (blend && lib === null) { blendAt(s, shown); markAt(s, shown); }
   }
-  // The space marked as the one shown where they're listed (the bar's icons): the one that has most of the sidebar, as the fingers move it
-  // over the middle and back. (It was marked as it landed, its color then still turning.)
-  function markAt(s: NonNullable<typeof swiping>, x: number) {
-    const id = Math.abs(x) * 2 > s.width ? s.neighbours[x > 0 ? -1 : 1] : null;
-    rt.markSpace(id && !ends(id) ? id : null);
+  // The space marked where they're listed (the bar's icons): the one that has most of the sidebar, as the fingers move it over the middle
+  // and back; a click's and a key's from the press on (`mark`). (It was marked as it landed, its colours then still turning.)
+  function markAt(s: NonNullable<typeof swiping>, x: number) { const id = nearest(s, x); mark(id); turn(s, id); }
+  function mark(id: string | null) { rt.markSpace(id && !ends(id) ? id : null); }
+  function nearest(s: NonNullable<typeof swiping>, x: number) { return Math.abs(x) * 2 >= s.width ? s.neighbours[x > 0 ? -1 : 1] ?? null : null; }
+  // The rest of the window's, from half way on, as its light or dark does (`m-space-blend-past`): what stays in that space's colours
+  // (`m-space-coming`, for the theme's rules of the copy sliding in), and what the window says of its space outside of what slides in
+  // place of its own words (`data-swipe-swap`: a name in a title bar).
+  function turn(s: NonNullable<typeof swiping>, to: string | null) {
+    const id = to && !ends(to) ? to : null;
+    if ((s.turned?.id ?? null) === id) return;
+    turnBack(s);
+    if (!id) return;
+    const stays = staysOf(s.el, s.panes);
+    const own = [...s.el.querySelectorAll<HTMLElement>('[data-swipe-swap]')].filter((el) => !el.closest('.m-swipe-ghost'));
+    const copies = s.swaps[s.neighbours[1] === id ? '1' : '-1'] ?? [];
+    // (Not the same ones there: the address it's beside gone, say. Its own words stay until it lands.)
+    const swaps = own.length !== copies.length ? [] : own.map((was, i) => {
+      const copy = copies[i], display = was.style.display;
+      copy.classList.add('m-space-coming', 'm-swapped');
+      was.after(copy);
+      was.style.display = 'none';
+      return { was, display, copy };
+    });
+    for (const el of stays) el.classList.add('m-space-coming');
+    s.turned = { id, stays, swaps };
+  }
+  function turnBack(s: NonNullable<typeof swiping>) {
+    for (const el of s.turned?.stays ?? []) el.classList.remove('m-space-coming');
+    for (const { was, display, copy } of s.turned?.swaps ?? []) { copy.remove(); was.style.display = display; }
+    s.turned = null;
   }
   // The Library's progress drawn at `shown` (null: it isn't involved): 0 to 1 toward it before the first space, 1 to 0
   // back from it.
@@ -440,7 +476,6 @@ export function installSwipe(rt: Rt) {
   function followBlend(s: NonNullable<typeof swiping>, token: number) {
     cancelAnimationFrame(s.blendFrame);
     s.blendFrame = 0;
-    if (!rt.blendsSpaces?.()) return;
     // The final fraction of a pixel can last several frames. Keep following
     // the full transform, but don't restyle the entire window for a colour
     // change smaller than one step in 255. Always paint the endpoints.
@@ -453,6 +488,7 @@ export function installSwipe(rt: Rt) {
           || x === 0 || Math.abs(x) >= s.width || x * last < 0
           || (Math.abs(x) >= s.width / 2) !== (Math.abs(last) >= s.width / 2)) {
         blendAt(s, x);
+        turn(s, nearest(s, x));
         last = x;
       }
       s.blendFrame = requestAnimationFrame(step);
@@ -482,7 +518,7 @@ export function installSwipe(rt: Rt) {
     const libOpen = endsArc && !!rt.ui.library?.open;
     const creating = endsArc && !libOpen && !!rt.ui.newSpace;
     swiping = { el, neighbours: { [-1]: spaces[at - 1]?.id, [1]: spaces[at + 1]?.id }, width, base: { offset: 0, events: 0 }, settling: false, frame: 0, offset: 0,
-      slot, panes, bases, ghosts: {}, target: null, dispatched: false, arc, scale: arc ? ARC.SCALE : 1, response: feel?.response ?? ARC.RESPONSE, haptics: feel?.haptics ?? false, shown: 0, feedback: null,
+      slot, panes, bases, ghosts: {}, swaps: {}, turned: null, target: null, dispatched: false, arc, scale: arc ? ARC.SCALE : 1, response: feel?.response ?? ARC.RESPONSE, haptics: feel?.haptics ?? false, shown: 0, feedback: null,
       anchor: typeof rt.vm?.space?.id === 'string' ? rt.vm.space.id : null, origin: 0, rebase: false, caught: false, requested: null, asked: null, spring: null, settledAt: 0, token: 0, blendFrame: 0,
       endsArc, libEnd: libEnd(), libOpen, creating, armed: false, peeked: false, libFrame: 0, libBase: null, resizing: false, slid: false };
     // (The ends: from the Library, the space it covers the way back; from Create a Space, the space it was opened from;
@@ -507,6 +543,7 @@ export function installSwipe(rt: Rt) {
     cancelAnimationFrame(s.blendFrame);
     cancelAnimationFrame(s.libFrame);
     rt.next?.slides(false);
+    turnBack(s);
     rt.markSpace(null);
     rt.blendSpace?.(null, 0);
     setLibrary(s, null);
@@ -660,7 +697,7 @@ export function installSwipe(rt: Rt) {
       s.shown = dir ? -dir * s.width : 0;
     }
     s.target = dir ? s.neighbours[dir] ?? null : null;
-    rt.markSpace(s.target && !ends(s.target) ? s.target : null);
+    mark(s.target);
     followBlend(s, token);
     // (The colour by the same curve, the system's to play as the slide is: not where it turns round on its way.)
     if (s.arc && duration && at * -dir >= 0) rt.playSpace({ ms: duration, easing: bezierOf(curved), to: dir ? 1 : 0 });
@@ -792,7 +829,6 @@ export function installSwipe(rt: Rt) {
     if (!s || !s.settling || !s.arc) return;
     const x = drawnNow(s);
     s.token++; // (its end never comes)
-    rt.markSpace(null);
     s.settling = false;
     rt.playSpace(null);
     // Stop where it's drawn. On a switch, begin() reads the new panes' geometry
@@ -1022,7 +1058,7 @@ export function installSwipe(rt: Rt) {
     const token = ++s.token, go = () => { if (swiping === s && s.token === token) settleTo(s, dir, 0, themedEasing(s.width)); };
     s.settling = true;
     s.target = target;
-    rt.markSpace(target);
+    mark(target);
     blendAt(s, 0);
     requestAnimationFrame(() => requestAnimationFrame(go));
     rt.later(go, SEEN_MS); // (a window given no frames)

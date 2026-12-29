@@ -12,8 +12,6 @@
 .platinum .pl-bar { padding-left: 20px; padding-right: 37px; }
 .platinum .pl-bar > .pt-rib:first-child { flex-basis: 17px; }
 .platinum .pl-title { flex: 0 1 auto; display: flex; justify-content: center; min-width: 0; height: 16px; margin-top: -2px; }
-.platinum .pl-title.m-swipe-ghost { overflow: visible; }
-.platinum .pl-title .m-swipe-ghost { overflow: visible; }
 .platinum .pl-count { justify-content: center; height: 22px; padding: 1px 8px 0; }
 .platinum .pl-count > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .platinum[m-starting] .pl-count > span { visibility: hidden; }
