@@ -4,6 +4,7 @@
 // left; kept over the change of theme it makes. Its list: tests/theme-store.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { chromium, webkit, type Page } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { EXAMPLE_THEME, harnessScript, themesInScope } from './package.ts';
@@ -477,6 +478,72 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
       await page.evaluate(() => { const w = window as any; w.send('marginPage', { page: null }); w.send('pageHosted', { on: true }); w.send('pageState', { state: 'shown' }); });
       assert.equal(await store(page).count(), 0);
       assert.deepEqual(errors, []);
+    } finally {
+      await browser.close();
+    }
+  });
+}
+
+// Answered by the library's own rules: the cases margin-core is held to say what each ask of the store's makes of a space
+// (tests/fixtures/library/cases/space-backgrounds.json), one after another. Every ask must be the next one there.
+type Case = { about: string, values: { settings: Record<string, unknown>, spaces: Record<string, Record<string, any>> }, steps: { payload: { spaceId: string, theme: string | null }, expect: { changes: { id: string, value: Record<string, any> }[] } }[] };
+const CASES = JSON.parse(readFileSync(new URL('../fixtures/library/cases/space-backgrounds.json', import.meta.url), 'utf8')).cases as Case[];
+/** A space as the library tells the page of it. */
+const told = (id: string, { order: _, backgrounds: __, ...value }: Record<string, any>) => ({ id, ...value });
+for (const [engineName, engine] of enginesInScope(ENGINES)) {
+  test(`tried and put back, used in every space and taken back: every space as it was, its background with it, ${engineName}`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const play = async (about: string, run: (at: { page: Page, bar: ReturnType<Page['locator']>, answer: (n: number) => Promise<unknown> }) => Promise<unknown>) => {
+        const { values, steps } = CASES.find((c) => c.about.includes(about))!;
+        const start = Object.entries(values.spaces).map(([id, v]) => told(id, v));
+        const { page, errors } = await storePage(browser, script, { reduce: true });
+        await mountStore(page, 'arcadia');
+        await page.evaluate(([spaces, settings]) => {
+          const { host } = (window as any).__rt, state = host.getState();
+          host.setState({ ...state, spaces, pins: [], folders: [], archive: [], settings: { ...state.settings, ...settings }, activeSpaceByWindow: { [host.windowId]: spaces[0].id },
+            tabSpace: Object.fromEntries(Object.keys(state.tabSpace).map((id) => [id, spaces[0].id])) });
+          return T.rtFrames(2);
+        }, [start, values.settings] as const);
+        const spaces = () => page.evaluate(() => (window as any).__rt.host.getState().spaces);
+        let done = 0;
+        const answer = async (n: number) => {
+          assert.deepEqual((await sent(page, 'setSpaceTheme')).slice(done), steps.slice(done, done + n).map((s) => s.payload));
+          const now = steps.slice(done, done + n).flatMap((s) => s.expect.changes).map((c) => told(c.id, c.value));
+          done += n;
+          await page.evaluate((now) => {
+            const { host } = (window as any).__rt, state = host.getState(), shown = T.rtSent().filter(([type]) => type === 'setSpace').at(-1)?.[1]?.spaceId;
+            host.setState({ ...state, spaces: state.spaces.map((s: any) => (now as any[]).findLast((x) => x.id === s.id) ?? s), ...(shown && { activeSpaceByWindow: { [host.windowId]: shown } }) });
+            return T.rtFrames(2);
+          }, now);
+        };
+        await run({ page, bar: page.locator('[data-theme-try]'), answer });
+        assert.equal(done, steps.length, 'each of them asked');
+        assert.deepEqual(await spaces(), start, 'every space as it was');
+        assert.equal(await page.locator('[data-theme-try]').count(), 0);
+        assert.deepEqual(errors, []);
+        await page.close();
+      };
+      await play('Try and Put Back', async ({ page, bar, answer }) => {
+        for (const [space, pick] of [['a', 'liquid-glass'], ['b', 'gray']] as const) {
+          await page.evaluate(() => T.rtSetUi({ themesPage: true } as any));
+          if (await store(page).locator('.crumb').isVisible()) await store(page).locator('.crumb').click();
+          await store(page).getByLabel('The space the theme is for').selectOption(space);
+          await card(page, pick).locator('.cap').click();
+          await store(page).getByRole('button', { name: `Try ${PACKAGE_THEME_NAMES[pick]} in` }).click();
+          if (space === 'b') await eventually(async () => assert.equal((await sent(page, 'setSpace')).at(-1)?.spaceId, space));
+          await answer(1);
+          await bar.getByRole('button', { name: 'Put Back' }).click();
+          await answer(1);
+        }
+      });
+      await play('Use in Every Space', async ({ page, bar, answer }) => {
+        await card(page, 'gray').locator('.cap').click();
+        await store(page).getByRole('button', { name: 'Use in Every Space' }).click();
+        await answer(3);
+        await bar.getByRole('button', { name: 'Undo' }).click();
+        await answer(3);
+      });
     } finally {
       await browser.close();
     }

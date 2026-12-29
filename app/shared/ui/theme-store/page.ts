@@ -13,7 +13,7 @@ import { panelAt, panelRoot } from '../panel-root.ts';
 import { arranged } from '../own-layout.ts';
 import { panelTheme } from '../easel-style.ts';
 import { REMOVE_PREFIX, STORE_REPORT, STORE_TRY, THEME_EXPORT, THEME_SHARE, themeText, UNLINK_PREFIX } from '../settings-form.ts';
-import { NEW_SPACE_THEME, newSpaceTheme, spaceThemeId } from '../space-theme.ts';
+import { NEW_SPACE_THEME, newSpaceTheme, spaceThemeId, themeChoices } from '../space-theme.ts';
 import { pageAccent, schemeOf } from '../theme-options.ts';
 import { artOf, artSvg } from '../ground-art.ts';
 import { wearAgain, wornRoot, type Worn } from './worn.ts';
@@ -150,7 +150,9 @@ export function installThemeStore(rt: Rt) {
     el.style.setProperty('--m-ti', c.ink);
   };
 
-  const setTheme = (space: string, theme: string | null) => rt.dispatch('space.setTheme', { space, theme }, 'behavior') !== false;
+  // (One put back that isn't there any more goes to none: the space was drawn with the profile's already.)
+  const setTheme = (space: string, theme: string | null) =>
+    rt.dispatch('space.setTheme', { space, theme: themeChoices(features()).some((c) => c.id === theme) ? theme : null }, 'behavior') !== false;
   function use(t: StoreTheme, space: { id: string, name?: string } | null = target()) {
     if (!space || !t.here) return;
     kept.trying.delete(space.id);
