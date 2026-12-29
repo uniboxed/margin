@@ -10,9 +10,9 @@ import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import { mountSpaces } from './spaces-fixture.ts';
 import { holdClock } from './film-spaces.ts';
 
-type Frame = { p: number | null, near: number, width: number, out: number };
+type Frame = { p: number | null, near: number, width: number, out: number, over: string, head: number[] };
 /** Every frame of `action`: the Library's progress (null: no slide), how far the page is from the sidebar's edge of the window, how
- *  wide it is, and how much of the sidebar is seen. */
+ *  wide it is, how much of the sidebar is seen, what of it is drawn on the page halfway down it, and where the header's buttons are. */
 const slide = (page: import('playwright').Page, action: string, right: boolean) => page.evaluate(async ([action, right]) => {
   const w = window as any, all: any[] = [];
   const find = (sel: string, r: ParentNode = document): HTMLElement | null => r.querySelector<HTMLElement>(sel) ?? [...r.querySelectorAll('*')].map((e) => w.roots.get(e)).filter(Boolean).map((r) => find(sel, r)).find(Boolean) ?? null;
@@ -21,7 +21,12 @@ const slide = (page: import('playwright').Page, action: string, right: boolean) 
     const p = root.hasAttribute('m-library-swipe') ? parseFloat(root.style.getPropertyValue('--m-library-progress')) : null;
     const r = find('.page')!.getBoundingClientRect(), s = side.getBoundingClientRect();
     const out = getComputedStyle(side).visibility === 'hidden' ? 0 : right ? wide - Math.max(0, s.left) : Math.min(s.right, wide);
-    all.push({ p, near: right ? wide - r.right : r.left, width: r.width, out });
+    // (Halfway down: a look's bars over the page's top and bottom belong there.)
+    const y = innerHeight * 0.55, seen = (e: Element | null): boolean => !e || (getComputedStyle(e).opacity !== '0' && seen(e.parentElement));
+    const over = root.hasAttribute('m-library-over') && p !== null ? [8, 40, 90, 140, 200].map((x) => (root.getRootNode() as ShadowRoot).elementFromPoint(right ? r.right - x : r.left + x, y))
+      .find((e) => e && side.contains(e) && e !== side && seen(e)) : null;
+    const head = [...side.querySelectorAll('.top button')].map((e) => e.getBoundingClientRect()).map((b) => right ? wide - b.right : b.left);
+    all.push({ p, near: right ? wide - r.right : r.left, width: r.width, out, over: over ? `${over.localName}.${over.classList}` : '', head });
   };
   at();
   w.marginApp.devDispatch(action);
@@ -36,8 +41,16 @@ function faults(what: string, frames: Frame[]): string[] {
   const [home, open] = what.startsWith('open') ? [from.near, to.near] : [to.near, from.near];
   const worst = moving.map((f) => ({ ...f, by: f.near - (home + (open - home) * f.p!) })).sort((a, b) => Math.abs(b.by) - Math.abs(a.by))[0];
   if (Math.abs(worst.by) > 2) off.push(`${what}: at ${worst.p} the page is ${worst.by.toFixed(1)} px from its way (${home} to ${open})`);
-  const widths = moving.map((f) => f.width);
+  const widths = moving.map((f) => f.width), kept = what.startsWith('open') ? from.width : to.width;
   if (Math.max(...widths) - Math.min(...widths) > 1) off.push(`${what}: the page is ${Math.min(...widths)} to ${Math.max(...widths)} px wide as it moves`);
+  if (!what.endsWith('docked') && Math.abs(widths[0] - kept) > 1) off.push(`${what}: the page is ${widths[0]} px wide as it moves, ${kept} without the sidebar`);
+  // A header that's the page's (its buttons as far from the page's edge before as after) goes with it in between too.
+  const kin = from.head.map((x, i) => [x - from.near, to.head[i] - to.near, i]).filter(([a, b]) => Math.abs(a - b) < 1 && Math.abs(from.near - to.near) > 20);
+  const left = kin.flatMap(([a, , i]) => moving.map((f) => ({ p: f.p, i, by: f.head[i] - f.near - a }))).sort((a, b) => Math.abs(b.by) - Math.abs(a.by))[0];
+  if (left && Math.abs(left.by) > 2) off.push(`${what}: at ${left.p} the header's button ${left.i} is ${left.by.toFixed(1)} px from its place by the page`);
+  // (One brought out stands over the page as the Library opens.)
+  const on = what === 'open, brought out' ? null : moving.find((f) => f.over);
+  if (on) off.push(`${what}: the sidebar's ${on.over} on the page at ${on.p}`);
   return off;
 }
 
@@ -58,7 +71,8 @@ async function check(browser: Browser, theme: string) {
       if (Math.abs(closed.at(-1)!.near - opened[0].near) > 0.5) off.push(`${from}: the page was at ${opened[0].near}, now ${closed.at(-1)!.near}`);
       // (Brought out again by its own motion, never there from one frame to the next.)
       const after = closed.slice(closed.findLastIndex((f) => f.p !== null) + 1);
-      if (out && after[0].out > after.at(-1)!.out / 2) off.push(`${from}: the sidebar is there at once`);
+      const moves = out && await page.evaluate(() => { const w = window as any, find = (r: ParentNode): Element | null => r.querySelector('.margin-sidebar') ?? [...r.querySelectorAll('*')].map((e) => w.roots.get(e)).filter(Boolean).map(find).find(Boolean) ?? null; return parseFloat(getComputedStyle(find(document)!).transitionDuration) > 0; });
+      if (moves && after[0].out > after.at(-1)!.out / 2) off.push(`${from}: the sidebar is there at once`);
       if (out && after.at(-1)!.out < 100) off.push(`${from}: the sidebar doesn't come out again`);
       assert.deepEqual(errors, []);
     } finally { await page.close(); }

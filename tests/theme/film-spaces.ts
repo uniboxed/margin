@@ -25,7 +25,8 @@ export const holdClock = (page: Page) => page.evaluate(() => {
   const started = new WeakMap<Animation, number>();
   const animations = () => {
     const roots: (Document | ShadowRoot)[] = [document, ...[...document.querySelectorAll('margin-next-space')].map((el) => w.roots.get(el.firstElementChild))];
-    return roots.flatMap((r) => (r as Document).getAnimations());
+    // (Not one a list's scrolling moves: it has no clock.)
+    return roots.flatMap((r) => (r as Document).getAnimations()).filter((a) => a.timeline === document.timeline);
   };
   const hold = () => { for (const a of animations()) { if (!started.has(a)) { started.set(a, now); a.pause(); } a.currentTime = now - started.get(a)!; } };
   const turn = () => new Promise<void>((r) => st(r, 0));

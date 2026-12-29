@@ -34,7 +34,7 @@
 :where(.omarchy) .margin-sidebar .nav > .nav-stop { grid-area: 1 / 1; }
 :where(.omarchy) .margin-sidebar .nav > .nav-reload { grid-area: 1 / 1; }
 .arcadia.omarchy .margin-sidebar .nav:not(.loading) > .nav-stop, .arcadia.omarchy .margin-sidebar .nav.loading > .nav-reload { opacity: 0; scale: none; }
-.arcadia:where(.omarchy):is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .nav { opacity: max(0, calc(1 - var(--lib-p) / 0.55)); }
+.arcadia:where(.omarchy):is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .nav { opacity: calc(max(0, 1 - var(--lib-p) / 0.55) * var(--side-seen, 1)); }
 .arcadia:where(.omarchy).library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .nav { visibility: hidden; }
 .arcadia:where(.omarchy).creating .margin-sidebar .nav { visibility: hidden; }
 

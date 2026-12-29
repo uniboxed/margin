@@ -2746,8 +2746,11 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .arcadia[data-side="right"][m-library-over][m-page-slides][m-library-swipe]:not([m-sidebar-fixed]) :is(.page, .card-edge, .pane-heads, .launcher-slot, .page-loader, .wall) { left: calc(var(--card-far) - var(--m-library-more, 0px)) !important; }
 /* (By its name, not its class: a look that draws its own sidebar has these too.) */
 .arcadia:is([m-library-over="hidden"], .library-open[m-library-over])[m-library-swipe] > aside[aria-label="Margin"] { visibility: hidden !important; }
+.arcadia:is([m-library-over="hidden"], .library-open[m-library-over])[m-library-swipe]:not(.look-strip, .look-foot, .look-side, .look-lid, .look-bar) > aside[aria-label="Margin"] { opacity: 0 !important; }
+.arcadia:is([m-library-over="hidden"], .library-open[m-library-over])[m-library-swipe] { --side-seen: 0; }
 /* (A look's bars over the page come and go with it: `--bars`, looks/across.css.) */
 .arcadia[m-library-over][m-library-swipe] { --bars: var(--lib-p); }
+.arcadia[m-library-over][m-library-swipe] m-window-controls { opacity: var(--bars); }
 .arcadia[m-library-over="gone"] > aside[aria-label="Margin"] { transition: none !important; }
 /* (Over the page card's edge and shadow too: the page under it, a sliver of it showing at the right, as Arc's.) */
 .arcadia.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; box-shadow: 1px 0 7px rgba(0, 0, 0, 0.18); }
@@ -2974,11 +2977,12 @@ a.lc-row:hover { background: var(--hover); }
 /* What a slide changes with each frame, and where that stops. Margin writes how far one has come on one element, the
    sidebar (--m-swipe-offset, --m-pull) or the root (--m-library-progress), and all in it inherits it: every row was styled anew for
    each frame, 8 ms with 60 tabs, 20 with 200. Only a few parts move with it, so what's in those has it said again as one
-   value, and nothing further in is touched. (A part added that reads one of these belongs above what's listed here.) */
+   value, and nothing further in is touched. (A part added that reads one of these belongs above what's listed here. A header's
+   buttons are few, and go with the page where the header is the page's.) */
 .margin-sidebar.m-swiping :is(.top, .address-bar, .favorites, .bar, .mini-player, .release-slot, .tabs-section, .new-space > *) {
   --m-swipe-offset: 0px; --m-swipe-progress: 0; --m-pull: 0px; --m-pull-progress: 0;
 }
-.arcadia:is([m-library-swipe], [m-library-wide-slide]) :is(.margin-sidebar > * > :not(.look-new), .library > :not(.window-controls),
+.arcadia:is([m-library-swipe], [m-library-wide-slide]) :is(.margin-sidebar > :not(.top, .address-bar) > :not(.look-new, .top, .address-bar), .library > :not(.window-controls),
   :is(.card-edge, .launcher-slot, .page-loader, m-page-toolbar) > *, .page > :not(m-page-toolbar)) {
   --m-library-progress: 0; --m-library-wide-progress: 0; --lib-p: 0; --lib-wide: 0; --library-panel: 0px;
   --card-shift: 0px; --card-left: 0px; --k-slid: 0px; --m-library-offset: 0px; --m-library-clip: 0px;

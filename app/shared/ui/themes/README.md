@@ -1327,7 +1327,8 @@ Classes and variables Margin sets for you to style:
   the root has `m-library-over` meanwhile (`hidden` or `peek`; `gone` for one frame as it ends, for a sidebar that then comes out
   again by its own motion: no transition of its own first), `--m-library-home` (px from the page's place beside the
   sidebar to where it is without one) and `--m-library-more` (px it's wider there): move the page from there, as wide all the way
-  (Arcadia's `--card-shift`; a look has it by itself, and its bars over the page come and go by `--bars`). Past the last space the rubber band as before, and the `m-swipe` element has
+  (Arcadia's `--card-shift`; a look has it by itself, its bars over the page come and go by `--bars`, and what it draws of the
+  sidebar outside the sidebar's own box goes by `--side-seen`, 0 then). Past the last space the rubber band as before, and the `m-swipe` element has
   `m-pull`, `--m-pull` (px drawn) and `--m-pull-progress` (0 to 1 of 24 px), `m-pull-armed` past 24 px; let go armed,
   Create a Space opens at once; `m-pull-leaving` for 160 ms after (let your "+" go). While Create a Space is open, mark
   its part `data-swipe-pane`: a swipe toward the previous space moves it, the space beside it, and takes it away;
