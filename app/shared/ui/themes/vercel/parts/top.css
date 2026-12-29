@@ -25,10 +25,10 @@
 .vercel .window-controls:not([data-front]) .v-control svg { box-shadow: inset 0 0 0 1.25px light-dark(#d4d4d4, #454545); }
 .vercel .window-controls:is(:hover, :focus-within) .v-control svg { box-shadow: none; background: var(--dot); }
 .vercel .window-controls:is(:hover, :focus-within) .v-control path { opacity: 1; }
-.vercel .v-close { --dot: #ff5f57; --dot: #ff6166; }
+.vercel .v-close { --dot: #ff6166; }
 .vercel .v-min { --dot: var(--building); }
 .vercel .v-full { --dot: var(--ready); }
-.vercel .v-control:active svg { filter: none; opacity: .7; }
+.vercel .v-control:active svg { opacity: .7; }
 .vercel .v-control:focus-visible svg { outline: 2px solid var(--ring); outline-offset: 2px; }
 .vercel .window-controls[data-full] .grow, .vercel .window-controls:not([data-full]) .shrink { display: none; }
 

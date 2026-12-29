@@ -1,0 +1,63 @@
+{
+  "sidebar": {
+    "[m-sidebar-fixed]": "The Library is a page over the whole window here, so a sidebar whose width can't change has nothing to do differently.",
+    "[m-page-toolbar]": "The bar across the window holds the address with the page's toolbar on too, so the sidebar's rows stay where they are."
+  },
+  "top": {
+    "prefers-reduced-motion": "Nothing in the bar moves: a button's ground changes at once.",
+    "[m-library-swipe]": "The Library comes over the bar, so the window's buttons needn't leave it."
+  },
+  "address": {
+    "prefers-reduced-motion": "Nothing in the crumbs moves: a crumb's ground changes at once."
+  },
+  "title": {
+    "shows {{space.pinsExpanded}}": "The pinned tabs' own heading folds them (parts/rows.html), as a section's heading does in a dashboard.",
+    "prefers-reduced-motion": "Nothing in the space's crumb moves.",
+    ".iconless": "A space without a sign keeps its disc of color, as an account without a picture does.",
+    "[m-page-toolbar]": "The space's crumb is in the bar across the window with the page's toolbar on too."
+  },
+  "favorites": {
+    "[data-sidebar]": "Their cells are under the spaces' tabs wherever the sidebar is.",
+    "[m-page-toolbar]": "Their cells are under the spaces' tabs with the page's toolbar on too."
+  },
+  "rows": {
+    "[m-changed]": "A pin back at its own page changes its address and its dot, not its place: nothing slides back."
+  },
+  "bottom": {
+    "class=\"chip-tip\"": "The spaces are tabs under the bar, so their tips are there too (parts/sidebar.html).",
+    "[m-starting]": "The spaces' tabs are drawn in parts/sidebar.css.",
+    ".m-drop-into": "The spaces' tabs are drawn in parts/sidebar.css.",
+    "[m-list-more]": "The spaces' tabs are drawn in parts/sidebar.css.",
+    "[m-crowded]": "The spaces' tabs are drawn in parts/sidebar.css.",
+    "[m-hover-hint]": "The spaces' tabs are drawn in parts/sidebar.css.",
+    ":hover": "Its two buttons are the theme's one button for a sign alone (parts/top.css).",
+    "[aria-expanded]": "Its two buttons are the theme's one button for a sign alone (parts/top.css).",
+    ":focus-visible": "Its two buttons are the theme's one button for a sign alone (parts/top.css).",
+    ":active": "Its two buttons are the theme's one button for a sign alone (parts/top.css).",
+    "prefers-color-scheme": "Arcadia's is for its Library icon's two colors; this one is a line in the text's color."
+  },
+  "palette": {
+    ".dark-ink": "The chosen row is a light gray, never the space's color, so its icon keeps its ink.",
+    ".disabled": "A row that can't be chosen is told by its aria-disabled."
+  },
+  "notice": {
+    ".primary": "Its buttons are the theme's one button (.v-button in look.css).",
+    ".danger": "Its buttons are the theme's one button (.v-button in look.css)."
+  },
+  "prompt": {
+    ":hover": "Its buttons are the theme's one button (.v-button in look.css).",
+    ":focus-visible": "Its buttons are the theme's one button (.v-button in look.css).",
+    ":active": "Its buttons are the theme's one button (.v-button in look.css)."
+  },
+  "toast": {
+    ":hover": "Its button is the theme's one button (.v-button in look.css).",
+    ":focus-visible": "Its button is the theme's one button (.v-button in look.css).",
+    ":active": "Its button is the theme's one button (.v-button in look.css)."
+  },
+  "quick-bar": {
+    ".iconless": "A space without a sign keeps its disc of color, as an account without a picture does."
+  },
+  "split": {
+    "prefers-reduced-motion": "The grip only changes its color, at once: nothing in a split moves."
+  }
+}

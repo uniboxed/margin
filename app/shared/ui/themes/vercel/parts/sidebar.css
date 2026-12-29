@@ -23,7 +23,7 @@
 
 /* The grid's lines while it's docked: one across the window under the bar, one down it at the sidebar's edge (through the bar too,
    while the bar's first cell is as wide as the sidebar), and a cross where they meet. */
-.vercel .v-lines { position: absolute; z-index: 3; inset: 0; container-type: inline-size; pointer-events: none; }
+.vercel .v-lines { position: absolute; z-index: 5; inset: 0; container-type: inline-size; pointer-events: none; }
 .arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .v-lines { display: none; }
 .vercel .v-lines i, .vercel .v-cross::before, .vercel .v-cross::after { content: ""; position: absolute; background: var(--rule); }
 .vercel .v-across { top: calc(var(--k-strip) - 1px); left: var(--k-x); width: 100vw; height: 1px; }
@@ -83,15 +83,6 @@
 .arcadia.vercel.library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { visibility: hidden; }
 /* (The Library comes in beside the page under the bar: the grid's lines stay.) */
 .arcadia.look.vercel:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .v-lines { opacity: 1; visibility: visible; }
-
-/* A filled button and an outlined one, wherever the theme draws its own. */
-.vercel .v-button { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; height: 32px; padding: 0 12px; border-radius: 6px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line); font: 500 14px/20px var(--k-font); white-space: nowrap; }
-.vercel .v-button:hover { background: var(--soft); }
-.vercel .v-button:active { background: var(--soft-2); }
-.vercel .v-button.v-main { background: var(--main); color: var(--on-main); box-shadow: none; }
-.vercel .v-button.v-main:is(:hover, :active, [aria-expanded="true"]) { background: var(--main-hover); }
-.vercel .v-button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.vercel .v-button > * { pointer-events: none; }
 
 /* An empty space's page: the grid drawn out over it, a cross in its corners, a line of words and the one button in a cell. */
 .arcadia.vercel .v-empty { display: grid; place-items: center; box-sizing: border-box; background: var(--k-page); color: var(--k-surface-fg); --cell-w: min(400px, 100% - 32px); }

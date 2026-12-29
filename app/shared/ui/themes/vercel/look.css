@@ -61,6 +61,7 @@
   --building: #f5a623;
   --error: light-dark(#ee0000, #ff3333);
   --queued: light-dark(#d4d4d4, #454545);
+  --button-line: light-dark(#e0e0e0, #333333);
   --cross: light-dark(#8f8f8f, #878787);
   --drop: var(--ring);
   --float: 0 0 0 1px light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 14%)), var(--k-shadow);
@@ -100,9 +101,20 @@
 .arcadia.vercel .page-loader, .arcadia.vercel > m-startup, .arcadia.vercel m-pane > m-pane-loader { --load-bg: var(--k-page); --load-tile: var(--k-page-card); --load-edge: 0 0 0 1px var(--k-line); --load-fg: var(--k-surface-muted); }
 /* A key, wherever one's shown: a small outlined cap. */
 .vercel .v-key { flex: none; display: inline-grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--k-surface-line); color: var(--k-surface-muted); font: 400 12px/1 var(--k-font); }
+/* A button, wherever one's drawn: 32 high, corners of 6, white with a line round it, or filled in ink; what destroys, in red. */
+.arcadia.vercel .v-button { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; min-width: 0; min-height: 32px; margin: 0; padding: 0 12px; border: 0; border-radius: 6px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--button-line); outline: none; font: 500 14px/20px var(--k-font); white-space: nowrap; }
+.arcadia.vercel .v-button:hover { background: var(--soft); }
+.arcadia.vercel .v-button:active { background: var(--soft-2); }
+.arcadia.vercel .v-button:is(.v-main, .primary) { background: var(--main); color: var(--on-main); box-shadow: none; }
+.arcadia.vercel .v-button:is(.v-main, .primary):is(:hover, :active, [aria-expanded="true"]) { background: var(--main-hover); }
+.arcadia.vercel .v-button.danger { background: #da2f35; color: #ffffff; box-shadow: none; }
+.arcadia.vercel .v-button.danger:is(:hover, :active) { background: #c0262d; }
+.arcadia.vercel .v-button:focus-visible { box-shadow: 0 0 0 2px var(--k-surface), 0 0 0 4px var(--ring); }
+.vercel .v-button > * { pointer-events: none; }
 .vercel :is(input, textarea)::selection { background: var(--main); color: var(--on-main); }
 /* What pops up comes from a little smaller, with its small overshoot; what goes fades. */
 @keyframes vercel-in { from { opacity: 0; transform: scale(.96); } }
 @keyframes vercel-fade { from { opacity: 0; } }
 @keyframes vercel-out { to { opacity: 0; } }
+@keyframes vercel-spin { to { transform: rotate(1turn); } }
 @keyframes vercel-up { from { opacity: 0; transform: translateY(16px); } }

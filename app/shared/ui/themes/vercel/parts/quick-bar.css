@@ -1,0 +1,51 @@
+/* The bar over a quick window, and its menu of spaces. */
+.arcadia.vercel.quick-bar-root { --quick-row: 36; --quick-rows: 8; --quick-menu: 26; position: relative; font: 14px/20px var(--k-font); }
+.vercel .quick-bar { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 12px; background: light-dark(#fafafa, #000000); color: var(--k-surface-fg); box-shadow: inset 0 -1px var(--k-surface-line); }
+m-quick-bar .vercel .quick-bar { padding-left: 12px; }
+.arcadia.vercel.quick-bar-root svg.line-icon { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; }
+/* The window's buttons: the same three rings, each a dot of color under the pointer. */
+m-quick-bar .vercel .quick-lights { gap: 0; margin: 0 4px 0 -4px; }
+m-quick-bar .vercel button.quick-light { display: grid; place-items: center; width: 20px; height: 28px; border: 0; border-radius: 0; background: none; color: rgb(0 0 0 / 76%); }
+m-quick-bar .vercel button.quick-light svg { box-sizing: border-box; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1.25px light-dark(#a8a8a8, #7d7d7d); fill: none; stroke: currentColor; stroke-width: 1.25; pointer-events: none; }
+.vercel .quick-light path { opacity: 0; }
+.vercel .quick-close { --dot: #ff6166; }
+.vercel .quick-minimize { --dot: var(--building); }
+.vercel .quick-zoom { --dot: var(--ready); }
+m-quick-bar .vercel button.quick-light[m-hover] svg { background: var(--dot); box-shadow: none; }
+.vercel .quick-light[m-hover] path { opacity: 1; }
+m-quick-bar .vercel.blurred button.quick-light:not([m-hover]) { background: none; }
+m-quick-bar .vercel.blurred button.quick-light:not([m-hover]) svg { box-shadow: inset 0 0 0 1.25px light-dark(#d4d4d4, #454545); }
+.vercel .quick-field { position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 8px; height: min(28px, 100% - 6px); padding: 0 32px 0 8px; border-radius: 6px; background: none; }
+.vercel .quick-field[m-hover] { background: var(--soft-2); }
+.vercel .quick-field:active { background: light-dark(#e0e0e0, #2e2e2e); }
+.vercel .quick-profile { flex: none; display: inline-flex; align-items: center; gap: 4px; max-width: 30%; height: 20px; padding: 0 8px 0 6px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--button-line); background: var(--k-surface); color: var(--k-surface-muted); font-size: 12px; font-weight: 500; }
+.arcadia.vercel.quick-bar-root .quick-profile svg.line-icon { width: 12px; height: 12px; }
+.vercel .quick-host { min-width: 0; font-weight: 500; }
+.vercel :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vercel .quick-copy { position: absolute; right: 8px; top: calc(50% - 8px); display: grid; place-items: center; width: 16px; height: 16px; color: var(--k-surface-muted); }
+.vercel .quick-copy > svg { position: absolute; }
+.arcadia.vercel .quick-copy .k-copied { opacity: 0; }
+/* One button in two halves: here, and somewhere else. */
+.vercel .quick-go { flex: none; display: flex; align-items: center; box-sizing: border-box; max-width: 45%; height: min(32px, 100% - 6px); overflow: hidden; border-radius: 6px; background: var(--main); color: var(--on-main); }
+.vercel .quick-go button { flex: none; height: 100%; padding: 0; color: inherit; }
+.vercel .quick-go button[m-hover] { background: color-mix(in srgb, var(--on-main) 18%, transparent); }
+.vercel .quick-go .quick-open { flex: 0 1 auto; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 6px 0 12px; font-size: 14px; font-weight: 500; }
+.vercel .quick-open b { font-weight: 500; }
+m-quick-bar .vercel .quick-open kbd { flex: none; display: inline-grid; place-items: center; height: 20px; margin: 0; padding: 0 5px; border-radius: 4px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-main) 30%, transparent); background: none; font: 400 12px/1 var(--k-font); opacity: 1; }
+.vercel .quick-more { display: grid; place-items: center; width: 30px; }
+.vercel .quick-go .quick-more { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--on-main) 26%, transparent); }
+.vercel .quick-bar-menu { position: absolute; top: 4px; right: 8px; display: flex; flex-direction: column; gap: 0; width: 260px; max-height: calc(100% - 8px); margin: 0; padding: 0; overflow: hidden; border-radius: 12px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: var(--float); transform-origin: 90% 0; }
+.vercel .quick-find { flex: none; display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 44px; padding: 0 8px 0 14px; box-shadow: inset 0 -1px 0 var(--k-surface-line); }
+.vercel .quick-find > svg { color: var(--k-surface-muted); }
+.vercel .quick-find input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
+.vercel .quick-find input::placeholder { color: var(--faint); opacity: 1; }
+.vercel .quick-find .quick-more { flex: none; height: 28px; padding: 0; border-radius: 6px; color: var(--k-surface-muted); }
+.vercel .quick-find .quick-more[m-hover] { background: var(--soft); }
+.vercel .quick-find .quick-more svg { transform: scaleY(-1); }
+.vercel .quick-list { min-height: 0; padding: 6px; overflow-y: auto; }
+.vercel .quick-list .quick-menu-item { display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; height: 36px; padding: 0 8px; border-radius: 6px; }
+.vercel .quick-menu-item.chosen, .vercel .quick-menu-item[m-hover] { background: var(--k-select); }
+.vercel .quick-tile { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(135deg, color-mix(in oklab, var(--row-color, #8f8f8f) 78%, #ffffff), var(--row-color, #8f8f8f) 55%, color-mix(in oklab, var(--row-color, #8f8f8f) 82%, #000000)); color: #ffffff; font-size: 11px; }
+.vercel .quick-none { margin: 0; padding: 18px; color: var(--k-surface-muted); text-align: center; }
+@media (max-width: 530px) { .vercel :is(.quick-open kbd, .quick-profile) { display: none; } }
+@media (prefers-reduced-motion: no-preference) { .vercel .quick-bar-menu { animation: vercel-in 200ms cubic-bezier(.175, .885, .32, 1.1); } }

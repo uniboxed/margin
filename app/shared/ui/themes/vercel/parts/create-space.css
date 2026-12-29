@@ -1,0 +1,41 @@
+/* Create a Space: a form as for a new project: the sign the space gets, labels over their fields, one filled button. */
+.vercel .margin-sidebar .new-space { flex: 1; display: flex; flex-direction: column; box-sizing: border-box; min-height: 0; margin: 0 calc(-1 * var(--pad)); padding: 24px 16px 16px; overflow-y: auto; scrollbar-width: none; color: var(--fg); }
+.vercel .margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.vercel .margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.vercel .margin-sidebar .ns-art { flex: none; width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, color-mix(in oklab, var(--space-color) 78%, #ffffff), var(--space-color) 55%, color-mix(in oklab, var(--space-color) 82%, #000000)); }
+.vercel .margin-sidebar .ns-title { margin: 16px 0 0; font-size: 20px; font-weight: 600; letter-spacing: -.4px; line-height: 26px; }
+.vercel .margin-sidebar .ns-text { margin: 4px 0 8px; color: var(--muted); font-size: 14px; line-height: 20px; text-wrap: pretty; }
+.vercel .margin-sidebar .ns-legend { margin: 16px 0 8px; color: var(--muted); font-size: 13px; line-height: 16px; }
+.vercel .margin-sidebar .ns-field { flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; height: 40px; padding: 0 12px; border-radius: 6px; background: var(--field); color: var(--fg); box-shadow: 0 0 0 1px var(--rule); outline: none; text-align: left; }
+.vercel .margin-sidebar button.ns-field:hover { background: var(--field-hover); }
+/* (Its icon in a cell of its own before the name, a line between them.) */
+.vercel .margin-sidebar .ns-name { gap: 0; padding: 0; overflow: hidden; }
+.vercel .margin-sidebar :is(.ns-name:focus-within, button.ns-field:focus-visible) { box-shadow: 0 0 0 1px var(--fg), 0 0 0 4px light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 20%)); }
+.vercel .margin-sidebar .ns-icon-box { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; background: var(--hover); color: var(--muted); box-shadow: 1px 0 0 var(--rule); }
+.vercel .margin-sidebar .ns-icon-box:hover { background: var(--active); }
+.arcadia.vercel .margin-sidebar .ns-icon-box .ns-plus.k-i { width: 14px; height: 14px; pointer-events: none; }
+.vercel .margin-sidebar .ns-emoji { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--fg); caret-color: transparent; font-size: 16px; text-align: center; }
+.vercel .margin-sidebar .ns-icon-box:has(.ns-emoji:focus) { box-shadow: inset 0 0 0 2px var(--ring); }
+.vercel .margin-sidebar .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) .ns-plus { display: none; }
+.vercel .margin-sidebar .ns-input { flex: 1; min-width: 0; height: 100%; padding: 0 12px; border: 0; outline: 0; background: transparent; color: var(--fg); font: 14px/20px var(--k-font); }
+.vercel .margin-sidebar .ns-input::placeholder { color: var(--faint); }
+.arcadia.vercel .margin-sidebar .ns-field > :is(.ns-row-icon, .ns-chevron).k-i { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.vercel .margin-sidebar .ns-label { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
+.vercel .margin-sidebar .new-space .swatches { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px; }
+.vercel .margin-sidebar .ns-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 24px; }
+.arcadia.vercel .margin-sidebar .ns-actions :is(.ns-create, .ns-cancel) { width: 100%; height: 40px; }
+.arcadia.vercel .margin-sidebar .ns-create.v-main:not(.ready) { background: light-dark(#f2f2f2, #1a1a1a); color: light-dark(#8f8f8f, #7d7d7d); box-shadow: 0 0 0 1px var(--rule); }
+/* The pull past the last space. */
+.vercel .margin-sidebar .pull-new { position: absolute; z-index: 2; inset: 0; display: none; overflow: hidden; pointer-events: none; }
+.vercel .margin-sidebar:is([m-pull], [m-pull-leaving]) .pull-new { display: block; }
+.vercel .pull-button { position: absolute; top: calc(50% - 16px); right: -34px; width: 32px; height: 32px; transform: translateX(calc(-1 * min(46px, var(--m-pull, 0px) * 1.65))); }
+.vercel .pull-button svg { display: block; width: 32px; height: 32px; overflow: visible; }
+.vercel .pull-dot { fill: var(--k-surface); stroke: var(--k-surface-line); stroke-width: 1; }
+.vercel .pull-ring { fill: none; stroke: var(--main); stroke-width: 1.5; stroke-dasharray: 100; stroke-dashoffset: calc((1 - var(--m-pull-progress, 0)) * 100); transform: rotate(-90deg); transform-origin: 16px 16px; }
+.vercel .pull-plus { fill: none; stroke: var(--k-surface-fg); stroke-width: 1.5; }
+.vercel .margin-sidebar[m-pull-armed] .pull-dot { fill: var(--main); stroke: none; }
+.vercel .margin-sidebar[m-pull-armed] .pull-plus { stroke: var(--on-main); }
+.vercel .margin-sidebar[m-pull-leaving] .pull-button { transform: none; transition: transform 140ms ease-in; }
+.vercel[data-side="right"] .pull-button { right: auto; left: -34px; transform: translateX(min(46px, var(--m-pull, 0px) * 1.65)); }
+.vercel[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-button { transform: none; }
+@media (prefers-reduced-motion: reduce) { .vercel .pull-button { transition: none !important; } }

@@ -1,0 +1,14 @@
+/* Split View: cells of the grid. One line between two panes, no gap and no corners; the pane with the keys has a line of ink along
+   its top; the line itself is what's dragged. */
+.arcadia.vercel { --pane-shadow: none; }
+.arcadia.vercel m-pane { --m-pane-ground: var(--k-page); --folder-tint: var(--space-shown); border-radius: 0; box-shadow: none; }
+.arcadia.vercel m-divider { background: transparent; }
+.arcadia.vercel m-divider::before { content: ""; position: absolute; inset: 0 calc(50% - .5px); background: var(--k-line); pointer-events: none; }
+.arcadia.vercel m-divider[m-axis="column"]::before { inset: calc(50% - .5px) 0; }
+.arcadia.vercel m-divider::after { content: ""; position: absolute; left: calc(50% - 1.5px); top: calc(50% - 12px); width: 3px; height: 24px; background: light-dark(#c9c9c9, #454545); }
+.arcadia.vercel m-divider[m-axis="column"]::after { left: calc(50% - 12px); top: calc(50% - 1.5px); width: 24px; height: 3px; }
+.arcadia.vercel m-divider:hover::before { background: var(--k-surface-muted); }
+.arcadia.vercel m-divider:hover::after { background: var(--k-surface-muted); }
+.arcadia.vercel m-divider:is(:focus-visible, [m-dragging])::before, .arcadia.vercel m-divider:is(:focus-visible, [m-dragging])::after { background: var(--ring); }
+.arcadia.vercel m-divider:focus-visible { outline: none; }
+.arcadia.vercel m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 2px 0 var(--k-surface-fg); pointer-events: none; }
