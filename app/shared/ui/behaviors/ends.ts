@@ -3,9 +3,9 @@
 // `--m-swipe-ends: arc`); this keeps what they show.
 //
 // The Library (`library.open`, `library.close`, `library.section`; its search field `m-input="library-search"`): open
-// or not, the rail's section shown (Archived Tabs first), what's typed in the archive search.
-// library-panels.ts owns the other sections' private content and their search fields.
-// Opened by a press, a key or a command, or a section chosen: that section's search has the keys (Spaces, which has none:
+// or not, the rail's section shown (Archived Tabs first), what's typed in its search: one field, the theme's, for every
+// section but Spaces. library-panels.ts owns the other sections' private content.
+// Opened by a press, a key or a command, or a section chosen: the search has the keys (Spaces, which has none:
 // its cards). A swipe takes none: the page beside it stays in use. Escape clears a search, then closes the Library, from
 // anywhere in it; Enter, the arrows and Delete go through what it lists (list-keys.ts). What's opened from its Spaces, which cover the page, closes it (`leaveSpaces`).
 //
@@ -64,13 +64,12 @@ export function installEnds(rt: Rt) {
     if (at === rt.vm?.space.id && rt.behaviors.swipe?.slideLibrary?.(false)) return;
     closeLibrary();
   }
-  // The section's own search field, else its part of the Library (`tabindex="-1"` in the theme). (Called once the section
+  // The search field, else the section's part of the Library (`tabindex="-1"` in the theme). (Called once the section
   // is drawn: library-panels.ts.)
   function takeKeys() {
     if (!focusLibrary) return;
     if (!lib().open) { focusLibrary = false; return; }
-    const field = rt.behaviors.libraryPanels?.field() ?? view.input('library-search');
-    const el = field ?? view.rootElement()?.querySelector<HTMLElement>('.library .lib-main');
+    const el = view.input('library-search') ?? view.rootElement()?.querySelector<HTMLElement>('.library .lib-main');
     if (!el?.getClientRects().length) return;
     focusLibrary = false;
     el.focus({ preventScroll: true });
@@ -84,6 +83,18 @@ export function installEnds(rt: Rt) {
     open: (row) => archived('archive.restore', row),
     remove: (row) => archived('archive.remove', row),
   };
+
+  /** Escape in the Library: out of a search, else out of the Library. */
+  function back() {
+    if (lib().query) rt.setUi({ library: { ...lib(), query: '' } });
+    else rt.dispatch('library.close', undefined, 'behavior');
+  }
+  // What the field's keys do, by the section shown.
+  function libraryKeys(e: KeyboardEvent, typing: boolean) {
+    const part = lib().section && lib().section !== 'archive' ? rt.behaviors.libraryPanels?.part() : null;
+    if (typing && part?.enter && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); part.enter(); return true; }
+    return listKeys(e, view.input('library-search') as HTMLInputElement | null, part?.keys ?? archiveKeys);
+  }
 
   function openNewSpace() {
     rt.behaviors.menus?.close();
@@ -150,7 +161,7 @@ export function installEnds(rt: Rt) {
     const field = fieldOf(e.target);
     if (rt.ui.newSpace && (field === 'new-space-name' || field === 'new-space-emoji')) {
       if (e.key === 'Enter') { e.preventDefault(); createNewSpace(); } else if (e.key === 'Escape') { e.preventDefault(); cancelNewSpace(); }
-    } else if (lib().open && (field === 'library-search' || (e.target as Element).matches?.('.library .lib-link')) && listKeys(e, view.input('library-search') as HTMLInputElement | null, archiveKeys)) {
+    } else if (lib().open && (field === 'library-search' || (e.target as Element).matches?.('.library .lib-link')) && libraryKeys(e, field === 'library-search')) {
       return;
     } else if (e.key === 'Escape' && !e.defaultPrevented && !rt.ui.menu && !rt.ui.prompt && !rt.ui.palette?.open && !rt.ui.editor && !rt.behaviors.rename?.active()) {
       // A slide can turn round before the Library has taken focus from the button that opened it.
@@ -158,13 +169,12 @@ export function installEnds(rt: Rt) {
       if (rt.behaviors.swipe?.libraryTo() !== true && (!lib().open ||
           at !== rt.doc.body && at !== rt.doc.documentElement && !view.rootElement()?.querySelector('.library')?.contains(at))) return;
       e.preventDefault();
-      if (lib().query) rt.setUi({ library: { ...lib(), query: '' } });
-      else rt.dispatch('library.close', undefined, 'behavior');
+      back();
     }
   });
 
   return {
-    openLibrary, closeLibrary, section, leaveSpaces, takeKeys, openNewSpace, cancelNewSpace, createNewSpace, setProfile, setColor, setIcon,
+    openLibrary, closeLibrary, section, leaveSpaces, takeKeys, back, openNewSpace, cancelNewSpace, createNewSpace, setProfile, setColor, setIcon,
     /** The Library's rows drawn while a swipe shows it (not open yet): ui/behaviors/swipe.ts. */
     peek(on: boolean) {
       if (!!lib().peek === on) return;
@@ -175,12 +185,20 @@ export function installEnds(rt: Rt) {
       if (!!lib().leaving !== on) rt.setUi({ library: { ...lib(), open: !on, peek: on, leaving: on } });
     },
     onInput(name: string, value: string) {
-      if (name === 'library-search' && lib().open) rt.setUi({ library: { ...lib(), query: String(value ?? '').slice(0, 200) } });
+      if (name === 'library-search' && lib().open) {
+        rt.setUi({ library: { ...lib(), query: String(value ?? '').slice(0, 200) } });
+        // (What's found is read from its first row.)
+        const list = view.rootElement()?.querySelector('.library .lib-list');
+        if (list) list.scrollTop = 0;
+      }
       else if (name === 'new-space-emoji') setIcon(oneIcon(value, rt.ui.newSpace?.emoji));
       else if (name === 'new-space-name' && rt.ui.newSpace) rt.setUi({ newSpace: { ...rt.ui.newSpace, name: String(value ?? '').slice(0, 40) } });
     },
     afterRender() {
       openThemeWhenThere();
+      // (Escape, another section or a rule added empties the search: the field says what's looked for.)
+      const search = view.input('library-search') as HTMLInputElement | null, query = String(lib().query ?? '');
+      if (search && search.value.slice(0, 200) !== query) search.value = query;
       if (focusName && rt.ui.newSpace) {
         const el = view.input('new-space-name') as HTMLInputElement | null;
         if (el) {

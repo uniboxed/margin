@@ -1,21 +1,21 @@
 /* Easels, Link Routing and Boosts in the Library: one widget under its display, which has its name. */
 @layer margin-library-panels {
   :host { gap: 8px; padding: 0; color: var(--k-fg); font: 450 14px/20px var(--k-font); }
-  .ui-bar { display: none; }
   form { gap: 6px; }
   form select { height: 38px; border-radius: 19px; background: var(--arrow), var(--card); }
-  .ui-field { height: 40px; background: var(--card); }
   form .ui-button { height: 38px; border-radius: 19px; }
   .ui-foot { gap: 6px; padding: 0; }
   .ui-foot .ui-button { height: 38px; border-radius: 19px; background: var(--card); }
   .ui-foot .ui-main { background: var(--turned); }
   .ui-list { margin: 0; padding: 6px; border-radius: 26px; background: var(--card); box-shadow: var(--line); }
   .ui-list:empty { display: none; }
-  .ui-row { gap: 12px; padding: 7px 12px; border: 0; }
-  .item > span, .ui-row strong { font-size: 14px; font-weight: 550; line-height: 18px; }
-  .item small { font-size: 12px; font-weight: 450; line-height: 16px; }
+  .ui-row { gap: 8px; min-height: 48px; padding: 0 12px; border: 0; font-weight: 500; line-height: 18px; }
+  label { font-weight: 450; }
+  .item { padding-left: 10px; }
+  .item > span { font-size: 14px; font-weight: 500; line-height: 18px; }
+  .item small { margin: 0; font-size: 12px; font-weight: 450; line-height: 16px; }
   .item:hover, section:hover { background: var(--k-hover); }
-  .item i { width: 34px; height: 34px; border-radius: 17px; background: var(--k-active); color: var(--k-fg); }
+  .item i { width: 26px; height: 26px; border-radius: 13px; background: var(--k-active); color: var(--k-fg); }
   .ui-tool { min-width: 28px; min-height: 28px; border-radius: 14px; }
   .ui-tool { font-size: 18px; }
   .ui-switch { position: relative; flex: none; box-sizing: border-box; width: 46px; height: 26px; margin: 0; padding: 0; border: 1.5px solid var(--k-muted); border-radius: 13px; background: none; }

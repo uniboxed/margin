@@ -2,24 +2,23 @@
    column, the same fields, letters and blue button. */
 @layer margin-library-panels {
   :host { gap: 0; padding: 0; background: var(--paper); color: var(--k-fg); font: 600 14px/20px var(--k-font); }
-  form { gap: 8px; padding: 0 0 12px; border-bottom: 2px solid var(--line); }
+  form { gap: 8px; padding: 12px 0; border-bottom: 2px solid var(--line); }
   form select { margin-left: 12px; }
   form button { margin-right: 12px; }
   form :is(select, button) { height: 34px; }
-  .ui-field { height: 46px; padding: 0 14px; border: 0; border-radius: 0; box-shadow: 0 6px 0 var(--line); margin-bottom: 6px; background: var(--paper); color: var(--k-fg); font: 600 14px/20px var(--k-font); }
   .ui-button { flex: 1; border-radius: 0; font: 700 14px/20px var(--k-font); }
   .ui-list { gap: 0; padding: 0; overscroll-behavior: contain; }
-  .item { position: relative; gap: 14px; min-height: 54px; margin: 0; padding: 0 12px 0 0; border: 0; border-bottom: 2px solid var(--line); border-radius: 0; background: var(--paper); color: var(--k-fg); }
+  .item { position: relative; gap: 12px; min-height: 54px; margin: 0; padding: 0 12px 0 0; border: 0; border-bottom: 2px solid var(--line); border-radius: 0; background: var(--paper); color: var(--k-fg); }
   .item:hover { background: var(--k-hover); }
   .item:active { background: var(--yellow); color: #0c0c0e; }
   .item:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
   .item i { flex: none; align-self: stretch; box-sizing: border-box; display: grid; place-items: center; width: 52px; height: auto; min-height: 52px; border: solid var(--line); border-width: 0 2px 0 0; border-radius: 0; background: var(--gray); color: var(--k-fg); box-shadow: none; }
   .item i svg { width: 18px; height: 18px; }
-  strong { font: 700 14px/19px var(--k-font); }
+  strong, .ui-row > span { font: 700 14px/19px var(--k-font); }
   small, .ui-note { margin-top: 0; color: var(--k-muted); font: 500 12px/16px var(--k-font); opacity: 1; }
   .item:active small { color: inherit; }
-  section { gap: 8px; padding: 10px 12px; border: 0; border-bottom: 2px solid var(--line); border-radius: 0; background: var(--paper); }
-  label { min-height: 30px; border-radius: 0; color: var(--k-fg); font: 600 14px/20px var(--k-font); opacity: 1; }
+  section { gap: 8px; min-height: 54px; padding: 4px 14px; border: 0; border-bottom: 2px solid var(--line); border-radius: 0; background: var(--paper); }
+  label { min-height: 24px; border-radius: 0; color: var(--k-fg); font: 500 12px/16px var(--k-font); opacity: 1; }
   label:focus-within { outline-color: var(--focus); }
   .ui-tool { min-width: 30px; min-height: 30px; padding: 0 6px; font: 600 14px/20px var(--k-font); }
   .ui-tool:hover { background: var(--k-press); }

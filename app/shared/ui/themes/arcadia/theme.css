@@ -2386,6 +2386,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   -webkit-font-smoothing: antialiased;
   font-size: 13.5px;
 }
+.arcadia:not(.look) .library { --own-note: var(--muted); }
 .arcadia:not(.library-open):not([m-library-swipe]) .library { visibility: hidden; }
 .arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
 .arcadia[m-background] .library { background: transparent; --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); }
@@ -2603,6 +2604,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .lib-search .lib-magnifier { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.45; stroke-linecap: round; }
 .lib-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--fg); font: inherit; font-size: 14px; }
 .lib-search input::placeholder { color: var(--muted); }
+.arcadia:not(.look) .lib-search:focus-within { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--fg) 45%, transparent); }
 .lib-filter { flex: none; width: 73px; height: 36px; display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: 10px; background: var(--hover); color: var(--muted); font-size: 13px; font-weight: 500; }
 .lib-filter .line-icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
 .lib-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 12px; }
@@ -3062,7 +3064,7 @@ a.lc-row:hover { background: var(--hover); }
   .arcadia .library .lib-rail { top: max(8px, var(--rail-from, 0px)); gap: 2px; }
   .arcadia .lib-rail .li { width: 21px; height: 21px; --li-px: 21px; }
 }
-[data-library-content] { position: absolute; inset: 0; color: var(--fg); }
+[data-library-content] { position: relative; flex: 1; min-height: 0; color: var(--fg); }
 
 .folder-mark {
   position: absolute; top: 1px; left: 3px; width: 10px; height: 10px;

@@ -1,13 +1,15 @@
 /* Easels, Link Routing and Boosts in the Library: its pane of the window, whose bar has the name already. */
 @layer margin-library-panels {
-  :host { gap: 8px; padding: 8px 10px 9px; background: var(--o-pane); color: var(--o-ink); font: 12px/16px var(--k-font); }
-  .ui-bar { display: none; }
-  form { gap: 7px; }
+  :host { gap: 0; padding: 0; background: var(--o-pane); color: var(--o-ink); font: 12px/16px var(--k-font); }
+  form { gap: 7px; padding: 8px 10px; border-bottom: 1px solid #000000; }
   form .ui-main { height: 20px; margin: 4px; }
-  .ui-list { margin: 0; padding: 0; border: 1px solid #000000; background: var(--o-list); box-shadow: var(--o-sunk); }
-  .ui-row { box-sizing: border-box; padding: 6px 8px 5px 10px; border: 0; border-bottom: 1px solid var(--o-rule); background: none; color: var(--o-ink); font: 12px/16px var(--k-font); }
-  .item { gap: 10px; }
-  .item i { width: 24px; height: 24px; border-radius: 0; background: none; }
+  .ui-list { margin: 0; padding: 0; background: var(--o-list); }
+  .ui-row { box-sizing: border-box; min-height: 42px; padding: 0 8px 0 25px; border: 0; border-bottom: 1px solid var(--o-rule); background: none; color: var(--o-ink); font: 12px/16px var(--k-font); }
+  .item { gap: 7px; min-height: 24px; }
+  .item > span { position: relative; padding-right: 45%; }
+  .item > span > small { position: absolute; right: 0; top: 0; width: 45%; margin: 0; font: 12px/16px var(--k-font); text-align: right; }
+  .item i { width: 16px; height: 16px; border-radius: 0; background: none; }
+  .item svg { width: 16px; height: 16px; }
   .item:is(:hover, :focus-visible) { background: var(--o-hover); outline: 0; }
   .ui-row strong, .ui-row b { font: 12px/16px var(--o-bold); }
   .ui-switch { position: relative; box-sizing: border-box; width: 12px; height: 12px; margin: 0 8px; padding: 0; border: 1px solid #000000; border-radius: 0; background: var(--o-face); box-shadow: inset 1px 1px var(--o-hi), inset -1px -1px var(--o-shade); }
@@ -15,6 +17,6 @@
   .ui-switch.ui-on { background: var(--o-tick), var(--o-face); }
   .ui-switch:focus-visible { outline: 2px solid var(--o-ring); outline-offset: 1px; }
   .ui-tool { min-width: 24px; height: 21px; padding: 0 5px; }
-  .ui-foot { gap: 10px; padding: 10px 0 0; }
+  .ui-foot { gap: 10px; padding: 9px 10px; border: 0; background: linear-gradient(#000000 1px, var(--o-hi) 1px 2px, var(--o-face) 2px); }
   .ui-foot .ui-button { flex: 0 1 auto; }
 }

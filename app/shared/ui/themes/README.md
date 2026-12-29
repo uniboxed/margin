@@ -1059,8 +1059,10 @@ host. Immutable: rows that didn't change are the same objects.
   Each section also has a boolean for each section id. For example, inside a loop over `library.sections` as `sec`,
   `<m-if test="sec.media">` draws the media icon only for that button, so other buttons skip its SVG and animations.
   The app draws their private contents and the Media, Downloads and Boosts lists inside the open Library. The theme
-  gets no history results, file names or Easel contents. `search` means the theme draws a field (in Arcadia only for
-  Archived Tabs), with `searchLabel` (its placeholder, "Search Archive…") and `query`, `filter` (archive date ranges), `archive` (Archived Tabs shown) with `groups[]` (`label`: "Today", "Yesterday",
+  gets no history results, file names or Easel contents. `search` means the theme draws the field: one, at the same place
+  in every section but Spaces, whose list Margin draws under it (`.lib-main`'s last child, after your name and field; what
+  you give `.lib-list`, its room and its rows', say again in `parts/activity.css` and `parts/library-panels.css`), with
+  `searchLabel` (its placeholder, "Search Archive…") and `query`, `filter` (archive date ranges), `archive` (Archived Tabs shown) with `groups[]` (`label`: "Today", "Yesterday",
   "3 days ago"…, Arc's headings; `rows[]`: an archived tab's face, `id`, `address`: its URL as Arc writes it),
   `items[]` (the same as one list, for a windowed `<m-for>`: a day's heading, `day` true, `kind` 'day', `label`, before
   its rows, `day` false, `kind` 'archived', each as in `rows[]`) and `hasGroups`, `empty` (Arc's own words for a section with nothing to list: `title` ('' for none), `text`, and `x` with
@@ -1177,8 +1179,8 @@ else is ignored and logged.
   way, is answered "Not Now"). Draw a close on a notice, named
   `{{notice.closeLabel}}`: Escape closes it too.
 - Arc's Library: `library.open` (slid in where your swipe has Arc's ends, else at once), `library.close`,
-  `library.section` (one of `library.sections[].id`). The archive search is `<input m-input="library-search">` (Escape clears it,
-  then closes the Library); a row restores its tab with `archive.restore` and deletes it with `archive.remove`.
+  `library.section` (one of `library.sections[].id`). The search is `<input m-input="library-search">`, over every section (Escape clears it,
+  then closes the Library; Enter opens the first row, ↓ goes to the first in sight; in Link Routing it finds a rule and adds one); a row restores its tab with `archive.restore` and deletes it with `archive.remove`.
   Opened by a press it focuses that field, else your `.lib-main` (give it `tabindex="-1"`). On a space's card:
   `space.menu` (that space's menu, at your button), `today.clear` with the space's id, and `m-drag="space"` on what a
   card is moved by: Margin moves the cards (`m-drag-space` on your root, `m-dragging` on the card) and asks for the order.
@@ -1615,7 +1617,7 @@ and your own boxes round them. A piece you leave out still shows, after the rest
 | --- | --- |
 | `site-panel` | `title`, `actions`, `navigation`, `extensions`, `settings`, `foot`, `more` |
 | `picker` | `title`, `field`, `presets`, `picture`, `slider`, `dial`, `foot` |
-| `library-panels` | `title`, `form`, `search`, `list`, `status`, `foot` |
+| `library-panels` | `form`, `list`, `status`, `foot` |
 | `theme-store` | `title`, `back`, `space`, `find`, `modes`, `done`, `groups`, `sort`, `body` |
 
 **The windows outside the page** (`pip`, `quit`, `chat`) can't read a sheet. The page reads your tokens once a look

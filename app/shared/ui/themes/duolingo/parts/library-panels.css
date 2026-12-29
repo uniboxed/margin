@@ -3,22 +3,20 @@
 @layer margin-library-panels {
   :host { gap: 0; padding: 0; background: var(--snow); color: var(--eel); font: 700 15px/20px var(--k-font); }
   form { gap: 8px; padding: 12px; border-bottom: 2px solid var(--swan); }
-  form :is(input, select, button) { height: 42px; }
+  form :is(select, button) { height: 42px; }
   form button { height: 38px; }
-  .ui-field { flex: none; width: calc(100% - 24px); height: 42px; margin: 12px 12px 10px; }
-  form .ui-field { width: 100%; margin: 0; }
   .ui-button { flex: 1 1 auto; min-height: 40px; padding-inline: 8px; }
-  .ui-list { gap: 2px; padding: 8px 10px; overscroll-behavior: contain; }
-  .item { position: relative; gap: 13px; min-height: 58px; margin: 0; padding: 0 10px 0 8px; border: 0; border-radius: 12px; background: none; color: var(--eel); }
+  .ui-list { padding: 8px 12px; overscroll-behavior: contain; }
+  .item { position: relative; gap: 8px; min-height: 54px; margin: 0; padding: 0 6px; border: 0; border-radius: 12px; background: none; color: var(--eel); }
   .item:hover { background: var(--polar); }
   .item:active { background: var(--swan); }
   .item:focus-visible { outline: 3px solid var(--key); outline-offset: -1px; }
-  .item i { flex: none; box-sizing: border-box; display: grid; place-items: center; width: 42px; height: 42px; min-height: 0; border: 0; border-radius: 12px; background: var(--polar); color: inherit; box-shadow: inset 0 0 0 2px var(--swan); }
-  .item i svg { width: 28px; height: 28px; }
-  strong, .item span { font: 800 15px/20px var(--k-font); }
+  .item i { flex: none; box-sizing: border-box; display: grid; place-items: center; width: 36px; height: 36px; min-height: 0; border: 0; border-radius: 10px; background: var(--polar); color: inherit; box-shadow: inset 0 0 0 2px var(--swan); }
+  .item i svg { width: 24px; height: 24px; }
+  strong, .item span, section > span { font: 800 15px/19px var(--k-font); }
   small, .ui-note { margin-top: 0; color: var(--wolf); font: 700 13px/18px var(--k-font); opacity: 1; }
-  section { gap: 8px; padding: 10px 6px 12px; border: 0; border-bottom: 2px solid var(--swan); border-radius: 0; background: none; }
-  label { min-height: 28px; border-radius: 8px; color: var(--wolf); font: 700 14px/18px var(--k-font); opacity: 1; }
+  section { gap: 8px; min-height: 54px; padding: 0 4px 0 6px; border: 0; background: none; }
+  label { border-radius: 8px; color: var(--wolf); font: 700 13px/18px var(--k-font); opacity: 1; }
   label b { font-weight: 700; }
   label:focus-within { outline-color: var(--key); }
   .ui-tool { min-width: 32px; min-height: 32px; padding: 0 6px; font: 800 18px/20px var(--k-font); }

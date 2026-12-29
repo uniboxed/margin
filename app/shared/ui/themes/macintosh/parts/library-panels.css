@@ -1,15 +1,16 @@
 /* Easels, Link Routing and Boosts in the Library: a line to fill in, a double line, a list, its buttons along the foot. */
 @layer margin-library-panels {
   :host { gap: 0; padding: 0; color: var(--blk); font: 400 16px/20px var(--k-font); }
-  :host > .ui-field { width: auto; margin: 6px 8px 7px; }
   form { gap: 7px 10px; padding: 6px 8px 10px; }
-  form .ui-field { flex: 1 1 100%; }
   form .ui-select { flex: 1; }
   form .ui-button { margin: 4px 4px 0; }
   .ui-list { padding: 0; border-top: 3px double var(--blk); }
-  .ui-row { gap: 7px; padding: 5px 8px; border: 0; border-radius: 0; font-weight: 400; }
-  .item { gap: 8px; }
+  .ui-row { gap: 7px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 0; font-weight: 400; }
+  .item { gap: 7px; min-height: 24px; padding: 0 0 0 8px; line-height: 18px; }
+  .item > span { position: relative; padding-right: 129px; }
+  .item > span > small { position: absolute; right: 0; top: 2px; box-sizing: border-box; width: 129px; padding-right: 6px; }
   .item i { width: 16px; height: 16px; border-radius: 0; background: none; }
+  .item svg { width: 16px; height: 16px; }
   .item:hover { background: var(--dotted); }
   .item:is(:active, :focus-visible) { outline: 0; background: var(--blk); color: var(--wht); }
   section + section { background: var(--dot-h) 0 0 / 100% 1px no-repeat; }

@@ -1,6 +1,7 @@
 // The keys of a list with a search over it, as each of the Library's sections is: Enter in the search opens the first of
 // what was found, the arrows go from it into the rows and among them (in a grid by where they stand), and Delete takes
-// out the row that has the keys, where one can be taken out and had back.
+// out the row that has the keys, where one can be taken out and had back. The first is the first in sight: a list scrolled
+// on has rows drawn above that.
 export interface ListKeys {
   /** The rows drawn now, in order: what takes the keys in each. */
   rows: () => HTMLElement[];
@@ -27,6 +28,14 @@ function beside(rows: HTMLElement[], at: HTMLElement, key: string): HTMLElement 
   return best;
 }
 
+function firstSeen(rows: HTMLElement[]): HTMLElement | undefined {
+  let list = rows[0]?.parentElement ?? null;
+  while (list && !(list.scrollTop > 0)) list = list.parentElement;
+  if (!list) return rows[0];
+  const top = list.getBoundingClientRect().top;
+  return rows.find((row) => row.getBoundingClientRect().top >= top - 1) ?? rows[0];
+}
+
 export function focusRow(row: HTMLElement) {
   // (An archived tab is a link without an address: WebKit gives it 0 for a tabIndex, and still no keys.)
   if (!row.hasAttribute('tabindex') && !row.matches('button, a[href]')) row.tabIndex = -1;
@@ -46,7 +55,7 @@ export function listKeys(e: KeyboardEvent, search: HTMLInputElement | null, { ro
     // (Nothing typed: nothing was looked for, and the first row isn't an answer.)
     if (typing && !search.value.trim()) return false;
     if (at?.localName === 'button') return false; // (the button's own)
-    const row = at ?? rows[0];
+    const row = at ?? firstSeen(rows);
     if (!row) return false;
     e.preventDefault();
     if (open) open(row); else row.click();
@@ -61,7 +70,7 @@ export function listKeys(e: KeyboardEvent, search: HTMLInputElement | null, { ro
     return true;
   }
   if (!e.key.startsWith('Arrow')) return false;
-  const next = typing ? rows[0] : beside(rows, at!, e.key);
+  const next = typing ? firstSeen(rows) : beside(rows, at!, e.key);
   if (next) focusRow(next);
   else if (at && e.key === 'ArrowUp') search?.focus({ preventScroll: true });
   else if (!at || !/Up|Down/.test(e.key)) return false;

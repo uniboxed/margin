@@ -1,27 +1,25 @@
 /* Easels, Link Routing and Boosts in the Library: under their large name, each thing a line of one card, what's new a wide pill
    low down. */
 @layer margin-library-panels {
-  :host { --own-title: block; gap: 12px; padding: 22px 12px 12px; color: var(--k-fg); font: 500 14.5px/1.4 var(--k-font); }
-  .ui-title { font: 600 28px/1.22 var(--k-font); letter-spacing: 0; }
-  .ui-bar { justify-content: center; padding: 0 4px 2px; color: var(--fg); text-align: center; }
-  .ui-field { height: 42px; padding: 0 16px; border-radius: 21px; background: var(--card); text-overflow: ellipsis; }
-  .ui-field:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+  :host { gap: 10px; padding: 6px 12px 12px; color: var(--k-fg); font: 500 14.5px/1.4 var(--k-font); }
   form .ui-select { appearance: none; height: 42px; padding: 0 32px 0 16px; border-radius: 21px; background: var(--u-drop), var(--card); text-overflow: ellipsis; }
   label .ui-select { height: 100%; }
   .ui-main { min-height: 42px; border-radius: 21px; background: var(--fill); color: #ffffff; font-weight: 700; }
   .ui-main:hover { background: color-mix(in srgb, #000000 10%, var(--fill)); }
-  .ui-list { flex: 0 1 auto; padding: 5px; border-radius: 24px; background: var(--card); scrollbar-width: none; }
+  .ui-list { flex: 0 1 auto; padding: 0; border-radius: 24px; background: var(--card); scrollbar-width: none; }
   .ui-list:has(.empty) { flex: 1; background: none; }
   output { margin-top: auto; padding: 0 6px; color: var(--muted); opacity: 1; }
-  .ui-row { border-radius: 19px; }
-  .item { position: relative; gap: 13px; min-height: 56px; padding: 7px 10px; }
+  .item { position: relative; gap: 14px; width: calc(100% - 14px); min-height: 54px; margin: 4px 8px 4px 6px; padding: 0 8px 0 10px; border-radius: 19px; line-height: 19px; }
+  .item small { margin: 0; color: var(--k-muted); font-size: 12.5px; font-weight: 500; line-height: 16px; }
   .item:hover { background: var(--k-hover); }
   .item:active { background: var(--k-press); }
-  .item + .item::before { content: ""; position: absolute; top: 0; left: 59px; right: 10px; height: 1px; background: var(--k-line); }
-  .item i { width: 36px; height: 36px; border-radius: 13px; background: var(--wash); color: var(--key); }
-  .item i svg { width: 21px; height: 21px; }
-  strong { font-weight: 600; }
-  section { gap: 6px; padding: 9px 8px; border: 0; border-radius: 0; }
+  .item + .item { margin-top: 8px; }
+  .item + .item::before { content: ""; position: absolute; top: -4px; left: 56px; right: 8px; height: 1px; background: var(--k-line); }
+  .item i { width: 32px; height: 32px; border-radius: 12px; background: var(--wash); color: var(--key); }
+  .item i svg { width: 19px; height: 19px; }
+  .ui-row { font-weight: 600; line-height: 19px; }
+  label { font-size: 12.5px; font-weight: 500; line-height: 16px; }
+  section { gap: 6px; min-height: 62px; padding: 0 10px 0 16px; border: 0; border-radius: 0; }
   section + section { border-top: 1px solid var(--k-line); }
   .ui-tool { display: grid; place-items: center; width: 28px; height: 28px; margin-right: -4px; padding: 0; border-radius: 14px; color: var(--k-muted); font-size: 19px; line-height: 1; }
   .ui-tool:hover { background: var(--k-press); color: var(--k-fg); }

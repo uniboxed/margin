@@ -279,6 +279,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         const rail = page.locator('.lib-rail');
         const select = async (id: string) => rail.locator('[data-icon=' + id + ']').click();
         const panel = page.locator('[data-library-content]');
+        const field = page.getByLabel('Find or add a site…'); // (the theme's own, as over every section)
         await rail.waitFor();
         assert.equal(await rail.locator('.lib-section').count(), 7);
         assert.equal(await rail.evaluate(el => el.scrollHeight <= el.clientHeight + 1), true);
@@ -321,7 +322,17 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         }
         // Media, Arc's: the pictures and videos in Desktop, Documents and Downloads, once allowed; a grid, each its
         // thumbnail, its name as its tooltip; opened in its app, ⌘: shown in the Finder. Never a page from history.
+        await page.evaluate(() => {
+          const m = (window as any).__media ??= { allowed: false, sent: [] };
+          m.hold = new Promise((done) => { m.go = done; });
+        });
         await select('media');
+        const mediaField = page.getByLabel('Search Media…');
+        await page.keyboard.insertText('beach');
+        assert.equal(await mediaField.inputValue(), 'beach', 'the keys before the first folder reading answers');
+        await page.keyboard.press('Escape');
+        assert.equal(await mediaField.inputValue(), '');
+        await page.evaluate(() => { const m = (window as any).__media; m.go(); m.hold = null; });
         await panel.getByText('Your pictures and videos, here', { exact: true }).waitFor();
         await panel.getByRole('button', { name: 'Show My Media' }).click();
         const tiles = panel.locator('.grid > button');
@@ -336,7 +347,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         const sent = await page.evaluate(() => (window as any).__media.sent);
         assert.deepEqual(sent.filter((x: any) => x.open || x.reveal), [{ open: 'm1' }, { reveal: 'm2' }]);
         assert.ok(sent.some((x: any) => x.thumbs?.includes('m1')), 'thumbnails asked for what shows');
-        await panel.locator('input[type=search]').fill('clip');
+        await page.locator('.lib-search input').fill('clip');
         assert.equal(await tiles.count(), 1, 'search: only what matches');
         assert.equal(sent.filter((x: any) => !x.thumbs && !x.open && !x.reveal).length, (await page.evaluate(() => (window as any).__media.sent)).filter((x: any) => !x.thumbs && !x.open && !x.reveal).length, 'searching never reads the folders again');
         // Back in it: the pictures there at once, while the folders are still being read again; a yes given is never asked
@@ -357,7 +368,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await panel.getByRole('button', { name: 'Pages', exact: true }).click();
         await panel.getByText('Keep history is off in Settings', { exact: false }).waitFor();
         await select('routing');
-        assert.equal(await panel.getByLabel('Link pattern').evaluate(el => (el.getRootNode() as ShadowRoot).activeElement === el), true, 'a section chosen: its field has the keys');
+        assert.equal(await field.evaluate(el => (el.getRootNode() as ShadowRoot).activeElement === el), true, 'a section chosen: its field has the keys');
         // (The list drawn again as the rule changes: the switch keeps the keys.)
         await panel.getByRole('switch').focus();
         await page.keyboard.press('Space');
@@ -368,15 +379,15 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await panel.getByLabel('Space for news.example').selectOption('personal');
         assert.ok(await page.evaluate(() => T.rtSent().some(([k,p]) => k === 'addAirTrafficRule' && p.pattern === 'news.example' && p.spaceId === 'personal' && p.enabled === false)));
         assert.ok(await page.evaluate(() => T.rtSent().some(([k,p]) => k === 'toggleAirTrafficRule' && p.ruleId === 'rule-1')));
-        await panel.getByLabel('Link pattern').fill('invalid host');
+        await field.fill('invalid host');
         await panel.getByText('Add rule').click();
         await panel.getByText('Enter a domain', { exact: false }).waitFor();
-        await panel.getByLabel('Link pattern').fill('*.Example.com');
+        await field.fill('*.Example.com');
         await panel.getByLabel('Destination space').selectOption('work');
         await panel.getByText('Add rule').click();
         assert.ok(await page.evaluate(() => T.rtSent().some(([k,p]) => k === 'addAirTrafficRule' && p.spaceId === 'work' && p.pattern === '*.example.com')));
         // A site that has a rule: moved, never refused.
-        await panel.getByLabel('Link pattern').fill('news.example');
+        await field.fill('news.example');
         await panel.getByText('Add rule').click();
         assert.ok(await page.evaluate(() => T.rtSent().some(([k,p]) => k === 'addAirTrafficRule' && p.spaceId === 'work' && p.pattern === 'news.example')));
         // (At once, and had back from the note about it: nothing is asked.)

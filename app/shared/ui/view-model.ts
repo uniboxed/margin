@@ -1355,7 +1355,9 @@ const HEX_COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 // The Library (Arc's, docs/ARC-SIDEBAR.md "The ends of the spaces"): its rail's words, each section's search
 // placeholder (as Arc's), and the words of a section Margin has nothing for yet.
 const LIBRARY_LABELS: Record<string, string> = { easels: 'Easels', routing: 'Link Routing', media: 'Media', downloads: 'Downloads', spaces: 'Spaces', boosts: 'Boosts', archive: 'Archived Tabs' };
-const LIBRARY_SEARCH: Record<string, string> = { media: 'Search Media…', downloads: 'Search Downloads…', boosts: 'Search Boosts…', archive: 'Search Archive…' };
+const LIBRARY_SEARCH: Record<string, string> = { easels: 'Search Easels…', routing: 'Find or add a site…', media: 'Search Media…', downloads: 'Search Downloads…', boosts: 'Search Boosts…', archive: 'Search Archive…' };
+/** Nothing found for what's typed, said alike in every section. */
+export const noResults = (typed: string) => `No results found for \u201c${typed.trim().slice(0, 60)}\u201d`;
 // (Arc's own words, read from its app: docs/ARC-SIDEBAR.md "The Library's sections". Media's names no app.)
 const LIBRARY_EMPTY: Record<string, { title: string, text: string, x?: boolean, after?: string }> = {
   media: { title: '', text: 'Save media to your Documents, Desktop, and Download Folders to see them here, alongside your Captures.' },
@@ -1397,7 +1399,7 @@ export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: 
   const words = (w: { title: string, text: string, x?: boolean, after?: string, search?: boolean }) => ({ title: w.title, text: w.text, x: !!w.x, after: w.after ?? '', search: !!w.search });
   const empty = !LIBRARY_EMPTY[section] || (expanded && !isArchive) ? null
     : isArchive && groups.length ? null
-    : isArchive && query.trim() ? words({ title: '', text: `No results found for \u201c${query.trim().slice(0, 60)}\u201d`, search: true })
+    : isArchive && query.trim() ? words({ title: '', text: noResults(query), search: true })
     : filtered ? words({ title: '', text: 'No archived tabs in this date range.' })
     : words(LIBRARY_EMPTY[section]);
   return {
@@ -1409,7 +1411,8 @@ export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: 
       media: id === 'media', downloads: id === 'downloads', spaces: id === 'spaces', boosts: id === 'boosts',
       archive: id === 'archive' })).filter(s => expanded || !s.extra),
     boosts: section === 'boosts',
-    search: expanded ? isArchive : !!LIBRARY_SEARCH[section] && section !== 'boosts', searchLabel: LIBRARY_SEARCH[section] ?? '', query,
+    // (Margin's own sections have the theme's field too: the search is in one place whichever is shown. Not Spaces.)
+    search: expanded ? section !== 'spaces' : !!LIBRARY_SEARCH[section] && section !== 'boosts', searchLabel: LIBRARY_SEARCH[section] ?? '', query,
     filter: isArchive, filtering: isArchive && !!ui?.filtering, filtered, ranges,
     archive: isArchive, groups, hasGroups: groups.length > 0, items,
     empty,
@@ -1465,12 +1468,16 @@ function crumbsOf(url: string, host: string): Crumb[] {
   return all.map((label, id) => ({ id, label, last: id === all.length - 1 }));
 }
 
+/** How many days ago, by the calendar: 0 today, 1 yesterday. */
+export function daysAgo(ts: number, now: number) {
+  const startOf = (t: number) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+  return Math.round((startOf(now) - startOf(ts)) / 86_400_000);
+}
 // The day an archived tab is filed under, as Arc's Library heads them: today, yesterday (the calendar's), then the
 // whole days since ("1 day ago" for one two calendar days back but under 48 hours old, as Arc), weeks, months, years.
 export function dayLabel(ts: number, now: number) {
   if (!Number.isFinite(ts) || ts <= 0) return 'Earlier';
-  const startOf = (t: number) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
-  const calendar = Math.round((startOf(now) - startOf(ts)) / 86_400_000);
+  const calendar = daysAgo(ts, now);
   if (calendar <= 0) return 'Today';
   if (calendar === 1) return 'Yesterday';
   // (By the calendar, as Yesterday is: the evening before that is two days ago, however few hours it's been.)
