@@ -815,8 +815,11 @@ pub(super) fn move_saved(s: &LibState, p: &Value, replace: bool, previous: Optio
             if !ours(&fav.target) {
                 continue;
             }
-            if &*fav.scope != "global" || s.kept.values().any(|k| k.favorite_id.as_ref() == Some(&fav.id)
-                || js::normalize_url(&k.url) == js::normalize_url(&fav.url)) {
+            if &*fav.scope != "global"
+                || s.kept.values().any(|k| {
+                    k.favorite_id.as_ref() == Some(&fav.id) || js::normalize_url(&k.url) == js::normalize_url(&fav.url)
+                })
+            {
                 left += 1;
                 continue;
             }
@@ -826,7 +829,11 @@ pub(super) fn move_saved(s: &LibState, p: &Value, replace: bool, previous: Optio
     }
     let mut changes = diff(s, &next);
     if replace && previous.is_some_and(|c| c["browser"] == from) {
-        changes.push(Change::Set { collection: "imports", id: "webPages".into(), value: json!({"browser":browser,"profile":null}) });
+        changes.push(Change::Set {
+            collection: "imports",
+            id: "webPages".into(),
+            value: json!({"browser":browser,"profile":null}),
+        });
     }
     Outcome { ok: true, result: json!({"moved":moved,"left":left}), changes, requests: Vec::new(), error: None }
 }

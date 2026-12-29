@@ -61,3 +61,18 @@ test('the login item is off by default and respects the system’s refusal, and 
   assert.ok(fields(off).some(r => r.id === 'loginItems' && r.label === 'Open Login Items'));
   assert.equal(fields({ askBeforeQuit: true, appsAtQuit: 'keep' }).find(r => r.id === 'whenQuit')?.value, 'ask');
 });
+
+test('an unavailable default needs attention even with only independent spaces, and a pending choice keeps its explanation', () => {
+  const setup = { chosen: 'chrome', waitsFor: 'edge', browsers: [
+    { id: 'chrome', name: 'Chrome', installed: false, state: 'gone' },
+    { id: 'safari', name: 'Safari', installed: true, state: 'ready' },
+    { id: 'edge', name: 'Edge', installed: true, state: 'new' },
+  ] };
+  const spaces = [{ name: 'Research', browser: 'safari', ownBrowser: true }];
+  const s = { browserSetup: setup };
+  const fields = settingsFields(s, features, { browsers: PAGE_BROWSERS, airTraffic: { spaces } });
+  const front = frontPage(fields, s, spaces, []);
+  assert.ok(front.some(f => f.id === 'browserSteps:chrome'));
+  assert.match(front.find(f => f.id === 'webBrowser')?.help ?? '', /Edge takes over/);
+  assert.equal(searchable(fields, s, features).find(f => f.id === 'browserSettings:chrome')?.label, 'Show Steps');
+});

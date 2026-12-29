@@ -1422,7 +1422,8 @@ fn moving_saved_browser_destinations_keeps_bound_pages_and_undo_restores_every_t
     let tabs = lib.live("tabs");
     let pins = lib.live("pins");
     let favorites = lib.live("favorites");
-    let done = lib.perform("browser.move", &json!({"from":"safari","browser":"chrome","profile":"p2","undo":{"words":"Move"}}));
+    let done = lib
+        .perform("browser.move", &json!({"from":"safari","browser":"chrome","profile":"p2","undo":{"words":"Move"}}));
     assert_eq!(done.outcome.result, json!({"moved":2,"left":1}));
     assert_eq!(lib.live("pins")["p-mail"], pins["p-mail"]);
     assert_eq!(lib.live("pins")["p-book"]["target"]["profile"], "p2");

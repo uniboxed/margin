@@ -414,7 +414,7 @@ export function settingsFields(settings: any, features: any = {}, ui: SettingsCo
 }
 
 function shortcutFields(s: any, f: any, ui: SettingsContext): SettingsField[] {
-  const mac = ui.os !== 'win', list: SettingsField[] = [];
+  const mac = macKeysFor(ui.os), list: SettingsField[] = [];
   if (!keyDefaultsOf(f.shortcuts)) return list;
   const keys = currentShortcuts(s, f.shortcuts);
   list.push(field({ id: 'shortcutsHelp', kind: 'info', label: mac ? SHORTCUT_HELP : SHORTCUT_HELP_WINDOWS }));
@@ -444,7 +444,7 @@ function shortcutFields(s: any, f: any, ui: SettingsContext): SettingsField[] {
 
 /** The app's settings. The browser extension still has per-profile themes and its own tab controls. */
 function windowFields(s: any, f: any, ui: SettingsContext, keys: SettingsField[]): SettingsField[] {
-  const mac = ui.os !== 'win', status = ui.status ?? {};
+  const mac = macKeysFor(ui.os), status = ui.status ?? {};
   const spaces = Array.isArray(ui.airTraffic?.spaces) ? ui.airTraffic.spaces : [];
   const rules = Array.isArray(ui.airTraffic?.rules) ? ui.airTraffic.rules.filter(r => r?.enabled !== false && typeof r?.pattern === 'string') : [];
   const facts = conditions(s, f, spaces, ui.browsers ?? []);

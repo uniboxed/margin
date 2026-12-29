@@ -108,7 +108,10 @@ impl Core {
         let url = link_address(raw)?;
         let route = self.route_for_link(&url);
         let rule = route.ok.then_some(&route.result).filter(|r| r["spaceId"].is_string());
-        let space = rule.and_then(|r| r["spaceId"].as_str()).or(here).map(str::to_owned)
+        let space = rule
+            .and_then(|r| r["spaceId"].as_str())
+            .or(here)
+            .map(str::to_owned)
             .or_else(|| self.ports.window(window).and_then(|w| self.space_of_window(w)))?;
         let own = self.library.item("spaces", &space)?;
         let target = rule.map(|r| &r["target"]).unwrap_or(&own);

@@ -262,9 +262,8 @@ fn an_item_playing_is_in_use_and_counts_as_used_until_it_stops() {
 #[test]
 fn the_first_pass_that_closes_tabs_says_how_many_only_once() {
     let (s, world, lib) = world_with_space();
-    let notices = || {
-        super::requests_tests::acts(&world).iter().filter(|v| v.to_string().contains("unused-tabs")).count()
-    };
+    let notices =
+        || super::requests_tests::acts(&world).iter().filter(|v| v.to_string().contains("unused-tabs")).count();
     put(&lib, "t-old", 13.0, json!({}));
     put(&lib, "t-fresh", 11.0, json!({}));
     s.core().preparation_over();

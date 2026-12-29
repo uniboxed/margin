@@ -265,7 +265,8 @@ export function installSettings(rt: SettingsHost) {
       if (!row) continue;
       row.dataset.browser = b.id;
       const image = row.querySelector<HTMLImageElement>('img[data-browser-icon]');
-      if (b.icon && !image) {
+      if (image && image.src !== b.icon) image.remove();
+      if (b.icon && image?.src !== b.icon) {
         const img = doc.createElement('img');
         img.src = b.icon; img.alt = ''; img.width = img.height = 22;
         img.setAttribute('data-browser-icon', '');
@@ -283,12 +284,12 @@ export function installSettings(rt: SettingsHost) {
   const searchField = () => view.rootElement()?.querySelector<HTMLInputElement>('[m-input="settings-search"]') ?? null;
   const windowForm = () => !!rt.host.platform?.features?.appSearch;
   let beforeSearch: { el: Element, top: number }[] = [];
-  const controls = () => {
+  const controls = (includeDisabled = false) => {
     const root = view.rootElement();
     if (!root) return [];
     const buttons = new Set(view.actionElements('settings.run', root));
     return [...root.querySelectorAll<HTMLElement>('m-settings input, m-settings select, m-settings textarea, m-settings button')]
-      .filter(el => (isSetting(el) || buttons.has(el)) && !el.matches(':disabled'));
+      .filter(el => (isSetting(el) || buttons.has(el)) && (includeDisabled || !el.matches(':disabled')));
   };
   const idOf = (el: Element) => fieldOf(el)?.id || view.actionOf(el)?.arg;
   let focusId: string | null = null, restore = false;
@@ -360,8 +361,10 @@ export function installSettings(rt: SettingsHost) {
     }
     if (focusId || fresh && rt.ui.settingsTarget) {
       const target = focusId || rt.ui.settingsTarget;
-      const el = controls().find(el => idOf(el) === target);
+      const control = controls(true).find(el => idOf(el) === target);
+      const el = control?.matches(':disabled') ? control.closest<HTMLElement>('.setting') : control;
       if (el) {
+        if (el !== control) el.tabIndex = -1;
         el.focus({ preventScroll: true });
         el.scrollIntoView({ block: 'nearest', behavior: 'instant' });
         focusId = null;
@@ -443,8 +446,8 @@ export function installSettings(rt: SettingsHost) {
     if (now === drawn) return;
     const before = drawn;
     drawn = now;
-    if (now == null && before && rt.host.platform?.features?.appSearch && !rt.ui.settingsTarget) {
-      rt.setUi({ settingsCategory: null, settingsLast: null, settingsMore: false, settingsMoveFrom: undefined, settingsChanges: undefined, settingsSearch: '', settingsBrowser: null });
+    if (now == null && before && rt.host.platform?.features?.appSearch) {
+      rt.setUi({ settingsCategory: null, settingsTarget: null, settingsLast: null, settingsMore: false, settingsMoveFrom: undefined, settingsChanges: undefined, settingsSearch: '', settingsBrowser: null });
       return;
     }
     if (before == null) return;
@@ -512,6 +515,8 @@ export function installSettings(rt: SettingsHost) {
       if (f && id.startsWith('profileHelp:')) { rt.setUi({ settingsProfileHelp: !rt.ui.settingsProfileHelp }); return true; }
       if (f && id.startsWith('browserSettings:')) {
         const browser = id.slice(16);
+        const row = browserList((rt.state?.settings as any)?.browserSetup).find(b => b.id === browser);
+        if (row && browserState(row) !== 'ready') return show('browser:' + browser);
         return rt.host.perform?.('browser.fix', { browser, action: 'settings' }) === true;
       }
       if (f && id.startsWith('moveSaved:')) return rt.host.perform?.('browser.fix', { browser: id.slice(10), action: 'move' }) === true;
@@ -641,7 +646,7 @@ export function installSettings(rt: SettingsHost) {
         const done = rt.host.perform?.('browser.fix', fix) === true;
         const b = browserList((rt.state?.settings as any)?.browserSetup).find(b => b.id === fix.browser);
         if (done && b && (fix.action === 'extensions' || fix.action === 'check')) {
-          if (fix.action === 'extensions') status(id, 'Waiting for ' + (b.short || b.name) + '…');
+          if (fix.action === 'extensions' && !b.way) status(id, 'Waiting for ' + (b.short || b.name) + '…');
           return true;
         }
         status(id, done ? (fix.action === 'quit' ? 'Asked it to quit…' : fix.action === 'register' ? 'Connecting…' : 'Opened.') : 'Margin couldn’t do it here.');
@@ -651,6 +656,13 @@ export function installSettings(rt: SettingsHost) {
       if (id === 'clearHistory' && f && rt.host.clearHistory) { rt.setUi({ prompt: clearHistoryPrompt() }); return true; }
       const steps = f ? browserStepsOf(id) : null;
       if (steps) {
+        if (windowForm() && rt.vm?.settingsTab?.searching) {
+          const setup = (rt.state?.settings as any)?.browserSetup;
+          const row = browserList(setup).find(b => b.id === steps);
+          if (row && !row.installed && setup.chosen !== steps && !rt.state?.spaces?.some(sp => sp.browser === steps)) {
+            return rt.host.perform?.('browser.fix', { browser: steps, action: 'get' }) === true;
+          }
+        }
         const opening = !windowForm() || rt.ui.settingsBrowser !== steps || rt.vm?.settingsTab?.current.id !== 'browsing';
         if (windowForm()) focusId = id;
         rt.setUi({ settingsCategory: 'browsing', settingsBrowser: opening ? steps : null, settingsTarget: null, settingsProfileHelp: false, settingsSearch: '', recording: null });

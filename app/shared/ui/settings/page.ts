@@ -15,7 +15,7 @@ export function frontPage(all: SettingsField[], s: any, spaces: any[], changes: 
   const access = all.find(f => f.id === 'browserFix:margin:access');
   if (access) needs.push(access);
   for (const b of browserList(s.browserSetup)) {
-    if (browserState(b) === 'ready' || !spaces.some(sp => (sp.browser || s.browserSetup.chosen) === b.id)) continue;
+    if (browserState(b) === 'ready' || b.id !== s.browserSetup.chosen && !spaces.some(sp => sp.browser === b.id)) continue;
     const words = browserWords(b, []);
     needs.push(action('browserSteps:' + b.id, b.name + ' · ' + words.state, 'Continue…', '', words.note));
   }
@@ -25,7 +25,7 @@ export function frontPage(all: SettingsField[], s: any, spaces: any[], changes: 
   const own = spaces.filter(sp => sp.ownBrowser);
   for (const row of OFTEN) {
     const f = all.find(x => x.id === row.id);
-    if (f) fields.push(row.id === 'webBrowser' && own.length ? field({ ...f, help: own.length === 1 ? own[0].name + ' has its own.' : own.length + ' spaces have their own.' }) : f);
+    if (f) fields.push(row.id === 'webBrowser' && own.length && !f.help ? field({ ...f, help: own.length === 1 ? own[0].name + ' has its own.' : own.length + ' spaces have their own.' }) : f);
   }
   return [...fields, ...all.filter(f => f.id.startsWith('moveSaved:') || f.id === 'movedPins'), ...changesPage(changes, true)];
 }
@@ -46,8 +46,12 @@ export function searchable(all: SettingsField[], settings: any, features: any, c
     const words = browserWords(b, []);
     add(action('browserSteps:' + b.id, b.name, words.button || 'Show', 'extension add-on addon install connect set up setup working broken fix developer missing doesnt open', words.state), 'browsing');
   }
-  if (active) add(action('browserSettings:' + active.id, browserName(active) + ' settings', 'Open…',
-    'password saved logins cookies cache site data autofill cards page zoom ad ads blocker shields language translate sign signed in log out account notifications websites block camera permissions microphone'), 'browsing');
+  if (active) {
+    const ready = browserState(active) === 'ready';
+    add(action('browserSettings:' + active.id, browserName(active) + ' settings', ready ? 'Open…' : 'Show Steps',
+    'password saved logins cookies cache site data autofill cards page zoom ad ads blocker shields language translate sign signed in log out account notifications websites block camera permissions microphone',
+      ready ? '' : browserWords(active, []).state), 'browsing');
+  }
   const access = all.find(f => f.id === 'browserFix:margin:access');
   add({ ...(access ?? action('accessHelp', 'Let Margin place windows', 'System Settings…')), find: 'accessibility permission allow margin cant show pages page doesnt show' }, 'browsing');
   for (const [i,r] of rules.entries()) {

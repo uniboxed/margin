@@ -29,6 +29,14 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
       await eventually(async () => assert.ok(await page.getByText('Keep history', { exact: true }).isVisible()));
       await page.keyboard.press('Escape');
       assert.equal(await page.locator('.settings-pane').getAttribute('data-category'), 'tabs');
+      await stage.mount({ library: { full: true }, over: 'own', size: [750, 720], features: { appSearch: true, ask: true, openAtSignIn: true }, ui: { settingsPage: true } });
+      for (const id of ['appearance', 'tabs', 'browsing', 'keyboard', 'apps', 'brief']) {
+        const section = page.locator('.settings-category[data-category="' + id + '"]');
+        await section.focus();
+        await page.keyboard.press('Enter');
+        const pane = page.locator('.settings-pane[data-category="' + id + '"]');
+        assert.ok(await pane.evaluate(el => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth + 1), id);
+      }
       assert.deepEqual(stage.errors, []);
     } finally { await stage.close(); await browser.close(); }
   });
