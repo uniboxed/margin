@@ -31,7 +31,7 @@
 /* The counters: a sign and its number in the sign's own color; gray at none. */
 .duolingo .d-counts { flex: none; display: flex; align-items: center; gap: 2px; margin-left: 6px; }
 .arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .d-counts { display: none; }
-.duolingo .d-count { position: relative; display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 9px; border-radius: 12px; background: none; color: var(--k-muted); font: 800 16px/20px var(--k-font); font-variant-numeric: tabular-nums; outline: none; }
+.duolingo .d-count { position: relative; display: flex; align-items: center; gap: 7px; height: 38px; padding: 0 9px; border-radius: 12px; background: none; color: var(--k-muted); font: 800 16px/20px var(--k-font); font-variant-numeric: tabular-nums; outline: none; }
 .duolingo .d-count:hover { background: var(--k-hover); }
 .duolingo .d-count:active { background: var(--k-press); transform: translateY(2px); }
 .duolingo .d-count:focus-visible { outline: 3px solid var(--key); outline-offset: -2px; }
