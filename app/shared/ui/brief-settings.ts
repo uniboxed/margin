@@ -230,7 +230,7 @@ export function briefFields(briefAi: unknown, smart: SmartState, status: Status,
     ...(page || !smart.ask ? [] : [
       make({ id: 'briefChatGroup', kind: 'group', label: 'Ask Smart Intelligence' }),
       make({ id: 'briefChatHelp', kind: 'info', label: st.onDevice
-        ? 'Ask about the active tab or app. Check what will be sent before choosing a web AI.'
+        ? 'Right-click the active tab or app to ask a question. Check what will be sent before choosing a web AI.'
         : 'To ask on this Mac without a web AI, check Apple Intelligence in System Settings.' }),
     ]),
     // The Brief page opens from here; its own features (morning, calendar, app activity) have their switches above, so
