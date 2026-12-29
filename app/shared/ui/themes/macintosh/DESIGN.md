@@ -26,7 +26,7 @@ Carouge, drawn for this theme, three faces on a grid of points, so 1 point is 1 
 | The menu bar: File, Edit, Space | the menu bar; each opens a menu Margin has (+, the tab in front, the space) |
 | Sidebar | a folder's window: title, a line of facts ("Tabs: 13", "Pinned: 2", "Folders: 3"), its scroll bar always there |
 | Favorites | a folder seen by icon |
-| Spaces | the window's bottom scroll bar, a box for each space between its arrows. In a narrow sidebar the arrows sit above Library and New, and the window still resizes from its edge |
+| Spaces | the window's bottom scroll bar, a box for each space between its arrows. In a narrow sidebar the arrows sit above Library and New. With Ask, the five keys share a row below the spaces. The window still resizes from its edge |
 | A space's color | its desktop pattern: eight colors, eight patterns |
 | Page | the document in front: close box (closes the tab), title in six stripes, zoom box (puts the sidebar away) |
 | An empty space | the bare desktop; the zoom box waits at the end of the menu bar |
@@ -41,7 +41,7 @@ Carouge, drawn for this theme, three faces on a grid of points, so 1 point is 1 
 Later than 1984, and here because Margin needs them: the zoom box (1986), pop-ups and submenus (1987), the column of sections in Settings, tooltips.
 
 ## Icons
-Own ones on grids of 16 and 32, lines of 1 px. A site's picture is grayed, made black or white and laid over the paper by difference (`--bit-pic`, cut at a light gray, so that a yellow or green tile keeps its white sign), so it turns over with its row and at night. A space's or a folder's sign in color (`.mac-sign`) gets a pattern of four steps first, so its grays stay.
+Own ones on grids of 16 and 32, lines of 1 px. A site's picture is grayed, made black or white and laid over the paper by difference so it turns over with its row and at night. In favorites and rows, a check pattern gives the middle tones of the tile enough contrast with a dark or a white sign. Elsewhere `--bit-pic` cuts at a light gray to keep white signs visible. A space's or a folder's sign in color (`.mac-sign`) gets a pattern of four steps first, so its grays stay.
 
 ## Motion
 In steps, never a fade: a menu's line blinks once and the menu is gone, the sidebar comes out in nine steps, a new thing's outline runs, the watch's hand goes round in quarters. Spaces slide by whole points while the desktop stands. With Reduce Motion nothing moves; the watch and the tracks stand still, filled.

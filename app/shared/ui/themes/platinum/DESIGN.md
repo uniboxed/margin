@@ -36,7 +36,7 @@ tabs of pop-up windows on the bottom edge beside a control strip.
 | favorites | Finder's view "as Buttons" |
 | rows | one sorted column with its headers, Pinned (folds the pins) and Today (New Tab at its right); disclosure triangles; the scroll bar is there all the time, both arrows at its end |
 | player | a floating palette with a small display and the key that stops it; the others over it under the pointer |
-| bottom | the Control Strip with two modules, and pop-up windows' tabs, one a space, a folder in its own color |
+| bottom | the Control Strip with Library, Ask when enabled and New, and pop-up windows' tabs, one a space, a folder in its own color |
 | palette, launcher | the Find window; a new tab is the bare desktop with Find on it, the pins as icons at the right |
 | menu, tooltips | the system's own; help balloons |
 | prompt, notice, toast | the movable alert with its red stripes; the notice as a small yellow palette |
