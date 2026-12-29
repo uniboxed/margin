@@ -186,7 +186,7 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   raycast: [
     { id: 'palette', name: 'Glass', sample: ['#dfdfe3', '#606066', '#19191b'], choices: [scheme(null, 'Graphite'), scheme('ember', 'Ember', greys(0.036, 32)), scheme('fern', 'Fern', greys(0.034, 155)), scheme('tide', 'Tide', greys(0.042, 245)), scheme('plum', 'Plum', greys(0.04, 325))] },
     // (Its sheet has tiles from four favorites on.)
-    { id: 'favorites', name: 'Favorites', choices: [own(null, 'A grid from four on'), own('list', 'Always a list', (css) => css.replace(/nth-last-child\(n ?\+ ?4\)/g, 'nth-last-child(n+99)'))] },
+    { id: 'favorites', name: 'Favorites shown as', choices: [own(null, 'A grid from four on'), own('list', 'Always a list', (css) => css.replace(/nth-last-child\(n ?\+ ?4\)/g, 'nth-last-child(n+99)'))] },
     { id: 'keys', name: 'Keys in the sidebar', choices: [own(null, 'Shown'), own('off', 'Hidden', (css) => `${css}.arcadia.raycast .margin-sidebar .rc-key{display:none}`)] },
   ],
   omarchy: [
