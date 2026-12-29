@@ -5,6 +5,8 @@ use margin_core::page::features::Feature;
 
 pub const FEATURES: &[Feature] = &[
     Feature::BriefAi,
+    Feature::Ask,
+    Feature::ThemeChanges,
     Feature::PageToolbar,
     Feature::Haptics,
     Feature::SpaceTransitions,

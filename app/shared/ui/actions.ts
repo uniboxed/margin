@@ -688,7 +688,7 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
   switch (name) {
     // A tab that isn't open opens in this window (the app has no page to say which).
     case 'tab.activate': return send('activateTab', { tabId: arg, ...(typeof arg === 'string' && windowId != null ? { windowId } : {}), ...show });
-    case 'tab.ask': return { kind: 'host', name: 'intelligence.open', arg: { tabId: arg } };
+    case 'tab.ask': return { kind: 'local', name: 'ask.toggle' };
     case 'tab.close': return send('closeTab', { tabId: arg, ...show });
     case 'tab.new':
       return arg == null || arg === '' ? { kind: 'local', name: 'palette.open', arg: { newTab: true } } : send('newTab', { windowId, spaceId: arg });
