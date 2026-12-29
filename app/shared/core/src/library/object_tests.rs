@@ -949,6 +949,30 @@ fn what_isnt_open_comes_back_with_its_name_and_its_place() {
 }
 
 #[test]
+fn a_split_taken_apart_or_arranged_is_as_it_was_again_and_shown() {
+    let (_dir, lib) = full();
+    let was = lib.item("splits", "spv-1").unwrap();
+    for (action, payload) in [
+        ("breakOutSplit", json!({ "windowId": 1, "tabId": "t-one" })),
+        ("breakOutSplit", json!({ "windowId": 1, "tabId": "t-two", "all": true })),
+        ("removeFromSplit", json!({ "windowId": 1, "tabId": "t-two" })),
+        ("swapSplit", json!({ "windowId": 1, "splitId": "spv-1" })),
+        ("toggleSplitAxis", json!({ "windowId": 1, "splitId": "spv-1" })),
+        ("arrangeSplit", json!({ "windowId": 1, "splitId": "spv-1", "preset": "rows" })),
+    ] {
+        by_person(&lib, action, payload.clone());
+        assert_eq!(offered(&lib).unwrap()["words"], json!(""), "{action}: in sight, no toast");
+        assert_ne!(lib.item("splits", "spv-1"), Some(was.clone()), "{action} {payload}");
+        // (Shown again too: the page lays its panes out only then.)
+        assert_eq!(kinds(&undo(&lib)), [("activateTab".into(), json!("t-one"), Value::Null)], "{action} {payload}");
+        let now = lib.item("splits", "spv-1").unwrap();
+        for key in ["panes", "axis", "ratios", "spaceId"] {
+            assert_eq!(now[key], was[key], "{action} {payload}: {key}");
+        }
+    }
+}
+
+#[test]
 fn archived_tabs_deleted_come_back_in_their_places() {
     let (_dir, lib) = full();
     lib.perform("clearToday", &json!({ "windowId": 1 }));

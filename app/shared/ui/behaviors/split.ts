@@ -10,9 +10,10 @@
 // places each pane's window at its box (HostedSession.swift).
 //
 // - A pane is never laid out below its least size, Margin's core's (its `PANE_LEAST`, the state's `splitLimits`:
-//   ui/picks.ts; Arc's 220 pt, `minimumPaneWidth` in Arc 1.174.0's split view, also its least height stacked); a node no smaller than what's in it needs (`treeMin`): its box's `min-width` (in a row)
-//   or `min-height` (in a column). Its window may need more: Margin.app shows it cut, its window at its own minimum,
-//   the rest hidden (docs/PEEK-SPLIT.md §4b).
+//   ui/picks.ts; Arc's 220 pt, `minimumPaneWidth` in Arc 1.174.0's split view, also its least height stacked); a node no
+//   smaller than what's in it needs (`treeMin`): its box's `min-width` (in a row) or `min-height` (in a column). A page
+//   area without room for that (a split made in a larger window): each its share of what there is (`floorCss`). Its window
+//   may need more: Margin.app shows it cut, its window at its own minimum, the rest hidden (docs/PEEK-SPLIT.md §4b).
 // - A divider dragged: the two kids of its node beside it change size with the pointer, at most once a frame, each
 //   stopping at its least; within SNAP (14 pt) of an even split of the two, they're even (Arc's), with Margin's
 //   alignment haptic as it snaps when the drag is slow (Arc's: 120 pt/s at most); the runtime measures every frame.
@@ -313,6 +314,15 @@ export function floorsWithin(tree: SplitNode, own: PaneFloor, least: PaneLeast, 
     }
   }
   return at;
+}
+/**
+ * The least size of kid `i` of a node, as CSS: its floor (`floors`, px, one a kid), or, where the node hasn't room for them
+ * all and its dividers (`gaps`, px), its share of what there is. A split made in a larger window ends at the page's edge in
+ * a small one, and is as it was again in a larger one; the page's box says which, at each size the window passes through.
+ */
+export function floorCss(floors: number[], i: number, gaps: number): string {
+  const all = floors.reduce((a, b) => a + b, 0), floor = floors[i] ?? 0;
+  return all > 0 && floor > 0 ? `min(${floor}px, (100% - ${gaps}px) * ${Math.floor((floor / all) * 1e5) / 1e5})` : '0px';
 }
 /** The panes under a kid, in order. */
 function leavesOf(k: SplitKid): string[] { return typeof k === 'string' ? [k] : k.kids.flatMap(leavesOf); }
@@ -853,6 +863,8 @@ export function installSplit(rt: Rt) {
       }
     });
   }
+  // (Each kid's least size as last written: read back, the engine's words for it aren't ours.)
+  const mins = new WeakMap<Element, string>();
   const clear = (el: HTMLElement) => { for (const c of [...el.children]) if (c.localName === 'm-pane' || c.localName === 'm-divider' || c.localName === 'm-split-group') c.remove(); };
 
   // The page's place drawn as the split now: its tree, its panes, their order, ratios and least sizes, the focused one;
@@ -908,6 +920,8 @@ export function installSplit(rt: Rt) {
       const dividers = dividersOf(g);
       const r = ratios.get(k) ?? node.ratios;
       const sizes = open?.sizes.get(k) ?? null;
+      const floors = node.kids.map((kid) => floorOf(split, kid, node.axis, gap));
+      const gaps = nodeDividers(node, safariOf(split), gap, bandOf()).reduce((a, b) => a + b, 0);
       const [on, off] = node.axis === 'horizontal' ? ['min-width', 'min-height'] : ['min-height', 'min-width'];
       let acc = 0;
       node.kids.forEach((kid, i) => {
@@ -918,8 +932,8 @@ export function installSplit(rt: Rt) {
         // one isn't in, the ratios. A pane of one beside it fell below its least size there and left the split, 2026-12-24.)
         const grow = String(sizes ? Math.round(Math.max(0, sizes[i] ?? 0) * 100) / 100 : round4(r[i] ?? 1 / node.kids.length));
         if (s.flexGrow !== grow) s.flexGrow = grow;
-        const min = sizes ? '0px' : `${floorOf(split, kid, node.axis, gap)}px`;
-        if (s.getPropertyValue(on) !== min) s.setProperty(on, min);
+        const min = sizes ? '0px' : floorCss(floors, i, gaps);
+        if (mins.get(e) !== on + min) { mins.set(e, on + min); s.setProperty(on, min); }
         if (s.getPropertyValue(off)) s.removeProperty(off);
         if (i < node.kids.length - 1) {
           acc += r[i] ?? 1 / node.kids.length;

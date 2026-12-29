@@ -34,7 +34,7 @@
 :where(.dos) [data-kind="tab"] .k-tab, :where(.dos) [data-kind="pin"] .k-pin, :where(.dos) [data-kind="app"] .k-app, :where(.dos) [data-kind="archive"] .k-archive, :where(.dos) [data-kind="history"] .k-history, :where(.dos) [data-kind="url"] .k-site, :where(.dos) .result:is(.look, [data-kind="search"], [data-kind="suggestion"]) .k-look, :where(.dos) [data-kind="go"]:not(.look) .k-site { display: inline; }
 :where(.dos) .palette .rest { display: flex; }
 :where(.dos) .palette .rest > .detail { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #aaaaaa; }
-:where(.dos) .palette .rest > .badge { flex: none; margin-left: 18px; color: #aaaaaa; }
+:where(.dos) .palette .rest > .badge { flex: 0 1 auto; min-width: 0; margin-left: 18px; overflow: hidden; text-overflow: ellipsis; color: #aaaaaa; }
 :where(.dos) .palette .result:is([data-kind="history"], [data-kind="app"], .look) .badge { display: none; }
 .arcadia:where(.dos) .palette .row-x { width: 27px; margin: 0 0 0 9px; padding: 0; border: 0; background: none; color: #aaaaaa; font: inherit; visibility: hidden; }
 :where(.dos) .palette .result:is(:hover, [aria-selected="true"]) .row-x { visibility: visible; }

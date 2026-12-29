@@ -6,6 +6,7 @@
   .ui-bar { display: flex; flex: none; justify-content: center; height: 20px; min-height: 20px; margin: 0 0 20px; padding: 0; border: 0; background: none; }
   .ui-title { flex: none; margin: 0; padding: 0 9px; background: var(--g-strip); color: #000000; font: inherit; opacity: 1; }
   .ui-close { display: none; }
+  :host > * { flex-shrink: 0; }
   .ui-heading { display: block; height: 20px; margin: 20px 0 0; padding: 0; color: #000000; font: inherit; opacity: 1; overflow: hidden; text-overflow: ellipsis; }
   .ui-bar + .ui-heading { margin-top: 0; }
   section { display: block; margin: 0; }

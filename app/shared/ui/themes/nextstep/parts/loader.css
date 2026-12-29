@@ -16,6 +16,8 @@
 .arcadia.nextstep:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-icon { opacity: 1; }
 .arcadia.nextstep:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label::before { display: none; }
 .arcadia.nextstep:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { color: var(--load-fg); font-weight: 400; }
+/* What it says when it stands still is read whole: up to three lines of it. */
+.arcadia.nextstep:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; overflow-wrap: anywhere; text-align: center; text-wrap: balance; }
 .arcadia.nextstep:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark::after { display: block; opacity: 1; width: 12px; height: 2px; align-self: end; justify-self: start; margin: 0 0 6px 6px; background: linear-gradient(90deg, #ffffff 2px, transparent 0) 0 0 / 5px 2px; animation: none; }
 /* Margin's start: the same tile over the whole window; held up, what's wrong under it with two buttons. */
 .arcadia.nextstep > m-startup { background: var(--ground); color: var(--n-fg); }

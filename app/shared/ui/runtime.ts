@@ -42,7 +42,7 @@ import { BEHAVIOR_ONLY, checkAction, contextFromState, requestFor } from './acti
 import { paletteWay, type PaletteWay } from '../../../extension/shared/palette-ways.ts';
 import { isLocalAddress } from '../../../extension/shared/search.ts';
 import { resolveSettings } from './theme-loader.ts';
-import { themeOwnSettings } from './theme-schema.ts';
+import { sidebarWithin, themeOwnSettings } from './theme-schema.ts';
 import { menuItems } from './behaviors/menu-items.ts';
 import * as V from '../../../extension/shared/view.ts';
 import { createSwitching, NEW_TAB, opensNewTab } from '../../../extension/shared/switching.ts';
@@ -1187,7 +1187,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   }
 
   function applyThemeSettings(raw: ReturnType<typeof host.getState>) {
-    const own = themeSettings(raw);
+    const own = drawnSettings(raw);
     const key = JSON.stringify(own ?? null);
     if (key !== savedKey) {
       savedKey = key;
@@ -1195,6 +1195,16 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       // (Its type or its sizes changed: whether the spaces' buttons fit is read again.)
       if (theme.setSettings?.(own)) behaviors.fit?.check();
     }
+  }
+
+  // The theme's settings as this window has room for them (theme-schema.ts sidebarWithin). Beside another app's window the
+  // sidebar is all this one is. (A zoomed page of the browser has fewer px than Margin's own there, `scale`: a layout's
+  // work, so asked only where it matters.)
+  function drawnSettings(raw: ReturnType<typeof host.getState>) {
+    const saved = themeSettings(raw);
+    if ((host as { pageOutside?: boolean }).pageOutside) return saved;
+    const own = sidebarWithin(saved, theme.manifest, win.innerWidth);
+    return own === saved || host.appWindow ? own : sidebarWithin(saved, theme.manifest, win.innerWidth * scale());
   }
 
   let incoming: ReturnType<typeof startSettingsPage> = null;
@@ -1801,8 +1811,47 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const els = [defaultLoader, picture, slowNote, restoreNote, quiet].filter((el): el is HTMLElement => !!el?.isConnected);
     const g = els.length ? view.measure() : null;
     if (g) for (const el of els) place(el, g);
+    if (restoreNote?.isConnected) stackRestore(restoreNote);
     const root = quiet?.isConnected ? (view.rootElement() as HTMLElement | null) : null;
     if (root) paintQuiet(root);
+  }
+  // The theme's card (its picture and words) and what Margin says under them are one stack: what to do starts under the
+  // last line of the words however many there are, and both go up together where the page is too short for them where
+  // they are, the button always in sight. A theme that has them in one box of its own (MS-DOS's dialog) gives
+  // `--m-card-gap`, the space under its words, on `m-page-restore`, and makes room with `--m-card-note`, the height of
+  // what Margin says, on its loader.
+  const CARD_GAP = 10, CARD_EDGE = 12, CARD_FOOT = 72; // px: under the words; at the page's edges at least; under the button while there's room above
+  function stackRestore(note: HTMLElement) {
+    const card = view.rootElement()?.querySelector<HTMLElement>('m-page-loader');
+    const parts = card ? [...card.children] as HTMLElement[] : [];
+    note.style.translate = '';
+    for (const el of parts) el.style.transform = el.style.paddingBottom = '';
+    const page = note.getBoundingClientRect();
+    const said = [...note.children].map((el) => el.getBoundingClientRect()).filter((r) => r.height > 0);
+    if (!card || !page.height || !said.length) return;
+    const from = said[0].top, to = said.at(-1)!.bottom;
+    card.style.setProperty('--m-card-note', `${Math.ceil(to - from)}px`);
+    // (A box the page's own size is its ground, not a part of the stack.)
+    const ground = (r: DOMRect) => r.height > page.height * 0.9;
+    let top = from, bottom = -Infinity, foot = -Infinity;
+    for (const el of card.querySelectorAll('*')) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || ground(r)) continue;
+      top = Math.min(top, r.top);
+      bottom = Math.max(bottom, r.bottom);
+      if ([...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue?.trim())) foot = Math.max(foot, r.bottom);
+    }
+    if (foot === -Infinity) return;
+    const gap = parseFloat(win.getComputedStyle(note).getPropertyValue('--m-card-gap'));
+    const down = gap >= 0 ? foot + gap - from : Math.max(0, foot + CARD_GAP - from);
+    bottom = Math.max(bottom, to + down);
+    const middle = (top + bottom - page.top - page.bottom) / 2;
+    const up = Math.round(Math.max(0, Math.min(bottom + CARD_FOOT - page.bottom, middle), bottom + CARD_EDGE - page.bottom));
+    note.style.translate = `0 ${Math.round(down) - up}px`;
+    if (up) for (const el of parts) {
+      if (ground(el.getBoundingClientRect())) el.style.paddingBottom = `${2 * up}px`;
+      else el.style.transform = `translateY(${-up}px)`;
+    }
   }
   function place(el: HTMLElement, g: NonNullable<ReturnType<typeof view.measure>>) {
     const s = el.style;
@@ -2280,6 +2329,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'activity.downloads': return behaviors.activity.open(true);
       case 'boost.gallery': return behaviors.boosts.open(true);
       case 'boost.open': return behaviors.boosts.open();
+      case 'site.controls': return behaviors.toolbar.controls(arg as string | number);
       case 'easel.new': return behaviors.easels.open(true);
       case 'easel.open': return behaviors.easels.open(false);
       case 'quickTab.pick': return behaviors.card.pick(Number(arg));
@@ -2672,6 +2722,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       view.rootElement()?.toggleAttribute(name, on);
     }
   };
+  // The window's size changed: the sidebar as wide as there's room for now, before the page's place is measured (the app's
+  // own listener, host/overlay.ts).
+  rt.listen(win, 'resize', () => { if (vm && !rt.busy() && JSON.stringify(drawnSettings(host.getState()) ?? null) !== savedKey) render(); }, true);
   for (const type of ['keydown', 'keyup']) rt.listen(win, type, hold, true);
   for (const type of ['pointerover', 'pointermove']) rt.listen(container, type, hold, true);
   rt.listen(win, 'blur', () => hold({ metaKey: false, altKey: false }));

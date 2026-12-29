@@ -144,6 +144,7 @@ fn a_split_shown_at_its_pages_rects_an_app_once_room_checked_first() {
     ));
     lib.put("splits", "sp", json!({ "panes": ["w1", "a2"] }));
     s.core().set_layout_of(1, None);
+    s.core().edit(Field::Shown, |st| st.shown.insert(1, "w1".into()));
     let out = s.input(
         &json!({ "type": "library", "request": { "type": "showSplit", "splitId": "sp", "item": "w1", "windowId": 1 } }),
     );
@@ -160,14 +161,43 @@ fn a_split_shown_at_its_pages_rects_an_app_once_room_checked_first() {
     let a = acts(&world);
     assert_eq!(
         named(&a, "push").last(),
-        Some(&json!(["push", 1, r#"{"type":"toast","text":"Not enough room for “that pane” in Split View"}"#]))
+        Some(&json!(["push", 1, r#"{"type":"toast","text":"Not enough room for that pane in Split View"}"#]))
     );
+}
+
+#[test]
+fn a_split_made_in_a_larger_window_stays_whole_where_its_panes_have_little_room() {
+    let (s, world, lib) = session();
+    split_world(&s, &world, &lib);
+    lib.put("splits", "sp", json!({ "panes": ["w1", "a2"] }));
+    let narrow = |x: f64| Rect::new(x, 8.0, 180.0, 933.0);
+    *world.panes.borrow_mut() = Some(("sp".into(), vec![("w1".into(), narrow(260.0)), ("a2".into(), narrow(448.0))]));
+    let show = || {
+        s.input(&json!({ "type": "library", "request": { "type": "showSplit", "splitId": "sp", "item": "w1", "windowId": 1 } }))
+    };
+    // Opened from another item, then again as it is: both laid out in what there is, never out of the library's split.
+    s.core().edit(Field::Shown, |st| st.shown.insert(1, "other".into()));
+    for _ in 0..2 {
+        let seen = pump(&s, &world, show(), &mut laid_out(&[]));
+        let laid = seen.iter().find_map(|c| match c {
+            Command::Engine { op, args, .. } if op == "setLayout" => Some(args.clone()),
+            _ => None,
+        });
+        assert_eq!(laid.expect("laid out")["extras"][0]["rect"], json!([448.0, 8.0, 180.0, 933.0]));
+        let l = s.core().layout_of(1).expect("a layout");
+        assert_eq!((l.extras.len(), l.split.as_deref()), (1, Some("sp")));
+    }
+    let a = acts(&world);
+    let out: Vec<Value> = named(&a, "perform").into_iter().filter(|e| e[1] == json!("removeFromSplit")).collect();
+    assert!(out.is_empty(), "{out:?}");
+    assert!(!named(&a, "push").iter().any(|p| p.to_string().contains("Not enough room")), "nothing said");
 }
 
 #[test]
 fn a_pane_that_didnt_come_leaves_the_split_the_one_with_the_keys_keeps_them() {
     let (s, world, lib) = session();
     split_world(&s, &world, &lib);
+    s.core().edit(Field::Shown, |st| st.shown.insert(1, "w1".into()));
     lib.put("splits", "sp", json!({ "panes": ["w1", "a2"] }));
     *world.panes.borrow_mut() = Some((
         "sp".into(),

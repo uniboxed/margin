@@ -124,6 +124,16 @@ export function installDrag(rt: Rt) {
   // selection take the gesture over (the copy left where the drag began, no drop: CI, 2026-12-03).
   rt.listen(container, 'selectstart', (e: Event) => { if (pending || dragging) e.preventDefault(); });
   rt.listen(container, 'dragstart', (e: Event) => { if (pending || dragging) e.preventDefault(); });
+  // Nor the list scrolled by WebKit itself: it takes the press for a selection's, and with the pointer over the page ran
+  // the list to its end, saved there (its edges scroll by Margin's own step). Only the press refused keeps it from that,
+  // so the keys are moved here as the press would have: to the row, or away from the field they were in.
+  rt.listen(container, 'mousedown', (e: MouseEvent) => {
+    if (!pending || e.defaultPrevented) return;
+    e.preventDefault();
+    const row = (e.target as Element).closest<HTMLElement>('[tabindex], a[href]');
+    if (row && view.owns(row)) row.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+    else ((container as unknown as ShadowRoot).activeElement as HTMLElement | null)?.blur?.();
+  });
   rt.listen(doc, 'pointercancel', (e: PointerEvent) => {
     if (pending?.pointerId === e.pointerId) pending = null;
     if (dragging?.pointerId === e.pointerId) cancel();

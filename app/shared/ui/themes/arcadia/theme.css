@@ -351,6 +351,8 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .arcadia:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) :is(.page-loader, m-page-restore) { --load-fg: light-dark(rgba(0, 0, 0, 0.72), rgba(255, 255, 255, 0.76)); }
 .arcadia:is([m-page-state="minimized"],[m-page-state="outside"]) .opening-label { font-weight: 600; }
 .arcadia:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .opening-label { color: light-dark(rgba(0, 0, 0, 0.86), rgba(255, 255, 255, 0.92)); }
+/* (To be read, however long the name in them: up to three lines.) */
+.arcadia:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .opening-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: normal; overflow-wrap: anywhere; text-align: center; text-wrap: balance; }
 .arcadia > m-page-restore > [m-restore-detail] { color: var(--load-fg); opacity: 1; }
 /* A web item's picture over it (m-page-picture, Margin's): the page faded into the frame, the words on a chip. */
 .arcadia > m-page-picture { background: var(--frame); }

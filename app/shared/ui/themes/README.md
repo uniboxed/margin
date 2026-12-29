@@ -736,6 +736,13 @@ rule on `m-page-restore > [m-restore-detail]`. Show your card in these states as
 [m-page-state="outside"])`), so the words above the button are seen; the
 launcher is never drawn in any of them.
 
+Those are where they start with a line or two of words. Margin measures your card and keeps the two one stack: more words
+push what's under them down (10 px under their last line), and in a page too short for it all, your part's children go
+up with it (a `transform`; one as high as the page gets padding at its foot instead). Let your words wrap in these
+states. To have it all in one box of yours (MS-DOS's dialog, Gray's window), set `--m-card-gap` on `m-page-restore`, the space
+under your words, and make the box higher by `--m-card-note`, which Margin sets on `m-page-loader`: the height of what it
+says and its button.
+
 A theme with no `page-loader` part gets Margin's default: the opening app's
 icon (32 px, when there is one), a quiet spinner and the label, centred on an opaque card laid exactly over the page's place
 with its corner radii (`m-page-loader[m-default]`, drawn in `Canvas` and
@@ -1173,6 +1180,7 @@ else is ignored and logged.
 - `folder.copyLinks` and `folder.easel` take a folder ID. They use the saved web addresses of its pins and descendants.
 - `tab.markdown`, `tab.preview` and `tab.easel` take a tab ID.
 - `boost.open` opens the site editor. The choice of site and its rules belong to Margin.
+- `site.controls` takes the tab ID of a split's pane and opens its site controls (Margin's own menu runs it).
 - `library.filter` takes `toggle`, `all`, `today`, `week` or `month`. The archive exposes `library.ranges`,
   `library.filtered` and `library.filtering` for drawing the choices.
 - `preview.split` opens the preview address alongside its opener. Quick Tab exposes `preview.suggestions` while

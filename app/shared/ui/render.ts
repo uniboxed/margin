@@ -149,7 +149,8 @@ m-site-panel [data-tool="pin"][aria-pressed=true] svg{fill:currentColor}
 @container (max-width:375px){[m-page-toolbar=compact] m-page-toolbar :is([data-tool="reload"],[data-tool="extensions"]){display:none}}
 @container (max-width:308px){
   [m-page-toolbar=compact] m-page-toolbar :is([data-tool="copy"],[data-tool="controls"]){display:none}
-  [m-page-toolbar=compact] m-page-toolbar>div:nth-child(2){margin-left:0}
+  /* (No Copy URL to hang there, however far a theme has it: the address starts after Forward.) */
+  [m-page-toolbar=compact] m-page-toolbar>div:nth-child(2){margin-left:0!important}
   [m-page-toolbar=compact] m-page-toolbar>div:first-child::after{width:8px}
 }
 @container (max-width:450px){[m-page-toolbar=""] m-page-toolbar:not(:has(.m-tool-title)) :is([data-tool="copy"],[data-tool="camera"],[data-tool="inspector"],[data-tool="console"]){display:none}}

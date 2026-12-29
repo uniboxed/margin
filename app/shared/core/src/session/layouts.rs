@@ -8,10 +8,10 @@
 //!   the preview card) each at its rect and role; a profile's first web item uses its main window, a card its card
 //!   window, the next ones `#pane1`…`#pane3` (a fourth refused). A web item whose window is there already gets its
 //!   tab in front first, out of sight.
-//! - A split's panes' rects are the page's `<m-pane>`s, waited for; room is checked before any window moves (the
-//!   newcomers leave first, main never: layout.rs `no_room`); panes without room leave the split (the library's
-//!   `removeFromSplit`, the person told by a toast), panes whose window didn't open stay in it (their boxes say so,
-//!   `set_panes_unopened`); the pane that had the keys keeps them when the one asked for failed.
+//! - A split's panes' rects are the page's `<m-pane>`s, waited for; room is checked before any window moves: a pane just
+//!   added that has none leaves the split (layout.rs `no_room`, the library's `removeFromSplit`, the person told by a
+//!   toast), one that was in it stays, laid out in what there is; panes whose window didn't open stay in it (their boxes
+//!   say so, `set_panes_unopened`); the pane that had the keys keeps them when the one asked for failed.
 //! - Margin's window is made ready first (`prepare`): one window hosts at a time (the other's item parked, pictured
 //!   and drawn there as a card), in full screen, its page's full-screen layout, hosting, its page area measured.
 
@@ -569,6 +569,13 @@ impl Core {
         let had = self.layout_of(w);
         let had_items: Vec<String> = had.as_ref().map(|l| l.items().map(str::to_string).collect()).unwrap_or_default();
         let had_focus = had.map(|l| l.focused);
+        // (What's on screen as this begins, and the split's panes there whose window didn't open.)
+        let before: Vec<String> = had_items
+            .iter()
+            .cloned()
+            .chain(self.shown_in(w))
+            .chain(split.map(|(id, _)| self.unopened_in(w, id)).unwrap_or_default())
+            .collect();
         let mut parts: Vec<Part> = Vec::new();
         let (mut main_used, mut panes) = (BTreeSet::<String>::new(), BTreeMap::<String, u8>::new());
         let asked: Vec<(String, HostRole, Option<Rect>)> =
@@ -665,6 +672,12 @@ impl Core {
         if parts.first().is_none_or(|lead| lead.item != main) {
             return Laid::Before;
         }
+        // (The panes just added to what's on screen: none of a split shown afresh, which was whole before.)
+        let was = |p: &Part| before.contains(&p.item);
+        let new: Vec<String> = match split.is_some() && parts.iter().any(was) {
+            true => parts.iter().filter(|p| p.role == HostRole::Pane && !was(p)).map(|p| p.item.clone()).collect(),
+            false => Vec::new(),
+        };
         let mut tabbed: BTreeSet<String> = BTreeSet::new();
         // (With the split's panes whose window didn't open: picked still, one of those isn't another item picked since. The
         // rest was left where it lay, no split said, after each start with the pane used last not to be had, 2026-12-24.)
@@ -756,13 +769,13 @@ impl Core {
                 self.settle_hosting();
                 return Laid::Before;
             }
-            // (Room, before any window moves: every pane within the page area and at its window's known minimum.)
-            let had: Vec<&str> = had_items.iter().map(String::as_str).collect();
+            // (Room, before any window moves: every pane within the page area and at its least, or the ones just added go.)
             let rooms: Vec<PaneRoom<'_>> = parts
                 .iter()
                 .map(|p| PaneRoom { item: &p.item, role: p.role, rect: p.rect, least: Some(PANE_LEAST) })
                 .collect();
-            if let Some(out) = no_room(&rooms, placement.page, &had) {
+            let added: Vec<&str> = new.iter().map(String::as_str).collect();
+            if let Some(out) = no_room(&rooms, placement.page, &added) {
                 let page = cg::standard(&placement.page);
                 let list: Vec<String> = parts
                     .iter()
@@ -914,8 +927,7 @@ impl Core {
             if let Some((split_id, _)) = split
                 && main_failed_why.as_deref().is_some_and(is_no_room)
             {
-                let incoming: Vec<&Part> =
-                    parts[1..].iter().filter(|p| p.role == HostRole::Pane && !had_items.contains(&p.item)).collect();
+                let incoming: Vec<&Part> = parts[1..].iter().filter(|p| new.contains(&p.item)).collect();
                 let keep = had_focus
                     .as_ref()
                     .filter(|f| parts.iter().any(|p| &p.item == *f) && !incoming.iter().any(|p| &p.item == *f))
@@ -933,7 +945,8 @@ impl Core {
         }
         let focus =
             focused.filter(|f| shown_items.iter().any(|i| i == f)).map_or_else(|| main.to_string(), str::to_string);
-        // (A split's pane that didn't come. No room for it: out of the split, the rest laid out again: `leave_split`.
+        // (A split's pane that didn't come. Just added, and no room for it: out of the split, the rest laid out again:
+        // `leave_split`.
         // Its window didn't open (Safari slow at a launch, its app not starting): kept in the split, its box saying so
         // with a way to try again (the page's `<m-pane-unopened>`), tried again whenever the split is shown; main keeps
         // its pane's rect (the engine's `layout_end_alone`), never stretched over the box. Tirth, 2026-11-29: a slow
@@ -943,8 +956,10 @@ impl Core {
             let why_of = |p: &Part| results.get(&p.target.id()).filter(|r| !r.shown).and_then(|r| r.why.clone());
             let failed: Vec<&Part> =
                 parts[1..].iter().filter(|p| p.role == HostRole::Pane && !shown_items.contains(&p.item)).collect();
-            let (room, stay): (Vec<&Part>, Vec<&Part>) =
-                failed.iter().copied().partition(|p| why_of(p).as_deref().is_some_and(is_no_room));
+            let (out, stay): (Vec<&Part>, Vec<&Part>) = failed
+                .iter()
+                .copied()
+                .partition(|p| new.contains(&p.item) && why_of(p).as_deref().is_some_and(is_no_room));
             // (Kept already as main: never asked this time, its box saying so.)
             if let Some((_, order)) = split {
                 unopened.extend(order.iter().filter(|i| kept.contains(i)).cloned());
@@ -958,10 +973,6 @@ impl Core {
                 unopened.push(p.item.clone());
             }
             self.set_unopened(w, split_id, unopened.clone());
-            // (The ones coming in first: a pane shown before that failed only beside a newcomer goes back to its rect
-            // once the newcomer is out.)
-            let new: Vec<&Part> = room.iter().copied().filter(|p| !had_items.contains(&p.item)).collect();
-            let out = if new.is_empty() { room } else { new };
             // (The pane that had the keys before keeps them, when the one asked to have them is what failed.)
             let asked_failed = focused.is_some_and(|f| out.iter().any(|p| p.item == f));
             let keep = if asked_failed {
@@ -1164,8 +1175,8 @@ impl Core {
         self.requested_in(w).is_none_or(|r| items.contains(&r)) && self.ports.window(Some(w)).is_some()
     }
 
-    /// Panes of a split shown in `w` that didn't come for want of room (below a pane's least or its window's minimum,
-    /// past the page area; one whose window didn't open stays in the split, `apply_layout_in`): out of the split at
+    /// Panes just added to what's shown in `w` that didn't come for want of room (below a pane's least or its window's
+    /// minimum, past the page area; one that was in the split already stays in it, `apply_layout_in`): out of the split at
     /// once, in the library (its `removeFromSplit`), the person told why (a toast), the rest laid out again by the show
     /// the removal asks for, `focus` keeping the keys.
     async fn leave_split(&self, split: &str, failed: &[(String, Option<String>)], focus: &str, w: i64) {
@@ -1179,18 +1190,15 @@ impl Core {
             let why = why.clone().unwrap_or_else(|| "not laid out".into());
             let no_room = is_no_room(&why);
             room = room || no_room;
-            let title = self.title_of(item);
-            names.push(title.unwrap_or_else(|| if no_room { "that pane" } else { "a pane" }.into()));
+            let title = self.title_of(item).filter(|t| !t.is_empty());
+            // (Its 60 Characters counted as Unicode scalars, as step 1's caps.)
+            let named = |t: String| format!("“{}”", t.chars().take(60).collect::<String>());
+            names.push(title.map_or_else(|| if no_room { "that pane" } else { "a pane" }.into(), named));
             let how = if no_room { "no room for it" } else { "it didn't open" };
             self.note(format!("split {split}: {item}: out of the split ({how}: {why}); the rest laid out again"));
             self.perform("removeFromSplit", object(json!({ "windowId": w, "tabId": item, "focus": focus })));
         }
-        // (Its 60 Characters counted as Unicode scalars, as step 1's caps.)
-        let name = if names.len() == 1 {
-            format!("“{}”", names[0].chars().take(60).collect::<String>())
-        } else {
-            format!("{} panes", names.len())
-        };
+        let name = if names.len() == 1 { names.remove(0) } else { format!("{} panes", names.len()) };
         let text = if room {
             format!("Not enough room for {name} in Split View")
         } else {
