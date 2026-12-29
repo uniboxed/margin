@@ -186,7 +186,7 @@ export const PIP_FILES = ['pip.html', 'pip.js'];
 // Margin's own bar over a quick window (app/shared/host/quick-bar.ts), for its panel (QuickBar.swift).
 export const QUICK_BAR_FILES = ['quick-bar.html', 'quick-bar.js'];
 export const PICTURES_DIR = 'pictures';
-export const APP_FILES = ['website-notice.txt', 'overlay.html', 'overlay.js', 'ask.js', 'start.js', 'margin-icon.png', FACTS_FILE, 'arcadia.js', ...[...BUILTIN_THEMES, ...BLANK].flatMap((id) => [builtinThemeFile(id), ...BUILTIN_THEMES.flatMap((id) => [builtinThemeFile(id), cleanThemeFile(id)]), ...QUIT_PROMPT_FILES, ...PIP_FILES, ...QUICK_BAR_FILES];
+export const APP_FILES = ['website-notice.txt', 'overlay.html', 'overlay.js', 'ask.js', 'start.js', 'margin-icon.png', FACTS_FILE, 'arcadia.js', ...[...BUILTIN_THEMES, ...BLANK].flatMap((id) => [builtinThemeFile(id), cleanThemeFile(id)]), ...QUIT_PROMPT_FILES, ...PIP_FILES, ...QUICK_BAR_FILES];
 export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile?: Target } = {}) {
   const out = outDir instanceof URL ? fileURLToPath(outDir) : outDir;
   rmSync(out, { recursive: true, force: true });
