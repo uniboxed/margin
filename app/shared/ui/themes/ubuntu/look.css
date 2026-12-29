@@ -43,7 +43,7 @@
   --k-row-pad: 8px;
   --k-icon: 18px;
   --k-icon-gap: 10px;
-  --k-tile: 60px;
+  --k-tile: 36px;
   --k-r: 6px;
   --k-r-field: 6px;
   --k-r-card: 12px;
@@ -82,7 +82,7 @@
   --k-inset: var(--frame-inset);
   --u-gap: var(--frame-inset);
   --u-dock: calc(var(--k-tile) + 8px);
-  --u-app: round(down, var(--k-tile) * .82, 4px);
+  --u-app: 28px;
   /* What Margin draws itself (parts/panels.css and its neighbours). */
   --own-paper: light-dark(#fafafa, #2c2c2c);
   --own-ink: var(--k-fg);
@@ -111,7 +111,7 @@
 .arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-left: calc(var(--card-shift) + var(--width)); }
 /* As large as it goes: no wallpaper to see, no corners. */
 .arcadia.ubuntu[data-mode="fullscreen"] { --frame-inset: 0px; --frame-radius: 0px; }
-@media (max-width: 899px) { .arcadia.ubuntu { --frame-inset: 0px; --frame-radius: 0px; --k-tile: 52px; } }
+@media (max-width: 899px) { .arcadia.ubuntu { --frame-inset: 0px; --frame-radius: 0px; } }
 
 /* ---- The desktop ------------------------------------------------------------------------------------------------------ */
 
