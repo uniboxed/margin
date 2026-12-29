@@ -10,7 +10,7 @@ import { buildViewModel } from '../view-model.ts';
 import { look, needs, overlaps, type Words } from './measure.ts';
 import { LIMIT, MARK } from './piece.ts';
 
-export type Control = { name: string, action: string, visible: boolean, hit: boolean, size: number, outside: boolean, mismatch?: string };
+export type Control = { name: string, action: string, visible: boolean, hit: boolean, size: number, outside: boolean, mismatch?: string, hiddenIcon?: boolean };
 export type Reading = { controls: Control[], faults: string[], page: number[] };
 export function faults(before: Reading, after: Reading, remove: string[], elapsed: number) {
   const out = after.faults.filter((s) => !before.faults.includes(s));
@@ -21,6 +21,7 @@ export function faults(before: Reading, after: Reading, remove: string[], elapse
     const index = left.findIndex((x) => c.action === x.action && x.name === c.name);
     const original = index < 0 ? null : left.splice(index, 1)[0];
     const what = c.name || c.action;
+    if (!original && c.hiddenIcon) out.push(`${what} needs a visible icon. Use the SVG classes of its neighbors.`);
     if (!original && c.mismatch) out.push(`${what} needs the same size as its neighbors (${c.mismatch}). Use their button classes.`);
     if (!c.name && !original) out.push(`${what} has no name.`);
     if (!c.visible && original?.visible !== false) out.push(`${what} is hidden.`);
@@ -117,7 +118,12 @@ function read(doc: Document, view: View, mode: Scheme, context: ActionContext): 
     const visible = !!r.width && !!r.height && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })
       && !e.closest('[aria-hidden=true],[inert]') && win.getComputedStyle(e).pointerEvents !== 'none';
     const hit = visible && !!top && e.contains(top) && (top === e || !view.actions.has(top));
-    controls.push({ action, name, visible, hit, size: Math.min(r.width, r.height), mismatch: buttonSize(e, r),
+    const icons = e.localName === 'button' && !e.textContent?.trim() ? [...e.querySelectorAll('svg')] : [];
+    const hiddenIcon = icons.length > 0 && !icons.some((svg) => {
+      const box = svg.getBoundingClientRect();
+      return box.width && box.height && svg.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    });
+    controls.push({ action, name, visible, hit, size: Math.min(r.width, r.height), mismatch: buttonSize(e, r), hiddenIcon,
       outside: r.left < -1 || r.right > win.innerWidth + 1 || r.top < -1 || r.bottom > win.innerHeight + 1 });
   }
   const page = view.pageEl?.getBoundingClientRect();

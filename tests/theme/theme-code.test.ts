@@ -75,8 +75,14 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       const fault = await before.page.evaluate((piece) => (window as any).__rt.theme.draw(piece).fault, {
         part, html, css: css + '.new-one{width:20px;height:20px}', remove: ['nav.forward'], wish,
       });
-      await before.close();
       assert.match(fault, /Refresh.*size.*neighbo/);
+      // The tab's hover-only class made an otherwise correctly sized toolbar button blank.
+      const invisible = await before.page.evaluate((piece) => (window as any).__rt.theme.draw(piece).fault, {
+        part, html: html.replace('↻</button>', '<svg class="icon" viewBox="0 0 16 16"><path d="M2 2L14 14"/></svg></button>'),
+        css, remove: ['nav.forward'], wish,
+      });
+      await before.close();
+      assert.match(invisible, /Refresh.*visible icon/);
       const stage = await Stage.open(browser, 'arcadia', 'light', saved({ part, html, css, remove: ['nav.forward'], wish }));
       await stage.mount();
       const { page } = stage;

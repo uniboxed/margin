@@ -53,6 +53,10 @@ test('the description comes from the package and never includes a guarded form o
   assert.doesNotMatch(text, /--other|<input/);
   assert.match(text, /nav.forward/);
   assert.match(text, /same classes and size/);
+  const icons = sanitizeTemplate('<header class="top"><button aria-label="Back" m-action="nav.back"><svg class="stroke arrow"><path d="M0 0L1 1"/></svg></button></header>').tree!;
+  const described = guide(icons, '', 'window', 'Add a button');
+  assert.match(described, /svg-\d+.*stroke arrow/);
+  assert.doesNotMatch(described, /<path/);
   const html = text.slice(text.indexOf('\n<') + 1);
   const next = change(tree, { part: 'window sidebar top', html }, '');
   assert.deepEqual(next.tree, { children: tree.children });

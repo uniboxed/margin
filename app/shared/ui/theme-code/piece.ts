@@ -79,7 +79,9 @@ function outline(tree: Tree, part: string) {
 }
 
 export function guide(tree: Tree, css: string, part: string, wish: string) {
-  const { html, named, classes } = outline(tree, part);
+  const { html, named, classes, held } = outline(tree, part);
+  // The placeholders omit the SVGs, including the classes that give a toolbar icon its size and stroke.
+  const icons = [...held].flatMap(([key, e]) => e.name === 'svg' && attr(e, 'class') ? [`${key}="${attr(e, 'class')}"`] : []);
   if (bytes(html) > LIMIT.html) throw Error('Choose fewer parts to open at once.');
   const vars = new Set<string>();
   for (const rule of css.matchAll(/([^{}]+)\{([^{}]+)\}/g)) {
@@ -91,6 +93,7 @@ export function guide(tree: Tree, css: string, part: string, wish: string) {
     `Parts: ${[...named.keys()].join(' ')}. Classes here: ${[...classes].join(' ')}. Variables: ${[...vars].join(' ')}.`,
     'Return draw_theme with the same part and a short name for the change. html replaces the shown element. Keep data-keep spans whole, move them for layout. css adds simple class rules. Use light-dark() for colors. No scripts, requests, style attributes, animation or hidden controls.',
     'Keep actions, arguments, inputs, lists and labels. New buttons need aria-label and m-action, m-arg for its argument. Use the same classes and size as the buttons beside them, including the icon class. Let their existing CSS handle narrow windows. A menu uses m-action="menu.open" and its name in m-arg.',
+    ...(icons.length ? [`SVG classes by placeholder: ${icons.join(' ')}. Use the classes shared by neighboring icons.`] : []),
     `Actions: ${actions.join(' ')}. Menus: ${MENUS.join(' ')}. Allowed to remove (give in remove): ${allowedRemovals(wish).join(' ') || 'none'}.`,
     html,
   ].join('\n');
