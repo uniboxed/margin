@@ -72,6 +72,7 @@ test('a made taskbar shows each space by name, with a legible mark in a pulled-o
     await stage.mount({ library: { spaces: 3 } });
     const labels = await stage.page.locator('.margin-sidebar .spaces .chip .look-name:visible').allTextContents();
     assert.deepEqual(labels, ['Home', 'Studio', 'Lisbon']);
+    await stage.settings({ sidebarPinnedOpen: false, frameWhenHidden: true });
     await stage.host({ sidebarDocked: false });
     await stage.ui({ sidebar: 'peek' });
     await stage.dress();

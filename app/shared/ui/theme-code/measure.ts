@@ -14,6 +14,17 @@ export function look(doc?: Document, read?: (el: Element, words: Words) => void)
   const path = (e: Element) => { const out: string[] = []; for (let n: Element | null = e; n && out.length < 3 && n !== document.body; n = up(n)) { const c = [...n.classList].filter((x) => !/^m-/.test(x)).slice(0, 2).join('.'); out.unshift(n.localName + (c ? `.${c}` : '')); } return out.join(' > '); };
   const found: Seen['found'] = [], words: Words[] = [];
   const shown = (e: Element) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+  // Hiding the text for the second picture also hides the menu's. Otherwise the menu's dark letters are
+  // counted as light letters of the tab behind it. Keep every visible piece of the tab, and measure the menu itself.
+  const menus = roots.flatMap((root) => [...root.querySelectorAll('.tab-menu')].filter(shown).map((e) => e.getBoundingClientRect()));
+  const outside = (b: Box, menu: DOMRect): Box[] => {
+    const l = Math.max(b.x, menu.left), t = Math.max(b.y, menu.top), r = Math.min(b.x + b.width, menu.right), d = Math.min(b.y + b.height, menu.bottom);
+    if (l >= r || t >= d) return [b];
+    return [
+      { ...b, height: t - b.y }, { ...b, y: d, height: b.y + b.height - d },
+      { x: b.x, y: t, width: l - b.x, height: d - t }, { x: r, y: t, width: b.x + b.width - r, height: d - t },
+    ].filter((part) => part.width > 0 && part.height > 0);
+  };
   // What cuts a box on its way up: the window's edge aside, each parent that shows only its own room.
   const cuts = (e: Element) => {
     const out: { r: DOMRect, x: string, y: string, says: boolean }[] = [];
@@ -59,7 +70,9 @@ export function look(doc?: Document, read?: (el: Element, words: Words) => void)
         if (low && !scrolls(low.y) && !low.says) found.push({ what: 'cut off above or below', path: path(e), words: said, note: `${Math.round(Math.max(b.bottom - low.r.bottom, low.r.top - b.top))} px` });
         if (!all.some((c) => scrolls(c.x) || scrolls(c.y)) && (kept[i].x < -1 || kept[i].y < -1 || kept[i].x + kept[i].width > innerWidth + 1 || kept[i].y + kept[i].height > innerHeight + 1)) found.push({ what: 'past the window\'s edge', path: path(e), words: said, note: '' });
       });
-      words.push({ words: said, path: path(e), color: (st as any).webkitTextFillColor || st.color, alpha, size: parseFloat(st.fontSize), bold: Number(st.fontWeight) >= 700, off, layer: layerOf(e), boxes: there });
+      let visible = there;
+      if (menus.length && !e.closest('.tab-menu')) for (const menu of menus) visible = visible.flatMap((b) => outside(b, menu));
+      words.push({ words: said, path: path(e), color: (st as any).webkitTextFillColor || st.color, alpha, size: parseFloat(st.fontSize), bold: Number(st.fontWeight) >= 700, off, layer: layerOf(e), boxes: visible });
       read?.(e, words[words.length - 1]);
     }
     for (const e of root.querySelectorAll<HTMLElement>('button,a[href],input:not([type=hidden]),select,textarea,[role=button],[role=option],[role=switch],[role=radio],[role=menuitem]')) {
