@@ -50,10 +50,19 @@ async function open(browser: Browser, theme: string, tabs: number): Promise<{ ro
       row.tab = await cost([() => { all[90000] = { ...all[first], id: 90000, mid: 't-90000', active: false, title: 'New', url: 'https://new.example/', index: -1 }; state.openTabs.tabSpace[90000] = 'home'; say(); },
         () => { delete all[90000]; delete state.openTabs.tabSpace[90000]; say(); }], 24);
       // The pointer over ten rows, as the app says where it is.
-      const rows = [...document.querySelectorAll('.margin-sidebar .tabs-section :is(.tab, .pin)')].map((r) => r.getBoundingClientRect()).filter((r) => r.top > 100 && r.bottom < innerHeight - 80).slice(0, 10);
-      if (rows.length < 10) throw Error(`${theme}: only ${rows.length} rows for the pointer`);
-      row.hover = await cost(rows.map((r) => () => { w.send('hoverAt', { x: r.left + r.width / 2, y: r.top + r.height / 2 }); }), 3);
-      if (!document.querySelector('.tabs-section :is(.tab, .pin)[m-hover]')) throw Error(`${theme}: no row under the pointer`);
+      const moves: (() => void)[] = [];
+      for (const el of document.querySelectorAll('.margin-sidebar .tabs-section .tab')) {
+        const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        // A row in the viewport may still be clipped by the list or under a sticky header.
+        if (r.top < 0 || r.bottom > innerHeight || !el.contains(document.elementFromPoint(x, y))) continue;
+        moves.push(() => {
+          w.send('hoverAt', { x, y });
+          if (!el.hasAttribute('m-hover')) throw Error(`${theme}: missed a row under the pointer`);
+        });
+        if (moves.length === 10) break;
+      }
+      if (moves.length < 10) throw Error(`${theme}: only ${moves.length} rows for the pointer`);
+      row.hover = await cost(moves, 3);
       w.send('hoverAt', { x: 800, y: 400 });
       w.phase('mayBegin'); w.phase('began');
       await cost([() => w.wheel(20)], 3);
