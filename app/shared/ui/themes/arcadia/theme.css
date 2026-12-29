@@ -971,13 +971,14 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar .bar {
   flex: none;
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) 32px auto;
+  grid-template-columns: 32px minmax(0, 1fr) 32px;
   column-gap: 1px;
   align-items: center;
   height: 48px;
   margin: 0 calc(-1 * var(--pad));
   padding: 0 var(--pad);
 }
+.margin-sidebar .bar:where(:has(.ask)) { grid-template-columns: 32px minmax(0, 1fr) 32px auto; }
 /* Seven spaces at 200 pt: 24 for the one in front, 20 each for the rest. The ends draw in first. */
 .arcadia:not(.look) .margin-sidebar .bar:has(.chip:nth-of-type(5)) {
   --end: clamp(24px, (var(--width) - 162px) / 2, 32px);
@@ -2440,7 +2441,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   -webkit-font-smoothing: antialiased;
   font-size: 13.5px;
 }
-.arcadia:not(.look) .library { --own-note: light-dark(var(--muted), color-mix(in srgb, var(--fg) 80%, transparent)); }
+.arcadia:not(.look) .library { --own-note: light-dark(var(--muted), color-mix(in srgb, var(--fg) 86%, transparent)); }
 .arcadia:not(.library-open):not([m-library-swipe]) .library { visibility: hidden; }
 .arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
 .arcadia[m-background] .library { background: transparent; --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); }
