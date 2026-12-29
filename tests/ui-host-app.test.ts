@@ -57,7 +57,7 @@ test('the app host: the state from the hello, in the pages\' shape, drawable', (
   const { features: { pageToolbar, ...features }, ...platform } = host.platform;
   assert.deepEqual(platform, { browser: 'safari', os: 'mac', app: true, browsers: PAGE_BROWSERS });
   // What Settings offers: the build's profile (Safari's in dist/app), as the new-tab page gave it.
-  assert.deepEqual(Object.keys(features).sort(), ['appDock', 'appSearch', 'bareCards', 'blockGestures', 'briefAi', 'browserChoice', 'defaultBrowser', 'easelFiles', 'fillsPanes', 'haptics', 'history', 'importThemes', 'liveResize', 'madeThemes', 'mediaFolders', 'nestedTabs', 'newSplit', 'newTabHint', 'openAtSignIn', 'pip', 'quickWindows', 'saveMemory', 'search', 'shortcuts', 'sleepTabs', 'spaceThemes', 'spaceTransitions', 'splitPanes', 'themeScheme', 'themeStore', 'userThemes', 'windowLook']);
+  assert.deepEqual(Object.keys(features).sort(), ['appDock', 'appSearch', 'ask', 'bareCards', 'blockGestures', 'briefAi', 'browserChoice', 'defaultBrowser', 'easelFiles', 'fillsPanes', 'haptics', 'history', 'importThemes', 'liveResize', 'madeThemes', 'mediaFolders', 'nestedTabs', 'newSplit', 'newTabHint', 'openAtSignIn', 'pip', 'quickWindows', 'saveMemory', 'search', 'shortcuts', 'sleepTabs', 'spaceThemes', 'spaceTransitions', 'splitPanes', 'themeChanges', 'themeScheme', 'themeStore', 'userThemes', 'windowLook']);
   assert.equal(features.shortcuts, null, 'no shortcut defaults said in this hello: none (the core says them: tests/shortcut-defaults.test.ts)');
   assert.equal(features.nestedTabs, false);
   assert.equal(createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features.nestedTabs, true);

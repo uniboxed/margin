@@ -2,7 +2,9 @@
 // Windows' own features and the browsers, as the Rust has them (tests/one-table.test.ts compares each with it).
 import { FEATURES, type Feature } from '../../app/shared/ui/platform.ts';
 
-export const MAC_FEATURES: readonly Feature[] = FEATURES.filter((f) => f !== 'openAtSignIn');
+/** Built, and on no OS yet: a test that wants one says so in its own hello. */
+export const LATER_FEATURES: readonly Feature[] = ['ask', 'themeChanges'];
+export const MAC_FEATURES: readonly Feature[] = FEATURES.filter((f) => f !== 'openAtSignIn' && !LATER_FEATURES.includes(f));
 export const WINDOWS_FEATURES: readonly Feature[] = ['defaultBrowser', 'openAtSignIn', 'windowLook'];
 export const PAGE_BROWSERS = [
   { id: 'safari', name: 'Safari', engine: 'webkit', tabbed: true, bundle: 'com.apple.Safari' },

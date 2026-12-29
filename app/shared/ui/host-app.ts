@@ -74,6 +74,8 @@ import { deviceOf } from './picker/feedback.ts';
 import { USER_THEME_ID } from './themes/packages.ts';
 import { REPORT_REASONS, keyDefaultsOf, CLEAR_HISTORY_PROMPT, HISTORY_RANGES, clearedText } from './settings-form.ts';
 import { briefArg, briefState } from './brief-settings.ts';
+import { ASK, answerOf, askPush, type Answer, type AskPush } from './ask/messages.ts';
+import { THEME } from './theme-edit/messages.ts';
 import type { FeedbackDevice } from './picker/feedback.ts';
 import { createToolbarTints } from './toolbar-tint.ts';
 import { createPageHistory } from './page-history.ts';
@@ -717,7 +719,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // Color's ticks (`haptic.*`), the space transitions besides the circle (ui/space-transitions.ts), a split's windows
   // followed live (ui/runtime.ts `ahead`), picture in picture, Settings' rows for each.
   for (const feature of ['pageToolbar', 'haptics', 'spaceTransitions', 'liveResize', 'fillsPanes', 'pip', 'appDock', 'browserChoice',
-    'saveMemory', 'defaultBrowser', 'quickWindows', 'openAtSignIn', 'mediaFolders', 'easelFiles', 'bareCards', 'themeScheme', 'windowLook'] as const) (platform.features as any)[feature] = can(feature);
+    'saveMemory', 'defaultBrowser', 'quickWindows', 'openAtSignIn', 'mediaFolders', 'easelFiles', 'bareCards', 'themeScheme', 'windowLook', 'ask', 'themeChanges'] as const) (platform.features as any)[feature] = can(feature);
   // A new Split View from a menu (Arc's "+" New Split, M2.10): the overlay makes it as ⌃⇧= does (`split.new`).
   (platform.features as any).newSplit = true;
   // The palette's search in Margin.app's own window (core/session/suggest.rs): the engine macOS names, its suggestions.
@@ -851,6 +853,24 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
       warn(type, error);
       failure = { type, error, at: Date.now() };
       return undefined;
+    }
+  }
+
+  // Ask, the AIs and a theme's list of changes (ui/ask/messages.ts, ui/theme-edit/messages.ts): only while the app has
+  // them, each argument checked, and an answer the page can tell apart, unlike `send`'s, which says why only in the log.
+  const askTakers = new Set<(msg: AskPush) => void>();
+  function askArg(name: string, arg: any) {
+    const [list, feature] = Object.hasOwn(ASK, name) ? [ASK, 'ask' as const] : [THEME, 'themeChanges' as const];
+    return Object.hasOwn(list, name) && can(feature) ? list[name](arg) : null;
+  }
+  async function ask(name: string, arg?: any): Promise<Answer> {
+    const checked = askArg(name, arg);
+    if (!checked || destroyed) return { ok: false, code: checked ? 'gone' : 'refused', error: checked ? 'the window is closing' : 'not a request' };
+    try {
+      const said = await post('send', { type: name, payload: { ...checked, windowId } });
+      return answerOf(typeof said === 'string' ? JSON.parse(said) : said);
+    } catch (err) {
+      return { ok: false, code: 'gone', error: String((err as any)?.message ?? err).slice(0, 300) };
     }
   }
 
@@ -1057,6 +1077,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     getState: () => state,
     onState(cb: (state: any, only?: 'palette') => void) { listeners.add(cb); return () => listeners.delete(cb); },
     send,
+    ask,
+    onAsk(take: (msg: AskPush) => void) { askTakers.add(take); return () => { askTakers.delete(take); }; },
     /** The page's own layout reports held (on) or not (off): only a report `{ motion: true }` is said meanwhile. */
     holdLayout(on: boolean) { layoutHeld = on; },
     get layoutHeld() { return layoutHeld; },
@@ -1334,6 +1356,12 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           return true;
         }
         default:
+          // Ask's, the AIs' and a theme's list of changes: asked as `ask` does, their answer left.
+          if (Object.hasOwn(ASK, name) || Object.hasOwn(THEME, name)) {
+            if (!askArg(name, arg)) return false;
+            void ask(name, arg);
+            return true;
+          }
           return false; // history goes to the copy (goBack, goForward, reload); the window's other buttons are Phase 4's
       }
     },
@@ -1356,6 +1384,13 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'pointerKind':
           device = deviceOf(msg);
           return;
+        // A piece of a talk, or the AIs there are: the panel's own, nothing else drawn for it.
+        case 'ask':
+        case 'ai': {
+          const said = askPush(msg);
+          if (said) for (const take of [...askTakers]) take(said);
+          return;
+        }
         case 'systemAppearance': {
           const dark = typeof msg.dark === 'boolean' ? msg.dark : null;
           if (dark === systemDark) return;

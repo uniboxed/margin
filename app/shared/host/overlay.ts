@@ -2216,6 +2216,8 @@ function windowsWord(msg: any): boolean {
     // The device a gesture over Margin's UI comes from (MarginWindowController.tellPointer): Edit Theme Color's ticks
     // (ui/picker/feedback.ts). The host's alone: nothing drawn for it.
     if (msg?.type === 'pointerKind') { host.receive(msg); return; }
+    // Ask's own two, many a second while an answer comes: the panel's alone too.
+    if (msg?.type === 'ask' || msg?.type === 'ai') { host.receive(msg); return; }
     if (msg?.type === 'pointer') stats.pointers++;
     // (One change said in several parts, MarginWindowController `together`: each taken as if it came alone, drawn once.)
     const parts: any[] = msg?.type === 'together' && Array.isArray(msg.parts) ? msg.parts : [msg];

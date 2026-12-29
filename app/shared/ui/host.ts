@@ -11,6 +11,7 @@ import type { LoadedTheme } from './theme-loader.ts';
 import type { createToolbarTints } from './toolbar-tint.ts';
 import type { createPageHistory } from './page-history.ts';
 import type { PageBrowser } from './platform.ts';
+import type { Answer, AskPush } from './ask/messages.ts';
 
 /**
  * Where the theme put the page (ui/render.ts View.measure): `<m-page>`'s
@@ -170,6 +171,10 @@ export type Host = {
   /** Margin.app's own window: the hosted window's own minimum width (0 or undefined: none), the page area's floor in a drag. */
   readonly pageMinWidth?: number,
   perform?(name: string, arg?: any): boolean,
+  /** Ask, the AIs and a theme's list of changes (Margin.app's own window: ui/ask/messages.ts, ui/theme-edit/messages.ts):
+   *  one asked, with the app's answer; `onAsk`: what the app says by itself, until it's let go. */
+  ask?(name: string, arg?: any): Promise<Answer>,
+  onAsk?(take: (msg: AskPush) => void): () => void,
   // Margin.app's imported themes (ui/host-app.ts), for Settings' Remove prompt.
   readonly userThemes?: any[],
   /** Read the saved theme's CSS for the local Share confirmation. */
