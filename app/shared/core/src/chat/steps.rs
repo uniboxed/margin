@@ -1311,6 +1311,7 @@ pub const PLACES: &[(Place, &[&str])] = &[
             "import.open",
             "setup.open",
             "settings.category",
+            "settings.show",
         ],
     ),
     (Place::By("clear"), &["archive.clear"]),
@@ -1320,6 +1321,7 @@ pub const PLACES: &[(Place, &[&str])] = &[
         Place::Hand,
         &[
             "site.controls",
+            "tab.keepOpen",
             "library.filter",
             "tab.rename",
             "pin.rename",
