@@ -3820,9 +3820,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     // ---- the menu's actions ----
 
-    func run(_ action: MarginMenuAction) {
+    // (`held`: a menu item's key held down, its repeats: told to the page as a hot key's are.)
+    func run(_ action: MarginMenuAction, held: Bool = false) {
         switch action.effect {
-        case .page(let json): push(json)
+        case .page(let json): push(held ? MarginMenuAction.held(json) : json)
         case .source("closeTab") where hasTabSelection:
             // The page owns the exact selection. A late command after it changed must
             // never fall through to closing an unrelated foreground tab.
@@ -5494,9 +5495,12 @@ final class MarginWindows {
             shown.run(action)
             return
         }
-        front?.run(action)
+        // (Next and Previous Tab as their keys do them, the shell's `runHosted`: the core told the pick is a cycle's.)
+        if action == .nextTab || action == .previousTab, let front { onTabKey?(front.id) }
+        front?.run(action, held: NSApplication.shared.currentEvent.map { $0.type == .keyDown && $0.isARepeat } ?? false)
         front?.menuItemRan()
     }
+    var onTabKey: ((Int) -> Void)?
 
     func becameKey(_ controller: MarginWindowController) {
         lastKey = controller
