@@ -63,14 +63,12 @@
    window, and the copy of a space sliding in.) */
 .arcadia.metro,
 .arcadia.metro :is(.m-swipe-ghost, .m-space-coming),
-.arcadia.metro .margin-sidebar { --fill: color-mix(in srgb, var(--accent) 80%, #000); --accent-ink: light-dark(color-mix(in srgb, var(--accent) 76%, #000), color-mix(in srgb, var(--accent) 80%, #fff)); }
+.arcadia.metro .margin-sidebar { --fill: color-mix(in srgb, var(--accent) 80%, #000); --accent-ink: var(--k-over, light-dark(color-mix(in srgb, var(--accent) 76%, #000), color-mix(in srgb, var(--accent) 80%, #fff))); }
 @supports (color: oklch(from red min(l, .5) c h)) {
   .arcadia.metro,
 .arcadia.metro :is(.m-swipe-ghost, .m-space-coming),
-.arcadia.metro .margin-sidebar { --fill: light-dark(oklch(from var(--accent) min(l, .54) c h), oklch(from var(--accent) clamp(.36, l, .54) c h)); --accent-ink: light-dark(oklch(from var(--accent) min(l, .5, c * 12) c h), oklch(from var(--accent) max(l, .76, 1 - c * 6) min(c, .16) h)); }
+.arcadia.metro .margin-sidebar { --fill: light-dark(oklch(from var(--accent) min(l, .54) c h), oklch(from var(--accent) clamp(.36, l, .54) c h)); --accent-ink: var(--k-over, light-dark(oklch(from var(--accent) min(l, .5, c * 12) c h), oklch(from var(--accent) max(l, .76, 1 - c * 6) min(c, .16) h))); }
 }
-/* On a space's own colors or its picture: that ground's ink. */
-.arcadia.metro[m-background] .margin-sidebar { --accent-ink: var(--m-fg); }
 .metro .card-edge { box-shadow: 0 0 0 1px var(--k-line); }
 /* How things come: risen, fallen in from above, swung down, or turned in like a page on its spine; and how they go. */
 @keyframes metro-rise { from { transform: translateY(18px); opacity: 0; } }
