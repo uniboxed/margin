@@ -64,6 +64,7 @@ import { installEditor } from './behaviors/editor.ts';
 import { installIconPicker } from './behaviors/icon-picker.ts';
 import { installLibraryPanels } from './behaviors/library-panels.ts';
 import { installActivity } from './behaviors/activity.ts';
+import { installAsk } from './behaviors/ask.ts';
 import { installBoosts } from './behaviors/boosts.ts';
 import { easelLink, markdownLink } from './easel-art.ts';
 import { installThemeStore } from './theme-store/page.ts';
@@ -460,6 +461,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     onLayout: (geometry) => {
       placeLoader();
       behaviors.card?.layout?.();
+      behaviors.ask?.follow();
       placeBackground(geometry);
       onTopGround?.(); // (the page card's top)
       followCards();
@@ -2259,6 +2261,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         setUi({ foldedPins: folded.includes(id) ? folded.filter(s => s !== id) : [...folded, id] });
         return true;
       }
+      case 'ask.toggle': return behaviors.ask.toggle('talk');
+      case 'theme.edit': return behaviors.ask.toggle('edit');
+      case 'theme.changes': return behaviors.ask.toggle('changes');
       case 'activity.history': return behaviors.activity.visited();
       case 'activity.media': return behaviors.activity.open(false);
       case 'activity.downloads': return behaviors.activity.open(true);
@@ -2626,6 +2631,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     spaceOrder: installSpaceOrder(rt),
     downloads: installDownloads(rt),
     activity: installActivity(rt),
+    ask: installAsk(rt),
     libraryPanels: installLibraryPanels(rt),
     boosts: installBoosts(rt),
     easels: installEasels(rt),
@@ -2878,6 +2884,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     get panelOpen() { return !!behaviors.backgroundPicker?.openFor || !!behaviors.iconPicker?.shown || behaviors.toolbar.busy?.() || behaviors.activity.busy() || behaviors.boosts.busy() || behaviors.easels.busy(); },
     closeSiteControls: () => behaviors.toolbar.close?.(),
     panelRect: (): number[] | null => behaviors.activity.rect() ?? behaviors.boosts.rect() ?? behaviors.easels.rect() ?? behaviors.iconPicker?.rect() ?? behaviors.backgroundPicker?.rect() ?? null,
+    /** Ask's panel, open over the page beside what's in use there: where it takes the pointer. It holds no keys by being open. */
+    askRect: (): number[] | null => behaviors.ask.rect(),
+    /** What's in it, for the tests (closed to the page). */
+    askParts: (): ShadowRoot | null => behaviors.ask.parts(),
     /** The picker's parts, for the tests (its content is closed to them). */
     pickerParts: () => behaviors.backgroundPicker?.parts() ?? null,
     /** How many of the picker's ticks played a haptic or a click (for the tests). */

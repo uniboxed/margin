@@ -27,6 +27,7 @@ import { hoverAttribute, markHover } from '../ui/hover-marks.ts';
 import { prepareControlRules } from '../ui/control-rules.ts';
 import { panelAt } from '../ui/panel-root.ts';
 import { createRuntime } from '../ui/runtime.ts';
+import type { Host } from '../ui/host.ts';
 import { createNextSpaces, type NextSpaces, type StillHost } from '../ui/next-space.ts';
 import { createGestureMotion } from '../ui/gesture-motion.ts';
 import { PACKAGE_THEMES } from '../ui/themes/packages.ts';
@@ -346,6 +347,9 @@ function reportHits() {
   if (bar && !all) rects.push(bar);
   const panel = runtime?.panelRect();
   if (panel && !all) rects.push(panel);
+  // (Ask's, over the page while the page is in use beside it: an imported theme has it outside its root.)
+  const ask = runtime?.askRect();
+  if (ask && !all && !rects.some((r) => r.join() === ask.join())) rects.push(ask);
   reportChrome(root);
   reportPeekPage();
   const key = JSON.stringify([rects, all]);
@@ -446,7 +450,7 @@ function followFills() {
 // while it's out over the page (to put it away once the pointer leaves).
 // Told to the app when it changes (app/platforms/macos/shell/MarginWindowController.swift pointerMoved). `over`: something of Margin's
 // is open over the page (the sidebar brought out, the command bar, a menu): in front of an app's second window there too.
-const floats = () => { const vm = runtime?.vm; return !!vm && (vm.window.sidebar === 'peek' || !!vm.palette?.open || !!(vm.menu || vm.folderCard || vm.picker || vm.editor || vm.prompt || vm.preview) || !!runtime?.panelOpen); };
+const floats = () => { const vm = runtime?.vm; return !!vm && (vm.window.sidebar === 'peek' || !!vm.palette?.open || !!(vm.menu || vm.folderCard || vm.picker || vm.editor || vm.prompt || vm.preview) || !!runtime?.panelOpen || !!runtime?.askRect()); };
 let lastWant = '';
 function reportWant() {
   const vm = runtime?.vm;
@@ -632,6 +636,24 @@ function fallbackPackage() {
     document.head.append(el);
   }).then((pkg) => { if (!pkg) fallbackLoad = null; return pkg; });
   return fallbackLoad;
+}
+/** The script of Ask's panel (dist/app/ask.js: ui/ask/index.ts), read when it's first opened, and once: as Arcadia's above,
+ *  only as the script's own word. One that didn't come is asked for again at the next opening. */
+let askLoad: ReturnType<NonNullable<Host['askScript']>> | null = null;
+function askScript() {
+  const its = () => {
+    const said = Object.hasOwn(globalThis, 'marginAsk') ? (globalThis as any).marginAsk : null;
+    return typeof said?.askPanel === 'function' ? said : null;
+  };
+  askLoad ??= new Promise<any>((resolve) => {
+    if (its()) return resolve(its());
+    const el = document.createElement('script');
+    el.src = 'ask.js';
+    el.onload = () => resolve(its());
+    el.onerror = () => { log('warn', 'Ask’s panel: its script is missing beside the overlay'); resolve(null); };
+    document.head.append(el);
+  }).then((script) => { if (!script) askLoad = null; return script; });
+  return askLoad;
 }
 async function fallBack(id: string, why: string) {
   themeFailure = { id, why };
@@ -955,6 +977,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   const keep = {
     ...(runtime ? {
       fullPage: runtime.ui.fullPage,
+      ask: runtime.ui.ask,
       ...(settingsView ? { prompt: runtime.ui.prompt } : {}),
       palette: runtime.ui.palette,
       settingsOpen: runtime.ui.settingsOpen,
@@ -2353,7 +2376,7 @@ async function start() {
   if (!hello) return log('warn', 'no window for this overlay');
   saidText = hello.host === 'app-window' && hello.saidText === true;
   host = createAppHost({ hello, post, onMessage, onNotice: (arg) => notices.run(arg), warn: (...args) => log('warn', ...args), note: (...args) => log('note', ...args) });
-  if (host.appWindow) (host as { wearTheme?: typeof wearTheme }).wearTheme = wearTheme;
+  if (host.appWindow) Object.assign(host as { wearTheme?: typeof wearTheme, askScript?: typeof askScript }, { wearTheme, askScript });
   if (host.windowHover) trackWindowHover();
   hostedFrameSaid(hello?.hostedFrame);
   // (Several visible as it starts: the preview card, a split's panes. `hostedFrames` pushes keep it as they change.)
