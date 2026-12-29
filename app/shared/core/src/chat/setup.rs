@@ -123,6 +123,8 @@ pub enum Next {
     Is(At),
     /// Its program looked for again, now that the installer is through.
     Find,
+    /// Only its own lines say whether it's signed in: opened without a question.
+    Open,
 }
 
 /// The program of a call and its arguments; none: this AI has no such call. `file`: where its installer is kept.
@@ -187,10 +189,8 @@ pub fn next(p: &Provider, job: Job, code: i64, text: &str, got: bool) -> Next {
         Job::Version => match tool.is_new_enough(text).filter(|_| code == 0) {
             None => Next::Is(At::Unsure),
             Some(false) => Next::Is(At::TooOld),
-            // (One without such a question says it at the first real one.)
-            Some(true) if tool.status.is_empty() => {
-                Next::Is(if got { At::SignedOut { before: false } } else { At::Unsure })
-            }
+            Some(true) if tool.status.is_empty() && got => Next::Is(At::SignedOut { before: false }),
+            Some(true) if tool.status.is_empty() => Next::Open,
             Some(true) => Next::Run(Job::Status),
         },
         Job::Status => match signed_in(p, code, text) {

@@ -8,5 +8,5 @@
 < {"jsonrpc":"2.0","id":3,"result":{"sessionId":"x"}}
 > {"id":4,"method":"session.quota.refresh"}
 = Ready { plan: None, models: [] }
-< {"jsonrpc":"2.0","id":4,"result":{"quotaSnapshots":{"chat":{"hasQuota":true,"remainingPercentage":77,"resetDateEpochMs":1798700000000}}}}
+< {"jsonrpc":"2.0","id":4,"result":{"planTier":"free","isFreeUser":true,"snapshots":{"completions":{"isUnlimitedEntitlement":true,"hasQuota":true,"remainingPercentage":100},"chat":{"isUnlimitedEntitlement":false,"hasQuota":true,"remainingPercentage":77,"resetDateEpochMs":1798700000000}}}}
 = Usage([Bar { span: Month, models: Some("chat"), used: 23.0, resets: Some(1798700000000.0) }])

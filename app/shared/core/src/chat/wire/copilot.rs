@@ -155,11 +155,12 @@ impl Wire for Copilot {
 
 /// What's left of each allowance; one without a limit isn't shown.
 fn limits(v: &Value) -> Vec<Bar> {
-    let all = v.get("quotaSnapshots").unwrap_or(v);
+    let all = v.get("snapshots").or(v.get("quotaSnapshots")).unwrap_or(v);
     json::object(Some(all))
         .into_iter()
         .flatten()
         .filter(|(_, q)| json::boolean(q.get("hasQuota")) == Some(true))
+        .filter(|(_, q)| json::boolean(q.get("isUnlimitedEntitlement")) != Some(true))
         .filter_map(|(name, q)| {
             let left = percent(q.get("remainingPercentage"), false)?;
             let resets = moment(q.get("resetDateEpochMs").or(q.get("resetDate")));
