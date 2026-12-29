@@ -125,7 +125,7 @@ for (const [name, engine] of ENGINES) for (const [id, dir] of themesInScope(THEM
       });
 
       await t.test('a field (the space editor\'s name): its double-click doesn\'t open the palette', async () => {
-        await ev(() => T.rtDispatch('space.edit', 'personal'));
+        await ev(() => T.rtDispatch('space.edit', 'work'));
         await page.waitForTimeout(80);
         const field = (await ev(() => T.rtCentres('[m-input="space-name"]')))[0];
         assert.ok(field, 'the editor\'s name field drawn');

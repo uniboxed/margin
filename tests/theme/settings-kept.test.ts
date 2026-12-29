@@ -58,7 +58,7 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
         await stage.mount(settings('browser'));
         const form = page.locator('.settings-form');
         assert.deepEqual(await form.locator('select option').evaluateAll((all) => all.map((o) => [(o as HTMLOptionElement).value, (o as HTMLOptionElement).disabled])), [['safari', false], ['chrome', false], ['edge', true]]);
-        assert.deepEqual(await form.locator('.group-label').allTextContents(), []);
+        assert.deepEqual(await form.locator('.group-label').allTextContents(), ['Other browsers']);
         await form.getByRole('button', { name: /^Show the Steps?$/ }).click();
         assert.equal((await form.locator('.group-label').allTextContents())[0], 'To use Google Chrome');
         assert.deepEqual([await form.locator('select').inputValue(), await patches()], ['safari', []]);
@@ -102,7 +102,7 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
 function misfits(): string[] {
   const out: string[] = [], page = document.querySelector<HTMLElement>('.settings-page')!;
   const seen = (e: Element) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 2 && r.height > 2 && s.visibility !== 'hidden' && s.clipPath !== 'inset(50%)'; };
-  const list = page.querySelector<HTMLElement>('.settings-categories')!;
+  const list = (page.querySelector('.settings-categories') ?? page.querySelector('.settings-nav')) as HTMLElement;
   // (Two themes' places are a strip that goes sideways by its nature: `list` itself.)
   for (const e of [page, ...page.querySelectorAll<HTMLElement>('*')]) {
     if (e !== list && /auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1 && !/INPUT|TEXTAREA|SELECT/.test(e.tagName)) out.push(`${e.className} goes sideways`);
