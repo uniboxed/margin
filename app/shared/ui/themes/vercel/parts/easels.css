@@ -18,7 +18,8 @@
   article:not(.link), article:not(.link) .ui-tool { color: #171717; }
   article:not(.link) .ui-tool:enabled:hover { background: rgb(0 0 0 / 8%); color: #171717; }
   article textarea { font-size: 14px; line-height: 20px; }
-  article.link { border-top: 3px solid var(--m-stripe); background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line); }
+  /* (Its color as a dot by its sign, as everywhere here: a stripe would bend round its corners.) */
+  article.link { background: radial-gradient(circle, var(--m-stripe) 3.5px, transparent 4px) 38px 13px / 12px 12px no-repeat var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line); }
   article.link textarea { font: 400 13px/18px var(--mono); }
   article.link > button { border: 0; border-radius: 6px; background: var(--soft); color: var(--k-surface-fg); font-weight: 500; }
   .more summary { width: 32px; height: 32px; border-radius: 6px; }
