@@ -8,8 +8,8 @@
         <m-if test="tab.title">
           <m-if test="tab.icon"><img class="cap-icon" alt="" m-icon="{{tab.icon}}"><m-else><svg class="cap-icon" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#000000" d="M2 0h9v1h1v1h1v1h1v13H2z"></path><path fill="#ffffff" d="M3 1h7v3h3v11H3z"></path><path fill="#c0c0c0" d="M11 1h1v1h1v1h-2z"></path><path fill="#808080" d="M5 6h6v1H5zM5 8h6v1H5zM5 10h6v1H5zM5 12h4v1H5z"></path></svg></m-else></m-if>
           <span class="cap-words">{{tab.title}}</span>
-          <m-else><span class="cap-words" data-swipe-swap>{{space.name}}</span></m-else>
         </m-if>
+        <span class="cap-words cap-space" data-swipe-swap>{{space.name}}</span>
       </span>
       <span class="side-caption" aria-hidden="true">Margin</span>
       <!-- The window's three buttons, as Windows 95 had them: at the title bar's right end, close last. The middle one is two

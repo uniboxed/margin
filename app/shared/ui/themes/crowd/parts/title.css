@@ -4,7 +4,7 @@
 .arcadia.crowd[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title { width: auto; max-width: 24vw; margin: 0 14px 0 0; }
 .crowd .space-title:is(:hover, :focus-within) { background: rgb(255 255 255 / 14%); }
 .crowd .space-title .emoji { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin: 0 9px 0 4px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font: 700 16px/26px var(--k-font); }
-.crowd .space-title:not(.iconless) .emoji { font: 14px/26px system-ui, sans-serif; }
+.crowd .space-title .emoji:not(.iconless) { font: 14px/26px system-ui, sans-serif; }
 .crowd .space-title .title-chevron { position: absolute; left: 4px; top: 4px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: #ffffff; color: #14171b; opacity: 0; }
 .crowd .space-title:hover .title-chevron, .crowd .space-title .title-chevron:focus-visible { opacity: 1; }
 .crowd .space-title .title-chevron svg { width: 16px; height: 16px; opacity: 1; }

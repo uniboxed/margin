@@ -1,7 +1,7 @@
   <!-- The list's window: the space's name on its bar, how many are pinned and open under it, the favorites as buttons, the
        list with its headers. What slides with a space is cut at the window's edge. -->
   <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
-    <div class="pl-list pt-win" data-swipe-box m-attr:data-front="{{window.focused}}">
+    <div class="pl-list pt-win" m-attr:data-front="{{window.focused}}">
       <div class="pl-bar pt-bar">
         <m-drag-region class="pt-rib"></m-drag-region>
         <div class="pl-title">
@@ -9,7 +9,7 @@
         </div>
         <m-drag-region class="pt-rib"></m-drag-region>
       </div>
-      <div class="pl-body pt-body">
+      <div class="pl-body pt-body" data-swipe-box>
         <div class="swipes pl-count pt-strip" aria-hidden="true"><span>{{space.pinnedFlat.length}} pinned, {{space.tabCount}} open</span></div>
         <!-- part: favorites -->
         <!-- part: create-space -->

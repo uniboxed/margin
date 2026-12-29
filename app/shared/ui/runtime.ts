@@ -655,7 +655,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (marked === null || model.spaces.some((s) => s.active && s.id === marked)) { marked = markedOf = null; return model; }
     if (markedOf === model && drawn) return drawn;
     markedOf = model;
-    return { ...model, spaces: model.spaces.map((s) => (s.active === (s.id === marked) ? s : { ...s, active: s.id === marked })) };
+    return { ...model, spaceAt: model.spaces.find((s) => s.id === marked)?.index ?? model.spaceAt, spaces: model.spaces.map((s) => (s.active === (s.id === marked) ? s : { ...s, active: s.id === marked })) };
   }
   function markSpace(id: string | null) {
     if (id === marked || destroyed || !vm) return;

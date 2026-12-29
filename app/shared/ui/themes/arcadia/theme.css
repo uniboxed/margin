@@ -89,8 +89,9 @@
    whether the window takes the space's light or dark (Margin.app) or keeps the system's (browsers, Windows). */
 .arcadia[m-appearance="light"], .arcadia[m-space-blend-appearance="light"] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-appearance="light"] .margin-sidebar { color-scheme: light; }
 .arcadia[m-appearance="dark"], .arcadia[m-space-blend-appearance="dark"] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-appearance="dark"] .margin-sidebar { color-scheme: dark; }
-/* The words and the fills. (The sliding copy says them again: what's mixed from the ground is mixed from its own.) */
-.arcadia, .arcadia[m-space-blend-appearance] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming), .arcadia[m-space-blend-past][m-space-blend-appearance] .margin-sidebar {
+/* The words and the fills. (The sliding copy says them again: what's mixed from the ground is mixed from its own. Not a
+   look's: its own are said for it in looks/base.css.) */
+.arcadia, .arcadia:where(:not(.look))[m-space-blend-appearance] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming), .arcadia:where(:not(.look))[m-space-blend-past][m-space-blend-appearance] .margin-sidebar {
   /* Arc's words: the space's colour at 13.5% of its brightness (Cra's reading of Arc, docs/arc-reverse-engineering.md
      there: Theme.swift's ink), so a yellow space's words are a deep olive, a blue one's a deep navy. */
   --fg: light-dark(color-mix(in srgb, var(--space-shown) 13.5%, #000), rgba(255, 255, 255, 0.92));
@@ -127,7 +128,7 @@
   --danger: light-dark(#d70015, #ff453a);
 }
 @media (prefers-contrast: more) {
-  .arcadia, .arcadia[m-space-blend-appearance] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming), .arcadia[m-space-blend-past][m-space-blend-appearance] .margin-sidebar {
+  .arcadia, .arcadia:where(:not(.look))[m-space-blend-appearance] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming), .arcadia:where(:not(.look))[m-space-blend-past][m-space-blend-appearance] .margin-sidebar {
     --muted: light-dark(rgba(0, 0, 0, 0.74), rgba(255, 255, 255, 0.8));
     --faint: var(--muted);
     --address-fg: var(--fg);
@@ -158,7 +159,7 @@
    --m-space-blend-fg and the rest). Its background is drawn under the ground, which gives way as far as it's come. */
 .arcadia[m-space-blend-background] { --frame-to: var(--m-space-blend-bg); }
 .arcadia:not([m-background])[m-space-blend-background] { --ground: color-mix(in srgb, var(--frame-own) calc((1 - var(--m-space-blend, 0)) * 100%), transparent); }
-.arcadia[m-space-blend-background] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-background] .margin-sidebar { --m-bg: var(--m-space-blend-bg); --m-fg: var(--m-space-blend-fg); --m-fg-2: var(--m-space-blend-fg-2); --m-hover: var(--m-space-blend-hover); --m-selected: var(--m-space-blend-selected); }
+.arcadia[m-space-blend-background] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-background] .margin-sidebar { --m-bg: var(--m-space-blend-bg); --m-fg: var(--m-space-blend-fg); --m-fg-2: var(--m-space-blend-fg-2); --m-accent: var(--m-space-blend-accent); --m-hover: var(--m-space-blend-hover); --m-selected: var(--m-space-blend-selected); }
 /* One with none sliding in over a background: its own ground comes in over it as far as it's come. */
 .arcadia[m-background][m-space-blend-appearance]:not([m-space-blend-background]) { --ground: color-mix(in srgb, var(--frame-to) calc(var(--m-space-blend, 0) * 100%), transparent); }
 .arcadia[m-background]:not([m-space-blend-past]) .margin-sidebar, .arcadia[m-space-blend-background] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming), .arcadia[m-space-blend-past][m-space-blend-background] .margin-sidebar {
@@ -176,12 +177,10 @@
 .arcadia[m-space-blend-drawn][m-space-blend-drawn][m-space-blend-appearance] { --ground: transparent; }
 .arcadia[m-space-blend-drawn] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) { --space-shown: var(--space-to); --frame: var(--frame-to); }
 .arcadia[m-space-blend-drawn] .window-controls { --frame: color-mix(in srgb, var(--frame-own), var(--frame-to) calc(var(--m-space-blend, 0) * 100%)); }
-/* What stays turns softly; what the window says of its space (`data-swipe-swap`) comes as softly. */
+/* What stays turns softly. */
 @media (prefers-reduced-motion: no-preference) {
   :where(.m-swiping .m-space-coming, .m-swiping .m-space-coming *) { transition-property: background-color, border-color, box-shadow, fill, stroke; transition-duration: 120ms; }
-  .m-swapped { animation: m-swapped-in 120ms ease; }
 }
-@keyframes m-swapped-in { from { opacity: 0; } }
 .arcadia *, .arcadia *::before, .arcadia *::after { box-sizing: border-box; }
 .arcadia img { -webkit-user-drag: none; }
 .arcadia :is(input, textarea) { -webkit-user-select: text; user-select: text; cursor: auto; }
@@ -580,7 +579,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
    the dark) and stronger, so they stand out as much whatever the colour; over a background, Margin's ink for it. Never
    faded to: a slide between spaces changes it with every frame. */
 .window-controls { flex: 0 1 66px; min-width: 58px; display: flex; align-items: center; justify-content: flex-end; height: 32px; margin-right: 1px; padding-right: 1px; --dot: light-dark(oklch(from var(--frame) calc(l - .32) min(c * 2.4, .14) h), oklch(from var(--frame) calc(l + .34) min(c * 2.4, .11) h)); --sign: light-dark(#fff, #000); }
-.arcadia[m-background] .window-controls { --dot: color-mix(in srgb, var(--m-fg) 70%, transparent); --sign: var(--m-bg); }
+.arcadia:is([m-background]:not([m-space-blend-past]), [m-space-blend-past][m-space-blend-background]) .window-controls { --dot: color-mix(in srgb, var(--m-fg) 70%, transparent); --sign: var(--m-bg); }
 .window-button { flex: none; display: grid; place-items: center; width: 20px; height: 32px; padding: 0; outline: none; }
 .window-button svg { display: block; width: 12px; height: 12px; border-radius: 50%; background: var(--dot); fill: none; stroke: var(--sign); stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
 .window-button path { opacity: 0; transition: opacity 100ms ease-out; }
@@ -715,9 +714,6 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .scroll-jump svg { width: 15px; height: 15px; stroke-width: 1.9; }
 .margin-sidebar .scroll-jump:hover { background: var(--panel); }
 .scroll-jump[hidden], .m-dragging .scroll-jump, .m-swipe-ghost .scroll-jump { display: none; }
-/* (It comes softly: it's there all at once as a row goes out of sight, or a long list has slid in.) */
-@media (prefers-reduced-motion: no-preference) { .scroll-jump { animation: scroll-jump-in 140ms var(--ease); } }
-@keyframes scroll-jump-in { from { opacity: 0; } }
 
 /* One list for the pinned area and the tabs; it scrolls under the top and
    the bottom bar, never the page. The one place that rubber-bands. Arc's room after the last row, 121 pt (Cra's

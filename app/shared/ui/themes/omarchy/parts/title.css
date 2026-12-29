@@ -5,7 +5,7 @@
 /* (No icon of its own: a square on its corner.) */
 :where(.omarchy) .head { container: head / inline-size; }
 @container head (max-width: 176px) { :where(.omarchy) .margin-sidebar .space-title .emoji { display: none; } }
-:where(.omarchy) .margin-sidebar .space-title.iconless .emoji::after { content: ""; width: 9px; height: 9px; background: var(--o-bg); transform: rotate(45deg); }
+:where(.omarchy) .margin-sidebar .space-title .emoji.iconless::after { content: ""; width: 9px; height: 9px; background: var(--o-bg); transform: rotate(45deg); }
 :where(.omarchy) .margin-sidebar .space-title :is(.title-chevron, .title-more) { flex: none; display: none; place-items: center; width: 24px; height: 26px; padding: 0; color: inherit; }
 :where(.omarchy) .margin-sidebar .space-title .title-chevron { margin: 0 -4px; }
 :where(.omarchy) .margin-sidebar .space-title .title-more { margin-right: -8px; }

@@ -29,7 +29,8 @@
 :where(.dos) .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--d-paper); color: var(--d-ink); }
 :where(.dos) .margin-sidebar.m-swiping { overflow: clip; }
 :where(.dos) .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(round(var(--m-swipe-offset, 0px), 9px)); }
-:where(.dos) .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: dos-swipe var(--m-swipe-settle, 0s) steps(6) forwards; }
+:where(.dos) .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: dos-swipe var(--m-swipe-settle, 0s) forwards; animation-timing-function: steps(24); }
+/* (A letter at a time, about. The time comes with a curve of its own, so the steps are said after it: two in one line are none, and no slide.) */
 @keyframes dos-swipe { from { transform: translateX(var(--m-swipe-from, 0px)); } }
 :where(.dos) .downloads-slot { flex: none; }
 .arcadia:where(.dos).creating .margin-sidebar .space-pane { display: none; }

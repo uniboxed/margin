@@ -7,15 +7,10 @@
 .macintosh .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--wht); }
 .macintosh .mac-head { order: -3; flex: none; background: var(--wht); }
 .macintosh .downloads-slot { flex: none; }
-/* How much is in it: tabs, pins and folders, counted in the list itself, over a double line. */
-.macintosh .space-pane { counter-reset: pins folders; }
-.macintosh .pins > .pin:not(.nested) { counter-increment: pins; }
-.macintosh .pins > .folder { counter-increment: folders; }
+/* How much is in it: tabs, pins and folders, over a double line. */
 .macintosh .mac-facts { order: -2; flex: none; display: flex; gap: 8px; height: 20px; padding: 2px 8px 0; overflow: hidden; border-bottom: 1px solid var(--blk); background: linear-gradient(var(--blk) 0 0) 0 100% / 100% 1px no-repeat, var(--wht); background-position: 0 calc(100% - 1px); font: 300 12px/14px var(--k-font); white-space: nowrap; }
 .macintosh .mac-facts > span { flex: 0 1 auto; }
 .macintosh .mac-facts > .n-pins { margin-inline: auto; }
-.macintosh .n-pins::after { content: counter(pins); }
-.macintosh .n-folders::after { content: counter(folders); }
 .arcadia.macintosh.creating .margin-sidebar :is(.space-pane, .mac-facts) { display: none; }
 
 /* A space slides by whole points, its title, its facts and its list as one. */

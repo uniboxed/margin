@@ -1,7 +1,7 @@
 <!-- title: the station's sign: the space as its line's round badge, and its name. Under the pointer the badge turns to the
      chevron that folds the pins, and its menu comes out at the name's end. -->
-      <div class="space-title" m-class:iconless="{{space.iconless}}">
-        <span class="emoji" data-swipe-swap aria-hidden="true"><m-if test="space.iconless"><span class="badge-n">{{space.number}}</span><m-else>{{space.emoji}}</m-else></m-if></span>
+      <div class="space-title">
+        <span class="emoji" data-swipe-swap m-class:iconless="{{space.iconless}}" aria-hidden="true"><m-if test="space.iconless"><span class="badge-n">{{space.number}}</span><m-else>{{space.emoji}}</m-else></m-if></span>
         <button class="title-chevron" data-help="Toggle pinned tabs" aria-label="Pinned tabs" m-attr:aria-expanded="{{space.pinsExpanded}}" m-action="pins.toggle"><!-- icon: chevron-down --><svg class="line-icon title-chevron-icon" viewBox="0 0 16 16"></svg></button>
         <span class="title" data-swipe-swap m-rename="space">{{space.name}}</span>
         <button class="title-more" data-help="Space options" aria-label="Space options" m-action="menu.open" m-arg="space"><!-- icon: more --><svg class="fill-icon title-more-icon" viewBox="0 0 16 16"></svg></button>

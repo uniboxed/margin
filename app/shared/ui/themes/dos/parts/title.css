@@ -1,7 +1,7 @@
 /* The space's sign and name, in the panel's first line; its menu's button stands after it while the pointer is there. */
 :where(.dos) .space-title { order: 4; flex: 0 1 auto; min-width: 0; display: flex; box-sizing: border-box; height: 20px; padding: 0 9px; color: var(--d-ink); white-space: nowrap; }
 :where(.dos) .space-title > :is(.emoji, .nosign) { flex: none; max-width: 20px; margin-right: 9px; overflow: hidden; }
-:where(.dos) .space-title.iconless > .emoji, :where(.dos) .space-title:not(.iconless) > .nosign { display: none; }
+:where(.dos) .space-title > :is(.emoji.iconless, .nosign:not(.iconless)) { display: none; }
 :where(.dos) .space-title > .title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 :where(.dos) .space-title > .title-more { display: none; margin-right: -9px; }
 :where(.dos) .line-top:hover .title-more, :where(.dos) .title-more:focus-visible { display: block; }

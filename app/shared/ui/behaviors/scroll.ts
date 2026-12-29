@@ -46,12 +46,25 @@ export function installScroll(rt: Rt) {
     if (waits) return;
     const row = watched.clientHeight < 76 ? null : shownRow();
     const r = row?.getBoundingClientRect(), box = watched.getBoundingClientRect();
-    // (`m-list-more` on the theme's root: rows go on under the bottom bar, which has its edge then, as Arc's.)
-    view.rootElement()?.toggleAttribute('m-list-more', (watched.lastElementChild?.getBoundingClientRect().bottom ?? 0) > box.bottom + 1);
+    edge();
     const hideUp = !r || r.bottom > box.top + 1;
     const hideDown = !r || r.top < box.bottom - 1;
-    if (up.hidden !== hideUp) up.hidden = hideUp;
-    if (down.hidden !== hideDown) down.hidden = hideDown;
+    if (up.hidden !== hideUp) show(up, !hideUp);
+    if (down.hidden !== hideDown) show(down, !hideDown);
+  }
+  // (`m-list-more` on the theme's root: rows go on under the bottom bar, which has its edge then, as Arc's. Those of the list sliding
+  // in, once it has most of the sidebar.)
+  let coming: Element | null = null;
+  function edge() {
+    const el = coming ?? watched;
+    if (el) view.rootElement()?.toggleAttribute('m-list-more', (el.lastElementChild?.getBoundingClientRect().bottom ?? 0) > el.getBoundingClientRect().bottom + 1);
+  }
+  // It comes softly, in every theme: it's there all at once as a row goes out of sight, or a long list has slid in.
+  const JUMP_MS = 140;
+  function show(arrow: HTMLElement, on: boolean) {
+    arrow.hidden = !on;
+    if (!on || rt.win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    try { arrow.animate([{ opacity: 0, offset: 0 }], { duration: JUMP_MS, easing: 'ease', id: 'jump' }); } catch { /* (none here: it's there at once) */ }
   }
   const size = arcadiaBuilt(rt.themeInfo.id) && typeof ResizeObserver === 'function' ? new ResizeObserver(arrows) : null;
   function jump(e: MouseEvent) {
@@ -212,6 +225,12 @@ export function installScroll(rt: Rt) {
     },
     /** A slide of the Library is over. */
     settled() { if (waits) arrows(); },
+    /** The list sliding in has most of the sidebar; null: this one again (over, or turned round). */
+    coming(el: Element | null) {
+      if (coming === el || !size) return;
+      coming = el;
+      edge();
+    },
     /** Saved now (before a switch). */
     flush,
     /** The window's position asked for again (a page just shown: the page left may have saved it late). */
