@@ -87,6 +87,19 @@ export function browserList(setup: unknown): BrowserFacts[] {
 
 export type Step = { id: string, title: string, how: string, button: string, action: string, browser: string, done: boolean };
 
+// Older hosts name the pane in "access". They don't send the separate name or show a card there.
+export function accessStep(access: string, name?: string): Step {
+  const old = access === 'accessibility' || access === 'protection';
+  const how = old ? 'macOS asks for your permission first. ' + (access === 'accessibility'
+    ? 'In System Settings, turn on Margin.' : 'In System Settings, allow Margin to place windows for every app.')
+    : access === 'some' ? 'macOS lets Margin place only some apps. Take Margin out with −, add it again, and choose “Override System Protections”.'
+    : access === 'again' ? 'macOS needs Margin to open once more. You’ll be back right here.'
+    : 'Margin puts your browser’s windows and your apps inside its own window, and presses their buttons for you.' + (name ? ` macOS calls that “${name}”.` : '');
+  return { id: 'access', title: old ? 'Let Margin show your apps and pages' : 'Let Margin place windows', how,
+    button: access === 'again' ? 'Open Margin Again' : 'Open System Settings',
+    browser: 'margin', action: access === 'again' ? 'again' : 'access', done: access === 'on' };
+}
+
 /** The one place where Set Up needs to know how Settings describes a browser. */
 export function stepsFor(setup: any, id?: string): Step[] {
   const all = browserList(setup);
@@ -101,14 +114,7 @@ export function stepsFor(setup: any, id?: string): Step[] {
       button: n.fix ? words(n.fix.label) : `Get ${short}`, action: n.fix?.action ?? 'get' });
     if (!b.installed) return steps;
   }
-  if (setup.access) {
-    const name = setup.accessName;
-    const how = setup.access === 'some' ? 'macOS lets Margin place only some apps. Take Margin out with −, add it again, and choose “Override System Protections”.'
-      : setup.access === 'again' ? 'macOS needs Margin to open once more. You’ll be back right here.'
-      : 'Margin puts your browser’s windows and your apps inside its own window, and presses their buttons for you.' + (name ? ` macOS calls that “${name}”.` : '');
-    steps.push({ id: 'access', title: 'Let Margin place windows', how, button: setup.access === 'again' ? 'Open Margin Again' : 'Open System Settings',
-      browser: 'margin', action: setup.access === 'again' ? 'again' : 'access', done: setup.access === 'on' });
-  }
+  if (setup.access) steps.push(accessStep(setup.access, setup.accessName));
   if (steps.every(s => s.done) && b.outside) {
     const quit = BROWSER_NEEDS.find(n => n.id === 'outside')!;
     steps.push({ id: 'outside', title: words(quit.step(b)), how: words(quit.how(b)), done: false, browser: b.id, button: words(quit.fix!.label), action: 'quit' });

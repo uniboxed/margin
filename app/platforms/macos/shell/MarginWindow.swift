@@ -550,7 +550,7 @@ enum MarginMenu {
             own("About \(appName)", .about),
             .separator(),
             own("Settings…", .settings, ","),
-            own("Set Up \(appName)…", .setUp),
+        ] + (features.contains(.firstStart) ? [own("Set Up \(appName)…", .setUp)] : []) + [
             .separator(),
             services,
             .separator(),

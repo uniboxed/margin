@@ -478,19 +478,12 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
 // here get one line each. The needs are one table for every browser (BROWSER_NEEDS); a browser that doesn't have one
 // (Safari: no host file, no toolbar setting Margin reads) leaves it out of what it says.
 
-import { BROWSER_IDS, BROWSER_NEEDS, FIX_ACTIONS, browserList, type BrowserFacts, type BrowserFix } from './browsers/steps.ts';
+import { BROWSER_IDS, BROWSER_NEEDS, FIX_ACTIONS, accessStep, browserList, type BrowserFacts, type BrowserFix } from './browsers/steps.ts';
 export { BROWSER_NEEDS, browserList, type BrowserFacts, type BrowserFix } from './browsers/steps.ts';
 /** Margin's own permission to place other apps' windows (`browserSetup.access`): given, or where macOS keeps it. */
 export const ACCESS_KINDS = ['on', 'accessibility', 'protection', 'off', 'some', 'again'] as const;
 export type Access = typeof ACCESS_KINDS[number];
 export const accessOf = (settings: any): Access | null => { const a = settings?.browserSetup?.access; return (ACCESS_KINDS as readonly unknown[]).includes(a) ? a : null; };
-const ACCESS_HOW: Record<Exclude<Access, 'on'>, string> = {
-  accessibility: 'In System Settings, turn on Margin to let it place windows.',
-  protection: 'In System Settings, allow Margin to place windows for every app.',
-  off: 'In System Settings, turn on Margin under {place}.',
-  some: 'In {place}, take Margin out with −, add it again and allow it for every app.',
-  again: 'Open Margin again to finish.',
-};
 export const BROWSER_CHOICE = 'webBrowser';
 export const BROWSER_GROUP = 'browserGroup:';
 export const BROWSER_NEED = 'browserNeed:';
@@ -510,7 +503,8 @@ function browserFields(s: any, status: Record<string, { text: string, error?: bo
   const access = accessOf(s);
   if (access && access !== 'on') {
     const id = `${BROWSER_FIX}margin:access`;
-    out.push(field({ id, kind: 'button', title: 'Let Margin show your apps and pages', label: 'Open System Settings', status: status[id]?.text ?? ACCESS_HOW[access].replace('{place}', s.browserSetup.accessName || 'Privacy & Security'), error: !!status[id]?.error }));
+    const step = accessStep(access, s.browserSetup.accessName);
+    out.push(field({ id, kind: 'button', title: step.title, label: step.button, status: status[id]?.text ?? step.how, error: !!status[id]?.error }));
   }
   const nameOf = (b: BrowserFacts) => themeText(b.name, 40) || b.id;
   // (Not connected is what comes of another one missing: said alone.)

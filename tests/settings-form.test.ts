@@ -557,6 +557,10 @@ test('Settings › Browser is where Margin is set up: its own permission first, 
     assert.match(fix.note, where);
     assert.deepEqual(browserFixOf(fix.id), { browser: 'margin', action: 'access' });
   }
+  assert.equal(rows('off')[0].title, 'Let Margin place windows');
+  assert.match(rows('off')[0].note, /inside its own window/);
+  assert.match(rows('some')[0].note, /only some apps/);
+  assert.equal(rows('again')[0].label, 'Open Margin Again');
   assert.equal(rows('granted')[0].id, 'webBrowser', 'no word it knows: nothing said');
   // Safari's: whether Margin in it may run on every website, once it has said.
   const safari = (sites: unknown) => byId(fieldsIn(settingsFields({ browserSetup: { chosen: 'safari', browsers: [{ ...SETUP.browsers[0], sites }], access: 'on' } }, mac), 'browser'));

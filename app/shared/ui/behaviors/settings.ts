@@ -341,6 +341,9 @@ export function installSettings(rt: SettingsHost) {
       // Settings › Browser's fixes (Margin.app on the Mac): what it did shows as the rows are read again.
       const fix = f ? browserFixOf(id) : null;
       if (fix) {
+        if (fix.action === 'access' && (rt.host.getState()?.settings as any)?.browserSetup?.access === 'again') {
+          return rt.host.perform?.('start.again') === true;
+        }
         const done = rt.host.perform?.('browser.fix', fix) === true;
         status(id, done ? (fix.action === 'quit' ? 'Asked it to quit…' : fix.action === 'register' ? 'Connecting…' : 'Opened.') : 'Margin couldn’t do it here.');
         return done;
