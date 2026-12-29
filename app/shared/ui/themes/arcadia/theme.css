@@ -45,12 +45,9 @@
   --drop: var(--accent);
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --ease-out-cubic: cubic-bezier(0.215, 0.61, 0.355, 1); /* Arc's easeOutCubic (docs/ARC-MOTION.md) */
-  /* Where the page card is: inside the frame, right of the sidebar when it's docked; its corner Arc's, 6 pt (measured:
-     docs/ARC-SIDEBAR.md "The window and the page card"; Arc's look throughout since 2026-12-18,
-     decisions/2026-12-18-arcadia-as-arc.md). The sidebar out over the page lies on it (--panel-*). */
-  /* The same 8 pt on every side (Tirth, 2026-12-18, decisions/2026-12-18-card-even-frame.md): the top level with the top
-     row's buttons (their hover's top, 8 pt down), the right and bottom as much, and on the left the sidebar's own 8 pt
-     padding (--pad) between its rows and the card. Arc's is 10 pt. */
+  /* Where the page card is: inside the frame, beside the docked sidebar, under it when it's out (--panel-*). 8 pt on every
+     side, level with the top row's buttons (decisions/2026-12-18-card-even-frame.md), its corner Arc's
+     (docs/ARC-SIDEBAR.md "The window and the page card"). */
   --frame-inset: 8px;
   --frame-top: var(--frame-inset);
   --frame-radius: 6px;
@@ -59,7 +56,7 @@
   /* The page card's left: beside the sidebar, or beside Arc's Library (417 pt) as far as it's come in (--lib-p): moved
      by --card-shift (in Margin's own window the card keeps its width and slides past the window's right edge, Arc's). */
   /* (Whole points: the card's left and right move together, so its width never changes by a rounding point, and a
-     window hosted in it is only moved, never resized: 2026-11-26, a 1273 among 1274s placed Safari again.) */
+     window hosted in it is only moved, never resized.) */
   --card-shift: round(calc((var(--library-width) - var(--width)) * var(--lib-p)), 1px);
   --card-left: calc(var(--width) + var(--card-shift));
   --card-inset: var(--frame-inset);
@@ -190,20 +187,16 @@
 .arcadia ul { list-style: none; margin: 0; padding: 0; }
 .arcadia .spacer { flex: 1; }
 
-/* Hidden: the page in the frame (10 pt all round), or, with the frame off,
-   the whole window. The same on every page, the launcher's and Settings' too. */
-.arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-left: var(--frame-inset); --card-shift: 0px; }
-.arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-left: 0px; --card-inset: 0px; --card-top: 0px; --card-radius: 0px; }
-/* The sidebar out over the page lies exactly on the card (decisions/2026-12-29-the-panel-on-the-page-card.md); where the card
-   fills the window it's a panel of its own (--float-*): --panel-free is 0 with a frame, else more than any of those. */
+/* Hidden: the page in the frame, and the sidebar out over it exactly on its card (decisions/2026-12-29-the-panel-on-the-page-card.md);
+   with no frame the page has the whole window, and the sidebar is a panel of its own (--float-*). */
 .arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) {
-  --panel-free: calc(100 * max(0px, 1px - var(--card-left)));
-  --panel-x: max(var(--card-left), min(var(--float-inset), var(--panel-free)));
-  --panel-top: max(var(--card-top), min(var(--float-inset), var(--panel-free)));
-  --panel-bottom: max(var(--card-inset), min(var(--float-inset), var(--panel-free)));
-  --panel-radius: max(var(--card-radius) - 1px, min(var(--float-radius), var(--panel-free)));
+  --card-left: var(--frame-inset); --card-shift: 0px;
+  --panel-x: var(--card-left); --panel-top: var(--card-top); --panel-bottom: var(--card-inset); --panel-radius: max(0px, var(--card-radius) - 1px);
 }
-.arcadia.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --panel-shade: calc(18px * var(--m-toward-page, 1)) 0 18px -18px light-dark(rgb(0 0 0 / 34%), rgb(0 0 0 / 60%)); }
+.arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) {
+  --card-left: 0px; --card-inset: 0px; --card-top: 0px; --card-radius: 0px;
+  --panel-x: var(--float-inset); --panel-top: var(--float-inset); --panel-bottom: var(--float-inset); --panel-radius: var(--float-radius);
+}
 
 /* ---- The frame and the page card ------------------------------------------- */
 
@@ -475,10 +468,9 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   color: var(--fg);
   -webkit-font-smoothing: antialiased;
 }
-/* Hidden or out over the page, which it never moves: right on the page card, its height and its corners; with no frame
-   Arc's floating panel (docs/ARC-SIDEBAR.md, the peek), 5 pt from the window's left, top and bottom, its corner 12 pt. Arc's rim (a 1 pt line of white at 30% just inside its
-   edge: an outline, so it lies over the space's background Margin draws in the panel, m-ground) and soft shadow
-   (black at about 17%, σ 4 pt: 9 px in WebKit, as the page card's 3 pt is 7 px). */
+/* Hidden or out over the page, which it never moves: right on the page card; with no frame Arc's floating panel
+   (docs/ARC-SIDEBAR.md, the peek). Arc's rim (a line just inside its edge: an outline, so it lies over the space's
+   background in the panel, m-ground) and soft shadow (black at about 17%, σ 4 pt: 9 px here). */
 .arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
   top: var(--panel-top);
   left: var(--panel-x);
@@ -487,17 +479,18 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   outline: 1px solid rgba(255, 255, 255, 0.3);
   outline-offset: -1px;
   box-shadow: var(--panel-shade, 0 1px 9px rgba(0, 0, 0, 0.17));
-  transform: translateX(calc(-100% - var(--panel-x) - 20px)); /* (its shadow too: out of sight before it's gone) */
+  transform: translateX(calc(-100% - var(--panel-x) - 20px)); /* (its shadow too) */
   visibility: hidden;
   transition: transform 236ms var(--peek-spring), visibility 0s linear 236ms;
 }
-/* Out over the page and back in: Arc's springyFast both ways (its preset, response 0.18 s, damping ratio 0.80, read
-   from its code; on screen it fits within 0.83 px out and 1.7 px back in: docs/ARC-MOTION.md), a 1.5% overshoot,
-   settled at 236 ms. The nearest cubic-bezier() to it (3% off at the most): the system plays that by itself. A linear() of
-   the spring's points is moved by the page, and its first half was gone whenever the page was busy opening it. */
+/* Out over the page and back in: Arc's springyFast both ways (docs/ARC-MOTION.md), settled at 236 ms, as the nearest
+   cubic-bezier(): the system plays that by itself. (A linear() of its points lost its first half to a page busy opening it.) */
 .arcadia { --peek-spring: cubic-bezier(.324, .59, .09, 1.144); }
-/* On the card it doesn't go past: the card would show at its far side. */
-.arcadia.framed { --peek-spring: cubic-bezier(.3, .45, .1, 1); }
+/* On the card it doesn't go past its place, and its shadow falls on the page alone. */
+.arcadia.framed {
+  --peek-spring: cubic-bezier(.3, .45, .1, 1);
+  --panel-shade: calc(18px * var(--m-toward-page, 1)) 0 18px -18px light-dark(rgb(0 0 0 / 34%), rgb(0 0 0 / 60%));
+}
 .arcadia[data-sidebar="peek"] .margin-sidebar {
   transform: none;
   visibility: visible;

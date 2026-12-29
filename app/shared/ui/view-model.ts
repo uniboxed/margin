@@ -21,6 +21,7 @@ import type { PageBrowser } from './platform.ts';
 import { canonical, mapLeaves, storedTree, type SplitNode } from '../../../extension/shared/split-tree.ts';
 import { maxPanes } from './picks.ts';
 import { themeChoices, spaceThemeId, spaceThemesOn } from './space-theme.ts';
+import { roomRoundPage } from './theme-options.ts';
 import type { SpaceBackground, State } from '../../../types/margin';
 import * as V from '../../../extension/shared/view.ts';
 import { NEW_TAB } from '../../../extension/shared/switching.ts';
@@ -738,8 +739,8 @@ function fresh(input: ViewModelInput): ViewModel {
     pinnedOpen,
     // The page area is another window's, beside this one (Margin.app hosting): a theme may style the sidebar alone.
     pageOutside: !!ui.pageOutside,
-    // The sidebar hidden: Margin's frame stays around the page (a setting).
-    frameWhenHidden: !pageAlone && state?.settings?.frameWhenHidden !== false,
+    // The sidebar hidden: Margin's frame stays around the page (a setting; and none where the theme has no room round it).
+    frameWhenHidden: !pageAlone && state?.settings?.frameWhenHidden !== false && roomRoundPage(ui.theme, state?.settings),
     // Which side the sidebar is on (the runtime's: the person's choice where the theme draws it there; ui/sidebar-side.ts).
     side: ui.sidebarSide === 'right' ? 'right' as const : 'left' as const,
     reloadLabel: 'Reload' as const,

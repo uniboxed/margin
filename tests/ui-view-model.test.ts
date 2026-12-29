@@ -350,6 +350,7 @@ test('the window\'s frame when hidden, and the new-tab launcher: the space\'s pi
   const state = smallState();
   assert.equal(build(state).window.frameWhenHidden, true);
   assert.equal(build({ ...state, settings: { frameWhenHidden: false } }).window.frameWhenHidden, false);
+  assert.equal(build({ ...state, settings: { themes: { arcadia: { marginGap: 0 } } } }, { theme: { id: 'arcadia', name: 'Arcadia', settings: {} } }).window.frameWhenHidden, false, 'no room round the page: no frame');
   assert.equal(build(state).launcher, null, 'only in Margin\'s new-tab page');
   const now = Date.now();
   // Entries without an icon field (as the test needs them).
