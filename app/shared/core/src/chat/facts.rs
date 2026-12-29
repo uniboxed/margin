@@ -10,7 +10,7 @@
 //! - `setting`: `place` ("Settings › Tabs"), `form` (`choice`, `toggle`, `number` with `min` and `max`, `text`, `list`: texts with
 //!   commas), `values` (`[{ id, name, value }]`), `default`, and `path` where it's kept when that isn't its id
 //!   (`["peek", "size", "width"]`).
-//! - `key`: `keys` ("⇧⌘C"), `place`.
+//! - `key`: `keys` ("⇧⌘C"), `place`, and for editable shortcuts their `commands` (read from Settings at question time).
 //! - `command`, `theme`.
 //! - `field` of a theme: `form` (`steps`, `choice`, `color`), `values` (ids alone will do).
 //!
@@ -22,6 +22,7 @@ use std::sync::{Arc, RwLock};
 use serde_json::Value;
 
 use crate::json::{self, Object};
+use crate::shortcuts::{Os, settings_bindings};
 
 static NOW: RwLock<Option<Arc<Facts>>> = RwLock::new(None);
 
@@ -93,6 +94,10 @@ pub struct Fact {
     pub place: String,
     pub help: String,
     pub keys: String,
+    commands: Vec<String>,
+    themes: Vec<String>,
+    key_names: Arc<Object>,
+    os: Os,
     /// A setting's or a field's: what it can be.
     pub values: Vec<Choice>,
     pub form: String,
@@ -142,6 +147,8 @@ fn choice(v: &Value) -> Option<Choice> {
 impl Facts {
     pub fn from_json(o: &Object) -> Facts {
         let mut all = Vec::new();
+        let os = if text(o, "os") == Os::Windows.page_name() { Os::Windows } else { Os::MacOs };
+        let key_names = Arc::new(json::object(o.get("keyNames")).cloned().unwrap_or_default());
         for row in json::array(o.get("lines")).into_iter().flatten().filter_map(Value::as_object) {
             let Some(kind) = Kind::of(&text(row, "kind")) else { continue };
             let id = text(row, "id");
@@ -174,6 +181,20 @@ impl Facts {
                 place,
                 help,
                 keys: text(row, "keys"),
+                commands: json::array(row.get("commands"))
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect(),
+                themes: json::array(row.get("themes"))
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect(),
+                key_names: key_names.clone(),
+                os,
                 form: text(row, "form"),
                 default: row.get("default").cloned().unwrap_or(Value::Null),
                 path: if path.is_empty() { vec![id.clone()] } else { path },
@@ -220,13 +241,41 @@ impl Facts {
 
     /// The `most` lines that fit a question best, the best first; none that has nothing to do with it.
     pub fn find(&self, question: &str, most: usize) -> Vec<&Fact> {
-        let asked: Vec<String> = words(question);
-        if asked.is_empty() {
+        self.find_now(question, most, &Object::new(), "")
+    }
+
+    /// A shortcut written out can be the whole question, and may have been changed or turned off.
+    pub fn find_now(&self, question: &str, most: usize, settings: &Object, theme: &str) -> Vec<&Fact> {
+        let asked = words(question);
+        let keys = super::claims::combos(question);
+        if asked.is_empty() && keys.is_empty() {
             return Vec::new();
         }
+        // The same option may have different limits or choices in different themes. Use the one in the
+        // question, otherwise the window's. A made theme has no entry under its own id.
+        let lower = question.to_lowercase();
+        let selected = self
+            .of(Kind::Theme)
+            .filter(|t| {
+                lower.match_indices(&t.name.to_lowercase()).any(|(i, name)| {
+                    !lower[..i].ends_with(char::is_alphanumeric)
+                        && !lower[i + name.len()..].starts_with(char::is_alphanumeric)
+                })
+            })
+            .max_by_key(|t| t.name.len())
+            .or_else(|| self.theme(theme));
         let mut found: Vec<(f64, usize, &Fact)> = Vec::new();
         for (at, f) in self.all.iter().enumerate().filter(|(_, f)| f.kind != Kind::Field) {
-            let mut score = 0.0;
+            if !f.themes.is_empty()
+                && match selected {
+                    Some(t) => !f.themes.contains(&t.id),
+                    None => !theme.is_empty(),
+                }
+            {
+                continue;
+            }
+            let mut score =
+                if f.kind == Kind::Key && keys.iter().any(|k| f.matches_key(k, settings)) { 100.0 } else { 0.0 };
             for w in &asked {
                 let mut best = self.hit(f, w);
                 for other in self.same.get(w).into_iter().flatten() {
@@ -262,8 +311,11 @@ impl Facts {
 
     /// Whether a combination of keys is one of Margin's or its menus'.
     pub fn has_keys(&self, combo: &str) -> bool {
-        let asked = combo_of(combo);
-        self.of(Kind::Key).any(|f| f.keys.split([' ', ',']).any(|k| combo_of(k) == asked))
+        self.has_keys_now(combo, &Object::new())
+    }
+
+    pub fn has_keys_now(&self, combo: &str, settings: &Object) -> bool {
+        self.of(Kind::Key).any(|f| f.matches_key(combo, settings))
     }
 }
 
@@ -275,6 +327,38 @@ fn combo_of(keys: &str) -> String {
 }
 
 impl Fact {
+    fn matches_key(&self, combo: &str, settings: &Object) -> bool {
+        let asked = combo_of(combo);
+        self.current_keys(settings).split_whitespace().any(|k| combo_of(k) == asked)
+    }
+
+    fn current_keys(&self, settings: &Object) -> String {
+        if self.commands.is_empty() || settings.is_empty() {
+            return self.keys.clone();
+        }
+        // Use the same rules as the keys held by the window, including conflicts, ranges and
+        // the defaults when a Mac library comes to Windows.
+        let held = settings_bindings(settings, self.os);
+        self.commands
+            .iter()
+            .flat_map(|command| {
+                held.iter().filter_map(move |(combo, action)| (action.name() == command).then_some(combo))
+            })
+            .map(|combo| {
+                let code = combo.code();
+                let key = self
+                    .key_names
+                    .get(code)
+                    .and_then(Value::as_str)
+                    .or_else(|| code.strip_prefix("Key"))
+                    .or_else(|| code.strip_prefix("Digit"))
+                    .unwrap_or(code);
+                combo.to_string().replace(code, key)
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
     /// Its value now in the person's settings, or the default.
     pub fn value<'a>(&'a self, settings: &'a Object) -> &'a Value {
         let mut at: Option<&Value> = None;
@@ -375,7 +459,15 @@ impl Fact {
                 parts.push(format!("{} › {}", self.place, self.name).trim_start_matches(" › ").to_owned());
                 let now = self.value(settings);
                 let same = if *now == self.default { " (the default)" } else { "" };
-                parts.push(format!("now: {}{same}", self.named(now)));
+                // List entries can be sites, custom addresses or profile names. Only their number is public.
+                if !super::steps::off_limits(&self.id) {
+                    let said = if self.form == "list" {
+                        super::count(now.as_array().map_or(0, Vec::len), "entry", "entries")
+                    } else {
+                        self.named(now)
+                    };
+                    parts.push(format!("now: {said}{same}"));
+                }
                 if self.values.is_empty() {
                     parts.push(match self.form.as_str() {
                         "toggle" => "on, off".into(),
@@ -396,7 +488,8 @@ impl Fact {
                 }
             }
             Kind::Key => {
-                parts = vec![self.name.clone(), if self.keys.is_empty() { "no key".into() } else { self.keys.clone() }];
+                let keys = self.current_keys(settings);
+                parts = vec![self.name.clone(), if keys.is_empty() { "no key".into() } else { keys }];
                 if !self.place.is_empty() {
                     parts.push(self.place.clone());
                 }

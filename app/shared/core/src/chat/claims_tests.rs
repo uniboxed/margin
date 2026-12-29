@@ -64,3 +64,18 @@ fn words_that_say_it_was_done() {
         assert!(!says_done(said), "{said}");
     }
 }
+
+#[test]
+fn each_part_of_a_path_must_be_in_the_right_place() {
+    for fine in [
+        "Open Settings › Tabs › [archiveAfterHours].",
+        "Use Settings > Privacy > Keep history to turn it off.",
+        "In Settings › Tabs, look for the setting.",
+    ] {
+        assert!(checked(fine).wrong.is_empty(), "{fine}");
+    }
+    for wrong in ["Settings › Tabs › Secret Things.", "Settings > Tabs > Keep history.", "Settings › TabsPlus."] {
+        assert_eq!(checked(wrong).wrong, [wrong]);
+    }
+    assert_eq!(combos("⌘, or ⌘. or ⌥Space or ⌃F10."), ["⌘,", "⌘.", "⌥Space", "⌃F10"]);
+}
