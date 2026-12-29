@@ -60,6 +60,8 @@
 /* The dot: open and ready, busy, asleep or not open. */
 .vercel .margin-sidebar :is(.tab, .pin) > .v-dot { order: 2; flex: none; width: 6px; height: 6px; margin: 0 1px; border-radius: 50%; background: var(--ready); }
 .vercel .margin-sidebar .pin:not(.open) > .v-dot, .vercel .margin-sidebar :is(.tab.asleep, .tab.not-open, .pin.asleep) > .v-dot { background: var(--queued); }
+.arcadia.vercel[m-background] .margin-sidebar { --queued: color-mix(in srgb, var(--m-fg) 50%, transparent); }
+.arcadia.vercel[m-background] .margin-sidebar .v-host { color: var(--muted); }
 .vercel .margin-sidebar :is(.tab, .pin).busy > .v-dot { background: var(--building); }
 @media (prefers-reduced-motion: no-preference) { .vercel .margin-sidebar :is(.tab, .pin).busy > .v-dot { animation: vercel-pulse 1s ease-in-out infinite alternate; } }
 @keyframes vercel-pulse { from { opacity: 1; } to { opacity: .35; } }

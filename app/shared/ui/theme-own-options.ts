@@ -238,6 +238,14 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
     { id: 'lines', name: 'Lines on the screen', help: 'How high its rows are.', choices: [own('25', '25', lines(24)), own(null, '43'), own('50', '50', lines(16))] },
     { id: 'keys', name: 'Row of keys', choices: [own(null, 'On'), own('off', 'Off', (css) => `${decl(css, ['--k-keys'], () => '0px')}.dos .margin-sidebar>.bar>.keys{display:none}`)] },
   ],
+  vercel: [
+    { id: 'lines', name: 'Grid lines', choices: [own(null, 'With crosses'), own('plain', 'Lines alone', (css) => decl(css, ['--cross'], () => 'transparent')),
+      own('none', 'None', (css) => `${decl(css, ['--cross'], () => 'transparent')}.arcadia.vercel{--rule:transparent}`)] },
+    { id: 'lights', name: 'Dots beside tabs', help: 'Green for an open one, gray for one that sleeps.', choices: [own(null, 'On every tab'),
+      own('open', 'On open ones', (css) => `${css}.vercel .margin-sidebar :is(.pin:not(.open),.tab.asleep,.tab.not-open,.pin.asleep)>.v-dot{visibility:hidden}`),
+      own('none', 'None', (css) => `${css}.vercel .margin-sidebar .v-dot{display:none!important}`)] },
+    { id: 'letters', name: 'Addresses and numbers', choices: [own(null, 'In Geist Mono'), own('same', 'As the rest', (css) => decl(css, ['--mono'], () => 'var(--k-font)'))] },
+  ],
 };
 /** Ubuntu's dock in the middle of its edge, 10 px from it, round, no longer than what's in it. */
 const DOCKED = '.arcadia.ubuntu:not([data-sidebar="hidden"],[data-sidebar="peek"])';
