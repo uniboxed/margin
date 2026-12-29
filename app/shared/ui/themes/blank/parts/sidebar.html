@@ -6,7 +6,8 @@
 <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
   <div class="strip">
     <!-- part: top -->
-    <span class="strip-title docked-only" data-swipe-swap aria-hidden="true"><m-if test="tab.title">{{tab.title}}<m-else>{{space.name}}</m-else></m-if></span>
+    <m-if test="tab.title"><span class="strip-title strip-page docked-only" aria-hidden="true">{{tab.title}}</span></m-if>
+    <span class="strip-title strip-space docked-only" data-swipe-swap aria-hidden="true">{{space.name}}</span>
   </div>
   <div class="lid" m-resize-box="inset">
     <span class="lid-title docked-only" aria-hidden="true">{{tab.title}}</span>

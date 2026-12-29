@@ -62,6 +62,8 @@
 .arcadia.blank.b-name-first .name-slot { order: -1; margin-bottom: 6px; }
 .arcadia.blank .margin-sidebar.m-swiping .name-slot { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
 .arcadia.blank .margin-sidebar.m-settling .name-slot { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+/* The page follows the front tab. Only the fallback name turns with the space. */
+.arcadia.blank .strip-page ~ .strip-space { display: none; }
 .arcadia.blank:not(.look-strip) .strip-title, .arcadia.blank:not(.look-lid) .lid-title, .arcadia.blank:not(.look-foot) .open-page { display: none; }
 
 /* The space's name in its own face. */
