@@ -7,12 +7,15 @@
 //! Each format is a file of its own here and one line in [`READERS`]: leaving one out takes those away.
 
 pub mod arc;
+pub mod html;
 
 use serde_json::Value;
 
-use super::plan::Plan;
+use super::apply::OTHER_BOOKMARKS;
+use super::plan::{Maker, Part, Plan, PlanFolder, PlanSpace, Row, Rows, links_in};
 use super::{FILE_MAX, UNPACKED_MAX, Why};
 use crate::browsers::sources::Format;
+use crate::session::first_run::FIRST_SPACE;
 
 /// How a file is handed over.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,6 +121,60 @@ fn hex([r, g, b]: [f64; 3]) -> String {
 /// The key of the profile there's only one of, and of a bookmarks file, which doesn't say its own: so both give the same
 /// ids.
 const ONLY: &str = "Default";
+
+/// A profile's bookmarks as they're walked: the bar's and the others.
+struct Bookmarks {
+    /// The profile's key in the ids.
+    key: String,
+    bar: Rows,
+    other: Rows,
+}
+
+impl Bookmarks {
+    fn new(key: &str) -> Bookmarks {
+        Bookmarks { key: key.to_owned(), bar: Rows::by_path(key, "bar"), other: Rows::by_path(key, "other") }
+    }
+
+    /// Where a part's things go.
+    fn part(&mut self, maker: &mut Maker, part: Part) -> &mut Rows {
+        maker.part(part);
+        match part {
+            Part::Bar => &mut self.bar,
+            Part::Other => &mut self.other,
+        }
+    }
+
+    /// The space they make, named after the profile (the only one: as Margin's own first space). `bar`: the file says
+    /// which of them is the bar; if not, all of it comes. None: no bookmarks at all.
+    fn space(self, name: Option<&str>, profile: Option<&str>, bar: bool) -> Option<PlanSpace> {
+        let (mut rows, mut other) = (self.bar.finish(), self.other.finish());
+        if !bar {
+            rows.append(&mut other);
+        } else if links_in(&rows) == 0 && links_in(&other) > 0 {
+            // (Somebody without a bar has all of theirs in the others: what they have comes.)
+            let folder = PlanFolder {
+                key: format!("{}:other", self.key),
+                name: OTHER_BOOKMARKS.to_owned(),
+                emoji: None,
+                rows: std::mem::take(&mut other),
+            };
+            rows = vec![Row::Folder(folder)];
+        }
+        if rows.is_empty() {
+            return None;
+        }
+        Some(PlanSpace {
+            key: self.key,
+            name: name.filter(|n| !n.trim().is_empty()).unwrap_or(FIRST_SPACE.0).to_owned(),
+            emoji: String::new(),
+            color: None,
+            background: None,
+            profile: profile.map(str::to_owned),
+            rows,
+            other,
+        })
+    }
+}
 
 #[cfg(test)]
 mod tests;
