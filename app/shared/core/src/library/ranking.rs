@@ -40,14 +40,15 @@
 //! - `current` (Arc's `derankCurrentItemURL`): the tab in front lowered; `searchPage`: a page of search results lowered.
 //!
 //! **Order**: a command typed in full by its own name (Arc's exact hot word, held to its title or a name of several
-//! words: `own_name`; "memory" or "search", words it's also known by, are searched, the command right below) first of
-//! all; then the top hit (the best row, when it's a clear match or learned for this text: `LEARN_TOP`; never a command
-//! that closes something, which only its words in full put first: "cl" and Return closed a tab; nor the tab in front,
-//! which Return wouldn't change); then the typed text's own row (Open… or Search for…; none above it when the search was
-//! what was picked for this text); the engine's suggestions; the rest by score (at most `OWN_MAX` with the top hit), then
-//! archived pages (`ARCHIVE_MAX`, never a search page). Ties: the most recently used first, then the order given. Nothing
-//! typed: tabs then pins, by prior then last use, the tab in front left out. The Actions scope: commands only, in the
-//! core's order with nothing typed; typed, one typed in full first, then by score.
+//! words: `own_name`; "memory" or "search", words it's also known by, and a space's or folder's name alone, are
+//! searched, the command right below) first of all; then the top hit (the best row, when it's a clear match or learned
+//! for this text: `LEARN_TOP`; never a command that closes something, which only its words in full put first: "cl" and
+//! Return closed a tab; nor the tab in front, which Return wouldn't change); then the typed text's own row (Open… or
+//! Search for…; none above it when the search was what was picked for this text); the engine's suggestions; the rest by
+//! score (at most `OWN_MAX` with the top hit), then archived pages (`ARCHIVE_MAX`, never a search page). Ties: the most
+//! recently used first, then the order given. Nothing typed: tabs then pins, by prior then last use, the tab in front
+//! left out. The Actions scope: commands only, in the core's order with nothing typed; typed, one typed in full first,
+//! then by score.
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -200,6 +201,8 @@ pub struct Candidate {
     pub host: String,
     /// A command's phrases (its title, then its aliases; lower case).
     pub words: Vec<String>,
+    /// The space's or folder's name a command is made for, in its phrases (lower case; '' none).
+    pub of: String,
     /// In the window's space; open (a tab); the tab in front; a command that can't run now; a page of search results.
     pub here: bool,
     pub open: bool,
@@ -693,10 +696,21 @@ fn clear(c: &Candidate, typed: &str) -> bool {
 /// Whether what's typed is a command's own name, so that Return may run it: three fifths of its title or of one of its
 /// names of several words, each word typed starting one of theirs (one word: from the title's start), or the first word
 /// of a title of two that is one of its names too ("pin": Pin Tab). An everyday word that's only one of its other
-/// names ("memory", "search"), or the start of one ("the": Themes), isn't.
+/// names ("memory", "search"), or the start of one ("the": Themes), isn't. A command made for a space or folder: three
+/// fifths of one of its names, with its verb and some of the name ("go to new york", "pin recipes"); the name alone
+/// ("new york", "recipes") is searched as any other words, however many they are.
 fn own_name(c: &Candidate, typed: &str) -> bool {
     let n = units(typed).len();
     let most = |p: &str| n * 5 >= units(p).len() * 3;
+    if !c.of.is_empty() {
+        let of = units(&c.of);
+        let some_of_it = typed.split(' ').any(|t| word_start_at(&of, &units(t)).is_some());
+        let verb = |p: &str| {
+            let rest = p.strip_prefix(&c.of).and_then(|r| r.strip_prefix(' ')).unwrap_or(p);
+            typed.split(' ').any(|t| rest.split(' ').next() == Some(t))
+        };
+        return c.words.iter().any(|p| p == typed || (some_of_it && most(p) && every_word(p, typed) && verb(p)));
+    }
     let title = c.title.to_lowercase();
     let title = title.trim_end_matches('…');
     if !typed.contains(' ') {
@@ -705,18 +719,20 @@ fn own_name(c: &Candidate, typed: &str) -> bool {
                 && title.split(' ').next() == Some(typed)
                 && c.words.iter().any(|p| p == typed));
     }
-    let every = |p: &str| {
-        let p = units(p);
-        typed.split(' ').all(|t| word_start_at(&p, &units(t)).is_some())
-    };
     std::iter::once(title)
         .chain(c.words.iter().map(|p| p.trim_end_matches('…')).filter(|p| p.contains(' ')))
-        .any(|p| most(p) && every(p))
+        .any(|p| most(p) && every_word(p, typed))
+}
+
+/// Whether each word typed starts a word of the name.
+fn every_word(name: &str, typed: &str) -> bool {
+    let name = units(name);
+    typed.split(' ').all(|t| word_start_at(&name, &units(t)).is_some())
 }
 
 /// Whether each word typed starts a word of one of a command's names.
 fn any_name(c: &Candidate, typed: &str) -> bool {
-    c.words.iter().map(|p| units(p)).any(|p| typed.split(' ').all(|t| word_start_at(&p, &units(t)).is_some()))
+    c.words.iter().any(|p| every_word(p, typed))
 }
 
 fn by_score(a: &Scored<'_>, b: &Scored<'_>) -> std::cmp::Ordering {
@@ -876,6 +892,7 @@ impl Candidate {
                 .and_then(Value::as_array)
                 .map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect())
                 .unwrap_or_default(),
+            of: text(o, "of"),
             here: flag(o, "here"),
             open: flag(o, "open"),
             current: flag(o, "current"),

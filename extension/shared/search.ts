@@ -430,13 +430,14 @@ function commandItems(state: State, ctx: CommandCtx): Ranked[] {
     const keys = typeof c.key === 'string' && ctx.keyFor ? ctx.keyFor(c.key) : '';
     const words = c.words.filter((w) => typeof w === 'string');
     const title = commandTitle(c);
+    const of = typedText(c.title.map((p: any) => p?.space?.name ?? p?.folder?.name ?? '').join(' '));
     const key = `cmd:${c.id}`;
     out.push({
       id: key, kind: 'command', title, subtitle: '', badge: '',
       parts: c.title, words, icon: typeof c.icon === 'string' ? c.icon : '', keys,
       disabled: !on, command: c.command,
       key,
-      rank: { key, kind: 'command', title, words, disabled: !on, ...(c.closes === true ? { closes: true } : {}) },
+      rank: { key, kind: 'command', title, words, ...(of ? { of } : {}), disabled: !on, ...(c.closes === true ? { closes: true } : {}) },
       action: on ? { run: c.run.filter((step) => Array.isArray(step) && typeof step[0] === 'string').map(([name, arg]) => ({ name, arg: arg ?? undefined })) } : { run: [], disabled: true },
     });
   }

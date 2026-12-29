@@ -30,6 +30,8 @@ export type Candidate = {
   address?: string, host?: string,
   /** A command's phrases (title, then aliases; lower case). */
   words?: string[],
+  /** The space's or folder's name a command is made for, in its phrases (lower case). */
+  of?: string,
   here?: boolean, open?: boolean, current?: boolean, disabled?: boolean, searchPage?: boolean,
   /** A command that closes tabs or a window (commands.rs `CLOSES`): first only with its words typed in full. */
   closes?: boolean,
@@ -206,14 +208,19 @@ export function matchOf(c: Candidate, query: string, w: Weights = WEIGHTS) {
 }
 
 /** Whether what's typed is a command's own name, so that Return may run it (ranking.rs `own_name`): most of its title or
- *  of a name of several words, or the first word of a title of two; an everyday word that's only another name isn't. */
+ *  of a name of several words, or the first word of a title of two; an everyday word that's only another name isn't. One
+ *  made for a space or folder: its verb and some of the name ("go to new york"); the name alone is searched. */
 function ownName(c: Candidate, typed: string) {
   const most = (p: string) => typed.length * 5 >= p.length * 3;
   const bare = (p: string) => p.replace(/…+$/, '');
-  const title = bare(c.title.toLowerCase()), names = c.words ?? [];
-  if (!typed.includes(' ')) {
-    const its = title.split(' ');
-    return (title.startsWith(typed) && most(title)) || (its.length === 2 && its[0] === typed && names.includes(typed));
+  const title = bare(c.title.toLowerCase()), names = c.words ?? [], its = typed.split(' '), of = c.of;
+  if (of) {
+    const verb = (p: string) => (p.startsWith(`${of} `) ? p.slice(of.length + 1) : p).split(' ')[0];
+    return names.some((p) => p === typed || (most(p) && anyName([p], typed) && its.includes(verb(p)) && its.some((t) => wordStartAt(of, t) >= 0)));
+  }
+  if (its.length === 1) {
+    const words = title.split(' ');
+    return (title.startsWith(typed) && most(title)) || (words.length === 2 && words[0] === typed && names.includes(typed));
   }
   return [title, ...names.map(bare).filter((p) => p.includes(' '))].some((p) => most(p) && anyName([p], typed));
 }
