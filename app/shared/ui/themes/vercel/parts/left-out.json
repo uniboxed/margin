@@ -1,11 +1,11 @@
 {
   "sidebar": {
-    "[m-sidebar-fixed]": "The Library is a page over the whole window here, so a sidebar whose width can't change has nothing to do differently.",
+    "[m-sidebar-fixed]": "The sidebar never moves or shrinks as the Library comes in under the bar: it only fades (looks/across.css).",
     "[m-page-toolbar]": "The bar across the window holds the address with the page's toolbar on too, so the sidebar's rows stay where they are."
   },
   "top": {
     "prefers-reduced-motion": "Nothing in the bar moves: a button's ground changes at once.",
-    "[m-library-swipe]": "The Library comes over the bar, so the window's buttons needn't leave it."
+    "[m-library-swipe]": "The bar stays where it is over the Library, its buttons with it."
   },
   "address": {
     "prefers-reduced-motion": "Nothing in the crumbs moves: a crumb's ground changes at once."
@@ -59,5 +59,33 @@
   },
   "split": {
     "prefers-reduced-motion": "The grip only changes its color, at once: nothing in a split moves."
+  },
+  "library": {
+    "<m-window-controls>": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
+    "shows {{window.focused}}": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
+    "data-front=\"{{window.focused}}\"": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
+    "shows {{window.full}}": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
+    "data-full=\"{{window.full}}\"": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
+    "shows {{window.closeLabel}}": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
+    "m-action=\"window.close\"": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
+    "shows {{window.minimizeLabel}}": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
+    "m-action=\"window.minimize\"": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
+    "shows {{window.fullLabel}}": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
+    "m-action=\"window.fullscreen\"": "The bar across the window stays over the Library, so the window's buttons are there once, in the bar (parts/top.html).",
+    "[aria-checked]": "The space editor's color squares, on its card too: parts/space-editor.css has them.",
+    "[m-grounded]": "A space's card is the theme's own gray and its color is in its disc, so its words never stand on the space's color.",
+    ".iconless": "A space without a sign keeps its disc of color, as an account without a picture does."
+  },
+  "settings": {
+    "shows {{settingsTab.categories[].isAppearance}}": "The categories are words in a column, as a project's settings are: none has a sign of its own.",
+    "shows {{settingsTab.categories[].isTabs}}": "The categories are words in a column, as a project's settings are: none has a sign of its own.",
+    "shows {{settingsTab.categories[].isBrowsing}}": "The categories are words in a column, as a project's settings are: none has a sign of its own.",
+    "shows {{settingsTab.categories[].isApps}}": "The categories are words in a column, as a project's settings are: none has a sign of its own.",
+    "shows {{settingsTab.categories[].isBrowser}}": "The categories are words in a column, as a project's settings are: none has a sign of its own.",
+    "shows {{settingsTab.categories[].isBrief}}": "The categories are words in a column, as a project's settings are: none has a sign of its own.",
+    "shows {{settingsTab.categories[].isKeyboard}}": "The categories are words in a column, as a project's settings are: none has a sign of its own."
+  },
+  "settings-form": {
+    ":active": "Its buttons are the theme's one button (.v-button in look.css), and a switch moves at once."
   }
 }

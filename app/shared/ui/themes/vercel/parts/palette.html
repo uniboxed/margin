@@ -23,7 +23,7 @@
               <!-- One of Margin's commands, as Arc's: its icon in a rounded box, its title's words and capsules (a space's
                    name with its icon or colour, a folder's), its keys on the right; greyed when it can't run now. -->
               <m-if test="r.isCommand">
-                <span class="cmd-icon" aria-hidden="true"><img alt="" m-icon="{{r.icon}}"></span>
+                <span class="cmd-icon" aria-hidden="true"><img alt="" m-icon="{{r.icon}}"><img class="v-light" alt="" m-icon="{{r.iconLight}}"></span>
                 <span class="cmd-title">
                   <m-for each="r.parts" as="p">
                     <m-if test="p.isText"><span class="cmd-words">{{p.text}}</span>

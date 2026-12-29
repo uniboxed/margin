@@ -1,0 +1,8 @@
+/* What stands in the page's place: its words in ink, its button as any other; the way on when Margin couldn't start in ink. */
+@layer margin-page-cards {
+  .ui-button { height: 32px; padding: 0 12px; border: 0; border-radius: 6px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--button-line); font: 500 14px/20px var(--k-font); }
+  .ui-button:hover { background: var(--soft); }
+  [m-startup-action]:not([m-startup-action="skip"]) { background: var(--main); color: var(--on-main); box-shadow: none; }
+  [m-startup-action]:not([m-startup-action="skip"]):hover { background: var(--main-hover); }
+  .ui-note { font: 400 14px/20px var(--k-font); }
+}

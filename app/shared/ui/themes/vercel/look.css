@@ -51,9 +51,9 @@
   --soft-2: light-dark(#ebebeb, #1f1f1f);
   --edge: light-dark(#c9c9c9, #454545);
   --faint: light-dark(#6b6b6b, #8f8f8f);
-  --main: light-dark(#171717, #ededed);
-  --main-hover: light-dark(#383838, #cccccc);
-  --on-main: light-dark(#ffffff, #0a0a0a);
+  --main: var(--accent); /* ink, until another accent is chosen */
+  --main-hover: color-mix(in oklab, var(--accent) 84%, var(--k-surface));
+  --on-main: oklch(from var(--accent) clamp(.145, (.67 - l) * 1000, 1) 0 0);
   --red: light-dark(#cb2a2f, #ff6166);
   --blue: light-dark(#0068d6, #52a8ff);
   --ring: light-dark(#0072f5, #52a8ff);
@@ -64,6 +64,8 @@
   --button-line: light-dark(#e0e0e0, #333333);
   --cross: light-dark(#8f8f8f, #878787);
   --drop: var(--ring);
+  --down: linear-gradient(45deg, transparent 40%, var(--k-surface-muted) 40% 60%, transparent 60%) no-repeat right 16px center / 5px 5px, linear-gradient(-45deg, transparent 40%, var(--k-surface-muted) 40% 60%, transparent 60%) no-repeat right 11px center / 5px 5px;
+  --under: var(--accent); /* the line under what's in front */
   --float: 0 0 0 1px light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 14%)), var(--k-shadow);
   /* The window: the page flush in the grid, a bar of 48 over it, the spaces' tabs over the list. */
   --frame-inset: 0px;
@@ -85,8 +87,8 @@
   --own-font: Geist, Inter, system-ui, sans-serif;
   --own-button: light-dark(#ffffff, #0a0a0a);
   --own-on-button: light-dark(#171717, #ededed);
-  --own-main: light-dark(#171717, #ededed);
-  --own-on-main: light-dark(#ffffff, #0a0a0a);
+  --own-main: var(--main);
+  --own-on-main: var(--on-main);
   --own-button-r: 6px;
   --own-button-edge: 1px solid var(--k-surface-line);
   --own-bar: light-dark(#ffffff, #0a0a0a);
@@ -96,6 +98,8 @@
 @media (prefers-contrast: more) {
   .arcadia.vercel { --faint: var(--k-muted); --edge: var(--k-line); --queued: light-dark(#7d7d7d, #a1a1a1); }
 }
+/* (On a space's own background it's the ink that's read there.) */
+.arcadia.vercel[m-background] { --under: var(--fg); }
 /* The page has no edge of its own: the grid's lines (parts/sidebar.css) are the only ones. */
 .vercel .card-edge { box-shadow: none; }
 .arcadia.vercel .page-loader, .arcadia.vercel > m-startup, .arcadia.vercel m-pane > m-pane-loader { --load-bg: var(--k-page); --load-tile: var(--k-page-card); --load-edge: 0 0 0 1px var(--k-line); --load-fg: var(--k-surface-muted); }
@@ -111,10 +115,53 @@
 .arcadia.vercel .v-button.danger:is(:hover, :active) { background: #c0262d; }
 .arcadia.vercel .v-button:focus-visible { box-shadow: 0 0 0 2px var(--k-surface), 0 0 0 4px var(--ring); }
 .vercel .v-button > * { pointer-events: none; }
-.vercel :is(input, textarea)::selection { background: var(--main); color: var(--on-main); }
 /* What pops up comes from a little smaller, with its small overshoot; what goes fades. */
 @keyframes vercel-in { from { opacity: 0; transform: scale(.96); } }
 @keyframes vercel-fade { from { opacity: 0; } }
 @keyframes vercel-out { to { opacity: 0; } }
 @keyframes vercel-spin { to { transform: rotate(1turn); } }
 @keyframes vercel-up { from { opacity: 0; transform: translateY(16px); } }
+
+/* The browser's own controls and the parts of Margin's own panels, as the design system has them. */
+@layer margin-controls {
+  ::selection { background: var(--k-surface-fg); color: var(--k-surface); }
+  select { appearance: none; height: 32px; padding: 0 32px 0 12px; border: 0; border-radius: 6px; background: var(--down), var(--k-field); color: var(--k-surface-fg); font-size: 14px; box-shadow: 0 0 0 1px var(--button-line); }
+  select:hover { box-shadow: 0 0 0 1px var(--edge); }
+  select:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--k-surface-fg), 0 0 0 4px var(--k-hover); }
+  input[type="checkbox"]:not(.toggle) { appearance: none; flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin: 0; border: 1px solid var(--edge); border-radius: 4px; background: var(--k-field); box-shadow: none; }
+  input[type="checkbox"]:not(.toggle)::after { content: ""; width: 4px; height: 8px; margin-top: -2px; border: solid transparent; border-width: 0 1.5px 1.5px 0; border-radius: 0; background: none; box-shadow: none; transform: rotate(45deg); }
+  input[type="checkbox"]:not(.toggle):checked { border-color: var(--main); background: var(--main); }
+  input[type="checkbox"]:not(.toggle):checked::after { border-color: var(--on-main); transform: rotate(45deg); }
+  input[type="checkbox"]:not(.toggle):focus-visible { outline: none; box-shadow: 0 0 0 2px var(--k-surface), 0 0 0 4px var(--ring); }
+  input[type="range"] { appearance: none; height: 20px; background: linear-gradient(var(--soft-2), var(--soft-2)) no-repeat 50% / 100% 4px; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border: 0; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 1px rgb(0 0 0 / 20%), 0 1px 2px rgb(0 0 0 / 16%); }
+  input[type="range"]:focus-visible { outline: none; }
+}
+@layer margin-panels {
+  .ui-title { font-size: 16px; font-weight: 600; line-height: 24px; letter-spacing: -.32px; }
+  .ui-heading { color: var(--k-surface-muted); font-size: 13px; font-weight: 500; line-height: 20px; letter-spacing: 0; }
+  .ui-button { border: 0; border-radius: 6px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--button-line); font-size: 14px; font-weight: 500; }
+  .ui-button:hover { background: var(--soft); }
+  .ui-button:active { background: var(--soft-2); }
+  .ui-main { background: var(--main); color: var(--on-main); box-shadow: none; }
+  .ui-main:is(:hover, :active) { background: var(--main-hover); color: var(--on-main); }
+  .ui-danger { color: var(--red); }
+  .ui-button:disabled { background: var(--soft); color: light-dark(#8f8f8f, #7d7d7d); opacity: 1; }
+  .ui-tool, .ui-close { border: 0; border-radius: 6px; background: none; color: var(--k-surface-muted); box-shadow: none; }
+  :is(.ui-tool, .ui-close):hover { background: var(--k-hover); color: var(--k-surface-fg); }
+  .ui-tool:active { background: var(--k-press); }
+  .ui-link { color: var(--blue); }
+  .ui-field { border: 0; border-radius: 6px; background: var(--k-field); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--button-line); font-size: 14px; }
+  .ui-field:hover { box-shadow: 0 0 0 1px var(--edge); }
+  .ui-field:focus, .ui-field:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--k-surface-fg), 0 0 0 4px var(--k-hover); }
+  .ui-field::placeholder { color: var(--faint); opacity: 1; }
+  .ui-tab { border: 0; border-radius: 4px; background: none; color: var(--k-surface-muted); box-shadow: none; font-size: 13px; font-weight: 400; }
+  .ui-tab:hover { background: none; color: var(--k-surface-fg); }
+  .ui-tab.ui-on { background: var(--k-active); color: var(--k-surface-fg); box-shadow: none; font-weight: 500; }
+  .ui-switch { display: block; box-sizing: border-box; width: 28px; height: 14px; min-height: 0; padding: 0; border: 0; border-radius: 7px; background: light-dark(#dcdcdc, #3a3a3a); box-shadow: none; }
+  .ui-switch::after { content: ""; display: block; width: 12px; height: 12px; margin: 1px; border: 0; border-radius: 50%; background: #ffffff; box-shadow: none; }
+  .ui-switch.ui-on { background: var(--main); }
+  .ui-switch.ui-on::after { margin-left: 15px; background: var(--on-main); transform: none; }
+  .ui-note { color: var(--k-surface-muted); }
+  :is(.ui-button, .ui-tool, .ui-close, .ui-tab, .ui-switch):focus-visible { outline: none; box-shadow: 0 0 0 2px var(--k-surface), 0 0 0 4px var(--ring); }
+}
