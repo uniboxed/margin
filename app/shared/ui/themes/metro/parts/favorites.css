@@ -1,6 +1,6 @@
 /* The live tiles, four small ones across (as high as they're wide, in a sidebar 264 wide --k-tile): the first is a medium one (two by two), and the last takes the room its row has
    left, so the block always ends straight. A tile's color is its own; the first has the space's. */
-.metro .margin-sidebar .favorites { --side: calc(var(--k-tile) + min(29px, (var(--width) - 264px) / 4)); flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: var(--side); gap: var(--k-tile-gap); margin: 0 0 var(--k-fav-end); container-type: inline-size; }
+.metro .margin-sidebar .favorites { --side: calc(var(--k-tile) + min(29px, (100cqw + 2 * var(--pad) - 264px) / 4)); flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: var(--side); gap: var(--k-tile-gap); margin: 0 0 var(--k-fav-end); container-type: inline-size; }
 .metro .margin-sidebar .favorites:has(.favorite-tile:nth-of-type(22)) { overflow-y: auto; max-height: calc(6.5 * (var(--side) + var(--k-tile-gap))); scrollbar-width: none; }
 .metro .margin-sidebar .favorite-tile { position: relative; display: grid; place-items: center; min-width: 0; background: var(--tile); color: #fff; cursor: default; text-decoration: none; --tile: #0050ef; }
 .metro .margin-sidebar .favorite-tile:nth-of-type(7n+1) { --tile: var(--fill); }

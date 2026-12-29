@@ -34,7 +34,7 @@
 .arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar::before { content: ""; position: absolute; left: -7px; top: 8px; width: 1px; height: 16px; background: var(--k-line); }
 .arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar .address { gap: 6px; width: min(100%, var(--k-crumbs)); padding: 0 8px; border: 0; background: none; box-shadow: none; }
 .arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address-bar .address:hover { background: var(--hover); }
-.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address :is(.shadcn-crumb, .shadcn-sep) { display: block; }
+.arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address:has(.shadcn-crumb:not(.iconless, .m-swap-gone)) :is(.shadcn-crumb:not(.iconless), .shadcn-sep) { display: block; }
 .arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address .shadcn-find { display: none; }
 .arcadia.shadcn:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar .address svg.shadcn-sep { width: 14px; height: 14px; }
 .shadcn .margin-sidebar .address .shadcn-crumb { flex: 0 1 auto; max-width: 40%; overflow: hidden; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }

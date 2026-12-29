@@ -15,7 +15,7 @@
       <m-drag-region class="d-drag docked-only"></m-drag-region>
       <!-- Three counters, each a true one: the space's tabs, what's coming in, what's playing. Gray while there's none. -->
       <div class="d-counts docked-only">
-        <button class="d-count d-tabs" aria-haspopup="menu" data-help="Tabs in this space" aria-label="Tabs in this space" m-action="menu.open" m-arg="space"><!-- icon: tabs --><svg class="line-icon"></svg><span class="d-n">{{space.tabCount}}</span></button>
+        <button class="d-count d-tabs" aria-haspopup="menu" data-help="Tabs in this space" aria-label="Tabs in this space" m-action="menu.open" m-arg="space"><!-- icon: tabs --><svg class="line-icon"></svg><span class="d-n" data-swipe-swap>{{space.tabCount}}</span></button>
         <button class="d-count d-play" m-class:some="{{media}}" data-help="Playing" aria-label="Playing" m-action="activity.media"><!-- icon: media --><svg class="line-icon"></svg><span class="d-n"><m-for each="mediaDeck" as="track"><i></i></m-for></span></button>
         <button class="d-count d-down" data-help="Downloads" aria-label="Downloads" m-action="activity.downloads"><!-- icon: downloads --><svg class="line-icon"></svg><m-if test="downloading"><span class="d-part" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if></button>
       </div>

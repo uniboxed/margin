@@ -125,6 +125,9 @@
 }
 .arcadia.aqua[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding-inline: 10px 18px; background-position: 100% 0, 100% 0, 0 0; }
 
+/* The list's box already clips it. Clipping at the Dock as well cuts the tip and the raised icons off during a switch. */
+.arcadia.aqua.look-foot[data-sidebar="open"] .margin-sidebar.m-swiping { clip-path: none; }
+
 /* The drawer, out from behind the page's window: its outer corners round, striped like the window. */
 .aqua .margin-sidebar::before { content: ""; position: absolute; z-index: -1; pointer-events: none; }
 .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before {

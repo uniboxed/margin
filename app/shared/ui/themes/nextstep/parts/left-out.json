@@ -21,8 +21,6 @@
   },
   "rows": {
     "[m-scrolling]": "The scroller is the viewer's (parts/sidebar.css): always there, on the left",
-    ".m-swiping": "The scroller stays where it is while the spaces slide beside it",
-    ".m-settling": "The scroller stays where it is while the spaces slide beside it",
     "[m-changed]": "A row or a folder changes in one frame, as everything in this look does"
   },
   "player": {

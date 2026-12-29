@@ -109,7 +109,7 @@
   --own-on-bar: var(--k-surface-fg);
 }
 /* (The space sliding in has its own colour: its accent the same way.) */
-.arcadia.fluent[m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar .m-swipe-ghost,
+.arcadia.look.fluent[m-space-blend-appearance] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming),
 .arcadia.fluent[m-space-blend-past][m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar {
   --w-own: color-mix(in srgb, var(--space-color) var(--k-own), var(--k-accent));
   --accent: light-dark(oklch(from var(--w-own) min(l, .5) c h), oklch(from var(--w-own) max(l, .8) min(c, .12) h));
@@ -122,8 +122,10 @@
 .arcadia.fluent .card-edge::before,
 .arcadia.fluent .margin-sidebar::before {
   content: ""; opacity: var(--k-ground); position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none;
-  background: radial-gradient(farthest-side at var(--mica-x) 0%, color-mix(in srgb, var(--space-color) 15%, transparent), transparent), radial-gradient(farthest-side at var(--mica-far) 100%, color-mix(in srgb, oklch(from var(--space-color) l c calc(h + 55)) 11%, transparent), transparent);
+  background: radial-gradient(farthest-side at var(--mica-x) 0%, color-mix(in srgb, var(--space-shown) 15%, transparent), transparent), radial-gradient(farthest-side at var(--mica-far) 100%, color-mix(in srgb, oklch(from var(--space-shown) l c calc(h + 55)) 11%, transparent), transparent);
 }
+/* (Its ground drawn by Margin in a slide: the wash turns with the rest of the window, half way.) */
+.arcadia.fluent[m-space-blend-drawn][m-space-blend-past] :is(.card-edge, .margin-sidebar)::before { --space-shown: var(--space-to); }
 .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before {
   left: var(--k-x); right: auto; width: 100vw; --over: max(var(--width), var(--library-width) * var(--lib-p)); --cut: var(--over);
   clip-path: polygon(0 0, 100% 0, 100% var(--k-top), var(--cut) var(--k-top), var(--cut) calc(100% - var(--k-foot)), 100% calc(100% - var(--k-foot)), 100% 100%, 0 100%);

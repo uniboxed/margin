@@ -72,12 +72,22 @@ for (const [name, engine] of ENGINES) {
         assert.ok(Number.isInteger(bg), 'a tab not in front');
         // (The fixture has a tab Safari says is audible, not in front: the extension's own UI shows it from the state.)
         assert.equal(await ev(() => T.rtCount('.mini-player')), 1, 'an audible tab in the background (the state\'s): shown');
+        // While its room closes only a picture can remain, out of reach of a press or VoiceOver. Then that goes too.
+        const gone = async () => {
+          assert.equal(await ev(() => T.rtCount('.mini-player:not([inert][aria-hidden="true"])')), 0);
+          await page.locator('.mini-player').waitFor({ state: 'detached' });
+        };
         await ev(() => T.rtSilence());
+        await gone();
         assert.equal(await ev(() => T.rtCount('.mini-player')), 0, 'nothing playing: no mini player');
 
         const source = (tabId: unknown, extra = {}) => ({ id: `tab:${tabId}`, source: 'tab', tabId, title: 'Background Song', subtitle: 'The Band', artwork: PNG, playing: true, muted: false, canPrev: true, canNext: true, updatedAt: Date.now(), pausedAt: null, ...extra });
         await ev((m) => T.rtSetUi({ media: m as any }), [source(bg)]);
         assert.equal(await ev(() => T.rtCount('.mini-player')), 1, 'a tab playing in the background: shown');
+        await page.waitForFunction(() => {
+          const root = (window as any).__rt.runtime.view.rootElement().getRootNode() as ShadowRoot | Document;
+          return !root.querySelector('.mini-player')!.getAnimations().some((a) => a.id === 'player');
+        });
         assert.equal(await ev(() => T.rtVisible('.mini-player')), true, 'on screen');
         if (arcadiaBuilt(id)) {
           // (A look's player can be of its own height, and one whose title is always there no taller under the pointer: at rest, open.)
@@ -128,6 +138,7 @@ for (const [name, engine] of ENGINES) {
         assert.equal((await ev(() => T.rtMedia())).media?.tabId, bg, 'the tab in front never: the paused one in the background instead');
         assert.equal(await ev(() => T.rtCount('.mini-player.paused')), 1, 'paused: still there, drawn paused');
         await ev((m) => T.rtSetUi({ media: m as any }), [source(front)]);
+        await gone();
         assert.equal(await ev(() => T.rtCount('.mini-player')), 0, 'only the tab in front plays: none');
         await ev((m) => T.rtSetUi({ media: m as any }), [source(bg, { playing: false, pausedAt: Date.now() - 31_000 })]);
         assert.equal(await ev(() => T.rtCount('.mini-player')), 0, 'paused over 30 s ago: gone');
@@ -148,6 +159,7 @@ for (const [name, engine] of ENGINES) {
           assert.deepEqual((await ev(() => T.rtSent())).at(-1), command, 'dismissing leaves playback and the tab alone');
         }
         await ev(() => T.rtSetUi({ media: [] }));
+        await gone();
         assert.equal(await ev(() => T.rtCount('.mini-player')), 0, 'no sources: gone');
         assert.deepEqual(errors, []);
       } finally {

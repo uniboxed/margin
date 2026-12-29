@@ -139,7 +139,7 @@
 .adwaita .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: calc(3px - var(--pad)); width: 4px; pointer-events: none; }
 .adwaita .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; top: var(--m-scroller-top, 0px); width: 4px; height: var(--m-scroller-size, 0px); border-radius: 2px; background: var(--ink); opacity: 0; transition: opacity 200ms var(--out); }
 .adwaita .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: .4; transition-duration: 60ms; }
-.adwaita .margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, .adwaita .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+.adwaita .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
 
 /* Starting: rows' places, quiet. */
 .arcadia.adwaita[m-starting] .tabs::after { content: ""; flex: none; height: 12px; margin: 11px 60px 88px 10px; border-radius: 6px; background: var(--press); box-shadow: 0 36px 0 var(--press), 0 72px 0 var(--press); }

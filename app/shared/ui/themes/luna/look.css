@@ -44,6 +44,7 @@
   --k-caption: 30px;
   --k-bar: 42px;
   --k-strip: calc(var(--k-caption) + var(--k-bar));
+  --k-top-line: 1px;
   --k-inset: 0px;
   --row-buttons: visible;
   --library-buttons: none;
