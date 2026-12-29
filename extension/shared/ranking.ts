@@ -205,13 +205,28 @@ export function matchOf(c: Candidate, query: string, w: Weights = WEIGHTS) {
   return typed ? matchScore(c, w, typed.split(' ')) : 0;
 }
 
+/** Whether what's typed is a command's own name, so that Return may run it (ranking.rs `own_name`): most of its title or
+ *  of a name of several words, or the first word of a title of two; an everyday word that's only another name isn't. */
+function ownName(c: Candidate, typed: string) {
+  const most = (p: string) => typed.length * 5 >= p.length * 3;
+  const bare = (p: string) => p.replace(/…+$/, '');
+  const title = bare(c.title.toLowerCase()), names = c.words ?? [];
+  if (!typed.includes(' ')) {
+    const its = title.split(' ');
+    return (title.startsWith(typed) && most(title)) || (its.length === 2 && its[0] === typed && names.includes(typed));
+  }
+  return [title, ...names.map(bare).filter((p) => p.includes(' '))].some((p) => most(p) && anyName([p], typed));
+}
+/** Whether each word typed starts a word of one of these names (ranking.rs `any_name`). */
+const anyName = (names: readonly string[], typed: string) => names.some((p) => typed.split(' ').every((t) => wordStartAt(p, t) >= 0));
+
 /** A clear match of what's typed (ranking.rs `clear`): it may be the top hit. */
 function clear(c: Candidate, typed: string) {
   if (typed.length < 2 || c.searchPage) return false;
   const words = typed.split(' ');
   switch (c.kind) {
     case 'app': return c.title.toLowerCase().startsWith(typed);
-    case 'command': return !c.disabled && (c.words ?? []).some((p) => words.every((t) => wordStartAt(p, t) >= 0));
+    case 'command': return !c.disabled && ownName(c, typed);
     case 'tab': case 'pin': case 'history': {
       const title = c.title.toLowerCase();
       return title.startsWith(typed) || (words.length > 1 && words.every((t) => wordStartAt(title, t) >= 0)) || (!!c.host && c.host.startsWith(typed));
@@ -254,9 +269,9 @@ export function rankCandidates(input: RankInput, w: Weights = WEIGHTS): Ranked[]
   }
   apps.sort((a, b) => b.score - a.score);
   apps.length = Math.min(apps.length, w.appMax);
-  // (The command typed in full: first of all, the best if more; one that can't run never.)
+  // (The command typed in full by its own name: first of all, the best if more; one that can't run never.)
   let e = -1;
-  all.forEach((s, i) => { if (s.exact && !s.c.disabled && (e < 0 || s.score > all[e].score)) e = i; });
+  all.forEach((s, i) => { if (s.exact && !s.c.disabled && ownName(s.c, typed) && (e < 0 || s.score > all[e].score)) e = i; });
   const exact = e >= 0 ? all.splice(e, 1)[0] : null;
   all.push(...apps);
   all.sort(byScore);
@@ -267,24 +282,34 @@ export function rankCandidates(input: RankInput, w: Weights = WEIGHTS): Ranked[]
   // (The top hit is never a command that closes something, nor the tab in front: a tab or pin that is one may take its
   // place, another command not.)
   const may = (s: Scored) => !s.c.closes && !s.c.current;
+  const command = (s: Scored) => s.c.kind === 'command' && !s.c.disabled;
   const siteHit = own.findIndex((s) => may(s) && (s.c.kind === 'tab' || s.c.kind === 'pin') && clear(s.c, typed));
   let top: number | null = null;
   const at = own.findIndex(may);
   const first = own[at];
   if (first && input.go !== 'url') {
     const learnedTop = first.learned >= w.learnTop && !first.c.disabled && !first.c.searchPage;
-    if ((clear(first.c, typed) || learnedTop) && goLearned <= first.learned) {
-      top = first.c.kind === 'command' && !learnedTop ? (siteHit >= 0 ? siteHit : at === 0 ? 0 : null) : at;
+    const named = command(first) && anyName(first.c.words ?? [], typed), its = clear(first.c, typed);
+    if ((named || learnedTop || its) && goLearned <= first.learned) {
+      top = named && !learnedTop ? (siteHit >= 0 ? siteHit : at === 0 && its ? 0 : null) : at;
     }
+  }
+
+  // A command by another of its names (typed in full, or the best row of all): right below the search, never above it.
+  let second = -1;
+  if (input.go === 'search' && !exact && !(top != null && command(own[top]))) {
+    second = own.findIndex((s) => command(s) && s.exact);
+    if (second < 0 && top == null && own[0] && may(own[0]) && command(own[0]) && anyName(own[0].c.words ?? [], typed)) second = 0;
   }
 
   const out: Ranked[] = [];
   if (exact) out.push(ranked(exact));
   if (top != null) out.push(ranked(own[top]));
   if (input.go) out.push({ key: GO_KEY });
+  if (second >= 0) out.push(ranked(own[second]));
   for (let i = 0; i < (input.suggestions ?? 0); i++) out.push({ key: `suggest:${i}` });
-  const room = w.ownMax - (top != null ? 1 : 0);
-  out.push(...own.filter((_, i) => i !== top).slice(0, room).map(ranked));
+  const room = w.ownMax - (top != null ? 1 : 0) - (second >= 0 ? 1 : 0);
+  out.push(...own.filter((_, i) => i !== top && i !== second).slice(0, room).map(ranked));
   out.push(...archived.map(ranked));
   return out;
 }

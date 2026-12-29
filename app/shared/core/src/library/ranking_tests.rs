@@ -117,6 +117,39 @@ fn match_quality_title_then_address_then_letters() {
     assert!(!keys(&run(&input("nq", json!({})))).contains(&"cmd:quick-tab"), "from three letters");
 }
 
+/// Return runs a command only for its own name. A word it's also known by, or the start of one, is searched: the command
+/// comes right below, above the engine's suggestions, and first once it was picked for that word.
+#[test]
+fn an_everyday_word_is_searched_the_command_second() {
+    for (q, second) in [
+        ("save", "cmd:pin"),
+        ("window", "cmd:new-window"),
+        ("options", "cmd:settings"),
+        ("mini", "cmd:quick-tab"),
+        ("new tab", "cmd:quick-tab"),
+        ("sett", "cmd:settings"),
+    ] {
+        let r = run(&input(q, json!({ "go": "search", "suggestions": 2 })));
+        assert_eq!(keys(&r)[..3], ["go", second, "suggest:0"], "{q}: {:?}", keys(&r));
+        assert_eq!(keys(&r).iter().filter(|k| **k == second).count(), 1, "{q}: once");
+    }
+    for (q, first) in [
+        ("settings", "cmd:settings"),
+        ("setti", "cmd:settings"),
+        ("pin", "cmd:pin"),
+        ("quick tab", "cmd:quick-tab"),
+        ("new wind", "cmd:new-window"),
+        ("open settings", "cmd:settings"),
+    ] {
+        assert_eq!(keys(&run(&search(q)))[..2], [first, "go"], "{q}");
+    }
+    let learned = json!({ "picks": [["options", "cmd:settings", 1.0]], "often": {} });
+    assert_eq!(
+        keys(&run(&input("options", json!({ "go": "search", "learned": learned }))))[..2],
+        ["cmd:settings", "go"]
+    );
+}
+
 /// A command that closes something is first only with its words typed in full; else it's below the search, whatever was
 /// learned, and the best of the others is the top hit.
 #[test]
@@ -338,6 +371,15 @@ fn cases() -> Vec<(&'static str, Value)> {
         ("an app by a word", search("code")),
         ("a search page open: not the top hit", search("docs")),
         ("an alias typed in full: first of all", search("pin")),
+        (
+            "an everyday word a command is also known by: the search first, the command second",
+            input("save", json!({ "go": "search", "suggestions": 2 })),
+        ),
+        ("the start of one of its other names: the same", input("mini", json!({ "go": "search", "suggestions": 2 }))),
+        ("some of a command's title: the same", search("new tab")),
+        ("a few letters of a command's title: the same", search("sett")),
+        ("most of a command's title: first", search("setti")),
+        ("most of a name of several words: first", search("quick t")),
         ("letters in order: a tab's, not a command's", search("pint")),
         ("each letter starts one of a command's words", search("nqt")),
         ("a command that closes: never first for a few letters", search("cl")),

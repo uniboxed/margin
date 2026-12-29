@@ -720,7 +720,10 @@ Each step its own branch, tests in both engines, the gate once before main.
     the search itself (the go row or a suggestion) picked for the text keeps a top hit off.
   - `current` (Arc's `derankCurrentItemURL`) −25; a page of search results −60.
   - Order: a command typed in full first of all, the top hit (a clear match or learned), the typed text's own row, the
-    engine's suggestions, the rest by score (six with the top hit), three archived pages; ties by last use. The top hit
+    engine's suggestions, the rest by score (six with the top hit), three archived pages; ties by last use. A command is
+    either only by its own name (since 2026-12-29): three fifths of its title or of a name of several words, or the first
+    word of a title of two ("pin"); an everyday word it's also known by ("memory", "search", "open") is searched, the
+    command right below, until it's picked for that word. The top hit
     is never the tab in front (Return would do nothing), nor a command that closes tabs or a window (`CLOSES`: only its
     words in full put it first; "cl" and Return closed the tab; since 2026-12-28); a tab or pin that fits may come first
     instead, another command not.

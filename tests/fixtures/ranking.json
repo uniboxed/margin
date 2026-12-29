@@ -3604,6 +3604,1414 @@
       ]
     },
     {
+      "about": "an everyday word a command is also known by: the search first, the command second",
+      "input": {
+        "query": "save",
+        "now": 1764590400000.0,
+        "go": "search",
+        "suggestions": 2,
+        "learned": null,
+        "candidates": [
+          {
+            "key": "tab:t-gh",
+            "kind": "tab",
+            "title": "GitHub Pull Requests",
+            "address": "https://github.com/pulls",
+            "host": "github.com",
+            "open": true,
+            "used": 1764583200000.0
+          },
+          {
+            "key": "tab:t-gm",
+            "kind": "tab",
+            "title": "Gmail Inbox",
+            "address": "https://mail.google.com/mail/u/0/",
+            "host": "mail.google.com",
+            "here": true,
+            "open": true,
+            "used": 1764586800000.0
+          },
+          {
+            "key": "tab:t-cur",
+            "kind": "tab",
+            "title": "Current page",
+            "address": "https://current.example/",
+            "host": "current.example",
+            "here": true,
+            "open": true,
+            "current": true,
+            "used": 1764590400000.0
+          },
+          {
+            "key": "tab:t-kept",
+            "kind": "tab",
+            "title": "Getting Started · Docs",
+            "address": "https://docs.example/guide",
+            "host": "docs.example",
+            "here": true,
+            "used": 1764331200000.0
+          },
+          {
+            "key": "tab:t-ddg",
+            "kind": "tab",
+            "title": "docs at DuckDuckGo",
+            "address": "https://duckduckgo.com/?q=docs&t=osx",
+            "host": "duckduckgo.com",
+            "here": true,
+            "open": true,
+            "searchPage": true,
+            "used": 1764572400000.0
+          },
+          {
+            "key": "tab:t-cafe",
+            "kind": "tab",
+            "title": "Café Déjà Vu — Menu",
+            "address": "https://café.example/menu",
+            "host": "café.example",
+            "here": true,
+            "open": true,
+            "used": 1764568800000.0
+          },
+          {
+            "key": "tab:t-tokyo",
+            "kind": "tab",
+            "title": "東京 Tokyo travel 🍣",
+            "address": "https://travel.example/tokyo",
+            "host": "travel.example",
+            "open": true,
+            "used": 1764565200000.0
+          },
+          {
+            "key": "pin:p-cal",
+            "kind": "pin",
+            "title": "Calendar",
+            "address": "https://calendar.example/",
+            "host": "calendar.example",
+            "here": true
+          },
+          {
+            "key": "pin:p-lab",
+            "kind": "pin",
+            "title": "GitLab",
+            "address": "https://gitlab.com/",
+            "host": "gitlab.com"
+          },
+          {
+            "key": "archive:a-1",
+            "kind": "archive",
+            "title": "Old GitHub issue",
+            "address": "https://github.com/x/y/issues/1",
+            "host": "github.com",
+            "used": 1764158400000.0
+          },
+          {
+            "key": "archive:a-s",
+            "kind": "archive",
+            "title": "github - Google Search",
+            "address": "https://www.google.com/search?q=github",
+            "host": "google.com",
+            "searchPage": true,
+            "used": 1764244800000.0
+          },
+          {
+            "key": "app:com:apple:mail",
+            "kind": "app",
+            "title": "Mail"
+          },
+          {
+            "key": "app:com:microsoft:VSCode",
+            "kind": "app",
+            "title": "Visual Studio Code"
+          },
+          {
+            "key": "app:com:apple:dt:Xcode",
+            "kind": "app",
+            "title": "Xcode"
+          },
+          {
+            "key": "cmd:focus-space:work",
+            "kind": "command",
+            "title": "Focus on Work",
+            "words": [
+              "focus on work",
+              "switch to work",
+              "go to work",
+              "open work",
+              "work space"
+            ]
+          },
+          {
+            "key": "cmd:pin",
+            "kind": "command",
+            "title": "Pin Tab",
+            "words": [
+              "pin tab",
+              "pin",
+              "pin current tab",
+              "save"
+            ]
+          },
+          {
+            "key": "cmd:flip-split",
+            "kind": "command",
+            "title": "Flip Split View",
+            "disabled": true,
+            "words": [
+              "flip split view",
+              "rotate split view",
+              "horizontal split",
+              "vertical split",
+              "change split direction"
+            ]
+          },
+          {
+            "key": "cmd:new-window",
+            "kind": "command",
+            "title": "New Window",
+            "words": [
+              "new window",
+              "open new window",
+              "window",
+              "new margin window"
+            ]
+          },
+          {
+            "key": "cmd:quick-tab",
+            "kind": "command",
+            "title": "New Quick Tab",
+            "words": [
+              "new quick tab",
+              "quick tab",
+              "quick lookup",
+              "mini window",
+              "floating window"
+            ]
+          },
+          {
+            "key": "cmd:close-tab",
+            "kind": "command",
+            "title": "Close Tab",
+            "closes": true,
+            "words": [
+              "close tab",
+              "close",
+              "archive tab",
+              "close current tab",
+              "exit tab"
+            ]
+          },
+          {
+            "key": "cmd:clear-today",
+            "kind": "command",
+            "title": "Clear Unpinned Tabs",
+            "closes": true,
+            "words": [
+              "clear unpinned tabs",
+              "close unpinned tabs",
+              "clear tabs",
+              "clear today"
+            ]
+          },
+          {
+            "key": "cmd:settings",
+            "kind": "command",
+            "title": "Settings",
+            "words": [
+              "settings",
+              "preferences",
+              "options",
+              "open settings"
+            ]
+          }
+        ]
+      },
+      "expect": [
+        {
+          "key": "go"
+        },
+        {
+          "key": "cmd:pin",
+          "score": 179.96
+        },
+        {
+          "key": "suggest:0"
+        },
+        {
+          "key": "suggest:1"
+        },
+        {
+          "key": "tab:t-tokyo",
+          "score": 19.461935483870967
+        }
+      ]
+    },
+    {
+      "about": "the start of one of its other names: the same",
+      "input": {
+        "query": "mini",
+        "now": 1764590400000.0,
+        "go": "search",
+        "suggestions": 2,
+        "learned": null,
+        "candidates": [
+          {
+            "key": "tab:t-gh",
+            "kind": "tab",
+            "title": "GitHub Pull Requests",
+            "address": "https://github.com/pulls",
+            "host": "github.com",
+            "open": true,
+            "used": 1764583200000.0
+          },
+          {
+            "key": "tab:t-gm",
+            "kind": "tab",
+            "title": "Gmail Inbox",
+            "address": "https://mail.google.com/mail/u/0/",
+            "host": "mail.google.com",
+            "here": true,
+            "open": true,
+            "used": 1764586800000.0
+          },
+          {
+            "key": "tab:t-cur",
+            "kind": "tab",
+            "title": "Current page",
+            "address": "https://current.example/",
+            "host": "current.example",
+            "here": true,
+            "open": true,
+            "current": true,
+            "used": 1764590400000.0
+          },
+          {
+            "key": "tab:t-kept",
+            "kind": "tab",
+            "title": "Getting Started · Docs",
+            "address": "https://docs.example/guide",
+            "host": "docs.example",
+            "here": true,
+            "used": 1764331200000.0
+          },
+          {
+            "key": "tab:t-ddg",
+            "kind": "tab",
+            "title": "docs at DuckDuckGo",
+            "address": "https://duckduckgo.com/?q=docs&t=osx",
+            "host": "duckduckgo.com",
+            "here": true,
+            "open": true,
+            "searchPage": true,
+            "used": 1764572400000.0
+          },
+          {
+            "key": "tab:t-cafe",
+            "kind": "tab",
+            "title": "Café Déjà Vu — Menu",
+            "address": "https://café.example/menu",
+            "host": "café.example",
+            "here": true,
+            "open": true,
+            "used": 1764568800000.0
+          },
+          {
+            "key": "tab:t-tokyo",
+            "kind": "tab",
+            "title": "東京 Tokyo travel 🍣",
+            "address": "https://travel.example/tokyo",
+            "host": "travel.example",
+            "open": true,
+            "used": 1764565200000.0
+          },
+          {
+            "key": "pin:p-cal",
+            "kind": "pin",
+            "title": "Calendar",
+            "address": "https://calendar.example/",
+            "host": "calendar.example",
+            "here": true
+          },
+          {
+            "key": "pin:p-lab",
+            "kind": "pin",
+            "title": "GitLab",
+            "address": "https://gitlab.com/",
+            "host": "gitlab.com"
+          },
+          {
+            "key": "archive:a-1",
+            "kind": "archive",
+            "title": "Old GitHub issue",
+            "address": "https://github.com/x/y/issues/1",
+            "host": "github.com",
+            "used": 1764158400000.0
+          },
+          {
+            "key": "archive:a-s",
+            "kind": "archive",
+            "title": "github - Google Search",
+            "address": "https://www.google.com/search?q=github",
+            "host": "google.com",
+            "searchPage": true,
+            "used": 1764244800000.0
+          },
+          {
+            "key": "app:com:apple:mail",
+            "kind": "app",
+            "title": "Mail"
+          },
+          {
+            "key": "app:com:microsoft:VSCode",
+            "kind": "app",
+            "title": "Visual Studio Code"
+          },
+          {
+            "key": "app:com:apple:dt:Xcode",
+            "kind": "app",
+            "title": "Xcode"
+          },
+          {
+            "key": "cmd:focus-space:work",
+            "kind": "command",
+            "title": "Focus on Work",
+            "words": [
+              "focus on work",
+              "switch to work",
+              "go to work",
+              "open work",
+              "work space"
+            ]
+          },
+          {
+            "key": "cmd:pin",
+            "kind": "command",
+            "title": "Pin Tab",
+            "words": [
+              "pin tab",
+              "pin",
+              "pin current tab",
+              "save"
+            ]
+          },
+          {
+            "key": "cmd:flip-split",
+            "kind": "command",
+            "title": "Flip Split View",
+            "disabled": true,
+            "words": [
+              "flip split view",
+              "rotate split view",
+              "horizontal split",
+              "vertical split",
+              "change split direction"
+            ]
+          },
+          {
+            "key": "cmd:new-window",
+            "kind": "command",
+            "title": "New Window",
+            "words": [
+              "new window",
+              "open new window",
+              "window",
+              "new margin window"
+            ]
+          },
+          {
+            "key": "cmd:quick-tab",
+            "kind": "command",
+            "title": "New Quick Tab",
+            "words": [
+              "new quick tab",
+              "quick tab",
+              "quick lookup",
+              "mini window",
+              "floating window"
+            ]
+          },
+          {
+            "key": "cmd:close-tab",
+            "kind": "command",
+            "title": "Close Tab",
+            "closes": true,
+            "words": [
+              "close tab",
+              "close",
+              "archive tab",
+              "close current tab",
+              "exit tab"
+            ]
+          },
+          {
+            "key": "cmd:clear-today",
+            "kind": "command",
+            "title": "Clear Unpinned Tabs",
+            "closes": true,
+            "words": [
+              "clear unpinned tabs",
+              "close unpinned tabs",
+              "clear tabs",
+              "clear today"
+            ]
+          },
+          {
+            "key": "cmd:settings",
+            "kind": "command",
+            "title": "Settings",
+            "words": [
+              "settings",
+              "preferences",
+              "options",
+              "open settings"
+            ]
+          }
+        ]
+      },
+      "expect": [
+        {
+          "key": "go"
+        },
+        {
+          "key": "cmd:quick-tab",
+          "score": 179.89
+        },
+        {
+          "key": "suggest:0"
+        },
+        {
+          "key": "suggest:1"
+        }
+      ]
+    },
+    {
+      "about": "some of a command's title: the same",
+      "input": {
+        "query": "new tab",
+        "now": 1764590400000.0,
+        "go": "search",
+        "suggestions": 0,
+        "learned": null,
+        "candidates": [
+          {
+            "key": "tab:t-gh",
+            "kind": "tab",
+            "title": "GitHub Pull Requests",
+            "address": "https://github.com/pulls",
+            "host": "github.com",
+            "open": true,
+            "used": 1764583200000.0
+          },
+          {
+            "key": "tab:t-gm",
+            "kind": "tab",
+            "title": "Gmail Inbox",
+            "address": "https://mail.google.com/mail/u/0/",
+            "host": "mail.google.com",
+            "here": true,
+            "open": true,
+            "used": 1764586800000.0
+          },
+          {
+            "key": "tab:t-cur",
+            "kind": "tab",
+            "title": "Current page",
+            "address": "https://current.example/",
+            "host": "current.example",
+            "here": true,
+            "open": true,
+            "current": true,
+            "used": 1764590400000.0
+          },
+          {
+            "key": "tab:t-kept",
+            "kind": "tab",
+            "title": "Getting Started · Docs",
+            "address": "https://docs.example/guide",
+            "host": "docs.example",
+            "here": true,
+            "used": 1764331200000.0
+          },
+          {
+            "key": "tab:t-ddg",
+            "kind": "tab",
+            "title": "docs at DuckDuckGo",
+            "address": "https://duckduckgo.com/?q=docs&t=osx",
+            "host": "duckduckgo.com",
+            "here": true,
+            "open": true,
+            "searchPage": true,
+            "used": 1764572400000.0
+          },
+          {
+            "key": "tab:t-cafe",
+            "kind": "tab",
+            "title": "Café Déjà Vu — Menu",
+            "address": "https://café.example/menu",
+            "host": "café.example",
+            "here": true,
+            "open": true,
+            "used": 1764568800000.0
+          },
+          {
+            "key": "tab:t-tokyo",
+            "kind": "tab",
+            "title": "東京 Tokyo travel 🍣",
+            "address": "https://travel.example/tokyo",
+            "host": "travel.example",
+            "open": true,
+            "used": 1764565200000.0
+          },
+          {
+            "key": "pin:p-cal",
+            "kind": "pin",
+            "title": "Calendar",
+            "address": "https://calendar.example/",
+            "host": "calendar.example",
+            "here": true
+          },
+          {
+            "key": "pin:p-lab",
+            "kind": "pin",
+            "title": "GitLab",
+            "address": "https://gitlab.com/",
+            "host": "gitlab.com"
+          },
+          {
+            "key": "archive:a-1",
+            "kind": "archive",
+            "title": "Old GitHub issue",
+            "address": "https://github.com/x/y/issues/1",
+            "host": "github.com",
+            "used": 1764158400000.0
+          },
+          {
+            "key": "archive:a-s",
+            "kind": "archive",
+            "title": "github - Google Search",
+            "address": "https://www.google.com/search?q=github",
+            "host": "google.com",
+            "searchPage": true,
+            "used": 1764244800000.0
+          },
+          {
+            "key": "app:com:apple:mail",
+            "kind": "app",
+            "title": "Mail"
+          },
+          {
+            "key": "app:com:microsoft:VSCode",
+            "kind": "app",
+            "title": "Visual Studio Code"
+          },
+          {
+            "key": "app:com:apple:dt:Xcode",
+            "kind": "app",
+            "title": "Xcode"
+          },
+          {
+            "key": "cmd:focus-space:work",
+            "kind": "command",
+            "title": "Focus on Work",
+            "words": [
+              "focus on work",
+              "switch to work",
+              "go to work",
+              "open work",
+              "work space"
+            ]
+          },
+          {
+            "key": "cmd:pin",
+            "kind": "command",
+            "title": "Pin Tab",
+            "words": [
+              "pin tab",
+              "pin",
+              "pin current tab",
+              "save"
+            ]
+          },
+          {
+            "key": "cmd:flip-split",
+            "kind": "command",
+            "title": "Flip Split View",
+            "disabled": true,
+            "words": [
+              "flip split view",
+              "rotate split view",
+              "horizontal split",
+              "vertical split",
+              "change split direction"
+            ]
+          },
+          {
+            "key": "cmd:new-window",
+            "kind": "command",
+            "title": "New Window",
+            "words": [
+              "new window",
+              "open new window",
+              "window",
+              "new margin window"
+            ]
+          },
+          {
+            "key": "cmd:quick-tab",
+            "kind": "command",
+            "title": "New Quick Tab",
+            "words": [
+              "new quick tab",
+              "quick tab",
+              "quick lookup",
+              "mini window",
+              "floating window"
+            ]
+          },
+          {
+            "key": "cmd:close-tab",
+            "kind": "command",
+            "title": "Close Tab",
+            "closes": true,
+            "words": [
+              "close tab",
+              "close",
+              "archive tab",
+              "close current tab",
+              "exit tab"
+            ]
+          },
+          {
+            "key": "cmd:clear-today",
+            "kind": "command",
+            "title": "Clear Unpinned Tabs",
+            "closes": true,
+            "words": [
+              "clear unpinned tabs",
+              "close unpinned tabs",
+              "clear tabs",
+              "clear today"
+            ]
+          },
+          {
+            "key": "cmd:settings",
+            "kind": "command",
+            "title": "Settings",
+            "words": [
+              "settings",
+              "preferences",
+              "options",
+              "open settings"
+            ]
+          }
+        ]
+      },
+      "expect": [
+        {
+          "key": "go"
+        },
+        {
+          "key": "cmd:quick-tab",
+          "score": 307.74
+        }
+      ]
+    },
+    {
+      "about": "a few letters of a command's title: the same",
+      "input": {
+        "query": "sett",
+        "now": 1764590400000.0,
+        "go": "search",
+        "suggestions": 0,
+        "learned": null,
+        "candidates": [
+          {
+            "key": "tab:t-gh",
+            "kind": "tab",
+            "title": "GitHub Pull Requests",
+            "address": "https://github.com/pulls",
+            "host": "github.com",
+            "open": true,
+            "used": 1764583200000.0
+          },
+          {
+            "key": "tab:t-gm",
+            "kind": "tab",
+            "title": "Gmail Inbox",
+            "address": "https://mail.google.com/mail/u/0/",
+            "host": "mail.google.com",
+            "here": true,
+            "open": true,
+            "used": 1764586800000.0
+          },
+          {
+            "key": "tab:t-cur",
+            "kind": "tab",
+            "title": "Current page",
+            "address": "https://current.example/",
+            "host": "current.example",
+            "here": true,
+            "open": true,
+            "current": true,
+            "used": 1764590400000.0
+          },
+          {
+            "key": "tab:t-kept",
+            "kind": "tab",
+            "title": "Getting Started · Docs",
+            "address": "https://docs.example/guide",
+            "host": "docs.example",
+            "here": true,
+            "used": 1764331200000.0
+          },
+          {
+            "key": "tab:t-ddg",
+            "kind": "tab",
+            "title": "docs at DuckDuckGo",
+            "address": "https://duckduckgo.com/?q=docs&t=osx",
+            "host": "duckduckgo.com",
+            "here": true,
+            "open": true,
+            "searchPage": true,
+            "used": 1764572400000.0
+          },
+          {
+            "key": "tab:t-cafe",
+            "kind": "tab",
+            "title": "Café Déjà Vu — Menu",
+            "address": "https://café.example/menu",
+            "host": "café.example",
+            "here": true,
+            "open": true,
+            "used": 1764568800000.0
+          },
+          {
+            "key": "tab:t-tokyo",
+            "kind": "tab",
+            "title": "東京 Tokyo travel 🍣",
+            "address": "https://travel.example/tokyo",
+            "host": "travel.example",
+            "open": true,
+            "used": 1764565200000.0
+          },
+          {
+            "key": "pin:p-cal",
+            "kind": "pin",
+            "title": "Calendar",
+            "address": "https://calendar.example/",
+            "host": "calendar.example",
+            "here": true
+          },
+          {
+            "key": "pin:p-lab",
+            "kind": "pin",
+            "title": "GitLab",
+            "address": "https://gitlab.com/",
+            "host": "gitlab.com"
+          },
+          {
+            "key": "archive:a-1",
+            "kind": "archive",
+            "title": "Old GitHub issue",
+            "address": "https://github.com/x/y/issues/1",
+            "host": "github.com",
+            "used": 1764158400000.0
+          },
+          {
+            "key": "archive:a-s",
+            "kind": "archive",
+            "title": "github - Google Search",
+            "address": "https://www.google.com/search?q=github",
+            "host": "google.com",
+            "searchPage": true,
+            "used": 1764244800000.0
+          },
+          {
+            "key": "app:com:apple:mail",
+            "kind": "app",
+            "title": "Mail"
+          },
+          {
+            "key": "app:com:microsoft:VSCode",
+            "kind": "app",
+            "title": "Visual Studio Code"
+          },
+          {
+            "key": "app:com:apple:dt:Xcode",
+            "kind": "app",
+            "title": "Xcode"
+          },
+          {
+            "key": "cmd:focus-space:work",
+            "kind": "command",
+            "title": "Focus on Work",
+            "words": [
+              "focus on work",
+              "switch to work",
+              "go to work",
+              "open work",
+              "work space"
+            ]
+          },
+          {
+            "key": "cmd:pin",
+            "kind": "command",
+            "title": "Pin Tab",
+            "words": [
+              "pin tab",
+              "pin",
+              "pin current tab",
+              "save"
+            ]
+          },
+          {
+            "key": "cmd:flip-split",
+            "kind": "command",
+            "title": "Flip Split View",
+            "disabled": true,
+            "words": [
+              "flip split view",
+              "rotate split view",
+              "horizontal split",
+              "vertical split",
+              "change split direction"
+            ]
+          },
+          {
+            "key": "cmd:new-window",
+            "kind": "command",
+            "title": "New Window",
+            "words": [
+              "new window",
+              "open new window",
+              "window",
+              "new margin window"
+            ]
+          },
+          {
+            "key": "cmd:quick-tab",
+            "kind": "command",
+            "title": "New Quick Tab",
+            "words": [
+              "new quick tab",
+              "quick tab",
+              "quick lookup",
+              "mini window",
+              "floating window"
+            ]
+          },
+          {
+            "key": "cmd:close-tab",
+            "kind": "command",
+            "title": "Close Tab",
+            "closes": true,
+            "words": [
+              "close tab",
+              "close",
+              "archive tab",
+              "close current tab",
+              "exit tab"
+            ]
+          },
+          {
+            "key": "cmd:clear-today",
+            "kind": "command",
+            "title": "Clear Unpinned Tabs",
+            "closes": true,
+            "words": [
+              "clear unpinned tabs",
+              "close unpinned tabs",
+              "clear tabs",
+              "clear today"
+            ]
+          },
+          {
+            "key": "cmd:settings",
+            "kind": "command",
+            "title": "Settings",
+            "words": [
+              "settings",
+              "preferences",
+              "options",
+              "open settings"
+            ]
+          }
+        ]
+      },
+      "expect": [
+        {
+          "key": "go"
+        },
+        {
+          "key": "cmd:settings",
+          "score": 184.92
+        }
+      ]
+    },
+    {
+      "about": "most of a command's title: first",
+      "input": {
+        "query": "setti",
+        "now": 1764590400000.0,
+        "go": "search",
+        "suggestions": 0,
+        "learned": null,
+        "candidates": [
+          {
+            "key": "tab:t-gh",
+            "kind": "tab",
+            "title": "GitHub Pull Requests",
+            "address": "https://github.com/pulls",
+            "host": "github.com",
+            "open": true,
+            "used": 1764583200000.0
+          },
+          {
+            "key": "tab:t-gm",
+            "kind": "tab",
+            "title": "Gmail Inbox",
+            "address": "https://mail.google.com/mail/u/0/",
+            "host": "mail.google.com",
+            "here": true,
+            "open": true,
+            "used": 1764586800000.0
+          },
+          {
+            "key": "tab:t-cur",
+            "kind": "tab",
+            "title": "Current page",
+            "address": "https://current.example/",
+            "host": "current.example",
+            "here": true,
+            "open": true,
+            "current": true,
+            "used": 1764590400000.0
+          },
+          {
+            "key": "tab:t-kept",
+            "kind": "tab",
+            "title": "Getting Started · Docs",
+            "address": "https://docs.example/guide",
+            "host": "docs.example",
+            "here": true,
+            "used": 1764331200000.0
+          },
+          {
+            "key": "tab:t-ddg",
+            "kind": "tab",
+            "title": "docs at DuckDuckGo",
+            "address": "https://duckduckgo.com/?q=docs&t=osx",
+            "host": "duckduckgo.com",
+            "here": true,
+            "open": true,
+            "searchPage": true,
+            "used": 1764572400000.0
+          },
+          {
+            "key": "tab:t-cafe",
+            "kind": "tab",
+            "title": "Café Déjà Vu — Menu",
+            "address": "https://café.example/menu",
+            "host": "café.example",
+            "here": true,
+            "open": true,
+            "used": 1764568800000.0
+          },
+          {
+            "key": "tab:t-tokyo",
+            "kind": "tab",
+            "title": "東京 Tokyo travel 🍣",
+            "address": "https://travel.example/tokyo",
+            "host": "travel.example",
+            "open": true,
+            "used": 1764565200000.0
+          },
+          {
+            "key": "pin:p-cal",
+            "kind": "pin",
+            "title": "Calendar",
+            "address": "https://calendar.example/",
+            "host": "calendar.example",
+            "here": true
+          },
+          {
+            "key": "pin:p-lab",
+            "kind": "pin",
+            "title": "GitLab",
+            "address": "https://gitlab.com/",
+            "host": "gitlab.com"
+          },
+          {
+            "key": "archive:a-1",
+            "kind": "archive",
+            "title": "Old GitHub issue",
+            "address": "https://github.com/x/y/issues/1",
+            "host": "github.com",
+            "used": 1764158400000.0
+          },
+          {
+            "key": "archive:a-s",
+            "kind": "archive",
+            "title": "github - Google Search",
+            "address": "https://www.google.com/search?q=github",
+            "host": "google.com",
+            "searchPage": true,
+            "used": 1764244800000.0
+          },
+          {
+            "key": "app:com:apple:mail",
+            "kind": "app",
+            "title": "Mail"
+          },
+          {
+            "key": "app:com:microsoft:VSCode",
+            "kind": "app",
+            "title": "Visual Studio Code"
+          },
+          {
+            "key": "app:com:apple:dt:Xcode",
+            "kind": "app",
+            "title": "Xcode"
+          },
+          {
+            "key": "cmd:focus-space:work",
+            "kind": "command",
+            "title": "Focus on Work",
+            "words": [
+              "focus on work",
+              "switch to work",
+              "go to work",
+              "open work",
+              "work space"
+            ]
+          },
+          {
+            "key": "cmd:pin",
+            "kind": "command",
+            "title": "Pin Tab",
+            "words": [
+              "pin tab",
+              "pin",
+              "pin current tab",
+              "save"
+            ]
+          },
+          {
+            "key": "cmd:flip-split",
+            "kind": "command",
+            "title": "Flip Split View",
+            "disabled": true,
+            "words": [
+              "flip split view",
+              "rotate split view",
+              "horizontal split",
+              "vertical split",
+              "change split direction"
+            ]
+          },
+          {
+            "key": "cmd:new-window",
+            "kind": "command",
+            "title": "New Window",
+            "words": [
+              "new window",
+              "open new window",
+              "window",
+              "new margin window"
+            ]
+          },
+          {
+            "key": "cmd:quick-tab",
+            "kind": "command",
+            "title": "New Quick Tab",
+            "words": [
+              "new quick tab",
+              "quick tab",
+              "quick lookup",
+              "mini window",
+              "floating window"
+            ]
+          },
+          {
+            "key": "cmd:close-tab",
+            "kind": "command",
+            "title": "Close Tab",
+            "closes": true,
+            "words": [
+              "close tab",
+              "close",
+              "archive tab",
+              "close current tab",
+              "exit tab"
+            ]
+          },
+          {
+            "key": "cmd:clear-today",
+            "kind": "command",
+            "title": "Clear Unpinned Tabs",
+            "closes": true,
+            "words": [
+              "clear unpinned tabs",
+              "close unpinned tabs",
+              "clear tabs",
+              "clear today"
+            ]
+          },
+          {
+            "key": "cmd:settings",
+            "kind": "command",
+            "title": "Settings",
+            "words": [
+              "settings",
+              "preferences",
+              "options",
+              "open settings"
+            ]
+          }
+        ]
+      },
+      "expect": [
+        {
+          "key": "cmd:settings",
+          "score": 186.92
+        },
+        {
+          "key": "go"
+        }
+      ]
+    },
+    {
+      "about": "most of a name of several words: first",
+      "input": {
+        "query": "quick t",
+        "now": 1764590400000.0,
+        "go": "search",
+        "suggestions": 0,
+        "learned": null,
+        "candidates": [
+          {
+            "key": "tab:t-gh",
+            "kind": "tab",
+            "title": "GitHub Pull Requests",
+            "address": "https://github.com/pulls",
+            "host": "github.com",
+            "open": true,
+            "used": 1764583200000.0
+          },
+          {
+            "key": "tab:t-gm",
+            "kind": "tab",
+            "title": "Gmail Inbox",
+            "address": "https://mail.google.com/mail/u/0/",
+            "host": "mail.google.com",
+            "here": true,
+            "open": true,
+            "used": 1764586800000.0
+          },
+          {
+            "key": "tab:t-cur",
+            "kind": "tab",
+            "title": "Current page",
+            "address": "https://current.example/",
+            "host": "current.example",
+            "here": true,
+            "open": true,
+            "current": true,
+            "used": 1764590400000.0
+          },
+          {
+            "key": "tab:t-kept",
+            "kind": "tab",
+            "title": "Getting Started · Docs",
+            "address": "https://docs.example/guide",
+            "host": "docs.example",
+            "here": true,
+            "used": 1764331200000.0
+          },
+          {
+            "key": "tab:t-ddg",
+            "kind": "tab",
+            "title": "docs at DuckDuckGo",
+            "address": "https://duckduckgo.com/?q=docs&t=osx",
+            "host": "duckduckgo.com",
+            "here": true,
+            "open": true,
+            "searchPage": true,
+            "used": 1764572400000.0
+          },
+          {
+            "key": "tab:t-cafe",
+            "kind": "tab",
+            "title": "Café Déjà Vu — Menu",
+            "address": "https://café.example/menu",
+            "host": "café.example",
+            "here": true,
+            "open": true,
+            "used": 1764568800000.0
+          },
+          {
+            "key": "tab:t-tokyo",
+            "kind": "tab",
+            "title": "東京 Tokyo travel 🍣",
+            "address": "https://travel.example/tokyo",
+            "host": "travel.example",
+            "open": true,
+            "used": 1764565200000.0
+          },
+          {
+            "key": "pin:p-cal",
+            "kind": "pin",
+            "title": "Calendar",
+            "address": "https://calendar.example/",
+            "host": "calendar.example",
+            "here": true
+          },
+          {
+            "key": "pin:p-lab",
+            "kind": "pin",
+            "title": "GitLab",
+            "address": "https://gitlab.com/",
+            "host": "gitlab.com"
+          },
+          {
+            "key": "archive:a-1",
+            "kind": "archive",
+            "title": "Old GitHub issue",
+            "address": "https://github.com/x/y/issues/1",
+            "host": "github.com",
+            "used": 1764158400000.0
+          },
+          {
+            "key": "archive:a-s",
+            "kind": "archive",
+            "title": "github - Google Search",
+            "address": "https://www.google.com/search?q=github",
+            "host": "google.com",
+            "searchPage": true,
+            "used": 1764244800000.0
+          },
+          {
+            "key": "app:com:apple:mail",
+            "kind": "app",
+            "title": "Mail"
+          },
+          {
+            "key": "app:com:microsoft:VSCode",
+            "kind": "app",
+            "title": "Visual Studio Code"
+          },
+          {
+            "key": "app:com:apple:dt:Xcode",
+            "kind": "app",
+            "title": "Xcode"
+          },
+          {
+            "key": "cmd:focus-space:work",
+            "kind": "command",
+            "title": "Focus on Work",
+            "words": [
+              "focus on work",
+              "switch to work",
+              "go to work",
+              "open work",
+              "work space"
+            ]
+          },
+          {
+            "key": "cmd:pin",
+            "kind": "command",
+            "title": "Pin Tab",
+            "words": [
+              "pin tab",
+              "pin",
+              "pin current tab",
+              "save"
+            ]
+          },
+          {
+            "key": "cmd:flip-split",
+            "kind": "command",
+            "title": "Flip Split View",
+            "disabled": true,
+            "words": [
+              "flip split view",
+              "rotate split view",
+              "horizontal split",
+              "vertical split",
+              "change split direction"
+            ]
+          },
+          {
+            "key": "cmd:new-window",
+            "kind": "command",
+            "title": "New Window",
+            "words": [
+              "new window",
+              "open new window",
+              "window",
+              "new margin window"
+            ]
+          },
+          {
+            "key": "cmd:quick-tab",
+            "kind": "command",
+            "title": "New Quick Tab",
+            "words": [
+              "new quick tab",
+              "quick tab",
+              "quick lookup",
+              "mini window",
+              "floating window"
+            ]
+          },
+          {
+            "key": "cmd:close-tab",
+            "kind": "command",
+            "title": "Close Tab",
+            "closes": true,
+            "words": [
+              "close tab",
+              "close",
+              "archive tab",
+              "close current tab",
+              "exit tab"
+            ]
+          },
+          {
+            "key": "cmd:clear-today",
+            "kind": "command",
+            "title": "Clear Unpinned Tabs",
+            "closes": true,
+            "words": [
+              "clear unpinned tabs",
+              "close unpinned tabs",
+              "clear tabs",
+              "clear today"
+            ]
+          },
+          {
+            "key": "cmd:settings",
+            "kind": "command",
+            "title": "Settings",
+            "words": [
+              "settings",
+              "preferences",
+              "options",
+              "open settings"
+            ]
+          }
+        ]
+      },
+      "expect": [
+        {
+          "key": "cmd:quick-tab",
+          "score": 303.22
+        },
+        {
+          "key": "go"
+        }
+      ]
+    },
+    {
       "about": "letters in order: a tab's, not a command's",
       "input": {
         "query": "pint",
@@ -5508,11 +6916,11 @@
       },
       "expect": [
         {
-          "key": "cmd:settings",
-          "score": 182.92
+          "key": "go"
         },
         {
-          "key": "go"
+          "key": "cmd:settings",
+          "score": 182.92
         },
         {
           "key": "tab:t-tokyo",
