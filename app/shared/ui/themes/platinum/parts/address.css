@@ -12,7 +12,7 @@
 /* Loading: the field's bottom row fills with the pole's stripes. */
 .arcadia.platinum.loading .address { position: relative; overflow: clip; }
 .arcadia.platinum.loading .address::after { content: ""; position: absolute; left: -20px; right: 0; bottom: 0; height: 3px; background: var(--o-pole); }
-@media (prefers-reduced-motion: no-preference) { .arcadia.platinum.loading .address::after { animation: platinum-pole 600ms steps(10) infinite; } }
+@media (prefers-reduced-motion: no-preference) { .arcadia.platinum.loading:not([data-sidebar="hidden"]) .address::after { animation: platinum-pole 600ms steps(10) infinite; } }
 @keyframes platinum-pole { to { transform: translateX(19.8px); } }
 /* Copy and Boosts, in the field's end under the pointer. */
 .platinum .address-tools { position: absolute; top: 1px; right: 1px; display: flex; visibility: hidden; background: var(--o-well); }

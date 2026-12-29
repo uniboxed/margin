@@ -74,9 +74,18 @@
 .pixel .lib-empty .lib-x.k-i { display: inline-block; width: 15px; height: 15px; margin: 0 3px; vertical-align: -2px; color: var(--k-fg); }
 /* Spaces: across the window, a window each. */
 .pixel.library-wide .lib-main { padding: 0; background: none; box-shadow: none; color: var(--fg); }
-.pixel .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 20px; padding: 30px 14px 20px 10px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
-.pixel .lib-card { --plate: oklch(from var(--card-color) min(l, .5) min(c, .16) h); position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 256px; height: 100%; padding: 0 6px 8px; background: var(--win); box-shadow: var(--edge), inset 0 0 0 2px var(--win), inset 0 0 0 4px var(--inner); color: var(--k-fg); }
+.arcadia.pixel { --lib-step: 276px; --lib-rest: 200px; }
+.pixel .lib-spaces { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 20px; padding: 30px 14px 20px 10px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
+/* After the last, a new one. */
+.pixel .lc-new { flex: none; }
+.arcadia.pixel .library .lc-add { display: grid; place-items: center; box-sizing: border-box; width: 30px; height: 28px; margin-top: 0px; padding: 0; border: 0; border-radius: 0; background: var(--win); box-shadow: var(--edge); color: var(--k-fg); }
+.arcadia.pixel .library .lc-add svg.k-i { width: 18px; height: 18px; }
+.arcadia.pixel .library .lc-add:hover { background: var(--k-hover); }
+.arcadia.pixel .library .lc-add:active { background: var(--k-press); }
+.arcadia.pixel .library .lc-add:focus-visible { outline: 2px solid var(--k-fg); outline-offset: -2px; }
+.pixel .lib-card { --plate: oklch(from var(--card-color) min(l, .5) min(c, .16) h); position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 256px; min-height: 168px; max-height: 100%; padding: 0 6px 8px; background: var(--win); box-shadow: var(--edge), inset 0 0 0 2px var(--win), inset 0 0 0 4px var(--inner); color: var(--k-fg); }
 .pixel .lib-card[m-grounded] { --fg: var(--m-fg); --muted: var(--m-fg-2); --k-muted: var(--m-fg-2); --k-hover: var(--m-hover); --k-line: color-mix(in srgb, var(--m-fg) 30%, transparent); box-shadow: var(--edge); color: var(--m-fg); }
+.pixel .lib-card[m-grounded] .editor { margin: 2px 4px 4px; padding: 6px 8px 12px; background-color: light-dark(rgb(255 255 255 / 72%), rgb(20 15 44 / 72%)); }
 .pixel .lc-head { flex: none; display: flex; align-items: center; gap: 4px; height: 40px; margin-top: -14px; padding: 0 2px 0 4px; }
 .pixel .lc-head .lc-open { margin-bottom: 10px; color: #fff; font-size: 20px; line-height: 24px; cursor: default; }
 .pixel .lc-head .lc-open:hover { background: color-mix(in srgb, var(--plate) 88%, #000); }
@@ -124,7 +133,7 @@
 .pixel[m-sidebar-fixed] .lib-bottom .lib-back { left: 0; }
 @media (max-height: 680px) { .pixel .library .lib-section .li.k-i { width: 24px; height: 24px; } }
 /* Opening over the window, and the sidebar on the right. */
-.pixel[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.pixel[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
 .pixel.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
 .pixel.library-wide:not([m-sidebar-fixed], [m-page-slides]) .library { box-shadow: 2px 0 0 var(--edge-ink); }
 .pixel[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }

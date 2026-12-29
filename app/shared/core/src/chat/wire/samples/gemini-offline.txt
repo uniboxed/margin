@@ -1,0 +1,7 @@
+# gemini: without the internet it still opens a chat, only with no models in it
+> {"method":"initialize"}
+? Hello
+< {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1}}
+> {"method":"session/new"}
+< {"jsonrpc":"2.0","id":2,"result":{"sessionId":"se-1","models":{"availableModels":[]}}}
+= Trouble(Offline)

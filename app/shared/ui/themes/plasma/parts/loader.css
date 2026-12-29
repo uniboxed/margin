@@ -9,6 +9,8 @@
 .plasma .opening-mark.with-icon::after, .arcadia.plasma m-pane-loader[m-with-icon] > m-pane-spinner { width: 64px; height: 64px; }
 .plasma .opening-icon { grid-area: 1 / 1; width: 32px; height: 32px; object-fit: contain; }
 .plasma .opening-label { position: absolute; top: calc(100% + 8px); max-width: min(420px, 100% - 48px); overflow: hidden; color: var(--load-fg); font-size: 15px; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
+/* What it says when it stands still is read whole: up to three lines of it. */
+.arcadia.plasma:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; overflow-wrap: anywhere; text-align: center; text-wrap: balance; }
 .arcadia.plasma:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark { opacity: .6; }
 .arcadia.plasma:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-mark::after { display: none; }
 .arcadia.plasma > m-page-picture { background: var(--k-page); }

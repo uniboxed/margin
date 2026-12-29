@@ -36,4 +36,6 @@
   .site-origin { padding: 8px 2px 2px; white-space: normal; overflow-wrap: anywhere; }
   [hidden] { display: none; }
   hr { margin: 5px 8px; height: 2px; background: var(--etched); }
+  /* The extensions' list: one that's pinned has its pin filled, as in the tiles; the others' are plain. */
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=true] { background: var(--dither); box-shadow: var(--pressed); color: var(--words); }
 }

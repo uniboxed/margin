@@ -1,7 +1,7 @@
-    <!-- The path: the space, then the site of the tab in front; a click on the site opens the command bar, one on the space its
+    <!-- The path: the space's sign, then the site of the tab in front; a click on the site opens the command bar, one on the space its
          menu. At its end Copy URL, the site's tools, Reload. -->
     <div class="address-bar">
-      <button class="path-space" aria-label="Space options" aria-haspopup="menu" m-class:iconless="{{space.iconless}}" m-action="menu.open" m-arg="space"><span class="emoji" aria-hidden="true">{{space.emoji}}</span><span class="path-name">{{space.name}}</span></button>
+      <button class="path-space" aria-label="Space options" aria-haspopup="menu" m-class:iconless="{{space.iconless}}" m-action="menu.open" m-arg="space"><span class="emoji" aria-hidden="true">{{space.emoji}}</span></button>
       <span class="path-line" aria-hidden="true">/</span>
       <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
         <m-if test="address.host">

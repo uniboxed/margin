@@ -135,7 +135,8 @@
 .arcadia.aqua:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { opacity: max(0, calc(1 - var(--lib-p) / .55)); }
 
 /* By itself (hidden, or out over the page) the sidebar is a small window of its own. */
-.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding: 0 10px 8px; border-radius: 8px 8px 0 0; outline: 0; background: var(--stripes), var(--body); box-shadow: var(--k-shadow); }
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding: 0 10px 8px; border-radius: var(--panel-radius) var(--panel-radius) 0 0; outline: 0; background: var(--stripes), var(--body); box-shadow: var(--panel-shade, var(--k-shadow)); }
+.arcadia.aqua.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { box-shadow: calc(1px * var(--m-toward-page, 1)) 0 0 light-dark(rgb(0 0 0 / 34%), rgb(0 0 0 / 80%)), var(--panel-shade); }
 
 /* The page's window: its title bar and toolbar above the page, its shadow round them all and on the drawer. */
 .aqua .letter { --letter-ground: color-mix(in srgb, var(--letter, var(--sel)) 64%, #000000); }

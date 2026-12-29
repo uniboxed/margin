@@ -10,7 +10,7 @@
 .arcadia:where(.carbon) .library svg { pointer-events: none; }
 .arcadia.carbon .library svg.k-i { flex: none; width: 16px; height: 16px; opacity: 1; }
 /* Into Spaces: the panel its whole width from the start, cut back to where it has come. */
-.arcadia:where(.carbon)[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 48px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia:where(.carbon)[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
 .arcadia:where(.carbon)[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
 .arcadia:where(.carbon).library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
 .arcadia:where(.carbon).library-wide:not([m-sidebar-fixed], [m-page-slides]) .library { box-shadow: var(--c-lift); clip-path: inset(0 -12px); }
@@ -92,11 +92,20 @@
 .arcadia:where(.carbon)[m-sidebar-fixed] .lib-range + .lib-range { box-shadow: inset 0 1px 0 var(--c-edge); }
 
 /* Spaces: a tile each, side by side: its color along the top, its name, what's in it, a foot to move it by. */
-.arcadia:where(.carbon) .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 16px; padding: 0 16px 16px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
-.arcadia:where(.carbon) .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 272px; height: 100%; border-radius: 0; background: var(--c-layer); box-shadow: inset 0 0 0 1px var(--c-rule); color: var(--c-text); }
+.arcadia.carbon { --lib-edge: 48px; --lib-step: 288px; --lib-rest: 257px; }
+.arcadia:where(.carbon) .lib-spaces { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 16px; padding: 0 16px 16px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
+/* After the last, a new one. */
+.carbon .lc-new { flex: none; }
+.arcadia.carbon .library .lc-add { display: grid; place-items: center; box-sizing: border-box; width: 40px; height: 40px; margin-top: 4px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--c-text); }
+.arcadia.carbon .library .lc-add svg.k-i { width: 16px; height: 16px; }
+.arcadia.carbon .library .lc-add:hover { background: var(--c-hover); }
+.arcadia.carbon .library .lc-add:active { background: var(--c-press); }
+.arcadia.carbon .library .lc-add:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+.arcadia:where(.carbon) .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 272px; min-height: 168px; max-height: 100%; border-radius: 0; background: var(--c-layer); box-shadow: inset 0 0 0 1px var(--c-rule); color: var(--c-text); }
 .arcadia:where(.carbon) .lib-card::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 4px; background: var(--card-color); pointer-events: none; }
 .arcadia:where(.carbon) .lib-card.active { box-shadow: inset 0 0 0 1px var(--c-text); }
 .arcadia:where(.carbon) .library[m-grounded] .lib-card { color: var(--c-text); }
+.arcadia:where(.carbon) .library .lib-card[m-grounded] { --c-text: var(--m-fg); --c-text2: var(--m-fg); color: var(--m-fg); }
 .arcadia:where(.carbon) .lc-head { flex: none; display: flex; align-items: center; box-sizing: border-box; height: 52px; padding: 4px 1px 0; cursor: grab; }
 .arcadia:where(.carbon) .lc-open { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; height: 100%; padding: 0 12px 0 15px; border-radius: 0; color: var(--c-text); font: 600 16px/22px var(--k-font); }
 .arcadia:where(.carbon) .lc-open:hover { color: var(--c-link); text-decoration: underline; text-underline-offset: 3px; }

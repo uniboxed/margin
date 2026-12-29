@@ -1,0 +1,11 @@
+# claude: a stopped answer says is_error, and isn't one
+> {"request":{"subtype":"initialize"}}
+? Tell me a long story
+> {"type":"user"}
+< {"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Once"}}}
+= Words("Once")
+!
+> {"type":"control_request","request":{"subtype":"interrupt"}}
+< {"type":"control_response","response":{"subtype":"success","request_id":"interrupt-2","response":{}}}
+< {"type":"result","subtype":"error_during_execution","is_error":true,"terminal_reason":"aborted_streaming"}
+= Stopped

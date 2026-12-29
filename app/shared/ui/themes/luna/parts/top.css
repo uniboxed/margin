@@ -75,7 +75,7 @@
 .arcadia.luna[m-page-toolbar][data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top :is(.look-caption, .look-drag) { grid-column: 1 / -1; }
 .arcadia.luna[m-page-toolbar][data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .look-caption { max-width: calc(100% - 128px); }
 .arcadia.luna[m-page-toolbar][data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .look-drag { margin-right: 112px; }
-.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top { border-radius: var(--float-radius) var(--float-radius) 0 0; }
+.arcadia.luna:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top { border-radius: var(--panel-radius) var(--panel-radius) 0 0; }
 
 /* The window's buttons: two of blue glass and a red one, white signs and a white line round each; brighter under the
    pointer, darker pressed, pale while another window is in front. 24 wide to press, 21 drawn. */

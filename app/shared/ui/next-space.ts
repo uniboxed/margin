@@ -24,6 +24,7 @@ import { baseSheet, baseSheetIn } from './render.ts';
 import type { Scheme } from './scheme-css.ts';
 import { ownPageOf, spaceFrontRow, spaceShowsSplit, type OwnPage } from './picks.ts';
 import { spaceDark, spaceThemeId, spaceThemesOn } from './space-theme.ts';
+import { wornId } from './theme-names.ts';
 import { markHover } from './hover-marks.ts';
 import { FADE_MS, REVEAL_MS, keptSize, mixArea, revealCircle, revealDuration, sameArea, type Cover } from './space-switch-motion.ts';
 
@@ -45,6 +46,9 @@ const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t 
 const CURVE = 'cubic-bezier(0.3333, 0, 0.6667, 1)'; // (that very curve; as a `linear()`, WebKit moves it itself: shared/space-swipe.ts `bezierOf`)
 // The part of the card's way that its shadow takes to go, and to come.
 const RIM = 0.4;
+// The sidebar out over the page, from here on: nearly all under the next theme's by then, it goes. (Till the end, what of it is
+// beside a narrower one stood there, then was gone at once, 2026-12-29.)
+const PANEL = 0.7;
 // A whole one whose theme never comes (refused, another chosen meanwhile) goes back by itself after this long.
 const WHOLE_MAX_MS = 4000;
 // A split's windows are laid out under a screen the app holds still: what began before would stand, then jump.
@@ -66,10 +70,15 @@ const PRESSES = new Set(['space.switch', 'tab.activate', 'tab.close', 'tab.new',
 const TAG = 'margin-next-space';
 // (Two names for the same: one under way begins afresh only under another.)
 const SHEETS = ['a', 'b'].map((n) => `@keyframes m-next-${n} { from { opacity: var(--m-next-from); } to { opacity: var(--m-next-to); } }
-@keyframes m-next-circle-${n} { from { clip-path: circle(var(--m-next-from) at var(--m-next-at)); } to { clip-path: circle(var(--m-next-to) at var(--m-next-at)); } }`).join('\n');
+@keyframes m-next-circle-${n} { from { clip-path: circle(var(--m-next-from) at var(--m-next-at)); } to { clip-path: circle(var(--m-next-to) at var(--m-next-at)); } }`).join('\n')
+  // (Nothing in a drawing goes round and round: it's kept out of sight, for minutes, and is seen for a third of a second.)
+  + '\n:host *, :host *::before, :host *::after { animation-iteration-count: 1 !important; }';
 const REST = 'position:fixed;inset:0;display:block;margin:0;padding:0;border:0;pointer-events:none;contain:strict;visibility:hidden;opacity:0;';
 const INNER = 'position:absolute;inset:0;display:block;margin:0;padding:0;border:0;contain:strict;';
 const GROUND = 'position:fixed;inset:0;z-index:-2147483647;pointer-events:none;display:none;';
+// (Nothing in the still drawing goes from one look to another by itself: a sidebar brought out since it was made slid in, half
+// seen, over the one there, as the drawing came in, 2026-12-29.)
+const STILL = '*, *::before, *::after { transition: none !important; }';
 // (A layer of its own under the drawing: a plain colour, its opening a shape over it, so the opening moves and nothing is painted. In
 // the drawing itself, all of that was painted anew for each step.)
 const UNDER = 'position:absolute;inset:0;z-index:-1;pointer-events:none;display:none;will-change:transform;';
@@ -103,7 +112,7 @@ type Layer = {
 
 export type NextSpaces = ReturnType<typeof createNextSpaces>;
 
-export function createNextSpaces({ doc, host, make, on, less, themeFor, live, openings, measure, edges, rings, floats, cut, remeasure, conceal, style, effects, picture, pointer, press, cameIn, begun, ownPage, ahead, log }: {
+export function createNextSpaces({ doc, host, make, on, less, themeFor, live, openings, measure, edges, panels, rings, floats, cut, remeasure, conceal, style, effects, picture, pointer, press, cameIn, begun, ownPage, ahead, log }: {
   doc: Document,
   host: StillHost,
   /** `createRuntime`, given (this module is one of its own parts). */
@@ -122,6 +131,8 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   measure(runtime: Runtime | null): Geometry | null,
   /** What a theme draws round its card and round a split's panes, their shadows and rings; null: the page's own. */
   edges(runtime: Runtime | null): HTMLElement[],
+  /** A drawing's sidebar while it's out over the page; null: the page's own. */
+  panels(runtime: Runtime | null): HTMLElement[],
   /** Whether something of the page's floats over its page area now (the sidebar out over it, the command bar, a menu): nothing is
    *  cut through that, each drawing's card is as it is. */
   floats(): boolean,
@@ -170,7 +181,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   // The one painted already with nothing going on (`warmUp`), so a slide has no such work in it: while the pointer is over what
   // slides, as it is for a swipe or a press on a space's chip. One at the most, and none COOL_MS after it has gone: it's as much memory as the window.
   let warm: Layer | null = null, near = false, coolTimer: ReturnType<typeof setTimeout> | null = null;
-  let sheet: CSSStyleSheet | null = null;
+  let sheet: CSSStyleSheet | null = null, stillSheet: CSSStyleSheet | null = null;
   let turn = 0; // (which of the two names is next)
   let pictured = 0; // the app's picture over the window, by its number (`Cover.up`); 0: none of this one's
 
@@ -275,8 +286,10 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
       sheet = new (doc.defaultView as Window & typeof globalThis).CSSStyleSheet();
       sheet.replaceSync(SHEETS);
       doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
+      stillSheet = new (doc.defaultView as Window & typeof globalThis).CSSStyleSheet();
+      stillSheet.replaceSync(STILL);
     }
-    root.adoptedStyleSheets = [sheet];
+    root.adoptedStyleSheets = [sheet, stillSheet!];
     doc.documentElement.append(el);
     const layer = { el, inner, root, theme, space, ground, raw: null, state: null, shown: false, from: 0, to: 0, at: 0, ms: 0, circle: null, hover: [], rings: [], scheme: null, made: [] } as unknown as Layer;
     try {
@@ -285,7 +298,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
       layer.runtime = make({ host: hostFor(layer), theme, container: root, ui, still: true, onWarn: () => {} });
     } catch (e) {
       el.remove();
-      log?.(`the next space's theme ${JSON.stringify(theme.id.slice(0, 64))} couldn't be drawn ahead (${e instanceof Error ? e.message : e})`);
+      log?.(`the next space's theme ${JSON.stringify(wornId(theme).slice(0, 64))} couldn't be drawn ahead (${e instanceof Error ? e.message : e})`);
       return null;
     }
     dress(layer);
@@ -360,7 +373,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   /** Nothing goes on, the neighbours are drawn: the one used last is painted. */
   function warmUp() {
     if (warm || !near || sliding || stack.length || layers.some((l) => l.shown)) return;
-    const layer = layers.find((l) => otherTheme(l.space) === l.theme.id);
+    const layer = layers.find((l) => otherTheme(l.space) === wornId(l.theme));
     if (!layer) return;
     warm = layer;
     layer.el.setAttribute('m-ready', '');
@@ -388,7 +401,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     dress(layer);
     if (layer.shown) grounds(layer);
   }
-  const kept = (id: string, theme: string) => layers.find((l) => l.space === id && l.theme.id === theme) ?? null;
+  const kept = (id: string, theme: string) => layers.find((l) => l.space === id && wornId(l.theme) === theme) ?? null;
   const used = (layer: Layer) => { layers.splice(layers.indexOf(layer), 1); layers.unshift(layer); };
   /** The space `id` drawn ahead, while somebody's there. Whether it was drawn now (kept from before, it's brought up to date
    *  as it's needed). `beside`: the ones drawn ahead now, each of which keeps its own. */
@@ -409,7 +422,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     if (!layer) {
       // (Those of the page's own theme go first; then one of the same theme shows this space instead; then the one used
       // longest ago makes room.)
-      for (const l of [...layers]) if (l.theme.id === live().theme && !l.shown) drop(l);
+      for (const l of [...layers]) if (wornId(l.theme) === live().theme && !l.shown) drop(l);
       const spare = layers.length >= LAYERS + stack.length ? layers.filter((l) => !l.shown && !beside.includes(l.space)) : [];
       const again = spare.reverse().find((l) => l.theme === theme);
       if (again) {
@@ -543,10 +556,10 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   // The card's shadow (a pane's ring) in each theme stays where that theme's card is: gone before the card is far from the old one, in as it
   // comes to the new one.
   type Edge = { els: HTMLElement[], from: number, to: number, at: number, ms: number };
-  const rims: { old: Edge | null, next: Edge | null } = { old: null, next: null };
+  const rims: { old: Edge | null, next: Edge | null, panel: Edge | null } = { old: null, next: null, panel: null };
   const rimAt = (e: Edge | null, rest: number) => (e ? e.from + (e.to - e.from) * Math.min(1, Math.max(0, (performance.now() - e.at) / e.ms)) : rest);
-  function rim(which: 'old' | 'next', els: HTMLElement[], to: number, wait: number, ms: number) {
-    const was = rims[which], from = rimAt(was, (which === 'old') === (to === 0) ? 1 : 0);
+  function rim(which: 'old' | 'next' | 'panel', els: HTMLElement[], to: number, wait: number, ms: number) {
+    const was = rims[which], from = rimAt(was, (which !== 'next') === (to === 0) ? 1 : 0);
     for (const el of was?.els ?? []) if (!els.includes(el)) unrim(el);
     rims[which] = { els, from, to, at: performance.now() + wait, ms };
     const name = `m-next-${'ab'[turn++ % 2]}`;
@@ -557,6 +570,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     }
   }
   function unrim({ style }: HTMLElement) { for (const p of ['animation', '--m-next-from', '--m-next-to']) style.removeProperty(p); }
+  function unpanel() { rims.panel?.els.forEach(unrim); rims.panel = null; }
   /** The card begins its way to `to` from where it is (the page's own place, at rest); `at`: later (Infinity: not yet). */
   function move(to: Geometry | null, ms: number, at = performance.now()) {
     const own = measure(null), from = area() ?? own, top = aim ?? stack[stack.length - 1];
@@ -608,7 +622,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
       const late = now - began;
       for (const l of stack) l.at += late;
       if (way) way.at += late;
-      for (const e of [rims.old, rims.next]) if (e) e.at += late;
+      for (const e of [rims.old, rims.next, rims.panel]) if (e) e.at += late;
     }
     const over = now >= top.at + top.ms && (!way || now >= way.at + way.ms);
     if (over) return arrive();
@@ -637,6 +651,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     if (!way && g) host.reportLayout({ ...g, pageHosted: windowThere(aim) }, { motion: true }); // (its colours round the card)
     bring(aim, 1, 0);
     conceal(true);
+    unpanel();
     holdTurn(false);
     for (const l of stack) if (l !== aim) hide(l);
     stack = [aim];
@@ -661,6 +676,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     aim = null;
     whole = taken = false;
     if (!sliding) holdTurn(false); // (else as that slide ends)
+    unpanel();
     conceal(false);
     for (const l of layers) hide(l);
     stack = [];
@@ -714,7 +730,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
    */
   function come(id: string | null | undefined): boolean {
     const theme = otherTheme(id);
-    if (aim && aim.space === id && aim.theme.id === theme) return true;
+    if (aim && aim.space === id && wornId(aim.theme) === theme) return true;
     const layer = theme ? drawing(id) : null;
     unread = theme && !layer ? id! : null;
     clearTimeout(unreadTimer!);
@@ -751,6 +767,8 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
       move(to, less() ? 0 : BLEND_MS);
       bring(layer, 1, comes);
       if (!comes) conceal(true);
+      const out = comes ? [null, ...stack.filter((l) => l !== layer).map((l) => l.runtime)].flatMap(panels) : [];
+      if (out.length) rim('panel', out, 0, Math.round(comes * PANEL), Math.round(comes * (1 - PANEL)));
       cameIn?.(layer.runtime);
       go(ms);
     };
@@ -808,6 +826,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     const ms = less() ? LESS_MS : Math.round(60 + BACK_MS * most * 0.7);
     if (held) move(measure(null), ms);
     for (const l of stack) bring(l, 0, ms);
+    if (rims.panel) rim('panel', rims.panel.els, 1, 0, Math.round(ms * (1 - PANEL)));
     cameIn?.(null);
     go(ms);
   }
@@ -839,7 +858,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     if (unread && !aim && !sliding && !(otherTheme(unread) && active(host.getState()) === unread)) { unread = null; holdTurn(false); }
     if (begin && aim && !spaceShowsSplit(host.getState(), aim.space) && switchedTo(aim) && !awaited(aim)) begin();
     // (While it slides in still, the page shows the space it left.)
-    if (aim && (otherTheme(aim.space) !== aim.theme.id || (!sliding && live().space !== aim.space))) return back();
+    if (aim && (otherTheme(aim.space) !== wornId(aim.theme) || (!sliding && live().space !== aim.space))) return back();
     const was = aim && drawnOf.get(aim);
     for (const l of layers) if (l.shown) sync(l);
     if (!way || !aim || drawnOf.get(aim) === was) return;
@@ -899,14 +918,14 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     /** Whether one waits still for what's to be in its page area. */
     get waits() { return !!begin; },
     /** The theme on its way in, or whole, over the page: its id; null: none. */
-    get theme() { return aim?.theme.id ?? null; },
+    get theme() { return aim ? wornId(aim.theme) : null; },
     get whole() { return whole; },
     /** Whether the next one comes in under the app's picture of the window: as it stands then, so once nothing moves in it. */
     get pictures() { return !!picture && !less() && effects(); },
     /** What the page's own drawing, made anew in the theme `theme`, takes the place of: true, it's in front and stays until
      *  `release`; anything else over the page goes. */
     taking(theme: string) {
-      if (!aim || !whole || aim.theme.id !== theme) { if (stack.length) rest(); else unpicture(); return false; }
+      if (!aim || !whole || wornId(aim.theme) !== theme) { if (stack.length) rest(); else unpicture(); return false; }
       clearTimeout(wholeTimer!);
       taken = true;
       conceal(false);
@@ -928,7 +947,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     /** The themes drawn here now (kept read while they are). */
     uses: (theme: LoadedTheme) => layers.some((l) => l.theme === theme),
     /** For the tests: each one kept, its layer, its drawing. */
-    get layers() { return layers.map((l) => ({ space: l.space, theme: l.theme.id, el: l.el, runtime: l.runtime, shown: l.shown })); },
+    get layers() { return layers.map((l) => ({ space: l.space, theme: wornId(l.theme), el: l.el, runtime: l.runtime, shown: l.shown })); },
     destroy() {
       rest();
       clearTimeout(dropTimer!);

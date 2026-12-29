@@ -35,7 +35,6 @@
   "bottom": {
     "[m-list-more]": "The shelf is over the list, which is a sunken well with an edge of its own",
     "prefers-reduced-motion": "Nothing in it moves or fades",
-    "[m-crowded]": "The shelf takes another row instead of turning spaces into dots",
     "[aria-expanded]": "New is a cell of the main menu (parts/sidebar.html), white while its list is open",
     "prefers-color-scheme": "The Library is a cell of the main menu, with no light of its own in dark"
   },
@@ -56,10 +55,8 @@
     "prefers-reduced-motion": "nothing in it moves, so there is nothing to still"
   },
   "library": {
-    "m-ground=\"space\"": "Its columns are gray as the rest of the window; the space's colour is a well beside its name",
     "[aria-checked]": "The space's colours are in the Space Inspector (parts/space-editor.css), which has its own rules for them",
-    "prefers-reduced-motion": "Nothing in it moves by itself",
-    "[m-grounded]": "Its columns are gray whatever is behind the window"
+    "prefers-reduced-motion": "Nothing in it moves by itself"
   },
   "update": {
     "prefers-reduced-motion": "Its keys are there at once: nothing in it moves"

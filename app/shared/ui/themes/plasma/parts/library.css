@@ -9,7 +9,8 @@
 .arcadia.plasma[data-side="right"][m-library-over][m-library-swipe] .margin-sidebar > .space-pane { clip-path: inset(-20px -20px -20px calc(var(--cut, 0px) - var(--pad))); }
 .arcadia.plasma .library { position: absolute; z-index: 4; left: var(--gap); right: auto; top: auto; bottom: var(--k-foot); display: grid; grid-template: "head head" 46px "rail main" minmax(0, 1fr) "foot foot" 46px / 208px minmax(0, 1fr); width: min(656px, 100vw - 2 * var(--gap)); height: min(526px, 100vh - var(--k-strip) - var(--k-foot) - 8px); overflow: hidden; border-radius: 5px; background: var(--pop); color: var(--k-fg); box-shadow: 0 0 0 1px var(--ring), 0 6px 20px rgb(0 0 0 / 35%); font-size: 13px; line-height: 18px; --m-swipe-feel: dia; opacity: var(--lib-p); transform: translateY(calc((1 - var(--lib-p)) * 72px)); -webkit-font-smoothing: antialiased; }
 .arcadia.plasma[data-side="right"] .library { left: var(--gap); right: auto; }
-.arcadia.plasma.library-wide .library { width: calc(100vw - 2 * var(--gap)); height: min(720px, 100vh - var(--k-strip) - var(--k-foot) - 8px); }
+/* (Spaces: as wide as its cards need, no narrower than the other pages.) */
+.arcadia.plasma.library-wide .library { width: max(min(656px, 100vw - 2 * var(--gap)), min(100vw - 2 * var(--gap), var(--lib-rest) + var(--m-library-cards, var(--lib-cards, 1)) * var(--lib-step))); height: min(720px, 100vh - var(--k-strip) - var(--k-foot) - 8px); }
 .arcadia.plasma:not(.library-open, [m-library-swipe]) :is(.library, .lib-scrim) { visibility: hidden; }
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.library, .lib-scrim) { display: none; }
 /* (The title bar's own stay in sight.) */
@@ -87,8 +88,15 @@
 .plasma .lib-bottom .spacer { flex: 1; }
 
 /* Spaces. */
-.plasma .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 16px; padding: 16px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.arcadia.plasma .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 256px; height: 100%; padding: 10px 10px 12px; overflow: hidden; border-radius: 5px; box-shadow: 0 0 0 1px var(--ring); color: var(--k-fg); background: var(--card-ground, linear-gradient(120deg, light-dark(oklch(from var(--card-color) .72 min(c, .13) calc(h - 25)), oklch(from var(--card-color) .43 min(c, .12) calc(h - 14))), light-dark(oklch(from var(--card-color) .76 min(c, .11) calc(h + 40)), oklch(from var(--card-color) .45 min(c, .13) calc(h + 40))))); }
+.arcadia.plasma { --lib-step: 272px; --lib-rest: 272px; }
+.plasma .lib-spaces { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 16px; padding: 16px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+/* After the last, a new one. */
+.plasma .lc-new { flex: none; }
+.arcadia.plasma .library .lc-add { display: grid; place-items: center; box-sizing: border-box; width: 32px; height: 32px; margin-top: 8px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--k-fg); }
+.arcadia.plasma .library .lc-add svg.k-i { width: 18px; height: 18px; }
+.arcadia.plasma .library .lc-add:hover { background: var(--hov); box-shadow: inset 0 0 0 1px var(--accent); }
+.arcadia.plasma .library .lc-add:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px var(--accent); }
+.arcadia.plasma .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 256px; min-height: 168px; max-height: 100%; padding: 10px 10px 12px; overflow: hidden; border-radius: 5px; box-shadow: 0 0 0 1px var(--ring); color: var(--k-fg); background: var(--card-ground, linear-gradient(120deg, light-dark(oklch(from var(--card-color) .72 min(c, .13) calc(h - 25)), oklch(from var(--card-color) .43 min(c, .12) calc(h - 14))), light-dark(oklch(from var(--card-color) .76 min(c, .11) calc(h + 40)), oklch(from var(--card-color) .45 min(c, .13) calc(h + 40))))); }
 .arcadia.plasma .lib-card.active { box-shadow: 0 0 0 1px var(--accent), 0 0 0 3px var(--accent); }
 .plasma .lc-head { flex: none; display: flex; align-items: center; gap: 4px; height: 34px; padding: 0 4px 0 6px; border-radius: 5px 5px 0 0; border-bottom: 1px solid var(--head-line); background: var(--head); cursor: grab; }
 .plasma .lc-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; height: 26px; padding: 0 5px; border-radius: 5px; outline: none; }

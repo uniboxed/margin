@@ -1,6 +1,6 @@
 /* Menus: a white card of plain rows, 14 px words with a thin icon before each, a hairline between groups that stops short of the edge. */
 .airbnb .menu-slot:focus { outline: none; }
-.airbnb .tab-menu { box-sizing: border-box; min-width: min(228px, 100vw - 8px); max-width: min(320px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 8px 0; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border-radius: 12px; background: var(--a-raised); box-shadow: var(--a-lift-menu); color: var(--a-ink); font-family: var(--k-font); -webkit-font-smoothing: antialiased; }
+.airbnb .tab-menu { box-sizing: border-box; min-width: min(228px, 100vw - 8px); max-width: min(400px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 8px 0; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border-radius: 12px; background: var(--a-raised); box-shadow: var(--a-lift-menu); color: var(--a-ink); font-family: var(--k-font); -webkit-font-smoothing: antialiased; }
 .airbnb .tab-menu.child { position: absolute; width: max-content; }
 .airbnb m-menu:not([m-stacked]) .child :is(.menu-item[data-icon=return], .menu-item[data-icon=return] + .menu-separator) { display: none; }
 .airbnb m-menu[m-stacked] { visibility: hidden; }

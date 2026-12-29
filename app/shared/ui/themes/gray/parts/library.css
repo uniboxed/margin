@@ -50,8 +50,13 @@
 .gray .lib-empty-text { margin: 0; max-width: 240px; color: var(--quiet); }
 .arcadia.gray .lib-empty svg.lib-x { display: inline-block; width: 16px; height: 16px; margin: 0 3px; vertical-align: -4px; background: var(--face); box-shadow: var(--thin-up); }
 /* Spaces: a window for each across the page's room, the one shown with a navy caption, the others' gray. */
-.gray .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 14px; overflow: auto hidden; background: var(--desk); box-shadow: var(--down); }
-.gray .lib-card { position: relative; flex: none; display: flex; flex-direction: column; width: 236px; height: 100%; overflow: hidden; }
+.arcadia.gray { --lib-step: 248px; --lib-rest: 173px; }
+.gray .lib-spaces { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 12px; padding: 14px; overflow: auto hidden; background: var(--desk); box-shadow: var(--down); }
+/* After the last, a new one. */
+.gray .lc-new { flex: none; }
+.arcadia.gray .library .lc-add { display: grid; place-items: center; box-sizing: border-box; width: 26px; height: 24px; margin-top: 1px; padding: 0; min-width: 0; }
+.arcadia.gray .library .lc-add svg.k-i { width: 14px; height: 14px; }
+.gray .lib-card { position: relative; flex: none; display: flex; flex-direction: column; width: 236px; min-height: 168px; max-height: 100%; overflow: hidden; }
 .gray .lc-head { position: relative; padding-left: 0; cursor: default; }
 .gray .lc-open { flex: 1; display: flex; align-items: center; gap: 5px; min-width: 0; height: 100%; padding-left: 4px; outline: 0; color: inherit; }
 .gray .lc-open:focus-visible { outline: 1px dotted currentColor; outline-offset: -2px; }
@@ -68,6 +73,7 @@
 .gray .lib-card .editor { margin: 0; padding: 0; box-shadow: none; }
 .gray .lib-card .editor > .g-cap { display: none; }
 .gray .lc-list { position: relative; flex: 1; min-height: 0; margin-top: 3px; padding: 4px 3px; overflow-x: hidden; }
+.gray .lib-card[m-grounded] > .lc-list { margin: 9px 6px 6px; }
 .gray .lc-row { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 5px 0 calc(5px + min(var(--depth, 0) * 18px, 40%)); }
 .gray .lc-row > :is(.fav, .avatar) { flex: none; width: 16px; height: 16px; border-radius: 0; object-fit: contain; }
 .gray .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -81,7 +87,7 @@
 /* Moved by its title bar: over the others, which make room at once. */
 .gray.m-drag-space .lib-card.m-dragging { z-index: 1; opacity: .85; }
 .gray .lc-rule { flex: 1; height: 2px; background: var(--etched); }
-.arcadia.gray[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia.gray[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
 .arcadia.gray.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; box-shadow: 0 -2px var(--frame); }
 .arcadia.gray[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
 /* Beside Margin's toolbar: its own title bar, and everything else under it. */

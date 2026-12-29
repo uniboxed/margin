@@ -367,11 +367,12 @@ export function installSwipe(rt: Rt) {
   // frame, as it does once the Library has gone, and the Library slides off it (`back`, `ontoSidebar`). With the pointer
   // anywhere else it's put away as the Library begins to go, and nothing comes after it.
   let alone: { near: number, far: number, top: number, bottom: number, theme: string } | null = null; // the page's insets with the sidebar hidden, as last seen
-  let pointerX: number | null = null; // where the pointer was last, across the window (null: not known)
-  for (const type of ['pointermove', 'pointerdown', 'wheel']) rt.listen(container, type, (e: MouseEvent) => { pointerX = e.clientX; }, { capture: true, passive: true });
-  function onSidebar(root: HTMLElement) {
-    const box = root.getBoundingClientRect(), its = (view.marked('m-swipe', 'spaces')[0] as HTMLElement | undefined)?.offsetWidth ?? 0;
-    return pointerX === null || (libEnd() < 0 ? pointerX - box.left : box.right - pointerX) <= its;
+  function onSidebar() {
+    const at = rt.behaviors.peek?.kept()?.at;
+    if (!at) return true;
+    if (at.by === 'gone') return false;
+    const width = (view.marked('m-swipe', 'spaces')[0] as HTMLElement | undefined)?.offsetWidth ?? 0;
+    return (libEnd() < 0 ? at.x : container.clientWidth - at.x) <= width;
   }
   function ontoSidebar(root: HTMLElement) {
     const shelf = root.querySelector<HTMLElement>('.library'), was = view.pageEl?.getBoundingClientRect();
@@ -412,7 +413,7 @@ export function installSwipe(rt: Rt) {
       return;
     }
     const begins = !root.hasAttribute('m-library-swipe');
-    if (begins && s.libOpen && rt.behaviors.peek?.reason() === 'hover' && !onSidebar(root)) rt.behaviors.peek.hide();
+    if (begins && s.libOpen && rt.behaviors.peek?.reason() === 'hover' && !onSidebar()) rt.behaviors.peek.hide();
     const under = begins ? sidebarUnder(rt.ui, rt.state) : 'open';
     if (under !== 'open' && !s.libOpen) { const at = edges(s); if (at) alone = { ...at, theme: rt.themeInfo.id }; }
     // (The page's place before the Library moves it: measured once, before its first progress, and before its rows are drawn, or
@@ -1108,9 +1109,12 @@ export function installSwipe(rt: Rt) {
   // 1 Spaces) frame by frame, read by the theme for both; each frame the page's place reported in it and the host told
   // once that it moves, as the Library's own slide (`setLibrary`), so a hosted window follows it live; over, both taken
   // off (the theme's `library-wide` says where it rests). At once with less motion, or while a swipe is under way.
-  let wide: { from: number, to: number, drawn: number, at: number, curve: { duration: number, points: number[] }, frame: number, base: [number, number] | null, resizing: boolean } | null = null;
+  // A card more or less in Spaces moves the same edge, by the same slide (`slideCards`, `m-library-wide-slide="cards"`):
+  // the progress stays 1 and `--m-library-cards` is how many cards wide it is, on its way from one count to the other.
+  type Wide = { cards: boolean, from: number, to: number, drawn: number, at: number, curve: { duration: number, points: number[] }, frame: number, base: [number, number] | null, resizing: boolean, each?: (k: number) => void };
+  let wide: Wide | null = null;
   const placeNow = () => { const g = view.measure(); return g ? [g.insets.left, g.insets.right] as [number, number] : null; };
-  function wideAt(w: NonNullable<typeof wide>, now: number) {
+  function wideAt(w: Wide, now: number) {
     // (Its clock from its first frame: the section's own first draw (Spaces' cards) can take a frame or more, and a
     // clock started before it had the hosted window run ahead of the panel still drawing the old section: Tirth's
     // screen, 2026-11-26, a frame with Maps at ~1100 pt and the Archive still drawn at 417.)
@@ -1118,11 +1122,13 @@ export function installSwipe(rt: Rt) {
     const t = (now - w.at) / Math.max(1, w.curve.duration);
     return t >= 1 ? w.to : w.from + (w.to - w.from) * easeAt(w.curve.points, t);
   }
-  function drawWide(w: NonNullable<typeof wide>, q: number) {
+  function drawWide(w: Wide, q: number) {
     const root = view.rootElement() as HTMLElement | null;
     if (!root) return;
-    w.drawn = Math.round(Math.max(0, Math.min(1, q)) * 1000) / 1000;
-    root.style.setProperty('--m-library-wide-progress', String(w.drawn));
+    w.drawn = Math.round((w.cards ? Math.max(0, q) : Math.max(0, Math.min(1, q))) * 1000) / 1000;
+    if (w.cards) root.style.setProperty('--m-library-cards', String(w.drawn));
+    root.style.setProperty('--m-library-wide-progress', w.cards ? '1' : String(w.drawn));
+    w.each?.(w.to === w.from ? 1 : (q - w.from) / (w.to - w.from));
     if (!w.resizing && w.base) {
       const now = placeNow();
       if (now && (now[0] !== w.base[0] || now[1] !== w.base[1])) { w.resizing = true; pageMoving(true); }
@@ -1137,25 +1143,15 @@ export function installSwipe(rt: Rt) {
     const root = view.rootElement() as HTMLElement | null;
     root?.removeAttribute('m-library-wide-slide');
     root?.style.removeProperty('--m-library-wide-progress');
+    root?.style.removeProperty('--m-library-cards');
     view.flushLayout();
     if (w.resizing) pageMoving(false);
   }
-  function slideWide(to: boolean) {
-    const root = view.rootElement() as HTMLElement | null;
-    const target = to ? 1 : 0;
-    // A reversal can arrive between paints. Start at the drawn edge, without
-    // taking another step in the old direction while switching sections.
-    const from = wide?.drawn ?? 1 - target;
-    const keep = wide ? { base: wide.base, resizing: wide.resizing } : null;
-    if (wide) { cancelAnimationFrame(wide.frame); wide = null; }
-    const reduced = !!doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (!root || swiping || reduced || !rt.ui.library?.open) {
-      if (keep) { wide = { from, drawn: from, to: target, at: 0, curve: { duration: 0, points: [] }, frame: 0, ...keep }; endWide(); }
-      return false;
-    }
-    const w = { from, drawn: from, to: target, at: 0, curve: switchEasing(), frame: 0, base: keep ? keep.base : placeNow(), resizing: keep?.resizing ?? false };
+  const wideStill = () => !!swiping || !rt.ui.library?.open || !!doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  function startWide(kind: 'in' | 'out' | 'cards', from: number, to: number, keep: Pick<Wide, 'base' | 'resizing'> | null, each?: Wide['each']) {
+    const w: Wide = { cards: kind === 'cards', from, drawn: from, to, at: 0, curve: switchEasing(), frame: 0, base: keep ? keep.base : placeNow(), resizing: keep?.resizing ?? false, each };
     wide = w;
-    root.setAttribute('m-library-wide-slide', target ? 'in' : 'out');
+    view.rootElement()?.setAttribute('m-library-wide-slide', kind);
     drawWide(w, from);
     const step = (now: number) => {
       if (wide !== w) return;
@@ -1169,6 +1165,29 @@ export function installSwipe(rt: Rt) {
       w.frame = requestAnimationFrame(step);
     };
     w.frame = requestAnimationFrame(step);
+  }
+  function slideWide(to: boolean) {
+    const target = to ? 1 : 0;
+    // A reversal can arrive between paints. Start at the drawn edge, without
+    // taking another step in the old direction while switching sections.
+    // (Out of a slide of the cards': from the width it has come to, `--m-library-cards` left where it is.)
+    const was = wide, from = was && !was.cards ? was.drawn : 1 - target;
+    const keep = was ? { base: was.base, resizing: was.resizing } : null;
+    if (was) { cancelAnimationFrame(was.frame); wide = null; }
+    if (!view.rootElement() || wideStill()) {
+      if (keep) { wide = { cards: false, from, drawn: from, to: target, at: 0, curve: { duration: 0, points: [] }, frame: 0, ...keep }; endWide(); }
+      return false;
+    }
+    startWide(target ? 'in' : 'out', from, target, keep);
+    return true;
+  }
+  // Spaces `from` cards wide, drawn with `to` next: called before they are drawn, so its edge slides from where it is.
+  // `each`: called with how far it has come (0 to 1) as each frame is drawn. False, nothing slid: it's as wide at once.
+  function slideCards(from: number, to: number, each?: (k: number) => void) {
+    if (wide && !wide.cards || from === to || !view.rootElement() || wideStill()) return false;
+    const was = wide;
+    if (was) cancelAnimationFrame(was.frame);
+    startWide('cards', was?.drawn ?? from, to, was, each);
     return true;
   }
 
@@ -1182,8 +1201,7 @@ export function installSwipe(rt: Rt) {
     slideWide,
     /** The Library sliding by itself: whether it's open once that's over (null: it isn't). */
     libraryTo: () => (swiping?.settling ? swiping.libTo : null),
-    /** Where the pointer is, from a host whose page doesn't hear it move (runtime.hostHover). */
-    pointerAt(x: number) { pointerX = x; },
+    slideCards,
     /** The request its own switch (`switchOwn`) to `spaceId` is: the one its settle already sent (that space asked of
      *  the copy as it slid in, Margin.app showing its item), which the switch takes rather than asking again (each ask
      *  shows the item again: a second Safari show of the same tab a slide later). Null for any other switch. */

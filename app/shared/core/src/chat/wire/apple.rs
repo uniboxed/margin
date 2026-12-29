@@ -1,0 +1,524 @@
+//! The system's own model on this Mac. It has little room and does one thing at a time well, so it isn't given the
+//! instructions and the block: it gets short forms with closed lists, held by the system so they can't come out wrong,
+//! one after another, and Margin writes the block for it. From there on nothing knows who answered.
+
+use std::sync::Arc;
+
+use serde_json::{Value, json};
+
+use super::{Heard, Launch, Out, Question, Setup, Trouble, Wire};
+use crate::brief::ai::schema::check;
+use crate::chat::carry::COLORS;
+use crate::chat::facts::Facts;
+use crate::chat::own::SMALL;
+use crate::json::{self, Object};
+
+const SMALL_CHANGE: &str = "a small change to one or two things";
+const WHOLE_LOOK: &str = "a whole look: a mood, a place, a style, a brand";
+const TAKE_BACK: &str = "take back an earlier change";
+const OTHER: &str = "something else";
+
+/// What else it can do, a form each.
+const DOES: [&str; 7] = [
+    "answer a question",
+    "open a page or search the web",
+    "close tabs",
+    "go to a tab",
+    "make a space",
+    "change a setting",
+    "none of these",
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum At {
+    Rest,
+    Kind,
+    Pick,
+    Fits,
+    Make,
+    Back,
+    Which,
+    Answer,
+    Open,
+    Close,
+    Go,
+    Space,
+    Setting,
+}
+
+pub struct Apple {
+    setup: Setup,
+    facts: Arc<Facts>,
+    q: Question,
+    at: At,
+    /// The form asked, to check the answer against.
+    form: Value,
+    /// A change picked, until it's said to fit.
+    picked: Object,
+}
+
+impl Apple {
+    pub fn new(setup: Setup) -> Apple {
+        let facts = crate::chat::facts::now();
+        Apple { setup, facts, q: Question::default(), at: At::Rest, form: Value::Null, picked: Object::new() }
+    }
+
+    #[cfg(test)]
+    pub fn with(setup: Setup, facts: Arc<Facts>) -> Apple {
+        Apple { facts, ..Apple::new(setup) }
+    }
+
+    fn form(&mut self, at: At, system: &str, prompt: String, fields: Vec<(&str, Value)>) -> Out {
+        let required: Vec<&str> = fields.iter().map(|(k, _)| *k).collect();
+        let properties: Object = fields.iter().map(|(k, v)| ((*k).to_owned(), v.clone())).collect();
+        self.at = at;
+        self.form =
+            json!({ "type": "object", "properties": properties, "required": required, "additionalProperties": false });
+        Out::Apple(json!({ "system": system, "prompt": prompt, "schema": self.form }))
+    }
+
+    fn wish(&self) -> String {
+        // (A long wish leaves no room for the answer.)
+        crate::chat::cut(&self.q.wish, 600)
+    }
+
+    fn values(&self, field: &str) -> Vec<String> {
+        self.facts.field(field).map_or_else(Vec::new, |f| f.values.iter().map(|c| c.id.clone()).collect())
+    }
+
+    fn names(&self) -> Vec<&'static str> {
+        let mut all: Vec<&str> = SMALL.iter().filter(|s| s.is_here(&self.facts)).map(|s| s.name).collect();
+        all.push(OTHER);
+        all
+    }
+
+    fn pick(&mut self) -> Out {
+        let names = self.names();
+        let list = json!({ "type": "array", "maxItems": 6, "description": "what the person asks for, no others", "items": { "type": "string", "enum": names } });
+        let wish = self.wish();
+        self.form(
+            At::Pick,
+            "A person says how a Mac app with tabs in a sidebar should look different. Pick the changes they ask for from the list. Pick as few as possible: one is often enough.",
+            wish,
+            vec![("changes", list)],
+        )
+    }
+
+    fn make(&mut self) -> Out {
+        let colors: Vec<&str> = COLORS.iter().map(|(n, _)| *n).collect();
+        let one = |words: Vec<String>, about: &str| json!({ "type": "string", "enum": words, "description": about });
+        let owned = |l: &[&str]| l.iter().map(|s| (*s).to_owned()).collect::<Vec<String>>();
+        // (Only what's drawn in this version is in the lists.)
+        let only = |field: &str, pairs: &[(&str, &str)]| -> Vec<String> {
+            let here = self.values(field);
+            pairs.iter().filter(|(_, v)| here.iter().any(|h| h == v)).map(|(w, _)| (*w).to_owned()).collect()
+        };
+        let mut fields = vec![
+            (
+                "scene",
+                json!({ "type": "string", "maxLength": 300, "description": "one sentence: what this looks like, its light, its materials and its two or three main colors" }),
+            ),
+            ("ground", one(owned(&colors), "the largest color of that scene")),
+            (
+                "accent",
+                one(owned(&colors), "the color in that scene that stands out most, for buttons; never the largest one"),
+            ),
+            (
+                "light",
+                one(
+                    owned(&["light by day, dark at night", "always light", "always dark"]),
+                    "always dark only for a night, a film, a dark room",
+                ),
+            ),
+        ];
+        for (name, field, pairs, about) in [
+            ("font", "font", FONTS, "its lettering"),
+            ("corners", "corners", CORNERS, "its corners"),
+            ("room", "rows", ROOMS, "how much space there is"),
+            ("pattern", "pattern", PATTERNS, "a quiet pattern on the background"),
+        ] {
+            let words = only(field, pairs);
+            if words.len() > 1 {
+                fields.push((name, one(words, about)));
+            }
+        }
+        fields.push(("name", json!({ "type": "string", "maxLength": 40, "description": "a name of two or three words, without any brand or person" })));
+        let prompt = format!("The person says: \"{}\"", self.wish());
+        self.form(
+            At::Make,
+            "You design how a Mac app looks: a window with a sidebar of tabs beside web pages. A person names a mood, a place, a thing or a style. First picture it, then fill in the form so the app feels like it.",
+            prompt,
+            fields,
+        )
+    }
+
+    fn back(&mut self) -> Out {
+        let mut names: Vec<String> = self.q.changes.iter().map(|(_, n)| n.clone()).collect();
+        names.dedup();
+        names.push("none of these".into());
+        let list = json!({ "type": "array", "maxItems": 12, "items": { "type": "string", "enum": names } });
+        let wish = self.wish();
+        self.form(
+            At::Back,
+            "A person wants some changes to a theme taken back. Say which ones.",
+            wish,
+            vec![("changes", list)],
+        )
+    }
+
+    fn which(&mut self) -> Out {
+        let app = self.setup.app.clone();
+        let wish = self.wish();
+        self.form(
+            At::Which,
+            &format!(
+                "A person types a wish to {app}, a Mac app with their tabs in a sidebar. Say what kind of wish it is."
+            ),
+            wish,
+            vec![("kind", json!({ "type": "string", "enum": DOES }))],
+        )
+    }
+
+    fn answer(&mut self) -> Out {
+        let lines = self.q.lines.join("\n");
+        let app = self.setup.app.clone();
+        let prompt = format!("{lines}\n\nThe question: {}", self.wish());
+        self.form(
+            At::Answer,
+            &format!("Answer a question about {app}, a Mac app, from these lines and nothing else. If they don't say it, known is false."),
+            prompt,
+            vec![
+                ("known", json!({ "type": "boolean", "description": "true only if the lines answer it" })),
+                ("answer", json!({ "type": "string", "maxLength": 400, "description": "one or two short sentences, in the question's language" })),
+            ],
+        )
+    }
+
+    /// The ids in the state's lines that begin so.
+    fn ids(&self, signs: &[char]) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for word in self.q.state.split(|c: char| !c.is_alphanumeric()) {
+            let mut chars = word.chars();
+            let first = chars.next().is_some_and(|c| signs.contains(&c));
+            if first && word.len() > 1 && chars.all(|c| c.is_ascii_digit()) && !out.iter().any(|o| o == word) {
+                out.push(word.to_owned());
+            }
+        }
+        out.truncate(24);
+        out
+    }
+
+    fn tabs(&mut self, at: At) -> Option<Out> {
+        let ids = self.ids(&['t', 'p', 'v']);
+        if ids.is_empty() {
+            return None;
+        }
+        let most = if at == At::Go { 1 } else { 12 };
+        let list = json!({ "type": "array", "maxItems": most, "items": { "type": "string", "enum": ids } });
+        let prompt = format!("{}\n\nThe person says: {}", self.q.state, self.wish());
+        let ask = if at == At::Go {
+            "Say which tab the person wants to go to."
+        } else {
+            "Say which tabs the person wants closed. Only the ones they mean."
+        };
+        Some(self.form(at, ask, prompt, vec![("ids", list)]))
+    }
+
+    fn setting(&mut self) -> Option<Out> {
+        let ids: Vec<String> = self
+            .q
+            .lines
+            .iter()
+            .filter_map(|l| l.strip_prefix('['))
+            .filter_map(|l| l.split_once(']'))
+            .map(|(id, _)| id.to_owned())
+            .collect();
+        if ids.is_empty() {
+            return None;
+        }
+        let prompt = format!("{}\n\nThe person says: {}", self.q.lines.join("\n"), self.wish());
+        Some(self.form(
+            At::Setting,
+            "Say which setting the person wants changed, and to which of its values.",
+            prompt,
+            vec![
+                ("setting", json!({ "type": "string", "enum": ids })),
+                ("value", json!({ "type": "string", "maxLength": 60, "description": "one of the values in its line" })),
+            ],
+        ))
+    }
+
+    /// The step, as a block, and the answer's end.
+    fn step(&mut self, step: Object) -> Vec<Heard> {
+        self.at = At::Rest;
+        vec![Heard::Words(format!("{}\n{}\n```", self.setup.opening, Value::Object(step))), Heard::Finished]
+    }
+
+    fn say(&mut self, words: &str) -> Vec<Heard> {
+        self.at = At::Rest;
+        vec![Heard::Words(words.to_owned()), Heard::Finished]
+    }
+
+    fn cant(&mut self) -> Vec<Heard> {
+        self.say("That's more than the AI on this Mac can do. Another AI could.")
+    }
+}
+
+const FONTS: &[(&str, &str)] = &[
+    ("plain", "system"),
+    ("rounded", "rounded"),
+    ("serif", "serif"),
+    ("typewriter", "typewriter"),
+    ("handwritten", "handwritten"),
+    ("mono", "mono"),
+    ("condensed", "condensed"),
+    ("pixel", "pixel"),
+];
+const CORNERS: &[(&str, &str)] =
+    &[("square", "square"), ("slightly round", "less"), ("round", "normal"), ("very round", "more")];
+const ROOMS: &[(&str, &str)] = &[("tight", "compact"), ("normal", "normal"), ("roomy", "roomy")];
+const PATTERNS: &[(&str, &str)] = &[
+    ("none", "none"),
+    ("grain", "grain"),
+    ("dots", "dots"),
+    ("grid", "grid"),
+    ("stripes", "stripes"),
+    ("paper", "paper"),
+    ("gingham", "gingham"),
+    ("wood", "wood"),
+    ("linen", "linen"),
+    ("stars", "stars"),
+];
+
+fn word<'a>(pairs: &[(&str, &'a str)], said: Option<&Value>) -> Option<&'a str> {
+    let said = json::string(said)?;
+    pairs.iter().find(|(w, _)| *w == said).map(|(_, v)| *v)
+}
+
+impl Wire for Apple {
+    fn launch(&self) -> Option<Launch> {
+        None
+    }
+
+    fn begin(&mut self) -> Vec<Out> {
+        vec![]
+    }
+
+    fn ask(&mut self, q: &Question) -> Vec<Out> {
+        // (What came of its own step isn't asked about again: the card has said it.)
+        if q.wish.is_empty() {
+            return vec![Out::Apple(json!({ "rest": true }))];
+        }
+        self.q = q.clone();
+        self.picked = Object::new();
+        let wish = self.wish();
+        vec![self.form(
+            At::Kind,
+            "A person types a wish about how an app should look. A name alone, like a film or a brand, is a look they want. Say what kind of wish it is.",
+            wish,
+            vec![("kind", json!({ "type": "string", "enum": [SMALL_CHANGE, WHOLE_LOOK, TAKE_BACK, "not about how the app looks"] }))],
+        )]
+    }
+
+    fn stop(&mut self) -> Vec<Out> {
+        self.at = At::Rest;
+        vec![Out::Drop]
+    }
+
+    /// `{ answer: "…" }` (a JSON text in the form asked for), or `{ failed: "off|loading|refused|…" }`.
+    fn heard(&mut self, message: &str, out: &mut Vec<Out>) -> Vec<Heard> {
+        let Ok(v) = serde_json::from_str::<Value>(message) else { return vec![] };
+        if json::boolean(v.get("rest")) == Some(true) {
+            return vec![Heard::Finished];
+        }
+        if self.at == At::Rest {
+            return vec![];
+        }
+        if let Some(why) = json::string(v.get("failed")) {
+            self.at = At::Rest;
+            return vec![Heard::Trouble(match why {
+                "refused" => Trouble::Refused,
+                "off" => Trouble::SignedOut,
+                "loading" => Trouble::Busy,
+                other => Trouble::Other(crate::brief::ai::their_words(other)),
+            })];
+        }
+        let answer = match v.get("answer") {
+            Some(Value::String(s)) => serde_json::from_str(s).unwrap_or(Value::Null),
+            Some(other) => other.clone(),
+            None => return vec![],
+        };
+        if check(&self.form, &answer).is_err() {
+            return self.cant();
+        }
+        let list = |k: &str| -> Vec<String> {
+            json::array(answer.get(k)).into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect()
+        };
+        match self.at {
+            At::Kind => {
+                let next = match json::string(answer.get("kind")) {
+                    Some(SMALL_CHANGE) => self.pick(),
+                    Some(WHOLE_LOOK) => self.make(),
+                    Some(TAKE_BACK) if self.q.changes.is_empty() => self.which(),
+                    Some(TAKE_BACK) => self.back(),
+                    _ => self.which(),
+                };
+                out.push(next);
+                vec![]
+            }
+            At::Pick => {
+                let mut all = Object::new();
+                for name in list("changes") {
+                    if let Some(s) = SMALL.iter().find(|s| s.name == name) {
+                        for (k, v) in s.step() {
+                            // (Two for one field: the first one said counts.)
+                            all.entry(k).or_insert(v);
+                        }
+                    }
+                }
+                if all.is_empty() {
+                    out.push(self.which());
+                    return vec![];
+                }
+                let names: Vec<String> = list("changes").into_iter().filter(|n| n != OTHER).collect();
+                self.picked = all;
+                let prompt = format!("The person says: \"{}\"\nThe change: {}", self.wish(), names.join(", "));
+                out.push(self.form(
+                    At::Fits,
+                    "A person asked for a change to how an app looks. The app found one it can make. Say whether it is what they asked for.",
+                    prompt,
+                    vec![("does_it", json!({ "type": "boolean", "description": "true if this change is what the person asked for; false if they asked for something else" }))],
+                ));
+                vec![]
+            }
+            At::Fits => {
+                if json::boolean(answer.get("does_it")) == Some(true) {
+                    let step = std::mem::take(&mut self.picked);
+                    return self.step(step);
+                }
+                self.cant()
+            }
+            At::Make => {
+                let mut step = Object::new();
+                step.insert("do".into(), "make_theme".into());
+                let name =
+                    json::string(answer.get("name")).map(str::trim).filter(|n| !n.is_empty()).unwrap_or("My Theme");
+                step.insert("name".into(), crate::chat::cut(name, 40).into());
+                for k in ["ground", "accent"] {
+                    if let Some(c) = json::string(answer.get(k)) {
+                        step.insert(k.into(), c.into());
+                    }
+                }
+                // (The same color twice would leave its buttons unseen: the theme's own accent then.)
+                if step.get("ground") == step.get("accent") {
+                    step.remove("accent");
+                }
+                let light = match json::string(answer.get("light")) {
+                    Some("always light") => "light",
+                    Some("always dark") => "dark",
+                    _ => "auto",
+                };
+                step.insert("light".into(), light.into());
+                for (k, field, pairs) in [
+                    ("font", "font", FONTS),
+                    ("corners", "corners", CORNERS),
+                    ("room", "rows", ROOMS),
+                    ("pattern", "pattern", PATTERNS),
+                ] {
+                    if let Some(v) = word(pairs, answer.get(k)) {
+                        step.insert(field.into(), v.into());
+                    }
+                }
+                self.step(step)
+            }
+            At::Back => {
+                let named = list("changes");
+                let ids: Vec<Value> = self
+                    .q
+                    .changes
+                    .iter()
+                    .filter(|(_, n)| named.contains(n))
+                    .map(|(id, _)| Value::from(id.clone()))
+                    .collect();
+                if ids.is_empty() {
+                    return self.cant();
+                }
+                self.step(json!({ "do": "take_back", "changes": ids }).as_object().cloned().unwrap_or_default())
+            }
+            At::Which => {
+                let kind = json::string(answer.get("kind")).unwrap_or("").to_owned();
+                let next = match DOES.iter().position(|d| *d == kind) {
+                    Some(0) => (!self.q.lines.is_empty()).then(|| self.answer()),
+                    Some(1) => {
+                        let wish = self.wish();
+                        Some(self.form(
+                            At::Open,
+                            "Say what to open: a web address the person wrote, or the words to search the web for.",
+                            wish,
+                            vec![("what", json!({ "type": "string", "maxLength": 300 }))],
+                        ))
+                    }
+                    Some(2) => self.tabs(At::Close),
+                    Some(3) => self.tabs(At::Go),
+                    Some(4) => {
+                        let wish = self.wish();
+                        Some(self.form(
+                            At::Space,
+                            "A space holds tabs that belong together. Give the one the person wants a short name and a color that fits.",
+                            wish,
+                            vec![
+                                ("name", json!({ "type": "string", "maxLength": 40 })),
+                                ("color", json!({ "type": "string", "enum": ["purple", "blue", "green", "yellow", "orange", "red", "pink", "gray"] })),
+                            ],
+                        ))
+                    }
+                    Some(5) => self.setting(),
+                    _ => None,
+                };
+                match next {
+                    Some(form) => {
+                        out.push(form);
+                        vec![]
+                    }
+                    None => self.cant(),
+                }
+            }
+            At::Answer => {
+                let words = json::string(answer.get("answer")).unwrap_or("").trim().to_owned();
+                if json::boolean(answer.get("known")) == Some(true) && !words.is_empty() {
+                    self.say(&words)
+                } else {
+                    self.say("I don't know.")
+                }
+            }
+            At::Open => {
+                let what = json::string(answer.get("what")).unwrap_or("").trim().to_owned();
+                if what.is_empty() {
+                    return self.cant();
+                }
+                self.step(json!({ "do": "open", "what": [what] }).as_object().cloned().unwrap_or_default())
+            }
+            At::Close | At::Go => {
+                let ids = list("ids");
+                if ids.is_empty() {
+                    return self.say("I couldn't find that tab.");
+                }
+                let step = if self.at == At::Close {
+                    json!({ "do": "close", "ids": ids })
+                } else {
+                    json!({ "do": "open", "what": ids })
+                };
+                self.step(step.as_object().cloned().unwrap_or_default())
+            }
+            At::Space => {
+                let step = json!({ "do": "make_space", "name": answer["name"], "color": answer["color"] });
+                self.step(step.as_object().cloned().unwrap_or_default())
+            }
+            At::Setting => {
+                let step = json!({ "do": "change_setting", "setting": answer["setting"], "value": answer["value"] });
+                self.step(step.as_object().cloned().unwrap_or_default())
+            }
+            At::Rest => vec![],
+        }
+    }
+}

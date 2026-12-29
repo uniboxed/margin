@@ -4,17 +4,19 @@
 .arcadia.omarchy .margin-sidebar .top.top { display: block; height: 0; margin: 0; overflow: visible; }
 :where(.omarchy) .bar-line { position: absolute; z-index: 3; top: 0; left: var(--k-x); width: var(--o-w); height: 26px; display: flex; align-items: center; padding: 0 100px 0 34px; background: var(--o-bg); font-size: 12px; line-height: 26px; }
 .arcadia:where(.omarchy)[data-side="right"] .bar-line { padding: 0 126px 0 8px; }
-.arcadia:where(.omarchy):is([data-sidebar="hidden"], [data-sidebar="peek"]) .bar-line { left: 0; padding: 0 86px 0 30px; background: none; }
-.arcadia:where(.omarchy)[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .bar-line { padding: 0 112px 0 4px; }
+.arcadia:where(.omarchy):is([data-sidebar="hidden"], [data-sidebar="peek"]) .bar-line { left: 0; padding: 0 70px 0 30px; background: none; }
+.arcadia.omarchy:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .window-button { width: 22px; }
+.arcadia.omarchy:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces[m-crowded] .chip-new { display: none; }
+.arcadia:where(.omarchy)[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .bar-line { padding: 0 96px 0 4px; }
 .arcadia.omarchy .margin-sidebar .strip .keep-open.keep-open { position: absolute; z-index: 4; top: 0; left: calc(var(--k-x) + 8px); right: auto; }
 .arcadia.omarchy[data-side="right"] .margin-sidebar .strip .keep-open.keep-open { left: auto; right: 100px; }
 .arcadia.omarchy:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .keep-open.keep-open { left: 4px; }
-.arcadia.omarchy[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .keep-open.keep-open { left: auto; right: 86px; }
+.arcadia.omarchy[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .keep-open.keep-open { left: auto; right: 70px; }
 .arcadia:where(.omarchy)[data-side="right"] .toggle-icon { scale: -1 1; }
 
 /* The window's buttons: line signs, 26 square, the fill under the pointer, close's red. */
 .arcadia.omarchy .margin-sidebar .window-controls { position: absolute; z-index: 4; top: 0; right: calc(100% - var(--k-x) - var(--o-w) + 8px); display: flex; width: 78px; min-width: 0; height: 26px; margin: 0; padding: 0; visibility: visible; }
-.arcadia.omarchy:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .window-controls { right: 4px; }
+.arcadia.omarchy:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .window-controls { right: 4px; width: 66px; }
 .arcadia.omarchy .margin-sidebar .window-controls:empty { display: none; }
 .arcadia.omarchy .window-button { width: 26px; height: 26px; border-radius: 0; color: var(--o-fg); }
 .arcadia.omarchy .window-button svg { width: 16px; height: 16px; border-radius: 0; background: none; outline: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: square; stroke-linejoin: miter; }
@@ -41,10 +43,11 @@
 /* The menu mark: three tiles, our own. */
 :where(.omarchy) .mark svg { width: 16px; height: 16px; fill: currentColor; }
 
-/* The spaces: 24 wide a number, two digits too; the one in front a square of 10; more than the bar has room for: they scroll. */
+/* The spaces: 24 wide a number, two digits too; the one in front a square of 10; more than the bar has room for: they scroll.
+   (Out over the page a little closer, the next free number left out when full: + is at the foot.) */
 .arcadia.omarchy .margin-sidebar .spaces { flex: 0 1 auto; display: flex; justify-content: flex-start; min-width: 0; height: 26px; overflow: auto hidden; scrollbar-width: none; overscroll-behavior: contain; counter-reset: space; }
-.arcadia.omarchy .margin-sidebar .chip { flex: none; display: block; min-width: 24px; max-width: none; width: auto; height: 26px; margin: 0; padding: 0; color: var(--o-fg); font-size: 12px; line-height: 26px; counter-increment: space; }
-:where(.omarchy) .margin-sidebar .chip-face { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 24px; height: 26px; }
+.arcadia.omarchy .margin-sidebar .chip { flex: 0 1 24px; display: block; min-width: 20px; max-width: none; width: auto; height: 26px; margin: 0; padding: 0; color: var(--o-fg); font-size: 12px; line-height: 26px; counter-increment: space; }
+:where(.omarchy) .margin-sidebar .chip-face { display: flex; align-items: center; justify-content: center; gap: 6px; height: 26px; }
 :where(.omarchy) .margin-sidebar .chip:not(.active):hover { background: var(--o-hover); }
 :where(.omarchy) .margin-sidebar .chip:active { background: var(--o-press); }
 :where(.omarchy) .margin-sidebar .chip-front { display: none; flex: none; width: 10px; height: 10px; background: currentColor; }

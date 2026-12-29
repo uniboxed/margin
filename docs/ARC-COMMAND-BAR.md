@@ -691,8 +691,9 @@ Each step its own branch, tests in both engines, the gate once before main.
   commands only, all of them in the catalogue's order before anything is typed.
 - **Ranking (basic, step 6 replaces it):** outside the scope, commands from two characters typed, matched when every
   typed word starts a word of the title or an alias (three letters or more: anywhere in it, or its letters in order);
-  an alias or title typed in full comes first of all; otherwise they rank among the tabs, pins and apps (a tab or pin
-  that's a clear match stays the top hit); a greyed one lower, never first. No commands with nothing typed.
+  a command typed in full by its own name comes first of all (any alias did until 2026-12-29: step 6, "Order");
+  otherwise they rank among the tabs, pins and apps (a tab or pin that's a clear match stays the top hit); a greyed one
+  lower, never first. No commands with nothing typed.
 - **Still to do:** Space as the scope's or a site's key (a setting); learning what's picked (done, step 6); Reset Tab
   and Replace Pin; New Window from the page (done, step 6); a glyph set themes can recolour without a
   filter (`iconLight` is the stopgap); a key cap for ⌘W (Margin's own close, not a setting today).
@@ -720,7 +721,11 @@ Each step its own branch, tests in both engines, the gate once before main.
     the search itself (the go row or a suggestion) picked for the text keeps a top hit off.
   - `current` (Arc's `derankCurrentItemURL`) −25; a page of search results −60.
   - Order: a command typed in full first of all, the top hit (a clear match or learned), the typed text's own row, the
-    engine's suggestions, the rest by score (six with the top hit), three archived pages; ties by last use. The top hit
+    engine's suggestions, the rest by score (six with the top hit), three archived pages; ties by last use. A command is
+    either only by its own name (since 2026-12-29): three fifths of its title or of a name of several words, or the first
+    word of a title of two ("pin"); an everyday word it's also known by ("memory", "search", "open") is searched, the
+    command right below, until it's picked for that word. A space's or folder's: with its verb and some of the name
+    ("go to new york", "pin recipes"), the name alone, of one word or more, being searched the same. The top hit
     is never the tab in front (Return would do nothing), nor a command that closes tabs or a window (`CLOSES`: only its
     words in full put it first; "cl" and Return closed the tab; since 2026-12-28); a tab or pin that fits may come first
     instead, another command not.
@@ -732,7 +737,7 @@ Each step its own branch, tests in both engines, the gate once before main.
   a pick (`palettePicked { query, key }`, ui/host-app.ts) through the normal request path (session/ui.rs → the library
   object, which learns it and tells its observers).
 - **No drift:** the core's test writes and checks `tests/fixtures/ranking.json` (its WEIGHTS and its answer, rows,
-  order and scores, for 53 cases: titles, addresses, accents, other scripts, emoji, apps, commands, the Actions scope,
+  order and scores, for 64 cases: titles, addresses, accents, other scripts, emoji, apps, commands, the Actions scope,
   learning); `tests/command-bar-ranking.test.ts` runs every case through the TypeScript and asks for the same answer and
   the same weights. Either side changed alone fails. Text is compared by UTF-16 units on both sides.
 - **Privacy:** typed text stays in Margin.app's folder; the log says counts only; Settings › Browsing has "Clear what

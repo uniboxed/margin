@@ -24,6 +24,7 @@ extension HostEngine {
         var lends = false // its toolbars are in its windows for a moment (`overToolbar`)
         var hung: (window: Int, rect: CGRect)? // ...and what hangs from one of them meanwhile
         var asksNow = false // it asks something as it starts, in front for that
+        var forPerson = false // in front for the person to do something in (`safariForPerson`)
         var repairAt: Double
         init(app: HostApp, ax: HostAX, pinned: Bool, repairAt: Double) { (self.app, self.ax, self.pinned, self.repairAt) = (app, ax, pinned, repairAt) }
     }
@@ -705,11 +706,16 @@ extension HostEngine {
         guard let run = safari, sys.processRuns(pid: run.app.pid), !run.asksNow else { return }
         let pid = run.app.pid, t0 = sys.now()
         note("Safari in front for the person")
-        run.asksNow = true
-        defer { run.asksNow = false }
+        (run.asksNow, run.forPerson) = (true, true)
+        defer { (run.asksNow, run.forPerson) = (false, false) }
         _ = sys.unhide(pid: pid)
         _ = await run.ax.frontmost(pid: pid) { true }
         while !quitting, sys.processRuns(pid: pid), sys.now() - t0 < 600, sys.now() - t0 < 2 || !isFront(own) { await sys.sleep(0.5) }
+    }
+    // That Safari while it's theirs, Margin showing nothing of it: ⌘W, ⌘M and ⌘H there are its own.
+    var personsSafari: pid_t? {
+        guard let run = safari, run.forPerson, !hosts.values.contains(where: { $0.pid == run.app.pid }) else { return nil }
+        return run.app.pid
     }
     func canCloseRestoredSafari(pid: pid_t) async -> Bool {
         guard !quitting, let app = launched[pid], app.bundleId == options.safariBundle, app.identifies(sys.app(pid: pid)),

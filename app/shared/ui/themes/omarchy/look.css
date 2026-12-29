@@ -99,6 +99,7 @@
   --frame-inset: 10px;
   --frame-radius: 0px;
   --float-inset: var(--frame-inset);
+  --o-out: 0px; /* how far the page's border lies outside its box */
   --float-radius: 0px;
   --k-strip: 26px;
   --k-page-top: calc(var(--frame-inset) + 2px);
@@ -124,7 +125,7 @@
 /* ---- where the tiles are ------------------------------------------------------------------------------------------ */
 
 .arcadia.omarchy:not([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-left: calc(var(--frame-inset) + 2px + var(--width) + var(--card-shift)); }
-.arcadia.omarchy.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-left: calc(var(--frame-inset) + 2px); --card-inset: calc(var(--frame-inset) + 2px); --card-top: calc(var(--frame-inset) + 2px); }
+.arcadia.omarchy.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-left: calc(var(--frame-inset) + 2px); --card-inset: calc(var(--frame-inset) + 2px); --card-top: calc(var(--frame-inset) + 2px); --o-out: 2px; }
 .arcadia.omarchy[data-sidebar="peek"], .arcadia.omarchy[data-sidebar="hidden"] { --o-w: 100%; --o-top: var(--k-strip); }
 /* (While the Library slides, the page's left is written from the sidebar's width alone.) */
 .arcadia.omarchy[m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader, .wall) { left: calc(var(--frame-inset) + 2px + var(--width)); right: var(--card-far); transform: translateX(var(--card-shift)); }

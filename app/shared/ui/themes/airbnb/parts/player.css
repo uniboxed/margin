@@ -1,5 +1,5 @@
 /* What plays: a white card with a rounded picture and its round buttons; the rest of its controls and the others that play over it, under the pointer. */
-.airbnb .mini-player { position: relative; z-index: 4; flex: none; height: 48px; margin: 6px 0 8px; color: var(--a-ink); container-type: inline-size; }
+.airbnb .mini-player { position: relative; z-index: 4; flex: none; height: 48px; margin: 4px 0; color: var(--a-ink); container-type: inline-size; }
 .airbnb .mini-deck { position: absolute; inset: auto 0 0; display: flex; flex-direction: column-reverse; max-height: min(352px, 80vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 16px; background: var(--a-raised); box-shadow: var(--a-lift-1); }
 .airbnb .mini-card { position: relative; flex: none; display: flex; align-items: flex-start; justify-content: space-between; box-sizing: border-box; height: 88px; padding: 6px 8px 50px; border-radius: 16px; background: var(--a-raised); }
 .airbnb .mini-card:not(:last-child) { border-top: 1px solid var(--a-hair); border-radius: 0 0 16px 16px; }
@@ -28,8 +28,7 @@
 .airbnb .mini-player:not(:hover, :has(:focus-visible)) :is(.mini-dismiss, .mini-btn:not(.air-play)) { visibility: hidden; }
 @container (max-width: 170px) { .airbnb .mini-art { display: none; } .airbnb .mini-info { left: 12px; } }
 /* (Several playing: the edge of a card behind.) */
-.airbnb .mini-player:has(.mini-card + .mini-card) { margin-top: 12px; }
-.airbnb .mini-player:has(.mini-card + .mini-card)::before { content: ""; position: absolute; inset: -5px 12px 8px; border-radius: 14px; background: var(--a-raised); box-shadow: var(--a-lift-1); pointer-events: none; }
+.airbnb .mini-player:has(.mini-card + .mini-card)::before { content: ""; position: absolute; inset: -4px 12px 8px; border-radius: 14px; background: var(--a-raised); box-shadow: var(--a-lift-1); pointer-events: none; }
 .airbnb .mini-player:is(:hover, :has(:focus-visible)) .mini-deck { box-shadow: var(--a-lift-3); }
 .airbnb .mini-player:is(:hover, :has(:focus-visible))::before { opacity: 0; }
 @media (max-height: 480px) { .airbnb .mini-deck { max-height: 176px; } }

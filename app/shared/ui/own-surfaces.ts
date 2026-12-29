@@ -109,6 +109,8 @@ export const OWN_SURFACES = Object.freeze({
   'try-bar': surface('The bar while a theme is tried', 'panel', '.try', {
     window: ['.try'], title: ['span'], button: ['button'], main: ['button.go'],
   }),
+  // (Its talk, controls and rows come with what fills it, ui/ask/ and ui/theme-edit/.)
+  ask: surface('Ask, the theme’s controls and its list of changes, over the page', 'panel', '.panel', { window: ['.panel'], field: ['textarea'] }),
   pip: surface('Picture in picture', 'window', 'm-pip'),
   quit: surface('The question at ⌘Q', 'window', 'main'),
   chat: surface('Ask, beside the page', 'window', 'main'),

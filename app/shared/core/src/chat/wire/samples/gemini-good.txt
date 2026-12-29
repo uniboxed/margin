@@ -1,0 +1,22 @@
+# gemini: the open protocol; a tool it wants is refused by the kind of the choice, not its name
+> {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false}}}
+? Hello there
+< {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentInfo":{"name":"Antigravity ACP Server","version":"1.6.5"},"authMethods":[{"id":"oauth-personal"}]}}
+> {"id":2,"method":"session/new"}
+< {"jsonrpc":"2.0","id":2,"result":{"sessionId":"se-1","models":{"availableModels":[{"modelId":"small","name":"Hydrogen"}],"currentModelId":"big"},"_meta":{"antigravity":{"tier":{"name":"Google AI Pro"}}}}}
+> {"id":3,"method":"session/set_model","params":{"sessionId":"se-1","modelId":"small"}}
+> {"id":4,"method":"session/prompt","params":{"sessionId":"se-1","prompt":[{"type":"text","text":"Hello there"}]}}
+= Ready { plan: Some("Google AI Pro"), models: [("small", "Hydrogen")] }
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"se-1","update":{"sessionUpdate":"plan","entries":[]}}}
+< {"jsonrpc":"2.0","id":"p1","method":"session/request_permission","params":{"sessionId":"se-1","options":[{"optionId":"yes","kind":"allow_once"},{"optionId":"no-thanks","kind":"reject_once"}]}}
+> {"id":"p1","result":{"outcome":{"outcome":"selected","optionId":"no-thanks"}}}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"se-1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Good day."}}}}
+= Words("Good day.")
+< {"jsonrpc":"2.0","id":4,"result":{"stopReason":"end_turn"}}
+= Finished
+? More
+> {"id":5,"method":"session/prompt"}
+!
+> {"method":"session/cancel","params":{"sessionId":"se-1"}}
+< {"jsonrpc":"2.0","id":5,"result":{"stopReason":"cancelled"}}
+= Stopped

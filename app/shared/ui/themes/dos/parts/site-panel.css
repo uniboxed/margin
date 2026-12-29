@@ -1,11 +1,12 @@
 /* The site's panel: a gray dialog, what it does in blocks of cyan rows, a green bar on the one pointed at. (Margin's own
    element: everything of it is in its block, which wins over what's said of every panel in look.css.) */
 @layer margin-site-panel {
-  :host { width: min(432px, round(down, 100vw - 12px, 18px)); padding: 0 27px 40px; border-radius: 0; background: var(--gray-box); box-shadow: var(--drop-shadow); color: #000000; font: 400 16px/20px var(--k-font); animation: none; scrollbar-width: none; }
+  :host { width: min(450px, round(down, 100vw - 12px, 18px)); padding: 0 27px 40px; border-radius: 0; background: var(--gray-box); box-shadow: var(--drop-shadow); color: #000000; font: 400 16px/20px var(--k-font); animation: none; scrollbar-width: none; }
   :host::before, :host::after { content: none; }
   .ui-bar { display: flex; flex: none; justify-content: center; height: 20px; min-height: 20px; margin: 0 0 20px; padding: 0; border: 0; background: none; }
   .ui-title { flex: none; margin: 0; padding: 0 9px; background: var(--g-strip); color: #000000; font: inherit; opacity: 1; }
   .ui-close { display: none; }
+  :host > * { flex-shrink: 0; }
   .ui-heading { display: block; height: 20px; margin: 20px 0 0; padding: 0; color: #000000; font: inherit; opacity: 1; overflow: hidden; text-overflow: ellipsis; }
   .ui-bar + .ui-heading { margin-top: 0; }
   section { display: block; margin: 0; }
@@ -33,7 +34,7 @@
   button[data-tool=pin]::before { content: ""; display: block; width: 27px; height: 20px; background: currentColor; clip-path: var(--s-off); }
   button[data-tool=pin][aria-pressed=true]::before { clip-path: var(--s-on); }
   .ui-row > span { flex: 1; display: flex; min-width: 0; }
-  .site-setting small { flex: none; margin-left: auto; padding: 0; color: #000000; font: inherit; opacity: 1; }
+  .site-setting small { flex: none; margin-left: auto; padding: 0 0 0 9px; color: #000000; font: inherit; opacity: 1; }
   .ui-row[aria-pressed=true]::after { content: none; }
   :host > .ui-row[aria-pressed=true]:not(.site-setting)::after { content: ""; flex: none; width: 9px; height: 20px; margin-left: auto; background: currentColor; clip-path: var(--s-tick); }
   :host > div > div { display: flex; height: 20px; background: var(--g-box); }

@@ -24,14 +24,17 @@
 .beos .b-tab > .b-box { margin: 0 -3px; }
 .beos .b-tab .b-name { flex: 0 1 auto; min-width: 0; overflow: hidden; margin: 0; padding: 1px 16px 0 20px; border: 0; background: none; color: inherit; font: 700 13px/22px var(--k-font); white-space: nowrap; text-overflow: ellipsis; outline: none; }
 .beos .b-tab .b-name:focus-visible { box-shadow: inset 0 0 0 2px var(--b-focus); }
-/* Side by side, each over its own pane; stacked or nested, one after the other over the whole, as windows put together. */
+/* Side by side, each over its own pane, none under its 220 or its even part of a small page; stacked or nested, one after the
+   other over the whole, as windows put together. */
 .beos .b-tabs.split > i { display: none; }
 .beos .b-tabs.split .b-pane-top { flex: 0 1 auto; max-width: 50%; }
 .beos .b-tabs.split .b-desk { flex: 0 0 0; min-width: 0; }
 .beos .b-tabs.split .b-tab { max-width: 100%; }
 .beos .b-tabs.split .b-pane-top:last-child { flex: 1 1 0; }
 .beos .b-tabs.split .b-pane-top:last-child .b-desk { flex: 1 1 40px; min-width: 40px; }
-.beos .b-tabs.split:not(.column):is(:has(> i:nth-child(1)):not(:has(> div:nth-of-type(3))), :has(> i:nth-child(2)):not(:has(> div:nth-of-type(4))), :has(> i:nth-child(3))) .b-pane-top { flex: var(--share) 1 0; max-width: none; }
+.beos .b-tabs.split:not(.column):is(:has(> i:nth-child(1)):not(:has(> div:nth-of-type(3))), :has(> i:nth-child(2)):not(:has(> div:nth-of-type(4))), :has(> i:nth-child(3))) .b-pane-top { flex: var(--share) 1 0; min-width: min(230px, 50%); max-width: none; }
+.beos .b-tabs.split:not(.column):has(> i:nth-child(2)):not(:has(> div:nth-of-type(4))) .b-pane-top { min-width: min(230px, 100% / 3); }
+.beos .b-tabs.split:not(.column):has(> i:nth-child(3)) .b-pane-top { min-width: min(230px, 25%); }
 .beos .b-tabs.split:not(.column):is(:has(> i:nth-child(1)):not(:has(> div:nth-of-type(3))), :has(> i:nth-child(2)):not(:has(> div:nth-of-type(4))), :has(> i:nth-child(3))) .b-desk { flex: 1 1 40px; min-width: 40px; }
 /* Behind something of Margin's that's in front (the Library, the command bar, Settings' own), the page's tab is gray; in a
    split, the pane without the keys. */

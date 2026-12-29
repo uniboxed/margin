@@ -1,6 +1,6 @@
 /* Loading: a line of 2 px along the header's lower edge, a longer and a shorter piece of it running through. */
 .ubuntu .loader { position: absolute; left: 0; right: 0; top: 0; height: 2px; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms ease-out, visibility 0s linear 200ms; }
-.arcadia.ubuntu:not([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: 0; }
+.arcadia.ubuntu[data-sidebar] .loader { top: 0; }
 .arcadia.ubuntu.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { left: 12px; right: 12px; }
 .arcadia.ubuntu.loading .loader { opacity: 1; visibility: visible; transition: opacity 120ms ease-out 200ms; }
 .ubuntu .loader-bar { position: absolute; inset: 0; background: var(--u-orange); transform-origin: 0 50%; transform: scaleX(.42); }

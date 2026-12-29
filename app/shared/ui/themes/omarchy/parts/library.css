@@ -7,7 +7,7 @@
 /* (The bar over it has the window's buttons.) */
 :where(.omarchy) .library > .window-controls { display: none; }
 /* Into Spaces: the panel its whole width from the start, cut back to where it has come (Arcadia says why). */
-.arcadia:where(.omarchy)[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia:where(.omarchy)[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
 .arcadia:where(.omarchy)[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
 .arcadia:where(.omarchy).library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
 :where(.omarchy) .lib-tile { box-sizing: border-box; display: grid; grid-template: 32px minmax(0, 1fr) 26px / 158px minmax(0, 1fr); height: 100%; border: 2px solid var(--o-accent); background: var(--o-bg); background-clip: padding-box; box-shadow: var(--o-edge); }
@@ -91,9 +91,17 @@
 :where(.omarchy) .lib-status { overflow: hidden; padding: 0 9px; color: var(--o-muted); white-space: nowrap; text-overflow: ellipsis; }
 
 /* Spaces: workspaces side by side, each its wallpaper's color with its tile on it. */
-:where(.omarchy) .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 14px; padding: 14px; overflow-x: auto; overscroll-behavior: contain; }
-:where(.omarchy) .lib-card { position: relative; flex: none; box-sizing: border-box; width: 252px; height: 100%; padding: 8px; background: var(--card-ground, color-mix(in srgb, var(--card-color) 34%, var(--o-l2))); transition: none; }
-:where(.omarchy) .lc-tile { position: relative; box-sizing: border-box; display: flex; flex-direction: column; height: 100%; border: 2px solid var(--o-idle); background: var(--o-bg); background-clip: padding-box; box-shadow: var(--o-edge); color: var(--o-fg); }
+.arcadia.omarchy { --lib-step: 266px; --lib-rest: 228px; }
+:where(.omarchy) .lib-spaces { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 14px; padding: 14px; overflow-x: auto; overscroll-behavior: contain; }
+/* After the last, a new one. */
+.omarchy .lc-new { flex: none; }
+.arcadia.omarchy .library .lc-add { display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 26px; margin-top: 8px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--o-fg); }
+.arcadia.omarchy .library .lc-add svg.k-i { width: 14px; height: 14px; }
+.arcadia.omarchy .library .lc-add:hover { background: var(--o-hover); }
+.arcadia.omarchy .library .lc-add:active { background: var(--o-press); }
+.arcadia.omarchy .library .lc-add:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--o-fg); }
+:where(.omarchy) .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 252px; min-height: 168px; max-height: 100%; padding: 8px; background: var(--card-ground, color-mix(in srgb, var(--card-color) 34%, var(--o-l2))); transition: none; }
+:where(.omarchy) .lc-tile { position: relative; box-sizing: border-box; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; border: 2px solid var(--o-idle); background: var(--o-bg); background-clip: padding-box; box-shadow: var(--o-edge); color: var(--o-fg); }
 :where(.omarchy) .lib-card.active .lc-tile { border-color: var(--o-accent); }
 :where(.omarchy) .lc-head { flex: none; display: flex; align-items: center; height: 26px; cursor: grab; }
 :where(.omarchy) .lc-open { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 10px 0 12px; background: var(--o-press); font-weight: 700; outline: none; }

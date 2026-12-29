@@ -7,8 +7,7 @@
 .arcadia.nextstep:not(.library-open):not([m-library-swipe]) .library { visibility: hidden; }
 .arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
 /* (Wide: up to the Dock.) */
-.arcadia.nextstep:not([m-sidebar-fixed]) .library { --library-panel: calc(var(--library-width) + (100% - max(56px, var(--k-side)) - var(--library-width)) * var(--lib-wide)); }
-.arcadia.nextstep[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - max(56px, var(--k-side))); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia.nextstep[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
 .arcadia.nextstep.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
 .arcadia.nextstep[m-background].library-wide:not([m-sidebar-fixed]):not([m-page-slides]) .library { background: var(--m-bg); }
 .arcadia.nextstep[m-background][m-page-slides] .library { background: transparent; }
@@ -78,8 +77,16 @@
 .nextstep .lib-x { display: inline-block; width: 15px; height: 15px; margin: 0 2px; vertical-align: -4px; background: #aaaaaa; box-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #555555; fill: none; stroke: #000000; stroke-width: 2; }
 .nextstep .lib-further { margin-top: 10px; }
 /* Spaces: a column each: its solid on a plate, its pins and folders, today's tabs; its two keys at the foot. */
-.nextstep .lib-spaces { display: flex; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
-.nextstep .lib-card { --solid: var(--p-gem); position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 208px; height: 100%; border-right: 1px solid #000000; background: var(--n-list); }
+.arcadia.nextstep { --lib-edge: max(56px, var(--k-side)); --lib-step: 208px; --lib-rest: 225px; }
+.nextstep .lib-spaces { display: flex; align-items: flex-start; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
+/* After the last, a new one. */
+.nextstep .lc-new { flex: none; }
+.arcadia.nextstep .library .lc-add { display: grid; place-items: center; box-sizing: border-box; width: 26px; height: 24px; margin-top: 8px; padding: 0; border: 0; border-radius: 0; margin-inline: 8px; background: #aaaaaa; box-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #555555, 0 0 0 1px #000000; color: #000000; }
+.arcadia.nextstep .library .lc-add svg.k-i { width: 14px; height: 14px; }
+.arcadia.nextstep .library .lc-add:hover { background: #bbbbbb; }
+.arcadia.nextstep .library .lc-add:active { background: #ffffff; box-shadow: inset 1px 1px 0 #555555, 0 0 0 1px #000000; }
+.arcadia.nextstep .library .lc-add:focus-visible { outline: 1px dotted #000000; outline-offset: -4px; }
+.nextstep .lib-card { --solid: var(--p-gem); position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 208px; min-height: 168px; max-height: 100%; border-right: 1px solid #000000; background: var(--n-list); }
 .nextstep .lib-card:nth-of-type(8n+2) { --solid: var(--p-ball); }
 .nextstep .lib-card:nth-of-type(8n+3) { --solid: var(--p-pyr); }
 .nextstep .lib-card:nth-of-type(8n+4) { --solid: var(--p-box); }
@@ -98,6 +105,10 @@
 .nextstep .lc-head { position: relative; flex: none; height: 76px; border-bottom: 1px solid var(--n-lo); box-shadow: 0 1px 0 var(--n-hi); cursor: grab; }
 /* (The space's own colour, in a small well.) */
 .nextstep .nx-well2 { position: absolute; left: 6px; top: 6px; width: 20px; height: 15px; background: var(--card-color); box-shadow: inset 1px 1px 0 var(--n-lo), inset -1px -1px 0 var(--n-hi), inset 2px 2px 0 #000000; }
+.nextstep .lib-card[m-grounded] { background: none; }
+.nextstep .lib-card[m-grounded] > .lc-head { color: var(--m-fg); }
+.nextstep .lib-card[m-grounded] .lc-profile { color: inherit; }
+.nextstep .lib-card[m-grounded] > :is(.lc-list, .lc-foot, .editor-slot) { background: var(--n-list); color: var(--n-fg); }
 .nextstep .lc-open { display: block; width: 100px; margin: 0 auto; padding-top: 6px; color: inherit; line-height: 15px; text-align: center; outline: none; }
 .nextstep .lc-name { display: inline-block; max-width: 100%; height: 16px; margin-top: 1px; padding: 0 5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .nextstep .lc-open:hover .nx-plate { box-shadow: var(--n-cell); }

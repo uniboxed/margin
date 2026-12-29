@@ -8,8 +8,8 @@
 
 /* Out over the page: a card of its own with its rows, the taskbar's among them. */
 .arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
-  top: var(--float-inset); left: var(--float-inset); height: calc(100% - 2 * var(--float-inset)); padding-top: 4px; border-radius: var(--float-radius); outline: 0;
-  box-shadow: var(--k-shadow); transform: translateX(calc(-100% - 3 * var(--float-inset))); visibility: hidden; transition: transform 260ms var(--out), visibility 0s linear 260ms;
+  top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom)); padding-top: 4px; border-radius: var(--panel-radius); outline: 0;
+  box-shadow: var(--panel-shade, var(--k-shadow)); transform: translateX(calc(-100% - var(--panel-x) - 32px)); visibility: hidden; transition: transform 260ms var(--out), visibility 0s linear 260ms;
 }
 .arcadia.one-ui[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 300ms var(--out); }
 .arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--ground); pointer-events: none; }
@@ -37,8 +37,8 @@
 .arcadia.one-ui:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .u-list { transform: scale(calc(1 - .06 * var(--lib-p))); }
 
 .arcadia.one-ui[data-side="right"] .margin-sidebar { left: auto; right: 0; }
-.arcadia.one-ui[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { right: var(--float-inset); }
-.arcadia.one-ui[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 3 * var(--float-inset))); }
+.arcadia.one-ui[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { right: var(--panel-x); }
+.arcadia.one-ui[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + var(--panel-x) + 32px)); }
 .arcadia.one-ui[data-side="right"] .resizer { right: auto; left: -2px; }
 .arcadia.one-ui[data-side="right"] .resizer::after { left: 3px; }
 /* A tile as narrow as the sidebar: the taskbar is its last rows. */
