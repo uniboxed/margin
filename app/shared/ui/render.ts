@@ -153,6 +153,11 @@ m-site-panel [data-tool="pin"][aria-pressed=true] svg{fill:currentColor}
   [m-page-toolbar=compact] m-page-toolbar>div:nth-child(2){margin-left:0!important}
   [m-page-toolbar=compact] m-page-toolbar>div:first-child::after{width:8px}
 }
+/* (A split's pane in a small window: its options and its close to the last, the options alone in a strip of one, Close Split
+   Pane among them; the address before Back and Forward, and only with room for a word of it.) */
+@container (max-width:250px){m-page>m-page-toolbar :is([data-tool="back"],[data-tool="forward"]){display:none!important}}
+@container (max-width:150px){m-page>m-page-toolbar .m-tool-url{display:none!important}}
+@container (max-width:84px){m-page>m-page-toolbar [data-tool="panes"]~[data-tool="close"]{display:none!important}}
 @container (max-width:450px){[m-page-toolbar=""] m-page-toolbar:not(:has(.m-tool-title)) :is([data-tool="copy"],[data-tool="camera"],[data-tool="inspector"],[data-tool="console"]){display:none}}
 @container (max-width:250px){m-page-toolbar :is([data-tool="extensions"],[data-tool="sidebar"]){display:none}}
 /* A windowed list's spacers (ListWindow): the undrawn rows' room, nothing of their own. */
