@@ -29,9 +29,8 @@ Things to revisit. Remove an item once it's done.
 - **Rules to move to the core** (decisions/2026-12-27-one-list-per-difference.md): they decide the same thing on every OS
   but live in the Mac's Swift alone. Move each when a second OS needs it, its tests with it, in this order: Smart
   Intelligence's switches (`ShellBrief.swift` `smartEnabled`; the page has its own copy, `ui/brief-settings.ts`
-  `smartState`), what changed between two excerpts (`ChatComparison.swift`), app activity's limits and expiry
-  (`BriefActivity.swift`: seven days, 128 apps, 32 summaries; keep its file as it is), Ask's conversation
-  (`SmartChat.swift`), an app's learnt least size and its place in a pane (`HostEngine.swift`; Windows has its own in
+  `smartState`), app activity's limits and expiry (`BriefActivity.swift`: seven days, 128 apps, 32 summaries,
+  keep its file as it is), an app's learnt least size and its place in a pane (`HostEngine.swift`; Windows has its own in
   `hosting.rs`, which differs). Leave Spaces, full screen, Stage Manager and handing over the keyboard: only the Mac's.
 - **Windows, found while reading, not fixed** (the same decision): closing the row of an app that runs with no window
   hosted leaves the app running (`hosted/engine.rs` `EngineOp::Close` finds no window and answers at once; the Mac quits
