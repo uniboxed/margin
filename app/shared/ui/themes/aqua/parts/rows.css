@@ -58,6 +58,7 @@
 .aqua .margin-sidebar .icon:focus-visible { outline: 0; }
 .aqua .margin-sidebar .icon:focus-visible::before { box-shadow: var(--glow); }
 .arcadia.aqua .margin-sidebar .icon svg.k-i { position: relative; width: 9px; height: 9px; pointer-events: none; }
+.aqua .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .aqua .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .aqua .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 27px; }
 .aqua .margin-sidebar .row-sound { order: 1; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0 -4px 0 auto; padding: 0; border-radius: 0; background: none; color: inherit; }

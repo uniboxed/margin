@@ -82,6 +82,7 @@
 .arcadia.vercel .margin-sidebar .icon svg.k-i { width: 14px; height: 14px; }
 .vercel .margin-sidebar .icon:hover { background: var(--press); color: var(--fg); }
 .vercel .margin-sidebar :is(.icon, .row-sound):focus-visible { box-shadow: 0 0 0 2px var(--ring); }
+.vercel .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .vercel .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: visible; }
 .vercel .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 32px; }
 .vercel .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) > .v-dot { display: none; }

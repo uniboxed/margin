@@ -40,6 +40,7 @@
 .macintosh .margin-sidebar .icon:hover { background: linear-gradient(currentColor 0 0) 50% 0 / 14px 1px no-repeat, linear-gradient(currentColor 0 0) 50% 100% / 14px 1px no-repeat, linear-gradient(currentColor 0 0) 0 50% / 1px 14px no-repeat, linear-gradient(currentColor 0 0) 100% 50% / 1px 14px no-repeat; background-origin: content-box; padding: 4px; }
 .macintosh .margin-sidebar .icon:active { outline: 2px solid currentColor; outline-offset: -5px; }
 .macintosh .margin-sidebar .icon:focus-visible { outline: 1px solid currentColor; outline-offset: -4px; }
+.macintosh .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .macintosh :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .macintosh :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 26px; }
 /* Playing: a speaker before the name. */

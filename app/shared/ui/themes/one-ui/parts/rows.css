@@ -62,6 +62,7 @@
 .one-ui .margin-sidebar :is(.icon, .row-sound):hover { background: var(--k-press); }
 .one-ui .margin-sidebar :is(.icon, .row-sound):active { background: light-dark(rgb(20 24 40 / 18%), rgb(255 255 255 / 24%)); }
 .one-ui .margin-sidebar :is(.icon, .row-sound):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.one-ui .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .one-ui .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: visible; }
 .one-ui .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 40px; }
 .one-ui .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ .icon { visibility: hidden; }
