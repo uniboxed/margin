@@ -47,6 +47,16 @@ function bridge(answer = (body: Record<string, any>) => JSON.stringify({ ok: tru
 
 const hello = (extra = {}) => ({ windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: MAC, state: stored(), windows: [{ windowId: W, state: 'fullscreen', focused: true }], theme: null, ...extra });
 
+test('Ask follows the front row, including a private window as it opens', () => {
+  const state = (active: boolean) => ({ ...stored(), private: [{ id: 'private-1', private: true, active }] });
+  const app = createAppHost({ hello: hello({ host: 'app-window', state: state(true) }), post: bridge().post });
+  assert.equal(app.platform.features?.ask, false);
+  app.receive({ type: 'state', state: state(false) });
+  assert.equal(app.platform.features?.ask, true);
+  app.receive({ type: 'state', state: state(true) });
+  assert.equal(app.platform.features?.ask, false);
+});
+
 test('the themes made here: beside the settings in each state, none when a state says none', () => {
   const made = (id: string) => ({ id, name: 'Rainy Evening', base: 'arcadia', at: 1 });
   const host = createAppHost({ hello: hello({ state: { ...stored(), madeThemes: [made('made-aaaaaaaa')] } }), post: bridge().post });

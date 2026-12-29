@@ -376,6 +376,7 @@ mod tests {
             "Where is the Forward button?",
             "Move these tabs to Work",
             "My pinned tab went to another page, take it back",
+            "Take that back",
             "Move the tab back to Work",
             "Go forward a page",
             "Move forward a page",
