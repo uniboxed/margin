@@ -44,7 +44,7 @@ export function askPanel(at: AskAt): AskPanel {
   let editor: ReturnType<typeof themeEditor> | undefined, selectedRow: string | undefined;
   let list: ReturnType<typeof aiList> | undefined;
   let page: 'history' | 'models' | 'add' | 'sent' | 'link' | null = null;
-  let sendingText = '', searchText = '', sentText: string | null = null;
+  let sendingText = '', link = '', searchText = '', sentText: string | null = null;
   let beforeSent: null | 'add' | 'models' = null;
   let lastWords = '', paragraph: HTMLElement | null = null, paint: number | undefined, atTime = 0;
   const head = el('div', 'head'), body = el('div', 'scroll'), mini = el('div', 'small');
@@ -207,10 +207,10 @@ export function askPanel(at: AskAt): AskPanel {
   }
 
   function openLink(url: string) {
+    link = url;
     page = 'link';
     draw();
-    const go = button('Open', () => { void host.send('newTab', { url, windowId: host.windowId }); back(); }, 'btn main');
-    body.append(el('section', 'card', el('h3', '', 'Open this page?'), el('p', '', url), el('div', 'actions', go, button('Cancel', back))));
+    body.querySelector<HTMLButtonElement>('button:last-child')?.focus();
   }
   function back() {
     page = page === 'sent' ? beforeSent : null;
@@ -321,7 +321,10 @@ export function askPanel(at: AskAt): AskPanel {
       if (text === null) redraw(body, el('p', 'note', 'Getting the text…'));
       else redraw(body, el('pre', 'sent', text), el('div', 'actions', button('Copy', () => ui.copy(text)), button('Done', back, 'btn main')));
     }
-    else if (page === 'link') redraw(body);
+    else if (page === 'link') {
+      const go = button('Open', () => { void host.send('newTab', { url: link, windowId: host.windowId }); back(); }, 'btn main');
+      redraw(body, el('section', 'card', el('h3', '', 'Open this page?'), el('p', '', link), el('div', 'actions', go, button('Cancel', back))));
+    }
     else if (face !== 'talk') {
       editor ??= themeEditor(rt, { theme: rt.themeInfo.worn, mode: face, change: at.change, row: selectedRow });
       if (editor.box.parentNode !== body) redraw(body, editor.box);
@@ -380,7 +383,7 @@ export function askPanel(at: AskAt): AskPanel {
       if (chat !== talk.chat) field.value = talk.draft;
       if (was && !talk.busy || talk.waiting) live.textContent = talk.status.text;
       else if (!was && talk.busy) live.textContent = 'Ask is working';
-      if (!page || page === 'history') draw();
+      if (saved.small || !page || page === 'history') draw();
       if (!talk.busy && !talk.waiting && talk.queued && talk.status.kind === 'done') {
         const text = talk.queued, about = talk.about;
         talk.queued = '';
@@ -403,6 +406,7 @@ export function askPanel(at: AskAt): AskPanel {
     const active = (box.getRootNode() as ShadowRoot).activeElement;
     if (active instanceof HTMLElement) active.blur();
     draw();
+    focus();
     animate('translateY(-5px) scale(1.13,1.35)');
   }
   function restore() {

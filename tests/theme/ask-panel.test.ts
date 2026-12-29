@@ -111,6 +111,18 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.deepEqual(errors, []);
       });
 
+      await t.test('in a narrow window it takes the width of the page', async () => {
+        await page.setViewportSize({ width: 650, height: 680 });
+        await page.waitForFunction(() => {
+          const { left, right } = (window as any).laidOut.insets;
+          const rect = document.querySelector('margin-ask')!.getBoundingClientRect();
+          return rect.left === left && rect.right === 650 - right;
+        });
+        await told(page, await box(page));
+        await page.setViewportSize({ width: 1280, height: 680 });
+        await page.waitForFunction(() => document.querySelector('margin-ask')!.getBoundingClientRect().width === 360);
+      });
+
       const say = async (rev: number, ...add: object[]) => page.evaluate(({ rev, add }) =>
         (window as any).send('ask', { chat: 'first', rev, add }), { rev, add });
       const last = (type: string) => page.evaluate((type) =>
@@ -130,6 +142,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.equal(await panel.locator('img,a').count(), 0);
         assert.equal(await panel.locator('strong').textContent(), 'Next');
         await panel.getByRole('button', { name: 'page (example.org)' }).click();
+        await panel.getByRole('button', { name: 'Minimize Ask' }).click();
+        await panel.getByRole('button', { name: 'Open Ask' }).click();
         assert.ok(await panel.getByText('https://example.org/').isVisible());
         await panel.getByText('Cancel').click();
       });
@@ -179,7 +193,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await panel.getByRole('button', { name: 'Minimize Ask' }).click();
         await say(11, { n: 6, end: 'error' }, { n: 6, card: { kind: 'trouble', id: 'err', state: 'open', title: 'The connection stopped.' } });
         await panel.locator('.small').getByText('Open', { exact: true }).click();
-        assert.ok(await panel.getByText('The connection stopped.').isVisible());
+        assert.ok(await panel.getByRole('heading', { name: 'The connection stopped.' }).isVisible());
         assert.deepEqual(errors, []);
       });
 

@@ -138,8 +138,10 @@ export function installAsk(rt: Rt) {
     const g = open && view.measure();
     if (!open || !g) return;
     const { insets, container } = g, page = container.width - insets.left - insets.right;
-    const size = open.small ? 280 : container.width < 700 ? page : WIDTH;
-    const width = Math.max(0, Math.min(size, page - 2 * GAP)), left = rt.vm?.window.side === 'right' ? insets.left + GAP : container.width - insets.right - GAP - width;
+    const wide = !open.small && container.width < 700, edge = wide ? 0 : GAP;
+    const size = open.small ? 280 : wide ? page : WIDTH;
+    const width = Math.max(0, Math.min(size, page - 2 * edge));
+    const left = rt.vm?.window.side === 'right' ? insets.left + edge : container.width - insets.right - edge - width;
     let bottom = insets.bottom + GAP;
     if (open.small) {
       // The corner is shared with a download, an Undo, a notice or a floating video. Use only what's visible there.
