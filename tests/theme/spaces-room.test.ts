@@ -305,6 +305,10 @@ async function compactPanel(stage: Stage, id: string, wrong: string[]) {
     return Math.max(Math.abs(b.left + b.right - i.left - i.right), Math.abs(b.top + b.bottom - i.top - i.bottom)) / 2;
   });
   if (off > 1) wrong.push(`Ask off centre by ${off}px`);
+  if (id === 'material' || id === 'one-ui') {
+    const widths = await page.locator('.split-row[data-split-id="front"] .title').evaluateAll((titles) => titles.map((e) => e.getBoundingClientRect().width));
+    if (widths.length !== 3 || widths.some((w) => w < 22)) wrong.push(`three panes have room for short names: ${widths}`);
+  }
   // With no player the list reaches the panel's curved foot. Stop halfway through a card.
   if (id === 'material') {
     const outside = await page.locator('.margin-sidebar').evaluate((panel) => {
@@ -328,4 +332,22 @@ async function compactPanel(stage: Stage, id: string, wrong: string[]) {
     const over = await page.locator('.top .window-controls').evaluate((e) => e.getBoundingClientRect().right - e.parentElement!.getBoundingClientRect().right);
     if (over > 1) wrong.push(`window buttons run past the header by ${over}px`);
   }
+  // In a four-way split the speaker and Close used to fall on one another or the next pane.
+  await page.evaluate(() => {
+    const { host } = (window as any).__rt, s = host.getState();
+    host.setState({ ...s, tabs: { ...s.tabs, 100: { ...s.tabs[100], audible: true } } });
+  });
+  await stage.still();
+  const pane = page.locator('.split-row[data-split-id="front"] .split-pane-btn').first();
+  await pane.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  await pane.hover({ position: { x: 6, y: 12 }, timeout: scaled(3000) });
+  const fit = await pane.evaluate((e) => {
+    const box = e.getBoundingClientRect(), mute = e.querySelector('.row-sound')!, close = e.querySelector('.close')!;
+    const a = mute.getBoundingClientRect(), b = close.getBoundingClientRect();
+    return b.left >= box.left - 1 && b.right <= a.left + 1 && a.right <= box.right + 1 && [mute, close].every((el) => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    });
+  });
+  if (!fit) wrong.push('Mute and Close must each be reachable inside their pane');
 }
