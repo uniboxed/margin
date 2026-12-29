@@ -1,1 +1,43 @@
-
+/* Opening: the lesson in front. The app's icon on a coin, the green ring going round it, heavy gray words under it. */
+.duolingo :is(.page-loader, m-page-restore, m-pane > m-pane-loader) { --load-fg: var(--k-muted); }
+.duolingo > m-page-restore > [m-restore-detail] { color: var(--k-muted); font: 700 16px/22px var(--k-font); opacity: 1; }
+.arcadia.duolingo:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; }
+/* (Hung a little over the middle: the way back comes under it.) */
+.duolingo .opening { position: relative; justify-self: stretch; display: grid; justify-items: center; gap: 16px; translate: 0 -40px; }
+.duolingo .opening-mark { position: relative; display: grid; place-items: center; width: 120px; height: 120px; }
+.duolingo .opening-mark > * { grid-area: 1 / 1; }
+.duolingo .d-ring { width: 120px; height: 120px; fill: none; stroke-width: 8; stroke-linecap: round; }
+.duolingo .d-track { stroke: var(--swan); }
+.duolingo .d-turn { stroke: var(--btn); transform-origin: 50px 50px; }
+.duolingo .d-coin { width: 78px; height: 70px; margin-top: -8px; border-radius: 50%; background: var(--btn); box-shadow: 0 8px 0 var(--btn-lip); }
+.duolingo .opening-mark.with-icon .d-coin { background: radial-gradient(circle at 50% 50%, #ffffff 26px, transparent 26.5px), var(--btn); }
+.duolingo .opening-icon { position: relative; width: 36px; height: 36px; margin-top: -8px; object-fit: contain; }
+.duolingo .opening-label { box-sizing: border-box; max-width: min(460px, 100% - 32px); padding: 0 4px; overflow: hidden; color: var(--k-fg); font: 800 19px/26px var(--k-font); text-align: center; text-overflow: ellipsis; }
+/* (Kept elsewhere or put away: gray, and still, as a lesson not yet open.) */
+.duolingo:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .d-turn { display: none; }
+.duolingo:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening .opening-mark .d-coin { background: radial-gradient(circle at 50% 50%, var(--snow) 26px, transparent 26.5px), var(--swan); box-shadow: 0 8px 0 light-dark(#b7b7b7, #52656d); }
+.arcadia.duolingo :is(m-page-restore > [m-restore-action], m-startup [m-startup-action], m-pane-unopened > m-pane-retry) { min-height: 44px; margin-bottom: var(--lip); padding: 8px 22px; border: 0; border-radius: 12px; background: var(--btn); box-shadow: 0 var(--lip) 0 var(--btn-lip); color: var(--on-btn); font: 800 15px/20px var(--k-font); letter-spacing: .8px; text-transform: uppercase; }
+.arcadia.duolingo :is(m-page-restore > [m-restore-action], m-startup [m-startup-action], m-pane-unopened > m-pane-retry):hover { background: color-mix(in srgb, var(--btn) 88%, #ffffff); }
+.arcadia.duolingo :is(m-page-restore > [m-restore-action], m-startup [m-startup-action], m-pane-unopened > m-pane-retry):active { transform: translateY(var(--lip)); box-shadow: none; }
+/* (A second answer beside the first: the white one.) */
+.arcadia.duolingo m-startup [m-startup-action] ~ [m-startup-action] { background: var(--snow); box-shadow: inset 0 0 0 2px var(--swan), 0 2px 0 var(--swan); color: var(--key); }
+.arcadia.duolingo m-startup [m-startup-action] ~ [m-startup-action]:hover { background: var(--polar); }
+.arcadia.duolingo m-startup [m-startup-action] ~ [m-startup-action]:active { transform: translateY(2px); box-shadow: inset 0 0 0 2px var(--swan); }
+.duolingo m-page-slow > [m-slow-label], .duolingo > m-page-picture > [m-picture-label] { padding: 9px 16px; border: 2px solid var(--swan); border-bottom-width: 4px; border-radius: 14px; background: var(--snow); box-shadow: none; color: var(--k-fg); font: 800 15px/20px var(--k-font); }
+.duolingo > m-page-picture { background: var(--frame); }
+/* Margin starting, and a pane of a split: the coin and its ring alone. */
+.duolingo > m-startup { --load-bg: var(--k-page); --load-fg: var(--k-muted); background: var(--k-page); color: var(--k-muted); font: 700 16px/22px var(--k-font); }
+.duolingo > m-startup > [m-startup-spin] { display: none; }
+.duolingo > m-startup::before, .duolingo m-pane > m-pane-loader::before { content: ""; grid-area: 1 / 1; width: 46px; height: 42px; margin-top: -5px; border-radius: 50%; background: var(--btn); box-shadow: 0 5px 0 var(--btn-lip); }
+.duolingo > m-startup::after, .duolingo m-pane-loader > m-pane-spinner { content: ""; grid-area: 1 / 1; box-sizing: border-box; width: 76px; height: 76px; border: 6px solid var(--swan); border-top-color: var(--btn); border-radius: 50%; background: none; }
+.duolingo m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark" 76px "label" auto / minmax(0, auto); place-content: center; justify-items: center; align-items: center; row-gap: 14px; background: var(--k-page); color: var(--k-fg); font: 800 16px/22px var(--k-font); }
+.duolingo m-pane-loader > img[m-pane-icon] { grid-area: mark; width: 40px; height: 40px; }
+.duolingo m-pane > m-pane-loader::before, .duolingo m-pane-loader > m-pane-spinner { grid-area: mark; }
+.duolingo m-pane > m-pane-loader[m-with-icon]::before { visibility: hidden; }
+.duolingo m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 48px); opacity: 1; }
+.duolingo m-pane-unopened { background: var(--k-page); color: var(--k-fg); font: 800 16px/22px var(--k-font); }
+@media (prefers-reduced-motion: no-preference) {
+  .duolingo[m-page-state="loading"] .d-turn, .duolingo > m-startup::after, .duolingo m-pane-loader > m-pane-spinner { animation: duolingo-turn 1100ms linear infinite; }
+}
+@media (prefers-reduced-motion: reduce) { .duolingo m-pane-loader > m-pane-spinner { animation: none; } }
+@keyframes duolingo-turn { to { transform: rotate(360deg); } }

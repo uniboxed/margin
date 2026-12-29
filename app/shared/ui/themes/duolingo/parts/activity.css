@@ -1,0 +1,33 @@
+/* Media, Downloads and the pages visited: rows with a large sign, pictures in thick-lined cards, a glossy bar for what comes in. */
+@layer margin-activity {
+  :host { font: 700 15px/20px var(--k-font); }
+  .ui-bar { gap: 8px; }
+  .empty { margin: 0; padding: 20px 20px 18px; text-align: center; }
+  .empty::before { content: ""; display: block; box-sizing: border-box; width: 96px; height: 88px; margin: 8px auto 26px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, var(--snow) 26px, transparent 26.5px), var(--swan); box-shadow: 0 8px 0 light-dark(#b7b7b7, #52656d); }
+  .empty strong { margin-bottom: 0; font: 800 21px/27px var(--k-font); letter-spacing: 0; }
+  .empty small { max-width: 320px; margin: 6px auto 18px; font: 700 15px/21px var(--k-font); }
+  .empty .ui-button { height: auto; min-height: 42px; margin-bottom: 8px; padding: 8px 18px; white-space: normal; }
+  .ui-heading { display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px 6px 8px; color: var(--wolf); font: 800 15px/20px var(--k-font); }
+  .ui-heading::after { content: ""; flex: 1; height: 2px; border-radius: 1px; background: var(--swan); }
+  .ui-row { min-height: 56px; margin: 0; padding: 0 8px; gap: 12px; border-radius: 12px; }
+  .ui-row:active { background: var(--swan); }
+  b { flex: none; box-sizing: border-box; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; background: var(--polar); color: var(--wolf); box-shadow: inset 0 0 0 2px var(--swan); font: 800 13px/18px var(--k-font); }
+  strong { font: 800 15px/20px var(--k-font); }
+  h3 { font: 800 15px/20px var(--k-font); }
+  small, .ui-note { margin-top: 0; color: var(--wolf); font: 700 13px/18px var(--k-font); opacity: 1; }
+  .ui-tool { min-width: 32px; min-height: 32px; }
+  .grid { gap: 10px; padding: 4px 2px 10px; }
+  .grid > button { border-radius: 14px; }
+  .grid > button > i { right: 6px; bottom: 6px; padding: 2px 8px; border-radius: 9px; background: var(--snow); color: var(--eel); font: 800 12px/18px var(--k-font); }
+  .note { border-radius: 12px; background: light-dark(#fff5d3, #202f36); color: light-dark(#6b4a00, #ffd34a); font: 700 14px/20px var(--k-font); }
+  .bar { height: 14px; border: 0; border-radius: 7px; background: var(--swan); }
+  .bar i { border-radius: 7px; background: linear-gradient(rgb(255 255 255 / 30%), rgb(255 255 255 / 30%)) 7px 3px / calc(100% - 14px) 4px no-repeat, var(--btn); }
+  .docked { background: var(--snow); color: var(--eel); }
+  .docked .ui-window { border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .docked .ui-bar { padding: 12px 12px 10px; gap: 8px; border: 0; background: none; }
+  .docked .ui-title { padding: 0 6px; color: var(--eel); font: 800 20px/26px var(--k-font); }
+  .docked .ui-list { padding: 0 10px 10px; }
+  .docked .ui-button:not(.ui-tab, .ui-main) { min-height: 32px; padding: 0 10px; }
+  .docked .ui-foot { gap: 6px; padding: 10px 12px 12px; border-top: 2px solid var(--swan); }
+  .docked :is(small, .ui-note) { color: var(--wolf); }
+}

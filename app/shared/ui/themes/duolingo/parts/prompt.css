@@ -1,1 +1,18 @@
-
+/* A question: its dialog. A big rounded card in the middle, a picture on top, heavy words, one wide button under the other. */
+.duolingo m-prompt { color: var(--k-fg); font: 700 17px/24px var(--k-font); }
+.duolingo .prompt-layer { position: absolute; inset: 0; z-index: 2147483631; display: grid; place-items: center; padding: 20px; background: light-dark(rgb(75 75 75 / 42%), rgb(5 10 13 / 66%)); }
+.duolingo .prompt { display: flex; flex-direction: column; align-items: center; box-sizing: border-box; width: min(400px, 100%); max-height: calc(100vh - 40px); padding: 24px; overflow: auto; overscroll-behavior: none; scrollbar-width: none; border: 2px solid var(--swan); border-bottom-width: 6px; border-radius: 18px; background: var(--snow); color: var(--k-fg); outline: none; overflow-wrap: anywhere; text-align: center; -webkit-font-smoothing: antialiased; }
+.duolingo .d-art { flex: none; display: grid; place-items: center; width: 104px; height: 100px; }
+.duolingo .d-art svg.k-i { width: 92px; height: 92px; }
+.duolingo .prompt:has(button.danger) .d-ask, .duolingo .prompt:not(:has(button.danger)) .d-warn { display: none; }
+.duolingo .prompt-title { flex: none; margin-top: 12px; font: 800 23px/29px var(--k-font); text-wrap: balance; }
+.duolingo .prompt-text { flex: none; margin-top: 8px; color: var(--k-muted); text-wrap: pretty; }
+.duolingo .prompt-actions { flex: none; display: flex; flex-direction: column; gap: 8px; width: 100%; margin-top: 22px; }
+.duolingo .prompt-actions button { flex: none; width: 100%; min-height: 46px; font-size: 15px; }
+.duolingo .prompt-actions button:is(.primary, .danger) { order: -1; margin-bottom: calc(var(--lip) + 2px); }
+.duolingo .prompt-actions button:not(.primary, .danger) { margin: 0; background: none; box-shadow: none; }
+.duolingo .prompt-actions button:not(.primary, .danger):hover { background: var(--k-hover); }
+@media (max-height: 460px) { .duolingo .d-art { display: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .duolingo .prompt { animation: duolingo-pop 300ms linear; }
+}

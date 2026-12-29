@@ -1,0 +1,49 @@
+  <m-picker class="picker-slot"></m-picker>
+  <!-- Edit Theme Color: a unit's banner in the space's color with its name, the field under it, coins to choose from, the
+       intensity as a lesson's bar in ten steps, and one wide green button. -->
+  <template m-part="background-picker">
+    <div class="d-paint" role="dialog" m-attr:aria-label="{{picker.title}}" m-class:dropping="{{picker.picture.dropping}}">
+      <h2 class="d-paint-head">{{picker.title}}</h2>
+      <div class="d-choose" role="radiogroup" m-attr:aria-label="{{picker.appearanceLabel}}">
+        <m-for each="picker.appearances" as="a" key="id"><button role="radio" m-action="picker.run" m-arg="{{a.id}}" m-attr:aria-checked="{{a.selected}}" m-attr:title="{{a.label}}">{{a.short}}</button></m-for>
+      </div>
+      <m-picker-field class="d-field" m-variant="wheel"></m-picker-field>
+      <div class="d-line">
+        <button class="d-one" m-action="picker.run" m-arg="{{picker.colors.remove.id}}" m-attr:disabled="{{picker.colors.remove.disabled}}" m-attr:aria-label="{{picker.colors.remove.label}}"><!-- icon: minus --><svg></svg></button>
+        <button class="d-one" m-action="picker.run" m-arg="{{picker.colors.add.id}}" m-attr:disabled="{{picker.colors.add.disabled}}" m-attr:aria-label="{{picker.colors.add.label}}"><!-- icon: plus --><svg></svg></button>
+        <span class="d-said">{{picker.colors.countLabel}}</span>
+        <m-if test="picker.colors.hasRule"><button class="d-rule" m-action="picker.run" m-arg="{{picker.colors.rule.id}}" m-attr:title="{{picker.colors.rule.label}}">{{picker.colors.rule.text}}</button></m-if>
+      </div>
+      <div class="d-line d-dots" role="radiogroup" m-attr:aria-label="{{picker.presetsLabel}}">
+        <button class="d-go" m-action="picker.run" m-arg="{{picker.prev.id}}" m-attr:aria-label="{{picker.prev.label}}"><!-- icon: chevron-left --><svg></svg></button>
+        <m-for each="picker.presets" as="p" key="id"><button class="d-dot" role="radio" m-action="picker.run" m-arg="{{p.id}}" m-style:--swatch="{{p.color}}" m-attr:aria-checked="{{p.selected}}" m-attr:aria-label="{{p.label}}"></button></m-for>
+        <button class="d-go" m-action="picker.run" m-arg="{{picker.next.id}}" m-attr:aria-label="{{picker.next.label}}"><!-- icon: chevron-right --><svg></svg></button>
+      </div>
+      <m-if test="picker.picture">
+        <div class="d-line" role="group" m-attr:aria-label="{{picker.picture.label}}">
+          <button class="d-wide" m-action="picker.run" m-arg="{{picker.picture.choose.id}}">{{picker.picture.choose.label}}</button>
+          <m-if test="picker.picture.has"><button class="d-one" m-action="picker.run" m-arg="{{picker.picture.remove.id}}" m-attr:aria-label="{{picker.picture.remove.label}}" m-attr:title="{{picker.picture.remove.label}}"><!-- icon: close --><svg></svg></button></m-if>
+        </div>
+        <m-if test="picker.picture.has">
+          <div class="d-choose" role="radiogroup" m-attr:aria-label="{{picker.picture.fitLabel}}">
+            <m-for each="picker.picture.fits" as="f" key="id"><button role="radio" m-action="picker.run" m-arg="{{f.id}}" m-attr:aria-checked="{{f.selected}}">{{f.label}}</button></m-for>
+          </div>
+        </m-if>
+        <m-if test="picker.picture.hasNote"><p class="d-note" role="status">{{picker.picture.note}}</p></m-if>
+      </m-if>
+      <div class="d-name"><span>{{picker.intensity.label}}</span><b>{{picker.intensity.text}}</b></div>
+      <div class="d-steps">
+        <m-for each="picker.intensity.steps" as="v" key="id"><button m-action="picker.run" m-arg="{{v.id}}" m-class:on="{{v.on}}" m-attr:aria-label="{{v.label}}"></button></m-for>
+      </div>
+      <div class="d-name"><span>{{picker.texture.label}}</span>
+        <button class="d-go" m-action="picker.run" m-arg="{{picker.texture.prev.id}}" m-attr:aria-label="{{picker.texture.prev.label}}"><!-- icon: chevron-left --><svg></svg></button>
+        <b>{{picker.texture.name}}</b>
+        <button class="d-go" m-action="picker.run" m-arg="{{picker.texture.next.id}}" m-attr:aria-label="{{picker.texture.next.label}}"><!-- icon: chevron-right --><svg></svg></button>
+      </div>
+      <div class="d-choose" role="radiogroup" m-attr:aria-label="{{picker.texture.amountLabel}}">
+        <m-for each="picker.amounts" as="m" key="id"><button role="radio" m-action="picker.run" m-arg="{{m.id}}" m-attr:aria-checked="{{m.selected}}">{{m.label}}</button></m-for>
+      </div>
+      <button class="d-btn d-done" m-action="picker.run" m-arg="{{picker.done.id}}">{{picker.done.label}}</button>
+      <button class="d-all" m-action="picker.run" m-arg="{{picker.all.id}}">{{picker.all.label}}</button>
+    </div>
+  </template>

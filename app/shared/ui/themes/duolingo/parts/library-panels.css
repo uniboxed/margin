@@ -1,0 +1,39 @@
+/* Easels, Link Routing and Boosts in the Library: the same card as its other sections: a heavy name, thick fields, rows with a
+   large sign, the buttons at the foot. */
+@layer margin-library-panels {
+  :host { gap: 0; padding: 0; background: var(--snow); color: var(--eel); font: 700 15px/20px var(--k-font); }
+  .ui-bar { min-height: 56px; padding: 0 12px 0 18px; gap: 8px; border: 0; background: none; }
+  .ui-title { color: var(--eel); font: 800 20px/26px var(--k-font); }
+  form { gap: 8px; padding: 2px 12px 12px; border-bottom: 2px solid var(--swan); }
+  form :is(input, select, button) { height: 42px; }
+  form button { height: 38px; }
+  .ui-field { flex: none; margin-inline: 12px; }
+  form .ui-field { margin-inline: 0; }
+  .ui-button { flex: 1; min-height: 40px; }
+  .ui-list { gap: 2px; padding: 8px 10px; overscroll-behavior: contain; }
+  .item { position: relative; gap: 13px; min-height: 58px; margin: 0; padding: 0 10px 0 8px; border: 0; border-radius: 12px; background: none; color: var(--eel); }
+  .item:hover { background: var(--polar); }
+  .item:active { background: var(--swan); }
+  .item:focus-visible { outline: 3px solid var(--key); outline-offset: -1px; }
+  .item i { flex: none; box-sizing: border-box; display: grid; place-items: center; width: 42px; height: 42px; min-height: 0; border: 0; border-radius: 12px; background: var(--polar); color: inherit; box-shadow: inset 0 0 0 2px var(--swan); }
+  .item i svg { width: 28px; height: 28px; }
+  strong { font: 800 15px/20px var(--k-font); }
+  small, .ui-note { margin-top: 0; color: var(--wolf); font: 700 13px/18px var(--k-font); opacity: 1; }
+  section { gap: 8px; padding: 10px 6px 12px; border: 0; border-bottom: 2px solid var(--swan); border-radius: 0; background: none; }
+  label { min-height: 28px; border-radius: 8px; color: var(--wolf); font: 700 14px/18px var(--k-font); opacity: 1; }
+  label:focus-within { outline-color: var(--key); }
+  .ui-tool { min-width: 32px; min-height: 32px; padding: 0 6px; font: 800 18px/20px var(--k-font); }
+  .ui-switch { box-sizing: border-box; width: 46px; height: 22px; padding: 0; margin: 4px 8px 6px; border: 0; border-radius: 11px; background: light-dark(#cfcfcf, #37464f); box-shadow: none; overflow: visible; }
+  .ui-switch::after { box-sizing: border-box; width: 26px; height: 26px; margin: -3px 0 0 -1px; border: 2px solid light-dark(#afafaf, #52656d); border-radius: 9px; background: var(--snow); box-shadow: 0 2px 0 light-dark(#afafaf, #52656d); }
+  .ui-switch.ui-on { background: var(--accent); }
+  .ui-switch.ui-on::after { margin-left: 21px; border-color: color-mix(in srgb, var(--accent) 82%, #000000); box-shadow: 0 2px 0 color-mix(in srgb, var(--accent) 82%, #000000); }
+  .ui-switch:focus-visible { outline: 3px solid var(--key); outline-offset: 4px; }
+  .ui-foot { gap: 10px; padding: 12px 12px 14px; border-top: 2px solid var(--swan); background: none; }
+  .ui-foot .ui-button:last-of-type:not(:first-of-type) { margin-bottom: 4px; background: var(--btn); color: var(--on-btn); box-shadow: 0 4px 0 var(--btn-lip); }
+  .ui-foot .ui-button:last-of-type:not(:first-of-type):hover { background: color-mix(in srgb, var(--btn) 88%, #ffffff); }
+  .ui-foot .ui-button:last-of-type:not(:first-of-type):active { transform: translateY(4px); box-shadow: none; }
+  .empty { display: grid; justify-items: center; place-content: center; gap: 0; padding: 0 24px 24px; text-align: center; }
+  .empty svg { box-sizing: border-box; width: 112px; height: 104px; margin: 0 0 24px; padding: 21px 25px; border-radius: 50%; background: var(--polar); box-shadow: inset 0 0 0 2px var(--swan), 0 6px 0 var(--swan); opacity: 1; }
+  .empty strong { font: 800 22px/28px var(--k-font); letter-spacing: 0; }
+  .empty small { max-width: 300px; margin-top: 6px; font: 700 16px/23px var(--k-font); }
+}

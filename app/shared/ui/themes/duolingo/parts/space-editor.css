@@ -1,1 +1,29 @@
-
+/* A space edited, under its banner or in the Library: outlined fields, its colors as small coins, Save the green button. */
+.duolingo :is(.margin-sidebar, .lib-card) .editor { flex: none; display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; margin: 6px 0 8px; padding: 10px; border: 0; border-radius: 14px; background: var(--snow); box-shadow: inset 0 0 0 2px var(--swan), 0 2px 0 var(--swan); color: var(--k-fg); font: 700 15px/20px var(--k-font); }
+.duolingo :is(.margin-sidebar, .lib-card) .editor .row { display: flex; align-items: center; gap: 8px; }
+.duolingo :is(.margin-sidebar, .lib-card) .editor input { box-sizing: border-box; min-width: 0; height: 38px; padding: 0 12px; border: 0; border-radius: 11px; background: var(--polar); box-shadow: inset 0 0 0 2px var(--swan); color: var(--k-fg); caret-color: var(--accent); font: 700 16px/22px var(--k-font); outline: none; }
+.duolingo :is(.margin-sidebar, .lib-card) .editor input:focus { box-shadow: inset 0 0 0 2px var(--pick-line); outline: none; }
+.duolingo :is(.margin-sidebar, .lib-card) .editor input::placeholder { color: var(--k-muted); opacity: 1; }
+.duolingo :is(.margin-sidebar, .lib-card) .editor .emoji { flex: none; width: 42px; padding: 0; background: var(--snow); font-size: 18px; text-align: center; caret-color: transparent; cursor: default; }
+.duolingo :is(.margin-sidebar, .lib-card) .editor .emoji:hover { background: var(--polar); }
+.duolingo :is(.margin-sidebar, .lib-card) .editor .emoji::selection { background: transparent; }
+.duolingo :is(.margin-sidebar, .lib-card) .editor .name { flex: 1; }
+.duolingo :is(.margin-sidebar, .lib-card) .swatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(26px, 1fr)); justify-items: center; gap: 12px 0; padding: 6px 0 9px; }
+.duolingo :is(.margin-sidebar, .lib-card) .swatches .swatch { width: 21px; height: 19px; }
+.duolingo :is(.margin-sidebar, .lib-card) .theme-choice { box-sizing: border-box; width: 100%; height: 34px; padding: 0 12px; overflow: hidden; border-radius: 11px; background: none; box-shadow: inset 0 0 0 2px var(--swan), 0 2px 0 var(--swan); color: var(--k-fg); font: 700 14px/20px var(--k-font); text-align: left; white-space: nowrap; text-overflow: ellipsis; }
+.duolingo :is(.margin-sidebar, .lib-card) .theme-choice:hover { background: var(--k-hover); }
+.duolingo :is(.margin-sidebar, .lib-card) .theme-choice:active { transform: translateY(2px); box-shadow: inset 0 0 0 2px var(--swan); }
+.duolingo :is(.margin-sidebar, .lib-card) .editor .actions { flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.duolingo :is(.margin-sidebar, .lib-card) .editor .actions .spacer { display: none; }
+.duolingo :is(.margin-sidebar, .lib-card) .editor .actions button { flex: 0 1 auto; height: 34px; min-width: 0; padding: 0 9px; border-radius: 10px; background: none; color: var(--key); font: 800 13px/18px var(--k-font); letter-spacing: .6px; text-transform: uppercase; white-space: nowrap; }
+.duolingo :is(.margin-sidebar, .lib-card) .editor .actions button:hover { background: var(--k-hover); }
+.duolingo :is(.margin-sidebar, .lib-card) .editor .actions button:active { transform: translateY(2px); }
+.duolingo :is(.margin-sidebar, .lib-card) .editor .actions .primary { flex: 1 1 74px; margin-bottom: var(--lip); background: var(--btn); box-shadow: 0 var(--lip) 0 var(--btn-lip); color: var(--on-btn); }
+.duolingo :is(.margin-sidebar, .lib-card) .editor .actions .primary:hover { background: color-mix(in srgb, var(--btn) 88%, #ffffff); }
+.duolingo :is(.margin-sidebar, .lib-card) .editor .actions .primary:active { transform: translateY(var(--lip)); box-shadow: none; }
+.duolingo :is(.margin-sidebar, .lib-card) .editor .actions .delete { color: var(--wrong-ink); }
+.duolingo :is(.margin-sidebar, .lib-card) .editor .actions .delete.confirming { background: var(--wrong); box-shadow: inset 0 0 0 2px var(--cardinal); }
+.duolingo :is(.margin-sidebar, .lib-card) .editor .actions .delete:disabled { background: none; color: var(--k-muted); }
+.duolingo :is(.margin-sidebar, .lib-card) .editor button:focus-visible { outline: 3px solid var(--key); outline-offset: 1px; }
+.duolingo .lib-card .editor-slot:not(:empty) { flex: none; --space-color: var(--card-color); }
+@media (prefers-reduced-motion: no-preference) { .duolingo .margin-sidebar .editor { animation: duolingo-in 90ms linear; } }

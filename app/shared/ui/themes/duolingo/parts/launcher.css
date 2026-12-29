@@ -1,1 +1,58 @@
+/* A new tab: the lesson screen. The field on top, the pins as the path under it, big coins that wind, and what was archived as
+   one outlined list. */
+.duolingo .launcher { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; height: 100%; padding: clamp(28px, 9vh, 84px) 24px 40px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; background: var(--k-page); color: var(--k-fg); font: 700 15px/20px var(--k-font); }
+.duolingo .launcher > * { flex: none; box-sizing: border-box; width: min(620px, 100%); }
+.duolingo .launcher .search-field { display: flex; align-items: center; gap: 14px; height: 60px; padding: 0 18px; border-radius: 14px; background: var(--polar); box-shadow: inset 0 0 0 2px var(--swan); }
+.duolingo .launcher .search-field:focus-within { box-shadow: inset 0 0 0 2px var(--pick-line); }
+.duolingo .launcher .d-find.k-i { flex: none; width: 26px; height: 26px; color: var(--k-muted); }
+.duolingo .launcher .launcher-query { flex: 1; box-sizing: border-box; min-width: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; outline: none; background: none; box-shadow: none; color: var(--k-fg); caret-color: var(--accent); font: 700 20px/28px var(--k-font); }
+.duolingo .launcher .launcher-query::placeholder { color: var(--k-muted); opacity: 1; }
+/* (A section's name between two lines, as the path's own.) */
+.duolingo .launcher h2 { display: flex; align-items: center; gap: 16px; margin: 0; padding: 30px 0 14px; color: var(--k-muted); font: 800 19px/26px var(--k-font); }
+.duolingo .launcher h2::before, .duolingo .launcher h2::after { content: ""; flex: 1; height: 2px; border-radius: 1px; background: var(--swan); }
+.duolingo .launcher :is(.pin-tiles, .archive-list) { margin: 0; padding: 0; list-style: none; }
+.duolingo .launcher .pin-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 36px 10px; padding: 8px 0 28px; }
+.duolingo .launcher .tile-item { --c: #58cc02; --cl: #58a700; position: relative; width: 112px; }
+.duolingo .launcher .tile-item:nth-of-type(6n+2) { --c: #1cb0f6; --cl: #1899d6; }
+.duolingo .launcher .tile-item:nth-of-type(6n+3) { --c: #ce82ff; --cl: #a568cc; }
+.duolingo .launcher .tile-item:nth-of-type(6n+4) { --c: #ff9600; --cl: #cd7900; }
+.duolingo .launcher .tile-item:nth-of-type(6n+5) { --c: #ff86d0; --cl: #cc6ba6; }
+.duolingo .launcher .tile-item:nth-of-type(6n+6) { --c: #ffc800; --cl: #e7a601; }
+.duolingo .launcher .tile-item:is(:nth-of-type(8n+2), :nth-of-type(8n+4)) { top: 12px; }
+.duolingo .launcher .tile-item:nth-of-type(8n+3) { top: 20px; }
+.duolingo .launcher .tile-item:is(:nth-of-type(8n+6), :nth-of-type(8n+8)) { top: -6px; }
+.duolingo .launcher .tile-item:nth-of-type(8n+7) { top: -10px; }
+.duolingo .launcher .tile { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 4px; border-radius: 16px; background: none; box-shadow: none; color: inherit; outline: none; }
+.duolingo .d-spot { display: grid; place-items: center; width: 74px; height: 66px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #ffffff 24px, transparent 24.5px), var(--c); box-shadow: 0 8px 0 var(--cl); }
+.duolingo .launcher .tile .avatar { width: 28px; height: 28px; border-radius: 6px; }
+.duolingo .launcher .tile img.avatar.app { width: 36px; height: 36px; }
+.duolingo .launcher .tile .avatar.letter { border-radius: 50%; font-size: 16px; font-weight: 800; }
+.duolingo .launcher .tile .title { max-width: 104px; overflow: hidden; font-weight: 800; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.duolingo .launcher .tile:hover .d-spot { background: radial-gradient(circle at 50% 50%, #ffffff 24px, transparent 24.5px), color-mix(in srgb, var(--c) 86%, #ffffff); }
+.duolingo .launcher .tile:active .d-spot { transform: translateY(8px); box-shadow: none; }
+.duolingo .launcher .archive-list { border-radius: 14px; box-shadow: inset 0 0 0 2px var(--swan); }
+.duolingo .launcher .archive-row { display: flex; align-items: center; gap: 14px; box-sizing: border-box; height: 48px; padding: 0 18px; border-radius: 0; background: none; color: inherit; }
+.duolingo .launcher .archive-item + .archive-item .archive-row { border-top: 2px solid var(--swan); }
+.duolingo .launcher .archive-item:first-child .archive-row { border-radius: 14px 14px 0 0; }
+.duolingo .launcher .archive-item:last-child .archive-row { border-radius: 0 0 14px 14px; }
+.duolingo .launcher .archive-row:hover { background: linear-gradient(var(--polar), var(--polar)) 2px 0 / calc(100% - 4px) 100% no-repeat; }
+.duolingo .launcher .archive-row .avatar { flex: none; width: 22px; height: 22px; border-radius: 5px; }
+.duolingo .launcher .archive-row .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.duolingo .launcher .archive-row .when { flex: none; margin-left: 12px; color: var(--k-muted); font-size: 14px; }
+.duolingo .launcher :is(.archive-more, .settings-summary button) { display: block; height: 42px; margin: 18px auto 2px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--snow); box-shadow: inset 0 0 0 2px var(--swan), 0 2px 0 var(--swan); color: var(--key); font: 800 14px/20px var(--k-font); letter-spacing: .8px; text-transform: uppercase; }
+.duolingo .launcher :is(.archive-more, .settings-summary button):hover { background: var(--polar); }
+.duolingo .launcher :is(.archive-more, .settings-summary button):active { transform: translateY(2px); box-shadow: inset 0 0 0 2px var(--swan); }
+.duolingo .launcher .settings h1 { margin: 0; padding: 0 0 16px; font: 800 32px/40px var(--k-font); }
+.duolingo .launcher .settings.open { padding-bottom: 40px; }
+.duolingo .launcher .settings.open .settings-slot { display: block; margin-top: 18px; }
+.duolingo .launcher-slot :is(a, button):focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) { .duolingo .launcher .pin-tiles { animation: duolingo-in 120ms linear; } }
 
+/* The Brief: its name on a unit's banner, the lamp beside it. */
+.duolingo .brief-page { box-sizing: border-box; min-height: 100%; padding: 24px 24px 40px; background: var(--k-page); color: var(--k-fg); font: 700 15px/21px var(--k-font); }
+.duolingo .brief-page header { --u: var(--macaw); position: relative; display: grid; grid-template: "mark space" auto "mark name" auto / auto minmax(0, 1fr); align-items: center; gap: 0 16px; box-sizing: border-box; max-width: 720px; margin: 0 auto 24px; padding: 14px 20px; border-radius: 16px; background: var(--u); box-shadow: 0 var(--lip) 0 var(--whale); color: #00283c; }
+.duolingo .d-lamp { grid-area: mark; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: #ffffff; }
+.duolingo .d-lamp svg.k-i { width: 42px; height: 42px; }
+.duolingo .brief-page header span { grid-area: space; align-self: end; padding: 0; color: inherit; font: 800 13px/18px var(--k-font); letter-spacing: .8px; opacity: 1; text-transform: uppercase; }
+.duolingo .brief-page header h1 { grid-area: name; align-self: start; margin: 0; padding: 0; color: inherit; font: 800 28px/34px var(--k-font); letter-spacing: 0; }
+.arcadia.duolingo .brief-page .settings-form .setting-group { margin: 0 0 14px; padding: 0; border: 0; font: inherit; }

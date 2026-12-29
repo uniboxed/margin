@@ -1,3 +1,5 @@
+  <!-- A toast, as the bar an answer gets: up from the foot of the page. Green with a tick where something was done that can
+       be undone, blue with an "i" for a word in passing (Margin doesn't say which of those is a refusal). -->
   <template m-part="toast">
-    <div class="toast-pill" role="status" aria-live="polite"><span class="toast-text">{{toast.text}}</span><m-if test="toast.hasAction"><button class="toast-action" m-action="toast.run">{{toast.action}}</button></m-if></div>
+    <div class="toast-pill" role="status" aria-live="polite"><span class="d-mark" aria-hidden="true"><!-- icon: check --><svg class="d-done"></svg><!-- icon: info --><svg class="d-said"></svg></span><span class="toast-text">{{toast.text}}</span><m-if test="toast.hasAction"><button class="toast-action" m-action="toast.run">{{toast.action}}</button></m-if></div>
   </template>
