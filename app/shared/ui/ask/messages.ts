@@ -20,6 +20,12 @@ export const isId = id;
 export const isWords = words;
 export const isPlain = plain;
 
+/** The maker's model names and allowed Thinking values in each AI row. Null model means Automatic.
+ *  Each answer's turn carries model, modelName and thinking for the choice that actually answered. */
+export type AskModel = { id: string, name: string, thinking: string[], images: boolean };
+export type AskModelChoice = { models: AskModel[], model: string | null, thinking: string | null };
+export type AskModelChange = { ai: string, model: string, thinking?: string };
+
 /** What the panel may ask: its argument as it's sent, null when it isn't one. */
 export const ASK: Readonly<Record<string, Check>> = Object.freeze({
   'ask.open': nothing,
@@ -44,7 +50,13 @@ export const ASK: Readonly<Record<string, Check>> = Object.freeze({
   'ai.list': nothing,
   'ai.usage': (a) => (id(a?.ai) ? { ai: a.ai } : null),
   'ai.use': (a) => (id(a?.ai) ? { ai: a.ai } : null),
-  'ai.model': (a) => (id(a?.ai) && id(a.model) ? { ai: a.ai, model: a.model } : null),
+  // Empty model restores Automatic. An omitted or empty Thinking value restores the maker's default.
+  'ai.model': (a) => {
+    if (!id(a?.ai) || typeof a.model !== 'string' || !/^[A-Za-z0-9._:/@-]{0,100}$/.test(a.model)) return null;
+    if (a.thinking === undefined) return { ai: a.ai, model: a.model };
+    if (a.thinking !== '' && (!a.model || !id(a.thinking))) return null;
+    return { ai: a.ai, model: a.model, thinking: a.thinking };
+  },
   // (Where an AI on this computer listens; 0: found by itself.)
   'ai.port': (a) => (Number.isSafeInteger(a?.port) && a.port >= 0 && a.port <= 65_535 ? { port: a.port } : null),
   // (`code`: the one a sign-in page shows to be typed in here. A key never comes this way: the app asks for it itself.)
