@@ -53,7 +53,10 @@ impl MarginChat {
         let here = Here {
             home: said("home").into(),
             user: said("user"),
-            folders: FOLDERS.map(str::to_owned).to_vec(),
+            folders: json::array(about.get("folders")).map_or_else(
+                || FOLDERS.map(str::to_owned).to_vec(),
+                |given| given.iter().filter_map(Value::as_str).map(str::to_owned).collect(),
+            ),
             system: System::Mac,
             version: said("version"),
             versions: said("versions"),
@@ -93,9 +96,10 @@ impl MarginChat {
     }
 }
 
-/// The object for this run. `about`: `{ root, now, home, user, version, versions }` as JSON: the app's data folder
-/// (`~/Library/Application Support/Margin/data/app`), the time (ms), the person's folder and short name, this version,
-/// and "Margin 1.2, macOS 27.3" for a report. Null: no folder, or no time.
+/// The object for this run. `about`: `{ root, now, home, user, version, versions, folders? }` as JSON: the app's data
+/// folder (`~/Library/Application Support/Margin/data/app`), the time (ms), the person's folder and short name, this
+/// version, "Margin 1.2, macOS 27.3" for a report, and where the AIs' programs are looked for, if not in the usual
+/// folders (a test). Null: no folder, or no time.
 ///
 /// # Safety
 /// `about` points to `len` readable bytes.
@@ -170,7 +174,8 @@ mod tests {
             crate::margin_library_new(root.as_ptr(), root.len(), false, std::ptr::null_mut(), None, None, None, None)
         };
         let about =
-            json!({ "root": root, "now": 1.0e12, "home": "/Users/mia", "user": "mia", "version": "1.0" }).to_string();
+            json!({ "root": root, "now": 1.0e12, "home": "/Users/mia", "user": "mia", "version": "1.0", "folders": [] })
+                .to_string();
         // SAFETY: a readable text; not freed twice below.
         let chat = unsafe { margin_chat_new(about.as_ptr(), about.len()) };
         assert!(!chat.is_null());

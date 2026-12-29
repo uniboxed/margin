@@ -65,6 +65,9 @@ const SILENT: f64 = 60_000.0;
 const STOP_WAIT: f64 = 5_000.0;
 /// A question of Margin's nobody answers is a no.
 const QUESTION_WAIT: f64 = 600_000.0;
+/// A short call (which version, is it signed in, how much is used) is given up after this long: nobody waits for one that
+/// hangs.
+const LOOK_MAX: f64 = 30_000.0;
 /// The program is ended this long after the last answer.
 const QUIET: f64 = 120_000.0;
 /// A program's own memory of a talk grows with each question: after so much a new one begins.
@@ -99,6 +102,8 @@ struct Standing {
     at: At,
     program: Option<String>,
     job: Option<(u64, Job)>,
+    /// When that call began.
+    called: f64,
     heard: String,
     /// It was got from here, and what's found out next follows from that.
     got: bool,
@@ -159,6 +164,8 @@ struct Now {
     /// This round's words, and the ones of rounds before in which something was done.
     words: String,
     before: String,
+    /// The start of a setting's id that isn't whole yet: not on the page.
+    held: String,
     queue: VecDeque<Todo>,
     /// The step Margin asks the person about: its card.
     asking: Option<(String, Todo, Checked)>,
@@ -198,7 +205,7 @@ struct Doing {
 }
 
 enum What {
-    Step { step: Checked, plan: Plan, tool: Option<Value> },
+    Step { step: Box<Checked>, plan: Box<Plan>, tool: Option<Value> },
     Read { title: String, tool: Option<Value> },
     Undo { turn: u64, ids: Vec<String>, tool: Option<Value>, step: bool },
 }
@@ -718,7 +725,11 @@ impl Machine {
         };
         self.last += 1;
         s.job = Some((self.last, job));
+        s.called = w.now;
         s.heard.clear();
+        if job.is_short() {
+            out.push(timer("look", LOOK_MAX));
+        }
         let mut env = p
             .tool
             .as_ref()
@@ -752,8 +763,14 @@ impl Machine {
         }
         s.at = at.clone();
         self.rows = true;
-        // (Somebody's words may wait for exactly this.)
-        if self.held && self.now.is_none() && !at.is_busy() && at != At::Unknown {
+        if !at.is_busy() && at != At::Unknown {
+            self.go_if_held(w, out);
+        }
+    }
+
+    /// Somebody's words may wait for exactly this.
+    fn go_if_held(&mut self, w: &World, out: &mut Outs) {
+        if self.held && self.now.is_none() {
             self.go(w, out);
         }
     }
@@ -810,11 +827,7 @@ impl Machine {
                 self.find(p, w, out);
             }
             "look" => self.look_again(p.id, w, out),
-            "plans" => {
-                if !p.plan_page.is_empty() {
-                    out.push(json!({ "open": p.plan_page }));
-                }
-            }
+            "plans" if !p.plan_page.is_empty() => out.push(json!({ "open": p.plan_page })),
             // (The rest is the platform's own: its question for a key, the system's settings, the card opened.)
             _ => {}
         }
@@ -846,6 +859,7 @@ impl Machine {
         match then {
             Next::Run(next) => self.job(p, next, w, out),
             Next::Find => self.find(p, w, out),
+            Next::Open => self.open_to_see(p, w, out),
             Next::Is(At::Checking) => self.check(p, w, out),
             Next::Is(at) => {
                 if let Some(s) = self.stands.get_mut(p.id).filter(|_| at != At::NotGot) {
@@ -876,6 +890,22 @@ impl Machine {
         );
     }
 
+    /// Whether it's signed in, of one that says so only in its own lines: opened without a question, for a moment. While
+    /// another one is open it stays unsure: somebody's question goes first.
+    fn open_to_see(&mut self, p: &'static Provider, w: &World, out: &mut Outs) {
+        if self.now.is_some() || self.open.is_some() {
+            return self.is_at(p.id, At::Unsure, w, out);
+        }
+        self.open_for_usage(p, w, out);
+    }
+
+    fn open_for_usage(&mut self, p: &'static Provider, w: &World, out: &mut Outs) {
+        self.start(p, For::Usage, w, out);
+        out.push(timer("quiet", 20_000.0));
+        let outs = self.open.as_mut().map_or_else(Vec::new, |o| o.wire.usage());
+        self.carry(outs, w, out);
+    }
+
     fn read_usage(&mut self, p: &'static Provider, w: &World, out: &mut Outs) {
         let Some(s) = self.stands.get(p.id) else { return };
         if !s.usage.is_old(w.now) || !s.at.can_answer() || !p.on_the_web() || p.tool.is_none() {
@@ -892,8 +922,7 @@ impl Machine {
             if self.now.is_some() || self.open.as_ref().is_some_and(|o| o.why != For::Usage) {
                 return;
             }
-            self.start(p, For::Usage, w, out);
-            out.push(timer("quiet", 20_000.0));
+            return self.open_for_usage(p, w, out);
         }
         let outs = self.open.as_mut().map_or_else(Vec::new, |o| o.wire.usage());
         self.carry(outs, w, out);
@@ -992,6 +1021,11 @@ impl Machine {
     /// The open one closed, with everything it started.
     fn end(&mut self, out: &mut Outs) {
         if let Some(o) = self.open.take() {
+            // (Closed before it said whether it's signed in.)
+            if let Some(s) = self.stands.get_mut(o.ai.id).filter(|s| o.why == For::Usage && s.at == At::Looking) {
+                s.at = At::Unsure;
+                self.rows = true;
+            }
             if o.id != 0 {
                 out.push(json!({ "end": o.id }));
             } else if o.request != 0 {
@@ -1107,6 +1141,11 @@ impl Machine {
                     }
                 }
                 self.rows = true;
+                // (These lines come only when somebody is signed in.)
+                let only_here = p.tool.as_ref().is_some_and(|t| t.status.is_empty());
+                if only_here && matches!(self.stands[p.id].at, At::Looking | At::Unsure) {
+                    self.is_at(p.id, At::Ready, w, out);
+                }
             }
             Heard::Usage(bars) => {
                 if let Some(s) = self.stands.get_mut(p.id) {
@@ -1142,6 +1181,9 @@ impl Machine {
             }
             Heard::Words(words) if why == For::Talk => self.words(&words, w, out),
             Heard::Finished if why == For::Talk => {
+                if self.stands[p.id].at == At::Unsure {
+                    self.is_at(p.id, At::Ready, w, out);
+                }
                 let Some(now) = self.now.as_mut().filter(|n| !n.whole && n.ai.is_some()) else {
                     return self.stopped(w, out);
                 };
@@ -1375,6 +1417,7 @@ impl Machine {
             reader: Reader::new(&opening),
             words: String::new(),
             before: String::new(),
+            held: String::new(),
             queue: VecDeque::new(),
             asking: None,
             results: vec![],
@@ -1503,7 +1546,10 @@ impl Machine {
                         self.add.push(json!({ "doing": null }));
                     }
                     now.words.push_str(&text);
-                    self.add.push(json!({ "n": now.n, "words": text }));
+                    let shown = claims::pour(&mut now.held, &text, w.facts);
+                    if !shown.is_empty() {
+                        self.add.push(json!({ "n": now.n, "words": shown }));
+                    }
                 }
                 Piece::Begun => self.doing_words(Some("Doing it…")),
                 Piece::Steps(lines) => {
@@ -1516,7 +1562,6 @@ impl Machine {
                 }
             }
         }
-        let _ = w;
     }
 
     /// The next step, or the end of the round.
@@ -1583,7 +1628,8 @@ impl Machine {
         if kept && !words.trim().is_empty() {
             now.before.push_str(&format!("{}\n\n", words.trim()));
         }
-        self.add.push(json!({ "n": now.n, "text": now.before }));
+        now.held.clear();
+        self.add.push(json!({ "n": now.n, "text": claims::with_names(&now.before, w.facts) }));
         self.doing_words(Some("Looking…"));
         out.push(timer("silent", SILENT));
         self.ask(&Question { whole, ..Question::default() }, w, out);
@@ -1723,7 +1769,12 @@ impl Machine {
                         }
                         let requests = plan.requests.clone();
                         self.doing_words(Some(&format!("{}…", cut(&plan.say, 60))));
-                        self.carry_out(n, requests, What::Step { step, plan, tool: todo.tool }, out);
+                        self.carry_out(
+                            n,
+                            requests,
+                            What::Step { step: Box::new(step), plan: Box::new(plan), tool: todo.tool },
+                            out,
+                        );
                         // (Nothing to carry out: done with the showing.)
                         self.carried_out(w, out);
                     }
@@ -2281,7 +2332,7 @@ impl Machine {
             // (Every sentence of it was wrong, or it said nothing.)
             text = "I don’t know.".into();
         }
-        if text != said.trim() || end != "done" {
+        if text != said.trim() || end != "done" || !now.held.is_empty() {
             self.add.push(json!({ "n": n, "text": text }));
         }
         for row in &checked.settings {
@@ -2318,6 +2369,19 @@ impl Machine {
     }
 
     fn trouble(&mut self, p: &'static Provider, why: For, t: Trouble, w: &World, out: &mut Outs) {
+        if why == For::Usage && self.stands[p.id].at == At::Looking {
+            self.end(out);
+            if let Some(s) = self.stands.get_mut(p.id) {
+                s.at = match t {
+                    Trouble::SignedOut => At::SignedOut { before: false },
+                    Trouble::NoPlan => At::NoPlan,
+                    Trouble::TooOld => At::TooOld,
+                    _ => At::Unsure,
+                };
+            }
+            self.rows = true;
+            return self.go_if_held(w, out);
+        }
         if let Some(at) = match &t {
             Trouble::SignedOut => Some(At::SignedOut { before: why != For::Check }),
             Trouble::NoPlan => Some(At::NoPlan),
@@ -2411,6 +2475,9 @@ impl Machine {
                 if matches!(why, For::Talk | For::Usage) {
                     self.end(out);
                 }
+                if why == For::Usage {
+                    self.go_if_held(w, out);
+                }
             }
             "stop" => {
                 if self.open.as_ref().is_some_and(|o| o.stopping) {
@@ -2456,6 +2523,40 @@ impl Machine {
                     self.give_up("That took too long, so I stopped.", w, out);
                 } else {
                     out.push(timer("turn", left));
+                }
+            }
+            "look" => {
+                let mut left: Option<f64> = None;
+                let mut late = Vec::new();
+                for (id, s) in self.stands.iter_mut() {
+                    let Some((call, job)) = s.job.filter(|(_, job)| job.is_short()) else { continue };
+                    let more = LOOK_MAX - (w.now - s.called);
+                    if more > 500.0 {
+                        left = Some(left.map_or(more, |l| l.min(more)));
+                    } else {
+                        out.push(json!({ "end": call }));
+                        s.job = None;
+                        s.heard.clear();
+                        late.push((*id, job));
+                    }
+                }
+                if let Some(more) = left {
+                    out.push(timer("look", more));
+                }
+                for (id, job) in late {
+                    let Some(s) = self.stands.get_mut(id) else { continue };
+                    match job {
+                        Job::Usage => {
+                            (s.usage.known, s.usage.read_at) = (Known::Failed, w.now);
+                            self.rows = true;
+                        }
+                        // (Nobody said it's its maker's: it's never started.)
+                        Job::Signer => self.is_at(id, At::NotGot, w, out),
+                        _ => {
+                            s.got = false;
+                            self.is_at(id, At::Unsure, w, out);
+                        }
+                    }
                 }
             }
             "signin" => {

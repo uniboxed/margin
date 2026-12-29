@@ -586,7 +586,7 @@ fn it_says_done_only_when_its_done() {
     s.send("Where do closed tabs go?");
     assert!(s.asked().contains("archiveAfterHours"), "the facts go along: {}", s.asked());
     s.answer("To the archive, see [archiveAfterHours]. Press ⌘⌥J for it.");
-    assert_eq!(s.last_text(), "To the archive, see [archiveAfterHours].", "a key that doesn't exist is out");
+    assert_eq!(s.last_text(), "To the archive, see Archive unused tabs.", "a key that doesn't exist is out");
     assert_eq!(s.card("setting")["title"], "Archive unused tabs");
 }
 
@@ -780,6 +780,78 @@ fn whats_used_of_a_plan_is_read_when_somebody_looks_and_not_all_the_time() {
     assert_eq!(s.started.len(), 2);
     s.page(json!({ "timer": "quiet" }));
     assert_eq!(usage(&s)["state"], "failed");
+}
+
+#[test]
+fn one_that_says_only_in_its_own_lines_whether_its_signed_in_is_opened_to_see() {
+    let opened = |chosen: bool| {
+        let mut s = Stage::new(&["copilot"]);
+        if chosen {
+            s.m.choice.now.ai = Some("copilot".into());
+            s.m.choice.now.agreed.push("copilot".into());
+            s.send("Hello there you");
+        } else {
+            s.page(json!({ "page": "ai.list" }));
+        }
+        let version = s.program();
+        s.page(json!({ "line": version, "text": "GitHub Copilot CLI 1.0.114.\n" }));
+        s.page(json!({ "ended": version, "code": 0 }));
+        assert_eq!(s.m.stands["copilot"].at, At::Looking);
+        assert!(s.started.last().unwrap()["args"].to_string().contains("--headless"));
+        s
+    };
+    // (Each message with its length before it, and no end of a line behind it.)
+    let say = |s: &mut Stage, id: u64, result: Value| {
+        let text = json!({ "jsonrpc": "2.0", "id": id, "result": result }).to_string();
+        let program = s.m.open.as_ref().unwrap().id;
+        s.page(json!({ "line": program, "text": format!("Content-Length: {}\r\n\r\n{text}", text.len()) }));
+    };
+    let mut s = opened(false);
+    say(&mut s, 1, json!({ "ok": true }));
+    say(&mut s, 2, json!({ "isAuthenticated": true }));
+    say(&mut s, 3, json!({ "sessionId": "x" }));
+    assert_eq!(s.m.stands["copilot"].at, At::Ready);
+    say(&mut s, 4, json!({ "snapshots": { "chat": { "hasQuota": true, "remainingPercentage": 60 } } }));
+    assert_eq!(s.m.stands["copilot"].usage.bars[0].used, 40.0);
+    assert!(!s.written.iter().any(|l| l.contains("session.send")), "nothing was asked");
+    let mut s = opened(false);
+    say(&mut s, 1, json!({ "ok": true }));
+    say(&mut s, 2, json!({ "isAuthenticated": false }));
+    assert_eq!(s.m.stands["copilot"].at, At::SignedOut { before: false });
+    assert!(s.m.open.is_none());
+    // It says nothing at all: it may still work, and the words that waited go to it.
+    let mut s = opened(true);
+    s.page(json!({ "timer": "quiet" }));
+    assert_eq!(s.m.stands["copilot"].at, At::Unsure);
+    assert!(s.m.now.is_some());
+    // Words that waited go by themselves once it's there.
+    let mut s = opened(true);
+    say(&mut s, 1, json!({ "ok": true }));
+    say(&mut s, 2, json!({ "isAuthenticated": true }));
+    say(&mut s, 3, json!({ "sessionId": "x" }));
+    say(&mut s, 1, json!({ "ok": true }));
+    say(&mut s, 2, json!({ "isAuthenticated": true }));
+    say(&mut s, 3, json!({ "sessionId": "x" }));
+    assert!(s.written.last().unwrap().contains("Hello there you"));
+}
+
+#[test]
+fn a_program_that_hangs_when_its_looked_at_holds_nobody_up() {
+    let mut s = Stage::new(&["claude", "codex"]);
+    s.send("Hello there you");
+    let calls: Vec<u64> = s.started.iter().map(|c| c["start"].as_u64().unwrap()).collect();
+    assert_eq!(calls.len(), 2);
+    s.wait(20_000.0);
+    s.page(json!({ "line": calls[0], "text": "2.1.358 (Claude Code)\n" }));
+    s.page(json!({ "ended": calls[0], "code": 0 }));
+    let status = s.program();
+    s.wait(10_000.0);
+    s.page(json!({ "timer": "look" }));
+    assert_eq!(s.ended, [calls[1]], "the one that said nothing");
+    assert_eq!((s.m.stands["chatgpt"].at.clone(), s.timers["look"]), (At::Unsure, 20_000));
+    s.page(json!({ "line": status, "text": CLAUDE_READY }));
+    s.page(json!({ "ended": status, "code": 0 }));
+    assert_eq!(s.card("permission")["kind"], "permission", "and the question goes on");
 }
 
 #[test]

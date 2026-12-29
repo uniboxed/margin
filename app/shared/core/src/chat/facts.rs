@@ -488,9 +488,9 @@ fn stem(word: &str) -> String {
     // ("pinned" → "pinn" → "pin", "archive" → "archiv": both ends of a pair come out the same.)
     let mut out = w.to_owned();
     let b = out.as_bytes();
-    if b.len() > 3 && b[b.len() - 1] == b[b.len() - 2] && b.is_ascii() && !matches!(b[b.len() - 1], b's' | b'l') {
-        out.pop();
-    } else if out.len() > 4 && out.ends_with('e') {
+    let twice =
+        b.len() > 3 && b[b.len() - 1] == b[b.len() - 2] && b.is_ascii() && !matches!(b[b.len() - 1], b's' | b'l');
+    if twice || (out.len() > 4 && out.ends_with('e')) {
         out.pop();
     }
     out

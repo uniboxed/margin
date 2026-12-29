@@ -14,7 +14,7 @@
 = Finished
 %
 > {"method":"session.quota.refresh"}
-< {"jsonrpc":"2.0","id":5,"result":{"quotaSnapshots":{"premium_interactions":{"hasQuota":true,"remainingPercentage":75,"resetDateEpochMs":1798700000000},"chat":{"hasQuota":false}}}}
+< {"jsonrpc":"2.0","id":5,"result":{"planTier":"free","isFreeUser":true,"snapshots":{"premium_interactions":{"hasQuota":true,"remainingPercentage":75,"resetDateEpochMs":1798700000000},"chat":{"hasQuota":false}}}}
 = Usage([Bar { span: Month, models: Some("premium interactions"), used: 25.0, resets: Some(1798700000000.0) }])
 ? More
 > {"method":"session.send"}

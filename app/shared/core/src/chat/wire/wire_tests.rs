@@ -20,6 +20,7 @@ const SAMPLES: &[(&str, &str)] = &[
     ("gemini-offline", include_str!("samples/gemini-offline.txt")),
     ("grok-signed-out", include_str!("samples/grok-signed-out.txt")),
     ("copilot-good", include_str!("samples/copilot-good.txt")),
+    ("copilot-usage", include_str!("samples/copilot-usage.txt")),
     ("anthropic-good", include_str!("samples/anthropic-good.txt")),
     ("openai-troubles", include_str!("samples/openai-troubles.txt")),
     ("local-good", include_str!("samples/local-good.txt")),
@@ -72,7 +73,7 @@ fn play(name: &str, text: &str, long: usize) {
     let mut out: std::collections::VecDeque<Out> = w.begin().into();
     let mut heard: std::collections::VecDeque<Heard> = Default::default();
     for (n, line) in text.lines().enumerate().skip(1) {
-        let at = format!("{name}:{} {}", n + 1, &line.chars().take(90).collect::<String>());
+        let at = format!("{name}:{} {}", n + 1, line.chars().take(90).collect::<String>());
         let rest = line.get(2..).unwrap_or("");
         match line.chars().next().unwrap_or('#') {
             '?' => out.extend(w.ask(&Question { whole: rest.into(), wish: rest.into(), ..Question::default() })),

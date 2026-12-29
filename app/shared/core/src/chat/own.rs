@@ -205,8 +205,7 @@ fn named<'a>(wish: &str, facts: &Facts) -> Option<&'a Small> {
         std::iter::once(&s.name).chain(s.also).any(|name| *name == w || name.strip_prefix("the ") == Some(w))
     };
     // ("rows bigger" and "text larger" are names; "the text a bit larger" leaves its middle.)
-    let joined =
-        bare.replace(" a bit ", " ").replace(" a little ", " ").replace(" slightly ", " ").replace(" much ", " much ");
+    let joined = bare.replace(" a bit ", " ").replace(" a little ", " ").replace(" slightly ", " ");
     SMALL.iter().find(|s| is(s, &as_said) || is(s, &bare) || is(s, &joined)).filter(|s| s.is_here(facts))
 }
 

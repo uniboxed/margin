@@ -11,7 +11,7 @@ fn the_instructions_hold_every_step_and_one_name() {
     for f in facts().of(Kind::Field) {
         assert!(text.contains(&format!("\n{}: ", f.id)), "{}", f.id);
     }
-    assert!(text.contains("themes: Arcadia, Luna") && text.contains(&opening.text()));
+    assert!(text.contains("themes: Arcadia, Luna") && text.contains(opening.text()));
     assert!(!text.contains("{app}") && !text.to_lowercase().contains("margin"), "the app's name comes from one place");
     assert!(text.chars().count() < 11_000, "{}", text.chars().count());
 }

@@ -15,13 +15,15 @@ pub struct Copilot {
     session: String,
     ready: bool,
     waiting: Option<Question>,
+    /// How much is used was asked for before there was a chat to ask it in.
+    look: bool,
 }
 
 impl Copilot {
     pub fn new(setup: Setup) -> Copilot {
         let w = |n| crate::chat::random_word(n);
         let session = format!("{}-{}-{}", w(8), w(4), w(12));
-        Copilot { setup, n: 0, asked: vec![], session, ready: false, waiting: None }
+        Copilot { setup, n: 0, asked: vec![], session, ready: false, waiting: None, look: false }
     }
 
     fn call(&mut self, method: &'static str, params: Value) -> Out {
@@ -63,8 +65,12 @@ impl Wire for Copilot {
     }
 
     fn usage(&mut self) -> Vec<Out> {
+        if !self.ready {
+            self.look = true;
+            return vec![];
+        }
         let session = self.session.clone();
-        if self.ready { vec![self.call("session.quota.refresh", json!({ "sessionId": session }))] } else { vec![] }
+        vec![self.call("session.quota.refresh", json!({ "sessionId": session }))]
     }
 
     fn heard(&mut self, message: &str, out: &mut Vec<Out>) -> Vec<Heard> {
@@ -136,6 +142,9 @@ impl Wire for Copilot {
                 if let Some(q) = self.waiting.take() {
                     out.push(self.prompt(&q));
                 }
+                if std::mem::take(&mut self.look) {
+                    out.append(&mut self.usage());
+                }
                 vec![Heard::Ready { plan: None, models: vec![] }]
             }
             "session.quota.refresh" => vec![Heard::Usage(limits(&result))],
@@ -146,11 +155,12 @@ impl Wire for Copilot {
 
 /// What's left of each allowance; one without a limit isn't shown.
 fn limits(v: &Value) -> Vec<Bar> {
-    let all = v.get("quotaSnapshots").unwrap_or(v);
+    let all = v.get("snapshots").or(v.get("quotaSnapshots")).unwrap_or(v);
     json::object(Some(all))
         .into_iter()
         .flatten()
         .filter(|(_, q)| json::boolean(q.get("hasQuota")) == Some(true))
+        .filter(|(_, q)| json::boolean(q.get("isUnlimitedEntitlement")) != Some(true))
         .filter_map(|(name, q)| {
             let left = percent(q.get("remainingPercentage"), false)?;
             let resets = moment(q.get("resetDateEpochMs").or(q.get("resetDate")));

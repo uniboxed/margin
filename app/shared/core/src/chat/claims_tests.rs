@@ -9,7 +9,7 @@ fn checked(text: &str) -> Checked {
 #[test]
 fn a_setting_in_brackets_is_looked_up() {
     let c = checked("Tabs go to the archive after a while: [archiveAfterHours]. You can change that.");
-    assert_eq!(c.text, "Tabs go to the archive after a while: [archiveAfterHours]. You can change that.");
+    assert_eq!(c.text, "Tabs go to the archive after a while: Archive unused tabs. You can change that.");
     assert_eq!(
         c.settings,
         [
@@ -17,6 +17,22 @@ fn a_setting_in_brackets_is_looked_up() {
         ]
     );
     assert!(c.wrong.is_empty());
+}
+
+#[test]
+fn nobody_sees_an_id_not_even_while_it_comes() {
+    let text = "It’s [archiveAfterHours], and [1] or [the page](https://example.com/a) or an array[b] and [";
+    for long in [1, 3, 7, 400] {
+        let (mut held, mut shown) = (String::new(), String::new());
+        for part in text.chars().collect::<Vec<_>>().chunks(long) {
+            shown.push_str(&pour(&mut held, &part.iter().collect::<String>(), &facts()));
+            assert!(!shown.contains("[arch"), "{shown}");
+        }
+        assert_eq!(
+            shown + &held,
+            "It’s Archive unused tabs, and [1] or [the page](https://example.com/a) or an array[b] and [",
+        );
+    }
 }
 
 #[test]

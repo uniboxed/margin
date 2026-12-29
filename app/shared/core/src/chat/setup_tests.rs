@@ -62,8 +62,8 @@ fn from_nothing_to_the_first_question() {
     assert_eq!(next(p, Job::Version, 0, "2.0.1", false), Next::Is(At::TooOld));
     assert_eq!(next(p, Job::SignIn, 0, "", false), Next::Is(At::Checking));
     assert_eq!(next(p, Job::SignIn, 1, "", false), Next::Is(At::NotFinished));
-    // (One that can't be asked says so at its first question, unless it has just been got.)
-    assert_eq!(next(of("copilot"), Job::Version, 0, "1.0.105", false), Next::Is(At::Unsure));
+    // (One without a call for it is opened to see, unless it has just been got.)
+    assert_eq!(next(of("copilot"), Job::Version, 0, "1.0.105", false), Next::Open);
     assert_eq!(next(of("copilot"), Job::Version, 0, "1.0.105", true), Next::Is(At::SignedOut { before: false }));
 }
 
