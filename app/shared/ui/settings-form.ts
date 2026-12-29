@@ -1046,11 +1046,11 @@ function themeOwnFields(s: Record<string, any>, theme: { id: string; worn?: stri
 function themeSideField(s: Record<string, any>, theme: { id: string; worn?: string; name: string; layout?: Record<string, any> }) {
   if (themeSides(theme.layout as any).length < 2) return null;
   const all = s.sidebarSide === 'right' ? 'right' : 'left';
-  const labels: Record<string, string> = { [SIDE_ALL]: `${all === 'left' ? 'Left' : 'Right'}, as in every theme`, left: 'Left', right: 'Right' };
+  const labels: Record<string, string> = { [SIDE_ALL]: `${all === 'left' ? 'Left' : 'Right'} (default)`, left: 'Left', right: 'Right' };
   const value = ownChoice(s, wornId(theme)) ?? SIDE_ALL;
   return field({
     id: `${SIDE_OF_PREFIX}${wornId(theme)}`, kind: 'choice', label: `Sidebar position in ${themeText(theme.name, 40) || theme.id}`,
-    help: 'For this theme alone, in place of the one for every theme.',
+    help: 'Choose a side for this theme or follow the default for all themes.',
     value,
     options: [SIDE_ALL, ...SIDES].map((id) => ({ id, label: labels[id], selected: id === value })),
   });

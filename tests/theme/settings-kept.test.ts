@@ -102,11 +102,10 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
             const wrong: string[] = [];
             for (const size of [[640, 420], [760, 520], [900, 620]] as [number, number][]) {
               await stage.mount(settings('appearance', size));
-              for (const category of ['appearance', 'tabs', 'keyboard', 'browser']) {
+              for (const category of ['appearance', 'tabs', 'keyboard', 'browser', 'apps']) {
                 await stage.page.evaluate((c) => T.rtSetUi({ settingsCategory: c } as never), category);
                 await stage.still(2);
-                // (The longest choice begins with the side, so in the smallest window its end may go.)
-                const found = (await stage.page.evaluate(misfits)).filter((w) => !(size[0] === 640 && w.includes('“Left, as in every theme”')));
+                const found = await stage.page.evaluate(misfits);
                 wrong.push(...found.map((w) => `${size.join('×')} ${category}: ${w}`));
               }
             }

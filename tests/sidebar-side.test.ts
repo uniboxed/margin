@@ -93,7 +93,7 @@ test('Settings: the theme\'s own Sidebar position in its settings (as in every t
   const f = own({ sidebarSide: 'right' });
   assert.equal(f.kind, 'choice');
   assert.equal(f.value, 'all', 'following every theme\'s by default');
-  assert.deepEqual(f.options.map((o) => [o.id, o.label]), [['all', 'Right, as in every theme'], ['left', 'Left'], ['right', 'Right']]);
+  assert.deepEqual(f.options.map((o) => [o.id, o.label]), [['all', 'Right (default)'], ['left', 'Left'], ['right', 'Right']]);
   assert.deepEqual(saveField(f, 'left', { sidebarSides: { pixel: 'right' } }), { type: 'updateSettings', payload: { patch: { sidebarSides: { pixel: 'right', arcadia: 'left' } } } });
   const set = own({ sidebarSide: 'right', sidebarSides: { arcadia: 'left', pixel: 'right' } });
   assert.equal(set.value, 'left');

@@ -851,7 +851,7 @@ for (const [name, engine] of ENGINES) {
           // (Edit Theme Color's ticks: a browser's page plays no haptics, so a click or nothing.)
           ['auto', ['A click', 'Off']],
           // (Its own settings: its own Sidebar position, over every theme's.)
-          ['all', ['Left, as in every theme', 'Left', 'Right']],
+          ['all', ['Left (default)', 'Left', 'Right']],
           ['12', ['After 12 hours', 'After 24 hours', 'After 7 days', 'After 30 days', 'Never']],
           ['global', ['All spaces', 'Spaces with the same browser profile']],
         ]);
