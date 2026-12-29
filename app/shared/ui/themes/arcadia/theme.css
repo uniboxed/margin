@@ -1837,7 +1837,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
    beside it the category's settings in one rounded group, a hairline
    between rows. Light or dark, as the system is (the launcher's colours). */
 /* (What a theme's own settings page measures itself by, narrow in a small window: `@container`.) */
-.launcher-slot:has(> .settings-page, > .look-page > .settings-page) { container-type: inline-size; }
+.launcher-slot:has(> .settings-page, > * > .settings-page) { container-type: inline-size; }
 .settings-page {
   height: 100%;
   display: grid;
