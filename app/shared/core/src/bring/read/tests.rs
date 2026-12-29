@@ -13,6 +13,7 @@ use crate::browsers::sources::{Format, SOURCES};
 mod arc;
 mod bookmarks_json;
 mod html;
+mod places;
 mod safari;
 
 pub(super) fn given(path: &str, v: &Value) -> Given {
