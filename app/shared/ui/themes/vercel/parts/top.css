@@ -2,6 +2,7 @@
    Forward and Reload at its end), the breadcrumb over the page. Both are placed from the sidebar's own box, so they keep to the grid
    while the edge is dragged. */
 .arcadia.look.vercel .margin-sidebar > .strip.strip { position: static; display: contents; }
+.arcadia.look.vercel:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip.strip { display: block; flex: none; width: auto; height: var(--k-strip); margin: calc(-1 * var(--k-strip)) 0 0; padding: 0; border: 0; background: none; box-shadow: none; }
 .arcadia.vercel .margin-sidebar .top.top { position: relative; flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 48px; margin: 0 -8px; padding: 0 8px 0 12px; overflow: visible; }
 .arcadia.look.vercel:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top.top { position: absolute; z-index: 2; display: flex; top: 0; left: 0; width: var(--cell); height: var(--k-strip); margin: 0; }
 .arcadia.vercel .margin-sidebar .top .spacer { order: 0; flex: 1; align-self: stretch; height: auto; min-width: 0; }

@@ -242,7 +242,7 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
     { id: 'lines', name: 'Grid lines', choices: [own(null, 'With crosses'), own('plain', 'Lines alone', (css) => decl(css, ['--cross'], () => 'transparent')),
       own('none', 'None', (css) => `${decl(css, ['--cross'], () => 'transparent')}.arcadia.vercel{--rule:transparent}`)] },
     { id: 'lights', name: 'Dots beside tabs', help: 'Green for an open one, gray for one that sleeps.', choices: [own(null, 'On every tab'),
-      own('open', 'On open ones', (css) => `${css}.vercel .margin-sidebar :is(.pin:not(.open),.tab.asleep,.tab.not-open,.pin.asleep)>.v-dot{visibility:hidden}`),
+      own('open', 'On open ones', (css) => `${css}.vercel .margin-sidebar :is(.pin:not(.open),.tab.asleep,.tab.not-open,.pin.asleep)>.v-dot{background:none}`),
       own('none', 'None', (css) => `${css}.vercel .margin-sidebar .v-dot{display:none!important}`)] },
     { id: 'letters', name: 'Addresses and numbers', choices: [own(null, 'In Geist Mono'), own('same', 'As the rest', (css) => decl(css, ['--mono'], () => 'var(--k-font)'))] },
   ],

@@ -18,7 +18,11 @@
 @container crumbs (max-width: 460px) { .vercel .v-path { display: none; } }
 .arcadia.vercel .margin-sidebar .address-bar .v-switch { width: 24px; margin-left: -4px; }
 .vercel .address-tools { flex: none; display: flex; gap: 2px; margin-left: 4px; }
-.arcadia.vercel .margin-sidebar .address-tool .copy-check { opacity: 0; }
+/* (Copied: the link gives its place to a tick, and comes back.) */
+.arcadia.vercel .margin-sidebar .address-tool svg.k-copied, .arcadia.vercel .margin-sidebar .address-tool[m-copied] svg.addr-link { opacity: 0; animation: none; }
+.arcadia.vercel .margin-sidebar .address-tool[m-copied] svg.k-copied { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) { .arcadia.vercel .margin-sidebar .address-tool[m-copied] svg.k-copied { animation: vercel-tick 150ms ease-out; } }
+@keyframes vercel-tick { from { opacity: 0; transform: scale(.6); } }
 /* (Margin's own buttons for the site stand at the bar's end, where the theme's one for it was.) */
 .arcadia.vercel[m-site-tools] .margin-sidebar .address-bar { padding-right: calc(var(--tools-width, 28px) + 2px); }
 .arcadia.vercel[m-site-tools] .margin-sidebar .address-bar .address { padding-right: 6px; }

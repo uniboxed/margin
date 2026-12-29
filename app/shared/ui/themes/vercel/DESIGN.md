@@ -74,3 +74,30 @@ a switch in 150 with `cubic-bezier(.4, 0, .2, 1)`; what goes only fades. Behind 
 | the list | the dashboard's sidebar and its list of deployments: title, address, dot |
 | New | the dashboard's "Add New…", the one filled button in sight |
 | the command bar | Command menu: 640 wide, 18 px words, an Esc cap, rows of 36 |
+| the player | a cell over the foot; pointed at, a stack of cells, one for each that plays |
+| Margin starting, a page opening | a cell of the grid with its two crosses, and the dot of a deployment: amber while it builds, red when it failed |
+| menus, the card of a closed folder, tips | Menu: 12 round, rows of 36, a line between groups; Tooltip: ink, its key in a cap |
+| questions, notices, toasts | Modal with its foot on the page's gray, what to do at its right; Toast |
+| the New Tab page | the site's guide lines: a field, then cells of sites and rows of what was archived, crosses where they meet |
+| the Library | tabs of signs, the one in front with its name; under it a table: rows between lines, its times in mono |
+| what's empty | Empty state: a cell in the middle with two crosses, a title, one line, its button |
+| Settings, the themes' own page | the dashboard's settings: a title 32 high, a column of links, Fieldsets with a gray foot for what's only said |
+| Edit Theme Color | a grid of cells of color, the space's own on it as a ring; Slider, and Buttons in one frame |
+| the site's card, its extensions | Menu, its first actions as cells that share their lines |
+| a split | its panes flush, one line between; the one in front has 2 px of ink over it; a stacked one its name in mono |
+| easels, boosts | the same head, foot and frames; the paper is a grid |
+
+## Its own options
+
+In its page in the theme store: **Grid lines** (with crosses, lines alone, none), **Dots beside tabs** (on every tab, on open ones,
+none), **Addresses and numbers** (in Geist Mono, as the rest). The shadow around the page starts at none, as the page has no card.
+
+## Where it gives way
+
+- On a space's own background the ground is the space's: lines, dots and second words are mixed from the ink that's read there, an
+  address in the row in front is plain ink, and the small player has no ground of its own.
+- Increase Contrast: the lines are gray 700, the crosses ink, and the row in front has an outline.
+- Under 640 px of window the button New goes and + is in the foot; under 208 of sidebar the bar's first cell stays 208 wide, so the
+  line down the window starts under the bar.
+- With Margin's toolbar over the page the bar stays, without the address and Back, Forward and Reload, which are the toolbar's then.
+- The dots are many when many tabs are open. That's the deployments' list, and what the option is for.

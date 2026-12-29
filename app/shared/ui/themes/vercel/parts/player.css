@@ -33,3 +33,7 @@
 @media (max-height: 315px) { .vercel .mini-deck { max-height: 80px; } }
 @media (prefers-reduced-motion: no-preference) { .vercel :is(.mini-text, .mini-dismiss, .mini-card ~ .mini-card) { transition: opacity 100ms ease-out; } }
 .arcadia.vercel.creating .margin-sidebar .mini-player { display: none; }
+/* On a space's own background the small line of controls stands on it, as the foot under it does; pointed at, it's a card again. */
+.arcadia.vercel[m-background] .mini-player:not(:hover, :has(:focus-visible)) { color: var(--fg); }
+.arcadia.vercel[m-background] .mini-player:not(:hover, :has(:focus-visible)) .mini-card { background: transparent; box-shadow: none; }
+.arcadia.vercel[m-background] .mini-player::before { display: none; }

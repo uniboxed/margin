@@ -62,6 +62,7 @@
 .vercel .margin-sidebar .pin:not(.open) > .v-dot, .vercel .margin-sidebar :is(.tab.asleep, .tab.not-open, .pin.asleep) > .v-dot { background: var(--queued); }
 .arcadia.vercel[m-background] .margin-sidebar { --queued: color-mix(in srgb, var(--m-fg) 50%, transparent); }
 .arcadia.vercel[m-background] .margin-sidebar .v-host { color: var(--muted); }
+.arcadia.vercel[m-background] .margin-sidebar .active .v-host { color: var(--fg); }
 .vercel .margin-sidebar :is(.tab, .pin).busy > .v-dot { background: var(--building); }
 @media (prefers-reduced-motion: no-preference) { .vercel .margin-sidebar :is(.tab, .pin).busy > .v-dot { animation: vercel-pulse 1s ease-in-out infinite alternate; } }
 @keyframes vercel-pulse { from { opacity: 1; } to { opacity: .35; } }
@@ -82,7 +83,7 @@
 .vercel .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: visible; }
 .vercel .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 32px; }
 .vercel .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) > .v-dot { display: none; }
-.vercel .margin-sidebar .m-renaming[contenteditable][contenteditable] { flex: 1 1 100%; margin: 0 -4px; padding: 0 4px; border-radius: 4px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line), 0 0 0 3px var(--ring); overflow: visible; }
+.vercel .margin-sidebar .m-renaming[contenteditable][contenteditable] { flex: 1 1 100%; margin: 0 -4px; padding: 0 4px; border-radius: 4px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line), 0 0 0 3px var(--ring); overflow: hidden; }
 .vercel .margin-sidebar .v-face:has(.m-renaming) { overflow: visible; }
 .vercel .margin-sidebar :is(.tab, .pin):has(.m-renaming) > :is(.icon, .v-dot, .row-sound) { visibility: hidden; }
 .vercel .margin-sidebar .v-face:has(.m-renaming) > .v-host { display: none; }

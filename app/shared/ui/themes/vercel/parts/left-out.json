@@ -7,9 +7,6 @@
     "prefers-reduced-motion": "Nothing in the bar moves: a button's ground changes at once.",
     "[m-library-swipe]": "The bar stays where it is over the Library, its buttons with it."
   },
-  "address": {
-    "prefers-reduced-motion": "Nothing in the crumbs moves: a crumb's ground changes at once."
-  },
   "title": {
     "shows {{space.pinsExpanded}}": "The pinned tabs' own heading folds them (parts/rows.html), as a section's heading does in a dashboard.",
     "prefers-reduced-motion": "Nothing in the space's crumb moves.",
