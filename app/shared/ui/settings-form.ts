@@ -782,7 +782,7 @@ const OTHER_WORDS: Record<string, string> = {
   keepHistory: 'privacy remember browsing sites visited', clearHistory: 'privacy delete erase wipe forget', blockGestures: 'pinch bounce swipe', pullToRefresh: 'refresh', autoPip: 'pip',
   openAtSignIn: 'login start boot launch startup', hideAppsFromDock: 'icon', askBeforeQuit: 'close exit warn confirmation', appsAtQuit: 'close exit',
   [BROWSER_CHOICE]: 'safari chrome edge brave firefox default', resetShortcuts: 'keys hotkeys restore defaults',
-  smartIntelligence: 'ai',
+  smartIntelligence: 'ai', smartAsk: 'ai disable',
 };
 // Settings and Ask share the other words for each row and these common pairs.
 export const SAME_WORDS = [
