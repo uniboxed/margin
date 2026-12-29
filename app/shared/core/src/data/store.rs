@@ -32,6 +32,8 @@
 //! (`FlushFileBuffers` needs a file handle), so the renames' lasting is NTFS's journal's; the folders are
 //! flushed on unix only.
 
+mod transaction;
+
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
@@ -185,6 +187,8 @@ struct Job {
     /// The changed collections' files, each once, with its newest text.
     collections: Vec<(PathBuf, Vec<u8>)>,
     allowed: Option<usize>,
+    /// The library's import record and what it names must survive a stop together.
+    whole: bool,
 }
 
 /// A job written, and how many of its files were: each of its saves' results (the same for all).
@@ -217,6 +221,7 @@ impl Job {
                 None => self.collections.push((path, text)),
             }
         }
+        self.whole |= later.whole;
         self.rev = later.rev;
         self.acked = later.acked;
         self.saved_at = later.saved_at;
@@ -234,7 +239,12 @@ impl Job {
         let last = (self.set_json.clone(), self.manifest(self.acked));
         files.extend(self.collections);
         files.push(last);
-        let outcome = match write_all(&files, &dirs, self.allowed, &mut written) {
+        let result = if self.whole {
+            transaction::write(self.set_json.parent().unwrap(), &files, &dirs, self.allowed, &mut written)
+        } else {
+            write_all(&files, &dirs, self.allowed, &mut written)
+        };
+        let outcome = match result {
             Ok(true) => Outcome::Saved,
             Ok(false) => Outcome::Crashed,
             Err(e) => Outcome::Failed(e.to_string()),
@@ -311,6 +321,8 @@ pub struct DataStore {
     cache: HashMap<DataProfile, Stored>,
     /// A later format's: read nothing, write nothing.
     unusable: HashSet<DataProfile>,
+    /// An interrupted import couldn't be put back. Leave the library alone until the next start.
+    recovery_error: Option<String>,
     log: Vec<Note>,
 }
 
@@ -333,6 +345,7 @@ impl DataStore {
             scheduled: 0,
             cache: HashMap::new(),
             unusable: HashSet::new(),
+            recovery_error: None,
             log: Vec::new(),
         }
     }
@@ -497,11 +510,19 @@ impl DataStore {
     }
 
     fn read(&mut self, p: &DataProfile) -> Option<Stored> {
-        if self.unusable.contains(p) {
+        if self.unusable.contains(p) || self.recovery_error.is_some() {
             return None;
         }
         let dir = self.directory(p);
         let items = dir.join("items");
+        if self.flat {
+            if let Err(e) = transaction::recover(&dir) {
+                let reason = format!("couldn't restore the previous library: {e}");
+                self.log.push(Note::warn(format!("{p}: {reason}: left alone")));
+                self.recovery_error = Some(reason);
+                return None;
+            }
+        }
         self.remove_temps(&dir);
         self.remove_temps(&items);
         let manifest = self.read_object(&dir.join("set.json"))?;
@@ -631,6 +652,9 @@ impl DataStore {
         }
         let mut stored = stored;
         let before = self.load(p).map(|b| (b.rev.clone(), b.acked));
+        if let Some(reason) = &self.recovery_error {
+            return Err(SaveError::Io(io::Error::other(reason.clone())));
+        }
         if self.unusable.contains(p) {
             return Err(SaveError::LaterFormat); // found so by that read
         }
@@ -665,6 +689,7 @@ impl DataStore {
             acked: stored.acked,
             saved_at: (self.now)(),
             collections: files,
+            whole: self.flat && collections.contains("imports"),
             allowed: self.crash_after_writes.map(|n| n.saturating_sub(self.scheduled)),
             dirs: vec![items, dir],
         };
@@ -717,6 +742,9 @@ impl DataStore {
                 match &done.outcome {
                     Outcome::Saved => {}
                     Outcome::Crashed => {
+                        if self.flat {
+                            self.cache.remove(p);
+                        }
                         if !self.crashed {
                             self.log.push(Note::warn(format!("{p}: the store stopped mid-write (a test's crash)")));
                         }
@@ -816,7 +844,6 @@ fn write_all(
                     let _ = match was {
                         Was::Kept => fs::rename(bak_of(path), path),
                         Was::Nothing => fs::remove_file(path),
-                        Was::Lost => Ok(()),
                     };
                 }
                 return Err(e);
@@ -856,20 +883,25 @@ enum Was {
     Nothing,
     /// It's `<name>.bak` now.
     Kept,
-    /// No copy of it could be made (a `.bak` there is an older one).
-    Lost,
 }
 
 /// The file `tmp` renamed over `path`, the one it replaces linked as `<name>.bak` first.
 fn take_place(tmp: &Path, path: &Path) -> io::Result<Was> {
     let mut was = Was::Nothing;
     // The version it replaces, kept: a hard link (the file stays where it is throughout), else a copy.
-    if path.exists() {
+    if path.try_exists()? {
         let bak = bak_of(path);
         let bak_tmp = PathBuf::from(format!("{}.tmp", bak.display()));
         let _ = fs::remove_file(&bak_tmp);
-        let copied = fs::hard_link(path, &bak_tmp).is_ok() || fs::copy(path, &bak_tmp).is_ok();
-        was = if copied && fs::rename(&bak_tmp, &bak).is_ok() { Was::Kept } else { Was::Lost };
+        let backup = fs::hard_link(path, &bak_tmp)
+            .or_else(|_| fs::copy(path, &bak_tmp).map(drop))
+            .and_then(|()| fs::rename(&bak_tmp, &bak));
+        if let Err(e) = backup {
+            let _ = fs::remove_file(&bak_tmp);
+            let _ = fs::remove_file(tmp);
+            return Err(context(&file_name_of(path), "backup", e));
+        }
+        was = Was::Kept;
     }
     if let Err(e) = fs::rename(tmp, path) {
         let _ = fs::remove_file(tmp);
@@ -1238,6 +1270,7 @@ mod tests {
             acked,
             saved_at: 1.0,
             collections: files.iter().map(|f| (PathBuf::from(*f), f.as_bytes().to_vec())).collect(),
+            whole: false,
             allowed: None,
         };
         let mut a = job(1, false, None, 1.0, &["tabs.json"]);
@@ -1494,6 +1527,54 @@ mod tests {
         assert_eq!(store.load(&p).map(|s| s.set.live_values("pins").len()), Some(1), "nor in memory");
         store.save(&p, Stored::new(more, 0.0), Some(&all)).expect("saved now");
         assert_eq!(test_store(root.path()).load(&p).map(|s| s.set.live_values("folders").len()), Some(1));
+    }
+
+    #[test]
+    fn a_stop_outside_the_import_leaves_the_library_and_no_spare_copies() {
+        let root = temp();
+        let p = DataProfile::new("app", "library");
+        let home = Stored::new(set_of(&[change("spaces", "s", 1.0, Some(space("Home")))]), 0.0);
+        test_store(root.path()).flat().save(&p, home, None).unwrap();
+        let stage = root.path().join(".import-stage");
+        fs::create_dir(&stage).unwrap();
+        fs::write(stage.join("set.json"), b"old").unwrap();
+        let mut next = test_store(root.path()).flat();
+        assert_eq!(name_of(&mut next, &p, "spaces", "s").as_deref(), Some("Home"));
+        assert!(!stage.exists());
+    }
+
+    #[test]
+    fn an_incomplete_recovery_blocks_writes_until_the_library_can_be_restored() {
+        let root = temp();
+        let p = DataProfile::new("app", "library");
+        let home = Stored::new(set_of(&[change("spaces", "s", 1.0, Some(space("Home")))]), 0.0);
+        test_store(root.path()).flat().save(&p, home.clone(), None).unwrap();
+        let rollback = root.path().join(".import-rollback");
+        fs::create_dir(&rollback).unwrap();
+        fs::rename(root.path().join("set.json"), rollback.join("set.json")).unwrap();
+        let mut stuck = test_store(root.path()).flat();
+        assert!(matches!(stuck.save(&p, home, None), Err(SaveError::Io(_))));
+        assert!(!root.path().join("set.json").exists());
+        assert!(rollback.join("set.json").is_file());
+        fs::create_dir(rollback.join("items")).unwrap();
+        let mut next = test_store(root.path()).flat();
+        assert_eq!(name_of(&mut next, &p, "spaces", "s").as_deref(), Some("Home"));
+        assert!(!rollback.exists());
+    }
+
+    #[test]
+    fn a_missing_backup_cannot_leave_half_a_save() {
+        let root = temp();
+        let dir = root.path();
+        let first = dir.join("first.json");
+        let second = dir.join("second.json");
+        fs::write(&first, b"before").unwrap();
+        fs::create_dir(bak_of(&first)).unwrap();
+        fs::create_dir(&second).unwrap();
+        let files = [(first.clone(), b"after".to_vec()), (second, Vec::new())];
+        assert!(write_all(&files, &[dir], None, &mut 0).is_err());
+        assert_eq!(fs::read(&first).unwrap(), b"before");
+        assert!(!list_names(dir).iter().any(|name| name.ends_with(".tmp")));
     }
 
     #[test]

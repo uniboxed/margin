@@ -906,6 +906,36 @@ fn a_save_that_fails_leaves_nothing_of_the_import() {
 }
 
 #[test]
+fn stopping_between_files_never_leaves_half_an_import() {
+    for n in 0..16 {
+        let dir = temp();
+        let (before, _) = with(dir.path(), &own_library());
+        before.flush();
+        let expected = stored(&before.state());
+        drop(before);
+        let mut store = DataStore::new(dir.path()).flat();
+        store.crash_after_writes = Some(n);
+        let lib =
+            Library::new(LibraryStore::new(store), Box::new(Host { told: Told::default() }), Box::new(CodePointOrder));
+        let result = lib.import_plan(&sidebar(), &Choice::all("safari"));
+        drop(lib);
+        let after = open(dir.path()).0;
+        if let Ok(here) = result {
+            assert_eq!(after.import_here(&here.run), Some(here));
+            return;
+        }
+        assert_eq!(result, Err(Why::Save));
+        assert_eq!(stored(&after.state()), expected, "after {n} files");
+        assert!(after.live("imports").is_empty(), "after {n} files");
+        let again = after.import_plan(&sidebar(), &Choice::all("safari")).unwrap();
+        assert_eq!(again.counts.pins, 5, "a retry after {n} files");
+        after.take_out(&again.run).unwrap();
+        assert_eq!(stored(&after.state()), expected);
+    }
+    panic!("the save never finished");
+}
+
+#[test]
 fn reopen_closed_tab_brings_back_the_one_the_person_closed() {
     let dir = temp();
     let (lib, _) = with(dir.path(), &own_library());
