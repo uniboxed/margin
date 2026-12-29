@@ -38,7 +38,7 @@ test('Settings covers today\'s form: theme, search engine, archive, sleep, never
     'linksGroup:group', 'autoPeekPins:toggle', 'newTabHint:toggle', 'searchGroup:group', 'engine:info',
     'trackpadGroup:group', 'blockGestures:toggle', 'swipeNavigation:toggle', 'pullToRefresh:toggle',
     'section:keyboard:group', 'shortcutsHelp:info', 'sidebarShortcut:shortcut', 'nextTab:shortcut', 'prevTab:shortcut', 'nextSpace:shortcut', 'prevSpace:shortcut',
-    'appShortcuts:group', 'appShortcutsHelp:info', 'focusAddress:shortcut', 'copyUrl:shortcut', 'togglePin:shortcut', 'reopenArchived:shortcut', 'littleArc:shortcut', 'addSplit:shortcut', 'spaceDigits:shortcut', 'itemDigits:shortcut', 'paneFocus:shortcut', 'paneMove:shortcut', 'resetShortcuts:button',
+    'appShortcuts:group', 'focusAddress:shortcut', 'copyUrl:shortcut', 'togglePin:shortcut', 'reopenArchived:shortcut', 'littleArc:shortcut', 'addSplit:shortcut', 'spaceDigits:shortcut', 'itemDigits:shortcut', 'paneFocus:shortcut', 'paneMove:shortcut', 'resetShortcuts:button',
   ]);
   const f = byId(fields);
   assert.deepEqual([f.pullToRefresh.state, f.instantHighlights.state, f.engine.state], ['On', 'Off', ''], 'a switch’s word, Margin’s own');
@@ -104,6 +104,13 @@ test('Settings: what a field saves is checked against the field, never taken fro
   assert.equal(nav.nextTab, 'Ctrl+Alt+KeyN');
   assert.ok(['prevTab', 'nextSpace', 'prevSpace'].every((k) => typeof nav[k] === 'string'), 'the others kept');
   assert.equal(saveField(f.nextTab, 'nonsense', {}), null);
+  // Delete turns any of them off, as the line over them says: the sidebar's key too, held over every page.
+  assert.deepEqual((saveField(f.sidebarShortcut, '', {}) as Saved).payload.patch, { sidebarShortcut: '' });
+  assert.equal((saveField(f.nextTab, '', { shortcuts: {} }) as Saved).payload.patch.shortcuts.nextTab, '');
+  const off = byId(settingsFields({ sidebarShortcut: '', shortcuts: { nextTab: '' } }, SAFARI));
+  assert.deepEqual([off.sidebarShortcut, off.nextTab, off.prevTab].map((x) => [x.value, x.placeholder]), [['', 'Off'], ['', 'Off'], ['⌥⌘↑', 'Off']]);
+  assert.equal(off.resetShortcuts.disabled, false, 'Reset brings them back');
+  assert.equal(shortcutTaken('nextTab', 'Alt+KeyS', { sidebarShortcut: '' }, MAC_KEYS), null, 'and its key is free for another');
   assert.equal(saveField(f.engine, 'x', {}), null, 'a paragraph saves nothing');
   const disabled = byId(settingsFields({ blockGestures: false }, SAFARI)).swipeNavigation;
   assert.equal(saveField(disabled, true, {}), null, 'a disabled field saves nothing');
@@ -174,7 +181,7 @@ test('the Settings page\'s categories: what a person changes most first; every f
   assert.equal(appearance.find((f) => f.id === 'unlinkTheme:mine')!.label, 'Unlink “Mine”');
   assert.deepEqual(ids('tabs'), ['archiveAfterHours', 'favoritesScope', 'memoryGroup', 'neverSleepSites', 'wakeAll']);
   assert.deepEqual(ids('browsing'), ['linksGroup', 'autoPeekPins', 'newTabHint', 'searchGroup', 'engine', 'trackpadGroup', 'blockGestures', 'swipeNavigation', 'pullToRefresh']);
-  assert.deepEqual(ids('keyboard'), ['shortcutsHelp', 'sidebarShortcut', 'nextTab', 'prevTab', 'nextSpace', 'prevSpace', 'appShortcuts', 'appShortcutsHelp', 'focusAddress', 'copyUrl', 'togglePin', 'reopenArchived', 'littleArc', 'addSplit', 'spaceDigits', 'itemDigits', 'paneFocus', 'paneMove', 'resetShortcuts'], 'its own heading goes: the page says Keyboard');
+  assert.deepEqual(ids('keyboard'), ['shortcutsHelp', 'sidebarShortcut', 'nextTab', 'prevTab', 'nextSpace', 'prevSpace', 'appShortcuts', 'focusAddress', 'copyUrl', 'togglePin', 'reopenArchived', 'littleArc', 'addSplit', 'spaceDigits', 'itemDigits', 'paneFocus', 'paneMove', 'resetShortcuts'], 'its own heading goes: the page says Keyboard');
   const shown = new Set(SETTINGS_CATEGORY_IDS.flatMap((c) => fieldsIn(all, c as any).map((f) => f.id)));
   assert.deepEqual(all.map((f) => f.id).filter((id) => !shown.has(id)), ['section:appearance', 'section:tabs', 'section:keyboard'], 'no field lost: only the categories\' own headings, the page\'s title');
   assert.equal(categoryOf('anything-new'), 'appearance', 'a field not listed still shows');
@@ -256,7 +263,7 @@ test('the Settings page in the view model: its categories and the one shown; the
   const keys = vm({ launcherPage: true, settingsPage: true, settingsNav: true, settingsCategory: 'keyboard' });
   assert.equal(keys.settingsTab!.current.label, 'Keyboard');
   assert.ok(keys.settingsTab!.categories.find((c) => c.id === 'keyboard')!.isKeyboard);
-  assert.ok(keys.settingsForm!.fields.every((f) => f.isShortcut || ['shortcutsHelp', 'resetShortcuts', 'appShortcuts', 'appShortcutsHelp'].includes(f.id)));
+  assert.ok(keys.settingsForm!.fields.every((f) => f.isShortcut || ['shortcutsHelp', 'resetShortcuts', 'appShortcuts'].includes(f.id)));
   const plain = vm({ launcherPage: true, settingsPage: true, settingsCategory: 'keyboard' });
   assert.ok(plain.settingsForm!.fields.some((f) => f.id === 'theme') && plain.settingsForm!.fields.some((f) => f.id === 'nextTab'), 'a theme with no categories: the whole form');
   // Settings under the search field: not in Margin.app's window (its own tab there).
@@ -290,6 +297,16 @@ test('Settings: Margin.app\'s own keys (⌘L, ⌘D, ⌃1–9, ⌘1–9…) can b
   assert.equal(byId(settingsFields({}, smart)).askIntelligence.value, '⌃⌘I');
   for (const [settings, platform] of [[{}, SAFARI], [{ smartAsk: false }, smart], [{ smartIntelligence: false }, smart]] as const)
     assert.equal(settingsFields(settings, platform).some((x) => x.id === 'askIntelligence'), false, 'no key for what isn\'t there');
+  // Ask itself, and the theme's two: only where the app has them (`features.ask`, `features.themeChanges`) and says a key.
+  const later = { ...MAC_KEYS, defaults: { ...MAC_KEYS.defaults, 'edit-theme': 'Ctrl+Meta+KeyE', 'theme-changes': 'Ctrl+Shift+Meta+KeyE' } };
+  const all = byId(settingsFields({}, { ...SAFARI, ask: true, themeChanges: true, shortcuts: later }));
+  assert.deepEqual([all.askIntelligence, all.editTheme, all.themeChanges].map((x) => [x.label, x.value]), [['Ask', '⌃⌘I'], ['Edit the theme', '⌃⌘E'], ['Show the theme’s changes', '⌃⇧⌘E']]);
+  assert.equal((saveField(all.editTheme, 'Alt+Meta+KeyE', {}) as Saved).payload.patch.appKeys.editTheme, 'Alt+Meta+KeyE');
+  for (const platform of [SAFARI, { ...SAFARI, shortcuts: later }, { ...SAFARI, themeChanges: true }]) {
+    const ids = settingsFields({}, platform).map((x) => x.id);
+    assert.ok(!ids.includes('editTheme') && !ids.includes('themeChanges'), 'off: no row');
+  }
+  assert.equal(shortcutTaken('togglePin', 'Ctrl+Meta+KeyE', {}, MAC_KEYS), null, 'and its key is free');
   // Taken: a numbered key's nine combinations count.
   assert.match(shortcutTaken('togglePin', 'Meta+Digit3', {}, MAC_KEYS)!, /already used for “Go to favorite, pin or tab 1–9”/);
   assert.equal(shortcutTaken('itemDigits', 'Meta+Digit4', {}, MAC_KEYS), null, 'its own');
@@ -549,11 +566,9 @@ test('Settings › Browser: a browser just chosen says what it still needs, and 
   assert.equal(said(SETUP, ''), '', 'none just chosen: nothing said');
 });
 
-test('Settings › Keyboard: Delete is said to turn off only the shortcuts it does', () => {
-  const rows = fieldsIn(settingsFields({}, SAFARI), 'keyboard'), f = byId(rows);
-  assert.doesNotMatch(f.shortcutsHelp.label, /Delete/, 'the first five can only be changed');
-  assert.match(f.appShortcutsHelp.label, /Delete.*turn one of these off/);
-  assert.ok(rows.findIndex((x) => x.id === 'appShortcutsHelp') === rows.findIndex((x) => x.id === 'appShortcuts') + 1, 'at the head of the ones it\'s true of');
+test('Settings › Keyboard: Delete turns off any shortcut and each group names its keys', () => {
+  const f = byId(fieldsIn(settingsFields({}, SAFARI), 'keyboard'));
+  assert.match(f.shortcutsHelp.label, /Delete turns it off/);
   assert.equal(f.appShortcuts.label, 'Tabs, spaces, split views and more', 'what\'s under it');
   assert.match(shortcutTaken('nextTab', 'Meta+KeyT', {}, MAC_KEYS)!, /New tab \(the command bar\)/, 'by the name it has everywhere');
 });
@@ -623,11 +638,10 @@ test('Settings › Browser: only an installed browser is chosen; what Margin.app
 
 test('Settings: a shortcut is refused by name when Margin\'s menu has it, or when it would only be typing', () => {
   const taken = (id: string, combo: string) => shortcutTaken(id, combo, {}, MAC_KEYS);
-  for (const [combo, name] of [['Meta+KeyC', 'Copy'], ['Meta+KeyV', 'Paste'], ['Meta+KeyN', 'New Window'], ['Meta+KeyW', 'Close Tab'], ['Meta+KeyQ', 'Quit'], ['Meta+Comma', 'Settings']]) {
+  for (const [combo, name] of [['Meta+KeyC', 'Copy'], ['Meta+KeyV', 'Paste'], ['Meta+KeyN', 'New Window'], ['Meta+KeyW', 'Close Tab'], ['Meta+KeyQ', 'Quit'], ['Meta+Comma', 'Settings'], ['Meta+KeyR', 'Reload Page'], ['Meta+BracketLeft', 'Back'], ['Meta+BracketRight', 'Forward']]) {
     assert.match(taken('nextTab', combo) ?? '', new RegExp(`already used for “${name}`), combo);
   }
-  assert.equal(taken('sidebarShortcut', 'Ctrl+Meta+KeyS'), null, 'the menu\'s own key for the same command');
-  assert.match(taken('nextTab', 'Ctrl+Meta+KeyS') ?? '', /Toggle Sidebar/);
+  for (const id of ['sidebarShortcut', 'nextTab']) assert.equal(taken(id, 'Ctrl+Meta+KeyS'), null, `nothing has ⌃⌘S any more: ${id}`);
   const wrong = (id: string, combo: string, mac = true) => shortcutWrong(id, combo, {}, { shortcuts: MAC_KEYS }, mac);
   assert.equal(wrong('togglePin', 'Shift+KeyA'), 'Add ⌘, ⌥ or ⌃ to that key.');
   assert.equal(wrong('togglePin', 'Shift+KeyA', false), 'Add Ctrl or Alt to that key.');

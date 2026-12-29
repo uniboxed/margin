@@ -260,22 +260,50 @@ enum MarginWindowGeometry {
     }
 }
 
+// What the app has that it didn't always (the core's list: ffi/src/features.rs), where the Swift has to know too: the
+// menu bar's items and what ⌃⌘I opens. Its page asks its own hello.
+enum AppFeature: String, CaseIterable {
+    case ask, themeChanges
+    static let here = Set(allCases.filter { KeysCore.bytes($0.rawValue) { margin_has_feature($0, $1) } })
+}
+
 // ---- Margin's menu bar ----
 
 enum MarginMenuAction: String, CaseIterable {
     case settings = "settings", intelligence = "intelligence"
+    case ask = "ask", editTheme = "edit-theme", themeChanges = "theme-changes" // each only where the app has it (`AppFeature`)
     case newTab = "new-tab", newWindow = "new-window", closeTab = "close-tab", closeWindow = "close-window", minimize, toggleSidebar = "toggle-sidebar", fullPage = "full-page"
     case about = "about", setUp = "set-up"
     case reopenTab = "reopen-tab", pinTab = "pin-tab", nextTab = "next-tab", previousTab = "previous-tab"
     case editAddress = "edit-address", copyAddress = "copy-address", back = "back", forward = "forward", reload = "reload"
     case addSplit = "add-split", nextSpace = "next-space", previousSpace = "previous-space", shortcuts = "shortcuts"
+    case quickTab = "quick-tab"
+    case paneLeft = "pane-left", paneRight = "pane-right", paneUp = "pane-up", paneDown = "pane-down"
+    case movePaneLeft = "move-pane-left", movePaneRight = "move-pane-right", movePaneUp = "move-pane-up", movePaneDown = "move-pane-down"
+
+    // What makes sense with no window: one is opened, and it's done there.
+    static let opensWindow: Set<MarginMenuAction> = [.settings, .setUp, .shortcuts, .newTab, .quickTab, .reopenTab]
 }
 
 // What the menus go by as they open: what the window in front shows, and the spaces.
 struct MarginMenuFacts {
     var item = false, web = false, pinned = false // a tab is shown; a web page's; it's a pin
+    var closes = false // there's something Close Tab closes: the tab shown, one on its way or with a card in its place, a preview
+    var split = false // the tab shown is a split
     var closed: () -> Bool = { false } // a closed tab is there to open again
     var spaces: [String] = [], space: Int?
+
+    // Whether an item has anything to act on; gray without.
+    func can(_ action: MarginMenuAction) -> Bool {
+        switch action {
+        case .back, .forward, .reload, .copyAddress: return web
+        case .pinTab, .addSplit: return item
+        case .closeTab: return closes
+        case .paneLeft, .paneRight, .paneUp, .paneDown, .movePaneLeft, .movePaneRight, .movePaneUp, .movePaneDown: return split
+        case .reopenTab: return closed()
+        default: return true
+        }
+    }
 }
 
 // What each of Margin's own items does: a word to the window's page, a request of its source, or a window.
@@ -294,6 +322,7 @@ extension MarginMenuAction {
         switch self {
         case .settings: return .settings
         case .intelligence: return .source("intelligence.open")
+        case .ask, .editTheme, .themeChanges: return Self.command(command?.rawValue ?? "")
         case .newTab: return .page(#"{"type":"command","name":"palette"}"#) // the palette, as ⌘T opens it
         case .toggleSidebar: return .page(#"{"type":"command","name":"toggle-sidebar"}"#)
         case .fullPage: return Self.command("full-page")
@@ -307,11 +336,14 @@ extension MarginMenuAction {
         case .reload: return .source("reload")
         case .shortcuts: return Self.command("keyboard-shortcuts")
         case .setUp: return Self.command("set-up")
-        case .reopenTab, .pinTab, .nextTab, .previousTab, .editAddress, .copyAddress, .addSplit, .nextSpace, .previousSpace: return Self.command(command?.rawValue ?? "")
+        case .reopenTab, .pinTab, .nextTab, .previousTab, .editAddress, .copyAddress, .addSplit, .nextSpace, .previousSpace, .quickTab,
+             .paneLeft, .paneRight, .paneUp, .paneDown, .movePaneLeft, .movePaneRight, .movePaneUp, .movePaneDown: return Self.command(command?.rawValue ?? "")
         }
     }
     // (As the page is told the same key.)
     static func command(_ name: String) -> MarginWindowEffect { .page(#"{"type":"command","name":"\#(name)"}"#) }
+    // ...its key held down on the menu's item: a repeat, as a held hot key's (margin-core shortcuts.rs `command_push`).
+    static func held(_ command: String) -> String { command.dropLast() + #","repeat":true}"# }
 
     // The command whose key it is: Settings › Shortcuts can change it, or take it away. None: a key of its own (⌘W), or no key.
     var command: AppCommand? {
@@ -319,7 +351,9 @@ extension MarginMenuAction {
         case .newTab: return .palette
         case .newWindow: return .newWindow
         case .toggleSidebar: return .toggleSidebar
-        case .intelligence: return .askIntelligence
+        case .intelligence, .ask: return .askIntelligence
+        case .editTheme: return .editTheme
+        case .themeChanges: return .themeChanges
         case .reopenTab: return .reopenArchived
         case .pinTab: return .togglePin
         case .nextTab: return .nextTab
@@ -329,6 +363,15 @@ extension MarginMenuAction {
         case .editAddress: return .focusAddress
         case .copyAddress: return .copyUrl
         case .addSplit: return .addSplit
+        case .quickTab: return .littleArc
+        case .paneLeft: return .focusPaneLeft
+        case .paneRight: return .focusPaneRight
+        case .paneUp: return .focusPaneUp
+        case .paneDown: return .focusPaneDown
+        case .movePaneLeft: return .movePaneLeft
+        case .movePaneRight: return .movePaneRight
+        case .movePaneUp: return .movePaneUp
+        case .movePaneDown: return .movePaneDown
         case .closeTab, .closeWindow, .minimize, .fullPage, .about, .settings, .setUp, .back, .forward, .reload, .shortcuts: return nil
         }
     }
@@ -340,6 +383,7 @@ final class MarginMenuTarget: NSObject, NSMenuItemValidation, NSMenuDelegate {
     var enabled: (MarginMenuAction) -> Bool = { _ in true }
     var facts: () -> MarginMenuFacts = { MarginMenuFacts() }
     var goes: (_ space: Int) -> Void = { _ in } // to the nth space
+    var edits: (_ key: MarginMenu.EditKey) -> EditGoes = { _ in .own } // whose Edit's items are now
 
     // The Spaces menu has them by name, the one shown ticked, as they are when it opens. (Their keys, ⌃1 to 9, are held by
     // Margin itself: nothing is made for a key.)
@@ -360,6 +404,38 @@ final class MarginMenuTarget: NSObject, NSMenuItemValidation, NSMenuDelegate {
     func menuHasKeyEquivalent(_ menu: NSMenu, for event: NSEvent, target: AutoreleasingUnsafeMutablePointer<AnyObject?>, action: UnsafeMutablePointer<Selector?>) -> Bool { false }
     @objc func goToSpace(_ sender: NSMenuItem) { goes(sender.tag) }
     var keys: [Combo: AppCommand] = ShortcutSet.bindings
+    var settingsKey = true // ⌘, is Margin's now
+
+    // Edit's items. A field of Margin's has them, or its own window with the keys (a sheet, the ask panel). Else the page or app
+    // shown, which has no menu bar of its own: it gets the item's key, as if pressed. (With no target AppKit looked in Margin's
+    // windows alone, and with a page in front none of them has the keys: every item was gray.)
+    enum EditGoes {
+        case own // AppKit's way: the window with the keys
+        case field(NSResponder)
+        case page(() -> Void) // its key sent there
+    }
+    @objc func undo(_ sender: Any?) { edit(#selector(MarginMenuTarget.undo(_:)), sender) }
+    @objc func redo(_ sender: Any?) { edit(#selector(MarginMenuTarget.redo(_:)), sender) }
+    @objc func cut(_ sender: Any?) { edit(#selector(NSText.cut(_:)), sender) }
+    @objc func copy(_ sender: Any?) { edit(#selector(NSText.copy(_:)), sender) }
+    @objc func paste(_ sender: Any?) { edit(#selector(NSText.paste(_:)), sender) }
+    @objc func selectAll(_ sender: Any?) { edit(#selector(NSText.selectAll(_:)), sender) }
+    private func edit(_ action: Selector, _ sender: Any?) {
+        guard let key = MarginMenu.edits.first(where: { $0.action == action }) else { return }
+        switch edits(key) {
+        case .own: NSApp.sendAction(action, to: nil, from: sender)
+        case .field(let field): field.tryToPerform(action, with: sender) // (up its window's own chain: its window's undo)
+        case .page(let send): send()
+        }
+    }
+    private func canEdit(_ key: MarginMenu.EditKey, _ item: NSMenuItem) -> Bool {
+        guard case .own = edits(key) else { return true }
+        // (Asked as AppKit asks it: of who would do it, by an item that isn't Margin's to answer for.)
+        guard let to = NSApp.target(forAction: key.action, to: nil, from: item) as? NSObject, to !== self else { return false }
+        let asked = NSMenuItem(title: item.title, action: key.action, keyEquivalent: "")
+        if let to = to as? NSMenuItemValidation { return to.validateMenuItem(asked) }
+        return (to as? NSUserInterfaceValidations)?.validateUserInterfaceItem(asked) ?? true
+    }
 
     @objc func run(_ sender: NSMenuItem) {
         guard let action = (sender.representedObject as? String).flatMap(MarginMenuAction.init(rawValue:)) else { return }
@@ -379,6 +455,7 @@ final class MarginMenuTarget: NSObject, NSMenuItemValidation, NSMenuDelegate {
     @objc private func hideTheOthers() { hideOthers() }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if let key = MarginMenu.edits.first(where: { $0.action == item.action }) { return canEdit(key, item) }
         guard let action = (item.representedObject as? String).flatMap(MarginMenuAction.init(rawValue:)) else { return true }
         if action == .pinTab { item.title = facts().pinned ? "Unpin Tab" : "Pin Tab" }
         return enabled(action)
@@ -388,14 +465,37 @@ final class MarginMenuTarget: NSObject, NSMenuItemValidation, NSMenuDelegate {
 enum MarginMenu {
     static let spacesLine = -1
 
-    // The keys Margin's items show: the ones it holds now (`bindings`: Settings › Shortcuts' own, over the defaults). A
-    // command with none left shows none.
-    static func setKeys(_ bindings: [Combo: AppCommand], in bar: NSMenu, target: MarginMenuTarget) {
-        target.keys = bindings
-        for item in bar.items.flatMap({ $0.submenu?.items ?? [] }) {
-            guard let command = (item.representedObject as? String).flatMap(MarginMenuAction.init(rawValue:))?.command else { continue }
-            shows(command, on: item, of: bindings)
+    // Edit's items, each with its key.
+    struct EditKey { let title: String, action: Selector, key: String, shift: Bool }
+    static let edits = [
+        EditKey(title: "Undo", action: #selector(MarginMenuTarget.undo(_:)), key: "z", shift: false),
+        EditKey(title: "Redo", action: #selector(MarginMenuTarget.redo(_:)), key: "z", shift: true),
+        EditKey(title: "Cut", action: #selector(NSText.cut(_:)), key: "x", shift: false),
+        EditKey(title: "Copy", action: #selector(NSText.copy(_:)), key: "c", shift: false),
+        EditKey(title: "Paste", action: #selector(NSText.paste(_:)), key: "v", shift: false),
+        EditKey(title: "Select All", action: #selector(NSText.selectAll(_:)), key: "a", shift: false),
+    ]
+
+    // Every browser's own keys, over a page too. (One that a command was given before they were the menu's is that command's.)
+    static let pageKeys: [MarginMenuAction: String] = [.back: "[", .forward: "]", .reload: "r"]
+
+    // The keys Margin's items show: the ones it holds now (`bindings`: Settings › Shortcuts' own, over the defaults; over a page or
+    // an app only what's held there). A command with none left shows none. `settings`: ⌘, is Margin's (over a page it's the browser's).
+    static func setKeys(_ bindings: [Combo: AppCommand], settings: Bool = true, in bar: NSMenu, target: MarginMenuTarget) {
+        (target.keys, target.settingsKey) = (bindings, settings)
+        let given = Set(bindings.keys.compactMap { equivalent($0) }.filter { $0.mods == .command }.map(\.key))
+        for item in items(of: bar) {
+            guard let action = (item.representedObject as? String).flatMap(MarginMenuAction.init(rawValue:)) else { continue }
+            if action == .settings { item.keyEquivalent = settings ? "," : "" }
+            if let key = pageKeys[action] { item.keyEquivalent = given.contains(key) ? "" : key }
+            if let command = action.command { shows(command, on: item, of: bindings) }
         }
+    }
+    // Every item, those in a menu's own menus too.
+    static func items(of menu: NSMenu) -> [NSMenuItem] {
+        var all: [NSMenuItem] = []
+        for item in menu.items { all.append(item); if let own = item.submenu { all += items(of: own) } }
+        return all
     }
     static func shows(_ command: AppCommand, on item: NSMenuItem, of bindings: [Combo: AppCommand]) {
         // (⌘T opens the command bar whatever other key it has.)
@@ -420,7 +520,8 @@ enum MarginMenu {
     // (whose search finds any of them). What has a command of Margin's shows its key (`setKeys`).
     // `fullScreenItem`: View › Enter Full Screen (⌃⌘F), and Window's Zoom; none while Margin is always full screen,
     // or on its own Desktop: its window there is nothing they could act on. Full Page then, under the same key.
-    static func build(target: MarginMenuTarget, appName: String = "Margin", fullScreenItem: Bool = true) -> NSMenu {
+    // `features`: what the app has of what's not on every one: Ask, in place of Ask Smart Intelligence…, and the theme's two.
+    static func build(target: MarginMenuTarget, appName: String = "Margin", fullScreenItem: Bool = true, features: Set<AppFeature> = AppFeature.here) -> NSMenu {
         let bar = NSMenu(title: "Main Menu")
         func menu(_ title: String, _ items: [NSMenuItem]) -> NSMenu {
             let m = NSMenu(title: title)
@@ -461,28 +562,37 @@ enum MarginMenu {
         _ = menu("File", [
             own("New Tab", .newTab),
             own("New Window", .newWindow),
+            own("New Quick Tab", .quickTab),
             own("Reopen Closed Tab", .reopenTab),
             .separator(),
             own("Close Tab", .closeTab, "w"),
             // (Margin's own: AppKit's performClose found no window to send it to in full screen, the item never enabled.)
             own("Close Window", .closeWindow, "w", [.command, .shift]),
         ])
-        _ = menu("Edit", [
-            item("Undo", Selector(("undo:")), "z"),
-            item("Redo", Selector(("redo:")), "z", [.command, .shift]),
-            .separator(),
-            item("Cut", #selector(NSText.cut(_:)), "x"),
-            item("Copy", #selector(NSText.copy(_:)), "c"),
-            item("Paste", #selector(NSText.paste(_:)), "v"),
-            item("Select All", #selector(NSText.selectAll(_:)), "a"),
-        ])
+        var editing = edits.map { e in
+            let i = item(e.title, e.action, e.key, e.shift ? [.command, .shift] : .command)
+            i.target = target
+            return i
+        }
+        editing.insert(.separator(), at: 2)
+        _ = menu("Edit", editing)
+        // (A split's panes, each way in a menu of its own.)
+        func ways(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
+            let top = item(title, nil)
+            top.submenu = NSMenu(title: title)
+            for item in items { top.submenu?.addItem(item) }
+            return top
+        }
         // (AppKit titles it Enter or Exit Full Screen as the key window is.)
         _ = menu("View", [own("Toggle Sidebar", .toggleSidebar),
                           own("Add Split View", .addSplit),
+                          ways("Go to Pane", [own("Left", .paneLeft), own("Right", .paneRight), own("Above", .paneUp), own("Below", .paneDown)]),
+                          ways("Move Pane", [own("Left", .movePaneLeft), own("Right", .movePaneRight), own("Up", .movePaneUp), own("Down", .movePaneDown)]),
                           .separator(),
                           own("Back", .back), own("Forward", .forward), own("Reload Page", .reload),
                           .separator(),
-                          own("Ask Smart Intelligence…", .intelligence)]
+                          features.contains(.ask) ? own("Ask", .ask) : own("Ask Smart Intelligence…", .intelligence)]
+                 + (features.contains(.themeChanges) ? [own("Edit Theme", .editTheme), own("Theme Changes", .themeChanges)] : [])
                  + [.separator(), fullScreenItem ? item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])
                     : own("Full Page", .fullPage, "f", [.command, .control])])
         _ = menu("Tabs", [
@@ -509,10 +619,7 @@ enum MarginMenu {
 
     // Margin's own item for an action (the tests, and the windows' check of what's enabled).
     static func item(_ action: MarginMenuAction, in bar: NSMenu) -> NSMenuItem? {
-        for top in bar.items {
-            if let found = top.submenu?.items.first(where: { $0.representedObject as? String == action.rawValue }) { return found }
-        }
-        return nil
+        items(of: bar).first { $0.representedObject as? String == action.rawValue }
     }
 }
 

@@ -50,6 +50,25 @@ func briefAITests() {
                   first.0 == .aqua && first.1 == 4 && panel.appearance?.name == .darkAqua && panel.contentView?.layer?.cornerRadius == 9 && panel.worn.look?.dark == true && chat.draft == "half a question")
             panel.wear(nil)
             check("Ask with no theme's look: the system's", panel.appearance == nil && panel.contentView?.layer?.cornerRadius == 16 && panel.worn.look == nil)
+            // A page's title changes all the time (a mail's count, a timer): only the heading. Another page ends it.
+            var renamed = source
+            renamed.title = "(3) Orchard notes"
+            panel.checkSource(now: renamed)
+            check("Ask: the page's new title is the heading, the conversation and what was typed kept", chat.title == "(3) Orchard notes" && chat.draft == "half a question")
+            panel.checkSource(now: source)
+            func ends(_ now: ChatSource?) -> Bool {
+                let other = SmartChat(source: source, available: true, current: { true }, read: { _ in nil }, run: { _ in [:] })
+                let its = SmartChatPanel(other, beside: parent)
+                var gone = false
+                its.dismissed = { gone = true }
+                other.draft = "half"
+                its.checkSource(now: now)
+                if !gone { its.close() ; return false }
+                return other.draft.isEmpty
+            }
+            let elsewhere = ChatSource(window: 1, space: "private-space", item: "t-private", pid: 9, number: 42, profile: "safari", title: "Orchard notes", address: "https://example.test/other")
+            let another = ChatSource(window: 1, space: "private-space", item: "t-other", pid: 9, number: 42, profile: "safari", title: "Orchard notes", address: "https://example.test/private")
+            check("Ask: ...and ends as the page goes elsewhere, another one is shown, or none", ends(elsewhere) && ends(another) && ends(nil) && !ends(renamed))
             parent.close()
         }
         chat.draft = " "

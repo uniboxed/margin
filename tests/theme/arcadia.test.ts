@@ -326,17 +326,16 @@ for (const [name, engine] of ENGINES) {
         assert.equal((await page.evaluate(() => T.rtLayouts())).at(-1)!.left, 0, 'out over the page, the sidebar moves nothing');
       });
 
-      // Arc's floating panel (decisions/2026-12-18-arcadia-as-arc.md; docs/ARC-SIDEBAR.md, the peek): 5 pt from the
-      // window's left, top and bottom, its corner 12 pt, the 10 pt / 6 pt card beside it; every page has the sidebar's
-      // button, Margin's own too.
-      await t.test('out over the page, the sidebar as Arc\'s floating panel: 5 pt from the window\'s edges, its corner 12 pt', async () => {
-        await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, mode: 'inpage', container: 'document', settings: { sidebarPinnedOpen: false } }));
+      // On the page card (decisions/2026-12-29-the-panel-on-the-page-card.md), its corner a point tighter; with no frame Arc's
+      // floating panel (docs/ARC-SIDEBAR.md, the peek): 5 pt from the window's left, top and bottom, its corner 12 pt.
+      for (const [frameWhenHidden, round, out] of [[true, [8, 8, 8, 6], { left: 8, top: 8, bottom: 8, radius: '5px', corners: 1 }], [false, [0, 0, 0, 0], { left: 5, top: 5, bottom: 5, radius: '12px', corners: 1 }]] as const) await t.test(`out over the page, the sidebar ${frameWhenHidden ? 'on the page card' : 'with no frame as Arc\'s floating panel'}`, async () => {
+        await page.evaluate((frameWhenHidden) => T.mountRuntime({ width: 1280, height: 800, mode: 'inpage', container: 'document', settings: { sidebarPinnedOpen: false, frameWhenHidden } }), frameWhenHidden);
         const card = (await layout())!;
         await page.evaluate(() => T.rtSetUi({ sidebar: 'peek' }));
         await page.waitForFunction(() => document.querySelector('.margin-sidebar')!.getAnimations().length === 0);
         const panel = await page.evaluate(() => { const el = document.querySelector('.margin-sidebar')!; const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, bottom: innerHeight - r.bottom, radius: getComputedStyle(el).borderTopLeftRadius, corners: new Set(['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomRightRadius', 'borderBottomLeftRadius'].map((k) => (getComputedStyle(el) as any)[k])).size }; });
-        assert.deepEqual([card.left, card.top, card.bottom, card.radius], [8, 8, 8, 6], 'the card in its frame, 8 pt all round');
-        assert.deepEqual(panel, { left: 5, top: 5, bottom: 5, radius: '12px', corners: 1 }, 'Arc\'s panel: 5 pt in, its corner 12 pt');
+        assert.deepEqual([card.left, card.top, card.bottom, card.radius], round, 'the card in its frame, 8 pt all round, or the whole window');
+        assert.deepEqual(panel, out);
         await page.evaluate(() => T.rtSetUi({ sidebar: null }));
       });
 
@@ -1017,7 +1016,7 @@ for (const [name, engine] of ENGINES) {
           await page.waitForFunction(() => T.rtVm().sidebar === 'peek');
           await still();
           const out = (await box('.margin-sidebar'))!;
-          assert.deepEqual([out.right, out.top, out.bottom, out.width], [W - 5, 5, H - 5, 260], 'out over the page from the right edge, Arc\'s panel 5 pt in');
+          assert.deepEqual([out.right, out.top, out.bottom, out.width], [W - 8, 8, H - 8, 260], 'out over the page from the right edge, on the page card');
           assert.deepEqual(await layout(), hiddenLeft, 'moving nothing');
           await page.evaluate(() => T.rtSetUi({ sidebar: null }));
           await page.mouse.move(640, 400);
@@ -1105,6 +1104,8 @@ for (const [engineName, engine] of ENGINES) {
       await ev(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'windowed', hosted: true }));
       await page.waitForFunction(() => T.rtLayouts().length > 0);
       const rect = (s: string, n = 0) => ev(([sel, i]) => T.rtRect(sel, i), [s, n] as const);
+      // (How wide the Library's Spaces is: its cards, 240 pt and 24 apart, its rail and the column for a new one; all but 56 pt at most.)
+      const spacesWide = () => ev(() => Math.max(417, Math.min(innerWidth - 56, 200 + 264 * (window as any).__rt.runtime.vm.spaces.length)));
       const away = async () => { await page.mouse.move(900, 400); await page.waitForTimeout(40); };
       // The "+"'s popover in: there, not closing, and nothing of its way in (its grow, the "+" turning) still running,
       // on the page's own clock (a virtual Mac's frames come 100-450 ms apart: a fixed wait read it mid-grow).
@@ -2165,12 +2166,14 @@ for (const [engineName, engine] of ENGINES) {
         await watch();
         await ev(() => T.rtSetUi({ menu: null }));
         await gone([]);
-        // The peek: Arc's spring out and back in, one cubic-bezier() a little past its end (236 ms).
-        await ev(() => T.mountRuntime({ width: 1280, height: 800, mode: 'inpage', container: 'document', settings: { sidebarPinnedOpen: false } }));
-        const feel = () => ev(() => { const s = getComputedStyle(document.querySelector('.margin-sidebar')!); return [s.transitionDuration.split(', ')[0], /^cubic-bezier\(0\.324, 0\.59, 0\.09, 1\.144\)/.test(s.transitionTimingFunction) || s.transitionTimingFunction]; });
-        const hidden = await feel();
-        await ev(() => T.rtSetUi({ sidebar: 'peek' }));
-        assert.deepEqual([hidden, await feel()], [['0.236s', true], ['0.236s', true]], 'in and out alike');
+        // The peek: Arc's spring out and back in, one cubic-bezier() a little past its end (236 ms); on the page card not past it.
+        const feel = () => ev(() => { const s = getComputedStyle(document.querySelector('.margin-sidebar')!); return [s.transitionDuration.split(', ')[0], s.transitionTimingFunction.split(/, (?=[a-z])/)[0]]; });
+        for (const [frameWhenHidden, curve] of [[true, 'cubic-bezier(0.3, 0.45, 0.1, 1)'], [false, 'cubic-bezier(0.324, 0.59, 0.09, 1.144)']] as const) {
+          await ev((frameWhenHidden) => T.mountRuntime({ width: 1280, height: 800, mode: 'inpage', container: 'document', settings: { sidebarPinnedOpen: false, frameWhenHidden } }), frameWhenHidden);
+          const hidden = await feel();
+          await ev(() => T.rtSetUi({ sidebar: 'peek' }));
+          assert.deepEqual([hidden, await feel()], [['0.236s', curve], ['0.236s', curve]], 'in and out alike');
+        }
         await ev(() => T.rtSetUi({ sidebar: null }));
         await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
         // (Mounted again as the "+" test left it: the next test starts there.)
@@ -2194,7 +2197,9 @@ for (const [engineName, engine] of ENGINES) {
         assert.deepEqual([await ev(() => T.rtSent().length), await ev(() => T.rtPerformed().length)], before, 'nothing asked of the host');
         assert.equal((await ev(() => T.rtUi())).menu, null, 'and no menu');
         assert.equal(await ev(() => T.rtAttr('.title-chevron', 'aria-expanded')), 'false');
-        assert.equal(await ev(() => getComputedStyle(document.querySelector('.pins')!).display), 'none');
+        // (The pin in front stays, as in a closed folder.)
+        const drawn = await ev(() => [...document.querySelectorAll('.pins :is(.pin, .folder):not(.m-row-ghost, [m-closing] *)')].filter((e) => e.getClientRects().length).map((e) => e.classList.contains('active')));
+        assert.ok(drawn.length <= 1 && drawn.every(Boolean), `at most the one in front: ${drawn}`);
         await page.mouse.move(title.x, title.y);
         await page.mouse.click(chevron.x, chevron.y);
         assert.equal(await ev(() => T.rtAttr('.title-chevron', 'aria-expanded')), 'true');
@@ -2455,7 +2460,7 @@ for (const [engineName, engine] of ENGINES) {
         const [panelShadow, cardShadow] = await shadows();
         assert.equal(panelShadow, 'none', 'the panel casts none on the page');
         assert.match(cardShadow, /^rgba\(0, 0, 0, 0\) /, `the card's shadow gone (${cardShadow})`);
-        assert.equal(await cutAt(), 1280 - 56 + 6, 'the background cut out only where the page\'s sliver is');
+        assert.equal(await cutAt(), await spacesWide() + 6, 'the background cut out only where the page is, beside the panel');
         await ev(() => { const r = document.querySelector('.arcadia')!; r.removeAttribute('m-page-state'); r.removeAttribute('m-page-slides'); });
         await page.waitForTimeout(50);
         assert.notEqual(await panel(), 'rgba(0, 0, 0, 0)', 'the overlay: the background\'s one colour over the page');
@@ -2509,7 +2514,7 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => { const r = document.querySelector('.arcadia')!; r.setAttribute('m-page-state', 'shown'); r.setAttribute('m-page-slides', ''); });
         await ev((b) => T.rtChange('setBackground', 'personal', b), { colors: ['#f7c7d3', '#cfe8f7'], intensity: 0.6, texture: 'grain', amount: 0, appearance: 'light' });
         await page.waitForTimeout(450);
-        const vw = await ev(() => innerWidth);
+        const full = await spacesWide();
         await ev(() => T.rtDispatch('library.open'));
         await page.waitForFunction(() => (window as any).__rt.runtime.vm.library.open && !document.querySelector('.arcadia')!.hasAttribute('m-library-swipe'), null, { timeout: scaled(3000) });
         await page.waitForTimeout(100);
@@ -2535,7 +2540,7 @@ for (const [engineName, engine] of ENGINES) {
           T.rtDispatch('library.section', sec);
           requestAnimationFrame(tick);
         }), section);
-        for (const [section, from, to] of [['spaces', 417, vw - 56], ['archive', vw - 56, 417]] as const) {
+        for (const [section, from, to] of [['spaces', 417, full], ['archive', full, 417]] as const) {
           const { frames, over } = await slide(section);
           const lefts = frames.map(([l]) => l);
           // (Its first frame where it was: the section's own first draw comes before any move, so a hosted window never
@@ -2546,7 +2551,7 @@ for (const [engineName, engine] of ENGINES) {
           assert.deepEqual(frames.filter(([l, p]) => Math.abs(l - p) > 1), [], `${section}: the panel's edge where the page's is, every frame`);
           // (Into Spaces, the panel its whole width all the way, so every card is drawn before it's revealed.)
           const sliding = frames.filter((f) => f[4] !== -1);
-          if (section === 'spaces') assert.deepEqual([...new Set(sliding.map((f) => f[4]))], [vw - 56], 'into Spaces: the panel its whole width while it slides');
+          if (section === 'spaces') assert.deepEqual([...new Set(sliding.map((f) => f[4]))], [full], 'into Spaces: the panel its whole width while it slides');
           await motion(st, `${section}: slid through the frames between, over within 50 frames`, () => {
             assert.ok(lefts.some((l) => l > Math.min(from, to) + 5 && l < Math.max(from, to) - 5), `slid through the frames between (${lefts.join(' ')})`);
             if (section === 'spaces') assert.ok(sliding.length > 2, `into Spaces: frames of the slide (${sliding.length})`);
@@ -2561,7 +2566,7 @@ for (const [engineName, engine] of ENGINES) {
         // With less motion: at once, nothing told.
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await ev(() => { (window as any).__told = T.rtResizing().length; T.rtDispatch('library.section', 'spaces'); });
-        assert.equal(Math.round((await rect('.card-edge'))!.left), vw - 56, 'less motion: there at once');
+        assert.equal(Math.round((await rect('.card-edge'))!.left), full, 'less motion: there at once');
         assert.equal(await ev(() => document.querySelector('.arcadia')!.hasAttribute('m-library-wide-slide')), false);
         await ev(() => T.rtDispatch('library.section', 'archive'));
         await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -2603,7 +2608,7 @@ for (const [engineName, engine] of ENGINES) {
         await page.waitForTimeout(100);
         const cards = await ev(() => [...document.querySelectorAll<HTMLElement>('.lib-card')].map((c) => {
           const r = c.getBoundingClientRect();
-          return { id: c.dataset.spaceId, grounded: c.hasAttribute('m-grounded'), drawn: !!c.querySelector(':scope > margin-background'), color: getComputedStyle(c).color, shadow: getComputedStyle(c).boxShadow, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height * 0.75), w: r.width, h: r.height };
+          return { id: c.dataset.spaceId, grounded: c.hasAttribute('m-grounded'), drawn: !!c.querySelector(':scope > margin-background'), color: getComputedStyle(c).color, shadow: getComputedStyle(c).boxShadow, x: r.left, y: r.top, w: r.width, h: r.height };
         }));
         const dark = cards.find((c) => c.id === ids[1])!, plain = cards.find((c) => c.id === ids[0])!;
         assert.ok(dark && plain, JSON.stringify(cards.map((c) => c.id)));
@@ -2618,9 +2623,14 @@ for (const [engineName, engine] of ENGINES) {
         const hex = (rgb: string) => `#${(rgb.match(/\d+/g) ?? []).slice(0, 3).map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`;
         assert.equal(hex(dark.color), want.toLowerCase(), 'its text in that space\'s own colour (light on a dark space)');
         const px = decodePng(await page.screenshot({ animations: 'disabled' }));
-        const lum = (x: number, y: number) => { const [r, g, b] = px(x, y); return (r + g + b) / 3; };
-        assert.ok(lum(dark.x, dark.y) < 110, `the dark space's card drawn dark (${lum(dark.x, dark.y)})`);
-        assert.ok(lum(plain.x, plain.y) > 150, `the plain one light (${lum(plain.x, plain.y)})`);
+        // (All over the card, not at one point: a card is as high as its tabs, and a point on it may be a title's letter.)
+        const under = (c: typeof dark, limit: number) => {
+          let n = 0, all = 0;
+          for (let y = Math.ceil(c.y) + 4; y < c.y + c.h - 4; y += 4) for (let x = Math.ceil(c.x) + 4; x < c.x + c.w - 4; x += 4) { const [r, g, b] = px(x, y); all++; if ((r + g + b) / 3 < limit) n++; }
+          return n / all;
+        };
+        assert.ok(under(dark, 110) > 0.85, `the dark space's card drawn dark (${under(dark, 110)} of it)`);
+        assert.ok(under(plain, 150) < 0.15, `the plain one light (${under(plain, 150)} of it dark)`);
         // (0.155 as the browser keeps an alpha: in 255ths, 40/255 = 0.157.)
         assert.ok(cards.every((c) => /^rgba\(0, 0, 0, 0\.15[5-7]\d*\) 0px 0\.5px 16px 0px$/.test(c.shadow)), `Arc's shadow (${cards[0].shadow})`);
         // Its background gone: the card the theme's again.
@@ -2792,13 +2802,13 @@ for (const [engineName, engine] of ENGINES) {
         const places = await ev(() => T.rtPlaces());
         assert.ok(places.length > 1 && places.every(([l, r]: number[]) => l + r === places[0][0] + places[0][1] && Number.isInteger(l) && Number.isInteger(r)), `each place as wide, at whole points (${JSON.stringify(places)})`);
         assert.deepEqual(await ev(() => T.rtResizing().slice((window as any).__resized0)), [[true, null], [false, 417]], 'over once open, after its last place (417) was reported');
-        // The Library's Spaces (Arc's whole-window manager): the page slides on to the panel's edge, its first 56 pt showing,
+        // The Library's Spaces (as wide as its cards need): the page slides on to the panel's edge,
         // its width kept (slid there on Arc's switch curve: the next test).
         await page.locator('.lib-section[data-icon="spaces"]').first().click();
         await page.waitForFunction(() => { const r = document.querySelector('.arcadia')!; return r.classList.contains('library-wide') && !r.hasAttribute('m-library-wide-slide'); }, null, { timeout: scaled(2000) });
         await page.waitForTimeout(50);
         const wide = (await rect('.card-edge'))!;
-        assert.deepEqual([Math.round(wide.left), Math.round(wide.width)], [vw - 56, Math.round(card0.width)], 'Spaces: the page past the panel, 56 pt of it showing, as wide');
+        assert.deepEqual([Math.round(wide.left), Math.round(wide.width)], [await spacesWide(), Math.round(card0.width)], 'Spaces: the page past the panel, as wide as it was');
         await page.locator('.lib-section[data-icon="archive"]').first().click();
         await page.waitForFunction(() => { const r = document.querySelector('.arcadia')!; return !r.classList.contains('library-wide') && !r.hasAttribute('m-library-wide-slide'); }, null, { timeout: scaled(2000) });
         await page.waitForTimeout(50);
@@ -2887,7 +2897,7 @@ for (const [engineName, engine] of ENGINES) {
         const names = await ev(() => (window as any).__rt.runtime.vm.spaces.map((s: any) => s.name));
         assert.deepEqual(cards.map((c) => c.name), names, 'every space, in order');
         assert.ok(cards.every((c) => c.width === 240 && c.rows > 0), `240 pt cards with their rows (${JSON.stringify(cards)})`);
-        assert.equal((await rect('.library'))!.width, 1280 - 56, 'across the window but its last 56 pt');
+        assert.equal((await rect('.library'))!.width, await spacesWide(), 'as wide as its cards need');
         assert.equal(Math.round((await rect('.card-edge'))!.left), 417, 'the page where it was, under it');
         // (Its own controls: tests/theme/library-spaces.test.ts.)
         await page.locator('.lib-card').nth(1).locator('.lc-edit').click();

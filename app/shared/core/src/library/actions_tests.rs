@@ -1020,3 +1020,135 @@ fn a_split_moves_as_the_one_row_it_is_and_separates_whole() {
         assert_eq!(split["panes"], if all { Value::Null } else { json!(["t-1", "t-3"]) }, "{split}");
     }
 }
+
+/// Space `a` (window 1 shows it) with a pin open and one that isn't, a favorite that isn't open and three tabs, `t-one`
+/// in front; space `b` empty.
+fn dragged_library() -> LibState {
+    lib(json!({
+        "windows": { "1": { "spaceId": "a" } },
+        "spaces": { "a": { "order": 0 }, "b": { "order": 1 } },
+        "pins": { "p-open": { "spaceId": "a", "url": "https://open.test/", "pos": 0 },
+                  "p-shut": { "spaceId": "a", "url": "https://shut.test/", "customTitle": "Mine", "pos": 1 } },
+        "favorites": { "fav-x": { "scope": "global", "url": "https://fav.test/", "title": "Fav", "pos": 0 } },
+        "tabs": {
+            "t-one": { "url": "https://one.test/", "spaceId": "a", "order": 3, "lastUsed": 90, "selected": true },
+            "t-two": { "url": "https://two.test/", "spaceId": "a", "order": 2, "lastUsed": 80 },
+            "t-six": { "url": "https://six.test/", "spaceId": "a", "order": 1, "lastUsed": 0 },
+            "t-pin": { "url": "https://open.test/", "spaceId": "a", "order": 0, "lastUsed": 10, "pinnedBy": "p-open" },
+        },
+    }))
+}
+
+/// A space's tabs that are no pin's, as its list shows them (newest first).
+fn listed(s: &LibState, space: &str) -> Vec<String> {
+    let mut rows: Vec<_> = s.kept.values().filter(|k| *k.space_id == *space && k.pinned_by.is_none()).collect();
+    rows.sort_by(|a, b| b.order.total_cmp(&a.order));
+    rows.iter().map(|k| k.id.to_string()).collect()
+}
+
+fn asked(out: &Outcome) -> Vec<(String, Value, Value)> {
+    let of = |r: &Request| (r["type"].as_str().unwrap().to_owned(), r["spaceId"].clone(), r["item"].clone());
+    out.requests.iter().map(of).collect()
+}
+
+#[test]
+fn the_front_tab_moved_to_another_space_leaves_the_window_at_the_next_one() {
+    let s = dragged_library();
+    let to_b = |tab: &str| json!({ "windowId": 1, "tabId": tab, "spaceId": "b" });
+    let next = [("setSpace".to_owned(), json!("a"), json!("t-two"))];
+    assert_eq!(asked(&run(&s, "moveTabToSpace", to_b("t-one"), &[])), next);
+    // Several with the front one, and a pin with them: pinned there, the tabs among its tabs.
+    let rows = json!([{ "pinId": "p-shut" }, { "tabId": "t-one" }, { "tabId": "t-six" }]);
+    let group = json!({ "windowId": 1, "sourceSpace": "a", "selection": rows, "spaceId": "b" });
+    let out = run(&s, "moveTabToSpace", group.clone(), &[]);
+    assert_eq!(asked(&out), next, "{:?}", out.error);
+    let then = after(&s, "moveTabToSpace", group, &[]);
+    assert_eq!(listed(&then, "b"), ["t-one", "t-six"]);
+    assert_eq!(*then.pins.iter().find(|p| *p.id == *"p-shut").unwrap().space_id, *"b");
+    // Another than the front one, or no window named (a link sent elsewhere): nothing shown.
+    assert!(asked(&run(&s, "moveTabToSpace", to_b("t-two"), &[])).is_empty());
+    assert!(asked(&run(&s, "moveTabToSpace", json!({ "tabId": "t-one", "spaceId": "b" }), &[])).is_empty());
+    // The pin in front.
+    let s = after(&s, "openPin", json!({ "windowId": 1, "pinId": "p-open" }), &[]);
+    let out = run(&s, "moveToSpace", json!({ "windowId": 1, "pinId": "p-open", "spaceId": "b" }), &[]);
+    assert_eq!(asked(&out), [("setSpace".into(), json!("a"), json!("t-one"))]);
+}
+
+#[test]
+fn the_only_tab_moved_to_another_space_takes_the_window_along() {
+    let s = lib(json!({
+        "windows": { "1": { "spaceId": "a" } },
+        "spaces": { "a": { "order": 0 }, "b": { "order": 1 } },
+        "tabs": { "t-1": { "url": "https://one.test/", "spaceId": "a", "order": 3, "lastUsed": 90 } },
+    }));
+    let payload = json!({ "windowId": 1, "tabId": "t-1", "spaceId": "b" });
+    let out = run(&s, "moveTabToSpace", payload.clone(), &[]);
+    assert_eq!(asked(&out), [("activateTab".into(), json!("b"), json!("t-1"))]);
+    assert_eq!(&**after(&s, "moveTabToSpace", payload, &[]).windows.get("1").unwrap(), "b");
+}
+
+#[test]
+fn a_pin_or_favorite_dropped_between_two_tabs_lands_there() {
+    let s = dragged_library();
+    let at = json!({ "windowId": 1, "keep": true, "nextTo": "t-two", "side": "after" });
+    let with = |more: Value| {
+        let mut p = at.clone();
+        p.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        p
+    };
+    for (action, row, tab) in [
+        ("unpin", json!({ "pinId": "p-open" }), "t-pin"),
+        ("unpin", json!({ "pinId": "p-shut" }), "t-fresh"),
+        ("removeFavorite", json!({ "favoriteId": "fav-x" }), "t-fresh"),
+    ] {
+        let next = after(&s, action, with(row), &["fresh"]);
+        assert_eq!(listed(&next, "a"), ["t-one", "t-two", tab, "t-six"], "{action} {tab}");
+    }
+    // Two pins, and a pin with a tab: together, in the order they had.
+    for (rows, there) in [
+        (
+            json!([{ "pinId": "p-open", "tabId": "t-pin" }, { "pinId": "p-shut" }]),
+            vec!["t-one", "t-two", "t-pin", "t-fresh", "t-six"],
+        ),
+        (json!([{ "pinId": "p-shut" }, { "tabId": "t-one" }]), vec!["t-two", "t-fresh", "t-one", "t-six"]),
+    ] {
+        let payload = with(json!({ "sourceSpace": "a", "selection": rows }));
+        let out = run(&s, "unpin", payload.clone(), &["fresh"]);
+        assert!(out.ok, "{:?}", out.error);
+        assert_eq!(listed(&after(&s, "unpin", payload, &["fresh"]), "a"), there);
+    }
+}
+
+#[test]
+fn several_rows_dropped_on_the_favorites_are_favorites_in_their_order() {
+    let s = dragged_library();
+    let rows = json!([{ "pinId": "p-shut" }, { "tabId": "t-two" }, { "tabId": "t-one" }]);
+    let payload = json!({ "windowId": 1, "sourceSpace": "a", "selection": rows, "beforeId": "fav-x" });
+    let next = after(&s, "addFavorite", payload, &["f1", "f2", "f3"]);
+    let mut favorites: Vec<_> = next.favorites.iter().collect();
+    favorites.sort_by(|a, b| a.pos.unwrap().total_cmp(&b.pos.unwrap()));
+    let urls: Vec<&str> = favorites.iter().map(|f| &*f.url).collect();
+    assert_eq!(urls, ["https://shut.test/", "https://two.test/", "https://one.test/", "https://fav.test/"]);
+    assert!(next.pins.iter().all(|p| *p.id != *"p-shut"));
+    // Every one there already: refused, so the page can say so.
+    let again = json!({ "windowId": 1, "sourceSpace": "a", "selection": [{ "tabId": "t-two" }] });
+    assert!(!run(&next, "addFavorite", again, &["f9"]).ok);
+}
+
+#[test]
+fn a_pin_or_favorite_in_a_split_is_the_same_open_or_not() {
+    let s = dragged_library();
+    let split = |p: Value| after(&s, "newTab", p, &["fresh", "split"]);
+    for (pin, tab) in [("p-open", "t-pin"), ("p-shut", "t-fresh")] {
+        let next = split(json!({ "windowId": 1, "split": true, "pinId": pin }));
+        assert_eq!(next.splits[0].panes.iter().map(|p| &**p).collect::<Vec<_>>(), ["t-one", tab]);
+        assert!(next.pins.iter().all(|p| *p.id != *pin), "{pin} left the pinned area");
+        let k = next.kept.get(tab).unwrap();
+        assert_eq!((k.pinned_by.as_deref(), k.custom_title.as_deref()), (None, (pin == "p-shut").then_some("Mine")));
+    }
+    // A favorite stays one, its page the split's. Dropped at a side of a pane: there.
+    let next = split(json!({ "windowId": 1, "split": true, "favoriteId": "fav-x", "nextTo": "t-two", "at": 0 }));
+    assert_eq!(next.splits[0].panes.iter().map(|p| &**p).collect::<Vec<_>>(), ["t-fresh", "t-two"]);
+    assert_eq!(next.kept.get("t-fresh").unwrap().favorite_id.as_deref(), Some("fav-x"));
+    assert_eq!(next.favorites.len(), 1);
+}

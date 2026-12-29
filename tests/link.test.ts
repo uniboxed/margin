@@ -99,6 +99,8 @@ test('link: helpers — the keys from Settings, the theme in checked pieces, wha
   assert.deepEqual(keys.palette, ['Meta+KeyT']);
   assert.deepEqual(keys['toggle-sidebar'], ['Alt+KeyK']);
   assert.ok(keys['prev-space'].length === 1, 'defaults for the rest');
+  const off = keyBindings({ shortcuts: { nextTab: '' }, sidebarShortcut: '' });
+  assert.deepEqual([off['next-tab'], off['toggle-sidebar'], off['prev-tab'].length], [[], [], 1], 'one turned off: named with none, or the app would hold its default');
   const sha = async (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
   const pieces = await themePieces(THEME, sha, 512 * 1024);
   const whole = Buffer.concat(pieces.sort((a, b) => a.part - b.part).map((p) => Buffer.from(p.data, 'base64')));

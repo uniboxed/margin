@@ -1,0 +1,24 @@
+# claude: signed out; used up; declined; a request of its own is refused; one that asks how much is used
+> {"request":{"subtype":"initialize"}}
+? One
+> {"type":"user"}
+< {"type":"assistant","error":"authentication_failed","message":{"content":[{"type":"text","text":"Not logged in · Please run /login"}]}}
+< {"type":"result","subtype":"success","is_error":true,"result":"Not logged in · Please run /login"}
+= Trouble(SignedOut)
+? Two
+> {"type":"user"}
+< {"type":"rate_limit_event","rate_limit_info":{"status":"rejected","rateLimitType":"five_hour","utilization":1,"resetsAt":1798700000}}
+= Usage([Bar { span: FiveHours, models: None, used: 100.0, resets: Some(1798700000000.0) }])
+< {"type":"result","subtype":"success","is_error":true,"result":"You've hit your limit"}
+= Trouble(UsedUp { until: Some(1798700000000.0) })
+? Three
+> {"type":"user"}
+< {"type":"assistant","message":{"content":[],"stop_reason":"refusal"}}
+< {"type":"result","subtype":"success","is_error":false,"result":""}
+= Trouble(Refused)
+< {"type":"control_request","request_id":"theirs-1","request":{"subtype":"can_use_tool","tool_name":"Bash"}}
+> {"type":"control_response","response":{"subtype":"error","request_id":"theirs-1"}}
+%
+> {"type":"control_request","request":{"subtype":"get_usage","skip_behaviors":true}}
+< {"type":"control_response","response":{"subtype":"success","request_id":"get_usage-2","response":{"rate_limits":{"five_hour":{"utilization":12,"resets_at":"2026-12-29T14:00:00Z"},"seven_day":null,"model_scoped":[{"display_name":"Opus","utilization":40,"resets_at":null}]}}}}
+= Usage([Bar { span: FiveHours, models: None, used: 12.0, resets: Some(1798552800000.0) }, Bar { span: Week, models: Some("Opus"), used: 40.0, resets: None }])

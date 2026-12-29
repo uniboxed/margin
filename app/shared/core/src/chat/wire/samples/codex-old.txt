@@ -1,0 +1,10 @@
+# chatgpt: a version that doesn't know the switch for its tools gets no question
+> {"method":"initialize"}
+? Hello
+< {"id":1,"result":{}}
+> {"method":"initialized"}
+> {"method":"account/read"}
+< {"id":2,"result":{"account":{"type":"chatgpt","planType":"plus"}}}
+> {"method":"thread/start"}
+< {"id":3,"result":{"thread":{"id":"th-1"}}}
+= Trouble(TooOld)

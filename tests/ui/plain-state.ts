@@ -3,6 +3,7 @@
 // added, a tab moved to a space) are margin-core's library's, spec'd by tests/fixtures/library (its Rust tests): the
 // page's tests draw from the state they need without running them (DECISIONS.md 2026-12-02, the TS copy's retirement).
 import { normalizeState } from '../../extension/state/model.ts';
+import { stepLine, stopAt, tabLine } from '../../extension/shared/view.ts';
 import type { KeptTab, Space, State, TabRecord } from '../../types/margin';
 
 export const PERSONAL: Space = { id: 'personal', name: 'Personal', emoji: '🏠', color: '#6c5ce7' };
@@ -37,4 +38,12 @@ export function plainState({ spaces = [PERSONAL], tabs = [], kept = [], windows 
     keptTabs: Object.fromEntries(kept.map((k) => [k.id, k])),
     ...rest,
   });
+}
+
+/** Where a press of the next (1) or previous (-1) tab key goes from the page `from` (shared/view.ts): the page it lands
+ *  on, or its row (`pin:…`, `favorite:…`) where that has none; null: nowhere. */
+export function pressTab(state: State, windowId: number, from: number | string | null, dir: 1 | -1): number | string | null {
+  const line = tabLine(state, windowId, from);
+  const to = stepLine(line, stopAt(line, from), dir);
+  return to && (to.kind === 'tab' ? to.id : to.tabs[0] ?? to.key);
 }

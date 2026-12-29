@@ -11,9 +11,10 @@
 // between items (the pointer too), a letter goes to the next one that begins
 // with what's typed, as in the Mac's menus, Enter runs one, Escape closes (the
 // keys go back to where they were). A press
-// anywhere else, the window losing focus, or the row going away closes it.
+// anywhere else, the window losing focus, or the row going away closes it. Its row keeps the look it has under the
+// pointer until then (`m-menu-row`): whose menu it is stays in sight.
 // An item that asks first (Clear Archive) says "Really delete?" on its first press.
-import { hoverSelector } from '../hover-marks.ts';
+import { HOVER_ATTR, hoverSelector, MENU_ROW_ATTR } from '../hover-marks.ts';
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
 import { drawMenuIcons } from './menu-glyphs.ts';
@@ -36,6 +37,7 @@ export function installMenus(rt: Rt) {
   let placed = ''; // the menu placed last (kind, id, point, size)
   let before: HTMLElement | null = null; // what had the keys as the menu opened, and whether it gets them back
   let back = false;
+  let rows: Element[] = []; // the open menu's row (a split's part: its row too)
   let typed = '', typedAt = 0; // the letters typed at the items, and when the last one was
 
   const slot = () => ((view.rootElement()?.querySelector('m-menu') ?? null) as HTMLElement | null);
@@ -55,7 +57,7 @@ export function installMenus(rt: Rt) {
     // (A split's row has no menu of its own: the part under the pointer, its tab's.)
     if (drag && drag.value !== 'split') {
       const item = view.subjectOf(drag.el);
-      if (item?.id != null) return { kind: drag.value, id: item.id };
+      if (item?.id != null) return { kind: drag.value, id: item.id, row: drag.el };
     }
     // (Each turn ends on an action's element: there's a node to go up from.)
     for (let n: Node | null = target as Node; n; n = n!.parentNode) {
@@ -63,22 +65,35 @@ export function installMenus(rt: Rt) {
       if (!hit) break;
       // (The preview card's Expand, one button for the space it's in: the other spaces.)
       if (hit.name === 'preview.expand') return { kind: 'preview' };
-      if (ROW_OF_ACTION[hit.name] && hit.arg != null) return { kind: ROW_OF_ACTION[hit.name], id: hit.arg };
+      if (ROW_OF_ACTION[hit.name] && hit.arg != null) return { kind: ROW_OF_ACTION[hit.name], id: hit.arg, row: hit.el };
       n = hit.el;
     }
     const rename = view.behaviorAt(target, 'm-rename', 'space');
-    if (rename) return { kind: 'space', id: view.subjectOf(rename.el)?.id ?? rt.vm?.space?.id };
+    if (rename) return { kind: 'space', id: view.subjectOf(rename.el)?.id ?? rt.vm?.space?.id, row: rename.el };
     return null;
+  }
+  // The rows given the look they have under the pointer, and those before let go of it (one the pointer is on keeps it).
+  function markRows(next: Element[]) {
+    for (const el of rows) {
+      if (next.includes(el)) continue;
+      el.removeAttribute(MENU_ROW_ATTR);
+      if (rt.host.windowHover && !rt.behaviors.hover.on(el)) el.removeAttribute(HOVER_ATTR);
+    }
+    rows = next;
+    for (const el of rows) {
+      el.setAttribute(MENU_ROW_ATTR, '');
+      if (rt.host.windowHover) el.setAttribute(HOVER_ATTR, '');
+    }
   }
 
   // The theme's way of drawing "+" (`--m-add-menu` on its root: `arc`, Arc's popover and items; M2.10).
   const lookOf = (kind: string) => {
-    if (kind !== 'add') return arcadiaBuilt(rt.themeInfo.id) && ['tab', 'pin', 'space', 'archived'].includes(kind) ? 'compact' : null;
+    if (kind !== 'add') return arcadiaBuilt(rt.themeInfo.id) && ['tab', 'pin', 'folder', 'space', 'archived'].includes(kind) ? 'compact' : null;
     const root = rt.view.rootElement?.();
     const look = root ? (rt.win as Window).getComputedStyle(root).getPropertyValue('--m-add-menu').trim() : '';
     return look === 'arc' ? 'arc' : null;
   };
-  function show(target: { kind: any; id?: any; profile?: string | null }, point: { x: number; y: number; }, { above = false } = {}) {
+  function show({ row, ...target }: { kind: any; id?: any; profile?: string | null; row?: Element }, point: { x: number; y: number; }, { above = false } = {}) {
     stopHover();
     if (compact && target.kind === 'add' && rt.ui.menu?.kind === 'add') { close(); return true; }
     const selection = rt.behaviors.selection.menuFor(target.kind, target.id);
@@ -86,9 +101,17 @@ export function installMenus(rt: Rt) {
     const named = target.kind === 'favorite' || target.kind === 'tab' ? rt.behaviors.rename.shown(target.kind, target.id) : undefined;
     if (!open()) [before, back, typed] = [focusToReturn(container.activeElement), false, ''];
     const creates = view.reads('newSpace') || undefined;
+    markRows(row ? [row, view.behaviorAt(row, 'm-drag')?.el].filter((el, i, all): el is NonNullable<typeof el> => !!el && all.indexOf(el) === i) : []);
     rt.setUi({ menu: { ...target, kind: target.kind, named, creates, id: target.id ?? null, x: point.x, y: point.y, above, confirming: null, look: lookOf(target.kind), selection } });
     if (!rt.vm?.menu) { rt.setUi({ menu: null }); return false; }
     return true;
+  }
+  /** Its menu at a row the keyboard is on: under its name. */
+  function showAt(el: Element) {
+    const target = subjectAt(el);
+    if (!target) return false;
+    const box = el.getBoundingClientRect();
+    return show(target, { x: box.left + Math.min(24, box.width / 2), y: box.bottom - 4 });
   }
   function close() {
     if (!open()) return;
@@ -235,7 +258,9 @@ export function installMenus(rt: Rt) {
 
   return {
     open: (target: { kind: string, id?: any, profile?: string | null }, point: { x: number, y: number }, options: { above?: boolean }) => show(target, point, options),
-    close,
+    close, showAt,
+    /** The row whose menu is open. */
+    row: () => (open() ? rows[0] ?? null : null),
     pointAt, stopHover,
     /** An item chosen: its action, checked; one that asks first, asked. */
     run(itemId: string) {
@@ -280,6 +305,7 @@ export function installMenus(rt: Rt) {
         before = null;
         if (back && had?.isConnected && (!now || now === rt.doc.body || now.localName === 'm-menu')) had.focus({ preventScroll: true });
         back = false;
+        markRows([]);
         stopHover();
         keyboardMenu?.removeAttribute('m-keyboard');
         keyboardMenu = null;

@@ -140,7 +140,7 @@ for (const [name, engine] of ENGINES) {
           const other = (await ev(() => T.rtOtherChip()))!;
           await drag((await row()).parts[0], other);
           await page.mouse.up();
-          await comes('moveTabToSpace', [{ tabId: one, spaceId: other.id }]);
+          await comes('moveTabToSpace', [{ tabId: one, spaceId: other.id, windowId: 1 }]);
           await start();
           await drag((await row()).parts[0], { x: 900, y: 400 });
           assert.equal(await ev(() => T.rtDropZone()), null, 'no place marked on the page');

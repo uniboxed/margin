@@ -4,7 +4,7 @@
    shrinks by is worked out from it: small, it's 18 px whatever it was.) */
 .arcadia.one-ui { --u-size: clamp(23, var(--m-sidebar-width, 260) * .12, 34); --u-small: calc(18 / var(--u-size)); }
 .arcadia.one-ui[m-sidebar-fixed] { --u-size: 28; }
-.one-ui .margin-sidebar .space-title { position: relative; z-index: 2; flex: none; display: flex; align-items: center; gap: clamp(0px, var(--width) * .05 - 8px, 4px); box-sizing: border-box; height: var(--k-title-room); padding: 0; color: var(--k-title-fg, var(--fg)); font-size: calc(var(--u-size) * 1px); }
+.one-ui .margin-sidebar .space-title { --u-down: calc(var(--k-title-room) / 2 - 15px); position: relative; z-index: 2; flex: none; display: flex; align-items: center; gap: clamp(0px, var(--width) * .05 - 8px, 4px); box-sizing: border-box; height: var(--k-title-room); padding: 0; color: var(--k-title-fg, var(--fg)); font-size: calc(var(--u-size) * 1px); }
 .one-ui .margin-sidebar .u-names { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .one-ui .margin-sidebar .u-line { display: flex; align-items: center; justify-content: center; max-width: 100%; }
 .one-ui .margin-sidebar .space-title .emoji { display: none; }
@@ -27,14 +27,40 @@
 /* The big name gives way to a small one: tied to the scroll, so it's wherever the fingers are. */
 @supports (animation-timeline: scroll()) {
   @media (prefers-reduced-motion: no-preference) {
-    .arcadia.one-ui:not([m-background], [m-space-blend-background], [m-starting]) .margin-sidebar .space-title { position: sticky; top: calc(48px - var(--k-title-room)); padding-top: 0; }
+    .arcadia.one-ui:not([m-background], [m-space-blend-background], [m-starting]) .margin-sidebar .space-title { position: sticky; top: min(0px, 48px - var(--k-title-room)); padding-top: 0; }
     .arcadia.one-ui:not([m-background], [m-space-blend-background], [m-starting]) .margin-sidebar .space-title::before { content: ""; position: absolute; z-index: -1; inset: auto calc(-1 * var(--pad)) 0; height: 52px; background: linear-gradient(var(--ground) 84%, transparent); opacity: 0; animation: one-ui-ground linear both; animation-timeline: scroll(); animation-range: 20px 56px; pointer-events: none; }
     .arcadia.one-ui:not([m-background], [m-space-blend-background], [m-starting]) .margin-sidebar .u-line { transform-origin: 50% 50%; animation: one-ui-name linear both; animation-timeline: scroll(); animation-range: 0px 56px; }
     .arcadia.one-ui:not([m-background], [m-space-blend-background], [m-starting]) .margin-sidebar .u-count { animation: one-ui-count linear both; animation-timeline: scroll(); animation-range: 0px 28px; }
     .arcadia.one-ui:not([m-background], [m-space-blend-background], [m-starting]) .margin-sidebar .space-title > :is(.title-chevron, .title-more) { animation: one-ui-tool linear both; animation-timeline: scroll(); animation-range: 0px 56px; }
   }
 }
-@keyframes one-ui-name { to { transform: translateY(calc(var(--k-title-room) / 2 - 15px)) scale(var(--u-small)); } }
+/* Out over the page, in a narrow sidebar or a low window it's the small bar from the start: one line, the count beside the name. */
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title { --k-title-room: 36px; --u-size: 19; --u-small: 1; --u-down: 0px; font-size: 19px; }
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title::before { height: 100%; }
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .u-names { flex-direction: row; justify-content: center; align-items: baseline; gap: 6px; }
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .u-line { flex: 0 1 auto; min-width: 0; }
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title .u-count { flex: none; animation: none; }
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title :is(.title-chevron, .title-more) { height: 30px; }
+@container u-list (max-width: 215px) {
+  .arcadia.arcadia.one-ui .margin-sidebar .space-title { --k-title-room: 36px; --u-size: 19; --u-small: 1; --u-down: 0px; font-size: 19px; }
+  .arcadia.arcadia.one-ui .margin-sidebar .space-title::before { height: 100%; }
+  .arcadia.arcadia.one-ui .margin-sidebar .u-names { flex-direction: row; justify-content: center; align-items: baseline; gap: 6px; }
+  .arcadia.arcadia.one-ui .margin-sidebar .u-line { flex: 0 1 auto; min-width: 0; }
+  .arcadia.arcadia.one-ui .margin-sidebar .space-title .u-count { flex: none; animation: none; }
+  .arcadia.arcadia.one-ui .margin-sidebar .space-title :is(.title-chevron, .title-more) { height: 30px; }
+}
+@media (max-height: 819px) {
+  .arcadia.arcadia.one-ui .margin-sidebar .space-title { --k-title-room: 36px; --u-size: 19; --u-small: 1; --u-down: 0px; font-size: 19px; }
+  .arcadia.arcadia.one-ui .margin-sidebar .space-title::before { height: 100%; }
+  .arcadia.arcadia.one-ui .margin-sidebar .u-names { flex-direction: row; justify-content: center; align-items: baseline; gap: 6px; }
+  .arcadia.arcadia.one-ui .margin-sidebar .u-line { flex: 0 1 auto; min-width: 0; }
+  .arcadia.arcadia.one-ui .margin-sidebar .space-title .u-count { flex: none; animation: none; }
+  .arcadia.arcadia.one-ui .margin-sidebar .space-title :is(.title-chevron, .title-more) { height: 30px; }
+}
+/* (Docked it's the first thing under the window's edge.) */
+@container u-list (max-width: 215px) { .arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title { margin-top: 10px; } }
+@media (max-height: 819px) { .arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title { margin-top: 10px; } }
+@keyframes one-ui-name { to { transform: translateY(var(--u-down)) scale(var(--u-small)); } }
 @keyframes one-ui-count { to { opacity: 0; } }
 @keyframes one-ui-ground { to { opacity: 1; } }
-@keyframes one-ui-tool { to { transform: translateY(calc(var(--k-title-room) / 2 - 24px)); } }
+@keyframes one-ui-tool { to { transform: translateY(max(0px, var(--k-title-room) / 2 - 24px)); } }

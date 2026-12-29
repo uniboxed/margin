@@ -469,6 +469,10 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   const arcEnds = ['library.open', 'library.close', 'library.section', 'library.searchHistory', 'archive.remove', 'archive.clear', 'space.menu', 'space.move', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.color', 'newSpace.profile'];
   // The theme store, a page of Margin's own (docs/THEME-STORE.md).
   const themeStore = ['themes.open'];
+  // A split's pane's site controls, from its menu where its toolbar has no room for their button.
+  const narrowPane = ['site.controls'];
+  // Ask's panel over the page, the theme's controls and the list of its changes in it (behaviors/ask.ts).
+  const askPanel = ['ask.toggle', 'theme.edit', 'theme.changes'];
   // The command bar's New Window (docs/ARC-COMMAND-BAR.md step 6): a Margin window of its own, as ⌘N.
   const commandBar = ['window.new'];
   // Margin's own history (docs/ARC-COMMAND-BAR.md step 7): a history row's ✕, "Delete Suggestion"; View History's list.
@@ -485,8 +489,8 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   const windowButtons = ['window.minimize'];
   const quickBar = ['quickBar.close', 'quickBar.minimize', 'quickBar.zoom', 'quickBar.copy', 'quickBar.open', 'quickBar.menu', 'quickBar.openIn'];
   // Undo (2026-12-28): the last change of the library, the toast's button; pins, folders and favorites dropped anywhere they can go.
-  const undo = ['undo', 'toast.run', 'pin.toTabs', 'pin.moveToSpace', 'folder.moveToSpace', 'favorite.addAt', 'favorite.addPinAt', 'favorite.pinAt', 'favorite.toTabs', 'split.addPin', 'split.addFavorite'];
-  assert.deepEqual(Object.keys(ACTIONS).sort(), [...plan, ...undo, ...stop, 'palette.run', ...step2, ...step3, ...step4, ...settingsTab, ...spaceThemes, ...spaceEdits, ...arcQol, ...arcM22, ...arcM23, ...arcM24, ...arcM25, ...arcM26, ...arcM27, ...arcM29, ...arcM210, ...flexSplit, ...arcEnds, ...themeStore, ...commandBar, ...scope, ...history, ...pip, ...windowButtons, ...quickBar].sort());
+  const undo = ['undo', 'toast.run', 'pin.toTabs', 'pin.moveToSpace', 'folder.moveToSpace', 'favorite.addAt', 'favorite.addPinAt', 'favorite.pinAt', 'favorite.toTabs', 'split.addPin', 'split.addFavorite', 'pin.toTabsAt', 'favorite.toTabsAt', 'split.dropPin', 'split.dropFavorite'];
+  assert.deepEqual(Object.keys(ACTIONS).sort(), [...plan, ...undo, ...stop, 'palette.run', ...step2, ...step3, ...step4, ...settingsTab, ...spaceThemes, ...spaceEdits, ...arcQol, ...arcM22, ...arcM23, ...arcM24, ...arcM25, ...arcM26, ...arcM27, ...arcM29, ...arcM210, ...flexSplit, ...arcEnds, ...themeStore, ...narrowPane, ...askPanel, ...commandBar, ...scope, ...history, ...pip, ...windowButtons, ...quickBar].sort());
   assert.ok(isAction('tab.activate'));
   assert.equal(isAction('toString'), false);
   assert.equal(isAction('__proto__'), false);

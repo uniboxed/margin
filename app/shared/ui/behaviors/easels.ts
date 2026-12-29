@@ -73,7 +73,7 @@ function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
   const shadow = panelRoot(host, rt, 'easels', EASEL_STYLE);
   const dialog = el('dialog');
   dialog.setAttribute('aria-label', 'Easels');
-  panelTheme(dialog, rt.themeInfo.id, rt.state?.settings);
+  panelTheme(dialog, rt.themeInfo, rt.state?.settings);
   dialog.style.setProperty('--m-tint', rt.vm?.space.color || '#b9bdfe');
   followAppearance(dialog, rt);
   const main = el('main');

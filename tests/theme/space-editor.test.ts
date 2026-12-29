@@ -186,6 +186,9 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
       await t.test('deleted at once, from the menu and the editor, the toast\'s Undo its way back: no question', async () => {
         await go('personal');
         await clear();
+        await run('space.askDelete', 'work');
+        assert.deepEqual([(await sent('deleteSpace')).map(([, p]) => p.spaceId), await page.getByRole('alertdialog').count()], [['work'], 0]);
+        await clear();
         await run('menu.open', 'space');
         await page.locator('m-menu').getByText('Delete Space').click();
         assert.deepEqual([(await sent('deleteSpace')).map(([, p]) => p.spaceId), await page.getByRole('alertdialog').count()], [['personal'], 0]);

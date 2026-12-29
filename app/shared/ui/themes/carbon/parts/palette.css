@@ -26,7 +26,7 @@
 :where(.carbon) .palette :is(.head-where, .where) { flex: 0 0 38%; min-width: 0; }
 :where(.carbon) .palette:not(:has(.result:not(.command, .empty))) .palette-head .head-where, :where(.carbon) .palette:not(:has(.result:not(.empty))) .palette-head { visibility: hidden; }
 :where(.carbon) .palette:not(:has(.result)) :is(.palette-head, .results, .palette-foot) { display: none; }
-:where(.carbon) .palette .results { box-sizing: border-box; min-height: min(50vh, calc(min(var(--rows), var(--m-results-floor, 0)) * 48px)); max-height: calc(var(--rows) * 48px); overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; }
+:where(.carbon) .palette .results { box-sizing: border-box; max-height: calc(var(--rows) * 48px); overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; }
 :where(.carbon) .palette .result { position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 16px; height: 48px; padding: 0 48px 0 16px; border-radius: 0; box-shadow: inset 0 -1px 0 var(--c-rule); color: var(--c-text); }
 :where(.carbon) .palette .result-section { display: flex; align-items: center; height: 32px; padding: 0 16px; background: var(--c-hover); color: var(--c-text2); font: 600 12px/16px var(--k-font); }
 /* The pointer and the keys choose the same one row. */

@@ -32,8 +32,32 @@ export function installPrompts(rt: Rt) {
     event.preventDefault();
     rt.dispatch('notice.close', undefined, 'behavior');
   });
+  // A notice up with the command bar stands over it (ui/render.ts BASE_CSS): in a small window, where its corner is the
+  // bar's too, it goes down to the window's foot meanwhile, so the field stays in sight.
+  let beside: string | null = null; // the notice the bar's open with
+  let moved: HTMLElement | null = null;
+  function clearOfBar(vm: ViewModel) {
+    if (!vm.notice) { beside = null; return; } // (one on its way out goes from where it is)
+    const id = vm.palette.open ? vm.notice.id : null;
+    if (id === beside && (id == null ? !moved : !moved || moved.isConnected)) return;
+    beside = id;
+    const was = moved;
+    was?.style.removeProperty('translate');
+    moved = null;
+    const field = id == null ? null : view.input('palette'), bar = field?.closest('[role="dialog"]')?.getBoundingClientRect();
+    const notice = view.rootElement()?.querySelector<HTMLElement>('m-notice > *'), at = notice?.getBoundingClientRect();
+    if (notice && at && field && bar) {
+      const down = rt.win.innerHeight - 20 - at.bottom;
+      const over = (r: DOMRect, y: number) => Math.max(0, Math.min(at.right, r.right) - Math.max(at.left, r.left)) * Math.max(0, Math.min(at.bottom + y, r.bottom) - Math.max(at.top + y, r.top));
+      const covers = (y: number) => 1e6 * over(field.getBoundingClientRect(), y) + over(bar, y); // (the field before all)
+      if (down > 0 && covers(down) < covers(0)) (moved = notice).style.setProperty('translate', `0 ${Math.round(down)}px`, 'important');
+    }
+    const shown = moved ?? (was?.isConnected ? was : null);
+    if (shown && !rt.win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) shown.animate?.([{ opacity: 0 }, { opacity: 1 }], 160);
+  }
   return {
     afterRender(vm: ViewModel) {
+      clearOfBar(vm);
       if (!vm.prompt) {
         if (!card) return;
         card = null;

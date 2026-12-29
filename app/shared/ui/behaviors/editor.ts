@@ -32,7 +32,7 @@ type Wanted = { spaceId: string, fresh: boolean, before?: string, until: number 
 const waiting = keptByWindow<Wanted>();
 
 export function installEditor(rt: Rt) {
-  const { view, container } = rt;
+  const { view } = rt;
   let focusName = false; // just opened: the name field focused once drawn
   const want = (spaceId: string, { fresh = false, before }: { fresh?: boolean, before?: string } = {}) => waiting.set(rt.host, { spaceId, fresh, before, until: Date.now() + 3000 });
 
@@ -89,13 +89,6 @@ export function installEditor(rt: Rt) {
   /** What a space has: its tabs (its favorites' and pins' not among them), its pins. */
   const holds = (id: string) => [rt.spaceView(id)?.space.today.length ?? 0, (rt.state?.pins ?? []).filter((p) => p.spaceId === id).length];
 
-  /** Deleted, with a way back in the toast (never the last one). */
-  function remove(id: string) {
-    if ((rt.state?.spaces?.length ?? 0) < 2 || !spaceOf(id)) return false;
-    if (rt.ui.editor?.spaceId === id) close({ deleted: true });
-    return rt.dispatch('space.delete', id, 'behavior');
-  }
-
   const keys = formKeys(rt, { open: () => !!rt.ui.editor, fields: ['space-name', 'space-emoji'], color: 'editor.color', done: () => api.save(), cancel: () => close() });
 
   const api = {
@@ -131,9 +124,12 @@ export function installEditor(rt: Rt) {
       return done;
     },
     cancel: () => close(),
-    remove: () => !!rt.ui.editor?.spaceId && remove(rt.ui.editor.spaceId),
-    /** A space's Delete elsewhere (its menu's, a theme's button). */
-    deleteSpace: remove,
+    /** A space deleted (none named: the one being edited). */
+    remove(id: string | undefined = rt.ui.editor?.spaceId) {
+      if (!id || !spaceOf(id) || (rt.state?.spaces?.length ?? 0) < 2) return false;
+      if (rt.ui.editor?.spaceId === id) close({ deleted: true });
+      return rt.dispatch('space.delete', id, 'behavior');
+    },
     /** Its icon, picked. */
     setIcon(icon: string) {
       const e = rt.ui.editor, field = view.input('space-emoji');

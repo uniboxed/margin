@@ -1,0 +1,24 @@
+# copilot: its own server, each message with its length before it; no tools, no list of its own
+> {"id":1,"method":"connect"}
+? Hello there
+< {"jsonrpc":"2.0","id":1,"result":{"ok":true,"protocolVersion":4,"version":"1.0.114"}}
+> {"id":2,"method":"auth.getStatus"}
+< {"jsonrpc":"2.0","id":2,"result":{"isAuthenticated":true,"authType":"gh-cli","login":"someone"}}
+> {"id":3,"method":"session.create","params":{"model":"small","systemMessage":{"mode":"replace","content":"You help."},"tools":{"availableTools":[]},"enableConfigDiscovery":false,"enableSessionStore":false}}
+< {"jsonrpc":"2.0","id":3,"result":{"sessionId":"x"}}
+> {"id":4,"method":"session.send","params":{"prompt":"Hello there"}}
+= Ready { plan: None, models: [] }
+< {"jsonrpc":"2.0","method":"session.event","params":{"event":{"type":"assistant.message_delta","data":{"deltaContent":"Good day."}}}}
+= Words("Good day.")
+< {"jsonrpc":"2.0","method":"session.event","params":{"event":{"type":"session.idle","data":{}}}}
+= Finished
+%
+> {"method":"session.quota.refresh"}
+< {"jsonrpc":"2.0","id":5,"result":{"planTier":"free","isFreeUser":true,"snapshots":{"premium_interactions":{"hasQuota":true,"remainingPercentage":75,"resetDateEpochMs":1798700000000},"chat":{"hasQuota":false}}}}
+= Usage([Bar { span: Month, models: Some("premium interactions"), used: 25.0, resets: Some(1798700000000.0) }])
+? More
+> {"method":"session.send"}
+!
+> {"method":"session.abort"}
+< {"jsonrpc":"2.0","method":"session.event","params":{"event":{"type":"session.idle","data":{"aborted":true}}}}
+= Stopped

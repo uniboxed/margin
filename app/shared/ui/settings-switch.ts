@@ -6,6 +6,7 @@ import { settingsContent } from './view-model.ts';
 import { resolveSettings, type LoadedTheme } from './theme-loader.ts';
 import { themeOwnSettings } from './theme-schema.ts';
 import { chosenSide, sidebarSide } from './sidebar-side.ts';
+import { wornId } from './theme-names.ts';
 import { installSettings } from './behaviors/settings.ts';
 import { PACKAGE_THEMES } from './themes/packages.ts';
 
@@ -39,16 +40,17 @@ export function startSettingsPage(rt: Rt, slot: HTMLElement, theme: LoadedTheme,
   const target = theme.template.firstElementChild;
   const page = target?.querySelector(':scope > m-launcher');
   if (!target || !page || !PACKAGE_THEMES.includes(theme.id)) return null;
+  const worn = wornId(theme), info = { ...theme.manifest, worn };
   const modelFor = () => {
     const { state, vm, ui } = rt;
     const space = vm?.spaces.find(s => s.id === spaceId);
     if (!space || !vm || !state?.settings || !state.spaces) return null;
     const { settings, spaces, airTraffic } = state;
-    const side = sidebarSide(theme.manifest.layout, chosenSide(settings, theme.id));
+    const side = sidebarSide(theme.manifest.layout, chosenSide(settings, worn));
     return {
       window: { ...vm.window, side }, space, launcher: { settingsPage: true, settingsOpen: true },
-      settings: resolveSettings(theme.manifest, themeOwnSettings(settings, theme.manifest, theme.id)),
-      ...settingsContent({ settings, spaces, airTraffic }, spaceId, { ...ui, theme: theme.manifest, settingsNav: true }, host.platform, true),
+      settings: resolveSettings(theme.manifest, themeOwnSettings(settings, theme.manifest, worn)),
+      ...settingsContent({ settings, spaces, airTraffic }, spaceId, { ...ui, theme: info, settingsNav: true }, host.platform, true),
     };
   };
   let state = rt.state, ui = rt.ui;
@@ -71,7 +73,7 @@ export function startSettingsPage(rt: Rt, slot: HTMLElement, theme: LoadedTheme,
     onInput: (name, value) => controls.onInput(name, value),
   });
   const controls = installSettings({
-    view, container, doc, host, themeInfo: theme.manifest,
+    view, container, doc, host, themeInfo: info,
     get vm() { return model; },
     get ui() { return rt.ui; },
     get state() { return rt.state; },

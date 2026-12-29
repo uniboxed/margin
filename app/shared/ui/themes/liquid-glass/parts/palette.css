@@ -21,7 +21,7 @@
 .liquid-glass .palette .site-hint:active { background: var(--k-press); }
 .liquid-glass .palette .site-hint:focus-visible { outline: 0; box-shadow: var(--focus); }
 .liquid-glass .palette :is(.site-hint kbd, .cap) { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 6px; background: var(--k-select); color: inherit; font: 500 12px/16px var(--k-font); }
-.liquid-glass .palette .results { flex: 0 1 auto; min-height: min(270px, calc(var(--m-results-floor, 0) * var(--row-h) + 16px)); padding: 8px; overflow: hidden auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; border-radius: 24px; background: var(--sheet); box-shadow: var(--rim), var(--k-shadow); }
+.liquid-glass .palette .results { flex: 0 1 auto; padding: 8px; overflow: hidden auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; border-radius: 24px; background: var(--sheet); box-shadow: var(--rim), var(--k-shadow); }
 .liquid-glass .palette:not(:has(.result)) .results { display: none; }
 .liquid-glass .palette .result { position: relative; display: flex; align-items: center; gap: 11px; height: var(--row-h); padding: 0 10px 0 11px; border-radius: 16px; }
 .liquid-glass .palette .result:hover { background: color-mix(in srgb, var(--k-select) 60%, transparent); }

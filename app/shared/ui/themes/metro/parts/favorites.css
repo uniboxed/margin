@@ -45,11 +45,12 @@
 }
 .metro .margin-sidebar .favorite-tile:nth-of-type(1):last-of-type :is(.avatar, .avatar.app) { width: 26px; height: 26px; }
 .metro .margin-sidebar .favorite-tile:nth-of-type(2):last-of-type .look-name { display: block; }
-/* A narrow sidebar: two across, all of one size. */
+/* A narrow sidebar: small ones alone, four across, as they'd be too small to hold a word. */
 @container (max-width: 172px) {
-  .metro .margin-sidebar .favorite-tile:nth-of-type(n) { grid-area: span 2 / span 2; display: grid; padding: 0; }
-  .metro .margin-sidebar .favorite-tile:nth-of-type(n) .look-name { display: block; position: absolute; }
-  .metro .margin-sidebar .favorite-tile:nth-of-type(n) :is(.avatar, .avatar.app) { width: 26px; height: 26px; margin-bottom: 10px; }
+  .metro .margin-sidebar .favorite-tile:nth-of-type(n):nth-of-type(n) { grid-area: auto; display: grid; padding: 0; }
+  .metro .margin-sidebar .favorite-tile:nth-of-type(n):nth-of-type(n) .look-name { display: none; }
+  .metro .margin-sidebar .favorite-tile:nth-of-type(n):nth-of-type(n) :is(.avatar, .avatar.app) { width: 22px; height: 22px; margin: 0; }
+  .metro .margin-sidebar .favorite-tile:nth-of-type(n):nth-of-type(n) .avatar.letter { font-size: 22px; }
 }
 /* A wide one has room for every word. */
 @container (min-width: 380px) {

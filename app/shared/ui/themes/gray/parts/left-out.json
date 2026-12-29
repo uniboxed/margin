@@ -30,7 +30,6 @@
  "library": {
   "prefers-reduced-motion": "nothing in it moves by itself, and the slide it comes in with is Margin's",
   "[m-changed]": "its pictures are still, so none has to skip its first drawing",
-  "[m-grounded]": "a space's card is a window in the system's own colors, its background only its frame",
   "[aria-checked]": "the space's editor on a card has its own rules (space-editor.css), as in the sidebar"
  },
  "menu": {
