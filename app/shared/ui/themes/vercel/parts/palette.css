@@ -50,7 +50,7 @@
 .vercel .palette .result:hover .row-x, .vercel .palette [aria-selected=true] .row-x { visibility: visible; }
 .vercel .palette .row-x:hover { background: var(--soft-2); }
 /* A command: its icon, its words (a space's or folder's name in them as a badge), its keys, a cap each. */
-.vercel .palette .cmd-icon { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; }
+.vercel .palette .cmd-icon { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; margin: -2px; } /* (16 of picture, in the box an app's icon has) */
 .vercel .palette .cmd-icon img { width: 16px; height: 16px; opacity: .7; }
 .vercel .palette [aria-selected="true"] .cmd-icon img { opacity: 1; }
 .vercel .palette .cmd-icon .v-light { display: none; }

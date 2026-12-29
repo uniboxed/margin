@@ -1,18 +1,20 @@
 /* Split View: cells of the grid. One line between two panes, no gap and no corners; the pane with the keys has a line of ink along
    its top; the line itself is what's dragged. */
 .arcadia.vercel { --pane-shadow: none; }
-.arcadia.vercel m-pane { --m-pane-ground: var(--k-page); --folder-tint: var(--space-shown); border-radius: 0; box-shadow: none; }
-.arcadia.vercel m-divider { background: var(--k-page); }
-.arcadia.vercel m-divider::before { content: ""; position: absolute; inset: 0 calc(50% - .5px); background: var(--k-line); pointer-events: none; }
+.arcadia.vercel m-pane { --m-pane-ground: var(--k-page); --folder-tint: var(--space-shown); border-radius: 0; box-shadow: var(--pane-shadow); }
+.arcadia.vercel m-divider { --divide: var(--k-line); background: var(--k-page); }
+.arcadia.vercel m-divider::before { content: ""; position: absolute; inset: 0 calc(50% - .5px); background: var(--divide); pointer-events: none; }
 .arcadia.vercel m-divider[m-axis="column"]::before { inset: calc(50% - .5px) 0; }
+/* (With a toolbar on each pane that ::before is Margin's, the gap between the bars: the line is in the gap itself then, all the way up.) */
+.arcadia.vercel[m-page-toolbar] m-divider[m-axis="row"] { background: linear-gradient(var(--divide), var(--divide)) 50% 0 / 1px 100% no-repeat var(--k-page); }
 .arcadia.vercel m-divider::after { content: ""; position: absolute; left: calc(50% - 1.5px); top: calc(50% - 12px); width: 3px; height: 24px; background: light-dark(#c9c9c9, #454545); }
 .arcadia.vercel m-divider[m-axis="column"]::after { left: calc(50% - 12px); top: calc(50% - 1.5px); width: 24px; height: 3px; }
 /* (Tall enough to say which page is under it: a strip with a line on each side, its name in mono.) */
 .arcadia.vercel m-divider[m-band]::before { inset: 0; border: solid var(--k-line); border-width: 1px 0; background: none; }
 .arcadia.vercel m-divider[m-band] m-band-title { left: 16px; right: calc(50% + 24px); color: var(--k-muted); font: 400 12px/16px var(--mono); opacity: 1; }
-.arcadia.vercel m-divider[m-band]:is(:hover, :focus-visible, [m-dragging])::before { background: none; }
-.arcadia.vercel m-divider:hover::before { background: var(--k-surface-muted); }
+.arcadia.vercel m-divider:hover { --divide: var(--k-surface-muted); }
 .arcadia.vercel m-divider:hover::after { background: var(--k-surface-muted); }
-.arcadia.vercel m-divider:is(:focus-visible, [m-dragging])::before, .arcadia.vercel m-divider:is(:focus-visible, [m-dragging])::after { background: var(--ring); }
+.arcadia.vercel m-divider:is(:focus-visible, [m-dragging]) { --divide: var(--ring); }
+.arcadia.vercel m-divider:is(:focus-visible, [m-dragging])::after { background: var(--ring); }
 .arcadia.vercel m-divider:focus-visible { outline: none; }
 .arcadia.vercel m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 2px 0 var(--k-surface-fg); pointer-events: none; }
