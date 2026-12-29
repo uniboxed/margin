@@ -50,6 +50,12 @@ export const ASK: Readonly<Record<string, Check>> = Object.freeze({
     return fits ? { card: a.card, button: a.button, fields: Object.fromEntries(fields) } : null;
   },
   'ask.sent': nothing,
+  'ask.drawing': (a) => {
+    if (!id(a?.id) || [a.guide, a.fault, a.fits].filter((v) => v !== undefined).length !== 1) return null;
+    if (words(a.guide, 96 * 1024)) return { id: a.id, guide: a.guide };
+    if (words(a.fault, 800)) return { id: a.id, fault: a.fault };
+    return a.fits === true ? { id: a.id, fits: true } : null;
+  },
   'ai.list': nothing,
   'ai.usage': (a) => (id(a?.ai) ? { ai: a.ai } : null),
   'ai.use': (a) => (id(a?.ai) ? { ai: a.ai } : null),

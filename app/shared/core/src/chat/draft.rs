@@ -150,6 +150,9 @@ impl Draft {
             // Either field alone may be too long after encoding.
             let longer = if what.len() >= why.len() { &mut what } else { &mut why };
             *longer = cut(longer, longer.chars().count() * 3 / 4);
+            if longer == "…" {
+                longer.clear();
+            }
         }
     }
 }

@@ -29,11 +29,11 @@ function app(features: string[], answer: unknown = { ok: false, code: 'notYet', 
   return { host: createAppHost({ hello: hello(features), post } as any), asked };
 }
 
-test('the names are the core\'s, 16 of Ask and the AIs and 8 of a theme\'s list', () => {
+test('the names are the core\'s, 17 of Ask and the AIs and 8 of a theme\'s list', () => {
   const list = (file: string) => [...read(file).split('pub const NAMES')[1].split('];')[0].matchAll(/"([a-z]+\.[a-z]+)"/g)].map((m) => m[1]);
   assert.deepEqual(Object.keys(ASK), list('app/shared/core/src/chat/mod.rs'));
   assert.deepEqual(Object.keys(THEME), list('app/shared/core/src/library/changes.rs'));
-  assert.equal(Object.keys(ASK).length, 16);
+  assert.equal(Object.keys(ASK).length, 17);
   assert.equal(Object.keys(THEME).length, 8);
 });
 
@@ -43,6 +43,7 @@ test('each is asked with its argument checked, and nothing else goes with it', (
     ['ask.send', { text: 'bigger rows' }, { text: 'bigger rows', about: [] }], ['ask.send', { text: 'close it', about: ['t3'] }, { text: 'close it', about: ['t3'] }],
     ['ask.typing', undefined, {}], ['ask.stop', null, {}], ['ask.press', { card: '13.1', button: 'undo' }, { card: '13.1', button: 'undo' }],
     ['ask.press', { card: '13.1', button: 'ok', fields: { name: 'Work', big: true, n: 2 } }, { card: '13.1', button: 'ok', fields: { name: 'Work', big: true, n: 2 } }], ['ask.sent', undefined, {}],
+    ['ask.drawing', { id: 'd-2', fits: true }, { id: 'd-2', fits: true }],
     ['ai.list', undefined, {}], ['ai.usage', { ai: 'here' }, { ai: 'here' }], ['ai.port', { port: 8080, x: 1 }, { port: 8080 }], ['ai.port', { port: 0 }, { port: 0 }], ['ai.use', { ai: 'here' }, { ai: 'here' }], ['ai.model', { ai: 'here', model: 'small-2.1' }, { ai: 'here', model: 'small-2.1' }],
     ['ai.setup', { ai: 'here', step: 'code', code: ' ab-12 ' }, { ai: 'here', step: 'code', code: 'ab-12' }], ['ai.stop', { ai: 'here' }, { ai: 'here' }],
     ['theme.changes', { theme: 'made-a1b2c3d4' }, { theme: 'made-a1b2c3d4' }], ['theme.look', { theme: 'arcadia' }, { theme: 'arcadia' }], ['theme.look', { theme: 'arcadia', without: ['r1'] }, { theme: 'arcadia', without: ['r1'] }],
@@ -63,6 +64,7 @@ test('each is asked with its argument checked, and nothing else goes with it', (
   assert.deepEqual([...new Set(good.map(([name]) => name))].sort(), Object.keys(lists).sort(), 'every name has its line here');
   for (const [name, arg, sent] of good) assert.deepEqual(lists[name](arg), sent, name);
   const bad: [string, any][] = [
+    ['ask.drawing', { id: 'd-2', fits: true, fault: 'hidden' }], ['ask.drawing', { id: 'd-2', fits: false }],
     ['ask.pick', {}], ['ask.pick', { chat: '../x' }], ['ask.send', { text: '   ' }], ['ask.send', { text: 'x'.repeat(20_001) }], ['ask.send', { text: 'x', about: 't3' }], ['ask.press', { card: 'a' }],
     ['ask.press', { card: 'a', button: 'b', fields: { x: { y: 1 } } }], ['ask.press', { card: 'a', button: 'b', fields: [] }], ['ai.use', { ai: 5 }], ['ai.usage', {}], ['ai.port', { port: 70_000 }], ['ai.port', { port: '8080' }], ['ai.model', { ai: 'here' }], ['ai.setup', { ai: 'here', step: 'code', code: '' }],
     ['theme.changes', undefined], ['theme.look', { theme: 'a', without: ['r'], only: ['r'] }], ['theme.look', { theme: 'a', only: [{}] }], ['theme.turn', { rows: [], on: true }], ['theme.turn', { rows: ['r1'] }],

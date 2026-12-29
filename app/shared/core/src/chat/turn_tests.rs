@@ -963,7 +963,10 @@ fn an_ai_that_works_itself_uses_the_steps_with_its_pass() {
     s.send("Close the pull request");
     let pass = s.m.open.as_ref().unwrap().pass.clone();
     s.page(json!({ "tool": "a", "list": true, "pass": pass }));
-    assert_eq!(s.other.last().unwrap()["list"].as_array().unwrap().len(), steps::STEPS.len());
+    let listed = s.other.last().unwrap()["list"].as_array().unwrap();
+    let names: Vec<_> = listed.iter().map(|t| t["name"].as_str().unwrap()).collect();
+    let short: Vec<_> = steps::STEPS.iter().map(|s| s.name).filter(|name| *name != "draw_theme").collect();
+    assert_eq!(names, short);
     s.page(json!({ "tool": "b", "pass": "guessed", "name": "close", "args": { "ids": ["t2"] } }));
     assert!(s.open("t-pull") && s.other.last().unwrap()["text"].as_str().unwrap().starts_with("Not done."));
     s.page(json!({ "tool": "c", "pass": pass, "name": "close", "args": { "ids": ["t2"] } }));
@@ -1617,6 +1620,103 @@ fn drawing_never_replaces_a_chosen_model_or_replays_a_change() {
         }
         assert_eq!(s.questions(), 1);
     }
+}
+
+fn design() -> Stage {
+    let mut s = Stage::ready();
+    let ai = s.m.choice.now.ai.clone().unwrap();
+    s.m.choice.now.models.insert(ai, "sonnet".into());
+    s.send("Redesign my theme with round tabs");
+    assert!(s.asked().contains("draw_theme"));
+    assert!(!s.asked().contains("Quarterly plan"));
+    s
+}
+
+fn trial(s: &mut Stage, change: bool) -> Value {
+    let fields = if change { r#","name":"Round tabs","css":".tab{border-radius:9px}""# } else { "" };
+    s.answer(&format!("{{open}}\n{{\"do\":\"draw_theme\",\"part\":\"tab\"{fields}}}\n```"));
+    s.other.iter().rev().find(|o| o["page"]["type"] == "ask.draw").unwrap()["page"]["id"].clone()
+}
+
+#[test]
+fn the_same_window_has_to_check_the_drawing_before_it_becomes_one_change() {
+    let mut s = design();
+    let id = trial(&mut s, false);
+    s.page(json!({"page":"ask.drawing","id":id,"guide":"one tab, invented"}));
+    assert!(s.asked().contains("one tab, invented"));
+    let second = trial(&mut s, true);
+    s.page(json!({"page":"ask.drawing","id":id,"fits":true}));
+    assert!(s.done.is_empty());
+    s.page(json!({"page":"ask.drawing","id":second,"fits":true}));
+    assert_eq!(s.done.len(), 1);
+    let (kind, payload) = &s.done[0];
+    assert_eq!(kind, "theme.change");
+    assert_eq!(payload["name"], "Round tabs");
+    assert_eq!(payload["parts"][0]["what"], "drawing");
+    assert!(payload["parts"][0]["to"].as_str().unwrap().contains("border-radius"));
+    assert!(!s.turns.values().any(|t| t.contains("border-radius")));
+    assert!(s.m.now.is_none());
+}
+
+#[test]
+fn two_corrections_then_the_theme_is_left_alone() {
+    let mut s = design();
+    let id = trial(&mut s, false);
+    s.page(json!({"page":"ask.drawing","id":id,"guide":"one tab"}));
+    for attempt in 1..=3 {
+        let id = trial(&mut s, true);
+        s.page(json!({"page":"ask.drawing","id":id,"fault":"dark: tab covered"}));
+        if attempt < 3 {
+            assert!(s.asked().contains("dark: tab covered"));
+        }
+    }
+    assert!(s.done.is_empty());
+    assert_eq!(s.turns.values().next_back().unwrap(), drawing::LEFT);
+}
+
+#[test]
+fn a_missing_action_gets_an_offer_and_a_late_trial_never_changes_the_theme() {
+    for late in [false, true] {
+        let mut s = design();
+        let id = trial(&mut s, false);
+        if late {
+            s.page(json!({"timer":"drawing"}));
+            s.page(json!({"page":"ask.drawing","id":id,"fits":true}));
+        } else {
+            s.page(json!({"page":"ask.drawing","id":id,"fault":"unknown action: makeCoffee"}));
+            s.card("feature");
+        }
+        assert!(s.done.is_empty());
+        assert!(s.m.now.is_none());
+    }
+}
+
+#[test]
+fn a_light_model_and_a_page_question_cannot_make_drawings() {
+    for (model, wish) in [("haiku", "Redesign my theme with round tabs"), ("sonnet", "What is on this page?")] {
+        let mut s = Stage::ready();
+        let ai = s.m.choice.now.ai.clone().unwrap();
+        s.m.choice.now.models.insert(ai, model.into());
+        s.send(wish);
+        assert!(!s.asked().contains("draw_theme"));
+        s.answer("{open}\n{\"do\":\"draw_theme\",\"part\":\"tab\"}\n```");
+        assert!(!s.other.iter().any(|o| o["page"]["type"] == "ask.draw"));
+        assert!(s.done.is_empty());
+    }
+}
+
+#[test]
+fn a_trial_after_make_asks_for_the_new_theme_and_ignores_a_malformed_first_answer() {
+    let mut s = design();
+    s.answer(
+        "{open}\n{\"do\":\"make_theme\",\"name\":\"A Paper Moon\"}\n{\"do\":\"draw_theme\",\"part\":\"tab\"}\n```",
+    );
+    let trial = &s.other.iter().find(|o| o["page"]["type"] == "ask.draw").unwrap()["page"];
+    assert_eq!(trial["theme"], "made-1234");
+    s.page(json!({"page":"ask.drawing","id":trial["id"],"guide":"one tab"}));
+    s.answer("{open}\n{\"do\":\"draw_theme\",\"css\":\".tab{color:red}\"}\n```");
+    assert_eq!(s.did(), ["theme.make"]);
+    assert_eq!(s.turns.values().next_back().unwrap(), drawing::LEFT);
 }
 
 #[test]
