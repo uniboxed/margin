@@ -2,7 +2,7 @@
    it at under half that, each inside its own page's edges, so no name is ever over another. */
 .metro .margin-sidebar { position: absolute; z-index: 0; top: 0; left: 0; display: flex; flex-direction: column; width: var(--width); height: 100%; padding: 0 var(--pad); background: var(--ground); color: var(--fg); -webkit-font-smoothing: antialiased; }
 .metro .margin-sidebar .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.metro .pano { flex: none; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad); }
+.metro .pano { container: pano / inline-size; flex: none; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad); }
 .metro.creating .margin-sidebar :is(.space-pane, .pano) { display: none; }
 
 .metro .margin-sidebar.m-swiping { overflow: clip; }
@@ -22,7 +22,7 @@
 .metro:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--ground); pointer-events: none; }
 
 /* Out over the page: the whole height, flush, a band of the accent where it ends. */
-.metro:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { top: var(--float-inset); left: var(--float-inset); height: calc(100% - 2 * var(--float-inset)); border-radius: var(--float-radius); box-shadow: 4px 0 0 var(--fill); transform: translateX(calc(-100% - 2 * var(--float-inset) - 4px)); visibility: hidden; transition: transform 220ms var(--metro-in), visibility 0s linear 220ms; }
+.metro:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom)); border-radius: var(--panel-radius); box-shadow: 4px 0 0 var(--fill); transform: translateX(calc(-100% - var(--panel-x) - 8px)); visibility: hidden; transition: transform 220ms var(--metro-in), visibility 0s linear 220ms; }
 .metro[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 260ms var(--metro-out); }
 .metro.m-resizing .margin-sidebar { transition: none !important; }
 
@@ -39,8 +39,8 @@
 .metro:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
 
 .metro[data-side="right"] .margin-sidebar { left: auto; right: 0; }
-.metro[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { right: var(--float-inset); box-shadow: -4px 0 0 var(--fill); }
-.metro[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 2 * var(--float-inset) + 4px)); }
+.metro[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { right: var(--panel-x); box-shadow: -4px 0 0 var(--fill); }
+.metro[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + var(--panel-x) + 8px)); }
 .metro[data-side="right"] .resizer { right: auto; left: -4px; }
 .metro[data-side="right"] .resizer::after { right: auto; left: 4px; }
 .metro[data-side="right"]:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: translateX(calc(var(--lib-p) * -48px)); }

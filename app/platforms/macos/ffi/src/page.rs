@@ -16,7 +16,7 @@ use margin_core::page::front::Mechanism;
 use margin_core::page::holes::{self, Piece};
 use margin_core::page::press::{self, PressWay};
 use margin_core::page::{Ground, GroundHole, HostedSaid, Pace, Page, PageState, Settled, Shown, area};
-use margin_core::passthrough::{CatchBuf, CatchRef, Cg, Edges, PassThrough, Push, SlotInsets, SlotRef};
+use margin_core::passthrough::{CatchBuf, CatchRef, Cg, Edges, PassThrough, Pointer, Push, SlotInsets, SlotRef};
 use margin_core::protocol::MAX_PANES;
 
 use crate::session::MarginBytes;
@@ -303,14 +303,58 @@ pub unsafe extern "C" fn margin_page_pointer(
     // SAFETY: the contract above.
     let Some(p) = (unsafe { page.as_mut() }) else { return };
     let d = p.page.pointer.moved(at.into(), content.into(), buttons_down, now);
+    // SAFETY: the contract above.
+    unsafe { put(out, pointer_out(d)) };
+}
+
+fn pointer_out(d: Pointer) -> MarginPointer {
     let (push, local) = match d.push {
         Push::None => (0, Point::default()),
         Push::At(l) => (1, l),
         Push::Left(l) => (2, l),
     };
-    let r = MarginPointer { pass: d.pass, inside: d.inside, push, x: local.x, y: local.y };
+    MarginPointer { pass: d.pass, inside: d.inside, push, x: local.x, y: local.y }
+}
+
+/// The pointer looked at with no event of its own (core `PagePointer::look`): as `margin_page_pointer`, `push` whenever
+/// it isn't where the page was last told.
+///
+/// # Safety
+/// `page` null or a live page (one thread at a time); `out` null or writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_pointer_look(
+    page: *mut MarginPage,
+    at: MarginPoint,
+    content: MarginRect,
+    buttons_down: bool,
+    now: f64,
+    out: *mut MarginPointer,
+) {
     // SAFETY: the contract above.
-    unsafe { put(out, r) };
+    let Some(p) = (unsafe { page.as_mut() }) else { return };
+    let d = p.page.pointer.look(at.into(), content.into(), buttons_down, now);
+    // SAFETY: the contract above.
+    unsafe { put(out, pointer_out(d)) };
+}
+
+/// The pointer isn't over the window any more, wherever it is (core `PagePointer::gone`): whether the page is told.
+///
+/// # Safety
+/// `page` null or a live page (one thread at a time).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_pointer_gone(page: *mut MarginPage) -> bool {
+    // SAFETY: the contract above.
+    unsafe { page.as_mut() }.is_some_and(|p| p.page.pointer.gone())
+}
+
+/// Whether the page follows the pointer everywhere: a sidebar is out over it (core `PagePointer::follows`).
+///
+/// # Safety
+/// `page` null or a live page.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_pointer_follows(page: *const MarginPage) -> bool {
+    // SAFETY: the contract above.
+    unsafe { page.as_ref() }.is_some_and(|p| p.page.pointer.follows())
 }
 
 /// The slot changed under a still pointer at `at` with no button held: its way decided again (true: through).
@@ -1994,8 +2038,8 @@ fn bytes_out(text: String, out_len: *mut usize) -> *mut u8 {
 }
 
 /// One of the page's plain pushes as the core builds them (margin-core page/push.rs), its bytes freed with
-/// `margin_buffer_free`: `kind` 0 pageHosted (`on`), 1 pageSlides (`on`), 2 pointer (`x`, `y`), 3 pointerLeft, 4 hoverAt
-/// (`x` NaN: none), 5 pressOutside; else null.
+/// `margin_buffer_free`: `kind` 0 pageHosted (`on`), 1 pageSlides (`on`), 2 pointer (`x`, `y`; `on` a button held), 3
+/// pointerLeft (the same), 4 hoverAt (`x` NaN: none), 5 pressOutside; else null.
 ///
 /// # Safety
 /// `out_len` writable.
@@ -2005,8 +2049,8 @@ pub unsafe extern "C" fn margin_page_push_message(kind: u8, on: bool, x: f64, y:
     let text = match kind {
         0 => push::page_hosted(on),
         1 => push::page_slides(on),
-        2 => push::pointer(x, y),
-        3 => push::pointer_left(x, y),
+        2 => push::pointer(x, y, on),
+        3 => push::pointer_left(x, y, on),
         4 => push::hover_at((!x.is_nan()).then_some((x, y))),
         5 => push::press_outside(),
         _ => return std::ptr::null_mut(),

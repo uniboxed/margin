@@ -231,6 +231,21 @@ What holds in all of them, and what your rules must leave so:
 - The bars, the dock and the page's strip are there while the sidebar is docked: write their rules under `:not([data-sidebar="hidden"], [data-sidebar="peek"])`.
   Hidden, the page has the whole window (none of them stay, a panel or a menu bar neither); out over it, the same parts are rows of the sidebar, so each must look right as one too.
   What only a bar shows (a title, a menu's word) has the class `docked-only`.
+- **Out over the page** the sidebar lies exactly on the page card: its top, its bottom, its edge at the window's side and its corners there, as
+  wide as docked. Arcadia works that out for every look: place the panel with `--panel-x`, `--panel-top` and `--panel-bottom` (its height is
+  `calc(100% - var(--panel-top) - var(--panel-bottom))`), turn it with `--panel-radius`, on the right with `right: var(--panel-x)`, and hide it with
+  `translateX(calc(-100% - var(--panel-x) - <how far its shadow reaches>))`. With no card round the page (the frame off, "Space around the
+  page" at 0, or a look whose page fills the window) the root isn't `.framed` and the same names are your own floating panel: `--float-inset` in on
+  all three sides, `--float-radius` round. On a card (`.framed`):
+  - its shadow is `--panel-shade`, which falls on the page alone (`box-shadow: var(--panel-shade, <your floating panel's>)`): any on the frame is a second shape round the card (Blocks alone
+    fills its narrow frame with its black line, which is what its frame is);
+  - the card's own line goes round them both, so the panel has none but at the page (`calc(1px * var(--m-toward-page, 1)) 0 0 <line>`);
+  - it comes in without going past its place (`--peek-spring` doesn't, there), or the card shows beside it for a moment.
+
+  A sidebar that is part of how the window is built (a dock at the side, a desktop's strip, an overlay pane) may stay flush with the window instead, and is
+  whole then: 0 on all three sides, square, nothing of the page over or under it (today Adwaita, BeOS, DOS, Ubuntu). It sets `--panel-x`, `--panel-top` and
+  `--panel-bottom` to `0px` for itself: the command bar's layer begins at `--panel-x` plus the width, so a wrong one leaves a strip of the page undimmed.
+  Give a hidden window's rules `.framed` or not by what they need (a card, or none), never by the setting. `tests/theme/panel-shape.test.ts` measures every theme.
 - Margin's toolbar over the page (`[m-page-toolbar]`) takes the address and Back, Forward and Reload out of the window. The strip and
   the taskbar stay; Arcadia's `bar` goes, as there's nothing left in it.
 - The page, the Library, the resize edge, a space sliding in and the place a browser's window is put all follow `--k-strip`,
@@ -289,6 +304,27 @@ What holds in all of them, and what your rules must leave so:
   with a bar or a strip across the window keeps that one's and hides this).
   `tests/theme/window-buttons.test.ts` holds each look to all three, there and pressable at every width on both sides.
 - **The ground** is told in `ui/theme-grounds.ts` too, within a step of what the CSS gives.
+
+### How much room the spaces take
+
+The tab list is what the sidebar is for, so everything else in it is small. In every built-in, at 264 px, at 200 px and out over the page
+(`tests/theme/spaces-room.test.ts` holds them to it, with seven spaces in a window 1073 px high):
+
+- **All spaces together: one row, 40 px high at most, or a rail 44 px wide.** Their icons alone, evenly spaced, each at least 20 px to hit (16
+  in a sidebar under 240 px), none cut. More than fit get narrower, then the row scrolls (`overflow: auto hidden`; `m-fit="items"` brings the
+  one in front into view) or the others turn to dots, as Arcadia's do. The + stays in reach.
+- **The other spaces' names only where there's real room**: in a bar across the window, or docked from 300 px on. Else in the tooltip
+  (`.chip-tip`) and in what VoiceOver says (`s.label`).
+- **The name of the space in front once, on one line, 32 px at most.** Its place is the list's title, where it's renamed (`m-rename="space"`),
+  so not in the switcher, the address or the window's caption too. A front button in a taskbar has its picture, or its page's title.
+- **The list has at least 70% of the sidebar's height, 66% at 200 px and out over the page**, with nothing playing. Win it from what's empty,
+  said twice or only decoration, never from the rows, a target's size, or by taking a control away: move it, fold it, or show it under the
+  pointer.
+- **What plays costs 56 px at most**, its margins with it: one row, what plays and the key that stops it. The other keys come over it with
+  the pointer or the keys on it (`.mini-player:is(:hover, :has(:focus-visible))`), the deck standing on its foot, so nothing under the pointer
+  moves.
+
+A tip in a row that scrolls would be cut by it: place it from the bar (its `.chip` not positioned) or `fixed`.
 
 ### As quick as Arcadia
 
@@ -457,7 +493,7 @@ Margin's slots:
 | `<m-folder-card>` | the `folder-card` part (a closed folder's tabs, the pointer resting on its row, below); placed by Margin at `--m-folder-card-x`, `--m-folder-card-y`, `m-left` on it where the sidebar is on the right | `folderCard` |
 | `<m-editor>` | the `space-editor` part | `editor` |
 | `<m-palette>` | the `palette` part (or draw it yourself inside `<m-if test="palette.open">`) | `palette.open` |
-| `<m-notice>` | the `notice` part | `notice` |
+| `<m-notice>` | the `notice` part (while the command bar is open, `m-bar-open` on the theme's outermost element, its first element is lifted over the bar, and lowered to the window's foot where it would cover the field) | `notice` |
 | `<m-prompt>` | the `prompt` part | `prompt` |
 | `<m-toast>` | the `toast` part (guarded: Margin's transient toast pill, e.g. `Copied URL`) | `toast` |
 | `<m-preview>` | the `preview` part (guarded: the preview card and Quick Tab, below) | `preview` |
@@ -642,7 +678,7 @@ your root element, `m-page-state`:
 | `loading` | an item is being opened, made ready or fitted again | an opaque card with a loader: whatever happens to the app behind it isn't seen. The pointer is Margin's. |
 | `empty` | nothing to show | your launcher, as before. |
 | `elsewhere` | its item is shown in another Margin window | your card, still (no loader running), with Margin's words ("Notes is in another window. Click to show it here."); the pointer goes through to the window. |
-| `minimized` | its item's app has only minimized windows | your card, still, with Margin's words ("TextEdit is minimized.", or "… and can't be shown here."); Margin draws its own **Show it here** over it when the window can be brought back (below). |
+| `minimized` | its item's app has only minimized windows | your card, still, with Margin's words ("TextEdit is minimized.", or "… and can’t be shown here."); Margin draws its own **Show It Here** over it when the window can be brought back (below). |
 | `outside` | its item can't be shown as it is: its app or browser is open outside Margin, or it couldn't be opened | your card, still, with Margin's words ("Chrome is open outside Margin.", "Couldn’t open “Notes”"); Margin draws what to do about it and one button over it (below). |
 | `outside` | its item's app is open outside Margin, in a window of the person's own | your card, still, with Margin's words ("TextEdit is open outside Margin."); Margin draws its own **Open in Margin** over it (below). |
 
@@ -688,7 +724,7 @@ the card, its icon is always there and sharp, and a site's icon is often a
 While the state is `minimized` and the app's window can be brought back,
 Margin lays its own `<m-page-restore>` over the page's place (as it does
 `<m-page-slow>`, "Safari is taking a while…"), holding one button, `[m-restore-action]`
-("Show it here"), its middle 100 px below the page's centre: under your
+("Show It Here"), its middle 100 px below the page's centre: under your
 card's words when they sit within about 60 px under the centre, as every
 built-in theme's do. Its click asks Margin.app to bring the window back and
 show it. Restyle it with a rule on `m-page-restore > [m-restore-action]` if you
@@ -703,6 +739,13 @@ rule on `m-page-restore > [m-restore-detail]`. Show your card in these states as
 `elsewhere` (`:is([m-page-state="elsewhere"], [m-page-state="minimized"],
 [m-page-state="outside"])`), so the words above the button are seen; the
 launcher is never drawn in any of them.
+
+Those are where they start with a line or two of words. Margin measures your card and keeps the two one stack: more words
+push what's under them down (10 px under their last line), and in a page too short for it all, your part's children go
+up with it (a `transform`; one as high as the page gets padding at its foot instead). Let your words wrap in these
+states. To have it all in one box of yours (MS-DOS's dialog, Gray's window), set `--m-card-gap` on `m-page-restore`, the space
+under your words, and make the box higher by `--m-card-note`, which Margin sets on `m-page-loader`: the height of what it
+says and its button.
 
 A theme with no `page-loader` part gets Margin's default: the opening app's
 icon (32 px, when there is one), a quiet spinner and the label, centred on an opaque card laid exactly over the page's place
@@ -962,7 +1005,8 @@ host. Immutable: rows that didn't change are the same objects.
 
 - `window`: `id`, `mode`, `focused` (in front, or an app Margin shows is), `buttons`, `full`, `closeLabel`, `minimizeLabel`,
   `fullLabel` ("The window's buttons" above), `sidebar` (`open`, `hidden`, `peek`),
-  `sidebarOpen`, `peek`, `pinnedOpen` (Keep open), `frameWhenHidden`. Every page follows Keep open, Margin's own
+  `sidebarOpen`, `peek`, `pinnedOpen` (Keep open), `frameWhenHidden` (there is a card round the page then: the setting, and never where the
+  theme leaves no room round it, `ui/theme-options.ts` `roomRoundPage`). Every page follows Keep open, Margin's own
   too (the launcher, Settings: give them your sidebar's button and lay them out hidden as any page); only before the
   first data does the launcher keep the sidebar `open` (your start skeleton).
 - `space`: `id`, `name`, `emoji` (`''` with its icon removed: `iconless`), `color` (for your window's ground: `''` where the space's was
@@ -971,7 +1015,8 @@ host. Immutable: rows that didn't change are the same objects.
   `number` (its place counted from 1: the example's "2-1"), `tabCount`,
   `pinned` (top-level folders and loose pins in order; `isFolder` tells them apart),
   `pinnedFlat` (pre-order flattened list of all visible folders up to 16 levels deep and pins, each with `depth`),
-  `pinsExpanded` (the pinned group in this window), `folders[]` (`name`, optional `emoji`, `open`, `parentFolderId`, `depth`, `count`, `pins`, `shown`, `shownFlat`, `hasShown`), `pins`,
+  `pinsExpanded` (whether the pinned group is unfolded in this window), `pinsShown` (whether its list has rows to draw: folded,
+  `pinnedFlat` is the pin in front alone, so your list is open while this is true), `folders[]` (`name`, optional `emoji`, `open`, `parentFolderId`, `depth`, `count`, `pins`, `shown`, `shownFlat`, `hasShown`), `pins`,
   `splits[]` (`id`, `axis`, `active`, `panes[]` (each with `audible`, `muted`, `sound` and `asleep` as a tab's row), `ratios`,
   `count`, `title`) and `hasSplits`,
   `today` (the other tabs, newest first), `hasToday`, `canClear` (`today.clear` closes something, a split's tabs too:
@@ -1048,7 +1093,7 @@ host. Immutable: rows that didn't change are the same objects.
   (`id`, `color`, `label`: its name, `selected`), `hasProfiles`, `profileLabel`,
   `themes[]` (`id`, `name`, `selected`: each theme the space can have, its own
   chosen; each space has its own theme) and `theme` (the chosen one's id),
-  `deleteLabel`, `deleteTitle`, `cannotDelete`, `confirmDelete`, `labels`:
+  `deleteLabel`, `deleteTitle`, `cannotDelete`, `confirmDelete` (always false: deleting asks nothing), `labels`:
   `title`, `name`, `emoji`, `addIcon` (a "+" for its icon's field while empty), `colors`, `theme`, `profile`, `save`, `cancel`), `notice` and
   `prompt` (`text`, `title`, `actions[]`: `id`, `label`, `primary`,
   `danger`), `launcher` (`pins`, `archive`, `hasPins`, `hasArchive`, `more`,
@@ -1072,7 +1117,18 @@ host. Immutable: rows that didn't change are the same objects.
   (Spaces: Arc's space manager across the window, a card per space: `id`, `name`, `emoji`, `iconless`, `color`,
   `active`, `profile`, `hasProfile`, `ground` (a gradient of its background's colours, or ''), `pinned` (its folders
   and pins as its sidebar shows them, folders' pins after them), `today`, `hasPinned`, `hasToday`, `editing` (draw an
-  `<m-editor>` on this card); only while shown).
+  `<m-editor>` on this card); only while shown) and `count` (how many cards there are, shown or not). Spaces is as wide
+  as its cards need, up to the window: Arcadia's root has `m-style:--lib-cards="{{library.count}}"`, and `--lib-full` is
+  the room without a card (`--lib-rest`: rail, edges, the last column's "+") and `--lib-step` (a card and its gap) for
+  each, at most the window but `--lib-edge`; a look with other cards sets those three. Past that the row scrolls, the
+  space on screen in sight. A card is as high as its own rows, up to the row's height, and its list scrolls then. While
+  a card comes or goes the root has `m-library-wide-slide="cards"` and `--m-library-cards` (the count, moving in
+  fractions: read it before `--lib-cards`), and Margin moves the cards itself. After the last card a "+"
+  (`.lc-new` > `.lc-add`, `space.new`). A card marked `m-ground="space"` has its space's own background drawn on it:
+  its colours and grain, its picture, or the ground of its own theme (with what that theme paints on its desktop), and
+  it has `m-grounded`, the space's own light or dark (`color-scheme`) and `--m-fg` and the rest. It has to be
+  `position: relative`, or the background covers the section; let it be seen (at least the card's head or a frame),
+  and draw what stands on it in `--m-fg` and `--m-fg-2`.
 - `newSpace` (Arc's Create a Space while it's open, else null): `name`, `emoji`, `color` (the colour the space will
   get; `space.color` is it meanwhile, so the sidebar is drawn in it), `colors[]` (as the editor's), `hasProfiles`, `profile` (its name) and
   `profileId` (Margin.app's profiles of the space's browser, for its Profile menu) and `profileLabel` ("Profile: Work"), `canCreate` (a name typed) and
@@ -1126,12 +1182,14 @@ else is ignored and logged.
 - Favorites: `favorite.open`, `favorite.add`, `favorite.remove`, `favorite.move`, `favorite.reset`.
 - `undo` takes the person's last change of the library back (a Clear, an unpin, a folder deleted, a row moved…), as ⌘Z does while
   Margin has the keys. `toast.run` presses the toast's button.
-- `pins.toggle` folds the pinned group for this space in this window. Use `space.pinsExpanded` to show it.
+- `pins.toggle` folds the pinned group for this space in this window. Use `space.pinsExpanded` to show which way
+  its arrow points, `space.pinsShown` whether its list is open: folded, the pin in front stays in sight.
 - `folder.icon` takes a folder ID and opens the icon menu. `folder.setIcon` takes `{ folder, emoji }`.
   An empty string restores the theme's default folder icon.
 - `folder.copyLinks` and `folder.easel` take a folder ID. They use the saved web addresses of its pins and descendants.
 - `tab.markdown`, `tab.preview` and `tab.easel` take a tab ID.
 - `boost.open` opens the site editor. The choice of site and its rules belong to Margin.
+- `site.controls` takes the tab ID of a split's pane and opens its site controls (Margin's own menu runs it).
 - `library.filter` takes `toggle`, `all`, `today`, `week` or `month`. The archive exposes `library.ranges`,
   `library.filtered` and `library.filtering` for drawing the choices.
 - `preview.split` opens the preview address alongside its opener. Quick Tab exposes `preview.suggestions` while
@@ -1149,15 +1207,17 @@ else is ignored and logged.
   shown), `split.breakOut` (a pane out, shown alone), `split.separate` (a pane's tab: every pane a tab of its own again,
   that one shown), `split.closePane` (its tab closed: the split goes on), `split.swap` and `split.toggleAxis` (a split's id).
   An ⌥-click on a `split.focus` control separates them all instead, and while ⌥ is held your root has `m-option` (Arcadia:
-  a part's × becomes `split.remove`). `split.resize`, `split.drop`, `split.swapPanes` and `split.arrange` are Margin's own (its dividers, a row dropped on the page, its split keys and its menus' layouts: docs/FLEX-SPLIT.md), never a button's. `split.new` (a new Split View as Margin.app's ⌃⇧= makes one: only where the host can).
+  a part's × becomes `split.remove`). `split.resize`, `split.drop`, `split.dropPin`, `split.dropFavorite`, `split.swapPanes` and `split.arrange` are Margin's own (its dividers, a row dropped on the page, its split keys and its menus' layouts: docs/FLEX-SPLIT.md), never a button's. `split.new` (a new Split View as Margin.app's ⌃⇧= makes one: only where the host can).
 - Spaces: `space.switch`, `space.new`, `space.edit`, `space.rename`, `space.editBackground` (Edit Theme Color,
   Margin's own panel for the space's background, opened beside the button; the space's menu has it too), `space.icon`
   and `folder.icon` (Margin's icon picker, beside the button: emoji, symbols, a search, No Icon), `space.askDelete`
-  (Margin's question first, in your `prompt` part), `today.clear`.
+  (deleted at once, its tabs and pins to another space, the toast with Undo), `today.clear`.
 - The palette: `palette.open` (on your address, with the class `address` or `m-toolbar-address`, it opens at the page's
   address to edit it, and Return goes there in the same tab), `palette.close`, `palette.run` (a row), `palette.scope`
   (what Tab does: `palette.siteHint`), `palette.forget` (a `deletable` row: its page gone from Margin's history; any
   other row: nothing).
+- Ask's panel over the page: `ask.toggle`; the controls of the theme shown and the list of its changes, in it: `theme.edit`,
+  `theme.changes`. Each only where the app has it; elsewhere they do nothing.
 - Margin's own lists: `activity.history` (the pages visited), `activity.media`, `activity.downloads`.
 - Menus: `menu.open` (`add`: New Folder and New Space; `space`: the space in front's menu, as its name's right-click
   opens it; `tab`: the open tab's, pin's or favorite's, as its row's), `menu.run` (an item), `menu.close`. Set `--m-add-menu: arc` on your root for Arc's "+" instead: New
@@ -1216,7 +1276,7 @@ Opt in with attributes; they stay on the element, so CSS can select them.
 | Attribute | Values | What Margin does |
 |---|---|---|
 | `m-input` | `palette`, `space-name`, `space-emoji`, `launcher`, `preview` (Quick Tab's field, in the `preview` part), `setting-number`, `setting-toggle`, `setting-choice` (a `<select>`), `setting-list` (a `<textarea>`), `setting-shortcut`, `setting-color` (a colour well) | Margin's own fields (the only inputs allowed): typing, keys, focus |
-| `m-peek` | `left`, `right`, `top`, `bottom` | the hover zone that brings a hidden sidebar out (`--m-reveal-zone` is its size) |
+| `m-peek` | `left`, `right`, `top`, `bottom` | the hover zone that brings a hidden sidebar out (`--m-reveal-zone` is its size). It goes again once the pointer is off the sidebar: the part marked `m-swipe="spaces"` and what you draw round it, short of what holds `<m-page>` too |
 | `m-resize` | `sidebar` | drags the `sidebarWidth` setting; double-click resets it |
 | `m-resize-box` | `width`, `inset` | optional shortcut for a docked sidebar and page aligned exactly at `sidebarWidth` |
 | `m-drag` | `tab`, `split`, `pin`, `folder`, `space` | the row can be dragged (`split`: a split's row, by any of its `split.focus` parts; it goes among the tabs and to another space, as one) |
@@ -1276,6 +1336,7 @@ Classes and variables Margin sets for you to style:
   line or field round it, and yours should stay as it is too: the same place, letters and box, so nothing on the row
   moves. Only the marking is yours to choose, `::selection` (by default the text's own colour at a quarter): on a row
   of a solid colour, one that shows on it;
+- `m-menu-row` (the row whose right-click menu is open; it has your `:hover` look until then in Margin's window);
 - `m-dragging` (the row, and the root), `m-drag-tab|split|pin|folder|space` (the
   root), `m-drag-ghost` (the copy under the pointer), `m-drop-before`,
   `m-drop-after` (with `m-drop-beside` on a favorite's tile that has others at its sides: the line stands), `m-drop-into`,
@@ -1541,6 +1602,7 @@ The one table is `ui/own-surfaces.ts`, and `tests/own-surfaces.test.ts` holds th
 | `boosts` | the Boost editor and gallery | block |
 | `theme-store` | the theme store, and a theme's own page with its options | block, arrangement |
 | `try-bar` | the bar while a theme is tried | block |
+| `ask` | Ask, the theme's controls and its list of changes, over the page on the side away from the sidebar | block |
 | `pip` | picture in picture | tokens |
 | `quit` | the question at ⌘Q | tokens |
 | `chat` | Ask, beside the page | tokens |

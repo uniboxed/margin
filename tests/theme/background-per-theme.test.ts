@@ -20,6 +20,7 @@ const CHANGES: { name: string, from: Look, to: Look, dark: boolean, hidden?: boo
   { name: 'a strong background to a theme new to the space', from: { theme: 'arcadia', color: '#2ba84a', background: paint(['#2ba84a', '#1f7ae0']) }, to: { theme: 'liquid-glass', color: '#2ba84a', painted: true }, dark: true },
   { name: 'to a theme it had, with the background it had there', from: { theme: 'luna' }, to: { theme: 'arcadia', background: paint(['#2ba84a']) }, dark: false },
   { name: 'light by its background to dark by the Mac', from: { theme: 'arcadia', background: paint(['#f0a020'], 'light') }, to: { theme: 'linear' }, dark: true, turns: true },
+  { name: 'a theme made from the one shown has a background of its own', from: { theme: 'arcadia', background: paint(['#e0352b']) }, to: { theme: 'made-rain', background: paint(['#289858']) }, dark: true },
   { name: 'the sidebar hidden', from: { theme: 'arcadia', background: paint(['#e0352b']) }, to: { theme: 'gray' }, dark: true, hidden: true },
   { name: 'less motion, no app\'s window in front', from: { theme: 'arcadia', color: '#f0a020', background: paint(['#f0a020'], 'light') }, to: { theme: 'linear', color: '#f0a020', painted: true }, dark: true, turns: true, less: true },
 ];
@@ -43,7 +44,8 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
         const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, colorScheme: c.dark ? 'dark' : 'light', reducedMotion: c.less ? 'reduce' : 'no-preference' });
         try {
           const errors = await mountSpaces(page, {
-            spaces: [{ id: 'home', color: '#e0352b', ...c.from, ...(c.less && { page: 'themes' as const }) }], others: [c.to.theme], dark: c.dark, settings: { sidebarPinnedOpen: !c.hidden },
+            spaces: [{ id: 'home', color: '#e0352b', ...c.from, ...(c.less && { page: 'themes' as const }) }], others: [c.to.theme], dark: c.dark,
+            madeThemes: c.to.theme === 'made-rain' ? [{ id: c.to.theme, base: 'arcadia', name: 'Rain' }] : undefined, settings: { sidebarPinnedOpen: !c.hidden },
           });
           await drawnIn(page, c.from.theme);
           await page.evaluate(({ from, to, turns }) => {

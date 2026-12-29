@@ -31,7 +31,7 @@ The model is Windows 95 as it shipped in August 1995, drawn anew: no artwork, ic
 |---|---|
 | top, address | a window's caption with the page's icon and title, its three buttons at the right end (the last two points apart), gray while another app is in front; Explorer's toolbar with its Address field; out over the page the sidebar is a window of its own |
 | favorites, title, rows | Explorer's tree: three branches, dotted lines, boxes with + and −, a scroll bar when it's needed |
-| bottom | the taskbar: a button that opens a menu upward, a button for each space, the tray at the end with the clock; while files come in, blocks along the Library's button |
+| bottom | the taskbar: a button that opens a menu upward, a button for each space (the one in front says its page, as a window's did), the tray at the end with the clock; while files come in, blocks along the Library's button |
 | palette | Run, over Find's list with its columns |
 | menu, tooltips | the system's own; access letters underlined, a black arrow for a list; + opens the taskbar button's menu, large icons beside a band with the name |
 | prompt, notice | a message box over the screen dithered as Shut Down had it; a small window with the bubble at the page's lower corner |

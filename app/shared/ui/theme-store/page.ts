@@ -15,6 +15,7 @@ import { panelTheme } from '../easel-style.ts';
 import { REMOVE_PREFIX, STORE_REPORT, STORE_TRY, THEME_EXPORT, THEME_SHARE, themeText, UNLINK_PREFIX } from '../settings-form.ts';
 import { NEW_SPACE_THEME, newSpaceTheme, spaceThemeId, themeChoices } from '../space-theme.ts';
 import { pageAccent, schemeOf } from '../theme-options.ts';
+import { wearing, wornId } from '../theme-names.ts';
 import { artOf, artSvg } from '../ground-art.ts';
 import { wearAgain, wornRoot, type Worn } from './worn.ts';
 import { themeActs } from './acts.ts';
@@ -120,7 +121,7 @@ export function installThemeStore(rt: Rt) {
     return win.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   };
   /** The light or dark a theme is drawn in: the one its owner chose for it, else the window's. */
-  const modeOf = (id: string | null): PictureMode => schemeOf(rt.state?.settings, id) ?? appearance();
+  const modeOf = (id: string | null): PictureMode => schemeOf(rt.state?.settings, id ? wearing(id, features()) : null) ?? appearance();
   const mode = () => kept.mode ?? (kept.open ? modeOf(kept.open) : appearance());
   const say = (text: string) => { live.textContent = text; };
 
@@ -267,7 +268,7 @@ export function installThemeStore(rt: Rt) {
       c.el.style.setProperty('--m-way', at < r.left + r.width / 2 ? '-1' : '1');
     }
     // (Its page likely next: its look read once the card has turned.)
-    if (c.theme.here && c.theme.id !== rt.themeInfo.id) rt.later(() => { if (turned === c && mount && !kept.open) void rt.host.wearTheme?.(c.theme.id); }, TURNED_MS);
+    if (c.theme.here && c.theme.id !== rt.themeInfo.worn) rt.later(() => { if (turned === c && mount && !kept.open) void rt.host.wearTheme?.(c.theme.id); }, TURNED_MS);
     c.el.classList.add('live');
     void c.flip.offsetWidth; // (its front as it stands first: the turn starts from it)
     c.el.classList.add('turned');
@@ -495,13 +496,13 @@ export function installThemeStore(rt: Rt) {
   function wanted(): { id: string, mode: PictureMode, at: number } | null {
     const id = kept.open, its = id && rt.host.wearTheme ? storeThemes(features()).find((t) => t.id === id && t.here) : null;
     if (!id || !its) return null;
-    return id === rt.themeInfo.id && mode() === appearance() ? null : { id, mode: mode(), at: its.savedAt };
+    return id === rt.themeInfo.worn && mode() === appearance() ? null : { id, mode: mode(), at: its.savedAt };
   }
   /** That look put on, now or as soon as the theme is read; false: the page has the look it should have. `now`: just before
    *  it's drawn; `then`: once it is. */
   function wear(way: 'in' | 'out' | 'over', then: () => void = () => {}, now: () => void = () => {}): boolean {
     const want = wanted(), key = want ? `${want.id}:${want.mode}:${want.at}` : '';
-    if (key === (worn ? `${worn.theme.id}:${worn.mode}:${wornAt}` : '')) { asking++; asks = ''; return false; }
+    if (key === (worn ? `${wornId(worn.theme)}:${worn.mode}:${wornAt}` : '')) { asking++; asks = ''; return false; }
     if (key && key === asks) return true;
     // (Asked for again with each change of the state, its page was made anew each time, the keys on none of it.)
     if (key && key === without && !worn) return false;
@@ -680,7 +681,7 @@ export function installThemeStore(rt: Rt) {
   }
   /** The accent chosen for the theme it's drawn in: the page's own too. */
   function dress() {
-    const id = worn?.theme.id ?? rt.themeInfo.id, saved = rt.state?.settings?.themes?.[id];
+    const theme = worn?.theme ?? rt.themeInfo, saved = rt.state?.settings?.themes?.[wornId(theme)];
     // (An option of the theme's changed on its own page, or the space's color: its look follows.)
     if (worn && mount) {
       const now = JSON.stringify([saved ?? null, rt.vm?.space?.color ?? null]);
@@ -689,11 +690,11 @@ export function installThemeStore(rt: Rt) {
     // (Each time: the Mac's light or dark may have turned since it was made.)
     const as = worn?.mode ?? scheme();
     if (store.style.colorScheme !== as) store.style.colorScheme = as;
-    panelTheme(store, id, rt.state?.settings);
-    const key = pageAccent(id, saved, rt.vm?.space?.color);
+    panelTheme(store, theme, rt.state?.settings);
+    const key = pageAccent(theme.id, saved, rt.vm?.space?.color);
     if (key) store.style.setProperty('--m-key', key); // (else the theme's, or its scheme's: `panelTheme`)
     // What the theme draws under itself lies under its page too (a theme says it: `background: var(--m-drawn)`).
-    const art = rt.drawingUnder(id), shade = worn?.mode ?? appearance(), drawing = art ? JSON.stringify([art, shade]) : '';
+    const art = rt.drawingUnder(theme), shade = worn?.mode ?? appearance(), drawing = art ? JSON.stringify([art, shade]) : '';
     if (drawing !== (store.dataset.drawn ?? '')) {
       store.dataset.drawn = drawing;
       if (art) store.style.setProperty('--m-drawn', `url("data:image/svg+xml,${encodeURIComponent(artSvg(artOf(art, shade), art.right))}")`); else store.style.removeProperty('--m-drawn');

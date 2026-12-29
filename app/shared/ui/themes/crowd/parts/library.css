@@ -6,7 +6,7 @@
 .arcadia:where(.crowd):not(.library-open):not([m-library-swipe]) .library { visibility: hidden; }
 .arcadia:where(.crowd):is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
 /* Into Spaces: the board its whole width from the start, cut back to where it has come. */
-.arcadia:where(.crowd)[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia:where(.crowd)[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
 .arcadia:where(.crowd)[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
 .arcadia:where(.crowd).library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
 .arcadia.crowd .library { box-shadow: none; }
@@ -90,14 +90,26 @@
 .arcadia.crowd .lib-further { margin-top: 18px; }
 
 /* Spaces: strip maps side by side: a badge and a name over each, its line down the left. */
-:where(.crowd) .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 14px; padding: 16px; overflow-x: auto; overscroll-behavior: contain; }
-:where(.crowd) .lib-card { --card-ink: light-dark(#14171b, #f1f2ef); position: relative; flex: none; box-sizing: border-box; width: 262px; height: 100%; border-radius: var(--k-r-card); transition: none; }
+.arcadia.crowd { --lib-step: 276px; --lib-rest: 243px; }
+:where(.crowd) .lib-spaces { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 14px; padding: 16px; overflow-x: auto; overscroll-behavior: contain; }
+/* After the last, a new one. */
+.crowd .lc-new { flex: none; }
+.arcadia.crowd .library .lc-add { display: grid; place-items: center; box-sizing: border-box; width: 32px; height: 32px; margin-top: 8px; padding: 0; border: 0; border-radius: var(--k-r); background: none; color: inherit; }
+.arcadia.crowd .library .lc-add svg.k-i { width: 16px; height: 16px; }
+.arcadia.crowd .library .lc-add:hover { background: rgb(255 255 255 / 13%); }
+.arcadia.crowd .library .lc-add:active { background: rgb(255 255 255 / 24%); }
+.arcadia.crowd .library .lc-add:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--t-focus); }
+:where(.crowd) .lib-card { --card-ink: light-dark(#14171b, #f1f2ef); position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 262px; min-height: 168px; max-height: 100%; border-radius: var(--k-r-card); transition: none; }
 .arcadia:where(.crowd)[m-appearance="light"] .lib-card { color-scheme: light; --fg: #14171b; --muted: #565c65; --icon: #14171b; --hover: rgb(20 23 27 / 8%); --press: rgb(20 23 27 / 16%); }
 @media (prefers-color-scheme: light) { .arcadia:where(.crowd):not([m-appearance="dark"]) .lib-card { color-scheme: light; --fg: #14171b; --muted: #565c65; --icon: #14171b; --hover: rgb(20 23 27 / 8%); --press: rgb(20 23 27 / 16%); } }
-:where(.crowd) .lc-map { position: relative; box-sizing: border-box; display: flex; flex-direction: column; height: 100%; border-radius: var(--k-r-card); background: light-dark(#f7f7f4, #20252c); color: light-dark(#14171b, #f1f2ef); overflow: hidden; }
+:where(.crowd) .lc-map { position: relative; box-sizing: border-box; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; border-radius: var(--k-r-card); background: light-dark(#f7f7f4, #20252c); color: light-dark(#14171b, #f1f2ef); overflow: hidden; }
 :where(.crowd) .lib-card.active .lc-map { box-shadow: 0 0 0 3px var(--t-out); }
 :where(.crowd) .lib-card.active { border-radius: var(--k-r-card); }
 :where(.crowd) .lc-head { flex: none; display: flex; align-items: center; gap: 4px; height: 48px; padding: 0 6px 0 8px; box-sizing: border-box; border-bottom: 5px solid var(--card-color); cursor: grab; }
+:where(.crowd) .lib-card[m-grounded] .lc-map { background: none; }
+:where(.crowd) .lib-card[m-grounded] .lc-head { color: var(--m-fg); --hover: var(--m-hover); --press: var(--m-selected); }
+:where(.crowd) .lib-card[m-grounded] .lc-profile { color: inherit; }
+:where(.crowd) .lib-card[m-grounded] :is(.lc-list, .lc-foot, .editor-slot) { background-color: light-dark(#f7f7f4, #20252c); --hover: light-dark(rgb(20 23 27 / 8%), rgb(255 255 255 / 13%)); --press: light-dark(rgb(20 23 27 / 16%), rgb(255 255 255 / 24%)); }
 :where(.crowd) .lc-open { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 8px 0 3px; border-radius: 16px; color: inherit; font: 600 17px/22px var(--k-font); outline: none; }
 :where(.crowd) .lc-emoji { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: color-mix(in srgb, var(--card-color) 24%, light-dark(#ffffff, #14171b)); font: 15px/26px system-ui, sans-serif; text-align: center; }
 :where(.crowd) .lib-card.iconless .lc-emoji { background: var(--card-color); font-size: 0; }

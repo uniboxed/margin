@@ -1,0 +1,7 @@
+# grok: signed out is an error of its own
+> {"method":"initialize"}
+? Hello
+< {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"_meta":{"defaultAuthMethodId":null}}}
+> {"method":"session/new","params":{"_meta":{"systemPromptOverride":"You help."}}}
+< {"jsonrpc":"2.0","id":2,"error":{"code":-32000,"message":"Authentication required"}}
+= Trouble(SignedOut)

@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { checkAction, contextFromState, requestFor } from '../app/shared/ui/actions.ts';
 import { menuItems } from '../app/shared/ui/behaviors/menu-items.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
-import { appKeyOf, dragRatios, floorsWithin, dropPlace, equalRatios, expandSizes, maskClip, nextSplitPane, nodeDividers, paneEdges, paneToward, topPanes, treeMin, placedIn, PAGE_BAR, SAFARI_TOOLBAR, developerSite, pageBarHeight, SNAP, SNAP_HAPTIC_SPEED } from '../app/shared/ui/behaviors/split.ts';
+import { appKeyOf, dragRatios, floorsWithin, dropPlace, equalRatios, expandSizes, floorCss, openFloors, STRIP, maskClip, nextSplitPane, nodeDividers, paneEdges, paneToward, topPanes, treeMin, placedIn, PAGE_BAR, SAFARI_TOOLBAR, developerSite, pageBarHeight, SNAP, SNAP_HAPTIC_SPEED } from '../app/shared/ui/behaviors/split.ts';
 import { createHostedTabs } from '../extension/background/hosted.ts';
 import type { SplitNode } from '../extension/shared/split-tree.ts';
 import type { SplitGroup, State } from '../types/margin';
@@ -106,6 +106,35 @@ test('split view, UI: from three panes a pane\'s menu moves that pane, only the 
   assert.deepEqual(marked(menu(1, { ...grid, tree: { axis: 'vertical', kids: ['t-1', { axis: 'horizontal', kids: ['t-2', 't-3', 't-4'], ratios: [0.3, 0.3, 0.4] }], ratios: [0.5, 0.5] } })), []);
 });
 const splitOfTwo: Partial<SplitGroup> = {};
+
+test('split view, UI: from three panes in one row or column the menu says once which way they lie; a bar too narrow for it has Site Controls in the pane\'s menu', () => {
+  const menu = (split: Partial<SplitGroup> & { tree?: SplitNode }, target = {}) => {
+    const s = splitState(split, [row(4)]);
+    return menuItems({ kind: 'pane', id: 1, ...target }, { state: s, space: buildViewModel({ state: s, ui: { windowId: 1, tabId: 1 } }).space });
+  };
+  const words = (list: ReturnType<typeof menu>) => list.map((i) => i.label);
+  const three = { panes: ['t-1', 't-2', 't-3'], ratios: [0.3333, 0.3333, 0.3333] };
+  for (const axis of ['horizontal', 'vertical'] as const) {
+    const said = words(menu({ ...three, axis }));
+    assert.equal(said.some((l) => l === 'Stacked' || l === 'Side by Side'), false, said.join());
+    assert.ok(said.includes('Arrange in Columns') && said.includes('Arrange in Rows'));
+  }
+  const main = { ...three, tree: { axis: 'horizontal', kids: ['t-1', { axis: 'vertical', kids: ['t-2', 't-3'], ratios: [0.5, 0.5] }], ratios: [0.6, 0.4] } as SplitNode };
+  assert.ok(words(menu(main)).includes('Stacked'), 'any other way they lie: turned as it is');
+  assert.ok(words(menu({})).includes('Stacked'), 'two panes');
+  assert.equal(words(menu({})).includes('Site Controls'), false);
+  const narrow = menu({}, { controls: true });
+  assert.deepEqual([narrow[0].label, narrow[0].action, narrow[0].arg], ['Site Controls', 'site.controls', 1]);
+});
+
+test('split view, UI: the least size of a pane is its floor, or its share of a page area without room for them all', () => {
+  assert.equal(floorCss([220, 220], 0, 12), 'min(220px, (100% - 12px) * 0.5)');
+  assert.equal(floorCss([440, 220, 220], 0, 24), 'min(440px, (100% - 24px) * 0.5)', 'one with two in it: two shares');
+  assert.equal(floorCss([0, 220], 0, 12), '0px');
+  // (Never more than there is: each rounded down.)
+  const shares = [220, 220, 300].map((_, i, all) => Number(/\* ([\d.]+)\)$/.exec(floorCss(all, i, 0))![1]));
+  assert.ok(shares.reduce((a, b) => a + b, 0) <= 1, shares.join());
+});
 
 test('split view, UI: layouts and moves (docs/FLEX-SPLIT.md step 4): a split of three\'s menu arranges it; swapPanes and arrange are checked and sent', () => {
   const two = splitState();
@@ -227,6 +256,11 @@ test('split view, UI: a pane opened to fit its app (docs/FLEX-SPLIT.md step 1): 
   // Already as big as its app needs, or the others at their floors already: nothing changes.
   assert.deepEqual(expandSizes([600, 400], [500, 700], 0, 220), [600, 400]);
   assert.deepEqual(expandSizes([780, 220], [900, 0], 0, 220), [780, 220]);
+  // In a small window, where the floors don't all fit: nearly all of it, the others a strip each, and any of those as wide in its turn.
+  const small = (sizes: number[], i: number) => round(expandSizes(sizes, [500, 500, 500], i, openFloors([220, 220, 220], 424)));
+  assert.deepEqual(small([141, 141, 142], 1), [STRIP, 424 - 2 * STRIP, STRIP]);
+  assert.deepEqual(small([STRIP, 424 - 2 * STRIP, STRIP], 2), [STRIP, STRIP, 424 - 2 * STRIP]);
+  assert.deepEqual(openFloors([220, 220], 440), [220, 220], 'room for both: as they are');
   // Its need not known, an index past the panes, a single pane, no room: nothing changes.
   assert.deepEqual(expandSizes([500, 500], [null, 400], 0, 220), [500, 500]);
   assert.deepEqual(expandSizes([500, 500], [800, 400], 2, 220), [500, 500]);

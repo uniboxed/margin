@@ -12,6 +12,10 @@
 @keyframes dos-run { to { transform: translateX(198px); } }
 /* It's somewhere else (its window minimized, on another desktop, out of Margin): the same box, nothing running. */
 .arcadia:where(.dos):is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening { width: min(432px, 100% - 36px); min-height: 100px; }
+/* What to do about it, and its button, are in that box too, under the words: one dialog. */
+.arcadia:where(.dos)[m-page-restore] .opening { padding-bottom: calc(var(--m-card-note, 40px) + 70px); }
+.arcadia:where(.dos) > m-page-restore { --m-card-gap: 20px; gap: 20px; }
+@media (max-height: 500px) { .arcadia:where(.dos)[m-page-restore] .opening { padding-top: 20px; padding-bottom: calc(var(--m-card-note, 40px) + 50px); } }
 .arcadia:where(.dos):is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { white-space: normal; overflow-wrap: anywhere; }
 .arcadia:where(.dos):is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening::before, .arcadia:where(.dos):is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening::after { content: none; }
 
@@ -46,7 +50,7 @@
 @layer margin-page-cards {
   :host:is(m-pane-unopened) { gap: 20px; font: 400 16px/20px var(--k-font); }
   :host:is(m-pane-unopened) > :is(m-pane-label, m-pane-detail) { margin: 0; opacity: 1; font: inherit; }
-  :host > [m-restore-detail] { padding: 0 9px; background: #aaaaaa; color: #000000; opacity: 1; font: 400 16px/20px var(--k-font); }
+  :host > [m-restore-detail] { width: min(342px, 100% - 126px); max-width: none; padding: 0; background: #aaaaaa; color: #000000; opacity: 1; font: 400 16px/20px var(--k-font); text-align: left; text-wrap: wrap; }
   :host > :is([m-restore-action], m-pane-retry) { box-sizing: border-box; height: 20px; padding: 0 18px; background: #ffffff; box-shadow: 9px 10px 0 #000000; color: #000000; font: 400 16px/20px var(--k-font); }
   :host > :is([m-restore-action], m-pane-retry):is(:hover, :focus-visible, [m-hover]) { outline: 0; background: #ffff55; }
   :host > :is([m-restore-action], m-pane-retry):active { translate: 9px 10px; box-shadow: none; }

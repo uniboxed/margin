@@ -1,4 +1,4 @@
-    <!-- The tape deck: a strip of glass with two reels that turn while something plays, its name between them; the keys under it. -->
+    <!-- The tape deck: a strip of glass with a reel that turns while something plays, its name beside it; the keys over it. -->
     <m-if test="media">
       <div class="mini-player" m-class:paused="{{media.paused}}">
         <div class="mini-deck">
@@ -10,7 +10,6 @@
                   <span class="mini-title">{{track.title}}</span>
                   <m-if test="track.subtitle"><span class="mini-sub">{{track.subtitle}}</span></m-if>
                 </span>
-                <span class="te-reel" aria-hidden="true"><svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="13.5"></circle><circle class="te-tape" cx="15" cy="15" r="9"></circle><circle cx="15" cy="15" r="4.5"></circle><path d="M15 10.5V6M18.9 17.25l3.9 2.25M11.1 17.25l-3.9 2.25"></path></svg></span>
               </button>
               <button class="mini-dismiss" data-help="Hide player" aria-label="Hide player" m-action="media.dismiss"><!-- icon: close --><svg class="line-icon"></svg></button>
               <div class="mini-controls">

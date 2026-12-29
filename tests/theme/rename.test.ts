@@ -82,7 +82,9 @@ for (const [name, engine] of ENGINES) test(`a name edited in place stays where i
         await settled();
         if (!await look(page, kind, within)) { if (kind !== 'favorite') off.push([what, 'no name']); return; }
         const title = page.locator('[data-seen]'), spot = { position: { x: 5, y: 6 } };
-        await title.click(spot); // (a tab: in front; a folder: folded, and by the double-click open again)
+        const folds = () => page.evaluate(() => T.rtSent().filter(([type]) => type === 'setFolderOpen').length), told = await folds();
+        await title.click(spot); // (a tab: in front; a folder: opened or closed, once no second press came; the double-click leaves it so)
+        if (kind === 'folder') await page.waitForFunction((n) => T.rtSent().filter(([type]) => type === 'setFolderOpen').length > n, told);
         await page.mouse.move(700, 700);
         await settled();
         const rest = await seen(page);

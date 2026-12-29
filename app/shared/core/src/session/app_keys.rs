@@ -94,7 +94,7 @@ impl Core {
 
     /// A hosted app's own window key (⌘W, ⌘M and the others the app-key guard holds) in the window of its that has
     /// the keys: `{ do: "closeTab", window }` (Margin's Close Tab in the window hosting, else the one in front),
-    /// `{ do: "closeWindow", window }` (that Margin window, one of several), `{ do: "minimize", window }` (Margin put away
+    /// `{ do: "closeWindow", window }` (that Margin window), `{ do: "minimize", window }` (Margin put away
     /// from it, as its own minimize button does), `{ do: "fullPage", window }` (as that window's third button),
     /// `{ do: "closeOther" | "minimizeOther", number }` (that window of the app's, through the OS), or `{ done }`
     /// (nothing, or the preview card closed here), its words for the log.
@@ -118,8 +118,8 @@ impl Core {
             (AppKey::CloseTab, KeyWindow::Other(n)) => json!({ "do": "closeOther", "number": n }),
             (AppKey::Minimize, KeyWindow::Other(n)) => json!({ "do": "minimizeOther", "number": n }),
             // (An app fills the page, no button of Margin's window in sight and the menu bar the app's: the only key there is
-            // to close one of several. The only one stays, as an app's own window does in it.)
-            (AppKey::CloseWindow, KeyWindow::Hosted(_)) if w.is_some() && self.ports.window_ids().len() > 1 => {
+            // to close it. The only one too, as Margin's own menu and any browser's do; a click on its Dock icon brings it back.)
+            (AppKey::CloseWindow, KeyWindow::Hosted(_)) if w.is_some() => {
                 json!({ "do": "closeWindow", "window": w })
             }
             // (The page's window can't go into the Dock by itself, out of Margin: Margin does.)

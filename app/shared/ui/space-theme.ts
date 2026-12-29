@@ -6,16 +6,18 @@
 import { PACKAGE_THEMES, PACKAGE_THEME_NAMES } from './themes/packages.ts';
 import { userThemeList } from './settings-form.ts';
 import { schemeOf } from './theme-options.ts';
+import { madeThemes, wearing } from './theme-names.ts';
 
 export type ThemeChoice = { id: string, name: string };
 
 /** Whether this host draws each space's theme (`features.spaceThemes`: Margin.app's own window). */
 export const spaceThemesOn = (features: any) => features?.spaceThemes === true;
 
-/** The themes a space can have: the built-in ones, then Margin.app's imported ones (`features.userThemes`). */
+/** The themes a space can have: the built-in ones, those made here, then Margin.app's imported ones (`features.userThemes`). */
 export function themeChoices(features: any): ThemeChoice[] {
   return [
     ...PACKAGE_THEMES.map((id) => ({ id, name: (PACKAGE_THEME_NAMES as Record<string, string>)[id] ?? id })),
+    ...madeThemes(features).map((t) => ({ id: t.id, name: t.name || t.id })),
     ...userThemeList(features?.userThemes).map((t) => ({ id: t.id, name: t.name || t.id })),
   ];
 }
@@ -42,7 +44,7 @@ export function colorIsPaint(space: { color?: unknown, painted?: unknown, backgr
 /** The light or dark space `id`'s theme was given (ui/theme-options.ts; Margin.app's web view is drawn in it too); null: none. */
 export function spaceScheme(state: { spaces?: any[], settings?: any } | null | undefined, id: string | null | undefined, features: any): 'light' | 'dark' | null {
   const space = id && features?.themeScheme === true && state?.settings?.themes ? state.spaces?.find((s) => s?.id === id) : null;
-  return space ? schemeOf(state!.settings, spaceThemeId(space, state!.settings, features)) : null;
+  return space ? schemeOf(state!.settings, wearing(spaceThemeId(space, state!.settings, features), features)) : null;
 }
 /** Whether space `id` is drawn dark where its background says neither: as its theme's, else as the system is. */
 export function spaceDark(state: { spaces?: any[], settings?: any } | null | undefined, id: string | null | undefined, features: any, system: boolean): boolean {

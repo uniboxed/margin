@@ -271,7 +271,7 @@ extension Shell {
     // down).
     func hostedTheme(spaceTheme own: String? = nil) -> String? {
         // (The choice is the core's: session/window_source.rs `hosted_theme`; its package read here.)
-        let message = { (id: String) in self.userThemes.store.message(id) ?? self.builtinThemes.message(id) }
+        let message = themeMessage
         let chosen = hostedSettings?.chosenTheme
         let profile = hostedProfile().flatMap { data.values("settings", of: $0)["theme"] as? String }
         let has = [own, chosen, profile].compactMap { $0 }.filter { message($0) != nil }
@@ -280,6 +280,16 @@ extension Shell {
         if let id = r["has"] as? String { return message(id) }
         if let key = r["linked"] as? String { return links[key]?.theme }
         return builtinThemes.message("arcadia")
+    }
+
+    // A theme's package by the name it's worn under: an imported one, a built-in, or the built-in a theme made here is
+    // drawn with.
+    private func themeMessage(_ id: String) -> String? { userThemes.store.message(id) ?? builtinThemes.message(library.themeBase(id)) }
+
+    // The name the package `hostedTheme` gives is worn under, where that's a theme made here; nil: the package's own.
+    func hostedThemeWorn(spaceTheme own: String? = nil) -> String? {
+        let id = [own, hostedSettings?.chosenTheme].compactMap { $0 }.first { themeMessage($0) != nil }
+        return id.flatMap { library.themeBase($0) == $0 ? nil : $0 }
     }
 
     // Margin's windows, made once.
@@ -301,6 +311,7 @@ extension Shell {
         StartTrace.mark("the library's session made")
         let windows = MarginWindows(pages: pages, source: source, options: o)
         windows.theme = { [weak self] _, own in self?.hostedTheme(spaceTheme: own) }
+        windows.themeWorn = { [weak self] own in self?.hostedThemeWorn(spaceTheme: own) }
         windows.cleanTheme = { [weak self] package in self?.builtinThemes.clean(package) }
         windows.themes = { [weak self] in self?.themesListJSON ?? "[]" }
         windows.shareCSS = { [weak self] id in
@@ -528,7 +539,7 @@ extension Shell {
     func showMarginWindow() {
         asksDesktop()
         let windows = makeMarginWindows()
-        windows.setMenuKeys(menuKeys)
+        tellMenuKeys()
         windows.installMenu()
         windows.reopen()
     }

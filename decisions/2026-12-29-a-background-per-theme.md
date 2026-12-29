@@ -11,6 +11,8 @@ Tirth: a space given another theme kept the background made for the one before, 
   profile's theme changed changes every space with none of its own, in the same save (`session/app_settings.rs`). One that
   isn't there isn't a space's theme: the apps tell the library which added themes Margin has (`Library::set_themes`), or a
   space naming a removed one lost its background as it was renamed, and kept the profile's under it once it was added again.
+  A theme made here keeps its own background under the name worn (`themeInfo.worn`). Its built-in base only determines how
+  to draw it (`Library::base_of`). The Library's cards follow the same rule.
 - **The space's color goes with its background**, as Edit Theme Color sets both. In a theme new to the space it stays what the
   space is known by, in the switcher and the Library. But one picked for a background isn't what the new theme's own ground is
   drawn in: that ground takes a share of the space's color, and Liquid Glass drew the very same picture as with the background

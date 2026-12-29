@@ -251,6 +251,17 @@ fn the_library_object_through_the_ffi_called_back_into() {
         (theme(l, 1), theme(l, 9), theme(std::ptr::null(), 1)),
         (Some("pixel".into()), Some("pixel".into()), None)
     );
+    // The theme a theme is drawn with: a made one's built-in, else itself.
+    let base = |l: *const MarginLibrary, id: &str| {
+        let mut buf = [0u8; 64];
+        // SAFETY: l null or live; the id's bytes; the buffer's 64.
+        let len = unsafe { margin_library_theme_base(l, id.as_ptr(), id.len(), buf.as_mut_ptr(), buf.len()) };
+        (len >= 0).then(|| String::from_utf8_lossy(&buf[..len as usize]).into_owned())
+    };
+    let made = json!({ "collection": "madeThemes", "id": "made-rain", "value": { "name": "Rain", "base": "luna" } });
+    lib_call(l, json!({ "type": "apply", "entries": [made], "at": 1.0 }));
+    assert_eq!((base(l, "made-rain"), base(l, "pixel")), (Some("luna".into()), Some("pixel".into())));
+    assert_eq!(base(std::ptr::null(), "pixel"), None);
     let mut short = [0u8; 2];
     // SAFETY: l live; a 2-byte buffer: too small, the length said, nothing written.
     assert_eq!(unsafe { margin_library_space_theme(l, 1, short.as_mut_ptr(), short.len()) }, 5);

@@ -18,7 +18,7 @@
   :host [data-tool=extensions]::after { content: ""; margin-left: auto; width: 7px; height: 7px; border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg); }
   :host[m-pointed] { transform-origin: var(--tip) 0; }
 
-  :host.site-card { width: min(272px, 100vw - 12px); padding: 12px 16px 14px; }
+  :host.site-card { width: min(288px, 100vw - 12px); padding: 12px 16px 14px; }
   :host strong { text-transform: lowercase; }
   :host.site-card strong { display: flex; align-items: center; flex: none; padding: 0 0 10px; color: inherit; font-size: 24px; font-weight: 300; line-height: 1.333; text-transform: lowercase; }
   :host.site-card strong button { width: auto; height: 26px; margin-left: auto; margin-right: -6px; padding: 0 6px; color: var(--accent-ink); font-size: 14px; }

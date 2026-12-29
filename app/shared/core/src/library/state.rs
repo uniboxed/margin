@@ -773,6 +773,8 @@ pub struct LibState {
     /// The themes people added that Margin has (`Library::set_themes`, the app's); `None`: not said, and each one named is
     /// taken to be there.
     pub added: Option<Rc<BTreeSet<Str>>>,
+    /// A theme made here is available under its own name. Its built-in base may have another background.
+    pub made: Rc<BTreeSet<Str>>,
 }
 
 impl LibState {
@@ -793,7 +795,11 @@ impl LibState {
     /// The theme a space is drawn in: its own if Margin has it, else the profile's if it has that, else Arcadia
     /// (app/shared/ui/space-theme.ts `spaceThemeId`).
     pub fn theme_of(&self, space: &Space) -> Str {
-        let there = |id: &Str| BUILTINS.contains(&id.as_ref()) || self.added.as_ref().is_none_or(|a| a.contains(id));
+        let there = |id: &Str| {
+            BUILTINS.contains(&id.as_ref())
+                || self.made.contains(id)
+                || self.added.as_ref().is_none_or(|a| a.contains(id))
+        };
         space
             .theme
             .as_ref()
@@ -1065,6 +1071,14 @@ pub fn state_of<V: Values + ?Sized>(values: &V, compare: &dyn LocaleCompare) -> 
         kept: Rc::new(kept),
         windows: Rc::new(windows),
         added: None,
+        made: Rc::new(
+            values
+                .raw(crate::session::app_settings::MADE_THEMES)
+                .into_iter()
+                .filter(|(id, v)| id.starts_with("made-") && v.is_object())
+                .map(|(id, _)| Str::from(id))
+                .collect(),
+        ),
         theme: profile_theme(values.raw("settings").into_iter().find(|(id, _)| *id == "theme").map(|(_, v)| v)),
     }
 }

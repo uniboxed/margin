@@ -17,9 +17,10 @@
 import { markCopied } from './copied-mark.ts';
 import { colorIsPaint, newSpaceTheme, spaceDark, spaceScheme, spaceThemeId, spaceThemesOn, themeChoices, themeColor } from './space-theme.ts';
 import { chosenOf } from './theme-options.ts';
+import { wearing, wornId, type Worn } from './theme-names.ts';
 import { arcadiaBuilt, PACKAGE_THEMES } from './themes/packages.ts';
 import { hexToRgb } from './color.ts';
-import { knowsGround, themeGround, type ThemeGround } from './theme-grounds.ts';
+import { cardGround, knowsGround, paintsCards, themeGround, type ThemeGround } from './theme-grounds.ts';
 import type { ArtOf } from './ground-art.ts';
 import { groundAround, topColors, topTextures, type Ground, type TopGround } from './top-ground.ts';
 import { readOwnLook, type OwnLook } from './own-tokens.ts';
@@ -40,14 +41,15 @@ import { chosenSide, sidebarSide } from './sidebar-side.ts';
 import { buildViewModel, updatePalette, selectPaletteRow, letGoWords, paletteItems, LIBRARY_SECTIONS } from './view-model.ts';
 import { BEHAVIOR_ONLY, checkAction, contextFromState, requestFor } from './actions.ts';
 import { paletteWay, type PaletteWay } from '../../../extension/shared/palette-ways.ts';
-import { isLocalAddress } from '../../../extension/shared/search.ts';
+import { hoverSelector } from './hover-marks.ts';
+import { isLocalAddress, keptRow } from '../../../extension/shared/search.ts';
 import { resolveSettings } from './theme-loader.ts';
-import { themeOwnSettings } from './theme-schema.ts';
+import { sidebarWithin, themeOwnSettings } from './theme-schema.ts';
 import { menuItems } from './behaviors/menu-items.ts';
 import * as V from '../../../extension/shared/view.ts';
 import { createSwitching, NEW_TAB, opensNewTab } from '../../../extension/shared/switching.ts';
 import { installPalette } from './behaviors/palette.ts';
-import { installPeek } from './behaviors/peek.ts';
+import { installPeek, type PeekKept } from './behaviors/peek.ts';
 import { installCard } from './behaviors/card.ts';
 import { installResize } from './behaviors/resize.ts';
 import { installMenus } from './behaviors/menus.ts';
@@ -59,22 +61,26 @@ import { installSplit } from './behaviors/split.ts';
 import { installToolbar } from './behaviors/toolbar.ts';
 import { installChrome } from './behaviors/chrome.ts';
 import { installRename } from './behaviors/rename.ts';
+import { installRowKeys } from './behaviors/row-keys.ts';
 import { installEditor } from './behaviors/editor.ts';
 import { installIconPicker } from './behaviors/icon-picker.ts';
 import { installLibraryPanels } from './behaviors/library-panels.ts';
 import { installActivity } from './behaviors/activity.ts';
+import { installAsk } from './behaviors/ask.ts';
 import { installBoosts } from './behaviors/boosts.ts';
 import { easelLink, markdownLink } from './easel-art.ts';
 import { installThemeStore } from './theme-store/page.ts';
 import { installEasels } from './behaviors/easels.ts';
 import { installEnds } from './behaviors/ends.ts';
 import { installSpaceOrder } from './behaviors/space-order.ts';
+import { installLibrarySpaces } from './behaviors/library-spaces.ts';
 import { installDownloads } from './behaviors/downloads.ts';
 import { installDrag } from './behaviors/drag.ts';
 import { installScroll } from './behaviors/scroll.ts';
 import { installSwipe } from './behaviors/swipe.ts';
 import { installPress } from './behaviors/press.ts';
 import { installTabSelection } from './behaviors/tab-selection.ts';
+import { installTabKeys } from './behaviors/tab-keys.ts';
 import { installSettings } from './behaviors/settings.ts';
 import { installEmpty } from './behaviors/empty.ts';
 import { frontRow } from './shortcut-targets.ts';
@@ -92,8 +98,8 @@ import type { Front } from './intents.ts';
 import { createRowMotion } from './row-motion.ts';
 import { browserOfBundle, pageCard, slowWords, type PageCard } from './page-card.ts';
 
-/** `run`: what its button does. */
-export type ToastOptions = { ms?: number, action?: { label: string, run: () => void } | null };
+/** `run`: what its button does; `instead`: the one it takes the place of for good (an Undo's, by a newer Undo). */
+export type ToastOptions = { ms?: number, action?: { label: string, run: () => void } | null, instead?: string | null };
 
 const CLOSED_PALETTE = Object.freeze({ open: false, query: '', selected: 0, newTab: false, selectAll: false });
 // How long a toast stays: 1.8 s for a few words, a sentence as long as it takes to read (up to 6 s).
@@ -125,7 +131,7 @@ type Ui = UiState & { palette: NonNullable<UiState['palette']> } & Record<string
 type HostState = ReturnType<Host['getState']>;
 // What each behavior is given (ui/behaviors/): the runtime's parts, and what it does for them (createRuntime).
 export type Rt = {
-  host: Host, theme: LoadedTheme, themeInfo: Readonly<{ id: string, name: string, settings: Record<string, any>, layout?: Record<string, any>, marks?: LookMarks | null }>,
+  host: Host, theme: LoadedTheme, themeInfo: Readonly<{ id: string, worn: string, name: string, settings: Record<string, any>, layout?: Record<string, any>, marks?: LookMarks | null }>,
   view: View, doc: Document, win: Window & typeof globalThis, container: ShadowRoot | Document,
   /** Margin's pixels per page pixel. */
   scale: () => number,
@@ -145,11 +151,15 @@ export type Rt = {
   ownTab: () => number | null,
   frontTab: () => number | null,
   switchSpace: (spaceId: string, payload: Record<string, any>) => Promise<any> | null,
+  /** The space asked of the app for this window, else the one shown (a slide keeps the one it leaves shown meanwhile). */
+  readonly spaceAsked: string | null,
+  /** A row highlighted with nothing asked for (null: none): the tab keys going past it (behaviors/tab-keys.ts). True: a change. */
+  pass(row: Front | null, draw?: boolean): boolean,
   holdSpace(spaceId: string, ms: number): void,
   switching: ReturnType<typeof createSwitching>,
   readonly lastToggle: { folderId: string, wasOpen: boolean, at: number } | null,
   setThemeSettings(values: Record<string, any> | null, options?: { live?: boolean }): void,
-  busy: (except?: unknown) => boolean,
+  busy: (...except: unknown[]) => boolean,
   listen(target: EventTarget, type: string, fn: (e: any) => void, options?: boolean | AddEventListenerOptions): void,
   later(fn: () => void, ms: number): ReturnType<typeof setTimeout>,
   cancel(id: ReturnType<typeof setTimeout> | null | undefined): void,
@@ -169,13 +179,13 @@ export type Rt = {
   slidePage(on: boolean): void,
   resizePage(on: boolean): void,
   /** What theme `id` draws under itself in the space shown (Liquid Glass's silk: ui/ground-art.ts); null: nothing. */
-  drawingUnder(id: string): ArtOf | null,
+  drawingUnder(theme: Worn): ArtOf | null,
   /** Whether a space sliding in changes anything drawn (the theme mixes its colour, or a background shows). */
   blendsSpaces(): boolean,
   /** A short note at the top of the window (the `toast` part, or Margin's own), for `ms` (else by how long its words are);
    *  `action`: its one button, gone with it once pressed. Its id. */
   showToast(text: string, options?: number | ToastOptions): string | null,
-  /** That toast gone, if it's still the one shown. */
+  /** That toast gone, shown or covered by another (one with a button comes back after what covered it). */
   hideToast(id: string | null): void,
   /** A page card's button, or a pane's box's (ui/page-card.ts); `again`: its item asked for again. */
   runCard(card: PageCard, again: () => void): void,
@@ -209,7 +219,7 @@ export type Rt = {
  * pill and notice); `onSwitchRun`: each chain of switches as it ends, with a
  * host whose UI stays on screen (shared/switching.ts SwitchRun: Margin.app's log)
  */
-export function createRuntime({ host, theme, container, ui: start = {}, onWarn, log, onSwitchSlow, onSwitchFailed, onPalette, onSwitching, onSwitchRun, openPalette, addSplit, onGround, onTopGround, onPanel, materials, themeComing, settingsView, next = null, still = false, preview = false }: {
+export function createRuntime({ host, theme, container, ui: start = {}, onWarn, log, onSwitchSlow, onSwitchFailed, onPalette, onSwitching, onSwitchRun, openPalette, addSplit, onGround, onTopGround, onPanel, materials, themeComing, settingsView, next = null, still = false, peek = null, preview = false }: {
   host: Host,
   /** The spaces of other themes, each drawn in its own to come in once it has slid in (host/overlay.ts); none: its own is drawn after. */
   next?: NextSpaces | null,
@@ -217,6 +227,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   still?: boolean,
   /** A theme looked at before it's added (host/overlay.ts): the space shown isn't in it yet. */
   preview?: boolean,
+  /** The sidebar out over the page as the runtime before had it (another theme drawn in its place): `sidebar.kept`. */
+  peek?: PeekKept | null,
   settingsView?: SettingsView | null,
   /**
    * Whether a space's own theme (its id) is still to be drawn here: the host's last one isn't it, or one is being drawn
@@ -252,7 +264,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   materials?: (on: boolean) => Promise<unknown>,
 }) {
   // (Always with a palette: closed, or as it's open.)
-  let ui: Ui = { sidebar: null, palette: CLOSED_PALETTE, menu: null, editing: null, editor: null, notice: null, prompt: null, toast: null, focused: true, switchingTo: null, newTabPending: false, opening: null, ...start };
+  let ui: Ui = { sidebar: null, palette: CLOSED_PALETTE, menu: null, editing: null, editor: null, notice: null, prompt: null, toast: null, focused: true, switchingTo: null, newTabPending: false, opening: null, ...start, ...(peek ? { sidebar: 'peek' as const } : {}) };
   let vm: ViewModel | null = null;
   let drawn: ViewModel | null = null;
   let chosenRow: string | null = null;
@@ -282,6 +294,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // the state (`front`) is the UI state's, as the last viewState worked it out.
   const intents = createIntents({ onChange: () => { if (!destroyed) render(); } });
   let front: Front | null = null;
+  // A row only stood on, with nothing asked for: the tab keys going past it (ui/behaviors/tab-keys.ts). In front of all
+  // the rest while it's set, a switch under way too.
+  let passing: Front | null = null;
   // Re-drawn when the soonest of them runs out.
   let expiryTimer: Timer | null = null;
   function expireLater() {
@@ -361,7 +376,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const profile = (state.settings as { theme?: unknown } | undefined)?.theme;
     // The installed themes can change even when neither saved name changes. Only a built-in is always there.
     const chosen = space.theme ?? (typeof profile === 'string' ? profile : PACKAGE_THEMES[0]);
-    if ((chosen === themeInfo.id && PACKAGE_THEMES.includes(chosen)) || spaceThemeId(space, state.settings, features) === themeInfo.id) {
+    if ((chosen === themeInfo.worn && PACKAGE_THEMES.includes(chosen)) || spaceThemeId(space, state.settings, features) === themeInfo.worn) {
       worn = { id: space.id, background: space.background, color: space.color, painted: space.painted };
       wornUntil = null;
       return state;
@@ -401,10 +416,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     onFailed: () => { if (!destroyed) onSwitchFailed?.(); },
     doc,
     front: stays ? () => { const id = frontTab(); const mid = id != null ? host.getState()?.tabs?.[id]?.mid : null; return mid && mid === ui.switchingTo ? mid : id; } : null,
+    passes: (id) => typeof id === 'number' && intents.passes(host.getState()?.tabs?.[id]),
     onRun: stays && onSwitchRun ? (run) => { if (!destroyed) onSwitchRun(run); } : null,
   });
 
-  const themeInfo = Object.freeze({ id: theme.manifest?.id ?? theme.id, name: theme.manifest?.name ?? '', settings: theme.manifest?.settings ?? {}, layout: theme.manifest?.layout ?? {}, marks: theme.marks ?? null });
+  // (`worn`: the name everything kept for it is under: ui/theme-names.ts.)
+  const themeInfo = Object.freeze({ id: theme.manifest?.id ?? theme.id, worn: theme.worn ?? theme.manifest?.id ?? theme.id, name: theme.manifest?.name ?? '', settings: theme.manifest?.settings ?? {}, layout: theme.manifest?.layout ?? {}, marks: theme.marks ?? null });
   // Whether the theme draws the Settings page's categories (set once its template is compiled, below).
   let drawsSettingsNav = false;
   // A space switch's theme to come (UiState `themeComing`): another space shown than the one this theme is drawn for
@@ -433,11 +450,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const own = state?.spaces?.find((s: { id: string }) => s.id === id)?.theme;
     return typeof own === 'string' && themeChoices(features).some((c) => c.id === own) && themeComing(own);
   }
+  const mediaOrder = () => (drawn?.mediaDeck.length && view.rootElement()?.querySelector(`.mini-player:is(${hoverSelector(host.windowHover)},:focus-within)`)
+    ? drawn.mediaDeck.map((m) => m.id) : null);
   // The UI state with what the host knows (its window, tab and mode).
   const fullUi = () => ({
     ...ui,
+    mediaOrder: mediaOrder(),
     // Which side the sidebar is on: the person's choice where this theme draws it there (ui/sidebar-side.ts).
-    sidebarSide: sidebarSide(theme.manifest?.layout, chosenSide(host.getState()?.settings, theme.manifest?.id ?? theme.id)),
+    sidebarSide: sidebarSide(theme.manifest?.layout, chosenSide(host.getState()?.settings, themeInfo.worn)),
     windowId: windowId(),
     tabId: ownTab(),
     mode: host.mode ?? 'inpage',
@@ -469,7 +489,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     theme: themeInfo,
     themeComing: waiting,
     justShown: (firstRender || Date.now() - lastShownAt < JUST_SHOWN_MS) && switchAskedAt <= lastShownAt,
-    front,
+    ...(passing ? { switchingTo: null, opening: null } : {}),
+    front: passing ?? front,
   });
 
   // The shown space's background (M2.9: ui/background.ts): Margin's layer under the theme, cut out of the page card at
@@ -493,6 +514,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     onLayout: (geometry) => {
       placeLoader();
       behaviors.card?.layout?.();
+      behaviors.ask?.follow();
       placeBackground(geometry);
       onTopGround?.(); // (the page card's top)
       followCards();
@@ -509,7 +531,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // The theme's settings: what's saved, with a width being dragged (resize).
   function themeSettings(state: (Partial<State> & Record<string, any>) | null) {
     // (Its own as saved, Margin's one sidebar width over them: theme-schema.ts themeOwnSettings.)
-    const own = themeOwnSettings(state?.settings, theme.manifest, theme.id);
+    const own = themeOwnSettings(state?.settings, theme.manifest, themeInfo.worn);
     const p = pending.themeSettings;
     if (p && !p.live) {
       const agrees = Object.entries(p.values).every(([k, v]) => own?.[k] === v);
@@ -559,14 +581,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
    *  for the space, as strong as they are, its texture over it; in the space's own colour with none. A picture stays the picture.
    *  In the light or dark this theme stays in under another's (`keptIn`); `own`: in the space's own. */
   function backgroundShown(space: GroundSpace | undefined, own = false): Backdrop | null {
-    const asked = backgroundAsked(space), art = asked?.image ? null : drawingUnder(themeInfo.id, space);
+    const asked = backgroundAsked(space), art = asked?.image ? null : drawingUnder(themeInfo, space);
     const kept = own ? null : keptIn(space?.id), shown = art ? { ...(asked ?? NO_BACKGROUND), art } : asked;
     return shown && kept ? { ...shown, appearance: kept } : shown;
   }
-  /** What theme `id` draws under itself in a space (null: only a colour, or nothing Margin knows of). */
-  function drawingUnder(id: string, space: GroundSpace | null | undefined): ArtOf | null {
-    if (!space || !knowsGround(id)) return null;
-    const art = themeGround(id, themeColor(space), 'light', chosenOf(host.getState()?.settings, id))?.art;
+  /** What a theme draws under itself in a space (null: only a colour, or nothing Margin knows of). */
+  function drawingUnder(theme: Worn, space: GroundSpace | null | undefined): ArtOf | null {
+    if (!space || !knowsGround(theme.id)) return null;
+    const art = themeGround(theme.id, themeColor(space), 'light', chosenOf(host.getState()?.settings, theme))?.art;
     if (!art) return null;
     const asked = backgroundAsked(space), picked = asked?.colors.length ? asked : null;
     return { colors: picked?.colors ?? art.colors, much: art.much * (picked ? 0.4 + 1.2 * picked.intensity : 1), right: vm?.window?.side === 'right' };
@@ -584,16 +606,31 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // Each space's own background in the theme's elements marked `m-ground="space"` with its `data-space-id` (the
   // Library's Spaces cards, as Arc's): drawn by Margin (ui/background.ts cards), at each draw and each layout (a card's
   // size); a space with none keeps the theme's own colour, or has the theme's own drawing (in the light or dark on screen).
+  // A card of the Library's is its space's whatever the window shows: in its own light or dark, and with no background, on
+  // the ground of its own theme where that's another, or has more than a colour (ui/theme-grounds.ts cardGround).
+  function cardOf(el: HTMLElement, space: GroundSpace) {
+    const state = host.getState(), features = (host.platform as any)?.features, raw = state?.spaces?.find((sp: any) => sp?.id === space.id);
+    const changing = space.id === worn?.id && wornUntil !== null && Date.now() <= wornUntil;
+    const theme = !changing && spaceThemesOn(features) && raw ? wearing(spaceThemeId(raw, state?.settings, features), features) : themeInfo;
+    const asked = backgroundAsked(space), art = asked?.image ? null : drawingUnder(theme, space), dark = ownDarkIn(space.id);
+    const shown: Backdrop | null = art ? { ...(asked ?? NO_BACKGROUND), art } : asked;
+    const own = wornId(theme) === themeInfo.worn && !paintsCards(theme.id) && !space.painted;
+    const ground = drawsBackdrop(shown) || own ? null : cardGround(theme.id, themeColor(space), appearanceOf(asked, dark), chosenOf(state?.settings, theme));
+    return { el, space: space.id, background: shown, picture: asked?.image ? host.pictureUrl?.(asked.image.id, true) ?? null : null, dark, ground, scheme: true };
+  }
+  let cardsLater = 0;
   function followCards() {
     const els = view.marked('m-ground', 'space') as HTMLElement[];
     const spaces = inLook((host.getState() as { spaces?: GroundSpace[] } | null)?.spaces ?? []);
-    background.cards(els.map((el) => {
+    const left = background.cards(els.map((el) => {
       // (The page area's own, the model's space still the one a slide leaves: the one it shows a page of already. Settings
       // came on the colours of the space before, and turned to its own as the slide ended, 2026-12-28.)
       const page = !!pageSpace && el.dataset.spaceId === vm?.space?.id && !!el.closest('m-launcher');
       const space = spaces.find((sp) => sp.id === (page ? pageSpace : el.dataset.spaceId)), bg = space?.background ?? null;
+      if (space && el.closest('.library')) return cardOf(el, space);
       return { el, space: space?.id ?? null, background: backgroundShown(space, !page), picture: bg?.image ? host.pictureUrl?.(bg.image.id) ?? null : null, dark: drawsBackdrop(bg) ? undefined : darkIn(page ? pageSpace! : vm?.space?.id) };
     }), { systemDark: systemDark(), moreContrast: media('(prefers-contrast: more)'), reducedMotion: media('(prefers-reduced-motion: reduce)') });
+    if (left && !cardsLater) cardsLater = win.requestAnimationFrame?.(() => { cardsLater = 0; if (!destroyed) followCards(); }) ?? 0;
   }
   // The sidebar out over the page (hidden or out: it floats where the layer is cut out for the page card): the background
   // drawn in the theme's panel too (`m-ground="float"`, ui/background.ts float), the shown space's or one sliding in's.
@@ -720,15 +757,15 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const other = otherTheme(id);
     if (!other) return null;
     const state = host.getState(), raw = state?.spaces?.find((sp: any) => sp?.id === id);
-    return themeGround(other, themeColor(raw), dark ? 'dark' : 'light', chosenOf(state?.settings, other));
+    return themeGround(other.id, themeColor(raw), dark ? 'dark' : 'light', chosenOf(state?.settings, other));
   }
-  function otherTheme(id: string): string | null {
+  function otherTheme(id: string): Worn | null {
     if (next?.otherTheme(id)) return null; // (it comes in whole, once the space has slid in: ui/next-space.ts)
     const features = (host.platform as any)?.features;
     if (!spaceThemesOn(features)) return null;
     const state = host.getState(), raw = state?.spaces?.find((sp: any) => sp?.id === id);
-    const other = raw ? spaceThemeId(raw, state?.settings, features) : null;
-    return other && other !== themeInfo.id && knowsGround(other) ? other : null;
+    const other = raw ? wearing(spaceThemeId(raw, state?.settings, features), features) : null;
+    return other && wornId(other) !== themeInfo.worn && knowsGround(other.id) ? other : null;
   }
   /** A space's background as it comes in: this theme's own drawing only where it's this theme that draws the space. */
   const backgroundComing = (space: GroundSpace) => (otherTheme(space.id) ? backgroundAsked(space) : backgroundShown(space));
@@ -753,7 +790,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const fromOne = drawsBackdrop(now), toOne = drawsBackdrop(next);
     if ((fromOne !== toOne && themeInfo.id !== 'arcadia') || otherGround(to.id, darkIn(to.id))) return null;
     const as = appearanceOf(now, darkIn(space.id)), will = appearanceOf(next, darkIn(to.id));
-    const chosen = chosenOf(host.getState()?.settings, themeInfo.id);
+    const chosen = chosenOf(host.getState()?.settings, themeInfo);
     const ground = (s: GroundSpace, appearance: 'light' | 'dark') => themeGround(themeInfo.id, themeColor(s), appearance, chosen);
     const own = fromOne ? null : ground(space, as), its = toOne ? null : ground(to, will), from = fromOne ? null : around ?? groundAround(view.pageEl);
     // (A look whose page paints another color round it than its ground: it isn't clear with that, and would stand till the landing.)
@@ -1097,7 +1134,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const id = vm?.space?.id;
     if (typeof id !== 'string') return false;
     return groundWhole({ spaceId: id, why: 'own' }, (raw, appearance) => knowsGround(themeInfo.id)
-      ? themeGround(themeInfo.id, themeColor(raw), appearance, chosenOf(host.getState()?.settings, themeInfo.id))
+      ? themeGround(themeInfo.id, themeColor(raw), appearance, chosenOf(host.getState()?.settings, themeInfo))
       : fallback && checkCssValue(fallback) ? { color: fallback, under: null, vars: {} } : null);
   }
   // (Drawn as the page area waits, or not: each render.)
@@ -1206,7 +1243,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   }
 
   function applyThemeSettings(raw: ReturnType<typeof host.getState>) {
-    const own = themeSettings(raw);
+    const own = drawnSettings(raw);
     const key = JSON.stringify(own ?? null);
     if (key !== savedKey) {
       savedKey = key;
@@ -1214,6 +1251,16 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       // (Its type or its sizes changed: whether the spaces' buttons fit is read again.)
       if (theme.setSettings?.(own)) behaviors.fit?.check();
     }
+  }
+
+  // The theme's settings as this window has room for them (theme-schema.ts sidebarWithin). Beside another app's window the
+  // sidebar is all this one is. (A zoomed page of the browser has fewer px than Margin's own there, `scale`: a layout's
+  // work, so asked only where it matters.)
+  function drawnSettings(raw: ReturnType<typeof host.getState>) {
+    const saved = themeSettings(raw);
+    if ((host as { pageOutside?: boolean }).pageOutside) return saved;
+    const own = sidebarWithin(saved, theme.manifest, win.innerWidth);
+    return own === saved || host.appWindow ? own : sidebarWithin(saved, theme.manifest, win.innerWidth * scale());
   }
 
   let incoming: ReturnType<typeof startSettingsPage> = null;
@@ -1235,7 +1282,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   }
 
   function needsIncoming(id: string) {
-    return needsSettings(id) || (!!vm && !!behaviors.toolbar.wantsBar?.(vm) && id !== themeInfo.id && confirmed(id));
+    return needsSettings(id) || (!!vm && !!behaviors.toolbar.wantsBar?.(vm) && id !== themeInfo.worn && confirmed(id));
   }
 
   function followToolbar(model: ViewModel) {
@@ -1246,12 +1293,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const target = host.getState()?.spaces?.[space.index];
     // Even with identical themes, the sidebar can still name the old profile
     // and its Developer Mode colours. Reuse the mounted sheets in that case.
-    const next = pageTheme ?? (space.id !== model.space.id && PACKAGE_THEMES.includes(themeInfo.id) && confirmed(themeInfo.id) ? theme : null);
+    const next = pageTheme ?? (space.id !== model.space.id && PACKAGE_THEMES.includes(themeInfo.id) && confirmed(themeInfo.worn) ? theme : null);
     if (!next) {
       // Don't put a new address in the previous Space's controls while the
       // host is sending the package or its fonts are still being checked.
       const id = target?.theme;
-      if (waiting && id && id !== themeInfo.id && PACKAGE_THEMES.includes(id)) return toolbar.hold();
+      if (waiting && id && id !== themeInfo.worn && PACKAGE_THEMES.includes(wearing(id, (host.platform as any)?.features).id)) return toolbar.hold();
       return toolbar.beforeLayout(model);
     }
     const bg = target?.background;
@@ -1317,7 +1364,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       : r.kind === 'suggestion' && r.title === chosenSuggestion);
     if (at < 0) {
       chosenRow = chosenSuggestion = null;
-      ui = { ...ui, palette: { ...ui.palette, selected: undefined } };
+      ui = { ...ui, palette: { ...ui.palette, selected: undefined, kept: undefined } };
       return updatePalette(model, viewState(host.getState()), fullUi(), host.platform);
     }
     chosenRow = model.palette.rows[at].id;
@@ -1357,7 +1404,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const kept = waits && vm.ready && host.appWindow && host.launcher;
     settingsSpace = kept && host.settingsAsked ? pageSpace : null;
     if (pageTheme && !confirmed(pageTheme.id)) clearIncoming();
-    if (incoming && (!needsSettings(incoming.theme.id) || settingsSpace !== incoming.spaceId)) clearForm();
+    if (incoming && (!needsSettings(wornId(incoming.theme)) || settingsSpace !== incoming.spaceId)) clearForm();
     if (view.holdLauncher) showForm();
     // (The theme store the same: a theme chosen in it changes the window round it, and its page never blinks away.)
     // (An app's window coming in its place: `pageLingers`.)
@@ -1366,11 +1413,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       || !!kept && (!!host.themesAsked && (view.holdLauncher || !!drawn?.launcher?.themes) || !!host.briefAsked && (view.holdLauncher || !!drawn?.launcher?.brief));
     const shows = asMarked(vm);
     if (shows !== drawn || holdLauncher !== view.holdLauncher) {
-      const moving = motion.before(drawn, shows);
+      const moving = motion.before(drawn, shows), cards = behaviors.librarySpaces?.before(drawn, shows);
       drawn = shows;
       view.holdLauncher = holdLauncher;
       view.update(shows);
       if (moving) motion.after();
+      if (cards) behaviors.librarySpaces.after();
+      behaviors.librarySpaces?.place(shows);
     }
     const instant = raw?.settings?.instantHighlights === true;
     if (instant !== instantHighlights) {
@@ -1380,6 +1429,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         instantHighlights = instant;
       }
     }
+    // (The command bar over everything: a notice stands over it then, to be read and pressed: ui/render.ts BASE_CSS.)
+    view.rootElement()?.toggleAttribute('m-bar-open', !!vm.palette.open);
     // The loader and page covers measure the content below this render's toolbar.
     followToolbar(vm);
     followPage();
@@ -1410,29 +1461,44 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   let toastTimer: Timer | null = null;
   let toastSeq = 0;
   let toastAction: (() => void) | null = null;
+  let toastEnds = 0;
+  // One with a button (Undo) that another came over: back once that one goes, for what was left of its time.
+  type Toast = NonNullable<UiState['toast']>;
+  let covered: { toast: Toast, run: () => void, left: number }[] = [];
+  const COVERED_MS = 2000; // (at least: long enough to find it again and press it)
   function showToast(text: string, options: number | ToastOptions = {}): string | null {
-    const { ms = null, action = null } = typeof options === 'number' ? { ms: options } : options;
+    const { ms = null, action = null, instead = null } = typeof options === 'number' ? { ms: options } : options;
     const clean = String(text ?? '').trim().slice(0, 140);
     if (!clean || destroyed) return null;
-    clearTimeout(toastTimer);
+    if (ui.toast && toastAction && ui.toast.id !== instead) covered.push({ toast: ui.toast, run: toastAction, left: Math.max(COVERED_MS, toastEnds - performance.now()) });
+    covered = covered.filter((c) => c.toast.id !== instead).slice(-3);
     const id = `toast-${++toastSeq}`;
-    toastAction = action?.run ?? null;
-    setUi({ toast: { id, text: clean, ...(action ? { action: action.label } : {}) } });
+    putToast({ id, text: clean, ...(action ? { action: action.label } : {}) }, action?.run ?? null, Math.max(300, ms ?? toastMs(clean)));
+    return id;
+  }
+  function putToast(toast: Toast, run: (() => void) | null, ms: number) {
+    const { id } = toast;
+    clearTimeout(toastTimer);
+    toastAction = run;
+    toastEnds = performance.now() + ms;
+    setUi({ toast });
     const over = () => {
       toastTimer = null;
       // (Under the pointer, where a theme's takes it, or its button focused: being read.)
       if (ui.toast?.id === id && view.rootElement()?.querySelector('m-toast:is(:hover, :focus-within)')) toastTimer = setTimeout(over, 600);
       else hideToast(id);
     };
-    toastTimer = setTimeout(over, Math.max(300, ms ?? toastMs(clean)));
-    return id;
+    toastTimer = setTimeout(over, ms);
   }
   function hideToast(id: string | null) {
-    if (destroyed || !id || ui.toast?.id !== id) return;
+    if (destroyed || !id) return;
+    covered = covered.filter((c) => c.toast.id !== id);
+    if (ui.toast?.id !== id) return;
     clearTimeout(toastTimer);
     toastTimer = null;
     toastAction = null;
-    setUi({ toast: null });
+    const back = covered.pop();
+    if (back) putToast(back.toast, back.run, back.left); else setUi({ toast: null });
   }
   function followToast() {
     const root = (view.rootElement() as HTMLElement | null);
@@ -1563,7 +1629,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     restoreCard = state === 'minimized' || state === 'outside' || state === 'failed'
       ? pageCard({ state, name: host.pageOpening ?? '', browser: pageBrowser(), why: host.pageWhy, restorable: host.pageRestorable === true, activates: host.outsideActivates === true }) : null;
     if (!restoreCard?.button && !restoreCard?.detail) {
-      if (restoreNote) { restoreNote.remove(); restoreNote = null; }
+      if (restoreNote) { restoreNote.remove(); restoreNote = null; unstack(root); }
       if (root.hasAttribute('m-page-restore')) root.removeAttribute('m-page-restore');
       return;
     }
@@ -1818,8 +1884,51 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const els = [defaultLoader, picture, slowNote, restoreNote, quiet].filter((el): el is HTMLElement => !!el?.isConnected);
     const g = els.length ? view.measure() : null;
     if (g) for (const el of els) place(el, g);
+    if (restoreNote?.isConnected) stackRestore(restoreNote);
     const root = quiet?.isConnected ? (view.rootElement() as HTMLElement | null) : null;
     if (root) paintQuiet(root);
+  }
+  // The theme's card (its picture and words) and what Margin says under them are one stack: what to do starts under the
+  // last line of the words however many there are, and both go up together where the page is too short for them where
+  // they are, the button always in sight. A theme that has them in one box of its own (MS-DOS's dialog) gives
+  // `--m-card-gap`, the space under its words, on `m-page-restore`, and makes room with `--m-card-note`, the height of
+  // what Margin says, on its loader.
+  // Moved so only while the card's there: the loader that comes after it is where the theme has it.
+  const unstack = (root: Element | null) => {
+    for (const el of root?.querySelectorAll<HTMLElement>('m-page-loader > *') ?? []) el.style.transform = el.style.paddingBottom = '';
+  };
+  const CARD_GAP = 10, CARD_EDGE = 12, CARD_FOOT = 72; // px: under the words; at the page's edges at least; under the button while there's room above
+  function stackRestore(note: HTMLElement) {
+    const root = view.rootElement(), card = root?.querySelector<HTMLElement>('m-page-loader');
+    const parts = card ? [...card.children] as HTMLElement[] : [];
+    note.style.translate = '';
+    unstack(root);
+    const page = note.getBoundingClientRect();
+    const said = [...note.children].map((el) => el.getBoundingClientRect()).filter((r) => r.height > 0);
+    if (!card || !page.height || !said.length) return;
+    const from = said[0].top, to = said.at(-1)!.bottom;
+    card.style.setProperty('--m-card-note', `${Math.ceil(to - from)}px`);
+    // (A box the page's own size is its ground, not a part of the stack.)
+    const ground = (r: DOMRect) => r.height > page.height * 0.9;
+    let top = from, bottom = -Infinity, foot = -Infinity;
+    for (const el of card.querySelectorAll('*')) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || ground(r)) continue;
+      top = Math.min(top, r.top);
+      bottom = Math.max(bottom, r.bottom);
+      if ([...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue?.trim())) foot = Math.max(foot, r.bottom);
+    }
+    if (foot === -Infinity) return;
+    const gap = parseFloat(win.getComputedStyle(note).getPropertyValue('--m-card-gap'));
+    const down = gap >= 0 ? foot + gap - from : Math.max(0, foot + CARD_GAP - from);
+    bottom = Math.max(bottom, to + down);
+    const middle = (top + bottom - page.top - page.bottom) / 2;
+    const up = Math.round(Math.max(0, Math.min(bottom + CARD_FOOT - page.bottom, middle), bottom + CARD_EDGE - page.bottom));
+    note.style.translate = `0 ${Math.round(down) - up}px`;
+    if (up) for (const el of parts) {
+      if (ground(el.getBoundingClientRect())) el.style.paddingBottom = `${2 * up}px`;
+      else el.style.transform = `translateY(${-up}px)`;
+    }
   }
   function place(el: HTMLElement, g: NonNullable<ReturnType<typeof view.measure>>) {
     const s = el.style;
@@ -1846,7 +1955,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
 
   function selectPalette(index: number) {
     if (destroyed || !vm?.palette.open || !vm.palette.rows[index]) return;
-    ui = { ...ui, palette: { ...ui.palette, selected: index } };
+    ui = { ...ui, palette: { ...ui.palette, selected: index, kept: vm.palette.rows.slice(0, index + 1).map(keptRow) } };
     vm = selectPaletteRow(vm, index);
     chosenRow = vm.palette.selected;
     chosenSuggestion = vm.palette.rows[index].kind === 'suggestion' ? vm.palette.rows[index].title : null;
@@ -1859,7 +1968,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   }
 
   function setUi(patch: Partial<UiState> & Record<string, any>) {
-    if (patch.palette) chosenRow = chosenSuggestion = null;
+    if (patch.palette) {
+      chosenRow = chosenSuggestion = null;
+      patch = { ...patch, palette: { ...patch.palette, kept: undefined } };
+    }
     const edited = patch.palette?.open && ui.palette.open && patch.palette.newTab === ui.palette.newTab
       && Object.keys(patch).length === 1;
     ui = { ...ui, ...patch };
@@ -1887,14 +1999,18 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (SWITCH_REQUESTS.has(type)) switchAskedAt = Date.now();
     const request = type === 'setSpace' ? askSpace(payload) : host.send(type, payload);
     const state = (host.getState() as any);
+    // (A favorite's page of another space comes to the one shown, in Margin's own window: a switch to it would draw that
+    // space's list on the way, so the favorite is drawn in front instead, as one with no page.)
+    const favoriteTab = (id: number | null) => (id == null || !host.appWindow || id === frontTab() || !vm?.space.id || state.tabSpace?.[id] === vm.space.id ? id : null);
     const target = type === 'activateTab' ? payload.tabId
       : type === 'openPin' && state ? V.pinTabId(state, payload.pinId, payload.windowId ?? windowId())
-      : type === 'openFavorite' && state ? V.favoriteTabId(state, payload.favoriteId, payload.windowId ?? windowId())
+      : type === 'openFavorite' && state ? favoriteTab(V.favoriteTabId(state, payload.favoriteId, payload.windowId ?? windowId()))
       : opensNewTab(type, payload) ? NEW_TAB : null;
     if (Number.isInteger(target) || typeof target === 'string') {
       // Back to the tab in front: a switch away still under way ends, or, in
-      // a chain on screen, goes on to it (shared/switching.ts toFront).
-      if (target === frontTab()) switching.toFront(target, request);
+      // a chain on screen, goes on to it (shared/switching.ts toFront). (A pin or favorite being opened may still come
+      // in front on the way: a switch to it then, held till that's past.)
+      if (target === frontTab() && !intents.list().some((i) => i.kind === 'open')) switching.toFront(target, request);
       else if (target !== ui.switchingTo) switching.start(target, request);
     } else if (type === 'openPin' && state) {
       // A pin with no tab yet: the switch has nothing to highlight, so the pin is drawn in front (ui/intents.ts).
@@ -1902,6 +2018,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (pin) {
         switching.end();
         intents.open(pin, payload.windowId ?? windowId(), request);
+      }
+    } else if (type === 'openFavorite' && state) {
+      const favorite = state.favorites?.find((f: { id: string }) => f.id === payload.favoriteId);
+      if (favorite) {
+        switching.end();
+        intents.openFavorite(favorite, payload.windowId ?? windowId(), request);
       }
     }
     return request;
@@ -1974,6 +2096,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // True or false (ran, or not), a request's answer to come (tab.move), or a behavior's own.
   function dispatch(name: string, arg: any, origin: 'theme' | 'behavior' | 'menu' = 'theme', info: any = null): unknown {
     if (destroyed) return false;
+    behaviors.tabKeys?.acted();
     // (A preview's card up: the address is its page's, and so is what goes with it, the key that copies it too.)
     if ((origin === 'theme' || (origin === 'behavior' && name === 'tab.copyUrl')) && vm?.address.preview && (arg == null || arg === '')) name = IN_CARD[name] ?? name;
     // (One button for both: what it shows is what it does.)
@@ -2000,7 +2123,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (why) { showToast(why); return refuse(name, arg, why); }
     }
     // (A row dropped on the page: the panes it would make, at their place.)
-    if (name === 'split.drop') {
+    if (name === 'split.drop' || name === 'split.dropPin' || name === 'split.dropFavorite') {
       const why = behaviors.split?.refusesDrop?.(arg);
       if (why) { showToast(why); return refuse(name, arg, why); }
     }
@@ -2041,7 +2164,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (fresh && request.kind === 'send') request.payload.theme = fresh;
     // (Into a split: refused with a toast, the palette kept open, where the pane can't fit beside the others: as an add.)
     if (((name === 'palette.run' && way === 'split') || name === 'split.addPin' || name === 'split.addFavorite') && request.kind === 'send') {
-      const why = request.type === 'addToSplit' ? behaviors.split?.refusesAdd?.(request.payload.tabId) : behaviors.split?.refusesNewPane?.(request.payload.url ?? '');
+      const kept = name === 'split.addPin' ? 'pin' : name === 'split.addFavorite' ? 'favorite' : null;
+      const open = kept ? behaviors.split?.openPageOf?.(kept, arg) : request.type === 'addToSplit' ? request.payload.tabId : null;
+      const why = open != null ? behaviors.split?.refusesAdd?.(open) : behaviors.split?.refusesNewPane?.(request.payload.url ?? '');
       if (why) { showToast(why); return refuse(name, arg, why); }
     }
     // Choosing a row closes the palette first (Arcadia's palette); one opened
@@ -2091,6 +2216,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     }
   }
 
+  const unfoldPins = () => { if (vm?.space.pinsExpanded === false) setUi({ foldedPins: ui.foldedPins?.filter(s => s !== vm?.space.id) }); };
+
   // A sent action, and what follows it.
   // (`arg`: checked by checkAction, ui/actions.ts: the shape its action takes.)
   function sent(name: string, arg: any, type: string, payload: Record<string, any>, info?: any) {
@@ -2124,9 +2251,17 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       }
       case 'folder.new': case 'folder.newIn': case 'folder.newWithTab': case 'folder.newWithPin':
         // A new folder needs a visible row for its inline editor.
-        if (vm?.space.pinsExpanded === false) setUi({ foldedPins: ui.foldedPins?.filter(s => s !== vm?.space.id) });
+        unfoldPins();
         void Promise.resolve(host.send(type, payload)).then((id) => { if (typeof id === 'string') behaviors.rename.startWhenThere('folder', id); });
         return true;
+      case 'tab.pinAt': case 'favorite.pinAt': unfoldPins(); break;
+      case 'tab.pin': {
+        // The new pin in sight: folded pins unfold; further up or down than the list shows, the toast says it (its Undo too).
+        unfoldPins();
+        const rows = view.marked('m-drop', 'pins').flatMap((area) => view.marked('m-drag').filter((r) => area.contains(r)));
+        if (behaviors.scroll?.hides(rows.at(-1) ?? view.marked('m-drop', 'pins')[0])) payload = { ...payload, undo: { words: 'Pinned Tab' } };
+        break;
+      }
       case 'folder.setName':
         pending.folders.set(arg.folder, { name: arg.name, until: Date.now() + PENDING_MS });
         break;
@@ -2230,6 +2365,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         return true;
       }
       case 'palette.open': {
+        // (Under a question of Margin's, the field would take the keys unseen.)
+        if (vm?.prompt) return false;
         // (At an address, to edit it: Return goes there in its own tab. An app's or a Margin page's opens another tab.)
         // (A preview card's page over an app or a page of Margin's: the address shown is the card's.)
         const at = arg?.address && (vm?.address.preview || !vm?.localAddress) ? editedAddress(arg.tab) : null;
@@ -2293,11 +2430,15 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         setUi({ foldedPins: folded.includes(id) ? folded.filter(s => s !== id) : [...folded, id] });
         return true;
       }
+      case 'ask.toggle': return behaviors.ask.toggle('talk');
+      case 'theme.edit': return behaviors.ask.toggle('edit');
+      case 'theme.changes': return behaviors.ask.toggle('changes');
       case 'activity.history': return behaviors.activity.visited();
       case 'activity.media': return behaviors.activity.open(false);
       case 'activity.downloads': return behaviors.activity.open(true);
       case 'boost.gallery': return behaviors.boosts.open(true);
       case 'boost.open': return behaviors.boosts.open();
+      case 'site.controls': return behaviors.toolbar.controls(arg as string | number);
       case 'easel.new': return behaviors.easels.open(true);
       case 'easel.open': return behaviors.easels.open(false);
       case 'quickTab.pick': return behaviors.card.pick(Number(arg));
@@ -2336,9 +2477,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'space.edit': return behaviors.editor.open(arg);
       case 'space.editBackground': return behaviors.backgroundPicker.open(arg, info);
       case 'picker.run': return behaviors.backgroundPicker.run(arg, info);
-      case 'space.rename': return behaviors.rename.start('space', arg);
+      case 'space.rename':
+        // (Of a space whose name isn't on screen, one of the bottom row's icons: its editor, the name selected there.)
+        return behaviors.rename.shown('space', arg) ? behaviors.rename.start('space', arg) : behaviors.editor.open(arg);
       case 'space.icon': case 'folder.icon': return behaviors.iconPicker.openFor(name === 'space.icon' ? 'space' : 'folder', arg, info);
-      case 'space.askDelete': return behaviors.editor.askDelete(arg);
+      case 'space.askDelete': return behaviors.editor.remove(arg);
       case 'folder.rename': return behaviors.rename.start('folder', arg);
       case 'tab.rename': return behaviors.rename.start('tab', arg);
       case 'pin.rename':
@@ -2433,8 +2576,6 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         // (A notice the view model made, the app's switch's, isn't the UI's own: its id is the model's.)
         const id = ui[which]?.id ?? vm?.[which]?.id;
         setUi({ [which]: null });
-        // (Margin's own question, answered here: a space deleted.)
-        if (which === 'prompt' && behaviors.editor.answered(id, arg)) return true;
         host.perform?.(which, { id, action: arg });
         return true;
       }
@@ -2519,6 +2660,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (behaviors.press?.consumes(name, arg, info.element, event)) return;
     if (behaviors.selection.press(name, arg, info.element, event as MouseEvent, false)) return;
     if ((event as MouseEvent)?.ctrlKey && ROW_ACTIONS.has(name)) return;
+    // (On its name: once no second click has come to rename it.)
+    if (name === 'folder.toggle' && behaviors.rename?.waitsForSecond(arg, event?.target, event as MouseEvent)) return;
     if (name === 'folder.toggle' && (event as MouseEvent)?.detail > 1) return;
     if (name === 'palette.open' && info?.element?.matches?.('.address, .m-toolbar-address')) return void openAddress();
     const done = dispatch(name, arg, 'theme', info);
@@ -2581,6 +2724,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     viewState: () => viewState(host.getState()),
     setUi, selectPalette, render, dispatch, send, refuse, warn, runQuery, showToast, hideToast, openPaletteAsKey, openAddress, runCard, loaderScheme, followScheme,
     windowId, ownTab, frontTab, switchSpace,
+    get spaceAsked() { return spaceAsked ?? vm?.space?.id ?? null; },
+    pass(row: Front | null, draw = true) {
+      if (row === passing) return false;
+      passing = row;
+      if (draw) render();
+      return true;
+    },
     /** Space `spaceId` kept shown for `ms`, whatever the state says meanwhile (a swipe's slide coming in). */
     holdSpace(spaceId: string, ms: number) {
       pending.hold = typeof spaceId === 'string' ? { spaceId, until: Date.now() + Math.max(0, ms) } : null;
@@ -2605,7 +2755,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       render();
     },
     /** Anything under way that a sidebar out over the page waits for (sidebar.js isBusy). */
-    busy: (except: unknown = null) => list.some((b) => b !== except && b.busy?.()),
+    busy: (...except: unknown[]) => list.some((b) => !except.includes(b) && b.busy?.()),
     /** A listener, removed with the runtime. */
     listen(target: EventTarget, type: string, fn: (e: any) => void, options?: boolean | AddEventListenerOptions) {
       if (still) return;
@@ -2634,14 +2784,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     slidePage,
     resizePage,
     blendsSpaces: () => themeBlends || background.active(),
-    drawingUnder: (id) => drawingUnder(id, vm?.space),
+    drawingUnder: (theme) => drawingUnder(theme, vm?.space),
   } satisfies Omit<Rt, 'behaviors'> as Rt;
   rt.behaviors = behaviors;
   Object.assign(behaviors, {
     selection: installTabSelection(rt, copyText),
     press: installPress(rt),
     palette: installPalette(rt),
-    peek: installPeek(rt),
+    peek: installPeek(rt, peek),
     card: installCard(rt),
     resize: installResize(rt),
     hover: installHover(rt),
@@ -2658,13 +2808,18 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     iconPicker: installIconPicker(rt),
     ends: installEnds(rt),
     spaceOrder: installSpaceOrder(rt),
+    librarySpaces: installLibrarySpaces(rt),
     downloads: installDownloads(rt),
     activity: installActivity(rt),
+    ask: installAsk(rt),
     libraryPanels: installLibraryPanels(rt),
     boosts: installBoosts(rt),
     easels: installEasels(rt),
     drag: installDrag(rt),
+    // (Before the scroll, which brings the row they land on into sight.)
+    tabKeys: installTabKeys(rt),
     scroll: installScroll(rt),
+    rowKeys: installRowKeys(rt),
     swipe: installSwipe(rt),
     empty: installEmpty(rt),
     undo: installUndo(rt),
@@ -2689,6 +2844,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       view.rootElement()?.toggleAttribute(name, on);
     }
   };
+  // The window's size changed: the sidebar as wide as there's room for now, before the page's place is measured (the app's
+  // own listener, host/overlay.ts).
+  rt.listen(win, 'resize', () => { if (vm && !rt.busy() && JSON.stringify(drawnSettings(host.getState()) ?? null) !== savedKey) render(); }, true);
   for (const type of ['keydown', 'keyup']) rt.listen(win, type, hold, true);
   for (const type of ['pointerover', 'pointermove']) rt.listen(container, type, hold, true);
   rt.listen(win, 'blur', () => hold({ metaKey: false, altKey: false }));
@@ -2754,16 +2912,17 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
      * The pointer over the page, from a host whose page gets its events (the
      * in-page host: the document's mousemove; the app: its window's), in the
      * container's coordinates: a hidden sidebar's reveal edge (m-peek).
+     * `held`: a button is down.
      * */
-    pointer: (point: { x: number, y: number }) => behaviors.peek.pagePointer(point),
+    pointer: (point: { x: number, y: number, held?: boolean }) => behaviors.peek.pagePointer(point),
     // The panel can paint CSS hover while another app has focus. Give dwell
     // handlers the same target changes, without synthesizing pointer events.
     hostHover(target: Element | null, refresh = false) {
       if (!destroyed) behaviors.hover.hostHover(target, refresh);
     },
     resetDrag: () => behaviors.drag.reset(),
-    /** The pointer left the window (`x`, `y`: where it was last). */
-    pointerLeft: (point: { x: number; y: number; }) => behaviors.peek.pageLeft(point),
+    /** The pointer is out of the window (`x`, `y`: where; `held`: a button is down), or `gone`: nowhere over it (behaviors/peek.ts `pageLeft`). */
+    pointerLeft: (point: { x: number; y: number; held?: boolean; gone?: boolean }) => behaviors.peek.pageLeft(point),
     /**
      * The sidebar out over the page by the host's word: `hover` (as the
      * pointer at the edge does), `toggle` (the show/hide key: it stays until
@@ -2777,6 +2936,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       flash: (ms: number) => behaviors.peek.flash(ms),
       /** How it's out now: 'hover' | 'toggle' | 'flash' | null. */
       reason: () => behaviors.peek.reason(),
+      /** A press on the page, or anywhere out of Margin: out over the page, it goes. */
+      pressedAway: () => behaviors.peek.pressedAway(),
+      /** How it's out, for the runtime drawn next in this one's place (`createRuntime` `peek`). */
+      kept: () => behaviors.peek.kept(),
       /** Out over the page (not docked). */
       out: () => vm?.window.sidebar === 'peek',
     },
@@ -2796,6 +2959,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
      *  address of what's in front (⌘L). */
     openPalette: ({ newTab = false, query = '', selectAll = false, address = false, split = false }: { newTab?: boolean, query?: string, selectAll?: boolean, address?: boolean, split?: boolean } = {}) =>
       (address ? openAddress() : local('palette.open', { newTab, query, selectAll, split }, null)),
+    /** The next/previous-tab keys, as the app hands them on (behaviors/tab-keys.ts); `drop`: something else came between. */
+    tabKeys: {
+      press: (dir: 1 | -1, repeat: boolean) => behaviors.tabKeys.press(dir, repeat),
+      drop: () => behaviors.tabKeys.acted(),
+    },
     closePalette: () => { if (ui.palette.open) local('palette.close', undefined, null); },
     get paletteOpen() { return !!ui.palette.open; },
     /** A download as the app says it (host/overlay.ts `download`). */
@@ -2847,7 +3015,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       return root && readOwnLook(root, themeInfo.id, { plain: !theme.own, mode: shownScheme() });
     },
     /** What that look hangs on: read again as this changes. */
-    ownLookKey: () => JSON.stringify([themeInfo.id, shownScheme(), vm?.space?.color ?? null, host.getState()?.settings?.themes?.[themeInfo.id] ?? null]),
+    ownLookKey: () => JSON.stringify([themeInfo.worn, shownScheme(), vm?.space?.color ?? null, host.getState()?.settings?.themes?.[themeInfo.worn] ?? null]),
     /**
      * The ground above the window (`above` points of it, and the window's first `below`, none where the page card starts
      * sooner): ui/top-ground.ts. The ground of the space shown, the one's sliding in over it as far as it's come.
@@ -2862,16 +3030,16 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       // sidebar hidden `--m-own-top-hidden: 1`: its frame's title. Nothing of the ground over it. Nor over the line round a
       // page card that starts within these points, just outside its box.)
       const root = view.rootElement();
-      if (root && (ownTop?.id !== themeInfo.id || (!next && !blending))) {
+      if (root && (ownTop?.id !== themeInfo.worn || (!next && !blending))) {
         const style = win.getComputedStyle(root), says = (name: string) => style.getPropertyValue(name).trim() === '1';
-        ownTop = { id: themeInfo.id, out: says('--m-own-top'), hidden: says('--m-own-top-hidden') };
+        ownTop = { id: themeInfo.worn, out: says('--m-own-top'), hidden: says('--m-own-top-hidden') };
       }
       const its = vm?.window?.sidebar === 'hidden' ? ownTop?.hidden : ownTop?.out || (ownTop?.hidden && vm?.window?.sidebar === 'peek');
       const under = its ? 0 : top === null || top >= below ? below : Math.max(0, Math.floor(top) - 1);
       if (!knowsGround(themeInfo.id)) around = groundAround(view.pageEl) ?? around;
       // (Landed on a space of another theme: that theme's ground, held till it's drawn, as the window shows it.)
       const coming = blending && (blending.id !== space?.id || background.groundSliding()) ? blending : null;
-      const dark = darkIn(space?.id), darkTo = coming ? darkIn(coming.id) : dark, chosen = chosenOf(host.getState()?.settings, themeInfo.id), size = { w: win.innerWidth, h: win.innerHeight, above, below: under };
+      const dark = darkIn(space?.id), darkTo = coming ? darkIn(coming.id) : dark, chosen = chosenOf(host.getState()?.settings, themeInfo), size = { w: win.innerWidth, h: win.innerHeight, above, below: under };
       const key = JSON.stringify([background.revision(), space?.id, space?.color, appearanceOf(backgroundShown(space ?? undefined), dark), themeInfo.id, chosen, dark, darkTo, size, coming?.id, coming ? blendedTo : 0, !!next, knowsGround(themeInfo.id) ? null : around]);
       if (key === last) return 'same';
       const own = (s: GroundSpace | null): Ground | null => {
@@ -2885,7 +3053,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       const to = !coming ? null : next ? { look: next, picture: nextPicture } : drawsBackdrop(shown) ? null : other ? { ground: other } : own(coming.space);
       return {
         ...topColors(from, to, blendedTo, size), textures: topTextures(doc, from, to, blendedTo),
-        key, of: `${space?.id ?? ''} ${themeInfo.id}`, below: under,
+        key, of: `${space?.id ?? ''} ${themeInfo.worn}`, below: under,
       };
     },
     /**
@@ -2914,6 +3082,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     get panelOpen() { return !!behaviors.backgroundPicker?.openFor || !!behaviors.iconPicker?.shown || behaviors.toolbar.busy?.() || behaviors.activity.busy() || behaviors.boosts.busy() || behaviors.easels.busy(); },
     closeSiteControls: () => behaviors.toolbar.close?.(),
     panelRect: (): number[] | null => behaviors.activity.rect() ?? behaviors.boosts.rect() ?? behaviors.easels.rect() ?? behaviors.iconPicker?.rect() ?? behaviors.backgroundPicker?.rect() ?? null,
+    /** Ask's panel, open over the page beside what's in use there: where it takes the pointer. It holds no keys by being open. */
+    askRect: (): number[] | null => behaviors.ask.rect(),
+    /** What's in it, for the tests (closed to the page). */
+    askParts: (): ShadowRoot | null => behaviors.ask.parts(),
     /** The picker's parts, for the tests (its content is closed to them). */
     pickerParts: () => behaviors.backgroundPicker?.parts() ?? null,
     /** How many of the picker's ticks played a haptic or a click (for the tests). */

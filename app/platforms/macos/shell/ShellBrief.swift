@@ -256,7 +256,7 @@ extension Shell {
     // Margin's settings changed (Settings' own writes: the library's observers aren't told of them): a conversation goes
     // with Ask, and the morning's timer follows its switch.
     func smartSettingsChanged() {
-        chatPanel?.checkSource()
+        checkChat()
         briefSettings.morning.settingsChanged(self)
     }
 

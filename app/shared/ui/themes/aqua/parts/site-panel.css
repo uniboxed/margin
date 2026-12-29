@@ -52,4 +52,6 @@
   &.site-card .site-origin { padding: 8px 2px 2px; white-space: normal; overflow-wrap: anywhere; }
   &.site-card .site-origin[hidden] { display: none; }
   &.site-card button:focus-visible { outline: 0; box-shadow: var(--glow); }
+  /* The extensions' list: one that's pinned has its pin filled, as in the tiles; the others' are plain. */
+  &:not(.site-card) button[data-tool=pin][aria-pressed=true] svg { box-sizing: border-box; width: 20px; height: 20px; padding: 4px; border-radius: 50%; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 85%), rgb(255 255 255 / 15%) 88%, transparent), var(--blue-gel); box-shadow: var(--blue-shade); color: var(--blue-words); }
 }

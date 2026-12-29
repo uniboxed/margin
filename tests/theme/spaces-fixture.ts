@@ -3,6 +3,7 @@
 // (next-space.test.ts, bench-motion.ts, film-spaces.ts).
 import type { Page } from 'playwright';
 import { mountOverlay, stored } from './overlay-fixture.ts';
+import { wearing, type MadeTheme } from '../../app/shared/ui/theme-names.ts';
 import { cleanBuiltin, themePackage } from '../../scripts/build.ts';
 import { W, icon } from '../ui/fixtures.ts';
 
@@ -25,7 +26,7 @@ export type SpacesOptions = {
   /** The Mac's light or dark (none: the page's own as it's opened). */
   dark?: boolean,
   /** Themes a space here may be given besides (`app.wear`). */
-  others?: string[],
+  others?: string[], madeThemes?: MadeTheme[],
 };
 
 const WORDS = ['Quarterly plan', 'The quiet return of the film camera', 'Hydration chart: stiff dough to open crumb', 'Inbox', 'Lisbon in three days', 'Typeface shortlist', 'Ten-day forecast', 'Release notes', 'Issue 4127', 'Where to stay'];
@@ -73,10 +74,10 @@ export function library(spaces: Space[], at: string, { settings = {}, split = ''
  * Margin's page with the app played: a switch answered with that space's state, then its theme (`app.theme` false: held).
  * The errors its script threw come back, as they come.
  */
-export async function mountSpaces(page: Page, { spaces = SPACES, dark, others = [], ...options }: SpacesOptions = {}) {
+export async function mountSpaces(page: Page, { spaces = SPACES, dark, others = [], madeThemes, ...options }: SpacesOptions = {}) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  const packages = Object.fromEntries([...new Set([...spaces.map((s) => s.theme), ...others])].map((id) => [id, themePackage(id)]));
+  const packages = Object.fromEntries([...new Set([...spaces.map((s) => s.theme), ...others])].map((id) => [id, themePackage(wearing(id, { madeThemes }).id)]));
   const states = Object.fromEntries(spaces.map((s) => [s.id, library(spaces, s.id, options)]));
   // (Before the page's first question for a theme, which isn't asked twice; and before a drawing is made: its root closed.)
   // (Each with what Margin's build made of it, `[package, clean]`, as Margin.app answers for one of its own.)
@@ -87,7 +88,7 @@ export async function mountSpaces(page: Page, { spaces = SPACES, dark, others = 
     w.roots = new WeakMap();
     Element.prototype.attachShadow = function (o) { const r = attach.call(this, o); w.roots.set(this, r); return r; };
   }, asked);
-  await mountOverlay(page);
+  await mountOverlay(page, 0, 'mac', { madeThemes });
   // (The window's own light or dark is the space's shown, as Margin.app turns its web view: MarginWindowController.followAppearance.)
   const mac = dark ?? await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches);
   const looks = Object.fromEntries(spaces.map((s) => [s.id, (s.background as any)?.appearance === 'dark' || (s.background as any)?.appearance !== 'light' && mac]));
@@ -97,6 +98,10 @@ export async function mountSpaces(page: Page, { spaces = SPACES, dark, others = 
     w.app = {
       theme: true, answers: true,
       themeOf: (id: string) => packages[spaces.find((s: any) => s.id === id)!.theme],
+      tellTheme(id: string) {
+        const theme = this.themeOf(id), worn = spaces.find((s: any) => s.id === id)!.theme;
+        w.send('theme', { theme, ...(worn !== theme.id && { worn }) });
+      },
       pageIn: (id: string) => spaces.find((s: any) => s.id === id)!.page ?? null,
       /** The space whose light or dark the window is in, and whether the page asked for it to be kept meanwhile; each of its asks. */
       at: spaces[0].id, kept: false, keeps: [] as boolean[],
@@ -118,7 +123,7 @@ export async function mountSpaces(page: Page, { spaces = SPACES, dark, others = 
         this.at = id;
         void this.turn();
         w.send('state', { state: states[id] });
-        if (this.theme) w.send('theme', { theme: this.themeOf(id) });
+        if (this.theme) this.tellTheme(id);
       },
       // A space given another theme, as Margin.app says it (MarginWindowController.sendState): the window's light or dark first,
       // then the library with what the space has in that theme (`has`: none, its own ground), then the theme itself, `after` ms later.
@@ -131,7 +136,7 @@ export async function mountSpaces(page: Page, { spaces = SPACES, dark, others = 
         looks[id] = background?.appearance === 'dark' || background?.appearance !== 'light' && mac;
         void this.turn();
         w.send('state', { state: states[this.at] });
-        if (id === this.at) setTimeout(() => w.send('theme', { theme: this.themeOf(id) }), this.after);
+        if (id === this.at) setTimeout(() => this.tellTheme(id), this.after);
       },
       page: null as string | null, none: false,
       // Its windows placed at a page area: Margin's ground cut there (MarginWindowController.sayGroundHoles).

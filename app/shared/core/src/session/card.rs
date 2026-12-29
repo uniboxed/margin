@@ -605,6 +605,17 @@ impl Core {
         self.show_card(w, &profile, url, &main, space, None, None);
     }
 
+    /// Quick Tab's choice was no address after all: the card the page already draws for it goes, with a word why.
+    pub(crate) fn little_arc_refused(&self, window: Option<i64>) {
+        let Some(w) = self.ports.window(window) else { return };
+        self.set_little_arc(w, None);
+        match self.open_card_in(w) {
+            Some(open) => self.tell_page_in(w, &open),
+            None => self.push_peek(w, None),
+        }
+        self.ports.push(w, r#"{"type":"toast","text":"That address can’t be opened"}"#);
+    }
+
     // ---- open, hide, show again ----
 
     #[allow(clippy::too_many_arguments)]
@@ -708,7 +719,7 @@ impl Core {
             // (Its page opened as a tab of its space instead, as a click does with no preview: never dropped, never
             // left to the browser outside Margin (three links clicked and lost, the real Mac 2026-12-18 23:43).)
             if !self.open_card_as_tab(w, &after) {
-                self.ports.push(w, r#"{"type":"toast","text":"Couldn't open that preview"}"#);
+                self.ports.push(w, r#"{"type":"toast","text":"Couldn’t open that preview"}"#);
             }
             return;
         }

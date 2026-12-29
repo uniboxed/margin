@@ -10,8 +10,8 @@
 //! - The settings drawn before this store are seeded once (`imports.settings`), only from a profile's set that's really
 //!   there, never over what the store already had.
 //!
-//! They reach the UI through the state's tail. The library's rules read one of them, the profile's theme (a space's with none of
-//! its own: `LibState::theme_of`): a change of it changes the spaces' backgrounds in the same save (`spaces_in`).
+//! They reach the UI through the state's tail. The library reads the profile's theme and the names of themes made here
+//! (`LibState::theme_of`). A change of the profile's theme changes the spaces' backgrounds in the same save (`spaces_in`).
 
 use std::collections::BTreeMap;
 
@@ -31,6 +31,9 @@ use crate::library::values::{self, Change};
 pub const SETTINGS: &str = "settings";
 pub const THEME_SETTINGS: &str = "themeSettings";
 pub const SITE_ICONS: &str = "siteIcons";
+/// The themes made here, one per theme by its id (`made-…`): `{ name, base, … }`, `base` the built-in one it's drawn with
+/// (`Library::base_of`).
+pub const MADE_THEMES: &str = "madeThemes";
 /// The seed's marker: `imports.settings` (the import's own is `imports.done`).
 pub const IMPORTS: &str = "imports";
 pub const SEEDED: &str = "settings";

@@ -214,6 +214,10 @@ final class Library {
     // shows the first), nil: none of its own (the profile's). Typed, a draw's (the core's `space_theme`).
     func spaceTheme(window: Int) -> String? { core.spaceTheme(window: window) }
 
+    // The theme `id` is drawn with: the built-in one it was made of, for a theme made here; any other is itself (the
+    // core's `base_of`).
+    func themeBase(_ id: String) -> String { core.themeBase(id) }
+
     // The appearance of the space a Margin window shows (M2.9 step 3: its background's light or dark, the space found
     // as its theme is), nil: the system's (no background, or one that follows the system). The core's `space_appearance`.
     func spaceAppearance(window: Int) -> SpaceAppearance? { core.spaceAppearance(window: window) }
@@ -409,6 +413,14 @@ final class LibraryCore {
         var buf = [UInt8](repeating: 0, count: 64)
         let len = buf.withUnsafeMutableBufferPointer { margin_library_space_theme(core, Int64(window), $0.baseAddress, $0.count) }
         guard len >= 0, len <= buf.count else { return nil } // (a theme's id is at most 41 bytes)
+        return String(decoding: buf.prefix(len), as: UTF8.self)
+    }
+
+    func themeBase(_ id: String) -> String {
+        guard id.hasPrefix("made-") else { return id } // (asked for with each state: no other can have one)
+        var buf = [UInt8](repeating: 0, count: 64)
+        let len = KeysCore.bytes(id) { p, n in buf.withUnsafeMutableBufferPointer { margin_library_theme_base(core, p, n, $0.baseAddress, $0.count) } }
+        guard len >= 0, len <= buf.count else { return id }
         return String(decoding: buf.prefix(len), as: UTF8.self)
     }
 

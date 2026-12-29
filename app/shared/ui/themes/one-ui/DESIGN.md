@@ -35,7 +35,7 @@ artwork, type or marks is used.
 | --- | --- |
 | Window | the tablet's screen: a list beside a pop-up window, the taskbar under both |
 | Page's bar | a pop-up window's: a handle in the middle, minimize, full screen, close in a pill at the right |
-| Space's name | the expanded app bar: a large name in the middle, how many are open under it; it shrinks as the list goes up |
+| Space's name | the expanded app bar: a large name in the middle, how many are open under it; it shrinks as the list goes up. Under 240 across, out over the page and in a window under 820 high it's the small one from the start |
 | Pins and tabs | Settings' groups: white cards with lines between rows |
 | Address | the browser's address bar at the bottom of the phone, a pill over the end of the list |
 | Taskbar | the button of all apps (the Library), the spaces, +; favorites as its apps in the middle; the clock at the end |
@@ -63,8 +63,8 @@ are plain white on gray, names large and in the middle, and the address, the sea
 
 ## Different on purpose
 
-- The guidelines want words alone for tabs at the bottom, five at most. Margin's spaces have signs and can be many, so the one in
-  front has its name and the others their sign; when they don't fit, they're dots.
+- The guidelines want words alone for tabs at the bottom, five at most. Margin's spaces have signs and can be many, so each is
+  its sign, the one in front on a pill (its name is the large one over the list); when they don't fit, the others are dots.
 - Rows are 40 high, not the phone's 56 and more: they're for a pointer, and a list of tabs is long.
 - Clear, in a list's heading, and a page's Back stay at the top, where the thing they act on is.
 - With a picture or a color of the space's own as its background the large name doesn't shrink: it would need a ground under it.

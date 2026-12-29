@@ -122,12 +122,12 @@ impl Source {
         let had: Vec<&str> = candidates
             .into_iter()
             .flatten()
-            .filter(|id| self.themes.has(id) || self.builtin.message(id).is_some())
+            .filter(|id| self.themes.has(id) || self.builtin.message(&lib.base_of(id)).is_some())
             .collect();
         let has = |id: &str| had.contains(&id);
         let pick = ws::hosted_theme(space, chosen.as_deref(), None, &has, &[]);
         match pick {
-            ThemePick::Has(id) => self.themes.message(&id).or_else(|| self.builtin.message(&id)),
+            ThemePick::Has(id) => self.themes.message(&id).or_else(|| self.builtin.message(&lib.base_of(&id))),
             ThemePick::Linked(_) => None,
             ThemePick::Arcadia => self.builtin.message("arcadia"),
         }

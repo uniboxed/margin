@@ -68,7 +68,7 @@ goes by its place in the list, never by which tab is in front, so nothing moves 
 | Window | a painting: a narrow column of small fields, a large white one that runs off the canvas at the right and the foot |
 | Window's buttons | three planes in the far corner of the strip, no two alike: red closes, yellow over blue beside it |
 | Address | the strip's one long white field |
-| Space's name | a small plane of the space's color against a heading in capitals |
+| Space's name | a small plane of the space's color against a heading in capitals, 78 high; 40 in a narrow sidebar, one out over the page, and a low window |
 | Favorites | a wall of cells between lines, the one in front red |
 | Tabs and pins | ruled rows: an icon's cell, a name's plane; the newest tabs are tiles above the ruled ones |
 | Bottom | small planes for the spaces, the one in front the widest |

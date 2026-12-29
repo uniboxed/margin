@@ -229,7 +229,7 @@ pub fn set_added(s: &LibState, added: Rc<BTreeSet<Str>>) -> LibState {
 
 /// Every space as it is with that profile's theme and those themes there.
 fn drawn_by(s: &LibState, theme: Option<Str>, added: Option<Rc<BTreeSet<Str>>>) -> LibState {
-    let to = LibState { theme, added, ..LibState::default() };
+    let to = LibState { theme, added, made: s.made.clone(), ..LibState::default() };
     let next = with_spaces(s, |sp| {
         let (from, to) = (s.theme_of(sp), to.theme_of(sp));
         wear(sp, &from, &to);

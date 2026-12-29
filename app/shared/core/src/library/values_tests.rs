@@ -85,6 +85,7 @@ fn made() -> LibState {
     LibState {
         theme: None,
         added: None,
+        made: Default::default(),
         spaces: Rc::new(vec![
             space("b", "B", "✨", "#00b894", "safari", None, Some("Bad")),
             space("a", "A", "", "", "chrome", Some(""), None),

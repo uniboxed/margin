@@ -62,4 +62,15 @@
   .nextstep .mini-controls, .nextstep .mini-deck:has(.mini-card + .mini-card) .mini-controls { grid-auto-columns: 25px; margin: 0; }
   .nextstep .margin-sidebar .mini-player .mini-btn { height: 21px; }
 }
+/* (Out over the page the same bar, beside the menu folded.) */
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.mini-player) { height: 23px; border-top-width: 1px; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.nx-pbar) { display: none; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.mini-deck) { inset: 0; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.mini-card, .mini-deck:has(.mini-card + .mini-card) .mini-card) { flex-direction: row; align-items: center; height: 21px; padding: 0 0 0 1px; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.mini-info, .mini-deck:has(.mini-card + .mini-card) .mini-info) { flex: 1; width: auto; min-width: 0; height: 19px; padding: 0 5px; line-height: 17px; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.mini-player .mini-deck .mini-card .mini-info:has(.mini-art)) { padding-left: 22px; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.mini-player .mini-deck .mini-card .mini-info .mini-art) { left: 3px; top: 2px; width: 15px; height: 15px; border: 0; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.margin-sidebar .mini-player :is(.mini-sub, .mini-btn:not(.nx-work, .mini-volume), .mini-dismiss)) { display: none; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.mini-controls, .mini-deck:has(.mini-card + .mini-card) .mini-controls) { grid-auto-columns: 25px; margin: 0; }
+.arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.margin-sidebar .mini-player .mini-btn) { height: 21px; }
 .arcadia.nextstep.creating .margin-sidebar .mini-player { display: none; }

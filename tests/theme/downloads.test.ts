@@ -106,7 +106,26 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await say({ id: 'e', title: 'Secret.pdf', state: 'running', size: 1 });
         assert.equal(await page.evaluate(() => (window as any).__rt.runtime.vm.toast?.text), 'Downloading…');
         await say({ id: 'e', title: 'Secret.pdf', state: 'done', size: 1 });
-        assert.equal(await page.evaluate(() => (window as any).__rt.runtime.vm.toast?.text), 'Download finished');
+        assert.deepEqual(await page.evaluate(() => { const { toast } = (window as any).__rt.runtime.vm; return [toast.text, toast.action, JSON.stringify(toast).includes('Secret')]; }), ['Download finished', 'Open', false]);
+        await page.evaluate(() => { (window as any).__asked.length = 0; T.rtDispatch('toast.run'); });
+        await page.waitForFunction(() => (window as any).__asked.length > 0);
+        assert.deepEqual(await page.evaluate(() => (window as any).__asked), [{ open: 'e' }]);
+      });
+
+      await t.test('one done with the sidebar away: its card is there once the sidebar is, however late; its time starts then', async () => {
+        const later = await page.evaluate(() => {
+          // (The card's 8 s, as the page's clock is asked for them: counted, never waited for.)
+          const w = window as any, set = w.setTimeout.bind(w);
+          w.__eight = 0;
+          w.setTimeout = (fn: () => void, ms?: number, ...rest: unknown[]) => { if (ms === 8000) w.__eight++; return set(fn, ms, ...rest); };
+          w.__rt.runtime.download({ id: 'f', title: 'Late.pdf', state: 'done', size: 1000 });
+          return w.__eight;
+        });
+        assert.equal(later, 0, 'nobody has seen it yet');
+        await page.evaluate(() => { Object.assign((window as any).__rt.host, { sidebarDocked: true }); T.rtSettings({ sidebarPinnedOpen: true }); });
+        await page.waitForFunction(() => (window as any).__rt.runtime.vm.window.sidebar === 'open');
+        await cards.filter({ hasText: 'Late.pdf' }).waitFor();
+        assert.equal(await page.evaluate(() => (window as any).__eight), 1);
         assert.deepEqual(errors, []);
       });
     } finally { await browser.close(); }

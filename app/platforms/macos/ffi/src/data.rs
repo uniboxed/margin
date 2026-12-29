@@ -279,7 +279,7 @@ pub(crate) fn library<'a>(library: *const MarginLibrary) -> Option<&'a Library> 
 }
 
 /// One request → its answer, each with the log since (`log`): `values` (`{ values: { collection: { id: value } } }`;
-/// with `collection`, that one's `{ id: value }`),
+/// with `collection`, that one's `{ id: value }`), `themes` (`ids`, the installed imported themes),
 /// `apply` (`entries`, `at` ms: `{ changed, values }`, stored as given, no rule run, no observer), `written`, `flush` (every save on disk now), `rev`
 /// (`{ rev }`, the set's, or null); the rules: `perform` (`action`, `payload`: `{ ok, result, error?, changed,
 /// requests }`, its observers and the sink inside the call), `snapshot` (`{ snapshot }`, what the UI draws), `actions`,
@@ -327,8 +327,9 @@ pub unsafe extern "C" fn margin_library_call(
         }
         "rev" => json!({ "rev": lib.stored_rev() }),
         "themes" => {
-            let ids = o.get("ids").and_then(Value::as_array).cloned().unwrap_or_default();
-            lib.set_themes(ids.iter().filter_map(Value::as_str));
+            if let Some(ids) = o.get("ids").and_then(Value::as_array) {
+                lib.set_themes(ids.iter().filter_map(Value::as_str));
+            }
             json!({})
         }
         "perform" => {
@@ -515,6 +516,28 @@ pub unsafe extern "C" fn margin_library_space_theme(
         unsafe { std::ptr::copy_nonoverlapping(theme.as_ptr(), buf, theme.len()) };
     }
     theme.len() as isize
+}
+
+/// The theme `id` is drawn with (`Library::base_of`: a theme made here is drawn with the built-in one it was made of; any
+/// other is itself), into `buf` as [`margin_library_space_theme`] gives a theme; -1: a null library, or `id` not text.
+///
+/// # Safety
+/// `library` null or from [`margin_library_new`], not freed; `id` points at `len` readable bytes; `buf` `cap` writable
+/// bytes (or null with `cap` 0).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_library_theme_base(
+    library: *const MarginLibrary,
+    id: *const u8,
+    len: usize,
+    buf: *mut u8,
+    cap: usize,
+) -> isize {
+    let Some(base) = self::library(library).zip(text(id, len)).map(|(l, id)| l.base_of(id)) else { return -1 };
+    if base.len() <= cap && !buf.is_null() {
+        // SAFETY: `cap` writable bytes (the contract).
+        unsafe { std::ptr::copy_nonoverlapping(base.as_ptr(), buf, base.len()) };
+    }
+    base.len() as isize
 }
 
 /// The appearance of the space a Margin window shows (M2.9 step 3: `Library::space_appearance`, the space found as its

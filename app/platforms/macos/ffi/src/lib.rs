@@ -11,6 +11,7 @@
 
 mod backgrounds;
 mod brief_ai;
+mod chat;
 mod collation;
 mod data;
 mod features;

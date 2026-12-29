@@ -46,7 +46,7 @@
   --k-fav-end: 0px;
   --pad: 10px;
   --k-strip: 64px;
-  --rail: 76px;
+  --rail: 52px; /* the rail, 44 px, and 4 at either side */
   --frame-radius: 24px;
   --float-inset: 8px;
   --float-radius: 24px;
@@ -128,18 +128,18 @@
 
 /* The window: the rail and the list side by side, under the bar (docked) or the panel's first rows. */
 .material .mat-beside { flex: 1; display: flex; min-height: 0; margin: 0 calc(-1 * var(--pad)); }
-.material .mat-rail { position: relative; z-index: 2; flex: none; display: flex; flex-direction: column; align-items: center; gap: 14px; box-sizing: border-box; width: var(--rail); padding: 0 0 12px; }
+.material .mat-rail { position: relative; z-index: 2; flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px; box-sizing: border-box; width: calc(var(--rail) - 8px); margin: 0 4px; padding: 0 0 10px; }
 .material .mat-pane { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; padding-right: var(--pad); }
 .material .mat-list { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .material .space-pane { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .arcadia.material[data-side="right"] .mat-beside { flex-direction: row-reverse; }
 .arcadia.material[data-side="right"] .mat-pane { padding: 0 0 0 var(--pad); }
-/* New Tab: Material's big button, squarer as it's held; in the accent while a new tab is in front. */
-.material .mat-fab { position: relative; flex: none; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border-radius: 18px; background: var(--tertiary-container); color: var(--on-tertiary-container); }
-.arcadia.material .margin-sidebar .mat-fab svg.k-i { width: 28px; height: 28px; pointer-events: none; }
+/* New Tab: Material's small button, squarer as it's held; in the accent while a new tab is in front. */
+.material .mat-fab { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 13px; background: var(--tertiary-container); color: var(--on-tertiary-container); }
+.arcadia.material .margin-sidebar .mat-fab svg.k-i { width: 24px; height: 24px; pointer-events: none; }
 .material .mat-fab:hover { background: color-mix(in srgb, var(--on-tertiary-container) 9%, var(--tertiary-container)); }
-.material .mat-fab:active { border-radius: 12px; background: color-mix(in srgb, var(--on-tertiary-container) 14%, var(--tertiary-container)); }
-.material .mat-fab.active { border-radius: 28px; background: var(--primary); color: var(--on-primary); }
+.material .mat-fab:active { border-radius: 9px; background: color-mix(in srgb, var(--on-tertiary-container) 14%, var(--tertiary-container)); }
+.material .mat-fab.active { border-radius: 20px; background: var(--primary); color: var(--on-primary); }
 .material .mat-fab:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 /* The page's name in the bar while its toolbar holds the address. */
 .material .mat-where { display: none; }
@@ -147,7 +147,7 @@
 .material .mat-drag { order: 6; flex: 1; align-self: stretch; min-width: 12px; }
 .arcadia.material[m-page-toolbar] { --k-strip: 48px; }
 @media (prefers-reduced-motion: no-preference) { .material .mat-fab { transition: border-radius 260ms var(--spring); } }
-@media (max-height: 420px) { .material .mat-rail { gap: 8px; padding-bottom: 6px; } .material .mat-fab { width: 48px; height: 48px; } }
+@media (max-height: 420px) { .material .mat-rail { gap: 8px; padding-bottom: 6px; } .material .mat-fab { width: 36px; height: 36px; } }
 
 /* What Margin draws itself (themes/README.md): Material's own components, in the space's palette. */
 .arcadia.material {
