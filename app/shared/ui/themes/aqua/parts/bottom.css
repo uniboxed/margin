@@ -28,7 +28,7 @@
 .aqua .chip.active::after { content: ""; position: absolute; bottom: 0; border: solid transparent; border-width: 0 4px 5px; border-bottom-color: light-dark(#101114, #f1f1f3); }
 .aqua .chip.m-drop-into .chip-face, .aqua .dock-item:focus-visible :is(.chip-face, .add-face), .aqua .dock-item:focus-visible > .dock-art { box-shadow: var(--glow); border-radius: 50%; }
 .aqua .dock-item:focus-visible { outline: 0; }
-.aqua .dock-item:active :is(.chip-face, .add-face), .aqua .dock-item:active > .dock-art, .aqua .add[aria-expanded="true"] .add-face { filter: brightness(.66); }
+.aqua .dock-item:active :is(.chip-face, .add-face), .aqua .dock-item:active > .dock-art, .aqua .add[aria-expanded="true"] .add-face, .aqua .ask[aria-expanded="true"] .dock-art { filter: brightness(.66); }
 .aqua .chip.making { pointer-events: none; }
 /* Too many for their drops: the one in front whole, the rest small ones that grow under the pointer. (Out over the page a row
    the sidebar's width, every drop with its picture down to 20 px; more: it scrolls.) */
@@ -73,5 +73,10 @@
   .arcadia.aqua:not([data-sidebar="hidden"], [data-sidebar="peek"]) :is(.dock-item:hover + .dock-item, .dock-item:has(+ .dock-item:hover)) > :is(.chip-face, .add-face, .dock-art) { transform: scale(1.14); }
 }
 
-.arcadia.aqua .bar.asking .dock { --item: 24px; }
-.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .bar.asking .dock .spaces[m-crowded] .chip { min-width: 16px; }
+/* With Ask there are three keys. In the smallest panels give the dividers' room to the keys and drops. */
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar.asking { margin-inline: -10px; }
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .bar.asking .dock { --item: clamp(18px, (var(--width) - 176px) / 3, 30px); container-type: inline-size; }
+@container (max-width: 219px) {
+  .arcadia.aqua .margin-sidebar .bar.asking .bar-button.dock-item { width: 20px; min-width: 20px; }
+  .aqua .bar.asking .dock-line { display: none; }
+}
