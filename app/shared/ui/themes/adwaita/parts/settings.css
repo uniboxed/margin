@@ -1,6 +1,6 @@
 /* Settings as its own page: GNOME's Settings. A pane of places at the left, a shade lighter than the sidebar beside it; at the right
    the one chosen, its name in the middle, its groups as boxed lists no wider than 600. */
-.adwaita .settings-page { display: grid; grid-template: minmax(0, 1fr) / clamp(150px, 30%, 240px) minmax(0, 1fr); box-sizing: border-box; height: 100%; background: var(--k-page); color: var(--k-surface-fg); font-family: var(--k-font); }
+.adwaita .settings-page { display: grid; grid-template: minmax(0, 1fr) / clamp(196px, 30%, 240px) minmax(0, 1fr); box-sizing: border-box; height: 100%; background: var(--k-page); color: var(--k-surface-fg); font-family: var(--k-font); }
 .adwaita .settings-nav { display: flex; flex-direction: column; box-sizing: border-box; min-height: 0; padding: 6px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; background: light-dark(#f3f3f5, #28282c); box-shadow: inset -1px 0 var(--k-line); }
 .adwaita .settings-title { flex: none; margin: 0; font-size: 14px; font-weight: 700; line-height: 41px; text-align: center; }
 /* (Under a header bar, that says it already.) */
@@ -26,3 +26,5 @@
 .adwaita .pane-title { margin: 0; font-size: 19px; font-weight: 800; line-height: 25px; }
 .adwaita .pane-help { margin: 6px 0 0; font-size: 14px; line-height: 20px; text-wrap: balance; }
 .adwaita .settings-pane > .settings-slot { display: block; }
+/* A narrow page (a small window, the sidebar open): the places are their pictures alone. */
+@container (max-width: 460px) { .adwaita .settings-page { grid-template-columns: 52px minmax(0, 1fr); } .adwaita :is(.settings-title, .settings-search) { display: none; } .adwaita .category-label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } .adwaita .settings-category { justify-content: center; padding: 0; } }

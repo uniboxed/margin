@@ -231,7 +231,8 @@ export function installRename(rt: Rt) {
       start('folder', hit.arg as string); // (its folder's id; none: no folder has it)
     } else if (hit?.name === 'space.switch' || hit?.name === 'space.edit') {
       e.stopPropagation();
-      rt.dispatch('space.edit', hit.arg, 'behavior');
+      // (Its first click is on its way there.)
+      rt.dispatch('space.edit', hit.arg, 'behavior', { coming: hit.name === 'space.switch' });
     }
   });
   // Its first click toggled it: back as it was.

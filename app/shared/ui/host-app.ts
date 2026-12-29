@@ -644,7 +644,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // Margin's start (its default browser starting first): the loader's own words, "Getting you started…".
   let pageStarting = pageState === 'loading' && hello?.pageStarting === true;
   // ...held up (the browser not ready within the app's limit, or its extension didn't connect): what's wrong, in the
-  // app's words; the start screen's Try again and Continue without Safari meanwhile (ui/runtime.ts followStartup).
+  // app's words; the start screen's Try Again and Continue Without Safari meanwhile (ui/runtime.ts followStartup).
   const stuckOf = (v: unknown) => (typeof v === 'string' && v ? v.slice(0, 300) : null);
   let pageStuck: string | null = pageStarting ? stuckOf(hello?.pageStuck) : null;
   // The browser's copy asked to show the item is slow (Margin.app's, docs/LINK-RESILIENCE.md §1 rule 8): only while
@@ -1408,6 +1408,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           return;
         // A piece of a talk, or the AIs there are: the panel's own, nothing else drawn for it.
         case 'ask':
+        case 'ask.sent':
         case 'ai': {
           const said = askPush(msg);
           if (said) for (const take of [...askTakers]) take(said);

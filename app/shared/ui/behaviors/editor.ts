@@ -7,30 +7,38 @@
 // buttons for `editor.save`, `editor.cancel` and `editor.delete`. It opens
 // from `space.edit` (a double-click on a chip, the space's menu), and for a
 // space just made (`space.new`, in a theme without Create a Space), which is
-// shown once it's saved; cancelled, it's gone again. The name field is focused
-// with its text selected; Enter saves, Escape cancels. Its icon is one whole
+// shown once it's saved; cancelled, it's gone again. A space that isn't shown is gone to first, and leaving a space closes
+// its editor (in the Library's Spaces a card is edited in place, whichever space is shown). The name field is focused
+// with its text selected; Enter saves, Escape cancels, wherever the keys are in Margin while nothing is over it
+// (ui/behaviors/form-keys.ts). Its icon is one whole
 // character, typed or picked (ui/behaviors/icon-picker.ts). A swatch pressed is
 // shown at once, and saved over the colours Edit Theme Color gave the space too.
 // Its browser profile is picked from the `profile` menu, where there are several.
-// Delete deletes at once, its tabs and pins to another space, and the toast has Undo (from the space's menu too: no
-// question, 2026-12-29); the last space can't be deleted.
+// Delete deletes at once, as the space's menu does: the toast has Undo (ui/behaviors/undo.ts), and it comes back as it was.
+// The last space can't be deleted. What a save changes, its colours and its profile with it, is one undo.
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
-import { SPACE_COLORS, profilesOf } from './menu-items.ts';
+import { profilesOf } from './menu-items.ts';
 import { themeChoices } from '../space-theme.ts';
+import { formKeys } from './form-keys.ts';
+import { keptByWindow } from './kept.ts';
 import { oneIcon } from '../icon-text.ts';
 import { backgroundOf } from '../../../../extension/shared/space-background.ts';
 import { backgroundFrom, pickPreset, stateOf } from '../picker/model.ts';
 
 const HEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+/** An editor to open once its space is there, or shown: over the change to that space's own theme too. */
+type Wanted = { spaceId: string, fresh: boolean, before?: string, until: number };
+const waiting = keptByWindow<Wanted>();
 
 export function installEditor(rt: Rt) {
-  const { view, container } = rt;
+  const { view } = rt;
   let focusName = false; // just opened: the name field focused once drawn
-  let wanted: { spaceId: string, fresh: boolean, before?: string, until: number } | null = null;
+  const want = (spaceId: string, { fresh = false, before }: { fresh?: boolean, before?: string } = {}) => waiting.set(rt.host, { spaceId, fresh, before, until: Date.now() + 3000 });
 
   const spaceOf = (id: string) => rt.state?.spaces?.find((s) => s.id === id) ?? null;
-  const isEditorField = (el: EventTarget | null) => { const name = el && view.inputs.get(el as Element); return name === 'space-name' || name === 'space-emoji'; };
+  /** On its card in the Library's Spaces: whichever space is shown. */
+  const onCard = () => !!rt.ui.library?.open && rt.ui.library.section === 'spaces';
 
   const features = () => (rt.host.platform as { features?: Record<string, any> } | undefined)?.features ?? null;
   /** The background Edit Theme Color gave a space with its first colour now `color`; null: it has no colours of its own. */
@@ -44,9 +52,17 @@ export function installEditor(rt: Rt) {
     if (bg) rt.previewBackground(spaceId, color ? bg : backgroundOf((spaceOf(spaceId) as { background?: unknown } | null)?.background), { held: !!color });
   }
 
-  function open(spaceId: string, { fresh = false, before }: { fresh?: boolean, before?: string } = {}) {
+  // `coming`: the switch to it is on its way already (a double-click's first click asked for it).
+  function open(spaceId: string, { fresh = false, before, coming = false }: { fresh?: boolean, before?: string, coming?: boolean } = {}) {
     const space = spaceOf(spaceId);
     if (!space) return false;
+    if (!fresh && !onCard() && rt.vm?.space?.id !== spaceId) {
+      rt.behaviors.menus?.close();
+      want(spaceId);
+      if (!coming) rt.dispatch('space.switch', spaceId, 'behavior');
+      return true;
+    }
+    waiting.set(rt.host, null);
     rt.behaviors.menus?.close();
     rt.behaviors.peek?.bringOut('edit');
     // (The Library over the sidebar: edited on the space's card in its Spaces, else the Library goes.)
@@ -55,8 +71,9 @@ export function installEditor(rt: Rt) {
     rt.setUi({ editor: { spaceId, name: space.name ?? '', emoji: space.emoji ?? '', color: space.color ?? '', fresh, before } });
     return true;
   }
-  // `saved`: kept, else a space just made is gone again (unless something was opened in it meanwhile).
-  function close({ saved = false, deleted = false } = {}) {
+  // `saved`: kept, else a space just made is gone again (unless something was opened in it meanwhile). `left`: another space
+  // is shown by now, and stays.
+  function close({ saved = false, deleted = false, left = false } = {}) {
     const e = rt.ui.editor;
     if (!e) return true;
     rt.setUi({ editor: null });
@@ -65,27 +82,21 @@ export function installEditor(rt: Rt) {
     if (!e.fresh || deleted) return true;
     const drop = !saved && (rt.state?.spaces?.length ?? 0) > 1 && !holds(e.spaceId).some(Boolean);
     const shown = drop ? e.before : e.spaceId;
-    if (shown && spaceOf(shown)) void rt.host.send('setSpace', { windowId: rt.windowId() ?? undefined, spaceId: shown });
+    if (shown && !left && spaceOf(shown)) void rt.host.send('setSpace', { windowId: rt.windowId() ?? undefined, spaceId: shown });
     if (drop) rt.dispatch('space.delete', e.spaceId, 'behavior');
     return true;
   }
   /** What a space has: its tabs (its favorites' and pins' not among them), its pins. */
   const holds = (id: string) => [rt.spaceView(id)?.space.today.length ?? 0, (rt.state?.pins ?? []).filter((p) => p.spaceId === id).length];
 
-  rt.listen(container, 'keydown', (e: KeyboardEvent) => {
-    if (!rt.ui.editor || e.isComposing) return;
-    const inEditor = isEditorField(e.target) || !!(e.target as Element).closest?.('m-editor');
-    if (!inEditor) return;
-    if (e.key === 'Escape') { e.preventDefault(); close(); }
-    else if (e.key === 'Enter' && isEditorField(e.target)) { e.preventDefault(); api.save(); }
-  });
+  const keys = formKeys(rt, { open: () => !!rt.ui.editor, fields: ['space-name', 'space-emoji'], color: 'editor.color', done: () => api.save(), cancel: () => close() });
 
   const api = {
     open,
     /** Open it once the space is there (a new space can reach us after its reply). */
     openWhenThere(spaceId: string, { fresh = false, before }: { fresh?: boolean, before?: string } = {}) {
       if (spaceOf(spaceId)) return open(spaceId, { fresh, before });
-      wanted = { spaceId, fresh, before, until: Date.now() + 3000 };
+      want(spaceId, { fresh, before });
       return true;
     },
     save() {
@@ -100,13 +111,14 @@ export function installEditor(rt: Rt) {
       const spaceId = e.spaceId!, bg = e.colored && HEX.test(e.color) ? recolored(spaceId, e.color) : null;
       const space = spaceOf(spaceId) as { profile?: string } | null, profile = profilesOf(space, features(), e.profile);
       const moved = !!e.profile && e.profile === profile.id && e.profile !== (space?.profile || profilesOf(space, features()).id);
+      const undo = { group: `edit:${Date.now()}` };
       close({ saved: true });
       // (Its icon cleared: removed, Arc's space with none, a dot in the switcher; M2.10.)
-      const done = rt.dispatch('space.update', { space: spaceId, name: String(name).slice(0, 40), emoji: oneIcon(emoji) || null, color: HEX.test(e.color) ? e.color : null, theme }, 'behavior');
+      const done = rt.dispatch('space.update', { space: spaceId, name: String(name).slice(0, 40), emoji: oneIcon(emoji) || null, color: HEX.test(e.color) ? e.color : null, theme }, 'behavior', { undo });
       // (The colours it's drawn in, where it has its own: else the window would stay in the old ones.)
-      if (bg) { rt.previewBackground(spaceId, bg, { held: false }); rt.dispatch('space.setBackground', { space: spaceId, background: bg, color: e.color }, 'behavior'); }
+      if (bg) { rt.previewBackground(spaceId, bg, { held: false }); rt.dispatch('space.setBackground', { space: spaceId, background: bg, color: e.color }, 'behavior', { undo }); }
       // (The tabs open already stay where they are.)
-      if (moved && rt.dispatch('space.setProfile', { space: spaceId, profile: profile.id }, 'behavior') !== false) {
+      if (moved && rt.dispatch('space.setProfile', { space: spaceId, profile: profile.id }, 'behavior', { undo }) !== false) {
         rt.showToast(`New tabs in ${String(name).trim().slice(0, 40) || 'this space'} open in ${profile.list.find((p) => p.id === profile.id)?.name}`);
       }
       return done;
@@ -133,10 +145,12 @@ export function installEditor(rt: Rt) {
     },
     color(id: string) {
       const e = rt.ui.editor;
-      const color = SPACE_COLORS[Number(String(id).slice(1))];
-      if (!e || !color) return false;
-      rt.setUi({ editor: { ...e, color, colored: true } });
-      if (e.spaceId) showColor(e.spaceId, color);
+      const color = rt.vm?.editor?.colors.find((c) => c.id === id)?.color;
+      if (!e?.spaceId || !color) return false;
+      // (The one the space has, chosen again: as it was, its own colours too.)
+      const colored = color !== spaceOf(e.spaceId)?.color;
+      rt.setUi({ editor: { ...e, color, colored } });
+      showColor(e.spaceId, colored ? color : null);
       return true;
     },
     // (Checked against Margin's themes by the dispatch: `editor.theme`'s kind.)
@@ -153,12 +167,18 @@ export function installEditor(rt: Rt) {
       if (name === 'space-emoji') api.setIcon(oneIcon(value, e.emoji));
     },
     afterRender(vm: ViewModel) {
-      if (rt.ui.editor && !vm.editor) { rt.setUi({ editor: null }); return; } // its space is gone
-      if (wanted && !rt.ui.editor) {
-        if (Date.now() > wanted.until) wanted = null;
-        else if (spaceOf(wanted.spaceId)) { const w = wanted; wanted = null; open(w.spaceId, { fresh: w.fresh, before: w.before }); return; }
+      const e = rt.ui.editor, shown = vm.space?.id;
+      if (e && !vm.editor) { rt.setUi({ editor: null }); return; } // its space is gone
+      // (Another space shown: its editor stood under that one's name.)
+      if (e && !onCard() && shown !== e.spaceId && !(e.fresh && shown === e.before)) { close({ left: true }); return; }
+      const w = waiting.get(rt.host);
+      if (w && !e) {
+        if (Date.now() > w.until) waiting.set(rt.host, null);
+        // (Its own theme still to come: that one's runtime opens it.)
+        else if (spaceOf(w.spaceId) && (w.fresh || (shown === w.spaceId && !rt.themeWaits()))) { waiting.set(rt.host, null); open(w.spaceId, { fresh: w.fresh, before: w.before }); return; }
       }
       if (!vm.editor) return;
+      keys.mark();
       const name = view.input('space-name');
       const emoji = view.input('space-emoji');
       if (focusName) {

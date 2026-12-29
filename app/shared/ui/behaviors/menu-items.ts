@@ -342,7 +342,11 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       // (No Icon there too: Arc's space with none, a dot in the switcher; ui/behaviors/icon-picker.ts.)
       item('Change Icon…', 'space.icon', sp.id);
       // Its background (M2.9: ui/behaviors/background-picker.ts), as Arc names it.
-      item('Edit Theme Color…', 'space.editBackground', sp.id);
+      item(features?.themeChanges ? 'Space Color…' : 'Edit Theme Color…', 'space.editBackground', sp.id);
+      if (features?.themeChanges && sp.id === space?.id) {
+        item('Edit Theme…', 'theme.edit');
+        item('Changes…', 'theme.changes');
+      }
       // Its theme, chosen in the theme store (ui/theme-store/): where each space's is drawn.
       if (spaceThemesOn(features)) item('Change Theme…', 'themes.open', sp.id);
       separator();

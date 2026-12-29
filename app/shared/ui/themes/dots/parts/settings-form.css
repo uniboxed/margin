@@ -4,11 +4,11 @@
 .dots .setting-group { margin: 0 0 12px; padding: 8px 20px; border-radius: 26px; background: var(--card); box-shadow: var(--line); }
 .dots .setting-group:last-child { margin-bottom: 0; }
 .dots .group-label { margin: 0; padding: 10px 0 8px; font: 20px/22px var(--matrix); }
-.dots .settings-form .setting { display: flex; align-items: center; justify-content: space-between; gap: 6px 24px; min-height: 36px; margin: 0; padding: 10px 0; }
+.dots .settings-form .setting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 24px; min-height: 36px; margin: 0; padding: 10px 0; }
 .dots .settings-form .setting + .setting:not(.joined) { background: var(--dotted); background-position: 0 0; }
 .dots .settings-form .setting.joined { padding-top: 0; }
 .dots .settings-form .setting.stacked { flex-direction: column; align-items: stretch; }
-.dots .settings-form .words { flex: 1 1 0; min-width: 0; }
+.dots .settings-form .words { flex: 1 1 0; min-width: min(100%, 130px); }
 .dots .settings-form :is(.label, .help) { display: block; overflow-wrap: anywhere; }
 .dots .settings-form .label { font-size: 15px; font-weight: 550; }
 .dots .settings-form .help { max-width: 440px; margin-top: 2px; color: var(--k-muted); font-size: 13px; line-height: 18px; text-wrap: pretty; }
@@ -42,7 +42,6 @@
 .dots .settings-form .setting-button:active { background: var(--turned); color: var(--on-turned); }
 .dots .settings-form .setting-button:disabled { opacity: .45; background: none; color: var(--k-fg); }
 .dots .settings-form .setting-button:focus-visible { outline: var(--focus); outline-offset: 2px; }
-@media (max-width: 520px) { .dots .settings-form .setting:not(:has(> .toggle)) { flex-wrap: wrap; } .dots .settings-form .setting:not(:has(> .toggle)) .words { flex-basis: 100%; } }
 @media (prefers-reduced-motion: no-preference) {
   .dots .settings-form input.toggle::before { transition: transform 180ms var(--d-out); }
 }

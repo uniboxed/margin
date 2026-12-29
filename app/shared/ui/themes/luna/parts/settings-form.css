@@ -8,8 +8,8 @@
 .luna .setting-rows { padding: 9px 14px 8px; border: 1px solid var(--x-soft); border-radius: 4px; }
 .luna .group-label + .setting-rows { padding-top: 12px; }
 .luna .group-label:last-child { position: relative; top: 0; left: 0; padding: 0; }
-.luna .settings-form .setting { display: flex; align-items: center; gap: 6px 14px; min-height: 24px; margin: 0; padding: 5px 0; }
-.luna .setting .words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.luna .settings-form .setting { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-height: 24px; margin: 0; padding: 5px 0; }
+.luna .setting .words { flex: 1; min-width: min(100%, 130px); display: flex; flex-direction: column; gap: 1px; }
 .luna .setting .label { overflow-wrap: anywhere; }
 .luna .settings-form .setting.joined { margin-top: -5px; }
 .luna .settings-form .setting.stacked { flex-direction: column; align-items: stretch; }
@@ -18,7 +18,7 @@
 .luna .settings-form .setting.info { align-items: flex-start; gap: 7px; color: var(--x-dim); }
 .luna .settings-form .setting.info.ready { align-items: center; color: var(--x-ink); }
 .arcadia.luna .ready-mark { flex: none; width: 18px; height: 18px; color: light-dark(#1f8f1f, #7ee07a); }
-.luna .settings-form .setting-button { flex: none; max-width: 60%; }
+.luna .settings-form .setting-button { flex: none; max-width: 100%; }
 .luna .settings-form :is(select, input, textarea) { box-sizing: border-box; min-height: 24px; padding: 2px 6px 3px; border: 1px solid var(--x-field-edge); border-radius: 0; outline: none; background: var(--x-field); color: var(--x-ink); font: 12px var(--k-font); }
 .luna .settings-form :is(select, input, textarea):focus { border-color: light-dark(#316ac5, #9dbcff); box-shadow: 0 0 0 1px light-dark(#316ac5, #9dbcff); }
 .luna .settings-form :is(select, input):disabled { border-color: light-dark(#c9c7ba, #4b587f); color: light-dark(#8e8b7a, #8c98bb); }

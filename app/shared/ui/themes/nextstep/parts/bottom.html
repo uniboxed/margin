@@ -6,4 +6,5 @@
   </m-for>
   <!-- (Create a Space: the space being made, in front.) -->
   <m-if test="newSpace"><span class="chip active iconless making" aria-hidden="true"><span class="nx-plate"></span></span></m-if>
+<m-if test="ask"><button class="bar-button ask" data-help="Ask" m-attr:aria-label="{{ask.label}}" m-attr:aria-expanded="{{ask.open}}" m-action="ask.toggle"><svg class="ask-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter" stroke-linecap="round" d="M2 3H16V13H10L5 17V13H2Z M5 6H13M5 9H10M18 5V15H12"></path></svg><m-if test="ask.dot"><i class="answer-dot" aria-hidden="true"></i></m-if></button></m-if>
 </nav>

@@ -30,4 +30,4 @@
 .aqua .prefs-panes { display: flex; flex-wrap: wrap; gap: 10px 8px; }
 .aqua .prefs-pane { display: grid; justify-items: center; align-content: start; gap: 5px; width: 92px; min-height: 66px; padding: 4px 2px; background: none; color: inherit; font: 400 11.5px/14px var(--k-font); text-align: center; }
 .aqua .prefs-pane svg { width: 40px; height: 40px; }
-@media (max-width: 560px) { .aqua .settings-pane { padding-inline: 16px; } .aqua .settings-category { min-width: 60px; padding-inline: 4px; } }
+@container (max-width: 460px) { .aqua .settings-pane { padding-inline: 16px; } .aqua .settings-category { min-width: 60px; padding-inline: 4px; } }

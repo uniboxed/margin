@@ -315,6 +315,7 @@ mod tests {
         let local = card["more"].as_array().unwrap().iter().find(|ai| ai["id"] == "local").unwrap();
         assert_eq!(local["key"], false);
         assert_eq!(local["line"], "On this Mac");
+        assert!(card["items"].as_array().is_some_and(|items| !items.is_empty()));
         assert_eq!(call(chat, library, &json!({ "type": "state" }))["open"], Value::Null);
 
         for (bad, why) in [

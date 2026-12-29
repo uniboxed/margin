@@ -1,5 +1,7 @@
 # claude: a stopped answer says is_error, and isn't one
 > {"request":{"subtype":"initialize"}}
+< {"type":"control_response","response":{"subtype":"success","request_id":"initialize-1","response":{}}}
+= Ready { plan: None, models: [] }
 ? Tell me a long story
 > {"type":"user"}
 < {"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Once"}}}

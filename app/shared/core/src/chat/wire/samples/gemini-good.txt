@@ -5,8 +5,9 @@
 > {"id":2,"method":"session/new"}
 < {"jsonrpc":"2.0","id":2,"result":{"sessionId":"se-1","models":{"availableModels":[{"modelId":"small","name":"Hydrogen"}],"currentModelId":"big"},"_meta":{"antigravity":{"tier":{"name":"Google AI Pro"}}}}}
 > {"id":3,"method":"session/set_model","params":{"sessionId":"se-1","modelId":"small"}}
+= Ready { plan: Some("Google AI Pro"), models: [Model { id: "small", name: "Hydrogen", thinking: [], images: false }] }
+< {"jsonrpc":"2.0","id":3,"result":{}}
 > {"id":4,"method":"session/prompt","params":{"sessionId":"se-1","prompt":[{"type":"text","text":"Hello there"}]}}
-= Ready { plan: Some("Google AI Pro"), models: [("small", "Hydrogen")] }
 < {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"se-1","update":{"sessionUpdate":"plan","entries":[]}}}
 < {"jsonrpc":"2.0","id":"p1","method":"session/request_permission","params":{"sessionId":"se-1","options":[{"optionId":"yes","kind":"allow_once"},{"optionId":"no-thanks","kind":"reject_once"}]}}
 > {"id":"p1","result":{"outcome":{"outcome":"selected","optionId":"no-thanks"}}}

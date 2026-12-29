@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createAppHost } from '../app/shared/ui/host-app.ts';
 import { ASK, answerOf, askPush, type AskPush } from '../app/shared/ui/ask/messages.ts';
+import { Talk } from '../app/shared/ui/ask/talk.ts';
 import { THEME } from '../app/shared/ui/theme-edit/messages.ts';
 import { toStorage } from '../extension/shared/stored.ts';
 import { smallState, W } from './ui/fixtures.ts';
@@ -28,11 +29,11 @@ function app(features: string[], answer: unknown = { ok: false, code: 'notYet', 
   return { host: createAppHost({ hello: hello(features), post } as any), asked };
 }
 
-test('the names are the core\'s, 16 of Ask and the AIs and 8 of a theme\'s list', () => {
+test('the names are the core\'s, 17 of Ask and the AIs and 8 of a theme\'s list', () => {
   const list = (file: string) => [...read(file).split('pub const NAMES')[1].split('];')[0].matchAll(/"([a-z]+\.[a-z]+)"/g)].map((m) => m[1]);
   assert.deepEqual(Object.keys(ASK), list('app/shared/core/src/chat/mod.rs'));
   assert.deepEqual(Object.keys(THEME), list('app/shared/core/src/library/changes.rs'));
-  assert.equal(Object.keys(ASK).length, 16);
+  assert.equal(Object.keys(ASK).length, 17);
   assert.equal(Object.keys(THEME).length, 8);
 });
 
@@ -42,6 +43,7 @@ test('each is asked with its argument checked, and nothing else goes with it', (
     ['ask.send', { text: 'bigger rows' }, { text: 'bigger rows', about: [] }], ['ask.send', { text: 'close it', about: ['t3'] }, { text: 'close it', about: ['t3'] }],
     ['ask.typing', undefined, {}], ['ask.stop', null, {}], ['ask.press', { card: '13.1', button: 'undo' }, { card: '13.1', button: 'undo' }],
     ['ask.press', { card: '13.1', button: 'ok', fields: { name: 'Work', big: true, n: 2 } }, { card: '13.1', button: 'ok', fields: { name: 'Work', big: true, n: 2 } }], ['ask.sent', undefined, {}],
+    ['ask.drawing', { id: 'd-2', fits: true }, { id: 'd-2', fits: true }],
     ['ai.list', undefined, {}], ['ai.usage', { ai: 'here' }, { ai: 'here' }], ['ai.port', { port: 8080, x: 1 }, { port: 8080 }], ['ai.port', { port: 0 }, { port: 0 }], ['ai.use', { ai: 'here' }, { ai: 'here' }], ['ai.model', { ai: 'here', model: 'small-2.1' }, { ai: 'here', model: 'small-2.1' }],
     ['ai.setup', { ai: 'here', step: 'code', code: ' ab-12 ' }, { ai: 'here', step: 'code', code: 'ab-12' }], ['ai.stop', { ai: 'here' }, { ai: 'here' }],
     ['theme.changes', { theme: 'made-a1b2c3d4' }, { theme: 'made-a1b2c3d4' }], ['theme.look', { theme: 'arcadia' }, { theme: 'arcadia' }], ['theme.look', { theme: 'arcadia', without: ['r1'] }, { theme: 'arcadia', without: ['r1'] }],
@@ -62,6 +64,7 @@ test('each is asked with its argument checked, and nothing else goes with it', (
   assert.deepEqual([...new Set(good.map(([name]) => name))].sort(), Object.keys(lists).sort(), 'every name has its line here');
   for (const [name, arg, sent] of good) assert.deepEqual(lists[name](arg), sent, name);
   const bad: [string, any][] = [
+    ['ask.drawing', { id: 'd-2', fits: true, fault: 'hidden' }], ['ask.drawing', { id: 'd-2', fits: false }],
     ['ask.pick', {}], ['ask.pick', { chat: '../x' }], ['ask.send', { text: '   ' }], ['ask.send', { text: 'x'.repeat(20_001) }], ['ask.send', { text: 'x', about: 't3' }], ['ask.press', { card: 'a' }],
     ['ask.press', { card: 'a', button: 'b', fields: { x: { y: 1 } } }], ['ask.press', { card: 'a', button: 'b', fields: [] }], ['ai.use', { ai: 5 }], ['ai.usage', {}], ['ai.port', { port: 70_000 }], ['ai.port', { port: '8080' }], ['ai.model', { ai: 'here' }], ['ai.setup', { ai: 'here', step: 'code', code: '' }],
     ['theme.changes', undefined], ['theme.look', { theme: 'a', without: ['r'], only: ['r'] }], ['theme.look', { theme: 'a', only: [{}] }], ['theme.turn', { rows: [], on: true }], ['theme.turn', { rows: ['r1'] }],
@@ -108,6 +111,46 @@ test('an answer is always one of the shapes', async () => {
   assert.deepEqual(await app(['ask'], { ok: true, result: { chat: 'c1' } }).host.ask!('ask.open'), { ok: true, result: { chat: 'c1' } });
 });
 
+test('the chat machine’s first drawing, numbered choices, Automatic and the text it sent survive the page door', async () => {
+  const { host, asked } = app(['ask'], { ok: true });
+  const heard: AskPush[] = [];
+  host.onAsk!((m) => heard.push(m));
+  const messages = [
+    { type: 'ask', chat: 'c1', rev: 1, all: { turns: [], talks: [], cards: [], busy: false }, add: [] },
+    { type: 'ask.sent', text: 'The exact question' },
+  ];
+  for (const message of messages) host.receive(message);
+  assert.deepEqual(heard, messages);
+  host.receive({ type: 'ask', chat: 'c1', refused: 'Private' });
+  assert.equal(heard.at(-1)?.type, 'ask.refused');
+  await host.ask!('ask.press', { card: 'who-1', button: 0 });
+  await host.ask!('ai.model', { ai: 'mac', model: '' });
+  assert.equal(asked[0].payload.button, 0);
+  assert.equal(asked[1].payload.model, '');
+  for (const button of [null, -1, 0.2, 200]) assert.equal(ASK['ask.press']({ card: 'x', button }), null);
+});
+
+test('a talk resumes, appends words in order and keeps a question ahead of a partial result', () => {
+  const talk = new Talk();
+  const push = (rev: number, ...add: unknown[]) => talk.take({ type: 'ask', chat: 'first', rev, add });
+  const done = { id: 'done-2', kind: 'done', title: 'Made a folder', main: { words: 'Undo' }, state: 'open' };
+  const q = { id: '2.2', kind: 'question', title: 'Close 14 tabs?', state: 'open' };
+  talk.take({ type: 'ask', chat: 'first', rev: 7, all: { busy: true, turns: [{ n: 2, who: 'mac', text: 'I' }], talks: [{ id: 'first', name: 'Folders' }] }, add: [] });
+  assert.equal(talk.title, 'Folders');
+  assert.equal(push(8, { n: 2, words: ' found' }), 'words');
+  assert.equal(push(8, { n: 2, words: ' found' }), 'old');
+  assert.equal(push(10, { n: 2, end: 'done' }), 'missed');
+  assert.equal(talk.last?.text, 'I found');
+  push(9, { n: 2, card: done }, { n: 2, card: q });
+  assert.equal(talk.status.text, 'Close 14 tabs?');
+  push(10, { n: 2, card: { ...q, state: 'done' } }, { n: 2, text: 'Here.' }, { n: 2, end: 'done' });
+  assert.deepEqual(talk.status, { kind: 'done', text: 'Made a folder', undo: 'done-2' });
+  assert.equal(talk.last?.text, 'Here.');
+  push(11, { gone: 2 }, { turn: { n: 3, who: 'person', text: 'Why?' } }, { n: 3, card: { ...q, kind: 'choice' } });
+  assert.equal(talk.busy, false);
+  assert.equal(talk.turns.size, 1);
+});
+
 test('a piece of a talk and the AIs there are: the panel\'s alone, nothing drawn for them', () => {
   const { host } = app(['ask']);
   const heard: AskPush[] = [];
@@ -126,5 +169,15 @@ test('a piece of a talk and the AIs there are: the panel\'s alone, nothing drawn
   host.receive({ type: 'pageHosted', on: true });
   assert.equal(drawn, 1, '(a word that is drawn, for comparison)');
   // (The page's own message switch gives both to the host first, before anything of its drawing.)
-  assert.match(read('app/shared/host/overlay.ts'), /msg\?\.type === 'ask' \|\| msg\?\.type === 'ai'\) \{ host\.receive\(msg\); return; \}/);
+  assert.match(read('app/shared/host/overlay.ts'), /msg\?\.type === 'ask' \|\| msg\?\.type === 'ask.sent' \|\| msg\?\.type === 'ai'\) \{ host\.receive\(msg\); return; \}/);
+});
+
+test('the model menu can restore Automatic and send a maker’s Thinking value', () => {
+  const change = ASK['ai.model']!;
+  assert.deepEqual(change({ ai: 'here', model: '' }), { ai: 'here', model: '' });
+  const pick = { ai: 'here', model: 'maker/model:large', thinking: 'high' };
+  assert.deepEqual(change({ ...pick, extra: 42 }), pick);
+  assert.equal(change({ ...pick, model: '' }), null);
+  assert.equal(change({ ...pick, thinking: 42 }), null);
+  assert.equal(change({ ...pick, model: 'x y' }), null);
 });

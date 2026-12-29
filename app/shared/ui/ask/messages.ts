@@ -20,6 +20,12 @@ export const isId = id;
 export const isWords = words;
 export const isPlain = plain;
 
+/** The maker's model names and allowed Thinking values in each AI row. Null model means Automatic.
+ *  Each answer's turn carries model, modelName and thinking for the choice that actually answered. */
+export type AskModel = { id: string, name: string, thinking: string[], images: boolean };
+export type AskModelChoice = { models: AskModel[], model: string | null, thinking: string | null };
+export type AskModelChange = { ai: string, model: string, thinking?: string };
+
 /** What the panel may ask: its argument as it's sent, null when it isn't one. */
 export const ASK: Readonly<Record<string, Check>> = Object.freeze({
   'ask.open': nothing,
@@ -34,17 +40,30 @@ export const ASK: Readonly<Record<string, Check>> = Object.freeze({
   'ask.stop': nothing,
   // (`fields`: what the person changed in a card before pressing: words, numbers and switches by their field's id.)
   'ask.press': (a) => {
-    if (!id(a?.card) || !id(a.button)) return null;
+    // Choices are numbered from zero. A string "0" is a different button to the machine.
+    if (!id(a?.card) || !(id(a.button) || (Number.isSafeInteger(a.button) && a.button >= 0 && a.button < 200))) return null;
     if (a.fields === undefined) return { card: a.card, button: a.button };
     const fields = plain(a.fields) ? Object.entries(a.fields) : null;
     const fits = fields && fields.length <= 40 && fields.every(([k, v]) => id(k) && (typeof v === 'boolean' || Number.isFinite(v) || (typeof v === 'string' && v.length <= TEXT_MAX)));
     return fits ? { card: a.card, button: a.button, fields: Object.fromEntries(fields) } : null;
   },
   'ask.sent': nothing,
+  'ask.drawing': (a) => {
+    if (!id(a?.id) || [a.guide, a.fault, a.fits].filter((v) => v !== undefined).length !== 1) return null;
+    if (words(a.guide, 96 * 1024)) return { id: a.id, guide: a.guide };
+    if (words(a.fault, 800)) return { id: a.id, fault: a.fault };
+    return a.fits === true ? { id: a.id, fits: true } : null;
+  },
   'ai.list': nothing,
   'ai.usage': (a) => (id(a?.ai) ? { ai: a.ai } : null),
   'ai.use': (a) => (id(a?.ai) ? { ai: a.ai } : null),
-  'ai.model': (a) => (id(a?.ai) && id(a.model) ? { ai: a.ai, model: a.model } : null),
+  // Empty model restores Automatic. An omitted or empty Thinking value restores the maker's default.
+  'ai.model': (a) => {
+    if (!id(a?.ai) || typeof a.model !== 'string' || !/^[A-Za-z0-9._:/@-]{0,100}$/.test(a.model)) return null;
+    if (a.thinking === undefined) return { ai: a.ai, model: a.model };
+    if (a.thinking !== '' && (!a.model || !id(a.thinking))) return null;
+    return { ai: a.ai, model: a.model, thinking: a.thinking };
+  },
   // (Where an AI on this computer listens; 0: found by itself.)
   'ai.port': (a) => (Number.isSafeInteger(a?.port) && a.port >= 0 && a.port <= 65_535 ? { port: a.port } : null),
   // (`code`: the one a sign-in page shows to be typed in here. A key never comes this way: the app asks for it itself.)
@@ -58,11 +77,16 @@ export const ASK: Readonly<Record<string, Check>> = Object.freeze({
 
 /** What the app says to the panel: a piece of a talk (`rev`: its place in the order; `add`: what's new in it), or the AIs
  *  there are and how each is. */
-export type AskPush = { type: 'ask', chat: string, rev: number, add: unknown[] } | { type: 'ai', rows: Record<string, unknown>[] };
+export type AskPush = { type: 'ask', chat: string, rev: number, add: unknown[], all?: Record<string, unknown> }
+  | { type: 'ask.sent', text: string }
+  | { type: 'ask.refused', text: string }
+  | { type: 'ai', rows: Record<string, unknown>[] };
 
 /** An app's push read, null: not one of them. What's in `add` and `rows` is the panel's to check, piece by piece. */
 export function askPush(msg: any): AskPush | null {
-  if (msg?.type === 'ask') return id(msg.chat) && Number.isSafeInteger(msg.rev) && msg.rev >= 0 && Array.isArray(msg.add) ? { type: 'ask', chat: msg.chat, rev: msg.rev, add: msg.add } : null;
+  if (msg?.type === 'ask.sent' && typeof msg.text === 'string') return { type: 'ask.sent', text: msg.text };
+  if (msg?.type === 'ask' && typeof msg.refused === 'string') return { type: 'ask.refused', text: msg.refused };
+  if (msg?.type === 'ask') return id(msg.chat) && Number.isSafeInteger(msg.rev) && msg.rev >= 0 && Array.isArray(msg.add) ? { type: 'ask', chat: msg.chat, rev: msg.rev, add: msg.add, ...(plain(msg.all) && { all: msg.all }) } : null;
   if (msg?.type === 'ai') return Array.isArray(msg.rows) ? { type: 'ai', rows: msg.rows.filter(plain).slice(0, 40) } : null;
   return null;
 }

@@ -49,7 +49,7 @@ export async function settingsPageChecks(page: Page) {
   assert.deepEqual(await text('.pane-title'), ['Keyboard']);
   assert.deepEqual(await text('.settings-category.selected .category-label'), ['Keyboard']);
   assert.equal(await count('.settings-form input.shortcut'), 16, 'five shared and eleven in the app, including New Private Window');
-  assert.deepEqual(await text('.settings-form .group-label'), ['Tabs and Addresses'], 'Margin.app\'s under their own heading');
+  assert.deepEqual(await text('.settings-form .group-label'), ['Tabs, spaces, split views and more'], 'Margin.app\'s under their own heading');
   assert.equal(await count('.settings-form select'), 0);
   await page.click('.settings-category[data-category="tabs"]');
   assert.equal(await count('.settings-form select'), 2, 'when tabs are archived, and whose the favorites are');
