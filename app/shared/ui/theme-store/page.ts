@@ -204,7 +204,9 @@ export function installThemeStore(rt: Rt) {
   function useEverywhere(t: StoreTheme) {
     const others = spaces().filter((s) => themeOf(s) !== t.id || kept.trying.has(s.id));
     const before = others.map((s): [string, string | null] => [s.id, hadBefore(s)]);
-    const undo = oneStep();
+    // A theme tried here is already on this space. Include that first change when ⌘Z puts them all back.
+    const here = target(), trial = here && kept.trying.get(here.id);
+    const undo = trial?.theme === t.id ? trial.undo : oneStep();
     for (const s of others) use(t, s, undo);
     kept.every = { theme: t.id, before, seen: false, undo };
     say(`Every space uses ${t.name} now.`);
@@ -247,23 +249,28 @@ export function installThemeStore(rt: Rt) {
     bar = null;
     if (!now) return rt.panelChanged();
     bar = h('div', { 'data-theme-try': '' });
-    bar.style.cssText = 'all:initial!important;position:fixed!important;left:50%!important;transform:translateX(-50%)!important;z-index:2147483000!important;display:block!important;pointer-events:auto!important';
+    bar.style.cssText = 'all:initial!important;position:fixed!important;width:max-content!important;transform:translateX(-50%)!important;z-index:2147483000!important;display:block!important;pointer-events:auto!important';
     panelRoot(bar, rt, 'try-bar', TRY_STYLE).append(h('div', { class: 'try', role: 'group', 'aria-label': now.words, style: `color-scheme:${scheme()}` },
-      h('span', { role: 'status' }, now.words), h('button', { click: () => now.end(false) }, now.back), h('button', { class: 'go', click: () => now.end(true) }, now.keep)));
+      h('span', { role: 'status' }, now.words),
+      h('div', {}, h('button', { click: () => now.end(false) }, now.back), h('button', { class: 'go', click: () => now.end(true) }, now.keep))));
     view.rootElement()?.append(bar);
     placeBar();
-    rt.panelChanged();
   }
-  /** The bar over the page's foot, clear of what the theme keeps at the window's: a dock, a taskbar, a row of keys. */
+  /** Centered over the page, clear of the sidebar on either side and the theme's dock, taskbar or row of keys. */
   function placeBar() {
     if (!bar) return;
     const page = view.rootElement()?.querySelector('m-page')?.getBoundingClientRect();
+    const width = Math.round(page?.width || win.innerWidth);
+    const left = Math.round((page?.width ? page.left : 0) + width / 2);
     const foot = page && page.height > bar.offsetHeight ? win.innerHeight - page.bottom : 0;
-    const up = Math.max(18, Math.round(foot) + 10);
-    const at = `${up}px`;
-    if (bar.style.getPropertyValue('bottom') === at) return;
-    bar.style.setProperty('bottom', at, 'important');
-    rt.panelChanged();
+    const at = { left, 'max-width': Math.max(0, width - 24), bottom: Math.max(18, Math.round(foot) + 10) };
+    let moved = false;
+    for (const [key, px] of Object.entries(at)) {
+      if (bar.style.getPropertyValue(key) === `${px}px`) continue;
+      bar.style.setProperty(key, `${px}px`, 'important');
+      moved = true;
+    }
+    if (moved) rt.panelChanged();
   }
   rt.listen(win, 'resize', placeBar);
 

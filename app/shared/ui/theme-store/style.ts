@@ -51,6 +51,7 @@ h1{font-size:25px;line-height:1.15;font-weight:680;letter-spacing:-.018em}
 
 .body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px 26px 40px;outline:0}
 .trying .body{padding-bottom:84px!important}
+@container store (max-width:660px){.trying .body{padding-bottom:116px!important}}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,262px),1fr));gap:24px 20px;list-style:none}
 .card{display:flex;flex-direction:column;min-width:0}
 .pic{order:-1;position:relative;aspect-ratio:16/10;border-radius:var(--m-rc)}
@@ -161,8 +162,10 @@ h1{font-size:25px;line-height:1.15;font-weight:680;letter-spacing:-.018em}
 /** The bar of a theme being tried: Margin's own, the same in every theme. */
 export const TRY_STYLE = `
 *{box-sizing:border-box}
-.try{display:flex;align-items:center;gap:6px;padding:7px 7px 7px 15px;border-radius:13px;background:rgba(28,28,30,.96);color:#fff;font:13px/1.35 -apple-system,system-ui,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.32),0 0 0 1px rgba(255,255,255,.13);white-space:nowrap;user-select:none;-webkit-user-select:none;cursor:default}
-span{margin-right:8px;max-width:42ch;overflow:hidden;text-overflow:ellipsis}
+.try{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;padding:7px 7px 7px 15px;border-radius:13px;background:rgba(28,28,30,.96);color:#fff;font:13px/1.35 -apple-system,system-ui,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.32),0 0 0 1px rgba(255,255,255,.13);white-space:nowrap;user-select:none;-webkit-user-select:none;cursor:default}
+.try>div{display:flex;gap:inherit}
+/* A theme's panel title can start at zero width. Here the buttons move together below it before it loses words. */
+span{flex-basis:auto!important;margin-right:8px;max-width:42ch;text-align:center;overflow:hidden;text-overflow:ellipsis}
 button{appearance:none;border:0;margin:0;font:600 13px/1 -apple-system,system-ui,sans-serif;height:29px;padding:0 12px;border-radius:8px;color:#fff;background:rgba(255,255,255,.15);cursor:default}
 button:hover{background:rgba(255,255,255,.24)}button.go{background:#fff;color:#1c1c1e}button.go:hover{background:#e6e6ea}
 button:focus-visible{outline:2px solid #fff;outline-offset:2px}

@@ -402,6 +402,54 @@ for (const [engineName, engine] of enginesInScope(ENGINES)) {
     });
   }
 
+  test(`the preview bar stays in the same undo step when the theme is used in every space, ${engineName}`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const { page, errors } = await storePage(browser, script, { reduce: true });
+      await mountStore(page, 'arcadia');
+      await card(page, 'luna').locator('.cap').click();
+      await store(page).getByRole('button', { name: /^Try Windows XP in/ }).click();
+      await give(page, { personal: 'luna' });
+      await store(page).getByRole('button', { name: 'Use in Every Space' }).click();
+      await give(page, { work: 'luna', studio: 'luna' });
+      assert.equal((await sent(page, 'setSpaceTheme')).length, 3);
+      assert.equal(await steps(page, 'setSpaceTheme'), 1, 'one undo puts all three back');
+      await page.locator('[data-theme-try]').getByRole('button', { name: 'Undo' }).click();
+      assert.equal((await sent(page, 'setSpaceTheme')).length, 6);
+      assert.equal(await steps(page, 'setSpaceTheme'), 1, 'the bar takes that same step back');
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  });
+
+  test(`the preview bar stays inside the page with the sidebar on either side, ${engineName}`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      for (const id of ['dos', 'material']) {
+        const { page, errors } = await storePage(browser, script, { width: 900, height: 620, reduce: true });
+        await mountStore(page, id);
+        await card(page, 'luna').locator('.cap').click();
+        await store(page).getByRole('button', { name: /^Try Windows XP in/ }).click();
+        const bar = page.locator('[data-theme-try]');
+        for (const [side, width] of [['left', 900], ['right', 640]] as const) {
+          await page.setViewportSize({ width, height: 520 });
+          await page.evaluate((sidebarSide) => { T.rtSettings({ sidebarSide }); return T.rtFrames(2); }, side);
+          const fits = await bar.evaluate((el) => {
+            const page = document.querySelector('m-page')!.getBoundingClientRect();
+            return [el, ...el.shadowRoot!.querySelectorAll('span,button')].every((part) => {
+              const r = part.getBoundingClientRect();
+              return r.width > 0 && r.left >= page.left && r.right <= page.right && r.bottom <= page.bottom && part.scrollWidth <= part.clientWidth + 1;
+            });
+          });
+          assert.ok(fits, `${id}, sidebar at the ${side}, ${width} px`);
+        }
+        await bar.getByRole('button', { name: 'Put Back' }).click();
+        assert.equal(await bar.count(), 0);
+        assert.deepEqual(errors, []);
+        await page.close();
+      }
+    } finally { await browser.close(); }
+  });
+
   test(`the theme store with Reduce Motion: a card's back fades in, nothing turns, ${engineName}`, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {
