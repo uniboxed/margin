@@ -5,7 +5,7 @@
 .arcadia.platinum[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar::before { left: 0; right: calc(var(--width) - 1px); }
 .platinum .cs { flex: none; display: flex; align-items: stretch; height: 24px; }
 .platinum .cs > * { position: relative; box-sizing: border-box; flex: none; display: flex; align-items: center; justify-content: center; margin-left: -1px; padding: 0; border: 1px solid var(--o-line); background: var(--o-frame); box-shadow: var(--o-up); }
-.platinum .cs > .cs-tile { width: 16px; }
+.platinum .cs > .cs-tile { width: 20px; }
 .platinum .cs-tile i { width: 7px; height: 7px; background: var(--o-shade); box-shadow: -1px -1px 0 var(--o-rib1), 1px 1px 0 var(--o-hi); }
 .platinum .cs > .cs-arrow { width: 15px; background: var(--o-trk); box-shadow: inset 1px 1px var(--o-shade), inset -1px -1px var(--o-hi); }
 .platinum .cs-arrow svg { width: 9px; height: 9px; }
@@ -78,7 +78,7 @@
 .arcadia.platinum[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .spaces .chip .chip-tip { left: auto; right: 16px; }
 .platinum .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
 /* Out over the page, as wide as the list: the strip without its arrows, the tabs on what's left. */
-.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar { z-index: 5; gap: 6px; height: 24px; margin: 0; background: var(--o-frame); box-shadow: inset 0 0 0 1px var(--o-line), inset 0 2px var(--o-hi); }
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar { z-index: 5; gap: 4px; height: 24px; margin: 0; background: var(--o-frame); box-shadow: inset 0 0 0 1px var(--o-line), inset 0 2px var(--o-hi); }
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .cs > :is(.cs-arrow, .cs-cap) { display: none; }
 /* The floating panel is at least 230 px wide. Each module still has room for its menu arrow beside seven folders. */
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .cs > .cs-mod { width: clamp(30px, (var(--width) - 168px) / 2, 42px); gap: 3px; }
@@ -87,5 +87,5 @@
 
 /* Three modules beside seven folders. Omit their menu arrows only where they would crowd the drawings. */
 .platinum .bar.asking .cs > .cs-mod { width: 30px; gap: 3px; }
-.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .bar.asking .cs-mod { width: clamp(22px, (var(--width) - 164px) / 3, 30px); container-type: inline-size; }
+.arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .bar.asking .cs-mod { width: clamp(21px, (var(--width) - 164px) / 3, 30px); container-type: inline-size; }
 @container (max-width: 24px) { .platinum .bar.asking .cs-mod .pt-sub { display: none; } }
