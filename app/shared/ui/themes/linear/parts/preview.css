@@ -9,7 +9,8 @@
 .linear .preview-backdrop.closing .preview-dim { animation: linear-out 130ms var(--quad) both; }
 .linear .preview-card { display: flex; flex-direction: column; overflow: hidden; background: transparent; color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line), 0 16px 70px rgb(0 0 0 / 40%); pointer-events: none; transform-origin: 50% 40%; animation: linear-preview-in 140ms var(--quart) both; }
 .linear .preview-backdrop.closing .preview-card { animation: linear-preview-out 130ms var(--quad) both; }
-.linear .preview-bar { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 44px; padding: 0 8px; border-bottom: 1px solid var(--k-surface-line); background: var(--k-surface); pointer-events: auto; }
+/* (52: all of the toolbar the window under it has of its own.) */
+.linear .preview-bar { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 52px; padding: 0 8px; border-bottom: 1px solid var(--k-surface-line); background: var(--k-surface); pointer-events: auto; }
 .linear .preview-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 28px; height: 28px; padding: 0; border-radius: 7px; color: var(--k-surface-muted); font: 510 13px/18px var(--k-font); }
 .linear .preview-btn:hover { background: var(--ln-soft); color: var(--k-surface-fg); }
 .linear .preview-btn:active { background: var(--ln-soft-hover); }
