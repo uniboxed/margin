@@ -8,7 +8,7 @@
 .plasma[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before { border-radius: 0 0 5px; }
 
 /* Out over the page: a window of its own, 8 px in, sliding from its edge. */
-.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
+.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { z-index: 2; /* (over the header of Settings) */
   top: var(--float-inset); left: var(--float-inset); height: calc(100% - 2 * var(--float-inset)); border-radius: var(--k-r-card);
   box-shadow: 0 0 0 1px var(--ring), 0 8px 26px rgb(0 0 0 / 36%); transform: translateX(calc(-100% - 40px)); visibility: hidden;
   transition: transform 200ms cubic-bezier(.4, 0, 1, 1), visibility 0s linear 200ms;

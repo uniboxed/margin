@@ -8,6 +8,8 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeDir, themeForPage, themesInScope } from './package.ts';
 import { mountOverlay, stored } from './overlay-fixture.ts';
+import { openRoots } from './store-page.ts';
+import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness } from './harness.ts';
 import { elapse, scaled } from '../support/wait.ts';
 
@@ -128,6 +130,49 @@ for (const [name, engine] of ENGINES) test(`what opens in a hidden sidebar bring
       assert.equal(await side(), 'open');
     });
   });
+});
+
+// A page of Margin's own fills the page area; the sidebar brought out lies over it, whole (the theme store lay over it,
+// its rows out of sight and out of reach, until 2026-12-28).
+for (const [name, engine] of ENGINES) test(`a sidebar brought out is over each page of Margin's own, in every theme, ${name}`, { skip: absent(engine) }, async (t) => {
+  const browser = await engine.launch({ headless: true });
+  t.after(() => browser.close());
+  const all = themesInScope(PACKAGE_THEMES, (id) => id);
+  await Promise.all([0, 1, 2, 3].map(async (part) => {
+    for (const id of all.filter((_, i) => i % 4 === part)) await t.test(id, async (t) => {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+      t.after(() => page.close());
+      page.setDefaultTimeout(scaled(10_000));
+      await page.route('**/*', (route) => route.abort());
+      await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
+      await page.addScriptTag({ content: script });
+      await openRoots(page);
+      await page.evaluate(([p, i]) => T.loadBuiltin(p, i), [themeForPage(themeDir(id)), id] as const);
+      for (const side of ['left', 'right'] as const) for (const ui of [{}, { themesPage: true }, { settingsPage: true }, { briefPage: true }]) {
+        const what = `${Object.keys(ui)[0] ?? 'the new tab'}, on the ${side}`;
+        await page.evaluate(([ui, theme, side]) => {
+          T.mountRuntime({ container: 'document', width: 1280, height: 900, mode: 'fullscreen', appWindow: true, settings: { sidebarPinnedOpen: false, sidebarSide: side, theme },
+            platform: { browser: 'safari', os: 'mac', app: true, features: { spaceThemes: true, importThemes: true } } } as any);
+          T.rtSetUi(ui as any);
+        }, [ui, id, side] as const);
+        await page.evaluate(() => T.rtSidebarKey());
+        await page.waitForFunction(() => T.rtVmFull().sidebar === 'peek');
+        await page.evaluate(() => T.rtFrames(3));
+        // Its rows as the pointer meets them, and nothing of the page's anywhere on the sidebar.
+        const found = await page.evaluate(() => {
+          const slot = document.querySelector('m-launcher'), bar = document.querySelector('.margin-sidebar')!, r = bar.getBoundingClientRect();
+          const rows = [...bar.querySelectorAll<HTMLElement>('[m-swipe="spaces"] .title, .title')].map((e) => e.getBoundingClientRect()).filter((b) => b.width > 4 && b.top > 60 && b.bottom < innerHeight - 60 && b.left >= r.left && b.right <= r.right + 1);
+          const over = rows.filter((b) => { const at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return at && slot?.contains(at); });
+          let covered = 0;
+          for (let y = 30; y < innerHeight; y += 60) for (const x of [r.left + 20, r.left + r.width / 2, r.right - 20]) if (slot?.contains(document.elementFromPoint(x, y))) covered++;
+          return { drawn: !!slot, rows: rows.length, over: over.length, covered, left: r.left, right: r.right };
+        });
+        assert.ok(found.drawn && found.rows > 2 && found.left >= -1 && found.right <= 1281, `${what}: ${JSON.stringify(found)}`);
+        assert.equal(found.over, 0, `${what}: ${found.over} of ${found.rows} rows under the page`);
+        assert.equal(found.covered, 0, `${what}: ${JSON.stringify(found)}`);
+      }
+    });
+  }));
 });
 
 for (const [name, engine] of ENGINES) test(`a new person's first start: the sidebar docked, the card for their space in it, ${name}`, { skip: absent(engine) }, async () => {

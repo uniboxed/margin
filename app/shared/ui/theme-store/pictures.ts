@@ -21,7 +21,7 @@ export const BUILTIN_PICTURES: Readonly<Record<string, PictureFacts>> = Object.f
   gray: { hash: '7119dd508136e4d9', light: { paper: '#ffffff', ink: '#000000' }, dark: { paper: '#1b1b1d', ink: '#f0f0f2' } },
   omarchy: { hash: 'cd7ab7fa4dccaa35', light: { paper: '#fffcf0', ink: '#100f0f' }, dark: { paper: '#1a1b26', ink: '#a9b1d6' } },
   ubuntu: { hash: '98a28331ea819350', light: { paper: '#ebebeb', ink: '#3d3d3d' }, dark: { paper: '#2c2c2c', ink: '#f7f7f7' } },
-  plasma: { hash: 'd20312d4118d2427', light: { paper: '#eff0f1', ink: '#232629' }, dark: { paper: '#202326', ink: '#fcfcfc' } },
+  plasma: { hash: '96db284711414dd6', light: { paper: '#eff0f1', ink: '#232629' }, dark: { paper: '#202326', ink: '#fcfcfc' } },
   platinum: { hash: '2aaf5c2ca6052e79', light: { paper: '#dddddd', ink: '#000000' }, dark: { paper: '#252529', ink: '#f4f4f7' } },
   macintosh: { hash: 'c25ab6471022524f', light: { paper: '#ffffff', ink: '#000000' }, dark: { paper: '#000000', ink: '#ffffff' } },
   nextstep: { hash: '0d19dd4e3056d3c3', light: { paper: '#aaaaaa', ink: '#000000' }, dark: { paper: '#2e2e3e', ink: '#ffffff' } },
