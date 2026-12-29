@@ -1,9 +1,8 @@
-Icons, from Lucide 1.96.0, fetched once on 2026-12-26 (npm package
-lucide-static). Margin never fetches them at run time: icons.svg holds the
-ones it draws, their paths joined and rounded.
+Icons, drawn for Margin on 2026-12-29, each on a grid of 24 by 24, of two
+kinds. Signs (arrows, a cross, a magnifier) are one line 3 units thick with
+round ends, in the color of the words beside them. Things (a folder, books, a
+gift) are flat shapes in two or three colors, standing on a darker lower edge
+2 units high. None is copied from the language app this theme is after, or from
+any other set.
 
-https://github.com/lucide-icons/lucide
-
-Drawn for Margin instead: columns, rows, main, stacked.
-
-Licence (ISC (some icons MIT, from Feather)): LICENSE-Lucide.txt
+Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt

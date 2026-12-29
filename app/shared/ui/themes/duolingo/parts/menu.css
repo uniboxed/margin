@@ -1,0 +1,46 @@
+/* Menus: its popover. A thick line round it, thicker below, big rounded rows with a colored sign; the one under the pointer gray,
+   with the keys pale blue. */
+.duolingo m-menu { --m-exit: 0; color: var(--k-fg); font: 700 15px/20px var(--k-font); }
+.duolingo m-menu[m-closing] { --m-exit: 1; }
+.duolingo .menu-slot:focus { outline: none; }
+.duolingo .tab-menu { box-sizing: border-box; min-width: min(236px, 100vw - 8px); max-width: min(360px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 6px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border: 2px solid var(--swan); border-bottom-width: 4px; border-radius: 15px; background: var(--snow); color: var(--k-fg); -webkit-font-smoothing: antialiased; }
+.duolingo .tab-menu.child { position: absolute; width: max-content; }
+.duolingo m-menu:not([m-stacked]) .child .menu-item[data-icon=return], .duolingo m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator { display: none; }
+.duolingo m-menu[m-stacked] { visibility: hidden; }
+.duolingo m-menu[m-stacked] .tab-menu.child { visibility: visible; }
+.duolingo .tab-menu .menu-item { position: relative; display: flex; align-items: center; box-sizing: border-box; width: 100%; height: 34px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; white-space: nowrap; outline: none; }
+.duolingo .tab-menu .menu-item > * { pointer-events: none; }
+.duolingo .tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.duolingo .tab-menu .menu-icon { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-right: 11px; }
+.duolingo .tab-menu .menu-icon:empty { display: none; }
+.duolingo .tab-menu .menu-icon svg { width: 22px; height: 22px; }
+.duolingo .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; box-sizing: border-box; width: 10px; height: 10px; margin: 0 1px 0 14px; border: solid var(--k-muted); border-width: 3px 3px 0 0; border-radius: 2px; transform: rotate(45deg); }
+.duolingo .tab-menu .menu-item[data-icon=return] { font-weight: 800; }
+.duolingo .tab-menu .menu-keys { flex: none; margin-left: 20px; color: var(--k-muted); font-size: 14px; }
+.duolingo .tab-menu .menu-item.danger { color: var(--wrong-ink); }
+.duolingo .tab-menu .menu-item.inert { color: var(--k-muted); }
+.duolingo .tab-menu .menu-item.inert .menu-icon { opacity: .5; }
+.duolingo m-menu .menu-item[aria-expanded=true]:not([m-hover-away]), .duolingo m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert) { background: var(--k-hover); }
+.duolingo m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--pick); box-shadow: inset 0 0 0 2px var(--pick-line); color: var(--key); }
+.duolingo m-menu .tab-menu .menu-item.danger:not(.inert):is(:hover, :focus) { background: var(--wrong); color: var(--wrong-ink); box-shadow: none; }
+.duolingo m-menu[m-keyboard] .tab-menu .menu-item.danger:focus { box-shadow: inset 0 0 0 2px var(--cardinal); }
+.duolingo m-menu .tab-menu .menu-item.confirming { background: var(--wrong); box-shadow: inset 0 0 0 2px var(--cardinal); color: var(--wrong-ink); font-weight: 800; }
+.duolingo m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: var(--k-press); }
+.duolingo .menu-separator { height: 2px; margin: 6px -6px; background: var(--swan); }
+/* What + makes: its big choices, each a card of its own. */
+.duolingo m-menu[m-creation] .tab-menu { position: relative; display: flex; flex-direction: column; gap: 8px; width: 244px; min-width: 0; max-height: none; padding: 10px 10px 12px; }
+.duolingo m-menu[m-creation] .menu-item { height: 46px; padding: 0 12px; border-radius: 12px; box-shadow: inset 0 0 0 2px var(--swan), 0 2px 0 var(--swan); font-size: 16px; font-weight: 800; }
+.duolingo m-menu[m-creation] .tab-menu .menu-item:enabled:active:not(.inert) { transform: translateY(2px); box-shadow: inset 0 0 0 2px var(--swan); }
+.duolingo m-menu[m-creation][m-keyboard] .tab-menu .menu-item:focus { box-shadow: inset 0 0 0 2px var(--pick-line), 0 2px 0 var(--pick-line); }
+.duolingo m-menu[m-creation] .menu-icon { width: 28px; height: 28px; margin-right: 13px; }
+.duolingo m-menu[m-creation] .menu-icon svg { width: 28px; height: 28px; }
+.duolingo m-menu[m-creation] .menu-separator { display: none; }
+@media (max-height: 365px) { .duolingo m-menu[m-creation] .tab-menu { max-height: calc(100vh - 70px); } }
+@media (prefers-contrast: more) { .duolingo .tab-menu .menu-keys { color: inherit; } }
+@media (prefers-reduced-motion: no-preference) {
+  .duolingo m-menu .tab-menu { transform-origin: 50% 0; animation: duolingo-open 150ms linear; }
+  .duolingo m-menu[m-creation]:not([m-below]) .tab-menu { transform-origin: 50% 100%; }
+  .duolingo m-menu[m-closing] .tab-menu { animation: duolingo-out 70ms linear both; }
+}
+@keyframes duolingo-open { 0% { transform: scale(.94); opacity: 0; } 50% { transform: scale(1.015); opacity: 1; } 100% { transform: none; } }
+@keyframes duolingo-out { to { opacity: 0; } }

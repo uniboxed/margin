@@ -1,0 +1,50 @@
+/* The bar of a quick window: a lesson's top bar: the window's coins, the address where its progress stands, a green button. */
+.duolingo.quick-bar-root { --quick-row: 44; --quick-rows: 8; --quick-menu: 24; position: relative; font: 700 15px/20px var(--k-font); }
+.duolingo .quick-bar { position: relative; display: flex; align-items: center; gap: 12px; padding: 0 12px; background: var(--snow); box-shadow: inset 0 -2px 0 var(--swan); color: var(--k-fg); }
+.duolingo.quick-bar-root .quick-lights { flex: none; display: flex; align-items: center; gap: 6px; margin: 0; }
+.duolingo.quick-bar-root .quick-lights button.quick-light { --b: var(--cardinal); --bl: var(--ant); position: relative; display: grid; place-items: center; width: 22px; height: 20px; min-width: 0; min-height: 0; margin: 0 0 3px; padding: 0; border: 0; border-radius: 50%; background: var(--b); box-shadow: 0 3px 0 var(--bl); color: light-dark(#4a0000, #2c0505); opacity: 1; }
+.duolingo.quick-bar-root .quick-lights button.quick-minimize { --b: var(--bee); --bl: var(--camel); color: #4a3500; }
+.duolingo.quick-bar-root .quick-lights button.quick-zoom { --b: var(--owl); --bl: var(--frog); color: light-dark(#143300, #131f24); }
+.duolingo.quick-bar-root .quick-lights button.quick-light:active { transform: translateY(3px); box-shadow: none; }
+.duolingo.quick-bar-root .quick-lights svg { width: 12px; height: 12px; fill: currentColor; opacity: 0; }
+.duolingo.quick-bar-root .quick-lights:has([m-hover]) svg { opacity: 1; }
+.duolingo.quick-bar-root.blurred .quick-lights:not(:has([m-hover])) button.quick-light { --b: var(--swan); --bl: var(--hare); }
+.duolingo .quick-field { position: relative; flex: 1; display: flex; align-items: center; justify-content: flex-start; gap: 10px; box-sizing: border-box; min-width: 0; height: 38px; padding: 0 8px 0 14px; border-radius: 12px; background: var(--polar); box-shadow: inset 0 0 0 2px var(--swan); color: var(--k-fg); font: 800 15px/20px var(--k-font); }
+.duolingo .quick-field[m-hover] { background: light-dark(#f0f0f0, #2a3a42); }
+.duolingo .quick-field:active { background: var(--k-press); }
+.duolingo .quick-field.copied { background: var(--right); box-shadow: inset 0 0 0 2px var(--btn); color: var(--right-ink); }
+.duolingo .quick-profile { flex: 0 1 auto; display: flex; align-items: center; gap: 6px; max-width: 34%; min-width: 0; color: var(--k-muted); font-size: 14px; font-weight: 700; }
+.duolingo .quick-profile svg.k-i { flex: none; width: 18px; height: 18px; }
+.duolingo .quick-host { flex: 1; text-align: left; }
+.duolingo :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.duolingo .quick-copy { position: relative; right: auto; flex: none; display: grid; place-items: center; width: 26px; height: 26px; color: var(--k-muted); }
+.duolingo .quick-copy svg.k-i { grid-area: 1 / 1; width: 20px; height: 20px; opacity: 1; }
+.duolingo .quick-copy .k-copied { opacity: 0; }
+.duolingo .quick-go { flex: none; display: flex; align-items: stretch; gap: 0; max-width: 45%; height: 36px; margin-bottom: var(--lip); padding: 0; overflow: visible; border-radius: 12px; background: var(--btn); box-shadow: 0 var(--lip) 0 var(--btn-lip); color: var(--on-btn); }
+.duolingo .quick-go button { flex: none; height: auto; padding: 0; border-radius: 12px; background: none; color: inherit; font: 800 14px/20px var(--k-font); }
+.duolingo .quick-go button[m-hover] { background: rgb(255 255 255 / 22%); }
+.duolingo .quick-go:has(button:active) { transform: translateY(var(--lip)); box-shadow: none; }
+.duolingo .quick-go .quick-open { flex: 0 1 auto; display: flex; align-items: center; gap: 9px; min-width: 0; padding: 0 12px 0 16px; }
+.duolingo .quick-open b { font-weight: 900; color: inherit; }
+.duolingo.quick-bar-root .quick-open kbd { flex: none; box-sizing: border-box; min-width: 22px; margin: 0; padding: 0 5px; border: 2px solid currentColor; border-radius: 7px; background: none; color: inherit; font: 800 12px/18px var(--k-font); opacity: 1; }
+.duolingo.quick-bar-root .quick-go .quick-more { display: grid; place-items: center; width: 34px; border: 0; box-shadow: inset 2px 0 0 var(--btn-lip); border-radius: 0 12px 12px 0; }
+.duolingo .quick-go .quick-open:not(:only-child) { border-radius: 12px 0 0 12px; }
+.duolingo .quick-more svg.k-i { width: 18px; height: 18px; color: inherit; opacity: 1; }
+/* Its spaces, typed in. */
+.duolingo.quick-bar-root .quick-bar-menu { position: absolute; top: 0; right: 10px; display: flex; flex-direction: column; box-sizing: border-box; width: 276px; max-height: calc(100% - 10px); margin: 0; padding: 0; gap: 0; overflow: hidden; border: 2px solid var(--swan); border-bottom-width: 6px; border-radius: 16px; background: var(--snow); box-shadow: none; color: var(--k-fg); }
+.duolingo .quick-find { flex: none; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 0 0 14px; border-bottom: 2px solid var(--swan); }
+.duolingo .quick-find > svg.k-i { flex: none; width: 20px; height: 20px; margin: 0; color: var(--k-muted); }
+.duolingo .quick-find input { flex: 1; min-width: 0; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; box-shadow: none; color: inherit; caret-color: var(--accent); font: 700 15px/20px var(--k-font); }
+.duolingo .quick-find input::placeholder { color: var(--k-muted); opacity: 1; }
+.duolingo .quick-find button { flex: none; display: grid; place-items: center; width: 34px; height: 32px; margin-right: 6px; padding: 0; border: 0; border-radius: 9px; color: var(--k-muted); }
+.duolingo .quick-find button[m-hover] { background: var(--k-hover); }
+.duolingo .quick-find .quick-more svg.k-i { scale: 1 -1; }
+.duolingo .quick-list { min-height: 0; padding: 6px; overflow-y: auto; scrollbar-width: none; }
+.duolingo .quick-list .quick-menu-item { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: 44px; padding: 0 10px; border: 0; border-radius: 12px; background: none; color: inherit; font: 800 15px/20px var(--k-font); text-align: left; }
+.duolingo .quick-list .quick-menu-item.chosen { background: var(--pick); box-shadow: inset 0 0 0 2px var(--pick-line); color: var(--key); }
+/* (Its color: a coin, its sign on it.) */
+.duolingo .quick-tile { flex: none; display: grid; place-items: center; width: 28px; height: 25px; margin-bottom: 3px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #ffffff 9px, transparent 9.5px), var(--row-color, #888888); box-shadow: 0 3px 0 color-mix(in srgb, var(--row-color, #888888) 78%, #000000); color: #3c3c3c; font-size: 11px; line-height: 1; }
+.duolingo .iconless > .quick-tile { background: var(--row-color, #888888); }
+.duolingo .iconless > .quick-tile::after { content: none; }
+.duolingo .quick-none { margin: 0; padding: 18px; color: var(--k-muted); text-align: center; }
+@media (max-width: 560px) { .duolingo :is(.quick-open kbd, .quick-profile) { display: none; } }

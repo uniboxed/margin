@@ -422,6 +422,7 @@ for (const [engineName, engine] of ENGINES) {
         crowd: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         'one-ui': { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         dots: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
+        duolingo: { variant: 'wheel', sliders: [] },
         fluent: { variant: 'wheel', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         gray: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         linear: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },

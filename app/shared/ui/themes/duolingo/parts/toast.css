@@ -1,0 +1,23 @@
+/* A toast: the bar an answer gets, up from the foot of the page and as wide as it. Green with a tick where something was done
+   that can be undone; blue for a word in passing. */
+.duolingo .toast-slot { position: fixed; z-index: 60; top: auto; right: var(--card-far); bottom: var(--card-inset); left: var(--card-left); display: block; width: auto; max-width: none; padding: 0; overflow: clip; border-radius: 0 0 var(--card-radius) var(--card-radius); pointer-events: none; transform: none; }
+.duolingo[data-side="right"] .toast-slot { right: var(--card-left); left: var(--card-far); }
+.arcadia.duolingo[m-sidebar-fixed] .toast-slot { right: 0; bottom: 0; left: 0; }
+.arcadia.look-lid.duolingo:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .toast-slot { top: auto; }
+.duolingo .toast-pill { --say: light-dark(#ddf4ff, #202f36); --say-ink: light-dark(#0d6ea0, #5fcbff); --say-c: var(--macaw); display: flex; align-items: center; gap: 16px; box-sizing: border-box; min-height: 74px; max-width: none; padding: 12px 24px; border-radius: 0; background: var(--say); box-shadow: 0 24px 0 var(--say); color: var(--say-ink); font: 800 19px/25px var(--k-font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+.duolingo .toast-pill:has(.toast-action) { --say: var(--right); --say-ink: var(--right-ink); --say-c: var(--owl); }
+.duolingo .d-mark { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: light-dark(#ffffff, #131f24); color: var(--say-c); }
+.duolingo .d-mark svg.k-i { width: 30px; height: 30px; }
+.duolingo .toast-pill:not(:has(.toast-action)) .d-done, .duolingo .toast-pill:has(.toast-action) .d-said { display: none; }
+.duolingo .toast-text { flex: 1; min-width: 0; }
+.duolingo .toast-action { flex: none; min-width: 120px; height: 44px; margin: 0 0 var(--lip); padding: 0 20px; border: 0; border-radius: 12px; background: var(--btn); box-shadow: 0 var(--lip) 0 var(--btn-lip); color: var(--on-btn); font: 800 15px/20px var(--k-font); letter-spacing: .8px; text-transform: uppercase; white-space: nowrap; pointer-events: auto; }
+.duolingo .toast-action:hover { background: color-mix(in srgb, var(--btn) 88%, #ffffff); }
+.duolingo .toast-action:active { transform: translateY(var(--lip)); box-shadow: none; }
+.duolingo .toast-action:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }
+@media (max-width: 560px) { .duolingo .toast-pill { gap: 12px; padding: 10px 14px; font-size: 16px; line-height: 21px; } .duolingo .d-mark { width: 38px; height: 38px; } .duolingo .toast-action { min-width: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .duolingo .toast-pill { animation: duolingo-answer 240ms linear; }
+  .duolingo .d-mark { animation: duolingo-pop 300ms linear 90ms backwards; }
+}
+/* (Its own curve, a little past the place and back, written out.) */
+@keyframes duolingo-answer { 0% { transform: translateY(100%); } 22% { transform: translateY(52%); } 44% { transform: translateY(12%); } 62% { transform: translateY(-7%); } 80% { transform: translateY(-5%); } 100% { transform: none; } }

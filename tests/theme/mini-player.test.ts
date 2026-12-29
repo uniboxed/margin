@@ -36,6 +36,7 @@ const PLAYERS: Record<string, number[]> = {
   pixel: [36, 72],
   aero: [84, 83],
   dots: [80, 80],
+  duolingo: [48, 92, 1],
   dos: [60, 40],
   material: [56, 100, 1],
   fluent: [56, 96, 1],

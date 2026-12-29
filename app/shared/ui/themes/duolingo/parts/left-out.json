@@ -1,0 +1,47 @@
+{
+  "sidebar": {
+    "[m-library-swipe]": "looks/across.css says it for a look with a lid on the page: the column fades where it stands, the lid stays"
+  },
+  "top": {
+    "class=\"nav\"": "Back, Forward and Reload stand in the page's own head (parts/sidebar.html), and there they have the class",
+    "prefers-reduced-motion": "nothing slides or fades in it: a coin goes down at once and comes up at once",
+    "[m-library-swipe]": "the window's three coins fade with the rest of the column (looks/across.css); the Library brings its own",
+    "[data-sidebar]": "the row is the same docked and out over the page: the page's head is where Back and Forward stay"
+  },
+  "favorites": {
+    "[data-sidebar]": "the path is the same docked, hidden and out over the page",
+    "[m-page-toolbar]": "the path is the same with Margin's toolbar over the page"
+  },
+  "title": {
+    "prefers-reduced-motion": "nothing slides or fades in it: its buttons are there at once and gone at once",
+    "[data-sidebar]": "the banner is the same docked, hidden and out over the page",
+    "[m-page-toolbar]": "the banner is the same with Margin's toolbar over the page"
+  },
+  "update": {
+    "prefers-reduced-motion": "nothing slides or fades in it: its button goes down at once and comes up at once"
+  },
+  "bottom": {
+    "[m-list-more]": "the foot always has its thick line, with more rows under it or none",
+    "prefers-reduced-motion": "its signs don't move: a press goes down at once and comes up at once",
+    "prefers-color-scheme": "its colors are written for light and dark at once, with light-dark()"
+  },
+  "library": {
+    "[aria-checked]": "a card's colors to choose are the same balls as in Create a Space (parts/create-space.css), with the ring round the chosen one"
+  },
+  "palette": {
+    ".folder": "a folder's name has the blue folder before it, in the same frame as a space's",
+    "prefers-color-scheme": "its signs are drawn in colors that hold on both grounds; the rest is light-dark()",
+    "[m-appearance]": "its signs are drawn in colors that hold on both grounds; the rest is light-dark()",
+    ".dark-ink": "the chosen answer is pale with words in the accent's own dark or light shade; what's on a site's full color is black or white by that color alone"
+  },
+  "prompt": {
+    ":focus-visible": "its buttons are a notice's (parts/notice.css), which has this state for both",
+    ":active": "its buttons are a notice's (parts/notice.css), which go down for both"
+  },
+  "page-toolbar": {
+    "prefers-reduced-motion": "nothing slides or fades in it: its signs go down at once and come up at once"
+  },
+  "split": {
+    "prefers-reduced-motion": "nothing slides or fades in it: a pane's line changes at once"
+  }
+}

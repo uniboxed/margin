@@ -1,0 +1,34 @@
+/* A Boost: a unit's banner in purple with its name, thick fields under it, samples in boxes. */
+@layer margin-boosts {
+  :host { font: 700 14px/20px var(--k-font); }
+  .ui-bar { border-bottom: 0; background: #ce82ff; color: #2b0047; box-shadow: 0 4px 0 #a568cc; }
+  .ui-bar .ui-title, .ui-bar .ui-close, .ui-bar .ui-tool { color: inherit; }
+  .ui-bar :is(.ui-close, .ui-tool):hover { background: rgb(255 255 255 / 28%); color: inherit; }
+  .ui-bar .ui-title { font: 800 16px/22px var(--k-font); }
+  /* (No bar at the side: the banner goes from edge to edge, as every unit's does.) */
+  ::-webkit-scrollbar { display: none; }
+  .ui-list { font: 700 14px/20px var(--k-font); }
+  .ui-tabs { gap: 4px; }
+  .ui-window nav { background: none; box-shadow: none; }
+  .ui-tab, .ui-tab i { border-radius: 10px; }
+  .ui-tab { min-width: 0; padding: 0; }
+  /* (The balls 17 px, what's pressed as wide as there is room for.) */
+  .tones { gap: 0; }
+  .tones .ui-tab i { width: 17px; height: 17px; }
+  .tones .ui-tab { min-height: 0; aspect-ratio: 1; border-radius: 50%; background: none; box-shadow: none; }
+  .tones .ui-tab.ui-on { background: none; box-shadow: none; }
+  .tones .ui-tab.ui-on i { box-shadow: 0 0 0 2px var(--snow), 0 0 0 4px var(--pick-line); }
+  .samples .ui-tab { min-height: 30px; border-radius: 8px; }
+  .ui-select { width: 146px; max-width: 100%; min-height: 36px; padding: 0 28px 0 10px; border: 2px solid var(--swan); border-radius: 12px; background: var(--arrow) right 7px center / 16px 16px no-repeat, var(--polar); opacity: 1; }
+  .ui-note { font: 700 13px/18px var(--k-font); }
+  .ui-card { border: 2px solid var(--swan); border-radius: 14px; box-shadow: none; }
+  .ui-field + button { min-height: 38px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--snow); color: var(--key); box-shadow: inset 0 0 0 2px var(--swan), 0 2px 0 var(--swan); font: 800 13px/18px var(--k-font); }
+  .ui-field + button:hover { background: var(--polar); }
+  article.ui-card { background: var(--polar); }
+  .ui-card i, .ui-card i::after { box-shadow: none; }
+  .tools { display: grid; gap: 8px; }
+  .tools .ui-button { font-size: 13px; }
+  .ui-foot { gap: 10px; padding: 12px; border-top: 2px solid var(--swan); }
+  .ui-close svg { width: 24px; height: 24px; padding: 0; border-radius: 0; background: none; }
+  .ui-close path { stroke: none; }
+}

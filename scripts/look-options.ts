@@ -71,6 +71,9 @@ export const OPTION_FINDS: Readonly<Record<string, string>> = {
   'omarchy.name': 'a space in the bar as .chip with .chip-n, .chip-front, .chip-name and .chip-icon in it',
   'ubuntu.dock': 'the Dock as .margin-sidebar > .dock, as wide as --u-dock, its icons in .dock-fit',
   'ubuntu.pattern': 'the wallpaper as --u-wall, its last layer linear-gradient(118deg, …), drawn on .wall',
+  'duolingo.button': 'the thick button\'s color, its edge and its letters as --btn, --btn-lip and --on-btn',
+  'duolingo.path': 'how much lower every other favorite is as --wave',
+  'duolingo.counters': 'the counters as .d-counts in the page\'s head (parts/sidebar.html)',
   'aero.lights': 'its light as .margin-sidebar::before and .margin-sidebar .top::before',
 };
 /** What option `o` finds in theme `id`. */

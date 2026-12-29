@@ -8,7 +8,8 @@ import { hexToRgb, lerp, oklch, oklchOf, rgbToHex } from './color.ts';
 
 export type OwnId = 'palette' | 'pattern' | 'dot' | 'front' | 'name' | 'letters' | 'glass' | 'lights' | 'header' | 'button' | 'tilecolor' | 'sites' | 'thinner' | 'panel' | 'highlight' | 'dock' | 'finish' | 'daylight'
   | 'workspace' | 'display' // (NeXTSTEP's)
-  | 'lines' | 'keys'; // (MS-DOS's)
+  | 'lines' | 'keys' // (MS-DOS's)
+  | 'path' | 'counters'; // (Duolingo's)
 /** The option ids of single themes, each kept as a word. */
 export type OwnChosen = Partial<Record<OwnId, string>>;
 /** A color (oklch, and as it's written: `#rrggbb`) as this scheme has it; null: as it is. */
@@ -262,7 +263,22 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
       own('none', 'None', (css) => `${css}.vercel .margin-sidebar .v-dot{display:none!important}`)] },
     { id: 'letters', name: 'Addresses and numbers', choices: [own(null, 'In Geist Mono'), own('same', 'As the rest', (css) => decl(css, ['--mono'], () => 'var(--k-font)'))] },
   ],
+  duolingo: [
+    { id: 'button', name: 'Button color', choices: [own(null, 'Green'), thick('blue', 'Blue', '#1cb0f6,#49c0f8', '#1899d6,#1899d6', '#04293c,#131f24'), thick('purple', 'Purple', '#ce82ff,#ce82ff', '#a568cc,#a568cc', '#2d0a47,#131f24'), thick('orange', 'Orange', '#ff9600,#ffab33', '#cd7900,#d79433', '#3d2000,#131f24'),
+      own('space', 'The space’s color', buttons('var(--space-color)', 'color-mix(in srgb,var(--space-color) 78%,#000000)', 'oklch(from var(--space-color) clamp(.2,calc((.6 - l) * 1000),1) clamp(0,calc((l - .6) * 1000),min(c,.07)) h)'))] },
+    { id: 'path', name: 'Favorites’ path', choices: [own(null, 'Winding'), own('straight', 'Straight', (css) => decl(css, ['--wave'], () => '0px'))] },
+    { id: 'counters', name: 'Counters over the page', help: 'Tabs, what’s playing and downloads.', choices: [own(null, 'On'), own('off', 'Off', (css) => `${css}.arcadia.duolingo .margin-sidebar .d-counts{display:none}`)] },
+  ],
 };
+/** Duolingo's thick button: its color, the edge it stands on, its letters. */
+function buttons(color: string, edge: string, letters: string) {
+  const to: Record<string, string> = { '--btn': color, '--btn-lip': edge, '--on-btn': letters };
+  return (css: string) => decl(css, Object.keys(to), (_, name) => to[name]);
+}
+/** The same in one of its named colors, each `light,dark`. */
+function thick(value: string, name: string, color: string, edge: string, letters: string): Choice {
+  return own(value, name, buttons(`light-dark(${color})`, `light-dark(${edge})`, `light-dark(${letters})`));
+}
 /** Ubuntu's dock in the middle of its edge, 10 px from it, round, no longer than what's in it. */
 const DOCKED = '.arcadia.ubuntu:not([data-sidebar="hidden"],[data-sidebar="peek"])';
 const FLOATING = `${DOCKED}{--u-dock:calc(var(--k-tile) + 18px);--u-dock-in:calc(var(--k-tile) + 8px)}${DOCKED} .margin-sidebar>.dock{left:10px;top:calc(50% + var(--k-strip) / 2);bottom:auto;width:var(--u-dock-in);max-height:calc(100% - var(--k-strip) - 20px);translate:0 -50%;border:0;border-radius:22px}`
