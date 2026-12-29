@@ -228,16 +228,16 @@ impl Library {
     /// writes it. The session's own is
     /// [`crate::session::Session::state_text`].
     pub fn state_text(&self, open: Option<(i64, &[crate::session::LiveRow])>, tail: &str) -> String {
-        self.state_text_for(open, tail, true)
+        self.state_text_for(open, tail, super::commands::Platform::default())
     }
 
-    /// [`Library::state_text`] on a platform that can open another Margin window or not (`new_windows`: New Window's
-    /// command greyed where it can't, commands.rs).
+    /// [`Library::state_text`] on a platform that can't open another Margin window, or whose window can be in full screen
+    /// (commands.rs `Platform`: New Window greyed, Full Page called Full Screen).
     pub fn state_text_for(
         &self,
         open: Option<(i64, &[crate::session::LiveRow])>,
         tail: &str,
-        new_windows: bool,
+        platform: super::commands::Platform,
     ) -> String {
         let compare = &*self.compare;
         let (state, parts, picks) = self.cached(|c| {
@@ -249,7 +249,7 @@ impl Library {
         let rows: Vec<(&crate::session::LiveRow, &super::state::Item)> = open
             .map(|(_, rows)| rows.iter().filter_map(|r| state.kept.get(&r.item).map(|k| (r, &**k))).collect())
             .unwrap_or_default();
-        let commands = super::commands::text_for(&state, open.map(|(w, _)| w), &rows, new_windows);
+        let commands = super::commands::text_for(&state, open.map(|(w, _)| w), &rows, platform);
         // (What the command bar learned, for the page's ranking, its weights at the clock's now: only when there's
         // something. The clock, not the host's: a draw calls nothing out.)
         let learned = self.learned.borrow_mut().text(crate::time::now_ms());

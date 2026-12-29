@@ -539,6 +539,9 @@ pub struct Options {
     /// The platform can open another Margin window (the Mac's ⌘N): the command bar's New Window (library/commands.rs)
     /// runs; Windows has one Margin window yet, so it's greyed there.
     pub new_windows: bool,
+    /// Margin's window is always over the display (the Mac): the command bar's Full Page, called Full Screen where the
+    /// window can be in full screen (Windows).
+    pub page_alone: bool,
     /// Safari's windows made before their pages are asked for (the Mac's Desktop windows, HostSafari.swift): one with no
     /// page yet is a blank one, one asked for is never given up for another pick (it's the next one's), a profile's first
     /// pane window with nothing open in it is kept, and Safari starts behind an app already shown too.
@@ -572,6 +575,7 @@ impl Default for Options {
             any_browser_profile: false,
             item_band: None,
             new_windows: true,
+            page_alone: true,
             ready_ahead: false,
         }
     }
@@ -614,6 +618,7 @@ impl Options {
             any_browser_profile: b("anyBrowserProfile", was.any_browser_profile),
             item_band: json::num(v.get("itemBand")).filter(|b| b.is_finite() && *b >= 0.0).or(was.item_band),
             new_windows: b("newWindows", was.new_windows),
+            page_alone: b("pageAlone", was.page_alone),
             ready_ahead: b("readyAhead", was.ready_ahead),
         }
     }
@@ -1320,8 +1325,11 @@ impl Session {
     /// `window`: the one that draws it (its own item in front); None: the one hosting.
     pub fn state_text(&self, library: &crate::library::Library, tail: &str, window: Option<i64>) -> String {
         let plan = self.0.live_plan(window, &mut |item| library.keeps(item));
-        let new_windows = self.0.options.borrow().new_windows;
-        library.state_text_for(plan.as_ref().map(|(w, rows)| (*w, rows.as_slice())), tail, new_windows)
+        let platform = {
+            let o = self.0.options.borrow();
+            crate::library::commands::Platform { new_windows: o.new_windows, page_alone: o.page_alone }
+        };
+        library.state_text_for(plan.as_ref().map(|(w, rows)| (*w, rows.as_slice())), tail, platform)
     }
 
     /// The windows of a copy's Margin draws (`drawn`'s `hosted`).

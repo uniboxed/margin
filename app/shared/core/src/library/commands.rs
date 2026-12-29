@@ -300,15 +300,29 @@ pub struct Front<'a> {
     pub row: i64,
 }
 
+/// What the platform says of Margin's window there.
+#[derive(Clone, Copy, Debug)]
+pub struct Platform {
+    /// It can open another one (New Window, the Mac's ⌘N).
+    pub new_windows: bool,
+    /// Always over the display, so what its third button and the command bar bring is the page alone (the Mac); else
+    /// the window in full screen, called that (Windows).
+    pub page_alone: bool,
+}
+impl Default for Platform {
+    fn default() -> Self {
+        Platform { new_windows: true, page_alone: true }
+    }
+}
+
 /// What a window's commands are made of: the window, the item in front (none: the commands on an item can't run),
-/// the open rows (their sound: Mute All, Unmute All), and whether the platform can open another Margin window (New
-/// Window: the Mac's ⌘N; Windows has one Margin window yet).
+/// the open rows (their sound: Mute All, Unmute All), and what the platform can.
 #[derive(Clone, Copy, Debug)]
 pub struct Window<'a> {
     pub id: Option<i64>,
     pub front: Option<Front<'a>>,
     pub rows: &'a [(&'a LiveRow, &'a Item)],
-    pub new_windows: bool,
+    pub platform: Platform,
 }
 
 /// The space a window shows (state/model.ts `activeSpaceId`): its own when the state has it, else the first.
@@ -663,9 +677,16 @@ pub fn commands(s: &LibState, w: Window<'_>) -> Vec<Command> {
 
     // Margin's window, sidebar, spaces, Library and Settings.
     out.push(plain("toggle-sidebar", true, vec![("sidebar.toggle", Value::Null)]));
-    out.push(plain("full-page", true, vec![("window.fullscreen", Value::Null)]));
-    out.push(plain("new-window", w.new_windows, vec![("window.new", Value::Null)]));
-    out.push(plain("close-window", w.new_windows, vec![("window.close", Value::Null)]));
+    out.push(make(Make {
+        spec: entry("full-page"),
+        of: None,
+        title: (!w.platform.page_alone).then_some("Full Screen"),
+        key: None,
+        on: true,
+        run: vec![("window.fullscreen", Value::Null)],
+    }));
+    out.push(plain("new-window", w.platform.new_windows, vec![("window.new", Value::Null)]));
+    out.push(plain("close-window", w.platform.new_windows, vec![("window.close", Value::Null)]));
     out.push(plain("view-history", true, vec![("activity.history", Value::Null)]));
     out.push(plain("recent-media", true, vec![("activity.media", Value::Null)]));
     out.push(plain("recent-downloads", true, vec![("activity.downloads", Value::Null)]));
@@ -726,14 +747,13 @@ pub fn command_json(c: &Command) -> Value {
 /// its row `row`; null: none in front) and the rows ([`commands`], each [`command_json`]), on a platform that can open
 /// another Margin window (the Mac's).
 pub fn text(s: &LibState, window: Option<i64>, rows: &[(&LiveRow, &Item)]) -> String {
-    text_for(s, window, rows, true)
+    text_for(s, window, rows, Platform::default())
 }
 
-/// [`text`] on a platform that can open another Margin window or not (`new_windows`).
-pub fn text_for(s: &LibState, window: Option<i64>, rows: &[(&LiveRow, &Item)], new_windows: bool) -> String {
+/// [`text`] on a platform that says otherwise.
+pub fn text_for(s: &LibState, window: Option<i64>, rows: &[(&LiveRow, &Item)], platform: Platform) -> String {
     let front = front_of(rows);
-    let list: Vec<Value> =
-        commands(s, Window { id: window, front, rows, new_windows }).iter().map(command_json).collect();
+    let list: Vec<Value> = commands(s, Window { id: window, front, rows, platform }).iter().map(command_json).collect();
     let body = json!({
         "item": front.map(|f| &*f.item.id),
         "row": front.map(|f| f.row),

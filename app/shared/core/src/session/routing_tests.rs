@@ -978,8 +978,14 @@ fn new_window_greyed_where_the_platform_has_one_margin_window() {
         v["commands"]["list"].as_array().unwrap().iter().find(|c| c["id"] == "new-window").map(|c| c["on"].clone())
     };
     assert_eq!(new_window(&s), Some(json!(true)), "the Mac's: ⌘N's window");
-    s.input(&json!({ "type": "options", "options": { "newWindows": false } }));
+    let full_page = |s: &Session| {
+        let v: Value = serde_json::from_str(&s.state_text(&lib.lib, "", None)).unwrap();
+        v["commands"]["list"].as_array().unwrap().iter().find(|c| c["id"] == "full-page").map(|c| c["title"].clone())
+    };
+    let mac = full_page(&s);
+    s.input(&json!({ "type": "options", "options": { "newWindows": false, "pageAlone": false } }));
     assert_eq!(new_window(&s), Some(json!(false)));
+    assert_ne!(full_page(&s), mac, "a window that can be in full screen: Full Screen, no Full Page");
 }
 
 /// A hosted item's row follows its page, as in Arc: the page's title and address (each `visit`, history kept or not), the

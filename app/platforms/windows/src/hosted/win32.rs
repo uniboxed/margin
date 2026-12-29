@@ -3034,6 +3034,8 @@ pub fn run(login: bool, link: Option<String>) -> i32 {
         "itemWindowType": "popup",
         // (New Window: Ctrl+N, the command bar's, the page's.)
         "newWindows": true,
+        // (Its window can be in full screen, so the command bar's row for it is called that.)
+        "pageAlone": false,
     });
     let session = Session::new(Box::new(WinPorts(desk.clone())), Box::new(LibRef(library.clone())), &options);
     library.set_sink(Some(session.sink()));
