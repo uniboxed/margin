@@ -73,7 +73,7 @@ fn play(name: &str, text: &str, long: usize) {
     let mut out: std::collections::VecDeque<Out> = w.begin().into();
     let mut heard: std::collections::VecDeque<Heard> = Default::default();
     for (n, line) in text.lines().enumerate().skip(1) {
-        let at = format!("{name}:{} {}", n + 1, &line.chars().take(90).collect::<String>());
+        let at = format!("{name}:{} {}", n + 1, line.chars().take(90).collect::<String>());
         let rest = line.get(2..).unwrap_or("");
         match line.chars().next().unwrap_or('#') {
             '?' => out.extend(w.ask(&Question { whole: rest.into(), wish: rest.into(), ..Question::default() })),

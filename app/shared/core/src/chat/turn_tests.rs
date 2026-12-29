@@ -836,6 +836,25 @@ fn one_that_says_only_in_its_own_lines_whether_its_signed_in_is_opened_to_see() 
 }
 
 #[test]
+fn a_program_that_hangs_when_its_looked_at_holds_nobody_up() {
+    let mut s = Stage::new(&["claude", "codex"]);
+    s.send("Hello there you");
+    let calls: Vec<u64> = s.started.iter().map(|c| c["start"].as_u64().unwrap()).collect();
+    assert_eq!(calls.len(), 2);
+    s.wait(20_000.0);
+    s.page(json!({ "line": calls[0], "text": "2.1.358 (Claude Code)\n" }));
+    s.page(json!({ "ended": calls[0], "code": 0 }));
+    let status = s.program();
+    s.wait(10_000.0);
+    s.page(json!({ "timer": "look" }));
+    assert_eq!(s.ended, [calls[1]], "the one that said nothing");
+    assert_eq!((s.m.stands["chatgpt"].at.clone(), s.timers["look"]), (At::Unsure, 20_000));
+    s.page(json!({ "line": status, "text": CLAUDE_READY }));
+    s.page(json!({ "ended": status, "code": 0 }));
+    assert_eq!(s.card("permission")["kind"], "permission", "and the question goes on");
+}
+
+#[test]
 fn a_wish_that_cant_be_done_becomes_a_letter_the_person_sends() {
     let mut s = Stage::ready();
     s.send("I want tabs on the moon");

@@ -19,7 +19,7 @@ fn whats_the_persons_is_taken_out() {
 #[test]
 fn a_part_of_a_word_isnt_a_name() {
     assert_eq!(clean("The planets and a plan", &["plan".into()]), "The planets and a …");
-    assert_eq!(clean("İstanbul İSTANBUL", &["istanbul".into()]).is_empty(), false);
+    assert!(!clean("İstanbul İSTANBUL", &["istanbul".into()]).is_empty());
     assert_eq!(clean("a … b", &["… b x".into()]), "a … b");
 }
 

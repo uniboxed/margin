@@ -116,6 +116,13 @@ pub enum Job {
     Usage,
 }
 
+impl Job {
+    /// It asks something and ends: no download, no installer, no page a person has to finish.
+    pub fn is_short(self) -> bool {
+        matches!(self, Job::Version | Job::Status | Job::Signer | Job::Usage)
+    }
+}
+
 /// What a call came to.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Next {

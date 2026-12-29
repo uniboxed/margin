@@ -65,6 +65,9 @@ const SILENT: f64 = 60_000.0;
 const STOP_WAIT: f64 = 5_000.0;
 /// A question of Margin's nobody answers is a no.
 const QUESTION_WAIT: f64 = 600_000.0;
+/// A short call (which version, is it signed in, how much is used) is given up after this long: nobody waits for one that
+/// hangs.
+const LOOK_MAX: f64 = 30_000.0;
 /// The program is ended this long after the last answer.
 const QUIET: f64 = 120_000.0;
 /// A program's own memory of a talk grows with each question: after so much a new one begins.
@@ -99,6 +102,8 @@ struct Standing {
     at: At,
     program: Option<String>,
     job: Option<(u64, Job)>,
+    /// When that call began.
+    called: f64,
     heard: String,
     /// It was got from here, and what's found out next follows from that.
     got: bool,
@@ -200,7 +205,7 @@ struct Doing {
 }
 
 enum What {
-    Step { step: Box<Checked>, plan: Plan, tool: Option<Value> },
+    Step { step: Box<Checked>, plan: Box<Plan>, tool: Option<Value> },
     Read { title: String, tool: Option<Value> },
     Undo { turn: u64, ids: Vec<String>, tool: Option<Value>, step: bool },
 }
@@ -720,7 +725,11 @@ impl Machine {
         };
         self.last += 1;
         s.job = Some((self.last, job));
+        s.called = w.now;
         s.heard.clear();
+        if job.is_short() {
+            out.push(timer("look", LOOK_MAX));
+        }
         let mut env = p
             .tool
             .as_ref()
@@ -1760,7 +1769,12 @@ impl Machine {
                         }
                         let requests = plan.requests.clone();
                         self.doing_words(Some(&format!("{}…", cut(&plan.say, 60))));
-                        self.carry_out(n, requests, What::Step { step: Box::new(step), plan, tool: todo.tool }, out);
+                        self.carry_out(
+                            n,
+                            requests,
+                            What::Step { step: Box::new(step), plan: Box::new(plan), tool: todo.tool },
+                            out,
+                        );
                         // (Nothing to carry out: done with the showing.)
                         self.carried_out(w, out);
                     }
@@ -2509,6 +2523,40 @@ impl Machine {
                     self.give_up("That took too long, so I stopped.", w, out);
                 } else {
                     out.push(timer("turn", left));
+                }
+            }
+            "look" => {
+                let mut left: Option<f64> = None;
+                let mut late = Vec::new();
+                for (id, s) in self.stands.iter_mut() {
+                    let Some((call, job)) = s.job.filter(|(_, job)| job.is_short()) else { continue };
+                    let more = LOOK_MAX - (w.now - s.called);
+                    if more > 500.0 {
+                        left = Some(left.map_or(more, |l| l.min(more)));
+                    } else {
+                        out.push(json!({ "end": call }));
+                        s.job = None;
+                        s.heard.clear();
+                        late.push((*id, job));
+                    }
+                }
+                if let Some(more) = left {
+                    out.push(timer("look", more));
+                }
+                for (id, job) in late {
+                    let Some(s) = self.stands.get_mut(id) else { continue };
+                    match job {
+                        Job::Usage => {
+                            (s.usage.known, s.usage.read_at) = (Known::Failed, w.now);
+                            self.rows = true;
+                        }
+                        // (Nobody said it's its maker's: it's never started.)
+                        Job::Signer => self.is_at(id, At::NotGot, w, out),
+                        _ => {
+                            s.got = false;
+                            self.is_at(id, At::Unsure, w, out);
+                        }
+                    }
                 }
             }
             "signin" => {
