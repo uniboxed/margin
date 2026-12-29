@@ -37,14 +37,13 @@
   :host.site-card .site-tiles button[data-tool=pin] { position: absolute; right: 3px; top: 3px; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border-radius: 10px; background: var(--on); box-shadow: inset 0 0 0 .5px rgb(0 0 0 / 40%); color: var(--on-ink); }
   :host.site-card .site-tiles [data-tool=pin] svg.k-i { width: 13px; height: 13px; }
   :host.site-card .site-tiles button[data-tool=pin]:enabled:is(:hover, :active) { background: #fff; color: #121114; }
-  /* A setting of the site's: its sign on a key, a lamp at the end lit while it's on. */
+  /* A setting of the site's: its sign, and a lamp at the end lit while it's on (the one thing that says so beside its words). */
   :host.site-card button.site-setting { gap: 11px; width: 100%; height: 42px; margin: 0; padding: 0 10px 0 3px; border-radius: 0; background: none; box-shadow: 0 -1px 0 var(--k-line); font-size: 13px; font-weight: 450; line-height: 17px; }
   .site-setting > * { pointer-events: none; }
   .site-setting small { display: block; padding: 0; color: var(--k-muted); font: 500 11.5px/14px var(--tech); opacity: 1; }
   :host.site-card button.site-setting:enabled:hover { background: var(--k-hover); }
   :host.site-card button.site-setting:enabled:active { background: var(--k-press); color: inherit; }
-  :host.site-card button.site-setting svg.k-i { box-sizing: border-box; flex: none; width: 32px; height: 32px; padding: 7px; border-radius: 4px; background: var(--pad-key); box-shadow: var(--pad-up); color: var(--pad-ink); }
-  :host.site-card button.site-setting[aria-pressed=false] svg.k-i { background: var(--key); box-shadow: var(--up); color: var(--k-fg); }
+  :host.site-card button.site-setting svg.k-i { box-sizing: border-box; flex: none; width: 32px; height: 32px; padding: 7px; background: none; box-shadow: none; color: inherit; opacity: 1; }
   :host.site-card .site-setting[aria-pressed] { color: inherit; }
   :host.site-card .site-setting[aria-pressed]::after { content: ""; flex: none; position: static; width: 7px; height: 7px; margin: 0 0 0 auto; border-radius: 50%; background: var(--off); box-shadow: var(--lamp-in); }
   :host.site-card .site-setting[aria-pressed=true]::after { background: var(--on); box-shadow: 0 0 5px var(--on), inset 0 0 0 .5px rgb(0 0 0 / 25%); }
