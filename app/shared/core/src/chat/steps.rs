@@ -439,6 +439,29 @@ impl Checked {
     }
 }
 
+/// Resolve "new" before checking the id's kind, counting affected pages or asking for permission.
+pub fn resolve_new(raw: &mut Object, id: &str) {
+    let Some(row) = json::string(raw.get("do")).and_then(step) else { return };
+    for &(key, holds, _) in row.fields {
+        if !matches!(holds, Holds::Id(_) | Holds::Ids(..) | Holds::Place(..))
+            && !matches!((row.name, key), ("open", "what") | ("make_space", "open"))
+        {
+            continue;
+        }
+        let Some(value) = raw.get_mut(key) else { continue };
+        let replace = |v: &mut Value| {
+            if v.as_str().is_some_and(|s| s.trim() == "new") {
+                *v = id.into();
+            }
+        };
+        if let Some(list) = value.as_array_mut() {
+            list.iter_mut().for_each(replace);
+        } else {
+            replace(value);
+        }
+    }
+}
+
 /// A step the AI wrote, against the table: in order, or why not, in one line for it.
 pub fn check(raw: &Object, ids: &Ids, world: &World) -> Result<Checked, String> {
     let name = json::string(raw.get("do")).unwrap_or("");
@@ -529,10 +552,6 @@ fn plain(word: &str) -> String {
 fn held(holds: Holds, value: &Value, ids: &Ids) -> Result<Value, String> {
     let one_id = |v: &Value, kinds: &[Is]| -> Result<Value, String> {
         let id = v.as_str().map(str::trim).ok_or("isn't an id.")?;
-        // (What the step before made: known once that's done.)
-        if id == "new" {
-            return Ok(id.into());
-        }
         match ids.real(id) {
             Some((is, _)) if kinds.contains(&is) => Ok(id.into()),
             Some(_) => Err(format!("can't be {id}.")),
@@ -627,11 +646,14 @@ pub struct Question {
 /// What the chat knows that decides whether something has to be asked.
 #[derive(Default)]
 pub struct Said {
-    /// The addresses and bare words the person typed in this chat, and which rows they pointed at.
+    /// The words and rows the person gave us for this question.
     pub typed: String,
     pub about: HashSet<String>,
     /// A page was read in this chat: what's in it may be behind the AI's next search.
     pub read: bool,
+    /// Count across steps so a large change split into small steps still asks first.
+    pub opened: usize,
+    pub closed: usize,
 }
 
 /// Whether Margin asks the person before this step, and how. Never softer than a press of the same thing by hand.
@@ -650,7 +672,7 @@ pub fn asks(step: &Checked, ids: &Ids, world: &World, said: &Said) -> Option<Que
                 .map(|k| cut(&k.title, 40))
                 .collect();
             apps.dedup();
-            if items.len() > CLOSED_UNASKED {
+            if said.closed + items.len() > CLOSED_UNASKED {
                 let titles: Vec<String> = items
                     .iter()
                     .take(4)
@@ -673,23 +695,34 @@ pub fn asks(step: &Checked, ids: &Ids, world: &World, said: &Said) -> Option<Que
         }
         "open" | "make_space" => {
             let what = if step.name == "open" { step.list("what") } else { step.list("open") };
-            if what.len() > OPENED_UNASKED {
-                return ask(
-                    format!("Open {} pages?", what.len()),
-                    "They open in the background.",
-                    &format!("Open {} Pages", what.len()),
-                );
-            }
+            let pages = opened(step, ids, world);
+            let mut review = Vec::new();
             for w in what {
                 match reach(w, ids) {
-                    Reach::Address(url) if !known(&url, said, world) => {
-                        return ask("Open this page?".into(), &cut(&url, 300), "Open It");
-                    }
+                    Reach::Address(url) if !known(&url, said, world) => review.push((url, false)),
                     Reach::Search if said.read && !said.typed.to_lowercase().contains(&w.to_lowercase()) => {
-                        return ask("Search the web for this?".into(), &cut(w, 300), "Search");
+                        review.push((w.to_owned(), true));
                     }
                     _ => {}
                 }
+            }
+            if pages == 1
+                && let Some((text, search)) = review.first()
+            {
+                return if *search {
+                    ask("Search the web for this?".into(), text, "Search")
+                } else {
+                    ask("Open this page?".into(), text, "Open It")
+                };
+            }
+            if !review.is_empty() || said.opened + pages > OPENED_UNASKED {
+                let text = review
+                    .into_iter()
+                    .map(|(s, search)| if search { format!("Search for “{s}”") } else { s })
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                let pages = count(pages, "page", "pages");
+                return ask(format!("Open {pages}?"), &text, "Open");
             }
             None
         }
@@ -707,6 +740,19 @@ pub fn asks(step: &Checked, ids: &Ids, world: &World, said: &Said) -> Option<Que
             let of = |kind: Is| {
                 step.list("ids").into_iter().filter(move |id| ids.real(id).is_some_and(|(is, _)| is == kind))
             };
+            let targets = step.list("ids");
+            if targets.len() > 1 && [Is::Space, Is::Easel, Is::Visited].into_iter().any(|k| of(k).next().is_some()) {
+                let lines = targets
+                    .iter()
+                    .map(|id| match ids.real(id) {
+                        Some((Is::Easel, real)) => format!("Easel “{}”", super::carry::easel_name(world, real)),
+                        Some((Is::Visited, _)) => format!("History for {}", named(id)),
+                        Some((Is::Space, _)) => format!("Space “{}”", named(id)),
+                        _ => named(id),
+                    })
+                    .collect::<Vec<_>>();
+                return ask(format!("Delete {} things?", targets.len()), &lines.join("\n"), "Delete");
+            }
             if let Some(space) = of(Is::Space).next() {
                 let name = named(space);
                 let real = ids.real(space).map(|(_, r)| r.to_owned()).unwrap_or_default();
@@ -840,32 +886,44 @@ pub fn reach(what: &str, ids: &Ids) -> Reach {
     Reach::Search
 }
 
+/// A folder stands for as many pages as this step opens from it.
+pub fn opened(step: &Checked, ids: &Ids, world: &World) -> usize {
+    let key = match step.name {
+        "open" => "what",
+        "make_space" => "open",
+        _ => return 0,
+    };
+    let state = world.library.state();
+    step.list(key)
+        .iter()
+        .map(|one| match ids.real(one) {
+            Some((Is::Folder, real)) => {
+                state.pins.iter().filter(|p| p.folder_id.as_deref() == Some(real)).take(20).count()
+            }
+            _ => 1,
+        })
+        .sum()
+}
+
 /// An address that opens by itself: the person typed it, Margin has it, or it's a bare site (nothing can be carried out
 /// in one).
 fn known(url: &str, said: &Said, world: &World) -> bool {
     let Some(parts) = js::url_parts(url) else { return false };
     let bare = matches!(parts.pathname.as_str(), "" | "/") && parts.search.is_empty() && !url.contains(['#', '@']);
     // (A name before the site can carry words too: only a short one is bare.)
-    if bare && parts.hostname.split('.').count() <= 4 && parts.hostname.len() <= 60 {
+    if !said.read && bare && parts.hostname.split('.').count() <= 4 && parts.hostname.len() <= 60 {
         return true;
     }
-    let short = |u: &str| {
-        js::normalize_url(u)
-            .trim_start_matches("https://")
-            .trim_start_matches("http://")
-            .trim_end_matches('/')
-            .to_owned()
-    };
-    let asked = short(url);
-    if said
-        .typed
-        .split_whitespace()
-        .any(|w| short(w.trim_matches(|c: char| "\"'“”()<>,".contains(c)).trim_end_matches('.')) == asked)
-    {
+    // A page identity drops credentials and the fragment. Here both can carry private words.
+    let Ok(asked) = url::Url::parse(url) else { return false };
+    let same = |u: &str| url::Url::parse(u).is_ok_and(|v| v == asked);
+    if said.typed.split_whitespace().any(|w| {
+        let w = w.trim_matches(|c: char| "\"'“”()<>,".contains(c)).trim_end_matches('.');
+        same(w) || (!w.contains("://") && same(&format!("https://{w}")))
+    }) {
         return true;
     }
     let state = world.library.state();
-    let same = |u: &str| short(u) == asked;
     state.kept.values().any(|k| same(&k.url))
         || state.pins.iter().any(|p| same(&p.url))
         || state.favorites.iter().any(|f| same(&f.url))
@@ -1207,7 +1265,9 @@ pub fn place(action: &str) -> Option<Place> {
 /// The settings an AI may never change, whatever the facts say: which AI it is and what it may do.
 pub fn off_limits(setting: &str) -> bool {
     let low = setting.to_lowercase();
-    ["ask", "ai.", "brief", "intelligence"].iter().any(|k| low.starts_with(k)) || low == "ai"
+    ["ask", "ai.", "brief", "intelligence"].iter().any(|k| low.starts_with(k))
+        || low == "ai"
+        || setting.strip_prefix("ai").is_some_and(|s| s.starts_with(char::is_uppercase))
 }
 
 #[cfg(test)]

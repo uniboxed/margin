@@ -61,11 +61,13 @@ pub struct Talk {
     pub name: String,
     pub at: f64,
     pub turns: Vec<Turn>,
+    /// A page was read here. Ask before sending search words from it, even after reopening the talk.
+    pub read: bool,
 }
 
 impl Talk {
     pub fn new(now: f64) -> Talk {
-        Talk { id: format!("c-{}", super::random_word(8)), name: String::new(), at: now, turns: vec![] }
+        Talk { id: format!("c-{}", super::random_word(8)), name: String::new(), at: now, turns: vec![], read: false }
     }
 
     pub fn next(&self) -> u64 {
@@ -88,7 +90,7 @@ impl Talk {
                 json!({ "n": t.n, "who": t.who, "model": t.model, "text": t.text, "about": t.about, "did": did, "end": t.end, "at": crate::protocol::number(t.at) })
             })
             .collect();
-        json!({ "id": self.id, "name": self.name, "at": crate::protocol::number(self.at), "turns": turns })
+        json!({ "id": self.id, "name": self.name, "at": crate::protocol::number(self.at), "turns": turns, "read": self.read })
     }
 
     pub fn from_json(v: &Value) -> Option<Talk> {
@@ -134,6 +136,7 @@ impl Talk {
         };
         Some(Talk {
             id,
+            read: json::boolean(o.get("read")).unwrap_or(true),
             name: text(o, "name"),
             at: json::num(o.get("at")).unwrap_or(0.0),
             turns: json::array(o.get("turns")).into_iter().flatten().filter_map(turn).collect(),

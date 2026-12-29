@@ -254,3 +254,17 @@ fn every_steps_example_is_a_step() {
         }
     }
 }
+
+#[test]
+fn new_is_resolved_before_asking_about_the_step() {
+    let mut raw = object(json!({ "do": "delete", "ids": ["new"] }));
+    assert!(check(&raw, &ids(), &Home::new().world()).is_err());
+    resolve_new(&mut raw, "s1");
+    let home = Home::new();
+    let step = check(&raw, &ids(), &home.world()).unwrap();
+    assert_eq!(asks(&step, &ids(), &home.world(), &Said::default()).unwrap().title, "Delete Home?");
+    let mut raw = object(json!({ "do": "rename", "id": "new", "name": "new" }));
+    resolve_new(&mut raw, "t2");
+    assert_eq!(raw["id"], "t2");
+    assert_eq!(raw["name"], "new");
+}

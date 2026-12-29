@@ -375,7 +375,15 @@ impl Fact {
                 parts.push(format!("{} › {}", self.place, self.name).trim_start_matches(" › ").to_owned());
                 let now = self.value(settings);
                 let same = if *now == self.default { " (the default)" } else { "" };
-                parts.push(format!("now: {}{same}", self.named(now)));
+                // List entries can be sites, custom addresses or profile names. Only their number is public.
+                if !super::steps::off_limits(&self.id) {
+                    let said = if self.form == "list" {
+                        super::count(now.as_array().map_or(0, Vec::len), "entry", "entries")
+                    } else {
+                        self.named(now)
+                    };
+                    parts.push(format!("now: {said}{same}"));
+                }
                 if self.values.is_empty() {
                     parts.push(match self.form.as_str() {
                         "toggle" => "on, off".into(),

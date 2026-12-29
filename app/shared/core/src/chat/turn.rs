@@ -46,7 +46,7 @@ use super::draft::{self, Draft};
 use super::log::{Did, Log, Talk, Turn};
 use super::providers::{self, PROVIDERS, Provider, Speaks, System, provider};
 use super::setup::{self, At, Job, Next};
-use super::state_text::{Form, Ids, Is, Teller, quoted};
+use super::state_text::{Form, Ids, Is, Teller, one_line, quoted};
 use super::steps::{self, Checked, Said};
 use super::usage::{Known, NEARLY, Usage};
 use super::wire::{self, Heard, Launch, Messages, Out, Question, Trouble, Wire};
@@ -168,7 +168,7 @@ struct Now {
     held: String,
     queue: VecDeque<Todo>,
     /// The step Margin asks the person about: its card.
-    asking: Option<(String, Todo, Checked)>,
+    asking: Option<(String, Todo, Checked, Vec<String>)>,
     /// For the AI: what came of this round's steps.
     results: Vec<String>,
     /// It has to hear them: something was looked up, or wasn't done.
@@ -308,6 +308,9 @@ impl Machine {
         let text = |k: &str| json::string(event.get(k)).unwrap_or("");
         let told = |k: &str| json::boolean(event.get(k)) == Some(true);
         if let Some(kind) = json::string(event.get("page")) {
+            if told("private") {
+                return vec![json!({ "page": { "type": "ask", "refused": "Ask doesn’t work in private windows." } })];
+            }
             self.page(kind, event, w, &mut out);
         } else if let Some(n) = id("line") {
             self.printed(n, text("text"), w, &mut out);
@@ -424,11 +427,7 @@ impl Machine {
                     .take(20)
                     .map(str::to_owned)
                     .collect();
-                if json::boolean(o.get("private")) == Some(true) {
-                    out.push(json!({ "page": { "type": "ask", "chat": self.talk.id, "refused": "Ask doesn’t work in private windows." } }));
-                } else {
-                    self.send(text("text"), about, w, out);
-                }
+                self.send(text("text"), about, w, out);
             }
             "ask.stop" => self.stop(w, out),
             "ask.press" => {
@@ -512,13 +511,10 @@ impl Machine {
         self.talk = talk;
         self.ids = Ids::default();
         (self.cards, self.waits) = (vec![], HashMap::new());
-        self.said = Said::default();
+        self.said = Said { read: self.talk.read, ..Said::default() };
         self.meanwhile.clear();
         (self.held, self.waiting, self.sent) = (false, None, None);
         for t in self.talk.turns.clone() {
-            if t.who == "person" {
-                self.said.typed.push_str(&format!("{}\n", t.text));
-            }
             self.done_card(t.n);
             // (Its end was never written: Margin went in the middle of it.)
             if t.who != "person" && t.end.is_none() {
@@ -965,6 +961,7 @@ impl Machine {
             o.ai.id == p.id
                 && o.why == For::Talk
                 && !o.stopping
+                && (!p.works_itself || o.turns == 0)
                 // (One that was asked nothing yet can take any talk: it's told what was said before.)
                 && (o.turns == 0 || (o.talk == self.talk.id && o.upto == known))
                 && o.turns < TURNS_IN_ONE
@@ -1212,7 +1209,11 @@ impl Machine {
                     return self.stopped(w, out);
                 };
                 now.whole = true;
+                let in_block = now.reader.in_block();
                 let pieces = now.reader.end(true);
+                if in_block && pieces.is_empty() && !now.reader.stranger() {
+                    now.wrong.push("The block wasn't closed.".into());
+                }
                 self.pieces(pieces, w, out);
                 self.proceed(w, out);
             }
@@ -1290,8 +1291,12 @@ impl Machine {
             self.close_card(&id, "");
         }
         let n = self.talk.next();
-        self.said.typed.push_str(&format!("{text}\n"));
-        self.said.about.extend(about.iter().cloned());
+        self.said = Said {
+            typed: text.clone(),
+            about: about.iter().cloned().collect(),
+            read: self.said.read,
+            ..Said::default()
+        };
         let turn = Turn {
             n,
             who: "person".into(),
@@ -1536,12 +1541,20 @@ impl Machine {
             .map(|k| teller.item_id(k))
             .collect();
         let settings = w.settings();
-        let lines: Vec<String> = w.facts.find(&turn.text, 6).into_iter().map(|f| f.line(&settings)).collect();
-        let changes = w.theme.changes.iter().map(|c| (self.ids.of(Is::Change, &c.id), c.name.clone())).collect();
+        let lines: Vec<String> =
+            w.facts.find(&turn.text, 6).into_iter().map(|f| one_line(&opening, &f.line(&settings))).collect();
+        let visible = !hidden.contains(&w.space());
+        let changes = w
+            .theme
+            .changes
+            .iter()
+            .filter(|_| visible)
+            .map(|c| (self.ids.of(Is::Change, &c.id), one_line(&opening, &c.name)))
+            .collect();
         let said = opening.clean(&turn.text);
         let wish =
             if about.is_empty() { said.clone() } else { format!("{said}\n(They point at {}.)", about.join(", ")) };
-        let whole = prompt::question(&app, &prompt::before(before), &whole, &lines, "", &wish);
+        let whole = prompt::question(&app, &opening.clean(&prompt::before(before)), &whole, &lines, "", &wish);
         Question { whole, wish: said, lines, state: small, changes }
     }
 
@@ -1587,10 +1600,13 @@ impl Machine {
                 }
                 Piece::Begun => self.doing_words(Some("Doing it…")),
                 Piece::Steps(lines) => {
+                    if lines.iter().any(|l| matches!(l, Line::Bad(_))) {
+                        now.wrong.push("One line isn't a step.".into());
+                        continue;
+                    }
                     for line in lines {
-                        match line {
-                            Line::Step(raw) => now.queue.push_back(Todo { raw, tool: None }),
-                            Line::Bad(text) => now.wrong.push(format!("This line isn't a step: {}", cut(&text, 120))),
+                        if let Line::Step(raw) = line {
+                            now.queue.push_back(Todo { raw, tool: None });
                         }
                     }
                 }
@@ -1645,7 +1661,9 @@ impl Machine {
         let last = now.rounds + 1 >= ROUNDS;
         let results = std::mem::take(&mut now.results);
         let meanwhile = std::mem::take(&mut self.meanwhile);
-        let whole = prompt::answers(&self.here.app, &results, &meanwhile, last);
+        let Some(o) = self.open.as_ref() else { return self.finish("done", w, out) };
+        let meanwhile = meanwhile.into_iter().map(|s| one_line(&o.opening, &s)).collect::<Vec<_>>();
+        let whole = o.opening.clean(&prompt::answers(&self.here.app, &results, &meanwhile, last));
         self.round(whole, w, out);
     }
 
@@ -1666,12 +1684,17 @@ impl Machine {
         self.add.push(json!({ "n": now.n, "text": claims::with_names(&now.before, w.facts) }));
         self.doing_words(Some("Looking…"));
         out.push(timer("silent", SILENT));
+        // See What's Sent includes each follow-up, in particular a page the person agreed to read.
+        if let Some(sent) = self.sent.as_mut() {
+            sent.push_str("\n\n");
+            sent.push_str(&whole);
+        }
         self.ask(&Question { whole, ..Question::default() }, w, out);
     }
 
     // ---- a step ------------------------------------------------------------------------------------------------------
 
-    fn step(&mut self, todo: Todo, w: &World, out: &mut Outs) {
+    fn step(&mut self, mut todo: Todo, w: &World, out: &mut Outs) {
         let Some(now) = self.now.as_mut() else { return };
         now.in_answer += 1;
         now.steps += 1;
@@ -1681,14 +1704,21 @@ impl Machine {
         if now.steps > STEPS_A_TURN {
             return self.give_up("That’s as much as fits into one go. Say how to go on.", w, out);
         }
+        if let Some((is, real)) = now.new.take() {
+            steps::resolve_new(&mut todo.raw, &self.ids.of(is, &real));
+        }
         let step = match steps::check(&todo.raw, &self.ids, w) {
             Ok(step) => step,
             Err(why) => return self.refused(&todo, &why, w, out),
         };
+        let targets = if step.name == "close" { carry::pages(&step, &self.ids, w) } else { vec![] };
+        if targets.len() > steps::THINGS_MAX || steps::opened(&step, &self.ids, w) > steps::THINGS_MAX {
+            return self.refused(&todo, "Too many pages for one step.", w, out);
+        }
         if let Some(q) = steps::asks(&step, &self.ids, w, &self.said) {
             let id = format!("ask-{}-{}", now.n, now.steps);
             let card = cards::question(&id, step.name, &q);
-            (now.asking, now.since) = (Some((id, todo, step)), w.now);
+            (now.asking, now.since) = (Some((id, todo, step, targets)), w.now);
             let n = now.n;
             self.card(n, card, Some(Waits::Step));
             self.doing_words(None);
@@ -1713,8 +1743,12 @@ impl Machine {
             }
             "help" => {
                 let settings = w.settings();
-                let rows: Vec<String> =
-                    w.facts.find(step.text("words").unwrap_or(""), 10).into_iter().map(|f| f.line(&settings)).collect();
+                let rows: Vec<String> = w
+                    .facts
+                    .find(step.text("words").unwrap_or(""), 10)
+                    .into_iter()
+                    .map(|f| one_line(&opening, &f.line(&settings)))
+                    .collect();
                 let text = if rows.is_empty() {
                     format!("{app} has nothing on that: say you don't know.")
                 } else {
@@ -1774,7 +1808,10 @@ impl Machine {
             "read_page" => {
                 let item = step.text("id").and_then(|id| carry::item_of(id, &self.ids, w));
                 let state = w.library.state();
-                let Some(page) = item.as_ref().and_then(|i| state.kept.get(i.as_str())) else {
+                let Some(page) = item.as_ref().and_then(|i| state.kept.get(i.as_str())).filter(|k| {
+                    matches!(k.target, crate::library::state::LibTarget::Web { .. })
+                        && crate::library::js::is_http(&k.url)
+                }) else {
                     return self.refused(&todo, "That page isn't open. Open it first.", w, out);
                 };
                 if hidden.contains(&*page.space_id) {
@@ -1784,6 +1821,8 @@ impl Machine {
                 let request =
                     Request { kind: "page.read".into(), payload: json!({ "windowId": w.window, "tabId": &*page.id }) };
                 self.said.read = true;
+                self.talk.read = true;
+                self.save(w);
                 self.doing_words(Some("Reading the page…"));
                 self.carry_out(n, vec![request], What::Read { title, tool: todo.tool }, out);
             }
@@ -1792,6 +1831,10 @@ impl Machine {
                 match carry::plan(&step, &names, w, &now.wish, &self.talk.id) {
                     Err(why) => self.refused(&todo, &why, w, out),
                     Ok(mut plan) => {
+                        self.said.opened += steps::opened(&step, &self.ids, w);
+                        if step.name == "close" {
+                            self.said.closed += plan.requests.len();
+                        }
                         let group = self.group(n);
                         for r in plan.requests.iter_mut().filter(|_| plan.undoes) {
                             r.payload["undo"]["group"] = group.clone().into();
@@ -1882,11 +1925,10 @@ impl Machine {
                 } else {
                     let app = &self.here.app;
                     let opening = self.open.as_ref().map_or_else(|| Opening::new(app), |o| o.opening.clone());
-                    let text = opening.clean(&text);
                     let text = cut(
                         &text
                             .split('\n')
-                            .map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "))
+                            .map(|l| one_line(&opening, l))
                             .filter(|l| !l.is_empty())
                             .collect::<Vec<_>>()
                             .join("\n"),
@@ -2006,7 +2048,7 @@ impl Machine {
             }
         }
         if let Some(now) = self.now.as_mut().filter(|now| now.n == n) {
-            now.new = new.or(now.new.take());
+            now.new = new;
             now.in_a_row = 0;
         }
         self.done_card(n);
@@ -2015,6 +2057,7 @@ impl Machine {
             Some(why) => format!("{say}. {why}{made}"),
             None => format!("{say}.{made}"),
         };
+        let line = if let Some(o) = self.open.as_ref() { one_line(&o.opening, &line) } else { line };
         self.done_line(todo, &line, w, out);
     }
 
@@ -2096,6 +2139,13 @@ impl Machine {
 
     /// One line of what came of a step, to whoever waits for it.
     fn reply(&mut self, todo: &Todo, text: &str, _w: &World, out: &mut Outs) {
+        let clean;
+        let text = if let Some(o) = self.open.as_ref() {
+            clean = o.opening.clean(text);
+            &clean
+        } else {
+            text
+        };
         if let Some(call) = &todo.tool {
             out.push(json!({ "tool": call, "text": text }));
             return;
@@ -2144,7 +2194,7 @@ impl Machine {
             out.push(json!({ "tool": call, "list": list }));
             return;
         }
-        if !self.pass_ok(o) || self.now.is_none() {
+        if !self.pass_ok(o) || self.now.as_ref().is_none_or(|n| n.ai.is_none() || n.whole) {
             out.push(json!({ "tool": call, "text": "Not done. Nobody asked for anything now." }));
             return;
         }
@@ -2159,9 +2209,15 @@ impl Machine {
 
     fn pass_ok(&self, o: &Object) -> bool {
         let pass = json::string(o.get("pass")).unwrap_or("");
-        self.open
-            .as_ref()
-            .is_some_and(|o| o.ai.works_itself && o.why == For::Talk && !pass.is_empty() && o.pass == pass)
+        self.open.as_ref().is_some_and(|o| {
+            o.ai.works_itself
+                && o.why == For::Talk
+                && !o.stopping
+                && !pass.is_empty()
+                && o.pass == pass
+                && (o.turns == 0
+                    || self.now.as_ref().is_some_and(|n| !n.whole && n.ai.is_some_and(|ai| ai.id == o.ai.id)))
+        })
     }
 
     // ---- presses -----------------------------------------------------------------------------------------------------
@@ -2176,12 +2232,19 @@ impl Machine {
                 if !yes && button != "other" {
                     return;
                 }
-                let Some((card, todo, step)) = self.now.as_mut().and_then(|n| n.asking.take_if(|a| a.0 == id)) else {
+                let Some((card, todo, step, targets)) = self.now.as_mut().and_then(|n| n.asking.take_if(|a| a.0 == id))
+                else {
                     return;
                 };
                 self.answered(w, out);
-                self.close_card(&card, if yes { "Yes" } else { "No" });
-                if yes {
+                let changed = yes && step.name == "close" && carry::pages(&step, &self.ids, w) != targets;
+                self.close_card(&card, if yes && !changed { "Yes" } else { "No" });
+                if changed {
+                    // A space can gain tabs while its question is up. Ask again for the new set.
+                    if let Some(now) = self.now.as_mut() {
+                        now.queue.push_front(todo);
+                    }
+                } else if yes {
                     self.perform(todo, step, w, out);
                 } else {
                     self.reply(&todo, "The person said no. Leave it.", w, out);
@@ -2332,7 +2395,7 @@ impl Machine {
         self.undo_next = None;
         let Some(now) = self.now.as_mut() else { return };
         now.queue.clear();
-        if let Some((card, todo, _)) = now.asking.take() {
+        if let Some((card, todo, ..)) = now.asking.take() {
             self.close_card(&card, "No");
             out.push(timer("question", 0.0));
             if todo.tool.is_some() {
