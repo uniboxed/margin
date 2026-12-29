@@ -298,7 +298,9 @@ mod tests {
     fn a_theme_removed_and_a_space_that_had_it_as_its_own() {
         let dir = tempfile::tempdir().unwrap();
         let (mut s, lib) = (source(dir.path()), library(dir.path()));
-        s.save_theme(&obj(serde_json::from_str(&package("mine")).unwrap()), AT).unwrap();
+        let mine =
+            json!({ "format": 2, "id": "mine", "manifest": r#"{"id":"mine"}"#, "html": "<p>", "css": "", "files": {} });
+        s.save_theme(&obj(mine), AT).unwrap();
         let worn = json!({ "colors": ["#ff0000"], "wheel": "analogous", "intensity": 0.5, "texture": "grain", "amount": 0, "appearance": "auto" });
         let home =
             json!({ "name": "Home", "emoji": "", "color": "#ff0000", "order": 0, "theme": "mine", "background": worn });
