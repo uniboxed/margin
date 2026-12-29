@@ -1278,3 +1278,92 @@ fn a_front_tab_moved_away_is_in_front_again_once_undone() {
     assert_eq!(kinds(&back), [("activateTab".into(), json!("t-three"), Value::Null)]);
     assert_eq!(lib.item("tabs", "t-three").unwrap()["spaceId"], json!("a"));
 }
+
+#[test]
+fn add_ons_kept_across_restarts_checked_and_undone_as_one() {
+    let dir = temp();
+    let (lib, _, _) = library(dir.path(), false);
+    let save = |patch: Value| lib.perform("addOn.save", &json!({"patch":patch})).outcome;
+    let step = json!({"do":"page","what":"reload"});
+    for bad in [
+        json!({"kind":"steps","name":"A","steps":[]}),
+        json!({"kind":"steps","name":"A","steps":vec![step.clone();9]}),
+        json!({"kind":"steps","name":"A","steps":[{"do":"add_on"}]}),
+        json!({"kind":"steps","name":"A","steps":[{"do":"page","what":"other"}]}),
+        json!({"kind":"steps","name":"A","steps":[{"do":"open","what":["t8"]}]}),
+        json!({"kind":"steps","name":"A","steps":[{"do":"open","what":[{"target":"Tab","id":"t-1"},"t1"]}]}),
+        json!({"kind":"ask","name":"A","request":" ".repeat(4)}),
+        json!({"kind":"ask","name":"A","request":"a".repeat(2001)}),
+        json!({"kind":"ask","name":"A","request":"hello","icon":"remote"}),
+        json!({"kind":"ask","name":"A","request":"hello","when":"always"}),
+        json!({"kind":"ask","name":"a".repeat(41),"request":"hello"}),
+    ] {
+        assert!(!save(bad.clone()).ok, "{bad}");
+    }
+    let choices = lib.perform("addOn.choices", &json!({})).outcome.result;
+    for what in choices["page"].as_array().unwrap() {
+        assert!(crate::chat::steps::step("page").unwrap().line.contains(what.as_str().unwrap()));
+    }
+    let created = save(json!({"kind":"steps","name":"Start","steps":[step],"key":"r"})).result;
+    assert_eq!(created["key"], "R");
+    assert!(created.get("steps").is_none());
+    drop(lib);
+    let (lib, _, _) = library(dir.path(), false);
+    let read = || lib.perform("addOn.read", &created).outcome.result;
+    assert_eq!(read()["steps"][0], step);
+    let put = |row: &Value, patch: Value| {
+        lib.perform("addOn.save", &json!({
+        "id":row["id"], "revision":row["revision"], "patch":patch, "undo":{"words":"Changed Start", "group":"one"}
+    })).outcome
+    };
+    let changed = put(&created, json!({"kind":"ask","request":"Translate this page"})).result;
+    assert_eq!(changed["id"], created["id"]);
+    assert_eq!(read()["name"], "Start");
+    assert!(read().get("steps").is_none());
+    assert!(!put(&created, json!({"on":false})).ok);
+    let off = put(&changed, json!({"on":false})).result;
+    assert_eq!(off["on"], false);
+    let state = lib.state_text(None, "");
+    assert!(state.contains("addOns") && !state.contains("Translate this page"));
+    let mut remove = off;
+    remove["undo"] = json!({"words":"Removed Start"});
+    assert!(lib.perform("addOn.remove", &remove).outcome.ok);
+    assert!(!lib.state_text(None, "").contains("addOns"));
+    lib.perform("undo", &json!({}));
+    assert_eq!(read()["on"], false);
+    lib.perform("undo", &json!({"group":"one"}));
+    assert_eq!(read()["steps"][0], step);
+    for n in 1..crate::library::add_ons::LIMIT {
+        assert!(
+            lib.perform("addOn.save", &json!({"patch":{"kind":"ask","name":format!("A{n}"),"request":"Hi"}}))
+                .outcome
+                .ok
+        );
+    }
+    assert!(!lib.perform("addOn.save", &json!({"patch":{"kind":"ask","name":"Too many","request":"Hi"}})).outcome.ok);
+}
+
+#[test]
+fn add_ons_undo_never_gives_one_shortcut_to_two_add_ons() {
+    let dir = temp();
+    let (lib, _, _) = library(dir.path(), false);
+    let make = |name: &str| {
+        lib.perform(
+            "addOn.save",
+            &json!({"patch":{
+                "name":name,"kind":"ask","request":"Translate this","key":"t"
+            }}),
+        )
+        .outcome
+        .result
+    };
+    let mut first = make("English");
+    first["undo"] = json!({"group":"old","words":"Removed English"});
+    assert!(lib.perform("addOn.remove", &first).outcome.ok);
+    let other = make("French");
+    assert!(!lib.perform("undo", &json!({"group":"old"})).outcome.ok);
+    assert_eq!(lib.live("addOns").len(), 1);
+    assert!(lib.perform("addOn.remove", &other).outcome.ok);
+    assert!(lib.perform("undo", &json!({"group":"old"})).outcome.ok);
+    assert_eq!(crate::library::add_ons::list(&lib)[0]["name"], "English");
+}

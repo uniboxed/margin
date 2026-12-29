@@ -31,6 +31,8 @@ pub const OPENED_UNASKED: usize = 8;
 /// What a field may hold.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Holds {
+    /// Actions for one press of an add-on, checked against STEPS too.
+    Actions,
     /// Words, so many signs at most.
     Text(usize),
     /// One of these.
@@ -95,6 +97,22 @@ const SPACE: &[Is] = &[Is::Space];
 pub const THEME_STEPS: [&str; 2] = ["change_theme", "make_theme"];
 
 pub const STEPS: &[Step] = &[
+    Step {
+        name: "add_on",
+        fields: &[
+            ("id", Holds::Text(64), false),
+            ("name", Holds::Text(40), false),
+            ("icon", Holds::OneOf(crate::library::add_ons::ICONS), false),
+            ("steps", Holds::Actions, false),
+            ("request", Holds::Text(crate::library::add_ons::REQUEST_MAX), false),
+            ("place", Holds::OneOf(&["sidebar", "command"]), false),
+            ("key", Holds::Text(4), false),
+            ("on", Holds::Flag, false),
+            ("remove", Holds::Flag, false),
+        ],
+        line: r#"{"do":"add_on","id":"existing id"?,"name":"Work"?,"icon":"work"?,"steps":[{"do":"open","what":["s2"]}]?,"request":"Translate this page"?,"key":"W"?,"place":"sidebar|command"?,"on":true?,"remove":true?}   Save a personal button. Prefer up to 8 ordinary steps. Only for work needing AI each time, give a request instead. For edits give id and changed fields only. key: letter or none."#,
+        back: Back::Library,
+    },
     Step {
         name: "find",
         fields: &[
@@ -457,7 +475,7 @@ impl Checked {
     }
 }
 
-fn points_at(row: &Step, key: &str, holds: Holds) -> bool {
+pub(crate) fn points_at(row: &Step, key: &str, holds: Holds) -> bool {
     matches!(holds, Holds::Id(_) | Holds::Ids(..) | Holds::Place(..))
         || matches!((row.name, key), ("open", "what") | ("make_space", "open"))
 }
@@ -468,6 +486,16 @@ pub fn hidden(step: &Checked, ids: &Ids, w: &World, spaces: &[String]) -> bool {
         return false;
     }
     let Some(row) = self::step(step.name) else { return true };
+    if step.name == "add_on"
+        && let Some(list) = step.args.get("steps").and_then(Value::as_array)
+    {
+        return list.iter().any(|raw| {
+            let mut stored = Ids::default();
+            crate::library::add_ons::unpack(raw, &mut stored)
+                .and_then(|a| check(&a, &stored, w))
+                .map_or(true, |step| hidden(&step, &stored, w, spaces))
+        });
+    }
     let state = w.library.state();
     let hidden = |id: &str| spaces.iter().any(|s| s == id);
     let tab = |id: &str| state.kept.get(id).is_some_and(|k| hidden(&k.space_id));
@@ -543,6 +571,7 @@ pub fn check(raw: &Object, ids: &Ids, world: &World) -> Result<Checked, String> 
         }
         let holds = row.fields.iter().find(|(k, ..)| k == key).map(|(_, holds, _)| *holds);
         let value = match holds {
+            Some(Holds::Actions) => super::add_ons::pack(value, ids, world)?,
             Some(holds) => held(holds, value, ids).map_err(|why| format!("{name}: {key} {why}"))?,
             None if theme => super::carry::field(key, value, world.facts).map_err(|why| format!("{name}: {why}"))?,
             None => return Err(format!("{name} has no {}.", cut(&plain(key), 30))),
@@ -561,6 +590,7 @@ pub fn check(raw: &Object, ids: &Ids, world: &World) -> Result<Checked, String> 
 fn whole(step: &Checked, world: &World) -> Result<(), String> {
     let some = |keys: &[&str]| keys.iter().any(|k| step.args.contains_key(*k));
     match step.name {
+        "add_on" => super::add_ons::edit(step, world).map(|_| ()),
         "rename" if !some(&["name", "icon"]) => Err("rename needs a name or an icon.".into()),
         "change_space" if step.args.len() < 2 => Err("change_space needs something to change.".into()),
         "change_theme" if step.args.is_empty() => Err("change_theme needs at least one of the theme's fields.".into()),
@@ -634,6 +664,7 @@ fn held(holds: Holds, value: &Value, ids: &Ids) -> Result<Value, String> {
     // (One thing where a list is wanted is a list of one.)
     let as_list = |v: &Value| v.as_array().cloned().unwrap_or_else(|| vec![v.clone()]);
     match holds {
+        Holds::Actions => Err("needs a list of actions.".into()),
         Holds::Text(most) => {
             let text = as_text(value).filter(|t| !t.is_empty()).ok_or("has to be a text.")?;
             if text.chars().count() > most {
