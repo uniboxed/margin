@@ -3,6 +3,7 @@
    sidebar: seven are 20px wide each and more.) */
 .blocks .margin-sidebar .bar { position: relative; flex: none; display: flex; align-items: stretch; gap: var(--l1); box-sizing: border-box; height: 44px; margin: 0; padding: var(--l2) 0 0; background: var(--line); box-shadow: none; }
 .blocks .margin-sidebar .bar:has(.chip:nth-of-type(6)) { --end: clamp(28px, (var(--width) - 220px) / 3 + 28px, 44px); }
+.blocks .margin-sidebar .bar.asking:has(.chip:nth-of-type(3)) { --l1: 1px; --end: clamp(20px, (var(--width) - 220px) / 3 + 20px, 44px); }
 .blocks .margin-sidebar .bar > .bar-button { position: relative; flex: none; display: grid; place-items: center; width: var(--end, 44px); height: auto; padding: 0; border-radius: 0; background: var(--paper); color: var(--k-fg); }
 .blocks .margin-sidebar .bar > .bar-button::before { content: none; }
 .blocks .margin-sidebar .bar > .bar-button:hover { background: var(--k-press); }

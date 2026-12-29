@@ -69,6 +69,13 @@
 .arcadia.look.one-ui[data-side="right"]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .bar { flex-direction: row-reverse; padding: 0 12px 8px 22px; }
 .arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .u-tabs { width: max(var(--width) - 24px, 196px); }
 .arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .u-tabs:has(.chip:nth-of-type(5)) { width: max(var(--width) - 24px, 240px); }
+/* With Ask, give the first pill more of the taskbar. Over the page it can use the full sidebar. */
+.arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .asking .u-tabs:has(.chip:nth-of-type(5)) { width: max(var(--width) - 24px, 288px); }
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .asking .u-tabs:has(.chip:nth-of-type(5)) { margin-inline: clamp(-12px, (var(--width) - 200px) / 6 - 12px, 0px); padding-inline: 0; gap: 0; }
+@container u-bar (max-width: 300px) {
+  .one-ui .margin-sidebar .bar.asking .bar-button { width: clamp(20px, (100cqw - 200px) / 4 + 20px, 36px); }
+  .one-ui .margin-sidebar .bar.asking .chip.active { min-width: 20px; }
+}
 .arcadia.one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .u-dock { flex: 1 1 0; display: flex; justify-content: center; }
 .arcadia.one-ui[data-side="right"] .u-clock { align-items: flex-start; }
 @media (max-width: 860px) { .arcadia.one-ui .u-clock { display: none; } }

@@ -3,6 +3,10 @@
 /* (--n: 0 in a sidebar 200 across, 4px from 264 on. With five places and more its ends give way: seven are 20px wide each in both.) */
 .pixel .margin-sidebar .bar { container-type: inline-size; --n: clamp(0px, (var(--width) - 200px) * .0625, 4px); --end: calc(28px + var(--n)); position: relative; flex: none; display: grid; grid-template-columns: var(--end) minmax(0, 1fr) var(--end); column-gap: calc(2px + var(--n) * .5); align-items: center; height: 44px; margin: 0; padding: 0 0 8px; }
 .pixel .margin-sidebar .bar:has(.chip:nth-of-type(5)) { --end: clamp(24px, (var(--width) - 200px) / 6 + 24px, 32px); margin-inline: clamp(-8px, (var(--width) - 228px) / 3.5, 0px); }
+.pixel .margin-sidebar .bar.asking { grid-template-columns: var(--end) minmax(0, 1fr) var(--end) var(--end); }
+.pixel .margin-sidebar .bar.asking:has(.chip:nth-of-type(3)) { --end: clamp(20px, (var(--width) - 200px) / 5 + 20px, 32px); column-gap: 0; margin-inline: clamp(-1 * var(--pad), (var(--width) - 200px) / 6 - var(--pad), 0px); }
+.pixel .margin-sidebar .bar.asking .bar-button { justify-self: stretch; min-width: 0; }
+.pixel .margin-sidebar .bar.asking .archive-icon.k-i { width: min(var(--end), 24px); }
 .pixel .margin-sidebar .bar > .bar-button { position: relative; display: grid; place-items: center; width: auto; height: 32px; padding: 0; border-radius: 0; color: var(--fg); }
 .pixel .margin-sidebar .bar > .bar-button::before { content: none; }
 .pixel .margin-sidebar .bar > .bar-button:is(:hover, [aria-expanded="true"]) { background: var(--hover); }
@@ -59,5 +63,3 @@
 .pixel .margin-sidebar .tip-keys { display: flex; gap: 4px; }
 .pixel .margin-sidebar .tip-key { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 3px; box-sizing: border-box; background: var(--key); box-shadow: inset 0 -2px 0 light-dark(rgb(43 35 64 / 20%), rgb(0 0 0 / 40%)); font-size: 15px; line-height: 16px; }
 .pixel .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: inherit; transition: visibility 0s linear 470ms; }
-
-.pixel .margin-sidebar .bar.asking { grid-template-columns: calc(28px + var(--n)) minmax(0, 1fr) calc(28px + var(--n)) calc(28px + var(--n)); }

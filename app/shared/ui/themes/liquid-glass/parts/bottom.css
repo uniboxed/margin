@@ -1,8 +1,10 @@
 /* The foot: the Library, the spaces and New on one capsule, the space in front on a lens. (With five spaces and more it runs
    nearer the edges of a narrow sidebar and its two buttons give way: seven are 20px wide each from 200 on.) */
-.liquid-glass .margin-sidebar .bar { container-type: inline-size; --n: clamp(0px, (var(--width) - 200px) * .0625, 4px); position: relative; flex: none; display: grid; grid-template-columns: calc(22px + var(--n) * 3) minmax(0, 1fr) calc(22px + var(--n) * 3); align-items: center; height: 42px; margin: 0 0 18px; padding: 0 calc(2px + var(--n) * .5); background: none; box-shadow: none; border: 0; }
+.liquid-glass .margin-sidebar .bar { container-type: inline-size; --n: clamp(0px, (var(--width) - 200px) * .0625, 4px); position: relative; flex: none; display: grid; --end: calc(22px + var(--n) * 3); grid-template-columns: var(--end) minmax(0, 1fr) var(--end); align-items: center; height: 42px; margin: 0 0 18px; padding: 0 calc(2px + var(--n) * .5); background: none; box-shadow: none; border: 0; }
 .arcadia.liquid-glass .margin-sidebar > .bar { z-index: 5; }
-.liquid-glass .margin-sidebar .bar:has(.chip:nth-of-type(5)) { --end: clamp(20px, (var(--width) - 200px) / 4 + 20px, 34px); --out: clamp(9px - var(--pad), 9px - var(--pad) + (var(--width) - 200px) / 4, 0px); grid-template-columns: var(--end) minmax(0, 1fr) var(--end); margin-inline: var(--out); padding: 0 1px; }
+.liquid-glass .margin-sidebar .bar:has(.chip:nth-of-type(5)) { --end: clamp(20px, (var(--width) - 200px) / 4 + 20px, 34px); --out: clamp(9px - var(--pad), 9px - var(--pad) + (var(--width) - 200px) / 4, 0px); margin-inline: var(--out); padding: 0 1px; }
+.liquid-glass .margin-sidebar .bar.asking { grid-template-columns: var(--end) minmax(0, 1fr) var(--end) var(--end); }
+.liquid-glass .margin-sidebar .bar.asking:has(.chip:nth-of-type(3)) { --end: clamp(20px, (var(--width) - 200px) / 5 + 20px, 34px); column-gap: 0; margin-inline: clamp(-1 * var(--pad), (var(--width) - 200px) / 6 - var(--pad), 0px); padding-inline: 0; }
 .arcadia.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { margin-bottom: 10px; }
 .liquid-glass .look-dock { position: absolute; z-index: -1; inset: 0; border-radius: 21px; background: var(--glass); box-shadow: var(--glass-edge); }
 .liquid-glass .margin-sidebar .bar .bar-button { position: relative; display: grid; place-items: center; width: auto; height: 34px; padding: 0; border-radius: 17px; background: none; color: var(--k-fg); outline: 0; }
@@ -65,5 +67,3 @@
   .liquid-glass .receiving.unsure::before { animation: glass-breathe 1.1s ease-in-out infinite alternate; }
 }
 @keyframes glass-breathe { from { opacity: .35; } to { opacity: 1; } }
-
-.liquid-glass .margin-sidebar .bar.asking { grid-template-columns: calc(22px + var(--n) * 3) minmax(0, 1fr) calc(22px + var(--n) * 3) calc(22px + var(--n) * 3); }

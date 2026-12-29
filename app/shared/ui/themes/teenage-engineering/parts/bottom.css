@@ -3,6 +3,9 @@
    are 20px wide each from 200 on.) */
 .teenage-engineering .margin-sidebar .bar { --key-w: calc(36px + clamp(0px, (var(--width) - 200px) * .0625, 4px)); position: relative; z-index: 5; flex: none; display: grid; grid-template-columns: var(--key-w) minmax(0, 1fr) var(--key-w); gap: 1px; height: 40px; color: var(--k-fg); }
 .teenage-engineering .margin-sidebar .bar:has(.chip:nth-of-type(5)) { --key-w: clamp(23px, (var(--width) - 200px) / 2 + 23px, 40px); }
+.teenage-engineering .margin-sidebar .bar.asking { grid-template-columns: var(--key-w) minmax(0, 1fr) var(--key-w) var(--key-w); }
+.teenage-engineering .margin-sidebar .bar.asking:has(.chip:nth-of-type(2)) { --key-w: clamp(20px, (var(--width) - 200px) / 5 + 20px, 36px); column-gap: 0; margin-inline: clamp(-1 * var(--pad), (var(--width) - 200px) / 6 - var(--pad), 0px); }
+.teenage-engineering .margin-sidebar .bar.asking .bar-button .te-tag { max-width: 100%; }
 .teenage-engineering .margin-sidebar .bar > * { background: var(--face); box-shadow: var(--tile); }
 .teenage-engineering .margin-sidebar .bar > :first-child { border-radius: 0 0 0 6px; }
 .teenage-engineering .margin-sidebar .bar > :last-child { border-radius: 0 0 6px 0; }
@@ -10,8 +13,8 @@
 .teenage-engineering .margin-sidebar .bar .bar-button::before { content: ""; position: absolute; z-index: -1; inset: 5px clamp(1px, (var(--key-w) - 23px) * .3, 3px); border-radius: 15px; background: var(--key); box-shadow: var(--up); }
 .teenage-engineering .margin-sidebar .bar .bar-button:hover::before { background: var(--key-hover); }
 .teenage-engineering .margin-sidebar .bar .bar-button:active::before { background: var(--k-press); box-shadow: var(--down); }
-.teenage-engineering .margin-sidebar .bar .bar-button svg.k-i { width: min(20px, var(--key-w) - 5px); height: 20px; opacity: 1; transform: none; transition: none; }
-.teenage-engineering .margin-sidebar .bar .bar-button:active svg.k-i { transform: translateY(1px); }
+.teenage-engineering .margin-sidebar .bar .bar-button svg:is(.k-i, .ask-icon) { width: min(20px, var(--key-w) - 5px); height: 20px; opacity: 1; transform: none; transition: none; }
+.teenage-engineering .margin-sidebar .bar .bar-button:active svg:is(.k-i, .ask-icon) { transform: translateY(1px); }
 .teenage-engineering .margin-sidebar .bar .bar-button:focus-visible { outline: none; }
 .teenage-engineering .margin-sidebar .bar .bar-button:focus-visible::before { outline: var(--focus); outline-offset: 0; }
 .teenage-engineering .te-tag { display: none; color: var(--k-muted); font-size: 11px; line-height: 12px; }
@@ -66,7 +69,8 @@
   .teenage-engineering .margin-sidebar .bar { --key-w: 50px; height: 88px; }
   .teenage-engineering .margin-sidebar .bar .bar-button { justify-content: flex-end; padding: 0 0 7px; }
   .teenage-engineering .margin-sidebar .bar .bar-button::before { inset: auto 5px 25px; height: 40px; border-radius: 50%; }
-  .teenage-engineering .margin-sidebar .bar .bar-button svg.k-i { margin-bottom: 9px; }
+  .teenage-engineering .margin-sidebar .bar.asking .bar-button::before { --diameter: min(40px, var(--key-w) - 4px); inset: auto 0 calc(47px - var(--diameter) / 2); margin-inline: auto; width: var(--diameter); height: var(--diameter); }
+  .teenage-engineering .margin-sidebar .bar .bar-button svg:is(.k-i, .ask-icon) { margin-bottom: 9px; }
   .teenage-engineering .te-tag { display: block; }
   .teenage-engineering .margin-sidebar .receiving { inset: auto 2px 22px; height: 46px; border-radius: 50%; }
   .teenage-engineering .te-dial::before { content: none; }
@@ -100,5 +104,3 @@
 @media (prefers-contrast: more) {
   .teenage-engineering .margin-sidebar .chip.active .chip-face { outline: 2px solid var(--k-fg); outline-offset: -1px; }
 }
-
-.teenage-engineering .margin-sidebar .bar.asking { grid-template-columns: calc(36px + var(--near)) minmax(0, 1fr) calc(36px + var(--near)) calc(36px + var(--near)); }

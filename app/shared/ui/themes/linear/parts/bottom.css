@@ -2,6 +2,8 @@
 .linear .margin-sidebar .bar { container-type: inline-size; --n: clamp(0px, (var(--width) - 216px) * .0833, 4px); --b: 28px; position: relative; flex: none; display: grid; grid-template-columns: var(--b) minmax(0, 1fr) var(--b); column-gap: 4px; align-items: center; height: 44px; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad); }
 /* (From five spaces on the buttons and the row's ends give way first: seven are 20px wide each in a sidebar of 200.) */
 .linear .margin-sidebar .bar:has(.chip:nth-of-type(5)) { --b: clamp(24px, (var(--width) - 200px) / 4 + 24px, 28px); column-gap: 2px; padding: 0 clamp(4px, (var(--width) - 200px) / 4 + 4px, var(--pad)); }
+.linear .margin-sidebar .bar.asking { grid-template-columns: var(--b) minmax(0, 1fr) var(--b) var(--b); }
+.linear .margin-sidebar .bar.asking:has(.chip:nth-of-type(3)) { --b: clamp(20px, (var(--width) - 200px) / 5 + 20px, 28px); column-gap: 0; padding-inline: clamp(0px, (var(--width) - 200px) / 8, var(--pad)); }
 .linear[m-list-more] .margin-sidebar .bar { box-shadow: 0 -1px 0 var(--k-line); }
 .linear .margin-sidebar .bar .bar-button { position: relative; justify-self: center; display: grid; place-items: center; width: var(--b); height: 28px; margin: 0; padding: 0; border-radius: 7px; background: none; color: var(--muted); isolation: auto; }
 .linear .margin-sidebar .bar .bar-button::before { content: none; }
@@ -48,5 +50,3 @@
 .linear .receiving::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--accent); transform: scaleX(var(--received, 0)); transform-origin: 0 0; }
 .linear .receiving.unsure::before { transform: none; opacity: .6; }
 @media (prefers-reduced-motion: no-preference) { .linear .receiving::before { transition: transform 450ms linear; } .linear .margin-sidebar .chip-face::after { transition: opacity var(--quick) var(--quad); } }
-
-.linear .margin-sidebar .bar.asking { grid-template-columns: 28px minmax(0, 1fr) 28px 28px; }

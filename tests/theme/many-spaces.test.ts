@@ -114,20 +114,29 @@ for (const [name, engine] of ENGINES) test(`a space is seen on a pale ground, it
     if (id === 'metro') sizes.push({ sidebarWidth: 240, over: false }, { sidebarWidth: 264, over: true });
     for (const { sidebarWidth, over } of sizes) {
       const as = `${sidebarWidth} px${over ? ' out over the page' : ''}`;
-      const mount = async (library: object) => {
-        await stage.mount({ size: [1000, 900], library, settings: { sidebarWidth, ...(over ? { sidebarPinnedOpen: false, frameWhenHidden: true } : {}) } });
+      const mount = async (library: object, ask = false) => {
+        await stage.mount({ size: [1000, 900], library, features: { ask }, settings: { sidebarWidth, ...(over ? { sidebarPinnedOpen: false, frameWhenHidden: true } : {}) } });
         if (over) { await stage.host({ sidebarDocked: false }); await stage.ui({ sidebar: 'peek' }); }
         await stage.still();
       };
-      if (sidebarWidth >= 200) {
-        await mount({ full: true, spaces: 7 });
-        const boxes = await stage.page.evaluate(() => [...document.querySelectorAll('.margin-sidebar .spaces [data-space-id]')].map((el) => {
-          const { width, height } = el.getBoundingClientRect();
-          return { width, height };
-        }));
-        assert.equal(boxes.length, 7, as);
-        const small = boxes.filter((r) => Math.min(r.width, r.height) < 19.99);
-        if (small.length) wrong.push(`${as}: ${small.length} of seven spaces under 20 px (${small[0].width.toFixed(1)} by ${small[0].height.toFixed(1)})`);
+      // The optional Ask button must share the bar with New without moving it to another row.
+      const count = sidebarWidth >= 200 ? 7 : 5;
+      for (const ask of [false, true]) {
+        await mount({ full: true, spaces: count }, ask);
+        const targets = await stage.page.evaluate((withAsk) => {
+          const side = document.querySelector('.margin-sidebar')!;
+          const chips = [...side.querySelectorAll('.spaces [data-space-id]')];
+          const ask = side.querySelector('button.ask')!;
+          const buttons = [...side.querySelectorAll('.bar-button.add, .bar-button.archive')].filter((el) => el.getBoundingClientRect().width);
+          if (withAsk) buttons.push(ask);
+          const missed = [...chips, ...buttons].filter((el) => {
+            const r = el.getBoundingClientRect();
+            return !el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+          });
+          const short = chips.some((el) => { const r = el.getBoundingClientRect(); return Math.min(r.width, r.height) < 19.99; });
+          return { count: chips.length, missed: missed.map((el) => el.getAttribute('aria-label')), short };
+        }, ask);
+        assert.deepEqual(targets, { count, missed: [], short: false }, ask ? as + ' with Ask' : as);
       }
       // The first has no icon, the others the ✨ a new one gets, on a space of pale green and pink.
       await mount({ full: true, plain: true, background: PALE });

@@ -2,6 +2,8 @@
 /* (--n: 0 in a sidebar 200 across, 4px from 264 on. With five spaces and more the two ends give way: seven are 20px wide each in both.) */
 .duolingo .margin-sidebar .bar { container-type: inline-size; --n: clamp(0px, (var(--width) - 200px) * .0625, 4px); --end: calc(32px + var(--n)); --edge: calc(4px + var(--n) * 1.5); position: relative; flex: none; display: flex; align-items: center; gap: calc(2px + var(--n) * .5); box-sizing: border-box; height: 46px; margin: 0 calc(-1 * var(--pad)); padding: 2px var(--edge) 0; box-shadow: inset 0 2px 0 var(--k-clear, var(--swan)); }
 .duolingo .margin-sidebar .bar:has(.chip:nth-of-type(5)) { --end: clamp(24px, (var(--width) - 200px) * .24 + 24px, 36px); --edge: clamp(3px, (var(--width) - 200px) * .06 + 3px, 10px); gap: 2px; }
+.duolingo .margin-sidebar .bar.asking:has(.chip:nth-of-type(3)) { --end: clamp(20px, (var(--width) - 200px) / 5 + 20px, 36px); --edge: clamp(0px, (var(--width) - 200px) / 8, 10px); gap: 0; }
+.arcadia.duolingo .margin-sidebar .bar.asking:has(.chip:nth-of-type(3)) .bar-button.add { margin-inline: 0; }
 .duolingo .margin-sidebar .bar > .bar-button { position: relative; flex: none; display: grid; place-items: center; width: var(--end); height: 38px; padding: 0; border-radius: var(--k-r); background: none; color: var(--muted); outline: none; }
 .duolingo .margin-sidebar .bar > .bar-button::before { content: none; }
 .duolingo .margin-sidebar .bar > .bar-button:is(:hover, [aria-expanded="true"]) { background: var(--hover); }
@@ -20,6 +22,7 @@
 .duolingo .margin-sidebar .spaces { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: calc(var(--n) * .25); height: 100%; }
 .duolingo .margin-sidebar .chip { flex: 0 1 40px; display: grid; grid-template-columns: 100%; place-items: center; min-width: 20px; height: 36px; margin: 0; padding: 0; border-radius: var(--k-r); font-size: 18px; line-height: 1; outline: none; }
 .duolingo .margin-sidebar .chip.active { min-width: calc(20px + var(--n) * 4); }
+.duolingo .margin-sidebar .bar.asking .chip.active { min-width: 20px; }
 .duolingo .margin-sidebar .spaces:has(.chip:nth-of-type(5)) .chip { font-size: clamp(14px, var(--width) - 166px, 18px); }
 .duolingo .margin-sidebar .spaces:has(.chip:nth-of-type(6)) .chip { font-size: 14px; }
 .duolingo .margin-sidebar .chip-face { position: relative; display: grid; grid-template-columns: 100%; place-items: center; overflow: clip; box-sizing: border-box; width: 100%; height: 100%; border-radius: inherit; }

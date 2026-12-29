@@ -2,6 +2,8 @@
    space's menu. The spaces are square marks between them. */
 /* (Its own room for each: seven spaces 20px wide each in a sidebar of 200, where "…" stands beside the name, and of 264.) */
 .metro .margin-sidebar .bar { position: relative; flex: none; display: flex; --face: 26px; --round: clamp(22px, max((var(--width) - 200px) * .05 + 24px, (var(--width) - 240px) * .4167 + 26px), 36px); column-gap: 3px; align-items: center; height: 48px; margin: 0 calc(-1 * var(--pad)); padding: 0 3px 0 clamp(3px, (var(--width) - 200px) * .12 + 3px, var(--pad) - 4px); background: var(--chrome); color: var(--chrome-ink); --fg: var(--chrome-ink); --ink: var(--chrome-ink); --hover: var(--box-hover); }
+/* With Ask, leave 140 for the spaces even when the menu (24) and the two margins (10) come back. */
+.metro .margin-sidebar .bar.asking:has(.chip:nth-of-type(3)) { --round: clamp(20px, (var(--width) - 174px) / 3, 36px); column-gap: 0; padding-inline: clamp(0px, (var(--width) - 200px) / 10, 5px); }
 .metro .margin-sidebar .bar .bar-button { position: relative; flex: none; display: grid; place-items: center; width: var(--round); height: var(--round); padding: 0; border: 2px solid currentColor; border-radius: 50%; color: var(--chrome-ink); }
 .metro .margin-sidebar .bar .bar-button::before { display: none; }
 .metro .margin-sidebar .bar .bar-button:hover { background: var(--box-hover); }
@@ -12,7 +14,7 @@
 .metro .margin-sidebar .receiving::before { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--fill) 45%, var(--chrome)); transform-origin: 0 100%; transform: scaleY(var(--received, 0)); transition: transform 450ms linear; }
 .metro .margin-sidebar .receiving.unsure::before { transform: none; animation: metro-receiving 900ms ease-in-out infinite alternate; }
 @keyframes metro-receiving { from { opacity: .2; } }
-.metro .margin-sidebar .bar .bar-button svg.k-i { position: relative; width: min(18px, 68%); height: 18px; opacity: 1; transform: none; transition: none; }
+.metro .margin-sidebar .bar .bar-button svg:is(.k-i, .ask-icon) { position: relative; width: min(18px, 68%); height: 18px; opacity: 1; transform: none; transition: none; }
 .metro .margin-sidebar .bar .bar-more { flex: none; display: grid; place-items: center; width: 24px; height: 36px; padding: 0; color: inherit; }
 @container metro (width < 212px) { .metro .margin-sidebar .bar .bar-more { display: none; } }
 .metro .margin-sidebar .bar .bar-more:hover { background: var(--box-hover); }
