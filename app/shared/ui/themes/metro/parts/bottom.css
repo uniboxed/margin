@@ -40,6 +40,9 @@
 .metro .margin-sidebar .spaces[m-crowded] .chip.active { grid-area: span 2 / span 2; height: 40px; scroll-snap-align: center; }
 .metro .margin-sidebar .spaces[m-crowded] .chip:focus-visible { outline-offset: -2px; }
 .metro .margin-sidebar .spaces[m-crowded] .chip:not(.active) .chip-icon { font-size: 12px; }
+.metro .margin-sidebar .spaces[m-crowded] .chip:not(.active) .chip-face { container: tile / inline-size; }
+/* (So many that a tile is narrower than its icon: marks.) */
+@container tile (max-width: 16px) { .metro .margin-sidebar .spaces[m-crowded] .chip:not(.active) .chip-icon { display: none; } .metro .margin-sidebar .spaces[m-crowded] .chip:not(.active) .chip-face::after { opacity: 1; } }
 .metro .margin-sidebar .spaces[m-crowded] .chip:not(.active) .chip-face::before { left: 0; top: 0; width: 100%; height: 100%; margin: 0; }
 .metro .margin-sidebar .spaces[m-crowded] .chip:not(.active):hover .chip-face::before { background: var(--fill); }
 .metro .margin-sidebar .spaces[m-crowded] .chip:not(.active):hover { color: #fff; }

@@ -4,9 +4,9 @@
 .dots .margin-sidebar .space-title > .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .dots .margin-sidebar .dots-count { flex: none; margin: 0 -3px 0 9px; color: var(--dim); }
 /* Out over the page, in a narrow sidebar or a low window the display is one line, without the day and the time (sidebar.css). */
-.arcadia.dots:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title { padding-top: 0; font: 22px/32px var(--matrix); }
-@container display (max-width: 219px) { .arcadia.dots .margin-sidebar .space-title { padding-top: 0; font: 22px/32px var(--matrix); } }
-@media (max-height: 819px) { .arcadia.dots .margin-sidebar .space-title { padding-top: 0; font: 22px/32px var(--matrix); } }
+.arcadia.dots:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title { padding-top: 0; font: 20px/32px var(--matrix); }
+@container display (max-width: 219px) { .arcadia.dots .margin-sidebar .space-title { padding-top: 0; font: 20px/32px var(--matrix); } }
+@media (max-height: 819px) { .arcadia.dots .margin-sidebar .space-title { padding-top: 0; font: 20px/32px var(--matrix); } }
 /* What it can do, in the count's place. */
 .dots .margin-sidebar .space-title > :is(.title-chevron, .title-more) { position: absolute; bottom: 5px; display: grid; place-items: center; width: 28px; height: 28px; margin: 0; padding: 0; border-radius: 14px; background: var(--card); color: var(--k-fg); visibility: hidden; }
 .dots .margin-sidebar .title-chevron { right: 38px; }
