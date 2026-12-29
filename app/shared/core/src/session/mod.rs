@@ -1060,6 +1060,8 @@ pub(crate) struct Core {
     /// Hosts asked for (`host`, any window's), counted: a show that waited for its copy outside the queue reads
     /// whether another window's show took the engine meanwhile.
     hosts_asked: Cell<u64>,
+    /// By Margin window: the row asked for there last (requests.rs `asked`).
+    asks: RefCell<std::collections::BTreeMap<i64, requests::Ask>>,
     /// By Margin window: its card's item whose app has only minimized windows, and the host target its click restores
     /// (minimized.rs).
     minimized: RefCell<std::collections::BTreeMap<i64, (String, Value)>>,
@@ -1177,6 +1179,7 @@ impl Session {
             placing: Cell::new(false),
             placed: RefCell::default(),
             hosts_asked: Cell::new(0),
+            asks: RefCell::default(),
             minimized: RefCell::new(std::collections::BTreeMap::new()),
             outside: RefCell::new(std::collections::BTreeMap::new()),
             outside_whys: RefCell::default(),
