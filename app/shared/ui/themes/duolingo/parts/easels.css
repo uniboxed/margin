@@ -20,6 +20,8 @@
   article .ui-tool:hover { background: rgb(0 0 0 / 10%); }
   .ui-foot .swatch { width: 26px; min-width: 0; height: 24px; min-height: 0; padding: 0; }
   .swatch, .swatch i, .swatch span { border-radius: 50%; }
+  .empty { color: var(--wolf); }
+  .empty strong { color: var(--eel); font: 800 21px/28px var(--k-font); letter-spacing: 0; }
   small, output { color: var(--wolf); font: 700 13px/18px var(--k-font); opacity: 1; }
   .more summary { width: 36px; height: 36px; border-radius: 10px; }
   .more > div { border: 2px solid var(--swan); border-bottom-width: 5px; border-radius: 14px; background: var(--snow); box-shadow: none; }

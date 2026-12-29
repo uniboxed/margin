@@ -148,3 +148,7 @@
 .arcadia.duolingo .margin-sidebar .scroll-jump svg.k-i { width: 22px; height: 22px; opacity: 1; }
 .duolingo .scroll-jump[hidden], .duolingo.m-dragging .scroll-jump, .duolingo .m-swipe-ghost .scroll-jump { display: none; }
 .duolingo[m-starting] .tabs::after { content: ""; flex: none; height: 104px; border-radius: 11px; background: linear-gradient(var(--polar), var(--polar)) 0 0 / 100% 34px no-repeat, linear-gradient(var(--polar), var(--polar)) 0 35px / 100% 34px no-repeat, linear-gradient(var(--polar), var(--polar)) 0 70px / 100% 34px no-repeat; }
+/* Back at its own page, or a folder opened: its sign pops, too large and then right. */
+@media (prefers-reduced-motion: no-preference) {
+  .duolingo .margin-sidebar .pin[m-changed]:not(.open) > .avatar, .duolingo .margin-sidebar .folder[m-changed] .folder-icon svg.k-i { animation: duolingo-ring 280ms linear; }
+}

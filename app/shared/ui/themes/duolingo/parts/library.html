@@ -1,8 +1,5 @@
-  <!-- Arc's Library (docs/ARC-SIDEBAR.md "The ends of the spaces"): before the first space (a swipe past it) and behind
-       the box button. Its rail (Media, Downloads, Easels, Spaces, Boosts, Archived Tabs), the section shown beside it:
-       Archived Tabs Margin's archive, by day; the others aren't in Margin yet (their words, Arc's look). 417 pt wide,
-       the page beside it, where the page can make room; the sidebar's width while an app is hosted (m-sidebar-fixed).
-       Margin's --m-library-progress draws it coming in and going. -->
+  <!-- The Library: before the first space (a swipe past it) and behind the chest in the foot. A rail of sections, and
+       the one chosen beside it; Margin's --m-library-progress draws it coming in and going. -->
   <m-if test="library.shown">
     <aside class="library" aria-label="Library" m-swipe="spaces">
       <!-- look: controls -->
@@ -78,9 +75,8 @@
             </m-if>
           </m-else>
         </m-if>
-        <!-- Spaces: Arc's space manager, across the window: a card per space as its sidebar shows it (its name, icon,
-             profile, its folders and pins, today's tabs); its name goes to it, the pencil edits it there, Clear and ••• are
-             the sidebar's own for it, and its head or the handle at its foot moves it among the others. -->
+        <!-- Spaces, across the window: a card per space, as its sidebar shows it; its name goes to it, the pencil edits it
+             there, and its head or the handle at its foot moves it among the others. -->
         <m-if test="library.wide">
           <div class="lib-spaces" role="list" aria-label="Spaces">
             <m-for each="library.spaces" as="sp">

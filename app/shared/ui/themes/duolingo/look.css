@@ -38,8 +38,8 @@
   --key: light-dark(#0d6ea0, #5fcbff);
   --lip: 4px;
   /* (A list's arrow and a box's tick: one gray and one white that hold on both grounds.) */
-  --arrow: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyNCAyNCcgZmlsbD0nbm9uZScgc3Ryb2tlPScjN2M4YTkyJyBzdHJva2Utd2lkdGg9JzMuNCcgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJyBzdHJva2UtbGluZWpvaW49J3JvdW5kJz48cGF0aCBkPSdNNiA5LjUgMTIgMTUuNSAxOCA5LjUnLz48L3N2Zz4=");
-  --tick: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyNCAyNCcgZmlsbD0nbm9uZScgc3Ryb2tlPSd3aGl0ZScgc3Ryb2tlLXdpZHRoPSc0LjQnIHN0cm9rZS1saW5lY2FwPSdyb3VuZCcgc3Ryb2tlLWxpbmVqb2luPSdyb3VuZCc+PHBhdGggZD0nTTUgMTIuOCAxMCAxNy41IDE5IDcnLz48L3N2Zz4=");
+  --arrow: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyNCAyNCcgZmlsbD0nbm9uZScgc3Ryb2tlPScjN2M4YTkyJyBzdHJva2Utd2lkdGg9JzMuNCcgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJyBzdHJva2UtbGluZWpvaW49J3JvdW5kJz48cGF0aCBkPSdNNiA5LjUgMTIgMTUuNSAxOCA5LjUnLz48L3N2Zz4=);
+  --tick: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyNCAyNCcgZmlsbD0nbm9uZScgc3Ryb2tlPSd3aGl0ZScgc3Ryb2tlLXdpZHRoPSc0LjQnIHN0cm9rZS1saW5lY2FwPSdyb3VuZCcgc3Ryb2tlLWxpbmVqb2luPSdyb3VuZCc+PHBhdGggZD0nTTUgMTIuOCAxMCAxNy41IDE5IDcnLz48L3N2Zz4=);
   --line: 2px solid var(--swan);
   --pop: cubic-bezier(.35, 1.8, .35, .83);
   --slide: cubic-bezier(.22, 1, .36, 1);

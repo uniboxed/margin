@@ -63,7 +63,7 @@
   /* One theme. */
   .one { padding-top: 14px; }
   .head { flex-direction: column; align-items: center; gap: 22px; margin-bottom: 34px; text-align: center; }
-  .head h1 { color: light-dark(#478a00, #93d333); font: 900 46px/54px var(--k-font); letter-spacing: -.5px; }
+  .head h1 { color: light-dark(#438200, #93d333); font: 900 46px/54px var(--k-font); letter-spacing: -.5px; }
   .head p { margin-top: 6px; color: var(--wolf); font: 700 19px/27px var(--k-font); text-wrap: balance; }
   .head .acts { justify-content: center; gap: 12px; margin: 0; }
   .head .acts .b { min-width: 176px; min-height: 48px; font-size: 15px; }
@@ -78,11 +78,11 @@
   .facts dt { color: var(--wolf); font: 700 13px/18px var(--k-font); }
   .facts dd { margin-bottom: 14px; font: 800 15px/21px var(--k-font); }
   .lead { max-width: 60ch; margin: 34px auto 0; color: var(--eel); font: 700 18px/28px var(--k-font); text-align: center; text-wrap: balance; }
-  .one h2, .one .oh h2 { font: 800 23px/30px var(--k-font); }
+  .one h2, .one .oh h2 { color: var(--eel); font: 800 23px/30px var(--k-font); }
   .options { max-width: none; }
   .oh { min-height: 46px; margin-top: 40px; }
   .opts { margin-top: 10px; padding: 0 20px; border: 2px solid var(--swan); border-radius: 16px; }
-  .opt { min-height: 66px; padding: 12px 0; border-top: 2px solid var(--swan); }
+  .opt { min-height: 66px; padding: 12px 0; border-top: 2px solid var(--swan); border-radius: 0; }
   .opt:first-child { border-top: 0; }
   .opt .what { font-weight: 800; font-size: 16px; line-height: 22px; }
   .opt small { color: var(--wolf); font: 700 13px/18px var(--k-font); }
@@ -102,7 +102,7 @@
   .any .ink { width: 14px; height: 13px; box-shadow: none; }
   .any[data-on] { background: var(--pick); box-shadow: inset 0 0 0 2px var(--pick-line); color: var(--key); font-weight: 800; }
   .spaces { max-width: 560px; padding: 0 16px; border: 2px solid var(--swan); border-radius: 16px; }
-  .spaces li { min-height: 52px; border-bottom: 2px solid var(--swan); }
+  .spaces li { min-height: 52px; border-bottom: 2px solid var(--swan); border-radius: 0; }
   .spaces li:last-child { border-bottom: 0; }
   .spaces b { font-weight: 800; }
   .check input { width: 24px; height: 24px; }

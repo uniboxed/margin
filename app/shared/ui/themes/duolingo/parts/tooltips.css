@@ -4,3 +4,5 @@
 .duolingo m-tool-hint kbd + kbd { margin-left: -5px; }
 .duolingo m-tool-hint kbd:last-child { margin-right: -5px; }
 @media (prefers-reduced-motion: no-preference) { .duolingo m-tool-hint { animation: duolingo-in 80ms linear; } }
+/* A row's: its name alone, heavier. */
+.duolingo m-tool-hint[m-kind="row"] { font-weight: 800; }
