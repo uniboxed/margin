@@ -141,10 +141,20 @@
 .vercel[m-option] .split-pane-btn > .apart { display: grid; }
 .vercel .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .vercel .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 18px; }
+/* Keep the speaker under the pointer. Close takes the end of the title, or the icon's place in a small pane. */
+.vercel .margin-sidebar .split-pane-btn > .row-sound { margin-left: auto; }
+.vercel .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 28px; }
+@container (max-width: 80px) {
+  .vercel .margin-sidebar .split-pane-btn > .row-sound ~ .title { display: none; }
+  .vercel .margin-sidebar .split-pane-btn > .avatar:has(+ .row-sound) { position: absolute; right: 50%; max-width: 50%; margin: 0; }
+  .vercel .margin-sidebar .split-pane-btn > .row-sound { position: absolute; left: 50%; width: min(50%, 22px); margin: 0; }
+  .vercel .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 50%; width: min(50%, 20px); }
+  .vercel .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar:has(+ .row-sound) { visibility: hidden; }
+}
 @container (max-width: 56px) {
   .vercel .split-pane-btn > .title { display: none; }
-  .vercel .split-pane-btn > .avatar { margin-inline: auto; }
-  .vercel .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
+  .vercel .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }
+  .vercel .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar { visibility: hidden; }
   .vercel .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 10px); background: none; }
 }
 
