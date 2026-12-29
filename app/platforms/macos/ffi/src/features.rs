@@ -80,7 +80,7 @@ mod tests {
     #[test]
     fn a_feature_is_asked_by_its_name() {
         let has = |name: &str| unsafe { margin_has_feature(name.as_ptr(), name.len()) };
-        assert!(has("pip") && !has("openAtSignIn") && !has("") && !has("pi"));
+        assert!(has("pip") && has("openAtSignIn") && !has("") && !has("pi"));
         assert!(!unsafe { margin_has_feature(std::ptr::null(), 3) });
         for f in Feature::ALL {
             assert_eq!(has(f.name()), FEATURES.contains(f), "{f:?}");

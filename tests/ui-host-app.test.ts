@@ -97,7 +97,8 @@ test('the app host: the state from the hello, in the pages\' shape, drawable', (
   assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).appDock, true, 'Margin.app\'s own window on the Mac does');
   assert.equal(features.saveMemory, false, 'a browser\'s overlay offers no "Use less memory" (its pages are the browser\'s)');
   assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).saveMemory, true, 'Margin.app\'s own window on the Mac does');
-  assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).openAtSignIn, false, 'opening at sign-in: Windows\' own window only, the Mac\'s side not added yet');
+  assert.equal(features.openAtSignIn, false, 'a browser overlay cannot register the app at sign-in');
+  assert.equal(createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features.openAtSignIn, true, 'the Mac app can register at sign-in');
   assert.equal(features.splitPanes, false, 'a browser\'s overlay lays out no split panes (no Settings › Apps split option)');
   assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).splitPanes, true, 'Margin.app\'s own window does');
   assert.equal(pageToolbar, false, 'a browser overlay leaves its toolbar to the browser');
