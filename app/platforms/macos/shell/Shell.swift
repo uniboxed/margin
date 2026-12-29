@@ -159,7 +159,7 @@ final class Shell: ExtensionLinkDelegate {
     // ---- user themes (ShellThemes.swift) ----
     lazy var userThemes = UserThemes(harness: options.harness, themeStore: options.themeStore ?? ThemeStoreClient.environmentStore)
     // ---- the Brief's AI (ShellBrief.swift): in a test, its settings in a folder of its own, no prompt shown, no keychain ----
-    var chatPanel: SmartChatPanel?
+    var asking: ShellAsk?
     lazy var briefSettings: BriefSettings = options.harness
         ? BriefSettings(ai: BriefAI(root: FileManager.default.temporaryDirectory.appendingPathComponent("margin-brief-\(UUID().uuidString)", isDirectory: true)),
                         prompt: { _, _, _, _, _, then in then(nil) }, keys: ({ _ in false }, { _, _ in false }, { _ in false }), onDevice: { false })
@@ -280,6 +280,7 @@ final class Shell: ExtensionLinkDelegate {
     // Quitting: every hosted app given back first, while the copies' links are still up (Safari windows Margin made
     // are closed by them), then the rest.
     func stop(then: @escaping () -> Void) {
+        asking?.stop("quit")
         if let host, host.needsQuitCleanup, !hostQuitting { return stopHost { [weak self] in self?.stop(then: then) } }
         stopped = true
         briefSettings.morning.stop()

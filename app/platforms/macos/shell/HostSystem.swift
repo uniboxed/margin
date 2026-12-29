@@ -217,19 +217,6 @@ extension HostSystem {
 
 // ---- the real one ----
 
-// What Ask reads of a text field (SmartChat.swift).
-nonisolated struct ChatSample: Sendable {
-    let text: String
-    let identity: String
-    // Held only while comparing a native editor. AX operations stay on HostAX's queue.
-    struct Editor: @unchecked Sendable {
-        let field: AXUIElement
-        let document: String?
-        let title: String?
-    }
-    var editor: Editor? = nil
-}
-
 // Accessibility, on a queue of its own (an app answers on its main thread, which may be busy): each window's
 // element kept once found, since an app lists only the active Space's windows.
 nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own windows)
@@ -473,55 +460,6 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
     }
 
     func mainWindow(pid: pid_t) async -> Int? { await appWindow(pid, kAXMainWindowAttribute) }
-
-    // A selection, an explicit excerpt, or a comparison with that same focused editor.
-    // If the editor doesn't support a bounded range read, never fall back to its entire value.
-    func chatSample(pid: pid_t, window: Int, excerpt: Bool, comparing: Bool = false,
-                    expected: ChatSample? = nil) async -> ChatSample? {
-        guard !refuses, AXIsProcessTrusted() else { return nil }
-        return await withCheckedContinuation { c in
-            queue.async {
-                let app = axApp(pid)
-                AXUIElementSetMessagingTimeout(app, 0.4)
-                guard let focus = self.attr(app, kAXFocusedUIElementAttribute), CFGetTypeID(focus) == AXUIElementGetTypeID() else { return c.resume(returning: nil) }
-                let field = focus as! AXUIElement
-                AXUIElementSetMessagingTimeout(field, 0.4) // (each element has a limit of its own, else macOS's 6 s)
-                var number: CGWindowID = 0
-                guard let owner = self.attr(field, kAXWindowAttribute), CFGetTypeID(owner) == AXUIElementGetTypeID(),
-                      AXUIElementSetMessagingTimeout(owner as! AXUIElement, 0.4) == .success,
-                      windowNumber(owner as! AXUIElement, &number) == .success, Int(number) == window,
-                      self.attr(field, kAXSubroleAttribute) as? String != kAXSecureTextFieldSubrole,
-                      self.attr(field, "AXProtectedContent") as? Bool != true,
-                      self.attr(owner as! AXUIElement, "AXProtectedContent") as? Bool != true else { return c.resume(returning: nil) }
-                if !excerpt {
-                    let text = self.attr(field, kAXSelectedTextAttribute) as? String
-                    return c.resume(returning: text.map { ChatSample(text: String($0.prefix(1800)), identity: "") })
-                }
-                guard self.attr(field, kAXRoleAttribute) as? String == kAXTextAreaRole,
-                      let length = self.attr(field, kAXNumberOfCharactersAttribute) as? Int, length >= 0 else { return c.resume(returning: nil) }
-                var editor: ChatSample.Editor?
-                if comparing {
-                    let w = owner as! AXUIElement
-                    let document = self.attr(w, kAXDocumentAttribute) as? String
-                    let title = self.attr(w, kAXTitleAttribute) as? String
-                    if let expected {
-                        guard let original = expected.editor, CFEqual(original.field, field),
-                              original.document == document, original.title == title else { return c.resume(returning: nil) }
-                    }
-                    editor = ChatSample.Editor(field: field, document: document, title: title)
-                }
-                let id = expected?.identity ?? UUID().uuidString
-                if length == 0 { return c.resume(returning: ChatSample(text: "", identity: id, editor: editor)) }
-                var range = CFRange(location: 0, length: min(1800, length))
-                var value: CFTypeRef?
-                guard let parameter = AXValueCreate(.cfRange, &range),
-                      AXUIElementCopyParameterizedAttributeValue(field, kAXStringForRangeParameterizedAttribute as CFString,
-                                                                 parameter, &value) == .success,
-                      let text = value as? String else { return c.resume(returning: nil) }
-                c.resume(returning: ChatSample(text: String(text.prefix(1800)), identity: id, editor: editor))
-            }
-        }
-    }
 
     func focusedWindow(pid: pid_t) async -> Int? { await appWindow(pid, kAXFocusedWindowAttribute) }
 

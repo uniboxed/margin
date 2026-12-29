@@ -1995,6 +1995,9 @@ final class LibraryWindowSource: MarginWindowSource {
     var onTheme: ((String, JSONObject, Int?) -> Void)?
     // Settings › Brief (the core's `brief` route, docs/BRIEF.md §5): the shell's (ShellBrief.swift), with the window that asked.
     var onBrief: ((String, JSONObject, Int?) -> Void)?
+    var onAsk: ((JSONObject, Int?) -> JSONObject)?
+    var onHistoryClear: ((JSONObject) -> Void)?
+    var onHand: ((String) -> Void)?
     // The engine's suggestions to ask for (the core's `suggest` route's `fetch`): the shell's (ShellHostedGlue.swift
     // `fetchSuggestions`).
     var onSuggest: ((JSONObject) -> Void)?
@@ -2041,6 +2044,12 @@ final class LibraryWindowSource: MarginWindowSource {
         }
         let reply = session.uiRequest(type, payload)
         switch reply["route"] as? String {
+        case "none" where ["app.open", "goBack", "goForward", "reload", "stop"].contains(type):
+            // These presses start a flow without a return value. Ask can acknowledge the request.
+            return ["ok": true, "result": true]
+        case "chat":
+            guard let event = reply["event"] as? JSONObject else { return nil }
+            return onAsk?(event, int(reply["window"]))
         case "answer":
             if let url = reply["pasteboard"] as? String {
                 let pb = NSPasteboard.general
@@ -2049,9 +2058,14 @@ final class LibraryWindowSource: MarginWindowSource {
             }
             return reply["value"] as? JSONObject
         case "perform":
-            return answer(library.perform(reply["action"] as? String ?? type, reply["payload"] as? JSONObject ?? [:]))
+            let outcome = library.perform(reply["action"] as? String ?? type, reply["payload"] as? JSONObject ?? [:])
+            if type == "historyClear", outcome.ok { onHistoryClear?(payload) }
+            else if outcome.ok, !outcome.changed.isEmpty { onHand?(type) }
+            return answer(outcome)
         case "settings":
-            return profileSource.perform(reply["kind"] as? String ?? type, reply["payload"] as? JSONObject ?? [:])
+            let answer = profileSource.perform(reply["kind"] as? String ?? type, reply["payload"] as? JSONObject ?? [:])
+            if answer?["ok"] as? Bool == true { onHand?(type) }
+            return answer
         case "theme":
             onTheme?(reply["name"] as? String ?? type, reply["payload"] as? JSONObject ?? [:], int(reply["window"]))
             return nil

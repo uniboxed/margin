@@ -220,7 +220,8 @@ func marginWindowTests() {
     check("hosted: Close Tab is ⌘W", key(.closeTab).map { $0 == ("w", .command) } == true)
     let arrow = { (n: Int) in String(Character(Unicode.Scalar(UInt32(n))!)) }
     let keys: [(MarginMenuAction, String, NSEvent.ModifierFlags)] = [
-        (.toggleSidebar, "s", .option), (.intelligence, "i", [.command, .control]), (.reopenTab, "t", [.command, .shift]), (.pinTab, "d", .command), (.editAddress, "l", .command),
+        (.toggleSidebar, "s", .option), (.ask, "i", [.command, .control]), (.editTheme, "e", [.command, .control]),
+        (.themeChanges, "e", [.command, .control, .shift]), (.reopenTab, "t", [.command, .shift]), (.pinTab, "d", .command), (.editAddress, "l", .command),
         (.copyAddress, "c", [.command, .shift]), (.addSplit, "=", [.control, .shift]), (.nextTab, arrow(NSDownArrowFunctionKey), [.command, .option]), (.previousSpace, arrow(NSLeftArrowFunctionKey), [.command, .option]), (.setUp, "", .command),
         (.quickTab, "n", [.command, .option]), (.paneLeft, arrow(NSLeftArrowFunctionKey), [.control, .option]), (.movePaneDown, arrow(NSDownArrowFunctionKey), [.control, .option, .shift]),
         (.back, "[", .command), (.forward, "]", .command), (.reload, "r", .command), (.settings, ",", .command),
@@ -231,7 +232,7 @@ func marginWindowTests() {
     let rebound = ShortcutSet.bindings(from: ["toggle-sidebar": ["Ctrl+Meta+KeyB"], "palette": ["Ctrl+Meta+KeyA"], "copy-url": [""], "ask-intelligence": ["Meta+F5"]])
     MarginMenu.setKeys(rebound.filter { $0.value != .togglePin }, in: bar, target: target)
     check("hosted: a changed key is the menu's too, one taken away is gone from it", key(.toggleSidebar).map { $0 == ("b", [.command, .control]) } == true && key(.newTab).map { $0 == ("t", .command) } == true
-          && key(.copyAddress)?.0 == "" && key(.pinTab)?.0 == "" && key(.intelligence).map { $0 == (arrow(NSF5FunctionKey), .command) } == true, "\(String(describing: key(.toggleSidebar))) \(String(describing: key(.newTab))) \(String(describing: key(.copyAddress))) \(String(describing: key(.intelligence)))")
+          && key(.copyAddress)?.0 == "" && key(.pinTab)?.0 == "" && key(.ask).map { $0 == (arrow(NSF5FunctionKey), .command) } == true, "\(String(describing: key(.toggleSidebar))) \(String(describing: key(.newTab))) \(String(describing: key(.copyAddress))) \(String(describing: key(.ask)))")
     // ⌘R given to a command before it was Reload's (Settings gives it to none now): that command's alone, never on two items.
     MarginMenu.setKeys(ShortcutSet.bindings(from: ["toggle-pin": ["Meta+KeyR"]]), in: bar, target: target)
     check("hosted: a page's own key on a command of Margin's: beside that one alone", key(.pinTab).map { $0 == ("r", .command) } == true && key(.reload)?.0 == "" && key(.back)?.0 == "[",
@@ -244,8 +245,8 @@ func marginWindowTests() {
     check("hosted: …all of them again with Margin in front", key(.settings).map { $0 == (",", .command) } == true && key(.pinTab).map { $0 == ("d", .command) } == true && key(.reload)?.0 == "r")
     // Ask and the theme's two only where the app has them (`AppFeature`): ⌃⌘I is Ask's own item then, the chat's gone.
     let with = MarginMenu.build(target: target, features: [.ask, .themeChanges]), without = MarginMenu.build(target: target, features: [])
-    func titles(_ bar: NSMenu) -> [String] { [MarginMenuAction.ask, .intelligence, .editTheme, .themeChanges].compactMap { MarginMenu.item($0, in: bar)?.title } }
-    check("hosted: View: Ask, Edit Theme and Theme Changes only where the app has them", titles(with) == ["Ask", "Edit Theme", "Theme Changes"] && titles(without) == ["Ask Smart Intelligence…"], "\(titles(with)) \(titles(without))")
+    func titles(_ bar: NSMenu) -> [String] { [MarginMenuAction.ask, .editTheme, .themeChanges].compactMap { MarginMenu.item($0, in: bar)?.title } }
+    check("hosted: View: Ask, Edit Theme and Theme Changes only where the app has them", titles(with) == ["Ask", "Edit Theme", "Theme Changes"] && titles(without).isEmpty, "\(titles(with)) \(titles(without))")
     check("hosted: Ask keeps ⌃⌘I", MarginMenu.item(.ask, in: with).map { $0.keyEquivalent == "i" && $0.keyEquivalentModifierMask == [.command, .control] } == true)
     check("hosted: each is a word to the window's page", MarginMenuAction.ask.effect == .page(#"{"type":"command","name":"ask-intelligence"}"#) && MarginMenuAction.editTheme.effect == .page(#"{"type":"command","name":"edit-theme"}"#)
           && MarginMenuAction.themeChanges.effect == .page(#"{"type":"command","name":"theme-changes"}"#))

@@ -192,6 +192,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // as the core keeps it (core/page/press.rs).
     var pageWantsKeyboard: Bool { core.fieldKeys }
     private var themeSent: String?
+    var askTheme: String? { wornSent ?? look?.theme }
     private var wornSent: String? // (its name: two made of one built-in are the same package)
     private var stateSent: (state: String, windows: String, icons: Int)? // (without the icons; nil: none, all of it said again)
     private var stateWaits = false // (`stateChanged`)
@@ -4109,10 +4110,6 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func themeAwaited() { themeSent = nil }
 
     @discardableResult func ask(_ type: String, _ payload: JSONObject) -> JSONObject? {
-        if type == "intelligence.open" {
-            owner?.onIntelligence?(self, payload["tabId"] as? Int)
-            return nil
-        }
         // (Its Settings record a shortcut, or are done: Margin's own keys let go meanwhile, so the page hears them.)
         if type == "keys.recording" { recordsKeys(payload["on"] as? Bool == true); return nil }
         var payload = payload
@@ -4803,9 +4800,7 @@ final class MarginWindows {
     /// A window's page said what its theme draws Margin's own windows in: picture in picture's now, and Ask's beside it.
     func looked(_ controller: MarginWindowController) {
         if pipMade, controller === front ?? controllers.first { pip.look = controller.look }
-        onLook?(controller)
     }
-    var onLook: ((MarginWindowController) -> Void)?
     /// Margin asks macOS to be the app in front. With ⌘ held (⌘O or ⌘↩ in a small window) that looks like macOS's own ⌘` for a
     /// moment: `askedLately`, no turn.
     func asksFront() { askedFront = CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand) ? ProcessInfo.processInfo.systemUptime : -.infinity }
@@ -4842,10 +4837,8 @@ final class MarginWindows {
     var onPanes: ((MarginWindowController) -> Void)? // a split's panes laid out again by its page (docs/PEEK-SPLIT.md §4)
     // A window closing while it hosts: what it shows parked, then the closure called (it closes then).
     var onClosing: ((MarginWindowController, @escaping () -> Void) -> Void)?
-    var onIntelligence: ((MarginWindowController, Int?) -> Void)?
     var onRecordsKeys: (() -> Void)? // a window's Settings began to record a shortcut, or stopped (`recordingKeys`)
     var askOn: (() -> Bool)? // Ask's switch: its panel opens over anything, and over nothing too
-    var canAsk: ((MarginWindowController) -> Bool)? // whether there's something in it to ask about, with Ask switched on (the View menu's item)
     var onClosed: ((Int, Bool) -> Void)? // a window closed (its id; true: as Margin quits, closeAll): gone from `controllers`
     // The keys back to the hosted app shown (a field of Margin's let go of them, a press in Margin's UI ended, a menu
     // item of Margin's ran): that app activated again, which it already is (it never stopped being the active app).
@@ -4983,6 +4976,10 @@ final class MarginWindows {
     private(set) lazy var menu: NSMenu = MarginMenu.build(target: menuTarget, fullScreenItem: !options.alwaysFullScreen && !options.onDesktop)
     var windowTitle: (MarginWindowController) -> String? = { _ in nil }
     var menuFacts: (MarginWindowController?) -> MarginMenuFacts = { _ in MarginMenuFacts() } // (nil: with no window open)
+    func showAsk(_ on: Bool) {
+        MarginMenu.item(.ask, in: menu)?.isHidden = !on
+    }
+
     func setMenuKeys(_ bindings: [Combo: AppCommand], settings: Bool = true) {
         if bindings != menuTarget.keys || settings != menuTarget.settingsKey { MarginMenu.setKeys(bindings, settings: settings, in: menu, target: menuTarget) }
     }
@@ -5011,7 +5008,6 @@ final class MarginWindows {
             guard action != .newWindow, action != .about, action != .settings else { return true }
             guard let self else { return false }
             guard let front = self.menuWindow else { return MarginMenuAction.opensWindow.contains(action) && self.menuFacts(nil).can(action) }
-            if action == .intelligence { return self.canAsk?(front) == true }
             if action == .ask { return self.askOn?() == true }
             return action == .closeTab && front.hasTabSelection || self.menuFacts(front).can(action)
         }
