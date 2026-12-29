@@ -348,6 +348,7 @@ func glueScenario() async {
   c.setElsewhere("Notes", app: "com.apple.Notes", picture: nil)
   let cardMark = c.pageStates.count
   let carded = c.pageState == .elsewhere
+  check("menu: a card in the page's place: Close Tab is there for its item", made.menuTarget.enabled(.closeTab), "\(c.pageState) \(String(describing: session.shown[c.id]))")
   c.setShowing("Notes", app: "com.apple.Notes", slow: false)
   let stillCard = c.pageState == .elsewhere
   c.setHosting(true)

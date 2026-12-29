@@ -280,7 +280,7 @@ enum MarginMenuAction: String, CaseIterable {
 // What the menus go by as they open: what the window in front shows, and the spaces.
 struct MarginMenuFacts {
     var item = false, web = false, pinned = false // a tab is shown; a web page's; it's a pin
-    var closes = false // there's something Close Tab closes: the tab shown, an app on its way, a preview
+    var closes = false // there's something Close Tab closes: the tab shown, one on its way or with a card in its place, a preview
     var split = false // the tab shown is a split
     var closed: () -> Bool = { false } // a closed tab is there to open again
     var spaces: [String] = [], space: Int?

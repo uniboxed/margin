@@ -495,7 +495,9 @@ extension Shell {
         if let window, let hosted {
             facts.split = hosted.layout[window]?.split != nil
             // (As the core's `closeTab` goes: session/ui.rs.)
-            facts.closes = hosted.shown[window] != nil || hosted.requested[window] != nil || hosted.littleArcs[window] != nil || hosted.cards.values.contains { $0.window == window && $0.open }
+            let carded = [.minimized, .outside, .failed, .elsewhere].contains(marginWindows?.controllers.first { $0.id == window }?.pageState ?? .empty)
+            facts.closes = hosted.shown[window] != nil || hosted.requested[window] != nil || carded || hosted.littleArcs[window] != nil
+                || hosted.cards.values.contains { $0.window == window && $0.open }
         }
         if let id = window.flatMap({ hosted?.shown[$0] }), let item = library.chatItem(id) {
             facts.item = true
