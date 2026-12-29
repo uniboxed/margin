@@ -10,7 +10,7 @@ import { auditAll } from '../../scripts/theme-audit.ts';
 import { Stage, SURFACES } from '../../scripts/theme-surfaces.ts';
 import { absent } from './engines.ts';
 
-const LOOKS = ['Sunday Kitchen', 'Matinee', 'Neon Street', 'Pinball', 'Tea House', 'Hi-Fi'];
+const LOOKS = ['Sunday Kitchen', 'Matinee', 'Rainy Evening', 'Pinball', 'Tea House', 'Hi-Fi'];
 const values = (name: string) => keptValues(readyTheme(READY_LOOKS.find((l) => l.name === name)!).values);
 
 test('themes made from words: all that\'s in the window is read, and nothing lies over something else', { skip: absent(webkit) }, async () => {
@@ -29,6 +29,7 @@ test('a made theme changed: its colors and sizes in place, its icons and its win
   const browser = await webkit.launch({ headless: true });
   try {
     const its = values('Tea House'), stage = await Stage.open(browser, 'blank', 'light', its), { page } = stage;
+    await stage.mount();
     const seen = () => page.evaluate(() => {
       const root = (window as any).__rt.runtime.view.rootElement() as HTMLElement;
       return { ground: getComputedStyle(root).getPropertyValue('--b-ground'), row: root.querySelector('.tab')!.getBoundingClientRect().height };
