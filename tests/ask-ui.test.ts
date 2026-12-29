@@ -21,7 +21,7 @@ test('Ask replaces the old choices in Settings and marks an unread answer', () =
 
 test('Edit Theme is next to the store in Appearance, even with Ask switched off', () => {
   const look = (themeChanges: boolean) => settingsFields({ smartAsk: false }, { themeChanges }, { spaceTheme: 'arcadia' });
-  assert.deepEqual(look(true).slice(0, 2).map((f) => f.label), ['Change Theme…', 'Edit Theme…']);
+  assert.deepEqual(look(true).filter((f) => !f.isGroup).slice(0, 2).map((f) => f.label), ['Change Theme…', 'Edit Theme…']);
   assert.ok(!look(false).some((f) => f.id === 'themeEdit'));
 });
 

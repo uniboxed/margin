@@ -143,6 +143,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.equal(await panel.locator('strong').textContent(), 'Next');
         await panel.getByRole('button', { name: 'page (example.org)' }).click();
         await panel.getByRole('button', { name: 'Minimize Ask' }).click();
+        assert.equal(await page.locator('button.ask .answer-dot').count(), 0, 'making a read answer small keeps it read');
         await panel.getByRole('button', { name: 'Open Ask' }).click();
         assert.ok(await panel.getByText('https://example.org/').isVisible());
         await panel.getByText('Cancel').click();

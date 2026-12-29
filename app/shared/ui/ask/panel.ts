@@ -28,16 +28,15 @@ export interface AskPanel {
   readonly small: boolean,
 }
 
-const keep = new WeakMap<Rt['host'], { talk: Talk, small: boolean }>();
+const keep = new WeakMap<Rt['host'], { talk: Talk, small: boolean, unread: boolean }>();
 const names = { talk: 'Ask', edit: 'Edit Theme', changes: 'Changes' };
 const pulse = () => el('span', 'pulse', el('i'), el('i'), el('i'));
-const unseen = (talk: Talk) => ['error', 'question'].includes(talk.status.kind) || !!talk.last && !talk.busy;
 const motion = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function askPanel(at: AskAt): AskPanel {
   const { rt, box } = at, { host } = rt;
   let face = at.face, enabled = at.enabled;
-  const saved = keep.get(host) ?? { talk: new Talk(), small: false };
+  const saved = keep.get(host) ?? { talk: new Talk(), small: false, unread: false };
   keep.set(host, saved);
   const { talk } = saved;
   let gone = false, subscription: (() => void) | undefined, warmed = false, sending = false;
@@ -282,7 +281,7 @@ export function askPanel(at: AskAt): AskPanel {
     }
     mini.dataset.kind = kind;
     redraw(mini, ...actions);
-    at.size(true, unseen(talk));
+    at.size(true, saved.unread || kind === 'error' || kind === 'question');
   }
 
   function draw() {
@@ -373,7 +372,7 @@ export function askPanel(at: AskAt): AskPanel {
         else { pick.textContent = pickerName(talk.chosen) + ' ⌄'; pick.hidden = !talk.chosen && !talk.last; }
         return;
       }
-      const was = talk.busy, chat = talk.chat;
+      const was = talk.busy, waiting = !!talk.waiting, chat = talk.chat;
       const what = talk.take(message);
       if (what === 'old') return;
       if (what === 'missed') { void ui.ask('ask.open'); return; }
@@ -381,6 +380,7 @@ export function askPanel(at: AskAt): AskPanel {
       if (what === 'words') return stream();
       if (paint !== undefined) { clearTimeout(paint); paint = undefined; }
       if (chat !== talk.chat) field.value = talk.draft;
+      if (saved.small && (was || waiting) && !talk.busy && !talk.waiting) saved.unread = true;
       if (was && !talk.busy || talk.waiting) live.textContent = talk.status.text;
       else if (!was && talk.busy) live.textContent = 'Ask is working';
       if (saved.small || !page || page === 'history') draw();
@@ -410,14 +410,14 @@ export function askPanel(at: AskAt): AskPanel {
     animate('translateY(-5px) scale(1.13,1.35)');
   }
   function restore() {
-    saved.small = false;
+    saved.small = saved.unread = false;
     at.size(false, false);
     draw();
     animate('translateY(6px) scale(.82,.74)');
     focus();
   }
   function dismiss() {
-    saved.small = false;
+    saved.small = saved.unread = false;
     at.size(false, false);
     at.close();
   }

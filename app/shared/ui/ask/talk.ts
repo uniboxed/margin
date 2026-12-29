@@ -38,7 +38,7 @@ export class Talk {
   get title() { return words(this.earlier.find((r) => r.id === this.chat)?.name) || 'Ask'; }
   get waiting() {
     const open = Array.from(this.last?.cards.values() ?? []).filter((c) => c.state === 'open');
-    return open.find((c) => ['permission', 'choice', 'question', 'address', 'connect'].includes(words(c.kind)));
+    return open.find((c) => ['permission', 'choice', 'question', 'address', 'connect', 'feature', 'report'].includes(words(c.kind)));
   }
   get status() {
     const last = this.last, waiting = this.waiting;
