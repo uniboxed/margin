@@ -74,7 +74,7 @@ Part A is the study; Part B is the plan. Built on the branch (2026-11-25): steps
   white at 30% (luma 188 over 160); a soft shadow over the page, black at about 16.5%, σ ≈ 4 pt (read on its right
   side, over a white page).
   When it comes out and when it goes is Margin's own rule, one for every theme: at the edge at once, and away 150 ms after the pointer is
-  off it (a moment longer just beside it), looked at also with no move (`../decisions/2026-12-29-peek-goes-with-the-pointer.md`).
+  off it (a moment longer just beside it or just over the window's edge), looked at also with no move (`../decisions/2026-12-29-peek-goes-with-the-pointer.md`).
 - **The window out of focus** pales the sidebar (to about `#ECEBE5` over a light desktop) and greys the traffic lights.
 
 ## The sidebar, top to bottom (259 pt wide)

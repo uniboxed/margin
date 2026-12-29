@@ -2952,6 +2952,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // The pointer as the last move left it (with whether a button was held): the harness's pointer (its moves are
     // the tests' own); the real one is read from the window server (`NSEvent.mouseLocation`).
     private var lastPointer: (at: CGPoint, buttonsDown: Bool)?
+    private var heldAt = 0.0 // when an event last said a button was held
     // The slot changed under a pointer that may be still (a card or a pane opening or closing, a layout's change, the
     // page's hits, the loader): where it is looked at again at once, so a still pointer over what's Margin's now is
     // Margin's without a move (the real screen, 2026-11-21: the preview card opened under a still pointer, which was last
@@ -2978,6 +2979,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func pointerMoved(_ at: CGPoint, buttonsDown: Bool = PointerWatch.buttonsDown) {
         guard window.isVisible || options.harness else { return }
         lastPointer = (at, buttonsDown)
+        if buttonsDown { heldAt = ProcessInfo.processInfo.systemUptime }
         let content = contentFrame
         if beyond.contains(where: { $0.contains(at) }), !buttonsDown || panel.ignoresMouseEvents {
             setIgnoring(true)
@@ -2992,7 +2994,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private func tell(_ place: PageCore.Moved.Push?, held: Bool) {
         switch place {
         case .at(let x, let y): push(PageCore.pushMessage(.pointer, on: held, x: x, y: y))
-        case .left(let x, let y): push(PageCore.pushMessage(.pointerLeft, x: x, y: y))
+        case .left(let x, let y): push(PageCore.pushMessage(.pointerLeft, on: held, x: x, y: y))
         case nil: break
         }
     }
@@ -3021,8 +3023,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private func lookAtPointer() {
         guard !isClosed else { return }
         let test = harnessPointer ?? lastPointer.map { (at: $0.at, buttonsDown: $0.buttonsDown, here: true) }
-        // (A press the window server was given back has no button in its mask while it's down: as the last event said.)
-        guard let now = options.harness ? test : (at: PointerWatch.location, buttonsDown: PointerWatch.buttonsDown || lastPointer?.buttonsDown == true, here: true) else { return }
+        // (A press Margin's own tap took has no button in its mask while it's down: as the last event said, unless a button
+        // has come up since with no event of it heard, in Mission Control say. A drag stayed for good then.)
+        let held = PointerWatch.buttonsDown || lastPointer?.buttonsDown == true && !PointerWatch.cameUp(since: heldAt)
+        guard let now = options.harness ? test : (at: PointerWatch.location, buttonsDown: held, here: true) else { return }
         let content = contentFrame
         guard now.here, isUnder(now.at, held: now.buttonsDown, content: content) else {
             pointerGone()

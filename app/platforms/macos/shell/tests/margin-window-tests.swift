@@ -66,6 +66,7 @@ func marginWindowTests() {
         check("page pushes: the pointer's bytes as the Swift wrote them", same, values.map { PageCore.pushMessage(.pointer, x: $0, y: -$0) + " vs " + old($0, -$0) }.joined(separator: "; "))
         check("page pushes: pointerLeft, hoverAt and none, pageHosted, pageSlides, pressOutside",
               PageCore.pushMessage(.pointerLeft, x: 3, y: 4.5) == #"{"type":"pointerLeft","x":3.0,"y":4.5}"#
+              && PageCore.pushMessage(.pointerLeft, on: true, x: 3, y: 4.5) == #"{"type":"pointerLeft","x":3.0,"y":4.5,"held":true}"#
                 && PageCore.pushMessage(.hoverAt, x: 10, y: 20) == #"{"type":"hoverAt","x":10.0,"y":20.0}"#
                 && PageCore.pushMessage(.hoverAt) == #"{"type":"hoverAt"}"#
                 && PageCore.pushMessage(.pageHosted, on: true) == #"{"type":"pageHosted","on":true}"#

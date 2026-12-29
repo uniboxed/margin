@@ -2823,8 +2823,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (!destroyed) behaviors.hover.hostHover(target, refresh);
     },
     resetDrag: () => behaviors.drag.reset(),
-    /** The pointer is out of the window (`x`, `y`: where), or `gone`: nowhere over it (behaviors/peek.ts `pageLeft`). */
-    pointerLeft: (point: { x: number; y: number; gone?: boolean }) => behaviors.peek.pageLeft(point),
+    /** The pointer is out of the window (`x`, `y`: where; `held`: a button is down), or `gone`: nowhere over it (behaviors/peek.ts `pageLeft`). */
+    pointerLeft: (point: { x: number; y: number; held?: boolean; gone?: boolean }) => behaviors.peek.pageLeft(point),
     /**
      * The sidebar out over the page by the host's word: `hover` (as the
      * pointer at the edge does), `toggle` (the show/hide key: it stays until

@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { chromium, webkit, type Browser } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeDir, themeForPage, themesInScope } from './package.ts';
-import { mountSpaces } from './spaces-fixture.ts';
+import { made, mountSpaces } from './spaces-fixture.ts';
+import { holdClock } from './film-spaces.ts';
 import { openRoots } from './store-page.ts';
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import type { Harness, HarnessRt } from './harness.ts';
@@ -34,15 +35,15 @@ async function open(browser: Browser, id: string) {
   const side = () => page.evaluate(() => T.rtVmFull().sidebar);
   const s = {
     page, at, left, side,
-    // (Its app says where the pointer is, as Margin.app does: no events of the page's own.)
-    mount: async (settings: object = {}, ui: object = {}) => {
+    // (Its app says where the pointer is, as Margin.app does: no events of the page's own. `more`: a host that doesn't, say.)
+    mount: async (settings: object = {}, ui: object = {}, more: object = {}) => {
       await page.mouse.move(900, 450);
-      await page.evaluate(([settings, ui]) => {
+      await page.evaluate(([settings, ui, more]) => {
         T.mountRuntime({ container: 'document', width: 1280, height: 900, mode: 'fullscreen', appWindow: true, windowHover: true, settings: { sidebarPinnedOpen: false, ...settings },
-          platform: { browser: 'safari', os: 'mac', app: true, features: { spaceThemes: true, importThemes: true } } } as any);
+          platform: { browser: 'safari', os: 'mac', app: true, features: { spaceThemes: true, importThemes: true } }, ...more } as any);
         T.rtSetUi(ui as any);
-      }, [settings, ui] as const);
-      assert.equal(await side(), 'hidden');
+      }, [settings, ui, more] as const);
+      if (!('sidebarPinnedOpen' in settings)) assert.equal(await side(), 'hidden');
     },
     becomes: (want: string) => page.waitForFunction((want) => T.rtVmFull().sidebar === want, want),
     /** Out by the edge, the pointer on it since. */
@@ -85,10 +86,21 @@ for (const [name, engine] of ENGINES) test(`a hidden sidebar goes when the point
     await s.goes('over the page', () => s.at(800, 400));
   });
   await t.test('up into the menu bar, down onto the Dock, out of the zone at the edge', async () => {
-    for (const [x, y] of [[4, -2], [4, 901], [20, -40], [100, 905], [600, -3]]) {
+    for (const [x, y] of [[4, -20], [4, 920], [20, -40], [100, 930], [600, -3]]) {
       await over();
       await s.at(4, y < 0 ? 1 : 899);
       await s.goes(`out at ${x}, ${y}`, () => s.left(x, y));
+    }
+  });
+  await t.test('a few pixels over the top on the way to the window\'s buttons, or under the foot: a moment, then it goes; back on it, it stays', async () => {
+    for (const [x, y, back] of [[4, -2, 8], [100, -8, 8], [100, 908, 890]]) {
+      await over();
+      await s.at(x, back);
+      await s.left(x, y);
+      await s.stays(`a slip to ${x}, ${y}`, HIDES + 150);
+      await s.at(x, back);
+      await s.stays('back on it', NEAR + 100);
+      await s.goes(`left there, at ${x}, ${y}`, () => s.left(x, y), NEAR + 300);
     }
   });
   await t.test('past the edge it came out at: a moment, then it goes; back on it, it stays', async () => {
@@ -128,7 +140,17 @@ for (const [name, engine] of ENGINES) test(`a hidden sidebar goes when the point
     assert.equal(await s.side(), 'open');
     await s.page.evaluate(() => T.rtDispatch('library.close'));
     await s.stays('the Library closed, the pointer on it');
-    await s.goes('left', () => s.at(800, 400));
+    // (Over the page beside the Library for a while, and back; and there as it closes.)
+    await s.page.evaluate(() => T.rtDispatch('library.open'));
+    const beside = await s.page.evaluate(() => document.querySelector('.library')!.getBoundingClientRect().right + 100);
+    await s.at(beside, 400);
+    await elapse(NEAR + 100, 'longer than a sidebar the pointer left stays');
+    await s.at(100, 400);
+    await s.page.evaluate(() => T.rtDispatch('library.close'));
+    await s.stays('the Library closed, the pointer back on it');
+    await s.page.evaluate(() => T.rtDispatch('library.open'));
+    await s.at(beside, 400);
+    await s.goes('the Library closed, the pointer over the page', () => s.page.evaluate(() => { T.rtDispatch('library.close'); }), 100);
     // (Asked for with it hidden: the card's own closing takes it, unless the pointer is on it by then.)
     await s.mount();
     await s.page.evaluate(() => T.rtDispatch('newSpace.open'));
@@ -144,22 +166,30 @@ for (const [name, engine] of ENGINES) test(`a hidden sidebar goes when the point
       await s.goes(`${panel}: open, the pointer far from the sidebar`, () => s.at(box.right + 500, 400));
     }
   });
-  await t.test('a drag let go where nothing heard it: over once the pointer has moved a while with no button held, and the sidebar with it', async () => {
+  await t.test('a drag let go where nothing heard it: over a moment later, the pointer moving on or lying still, and the sidebar with it', async () => {
     await over();
+    await s.page.evaluate(() => { const w = window as any; w.cancels = 0; document.addEventListener('pointercancel', () => { w.cancels++; }, true); });
+    const cancels = () => s.page.evaluate(() => (window as any).cancels as number);
     const tab = s.page.locator('.margin-sidebar .tabs [m-drag=tab]').first();
     await tab.scrollIntoViewIfNeeded();
     const row = (await tab.boundingBox())!;
     await s.page.mouse.move(row.x + 60, row.y + 10);
     await s.page.mouse.down();
+    // (Where the pointer was as it was pressed, told late: a press held still goes on.)
+    await s.at(row.x + 60, row.y + 10);
+    await elapse(450, 'longer than a release still on its way takes');
+    assert.equal(await cancels(), 0, 'the place of the press itself says nothing');
     await s.page.mouse.move(row.x + 60, row.y - 40, { steps: 4 });
     const dragged = () => s.page.evaluate(() => !!document.querySelector('.m-dragging'));
     assert.equal(await dragged(), true);
     await s.at(700, 400, true);
     await s.stays('a drag held over the page', 700);
     await s.at(720, 400);
+    await s.at(730, 400, true);
     await elapse(450, 'longer than a release still on its way takes');
-    assert.equal(await dragged(), true, 'one place says nothing yet');
-    await s.goes('no button held since', () => s.at(740, 400));
+    assert.equal(await dragged(), true, 'held after all');
+    // (A few more places within that time, and then none.)
+    await s.goes('no button held since', async () => { for (const x of [740, 780, 820]) await s.at(x, 400); }, 400 + HIDES + 300);
     assert.equal(await dragged(), false);
     await s.page.mouse.up();
   });
@@ -173,6 +203,12 @@ for (const [name, engine] of ENGINES) test(`a hidden sidebar goes when the point
     await s.at(100, 400);
     await s.stays('the pointer on it');
     await s.goes('and off it', () => s.at(800, 400));
+    // Escape takes it back whether the pointer has been on it or not.
+    for (const x of [800, 100]) {
+      await s.page.evaluate(() => T.rtSidebarKey());
+      await s.at(x, 400);
+      await s.goes(`Escape, the pointer at ${x}`, () => s.page.keyboard.press('Escape'), 100);
+    }
     // (Put away by its key with the pointer resting at the edge: not straight back out.)
     await s.at(0, 400);
     assert.equal(await s.side(), 'peek');
@@ -183,6 +219,21 @@ for (const [name, engine] of ENGINES) test(`a hidden sidebar goes when the point
     await s.at(200, 400);
     await s.at(0, 400);
     assert.equal(await s.side(), 'peek', 'away from the edge and back: out');
+  });
+  await t.test('it doesn\'t come out for a pointer that leaves the window', async () => {
+    await s.mount();
+    await s.at(300, 400);
+    await s.left(-20, 400);
+    await elapse(200, 'longer than the pointer rests in the zone before it comes out');
+    assert.equal(await s.side(), 'hidden', 'over the edge at once, onto a display beside it');
+    // (A host whose pointer the page follows by its own events: another window came over it, far inside the page.)
+    await s.mount({}, {}, { windowHover: false });
+    await s.page.mouse.move(600, 500);
+    await s.page.evaluate(() => { document.documentElement.dispatchEvent(new MouseEvent('mouseout', { clientX: 300, clientY: 500, bubbles: true })); });
+    await elapse(200, 'longer than the pointer rests in the zone before it comes out');
+    assert.equal(await s.side(), 'hidden', 'nowhere near the edge');
+    await s.page.mouse.move(0, 500);
+    await s.becomes('peek');
   });
   await t.test('it comes out for a pointer that means it', async () => {
     const zone = await s.page.evaluate(() => parseFloat(document.querySelector<HTMLElement>('.peek-zone')!.style.getPropertyValue('--m-reveal-zone')));
@@ -202,6 +253,34 @@ for (const [name, engine] of ENGINES) test(`a hidden sidebar goes when the point
     await s.at(300, 300);
     await s.at(0, 300);
     assert.equal(await s.side(), 'peek');
+    // … but pushed against the edge anew it does, with no way out of the zone first; the zone alone doesn't.
+    await s.mount();
+    await s.at(zone - 3, 300, true);
+    await s.at(zone - 3, 300);
+    await elapse(500, 'longer than a push has to wait after a button let go');
+    await s.at(zone - 4, 300);
+    await elapse(200, 'longer than the pointer rests in the zone before it comes out');
+    assert.equal(await s.side(), 'hidden', 'resting where the button was let go');
+    await s.at(0, 300);
+    await s.becomes('peek');
+    // Let go at the very edge: still pushed against it a while later.
+    await s.mount();
+    await s.at(0, 300, true);
+    await s.at(0, 300);
+    await elapse(400, 'longer than a push has to wait after a button let go');
+    assert.equal(await s.side(), 'hidden');
+    await s.at(0, 302);
+    await s.becomes('peek');
+    // A docked one put away by its key, where the pointer is not known: the first place in the zone is where it was; pushed on, out.
+    await s.mount({ sidebarPinnedOpen: true });
+    assert.equal(await s.side(), 'open');
+    await s.page.evaluate(() => T.rtDispatch('sidebar.toggle'));
+    await s.becomes('hidden');
+    await s.at(0, 300);
+    await elapse(400, 'longer than a push has to wait after it was put away');
+    assert.equal(await s.side(), 'hidden');
+    await s.at(0, 304);
+    await s.becomes('peek');
     // On the right.
     await s.mount({ sidebarSide: 'right' });
     await s.at(0, 300);
@@ -261,6 +340,43 @@ for (const [name, engine] of ENGINES) test(`a space of another theme chosen in i
     assert.deepEqual(await page.evaluate(() => [...new Set((window as any).seen)]), ['peek'], 'in every frame');
     await to(900, 400);
     await page.waitForFunction(() => document.querySelector('[data-sidebar]')?.getAttribute('data-sidebar') === 'hidden');
+    assert.deepEqual(errors, []);
+  });
+  // (It was drawn ahead with the sidebar hidden: that slid in, see-through, over the one there. And what of the old one is beside
+  // a narrower new one stood there to the last frame.)
+  await t.test('the next theme\'s sidebar comes in where it is, the one before gone as it\'s in', async (t) => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'no-preference' });
+    t.after(() => page.close());
+    page.setDefaultTimeout(scaled(10_000));
+    const errors = await mountSpaces(page, { spaces: [{ id: 'home', theme: 'arcadia' }, { id: 'work', theme: 'macintosh' }], settings: { sidebarPinnedOpen: false } });
+    await made(page);
+    await holdClock(page);
+    const tick = () => page.evaluate(async () => {
+      const w = window as any;
+      await w.tick(16);
+      const el = [...document.querySelectorAll<HTMLElement>('margin-next-space')].find((el) => el.style.visibility === 'visible' && !el.hasAttribute('m-ready'));
+      const opacity = (el: Element) => Number(getComputedStyle(el).opacity), side = (r: ParentNode) => r.querySelector('.margin-sidebar')!;
+      return { drawn: w.marginApp.stats().themeDrawn as string, in: el ? opacity(el) : 0, left: el ? side(w.roots.get(el.firstElementChild)).getBoundingClientRect().left : null, old: opacity(side(document)) };
+    });
+    for (const x of [600, 0, 100]) { await page.evaluate((x) => (window as any).send('pointer', { x, y: 400 }), x); for (let i = 0; i < 20; i++) await tick(); }
+    await page.evaluate(() => (window as any).marginApp.devDispatch('space.switch', 'work'));
+    const seen = [];
+    for (let i = 0; i < 90 && seen.at(-1)?.drawn !== 'macintosh'; i++) seen.push(await tick());
+    const coming = seen.filter((f) => f.in > 0 && f.in < 1);
+    assert.ok(coming.length > 10 && seen.at(-1)!.drawn === 'macintosh', `${coming.length} frames of it coming in`);
+    const place = await page.evaluate(() => document.querySelector('.margin-sidebar')!.getBoundingClientRect().left);
+    assert.deepEqual(coming.filter((f) => Math.abs(f.left! - place) > 0.5).map((f) => [f.in, f.left]), [], `at ${place} in every frame`);
+    assert.ok(coming.every((f) => f.in > 0.7 || f.old === 1), 'the one before whole under it at first');
+    assert.ok(coming.at(-1)!.old < 0.25, `and nearly gone in its last frame: ${coming.at(-1)!.old}`);
+    // Turned round while that goes: it's all there again.
+    await page.evaluate(() => (window as any).marginApp.devDispatch('space.switch', 'home'));
+    let now = await tick();
+    for (let i = 0; i < 90 && now.old > 0.6; i++) now = await tick();
+    assert.ok(now.old <= 0.6 && now.in < 1 && now.drawn === 'macintosh', `on its way: ${JSON.stringify(now)}`);
+    await page.evaluate(() => (window as any).marginApp.devDispatch('space.switch', 'work'));
+    for (let i = 0; i < 90 && now.in > 0; i++) now = await tick();
+    assert.deepEqual([now.drawn, now.in, now.old], ['macintosh', 0, 1]);
+    assert.equal(await page.evaluate(() => document.querySelector<HTMLElement>('.margin-sidebar')!.style.animation), '');
     assert.deepEqual(errors, []);
   });
 });
