@@ -7,7 +7,11 @@ private nonisolated final class AskReply: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         guard let url = request.url, let reply = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil) else { return }
         client?.urlProtocol(self, didReceive: reply, cacheStoragePolicy: .notAllowed)
-        if url.host == "127.0.0.1" {
+        if url.host == "example.invalid", url.path == "/v1/models" {
+            let ok = request.httpMethod == "GET" && request.httpBody == nil && url.query == "pageToken=next" &&
+                request.value(forHTTPHeaderField: "Authorization") == "Bearer sample" && request.timeoutInterval == 180
+            client?.urlProtocol(self, didLoad: Data((ok ? "list" : "bad request").utf8))
+        } else if url.host == "127.0.0.1" {
             let ok = request.httpMethod == "GET" && url.port == 1234 && url.path == "/v1/models" && request.httpBody == nil
             client?.urlProtocol(self, didLoad: Data((ok ? #"{"data":[{"id":"example:small"}]}"# : "{}").utf8))
         } else {
@@ -87,6 +91,18 @@ func askRunnerTests() {
           until { heard.last?["local"] as? Int == 1234 } && heard.last?["models"] as? [String] == ["example:small"] && asked == 1)
     runner.findLocal([80], configuration: config)
     check("Ask: never look on other ports", heard.last?["local"] as? Int == 0)
+
+    heard = []
+    let list: JSONObject = ["method": "GET", "url": "https://example.invalid/v1/models?pageToken=next", "headers": [String: String](), "body": ""]
+    runner.readKey = { _ in asked += 1; return "sample" }
+    runner.send(8, ["request": list, "key": "test", "authHeader": "Authorization", "authPrefix": "Bearer ", "timeout": 180], configuration: config)
+    check("Ask: a model list with its page token and header but no question",
+          until { heard.last?["done"] as? Bool == true } && heard.last?["http"] as? Int == 8 && asked == 2 &&
+          heard.compactMap { $0["piece"] as? String }.joined() == "list")
+    for change in [["url": "https://example.invalid/v1/else"], ["body": "eA=="]] {
+        runner.send(9, ["request": list.merging(change) { _, after in after }, "key": "test", "authHeader": "Authorization"], configuration: config)
+        check("Ask: a GET can only ask for a model list and carry no body", heard.last?["failed"] as? String == "request" && asked == 2)
+    }
 
     let forged = Data(#"{"pass":"012345678901234567890123","name":"open","args":{},"page":"ai.setup","tool":4}"#.utf8)
     let call = AskSteps.request(8, forged)

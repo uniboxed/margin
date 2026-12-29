@@ -84,16 +84,18 @@ final class AskRunner {
         if programs[id] == nil { steps.stop(id); tell(["ended": id, "code": -1]) }
     }
 
-    private func send(_ id: Int, _ call: JSONObject) {
+    func send(_ id: Int, _ call: JSONObject, configuration: URLSessionConfiguration = .ephemeral) {
         guard let made = call["request"] as? JSONObject, let url = URL(string: made["url"] as? String ?? ""),
-              made["method"] as? String == "POST", let headers = made["headers"] as? [String: String],
+              let method = made["method"] as? String, let headers = made["headers"] as? [String: String],
               let body = Data(base64Encoded: made["body"] as? String ?? ""),
+              method == "POST" || (method == "GET" && body.isEmpty && url.path.hasSuffix("/models")),
               url.scheme == "https" || (url.scheme == "http" && url.host == "127.0.0.1") else {
             return tell(["http": id, "failed": "request"])
         }
-        var request = URLRequest(url: url, timeoutInterval: TimeInterval(call["timeout"] as? Int ?? 60))
-        request.httpMethod = "POST"
-        request.httpBody = body
+        let timeout = min(180, max(1, call["timeout"] as? Int ?? 60))
+        var request = URLRequest(url: url, timeoutInterval: TimeInterval(timeout))
+        request.httpMethod = method
+        if method == "POST" { request.httpBody = body }
         request.allHTTPHeaderFields = headers
         if let account = call["key"] as? String {
             guard url.scheme == "https", let header = call["authHeader"] as? String, !header.isEmpty,
@@ -106,7 +108,7 @@ final class AskRunner {
             tell(event.merging(["http": id]) { _, n in n })
         }
         calls[id] = stream
-        stream.start(request)
+        stream.start(request, configuration: configuration)
     }
 
     // Only the list of models, only on this Mac. No question goes along with a lookup.
@@ -165,7 +167,7 @@ final class AskStream: NSObject, URLSessionDataDelegate {
         configuration.httpShouldSetCookies = false
         configuration.urlCredentialStorage = nil
         configuration.urlCache = nil
-        configuration.timeoutIntervalForResource = request.httpMethod == "GET" ? 2 : 180
+        configuration.timeoutIntervalForResource = request.httpMethod == "GET" ? request.timeoutInterval : 600
         session = URLSession(configuration: configuration, delegate: self, delegateQueue: .main)
         session?.dataTask(with: request).resume()
     }
