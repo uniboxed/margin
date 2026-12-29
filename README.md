@@ -47,7 +47,7 @@ the page, and you can pick one, change one or write your own.
 | **Ubuntu, GNOME, KDE Plasma, Omarchy** | four Linux desktops: a dock at the side, a header bar, a floating panel, tiles and a bar run from the keyboard |
 | **MS-DOS, BeOS, NeXTSTEP** | two panels of text and a command line, yellow tabs and a Deskbar, black title bars and a dock of tiles |
 | **shadcn, One UI, IBM Carbon** | the looks of design systems: hairlines, big round cards over a taskbar, ruled tables under a black header |
-| **Mondrian, Transit Map, Dot Matrix** | tabs as blocks of color, lines and stations for very full lists, a display made of dots |
+| **Mondrian, Transit Map, Nothing OS** | tabs as blocks of color, lines and stations for very full lists, a display made of dots |
 
 A theme is named after what it's like. Those names belong to their owners, who have nothing to do with Margin.
 

@@ -1,4 +1,4 @@
-/* Dot Matrix (DESIGN.md): an instrument's face, black or white. Names, numbers and signs are made of round dots on a field of
+/* Nothing OS (DESIGN.md): an instrument's face, black or white. Names, numbers and signs are made of round dots on a field of
    unlit ones; rows and longer words are in a plain grotesque. One red, for what's on. Round and pill-shaped widgets with a
    hairline round them, the ground between. Every part is its own (parts/); here are the values they share. */
 .arcadia.dots {

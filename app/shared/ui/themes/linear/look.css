@@ -1,0 +1,31 @@
+/* Linear's look on Arcadia's window (looks/base.css): its colours, type and corners. */
+.arcadia.linear {
+  --space-default: #5e6ad2;
+  --k-font: Inter, system-ui, sans-serif;
+  --k-tint: 0%;
+  --k-base-light: #f5f5f6;
+  --k-base-dark: #0f1011;
+  --k-own: 0%;
+  --k-accent: light-dark(#4f5abf, #a3acff);
+  --k-fg: light-dark(#1b1b1f, #f7f8f8);
+  --k-muted: light-dark(#5f6069, #9a9ca4);
+  --k-hover: color-mix(in srgb, var(--k-fg) 7%, transparent);
+  --k-active: color-mix(in srgb, var(--k-fg) 12%, transparent);
+  --k-behind: color-mix(in srgb, var(--k-fg) 5%, transparent);
+  --k-line: light-dark(#e4e4e8, #26272b);
+  --k-field: light-dark(#ffffff, #17181a);
+  --k-field-hover: light-dark(#ffffff, #17181a);
+  --k-surface: light-dark(#ffffff, #17181a);
+  --k-surface-fg: light-dark(#1b1b1f, #f7f8f8);
+  --k-surface-muted: light-dark(#5f6069, #9a9ca4);
+  --k-select: light-dark(#4f5abf, #a3acff);
+  --k-select-fg: light-dark(#ffffff, #101012);
+  --k-page: light-dark(#f5f5f6, #0f1011);
+  --k-page-card: light-dark(#ffffff, #17181a);
+  --k-shadow: 0 0 0 1px var(--k-line), 0 6px 18px rgb(0 0 0 / 12%);
+  --k-r: 6px;
+  --k-r-field: 6px;
+  --k-r-card: 10px;
+  --own-paper: light-dark(#f5f5f6, #0f1011); --own-ink: light-dark(#1b1b1f, #f7f8f8); --own-surface: light-dark(#ffffff, #17181a); --own-line: light-dark(#e4e4e8, #26272b);
+  --own-key: light-dark(#4f5abf, #a3acff); --own-r: 10px; --own-font: Inter, system-ui, sans-serif;
+}

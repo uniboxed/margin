@@ -653,7 +653,7 @@ for (const [name, engine] of ENGINES) {
           assert.ok(dv.band && dv.height >= 52 && dv.height <= 60, `the band above pane ${i + 1}: ${dv.height}`);
           assert.ok(near(p.panes[i].top + p.panes[i].height + dv.height, p.panes[i + 1].top, 1), 'the band is the gap between them');
           assert.ok(dv.label && dv.label.length > 0, `it names the pane below: ${dv.label}`);
-          // (Windows Phone's grip is at the band's end, 36 wide, Dot Matrix's 48 there with its name ending before it, KDE Plasma's and Mac OS 9's too; Mac OS X's is a title bar with none. Macintosh's is a line across it, the name a title bar under that, as NeXTSTEP's under its dimple.)
+          // (Windows Phone's grip is at the band's end, 36 wide, Nothing OS's 48 there with its name ending before it, KDE Plasma's and Mac OS 9's too; Mac OS X's is a title bar with none. Macintosh's is a line across it, the name a title bar under that, as NeXTSTEP's under its dimple.)
           // (Ubuntu's is in the gap of 10 px over the pane's own header, its name the width of that; IBM Carbon's a line along the band's top.)
           const below = ['macintosh', 'nextstep'].includes(id), gap = ['ubuntu', 'carbon'].includes(id), atEnd = ({ metro: 50, dots: 64, plasma: 48, platinum: 52, aqua: 14 } as Record<string, number>)[id], grip = atEnd ? dv.left + dv.width - atEnd : below || gap ? dv.left + dv.width : dv.x - 20;
           if (gap) assert.ok(dv.labelBox!.top >= dv.top + 10, `its name under the grip: ${JSON.stringify([dv.labelBox, dv.top])}`);

@@ -57,9 +57,9 @@ my-theme/
 ## Margin's looks (built-ins on Arcadia's window)
 
 Every built-in but Arcadia is a look: Liquid Glass, Material, 8-Bit (`pixel`), Mondrian (`blocks`), Transit Map (`crowd`),
-Windows 11 (`fluent`), GNOME (`adwaita`), IBM Carbon, shadcn, One UI, Dot Matrix (`dots`), Windows Phone (`metro`), Mac OS X (`aqua`),
+Windows 11 (`fluent`), GNOME (`adwaita`), IBM Carbon, shadcn, One UI, Nothing OS (`dots`), Windows Phone (`metro`), Mac OS X (`aqua`),
 Mac OS 9 (`platinum`), Macintosh, NeXTSTEP, BeOS, MS-DOS (`dos`), Windows 95 (`gray`), Windows XP (`luna`), Windows 7 (`aero`),
-Ubuntu, KDE Plasma (`plasma`) and Omarchy. A look has Arcadia's functions and its own design: it gives Arcadia's window its
+Ubuntu, KDE Plasma (`plasma`), Omarchy, Linear, Geist, Airbnb, Duolingo, Teenage Engineering and Raycast. A look has Arcadia's functions and its own design: it gives Arcadia's window its
 colours, type, corners and icons, and **owns the parts** it draws its own way. The build puts each one's package together
 (`scripts/build.ts` `builtinThemeHtml`, `builtinThemeCss`), so what a look doesn't own it has from Arcadia, with every later
 fix, and it ships as any other package: the same checks, the same caps. An imported theme is always a whole package.

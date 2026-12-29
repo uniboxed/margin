@@ -43,7 +43,7 @@ const PINS: [id: string, title: string, url: string, folder?: string][] = [
 ];
 
 // The colour of the space each theme is drawn in. Most themes take theirs from the space (the person's own choice), so
-// the pictures show different ones; Mondrian, Dot Matrix and most of the old systems' themes keep colours of their own whatever it is.
+// the pictures show different ones; Mondrian, Nothing OS and most of the old systems' themes keep colours of their own whatever it is.
 const SPACE_COLOR: Record<string, string> = {
   arcadia: '#7c86e8', pixel: '#3f9d6b', 'liquid-glass': '#4aa3df', material: '#5b8c4a', crowd: '#d8744a',
   fluent: '#2f7fc1', adwaita: '#3584e4', carbon: '#0f62fe', shadcn: '#52525b', 'one-ui': '#3e7bfa', metro: '#c2185b', aero: '#5fb0d6',

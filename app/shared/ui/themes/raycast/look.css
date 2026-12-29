@@ -1,0 +1,31 @@
+/* Raycast's look on Arcadia's window (looks/base.css): its colours, type and corners. */
+.arcadia.raycast {
+  --space-default: #ff6363;
+  --k-font: Inter, system-ui, sans-serif;
+  --k-tint: 0%;
+  --k-base-light: #f3f3f4;
+  --k-base-dark: #151517;
+  --k-own: 0%;
+  --k-accent: light-dark(#b32626, #ff8f8f);
+  --k-fg: light-dark(#1b1b1d, #f4f4f6);
+  --k-muted: light-dark(#5e5e64, #9f9fa6);
+  --k-hover: color-mix(in srgb, var(--k-fg) 7%, transparent);
+  --k-active: color-mix(in srgb, var(--k-fg) 12%, transparent);
+  --k-behind: color-mix(in srgb, var(--k-fg) 5%, transparent);
+  --k-line: light-dark(#dcdce0, #303034);
+  --k-field: light-dark(#ffffff, #1f1f22);
+  --k-field-hover: light-dark(#ffffff, #1f1f22);
+  --k-surface: light-dark(#ffffff, #1f1f22);
+  --k-surface-fg: light-dark(#1b1b1d, #f4f4f6);
+  --k-surface-muted: light-dark(#5e5e64, #9f9fa6);
+  --k-select: light-dark(#b32626, #ff8f8f);
+  --k-select-fg: light-dark(#ffffff, #101012);
+  --k-page: light-dark(#f3f3f4, #151517);
+  --k-page-card: light-dark(#ffffff, #1f1f22);
+  --k-shadow: 0 0 0 1px var(--k-line), 0 6px 18px rgb(0 0 0 / 12%);
+  --k-r: 8px;
+  --k-r-field: 8px;
+  --k-r-card: 12px;
+  --own-paper: light-dark(#f3f3f4, #151517); --own-ink: light-dark(#1b1b1d, #f4f4f6); --own-surface: light-dark(#ffffff, #1f1f22); --own-line: light-dark(#dcdce0, #303034);
+  --own-key: light-dark(#b32626, #ff8f8f); --own-r: 12px; --own-font: Inter, system-ui, sans-serif;
+}

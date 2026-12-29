@@ -1,0 +1,31 @@
+/* Geist's look on Arcadia's window (looks/base.css): its colours, type and corners. */
+.arcadia.geist {
+  --space-default: #000000;
+  --k-font: Geist, Inter, system-ui, sans-serif;
+  --k-tint: 0%;
+  --k-base-light: #fafafa;
+  --k-base-dark: #000000;
+  --k-own: 0%;
+  --k-accent: light-dark(#171717, #ededed);
+  --k-fg: light-dark(#171717, #ededed);
+  --k-muted: light-dark(#5c5c5c, #a1a1a1);
+  --k-hover: color-mix(in srgb, var(--k-fg) 7%, transparent);
+  --k-active: color-mix(in srgb, var(--k-fg) 12%, transparent);
+  --k-behind: color-mix(in srgb, var(--k-fg) 5%, transparent);
+  --k-line: light-dark(#e5e5e5, #2e2e2e);
+  --k-field: light-dark(#ffffff, #0a0a0a);
+  --k-field-hover: light-dark(#ffffff, #0a0a0a);
+  --k-surface: light-dark(#ffffff, #0a0a0a);
+  --k-surface-fg: light-dark(#171717, #ededed);
+  --k-surface-muted: light-dark(#5c5c5c, #a1a1a1);
+  --k-select: light-dark(#171717, #ededed);
+  --k-select-fg: light-dark(#ffffff, #101012);
+  --k-page: light-dark(#fafafa, #000000);
+  --k-page-card: light-dark(#ffffff, #0a0a0a);
+  --k-shadow: 0 0 0 1px var(--k-line), 0 6px 18px rgb(0 0 0 / 12%);
+  --k-r: 6px;
+  --k-r-field: 6px;
+  --k-r-card: 12px;
+  --own-paper: light-dark(#fafafa, #000000); --own-ink: light-dark(#171717, #ededed); --own-surface: light-dark(#ffffff, #0a0a0a); --own-line: light-dark(#e5e5e5, #2e2e2e);
+  --own-key: light-dark(#171717, #ededed); --own-r: 12px; --own-font: Geist, Inter, system-ui, sans-serif;
+}

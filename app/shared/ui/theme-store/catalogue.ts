@@ -26,12 +26,19 @@ import macintosh from '../themes/macintosh/theme.json' with { type: 'json' };
 import nextstep from '../themes/nextstep/theme.json' with { type: 'json' };
 import beos from '../themes/beos/theme.json' with { type: 'json' };
 import dos from '../themes/dos/theme.json' with { type: 'json' };
+import linear from '../themes/linear/theme.json' with { type: 'json' };
+import geist from '../themes/geist/theme.json' with { type: 'json' };
+import airbnb from '../themes/airbnb/theme.json' with { type: 'json' };
+import duolingo from '../themes/duolingo/theme.json' with { type: 'json' };
+import teenageEngineering from '../themes/teenage-engineering/theme.json' with { type: 'json' };
+import raycast from '../themes/raycast/theme.json' with { type: 'json' };
 import { PACKAGE_THEMES, PACKAGE_THEME_NAMES } from '../themes/packages.ts';
 import { themeSides, type Side } from '../sidebar-side.ts';
 
 const MANIFESTS: Record<string, { version: string, author: string, tagline: string, description: string, licence?: string, layout: { reveal?: string, sides?: string[], sidebarMin: number, sidebarMax: number, sidebarDefault: number }, settings: Record<string, unknown> }> = {
   arcadia, 'liquid-glass': liquidGlass, material, pixel, blocks, crowd, fluent, adwaita, carbon, shadcn, 'one-ui': oneUi, dots, metro, aqua, aero, luna, gray,
   omarchy, ubuntu, plasma, platinum, macintosh, nextstep, beos, dos,
+  linear, geist, airbnb, duolingo, 'teenage-engineering': teenageEngineering, raycast,
 };
 
 /** The store's groups, in its order. Margin's own table: a theme.json can't put its theme in one. */
@@ -39,8 +46,9 @@ export const THEME_GROUPS = Object.freeze([
   { id: 'windows', name: 'Windows and DOS', themes: ['fluent', 'aero', 'luna', 'gray', 'metro', 'dos'] },
   { id: 'mac', name: 'Mac', themes: ['liquid-glass', 'aqua', 'platinum', 'macintosh', 'nextstep'] },
   { id: 'linux', name: 'Linux and others', themes: ['omarchy', 'ubuntu', 'adwaita', 'plasma', 'beos'] },
-  { id: 'design', name: 'Phones and design systems', themes: ['material', 'one-ui', 'shadcn', 'carbon'] },
-  { id: 'art', name: 'Games and art', themes: ['pixel', 'dots', 'blocks', 'crowd'] },
+  { id: 'apps', name: 'Today’s apps', themes: ['linear', 'raycast', 'airbnb', 'duolingo'] },
+  { id: 'design', name: 'Phones and design systems', themes: ['material', 'one-ui', 'dots', 'geist', 'shadcn', 'carbon'] },
+  { id: 'art', name: 'Games, gadgets and art', themes: ['pixel', 'teenage-engineering', 'blocks', 'crowd'] },
   { id: 'margin', name: 'Margin’s own', themes: ['arcadia'] },
 ] as const);
 export type ThemeGroup = typeof THEME_GROUPS[number]['id'];

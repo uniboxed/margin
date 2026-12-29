@@ -1,0 +1,15 @@
+{
+  "format": 2,
+  "id": "teenage-engineering",
+  "name": "Teenage Engineering",
+  "version": "0.1.0",
+  "author": "Margin",
+  "tagline": "A pocket machine with one orange knob",
+  "description": "Your sidebar as a small music machine: tiny labels, square keys, a display that says what is on, small lights and one orange knob.",
+  "licence": "Icons: ISC, see icons/LICENSE-Lucide.txt",
+  "modes": ["fullscreen", "windowed", "inpage"],
+  "settings": {
+    "sidebarWidth": { "type": "number", "default": 280, "min": 160, "max": 500, "step": 2, "label": "Sidebar width" }
+  },
+  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 160, "sidebarMax": 500, "sidebarDefault": 280 }
+}

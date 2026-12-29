@@ -1,6 +1,7 @@
-# Dot Matrix, how it's drawn
+# Nothing OS, how it's drawn
 
-A dot-matrix display and the instruments that carry one: a black or a white face, widgets on it, and one red light.
+Like Nothing's phones: a dot-matrix display and the instruments that carry one, a black or a white face, widgets on it, and one red light.
+Every letter, sign and widget is Margin's own drawing; none of theirs is copied.
 
 **One rule.** What's read at a glance is made of dots: a space's name, the time, a count, a title, every sign. What's read as
 words is a plain grotesque: rows, addresses, help, buttons. Red is one dot at a time: the row in front, the page loading, a switch

@@ -493,7 +493,8 @@ func marginWindowTests() {
         let builtins = BuiltinThemes(root: testAppRoot)
         for id in ["arcadia", "pixel", "liquid-glass", "material", "blocks", "crowd", "fluent", "adwaita", "carbon",
                    "shadcn", "one-ui", "dots", "metro", "aqua", "aero", "luna", "gray",
-                   "omarchy", "ubuntu", "plasma", "platinum", "macintosh", "nextstep", "beos", "dos"] {
+                   "omarchy", "ubuntu", "plasma", "platinum", "macintosh", "nextstep", "beos", "dos",
+                   "linear", "geist", "airbnb", "duolingo", "teenage-engineering", "raycast"] {
             let json = builtins.message(id)
             let o = json.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? JSONObject }
             check("built-in themes: \(id)'s package, in the theme message's shape", o?["id"] as? String == id && o?["html"] is String && o?["css"] is String && o?["manifest"] is String)

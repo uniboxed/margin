@@ -1,4 +1,4 @@
-// Dot Matrix's own face and its icons, from their drawings: node scripts/dots-drawings.ts
+// Nothing OS's own face and its icons, from their drawings: node scripts/dots-drawings.ts
 // The letters are app/shared/ui/themes/dots/fonts/margin-dots.txt (five dots by seven, as a small display's), the icons
 // dots/icons/icons.txt (nine by nine). Letters with accents are put together here. In the face a dot has 100 units and the em
 // is ten of them, so at 20, 30 or 40 px a dot is 2, 3 or 4 of them: it falls on the dots a theme draws behind it, and is never

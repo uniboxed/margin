@@ -175,7 +175,7 @@ decisions/2026-12-27-theme-store-page.md). Before, a category of Settings.
   | IBM Carbon | Shade: White and black, Two grays. Selected tab |
   | shadcn | Base color: Neutral, Stone, Slate, Moss. Selected tab |
   | One UI | Space's name: Large, Small. Selected tab |
-  | Dot Matrix | The dot, any color. Names in dots or plain letters. Space's name |
+  | Nothing OS | The dot, any color. Names in dots or plain letters. Space's name |
   | Windows Phone | Tiles in many colors or the accent. Space's name |
   | Mac OS X | Appearance: Blue, Graphite. Pinstripes |
   | Windows 7 | Light across the glass |

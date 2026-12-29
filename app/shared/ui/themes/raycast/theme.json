@@ -1,0 +1,15 @@
+{
+  "format": 2,
+  "id": "raycast",
+  "name": "Raycast",
+  "version": "0.1.0",
+  "author": "Margin",
+  "tagline": "The whole sidebar is one command bar",
+  "description": "Everything is one list you type into: a search on top, your tabs in sections under it, and a bar at the bottom with what the return key does and all other actions.",
+  "licence": "Icons: ISC, see icons/LICENSE-Lucide.txt",
+  "modes": ["fullscreen", "windowed", "inpage"],
+  "settings": {
+    "sidebarWidth": { "type": "number", "default": 300, "min": 160, "max": 500, "step": 2, "label": "Sidebar width" }
+  },
+  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 160, "sidebarMax": 500, "sidebarDefault": 300 }
+}

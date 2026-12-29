@@ -1,0 +1,31 @@
+/* Teenage Engineering's look on Arcadia's window (looks/base.css): its colours, type and corners. */
+.arcadia.teenage-engineering {
+  --space-default: #ff4b14;
+  --k-font: 'Hanken Grotesk', Helvetica, Arial, sans-serif;
+  --k-tint: 0%;
+  --k-base-light: #dcdcd8;
+  --k-base-dark: #1b1b1c;
+  --k-own: 0%;
+  --k-accent: light-dark(#a32e06, #ff8a5c);
+  --k-fg: light-dark(#1a1a1a, #ececea);
+  --k-muted: light-dark(#54544f, #a6a6a2);
+  --k-hover: color-mix(in srgb, var(--k-fg) 7%, transparent);
+  --k-active: color-mix(in srgb, var(--k-fg) 12%, transparent);
+  --k-behind: color-mix(in srgb, var(--k-fg) 5%, transparent);
+  --k-line: light-dark(#b9b9b3, #3d3d3f);
+  --k-field: light-dark(#efefec, #262627);
+  --k-field-hover: light-dark(#efefec, #262627);
+  --k-surface: light-dark(#efefec, #262627);
+  --k-surface-fg: light-dark(#1a1a1a, #ececea);
+  --k-surface-muted: light-dark(#54544f, #a6a6a2);
+  --k-select: light-dark(#a32e06, #ff8a5c);
+  --k-select-fg: light-dark(#ffffff, #101012);
+  --k-page: light-dark(#dcdcd8, #1b1b1c);
+  --k-page-card: light-dark(#efefec, #262627);
+  --k-shadow: 0 0 0 1px var(--k-line), 0 6px 18px rgb(0 0 0 / 12%);
+  --k-r: 4px;
+  --k-r-field: 4px;
+  --k-r-card: 6px;
+  --own-paper: light-dark(#dcdcd8, #1b1b1c); --own-ink: light-dark(#1a1a1a, #ececea); --own-surface: light-dark(#efefec, #262627); --own-line: light-dark(#b9b9b3, #3d3d3f);
+  --own-key: light-dark(#a32e06, #ff8a5c); --own-r: 6px; --own-font: 'Hanken Grotesk', Helvetica, Arial, sans-serif;
+}
