@@ -692,7 +692,10 @@ pub fn plan(step: &Checked, names: &Names, world: &World, wish: &str, chat: &str
                 send("renameSpace", o);
             }
             if let Some(b) = step.text("browser") {
-                send("setSpaceProfile", json!({ "windowId": w, "spaceId": space, "browser": b, "profile": null, "ownBrowser": true }));
+                send(
+                    "setSpaceProfile",
+                    json!({ "windowId": w, "spaceId": space, "browser": b, "profile": null, "ownBrowser": true }),
+                );
                 said.push(format!("new tabs in {}", crate::browsers::name(b)));
             }
             p.say = format!("Changed {was}: {}", said.join(", "));

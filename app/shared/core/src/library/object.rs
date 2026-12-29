@@ -517,7 +517,11 @@ impl Library {
                 ok: true,
                 result: Value::Null,
                 error: None,
-                changes: vec![Change::Set { collection: "imports", id: "archiveNoticed".into(), value: Value::Bool(true) }],
+                changes: vec![Change::Set {
+                    collection: "imports",
+                    id: "archiveNoticed".into(),
+                    value: Value::Bool(true),
+                }],
                 requests: Vec::new(),
             },
             "browser.move" | "browser.replace" => {

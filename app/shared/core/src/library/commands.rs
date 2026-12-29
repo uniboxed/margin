@@ -207,7 +207,13 @@ pub const CATALOGUE: &[Spec] = &[
         None,
     ),
     spec("link-rules", "Link Rules", &["Link Preferences", "Link Routing", "Open Links in Space"], "link", None),
-    spec("settings-apps", "Apps & Startup Settings", &["Apps", "Startup", "Dock Icon", "Quit Settings", "Ask Before Quitting"], "apps", None),
+    spec(
+        "settings-apps",
+        "Apps & Startup Settings",
+        &["Apps", "Startup", "Dock Icon", "Quit Settings", "Ask Before Quitting"],
+        "apps",
+        None,
+    ),
     spec(
         "settings-brief",
         "AI Settings",
