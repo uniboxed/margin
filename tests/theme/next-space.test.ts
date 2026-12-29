@@ -333,7 +333,7 @@ const HOW: Record<string, (browser: Browser) => Promise<void>> = {
     await made(page, 'work');
     await hold(page);
     await page.locator('.chip[data-space-id="work"]').click();
-    const far = (await play(page, 330)).at(-1)!.layers[0].opacity;
+    const far = (await play(page, 370)).at(-1)!.layers[0].opacity;
     assert.ok(far > 0.1 && far < 0.9, `${far} in`);
     // (Where the drawing on its way in has it: what's pressed is what's seen.)
     const at = await page.evaluate(() => { const w = window as any, el = [...document.querySelectorAll('margin-next-space')].find((e) => getComputedStyle(e).visibility === 'visible')!; const r = w.rootOf(el).querySelector('[data-space-id="side"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
@@ -538,6 +538,78 @@ const HOW: Record<string, (browser: Browser) => Promise<void>> = {
       await play(page, 300);
       await nothingLeft(page, 'work', to.theme);
     })));
+  },
+  // Turned with the slide, half of the way or as it ended, a bar of the theme on screen went from black to white in one frame, and
+  // Liquid Glass's glass from light to dark, and only then came the next theme (filmed 2026-12-29).
+  'to a space in the other light or dark: the theme on screen, and the space sliding in in it, stay in its own to the end': async (browser) => {
+    const light = backgroundOf({ colors: ['#d63031'], appearance: 'light' }), dark = backgroundOf({ colors: ['#6c5ce7'], appearance: 'dark' });
+    type Side = Pick<Space, 'theme' | 'background' | 'page'>;
+    const CASES: [string, boolean, 'light' | 'dark', Side, Side, boolean?][] = [
+      ['a bar over the page, dark by the Mac to light', true, 'dark', { theme: 'linear' }, { theme: 'duolingo', background: light }],
+      ['its glass, light to dark by the Mac', true, 'light', { theme: 'liquid-glass', background: light }, { theme: 'linear' }],
+      ['one background to another', false, 'dark', { theme: 'arcadia', background: dark }, { theme: 'vercel', background: light }],
+      ['light by the Mac to dark, the sidebar hidden', false, 'light', { theme: 'arcadia' }, { theme: 'carbon', background: dark }, false],
+      ['to Settings', true, 'dark', { theme: 'carbon' }, { theme: 'arcadia', background: light, page: 'settings' }],
+    ];
+    await Promise.all(CASES.map(([what, mac, own, from, to, docked = true]) => shown(browser, {
+      spaces: [{ id: 'home', color: '#6c5ce7', ...from }, { id: 'work', color: '#0984e3', ...to }], dark: mac, settings: { sidebarPinnedOpen: docked },
+    }, async (page) => {
+      await made(page, 'work');
+      await hold(page);
+      const seen: string[][] = [];
+      let before = 0;
+      await page.evaluate(() => (window as any).marginApp.devDispatch('space.switch', 'work'));
+      for (let t = 0; t < 900; t += 16) {
+        const now = await page.evaluate(async () => {
+          const w = window as any;
+          await w.tick(16);
+          const { layers, page } = w.look(), root = document.querySelector('.arcadia')!, scheme = (el: Element | null) => (el ? getComputedStyle(el).colorScheme : null);
+          const mac = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', of = (s: string | null) => (s === 'light' || s === 'dark' ? s : s && mac);
+          return { over: page === 0, blends: layers.at(-1)?.opacity > 0, drawn: [root, root.querySelector('.margin-sidebar'), root.querySelector('.m-swipe-ghost'), root.querySelector('m-launcher')].map(scheme).map(of).filter((s) => !!s) as string[] };
+        });
+        if (now.over) break;
+        if (!now.blends) before++;
+        seen.push(now.drawn);
+      }
+      assert.ok(seen.length - before > 15 && (!docked || before > 10 && seen.some((s) => s.length > 2)), `${what}: it slides, then blends: ${before} of ${seen.length} frames`);
+      assert.deepEqual([...new Set(seen.flat())], [own], `${what}: ${seen.map((s) => [...new Set(s)].join('+')).join(' ')}`);
+      await play(page, 600);
+      await nothingLeft(page, 'work', to.theme!);
+    })));
+  },
+  // The themes of the three nearest spaces are read ahead. One further along was read only once the slide was over: 0.2 s of nothing, the
+  // window let go meanwhile and turned dark under the theme before (filmed 2026-12-29).
+  'to a space far along the list: its theme read as the slide begins, the window kept in its light or dark till it\'s in': async (browser) => {
+    const light = backgroundOf({ colors: ['#0984e3'], appearance: 'light' });
+    const between: Space[] = ['luna', 'dots', 'carbon', 'material'].map((theme, i) => ({ id: `s${i}`, theme, color: '#00b894', background: light }));
+    // (`slow`: the app's answer comes after the slide.)
+    for (const [slow, docked] of [[false, true], [true, true], [true, false]]) await shown(browser, {
+      dark: true, settings: { sidebarPinnedOpen: docked }, spaces: [{ id: 'home', theme: 'arcadia', color: '#6c5ce7', background: light }, ...between, { id: 'far', theme: 'linear', color: '#d63031' }],
+    }, async (page) => {
+      await made(page, 's0');
+      await hold(page);
+      await page.evaluate((slow) => {
+        const w = window as any, own = w.themePackage;
+        w.reads = [];
+        w.themePackage = (id: string) => { w.reads.push([id, w.app.asked.length]); return slow ? new Promise((r) => setTimeout(() => r(own(id)), 700)) : own(id); };
+        w.marginApp.devDispatch('space.switch', 'far');
+      }, slow);
+      const seen: boolean[] = [];
+      let over = false;
+      for (let t = 0; t < 2400 && !over; t += 16) {
+        const now = await page.evaluate(async () => { const w = window as any; await w.tick(16); return { over: w.look().page === 0, dark: matchMedia('(prefers-color-scheme: dark)').matches }; });
+        over = now.over;
+        if (!over) seen.push(now.dark);
+      }
+      const what = `${slow ? 'answered late' : 'answered at once'}, the sidebar ${docked ? 'docked' : 'hidden'}`;
+      assert.ok(over, `${what}: its theme comes in`);
+      assert.ok(seen.every((dark) => !dark), `${what}: turned at frame ${seen.indexOf(true)} of ${seen.length}`);
+      await play(page, 1200);
+      const { reads, keeps } = await page.evaluate(() => { const w = window as any; return { reads: w.reads, keeps: w.app.keeps }; });
+      assert.deepEqual(keeps, [true, false], what);
+      if (docked) assert.deepEqual(reads[0], ['linear', 0], `${what}: asked for before the space is`);
+      await nothingLeft(page, 'far', 'linear');
+    }, { colorScheme: 'light' });
   },
   'swiped on, or back, in the middle of one to a light space: the window dark throughout, and let go': async (browser) => {
     const light = backgroundOf({ colors: ['#0984e3'], appearance: 'light' });

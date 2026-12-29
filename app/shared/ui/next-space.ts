@@ -76,6 +76,8 @@ const UNDER = 'position:absolute;inset:0;z-index:-1;pointer-events:none;display:
 const LOW = 2147483000;
 // A slide over, the space's own theme begins to come in within this.
 const LANDS_MS = 150;
+// A theme that wasn't read yet as its space came: the window keeps its light or dark for it this long.
+const UNREAD_MS = 1000;
 // How wide the edge of a focused pane is left uncut for its ring.
 const RING = 4;
 // (Nothing cut. An opening's shape added or taken off paints a drawing anew, another shape for it doesn't: always one.)
@@ -110,8 +112,8 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   on(): boolean,
   /** Less motion asked for. */
   less(): boolean,
-  /** A theme by its id, read and ready; null: not yet (it's asked for then), or it can't be. */
-  themeFor(id: string): LoadedTheme | null,
+  /** A theme by its id, read and ready; null: not yet (it's asked for then), or it can't be. `now`: read at once, a slide under way or not. */
+  themeFor(id: string, now?: boolean): LoadedTheme | null,
   /** What the page draws now: its theme's id, its space, what of its UI the still drawing follows. */
   live(): { theme: string | null, space: string | null, ui: Partial<UiState> & Record<string, any>, ground?: boolean },
   /** Where windows show in a page area: all of it, or a split's panes. */
@@ -680,10 +682,13 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     if (mine) picture!.end();
   }
 
+  // The space a slide goes to, or one just switched to, whose theme isn't read yet.
+  let unread: string | null = null, unreadTimer: ReturnType<typeof setTimeout> | null = null;
   /** The slide settles toward the space `id`: its drawing up to date and painted, out of sight still. */
   function arm(id: string | null | undefined) {
     seen();
     const layer = aim ? null : drawing(id);
+    unread = !aim && !layer && id && otherTheme(id) ? id : null;
     if (!layer) return;
     show(layer);
     hovered(layer);
@@ -711,7 +716,11 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     const theme = otherTheme(id);
     if (aim && aim.space === id && aim.theme.id === theme) return true;
     const layer = theme ? drawing(id) : null;
-    if (!layer || !id) { back(); return false; }
+    unread = theme && !layer ? id! : null;
+    clearTimeout(unreadTimer!);
+    // (Not read yet: it comes in once it is. Let go meanwhile, the window turned light or dark under the theme before, 2026-12-29.)
+    if (unread) unreadTimer = setTimeout(() => { unread = null; if (!aim && !sliding) holdTurn(false); }, UNREAD_MS);
+    if (!layer || !id) { back({ on: !!unread }); return false; }
     cancelAnimationFrame(frame);
     clearTimeout(timer!);
     clearTimeout(wholeTimer!);
@@ -826,6 +835,8 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
    *  goes back where it isn't its space's any more. */
   function follow() {
     if (taken) return;
+    // (The one waited for drawn by the page itself, or another space shown.)
+    if (unread && !aim && !sliding && !(otherTheme(unread) && active(host.getState()) === unread)) { unread = null; holdTurn(false); }
     if (begin && aim && !spaceShowsSplit(host.getState(), aim.space) && switchedTo(aim) && !awaited(aim)) begin();
     // (While it slides in still, the page shows the space it left.)
     if (aim && (otherTheme(aim.space) !== aim.theme.id || (!sliding && live().space !== aim.space))) return back();
@@ -853,6 +864,14 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
 
   return {
     otherTheme, early, readThemes, warmUp, arm, come, arrived, turned, follow,
+    /** A click's or a key's slide to the space `id` begins: its theme read now, where it's too far along the list to have been. (The
+     *  system moves that slide, whatever the page does. Read only once it was over, the next theme stood off for 0.2 s.) */
+    hurry(id: string) {
+      const theme = otherTheme(id);
+      if (theme) themeFor(theme, true);
+    },
+    /** A theme has been read: drawn ahead of its slide's end, if one goes to a space of it. */
+    read(theme: string) { if (sliding && unread && otherTheme(unread) === theme) arm(unread); },
     /** The app has said something of the state or of its page (`follow` once the page has drawn it). */
     stateChanged() { said++; },
     /** Whether the window turns to a space's light or dark as the app switches to it, the theme before still in sight. Where the app
@@ -866,11 +885,11 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     /** A slide of the sidebar's begins (what's over the page turns back: the fingers move the page's own), or is over. */
     slides(on: boolean) {
       sliding = on;
-      if (on) return back({ on });
+      if (on) { unread = null; clearTimeout(unreadTimer!); return back({ on }); }
       if (aim) return;
       for (const l of layers) if (!stack.includes(l) && l !== warm) hide(l);
       // (Its theme comes in as it's switched to, a split's: just after this.)
-      if (holdsTurn) setTimeout(() => { if (!aim && !sliding) holdTurn(false); }, LANDS_MS);
+      if (holdsTurn) setTimeout(() => { if (!aim && !sliding && !unread) holdTurn(false); }, LANDS_MS);
     },
     /** The page area is about to move by itself (the Library, a drag of the sidebar's edge): it's the page's own from here. */
     still() { if (stack.length) rest(); else unpicture(); },

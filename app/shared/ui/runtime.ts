@@ -492,7 +492,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   const systemDark = () => (typeof host.systemDark === 'boolean' ? host.systemDark : media('(prefers-color-scheme: dark)'));
   // The dark a space with none of its own is drawn in: its theme's, where one was given a light or dark (ui/theme-options.ts;
   // Margin.app's web view is drawn in it too), else the system's.
-  const darkIn = (id: string | null | undefined): boolean => spaceDark(host.getState() as any, id, (host.platform as any)?.features, systemDark());
+  const ownDarkIn = (id: string | null | undefined): boolean => spaceDark(host.getState() as any, id, (host.platform as any)?.features, systemDark());
+  // A space of another theme, whose whole window comes in over this one's (ui/next-space.ts), is drawn in the light or dark this
+  // theme's own spaces were in, to the end. Turned to its own, a bar of this theme's went from black to white in one frame, and
+  // Liquid Glass's glass from light to dark, just before all of it was covered (filmed 2026-12-29).
+  let drawnIn: 'light' | 'dark' | null = null;
+  const keptIn = (id: string | null | undefined) => (drawnIn && next?.otherTheme(id) ? drawnIn : null);
+  const darkIn = (id: string | null | undefined): boolean => { const kept = keptIn(id); return kept ? kept === 'dark' : ownDarkIn(id); };
   // A background drawn ahead of the state (rt.previewBackground): `until` null while held.
   let backgroundAhead: { spaceId: string, value: SpaceBackground | null, until: number | null } | null = null;
   // Composing a swipe's ground only needs these three values. Building the
@@ -515,10 +521,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   }
   /** What's drawn under the theme for a space: its background, or the theme's own drawing in its place (Liquid Glass's silk:
    *  ui/ground-art.ts) everywhere: slides, holes, the strip above the window, the panel out over the page. In the colours picked
-   *  for the space, as strong as they are, its texture over it; in the space's own colour with none. A picture stays the picture. */
-  function backgroundShown(space: GroundSpace | undefined): Backdrop | null {
+   *  for the space, as strong as they are, its texture over it; in the space's own colour with none. A picture stays the picture.
+   *  In the light or dark this theme stays in under another's (`keptIn`); `own`: in the space's own. */
+  function backgroundShown(space: GroundSpace | undefined, own = false): Backdrop | null {
     const asked = backgroundAsked(space), art = asked?.image ? null : drawingUnder(themeInfo.id, space);
-    return art ? { ...(asked ?? NO_BACKGROUND), art } : asked;
+    const kept = own ? null : keptIn(space?.id), shown = art ? { ...(asked ?? NO_BACKGROUND), art } : asked;
+    return shown && kept ? { ...shown, appearance: kept } : shown;
   }
   /** What theme `id` draws under itself in a space (null: only a colour, or nothing Margin knows of). */
   function drawingUnder(id: string, space: GroundSpace | null | undefined): ArtOf | null {
@@ -531,6 +539,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // The light or dark the space shown is drawn in whatever the Mac is: its background's, one with nothing drawn too, or its
   // theme's; null: the system's.
   function shownScheme(): 'light' | 'dark' | null {
+    const kept = keptIn(vm?.space?.id);
+    if (kept) return kept;
     const drawn = view.rootElement()?.getAttribute('m-appearance') ?? backgroundShown(vm?.space)?.appearance;
     return drawn === 'light' || drawn === 'dark' ? drawn : spaceScheme(host.getState() as any, vm?.space?.id, (host.platform as any)?.features);
   }
@@ -547,7 +557,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       // came on the colours of the space before, and turned to its own as the slide ended, 2026-12-28.)
       const page = !!pageSpace && el.dataset.spaceId === vm?.space?.id && !!el.closest('m-launcher');
       const space = spaces.find((sp) => sp.id === (page ? pageSpace : el.dataset.spaceId)), bg = space?.background ?? null;
-      return { el, space: space?.id ?? null, background: backgroundShown(space), picture: bg?.image ? host.pictureUrl?.(bg.image.id) ?? null : null, dark: drawsBackdrop(bg) ? undefined : darkIn(page ? pageSpace! : vm?.space?.id) };
+      return { el, space: space?.id ?? null, background: backgroundShown(space, !page), picture: bg?.image ? host.pictureUrl?.(bg.image.id) ?? null : null, dark: drawsBackdrop(bg) ? undefined : darkIn(page ? pageSpace! : vm?.space?.id) };
     }), { systemDark: systemDark(), moreContrast: media('(prefers-contrast: more)'), reducedMotion: media('(prefers-reduced-motion: reduce)') });
   }
   // The sidebar out over the page (hidden or out: it floats where the layer is cut out for the page card): the background
@@ -585,6 +595,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         root.removeAttribute('m-appearance');
       }
     }
+    if (space && !next?.otherTheme(space.id)) drawnIn = appearance ?? (darkIn(space.id) ? 'dark' : 'light');
     if (appearance && !was) background.place(view.measurePageOuter());
     followFloat();
     followCards();
@@ -1209,7 +1220,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       return toolbar.beforeLayout(model);
     }
     const bg = target?.background;
-    const appearance = drawsBackdrop(bg) ? appearanceOf(bg, darkIn(space.id)) : null;
+    const appearance = drawsBackdrop(bg) ? keptIn(space.id) ?? appearanceOf(bg, darkIn(space.id)) : null;
     toolbar.beforeLayout(model, {
       theme: next, space, appearance, palette: appearance ? background.paletteFor(space.id) : null,
     });

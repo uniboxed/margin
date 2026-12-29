@@ -715,6 +715,7 @@ const KEPT_THEMES = 4;
 const keptThemes = new Map<string, { text: string, theme: LoadedTheme }>(); // (the one used last, last)
 const keptAsked = new Set<string>(); // asked of the app now, or never given (Margin for Windows)
 const keptReads = new Map<string, Promise<void>>();
+const hurried = new Set<string>(), keptHurry = new Map<string, () => void>(); // wanted now; those that wait for a slide's end
 let worn: LoadedTheme | null = null; // the one a page of the theme store has on (`wearTheme`)
 const packageText = new WeakMap<object, string>();
 function textOf(pkg: object) {
@@ -777,11 +778,13 @@ function prepareSheets(sheets: Iterable<CSSStyleSheet>, hints: boolean) {
     try { prepareControlRules(sheet.cssRules, !!host.windowHover, hints); } catch { /* An unreadable sheet keeps its native selectors. */ }
   }
 }
-/** A space's theme by its id: kept, or asked of the app and read for the next time (null meanwhile). */
-function themeFor(id: string): LoadedTheme | null {
+/** A space's theme by its id: kept, or asked of the app and read for the next time (null meanwhile). `now`: with no wait for
+ *  the slide under way to land. */
+function themeFor(id: string, now = false): LoadedTheme | null {
   const kept = keptThemes.get(id);
   if (kept) return kept.theme;
-  if (!keptAsked.has(id)) { keptAsked.add(id); keptReads.set(id, readAhead(id).catch(() => {}).finally(() => { keptReads.delete(id); })); }
+  if (now) { hurried.add(id); keptHurry.get(id)?.(); }
+  if (!keptAsked.has(id)) { keptAsked.add(id); keptReads.set(id, readAhead(id).catch(() => {}).finally(() => { keptReads.delete(id); hurried.delete(id); keptHurry.delete(id); })); }
   return null;
 }
 /** A theme for its page in the theme store (ui/host.ts `wearTheme`): kept as the spaces' are, so that it's drawn at once
@@ -809,7 +812,9 @@ async function readAhead(id: string): Promise<void> {
   if (pkg?.id !== id) return;
   // (A swap or a slide under way first: the page's own work.)
   await mounting;
-  await swipeLanded();
+  if (!hurried.has(id)) await Promise.race([swipeLanded(), new Promise<void>((now) => { keptHurry.set(id, now); })]);
+  keptHurry.delete(id);
+  hurried.delete(id);
   if (!again()) await readAside(pkg, again);
   if (again()) return readAhead(id);
 }
@@ -826,6 +831,7 @@ async function readAside(pkg: any, late: () => boolean = () => false) {
   prepareTheme(loaded);
   keepTheme(pkg, loaded);
   keptAsked.delete(id);
+  nextSpaces?.read(id);
   runtime?.prepareAhead();
 }
 let nextSpaces: NextSpaces | null = null;

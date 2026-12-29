@@ -997,7 +997,7 @@ export function installSwipe(rt: Rt) {
     const el = view.marked('m-swipe', 'spaces')[0] as HTMLElement | undefined;
     const its = el && getComputedStyle(el);
     if (!its || !FEELS[its.getPropertyValue('--m-swipe-feel').trim()]) return false;
-    const soft = its.getPropertyValue('--m-swipe-click').trim() === 'soft';
+    const soft = its.getPropertyValue('--m-swipe-click').trim() === 'soft' || !!rt.next?.otherTheme(target);
     if (doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
     const ids = vm.spaces.map((sp) => sp.id);
     const a = ids.indexOf(from), b = ids.indexOf(target);
@@ -1009,9 +1009,10 @@ export function installSwipe(rt: Rt) {
     s.neighbours[dir] = target; // (Arc: the space it goes to beside this one, however far it is in the list)
     ghost(s, String(dir));
     if (!s.ghosts[String(dir)]) { finish(); return false; }
-    if (!soft) { settleTo(s, dir, 0, rt.next?.otherTheme(target) ? themedEasing(s.width) : switchEasing()); return true; }
-    // (Such a theme's space takes more than a frame to paint: drawn where it starts first, moved once that's on screen. In the one
-    // frame, the slide was half over by the time it was seen, 2026-12-29.)
+    if (!soft) { settleTo(s, dir, 0, switchEasing()); return true; }
+    rt.next?.hurry(target);
+    // (The space takes more than a frame to paint: drawn where it starts first, moved once that's on screen. In the one frame,
+    // the slide was four tenths to half over by the time it was seen, 2026-12-29.)
     const token = ++s.token, go = () => { if (swiping === s && s.token === token) settleTo(s, dir, 0, themedEasing(s.width)); };
     s.settling = true;
     s.target = target;
