@@ -41,7 +41,7 @@
 .raycast .settings-form select option { background: var(--k-surface); color: var(--k-surface-fg); }
 .raycast .settings-form :is(input, select, textarea):focus-visible, .raycast .settings-form input.shortcut.recording { outline: 0; box-shadow: inset 0 0 0 1.500px var(--k-surface-fg); }
 .raycast .settings-form :is(input.toggle, input.color, button):focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--k-page), 0 0 0 4px var(--k-surface-fg); }
-@container (max-width: 340px) { .raycast .settings-form .setting:not(.info):has(select, .setting-button, input.shortcut) { flex-direction: column; align-items: stretch; gap: 8px; } .raycast .settings-form :is(select, .setting-button) { max-width: 100%; } }
+@container (max-width: 340px) { .raycast .settings-form .setting:not(.info):has(select, .setting-button, input.shortcut) { flex-direction: column; align-items: stretch; gap: 8px; } .arcadia.raycast .settings-form :is(select, .setting-button) { max-width: 100%; } }
 @media (prefers-contrast: more) { .raycast .settings-form :is(.setting-rows, input.toggle, .setting-button) { box-shadow: 0 0 0 1px var(--k-surface-fg); } }
 @media (prefers-reduced-motion: no-preference) { .raycast .settings-form input.toggle { transition: background-color 130ms ease-out; } .raycast .settings-form input.toggle::before { transition: transform 160ms cubic-bezier(.2, .8, .3, 1); } }
 /* A space's Brief: its own page, a title and its groups as cards. */
