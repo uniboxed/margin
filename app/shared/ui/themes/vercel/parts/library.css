@@ -14,11 +14,11 @@
 .vercel .lib-back:hover { background: var(--active); color: var(--fg); }
 .vercel .lib-back:active { background: var(--press); }
 .vercel .lib-section { position: relative; flex: none; display: flex; align-items: center; padding: 0 2px; color: var(--muted); outline: none; }
-.vercel .v-face { display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 28px; padding: 0 8px; border-radius: 6px; pointer-events: none; }
+.vercel .v-sect { display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 28px; padding: 0 8px; border-radius: 6px; pointer-events: none; }
 .vercel .lib-section:hover { color: var(--fg); }
-.vercel .lib-section:hover .v-face { background: var(--active); }
-.vercel .lib-section:active .v-face { background: var(--press); }
-.vercel .lib-section:focus-visible .v-face { box-shadow: 0 0 0 2px var(--ring); }
+.vercel .lib-section:hover .v-sect { background: var(--active); }
+.vercel .lib-section:active .v-sect { background: var(--press); }
+.vercel .lib-section:focus-visible .v-sect { box-shadow: 0 0 0 2px var(--ring); }
 .vercel .lib-section.active { color: var(--fg); }
 .vercel .lib-section.active::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; background: var(--under); }
 .vercel .lib-section:not(.active) .lib-label { display: none; }
@@ -81,7 +81,7 @@
 .arcadia.vercel[m-sidebar-fixed] .lib-label { display: none; }
 .arcadia.vercel[m-sidebar-fixed] .lib-rail { padding: 0 4px; }
 .arcadia.vercel[m-sidebar-fixed] :is(.lib-section, .lib-back) { flex: 1 1 0; justify-content: center; min-width: 0; margin: 0; padding: 0; }
-.arcadia.vercel[m-sidebar-fixed] .v-face { padding: 0 6px; }
+.arcadia.vercel[m-sidebar-fixed] .v-sect { padding: 0 6px; }
 .arcadia.vercel[m-sidebar-fixed] .lib-section.active::after { left: 2px; right: 2px; }
 .arcadia.vercel[m-sidebar-fixed] :is(.lib-filter, .lib-ranges, .v-ago) { display: none; }
 

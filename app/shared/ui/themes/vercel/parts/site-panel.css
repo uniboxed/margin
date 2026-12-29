@@ -7,6 +7,7 @@
 .arcadia.vercel m-site-panel [data-tool=extensions]::after { content: ""; width: 5px; height: 5px; margin: 0 3px 0 auto; border: solid var(--k-surface-muted); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 .arcadia.vercel m-site-panel[m-pointed] { overflow: visible; }
 .arcadia.vercel m-site-panel.site-card { width: min(288px, 100vw - 12px); padding: 0; }
+.arcadia.vercel m-site-panel :is(strong, small) { opacity: 1; }
 .arcadia.vercel .site-card strong { flex: none; display: flex; align-items: center; height: 36px; margin: 0; padding: 0 8px 0 16px; opacity: 1; color: var(--k-surface-muted); font-size: 13px; font-weight: 400; line-height: 18px; }
 .arcadia.vercel .site-card strong button { width: auto; height: 24px; margin-left: auto; padding: 0 8px; color: var(--k-surface-muted); font-size: 13px; }
 .arcadia.vercel .site-card section { flex: none; display: grid; gap: 0; grid-auto-columns: minmax(0, 1fr); }

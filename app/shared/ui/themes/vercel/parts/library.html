@@ -7,7 +7,7 @@
         <button class="lib-back" title="Back" aria-label="Back" m-action="library.close"><!-- icon: back --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"></svg></button>
         <m-for each="library.sections" as="sec">
           <button class="lib-section" data-motion-class="active" m-attr:data-icon="{{sec.id}}" m-class:active="{{sec.active}}" m-attr:aria-pressed="{{sec.active}}" m-attr:title="{{sec.label}}" m-action="library.section" m-arg="{{sec.id}}">
-            <span class="v-face">
+            <span class="v-sect">
               <m-if test="sec.routing"><!-- icon: route --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"></svg></m-if>
               <m-if test="sec.media"><!-- icon: media --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"></svg></m-if>
               <m-if test="sec.downloads"><!-- icon: downloads --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"></svg></m-if>
