@@ -7,13 +7,15 @@
   browser draws it, dark or purple in some; the row, the frame and the mark are the theme's.
 - **It's in memory only** (margin-core `session/private.rs`): its row is always "Private Window", with no title, address, icon or
   sound, never in a split, a folder or the pins. It's in no library, history, archive, crash record or window title, not in the
-  command bar, and the chat can't read it. The log has its browser, the window's number and times.
+  command bar, and the chat can't read it. The log has its browser, the window's number and times. The command bar
+  doesn't learn a pick made with ⇧⌘Return or a pick of New Private Window. Suggestions still run while typing.
 - **Never a normal window in a private one's place, and never another browser's.** What can't open says why on its card. So the
   command line's `--incognito` isn't used: where private windows are turned off, Chromium opens a normal window for it.
 - **How each is asked**: Chrome, Edge and Brave by Margin's add-on in the space's profile (`hostPrivateWindow`; the browser answers
   an add-on that isn't allowed in private windows with nothing, which means it was made), and by the menu's item where no copy is
   linked yet; Safari by its menu's item; Firefox by its menu's item (⇧⌘P: its ⇧⌘N opens the last closed window), with an address by
-  starting it once more with `-private-window`. The menu is found by its key and read through Accessibility: one that's gray
+  starting it once more with `-private-window`. A cold start uses an empty private window. Margin checks that the menu
+  allows private browsing before entering the address in that window. The menu is found by its key through Accessibility. One that's gray
   or gone means they're turned off. Which way, word and key: the browser table (`app/engines/browsers`).
 - **The window is found by what's new**: the browser's one new window near the pane that isn't a page's. Two at once and it's nobody's,
   rather than a guess.

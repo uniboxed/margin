@@ -58,7 +58,9 @@ app uses Cloudflare when you choose an online feature.
   Margin. Margin keeps nothing of it: no address, title or icon, not in your spaces, history or archive, and nothing of it
   comes back after Margin quits. While it's open Margin knows only which browser it's in, its space and the window's
   number, in memory; its logs say the browser, that number and how long it took. Smart Intelligence can't read it. The
-  browser forgets it when it closes. Files you download and bookmarks you add stay.
+  browser handles private browsing. Files you download and bookmarks you add stay.
+  Margin’s command bar doesn’t learn from a private pick. With suggestions on, it sends what you type to the search
+  engine before you press ⇧⌘Return. To type in private, press ⇧⌘N first and use the browser’s address field.
 - **Firefox's recently closed windows:** Margin takes its own windows out of that list as they close, so they don't push yours out.
   It looks through the list for them, on your device, and keeps nothing of it.
 - **Media and Downloads** use the same history entries and clearing controls. A visit can record audio or video
