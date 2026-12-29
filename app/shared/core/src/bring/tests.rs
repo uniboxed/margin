@@ -1190,7 +1190,10 @@ fn first_start_anybody_with_a_space_never_gets_a_welcome() {
             assert_eq!(lib.live("spaces"), spaces);
             assert_eq!(lib.first_start(false, NOW + 1., "2").unwrap(), mark);
             assert!(!lib.live("tabs").values().any(|v| v["target"]["page"] == "start"));
-            assert_eq!(lib.import_first(&sidebar(), "safari").err().is_some(), !untouched(&lib.state()));
+            assert_eq!(lib.import_first(&sidebar(), "safari"), Err(Why::NotNew));
+            assert_eq!(lib.live("spaces"), spaces);
+            // Import from File still works. Even a space that looks exactly like Personal belongs to the person.
+            lib.import_plan(&sidebar(), &Choice::all("safari")).unwrap();
             assert!(spaces.keys().all(|id| lib.item("spaces", id).is_some()));
         }
     }

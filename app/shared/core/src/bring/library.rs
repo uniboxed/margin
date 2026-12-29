@@ -31,7 +31,9 @@ impl Library {
     /// The first start's one press: everything of a plan (but the other bookmarks), only while nobody has anything in the
     /// library ([`Why::NotNew`]).
     pub fn import_first(&self, plan: &Plan, opens_in: &str) -> Result<Here, Why> {
-        if !apply::is_new(&self.state()) {
+        if self.item(SETTINGS, "firstStart").is_some_and(|m| m["is"] != "open" || !m["picked"].is_null())
+            || !apply::is_new(&self.state())
+        {
             return Err(Why::NotNew);
         }
         self.import_plan(plan, &Choice::all(opens_in))
