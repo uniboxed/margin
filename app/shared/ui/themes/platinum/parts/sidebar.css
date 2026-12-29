@@ -66,6 +66,8 @@
 
 /* ---- The Library comes in as a window of its own: this one rolls up to its bar over it, so its boxes stay where they are ---- */
 .arcadia.look.look-lid.look-foot.platinum:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > :is(.pl-list, .top) { opacity: var(--bars, 1); visibility: visible; }
+/* Closing onto the page alone: keep the docked bars hidden from the first frame. */
+.arcadia.platinum.library-open[m-library-over="hidden"][m-library-swipe] .margin-sidebar > :is(.pl-list, .top, .lid, .bar) { visibility: hidden !important; }
 /* (From a hidden sidebar and back to one: it stays rolled up.) */
 .arcadia.look.platinum:is([m-library-over="hidden"], .library-open[m-library-over])[m-library-swipe] .margin-sidebar > .pl-list { flex: none; height: 22px; }
 .arcadia.look.platinum:is([m-library-over="hidden"], .library-open[m-library-over])[m-library-swipe] .pl-body { visibility: hidden; height: 0; }
