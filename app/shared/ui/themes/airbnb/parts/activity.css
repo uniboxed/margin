@@ -4,6 +4,9 @@
   .ui-row { border-radius: 12px; }
   .ui-row b { border-radius: 10px; background: var(--a-fill); color: var(--a-ink); }
   .ui-row:hover { background: var(--a-soft); }
+  /* Keep the ring inside the list and Show in Finder above the focused row. */
+  .ui-list .ui-row:focus-visible { outline-offset: -2px; z-index: auto; }
+  .ui-list .ui-row:is(:focus-visible, :hover) small { color: color-mix(in srgb, var(--a-ink) 20%, var(--a-gray)); }
   .ui-heading { margin-left: 12px; }
   /* (The list a little wider than the field each way, as the archive's.) */
   dialog.docked { overflow: visible; }
