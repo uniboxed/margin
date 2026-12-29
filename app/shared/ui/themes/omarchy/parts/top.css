@@ -40,6 +40,14 @@
 .arcadia:where(.omarchy).library-open:not([m-library-swipe], [data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .nav { visibility: hidden; }
 .arcadia:where(.omarchy).creating .margin-sidebar .nav { visibility: hidden; }
 
+/* Under 248 px the window buttons leave less than seven numbers. Put the numbers on the next line. */
+.arcadia.omarchy:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { container: o-panel / inline-size; }
+@container o-panel (max-width: 247px) {
+  .arcadia.omarchy .margin-sidebar > .strip.strip { height: 26px; flex: none; }
+  .arcadia.omarchy .margin-sidebar .strip .bar-line { top: 26px; padding-inline: 4px; }
+  .arcadia.omarchy .margin-sidebar .nav.nav { top: 52px; }
+}
+
 /* The menu mark: three tiles, our own. */
 :where(.omarchy) .mark svg { width: 16px; height: 16px; fill: currentColor; }
 

@@ -80,8 +80,9 @@
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .panel > .mini-player { order: 1; }
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .panel > :is(.favorites, .favorites-drop) { order: 2; }
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .panel::before { content: ""; order: 3; flex: 1 0 100%; height: 1px; background: var(--head-line); }
-.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .panel > .archive { order: 4; width: 40px; }
-.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .panel > .spaces { order: 5; flex: 1 1 0; }
+.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .panel > .archive { order: 4; width: clamp(26px, var(--width) - 200px, 40px); }
+.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .panel > .spaces { order: 5; flex: 1 1 0; margin-inline: clamp(2px, var(--width) - 232px, 6px); gap: clamp(0px, var(--width) - 212px, 2px); }
+.arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .panel > .tray { width: clamp(26px, var(--width) - 186px, 32px); }
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip { position: static; }
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces .chip-tip { left: 6px; bottom: calc(var(--k-tile) + 6px); max-width: calc(100% - 12px); box-sizing: border-box; }
 .arcadia.plasma:is([data-sidebar="hidden"], [data-sidebar="peek"]) .panel > :is(.tray, .release-slot) { order: 6; }

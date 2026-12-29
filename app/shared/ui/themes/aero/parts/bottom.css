@@ -64,13 +64,16 @@
 .aero .show-page::before { content: ""; position: absolute; inset: 2px 0 0 10px; border-left: 1px solid rgb(5 14 26 / 85%); background: linear-gradient(rgb(255 255 255 / 34%), rgb(255 255 255 / 12%) 48%, rgb(255 255 255 / 2%) 50%, rgb(255 255 255 / 12%)); box-shadow: inset 1px 0 0 rgb(255 255 255 / 34%); }
 .aero .show-page:is(:hover, :focus-visible)::before { background: radial-gradient(90% 60% at 50% 100%, rgb(190 235 255 / 80%), rgb(190 235 255 / 0)), linear-gradient(rgb(255 255 255 / 60%), rgb(255 255 255 / 26%)); }
 .aero .show-page:active::before { background: rgb(0 0 0 / 30%); }
-.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { gap: 1px; }
-.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces { gap: 1px; padding: 0; }
+/* Seven spaces and three keys fit at 20 px each. The orb and the gaps grow with the bar. */
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { --room: clamp(0px, (var(--width) - 200px) / 10, 6px); gap: calc(var(--room) / 6); }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces { gap: calc(var(--room) / 6); padding: 0; }
 .arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces:not([m-crowded]) .chip { flex-basis: 34px; min-width: 20px; }
 .arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip-icon { width: 100%; font-size: 14px; }
-.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .orb { margin: 0 2px 0 4px; }
-.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .archive { width: 30px; }
-.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .add { width: 26px; margin-right: 3px; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .orb { width: calc(20px + 3 * var(--room)); height: auto; aspect-ratio: 1; margin: 0 calc(var(--room) / 2); }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .orb svg { width: 100%; height: 100%; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .archive { width: calc(20px + 1.5 * var(--room)); }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .archive svg { width: calc(18px + var(--room)); }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .add { width: calc(20px + var(--room)); margin-right: calc(var(--room) / 2); }
 .arcadia.aero[m-starting] .spaces::before { content: ""; flex: none; width: 120px; height: 34px; border-radius: 3px; background: rgb(255 255 255 / 12%); }
 @media (max-width: 640px) { .aero .tray { display: none; } }
 /* (White: the taskbar is dark in both.) */

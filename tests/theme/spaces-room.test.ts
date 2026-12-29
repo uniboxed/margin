@@ -26,6 +26,8 @@ const HEADLINES: Record<string, number> = { metro: 62, 'one-ui': 40, dots: 36 };
 const KNOB = 'teenage-engineering';
 /** A default emoji disappeared on a pale ground here. Check the actual pixels, including the one-bit look. */
 const PALE = ['fluent', 'adwaita', 'plasma', 'gray', 'macintosh'];
+/** A bar shared with window controls or other keys only when pulled out. */
+const SHARED = ['aero', 'luna', 'gray', 'plasma', 'platinum', 'aqua', 'omarchy'];
 
 type Page = Stage['page'];
 type Box = { left: number, top: number, right: number, bottom: number };
@@ -178,6 +180,10 @@ for (const [name, engine] of ENGINES) test(`the spaces, their names and what pla
         const tiny = at.chips.filter((c) => c.box.width < 20 || c.box.height < 20);
         if (tiny.length) say(`${tiny.length} spaces under 20 px (${tiny[0].box.width.toFixed(1)}x${tiny[0].box.height.toFixed(1)})`);
       }
+      if (count <= 7) {
+        const cut = at.chips.filter((c) => !c.seen || c.seen.right - c.seen.left < c.box.width - 1 || c.seen.bottom - c.seen.top < c.box.height - 1);
+        if (cut.length) say(`${cut.length} spaces cut off`);
+      }
       if (id === 'beos' && at.offset !== 0) say(`New out of line by ${at.offset} px`);
       if (id === 'macintosh' && (at.arrows.length !== 2 || at.arrows.some((w) => w < 20))) say('missing arrows');
       const own = at.said.filter((s) => !s.name);
@@ -205,8 +211,6 @@ for (const [name, engine] of ENGINES) test(`the spaces, their names and what pla
         await blur(page);
       }
       const at = await small(as, 7, say);
-      const cut = at.chips.filter((c) => !c.seen || c.seen.right - c.seen.left < c.box.width - 1 || c.seen.bottom - c.seen.top < c.box.height - 1);
-      if (cut.length) say(`${cut.length} spaces cut off`);
       // (A character has more than a pixel of air at its sides.)
       const cropped = at.pictures.filter((px) => px > 1.5);
       if (cropped.length) say(`${cropped.length} spaces' pictures cut off (${Math.max(...cropped).toFixed(1)} px)`);
@@ -232,6 +236,12 @@ for (const [name, engine] of ENGINES) test(`the spaces, their names and what pla
       await focus(page, PAUSE);
       if (!await none(page, KEYS)) say(`the keyboard on it, the player has no ${(await missing(page, KEYS)).join(', ')}`);
       await blur(page);
+    }
+    // A whole window's taskbar becomes the sidebar's own. Five spaces should still fit at 160 px and seven from 200 on.
+    if (SHARED.includes(id)) for (const width of [160, 200, 232]) {
+      const as = `out over the page at ${width} px`, spaces = width === 160 ? 5 : 7;
+      await draw(as, width, { spaces, names: NAMES, quiet: true });
+      await small(as, spaces, (what) => wrong.push(`${as}: ${what}`));
     }
     // Try one alone, then more than fit, including a move to the far end on the right.
     for (const [as, width, spaces] of [['160 px, one space', 160, 1], ['160 px, fifteen spaces', 160, 15], ['500 px, 25 long names', 500, 25], ['out over the page at the right, 25 long names', 264, 25]] as const) {
