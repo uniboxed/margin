@@ -1236,6 +1236,14 @@ fn first_start_open_or_wait_untouched_or_used() {
 #[test]
 fn first_start_damaged_library_or_later_format_is_left_alone() {
     use std::fs;
+    let root = temp();
+    let rollback = root.path().join(".import-rollback");
+    fs::create_dir(&rollback).unwrap();
+    fs::write(rollback.join("set.json"), "old").unwrap();
+    let (lib, told) = open(root.path());
+    assert_eq!(lib.first_start(false, NOW, "1"), Err(Why::Broken));
+    assert!(told.borrow().is_empty());
+    assert!(!root.path().join("set.json").exists());
     for (manifest, spaces) in
         [(None, "{}"), (Some("bad"), "{}"), (Some(r#"{"format":1}"#), "bad"), (Some(r#"{"format":2}"#), "{}")]
     {

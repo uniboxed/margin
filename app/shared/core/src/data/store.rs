@@ -512,6 +512,12 @@ impl DataStore {
     /// Before the app seeds or imports anything. An empty directory is a new library. A directory we
     /// could not enumerate, a failed manifest or a lost spaces collection must never look like one.
     pub(crate) fn readable_library(&mut self, p: &DataProfile) -> bool {
+        // Opening the store first rolls back an interrupted import. Inspect the files as restored,
+        // never the empty or half-written directory it may have left behind.
+        let _ = self.load(p);
+        if self.recovery_error.is_some() || self.unusable.contains(p) {
+            return false;
+        }
         let dir = self.directory(p);
         let items = dir.join("items");
         let exists = |path: &Path| path.try_exists().unwrap_or(true);
