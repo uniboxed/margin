@@ -1,0 +1,31 @@
+/* A dialog: a sheet with its title in the middle over a hairline, a thing and its words, and at the foot the way out,
+   underlined, at the left and what it does, filled, at the right. */
+.airbnb .prompt-layer { position: absolute; inset: 0; z-index: 2147483631; display: grid; place-items: center; background: light-dark(rgb(0 0 0 / 38%), rgb(0 0 0 / 62%)); }
+.airbnb .prompt { display: flex; flex-direction: column; box-sizing: border-box; width: min(440px, 100vw - 32px); max-height: calc(100vh - 32px); overflow: hidden; border-radius: 24px; outline: none; background: var(--a-raised); box-shadow: 0 8px 28px rgb(0 0 0 / 28%); color: var(--a-ink); font-family: var(--k-font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+.airbnb .prompt-title { flex: none; box-sizing: border-box; min-height: 60px; padding: 20px 32px; border-bottom: 1px solid var(--a-hair); font-size: 16px; font-weight: 600; line-height: 20px; text-align: center; text-wrap: balance; }
+.airbnb .prompt-body { flex: 0 1 auto; display: flex; flex-direction: column; align-items: center; gap: 12px; min-height: 0; padding: 20px 32px 28px; overflow: auto; overscroll-behavior: none; scrollbar-width: none; }
+.airbnb .prompt-body .air-thing { --size: 104px; }
+.airbnb .prompt:has(button.danger) .air-thing { display: none; }
+.airbnb .prompt:has(button.danger) .prompt-body { padding-top: 28px; }
+.airbnb .prompt-text { font-size: 16px; line-height: 24px; text-align: center; text-wrap: pretty; }
+.airbnb .prompt-actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 24px; border-top: 1px solid var(--a-hair); }
+.airbnb .prompt button { box-sizing: border-box; min-height: 48px; margin-left: -12px; padding: 10px 12px; border-radius: 8px; color: var(--a-ink); font-size: 16px; font-weight: 600; line-height: 20px; text-decoration: underline; text-underline-offset: 2px; }
+.airbnb .prompt button:hover { background: var(--a-soft); }
+.airbnb .prompt button:is(.primary, .danger) { order: 1; margin-left: 0; padding: 10px 24px; background: var(--a-black); color: var(--a-on-black); text-decoration: none; }
+.airbnb .prompt button.primary:hover { background: var(--a-black-over); }
+.airbnb .prompt button.danger { background: var(--a-error); color: var(--a-on-error); }
+.airbnb .prompt button.danger:hover { background: color-mix(in srgb, var(--a-ink) 14%, var(--a-error)); }
+.airbnb .prompt button:focus-visible { outline: 2px solid var(--a-ring); outline-offset: 2px; }
+.airbnb .prompt-actions:not(:has(button:nth-of-type(2))) { justify-content: flex-end; }
+/* Three or more: one above another, as wide as the sheet, the main one first. */
+.airbnb .prompt-actions:has(button:nth-of-type(3)) { flex-direction: column; align-items: stretch; }
+.airbnb .prompt-actions:has(button:nth-of-type(3)) button { margin-left: 0; }
+.airbnb .prompt-actions:has(button:nth-of-type(3)) button:is(.primary, .danger) { order: -1; }
+@media (max-height: 460px) { .airbnb .prompt-body .air-thing { display: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .airbnb .prompt { animation: airbnb-sheet 420ms linear; }
+  .airbnb .prompt-layer { animation: airbnb-fade 180ms linear; }
+  .airbnb .prompt .air-thing > b { animation: airbnb-pop 560ms linear 120ms both; }
+  .airbnb .prompt button { transition: transform 160ms var(--a-move); }
+  .airbnb .prompt button:active { transform: scale(.97); }
+}

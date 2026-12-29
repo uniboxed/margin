@@ -1,0 +1,59 @@
+/* The site's panel: the site as a listing: round buttons with thin icons on top, then rows with hairlines and black circles for what's on. */
+.arcadia.airbnb m-site-panel { --tool-bg: var(--a-raised); --tool-fg: var(--a-ink); box-sizing: border-box; overscroll-behavior: none; border-radius: 20px; background: var(--a-raised); color: var(--a-ink); box-shadow: var(--a-lift-3); }
+.arcadia.airbnb m-site-panel button[hidden], .arcadia.airbnb .site-card .site-origin[hidden] { display: none; }
+.arcadia.airbnb m-site-panel [data-tool="extensions"]::after { content: ""; width: 6px; height: 6px; margin-left: auto; border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.arcadia.airbnb .site-card strong { flex: none; display: block; opacity: 1; }
+.arcadia.airbnb .site-card section { flex: none; display: grid; grid-auto-columns: minmax(0, 1fr); }
+.arcadia.airbnb .site-card .site-actions { grid-auto-flow: column; }
+.arcadia.airbnb .site-card .site-actions + .site-actions { margin-top: 8px; }
+.arcadia.airbnb .site-card :is(section, footer) button { justify-content: center; box-sizing: border-box; }
+.arcadia.airbnb .site-card .site-actions svg { width: 18px; height: 18px; }
+.arcadia.airbnb .site-card .site-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.arcadia.airbnb .site-card .site-manage { grid-column: 1 / -1; }
+.arcadia.airbnb .site-tiles > div { position: relative; }
+.arcadia.airbnb .site-card .site-pin { color: var(--a-ink); font-size: 15px; font-weight: 600; }
+.arcadia.airbnb .site-card .site-pin m-ext-icon { width: 22px; height: 22px; }
+.arcadia.airbnb .site-card .site-tiles button[data-tool="pin"] { position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-radius: 50%; box-shadow: 0 0 0 2px var(--a-raised); }
+.arcadia.airbnb .site-tiles [data-tool="pin"] svg { width: 11px; height: 11px; }
+.arcadia.airbnb .site-setting > * { pointer-events: none; }
+.arcadia.airbnb .site-setting small { padding: 0; opacity: 1; font-weight: 400; line-height: 17px; }
+.arcadia.airbnb .site-setting svg { flex: none; box-sizing: border-box; }
+.arcadia.airbnb .site-card .site-setting[aria-pressed]::after { content: none; }
+.arcadia.airbnb .site-card footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.arcadia.airbnb .site-card .site-host { display: flex; align-items: center; gap: 7px; box-sizing: border-box; min-width: 0; font-size: 14px; font-weight: 600; }
+.arcadia.airbnb .site-host svg { flex: none; width: 16px; height: 16px; }
+.arcadia.airbnb .site-card .site-origin { padding: 10px 0 2px; color: var(--a-gray); font-size: 13px; line-height: 18px; white-space: normal; overflow-wrap: anywhere; }
+.arcadia.airbnb m-site-panel[m-pointed]::after { content: ""; position: absolute; left: clamp(20px, var(--tip) - 9px, 100% - 38px); top: -8px; width: 18px; height: 9px; background: var(--a-raised); clip-path: polygon(50% 0, 100% 100%, 0 100%); pointer-events: none; }
+@layer margin-site-panel {
+  :host { width: min(256px, 100vw - 12px); padding: 8px; font-size: 14px; background: var(--a-raised); }
+  :host.site-card { width: min(312px, 100vw - 12px); padding: 18px 18px 14px; }
+  .ui-bar { display: none; }
+  .ui-heading { padding: 18px 0 8px; font: 600 16px/20px var(--k-font); }
+  section.site-actions { gap: 8px; margin: 0; }
+  .site-actions button { height: 44px; padding: 0; border-radius: 12px; background: var(--a-soft); color: var(--a-ink); box-shadow: none; }
+  .site-actions button:enabled:hover { background: var(--a-fill-over); }
+  .site-actions button:disabled { opacity: 0.45; }
+  .site-tiles .ui-button { height: 44px; min-height: 44px; padding: 0; border-radius: 12px; background: none; box-shadow: inset 0 0 0 1px var(--a-line); color: var(--a-ink); }
+  .site-tiles .ui-button:enabled:hover { background: none; box-shadow: inset 0 0 0 1px var(--a-ink); }
+  .site-tiles button.site-manage { height: 40px; min-height: 40px; background: none; box-shadow: none; text-decoration: underline; text-underline-offset: 2px; }
+  .site-tiles button.site-manage:enabled:hover { background: var(--a-soft); box-shadow: none; }
+  .site-tiles [data-tool="pin"] { background: var(--a-black); color: var(--a-on-black); }
+  .ui-row { width: 100%; height: 40px; margin: 0; padding: 0 12px; border-radius: 10px; background: none; }
+  div:not(.site-tiles) > div > [data-tool="pin"] { width: 40px; height: 40px; }
+  .ui-row:enabled:hover { background: var(--a-soft); }
+  button.site-setting { gap: 14px; height: 60px; margin: 0; padding: 0; border-top: 1px solid var(--a-hair); border-radius: 0; background: none; font-size: 14px; font-weight: 500; }
+  strong + button.site-setting { border-top-color: transparent; }
+  button.site-setting:enabled:hover { background: var(--a-soft); }
+  .site-setting small { color: var(--a-gray); font-size: 13px; }
+  .site-setting svg { width: 36px; height: 36px; padding: 9px; border-radius: 50%; background: var(--a-fill); color: var(--a-ink); }
+  button.site-setting[aria-pressed="true"], button.site-setting[aria-pressed="true"]:enabled:hover { color: var(--a-ink); }
+  .site-setting[aria-pressed="true"] svg { background: var(--a-black); color: var(--a-on-black); }
+  .site-setting[aria-pressed="false"] svg { opacity: 1; background: var(--a-fill); color: var(--a-gray); }
+  footer { margin: 6px -18px 0; padding: 12px 14px 0 18px; border: 0; border-top: 1px solid var(--a-hair); }
+  .site-host { height: 34px; padding: 0; border-radius: 8px; background: none; box-shadow: none; text-decoration: underline; text-underline-offset: 2px; }
+  footer > button { width: 36px; height: 36px; border-radius: 50%; background: none; }
+  hr { margin: 8px 12px; background: var(--a-hair); }
+}
+.arcadia.airbnb m-site-panel[m-pointed] { overflow: visible; }
+.arcadia.airbnb m-site-panel button[aria-expanded="true"] { background: var(--a-fill); }
+@media (prefers-reduced-motion: no-preference) { .arcadia.airbnb m-site-panel { transform-origin: 50% 0; animation: airbnb-open 180ms var(--a-in); } }

@@ -1,5 +1,4 @@
-    <!-- Favorites, the site's listing cards: a picture with round corners, a heart in its corner, the name under it (up to six;
-         more, and they're pictures alone). -->
+    <!-- Favorites, the site's listing cards: a picture with round corners and a heart in its corner. -->
     <m-if test="favorites.hasItems">
       <div class="favorites" role="list" aria-label="Favorites" m-drop="favorites" m-style:--fav-cols="{{favorites.columns}}" m-style:--fav-few="{{favorites.few}}">
         <!-- look: favorites -->
@@ -10,7 +9,6 @@
               <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{fav.color}}">{{fav.letter}}</span></m-else>
             </m-if></span>
             <svg class="air-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.7C5.4 15.8 2.5 12.3 2.5 8.6 2.5 5.7 4.7 3.6 7.4 3.6c1.9 0 3.6 1 4.6 2.7 1-1.7 2.700-2.700 4.600-2.700 2.700 0 4.900 2.100 4.900 5 0 3.700-2.900 7.200-9.500 12.100Z"/></svg>
-            <span class="air-name" aria-hidden="true">{{fav.title}}</span>
             <!-- look: favorite -->
             <m-if test="fav.sound"><button class="fav-sound" data-help="{{fav.sound}}" aria-label="{{fav.sound}}" m-class:muted="{{fav.muted}}" m-action="tab.mute" m-arg="{{fav.tabId}}"><!-- icon: sound+mute --><svg class="line-icon audible-icon" viewBox="0 0 17.5 11.5" aria-hidden="true"><path d="M1.1 4H3L5.9 1.4V10.1L3 7.5H1.1Z"></path><path class="waves" d="M8.2 3.6A4.6 4.6 0 0 1 8.2 7.9M11.2 2.2A8.2 8.2 0 0 1 11.2 9.3M14.2 .8A11.9 11.9 0 0 1 14.2 10.7"></path><path class="cross" d="M9.1 3.35l4.8 4.8M13.9 3.35l-4.8 4.8"></path></svg></button></m-if>
             <m-if test="fav.drifted"><span class="drift-dot" aria-hidden="true"></span></m-if>

@@ -67,9 +67,8 @@
 .airbnb .palette .keys { flex: none; display: inline-flex; gap: 4px; }
 @media (prefers-reduced-motion: no-preference) {
   .airbnb .palette .search { animation: airbnb-grow 300ms var(--a-in); }
-  .airbnb .palette .results { animation: airbnb-drop 260ms var(--a-in); transform-origin: 50% 0; }
+  .airbnb .palette .results { animation: airbnb-spread 260ms var(--a-in); transform-origin: 50% 0; }
   .airbnb .palette-layer .backdrop { animation: airbnb-fade 160ms linear; }
 }
 @keyframes airbnb-grow { from { opacity: 0; transform: scale(.78, .74); } }
-@keyframes airbnb-drop { from { opacity: 0; transform: translateY(-14px) scale(.96, .9); } }
-@keyframes airbnb-fade { from { opacity: 0; } }
+@keyframes airbnb-spread { from { opacity: 0; transform: translateY(-14px) scale(.96, .9); } }

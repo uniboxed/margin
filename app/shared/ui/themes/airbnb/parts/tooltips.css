@@ -1,0 +1,7 @@
+/* A tip: a small black label (white in the dark), its key a shade lighter. */
+@layer margin-tooltips {
+  :host { padding: 6px 10px; border-radius: 8px; background: var(--a-black); color: var(--a-on-black); box-shadow: 0 2px 8px rgb(0 0 0 / 18%); font: 500 12.5px/18px var(--k-font); }
+  kbd { padding: 0 5px; border-radius: 4px; background: color-mix(in srgb, var(--a-on-black) 18%, transparent); font: 600 11.5px/18px var(--k-font); }
+}
+.airbnb m-tool-hint[m-kind="row"] { max-width: min(360px, 100vw - 12px); }
+@media (prefers-reduced-motion: no-preference) { .airbnb m-tool-hint { animation: airbnb-fade 90ms linear; } }

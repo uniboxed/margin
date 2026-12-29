@@ -1,0 +1,15 @@
+  <!-- Margin's prompts and confirmations (e.g. "install Margin.app"): a sheet, its title in the middle over a hairline, its
+       words, its buttons at the foot. -->
+  <template m-part="prompt">
+    <div class="prompt-layer">
+      <div class="prompt" role="alertdialog" aria-modal="true" m-attr:aria-label="{{prompt.title}}" m-attr:aria-description="{{prompt.text}}">
+        <div class="prompt-title">{{prompt.title}}</div>
+        <div class="prompt-body"><span class="air-thing air-large" data-thing="key" aria-hidden="true"><b></b></span><div class="prompt-text">{{prompt.text}}</div></div>
+        <div class="prompt-actions">
+          <m-for each="prompt.actions" as="a">
+            <button m-class:primary="{{a.primary}}" m-class:danger="{{a.danger}}" m-action="prompt.run" m-arg="{{a.id}}">{{a.label}}</button>
+          </m-for>
+        </div>
+      </div>
+    </div>
+  </template>

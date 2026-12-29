@@ -1,0 +1,9 @@
+/* What stands in the page's place: a black button for what helps, an underlined one for the rest. */
+@layer margin-page-cards {
+  .ui-button { height: 48px; min-height: 48px; padding: 0 24px; border: 0; border-radius: 8px; background: var(--a-black); color: var(--a-on-black); box-shadow: none; font: 600 16px/20px var(--k-font); }
+  .ui-button:enabled:hover { background: var(--a-black-over); color: var(--a-on-black); }
+  .ui-button:focus-visible { outline: 2px solid var(--a-ring); outline-offset: 2px; }
+  [m-startup-action="skip"] { background: none; color: var(--a-ink); text-decoration: underline; }
+  [m-startup-action="skip"]:enabled:hover { background: var(--a-soft); color: var(--a-ink); }
+  .ui-note { color: var(--a-gray); font: 450 16px/24px var(--k-font); opacity: 1; }
+}

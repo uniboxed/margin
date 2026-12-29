@@ -1,0 +1,50 @@
+/* The new tab page: a compass over the big round search, the pinned pages as listings, what was archived as rows with hairlines. */
+.airbnb .launcher { display: flex; flex-direction: column; align-items: center; gap: 40px; box-sizing: border-box; height: 100%; padding: clamp(24px, 9vh, 96px) 32px 56px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; background: var(--k-page); color: var(--a-ink); font-family: var(--k-font); }
+.airbnb .launcher > * { flex: none; width: min(720px, 100%); }
+.airbnb .launcher > .air-large { --size: 128px; margin-bottom: -20px; }
+.airbnb .launcher .search-field { position: relative; }
+.airbnb .launcher .launcher-query { box-sizing: border-box; width: 100%; height: 66px; padding: 0 80px 0 32px; border: 1px solid var(--a-line); border-radius: 33px; outline: none; background: var(--a-raised); color: inherit; box-shadow: var(--a-lift-pill); font: inherit; font-size: 18px; font-weight: 500; caret-color: var(--a-red-ink); }
+.airbnb .launcher .launcher-query:hover { box-shadow: var(--a-lift-1); }
+.airbnb .launcher .launcher-query::placeholder { color: var(--a-gray); font-weight: 400; opacity: 1; }
+.airbnb .launcher .launcher-query:focus { border-color: var(--a-ink); box-shadow: inset 0 0 0 1px var(--a-ink), var(--a-lift-1); }
+.airbnb .launcher .search-field .air-go { position: absolute; right: 9px; top: 9px; width: 48px; height: 48px; background: var(--a-main); pointer-events: none; }
+.arcadia.airbnb .launcher .air-go svg.k-i { width: 18px; height: 18px; stroke-width: 3; }
+.airbnb .launcher h2 { margin: 0 0 16px; font-size: 22px; font-weight: 600; line-height: 26px; }
+.airbnb .launcher .pin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 20px 12px; }
+.airbnb .launcher .tile { display: flex; flex-direction: column; gap: 8px; border-radius: 20px; }
+.airbnb .launcher .tile .air-photo { height: auto; aspect-ratio: 1.06; border-radius: 20px; }
+.airbnb .tile-item:nth-child(5n+2) .air-photo { --tint: light-dark(#eaf3fb, #1c2a38); }
+.airbnb .tile-item:nth-child(5n+3) .air-photo { --tint: light-dark(#eef6ea, #1f2f22); }
+.airbnb .tile-item:nth-child(5n+4) .air-photo { --tint: light-dark(#fdf3df, #342a18); }
+.airbnb .tile-item:nth-child(5n) .air-photo { --tint: light-dark(#f2eefb, #2a2338); }
+.airbnb .launcher .tile .avatar { width: 40px; height: 40px; margin: 0; border-radius: 10px; object-fit: contain; }
+.airbnb .launcher .tile img.avatar.app { width: 56px; height: 56px; border-radius: 0; }
+.airbnb .launcher .tile .avatar.letter { display: grid; place-items: center; background: var(--letter, var(--a-black)); color: #ffffff; font-size: 20px; font-weight: 600; }
+.airbnb .launcher .tile:hover .air-photo { background: color-mix(in srgb, var(--a-ink) 5%, var(--tint)); }
+.airbnb .launcher .tile .title { overflow: hidden; padding: 0 2px; font-size: 14px; font-weight: 600; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
+.airbnb .launcher .archive-row { display: flex; align-items: center; gap: 16px; box-sizing: border-box; height: 68px; margin: 0 -12px; padding: 0 12px; border-radius: 16px; font-size: 16px; font-weight: 500; }
+.airbnb .launcher .archive-item + .archive-item { border-top: 1px solid var(--a-hair); }
+.airbnb .launcher .archive-row:hover { background: var(--a-soft); }
+.airbnb .launcher .archive-row:active { background: var(--a-fill); }
+.airbnb .launcher .archive-row .air-pic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--a-fill); }
+.airbnb .launcher .archive-row .avatar { width: 22px; height: 22px; border-radius: 6px; }
+.airbnb .launcher .archive-row .avatar.letter { display: grid; place-items: center; background: var(--letter, var(--a-black)); color: #ffffff; font-size: 12px; font-weight: 600; }
+.airbnb .launcher .archive-row img.avatar.app { width: 30px; height: 30px; border-radius: 0; }
+.airbnb .launcher .archive-row .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.airbnb .launcher .archive-row .when { flex: none; color: var(--a-gray); font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.airbnb .launcher .archive-more, .airbnb .launcher .settings-summary button { display: block; box-sizing: border-box; height: 48px; margin: 16px 0 0; padding: 0 23px; border: 1px solid var(--a-ink); border-radius: 8px; background: none; color: var(--a-ink); font-size: 16px; font-weight: 600; }
+.airbnb .launcher .settings-summary button { margin: 0 0 0 -12px; padding: 0 12px; border: 0; text-decoration: underline; text-underline-offset: 2px; }
+.airbnb .launcher .archive-more:hover, .airbnb .launcher .settings-summary button:hover, .airbnb .launcher .settings.open .settings-summary button { background: var(--a-soft); }
+.airbnb .launcher :is(.tile, .archive-row, .archive-more, .settings-summary button):focus-visible { outline: 2px solid var(--a-ring); outline-offset: 2px; }
+.airbnb .launcher .settings.open .settings-slot { display: block; margin-top: 16px; }
+.arcadia.airbnb .brief-page { padding: 48px clamp(16px, 6%, 64px) 56px; background: var(--k-page); color: var(--a-ink); font-family: var(--k-font); }
+.arcadia.airbnb .brief-page header { padding: 0 0 24px; border: 0; }
+.arcadia.airbnb .brief-page header span { color: var(--a-gray); font-size: 16px; font-weight: 500; letter-spacing: 0; line-height: 20px; text-transform: none; opacity: 1; }
+.arcadia.airbnb .brief-page h1 { margin: 4px 0 0; font-size: 32px; font-weight: 600; letter-spacing: 0; line-height: 38px; }
+.arcadia.airbnb .brief-page .settings-form .setting-group { margin: 24px 0 0; padding: 0; border: 0; font: inherit; }
+@media (max-height: 520px) { .airbnb .launcher > .air-large { display: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .airbnb .launcher > .air-large > b { animation: airbnb-pop 620ms linear both; }
+  .airbnb .launcher :is(.tile, .archive-more) { transition: transform 200ms var(--a-move); }
+  .airbnb .launcher :is(.tile, .archive-more):active { transform: scale(.97); }
+}

@@ -1,0 +1,32 @@
+/* Menus: a white card of plain rows, 14 px words with a thin icon before each, a hairline between groups that stops short of the edge. */
+.airbnb .menu-slot:focus { outline: none; }
+.airbnb .tab-menu { box-sizing: border-box; min-width: min(228px, 100vw - 8px); max-width: min(320px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 8px 0; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border-radius: 12px; background: var(--a-raised); box-shadow: var(--a-lift-menu); color: var(--a-ink); font-family: var(--k-font); -webkit-font-smoothing: antialiased; }
+.airbnb .tab-menu.child { position: absolute; width: max-content; }
+.airbnb m-menu:not([m-stacked]) .child :is(.menu-item[data-icon=return], .menu-item[data-icon=return] + .menu-separator) { display: none; }
+.airbnb m-menu[m-stacked] { visibility: hidden; }
+.airbnb m-menu[m-stacked] .tab-menu.child { visibility: visible; }
+.airbnb .tab-menu .menu-item { position: relative; display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: 36px; padding: 0 16px; border-radius: 0; outline: none; font-size: 14px; font-weight: 450; line-height: 20px; text-align: left; white-space: nowrap; }
+.airbnb .tab-menu .menu-item > * { pointer-events: none; }
+.airbnb .tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.airbnb .tab-menu .menu-icon { flex: none; display: flex; width: 18px; color: var(--a-ink); }
+.airbnb .tab-menu .menu-icon:empty { display: none; }
+.airbnb .tab-menu .menu-icon svg { width: 18px; height: 18px; }
+.airbnb .tab-menu .menu-item[data-icon^="group-"]::after { content: ""; flex: none; width: 6px; height: 6px; margin: 0 2px 0 8px; border: solid var(--a-ink); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+.airbnb .tab-menu .menu-item[data-icon=return] { font-weight: 600; }
+.airbnb .tab-menu .menu-keys { flex: none; margin-left: 16px; color: var(--a-gray); font-size: 13px; }
+.airbnb .tab-menu .menu-item.inert { opacity: .5; }
+.airbnb m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert), .airbnb m-menu .menu-item[aria-expanded=true]:not([m-hover-away]) { background: var(--a-soft); }
+.airbnb m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--a-fill); }
+.airbnb m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: var(--a-fill-over); }
+.airbnb .tab-menu .menu-item.danger, .airbnb .tab-menu .menu-item.danger .menu-icon { color: var(--a-error); }
+.airbnb m-menu .tab-menu .menu-item.confirming { background: var(--a-error); color: var(--a-on-error); font-weight: 600; }
+.airbnb .tab-menu .menu-item.confirming :is(.menu-icon, .menu-keys) { color: inherit; }
+.airbnb .menu-separator { height: 1px; margin: 8px 16px; background: var(--a-hair); }
+.airbnb m-menu[m-creation] .tab-menu { width: 240px; min-width: 0; }
+@media (max-height: 700px) { .airbnb .tab-menu .menu-item { height: 32px; } .airbnb .menu-separator { margin: 5px 16px; } }
+@media (max-height: 560px) { .airbnb .tab-menu .menu-item { height: 27px; } }
+@media (prefers-contrast: more) { .airbnb .tab-menu { box-shadow: 0 0 0 1px var(--a-ink), var(--a-lift-menu); } .airbnb .tab-menu .menu-keys { color: inherit; } .airbnb .menu-separator { background: var(--a-ink); } }
+.airbnb m-menu .tab-menu { animation: airbnb-open 180ms var(--a-in); transform-origin: 24px 0; }
+.arcadia.airbnb m-menu[m-creation] .tab-menu { transform-origin: 50% 100%; }
+.airbnb m-menu[m-closing] .tab-menu { animation: airbnb-gone 90ms linear both; }
+@media (prefers-reduced-motion: reduce) { .airbnb m-menu .tab-menu { animation: none !important; } }
