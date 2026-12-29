@@ -9,8 +9,8 @@
 .raycast .margin-sidebar .bar .bar-button:is(:active, [aria-expanded="true"]) { background: light-dark(#e2e2e6, #3b3b40); color: var(--k-fg); }
 .raycast .margin-sidebar .bar .bar-button:focus-visible { box-shadow: var(--focus); }
 .arcadia.raycast .margin-sidebar .bar .bar-button svg.k-i { width: 17px; height: 17px; opacity: 1; }
-.raycast .rc-actions { --action-size: 34px; flex: 1; min-width: 0; display: flex; container-type: inline-size; }
-.raycast .rc-pill { flex: 0 1 auto; margin-left: auto; min-width: 0; display: flex; align-items: center; height: var(--action-size); border-radius: 17px; background: var(--rc-pill); box-shadow: var(--rc-pill-edge); }
+.raycast .rc-actions { flex: 1; min-width: 0; display: flex; container-type: inline-size; }
+.raycast .rc-pill { flex: 0 1 auto; margin-left: auto; min-width: 0; display: flex; align-items: center; height: var(--rc-action-size, 34px); border-radius: 17px; background: var(--rc-pill); box-shadow: var(--rc-pill-edge); }
 .raycast .rc-act { position: relative; flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 5px; height: 100%; padding: 0 8px 0 12px; background: none; color: var(--k-fg); font: 500 12px/16px var(--k-font); white-space: nowrap; outline: 0; }
 .raycast .rc-act::before { content: ""; position: absolute; inset: 4px 3px; border-radius: 13px; }
 .raycast .rc-act > * { position: relative; }
@@ -26,14 +26,14 @@
 /* Let the space left after Library, Ask and New decide what fits in the pill. */
 @container (max-width: 154px) {
   .raycast .margin-sidebar .bar.asking .bar-button { width: 28px; height: 28px; }
-  .raycast .bar.asking .rc-actions { --action-size: 28px; }
+  .raycast .bar.asking .rc-actions { --rc-action-size: 28px; }
 }
 .arcadia.raycast .margin-sidebar .rc-first svg.k-i { display: none; }
 @container (max-width: 219px) { .arcadia.raycast .margin-sidebar .rc-more svg.k-i { display: none; } .raycast .rc-more { padding-right: 12px; } }
 @container (max-width: 192px) { .raycast .rc-act .rc-cap { display: none; } }
 @container (max-width: 145px) { .raycast .rc-act.rc-first:not(:only-child) { display: none; } .raycast .rc-act + .rc-act.rc-more::after { display: none; } }
 @container (max-width: 68px) {
-  .raycast .rc-act, .raycast .rc-act + .rc-act { justify-content: center; width: var(--action-size); padding: 0; }
+  .raycast .rc-act, .raycast .rc-act + .rc-act { justify-content: center; width: var(--rc-action-size, 34px); padding: 0; }
   .raycast .rc-act-words { display: none; }
   .arcadia.raycast .margin-sidebar .rc-act svg.k-i { display: block; }
 }
