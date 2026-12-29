@@ -4,8 +4,9 @@
 // read before the view draws the change and again after (two layouts, all reads before any write), and each row that
 // moved is animated from where it was to where it is with a transform; a new row with its opacity. What stands between
 // the rows goes with them (Today's line, its New Tab, a heading, and the box a theme draws round some of them), or it
-// would be at its new place at once, the rows still on their way over it. Only transform and opacity, through the Web
-// Animations API (on the compositor, its end held until it's finished, then removed: nothing left in the theme's styles).
+// would be at its new place at once, the rows still on their way over it. Only transform and opacity (and the height of such a
+// box, where there's one), through the Web Animations API (on the compositor, its end held until it's finished, then removed:
+// nothing left in the theme's styles).
 //
 // Not on the first drawing, not when the space changes (its list is drawn whole), not for a drag's drop within the list
 // (the rows are where the person put them; the same by a menu or a key slides), not while a row is dragged, and never
@@ -139,6 +140,13 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
     return parts;
   }
   const painted = (el: Element) => { const c = win.getComputedStyle(el); return c.backgroundImage !== 'none' || c.boxShadow !== 'none' || c.borderTopWidth !== '0px' || !/^(transparent|rgba\(.*, 0\))$/.test(c.backgroundColor); };
+  // A box round rows as tall as it was, what's after it where it is now: its foot goes with its last row, the rows never on their way
+  // outside it. (Its height, not a clip: that'd cut its corners and its shadow.)
+  const tall = (el: Element, height: number, more: number): Keyframe[] => {
+    const c = win.getComputedStyle(el), n = (v: string) => parseFloat(v) || 0;
+    const rim = c.boxSizing === 'border-box' ? 0 : n(c.paddingTop) + n(c.paddingBottom) + n(c.borderTopWidth) + n(c.borderBottomWidth);
+    return [{ height: `${height - rim - more}px`, marginBottom: `${n(c.marginBottom) + more}px` }, { height: `${height - rim}px`, marginBottom: `${n(c.marginBottom)}px` }];
+  };
   const boxOf = (el: Element): Box => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, bottom: r.bottom }; };
   const play = (el: Element, frames: Keyframe | Keyframe[], timing: { duration: number, easing: string } = { duration, easing: MOTION_EASING }) => {
     let a: Animation;
@@ -196,9 +204,12 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
       const rows = view.rowElements(), parts = partsOf(rows);
       // (How far each box that goes as one goes: what's in it goes with it, only the rest of its own way itself.)
       const with_ = new Map<Element, { dx: number, dy: number }>();
+      const grown: [Element, Keyframe[]][] = [];
       for (const el of parts) {
         const now = boxOf(el), was = old.get(el);
         if (!was || now.bottom - now.top < 1 || was.bottom - was.top < 1) continue;
+        const more = (now.bottom - now.top) - (was.bottom - was.top);
+        if (Math.abs(more) >= 1 && !(away(was) && away(now)) && rows.some((row) => el.contains(row))) grown.push([el, tall(el, now.bottom - now.top, more)]);
         const dx = was.left - now.left, dy = was.top - now.top;
         if ((Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) || (away(was) && away(now)) || Math.abs(dy) > height) continue;
         with_.set(el, { dx, dy });
@@ -237,6 +248,7 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
       }
       // (All the reads above, the writes here.)
       if (arc && leaving.length) ghosts(timing);
+      for (const [el, was] of grown) play(el, was, timing);
       for (const [el, dx, dy] of moves) play(el, { transform: `translate(${Math.round(dx * 100) / 100}px, ${Math.round(dy * 100) / 100}px)` }, timing);
       for (const el of fresh) {
         if (!reveal) { play(el, { opacity: 0 }, timing); continue; }

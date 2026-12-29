@@ -90,6 +90,7 @@ import { afterClearRow, spaceFrontRow } from './picks.ts';
 import type { NextSpaces } from './next-space.ts';
 import type { Front } from './intents.ts';
 import { createRowMotion } from './row-motion.ts';
+import { createRoomMotion } from './room-motion.ts';
 import { browserOfBundle, pageCard, slowWords, type PageCard } from './page-card.ts';
 
 /** `run`: what its button does. */
@@ -470,6 +471,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   const bindsSettings = view.reads('settings');
   // Rows that come or go slide the others to their places (ui/row-motion.ts); not while a row is being dragged.
   const motion = createRowMotion(view, win, { skip: () => still || !!behaviors.drag?.active?.(), dropped: () => !!behaviors.drag?.justDropped?.() });
+  // The player there and gone: its room opens and closes (ui/room-motion.ts).
+  const room = createRoomMotion(view, win, { skip: () => still });
 
   // The theme's settings: what's saved, with a width being dragged (resize).
   function themeSettings(state: (Partial<State> & Record<string, any>) | null) {
@@ -1333,10 +1336,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       || !!kept && (!!host.themesAsked && (view.holdLauncher || !!drawn?.launcher?.themes) || !!host.briefAsked && (view.holdLauncher || !!drawn?.launcher?.brief));
     const shows = asMarked(vm);
     if (shows !== drawn || holdLauncher !== view.holdLauncher) {
-      const moving = motion.before(drawn, shows);
+      const moving = motion.before(drawn, shows), opening = room.before(drawn, shows);
       drawn = shows;
       view.holdLauncher = holdLauncher;
       view.update(shows);
+      if (opening) room.after(); // (First: the rows are read as they stand before it opens.)
       if (moving) motion.after();
     }
     const instant = raw?.settings?.instantHighlights === true;
@@ -2911,6 +2915,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       switching.destroy();
       intents.clear();
       motion.destroy();
+      room.destroy();
       clearTimeout(expiryTimer);
       clearTimeout(newTabTimer);
       clearTimeout(toastTimer);
