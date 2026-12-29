@@ -1276,7 +1276,7 @@ Classes and variables Margin sets for you to style:
   line or field round it, and yours should stay as it is too: the same place, letters and box, so nothing on the row
   moves. Only the marking is yours to choose, `::selection` (by default the text's own colour at a quarter): on a row
   of a solid colour, one that shows on it;
-- `m-menu-row` (the row whose right-click menu is open; it has your `:hover` look until then in Margin's window);
+- `m-menu-row` (the row whose right-click menu is open; it has your `:hover` look until it closes, wherever the pointer is);
 - `m-dragging` (the row, and the root), `m-drag-tab|split|pin|folder|space` (the
   root), `m-drag-ghost` (the copy under the pointer), `m-drop-before`,
   `m-drop-after` (with `m-drop-beside` on a favorite's tile that has others at its sides: the line stands), `m-drop-into`,

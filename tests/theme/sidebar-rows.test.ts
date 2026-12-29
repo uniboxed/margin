@@ -64,10 +64,18 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
 
       await t.test('the row whose menu is open is marked until it closes', async () => {
         await mount(page);
-        await page.locator('[data-tab-id="3"]').click({ button: 'right' });
+        const row = page.locator('[data-tab-id="3"]'), fill = () => row.evaluate((el) => getComputedStyle(el).backgroundColor);
+        const rest = await fill();
+        await row.hover();
+        const lit = await fill();
+        assert.notEqual(lit, rest);
+        await row.click({ button: 'right' });
+        await page.mouse.move(900, 600);
+        assert.equal(await fill(), lit, 'still lit while the pointer is off the row');
         assert.deepEqual(await page.locator('[m-menu-row]').evaluateAll((els) => els.map((e) => e.getAttribute('data-tab-id'))), ['3']);
         await page.locator('[data-pin-id="p-2"]').click({ button: 'right' });
         await eventually(async () => assert.deepEqual(await page.locator('[m-menu-row]').evaluateAll((els) => els.map((e) => e.getAttribute('data-pin-id'))), ['p-2'], 'another row\'s now'), { timeout: 2000 });
+        assert.equal(await fill(), rest, 'its menu gone');
         await page.keyboard.press('Escape');
         assert.equal(await page.locator('[m-menu-row]').count(), 0);
       });

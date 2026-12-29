@@ -771,7 +771,7 @@ function prepareTheme(loaded: LoadedTheme) {
   prepareSheets([loaded.sheet], !!host?.appWindow);
 }
 function prepareSheets(sheets: Iterable<CSSStyleSheet>, hints: boolean) {
-  if (!host || !(host.windowHover || hints)) return;
+  if (!host) return;
   for (const sheet of sheets) {
     if (preparedSheets.has(sheet)) continue;
     if (sheet !== theme?.settingsSheet) preparedSheets.add(sheet); // (the settings' is written again as they change)
