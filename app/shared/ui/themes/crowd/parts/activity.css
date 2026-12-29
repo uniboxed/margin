@@ -13,7 +13,7 @@
   .ui-row b img { width: 18px; height: 18px; border-radius: 2px; }
   .ui-row > span { display: flex; align-items: baseline; gap: 14px; }
   .ui-row strong { flex: 1 1 auto; min-width: 0; font-weight: 600; }
-  .ui-row small { flex: 0 1 auto; min-width: 0; margin: 0; color: #ffc94a; font-weight: 500; }
+  .ui-row small { flex: none; margin: 0; color: #ffc94a; font-weight: 500; }
   /* What's coming: its line under it. */
   .row[data-coming] > .ui-row > span { position: relative; height: 44px; align-items: center; }
   .row[data-coming] .bar { position: absolute; left: 0; right: 0; bottom: 3px; height: 5px; margin: 0; border-radius: 0; background: #3a4049; }
@@ -30,17 +30,16 @@
   .ui-card i { right: 0; bottom: 0; border-radius: 0; background: #14171b; color: #ffffff; }
   nav { padding: 8px 12px; border-color: #3a4049; background: none; box-shadow: none; }
   .ui-foot { padding: 8px 12px; border-top: 1px solid #3a4049; }
-  .empty { margin: 22% 12px 0; }
+  .empty svg { box-sizing: border-box; width: 40px; height: 40px; margin: 0 0 14px; padding: 9px; border-radius: 4px; background: #ffffff; color: #14171b; stroke-width: 2; opacity: 1; }
   .empty strong { margin-bottom: 8px; font: 600 22px/28px var(--k-font); white-space: normal; }
   .empty small { max-width: 320px; margin-inline: auto; color: #d3d7dc; font-size: 15px; line-height: 22px; white-space: normal; text-wrap: balance; }
   .note { border: 0; border-radius: 4px; background: #2a2f36; }
 
-  /* In the Library: its pane only; the board's head has its name, and Refresh is a plate at that head's end. */
+  /* In the Library: its pane only; the board's head has its name. */
   dialog.docked { padding: 0; background: none; }
   .docked .ui-window { border: 0; border-radius: 0; background: none; box-shadow: none; }
   .docked .ui-bar { min-height: 0; padding: 10px 12px 6px; }
   .docked .ui-title { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-  .docked .ui-bar > .ui-button { min-height: 30px; padding: 0 12px; font-size: 14px; }
   .docked .ui-field { height: 32px; padding: 0 10px; background: #2a2f36; font-weight: 500; }
   .docked .ui-field:hover { background: #363c45; }
   .docked .ui-list { padding: 0 12px; }
@@ -49,6 +48,8 @@
   .docked .ui-row b { width: 28px; height: 28px; border-radius: 50%; background: #ffffff; font-weight: 700; }
   .docked .ui-row strong { font-weight: 600; }
   .docked .ui-row small { margin: 0; }
+  /* (One line for each: its size is what a name has room for before.) */
+  .docked .ui-row small i { display: none; }
   .docked .ui-heading { margin: 0; }
   .docked .ui-list:has(.grid) .ui-heading { padding-left: 3px; }
   .docked .ui-foot { gap: 4px; padding: 8px 12px; }

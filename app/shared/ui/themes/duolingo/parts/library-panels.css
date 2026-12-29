@@ -2,14 +2,11 @@
    large sign, the buttons at the foot. */
 @layer margin-library-panels {
   :host { gap: 0; padding: 0; background: var(--snow); color: var(--eel); font: 700 15px/20px var(--k-font); }
-  .ui-bar { min-height: 56px; padding: 0 12px 0 18px; gap: 8px; border: 0; background: none; }
-  .ui-title { color: var(--eel); font: 800 20px/26px var(--k-font); }
-  form { gap: 8px; padding: 2px 12px 12px; border-bottom: 2px solid var(--swan); }
+  form { gap: 8px; padding: 12px; border-bottom: 2px solid var(--swan); }
   form :is(input, select, button) { height: 42px; }
   form button { height: 38px; }
-  .ui-field { flex: none; width: calc(100% - 24px); margin-inline: 12px; }
-  form .ui-field { width: 100%; margin-inline: 0; }
-  form ~ .ui-field { margin-top: 12px; }
+  .ui-field { flex: none; width: calc(100% - 24px); height: 42px; margin: 12px 12px 10px; }
+  form .ui-field { width: 100%; margin: 0; }
   .ui-button { flex: 1 1 auto; min-height: 40px; padding-inline: 8px; }
   .ui-list { gap: 2px; padding: 8px 10px; overscroll-behavior: contain; }
   .item { position: relative; gap: 13px; min-height: 58px; margin: 0; padding: 0 10px 0 8px; border: 0; border-radius: 12px; background: none; color: var(--eel); }

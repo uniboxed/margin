@@ -164,12 +164,12 @@
   :host { display: block; padding: 0; overflow: hidden; color: var(--n-fg); font: 13px/20px var(--n-font); }
   .ui-bar { display: none; }
   .ui-field, .ui-select { width: auto; }
-  input[type="search"], input[type="search"]:hover { position: absolute; left: 11px; right: 8px; top: 7px; border: 0 solid transparent; border-left-width: 31px; background: var(--p-glass) 0 50% / 23px no-repeat border-box, var(--n-field) padding-box; }
-  form { position: absolute; z-index: 1; left: var(--l-x); right: 9px; top: var(--l-y); box-sizing: border-box; height: 58px; padding: 6px 8px; flex-wrap: wrap; gap: 3px; background: var(--n-face); box-shadow: inset 0 -1px 0 #000000; }
-  form .ui-field { flex: 1 1 100%; }
-  form select { flex: 1; }
-  form .ui-main { flex: none; min-height: 22px; padding: 0 12px 2px; }
-  form ~ .ui-list { top: calc(var(--l-y) + 58px); }
+  .ui-field, .ui-field:hover { position: absolute; left: 11px; right: 8px; top: 7px; border: 0 solid transparent; border-left-width: 31px; background: var(--p-glass) 0 50% / 23px no-repeat border-box, var(--n-field) padding-box; }
+  form { display: contents; }
+  form :is(.ui-select, .ui-main) { position: absolute; z-index: 1; top: calc(var(--l-y) + 6px); height: 22px; min-height: 22px; }
+  form .ui-select { left: calc(var(--l-x) + 8px); right: 100px; }
+  form .ui-main { right: 17px; width: 78px; padding: 0 0 2px; }
+  form ~ .ui-list { top: calc(var(--l-y) + 34px); }
   .ui-list { position: absolute; left: var(--l-x); right: 9px; top: var(--l-y); bottom: 53px; min-height: 0; overflow: hidden auto; scrollbar-width: none; background: none; }
   output { position: absolute; left: 8px; right: 230px; bottom: 11px; color: var(--n-second); font-size: 12px; line-height: 15px; }
   .ui-foot { position: absolute; right: 8px; bottom: 18px; left: 90px; justify-content: flex-end; gap: 3px; padding: 0; box-shadow: none; }
@@ -230,8 +230,6 @@
   .docked .ui-bar { display: block; position: static; height: auto; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--n-fg); }
   .docked .ui-title { display: none; }
   .docked .ui-field, .docked .ui-field:hover { position: absolute; left: 11px; right: 8px; top: 7px; width: auto; border: 0 solid transparent; border-left-width: 31px; background: var(--p-glass) 0 50% / 23px no-repeat border-box, var(--n-field) padding-box; }
-  .docked .ui-bar .ui-button { position: absolute; z-index: 1; right: 8px; top: 6px; min-height: 24px; height: 24px; padding: 1px 9px 3px; }
-  .docked .ui-bar:has(.ui-button:not([hidden])) .ui-field { right: 80px; }
   .docked .ui-list { position: absolute; left: var(--l-x); right: 9px; top: var(--l-y); bottom: 53px; min-height: 0; margin: 0; padding: 0; overflow: hidden auto; scrollbar-width: none; background: none; box-shadow: none; }
   .docked nav { position: absolute; z-index: 1; left: var(--l-x); right: 9px; bottom: 53px; padding: 4px 6px; gap: 3px; border: 0; background: var(--n-face); box-shadow: inset 0 1px 0 #000000, inset 0 2px 0 var(--n-hi); }
   .docked nav:not([hidden]) ~ .ui-list { bottom: 88px; }
@@ -243,6 +241,7 @@
   .docked .ui-heading { margin: 0; }
   .docked .grid { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); padding: 6px; }
   .docked .ui-foot { position: absolute; right: 8px; bottom: 18px; left: 90px; justify-content: flex-end; gap: 3px; padding: 0; box-shadow: none; }
+  .docked .ui-foot .ui-tab.ui-on { background: var(--n-hi); box-shadow: var(--n-well); color: #000000; }
   .docked .ui-foot .ui-button { flex: 0 1 auto; min-width: 36px; padding: 1px 7px 3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .docked footer output { position: absolute; right: 0; bottom: 26px; padding: 0; color: var(--n-second); }
   .empty { margin: 0; padding: 40px 10px 12px; text-align: center; }

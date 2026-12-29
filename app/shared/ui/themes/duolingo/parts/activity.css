@@ -2,8 +2,8 @@
 @layer margin-activity {
   :host { font: 700 15px/20px var(--k-font); }
   .ui-bar { gap: 8px; }
-  .empty { margin: 0; padding: 20px 20px 18px; text-align: center; }
-  .empty::before { content: ""; display: block; box-sizing: border-box; width: 96px; height: 88px; margin: 8px auto 26px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, var(--snow) 26px, transparent 26.5px), var(--swan); box-shadow: 0 8px 0 light-dark(#b7b7b7, #52656d); }
+  .empty { margin: 0; padding: 0 24px 24px; }
+  .empty svg { box-sizing: border-box; width: 112px; height: 104px; margin: 0 0 24px; padding: 21px 25px; border-radius: 50%; background: var(--polar); box-shadow: inset 0 0 0 2px var(--swan), 0 6px 0 var(--swan); opacity: 1; }
   .empty strong { margin-bottom: 0; font: 800 21px/27px var(--k-font); letter-spacing: 0; }
   .empty small { max-width: 320px; margin: 6px auto 18px; font: 700 15px/21px var(--k-font); }
   .empty .ui-button { height: auto; min-height: 42px; margin-bottom: 8px; padding: 8px 18px; white-space: normal; }
@@ -25,7 +25,7 @@
   .docked { background: var(--snow); color: var(--eel); }
   .docked .ui-window { border: 0; border-radius: 0; background: none; box-shadow: none; }
   .docked .ui-bar { padding: 12px 12px 10px; gap: 8px; border: 0; background: none; }
-  .docked .ui-title { padding: 0 6px; color: var(--eel); font: 800 20px/26px var(--k-font); }
+  .docked .ui-field { height: 42px; }
   .docked .ui-list { padding: 0 10px 10px; }
   .docked .ui-button:not(.ui-tab, .ui-main) { min-height: 32px; padding: 0 8px; }
   .docked .ui-foot { gap: 6px; padding: 10px 12px 12px; border-top: 2px solid var(--swan); }

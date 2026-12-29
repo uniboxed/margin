@@ -1,11 +1,14 @@
 /* Easels, Link Routing and Boosts in the Library: Files' list again, its header and its foot. */
 @layer margin-library-panels {
-  :host { inset: 0; gap: 0; padding: 0; background: var(--k-page); color: var(--k-fg); font: 473 14px/20px var(--k-font); overflow: hidden; }
-  .ui-bar { flex: none; padding: 0 12px; }
+  :host { --own-title: block; inset: 0; display: grid; grid-template: 46px minmax(0, 1fr) / minmax(0, 3fr) minmax(0, 4fr); gap: 0; padding: 0; background: linear-gradient(var(--u-line), var(--u-line)) 0 45px / 100% 1px no-repeat, linear-gradient(var(--u-head), var(--u-head)) 0 0 / 100% 46px no-repeat, var(--k-page); color: var(--k-fg); font: 473 14px/20px var(--k-font); overflow: hidden; }
+  :host([data-library-content="routing"]) { grid-template-rows: 46px auto minmax(0, 1fr); }
+  .ui-bar { align-self: center; padding: 0 0 0 8px; }
   .ui-title { height: 34px; padding: 0 10px; border-radius: 6px; background: var(--k-hover); line-height: 34px; }
-  header ~ input.ui-field { flex: none; width: auto; margin: 12px 12px 0; }
-  form ~ input.ui-field { margin-top: 8px; }
-  form { flex: none; gap: 8px; padding: 12px 12px 4px; }
+  form { display: contents; }
+  .ui-field { align-self: center; min-width: 0; width: auto; height: 34px; margin: 0 8px 0 9px; }
+  form select { margin: 12px 4px 4px 12px; }
+  form .ui-button { margin: 12px 12px 4px 4px; }
+  .ui-list, .ui-foot, output { grid-column: 1 / -1; }
   form select { height: 34px; }
   form .ui-button { flex: 1; font-size: 14px; }
   input.ui-field { width: 100%; }

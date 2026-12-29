@@ -25,10 +25,7 @@
   /* (The section's name is on the display over it.) */
   .docked .ui-title { display: none; }
   .docked .ui-field { height: 32px; min-height: 32px; border: 0; border-radius: 4px; background: var(--k-field); box-shadow: var(--down); font-size: 14px; }
-  /* (Refresh, a key after the field.) */
   .docked .ui-bar .ui-field { order: -1; flex: 1 1 0; }
-  .docked .ui-bar .ui-button { min-height: 32px; padding: 0 12px; border-radius: 4px; background: var(--key); box-shadow: var(--up); font-weight: 420; }
-  .docked .ui-bar .ui-button:hover { background: var(--key-hover); }
   .docked section { padding: 0; }
   .docked .ui-field:focus-visible { outline: 0; box-shadow: var(--down), 0 0 0 1.5px var(--k-fg); }
   .docked .grid { padding: 8px; gap: 5px; }

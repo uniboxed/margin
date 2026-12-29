@@ -2,11 +2,11 @@
    column, the same fields, letters and blue button. */
 @layer margin-library-panels {
   :host { gap: 0; padding: 0; background: var(--paper); color: var(--k-fg); font: 600 14px/20px var(--k-font); }
-  .ui-bar { min-height: 52px; padding: 0 8px 0 14px; gap: 8px; border-bottom: 6px solid var(--line); background: var(--paper); color: var(--k-fg); }
-  .ui-title { color: var(--k-fg); font: 400 18px/24px var(--display); }
-  form { gap: 8px; padding: 12px; border-bottom: 2px solid var(--line); }
-  form :is(input, select, button) { height: 34px; }
-  .ui-field { padding: 0 10px; border: 2px solid var(--line); border-radius: 0; background: var(--paper); color: var(--k-fg); font: 600 14px/20px var(--k-font); }
+  form { gap: 8px; padding: 0 0 12px; border-bottom: 2px solid var(--line); }
+  form select { margin-left: 12px; }
+  form button { margin-right: 12px; }
+  form :is(select, button) { height: 34px; }
+  .ui-field { height: 46px; padding: 0 14px; border: 0; border-radius: 0; box-shadow: 0 6px 0 var(--line); margin-bottom: 6px; background: var(--paper); color: var(--k-fg); font: 600 14px/20px var(--k-font); }
   .ui-button { flex: 1; border-radius: 0; font: 700 14px/20px var(--k-font); }
   .ui-list { gap: 0; padding: 0; overscroll-behavior: contain; }
   .item { position: relative; gap: 14px; min-height: 54px; margin: 0; padding: 0 12px 0 0; border: 0; border-bottom: 2px solid var(--line); border-radius: 0; background: var(--paper); color: var(--k-fg); }

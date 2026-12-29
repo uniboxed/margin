@@ -8,7 +8,7 @@
   .docked .ui-window { box-sizing: border-box; border: solid transparent; border-width: var(--lib-room); background: none; box-shadow: none; }
   .docked .ui-title { padding-left: 0; font-size: 18px; line-height: 1.333; }
   .docked .ui-heading { margin-left: 0; }
-  .docked .ui-bar { min-height: 0; row-gap: 12px; padding: 12px 0; border-bottom: 0; }
+  .docked .ui-bar { --own-title: block; min-height: 0; row-gap: 13px; padding: 13px 0 12px; border-bottom: 0; }
   .docked .ui-list { padding-left: 0; padding-right: 0; }
   .docked .ui-foot { gap: 8px; padding-left: 0; padding-right: 0; border-top: 0; }
   .docked .ui-field { box-sizing: border-box; min-height: 40px; padding: 0 16px; border: 1px solid var(--a-line); border-radius: 20px; background: var(--a-raised); font-size: 14px; }
@@ -16,10 +16,11 @@
   .docked .ui-foot .ui-tab { border-radius: 16px; background: none; box-shadow: inset 0 0 0 1px var(--a-line); color: var(--a-ink); }
   .docked .ui-foot .ui-tab:hover { background: none; box-shadow: inset 0 0 0 1px var(--a-ink); }
   .docked .ui-foot .ui-tab.ui-on { border-radius: 16px; background: var(--a-black); box-shadow: none; color: var(--a-on-black); }
-  .docked .empty { position: relative; margin: 6% 8px 0; }
-  @media (max-height: 720px) { .docked .empty { margin-top: 0; } }
-  .docked .empty::before { content: ""; display: block; width: 104px; height: 104px; margin: 0 auto 4px; background: var(--pic-empty, none) 50% / contain no-repeat; }
+  .docked .empty::before { content: ""; display: block; flex: none; width: 120px; height: 120px; margin: 0 0 14px; background: var(--pic-empty, none) 50% / contain no-repeat; }
+  /* (With something to press under it, a smaller one: the rail over it leaves less room here.) */
+  .docked .empty:has(button)::before { width: 64px; height: 64px; margin-bottom: 8px; }
+  .docked .empty svg { display: none; }
   .docked .empty strong { font-size: 18px; font-weight: 600; line-height: 1.333; letter-spacing: 0; }
   .docked .empty small { color: var(--a-gray); font-size: 14px; line-height: 1.429; }
-  .docked .empty .ui-button { min-height: 44px; margin-top: 10px; padding: 0 20px; border-radius: 8px; font-size: 14px; }
+  .docked .empty .ui-button { min-height: 40px; margin-top: 4px; padding: 0 20px; border-radius: 8px; font-size: 14px; }
 }

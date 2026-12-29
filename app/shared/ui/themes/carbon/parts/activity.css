@@ -32,7 +32,8 @@
   .ui-card:is(:hover, :focus-visible) { z-index: 1; outline: 2px solid var(--c-focus); outline-offset: -2px; }
   .ui-card em { color: var(--c-text2); font-size: 14px; opacity: 1; }
   .ui-card i { right: 0; bottom: 0; border-radius: 0; background: #161616; color: #ffffff; font: 400 12px/16px var(--c-mono); }
-  .empty { display: flex; flex-direction: column; align-items: flex-start; margin: 32px 16px 0; text-align: left; }
+  .empty { align-items: flex-start; justify-content: flex-start; margin: 0; padding: 32px 16px; text-align: left; }
+  .empty svg { width: 32px; height: 32px; margin: 0 0 24px; color: var(--c-line); opacity: 1; }
   .empty .ui-button { min-height: 48px; margin: 1px 0 0; padding: 0 64px 0 16px; text-align: left; }
   .empty .ui-button { box-sizing: border-box; justify-content: flex-start; width: min(256px, 100%); padding: 0 16px; opacity: 1; text-align: left; }
   .empty small + .ui-button { margin-top: 24px; }
@@ -49,10 +50,9 @@
   /* In the Library: the page beside the navigation. */
   dialog.docked { padding: 0; background: none; }
   .docked .ui-window { background: none; box-shadow: none; }
-  .docked .ui-bar { align-items: center; padding: 20px 0 0; }
+  .docked .ui-bar { --own-title: block; align-items: center; padding: 22px 0 0; }
   .docked .ui-title { padding: 0 16px; font: 300 28px/1.36 var(--k-font); }
-  .docked .ui-bar > .ui-button { font-size: 14px; }
-  .docked .ui-field { flex: 1 0 100%; height: 48px; margin: 16px 0 0; padding: 0 16px; background: var(--c-layer); }
+  .docked .ui-field { flex: 1 0 100%; height: 48px; margin: 22px 0 0; padding: 0 16px; background: var(--c-layer); }
   .docked .ui-field:hover { background: var(--c-hover); }
   .docked .ui-list { padding: 0; }
   .docked .row > .ui-row, .docked .visit > .ui-row { gap: 12px; padding: 0 16px; font-size: 14px; }

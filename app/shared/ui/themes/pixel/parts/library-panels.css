@@ -1,12 +1,10 @@
 /* Easels, Link Routing and Boosts, in the Library's window: what it lists as items, each with a ▶ under the pointer. */
 @layer margin-library-panels {
-  :host { gap: 8px; padding: 10px 8px 8px; color: var(--k-fg); font: 400 15px/20px var(--k-font); }
-  .ui-bar { padding: 0 4px; }
-  .ui-title { color: var(--k-fg); }
+  :host { gap: 8px; padding: 12px 12px 8px; color: var(--k-fg); font: 400 15px/20px var(--k-font); }
   form { gap: 8px; }
   form :is(input, select, button) { height: 32px; }
   form select { background: var(--down-arrow), var(--key); box-shadow: var(--key-lip); }
-  .ui-field { padding: 0 10px; }
+  .ui-field { height: 32px; padding: 0 10px; }
   .ui-button { flex: 1; }
   .ui-list { overscroll-behavior: contain; }
   .item { position: relative; gap: 10px; min-height: 46px; padding: 4px 8px 4px 24px; }

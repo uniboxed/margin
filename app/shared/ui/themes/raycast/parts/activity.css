@@ -15,12 +15,12 @@
   .bar { height: 2px; border-radius: 1px; background: var(--k-select); }
   .bar i { border-radius: 1px; background: var(--accent); }
   .ui-foot { border: 0; }
+  .empty svg { width: 52px; height: 52px; margin: 0 0 16px; padding: 13px; border-radius: 14px; background: linear-gradient(rgb(255 255 255 / 22%), rgb(255 255 255 / 0%) 55%, rgb(0 0 0 / 18%)), #63636c; box-shadow: inset 0 0 0 .5px rgb(255 255 255 / 24%), 0 0 0 .5px rgb(0 0 0 / 24%); color: #ffffff; opacity: 1; }
   .empty strong, .note strong { font: 600 14px/20px var(--k-font); }
   dialog:not(.docked) .ui-bar { height: auto; padding: 13px 14px 9px 18px; }
   dialog:not(.docked) .ui-list { padding-inline: 8px; }
   .docked .ui-window { background: none; box-shadow: none; }
   .docked .ui-bar { height: auto; min-height: 34px; padding: 0 0 8px; gap: 8px 7px; background: none; }
-  .docked .ui-title { padding: 0; font: 600 14px/34px var(--k-font); }
   .docked .ui-field { height: 34px; padding: 0 13px; border-radius: 17px; background: none; color: var(--k-fg); box-shadow: inset 0 0 0 1px var(--rc-cap-line); }
   .docked .ui-field:focus-visible { outline: 0; box-shadow: inset 0 0 0 1.500px var(--k-fg); }
   .docked .ui-list { scrollbar-width: none; }
@@ -28,6 +28,4 @@
   .docked .grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
   .docked .ui-foot { gap: 2px; }
   .docked .ui-tab { padding: 0 8px; white-space: nowrap; }
-  .docked .empty { margin: 38% 12px 0; }
-  .docked .empty::before { content: ""; display: block; width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 14px; background: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxNiAxNicgZmlsbD0nbm9uZScgc3Ryb2tlPScjZmZmJyBzdHJva2Utd2lkdGg9JzEuNScgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJyBzdHJva2UtbGluZWpvaW49J3JvdW5kJz48cGF0aCBkPSdNMiAxMS41di03QTEuNSAxLjUgMCAwIDEgMy41IDNoMi40bDEuNiAxLjhoNUExLjUgMS41IDAgMCAxIDE0IDYuM3Y1LjJhMS41IDEuNSAwIDAgMS0xLjUgMS41aC05QTEuNSAxLjUgMCAwIDEgMiAxMS41eicvPjwvc3ZnPg==) center / 28px 28px no-repeat, linear-gradient(rgb(255 255 255 / 22%), rgb(255 255 255 / 0%) 55%, rgb(0 0 0 / 18%)), #2f74dd; box-shadow: inset 0 0 0 .5px rgb(255 255 255 / 24%), 0 0 0 .5px rgb(0 0 0 / 24%); }
 }

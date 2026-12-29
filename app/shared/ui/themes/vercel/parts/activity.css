@@ -20,19 +20,20 @@
   .ui-card i { border-radius: 4px; }
   .ui-foot { gap: 4px; padding: 8px 12px; border-top: 1px solid var(--k-surface-line); }
   .ui-tab { min-height: 28px; padding: 0 10px; }
-  .empty { position: relative; box-sizing: border-box; width: auto; margin: 25% 24px 0; padding: 24px; background: var(--k-page-card); box-shadow: inset 0 0 0 1px var(--k-surface-line); }
+  .docked .ui-list:has(.empty) { display: flex; }
+  .empty { position: relative; flex: 1; min-width: 0; min-height: 176px; margin: auto 24px; padding: 24px; background: var(--k-page-card); box-shadow: inset 0 0 0 1px var(--k-surface-line); }
   .empty::before, .empty::after { content: ""; position: absolute; width: 17px; height: 17px; background: linear-gradient(var(--cross), var(--cross)) 50% / 100% 1px no-repeat, linear-gradient(var(--cross), var(--cross)) 50% / 1px 100% no-repeat; }
   .empty::before { left: -8px; top: -8px; }
   .empty::after { right: -8px; bottom: -8px; }
+  .empty svg { display: none; }
   .empty strong { font-size: 16px; font-weight: 600; line-height: 24px; letter-spacing: -.32px; }
   .empty small { color: var(--k-surface-muted); font-size: 14px; line-height: 20px; }
   .note { border-radius: 6px; background: var(--strip); box-shadow: inset 0 0 0 1px var(--k-surface-line); }
-  /* In the Library: its name is the tab's, so its head is the search and Refresh in one line. */
+  /* In the Library: its name is the tab's, so its head is the search alone. */
   .docked { --k-surface-fg: var(--fg); --k-surface-muted: var(--muted); --k-surface-line: var(--rule); --k-field: var(--field); }
   .docked .ui-window { border-radius: 0; background: none; box-shadow: none; }
   .docked .ui-bar { flex-wrap: nowrap; padding: 12px; }
   .docked .ui-title { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-  .docked .ui-bar > .ui-button { order: 1; height: 36px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 6px; font-size: 14px; }
   .docked .ui-field { flex: 1; width: auto; min-width: 0; height: 36px; padding: 0 12px; }
   .docked .ui-main, .docked .empty .ui-button { height: 32px; min-height: 32px; padding: 0 12px; font-size: 14px; }
   .docked .ui-list { padding: 0; }

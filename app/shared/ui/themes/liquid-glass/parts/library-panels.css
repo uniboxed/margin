@@ -1,8 +1,6 @@
 /* Easels, Link Routing and Boosts, on the Library's panel: a title's room, a field, rows, capsules. */
 @layer margin-library-panels {
   :host { gap: 10px; padding: 0; color: var(--k-fg); font: 450 13px/18px var(--k-font); }
-  .ui-bar { flex: none; min-height: 34px; padding: 0; }
-  .ui-title { font: 700 17px/34px var(--k-font); letter-spacing: -.2px; }
   form { flex: none; gap: 8px; }
   form select { flex: 1.4; }
   :host > .ui-field, form .ui-field { height: 34px; padding: 0 14px; border-radius: 17px; background: var(--k-field); color: var(--k-fg); box-shadow: var(--glass-edge); }

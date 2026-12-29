@@ -169,11 +169,15 @@
 }
 /* (Its places with no track under them: the one shown is grey, as a flat toggle's.) */
 @layer margin-activity {
-  .ui-title { flex: 1; padding-left: 70px; font-size: 14px; font-weight: 700; text-align: center; }
+  .ui-title { flex: 1; padding-left: 0; font-size: 14px; font-weight: 700; text-align: center; }
+  .docked .ui-bar { --own-title: block; padding: 13px 12px 9px; gap: 13px 4px; }
+  .docked .ui-field { height: 34px; }
   .ui-tab.ui-on { background: var(--k-active); box-shadow: none; }
   .ui-main { max-width: 100%; height: auto; padding: 7px 12px; white-space: normal; }
 }
 @layer margin-library-panels {
+  :host { --own-title: block; padding: 10px 12px; }
+  .ui-field { height: 34px; }
   .ui-title { flex: 1; font-size: 14px; font-weight: 700; text-align: center; }
   .item { border-radius: 9px; }
 }

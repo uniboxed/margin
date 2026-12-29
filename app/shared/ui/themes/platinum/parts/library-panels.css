@@ -1,6 +1,6 @@
 /* Easels, Link Routing and Boosts in the Library: its pane of the window, whose bar has the name already. */
 @layer margin-library-panels {
-  :host { gap: 8px; padding: 10px 12px 9px; background: var(--o-pane); color: var(--o-ink); font: 12px/16px var(--k-font); }
+  :host { gap: 8px; padding: 8px 10px 9px; background: var(--o-pane); color: var(--o-ink); font: 12px/16px var(--k-font); }
   .ui-bar { display: none; }
   form { gap: 7px; }
   form .ui-main { height: 20px; margin: 4px; }

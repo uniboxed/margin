@@ -1,7 +1,7 @@
 /* Easels, Link Routing and Boosts in the Library: grouped lists, Material's switches. */
 @layer margin-library-panels {
-  :host { box-sizing: border-box; gap: 10px; margin: 0; border: solid transparent; border-width: var(--lib-room); padding: 2px 0 12px; font-size: 14px; }
-  .ui-bar { padding: 6px 0 4px; }
+  :host { --own-title: block; box-sizing: border-box; gap: 10px; margin: 0; border: solid transparent; border-width: var(--lib-room); padding: 6px 0 12px; font-size: 14px; }
+  .ui-bar { min-height: 0; padding: 6px 0 2px; }
   .ui-title { padding-left: 6px; font-size: 24px; line-height: 32px; }
   .ui-field { box-sizing: border-box; height: 48px; padding: 0 18px; border-radius: 24px; background: var(--k-field); font-size: 15px; }
   form { gap: 8px; }

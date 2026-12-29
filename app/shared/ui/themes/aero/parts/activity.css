@@ -20,12 +20,13 @@
   .ui-card { box-sizing: border-box; border: 4px solid light-dark(#ffffff, #33475a); border-radius: 0; background: light-dark(#eef2f6, #1b2938); box-shadow: 0 0 0 1px light-dark(#c3ced9, #0b1219), 1px 2px 5px rgb(0 0 0 / 24%); }
   .ui-card:hover { box-shadow: 0 0 0 2px var(--w-btn-hov-edge), 1px 2px 6px rgb(0 0 0 / 28%); }
   .ui-card > i { border-radius: 3px; }
+  .empty svg { margin: 0 0 16px; width: 64px; height: 64px; opacity: 1; }
   .empty strong { color: var(--w-head); font: 17px/1.35 var(--k-font); letter-spacing: 0; }
   /* In the Library: on its white sheet. */
   .docked .ui-window { padding: 0; border-radius: 0; background: none; box-shadow: none; }
-  .docked .ui-bar { gap: 5px 7px; padding: 8px 10px 9px 13px; }
+  .docked .ui-bar { --own-title: block; gap: 5.5px 7px; padding: 9px 10px 9px 13px; }
   .docked .ui-title { padding: 0; color: var(--w-head); font: 18px/1.35 var(--k-font); text-shadow: none; }
-  .docked .ui-field { height: 27px; padding: 0 8px; border: 1px solid var(--w-field-edge); background: var(--w-field); margin: 0 0 0 -3px; }
+  .docked .ui-field { height: 27px; padding: 0 8px; border: 1px solid var(--w-field-edge); background: var(--w-field); }
   .docked .ui-foot { padding: 7px 10px; }
   .docked .ui-button { min-height: 25px; padding: 0 10px; }
   .docked .ui-list { background: none; }

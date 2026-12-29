@@ -21,9 +21,8 @@
   .bar i { border-radius: 0; background: var(--tip); }
   .docked { color: var(--k-fg); }
   .docked .ui-window { background: none; box-shadow: none; }
-  .docked .ui-bar { padding: 10px 8px 8px; gap: 8px 6px; }
-  .docked .ui-title { padding-left: 4px; color: var(--k-fg); }
-  .docked .ui-field { padding: 0 10px; }
+  .docked .ui-bar { padding: 12px 12px 8px; gap: 8px 6px; }
+  .docked .ui-field { height: 32px; padding: 0 10px; }
   .docked .ui-list { padding: 0 6px 8px; }
   .docked .ui-button { min-height: 28px; padding: 0 8px 3px; font: 400 15px/20px var(--k-font); }
   .docked .ui-row { padding: 4px 8px 4px 24px; font: 400 15px/20px var(--k-font); }
@@ -31,4 +30,5 @@
   .docked .ui-heading { margin: 14px 8px 6px; color: var(--k-muted); }
   .docked .ui-foot { gap: 6px; padding: 10px 8px; }
   .docked :is(small, .ui-note) { color: var(--k-muted); }
+  .empty svg { box-sizing: border-box; width: 72px; height: 72px; margin: 0 0 18px; padding: 12px; background: var(--slot); box-shadow: var(--edge), inset 0 6px 0 light-dark(rgb(43 35 64 / 10%), rgb(0 0 0 / 30%)); opacity: 1; }
 }

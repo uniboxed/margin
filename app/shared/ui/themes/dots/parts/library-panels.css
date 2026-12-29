@@ -4,7 +4,7 @@
   .ui-bar { display: none; }
   form { gap: 6px; }
   form select { height: 38px; border-radius: 19px; background: var(--arrow), var(--card); }
-  form .ui-field { background: var(--card); }
+  .ui-field { height: 40px; background: var(--card); }
   form .ui-button { height: 38px; border-radius: 19px; }
   .ui-foot { gap: 6px; padding: 0; }
   .ui-foot .ui-button { height: 38px; border-radius: 19px; background: var(--card); }

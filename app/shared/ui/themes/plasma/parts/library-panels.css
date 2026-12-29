@@ -1,9 +1,10 @@
 @layer margin-library-panels {
-  :host { gap: 8px; padding: 8px; font: 13px/18px var(--k-font); }
+  :host { gap: 8px; overflow: visible; padding: 0 8px 8px; font: 13px/18px var(--k-font); }
   /* (Its name is in the popup's header already.) */
   .ui-title { display: none; }
   .ui-bar:not(:has(button)) { display: none; }
-  form { gap: 8px; }
+  .ui-field { margin: -40px 0 1px; }
+  form { align-items: flex-start; gap: 7px 8px; }
   .ui-list { padding: 0; background: none; }
   .ui-row { min-height: 42px; border: 0; padding: 4px 8px; border-radius: 5px; }
   .ui-row + .ui-row { margin-top: 2px; }

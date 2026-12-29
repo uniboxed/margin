@@ -81,11 +81,11 @@
 
 /* Nothing in it: a sign with the section's pictogram. */
 :where(.crowd) .lib-empty { margin: auto; padding: 0 24px 48px; text-align: center; }
-:where(.crowd) .lib-empty-line { display: flex; align-items: center; justify-content: center; gap: 12px; }
+:where(.crowd) .lib-empty-line { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 :where(.crowd) .lib-empty-line .li { box-sizing: border-box; }
 .arcadia.crowd .lib-empty-line svg.li.k-i { width: 40px; height: 40px; padding: 8px; border-radius: 4px; background: #ffffff; color: #14171b; }
 :where(.crowd) .lib-empty-title { font: 600 22px/28px var(--k-font); }
-:where(.crowd) .lib-empty-text { max-width: 330px; margin: 14px auto 0; color: #d3d7dc; font-size: 15px; line-height: 22px; text-wrap: balance; }
+:where(.crowd) .lib-empty-text { max-width: 330px; margin: 6px auto 0; color: #d3d7dc; font-size: 15px; line-height: 22px; text-wrap: balance; }
 .arcadia.crowd .lib-empty .lib-x { width: 14px; height: 14px; margin: 0 3px; vertical-align: -2px; }
 .arcadia.crowd .lib-further { margin-top: 18px; }
 

@@ -23,7 +23,7 @@
   .ui-card > em { opacity: 1; }
   .bar { height: 8px; border: 1px solid currentColor; border-radius: 0; background: none; }
   .bar i { border-radius: 0; background: var(--p-gray); }
-  .empty { margin: 14% 24px 0; }
+  .empty svg { width: 32px; height: 32px; margin: 0 0 10px; opacity: 1; }
   .empty strong { font: 700 16px/20px var(--k-font); }
   .empty small { font: 400 16px/20px var(--k-font); }
   .empty .ui-button { display: inline-flex; margin: 6px; opacity: 1; font: 700 16px/16px var(--k-font); }
@@ -33,7 +33,6 @@
   .ui-foot { gap: 0; padding: 7px 10px; border-top: 1px solid var(--blk); }
   .docked .ui-window { border: 0; background: none; box-shadow: none; }
   .docked .ui-bar { gap: 6px 10px; padding: 6px 8px; border: 0; background: none; }
-  .docked .ui-title { font: 700 16px/20px var(--k-font); }
   .docked .ui-field { flex: 1 0 100%; padding: 0 6px; border: 1px solid var(--blk); background: var(--wht); }
   .docked :is(.ui-button, .ui-tab) { min-height: 20px; height: 20px; padding: 0 10px; font: 700 16px/16px var(--k-font); }
   .docked .ui-heading { margin: 0; }

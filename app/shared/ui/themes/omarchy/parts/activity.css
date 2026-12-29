@@ -16,7 +16,9 @@
   .ui-row b img { width: 16px; height: 16px; border-radius: 0; }
   .ui-row > span { display: flex; align-items: baseline; gap: 12px; }
   .ui-row strong { flex: 1 1 auto; min-width: 0; font-weight: 400; }
-  .ui-row small { flex: 0 1 auto; min-width: 0; margin: 0; }
+  .ui-row small { flex: none; margin: 0; }
+  /* (One line for each: a name needs the room more than its size does.) */
+  .docked .ui-row small i { display: none; }
   /* What's coming: its line under it, as in the bar. */
   .row[data-coming] > .ui-row > span { position: relative; height: 28px; align-items: center; }
   .row[data-coming] .bar { position: absolute; left: 0; right: 0; bottom: 1px; height: 2px; margin: 0; border-radius: 0; background: var(--o-hair); }
@@ -33,20 +35,16 @@
   .ui-card i { right: 0; bottom: 0; border-radius: 0; background: var(--o-bg); color: var(--o-fg); }
   nav { padding: 6px; }
   .ui-foot { padding: 6px; border-top: 1px solid var(--o-hair); }
-  .empty { margin: 25% 6px 0; }
+  .empty svg { width: 20px; height: 20px; margin: 0 0 8px; opacity: 1; }
   .empty strong { margin-bottom: 8px; font-size: 13px; font-weight: 400; }
   .empty small { max-width: 230px; margin-inline: auto; font-size: 13px; text-wrap: balance; }
   .note { border-radius: 0; border: 1px solid var(--o-line); background: none; }
 
-  /* In the Library: only its pane; its name is the tile's head's, and Refresh stands at that head's end, as a sign. */
+  /* In the Library: only its pane; its name is the tile's head's. */
   dialog.docked { padding: 0; background: none; }
   .docked .ui-window { border: 0; background: none; box-shadow: none; }
   .docked .ui-bar { padding: 4px 6px; min-height: 0; }
   .docked .ui-title { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-  .docked .ui-bar > .ui-button { position: absolute; top: -32px; right: 3px; display: grid; place-content: center; width: 26px; height: 26px; min-height: 0; padding: 0; border: 0; background: none; font-size: 0; }
-  .docked .ui-bar > .ui-button::before { content: ""; width: 16px; height: 16px; background: currentColor; clip-path: path("M13.52 7.71A5.5 5.5 0 1 1 12.44 4.72L11.24 5.61A4 4 0 1 0 12.02 7.79ZM12 1.75H13.5V6.25H9V4.75H12Z"); }
-  .docked .ui-bar > .ui-button:hover { background: var(--o-hover); }
-  .docked .ui-bar > .ui-button:active { background: var(--o-press); }
   .docked .ui-field { height: 30px; padding: 0 9px 0 27px; border: 1px solid var(--o-line); background: linear-gradient(112deg, transparent 43%, var(--o-cyan) 43% 57%, transparent 57%) 11px 50% / 8px 13px no-repeat, var(--o-fill); }
   .docked .ui-list { padding: 0 6px; }
   .docked .row > .ui-row, .docked .visit > .ui-row { gap: 8px; padding: 0 8px; font-size: 13px; }

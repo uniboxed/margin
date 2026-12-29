@@ -12,7 +12,7 @@
   .bar { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--w-ink) 18%, transparent); }
   .bar i { border-radius: 2px; background: var(--accent); }
   .docked .ui-window { box-sizing: border-box; padding: 16px 16px 12px; border: 0; border-radius: 0; background: none; box-shadow: none; }
-  .docked .ui-bar { height: auto; margin: 0; padding: 0; gap: 12px 8px; background: none; }
-  .docked .ui-title { font: 600 20px/28px var(--k-font); }
+  .docked .ui-bar { --own-title: block; height: auto; margin: 0; padding: 0; gap: 12px 8px; background: none; }
+  .docked .ui-title { padding-left: 0; font: 600 20px/28px var(--k-font); }
   .docked .ui-foot { padding: 12px 0 0; background: none; }
 }

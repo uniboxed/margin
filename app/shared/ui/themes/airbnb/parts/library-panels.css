@@ -1,7 +1,7 @@
 /* Easels, Link Routing and Boosts in the Library: a title, rows with rounded pictures, the site's switches. */
 @layer margin-library-panels {
-  :host { box-sizing: border-box; gap: 10px; margin: 0; border: solid transparent; border-width: var(--lib-room); padding: 2px 0 12px; font-size: 14px; }
-  .ui-bar { min-height: 0; padding: 12px 0 4px; border-bottom: 0; }
+  :host { --own-title: block; box-sizing: border-box; gap: 10px; margin: 0; border: solid transparent; border-width: var(--lib-room); padding: 1px 0 12px; font-size: 14px; }
+  .ui-bar { min-height: 0; padding: 12px 0 3px; border-bottom: 0; }
   .ui-title { padding-left: 0; font-size: 18px; line-height: 1.333; }
   .ui-field { box-sizing: border-box; min-height: 40px; height: 40px; padding: 0 16px; border: 1px solid var(--a-line); border-radius: 20px; background: var(--a-raised); font-size: 14px; }
   form { gap: 8px; }

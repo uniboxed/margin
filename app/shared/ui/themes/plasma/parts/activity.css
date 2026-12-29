@@ -4,6 +4,7 @@
   .docked .ui-window { background: none; box-shadow: none; }
   /* (In the Library its name is in the popup's header already.) */
   .docked .ui-title { display: none; }
+  .docked { top: -48px; height: calc(100% + 48px); }
   .docked .ui-bar { justify-content: flex-end; }
   .ui-heading { display: flex; align-items: center; gap: 7px; }
   .ui-heading::after { content: ""; flex: 1; height: 1px; background: var(--k-line); }
@@ -11,4 +12,5 @@
   .ui-foot { gap: 4px; padding: 6px 8px; border-top: 1px solid var(--k-line); }
   .ui-card { border-radius: 5px; box-shadow: 0 0 0 1px var(--ring); }
   .ui-card:hover { box-shadow: 0 0 0 2px var(--accent); }
+  .empty svg { opacity: .6; }
 }
