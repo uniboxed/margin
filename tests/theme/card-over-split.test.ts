@@ -61,8 +61,10 @@ for (const [name, engine] of ENGINES) {
           assert.deepEqual(at.filter((n) => PAGE_PARTS.includes(n)), [], `nothing of <m-page> at ${JSON.stringify(p)} in the card's page: ${at.join(' > ')}`);
         }
         // What's painted in the card's page is what the rest of the page paints there, <m-page> or not.
-        const clip = { x: Math.round(r.x) + 2, y: Math.round(r.y) + 2, width: Math.round(r.width) - 4, height: Math.round(r.height) - 4 };
-        const shot = () => page.screenshot({ clip, animations: 'disabled' });
+        // (Its corners left out: <m-page> is cut as round as they are, so what's outside their curve is the page's, 2026-12-29.)
+        const clip = { x: Math.round(r.x) + 2, y: Math.round(r.y) + 2, width: Math.round(r.width) - 4, height: Math.round(r.height) - 4 }, CORNER = 32;
+        const parts = [{ ...clip, x: clip.x + CORNER, width: clip.width - 2 * CORNER }, { ...clip, y: clip.y + CORNER, height: clip.height - 2 * CORNER }];
+        const shot = async () => { const shots: Buffer[] = []; for (const part of parts) shots.push(await page.screenshot({ clip: part, animations: 'disabled' })); return Buffer.concat(shots); };
         const drawn = await shot();
         await ev(() => T.rtPageHidden(true));
         await ev(() => T.rtFrames(2));
