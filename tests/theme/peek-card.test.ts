@@ -132,13 +132,13 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await ev((s) => T.rtComputed(s, 'pointer-events'), (id as string) === 'beos' ? '.preview-bar .b-line' : bar), 'auto', 'the bar takes the pointer');
         // What Margin draws in the page area is cut away under the card's page, as round as the card is there: cut square, whatever
         // lies under it showed as a light speck beside the card's lower corners.
-        assert.deepEqual(await ev((card) => {
+        // (As the page's own corners are, said above: inside a frame, as Windows 7's, they are square and the frame's alone are round.)
+        assert.deepEqual(await ev((radius) => {
           const area = document.querySelector('m-page')!, at = area.getBoundingClientRect(), its = document.querySelector('m-preview-page')!.getBoundingClientRect();
-          const radius = getComputedStyle(document.querySelector(card)!).overflowX === 'visible' ? 0 : parseFloat(getComputedStyle(document.querySelector(card)!).borderBottomLeftRadius);
           const path = new Path2D(/"(.*)"/.exec(getComputedStyle(area).clipPath)![1]), draw = document.createElement('canvas').getContext('2d')!;
           const there = (x: number, y: number) => draw.isPointInPath(path, x - at.left, y - at.top, 'evenodd');
-          return { middle: there(its.left + its.width / 2, its.top + its.height / 2), corners: [its.left + 0.6, its.right - 0.6].map((x) => there(x, its.bottom - 0.6)), inside: [its.left + radius + 1, its.right - radius - 1].map((x) => there(x, its.bottom - 0.6)), round: radius > 4 };
-        }, card).then(({ round, corners, ...at }) => ({ ...at, corners: corners.every((c) => c === round) })), { middle: false, inside: [false, false], corners: true });
+          return { middle: there(its.left + its.width / 2, its.top + its.height / 2), corners: [its.left + 0.6, its.right - 0.6].map((x) => there(x, its.bottom - 0.6)), inside: [its.left + radius + 1, its.right - radius - 1].map((x) => there(x, its.bottom - 0.6)), round: radius > 2.1 };
+        }, (await ev(() => T.rtPeekPage()))!.radius).then(({ round, corners, ...at }) => ({ ...at, corners: corners.every((c) => c === round) })), { middle: false, inside: [false, false], corners: true });
         // The page area around the card: dimmed (main shows through, darker), the dim never taking the pointer now.
         if (id !== 'default') {
           const dim = await ev(() => T.rtComputed('.preview-dim', 'box-shadow'));
