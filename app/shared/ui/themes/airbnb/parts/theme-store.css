@@ -6,14 +6,15 @@
   .t-row { display: flex; align-items: center; gap: 12px 16px; }
   .t-gap { flex: 1; }
   .ui-title { flex: none; font: 600 26px/32px var(--k-font); }
-  .t-pill { position: relative; flex: 0 1 600px; display: flex; align-items: center; min-width: 0; height: 54px; margin-left: 12px; padding: 0 58px 0 6px; border-radius: 27px; background: var(--a-raised); box-shadow: var(--a-lift-pill); }
+  .t-pill { position: relative; flex: 0 1 600px; display: flex; align-items: center; min-width: 0; height: 54px; margin-left: 12px; padding: 0 58px 0 6px; border-radius: 27px; background: var(--a-raised); box-shadow: 0 0 0 1px var(--a-line), var(--a-lift-pill); }
   .t-pill:not(:has(input)) { display: none; }
   .t-kinds:not(:has(button)) { display: none; }
   .find { position: static; flex: 1 1 200px; min-width: 0; }
   .find input { width: 100%; min-height: 42px; height: 42px; padding: 0 16px; border: 0; border-radius: 21px; background: none; font-size: 14px; font-weight: 500; }
   .find input:hover { background: var(--a-fill); }
-  .find > svg { left: auto; right: 7px; top: 7px; box-sizing: border-box; width: 40px; height: 40px; padding: 11px; border-radius: 50%; background: var(--a-main); color: #ffffff; stroke-width: 2.6; opacity: 1; }
-  .pick { flex: 0 1 auto; min-width: 0; height: 42px; margin: 0 0 0 1px; border: 0; border-radius: 21px; background: none; box-shadow: -1px 0 0 -0px var(--a-line); }
+  .find > svg { left: auto; right: 7px; top: 7px; box-sizing: border-box; width: 40px; height: 40px; padding: 12px; border-radius: 50%; background: var(--a-main); color: #ffffff; stroke-width: 2.1; opacity: 1; }
+  .pick { flex: 0 1 auto; min-width: 0; height: 42px; margin: 0 0 0 1px; border: 0; border-radius: 21px; background: none; }
+  .pick::before { content: ""; position: absolute; left: -1px; top: 9px; bottom: 9px; width: 1px; background: var(--a-line); }
   .pick:hover { background: none; }
   .pick > svg { display: none; }
   .pick i { margin-right: -8px; padding: 0 0 0 16px; color: var(--a-gray); font-size: 13px; }
@@ -48,11 +49,11 @@
   .head .b.go { background: var(--a-main); color: #ffffff; }
   .head .b.go:hover { background: linear-gradient(to right, #d11a45, #cd1955 50%, #c0035a); color: #ffffff; }
   .big { border-radius: 18px; box-shadow: 0 0 0 1px var(--a-line); }
-  .stage { grid-template-columns: minmax(0, 1fr) 252px; gap: 28px; }
-  .facts { align-self: start; padding: 22px 24px 10px; border-radius: 16px; box-shadow: 0 0 0 1px var(--a-line), var(--a-lift-2); }
+  .stage { grid-template-columns: minmax(0, 1fr) 236px; gap: 24px; }
+  .facts { align-self: start; padding: 20px 20px 8px; border-radius: 16px; box-shadow: 0 0 0 1px var(--a-line), var(--a-lift-2); }
   .facts dt { font-size: 12.5px; line-height: 17px; }
   .facts dd { margin-bottom: 13px; font-size: 14px; font-weight: 500; line-height: 19px; }
-  .th { font-weight: 500; }
+  .th { width: 92px; font-weight: 500; }
   .th span { margin-bottom: 7px; border-radius: 10px; }
   .th[aria-pressed="true"] span { box-shadow: 0 0 0 2px var(--a-raised), 0 0 0 4px var(--a-black); }
   .lead { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--a-hair); font-size: 16px; line-height: 24px; }

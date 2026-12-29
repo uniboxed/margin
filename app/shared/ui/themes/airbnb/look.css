@@ -82,6 +82,7 @@
   --float-inset: 8px;
   --float-radius: 24px;
   --nav: 52px;
+  --tight: clamp(0px, (236px - var(--width, 280px)) * 99, 900px);
   /* The switch: black when it's on, a tick in its white knob. */
   --k-switch: 48px;
   --k-switch-h: 32px;
@@ -99,6 +100,10 @@
   --a-move: cubic-bezier(0.2, 0, 0, 1);
   --a-in: cubic-bezier(0.1, 0.9, 0.2, 1);
   --a-spring: cubic-bezier(0.34, 1.4, 0.5, 1);
+}
+
+@media (prefers-contrast: more) {
+  .arcadia.airbnb { --a-gray: light-dark(#3f3f3f, #dddddd); --a-line: light-dark(#6c6c6c, #a6a6a6); --a-hair: light-dark(#8c8c8c, #7a7a7a); --a-edge: light-dark(#222222, #f7f7f7); }
 }
 
 /* The sidebar ends over its tab bar. */

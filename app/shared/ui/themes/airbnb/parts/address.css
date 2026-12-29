@@ -1,5 +1,5 @@
 /* The round search: a white pill with a thin line and a soft shadow, the red button at its end. */
-.airbnb .margin-sidebar .address-bar { position: relative; flex: none; height: 48px; margin-bottom: 12px; }
+.airbnb .margin-sidebar .address-bar { position: relative; flex: none; height: 48px; margin-bottom: 12px; container: air-address / inline-size; }
 .airbnb .margin-sidebar .address { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; height: 100%; padding: 0 8px 0 22px; border: 1px solid var(--a-line); border-radius: 24px; background: var(--a-raised); color: var(--a-ink); box-shadow: var(--a-lift-pill); font-size: 14px; font-weight: 500; line-height: 18px; text-align: left; }
 .airbnb .margin-sidebar .address:hover { box-shadow: 0 2px 4px rgb(0 0 0 / 18%); }
 .airbnb .margin-sidebar .address:focus-visible { outline: 2px solid var(--a-ring); outline-offset: 1px; }
@@ -29,6 +29,14 @@
 .arcadia.airbnb m-site-tools button { border-radius: 50%; }
 .arcadia.airbnb m-site-tools button:is([aria-expanded=true], [aria-busy=true]) { background: var(--a-fill); }
 .arcadia.airbnb[m-site-tools] .margin-sidebar .address-bar .address .air-page { margin-right: calc(var(--tools-width) + 36px); }
+.arcadia.airbnb[m-site-tools]:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .address-bar .address { gap: 8px; }
+.arcadia.airbnb[m-site-tools]:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .address-bar .address .host { min-width: 0; margin-right: min(var(--tools-width) + 30px, 50%); }
+/* (A row too narrow for both: the site's name, and its tools under the pointer.) */
+@container air-address (width < 150px) {
+  .arcadia.airbnb .margin-sidebar .address-bar:not(:hover, :focus-within) .address .host { margin-right: 0 !important; }
+  .arcadia.airbnb .margin-sidebar .address-bar:not(:hover, :focus-within) m-site-tools:not(:has([aria-expanded=true])) { opacity: 0; }
+  .arcadia.airbnb .margin-sidebar .address-bar .address { padding: 0 5px 0 12px; }
+}
 .arcadia.airbnb[m-site-tools] .address-bar .address-tools { right: calc(var(--tools-width) + 48px); }
 .arcadia.airbnb[m-site-tools] .address-bar .address-tool.site { display: none; }
 .arcadia.airbnb.creating .margin-sidebar .address-bar, .arcadia.airbnb[m-page-toolbar] .margin-sidebar .address-bar { display: none; }
