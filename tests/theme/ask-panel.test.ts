@@ -7,6 +7,7 @@ import { buildSync } from 'esbuild';
 import { chromium, webkit, type Page } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { mountOverlay, stored, work } from './overlay-fixture.ts';
+import { MAC_FEATURES } from '../support/app-platform.ts';
 import type { Feature } from '../../app/shared/ui/platform.ts';
 
 const its = buildSync({ entryPoints: ['app/shared/ui/ask/index.ts'], bundle: true, target: 'esnext', format: 'iife', write: false }).outputFiles[0].text;
@@ -21,7 +22,8 @@ async function mounted(page: Page, features: readonly Feature[]) {
     const attach = Element.prototype.attachShadow;
     Element.prototype.attachShadow = function (opts) { return attach.call(this, this.matches('margin-ask') ? { mode: 'open' } : opts); };
   });
-  await mountOverlay(page, 0, 'mac', { more: features });
+  const rest = MAC_FEATURES.filter((f) => f !== 'ask' && f !== 'themeChanges');
+  await mountOverlay(page, 0, 'mac', { features: [...rest, ...features] });
   await page.route('https://margin.test/ask.js', (route) => { read.times++; return route.fulfill({ contentType: 'text/javascript', body: its }); });
   return read;
 }
@@ -217,6 +219,20 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await panel.getByText('Done', { exact: true }).click();
         assert.match(await panel.locator('.pick').innerText(), /One · gone/);
         assert.deepEqual(errors, []);
+      });
+
+      await t.test('the private row hides an open talk until the ordinary page returns', async () => {
+        const { page } = await open(['ask', 'themeChanges']);
+        await key(page, 'ask-intelligence');
+        await page.locator('margin-ask').waitFor();
+        const state = { ...stored(false), private: [{ id: 'private-1', spaceId: 'home', private: true, active: true }] };
+        await page.evaluate((state) => (window as any).send('state', { state }), state);
+        await page.locator('margin-ask,button.ask').waitFor({ state: 'detached' });
+        await key(page, 'ask-intelligence');
+        assert.equal(await page.locator('margin-ask').count(), 0);
+        await page.evaluate((state) => (window as any).send('state', { state }), stored(false));
+        await page.locator('margin-ask').waitFor();
+        await page.close();
       });
 
       await t.test('the editor still works with Ask off and holds only a preview, even with the answer late', async () => {
