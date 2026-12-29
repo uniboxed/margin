@@ -13,8 +13,8 @@ themes: 3 to 8 points higher, wider at the side, rounder, so bits of the card an
   lay on one dressed as if floating. Crowd's loading bar with the sidebar hidden is seen again (it was drawn 8 points over the window's top).
 - **Blocks' frame is its line.** On a space's own background the frame is that background, and the panel had no black at its three outer sides.
   It brings the line with it now, as broad as the frame. Its tools fill their row: at 280 a strip of 18 points beside the last one looked like a button cut off.
-- **The command bar's layer begins where the panel ends**, flush or not: beside Adwaita's and BeOS' a strip of the page wasn't dimmed, and
-  Omarchy's shade lay on the panel too.
+- **The command bar's layer begins where the panel ends**, flush or not: beside Adwaita's, and Ubuntu's in a window, a strip of the page
+  wasn't dimmed (BeOS, which dims nothing, had the same wrong place), and Omarchy's shade lay on the panel too.
 - **Flush with the window instead, top to bottom and square:** Adwaita (an overlay pane, on the same ground as the frame), Ubuntu (the dock is
   the window's edge), BeOS (a strip of the desktop with the Deskbar in its corner), DOS (its double line is the window's), Carbon and Metro
   (no frame at all). Blocks, Aero, Luna, Gray, NeXTSTEP, Macintosh and Platinum looked better on the card: their page is a window of its own,
