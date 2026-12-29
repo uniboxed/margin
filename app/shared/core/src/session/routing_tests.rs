@@ -694,7 +694,7 @@ fn the_uis_requests_routed() {
             "{name}"
         );
     }
-    assert_eq!((crate::chat::NAMES.len(), crate::library::changes::NAMES.len()), (16, 8));
+    assert_eq!((crate::chat::NAMES.len(), crate::library::changes::NAMES.len()), (17, 8));
     for name in ["ask.other", "ai.key", "theme.turned"] {
         assert_eq!(ui(&s, name, json!({}))["route"], json!("perform"), "{name}: only those");
     }
