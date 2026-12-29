@@ -39,6 +39,7 @@
           <m-if test="picker.picture.has"><div class="ap-row"><div class="ap-toggles" role="radiogroup"><m-for each="picker.picture.fits" as="f" key="id"><button role="radio" m-class:on="{{f.selected}}" m-action="picker.run" m-arg="{{f.id}}" m-attr:aria-checked="{{f.selected}}">{{f.label}}</button></m-for></div></div></m-if>
           <m-if test="picker.picture.hasNote"><p class="ap-row ap-note" role="status">{{picker.picture.note}}</p></m-if>
         </m-if>
+        <button class="ap-row ap-own" m-action="picker.run" m-arg="{{picker.own.id}}" m-attr:disabled="{{picker.own.disabled}}" m-attr:title="{{picker.own.hint}}">{{picker.own.label}}</button>
       </div>
       <footer>
         <button class="ap-btn" m-action="picker.run" m-arg="{{picker.all.id}}">{{picker.all.label}}</button>

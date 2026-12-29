@@ -140,13 +140,21 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
         await page.locator('.editor .swatch').nth(4).click();
         await run('editor.save');
         const [[, space], [, background]] = await sent('renameSpace');
-        assert.deepEqual([space.color, background.color], [SPACE_COLORS[4], SPACE_COLORS[4]]);
+        assert.deepEqual([space.color, background.color, space.painted], [SPACE_COLORS[4], SPACE_COLORS[4], false], 'the space\'s own color now, whatever it was picked for before');
+        assert.ok(space.undo?.group && space.undo.group === background.undo?.group, 'the new color and the recolored background go back together');
         const { colors, ...rest } = background.background;
         assert.deepEqual([colors.length, colors[0], rest], [2, SPACE_COLORS[4], { wheel: 'analogous', intensity: 0.8, texture: 'dots', amount: 0.5, appearance: 'dark' }]);
         await clear();
         await run('space.edit', 'personal');
         await run('editor.save');
-        assert.deepEqual((await sent('renameSpace')).map(([, p]) => 'background' in p), [false], 'no swatch pressed: its colours left alone');
+        assert.deepEqual((await sent('renameSpace')).map(([, p]) => ['background' in p, 'painted' in p]), [[false, false]], 'no swatch pressed: its colours left alone');
+        // (With another theme picked as well: the background on screen stays the one before's.)
+        await clear();
+        await run('space.edit', 'personal');
+        await page.locator('.editor .swatch').nth(4).click();
+        await ev(() => T.rtSetUi({ editor: { ...(window as any).__rt.runtime.ui.editor, theme: 'pixel' } } as any));
+        await run('editor.save');
+        assert.deepEqual((await sent('renameSpace')).map(([, p]) => [p.theme, p.color, p.painted, 'background' in p]), [['pixel', SPACE_COLORS[4], false, false]]);
         await ev(() => T.rtChange('setBackground', 'personal', null));
       });
 
@@ -358,9 +366,9 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
       });
 
       await t.test('from the narrowest sidebar to the widest: nothing of the editor or Create a Space runs over its edge, the colours in one row', async () => {
-        // The sidebar can take up to 45% of the window.
-        await page.setViewportSize({ width: 1200, height: 700 });
-        for (const width of [160, 190, 260, 500]) {
+        // A sidebar saved at 500 takes at most 45% of the window. Check the same choice in a window wide enough too.
+        for (const [width, shown] of [[160, 160], [190, 190], [260, 260], [500, 450], [500, 500]] as const) {
+          if (shown === 500) await page.setViewportSize({ width: 1200, height: 700 });
           await ev((w) => { const { mock, host } = __rt as any; mock.state = { ...mock.state, settings: { ...mock.state.settings, themes: { arcadia: { sidebarWidth: w } } } }; host.setState(mock.state); return T.rtFrames(2); }, width);
           for (const [open, close, box] of [['space.edit', 'editor.cancel', '.editor'], ['newSpace.open', 'newSpace.cancel', '.new-space']] as const) {
             await run(open, open === 'space.edit' ? 'personal' : undefined);
@@ -373,11 +381,12 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
                 rows: new Set(all.filter(({ e }) => e.matches('.swatch')).map(({ r }) => Math.round(r.top + r.height / 2))).size,
               };
             }, box);
-            assert.deepEqual([sidebar, over, rows], [width, [], 1], `${box} at ${width}`);
+            assert.deepEqual([sidebar, over, rows], [shown, [], 1], `${box} at ${shown}`);
             if (box === '.new-space') assert.ok(await page.locator('.ns-chip-name').evaluate((e) => e.clientWidth > 0 && e.scrollWidth <= e.clientWidth), `the profile's name read at ${width}`);
             await run(close);
           }
         }
+        await page.setViewportSize({ width: 1000, height: 700 });
       });
 
       await t.test('a theme with no Create a Space: the space made at once, gone again on Cancel, the one before shown; kept once saved', async () => {

@@ -880,7 +880,9 @@ fn what_a_window_draws_is_the_librarys_snapshot_with_the_open_items_as_tabs() {
     }
     let text = lib.lib.snapshot().text.clone();
     let picks = crate::library::picks::text(&lib.lib.state(), lib.lib.compare());
-    let commands = crate::library::commands::text(&lib.lib.state(), None, &[]);
+    // This session opens regular windows. Only a host that opted into private windows offers that command.
+    let platform = crate::library::commands::Platform { private_windows: false, ..Default::default() };
+    let commands = crate::library::commands::text_for(&lib.lib.state(), None, &[], platform);
     assert_eq!(
         s.state_text(&lib.lib, "", None),
         format!("{},{picks},{commands}}}", &text[..text.len() - 1]),

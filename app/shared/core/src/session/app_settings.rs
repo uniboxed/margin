@@ -10,7 +10,8 @@
 //! - The settings drawn before this store are seeded once (`imports.settings`), only from a profile's set that's really
 //!   there, never over what the store already had.
 //!
-//! The library's rules never read these collections: they reach the UI through the state's tail.
+//! They reach the UI through the state's tail. The library reads the profile's theme and the names of themes made here
+//! (`LibState::theme_of`). A change of the profile's theme changes the spaces' backgrounds in the same save (`spaces_in`).
 
 use std::collections::BTreeMap;
 
@@ -22,6 +23,9 @@ use super::window_source::{
 };
 use crate::data::store::{DataProfile, DataStore};
 use crate::json::Object;
+use crate::library::model::spaces;
+use crate::library::state::profile_theme;
+use crate::library::values::{self, Change};
 use crate::library::{Library, changes, fields, made_themes};
 
 pub const SETTINGS: &str = "settings";
@@ -94,8 +98,10 @@ pub fn icons_tail(lib: &Library) -> String {
 
 /// A change made in Margin's Settings (`updateSettings { patch }`, `updateThemeSettings { themeId, patch }`), kept at
 /// `at` (ms): only the items that changed written; a setting the rules drop (a null, a value past their limits) is
-/// deleted, so it's drawn as its default. Each is a row of the list of changes too, taken back there or with Margin's
-/// undo (library/changes.rs; `by: "asked"`, `wish`, `chat` in the payload: Ask's). True: something changed. Any other
+/// deleted, so it's drawn as its default. Another theme: the spaces with none of their own change to it in the same
+/// save, each with the background it had there (library/model/spaces.rs `wear`). Each setting is also a row
+/// of the list of changes, taken back there or with Margin's undo (library/changes.rs; `by: "asked"`, `wish`, `chat`
+/// in the payload: Ask's). True: something changed. Any other
 /// kind: nothing.
 pub fn perform(lib: &Library, kind: &str, payload: &Value, at: f64) -> bool {
     let patch = payload.get("patch").and_then(Value::as_object).cloned().unwrap_or_default();
@@ -124,6 +130,9 @@ pub fn perform(lib: &Library, kind: &str, payload: &Value, at: f64) -> bool {
             }
             let (rows, undo) = changes::settings_by_hand(lib, table.as_deref(), &now, &next, payload, at);
             entries.extend(rows);
+            if now.get("theme") != next.get("theme") {
+                entries.extend(spaces_in(lib, next.get("theme")).iter().map(Change::to_json));
+            }
             if lib.apply(&entries, at).changed.is_empty() {
                 return false;
             }
@@ -146,6 +155,16 @@ pub fn perform(lib: &Library, kind: &str, payload: &Value, at: f64) -> bool {
         _ => return false,
     };
     !entries.is_empty() && !lib.apply(&entries, at).changed.is_empty()
+}
+
+/// The spaces' entries once the profile's theme is `theme` (`None`: Arcadia); none when it is already.
+pub(crate) fn spaces_in(lib: &Library, value: Option<&Value>) -> Vec<Change> {
+    let theme = profile_theme(value);
+    let s = lib.state();
+    if s.theme == theme {
+        return Vec::new();
+    }
+    values::diff(&s, &spaces::set_profile_theme(&s, theme))
 }
 
 /// The entries that make `now` into `next`: each value that's new or different, each id gone deleted.

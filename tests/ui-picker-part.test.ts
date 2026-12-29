@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AMOUNTS, INTENSITY_STEPS, pageOf, pickerItemIds, pickerView, runItem } from '../app/shared/ui/picker/view.ts';
 import type { PickerUi } from '../app/shared/ui/picker/view.ts';
-import { PRESET_PAGES, TEXTURES, stateOf } from '../app/shared/ui/picker/model.ts';
+import { PRESET_PAGES, TEXTURES, backgroundFrom, stateOf } from '../app/shared/ui/picker/model.ts';
 import { FIELD_VARIANTS, PICKER_ATTRS, SLIDER_VALUES, SLIDER_VARIANTS, pickerAttr } from '../app/shared/ui/picker/elements.ts';
 import { sanitizeTemplate } from '../app/shared/ui/sanitize.ts';
 import { ACTIONS, BEHAVIOR_ONLY, checkAction, contextFromState, requestFor } from '../app/shared/ui/actions.ts';
@@ -31,6 +31,7 @@ test('picker view: everything a theme draws, in Margin\'s words, as the state is
   assert.deepEqual([v.all.label, pickerView(ui(undefined, 0, 'undo')).all.label, pickerView(ui(undefined, 0, 'same')).all.label, v.done.label], ['Use for All Spaces', 'Undo for All Spaces', 'Used for all spaces', 'Done']);
   const none = pickerView(ui(stateOf(null)));
   assert.deepEqual([none.empty, none.colors.countLabel, none.colors.remove.disabled, none.colors.hasRule, none.textures.some((t) => t.selected)], [true, '0 colors', true, false, false], 'nothing yet');
+  assert.deepEqual([v.own.label, v.own.disabled, none.own.disabled], ['Theme’s Own', false, true], 'the way back to the theme\'s own ground: off while the space wears it');
   assert.deepEqual(pickerView(ui(undefined, 7)).presets.map((p) => p.color), [...PRESET_PAGES[2]], 'a page past the last: round again');
 });
 
@@ -41,6 +42,7 @@ test('picker items: what a theme\'s buttons may run, each only while it makes se
   assert.ok(!three.includes('colors:add'), 'not past three');
   const none = pickerItemIds(pickerView(ui(stateOf(null))));
   assert.ok(!none.includes('colors:remove') && !none.includes('colors:rule'), 'nothing to take away, no rule');
+  assert.ok(ids.includes('own') && !none.includes('own'), 'the theme\'s own ground, while there\'s something to go back from');
   assert.equal(new Set(ids).size, ids.length, 'one each');
   assert.ok(ids.every((id) => /^[A-Za-z0-9_:-]{1,64}$/.test(id)), 'every id an id the actions read');
 });
@@ -53,6 +55,15 @@ test('picker items: each does its edit; nothing for what isn\'t one', () => {
   assert.equal(commit('colors:add').state.colors.length, 3);
   assert.equal(commit('colors:remove').state.colors.length, 1);
   assert.equal(commit('colors:rule').state.wheel, 'complementary');
+  const own = commit('own').state;
+  assert.deepEqual([own.colors, own.image, own.appearance, own.amount, backgroundFrom(own)], [[], null, 'auto', 0, null], 'the theme\'s own ground: nothing chosen, as a space that never had one');
+  const picture = some({ colors: [], image: { id: 'a'.repeat(64), fit: 'contain', focus: [0.5, 0.5] } });
+  const back = runItem(ui(picture), 'own');
+  assert.equal(back?.kind === 'commit' && backgroundFrom(back.state), null, 'a picture alone: gone too');
+  assert.equal(runItem(ui(stateOf(null)), 'own'), null, 'worn already');
+  // (A light or dark chosen alone: something to go back from too, and gone with it.)
+  const dark = some({ colors: [], appearance: 'dark' }), auto = runItem(ui(dark), 'own') as Extract<ReturnType<typeof runItem>, { kind: 'commit' }>;
+  assert.deepEqual([pickerView(ui(dark)).own.disabled, auto?.kind, auto?.state.appearance, backgroundFrom(auto.state)], [false, 'commit', 'auto', null]);
   assert.equal(commit('preset:2').state.colors[0], SPACE_COLORS[1]);
   assert.equal(runItem(ui(undefined, 1), 'preset:2')?.kind === 'commit' && (runItem(ui(undefined, 1), 'preset:2') as any).state.colors[0], PRESET_PAGES[1][2], 'the page shown');
   assert.deepEqual(runItem(u, 'presets:next'), { kind: 'page', page: 1 });

@@ -1,6 +1,6 @@
       <main class="settings-page">
         <nav class="settings-nav" aria-label="{{settingsTab.title}}">
-          <div class="w-person" aria-hidden="true"><span class="w-person-face" m-style:--chip-color="{{space.color}}"><m-if test="space.emoji">{{space.emoji}}<m-else>{{space.abbr}}</m-else></m-if></span><span class="w-person-name">{{space.name}}</span></div>
+          <div class="w-person" aria-hidden="true"><span class="w-person-face" m-style:--chip-color="{{space.chipColor}}"><m-if test="space.emoji">{{space.emoji}}<m-else>{{space.abbr}}</m-else></m-if></span><span class="w-person-name">{{space.name}}</span></div>
           <m-if test="settingsTab.canSearch">
             <label class="settings-search"><!-- icon: search --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"></svg><input type="text" m-input="settings-search" m-attr:placeholder="{{settingsTab.searchLabel}}" m-attr:aria-label="{{settingsTab.searchLabel}}" autocomplete="off" spellcheck="false"></label>
           </m-if>

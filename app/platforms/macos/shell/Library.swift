@@ -281,6 +281,10 @@ final class Library {
         core.importOnce(profiles.corePointer)
     }
 
+    // The themes people added that Margin has, by id: said as its windows are made and at each change of them. A space that
+    // names another is drawn in the next one down, and that one is its theme to the rules (margin-core `Library::set_themes`).
+    func setThemes(_ ids: [String]) { _ = core.call(["type": "themes", "ids": ids]) }
+
     // ---- Margin's own settings and site icons (the core's session/app_settings.rs: kept in the library's set) ----
 
     // The settings a window draws: the set's, each theme's under `themes`, `extra` laid over them (never kept).

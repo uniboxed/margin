@@ -16,10 +16,10 @@
 // seconds (the request failed: back to what the state says).
 import { stepsFor } from './browsers/steps.ts';
 import { markCopied } from './copied-mark.ts';
-import { newSpaceTheme, spaceDark, spaceScheme, spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
+import { colorIsPaint, newSpaceTheme, spaceDark, spaceScheme, spaceThemeId, spaceThemesOn, themeChoices, themeColor } from './space-theme.ts';
 import { chosenOf } from './theme-options.ts';
 import { wearing, wornId, type Worn } from './theme-names.ts';
-import { arcadiaBuilt, isPackaged } from './themes/packages.ts';
+import { arcadiaBuilt, isPackaged, PACKAGE_THEMES } from './themes/packages.ts';
 import { hexToRgb } from './color.ts';
 import { cardGround, knowsGround, paintsCards, themeGround, type ThemeGround } from './theme-grounds.ts';
 import { yourThemes } from './made-themes.ts';
@@ -226,12 +226,14 @@ export type Rt = {
  * pill and notice); `onSwitchRun`: each chain of switches as it ends, with a
  * host whose UI stays on screen (shared/switching.ts SwitchRun: Margin.app's log)
  */
-export function createRuntime({ host, theme, container, ui: start = {}, onWarn, log, onSwitchSlow, onSwitchFailed, onPalette, onSwitching, onSwitchRun, openPalette, addSplit, onGround, onTopGround, onPanel, materials, themeComing, settingsView, next = null, still = false, peek = null }: {
+export function createRuntime({ host, theme, container, ui: start = {}, onWarn, log, onSwitchSlow, onSwitchFailed, onPalette, onSwitching, onSwitchRun, openPalette, addSplit, onGround, onTopGround, onPanel, materials, themeComing, settingsView, next = null, still = false, peek = null, preview = false }: {
   host: Host,
   /** The spaces of other themes, each drawn in its own to come in once it has slid in (host/overlay.ts); none: its own is drawn after. */
   next?: NextSpaces | null,
   /** A still drawing: the theme as it is on screen, nothing listened to, drawn again only when its owner says (`render`, `setUi`). */
   still?: boolean,
+  /** A theme looked at before it's added (host/overlay.ts): the space shown isn't in it yet. */
+  preview?: boolean,
   /** The sidebar out over the page as the runtime before had it (another theme drawn in its place): `sidebar.kept`. */
   peek?: PeekKept | null,
   settingsView?: SettingsView | null,
@@ -307,7 +309,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   function expireLater() {
     const ends = [intents.nextDeadline() ?? undefined, pending.settings?.until, ...[...pending.folders.values()].map((p) => p.until), ...[...pending.spaces.values()].map((p) => p.until),
       pending.space ? pending.space.since + PENDING_MS + 50 : undefined, pending.hold ? pending.hold.until + 1 : undefined, pending.themeSettings && !pending.themeSettings.live ? pending.themeSettings.until : undefined,
-      backgroundAhead?.until != null ? backgroundAhead.until + 5 : undefined].filter((t) => t != null);
+      backgroundAhead?.until != null ? backgroundAhead.until + 5 : undefined, wornUntil != null && wornUntil > Date.now() ? wornUntil + 1 : undefined].filter((t) => t != null);
     clearTimeout(expiryTimer);
     if (!ends.length) return;
     expiryTimer = setTimeout(() => render(), Math.max(0, Math.min(...ends) - Date.now()) + 5);
@@ -361,9 +363,42 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (over) p.space = null;
       else state = { ...state, activeSpaceByWindow: { ...state.activeSpaceByWindow, [w as number]: p.space.spaceId } };
     }
+    state = asWorn(state);
     const predicted = intents.apply(raw, state);
     front = predicted.front;
     return ui.palette.open ? behaviors.selection?.paletteState(predicted.state) ?? predicted.state : predicted.state;
+  }
+
+  // The space shown, given another theme: the library says that theme's background and colour with it, and the theme itself is
+  // drawn a moment later (host/overlay.ts `swapTheme`). Till then this one keeps the look it drew the space with: they change
+  // together, in the one blend (decisions/2026-12-29-a-background-per-theme.md). WORN_MS at most, if no other theme comes.
+  const WORN_MS = 5000;
+  type WornLook = { id: string, background?: SpaceBackground | null, color: string, painted?: boolean };
+  let worn: WornLook | null = null, wornUntil: number | null = null;
+  function asWorn<S extends State & Record<string, any>>(state: S): S {
+    const features = (host.platform as any)?.features;
+    if (!spaceThemesOn(features)) return state;
+    const id = V.activeSpaceId(state, windowId()), space = state.spaces.find((sp) => sp.id === id);
+    if (!space) return state;
+    const profile = (state.settings as { theme?: unknown } | undefined)?.theme;
+    // The installed themes can change even when neither saved name changes. Only a built-in is always there.
+    const chosen = space.theme ?? (typeof profile === 'string' ? profile : PACKAGE_THEMES[0]);
+    if ((chosen === themeInfo.worn && isPackaged(chosen)) || spaceThemeId(space, state.settings, features) === themeInfo.worn) {
+      worn = { id: space.id, background: space.background, color: space.color, painted: space.painted };
+      wornUntil = null;
+      return state;
+    }
+    // (A theme tried out before it's added: with its own ground, as the space will have it.)
+    if (preview) return { ...state, spaces: state.spaces.map((sp) => (sp.id === id ? { ...sp, background: null, painted: colorIsPaint(sp) } : sp)) };
+    if (worn?.id !== id) { worn = wornUntil = null; return state; }
+    wornUntil ??= Date.now() + WORN_MS;
+    return { ...state, spaces: inLook(state.spaces) };
+  }
+  /** The spaces, the one shown with the look it's kept in meanwhile. */
+  function inLook<T extends { id: string }>(spaces: T[]): T[] {
+    if (!worn || wornUntil === null || Date.now() > wornUntil) return spaces;
+    const { id, background, color, painted } = worn;
+    return spaces.map((sp) => (sp.id === id ? { ...sp, background, color, painted } : sp));
   }
 
   // ---- the switch highlight (shared/switching.ts) ---------------------------------
@@ -542,7 +577,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   let backgroundAhead: { spaceId: string, value: SpaceBackground | null, until: number | null } | null = null;
   // Composing a swipe's ground only needs these three values. Building the
   // neighbour's entire sidebar again would also build its local page.
-  type GroundSpace = { id: string, color: string, background?: SpaceBackground | null };
+  type GroundSpace = { id: string, color: string, background?: SpaceBackground | null, painted?: boolean };
   function groundSpace(id: string): GroundSpace | null {
     if (vm?.space.id === id) return vm.space;
     return viewState(host.getState())?.spaces?.find(space => space.id === id) ?? null;
@@ -570,7 +605,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   /** What a theme draws under itself in a space (null: only a colour, or nothing Margin knows of). */
   function drawingUnder(theme: Worn, space: GroundSpace | null | undefined): ArtOf | null {
     if (!space || !knowsGround(theme.id)) return null;
-    const art = themeGround(theme.id, typeof space.color === 'string' ? space.color : null, 'light', chosenOf(host.getState()?.settings, theme))?.art;
+    const art = themeGround(theme.id, themeColor(space), 'light', chosenOf(host.getState()?.settings, theme))?.art;
     if (!art) return null;
     const asked = backgroundAsked(space), picked = asked?.colors.length ? asked : null;
     return { colors: picked?.colors ?? art.colors, much: art.much * (picked ? 0.4 + 1.2 * picked.intensity : 1), right: vm?.window?.side === 'right' };
@@ -592,16 +627,18 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // the ground of its own theme where that's another, or has more than a colour (ui/theme-grounds.ts cardGround).
   function cardOf(el: HTMLElement, space: GroundSpace) {
     const state = host.getState(), features = (host.platform as any)?.features, raw = state?.spaces?.find((sp: any) => sp?.id === space.id);
-    const theme: Worn = spaceThemesOn(features) && raw ? wearing(spaceThemeId(raw, state?.settings, features), features) : themeInfo;
+    const changing = space.id === worn?.id && wornUntil !== null && Date.now() <= wornUntil;
+    const theme: Worn = !changing && spaceThemesOn(features) && raw ? wearing(spaceThemeId(raw, state?.settings, features), features) : themeInfo;
     const asked = backgroundAsked(space), art = asked?.image ? null : drawingUnder(theme, space), dark = ownDarkIn(space.id);
     const shown: Backdrop | null = art ? { ...(asked ?? NO_BACKGROUND), art } : asked;
-    const ground = drawsBackdrop(shown) || wornId(theme) === wornId(themeInfo) && !paintsCards(theme.id) ? null : cardGround(theme.id, space.color, asked?.appearance === 'light' || asked?.appearance === 'dark' ? asked.appearance : dark ? 'dark' : 'light', chosenOf(state?.settings, theme));
+    const own = wornId(theme) === wornId(themeInfo) && !paintsCards(theme.id) && !space.painted;
+    const ground = drawsBackdrop(shown) || own ? null : cardGround(theme.id, themeColor(space), appearanceOf(asked, dark), chosenOf(state?.settings, theme));
     return { el, space: space.id, background: shown, picture: asked?.image ? host.pictureUrl?.(asked.image.id, true) ?? null : null, dark, ground, scheme: true };
   }
   let cardsLater = 0;
   function followCards() {
     const els = view.marked('m-ground', 'space') as HTMLElement[];
-    const spaces = (host.getState() as { spaces?: GroundSpace[] } | null)?.spaces ?? [];
+    const spaces = inLook((host.getState() as { spaces?: GroundSpace[] } | null)?.spaces ?? []);
     const left = background.cards(els.map((el) => {
       // (The page area's own, the model's space still the one a slide leaves: the one it shows a page of already. Settings
       // came on the colours of the space before, and turned to its own as the slide ended, 2026-12-28.)
@@ -740,7 +777,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const other = otherTheme(id);
     if (!other) return null;
     const state = host.getState(), raw = state?.spaces?.find((sp: any) => sp?.id === id);
-    return themeGround(other.id, typeof raw?.color === 'string' ? raw.color : null, dark ? 'dark' : 'light', chosenOf(state?.settings, other));
+    return themeGround(other.id, themeColor(raw), dark ? 'dark' : 'light', chosenOf(state?.settings, other));
   }
   function otherTheme(id: string): Worn | null {
     if (next?.otherTheme(id)) return null; // (it comes in whole, once the space has slid in: ui/next-space.ts)
@@ -774,7 +811,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if ((fromOne !== toOne && themeInfo.id !== 'arcadia') || otherGround(to.id, darkIn(to.id))) return null;
     const as = appearanceOf(now, darkIn(space.id)), will = appearanceOf(next, darkIn(to.id));
     const chosen = chosenOf(host.getState()?.settings, themeInfo);
-    const ground = (s: GroundSpace, appearance: 'light' | 'dark') => themeGround(themeInfo.id, typeof s.color === 'string' ? s.color : null, appearance, chosen);
+    const ground = (s: GroundSpace, appearance: 'light' | 'dark') => themeGround(themeInfo.id, themeColor(s), appearance, chosen);
     const own = fromOne ? null : ground(space, as), its = toOne ? null : ground(to, will), from = fromOne ? null : around ?? groundAround(view.pageEl);
     // (A look whose page paints another color round it than its ground: it isn't clear with that, and would stand till the landing.)
     if (own && from && !sameColor(from, own.color)) return null;
@@ -1117,7 +1154,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const id = vm?.space?.id;
     if (typeof id !== 'string') return false;
     return groundWhole({ spaceId: id, why: 'own' }, (raw, appearance) => knowsGround(themeInfo.id)
-      ? themeGround(themeInfo.id, typeof raw.color === 'string' ? raw.color : null, appearance, chosenOf(host.getState()?.settings, themeInfo))
+      ? themeGround(themeInfo.id, themeColor(raw), appearance, chosenOf(host.getState()?.settings, themeInfo))
       : fallback && checkCssValue(fallback) ? { color: fallback, under: null, vars: {} } : null);
   }
   // (Drawn as the page area waits, or not: each render.)
@@ -1190,7 +1227,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     blendedTo = p;
     onTopGround?.();
     if (!root || !themeBlends) return !!palette;
-    const color = typeof space.color === 'string' && space.color && checkCssValue(space.color) ? space.color : null;
+    const its = themeColor(space), color = its && checkCssValue(its) ? its : null;
     // (Drawn by Margin: what of the theme isn't the ground turns once, half way, where the other space's light or dark or
     // background is another.)
     // (Never said to be further than it is: a theme can ask for half.)
@@ -1288,7 +1325,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const bg = target?.background;
     const appearance = drawsBackdrop(bg) ? keptIn(space.id) ?? appearanceOf(bg, darkIn(space.id)) : null;
     toolbar.beforeLayout(model, {
-      theme: next, space, appearance, palette: appearance ? background.paletteFor(space.id) : null,
+      theme: next, space: { ...space, color: themeColor(target) }, appearance, palette: appearance ? background.paletteFor(space.id) : null,
     });
   }
 
@@ -2286,12 +2323,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         break;
       case 'space.setBackground':
         // (Its key colour, the space's colour: shown at once, as a rename's.)
-        if (typeof arg.color === 'string') pending.spaces.set(arg.space, { patch: { color: arg.color }, until: Date.now() + PENDING_MS });
+        if (typeof arg.color === 'string') pending.spaces.set(arg.space, { patch: { color: arg.color, painted: arg.painted || undefined }, until: Date.now() + PENDING_MS });
         break;
       case 'space.setName': case 'space.update': {
-        const patch: Record<string, string> = name === 'space.setName' ? { name: arg.name } : Object.fromEntries(Object.entries({ name: arg.name, emoji: arg.emoji, color: arg.color }).filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => [k, v.trim()]));
+        const patch: Record<string, unknown> = name === 'space.setName' ? { name: arg.name } : Object.fromEntries(Object.entries({ name: arg.name, emoji: arg.emoji, color: arg.color }).filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => [k, v.trim()]));
         // (Its icon removed, `emoji: null`: shown at once as none.)
         if (name === 'space.update' && arg.emoji === null) patch.emoji = '';
+        if (typeof arg.painted === 'boolean') patch.painted = arg.painted || undefined;
         if (Object.keys(patch).length) pending.spaces.set(arg.space, { patch, until: Date.now() + PENDING_MS });
         break;
       }
@@ -3039,6 +3077,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     backgroundAt: (x: number, y: number) => background.colorAt(x, y),
     /** Whether Margin draws the ground: the space's background, or the theme's own drawing in its place. */
     groundDrawn: () => background.active(),
+    /** The space's picture still to be read, as a theme is drawn over it (ui/background.ts `pictureComing`); null: nothing to wait for. */
+    pictureComing: () => background.pictureComing(),
     /** Whether it draws that of a space sliding in (`blendSpace`): whole, or under the theme's own, which is clear for it. */
     groundSlides: () => background.sliding(),
     /** What the windows outside the page are drawn in (ui/own-tokens.ts): the theme's own word on what Margin draws, in the
@@ -3076,7 +3116,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       const key = JSON.stringify([background.revision(), space?.id, space?.color, appearanceOf(backgroundShown(space ?? undefined), dark), themeInfo.id, chosen, dark, darkTo, size, coming?.id, coming ? blendedTo : 0, !!next, knowsGround(themeInfo.id) ? null : around]);
       if (key === last) return 'same';
       const own = (s: GroundSpace | null): Ground | null => {
-        const ground = s ? themeGround(themeInfo.id, typeof s.color === 'string' ? s.color : null, appearanceOf(backgroundShown(s), s === space ? dark : darkTo), chosen) : null;
+        const ground = s ? themeGround(themeInfo.id, themeColor(s), appearanceOf(backgroundShown(s), s === space ? dark : darkTo), chosen) : null;
         return ground ? { ground } : around ? { ground: { color: around, under: null, vars: {} } } : null;
       };
       const from = now ? { look: now, picture: nowPicture } : own(space);

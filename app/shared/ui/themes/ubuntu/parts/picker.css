@@ -9,7 +9,7 @@
   .appearance button { width: 42px; height: 32px; }
   .pm button { width: 34px; height: 34px; background: var(--own-button); }
   .pm button:enabled:hover { background: color-mix(in srgb, var(--k-fg) 9%, var(--own-button)); }
-  .wheel { border-radius: 6px; background: var(--own-button); color: var(--k-fg); font-weight: 600; }
+  .wheel, .own { border-radius: 6px; background: var(--own-button); color: var(--k-fg); font-weight: 600; }
   .swatches button { box-shadow: none; }
   .swatches button[aria-checked="true"] { box-shadow: 0 0 0 2px var(--k-surface), 0 0 0 4px var(--u-orange); }
   .slider { height: 34px; border-radius: 6px; background: none; }

@@ -1,6 +1,10 @@
 /* A space's color: a widget; the ready ones are dots, the chosen one ringed, a knob a dot of its color. */
 .dots .pick { box-sizing: border-box; width: min(288px, 100vw - 8px); max-height: calc(100vh - 12px); padding: 12px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 28px; background: var(--card); box-shadow: var(--line), var(--k-shadow); color: var(--k-fg); font: 500 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
-.dots .pick-title { margin: 2px 4px 10px; font: 20px/22px var(--matrix); }
+.dots .pick-title { display: flex; align-items: baseline; gap: 6px; margin: 2px 4px 10px; }
+.dots .pick-title h2 { margin: 0; font: 20px/22px var(--matrix); }
+.dots .pick .pick-own { flex: none; margin-left: auto; padding: 0; border: 0; background: none; color: inherit; font: 600 13px/22px var(--k-font); white-space: nowrap; }
+.dots .pick .pick-own:enabled:hover { text-decoration: underline; text-underline-offset: 3px; }
+.dots .pick .pick-own:disabled { opacity: .4; }
 .dots .pick-tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
 .dots .pick button { color: inherit; }
 .dots .pick :is(.pick-tile, .pick-step) { position: relative; display: grid; place-items: center; height: 34px; padding: 0; border-radius: 17px; }

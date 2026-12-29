@@ -104,6 +104,30 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
     } finally { await browser.close(); }
   });
 
+  test(`a preview saved for this space keeps its appearance until the app answers, ${name}`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage();
+      await mountOverlay(page);
+      await page.evaluate(files => {
+        const w = window as any, post = w.webkit.messageHandlers.margin.postMessage;
+        w.order = [];
+        w.webkit.messageHandlers.margin.postMessage = (m: any) => {
+          if (m.op === 'appearance' && 'hold' in m) w.order.push(m.hold);
+          if (m.op === 'perform' && m.name === 'theme.save') w.order.push(m.name);
+          return post(m);
+        };
+        w.send('themeFile', { kind: 'folder', files });
+      }, files);
+      await page.waitForFunction(() => (window as any).marginApp.preview().shown);
+      await page.evaluate(() => (window as any).marginApp.previewPress('use'));
+      assert.deepEqual(await page.evaluate(() => (window as any).order), [true, 'theme.save']);
+      await page.evaluate(() => (window as any).send('themeSaved', { ok: false }));
+      await page.waitForFunction(() => !document.querySelector('.probe'));
+      assert.deepEqual(await page.evaluate(() => (window as any).order), [true, 'theme.save', false]);
+    } finally { await browser.close(); }
+  });
+
   test(`theme motion in ${name}: Share checks a saved theme before confirmation and ignores stale answers`, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {

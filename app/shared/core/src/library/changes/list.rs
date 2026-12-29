@@ -550,6 +550,9 @@ pub(in crate::library) fn own_back(lib: &Library, own: &Value, now: f64) -> Opti
         if !same(&lib.item(APP_SETTINGS, key).unwrap_or(Value::Null), after) {
             continue;
         }
+        if key == "theme" {
+            out.extend(crate::session::app_settings::spaces_in(lib, Some(before)));
+        }
         out.push(if before.is_null() {
             Change::Deleted { collection: APP_SETTINGS, id: key.into() }
         } else {
