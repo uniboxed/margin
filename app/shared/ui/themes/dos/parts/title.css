@@ -9,7 +9,7 @@
 :where(.dos) .panel:has(:focus-visible:not(.m-renaming)) .space-title { background: var(--d-cur); color: var(--d-cur-ink); }
 .arcadia:where(.dos).creating .space-title { display: none; }
 .arcadia:where(.dos)[m-starting] .space-title { visibility: hidden; }
-@container (max-width: 260px) {
+@container (max-width: 262px) {
   :where(.dos) .space-title > :is(.emoji, .nosign) { display: none; }
   .dos .line-top:hover .title-more, .dos .space-title > .title-more:focus-visible { margin-right: -2px; }
 }

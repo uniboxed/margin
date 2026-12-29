@@ -7,7 +7,7 @@
 .dos .line-top > .spacer { order: 6; min-width: 0; }
 :where(.dos) .top > .keep-open { order: 9; }
 .arcadia:where(.dos):not([data-side="right"]) .to-right, .arcadia:where(.dos)[data-side="right"] .to-left { display: none; }
-@container (max-width: 260px) {
+@container (max-width: 262px) {
   .dos .line-top .space-title { padding-inline: 2px; }
 }
 
