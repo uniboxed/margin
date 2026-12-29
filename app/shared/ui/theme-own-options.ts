@@ -47,6 +47,8 @@ const variation = (...tones: string[]): Paint => (l, c, h) => {
 };
 /** Its Highlight Color, for the light and the dark. */
 const highlight = (light: string, dark: string) => (css: string) => decl(css, ['--o-hl'], () => `light-dark(${light},${dark})`);
+/** Linear's grays leaning to one hue, its darkest ones a little lighter, so it's seen in them. */
+const leaning = (c1: number, h1: number): Paint => (l, c) => (c < 0.03 && l > 0.05 && l < 0.999 ? [l < 0.3 ? l + 0.05 * (1 - l / 0.3) : l, c1 * Math.min(1, (1 - l) * 8, l * 4), h1] : null);
 const swap = (map: Record<string, string>): Paint => (_l, _c, _h, hex) => map[hex] ?? null;
 /** One palette for another, each its colors in one order, six letters a color. */
 const exchange = (from: string, to: string): Paint => swap(Object.fromEntries(from.match(/.{6}/g)!.map((c, i) => [`#${c}`, `#${to.slice(i * 6, i * 6 + 6)}`])));
@@ -63,6 +65,15 @@ const roles = (main: number, container: number, turn = 0) => (css: string) => de
 const DOTTED = /radial-gradient\((var\(--dots\)) 1px,\s*transparent 1px\)( 0(?:px)? 0(?:px)? ?\/ ?\d+px \d+px)?/g;
 const grid = (css: string) => css.replace(DOTTED, (_, color, at = '') => `linear-gradient(${color} 1px,transparent 1px)${at},linear-gradient(90deg,${color} 1px,transparent 1px)${at}`);
 const plain = (css: string) => css.replace(DOTTED, (_, _color, at = '') => `none${at}`);
+
+// ---- Linear's rows and lines ---------------------------------------------------------------------------------------------
+
+/** Its lines and the gray under rows, this many times as strong. (What Increase Contrast asks for stays.) */
+const lined = (css: string, times: number) => decl(css, ['--k-line', '--k-surface-line', '--k-hover', '--k-active', '--k-behind', '--ln-band', '--ln-soft'], (v) => v.replace(/(\d+)%/g, (all, n) => (Number(n) < 40 ? `${Math.round(Number(n) * times)}%` : all)));
+/** Its second and third grays, nearer the ink. */
+const inked = (css: string) => decl(decl(css, ['--k-muted', '--ln-list', '--ln-open', '--ln-faint'], (v) => `color-mix(in srgb,${v} 50%,var(--fg))`), ['--k-surface-muted', '--ln-place'], (v) => `color-mix(in srgb,${v} 50%,var(--k-surface-fg))`);
+/** One sign a row, not two: the way back over it is as much narrower. (A row that loads always has its mark.) */
+const signs = (hidden: string) => (css: string) => `${css}.linear .margin-sidebar :is(.tab,.pin)${hidden}{display:none}.linear .margin-sidebar .pin .pin-home{width:30px}.linear .margin-sidebar .pin-hint{left:38px}`;
 
 // ---- the tab in front -----------------------------------------------------------------------------------------------------
 
@@ -142,6 +153,11 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   pixel: [
     { id: 'palette', name: 'Palette', sample: ['#f3eee2', '#1d1b36', '#2b2340'], choices: [scheme(null, 'Arcade'), scheme('handheld', 'Handheld', cartridge(0.075, 0.05, 128, 0.07)), scheme('berry', 'Berry', cartridge(0.03, 0.075, 350)), scheme('ink', 'Ink', cartridge(0, 0, 0))] },
     { id: 'pattern', name: 'Pattern', choices: [own(null, 'Dots'), own('grid', 'Grid', grid), own('none', 'None', plain)] },
+  ],
+  linear: [
+    { id: 'palette', name: 'Colors', sample: ['#f4f4f5', '#8a8f98', '#0f1011'], choices: [scheme(null, 'Gray'), scheme('midnight', 'Midnight', leaning(0.045, 262)), scheme('dusk', 'Dusk', leaning(0.045, 300)), scheme('pine', 'Pine', leaning(0.03, 165)), scheme('clay', 'Clay', leaning(0.026, 55))] },
+    { id: 'finish', name: 'Contrast', help: 'Of its lines, and the gray words beside them.', choices: [own('low', 'Lower', (css) => lined(css, 0.6)), own(null, 'Normal'), own('high', 'Higher', (css) => inked(lined(css, 1.8)))] },
+    { id: 'sites', name: 'Rows show', choices: [own(null, 'Mark and icon'), own('mark', 'Mark', signs('>.avatar')), own('icon', 'Icon', (css) => `${signs(':not(.busy)>.ln-mark')(css)}.linear .margin-sidebar :is(.tab,.pin).busy>.avatar{display:none}`)] },
   ],
   'liquid-glass': [
     // (Clear: the panel's own rule alone, the clear kind with a thin wash over it. Solid: as macOS's own Reduce Transparency has it, in this theme alone.)

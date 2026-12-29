@@ -1,0 +1,8 @@
+  <!-- While something opens: the mark every row has, large, filling a quarter at a time. With an app's icon: the icon, and the
+       mark before the words. -->
+  <template m-part="page-loader">
+    <div class="opening" role="status">
+      <span class="opening-mark" aria-hidden="true" m-class:with-icon="{{pageLoader.icon}}"><m-if test="pageLoader.icon"><img class="opening-icon" alt="" m-icon="{{pageLoader.icon}}"><m-else><svg class="ln-mark" viewBox="0 0 14 14" aria-hidden="true"><circle class="ln-ring" cx="7" cy="7" r="5.75" pathLength="36"/><g class="ln-fill"><path d="M7 7V3.6A3.4 3.4 0 0 1 10.4 7Z"/><path d="M7 7h3.4A3.4 3.4 0 0 1 7 10.4Z"/><path d="M7 7v3.4A3.4 3.4 0 0 1 3.6 7Z"/><path d="M7 7H3.6A3.4 3.4 0 0 1 7 3.6Z"/></g></svg></m-else></m-if></span>
+      <span class="opening-label"><svg class="ln-mark" viewBox="0 0 14 14" aria-hidden="true"><circle class="ln-ring" cx="7" cy="7" r="5.75" pathLength="36"/><g class="ln-fill"><path d="M7 7V3.6A3.4 3.4 0 0 1 10.4 7Z"/><path d="M7 7h3.4A3.4 3.4 0 0 1 7 10.4Z"/><path d="M7 7v3.4A3.4 3.4 0 0 1 3.6 7Z"/><path d="M7 7H3.6A3.4 3.4 0 0 1 7 3.6Z"/></g></svg><span class="opening-words">{{pageLoader.label}}</span></span>
+    </div>
+  </template>

@@ -1,0 +1,58 @@
+/* While something opens: the mark of a row, large; its quarters fill one after another. */
+.linear .opening { justify-self: stretch; display: grid; justify-items: center; gap: 18px; font-family: var(--k-font); }
+.linear .opening .ln-mark { color: var(--ln-front); }
+.linear .opening .ln-fill path { animation: linear-fill 1200ms step-end infinite; }
+.linear .opening .ln-fill path:nth-child(2) { animation-name: linear-fill-2; }
+.linear .opening .ln-fill path:nth-child(3) { animation-name: linear-fill-3; }
+.linear .opening .ln-fill path:nth-child(4) { animation-name: linear-fill-4; }
+.linear .opening-mark { display: grid; place-items: center; width: 48px; height: 48px; }
+.linear .opening-mark > .ln-mark { width: 40px; height: 40px; }
+.linear .opening-mark > .ln-mark > .ln-ring { stroke-width: 1.2; }
+.linear .opening-icon { width: 40px; height: 40px; object-fit: contain; }
+.linear .opening-label { display: flex; align-items: center; gap: 8px; max-width: min(420px, 100% - 48px); color: var(--load-fg); font-size: 13px; font-weight: 450; line-height: 18px; }
+.linear .opening-words { min-width: 0; }
+.linear .opening-mark:not(.with-icon) + .opening-label > .ln-mark { display: none; }
+/* (What isn't loading at all, a window that's minimized or elsewhere: a dashed ring, nothing in it, and the words in the page's ink.) */
+.arcadia.linear:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; }
+.linear:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening .ln-mark { color: var(--ln-open); }
+.linear:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening .ln-ring { stroke-dasharray: 2.1 1.5; }
+.linear:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening .ln-fill { display: none; }
+.linear:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { color: var(--k-surface-fg); font-weight: 510; }
+.arcadia.linear > m-page-restore > [m-restore-detail] { color: var(--k-surface-muted); font: 450 13px/19px var(--k-font); opacity: 1; }
+.arcadia.linear > m-page-restore > [m-restore-action] { min-height: 32px; padding: 0 14px; border-radius: 16px; background: var(--ln-invert); box-shadow: none; color: var(--ln-on-invert); font: 510 13px/20px var(--k-font); }
+.arcadia.linear > m-page-restore > [m-restore-action]:is(:hover, :active) { background: var(--ln-invert-hover); }
+.arcadia.linear > m-page-restore > [m-restore-action]:focus-visible { box-shadow: none; outline: 2px solid var(--ring); outline-offset: 2px; }
+.arcadia.linear > m-page-picture { background: var(--frame); }
+.arcadia.linear > m-page-picture > [m-picture-label] { background: var(--ln-soft); color: var(--k-surface-fg); }
+
+/* Margin's start and a split's pane have no picture of ours to fill: the same ring, a quarter of it going round in four steps. */
+.arcadia.linear > m-startup { background: var(--load-bg); color: var(--load-fg); font: 450 13px/19px var(--k-font); }
+.arcadia.linear > m-startup > [m-startup-spin] { display: none; }
+.arcadia.linear > m-startup::before, .arcadia.linear[m-starting][m-page-state="empty"] .page-loader::before { content: ""; grid-area: 1 / 1; box-sizing: border-box; width: 36px; height: 36px; border: 3.5px solid var(--ln-front); border-radius: 50%; }
+.arcadia.linear > m-startup::after, .arcadia.linear[m-starting][m-page-state="empty"] .page-loader::after { content: ""; grid-area: 1 / 1; width: 20px; height: 20px; border-radius: 50%; background: conic-gradient(var(--ln-front) 25%, transparent 0); animation: linear-turn 1200ms steps(4, end) infinite; }
+@keyframes linear-turn { to { transform: rotate(1turn); } }
+.arcadia.linear > m-startup [m-startup-action] { height: 32px; padding: 0 14px; border: 0; border-radius: 16px; background: var(--ln-invert); color: var(--ln-on-invert); font: 510 13px/20px var(--k-font); }
+.arcadia.linear > m-startup [m-startup-action]:is(:hover, :active) { background: var(--ln-invert-hover); }
+.arcadia.linear > m-startup [m-startup-action="skip"] { background: var(--ln-key); box-shadow: inset 0 0 0 1px var(--k-surface-line); color: var(--k-surface-fg); }
+.arcadia.linear > m-startup [m-startup-action="skip"]:is(:hover, :active) { background: var(--ln-key-hover); }
+.arcadia.linear > m-startup [m-startup-action]:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.arcadia.linear > m-startup > :is([m-startup-stuck], [m-startup-keys]) { top: calc(50% + 38px); }
+.arcadia.linear > m-startup:has(> [m-startup-keys]) > [m-startup-stuck] { top: calc(50% + 92px); }
+.arcadia.linear > m-startup:has(> [m-startup-stuck])::before { border-color: var(--ln-orange); }
+.arcadia.linear > m-startup:has(> [m-startup-stuck])::after { background: conic-gradient(var(--ln-orange) 50%, transparent 0); animation: none; }
+.arcadia.linear m-pane > m-pane-loader { container-type: size; display: grid; grid-template: "mark mark" auto "spin label" auto / auto minmax(0, auto); place-content: center; align-items: center; gap: 18px 8px; background: var(--load-bg); color: var(--load-fg); font: 450 13px/18px var(--k-font); }
+.arcadia.linear m-pane > m-pane-loader:not([m-with-icon]) { row-gap: 0; }
+.arcadia.linear m-pane-loader > img[m-pane-icon] { grid-area: mark; justify-self: center; width: 40px; height: 40px; }
+.arcadia.linear m-pane-loader > m-pane-spinner { grid-area: spin; position: relative; box-sizing: border-box; width: 14px; height: 14px; border: 1.5px solid var(--ln-front); border-radius: 50%; background: none; -webkit-mask: none; mask: none; animation: none; }
+.arcadia.linear m-pane-loader > m-pane-spinner::after { content: ""; position: absolute; inset: 2px; border-radius: 50%; background: conic-gradient(var(--ln-front) 25%, transparent 0); animation: linear-turn 1200ms steps(4, end) infinite; }
+.arcadia.linear m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 48px); opacity: 1; font-size: 13px; }
+.arcadia.linear m-pane-unopened { background: var(--k-page); color: var(--k-surface-fg); font: 510 13px/18px var(--k-font); }
+.arcadia.linear m-pane-unopened > :is(m-pane-label, m-pane-detail) { opacity: 1; }
+.arcadia.linear m-pane-unopened > m-pane-detail { margin-top: -8px; color: var(--k-surface-muted); font-weight: 450; }
+.arcadia.linear m-pane-unopened > m-pane-retry { height: 32px; padding: 0 14px; border-radius: 16px; background: var(--ln-invert); color: var(--ln-on-invert); }
+.arcadia.linear m-pane-unopened > m-pane-retry:is(:hover, :active) { background: var(--ln-invert-hover); }
+@media (prefers-reduced-motion: reduce) {
+  .linear .opening .ln-fill path { animation: none; opacity: 0; }
+  .linear .opening .ln-fill path:nth-child(1) { opacity: 1; }
+  .arcadia.linear > m-startup::after, .arcadia.linear[m-starting][m-page-state="empty"] .page-loader::after, .arcadia.linear m-pane-loader > m-pane-spinner::after { animation: none; }
+}
