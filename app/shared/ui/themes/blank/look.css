@@ -90,7 +90,11 @@
 .arcadia.blank .mini-player:has(.mini-card + .mini-card) { margin-top: 8px; }
 .arcadia.blank .mini-card { background: var(--b-panel); }
 .arcadia.blank .margin-sidebar .today-split .rule { background: var(--k-line); height: max(1px, var(--b-lw)); }
-.arcadia.blank .favorites { gap: 6px; }
+/* Keep the name and the first tabs above the player. Only the favorites scroll. */
+.arcadia.blank .favorites { gap: 6px; overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; }
+.arcadia.blank .list .favorites { max-height: clamp(var(--k-tile) + 8px, 100% - var(--b-name-line) - 76px, 46%); }
+@media (max-height: 580px) { .arcadia.blank .downloads-slot > [data-add-ons]:not([editing]) { max-height: 70px; } }
+@media (max-height: 480px) { .arcadia.blank .downloads-slot > [data-add-ons]:not([editing]) { max-height: 37px; } }
 .arcadia.blank .favorite-tile { box-shadow: var(--b-field-edge); }
 .arcadia.blank .favorite-tile .avatar { width: var(--b-icon, 18px); height: var(--b-icon, 18px); }
 .arcadia.blank .favorite-tile .avatar.app { width: calc(var(--b-icon, 18px) + 4px); height: calc(var(--b-icon, 18px) + 4px); }
