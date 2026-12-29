@@ -40,12 +40,12 @@ export function spaceFrontRow(state: AnyState, spaceId: string, windowId: number
 /** Which of Margin's own pages a row is, by its address (margin://settings, the Brief, the theme store); null: an app's
  *  window or a web page's. (A row that isn't open, a tab since a restart, is one too: its page went from under it before it
  *  was covered, a dark one straight to white, 2026-12-28.) */
-export type OwnPage = 'settings' | 'brief' | 'themes';
+export type OwnPage = 'settings' | 'brief' | 'themes' | 'start';
 export function ownPageOf(state: AnyState, row: RowId | null | undefined): OwnPage | null {
   const url = typeof row === 'number' ? state?.tabs?.[row]?.url
     : row == null ? null : (state?.keptTabs?.[row] ?? state?.pins?.find((p) => p?.id === row) ?? state?.favorites?.find((f) => f?.id === row))?.url;
   const page = /^margin:\/\/([a-z]+)\/?$/.exec(String(url ?? ''))?.[1];
-  return page === 'settings' || page === 'brief' || page === 'themes' ? page : null;
+  return page === 'settings' || page === 'brief' || page === 'themes' || page === 'start' ? page : null;
 }
 
 /** Whether a switch to `spaceId` lays out a split: the item it shows is one of a split's panes (each named by its item,

@@ -1721,3 +1721,22 @@ test('what Margin’s window on the Mac reads itself, before the core, comes to 
   assert.ok(window.length >= 5 && view.length >= 5, 'both lists read');
   for (const op of [...window, ...view]) assert.ok(kept.has(op), `${op} is read by the window: it belongs in overlay.ts's OWN_BODY`);
 });
+
+test('Set Up only in the app, with a known request and no path or plan from the page', () => {
+  const b = bridge();
+  const host = createAppHost({ hello: hello({ host: 'app-window', marginPage: 'start' }), post: b.post });
+  assert.equal(host.marginPage, 'start');
+  assert.equal(host.perform('import.look', { from: 'chrome', path: '/tmp', plan: {} }), true);
+  assert.deepEqual(b.posts.at(-1)?.arg, { from: 'chrome' });
+  assert.equal(host.perform('import.pick', { from: '../../folder' }), false);
+  assert.equal(host.perform('import.file', {}), false);
+  assert.equal(host.perform('import.run', { look: 'a', opensIn: 'chrome', take: { spaces: [1] } }), false);
+  const overlay = createAppHost({ hello: hello({}), post: b.post });
+  assert.equal(overlay.perform('import.first', { from: 'chrome' }), false);
+  const seen: string[] = [];
+  const off = host.onImport!(msg => seen.push(msg.step));
+  host.receive({ type: 'import', step: 'sources', rows: [] });
+  off();
+  host.receive({ type: 'import', step: 'stopped' });
+  assert.deepEqual(seen, ['sources']);
+});

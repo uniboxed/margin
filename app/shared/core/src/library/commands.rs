@@ -161,6 +161,14 @@ pub const CATALOGUE: &[Spec] = &[
         "appearance",
         None,
     ),
+    spec(
+        "import-browser",
+        "Import from Another Browser",
+        &["Bring", "Bookmarks", "Move", "Switch", "From Arc"],
+        "browser",
+        None,
+    ),
+    spec("set-up", "Set Up Margin", &["Setup", "Let pages open here"], "settings", None),
     spec("settings-themes", "Themes", &["Theme Store", "Change Theme", "Browse Themes", "Get Themes"], "themes", None),
     spec(
         "settings-tabs",
@@ -702,6 +710,8 @@ pub fn commands(s: &LibState, w: Window<'_>) -> Vec<Command> {
     out.push(plain("archive", true, vec![("library.section", Value::from("archive")), ("library.open", Value::Null)]));
     out.push(plain("settings", true, vec![("settings.open", Value::Null)]));
     // (The theme store, a page of Margin's own; its id from when it was a category of Settings: what's learned of it holds.)
+    out.push(plain("import-browser", true, vec![("import.open", Value::Null)]));
+    out.push(plain("set-up", true, vec![("setup.open", Value::Null)]));
     out.push(plain("settings-themes", true, vec![("themes.open", Value::Null)]));
     for (id, category) in SETTINGS_CATEGORIES {
         out.push(plain(id, true, vec![("settings.category", Value::from(category)), ("settings.open", Value::Null)]));

@@ -263,7 +263,7 @@ enum MarginWindowGeometry {
 // What the app has that it didn't always (the core's list: ffi/src/features.rs), where the Swift has to know too: the
 // menu bar's items and what ⌃⌘I opens. Its page asks its own hello.
 enum AppFeature: String, CaseIterable {
-    case ask, themeChanges
+    case ask, themeChanges, importing, firstStart
     static let here = Set(allCases.filter { KeysCore.bytes($0.rawValue) { margin_has_feature($0, $1) } })
 }
 
@@ -273,7 +273,7 @@ enum MarginMenuAction: String, CaseIterable {
     case settings = "settings", intelligence = "intelligence"
     case ask = "ask", editTheme = "edit-theme", themeChanges = "theme-changes" // each only where the app has it (`AppFeature`)
     case newTab = "new-tab", newWindow = "new-window", closeTab = "close-tab", closeWindow = "close-window", minimize, toggleSidebar = "toggle-sidebar", fullPage = "full-page"
-    case about = "about", setUp = "set-up"
+    case about = "about", setUp = "set-up", importBrowser = "import-browser"
     case reopenTab = "reopen-tab", pinTab = "pin-tab", nextTab = "next-tab", previousTab = "previous-tab"
     case editAddress = "edit-address", copyAddress = "copy-address", back = "back", forward = "forward", reload = "reload"
     case addSplit = "add-split", nextSpace = "next-space", previousSpace = "previous-space", shortcuts = "shortcuts"
@@ -282,7 +282,7 @@ enum MarginMenuAction: String, CaseIterable {
     case movePaneLeft = "move-pane-left", movePaneRight = "move-pane-right", movePaneUp = "move-pane-up", movePaneDown = "move-pane-down"
 
     // What makes sense with no window: one is opened, and it's done there.
-    static let opensWindow: Set<MarginMenuAction> = [.settings, .setUp, .shortcuts, .newTab, .quickTab, .reopenTab]
+    static let opensWindow: Set<MarginMenuAction> = [.settings, .setUp, .importBrowser, .shortcuts, .newTab, .quickTab, .reopenTab]
 }
 
 // What the menus go by as they open: what the window in front shows, and the spaces.
@@ -336,6 +336,7 @@ extension MarginMenuAction {
         case .reload: return .source("reload")
         case .shortcuts: return Self.command("keyboard-shortcuts")
         case .setUp: return Self.command("set-up")
+        case .importBrowser: return Self.command("import-browser")
         case .reopenTab, .pinTab, .nextTab, .previousTab, .editAddress, .copyAddress, .addSplit, .nextSpace, .previousSpace, .quickTab,
              .paneLeft, .paneRight, .paneUp, .paneDown, .movePaneLeft, .movePaneRight, .movePaneUp, .movePaneDown: return Self.command(command?.rawValue ?? "")
         }
@@ -372,7 +373,7 @@ extension MarginMenuAction {
         case .movePaneRight: return .movePaneRight
         case .movePaneUp: return .movePaneUp
         case .movePaneDown: return .movePaneDown
-        case .closeTab, .closeWindow, .minimize, .fullPage, .about, .settings, .setUp, .back, .forward, .reload, .shortcuts: return nil
+        case .closeTab, .closeWindow, .minimize, .fullPage, .about, .settings, .setUp, .importBrowser, .back, .forward, .reload, .shortcuts: return nil
         }
     }
 }
@@ -564,6 +565,7 @@ enum MarginMenu {
             own("New Window", .newWindow),
             own("New Quick Tab", .quickTab),
             own("Reopen Closed Tab", .reopenTab),
+        ] + (features.contains(.importing) ? [.separator(), own("Import from Another Browser…", .importBrowser)] : []) + [
             .separator(),
             own("Close Tab", .closeTab, "w"),
             // (Margin's own: AppKit's performClose found no window to send it to in full screen, the item never enabled.)

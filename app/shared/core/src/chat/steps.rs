@@ -1133,6 +1133,8 @@ pub const PLACES: &[(Place, &[&str])] = &[
             "library.searchHistory",
             "settings.open",
             "themes.open",
+            "import.open",
+            "setup.open",
             "settings.category",
         ],
     ),

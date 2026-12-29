@@ -95,6 +95,7 @@ export type Host = {
   readonly settingsAsked?: boolean,
   /** Margin.app's own window with the theme store in front (margin://themes: ui/theme-store/). */
   readonly themesAsked?: boolean,
+  readonly startAsked?: boolean,
   readonly launcher?: boolean,
   /** Drawn in Margin.app's own window (ui/host-app.ts): Settings is a tab of its own there (margin://settings). */
   readonly appWindow?: boolean,
@@ -176,6 +177,8 @@ export type Host = {
   ask?(name: string, arg?: any): Promise<Answer>,
   onAsk?(take: (msg: AskPush) => void): () => void,
   /** The script of Ask's panel (ui/ask/index.ts), read once, when the panel is first opened; null: it isn't there. */
+  onImport?(take: (msg: import('./start/messages.ts').Push) => void): () => void,
+  startScript?(): Promise<{ startPage: typeof import('./start/page.ts').startPage } | null>,
   askScript?(): Promise<{ askPanel: typeof import('./ask/panel.ts').askPanel } | null>,
   // Margin.app's imported themes (ui/host-app.ts), for Settings' Remove prompt.
   readonly userThemes?: any[],

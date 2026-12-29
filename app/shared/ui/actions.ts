@@ -265,6 +265,8 @@ export const ACTIONS = Object.freeze({
   // A Margin window of its own (the command bar's New Window: margin-core library/commands.rs), as ⌘N makes it.
   'window.new': 'none',
   'settings.open': 'none',
+  'import.open': 'none',
+  'setup.open': 'none',
   // The theme store (margin://themes, ui/theme-store/), for a space (none: the one in front).
   'themes.open': 'optional-space',
   // Margin's notices and prompts (the `notice` and `prompt` parts): one of
@@ -761,6 +763,7 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
     // On a web page: Margin's start page, its Settings open (Margin's own
     // pages toggle the form: ui/runtime.ts).
     case 'settings.open': return send('openLauncher', { windowId, settings: true });
+    case 'import.open': case 'setup.open': return send('openMarginPage', { windowId, page: 'start' });
     case 'themes.open': return send('openMarginPage', { windowId, page: 'themes' });
     case 'archive.restore': return send('restoreArchive', { archiveId: arg, windowId });
     case 'archive.restoreLast': return send('restoreLastArchive', { windowId });

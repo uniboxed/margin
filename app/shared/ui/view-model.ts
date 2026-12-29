@@ -115,6 +115,7 @@ export type UiState = {
   briefPage?: boolean,
   /** The theme store in the page area (Margin.app's margin://themes: ui/theme-store/, drawn over the empty launcher). */
   themesPage?: boolean,
+  startPage?: boolean,
   briefSession?: import('./brief-settings.ts').BriefPage | null,
   /** Margin.app's own window (ui/host-app.ts): its Settings is a tab of its own (margin://settings), not in the launcher. */
   appWindow?: boolean,
@@ -446,6 +447,7 @@ export type LauncherView = {
   brief?: { title: string, space: string },
   /** The theme store is in the page area: Margin's own page (ui/theme-store/), nothing here for a theme to draw. */
   themes?: boolean,
+  start?: boolean,
   pins: PinRow[], hasPins: boolean, archive: ArchiveRow[], hasArchive: boolean, emptyArchive: boolean,
   more: boolean, moreLabel: string, settingsOpen: boolean, settingsPage: boolean, canSearch: boolean,
   /** Settings under the search field (its button): not in Margin.app's window, where Settings is its own tab. */
@@ -1172,6 +1174,7 @@ function fresh(input: ViewModelInput): ViewModel {
     launcher = {
       ...(briefPage ? { brief: { title: 'Brief', space: space.name } } : {}),
       ...(themesPage ? { themes: true } : {}),
+      ...(ui.appWindow && ui.startPage ? { start: true } : {}),
       pins: bare ? [] : tiles,
       hasPins: !bare && !settingsPage && tiles.length > 0,
       archive: bare ? [] : shown,
@@ -1195,7 +1198,7 @@ function fresh(input: ViewModelInput): ViewModel {
   // (A page's loader names the browser it opens in, for its icon: its address stays the page's own.)
   const bundle = /^https?:/i.test(current?.url ?? '') ? null : loadingApp ?? activeBundleId;
   const localAddress = !ui.appWindow ? '' : newSpace ? 'margin://newspace'
-    : briefPage ? 'margin://brief' : ui.settingsPage && ui.launcherPage ? 'margin://settings' : themesPage && launcher ? 'margin://themes' : launcher ? 'margin://newtab'
+    : ui.startPage && launcher ? 'Set Up' : briefPage ? 'margin://brief' : ui.settingsPage && ui.launcherPage ? 'margin://settings' : themesPage && launcher ? 'margin://themes' : launcher ? 'margin://newtab'
     : localAddressOf((state as { apps?: InstalledApp[] }).apps, bundle, tab?.url);
   const mediaSources: MediaSource[] = (Array.isArray(ui.media) ? ui.media : ui.media ? [ui.media] : []).filter((m) => !!m && typeof m === 'object');
   const reported = new Set(mediaSources.filter((m) => m.source === 'tab').map((m) => m.tabId));
@@ -1323,6 +1326,7 @@ function fresh(input: ViewModelInput): ViewModel {
     tab,
     localAddress,
     address: preview && !preview.quickTab && !preview.closing && preview.host ? { url: preview.url, host: preview.host, preview: true, crumbs: crumbsOf(preview.url, preview.host) }
+      : launcher?.start ? { url: '', host: 'Set Up', preview: false, crumbs: [] }
       : { url: tab?.url ?? '', host: tab?.host ?? '', preview: false, crumbs: crumbsOf(tab?.url ?? '', tab?.host ?? '') },
     archive,
     hasArchive: !ui.settingsPage && archive.length > 0,
@@ -1582,6 +1586,7 @@ export function paletteContext(ui: UiState, platform: ViewModelInput['platform']
   return {
     windowId: ui.windowId ?? null, tabId: ui.tabId ?? null, inNewTab: !!ui.inNewTab, site: ui.palette?.site ?? null,
     inPlace: ui.palette?.inPlace ?? null, kept: ui.palette?.kept,
+    importing: !!features?.importing, firstStart: !!features?.firstStart,
     keyFor: commandKeysOf(state?.settings, features?.shortcuts ?? null),
     categories: settingsCategoriesOffered(features).map((c) => c.id),
     switching: ui.switchingTo === NEW_TAB ? null : ui.switchingTo ?? null,

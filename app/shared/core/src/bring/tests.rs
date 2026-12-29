@@ -972,3 +972,27 @@ fn bring_costs() {
         assert!(brought < 200.0, "{brought}");
     }
 }
+
+#[test]
+fn set_up_takes_only_its_own_look_and_the_first_press_checks_the_mark_and_the_library() {
+    use crate::session::bring::Bring;
+    let dir = temp();
+    let (lib, _) = with(dir.path(), &new_library());
+    let mut b = Bring::default();
+    assert_eq!(b.look(&lib, sidebar(), true, "safari", NOW), Err(Why::NotNew));
+    lib.apply(&[json!({"collection":"settings", "id":"firstStart","value":{"is":"open"}})], NOW);
+    let found = b.look(&lib, sidebar(), false, "safari", NOW).unwrap();
+    let run = json!({"look":found["look"],"opensIn":"safari"});
+    assert_eq!(b.request(&lib, "import.run", &run, NOW + 600_000.), Err(Why::Unknown));
+    assert!(lib.live("imports").is_empty());
+    let here = b.look(&lib, sidebar(), true, "safari", NOW).unwrap();
+    assert_eq!(here["step"], "here");
+    assert_eq!(b.request(&lib, "import.run", &run, NOW), Err(Why::Unknown));
+    let choice =
+        json!({"look":here["found"]["look"], "instead":here["run"],"opensIn":"safari","take":{"spaces":["w"]}});
+    let changed = b.request(&lib, "import.run", &choice, NOW).unwrap();
+    assert_eq!(changed["counts"]["spaces"], 1);
+    assert_eq!(b.look(&lib, sidebar(), true, "safari", NOW), Err(Why::NotNew));
+    assert_eq!(b.request(&lib, "import.undo", &changed, NOW).unwrap()["step"], "undone");
+    assert!(untouched(&lib.state()));
+}

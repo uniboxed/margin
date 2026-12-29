@@ -66,6 +66,7 @@ import { installEditor } from './behaviors/editor.ts';
 import { installIconPicker } from './behaviors/icon-picker.ts';
 import { installLibraryPanels } from './behaviors/library-panels.ts';
 import { installActivity } from './behaviors/activity.ts';
+import { installStart } from './behaviors/start.ts';
 import { installAsk } from './behaviors/ask.ts';
 import { installBoosts } from './behaviors/boosts.ts';
 import { easelLink, markdownLink } from './easel-art.ts';
@@ -117,7 +118,7 @@ const JUST_SHOWN_MS = 2000;
 // (content/palette.js newTabCloser).
 const NEW_TAB_HOLD_MS = 1500;
 // What shows something in the page area or the sidebar, for the Library's Spaces, which cover both.
-const LEAVES_SPACES = new Set(['tab.activate', 'pin.open', 'favorite.open', 'tab.new', 'themes.open', 'settings.open']);
+const LEAVES_SPACES = new Set(['tab.activate', 'pin.open', 'favorite.open', 'tab.new', 'themes.open', 'settings.open', 'import.open', 'setup.open']);
 const SHOWS_ANOTHER_TAB = new Set(['activateTab', 'newTab', 'openPin', 'restoreArchive', 'search', 'openLauncher', 'openMarginPage']);
 const SWITCH_REQUESTS = new Set(['activateTab', 'openPin', 'openFavorite', 'setSpace']);
 // What a theme's address and its buttons do while a preview's card is up (`vm.address.preview`): its page's.
@@ -445,6 +446,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     sidebarDocked: !!(host as { sidebarDocked?: boolean }).sidebarDocked,
     briefPage: !!host.briefAsked || !!ui.briefPage,
     settingsPage: !!host.settingsAsked || !!ui.settingsPage,
+    startPage: !!host.startAsked,
     themesPage: !!host.themesAsked || !!ui.themesPage,
     // Margin.app's own window: Settings is its own tab there (margin://settings), never under the launcher's search.
     appWindow: !!host.appWindow,
@@ -644,6 +646,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (destroyed) return;
       followBackground();
       // (A theme's page in the store is made in its own light or dark: `wear`. Nothing else is drawn for this.)
+      if (vm?.launcher?.start) behaviors.start.afterRender(vm);
       if (vm?.launcher?.themes) behaviors.themeStore.afterRender(vm);
     };
     mq.addEventListener('change', changed);
@@ -662,7 +665,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // Only the moving sidebar panes are taken from this disposable copy.
     // Never construct a second Settings form just to take the sidebar.
     const shown = (more: Partial<Ui>) => buildViewModel({ state: state!, platform: host.platform, settings, ui: {
-      ...fullUi(), ...(host.appWindow ? { launcherPage: false, settingsPage: false, themesPage: false, settingsOpen: false } : {}),
+      ...fullUi(), ...(host.appWindow ? { launcherPage: false, settingsPage: false, startPage: false, themesPage: false, settingsOpen: false } : {}),
       palette: {}, editing: null, notice: null, prompt: null, gesture: null, library: null, newSpace: null, ...more,
     } });
     let out = shown({});
@@ -1306,7 +1309,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const hosted = !!(host as { pageHosted?: boolean }).pageHosted;
     const comes = !still && !!host.appWindow && (ownPageUp() || (!!drawn?.launcher && waiting && !!next?.otherTheme(pageSpace))) && (hosted
       ? !host.launcher && (host.pageState === 'shown' ? !!next?.waits || (waiting && !!next?.otherTheme(pageSpace)) && !next.theme : (host.pageState === 'loading' || host.pageState === 'empty') && !host.pageStarting && !host.pageSlow) // ('empty': hosted, its state said next)
-      : waiting && !host.settingsAsked && !host.themesAsked && !host.briefAsked && !!next?.otherTheme(pageSpace) && !next.whole);
+      : waiting && !host.settingsAsked && !host.themesAsked && !host.startAsked && !host.briefAsked && !!next?.otherTheme(pageSpace) && !next.whole);
     if (comes && !lingering) lingering = { until: performance.now() + LINGERS_MS, timer: rt.later(() => render(), LINGERS_MS + 1) };
     if (comes && performance.now() < lingering!.until) return true;
     // (Its time up: never again for the same window.)
@@ -1315,7 +1318,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   }
 
   /** Whether one of Margin's own pages is in the page area as drawn now (held there: only ever one of those). */
-  const ownPageUp = () => view.holdLauncher || !!(drawn?.launcher?.settingsPage || drawn?.launcher?.themes || drawn?.launcher?.brief);
+  const ownPageUp = () => view.holdLauncher || !!(drawn?.launcher?.settingsPage || drawn?.launcher?.themes || drawn?.launcher?.start || drawn?.launcher?.brief);
 
   function keepChoice(model: ViewModel): ViewModel {
     // History can arrive between pointing at a website and pressing Return.
@@ -1373,7 +1376,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // (An app's window coming in its place: `pageLingers`.)
     const lingers = pageLingers();
     const holdLauncher = lingers || !!settingsSpace && !incoming && (view.holdLauncher || !!drawn?.launcher?.settingsPage)
-      || !!kept && (!!host.themesAsked && (view.holdLauncher || !!drawn?.launcher?.themes) || !!host.briefAsked && (view.holdLauncher || !!drawn?.launcher?.brief));
+      || !!kept && (!!host.themesAsked && (view.holdLauncher || !!drawn?.launcher?.themes) || !!host.startAsked && (view.holdLauncher || !!drawn?.launcher?.start) || !!host.briefAsked && (view.holdLauncher || !!drawn?.launcher?.brief));
     const shows = asMarked(vm);
     if (shows !== drawn || holdLauncher !== view.holdLauncher) {
       const moving = motion.before(drawn, shows), cards = behaviors.librarySpaces?.before(drawn, shows);
@@ -2099,6 +2102,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // tab (the host's openLauncher: HostedSession.swift, a margin://settings item).
     if (name === 'settings.open' && host.launcher && !host.appWindow) return local('settings.toggle', undefined, info);
     // The theme store, for a space: the one named, the one being edited (what's typed there kept first), else the one shown.
+    if (name === 'import.open' || name === 'setup.open') {
+      if (!host.appWindow || !host.platform.features?.[name === 'import.open' ? 'importing' : 'firstStart']) return false;
+      behaviors.start.aim(name === 'import.open' ? 'import' : 'setup');
+    }
     if (name === 'themes.open') {
       if (!host.appWindow) return refuse(name, arg, 'themes.open: no theme store here');
       const edited = ui.editor?.spaceId ?? null;
@@ -2790,6 +2797,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     settings: installSettings(rt),
     backgroundPicker: installBackgroundPicker(rt, { materials, feedback }),
     // Margin's theme store (margin://themes, Margin.app's own window: ui/theme-store/).
+    start: installStart(rt),
     themeStore: installThemeStore(rt),
   });
   const list = Object.values(behaviors);
@@ -3051,6 +3059,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     /** How many of the picker's ticks played a haptic or a click (for the tests). */
     pickerTicks: () => feedback.played,
     /** The theme store's own tree, for the tests (closed to the page); null while it isn't shown. */
+    startParts: (): ShadowRoot | null => behaviors.start.parts(),
     themeStoreParts: (): ShadowRoot | null => behaviors.themeStore.parts(),
     /** The theme store's pictures in view decoded; at once where it isn't shown. */
     themeStoreDrawn: (): Promise<void> => behaviors.themeStore.drawn(),

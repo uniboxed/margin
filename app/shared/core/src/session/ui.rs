@@ -179,6 +179,9 @@ impl Core {
             "updateSettings" | "updateThemeSettings" => {
                 return json!({ "route": "settings", "kind": kind, "payload": payload });
             }
+            name if super::bring::NAMES.contains(&name) => {
+                return json!({ "route": "bring", "name": name, "payload": payload, "window": window });
+            }
             // The themes a person imports or links (docs/THEME-STORE.md §1; the shell's ShellThemes.swift: its pickers,
             // a linked folder followed) and the theme store's (§3, §4: its list, a theme tried, reported or shared; one saved
             // as a file): the shell's, for the window that asked. Never the library's.
