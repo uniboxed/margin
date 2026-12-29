@@ -119,8 +119,8 @@ fn html_that_never_was_proper() {
     let plan = read("file", odd.as_bytes()).expect("a plan");
     sound(&plan);
     assert_eq!(
-        lines(&plan.spaces[0].rows)[..2],
-        ["A <b>bold</b> one https://a.test/?q=%22x%22%3Ey", "B https://b.test/",]
+        lines(&plan.spaces[0].rows),
+        ["A <b>bold</b> one https://a.test/?q=%22x%22%3Ey", "B https://b.test/", "C https://c.test/"]
     );
     let bytes =
         [&b"<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><A HREF=\"https://a.test/\">\xff\xfe\xe9</A>"[..], &[0xf0]].concat();
@@ -197,4 +197,29 @@ fn a_big_file_takes_no_time_to_speak_of() {
         let _ = read("file", file.as_bytes());
         assert!(t.elapsed().as_secs() < 20, "{part}");
     }
+}
+
+#[test]
+fn a_toolbar_after_a_long_menu_still_comes_first() {
+    let urls: Vec<_> = (0..LINKS_MAX).map(|i| format!("https://m{i}.test/")).collect();
+    let mut file: Vec<_> = urls.iter().map(|u| A("Menu", u)).collect();
+    file.push(Folder("Toolbar", BAR, vec![A("Bar", "https://bar.test/")]));
+    let plan = read("file", &export(&file)).unwrap();
+    sound(&plan);
+    assert_eq!(lines(&plan.spaces[0].rows), ["Bar https://bar.test/"]);
+    assert_eq!(links_in(&plan.spaces[0].other), LINKS_MAX - 1);
+    assert_eq!(plan.left_of_other.n(LeftWhy::TooMany), 1);
+}
+
+#[test]
+fn the_other_bookmarks_folder_counts_towards_the_depth_limit() {
+    let mut file = vec![A("Last", "https://last.test/")];
+    for _ in 0..40 {
+        file = vec![Folder("Next", "", file)];
+    }
+    file.insert(0, Folder("Bar", BAR, vec![]));
+    let plan = read("file", &export(&file)).unwrap();
+    sound(&plan);
+    assert_eq!(depth(&plan.spaces[0].rows), 16);
+    assert_eq!(links_in(&plan.spaces[0].rows), 1);
 }

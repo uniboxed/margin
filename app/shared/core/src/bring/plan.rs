@@ -270,24 +270,28 @@ pub fn clean(text: &str, max: usize) -> String {
     js::trim(js::slice16(js::trim(&js::squash_spaces(&text)), max)).to_owned()
 }
 
-/// A page's address as Margin keeps one from outside: http or https with a host, no name and password in it, not too
-/// long. None: not a web page.
+/// A page's address as Margin keeps one from outside: http or https with a host, no name and password in it, not too long.
 pub fn address(raw: &str) -> Option<String> {
+    checked_address(raw).ok()
+}
+
+fn checked_address(raw: &str) -> Result<String, LeftWhy> {
     let raw = js::trim(raw);
-    if raw.is_empty() || raw.len() > 4 * ADDRESS_MAX {
-        return None;
+    if raw.len() > 4 * ADDRESS_MAX {
+        return Err(LeftWhy::Unreadable);
     }
-    let mut u = url::Url::parse(raw).ok()?;
+    let mut u = url::Url::parse(raw).map_err(|_| LeftWhy::NotWeb)?;
     if !matches!(u.scheme(), "http" | "https") || u.host_str().is_none_or(str::is_empty) {
-        return None;
+        return Err(LeftWhy::NotWeb);
     }
-    if (!u.username().is_empty() && u.set_username("").is_err())
-        || (u.password().is_some() && u.set_password(None).is_err())
-    {
-        return None;
+    if !u.username().is_empty() {
+        u.set_username("").map_err(|_| LeftWhy::Unreadable)?;
+    }
+    if u.password().is_some() {
+        u.set_password(None).map_err(|_| LeftWhy::Unreadable)?;
     }
     let s: String = u.into();
-    (s.len() <= ADDRESS_MAX).then_some(s)
+    (s.len() <= ADDRESS_MAX).then_some(s).ok_or(LeftWhy::Unreadable)
 }
 
 /// The site's name: what a link without words is called (many people's bars have only icons).
@@ -327,6 +331,7 @@ pub(crate) enum Part {
 /// One import's limits and counts, whichever reader fills the plan.
 pub(crate) struct Maker {
     links: usize,
+    other: usize,
     left: Left,
     left_of_other: Left,
     part: Part,
@@ -334,7 +339,7 @@ pub(crate) struct Maker {
 
 impl Maker {
     pub(crate) fn new() -> Maker {
-        Maker { links: 0, left: Left::default(), left_of_other: Left::default(), part: Part::Bar }
+        Maker { links: 0, other: 0, left: Left::default(), left_of_other: Left::default(), part: Part::Bar }
     }
 
     /// What's written from here on is this part's.
@@ -352,15 +357,17 @@ impl Maker {
     /// A link cleaned and counted; None: left behind, and counted as that. An empty key: made by who holds it.
     pub(crate) fn link(&mut self, key: &str, url: &str, title: &str, name: Option<&str>) -> Option<Link> {
         let said = name.filter(|n| !js::trim(n).is_empty()).unwrap_or(title);
-        let Some(url) = address(url) else {
-            self.leave(LeftWhy::NotWeb, said);
-            return None;
-        };
-        if self.links >= LINKS_MAX {
+        let url = checked_address(url).map_err(|why| self.leave(why, said)).ok()?;
+        // A menu can precede the toolbar in an export, or the next profile's bar in a folder.
+        // Reserve the full allowance for bars. At the end only the remaining room goes to the others.
+        if self.links >= LINKS_MAX || (self.part == Part::Other && self.links + self.other >= LINKS_MAX) {
             self.leave(LeftWhy::TooMany, said);
             return None;
         }
-        self.links += 1;
+        match self.part {
+            Part::Bar => self.links += 1,
+            Part::Other => self.other += 1,
+        }
         let mut title = clean(title, TITLE_MAX);
         if title.is_empty() {
             title = site_of(&url);
@@ -371,10 +378,7 @@ impl Maker {
 
     /// A tab left open there. (They aren't counted among the links: the Archive has a limit of its own.)
     pub(crate) fn closed(&mut self, key: &str, url: &str, title: &str, space: &str, at: Option<f64>) -> Option<Closed> {
-        let Some(url) = address(url) else {
-            self.leave(LeftWhy::NotWeb, title);
-            return None;
-        };
+        let url = checked_address(url).map_err(|why| self.leave(why, title)).ok()?;
         let mut title = clean(title, TITLE_MAX);
         if title.is_empty() {
             title = site_of(&url);
@@ -384,7 +388,32 @@ impl Maker {
     }
 
     /// The plan with what stayed behind, the open tabs newest first (those without a date last).
-    pub(crate) fn finish(self, mut plan: Plan) -> Plan {
+    pub(crate) fn finish(mut self, mut plan: Plan) -> Plan {
+        fn fit(rows: &mut Vec<Row>, room: &mut usize, left: &mut Left) {
+            rows.retain_mut(|row| match row {
+                Row::Link(l) if *room == 0 => {
+                    left.add(LeftWhy::TooMany, &l.title);
+                    false
+                }
+                Row::Link(_) => {
+                    *room -= 1;
+                    true
+                }
+                Row::Folder(f) => {
+                    fit(&mut f.rows, room, left);
+                    !f.rows.is_empty()
+                }
+            });
+        }
+        if self.other + self.links > LINKS_MAX {
+            let mut room = LINKS_MAX;
+            for s in &mut plan.spaces {
+                fit(&mut s.rows, &mut room, &mut self.left);
+            }
+            for s in &mut plan.spaces {
+                fit(&mut s.other, &mut room, &mut self.left_of_other);
+            }
+        }
         plan.archive.sort_by(|a, b| b.at.unwrap_or(0.0).total_cmp(&a.at.unwrap_or(0.0)));
         plan.left.add_all(&self.left);
         // (No others that stay behind: what was among them is said with the rest.)
@@ -444,7 +473,8 @@ impl Rows {
     }
 
     pub(crate) fn open(&mut self, key: &str, name: &str, emoji: Option<String>) {
-        let mut name = clean(name, FOLDER_NAME_MAX);
+        // Two long names may look the same once cut to fit and still name different folders.
+        let mut name = clean(name, TITLE_MAX);
         if name.is_empty() {
             name = NO_NAME.to_owned();
         }
@@ -461,7 +491,7 @@ impl Rows {
         }
         self.folders += 1;
         let key = self.key_of(None).unwrap_or_else(|| key.to_owned());
-        self.open.push(Rows::folder(key, name, emoji));
+        self.open.push(Rows::folder(key, clean(&name, FOLDER_NAME_MAX), emoji));
     }
 
     /// The innermost open folder closed. (More closed than opened: nothing.)
@@ -496,17 +526,17 @@ impl Rows {
     }
 
     /// Everything still open closed (a file cut off), and the rows.
-    pub(crate) fn finish(mut self) -> Vec<Row> {
+    pub(crate) fn finish(mut self, maker: &mut Maker) -> Vec<Row> {
         while self.open.len() > 1 || self.past > 0 {
             self.close();
         }
-        self.open.pop().map(|top| tidy(top.rows)).unwrap_or_default()
+        self.open.pop().map(|top| tidy(top.rows, maker)).unwrap_or_default()
     }
 }
 
 /// Rows with every key once: folders of one key made one where the first is, a link that's there already dropped, a
 /// folder with nothing in it left out.
-pub(crate) fn tidy(rows: Vec<Row>) -> Vec<Row> {
+fn tidy(rows: Vec<Row>, maker: &mut Maker) -> Vec<Row> {
     let mut out: Vec<Option<Row>> = Vec::with_capacity(rows.len());
     let mut folders: HashMap<String, usize> = HashMap::new();
     let mut links: HashSet<String> = HashSet::new();
@@ -515,6 +545,8 @@ pub(crate) fn tidy(rows: Vec<Row>) -> Vec<Row> {
             Row::Link(l) => {
                 if links.insert(l.key.clone()) {
                     out.push(Some(Row::Link(l)));
+                } else {
+                    maker.leave(LeftWhy::There, &l.title);
                 }
             }
             Row::Folder(f) => match folders.get(&f.key).and_then(|at| out[*at].as_mut()) {
@@ -530,7 +562,7 @@ pub(crate) fn tidy(rows: Vec<Row>) -> Vec<Row> {
         .flatten()
         .filter_map(|row| match row {
             Row::Folder(f) => {
-                let rows = tidy(f.rows);
+                let rows = tidy(f.rows, maker);
                 (!rows.is_empty()).then_some(Row::Folder(PlanFolder { rows, ..f }))
             }
             link => Some(link),

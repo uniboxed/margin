@@ -32,8 +32,8 @@ pub(super) fn read(app: &str, files: &[Given]) -> Result<Plan, Why> {
         }
     }
     let mut plan = Plan::new(app);
-    plan.spaces.extend(all.space(None, None, true));
-    Ok(maker.finish(plan))
+    plan.spaces.extend(all.space(None, None, true, &mut maker));
+    Ok(super::bookmarks(maker, plan))
 }
 
 /// (No deeper than the JSON's own 128 levels.)

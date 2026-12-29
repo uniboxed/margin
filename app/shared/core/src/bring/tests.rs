@@ -689,6 +689,12 @@ fn texts_and_addresses_are_cleaned() {
     ] {
         assert_eq!(address(bad), None, "{bad:.40}");
     }
+    let mut maker = Maker::new();
+    assert!(maker.link("long", &long, "Report", None).is_none());
+    assert!(maker.closed("open", &long, "Report", "w", None).is_none());
+    let plan = maker.finish(Plan::new(FROM_FILE));
+    assert_eq!(plan.left.n(LeftWhy::NotWeb), 0, "a long web address is still a web address");
+    assert_eq!(plan.left.n(LeftWhy::Unreadable), 2);
     assert_eq!(site_of("https://www.example.test/x"), "example.test");
     assert_eq!(site_of("https://www./"), "www.");
     assert_eq!(emoji(" 🏳️‍🌈 ").as_deref(), Some("🏳️‍🌈"));
@@ -706,7 +712,7 @@ fn rows_hold_every_limit() {
         r.open(&format!("f{i}"), &format!("Level {i}"), None);
         r.link(m.link(&format!("l{i}"), &format!("https://l{i}.test/"), "", None));
     }
-    let rows = r.finish();
+    let rows = r.finish(&mut m);
     fn deep(rows: &[Row]) -> (usize, usize) {
         let under = rows.iter().filter_map(|r| if let Row::Folder(f) = r { Some(deep(&f.rows)) } else { None }).max();
         under.map_or((0, rows.len()), |(d, last)| (d + 1, last))
@@ -723,7 +729,7 @@ fn rows_hold_every_limit() {
     r.close();
     r.close();
     r.link(m.link("y", "javascript:1", "Bookmarklet", None));
-    let rows = r.finish();
+    let rows = r.finish(&mut m);
     let [Row::Folder(b)] = rows.as_slice() else { panic!("{rows:?}") };
     assert_eq!(b.name.len(), 40);
     assert_eq!(
@@ -747,7 +753,7 @@ fn bookmarks_go_by_their_folders_and_address() {
         let mut r = Rows::by_path("Default", "bar");
         names.iter().for_each(|n| r.open("their own", n, None));
         r.link(m.link("7", url, "T", None));
-        let mut rows = r.finish();
+        let mut rows = r.finish(&mut m);
         loop {
             match rows.remove(0) {
                 Row::Link(l) => return l.key,
@@ -769,7 +775,7 @@ fn bookmarks_go_by_their_folders_and_address() {
         r.link(m.link("", url, "", None));
         r.close();
     }
-    let rows = r.finish();
+    let rows = r.finish(&mut m);
     let [Row::Folder(f)] = rows.as_slice() else { panic!("{rows:?}") };
     assert_eq!(f.rows.len(), 2);
 }

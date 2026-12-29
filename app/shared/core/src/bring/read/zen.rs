@@ -178,7 +178,7 @@ fn rows(area: &Area, folders: &HashMap<&str, &Value>, maker: &mut Maker) -> Vec<
             }
         }
     }
-    rows.finish()
+    rows.finish(maker)
 }
 
 /// A tab's address and title: where it was pinned, else the page it's on.

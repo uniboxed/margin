@@ -84,8 +84,8 @@ pub fn read(app: &str, bytes: &[u8]) -> Result<Plan, Why> {
         }
     }
     let mut plan = Plan::new(app);
-    plan.spaces.extend(all.space(None, None, bar));
-    let plan = maker.finish(plan);
+    plan.spaces.extend(all.space(None, None, bar, &mut maker));
+    let plan = super::bookmarks(maker, plan);
     if plan.is_empty() { Err(Why::NoBookmarks) } else { Ok(plan) }
 }
 
@@ -184,9 +184,15 @@ impl Tag<'_> {
                 i += 1;
             }
             let said = &self.rest[from..i];
+            while bytes.get(i).is_some_and(u8::is_ascii_whitespace) {
+                i += 1;
+            }
             let mut value = "";
             if bytes.get(i) == Some(&b'=') {
                 i += 1;
+                while bytes.get(i).is_some_and(u8::is_ascii_whitespace) {
+                    i += 1;
+                }
                 let quote = bytes.get(i).copied().filter(|c| *c == b'"' || *c == b'\'');
                 let from = i + usize::from(quote.is_some());
                 let ends = |c: &u8| quote.map_or(c.is_ascii_whitespace(), |q| *c == q);

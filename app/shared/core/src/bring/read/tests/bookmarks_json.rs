@@ -205,3 +205,34 @@ fn whatever_the_files_say_there_is_an_answer() {
     wrong_types(&files, 0, &plain, &usual(), &read);
     wrong_types(&files, 1, &plain, &names, &read);
 }
+
+#[test]
+fn another_profiles_bar_has_room_before_the_optional_bookmarks() {
+    let many = (0..LINKS_MAX).map(|i| a("More", &format!("https://m{i}.test/"))).collect();
+    let plan = read(&[
+        given("Default/Bookmarks", &roots(vec![a("Bar", "https://bar.test/")], many, vec![])),
+        given("Profile 1/Bookmarks", &roots(vec![a("Work", "https://work.test/")], vec![], vec![])),
+    ])
+    .unwrap();
+    sound(&plan);
+    assert_eq!(plan.spaces.len(), 2);
+    assert_eq!(lines(&plan.spaces[1].rows), ["Work https://work.test/"]);
+    assert_eq!(links_in(&plan.spaces[0].other), LINKS_MAX - 2);
+    assert_eq!(plan.left_of_other.n(LeftWhy::TooMany), 2);
+    assert!(plan.left.is_empty());
+}
+
+#[test]
+fn links_combined_by_address_are_counted_and_long_folder_names_stay_apart() {
+    let same = "a".repeat(40);
+    let bar = vec![
+        a("One", "https://mail.test/#one"),
+        a("Two", "https://mail.test/#two"),
+        folder(&format!("{same}1"), vec![a("A", "https://a.test/")]),
+        folder(&format!("{same}2"), vec![a("B", "https://b.test/")]),
+    ];
+    let plan = read(&[given("Default/Bookmarks", &roots(bar, vec![], vec![]))]).unwrap();
+    sound(&plan);
+    assert_eq!(plan.left.n(LeftWhy::There), 1);
+    assert_eq!(plan.spaces[0].rows.len(), 3);
+}
