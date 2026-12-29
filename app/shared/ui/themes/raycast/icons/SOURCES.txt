@@ -1,9 +1,6 @@
-Icons, from Lucide 1.96.0, fetched once on 2026-12-26 (npm package
-lucide-static). Margin never fetches them at run time: icons.svg holds the
-ones it draws, their paths joined and rounded.
+Icons, drawn for Margin on 2026-12-29, each on a grid of 16 by 16: lines 1.5
+wide with round ends and joints, frames with soft corners, filled only where a
+shape reads better so. They are in the manner of a command bar's line icons
+and take the ink of what they're on. None is Raycast's.
 
-https://github.com/lucide-icons/lucide
-
-Drawn for Margin instead: columns, rows, main, stacked.
-
-Licence (ISC (some icons MIT, from Feather)): LICENSE-Lucide.txt
+Licence (Margin's own, the GNU General Public License 3.0): LICENSE-Margin.txt
