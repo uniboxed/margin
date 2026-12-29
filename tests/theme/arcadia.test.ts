@@ -2605,7 +2605,7 @@ for (const [engineName, engine] of ENGINES) {
         await page.waitForTimeout(100);
         const cards = await ev(() => [...document.querySelectorAll<HTMLElement>('.lib-card')].map((c) => {
           const r = c.getBoundingClientRect();
-          return { id: c.dataset.spaceId, grounded: c.hasAttribute('m-grounded'), drawn: !!c.querySelector(':scope > margin-background'), color: getComputedStyle(c).color, shadow: getComputedStyle(c).boxShadow, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height * 0.75), w: r.width, h: r.height };
+          return { id: c.dataset.spaceId, grounded: c.hasAttribute('m-grounded'), drawn: !!c.querySelector(':scope > margin-background'), color: getComputedStyle(c).color, shadow: getComputedStyle(c).boxShadow, x: r.left, y: r.top, w: r.width, h: r.height };
         }));
         const dark = cards.find((c) => c.id === ids[1])!, plain = cards.find((c) => c.id === ids[0])!;
         assert.ok(dark && plain, JSON.stringify(cards.map((c) => c.id)));
@@ -2620,9 +2620,14 @@ for (const [engineName, engine] of ENGINES) {
         const hex = (rgb: string) => `#${(rgb.match(/\d+/g) ?? []).slice(0, 3).map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`;
         assert.equal(hex(dark.color), want.toLowerCase(), 'its text in that space\'s own colour (light on a dark space)');
         const px = decodePng(await page.screenshot({ animations: 'disabled' }));
-        const lum = (x: number, y: number) => { const [r, g, b] = px(x, y); return (r + g + b) / 3; };
-        assert.ok(lum(dark.x, dark.y) < 110, `the dark space's card drawn dark (${lum(dark.x, dark.y)})`);
-        assert.ok(lum(plain.x, plain.y) > 150, `the plain one light (${lum(plain.x, plain.y)})`);
+        // (All over the card, not at one point: a card is as high as its tabs, and a point on it may be a title's letter.)
+        const under = (c: typeof dark, limit: number) => {
+          let n = 0, all = 0;
+          for (let y = Math.ceil(c.y) + 4; y < c.y + c.h - 4; y += 4) for (let x = Math.ceil(c.x) + 4; x < c.x + c.w - 4; x += 4) { const [r, g, b] = px(x, y); all++; if ((r + g + b) / 3 < limit) n++; }
+          return n / all;
+        };
+        assert.ok(under(dark, 110) > 0.85, `the dark space's card drawn dark (${under(dark, 110)} of it)`);
+        assert.ok(under(plain, 150) < 0.15, `the plain one light (${under(plain, 150)} of it dark)`);
         // (0.155 as the browser keeps an alpha: in 255ths, 40/255 = 0.157.)
         assert.ok(cards.every((c) => /^rgba\(0, 0, 0, 0\.15[5-7]\d*\) 0px 0\.5px 16px 0px$/.test(c.shadow)), `Arc's shadow (${cards[0].shadow})`);
         // Its background gone: the card the theme's again.
