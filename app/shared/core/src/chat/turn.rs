@@ -1865,9 +1865,14 @@ impl Machine {
             .map(|k| teller.item_id(k))
             .collect();
         let settings = w.settings();
-        let lines: Vec<String> =
-            w.facts.find(&turn.text, 6).into_iter().map(|f| one_line(&opening, &f.line(&settings))).collect();
         let visible = !hidden.contains(&w.space());
+        let theme = if visible { &w.theme.id } else { "" };
+        let lines: Vec<String> = w
+            .facts
+            .find_now(&turn.text, 6, &settings, theme)
+            .into_iter()
+            .map(|f| one_line(&opening, &f.line(&settings)))
+            .collect();
         let changes = w
             .theme
             .changes
@@ -2142,7 +2147,12 @@ impl Machine {
                 let settings = w.settings();
                 let rows: Vec<String> = w
                     .facts
-                    .find(step.text("words").unwrap_or(""), 10)
+                    .find_now(
+                        step.text("words").unwrap_or(""),
+                        10,
+                        &settings,
+                        if hidden.contains(&w.space()) { "" } else { &w.theme.id },
+                    )
                     .into_iter()
                     .map(|f| one_line(&opening, &f.line(&settings)))
                     .collect();

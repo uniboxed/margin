@@ -28,7 +28,10 @@ pub fn list(app: &str, facts: &Facts) -> Vec<Value> {
                 for f in facts.of(Kind::Field) {
                     let words: Vec<&str> = f.values.iter().map(|v| v.id.as_str()).collect();
                     let holds = match f.form.as_str() {
-                        "steps" => json!({ "type": "integer", "minimum": -2, "maximum": 2, "description": f.help }),
+                        "steps" if !words.is_empty() => json!({ "description": f.help, "anyOf": [
+                            { "type": "integer", "enum": [-2, -1, 1, 2] }, { "type": "string", "enum": words }
+                        ] }),
+                        "steps" => json!({ "type": "integer", "enum": [-2, -1, 1, 2], "description": f.help }),
                         "color" => json!({ "type": "string", "description": format!("#rrggbb. {}", f.help) }),
                         _ if words.is_empty() => json!({ "type": "string", "description": f.help }),
                         _ => json!({ "type": "string", "enum": words, "description": f.help }),

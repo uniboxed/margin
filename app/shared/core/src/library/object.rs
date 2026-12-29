@@ -184,6 +184,15 @@ impl Library {
         }
     }
 
+    /// Called before importing old profiles or seeding a first space.
+    pub fn readable(&self) -> bool {
+        self.store.borrow_mut().store_mut().readable_library(&key())
+    }
+
+    pub fn different_format(&self) -> bool {
+        self.store.borrow_mut().store_mut().different_format(&key())
+    }
+
     /// Who handles the requests from now on (the session), held weakly: it holds the library.
     pub fn set_sink(&self, sink: Option<Weak<dyn RequestSink>>) {
         *self.sink.borrow_mut() = sink;

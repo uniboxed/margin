@@ -409,6 +409,7 @@ function commandMatch(q: string, words: string[]): { score: number, exact: boole
 
 type CommandCtx = {
   personal?: CoreCommand[],
+  importing?: boolean, firstStart?: boolean,
   /** The combination Margin's shortcut settings hold for a key's command (`toggle-pin`), as its key cap ("⌘D"); ''. */
   keyFor?: ((command: string) => string) | null,
   /** The Settings categories this platform's Settings draws (null: every one). */
@@ -426,6 +427,7 @@ function commandItems(state: State, ctx: CommandCtx): Ranked[] {
   const ahead = ctx.switching != null && ctx.switching !== said.row;
   const out: Ranked[] = [];
   for (const c of ctx.personal ? [...ctx.personal, ...said.list] : said.list) {
+    if ((c.id === 'import-browser' && !ctx.importing) || (c.id === 'set-up' && !ctx.firstStart)) continue;
     if (c.category && ctx.categories && !ctx.categories.includes(c.category)) continue;
     const on = (perProfile && typeof c.onPerProfile === 'boolean' ? c.onPerProfile : c.on) && !(c.front && ahead) && c.run.length > 0;
     const keys = typeof c.key === 'string' && ctx.keyFor ? ctx.keyFor(c.key) : '';
@@ -658,9 +660,9 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40): 
       id: 'launcher', kind: 'go', title: 'New Tab', subtitle: 'margin://newtab', search: false,
       action: { type: 'openLauncher', windowId: ctx.windowId },
     }];
-    const page = /^margin:\/\/(settings|newspace|themes)\/?$/i.exec(q)?.[1].toLowerCase();
-    if (!page) return [];
-    const local = { settings: ['settings', 'Settings', 'settings.open'], themes: ['settings-themes', 'Themes', 'themes.open'], newspace: ['new-space', 'New Space', 'newSpace.open'] }[page]!;
+    const page = /^margin:\/\/(settings|newspace|themes|start)\/?$/i.exec(q)?.[1].toLowerCase();
+    if (!page || (page === 'start' && !ctx.importing)) return [];
+    const local = { start: ['import-browser', 'Set Up', 'import.open'], settings: ['settings', 'Settings', 'settings.open'], themes: ['settings-themes', 'Themes', 'themes.open'], newspace: ['new-space', 'New Space', 'newSpace.open'] }[page]!;
     const command = local[0];
     const rows = commandItems(state, ctx).filter(c => c.command === command).map(asArc);
     if (rows.length || commandsOf(state)) return rows;

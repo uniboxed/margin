@@ -98,7 +98,7 @@ final class LinkFront {
         guard let app = QuickBars.running(bundle) else {
             return done("its browser isn't running")
         }
-        guard AXIsProcessTrusted() else { return done("no Accessibility: left where the browser put it") }
+        guard SafariAX.trusted else { return done("no Accessibility: left where the browser put it") }
         let pid = app.processIdentifier
         let displays = NSScreen.screens.map { ScreenGeometry.appKitRect($0.frame) }
         DispatchQueue.global(qos: .userInitiated).async {

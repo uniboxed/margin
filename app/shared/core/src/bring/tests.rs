@@ -120,7 +120,7 @@ fn own_library() -> Value {
 }
 
 fn env() -> Env<'static> {
-    Env { now: NOW, letters: "k3f9", per_profile: false }
+    Env { now: NOW, letters: "k3f9", per_profile: false, keep_personal: false }
 }
 
 /// A run on a state, its record put with the others.
@@ -1151,5 +1151,116 @@ fn bring_costs() {
             ms(t)
         );
         assert!(brought < 200.0, "{brought}");
+    }
+}
+
+#[test]
+fn set_up_takes_only_its_own_look_and_the_first_press_checks_the_mark_and_the_library() {
+    use crate::session::bring::Bring;
+    let dir = temp();
+    let (lib, _) = with(dir.path(), &new_library());
+    let mut b = Bring::default();
+    assert_eq!(b.look(&lib, sidebar(), true, "safari", NOW), Err(Why::NotNew));
+    lib.apply(&[json!({"collection":"settings", "id":"firstStart","value":{"is":"open"}})], NOW);
+    let found = b.look(&lib, sidebar(), false, "safari", NOW).unwrap();
+    let run = json!({"look":found["look"],"opensIn":"safari"});
+    assert_eq!(b.request(&lib, "import.run", &run, NOW + 600_000.), Err(Why::Unknown));
+    assert!(lib.live("imports").is_empty());
+    let here = b.look(&lib, sidebar(), true, "safari", NOW).unwrap();
+    assert_eq!(here["step"], "here");
+    assert_eq!(b.request(&lib, "import.run", &run, NOW), Err(Why::Unknown));
+    let choice =
+        json!({"look":here["found"]["look"], "instead":here["run"],"opensIn":"safari","take":{"spaces":["w"]}});
+    let changed = b.request(&lib, "import.run", &choice, NOW).unwrap();
+    assert_eq!(changed["counts"]["spaces"], 1);
+    assert_eq!(b.look(&lib, sidebar(), true, "safari", NOW), Err(Why::NotNew));
+    assert_eq!(b.request(&lib, "import.undo", &changed, NOW).unwrap()["step"], "undone");
+    assert!(untouched(&lib.state()));
+}
+
+#[test]
+fn first_start_anybody_with_a_space_never_gets_a_welcome() {
+    for values in [new_library(), own_library()] {
+        for bg in [false, true] {
+            let dir = temp();
+            let (lib, _) = with(dir.path(), &values);
+            let spaces = lib.live("spaces");
+            let mark = lib.first_start(bg, NOW, "1").unwrap();
+            assert_eq!(mark["is"], "before");
+            assert_eq!(lib.live("spaces"), spaces);
+            assert_eq!(lib.first_start(false, NOW + 1., "2").unwrap(), mark);
+            assert!(!lib.live("tabs").values().any(|v| v["target"]["page"] == "start"));
+            assert_eq!(lib.import_first(&sidebar(), "safari"), Err(Why::NotNew));
+            assert_eq!(lib.live("spaces"), spaces);
+            // Import from File still works. Even a space that looks exactly like Personal belongs to the person.
+            lib.import_plan(&sidebar(), &Choice::all("safari")).unwrap();
+            assert!(spaces.keys().all(|id| lib.item("spaces", id).is_some()));
+        }
+    }
+}
+
+#[test]
+fn first_start_open_or_wait_untouched_or_used() {
+    for bg in [false, true] {
+        let dir = temp();
+        let (lib, told) = open(dir.path());
+        let first = lib.first_start(bg, NOW, "1").unwrap();
+        assert_eq!(first["is"], if bg { "waiting" } else { "open" });
+        assert_eq!(lib.live("spaces").len(), 1);
+        assert_eq!(lib.live("tabs").len(), usize::from(!bg));
+        assert_eq!(told.borrow().len(), 1);
+        assert_eq!(lib.first_start(bg, NOW + 1., "1").unwrap(), first);
+        assert_eq!(lib.first_start(false, NOW + 2., "2").unwrap()["is"], "open");
+        assert!(crate::session::bring::first_allowed(&lib));
+        let tab = lib.live("tabs").into_values().next().unwrap();
+        assert_eq!(tab["target"]["page"], "start");
+        assert_eq!(tab["selected"], true);
+        crate::session::app_settings::perform(
+            &lib,
+            "updateSettings",
+            &json!({"patch":{"theme":"example","firstStart":false}}),
+            NOW + 3.,
+        );
+        assert_eq!(lib.item("settings", "firstStart").unwrap()["is"], "open");
+        crate::session::bring::mark(&lib, "start.empty", "").unwrap();
+        assert_eq!(lib.item("settings", "sidebarPinnedOpen"), Some(true.into()));
+        assert!(!crate::session::bring::first_allowed(&lib));
+        crate::session::bring::mark(&lib, "start.close", "").unwrap();
+        assert_eq!(lib.first_start(false, NOW + 4., "3").unwrap()["is"], "skipped");
+    }
+    let dir = temp();
+    let (lib, _) = open(dir.path());
+    lib.first_start(true, NOW, "1").unwrap();
+    lib.apply(&[json!({"collection":"spaces","id":"second","value":{"name":"Work","order":1}})], NOW + 1.);
+    assert_eq!(lib.first_start(false, NOW + 2., "1").unwrap()["is"], "before");
+    assert!(lib.live("tabs").is_empty());
+}
+
+#[test]
+fn first_start_damaged_library_or_later_format_is_left_alone() {
+    use std::fs;
+    let root = temp();
+    let rollback = root.path().join(".import-rollback");
+    fs::create_dir(&rollback).unwrap();
+    fs::write(rollback.join("set.json"), "old").unwrap();
+    let (lib, told) = open(root.path());
+    assert_eq!(lib.first_start(false, NOW, "1"), Err(Why::Broken));
+    assert!(told.borrow().is_empty());
+    assert!(!root.path().join("set.json").exists());
+    for (manifest, spaces) in
+        [(None, "{}"), (Some("bad"), "{}"), (Some(r#"{"format":1}"#), "bad"), (Some(r#"{"format":2}"#), "{}")]
+    {
+        let dir = temp();
+        let items = dir.path().join("items");
+        fs::create_dir_all(&items).unwrap();
+        if let Some(m) = manifest {
+            fs::write(dir.path().join("set.json"), m).unwrap();
+        }
+        fs::write(items.join("spaces.json"), spaces).unwrap();
+        fs::write(items.join("spaces.json.bak"), "bad").unwrap();
+        let (lib, told) = open(dir.path());
+        assert_eq!(lib.first_start(false, NOW, "1"), Err(Why::Broken));
+        assert_eq!(fs::read_to_string(items.join("spaces.json")).unwrap(), spaces);
+        assert!(told.borrow().is_empty());
     }
 }

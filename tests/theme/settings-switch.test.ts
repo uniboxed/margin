@@ -60,7 +60,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       assert.ok(await form.evaluate(el => !!el.closest('[m-instant-highlights]')), 'staged form follows the preference');
       assert.ok(await bar.evaluate(el => !!el.closest('[m-instant-highlights]')), 'staged toolbar follows the preference');
       const settings = await appearance();
-      assert.equal(settings.address, 'margin://settings');
+      assert.equal(settings.address, 'Settings');
       assert.match(settings.face, /Ark Pixel/, 'the toolbar in the next space\'s theme');
       assert.notEqual(website.face, settings.face);
       assert.equal(settings.corner, '0px');

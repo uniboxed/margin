@@ -32,6 +32,7 @@
     "test:rust": "scripts/rust-test.sh",
     "test:theme": "node --test --test-concurrency=1 tests/theme/*.test.ts",
     "test:app": "node scripts/build.ts && tools/app-tests/run.sh",
+    "ai:try": "node scripts/ask-try.ts",
     "bench:theme": "node tests/theme/bench.ts",
     "icons": "node scripts/make-icons.ts",
     "build": "node scripts/build.ts",

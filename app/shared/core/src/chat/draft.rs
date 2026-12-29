@@ -135,28 +135,21 @@ impl Draft {
         let (title, what, why) =
             (cut(&clean(&self.title, private), 80), clean(&self.what, private), clean(&self.why, private));
         let (mut what, mut why) = (cut(&what, 1_200), cut(&why, 600));
+        let versions = cut(versions, 120);
         loop {
-            let url = url::Url::parse(NEW).map(|mut u| {
-                u.query_pairs_mut()
-                    .append_pair("template", if self.problem { "bug.yml" } else { "feature.yml" })
-                    .append_pair("title", &title)
-                    .append_pair("what", &what)
-                    .append_pair("why", &why)
-                    .append_pair("versions", versions);
-                u.to_string()
-            });
-            let Ok(url) = url else { return ISSUES.into() };
-            if url.len() <= ADDRESS_MAX {
-                return url;
+            let Ok(mut url) = url::Url::parse(NEW) else { return ISSUES.into() };
+            url.query_pairs_mut()
+                .append_pair("template", if self.problem { "bug.yml" } else { "feature.yml" })
+                .append_pair("title", &title)
+                .append_pair("what", &what)
+                .append_pair(if self.problem { "steps" } else { "why" }, &why)
+                .append_pair("versions", &versions);
+            if url.as_str().len() <= ADDRESS_MAX {
+                return url.into();
             }
-            if what.is_empty() && why.is_empty() {
-                return NEW.into();
-            }
+            // Either field alone may be too long after encoding.
             let longer = if what.len() >= why.len() { &mut what } else { &mut why };
             *longer = cut(longer, longer.chars().count() * 3 / 4);
-            if longer == "…" {
-                longer.clear();
-            }
         }
     }
 }

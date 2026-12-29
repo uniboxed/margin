@@ -1742,3 +1742,6 @@ fn add_ons_ask_for_a_connection_before_sending_a_saved_question() {
     assert_eq!(s.questions(), 0);
     assert!(s.did().is_empty());
 }
+
+#[path = "wishes_tests.rs"]
+mod wishes;

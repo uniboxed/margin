@@ -511,7 +511,7 @@ test('Settings › Browser: offered in Margin.app\'s window on the Mac only, its
     ['browserGroup:chrome', ''],
     ['browserFix:chrome:register', '1. Connect Chrome to Margin'],
     ['browserFix:chrome:extensions', '2. Turn on Margin in Chrome'],
-    ['browserFix:chrome:quit', '3. Quit Chrome'],
+    ['browserFix:chrome:quit', '3. Quit Chrome once'],
   ], 'Safari needs nothing more than being there; Edge isn\'t installed and isn\'t chosen');
   const f = byId(fields);
   assert.equal(f['browserGroup:chrome'].label, 'To use Google Chrome');
@@ -557,20 +557,24 @@ test('Settings › Browser is where Margin is set up: its own permission first, 
   const rows = (access: unknown, browsers: object[] = SETUP.browsers) => fieldsIn(settingsFields({ browserSetup: { ...SETUP, browsers, access } }, mac), 'browser');
   assert.equal(rows('on')[0].id, 'webBrowser', 'given: nothing to do, nothing said');
   // (Where macOS keeps it differs by its version.)
-  for (const [access, where] of [['accessibility', /then Accessibility, and turn on Margin/], ['protection', /then System & App Protection Override/]] as const) {
+  for (const [access, where] of [['accessibility', /turn on Margin/], ['protection', /every app/]] as const) {
     const [fix, choice] = rows(access);
     assert.deepEqual([fix.id, fix.kind, fix.title, fix.label, choice.id], ['browserFix:margin:access', 'button', 'Let Margin show your apps and pages', 'Open System Settings', 'webBrowser']);
     assert.match(fix.note, /^macOS asks for your permission first/);
     assert.match(fix.note, where);
     assert.deepEqual(browserFixOf(fix.id), { browser: 'margin', action: 'access' });
   }
+  assert.equal(rows('off')[0].title, 'Let Margin place windows');
+  assert.match(rows('off')[0].note, /inside its own window/);
+  assert.match(rows('some')[0].note, /only some apps/);
+  assert.equal(rows('again')[0].label, 'Open Margin Again');
   assert.equal(rows('granted')[0].id, 'webBrowser', 'no word it knows: nothing said');
   // Safari's: whether Margin in it may run on every website, once it has said.
   const safari = (sites: unknown) => byId(fieldsIn(settingsFields({ browserSetup: { chosen: 'safari', browsers: [{ ...SETUP.browsers[0], sites }], access: 'on' } }, mac), 'browser'));
   assert.equal(safari(undefined)['browserNeed:safari:ready'].label, 'Safari is ready.');
   assert.equal(safari(true)['browserNeed:safari:ready'].label, 'Safari is ready.');
   assert.equal(safari(false)['browserFix:safari:extensions'].title, 'Allow Margin on every website');
-  assert.match(safari(false)['browserFix:safari:extensions'].note, /choose Edit Websites, and allow it on all of them/);
+  assert.match(safari(false)['browserFix:safari:extensions'].note, /then Edit Websites, and allow it on every website/);
 });
 
 test('Settings › Browser: only an installed browser is chosen; what Margin.app says is checked, never trusted as it came', () => {

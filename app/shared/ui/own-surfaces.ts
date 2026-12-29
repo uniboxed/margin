@@ -111,6 +111,10 @@ export const OWN_SURFACES = Object.freeze({
     window: ['.try'], title: ['span'], button: ['button'], main: ['button.go'],
   }),
   // (Its talk, controls and rows come with what fills it, ui/ask/ and ui/theme-edit/.)
+  start: surface('Set Up and importing from another browser', 'panel', '.start', {
+    window: ['.start'], title: ['h1'], heading: ['h2'], list: ['.list'], row: ['.row'], card: ['.look'],
+    check: ['input'], select: ['select'], button: ['.button'], main: ['.main'], link: ['.link'], note: ['.note'], foot: ['footer'],
+  }),
   ask: surface('Ask, the theme’s controls and its list of changes, over the page', 'panel', '.panel', { window: ['.panel'], field: ['textarea'] }),
   pip: surface('Picture in picture', 'window', 'm-pip'),
   quit: surface('The question at ⌘Q', 'window', 'main'),
