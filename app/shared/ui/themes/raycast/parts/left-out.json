@@ -23,8 +23,7 @@
   },
   "library": {
     "[aria-checked]": "The colors are the space's form's, wherever it's shown (parts/space-editor.css).",
-    "[m-changed]": "Its sections' icons are drawings that stand still.",
-    "[m-grounded]": "A space's card is the window's own glass with the space's color as its mark, so its words need no other color."
+    "[m-changed]": "Its sections' icons are drawings that stand still."
   },
   "palette": {
     "shows {{palette.rows[].goes}}": "What Return does is written once, in the action bar at its foot, not on each row.",

@@ -137,14 +137,14 @@
 .one-ui .lc-clear:hover { background: var(--k-hover); }
 .one-ui .lc-foot { flex: none; display: flex; align-items: center; justify-content: center; gap: 14px; box-sizing: border-box; height: 44px; padding-top: 8px; }
 /* The sidebar at the right. */
-.arcadia.one-ui[data-side="right"] .library { inset: 0 0 0 auto; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
+.arcadia.one-ui[data-side="right"] .library { left: auto; right: 0; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
 .arcadia.one-ui[data-side="right"] .lib-rail { left: auto; right: 0; padding: 16px 12px 8px 0; }
 .arcadia.one-ui[data-side="right"] .lib-main { inset: 0 var(--lib-split) 0 0; }
 .arcadia.one-ui[data-side="right"].library-wide:not([m-sidebar-fixed]) .library { border-radius: 28px 0 0 28px; }
 .arcadia.one-ui[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
 .one-ui .library[m-grounded] .lib-card { color: var(--fg); }
 /* Its space's own background, round as the list in it. */
-.arcadia.one-ui .library .lib-card[m-grounded] { overflow: hidden; border-radius: 30px; --fg: var(--m-fg); --muted: color-mix(in srgb, var(--m-fg) 84%, transparent); color: var(--m-fg); }
+.arcadia.one-ui .library .lib-card[m-grounded] { overflow: hidden; border-radius: 30px; --fg: var(--m-fg); --muted: var(--m-fg-2); color: var(--m-fg); }
 .one-ui .lib-card[m-grounded] .lc-list { margin: 0 4px; border-radius: 26px; }
 .one-ui .lib-card[m-grounded] .lc-head { padding-top: 4px; height: 52px; }
 /* A card dragged among the others (Margin's drag): over them, and they make room. */

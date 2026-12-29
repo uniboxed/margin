@@ -851,7 +851,7 @@ export function createBackground({ doc, container, onChange, panes }: {
         card.key = key;
         let samples: PictureSamples | null = null;
         if (pic?.state === 'ready' && bg.image) samples = pictureSamples(doc, pic.img, bg.image, width, height, rgbToHex(underlayOf(bg, appearance)));
-        const l = lookOf(bg, appearance, { moreContrast: opts.moreContrast, size: { width, height }, picture: samples });
+        const l = lookOf(bg, appearance, { moreContrast: opts.moreContrast, quiet: scheme ? 0.75 : 0, size: { width, height }, picture: samples });
         if (card.space !== space) {
           card.space = space;
           if (!opts.reducedMotion) {
