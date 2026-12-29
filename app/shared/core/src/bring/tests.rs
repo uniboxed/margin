@@ -643,6 +643,35 @@ fn other_bookmarks_follow_the_chosen_spaces_even_on_a_second_visit() {
     assert_eq!(lib.import_look(&plan, &choice).other, 2);
 }
 
+#[test]
+fn unrelated_bookmarks_files_do_not_share_a_space_or_its_deletions() {
+    let file = |urls: &[&str]| {
+        let mut html = String::from("<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><H3>Docs</H3><DL>");
+        for url in urls {
+            html.push_str(&format!("<DT><A HREF=\"https://{url}.test/\">{url}</A>"));
+        }
+        read::html::read(FROM_FILE, html.as_bytes()).unwrap()
+    };
+    let (a, b) = (file(&["a"]), file(&["b"]));
+    let mut imports = Map::new();
+    let choice = Choice::all("safari");
+    let first = bring(&library_values(&own_library()), &mut imports, &a, &choice);
+    let second = bring(&first.state, &mut imports, &b, &choice);
+    assert_eq!(second.new, Counts { spaces: 1, folders: 1, pins: 1, ..Counts::default() });
+    let key = &second.run.made.spaces[0];
+    assert_eq!(area(&second.state, key), ["[Docs]", "  https://b.test/"]);
+    let updated = bring(&second.state, &mut imports, &file(&["c", "b"]), &choice);
+    assert_eq!(updated.new, Counts { pins: 1, ..Counts::default() });
+    assert_eq!(area(&updated.state, key).len(), 3);
+    let mut removed = stored(&first.state);
+    removed["spaces"].as_object_mut().unwrap().remove(&first.run.made.spaces[0]);
+    let mut imports = Map::new();
+    keep(&mut imports, &first.records);
+    let other = bring(&library_values(&removed), &mut imports, &b, &choice);
+    assert_eq!(other.new.pins, 1);
+    assert_eq!(other.run.left.n(LeftWhy::Removed), 0);
+}
+
 // ---- the record and the look ----------------------------------------------------------------------------------------
 
 #[test]

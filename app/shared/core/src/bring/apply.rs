@@ -251,10 +251,12 @@ pub fn bring(s: &LibState, imports: &Map<String, Value>, plan: &Plan, choice: &C
     let (instead, into) = (of(&choice.instead), of(&choice.into));
     let opens_in = if browsers::known(&choice.opens_in) { &choice.opens_in } else { browsers::DEFAULT };
 
+    let file = file_space(plan, &runs);
     let taken: Vec<&PlanSpace> = plan
         .spaces
         .iter()
         .filter(|sp| choice.spaces.as_ref().is_none_or(|keys| keys.contains(&sp.key)))
+        .map(|sp| file.as_ref().unwrap_or(sp))
         .filter(|sp| into.is_none_or(|(_, run)| run.chosen.contains(&id_of(&plan.app, &sp.key))))
         .collect();
 
@@ -395,6 +397,58 @@ pub fn bring(s: &LibState, imports: &Map<String, Value>, plan: &Plan, choice: &C
         id
     };
     Done { state, records, id, run, new, other }
+}
+
+/// A bookmarks file chosen without a browser has no profile id. Match a later export by the bookmarks it shares
+/// with a previous one (including links since removed). A different file gets its own space and folders: deleting
+/// one file's space must never keep somebody from bringing in an unrelated file.
+fn file_space(plan: &Plan, runs: &[(String, Run)]) -> Option<PlanSpace> {
+    if plan.app != super::FROM_FILE {
+        return None;
+    }
+    let [sp] = plan.spaces.as_slice() else { return None };
+    fn collect(rows: &[Row], pins: &mut HashSet<String>) {
+        for row in rows {
+            match row {
+                Row::Link(l) => {
+                    pins.insert(id_of(super::FROM_FILE, &l.key));
+                }
+                Row::Folder(f) => collect(&f.rows, pins),
+            }
+        }
+    }
+    let mut pins = HashSet::new();
+    collect(&sp.rows, &mut pins);
+    collect(&sp.other, &mut pins);
+    let previous = runs
+        .iter()
+        .map(|(_, r)| r)
+        .filter(|r| r.app == plan.app && r.undone.is_none())
+        .filter_map(|r| {
+            let (_, key) = r.chosen.first()?.split_once(':')?;
+            let common = r.made.pins.iter().filter(|id| pins.contains(*id)).count();
+            (common > 0).then_some((common, key))
+        })
+        .max_by_key(|(common, _)| *common);
+    let key = match previous {
+        Some((_, key)) => key.to_owned(),
+        None => format!("{}-{}", sp.key, digest(pins.iter().min()?)),
+    };
+    fn scope(rows: &mut [Row], key: &str) {
+        for row in rows {
+            if let Row::Folder(f) = row {
+                f.key = format!("{key}:{}", f.key);
+                scope(&mut f.rows, key);
+            }
+        }
+    }
+    let mut sp = sp.clone();
+    if key != sp.key {
+        sp.key = key;
+        scope(&mut sp.rows, &sp.key);
+        scope(&mut sp.other, &sp.key);
+    }
+    Some(sp)
 }
 
 /// Every id in the library, with its collection as the record names it.
