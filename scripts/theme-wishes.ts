@@ -39,8 +39,8 @@ async function main(argv: string[]) {
   const from = Number(value('from') ?? 0), all = (only ? only.map((n) => WISHES.find(([w, l]) => l === n || w === n) ?? [n, n] as [string, string]) : [...WISHES]).slice(from, Number(value('to') ?? 99));
   const browser = await webkit.launch({ headless: true });
   const drawn = new Map<string, Buffer[]>();
-  try {
-    const jobs = all.flatMap(([, name]) => modes.map((mode) => ({ name, mode })));
+  const draw = async (some: [string, string][]) => {
+    const jobs = some.flatMap(([, name]) => modes.map((mode) => ({ name, mode })));
     await Promise.all(Array.from({ length: 4 }, async () => {
       for (let job = jobs.shift(); job; job = jobs.shift()) {
         const l = READY_LOOKS.find((x) => x.name === job.name)!, stage = await Stage.open(browser, 'blank', job.mode, keptValues(readyTheme(l).values), l.name);
@@ -50,9 +50,18 @@ async function main(argv: string[]) {
         await stage.close();
       }
     }));
-    const row = ([wish, name]: [string, string], ms: Mode[]) => ({ title: `“${wish}”`, line: wordsLine(READY_LOOKS.find((x) => x.name === name)!.words), shots: ms.flatMap((m) => drawn.get(`${name} ${m}`) ?? []) });
-    if (surfaces.length === 1) await sheet(browser, all.map((w) => row(w, modes)), surfaces[0].id === 'sidebar' ? 330 * Math.min(all.length, 7) * modes.length : 2000, value('note') ?? `${all.length} wishes`, join(out, `${value('name') ?? 'windows'}.jpg`), surfaces[0].id === 'sidebar' ? Math.min(all.length, 7) : modes.length > 1 ? 2 : 3);
-    else for (let i = 0; i < all.length; i += 4) for (const m of modes) await sheet(browser, all.slice(i, i + 4).map((w) => row(w, [m])), 2600, `Wishes ${from + i + 1} to ${from + Math.min(all.length, i + 4)}, ${m}`, join(out, `wishes-${Math.floor((from + i) / 4) + 1}.${m}.jpg`));
+  };
+  const row = ([wish, name]: [string, string], ms: Mode[]) => ({ title: `“${wish}”`, line: wordsLine(READY_LOOKS.find((x) => x.name === name)!.words), shots: ms.flatMap((m) => drawn.get(`${name} ${m}`) ?? []) });
+  try {
+    if (surfaces.length === 1) {
+      const bar = surfaces[0].id === 'sidebar', across = Math.min(all.length, 7);
+      await draw(all);
+      await sheet(browser, all.map((w) => row(w, modes)), bar ? 330 * across * modes.length : 2000, value('note') ?? `${all.length} wishes`, join(out, `${value('name') ?? 'windows'}.jpg`), bar ? across : modes.length > 1 ? 2 : 3);
+    } else for (let i = 0; i < all.length; i += 4) { // (Four at a time, each sheet written as it's done.)
+      const four = all.slice(i, i + 4);
+      await draw(four);
+      for (const m of modes) await sheet(browser, four.map((w) => row(w, [m])), 2600, `Wishes ${from + i + 1} to ${from + i + four.length}, ${m}`, join(out, `wishes-${Math.floor((from + i) / 4) + 1}.${m}.jpg`));
+    }
   } finally { await browser.close(); }
 }
 if (process.argv[1]?.endsWith('theme-wishes.ts')) await main(process.argv.slice(2));

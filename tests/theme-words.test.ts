@@ -46,6 +46,10 @@ test('a theme as a line of words comes back as the same theme', () => {
     const again = wordsOf(wordsLine(l.words))!;
     assert.deepEqual(fromWords({ ...again, scene: l.looks }), readyTheme(l), l.name);
   }
+  const said = { ...TEN, foot: 'lights', favorites: 'drops', front: 'glow' }, line = wordsLine(said);
+  assert.match(line, /, lights at the bottom, drops for favorites, glow in front$/);
+  assert.deepEqual(fromWords({ ...wordsOf(line)!, scene: said.scene }), fromWords(said));
+  assert.equal(wordsLine({ ...TEN, foot: 'any', favorites: 'any', front: 'any' }), wordsLine(TEN));
   assert.equal(wordsOf('hello: how are you, my friend'), null);
   assert.equal(wordsOf('no colon here'), null);
 });

@@ -1,11 +1,11 @@
 // A theme from ten words. Somebody says a mood, a place or a thing; an AI (or a ready look, ui/ready-looks.ts) fills in ten
-// words, thirteen at the most; what those mean for a whole window is said here: the taste is this file. So the smallest model makes a theme as
-// carefully made as the largest, and none can make one that can't be read.
+// words, thirteen at the most; what those mean for a whole window is said here: the taste is this file. So the smallest
+// model makes a theme as carefully made as the largest, and none can make one that can't be read.
 //
 // The ten: what it looks like, the color that covers most, the one that stands out, light or dark, letters, corners, room,
-// pattern, tabs, a name. Three more that may be left out: the picture at the bottom, favorites, the tab in front. From them come the rest: what panels are made of, the window's shape, how favorites are drawn,
-// which icons, the face of the space's name. First by what's in the picture (`CUES`), then by the tabs, the pattern and the
-// letters (`WITH`); then the rules between them (`settle`).
+// pattern, tabs, a name. Three more that may be left out: the picture at the bottom, favorites, the tab in front. From them
+// come the rest: what panels are made of, the window's shape, which icons, the face of the space's name. First by what's in
+// the picture (`CUES`), then by the tabs, the pattern and the letters (`WITH`); then the rules between them (`settle`).
 import { ALSO, colorHex, COLOR_NAMES, colorSaid } from './palette.ts';
 import { oklchOf, hexToRgb } from './color.ts';
 import type { MadeValues } from './theme-made.ts';
@@ -204,9 +204,12 @@ export function fromWords(w: Words, wish = ''): Made {
 // ---- a theme as a line of words ----
 
 const LIGHTS: Readonly<Record<string, string>> = { auto: 'light by day', light: 'always light', dark: 'always dark' };
+/** The three words that may be left out, and how a line says where they go. */
+const PLACED = [['foot', 'at the bottom'], ['favorites', 'for favorites'], ['front', 'in front']] as const;
 /** `Sunday Kitchen: cream, cherry, light by day, serif, round, roomy, gingham, cards`: a theme to send in a message. */
 export function wordsLine(w: Words): string {
-  const said = [w.ground, w.accent, LIGHTS[w.light ?? 'auto'] ?? LIGHTS.auto, w.font && w.font !== 'plain' ? w.font : null, w.corners, w.room === 'normal' ? null : w.room, w.pattern === 'none' ? null : w.pattern, w.tabs === 'plain' ? null : w.tabs];
+  const said = [w.ground, w.accent, LIGHTS[w.light ?? 'auto'] ?? LIGHTS.auto, w.font && w.font !== 'plain' ? w.font : null, w.corners, w.room === 'normal' ? null : w.room, w.pattern === 'none' ? null : w.pattern, w.tabs === 'plain' ? null : w.tabs,
+    ...PLACED.map(([k, where]) => (w[k] && w[k] !== 'any' ? `${w[k]} ${where}` : null))];
   return `${w.name ?? 'My Theme'}: ${said.filter(Boolean).join(', ')}`;
 }
 /** The words out of such a line; null when it isn't one (two colors at least, the first thing said). */
@@ -216,7 +219,9 @@ export function wordsOf(line: string): Words | null {
   const parts = m[2].split(/[,;]/).map((x) => x.trim().toLowerCase()).filter(Boolean), out: Partial<Words> & { ground?: string, accent?: string } = {};
   for (const p of parts) {
     const color = colorSaid(p), light = Object.keys(LIGHTS).find((k) => LIGHTS[k] === p || k === p);
+    const placed = PLACED.find(([k, where]) => p.endsWith(` ${where}`) && (WORDS[k] as readonly string[]).includes(p.slice(0, -where.length - 1)));
     if (color && !out.accent) { if (!out.ground) out.ground = color; else out.accent = color; } else if (light) out.light = light;
+    else if (placed) out[placed[0]] = p.slice(0, -placed[1].length - 1);
     else for (const k of ['font', 'corners', 'room', 'pattern', 'tabs'] as const) if (!out[k] && (WORDS[k] as readonly string[]).includes(p)) { out[k] = p; break; }
   }
   return out.ground && out.accent ? { ...out, name: nameSaid(m[1]) ?? undefined } as Words : null;
