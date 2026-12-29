@@ -305,7 +305,7 @@ fn whatever_the_file_says_there_is_an_answer() {
 fn a_plan_can_come_from_the_thread_that_read_it() {
     let plan = std::thread::spawn(|| read(&files()).unwrap()).join().unwrap();
     let s = crate::library::state::LibState::default();
-    let env = crate::bring::apply::Env { now: 1.0, letters: "abc", per_profile: false };
+    let env = crate::bring::apply::Env { now: 1.0, letters: "abc", per_profile: false, keep_personal: false };
     let choice = crate::bring::Choice::all("safari");
     let done = crate::bring::apply::bring(&s, &Default::default(), &plan, &choice, &env);
     let back = done.state.spaces[0].background.as_ref().unwrap();

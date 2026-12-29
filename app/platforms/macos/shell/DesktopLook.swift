@@ -551,7 +551,7 @@ nonisolated enum DockList {
     private static let queue = DispatchQueue(label: "margin.dock-list", qos: .userInitiated)
     // `ifUp`: only while it's on the screen and the pointer isn't in it.
     @MainActor static func forgetsPointer(ifUp: Bool) {
-        guard !PrivateCalls.inTests, AXIsProcessTrusted() else { return }
+        guard !PrivateCalls.inTests, SafariAX.trusted else { return }
         let at = PointerWatch.location
         queue.async {
             guard let pid = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier else { return }

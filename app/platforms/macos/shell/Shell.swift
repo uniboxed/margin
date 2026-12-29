@@ -73,6 +73,12 @@ final class Shell: ExtensionLinkDelegate {
     let data: DataSets
     // The app's own spaces, pins, folders and items (ShellLibrary.swift: margin-core's library object).
     let library: Library
+    let bringing = Bring()
+    let stepCard = StepCard()
+    var startQuietly = false
+    var firstStartEnabled = false
+    var startObserver: Int?
+    var trial = false
     // The pictures its spaces' backgrounds name (BackgroundStore.swift, M2.9 step 7), beside the library.
     let backgrounds: BackgroundStore
     let apps: AppWatch
@@ -220,15 +226,28 @@ final class Shell: ExtensionLinkDelegate {
         var hosted = HostedSession.Options()
         hosted.readyAhead = true
         options.hostedOptions = hosted
-        // (Margin's first Accessibility call, before anything reads whether it's trusted: SafariAX.askOnce.)
-        SafariAX.askOnce()
-        StartTrace.mark("Accessibility asked")
+        // No check, even an unprompted one, before the library says whether the person is new.
+        SafariAX.deferCheck(true)
+        var trial = false
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "MarginFirstStartTrial") {
+            trial = true
+            options.dataRoot = FileManager.default.temporaryDirectory.appendingPathComponent("Margin-Trial-" + UUID().uuidString)
+            options.safariData = nil
+            options.sawBrowser = nil
+            options.setAskBeforeQuit = { _ in }
+        }
+        #endif
         // Chrome's and Edge's copies find the app through its connector (RelayLink.swift): their host files, then its socket.
         let link = SocketLink()
-        link.relay = RelayHub()
-        Connector.installHostFiles()
-        StartTrace.mark("Chrome's and Edge's host files checked")
+        if !trial {
+            link.relay = RelayHub()
+            Connector.installHostFiles()
+            StartTrace.mark("Chrome's and Edge's host files checked")
+        }
         let shell = Shell(link: link, apps: WorkspaceApps(), hotKeys: CarbonHotKeys(), options: options)
+        shell.trial = trial
+        shell.firstStartEnabled = UserDefaults.standard.object(forKey: "MarginFirstStart") as? Bool != false
         if showsWindow { shell.pages.loadsAhead(size: MarginWindowController.centred().size) }
         return shell
     }
@@ -250,8 +269,8 @@ final class Shell: ExtensionLinkDelegate {
     func start() {
         stopped = false
         if !options.harness { SafariDispatch.lastMarker = hostMarkerURL }
-        link.start()
-        if !options.harness {
+        if !trial { link.start() }
+        if !options.harness && !trial {
             hearsSafariSetup()
             briefSettings.readCalendar = { await BriefCalendar.upcoming() }
             briefSettings.activity.start(file: BriefAI.root.appendingPathComponent("brief/memory/activity.json"),
@@ -261,6 +280,7 @@ final class Shell: ExtensionLinkDelegate {
             }
             briefSettings.morning.start(self, defaults: .standard)
         }
+        if !options.harness { Task.detached(priority: .utility) { BringFiles.sweep() } }
         startSafariNames()
         appsStart()
         let pages = options.root ?? OverlayPages.appRoot
@@ -357,6 +377,13 @@ final class Shell: ExtensionLinkDelegate {
         if let hub = link.relay, let warning = Self.unheardPid(connection.key, connection.hello, heard: hub.heardPid) { Diagnostics.warn(warning) }
         links[connection.key] = entry
         options.sawBrowser?(connection.hello.browser)
+        if !options.harness && !trial {
+            let hello = connection.hello
+            UserDefaults.standard.set(true, forKey: "setup.linked." + hello.browser)
+            if let folder = profilesOf(hello.browser).info[hello.profile]?.browserId, !folder.isEmpty {
+                library.bring("linked", ["browser": hello.browser, "profile": hello.profile, "folder": folder])
+            }
+        }
         apps.start()
         if connection.hello.browser == "safari" { safariCopyLinked() }
         // (Every browser's: the core imports a copy's stored set once, at its first link-up since: copy_set.rs.)

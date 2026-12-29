@@ -70,7 +70,7 @@ test('the app host: the state from the hello, in the pages\' shape, drawable', (
   const { features: { pageToolbar, ...features }, ...platform } = host.platform;
   assert.deepEqual(platform, { browser: 'safari', os: 'mac', app: true, browsers: PAGE_BROWSERS });
   // What Settings offers: the build's profile (Safari's in dist/app), as the new-tab page gave it.
-  assert.deepEqual(Object.keys(features).sort(), ['appDock', 'appSearch', 'ask', 'bareCards', 'blockGestures', 'briefAi', 'browserChoice', 'defaultBrowser', 'easelFiles', 'fillsPanes', 'haptics', 'history', 'importThemes', 'liveResize', 'madeThemes', 'mediaFolders', 'nestedTabs', 'newSplit', 'newTabHint', 'openAtSignIn', 'pip', 'privateWindows', 'quickWindows', 'saveMemory', 'search', 'shortcuts', 'sleepTabs', 'spaceThemes', 'spaceTransitions', 'splitPanes', 'themeChanges', 'themeScheme', 'themeStore', 'userThemes', 'windowLook']);
+  assert.deepEqual(Object.keys(features).sort(), ['appDock', 'appSearch', 'ask', 'bareCards', 'blockGestures', 'briefAi', 'browserChoice', 'defaultBrowser', 'easelFiles', 'fillsPanes', 'firstStart', 'haptics', 'history', 'importThemes', 'importing', 'liveResize', 'madeThemes', 'mediaFolders', 'nestedTabs', 'newSplit', 'newTabHint', 'openAtSignIn', 'pip', 'privateWindows', 'quickWindows', 'saveMemory', 'search', 'shortcuts', 'sleepTabs', 'spaceThemes', 'spaceTransitions', 'splitPanes', 'themeChanges', 'themeScheme', 'themeStore', 'userThemes', 'windowLook']);
   assert.equal(features.shortcuts, null, 'no shortcut defaults said in this hello: none (the core says them: tests/shortcut-defaults.test.ts)');
   assert.equal(features.nestedTabs, false);
   assert.equal(createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features.nestedTabs, true);
@@ -1741,4 +1741,23 @@ test('what Margin’s window on the Mac reads itself, before the core, comes to 
   const view = [...shell('OverlayWebView.swift', 'switch op {', 'default:').matchAll(/case "(\w+)":/g)].map((m) => m[1]);
   assert.ok(window.length >= 5 && view.length >= 5, 'both lists read');
   for (const op of [...window, ...view]) assert.ok(kept.has(op), `${op} is read by the window: it belongs in overlay.ts's OWN_BODY`);
+});
+
+test('Set Up only in the app, with a known request and no path or plan from the page', () => {
+  const b = bridge();
+  const host = createAppHost({ hello: hello({ host: 'app-window', marginPage: 'start' }), post: b.post });
+  assert.equal(host.marginPage, 'start');
+  assert.equal(host.perform('import.look', { from: 'chrome', path: '/tmp', plan: {} }), true);
+  assert.deepEqual(b.posts.at(-1)?.arg, { from: 'chrome' });
+  assert.equal(host.perform('import.pick', { from: '../../folder' }), false);
+  assert.equal(host.perform('import.file', {}), false);
+  assert.equal(host.perform('import.run', { look: 'a', opensIn: 'chrome', take: { spaces: [1] } }), false);
+  const overlay = createAppHost({ hello: hello({}), post: b.post });
+  assert.equal(overlay.perform('import.first', { from: 'chrome' }), false);
+  const seen: string[] = [];
+  const off = host.onImport!(msg => seen.push(msg.step));
+  host.receive({ type: 'import', step: 'sources', rows: [] });
+  off();
+  host.receive({ type: 'import', step: 'stopped' });
+  assert.deepEqual(seen, ['sources']);
 });

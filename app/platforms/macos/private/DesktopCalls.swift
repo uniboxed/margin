@@ -52,7 +52,7 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
     // Whether Margin may press Mission Control's buttons. (From 27.3 a person can allow it for some apps only: Apple's own check,
     // by its key's text, for an Xcode before that. Its answer holds for now only.)
     static var allowed: Bool {
-        guard AXIsProcessTrusted() else { return false }
+        guard SafariAX.trusted else { return false }
         guard #available(macOS 27.3, *) else { return true }
         return AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionTargetBundleIdentifier": "com.apple.WindowManager"] as CFDictionary)
     }

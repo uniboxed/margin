@@ -440,6 +440,7 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
   }
   // The browser web pages open in, and what each browser needs (Margin.app on the Mac: `features.browserChoice`).
   if (f.browserChoice) list.push(...browserFields(s, status, !!f.privateWindows));
+  if (f.importing) list.push(field({ id: 'importBrowser', kind: 'button', title: 'Bring things from another browser', label: 'Import…', help: 'Spaces, pinned tabs and bookmarks. Passwords stay where they are.' }));
   // The active theme's own settings: after Margin's, under their own heading, so they don't read as Margin's.
   list.push(...themeOwnFields(s, ui.theme ?? null));
   // Keyboard shortcuts: recorded by pressing them. Their defaults are the core's for this OS (`features.shortcuts`):
@@ -480,25 +481,12 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
 // here get one line each. The needs are one table for every browser (BROWSER_NEEDS); a browser that doesn't have one
 // (Safari: no host file, no toolbar setting Margin reads) leaves it out of what it says.
 
-/** One browser as Margin.app says it (`browserSetup.browsers[]`); a fact it doesn't say is left out. */
-export type BrowserFacts = {
-  id: string, name: string, short?: string, installed: boolean,
-  running?: boolean, outside?: boolean, linked?: boolean,
-  extension?: 'on' | 'off' | 'missing' | 'unknown', profiles?: number,
-  hostFile?: 'ok' | 'missing' | 'other',
-  /** Margin is added to it from a file (Firefox's .xpi), not from a folder. */
-  fromFile?: boolean,
-  /** Margin in it may run on every website (Safari's, as its copy said it last). */
-  sites?: boolean,
-};
+import { BROWSER_IDS, BROWSER_NEEDS, FIX_ACTIONS, accessStep, browserList, type BrowserFacts, type BrowserFix } from './browsers/steps.ts';
+export { BROWSER_NEEDS, browserList, type BrowserFacts, type BrowserFix } from './browsers/steps.ts';
 /** Margin's own permission to place other apps' windows (`browserSetup.access`): given, or where macOS keeps it. */
-export const ACCESS_KINDS = ['on', 'accessibility', 'protection'] as const;
+export const ACCESS_KINDS = ['on', 'accessibility', 'protection', 'off', 'some', 'again'] as const;
 export type Access = typeof ACCESS_KINDS[number];
 export const accessOf = (settings: any): Access | null => { const a = settings?.browserSetup?.access; return (ACCESS_KINDS as readonly unknown[]).includes(a) ? a : null; };
-const ACCESS_HOW: Record<Exclude<Access, 'on'>, string> = {
-  accessibility: 'macOS asks for your permission first. In System Settings, open Privacy & Security, then Accessibility, and turn on Margin.',
-  protection: 'macOS asks for your permission first. In System Settings, open Privacy & Security, then System & App Protection Override, and allow Margin for every app.',
-};
 export const BROWSER_CHOICE = 'webBrowser';
 /** The browser private windows open in (margin-core session/private.rs `private_browser`); nothing kept: as web pages. */
 export const PRIVATE_CHOICE = 'privateBrowser';
@@ -506,83 +494,9 @@ const SAME_BROWSER = 'same';
 export const BROWSER_GROUP = 'browserGroup:';
 export const BROWSER_NEED = 'browserNeed:';
 export const BROWSER_FIX = 'browserFix:';
-const BROWSER_IDS = /^[a-z]{2,12}$/;
-const FIX_ACTIONS = ['register', 'extensions', 'quit', 'access'] as const;
-export type BrowserFix = typeof FIX_ACTIONS[number];
-
-type Need = {
-  id: string,
-  /** Whether this browser says this fact at all (none: the need isn't one of its). */
-  applies: (b: BrowserFacts) => boolean,
-  ok: (b: BrowserFacts) => boolean,
-  /** The step, when it isn't met: what to do, and how or why. */
-  step: (b: BrowserFacts) => string,
-  how: (b: BrowserFacts) => string,
-  fix?: { action: BrowserFix, label: string },
-};
-/** What a browser needs to work in Margin, in the order it's set up: `{name}` its name, `{short}` its short one. */
-export const BROWSER_NEEDS: readonly Need[] = Object.freeze([
-  {
-    id: 'installed', applies: () => true, ok: (b) => b.installed,
-    step: () => 'Install {name}', how: () => 'It isn’t on this Mac.',
-  },
-  {
-    id: 'hostFile', applies: (b) => b.hostFile != null, ok: (b) => b.hostFile === 'ok',
-    step: () => 'Connect {short} to Margin',
-    how: (b) => b.hostFile === 'other' ? '{short} is connected to another copy of Margin.' : 'It lets the two reach each other.',
-    fix: { action: 'register', label: 'Connect {short}' },
-  },
-  {
-    // (Linked: added and on, whatever its profiles' files say, as with a profile kept in a folder of its own.)
-    id: 'extension', applies: (b) => b.extension != null, ok: (b) => b.extension === 'on' || b.linked === true,
-    step: (b) => b.extension === 'off' ? 'Turn on Margin in {short}' : b.extension === 'unknown' ? 'Check that Margin is in {short}' : 'Add Margin to {short}',
-    how: (b) => b.extension === 'off' ? 'It’s there, but turned off. Turn it on in {short}’s list of extensions.'
-      : b.extension === 'unknown' ? 'Margin couldn’t read {short}’s extensions. Make sure Margin is there and turned on.'
-      : b.fromFile ? 'In {short}’s list of extensions, open the gear menu, choose Install Add-on From File, and pick the firefox-extension file that came with Margin.'
-      : 'In {short}’s list of extensions, turn on Developer mode, choose Load unpacked, and pick the chromium-extension folder that came with Margin.',
-    fix: { action: 'extensions', label: 'Open {short}’s Extensions' },
-  },
-  {
-    id: 'sites', applies: (b) => b.sites != null, ok: (b) => b.sites === true,
-    step: () => 'Allow Margin on every website', how: () => 'In {short}’s Settings, open Extensions, select Margin, choose Edit Websites, and allow it on all of them.',
-    fix: { action: 'extensions', label: 'Open {short}’s Extension Settings' },
-  },
-  {
-    id: 'outside', applies: (b) => b.outside != null, ok: (b) => b.outside !== true,
-    step: () => 'Quit {short}', how: () => 'It’s open outside Margin. Margin opens it again when it shows a page.',
-    fix: { action: 'quit', label: 'Quit {short}' },
-  },
-  {
-    // (Only while it runs: one that isn't open connects as Margin opens it for a page.)
-    id: 'linked', applies: (b) => b.linked != null && b.running === true, ok: (b) => b.linked === true,
-    step: () => 'Wait for {short}', how: () => 'It’s open but hasn’t connected to Margin yet. If it doesn’t, quit it and open a page in Margin.',
-  },
-] satisfies Need[]);
-
 function browserText(text: string, b: BrowserFacts) {
   const name = themeText(b.name, 40) || b.id;
   return text.replaceAll('{name}', name).replaceAll('{short}', themeText(b.short ?? '', 20) || name);
-}
-
-/** The browsers Margin.app says, each only with the facts it gave and their kinds as they should be. */
-export function browserList(setup: unknown): BrowserFacts[] {
-  const list = (setup as { browsers?: unknown } | null)?.browsers;
-  if (!Array.isArray(list)) return [];
-  const out: BrowserFacts[] = [];
-  const one = <T extends string>(v: unknown, ok: readonly T[]) => (ok.includes(v as T) ? v as T : undefined);
-  for (const b of list.slice(0, 8)) {
-    if (!b || typeof b !== 'object' || typeof b.id !== 'string' || !BROWSER_IDS.test(b.id) || out.some((o) => o.id === b.id)) continue;
-    const facts: BrowserFacts = { id: b.id, name: typeof b.name === 'string' ? b.name : b.id, installed: b.installed === true };
-    if (typeof b.short === 'string') facts.short = b.short;
-    for (const k of ['running', 'outside', 'linked', 'fromFile', 'sites'] as const) if (typeof b[k] === 'boolean') facts[k] = b[k];
-    const ext = one(b.extension, ['on', 'off', 'missing', 'unknown'] as const);
-    if (ext) facts.extension = ext;
-    if (Number.isInteger(b.profiles) && b.profiles >= 0) facts.profiles = b.profiles;
-    const host = one(b.hostFile, ['ok', 'missing', 'other'] as const);
-    if (host) facts.hostFile = host;
-    out.push(facts);
-  }
-  return out;
 }
 
 /** Settings › Browsers' fields: the choice, the steps the chosen one still needs, and a line for each other one here. */
@@ -595,7 +509,8 @@ function browserFields(s: any, status: Record<string, { text: string, error?: bo
   const access = accessOf(s);
   if (access && access !== 'on') {
     const id = `${BROWSER_FIX}margin:access`;
-    out.push(field({ id, kind: 'button', title: 'Let Margin show your apps and pages', label: 'Open System Settings', status: status[id]?.text ?? ACCESS_HOW[access], error: !!status[id]?.error }));
+    const step = accessStep(access, s.browserSetup.accessName);
+    out.push(field({ id, kind: 'button', title: step.title, label: step.button, status: status[id]?.text ?? step.how, error: !!status[id]?.error }));
   }
   const nameOf = (b: BrowserFacts) => themeText(b.name, 40) || b.id;
   // (Not connected is what comes of another one missing: said alone.)
@@ -729,7 +644,7 @@ const SETTINGS_GROUPS: Readonly<Record<SettingsCategory, readonly Placed[]>> = O
     { id: 'shortcuts', label: '', fields: ['shortcutsHelp', ...Object.keys(SHORTCUT_FIELDS)] },
     { id: 'appShortcuts', label: 'Tabs and Addresses', fields: [...Object.keys(APP_SHORTCUT_FIELDS), 'resetShortcuts'] },
   ],
-  browser: [{ id: 'browsers', label: '', fields: [`${BROWSER_FIX}margin:access`, BROWSER_CHOICE, PRIVATE_CHOICE, new RegExp(`^(${BROWSER_GROUP}|${BROWSER_NEED}|${BROWSER_FIX})`)] }],
+  browser: [{ id: 'browsers', label: '', fields: [`${BROWSER_FIX}margin:access`, BROWSER_CHOICE, PRIVATE_CHOICE, 'importBrowser', new RegExp(`^(${BROWSER_GROUP}|${BROWSER_NEED}|${BROWSER_FIX})`)] }],
   apps: [
     { id: 'dockGroup', label: '', fields: ['hideAppsFromDock'] },
     { id: 'quitGroup', label: 'When Margin quits', fields: ['appsAtQuit', 'askBeforeQuit'] },

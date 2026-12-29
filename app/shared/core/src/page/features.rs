@@ -72,6 +72,8 @@ features! {
     /// Edit Theme and a theme's list of changes, in that panel (library/changes.rs, app/shared/ui/theme-edit/). On no
     /// OS yet.
     ThemeChanges = "themeChanges",
+    Importing = "importing",
+    FirstStart = "firstStart",
 }
 
 /// The features' names as the hello has them: a JSON list.

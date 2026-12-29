@@ -509,6 +509,48 @@ impl DataStore {
         self.cache.get(p)
     }
 
+    /// Before the app seeds or imports anything. An empty directory is a new library. A directory we
+    /// could not enumerate, a failed manifest or a lost spaces collection must never look like one.
+    pub(crate) fn readable_library(&mut self, p: &DataProfile) -> bool {
+        // Opening the store first rolls back an interrupted import. Inspect the files as restored,
+        // never the empty or half-written directory it may have left behind.
+        let _ = self.load(p);
+        if self.recovery_error.is_some() || self.unusable.contains(p) {
+            return false;
+        }
+        let dir = self.directory(p);
+        let items = dir.join("items");
+        let exists = |path: &Path| path.try_exists().unwrap_or(true);
+        let manifest = dir.join("set.json");
+        let mut any = exists(&manifest) || exists(&bak_of(&manifest));
+        let mut named_spaces = false;
+        let mut has_content = false;
+        match fs::read_dir(&items) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => (),
+            Err(_) => return false,
+            Ok(files) => {
+                for entry in files {
+                    let Ok(entry) = entry else { return false };
+                    let name = entry.file_name();
+                    let name = name.to_string_lossy();
+                    let Some(key) = name.trim_end_matches(".bak").strip_suffix(".json") else { continue };
+                    any = true;
+                    named_spaces |= key == "spaces";
+                    has_content |= matches!(key, "pins" | "folders" | "tabs" | "favorites");
+                }
+            }
+        }
+        if !any {
+            return true;
+        }
+        let Some(stored) = self.load(p) else { return false };
+        (!named_spaces && !has_content) || stored.set.collections().iter().any(|c| c == "spaces")
+    }
+
+    pub(crate) fn different_format(&self, p: &DataProfile) -> bool {
+        self.unusable.contains(p)
+    }
+
     fn read(&mut self, p: &DataProfile) -> Option<Stored> {
         if self.unusable.contains(p) || self.recovery_error.is_some() {
             return None;
