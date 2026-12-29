@@ -47,7 +47,7 @@ import { menuItems } from './behaviors/menu-items.ts';
 import * as V from '../../../extension/shared/view.ts';
 import { createSwitching, NEW_TAB, opensNewTab } from '../../../extension/shared/switching.ts';
 import { installPalette } from './behaviors/palette.ts';
-import { installPeek } from './behaviors/peek.ts';
+import { installPeek, type PeekKept } from './behaviors/peek.ts';
 import { installCard } from './behaviors/card.ts';
 import { installResize } from './behaviors/resize.ts';
 import { installMenus } from './behaviors/menus.ts';
@@ -149,7 +149,7 @@ export type Rt = {
   switching: ReturnType<typeof createSwitching>,
   readonly lastToggle: { folderId: string, wasOpen: boolean, at: number } | null,
   setThemeSettings(values: Record<string, any> | null, options?: { live?: boolean }): void,
-  busy: (except?: unknown) => boolean,
+  busy: (...except: unknown[]) => boolean,
   listen(target: EventTarget, type: string, fn: (e: any) => void, options?: boolean | AddEventListenerOptions): void,
   later(fn: () => void, ms: number): ReturnType<typeof setTimeout>,
   cancel(id: ReturnType<typeof setTimeout> | null | undefined): void,
@@ -209,12 +209,14 @@ export type Rt = {
  * pill and notice); `onSwitchRun`: each chain of switches as it ends, with a
  * host whose UI stays on screen (shared/switching.ts SwitchRun: Margin.app's log)
  */
-export function createRuntime({ host, theme, container, ui: start = {}, onWarn, log, onSwitchSlow, onSwitchFailed, onPalette, onSwitching, onSwitchRun, openPalette, addSplit, onGround, onTopGround, onPanel, materials, themeComing, settingsView, next = null, still = false }: {
+export function createRuntime({ host, theme, container, ui: start = {}, onWarn, log, onSwitchSlow, onSwitchFailed, onPalette, onSwitching, onSwitchRun, openPalette, addSplit, onGround, onTopGround, onPanel, materials, themeComing, settingsView, next = null, still = false, peek = null }: {
   host: Host,
   /** The spaces of other themes, each drawn in its own to come in once it has slid in (host/overlay.ts); none: its own is drawn after. */
   next?: NextSpaces | null,
   /** A still drawing: the theme as it is on screen, nothing listened to, drawn again only when its owner says (`render`, `setUi`). */
   still?: boolean,
+  /** The sidebar out over the page as the runtime before had it (another theme drawn in its place): `sidebar.kept`. */
+  peek?: PeekKept | null,
   settingsView?: SettingsView | null,
   /**
    * Whether a space's own theme (its id) is still to be drawn here: the host's last one isn't it, or one is being drawn
@@ -250,7 +252,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   materials?: (on: boolean) => Promise<unknown>,
 }) {
   // (Always with a palette: closed, or as it's open.)
-  let ui: Ui = { sidebar: null, palette: CLOSED_PALETTE, menu: null, editing: null, editor: null, notice: null, prompt: null, toast: null, focused: true, switchingTo: null, newTabPending: false, opening: null, ...start };
+  let ui: Ui = { sidebar: null, palette: CLOSED_PALETTE, menu: null, editing: null, editor: null, notice: null, prompt: null, toast: null, focused: true, switchingTo: null, newTabPending: false, opening: null, ...start, ...(peek ? { sidebar: 'peek' as const } : {}) };
   let vm: ViewModel | null = null;
   let drawn: ViewModel | null = null;
   let chosenRow: string | null = null;
@@ -2569,7 +2571,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       render();
     },
     /** Anything under way that a sidebar out over the page waits for (sidebar.js isBusy). */
-    busy: (except: unknown = null) => list.some((b) => b !== except && b.busy?.()),
+    busy: (...except: unknown[]) => list.some((b) => !except.includes(b) && b.busy?.()),
     /** A listener, removed with the runtime. */
     listen(target: EventTarget, type: string, fn: (e: any) => void, options?: boolean | AddEventListenerOptions) {
       if (still) return;
@@ -2605,7 +2607,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     selection: installTabSelection(rt, copyText),
     press: installPress(rt),
     palette: installPalette(rt),
-    peek: installPeek(rt),
+    peek: installPeek(rt, peek),
     card: installCard(rt),
     resize: installResize(rt),
     hover: installHover(rt),
@@ -2718,16 +2720,17 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
      * The pointer over the page, from a host whose page gets its events (the
      * in-page host: the document's mousemove; the app: its window's), in the
      * container's coordinates: a hidden sidebar's reveal edge (m-peek).
+     * `held`: a button is down.
      * */
-    pointer: (point: { x: number, y: number }) => behaviors.peek.pagePointer(point),
+    pointer: (point: { x: number, y: number, held?: boolean }) => behaviors.peek.pagePointer(point),
     // The panel can paint CSS hover while another app has focus. Give dwell
     // handlers the same target changes, without synthesizing pointer events.
     hostHover(target: Element | null, refresh = false) {
       if (!destroyed) behaviors.hover.hostHover(target, refresh);
     },
     resetDrag: () => behaviors.drag.reset(),
-    /** The pointer left the window (`x`, `y`: where it was last). */
-    pointerLeft: (point: { x: number; y: number; }) => behaviors.peek.pageLeft(point),
+    /** The pointer is out of the window (`x`, `y`: where), or `gone`: nowhere over it (behaviors/peek.ts `pageLeft`). */
+    pointerLeft: (point: { x: number; y: number; gone?: boolean }) => behaviors.peek.pageLeft(point),
     /**
      * The sidebar out over the page by the host's word: `hover` (as the
      * pointer at the edge does), `toggle` (the show/hide key: it stays until
@@ -2741,6 +2744,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       flash: (ms: number) => behaviors.peek.flash(ms),
       /** How it's out now: 'hover' | 'toggle' | 'flash' | null. */
       reason: () => behaviors.peek.reason(),
+      /** A press on the page, or anywhere out of Margin: out over the page, it goes. */
+      pressedAway: () => behaviors.peek.pressedAway(),
+      /** How it's out, for the runtime drawn next in this one's place (`createRuntime` `peek`). */
+      kept: () => behaviors.peek.kept(),
       /** Out over the page (not docked). */
       out: () => vm?.window.sidebar === 'peek',
     },

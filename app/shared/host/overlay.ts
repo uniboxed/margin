@@ -962,13 +962,15 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   // the page's own again.)
   nextSpaces?.taking(id);
   const again = !!runtime;
+  // (The sidebar out over the page stays so, by the same rules: a space of another theme chosen in it, the pointer still on it.)
+  const peek = runtime?.sidebar.kept() ?? null;
   runtime?.destroy();
   const before = theme;
   theme = loaded;
   if (!previewing && !fallback && theme) keepTheme(pkg, theme);
   letGoTheme(before);
   runtime = createRuntime({
-    host, theme, container: document, ui: keep, settingsView, next: previewing ? null : makeNextSpaces(), onWarn: (message) => log('warn', message),
+    host, theme, container: document, ui: keep, peek, settingsView, next: previewing ? null : makeNextSpaces(), onWarn: (message) => log('warn', message),
     // A space's own theme still to come: the app's last isn't it (it sends one as it changes, after the state that
     // shows it), or one is being drawn. Not while a theme is previewed: the app's isn't the one drawn.
     ...(previewing ? {} : { themeComing: (id: string) => pendingTheme?.id !== id || swapsPending > 0 }),
@@ -2015,10 +2017,10 @@ function onMessage(msg: any) {
       setReconnecting(msg.state === 'reconnecting');
       return;
     case 'pointer':
-      runtime?.pointer({ x: Number(msg.x), y: Number(msg.y) });
+      runtime?.pointer({ x: Number(msg.x), y: Number(msg.y), held: msg.held === true });
       return;
     case 'pointerLeft':
-      runtime?.pointerLeft({ x: Number(msg.x), y: Number(msg.y) });
+      runtime?.pointerLeft({ x: Number(msg.x), y: Number(msg.y), gone: msg.gone === true });
       return;
     case 'pressOutside':
       leaveHover();
@@ -2028,6 +2030,7 @@ function onMessage(msg: any) {
       // A press on the page or another app: the palette goes, the field lets go of the keyboard.
       runtime?.closePalette();
       letGo();
+      runtime?.sidebar.pressedAway();
       return;
     case 'blur':
       leaveHover();

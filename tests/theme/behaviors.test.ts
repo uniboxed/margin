@@ -229,7 +229,8 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await page.mouse.move(900, 450);
         await wait(() => (globalThis as any).peekTimes.hiddenAt > 0);
         const times = await ev(() => (globalThis as any).peekTimes as { movedAt: number, hiddenAt: number });
-        assert.ok(times.hiddenAt - times.movedAt >= 250, `hidden after the delay, not at once (${Math.round(times.hiddenAt - times.movedAt)} ms)`);
+        assert.ok(times.hiddenAt - times.movedAt >= 130, // (peek.ts HIDE_DELAY_MS, 150)
+          `hidden after the delay, not at once (${Math.round(times.hiddenAt - times.movedAt)} ms)`);
         // Back over it before the delay: it stays out.
         await page.mouse.move(3, 450, { steps: 2 });
         await wait(() => T.rtVmFull().sidebar === 'peek');

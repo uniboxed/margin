@@ -1197,7 +1197,7 @@ export function installToolbar(rt: Rt) {
     rt.win.setTimeout(() => { if (!rt.destroyed) run(); }, 0);
   }
 
-  return { beforeLayout, afterRender, wantsBar, hold, close, busy: () => !!panel, destroy() {
+  return { beforeLayout, afterRender, wantsBar, hold, close, busy: () => !!panel, hangsFrom: () => anchor, destroy() {
     offTint?.(); offHistory?.(); warnings.stop(); close(); unplace(); watcher = null;
     lookWatch = null;
     darkQuery?.removeEventListener?.('change', lookChanged);
