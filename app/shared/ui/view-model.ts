@@ -102,8 +102,8 @@ export type UiState = {
   picker?: PickerUi | null,
   editing?: { kind: 'space' | 'folder' | 'tab' | 'pin' | 'favorite', id: string | number } | null,
   // (`fresh`: a space just made, shown once it's saved, gone if it's cancelled: `before`, the one shown till then;
-  // `colored`: a swatch pressed; `profile`: the one picked.)
-  editor?: { spaceId?: string, name: string, emoji: string, color: string, colored?: boolean, theme?: string, profile?: string, fresh?: boolean, before?: string } | null,
+  // `ownColor`: its swatch when the editor opened; `colored`: a swatch pressed; `profile`: the one picked.)
+  editor?: { spaceId?: string, name: string, emoji: string, color: string, ownColor?: string, colored?: boolean, theme?: string, profile?: string, fresh?: boolean, before?: string } | null,
   newTabPending?: boolean,
   opening?: { title: string, url: string, from: number | null } | null,
   notice?: { id: string, text: string, actions?: { id: string, label: string, primary?: boolean }[] } | null,
@@ -1203,7 +1203,7 @@ function fresh(input: ViewModelInput): ViewModel {
       name: String(ui.editor.name ?? ''),
       emoji: String(ui.editor.emoji ?? ''),
       color: String(ui.editor.color ?? ''),
-      colors: swatches(ui.editor.color, edited.color), ...profiles, hasProfiles: profiles.count > 1,
+      colors: swatches(ui.editor.color, ui.editor.ownColor ?? edited.color), ...profiles, hasProfiles: profiles.count > 1,
       themes: choices.map((c) => ({ ...c, selected: c.id === editorTheme })),
       hasThemes: choices.length > 0,
       theme: editorTheme,

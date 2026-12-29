@@ -68,7 +68,9 @@ export function installEditor(rt: Rt) {
     // (The Library over the sidebar: edited on the space's card in its Spaces, else the Library goes.)
     if (rt.ui.library?.open && rt.ui.library.section !== 'spaces') rt.behaviors.ends?.closeLibrary();
     focusName = true;
-    rt.setUi({ editor: { spaceId, name: space.name ?? '', emoji: space.emoji ?? '', color: space.color ?? '', fresh, before } });
+    // Keep the same eight swatches while this form is open, even as an earlier preview or save catches up.
+    const color = space.color ?? '';
+    rt.setUi({ editor: { spaceId, name: space.name ?? '', emoji: space.emoji ?? '', color, ownColor: color, fresh, before } });
     return true;
   }
   // `saved`: kept, else a space just made is gone again (unless something was opened in it meanwhile). `left`: another space
@@ -152,7 +154,7 @@ export function installEditor(rt: Rt) {
       const color = rt.vm?.editor?.colors.find((c) => c.id === id)?.color;
       if (!e?.spaceId || !color) return false;
       // (The one the space has, chosen again: as it was, its own colours too.)
-      const colored = color !== spaceOf(e.spaceId)?.color;
+      const colored = color !== (e.ownColor ?? spaceOf(e.spaceId)?.color);
       rt.setUi({ editor: { ...e, color, colored } });
       showColor(e.spaceId, colored ? color : null);
       return true;

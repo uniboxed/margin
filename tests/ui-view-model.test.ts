@@ -341,6 +341,17 @@ test('a space\'s color picked for a background it isn\'t shown with any more: it
   assert.deepEqual(at({ painted: true }, { editor }), ['#00a3a3', '#00a3a3', '#00a3a3'], 'one pressed in the space editor: seen at once');
 });
 
+test('Edit Space keeps its own color among the choices while another color is still drawn ahead', () => {
+  const state = smallState();
+  const editor = { spaceId: 'home', name: 'Home', emoji: '', color: '#0a7d6c', ownColor: '#0a7d6c' };
+  const colors = (color: string) => build(state, { editor: { ...editor, color } }).editor!.colors;
+  const own = colors(editor.color);
+  assert.deepEqual(own.filter((c) => c.selected).map((c) => c.label), ['Its own color']);
+  const other = own.find((c) => !c.selected)!;
+  assert.deepEqual(colors(other.color).filter((c) => c.selected).map((c) => c.color), [other.color]);
+  assert.deepEqual(colors(other.color).map((c) => c.color), own.map((c) => c.color));
+});
+
 test('Margin\'s own words: the menu\'s and the editor\'s labels, a notice\'s and a prompt\'s text and buttons (themes bind them)', () => {
   const state = smallState();
   const vm = build(state, { menu: { kind: 'tab', id: 12, x: 4, y: 5 }, editor: { spaceId: 'home', name: 'Home', emoji: '🏠', color: '#6c5ce7' },
