@@ -5,6 +5,7 @@
 .adwaita .favorite-tile:hover { background: var(--hover); }
 .adwaita .favorite-tile:is(.m-pressed, :active) { background: var(--press); }
 .adwaita .favorite-tile.active { background: var(--active); }
+@media (prefers-contrast: more) { .adwaita .favorite-tile.active { outline: 1.5px solid currentColor; outline-offset: -1.5px; } }
 .adwaita .favorite-tile:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .adwaita .favorite-tile .avatar { flex: none; width: 16px; height: 16px; border-radius: 4px; object-fit: contain; }
 .adwaita .favorite-tile .avatar.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; }

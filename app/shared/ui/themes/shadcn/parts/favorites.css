@@ -6,6 +6,7 @@
 .shadcn .favorite-tile::before { content: ""; position: absolute; inset: 3px; border-radius: 6px; }
 .shadcn .favorite-tile:hover::before { background: var(--hover); }
 .shadcn .favorite-tile.active::before { --more: light-dark(transparent, rgb(255 255 255 / 8%)); background: linear-gradient(var(--more), var(--more)), var(--active); }
+@media (prefers-contrast: more) { .shadcn .favorite-tile.active::before { outline: 1.5px solid currentColor; outline-offset: -1.5px; } }
 .shadcn .favorite-tile:focus-visible { outline: none; }
 .shadcn .favorite-tile:focus-visible::before { outline: 2px solid var(--ring); }
 .shadcn .favorite-tile .avatar { position: relative; width: 16px; height: 16px; border-radius: 4px; }
