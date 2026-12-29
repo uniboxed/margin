@@ -9,9 +9,14 @@
 .teenage-engineering .mini-player:has(.mini-card + .mini-card):not(:hover, :has(:focus-visible))::before { content: ""; position: absolute; z-index: -1; inset: -5px 6px auto; height: 10px; border-radius: 3px 3px 0 0; background: var(--glass); box-shadow: var(--tile); }
 .teenage-engineering .mini-player:is(:hover, :has(:focus-visible)) .mini-deck:has(.mini-card + .mini-card) { box-shadow: var(--tile), 0 -8px 20px rgb(0 0 0 / 26%); }
 .teenage-engineering .mini-info { position: absolute; left: 0; bottom: 0; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: calc(100% - 45px); height: 44px; padding: 0 9px; background: var(--glass); box-shadow: var(--glass-edge); color: var(--glass-ink); text-align: left; }
+.teenage-engineering .mini-card:is(:hover, :has(:focus-visible)) .mini-info { padding-right: 38px; }
 .teenage-engineering .mini-info:hover { background: var(--glass-hover); }
 .teenage-engineering .te-reel { flex: none; width: 30px; height: 30px; }
 .teenage-engineering .te-reel svg { display: block; width: 30px; height: 30px; fill: none; stroke: var(--glass-ink); stroke-width: 1; }
+@container te (max-width: 185px) {
+  .teenage-engineering .mini-info { padding-left: 6px; gap: 5px; }
+  .teenage-engineering .te-reel, .teenage-engineering .te-reel svg { width: 20px; height: 20px; }
+}
 .teenage-engineering .mini-card.paused .te-reel svg { stroke: var(--glass-dim); }
 .teenage-engineering .mini-text { flex: 1; min-width: 0; display: grid; }
 .teenage-engineering .mini-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 400; line-height: 16px; }

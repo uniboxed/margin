@@ -1,10 +1,9 @@
 /* The pads: each a dark rubber key in a tile, its number in the corner and a lamp across from it. The lamp is orange for the one
    in front, pale for one that's open. */
-.teenage-engineering .margin-sidebar .favorites { flex: none; display: grid; grid-template-columns: repeat(var(--fav-cols, 4), minmax(0, 1fr)); grid-auto-rows: var(--k-tile); gap: var(--k-tile-gap); counter-reset: te-fav; }
-.teenage-engineering .margin-sidebar .favorites:has(.favorite-tile:nth-of-type(22)) { overflow-y: auto; max-height: calc(5.5 * (var(--k-tile) + var(--k-tile-gap))); scrollbar-width: none; }
+.teenage-engineering .margin-sidebar .favorites { flex: none; display: grid; grid-template-columns: repeat(var(--fav-cols, 4), minmax(0, 1fr)); grid-auto-rows: var(--k-tile); gap: var(--k-tile-gap); background: var(--face); box-shadow: var(--tile); counter-reset: te-fav; overflow-y: auto; max-height: min(30vh, 5.5 * (var(--k-tile) + var(--k-tile-gap))); overscroll-behavior: contain; scrollbar-width: none; }
 .teenage-engineering .margin-sidebar .favorite-tile { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center; gap: 9px; min-width: 0; height: var(--k-tile); background: var(--face); box-shadow: var(--tile); color: var(--pad-ink); cursor: default; text-decoration: none; counter-increment: te-fav; }
 .teenage-engineering .margin-sidebar .te-pad { position: absolute; z-index: -1; inset: 4px; border-radius: 5px; background: var(--pad-key); box-shadow: var(--pad-up); pointer-events: none; }
-.teenage-engineering .margin-sidebar .te-pad::before { content: counter(te-fav); position: absolute; top: 3px; left: 6px; color: #d3d1cd; font: 500 10px/12px var(--tech); }
+.teenage-engineering .margin-sidebar .te-pad::before { content: counter(te-fav); position: absolute; top: 2px; left: 4px; color: #d3d1cd; font: 600 11px/12px var(--tech); }
 .teenage-engineering .margin-sidebar .te-pad::after { content: ""; position: absolute; top: 6px; right: 6px; width: 5px; height: 5px; border-radius: 50%; background: #0b0a0c; box-shadow: 0 .5px 0 rgb(255 255 255 / 16%); }
 .teenage-engineering .margin-sidebar .favorite-tile:hover .te-pad { background: var(--pad-hover); }
 .teenage-engineering .margin-sidebar .favorite-tile:active .te-pad { transform: translateY(1px); box-shadow: var(--pad-down); }

@@ -54,7 +54,7 @@
 .teenage-engineering .launcher :is(.tile, .archive-row, .settings-summary, .archive-more):focus-visible { outline: var(--focus); outline-offset: -1px; }
 .teenage-engineering .launcher .archive-row .avatar { flex: none; width: 16px; height: 16px; margin: 0; }
 .teenage-engineering .launcher .archive-row .avatar.app { width: 22px; height: 22px; margin: -3px; }
-.teenage-engineering .launcher .archive-row .avatar.letter { border-radius: 3px; font-size: 10.5px; }
+.teenage-engineering .launcher .archive-row .avatar.letter { border-radius: 3px; font-size: 11px; }
 .teenage-engineering .launcher :is(.archive-row, .settings-summary) .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .teenage-engineering .launcher .settings-summary .title { text-transform: lowercase; }
 .teenage-engineering .launcher .when { flex: none; color: var(--k-muted); font: 500 12px/16px var(--tech); }
