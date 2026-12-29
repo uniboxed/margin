@@ -7,7 +7,7 @@
 .teenage-engineering m-menu[m-stacked] .tab-menu.child { visibility: visible; }
 .teenage-engineering .menu-slot:focus { outline: none; }
 .teenage-engineering .tab-menu .menu-item { display: flex; align-items: center; width: 100%; height: 29px; padding: 0 11px 0 9px; border-radius: 0; color: inherit; font-size: 13px; font-weight: 420; line-height: 18px; text-align: left; white-space: nowrap; outline: none; counter-increment: te-line; }
-.teenage-engineering .tab-menu .menu-item::before { content: counter(te-line, decimal-leading-zero); flex: none; width: 21px; color: var(--k-muted); font: 500 10px/14px var(--tech); }
+.teenage-engineering .tab-menu .menu-item::before { content: counter(te-line, decimal-leading-zero); flex: none; width: 21px; color: var(--k-muted); font: 600 11px/14px var(--tech); }
 .teenage-engineering .tab-menu .menu-item > * { pointer-events: none; }
 .teenage-engineering .tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .teenage-engineering .tab-menu .menu-icon { flex: none; display: flex; justify-content: center; width: 18px; margin-right: 9px; font-size: 14px; }
