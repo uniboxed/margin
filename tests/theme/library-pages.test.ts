@@ -243,6 +243,11 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
       await until(() => page.evaluate(() => [...(window as any).__roots].some((r) => /Just come/.test(r.querySelector('.docked section')?.textContent ?? ''))), { what: 'the new file' });
       assert.equal(await keysAt(), file);
 
+      await on('downloads-many');
+      assert.match(await page.locator('.docked [data-coming]').first().innerText(), /37%/);
+      await page.keyboard.press('ArrowDown');
+      assert.match(await keysAt(), /\.(pdf|zip|wav|png)$/, 'skip a file that cannot be opened yet');
+
       // ---- a long archive scrolled: the arrow goes to what can be seen, not back to its start ----
       await on('archive-many');
       const top = await page.locator('.library .lib-list').first().evaluate((list) => { list.scrollTop = 900; return list.scrollTop; });
