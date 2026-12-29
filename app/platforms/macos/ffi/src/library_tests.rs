@@ -365,7 +365,7 @@ fn the_themes_margin_has_said_through_the_ffi() {
     let made = ask("createSpace", json!({ "name": "A", "color": "#ff8800", "theme": "gone" }));
     let id = made["result"]["spaceId"].clone();
     ask("renameSpace", json!({ "spaceId": id, "background": { "colors": ["#ff8800"] } }));
-    assert_eq!(lib_call(l, json!({ "type": "themes", "ids": ["mine", 5] })), json!({}));
+    assert_eq!(lib_call(l, json!({ "type": "themes", "ids": ["mine", 5] })), json!({ "log": [] }));
     let named = ask("renameSpace", json!({ "spaceId": id, "name": "B", "theme": null }));
     assert_eq!(named["ok"], json!(true));
     let mut store = margin_core::data::store::DataStore::new(dir.path()).flat();
