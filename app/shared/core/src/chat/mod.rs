@@ -45,7 +45,7 @@ pub(crate) mod testing;
 use serde_json::{Map, Value, json};
 
 /// What a page may ask of Ask, and of the AIs (the page's list: app/shared/ui/ask/messages.ts).
-pub const NAMES: [&str; 16] = [
+pub const NAMES: [&str; 17] = [
     "ask.open",
     "ask.new",
     "ask.pick",
@@ -55,6 +55,7 @@ pub const NAMES: [&str; 16] = [
     "ask.stop",
     "ask.press",
     "ask.sent",
+    "ask.drawing",
     "ai.list",
     "ai.usage",
     "ai.use",

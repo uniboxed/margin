@@ -132,6 +132,9 @@ pub fn update_theme_settings(ui_themes: &Map<String, Value>, theme: &str, patch:
         _ => Map::new(),
     };
     for (k, v) in patch {
+        if drawing_key(k) {
+            continue; // Only Ask's checked row can write a drawing.
+        }
         // (A new one past the limit: refused, as a theme is. A null only takes one away.)
         if own.contains_key(k) || own.len() < THEME_KEYS_MAX && theme_value(k, v) {
             own.insert(k.clone(), v.clone());
@@ -192,8 +195,16 @@ pub fn clean_settings(raw: &Object) -> Object {
     out
 }
 
-/// Whether a theme's setting is one that's kept: its key up to 60 characters; a number, a switch, a string up to 200.
+/// An individually switchable theme drawing. The suffix is the row's time, in milliseconds.
+pub(crate) fn drawing_key(key: &str) -> bool {
+    key.strip_prefix("marginDrawing").is_some_and(|n| n.len() == 13 && n.bytes().all(|c| c.is_ascii_digit()))
+}
+
+/// A drawing has its own byte limit. Other theme settings still take at most 200 characters.
 pub(crate) fn theme_value(key: &str, value: &Value) -> bool {
+    if drawing_key(key) {
+        return value.as_str().is_some_and(|s| s.len() <= 64 * 1024);
+    }
     chars(key) <= 60
         && match value {
             Value::Number(_) | Value::Bool(_) => true,

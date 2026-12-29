@@ -54,6 +54,8 @@ use super::wire::{self, Heard, Launch, Messages, Out, Question, Trouble, Wire};
 use super::world::World;
 use super::{cards, claims, cut, own, prompt, random_word, tools};
 
+mod drawing;
+
 /// Rounds of a turn, steps in one answer, steps in a turn.
 const STEPS_AN_ANSWER: usize = 8;
 const STEPS_A_TURN: usize = 40;
@@ -171,6 +173,7 @@ struct Now {
     held: String,
     queue: VecDeque<Todo>,
     /// The step Margin asks the person about: its card.
+    drawing: Option<drawing::Drawing>,
     asking: Option<(String, Todo, Checked, Vec<String>)>,
     /// For the AI: what came of this round's steps.
     results: Vec<String>,
@@ -399,6 +402,7 @@ impl Machine {
     fn page(&mut self, kind: &str, o: &Object, w: &World, out: &mut Outs) {
         let text = |k: &str| json::string(o.get(k)).unwrap_or("");
         match kind {
+            "ask.drawing" => self.checked_drawing(o, w, out),
             "ask.open" => {
                 self.look_first(w, out);
                 self.all(w);
@@ -1116,8 +1120,9 @@ impl Machine {
     fn start(&mut self, p: &'static Provider, why: For, w: &World, out: &mut Outs) {
         self.end(out);
         let opening = Opening::new(&self.here.app);
+        let pick = if why == For::Talk { self.pick(p) } else { Pick::default() };
         let system = match why {
-            For::Talk => prompt::system(&self.here.app, &opening, w.facts, p.works_itself),
+            For::Talk => prompt::for_model(&self.here.app, &opening, w.facts, p.works_itself, pick.limits.full_theme),
             _ => "Answer in one word.".into(),
         };
         let pass = random_word(24);
@@ -1125,7 +1130,6 @@ impl Machine {
             args.extend(tools::server_args(&pass));
             (program, args)
         });
-        let pick = if why == For::Talk { self.pick(p) } else { Pick::default() };
         let run = self.here.root.join("Chat/runs").join(random_word(12));
         let dir = run.join(&self.here.app);
         // Only Grok needs its own sign-in to survive. Keep it separate from its sessions.
@@ -1711,6 +1715,7 @@ impl Machine {
             before: String::new(),
             held: String::new(),
             queue: VecDeque::new(),
+            drawing: None,
             asking: None,
             results: vec![],
             again: false,
@@ -1732,7 +1737,16 @@ impl Machine {
     }
 
     fn question(&mut self, p: &'static Provider, w: &World, out: &mut Outs) {
-        let goes_on = self.goes_on(p);
+        // A drawing starts with the person's words alone. Even a reused process could have seen
+        // text from a page, so only an unused one is safe to keep.
+        let drawing = self.pick(p).limits.full_theme
+            && self
+                .talk
+                .turns
+                .last()
+                .is_some_and(|t| t.about.is_empty() && (self.drawing_again || models::drawing_requested(&t.text)))
+            && !self.choice.now.hidden.contains(&w.space());
+        let goes_on = self.goes_on(p) && (!drawing || self.open.as_ref().is_none_or(|o| o.turns == 0));
         if !goes_on {
             self.start(p, For::Talk, w, out);
         }
@@ -1754,7 +1768,13 @@ impl Machine {
             let why = Trouble::Other("Couldn’t make a private folder for this chat.".into());
             return self.trouble(p, For::Talk, why, w, out);
         }
-        let q = self.worded(&before, w);
+        if drawing
+            && self.can_draw()
+            && let Some(now) = self.now.as_mut()
+        {
+            now.drawing = Some(drawing::Drawing { theme: w.theme.id.clone(), ..Default::default() });
+        }
+        let q = self.drawing_question().unwrap_or_else(|| self.worded(&before, w));
         if self.drawing_again
             && let Some(sent) = self.sent.as_mut()
         {
@@ -1867,6 +1887,9 @@ impl Machine {
         for piece in pieces {
             let Some(now) = self.now.as_mut() else { return };
             match piece {
+                // For a design the checked, plain change names are the reply. Never stream
+                // untrusted markup into the answer if the block was malformed.
+                Piece::Words(_) if now.drawing.is_some() => {}
                 Piece::Words(text) => {
                     if now.words.is_empty() && now.before.is_empty() {
                         out.push(timer("slow", 0.0));
@@ -1901,7 +1924,7 @@ impl Machine {
                 return;
             }
             let Some(now) = self.now.as_mut() else { return };
-            if now.asking.is_some() {
+            if now.asking.is_some() || now.drawing.as_ref().is_some_and(|d| d.waiting.is_some()) {
                 return;
             }
             let Some(todo) = now.queue.pop_front() else { break };
@@ -1914,6 +1937,11 @@ impl Machine {
         let nothing = now.steps == 0 && now.results.is_empty();
         if nothing && now.reader.stranger() && now.wrong.is_empty() {
             now.wrong.push("The block didn't begin as it has to.".into());
+        }
+        if let Some(d) = &now.drawing
+            && (nothing || !now.wrong.is_empty() || (!now.again && (d.failures > 0 || d.part.is_some())))
+        {
+            return self.give_up(drawing::LEFT, w, out);
         }
         if nothing && !now.wrong.is_empty() {
             // (Once more, told what was wrong; then the truth.)
@@ -1940,6 +1968,9 @@ impl Machine {
         }
         let last = now.rounds + 1 >= now.pick.limits.rounds;
         let results = std::mem::take(&mut now.results);
+        if now.drawing.is_some() {
+            self.meanwhile.clear();
+        }
         let meanwhile = std::mem::take(&mut self.meanwhile);
         let Some(o) = self.open.as_ref() else { return self.finish("done", w, out) };
         let meanwhile = meanwhile.into_iter().map(|s| one_line(&o.opening, &s)).collect::<Vec<_>>();
@@ -1989,8 +2020,14 @@ impl Machine {
         }
         let step = match steps::check(&todo.raw, &self.ids, w) {
             Ok(step) => step,
+            Err(_) if json::string(todo.raw.get("do")) == Some("draw_theme") => return self.no_drawing(&todo, w, out),
             Err(why) => return self.refused(&todo, &why, w, out),
         };
+        if now.drawing.is_some()
+            && !matches!(step.name, "needs_drawing" | "draw_theme" | "change_theme" | "make_theme" | "ask" | "offer")
+        {
+            return self.refused(&todo, "Only theme steps are available for this design.", w, out);
+        }
         if now.ai.is_some() && steps::hidden(&step, &self.ids, w, &self.choice.now.hidden) {
             return self.refused(&todo, "That space is hidden from you.", w, out);
         }
@@ -2055,6 +2092,7 @@ impl Machine {
         let Some(now) = self.now.as_mut() else { return };
         let n = now.n;
         match step.name {
+            "draw_theme" => self.draw(todo, step, w, out),
             "needs_drawing" => self.needs_drawing(todo, w, out),
             "find" => {
                 let text = Teller { world: w, ids: &mut self.ids, opening: &opening, hidden: &hidden, app: &app }
@@ -2393,6 +2431,13 @@ impl Machine {
             }
         }
         if let Some(now) = self.now.as_mut().filter(|now| now.n == n) {
+            if step.name == "make_theme"
+                && let Some(d) = now.drawing.as_mut()
+                && let Some(theme) = results.first().and_then(|v| v["theme"].as_str())
+            {
+                d.theme = theme.to_owned();
+                d.part = None;
+            }
             now.new = new;
             now.in_a_row = 0;
         }
@@ -2534,7 +2579,10 @@ impl Machine {
     fn tool(&mut self, call: Value, o: &Object, w: &World, out: &mut Outs) {
         if json::boolean(o.get("list")) == Some(true) {
             let ok = self.pass_ok(o);
-            let list = if ok { tools::list(&self.here.app, w.facts) } else { vec![] };
+            let mut list = if ok { tools::list(&self.here.app, w.facts) } else { vec![] };
+            if !self.can_draw() {
+                list.retain(|s| s["name"] != "draw_theme");
+            }
             out.push(json!({ "tool": call, "list": list }));
             return;
         }
@@ -2787,6 +2835,9 @@ impl Machine {
 
     fn finish(&mut self, end: &str, w: &World, out: &mut Outs) {
         let Some(now) = self.now.take() else { return };
+        if now.drawing.as_ref().is_some_and(|d| d.waiting.is_some()) {
+            out.push(timer("drawing", 0.0));
+        }
         if let Some((id, ..)) = &now.asking {
             self.close_card(id, "No");
             out.push(timer("question", 0.0));
@@ -2953,6 +3004,11 @@ impl Machine {
 
     fn timer(&mut self, name: &str, w: &World, out: &mut Outs) {
         match name {
+            "drawing" => {
+                if self.now.as_ref().and_then(|n| n.drawing.as_ref()).is_some_and(|d| d.waiting.is_some()) {
+                    self.give_up(drawing::LEFT, w, out);
+                }
+            }
             "quiet" => {
                 let Some((ai, why)) = self.open.as_ref().filter(|_| self.now.is_none()).map(|o| (o.ai.id, o.why))
                 else {

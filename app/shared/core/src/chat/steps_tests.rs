@@ -92,9 +92,16 @@ fn what_isnt_in_the_list_isnt_there() {
 #[test]
 fn what_an_ai_must_never_do_has_no_step() {
     for word in
-        ["password", "cookie", "download_file", "sign", "install", "share", "private", "press", "type", "script", "css"]
+        ["password", "cookie", "download_file", "sign", "install", "share", "private", "press", "type", "script"]
     {
         assert!(STEPS.iter().all(|s| s.name != word && s.fields.iter().all(|(f, ..)| *f != word)), "{word}");
+    }
+    // The only place markup is accepted is a trial. It cannot go straight to theme.change.
+    for field in ["css", "html"] {
+        let steps: Vec<_> =
+            STEPS.iter().filter(|s| s.fields.iter().any(|(f, ..)| *f == field)).map(|s| s.name).collect();
+        assert_eq!(steps, ["draw_theme"]);
+        assert!(step(field).is_none());
     }
     for action in page_actions().into_iter().filter(|a| a.starts_with("private.")) {
         assert!(matches!(place(&action), Some(Place::Never)), "{action}");
@@ -208,7 +215,7 @@ fn every_steps_example_is_a_step() {
         json!({ "do": "take_back", "changes": ["c1"] }),
         json!({ "do": "put_back", "changes": ["c2"] }),
     ];
-    let looks = ["find", "help", "read_page", "undo", "ask", "offer", "needs_drawing"];
+    let looks = ["draw_theme", "find", "help", "read_page", "undo", "ask", "offer", "needs_drawing"];
     for s in STEPS.iter().filter(|s| !looks.contains(&s.name)) {
         assert!(examples.iter().any(|e| e["do"] == s.name), "no example of {}", s.name);
     }

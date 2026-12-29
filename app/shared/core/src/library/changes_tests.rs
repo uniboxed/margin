@@ -1001,3 +1001,48 @@ fn a_covered_row_only_names_a_change_that_covers_every_part() {
     assert!(old.get("covered").is_none());
     assert!(old["parts"].as_array().unwrap().iter().all(|p| p["covered"]["row"].is_string()));
 }
+
+#[test]
+fn theme_drawings_are_named_rows_and_switch_independently_even_in_one_turn() {
+    let w = World::new();
+    let drawing = |name: &str, color: &str| {
+        let text = json!({"part": "tab", "css": format!(".tab{{color:{color}}}"), "html": " ".repeat(300)});
+        json!({"theme": "arcadia", "by": "asked", "chat": "chat:42", "name": name, "wish": "color my tabs",
+            "parts": [{"what": "drawing", "to": text.to_string()}]})
+    };
+    let a = w.ask("theme.change", drawing("Red tabs", "red"));
+    w.ask("theme.change", drawing("Blue tabs", "blue"));
+    let w = w.again();
+    assert_eq!(w.names("arcadia"), ["Blue tabs", "Red tabs"]);
+    assert!(!w.list("arcadia").to_string().contains(".tab{"));
+    assert_eq!(w.kept("arcadia").as_object().unwrap().len(), 2);
+    w.ask("theme.turn", json!({"rows": [a["change"]], "on": false}));
+    assert!(!w.kept("arcadia").to_string().contains("color:red"));
+    assert!(w.kept("arcadia").to_string().contains("color:blue"));
+    w.ask("theme.back", json!({"theme":"arcadia", "to":"original"}));
+    assert!(w.kept("arcadia").is_null());
+    w.undo();
+    assert!(w.kept("arcadia").to_string().contains("color:blue"));
+    assert!(!w.try_ask("theme.change", drawing("Too long", &"x".repeat(65536))).outcome.ok);
+    assert!(!w.hand("arcadia", json!({"marginDrawing1798000000010":"arbitrary"})));
+}
+
+#[test]
+fn theme_drawings_survive_the_made_theme_and_ignore_ordinary_field_support() {
+    let w = World::new();
+    let made = w.ask("theme.make", json!({"name":"Cut Paper","base":null,"values":{"ground":"slate"}}));
+    let text = json!({"part":"tab","css":".tab{border-radius:8px}"}).to_string();
+    for theme in ["luna", "macintosh", "dos", made["theme"].as_str().unwrap()] {
+        let ask = json!({"theme": theme, "by":"asked","name":"Round tabs","wish":"round the tabs",
+            "parts":[{"what":"drawing","to":text}]});
+        let row = w.ask("theme.change", ask);
+        let list = w.list(theme);
+        let part = &list["changes"][0]["parts"][0];
+        assert!(part.get("gone").is_none());
+        assert_eq!(part["to"], true);
+        let values = w.kept(theme);
+        assert!(values.as_object().unwrap().iter().any(|(k, v)| k.starts_with("marginDrawing") && v == &text));
+        w.ask("theme.turn", json!({"rows":[row["change"]],"on":false}));
+        assert!(!w.kept(theme).to_string().contains("marginDrawing"));
+    }
+}
