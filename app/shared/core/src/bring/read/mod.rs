@@ -9,6 +9,7 @@
 pub mod arc;
 pub mod bookmarks_json;
 pub mod html;
+pub mod safari;
 
 use serde_json::Value;
 
@@ -70,6 +71,7 @@ struct Reader {
 const READERS: &[Reader] = &[
     Reader { format: Format::ArcSidebar, wanted: arc::WANTED, read: arc::read },
     Reader { format: Format::ChromiumBookmarks, wanted: bookmarks_json::WANTED, read: bookmarks_json::read },
+    Reader { format: Format::SafariBookmarks, wanted: safari::WANTED, read: safari::read },
 ];
 
 /// The files a format is in. None: there's no reader for it, only for a bookmarks file.
