@@ -1,0 +1,52 @@
+// Themes made from ten words (ui/theme-made.ts), drawn on the blank window: far apart as they are, all that's written in
+// them is read, nothing is cut off or lies over something else, and each has a window of its own; a change of colors or
+// sizes is made in place, one of icons or of the window's shape asks for the window to be drawn anew.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { webkit } from 'playwright';
+import { READY_LOOKS, readyTheme } from '../../app/shared/ui/ready-looks.ts';
+import { keptValues } from '../../app/shared/ui/theme-made.ts';
+import { auditAll } from '../../scripts/theme-audit.ts';
+import { Stage, SURFACES } from '../../scripts/theme-surfaces.ts';
+import { absent } from './engines.ts';
+
+const LOOKS = ['Sunday Kitchen', 'Matinee', 'Neon Street', 'Comic Book', 'Tea House', 'Hi-Fi'];
+const values = (name: string) => keptValues(readyTheme(READY_LOOKS.find((l) => l.name === name)!).values);
+
+test('themes made from words: all that\'s in the window is read, and nothing lies over something else', { skip: absent(webkit) }, async () => {
+  const browser = await webkit.launch({ headless: true });
+  try {
+    const surfaces = SURFACES.filter((s) => ['window', 'menu-tab', 'palette-results'].includes(s.id));
+    const { found, failed } = await auditAll(browser, LOOKS.map((l) => `blank:${l}`), surfaces, ['light', 'dark'], null, 3);
+    assert.deepEqual(failed, []);
+    // (The tab a menu was opened on is half under it.)
+    const wrong = found.filter((f) => !(f.surface === 'menu-tab' && f.path.includes('tab.active')) && /^(weak words|words over words|past the window|cut off|covered)/.test(f.what));
+    assert.deepEqual(wrong.map((f) => `${f.theme} ${f.mode} ${f.surface}: ${f.what}: ${f.path} “${f.words}” ${f.note}`), []);
+  } finally { await browser.close(); }
+});
+
+test('a made theme changed: its colors and sizes in place, its icons and its window\'s shape by drawing it anew', { skip: absent(webkit) }, async () => {
+  const browser = await webkit.launch({ headless: true });
+  try {
+    const its = values('Tea House'), stage = await Stage.open(browser, 'blank', 'light', its), { page } = stage;
+    const seen = () => page.evaluate(() => {
+      const root = ((window as any).__roots as ShadowRoot[]).find((r) => r.host.isConnected && r.querySelector('.tab'))!;
+      return { ground: getComputedStyle(root.querySelector('.frame') ?? root.firstElementChild!).backgroundColor, row: root.querySelector('.tab')!.getBoundingClientRect().height };
+    });
+    const give = (changed: Record<string, unknown>) => page.evaluate((own) => {
+      const { host } = (window as any).__rt, s = host.getState();
+      let anew = 0;
+      host.redrawTheme = () => { anew++; };
+      host.setState({ ...s, settings: { ...s.settings, themes: { blank: own } } });
+      return new Promise<number>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done(anew))); });
+    }, { ...its, ...changed });
+    const before = await seen();
+    assert.equal(await give({ marginGround: 'navy', marginRows: 'tall' }), 0, 'colors and sizes ask for nothing');
+    const after = await seen();
+    assert.ok(after.row > before.row, `rows ${before.row} to ${after.row}`);
+    assert.equal(await give({ marginIcons: 'pixel' }), 1, 'other icons do');
+    assert.equal(await give({ marginWindow: 'desktop' }), 1, 'and another shape of window');
+    assert.deepEqual(stage.errors, []);
+    await stage.close();
+  } finally { await browser.close(); }
+});

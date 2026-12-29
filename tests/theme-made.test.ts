@@ -6,9 +6,9 @@ import { blankFiles, builtinThemeCss } from '../scripts/build.ts';
 import { sanitizeCss } from '../app/shared/ui/sanitize.ts';
 import { FIELDS, fieldsFor } from '../app/shared/ui/theme-fields.ts';
 import { chosenFor, tunedCss } from '../app/shared/ui/theme-options.ts';
-import { madeGround, madeReads, madeSheet, madeShapes, madeValues, readRecipes, type MadeValues } from '../app/shared/ui/theme-made.ts';
+import { keptValues, madeGround, madeReads, madeSheet, madeShapes, madeValues, readRecipes, type MadeValues } from '../app/shared/ui/theme-made.ts';
 import { READY_LOOKS, readyTheme } from '../app/shared/ui/ready-looks.ts';
-import { WISHES, kept } from '../scripts/theme-wishes.ts';
+import { WISHES } from '../scripts/theme-wishes.ts';
 
 const recipes = readRecipes(blankFiles()['recipes.txt'].toString());
 const PLAIN: MadeValues = { ground: 'butter', accent: 'cherry' };
@@ -43,7 +43,7 @@ test('the ready looks: each can be read, none is another, each says what it look
     assert.equal(seen.get(look), undefined, `${name} is ${seen.get(look)}`);
     seen.set(look, name);
     assert.ok(l.looks.length > 12 && l.looks.length < 130 && l.for.length > 0, name);
-    for (const [k, v] of Object.entries(madeValues(kept(values)))) assert.equal(v, values[k], `${name}: ${k} is kept`);
+    for (const [k, v] of Object.entries(madeValues(keptValues(values)))) assert.equal(v, values[k], `${name}: ${k} is kept`);
   }
   assert.ok(READY_LOOKS.length >= 55, String(READY_LOOKS.length));
 });
@@ -59,7 +59,7 @@ test('twenty wishes are twenty themes: no two share their tabs, letters and favo
 });
 
 test('it\'s drawn on the blank window: its values as they\'re kept, its sheet after the window\'s own', () => {
-  const saved = kept(readyTheme(READY_LOOKS[0]).values), css = builtinThemeCss('blank');
+  const saved = keptValues(readyTheme(READY_LOOKS[0]).values), css = builtinThemeCss('blank');
   const chosen = chosenFor('blank', { ...saved, marginGround: 'butter', marginTabs: 'nothing like it', marginGap: 9000 });
   assert.equal(chosen.made!.ground, 'butter');
   assert.equal(chosen.made!.tabs, undefined, 'a value it doesn\'t have');

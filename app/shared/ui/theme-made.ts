@@ -26,6 +26,8 @@ export function madeValues(saved: unknown): MadeValues {
 }
 type Full = Record<string, any>;
 let own: Full | null = null; // (worked out as it's asked for: ui/theme-fields.ts and this file read each other)
+/** Values by their fields' names as they're kept (`settings.themes[id]`). */
+export const keptValues = (v: MadeValues): Record<string, string | number> => Object.fromEntries(FIELDS.filter((f) => f.id in v).map((f) => [f.key, v[f.id]]));
 const full = (v: MadeValues): Full => ({ ...(own ??= Object.fromEntries(FIELDS.map((f) => [f.id, f.own]))), ...v });
 
 // ---- letters ----

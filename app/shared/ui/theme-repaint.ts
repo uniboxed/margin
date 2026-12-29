@@ -100,7 +100,9 @@ function made(id: string, chosen: Chosen, steps: Steps): Repaint {
     const paint = (text: string, side: Side | '') => paintText(words ? thicker(text) : text, (hex) => at(hex, side, words));
     // (What's one color in both is only changed where it's said to be one side's, or is the ground itself.)
     const alone = (text: string) => paintText(text, (hex) => at(hex, said ?? grounds.get(hex) ?? '', words));
-    return halves(v, (light, dark) => (to ? [paint(from('light') === 'dark' ? dark : light, 'light'), paint(dark, 'dark')] : [paint(light, 'light'), paint(dark, 'dark')]), alone);
+    // (A deep ground by day is drawn as the theme's dark is, on the day's own ground.)
+    const byDay = (light: string, dark: string) => (from('light') === 'dark' ? dark.replace(/var\(--k-(base|to)-dark\)/g, 'var(--k-$1-light)') : light);
+    return halves(v, (light, dark) => [paint(byDay(light, dark), 'light'), paint(dark, 'dark')], alone);
   };
   return { value, from, at: (hex, side) => at(hex, side), space: (color) => (hasSteps(steps) ? steppedColor(color, steps) : color) };
 }

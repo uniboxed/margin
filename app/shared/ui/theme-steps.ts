@@ -12,6 +12,12 @@ const STRENGTH = [0.12, 0.42, 0.7, 1, 1.28, 1.6, 2];
 const LEFT = [0, 0.45, 0.85];
 /** Warmth, in oklab's a and b, a step: toward candlelight, or toward shade. */
 const WARM = [0.0045, 0.013] as const;
+/** And how much of a cold color goes as it gets warmer, or of a warm one as it gets cooler: a strong blue would only be a blue otherwise. */
+const TURN = 0.13;
+/** As strong as a color is made: past it a screen shows another one. */
+const STRONGEST = 0.21;
+/** How much of a darker step white takes: cards and fields stay the light things on a ground that gets darker. */
+const WHITE = 0.62;
 
 export const hasSteps = (s: Steps) => !!(s.warmth || s.strength || s.depth || Object.values(s.less ?? {}).some(Boolean));
 
@@ -22,17 +28,17 @@ function taken([l0, c0, h0]: readonly [number, number, number] | number[], { war
     // (Most of its color goes, and what's left leans to the hue beside it that it's nearer to.)
     if (near) { c *= 1 - Math.min(1, near * 1.6) * LEFT[by]; h += Math.sign(((h - at + 540) % 360) - 180 || 1) * near * 10 * by; }
   }
-  if (strength) c *= STRENGTH[strength + 3];
+  if (strength) c = strength > 0 ? Math.max(c, Math.min(c * STRENGTH[strength + 3], STRONGEST)) : c * STRENGTH[strength + 3];
   if (warmth) {
     // (Whites and grays take a little of it, a color leans.)
-    const a = c * Math.cos((h * Math.PI) / 180) + WARM[0] * warmth, b = c * Math.sin((h * Math.PI) / 180) + WARM[1] * warmth;
+    const b0 = c * Math.sin((h * Math.PI) / 180), a = c * Math.cos((h * Math.PI) / 180) + WARM[0] * warmth, b = b0 * (b0 * warmth < 0 ? 1 - TURN * Math.abs(warmth) : 1) + WARM[1] * warmth;
     c = Math.hypot(a, b); h = (Math.atan2(b, a) * 180) / Math.PI;
     if (l > 0.95) l -= 0.007 * Math.abs(warmth);
   }
   // Words aren't made deeper or paler with the rest, but further from it: dark ones darker, light ones lighter.
   if (words) l = depth > 0 && l < 0.62 ? l - 0.045 * depth : depth < 0 && l > 0.5 ? l - 0.03 * depth : l;
   // (A strong color of the middle has white words on it: it isn't made much lighter.)
-  else if (depth) l = depth > 0 ? l - depth * (0.022 + 0.03 * l) : l - depth * Math.min(0.012 + 0.045 * (1 - l), c > 0.09 && l > 0.4 ? 0.016 : 1);
+  else if (depth) l = depth > 0 ? l - depth * (0.022 + 0.03 * l) * (l > 0.94 ? WHITE : 1) : l - depth * Math.min(0.012 + 0.045 * (1 - l), c > 0.09 && l > 0.4 ? 0.016 : 1);
   return [Math.min(1, Math.max(0, l)), Math.max(0, c), (h + 360) % 360];
 }
 
@@ -51,8 +57,11 @@ export function steppedCss(color: string, { warmth = 0, strength = 0, depth = 0,
   }
   if (!strength && !warmth && !depth) return out;
   const k = STRENGTH[strength + 3], n = (x: number) => +x.toFixed(4);
+  const K = strength > 0 ? `min(${k},max(1,${STRONGEST}/max(.001,sqrt(a*a + b*b))))` : `${k}`;
   const light = warmth ? `l - ${n(0.007 * Math.abs(warmth))}*clamp(0,(l - .95)*1000,1)` : 'l';
-  const L = depth > 0 ? `calc((${light})*${n(1 - 0.03 * depth)} - ${n(0.022 * depth)})`
-    : depth ? `calc((${light}) + ${-depth}*min(.012 + .045*(1 - (${light})),1 - .984*clamp(0,(min(sqrt(a*a + b*b)*${k} - .09,l - .4))*1000,1)))` : `calc(${light})`;
-  return `oklab(from ${out} ${L} calc(a*${k} + ${n(WARM[0] * warmth)}) calc(b*${k} + ${n(WARM[1] * warmth)}))`;
+  const L = depth > 0 ? `calc((${light}) - ${depth}*(.022 + .03*(${light}))*(1 - ${n(1 - WHITE)}*clamp(0,((${light}) - .94)*1000,1)))`
+    : depth ? `calc((${light}) + ${-depth}*min(.012 + .045*(1 - (${light})),1 - .984*clamp(0,(min(sqrt(a*a + b*b)*${K} - .09,l - .4))*1000,1)))` : `calc(${light})`;
+  // (The colder half of a color, as it's made warmer: `min(b,0)`; the warmer as it's made cooler.)
+  const turned = warmth ? ` - ${warmth > 0 ? 'min' : 'max'}(b,0)*${K}*${n(TURN * Math.abs(warmth))}` : '';
+  return `oklab(from ${out} ${L} calc(a*${K} + ${n(WARM[0] * warmth)}) calc(b*${K}${turned} + ${n(WARM[1] * warmth)}))`;
 }

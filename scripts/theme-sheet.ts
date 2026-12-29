@@ -12,7 +12,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { join, resolve } from 'node:path';
 import { webkit, type Browser } from 'playwright';
-import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
+import { isPackaged, PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
 import { NOT_DRAWN, Stage, SURFACES, type Mode, type Surface } from './theme-surfaces.ts';
 
 type Shot = { theme: string, surface: Surface, mode: Mode, png: Buffer };
@@ -131,7 +131,7 @@ async function main(argv: string[]) {
   const across = list('across');
   const themes = across ? list('themes') ?? [...PACKAGE_THEMES] : argv.filter((a, i) => !a.startsWith('--') && !argv[i - 1]?.startsWith('--'));
   if (!themes.length) { console.error('Which theme? node scripts/theme-sheet.ts luna (or --across settings, --list)'); return 2; }
-  for (const id of themes) if (!PACKAGE_THEMES.includes(id)) { console.error(`${id} isn't a built-in theme (${PACKAGE_THEMES.join(', ')})`); return 2; }
+  for (const id of themes) if (!isPackaged(id)) { console.error(`${id} isn't a built-in theme (${PACKAGE_THEMES.join(', ')})`); return 2; }
   const surfaces = chosen(across ?? list('only'));
   const modes = (list('mode') ?? ['light', 'dark']) as Mode[];
   if (modes.some((m) => m !== 'light' && m !== 'dark')) { console.error('--mode light or dark'); return 2; }

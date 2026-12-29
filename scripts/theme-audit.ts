@@ -5,11 +5,14 @@
 //   node scripts/theme-audit.ts luna --only settings     some: a surface, a group, or what its name begins with
 //   node scripts/theme-audit.ts luna --mode dark --color '#e84393'   one mode; the space in another color
 //   node scripts/theme-audit.ts luna --json file         the findings as data
+//   node scripts/theme-audit.ts "blank:Harbor,blank:Matinee"   a theme made from words, as one of the ready looks (ui/ready-looks.ts)
 // A finding is a place to look, not a verdict: a thing switched off may be weak, a card may lie over a row on purpose.
 import { writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { webkit, type Browser, type Page } from 'playwright';
-import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
+import { isPackaged, PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
+import { READY_LOOKS, readyTheme } from '../app/shared/ui/ready-looks.ts';
+import { keptValues } from '../app/shared/ui/theme-made.ts';
 import { chosen } from './theme-sheet.ts';
 import { Stage, type Mode, type Surface } from './theme-surfaces.ts';
 
@@ -151,6 +154,13 @@ export async function audit(page: Page, helper: Page, clip: Box | null): Promise
   return out;
 }
 
+/** A built-in theme's window, or a made theme's: `blank:` and a ready look's name. */
+function opened(browser: Browser, theme: string, mode: Mode) {
+  const [id, name] = theme.split(':'), look = name && READY_LOOKS.find((x) => x.name === name);
+  if (name && !look) throw new Error(`no ready look ${name}`);
+  return Stage.open(browser, id, mode, look ? keptValues(readyTheme(look).values) : undefined);
+}
+
 /** The findings of themes' surfaces, a few pages at a time. */
 export async function auditAll(browser: Browser, themes: readonly string[], surfaces: readonly Surface[], modes: readonly Mode[], color: string | null, lanes = Math.max(2, Math.min(4, cpus().length - 4))) {
   const found: Finding[] = [], failed: string[] = [];
@@ -158,16 +168,17 @@ export async function auditAll(browser: Browser, themes: readonly string[], surf
   const jobs = themes.flatMap((theme) => modes.flatMap((mode) => Array.from({ length: Math.ceil(surfaces.length / size) }, (_, i) => ({ theme, mode, part: surfaces.slice(i * size, (i + 1) * size) }))));
   await Promise.all(Array.from({ length: Math.min(lanes, jobs.length) }, async () => {
     const helper = await browser.newPage();
-    let stage: Stage | null = null;
+    let stage: Stage | null = null, at = '';
     for (let job = jobs.shift(); job; job = jobs.shift()) {
       const { theme, mode, part } = job;
       for (const surface of part) {
         const say = (list: Seen['found']) => found.push(...list.map((f) => ({ theme, mode, surface: surface.id, ...f })));
         try {
-          if (!stage || stage.id !== theme || stage.mode !== mode) {
+          if (!stage || at !== `${theme} ${mode}`) {
             await stage?.close();
             stage = null;
-            const s: Stage = stage = await Stage.open(browser, theme, mode);
+            at = `${theme} ${mode}`;
+            const s: Stage = stage = await opened(browser, theme, mode);
             // (A surface with a page of its own is gone once drawn: judged as it is.)
             const { aside } = s;
             s.aside = (w, h, draw, clear) => aside.call(s, w, h, async (page: Page) => { await draw(page); await page.waitForTimeout(60); s.found.push(...await audit(page, helper, null)); }, clear);
@@ -208,8 +219,8 @@ export function gathered(found: readonly Finding[]) {
 async function main(argv: string[]) {
   const value = (name: string) => { const i = argv.indexOf(`--${name}`); return i < 0 ? null : argv[i + 1] ?? ''; };
   const list = (name: string) => value(name)?.split(',').map((v) => v.trim()).filter(Boolean) ?? null;
-  const themes = argv.filter((a, i) => !a.startsWith('--') && !argv[i - 1]?.startsWith('--'));
-  if (!themes.length || themes.some((t) => !PACKAGE_THEMES.includes(t))) { console.error(`Which theme? node scripts/theme-audit.ts luna (${PACKAGE_THEMES.join(', ')})`); return 2; }
+  const themes = argv.filter((a, i) => !a.startsWith('--') && !argv[i - 1]?.startsWith('--')).flatMap((a) => a.split(','));
+  if (!themes.length || themes.some((t) => !isPackaged(t.split(':')[0]))) { console.error(`Which theme? node scripts/theme-audit.ts luna (${PACKAGE_THEMES.join(', ')})`); return 2; }
   const browser = await webkit.launch({ headless: true }), began = Date.now();
   try {
     const surfaces = chosen(list('only')), modes = (list('mode') ?? ['light', 'dark']) as Mode[];

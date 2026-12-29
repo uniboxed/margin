@@ -6,8 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { webkit, type Browser } from 'playwright';
 import { READY_LOOKS, readyTheme } from '../app/shared/ui/ready-looks.ts';
-import { FIELDS } from '../app/shared/ui/theme-fields.ts';
-import type { MadeValues } from '../app/shared/ui/theme-made.ts';
+import { keptValues } from '../app/shared/ui/theme-made.ts';
 import { wordsLine } from '../app/shared/ui/theme-words.ts';
 import { Stage, SURFACES, type Mode } from './theme-surfaces.ts';
 
@@ -19,8 +18,6 @@ export const WISHES: readonly [string, string][] = [
   ['a detective’s office', 'Law Office'], ['a grand hotel in the twenties', 'Grand Hotel'], ['a harbor in the morning', 'Harbor'], ['somewhere quiet to drink tea', 'Tea House'],
   ['a school blackboard', 'Chalkboard'], ['a stereo from the seventies', 'Hi-Fi'], ['loud eighties party', 'Memphis'], ['clouds and toys for my daughter', 'Cloud Nursery'],
 ];
-/** Values as they're kept (`settings.themes[id]`). */
-export const kept = (v: MadeValues) => Object.fromEntries(FIELDS.filter((f) => f.id in v).map((f) => [f.key, v[f.id]]));
 
 async function sheet(browser: Browser, rows: { title: string, line: string, shots: Buffer[] }[], wide: number, note: string, out: string, columns = 1) {
   const page = await browser.newPage({ viewport: { width: wide, height: 800 } });
@@ -45,7 +42,7 @@ async function main(argv: string[]) {
     const jobs = all.flatMap(([, name]) => modes.map((mode) => ({ name, mode })));
     await Promise.all(Array.from({ length: 4 }, async () => {
       for (let job = jobs.shift(); job; job = jobs.shift()) {
-        const l = READY_LOOKS.find((x) => x.name === job.name)!, stage = await Stage.open(browser, 'blank', job.mode, kept(readyTheme(l).values));
+        const l = READY_LOOKS.find((x) => x.name === job.name)!, stage = await Stage.open(browser, 'blank', job.mode, keptValues(readyTheme(l).values));
         const shots: Buffer[] = [];
         for (const s of surfaces) { try { shots.push(await stage.picture(s)); } catch (e) { console.error(`${job.name} ${s.id} ${job.mode}: ${(e as Error).message.split('\n')[0]}`); } }
         drawn.set(`${job.name} ${job.mode}`, shots);
