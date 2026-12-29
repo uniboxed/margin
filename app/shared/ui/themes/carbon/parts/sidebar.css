@@ -21,8 +21,8 @@
 :where(.carbon) .head-drag { flex: 1; align-self: stretch; min-width: 0; }
 
 /* The spaces, on the tabs' own darker track. */
-:where(.carbon) .margin-sidebar .spaces { flex: none; position: relative; display: flex; box-sizing: border-box; height: 40px; background: var(--c-sel); overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
-:where(.carbon) .margin-sidebar .chip { position: static; flex: 1 0 40px; box-sizing: border-box; min-width: 40px; width: auto; max-width: none; height: 40px; margin: 0; padding: 0; background: none; color: var(--c-text2); }
+:where(.carbon) .margin-sidebar .spaces { flex: none; position: static; display: flex; box-sizing: border-box; height: 40px; background: var(--c-sel); overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
+:where(.carbon) .margin-sidebar .chip { position: static; display: flex; flex-direction: column; flex: 1 0 40px; box-sizing: border-box; min-width: 40px; width: auto; max-width: none; height: 40px; margin: 0; padding: 0; background: none; color: var(--c-text2); }
 :where(.carbon) .margin-sidebar .spaces[m-crowded] .chip { flex-basis: 28px; min-width: 28px; }
 :where(.carbon) .margin-sidebar .chip-face { position: relative; box-sizing: border-box; display: grid; place-items: center; width: 100%; height: 40px; border-top: 2px solid transparent; box-shadow: inset -1px 0 0 var(--c-edge); font: 400 14px/18px var(--k-font); }
 :where(.carbon) .margin-sidebar .chip:last-of-type .chip-face, :where(.carbon) .margin-sidebar .chip:has(+ .active) .chip-face { box-shadow: none; }
@@ -39,9 +39,8 @@
 :where(.carbon) .margin-sidebar .chip.m-drop-into .chip-face { box-shadow: inset 0 0 0 2px var(--c-line); background: var(--c-hover); }
 :where(.carbon) .margin-sidebar .chip.making svg.k-i { width: 16px; height: 16px; }
 .arcadia:where(.carbon)[m-starting] .margin-sidebar .spaces::before { content: ""; flex: none; width: 48px; border-top: 2px solid var(--c-strong); background: var(--c-layer); }
-/* A space's name and its keys, under its tab: Carbon's tooltip. */
-:where(.carbon) .margin-sidebar .chip-tip { position: absolute; z-index: 6; top: 44px; left: 8px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 16px); height: 34px; padding: 0 16px; background: var(--c-inverse); color: var(--c-inverse-fg); font: 400 14px/18px var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
-:where(.carbon) .margin-sidebar .spaces:has(.chip[m-hover-hint]) { overflow: visible; }
+/* Place the name from the sidebar. Opening the scroller's overflow would move a tab at the far end out from under the pointer. */
+:where(.carbon) .margin-sidebar .chip-tip { position: absolute; z-index: 6; margin-top: 44px; left: 8px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 16px); height: 34px; padding: 0 16px; background: var(--c-inverse); color: var(--c-inverse-fg); font: 400 14px/18px var(--k-font); white-space: nowrap; visibility: hidden; pointer-events: none; }
 :where(.carbon) .margin-sidebar .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
 :where(.carbon) .margin-sidebar .tip-profile { flex-shrink: 9999; min-width: 0; max-width: clamp(0px, (var(--width) - 184px) * 999, 120px); overflow: hidden; opacity: 0.86; text-overflow: ellipsis; line-height: 1.5; }
 :where(.carbon) .margin-sidebar .tip-keys { flex: none; display: flex; gap: 2px; font-family: var(--c-mono); font-size: 12px; }

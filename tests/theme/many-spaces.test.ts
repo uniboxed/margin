@@ -57,6 +57,13 @@ for (const [name, engine] of ENGINES) test(`seven spaces, and eighteen: each in 
         const el = document.querySelector<HTMLElement>(`.margin-sidebar .spaces [data-space-id="${last}"][aria-pressed="true"]`), r = el?.getBoundingClientRect();
         return !!r && el!.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
       }, `s${n - 1}`, WAIT);
+      if (id === 'carbon' && n === 18) {
+        // Letting the row overflow on hover reset its scroll and put the button out from under the pointer.
+        const last = page.locator('.margin-sidebar .spaces [data-space-id]').last();
+        await last.hover(WAIT);
+        await last.locator('.chip-tip').waitFor({ state: 'visible', ...WAIT });
+        assert.ok((await row()).front?.there, 'the last space stays under the pointer while its name shows');
+      }
       assert.deepEqual(errors, []);
       await page.close();
     }
