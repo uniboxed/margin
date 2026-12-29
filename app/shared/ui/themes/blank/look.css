@@ -86,6 +86,8 @@
 .arcadia.blank .margin-sidebar .new-tab-row { color: var(--b-new-ink, color-mix(in srgb, var(--k-fg) 55%, var(--k-muted))); background: var(--b-new, none); box-shadow: var(--b-new-edge, none); }
 .arcadia.blank .margin-sidebar .new-tab-row .plus { color: inherit; }
 .arcadia.blank .mini-player { box-shadow: var(--b-card-edge, 0 0 0 1px var(--k-surface-line)); }
+/* The next player peeks up 7px behind the first. Its pale top needs its own room below the last tab. */
+.arcadia.blank .mini-player:has(.mini-card + .mini-card) { margin-top: 8px; }
 .arcadia.blank .mini-card { background: var(--b-panel); }
 .arcadia.blank .margin-sidebar .today-split .rule { background: var(--k-line); height: max(1px, var(--b-lw)); }
 .arcadia.blank .favorites { gap: 6px; }
