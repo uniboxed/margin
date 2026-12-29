@@ -7,6 +7,7 @@
 //! - [`snapshot`]: what the UI draws, as its text.
 //! - [`model`]: model.ts's rules on the typed state.
 //! - [`actions`]: the 59 actions and `perform` over them.
+//! - [`fields`]: what can be changed of a theme and what each change is called, as the page's code has it.
 //! - [`commands`]: the command bar's commands (their catalogue, what a window can run now, what each runs).
 //! - [`ranking`]: the command bar's ranking (its rule and weights; the page's copy held to it by shared vectors).
 //! - [`learned`]: what the command bar learned (the row picked for a text typed), kept beside the library.
@@ -19,6 +20,7 @@
 pub mod actions;
 pub mod changes;
 pub mod commands;
+pub mod fields;
 pub mod history;
 pub mod import;
 pub mod js;
