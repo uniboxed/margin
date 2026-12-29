@@ -6,7 +6,7 @@
 //   landing  what changes in the frame the space has landed (a part that didn't slide, a height that snaps, a scroll that jumps)
 //   after    what still changes once it has landed (a mark that comes in late, a color that turns)
 //   jump     a part that goes further in one frame than its share, turns round, or stands still while the others go
-// Each with where, and what's there. A sheet of a theme's frames (at rest, half way, the last, landed) lies in the folder for the eye.
+// Each with where, and what's there. A sheet of a theme's frames (at rest, half way, the last, landed and after) lies in the folder for the eye.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { webkit, type Browser, type Page } from 'playwright';
@@ -148,16 +148,23 @@ export async function tour(browser: Browser, theme: string, { side, dark, width,
       const chip = leg.way !== 'click' ? null : await page.evaluate((id) => { const c = [...document.querySelectorAll<HTMLElement>('.margin-sidebar .chip[data-space-id]')].find((e) => e.dataset.spaceId === id && e.getBoundingClientRect().width > 0); const r = c?.getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2] : null; }, leg.to);
       if (chip) { await page.mouse.move(chip[0], chip[1]); await rest(); }
       const before = await shoot(page);
-      const seen: { at: Parts, ms: number }[] = [{ at: await parts(page), ms: 0 }];
+      let elapsed = 0;
+      const seen: { at: Parts, ms: number, elapsed: number }[] = [{ at: await parts(page), ms: 0, elapsed }];
       const pictures: Buffer[] = [before];
       // (Half way: the first frame with this much of the way behind it, or, with the fingers, of the space beside it in sight.)
-      let middle: Buffer | null = null;
+      let middle: { ms: number, png: Buffer } | undefined;
       const step = async (ms: number, picture = strips) => {
         await tick(page, ms);
         const at = await parts(page);
-        seen.push({ at, ms });
-        const png = picture || (!middle && at.ghosts.length && Math.abs(at.panes[0][1] - seen[0].at.panes[0][1]) > 100) || !at.swiping ? await shoot(page) : null;
-        if (png) { pictures.push(png); if (at.swiping && at.ghosts.length && Math.abs(at.panes[0][1] - seen[0].at.panes[0][1]) > 100) middle ??= png; }
+        elapsed += ms;
+        seen.push({ at, ms: elapsed - seen.at(-1)!.elapsed, elapsed });
+        const half = !middle && at.swiping && at.ghosts.length &&
+          Math.abs(at.panes[0][1] - seen[0].at.panes[0][1]) * 2 >= Math.abs(at.ghosts[0][1] - at.panes[0][1]);
+        if (picture || half || !at.swiping) {
+          const png = await shoot(page);
+          pictures.push(png);
+          if (half) middle = { ms: elapsed, png };
+        }
       };
       const w = (code: string, arg?: unknown) => page.evaluate(([code, arg]) => (window as any)[code as string](arg), [code, arg] as const);
       let zero: Buffer | null = null, settle = 0;
@@ -169,12 +176,12 @@ export async function tour(browser: Browser, theme: string, { side, dark, width,
         await tick(page, 0);
         zero = await shoot(page);
         if (side === 'hidden') {
-          for (let i = 0; i < 6; i++) await step(100);
+          for (let i = 0; i < 6; i++) await step(100, true);
           if (seen.some((s) => s.at.swiping)) add('jump', '', 'the hidden list slides');
           if (seen.at(-1)?.at.space !== leg.to) add('error', '', 'the key did not switch spaces');
           if (out) {
             writeFileSync(join(out, `${theme}-${side}-${leg.name}.json`), JSON.stringify(seen));
-            for (const png of [before, zero, pictures[1], pictures.at(-1)!]) sheet.push({ ms: sheet.length, png });
+            sheet.push({ ms: -1, png: before }, { ms: 0, png: zero }, { ms: 100, png: pictures[1] }, { ms: 300, png: pictures[3] }, { ms: elapsed, png: pictures.at(-1)! });
           }
           continue;
         }
@@ -192,11 +199,23 @@ export async function tour(browser: Browser, theme: string, { side, dark, width,
         await w('lift');
         settle = seen.length;
       }
-      let last: Buffer | null = null;
+      let last: Buffer | null = null, lastTime = 0;
       for (let i = 0; i < 80; i++) {
         // (At its very end, before it lands: every animation of the slide's there.)
-        const ends = await page.evaluate(() => { const all = document.getAnimations().filter((a) => /swipe|settle/.test((a as CSSAnimation).animationName ?? '')); const left = Math.min(...all.map((a) => Number(a.effect!.getComputedTiming().endTime) - Number(a.currentTime))); if (!all.length || left > 8) return false; for (const a of all) a.currentTime = Number(a.effect!.getComputedTiming().endTime); return true; });
-        if (ends) last = await shoot(page);
+        const ends = await page.evaluate(() => {
+          const all = document.getAnimations().filter((a) => /swipe|settle/.test((a as CSSAnimation).animationName ?? ''));
+          const end = (a: Animation) => Number(a.effect!.getComputedTiming().endTime);
+          const left = Math.min(...all.map((a) => end(a) - Number(a.currentTime)));
+          if (!all.length || left > 8) return null;
+          for (const a of all) a.currentTime = end(a);
+          return Math.max(0, left);
+        });
+        if (ends != null) {
+          last = await shoot(page);
+          lastTime = Math.round(elapsed + ends);
+          seen.push({ at: await parts(page), ms: ends, elapsed: lastTime });
+          if (strips) pictures.push(last);
+        }
         await step(8);
         if (!seen[seen.length - 1].at.swiping && seen.length > settle + 2) break;
       }
@@ -225,7 +244,8 @@ export async function tour(browser: Browser, theme: string, { side, dark, width,
       if (out) {
         writeFileSync(join(out, `${theme}-${side}-${leg.name}.json`), JSON.stringify(seen));
         if (strips) pictures.splice(1, 0, zero);
-        for (const png of [before, middle ?? last, last, after]) sheet.push({ ms: sheet.length, png });
+        sheet.push({ ms: -1, png: before }, middle ?? { ms: 0, png: zero }, { ms: lastTime, png: last },
+          { ms: elapsed, png: landed }, { ms: elapsed + 1200, png: after });
         if (strips) { mkdirSync(join(out, `${theme}-${side}-${leg.name}`), { recursive: true }); pictures.forEach((p, i) => writeFileSync(join(out, `${theme}-${side}-${leg.name}`, `${String(i).padStart(3, '0')}.png`), p)); }
       }
     }
@@ -264,7 +284,7 @@ if (import.meta.filename === process.argv[1]) {
     for (let job = jobs.shift(); job; job = jobs.shift()) {
       const { faults, sheet } = await tour(browser, job.theme, { side: job.side, dark: has('dark'), width: Number(arg('width')) || undefined, height: Number(arg('height')) || 800, right: has('right'), iconless: has('iconless'), player: has('player'), backgrounds: has('backgrounds'), tour: arg('tour')?.split(','), out, strips: has('strips') });
       all.push(...faults);
-      if (sheet.length) writeFileSync(join(out, `${job.theme}-${job.side}${has('dark') ? '-dark' : ''}.png`), await sheetOf(sheet, { across: 4, width: 420, clip: { x: has('right') ? W - 420 : 0, y: 0, width: 420, height: Number(arg('height')) || 800 } }));
+      if (sheet.length) writeFileSync(join(out, `${job.theme}-${job.side}${has('dark') ? '-dark' : ''}.png`), await sheetOf(sheet, { across: 5, width: 370, clip: { x: has('right') ? W - 420 : 0, y: 0, width: 420, height: Number(arg('height')) || 800 } }));
       console.log(`== ${job.theme} ${job.side}: ${faults.length}\n${faults.map((f) => `  ${f.leg} ${f.what} ${f.where} ${f.note}`).join('\n')}`);
     }
   }));

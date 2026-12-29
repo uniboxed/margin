@@ -54,8 +54,10 @@ const install = () => {
         const style = getComputedStyle(e, p);
         if (style.content !== 'none') colors.push(style.backgroundColor, style.color, style.boxShadow);
       }
-      out[`${name} ${n}`] = { at: geometry ? [r.x, r.y, r.width, r.height] : [], words: text ? named(e) + ' ' + c.fontWeight : '', colors: colors.map(color) };
+      out[`${name} ${n}`] = { at: geometry ? [r.x, r.y, r.width, r.height] : [], words: text ? [named(e), c.fontWeight, c.getPropertyValue('--i')].join(' ') : '', colors: colors.map(color) };
     };
+    const edgeTitle = document.querySelector('.card-edge .edge-title');
+    if (edgeTitle) record(edgeTitle, 'page frame', false);
     const stays = '.address-bar, .address, .chip.active, .chip.active .chip-face, .favorite-tile, .favorites, .spaces, .space-title, .bar, .top, .mini-player, [data-swipe-swap]';
     for (const el of side.querySelectorAll('*')) {
       if (el.closest(panes + ', .m-swap-gone, .downloads-slot, .resizer, svg *')) continue;
@@ -76,7 +78,7 @@ const install = () => {
       }
     }
     const scope = ghost ? '.m-swipe-ghost ' : '';
-    const facts = side.querySelector(scope + '.mac-facts');
+    const facts = side.querySelector(ghost ? '.mac-facts.m-swipe-ghost, .m-swipe-ghost .mac-facts' : '.mac-facts');
     const tabs = side.querySelector(scope + list);
     const selected = side.querySelector(scope + '.tab.active');
     const label = selected?.querySelector('.title');
@@ -165,13 +167,24 @@ export async function readSlide(page: Page, id: string, click = false) {
 export const reverse = (page: Page) => page.evaluate(async () => {
   const w = window as any;
   const mark = () => document.querySelector('.margin-sidebar .chip.active')?.getAttribute('data-space-id');
+  const list = document.querySelector<HTMLElement>('.margin-sidebar [m-scroll="tabs"]')!;
+  const knob = document.querySelector<HTMLElement>('.margin-sidebar [m-scroller="tabs"]');
+  if (knob && list.scrollHeight > list.clientHeight) {
+    list.scrollTop = Math.round((list.scrollHeight - list.clientHeight) / 2);
+    list.dispatchEvent(new Event('scroll'));
+    await w.tick(80);
+  }
+  // Some layouts use the system's own scroll bar, leaving this one hidden even while scrolling.
+  const top = list.scrollTop, rolling = knob?.hasAttribute('m-scrolling'), display = knob && getComputedStyle(knob).display;
   w.phase('mayBegin'); w.phase('began');
   for (const dx of [16, 64, 90, 100, 100]) { w.wheel(dx); await w.tick(16); }
+  if (knob && rolling && (knob.hasAttribute('m-scrolling') || getComputedStyle(knob).display !== display)) throw new Error('the scroll knob should fade with its list');
   const past = mark(), turned = !!document.querySelector('.m-space-coming');
   for (const dx of [-65, -100, -100, -100]) { w.wheel(dx); await w.tick(16); }
   const back = mark();
   w.lift();
   await w.tick(16); await w.tick(16); await w.tick(700); await w.tick(80);
+  if (Math.abs(list.scrollTop - top) > 1) throw new Error('lost the scroll position on turning back');
   return [past, turned, back, mark(), !!document.querySelector('.m-swiping, .m-swipe-ghost, .m-swapped, .m-swap-gone, .m-space-coming')];
 });
 
