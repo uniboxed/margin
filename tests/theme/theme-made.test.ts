@@ -25,6 +25,18 @@ test('themes made from words: all that\'s in the window is read, and nothing lie
   } finally { await browser.close(); }
 });
 
+test('a toast, a new version, a page put away, a start held up, a space made or edited and what\'s chosen in a panel are read, on a deep wall too', { skip: absent(webkit) }, async () => {
+  const browser = await webkit.launch({ headless: true });
+  try {
+    const surfaces = SURFACES.filter((s) => ['toast', 'update', 'page-minimized', 'start-stuck', 'space-editor', 'space-new', 'library-media', 'boost-gallery'].includes(s.id));
+    const { found, failed } = await auditAll(browser, ['Matinee', 'Reading Room', 'Denim'].map((l) => `blank:${l}`), surfaces, ['light', 'dark'], null, 3);
+    assert.deepEqual(failed, []);
+    // (Rows and the space's name lie half under a card on purpose; Create Space waits for a name.)
+    const wrong = found.filter((f) => f.what === 'weak words' && !/a\.(tab|pin)|split-row|space-title|strip-title/.test(f.path) && !/switched off/.test(f.note));
+    assert.deepEqual(wrong.map((f) => `${f.theme} ${f.surface}: ${f.path} “${f.words}” ${f.note}`), []);
+  } finally { await browser.close(); }
+});
+
 test('a made theme changed: its colors and sizes in place, its icons and its window\'s shape by drawing it anew', { skip: absent(webkit) }, async () => {
   const browser = await webkit.launch({ headless: true });
   try {

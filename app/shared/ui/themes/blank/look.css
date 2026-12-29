@@ -20,7 +20,9 @@
   --b-pick-ink: var(--k-surface-fg);
   --b-pick-edge: 0 0 #0000;
   --own-paper: var(--k-surface); --own-ink: var(--k-surface-fg); --own-line: var(--k-surface-line);
-  --own-key: var(--accent); --own-on-key: var(--on-accent); --own-r: var(--k-r-card); --own-button-r: var(--b-button-r);
+  --own-key: var(--k-accent); --own-on-key: var(--k-on-accent); --own-r: var(--k-r-card); --own-button-r: var(--b-button-r); --own-font: var(--k-font);
+  --own-edge: 1px solid var(--k-surface-line); --own-button: var(--k-surface); --own-on-button: var(--k-surface-fg); --own-button-edge: 1px solid var(--k-surface-line);
+  --own-main: var(--k-accent); --own-on-main: var(--k-on-accent);
 }
 /* On the wall the accent is the one that's told from it. */
 .arcadia.blank .margin-sidebar, .arcadia.blank .margin-sidebar .m-swipe-ghost { --accent: var(--b-lit); --on-accent: var(--b-on-lit); }
@@ -79,6 +81,17 @@
 /* Panels. */
 .arcadia.blank .tab-menu, .arcadia.blank m-menu[m-creation] .tab-menu, .arcadia.blank :is(.palette, .notice, .prompt, .folder-card, .toast-pill, m-site-panel, m-tool-hint) { background: var(--b-panel); box-shadow: var(--b-panel-edge); }
 .arcadia.blank m-menu .tab-menu { --selection: var(--b-pick); }
+/* (A toast and the card of a new version are paper too, whatever the wall is: their words are paper's.) */
+.arcadia.blank .toast-pill { color: var(--k-surface-fg); }
+.arcadia.blank .toast-pill .toast-action { background: var(--k-select); color: inherit; }
+.arcadia.blank .toast-pill .toast-action:focus-visible { outline-color: var(--k-accent); }
+.arcadia.blank .release-card { background: var(--k-surface); }
+/* (A space being edited, or made, on the wall: its quiet buttons in the wall's own ink, whole.) */
+.arcadia.blank .margin-sidebar .theme-choice, .arcadia.blank .margin-sidebar .editor .actions button:not(.primary), .arcadia.blank .margin-sidebar :is(.ns-cancel, .ns-chip) { color: var(--fg); }
+.arcadia.blank .margin-sidebar :is(.theme-choice:not([aria-checked=true]), .ns-chip) { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent); }
+.arcadia.blank .margin-sidebar :is(.theme-choice:not(:hover, [aria-checked=true]), .ns-chip) { background: none; }
+/* (Margin's start, held up: its words and two choices in paper's ink.) */
+.arcadia.blank > m-startup, .arcadia.blank > m-startup [m-startup-action] { color: var(--k-surface-fg); }
 .arcadia.blank m-menu .menu-item[aria-expanded=true]:not([m-hover-away]), .arcadia.blank m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert), .arcadia.blank m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--b-pick); color: var(--b-pick-ink); box-shadow: var(--b-pick-edge); }
 .arcadia.blank .palette .result[aria-selected="true"] { background: var(--b-button); color: var(--b-button-ink); box-shadow: var(--b-button-edge); }
 /* (The accent is as light as its words can take: none of them see-through.) */
@@ -97,7 +110,7 @@
 .arcadia.blank:not(.b-colored) .settings-category .category-icon svg { width: 18px; height: 18px; }
 .arcadia.blank .settings-category.selected { background: var(--b-pick); color: var(--b-pick-ink); box-shadow: var(--b-pick-edge); }
 .arcadia.blank:not(.b-colored) .settings-category.selected .category-icon { color: inherit; }
-.arcadia.blank .library .lib-section { color: var(--fg); }
+.arcadia.blank .library .lib-section { color: var(--fg); --lib-label: 80%; }
 .arcadia.blank .library .lib-section.active, .arcadia.blank .lib-section.active .routing { color: var(--b-lit-ink); }
 .arcadia.blank .setting-rows { border: 0; background: var(--b-panel); box-shadow: var(--b-card-edge, inset 0 0 0 max(1px, var(--b-lw)) var(--k-surface-line)); }
 .arcadia.blank .settings-form :is(select, button:not(.swatch, .toggle), input[type="text"], input[type="search"]), .arcadia.blank .settings-search { border-color: transparent; border-radius: var(--b-button-r); box-shadow: var(--b-quiet-edge); }
@@ -111,6 +124,7 @@
 @layer margin-panels {
   :host { --ui-font: var(--k-font); font-family: var(--k-font); }
   .ui-title { font-family: var(--b-name); font-weight: var(--b-name-weight); text-transform: var(--b-name-case); }
+  .ui-button.ui-on, .ui-tab.ui-on { color: var(--k-surface-fg); }
   .ui-main { background: var(--b-button); color: var(--b-button-ink); box-shadow: var(--b-button-edge); border-radius: var(--b-button-r); }
   .ui-card { border-radius: var(--k-r-card); }
 }
