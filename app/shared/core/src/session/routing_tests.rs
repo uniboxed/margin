@@ -685,7 +685,7 @@ fn the_uis_requests_routed() {
     let r = ui(&s, "search", json!({ "windowId": 1, "query": " \u{3000}a b\n" }));
     assert_eq!(
         r,
-        json!({ "route": "perform", "action": "newTab", "payload": { "windowId": 1, "url": "https://www.google.com/search?client=safari&rls=en&q=a%20b&ie=UTF-8&oe=UTF-8", "title": "a b" } })
+        json!({ "route": "perform", "action": "newTab", "payload": { "windowId": 1, "url": "https://www.google.com/search?client=safari&rls=en&q=a%20b&ie=UTF-8&oe=UTF-8", "title": "a b", "undo": { "window": 1 } } })
     );
     assert_eq!(ui(&s, "search", json!({ "query": " " })), json!({ "route": "none" }));
     // The command bar's ⌘⏎ and ⌥⏎ (Arc's): the search behind, or into a split, as the library's newTab takes them;
