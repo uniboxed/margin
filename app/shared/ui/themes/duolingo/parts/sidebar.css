@@ -2,7 +2,8 @@
 .duolingo .margin-sidebar { position: absolute; z-index: 0; top: 0; left: 0; display: flex; flex-direction: column; box-sizing: border-box; width: var(--width); height: 100%; padding: 0 var(--pad); background: var(--ground); color: var(--fg); -webkit-font-smoothing: antialiased; }
 .duolingo .list { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad); }
 .duolingo .list > .swipes { flex: none; }
-.duolingo .margin-sidebar .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* Keep room for three rows as the favorites give way, then let both lists scroll. */
+.duolingo .margin-sidebar .space-pane { flex: 1 1 calc(3 * var(--k-row)); min-height: 0; display: flex; flex-direction: column; }
 .duolingo.creating .margin-sidebar :is(.space-pane, .swipes) { display: none; }
 .duolingo .margin-sidebar.m-swiping :is(.space-pane, .swipes) { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
 .duolingo .margin-sidebar.m-settling :is(.space-pane, .swipes) { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
@@ -77,3 +78,14 @@
 .duolingo[data-side="right"] .resizer { right: auto; left: -7px; }
 .duolingo[data-side="right"] .resizer::after { right: auto; left: 4px; }
 @media (prefers-reduced-motion: reduce) { .duolingo .margin-sidebar { transition: none !important; } }
+/* In a low panel, bring the navigation up beside the window buttons from 200 px on. */
+@media (max-height: 520px) {
+  .arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"]):not([m-sidebar-fixed]) .margin-sidebar .d-nav {
+    --up: clamp(0px, (var(--width) - 199px) * 999, 1px);
+    gap: 0; margin-inline: calc(80 * var(--up)) calc(32 * var(--up));
+  }
+  .arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .keep-open { width: 30px; }
+  .arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"]):not([m-sidebar-fixed]) .margin-sidebar .d-nav .nav { min-width: 20px; }
+  .arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .d-nav svg.k-i { width: 18px; height: 18px; }
+  .arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .address-bar { height: 38px; margin-bottom: 6px; }
+}

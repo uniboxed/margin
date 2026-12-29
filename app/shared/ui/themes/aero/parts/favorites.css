@@ -17,7 +17,7 @@
 .aero .fav-sound { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0 -4px 0 -2px; padding: 0; border-radius: 2px; }
 .aero .fav-sound svg { width: 16px; height: 16px; pointer-events: none; }
 .aero .fav-sound:not(.muted) .k-off, .aero .fav-sound.muted .k-i:not(.k-off) { display: none; }
-.aero .fav-sound:hover { background: var(--w-btn-hov); box-shadow: inset 0 0 0 1px var(--w-btn-hov-edge); }
+.aero .fav-sound:hover { background: var(--w-btn-hov); box-shadow: var(--w-tool-edge); }
 .aero .fav-sound:focus-visible { outline: 2px solid var(--w-ring); outline-offset: -2px; }
 .aero .favorites.m-drop-into { outline: 2px solid var(--accent); outline-offset: -3px; }
 .aero .favorites-drop { display: none; }
@@ -38,4 +38,5 @@
 .aero .favorites:has(.favorite-tile:nth-of-type(7)) .fav-sound svg { width: 13px; height: 13px; }
 .aero .favorites:has(.favorite-tile:nth-of-type(7)) .fav-name { display: none; }
 .aero .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-tile.open:not(.active)::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: 3px; height: 2px; border-radius: 1px; background: var(--accent); }
-@media (max-height: 560px) { .aero .favorites:has(.favorite-tile:nth-of-type(7)) { max-height: 128px; overflow-y: auto; scrollbar-width: none; } }
+/* The player and the tab list stay in reach in a short window, even with one column of names. */
+.aero .favorites { max-height: clamp(74px, 100vh - 384px, 36vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }

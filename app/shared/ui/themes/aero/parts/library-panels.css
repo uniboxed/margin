@@ -22,7 +22,7 @@
   .ui-switch:hover { border-color: var(--w-field-on); background: var(--w-check-hover); }
   .ui-switch:focus-visible { outline: 2px solid var(--w-ring); outline-offset: 1px; }
   .ui-tool { width: 24px; height: 24px; padding: 0; }
-  .ui-foot { gap: 7px; padding: 8px 10px; border-top: 1px solid light-dark(#dfdfdf, #0d151d); background: var(--w-foot); }
+  .ui-foot { gap: 7px; padding: 8px 10px; border-top: 1px solid var(--w-foot-line); background: var(--w-foot); }
   .empty strong { color: var(--w-head); font: 17px/1.35 var(--k-font); letter-spacing: 0; }
   .empty svg { width: 64px; height: 64px; opacity: 1; }
 }

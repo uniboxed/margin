@@ -297,6 +297,9 @@ fn write_space(out: &mut String, s: &Space) {
         .str("color", &s.color)
         .str("browser", &s.browser)
         .str_or_null("profile", s.profile.as_deref());
+    if s.own_browser {
+        o.bool("ownBrowser", true);
+    }
     if !s.profiles.is_empty() {
         let mut kept = Obj::new(o.key("profiles"));
         for (b, p) in s.profiles.iter() {

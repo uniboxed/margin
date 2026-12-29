@@ -26,6 +26,12 @@ export function drawMenuIcons(slot: HTMLElement, marks: LookMarks | null | undef
     const glyph = its === null ? id : `${id} ${its}`;
     if (mark.dataset.glyph === glyph) continue;
     mark.dataset.glyph = glyph;
+    if (id === 'profile' && its?.startsWith('data:image/png;base64,')) {
+      const image = doc.createElement('img');
+      image.src = its; image.alt = ''; image.width = image.height = 16;
+      mark.replaceChildren(image);
+      continue;
+    }
     if (its) { mark.replaceChildren(drawText(doc, its)); continue; }
     // (A space with no icon is a dot, as in the switcher.)
     if (its === '' && /\.(moveToSpace|openIn)$/.test(id)) { mark.replaceChildren(drawShape(doc, DOT)); continue; }

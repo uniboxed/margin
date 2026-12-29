@@ -300,6 +300,7 @@ pub struct Hello {
     pub browser: String,
     /// The extension's version.
     pub ext: Option<String>,
+    pub build: Option<i64>,
     /// The copy in charge of the state in its profile.
     pub owner: bool,
     pub instance_id: Option<String>,
@@ -341,6 +342,9 @@ impl Hello {
         o.insert("profile".into(), self.profile.clone().into());
         o.insert("browser".into(), self.browser.clone().into());
         o.insert("ext".into(), text(&self.ext));
+        if let Some(build) = self.build {
+            o.insert("build".into(), build.into());
+        }
         o.insert("owner".into(), self.owner.into());
         o.insert("instanceId".into(), text(&self.instance_id));
         o.insert("origin".into(), text(&self.origin));
@@ -463,6 +467,7 @@ impl LinkMessage {
                     profile: profile.to_owned(),
                     browser: browser.to_owned(),
                     ext: text("ext"),
+                    build: json::int(m.get("build")).filter(|n| *n > 0),
                     // (Read as Swift's `as? Bool` read it: 1 and 0 too.)
                     owner: json::flag(m.get("owner")).unwrap_or(false),
                     instance_id: text("instanceId"),
@@ -1210,7 +1215,7 @@ mod tests {
     #[test]
     fn hello() {
         let m = decode(
-            json!({"k":"hello","v":2,"epoch":"e1","profile":"P-1","browser":"safari","origin":"safari-web-extension://A","since":1761800000000_i64,"ext":"2.0","owner":true,"instanceId":"i"}),
+            json!({"k":"hello","v":2,"epoch":"e1","profile":"P-1","browser":"safari","origin":"safari-web-extension://A","since":1761800000000_i64,"ext":"2.0","build":560,"owner":true,"instanceId":"i"}),
         );
         let Some(LinkMessage::Hello(h)) = m else { panic!("hello decodes") };
         assert_eq!(h.epoch, "e1");
@@ -1218,6 +1223,7 @@ mod tests {
         assert_eq!(h.origin.as_deref(), Some("safari-web-extension://A"));
         assert_eq!(h.since, Some(1761800000000.0));
         assert_eq!(h.ext.as_deref(), Some("2.0"));
+        assert_eq!(h.object()["build"], 560);
         assert!(h.owner);
         assert_eq!(h.instance_id.as_deref(), Some("i"));
         assert_eq!(h.pid, None);

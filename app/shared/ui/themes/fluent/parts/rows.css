@@ -1,7 +1,9 @@
 /* The navigation pane's list. */
 .fluent .margin-sidebar .pins:not(.expanded) { display: none; }
 .fluent .tab-viewport { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.fluent .margin-sidebar .tabs-section { flex: 1; min-height: 0; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad) 72px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.fluent .margin-sidebar .tabs-section { flex: 1; min-height: 0; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+/* Leave room to scroll past the last tab without making the list overlap the player in a low window. */
+.fluent .margin-sidebar .tabs-section::after { content: ""; display: block; height: 72px; }
 .fluent .margin-sidebar :is(.pins, .tabs) { position: relative; display: flex; flex-direction: column; gap: var(--k-gap); color: var(--fg); }
 .fluent .margin-sidebar .pins:not(.has) { display: none; }
 /* Its scroll bar: a thin line that comes while the list moves. */

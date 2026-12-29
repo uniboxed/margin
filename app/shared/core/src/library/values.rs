@@ -148,6 +148,7 @@ struct SpaceRow<'a> {
     browser: &'a str,
     profile: Option<&'a str>,
     profiles: &'a BTreeMap<Str, Str>,
+    own_browser: bool,
     theme: Option<&'a str>,
     background: Option<&'a Background>,
     painted: bool,
@@ -163,6 +164,9 @@ impl Row for SpaceRow<'_> {
         o.insert("order".into(), self.order.value());
         o.insert("browser".into(), self.browser.into());
         o.insert("profile".into(), self.profile.map_or(Value::Null, Value::from));
+        if self.own_browser {
+            o.insert("ownBrowser".into(), true.into());
+        }
         if !self.profiles.is_empty() {
             let kept = self.profiles.iter().map(|(b, p)| (b.to_string(), Value::from(&**p)));
             o.insert("profiles".into(), Value::Object(kept.collect()));
@@ -425,6 +429,7 @@ fn space_rows(s: &LibState) -> Rows<'_, SpaceRow<'_>> {
                     browser: &sp.browser,
                     profile: sp.profile.as_deref(),
                     profiles: &sp.profiles,
+                    own_browser: sp.own_browser,
                     theme: sp.theme.as_deref().filter(|t| theme_id_ok(t)),
                     background: sp.background.as_deref(),
                     painted: sp.painted,

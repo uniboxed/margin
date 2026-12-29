@@ -33,8 +33,19 @@
     <!-- part: update -->
     <div class="downloads-slot"></div>
 
-    <!-- The page in front by its whole name, as a file manager gave a file's details under its list. -->
-    <div class="status" aria-hidden="true"><m-if test="tab.title"><span class="st-room"></span><span class="st-site">{{address.host}}</span>{{tab.title}}<m-else>No tabs</m-else></m-if></div>
+    <!-- The name and site of the page in front, or the window's own label. -->
+    <div class="status" aria-hidden="true">
+      <m-if test="tab.title">
+        <span>{{tab.title}}</span>
+        <span class="st-site">{{address.host}}</span>
+        <m-else>
+          <m-if test="space.hasPrivates">
+            <m-for each="space.privates" as="w"><m-if test="w.active"><span>{{w.title}}</span></m-if></m-for>
+            <m-else>No tabs</m-else>
+          </m-if>
+        </m-else>
+      </m-if>
+    </div>
 
     <!-- part: bottom -->
   </div>

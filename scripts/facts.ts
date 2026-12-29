@@ -5,6 +5,9 @@ import {
   SETTINGS_CATEGORIES, SHORTCUT_NAMES, SAME_WORDS, settingWords, settingsFields, groupsOf, fieldsIn, saveField,
   commandOf, currentShortcuts, type KeyDefaults,
 } from '../app/shared/ui/settings-form.ts';
+import { field, type SettingsField } from '../app/shared/ui/settings-form.ts';
+import { SWIPE_FEEDBACK } from '../app/shared/ui/swipe-feedback.ts';
+import { FEEDBACK_NAMES } from '../app/shared/ui/picker/feedback.ts';
 import { DEFAULT_BROWSER, type PageBrowser } from '../app/shared/ui/platform.ts';
 import { ACTIONS } from '../app/shared/ui/actions.ts';
 import { BUILTIN_FACTS } from '../app/shared/ui/theme-store/catalogue.ts';
@@ -31,6 +34,20 @@ const shortcuts: Record<System, KeyDefaults> = JSON.parse(read('tests/fixtures/s
 
 // The same hello as the page gets, with every supported browser available. Both of these tables are checked
 // against the core (one-table.test.ts and shortcut-defaults.test.ts). Never inspect the build machine.
+// Joined controls have one place in Settings. The library still records and validates each stored key.
+function storedFields(f: SettingsField) {
+  const toggle = (id: string) => field({ ...f, id, kind: 'toggle', checked: true, options: [] });
+  const choice = (id: string, value: string, choices: Record<string, string>) => field({ ...f, id, kind: 'choice', value,
+    options: Object.entries(choices).map(([id, label]) => ({ id, label, selected: id === value })) });
+  switch (f.id) {
+    case 'nestTabs': return [toggle('nestWebTabs'), toggle('nestAppTabs')];
+    case 'trackpadTicks': return [choice('swipeFeedback', 'subtle', SWIPE_FEEDBACK), choice('pickerFeedback', 'auto', FEEDBACK_NAMES)];
+    case 'whenQuit': return [toggle('askBeforeQuit'), choice('appsAtQuit', 'quit', { quit: 'Quit its apps too', keep: 'Leave its apps open' })];
+    case 'favoritesScope': return [choice(f.id, 'global', { global: 'Same in every space', profile: 'Separate by profile' })];
+    default: return [f];
+  }
+}
+
 export function form(os: System) {
   const mac = os === 'mac';
   const features = Object.fromEntries((mac ? MAC_FEATURES : WINDOWS_FEATURES).map((name) => [name, true]));
@@ -41,7 +58,7 @@ export function form(os: System) {
     ...features, appSearch: true, history: true, nestedTabs: true, shortcuts: shortcuts[os],
     briefAi: features.briefAi && { backends: [], onDevice: true }, blockGestures: mac && caps.some((c) => c.blockGestures),
     newTabHint: mac && caps.some((c) => c.newTabHint), sleepTabs: caps.find((c) => c.sleepTabs === 'discard')?.sleepTabs,
-  }, { os: mac ? 'mac' : 'win', spaceTheme: BUILTIN_FACTS[0].id, browsers });
+  }, { os: mac ? 'mac' : 'win', spaceTheme: BUILTIN_FACTS[0].id, browsers, includeInactive: true, includeRetired: true }).flatMap(storedFields);
   return { fields, settings, browsers };
 }
 

@@ -442,6 +442,8 @@ pub struct Space {
     pub profile: Option<Str>,
     /// The profile it had in each other browser its new tabs opened in before, by the browser: back with that browser.
     pub profiles: Rc<BTreeMap<Str, Str>>,
+    /// Its browser stays put when the default changes.
+    pub own_browser: bool,
     /// A theme id ([`theme_id_ok`]); `None`: the profile's.
     pub theme: Option<Str>,
     /// Its background in that theme ([`background_of`]); `None`: the theme's own.
@@ -901,6 +903,7 @@ pub fn state_of<V: Values + ?Sized>(values: &V, compare: &dyn LocaleCompare) -> 
                 browser: shared(browser, &default),
                 profile: some_str(s.get("profile")).map(Str::from),
                 profiles: Rc::new(profiles_of(s.get("profiles"))),
+                own_browser: s.get("ownBrowser") == Some(&Value::Bool(true)),
                 theme: s.get("theme").and_then(Value::as_str).filter(|t| theme_id_ok(t)).map(Str::from),
                 background: background_of(s.get("background")).map(Rc::new),
                 painted: s.get("painted") == Some(&Value::Bool(true)),

@@ -10,8 +10,8 @@
           <span class="ns-icon-box"><input class="ns-emoji" type="text" m-input="new-space-emoji" placeholder=" " aria-label="Space icon" autocomplete="off" spellcheck="false"><!-- icon: plus --><svg class="line-icon ns-plus" viewBox="0 0 16 16" aria-hidden="true"></svg></span>
           <input class="ns-input" type="text" m-input="new-space-name" maxlength="40" placeholder="Space name…" aria-label="Space name" autocomplete="off" spellcheck="false">
         </div>
-        <m-if test="newSpace.hasProfiles"><span class="ns-legend" aria-hidden="true">Profile</span>
-          <button class="ns-field ns-profile" title="The browser profile this space's tabs open in" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><!-- icon: profile --><svg class="line-icon ns-row-icon" viewBox="0 0 16 16" aria-hidden="true"></svg><span class="ns-label">{{newSpace.profile}}</span><!-- icon: chevron-down --><svg class="line-icon ns-chevron" viewBox="0 0 16 16" aria-hidden="true"></svg></button>
+        <m-if test="newSpace.hasProfiles"><span class="ns-legend" aria-hidden="true">{{newSpace.placeName}}</span>
+          <button class="ns-field ns-profile" title="Where this space’s tabs open" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><!-- icon: profile --><svg class="line-icon ns-row-icon" viewBox="0 0 16 16" aria-hidden="true"></svg><span class="ns-label">{{newSpace.profile}}</span><!-- icon: chevron-down --><svg class="line-icon ns-chevron" viewBox="0 0 16 16" aria-hidden="true"></svg></button>
         </m-if>
         <span class="ns-legend" aria-hidden="true">Color</span>
         <div class="ns-colors swatches" role="radiogroup" aria-label="Space color">

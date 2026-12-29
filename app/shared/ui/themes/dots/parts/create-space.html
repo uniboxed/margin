@@ -14,7 +14,7 @@
             </m-for>
           </div>
           <m-if test="newSpace.hasProfiles">
-            <button class="ns-profile" title="The browser profile this space's tabs open in" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><!-- icon: profile --><svg class="line-icon"></svg><span class="ns-label">Profile</span><span class="ns-chip-name">{{newSpace.profile}}</span><!-- icon: chevron-down --><svg class="line-icon"></svg></button>
+            <button class="ns-profile" title="Where this space’s tabs open" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><!-- icon: profile --><svg class="line-icon"></svg><span class="ns-label">{{newSpace.placeName}}</span><span class="ns-chip-name">{{newSpace.profile}}</span><!-- icon: chevron-down --><svg class="line-icon"></svg></button>
           </m-if>
         </div>
         <div class="ns-actions">

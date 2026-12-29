@@ -76,6 +76,9 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       await mountOverlay(page);
       // (A theme whose switches take long to turn. Read in the frame it's drawn in, and in the next.)
       const slow = { ...work, css: `${work.css}\n.settings-form input.toggle { opacity: .5; transition: opacity 30s linear; } .settings-form input.toggle:checked { opacity: 1; }` };
+      // On the front page, the switch for links from other apps is off unless the OS says otherwise.
+      const initial = stored(true);
+      Object.assign(initial.settings, { defaultBrowser: true });
       const seen = await page.evaluate(({ state, theme }) => new Promise<[number, number][]>((done) => {
         const w = window as any, at: [number, number][] = [];
         w.send('state', { state });
@@ -91,7 +94,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           if (at.length < 3) requestAnimationFrame(look); else done(at);
         };
         requestAnimationFrame(look);
-      }), { state: stored(true), theme: slow });
+      }), { state: initial, theme: slow });
       assert.ok(seen.every(([on]) => on > 0), 'some are on');
       assert.deepEqual(seen.map(([, turning]) => turning), [0, 0, 0], 'each on at once');
     } finally { await browser.close(); }

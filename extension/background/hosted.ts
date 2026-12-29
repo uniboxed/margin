@@ -556,7 +556,20 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     },
     /** The browser's own page about an item's site (what it may do there), or its extensions' page (`hostBrowserPage`): in a
      * window of its own over the item's, until something else is in front (`windowFocused`). The site is its tab's own. */
-    async browserPage({ itemId, page }: { itemId?: unknown, page?: unknown }, wins: HostedWindowsApi): Promise<{ windowId: number } | null> {
+    async browserPage({ itemId, page, url: settings }: { itemId?: unknown, page?: unknown, url?: unknown }, wins: HostedWindowsApi): Promise<{ windowId: number } | null> {
+      if (page === 'settings') {
+        // No page needs to be open. Only the built-in settings page may come from the app.
+        if (typeof settings !== 'string' || !/^(?:chrome|edge|brave):\/\/settings\/$/.test(settings)) throw new Error('not a settings page');
+        pageGoes(wins);
+        const win = wins.create({ type: 'popup', url: settings, focused: true, width: BROWSER_PAGE.width, height: BROWSER_PAGE.height }).catch(() => null);
+        const known = pageOpens = win.then((w) => {
+          if (w?.id != null) [pageWindow, pageStays, pageOver, pageAt] = [w.id, true, null, Date.now()];
+          if (pageOpens === known) pageOpens = null;
+        });
+        await known;
+        const id = (await win)?.id;
+        return id == null ? null : { windowId: id };
+      }
       if (typeof itemId !== 'string' || !ITEM.test(itemId) || itemId === CARD_ITEM) throw new Error('no item');
       if (typeof page !== 'string' || !BROWSER_PAGES.has(page)) throw new Error('not a page of the browser\'s');
       const tab = await own(itemId, null);

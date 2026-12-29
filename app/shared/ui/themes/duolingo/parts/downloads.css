@@ -12,3 +12,6 @@
   .bar i { border-radius: 6px; background: linear-gradient(rgb(255 255 255 / 30%), rgb(255 255 255 / 30%)) 6px 3px / calc(100% - 12px) 3px no-repeat, var(--btn); }
   .ui-tool { width: 28px; height: 28px; border-radius: 9px; }
 }
+/* Make room above the player. The add-ons scroll, and an open editor keeps its height. */
+@media (max-height: 580px) { .duolingo .downloads-slot > [data-add-ons]:not([editing]) { max-height: 70px; } }
+@media (max-height: 480px) { .duolingo .downloads-slot > [data-add-ons]:not([editing]) { max-height: 37px; } }

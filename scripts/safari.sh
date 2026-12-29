@@ -130,6 +130,7 @@ BUILT="$DERIVED/Build/Products/Release/Margin.app"
 # connector (com.unibox.margin.connector) with the identity the app was signed with, and the app signed again around
 # it, its own settings kept. Margin.app lets only that connector in (app/platforms/macos/shell/RelayLink.swift). Before
 # anything is installed: a failure here leaves the installed copy as it was.
+node scripts/browser-folder.ts "$BUILT/Contents/Resources"
 HELPERS="$BUILT/Contents/Helpers"
 CARGO="${CARGO:-$(command -v cargo || echo "$HOME/.cargo/bin/cargo")}"
 APP_VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$BUILT/Contents/Info.plist")

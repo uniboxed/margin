@@ -509,10 +509,38 @@ impl Library {
         let state = self.state();
         let env = self.host.env();
         let at = env.now;
-        let outcome = if matches!(action, "addOn.save" | "addOn.remove" | "addOn.read" | "addOn.choices") {
-            super::add_ons::perform(self, action, payload, at)
-        } else {
-            actions::perform(&state, action, payload, env, &*self.compare)
+        let outcome = match action {
+            "addOn.save" | "addOn.remove" | "addOn.read" | "addOn.choices" => {
+                super::add_ons::perform(self, action, payload, at)
+            }
+            "archive.noticed" => actions::Outcome {
+                ok: true,
+                result: Value::Null,
+                error: None,
+                changes: vec![Change::Set { collection: "imports", id: "archiveNoticed".into(), value: Value::Bool(true) }],
+                requests: Vec::new(),
+            },
+            "browser.move" | "browser.replace" => {
+                actions::move_saved(&state, payload, action == "browser.replace", self.item("imports", "webPages"))
+            }
+            "browser.remember" | "browser.choose" => {
+                actions::choose_browser(&state, payload, action == "browser.remember", self.item("imports", "webPages"))
+            }
+            "createSpace" | "renameSpace" | "setSpaceProfile"
+                if payload.is_object()
+                    && (payload.get("ownBrowser") == Some(&Value::Bool(false))
+                        || action == "createSpace"
+                            && payload.get("browser").is_none()
+                            && payload.get("profile").is_none()) =>
+            {
+                let mut request = payload.clone();
+                if let Some(choice) = self.item("imports", "webPages") {
+                    request["browser"] = choice["browser"].clone();
+                    request["profile"] = choice["profile"].clone();
+                }
+                actions::perform(&state, action, &request, env, &*self.compare)
+            }
+            _ => actions::perform(&state, action, payload, env, &*self.compare),
         };
         if outcome.ok {
             let before = |c: &str, id: &str| self.item(c, id);

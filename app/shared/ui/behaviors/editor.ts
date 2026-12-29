@@ -18,6 +18,7 @@
 // The last space can't be deleted. What a save changes, its colours and its profile with it, is one undo.
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
+import { spacePlaces } from '../browsers/places.ts';
 import { profilesOf } from './menu-items.ts';
 import { spaceThemeId, themeChoices } from '../space-theme.ts';
 import { formKeys } from './form-keys.ts';
@@ -110,12 +111,14 @@ export function installEditor(rt: Rt) {
       // that isn't there any more (an imported theme removed) goes to none: it's drawn with the profile's already.)
       const wanted = e.theme ?? spaceOf(e.spaceId!)?.theme ?? null;
       const theme = wanted && themeChoices(features()).some((c) => c.id === wanted) ? wanted : null;
-      const spaceId = e.spaceId!, space = spaceOf(spaceId) as { profile?: string, theme?: string } | null;
+      const spaceId = e.spaceId!, space = spaceOf(spaceId);
       // (Another theme: the space has the background it had there, or none. The one on screen stays with the theme it leaves.)
       const drawnIn = (theme: string | null | undefined) => spaceThemeId({ theme: theme ?? undefined }, rt.state?.settings, features());
       const colored = !!e.colored && HEX.test(e.color), bg = colored && drawnIn(theme) === drawnIn(space?.theme) ? recolored(spaceId, e.color) : null;
-      const profile = profilesOf(space, features(), e.profile);
-      const moved = !!e.profile && e.profile === profile.id && e.profile !== (space?.profile || profilesOf(space, features()).id);
+      const setup = (rt.state?.settings as any)?.browserSetup;
+      const places = spacePlaces(setup, space, e.profile);
+      const profile = places ?? profilesOf(space, features(), e.profile);
+      const moved = !!e.profile && e.profile === profile.id && e.profile !== (spacePlaces(setup, space)?.id ?? space?.profile ?? profilesOf(space, features()).id);
       const undo = { group: `edit:${Date.now()}` };
       close({ saved: true });
       // (Its icon cleared: removed, Arc's space with none, a dot in the switcher; M2.10.)

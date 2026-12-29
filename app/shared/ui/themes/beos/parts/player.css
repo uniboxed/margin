@@ -26,7 +26,7 @@
 .beos .mini-sub { font-weight: 400; }
 .beos :is(.mini-low, .mini-controls) { display: contents; }
 /* Green on black: which of the ones playing, in seven lines a digit. */
-.beos .b-lcd { grid-area: 1 / 1; margin: 0 6px 6px 0; display: flex; align-items: center; gap: 7px; min-width: 0; height: 28px; padding: 0 7px; overflow: hidden; background: #000; box-shadow: inset 1px 1px 0 var(--b-l3), inset -1px -1px 0 var(--b-shine), inset 2px 2px 0 var(--b-l4); color: #00d64a; font: 400 10px/11px var(--k-font); white-space: nowrap; }
+.beos .b-lcd { grid-area: 1 / 1; margin: 0 6px 6px 0; display: flex; align-items: center; gap: 7px; min-width: 0; height: 28px; padding: 0 7px; overflow: hidden; background: #000; box-shadow: inset 1px 1px 0 var(--b-l3), inset -1px -1px 0 var(--b-shine), inset 2px 2px 0 var(--b-l4); color: #00d64a; font: 400 11px/12px var(--k-font); white-space: nowrap; }
 .beos .b-seg { flex: none; width: 20px; height: 14px; fill: none; stroke: #0b2a14; stroke-width: 1.5; }
 .beos .b-seg .on, .beos .mini-card:nth-child(1) :is(.sb, .sc), .beos .mini-card:nth-child(2) :is(.sa, .sb, .sg, .se, .sd), .beos .mini-card:nth-child(3) :is(.sa, .sb, .sg, .sc, .sd), .beos .mini-card:nth-child(4) :is(.sf, .sg, .sb, .sc), .beos .mini-card:nth-child(5) :is(.sa, .sf, .sg, .sc, .sd), .beos .mini-card:nth-child(6) :is(.sa, .sf, .sg, .se, .sd, .sc), .beos .mini-card:nth-child(7) :is(.sa, .sb, .sc), .beos .mini-card:nth-child(8) :is(.sa, .sb, .sc, .sd, .se, .sf, .sg), .beos .mini-card:nth-child(9) :is(.sa, .sb, .sc, .sd, .sf, .sg) { stroke: #00d64a; }
 .beos .b-say { display: flex; flex-direction: column; }

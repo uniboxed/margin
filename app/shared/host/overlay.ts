@@ -97,6 +97,9 @@ const notices = createAppNotices({
     // Margin's links from other apps (margin-core session/links.rs): a rule's link moved back to the space it was opened
     // from; the question about the default browser answered once, whatever the answer (Use Margin: the OS's own
     // setting, macOS's changed by Margin.app, which asks the person to confirm; Windows' page in Settings opened).
+    if (kind === 'link-routed' && action === 'change') runtime?.dispatch('library.section', 'routing', 'behavior');
+    if (kind === 'unused-tabs' && action === 'open') runtime?.dispatch('library.section', 'archive', 'behavior');
+    if (kind === 'unused-tabs' && action === 'keep') runtime?.dispatch('settings.show', { id: 'archiveAfterHours' }, 'behavior');
     if (kind === 'link-routed' && action === 'here') void host?.send('linkHere', {});
     // The person's downloads shown from now on (Downloads.swift; macOS asks for the folder itself).
     if (kind === 'downloads' && action === 'show') void host?.send('downloads', { allow: true });
@@ -2168,6 +2171,7 @@ function onMessage(msg: any) {
       if (typeof msg.kind === 'string' && msg.kind.startsWith('desktop-')) notices.say(msg.kind);
       // (A link from another app a rule opened in another space, and the question whether Margin should be the default
       // browser: margin-core session/links.rs.)
+      if (msg.kind === 'unused-tabs') notices.say(msg.kind, { count: msg.count });
       if (msg.kind === 'link-routed') notices.say(msg.kind, { space: msg.space, rule: msg.rule });
       // (Its `{how}` by the OS: macOS asks to confirm; Windows lets only the person choose, on Margin's page in Settings.)
       if (msg.kind === 'downloads') notices.say(msg.kind);

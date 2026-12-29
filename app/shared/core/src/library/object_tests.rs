@@ -1390,6 +1390,56 @@ fn a_front_tab_moved_away_is_in_front_again_once_undone() {
 }
 
 #[test]
+fn choosing_a_browser_preserves_existing_spaces_and_undo_includes_the_default() {
+    let (_dir, lib) = full();
+    lib.perform("setSpaceProfile", &json!({"spaceId":"a","browser":"safari","profile":"personal"}));
+    lib.perform("setSpaceProfile", &json!({"spaceId":"b","browser":"edge","profile":"work"}));
+    let tabs = lib.live("tabs");
+    let migrate = || lib.perform("browser.remember", &json!({"browser":"safari"}));
+    assert!(migrate().outcome.ok);
+    let was = lib.live("spaces");
+    assert_eq!(was["b"]["ownBrowser"], true);
+    assert_eq!(was["b"]["profile"], "work");
+    assert_eq!(was["a"]["profile"], "personal");
+    let change = lib.perform("browser.choose", &json!({"browser":"chrome","profile":"two","undo":{"words":"Changed"}}));
+    assert_eq!(change.outcome.result["moved"], 1);
+    assert_eq!(lib.live("spaces")["b"], was["b"]);
+    assert_eq!(lib.live("spaces")["a"]["profile"], "two");
+    assert_eq!(lib.live("tabs"), tabs);
+    assert!(migrate().changed.is_empty());
+    assert_eq!(lib.live("imports")["webPages"]["browser"], "chrome");
+    lib.perform("setSpace", &json!({"spaceId":"b","windowId":1}));
+    let made = lib.perform("createSpace", &json!({"name":"New","windowId":1}));
+    let new = made.outcome.result["spaceId"].as_str().unwrap();
+    assert_eq!(lib.live("spaces")[new]["browser"], "chrome");
+    assert_eq!(lib.live("spaces")[new]["profile"], "two");
+    undo(&lib);
+    assert_eq!(lib.live("imports")["webPages"]["browser"], "safari");
+    assert_eq!(lib.live("spaces")["a"], was["a"]);
+    assert_eq!(lib.live("spaces")["b"], was["b"]);
+    assert_eq!(lib.live("tabs"), tabs);
+}
+
+#[test]
+fn moving_saved_browser_destinations_keeps_bound_pages_and_undo_restores_every_target() {
+    let (_dir, lib) = full();
+    let tabs = lib.live("tabs");
+    let pins = lib.live("pins");
+    let favorites = lib.live("favorites");
+    let done = lib
+        .perform("browser.move", &json!({"from":"safari","browser":"chrome","profile":"p2","undo":{"words":"Move"}}));
+    assert_eq!(done.outcome.result, json!({"moved":2,"left":1}));
+    assert_eq!(lib.live("pins")["p-mail"], pins["p-mail"]);
+    assert_eq!(lib.live("pins")["p-book"]["target"]["profile"], "p2");
+    assert_eq!(lib.live("favorites")["fav-cal"]["target"]["browser"], "chrome");
+    assert_eq!(lib.live("tabs"), tabs);
+    undo(&lib);
+    assert_eq!(lib.live("pins"), pins);
+    assert_eq!(lib.live("favorites"), favorites);
+    assert_eq!(lib.live("tabs"), tabs);
+}
+
+#[test]
 fn add_ons_kept_across_restarts_checked_and_undone_as_one() {
     let dir = temp();
     let (lib, _, _) = library(dir.path(), false);

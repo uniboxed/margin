@@ -71,6 +71,7 @@
 // which pages ignore. (The data set's sync, data.hello, data.need, data.snapshot, data.changes and data.ack, went in
 // the TS copy's retirement, step f2: the library is margin-core's; the app reads this copy's stored set once, with
 // `importSet`.)
+import { folderBuild } from './upgrade.ts';
 import { browserName, linksApp, capabilities } from '../shared/capabilities.ts';
 import { APP_LINK_KEY } from '../shared/app-link.ts';
 import { navigationFor } from '../shared/shortcuts.ts';
@@ -167,7 +168,7 @@ export const APP_REQUESTS = new Set([
   // Margin.app hosting this profile's window in its page area (background/hosted.ts): an item's tab shown, closed, muted, navigated, promoted from Peek.
   'hostShow', 'hostClose', 'hostMayClose', 'hostPicture', 'hostChatText', 'hostMute', 'hostNavigate', 'hostPromotePeek', 'hostAdoptTab',
   // …the browser's toolbar in an item's window for a moment (not Safari's), and its own page about its site (hosted.ts).
-  'hostToolbar', 'hostBrowserPage', 'hostOrdinaryWindow',
+  'hostUpgrade', 'hostToolbar', 'hostBrowserPage', 'hostOrdinaryWindow',
   // …and what's on a page held in its place while its window's toolbar comes or goes (hold.ts).
   'hostHold',
   // …and its windows found again after this copy's background started again, Safari's new ids for them (hosted.ts windows),
@@ -965,7 +966,7 @@ export function createLink({
     const { origin, since } = copy();
     // The socket guard's sightings, said once to the app and then forgotten: sockets work here.
     const offBefore = hung ? `the socket guard found an unfinished socket in ${hung.count} Safari session${hung.count === 1 ? '' : 's'}, last at ${new Date(hung.at).toISOString()}` : null;
-    send({ k: 'hello', v: VERSION, epoch, profile, browser: browserSaid ?? browserName(), ...(browserPid ? { pid: browserPid } : {}), owner: isOwner(), ext: version(), instanceId, origin, since, ...(offBefore ? { socketsOff: offBefore } : {}) });
+    send({ k: 'hello', v: VERSION, epoch, profile, browser: browserSaid ?? browserName(), ...(browserPid ? { pid: browserPid } : {}), owner: isOwner(), ext: version(), ...(folderBuild() ? { build: folderBuild() } : {}), instanceId, origin, since, ...(offBefore ? { socketsOff: offBefore } : {}) });
     if (hung) {
       hung = null;
       void Promise.resolve(local().remove(HUNG_KEY)).catch(() => {});

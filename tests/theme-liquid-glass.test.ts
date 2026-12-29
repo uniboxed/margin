@@ -8,7 +8,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { VISUAL_EFFECTS } from '../app/shared/ui/sanitize.ts';
 import { wantsSystemMaterials } from '../app/shared/ui/theme-schema.ts';
 import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
-import { builtinThemeSource } from '../scripts/build.ts';
+import { tunedCss } from '../app/shared/ui/theme-options.ts';
+import { builtinThemeCss, builtinThemeSource } from '../scripts/build.ts';
 
 const THEMES = new URL('../app/shared/ui/themes/', import.meta.url);
 const text = (path: string) => readFileSync(new URL(path, THEMES), 'utf8');
@@ -67,8 +68,19 @@ test('Liquid Glass: the sidebar out over the page is glass over the silk it brin
   assert.ok(at > 0 && !part.slice(0, at).includes('-apple-visual-effect'), 'only inside @supports');
   const rules = [...block.matchAll(/([^{}]+)\{([^{}]*-apple-visual-effect:[^{}]*)\}/g)].map((m) => [m[1].trim(), m[2]] as const);
   assert.deepEqual(rules.map(([selector]) => selector), [OUT, OUT]);
-  assert.match(rules[0][1], /inset: 0; overflow: hidden;.*background: none !important;.*-apple-system-glass-material;/);
-  assert.match(rules[1][1], /background: var\(--panel-fill\) !important; -apple-visual-effect: none;/, 'plain with less transparency');
+  assert.match(part.slice(0, at), /\.margin-sidebar::after \{[^}]*inset: 0; border-radius: inherit; background: var\(--panel-fill\)/);
+  assert.match(rules[0][1], /overflow: hidden; background: var\(--pane\); -apple-visual-effect: -apple-system-glass-material;/);
+  assert.match(rules[1][1], /background: var\(--panel-fill\); -apple-visual-effect: none;/, 'plain with less transparency');
+});
+
+test('Liquid Glass: Clear Glass changes both the docked pane and the one out over the page, leaving floating cards regular', () => {
+  const clear = tunedCss(builtinThemeCss('liquid-glass'), 'liquid-glass', { glass: 'clear' });
+  for (const part of ['.glass-pane', '.margin-sidebar::after', '.glass-float']) {
+    const rule = clear.split('}').find((r) => r.includes(part + '{') && r.includes('-apple-visual-effect:-apple-system-glass-material'));
+    assert.ok(rule, part);
+    assert.equal(rule.includes('-apple-system-glass-material-clear'), part !== '.glass-float', part);
+    if (part !== '.glass-float') assert.match(rule, /background:var\(--pane\)/);
+  }
 });
 
 test('Liquid Glass: Margin\'s own panels that float are glass too, the same way; no other part asks for a material', () => {

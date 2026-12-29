@@ -191,6 +191,13 @@ impl Core {
             }
         }
         match kind {
+            "where.opens" => {
+                let result = payload
+                    .get("url")
+                    .and_then(Value::as_str)
+                    .and_then(|url| self.where_opens(url, window, payload.get("space").and_then(Value::as_str)));
+                return json!({ "route": "answer", "value": { "ok": true, "result": result } });
+            }
             "updateSettings" | "updateThemeSettings" => {
                 return json!({ "route": "settings", "kind": kind, "payload": payload });
             }

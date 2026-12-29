@@ -46,7 +46,7 @@
 .teenage-engineering .quick-find .quick-more svg.k-i { scale: 1 -1; }
 .teenage-engineering .quick-list { min-height: 0; margin: 0 1px 1px; overflow-y: auto; scrollbar-width: none; counter-reset: te-line; }
 .teenage-engineering .quick-list .quick-menu-item { display: flex; align-items: center; gap: 11px; box-sizing: border-box; width: 100%; height: 34px; padding: 0 12px 0 11px; border-radius: 0; color: inherit; counter-increment: te-line; }
-.teenage-engineering .quick-menu-item::before { content: counter(te-line, decimal-leading-zero); flex: none; width: 14px; color: var(--k-muted); font: 500 10px/14px var(--tech); }
+.teenage-engineering .quick-menu-item::before { content: counter(te-line, decimal-leading-zero); flex: none; width: 14px; color: var(--k-muted); font: 600 11px/14px var(--tech); }
 .teenage-engineering .quick-menu-item.chosen { background: var(--k-select); color: var(--k-select-fg); }
 .teenage-engineering .quick-menu-item:active { background: var(--on); color: var(--on-ink); }
 .teenage-engineering .quick-menu-item:is(.chosen, :active)::before { color: inherit; }

@@ -14,14 +14,19 @@ nonisolated enum GeckoSetup {
     // Margin's add-on's id (its manifest's `browser_specific_settings`): margin-gecko's.
     static let extensionId = "margin@com.unibox.margin"
 
-    // Which Firefox is started, looked up once a run: of those installed, the everyday one first, the one Margin's add-on is on
-    // in; in none, the first there. (Its own channels keep an add-on Mozilla hasn't signed, the everyday one doesn't.)
+    // A running copy wins. Never go through profiles.ini to guess which edition last answered.
     static let editions = browser.bundles
-    static let bundle: String = {
+    static let editionKey = "setup.edition." + id
+    static var bundle: String {
         let there = editions.filter { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil }
-        let home = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Firefox")
-        return edition(of: there, data: home) { Bundle(url: $0)?.bundleIdentifier }
-    }()
+        let running = there.filter { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty }
+        return edition(of: there, running: running, remembered: UserDefaults.standard.string(forKey: editionKey))
+    }
+    static func edition(of there: [String], running: [String], remembered: String?) -> String {
+        if let open = there.first(where: running.contains) { return open }
+        if let remembered, there.contains(remembered) { return remembered }
+        return there.first ?? editions[0]
+    }
     // How Margin starts it for its web items' windows: with a private one. (An ordinary first window brings back the windows of
     // the person's last run, where they chose that, and those would be Margin's then: decisions/2026-12-26-firefox-pages.md.)
     static func started(_ b: Browser) -> HostTarget.ItemBrowser {
@@ -30,19 +35,6 @@ nonisolated enum GeckoSetup {
     // A private window at that address: Firefox started with it, or started once more as it runs (that start hands it over and
     // ends).
     static func privately(_ address: String? = nil) -> [String] { ["-private-window"] + (address.map { [$0] } ?? []) }
-    static func edition(of there: [String], data: URL, bundle: (URL) -> String?) -> String {
-        guard there.count > 1 else { return there.first ?? editions[0] }
-        let ini = (try? String(contentsOf: data.appendingPathComponent("profiles.ini"), encoding: .utf8)) ?? ""
-        let on = profiles(ini, data).filter { added(in: $0) == true }.compactMap { ranLast($0).flatMap(bundle) }
-        return there.first(where: on.contains) ?? there[0]
-    }
-    // The Firefox a profile was last open in: `LastPlatformDir`, its app's Contents/Resources.
-    static func ranLast(_ profile: URL) -> URL? {
-        guard let ini = try? String(contentsOf: profile.appendingPathComponent("compatibility.ini"), encoding: .utf8),
-              let line = ini.split(whereSeparator: \.isNewline).first(where: { $0.hasPrefix("LastPlatformDir=") }) else { return nil }
-        return URL(fileURLWithPath: String(line.dropFirst(16))).deletingLastPathComponent().deletingLastPathComponent()
-    }
-
     static func read(root: URL, connector: URL?) -> ChromiumSetup.Files {
         let (state, on) = extensionState(data: root.appendingPathComponent("Firefox"))
         return ChromiumSetup.Files(hostFile: hostFile(root: root, connector: connector), extensionState: state, profilesOn: on)

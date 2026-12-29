@@ -40,5 +40,5 @@
 .metro[data-side="right"] .resizer::after { right: auto; left: 4px; }
 .metro[data-side="right"]:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: translateX(calc(var(--lib-p) * -48px)); }
 @media (prefers-reduced-motion: reduce) {
-  .metro .margin-sidebar { transition: none !important; }
+  .metro .margin-sidebar, .metro .look-pivot { transition: none !important; }
 }

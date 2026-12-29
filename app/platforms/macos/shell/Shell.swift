@@ -98,6 +98,13 @@ final class Shell: ExtensionLinkDelegate {
     var ownAhead: OwnDesktop? // its own Desktop, asked for before they're made (ShellHosted.swift `asksDesktop`)
     var hostedSettings: DataSetWindowSource? // the settings Margin's windows draw and change (ShellHostedGlue makeHostedSource)
     var cardFixes: CardFixes? // what macOS has in the way of a page, from its card (CardFixes.swift)
+    var browserStages = [String: String]()
+    var browserSetupBegun = Set<String>()
+    var browserWaiting: String?
+    var browserMove: JSONObject?
+    var openingSettings = [String: (token: UUID, profile: String?)]()
+    var checkingBrowsers = [String: UUID]()
+    var browserIcons = [String: String]()
     var safariExtensionOn: Bool? // Margin's extension in Safari, as macOS last said it (nil: not known)
     var browserQuits: NSObjectProtocol? // (ShellBrowsers.swift `watchBrowsersQuit`)
     // (A harness's: its page folder's, when it gives one (dist/app has every built-in's package); none otherwise.)
@@ -243,6 +250,7 @@ final class Shell: ExtensionLinkDelegate {
         if !trial {
             link.relay = RelayHub()
             Connector.installHostFiles()
+            if !options.harness && !PrivateCalls.inTests { _ = ExtensionFolder.current }
             StartTrace.mark("Chrome's and Edge's host files checked")
         }
         let shell = Shell(link: link, apps: WorkspaceApps(), hotKeys: CarbonHotKeys(), options: options)
@@ -378,9 +386,20 @@ final class Shell: ExtensionLinkDelegate {
         if let hub = link.relay, let warning = Self.unheardPid(connection.key, connection.hello, heard: hub.heardPid) { Diagnostics.warn(warning) }
         links[connection.key] = entry
         options.sawBrowser?(connection.hello.browser)
+        answeredCheck(connection.hello.browser)
+        showSettingsWhenReady(connection.hello.browser)
         if !options.harness && !trial {
             let hello = connection.hello
+            if let build = hello.build, let current = ExtensionFolder.current, build < current.build {
+                Task {
+                    _ = try? await connection.request(type: "hostUpgrade", payload: ["build": current.build], windowId: nil) { request in
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak pending = connection] in _ = pending?.cancel(request) }
+                    }
+                }
+            }
             UserDefaults.standard.set(true, forKey: "setup.linked." + hello.browser)
+            if hello.browser == GeckoSetup.id { UserDefaults.standard.set(GeckoSetup.bundle, forKey: GeckoSetup.editionKey) }
+            if browserStages[hello.browser] == "silent" || browserStages[hello.browser] == "waiting" { browserStages[hello.browser] = nil }
             if let folder = profilesOf(hello.browser).info[hello.profile]?.browserId, !folder.isEmpty {
                 library.bring("linked", ["browser": hello.browser, "profile": hello.profile, "folder": folder])
             }
