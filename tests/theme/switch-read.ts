@@ -56,6 +56,11 @@ const install = () => {
       }
       out[`${name} ${n}`] = { at: geometry ? [r.x, r.y, r.width, r.height] : [], words: text ? [named(e), c.fontWeight, c.getPropertyValue('--i')].join(' ') : '', colors: colors.map(color) };
     };
+    if (side.closest('.aqua[data-sidebar="open"]')) {
+      const drawer = getComputedStyle(side);
+      if (drawer.backgroundImage === 'none') throw new Error('the light at the edge of the drawer disappeared');
+      if (drawer.clipPath !== 'none') throw new Error('the window cut off the tips above the dock');
+    }
     const edgeTitle = document.querySelector('.card-edge .edge-title');
     if (edgeTitle) record(edgeTitle, 'page frame', false);
     const stays = '.address-bar, .address, .chip.active, .chip.active .chip-face, .favorite-tile, .favorites, .spaces, .space-title, .bar, .top, .mini-player, [data-swipe-swap]';
