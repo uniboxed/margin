@@ -48,6 +48,9 @@ pub(crate) struct PaneOpens {
     /// By Margin window: the split shown there and its panes kept in it whose window didn't open (their boxes say so),
     /// as last told to the window (`set_panes_unopened`).
     unopened: BTreeMap<i64, (String, Vec<String>)>,
+    /// The split being shown is asked for as one (`showSplit`), the only ask that adds a pane to it. Shown by an item of
+    /// it (`activateTab`: a row clicked, the split put back by an undo) it's whole as the library has it.
+    pub(crate) adding: bool,
     /// Why, by item (failed.rs `why`), and what each window was last told of them.
     whys: BTreeMap<String, &'static str>,
     whys_told: BTreeMap<i64, Vec<&'static str>>,
@@ -672,9 +675,10 @@ impl Core {
         if parts.first().is_none_or(|lead| lead.item != main) {
             return Laid::Before;
         }
-        // (The panes just added to what's on screen: none of a split shown afresh, which was whole before.)
+        // (The panes just added to what's on screen: none of a split shown afresh or put back, which was whole before.)
         let was = |p: &Part| before.contains(&p.item);
-        let new: Vec<String> = match split.is_some() && parts.iter().any(was) {
+        let adding = split.is_some() && self.panes.borrow().adding;
+        let new: Vec<String> = match adding && parts.iter().any(was) {
             true => parts.iter().filter(|p| p.role == HostRole::Pane && !was(p)).map(|p| p.item.clone()).collect(),
             false => Vec::new(),
         };

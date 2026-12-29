@@ -378,7 +378,9 @@ impl Core {
                 if self.overtaken(&focus, Some(w)) {
                     return;
                 }
+                self.panes.borrow_mut().adding = true;
                 self.show(&focus, None, self.target_of(&focus), Some(w)).await;
+                self.panes.borrow_mut().adding = false;
             }
             "closeTab" | "unloadTab" => {
                 let Some(item) = r.item() else { return };
