@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildViewModel, paletteItems } from '../app/shared/ui/view-model.ts';
 import { settingsFields } from '../app/shared/ui/settings-form.ts';
+import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
+import { builtinThemeHtml } from '../scripts/build.ts';
 import { smallState, W } from './ui/fixtures.ts';
 
 import { ASK } from '../app/shared/ui/ask/messages.ts';
@@ -11,6 +13,17 @@ import { Talk } from '../app/shared/ui/ask/talk.ts';
 
 const platform = { browser: 'safari', os: 'mac', features: { ask: true, themeChanges: true, briefAi: {} } } as const;
 const ui = { windowId: W, launcherPage: true, settingsPage: true, settingsNav: true, settingsCategory: 'brief', askDot: true };
+test('every sidebar has one Ask button with its own mark and room for the unread dot', () => {
+  const marks = new Set<string>();
+  for (const id of PACKAGE_THEMES) {
+    const html = builtinThemeHtml(id);
+    assert.equal(html.match(/m-action="ask.toggle"/g)?.length, 1, id);
+    const mark = /<m-if test="ask">\s*<button [^>]*m-action="ask.toggle"[^>]*>(.*?)<m-if test="ask.dot">/s.exec(html)?.[1];
+    assert.ok(mark && !marks.has(mark), id);
+    marks.add(mark);
+  }
+});
+
 test('Ask replaces the old choices in Settings and marks an unread answer', () => {
   const state = smallState();
   const vm = buildViewModel({ state, ui, platform });
