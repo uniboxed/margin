@@ -1,6 +1,6 @@
     <!-- The foot: the Library's key, the knob that turns through the spaces, and +. Each space is a mark round the knob, in a row where
          there's no room for a ring. (The knob itself is the next space's: a press on it goes one on.) -->
-    <footer class="bar">
+    <footer class="bar" m-class:asking="{{ask}}">
       <button class="bar-button archive" data-help="Library" aria-label="Library" m-action="library.open"><!-- icon: library --><svg class="fill-icon archive-icon"></svg><span class="te-tag" aria-hidden="true">library</span><m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if></button>
       <div class="te-dial" m-style:--n="{{spaces.length}}">
         <span class="te-knob" aria-hidden="true" m-style:--at="{{space.index}}"><i></i></span>
@@ -11,5 +11,6 @@
           <m-if test="newSpace"><span class="chip active iconless making" aria-hidden="true"><span class="chip-face"><span class="chip-icon"></span></span></span></m-if>
         </nav>
       </div>
+      <m-if test="ask"><button class="bar-button ask" data-help="Ask" m-attr:aria-label="{{ask.label}}" m-attr:aria-expanded="{{ask.open}}" m-action="ask.toggle"><svg class="ask-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" d="M2 4H18V14H11L7 17V14H2Z M6 9V9.3M10 9V9.3M14 9V9.3"></path></svg><span class="te-tag" aria-hidden="true">Ask</span><m-if test="ask.dot"><i class="answer-dot" aria-hidden="true"></i></m-if></button></m-if>
       <button class="bar-button add" aria-haspopup="menu" m-attr:aria-expanded="{{menu.arc}}" data-help="Create new…" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add"><!-- icon: plus --><svg class="line-icon plus-icon"></svg><span class="te-tag" aria-hidden="true">new</span></button>
     </footer>

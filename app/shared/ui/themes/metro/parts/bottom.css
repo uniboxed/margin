@@ -62,3 +62,5 @@
 @media (prefers-color-scheme: dark) {
   .metro .margin-sidebar .chip:not(.active, :hover) .chip-icon { filter: saturate(.15) opacity(.85); }
 }
+
+.metro .margin-sidebar .bar.asking { grid-template-columns: var(--round) minmax(0, 1fr) var(--round) var(--round) 24px; }

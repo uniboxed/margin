@@ -44,3 +44,5 @@
 .linear .receiving::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--accent); transform: scaleX(var(--received, 0)); transform-origin: 0 0; }
 .linear .receiving.unsure::before { transform: none; opacity: .6; }
 @media (prefers-reduced-motion: no-preference) { .linear .receiving::before { transition: transform 450ms linear; } .linear .margin-sidebar .chip-face::after { transition: opacity var(--quick) var(--quad); } }
+
+.linear .margin-sidebar .bar.asking { grid-template-columns: 28px minmax(0, 1fr) 28px 28px; }

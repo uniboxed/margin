@@ -36,3 +36,5 @@
   .adwaita .receiving.unsure::before { animation: adwaita-pass 1.4s ease-in-out infinite alternate; }
 }
 @keyframes adwaita-pass { from { transform: translateX(0) scaleX(.4); } to { transform: translateX(60%) scaleX(.4); } }
+
+.adwaita .margin-sidebar .bar.asking .bar-button { width: 28px; flex-basis: 28px; }

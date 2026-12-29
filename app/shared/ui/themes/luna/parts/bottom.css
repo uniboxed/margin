@@ -68,3 +68,6 @@
 @keyframes luna-receiving { from { opacity: .25; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .luna .receiving::before { transition: none; animation: none !important; } }
 .luna .downloads-slot:not(:empty) { flex: none; margin: 7px 0 4px; --download-r: 0px; }
+
+.luna .margin-sidebar .bar.asking .tray .bar-button { width: 25px; }
+.luna .margin-sidebar .bar.asking .spaces[m-crowded] .chip { min-width: 16px; flex-basis: 16px; }

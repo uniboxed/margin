@@ -51,3 +51,5 @@
 .shadcn .receiving.unsure::before { transform: none; animation: shadcn-pulse 2s ease-in-out infinite; }
 @media (prefers-reduced-motion: no-preference) { .shadcn .receiving::before { transition: transform 450ms linear; } }
 @media (prefers-reduced-motion: reduce) { .shadcn .receiving.unsure::before { animation: none; } }
+
+.shadcn .margin-sidebar .bar.asking { grid-template-columns: calc(28px + var(--n)) minmax(0, 1fr) calc(28px + var(--n)) calc(28px + var(--n)); }
