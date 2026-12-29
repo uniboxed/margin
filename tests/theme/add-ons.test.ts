@@ -62,3 +62,59 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
     } finally { await browser.close(); }
   });
 }
+
+for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
+  test('make an add-on in the command bar without Ask, then use its key and cancel, in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const stage = await Stage.open(browser, 'arcadia', 'dark');
+      const { page } = stage;
+      await stage.mount({ size: [980, 740], settings: { sidebarWidth: 238 }, features: { ask: false } });
+      await page.evaluate(() => {
+        const w = window as any, { host, runtime } = w.__rt, send = host.send;
+        const state = { ...host.getState(), commands: { list: [] } };
+        host.setState(state);
+        w.sent = [];
+        host.send = async (type: string, p: any) => {
+          if (!type.startsWith('addOn.')) return send(type, p);
+          w.sent.push([type, p]);
+          if (type === 'addOn.choices') return { page: ['reload', 'back'] };
+          if (type === 'addOn.save') {
+            const row = { id: 'add-hand', revision: 1, on: true, ...p.patch };
+            host.setState({ ...state, addOns: [row] });
+            return row;
+          }
+          if (type === 'addOn.run') return { run: 'one', busy: true, question: {
+            id: 'ask-1', title: 'Open this page?', text: 'mail.example.com', main: { words: 'Open' },
+          } };
+          if (type === 'addOn.next') return { run: 'one', busy: false };
+        };
+        runtime.openPalette({ newTab: true });
+      });
+      await page.keyboard.insertText('new add-on');
+      await stage.click('palette.run', 'cmd:personal-new');
+      const strip = page.locator('[data-add-ons]');
+      await strip.getByLabel('Add-on name').fill('Start my day');
+      await strip.getByLabel('Page or search 1').fill('mail.example.com');
+      await strip.getByLabel('Shortcut').selectOption('M');
+      await strip.getByRole('button', { name: '+ Add Action' }).click();
+      await strip.getByLabel('Action 2', { exact: true }).selectOption('1');
+      await strip.getByLabel('Page or search 2').fill('events.example.com');
+      await strip.getByRole('button', { name: 'Save' }).click();
+      await strip.locator('.run').waitFor();
+      await page.keyboard.press('Control+Alt+Shift+KeyM');
+      await page.locator('m-prompt').getByText('Cancel').waitFor();
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => (window as any).sent.at(-1)[0] === 'addOn.next');
+      const sent = await page.evaluate(() => (window as any).sent);
+      assert.deepEqual(sent.map(([type]: any) => type), ['addOn.choices', 'addOn.save', 'addOn.run', 'addOn.next']);
+      assert.deepEqual(sent[1][1].patch.steps, [
+        { do: 'open', what: ['mail.example.com'] },
+        { do: 'open', where: 'beside', what: ['events.example.com'] },
+      ]);
+      assert.equal(sent[3][1].stop, true);
+      assert.deepEqual(stage.errors, []);
+      await stage.close();
+    } finally { await browser.close(); }
+  });
+}
