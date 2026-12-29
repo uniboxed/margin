@@ -56,6 +56,8 @@ pub enum Heard {
         plan: Option<String>,
         models: Vec<super::models::Model>,
     },
+    /// The actual model behind an alias or an automatic choice.
+    Model(String),
     Words(String),
     Usage(Vec<Bar>),
     /// The answer is at its end, by itself.
@@ -68,6 +70,12 @@ pub enum Heard {
     },
     SignedIn,
     Trouble(Trouble),
+}
+
+pub(super) fn reported(id: Option<&Value>) -> Option<Heard> {
+    id.and_then(Value::as_str)
+        .filter(|s| crate::brief::ai::model_ok(s) && *s != "auto")
+        .map(|model| Heard::Model(model.into()))
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -149,7 +157,22 @@ impl Trouble {
             "no such model",
             "unknown model",
             "issue with the selected model",
-        ]) {
+            "model is not available",
+            "model isn't available",
+            "model is not supported",
+            "model is not included",
+            "unsupported_model",
+            "model_not_available",
+        ]) || low.contains("model")
+            && has(&[
+                "not available for",
+                "not available on",
+                "not supported when",
+                "do not have access",
+                "does not have access",
+                "not included in",
+            ])
+        {
             Trouble::ModelGone
         } else if has(&["overloaded", "server_error", "internal server error", "503", "529", "rate limit", "ratelimit"])
         {

@@ -324,6 +324,13 @@ impl Wire for Http {
                 if data == "[DONE]" {
                     out.extend(self.end(None));
                 } else if let Ok(event) = serde_json::from_str::<Value>(data) {
+                    out.extend(super::reported(
+                        event
+                            .get("model")
+                            .or_else(|| event.get("modelVersion"))
+                            .or_else(|| event.pointer("/response/model"))
+                            .or_else(|| event.pointer("/message/model")),
+                    ));
                     out.extend(self.event(&event));
                 }
             }
