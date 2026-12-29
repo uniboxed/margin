@@ -1,7 +1,8 @@
 /* The list: a pinned page as a listing, a small rounded picture, its title and under it, in gray, the site; today's tabs one
    line each. The one in front as a chosen option card: a black line round it. */
 .airbnb .tab-viewport { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.airbnb .margin-sidebar .space-pane { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+/* Ask for the heading and three rows before sharing out the height with the favorites. */
+.airbnb .margin-sidebar .space-pane { flex: 1 1 calc(36px + 3 * var(--k-row)); display: flex; flex-direction: column; min-height: 0; }
 .airbnb .margin-sidebar .tabs-section { --out: 6px; flex: 1; min-height: 0; margin: 0 calc(-1 * var(--pad)); padding: 0 calc(var(--pad) - var(--out)) 24px; overflow: clip auto; overscroll-behavior: contain; scrollbar-width: none; }
 .airbnb .margin-sidebar :is(.pins, .tabs) { display: flex; flex-direction: column; gap: var(--k-gap); }
 .airbnb .margin-sidebar .pins { position: relative; }
@@ -44,8 +45,7 @@
 .airbnb .margin-sidebar .air-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .airbnb .margin-sidebar :is(.tab, .pin, .folder, .split-pane-btn) .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .airbnb .margin-sidebar :is(.folder, .split-pane-btn) .title { flex: 1; }
-.airbnb .margin-sidebar .air-site { overflow: hidden; color: var(--a-soft, var(--a-gray)); font-size: 11.5px; font-weight: 400; line-height: 1.217; white-space: nowrap; text-overflow: ellipsis; }
-.arcadia.airbnb[m-background] .margin-sidebar .air-empty p { color: color-mix(in srgb, var(--a-ink) 94%, transparent); }
+.airbnb .margin-sidebar .air-site { overflow: hidden; color: var(--a-secondary, var(--a-gray)); font-size: 11.5px; font-weight: 400; line-height: 1.217; white-space: nowrap; text-overflow: ellipsis; }
 .airbnb .margin-sidebar .row-sound { position: relative; order: 1; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-right: -4px; padding: 0; border-radius: 50%; color: var(--a-ink); }
 .arcadia.airbnb .margin-sidebar .row-sound svg.k-i { width: 16px; height: 16px; }
 .airbnb .margin-sidebar .icon { position: absolute; z-index: 1; top: calc((var(--h, var(--k-row)) - 24px) / 2); right: 7px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; color: var(--a-ink); visibility: hidden; }
@@ -100,8 +100,19 @@
 @container (max-width: 56px) {
   .airbnb .margin-sidebar .split-pane-btn > .title { display: none; }
   .airbnb .split-pane-btn > .avatar { margin-inline: auto; }
-  .airbnb .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
+  .airbnb .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar { visibility: hidden; }
   .airbnb .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 12px); }
+}
+/* Leave the speaker where the pointer found it. Close goes beside it, or in the picture's place in a short pane. */
+.airbnb .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 27px; }
+@container (max-width: 78px) {
+  .airbnb .margin-sidebar .split-pane-btn > .row-sound ~ .title { display: none; }
+  .airbnb .margin-sidebar .split-pane-btn:has(> .row-sound) > .avatar { position: absolute; left: 25%; max-width: 44%; height: auto; aspect-ratio: 1; margin: 0; translate: -50% 0; }
+  .airbnb .margin-sidebar .split-pane-btn:has(> .row-sound):is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar { visibility: hidden; }
+  .airbnb .margin-sidebar .split-pane-btn > .row-sound { position: absolute; right: 25%; width: min(46%, 24px); margin: 0; translate: 50% 0; }
+  .airbnb .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 75%; width: min(46%, 24px); translate: 50% 0; }
+  .airbnb .margin-sidebar .split-pane-btn > :is(.row-sound, .icon) { grid-template-columns: 100%; }
+  .airbnb .margin-sidebar .split-pane-btn > :is(.row-sound, .icon) svg { max-width: 100%; }
 }
 
 /* A space with nothing in it: a suitcase, a line, and the way to the first tab. */
@@ -110,7 +121,7 @@
 .airbnb .margin-sidebar .air-empty { display: flex; flex-direction: column; align-items: center; margin: auto 0; padding: 12px 14px 28px; color: var(--a-ink); text-align: center; }
 .airbnb .margin-sidebar .air-empty .air-large { --size: 108px; margin-bottom: 8px; }
 .airbnb .margin-sidebar .air-empty strong { font-size: 18px; font-weight: 600; line-height: 1.333; text-wrap: balance; }
-.airbnb .margin-sidebar .air-empty p { max-width: 220px; margin: 4px 0 0; color: var(--a-gray); font-size: 13px; line-height: 1.385; text-wrap: balance; }
+.airbnb .margin-sidebar .air-empty p { max-width: 220px; margin: 4px 0 0; color: var(--a-secondary, var(--a-gray)); font-size: 13px; line-height: 1.385; text-wrap: balance; }
 .airbnb .margin-sidebar .air-empty-go { height: 40px; margin-top: 16px; padding: 0 20px; border: 1px solid var(--a-black); border-radius: 8px; background: none; color: var(--a-ink); font-size: 14px; font-weight: 600; white-space: nowrap; }
 .airbnb .margin-sidebar .air-empty-go:hover { background: var(--a-soft); }
 .airbnb .margin-sidebar .air-empty-go:active { transform: scale(.97); }

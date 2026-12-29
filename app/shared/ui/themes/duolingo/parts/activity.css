@@ -28,6 +28,7 @@
   .docked .ui-heading { height: 40px; margin: 0; padding: 4px 4px 0; font: 800 16px/20px var(--k-font); }
   .docked .ui-row { gap: 8px; min-height: 54px; padding: 0 6px; font: 800 15px/19px var(--k-font); }
   .docked .ui-row small { margin: 0; font: 700 13px/18px var(--k-font); }
+  .docked .ui-row:is(:focus-visible, :hover) small { color: color-mix(in srgb, var(--k-surface-fg) 20%, var(--k-surface-muted)); }
   .docked .ui-row b { width: 36px; height: 36px; border-radius: 10px; background: var(--polar); }
   .docked .ui-button:not(.ui-tab, .ui-main) { min-height: 32px; padding: 0 8px; }
   .docked .ui-foot { gap: 6px; padding: 10px 12px 12px; border-top: 2px solid var(--swan); }

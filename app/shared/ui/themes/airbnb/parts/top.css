@@ -58,3 +58,9 @@
 .arcadia.airbnb[m-sidebar-fixed] .margin-sidebar .address .host { flex: 1; }
 .arcadia.airbnb[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .air-gap-before { position: absolute; inset: 0 0 auto; height: 10px; }
 .arcadia.airbnb[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .air-gap-after, .arcadia.airbnb[m-sidebar-fixed][m-page-toolbar] .air-where { display: none; }
+/* The page toolbar takes Back and Forward with it. No need for their second line. */
+.arcadia.airbnb:is([data-sidebar="hidden"], [data-sidebar="peek"]):is([m-page-toolbar], .creating) .margin-sidebar .top { height: 36px; }
+.arcadia.airbnb:is([data-sidebar="hidden"], [data-sidebar="peek"]):is([m-page-toolbar], .creating) .margin-sidebar .window-controls { margin-right: 4px; }
+@media (max-height: 520px) {
+  .arcadia.airbnb:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top { gap: 2px; margin: 4px 0; height: calc(36px + min(var(--tight), 18px)); }
+}

@@ -4,6 +4,8 @@
 .duolingo { --m-split-gap: 10px; }
 /* (Round at its foot only, as the page's card is under its bar.) */
 .duolingo m-pane { border-radius: 0 0 var(--card-radius, 16px) var(--card-radius, 16px); box-shadow: var(--pane-shadow); --m-pane-ground: var(--snow); }
+/* With the lesson bar put away, the top panes meet the frame directly. A lower pane still has its name band. */
+.duolingo.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]):not([m-page-toolbar]) m-pane:not(m-divider[m-band] + m-pane, m-divider[m-band] + m-split-group m-pane) { border-radius: var(--card-radius); }
 /* (Its line goes on round the corners at its foot, which Margin covers in the ground.) */
 .duolingo m-pane::before { box-shadow: 0 0 0 2px var(--swan), 0 0 0 100vmax var(--m-pane-ground, transparent); }
 .duolingo m-page[m-split] { background: var(--snow); }
