@@ -4,7 +4,9 @@
 .arcadia.liquid-glass .margin-sidebar > .bar { z-index: 5; }
 .liquid-glass .margin-sidebar .bar:has(.chip:nth-of-type(5)) { --end: clamp(20px, (var(--width) - 200px) / 4 + 20px, 34px); --out: clamp(9px - var(--pad), 9px - var(--pad) + (var(--width) - 200px) / 4, 0px); margin-inline: var(--out); padding: 0 1px; }
 .liquid-glass .margin-sidebar .bar.asking { grid-template-columns: var(--end) minmax(0, 1fr) var(--end) var(--end); }
-.liquid-glass .margin-sidebar .bar.asking:has(.chip:nth-of-type(3)) { --end: clamp(20px, (var(--width) - 200px) / 5 + 20px, 34px); column-gap: 0; margin-inline: clamp(-1 * var(--pad), (var(--width) - 200px) / 6 - var(--pad), 0px); padding-inline: 0; }
+.liquid-glass .margin-sidebar .bar.asking:has(.chip:nth-of-type(3)) { --end: clamp(20px, (var(--width) - 200px) / 5 + 20px, 34px); column-gap: 0; --in: 10px; margin-inline: clamp(var(--in) - var(--pad), var(--in) - var(--pad) + (var(--width) - 200px) / 6, 0px); padding-inline: 0; }
+/* Seven spaces and three buttons need every last point at 200. Otherwise keep the capsule inside the pane. */
+.liquid-glass .margin-sidebar .bar.asking:has(.chip:nth-of-type(7):last-of-type) { --in: 0px; }
 .arcadia.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { margin-bottom: 10px; }
 .liquid-glass .look-dock { position: absolute; z-index: -1; inset: 0; border-radius: 21px; background: var(--glass); box-shadow: var(--glass-edge); }
 .liquid-glass .margin-sidebar .bar .bar-button { position: relative; display: grid; place-items: center; width: auto; height: 34px; padding: 0; border-radius: 17px; background: none; color: var(--k-fg); outline: 0; }
