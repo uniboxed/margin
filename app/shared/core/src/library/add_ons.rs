@@ -77,7 +77,7 @@ pub fn unpack(raw: &Value, ids: &mut Ids) -> Result<Object, String> {
 }
 
 pub fn can_save(name: &str) -> bool {
-    !matches!(name, "ask" | "offer" | "undo" | "read_page" | "find" | "help" | "needs_drawing")
+    !matches!(name, "ask" | "offer" | "undo" | "read_page" | "find" | "help" | "needs_drawing" | "draw_theme")
         && !name.contains("add_on")
 }
 

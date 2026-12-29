@@ -15,6 +15,7 @@ pub(crate) struct Press {
     row: Value,
     machine: Machine,
     waiting: Option<String>,
+    skipped: Option<String>,
 }
 
 impl Press {
@@ -43,6 +44,12 @@ impl Press {
         if let Some(t) = self.machine.talk.turns.last().filter(|t| t.end.as_deref() == Some("gave_up")) {
             answer["error"] = t.text.clone().into();
         }
+        if !self.busy()
+            && answer.get("error").is_none()
+            && let Some(words) = self.skipped.take()
+        {
+            answer["error"] = words.into();
+        }
         answer
     }
 
@@ -53,15 +60,43 @@ impl Press {
             .as_array()
             .filter(|l| (1..=add_ons::STEPS_MAX).contains(&l.len()))
             .ok_or("Choose actions first.")?;
+        // Independent destinations can still open. A change of space, a split or an action on
+        // the front page may depend on what came before, so don't even start those with a lost target.
+        let independent = list.iter().all(|a| {
+            a["do"] == "open"
+                && a.get("space").is_none()
+                && matches!(a["where"].as_str(), None | Some("front" | "background"))
+                && a["what"].as_array().is_some_and(|items| {
+                    items.iter().all(|v| {
+                        matches!(v["target"].as_str(), Some("Tab" | "Pin" | "Favorite" | "App"))
+                            || v.as_str().is_some_and(|s| {
+                                matches!(
+                                    steps::reach(s, &Ids::default()),
+                                    steps::Reach::Address(_) | steps::Reach::Search
+                                )
+                            })
+                    })
+                })
+        });
+        let mut skipped = None;
         for action in list {
             let name = action["do"].as_str().unwrap_or("");
             if !add_ons::can_save(name) {
                 return Err("An add-on can’t do that.".into());
             }
-            present(action, w)?;
+            if let Err(why) = present(action, w) {
+                if !independent {
+                    return Err(why);
+                }
+                skipped = Some(why);
+                continue;
+            }
             let raw = add_ons::unpack(action, &mut m.ids)?;
             steps::check(&raw, &m.ids, w)?;
             queue.push_back(Todo { raw, tool: None });
+        }
+        if queue.is_empty() {
+            return Err(skipped.unwrap_or_else(|| "Choose actions first.".into()));
         }
         m.local = true;
         m.answer(None, w);
@@ -71,7 +106,8 @@ impl Press {
         }
         let mut out = vec![];
         m.proceed(w, &mut out);
-        let mut press = Press { run: random_word(16), window: w.window, row, at: w.now, machine: m, waiting: None };
+        let mut press =
+            Press { run: random_word(16), window: w.window, row, at: w.now, machine: m, waiting: None, skipped };
         let answer = press.output(out);
         Ok((press, answer))
     }
@@ -220,6 +256,37 @@ mod tests {
             assert!(pressed["error"].as_str().is_some_and(|s| s.contains(&what.to_lowercase())), "{pressed}");
             assert!(pressed.get("do").is_none());
         }
+    }
+
+    #[test]
+    fn add_ons_an_independent_page_can_still_open_when_an_app_is_gone() {
+        let h = Home::new();
+        let mut row = h
+            .library
+            .perform(
+                "addOn.save",
+                &json!({"patch":{
+                "kind":"steps","name":"Start","steps":[
+                    {"do":"open","what":[{"target":"App","id":"gone"}]},
+                    {"do":"open","what":["https://mail.example.com/u/0/inbox"]}
+                ]}}),
+            )
+            .outcome
+            .result;
+        row["windowId"] = 1.into();
+        let mut answer = h.library.perform("addOn.run", &row).outcome.result;
+        if let Some(q) = answer.get("question") {
+            answer = h
+                .library
+                .perform("addOn.next", &json!({"windowId":1,"run":answer["run"],"yes":q["id"]}))
+                .outcome
+                .result;
+        }
+        assert_eq!(answer["do"]["type"], "newTab", "{answer}");
+        let done = h.library.perform("addOn.next", &json!({"windowId":1,"run":answer["run"],"did":answer["do"]["do"],"ok":true,"result":{"tabId":"new-mail"}})).outcome.result;
+        assert_eq!(done["busy"], false);
+        assert!(done["error"].as_str().unwrap().contains("app"));
+        assert_eq!(done["undo"], true);
     }
 
     #[test]

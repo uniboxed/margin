@@ -1689,3 +1689,24 @@ fn add_ons_a_saved_question_asks_even_before_a_small_change() {
     s.press("question", "main".into());
     assert_eq!(s.did(), ["renameSpace"]);
 }
+
+#[test]
+fn add_ons_ask_for_a_connection_before_sending_a_saved_question() {
+    let mut s = Stage::new(&[]);
+    s.page(json!({ "mac": "cannot" }));
+    let row = s
+        .home
+        .library
+        .perform(
+            "addOn.save",
+            &json!({"patch":{
+                "kind":"ask","name":"Read","request":"Translate this page."
+            }}),
+        )
+        .outcome
+        .result;
+    s.page(json!({"page":"ask.send","addOn":row["id"],"revision":row["revision"]}));
+    assert_eq!(s.card("connect")["title"], "Which AI do you use?");
+    assert_eq!(s.questions(), 0);
+    assert!(s.did().is_empty());
+}
