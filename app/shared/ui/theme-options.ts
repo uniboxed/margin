@@ -130,7 +130,7 @@ export function themeOptions(id: string, { scheme = false }: { scheme?: boolean 
 export function chosenFor(id: string, saved: unknown): Chosen {
   const out: Record<string, string | number> = {};
   if (BLANK.includes(id)) {
-    const { light, text, ...made } = madeValues(saved);
+    const made = madeValues(saved), { light, text } = made; // (An always-dark wall has its own colors.)
     return { ...(light && { scheme: light }), ...(text && { text }), made } as Chosen;
   }
   if (!saved || typeof saved !== 'object') return out;

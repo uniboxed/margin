@@ -63,6 +63,12 @@ const CORNERS: Readonly<Record<string, [number, number, number, number]>> = { sq
 const ROOM: Readonly<Record<string, [number, number]>> = { compact: [28, 0], normal: [32, 2], roomy: [36, 3], tall: [42, 5] };
 /** What a tab drawn as a thing needs: its height at the least, and room to the next one. */
 const THING: Readonly<Record<string, [number, number]>> = { pills: [0, 4], cards: [34, 6], folders: [38, 0], tickets: [36, 6], cassettes: [40, 7], stickers: [36, 8], books: [32, 2], keys: [34, 7], lines: [0, 0] };
+/** The wall's rules and the rows on it have the same pitch, even in a slide. */
+function spacing(v: Full) {
+  const [row0, gap0] = ROOM[v.rows], [least, room] = THING[v.tabs] ?? [0, 0];
+  const row = Math.max(row0, least + (v.rows === 'tall' ? 6 : v.rows === 'roomy' ? 2 : v.rows === 'compact' && least ? -3 : 0)), gap = v.between === 'none' ? Math.max(0, room - 3) : Math.max(gap0, room) + (v.between === 'more' ? 5 : 0);
+  return { row, gap };
+}
 const TILE: Readonly<Record<string, number>> = { small: 34, normal: 42, large: 52 };
 /** Favorites that need a size of their own to be what they are. */
 const TILE_OF: Readonly<Record<string, number>> = { polaroids: 10, stamps: 4, tray: -6, bare: -6 };
@@ -83,8 +89,8 @@ export function madePalette(values: MadeValues, dark: boolean): Palette {
   return palette(stepped(ground, steps), stepped(accent, { ...steps, depth: 0 }), dark, { shade, evening: v.light === 'dark' });
 }
 /** Four colors that go together, for things that come in several (books, stickers, folders): deep ones for light words, pale ones for ink. */
-function four(values: MadeValues, dark: boolean): { deep: string[], pale: string[] } {
-  const p = madePalette(values, dark), [, c, h] = oklchOf(hexToRgb(p.on.accent)!), [, gc, gh] = oklchOf(hexToRgb(p.ground)!);
+function four(p: Palette, dark: boolean): { deep: string[], pale: string[] } {
+  const [, c, h] = oklchOf(hexToRgb(p.on.accent)!), [, gc, gh] = oklchOf(hexToRgb(p.ground)!);
   const gray = c < 0.03, hues = [h, gc > 0.03 ? gh : h + 150, h + 42, h - 48], chroma = gray ? 0.012 : 0.105, loud = !p.deep && !dark && gc > 0.11;
   // (Beside a loud wall the pale one of its own hue is lost: the one across from it instead. A pale yellow is only yellow when it's light.)
   const pale = (x: number, i: number) => { const at = i === 1 && loud ? x + 180 : x, yellow = apart(at, 100) < 26; return rgbToHex(oklch(dark ? 0.32 + i * 0.012 : gray ? 0.9 - i * 0.03 : yellow ? 0.935 : 0.89, gray ? 0.006 : dark ? 0.055 : yellow ? 0.1 : 0.07, at)); };
@@ -115,11 +121,10 @@ export function layWindow(template: ParentNode, values: MadeValues) {
 
 /** A theme's own rules from the recipes it's made with (`recipes`: by name, ui/themes/blank/recipes/). */
 export function madeSheet(values: MadeValues, recipes: ReadonlyMap<string, string>): string {
-  const v = full(values), l = madePalette(values, false), d = madePalette(values, true), l4 = four(values, false), d4 = four(values, true);
+  const v = full(values), l = madePalette(values, false), d = madePalette(values, true), l4 = four(l, false), d4 = four(d, true);
   const wall = (k: keyof Inks | 'ground') => both(l[k], d[k]), paper = (k: keyof Inks) => both(l.on[k], d.on[k]);
   const face = FACES[v.font] ?? FACES.system, name = NAMES[v.nameFont] ?? { stack: face.stack, size: 1, weight: Math.max(650, face.bold ?? 0) };
-  const [r, card, field, page] = CORNERS[v.corners], [row0, gap0] = ROOM[v.rows], [least, room] = THING[v.tabs] ?? [0, 0];
-  const row = Math.max(row0, least + (v.rows === 'tall' ? 6 : v.rows === 'roomy' ? 2 : v.rows === 'compact' && least ? -3 : 0)), gap = v.between === 'none' ? Math.min(gap0, room && room - 3) : Math.max(gap0, room) + (v.between === 'more' ? 5 : 0);
+  const [r, card, field, page] = CORNERS[v.corners], { row, gap } = spacing(v);
   const size = Math.round(NAME_SIZE[v.nameSize] * name.size * 10) / 10, line = Math.max(28, Math.round(size * 1.4)), [m, ms, mm] = MARKS[v.icons], lw = LINE[v.lines];
   const tint = v.tint === 'normal' ? 16 : v.tint === 'more' ? 32 : v.tint === 'most' ? 55 : 0;
   // (On something lifted off a deep wall words are white: lighter than the wall, it leaves them less.)
@@ -156,9 +161,9 @@ export function madeSheet(values: MadeValues, recipes: ReadonlyMap<string, strin
 
 /** Its ground as Margin draws it while a space of it slides in (ui/theme-grounds.ts). */
 export function madeGround(values: MadeValues, dark: boolean): ThemeGround {
-  const p = madePalette(values, dark), v = full(values), [row0, gap0] = ROOM[v.rows], [least, room] = THING[v.tabs] ?? [0, 0];
-  const more = four(values, dark).deep, bar = v.window === 'taskbar' ? '46px' : v.window === 'desktop' ? '42px' : '0px';
-  return { color: p.ground, under: [footOf(v.foot, p, more, bar), patternOf(v.pattern, p, more, Math.max(row0, least) + Math.max(gap0, room), v.patternStrength)].filter(Boolean).join(',') || null, vars: {} };
+  const p = madePalette(values, dark), v = full(values), { row, gap } = spacing(v);
+  const more = four(p, dark).deep, bar = v.window === 'taskbar' ? '46px' : v.window === 'desktop' ? '42px' : '0px';
+  return { color: p.ground, under: [footOf(v.foot, p, more, bar), patternOf(v.pattern, p, more, row + gap, v.patternStrength)].filter(Boolean).join(',') || null, vars: {} };
 }
 
 // ---- icons ----

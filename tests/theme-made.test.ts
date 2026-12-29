@@ -99,3 +99,22 @@ test('a groove in a wall and a row lifted off it: the words on them are read, on
     }
   }
 });
+
+test('a saved evening has the same light as its first drawing, in the window and under a slide', () => {
+  const rainy = readyTheme(READY_LOOKS.find((l) => l.name === 'Rainy Evening')!).values;
+  const chosen = chosenFor('blank', keptValues(rainy));
+  assert.equal(chosen.scheme, 'dark');
+  const evening = madePalette(rainy, true);
+  assert.equal(madeGround(chosen.made!, true).color, evening.ground);
+  assert.ok(tunedCss('', 'blank', chosen, recipes).includes(`--k-base-dark:${evening.ground}`));
+});
+
+test('ruled paper has the same spacing in the window and while switching spaces', () => {
+  for (const tabs of ['plain', 'books', 'cards', 'cassettes']) for (const rows of ['compact', 'normal', 'roomy', 'tall']) for (const between of ['none', 'normal', 'more']) {
+    const v = { ...PLAIN, pattern: 'paper', tabs, rows, between }, css = madeSheet(v, recipes);
+    const px = (key: string) => Number(new RegExp(`--k-${key}:(-?[0-9]+)px`).exec(css)![1]);
+    assert.ok(px('gap') >= 0, `${tabs} with ${between} gap`);
+    const pitch = px('row') + px('gap');
+    assert.ok(madeGround(v, false).under?.includes(` ${pitch}px)`), `${rows} ${tabs} with ${between} gap, every ${pitch}px`);
+  }
+});
