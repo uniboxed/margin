@@ -68,6 +68,26 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
         assert.match((await row('Open web pages in').textContent())!, /Google Chrome needs .+ first, below\./);
         assert.ok(!/Done:/.test((await form.textContent())!));
       });
+      await t.test('Show the Steps from a search opens Browsers with all steps, including ones the search would hide', async () => {
+        await stage.mount(settings('appearance'));
+        const search = page.locator('[m-input="settings-search"]');
+        await search.fill('steps');
+        await page.getByRole('button', { name: 'Show the Steps' }).click();
+        assert.equal(await search.inputValue(), '');
+        assert.equal(await page.locator('.settings-pane').getAttribute('data-category'), 'browser');
+        assert.match((await page.locator('.settings-form').textContent())!, /To use Google Chrome/);
+        assert.equal(await page.locator('.settings-form select').inputValue(), 'safari');
+        assert.deepEqual(await patches(), []);
+      });
+      await t.test('choosing a browser in a search also shows what it still needs', async () => {
+        await stage.mount(settings('appearance'));
+        const search = page.locator('[m-input="settings-search"]');
+        await search.fill('Open web pages in');
+        await row('Open web pages in').locator('select').selectOption('chrome');
+        assert.equal(await search.inputValue(), '');
+        assert.match((await page.locator('.settings-form').textContent())!, /To use Google Chrome/);
+        assert.equal((await patches()).length, 1);
+      });
       assert.deepEqual(stage.errors, []);
     } finally { await stage.close(); await browser.close(); }
   });

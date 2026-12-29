@@ -143,7 +143,10 @@ export function installSettings(rt: SettingsHost) {
     // (The OS's own setting: the switch goes back to what it is until the app says what it asked.)
     if (f?.id === 'defaultBrowser') sync();
     // (What it still needs, or that it's done: ui/settings-form.ts, from what's so then. The one chosen has its steps shown.)
-    if (f?.id === BROWSER_CHOICE) rt.setUi({ settingsBrowser: null, settingsStatus: { ...(rt.ui.settingsStatus ?? {}), [BROWSER_CHOICE]: { text: '', browser: String(value) } } });
+    if (f?.id === BROWSER_CHOICE) rt.setUi({
+      settingsCategory: 'browser', settingsBrowser: String(value), settingsSearch: '', recording: null,
+      settingsStatus: { ...(rt.ui.settingsStatus ?? {}), [BROWSER_CHOICE]: { text: '', browser: String(value) } },
+    });
     if (f?.id === 'neverSleepSites') { const said = sitesSaid(String(value), settings); status(f.id, said?.text ?? null, said?.error); }
     // (Keep history turned off: nothing more is kept; what was is offered to clear, in Margin's prompt.)
     if (f?.id === 'keepHistory' && value === false && rt.host.clearHistory) rt.setUi({ prompt: clearHistoryPrompt(true) });
@@ -238,7 +241,8 @@ export function installSettings(rt: SettingsHost) {
   let drawn: string | null = null;
   function turned() {
     const tab = rt.vm?.settingsForm ? rt.vm.settingsTab : null;
-    const now = tab ? (tab.searching ? `?${tab.query.trim()}` : tab.current.id) : null;
+    const category = tab?.current.id === 'browser' ? `browser:${rt.ui.settingsBrowser ?? ''}` : tab?.current.id;
+    const now = tab?.searching ? `?${tab.query.trim()}` : category ?? null;
     if (now === drawn) return;
     const before = drawn;
     drawn = now;
@@ -370,7 +374,7 @@ export function installSettings(rt: SettingsHost) {
       // Clear history… (Margin.app): which range, asked in Margin's prompt; cleared on its answer (ui/host-app.ts).
       if (id === 'clearHistory' && f && rt.host.clearHistory) { rt.setUi({ prompt: clearHistoryPrompt() }); return true; }
       const steps = f ? browserStepsOf(id) : null;
-      if (steps) { rt.setUi({ settingsBrowser: steps }); return true; }
+      if (steps) { rt.setUi({ settingsCategory: 'browser', settingsBrowser: steps, settingsSearch: '', recording: null }); return true; }
       const undo = rt.ui.settingsUndo ?? null;
       const request = runField(f, (rt.host.platform as any)?.features?.shortcuts, undo);
       if (!request) return false;
