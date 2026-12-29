@@ -11,8 +11,6 @@
   top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom)); padding-top: 4px; border-radius: var(--panel-radius); outline: 0;
   box-shadow: var(--panel-shade, var(--k-shadow)); transform: translateX(calc(-100% - var(--panel-x) - 32px)); visibility: hidden; transition: transform 260ms var(--out), visibility 0s linear 260ms;
 }
-/* (On the page card: a hair of its own ground round it, or the white card is seen in the softened edge of its corners.) */
-.arcadia.one-ui.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { box-shadow: 0 0 0 .5px var(--frame), var(--panel-shade); }
 .arcadia.one-ui[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 300ms var(--out); }
 .arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--ground); pointer-events: none; }
 .arcadia.one-ui.m-resizing .margin-sidebar { transition: none !important; }

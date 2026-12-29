@@ -231,6 +231,17 @@ What holds in all of them, and what your rules must leave so:
 - The bars, the dock and the page's strip are there while the sidebar is docked: write their rules under `:not([data-sidebar="hidden"], [data-sidebar="peek"])`.
   Hidden, the page has the whole window (none of them stay, a panel or a menu bar neither); out over it, the same parts are rows of the sidebar, so each must look right as one too.
   What only a bar shows (a title, a menu's word) has the class `docked-only`.
+- **Out over the page** the sidebar lies exactly on the page card: its top, its bottom, its edge at the window's side and its corners there, as
+  wide as docked. Arcadia works that out for every look: place the panel with `--panel-x`, `--panel-top` and `--panel-bottom` (its height is
+  `calc(100% - var(--panel-top) - var(--panel-bottom))`), turn it with `--panel-radius`, on the right with `right: var(--panel-x)`, and hide it with
+  `translateX(calc(-100% - var(--panel-x) - <how far its shadow reaches>))`. With no card round the page (the frame off, or a look with none) the same
+  names are your own floating panel: `--float-inset` in on all three sides, `--float-radius` round. On a card (`.framed`):
+  - its shadow is `--panel-shade`, which falls on the page alone (`box-shadow: var(--panel-shade, <your floating panel's>)`): any on the frame is a second shape round the card;
+  - the card's own line goes round them both, so the panel has none but at the page (`calc(1px * var(--m-toward-page, 1)) 0 0 <line>`);
+  - it comes in without going past its place (`--peek-spring` doesn't, there), or the card shows beside it for a moment.
+
+  A sidebar that is part of how the window is built (a dock at the side, a desktop's strip, an overlay pane) may stay flush with the window instead, and is
+  whole then: 0 on all three sides, square, nothing of the page over or under it (today Adwaita, BeOS, DOS, Ubuntu). `tests/theme/panel-shape.test.ts` measures every theme.
 - Margin's toolbar over the page (`[m-page-toolbar]`) takes the address and Back, Forward and Reload out of the window. The strip and
   the taskbar stay; Arcadia's `bar` goes, as there's nothing left in it.
 - The page, the Library, the resize edge, a space sliding in and the place a browser's window is put all follow `--k-strip`,

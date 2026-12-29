@@ -67,7 +67,8 @@ Part A is the study; Part B is the plan. Built on the branch (2026-11-25): steps
   texture (M2.9), so the sidebar's colour is Margin's, not measured here.
 - **Followed in Arcadia** since 2026-12-18 (`decisions/2026-12-18-arcadia-as-arc.md`): the page card 10 pt in with its
   6 pt corner (its top 8 pt down, level with the top row's buttons, Tirth's choice), and the sidebar out over the page Arc's 5 pt / 12 pt panel below. (From 2026-11-25 until then, Tirth's
-  choice: the card 8 pt in, the panel in the card's frame with its corners.)
+  choice: the card 8 pt in, the panel in the card's frame with its corners.) Since 2026-12-29 that panel is there with no frame
+  only; on a framed page it lies on the card (`decisions/2026-12-29-the-panel-on-the-page-card.md`).
 - **The sidebar out over the page (the peek)**: a floating panel 5 pt from the window's left, top and bottom, the
   sidebar's width; its corner about 12 pt (its inner contour fits a 23–24 px circle); a 1 pt rim just inside its edge,
   white at 30% (luma 188 over 160); a soft shadow over the page, black at about 16.5%, σ ≈ 4 pt (read on its right

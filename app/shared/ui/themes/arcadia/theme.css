@@ -204,7 +204,8 @@
   --panel-x: max(var(--card-left), min(var(--float-inset), var(--panel-free)));
   --panel-top: max(var(--card-top), min(var(--float-inset), var(--panel-free)));
   --panel-bottom: max(var(--card-inset), min(var(--float-inset), var(--panel-free)));
-  --panel-radius: max(var(--card-radius), min(var(--float-radius), var(--panel-free)));
+  /* (A point less than the card's own: the softened edge of a white card is seen round a panel turned at the very same curve.) */
+  --panel-radius: max(var(--card-radius) - 1px, min(var(--float-radius), var(--panel-free)));
 }
 /* On the card its shadow falls on the page alone, never on the frame round them both. */
 .arcadia.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --panel-shade: calc(18px * var(--m-toward-page, 1)) 0 18px -18px light-dark(rgb(0 0 0 / 34%), rgb(0 0 0 / 60%)); }
