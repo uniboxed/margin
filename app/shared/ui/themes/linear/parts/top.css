@@ -11,9 +11,9 @@
 @media (prefers-reduced-motion: no-preference) { .linear .margin-sidebar .nav > :is(.nav-stop, .nav-reload) { transition: opacity var(--quick) var(--quad); } }
 .linear[data-side="right"] .toggle-icon { scale: -1 1; }
 
-.linear .window-controls { flex: 0 1 64px; min-width: 60px; display: flex; align-items: center; height: 28px; margin: 0; }
+.linear .window-controls { flex: none; display: flex; align-items: center; justify-content: flex-start; gap: 0; width: 60px; height: 28px; margin: 0 4px 0 0; padding: 0; }
 .linear .window-controls:empty { display: none; }
-.linear .ln-light { flex: 1 1 20px; display: grid; place-items: center; min-width: 20px; height: 28px; padding: 0; --light: light-dark(#c9c9cd, #3a3b3f); }
+.linear .ln-light { flex: none; display: grid; place-items: center; width: 20px; height: 28px; margin: 0; padding: 0; --light: light-dark(#c9c9cd, #3a3b3f); }
 .linear .ln-light svg { box-sizing: border-box; width: 12px; height: 12px; border-radius: 50%; background: var(--light); fill: none; stroke: transparent; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .linear .window-controls[data-front] .ln-light { --light: light-dark(#a9a9b0, #55565c); }
 .linear .window-controls:is(:hover, :has(:focus-visible)) .ln-light svg { stroke: light-dark(#ffffff, #0f1011); }

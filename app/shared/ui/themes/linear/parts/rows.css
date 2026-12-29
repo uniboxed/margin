@@ -18,6 +18,7 @@
 .linear .margin-sidebar :is(.title-chevron, .folder)[aria-expanded="true"] .ln-tri { transform: rotate(90deg); }
 @media (prefers-reduced-motion: no-preference) { .linear .ln-tri { transition: transform 100ms var(--quad); } }
 .linear .ln-count { flex: none; color: var(--muted); font-size: 12px; font-weight: 450; font-variant-numeric: tabular-nums; line-height: 16px; pointer-events: none; }
+.linear .ln-group .ln-count { color: color-mix(in srgb, var(--muted) 72%, var(--fg)); }
 .linear .ln-group > .ln-count { margin-left: -2px; }
 .linear .ln-count[data-n="0"] { display: none; }
 .linear .margin-sidebar .today-split { flex: none; margin-top: 10px; padding-right: 3px; }

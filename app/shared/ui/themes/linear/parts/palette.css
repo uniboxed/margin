@@ -3,7 +3,7 @@
 .linear[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
 .linear .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: none; }
 .linear .palette {
-  --rows: 8; --from: clamp(12px, 13vh, 150px); position: absolute; top: var(--from); left: calc(50% - var(--layer-left) / 2); display: flex; flex-direction: column; box-sizing: border-box; width: min(680px, calc(100% + var(--layer-left) - 32px)); max-height: min(468px, calc(100% - var(--from) - 16px));
+  --rows: 8; --from: clamp(12px, 13vh, 150px); position: absolute; top: var(--from); left: calc(50% - var(--layer-left) / 2); display: flex; flex-direction: column; box-sizing: border-box; width: min(680px, calc(100% + var(--layer-left) - 32px)); max-height: min(473px, calc(100% - var(--from) - 16px));
   overflow: hidden; direction: ltr; border-radius: 12px; background: var(--k-surface); background-clip: padding-box; color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line), 0 4px 32px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 35%)), 0 16px 70px light-dark(rgb(0 0 0 / 18%), rgb(0 0 0 / 50%));
   font: 450 13px/18px var(--k-font); transform: translateX(-50%); user-select: none; -webkit-font-smoothing: antialiased;
 }

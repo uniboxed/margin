@@ -28,7 +28,7 @@
 .linear .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { visibility: hidden; }
 .linear .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::after { left: calc(50% - 3px); top: calc(50% - 3px); width: 6px; height: 6px; border-radius: 2px; opacity: .8; }
 .linear .margin-sidebar .spaces .chip.making { flex: 0 0 28px; pointer-events: none; }
-.linear .margin-sidebar .chip.making .chip-face::after { background: none; border: 1.5px dashed var(--muted); box-shadow: none; }
+.linear .margin-sidebar .chip.making .chip-face::after { left: calc(50% - 6px); top: calc(50% - 6px); width: 12px; height: 12px; border: 1.5px dashed var(--fg); border-radius: 50%; background: none; box-shadow: none; opacity: .8; }
 /* A space's tip while it's a square: over the foot, its name and its keys. */
 .linear .margin-sidebar .chip-tip { position: absolute; z-index: 5; left: 50%; bottom: calc(100% - 4px); display: flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: calc(100% - 16px); height: 28px; padding: 0 5px 0 9px; border-radius: 7px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: var(--k-shadow); font-size: 12px; font-weight: 450; line-height: 1; white-space: nowrap; transform: translateX(-50%); visibility: hidden; pointer-events: none; }
 .linear .margin-sidebar .chip-tip:not(:has(.tip-keys)) { padding-right: 9px; }

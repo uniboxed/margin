@@ -4,7 +4,7 @@
 .arcadia.linear:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
 .arcadia.linear[m-background] .library { background: transparent; --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); }
 .arcadia.linear:not([m-sidebar-fixed]) .library { --library-panel: calc(var(--library-width) + (100% - 56px - var(--library-width)) * var(--lib-wide)); }
-.linear .library > .window-controls { position: absolute; z-index: 1; top: var(--buttons-top); left: var(--pad); width: 64px; }
+.linear .library > .window-controls { position: absolute; z-index: 1; top: var(--buttons-top); left: var(--pad); margin: 0; }
 .arcadia.linear:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
 .linear .library > .lib-drag { position: absolute; top: 0; left: 76px; width: calc(var(--lib-split) - 76px); height: 40px; }
 .linear .lib-rail { position: absolute; left: 0; top: 46px; bottom: 0; display: flex; flex-direction: column; gap: 1px; box-sizing: border-box; width: var(--lib-split); padding: 0 var(--pad) 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
