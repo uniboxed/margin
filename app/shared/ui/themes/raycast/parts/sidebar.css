@@ -3,6 +3,7 @@
 .raycast .margin-sidebar { --pad: clamp(13px, var(--width) * .08, 16px); position: absolute; z-index: 0; top: 0; left: 0; width: var(--width); height: 100%; display: flex; flex-direction: column; padding: 0 var(--pad); background: none; color: var(--k-fg); -webkit-font-smoothing: antialiased; }
 .raycast[data-side="right"] .margin-sidebar { left: auto; right: 0; }
 .raycast .margin-sidebar > :is(.top, .address-bar, .spaces, .favorites, .favorites-drop, .mini-player, .release-slot, .downloads-slot, .bar) { position: relative; z-index: 2; }
+.raycast .margin-sidebar > .spaces { z-index: 3; }
 .raycast .margin-sidebar .space-pane { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; margin-bottom: calc(-1 * var(--under)); }
 .raycast .downloads-slot { flex: none; --download-r: 12px; }
 /* (A slide between spaces, cut to the panel.) */

@@ -16,7 +16,10 @@
 .arcadia.raycast .margin-sidebar .top .keep-open svg.k-i { width: 18px; height: 18px; }
 .arcadia.raycast .margin-sidebar .top .nav-stop { position: absolute; inset: 0; margin: auto; }
 .arcadia.raycast .margin-sidebar .top .nav:not(.loading) > .nav-stop, .arcadia.raycast .margin-sidebar .top .nav.loading > .nav-reload { opacity: 0; }
+/* On the right: the sidebar's button in the window's corner, the arrows and Reload before it. */
 .arcadia.raycast[data-side="right"] .toggle-icon { scale: -1 1; }
+.arcadia.raycast[data-side="right"] .margin-sidebar .top .keep-open { order: 1; margin-left: clamp(0px, (100% - 170px) * .1, 4px); }
+.arcadia.raycast[data-side="right"] .margin-sidebar .top .rc-pair { right: calc(2 * clamp(19px, (100% - 60px) / 5.200, 28px) + clamp(0px, (100% - 150px) * .1, 4px) + clamp(0px, (100% - 170px) * .1, 4px)); }
 /* A new space being made: nothing to go back in; with the toolbar over the page they are in that. */
 .arcadia.raycast.creating .margin-sidebar .top :is(.nav, .rc-pair), .arcadia.raycast[m-page-toolbar] .margin-sidebar .top .rc-pair { display: none; }
 /* (The Library has the lamps in the very same place, over these.) */

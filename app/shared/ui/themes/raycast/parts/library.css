@@ -5,7 +5,7 @@
 .arcadia.raycast:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
 /* (Where a drag moves the window is the sidebar's own row, under the Library: lifted over its buttons and its field.) */
 .arcadia.raycast.library-open .margin-sidebar .top .spacer { transform-origin: 50% 0; transform: translateY(-15px) scaleY(.31); }
-.raycast .lib-panel { position: absolute; z-index: -1; inset: var(--panel-in); border-radius: var(--panel-r); background: var(--rc-glass); box-shadow: var(--rc-edge), var(--rc-lift); pointer-events: none; }
+.raycast .library::before { content: ""; position: absolute; z-index: -1; inset: var(--panel-in); border-radius: var(--panel-r); background: var(--rc-sheen) var(--rc-body); box-shadow: var(--rc-edge), var(--rc-lift); pointer-events: none; }
 .raycast .library > .window-controls { display: var(--library-buttons, flex); position: absolute; z-index: 1; top: var(--buttons-top); left: clamp(13px, var(--width) * .08, 16px); width: 60px; margin: 0; }
 .arcadia.raycast:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
 /* Its sections. */

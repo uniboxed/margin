@@ -65,7 +65,7 @@
   --rc-lift: 0 2px 6px light-dark(rgb(0 0 0 / 6%), rgb(0 0 0 / 34%));
   --k-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 80%)), 0 14px 44px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 52%)), 0 3px 10px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 30%));
   /* What floats is solid (a page may be under it): the same glass, its light the same. */
-  --rc-sheet: radial-gradient(120% 70% at 4% 0, light-dark(#ffffff, #2b2b2f), light-dark(#f6f6f8, #19191b));
+  --rc-sheet: radial-gradient(120% 70% at 4% 0, light-dark(#ffffff, #2b2b2f), light-dark(#f6f6f8, #19191b)) light-dark(#f6f6f8, #19191b);
   --rc-rim: inset 0 0 0 1px light-dark(rgb(255 255 255 / 75%), rgb(255 255 255 / 10%)), inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 9%));
   /* A pill of darker glass over the list. */
   --rc-pill: light-dark(#ffffff, #232326);
