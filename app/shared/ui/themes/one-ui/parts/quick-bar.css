@@ -1,5 +1,5 @@
-/* The bar over a quick window, and the spaces it can open in. */
-.arcadia.one-ui.quick-bar-root { --quick-row: 40; --quick-rows: 7; --quick-menu: 30; position: relative; font: 500 14.5px/20px var(--k-font); }
+/* The bar over a quick window, and the spaces it can open in: under the bar, whose end has the window's buttons. */
+.arcadia.one-ui.quick-bar-root { --quick-row: 40; --quick-rows: 7; --quick-menu: 72; position: relative; font: 500 14.5px/20px var(--k-font); }
 .one-ui .quick-bar { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: light-dark(#ffffff, #1b1c20); color: var(--k-surface-fg); box-shadow: inset 0 -1px var(--k-line); }
 m-quick-bar .one-ui .quick-bar { padding-left: 10px; }
 .one-ui .quick-bar .u-grip { top: 4px; }
@@ -30,7 +30,7 @@ m-quick-bar .one-ui.blurred .quick-lights:not(:has([m-hover])) svg { opacity: .5
 m-quick-bar .one-ui .quick-open kbd { flex: none; margin: 0; padding: 0; background: none; color: inherit; font: 600 12.5px/1 var(--k-font); opacity: 1; }
 .one-ui .quick-more { display: grid; place-items: center; width: 34px; }
 .one-ui .quick-go .quick-more { box-shadow: inset 1px 0 rgb(255 255 255 / 30%); }
-.one-ui .quick-bar-menu { position: absolute; top: 4px; right: 8px; display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; width: 264px; max-height: calc(100% - 8px); margin: 0; padding: 8px; overflow: hidden; border-radius: 26px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: var(--k-shadow); transform-origin: 90% 0; }
+.one-ui .quick-bar-menu { position: absolute; top: calc(var(--qb-height, 52px) + 4px); right: 8px; display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; width: 264px; max-height: calc(100% - var(--qb-height, 52px) - 14px); margin: 0; padding: 8px; overflow: hidden; border-radius: 26px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: var(--k-shadow); transform-origin: 90% 0; }
 .one-ui .quick-find { flex: none; display: flex; align-items: center; gap: 9px; box-sizing: border-box; height: 38px; padding: 0 2px 0 13px; border-radius: 19px; background: var(--k-field); }
 .one-ui .quick-find:focus-within { box-shadow: inset 0 0 0 2px var(--ring); }
 .one-ui .quick-find input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; caret-color: var(--key); font: inherit; }
