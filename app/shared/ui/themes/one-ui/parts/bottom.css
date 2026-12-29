@@ -22,8 +22,8 @@
 .one-ui .margin-sidebar .chip:active .chip-face { background: var(--k-press); }
 .one-ui .margin-sidebar .chip.active { flex: 0 1 40px; min-width: 40px; font-weight: 700; }
 .one-ui .margin-sidebar .chip.active .chip-face { background: var(--wash); color: var(--key); }
-/* (--n: 0 in a pill 176 across, 4px from 240 on, the pills of a sidebar of 200 and of 264: seven signs fit in both.) */
-.one-ui .u-tabs > * { --n: clamp(0px, (100cqw - 176px) * .064, 4px); }
+/* (--n: 0 in a pill with 172 inside, 4px from 232 on, the pills of a sidebar of 200 and of 264: seven signs fit in both.) */
+.one-ui .u-tabs > * { --n: clamp(0px, (100cqw - 172px) * .067, 4px); }
 @container u-bar (max-width: 250px) { .one-ui .margin-sidebar .bar .bar-button { width: calc(28px + var(--n) * 2); } .one-ui .margin-sidebar .chip.active { min-width: calc(18px + var(--n) * 4); } .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(6)) .chip-icon { font-size: 14px; } }
 @container u-bar (max-width: 210px) { .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(6)) .chip-icon { font-size: 12px; } .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(6)) .chip.active .chip-face { align-self: center; height: 28px; } }
 .one-ui .margin-sidebar .chip.iconless .chip-icon { display: none; }

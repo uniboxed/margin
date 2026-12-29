@@ -1,5 +1,5 @@
 /* The foot: the Library, the spaces and New on one capsule, the space in front on a lens. */
-.liquid-glass .margin-sidebar .bar { container-type: inline-size; --n: clamp(0px, (var(--width) - 200px) * .0625, 4px); position: relative; flex: none; display: grid; grid-template-columns: calc(30px + var(--n)) minmax(0, 1fr) calc(30px + var(--n)); align-items: center; height: 42px; margin: 0 0 18px; padding: 0 calc(2px + var(--n) * .5); background: none; box-shadow: none; border: 0; }
+.liquid-glass .margin-sidebar .bar { container-type: inline-size; --n: clamp(0px, (var(--width) - 200px) * .0625, 4px); position: relative; flex: none; display: grid; grid-template-columns: calc(24px + var(--n) * 2.5) minmax(0, 1fr) calc(24px + var(--n) * 2.5); align-items: center; height: 42px; margin: 0 0 18px; padding: 0 calc(2px + var(--n) * .5); background: none; box-shadow: none; border: 0; }
 .arcadia.liquid-glass .margin-sidebar > .bar { z-index: 5; }
 .arcadia.liquid-glass:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { margin-bottom: 10px; }
 .liquid-glass .look-dock { position: absolute; z-index: -1; inset: 0; border-radius: 21px; background: var(--glass); box-shadow: var(--glass-edge); }
