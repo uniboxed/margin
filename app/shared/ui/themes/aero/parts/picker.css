@@ -23,7 +23,7 @@
 .aero .picker-label { flex: none; }
 .aero .picker-name { flex: 0 0 74px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; }
 .aero .picker-value { flex: none; min-width: 34px; color: var(--k-muted); text-align: right; }
-.aero .picker-count { flex: 1; min-width: 0; color: var(--k-muted); }
+.arcadia.aero .picker .picker-own { margin-right: auto; }
 /* A slider: a thin groove, a pointed thumb, blue under the pointer. */
 .aero .picker-slider { flex: 1; min-width: 60px; height: 26px; margin: 0 6px; }
 .aero .picker-slider [m-track] { height: 4px; border: 1px solid light-dark(#b0b0b0, #0a1118); border-radius: 0; background: light-dark(#e7eaea, #33434f); }

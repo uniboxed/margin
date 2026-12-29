@@ -4,6 +4,8 @@
 // moved where they couldn't be read, and nothing else of it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import type { Harness } from './harness.ts';
@@ -82,6 +84,48 @@ for (const [engineName, engine] of ENGINES) {
         if (id !== 'gray') assert.equal(Math.round((await panel.locator('.field').boundingBox())!.height), 250, id);
         await panel.getByRole('button', { name: 'Done', exact: true }).click(); // (scrolled to, as by a wheel or Tab)
         await panel.waitFor({ state: 'detached' });
+        await page.close();
+        assert.deepEqual(errors, []);
+      }
+    } finally {
+      await browser.close();
+    }
+  });
+}
+
+// Its bar in every theme whose picker is Margin's panel: the button of the colors' rule comes with the second one and nothing
+// else in the bar moves for it, or for how many there are, so a second press where + was is a press on +.
+const PANELLED = themesInScope(PACKAGE_THEMES.filter((id) => !existsSync(join(themeDir(id), 'parts/picker.html'))).map((id) => [id] as const)).map(([id]) => id);
+for (const [engineName, engine] of ENGINES) {
+  test(`Edit Theme Color's bar in every theme it's Margin's in, ${engineName}: − and + stay where they are, none over another`, { skip: absent(engine) || !PANELLED.length }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      for (const id of PANELLED) {
+        const { page, errors } = await ownPage(browser, script);
+        await mountOwn(page, id, { shown: 'picker' });
+        const panel = await openOwn(page, 'picker');
+        const button = (name: string) => panel.getByRole('button', { name, exact: true });
+        const plus = await button('Add a color').boundingBox();
+        const bar = () => panel.evaluate((el) => [...el.querySelectorAll<HTMLElement>('.wheel, .pm button, .own')].filter((b) => b.offsetWidth).map((b) => {
+          const { left, right } = b.getBoundingClientRect();
+          return { is: b.className || 'pm', left, right, cut: b.scrollWidth > b.clientWidth };
+        }));
+        const start = await bar(), field = (await panel.locator('.field').boundingBox())!;
+        assert.deepEqual(start.map((b) => b.is), ['pm', 'pm', 'own'], `${id}: no rule with no color`);
+        const middle = (start[0].left + start[1].right) / 2;
+        assert.ok(Math.abs(middle - (field.x + field.width / 2)) < 1, `${id}: − and + in the middle, ${middle}`);
+        for (const colors of [1, 2, 3]) {
+          await page.mouse.click(plus!.x + plus!.width / 2, plus!.y + plus!.height / 2);
+          for (const turned of colors > 1 ? [false, true] : [false]) { // (both rules' words)
+            if (turned) await panel.locator('.wheel').click();
+            const now = await bar(), rest = now.filter((b) => b.is !== 'wheel');
+            assert.equal(await panel.locator('[m-knob]:visible').count(), colors, `${id}: a press in the same place, a color more`);
+            assert.deepEqual(rest.map((b) => [b.left, b.right]), start.map((b) => [b.left, b.right]), `${id}: with ${colors}, nothing moved`);
+            assert.equal(now.length - rest.length, colors > 1 ? 1 : 0, `${id}: the rule with ${colors}`);
+            for (const [i, b] of now.slice(1).entries()) assert.ok(b.left >= now[i].right, `${id}: side by side, none over another: ${JSON.stringify(now)}`);
+            assert.deepEqual(now.filter((b) => b.cut), [], `${id}: whole words`);
+          }
+        }
         await page.close();
         assert.deepEqual(errors, []);
       }

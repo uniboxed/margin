@@ -90,6 +90,7 @@ export const OWN_SURFACES = Object.freeze({
     list: ['section'], row: ['.row>button:first-child', '.visit>button:first-child'], tool: ['.row>button+button', '.visit>.remove'], card: ['.grid>button'],
     note: ['small', 'output', 'section>p'], foot: ['footer'],
   }),
+  'add-ons': surface('Personal add-ons at the foot of the sidebar', 'panel', ':host', { card: ['article'], field: ['input','textarea'], select: ['select'], tool: ['.more'] }),
   downloads: surface('The files coming in, at the foot of the sidebar', 'panel', ':host', { card: ['li'], title: ['b'], tool: ['.tools button'], note: ['small'] }),
   easels: surface('An Easel, and their gallery', 'panel', 'dialog', {
     window: ['main'], bar: ['header'], title: ['header>strong'], field: ['header input', '.sharing input'], select: ['select'],

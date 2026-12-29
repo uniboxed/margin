@@ -77,6 +77,19 @@ struct Record {
     after: Option<Value>,
 }
 
+impl Record {
+    /// Try then Put Back can leave a new memory of another theme. There's nothing on screen to undo in that case.
+    /// A real change still keeps both complete records, including all of the space's remembered backgrounds.
+    fn taken_back(&self) -> bool {
+        if self.collection == "spaces"
+            && let (Some(Value::Object(a)), Some(Value::Object(b))) = (&self.before, &self.after)
+        {
+            return a.keys().chain(b.keys()).all(|k| k == "backgrounds" || same(a.get(k), b.get(k)));
+        }
+        same(self.before.as_ref(), self.after.as_ref())
+    }
+}
+
 struct Entry {
     id: u64,
     window: Value,
@@ -138,7 +151,7 @@ impl Undo {
             }
             e.at = at;
             // (Taken back meanwhile by the page itself, as Edit Theme Color's own ⌘Z does: nothing left of it to undo.)
-            if e.records.iter().all(|r| same(r.before.as_ref(), r.after.as_ref())) {
+            if e.records.iter().all(Record::taken_back) {
                 self.entries.pop();
             }
             return;
@@ -220,7 +233,46 @@ impl Undo {
                 Some(id) => self.entries.iter().position(|e| Some(e.id) == id),
                 None => self.entries.len().checked_sub(1),
             };
-            let Some(e) = at.map(|i| self.entries.remove(i)) else { break };
+            let Some(at) = at else { break };
+            let e = self.entries.remove(at);
+            // An add-on is outside LibState. Restore it whole, only if it is still exactly what was saved.
+            // Mixing fields across revisions could join one version’s code to another version’s permissions.
+            let collection = crate::library::add_ons::COLLECTION;
+            let mut changes = Vec::new();
+            for r in &e.records {
+                if r.collection != collection || values.get(collection).and_then(|v| v.get(&r.id)) != r.after.as_ref() {
+                    continue;
+                }
+                let id = r.id.clone();
+                changes.push(match &r.before {
+                    Some(value) => Change::Set { collection, id, value: value.clone() },
+                    None => Change::Deleted { collection, id },
+                });
+            }
+            // A named Undo can reach past a later change. Never restore two shortcuts for one key
+            // or a twenty-fifth add-on. Check the whole group, including removals, before changing it.
+            if !changes.is_empty() {
+                let mut keys: Vec<_> = values
+                    .get(collection)
+                    .and_then(Value::as_object)
+                    .into_iter()
+                    .flat_map(|rows| rows.iter())
+                    .filter(|(id, _)| !changes.iter().any(|c| c.id() == *id))
+                    .map(|(_, row)| row["key"].as_str())
+                    .collect();
+                keys.extend(changes.iter().filter_map(|c| match c {
+                    Change::Set { value, .. } => Some(value["key"].as_str()),
+                    Change::Deleted { .. } => None,
+                }));
+                let mut taken = std::collections::HashSet::new();
+                let full = keys.len() > crate::library::add_ons::LIMIT;
+                if full || keys.iter().flatten().any(|k| !taken.insert(k)) {
+                    self.entries.insert(at, e);
+                    return Outcome::failed(
+                        if full { "Remove an add-on first." } else { "Another add-on uses that shortcut." }.into(),
+                    );
+                }
+            }
             let mut next = put_back(s, &e, values, &cx);
             let mut besides = e.own.as_ref().and_then(own);
             // The default lives beside the migration mark, outside the model's ordinary collections.
@@ -236,7 +288,7 @@ impl Undo {
                     besides.get_or_insert_with(Vec::new).push(back);
                 }
             }
-            if next.is_none() && besides.is_none() && named.is_none() {
+            if changes.is_empty() && next.is_none() && besides.is_none() && named.is_none() {
                 continue;
             }
             if let (Some(after), Some(front)) = (&next, front_again(s, &e, &cx))
@@ -245,7 +297,9 @@ impl Undo {
                 cx.push(item_request("activateTab", cx.window_id(), &k));
                 next = Some(used(after, front, cx.win().as_deref(), now));
             }
-            let mut changes = next.map_or_else(Vec::new, |after| diff(s, &after));
+            if let Some(after) = next {
+                changes.extend(diff(s, &after));
+            }
             changes.extend(besides.into_iter().flatten());
             let result = if changes.is_empty() { Value::Null } else { json!({ "id": e.id }) };
             return Outcome { ok: true, result, error: None, changes, requests: cx.requests };
@@ -269,6 +323,9 @@ fn put_back(s: &LibState, e: &Entry, values: &Map<String, Value>, cx: &Cx) -> Op
     let mut returned: Vec<(&'static str, &str)> = Vec::new();
     let mut any = false;
     for r in &e.records {
+        if r.collection == crate::library::add_ons::COLLECTION {
+            continue;
+        }
         let now = here(&values, r.collection, &r.id);
         let back = match (&r.before, &r.after, now) {
             (None, Some(after), Some(now))

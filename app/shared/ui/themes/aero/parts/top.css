@@ -10,9 +10,9 @@
 
 /* The orbs: blue glass, lit from below, in a trough cut into the glass. */
 .aero .orbs { flex: none; position: relative; display: flex; gap: 1px; padding: 1px 2px; border-radius: 16px; background: linear-gradient(light-dark(rgb(20 45 78 / 42%), rgb(0 0 0 / 62%)), light-dark(rgb(120 150 184 / 34%), rgb(120 150 184 / 22%))); box-shadow: inset 0 1px 2px rgb(0 0 0 / 36%), 0 1px 0 var(--w-shine); }
-.aero .margin-sidebar .top .orbs .nav { width: 28px; height: 28px; border-radius: 50%; border: 1px solid light-dark(#1f4371, #050b13); background: radial-gradient(78% 52% at 50% 103%, light-dark(#8df0ff, #58d2f7), rgb(141 240 255 / 0)), linear-gradient(light-dark(#d3e4f8, #7ba4d2), light-dark(#6c9fdb, #3b6ca6) 47%, light-dark(#17509f, #0f3566) 50%, light-dark(#2f86d8, #1f619f)); box-shadow: inset 0 1px 1px rgb(255 255 255 / 75%), inset 0 0 0 1px rgb(255 255 255 / 22%); color: #ffffff; }
+.aero .margin-sidebar .top .orbs .nav { width: 28px; height: 28px; border-radius: 50%; border: 1px solid light-dark(#1f4371, #050b13); background: var(--w-back); box-shadow: inset 0 1px 1px rgb(255 255 255 / 75%), inset 0 0 0 1px rgb(255 255 255 / 22%); color: #ffffff; }
 .aero .margin-sidebar .top .orbs .nav svg { width: 14px; height: 14px; }
-.aero .margin-sidebar .top .orbs .nav:is(:hover, :focus-visible) { background: radial-gradient(86% 62% at 50% 103%, light-dark(#c9fbff, #92e8ff), rgb(141 240 255 / 0)), linear-gradient(light-dark(#e6f1fd, #9cc1ea), light-dark(#83b3ea, #4d84c5) 47%, light-dark(#2263ba, #174a8b) 50%, light-dark(#45a0f0, #2f7dc6)); }
+.aero .margin-sidebar .top .orbs .nav:is(:hover, :focus-visible) { background: var(--w-back-hover); }
 .aero .margin-sidebar .top .orbs .nav:active { background: linear-gradient(light-dark(#4b7ab2, #254a77), light-dark(#2b5f9f, #173a63) 47%, light-dark(#0d3b7c, #0a2647) 50%, light-dark(#1f69b4, #17497a)); box-shadow: inset 0 2px 3px rgb(0 0 0 / 45%); }
 
 /* Reload: the last cell of the address. */
@@ -26,7 +26,7 @@
 /* The sidebar's own button. */
 .aero .margin-sidebar .top .keep-open { width: 28px; height: 24px; border: 1px solid transparent; border-radius: 3px; }
 .arcadia.aero[data-side="right"] .toggle-icon { scale: -1 1; }
-.aero .margin-sidebar .top .keep-open:is(:hover, :focus-visible) { border-color: light-dark(#b3c3d6, #56708a); background: linear-gradient(light-dark(rgb(255 255 255 / 95%), #405870), light-dark(rgb(255 255 255 / 60%), #33485d) 48%, light-dark(#d9e6f4, #283a4c) 50%, light-dark(#e6f0fa, #32475c)); }
+.aero .margin-sidebar .top .keep-open:is(:hover, :focus-visible) { border-color: light-dark(#b3c3d6, #56708a); background: var(--w-next); }
 .aero .margin-sidebar .top .keep-open:active { border-color: light-dark(#97a9bf, #0b1219); background: linear-gradient(light-dark(#d2e0ef, #1a2734), light-dark(#c2d3e7, #223344)); }
 
 /* Over the window. (Where a drag moves it: the band over the address, and the glass left free before the window's buttons;
@@ -35,7 +35,7 @@
 .arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .spacer { grid-area: 1 / 3; align-self: stretch; justify-self: end; width: 58px; }
 .arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .orbs { grid-area: 1 / 2; }
 /* (Joined to the address's end, a box of its own, as Explorer's Refresh.) */
-.arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .renew { grid-area: 1 / 3; z-index: 2; justify-self: end; box-sizing: border-box; width: 26px; height: 26px; margin-right: 62px; border: 1px solid light-dark(rgb(42 68 98 / 66%), rgb(0 0 0 / 72%)); border-left: 0; border-radius: 0 2px 2px 0; }
+.arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .renew { grid-area: 1 / 3; z-index: 2; justify-self: end; box-sizing: border-box; width: 26px; height: 26px; margin-right: 62px; border: var(--w-glass-border); border-left: 0; border-radius: 0 2px 2px 0; }
 .arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .renew:not(:hover, :focus-visible) { background: light-dark(rgb(255 255 255 / 82%), rgb(9 17 27 / 70%)); box-shadow: 0 0 0 1px var(--w-shine); }
 .arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .window-controls { grid-area: 1 / 4; z-index: 1; align-self: start; margin-right: 8px; }
 .arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .keep-open { grid-area: 2 / 1 / 3 / -1; z-index: 1; justify-self: start; margin: 0 0 1px calc(var(--k-inset) + 5px); }
@@ -66,21 +66,21 @@
 
 /* The window's buttons: a strip of glass hanging from its top, 21 points high (each takes a press 5 further down). */
 .arcadia.aero .window-controls { position: relative; flex: none; display: flex; width: auto; height: 21px; border: 1px solid light-dark(#33485f, #04070b); border-top: 0; border-radius: 0 0 5px 5px; box-shadow: 0 0 0 1px var(--w-shine); }
-.aero .window-button { position: relative; display: grid; place-items: center; width: 28px; height: 20px; padding: 0; border-radius: 0; background: linear-gradient(rgb(255 255 255 / 62%), rgb(255 255 255 / 28%) 47%, light-dark(rgb(40 66 96 / 34%), rgb(0 0 0 / 42%)) 50%, light-dark(rgb(150 180 210 / 30%), rgb(120 150 180 / 20%))); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 34%); color: #ffffff; }
+.aero .window-button { position: relative; display: grid; place-items: center; width: 28px; height: 20px; padding: 0; border-radius: 0; background: var(--w-caption); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 34%); color: #ffffff; }
 .aero .window-button::after { content: ""; position: absolute; inset: 0 0 -6px; }
 .aero .window-button + .window-button { border-left: 1px solid light-dark(#33485f, #04070b); }
 .aero .window-button.minimize { border-radius: 0 0 0 4px; }
-.aero .window-button.close { width: 46px; border-radius: 0 0 4px 0; background: linear-gradient(#e8b1a5, #d6806f 47%, #b53a24 50%, #c9553c 78%, #dd8f6c); }
+.aero .window-button.close { width: 46px; border-radius: 0 0 4px 0; background: var(--w-close); }
 .aero .window-button svg { position: relative; width: 16px; height: 12px; border-radius: 0; background: none; overflow: visible; fill: #ffffff; stroke: light-dark(#3d4f62, #0d151e); stroke-width: 1; paint-order: stroke; stroke-linejoin: round; }
 .aero .window-button.close svg { stroke: #61190c; }
 .aero .window-button path { opacity: 1; transition: none; }
 .aero .window-controls:not([data-front], :hover) .window-button svg, .aero .window-button:active svg { background: none; }
 .arcadia.aero .margin-sidebar .top .window-controls:not(:has(.window-button)) { display: none; }
 .aero .window-controls:not([data-full]) .shrink, .aero .window-controls[data-full="false"] .shrink, .aero .window-controls[data-full="true"] .grow { display: none; }
-.aero .window-controls:hover .window-button:not(.close) { background: linear-gradient(rgb(255 255 255 / 78%), rgb(255 255 255 / 42%) 47%, light-dark(rgb(40 76 116 / 34%), rgb(20 40 62 / 60%)) 50%, light-dark(rgb(170 206 240 / 46%), rgb(120 160 200 / 34%))); }
+.aero .window-controls:hover .window-button:not(.close) { background: linear-gradient(rgb(255 255 255 / 78%), rgb(255 255 255 / 42%) 47%, light-dark(rgb(40 76 116 / 34%), #14283e99) 50%, light-dark(rgb(170 206 240 / 46%), rgb(120 160 200 / 34%))); }
 /* (Under the pointer they light up, blue and the last one red: a layer of its own, so the light comes and goes softly.) */
-.aero .window-button::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(80% 62% at 50% 108%, #a8f3ff, rgb(130 230 255 / 0)), linear-gradient(#cfe6fa, #84b9e6 47%, #1c6db4 50%, #3b9adf); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 45%), 0 0 9px light-dark(rgb(90 190 255 / 80%), rgb(90 190 255 / 60%)); opacity: 0; pointer-events: none; }
-.aero .window-button.close::before { background: radial-gradient(82% 78% at 50% 110%, #ffe9a0, rgb(255 190 90 / 0)), linear-gradient(#ffd8cb, #ff8f74 47%, #e01c04 50%, #ff6a34); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 55%), 0 0 13px 2px rgb(255 84 40 / 90%); }
+.aero .window-button::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--w-caption-hover); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 45%), 0 0 9px light-dark(#5abeffcc, #5abeff99); opacity: 0; pointer-events: none; }
+.aero .window-button.close::before { background: radial-gradient(82% 78% at 50% 110%, #ffe9a0, #ffbe5a00), linear-gradient(#ffd8cb, #ff8f74 47%, #e01c04 50%, #ff6a34); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 55%), 0 0 13px 2px rgb(255 84 40 / 90%); }
 .aero .window-button:is(:hover, :focus-visible)::before { opacity: 1; }
 .arcadia.aero .window-controls .window-button:not(.close):active { background: linear-gradient(#5f8db7, #366a99 47%, #0b3d6c 50%, #1f6fa8); box-shadow: inset 0 1px 3px rgb(0 0 0 / 55%); }
 .arcadia.aero .window-controls .window-button.close:active { background: linear-gradient(#c5786a, #a43f2b 47%, #6f0f02 50%, #a4371b); box-shadow: inset 0 1px 3px rgb(0 0 0 / 55%); }

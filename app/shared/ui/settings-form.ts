@@ -57,6 +57,7 @@ export type SettingsGroup = { id: string, label: string, hasLabel: boolean, fiel
 
 import { SHORTCUT_FIELDS, APP_SHORTCUT_FIELDS, SHORTCUT_NAMES } from './settings/table.ts';
 export { SHORTCUT_FIELDS, APP_SHORTCUT_FIELDS, SHORTCUT_NAMES };
+export const macKeysFor = (os?: string) => os !== 'win';
 export const SHORTCUT_HELP = 'Click a shortcut, then press the new keys, with ⌘, ⌥ or ⌃. Esc cancels, and Delete turns it off.';
 const SHORTCUT_HELP_WINDOWS = 'Click a shortcut, then press the new keys, with Ctrl or Alt. Esc cancels, and Delete turns it off.';
 
@@ -176,7 +177,7 @@ export function settingsFields(settings: any, features: any = {}, ui: SettingsCo
   const s = settings ?? {};
   const f = features ?? {};
   const status = ui.status ?? {};
-  const mac = ui.os !== 'win';
+  const mac = macKeysFor(ui.os);
   if (ui.briefSession && f.briefAi) return briefFields(f.briefAi, smartState(s), status, field, ui.briefPreview, ui.briefSession);
   if (f.appSearch) return windowFields(s, f, ui, shortcutFields(s, f, ui));
   const list: SettingsField[] = [];

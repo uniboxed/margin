@@ -295,3 +295,57 @@ fn put_my_changes_back_on_a_copy_only_restores_its_own_rows() {
     assert!(w.kept("arcadia").is_null());
     assert_eq!(w.list("arcadia")["turns"][0]["id"], original["change"]);
 }
+
+#[test]
+fn making_deleting_and_restoring_a_theme_keeps_both_personal_and_inherited_backgrounds() {
+    let w = World::new();
+    w.lib.set_themes([]);
+    let paint = |space: &str, color: &str| {
+        w.ask("renameSpace", json!({ "spaceId": space, "color": color, "background": { "colors": [color] } }));
+    };
+    let first = |space: &str| w.lib.item("spaces", space).unwrap()["background"]["colors"][0].clone();
+    paint("a", "#111111");
+    paint("b", "#222222");
+    let id = rainy(&w, Some("b"));
+    assert_eq!(first("b"), Value::Null);
+    assert!(w.set(json!({ "theme": id })));
+    assert_eq!(first("a"), Value::Null);
+    paint("a", "#333333");
+    paint("b", "#444444");
+    w.ask("theme.delete", json!({ "theme": id }));
+    assert_eq!((first("a"), first("b")), (json!("#111111"), json!("#222222")));
+    w.ask("theme.delete", json!({ "theme": id, "back": true }));
+    assert_eq!((first("a"), first("b")), (json!("#333333"), json!("#444444")));
+}
+
+#[test]
+fn a_theme_changed_by_ask_takes_its_background_with_it_on_undo() {
+    let w = World::new();
+    w.ask("renameSpace", json!({ "spaceId": "a", "background": { "colors": ["#abc123"] } }));
+    let sent = json!({ "patch": { "theme": "luna", "firstStart": true }, "by": "asked" });
+    assert!(app_settings::perform(&w.lib, "updateSettings", &sent, w.now.get()));
+    assert!(w.lib.item(SETTINGS, "firstStart").is_none());
+    assert!(w.lib.item("spaces", "a").unwrap().get("background").is_none());
+    w.undo();
+    assert_eq!(w.lib.item("spaces", "a").unwrap()["background"]["colors"][0], "#abc123");
+}
+
+#[test]
+fn one_undo_puts_back_a_spaces_name_theme_color_and_remembered_backgrounds() {
+    let w = World::new();
+    let paint = |c: &str| json!({ "colors": [c] });
+    w.ask("renameSpace", json!({ "spaceId": "a", "color": "#abcdef", "background": paint("#abcdef") }));
+    w.ask("setSpaceTheme", json!({ "spaceId": "a", "theme": "luna" }));
+    let before = w.lib.item("spaces", "a").unwrap();
+    assert_eq!(before["painted"], true);
+    let group = json!({ "words": "Changed Space", "group": "editor-1", "window": 1 });
+    w.ask("renameSpace", json!({ "spaceId": "a", "name": "Reading", "undo": group }));
+    w.ask(
+        "renameSpace",
+        json!({ "spaceId": "a", "color": "#987654", "background": paint("#987654"), "painted": false, "undo": group }),
+    );
+    w.ask("setSpaceTheme", json!({ "spaceId": "a", "theme": "arcadia", "undo": group }));
+    assert_eq!(w.lib.item("spaces", "a").unwrap()["background"]["colors"][0], "#abcdef");
+    w.undo();
+    assert_eq!(w.lib.item("spaces", "a").unwrap(), before);
+}

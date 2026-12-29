@@ -20,7 +20,7 @@
           <div class="picker-line">
             <button class="picker-step" m-action="picker.run" m-arg="{{picker.colors.remove.id}}" m-attr:disabled="{{picker.colors.remove.disabled}}" m-attr:aria-label="{{picker.colors.remove.label}}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 4.2h7v1.6h-7Z"></path></svg></button>
             <button class="picker-step" m-action="picker.run" m-arg="{{picker.colors.add.id}}" m-attr:disabled="{{picker.colors.add.disabled}}" m-attr:aria-label="{{picker.colors.add.label}}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M4.2 1.5h1.6v2.7h2.7v1.6H5.8v2.7H4.2V5.8H1.5V4.2h2.7Z"></path></svg></button>
-            <span class="picker-count">{{picker.colors.countLabel}}</span>
+            <button class="w-button picker-own" m-action="picker.run" m-arg="{{picker.own.id}}" m-attr:disabled="{{picker.own.disabled}}" m-attr:title="{{picker.own.hint}}">{{picker.own.label}}</button>
             <m-if test="picker.colors.hasRule"><button class="w-button picker-rule" m-action="picker.run" m-arg="{{picker.colors.rule.id}}" m-attr:title="{{picker.colors.rule.label}}">{{picker.colors.rule.text}}</button></m-if>
           </div>
           <span class="picker-legend" aria-hidden="true">{{picker.texture.label}}</span>

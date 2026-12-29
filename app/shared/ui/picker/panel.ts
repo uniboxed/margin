@@ -1,6 +1,6 @@
 // Edit Theme Color: the panel (M2.9 step 4, docs/SPACE-BACKGROUNDS.md Part B §4), Margin's own, never the theme's.
 // Arc's panel, in Margin's words and drawing: the appearance (automatic, light, dark) above a dotted field with the
-// colours' knobs, −, + and the rule the others follow below it (none of them in it: violet and blue lie at its top, and
+// colours' knobs, −, + and the rule the others follow and Theme’s Own below it (none of them in it: violet and blue lie at its top, and
 // their knob under the buttons couldn't be seen or taken hold of), pages of presets, where the host serves them a picture
 // (M2.9 step 7: add one, by Margin.app's file picker or dropped on the panel; how it fits; remove it), the wavy slider (intensity) and the
 // dial (the texture: turn its ring, drag its centre up or down, or scroll over it for the amount; click it, press
@@ -20,7 +20,7 @@
 // of scrolling, held keys), `commit` when it ends (or at once for a click), `undo` (⌘Z), `escape`, `done`, `all`,
 // `tick` at each detent (the dial's steps, the slider's tenths, a texture, an appearance: step 6's haptics or sound).
 // Saving, undoing and closing are ui/behaviors/background-picker.ts's.
-import { FITS, FIT_NAMES, MAX_COLORS, PRESET_PAGES, addColor, pickPreset, removeColor, removePicture, setAppearance, setFit, toggleWheel } from './model.ts';
+import { FITS, FIT_NAMES, MAX_COLORS, PRESET_PAGES, addColor, isOwn, pickPreset, removeColor, removePicture, setAppearance, setFit, themesOwn, toggleWheel } from './model.ts';
 import type { Appearance, Fit, PickerState } from './model.ts';
 import { WORDS, createSession, dialControl, fieldControl, sliderControl } from './controls.ts';
 import type { PanelEvents } from './controls.ts';
@@ -40,7 +40,7 @@ export const PINNED = 'all:initial!important;position:fixed!important;inset:auto
   + 'background:transparent!important;display:block!important;z-index:2147483646!important;overflow:visible!important;'
   + 'opacity:1!important;visibility:visible!important;pointer-events:auto!important;transform:none!important;filter:none!important;';
 const SVG = 'http://www.w3.org/2000/svg';
-const W = 300; // the panel's width
+const W = 324; // room for Complementary beside the centred − and + in every panel font
 const FIELD_H = 250;
 const KEY = 52, OTHER = 34; // the knobs' sizes
 const DIAL = 88, KNOB = 56; // the dial: its box, its knob
@@ -73,9 +73,10 @@ box-shadow:0 2px 8px rgba(0,0,0,.3),0 0 0 .5px rgba(0,0,0,.2);transition:transfo
 [m-knob=key]{width:${KEY}px;height:${KEY}px;margin:-${KEY / 2}px 0 0 -${KEY / 2}px;padding:5px;z-index:2}
 [m-knob]>i{display:block;width:100%;height:100%;border-radius:50%;background:var(--m-knob-color);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.14)}
 .field[m-dragging] [m-knob],.field.still [m-knob]{transition:none}
-.bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
-.wheel{grid-area:1/1;justify-self:start;padding:4px 10px;white-space:nowrap;border-radius:999px;background:var(--m-ctl);color:var(--m-soft);font-size:11.5px}
-.wheel:hover{color:var(--m-ink)}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center}
+.wheel,.own{grid-area:1/1;justify-self:start;max-width:100%;padding:4px 8px;white-space:nowrap;border-radius:999px;background:var(--m-ctl);color:var(--m-soft);font-size:11.5px}
+.own{grid-column:3;justify-self:end}
+.wheel:hover,.own:hover:not(:disabled){color:var(--m-ink)}
 .pm{grid-area:1/2;display:flex;gap:6px}
 .pm button{width:34px;height:34px;border-radius:10px;color:var(--m-soft)}
 .pm button:hover:not(:disabled){background:var(--m-ctl);color:var(--m-ink)}
@@ -201,8 +202,10 @@ export function createPickerPanel({ rt, state: start, point, events, scale = () 
   const wheel = button('wheel', WORDS.wheel);
   const minus = button('', WORDS.remove, icon('minus', 18));
   const plus = button('', WORDS.add, icon('plus', 18));
+  const themes = button('own', WORDS.own, WORDS.own);
+  view.help(themes, WORDS.ownHint);
   const fieldEl = el('div', 'field still');
-  const colors = el('div', 'colors', {}, appearance, fieldEl, el('div', 'bar', {}, wheel, el('div', 'pm', {}, minus, plus)));
+  const colors = el('div', 'colors', {}, appearance, fieldEl, el('div', 'bar', {}, wheel, el('div', 'pm', {}, minus, plus), themes));
   const prev = button('nav', WORDS.prev, icon('prev', 14));
   const next = button('nav', WORDS.next, icon('next', 14));
   const swatches = el('div', 'swatches', { role: 'radiogroup', 'aria-label': WORDS.presets });
@@ -259,6 +262,9 @@ export function createPickerPanel({ rt, state: start, point, events, scale = () 
     for (const b of appearanceButtons) b.setAttribute('aria-checked', String(b.dataset.appearance === state.appearance));
     minus.disabled = state.colors.length === 0;
     plus.disabled = state.colors.length >= MAX_COLORS;
+    themes.disabled = isOwn(state);
+    // (The button pressed is off now: the keys stay in the panel, or Escape and ⌘Z were nobody's.)
+    if (shadow.activeElement?.matches(':disabled')) panel.focus({ preventScroll: true });
     wheel.style.display = state.colors.length > 1 ? '' : 'none';
     wheel.textContent = state.wheel === 'complementary' ? WORDS.complementary : WORDS.analogous;
     for (const b of swatches.children as HTMLCollectionOf<HTMLElement>) b.setAttribute('aria-checked', String(!!state.colors.length && b.dataset.color === state.colors[0]));
@@ -292,6 +298,7 @@ export function createPickerPanel({ rt, state: start, point, events, scale = () 
   for (const b of appearanceButtons) click(b, () => { s.tick('appearance'); s.commit(setAppearance(s.state, b.dataset.appearance as Appearance)); });
   click(plus, () => { s.tick('step'); s.commit(addColor(s.state)); });
   click(minus, () => { s.tick('step'); s.commit(removeColor(s.state)); });
+  click(themes, () => { s.tick('step'); s.commit(themesOwn(s.state)); });
   click(wheel, () => { s.tick('step'); s.commit(toggleWheel(s.state)); });
   if (pictures) {
     click(addPicture, () => pictures.choose());
@@ -368,6 +375,7 @@ export function createPickerPanel({ rt, state: start, point, events, scale = () 
         knobs: field.knobs.filter((k) => k.style.display !== 'none').map(box),
         appearance: appearanceButtons.map((b) => ({ ...box(b), value: b.dataset.appearance, checked: b.getAttribute('aria-checked') === 'true' })),
         minus: { ...box(minus), disabled: minus.disabled }, plus: { ...box(plus), disabled: plus.disabled },
+        own: { ...box(themes), disabled: themes.disabled, text: themes.textContent },
         wheel: { ...box(wheel), shown: wheel.style.display !== 'none', text: wheel.textContent },
         swatches: [...swatches.children].map((b) => ({ ...box(b), color: (b as HTMLElement).dataset.color, checked: b.getAttribute('aria-checked') === 'true' })),
         prev: box(prev), next: box(next), all: { ...box(all), text: all.textContent }, done: box(done),

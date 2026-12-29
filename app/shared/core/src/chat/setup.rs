@@ -48,6 +48,8 @@ pub enum At {
     Ready,
     /// The look failed: it may still work, and nobody is sent through a sign-in for that.
     Unsure,
+    /// Even its version couldn't be checked. It may lack the switches that keep a chat private.
+    NoVersion,
     NoPlan,
     TooOld,
     Offline,
@@ -85,6 +87,7 @@ impl At {
             At::Checking => "checking",
             At::Ready => "ready",
             At::Unsure => "unsure",
+            At::NoVersion => "no_version",
             At::NoPlan => "no_plan",
             At::TooOld => "too_old",
             At::Offline => "offline",
@@ -161,6 +164,12 @@ pub fn command(
             Some((
                 curl.into(),
                 words(&[
+                    // Ignore personal options (including headers and extra addresses).
+                    "--disable",
+                    "--max-time",
+                    "120",
+                    "--max-filesize",
+                    "4194304",
                     "--fail",
                     "--silent",
                     "--show-error",
@@ -194,7 +203,7 @@ pub fn next(p: &Provider, job: Job, code: i64, text: &str, got: bool) -> Next {
     let Some(tool) = p.tool.as_ref() else { return Next::Is(At::Unsure) };
     match job {
         Job::Version => match tool.is_new_enough(text).filter(|_| code == 0) {
-            None => Next::Is(At::Unsure),
+            None => Next::Is(At::NoVersion),
             Some(false) => Next::Is(At::TooOld),
             Some(true) if tool.status.is_empty() && got => Next::Is(At::SignedOut { before: false }),
             Some(true) if tool.status.is_empty() => Next::Open,
@@ -306,6 +315,7 @@ pub fn line(p: &Provider, s: &Stand) -> (String, Option<f64>, Value) {
         At::SignedOut { .. } | At::NotFinished => plain("Not signed in", button(p, "Sign In", "card")),
         At::SigningIn => plain("Finish on that page", button(p, "Cancel", "cancel")),
         At::Checking => plain("One moment…", none),
+        At::NoVersion => plain("Couldn’t check the version", button(p, "Try Again", "look")),
         At::Unsure if p.speaks != Speaks::Http => {
             plain("Couldn’t check. It may still work.", button(p, "Try Again", "look"))
         }
@@ -377,6 +387,7 @@ pub fn card(p: &Provider, s: &Stand) -> Option<Value> {
             format!("{maker}’s page opens. You sign in there, not in Margin."),
             button(p, "Open Sign-In Page", "sign_in"),
         ),
+        At::NoVersion => of(&set_up, "Couldn’t check the version.".into(), button(p, "Try Again", "look")),
         At::NotFinished => of(
             &format!("Sign in to {}", p.name),
             "The sign-in wasn’t finished.".into(),

@@ -35,15 +35,16 @@ use super::history::{self, HistoryStore, Seen};
 use super::import::{self, Counts, ImportSet};
 use super::js::{self, LocaleCompare};
 use super::learned::LearnedStore;
+use super::model::spaces;
 use super::snapshot::{self, Parts};
 use super::state::{self, LibState};
-use super::values::Change;
+use super::values::{self, Change};
 use crate::data::Note;
 use crate::data::backgrounds::BackgroundStore;
 use crate::data::library::{Applied, LibraryStore, key};
 use crate::data::store::SaveError;
 use crate::data::themes::BUILTINS;
-use crate::session::app_settings::{MADE_THEMES, SETTINGS, THEME_SETTINGS};
+use crate::session::app_settings::{MADE_THEMES, THEME_SETTINGS};
 
 /// What the cleanup of spaces' pictures did ([`Library::prune_pictures`]).
 #[derive(Clone, Debug, PartialEq)]
@@ -126,6 +127,9 @@ pub struct Library {
     history: RefCell<HistoryStore>,
     /// The person's last changes, each to be undone (actions/undo.rs): while Margin runs, never written.
     undo: RefCell<Undo>,
+    /// The themes people added that Margin has ([`Library::set_themes`]); `None`: not said yet.
+    themes: RefCell<Option<Rc<BTreeSet<Rc<str>>>>>,
+    press: RefCell<Option<Box<crate::chat::turn::pressed::Press>>>,
 }
 
 /// A row picked in the command bar (`{ query, key }`): learned (learned.rs). Margin.app's own: not one of the library's
@@ -171,6 +175,8 @@ impl Library {
             learned: RefCell::new(learned),
             history: RefCell::new(history),
             undo: RefCell::new(Undo::default()),
+            themes: RefCell::new(None),
+            press: RefCell::new(None),
             store: RefCell::new(store),
             host,
             compare,
@@ -196,6 +202,22 @@ impl Library {
         *self.sink.borrow_mut() = sink;
     }
 
+    /// The themes people added that Margin has now, the app's to say as it starts and at each change of them: a space (or
+    /// the profile) that names another isn't in it, and what it's drawn with is its theme (`LibState::theme_of`).
+    /// One that's back, or gone, is another theme for the spaces that name it. (Said the first time: they are as they were.)
+    pub fn set_themes<'a>(&self, ids: impl IntoIterator<Item = &'a str>) {
+        let themes: Rc<BTreeSet<Rc<str>>> = Rc::new(ids.into_iter().map(Rc::from).collect());
+        if self.themes.borrow().as_ref() == Some(&themes) {
+            return;
+        }
+        // At launch the first read already uses this list. Only a later change needs a before and an after.
+        let before = self.themes.borrow().is_some().then(|| self.state());
+        *self.themes.borrow_mut() = Some(themes.clone());
+        *self.cached.borrow_mut() = None;
+        let Some(before) = before else { return };
+        self.commit(&values::diff(&before, &spaces::set_added(&before, themes)));
+    }
+
     pub fn compare(&self) -> &dyn LocaleCompare {
         &*self.compare
     }
@@ -217,10 +239,11 @@ impl Library {
         let mut cached = self.cached.borrow_mut();
         if cached.as_ref().is_none_or(|c| c.rev != rev) {
             let mut store = self.store.borrow_mut();
-            let (state, imported) = match store.store_mut().load(&key()) {
+            let (mut state, imported) = match store.store_mut().load(&key()) {
                 Some(stored) => (state::state_of(&stored.set, &*self.compare), state::is_imported(&stored.set)),
                 None => (state::state_of(&Map::new(), &*self.compare), false),
             };
+            state.added = self.themes.borrow().clone();
             *cached = Some(Cached { rev, state: Rc::new(state), imported, snapshot: None, picks: None });
         }
         f(cached.as_mut().expect("just made"))
@@ -269,6 +292,11 @@ impl Library {
         after.push_str(&picks);
         after.push(',');
         after.push_str(&commands);
+        let add_ons = super::add_ons::list(self);
+        if !add_ons.is_empty() {
+            after.push_str(",\"addOns\":");
+            after.push_str(&Value::Array(add_ons).to_string());
+        }
         if let Some(l) = learned {
             after.push(',');
             after.push_str(&l);
@@ -310,9 +338,9 @@ impl Library {
             let id = s.windows.get(&window.to_string());
             let space = s.spaces.iter().find(|sp| Some(&sp.id) == id).or_else(|| s.spaces.first())?;
             let own = space.background.as_ref().map(|b| b.appearance).filter(|a| *a == "light" || *a == "dark");
-            Some((own, space.theme.clone()))
+            Some((own, s.theme_of(space)))
         })?;
-        own.or_else(|| self.theme_scheme(theme.as_deref()))
+        own.or_else(|| self.theme_scheme(&theme))
     }
 
     /// The theme `id` is drawn with (app/shared/ui/theme-names.ts): for one made here, the built-in one it was made of
@@ -326,16 +354,13 @@ impl Library {
         base.unwrap_or(BUILTINS[0]).into()
     }
 
-    /// A theme's own light or dark (its settings' `marginScheme`, app/shared/ui/theme-options.ts): `theme`'s, or with none
-    /// the one chosen for the profile's, else Arcadia's. Only one drawn with a built-in theme has one.
-    fn theme_scheme(&self, theme: Option<&str>) -> Option<&'static str> {
+    /// A theme's own light or dark (its settings' `marginScheme`, app/shared/ui/theme-options.ts).
+    /// Only one drawn with a built-in theme has one.
+    fn theme_scheme(&self, id: &str) -> Option<&'static str> {
         let themes = self.live(THEME_SETTINGS);
         if themes.is_empty() {
             return None;
         }
-        let settings = self.live(SETTINGS);
-        let chosen = settings.get("theme").and_then(Value::as_str);
-        let id = theme.or(chosen).unwrap_or(BUILTINS[0]);
         let own = themes.get(id).filter(|_| BUILTINS.contains(&self.base_of(id).as_str()))?;
         match own.get("marginScheme")?.as_str()? {
             "light" => Some("light"),
@@ -346,8 +371,8 @@ impl Library {
 
     /// The cleanup of spaces' pictures as Margin opens (M2.9 step 7, docs/SPACE-BACKGROUNDS.md §7: not as a space
     /// changes, so Edit Theme Color's ⌘Z and Escape can bring one back while Margin runs): each file in `pictures` no
-    /// space names removed, a space's picture read as the state reads its background (`background_of`: an id that
-    /// isn't one names nothing). Only when the library can say which they are: its set loaded (not a later format's,
+    /// space names, in its theme or in one it has left, removed; a space's picture read as the state reads its
+    /// background (`background_of`: an id that isn't one names nothing). Only when the library can say which they are: its set loaded (not a later format's,
     /// left alone; not none yet) and its spaces read (their file and its backup not both unreadable). Otherwise
     /// nothing goes: a picture kept for nothing costs a file, one removed while a space still names it is lost.
     pub fn prune_pictures(&self, pictures: &BackgroundStore) -> io::Result<PicturesPruned> {
@@ -368,7 +393,8 @@ impl Library {
             .state()
             .spaces
             .iter()
-            .filter_map(|s| s.background.as_ref()?.image.as_ref().map(|i| i.id.to_string()))
+            .flat_map(|s| std::iter::once(&s.background).chain(s.looks.iter().map(|l| &l.background)))
+            .filter_map(|b| b.as_ref()?.image.as_ref().map(|i| i.id.to_string()))
             .collect();
         pictures.prune(&named).map(PicturesPruned::Removed)
     }
@@ -436,6 +462,14 @@ impl Library {
     /// One action with its payload (L:205 `perform`): the rules on the state now, the changes stored, the observers
     /// told, then the requests kept and given to the sink, each in turn. A failure changes nothing and asks nothing.
     pub fn perform(&self, action: &str, payload: &Value) -> Performed {
+        if matches!(action, "addOn.run" | "addOn.next") {
+            let now = self.host.now();
+            let result = crate::chat::turn::pressed::pressed(&mut self.press.borrow_mut(), self, action, payload, now);
+            return Performed {
+                outcome: Outcome { ok: true, result, error: None, changes: vec![], requests: vec![] },
+                changed: BTreeSet::new(),
+            };
+        }
         if action == LEARN_PICK || action == LEARN_FORGET {
             return self.learn(action, payload);
         }
@@ -476,6 +510,9 @@ impl Library {
         let env = self.host.env();
         let at = env.now;
         let outcome = match action {
+            "addOn.save" | "addOn.remove" | "addOn.read" | "addOn.choices" => {
+                super::add_ons::perform(self, action, payload, at)
+            }
             "archive.noticed" => actions::Outcome {
                 ok: true,
                 result: Value::Null,

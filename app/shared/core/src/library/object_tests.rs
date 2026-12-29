@@ -31,7 +31,7 @@ fn the_entry_answers_as_library_js() {
     let v = |name: &str, args: &str| serde_json::from_str::<Value>(&call(name, args, &c)).unwrap();
     assert_eq!(v("nope", "[]"), json!({ "error": "no function nope" }));
     assert!(v("perform", "[").get("error").is_some(), "not JSON: an error");
-    assert_eq!(v("actions", "[]")["value"].as_array().map(Vec::len), Some(64));
+    assert_eq!(v("actions", "[]")["value"].as_array().map(Vec::len), Some(65));
     assert_eq!(
         v("perform", r#"[{}, "nothing", {}, {"now": 1}]"#),
         json!({ "value": { "ok": false, "error": "unsupported", "changes": [], "requests": [] } }),
@@ -228,6 +228,7 @@ fn a_windows_space_theme_and_state() {
     assert_eq!(lib.space_appearance(1), None, "not one of Margin's own themes: none");
     // One made here, drawn with a built-in one: its own light or dark, not that one's.
     let made = |id: &str, base: &str| json!({ "collection": "madeThemes", "id": id, "value": { "name": "Rainy Evening", "base": base } });
+    lib.set_themes([]);
     let rain = "made-rain";
     lib.apply(&[made(rain, "luna"), theme("luna", "light"), theme(rain, "dark"), space("c", 2, Some(rain))], 13.0);
     assert_eq!(lib.space_theme(1).as_deref(), Some(rain));
@@ -750,6 +751,94 @@ fn the_pictures_no_space_names_are_removed_by_the_cores_reading() {
 }
 
 #[test]
+fn a_picture_of_a_theme_the_space_has_left_is_kept_and_back_with_it_after_a_restart() {
+    let dir = temp();
+    let root = dir.path().join("library");
+    let (lib, _, _) = library(&root, false);
+    let made = lib.perform("createSpace", &json!({ "name": "A", "color": "#ff8800", "theme": "luna" }));
+    let id = made.outcome.result["spaceId"].as_str().unwrap().to_string();
+    let (pictures, a, b) = with_pictures(dir.path());
+    let background = json!({ "colors": ["#ff8800", "#0044ff"], "wheel": "complementary", "intensity": 0.7, "texture": "denim",
+        "amount": 0.35, "appearance": "dark", "image": { "id": a, "fit": "tile", "focus": [0.25, 0.75] } });
+    let ask = |lib: &Library, action: &str, payload: Value| assert!(lib.perform(action, &payload).outcome.ok);
+    ask(&lib, "renameSpace", json!({ "spaceId": id, "background": background }));
+    ask(&lib, "setSpaceTheme", json!({ "spaceId": id, "theme": "dots" }));
+    assert_eq!(lib.state().spaces[0].background, None, "a theme it never had: the theme's own ground");
+    assert_eq!(&*lib.state().spaces[0].color, "#ff8800", "its color stays");
+    assert_eq!(lib.prune_pictures(&pictures).unwrap(), PicturesPruned::Removed(1));
+    assert_eq!(pictures.ids(), vec![a.clone()], "the picture of the theme it left kept, one nothing names gone");
+    assert!(pictures.path(&b).is_none());
+    lib.flush();
+    drop(lib);
+    let (lib, _, _) = library(&root, false);
+    ask(&lib, "setSpaceTheme", json!({ "spaceId": id, "theme": "luna" }));
+    let its = lib.state().spaces[0].background.as_ref().map(|b| b.value());
+    assert_eq!(its, Some(background), "colors, wheel, intensity, texture, light or dark, picture: as it was");
+    // (The window's own light or dark is that background's again.)
+    assert_eq!(lib.space_appearance(1), Some("dark"));
+    // The page isn't sent what's remembered: nothing draws it.
+    assert!(!lib.snapshot().text.contains("backgrounds"));
+}
+
+#[test]
+fn a_theme_made_here_and_what_it_was_made_of_keep_their_own_backgrounds() {
+    let dir = temp();
+    let (lib, _, _) = library(dir.path(), false);
+    lib.set_themes([]);
+    let rain = "made-rain";
+    lib.apply(&[json!({ "collection": "madeThemes", "id": rain, "value": { "name": "Rain", "base": "luna" } })], 1.0);
+    let made = lib.perform("createSpace", &json!({ "name": "A", "theme": rain }));
+    let id = &made.outcome.result["spaceId"];
+    let wear = |theme: &str| lib.perform("setSpaceTheme", &json!({ "spaceId": id, "theme": theme }));
+    let paint =
+        |color: &str| lib.perform("renameSpace", &json!({ "spaceId": id, "background": { "colors": [color] } }));
+    let first = || lib.state().spaces[0].background.as_ref().map(|b| b.colors[0].to_string());
+    paint("#1188cc");
+    wear("luna");
+    assert_eq!(first(), None);
+    paint("#ff8800");
+    wear("arcadia");
+    assert_eq!(first(), None);
+    wear(rain);
+    assert_eq!(first().as_deref(), Some("#1188cc"));
+    lib.set_themes(["another"]);
+    assert_eq!(first().as_deref(), Some("#1188cc"), "still worn when an imported theme comes in");
+    wear("luna");
+    assert_eq!(first().as_deref(), Some("#ff8800"));
+}
+
+#[test]
+fn the_themes_people_added_are_told_and_a_space_naming_one_that_isn_t_there_keeps_its_background() {
+    let dir = temp();
+    let (lib, seen, _) = library(dir.path(), false);
+    let made = lib.perform("createSpace", &json!({ "name": "A", "color": "#ff8800", "theme": "mine" }));
+    let id = made.outcome.result["spaceId"].as_str().unwrap().to_string();
+    let orange = json!({ "colors": ["#ff8800"] });
+    lib.perform("renameSpace", &json!({ "spaceId": id, "background": orange }));
+    let theme = || lib.state().theme_of(&lib.state().spaces[0]).to_string();
+    let has = || lib.state().spaces[0].background.is_some();
+    assert_eq!(theme(), "mine", "not said yet: each one named is taken to be there");
+    let rev = lib.stored_rev();
+    lib.set_themes(["other"]);
+    assert_eq!(
+        (theme().as_str(), has(), lib.stored_rev()),
+        ("arcadia", true, rev),
+        "as it starts: read anew, nothing written"
+    );
+    lib.perform("renameSpace", &json!({ "spaceId": id, "name": "B", "color": "#ff8800", "theme": null }));
+    assert!(has(), "renamed: its background stays");
+    lib.perform("setSpaceTheme", &json!({ "spaceId": id, "theme": "other" }));
+    assert!(!has());
+    // Removed: the space has what it had in the one it goes back to.
+    seen.take();
+    lib.set_themes([]);
+    assert_eq!(seen.take(), ["now", "changed spaces"], "the other windows are told too");
+    assert_eq!((theme().as_str(), has()), ("arcadia", true));
+    lib.set_themes(["other"]);
+    assert_eq!((theme().as_str(), has()), ("other", false), "there again: as any other theme it's given");
+}
+
+#[test]
 fn a_library_that_didnt_load_removes_no_picture() {
     // A later format's set (a newer Margin's): the store leaves it alone, so the library shows no spaces of it.
     let dir = temp();
@@ -1159,6 +1248,23 @@ fn a_space_goes_back_to_the_name_icon_colors_theme_and_profile_it_had() {
 }
 
 #[test]
+fn a_theme_tried_then_put_back_leaves_no_undo_for_the_remembered_look() {
+    let (_dir, lib) = full();
+    let paint =
+        json!({ "spaceId": "a", "color": "#ddee11", "background": { "colors": ["#ddee11"] }, "undo": { "window": 1 } });
+    assert!(lib.perform("renameSpace", &paint).outcome.ok);
+    let prior = offered(&lib).unwrap();
+    for theme in [json!("luna"), Value::Null] {
+        let p = json!({ "spaceId": "a", "theme": theme, "undo": { "window": 1, "group": "try" } });
+        assert!(lib.perform("setSpaceTheme", &p).outcome.ok);
+    }
+    assert_eq!(offered(&lib).unwrap(), prior);
+    assert_eq!(lib.live("spaces")["a"]["backgrounds"][0]["theme"], "luna");
+    undo(&lib);
+    assert!(lib.live("spaces")["a"].get("background").is_none());
+}
+
+#[test]
 fn a_group_the_page_took_back_itself_leaves_nothing_to_undo() {
     let (_dir, lib) = full();
     let color = |color: Value, background: Value, group: &str| {
@@ -1326,4 +1432,93 @@ fn moving_saved_browser_destinations_keeps_bound_pages_and_undo_restores_every_t
     assert_eq!(lib.live("pins"), pins);
     assert_eq!(lib.live("favorites"), favorites);
     assert_eq!(lib.live("tabs"), tabs);
+}
+
+#[test]
+fn add_ons_kept_across_restarts_checked_and_undone_as_one() {
+    let dir = temp();
+    let (lib, _, _) = library(dir.path(), false);
+    let save = |patch: Value| lib.perform("addOn.save", &json!({"patch":patch})).outcome;
+    let step = json!({"do":"page","what":"reload"});
+    for bad in [
+        json!({"kind":"steps","name":"A","steps":[]}),
+        json!({"kind":"steps","name":"A","steps":vec![step.clone();9]}),
+        json!({"kind":"steps","name":"A","steps":[{"do":"add_on"}]}),
+        json!({"kind":"steps","name":"A","steps":[{"do":"page","what":"other"}]}),
+        json!({"kind":"steps","name":"A","steps":[{"do":"open","what":["t8"]}]}),
+        json!({"kind":"steps","name":"A","steps":[{"do":"open","what":[{"target":"Tab","id":"t-1"},"t1"]}]}),
+        json!({"kind":"ask","name":"A","request":" ".repeat(4)}),
+        json!({"kind":"ask","name":"A","request":"a".repeat(2001)}),
+        json!({"kind":"ask","name":"A","request":"hello","icon":"remote"}),
+        json!({"kind":"ask","name":"A","request":"hello","when":"always"}),
+        json!({"kind":"ask","name":"a".repeat(41),"request":"hello"}),
+    ] {
+        assert!(!save(bad.clone()).ok, "{bad}");
+    }
+    let choices = lib.perform("addOn.choices", &json!({})).outcome.result;
+    for what in choices["page"].as_array().unwrap() {
+        assert!(crate::chat::steps::step("page").unwrap().line.contains(what.as_str().unwrap()));
+    }
+    let created = save(json!({"kind":"steps","name":"Start","steps":[step],"key":"r"})).result;
+    assert_eq!(created["key"], "R");
+    assert!(created.get("steps").is_none());
+    drop(lib);
+    let (lib, _, _) = library(dir.path(), false);
+    let read = || lib.perform("addOn.read", &created).outcome.result;
+    assert_eq!(read()["steps"][0], step);
+    let put = |row: &Value, patch: Value| {
+        lib.perform("addOn.save", &json!({
+        "id":row["id"], "revision":row["revision"], "patch":patch, "undo":{"words":"Changed Start", "group":"one"}
+    })).outcome
+    };
+    let changed = put(&created, json!({"kind":"ask","request":"Translate this page"})).result;
+    assert_eq!(changed["id"], created["id"]);
+    assert_eq!(read()["name"], "Start");
+    assert!(read().get("steps").is_none());
+    assert!(!put(&created, json!({"on":false})).ok);
+    let off = put(&changed, json!({"on":false})).result;
+    assert_eq!(off["on"], false);
+    let state = lib.state_text(None, "");
+    assert!(state.contains("addOns") && !state.contains("Translate this page"));
+    let mut remove = off;
+    remove["undo"] = json!({"words":"Removed Start"});
+    assert!(lib.perform("addOn.remove", &remove).outcome.ok);
+    assert!(!lib.state_text(None, "").contains("addOns"));
+    lib.perform("undo", &json!({}));
+    assert_eq!(read()["on"], false);
+    lib.perform("undo", &json!({"group":"one"}));
+    assert_eq!(read()["steps"][0], step);
+    for n in 1..crate::library::add_ons::LIMIT {
+        assert!(
+            lib.perform("addOn.save", &json!({"patch":{"kind":"ask","name":format!("A{n}"),"request":"Hi"}}))
+                .outcome
+                .ok
+        );
+    }
+    assert!(!lib.perform("addOn.save", &json!({"patch":{"kind":"ask","name":"Too many","request":"Hi"}})).outcome.ok);
+}
+
+#[test]
+fn add_ons_undo_never_gives_one_shortcut_to_two_add_ons() {
+    let dir = temp();
+    let (lib, _, _) = library(dir.path(), false);
+    let make = |name: &str| {
+        lib.perform(
+            "addOn.save",
+            &json!({"patch":{
+                "name":name,"kind":"ask","request":"Translate this","key":"t"
+            }}),
+        )
+        .outcome
+        .result
+    };
+    let mut first = make("English");
+    first["undo"] = json!({"group":"old","words":"Removed English"});
+    assert!(lib.perform("addOn.remove", &first).outcome.ok);
+    let other = make("French");
+    assert!(!lib.perform("undo", &json!({"group":"old"})).outcome.ok);
+    assert_eq!(lib.live("addOns").len(), 1);
+    assert!(lib.perform("addOn.remove", &other).outcome.ok);
+    assert!(lib.perform("undo", &json!({"group":"old"})).outcome.ok);
+    assert_eq!(crate::library::add_ons::list(&lib)[0]["name"], "English");
 }

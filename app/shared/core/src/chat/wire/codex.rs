@@ -17,6 +17,8 @@ pub struct Codex {
     turn: Option<String>,
     waiting: Option<Question>,
     plan: Option<String>,
+    models: Vec<crate::chat::models::Model>,
+    pages: usize,
     /// Only signing in: no chat is started.
     signing: bool,
     login: Option<String>,
@@ -32,6 +34,8 @@ impl Codex {
             turn: None,
             waiting: None,
             plan: None,
+            models: vec![],
+            pages: 0,
             signing: false,
             login: None,
         }
@@ -45,7 +49,13 @@ impl Codex {
 
     fn turn(&mut self, q: &Question, thread: &str) -> Out {
         let text = json!([{ "type": "text", "text": q.whole }]);
-        self.call("turn/start", json!({ "threadId": thread, "input": text, "effort": "low" }))
+        let mut args = json!({ "threadId": thread, "input": text });
+        if !self.setup.thinking.is_empty() {
+            args["effort"] = self.setup.thinking.clone().into();
+        } else if !self.setup.chosen && !self.setup.limits.full_theme {
+            args["effort"] = "low".into();
+        }
+        self.call("turn/start", args)
     }
 
     fn trouble(&self, error: Option<&Value>) -> Trouble {
@@ -71,7 +81,13 @@ impl Codex {
 impl Wire for Codex {
     fn launch(&self) -> Option<Launch> {
         Some(Launch {
-            args: vec!["app-server".into(), "--log-dir".into(), self.setup.dir.clone()],
+            args: vec![
+                "app-server".into(),
+                "-c".into(),
+                "notify=[]".into(),
+                "--log-dir".into(),
+                self.setup.dir.clone(),
+            ],
             env: vec![],
             files: vec![],
             framed: Framed::Lines,
@@ -127,6 +143,18 @@ impl Wire for Codex {
                 ));
                 return vec![];
             }
+            if let Some(thread) = json::string(params.get("threadId"))
+                && Some(thread) != self.thread.as_deref()
+            {
+                return vec![];
+            }
+            if matches!(method, "item/agentMessage/delta" | "turn/completed")
+                && let (Some(active), Some(turn)) =
+                    (self.turn.as_deref(), json::string(params.get("turnId").or(params.pointer("/turn/id"))))
+                && turn != active
+            {
+                return vec![];
+            }
             return match method {
                 "item/agentMessage/delta" => {
                     json::string(params.get("delta")).map(|t| Heard::Words(t.to_owned())).into_iter().collect()
@@ -160,6 +188,7 @@ impl Wire for Codex {
         let result = v.get("result").cloned().unwrap_or_default();
         if let Some(error) = v.get("error") {
             return match what {
+                "model/list" if self.setup.listing => vec![Heard::Ready { plan: self.plan.clone(), models: vec![] }],
                 // (An answer that says nothing isn't a trouble of the chat.)
                 "account/rateLimits/read" | "turn/interrupt" | "model/list" | "account/login/cancel" => vec![],
                 "initialize" => vec![Heard::Trouble(Trouble::TooOld)],
@@ -174,7 +203,7 @@ impl Wire for Codex {
             }
             "account/read" => {
                 // (Its kind and its plan are read, never whose it is.)
-                let account = result.get("account").filter(|a| !a.is_null());
+                let account = result.get("account").filter(|a| json::string(a.get("type")) == Some("chatgpt"));
                 self.plan = account.and_then(|a| json::string(a.get("planType"))).map(str::to_owned);
                 if self.signing {
                     if account.is_some() {
@@ -185,6 +214,10 @@ impl Wire for Codex {
                 }
                 if account.is_none() {
                     return vec![Heard::Trouble(Trouble::SignedOut)];
+                }
+                if self.setup.listing {
+                    out.push(self.call("model/list", json!({})));
+                    return vec![];
                 }
                 let mut p = json!({
                     "cwd": self.setup.dir, "ephemeral": true, "approvalPolicy": "never", "sandbox": "read-only",
@@ -209,7 +242,10 @@ impl Wire for Codex {
             "thread/start" => {
                 // (Its tools are off only if it says so: a version that doesn't know the switch would have them all.)
                 let isolated = result.get("isolatedDynamicTools").or(result.pointer("/thread/isolatedDynamicTools"));
-                if json::boolean(isolated) != Some(true) {
+                if json::boolean(isolated) != Some(true)
+                    || result.pointer("/thread/path").is_some_and(|v| !v.is_null())
+                    || json::boolean(result.pointer("/thread/ephemeral")) == Some(false)
+                {
                     return vec![Heard::Trouble(Trouble::TooOld)];
                 }
                 let Some(thread) = json::string(result.pointer("/thread/id")).map(str::to_owned) else {
@@ -220,20 +256,21 @@ impl Wire for Codex {
                 if let Some(q) = self.waiting.take() {
                     out.push(self.turn(&q, &thread));
                 }
-                vec![Heard::Ready { plan: self.plan.clone(), models: vec![] }]
+                let mut ready = vec![Heard::Ready { plan: self.plan.clone(), models: vec![] }];
+                ready.extend(super::reported(result.get("model")));
+                ready
             }
             "model/list" => {
                 let list = result.get("data").or(result.get("models"));
-                let models: Vec<(String, String)> = json::array(list)
-                    .into_iter()
-                    .flatten()
-                    .filter(|m| json::boolean(m.get("hidden")) != Some(true))
-                    .filter_map(|m| {
-                        let id = json::string(m.get("model")).or(json::string(m.get("id")))?;
-                        Some((id.to_owned(), json::string(m.get("displayName")).unwrap_or(id).to_owned()))
-                    })
-                    .collect();
-                if models.is_empty() { vec![] } else { vec![Heard::Ready { plan: self.plan.clone(), models }] }
+                self.models.extend(crate::chat::models::listed(list));
+                self.pages += 1;
+                if let Some(cursor) = json::string(result.get("nextCursor"))
+                    .filter(|s| !s.is_empty() && s.len() <= 2048 && self.pages < 32)
+                {
+                    out.push(self.call("model/list", json!({"cursor":cursor})));
+                    return vec![];
+                }
+                vec![Heard::Ready { plan: self.plan.clone(), models: std::mem::take(&mut self.models) }]
             }
             "turn/start" => {
                 if let Some(turn) = json::string(result.pointer("/turn/id")) {

@@ -163,16 +163,34 @@ pub fn iso(s: &str) -> Option<f64> {
     let number = |a: usize, b: usize| s.get(a..b).and_then(|t| t.parse::<i64>().ok());
     let (y, m, d) = (number(0, 4)?, number(5, 7)?, number(8, 10)?);
     let (h, min, sec) = (number(11, 13)?, number(14, 16)?, number(17, 19).unwrap_or(0));
-    if !(1..=12).contains(&m) || !(1..=31).contains(&d) || h > 24 || min > 59 {
+    let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+    let last = match m {
+        2 if leap => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        1..=12 => 31,
+        _ => return None,
+    };
+    if !(1..=last).contains(&d) || !(0..24).contains(&h) || !(0..60).contains(&min) || !(0..60).contains(&sec) {
         return None;
     }
     let rest = s.get(19..).unwrap_or("");
     let zone = match rest.rfind(['+', '-']) {
         Some(at) => {
             let sign = if rest[at..].starts_with('-') { -1 } else { 1 };
-            let digits: String = rest[at + 1..].chars().filter(char::is_ascii_digit).collect();
-            let n: i64 = digits.parse().ok()?;
-            sign * if digits.len() > 2 { n / 100 * 60 + n % 100 } else { n * 60 }
+            let offset = &rest[at + 1..];
+            if !matches!(offset.len(), 2 | 4 | 5) {
+                return None;
+            }
+            let hours = offset.get(..2)?.parse::<u8>().ok()?;
+            let minutes = match offset.get(2..)? {
+                "" => 0,
+                tail => tail.strip_prefix(':').unwrap_or(tail).parse::<u8>().ok()?,
+            };
+            if hours > 23 || minutes > 59 {
+                return None;
+            }
+            sign * (i64::from(hours) * 60 + i64::from(minutes))
         }
         None => 0,
     };

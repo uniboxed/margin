@@ -12,8 +12,8 @@ import type { ViewModel } from '../view-model.ts';
 import { panelAt, panelRoot } from '../panel-root.ts';
 import { arranged } from '../own-layout.ts';
 import { panelTheme } from '../easel-style.ts';
-import { REMOVE_PREFIX, STORE_REPORT, STORE_TRY, THEME_EXPORT, THEME_SHARE, themeText, UNLINK_PREFIX } from '../settings-form.ts';
-import { NEW_SPACE_THEME, newSpaceTheme, spaceThemeId } from '../space-theme.ts';
+import { macKeysFor, REMOVE_PREFIX, STORE_REPORT, STORE_TRY, THEME_EXPORT, THEME_SHARE, themeText, UNLINK_PREFIX } from '../settings-form.ts';
+import { NEW_SPACE_THEME, newSpaceTheme, spaceThemeId, themeChoices } from '../space-theme.ts';
 import { pageAccent, schemeOf } from '../theme-options.ts';
 import { wearing, wornId } from '../theme-names.ts';
 import { artOf, artSvg } from '../ground-art.ts';
@@ -155,8 +155,9 @@ export function installThemeStore(rt: Rt) {
     el.style.setProperty('--m-ti', c.ink);
   };
 
+  // (One put back that isn't there any more goes to none: the space was drawn with the profile's already.)
   // (`undo`: what ⌘Z takes back in one go, the same for all it's one step of.)
-  const setTheme = (space: string, theme: string | null, undo?: string) => rt.dispatch('space.setTheme', { space, theme }, 'behavior', undo ? { undo: { group: undo } } : undefined) !== false;
+  const setTheme = (space: string, theme: string | null, undo?: string) => rt.dispatch('space.setTheme', { space, theme: themeChoices(features()).some((c) => c.id === theme) ? theme : null }, 'behavior', undo ? { undo: { group: undo } } : undefined) !== false;
   const oneStep = () => `themes:${Date.now()}:${steps++}`;
   function use(t: StoreTheme, space: { id: string, name?: string } | null = target(), undo?: string) {
     if (!space || !t.here) return;
@@ -815,7 +816,7 @@ export function installThemeStore(rt: Rt) {
   }
 
   // ⌘F (Ctrl F), wherever the keys are: the search field, back on the list from a theme's page.
-  const macKeys = () => (rt.host.platform as { os?: string } | undefined)?.os !== 'win';
+  const macKeys = () => macKeysFor(rt.host.platform?.os);
   function lookFor(e: KeyboardEvent) {
     if (!mount || e.defaultPrevented || e.isComposing || e.altKey || e.shiftKey || e.code !== 'KeyF' || rt.ui.palette?.open || rt.ui.prompt) return;
     if (macKeys() ? !e.metaKey || e.ctrlKey : !e.ctrlKey || e.metaKey) return;
@@ -830,8 +831,8 @@ export function installThemeStore(rt: Rt) {
     /** The space the store is for: where a theme added from it is used (host/overlay.ts). */
     space: () => target()?.id ?? null,
     /** The store asked for, for space `id` (none: the one shown): it opens on its list. */
-    aim(id: string | null) {
-      Object.assign(kept, { space: id, open: null, group: 'all', find: '', before: null, reset: null, top: 0, turned: null, focus: null });
+    aim(id: string | null, find = '') {
+      Object.assign(kept, { space: id, open: null, group: 'all', find, before: null, reset: null, top: 0, turned: null, focus: null });
       if (mount) draw();
     },
     afterRender(vm: ViewModel) {

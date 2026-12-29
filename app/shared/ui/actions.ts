@@ -108,7 +108,7 @@ export const ACTIONS = Object.freeze({
   'space.icon': 'space',
   'space.setName': Object.freeze({ space: 'space', name: 'name' }),
   // (`emoji: null` removes the space's icon: Arc's space with none, a dot in the switcher; M2.10.)
-  'space.update': Object.freeze({ space: 'space', name: 'name', emoji: 'emoji?', color: 'hex?', theme: 'theme?' }),
+  'space.update': Object.freeze({ space: 'space', name: 'name', emoji: 'emoji?', color: 'hex?', theme: 'theme?', painted: [true, false, null] }),
   // A space's theme (ui/space-theme.ts; null: none, the profile's): chosen in the theme store.
   'space.setTheme': Object.freeze({ space: 'space', theme: 'theme?' }),
   // A space's background (M2.9: Edit Theme Color, ui/behaviors/background-picker.ts): the picker opened for it, and
@@ -118,7 +118,7 @@ export const ACTIONS = Object.freeze({
   // (ui/picker/view.ts: an appearance, a colour more or fewer, the rule, a preset, a page, a texture, an amount, an
   // intensity, Use for All Spaces, Done), what it does Margin's.
   'picker.run': 'picker-item',
-  'space.setBackground': Object.freeze({ space: 'space', background: 'background?', color: 'hex?' }),
+  'space.setBackground': Object.freeze({ space: 'space', background: 'background?', color: 'hex?', painted: [true, false] }),
   // A space's menu under its own ••• (the Library's Spaces cards); its place in the order (before another, null: last).
   'space.menu': 'space',
   'space.move': Object.freeze({ space: 'space', before: 'space?' }),
@@ -518,10 +518,10 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // | space.rename       | space id          | local: its name edited in place |                                       |
 // | space.icon         | space id          | local: the icon picker        | (it sends space.update)                 |
 // | space.setName      | {space, name}     | renameSpace                   | { spaceId, name }                       |
-// | space.update       | {space, name, emoji, color, theme?} | renameSpace | { spaceId, name, emoji, color, theme? } |
+// | space.update       | {space, name, emoji, color, theme?, painted} | renameSpace | { spaceId, name, emoji, color, theme?, painted? } |
 // | space.setTheme     | {space, theme}    | setSpaceTheme                 | { spaceId, theme } (null: the profile's) |
 // | space.editBackground | space id        | local: Edit Theme Color       | (it sends space.setBackground)          |
-// | space.setBackground | {space, background, color} | renameSpace          | { spaceId, background (as the model reads it; null: none), color? } |
+// | space.setBackground | {space, background, color, painted} | renameSpace | { spaceId, background (as the model reads it; null: none), color?, painted } |
 // | space.setProfile   | {space, profile}  | setSpaceProfile               | { spaceId, profile, browser }           |
 // | space.askDelete    | space id          | local: its editor closed      | (it sends space.delete)                 |
 // | space.delete       | space id          | deleteSpace                   | { spaceId }                             |
@@ -695,7 +695,7 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
   switch (name) {
     // A tab that isn't open opens in this window (the app has no page to say which).
     case 'tab.activate': return send('activateTab', { tabId: arg, ...(typeof arg === 'string' && windowId != null ? { windowId } : {}), ...show });
-    case 'tab.ask': return { kind: 'host', name: 'intelligence.open', arg: { tabId: arg } };
+    case 'tab.ask': return { kind: 'local', name: 'ask.toggle' };
     case 'tab.close': return send('closeTab', { tabId: arg, ...show });
     case 'tab.new':
       return arg == null || arg === '' ? { kind: 'local', name: 'palette.open', arg: { newTab: true } } : send('newTab', { windowId, spaceId: arg });
@@ -751,7 +751,7 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
     case 'space.switch': return send('setSpace', { windowId, spaceId: arg, ...show });
     case 'space.new': return send('createSpace', { windowId });
     case 'space.setName': return send('renameSpace', { spaceId: arg.space, name: arg.name });
-    case 'space.update': return send('renameSpace', { spaceId: arg.space, name: arg.name, emoji: arg.emoji, color: arg.color, ...(arg.theme !== undefined ? { theme: arg.theme } : {}) });
+    case 'space.update': return send('renameSpace', { spaceId: arg.space, name: arg.name, emoji: arg.emoji, color: arg.color, ...(arg.theme !== undefined ? { theme: arg.theme } : {}), ...(typeof arg.painted === 'boolean' ? { painted: arg.painted } : {}) });
     case 'space.setProfile': {
       // (The browser it's for with it: the space's own, as a profile's id is one browser's.)
       const sp = (state?.spaces ?? []).find(s => s.id === arg.space);
@@ -764,7 +764,7 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
       return send('setSpaceProfile', { spaceId: arg.space, profile: arg.profile, ...(typeof browser === 'string' && browser ? { browser } : {}) });
     }
     case 'space.setTheme': return send('setSpaceTheme', { spaceId: arg.space, theme: arg.theme ?? null });
-    case 'space.setBackground': return send('renameSpace', { spaceId: arg.space, background: arg.background === null ? null : backgroundOf(arg.background), ...(typeof arg.color === 'string' ? { color: arg.color } : {}) });
+    case 'space.setBackground': return send('renameSpace', { spaceId: arg.space, background: arg.background === null ? null : backgroundOf(arg.background), ...(typeof arg.color === 'string' ? { color: arg.color } : {}), painted: arg.painted });
     case 'space.delete': return send('deleteSpace', { spaceId: arg });
     case 'space.move': {
       const ids = ((state?.spaces ?? []) as { id: string }[]).map((s) => s.id).filter((id) => id !== arg.space);

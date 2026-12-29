@@ -1,8 +1,9 @@
-/* The space's name: the tallest field of the column, its plane of color as wide as the rows' icons and half again. */
-.blocks .margin-sidebar .space-title { --p: clamp(36px, (var(--width) - 239px) * 999, 52px); container: name / inline-size; position: relative; flex: none; display: flex; align-items: stretch; box-sizing: border-box; height: clamp(40px, (var(--width) - 239px) * 999, 78px); margin: 0; padding: 0; border-bottom: var(--l2) solid var(--line); border-radius: 0; background: linear-gradient(var(--paper), var(--paper)) var(--p) 0 no-repeat; color: var(--k-fg); --on-space: var(--k-over, #ffffff); --plane: color-mix(in srgb, var(--space-color) calc(var(--k-ground, 1) * 100%), transparent); }
+/* The space's name: the tallest field of the column, its plane of color as wide as the rows' icons and half again. (Its small
+   size, below, is a line of its own values.) */
+.blocks .margin-sidebar .space-title { --p: 52px; font-size: 22px; position: relative; flex: none; display: flex; align-items: stretch; box-sizing: border-box; height: var(--bk-high, 78px); margin: 0; padding: 0; border-bottom: var(--l2) solid var(--line); border-radius: 0; background: linear-gradient(var(--paper), var(--paper)) var(--p) 0 no-repeat; color: var(--k-fg); --on-space: var(--k-over, #ffffff); --plane: color-mix(in srgb, var(--space-color) calc(var(--k-ground, 1) * 100%), transparent); }
 @supports (color: oklch(from red calc(l * 2) 0 0)) { .blocks .margin-sidebar .space-title { --on-space: var(--k-over, oklch(from var(--space-color) calc((0.565 - l) * 1000) 0 0)); } }
-.blocks .margin-sidebar .space-title .emoji { flex: none; display: grid; place-items: end center; box-sizing: border-box; width: 56px; padding: 0 0 11px; border-right: var(--l2) solid var(--line); background: var(--plane); color: var(--on-space); font-size: 18px; line-height: 22px; }
-.blocks .margin-sidebar .title-chevron { position: absolute; left: 0; top: 0; bottom: 0; width: 52px; display: grid; place-items: end center; padding: 0 0 13px; border-radius: 0; background: var(--space-color); color: var(--on-space); opacity: 0; }
+.blocks .margin-sidebar .space-title .emoji { flex: none; display: grid; place-items: var(--bk-at, end) center; box-sizing: border-box; width: calc(var(--p) + var(--l2)); padding: 0 0 var(--bk-foot, 11px); border-right: var(--l2) solid var(--line); background: var(--plane); color: var(--on-space); font-size: 17px; line-height: 22px; text-shadow: 0 0 1px, 0 0 1px, 0 0 1px; }
+.blocks .margin-sidebar .title-chevron { position: absolute; left: 0; top: 0; bottom: 0; width: var(--p); display: grid; place-items: var(--bk-at, end) center; padding: 0 0 var(--bk-foot, 13px); border-radius: 0; background: var(--space-color); color: var(--on-space); opacity: 0; }
 /* (A space with colors or a picture of its own has them in its plane, as under the last tab.) */
 .blocks[m-background] .margin-sidebar .title-chevron { background: var(--m-bg); }
 .blocks .margin-sidebar .title-chevron[aria-expanded="false"] svg.k-i { transform: rotate(-90deg); }
@@ -10,35 +11,20 @@
 .blocks .margin-sidebar .space-title:hover .title-chevron, .blocks .margin-sidebar .title-chevron:is(:focus-visible, [aria-expanded="false"]) { opacity: 1; }
 .blocks .margin-sidebar .title-chevron:active { background: var(--yellow); color: #0c0c0e; }
 .blocks .margin-sidebar .title-chevron:focus-visible { outline: 3px solid currentColor; outline-offset: -5px; }
-.blocks .margin-sidebar .space-title .title { flex: 1; min-width: 0; align-self: flex-end; max-height: 46px; margin: 0; padding: 0 12px 10px; overflow: hidden; font: 400 22px/23px var(--display); overflow-wrap: anywhere; }
-.blocks .margin-sidebar .space-title .title.m-renaming { white-space: nowrap; overflow: hidden; }
-.blocks .bk-count { position: absolute; right: 10px; top: 9px; color: var(--k-muted); font: 400 12px/14px var(--display); }
-.blocks .margin-sidebar .title-more { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 34px; height: 30px; padding: 0; border: solid var(--line); border-width: 0 0 var(--l1) var(--l1); border-radius: 0; background: var(--paper); color: var(--k-fg); opacity: 0; }
+.blocks .margin-sidebar .space-title .title { flex: 1; min-width: 0; align-self: var(--bk-at, flex-end); margin: 0; padding: var(--bk-room, 0 12px 10px); overflow: hidden; font: 400 1em/23px var(--display); white-space: nowrap; text-overflow: ellipsis; }
+.blocks .margin-sidebar .space-title .title.m-renaming { text-overflow: clip; }
+.blocks .bk-count { position: absolute; right: 10px; top: var(--bk-top, 9px); color: var(--k-muted); font: 400 12px/14px var(--display); }
+.blocks .margin-sidebar .title-more { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 34px; height: var(--bk-key, 30px); padding: 0; border: solid var(--line); border-width: 0 0 var(--bk-under, var(--l1)) var(--l1); border-radius: 0; background: var(--paper); color: var(--k-fg); opacity: 0; }
 .blocks .margin-sidebar .title-more svg.k-i { opacity: 1; }
 .blocks .margin-sidebar .space-title:hover .title-more, .blocks .margin-sidebar .title-more:is(:focus-visible, [aria-expanded="true"]) { opacity: 1; }
 .blocks .margin-sidebar .title-more:hover { background: var(--k-press); }
 .blocks .margin-sidebar .title-more:is(:active, [aria-expanded="true"]) { background: var(--yellow); color: #0c0c0e; }
 .blocks .margin-sidebar .title-more:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 /* Out over the page, in a narrow sidebar or a low window: a field as high as the rows, the list has the room. */
-.blocks:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title { --p: 36px; height: 40px; }
-.blocks:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title .emoji { width: 40px; place-items: center; padding: 0; font-size: 16px; }
-.blocks:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title .title-chevron { width: 36px; place-items: center; padding: 0; }
-.blocks:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title .title { align-self: center; max-height: none; padding: 0 40px 0 10px; font-size: 18px; white-space: nowrap; text-overflow: ellipsis; }
-.blocks:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title .bk-count { top: 11px; }
-.blocks:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title .title-more { height: 100%; border-bottom: 0; }
-@container name (max-width: 233px) {
-  .arcadia.blocks .margin-sidebar .space-title .emoji { width: 40px; place-items: center; padding: 0; font-size: 16px; }
-  .arcadia.blocks .margin-sidebar .space-title .title-chevron { width: 36px; place-items: center; padding: 0; }
-  .arcadia.blocks .margin-sidebar .space-title .title { align-self: center; max-height: none; padding: 0 40px 0 10px; font-size: 18px; white-space: nowrap; text-overflow: ellipsis; }
-  .arcadia.blocks .margin-sidebar .space-title .bk-count { top: 11px; }
-  .arcadia.blocks .margin-sidebar .space-title .title-more { height: 100%; border-bottom: 0; }
-}
-@media (max-height: 819px) {
-  .arcadia.blocks .margin-sidebar .space-title { --p: 36px; height: 40px; }
-  .arcadia.blocks .margin-sidebar .space-title .emoji { width: 40px; place-items: center; padding: 0; font-size: 16px; }
-  .arcadia.blocks .margin-sidebar .space-title .title-chevron { width: 36px; place-items: center; padding: 0; }
-  .arcadia.blocks .margin-sidebar .space-title .title { align-self: center; max-height: none; padding: 0 40px 0 10px; font-size: 18px; white-space: nowrap; text-overflow: ellipsis; }
-  .arcadia.blocks .margin-sidebar .space-title .bk-count { top: 11px; }
-  .arcadia.blocks .margin-sidebar .space-title .title-more { height: 100%; border-bottom: 0; }
+.blocks .margin-sidebar .swipes { container: column / inline-size; }
+.blocks:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --compact-name: yes; }
+@media (max-height: 819px) { .blocks { --compact-name: yes; } }
+@container column (max-width: 236px) or style(--compact-name: yes) {
+  .arcadia.blocks .margin-sidebar .space-title { --p: 36px; --bk-high: 40px; --bk-at: center; --bk-foot: 0px; --bk-room: 0 40px 0 10px; font-size: 18px; --bk-top: 11px; --bk-key: 100%; --bk-under: 0px; }
 }
 .blocks[m-starting] .space-title .title { color: transparent; }

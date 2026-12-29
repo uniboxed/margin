@@ -47,6 +47,8 @@ pub struct Turn {
     /// `person`, or the AI's id.
     pub who: String,
     pub model: Option<String>,
+    pub model_name: Option<String>,
+    pub thinking: Option<String>,
     pub text: String,
     pub about: Vec<String>,
     pub did: Vec<Did>,
@@ -61,11 +63,13 @@ pub struct Talk {
     pub name: String,
     pub at: f64,
     pub turns: Vec<Turn>,
+    /// A page was read here. Ask before sending search words from it, even after reopening the talk.
+    pub read: bool,
 }
 
 impl Talk {
     pub fn new(now: f64) -> Talk {
-        Talk { id: format!("c-{}", super::random_word(8)), name: String::new(), at: now, turns: vec![] }
+        Talk { id: format!("c-{}", super::random_word(8)), name: String::new(), at: now, turns: vec![], read: false }
     }
 
     pub fn next(&self) -> u64 {
@@ -85,10 +89,10 @@ impl Talk {
                         json!({ "id": d.id, "do": d.step, "say": d.say, "things": d.things, "state": d.state, "back": back, "group": d.group })
                     })
                     .collect();
-                json!({ "n": t.n, "who": t.who, "model": t.model, "text": t.text, "about": t.about, "did": did, "end": t.end, "at": crate::protocol::number(t.at) })
+                json!({ "n": t.n, "who": t.who, "model": t.model, "modelName": t.model_name, "thinking": t.thinking, "text": t.text, "about": t.about, "did": did, "end": t.end, "at": crate::protocol::number(t.at) })
             })
             .collect();
-        json!({ "id": self.id, "name": self.name, "at": crate::protocol::number(self.at), "turns": turns })
+        json!({ "id": self.id, "name": self.name, "at": crate::protocol::number(self.at), "turns": turns, "read": self.read })
     }
 
     pub fn from_json(v: &Value) -> Option<Talk> {
@@ -125,6 +129,8 @@ impl Talk {
                 n: json::int(o.get("n")).and_then(|n| u64::try_from(n).ok())?,
                 who: text(o, "who"),
                 model: json::string(o.get("model")).map(str::to_owned),
+                model_name: json::string(o.get("modelName")).map(str::to_owned),
+                thinking: json::string(o.get("thinking")).map(str::to_owned),
                 text: text(o, "text"),
                 about: texts(o, "about"),
                 did: json::array(o.get("did")).into_iter().flatten().filter_map(did).collect(),
@@ -134,6 +140,7 @@ impl Talk {
         };
         Some(Talk {
             id,
+            read: json::boolean(o.get("read")).unwrap_or(true),
             name: text(o, "name"),
             at: json::num(o.get("at")).unwrap_or(0.0),
             turns: json::array(o.get("turns")).into_iter().flatten().filter_map(turn).collect(),
@@ -195,9 +202,21 @@ impl Log {
 
     /// Kept as it is now, the list with it.
     pub fn write(&mut self, talk: &mut Talk) -> io::Result<()> {
+        if !id_ok(&talk.id) {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "Invalid chat id"));
+        }
         let mut text = talk.to_json().to_string();
-        while text.len() > TALK_MAX && talk.turns.len() > 2 {
-            talk.turns.remove(0);
+        while text.len() > TALK_MAX {
+            if talk.turns.len() > 2 {
+                talk.turns.remove(0);
+            } else if let Some(t) = talk.turns.iter_mut().filter(|t| t.text.len() > 4).max_by_key(|t| t.text.len()) {
+                // Escapes and long letters can put even the last answer over the byte limit. Keep the steps and Undo.
+                let keep = t.text.len().saturating_sub(text.len() - TALK_MAX + '…'.len_utf8());
+                t.text.truncate(t.text.floor_char_boundary(keep));
+                t.text.push('…');
+            } else {
+                return Err(io::Error::new(io::ErrorKind::InvalidData, "Chat too large"));
+            }
             text = talk.to_json().to_string();
         }
         let row = (talk.id.clone(), talk.named(), talk.at);
@@ -223,6 +242,14 @@ impl Log {
         if let Some(dir) = self.dir.as_ref().filter(|_| id_ok(id)) {
             let _ = std::fs::remove_file(dir.join(format!("{id}.json")));
         }
+        let _ = self.write_index();
+    }
+
+    /// A limited Clear History removes talks used in that time, leaving earlier ones in place.
+    pub fn clear_since(&mut self, since: f64) {
+        self.index.retain(|(_, _, at)| *at < since);
+        self.kept.retain(|t| t.at < since);
+        self.sweep();
         let _ = self.write_index();
     }
 

@@ -226,6 +226,8 @@ pub fn untouched(s: &LibState) -> bool {
     (&*only.name, &*only.emoji, &*only.color) == FIRST_SPACE
         && only.theme.is_none()
         && only.background.is_none()
+        && only.looks.is_empty()
+        && !only.painted
         && only.profile.is_none()
         && only.profiles.is_empty()
         && s.pins.is_empty()
@@ -700,6 +702,8 @@ impl<'a> Work<'a> {
             own_browser: false,
             profiles: Rc::default(),
             theme: None,
+            painted: false,
+            looks: Rc::default(),
             background: background_of(sp.background.as_ref()).map(Rc::new),
         }));
         self.space_ids.insert(key);
@@ -1161,6 +1165,8 @@ fn without(s: &LibState, made: &Made, went: Option<&Went>, letters: &str) -> (Li
             own_browser: false,
             profiles: Rc::default(),
             theme: None,
+            painted: false,
+            looks: Rc::default(),
             background: None,
         }));
     }

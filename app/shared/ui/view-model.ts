@@ -16,11 +16,12 @@
 // list, the space, the whole model) IS `prev`'s object. The renderer skips a
 // row whose item is the same object (ui/render.ts), so this is what keeps an
 // update down to the rows that changed. Pure: no browser APIs, runs in Node.
+import { addOnCommands, addOnKey } from './add-ons.ts';
 import { pageCard } from './page-card.ts';
 import type { PageBrowser } from './platform.ts';
 import { canonical, mapLeaves, storedTree, type SplitNode } from '../../../extension/shared/split-tree.ts';
 import { maxPanes } from './picks.ts';
-import { themeChoices, spaceThemeId, spaceThemesOn } from './space-theme.ts';
+import { themeChoices, themeColor, spaceThemeId, spaceThemesOn } from './space-theme.ts';
 import { roomRoundPage } from './theme-options.ts';
 import type { SpaceBackground, State } from '../../../types/margin';
 import * as V from '../../../extension/shared/view.ts';
@@ -107,8 +108,8 @@ export type UiState = {
   picker?: PickerUi | null,
   editing?: { kind: 'space' | 'folder' | 'tab' | 'pin' | 'favorite', id: string | number } | null,
   // (`fresh`: a space just made, shown once it's saved, gone if it's cancelled: `before`, the one shown till then;
-  // `colored`: a swatch pressed; `profile`: the one picked.)
-  editor?: { spaceId?: string, name: string, emoji: string, color: string, colored?: boolean, theme?: string, profile?: string, fresh?: boolean, before?: string } | null,
+  // `ownColor`: its swatch when the editor opened; `colored`: a swatch pressed; `profile`: the one picked.)
+  editor?: { spaceId?: string, name: string, emoji: string, color: string, ownColor?: string, colored?: boolean, theme?: string, profile?: string, fresh?: boolean, before?: string } | null,
   newTabPending?: boolean,
   opening?: { title: string, url: string, from: number | null } | null,
   notice?: { id: string, text: string, actions?: { id: string, label: string, primary?: boolean }[] } | null,
@@ -296,6 +297,9 @@ export type SpaceChip = {
   hasProfile: boolean,
 };
 export type SpaceView = SpaceChip & {
+  /** What it's known by, its chip's in `spaces`. (`color` is the one its theme is drawn in: '', the theme's own, where that one
+   *  was picked for a background it isn't shown with any more.) */
+  chipColor: string,
   /** The pinned area open, or folded by its arrow; `pinsShown`: drawn at all (open, or folded with a pin in front: `pinnedFlat` is that one then). */
   pinsExpanded: boolean, pinsShown: boolean,
   pinned: (FolderRow | PinRow)[], pinnedFlat: (FolderRow | PinRow)[], folders: FolderRow[], pins: PinRow[],
@@ -873,7 +877,7 @@ function fresh(input: ViewModelInput): ViewModel {
   if (!state) {
     return {
       version: VM_VERSION, ready: false, window: win,
-      space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinsShown: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, privates: [], hasPrivates: false, canClear: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
+      space: { id: '', name: '', emoji: '', color: '', chipColor: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinsShown: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, privates: [], hasPrivates: false, canClear: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
       spaces: [], spaceAt: 0, favorites: { items: [], hasItems: false, columns: 3, few: 3 }, tab: null, localAddress: '', address: { url: '', host: '', preview: false, crumbs: [] }, archive: [], hasArchive: false,
       palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows: [], hasRows: false, selected: null, completion: '', fieldIcon: null, darkInk: false, site: null, siteHint: null, noMatches: false },
       menu: null, folderCard: null, picker: null, editing, editor: null, notice, prompt, toast, downloading, media: null, mediaDeck: [], updateAvailable: false, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
@@ -1091,6 +1095,8 @@ function fresh(input: ViewModelInput): ViewModel {
   const privates = privateRows(state, chip.id);
   const space: SpaceView = {
     ...chip,
+    color: chip ? themeColor(state.spaces[chip.index]) : '',
+    chipColor: chip?.color ?? '',
     pinsExpanded: !folded,
     pinsShown: !folded || keptInSight.length > 0,
     pinned,
@@ -1126,7 +1132,7 @@ function fresh(input: ViewModelInput): ViewModel {
       name, emoji: oneIcon(ns.emoji), color: ns.color, colors: swatches(ns.color), ...profiles, hasProfiles: profiles.count > 0,
       canCreate: name.trim() !== '', cannotCreate: name.trim() === '',
     };
-    space.color = ns.color;
+    space.color = space.chipColor = ns.color;
     for (const sp of spaces) sp.active = false;
   }
 
@@ -1212,7 +1218,7 @@ function fresh(input: ViewModelInput): ViewModel {
     const profiles = profileView(edited, input.platform?.features, ui.editor.profile, (state.settings as any).browserSetup);
     // (A swatch pressed: the space drawn in it at once, saved or not.)
     if (ui.editor.colored && HEX_COLOR.test(ui.editor.color)) {
-      if (space.id === edited.id) space.color = ui.editor.color;
+      if (space.id === edited.id) space.color = space.chipColor = ui.editor.color;
       for (const sp of spaces) if (sp.id === edited.id) sp.color = ui.editor.color;
     }
     editor = {
@@ -1220,7 +1226,7 @@ function fresh(input: ViewModelInput): ViewModel {
       name: String(ui.editor.name ?? ''),
       emoji: String(ui.editor.emoji ?? ''),
       color: String(ui.editor.color ?? ''),
-      colors: swatches(ui.editor.color, edited.color), ...profiles, hasProfiles: profiles.count > 1,
+      colors: swatches(ui.editor.color, ui.editor.ownColor ?? edited.color), ...profiles, hasProfiles: profiles.count > 1,
       themes: choices.map((c) => ({ ...c, selected: c.id === editorTheme })),
       hasThemes: choices.length > 0,
       theme: editorTheme,
@@ -1642,7 +1648,7 @@ function profileView(space: any, features: Record<string, any> | null | undefine
 const LAUNCHER_ARCHIVE = 12;
 // The words of Margin's own parts (the menu's and the editor's), which a
 // theme binds rather than writes (ui/sanitize.ts GUARDED_PARTS).
-const MENU_LABELS = Object.freeze({ tab: 'Tab', pin: 'Pin', favorite: 'Favorite', folder: 'Folder', preview: 'Open in space', space: 'Space', add: 'New', profile: 'Profile', pane: 'Split View', archived: 'Archived tab', private: 'Private window' });
+const MENU_LABELS = Object.freeze({ addOn: 'Add-on', tab: 'Tab', pin: 'Pin', favorite: 'Favorite', folder: 'Folder', preview: 'Open in space', space: 'Space', add: 'New', profile: 'Profile', pane: 'Split View', archived: 'Archived tab', private: 'Private window' });
 const EDITOR_LABELS = Object.freeze({ title: 'Edit space', name: 'Space name', emoji: 'Space icon', addIcon: '+', colors: 'Space color', theme: 'Space theme', profile: 'Profile', save: 'Save', cancel: 'Cancel' });
 
 // Rows that go somewhere (Arcadia's arrow button).
@@ -1689,11 +1695,13 @@ export function settingsCategoriesOffered(features: Record<string, any> | null |
  * */
 export function paletteContext(ui: UiState, platform: ViewModelInput['platform'], state?: { settings?: unknown } | null): PaletteCtx {
   const features = platform?.features ?? null;
+  const keyFor = commandKeysOf(state?.settings, features?.shortcuts ?? null);
   return {
+    personal: platform?.app ? addOnCommands(state, features) : undefined,
     windowId: ui.windowId ?? null, tabId: ui.tabId ?? null, inNewTab: !!ui.inNewTab, site: ui.palette?.site ?? null,
     inPlace: ui.palette?.inPlace ?? null, kept: ui.palette?.kept,
+    keyFor: key => /^personal-[A-Z]$/.test(key) ? addOnKey(key.slice(-1), platform?.os) : keyFor(key),
     importing: !!features?.importing, firstStart: !!features?.firstStart,
-    keyFor: commandKeysOf(state?.settings, features?.shortcuts ?? null),
     categories: settingsCategoriesOffered(features).map((c) => c.id),
     switching: ui.switchingTo === NEW_TAB ? null : ui.switchingTo ?? null,
   };

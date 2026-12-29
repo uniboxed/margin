@@ -183,7 +183,7 @@ pub fn trouble(id: &str, t: &Trouble, p: Option<&Provider>, kept: usize, other: 
         }
         Trouble::ModelGone => {
             retry(&mut c);
-            format!("{name} doesn’t have that model any more. Margin uses its usual one.")
+            format!("{name} can’t use that model. Choose another model and try again.")
         }
         Trouble::NoPlan => {
             setup(&mut c, "See Plans", "plans");

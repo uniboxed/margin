@@ -15,8 +15,7 @@
     ".paused": "Its button says it, a triangle for the two bars: the rest of the card stays as easy to read."
   },
   "bottom": {
-    "[m-list-more]": "The tab bar under the list always has its line.",
-    "prefers-color-scheme": "Light and dark are one rule (light-dark) for each color."
+    "[m-list-more]": "The tab bar under the list always has its line."
   },
   "library": {
     "[aria-checked]": "The colors to choose from are the space editor's (parts/space-editor.css)."

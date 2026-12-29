@@ -280,7 +280,7 @@ pub(crate) fn library<'a>(library: *const MarginLibrary) -> Option<&'a Library> 
 }
 
 /// One request → its answer, each with the log since (`log`): `values` (`{ values: { collection: { id: value } } }`;
-/// with `collection`, that one's `{ id: value }`),
+/// with `collection`, that one's `{ id: value }`), `themes` (`ids`, the installed imported themes),
 /// `apply` (`entries`, `at` ms: `{ changed, values }`, stored as given, no rule run, no observer), `written`, `flush` (every save on disk now), `rev`
 /// (`{ rev }`, the set's, or null); the rules: `perform` (`action`, `payload`: `{ ok, result, error?, changed,
 /// requests }`, its observers and the sink inside the call), `snapshot` (`{ snapshot }`, what the UI draws), `actions`,
@@ -328,6 +328,12 @@ pub unsafe extern "C" fn margin_library_call(
             json!({})
         }
         "rev" => json!({ "rev": lib.stored_rev() }),
+        "themes" => {
+            if let Some(ids) = o.get("ids").and_then(Value::as_array) {
+                lib.set_themes(ids.iter().filter_map(Value::as_str));
+            }
+            json!({})
+        }
         "perform" => {
             let payload = o.get("payload").cloned().unwrap_or_else(|| Value::Object(Map::new()));
             lib.perform(s(o, "action"), &payload).to_json()

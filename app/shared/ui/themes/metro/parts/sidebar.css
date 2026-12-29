@@ -1,7 +1,7 @@
 /* The sidebar: one column on the space's ground. A swipe moves the list and its name over it with the fingers, as one page. */
-.metro .margin-sidebar { container-type: inline-size; position: absolute; z-index: 0; top: 0; left: 0; display: flex; flex-direction: column; width: var(--width); height: 100%; padding: 0 var(--pad); background: var(--ground); color: var(--fg); -webkit-font-smoothing: antialiased; }
+.metro .margin-sidebar { container: metro / inline-size; position: absolute; z-index: 0; top: 0; left: 0; display: flex; flex-direction: column; width: var(--width); height: 100%; padding: 0 var(--pad); background: var(--ground); color: var(--fg); -webkit-font-smoothing: antialiased; }
 .metro .margin-sidebar .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.metro .pano { container: pano / inline-size; flex: none; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad); }
+.metro .pano { flex: none; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad); }
 .metro.creating .margin-sidebar :is(.space-pane, .pano) { display: none; }
 
 .metro .margin-sidebar.m-swiping { overflow: clip; }

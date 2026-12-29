@@ -32,12 +32,14 @@ import { createNextSpaces, type NextSpaces, type StillHost } from '../ui/next-sp
 import { createGestureMotion } from '../ui/gesture-motion.ts';
 import { isPackaged } from '../ui/themes/packages.ts';
 import { loadTheme, encodeStoredTheme, type CleanTheme, type LoadedTheme } from '../ui/theme-loader.ts';
+import { checkDrawing, turnOffFailed } from '../ui/theme-code/ask.ts';
 import { wearing, wornId } from '../ui/theme-names.ts';
 import { themeOwnSettings, wantsSystemMaterials } from '../ui/theme-schema.ts';
 import { readThemeFile } from '../ui/theme-import.ts';
 import { motionSummary } from '../ui/theme-motion.ts';
 import { createPreviewBar } from '../ui/theme-preview.ts';
-import { accessOf, storeKey, storeWords } from '../ui/settings-form.ts';
+import { showFromAsk } from './ask-show.ts';
+import { accessOf, settingsFields, storeKey, storeWords } from '../ui/settings-form.ts';
 import { briefKey, previewReply, calendarReply, briefActivity } from '../ui/brief-settings.ts';
 import { chromeRects, cornerFill, createAppHost, hitRects, sidebarFixed } from '../ui/host-app.ts';
 import type { Geometry } from '../ui/host.ts';
@@ -51,6 +53,8 @@ import { nextSplitPane } from '../ui/behaviors/split.ts';
 import { cardParts, circleAt, holeOf, keptSize, mixLayout, motionBegins, motionOver, moveCard, revealCircle, sharedCard, revealDuration, type Cover } from '../ui/space-switch-motion.ts';
 import { pickTransition, usesEffects } from '../ui/space-transitions.ts';
 import { edgeOn } from '../ui/sidebar-side.ts';
+import { spaceDark, spaceThemeId } from '../ui/space-theme.ts';
+import { appearanceOf } from '../ui/background-look.ts';
 import { ownMenusOnly } from '../ui/own-menus.ts';
 
 // WebKit's handler on the Mac, WebView2's on Windows (ui/overlay-bridge.ts).
@@ -977,19 +981,23 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   // (The space in front drawn in this theme already, over the page: this one takes its place under it, its page area
   // the page's own again.)
   nextSpaces?.taking(wornOf(pkg));
+  keepTurn(false);
   const again = !!runtime;
   // (The sidebar out over the page stays so, by the same rules: a space of another theme chosen in it, the pointer still on it.)
   const peek = runtime?.sidebar.kept() ?? null;
   runtime?.destroy();
   const before = theme;
   theme = loaded;
-  if (!previewing && !fallback && theme) keepTheme(pkg, theme);
+  if (!previewing && !fallback && theme) {
+    keepTheme(pkg, theme);
+    void turnOffFailed(host, theme);
+  }
   letGoTheme(before);
   runtime = createRuntime({
     host, theme, container: document, ui: keep, peek, settingsView, next: previewing ? null : makeNextSpaces(), onWarn: (message) => log('warn', message),
     // A space's own theme still to come: the app's last isn't it (it sends one as it changes, after the state that
     // shows it), or one is being drawn. Not while a theme is previewed: the app's isn't the one drawn.
-    ...(previewing ? {} : { themeComing: (id: string) => wornOf(pendingTheme) !== id || swapsPending > 0 }),
+    ...(previewing ? { preview: true } : { themeComing: (id: string) => wornOf(pendingTheme) !== id || swapsPending > 0 }),
     // A switch asked for here that didn't happen: why, as a notice (its request's error).
     onSwitchFailed: () => { notices.switchFailed(host?.takeFailure()?.error); },
     // Each chain of switches (keys pressed fast, a click during them) as it ends, in Margin.app's log:
@@ -1298,10 +1306,51 @@ function chooseTransition() {
   if (stats.transitions.length > 20) stats.transitions.shift();
   return style;
 }
+/**
+ * The space shown asked for in another theme (the store, Settings, a theme added): Margin.app turns its page to the light
+ * or dark of what that theme's background says as the library has it, before the theme itself comes, and the one still on
+ * screen went from dark to light first. Kept as it is from the ask until the new one is drawn, or the old one is in the
+ * app's picture; for as long as the app keeps it, if none comes. The app's answer with nothing to draw: let go.
+ */
+const TURN_KEPT_MS = 3000; // (MarginWindowController.swift `pageHoldsAppearance`)
+let turnKept = false, turnTimer: ReturnType<typeof setTimeout> | undefined;
+function keepTurn(on: boolean) {
+  if (on === turnKept) return;
+  turnKept = host?.holdAppearance(on, 'theme') === true && on;
+  clearTimeout(turnTimer);
+  if (turnKept) turnTimer = setTimeout(() => keepTurn(false), TURN_KEPT_MS);
+}
+/** The space shown is in another theme than the one drawn, as the library has it: that one is on its way. */
+function themeOnItsWay() {
+  const state = host?.getState() as Record<string, any> | null, space = state?.spaces?.find((s: { id: string }) => s.id === shownSpace());
+  return !!space && spaceThemeId(space, state!.settings, host?.platform?.features) !== wornOf(drawn?.pkg);
+}
+function themeAsked(type: string, payload: Record<string, any>, answered: Promise<unknown>) {
+  const shown = shownSpace(), its = payload.spaceId === shown;
+  const asks = (type === 'setSpaceTheme' && its) || (type === 'renameSpace' && its && 'theme' in payload)
+    || (type === 'updateSettings' && 'theme' in (payload.patch ?? {})) || (type === 'theme.remove' && payload.id === wornOf(drawn?.pkg));
+  if (!asks || !shown) return;
+  keepTurn(true);
+  void answered.then(() => { if (!swapsPending && !themeOnItsWay()) keepTurn(false); });
+}
+/** Once the window is in the light or dark of the space shown, a moment at the most. */
+const TURN_MS = 250; // (as ui/next-space.ts `turned`)
+async function windowTurned() {
+  const dark = matchMedia('(prefers-color-scheme: dark)'), state = host?.getState() as Record<string, any> | null, id = shownSpace();
+  const space = state?.spaces?.find((s: { id: string }) => s.id === id), system = typeof host?.systemDark === 'boolean' ? host.systemDark : dark.matches;
+  if (!space || (appearanceOf(space.background, spaceDark(state, id, host?.platform?.features, system)) === 'dark') === dark.matches) return;
+  await new Promise<void>((resolve) => {
+    const over = () => { clearTimeout(late); dark.removeEventListener('change', over); resolve(); }, late = setTimeout(over, TURN_MS);
+    dark.addEventListener('change', over);
+  });
+}
 let coverUp = 0;
 const appCover: Cover = {
   // (The Mac's answer: true, up; "none", no picture now (never a view transition then). Margin for Windows': false.)
-  show: () => { coverUp++; const asked = post('cover', { step: 'show' }); startEarly(); return asked.then((up) => {
+  show: () => { coverUp++; const asked = post('cover', { step: 'show' }); startEarly(); return asked.then(async (up) => {
+    // (The theme before is in the picture: the window turns under it, and then the next one is drawn. Drawn before that, what
+    // of it fades between its colors went from light to dark in sight: Gray's edges, for 0.3 s, filmed 2026-12-29.)
+    if (up === true && turnKept) { keepTurn(false); await windowTurned(); }
     if (up === true && !coverWarm && usesEffects(transitionChosen())) { coverWarm = true; void post('cover', { step: 'warm' }).catch(() => {}); }
     return up === true ? true : up === 'none' ? 'none' : false;
   }, () => 'none' as const); },
@@ -1402,6 +1451,15 @@ async function comesIn(pkg: any): Promise<boolean> {
   return pkg === pendingTheme && shownSpace() === space && !swipeComing() && next.come(space);
 }
 const PICTURES_MAX_MS = 600;
+/** The space shown has a picture under its theme. */
+const pictured = () => !!host?.getState()?.spaces?.find((s: { id: string }) => s.id === shownSpace())?.background?.image;
+/** The space's picture under the theme just drawn: read before the theme is seen, or it came in without it and the picture a moment later. */
+async function groundRead() {
+  const coming = runtime?.pictureComing();
+  if (!coming) return;
+  await Promise.race([coming, new Promise((resolve) => setTimeout(resolve, PICTURES_MAX_MS))]);
+  await nextFrame();
+}
 /** The swap to the theme that comes in over the page: once it's whole, drawn under it, which then goes. Nothing moves then. */
 async function swapUnder(pkg: any) {
   const asked = performance.now(), next = nextSpaces!;
@@ -1457,7 +1515,10 @@ function recordSwap(entry: { id: string, ms: number, waitedMs: number, covered: 
 async function heldSwap(pkg: any, circle: boolean) {
   const hold = !!host?.appWindow && hostedBox != null;
   if (swipeBegunSince()) return DEFERRED;
-  if (!hold && !circle) return mount(pkg, SWAP_MOUNT);
+  // (Without the motion and nothing to hold for: at once, but where the window turns light or dark with it or a picture is read
+  // for it. Those are waited for behind the app's picture of the theme before, or it came in the other one's light or dark for
+  // a few frames: the theme store with less motion asked for, 2026-12-29.)
+  if (!hold && !circle && !(coverAsked() && (turnKept || pictured()))) return mount(pkg, SWAP_MOUNT);
   if (coverAsked()) {
     const from = performance.now();
     const before = circle ? runtime?.view.measurePageOuter() ?? null : null;
@@ -1532,6 +1593,7 @@ async function heldSwap(pkg: any, circle: boolean) {
  *  window has taken it, at most HOSTED_WAIT_MS. */
 async function drawHeld(pkg: any): Promise<{ result: unknown, waitMs: number, covered: boolean, waited: string | null }> {
   const result = await mount(pkg, SWAP_MOUNT);
+  if (result !== DEFERRED) await groundRead();
   if (result === DEFERRED) return { result, waitMs: 0, covered: true, waited: null };
   // (The window covers the new slot already, a smaller one: shown at once.)
   const slot = slotBox();
@@ -1581,6 +1643,7 @@ async function movingSwap(pkg: any, page: HTMLElement) {
       if (swipeBegunSince()) { deferred = true; return null; }
       result = await mount(pkg, SWAP_MOUNT);
       if (result === DEFERRED) { deferred = true; result = false; return null; }
+      await groundRead();
       const el = runtime?.view.pageEl;
       return result && el instanceof HTMLElement ? el : null;
     },
@@ -1802,6 +1865,8 @@ function usePreview() {
   const space = host?.appWindow ? runtime?.themeStoreSpace() ?? null : null;
   const here = !space || space === runtime?.vm?.space?.id;
   saving = here ? { id, space, before, timer: setTimeout(() => saveUnanswered(id), SAVE_WAIT_MS) } : null;
+  // The app sets the theme itself after saving it, without a setSpaceTheme request through themeAsked.
+  if (here) keepTurn(true);
   host?.perform('theme.save', { value: stored, ...(space ? { space } : {}), ...(linking ? { linked: true } : fromStore ? { store: true } : {}) });
   if (here) return importStatus(fromStore ? 'Installing…' : 'Saving…');
   const name = (host?.getState() as any)?.spaces?.find((s: any) => s.id === space)?.name || 'Its space';
@@ -1857,6 +1922,16 @@ async function endPreview(text: string | null) {
 
 function onMessage(msg: any) {
   switch (msg.type) {
+    case 'show': {
+      const app = host, page = runtime;
+      if (!app?.appWindow || !app.platform.features?.ask || !page) return;
+      return showFromAsk(msg, (action, target, search) => {
+        if (action === 'brief.open') { app.perform?.('brief.open'); return; }
+        if (action === 'settings.open') page.setUi({ settingsSearch: search, recording: null });
+        page.dispatch(action, undefined, 'behavior', { askTarget: target, askSearch: search });
+      }, (id) => settingsFields(app.getState()?.settings ?? {}, app.platform.features, { os: app.platform.os })
+        .find((field) => field.id === id)?.label);
+    }
     case 'themeFile':
       void themeFile(msg);
       return;
@@ -1944,7 +2019,7 @@ function onMessage(msg: any) {
         swapsPending++;
         startIncoming();
         // (Each swap over: drawn again, so a page waiting for a theme that turned out drawn already isn't left waiting.)
-        mounting = mounting.then(() => swapTheme(msg.theme)).finally(() => { swapsPending--; if (!swapsPending) runtime?.render(); });
+        mounting = mounting.then(() => swapTheme(msg.theme)).finally(() => { swapsPending--; if (!swapsPending) { keepTurn(false); runtime?.render(); } });
       }
       return;
     case 'command':
@@ -2248,6 +2323,10 @@ function windowsWord(msg: any): boolean {
     // The device a gesture over Margin's UI comes from (MarginWindowController.tellPointer): Edit Theme Color's ticks
     // (ui/picker/feedback.ts). The host's alone: nothing drawn for it.
     if (msg?.type === 'pointerKind') { host.receive(msg); return; }
+    if (msg?.type === 'ask.draw') {
+      void checkDrawing(host, () => preview.pkg || drawn?.fallback || swapsPending ? null : theme, msg);
+      return;
+    }
     // Ask's own two, many a second while an answer comes: the panel's alone too.
     if (msg?.type === 'ask' || msg?.type === 'ask.sent' || msg?.type === 'ai') { host.receive(msg); return; }
     if (msg?.type === 'pointer') stats.pointers++;
@@ -2380,7 +2459,7 @@ async function start() {
   const hello = typeof text === 'string' ? JSON.parse(text) : text;
   if (!hello) return log('warn', 'no window for this overlay');
   saidText = hello.host === 'app-window' && hello.saidText === true;
-  host = createAppHost({ hello, post, onMessage, onNotice: (arg) => notices.run(arg), warn: (...args) => log('warn', ...args), note: (...args) => log('note', ...args) });
+  host = createAppHost({ hello, post, onMessage, onNotice: (arg) => notices.run(arg), onAsk: themeAsked, warn: (...args) => log('warn', ...args), note: (...args) => log('note', ...args) });
   if (host.appWindow) Object.assign(host as { wearTheme?: typeof wearTheme, askScript?: typeof askScript, startScript?: typeof startScript }, { wearTheme, askScript, startScript });
   (host as { redrawTheme?: typeof redrawTheme }).redrawTheme = redrawTheme;
   if (host.windowHover) trackWindowHover();

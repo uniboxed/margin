@@ -1016,7 +1016,9 @@ host. Immutable: rows that didn't change are the same objects.
   theme leaves no room round it, `ui/theme-options.ts` `roomRoundPage`). Every page follows Keep open, Margin's own
   too (the launcher, Settings: give them your sidebar's button and lay them out hidden as any page); only before the
   first data does the launcher keep the sidebar `open` (your start skeleton).
-- `space`: `id`, `name`, `emoji` (`''` with its icon removed: `iconless`), `color`, `abbr`, `index` (from 0),
+- `space`: `id`, `name`, `emoji` (`''` with its icon removed: `iconless`), `color` (for your window's ground: `''` where the space's was
+  picked in Edit Theme Color for a background it isn't shown with any more; have a default), `chipColor` (what the space is known by, its
+  `color` in `spaces`: for a picture of the space), `abbr`, `index` (from 0),
   `number` (its place counted from 1: the example's "2-1"), `tabCount`,
   `pinned` (top-level folders and loose pins in order; `isFolder` tells them apart),
   `pinnedFlat` (pre-order flattened list of all visible folders up to 16 levels deep and pins, each with `depth`),
@@ -1602,6 +1604,8 @@ Lay out any of these, in any order (leave out what you don't want):
     each `id`, `label`, `selected`; with `has`), `note` and `hasNote` (adding one, or why one was refused: show it, it's
     the only word of what went wrong), `dropping` (a file is being dragged over your picker: Margin takes it when it's
     dropped there; e.g. `m-class:dropping="{{picker.picture.dropping}}"`);
+  - `own` (`id`, `label`, `hint`, `disabled`: back to your theme's own ground and appearance. Disabled only while
+    the space has no colors, picture or light or dark of its own);
   - `all` (Use for All Spaces: its `label` says when it's done, and that pressing it again takes it back) and `done`.
 
   A colour is a value for your CSS: `m-style:--swatch="{{p.color}}"`. `picker.run` runs only an item the picker shows
@@ -1627,6 +1631,7 @@ The one table is `ui/own-surfaces.ts`, and `tests/own-surfaces.test.ts` holds th
 | `icon-picker` | the icons a space or a folder can have (Change Icon…) | block |
 | `library-panels` | Easels, Link Routing and Boosts in the Library | block, arrangement |
 | `activity` | Media, Downloads and the pages visited (View History) | block |
+| `add-ons` | the person’s add-ons, in the sidebar’s `.downloads-slot` beside the files coming in | block |
 | `downloads` | the files coming in, at the foot of the sidebar (your `.downloads-slot`) | block |
 | `easels` | an Easel, and their gallery | block |
 | `boosts` | the Boost editor and gallery | block |

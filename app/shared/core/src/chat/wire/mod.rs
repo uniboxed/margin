@@ -54,8 +54,10 @@ pub enum Out {
 pub enum Heard {
     Ready {
         plan: Option<String>,
-        models: Vec<(String, String)>,
+        models: Vec<super::models::Model>,
     },
+    /// The actual model behind an alias or an automatic choice.
+    Model(String),
     Words(String),
     Usage(Vec<Bar>),
     /// The answer is at its end, by itself.
@@ -68,6 +70,12 @@ pub enum Heard {
     },
     SignedIn,
     Trouble(Trouble),
+}
+
+pub(super) fn reported(id: Option<&Value>) -> Option<Heard> {
+    id.and_then(Value::as_str)
+        .filter(|s| crate::brief::ai::model_ok(s) && *s != "auto")
+        .map(|model| Heard::Model(model.into()))
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -149,7 +157,22 @@ impl Trouble {
             "no such model",
             "unknown model",
             "issue with the selected model",
-        ]) {
+            "model is not available",
+            "model isn't available",
+            "model is not supported",
+            "model is not included",
+            "unsupported_model",
+            "model_not_available",
+        ]) || low.contains("model")
+            && has(&[
+                "not available for",
+                "not available on",
+                "not supported when",
+                "do not have access",
+                "does not have access",
+                "not included in",
+            ])
+        {
             Trouble::ModelGone
         } else if has(&["overloaded", "server_error", "internal server error", "503", "529", "rate limit", "ratelimit"])
         {
@@ -217,6 +240,11 @@ pub struct Setup {
     pub system: String,
     /// The model; empty: the program's own.
     pub model: String,
+    pub thinking: String,
+    pub limits: super::models::Limits,
+    pub chosen: bool,
+    /// Read only the maker's model list, without a question or a transcript.
+    pub listing: bool,
     /// The empty folder it runs in, and Margin's own one for its files.
     pub dir: String,
     pub home: String,
@@ -250,6 +278,7 @@ pub struct Messages {
     held: String,
     /// A message too long to be one: dropped to its end.
     skipping: bool,
+    discard: usize,
 }
 
 /// A message longer than this isn't read.
@@ -257,7 +286,7 @@ const MESSAGE_MAX: usize = 4 * 1024 * 1024;
 
 impl Messages {
     pub fn new(framed: Framed) -> Messages {
-        Messages { framed, held: String::new(), skipping: false }
+        Messages { framed, held: String::new(), skipping: false, discard: 0 }
     }
 
     pub fn push(&mut self, text: &str) -> Vec<String> {
@@ -268,7 +297,7 @@ impl Messages {
                 while let Some(end) = rest.find('\n') {
                     if self.skipping {
                         self.skipping = false;
-                    } else {
+                    } else if self.held.len() + end <= MESSAGE_MAX {
                         self.held.push_str(&rest[..end]);
                         let line = std::mem::take(&mut self.held);
                         let line = line.trim();
@@ -290,6 +319,15 @@ impl Messages {
             Framed::Length => {
                 self.held.push_str(text);
                 loop {
+                    // Skip the whole body of an oversized message. A header in its text isn't another message.
+                    if self.discard != 0 {
+                        let n = self.discard.min(self.held.len());
+                        self.held.drain(..self.held.ceil_char_boundary(n));
+                        self.discard -= n;
+                        if self.held.is_empty() {
+                            break;
+                        }
+                    }
                     // (Whatever stands before a header, a line of a log, isn't a message.)
                     let Some(at) = self.held.find("Content-Length:") else {
                         if self.held.len() > MESSAGE_MAX {
@@ -297,12 +335,22 @@ impl Messages {
                         }
                         break;
                     };
-                    let Some(end) = self.held[at..].find("\r\n\r\n").map(|e| at + e + 4) else { break };
+                    let Some(end) = self.held[at..].find("\r\n\r\n").map(|e| at + e + 4) else {
+                        if self.held.len() > MESSAGE_MAX {
+                            self.held.clear();
+                        }
+                        break;
+                    };
                     let long = self.held[at + "Content-Length:".len()..end]
                         .lines()
                         .next()
                         .and_then(|n| n.trim().parse::<usize>().ok());
-                    let Some(long) = long.filter(|n| *n <= MESSAGE_MAX) else {
+                    let Some(long) = long else {
+                        self.held.drain(..end);
+                        continue;
+                    };
+                    if long > MESSAGE_MAX {
+                        self.discard = long;
                         self.held.drain(..end);
                         continue;
                     };

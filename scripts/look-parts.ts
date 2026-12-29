@@ -268,11 +268,19 @@ export function ownParts(id: string, dir = new URL(`${id}/parts/`, THEMES), othe
 export const SHARED = ['arcadia/theme.css', 'looks/base.css', 'looks/icons.css'];
 /** The window's shapes a look asks for (ui/themes/packages.ts): bars across it. */
 export const shapeSheets = ({ bar, strip, foot, side, lid }: Look): string[] => [...(bar ? ['looks/bar.css'] : []), ...(strip || foot || side || lid ? ['looks/across.css'] : [])];
-/** The sheets a look is made of but its own: Arcadia's and the looks' shared rules, without the parts it owns. (Its shape's
- *  stay whole: they lay the parts out whoever owns them, and aren't a part's design.) */
+/** The sheets a look is made of but its own. Its window's shape lays the parts out whoever owns them. Leave out
+ *  rules for shapes the window never takes, including their variables (e.g. a lid and a side dock on a taskbar). */
 export function sharedSheets(own: ReadonlySet<string>, look: Look = {}): string[] {
   const keep: Keep = (part, tokens) => tokens || part === null || !own.has(part);
-  return [...SHARED.map(themeText).map((css) => (own.size ? rulesFor(css, keep, partNames(), { notes: false }) : css)), ...shapeSheets(look).map(themeText)];
+  const sheets = [...SHARED, ...shapeSheets(look)];
+  if (!own.size) return sheets.map(themeText);
+  const absent = new Map<string, string>();
+  for (const key of ['title', 'bar', 'strip', 'foot', 'side', 'lid'] as const) if (!look[key]) absent.set(`look-${key}`, key);
+  return sheets.map((file) => {
+    const css = SHARED.includes(file) ? rulesFor(themeText(file), keep, partNames(), { notes: false }) : themeText(file);
+    // With only shape names in the map, :is() keeps its other branches and :not() stays as written.
+    return file === 'looks/base.css' || file === 'looks/across.css' ? rulesFor(css, (shape) => shape === null, absent, { notes: false }) : css;
+  });
 }
 /** What a look's shape needs of its HTML, as it's put together. */
 export function shapeFits(id: string, { bar, strip, foot, ...at }: Look, html: string) {

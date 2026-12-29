@@ -1,0 +1,5 @@
+# One list for personal add-ons (`feat/own-buttons`, 2026-12-29)
+
+Keep the person's add-ons in their library so changing space or theme leaves them where they were. One record, one place in the sidebar and one menu cover a sequence of actions, a saved question and a card. A change can replace the body while keeping the id, name and shortcut. Undo restores a whole record only if it still matches the change being undone. Windows receive summaries. The card feature checks code and controls permission separately.
+
+Prefer steps Margin already has. Their names, argument checks, safety questions and undo come from Ask's existing table and machine. Store targets by library id so a closed tab or removed space never points somewhere else. A hand-made list and a press need no AI. A saved question uses Ask in a fresh talk, reads only the page it started on, asks before changes and makes no changes after reading page text. Private windows and automatic triggers are excluded. See [Personal add-ons](../docs/PERSONAL-ADD-ONS.md) for the controls and limits.

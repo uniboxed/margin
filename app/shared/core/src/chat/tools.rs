@@ -58,6 +58,9 @@ fn said(s: &Step, app: &str) -> String {
 
 fn schema(holds: Holds) -> Value {
     match holds {
+        Holds::Actions => {
+            json!({"type":"array","items":{"type":"object"},"minItems":1,"maxItems":crate::library::add_ons::STEPS_MAX})
+        }
         Holds::Text(most) => json!({ "type": "string", "maxLength": most }),
         Holds::OneOf(words) => json!({ "type": "string", "enum": words }),
         Holds::Browser => json!({ "type": "string", "enum": browsers() }),

@@ -9,6 +9,7 @@ import { spacePlaces } from '../browsers/places.ts';
 import type { State } from '../../../../types/margin';
 import type { FavoriteRow, FolderRow, PinRow, SpaceView } from '../view-model.ts';
 import type { Selection } from './tab-selection.ts';
+import { addOns } from '../add-ons.ts';
 import { commandKeys } from '../command-view.ts';
 import { MAX_FOLDER_DEPTH, folderDepth } from '../../../../extension/shared/pinned-rules.ts';
 import { favoriteRefusal, pinRefusal } from '../room.ts';
@@ -62,7 +63,7 @@ export function profilesOf(space: unknown, features: Record<string, any> | null 
   return { list, id: [picked, sp?.profile, known?.fallback?.[browser]].find(has) ?? list[0]?.id ?? '' };
 }
 /** `look`: the theme's way of drawing it (`arc`: Arc's "+" menu, the theme's `--m-add-menu`; ui/behaviors/menus.ts). */
-export type MenuTarget = { kind: 'tab' | 'pin' | 'favorite' | 'folder' | 'preview' | 'space' | 'add' | 'profile' | 'pane' | 'archived' | 'private', id?: string | number | null, look?: string | null, group?: string, /** The profile picked so far (`profile`'s menu). */ profile?: string | null, selection?: Selection, /** The theme draws Create a Space (`newSpace`): New Space opens it, nothing made yet. */ creates?: boolean, /** Its name is on screen (false: not, so there's nothing to rename in place). */ named?: boolean, /** A pane's bar with no room for the site controls' button. */ controls?: boolean };
+export type MenuTarget = { kind: 'addOn' | 'tab' | 'pin' | 'favorite' | 'folder' | 'preview' | 'space' | 'add' | 'profile' | 'pane' | 'archived' | 'private', id?: string | number | null, look?: string | null, group?: string, /** The profile picked so far (`profile`'s menu). */ profile?: string | null, selection?: Selection, /** The theme draws Create a Space (`newSpace`): New Space opens it, nothing made yet. */ creates?: boolean, /** Its name is on screen (false: not, so there's nothing to rename in place). */ named?: boolean, /** A pane's bar with no room for the site controls' button. */ controls?: boolean };
 
 /**
  * The items of the menu for `target`, from the stored state and the space
@@ -82,6 +83,17 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
     item(label, action, arg, extra);
   };
   const separator = () => { if (list.length && !list.at(-1)!.separator) list.push({ id: `s${s++}`, label: '', separator: true, danger: false, confirm: false, action: null }); };
+  if (target.kind === 'addOn') {
+    const row = addOns(state, features).find(r => r.id === target.id);
+    if (!row) return [];
+    item('Rename', 'rename');
+    item('Change…', 'change');
+    if (row.kind === 'code') item('What It May Do', 'permissions');
+    item(row.on ? 'Turn Off' : 'Turn On', 'toggle');
+    separator();
+    item('Remove', 'remove', undefined, { danger: true });
+    return list;
+  }
   // (A split names its panes by their items: an open tab's `mid`, never its number.)
   const paneOf = (tabId: unknown) => state.tabs?.[tabId as number]?.mid ?? String(tabId);
   const splitOf = (tabId: unknown) => (state.splits ?? []).find((g) => g.panes.includes(paneOf(tabId)) || g.panes.includes(String(tabId)));
@@ -185,13 +197,13 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       item(label, action, arg(sp.id), { ...extra, ...(why ? { inert: true, hint: why } : {}) });
     }
   };
-  // Ask Smart Intelligence, about the page or app that's shown (the Mac app's, while Ask is on: docs/BRIEF.md): the active
+  // Ask about the page or app shown, while Ask is on: the active
   // row's menu, an open tab's, a pin's or a favorite's.
   const smart = smartState(state.settings);
   const ask = (row: { active: boolean; away: boolean } | null | undefined, tabId: number | null | undefined, url: string) => {
     const live = tabId != null ? state.tabs?.[tabId] : null;
-    if (features?.ask || !features?.briefAi || !smart.on || !smart.ask || !live?.active || !row?.active || row.away || /^margin:/i.test(live.url || url)) return;
-    item('Ask Smart Intelligence…', 'tab.ask', tabId);
+    if (!features?.ask || !smart.on || !smart.ask || !live?.active || !row?.active || row.away || /^margin:/i.test(live.url || url)) return;
+    item('Ask', 'tab.ask', tabId);
     separator();
   };
   const privateKeys = () => commandKeys('new-private-window', state.settings, features?.shortcuts);

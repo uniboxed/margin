@@ -32,13 +32,15 @@
 .liquid-glass .mini-dismiss:active { background: #1c1c20; }
 .arcadia.liquid-glass .margin-sidebar .mini-dismiss svg.k-i { width: 14px; height: 14px; }
 .arcadia.liquid-glass.creating .margin-sidebar .mini-player { display: none; }
-/* (Narrow: the controls keep their room, the words come over the list with the pointer.) */
+/* (Narrow: the picture, the words and Play; the others come beside it with the pointer, the words over them. Play stands last, so
+   it stays where it is.) */
 @container (max-width: 214px) {
   .liquid-glass .mini-card { padding: 0 6px 0 8px; gap: 0; }
-  .liquid-glass .mini-info { flex: none; width: 30px; }
-  .liquid-glass .mini-text { display: none; }
-  .liquid-glass .mini-controls { flex: 1; justify-content: space-between; margin-left: 6px; }
   .liquid-glass .mini-btn { width: 25px; }
+  .liquid-glass .mini-btn[aria-label="Play or pause"] { order: 1; }
+  .liquid-glass .mini-player:not(:hover, :has(:focus-visible)) .mini-btn:not([aria-label="Play or pause"]) { display: none; }
+  .liquid-glass .mini-player:is(:hover, :has(:focus-visible)) .mini-info { flex: none; width: 30px; }
+  .liquid-glass .mini-player:is(:hover, :has(:focus-visible)) .mini-controls { flex: 1; justify-content: space-between; margin-left: 6px; }
   .liquid-glass .mini-player:is(:hover, :has(:focus-visible)) .mini-deck { background: var(--k-surface); }
   .liquid-glass .mini-player:is(:hover, :has(:focus-visible)) .mini-card { height: 82px; padding-top: 36px; }
   .liquid-glass .mini-player:is(:hover, :has(:focus-visible)) .mini-text { position: absolute; left: 14px; right: 12px; top: 7px; display: grid; }

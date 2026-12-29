@@ -10,11 +10,11 @@
       </div>
       <!-- part: address -->
     </div>
-    <!-- The spaces: contained tabs, each one's icon (its number where it has none), a line on top of the one in front. More
+    <!-- The spaces: contained tabs, each one's icon (the first letters of its name where it has none), a line on top of the one in front. More
          than fit: narrower, then they scroll. -->
     <nav class="spaces" aria-label="Spaces" m-fit="items">
       <m-for each="spaces" as="s">
-        <button class="chip" data-space-id="{{s.id}}" m-class:active="{{s.active}}" m-class:iconless="{{s.iconless}}" m-attr:aria-label="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-style:--chip-color="{{s.color}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space"><span class="chip-face" aria-hidden="true"><span class="chip-icon">{{s.emoji}}</span><span class="chip-n">{{s.number}}</span></span><span class="chip-tip" aria-hidden="true"><span class="tip-name">{{s.label}}</span><m-if test="s.hasProfile"><span class="tip-profile">{{s.profile}}</span></m-if><m-if test="s.hasKeys"><span class="tip-keys"><m-for each="s.keys" as="k"><span class="tip-key">{{k.label}}</span></m-for></span></m-if></span></button>
+        <button class="chip" data-space-id="{{s.id}}" m-class:active="{{s.active}}" m-class:iconless="{{s.iconless}}" m-attr:aria-label="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-style:--chip-color="{{s.color}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space"><span class="chip-face" aria-hidden="true"><span class="chip-icon">{{s.emoji}}</span><span class="chip-n">{{s.abbr}}</span></span><span class="chip-tip" aria-hidden="true"><span class="tip-name">{{s.label}}</span><m-if test="s.hasProfile"><span class="tip-profile">{{s.profile}}</span></m-if><m-if test="s.hasKeys"><span class="tip-keys"><m-for each="s.keys" as="k"><span class="tip-key">{{k.label}}</span></m-for></span></m-if></span></button>
       </m-for>
       <!-- (Create a Space: the space being made, in front.) -->
       <m-if test="newSpace"><span class="chip active iconless making" aria-hidden="true"><span class="chip-face"><!-- icon: plus --><svg class="line-icon" viewBox="0 0 16 16"></svg></span></span></m-if>

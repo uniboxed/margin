@@ -37,7 +37,7 @@
             </m-if>
           </div>
         </div>
-        <div class="b-ends"><button class="b-btn" m-action="picker.run" m-arg="{{picker.all.id}}">{{picker.all.label}}</button><span class="b-gap"></span><button class="b-btn def" m-action="picker.run" m-arg="{{picker.done.id}}">{{picker.done.label}}</button></div>
+        <div class="b-ends"><button class="b-btn" m-action="picker.run" m-arg="{{picker.all.id}}">{{picker.all.label}}</button><button class="b-btn" m-action="picker.run" m-arg="{{picker.own.id}}" m-attr:disabled="{{picker.own.disabled}}" m-attr:title="{{picker.own.hint}}">{{picker.own.label}}</button><span class="b-gap"></span><button class="b-btn def" m-action="picker.run" m-arg="{{picker.done.id}}">{{picker.done.label}}</button></div>
       </div>
     </div>
   </template>

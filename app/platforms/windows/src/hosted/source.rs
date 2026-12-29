@@ -138,6 +138,12 @@ impl Source {
         serde_json::to_string(&self.themes.list()).unwrap_or_else(|_| "[]".into())
     }
 
+    /// The library told which imported themes there are (`Library::set_themes`), at start and as they change.
+    pub fn say_themes(&self, lib: &Library) {
+        let list = self.themes.list();
+        lib.set_themes(list.iter().filter_map(|t| t.get("id")?.as_str()));
+    }
+
     /// A theme the page checked and the person chose to use (`theme.save`), stored (the core's `ThemeStore::save`): its
     /// id and size; else why not, in words for the page.
     pub fn save_theme(&mut self, value: &Object, now_ms: f64) -> Result<(String, i64), String> {
@@ -147,7 +153,7 @@ impl Source {
     }
 
     /// A theme removed (`theme.remove`): whether one was; Margin's settings set back to Arcadia when it was the theme
-    /// chosen (true then: what's drawn changed).
+    /// chosen (true then: what's drawn changed), and a space whose own it was to Margin's (`forgetTheme`).
     pub fn remove_theme(
         &mut self,
         lib: &Library,
@@ -163,6 +169,7 @@ impl Source {
             let patch = serde_json::json!({ "patch": { "theme": "arcadia" } });
             self.perform(lib, "updateSettings", patch.as_object().unwrap_or(&Object::new()), at, say);
         }
+        lib.perform("forgetTheme", &serde_json::json!({ "themeId": id }));
         Ok((true, chosen))
     }
 
@@ -289,6 +296,26 @@ mod tests {
         assert_eq!(s.theme(&lib, Some("gone")), Some(package("pixel")));
         assert_eq!(source(dir.path()).settings(&library(dir.path())), s.settings(&lib), "kept across launches");
         assert!(!dir.path().join(KEPT).exists(), "never in the kept file");
+    }
+
+    // A theme removed: a space that had it as its own has Margin's from then on, what it wore in the theme gone kept for
+    // it, should it come back (margin-core `forget_theme`).
+    #[test]
+    fn a_theme_removed_and_a_space_that_had_it_as_its_own() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut s, lib) = (source(dir.path()), library(dir.path()));
+        let mine =
+            json!({ "format": 2, "id": "mine", "manifest": r#"{"id":"mine"}"#, "html": "<p>", "css": "", "files": {} });
+        s.save_theme(&obj(mine), AT).unwrap();
+        let worn = json!({ "colors": ["#ff0000"], "wheel": "analogous", "intensity": 0.5, "texture": "grain", "amount": 0, "appearance": "auto" });
+        let home =
+            json!({ "name": "Home", "emoji": "", "color": "#ff0000", "order": 0, "theme": "mine", "background": worn });
+        lib.apply(&[json!({ "collection": "spaces", "id": "s-1", "value": home })], AT);
+        assert_eq!(s.remove_theme(&lib, "mine", AT + 1.0, &|_| {}), Ok((true, false)), "not the one chosen");
+        let space = lib.live("spaces")["s-1"].clone();
+        assert_eq!((space.get("theme"), space.get("background")), (None, None), "Margin's, with no background");
+        assert_eq!(space["backgrounds"][0]["theme"], json!("mine"));
+        assert_eq!(space["backgrounds"][0]["background"]["colors"], json!(["#ff0000"]));
     }
 
     // The keys Margin holds come from its own settings, the ones Settings edits (2026-12-01: Windows held the

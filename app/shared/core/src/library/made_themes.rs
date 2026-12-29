@@ -8,16 +8,18 @@
 //!   with its list.
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use serde_json::{Map, Value, json};
 
-use super::actions::{self, Env, Outcome, Request};
 use super::changes::{CHANGES, How, List, NAME_MAX, Row, THEME, cut, fitting, hold, new_id};
 use super::fields::{self, Table};
 use super::js;
+use super::model::spaces::wear;
 use super::object::{Library, Performed};
-use super::values::Change;
+use super::state::{Space, theme_id_ok};
+use super::values::{self, Change};
 use crate::data::themes::BUILTINS;
 use crate::session::app_settings::{MADE_THEMES, SETTINGS, THEME_SETTINGS};
 use crate::session::window_source::THEMES_MAX;
@@ -29,7 +31,7 @@ const DAYS_KEPT: f64 = 60.0;
 const BLANK: &str = "blank";
 const WISH_MAX: usize = 280;
 
-fn is_removed(v: &Value) -> bool {
+pub(super) fn is_removed(v: &Value) -> bool {
     v.get("removed").is_some_and(|r| !r.is_null())
 }
 
@@ -77,12 +79,29 @@ fn own_name(lib: &Library, name: &str) -> String {
     (1..).map(numbered).find(|n| !taken.contains(&n.to_lowercase())).unwrap_or_default()
 }
 
-/// A space given a theme (null: none of its own), by the library's own rule.
-fn worn(lib: &Library, space: &str, theme: &Value, now: f64) -> Option<(Vec<Change>, Vec<Request>)> {
-    let env = Env { now, ids: Vec::new() };
-    let payload = json!({ "spaceId": space, "theme": theme });
-    let out = actions::perform(&lib.state(), "setSpaceTheme", &payload, env, lib.compare());
-    out.ok.then_some((out.changes, out.requests))
+/// Making, removing or putting a theme back changes which themes are available, sometimes the profile's too.
+/// Compare each space once, including those following the profile, and keep its look with the same save.
+fn worn(lib: &Library, id: &str, live: bool, usual: bool, mut choose: impl FnMut(&mut Space)) -> Vec<Change> {
+    let state = lib.state();
+    let mut next = (*state).clone();
+    if live {
+        Rc::make_mut(&mut next.made).insert(id.into());
+    } else {
+        Rc::make_mut(&mut next.made).remove(id);
+    }
+    if usual {
+        next.theme = live.then(|| id.into());
+    }
+    for (i, space) in state.spaces.iter().enumerate() {
+        let mut changed = (**space).clone();
+        choose(&mut changed);
+        let (from, to) = (state.theme_of(space), next.theme_of(&changed));
+        if from != to || space.theme != changed.theme {
+            wear(&mut changed, &from, &to);
+            Rc::make_mut(&mut next.spaces)[i] = Rc::new(changed);
+        }
+    }
+    values::diff(&state, &next)
 }
 
 impl Library {
@@ -188,12 +207,13 @@ impl Library {
         if let Some(wish) = how.wish {
             o.insert("wish".into(), cut(wish, WISH_MAX).into());
         }
-        let mut requests = Vec::new();
         if let Some(space) = &space {
             o.insert("from".into(), space.theme.as_deref().map_or(Value::Null, Value::from));
-            let (set, asked) = worn(self, &space.id, &Value::from(id.as_str()), now).ok_or("no such space")?;
-            changes.extend(set);
-            requests = asked;
+            changes.extend(worn(self, &id, true, false, |s| {
+                if s.id == space.id {
+                    s.theme = Some(id.as_str().into());
+                }
+            }));
         }
         changes.push(Change::Set { collection: MADE_THEMES, id: id.clone(), value });
         hold(self, &t, &all, &mut changes);
@@ -207,7 +227,7 @@ impl Library {
             result["change"] = taken_out;
         }
         self.keep_undo(undo, "", payload, now);
-        Ok(self.carry_out(Outcome { ok: true, result, error: None, changes, requests }))
+        Ok(self.answered(result, changes))
     }
 
     /// `theme.delete { theme }`: marked as deleted, its spaces back to what they wore; `{ back: true }`: put back, and worn
@@ -218,7 +238,7 @@ impl Library {
         let value = self.item(MADE_THEMES, id).ok_or("only a theme of your own can be deleted")?;
         let now = self.clock();
         if is("forever") {
-            let mut changes = self.worn_no_more(id, &value, now);
+            let mut changes = self.worn_no_more(id, &value);
             changes.extend(gone(self, &[id.to_owned()]));
             return Ok(self.answered(json!({ "theme": id }), changes));
         }
@@ -226,7 +246,7 @@ impl Library {
             if listed(self).len() >= MADE_MAX {
                 return Err("too many themes of your own: delete one first");
             }
-            let (changes, spaces) = put_back(self, id, value, now).ok_or("that theme isn't deleted")?;
+            let (changes, spaces) = put_back(self, id, value).ok_or("that theme isn't deleted")?;
             self.keep_undo(json!({ "made": id }), "", payload, now);
             return Ok(self.answered(json!({ "theme": id, "spaces": spaces }), changes));
         }
@@ -242,7 +262,7 @@ impl Library {
 
     /// A made theme marked as deleted, and its spaces given what they wore before.
     fn removed(&self, id: &str, mut value: Value, now: f64) -> Vec<Change> {
-        let mut changes = self.worn_no_more(id, &value, now);
+        let mut changes = self.worn_no_more(id, &value);
         let state = self.state();
         let spaces: Vec<&str> =
             state.spaces.iter().filter(|s| s.theme.as_deref() == Some(id)).map(|s| &*s.id).collect();
@@ -257,17 +277,15 @@ impl Library {
         changes
     }
 
-    fn worn_no_more(&self, id: &str, value: &Value, now: f64) -> Vec<Change> {
+    fn worn_no_more(&self, id: &str, value: &Value) -> Vec<Change> {
         let before = before(self, id, value);
-        let state = self.state();
-        let mut out: Vec<Change> = state
-            .spaces
-            .iter()
-            .filter(|s| s.theme.as_deref() == Some(id))
-            .filter_map(|s| worn(self, &s.id, &before, now))
-            .flat_map(|(changes, _)| changes)
-            .collect();
-        if self.usual_theme() == id {
+        let usual = self.usual_theme() == id;
+        let mut out = worn(self, id, false, usual, |s| {
+            if s.theme.as_deref() == Some(id) {
+                s.theme = before.as_str().map(Into::into);
+            }
+        });
+        if usual {
             out.push(Change::Deleted { collection: SETTINGS, id: "theme".into() });
         }
         out
@@ -276,12 +294,12 @@ impl Library {
 
 /// What a made theme's spaces wear without it: what its first one wore before, if that's still there.
 fn before(lib: &Library, id: &str, value: &Value) -> Value {
-    let from = value.get("from").and_then(Value::as_str).filter(|f| *f != id);
+    let from = value.get("from").and_then(Value::as_str).filter(|f| *f != id && theme_id_ok(f));
     from.filter(|f| !f.starts_with("made-") || is_live(lib, f)).map_or(Value::Null, Value::from)
 }
 
 /// A deleted theme put back, worn again in the spaces that had it and haven't chosen another since.
-fn put_back(lib: &Library, id: &str, mut value: Value, now: f64) -> Option<(Vec<Change>, Vec<Value>)> {
+fn put_back(lib: &Library, id: &str, mut value: Value) -> Option<(Vec<Change>, Vec<Value>)> {
     if !is_removed(&value) {
         return None;
     }
@@ -289,18 +307,15 @@ fn put_back(lib: &Library, id: &str, mut value: Value, now: f64) -> Option<(Vec<
     let o = value.as_object_mut()?;
     o.shift_remove("removed");
     let had = o.shift_remove("spaces").and_then(|v| v.as_array().cloned()).unwrap_or_default();
-    let usual = o.shift_remove("usual").is_some();
-    let state = lib.state();
-    let still = state
-        .spaces
-        .iter()
-        .filter(|s| had.iter().any(|x| x.as_str() == Some(&*s.id)) && s.theme.as_deref() == before.as_str());
-    let (mut changes, mut spaces) = (Vec::new(), Vec::new());
-    for s in still {
-        changes.extend(worn(lib, &s.id, &Value::from(id), now)?.0);
-        spaces.push(json!({ "id": &*s.id, "name": &*s.name }));
-    }
-    if usual && lib.item(SETTINGS, "theme").is_none() {
+    let usual = o.shift_remove("usual").is_some() && lib.item(SETTINGS, "theme").is_none();
+    let mut spaces = Vec::new();
+    let mut changes = worn(lib, id, true, usual, |s| {
+        if had.iter().any(|x| x.as_str() == Some(&*s.id)) && s.theme.as_deref() == before.as_str() {
+            s.theme = Some(id.into());
+            spaces.push(json!({ "id": &*s.id, "name": &*s.name }));
+        }
+    });
+    if usual {
         changes.push(Change::Set { collection: SETTINGS, id: "theme".into(), value: id.into() });
     }
     changes.push(Change::Set { collection: MADE_THEMES, id: id.into(), value });
@@ -315,7 +330,7 @@ pub(super) fn taken_back(lib: &Library, id: &str, own: &Value, now: f64) -> Opti
         if listed(lib).len() >= MADE_MAX {
             return None;
         }
-        return put_back(lib, id, value, now).map(|(changes, _)| changes);
+        return put_back(lib, id, value).map(|(changes, _)| changes);
     }
     (!is_removed(&value)).then(|| lib.removed(id, value, now))
 }

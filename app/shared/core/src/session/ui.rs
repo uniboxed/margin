@@ -123,7 +123,7 @@ pub fn trimmed(q: &str) -> &str {
 
 /// One open item as the UI draws it (`live`'s tab): its item, the UI's number, its place among them, whether it's
 /// the one in front, visible beside it (a split's pane, the card), playing, muted.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct LiveRow {
     pub item: String,
     pub number: i64,
@@ -167,6 +167,9 @@ impl Core {
                     out[key] = value.into();
                 }
             }
+            if said.as_ref().is_some_and(|u| u["quiet"] == true) {
+                out["words"] = "".into();
+            }
             Some(out)
         };
         let perform = |action: &str, mut p: Object| {
@@ -175,6 +178,18 @@ impl Core {
             }
             json!({ "route": "perform", "action": action, "payload": p })
         };
+        // The host, never a saved step, identifies what is in front. Private rows live outside the library.
+        if matches!(kind, "addOn.run" | "addOn.next" | "ask.send")
+            && let Some(w) = window
+        {
+            if self.private_front(w).is_some() {
+                payload.insert("private".into(), true.into());
+            }
+            if kind != "ask.send" {
+                let live = self.live_plan(window, &mut |_| true).map(|(_, rows)| rows).unwrap_or_default();
+                payload.insert("live".into(), json!(live));
+            }
+        }
         match kind {
             "where.opens" => {
                 let result = payload.get("url").and_then(Value::as_str)
@@ -203,7 +218,13 @@ impl Core {
             }
             // Ask and the AIs (chat/mod.rs), and a theme's list of changes (library/changes.rs): their own modules say
             // where each goes, on every OS the same.
-            name if crate::chat::NAMES.contains(&name) => return crate::chat::asked(name, &payload, window),
+            name if crate::chat::NAMES.contains(&name) => {
+                // A private window's loader and card count too, even before its browser opens.
+                if window.is_some_and(|w| self.private_front(w).is_some()) {
+                    return json!({ "route": "answer", "value": { "ok": false, "code": "refused", "error": "Ask isn’t available in a private window." } });
+                }
+                return crate::chat::asked(name, &payload, window);
+            }
             name if changes::NAMES.contains(&name) => return changes::asked(name, &payload, window),
             "copyUrl" => {
                 let mut out = ok();

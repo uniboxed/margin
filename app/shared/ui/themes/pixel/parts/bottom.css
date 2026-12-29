@@ -1,7 +1,12 @@
 /* The bottom: a map. The spaces are places on a path of dots, the one in front marked from above; the Library's shelf at one
    end, + at the other. */
-/* (--n: 0 in a sidebar 200 across, 4px from 264 on: seven places fit in both.) */
-.pixel .margin-sidebar .bar { container-type: inline-size; --n: clamp(0px, (var(--width) - 200px) * .0625, 4px); position: relative; flex: none; display: grid; grid-template-columns: calc(28px + var(--n)) minmax(0, 1fr) calc(28px + var(--n)); column-gap: calc(2px + var(--n) * .5); align-items: center; height: 44px; margin: 0; padding: 0 0 8px; }
+/* (--n: 0 in a sidebar 200 across, 4px from 264 on. With five places and more its ends give way: seven are 20px wide each in both.) */
+.pixel .margin-sidebar .bar { container-type: inline-size; --n: clamp(0px, (var(--width) - 200px) * .0625, 4px); --end: calc(28px + var(--n)); position: relative; flex: none; display: grid; grid-template-columns: var(--end) minmax(0, 1fr) var(--end); column-gap: calc(2px + var(--n) * .5); align-items: center; height: 44px; margin: 0; padding: 0 0 8px; }
+.pixel .margin-sidebar .bar:has(.chip:nth-of-type(5)) { --end: clamp(24px, (var(--width) - 200px) / 6 + 24px, 32px); margin-inline: clamp(-8px, (var(--width) - 228px) / 3.5, 0px); }
+.pixel .margin-sidebar .bar.asking { grid-template-columns: var(--end) minmax(0, 1fr) var(--end) var(--end); }
+.pixel .margin-sidebar .bar.asking:has(.chip:nth-of-type(3)) { --end: clamp(20px, (var(--width) - 200px) / 5 + 20px, 32px); column-gap: 0; margin-inline: clamp(-1 * var(--pad), (var(--width) - 200px) / 6 - var(--pad), 0px); }
+.pixel .margin-sidebar .bar.asking .bar-button { justify-self: stretch; min-width: 0; }
+.pixel .margin-sidebar .bar.asking .archive-icon.k-i { width: min(var(--end), 24px); }
 .pixel .margin-sidebar .bar > .bar-button { position: relative; display: grid; place-items: center; width: auto; height: 32px; padding: 0; border-radius: 0; color: var(--fg); }
 .pixel .margin-sidebar .bar > .bar-button::before { content: none; }
 .pixel .margin-sidebar .bar > .bar-button:is(:hover, [aria-expanded="true"]) { background: var(--hover); }
@@ -22,13 +27,13 @@
 .pixel .margin-sidebar .bar .add[aria-expanded="true"] .plus-icon { transform: rotate(45deg); }
 
 .pixel .margin-sidebar .spaces { display: flex; align-items: center; justify-content: center; min-width: 0; height: 36px; }
-.pixel .margin-sidebar .chip { flex: 1 1 0; display: grid; min-width: calc(16px + var(--n) * 1.75); max-width: 40px; height: 36px; margin: 0; padding: 0; font-size: 12px; line-height: 1; }
+.pixel .margin-sidebar .chip { flex: 1 1 0; display: grid; min-width: 20px; max-width: 40px; height: 36px; margin: 0; padding: 0; font-size: 12px; line-height: 1; }
 /* The path between two places: from edge to edge, and never in the pointer's way (it lies over the place before). */
 .pixel .margin-sidebar .px-way { pointer-events: none; position: absolute; left: calc(-50% + 15px); width: calc(100% - 30px); top: 17px; height: 2px; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--fg) 45%, transparent) 0 2px, transparent 2px 6px); }
 .pixel .margin-sidebar .chip-face { position: relative; grid-area: 1 / 1; display: grid; place-items: center; }
 .pixel .margin-sidebar .chip-face::before { content: ""; position: absolute; inset: calc(50% - 10px) max(1px, 50% - 10px); background: color-mix(in srgb, var(--chip-color, var(--fg)) 14%, var(--win)); box-shadow: var(--edge); }
-.pixel .margin-sidebar .chip-icon { position: relative; display: block; color: var(--k-fg); }
-@container (max-width: 224px) { .pixel .margin-sidebar .spaces:has(.chip:nth-of-type(6)) .chip-icon { font-size: 10px; } }
+/* (Its sign with a hair of the ink round it, so a pale one, ✨, reads on a pale place.) */
+.pixel .margin-sidebar .chip-icon { position: relative; display: block; color: var(--k-fg); text-shadow: 0 0 1px, 0 0 1px, 0 0 1px; }
 .pixel .margin-sidebar .chip:not(.active):hover .chip-face { transform: translateY(-2px); }
 .pixel .margin-sidebar .chip.active .chip-face::before { inset: calc(50% - 12px) max(-1px, 50% - 12px); background: oklch(from var(--chip-color, var(--space-color)) min(l, .5) min(c, .16) h); box-shadow: var(--edge), inset 0 -3px 0 rgb(0 0 0 / 22%), inset 0 2px 0 rgb(255 255 255 / 22%); }
 .pixel .margin-sidebar .chip.active .chip-icon { color: #fff; }
@@ -42,10 +47,10 @@
 .pixel .margin-sidebar .chip.m-drop-into { outline: 2px dashed var(--chip-color); outline-offset: -2px; }
 .pixel .margin-sidebar .spaces .chip.making { pointer-events: none; }
 /* Too many for places: stones on the path, the one in front and the one under the pointer whole. */
-.pixel .margin-sidebar .spaces[m-crowded] .chip { min-width: 0; }
+.pixel .margin-sidebar .spaces[m-crowded] :is(.chip, .chip-face) { min-width: 0; }
 .pixel .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex: 0 0 28px; }
 .pixel .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { visibility: hidden; }
-.pixel .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::before { inset: calc(50% - 3px); background: var(--fg); box-shadow: none; opacity: .62; }
+.pixel .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::before { inset: calc(50% - 3px) max(.5px, 50% - 3px); background: var(--fg); box-shadow: none; opacity: .62; }
 .pixel .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::after { opacity: 0; }
 .pixel .margin-sidebar .spaces[m-crowded] .px-way { left: -50%; width: 100%; opacity: .5; }
 .pixel[m-starting] .spaces::before { content: ""; flex: none; width: 20px; height: 20px; margin-right: 76px; background: var(--press); box-shadow: 38px 0 0 var(--press), 76px 0 0 var(--press); }
@@ -53,9 +58,8 @@
 /* A place's name over it. */
 .pixel .margin-sidebar .chip-tip { position: absolute; z-index: 5; left: 2px; bottom: calc(100% + 4px); display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 4px); height: 28px; padding: 0 10px; border-radius: 0; background: var(--k-surface); box-shadow: var(--box), var(--lift); color: var(--k-surface-fg); font-size: 15px; line-height: 20px; white-space: nowrap; visibility: hidden; pointer-events: none; }
 .pixel .margin-sidebar .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.pixel .margin-sidebar .tip-profile { flex: none; max-width: 120px; overflow: hidden; color: var(--k-surface-muted); text-overflow: ellipsis; }
+.pixel .margin-sidebar .tip-profile { flex: 0 9999 auto; min-width: 0; max-width: 120px; overflow: hidden; color: var(--k-surface-muted); text-overflow: ellipsis; }
+@container (width < 170px) { .pixel .margin-sidebar .tip-profile { display: none; } }
 .pixel .margin-sidebar .tip-keys { display: flex; gap: 4px; }
 .pixel .margin-sidebar .tip-key { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 3px; box-sizing: border-box; background: var(--key); box-shadow: inset 0 -2px 0 light-dark(rgb(43 35 64 / 20%), rgb(0 0 0 / 40%)); font-size: 15px; line-height: 16px; }
 .pixel .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: inherit; transition: visibility 0s linear 470ms; }
-
-.pixel .margin-sidebar .bar.asking { grid-template-columns: calc(28px + var(--n)) minmax(0, 1fr) calc(28px + var(--n)) calc(28px + var(--n)); }

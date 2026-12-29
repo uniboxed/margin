@@ -40,11 +40,12 @@ export function installEnds(rt: Rt) {
   const lib = () => rt.ui.library ?? {};
 
   // (`keys`: not a swipe's, which takes none.)
-  function openLibrary({ keys = true } = {}) {
+  function openLibrary({ keys = true, section = '', query = '' } = {}) {
     rt.behaviors.menus?.close();
     if (rt.ui.editor) rt.behaviors.editor?.cancel();
     focusLibrary = keys;
-    rt.setUi({ library: { ...lib(), open: true, peek: false, leaving: false, query: '' }, newSpace: null });
+    rt.setUi({ library: { ...lib(), open: true, peek: false, leaving: false, query,
+      ...(section ? { section, filtering: false, range: 'all' } : {}) }, newSpace: null });
     return true;
   }
   function closeLibrary() {

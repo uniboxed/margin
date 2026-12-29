@@ -1,6 +1,6 @@
 /* The space's name: a black label on the tile over its list, its tabs counted on a small display. */
 .teenage-engineering .margin-sidebar .space-title { position: relative; flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 34px; padding: 0 6px 0 10px; background: var(--face); box-shadow: var(--tile); color: var(--k-fg); white-space: nowrap; }
-.teenage-engineering .margin-sidebar .space-title > .emoji { flex: none; font-size: 15px; line-height: 20px; }
+.teenage-engineering .margin-sidebar .space-title > .emoji { flex: none; font-size: 15px; line-height: 20px; text-shadow: 0 0 1px, 0 0 1px, 0 0 1px; }
 .teenage-engineering .margin-sidebar .space-title.iconless > .emoji { display: none; }
 .teenage-engineering .margin-sidebar .space-title > .title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0 7px 1px; border-radius: 3px; background: var(--k-fg); color: var(--face); font-size: 12.5px; font-weight: 500; line-height: 19px; }
 .teenage-engineering .margin-sidebar .te-gap { flex: 1; }

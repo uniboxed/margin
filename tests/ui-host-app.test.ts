@@ -47,6 +47,16 @@ function bridge(answer = (body: Record<string, any>) => JSON.stringify({ ok: tru
 
 const hello = (extra = {}) => ({ windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: MAC, state: stored(), windows: [{ windowId: W, state: 'fullscreen', focused: true }], theme: null, ...extra });
 
+test('Ask follows the front row, including a private window as it opens', () => {
+  const state = (active: boolean) => ({ ...stored(), private: [{ id: 'private-1', private: true, active }] });
+  const app = createAppHost({ hello: hello({ host: 'app-window', state: state(true) }), post: bridge().post });
+  assert.equal(app.platform.features?.ask, false);
+  app.receive({ type: 'state', state: state(false) });
+  assert.equal(app.platform.features?.ask, true);
+  app.receive({ type: 'state', state: state(true) });
+  assert.equal(app.platform.features?.ask, false);
+});
+
 test('the themes made here: beside the settings in each state, none when a state says none', () => {
   const made = (id: string) => ({ id, name: 'Rainy Evening', base: 'arcadia', at: 1 });
   const host = createAppHost({ hello: hello({ state: { ...stored(), madeThemes: [made('made-aaaaaaaa')] } }), post: bridge().post });
@@ -1741,6 +1751,34 @@ test('what Margin’s window on the Mac reads itself, before the core, comes to 
   const view = [...shell('OverlayWebView.swift', 'switch op {', 'default:').matchAll(/case "(\w+)":/g)].map((m) => m[1]);
   assert.ok(window.length >= 5 && view.length >= 5, 'both lists read');
   for (const op of [...window, ...view]) assert.ok(kept.has(op), `${op} is read by the window: it belongs in overlay.ts's OWN_BODY`);
+});
+
+test("the app host in Margin's own window: its light or dark kept till all who asked let go; each request told as it's asked and once it's over", async () => {
+  const b = bridge(), asks: string[] = [];
+  const host = createAppHost({
+    hello: hello({ host: 'app-window' }), post: b.post,
+    onAsk: (type, payload, answered) => { asks.push(`${type} ${payload.theme ?? payload.id}`); void answered.then(() => asks.push('over')); },
+  });
+  const holds = () => b.posts.filter((p) => p.op === 'appearance').map((p) => p.hold);
+  assert.equal(host.holdAppearance(true, 'theme'), true);
+  host.holdAppearance(true); // (a space of another theme coming in, meanwhile)
+  host.holdAppearance(false, 'theme');
+  assert.deepEqual(holds(), [true, true], 'the other still keeps it');
+  host.holdAppearance(false);
+  assert.deepEqual(holds(), [true, true, false]);
+  const sent = host.send('setSpaceTheme', { spaceId: 'home', theme: 'aqua' });
+  assert.deepEqual(asks, ['setSpaceTheme aqua'], 'before the app has it');
+  await sent;
+  await tick();
+  assert.deepEqual(asks, ['setSpaceTheme aqua', 'over']);
+  asks.length = 0;
+  host.perform('prompt', { id: 'remove-theme:mine', action: 'cancel' });
+  assert.deepEqual(asks, []);
+  host.perform('prompt', { id: 'remove-theme:mine', action: 'remove' });
+  assert.deepEqual(asks, ['theme.remove mine']);
+  await tick();
+  assert.deepEqual(asks, ['theme.remove mine', 'over']);
+  host.destroy();
 });
 
 test('Set Up only in the app, with a known request and no path or plan from the page', () => {

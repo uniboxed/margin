@@ -588,6 +588,20 @@ fn ui(s: &Session, kind: &str, payload: Value) -> Value {
 }
 
 #[test]
+fn add_ons_route_the_real_window_and_keep_the_group_without_an_extra_toast() {
+    let (s, _, _) = session();
+    let saved = ui(&s, "addOn.save", json!({"windowId":1,"undo":{"words":"Added Work","group":"g"}}));
+    assert_eq!(saved["action"], "addOn.save");
+    assert_eq!(saved["payload"]["undo"], json!({"window":1,"words":"Added Work","group":"g"}));
+    let run = ui(&s, "addOn.run", json!({"windowId":1,"live":[{"item":"invented"}]}));
+    assert_eq!(run["action"], "addOn.run");
+    assert!(run["payload"]["live"].as_array().unwrap().iter().all(|a| a["item"] != "invented"));
+    let close =
+        ui(&s, "closeTab", json!({"windowId":1,"tabId":"a","undo":{"words":"Closed a tab","group":"g","quiet":true}}));
+    assert_eq!(close["payload"]["undo"], json!({"window":1,"words":"","group":"g"}));
+}
+
+#[test]
 fn the_uis_requests_routed() {
     let (s, world, _) = session();
     set(&s, json!({ "shown": { "put": [[1, "a"]] }, "open": { "put": [["a", "app:com.a", null]] } }));
@@ -680,7 +694,7 @@ fn the_uis_requests_routed() {
             "{name}"
         );
     }
-    assert_eq!((crate::chat::NAMES.len(), crate::library::changes::NAMES.len()), (16, 8));
+    assert_eq!((crate::chat::NAMES.len(), crate::library::changes::NAMES.len()), (17, 8));
     for name in ["ask.other", "ai.key", "theme.turned"] {
         assert_eq!(ui(&s, name, json!({}))["route"], json!("perform"), "{name}: only those");
     }
@@ -866,7 +880,9 @@ fn what_a_window_draws_is_the_librarys_snapshot_with_the_open_items_as_tabs() {
     }
     let text = lib.lib.snapshot().text.clone();
     let picks = crate::library::picks::text(&lib.lib.state(), lib.lib.compare());
-    let commands = crate::library::commands::text(&lib.lib.state(), None, &[]);
+    // This session opens regular windows. Only a host that opted into private windows offers that command.
+    let platform = crate::library::commands::Platform { private_windows: false, ..Default::default() };
+    let commands = crate::library::commands::text_for(&lib.lib.state(), None, &[], platform);
     assert_eq!(
         s.state_text(&lib.lib, "", None),
         format!("{},{picks},{commands}}}", &text[..text.len() - 1]),

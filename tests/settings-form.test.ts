@@ -305,15 +305,18 @@ test('Settings: Margin.app\'s own keys (⌘L, ⌘D, ⌃1–9, ⌘1–9…) can b
   for (const [settings, platform] of [[{}, SAFARI], [{ smartAsk: false }, smart], [{ smartIntelligence: false }, smart]] as const)
     assert.equal(settingsFields(settings, platform).some((x) => x.id === 'askIntelligence'), false, 'no key for what isn\'t there');
   // Ask itself, and the theme's two: only where the app has them (`features.ask`, `features.themeChanges`) and says a key.
-  const later = { ...MAC_KEYS, defaults: { ...MAC_KEYS.defaults, 'edit-theme': 'Ctrl+Meta+KeyE', 'theme-changes': 'Ctrl+Shift+Meta+KeyE' } };
-  const all = byId(settingsFields({}, { ...SAFARI, ask: true, themeChanges: true, shortcuts: later }));
+  const earlier = { ...MAC_KEYS, defaults: { ...MAC_KEYS.defaults } };
+  delete earlier.defaults['edit-theme'];
+  delete earlier.defaults['theme-changes'];
+  const all = byId(settingsFields({}, { ...SAFARI, ask: true, themeChanges: true }));
   assert.deepEqual([all.askIntelligence, all.editTheme, all.themeChanges].map((x) => [x.label, x.value]), [['Ask', '⌃⌘I'], ['Edit the theme', '⌃⌘E'], ['Show the theme’s changes', '⌃⇧⌘E']]);
   assert.equal((saveField(all.editTheme, 'Alt+Meta+KeyE', {}) as Saved).payload.patch.appKeys.editTheme, 'Alt+Meta+KeyE');
-  for (const platform of [SAFARI, { ...SAFARI, shortcuts: later }, { ...SAFARI, themeChanges: true }]) {
+  for (const platform of [SAFARI, { ...SAFARI, shortcuts: earlier }, { ...SAFARI, themeChanges: true, shortcuts: earlier }]) {
     const ids = settingsFields({}, platform).map((x) => x.id);
     assert.ok(!ids.includes('editTheme') && !ids.includes('themeChanges'), 'off: no row');
   }
-  assert.equal(shortcutTaken('togglePin', 'Ctrl+Meta+KeyE', {}, MAC_KEYS), null, 'and its key is free');
+  assert.equal(shortcutTaken('togglePin', 'Ctrl+Meta+KeyE', {}, earlier), null, 'and its key is free');
+  assert.match(shortcutTaken('togglePin', 'Ctrl+Meta+KeyE', {}, MAC_KEYS)!, /Edit the theme/);
   // Taken: a numbered key's nine combinations count.
   assert.match(shortcutTaken('togglePin', 'Meta+Digit3', {}, MAC_KEYS)!, /already used for “Go to favorite, pin or tab 1–9”/);
   assert.equal(shortcutTaken('itemDigits', 'Meta+Digit4', {}, MAC_KEYS), null, 'its own');

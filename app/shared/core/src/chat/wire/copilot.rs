@@ -85,6 +85,9 @@ impl Wire for Copilot {
             if method != "session.event" {
                 return vec![];
             }
+            if json::string(v.pointer("/params/sessionId")).is_some_and(|id| id != self.session) {
+                return vec![];
+            }
             let event = v.pointer("/params/event").cloned().unwrap_or_default();
             let data = event.get("data").cloned().unwrap_or_default();
             return match json::string(event.get("type")) {
@@ -116,6 +119,7 @@ impl Wire for Copilot {
             };
         }
         match what {
+            "connect" if json::boolean(result.get("ok")) != Some(true) => vec![Heard::Trouble(Trouble::TooOld)],
             "connect" => {
                 out.push(self.call("auth.getStatus", json!({})));
                 vec![]
@@ -124,20 +128,38 @@ impl Wire for Copilot {
             "auth.getStatus" if json::boolean(result.get("isAuthenticated")) != Some(true) => {
                 vec![Heard::Trouble(Trouble::SignedOut)]
             }
+            "auth.getStatus" if self.setup.listing => {
+                out.push(self.call("models.list", json!({})));
+                vec![]
+            }
+            "models.list" => {
+                let models = crate::chat::models::listed(result.get("models").or(Some(&result)));
+                vec![Heard::Ready { plan: None, models }]
+            }
             "auth.getStatus" => {
                 let model = if self.setup.model.is_empty() { "auto" } else { &self.setup.model };
-                let p = json!({
+                let mut p = json!({
                     "sessionId": self.session, "model": model, "clientName": self.setup.app.to_lowercase(),
                     "systemMessage": { "mode": "replace", "content": self.setup.system },
                     "configDir": self.setup.home, "workingDirectory": self.setup.dir,
                     "tools": { "availableTools": [] }, "availableTools": [], "events": { "streaming": true }, "streaming": true,
                     "permissions": { "request": true }, "enableConfigDiscovery": false, "enableSessionStore": false,
+                    "enableSkills": false, "enableFileHooks": false, "enableHostGitOperations": false,
+                    "infiniteSessions": { "enabled": false }, "memory": { "enabled": false },
+                    "skipEmbeddingRetrieval": true, "envValueMode": "direct", "requestPermission": true,
                     "skills": { "enabled": false }, "mcp": { "servers": {}, "disabledServers": ["github-mcp-server", "githubiq"] },
                 });
+                if !self.setup.thinking.is_empty() {
+                    p["reasoningEffort"] = self.setup.thinking.clone().into();
+                }
                 out.push(self.call("session.create", p));
                 vec![]
             }
             "session.create" => {
+                let Some(id) = json::string(result.get("sessionId")).filter(|id| !id.is_empty()) else {
+                    return vec![Heard::Trouble(Trouble::TooOld)];
+                };
+                self.session = id.into();
                 self.ready = true;
                 if let Some(q) = self.waiting.take() {
                     out.push(self.prompt(&q));
@@ -145,7 +167,9 @@ impl Wire for Copilot {
                 if std::mem::take(&mut self.look) {
                     out.append(&mut self.usage());
                 }
-                vec![Heard::Ready { plan: None, models: vec![] }]
+                let mut ready = vec![Heard::Ready { plan: None, models: vec![] }];
+                ready.extend(super::reported(result.get("model")));
+                ready
             }
             "session.quota.refresh" => vec![Heard::Usage(limits(&result))],
             _ => vec![],
