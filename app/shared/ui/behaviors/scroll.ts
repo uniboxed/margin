@@ -8,11 +8,11 @@
 // position asked for that comes back after the user scrolled is dropped.
 // A space switched to starts from its top. A row brought in front within the
 // space by anything but a press on it (a key, the command bar, a tab opened)
-// is scrolled into sight, just enough (`follow`).
+// is scrolled into sight, just enough (`follow`), a favorite in a grid of its own that scrolls too.
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
-import { itemOfRow } from '../picks.ts';
+import { litRows, type LitRow } from './tab-keys.ts';
 
 const SAVE_MS = 150;
 
@@ -151,25 +151,28 @@ export function installScroll(rt: Rt) {
   let following: Timer | null = null; // the list on its way to it: its scroll events are Margin's
   const endFollow = () => { clearTimeout(following); following = null; };
   rt.listen(container, 'pointerdown', (e: PointerEvent) => { if (e.target instanceof Node && list()?.contains(e.target)) touched = Date.now(); }, { capture: true, passive: true });
-  // The shown row's identity: a split's, a pin's, or a tab's item (the same before and after it opens). Null: New Tab, or
-  // one that isn't drawn here (a favorite's page, a pin in a folder that's closed).
-  function frontRow(vm: ViewModel): { key: string, id: string | number } | null {
-    const row = vm.space.rows.find((r) => r.active) ?? vm.space.pinnedFlat.find((r): r is typeof r & { kind: 'pin' } => r.kind === 'pin' && r.active);
-    if (!row) return null;
-    return { key: row.kind === 'tab' ? `tab:${itemOfRow(rt.state, row.id) ?? row.id}` : `${row.kind}:${row.id}`, id: row.id };
+  // The shown row's identity: a split's, a favorite's, a pin's, or a tab's item (the same before and after it opens); the
+  // one the tab keys landed on, where two are shown (a pin whose page is a split's pane). Null: New Tab, or a page with no row.
+  function frontRow(vm: ViewModel): LitRow | null {
+    const lit = litRows(vm, rt.state), landed = rt.behaviors.tabKeys?.landed();
+    return lit.find((r) => r.key === landed) ?? lit[0] ?? null;
   }
   function follow(vm: ViewModel) {
     const row = frontRow(vm);
     // (A space switched to: from its top, its row noted once it's drawn in front.)
     if (front?.space !== vm.space.id) { front = { space: vm.space.id, row: row?.key ?? null }; return; }
     if (!row || front.row === row.key) return;
-    const was = front.row;
+    const was = front.row, keys = rt.behaviors.tabKeys, byKey = keys?.landed() === row.key;
     front.row = row.key;
-    if (was == null) return;
-    if (Date.now() - touched < 600 || rt.behaviors.drag?.active() || rt.behaviors.swipe?.busy?.()) return;
-    const el = list();
-    const at = el && view.marked('m-drag').find((r) => el.contains(r) && view.subjectOf(r)?.id === row.id && !r.classList.contains('m-drag-ghost')) as HTMLElement | undefined;
-    if (!el || !at?.offsetHeight) return;
+    // (By a key the row is always followed: from a page with no row, and just after a scroll of the person's too.)
+    if ((was == null || Date.now() - touched < 600) && !byKey) return;
+    if (rt.behaviors.drag?.active() || rt.behaviors.swipe?.busy?.()) return;
+    // (At once while the keys go on: a smooth scroll begun again at each press never gets there.)
+    const behavior = (byKey && keys.running()) || rt.win.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+    const el = list(), rows = view.marked('m-drag').filter((r) => view.subjectOf(r)?.id === row.id && !r.classList.contains('m-drag-ghost')) as HTMLElement[];
+    const at = el && rows.find((r) => el.contains(r));
+    if (!at) { for (const r of rows) reveal(r, behavior); return; }
+    if (!at.offsetHeight) return;
     // (Its place as laid out: it may still be moving there.)
     let y = 0;
     let n: Element | null = at;
@@ -182,7 +185,25 @@ export function installScroll(rt: Rt) {
     const to = y < el.scrollTop + above ? y - room - above : y + height + room + below - el.clientHeight;
     endFollow();
     following = setTimeout(endFollow, 700);
-    el.scrollTo({ top: Math.max(0, to), behavior: rt.win.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    el.scrollTo({ top: Math.max(0, to), behavior });
+  }
+  // A row outside the list (a favorite): into sight in whatever it's scrolled by, either way, up to the theme's root, with
+  // a little of what's past it (the grid's own padding at an end).
+  const EDGE = 8;
+  function reveal(row: HTMLElement, behavior: ScrollBehavior) {
+    const root = view.rootElement();
+    for (let box = row.parentElement; box && root?.contains(box) && box !== root; box = box.parentElement) {
+      const wide = box.scrollWidth - box.clientWidth > 1, tall = box.scrollHeight - box.clientHeight > 1;
+      if (!wide && !tall) continue;
+      const css = rt.win.getComputedStyle(box);
+      if (!/auto|scroll/.test(`${css.overflowX} ${css.overflowY}`)) continue;
+      const r = row.getBoundingClientRect(), b = box.getBoundingClientRect();
+      const left = b.left + box.clientLeft + (parseFloat(css.scrollPaddingLeft) || 0), right = b.left + box.clientLeft + box.clientWidth - (parseFloat(css.scrollPaddingRight) || 0);
+      const top = b.top + box.clientTop + (parseFloat(css.scrollPaddingTop) || 0), bottom = b.top + box.clientTop + box.clientHeight - (parseFloat(css.scrollPaddingBottom) || 0);
+      const dx = !wide ? 0 : r.left < left ? r.left - left - EDGE : r.right > right ? Math.min(r.right - right + EDGE, r.left - left) : 0;
+      const dy = !tall ? 0 : r.top < top ? r.top - top - EDGE : r.bottom > bottom ? Math.min(r.bottom - bottom + EDGE, r.top - top) : 0;
+      if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) box.scrollBy({ left: dx, top: dy, behavior });
+    }
   }
 
   // Scroll events don't bubble: listened for in the capture phase.

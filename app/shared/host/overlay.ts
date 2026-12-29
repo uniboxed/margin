@@ -40,8 +40,8 @@ import { briefKey, previewReply, calendarReply, briefActivity } from '../ui/brie
 import { chromeRects, cornerFill, createAppHost, hitRects, sidebarFixed } from '../ui/host-app.ts';
 import type { Geometry } from '../ui/host.ts';
 import { createAppNotices, createGestureFeedback, gestureInsets } from '../ui/app-feedback.ts';
-import { describeSwitchRun, pickNavTab } from '../../../extension/shared/switching.ts';
-import { cycleSpace, cycleTab } from '../../../extension/shared/view.ts';
+import { describeSwitchRun } from '../../../extension/shared/switching.ts';
+import { cycleSpace } from '../../../extension/shared/view.ts';
 import { pickBridge } from '../ui/overlay-bridge.ts';
 import { createMaterials } from './materials.ts';
 import { numberedAction, numberedRows, togglePin } from '../ui/shortcut-targets.ts';
@@ -108,45 +108,6 @@ const gestures = createGestureFeedback({
   // A gesture just shown comes in from nothing (its badge out of sight), then follows the fingers.
   progress: (value, fresh) => { if (fresh) gestureMotion.to(0, true); gestureMotion.to(value); },
 });
-// ---- next/previous tab by the app's keys: highlighted here at once ---------------------------------------------
-// The app hands this page ⌘⌥↓/↑ (whatever Settings has) (app/platforms/macos/shell/ShellHostedGlue.swift runHosted): the
-// target is worked out here by the order rule (shared/view.ts cycleTab: the order the sidebar shows, wrapping), each
-// press going on from the one before for a moment (NAV_CHAIN_MS), else from the tab in front, and picked at once.
-// A held key repeats faster than a highlight is drawn (reported 2026-11-08: "when i stop holding it, it still keeps
-// moving"): the presses that come are added up and taken once a frame, one pick for where they end, so none wait in
-// line and it stops as the key is let go.
-let localNav = (null as { tabId: number | string, at: number } | null);
-let navSteps = 0;
-let navFrame = 0;
-let navTimer = (0 as any);
-function navTab(action: 'next-tab' | 'prev-tab') {
-  navSteps += action === 'next-tab' ? 1 : -1;
-  if (navFrame) return;
-  navFrame = requestAnimationFrame(flushNav);
-  navTimer = setTimeout(flushNav, 50); // (no frames off screen)
-}
-function flushNav() {
-  cancelAnimationFrame(navFrame);
-  clearTimeout(navTimer);
-  navFrame = 0;
-  const steps = navSteps;
-  navSteps = 0;
-  if (!steps) return;
-  const dir = steps > 0 ? 1 : -1;
-  const state = (host?.getState() as any);
-  const windowId = host?.windowId;
-  // Margin's own window (it owns the items: margin-core's library): nothing in front yet, the first (or last) of the
-  // space's rows; the item picked shown as a sidebar pick is (`tab.activate`: an app or a web item). A page that isn't
-  // Margin's own window has no keys of Margin's (a copy's own next/previous went in the TS copy's retirement, step f).
-  if (!runtime || !Number.isInteger(windowId) || !host?.appWindow) return;
-  let target = pickNavTab(state, (windowId as number), localNav, dir, cycleTab);
-  if (target === undefined && state) target = cycleTab(state, (windowId as number), null, dir);
-  for (let i = 1; i < Math.abs(steps) && target != null; i++) target = cycleTab(state, (windowId as number), target, dir);
-  if (target == null) return;
-  localNav = { tabId: target, at: Date.now() };
-  runtime.dispatch('tab.activate', target, 'behavior');
-}
-
 // ---- what took long here (Margin.app's log: npm run log:app) --------------------------
 // Lasting and quiet: a piece of work over SLOW_MS (the app's word handled, a
 // measure of the slot or of what's over it), a key or a press not drawn
@@ -1924,14 +1885,17 @@ function onMessage(msg: any) {
       // The app's keys (app/platforms/macos/shell/Shortcuts.swift, following the Settings shortcuts). None while the
       // start screen is up (Margin's default browser getting ready: nothing of Margin's usable yet).
       if (host?.pageStarting) return;
+      const tabKey = msg.name === 'next-tab' ? 1 : msg.name === 'prev-tab' ? -1 : null;
+      if (!tabKey) runtime?.tabKeys.drop(); // (any other key ends a run of those)
       if (runtime?.selectionCommand(msg.name)) return;
-      if (msg.name === 'palette') {
+      // Next or previous tab: the row it goes to is worked out in the page, highlighted at once (ui/behaviors/tab-keys.ts).
+      if (tabKey) runtime?.tabKeys.press(tabKey, msg.repeat === true);
+      else if (msg.name === 'palette') {
         if (runtime?.paletteOpen) runtime.closePalette();
         else if (runtime) openPaletteTimed(runtime.paletteKeyOptions(), 'the app\'s key');
       } else if (msg.name === 'toggle-sidebar') runtime?.sidebar.toggle();
       // ⌃⌘F, in an app Margin holds too, and the View menu's Full Page: as the window's third button.
       else if (msg.name === 'full-page') runtime?.dispatch('window.fullscreen', undefined, 'behavior');
-      else if (msg.name === 'next-tab' || msg.name === 'prev-tab') navTab(msg.name);
       // Margin's own window: the next or previous space (the copy picks it over a browser: background/navigation.ts).
       else if ((msg.name === 'next-space' || msg.name === 'prev-space') && host?.appWindow) {
         const state = (host.getState() as any);
@@ -2021,6 +1985,7 @@ function onMessage(msg: any) {
       runtime?.pointerLeft({ x: Number(msg.x), y: Number(msg.y) });
       return;
     case 'pressOutside':
+      runtime?.tabKeys.drop();
       leaveHover();
       runtime?.resetDrag();
       runtime?.clearSelection();

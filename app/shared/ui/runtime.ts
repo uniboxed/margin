@@ -75,6 +75,7 @@ import { installScroll } from './behaviors/scroll.ts';
 import { installSwipe } from './behaviors/swipe.ts';
 import { installPress } from './behaviors/press.ts';
 import { installTabSelection } from './behaviors/tab-selection.ts';
+import { installTabKeys } from './behaviors/tab-keys.ts';
 import { installSettings } from './behaviors/settings.ts';
 import { installEmpty } from './behaviors/empty.ts';
 import { frontRow } from './shortcut-targets.ts';
@@ -145,6 +146,10 @@ export type Rt = {
   ownTab: () => number | null,
   frontTab: () => number | null,
   switchSpace: (spaceId: string, payload: Record<string, any>) => Promise<any> | null,
+  /** The space asked of the app for this window, else the one shown (a slide keeps the one it leaves shown meanwhile). */
+  readonly spaceAsked: string | null,
+  /** A row highlighted with nothing asked for (null: none): the tab keys going past it (behaviors/tab-keys.ts). True: a change. */
+  pass(row: Front | null, draw?: boolean): boolean,
   holdSpace(spaceId: string, ms: number): void,
   switching: ReturnType<typeof createSwitching>,
   readonly lastToggle: { folderId: string, wasOpen: boolean, at: number } | null,
@@ -280,6 +285,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // the state (`front`) is the UI state's, as the last viewState worked it out.
   const intents = createIntents({ onChange: () => { if (!destroyed) render(); } });
   let front: Front | null = null;
+  // A row only stood on, with nothing asked for: the tab keys going past it (ui/behaviors/tab-keys.ts). In front of all
+  // the rest while it's set, a switch under way too.
+  let passing: Front | null = null;
   // Re-drawn when the soonest of them runs out.
   let expiryTimer: Timer | null = null;
   function expireLater() {
@@ -366,6 +374,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     onFailed: () => { if (!destroyed) onSwitchFailed?.(); },
     doc,
     front: stays ? () => { const id = frontTab(); const mid = id != null ? host.getState()?.tabs?.[id]?.mid : null; return mid && mid === ui.switchingTo ? mid : id; } : null,
+    passes: (id) => typeof id === 'number' && intents.passes(host.getState()?.tabs?.[id]),
     onRun: stays && onSwitchRun ? (run) => { if (!destroyed) onSwitchRun(run); } : null,
   });
 
@@ -434,7 +443,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     theme: themeInfo,
     themeComing: waiting,
     justShown: (firstRender || Date.now() - lastShownAt < JUST_SHOWN_MS) && switchAskedAt <= lastShownAt,
-    front,
+    ...(passing ? { switchingTo: null, opening: null } : {}),
+    front: passing ?? front,
   });
 
   // The shown space's background (M2.9: ui/background.ts): Margin's layer under the theme, cut out of the page card at
@@ -1852,14 +1862,18 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (SWITCH_REQUESTS.has(type)) switchAskedAt = Date.now();
     const request = type === 'setSpace' ? askSpace(payload) : host.send(type, payload);
     const state = (host.getState() as any);
+    // (A favorite's page of another space comes to the one shown, in Margin's own window: a switch to it would draw that
+    // space's list on the way, so the favorite is drawn in front instead, as one with no page.)
+    const favoriteTab = (id: number | null) => (id == null || !host.appWindow || id === frontTab() || !vm?.space.id || state.tabSpace?.[id] === vm.space.id ? id : null);
     const target = type === 'activateTab' ? payload.tabId
       : type === 'openPin' && state ? V.pinTabId(state, payload.pinId, payload.windowId ?? windowId())
-      : type === 'openFavorite' && state ? V.favoriteTabId(state, payload.favoriteId, payload.windowId ?? windowId())
+      : type === 'openFavorite' && state ? favoriteTab(V.favoriteTabId(state, payload.favoriteId, payload.windowId ?? windowId()))
       : opensNewTab(type, payload) ? NEW_TAB : null;
     if (Number.isInteger(target) || typeof target === 'string') {
       // Back to the tab in front: a switch away still under way ends, or, in
-      // a chain on screen, goes on to it (shared/switching.ts toFront).
-      if (target === frontTab()) switching.toFront(target, request);
+      // a chain on screen, goes on to it (shared/switching.ts toFront). (A pin or favorite being opened may still come
+      // in front on the way: a switch to it then, held till that's past.)
+      if (target === frontTab() && !intents.list().some((i) => i.kind === 'open')) switching.toFront(target, request);
       else if (target !== ui.switchingTo) switching.start(target, request);
     } else if (type === 'openPin' && state) {
       // A pin with no tab yet: the switch has nothing to highlight, so the pin is drawn in front (ui/intents.ts).
@@ -1867,6 +1881,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (pin) {
         switching.end();
         intents.open(pin, payload.windowId ?? windowId(), request);
+      }
+    } else if (type === 'openFavorite' && state) {
+      const favorite = state.favorites?.find((f: { id: string }) => f.id === payload.favoriteId);
+      if (favorite) {
+        switching.end();
+        intents.openFavorite(favorite, payload.windowId ?? windowId(), request);
       }
     }
     return request;
@@ -1939,6 +1959,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // True or false (ran, or not), a request's answer to come (tab.move), or a behavior's own.
   function dispatch(name: string, arg: any, origin: 'theme' | 'behavior' | 'menu' = 'theme', info: any = null): unknown {
     if (destroyed) return false;
+    behaviors.tabKeys?.acted();
     // (A preview's card up: the address is its page's, and so is what goes with it, the key that copies it too.)
     if ((origin === 'theme' || (origin === 'behavior' && name === 'tab.copyUrl')) && vm?.address.preview && (arg == null || arg === '')) name = IN_CARD[name] ?? name;
     // (One button for both: what it shows is what it does.)
@@ -2545,6 +2566,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     viewState: () => viewState(host.getState()),
     setUi, selectPalette, render, dispatch, send, refuse, warn, runQuery, showToast, hideToast, openPaletteAsKey, openAddress, runCard, loaderScheme, followScheme,
     windowId, ownTab, frontTab, switchSpace,
+    get spaceAsked() { return spaceAsked ?? vm?.space?.id ?? null; },
+    pass(row: Front | null, draw = true) {
+      if (row === passing) return false;
+      passing = row;
+      if (draw) render();
+      return true;
+    },
     /** Space `spaceId` kept shown for `ms`, whatever the state says meanwhile (a swipe's slide coming in). */
     holdSpace(spaceId: string, ms: number) {
       pending.hold = typeof spaceId === 'string' ? { spaceId, until: Date.now() + Math.max(0, ms) } : null;
@@ -2628,6 +2656,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     boosts: installBoosts(rt),
     easels: installEasels(rt),
     drag: installDrag(rt),
+    // (Before the scroll, which brings the row they land on into sight.)
+    tabKeys: installTabKeys(rt),
     scroll: installScroll(rt),
     swipe: installSwipe(rt),
     empty: installEmpty(rt),
@@ -2760,6 +2790,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
      *  address of what's in front (⌘L). */
     openPalette: ({ newTab = false, query = '', selectAll = false, address = false, split = false }: { newTab?: boolean, query?: string, selectAll?: boolean, address?: boolean, split?: boolean } = {}) =>
       (address ? openAddress() : local('palette.open', { newTab, query, selectAll, split }, null)),
+    /** The next/previous-tab keys, as the app hands them on (behaviors/tab-keys.ts); `drop`: something else came between. */
+    tabKeys: {
+      press: (dir: 1 | -1, repeat: boolean) => behaviors.tabKeys.press(dir, repeat),
+      drop: () => behaviors.tabKeys.acted(),
+    },
     closePalette: () => { if (ui.palette.open) local('palette.close', undefined, null); },
     get paletteOpen() { return !!ui.palette.open; },
     /** A download as the app says it (host/overlay.ts `download`). */
