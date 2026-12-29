@@ -1,1 +1,74 @@
+/* A new tab: the machine itself, larger, in the page's middle. */
+.teenage-engineering .launcher { display: flex; flex-direction: column; align-items: center; gap: 1px; box-sizing: border-box; height: 100%; padding: 7vh 20px 48px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; background: var(--k-page); color: var(--k-fg); font: 400 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
+.teenage-engineering .launcher > * { position: relative; flex: none; box-sizing: border-box; width: min(640px, 100%); background: var(--face); box-shadow: var(--tile); }
+.teenage-engineering .launcher > :first-child { border-radius: 8px 8px 0 0; }
+.teenage-engineering .launcher > :last-child { border-radius: 0 0 8px 8px; box-shadow: var(--tile), 0 3px 0 1px var(--seam), 0 26px 50px -18px rgb(0 0 0 / 45%); }
+.teenage-engineering .launcher > :only-child { border-radius: 8px; }
+.teenage-engineering .te-front { height: 184px; overflow: hidden; background: var(--glass); color: var(--glass-ink); box-shadow: var(--tile), var(--glass-edge); }
+.teenage-engineering .te-date { position: absolute; top: 18px; left: 22px; color: var(--glass-dim); font: 500 13px/16px var(--tech); }
+.teenage-engineering .te-now { position: absolute; left: 20px; bottom: 34px; font: 300 66px/76px var(--seg); white-space: nowrap; }
+.teenage-engineering .te-art { position: absolute; top: 22px; right: 14px; width: 220px; height: 120px; fill: none; stroke-width: 1.25; }
+.teenage-engineering .te-art .b { stroke: #58a6ff; }
+.teenage-engineering .te-art .o { stroke: #dfae4c; }
+.teenage-engineering .te-art .g { stroke: #8d8c93; }
+.teenage-engineering .te-art .r { stroke: var(--glass-lit); }
+.teenage-engineering .te-front .te-scale { left: 22px; right: 22px; bottom: 12px; }
+@media (max-width: 760px), (max-height: 620px) {
+  .teenage-engineering .launcher { padding-top: 4vh; }
+  .teenage-engineering .te-front { height: 132px; }
+  .teenage-engineering .te-now { font-size: 50px; line-height: 50px; }
+  .teenage-engineering .te-art { top: 14px; width: 154px; height: 84px; }
+}
+.teenage-engineering .te-front { container-type: inline-size; }
+@container (max-width: 590px) { .teenage-engineering .te-art { display: none; } }
+/* (The command bar over it is the display then; the time stays, printed on the page.) */
+.teenage-engineering .launcher.typing > * { visibility: hidden; }
+.teenage-engineering .launcher.typing .te-now { visibility: visible; left: 0; right: 0; bottom: auto; top: 10px; color: var(--k-fg); text-align: center; }
+.teenage-engineering .launcher .search-field { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; height: 64px; padding: 0 10px 0 6px; }
+.teenage-engineering .launcher .search-field svg.k-i { justify-self: center; width: 22px; height: 22px; }
+.teenage-engineering .launcher-query { box-sizing: border-box; width: 100%; min-width: 0; height: 42px; padding: 0 14px; border: 0; border-radius: 4px; background: var(--k-field); box-shadow: var(--down); color: inherit; caret-color: var(--on); font: 400 17px/24px var(--k-font); outline: none; }
+.teenage-engineering .launcher-query:focus { box-shadow: var(--down), 0 0 0 1.5px var(--k-fg); }
+.teenage-engineering .launcher-query::placeholder { color: var(--k-muted); opacity: 1; text-transform: lowercase; }
+.teenage-engineering .launcher h2 { margin: 0; padding: 0 0 10px; line-height: 20px; }
+.teenage-engineering .launcher h1 { margin: 0; padding: 0 0 12px; font-size: 26px; font-weight: 300; line-height: 32px; text-transform: lowercase; }
+.teenage-engineering :is(.te-label, .group-label > span) { display: inline-block; padding: 0 8px 1px; border-radius: 3px; background: var(--k-fg); color: var(--face); font-size: 13px; font-weight: 500; line-height: 20px; text-transform: lowercase; }
+.teenage-engineering .launcher ul { margin: 0; padding: 0; list-style: none; }
+.teenage-engineering .launcher :is(.pins-tiles, .archive-section, .settings) { padding: 14px 16px 16px; }
+.teenage-engineering .pin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 12px 8px; counter-reset: te-fav; }
+.teenage-engineering .launcher .tile { display: block; color: inherit; font-size: 13px; line-height: 18px; text-decoration: none; counter-increment: te-fav; }
+.teenage-engineering .launcher .tile-face { position: relative; display: grid; place-items: center; height: 64px; margin-bottom: 6px; border-radius: 5px; background: var(--pad-key); box-shadow: var(--pad-up); }
+.teenage-engineering .launcher .tile-face::before { content: counter(te-fav); position: absolute; top: 4px; left: 8px; color: #d3d1cd; font: 500 11px/13px var(--tech); }
+.teenage-engineering .launcher .tile:hover .tile-face { background: var(--pad-hover); }
+.teenage-engineering .launcher .tile:active .tile-face { transform: translateY(1px); box-shadow: var(--pad-down); }
+.teenage-engineering .launcher .tile .avatar { width: 24px; height: 24px; margin: 0; }
+.teenage-engineering .launcher .tile .avatar.app { width: 34px; height: 34px; }
+.teenage-engineering .launcher .tile .avatar.letter { border-radius: 4px; font-size: 13px; }
+.teenage-engineering .launcher .tile .title { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.teenage-engineering .archive-list { counter-reset: te-track; border-top: 1px solid var(--k-line); }
+.teenage-engineering .launcher :is(.archive-row, .settings-summary) { display: flex; align-items: center; gap: 11px; box-sizing: border-box; width: 100%; height: 34px; padding: 0 8px; border-bottom: 1px solid var(--k-line); color: inherit; font: inherit; text-align: left; text-decoration: none; }
+.teenage-engineering .launcher .archive-row { counter-increment: te-track; }
+.teenage-engineering .launcher .archive-row::before { content: counter(te-track, decimal-leading-zero); flex: none; width: 18px; color: var(--k-muted); font: 500 11px/14px var(--tech); }
+.teenage-engineering .launcher .settings-summary { border: 0; }
+.teenage-engineering .launcher :is(.archive-row, .settings-summary):hover { background: var(--k-hover); }
+.teenage-engineering .launcher :is(.archive-row, .settings-summary):active { background: var(--k-press); }
+.teenage-engineering .launcher :is(.tile, .archive-row, .settings-summary, .archive-more):focus-visible { outline: var(--focus); outline-offset: -1px; }
+.teenage-engineering .launcher .archive-row .avatar { flex: none; width: 16px; height: 16px; margin: 0; }
+.teenage-engineering .launcher .archive-row .avatar.app { width: 22px; height: 22px; margin: -3px; }
+.teenage-engineering .launcher .archive-row .avatar.letter { border-radius: 3px; font-size: 10.5px; }
+.teenage-engineering .launcher :is(.archive-row, .settings-summary) .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.teenage-engineering .launcher .settings-summary .title { text-transform: lowercase; }
+.teenage-engineering .launcher .when { flex: none; color: var(--k-muted); font: 500 12px/16px var(--tech); }
+.teenage-engineering .launcher .archive-more { height: 30px; margin-top: 12px; padding: 0 14px; border-radius: 4px; background: var(--key); box-shadow: var(--up); color: inherit; font-size: 13px; text-transform: lowercase; }
+.teenage-engineering .launcher .archive-more:hover { background: var(--key-hover); }
+.teenage-engineering .launcher .archive-more:active { background: var(--k-press); box-shadow: var(--down); }
+.teenage-engineering .launcher .settings-summary svg.k-i { flex: none; width: 18px; height: 18px; }
+.teenage-engineering .launcher .settings.open .turn { transform: rotate(90deg); }
+.teenage-engineering .launcher .settings-slot:not(:empty) { display: block; padding-top: 10px; }
+@media (prefers-contrast: more) { .teenage-engineering .te-art { display: none; } }
 
+/* The Brief: a sheet of the manual, its name large and light. */
+.teenage-engineering .brief-page { box-sizing: border-box; height: 100%; overflow: hidden auto; overscroll-behavior: none; padding: 0 clamp(16px, 5%, 48px) 48px; background: var(--k-page); color: var(--k-fg); font: 400 15px/22px var(--k-font); -webkit-font-smoothing: antialiased; }
+.teenage-engineering .brief-page > * { max-width: 720px; margin-inline: auto; }
+.teenage-engineering .page-head { padding: 44px 0 24px; }
+.teenage-engineering .page-head h1 { margin: 0; font-size: 40px; font-weight: 300; line-height: 46px; }
+.teenage-engineering .page-head p { margin: 6px 0 0; color: var(--k-muted); font: 500 13px/18px var(--tech); }

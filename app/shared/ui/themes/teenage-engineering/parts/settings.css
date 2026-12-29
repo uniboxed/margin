@@ -1,1 +1,34 @@
-
+/* Settings: a manual's index. Its parts are numbered lines down the side, the open one a black bar; its name stands large and
+   light over its settings. */
+.teenage-engineering .settings-page { display: grid; grid-template-columns: 232px minmax(0, 1fr); box-sizing: border-box; height: 100%; overflow: hidden; background: var(--k-page); color: var(--k-fg); font: 400 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
+.teenage-engineering .settings-nav { display: flex; flex-direction: column; min-height: 0; padding: 26px 0 20px 24px; }
+.teenage-engineering .settings-title { margin: 0; padding: 0 0 16px; font-size: 26px; font-weight: 300; line-height: 32px; text-transform: lowercase; }
+.teenage-engineering .settings-search { display: flex; align-items: center; gap: 9px; box-sizing: border-box; height: 34px; margin-bottom: 14px; padding: 0 10px; border-radius: 4px; background: var(--k-field); box-shadow: var(--down); }
+.teenage-engineering .settings-search:focus-within { box-shadow: var(--down), 0 0 0 1.5px var(--k-fg); }
+.teenage-engineering .settings-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; caret-color: var(--on); font: inherit; }
+.teenage-engineering .settings-search input::placeholder { color: var(--k-muted); opacity: 1; text-transform: lowercase; }
+.teenage-engineering .settings-search svg.k-i { flex: none; width: 18px; height: 18px; }
+.teenage-engineering .settings-categories { min-height: 0; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; list-style: none; counter-reset: te-part; }
+.teenage-engineering .settings-category { display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; height: 35px; padding: 0 9px 0 7px; background: light-dark(#d8d7d3, #1e1e20); box-shadow: inset 0 -1px 0 var(--k-page); color: inherit; font: inherit; text-align: left; counter-increment: te-part; }
+.teenage-engineering .settings-category::before { content: counter(te-part); flex: none; width: 20px; border-radius: 10px; background: var(--k-fg); color: var(--k-page); font: 700 11px/20px var(--tech); text-align: center; }
+.teenage-engineering .settings-category:hover { background: light-dark(#cfcec9, #2a2a2d); }
+.teenage-engineering .settings-category:active { background: var(--k-press); }
+.teenage-engineering .settings-category.selected { background: var(--k-select); color: var(--k-select-fg); }
+.teenage-engineering .settings-category.selected::before { background: var(--on); color: var(--on-ink); }
+.teenage-engineering .settings-category:focus-visible { outline: var(--focus); outline-offset: -2px; }
+.teenage-engineering .settings-category.selected:focus-visible { outline-color: var(--on); }
+.teenage-engineering .category-icon { order: 2; flex: none; }
+.teenage-engineering .settings-category svg.k-i { display: block; width: 18px; height: 18px; }
+.teenage-engineering .category-label { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-transform: lowercase; }
+.teenage-engineering .settings-pane { min-height: 0; padding: 26px 32px 48px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; }
+.teenage-engineering .settings-pane > * { max-width: 680px; }
+.teenage-engineering .pane-head { margin: 0 0 24px; }
+.teenage-engineering .pane-title { margin: 0; font-size: 40px; font-weight: 300; line-height: 46px; text-transform: lowercase; }
+.teenage-engineering .pane-help { margin: 6px 0 0; color: var(--k-muted); font-size: 14px; }
+@media (max-width: 720px) {
+  .teenage-engineering .settings-page { display: block; overflow-y: auto; scrollbar-width: none; }
+  .teenage-engineering .settings-nav { padding: 18px 18px 0; }
+  .teenage-engineering .settings-categories { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 1px; }
+  .teenage-engineering .settings-pane { padding: 22px 18px 40px; overflow: visible; }
+}
+@media (prefers-contrast: more) { .teenage-engineering .settings-category.selected { outline: 2px solid var(--k-fg); outline-offset: -2px; } }

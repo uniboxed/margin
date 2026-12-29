@@ -1,15 +1,15 @@
-  <!-- Settings (Margin's form: its fields, words and inputs are Margin's; this lays them out): a card for each group, a
-       row for each field, its name and what it does at the left, its control at the right. -->
+  <!-- Settings (Margin's form: its fields, words and inputs are Margin's; this lays them out): a tile for each group under its
+       label, its settings under one another with a hairline between. -->
   <template m-part="settings">
     <div class="settings-form">
       <m-for each="settingsForm.groups" as="g">
         <section class="setting-group" m-attr:data-group="{{g.id}}">
-          <m-if test="g.hasLabel"><h3 class="group-label">{{g.label}}</h3></m-if>
+          <m-if test="g.hasLabel"><h3 class="group-label"><span>{{g.label}}</span></h3></m-if>
           <m-if test="g.hasFields">
             <div class="setting-rows">
               <m-for each="g.fields" as="f">
                 <m-if test="f.isInfo">
-                  <p class="setting info" m-class:ready="{{f.isReady}}"><m-if test="f.isReady"><!-- icon: check --><svg class="ready-mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor" stroke="none"></circle><path stroke="#fff" stroke-width="1.7" d="m5 8.2 2.1 2.1L11 6.2"></path></svg></m-if><span>{{f.label}}</span></p>
+                  <p class="setting info" m-class:ready="{{f.isReady}}"><m-if test="f.isReady"><!-- icon: check --><svg class="ready-mark"></svg></m-if><span>{{f.label}}</span></p>
                   <m-else>
                     <m-if test="f.isButton">
                       <div class="setting" m-class:joined="{{f.joined}}">
