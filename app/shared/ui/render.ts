@@ -244,7 +244,7 @@ m-launcher .brief-page{height:100%;box-sizing:border-box;overflow:auto;overscrol
 m-launcher .brief-page>*{max-width:680px;margin-inline:auto}
 m-launcher .brief-page header span{font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
 m-launcher .brief-page h1{margin:5px 0 22px;font-size:clamp(32px,5vw,54px);line-height:1.1;letter-spacing:-.035em}
-m-launcher .brief-page .settings-form .setting-group{border-top:1px solid color-mix(in srgb,currentColor 16%,transparent);padding-top:20px;margin:24px 0 10px;font-size:17px;font-weight:600}
+m-launcher .brief-page .settings-form .setting-group{margin:26px 0 0}
 m-launcher .brief-page .settings-form .actions{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px;margin:10px 0}
 m-launcher .brief-page .settings-form .actions button{max-width:100%;padding:6px 12px;white-space:normal;overflow-wrap:anywhere;text-align:start;color:inherit}
 m-launcher .brief-page .settings-form .actions .help{flex:1 1 200px;margin:0;line-height:1.5}

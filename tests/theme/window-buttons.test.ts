@@ -173,9 +173,19 @@ for (const [name, engine] of ENGINES) {
       await page.mouse.click(out.x, out.y);
       assert.deepEqual(await page.evaluate(async () => { await T.rtFrames(3); return T.rtLayouts().at(-1)!; }), kept, 'back by the sidebar\'s button');
       // (With Margin round the page the top edge is the page's own.)
+      const left = (x: number, y: number) => page.evaluate(([px, py]) => { T.rtPointerLeft(px, py); }, [x, y]);
       await point(700, 0);
+      await left(700, -12);
       await page.evaluate(() => T.rtFrames(3));
       assert.equal(await page.evaluate(() => __rt.runtime.ui.sidebar), null);
+      // Where the menu bar keeps a strip of the display over the window, the edge is in that: the pointer went up out of the window.
+      await page.evaluate(() => { T.rtDispatch('window.fullscreen'); });
+      await point(700, 300);
+      await left(700, 1100);
+      await page.evaluate(() => T.rtFrames(3));
+      assert.equal(await page.evaluate(() => __rt.runtime.ui.sidebar), null, 'not by another edge');
+      await left(700, -12);
+      await page.waitForFunction(() => __rt.runtime.ui.sidebar === 'peek');
     }));
 
     await t.test('a theme that says only where they are: Margin\'s plain ones there, in its own ink', () => open(() => null, async (page) => {

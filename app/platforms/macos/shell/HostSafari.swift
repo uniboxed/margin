@@ -311,6 +311,16 @@ extension HostEngine {
         }
     }
 
+    // A window that came as the others' toolbars were being taken out lost its own with them, and nobody was told. Seen as it's
+    // asked for, before anything is covered for it: the first split since Margin's start, that window its second pane's, had
+    // the page before gone, bare ground and loaders over all of it for 0.2 s, for nothing (filmed, 2026-12-29).
+    func seesBare(_ ids: [HostID]) async {
+        guard let run = safari, run.pinned, !run.lends else { return }
+        for h in ids.compactMap({ hosts[$0] }) where h.isSafari && !h.bare {
+            if await run.ax.safariHead(pid: h.pid, window: h.window)?.toolbar == false, hosts[h.id] === h { h.bare = true }
+        }
+    }
+
     // A page's window read once more after its first show: one with a toolbar all the same is made again as soon as no page
     // is seen (`makeAhead`).
     func checkBare(_ list: [Host]) async {

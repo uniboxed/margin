@@ -32,6 +32,8 @@ export const FLASH_MS = 1200;
 /** Out by the top edge of a page that's alone: the sidebar can be a way off from there. */
 export const TOP_HIDE_MS = 1500;
 const TOP_PX = 2;
+/** The strip over a window that fills the rest of the display (the menu bar's, beside the camera), at its highest. */
+const STRIP_PX = 60;
 
 export function installPeek(rt: Rt) {
   const { view, win, container } = rt;
@@ -174,6 +176,8 @@ export function installPeek(rt: Rt) {
       else scheduleHide();
     },
     pageLeft({ x, y }: { x: number, y: number }) {
+      // (Where the menu bar keeps a strip over the window, the display's top edge is in that, out of the window: gone up into it.)
+      if (rt.ui.fullPage === true && y < 0 && y >= -STRIP_PX && x >= 0 && x <= size().width) return void show(true);
       if (reason === 'hover' && !atEdge(x, y)) scheduleHide();
     },
     showFor,

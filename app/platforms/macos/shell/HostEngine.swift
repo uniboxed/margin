@@ -763,7 +763,7 @@ final class HostEngine {
             let above = min(h.card ? cardRoom(title(h)) : title(h), roomAbove(h, page) ?? .infinity)
             f = CGRect(x: page.minX - side - h.frame, y: page.minY - above, width: page.width + 2 * (side + h.frame), height: above + page.height + low + h.frame)
         }
-        let top = screenTop() + 1
+        let top = screenTop()
         if f.minY < top { f = CGRect(x: f.minX, y: top, width: f.width, height: f.maxY - top) }
         return f.integral
     }
@@ -809,7 +809,8 @@ final class HostEngine {
         guard let h = hosts.values.first(where: { $0.window == number }), h.frame > 0 else { return nil }
         return h.frame
     }
-    // (macOS keeps a window's top below the menu bar's band.)
+    // (macOS keeps a window's top below the menu bar's band. On its very line it may stand; asked for a point higher, it's put one
+    // below it, and that point of Margin's ground was a light line over a page alone in the window.)
     private func screenTop() -> CGFloat {
         let all = sys.screens()
         guard let s = all.first(where: { $0.all.intersects(placement.page) }) ?? all.first else { return 0 }
@@ -2212,6 +2213,7 @@ final class HostEngine {
         }
         guard !quitting else { return .failed(.superseded, "Margin is quitting") }
         await closesVeil(besides: [target.id])
+        await seesBare([id])
         (placement, marginWindow) = (p, w)
         // (A web page's window still with Safari's toolbar is made ready as one that's not there yet.)
         // (Or one there already over the page before, in its place: a page's new tab. That page stays under it till it's shown.)
@@ -2277,6 +2279,7 @@ final class HostEngine {
         relaying = nil
         defer { if let moved { Task { await releasePick(moved) } } }
         await closesVeil(besides: asked.map(\.0.id))
+        await seesBare(asked.map(\.0.id))
         guard !quitting else { return Dictionary(asked.map { ($0.0.id, HostResult.failed(.superseded, "Margin is quitting")) }, uniquingKeysWith: { a, _ in a }) }
         (placement, marginWindow) = (p, w)
         let missing = asked.filter { live($0.0.id)?.bare != true }.map(\.0), first = missing.first?.id

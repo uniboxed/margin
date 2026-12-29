@@ -433,6 +433,24 @@ private func pagesMadeAhead() {
         r.quit()
         check("ahead: Margin quits: both closed by their copy, then Safari quits", Set(r.copy.closed) == [7914, 7915] && !w.processRuns(pid: pid), "\(r.copy.closed) \(w.calls.suffix(4))")
     }
+    // One that came as the toolbars were being taken out: its own went too, and nobody was told (the page before gone, bare ground
+    // and loaders over it all as the first split since the start was made, 2026-12-29). One that has its toolbar still: out first.
+    for has in [false, true] {
+        let r = HostRig(), w = r.world
+        r.nextPages("Work")
+        r.open("Notes")
+        r.safariOn(5)
+        r.open("page Work")
+        r.waits(1)
+        guard let second = r.engine.hosts[r.id("page Work#pane1")] else { check("ahead: the one beside it is there", false, "\(r.order)"); continue }
+        second.bare = false
+        if has { w.toolbars.insert(second.window) }
+        let loads = r.loading.count, rebuilt = r.times("rebuild")
+        r.split(["page Work", "page Work#pane1"], focused: "page Work#pane1")
+        r.shows("ahead: not known to have no toolbar\(has ? ", with one still" : ""): beside the page", "page Work#pane1", "page Work")
+        check("ahead: ...\(has ? "its toolbar out first, behind its loader" : "at once, nothing covered for it")", (r.loading.count == loads) == !has && r.times("rebuild") == rebuilt + (has ? 1 : 0)
+              && w.toolbars.isEmpty && second.bare, "\(r.loading) \(r.times("rebuild")) \(w.toolbars)")
+    }
     // One gone before it's picked (the person closed it from Safari's Window menu, or its copy started anew): made anew then.
     do {
         let r = HostRig()
