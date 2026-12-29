@@ -121,16 +121,24 @@
 .plasma .split-pane-btn > .apart, .arcadia.plasma[m-option] .split-pane-btn > .close { display: none; }
 .arcadia.plasma[m-option] .split-pane-btn > .apart { display: grid; }
 .plasma .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
-.plasma .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 20px; }
-.plasma .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .row-sound { translate: -22px 0; }
-@container (max-width: 60px) {
-  .plasma .split-pane-btn > .title { display: none; }
-  .plasma .split-pane-btn > .avatar { margin-inline: auto; }
-  .plasma .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
-  .plasma .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 12px); }
-  .plasma .margin-sidebar .split-pane-btn > .row-sound { width: 14px; margin: 0 auto 0 -5px; translate: none; }
-  .arcadia.plasma .margin-sidebar .split-pane-btn > .row-sound svg.k-i { width: 14px; height: 14px; }
-  .plasma .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: auto; left: 2px; }
+/* In a playing pane the speaker stays put. Close takes the site's place, as it does where it would cut the name. */
+.plasma .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar:has(+ .row-sound) { visibility: hidden; }
+.plasma .margin-sidebar .split-pane-btn > .row-sound ~ .icon { left: 3px; right: auto; }
+@container (width > 68px) {
+  .plasma .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar + .title { margin-right: 20px; }
+}
+@container (max-width: 68px) {
+  .plasma .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar { visibility: hidden; }
+  .plasma .margin-sidebar .split-pane-btn > .icon { left: 3px; right: auto; }
+  .plasma .margin-sidebar .split-pane-btn > .row-sound + .title { display: none; }
+  .plasma .margin-sidebar .split-pane-btn > .avatar:has(+ .row-sound) { position: absolute; right: 50%; margin: 0 clamp(0px, 50% - 18px, 3px) 0 0; max-width: 50%; object-fit: contain; }
+  .plasma .margin-sidebar .split-pane-btn > .row-sound { position: absolute; left: 50%; width: min(50%, 24px); margin: 0; }
+  .plasma .margin-sidebar .split-pane-btn > .row-sound ~ .icon { left: auto; right: 50%; width: min(50%, 24px); }
+}
+@container (max-width: 47px) {
+  .plasma .margin-sidebar .split-pane-btn > .title { display: none; }
+  .plasma .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }
+  .plasma .margin-sidebar .split-pane-btn > .icon { left: calc(50% - 12px); right: auto; }
 }
 
 /* Dragging: the row stays, faded; a blue line where it goes; a folder that would take it in the pressed blue. */
