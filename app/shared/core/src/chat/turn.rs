@@ -1783,6 +1783,9 @@ impl Machine {
             Ok(step) => step,
             Err(why) => return self.refused(&todo, &why, w, out),
         };
+        if now.ai.is_some() && steps::hidden(&step, &self.ids, w, &self.choice.now.hidden) {
+            return self.refused(&todo, "That space is hidden from you.", w, out);
+        }
         let targets = if step.name == "close" { carry::pages(&step, &self.ids, w) } else { vec![] };
         if targets.len() > steps::THINGS_MAX || steps::opened(&step, &self.ids, w) > steps::THINGS_MAX {
             return self.refused(&todo, "Too many pages for one step.", w, out);
@@ -1895,8 +1898,11 @@ impl Machine {
                     Err(why) => self.refused(&todo, &why, w, out),
                     Ok(mut plan) => {
                         self.said.opened += steps::opened(&step, &self.ids, w);
-                        if step.name == "close" {
-                            self.said.closed += plan.requests.len();
+                        match step.name {
+                            "close" => self.said.closed += plan.requests.len(),
+                            "move" | "make_folder" => self.said.moved += step.list("ids").len(),
+                            "delete" => self.said.deleted += step.list("ids").len(),
+                            _ => {}
                         }
                         let group = self.group(n);
                         for r in plan.requests.iter_mut().filter(|_| plan.undoes) {
@@ -2323,10 +2329,12 @@ impl Machine {
                     return;
                 };
                 self.answered(w, out);
-                let changed = yes && step.name == "close" && carry::pages(&step, &self.ids, w) != targets;
+                let changed = yes
+                    && (step.name == "close" && carry::pages(&step, &self.ids, w) != targets
+                        || steps::hidden(&step, &self.ids, w, &self.choice.now.hidden));
                 self.close_card(&card, if yes && !changed { "Yes" } else { "No" });
                 if changed {
-                    // A space can gain tabs while its question is up. Ask again for the new set.
+                    // A space can gain tabs or become private while the question is up. Check again.
                     if let Some(now) = self.now.as_mut() {
                         now.queue.push_front(todo);
                     }

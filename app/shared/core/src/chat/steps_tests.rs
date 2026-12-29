@@ -268,3 +268,36 @@ fn new_is_resolved_before_asking_about_the_step() {
     assert_eq!(raw["id"], "t2");
     assert_eq!(raw["name"], "new");
 }
+
+#[test]
+fn an_old_id_is_no_way_into_a_space_that_is_now_hidden() {
+    let home = Home::new();
+    let ids = ids();
+    for raw in [
+        json!({ "do": "close", "ids": ["t2"] }),
+        json!({ "do": "open", "what": ["p1"] }),
+        json!({ "do": "rename", "id": "s2", "name": "Other" }),
+        json!({ "do": "page", "what": "copy_address" }),
+        json!({ "do": "read_page", "id": "t1" }),
+    ] {
+        let step = check(&object(raw), &ids, &home.world()).unwrap();
+        assert!(hidden(&step, &ids, &home.world(), &["s-work".into()]), "{step:?}");
+        assert!(!hidden(&step, &ids, &home.world(), &["s-secret".into()]), "{step:?}");
+    }
+}
+
+#[test]
+fn small_batches_still_ask_before_a_large_move_or_deletion() {
+    let home = Home::new();
+    let ids = ids();
+    let said = Said { moved: 10, deleted: 10, ..Said::default() };
+    for raw in [
+        json!({ "do": "move", "ids": ["t2"], "to": "pins" }),
+        json!({ "do": "make_folder", "name": "One", "ids": ["t2"] }),
+        json!({ "do": "delete", "ids": ["p1"] }),
+    ] {
+        let step = check(&object(raw), &ids, &home.world()).unwrap();
+        assert!(asks(&step, &ids, &home.world(), &said).is_some());
+        assert!(asks(&step, &ids, &home.world(), &Said::default()).is_none());
+    }
+}

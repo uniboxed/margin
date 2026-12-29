@@ -439,13 +439,62 @@ impl Checked {
     }
 }
 
+fn points_at(row: &Step, key: &str, holds: Holds) -> bool {
+    matches!(holds, Holds::Id(_) | Holds::Ids(..) | Holds::Place(..))
+        || matches!((row.name, key), ("open", "what") | ("make_space", "open"))
+}
+
+/// A row can have moved since its id was given out. Check again when the step would use it.
+pub fn hidden(step: &Checked, ids: &Ids, w: &World, spaces: &[String]) -> bool {
+    if spaces.is_empty() {
+        return false;
+    }
+    let Some(row) = self::step(step.name) else { return true };
+    let state = w.library.state();
+    let hidden = |id: &str| spaces.iter().any(|s| s == id);
+    let tab = |id: &str| state.kept.get(id).is_some_and(|k| hidden(&k.space_id));
+    if hidden(&w.space())
+        && (THEME_STEPS.contains(&step.name)
+            || matches!(step.name, "split" | "make_folder")
+            || step.name == "open" && step.text("where") == Some("beside"))
+    {
+        return true;
+    }
+    if step.name == "page" && step.text("id").is_none() {
+        let media =
+            matches!(step.text("what"), Some("play_pause" | "next_track" | "previous_track" | "mute" | "unmute"));
+        let playing = w.live.iter().find(|r| media && r.audible).map(|r| r.item.as_str());
+        if playing.or_else(|| w.front()).is_some_and(tab) {
+            return true;
+        }
+    }
+    let private = |id: &str| match ids.real(id) {
+        Some((Is::Space, real)) => hidden(real),
+        Some((Is::Tab, real)) => tab(real),
+        Some((Is::Pin, real)) => state.pins.iter().any(|p| *p.id == *real && hidden(&p.space_id)),
+        Some((Is::Favorite, real)) => {
+            state.kept.values().any(|k| k.favorite_id.as_deref() == Some(real) && hidden(&k.space_id))
+        }
+        Some((Is::Folder, real)) => state.folders.iter().any(|f| *f.id == *real && hidden(&f.space_id)),
+        Some((Is::Split, real)) => state.splits.iter().any(|s| *s.id == *real && hidden(&s.space_id)),
+        Some((Is::Archived, real)) => state.archive.iter().any(|a| *a.id == *real && hidden(&a.space_id)),
+        Some((Is::Rule, real)) => state.air_traffic.iter().any(|r| *r.id == *real && hidden(&r.space_id)),
+        Some((Is::Visited, real)) => {
+            state.kept.values().any(|k| hidden(&k.space_id) && site(&k.url) == site(real))
+                || state.pins.iter().any(|p| hidden(&p.space_id) && site(&p.url) == site(real))
+        }
+        _ => false,
+    };
+    row.fields.iter().any(|&(key, holds, _)| {
+        points_at(row, key, holds) && (step.text(key).is_some_and(private) || step.list(key).into_iter().any(private))
+    })
+}
+
 /// Resolve "new" before checking the id's kind, counting affected pages or asking for permission.
 pub fn resolve_new(raw: &mut Object, id: &str) {
     let Some(row) = json::string(raw.get("do")).and_then(step) else { return };
     for &(key, holds, _) in row.fields {
-        if !matches!(holds, Holds::Id(_) | Holds::Ids(..) | Holds::Place(..))
-            && !matches!((row.name, key), ("open", "what") | ("make_space", "open"))
-        {
+        if !points_at(row, key, holds) {
             continue;
         }
         let Some(value) = raw.get_mut(key) else { continue };
@@ -654,6 +703,8 @@ pub struct Said {
     /// Count across steps so a large change split into small steps still asks first.
     pub opened: usize,
     pub closed: usize,
+    pub moved: usize,
+    pub deleted: usize,
 }
 
 /// Whether Margin asks the person before this step, and how. Never softer than a press of the same thing by hand.
@@ -679,11 +730,19 @@ pub fn asks(step: &Checked, ids: &Ids, world: &World, said: &Said) -> Option<Que
                     .filter_map(|i| state.kept.get(i.as_str()))
                     .map(|k| cut(&k.title, 40))
                     .collect();
-                let text = format!("{}, and {} more.", titles.join(", "), items.len() - titles.len());
+                let mut text = titles.join(", ");
+                if items.len() > titles.len() {
+                    text.push_str(&format!(", and {} more.", items.len() - titles.len()));
+                }
+                if !apps.is_empty() {
+                    text.push_str(&format!(" This also quits {}.", apps.join(" and ")));
+                }
+                let tabs = count(items.len(), "tab", "tabs");
+                let button = count(items.len(), "Tab", "Tabs");
                 let (title, yes) = if sleep {
-                    (format!("Put {} tabs to sleep?", items.len()), format!("Put {} Tabs to Sleep", items.len()))
+                    (format!("Put {tabs} to sleep?"), format!("Put {button} to Sleep"))
                 } else {
-                    (format!("Close {} tabs?", items.len()), format!("Close {} Tabs", items.len()))
+                    (format!("Close {tabs}?"), format!("Close {button}"))
                 };
                 return ask(title, &text, &yes);
             }
@@ -700,7 +759,7 @@ pub fn asks(step: &Checked, ids: &Ids, world: &World, said: &Said) -> Option<Que
             for w in what {
                 match reach(w, ids) {
                     Reach::Address(url) if !known(&url, said, world) => review.push((url, false)),
-                    Reach::Search if said.read && !said.typed.to_lowercase().contains(&w.to_lowercase()) => {
+                    Reach::Search if said.read => {
                         review.push((w.to_owned(), true));
                     }
                     _ => {}
@@ -725,6 +784,15 @@ pub fn asks(step: &Checked, ids: &Ids, world: &World, said: &Said) -> Option<Que
                 return ask(format!("Open {pages}?"), &text, "Open");
             }
             None
+        }
+        "move" | "make_folder" => {
+            let list = step.list("ids");
+            if said.moved + list.len() <= CLOSED_UNASKED || list.is_empty() {
+                return None;
+            }
+            let things = count(list.len(), "thing", "things");
+            let names = list.iter().take(4).map(|id| named(id)).collect::<Vec<_>>().join(", ");
+            ask(format!("Move {things}?"), &names, "Move")
         }
         "clear" => {
             let (what, yes) = match step.text("what") {
@@ -776,8 +844,8 @@ pub fn asks(step: &Checked, ids: &Ids, world: &World, said: &Said) -> Option<Que
                 return ask(format!("Take {site} out of your history?"), "This can't be taken back.", "Take It Out");
             }
             let n = step.list("ids").len();
-            (n > CLOSED_UNASKED).then(|| Question {
-                title: format!("Delete {n} things?"),
+            (said.deleted + n > CLOSED_UNASKED).then(|| Question {
+                title: format!("Delete {}?", count(n, "thing", "things")),
                 text: step
                     .list("ids")
                     .iter()

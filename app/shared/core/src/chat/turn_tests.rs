@@ -1420,3 +1420,15 @@ fn a_success_with_no_id_cannot_target_another_tab() {
     assert!(!s.m.can_undo(2));
     assert!(s.m.did_of(2)[0].back.is_empty());
 }
+
+#[test]
+fn a_space_hidden_during_a_question_cannot_be_changed() {
+    let mut s = Stage::ready();
+    s.home.more_tabs(12);
+    s.send("Close the work tabs");
+    s.answer("{open}\n{\"do\":\"close\",\"ids\":[\"s2\"]}\n```");
+    s.m.choice.now.hidden.push("s-work".into());
+    s.press("question", "main".into());
+    assert!(s.done.is_empty() && s.open("t-pull"));
+    assert!(!s.asked().contains("Pull request"));
+}
