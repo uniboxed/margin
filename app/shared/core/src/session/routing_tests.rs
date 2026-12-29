@@ -659,16 +659,23 @@ fn the_uis_requests_routed() {
         );
     }
     assert_eq!(ui(&s, "brief.other", json!({}))["route"], json!("perform"), "only those");
-    // Ask, the AIs and a theme's list of changes: known by name, and each says that nothing answers yet.
-    let (ask, list) = (crate::chat::NAMES, crate::library::changes::NAMES);
-    assert_eq!((ask.len(), list.len()), (13, 7));
-    for name in ask.into_iter().chain(list) {
+    // Ask and the AIs: known by name, and each says that nothing answers yet.
+    for name in crate::chat::NAMES {
         assert_eq!(
             ui(&s, name, json!({ "windowId": 3, "text": "x" })),
             json!({ "route": "answer", "value": { "ok": false, "code": "notYet", "error": "not there yet" } }),
             "{name}"
         );
     }
+    // A theme's list of changes (library/changes.rs): the library object's, in the window that asked.
+    for name in crate::library::changes::NAMES {
+        assert_eq!(
+            ui(&s, name, json!({ "windowId": 3, "theme": "arcadia" })),
+            json!({ "route": "perform", "action": name, "payload": { "windowId": 3, "theme": "arcadia" } }),
+            "{name}"
+        );
+    }
+    assert_eq!((crate::chat::NAMES.len(), crate::library::changes::NAMES.len()), (13, 8));
     for name in ["ask.other", "ai.key", "theme.turned"] {
         assert_eq!(ui(&s, name, json!({}))["route"], json!("perform"), "{name}: only those");
     }

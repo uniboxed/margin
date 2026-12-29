@@ -193,7 +193,7 @@ pub fn clean_settings(raw: &Object) -> Object {
 }
 
 /// Whether a theme's setting is one that's kept: its key up to 60 characters; a number, a switch, a string up to 200.
-fn theme_value(key: &str, value: &Value) -> bool {
+pub(crate) fn theme_value(key: &str, value: &Value) -> bool {
     chars(key) <= 60
         && match value {
             Value::Number(_) | Value::Bool(_) => true,
