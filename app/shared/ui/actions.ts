@@ -298,7 +298,7 @@ export const isAction = (name: string) => typeof name === 'string' && Object.has
 
 // Only Margin's behaviors and menus run these: their argument is an object
 // no `m-arg` makes, or they shouldn't come from one click on a theme's
-// button (a space's deletion, all of the archive's).
+// button (a theme's own deletes a space with `space.askDelete`: Margin does what goes with it).
 export const BEHAVIOR_ONLY = Object.freeze(new Set([
   ...Object.entries(ACTIONS).filter(([, kind]) => typeof kind === 'object').map(([name]) => name),
   'space.delete', 'tab.ask', 'archive.clear',
@@ -516,7 +516,7 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // | space.editBackground | space id        | local: Edit Theme Color       | (it sends space.setBackground)          |
 // | space.setBackground | {space, background, color} | renameSpace          | { spaceId, background (as the model reads it; null: none), color? } |
 // | space.setProfile   | {space, profile}  | setSpaceProfile               | { spaceId, profile, browser }           |
-// | space.askDelete    | space id          | the same as space.delete      | (Margin asked first once)               |
+// | space.askDelete    | space id          | local: its editor closed      | (it sends space.delete)                 |
 // | space.delete       | space id          | deleteSpace                   | { spaceId }                             |
 // | space.menu         | space id          | local: that space's menu, under the button |                            |
 // | space.move         | {space, before}   | orderSpaces                   | { spaceIds } (before null: last)        |

@@ -55,7 +55,8 @@ export const LOOK_PARTS: Readonly<Record<string, { what: string, css?: boolean, 
 /** The parts that only hold others: their names say where a rule is, so it's theirs only when it's about them. */
 const HOLDS = new Set(['window', 'sidebar']);
 /** Names a part has that every look keeps: the window's root, whose rules are the tokens, and the slots drawn on by several. */
-const EVERYONES = new Set(['arcadia', 'loading']);
+// Every foot keeps Ask's unread mark, including a look that supplies its own bottom part.
+const EVERYONES = new Set(['arcadia', 'loading', 'ask', 'ask-icon', 'answer-dot']);
 /** A part's name that's also a state's in another (a command's capsule for a folder): the part's where nothing else says. */
 const ALSO_STATES: Readonly<Record<string, string>> = { folder: 'rows' };
 const known = (name: string) => Object.hasOwn(LOOK_PARTS, name);

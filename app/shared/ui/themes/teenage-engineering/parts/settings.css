@@ -25,10 +25,10 @@
 .teenage-engineering .pane-head { margin: 0 0 24px; }
 .teenage-engineering .pane-title { margin: 0; font-size: 40px; font-weight: 300; line-height: 46px; text-transform: lowercase; }
 .teenage-engineering .pane-help { margin: 6px 0 0; color: var(--k-muted); font-size: 14px; }
-@media (max-width: 720px) {
+@container (max-width: 560px) {
   .teenage-engineering .settings-page { display: block; overflow-y: auto; scrollbar-width: none; }
   .teenage-engineering .settings-nav { padding: 18px 18px 0; }
-  .teenage-engineering .settings-categories { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 1px; }
+  .teenage-engineering .settings-categories { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 0 1px; }
   .teenage-engineering .settings-pane { padding: 22px 18px 40px; overflow: visible; }
 }
 @media (prefers-contrast: more) { .teenage-engineering .settings-category.selected { outline: 2px solid var(--k-fg); outline-offset: -2px; } }

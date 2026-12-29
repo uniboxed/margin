@@ -1,7 +1,8 @@
 <!-- bottom: Carbon's button set along the sidebar's foot: the Library, New tab as the primary button (its sign at the end),
      and that button's other half, which opens the menu of what else can be made. -->
-    <footer class="bar">
+    <footer class="bar" m-class:asking="{{ask}}">
       <button class="bar-button archive" data-help="Library" aria-label="Library" m-action="library.open"><!-- icon: library --><svg class="line-icon archive-icon" viewBox="0 0 16 16"></svg><m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if></button>
       <button class="new-tab-row" aria-label="New Tab" m-class:active="{{space.newTab.active}}" m-attr:aria-current="{{space.newTab.active}}" m-action="tab.new"><span class="title">New tab</span><!-- icon: plus --><svg class="line-icon plus-icon" viewBox="0 0 16 16"></svg></button>
+      <m-if test="ask"><button class="bar-button ask" data-help="Ask" m-attr:aria-label="{{ask.label}}" m-attr:aria-expanded="{{ask.open}}" m-action="ask.toggle"><svg class="ask-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="miter" stroke-linecap="round" d="M2 3H18V15H10L6 18V15H2Z M5 7H15M5 10H11"></path></svg><m-if test="ask.dot"><i class="answer-dot" aria-hidden="true"></i></m-if></button></m-if>
       <button class="bar-button add" aria-haspopup="menu" m-attr:aria-expanded="{{menu.arc}}" data-help="Create new…" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add"><!-- icon: chevron-down --><svg class="line-icon add-icon" viewBox="0 0 16 16"></svg></button>
     </footer>

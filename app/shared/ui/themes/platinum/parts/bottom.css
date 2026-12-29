@@ -84,3 +84,5 @@
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .cs > .cs-mod { width: clamp(30px, (var(--width) - 168px) / 2, 42px); gap: 3px; }
 /* (A name comes up over the player too.) */
 .arcadia.look.look-foot.platinum:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar { z-index: 5; }
+
+.platinum .bar.asking .cs > .cs-mod { width: 30px; }

@@ -964,6 +964,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
       settingsOpen: runtime.ui.settingsOpen,
       settingsStatus: runtime.ui.settingsStatus,
       settingsCategory: localSettings() ? runtime.ui.settingsCategory : null,
+      settingsBrowser: localSettings() ? runtime.ui.settingsBrowser : null,
       settingsSearch: runtime.ui.settingsSearch,
       settingsUndo: runtime.ui.settingsUndo,
     } : {}),
@@ -2244,7 +2245,7 @@ function windowsWord(msg: any): boolean {
     // (ui/picker/feedback.ts). The host's alone: nothing drawn for it.
     if (msg?.type === 'pointerKind') { host.receive(msg); return; }
     // Ask's own two, many a second while an answer comes: the panel's alone too.
-    if (msg?.type === 'ask' || msg?.type === 'ai') { host.receive(msg); return; }
+    if (msg?.type === 'ask' || msg?.type === 'ask.sent' || msg?.type === 'ai') { host.receive(msg); return; }
     if (msg?.type === 'pointer') stats.pointers++;
     // (One change said in several parts, MarginWindowController `together`: each taken as if it came alone, drawn once.)
     const parts: any[] = msg?.type === 'together' && Array.isArray(msg.parts) ? msg.parts : [msg];

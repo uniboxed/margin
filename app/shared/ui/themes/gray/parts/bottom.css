@@ -62,3 +62,5 @@
 @container (max-width: 58px) { .arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"]) .chip-in { justify-content: center; } }
 @media (max-width: 760px) { .arcadia.gray:not([data-sidebar="hidden"], [data-sidebar="peek"]) .bar-tray { display: none; } }
 .arcadia.gray[m-starting] .spaces::before { content: ""; width: 150px; height: 28px; box-shadow: var(--up); }
+
+.arcadia.gray .margin-sidebar .bar.asking .spaces[m-crowded] .chip { flex-basis: 16px; min-width: 16px; }

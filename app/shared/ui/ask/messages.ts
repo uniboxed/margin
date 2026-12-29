@@ -40,7 +40,8 @@ export const ASK: Readonly<Record<string, Check>> = Object.freeze({
   'ask.stop': nothing,
   // (`fields`: what the person changed in a card before pressing: words, numbers and switches by their field's id.)
   'ask.press': (a) => {
-    if (!id(a?.card) || !id(a.button)) return null;
+    // Choices are numbered from zero. A string "0" is a different button to the machine.
+    if (!id(a?.card) || !(id(a.button) || (Number.isSafeInteger(a.button) && a.button >= 0 && a.button < 200))) return null;
     if (a.fields === undefined) return { card: a.card, button: a.button };
     const fields = plain(a.fields) ? Object.entries(a.fields) : null;
     const fits = fields && fields.length <= 40 && fields.every(([k, v]) => id(k) && (typeof v === 'boolean' || Number.isFinite(v) || (typeof v === 'string' && v.length <= TEXT_MAX)));
@@ -70,11 +71,16 @@ export const ASK: Readonly<Record<string, Check>> = Object.freeze({
 
 /** What the app says to the panel: a piece of a talk (`rev`: its place in the order; `add`: what's new in it), or the AIs
  *  there are and how each is. */
-export type AskPush = { type: 'ask', chat: string, rev: number, add: unknown[] } | { type: 'ai', rows: Record<string, unknown>[] };
+export type AskPush = { type: 'ask', chat: string, rev: number, add: unknown[], all?: Record<string, unknown> }
+  | { type: 'ask.sent', text: string }
+  | { type: 'ask.refused', text: string }
+  | { type: 'ai', rows: Record<string, unknown>[] };
 
 /** An app's push read, null: not one of them. What's in `add` and `rows` is the panel's to check, piece by piece. */
 export function askPush(msg: any): AskPush | null {
-  if (msg?.type === 'ask') return id(msg.chat) && Number.isSafeInteger(msg.rev) && msg.rev >= 0 && Array.isArray(msg.add) ? { type: 'ask', chat: msg.chat, rev: msg.rev, add: msg.add } : null;
+  if (msg?.type === 'ask.sent' && typeof msg.text === 'string') return { type: 'ask.sent', text: msg.text };
+  if (msg?.type === 'ask' && typeof msg.refused === 'string') return { type: 'ask.refused', text: msg.refused };
+  if (msg?.type === 'ask') return id(msg.chat) && Number.isSafeInteger(msg.rev) && msg.rev >= 0 && Array.isArray(msg.add) ? { type: 'ask', chat: msg.chat, rev: msg.rev, add: msg.add, ...(plain(msg.all) && { all: msg.all }) } : null;
   if (msg?.type === 'ai') return Array.isArray(msg.rows) ? { type: 'ai', rows: msg.rows.filter(plain).slice(0, 40) } : null;
   return null;
 }

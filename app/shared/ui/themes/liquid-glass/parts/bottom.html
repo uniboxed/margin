@@ -1,5 +1,5 @@
     <!-- The bottom bar: the Library at the left (Arc's box button), the spaces in the middle, "+" at the right. -->
-    <footer class="bar">
+    <footer class="bar" m-class:asking="{{ask}}">
       <!-- look: bar -->
       <button class="bar-button archive" data-help="Library" aria-label="Library" m-action="library.open">
         <!-- icon: library --><svg class="fill-icon archive-icon"></svg>
@@ -16,6 +16,7 @@
         <!-- (Create a Space: the space being made, in front, as Arc's dock shows it.) -->
         <m-if test="newSpace"><span class="chip active iconless making" aria-hidden="true"><span class="chip-face"><span class="chip-icon"></span></span></span></m-if>
       </nav>
+      <m-if test="ask"><button class="bar-button ask" data-help="Ask" m-attr:aria-label="{{ask.label}}" m-attr:aria-expanded="{{ask.open}}" m-action="ask.toggle"><svg class="ask-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" d="M3 17L4 13C-1 6 5 2 10 2C21 2 21 16 10 16L7 15Z M7 9H7.2M10 9H10.2M13 9H13.2"></path></svg><m-if test="ask.dot"><i class="answer-dot" aria-hidden="true"></i></m-if></button></m-if>
       <button class="bar-button add" aria-haspopup="menu" m-attr:aria-expanded="{{menu.arc}}" data-help="Create new…" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add">
         <!-- icon: plus --><svg class="line-icon plus-icon"></svg>
       </button>

@@ -369,6 +369,9 @@ m-startup [m-startup-actions]{display:flex;flex-wrap:wrap;justify-content:center
 m-startup [m-startup-action]{font:inherit;color:inherit;padding:6px 14px;border-radius:8px;border:1px solid color-mix(in srgb,currentColor 30%,transparent);background:color-mix(in srgb,currentColor 8%,transparent);cursor:pointer}
 m-startup [m-startup-action]:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){m-startup>[m-startup-spin]{animation:none}}
+m-startup[m-held],m-startup[m-held]::before,m-startup[m-held]::after,m-startup[m-held]>[m-startup-spin]{animation:none!important}
+m-startup[m-held]>[m-startup-spin]{visibility:hidden}
+:where(select[m-input="setting-choice"]){field-sizing:content}
 /* What moves by itself in the sidebar (what's playing, a row loading, a download) moves while it's seen: hidden, or behind the
    Library, it stands still. A part that a theme keeps in sight beside the Library says --m-moves:running. */
 ${AWAY} :is(${MOVES}),${AWAY} :is(${MOVES},.busy)::before,${AWAY} :is(${MOVES},.busy)::after{animation-play-state:var(--m-moves,paused)!important}

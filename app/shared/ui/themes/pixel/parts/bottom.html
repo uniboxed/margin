@@ -1,5 +1,5 @@
     <!-- The bottom bar: the Library at the left (Arc's box button), the spaces in the middle, "+" at the right. -->
-    <footer class="bar">
+    <footer class="bar" m-class:asking="{{ask}}">
       <button class="bar-button archive" data-help="Library" aria-label="Library" m-action="library.open">
         <!-- icon: library --><svg class="fill-icon archive-icon"></svg>
         <!-- (Something coming in: how much of it, a meter under the chest.) -->
@@ -13,6 +13,7 @@
         <!-- (The space being made.) -->
         <m-if test="newSpace"><span class="chip active iconless making" aria-hidden="true"><span class="chip-face"><span class="chip-icon"></span></span></span></m-if>
       </nav>
+      <m-if test="ask"><button class="bar-button ask" data-help="Ask" m-attr:aria-label="{{ask.label}}" m-attr:aria-expanded="{{ask.open}}" m-action="ask.toggle"><svg class="ask-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter" stroke-linecap="round" d="M4 3H16V5H18V13H16V15H9V17H7V19H5V15H4V13H2V5H4Z M6 7H14M6 11H10"></path></svg><m-if test="ask.dot"><i class="answer-dot" aria-hidden="true"></i></m-if></button></m-if>
       <button class="bar-button add" aria-haspopup="menu" m-attr:aria-expanded="{{menu.arc}}" data-help="Create new…" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add">
         <!-- icon: plus --><svg class="line-icon plus-icon"></svg>
       </button>

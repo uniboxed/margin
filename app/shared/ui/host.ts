@@ -150,7 +150,7 @@ export type Host = {
   readonly pageOpeningBundleId?: string | null,
   /** Margin's start (its default browser starting first): the loader's own words ("Getting you started…"). */
   readonly pageStarting?: boolean,
-  /** Margin's start held up (its default browser not ready within its limit, or its extension didn't connect): what's wrong, in Margin's words; the start screen offers Try again and Continue without Safari. Null: not held up. */
+  /** Margin's start held up (its default browser not ready within its limit, or its extension didn't connect): what's wrong, in Margin's words; the start screen offers Try Again and Continue Without Safari. Null: not held up. */
   readonly pageStuck?: string | null,
   /** The browser's copy asked to show the item opening is slow (`loading`, not Margin's start): "Safari is taking a while…" under the loader. */
   readonly pageSlow?: boolean,
@@ -180,7 +180,7 @@ export type Host = {
   /** The script of Ask's panel (ui/ask/index.ts), read once, when the panel is first opened; null: it isn't there. */
   onImport?(take: (msg: import('./start/messages.ts').Push) => void): () => void,
   startScript?(): Promise<{ startPage: typeof import('./start/page.ts').startPage } | null>,
-  askScript?(): Promise<{ askPanel: typeof import('./ask/panel.ts').askPanel } | null>,
+  askScript?(): Promise<{ askPanel: typeof import('./ask/panel.ts').askPanel, settingsAI?: typeof import('./ask/embedded.ts').settingsAI, storeEditor?: typeof import('./theme-edit/store.ts').storeEditor } | null>,
   // Margin.app's imported themes (ui/host-app.ts), for Settings' Remove prompt.
   readonly userThemes?: any[],
   /** Read the saved theme's CSS for the local Share confirmation. */

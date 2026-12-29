@@ -1,5 +1,5 @@
 /* Settings as a page of the grid: a head across it, an upright line under it, a cross where they meet. */
-.vercel .settings-page { --side: clamp(168px, 24%, 240px); position: relative; display: grid; grid-template: auto minmax(0, 1fr) / var(--side) minmax(0, 1fr); box-sizing: border-box; height: 100%; background: var(--k-page); color: var(--k-surface-fg); font-family: var(--k-font); }
+.vercel .settings-page { --side: clamp(190px, 24%, 240px); position: relative; display: grid; grid-template: auto minmax(0, 1fr) / var(--side) minmax(0, 1fr); box-sizing: border-box; height: 100%; background: var(--k-page); color: var(--k-surface-fg); font-family: var(--k-font); }
 .vercel .settings-head { grid-column: 1 / -1; position: relative; display: flex; align-items: center; justify-content: space-between; gap: 24px; box-sizing: border-box; height: 104px; padding: 0 32px; box-shadow: inset 0 -1px 0 var(--k-line); }
 .vercel .settings-head::before, .vercel .settings-head::after { content: ""; position: absolute; z-index: 1; left: calc(var(--side) - 1px); bottom: 0; background: var(--cross); }
 .vercel .settings-head::before { width: 17px; height: 1px; margin-left: -8px; }
@@ -22,3 +22,5 @@
 .vercel .settings-pane > * { max-width: 720px; }
 .vercel .pane-title { margin: 0; font-size: 24px; font-weight: 600; line-height: 32px; letter-spacing: -.96px; }
 .vercel .pane-help { margin: 4px 0 24px; color: var(--k-surface-muted); font-size: 14px; line-height: 20px; text-wrap: pretty; }
+/* A narrow page (a small window, the sidebar open): the places in rows under the head. */
+@container (max-width: 460px) { .vercel .settings-page { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); } .vercel .settings-head { height: 68px; padding: 0 20px; } .vercel .settings-head::before, .vercel .settings-head::after { display: none; } .vercel .settings-title { flex: none; font-size: 24px; letter-spacing: -.96px; } .vercel .settings-nav { flex-flow: row wrap; padding: 8px; box-shadow: inset 0 -1px 0 var(--k-line); } .vercel .settings-nav > * { flex: none; width: auto; } .vercel .settings-category { width: auto; height: 30px; } .vercel .settings-pane { padding: 20px 20px 40px; } }

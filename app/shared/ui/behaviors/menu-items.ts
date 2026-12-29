@@ -188,7 +188,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
   const smart = smartState(state.settings);
   const ask = (row: { active: boolean; away: boolean } | null | undefined, tabId: number | null | undefined, url: string) => {
     const live = tabId != null ? state.tabs?.[tabId] : null;
-    if (!features?.briefAi || !smart.on || !smart.ask || !live?.active || !row?.active || row.away || /^margin:/i.test(live.url || url)) return;
+    if (features?.ask || !features?.briefAi || !smart.on || !smart.ask || !live?.active || !row?.active || row.away || /^margin:/i.test(live.url || url)) return;
     item('Ask Smart Intelligence…', 'tab.ask', tabId);
     separator();
   };
@@ -342,7 +342,11 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       // (No Icon there too: Arc's space with none, a dot in the switcher; ui/behaviors/icon-picker.ts.)
       item('Change Icon…', 'space.icon', sp.id);
       // Its background (M2.9: ui/behaviors/background-picker.ts), as Arc names it.
-      item('Edit Theme Color…', 'space.editBackground', sp.id);
+      item(features?.themeChanges ? 'Space Color…' : 'Edit Theme Color…', 'space.editBackground', sp.id);
+      if (features?.themeChanges && sp.id === space?.id) {
+        item('Edit Theme…', 'theme.edit');
+        item('Changes…', 'theme.changes');
+      }
       // Its theme, chosen in the theme store (ui/theme-store/): where each space's is drawn.
       if (spaceThemesOn(features)) item('Change Theme…', 'themes.open', sp.id);
       separator();
