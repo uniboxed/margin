@@ -19,8 +19,8 @@
 use super::*;
 use crate::library::state::{Folder, state_of};
 
-/// The library's own action (never one of the rules' [`ACTION_NAMES`]): `{ windowId, id? }`, the last change undone, or
-/// the one with that id (the toast's).
+/// The library's own action (never one of the rules' [`ACTION_NAMES`]): `{ windowId, id?, group? }`, the last change
+/// undone, or the one with that id (the toast's), or all of a group (what was asked for in one go: chat/turn.rs).
 pub const UNDO: &str = "undo";
 /// The actions a person asks for that are undone (what each says: [`words`]); the session marks them (session/ui.rs).
 pub const TAKEN: &[&str] = &[
@@ -139,8 +139,30 @@ impl Undo {
         Some(format!("\"undo\":{}", json!({ "id": e.id, "window": e.window, "words": e.words, "at": at })))
     }
 
-    /// The last change undone (or the one the payload's `id` names), on the library as it is now (`s`, its `values`): one
-    /// with nothing left to put back is passed over. Its result: null when nothing was undone.
+    /// A group's changes made into one, where something else was changed between them: undone together, whatever came
+    /// between them stays.
+    fn join(&mut self, group: &str) {
+        let is = |e: &Entry| e.group.as_deref() == Some(group);
+        let Some(first) = self.entries.iter().position(is) else { return };
+        let mut at = first + 1;
+        while at < self.entries.len() {
+            if !is(&self.entries[at]) {
+                at += 1;
+                continue;
+            }
+            let later = self.entries.remove(at);
+            let e = &mut self.entries[first];
+            for r in later.records {
+                match e.records.iter_mut().find(|x| x.collection == r.collection && x.id == r.id) {
+                    Some(had) => had.after = r.after,
+                    None => e.records.push(r),
+                }
+            }
+        }
+    }
+
+    /// The last change undone (or the one the payload's `id` or `group` names), on the library as it is now (`s`, its
+    /// `values`): one with nothing left to put back is passed over. Its result: null when nothing was undone.
     pub fn perform(
         &mut self,
         s: &LibState,
@@ -152,7 +174,13 @@ impl Undo {
         let empty = Map::new();
         let p = payload.as_object().unwrap_or(&empty);
         let mut cx = Cx { p, now, ids: Ids::new(Vec::new()), requests: Vec::new(), compare };
-        let named = p.get("id").filter(|v| !v.is_null()).map(Value::as_u64);
+        if let Some(group) = p.get("group").and_then(Value::as_str) {
+            self.join(group);
+        }
+        let named = match p.get("group").and_then(Value::as_str) {
+            Some(group) => Some(self.entries.iter().find(|e| e.group.as_deref() == Some(group)).map(|e| e.id)),
+            None => p.get("id").filter(|v| !v.is_null()).map(Value::as_u64),
+        };
         loop {
             let at = match named {
                 Some(id) => self.entries.iter().position(|e| Some(e.id) == id),

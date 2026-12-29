@@ -1050,6 +1050,32 @@ fn only_what_the_person_asked_for_is_offered_and_a_group_is_one_change() {
 }
 
 #[test]
+fn a_group_is_undone_by_its_name_and_what_came_between_stays() {
+    let (_dir, lib) = full();
+    let was = lib.live("spaces");
+    let color = |id: &str, to: &str, group: &str| {
+        let mark = json!({ "window": 1, "words": "Done in the chat", "group": group });
+        assert!(lib.perform("renameSpace", &json!({ "spaceId": id, "color": to, "undo": mark })).outcome.ok);
+    };
+    color("a", "#111111", "c-abcd-2");
+    by_person(&lib, "closeTab", json!({ "windowId": 1, "tabId": "t-three" }));
+    color("b", "#222222", "c-abcd-2");
+    color("a", "#333333", "c-abcd-2");
+    color("b", "#444444", "c-abcd-4");
+    let group = |g: &str| lib.perform("undo", &json!({ "windowId": 1, "group": g })).outcome.result;
+    assert_ne!(group("c-abcd-2"), Value::Null);
+    let now = lib.live("spaces");
+    assert_eq!(now["a"]["color"], was["a"]["color"], "to where it was before the first of them");
+    assert_eq!(now["b"]["color"], json!("#444444"), "changed again since: the newer one stays");
+    assert!(!lib.live("tabs").contains_key("t-three"), "the person's own close isn't part of it");
+    assert_eq!(group("c-abcd-2"), Value::Null, "once");
+    assert_eq!(group("c-none-1"), Value::Null);
+    undo(&lib);
+    undo(&lib);
+    assert!(lib.live("tabs").contains_key("t-three"));
+}
+
+#[test]
 fn a_split_undone_shows_what_was_in_front_before_it() {
     let (_dir, lib) = full();
     by_person(&lib, "activateTab", json!({ "windowId": 1, "tabId": "t-three" }));
