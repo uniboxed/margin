@@ -47,17 +47,18 @@
     .arcadia.nextstep .margin-sidebar .mini-dismiss { position: absolute; z-index: 1; top: 9px; right: 10px; }
     /* One alone: its Hide on the bar. */
     .arcadia.nextstep .margin-sidebar .mini-deck:not(:has(.mini-card + .mini-card)) { overflow: visible; }
-    .arcadia.nextstep .margin-sidebar .mini-deck:not(:has(.mini-card + .mini-card)) .mini-card { position: static; }
-    .arcadia.nextstep .margin-sidebar .mini-deck:not(:has(.mini-card + .mini-card)) .mini-dismiss { top: -19px; right: 3px; }
+    .arcadia.nextstep .margin-sidebar .mini-card:only-child { position: static; }
+    .arcadia.nextstep .margin-sidebar .mini-card:only-child .mini-dismiss { top: -19px; right: 3px; }
     /* Several at once: each its well and its keys, the paused ones gray; the third looks out from below. */
-    .arcadia.nextstep .margin-sidebar .mini-deck:has(.mini-card + .mini-card) .mini-card { height: 54px; padding: 5px 7px 0; }
-    .arcadia.nextstep .margin-sidebar .mini-deck:has(.mini-card + .mini-card) .mini-info { height: 22px; padding: 0 5px; }
-    .arcadia.nextstep .margin-sidebar .mini-deck:has(.mini-card + .mini-card) .mini-info:has(.mini-art) { padding-left: 23px; }
-    .arcadia.nextstep .margin-sidebar .mini-deck:has(.mini-card + .mini-card) .mini-art { left: 3px; top: 3px; width: 16px; height: 16px; border: 0; }
-    .arcadia.nextstep .margin-sidebar .mini-deck:has(.mini-card + .mini-card) .mini-sub { display: none; }
-    .arcadia.nextstep .margin-sidebar .mini-deck:has(.mini-card + .mini-card) .mini-controls { margin-top: 2px; }
-    .arcadia.nextstep .margin-sidebar .mini-deck:has(.mini-card + .mini-card) .mini-btn { height: 22px; }
-    .arcadia.nextstep .margin-sidebar .mini-deck:has(.mini-card + .mini-card) .mini-card:not(:hover, :has(:focus-visible)) .mini-dismiss { opacity: 0; }
+    .arcadia.nextstep .margin-sidebar .mini-card:not(:only-child) { height: 54px; padding: 5px 7px 0; }
+    .arcadia.nextstep .margin-sidebar .mini-card:not(:only-child) .mini-info { height: 22px; padding: 0 5px; }
+    .arcadia.nextstep .margin-sidebar .mini-card:not(:only-child) .mini-info:has(.mini-art) { padding-left: 23px; }
+    .arcadia.nextstep .margin-sidebar .mini-card:not(:only-child) .mini-art { left: 3px; top: 3px; width: 16px; height: 16px; border: 0; }
+    .arcadia.nextstep .margin-sidebar .mini-card:not(:only-child) .mini-sub { display: none; }
+    .arcadia.nextstep .margin-sidebar .mini-card:not(:only-child) .mini-controls { margin-top: 2px; }
+    .arcadia.nextstep .margin-sidebar .mini-card:not(:only-child) .mini-btn { height: 22px; }
+    .arcadia.nextstep .margin-sidebar .mini-card:not(:only-child):is(:hover, :has(:focus-visible)) .mini-info { padding-right: 24px; }
+    .arcadia.nextstep .margin-sidebar .mini-card:not(:only-child, :hover, :has(:focus-visible)) .mini-dismiss { opacity: 0; }
   }
 }
 .arcadia.nextstep.creating .margin-sidebar .mini-player { display: none; }
