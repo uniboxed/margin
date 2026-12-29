@@ -192,7 +192,7 @@ extension Shell {
         browserStages[id] = "showing"
         Task { [weak self] in
             let answer = try? await link.request(type: "hostBrowserPage", payload: ["page": "settings", "url": url], windowId: nil) { request in
-                DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak link] in _ = link?.cancel(request) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak pending = link] in _ = pending?.cancel(request) }
             }
             let opened = (answer?["result"] as? JSONObject)?["windowId"] != nil
             self?.settingsOpened(id, token, opened)
@@ -219,7 +219,7 @@ extension Shell {
         Task { [weak self] in
             if let link {
                 let answer = try? await link.request(type: "hostWindows", payload: [:], windowId: nil) { request in
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak link] in _ = link?.cancel(request) }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak pending = link] in _ = pending?.cancel(request) }
                 }
                 if answer?["ok"] as? Bool == true { self?.answeredCheck(id, token: token) }
             } else {

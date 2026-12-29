@@ -393,7 +393,7 @@ final class Shell: ExtensionLinkDelegate {
             if let build = hello.build, let current = ExtensionFolder.current, build < current.build {
                 Task {
                     _ = try? await connection.request(type: "hostUpgrade", payload: ["build": current.build], windowId: nil) { request in
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak connection] in _ = connection?.cancel(request) }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak pending = connection] in _ = pending?.cancel(request) }
                     }
                 }
             }
