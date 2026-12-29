@@ -338,7 +338,8 @@ for (const [name, engine] of ENGINES) {
         // (Ubuntu's window stands 10 px under its panel, or right at it where it fills the screen, this button in the header over its page. With the toolbar on that
         // header goes, the page's upper corner round then, and the button goes up into the panel, beside the window's.)
         // (Omarchy's page is a tile: its border of 2 px over it, and 10 px round that where there's no strip.)
-        const ubuntu = String(id) === 'ubuntu', tiled = String(id) === 'omarchy', gap = ubuntu ? await page.evaluate(() => (document.querySelector('.card-edge')!.getBoundingClientRect().right < innerWidth ? 10 : 0)) : tiled ? 2 : 0;
+        // (Airbnb's is a card with all four corners round, 12 px under its header; with no header, 8 px in as Arcadia's.)
+        const ubuntu = String(id) === 'ubuntu', tiled = String(id) === 'omarchy', gap = ubuntu ? await page.evaluate(() => (document.querySelector('.card-edge')!.getBoundingClientRect().right < innerWidth ? 10 : 0)) : tiled ? 2 : String(id) === 'airbnb' ? 12 : 0;
         const besideThree = async (at: NonNullable<typeof left>) => { const three = (await page.locator('.margin-sidebar .window-controls').boundingBox())!; return { ...at, x: three.x - at.width }; };
         // (Macintosh's page is a window by itself: its zoom box, at its title's right end, puts the sidebar away.)
         assert.ok(left && (String(id) === 'macintosh' ? left.x > 1200 : left.x < (ubuntu ? 360 : 320)));
@@ -595,7 +596,7 @@ for (const [name, engine] of ENGINES) {
         const [settingsTop, sidebarIn] = await page.locator('.settings-page').evaluate(el =>
           [el.getBoundingClientRect().top, !!(el.getRootNode() as ShadowRoot | Document).querySelector('[data-sidebar=open]')] as const);
         // (MS-DOS's frame stays round the page then: under its first line. Mondrian's black one is 6 px; KDE Plasma's, Ubuntu's, Transit Map's and IBM Carbon's page fills the window.)
-        const top0 = sidebarIn || !(ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.lid || ARCADIA_LOOKS[id]?.strip) ? before.top : tiled ? 12 : String(id) === 'dos' ? 20 : String(id) === 'blocks' ? 6 : ubuntu || ['plasma', 'crowd', 'carbon'].includes(String(id)) ? gap : gap || 8;
+        const top0 = sidebarIn || !(ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.lid || ARCADIA_LOOKS[id]?.strip) ? before.top : tiled ? 12 : String(id) === 'dos' ? 20 : String(id) === 'blocks' ? 6 : ubuntu || ['plasma', 'crowd', 'carbon'].includes(String(id)) ? gap : String(id) === 'airbnb' ? 8 : gap || 8;
         assert.ok(near(settingsTop, top0), `Settings from the page's top: ${settingsTop} vs ${top0}`);
         await page.evaluate(() => {
           T.rtSettings({ pageToolbar: true });

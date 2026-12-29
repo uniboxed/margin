@@ -41,4 +41,4 @@
 .arcadia.airbnb[m-site-tools] .address-bar .address-tool.site { display: none; }
 .arcadia.airbnb.creating .margin-sidebar .address-bar, .arcadia.airbnb[m-page-toolbar] .margin-sidebar .address-bar { display: none; }
 .arcadia.airbnb:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .address-bar { flex: 0 1 560px; min-width: 0; }
-@media (prefers-reduced-motion: no-preference) { .airbnb .margin-sidebar :is(.address-tool, .address, .air-go) { transition: transform 180ms var(--a-move), background-color 120ms linear, box-shadow 160ms linear; } }
+@media (prefers-reduced-motion: no-preference) { .airbnb .margin-sidebar :is(.address-tool, .address, .air-go) { transition: transform 180ms var(--a-move); } }

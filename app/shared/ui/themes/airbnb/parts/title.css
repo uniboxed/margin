@@ -17,5 +17,5 @@
 .arcadia.airbnb[m-starting] .space-title > button { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   .airbnb .margin-sidebar .title-chevron svg { transition: transform 260ms var(--a-move); }
-  .airbnb .margin-sidebar .space-title > button { transition: transform 180ms var(--a-move), background-color 120ms linear; }
+  .airbnb .margin-sidebar .space-title > button { transition: transform 180ms var(--a-move); }
 }
