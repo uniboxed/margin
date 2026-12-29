@@ -26,6 +26,8 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
     const stage = await Stage.open(browser, 'arcadia', 'light');
     const { page } = stage;
     const patches = () => page.evaluate(() => T.rtSent().filter(([k]) => k === 'updateSettings').map(([, p]) => p.patch));
+    const web = page.getByRole('combobox', { name: 'Open web pages in' });
+    const privateWindows = page.getByRole('combobox', { name: 'Open private windows in' });
     const row = (words: string) => page.locator('.setting').filter({ hasText: words });
     try {
       await t.test('typed, and the page gone without the field left: saved', async () => {
@@ -57,13 +59,14 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
       await t.test('a browser\'s steps, the one pages open in left as it is; one not here can\'t be chosen', async () => {
         await stage.mount(settings('browser'));
         const form = page.locator('.settings-form');
-        assert.deepEqual(await form.locator('select option').evaluateAll((all) => all.map((o) => [(o as HTMLOptionElement).value, (o as HTMLOptionElement).disabled])), [['safari', false], ['chrome', false], ['edge', true]]);
+        assert.deepEqual(await web.locator('option').evaluateAll((all) => all.map((o) => [(o as HTMLOptionElement).value, (o as HTMLOptionElement).disabled])), [['safari', false], ['chrome', false], ['edge', true]]);
+        assert.deepEqual(await privateWindows.locator('option').evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).value)), ['same', 'safari']);
         assert.deepEqual(await form.locator('.group-label').allTextContents(), ['Other browsers']);
         await form.getByRole('button', { name: /^Show the Steps?$/ }).click();
         assert.equal((await form.locator('.group-label').allTextContents())[0], 'To use Google Chrome');
-        assert.deepEqual([await form.locator('select').inputValue(), await patches()], ['safari', []]);
+        assert.deepEqual([await web.inputValue(), await patches()], ['safari', []]);
         // Chosen: what's left is said, never that it's done.
-        await form.locator('select').selectOption('chrome');
+        await web.selectOption('chrome');
         assert.equal((await patches()).length, 1);
         assert.match((await row('Open web pages in').textContent())!, /Google Chrome needs .+ first, below\./);
         assert.ok(!/Done:/.test((await form.textContent())!));
@@ -76,14 +79,14 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
         assert.equal(await search.inputValue(), '');
         assert.equal(await page.locator('.settings-pane').getAttribute('data-category'), 'browser');
         assert.match((await page.locator('.settings-form').textContent())!, /To use Google Chrome/);
-        assert.equal(await page.locator('.settings-form select').inputValue(), 'safari');
+        assert.deepEqual([await web.inputValue(), await privateWindows.inputValue()], ['safari', 'same']);
         assert.deepEqual(await patches(), []);
       });
       await t.test('choosing a browser in a search also shows what it still needs', async () => {
         await stage.mount(settings('appearance'));
         const search = page.locator('[m-input="settings-search"]');
         await search.fill('Open web pages in');
-        await row('Open web pages in').locator('select').selectOption('chrome');
+        await web.selectOption('chrome');
         assert.equal(await search.inputValue(), '');
         assert.match((await page.locator('.settings-form').textContent())!, /To use Google Chrome/);
         assert.equal((await patches()).length, 1);
