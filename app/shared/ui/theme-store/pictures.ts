@@ -28,7 +28,7 @@ export const BUILTIN_PICTURES: Readonly<Record<string, PictureFacts>> = Object.f
   beos: { hash: 'd041cab43a97040d', light: { paper: '#d8d8d8', ink: '#000000' }, dark: { paper: '#2b2b2b', ink: '#fdfdfd' } },
   dos: { hash: 'cd94548a7b0d989d', light: { paper: '#ffffff', ink: '#000000' }, dark: { paper: '#0000aa', ink: '#55ffff' } },
   linear: { hash: '524e6619b47b181b', light: { paper: '#f4f4f5', ink: '#3c4149' }, dark: { paper: '#08090a', ink: '#d0d6e0' } },
-  vercel: { hash: '3e1872a93d068276', light: { paper: '#fafafa', ink: '#4d4d4d' }, dark: { paper: '#000000', ink: '#a1a1a1' } },
+  vercel: { hash: '2976c7addc2ea4a7', light: { paper: '#fafafa', ink: '#4d4d4d' }, dark: { paper: '#000000', ink: '#a1a1a1' } },
   airbnb: { hash: 'e776f85b394c2e34', light: { paper: '#ffffff', ink: '#222222' }, dark: { paper: '#111111', ink: '#f7f7f7' } },
   duolingo: { hash: '05263b8f43814fae', light: { paper: '#ffffff', ink: '#4b4b4b' }, dark: { paper: '#131f24', ink: '#f1f7fb' } },
   'teenage-engineering': { hash: '47fc8b3761d03869', light: { paper: '#dddcd8', ink: '#121114' }, dark: { paper: '#1c1c1e', ink: '#ededeb' } },

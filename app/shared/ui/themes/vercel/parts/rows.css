@@ -50,6 +50,8 @@
 .vercel .margin-sidebar :is(.tab, .pin, .split-pane-btn) .avatar.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; }
 .vercel .margin-sidebar :is(.tab, .pin, .split-pane-btn).asleep .avatar { opacity: .5; }
 .vercel .margin-sidebar :is(.tab, .pin, .split-pane-btn).muted .avatar { opacity: .6; }
+/* (Loading with no icon yet: a still square as big as the icon will be, its letter gone.) */
+.vercel .margin-sidebar :is(.tab, .pin).busy > .avatar.letter { width: 16px; height: 16px; background: var(--press); color: transparent; }
 .vercel .margin-sidebar .tab svg, .vercel .margin-sidebar .pin svg { pointer-events: none; }
 .vercel .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row) .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .vercel .margin-sidebar :is(.folder, .new-tab-row) .title { flex: 1; }
@@ -83,9 +85,9 @@
 .vercel .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: visible; }
 .vercel .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 32px; }
 .vercel .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) > .v-dot { display: none; }
-.vercel .margin-sidebar .m-renaming[contenteditable][contenteditable] { flex: 1 1 100%; margin: 0 -4px; padding: 0 4px; border-radius: 4px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line), 0 0 0 3px var(--ring); overflow: hidden; }
-.vercel .margin-sidebar .v-face:has(.m-renaming) { overflow: visible; }
-.vercel .margin-sidebar :is(.tab, .pin):has(.m-renaming) > :is(.icon, .v-dot, .row-sound) { visibility: hidden; }
+/* (A name edited in place stays as it was, nothing round it: marked in the blue of what has the keys.) */
+.vercel .margin-sidebar .m-renaming[contenteditable][contenteditable] { --mark: color-mix(in srgb, var(--ring) 32%, transparent); outline: none; text-overflow: clip; }
+.vercel .margin-sidebar :is(.tab, .pin):has(.m-renaming) > .icon { visibility: hidden; }
 .vercel .margin-sidebar .v-face:has(.m-renaming) > .v-host { display: none; }
 
 /* Folders: how many are in one that's shut, its arrow at the end; what's in one hangs from a line of the grid under its icon. */

@@ -25,7 +25,8 @@ and hidden, with the same links in the same order everywhere).
   what's in front, headings of a group and buttons, 13/20 for help, 12 for a key, a badge and what's in mono beside a title. A
   card's title is 20/26 at 600 set 0.4 px tighter, a page's 32/40 at 600 set 1.28 px tighter. No capitals.
 - **Grid**: 4 px. The bar is 48 (its cells: the sidebar's width, then the rest), the spaces' tabs 40, a favorite's cell 44, a row 32
-  (34 with its gap), the foot 48. A button is 32, a sign alone 28, a menu's row 36, a field 40 (32 in a row).
+  (34 with its gap), the foot 48, a link's card's bar 52 (its page is a window, whose own toolbar rests that
+  far over it). A button is 32, a sign alone 28, a menu's row 36, a field 40 (32 in a row).
 - **Corners**: 4 a key, 6 a row, a button, a field and a card in Settings, 12 what floats. The page and every cell of the grid: none.
 - **Lines**: 1 px, `#ebebeb` and `#2e2e2e` (gray 400). A line parts things; a shadow only lifts what floats.
 
@@ -51,16 +52,16 @@ and the sidebar, with the lines drawn over it.
 
 - Under the pointer: a gray fill of 6, at once. Pressed: a step darker. In front in the list: gray and 500; in tabs, favorites and
   splits: ink and a 2 px line under it.
-- The keys: 2 px of blue round it, 2 px off a filled button.
+- The keys: 2 px of blue round it, 2 px off a filled button. A name edited in place has nothing round it: it's marked in that blue.
 - The dot: teal open and ready, amber loading (it breathes only while it loads), gray asleep or not open.
 - Off: gray 700 on gray 100. Destructive words are red; red fills only the button that does it.
 - A row says its site in mono at its end when the title leaves room; otherwise the title has the line. Never half of each.
 
 ## Motion
 
-Quick and small. What pops up comes from 96 % in 200 ms on Geist's own curve, `cubic-bezier(.175, .885, .32, 1.1)`, a dialog in 300;
-a switch in 150 with `cubic-bezier(.4, 0, .2, 1)`; what goes only fades. Behind a dialog and the command menu the window goes **pale**
-(white in the light, black in the dark), never gray. Transform and opacity only; with Reduce Motion nothing moves.
+Quick and small. What pops up comes from 96 % in 200 ms on Geist's own curve, `cubic-bezier(.175, .885, .32, 1.1)`, a dialog in 300
+(a link's card in 200); a switch in 150 with `cubic-bezier(.4, 0, .2, 1)`; what goes only fades. Behind a dialog and the command menu
+the window goes **pale** (white in the light, black in the dark), never gray. Transform and opacity only; with Reduce Motion nothing moves.
 
 ## What each part is after
 
@@ -84,7 +85,7 @@ a switch in 150 with `cubic-bezier(.4, 0, .2, 1)`; what goes only fades. Behind 
 | Settings, the themes' own page | the dashboard's settings: a title 32 high, a column of links, Fieldsets with a gray foot for what's only said |
 | Edit Theme Color | a grid of cells of color, the space's own on it as a ring; Slider, and Buttons in one frame |
 | the site's card, its extensions | Menu, its first actions as cells that share their lines |
-| a split | its panes flush, one line between; the one in front has 2 px of ink over it; a stacked one its name in mono |
+| a split | its panes flush, one line between, up between their toolbars too; the one in front has 2 px of ink over it; a stacked one its name in mono |
 | easels, boosts | the same head, foot and frames; the paper is a grid |
 
 ## Its own options

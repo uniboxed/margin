@@ -72,8 +72,10 @@ for (const [name, engine] of ENGINES) test(`a name edited in place stays where i
       const same = (what: unknown[], was: unknown, is: unknown) => { if (JSON.stringify(was) !== JSON.stringify(is)) off.push([...what, was, is]); };
       const settled = async () => { await page.evaluate(() => T.rtFrames(2)); await page.waitForFunction(() => T.rtRowsStill()); await page.evaluate(() => T.rtFrames(1)); };
       // (The caret, the list's scroll knob and the × and ••• that go while a name's edited are left out of the pictures.)
-      const picture = (left: boolean) => page.screenshot({ clip: { x: left ? 0 : 980, y: 0, width: 300, height: 900 }, caret: 'hide', animations: 'disabled',
-        style: '[data-seen] ~ *, [data-seen] ~ * *, .title-more, .title-chevron { visibility: hidden !important; } .tab-scroller::before { display: none !important; }' });
+      // (Vercel's space name is the first crumb of the bar over the page, beside the sidebar: all of the window then. Its rows' names
+      // stand in a box with the page's address: the × is beside that.)
+      const picture = (left: boolean, kind: Kind) => page.screenshot({ clip: id === 'vercel' && kind === 'space' ? { x: 0, y: 0, width: 1280, height: 900 } : { x: left ? 0 : 980, y: 0, width: 300, height: 900 }, caret: 'hide', animations: 'disabled',
+        style: '[data-seen] ~ *, [data-seen] ~ * *, .title-more, .title-chevron' + (id === 'vercel' ? ', :is(.tab, .pin):has([data-seen]) > .icon' : '') + ' { visibility: hidden !important; } .tab-scroller::before { display: none !important; }' });
       /** One name: at rest, under the pointer, edited, and left again. */
       const check = async (what: string, kind: Kind, left: boolean, within = '') => {
         await page.mouse.move(700, 700);
@@ -86,7 +88,7 @@ for (const [name, engine] of ENGINES) test(`a name edited in place stays where i
         const rest = await seen(page);
         await title.hover(spot);
         await settled();
-        const before = await seen(page), was = await picture(left);
+        const before = await seen(page), was = await picture(left, kind);
         same([what, 'under the pointer'], rest.text, before.text);
         await title.dblclick(spot);
         await settled();
@@ -98,10 +100,10 @@ for (const [name, engine] of ENGINES) test(`a name edited in place stays where i
         if (Math.abs(before.text.middle - during.text.middle) > 0.5) off.push([what, 'text, up or down', before.text.middle, during.text.middle]); // (a line box of whole points)
         for (const part of ['letters', 'around'] as const) same([what, part], before[part], during[part]);
         const cut = await title.evaluate((e) => e.scrollWidth > e.clientWidth);
-        const marking = await picture(left);
+        const marking = await picture(left, kind);
         await page.evaluate(() => getSelection()!.collapseToStart());
         await settled();
-        const is = await picture(left);
+        const is = await picture(left, kind);
         // (A name cut off ends in "…" until it's edited: only one that fits is the same picture.)
         const other = cut ? 0 : await differs(page, was, is);
         if (other > 8) off.push([what, 'the picture', other]); // (a round corner's edge may be rounded another way; a name moved by one makes hundreds)

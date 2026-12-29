@@ -153,8 +153,8 @@ for (const [name, engine] of ENGINES) {
         // gap's too, painted above the gap with the grip above it; the card's corners, the inner ones masked over its
         // window in the theme's ground, the outer ones left to the page card's.
         assert.ok(p.panes.every((x) => x.z === '1') && p.dividers[0].gripZ === '2', `panes above the gap, the grip above them: ${p.panes.map((x) => x.z)} ${p.dividers[0].gripZ}`);
-        // (IBM Carbon's are the cells of a grid, edge to edge: the thin divider is the line between them.)
-        assert.ok(p.panes[1].ring !== 'none' || p.panes[1].lines === 4 || (id as string) === 'carbon', `an unfocused pane's own edge: ${p.panes[1].ring}`);
+        // (IBM Carbon's and Vercel's are the cells of a grid, edge to edge: the thin divider, or the line in it, is the line between them.)
+        assert.ok(p.panes[1].ring !== 'none' || p.panes[1].lines === 4 || ['carbon', 'vercel'].includes(id), `an unfocused pane's own edge: ${p.panes[1].ring}`);
         if (p.pageRadius > 0) {
           assert.ok(p.panes.every((x) => x.radii.every((r) => near(r, p.pageRadius, 0.5))), `the card's corners on each pane: ${JSON.stringify(p.panes.map((x) => x.radii))}, the card's ${p.pageRadius}`);
           assert.ok(p.panes.every((x) => near(x.mask.radius, p.pageRadius, 0.5) && x.mask.shadow !== 'none' && /rgba\(0, 0, 0, 0\)/.test(x.mask.shadow) === (String(id) === 'liquid-glass')), `its corners masked in the theme's ground (Liquid Glass's is Margin's, cut round the corners itself: split-background.test.ts): ${JSON.stringify(p.panes.map((x) => x.mask))}`);

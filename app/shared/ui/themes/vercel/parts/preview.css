@@ -1,5 +1,5 @@
 /* A link's preview and Quick Tab: a card of 12 over a page gone pale. Its bar is the window's: the site between slashless crumbs,
-   signs alone, one filled button. */
+   signs alone, one filled button. It's 52 high, not 48: the card's page is a window, whose own toolbar rests that far over it. */
 .vercel .preview-slot { position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; border-radius: var(--k-corners); pointer-events: none; --preview-dim: light-dark(rgb(250 250 250 / 78%), rgb(0 0 0 / 74%)); }
 .vercel .preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; font: 14px/20px var(--k-font); pointer-events: none; }
 .vercel .preview-backdrop > .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; pointer-events: none; }
@@ -8,9 +8,9 @@
 .vercel :is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); border-radius: 12px; }
 .vercel .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: vercel-fade 150ms ease-out both; }
 .vercel .preview-backdrop.closing .preview-dim { animation: vercel-out 150ms ease-in both; }
-.vercel .preview-card { display: flex; flex-direction: column; overflow: hidden; background: transparent; color: var(--k-surface-fg); box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 16%)), 0 8px 16px -4px rgb(0 0 0 / 6%), 0 24px 48px -8px rgb(0 0 0 / 14%); pointer-events: none; transform-origin: 50% 40%; animation: vercel-preview-in 300ms cubic-bezier(.175, .885, .32, 1.1) both; }
+.vercel .preview-card { display: flex; flex-direction: column; overflow: hidden; background: transparent; color: var(--k-surface-fg); box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 16%)), 0 8px 16px -4px rgb(0 0 0 / 6%), 0 24px 48px -8px rgb(0 0 0 / 14%); pointer-events: none; transform-origin: 50% 40%; animation: vercel-preview-in 200ms cubic-bezier(.175, .885, .32, 1.1) both; }
 .vercel .preview-backdrop.closing .preview-card { animation: vercel-preview-out 150ms ease-in both; }
-.vercel .preview-bar { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 48px; padding: 0 8px; box-shadow: inset 0 -1px 0 var(--k-surface-line); background: light-dark(#fafafa, #000000); pointer-events: auto; }
+.vercel .preview-bar { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 52px; padding: 0 8px; box-shadow: inset 0 -1px 0 var(--k-surface-line); background: light-dark(#fafafa, #000000); pointer-events: auto; }
 .vercel .preview-btn:not(.primary) { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 28px; height: 28px; padding: 0; border-radius: 6px; color: var(--k-surface-muted); }
 .vercel .preview-btn:not(.primary):hover { background: var(--soft-2); color: var(--k-surface-fg); }
 .vercel .preview-btn:not(.primary):active { background: light-dark(#e0e0e0, #2e2e2e); }
