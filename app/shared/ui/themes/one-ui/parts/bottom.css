@@ -12,22 +12,25 @@
 
 /* The spaces: signs side by side, the one in front on a pill of its color (its name is the title's). */
 .one-ui .margin-sidebar .spaces { flex: 1; display: flex; align-items: center; justify-content: center; min-width: 0; height: 40px; overflow: hidden; border-radius: 20px; }
-.one-ui .margin-sidebar .chip { position: relative; flex: 0 9999 38px; display: grid; min-width: calc(16px + var(--n)); height: 40px; margin: 0; padding: 0; color: var(--k-fg); font-size: 14px; font-weight: 600; line-height: 1; }
+.one-ui .margin-sidebar .chip { position: relative; flex: 0 9999 38px; display: grid; min-width: 20px; height: 40px; margin: 0; padding: 0; color: var(--k-fg); font-size: 14px; font-weight: 600; line-height: 1; }
 .one-ui .margin-sidebar .chip-face { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; height: 100%; overflow: clip; border-radius: 21px; pointer-events: none; }
 .one-ui .margin-sidebar .chip-face::before, .one-ui .margin-sidebar .chip-face::after { content: none; }
-.one-ui .margin-sidebar .chip-icon { position: relative; flex: none; display: block; font-size: 16px; line-height: 20px; filter: none; }
-.one-ui .margin-sidebar .chip:not(.active) .chip-icon { opacity: .62; }
+/* (An icon with a hair of the ink round it: a pale one, ✨, reads on a pale space, a dark one on a dark one.) */
+.one-ui .margin-sidebar .chip-icon { position: relative; flex: none; display: block; color: var(--k-fg); font-size: 16px; line-height: 20px; filter: none; text-shadow: 0 0 1px, 0 0 1px, 0 0 1px; }
+.one-ui .margin-sidebar .chip:not(.active) .chip-icon { opacity: .85; }
 .one-ui .margin-sidebar .chip:not(.active):hover .chip-icon { opacity: 1; }
 .one-ui .margin-sidebar .chip:not(.active):hover .chip-face { background: var(--k-hover); }
 .one-ui .margin-sidebar .chip:active .chip-face { background: var(--k-press); }
 .one-ui .margin-sidebar .chip.active { flex: 0 1 40px; min-width: 40px; font-weight: 700; }
 .one-ui .margin-sidebar .chip.active .chip-face { background: var(--wash); color: var(--key); }
-/* (--n: 0 in a pill with 172 inside, 4px from 232 on, the pills of a sidebar of 200 and of 264: seven signs fit in both.) */
-.one-ui .u-tabs > * { --n: clamp(0px, (100cqw - 172px) * .067, 4px); }
-@container u-bar (max-width: 250px) { .one-ui .margin-sidebar .bar .bar-button { width: calc(28px + var(--n) * 2); } .one-ui .margin-sidebar .chip.active { min-width: calc(18px + var(--n) * 4); } .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(6)) .chip-icon { font-size: 14px; } }
+/* (In a narrow pill the two buttons and the one in front give way first, so seven signs are 20px wide each in a sidebar of 200:
+   there, out over the page, the pill is 6px wider at either side.) */
+@container u-bar (max-width: 250px) { .one-ui .margin-sidebar .bar .bar-button { width: clamp(22px, (100cqw - 140px) / 2, 36px); } .one-ui .margin-sidebar .chip.active { min-width: clamp(20px, (100cqw - 184px) * .25 + 20px, 34px); } .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(6)) .chip-icon { font-size: 14px; } }
+@container u-bar (max-width: 196px) { .arcadia.one-ui .margin-sidebar .bar .bar-button svg.k-i { width: 19px; height: 19px; } }
 @container u-bar (max-width: 210px) { .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(6)) .chip-icon { font-size: 12px; } .one-ui .margin-sidebar .spaces:has(.chip:nth-of-type(6)) .chip.active .chip-face { align-self: center; height: 28px; } }
-.one-ui .margin-sidebar .chip.iconless .chip-icon { display: none; }
-.one-ui .margin-sidebar .chip.iconless .chip-face::after { content: ""; width: 12px; height: 12px; border-radius: 6px; background: var(--chip-color, var(--key)); }
+/* (One without a sign is as a contact without a picture: the first letters of its name on a disc of its color.) */
+.one-ui .margin-sidebar .chip.iconless .chip-face .chip-icon { box-sizing: border-box; width: min(22px, 100%); height: 22px; overflow: hidden; border-radius: 11px; background: var(--chip-color, var(--key)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%); color: #ffffff; font-size: 11px; font-weight: 700; line-height: 22px; text-align: center; text-shadow: none; opacity: 1; }
+@supports (color: oklch(from red calc(l * 2) 0 0)) { .one-ui .margin-sidebar .chip.iconless .chip-face .chip-icon { color: oklch(from var(--chip-color, var(--key)) calc((0.7 - l) * 1000) 0 0); } }
 .one-ui .margin-sidebar .chip.making { pointer-events: none; }
 .one-ui .margin-sidebar .chip.m-drop-into .chip-face { background: var(--wash); box-shadow: inset 0 0 0 2px var(--key); }
 /* More than fit: the others close up, then they're dots; the one in front keeps its sign. */
@@ -38,7 +41,7 @@
 @container u-bar (max-width: 150px) { .one-ui .margin-sidebar .bar .bar-button { width: 32px; } .one-ui .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex-basis: 28px; } }
 
 /* (Out over the page the row is lower: the list has the room.) */
-.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]):not([m-sidebar-fixed]) .u-tabs { height: 40px; }
+.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]):not([m-sidebar-fixed]) .u-tabs { height: 40px; margin-inline: clamp(-6px, (var(--width) - 224px) / 4, 0px); padding-inline: 2px; }
 .arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]):not([m-sidebar-fixed]) .margin-sidebar .bar .bar-button { height: 36px; }
 .arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]):not([m-sidebar-fixed]) .margin-sidebar :is(.spaces, .chip) { height: 36px; }
 

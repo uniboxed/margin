@@ -38,7 +38,7 @@ artwork, type or marks is used.
 | Space's name | the expanded app bar: a large name in the middle, how many are open under it; it shrinks as the list goes up. Under 240 across, out over the page and in a window under 820 high it's the small one from the start |
 | Pins and tabs | Settings' groups: white cards with lines between rows |
 | Address | the browser's address bar at the bottom of the phone, a pill over the end of the list |
-| Taskbar | the button of all apps (the Library), the spaces, +; favorites as its apps in the middle; the clock at the end |
+| Taskbar | the button of all apps (the Library), the spaces (one without a sign: its letters on a disc of its color), +; favorites as its apps in the middle; the clock at the end |
 | Mini player | the Now Bar: a dark pill, one behind another |
 | Command bar | the Finder: a sheet with the field at its foot and what's found in a card over it |
 | New Tab | the home screen: a clock, the pins as apps, what was archived in a card, the Finder's pill low down |
