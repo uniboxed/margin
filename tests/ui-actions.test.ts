@@ -158,6 +158,18 @@ test('the mapping: with the sidebar open over the page (peek), a switch keeps it
   assert.deepEqual(req('tab.pin', 12, peek).payload, { tabId: 12 }, 'not for what shows no other page');
 });
 
+test('the command bar offers up to three individual settings outside a site or Actions search', () => {
+  const settings = (query: string, site?: string) =>
+    paletteItems(state, { windowId: W, palette: { open: true, query, site } }, { os: 'mac', app: true, features: { appSearch: true } })
+      .filter(item => item.id.startsWith('setting:'));
+  const [first] = settings('where did my tab go');
+  assert.equal(first.id, 'setting:archiveAfterHours');
+  assert.deepEqual(first.action.run, [{ name: 'settings.show', arg: { id: 'archiveAfterHours' } }]);
+  assert.ok(settings('tab').length <= 3);
+  for (const site of ['actions', 'news.example']) assert.deepEqual(settings('tab', site), []);
+  assert.deepEqual(settings('ta'), []);
+});
+
 test('palette.run: the row\'s own request, as shared/search.ts made it', () => {
   const pui = { windowId: W, tabId: null, palette: { open: true, query: '' } };
   const items = paletteItems(state, pui, {});
