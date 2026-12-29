@@ -29,6 +29,7 @@ export function chapters(lines: Fact[], actions: string[], browsers: PageBrowser
     out.push({ id: `no:${id}`, kind: 'missing', name, words: words.split(' '), text });
   };
   const names = browsers.map((b) => b.name).join(', ');
+  const archive = limit('library/model/kept', 'ARCHIVE_CAP');
   const favorites = limit('library/model/mod', 'FAVORITES_CAP');
   const depth = limit('library/model/mod', 'MAX_FOLDER_DEPTH');
   const panes = limit('library/state', 'MAX_SPLIT_PANES');
@@ -38,7 +39,7 @@ export function chapters(lines: Fact[], actions: string[], browsers: PageBrowser
   topic('shortcuts', 'key:newTab resetShortcuts', 'Fixed shortcuts', 'change menu shortcuts keys', 'Menu shortcuts and the new tab shortcut are fixed. Other shortcuts shown in Settings can be changed or turned off.');
   missing('ask-import', /^ask\.import|^import_bookmarks$/, 'Importing bookmarks through Ask', 'bring over browser bookmarks chrome import', 'Ask cannot read a browser profile or import bookmarks for you. Choose what to bring over by hand.');
   topic('tabs', 'newTab tab.activate', 'Tabs', 'open page website', 'A tab holds a page or app in a space. Choose a saved tab to open it again.');
-  topic('archive', 'restoreArchive cmd:archive archiveAfterHours', 'Archive', 'disappear vanished missing gone closed back reopen yesterday accident recover', 'Find closed and automatically archived tabs in the Library. Restore one there or use the command for the last closed tab.');
+  topic('archive', 'restoreArchive cmd:archive archiveAfterHours', 'Archive', 'disappear vanished missing gone closed back reopen yesterday accident recover', `Find closed and automatically archived tabs in the Library. It keeps the latest ${archive} distinct addresses with no time limit. Restore one there or use the command for the last closed tab.`);
   topic('pins', 'pinTab cmd:pin', 'Pin a tab', 'pinned save keep bookmark', 'Drag a tab above the line in the sidebar or pin it from its menu. Pins stay in their space.');
   topic('close-pin', 'closeTab pin.open', 'Close a pinned tab', 'pin stays disappears', 'Closing its page leaves the pin in place. Unpin it to make it an ordinary tab.');
   topic('pin-reset', 'resetPin cmd:reset-tab', 'Reset a pin', 'pinned changed address original back', 'Go back to the page you pinned, even after following a link in that tab.');

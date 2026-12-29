@@ -134,6 +134,8 @@ test('handwritten help cannot assume a vanished control, a command, a key or a m
   const { browsers } = form('mac');
   const hand = chapters(lines, actions, browsers, 'mac');
   assert.ok(hand.length >= 60);
+  const cap = read('app/shared/core/src/library/model/kept.rs').match(/ARCHIVE_CAP: usize = (\d+);/)![1];
+  assert.match(hand.find((l) => l.id === 'about:archive')!.text, new RegExp(cap + ' distinct addresses'));
   for (const line of hand) {
     assert.doesNotMatch(line.text, /[⌃⌥⇧⌘]|Settings [>›]|\[\w+\]/, line.id);
   }
