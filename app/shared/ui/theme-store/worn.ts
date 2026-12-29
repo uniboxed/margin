@@ -6,7 +6,7 @@
 import type { Rt } from '../runtime.ts';
 import type { LoadedTheme } from '../theme-loader.ts';
 import type { Scheme } from '../scheme-css.ts';
-import { panelRoot } from '../panel-root.ts';
+import { lendAgain, panelRoot } from '../panel-root.ts';
 
 export type Worn = { theme: LoadedTheme, mode: Scheme };
 
@@ -62,5 +62,6 @@ export function wornRoot(rt: Rt, host: HTMLElement, css: string, worn: Worn): Sh
 }
 /** The same again as it is now: an option of the theme's changed. */
 export function wearAgain(rt: Rt, host: HTMLElement, worn: Worn) {
-  withShell(rt, worn, (root) => lay(rt, host, worn, root));
+  // (An added theme's checked colors last, as when it was made: its own, laid over them, may be ones nobody can read.)
+  withShell(rt, worn, (root) => { lay(rt, host, worn, root); lendAgain(host, root, worn.theme.id); });
 }

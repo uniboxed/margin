@@ -98,7 +98,12 @@ export async function mountSpaces(page: Page, { spaces = SPACES, dark, ...option
       pageIn: (id: string) => spaces.find((s: any) => s.id === id)!.page ?? null,
       /** The space whose light or dark the window is in, and whether the page asked for it to be kept meanwhile; each of its asks. */
       at: spaces[0].id, kept: false, keeps: [] as boolean[],
-      turn() { if (!this.kept && matchMedia('(prefers-color-scheme: dark)').matches !== looks[this.at]) return w.turnTo(looks[this.at]); },
+      // (`turnsAfter`: so long after, in ms, as on a busy Mac.)
+      turnsAfter: 0,
+      turn() {
+        if (this.kept || matchMedia('(prefers-color-scheme: dark)').matches === looks[this.at]) return;
+        return this.turnsAfter ? new Promise((done) => setTimeout(() => done(w.turnTo(looks[this.at])), this.turnsAfter)) : w.turnTo(looks[this.at]);
+      },
       // (The page area first, as Margin.app says it: its own page named, the window there or gone, then the state. To a space with
       // nothing in front, a window there stays; from one of its own pages, nothing is left there.)
       show(id: string) {
@@ -124,7 +129,7 @@ export async function mountSpaces(page: Page, { spaces = SPACES, dark, ...option
         w.send('hostedFrames', { frames: g.panes ? rects.map((rect: number[], i: number) => ({ role: 'pane', focused: !i, rect })) : [] });
         w.send('hostedFrame', { rect: rects[0] });
       },
-      asked: [] as { spaceId: string, layout: any, at: number }[],
+      asked: [] as { spaceId: string, layout: any, at: number, kept: boolean }[],
       layouts: [] as any[],
       /** The page area last told. */
       area: () => w.laidOut,
@@ -134,7 +139,7 @@ export async function mountSpaces(page: Page, { spaces = SPACES, dark, ...option
     const own = w.webkit.messageHandlers.margin.postMessage;
     w.webkit.messageHandlers.margin.postMessage = async (m: any) => {
       if (m.op === 'send' && m.type === 'setSpace') {
-        w.app.asked.push({ spaceId: m.payload.spaceId, layout: m.payload.layout ?? null, at: performance.now() });
+        w.app.asked.push({ spaceId: m.payload.spaceId, layout: m.payload.layout ?? null, at: performance.now(), kept: w.app.kept });
         if (w.app.answers) setTimeout(() => { const from = w.app.page || w.app.none; w.app.show(m.payload.spaceId); if (from && !w.app.page && !w.app.none) setTimeout(() => w.app.place(w.app.area()), w.app.opening ?? 75); else w.app.place(w.app.area()); w.app.shownAt = performance.now(); w.app.answered = true; w.app.shown?.(m.payload.spaceId); }, w.app.latency ?? 0);
       }
       if (m.op === 'appearance' && 'hold' in m) { w.app.kept = m.hold; w.app.keeps.push(m.hold); void w.app.turn(); return true; }

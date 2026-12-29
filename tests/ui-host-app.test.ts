@@ -1244,7 +1244,7 @@ test('the app host and themes: the index from the hello and `themes`; Import, a 
   host.receive({ type: 'themes', list: 'evil' });
   assert.deepEqual(host.userThemes, [], 'not a list: ignored');
   host.receive({ type: 'themeFile', kind: 'zip', zip: '' });
-  assert.deepEqual(got, ['themeFile'], 'what the picker read goes to the overlay');
+  assert.deepEqual(got, ['themes', 'themeFile'], 'a list, and what the picker read, go to the overlay too');
   const performed = () => b.posts.filter((p) => p.op === 'perform').map((p) => [p.name, p.arg]);
   assert.equal(host.perform('theme.import'), true);
   assert.equal(host.perform('theme.save', {}), false, 'no value');

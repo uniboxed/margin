@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeDir, themeForPage, themesInScope } from './package.ts';
+import { EXAMPLE, EXAMPLE_THEME, harnessScript, themeDir, themeForPage, themesInScope } from './package.ts';
 import { mountOverlay, stored } from './overlay-fixture.ts';
 import { openRoots } from './store-page.ts';
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
@@ -190,6 +190,19 @@ for (const [name, engine] of ENGINES) test(`the app is told while something of M
   await page.evaluate(() => (window as any).marginApp.devDispatch('sidebar.toggle'));
   await page.evaluate(() => (window as any).marginApp.devDispatch('newSpace.open')); // (the sidebar brought out for its card)
   await told(true);
+  await page.keyboard.press('Escape');
+  await told(false);
+  // An added theme's panels lie beside its root, not in it: told of all the same, both ways.
+  const { manifest, html, css, files } = themeForPage(EXAMPLE);
+  await page.evaluate((theme) => (window as any).send('theme', { theme }), { id: EXAMPLE_THEME, manifest, html, css, files });
+  await page.waitForFunction((id) => (window as any).marginApp.stats().themeDrawn === id, EXAMPLE_THEME);
+  await told(false);
+  for (const what of ['easel.new', 'boost.gallery']) {
+    await page.evaluate((what) => (window as any).marginApp.devDispatch(what), what);
+    await told(true);
+    await page.keyboard.press('Escape');
+    await told(false);
+  }
 });
 
 for (const [name, engine] of ENGINES) test(`a new person's first start: the sidebar docked, the card for their space in it, ${name}`, { skip: absent(engine) }, async () => {

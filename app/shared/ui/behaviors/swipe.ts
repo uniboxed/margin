@@ -239,6 +239,7 @@ export function installSwipe(rt: Rt) {
         if (wait()) return prepareAhead();
         if (!view.rootElement()?.querySelector('[m-swipe="spaces"]')) return;
         prepareNeighbours(true);
+        bezierOf(switchEasing().points); // (a click's curve, worked out before the first one asks for it)
       }, wait());
     });
   }

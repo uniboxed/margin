@@ -594,7 +594,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   for (const query of ['(prefers-color-scheme: dark)', '(prefers-contrast: more)']) {
     const mq = win.matchMedia?.(query);
     if (!mq?.addEventListener) continue;
-    const changed = () => { if (!destroyed) followBackground(); };
+    const changed = () => {
+      if (destroyed) return;
+      followBackground();
+      // (A theme's page in the store is made in its own light or dark: `wear`. Nothing else is drawn for this.)
+      if (vm?.launcher?.themes) behaviors.themeStore.afterRender(vm);
+    };
     mq.addEventListener('change', changed);
     offs.push(() => mq.removeEventListener('change', changed));
   }
@@ -2053,6 +2058,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         if ((next?.otherTheme(arg) || !waitsFor(viewState(host.getState()), typeof arg === 'string' ? arg : null)) && behaviors.swipe?.slideTo?.(arg)) return true;
         // (A switch while a settle is still coming in: its own switch at the end dropped, this one drawn at once.)
         behaviors.swipe?.cancelSettle?.();
+        // (With no slide, a hidden sidebar's or with less motion: the window kept in the light or dark it's in before the app hears
+        // of the switch, as a slide does; asked for after it, it had turned already. Not again as a slide's own switch lands.)
+        if (!behaviors.swipe?.busy?.() && !behaviors.swipe?.askedFor?.(arg) && next && next.theme !== next.otherTheme(arg)) next.turnsBefore(arg);
         // (The swipe's or slide's own switch as it lands: the request its settle sent, not another.)
         // (To one of Margin's own pages in another theme: that comes in over what's there, which the app takes away once it's
         // covered: asked at once, the bare ground stood in the card for as long as the blend.)

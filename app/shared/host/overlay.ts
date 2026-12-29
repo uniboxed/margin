@@ -739,6 +739,23 @@ function keepTheme(pkg: any, loaded: LoadedTheme) {
     letGoTheme(k.theme);
   }
 }
+/** The app's list of added themes is another (`list`; the one before: `host.userThemes`): those saved again or gone are read
+ *  anew by whoever asks for them next. (One loaded from a folder had its look from before on its page in the store.) */
+const saves = new Map<string, number>(); // how often each was, for a read already under way
+function themesSaved(list: unknown) {
+  if (!Array.isArray(list)) return;
+  const by = (of: readonly any[]) => new Map(of.map((e) => [String(e?.id ?? ''), JSON.stringify([e?.savedAt ?? null, e?.version ?? null])]));
+  const was = by(host?.userThemes ?? []), now = by(list);
+  for (const id of new Set([...was.keys(), ...now.keys()])) {
+    if (was.get(id) === now.get(id)) continue;
+    saves.set(id, (saves.get(id) ?? 0) + 1);
+    keptAsked.delete(id);
+    const kept = keptThemes.get(id);
+    if (!kept) continue;
+    keptThemes.delete(id);
+    letGoTheme(kept.theme);
+  }
+}
 /** A theme no longer drawn: its fonts go, unless it's kept (or still drawn beside the page's own). */
 function letGoTheme(loaded: any) {
   if (!loaded?.unload || loaded === theme || loaded === worn || nextSpaces?.uses(loaded) || [...keptThemes.values()].some((k) => k.theme === loaded)) return;
@@ -781,7 +798,8 @@ function wearTheme(id: string | null): LoadedTheme | null | Promise<LoadedTheme 
   if (kept) return wear(kept);
   return (keptReads.get(id) ?? Promise.resolve()).then(() => { const read = keptThemes.get(id)?.theme ?? null; return read && wear(read); });
 }
-async function readAhead(id: string) {
+async function readAhead(id: string): Promise<void> {
+  const at = saves.get(id), again = () => saves.get(id) !== at; // (saved again meanwhile)
   // (Its text, or, one of Margin's own, its text and what the build made of it.)
   const answer = await post('themePackage', { id });
   const [text, clean] = Array.isArray(answer) ? answer : [answer, null];
@@ -792,10 +810,11 @@ async function readAhead(id: string) {
   // (A swap or a slide under way first: the page's own work.)
   await mounting;
   await swipeLanded();
-  await readAside(pkg);
+  if (!again()) await readAside(pkg, again);
+  if (again()) return readAhead(id);
 }
 /** A theme read beside the page's own, and kept. */
-async function readAside(pkg: any) {
+async function readAside(pkg: any, late: () => boolean = () => false) {
   const id = String(pkg.id);
   const wants = wantsSystemMaterials(pkg.manifest);
   // (Read with the system's materials as it asks for them, `materials.ts`: one that doesn't ask but names them is read
@@ -803,7 +822,7 @@ async function readAside(pkg: any) {
   if (!wants && knowsMaterials() && String(pkg.css).includes('-apple-visual-effect')) { keptAsked.delete(id); return; }
   const settings = ownSettings(pkg);
   const loaded = await materials.readAside(wants, () => readTheme(pkg, filesOf(pkg), { settings, schemes: bothSchemes(pkg) }));
-  if (!loaded.ok || keptThemes.has(id)) { if (loaded.ok) loaded.unload(); return; }
+  if (!loaded.ok || keptThemes.has(id) || late()) { if (loaded.ok) loaded.unload(); return; }
   prepareTheme(loaded);
   keepTheme(pkg, loaded);
   keptAsked.delete(id);
@@ -965,7 +984,8 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
     onGround: () => measureNow(),
     onTopGround: () => { sayTopGround(); reportLook(); if (sliding()) fillsSoon(); },
     // (Edit Theme Color opened or closed: the keys taken or given back with it, and what takes the pointer told again.)
-    onPanel: () => { hitsSoon(); queueMicrotask(followPopup); },
+    // (An imported theme's panels aren't in its root, which is what `reportWant` watches: said from here.)
+    onPanel: () => { hitsSoon(); queueMicrotask(followPopup); queueMicrotask(reportWant); },
     // (Edit Theme Color's glass: the system's materials while its panel is open.)
     materials: (on) => materials.panel(on),
   });
@@ -1356,6 +1376,9 @@ async function swapUnder(pkg: any) {
   if (!(await next.arrived())) return DEFERRED;
   await next.turned();
   if (pkg !== pendingTheme) return skipped(pkg, 'superseded');
+  // (Swiped on, or another space pressed, while the window turned to its light or dark: what was over the page goes back, and
+  // drawn now, the theme would have ended that slide in the middle. Once it's in.)
+  if (!next.whole || next.theme !== pkg?.id) return DEFERRED;
   const from = performance.now();
   const result = await mount(pkg);
   recordSwap({ id: String(pkg?.id ?? ''), ms: Math.round(performance.now() - from), waitedMs: Math.round(from - asked), covered: true, motion: 'blend', picture: 'none' }, null);
@@ -1803,6 +1826,9 @@ function onMessage(msg: any) {
   switch (msg.type) {
     case 'themeFile':
       void themeFile(msg);
+      return;
+    case 'themes':
+      themesSaved(msg.list);
       return;
     // The theme store (ShellThemes.swift): its list came (Refresh's line back to what the list says); a request on its
     // way (`themeStoreBusy`, from the prompts) or come back (`themeStoreResult`), on its own Settings line.

@@ -1538,7 +1538,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'themes':
           // Margin.app's index of imported themes changed (Settings lists them).
           if (!Array.isArray(msg.list)) return;
-           (platform.features as any).userThemes = msg.list;
+          onMessage(msg); // (the overlay's first: one it keeps read that was saved again goes, while the list is still the one before)
+          (platform.features as any).userThemes = msg.list;
           rebuild();
           return emit();
         case 'themeStore': {

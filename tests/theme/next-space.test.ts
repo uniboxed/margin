@@ -557,6 +557,39 @@ const HOW: Record<string, (browser: Browser) => Promise<void>> = {
       await nothingLeft(page, dir > 0 ? 'side' : 'home', theme);
     }, { colorScheme: 'dark' });
   },
+  // (With a slide the window is asked to keep its light or dark before the app hears of the switch; without one it was asked after, and
+  // had turned with the theme before still in sight.)
+  'with no slide, to a space in the other light or dark: the window kept in its own before the app is asked, and let go': async (browser) => {
+    const light = backgroundOf({ colors: ['#0984e3'], appearance: 'light' });
+    for (const [settings, look] of [[{ sidebarPinnedOpen: false }, {}], [{}, { reducedMotion: 'reduce' }]] as const) for (const theme of ['luna', 'arcadia']) await shown(browser, {
+      dark: true, settings, spaces: [SPACES[0], { ...SPACES[1], theme, background: light }],
+    }, async (page) => {
+      if (theme !== 'arcadia') await made(page, 'work');
+      await hold(page);
+      await page.evaluate(() => (window as any).marginApp.devDispatch('space.switch', 'work'));
+      await play(page, 1200);
+      const what = `${JSON.stringify([settings, look])}, ${theme}`;
+      assert.deepEqual(await page.evaluate(() => { const { app } = window as any; return [app.asked.map((a: any) => [a.spaceId, a.kept]), app.kept, matchMedia('(prefers-color-scheme: dark)').matches]; }), [[['work', theme !== 'arcadia']], false, false], what);
+      await nothingLeft(page, 'work', theme);
+    }, { colorScheme: 'dark', ...look });
+  },
+  'swiped on while the window turns to its light or dark: that theme isn\'t drawn under the fingers': (browser) => shown(browser, {
+    dark: true, spaces: [SPACES[0], { ...SPACES[1], theme: 'luna', background: backgroundOf({ colors: ['#0984e3'], appearance: 'light' }) }, { ...SPACES[2], theme: 'dots' }],
+  }, async (page) => {
+    await made(page, 'work');
+    await hold(page);
+    await page.evaluate(() => { (window as any).app.turnsAfter = 160; (window as any).marginApp.devDispatch('space.switch', 'work'); });
+    // (Whole, and let go: the window is about to turn.)
+    for (let t = 0; t < 1500 && !await page.evaluate(() => { const { keeps } = (window as any).app; return keeps.length > 1 && keeps.at(-1) === false; }); t += 16) await play(page, 16);
+    await play(page, 48);
+    const under = await drag(page, 1, 10);
+    under.push(...await play(page, 400));
+    assert.ok(under.every((s) => s.theme === 'arcadia'), `the theme the fingers are in: ${[...new Set(under.map((s) => s.theme))]}`);
+    assert.ok(under.at(-1)!.own.some((p) => p.ghost), 'still under them');
+    await lift(page);
+    await play(page, 2400);
+    await nothingLeft(page, 'side', 'dots');
+  }, { colorScheme: 'dark' }),
   // Within one theme nothing blends over it all: the page area is told of the coming space with the click, the rest as the slide ends.
   'Settings of a space in the same theme: in that space\'s colours from its first frame, and never back': async (browser) => {
     const orange = backgroundOf({ colors: ['#e17055'], appearance: 'light' }), blue = backgroundOf({ colors: ['#0984e3'], appearance: 'light' });

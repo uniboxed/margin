@@ -6,8 +6,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit, type Browser, type Page } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeDir, themeForPage, themesInScope } from './package.ts';
-import { mountStore, storePage } from './store-page.ts';
+import { EXAMPLE, EXAMPLE_THEME, harnessScript, themeDir, themeForPage, themesInScope } from './package.ts';
+import { mountStore, openRoots, storePage } from './store-page.ts';
+import { mountSpaces, SPACES } from './spaces-fixture.ts';
 import { decodePng } from './page-card.ts';
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import { elapse, scaled } from '../support/wait.ts';
@@ -223,3 +224,130 @@ for (const [name, engine] of ENGINES) {
     } finally { await browser.close(); }
   });
 }
+
+/** The store's page as it is drawn: its scheme, ground and words, its keys' place. */
+const seen = (page: Page) => store(page).evaluate((el) => {
+  const main = el.shadowRoot!.querySelector('main')!, s = getComputedStyle(main), words = getComputedStyle(main.querySelector('h1')!);
+  return { look: main.dataset.look, scheme: s.colorScheme, ground: s.backgroundColor, ink: words.color, one: !!main.querySelector('.one'), keys: (el.shadowRoot!.activeElement as HTMLElement | null)?.dataset.key ?? el.shadowRoot!.activeElement?.localName ?? null };
+});
+type Seen = Awaited<ReturnType<typeof seen>>;
+const looksLike = (page: Page, want: Partial<Seen>) => page.waitForFunction((want) => {
+  const main = document.querySelector('[data-theme-store]')?.shadowRoot?.querySelector('main');
+  if (!main) return false;
+  const now = { look: main.dataset.look, scheme: getComputedStyle(main).colorScheme, one: !!main.querySelector('.one') } as Record<string, unknown>;
+  return Object.entries(want).every(([k, v]) => now[k] === v);
+}, want, WAIT);
+/** An added theme, as Margin.app's list has it (`savedAt`: when), its colors ones nobody can read together. */
+const entry = (savedAt = 1) => ({ id: EXAMPLE_THEME, name: 'My Theme', version: '1.0.0', savedAt });
+const added = () => { const pkg = themeForPage(EXAMPLE); return { ...pkg, css: `${pkg.css}\n.my-theme{--own-paper:#6f6f6f;--own-ink:#777777}` }; };
+const changed = (page: Page, how: object) => page.evaluate((how: any) => {
+  const { host, runtime } = (window as any).__rt, s = host.getState();
+  if (how.list) { host.platform.features.userThemes = how.list; runtime.render?.(); }
+  host.setState({ ...s, ...(how.themes ? { settings: { ...s.settings, themes: { ...s.settings.themes, ...how.themes } } } : { tick: (s.tick ?? 0) + 1 }) });
+}, how);
+
+for (const [name, engine] of ENGINES) test(`a theme's page while things change round it, ${name}`, { skip: absent(engine) }, async (t) => {
+  const browser = await engine.launch({ headless: true });
+  t.after(() => browser.close());
+
+  await t.test('the Mac turns light or dark: the page with it, its list and a theme\'s own', async () => {
+    for (const win of ['arcadia', 'liquid-glass']) {
+      // (As one opened in each of them is.)
+      const opened = async (mode: Mode) => {
+        const { page, errors } = await storePage(browser, script, { mode, reduce: true });
+        await mountStore(page, win);
+        await wear(page, 'luna');
+        const list = await seen(page);
+        await store(page).locator('.card[data-id=luna] .cap').click();
+        await still(page);
+        return { page, errors, list, one: await seen(page) };
+      };
+      const [light, dark] = await Promise.all([opened('light'), opened('dark')]);
+      assert.notEqual(light.list.ink, dark.list.ink);
+      const turned = async (page: Page, mode: Mode, want: Seen, what: string) => {
+        await page.emulateMedia({ colorScheme: mode });
+        await page.waitForFunction((want) => { const s = getComputedStyle(document.querySelector('[data-theme-store]')!.shadowRoot!.querySelector('main')!); return s.colorScheme === want.scheme && s.backgroundColor === want.ground; }, want, WAIT)
+          .catch(async () => assert.deepEqual(await seen(page), want, `${win}: ${what}`));
+        const { scheme, ground, ink } = await seen(page);
+        assert.deepEqual({ scheme, ground, ink }, { scheme: want.scheme, ground: want.ground, ink: want.ink }, `${win}: ${what}`);
+      };
+      await turned(light.page, 'dark', dark.one, 'a theme\'s page, dark');
+      await light.page.keyboard.press('Escape');
+      await looksLike(light.page, { one: false });
+      await turned(light.page, 'dark', dark.list, 'the list');
+      await turned(light.page, 'light', light.list, 'the list, light again');
+      for (const { page, errors } of [light, dark]) { assert.deepEqual(errors, []); await page.close(); }
+    }
+  });
+
+  await t.test('an option changed on an added theme\'s page: its colors still ones to be read', async () => {
+    const { page, errors } = await storePage(browser, script, { reduce: true });
+    await mountStore(page, 'luna', { userThemes: [entry()] });
+    await page.evaluate((all) => T.canWear(all), { [EXAMPLE_THEME]: added() });
+    const its = (await seen(page)).look;
+    await store(page).locator(`.card[data-id=${EXAMPLE_THEME}] .cap`).click();
+    await page.waitForFunction((l) => document.querySelector('[data-theme-store]')!.shadowRoot!.querySelector('main')!.dataset.look !== l, its, WAIT);
+    const colors = async () => { const { ground, ink } = await seen(page); return { ground, ink }; };
+    const before = await colors();
+    await changed(page, { themes: { [EXAMPLE_THEME]: { marginAccent: '#cc3366' } } });
+    await still(page);
+    assert.deepEqual(await colors(), before);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  await t.test('a theme that can\'t be read: its page stays as it stands, the keys on it, and Escape goes back', async () => {
+    const { page, errors } = await storePage(browser, script, { reduce: true });
+    await mountStore(page, 'arcadia');
+    await page.evaluate(() => { const w = window as any; w.asked = 0; w.__rt.host.wearTheme = (id: string | null) => id ? (w.asked++, new Promise((f) => setTimeout(() => f(null), 20))) : null; });
+    await store(page).locator('.card[data-id=luna] .cap').click();
+    await store(page).locator('.one').waitFor();
+    await page.waitForFunction(() => (window as any).asked === 1);
+    await store(page).locator('[data-key="mode:dark"]').focus();
+    await store(page).locator('.one').evaluate((el) => { (window as any).was = el; });
+    for (let n = 0; n < 4; n++) { await changed(page, {}); await page.evaluate(() => new Promise((f) => setTimeout(f, 30))); }
+    assert.deepEqual(await page.evaluate(() => [(window as any).asked, (window as any).was.isConnected]), [1, true], 'asked for once, its page the same');
+    assert.equal((await seen(page)).keys, 'mode:dark');
+    await page.keyboard.press('Escape');
+    await looksLike(page, { one: false });
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  await t.test('a theme removed while its page is open: the list, in the window\'s look, the keys on it', async () => {
+    const { page, errors } = await storePage(browser, script, { reduce: true });
+    await mountStore(page, 'luna', { userThemes: [entry()] });
+    await page.evaluate((all) => T.canWear(all), { [EXAMPLE_THEME]: added() });
+    const its = await seen(page);
+    await store(page).locator(`.card[data-id=${EXAMPLE_THEME}] .cap`).click();
+    await page.waitForFunction((g) => getComputedStyle(document.querySelector('[data-theme-store]')!.shadowRoot!.querySelector('main')!).backgroundColor !== g, its.ground, WAIT);
+    await changed(page, { list: [] });
+    await looksLike(page, { one: false });
+    const now = await seen(page);
+    assert.deepEqual({ ground: now.ground, ink: now.ink, keys: now.keys }, { ground: its.ground, ink: its.ink, keys: 'h1' });
+    assert.equal(await store(page).locator(`.card[data-id=${EXAMPLE_THEME}]`).count(), 0);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+});
+
+for (const [name, engine] of ENGINES) test(`an added theme saved again while its page is open is read again, in Margin's own window, ${name}`, { skip: absent(engine) }, async () => {
+  const browser = await engine.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' });
+    page.setDefaultTimeout(scaled(5000));
+    await page.setContent('<!doctype html>');
+    await openRoots(page);
+    const errors = await mountSpaces(page, { spaces: [{ ...SPACES[0], theme: 'arcadia', page: 'themes' }] });
+    const saved = (paper: string) => { const pkg = themeForPage(EXAMPLE); return JSON.stringify({ ...pkg, id: EXAMPLE_THEME, css: `${pkg.css}\n.my-theme{--own-paper:${paper};--own-ink:#222222}` }); };
+    await page.evaluate(([one, list]) => { const w = window as any, was = w.themePackage; w.its = one; w.asks = 0; w.themePackage = (id: string) => id === 'my-theme' ? (w.asks++, w.its) : was(id); w.send('themes', { list }); }, [saved('#ffeedd'), [entry(1)]] as const);
+    await store(page).locator(`.card[data-id=${EXAMPLE_THEME}] .cap`).click();
+    await looksLike(page, { one: true });
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('[data-theme-store]')!.shadowRoot!.querySelector('main')!).backgroundColor === 'rgb(255, 238, 221)', undefined, WAIT);
+    await page.evaluate(([one, list]) => { const w = window as any; w.its = one; w.send('themes', { list }); }, [saved('#ddeeff'), [entry(2)]] as const);
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('[data-theme-store]')!.shadowRoot!.querySelector('main')!).backgroundColor === 'rgb(221, 238, 255)', undefined, WAIT);
+    assert.equal(await page.evaluate(() => (window as any).asks), 2, 'read once more');
+    assert.equal((await seen(page)).one, true, 'its page still open');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});

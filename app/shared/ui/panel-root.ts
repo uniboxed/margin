@@ -19,12 +19,20 @@ export function panelRoot(host: HTMLElement, rt: Rt, name: OwnName, css: string,
   if (rt.host.appWindow) ownMenusOnly(root);
   const style = host.ownerDocument.createElement('style');
   const id = as?.id ?? rt.themeInfo.id;
-  const lent = PACKAGE_THEMES.includes(id) ? '' : lend(host, as ? as.root : rt.view.rootElement(), id);
-  style.textContent = marginStyle((rt.view.options.controlHints ? HINT_STYLE : '') + css + lent);
+  const its = (rt.view.options.controlHints ? HINT_STYLE : '') + css;
+  if (PACKAGE_THEMES.includes(id)) style.textContent = marginStyle(its);
+  else { borrowed.set(host, { style, css: its }); lendAgain(host, as ? as.root : rt.view.rootElement(), id); }
   root.append(style);
   const own = (as ? as.own : rt.theme?.own)?.sheet(name);
   if (own) root.adoptedStyleSheets = [own];
   return root;
+}
+
+const borrowed = new WeakMap<HTMLElement, { style: HTMLStyleElement, css: string }>();
+/** What an imported theme lends the panel on `host`, read and checked from `root` as it is now (a built-in theme's: nothing). */
+export function lendAgain(host: HTMLElement, root: Element | null, id: string) {
+  const at = borrowed.get(host);
+  if (at) at.style.textContent = marginStyle(at.css + lend(host, root, id));
 }
 
 /** An imported theme's colours and corners for a panel, each checked (own-tokens.ts) and put on the panel's own element,

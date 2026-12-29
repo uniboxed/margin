@@ -470,6 +470,7 @@ export function installThemeStore(rt: Rt) {
   function open(id: string | null) {
     const back = kept.open, card = id && !back ? cards.get(id)?.pic : null;
     kept.open = id;
+    without = '';
     kept.shot = 'window';
     kept.pageTop = 0;
     const then = () => {
@@ -486,25 +487,30 @@ export function installThemeStore(rt: Rt) {
   // A theme's page is drawn in that theme's own look (./worn.ts), whatever the window is in: it comes in over the list as
   // its picture grows out of its card, and goes from over it. The window's own look stays all round it.
   let asking = 0, asks = '';
+  let without = ''; // the look its page does without: that theme can't be read, or takes longer than READ_MS
+  let wornAt = 0; // when the theme it has on was saved (a folder's is read again with each save)
   /** The look the page should have, when that isn't the window's. */
-  function wanted(): { id: string, mode: PictureMode } | null {
-    const id = kept.open;
-    if (!id || !rt.host.wearTheme || !storeThemes(features()).some((t) => t.id === id && t.here)) return null;
-    return id === rt.themeInfo.id && mode() === appearance() ? null : { id, mode: mode() };
+  function wanted(): { id: string, mode: PictureMode, at: number } | null {
+    const id = kept.open, its = id && rt.host.wearTheme ? storeThemes(features()).find((t) => t.id === id && t.here) : null;
+    if (!id || !its) return null;
+    return id === rt.themeInfo.id && mode() === appearance() ? null : { id, mode: mode(), at: its.savedAt };
   }
   /** That look put on, now or as soon as the theme is read; false: the page has the look it should have. `now`: just before
    *  it's drawn; `then`: once it is. */
   function wear(way: 'in' | 'out' | 'over', then: () => void = () => {}, now: () => void = () => {}): boolean {
-    const want = wanted(), key = want ? `${want.id}:${want.mode}` : '';
-    if (key === (worn ? `${worn.theme.id}:${worn.mode}` : '')) { asking++; asks = ''; return false; }
+    const want = wanted(), key = want ? `${want.id}:${want.mode}:${want.at}` : '';
+    if (key === (worn ? `${worn.theme.id}:${worn.mode}:${wornAt}` : '')) { asking++; asks = ''; return false; }
     if (key && key === asks) return true;
+    // (Asked for again with each change of the state, its page was made anew each time, the keys on none of it.)
+    if (key && key === without && !worn) return false;
     const mine = ++asking;
     asks = key;
     const go = (theme: LoadedTheme | null) => {
       if (mine !== asking || !mount) return;
       asks = '';
+      without = theme ? '' : key;
       now();
-      if (!theme && !worn) draw(); else change(theme && want ? { theme, mode: want.mode } : null, way);
+      if (!theme && !worn) draw(); else change(theme && want ? { theme, mode: want.mode } : null, way, want?.at);
       then();
     };
     const theme = rt.host.wearTheme?.(want?.id ?? null) ?? null;
@@ -514,12 +520,12 @@ export function installThemeStore(rt: Rt) {
     void theme.catch(() => null).then((read) => {
       rt.cancel(wait);
       if (!late) go(read);
-      else if (read && mine === asking && mount) wear('over');
+      else if (read && mine === asking && mount) { without = ''; wear('over'); }
     });
     return true;
   }
   /** The page made anew in look `next` (null: the window's), over the one there or under it (`out`), and that one gone. */
-  function change(next: Worn | null, way: 'in' | 'out' | 'over') {
+  function change(next: Worn | null, way: 'in' | 'out' | 'over', at = 0) {
     const was = { el: mount!, store }, slot = was.el.parentElement!, held = !!leaving;
     const had = way === 'over' ? root!.activeElement as HTMLElement | null : null;
     gone();
@@ -529,6 +535,7 @@ export function installThemeStore(rt: Rt) {
       for (const [name, value] of Object.entries({ position: 'absolute', width: `${w}px`, height: `${tall}px`, 'margin-top': way === 'out' ? `${-tall}px` : '0' })) was.el.style.setProperty(name, value, 'important');
     }
     worn = next;
+    wornAt = at;
     make(slot, way === 'out' ? was.el : null);
     draw();
     was.el.removeAttribute('data-theme-store');
@@ -677,14 +684,17 @@ export function installThemeStore(rt: Rt) {
       const now = JSON.stringify([saved ?? null, rt.vm?.space?.color ?? null]);
       if (now !== wornFor) { if (wornFor) { worn.theme.setSettings(saved); wearAgain(rt, mount, worn); } wornFor = now; }
     }
+    // (Each time: the Mac's light or dark may have turned since it was made.)
+    const as = worn?.mode ?? scheme();
+    if (store.style.colorScheme !== as) store.style.colorScheme = as;
     panelTheme(store, id, rt.state?.settings);
     const key = pageAccent(id, saved, rt.vm?.space?.color);
     if (key) store.style.setProperty('--m-key', key); // (else the theme's, or its scheme's: `panelTheme`)
     // What the theme draws under itself lies under its page too (a theme says it: `background: var(--m-drawn)`).
-    const art = rt.drawingUnder(id), as = worn?.mode ?? appearance(), drawing = art ? JSON.stringify([art, as]) : '';
+    const art = rt.drawingUnder(id), shade = worn?.mode ?? appearance(), drawing = art ? JSON.stringify([art, shade]) : '';
     if (drawing !== (store.dataset.drawn ?? '')) {
       store.dataset.drawn = drawing;
-      if (art) store.style.setProperty('--m-drawn', `url("data:image/svg+xml,${encodeURIComponent(artSvg(artOf(art, as), art.right))}")`); else store.style.removeProperty('--m-drawn');
+      if (art) store.style.setProperty('--m-drawn', `url("data:image/svg+xml,${encodeURIComponent(artSvg(artOf(art, shade), art.right))}")`); else store.style.removeProperty('--m-drawn');
     }
   }
   /** What the page is made for: anything else that changes is drawn into it as it stands. */
@@ -705,13 +715,14 @@ export function installThemeStore(rt: Rt) {
     // comes, and lets go of the keys by itself: still this one's.)
     store.addEventListener('focusin', (e) => { kept.focus = (e.target as HTMLElement).dataset?.key ?? null; });
     store.addEventListener('focusout', (e) => { if (!e.relatedTarget && !slot.inert && !away) kept.focus = null; });
-    store.style.colorScheme = worn?.mode ?? scheme();
     dress();
     root.append(store);
   }
   function show(slot: HTMLElement) {
     const want = wanted(), theme = want && rt.host.wearTheme!(want.id);
     worn = want && theme && !(theme instanceof Promise) ? { theme, mode: want.mode } : null;
+    wornAt = want?.at ?? 0;
+    without = '';
     make(slot, null);
     const focus = kept.focus;
     drawnFor = madeFor();
@@ -764,7 +775,15 @@ export function installThemeStore(rt: Rt) {
       if (mount && mount.parentNode !== slot) hide(false);
       if (!mount) return show(slot);
       dress();
-      if (madeFor() !== drawnFor) { drawnFor = madeFor(); draw(); } else if (!wear('over')) refresh();
+      if (madeFor() === drawnFor) { if (!wear('over')) refresh(); return; }
+      // Its lists changed. The theme whose page is open may be gone from them (back on the list, in the window's look), or saved
+      // again (its look read anew).
+      drawnFor = madeFor();
+      without = '';
+      const left = !!kept.open && !storeThemes(features()).some((t) => t.id === kept.open), was = mount;
+      if (left) kept.open = null;
+      if (!wear(left ? 'out' : 'over') || mount === was) draw();
+      if (left) store.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
     },
     destroy: () => { hide(false); bar?.remove(); },
     /** Its pictures in view decoded (what's drawn in its place may go), or the page not shown. */

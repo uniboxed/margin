@@ -287,7 +287,11 @@ function springKeyframes(spring: ReturnType<typeof springArc>, from: number, to:
 const ARC_SWITCH = Object.freeze({ response: 0.13, damping: 1.35, velocity: 72, rest: 0.002, steps: 60 });
 
 /** Arc's switch's easing: the spring's progress (0 to 1) at `steps` even times, and how long it takes (ms). */
-function switchEasing({ response, damping, velocity, rest, steps } = ARC_SWITCH) {
+function switchEasing(as = ARC_SWITCH) {
+  return as === ARC_SWITCH ? arcEasing ??= easingOf(as) : easingOf(as);
+}
+let arcEasing: ReturnType<typeof easingOf> | undefined; // (always the same list, so `bezierOf` works its curve out once)
+function easingOf({ response, damping, velocity, rest, steps }: typeof ARC_SWITCH) {
   const w = (2 * Math.PI) / response;
   const s = Math.sqrt(damping * damping - 1);
   const r1 = -w * (damping - s), r2 = -w * (damping + s);
@@ -306,6 +310,15 @@ function switchEasing({ response, damping, velocity, rest, steps } = ARC_SWITCH)
  *  of another theme, 2026-12-29). A bézier the system plays by itself. 0.3% off Arc's switch and 0.7% off a settle's spring on average, 2.4% at most (in the first
  *  frame); 4% where a finger flung it back. */
 function bezierOf(points: readonly number[]): string {
+  const had = beziers.get(points);
+  if (had) return had;
+  const its = nearestBezier(points);
+  beziers.set(points, its);
+  return its;
+}
+/** (Once for each list of points: about 10 ms of the page's where it runs without WebKit's JIT, as Margin's does by default.) */
+const beziers = new WeakMap<readonly number[], string>();
+function nearestBezier(points: readonly number[]): string {
   const last = points.length - 1, n = 24;
   const want = Array.from({ length: n }, (_, i) => {
     const x = ((i + 1) / (n + 1)) * last, k = Math.floor(x);
@@ -349,8 +362,12 @@ function bezierOf(points: readonly number[]): string {
  *  with its first frame: with the whole look another after it, that was seen as a flash, 2026-12-29.) */
 const THEMED_RESPONSE = 0.28;
 function themedEasing(width: number) {
-  const spring = springArc(0, 0, width, THEMED_RESPONSE);
-  return { duration: Math.round(spring.duration * 1000), points: springKeyframes(spring, 0, width) ?? [0, 1] };
+  if (themed?.width !== width) {
+    const spring = springArc(0, 0, width, THEMED_RESPONSE);
+    themed = { width, its: { duration: Math.round(spring.duration * 1000), points: springKeyframes(spring, 0, width) ?? [0, 1] } };
+  }
+  return themed.its;
 }
+let themed: { width: number, its: { duration: number, points: number[] } } | null = null; // (the sidebar's width: one at a time)
 
 export { bezierOf, themedEasing, createSpaceSwipe, settle, rubberBand, settleArc, rubberBandArc, rubberBandArcInverse, springArc, springKeyframes, switchEasing, ARC, ARC_SWITCH, FEELS, DEFAULTS };

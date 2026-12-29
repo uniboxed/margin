@@ -338,3 +338,11 @@ test('arc tracking, precise: the first move decides, sideways when at least as s
   assert.equal(second.phase, 'tracking', 'told on its second move: decided then, as Arc');
   assert.equal((late.lift(1020) as { precise?: boolean }).precise, true);
 });
+
+test('arc tracking: the switch\'s curve is worked out once, not with each landing', () => {
+  assert.equal(switchEasing(), switchEasing());
+  const { points } = switchEasing();
+  assert.equal(bezierOf(points), bezierOf(points));
+  assert.match(bezierOf(points), /^cubic-bezier\(/);
+  assert.equal(bezierOf([...points]), bezierOf(points), 'the same points, the same curve');
+});
