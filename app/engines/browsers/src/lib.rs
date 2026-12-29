@@ -60,13 +60,9 @@ pub enum PrivateWay {
     Extension,
     /// Its menu's item.
     Menu,
-    /// Its menu's item; with an address, the browser started once more with the address and `PRIVATE_SWITCH`, which hands it to
-    /// the one that runs. (Its own copy may not open one.)
+    /// Its menu's item, or a second start handing the address to the one that runs (GeckoSetup.privately).
     MenuOrStart,
 }
-
-/// What that second start says before the address.
-pub const PRIVATE_SWITCH: &str = "-private-window";
 
 /// A browser's private windows on the Mac: its own word for one, its menu item's key (always with ⇧⌘: Brave's ⌥⌘N is
 /// a window with Tor), and how Margin opens one.
