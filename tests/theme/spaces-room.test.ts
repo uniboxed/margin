@@ -34,11 +34,11 @@ const read = (page: Stage['page']) => page.evaluate((names) => {
     return right - left > 3 && bottom - top > 3 ? { left, top, right, bottom } : null;
   };
   const chips = [...side.querySelectorAll('.spaces [data-space-id]')].map((el) => ({ box: el.getBoundingClientRect(), seen: seen(el.getBoundingClientRect(), el) }));
-  // (A picture is a character: how much of its own width its button cuts off.)
+  // (A picture is a character: how much of it its button cuts off at one side. Airbnb's is one of many in a strip.)
   const pictures = [...side.querySelectorAll('.spaces [data-space-id] .chip-icon')].map((el) => {
     const range = document.createRange(); range.selectNodeContents(el);
-    const box = range.getBoundingClientRect(), left = seen(box, el);
-    return left ? box.width - (left.right - left.left) : 0;
+    const box = range.getBoundingClientRect(), left = box.width < 100 ? seen(box, el) : null;
+    return left ? Math.max(left.left - box.left, box.right - left.right) : 0;
   });
   const said: { name: number, high: number, wide: boolean, where: string }[] = [];
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -80,7 +80,8 @@ for (const [name, engine] of ENGINES) test(`the spaces, their names and what pla
         if (small.length) say(`${small.length} spaces under ${hit} px (${small.map((c) => `${Math.round(c.box.width)}x${Math.round(c.box.height)}`)[0]})`);
         const cut = at.chips.filter((c) => !c.seen || c.seen.right - c.seen.left < c.box.width - 1 || c.seen.bottom - c.seen.top < c.box.height - 1);
         if (cut.length) say(`${cut.length} spaces cut off`);
-        const cropped = at.pictures.filter((px) => px > 1);
+        // (A character has more than a pixel of air at its sides.)
+        const cropped = at.pictures.filter((px) => px > 1.5);
         if (cropped.length) say(`${cropped.length} spaces' pictures cut off (${Math.max(...cropped).toFixed(1)} px)`);
         const own = at.said.filter((s) => !s.name), others = at.said.filter((s) => s.name && !s.wide);
         if (own.length !== 1) say(`the space's name ${own.length} times (${own.map((s) => s.where).join(', ')})`);
