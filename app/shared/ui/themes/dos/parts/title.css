@@ -3,15 +3,16 @@
 :where(.dos) .space-title > :is(.emoji, .nosign) { flex: none; max-width: 20px; margin-right: 9px; overflow: hidden; }
 :where(.dos) .space-title > :is(.emoji.iconless, .nosign:not(.iconless)) { display: none; }
 :where(.dos) .space-title > .title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.dos .space-title > .title-more { max-width: 0; }
-.dos .line-top:hover .title-more, .dos .space-title > .title-more:focus-visible { max-width: 27px; margin-right: -9px; }
+/* Keep its three cells in the line so that showing it doesn't move the name under the pointer. */
+.dos .space-title > .title-more { opacity: 0; margin-right: -9px; }
+.dos .line-top:hover .title-more, .dos .space-title > .title-more:focus-visible { opacity: 1; }
 :where(.dos) .space-title > .title.m-renaming ~ .title-more { visibility: hidden; }
 :where(.dos) .panel:has(:focus-visible:not(.m-renaming)) .space-title { background: var(--d-cur); color: var(--d-cur-ink); }
 .arcadia:where(.dos).creating .space-title { display: none; }
 .arcadia:where(.dos)[m-starting] .space-title { visibility: hidden; }
 @container (max-width: 262px) {
   :where(.dos) .space-title > :is(.emoji, .nosign) { display: none; }
-  .dos .line-top:hover .title-more, .dos .space-title > .title-more:focus-visible { margin-right: -2px; }
+  .dos .space-title > .title-more { margin-right: -2px; }
 }
 
 /* A name typed in place: marked in the bar's own color, with the cursor; nothing round it. */
