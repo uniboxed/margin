@@ -241,8 +241,13 @@ func hostedScenario() async {
   // The non-key panel gets its hover separately from its press. A tiny movement between
   // down and up used to hide the ×, so WebKit sent the click to the tab itself.
   do {
-    let selector = ".tab[data-tab-id='t-aaaaaaaaaa'] .close"
-    if let b = rect(await js(c.webView, "const r = document.querySelector(\"\(selector)\")?.getBoundingClientRect(); return r ? [r.x, r.y, r.width, r.height] : null")) {
+    // The close button has no box until the pointer enters the row.
+    let row = ".tab[data-tab-id='t-aaaaaaaaaa']", selector = "\(row) .close"
+    if let r = rect(await js(c.webView, "const r = document.querySelector(\"\(row)\")?.getBoundingClientRect(); return r ? [r.x, r.y, r.width, r.height] : null")) {
+      c.pointerMoved(CGPoint(x: content.minX + r.midX, y: content.minY + r.midY), buttonsDown: false)
+    }
+    let shown = await waitJS(c.webView, "return document.querySelector(\"\(selector)\")?.getBoundingClientRect().width > 0")
+    if shown, let b = rect(await js(c.webView, "const r = document.querySelector(\"\(selector)\")?.getBoundingClientRect(); return r ? [r.x, r.y, r.width, r.height] : null")) {
       func button(_ type: NSEvent.EventType, _ dx: CGFloat) {
         let loc = c.webView.convert(CGPoint(x: b.midX + dx, y: b.midY), to: nil)
         if let e = NSEvent.mouseEvent(with: type, location: loc, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
@@ -648,18 +653,21 @@ func hostedScenario() async {
       await send(["type": "hostedFrame", "rect": small])
       let n = (await swaps()).count
       // Off screen, WebKit can delay even a 2 ms poll past the entire 300 ms hold. Observe the new
-      // root instead, then let drawHeld resume from mount before checking that the hold really began.
+      // root instead, then let mounting and the background read finish their queued promises.
       let holding = (try? await c.webView.callAsyncJavaScript("""
         return await new Promise((resolve) => {
           const mounted = new MutationObserver(() => {
             if (!document.querySelector('.arcadia:not(.look)')) return;
-            queueMicrotask(() => {
-              if (marginApp.stats().themeHolding !== 'arcadia') return;
-              mounted.disconnect();
+            mounted.disconnect();
+            const { port1, port2 } = new MessageChannel();
+            port1.onmessage = () => {
+              port1.close(); port2.close();
               clearTimeout(timeout);
+              if (marginApp.stats().themeHolding !== 'arcadia') return resolve(false);
               marginApp.receive(frame);
               resolve(true);
-            });
+            };
+            port2.postMessage(null);
           });
           const timeout = setTimeout(() => { mounted.disconnect(); resolve(false); }, deadline);
           mounted.observe(document.body, { childList: true, subtree: true });
@@ -1090,7 +1098,7 @@ func hostedScenario() async {
         const slot = document.querySelector('m-page > m-page-toolbar');
         const bar = slot?.shadowRoot?.querySelector('[role=toolbar]') ?? slot;
         const address = bar?.querySelector('.m-tool-url');
-        if (!address || slot.inert || address.textContent !== 'margin://settings') return null;
+        if (!address || slot.inert || address.textContent !== 'Settings') return null;
         const style = getComputedStyle(address);
         return [bar.offsetHeight, address.offsetHeight, style.borderRadius, style.paddingLeft].join('/');
         """
@@ -1144,8 +1152,8 @@ func hostedScenario() async {
   shell.track()
   check("quit: no Margin window open: ⌘Q isn't held", !shell.shortcuts.guardsQuit && !hotKeys.held.values.contains(command))
   // With no window: what makes sense then is there, one opened for it.
-  check("menu: no Margin window open: Settings…, New Tab, Quick Tab, Set Up and the shortcuts are there, and the spaces; what acts on a tab isn't, nor Reopen Closed Tab with none closed",
-        MarginMenuAction.allCases.filter(made.menuTarget.enabled) == [.settings, .newTab, .newWindow, .about, .setUp, .shortcuts, .quickTab] && made.menuTarget.facts().spaces.map { $0.hasSuffix("Personal") } == [true],
+  check("menu: no Margin window open: Settings…, New Tab, Quick Tab, Private Window, Set Up, Import and the shortcuts are there, and the spaces; what acts on a tab isn't, nor Reopen Closed Tab with none closed",
+        MarginMenuAction.allCases.filter(made.menuTarget.enabled) == [.settings, .newTab, .newWindow, .newPrivateWindow, .about, .setUp, .importBrowser, .shortcuts, .quickTab] && made.menuTarget.facts().spaces.map { $0.hasSuffix("Personal") } == [true],
         "\(MarginMenuAction.allCases.filter(made.menuTarget.enabled)) \(made.menuTarget.facts().spaces)")
   made.perform(.newTab)
   if let first = made.controllers.first {
