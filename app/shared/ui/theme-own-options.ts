@@ -9,7 +9,8 @@ import { hexToRgb, lerp, oklch, oklchOf, rgbToHex } from './color.ts';
 export type OwnId = 'palette' | 'pattern' | 'dot' | 'front' | 'name' | 'letters' | 'glass' | 'lights' | 'header' | 'button' | 'tilecolor' | 'sites' | 'thinner' | 'panel' | 'highlight' | 'dock' | 'finish' | 'daylight'
   | 'workspace' | 'display' // (NeXTSTEP's)
   | 'lines' | 'keys' // (MS-DOS's)
-  | 'path' | 'counters'; // (Duolingo's)
+  | 'path' | 'counters' // (Duolingo's)
+  | 'things' | 'hearts'; // (Airbnb's)
 /** The option ids of single themes, each kept as a word. */
 export type OwnChosen = Partial<Record<OwnId, string>>;
 /** A color (oklch, and as it's written: `#rrggbb`) as this scheme has it; null: as it is. */
@@ -249,6 +250,11 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
       own('ember', 'Ember', tabbed(['#e34911', '#ff9c70', '#8f2a05', '#8f2a05', '#ffa27a', '#ffa27a', '#e34911', '#c8440f', '#5c1c04'], ['#4a3a36', '#2c2320']))] },
     { id: 'finish', name: 'Drawn', choices: [own(null, 'Flat, as Release 5'), own('soft', 'Soft, as Haiku', (css) => css + SOFT)] },
   ],
+  airbnb: [
+    { id: 'things', name: 'Spaces’ icons', choices: [own(null, 'Small and 3D'), own('signs', 'As you chose them', (css) => css + SIGNS), own('names', 'Names only', (css) => css + NAMES)] },
+    { id: 'hearts', name: 'Hearts on favorites', choices: [own(null, 'On'), own('off', 'Off', (css) => `${css}.airbnb .air-heart{display:none}`)] },
+    { id: 'sites', name: 'Sites under pinned tabs', help: 'Without them, more rows fit.', choices: [own(null, 'On'), own('off', 'Off', (css) => `${decl(css, ['--row-two'], () => 'var(--k-row)')}.airbnb .margin-sidebar .air-site{display:none}.airbnb .margin-sidebar .pin .air-pic{--pic:min(26px,var(--k-row) - 4px);width:var(--pic);height:var(--pic);margin:0 calc((28px - var(--pic))/2)}`)] },
+  ],
   dos: [
     { id: 'palette', name: 'Colors', sample: ['#0000aa', '#55fffe', '#fffffe'], choices: [scheme(null, 'Commander'), { value: 'turbo', name: 'Turbo', paint: swap({ '#55fffe': '#ffff55' }), css: turbo },
       mono('green', 'Mono green', ['#55ff55', '#00aa00', '#005500'], ['#002b00', '#006a00', '#3a6b3a']), mono('amber', 'Mono amber', ['#ffb000', '#b87800', '#5c3c00'], ['#2e1c00', '#6b4000', '#6e5a3a']), mono('white', 'Mono white', ['#ffffff', '#aaaaaa', '#555555'], ['#000000', '#000000', '#555555'])] },
@@ -279,6 +285,10 @@ function buttons(color: string, edge: string, letters: string) {
 function thick(value: string, name: string, color: string, edge: string, letters: string): Choice {
   return own(value, name, buttons(`light-dark(${color})`, `light-dark(${edge})`, `light-dark(${letters})`));
 }
+/** Airbnb's spaces with the signs they were given, a space with none a dot in its color; and its category tabs as words alone. */
+const SIGNS = '.arcadia.airbnb :is(.chip,.lib-card) .air-thing:not(.air-large)>b{--move:airbnb-hop;--steps:cubic-bezier(.3,0,.3,1);right:0;width:auto;background:none;font-size:calc(var(--size,44px)*.56)}'
+  + '.arcadia.airbnb :is(.chip,.lib-card).iconless .air-thing:not(.air-large)>b{font-size:0;background:none}.arcadia.airbnb :is(.chip,.lib-card).iconless .air-thing:not(.air-large)>b::before{content:"";width:calc(var(--size,44px)*.36);height:calc(var(--size,44px)*.36);border-radius:50%;background:var(--chip-color,var(--space-color))}';
+const NAMES = '.airbnb .margin-sidebar .spaces:not([m-crowded]) .chip{height:36px;justify-content:center;padding:0 4px;font-size:13px}.airbnb .margin-sidebar .spaces:not([m-crowded]) .chip-face{display:none}';
 /** Ubuntu's dock in the middle of its edge, 10 px from it, round, no longer than what's in it. */
 const DOCKED = '.arcadia.ubuntu:not([data-sidebar="hidden"],[data-sidebar="peek"])';
 const FLOATING = `${DOCKED}{--u-dock:calc(var(--k-tile) + 18px);--u-dock-in:calc(var(--k-tile) + 8px)}${DOCKED} .margin-sidebar>.dock{left:10px;top:calc(50% + var(--k-strip) / 2);bottom:auto;width:var(--u-dock-in);max-height:calc(100% - var(--k-strip) - 20px);translate:0 -50%;border:0;border-radius:22px}`

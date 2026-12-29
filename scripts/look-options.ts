@@ -74,6 +74,10 @@ export const OPTION_FINDS: Readonly<Record<string, string>> = {
   'duolingo.button': 'the thick button\'s color, its edge and its letters as --btn, --btn-lip and --on-btn',
   'duolingo.path': 'how much lower every other favorite is as --wave',
   'duolingo.counters': 'the counters as .d-counts in the page\'s head (parts/sidebar.html)',
+  'airbnb.things': 'a space\'s icon as .air-thing with a b in it, in .chip or .lib-card; its name as .air-name',
+  'airbnb.hearts': 'a favorite\'s heart as .air-heart',
+  'airbnb.sites': 'a pin\'s site as .air-site, the height of a row with one as --row-two',
+  'airbnb.accent': 'the accent as var(--accent), its red as --a-red and --a-main',
   'aero.lights': 'its light as .margin-sidebar::before and .margin-sidebar .top::before',
 };
 /** What option `o` finds in theme `id`. */

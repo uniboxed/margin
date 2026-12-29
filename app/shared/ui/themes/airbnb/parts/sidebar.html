@@ -1,0 +1,24 @@
+  <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
+    <!-- The header across the window: the window's buttons, the sidebar's, Back, Forward, Reload by the page, and the round
+         search in its middle. Over the page (the sidebar hidden) its rows are the panel's first. -->
+    <div class="strip">
+      <!-- part: top -->
+      <m-drag-region class="air-gap air-gap-before docked-only"></m-drag-region>
+      <!-- part: address -->
+      <span class="air-where docked-only" aria-hidden="true">{{tab.title}}</span>
+      <m-drag-region class="air-gap air-gap-after docked-only"></m-drag-region>
+    </div>
+    <!-- The spaces as category tabs, and (at the sidebar's foot: bottom.css) the tab bar. -->
+    <!-- part: bottom -->
+    <!-- part: favorites -->
+    <!-- part: create-space -->
+    <div class="space-pane">
+      <!-- part: title -->
+      <m-if test="library.editing"><m-else><m-editor class="editor-slot"></m-editor></m-else></m-if>
+      <!-- part: rows -->
+    </div>
+    <!-- part: player -->
+    <!-- part: update -->
+    <div class="downloads-slot"></div>
+    <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
+  </aside>

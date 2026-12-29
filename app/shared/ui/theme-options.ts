@@ -55,7 +55,7 @@ const SHADOWS = {
 } as const;
 
 /** The room round the page card as each theme has it, in px: none for a theme whose page meets its bars. */
-const GAPS: Readonly<Record<string, number>> = { arcadia: 8, pixel: 12, 'liquid-glass': 8, material: 8, crowd: 0, 'one-ui': 12, dots: 10, metro: 0, aero: 7, platinum: 14, ubuntu: 10, beos: 12, omarchy: 10, duolingo: 10 };
+const GAPS: Readonly<Record<string, number>> = { arcadia: 8, pixel: 12, 'liquid-glass': 8, material: 8, crowd: 0, 'one-ui': 12, dots: 10, metro: 0, aero: 7, platinum: 14, ubuntu: 10, beos: 12, omarchy: 10, duolingo: 10, airbnb: 8 };
 /** (Its page has a hard shadow of 6 px, which stays inside the window.) */
 const LEAST_GAP: Readonly<Record<string, number>> = { pixel: 6, platinum: 8, beos: 5 };
 const MOST_GAP = 28;
@@ -251,6 +251,8 @@ function changes(id: string, c: Chosen): Map<string, Change[]> {
       if (id === 'luna') on(['--k-active'], () => strong);
       // (Its one accent, as a border, as words and under them: dark enough on its light, light enough on its dark.)
       if (id === 'omarchy') on(['--o-accent', '--o-ink', '--o-block'], () => accentOn(own));
+      // (Its red, under white signs and words.)
+      if (id === 'airbnb') { on(['--a-red', '--a-main'], () => `oklch(from ${own ?? 'var(--space-color)'} min(l,.54) c h)`); on(['--a-red-ink'], () => accentOn(own)); }
       // (What's lit in Nothing OS, with a word on it here and there.)
       if (id === 'dots') { on(['--lit'], () => accentOn(own)); on(['--on-lit'], () => 'light-dark(#ffffff,#0b0b0c)'); }
     } else {

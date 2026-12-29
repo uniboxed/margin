@@ -1,0 +1,98 @@
+      <div class="tab-viewport">
+      <button class="scroll-jump up" aria-label="Scroll to current tab" data-help="Scroll to current tab" hidden>
+        <!-- icon: up --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14V2m-5 5 5-5 5 5"></path></svg>
+      </button>
+      <section class="tabs-section" m-scroll="tabs">
+        <div class="pins-section">
+          <div class="pins" m-class:expanded="{{space.pinsExpanded}}" role="list" aria-label="Pinned" m-class:has="{{space.hasPinned}}" m-drop="pins">
+            <m-for each="space.pinnedFlat" as="g">
+              <m-if test="g.isFolder">
+                <a class="folder" data-motion-class="open" role="button" tabindex="0" data-folder-id="{{g.id}}" m-class:open="{{g.open}}" m-style:--depth="{{g.depth}}" m-attr:aria-expanded="{{g.open}}" m-action="folder.toggle" m-arg="{{g.id}}" m-drag="folder" m-drop="folder">
+                  <span class="folder-toggle">
+                    <span class="folder-icon" aria-hidden="true"><i class="fold-back"><!-- icon: folder --><svg viewBox="-1 -1 18 18"><path d="M2 0H6.5L9.5 2H14a2 2 0 0 1 2 2V14a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z"></path></svg></i><i class="fold-front"><!-- icon: folder-open --><svg viewBox="-1 -1 18 14"><path d="M2 0H14a2 2 0 0 1 2 2V10a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z"></path></svg><m-if test="g.emoji"><span class="folder-mark air-thing" m-attr:data-thing="{{g.emoji}}" m-attr:data-mark="{{g.emoji}}"><b>{{g.emoji}}</b></span></m-if></i></span>
+                    <span class="title" m-rename="folder">{{g.name}}</span>
+                    <!-- icon: chevron-down --><svg class="air-fold" viewBox="0 0 24 24" aria-hidden="true"></svg>
+                  </span>
+                </a>
+                <m-else>
+                  <a class="pin" data-motion-class="open" data-pin-id="{{g.id}}" m-class:lone="{{g.isApp}}" m-class:nested="{{g.nested}}" m-class:active="{{g.active}}" m-class:behind="{{g.behind}}" m-class:away="{{g.away}}" m-class:open="{{g.open}}" m-class:drifted="{{g.drifted}}" m-class:muted="{{g.muted}}" m-class:asleep="{{g.asleep}}" m-class:busy="{{g.loading}}" m-style:--depth="{{g.depth}}" aria-label="{{g.title}}" m-action="pin.open" m-arg="{{g.id}}" m-drag="pin">
+                      <span class="air-pic"><m-if test="g.icon">
+                        <img class="avatar" alt="" m-class:app="{{g.isApp}}" m-icon="{{g.icon}}">
+                        <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{g.color}}">{{g.letter}}</span></m-else>
+                      </m-if></span>
+                    <!-- Away from its address: a slash after the icon, and the icon is the way back (⌘: the page out as a tab). -->
+                    <m-if test="g.drifted">
+                      <button class="pin-home reset" data-help="{{g.title}}" data-help-kind="row" aria-label="Back to Pinned URL" m-action="pin.reset" m-arg="{{g.id}}"></button>
+                      <span class="pin-slash" aria-hidden="true"></span>
+                    </m-if>
+                    <m-if test="g.sound"><button class="row-sound" data-help="{{g.sound}}" aria-label="{{g.sound}}" m-class:muted="{{g.muted}}" m-action="tab.mute" m-arg="{{g.tabId}}"><!-- icon: sound+mute --><svg class="line-icon audible-icon" viewBox="0 0 17.5 11.5" aria-hidden="true"><path d="M1.1 4H3L5.9 1.4V10.1L3 7.5H1.1Z"></path><path class="waves" d="M8.2 3.6A4.6 4.6 0 0 1 8.2 7.9M11.2 2.2A8.2 8.2 0 0 1 11.2 9.3M14.2 .8A11.9 11.9 0 0 1 14.2 10.7"></path><path class="cross" d="M9.1 3.35l4.8 4.8M13.9 3.35l-4.8 4.8"></path></svg></button></m-if><span class="air-text"><span class="title" m-rename="pin">{{g.title}}</span><m-if test="g.isApp"><m-else><span class="air-site" aria-hidden="true">{{g.host}}</span></m-else></m-if></span>
+                    <m-if test="g.drifted">
+                      <span class="pin-hint" aria-hidden="true"><span class="back">Back to Pinned URL</span><span class="apart">Separate From Pinned Tab</span></span>
+                    </m-if>
+                    <m-if test="g.open">
+                      <button class="icon close" data-help="Close and keep pinned" aria-label="Close {{g.title}} (stays pinned)" m-action="tab.close" m-arg="{{g.tabId}}">
+                        <!-- icon: minus --><svg class="line-icon close-icon" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 7h12"></path></svg>
+                      </button>
+                    </m-if>
+                  </a>
+                </m-else>
+              </m-if>
+            </m-for>
+            <div class="drop-hint" aria-hidden="true">Drop to pin</div>
+          </div>
+        </div>
+        <!-- Today's tabs, a section of its own; "Clear" (it archives them) at its end. -->
+        <div class="today-split">
+          <h3 class="air-head">Today</h3>
+          <m-if test="space.canClear"><button class="clear" data-help="Archive today’s tabs" aria-label="Clear today’s tabs" m-action="today.clear">Clear</button></m-if>
+        </div>
+
+        <div class="tabs" role="list" aria-label="Tabs" m-drop="tabs">
+          <!-- The tab list as drawn: today's tabs newest first, each split one row in its newest tab's place. -->
+          <m-for each="space.rows" as="t">
+            <m-if test="t.isSplit">
+              <!-- A split, one row: its panes side by side, each its own part: a press shows it, its × closes it (with ⌥
+                   held, takes it out of the split); a press with ⌥ held separates them all. -->
+              <div class="split-row" data-split-id="{{t.id}}" m-class:active="{{t.active}}" m-drag="split">
+                <m-for each="t.panes" as="pane">
+                  <a class="split-pane-btn" role="button" m-class:active="{{pane.active}}" m-class:muted="{{pane.muted}}" m-class:asleep="{{pane.asleep}}" aria-label="{{pane.title}}" data-help="{{pane.title}}" data-help-kind="row" m-action="split.focus" m-arg="{{pane.tabId}}">
+                    <m-if test="pane.icon">
+                      <img class="avatar" alt="" m-class:app="{{pane.isApp}}" m-icon="{{pane.icon}}">
+                      <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{pane.color}}">{{pane.letter}}</span></m-else>
+                    </m-if>
+                    <m-if test="pane.sound"><button class="row-sound" data-help="{{pane.sound}}" aria-label="{{pane.sound}}" m-class:muted="{{pane.muted}}" m-action="tab.mute" m-arg="{{pane.tabId}}"><!-- icon: sound+mute --><svg class="line-icon audible-icon" viewBox="0 0 17.5 11.5" aria-hidden="true"><path d="M1.1 4H3L5.9 1.4V10.1L3 7.5H1.1Z"></path><path class="waves" d="M8.2 3.6A4.6 4.6 0 0 1 8.2 7.9M11.2 2.2A8.2 8.2 0 0 1 11.2 9.3M14.2 .8A11.9 11.9 0 0 1 14.2 10.7"></path><path class="cross" d="M9.1 3.35l4.8 4.8M13.9 3.35l-4.8 4.8"></path></svg></button></m-if>
+                    <span class="title" m-rename="tab">{{pane.title}}</span>
+                    <button class="icon close" data-help="Close tab" aria-label="Close {{pane.title}}" m-action="tab.close" m-arg="{{pane.tabId}}">
+                      <!-- icon: close --><svg class="line-icon close-icon" viewBox="0 0 10.522 10.522" aria-hidden="true"><path d="M1.008 1.008L9.514 9.514M9.514 1.008L1.008 9.514"></path></svg>
+                    </button>
+                    <button class="icon apart" data-help="Separate from Split View" aria-label="Separate from Split View" m-action="split.remove" m-arg="{{pane.tabId}}">
+                      <!-- icon: detach --><svg class="line-icon close-icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.9 1.4H2.6Q1.4 1.4 1.4 2.6V9.4Q1.4 10.6 2.6 10.6H3.9M8.1 1.4H9.4Q10.6 1.4 10.6 2.6V9.4Q10.6 10.6 9.4 10.6H8.1M6 3.4V8.6"></path></svg>
+                    </button>
+                  </a>
+                </m-for>
+              </div>
+            <m-else>
+            <a class="tab" data-tab-id="{{t.id}}" m-class:active="{{t.active}}" m-class:behind="{{t.behind}}" m-class:away="{{t.away}}" m-class:muted="{{t.muted}}" m-class:asleep="{{t.asleep}}" m-class:busy="{{t.loading}}" m-class:not-open="{{t.notOpen}}" aria-label="{{t.title}}" m-action="tab.activate" m-arg="{{t.id}}" m-drag="tab" m-class:child-tab="{{t.nested}}" m-style:--tab-depth="{{t.depth}}">
+                <m-if test="t.icon">
+                  <img class="avatar" alt="" m-class:app="{{t.isApp}}" m-icon="{{t.icon}}">
+                  <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{t.color}}">{{t.letter}}</span></m-else>
+                </m-if>
+                <m-if test="t.sound"><button class="row-sound" data-help="{{t.sound}}" aria-label="{{t.sound}}" m-class:muted="{{t.muted}}" m-action="tab.mute" m-arg="{{t.id}}"><!-- icon: sound+mute --><svg class="line-icon audible-icon" viewBox="0 0 17.5 11.5" aria-hidden="true"><path d="M1.1 4H3L5.9 1.4V10.1L3 7.5H1.1Z"></path><path class="waves" d="M8.2 3.6A4.6 4.6 0 0 1 8.2 7.9M11.2 2.2A8.2 8.2 0 0 1 11.2 9.3M14.2 .8A11.9 11.9 0 0 1 14.2 10.7"></path><path class="cross" d="M9.1 3.35l4.8 4.8M13.9 3.35l-4.8 4.8"></path></svg></button></m-if><span class="title" m-rename="tab">{{t.title}}</span>
+              <button class="icon close" data-help="Close tab" aria-label="Close {{t.title}}" m-action="tab.close" m-arg="{{t.id}}">
+                <!-- icon: close --><svg class="line-icon close-icon" viewBox="0 0 10.522 10.522" aria-hidden="true"><path d="M1.008 1.008L9.514 9.514M9.514 1.008L1.008 9.514"></path></svg>
+              </button>
+            </a>
+            </m-else>
+            </m-if>
+          </m-for>
+        </div>
+        <!-- Nothing here yet: a thing, a line and the way to the first tab. -->
+        <m-if test="space.hasRows"><m-else><m-if test="space.hasPinned"><m-else>
+          <div class="air-empty"><span class="air-thing air-large" data-thing="suitcase" aria-hidden="true"><b></b></span><strong>Nothing open yet</strong><p>Search or type an address, and your tabs line up here.</p><button class="air-empty-go" m-action="tab.new">New Tab</button></div>
+        </m-else></m-if></m-else></m-if>
+      </section>
+      <button class="scroll-jump down" aria-label="Scroll to current tab" data-help="Scroll to current tab" hidden>
+        <!-- icon: down --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12m-5-5 5 5 5-5"></path></svg>
+      </button>
+      <span class="tab-scroller" m-scroller="tabs" aria-hidden="true"></span>
+      </div>

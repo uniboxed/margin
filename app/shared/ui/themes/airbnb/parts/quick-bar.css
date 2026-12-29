@@ -1,0 +1,46 @@
+/* The bar over a quick window: the header in small. The address in the pill, a black button that opens it in a space, the
+   window's three rings at the end; the other spaces in a card under the button. */
+.arcadia.airbnb.quick-bar-root { --quick-row: 44; --quick-rows: 8; --quick-menu: 24; position: relative; font: 500 14px/20px var(--k-font); }
+.airbnb .quick-bar { position: relative; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 8px; background: var(--a-paper); color: var(--a-ink); box-shadow: inset 0 -1px 0 var(--a-hair); }
+m-quick-bar .airbnb .quick-bar { padding-left: 8px; }
+.arcadia.airbnb.quick-bar-root svg.line-icon { flex: none; width: 16px; height: 16px; }
+m-quick-bar .airbnb .quick-lights { gap: 8px; margin: 0 0 0 2px; }
+m-quick-bar .airbnb button.quick-light { display: grid; place-items: center; box-sizing: border-box; width: 24px; height: 24px; border: 1px solid var(--a-edge); border-radius: 50%; background: var(--a-raised); color: var(--a-gray); }
+.arcadia.airbnb.quick-bar-root .quick-light svg.line-icon { width: 12px; height: 12px; }
+m-quick-bar .airbnb button.quick-light[m-hover] { border-color: var(--a-ink); color: var(--a-ink); }
+m-quick-bar .airbnb button.quick-close[m-hover] { border-color: var(--a-red); background: var(--a-red); color: #ffffff; }
+m-quick-bar .airbnb.blurred button.quick-light:not([m-hover]) { border-color: var(--a-line); }
+.airbnb .quick-field { position: relative; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: min(34px, 100% - 8px); padding: 0 38px 0 18px; border: 1px solid var(--a-line); border-radius: 17px; background: var(--a-raised); box-shadow: var(--a-lift-pill); color: var(--a-ink); }
+.airbnb .quick-field[m-hover] { border-color: var(--a-edge); }
+.airbnb .quick-profile { flex: none; display: inline-flex; align-items: center; gap: 4px; max-width: 30%; height: 22px; margin-left: -10px; padding: 0 9px 0 7px; border-radius: 11px; background: var(--a-fill); font-size: 12.5px; }
+.arcadia.airbnb.quick-bar-root .quick-profile svg.line-icon { width: 14px; height: 14px; }
+.airbnb .quick-host { min-width: 0; }
+.airbnb :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.airbnb .quick-copy { position: absolute; right: 13px; top: calc(50% - 8px); display: grid; place-items: center; width: 16px; height: 16px; color: var(--a-gray); }
+.airbnb .quick-copy > svg { position: absolute; }
+.airbnb .quick-field:active .quick-copy { transform: scale(.9); }
+.arcadia.airbnb .quick-copy .k-copied { opacity: 0; }
+.airbnb .quick-go { flex: none; display: flex; align-items: center; box-sizing: border-box; max-width: 45%; height: min(34px, 100% - 8px); overflow: hidden; border-radius: 8px; background: var(--a-black); color: var(--a-on-black); }
+.airbnb .quick-go button { flex: none; height: 100%; padding: 0; background: none; color: inherit; }
+.airbnb .quick-go button[m-hover] { background: color-mix(in srgb, var(--a-on-black) 18%, transparent); }
+.airbnb .quick-go .quick-open { flex: 0 1 auto; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 12px 0 16px; font-weight: 500; }
+.airbnb .quick-open b { font-weight: 700; }
+m-quick-bar .airbnb .quick-open kbd { flex: none; margin: 0; font: 600 12px/20px var(--k-font); opacity: .85; }
+.airbnb .quick-more { display: grid; place-items: center; width: 32px; }
+.airbnb .quick-go .quick-more { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--a-on-black) 30%, transparent); }
+.airbnb .quick-bar-menu { position: absolute; top: 4px; right: clamp(12px, 100% - 272px, 108px); display: flex; flex-direction: column; gap: 0; width: 260px; max-height: calc(100% - 8px); margin: 0; padding: 0; overflow: hidden; border-radius: 16px; background: var(--a-raised); color: var(--a-ink); box-shadow: var(--a-lift-3); }
+.airbnb .quick-find { flex: none; display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 48px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--a-hair); }
+.airbnb .quick-find input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
+.airbnb .quick-find input::placeholder { color: var(--a-gray); font-weight: 400; opacity: 1; }
+.airbnb .quick-find .quick-more { flex: none; height: 32px; padding: 0; border-radius: 50%; color: var(--a-ink); }
+.airbnb .quick-find .quick-more[m-hover] { background: var(--a-fill); }
+.airbnb .quick-find .quick-more svg { transform: scaleY(-1); }
+.airbnb .quick-list { min-height: 0; padding: 8px; overflow-y: auto; }
+.airbnb .quick-list .quick-menu-item { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: 44px; padding: 0 8px; border-radius: 10px; }
+.airbnb .quick-menu-item[m-hover] { background: var(--a-soft); }
+.airbnb .quick-menu-item.chosen { background: var(--a-soft); box-shadow: inset 0 0 0 2px var(--a-black); font-weight: 600; }
+.airbnb .quick-tile { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: color-mix(in srgb, var(--row-color, var(--a-red)) 16%, var(--a-raised)); font-size: 16px; }
+.airbnb .iconless > .quick-tile { width: 14px; height: 14px; margin: 0 8px; border-radius: 50%; background: var(--row-color, var(--a-red)); }
+.airbnb .quick-none { margin: 0; padding: 18px 18px 24px; color: var(--a-gray); text-align: center; }
+@media (max-width: 530px) { .airbnb :is(.quick-open kbd, .quick-profile) { display: none; } }
+@media (prefers-reduced-motion: no-preference) { .airbnb .quick-bar-menu { transform-origin: 90% 0; animation: airbnb-open 180ms var(--a-in); } }
