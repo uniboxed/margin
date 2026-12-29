@@ -2,20 +2,23 @@
 // place"): `m-rename="folder"` on the element showing a folder's name,
 // `m-rename="space"` on a space's (its chip's, or the space shown's when
 // it's in no list). A double-click on it, or on its folder's row (whose
-// first click toggled the folder: undone), the menu's Rename, or a folder
+// first click toggled the folder: undone; on the name itself it waits
+// for the second, so nothing folds), the menu's Rename, or a folder
 // just made, edits it there: the element itself becomes editable (plain
 // text, the theme's own look, with the class `m-renaming`), its name
 // selected. Nothing moves and nothing comes round it (Arc's; ui/render.ts,
 // tests/theme/rename.test.ts). Enter or leaving the field saves (renameFolder / renameSpace,
-// trimmed, at most 40 characters, not when empty or unchanged), Escape
-// puts it back. Saved, the new name shows at once (ui/runtime.ts), not the
+// trimmed, not when empty or unchanged), and so does its row going away (another space shown); Escape
+// puts it back. It takes 40 characters, a tab's or pin's name 80, and no more. Saved, the new name shows at once (ui/runtime.ts), not the
 // old one until storage comes back. A double-click on a space's chip opens
 // the space editor (as today).
 import type { Rt } from '../runtime.ts';
-import { NAME_MAX } from '../actions.ts';
+import { NAME_MAX, TITLE_MAX } from '../actions.ts';
 
 const UNDO_TOGGLE_MS = 800;
 const KEYS_BACK_MS = 250;
+/** How long a click on a folder's name waits for a second one before it opens or closes the folder. */
+export const NAME_CLICK_MS = 220;
 type RenameKind = 'folder' | 'space' | 'tab' | 'pin' | 'favorite';
 
 export function installRename(rt: Rt) {
@@ -59,6 +62,9 @@ export function installRename(rt: Rt) {
     const t = typeof id === 'string' ? state.keptTabs?.[id] : state.tabs?.[id];
     return t ? { name: (t.customTitle || t.title || ''), hadCustom: !!t.customTitle } : null;
   };
+  const maxOf = (kind: RenameKind) => (kind === 'tab' || kind === 'pin' ? TITLE_MAX : NAME_MAX);
+  // (Characters as they're seen: an emoji is one.)
+  const cut = (text: string, max: number) => [...text].slice(0, max).join('');
   const labelFor = (kind: RenameKind) => (kind === 'folder' ? 'Folder name' : kind === 'space' ? 'Space name' : kind === 'pin' ? 'Pin name' : kind === 'favorite' ? 'Favorite name' : 'Tab name');
 
   function start(kind: RenameKind, id: string | number) {
@@ -69,6 +75,8 @@ export function installRename(rt: Rt) {
     const el = elementFor(kind, id);
     if (!el) { wanted = { kind, id, until: Date.now() + 3000 }; return true; }
     wanted = null;
+    // (Made or asked for further down the list: there at once, not typed out of sight.)
+    rt.behaviors.scroll?.reveal?.(el);
     rt.behaviors.menus?.close();
     const saved = [...el.childNodes], hidden = el.getAttribute('aria-hidden'), role = el.getAttribute('role');
     editing = { kind, id, el, saved, hidden, role, was: info.name, hadCustom: info.hadCustom, ending: false };
@@ -84,6 +92,7 @@ export function installRename(rt: Rt) {
     el.addEventListener('blur', onBlur);
     el.addEventListener('focus', stays);
     el.addEventListener('paste', onPaste);
+    el.addEventListener('beforeinput', onLimit);
     el.focus({ preventScroll: true });
     try { (container as any).getSelection?.()?.selectAllChildren?.(el) ?? doc.getSelection()?.selectAllChildren(el); } catch {}
     rt.setUi({ editing: { kind, id } });
@@ -99,6 +108,7 @@ export function installRename(rt: Rt) {
     e.el.removeEventListener('blur', onBlur);
     e.el.removeEventListener('focus', stays);
     e.el.removeEventListener('paste', onPaste);
+    e.el.removeEventListener('beforeinput', onLimit);
     const typed = e.el.textContent ?? '';
     e.el.removeAttribute('contenteditable');
     if (e.role != null) e.el.setAttribute('role', e.role); else e.el.removeAttribute('role');
@@ -116,7 +126,7 @@ export function installRename(rt: Rt) {
     const e = stop();
     if (!e) return;
     const plain = (text: string) => text.replace(/\s+/g, ' ').trim();
-    const typed = plain(e.typed), name = typed.slice(0, NAME_MAX);
+    const typed = plain(e.typed), name = cut(typed, maxOf(e.kind));
     // (Left as it was: nothing's saved, a long title neither, which would be cut to a name's length.)
     if (typed === plain(e.was)) return;
     if (!name && !e.hadCustom) return; // (nothing typed: a name of one's own given up, and only that)
@@ -147,8 +157,26 @@ export function installRename(rt: Rt) {
     const text = event.clipboardData?.getData('text/plain');
     if (text == null) return;
     event.preventDefault();
-    doc.execCommand?.('insertText', false, text.replace(/\s+/g, ' '));
+    doc.execCommand?.('insertText', false, cut(text.replace(/\s+/g, ' '), Math.max(0, room())));
   }
+  // How many more characters the field takes, the ones selected in it not counted. (A page's title longer than a name:
+  // none, until some of it is typed over.)
+  function room() {
+    const e = editing;
+    if (!e) return 0;
+    const picked = String((container as any).getSelection?.() ?? doc.getSelection?.() ?? '');
+    return maxOf(e.kind) - [...(e.el.textContent ?? '')].length + [...picked].length;
+  }
+  // At the limit the field takes no more: nothing typed is lost later.
+  function onLimit(event: InputEvent) {
+    if (!editing || event.isComposing || !event.inputType.startsWith('insert') || event.inputType === 'insertCompositionText') return;
+    if ([...(event.data ?? '')].length > room()) event.preventDefault();
+  }
+
+  // A folder's name pressed: the folder opens or closes once no second press came (that one renames it), so its rows don't
+  // go and come back under the name being edited. Anywhere else on its row, and by the keyboard, at once.
+  let toggling: { id: unknown, timer: ReturnType<typeof setTimeout> } | null = null;
+  const holdOff = () => { const t = toggling; if (t) rt.cancel(t.timer); toggling = null; return t; };
 
   rt.listen(container, 'dblclick', (e: MouseEvent) => {
     if (!view.owns(e.target) || (editing && editing.el.contains((e.target as Node)))) return;
@@ -157,7 +185,7 @@ export function installRename(rt: Rt) {
       const kind = own.value, id = idAt(own.el, kind);
       if ((kind === 'folder' || kind === 'space' || kind === 'tab' || kind === 'pin' || kind === 'favorite') && id != null) {
         e.stopPropagation();
-        if (kind === 'folder') undoToggle(id);
+        if (kind === 'folder' && holdOff()?.id !== id) undoToggle(id);
         start(kind, id);
       }
       return;
@@ -168,7 +196,7 @@ export function installRename(rt: Rt) {
       const el = view.marked('m-rename', 'folder').find((r) => hit.el.contains(r) || r.contains(hit.el));
       if (!el) return;
       e.stopPropagation();
-      undoToggle(hit.arg);
+      if (holdOff()?.id !== hit.arg) undoToggle(hit.arg);
       start('folder', hit.arg as string); // (its folder's id; none: no folder has it)
     } else if (hit?.name === 'space.switch' || hit?.name === 'space.edit') {
       e.stopPropagation();
@@ -183,6 +211,15 @@ export function installRename(rt: Rt) {
 
   return {
     start,
+    /** A click on a folder's row, on its name (`target`): whether it waits for a second one (its folder toggled later). */
+    waitsForSecond(folderId: unknown, target: EventTarget | null, event: MouseEvent) {
+      if (!(event.detail > 0) || view.behaviorAt(target, 'm-rename', 'folder') == null) return false;
+      const was = holdOff();
+      if (was?.id === folderId) return true; // (the second click: its double-click renames)
+      if (was) rt.dispatch('folder.toggle', was.id, 'behavior');
+      toggling = { id: folderId, timer: rt.later(() => { toggling = null; rt.dispatch('folder.toggle', folderId, 'behavior'); }, NAME_CLICK_MS) };
+      return true;
+    },
     /** Whether its name is on screen to be edited (a favorite's tile shows none in most themes). */
     shown: (kind: RenameKind, id: string | number) => !!elementFor(kind, id),
     /** Edit it once it's drawn (a folder just made: sidebar.js pendingRename). */
@@ -197,13 +234,15 @@ export function installRename(rt: Rt) {
     editingContains: (node: EventTarget | null | undefined) => !!editing && !!node && editing.el.contains(node as Node),
     active: () => editing != null,
     afterRender() {
-      if (editing && (!editing.el.isConnected || infoOf(editing.kind, editing.id) == null)) { cancel(); return; }
+      // (Its row went, another space shown: saved, as leaving the field is. The thing itself gone: nothing to save.)
+      if (editing && infoOf(editing.kind, editing.id) == null) { cancel(); return; }
+      if (editing && !editing.el.isConnected) { commit(); return; }
       if (wanted && !editing) {
         if (Date.now() > wanted.until) wanted = null;
         else if (infoOf(wanted.kind, wanted.id) != null && elementFor(wanted.kind, wanted.id)) start(wanted.kind, wanted.id);
       }
     },
     busy: () => editing != null || wanted != null && Date.now() <= wanted.until,
-    destroy() { if (leaving != null) commit(); else if (editing) cancel(); },
+    destroy() { holdOff(); if (editing) commit(); },
   };
 }
