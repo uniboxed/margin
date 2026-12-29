@@ -611,6 +611,11 @@ fn the_uis_requests_routed() {
         "its window the one that asked, whatever the page says"
     );
     assert_eq!(
+        ui(&s, "setSpaceTheme", json!({ "windowId": 2, "spaceId": "x", "theme": "dos" }))["payload"]["undo"],
+        json!({ "window": 2 }),
+        "a space's theme, name and colors: ⌘Z without a toast"
+    );
+    assert_eq!(
         ui(&s, "pinTab", json!({ "tabId": 99 }))["payload"]["tabId"],
         json!(99),
         "a number never given: as it came"
