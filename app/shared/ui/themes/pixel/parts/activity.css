@@ -28,6 +28,7 @@
   .docked .ui-row { padding: 4px 8px 4px 24px; font: 400 15px/20px var(--k-font); }
   .docked b { width: 30px; height: 30px; border-radius: 0; background: var(--slot); }
   .docked .ui-heading { margin: 14px 8px 6px; color: var(--k-muted); }
+  .docked .grid { padding: 2px 8px 10px; }
   .docked .ui-foot { gap: 6px; padding: 10px 8px; }
   .docked :is(small, .ui-note) { color: var(--k-muted); }
   .empty svg { box-sizing: border-box; width: 72px; height: 72px; margin: 0 0 18px; padding: 12px; background: var(--slot); box-shadow: var(--edge), inset 0 6px 0 light-dark(rgb(43 35 64 / 10%), rgb(0 0 0 / 30%)); opacity: 1; }

@@ -2,7 +2,7 @@
 @layer margin-library-panels {
   :host { --k-surface-fg: var(--fg); --k-surface-muted: var(--muted); --k-surface-line: var(--rule); --k-field: var(--field); --soft: var(--hover); --soft-2: var(--active); gap: 0; padding: 0; }
   .ui-bar { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
-  form { gap: 8px; padding: 12px 12px 0; }
+  form { gap: 8px; padding: 12px; }
   .ui-field { flex: none; width: auto; height: 36px; margin: 12px; padding: 0 12px; }
   form .ui-field { flex: 1 1 100%; margin: 0; }
   form .ui-select { flex: 1 1 90px; width: auto; height: 36px; }

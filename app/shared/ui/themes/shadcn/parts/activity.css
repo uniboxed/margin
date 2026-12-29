@@ -14,6 +14,7 @@
   .docked .ui-button { height: 28px; min-height: 28px; padding: 0 10px; border-radius: 6px; font-size: 13px; }
   .docked .ui-main, .empty .ui-button { height: 32px; min-height: 32px; padding: 0 12px; border-radius: 8px; font-size: 14px; }
   .docked .ui-foot { gap: 4px; padding: 8px 12px 12px; }
-  .docked .ui-heading { margin: 12px 4px 8px; }
+  .docked .ui-heading { margin: 12px 8px 8px; }
+  .docked .grid { padding: 0 8px 8px; }
   .empty svg { box-sizing: border-box; width: 40px; height: 40px; margin: 0 0 16px; padding: 10px; border-radius: 10px; background: var(--active); opacity: 1; stroke-width: 2.4; }
 }

@@ -6,7 +6,7 @@
   .ui-title { height: 34px; margin-top: 1px; padding: 0 10px; border-radius: 6px; background: var(--k-hover); line-height: 34px; }
   form { display: contents; }
   .ui-field { align-self: center; min-width: 0; width: calc(100% - 17px); height: 34px; margin: 0 8px 0 9px; }
-  form select { margin: 12px 4px 4px 12px; }
+  form select { min-width: 0; width: calc(100% - 16px); margin: 12px 4px 4px 12px; }
   form .ui-button { margin: 12px 12px 4px 4px; }
   .ui-list, .ui-foot, output { grid-column: 1 / -1; }
   form select { height: 34px; }
