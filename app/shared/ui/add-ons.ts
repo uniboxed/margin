@@ -1,4 +1,6 @@
 // Only the names and controls travel with a window. The request, actions or code stay in the library.
+import { format } from '../../../extension/shared/shortcuts.ts';
+import type { CoreCommand } from '../../../extension/shared/search.ts';
 import { smartState } from './brief-settings.ts';
 
 export type AddOn = {
@@ -13,6 +15,8 @@ export function addOns(state: any, features?: Record<string, any> | null): AddOn
     && (a.kind === 'steps' || a.kind === 'ask' && features?.ask && smart.on && smart.ask || a.kind === 'code' && features?.addOns));
 }
 
+export const addOnKey = (letter: string) => format('Ctrl+Alt+Shift+Key' + letter);
+
 export const marks: Record<string, string> = {
   bolt: 'M14 2 4 14h7l-1 8 10-12h-7z',
   star: 'm12 2 3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1z',
@@ -26,9 +30,8 @@ export const marks: Record<string, string> = {
 
 /** Personal commands are ranked alongside the built-ins. They carry an id and revision only.
  * A command-only add-on still has its menu, including the way to turn it back on. */
-export function addOnCommands(state: unknown, features?: Record<string, any> | null): import('../../../extension/shared/search.ts').CoreCommand[] {
-  type Command = import('../../../extension/shared/search.ts').CoreCommand;
-  const commands: Command[] = [];
+export function addOnCommands(state: unknown, features?: Record<string, any> | null): CoreCommand[] {
+  const commands: CoreCommand[] = [];
   function add(verb: string, text: string, words: string[], row?: AddOn) {
     const press = verb === 'press';
     commands.push({

@@ -1,6 +1,6 @@
 // A short list of actions to do in order. Leave more elaborate saved steps intact unless replaced or removed.
 import type { AddOn } from '../add-ons.ts';
-import { marks } from '../add-ons.ts';
+import { addOnKey, marks } from '../add-ons.ts';
 import type { Rt } from '../runtime.ts';
 
 type Step = { do: string, what?: any, where?: string, [key: string]: unknown };
@@ -36,8 +36,7 @@ export function editAddOn(rt: Rt, box: HTMLFormElement, row: AddOn | null, renam
   box.append(heading, name);
   const icon = select('Icon', Object.keys(marks).map(key => [key, 'Icon · ' + words(key)]), row?.icon ?? 'bolt');
   const place = select('Show in', [['sidebar', 'Show in sidebar'], ['command', 'Commands only']], row?.place ?? 'sidebar');
-  const chord = rt.host.platform.os === 'win' ? 'Ctrl+Alt+Shift+' : '⌃⌥⇧';
-  const key = select('Shortcut', [['', 'No shortcut'], ...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ', k => [k, chord + k])], row?.key ?? '');
+  const key = select('Shortcut', [['', 'No shortcut'], ...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ', k => [k, addOnKey(k)])], row?.key ?? '');
   const actions = doc.createElement('section'), request = doc.createElement('textarea');
   const steps: Step[] = details?.steps ?? [{ do: 'open', what: [''] }];
   const choices: Choice[] = [

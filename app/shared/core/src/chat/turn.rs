@@ -337,7 +337,7 @@ impl Machine {
         let text = |k: &str| json::string(event.get(k)).unwrap_or("");
         let told = |k: &str| json::boolean(event.get(k)) == Some(true);
         if let Some(kind) = json::string(event.get("page")) {
-            if told("private") || w.front().is_some_and(|id| id.starts_with("private-")) {
+            if told("private") || w.front().is_some_and(crate::session::private::is_private) {
                 return vec![json!({ "page": { "type": "ask", "refused": "Ask doesn’t work in private windows." } })];
             }
             self.page(kind, event, w, &mut out);

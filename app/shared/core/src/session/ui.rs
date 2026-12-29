@@ -179,7 +179,7 @@ impl Core {
         if matches!(kind, "addOn.run" | "addOn.next" | "ask.send")
             && let Some(w) = window
         {
-            if self.front_in(w).is_some_and(|id| id.starts_with("private-")) {
+            if self.private_front(w).is_some() {
                 payload.insert("private".into(), true.into());
             }
             if kind != "ask.send" {
