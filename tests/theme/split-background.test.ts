@@ -86,6 +86,8 @@ for (const [name, engine] of ENGINES) {
         assert.ok(on.grounds.every((g) => clear(g)), `the inner corners: no flat ground: ${JSON.stringify(on)}`);
 
         const radius = await ev(() => parseFloat(getComputedStyle(__rt.target.querySelector('m-pane:not([m-focused])')!).borderTopLeftRadius) || 0);
+        // (Duolingo's page is square under its head and round at its foot, and so is each pane.)
+        const foot = String(id) === 'duolingo' ? 16 : radius;
         const shot = async () => decodePng(await page.screenshot({ animations: 'disabled' }));
         let px = await shot();
         const other = s.panes.find((p) => !p.focused)!;
@@ -96,9 +98,9 @@ for (const [name, engine] of ENGINES) {
         const inner = other.left > s.panes.find((p) => p.focused)!.left
           ? [[other.left + 1, other.top + 1], [other.left + 1, other.bottom - 2]]
           : [[other.right - 2, other.top + 1], [other.right - 2, other.bottom - 2]];
-        for (const [x, y] of inner) {
+        for (const [i, [x, y]] of inner.entries()) {
           const at = px(Math.round(x), Math.round(y));
-          if (radius >= 4) assert.ok(ground(at, id), `${id}: its inner corner at ${x},${y} the background, rounded: ${at}`);
+          if ((i ? foot : radius) >= 4) assert.ok(ground(at, id), `${id}: its inner corner at ${x},${y} the background, rounded: ${at}`);
           else assert.ok(page_(at), `${id}: a square pane: its corner the window's: ${at}`);
         }
 
@@ -112,7 +114,7 @@ for (const [name, engine] of ENGINES) {
         const left = o2.left > s.panes.find((p) => p.focused)!.left;
         const top = [left ? o2.left + 1 : o2.right - 2, o2.top + 1], bottom = [left ? o2.left + 1 : o2.right - 2, o2.bottom - 2];
         assert.ok(page_(px(Math.round(top[0]), Math.round(top[1]))), `${id}: under its bar, its window's corner square`);
-        if (radius >= 4) assert.ok(ground(px(Math.round(bottom[0]), Math.round(bottom[1])), id), `${id}: its lower inner corner rounded`);
+        if (foot >= 4) assert.ok(ground(px(Math.round(bottom[0]), Math.round(bottom[1])), id), `${id}: its lower inner corner rounded`);
 
         // The background gone: the theme's colours back.
         await ev(() => T.rtChange('setBackground', 'personal', null));

@@ -8,7 +8,9 @@
 .duolingo .margin-sidebar.m-settling :is(.space-pane, .swipes) { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
 
 /* The page's head: one card with the page, a thick line round both and one between them. */
-.arcadia.duolingo:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { gap: 6px; padding: 0 12px; background: var(--snow); box-shadow: 0 0 0 2px var(--swan); color: var(--k-fg); --fg: var(--k-fg); --muted: var(--k-muted); container-type: inline-size; }
+.arcadia.duolingo:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid { gap: 6px; padding: 0 12px; background: var(--snow); box-shadow: inset 0 -2px 0 var(--swan); color: var(--k-fg); --fg: var(--k-fg); --muted: var(--k-muted); container-type: inline-size; }
+/* (Its line stands round its top and its sides alone: under it is the page, where its app's window lies.) */
+.arcadia.duolingo:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > .lid::before { content: ""; position: absolute; inset: -2px -2px 0; border: var(--line); border-bottom: 0; border-radius: 18px 18px 0 0; pointer-events: none; }
 .duolingo .d-page { display: none; }
 .duolingo .d-drag { flex: 1 1 8px; min-width: 0; align-self: stretch; }
 .arcadia.duolingo[m-page-toolbar] .d-page { display: block; flex: 0 1 auto; min-width: 0; padding: 0 10px; overflow: hidden; font-size: 17px; font-weight: 800; line-height: 24px; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }

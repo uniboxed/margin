@@ -116,8 +116,11 @@ for (const [engineName, engine] of ENGINES) {
             const l = await layout();
             const px = await shot();
             const r = l.radius + 2;
+            // (Duolingo's page is square under its head, which is the radius said, and round at its foot: not in those two corners.)
+            const foot = String(id) === 'duolingo' ? 16 : 0;
+            const atFoot = (x: number, y: number) => y > H - l.bottom - foot && (x < l.left + foot || x > W - l.right - foot);
             const bad: unknown[] = [];
-            for (let y = l.top + r; y < H - l.bottom - r; y += 23) for (let x = l.left + r; x < W - l.right - r; x += 23) if (!close(px(x, y), PAGE, 0)) bad.push([x, y, px(x, y)]);
+            for (let y = l.top + r; y < H - l.bottom - r; y += 23) for (let x = l.left + r; x < W - l.right - r; x += 23) if (!atFoot(x, y) && !close(px(x, y), PAGE, 0)) bad.push([x, y, px(x, y)]);
             assert.deepEqual(bad.slice(0, 5), [], 'the page shows through its whole box');
             // The window's corner farthest from the sidebar: the ground there (no texture: amount 0). (A look on Arcadia's
             // window has its own frame there, or the page to its edge: the sidebar's edge, beside its rows.)
