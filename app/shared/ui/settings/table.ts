@@ -59,7 +59,7 @@ export const ROWS: readonly Row[] = [
     when: 'usesTabs', otherwise: 'Only for pages in Safari. None of your spaces uses it.', note: 'At the top of a page, in Safari.', find: 'refresh swipe gesture gestures trackpad scroll scrolling' },
   { id: 'neverSleepSites', at: 'tabs', group: 'Pages', name: 'Sites that stay open', kind: 'list', comes: [],
     when: 'usesWindows', otherwise: 'Only for browsers that open each page in its own window.',
-    find: 'keep tab sleep sleeping tabs awake unload suspend discard memory ram reload loaded whitelist allow exception slow performance reloads every time loads again logs me out keep loaded spotify whatsapp slack' },
+    find: 'keep tab sleep sleeping tabs awake never put mail inbox unload suspend discard memory ram reload loaded whitelist allow exception slow performance reloads every time loads again logs me out keep loaded spotify whatsapp slack' },
   { id: 'saveMemory', at: 'tabs', name: 'Use less memory for Margin’s own pages', kind: 'toggle', comes: true, retired: true, feature: 'saveMemory' },
   { id: 'blockGestures', at: 'tabs', name: 'Use Margin’s trackpad gestures', kind: 'toggle', comes: true, retired: true, feature: 'blockGestures' },
   { id: 'swipeNavigation', at: 'tabs', name: 'Swipe with two fingers to go back or forward', kind: 'toggle', comes: true, retired: true, feature: 'blockGestures' },
@@ -86,7 +86,7 @@ export const ROWS: readonly Row[] = [
   { id: 'keepHistory', at: 'browsing', group: 'History', name: 'Keep history', kind: 'toggle', comes: true, feature: 'history',
     note: 'For 90 days, on this Mac only.', find: 'remember visited pages track privacy record where i go what does margin know' },
   { id: 'clearHistory', at: 'browsing', group: 'History', name: 'Clear history', kind: 'button', button: 'Clear…', feature: 'history',
-    note: 'Margin’s own. Your browsers keep theirs.', find: 'delete erase wipe browsing data visited privacy wipe what i looked at this morning forget learned' },
+    note: 'Margin’s own. Your browsers keep theirs.', find: 'delete erase wipe browsing data visited privacy wipe what i looked at this morning forget learned command bar suggestions suggests wrong results' },
   { id: 'newTabHint', at: 'browsing', name: 'Remind me about Safari’s new tabs', kind: 'toggle', comes: true, retired: true, feature: 'newTabHint' },
 
   { id: 'openAtSignIn', at: 'apps', name: 'Open Margin when you log in', kind: 'toggle', comes: false, feature: 'openAtSignIn',
