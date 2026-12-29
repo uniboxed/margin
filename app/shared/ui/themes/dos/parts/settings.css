@@ -28,4 +28,4 @@
 :where(.dos) .pane-help:empty { display: none; }
 /* A narrow page (a small window, the sidebar open): the list lies over the box, two names a line. */
 :where(.dos) .launcher-slot:has(> .settings-page) { container-type: inline-size; }
-@container (max-width: 500px) { :where(.dos) .settings-page { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 0; padding: 0 9px 20px; } :where(.dos) .settings-search { padding: 0 9px; } :where(.dos) .settings-categories { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 0; } :where(.dos) .settings-pane { padding: 0 18px; } }
+@container (max-width: 500px) { :where(.dos) .settings-page { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 0; padding: 0 9px 20px; } :where(.dos) .settings-search { padding: 0 9px; } :where(.dos) .settings-categories { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 0; } :where(.dos) .settings-categories > :last-child { grid-column: 1 / -1; } :where(.dos) .settings-pane { padding: 0 18px; } }
