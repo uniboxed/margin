@@ -40,6 +40,7 @@ export function installSettings(rt: SettingsHost) {
   const focused = () => (container as any).activeElement ?? doc.activeElement;
   const status = (key: string, text: string | null, error = false) => rt.setUi({ settingsStatus: { ...(rt.ui.settingsStatus ?? {}), [key]: text == null ? undefined : { text, error } } });
 
+  const filled = new WeakSet<Element>(); // the switches that have had their state once
   function sync() {
     const root = view.rootElement();
     if (!root || !rt.vm?.settingsForm) return;
@@ -63,7 +64,13 @@ export function installSettings(rt: SettingsHost) {
           if (focused() !== el && input.value !== f.value) input.value = f.value;
           break;
         case 'setting-toggle':
-          if (input.checked !== f.checked) input.checked = f.checked;
+          if (input.checked !== f.checked) {
+            input.checked = f.checked;
+            // (One just made is as it is from its first picture: taken out and put back, or a theme's switch, styled as off by
+            // whatever measured the page before this, would go over to on as Settings opens.)
+            if (!filled.has(el) && el.parentNode) { const place = doc.createComment(''); el.replaceWith(place); place.replaceWith(el); }
+          }
+          filled.add(el);
           break;
         case 'setting-choice': {
           const key = f.options.map((o) => `${o.id}=${o.label}`).join('\n');

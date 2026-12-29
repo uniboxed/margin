@@ -61,3 +61,33 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
     } finally { await browser.close(); }
   });
 }
+
+for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
+  test(`Settings opens with its switches as they are: none goes over from off to on, ${name}`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+      await mountOverlay(page);
+      // (A theme whose switches take long to turn. Read in the frame it's drawn in, and in the next.)
+      const slow = { ...work, css: `${work.css}\n.settings-form input.toggle { opacity: .5; transition: opacity 30s linear; } .settings-form input.toggle:checked { opacity: 1; }` };
+      const seen = await page.evaluate(({ state, theme }) => new Promise<[number, number][]>((done) => {
+        const w = window as any, at: [number, number][] = [];
+        w.send('state', { state });
+        w.send('theme', { theme });
+        w.send('marginPage', { page: 'settings' });
+        w.send('pageHosted', { on: false });
+        w.send('hostedFrame', { rect: null });
+        w.send('pageState', { state: 'empty' });
+        const look = () => {
+          const root = document.querySelector('.settings-page')?.getRootNode() as Document | undefined;
+          const on = [...(root ?? document).querySelectorAll<HTMLInputElement>('.settings-page input.toggle')].filter((x) => x.checked);
+          if (on.length) at.push([on.length, on.filter((x) => getComputedStyle(x).opacity !== '1').length]);
+          if (at.length < 3) requestAnimationFrame(look); else done(at);
+        };
+        requestAnimationFrame(look);
+      }), { state: stored(true), theme: slow });
+      assert.ok(seen.every(([on]) => on > 0), 'some are on');
+      assert.deepEqual(seen.map(([, turning]) => turning), [0, 0, 0], 'each on at once');
+    } finally { await browser.close(); }
+  });
+}

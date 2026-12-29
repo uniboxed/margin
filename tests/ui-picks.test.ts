@@ -3,7 +3,7 @@
 // a pane's least size and a split's most panes, each the core's, never the page's own guess; none said: none.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { afterClearRow, afterCloseRow, itemOfRow, maxPanes, paneLeast, rowOfItem, spaceFrontRow, spaceShowsSplit, splitWith } from '../app/shared/ui/picks.ts';
+import { afterClearRow, afterCloseRow, itemOfRow, maxPanes, ownPageOf, paneLeast, rowOfItem, spaceFrontRow, spaceShowsSplit, splitWith } from '../app/shared/ui/picks.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
 import type { ViewModelInput } from '../app/shared/ui/view-model.ts';
 
@@ -34,6 +34,15 @@ test('rows and items: an open row by its number, a kept row by its item\'s id', 
   assert.equal(rowOfItem(s, 't-b', W), 12);
   assert.equal(rowOfItem(s, 't-b', 2), 't-b', 'open in another window: its item');
   assert.equal(rowOfItem(s, 't-k', W), 't-k');
+});
+
+test('one of Margin\'s own pages by its row: open, not open since a restart, a pin, a favorite', () => {
+  const s = state();
+  s.tabs[11].url = 'margin://settings';
+  s.keptTabs['t-k'].url = 'margin://themes/';
+  s.pins = [{ id: 'p-b', spaceId: 's1', url: 'margin://brief', title: 'Brief', pos: 0 }];
+  s.favorites = [{ id: 'fav-b', scope: 'global', url: 'https://b.test/', title: 'B', pos: 0 }];
+  assert.deepEqual([11, 12, 't-k', 'p-b', 'fav-b', 'none', null].map((row) => ownPageOf(s, row)), ['settings', null, 'themes', 'brief', null, null, null]);
 });
 
 test('Clear closes a split\'s tabs too, never a pin\'s or favorite\'s page in it; what comes next is the core\'s', () => {
