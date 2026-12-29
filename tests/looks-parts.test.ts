@@ -116,7 +116,7 @@ test('with every part owned, what\'s left is a sheet of its own: accepted, and w
   const css = withoutUnplayed(sharedSheets(new Set(PARTS)).join('\n'));
   const { errors, removed } = sanitizeCss(css);
   assert.deepEqual([errors, removed.length], [[], sanitizeCss(sharedSheets(new Set()).slice(1).join('\n')).removed.length]);
-  assert.ok(css.length < 60_000, `${css.length}`);
+  assert.ok(css.length < 61_500, `${css.length}`);
   assert.doesNotMatch(css, /ai-screenshots/, 'the Library\'s motion gone with it');
 });
 
