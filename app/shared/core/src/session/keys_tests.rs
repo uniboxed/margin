@@ -94,8 +94,8 @@ fn a_hosted_apps_window_keys_by_which_of_its_windows_has_them() {
         app(&s, AppKey::Hide, json!({ "kind": "other", "number": 5 }))["done"],
         json!("in its window 5: nothing (it would take it out of Margin)")
     );
-    // ⇧⌘W: nothing in the only Margin window, that window closed when it's one of several.
-    assert!(app(&s, AppKey::CloseWindow, hosted("app:com.x"))["done"].is_string());
+    // ⇧⌘W: that Margin window closed, the only one too; nothing in a window of the app's outside.
+    assert_eq!(app(&s, AppKey::CloseWindow, hosted("app:com.x")), json!({ "do": "closeWindow", "window": 1 }));
     let was = world.windows.borrow().clone();
     world.windows.borrow_mut().push(9);
     assert_eq!(app(&s, AppKey::CloseWindow, hosted("app:com.x")), json!({ "do": "closeWindow", "window": 1 }));
