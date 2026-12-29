@@ -76,7 +76,9 @@ final class AskRunner {
                 guard self?.programs[id] != nil else { return }
                 self?.tell(["line": id, "text": text])
             }, ended: { [weak self] code, said in
-                guard self?.programs.removeValue(forKey: id) != nil else { return }
+                // The core cleans the run folder once more after the last possible write.
+                // Even an explicit end must report that its process group is gone.
+                self?.programs[id] = nil
                 self?.steps.stop(id)
                 self?.tell(["ended": id, "code": code, "said": said])
             })

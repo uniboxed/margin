@@ -58,6 +58,7 @@ func askRunnerTests() {
     check("Ask: a sign-in prompt on the error pipe arrives while the program waits",
           until { heard.last?["text"] as? String == "sign in here" })
     runner.take(["end": 7])
+    check("Ask: even an explicit Stop reports the final exit for cleanup", until { heard.last?["ended"] as? Int == 7 })
 
     heard = []
     runner.askMac = { ["text": $0["prompt"] ?? ""] }
