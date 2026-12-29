@@ -11,3 +11,7 @@ export function yourThemes(features: Record<string, any> | null | undefined): Yo
     ? [{ id: t.id, name: text(t.name, 60), base: t.base, at: Number.isFinite(t.at) ? t.at : 0, wish: text(t.wish, 200) }] : []))
     .sort((a, b) => b.at - a.at || (a.name < b.name ? -1 : 1)); // (the last one made first)
 }
+
+/** What to call the theme drawn: one made here goes by its own name, not by the one of what it's drawn on. */
+export const nameShown = (theme: { worn?: string, name: string }, features: Record<string, any> | null | undefined): string =>
+  (theme.worn && yourThemes(features).find((t) => t.id === theme.worn)?.name) || theme.name;

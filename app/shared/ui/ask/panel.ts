@@ -4,6 +4,7 @@ import { themeCard } from '../theme-edit/card.ts';
 import { themeEditor } from '../theme-edit/editor.ts';
 import type { Selection } from '../behaviors/tab-selection.ts';
 import { isId } from './messages.ts';
+import { nameShown } from '../made-themes.ts';
 import type { Rt } from '../runtime.ts';
 import { answeredBy, pickerName } from './models.ts';
 import { aiList, modelMenu } from './ais.ts';
@@ -202,7 +203,7 @@ export function askPanel(at: AskAt): AskPanel {
       block.append(b);
     }
     const space = rt.vm?.space.name;
-    for (const wish of [space ? `Tidy up my tabs in ${space}` : 'Tidy up my tabs', 'Why do my tabs disappear?', `Make ${rt.themeInfo.name} warmer`]) {
+    for (const wish of [space ? `Tidy up my tabs in ${space}` : 'Tidy up my tabs', 'Why do my tabs disappear?', `Make ${nameShown(rt.themeInfo, rt.host.platform.features)} warmer`]) {
       block.append(button(wish, () => write(wish), 'suggest'));
     }
     return block;
@@ -309,7 +310,7 @@ export function askPanel(at: AskAt): AskPanel {
     const top: HTMLElement[] = [];
     if (page || face !== 'talk') {
       if (page || enabled) top.push(button('Back', () => page ? back() : at.change('talk'), 'tool', '‹'));
-      top.push(el('span', 'title cut', page ? { history: 'Earlier talks', add: 'Who answers', models: 'Who answers', sent: 'What’s Sent', link: 'Open a page' }[page] : rt.themeInfo.name));
+      top.push(el('span', 'title cut', page ? { history: 'Earlier talks', add: 'Who answers', models: 'Who answers', sent: 'What’s Sent', link: 'Open a page' }[page] : nameShown(rt.themeInfo, rt.host.platform.features)));
     } else {
       top.push(title);
       if (talk.last && !talk.busy) top.push(button('New talk', () => { void ui.ask('ask.new'); write(''); }, 'tool', '+'));

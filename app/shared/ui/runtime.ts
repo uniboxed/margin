@@ -22,7 +22,7 @@ import { wearing, wornId, type Worn } from './theme-names.ts';
 import { arcadiaBuilt, isPackaged, PACKAGE_THEMES } from './themes/packages.ts';
 import { hexToRgb } from './color.ts';
 import { cardGround, knowsGround, paintsCards, themeGround, type ThemeGround } from './theme-grounds.ts';
-import { yourThemes } from './made-themes.ts';
+import { nameShown } from './made-themes.ts';
 import type { ArtOf } from './ground-art.ts';
 import { groundAround, topColors, topTextures, type Ground, type TopGround } from './top-ground.ts';
 import { readOwnLook, type OwnLook } from './own-tokens.ts';
@@ -434,7 +434,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // (A theme made here goes by its own name, not by the one of what it's drawn on: ui/made-themes.ts.)
   let info = themeInfo;
   const named = () => {
-    const worn = (themeInfo as { worn?: string }).worn, name = worn && yourThemes(host.platform?.features as any).find((t) => t.id === worn)?.name || themeInfo.name;
+    const name = nameShown(themeInfo, host.platform?.features as any);
     if (name !== info.name) info = Object.freeze({ ...themeInfo, name });
     return info;
   };
