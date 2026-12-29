@@ -183,6 +183,9 @@ function unloadsPages(s: any, browsers: readonly PageBrowser[] = []) {
   return browsers.some((b) => b.tabbed === false && (!said.length || said.some((x) => x.id === b.id && x.installed)));
 }
 
+/** The command modifier in Settings and the theme store, including Find. */
+export const usesMacKeys = (platform?: { os?: string }) => platform?.os !== 'win';
+
 /**
  * The form's fields for the stored settings, the browser's features
  * (`features`: shared/capabilities.ts's sleepTabs ('close', 'discard' or false), blockGestures,
@@ -194,7 +197,7 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
   const s = settings ?? {};
   const f = features ?? {};
   const status = ui.status ?? {};
-  const mac = ui.os !== 'win';
+  const mac = usesMacKeys(ui);
   if (ui.briefSession && f.briefAi) return briefFields(f.briefAi, smartState(s), status, field, ui.briefPreview, ui.briefSession);
   const list: SettingsField[] = [];
   // What Margin looks like: the built-in themes, then the ones imported (Margin.app's: `features.userThemes`). With a
