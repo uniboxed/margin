@@ -76,6 +76,7 @@
 <g id="star"><path fill="currentColor" stroke="none" d="M6 1h4v4h-4zM1 5h14v3h-14zM3 8h10v3h-10zM3 11h3v4h-3zM10 11h3v4h-3z"/></g>
 <g id="star-off"><path fill="currentColor" stroke="none" d="M6 1h4v2h-4zM6 1h1.6v5h-1.6zM8.4 1h1.6v5h-1.6zM1 5h6v2h-6zM9 5h6v2h-6zM3 7h2v8h-2zM11 7h2v8h-2zM5 10h6v2h-6z"/></g>
 <g id="preview"><path fill="currentColor" stroke="none" d="M3 3h10v2h-10zM1 5h2v6h-2zM13 5h2v6h-2zM3 11h10v2h-10zM6 6h4v4h-4z"/></g>
+<g id="private"><path fill="currentColor" stroke="none" d="M2 2h2v1h-2zM2 3h2v1h-2zM6 3h7v1h-7zM4 4h2v1h-2zM8 4h5v1h-5zM1 5h1v1h-1zM4 5h2v1h-2zM13 5h2v1h-2zM1 6h2v1h-2zM6 6h2v1h-2zM13 6h2v1h-2zM1 7h2v1h-2zM6 7h2v1h-2zM13 7h2v1h-2zM1 8h2v1h-2zM8 8h2v1h-2zM13 8h2v1h-2zM1 9h2v1h-2zM8 9h2v1h-2zM13 9h2v1h-2zM1 10h2v1h-2zM10 10h2v1h-2zM14 10h1v1h-1zM3 11h5v1h-5zM10 11h2v1h-2zM3 12h7v1h-7zM12 12h2v1h-2zM12 13h2v1h-2z"/></g>
 <g id="sleep"><path fill="currentColor" stroke="none" d="M1 1h9v2h-9zM6 3h3v2h-3zM3 5h3v2h-3zM1 7h9v2h-9zM9 10h6v2h-6zM11 12h2v1.4h-2zM9 13h6v2h-6z"/></g>
 <g id="reset"><path fill="currentColor" stroke="none" d="M12 3h2v11h-2zM2 12h12v2h-12zM2 7h2v7h-2zM7 3h7v2h-7zM6 0h2v8h-2zM4 2h2v4h-2z"/></g>
 <g id="open"><path fill="currentColor" stroke="none" d="M1 5h2v10h-2zM1 5h5v2h-5zM1 13h10v2h-10zM9 10h2v5h-2zM7 1h8v2h-8zM13 1h2v8h-2zM11 3h2v2h-2zM9 5h2v2h-2zM7 7h2v2h-2z"/></g>
