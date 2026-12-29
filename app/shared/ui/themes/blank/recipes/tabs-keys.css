@@ -4,4 +4,4 @@
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--k-surface) 74%, #000), inset 0 1px 0 light-dark(#fff, rgb(255 255 255 / 14%)), 0 4px 0 1px color-mix(in srgb, var(--k-surface) 66%, #000);
 }
 .arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row) :is(.icon, .row-sound, .title) { color: inherit; }
-.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row).active { --row: var(--k-accent); translate: 0 3px; background: linear-gradient(var(--k-accent), color-mix(in srgb, var(--k-accent) 88%, #fff)); color: var(--k-on-accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--k-accent) 62%, #000), 0 1px 0 1px color-mix(in srgb, var(--k-accent) 55%, #000), inset 0 2px 4px rgb(0 0 0 / 22%); }
+.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row).active { --row: var(--k-accent); translate: 0 3px; background: linear-gradient(color-mix(in srgb, var(--k-accent) 94%, #000), var(--k-accent)); color: var(--k-on-accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--k-accent) 62%, #000), 0 1px 0 1px color-mix(in srgb, var(--k-accent) 55%, #000), inset 0 2px 4px rgb(0 0 0 / 22%); }

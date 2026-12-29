@@ -27,7 +27,8 @@ export function chosen(only: readonly string[] | null) {
   for (const o of only) if (!SURFACES.some((s) => named(s, o))) throw new Error(`no surface is called ${o} (node scripts/theme-sheet.ts --list)`);
   return SURFACES.filter((s) => only.some((o) => named(s, o)));
 }
-const named = (s: Surface, o: string) => s.id === o || s.group === o || s.id.startsWith(`${o}-`);
+// (`=window`: that one, not the group and those named after it.)
+const named = (s: Surface, o: string) => (o.startsWith('=') ? s.id === o.slice(1) : s.id === o || s.group === o || s.id.startsWith(`${o}-`));
 
 /** Draws surfaces of themes, a few pages at a time (each keeps its theme): `each` for every picture, in no order. */
 export async function drawAll(browser: Browser, themes: readonly string[], surfaces: readonly Surface[], modes: readonly Mode[], each: (shot: Shot) => void, lanes = LANES): Promise<Failed[]> {
