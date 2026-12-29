@@ -93,8 +93,8 @@ import type { Front } from './intents.ts';
 import { createRowMotion } from './row-motion.ts';
 import { browserOfBundle, pageCard, slowWords, type PageCard } from './page-card.ts';
 
-/** `run`: what its button does. */
-export type ToastOptions = { ms?: number, action?: { label: string, run: () => void } | null };
+/** `run`: what its button does; `instead`: the one it takes the place of for good (an Undo's, by a newer Undo). */
+export type ToastOptions = { ms?: number, action?: { label: string, run: () => void } | null, instead?: string | null };
 
 const CLOSED_PALETTE = Object.freeze({ open: false, query: '', selected: 0, newTab: false, selectAll: false });
 // How long a toast stays: 1.8 s for a few words, a sentence as long as it takes to read (up to 6 s).
@@ -176,7 +176,7 @@ export type Rt = {
   /** A short note at the top of the window (the `toast` part, or Margin's own), for `ms` (else by how long its words are);
    *  `action`: its one button, gone with it once pressed. Its id. */
   showToast(text: string, options?: number | ToastOptions): string | null,
-  /** That toast gone, if it's still the one shown. */
+  /** That toast gone, shown or covered by another (one with a button comes back after what covered it). */
   hideToast(id: string | null): void,
   /** A page card's button, or a pane's box's (ui/page-card.ts); `again`: its item asked for again. */
   runCard(card: PageCard, again: () => void): void,
@@ -1381,29 +1381,44 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   let toastTimer: Timer | null = null;
   let toastSeq = 0;
   let toastAction: (() => void) | null = null;
+  let toastEnds = 0;
+  // One with a button (Undo) that another came over: back once that one goes, for what was left of its time.
+  type Toast = NonNullable<UiState['toast']>;
+  let covered: { toast: Toast, run: () => void, left: number }[] = [];
+  const COVERED_MS = 2000; // (at least: long enough to find it again and press it)
   function showToast(text: string, options: number | ToastOptions = {}): string | null {
-    const { ms = null, action = null } = typeof options === 'number' ? { ms: options } : options;
+    const { ms = null, action = null, instead = null } = typeof options === 'number' ? { ms: options } : options;
     const clean = String(text ?? '').trim().slice(0, 140);
     if (!clean || destroyed) return null;
-    clearTimeout(toastTimer);
+    if (ui.toast && toastAction && ui.toast.id !== instead) covered.push({ toast: ui.toast, run: toastAction, left: Math.max(COVERED_MS, toastEnds - performance.now()) });
+    covered = covered.filter((c) => c.toast.id !== instead).slice(-3);
     const id = `toast-${++toastSeq}`;
-    toastAction = action?.run ?? null;
-    setUi({ toast: { id, text: clean, ...(action ? { action: action.label } : {}) } });
+    putToast({ id, text: clean, ...(action ? { action: action.label } : {}) }, action?.run ?? null, Math.max(300, ms ?? toastMs(clean)));
+    return id;
+  }
+  function putToast(toast: Toast, run: (() => void) | null, ms: number) {
+    const { id } = toast;
+    clearTimeout(toastTimer);
+    toastAction = run;
+    toastEnds = performance.now() + ms;
+    setUi({ toast });
     const over = () => {
       toastTimer = null;
       // (Under the pointer, where a theme's takes it, or its button focused: being read.)
       if (ui.toast?.id === id && view.rootElement()?.querySelector('m-toast:is(:hover, :focus-within)')) toastTimer = setTimeout(over, 600);
       else hideToast(id);
     };
-    toastTimer = setTimeout(over, Math.max(300, ms ?? toastMs(clean)));
-    return id;
+    toastTimer = setTimeout(over, ms);
   }
   function hideToast(id: string | null) {
-    if (destroyed || !id || ui.toast?.id !== id) return;
+    if (destroyed || !id) return;
+    covered = covered.filter((c) => c.toast.id !== id);
+    if (ui.toast?.id !== id) return;
     clearTimeout(toastTimer);
     toastTimer = null;
     toastAction = null;
-    setUi({ toast: null });
+    const back = covered.pop();
+    if (back) putToast(back.toast, back.run, back.left); else setUi({ toast: null });
   }
   function followToast() {
     const root = (view.rootElement() as HTMLElement | null);
