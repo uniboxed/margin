@@ -234,7 +234,10 @@ fn a_windows_space_theme_and_state() {
     assert_eq!(lib.space_appearance(1), Some("dark"), "its own, kept under its own name");
     lib.apply(&[made("made-old", "gone"), theme("mine", "dark")], 14.0);
     let base = |id: &str| lib.base_of(id);
-    assert_eq!([base(rain), base("made-old"), base("made-none"), base("mine")], ["luna", "arcadia", "made-none", "mine"]);
+    assert_eq!(
+        [base(rain), base("made-old"), base("made-none"), base("mine")],
+        ["luna", "arcadia", "made-none", "mine"]
+    );
 
     // The state with no session's open items: the kept snapshot, then the items the actions would pick and the split's
     // limits, the command bar's commands, then the tail, before its last brace.

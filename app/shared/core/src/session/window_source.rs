@@ -356,7 +356,8 @@ mod tests {
 
     #[test]
     fn shortcuts_of_a_bad_shape_are_dropped() {
-        let keys = |n: usize| -> Map<String, Value> { (0..n).map(|i| (format!("k{i:03}"), json!("Meta+KeyA"))).collect() };
+        let keys =
+            |n: usize| -> Map<String, Value> { (0..n).map(|i| (format!("k{i:03}"), json!("Meta+KeyA"))).collect() };
         let raw = obj(json!({
             "shortcuts": { "nextTab": 3 },
             "appKeys": ["Meta+KeyD"],
@@ -400,7 +401,8 @@ mod tests {
 
     #[test]
     fn a_theme_a_setting_and_a_side_too_many_are_refused_and_none_is_dropped_for_them() {
-        let themes = |n: usize| -> Map<String, Value> { (0..n).map(|i| (format!("t{i:03}"), json!({ "a": i }))).collect() };
+        let themes =
+            |n: usize| -> Map<String, Value> { (0..n).map(|i| (format!("t{i:03}"), json!({ "a": i }))).collect() };
         let w = obj(json!({ "w": 1 }));
         // The 51st theme with a setting of its own: the last by name kept its own (it lost them).
         let up = update_theme_settings(&themes(50), "arcadia", &w);
@@ -420,7 +422,8 @@ mod tests {
         assert_eq!(update_theme_settings(&all, "arcadia", &obj(json!({ "a": 1 }))), all, "refused, k079 stays");
         assert_eq!(update_theme_settings(&all, "arcadia", &obj(json!({ "k001": 9 })))["arcadia"]["k001"], 9);
         // Each theme's own sidebar side: 200, and the one after them leaves the map as it was (it was dropped whole).
-        let sides = |n: usize| -> Value { Value::Object((0..n).map(|i| (format!("t{i:03}"), json!("left"))).collect()) };
+        let sides =
+            |n: usize| -> Value { Value::Object((0..n).map(|i| (format!("t{i:03}"), json!("left"))).collect()) };
         let at = |n: usize| obj(json!({ "sidebarSides": sides(n) }));
         assert_eq!(update_settings(&at(50), &at(51)), at(51));
         assert_eq!(update_settings(&at(200), &at(201)), at(200));

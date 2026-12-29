@@ -308,7 +308,9 @@ impl Library {
     /// (Arcadia, if that one isn't built in any more); any other is drawn as itself. What's kept for a theme (its
     /// settings, its sidebar's side) is always under `id`.
     pub fn base_of(&self, id: &str) -> String {
-        let Some(made) = id.starts_with("made-").then(|| self.item(MADE_THEMES, id)).flatten() else { return id.into() };
+        let Some(made) = id.starts_with("made-").then(|| self.item(MADE_THEMES, id)).flatten() else {
+            return id.into();
+        };
         let base = made.get("base").and_then(Value::as_str).filter(|b| BUILTINS.contains(b));
         base.unwrap_or(BUILTINS[0]).into()
     }
