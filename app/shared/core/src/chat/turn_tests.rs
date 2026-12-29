@@ -951,6 +951,7 @@ fn an_ai_that_works_itself_uses_the_steps_with_its_pass() {
     s.answer_jobs();
     s.send("Close the pull request");
     let pass = s.m.open.as_ref().unwrap().pass.clone();
+    assert!(!s.m.goes_on(provider("gemini").unwrap()), "never use this pass for another turn");
     s.page(json!({ "tool": "a", "list": true, "pass": pass }));
     assert_eq!(s.other.last().unwrap()["list"].as_array().unwrap().len(), steps::STEPS.len());
     s.page(json!({ "tool": "b", "pass": "guessed", "name": "close", "args": { "ids": ["t2"] } }));

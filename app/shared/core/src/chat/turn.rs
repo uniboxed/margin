@@ -985,6 +985,8 @@ impl Machine {
                 && !o.stopping
                 // (One that was asked nothing yet can take any talk: it's told what was said before.)
                 && (o.turns == 0 || (o.talk == self.talk.id && o.upto == known))
+                // The step server gets a new pass each turn. A first letter can still warm it.
+                && (!p.works_itself || o.turns == 0)
                 && o.turns < TURNS_IN_ONE
                 && o.signs < SIGNS_IN_ONE
                 && o.model == self.model(p)
@@ -1004,6 +1006,7 @@ impl Machine {
             args.extend(tools::server_args(&pass));
             (program, args)
         });
+        let steps = server.is_some();
         let model = self.model(p);
         let setup = wire::Setup {
             system,
@@ -1037,7 +1040,11 @@ impl Machine {
             env.extend(more);
             let env: Object = env.into_iter().map(|(k, v)| (k, v.into())).collect();
             let program = self.stands[p.id].program.clone().unwrap_or_default();
-            out.push(json!({ "start": id, "program": program, "args": args, "env": env, "dir": dir }));
+            let mut run = json!({ "start": id, "program": program, "args": args, "env": env, "dir": dir });
+            if steps {
+                run["steps"] = true.into();
+            }
+            out.push(run);
         }
         let begin = wire.begin();
         self.open = Some(Open {
@@ -2161,9 +2168,9 @@ impl Machine {
 
     fn pass_ok(&self, o: &Object) -> bool {
         let pass = json::string(o.get("pass")).unwrap_or("");
-        self.open
-            .as_ref()
-            .is_some_and(|o| o.ai.works_itself && o.why == For::Talk && !pass.is_empty() && o.pass == pass)
+        self.open.as_ref().is_some_and(|o| {
+            o.ai.works_itself && o.why == For::Talk && !o.stopping && !pass.is_empty() && o.pass == pass
+        })
     }
 
     // ---- presses -----------------------------------------------------------------------------------------------------
