@@ -363,8 +363,8 @@ for (const [name, engine] of ENGINES) {
         const before = await layout();
         // (A look with a bar across the window has none with the toolbar on or the sidebar hidden: its page from Arcadia's top.)
         // (One with a strip on the page's box: its page under what's left of that.)
-        // (GNOME's page goes to the window's edges.)
-        const plainTop = async () => (String(id) === 'adwaita' ? 0 : ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.strip ? 8 : ARCADIA_LOOKS[id]?.lid ? await page.evaluate(() => document.querySelector('.margin-sidebar > .lid')!.getBoundingClientRect().bottom) : before.top);
+        // (GNOME's page goes to the window's edges. Linear's strip is where you are, which the toolbar says: none of it is left.)
+        const plainTop = async () => (String(id) === 'adwaita' ? 0 : ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.strip || String(id) === 'linear' ? 8 : ARCADIA_LOOKS[id]?.lid ? await page.evaluate(() => document.querySelector('.margin-sidebar > .lid')!.getBoundingClientRect().bottom) : before.top);
         // (A strip stays over it, as tall as it is then.)
         // (Macintosh's window under it keeps its title too, MS-DOS's frame its first line.)
         const underStrip = () => page.evaluate(() => (document.querySelector(':is(.macintosh, .dos) .lid') ?? document.querySelector('.look-strip .strip'))?.getBoundingClientRect().bottom);
@@ -430,7 +430,9 @@ for (const [name, engine] of ENGINES) {
         assert.equal((await layout()).top, (await underStrip() ?? await plainTop()) + gap + 40);
         assert.deepEqual(await page.evaluate(() => T.rtRadii()), [0, 0, ...below()], 'straight join below Developer Mode');
         // (Its bar gone, the page of a look that rounds only the corners under it has all four round.)
-        if (!ARCADIA_LOOKS[id]?.bar && !ubuntu) assert.equal(await outer(), frameCorners, 'the outer frame keeps the theme corners');
+        // (Linear's is that too, its header gone with its own round corners.)
+        if (String(id) === 'linear') assert.deepEqual([frameCorners, await outer()], ['0px 0px 10px 10px', '10px'], 'under its header, then all of the panel');
+        else if (!ARCADIA_LOOKS[id]?.bar && !ubuntu) assert.equal(await outer(), frameCorners, 'the outer frame keeps the theme corners');
         assert.equal((await layout()).left, before.left);
         if (arcadiaBuilt(id)) {
           assert.equal(await bar.locator('button:disabled').count(), 0, 'nothing in it that does nothing');

@@ -9,6 +9,8 @@
 .linear .margin-sidebar .top .spacer { flex: 1; align-self: stretch; min-width: 0; height: auto; }
 .linear .margin-sidebar .nav:not(.loading) > .nav-stop, .linear .margin-sidebar .nav.loading > .nav-reload { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) { .linear .margin-sidebar .nav > :is(.nav-stop, .nav-reload) { transition: opacity var(--quick) var(--quad); } }
+/* (Beside the window's three, or at the window's edge with the sidebar on the right: it stays there when the arrows go into the page's toolbar.) */
+.linear[data-side="right"] .margin-sidebar .top .keep-open { order: 1; }
 .linear[data-side="right"] .toggle-icon { scale: -1 1; }
 
 .linear .window-controls { flex: none; display: flex; align-items: center; justify-content: flex-start; gap: 0; width: 60px; height: 28px; margin: 0 4px 0 0; padding: 0; }

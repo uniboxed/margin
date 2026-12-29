@@ -35,7 +35,7 @@ Sources:
 - **Groups**: "Pinned" folds by its band, "Today" has its count, Clear under the pointer, and a +. A folder is a project: a tick for each of its pins, green while its page is there, and how many.
 - **The space is the workspace**: a square in its color, its name, a chevron; beside it search and a round button for a new tab. Its color is nowhere else but in the header's path, so a loud one stays quiet.
 - **The header** (the `lid`): space › site › page. A press opens the command bar; the empty part moves the window. Hidden or out over the page, the address is a field among the sidebar's rows.
-- **The window's buttons**: three gray discs, in color under the pointer.
+- **The window's buttons**: three gray discs, in color under the pointer, the sidebar's button beside them (at the window's edge with the sidebar on the right), where it stays when the page's toolbar takes the arrows.
 - **Color**: four grays do the ordering. The violet is for the ring round what has the keys, a line of progress, a switch that's on. The strongest button is the ink turned round, not violet.
 - **Motion**: 100 to 150 ms, `opacity` and `transform` only, nothing bounces, nothing runs while nothing happens.
 

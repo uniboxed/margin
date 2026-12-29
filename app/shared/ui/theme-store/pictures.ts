@@ -27,7 +27,7 @@ export const BUILTIN_PICTURES: Readonly<Record<string, PictureFacts>> = Object.f
   nextstep: { hash: '59299a7920318971', light: { paper: '#aaaaaa', ink: '#000000' }, dark: { paper: '#2e2e3e', ink: '#ffffff' } },
   beos: { hash: 'd041cab43a97040d', light: { paper: '#d8d8d8', ink: '#000000' }, dark: { paper: '#2b2b2b', ink: '#fdfdfd' } },
   dos: { hash: 'e814a7e4dfcac18f', light: { paper: '#ffffff', ink: '#000000' }, dark: { paper: '#0000aa', ink: '#55ffff' } },
-  linear: { hash: '524e6619b47b181b', light: { paper: '#f4f4f5', ink: '#3c4149' }, dark: { paper: '#08090a', ink: '#d0d6e0' } },
+  linear: { hash: '673b78bf6ce3cf10', light: { paper: '#f4f4f5', ink: '#3c4149' }, dark: { paper: '#08090a', ink: '#d0d6e0' } },
   vercel: { hash: '3e1872a93d068276', light: { paper: '#fafafa', ink: '#4d4d4d' }, dark: { paper: '#000000', ink: '#a1a1a1' } },
   airbnb: { hash: 'e776f85b394c2e34', light: { paper: '#ffffff', ink: '#222222' }, dark: { paper: '#111111', ink: '#f7f7f7' } },
   duolingo: { hash: '05263b8f43814fae', light: { paper: '#ffffff', ink: '#4b4b4b' }, dark: { paper: '#131f24', ink: '#f1f7fb' } },
