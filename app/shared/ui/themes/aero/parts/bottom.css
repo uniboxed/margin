@@ -67,7 +67,9 @@
 .aero .show-page:is(:hover, :focus-visible)::before { background: radial-gradient(90% 60% at 50% 100%, rgb(190 235 255 / 80%), rgb(190 235 255 / 0)), linear-gradient(rgb(255 255 255 / 60%), rgb(255 255 255 / 26%)); }
 .aero .show-page:active::before { background: rgb(0 0 0 / 30%); }
 .arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar { gap: 1px; }
-.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip { flex: 0 1 34px; min-width: 24px; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces { gap: 1px; padding: 0; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .spaces:not([m-crowded]) .chip { flex-basis: 34px; min-width: 20px; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .chip-icon { width: 100%; font-size: 14px; }
 .arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .orb { margin: 0 2px 0 4px; }
 .arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .archive { width: 32px; }
 .arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .add { width: 26px; margin-right: 3px; }
