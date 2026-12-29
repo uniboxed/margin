@@ -2,13 +2,16 @@
 // them, there to be pressed, and the one in front is in view. (Teenage Engineering's sixteenth put them all on one point of
 // its dial; shadcn's sixth made them all no width; past the end of IBM Carbon's, Vercel's, Ubuntu's and MS-DOS's rows the one in
 // front was out of sight; in One UI a space without an icon was an empty pill while it was in front.) `npm run test:theme`.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { themesInScope } from './package.ts';
+import { themeDir, themesInScope } from './package.ts';
 import { mountSpaces } from './spaces-fixture.ts';
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
+import { decodePng } from './page-card.ts';
 import { Stage } from '../../scripts/theme-surfaces.ts';
 import { scaled } from '../support/wait.ts';
 
@@ -66,53 +69,111 @@ const READ = ['arcadia', 'material', 'one-ui', 'metro', 'carbon', 'dots', 'block
 const DRAWN = ['airbnb'];
 const PALE = { colors: ['#a9d8bf', '#f0d5c4'], appearance: 'light', texture: 'grain', amount: 0.3, intensity: 0.5 };
 
+/** The most distinct ink (2% of the pixels in 20 px round the middle) against the most frequent shade there.
+ *  Keep the picture to the row, or the rail: the rest of a 2× window is a great deal to send back and forth. */
+async function contrast(page: Stage['page'], chips: { x: number, y: number }[]) {
+  const x = Math.floor(Math.min(...chips.map((c) => c.x)) - 10), y = Math.floor(Math.min(...chips.map((c) => c.y)) - 10);
+  const width = Math.ceil(Math.max(...chips.map((c) => c.x)) + 10 - x), height = Math.ceil(Math.max(...chips.map((c) => c.y)) + 10 - y);
+  const shot = await page.screenshot({ clip: { x, y, width, height }, animations: 'disabled' });
+  const pixel = decodePng(shot), k = shot.readUInt32BE(16) / width;
+  const light = (c: number) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return chips.map((c) => {
+    const left = Math.round((c.x - x - 10) * k), top = Math.round((c.y - y - 10) * k);
+    const of = new Map<number, number>(), all: number[] = [];
+    for (let i = 0; i < 20 * k; i++) for (let j = 0; j < 20 * k; j++) {
+      const [r, g, b] = pixel(left + i, top + j), l = 0.2126 * light(r) + 0.7152 * light(g) + 0.0722 * light(b);
+      const key = Math.round(l * 200);
+      all.push(l);
+      of.set(key, (of.get(key) ?? 0) + 1);
+    }
+    const ground = [...of].sort((a, b) => b[1] - a[1])[0][0] / 200;
+    return all.map((l) => (Math.max(l, ground) + 0.05) / (Math.min(l, ground) + 0.05)).sort((a, b) => b - a)[Math.floor(all.length / 50)];
+  });
+}
+
 for (const [name, engine] of ENGINES) test(`a space is seen on a pale ground, its name is whole, and seven have room, ${name}`, { skip: absent(engine) }, async (t) => {
   const browser = await engine.launch({ headless: true });
   t.after(() => browser.close());
-  for (const id of themesInScope(READ, (t) => t)) await t.test(id, async () => {
+  for (const id of themesInScope(READ, (t) => t)) await t.test(id, async (st) => {
     const stage = await Stage.open(browser, id, 'light'), wrong: string[] = [];
-    for (const [as, width, over] of [['264 px', 264, false], ['232 px', 232, false], ['200 px', 200, false], ['out over the page', 200, true]] as const) {
+    st.after(() => stage.close());
+    // Asking below a theme's minimum gets its default width (Nothing OS: 254 instead of 210).
+    const min: number = JSON.parse(readFileSync(join(themeDir(id), 'theme.json'), 'utf8')).layout.sidebarMin;
+    const widths = new Set([264, 232, 200, min].map((w) => Math.max(w, min)));
+    const sizes = [...widths].map((sidebarWidth) => ({ sidebarWidth, over: false }));
+    sizes.push({ sidebarWidth: Math.max(200, min), over: true });
+    if (id === 'one-ui') sizes.push({ sidebarWidth: min, over: true });
+    // At 240 the menu passes from the name to the application bar. Even at 264 favorites fold to one row over the page.
+    if (id === 'metro') sizes.push({ sidebarWidth: 240, over: false }, { sidebarWidth: 264, over: true });
+    for (const { sidebarWidth, over } of sizes) {
+      const as = `${sidebarWidth} px${over ? ' out over the page' : ''}`;
       const mount = async (library: object) => {
-        await stage.mount({ size: [1280, 900], library, settings: { sidebarWidth: width, ...(over ? { sidebarPinnedOpen: false, frameWhenHidden: true } : {}) } });
+        await stage.mount({ size: [1000, 900], library, settings: { sidebarWidth, ...(over ? { sidebarPinnedOpen: false, frameWhenHidden: true } : {}) } });
         if (over) { await stage.host({ sidebarDocked: false }); await stage.ui({ sidebar: 'peek' }); }
         await stage.still();
       };
-      // Seven, each to be hit.
-      await mount({ full: true, spaces: 7 });
-      const small = await stage.page.evaluate(() => [...document.querySelectorAll('.margin-sidebar .spaces [data-space-id]')].map((el) => el.getBoundingClientRect()).filter((r) => Math.min(r.width, r.height) < 19.5).map((r) => `${r.width.toFixed(1)} by ${r.height.toFixed(1)}`));
-      if (small.length) wrong.push(`${as}: ${small.length} of seven spaces under 20 px (${small[0]})`);
+      if (sidebarWidth >= 200) {
+        await mount({ full: true, spaces: 7 });
+        const boxes = await stage.page.evaluate(() => [...document.querySelectorAll('.margin-sidebar .spaces [data-space-id]')].map((el) => {
+          const { width, height } = el.getBoundingClientRect();
+          return { width, height };
+        }));
+        assert.equal(boxes.length, 7, as);
+        const small = boxes.filter((r) => Math.min(r.width, r.height) < 19.99);
+        if (small.length) wrong.push(`${as}: ${small.length} of seven spaces under 20 px (${small[0].width.toFixed(1)} by ${small[0].height.toFixed(1)})`);
+      }
       // The first has no icon, the others the ✨ a new one gets, on a space of pale green and pink.
       await mount({ full: true, plain: true, background: PALE });
-      const { chips, tips, title } = await stage.page.evaluate(() => {
+      const { chips, tips, title, smallest, crowded } = await stage.page.evaluate(() => {
         const side = document.querySelector('.margin-sidebar')!.getBoundingClientRect(), name = document.querySelector<HTMLElement>('.margin-sidebar .space-title .title');
         const all = [...document.querySelectorAll<HTMLElement>('.margin-sidebar .spaces [data-space-id]')];
+        // Skip the hover delay. A card that fits but is clipped by its own row isn't seen either.
+        const style = document.createElement('style');
+        style.textContent = '.chip-tip { transition: none !important; animation-delay: -1s !important; pointer-events: auto !important; }';
+        document.head.append(style);
+        const tips = all.map((el) => {
+          el.setAttribute('m-hover-hint', '');
+          const tip = el.querySelector<HTMLElement>('.chip-tip')!, r = tip.getBoundingClientRect(), says = tip.querySelector('.tip-name')!;
+          const cut = says.scrollWidth - says.clientWidth;
+          const seen = tip.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+          el.removeAttribute('m-hover-hint');
+          return { left: r.left - side.left, right: side.right - r.right, cut, seen };
+        });
+        style.remove();
         return {
+          crowded: !!all[0]?.closest('.spaces[m-crowded]'),
+          smallest: Math.min(...all.map((el) => { const r = el.getBoundingClientRect(); return Math.min(r.width, r.height); })),
           title: name && { says: name.textContent!.trim(), cut: name.scrollWidth - name.clientWidth },
           chips: all.map((el) => { const r = (el.querySelector('.chip-face') ?? el).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }),
-          // (Its name as it is under the pointer: in the sidebar whole, or beside a rail.)
-          tips: all.flatMap((el) => { el.setAttribute('m-hover-hint', ''); const tip = el.querySelector('.chip-tip'), r = tip?.getBoundingClientRect(); el.removeAttribute('m-hover-hint'); return r?.width ? [{ left: r.left - side.left, right: side.right - r.right }] : []; }),
+          tips,
         };
       });
-      // (How many are open, or a button beside it, gives way before a name of eight letters does.)
+      assert.equal(chips.length, 5, as);
+      if (smallest < 19.99) wrong.push(`${as}: one of five spaces only ${smallest.toFixed(1)} px`);
       if (title && title.cut > 1) wrong.push(`${as}: the name ${title.says} is cut by ${title.cut} px`);
+      // Arcadia shows names only over dots. Every look shows them over icons too.
+      if ((id !== 'arcadia' || crowded) && tips.some((r) => !r.seen)) wrong.push(`${as}: a space's name under the pointer is hidden`);
       if (tips.some((r) => r.left < 0 || r.right < 0)) wrong.push(`${as}: a space's name runs out past the sidebar (${tips.map((r) => Math.round(Math.min(r.left, r.right))).join(', ')} px of room)`);
-      if (DRAWN.includes(id)) continue;
-      const shot = (await stage.page.screenshot({ animations: 'disabled' })).toString('base64');
-      const seen = await stage.page.evaluate(async ([data, chips]) => {
-        const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob()), k = img.width / innerWidth, g = new OffscreenCanvas(img.width, img.height).getContext('2d')!;
-        g.drawImage(img, 0, 0);
-        const light = (c: number) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-        // What stands out the most in 20 px round its middle (a fiftieth of them), against the color most of them have.
-        return chips.map(({ x, y }) => {
-          const px = g.getImageData(Math.round((x - 10) * k), Math.round((y - 10) * k), 20 * k, 20 * k).data, of = new Map<number, number>(), all: number[] = [];
-          for (let i = 0; i < px.length; i += 4) { const l = 0.2126 * light(px[i]) + 0.7152 * light(px[i + 1]) + 0.0722 * light(px[i + 2]); all.push(l); const key = Math.round(l * 200); of.set(key, (of.get(key) ?? 0) + 1); }
-          const ground = [...of].sort((a, b) => b[1] - a[1])[0][0] / 200;
-          return all.map((l) => (Math.max(l, ground) + 0.05) / (Math.min(l, ground) + 0.05)).sort((a, b) => b - a)[Math.floor(all.length / 50)];
+      if (tips.some((r) => r.cut > 1)) wrong.push(`${as}: a space's name under the pointer is cut by ${Math.max(...tips.map((r) => r.cut))} px`);
+      if (id === 'metro') {
+        const { menus, gap, rows } = await stage.page.evaluate(() => {
+          const side = document.querySelector('.margin-sidebar')!;
+          const boxes = (selector: string) => [...side.querySelectorAll(selector)].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0);
+          const tiles = boxes('.favorite-tile');
+          return {
+            menus: boxes('.title-more, .bar-more').length,
+            gap: tiles[0].top - boxes('.space-title .title')[0].bottom,
+            rows: new Set(tiles.map((r) => r.top)).size,
+          };
         });
-      }, [shot, chips] as const);
+        if (menus !== 1) wrong.push(`${as}: ${menus} space menus`);
+        if (gap < 4) wrong.push(`${as}: the name is only ${gap} px clear of the favorites`);
+        if (over && rows !== 1) wrong.push(`${as}: ${rows} rows of favorites`);
+      }
+      if (DRAWN.includes(id)) continue;
+      const seen = await contrast(stage.page, chips);
       if (seen.some((r) => r < 3)) wrong.push(`${as}: a space's mark is under 3 to 1 on its ground (${seen.map((r) => r.toFixed(1)).join(', ')})`);
     }
-    await stage.close();
     assert.deepEqual(wrong, []);
   });
 });
