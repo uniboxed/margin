@@ -1,15 +1,15 @@
 /* A notice: the balloon over the taskbar's corner, white going to a pale blue gray, its tail at the clock, its cross at its
    corner, its buttons under its words. With no taskbar in sight, in the window's corner without a tail. */
-.aero .notice { position: fixed; right: 16px; bottom: 16px; z-index: 3; box-sizing: border-box; display: grid; grid-template-columns: 24px minmax(0, 1fr) 24px; gap: 11px 9px; width: min(348px, 100vw - 24px); padding: 11px 8px 12px 12px; border: 1px solid light-dark(#767676, #070c11); border-radius: 7px; background: linear-gradient(light-dark(#ffffff, #3a4a5a), light-dark(#e4e5f0, #223040)); box-shadow: inset 0 0 0 1px light-dark(rgb(255 255 255 / 80%), rgb(255 255 255 / 9%)), 2px 3px 9px rgb(0 0 0 / 38%); color: light-dark(#1b2733, #f2f7fb); font: 13px/1.4 var(--k-font); overflow-wrap: anywhere; pointer-events: auto; }
-.arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"]) .notice { right: 14px; bottom: calc(var(--k-foot) + 12px); }
+.aero .notice { position: fixed; right: 16px; bottom: 16px; z-index: 3; display: grid; grid-template-columns: 24px minmax(0, 1fr) 24px; gap: 11px 9px; width: min(348px, 100vw - 24px); padding: 11px 8px 12px 12px; border: 1px solid light-dark(#767676, #070c11); border-radius: 7px; background: linear-gradient(light-dark(#fff, #3a4a5a), light-dark(#e4e5f0, #223040)); box-shadow: inset 0 0 0 1px light-dark(rgb(255 255 255 / 80%), rgb(255 255 255 / 9%)), 2px 3px 9px rgb(0 0 0 / 38%); color: light-dark(#1b2733, #f2f7fb); font: 13px/1.4 var(--k-font); overflow-wrap: anywhere; pointer-events: auto; }
+.arcadia.aero[data-sidebar="open"] .notice { right: 14px; bottom: calc(var(--k-foot) + 12px); }
 .arcadia.aero:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .notice::after { content: ""; position: absolute; right: 38px; bottom: -8px; width: 13px; height: 13px; border: 1px solid light-dark(#767676, #070c11); border-width: 0 1px 1px 0; background: linear-gradient(135deg, rgb(255 255 255 / 0) 50%, light-dark(#e4e5f0, #223040) 50%); transform: rotate(45deg) skew(8deg, 8deg); }
 .arcadia.aero[m-sidebar-fixed] .notice { right: 8px; width: calc(100vw - 16px); }
 .aero .notice-icon { width: 24px; height: 24px; }
 .aero .notice .text { align-self: center; text-wrap: pretty; }
 .arcadia.aero .notice .notice-close { align-self: start; display: grid; place-items: center; width: 24px; height: 24px; margin: -3px 0 0; padding: 0; border: 0; border-radius: 3px; background: none; color: light-dark(#5c6670, #b9c8d6); }
 .arcadia.aero .notice .notice-close svg { width: 9px; height: 9px; pointer-events: none; }
-.arcadia.aero .notice .notice-close:is(:hover, :focus-visible) { background: var(--w-red) 50% / 18px 18px no-repeat; color: #ffffff; }
-.arcadia.aero .notice .notice-close:active { background: linear-gradient(#b8604f, #8f2a16) 50% / 18px 18px no-repeat; color: #ffffff; }
+.arcadia.aero .notice .notice-close:is(:hover, :focus-visible) { background: var(--w-red) 50% / 18px 18px no-repeat; color: #fff; }
+.arcadia.aero .notice .notice-close:active { background: linear-gradient(#b8604f, #8f2a16) 50% / 18px 18px no-repeat; color: #fff; }
 .aero .notice-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; padding-right: 4px; }
 .arcadia.aero .notice .w-button.danger { color: light-dark(#a3151f, #ffb0a8); }
 .arcadia.aero .notice :is(.w-button, .notice-close):focus-visible { outline: 2px solid var(--w-ring); outline-offset: 1px; }

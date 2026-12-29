@@ -18,7 +18,7 @@
 .aero m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) { .aero m-page-toolbar button[data-tool="reload"] svg { transition: opacity 90ms linear; } }
 /* A site being worked on: blue glass, its address in a plain field. */
-.arcadia.aero m-page-toolbar[m-developer] { --m-toolbar-background: light-dark(#1c4f86, #14365c); --m-toolbar-color: #ffffff; gap: 0; padding: 0 5px 0 0; background-image: linear-gradient(rgb(255 255 255 / 34%), rgb(255 255 255 / 12%) 48%, rgb(0 0 0 / 12%) 50%, rgb(255 255 255 / 6%)); }
+.arcadia.aero m-page-toolbar[m-developer] { --m-toolbar-background: light-dark(#1c4f86, #14365c); --m-toolbar-color: #fff; gap: 0; padding: 0 5px 0 0; background-image: linear-gradient(rgb(255 255 255 / 34%), rgb(255 255 255 / 12%) 48%, rgb(0 0 0 / 12%) 50%, rgb(255 255 255 / 6%)); }
 .arcadia.aero m-page-toolbar[m-developer] .m-tool-url { gap: 10px; padding: 0 7px 0 13px; box-shadow: none; background: rgb(0 14 32 / 38%); font: 12px ui-monospace, monospace; }
 .arcadia.aero m-page-toolbar[m-developer] button:not(.m-tool-url) { width: 28px; height: 26px; }
 .arcadia.aero m-page-toolbar[m-developer] button:enabled:is(:hover, [aria-expanded="true"]):not(.m-tool-url) { background: linear-gradient(#fff6, rgb(255 255 255 / 18%) 48%, rgb(255 255 255 / 4%) 50%, #fff3); }
