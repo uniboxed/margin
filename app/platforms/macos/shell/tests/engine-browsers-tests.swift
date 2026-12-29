@@ -330,7 +330,7 @@ private func toolbarForAMoment() {
         check("toolbar for a moment: the panel open, before the press beside it", w.toolbars.contains(n) && r.engine.hungOver != nil)
         r.engine.shutToolbar()
         r.waits(0.5)
-        check("toolbar for a moment: a press beside the panel: the toolbar out, the page back", !w.toolbars.contains(n) && r.engine.hungOver == nil && r.frame("page") == was, "\(r.frame("page")) \(was)")
+        check("toolbar for a moment: a press beside the panel: the toolbar out, the page back", !w.toolbars.contains(n) && r.engine.hungOver == nil && r.frame("page") == was, "\(String(describing: r.frame("page"))) \(String(describing: was))")
         r.engine.shutToolbar()
         r.waits(0.5)
         check("toolbar for a moment: ...once only", r.times("toolbars out") == 1)

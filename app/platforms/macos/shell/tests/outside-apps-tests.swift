@@ -22,7 +22,7 @@ private let theirs = FakeHostWorld.desktop, here = FakeHostWorld.marginSpace, ot
         r.pass(0.3)
         check("outside: an app opened from Margin's Desktop has its window on the person's", spaces(r, pid) == [[theirs]], "\(spaces(r, pid)) \(r.world.calls.suffix(6))")
         r.pass(1)
-        check("outside: ...and the display goes there with it", r.world.current == theirs && r.world.front == pid && r.margin.wentHome == 0, "\(r.world.current) \(r.world.front)")
+        check("outside: ...and the display goes there with it", r.world.current == theirs && r.world.front == pid && r.margin.wentHome == 0, "\(r.world.current) \(String(describing: r.world.front))")
         r.pass(1)
         check("outside: ...kept to no Desktop after", r.world.assigned[pid] == nil && r.engine.outsiders.isEmpty, "\(r.world.assigned)")
         check("outside: ...what Margin holds stays where it is", spaces(r, r.pid("Notes")) == [[here]], "\(spaces(r, r.pid("Notes")))")

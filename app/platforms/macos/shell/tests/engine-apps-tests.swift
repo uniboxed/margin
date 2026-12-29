@@ -428,7 +428,7 @@ private func ownStates() {
         check("\(what): ...its place says so", said == [n], "\(said)")
         hostRun { _ = await r.engine.focus(r.id("Mail")) }
         r.waits(1)
-        check("\(what): ...its row picked: at it again", r.world.wins[n]?.fullScreen == true && r.world.front == pid && veils == 0, "\(r.world.front)")
+        check("\(what): ...its row picked: at it again", r.world.wins[n]?.fullScreen == true && r.world.front == pid && veils == 0, "\(String(describing: r.world.front))")
         goes(false)
         r.waits(3)
         goes(true)

@@ -23,7 +23,7 @@ func paneHoverTests() {
 
 // Who has the keys is asked of the other apps only: Margin's own windows, asked off the main thread, ended it (2026-12-27).
 private func paneHoverWhoTests() {
-    @Sendable func pid(of e: AXUIElement) -> pid_t { var p: pid_t = -7; return AXUIElementGetPid(e, &p) == .success ? p : -7 }
+    @Sendable nonisolated func pid(of e: AXUIElement) -> pid_t { var p: pid_t = -7; return AXUIElementGetPid(e, &p) == .success ? p : -7 }
     let made = PaneBox<[pid_t]>([]), its = getpid()
     let done = DispatchSemaphore(value: 0)
     Thread { made.value = [pid(of: axApp(its)), pid(of: axApp(1))]; done.signal() }.start()
