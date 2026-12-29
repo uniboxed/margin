@@ -222,6 +222,20 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.deepEqual(errors, []);
       });
 
+      await t.test('turning Ask back on leaves the keyboard with the hosted app', async () => {
+        const { page } = await open(['ask']);
+        await key(page, 'ask-intelligence');
+        await page.locator('margin-ask textarea').waitFor();
+        for (const smartAsk of [false, true]) {
+          const state = stored(false) as any;
+          state.settings.smartAsk = smartAsk;
+          await page.evaluate((state) => (window as any).send('state', { state }), state);
+          assert.equal(await page.locator('margin-ask').count(), 0);
+        }
+        await page.waitForFunction(() => (window as any).keys === false);
+        await page.close();
+      });
+
       await t.test('the private row hides an open talk until the ordinary page returns', async () => {
         const { page } = await open(['ask', 'themeChanges']);
         await key(page, 'ask-intelligence');

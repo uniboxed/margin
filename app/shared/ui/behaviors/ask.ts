@@ -171,7 +171,16 @@ export function installAsk(rt: Rt) {
     afterRender() {
       settingsPane();
       const face = rt.ui.ask && has(rt.ui.ask) ? rt.ui.ask : null;
-      if (!face) { draft = ''; if (open) hide(); return; }
+      if (!face) {
+        draft = '';
+        if (open) hide();
+        // Private windows only hide the talk. Turning Ask off closes it so enabling it won't take the keys.
+        if (rt.ui.ask === 'talk') {
+          const smart = smartState(rt.state?.settings);
+          if (!smart.on || !smart.ask) close();
+        }
+        return;
+      }
       if (!open) return show(face);
       open.in?.update(has('talk'));
       if (open.face !== face) {
