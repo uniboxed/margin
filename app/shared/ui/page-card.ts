@@ -35,6 +35,9 @@ export const browserOfBundle = (browsers: readonly PageBrowser[] | undefined, bu
 /** Under the loader once a browser is slow to answer. */
 export const slowWords = (browser: PageBrowser | null) => `${browser ? browser.name : 'This page'} is taking a while…`;
 
+/** A reason as the app names it (margin-core session/failed.rs, session/private.rs `why`). */
+export const WHY_CODE = /^[a-zA-Z]{1,24}$/;
+
 export function pageCard({ state, name, browser = null, why, restorable = false, activates = false }: CardFacts): PageCard {
   const code = why ?? '';
   const card = (label: string, detail = '', button = '', action: CardAction | null = null, other: PageCard['other'] = null): PageCard => ({ label, detail, button, action, other, browser: browser?.id ?? null, why: code });

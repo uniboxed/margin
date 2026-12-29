@@ -335,6 +335,21 @@ fn the_configured_browser_needs_setup_again() {
 }
 
 #[test]
+fn safari_needs_no_extension_for_a_private_window() {
+    for facts in
+        [json!({ "id": "safari", "extension": "off" }), json!({ "id": "safari", "extension": "on", "sites": false })]
+    {
+        let (s, world, _lib) = world("safari");
+        *world.settings.borrow_mut() = json!({ "browserSetup": { "browsers": [facts] } });
+        world.safari_run.set(Some(SafariRun { pid: 20, hosting: true, hosted: false }));
+        let mut e = Engine::new(&s, &world);
+        let seen = e.run(ui(&s, "private.open", json!({})));
+        assert!(kinds(&seen).contains(&"engine open".to_string()), "{:?}", kinds(&seen));
+        assert!(cards(&world).is_empty(), "{:?}", cards(&world));
+    }
+}
+
+#[test]
 fn the_outside_browsers_menu_refused() {
     let (s, world, _lib) = world("safari");
     world.safari_run.set(Some(SafariRun { pid: 20, hosting: false, hosted: false }));
