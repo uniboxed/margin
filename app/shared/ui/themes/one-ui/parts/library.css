@@ -137,7 +137,7 @@
 .one-ui .lc-clear:hover { background: var(--k-hover); }
 .one-ui .lc-foot { flex: none; display: flex; align-items: center; justify-content: center; gap: 14px; box-sizing: border-box; height: 44px; padding-top: 8px; }
 /* The sidebar at the right. */
-.arcadia.one-ui[data-side="right"] .library { inset: 0 0 0 auto; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
+.arcadia.one-ui[data-side="right"] .library { left: auto; right: 0; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
 .arcadia.one-ui[data-side="right"] .lib-rail { left: auto; right: 0; padding: 16px 12px 8px 0; }
 .arcadia.one-ui[data-side="right"] .lib-main { inset: 0 var(--lib-split) 0 0; }
 .arcadia.one-ui[data-side="right"].library-wide:not([m-sidebar-fixed]) .library { border-radius: 28px 0 0 28px; }

@@ -2936,13 +2936,13 @@ a.lc-row:hover { background: var(--hover); }
   clip-path: inset(var(--m-library-clip) round var(--card-radius) var(--card-radius) 0 0);
 }
 .arcadia[m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) {
-  left: var(--width);
+  left: calc(var(--card-left) - var(--card-shift));
   right: var(--card-far);
   transform: translateX(var(--card-shift));
 }
 .arcadia[data-side="right"][m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) {
   left: var(--card-far);
-  right: var(--width);
+  right: calc(var(--card-left) - var(--card-shift));
   transform: translateX(calc(-1 * var(--card-shift)));
 }
 .arcadia[data-side="right"] .margin-sidebar { left: auto; right: 0; }

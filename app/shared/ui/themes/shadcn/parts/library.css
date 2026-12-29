@@ -116,8 +116,8 @@
 /* (As wide as the window over a page that stays where it is: its shadow only beside it, and of the page's edge only what's in sight.) */
 .arcadia.shadcn.library-wide:not([m-page-slides], [m-sidebar-fixed], [m-library-wide-slide], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) { --k-corners: var(--frame-radius); }
 .arcadia.shadcn.library-wide:not([m-page-slides], [m-sidebar-fixed], [m-library-wide-slide], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .library { clip-path: inset(0 -20px); }
-.arcadia.shadcn.library-wide:not([m-page-slides], [m-sidebar-fixed], [m-library-wide-slide], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .card-edge { clip-path: inset(-1px -20px -20px calc(100% - 48px)); }
-.arcadia.shadcn[data-side="right"].library-wide:not([m-page-slides], [m-sidebar-fixed], [m-library-wide-slide], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .card-edge { clip-path: inset(-1px calc(100% - 48px) -20px -20px); }
+.arcadia.shadcn.library-wide:not([m-page-slides], [m-sidebar-fixed], [m-library-wide-slide], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .card-edge { clip-path: inset(-1px -20px -20px calc(var(--lib-full) - var(--library-width))); }
+.arcadia.shadcn[data-side="right"].library-wide:not([m-page-slides], [m-sidebar-fixed], [m-library-wide-slide], [data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .card-edge { clip-path: inset(-1px calc(var(--lib-full) - var(--library-width)) -20px -20px); }
 /* With Margin's toolbar over the page the Library covers the sidebar's own row, and has the window's buttons in the very same
    place: they stay as it comes in, its nav under them. */
 .shadcn .library > .window-controls { display: none; }

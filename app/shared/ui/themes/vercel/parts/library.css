@@ -3,7 +3,7 @@
 .arcadia.vercel:not(.library-open, [m-library-swipe]) .library { visibility: hidden; }
 .arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
 .arcadia.vercel[m-background] .library { background: transparent; --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); --faint: var(--m-fg-2); }
-.arcadia.vercel[data-side="right"] .library { inset: 0 0 0 auto; box-shadow: inset 1px 0 0 var(--rule); transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
+.arcadia.vercel[data-side="right"] .library { left: auto; right: 0; box-shadow: inset 1px 0 0 var(--rule); transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
 .arcadia.vercel .library svg.k-i { flex: none; width: 16px; height: 16px; }
 .vercel .library :is(.lib-back, .lib-filter, .lib-range, .lib-tool, .lc-edit, .lc-more, .lc-clear):focus-visible { box-shadow: 0 0 0 2px var(--ring); outline: none; }
 .vercel .library :is(.lib-link, .lc-open, .lc-row):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }

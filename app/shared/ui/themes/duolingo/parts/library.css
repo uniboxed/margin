@@ -156,6 +156,7 @@
 .duolingo[data-side="right"] :is(.lib-rail, .lib-bottom) { left: auto; right: 0; }
 .duolingo[data-side="right"] .lib-rail { padding: 6px 10px 6px 8px; }
 .duolingo[data-side="right"] .lib-main { left: 10px; right: var(--lib-split); }
-.duolingo[data-side="right"] .library > .window-controls { left: calc(100% - var(--width) + var(--pad)); }
+/* (The window's buttons over the sections, where nothing else stands.) */
+.duolingo[data-side="right"]:not([m-sidebar-fixed]) .library > .window-controls { left: calc(100% - var(--lib-split) + var(--pad)); }
 .duolingo[data-side="right"].library-wide:not([m-sidebar-fixed]) .library { box-shadow: -2px 0 0 var(--swan); }
 .duolingo[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }

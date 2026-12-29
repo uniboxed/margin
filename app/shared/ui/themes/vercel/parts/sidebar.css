@@ -33,8 +33,11 @@
 .vercel .v-cross::before { left: -8px; top: 0; width: 17px; height: 1px; }
 .vercel .v-cross::after { left: 0; top: -8px; width: 1px; height: 17px; }
 .arcadia.vercel[data-side="right"] :is(.v-down, .v-cross) { right: auto; left: 0; }
+/* (The Library has the column, at its own width: the line down goes with the sidebar's rows, but for its part in the bar.) */
+.arcadia.vercel:is(.library-open, [m-library-swipe]) .v-down { background: linear-gradient(var(--rule) var(--v-bar, var(--k-strip)), color-mix(in srgb, var(--rule) calc(100% * max(0, 1 - var(--lib-p) / .55)), transparent) 0); }
+.arcadia.vercel:is(.library-open, [m-library-swipe]) .v-cross::after { height: 9px; }
 @container (max-width: 207px) {
-  .arcadia.vercel:not([data-side="right"]) .v-down { top: var(--k-strip); }
+  .arcadia.vercel:not([data-side="right"]) .v-down { --v-bar: 0px; top: var(--k-strip); }
   .arcadia.vercel:not([data-side="right"]) .v-cross::after { top: 0; height: 9px; }
 }
 

@@ -1,5 +1,5 @@
 /* The Library, in the sidebar's place: the way back and a big title, its sections as little cards with a 3D thing each, the one
-   chosen ringed in black; under them the section. The spaces side by side as cards, beside them. */
+   chosen ringed in black; under them the section, the spaces side by side as cards. */
 .airbnb .library { --lib-room: 0 16px; position: absolute; z-index: 0; inset: 0 auto 0 0; display: flex; flex-direction: column; width: var(--library-panel, var(--library-width)); background: var(--frame); color: var(--a-ink); font: 14px/20px var(--k-font); transform: translateX(calc((var(--lib-p) - 1) * 100%)); --m-swipe-feel: dia; -webkit-font-smoothing: antialiased; }
 .arcadia.airbnb:not(.library-open):not([m-library-swipe]) .library { visibility: hidden; }
 .arcadia.airbnb:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
@@ -69,10 +69,9 @@
 .airbnb .lib-further:hover { background: var(--a-black-over); }
 .arcadia.airbnb .library svg.lib-x { width: 14px; height: 14px; margin: 0 2px; vertical-align: -2px; }
 
-/* The spaces, each a white card with its thing, its name and its pages. */
-.arcadia.airbnb.library-wide .lib-main { position: absolute; inset: 0 0 0 var(--library-width); width: auto; padding: 0 0 0 20px; border-top: 0; border-left: 1px solid var(--a-hair); }
-.arcadia.airbnb.library-wide .air-lib-name { padding: 16px 0 14px; font-size: 22px; line-height: 1.273; }
-.arcadia.airbnb { --lib-step: 296px; --lib-rest: calc(var(--library-width) + 81px); }
+/* The spaces, each a white card with its thing, its name and its pages: under the sections as every section is, only wider. */
+.arcadia.airbnb.library-wide .lib-main { width: auto; padding: 0 0 0 16px; }
+.arcadia.airbnb { --lib-step: 296px; --lib-rest: 76px; }
 .airbnb .lib-spaces { flex: 1; display: flex; align-items: flex-start; gap: 16px; min-height: 0; margin-left: -4px; padding: 4px 20px 20px 4px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
 /* After the last, a new one. */
 .airbnb .lc-new { flex: none; }
@@ -127,17 +126,17 @@
 .airbnb .lc-move { cursor: grab; }
 
 /* On its way in and out, wide, on the right, and in a narrow window. */
-.arcadia.airbnb[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
 .arcadia.airbnb.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; border-radius: 0 24px 0 0; box-shadow: var(--a-lift-3); clip-path: inset(0 -24px 0 0 round 0 24px 0 0); }
+.arcadia.airbnb[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0 round 0 24px 0 0); }
 .arcadia.airbnb[m-page-slides].library-wide:not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) .library { box-shadow: none; }
 /* (A sheet of its own paper over a space's own colors: those are on its card.) */
 .arcadia.airbnb[m-background] .library { background: var(--a-paper); }
 .arcadia.airbnb[data-side="right"] .library { right: 0; left: auto; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
 .arcadia.airbnb[data-side="right"] .library > :is(.lib-side, .lib-main) { align-self: flex-end; }
-.arcadia.airbnb[data-side="right"].library-wide .lib-main { inset: 0 var(--library-width) 0 0; border-left: 0; border-right: 1px solid var(--a-hair); }
-.arcadia.airbnb[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
+.arcadia.airbnb[data-side="right"].library-wide .lib-main { align-self: stretch; }
 .arcadia.airbnb[data-side="right"].library-wide:not([m-sidebar-fixed]) .library { border-radius: 24px 0 0; clip-path: inset(0 0 0 -24px round 24px 0 0); }
-.arcadia.airbnb[m-sidebar-fixed].library-wide .lib-main { position: relative; inset: auto; width: var(--library-width); padding: 0 16px; border: 0; border-top: 1px solid var(--a-hair); }
+.arcadia.airbnb[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) round 24px 0 0); }
+.arcadia.airbnb[m-sidebar-fixed].library-wide .lib-main { width: var(--library-width); padding: 0 16px; }
 @container (max-width: 236px) { .airbnb .lib-label { display: none; } .airbnb .lib-section { height: 44px; padding-top: 3px; } }
 @container (max-width: 180px) { .airbnb .lib-section { --size: 28px; height: 34px; } }
 @media (max-height: 640px) { .airbnb .lib-sections { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; } .airbnb .lib-section { --size: 30px; height: 38px; padding: 4px 0 0; } .airbnb .lib-label { display: none; } }
