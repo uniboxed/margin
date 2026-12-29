@@ -606,8 +606,10 @@ private func ownSafari() {
     do {
         let r = HostRig(), w = r.world
         r.safariOn()
+        let before = r.engine.personsSafari
         _ = r.run { Task { await r.engine.safariForPerson() }; await w.sleep(1) }
         check("own Safari: Margin's shown to the person: in front, to be used", r.front == "Safari", "\(r.front) \(w.calls.suffix(4))")
+        check("own Safari: ...⌘W, ⌘M and ⌘H its own there, nothing of it being shown in Margin", before == nil && r.engine.personsSafari == r.its)
     }
 }
 
