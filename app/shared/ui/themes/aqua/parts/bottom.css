@@ -19,8 +19,8 @@
 .aqua .chip-face::before { content: ""; position: absolute; inset: auto 0 0; width: 100%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 90%), rgb(255 255 255 / 18%) 88%, transparent), radial-gradient(70% 46% at 50% 100%, rgb(255 255 255 / 62%), transparent), radial-gradient(circle at 50% 42%, transparent 52%, rgb(0 0 0 / 34%) 74%), var(--chip-color, var(--space-default)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 38%), 0 1px 2px rgb(0 0 0 / 40%); }
 .aqua .chip-icon { position: relative; display: grid; place-items: center; font-size: 16px; line-height: 1; transform: none; opacity: 1; --hair: 0 0 1px oklch(from var(--chip-color, var(--space-color)) calc((0.62 - l) * 1000) 0 0); text-shadow: var(--hair), var(--hair), var(--hair); }
 .aqua .chip.iconless .chip-icon { display: none; }
-/* (Without one: its first letter in the gel.) */
-.aqua .chip-mark { position: relative; display: block; height: 18px; color: oklch(from var(--chip-color, var(--space-color)) calc((0.62 - l) * 1000) 0 0); font-size: 0; font-weight: 700; line-height: 18px; }
+/* The gel lightens the color under a letter. Use dark ink on the middle tones too. */
+.aqua .chip-mark { position: relative; display: block; height: 18px; color: oklch(from var(--chip-color, var(--space-color)) calc((0.55 - l) * 1000) 0 0); font-size: 0; font-weight: 700; line-height: 18px; }
 .aqua .chip-mark::first-letter { font-size: 14px; }
 .aqua .add-face { border-radius: 50%; background: radial-gradient(56% 34% at 50% 19%, rgb(255 255 255 / 95%), rgb(255 255 255 / 20%) 88%, transparent), var(--gel); box-shadow: inset 0 0 0 1px var(--gel-edge), 0 1px 2px rgb(0 0 0 / 34%); color: var(--gel-words); }
 .arcadia.aqua .margin-sidebar .add-face svg.k-i { width: 15px; height: 15px; transform: none; }
