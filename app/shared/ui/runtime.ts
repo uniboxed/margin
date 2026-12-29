@@ -17,10 +17,10 @@
 import { markCopied } from './copied-mark.ts';
 import { newSpaceTheme, spaceDark, spaceScheme, spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
 import { chosenOf } from './theme-options.ts';
-import { yourThemes } from './made-themes.ts';
 import { arcadiaBuilt, isPackaged, PACKAGE_THEMES } from './themes/packages.ts';
 import { hexToRgb } from './color.ts';
 import { knowsGround, themeGround, type ThemeGround } from './theme-grounds.ts';
+import { yourThemes } from './made-themes.ts';
 import type { ArtOf } from './ground-art.ts';
 import { groundAround, topColors, topTextures, type Ground, type TopGround } from './top-ground.ts';
 import { readOwnLook, type OwnLook } from './own-tokens.ts';
@@ -371,6 +371,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   });
 
   const themeInfo = Object.freeze({ id: theme.manifest?.id ?? theme.id, name: theme.manifest?.name ?? '', settings: theme.manifest?.settings ?? {}, layout: theme.manifest?.layout ?? {}, marks: theme.marks ?? null });
+  // Whether the theme draws the Settings page's categories (set once its template is compiled, below).
+  let drawsSettingsNav = false;
   // (A theme made here goes by its own name, not by the one of what it's drawn on: ui/made-themes.ts.)
   let info = themeInfo;
   const named = () => {
@@ -378,8 +380,6 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (name !== info.name) info = Object.freeze({ ...themeInfo, name });
     return info;
   };
-  // Whether the theme draws the Settings page's categories (set once its template is compiled, below).
-  let drawsSettingsNav = false;
   // A space switch's theme to come (UiState `themeComing`): another space shown than the one this theme is drawn for
   // (`themeSpace`: the one shown as it's first drawn, then each one shown not waiting), with a theme of its own still to
   // be drawn. A space with none of its own (the profile's, or the app's next down) never waits: which one the app draws
