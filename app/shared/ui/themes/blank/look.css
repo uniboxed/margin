@@ -24,6 +24,11 @@
   --own-edge: 1px solid var(--k-surface-line); --own-button: var(--k-surface); --own-on-button: var(--k-surface-fg); --own-button-edge: 1px solid var(--k-surface-line);
   --own-main: var(--k-accent); --own-on-main: var(--k-on-accent);
 }
+/* On paper the palette already knows what reads on the accent. */
+.arcadia.blank,
+.arcadia.blank[m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar .m-swipe-ghost,
+.arcadia.blank[m-space-blend-past][m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar,
+.arcadia.blank.look-cards .margin-sidebar :is(.favorites, .space-title, .editor, .pins, .today-split, .tabs) { --on-accent: var(--k-on-accent); }
 /* On the wall the accent is the one that's told from it. */
 .arcadia.blank .margin-sidebar, .arcadia.blank .margin-sidebar .m-swipe-ghost { --accent: var(--b-lit); --on-accent: var(--b-on-lit); }
 .arcadia.blank .k-2 { fill: color-mix(in srgb, currentColor 22%, transparent); }
