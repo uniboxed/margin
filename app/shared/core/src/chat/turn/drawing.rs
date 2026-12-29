@@ -25,29 +25,8 @@ pub(super) fn requested(text: &str) -> bool {
     if lower.contains("add-on") || lower.contains("add on") {
         return false;
     }
-    let words: Vec<_> = lower.split(|c: char| !c.is_alphanumeric()).collect();
-    !words.iter().any(|w| matches!(*w, "addon" | "extension" | "plugin"))
-        && words.iter().any(|w| {
-            matches!(
-                *w,
-                "theme"
-                    | "themes"
-                    | "look"
-                    | "skin"
-                    | "window"
-                    | "sidebar"
-                    | "tabs"
-                    | "tab"
-                    | "favorites"
-                    | "address"
-                    | "toolbar"
-                    | "buttons"
-                    | "button"
-                    | "player"
-                    | "css"
-                    | "html"
-            )
-        })
+    let mut words = lower.split(|c: char| !c.is_alphanumeric());
+    !words.any(|w| matches!(w, "addon" | "extension" | "plugin")) && models::tier(text) == crate::brief::ai::Tier::Large
 }
 
 impl Machine {
@@ -56,7 +35,7 @@ impl Machine {
         let drawing = now.drawing.as_ref()?;
         let wish = self.open.as_ref()?.opening.clean(&now.wish);
         let whole = format!(
-            "Theme design only. The current theme is {}. Start a new theme with make_theme and its fields. For an edit use change_theme if the fields suffice. \
+            "Theme design only. The current theme is {}. Start a new theme with make_theme and its fields. If it also needs a drawing, include a draw_theme request in the same answer. For an edit use change_theme if the fields suffice. \
              For anything else, including a new shape, button or layout, ask draw_theme for the current template first, then give draw_theme the replacement. \
              Parts include window, sidebar, top, address, favorites, title, rows, tabs, tab, player, bottom, spaces. \
              Use \"window sidebar top rows\" to open several parts together. Never write code outside a step. Do only what the person asks.\nThe person says\n{wish}",
@@ -103,12 +82,26 @@ impl Machine {
             drawing.failures += 1;
             if why.contains("unknown action") {
                 let n = now.n;
+                let action = why
+                    .split_once("unknown action")
+                    .map_or("", |(_, rest)| rest)
+                    .trim_start_matches([' ', ':', '"'])
+                    .split(|c: char| !c.is_ascii_alphanumeric() && !".-_".contains(c))
+                    .next()
+                    .unwrap_or("");
+                let action = cut(action, 60);
+                let title = if action.is_empty() {
+                    "A new theme button".into()
+                } else {
+                    format!("Add {action} to theme buttons")
+                };
                 self.card(
                     n,
-                    cards::offer(&format!("offer-{n}"), false, "A new theme button", "Add an action for this button."),
+                    cards::offer(&format!("offer-{n}"), false, &title, "Let me use this action in a theme."),
                     Some(Waits::Offer { problem: false }),
                 );
-                return self.no_drawing(&todo, w, out);
+                self.reply(&todo, "There is no such action.", w, out);
+                return self.give_up("That button needs an action that isn’t available yet.", w, out);
             }
             if drawing.failures >= 3 {
                 return self.no_drawing(&todo, w, out);

@@ -1618,3 +1618,17 @@ fn a_light_model_and_a_page_question_cannot_make_drawings() {
         assert!(s.done.is_empty());
     }
 }
+
+#[test]
+fn a_trial_after_make_asks_for_the_new_theme_and_ignores_a_malformed_first_answer() {
+    let mut s = design();
+    s.answer(
+        "{open}\n{\"do\":\"make_theme\",\"name\":\"A Paper Moon\"}\n{\"do\":\"draw_theme\",\"part\":\"tab\"}\n```",
+    );
+    let trial = &s.other.iter().find(|o| o["page"]["type"] == "ask.draw").unwrap()["page"];
+    assert_eq!(trial["theme"], "made-1234");
+    s.page(json!({"page":"ask.drawing","id":trial["id"],"guide":"one tab"}));
+    s.answer("{open}\n{\"do\":\"draw_theme\",\"css\":\".tab{color:red}\"}\n```");
+    assert_eq!(s.did(), ["theme.make"]);
+    assert_eq!(s.turns.values().next_back().unwrap(), drawing::LEFT);
+}

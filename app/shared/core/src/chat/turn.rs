@@ -1683,7 +1683,8 @@ impl Machine {
     fn question(&mut self, p: &'static Provider, w: &World, out: &mut Outs) {
         // A drawing starts with the person's words alone. Even a reused process could have seen
         // text from a page, so only an unused one is safe to keep.
-        let drawing = self.talk.turns.last().is_some_and(|t| t.about.is_empty() && drawing::requested(&t.text))
+        let drawing = self.pick(p).limits.full_theme
+            && self.talk.turns.last().is_some_and(|t| t.about.is_empty() && drawing::requested(&t.text))
             && !self.choice.now.hidden.contains(&w.space());
         let goes_on = self.goes_on(p) && (!drawing || self.open.as_ref().is_none_or(|o| o.turns == 0));
         if !goes_on {
@@ -1943,6 +1944,7 @@ impl Machine {
         }
         let step = match steps::check(&todo.raw, &self.ids, w) {
             Ok(step) => step,
+            Err(_) if json::string(todo.raw.get("do")) == Some("draw_theme") => return self.no_drawing(&todo, w, out),
             Err(why) => return self.refused(&todo, &why, w, out),
         };
         if now.drawing.is_some() && !matches!(step.name, "draw_theme" | "change_theme" | "make_theme" | "ask" | "offer")
