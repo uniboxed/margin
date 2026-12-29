@@ -110,8 +110,9 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           await T.rtFrames(2);
           // (Macintosh's page is a window by itself: these are in its title and its bar, between what else that has. NeXTSTEP's
           // sidebar is one: the toggle in its title, the arrows under it.)
-          // (MS-DOS's are in the lines round its two frames: the arrows in the page's, the toggle in the panel's.)
-          const lines = document.querySelector('.dos .margin-sidebar'), own = lines ?? document.querySelector('.macintosh .lid, .nextstep .nx-viewer'), bar = own ?? document.querySelector('.margin-sidebar .top, .toolbar')!;
+          // (MS-DOS's are in the lines round its two frames: the arrows in the page's, the toggle in the panel's. Duolingo's arrows
+          // are in its page's head, the way back at a lesson's left end, the toggle in the sidebar's row.)
+          const lines = document.querySelector(':is(.dos, .duolingo) .margin-sidebar'), own = lines ?? document.querySelector('.macintosh .lid, .nextstep .nx-viewer'), bar = own ?? document.querySelector('.margin-sidebar .top, .toolbar')!;
           // (Omarchy's row holds the bar across the window too, and has no height: the arrows are in the sidebar's head, the
           // toggle at the bar's end over it, next to the window's own buttons on the right.)
           const tiled = !!bar.closest('.omarchy'), theirs = tiled ? 100 : 0;
@@ -148,7 +149,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         try {
           assert.deepEqual(await read(), right, 'the theme overrides the left default');
           for (const label of ['Back', 'Forward', 'Reload']) {
-            const inRow = page.locator(`.margin-sidebar .top [aria-label="${label}"], .toolbar [aria-label="${label}"], :is(.macintosh, .dos) .lid .nav[aria-label="${label}"]`);
+            const inRow = page.locator(`.margin-sidebar .top [aria-label="${label}"], .toolbar [aria-label="${label}"], :is(.macintosh, .dos, .duolingo) .lid .nav[aria-label="${label}"]`);
             await (await inRow.count() ? inRow : page.locator(`.margin-sidebar .address-bar [aria-label="${label}"]`)).click({ timeout: 3000 });
           }
           assert.deepEqual(await page.evaluate(() => T.rtPerformed()), ['nav.back', 'nav.forward', 'nav.reload']);

@@ -19,7 +19,11 @@
 .duolingo :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .duolingo .quick-copy { position: relative; right: auto; flex: none; display: grid; place-items: center; width: 26px; height: 26px; color: var(--k-muted); }
 .duolingo .quick-copy svg.k-i { grid-area: 1 / 1; width: 20px; height: 20px; opacity: 1; }
-.duolingo .quick-copy .k-copied { opacity: 0; }
+/* (The tick once it's copied, for as long as it says so, in the link's place.) */
+.duolingo .quick-copy svg.k-copied, .duolingo .quick-field.copied .quick-copy svg.addr-link { opacity: 0; animation: none; }
+.duolingo .quick-field.copied .quick-copy { color: inherit; }
+.duolingo .quick-field.copied .quick-copy svg.k-copied { opacity: 1; animation: duolingo-pop 240ms linear; }
+@media (prefers-reduced-motion: reduce) { .duolingo .quick-field.copied .quick-copy svg.k-copied { animation: none; } }
 .duolingo .quick-go { flex: none; display: flex; align-items: stretch; gap: 0; max-width: 45%; height: 36px; margin-bottom: var(--lip); padding: 0; overflow: visible; border-radius: 12px; background: var(--btn); box-shadow: 0 var(--lip) 0 var(--btn-lip); color: var(--on-btn); }
 .duolingo .quick-go button { flex: none; height: auto; padding: 0; border-radius: 12px; background: none; color: inherit; font: 800 14px/20px var(--k-font); }
 .duolingo .quick-go button[m-hover] { background: rgb(255 255 255 / 22%); }

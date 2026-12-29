@@ -52,8 +52,10 @@
   .b.no { color: var(--wrong-ink); }
   .back { padding: 16px 16px 12px; }
   .back p { font-size: 14px; line-height: 20px; }
-  .back .b { min-height: 34px; padding: 0 12px; border-radius: 11px; color: var(--m-ti); box-shadow: 0 3px 0 color-mix(in srgb, var(--m-ti) 32%, var(--m-tp)); font-size: 13px; }
-  .back .b.go { color: var(--m-tp); box-shadow: 0 3px 0 color-mix(in srgb, var(--m-ti) 62%, var(--m-tp)); }
+  .back .b { min-height: 34px; padding: 0 12px; border-radius: 11px; background: color-mix(in srgb, var(--m-ti) 13%, var(--m-tp)); color: var(--m-ti); box-shadow: 0 3px 0 color-mix(in srgb, var(--m-ti) 32%, var(--m-tp)); font-size: 13px; }
+  .back .b:hover { background: color-mix(in srgb, var(--m-ti) 21%, var(--m-tp)); }
+  .back .b.go { background: var(--m-ti); color: var(--m-tp); box-shadow: 0 3px 0 color-mix(in srgb, var(--m-ti) 62%, var(--m-tp)); }
+  .back .b.go:hover { background: color-mix(in srgb, var(--m-ti) 86%, var(--m-tp)); }
   .back .b:active, .back .b.go:active { transform: translateY(3px); box-shadow: none; }
   .foot { margin-top: 40px; padding-top: 22px; border-top: 2px solid var(--swan); }
   .foot h2 { color: var(--eel); font: 800 20px/27px var(--k-font); }

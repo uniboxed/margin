@@ -594,8 +594,8 @@ for (const [name, engine] of ENGINES) {
         // (The sidebar, hidden by the click above, comes back once that change goes unanswered: a look's bar with it.)
         const [settingsTop, sidebarIn] = await page.locator('.settings-page').evaluate(el =>
           [el.getBoundingClientRect().top, !!(el.getRootNode() as ShadowRoot | Document).querySelector('[data-sidebar=open]')] as const);
-        // (MS-DOS's frame stays round the page then: under its first line. Mondrian's black one is 6 px; KDE Plasma's, Ubuntu's, Transit Map's and IBM Carbon's page fills the window.)
-        const top0 = sidebarIn || !(ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.lid || ARCADIA_LOOKS[id]?.strip) ? before.top : tiled ? 12 : String(id) === 'dos' ? 20 : String(id) === 'blocks' ? 6 : ubuntu || ['plasma', 'crowd', 'carbon'].includes(String(id)) ? gap : gap || 8;
+        // (MS-DOS's frame stays round the page then: under its first line. Mondrian's black one is 6 px; Duolingo's page stands 10 px in, its card's thick lower edge under it; KDE Plasma's, Ubuntu's, Transit Map's and IBM Carbon's page fills the window.)
+        const top0 = sidebarIn || !(ARCADIA_LOOKS[id]?.bar || ARCADIA_LOOKS[id]?.lid || ARCADIA_LOOKS[id]?.strip) ? before.top : tiled ? 12 : String(id) === 'dos' ? 20 : String(id) === 'blocks' ? 6 : String(id) === 'duolingo' ? 10 : ubuntu || ['plasma', 'crowd', 'carbon'].includes(String(id)) ? gap : gap || 8;
         assert.ok(near(settingsTop, top0), `Settings from the page's top: ${settingsTop} vs ${top0}`);
         await page.evaluate(() => {
           T.rtSettings({ pageToolbar: true });

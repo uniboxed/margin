@@ -30,7 +30,7 @@ export const BUILTIN_PICTURES: Readonly<Record<string, PictureFacts>> = Object.f
   linear: { hash: '524e6619b47b181b', light: { paper: '#f4f4f5', ink: '#3c4149' }, dark: { paper: '#08090a', ink: '#d0d6e0' } },
   vercel: { hash: '3e1872a93d068276', light: { paper: '#fafafa', ink: '#4d4d4d' }, dark: { paper: '#000000', ink: '#a1a1a1' } },
   airbnb: { hash: 'e776f85b394c2e34', light: { paper: '#ffffff', ink: '#222222' }, dark: { paper: '#111111', ink: '#f7f7f7' } },
-  duolingo: { hash: '05263b8f43814fae', light: { paper: '#ffffff', ink: '#4b4b4b' }, dark: { paper: '#131f24', ink: '#f1f7fb' } },
+  duolingo: { hash: 'd8c595bab6fb940c', light: { paper: '#ffffff', ink: '#4b4b4b' }, dark: { paper: '#131f24', ink: '#f1f7fb' } },
   'teenage-engineering': { hash: 'b34e0e0326698d8c', light: { paper: '#dddcd8', ink: '#121114' }, dark: { paper: '#1c1c1e', ink: '#ededeb' } },
   raycast: { hash: 'f4613fe1d4aa334d', light: { paper: '#f3f3f6', ink: '#19191b' }, dark: { paper: '#131316', ink: '#f4f4f6' } },
 });
