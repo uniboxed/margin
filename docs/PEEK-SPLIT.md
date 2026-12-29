@@ -162,7 +162,8 @@ keeps Safari's toolbar down). Then it's the preview card: Expand puts it in the 
   A pane just added that still finds no room leaves the split at once (a toast), the rest laid out again. One that was
   in the split already never does: shown where it hasn't 220 (a small window, a smaller display), its panes end at the page's
   edge, each with its part of what there is (`floorCss`), one with no room for its window as below, and it's whole again in a
-  larger one ([decision](../decisions/2026-12-29-small-windows.md)). A pane whose
+  larger one ([decision](../decisions/2026-12-29-small-windows.md)). Just added means by the request that shows the split
+  (`showSplit`): one shown by an item of it, as after an undo, was whole. A pane whose
   window didn't open (Safari slow at a launch, its app not starting) stays in the split (Tirth, 2026-11-29): its box
   says so, why, and the one thing that helps (Try Again, Quit Chrome…: `paneUnopened`, `<m-pane-unopened>`,
   `ui/page-card.ts`), the other panes keep their rects, and it's tried again whenever the split is shown. A new pane comes in beside the panes shown, which keep their rects until it's in

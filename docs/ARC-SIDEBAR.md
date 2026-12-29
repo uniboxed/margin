@@ -376,7 +376,8 @@ on Arc 1.170 to 1.178. All in points; every shape is Margin's own drawing.
   address and ✕ till the pointer is on its bar. In Margin every pane's bar has all it has, whichever pane has the keys
   (Tirth, 2026-12-27; decisions/2026-12-27-a-splits-bars-stay-the-same.md).
 - **Narrow**: ↻ goes under about 375, site controls and Copy URL under about 308. A pane whose bar has no room for the site
-  controls has them in its Split View Options' menu (Site Controls).
+  controls has them in its Split View Options' menu (Site Controls). A small window's pane loses ← → under 250 and the address under
+  150; its options and its close stay to the last, the options alone in a strip under 84 (Close Split Pane is in their menu).
 - **Loading**: ↻ is ✕ once half a second has passed.
 - **Developer Mode**: 40 tall, boxes of 28 edge to edge, rules between the groups (28, 17 and 17 apart), the lock 14, the address from 40. Not in a
   split: its tools are in the site controls there.

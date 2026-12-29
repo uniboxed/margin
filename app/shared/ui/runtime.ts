@@ -1571,7 +1571,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     restoreCard = state === 'minimized' || state === 'outside' || state === 'failed'
       ? pageCard({ state, name: host.pageOpening ?? '', browser: pageBrowser(), why: host.pageWhy, restorable: host.pageRestorable === true, activates: host.outsideActivates === true }) : null;
     if (!restoreCard?.button && !restoreCard?.detail) {
-      if (restoreNote) { restoreNote.remove(); restoreNote = null; }
+      if (restoreNote) { restoreNote.remove(); restoreNote = null; unstack(root); }
       if (root.hasAttribute('m-page-restore')) root.removeAttribute('m-page-restore');
       return;
     }
@@ -1835,12 +1835,16 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // they are, the button always in sight. A theme that has them in one box of its own (MS-DOS's dialog) gives
   // `--m-card-gap`, the space under its words, on `m-page-restore`, and makes room with `--m-card-note`, the height of
   // what Margin says, on its loader.
+  // Moved so only while the card's there: the loader that comes after it is where the theme has it.
+  const unstack = (root: Element | null) => {
+    for (const el of root?.querySelectorAll<HTMLElement>('m-page-loader > *') ?? []) el.style.transform = el.style.paddingBottom = '';
+  };
   const CARD_GAP = 10, CARD_EDGE = 12, CARD_FOOT = 72; // px: under the words; at the page's edges at least; under the button while there's room above
   function stackRestore(note: HTMLElement) {
-    const card = view.rootElement()?.querySelector<HTMLElement>('m-page-loader');
+    const root = view.rootElement(), card = root?.querySelector<HTMLElement>('m-page-loader');
     const parts = card ? [...card.children] as HTMLElement[] : [];
     note.style.translate = '';
-    for (const el of parts) el.style.transform = el.style.paddingBottom = '';
+    unstack(root);
     const page = note.getBoundingClientRect();
     const said = [...note.children].map((el) => el.getBoundingClientRect()).filter((r) => r.height > 0);
     if (!card || !page.height || !said.length) return;
