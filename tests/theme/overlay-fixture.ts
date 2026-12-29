@@ -32,7 +32,9 @@ export function stored(local: boolean, extraSpaces = 0) {
   return toStorage(s, ['spaces', 'pins', 'folders', 'archive', 'settings', 'tabs', 'tabSpace', 'activeSpaceByWindow', 'favicons'], s.openTabsBy);
 }
 
-export async function mountOverlay(page: Page, extraSpaces = 0, os: 'mac' | 'windows' = 'mac') {
+/** `own`: another library than the small one, or another theme than Margin's first. A test that plays Margin's core sets
+ *  the page's `answer`: each request goes to it, and its result is the answer. */
+export async function mountOverlay(page: Page, extraSpaces = 0, os: 'mac' | 'windows' = 'mac', own: { state?: object, theme?: any } = {}) {
   await page.route('**/*', route => route.abort());
   await page.setContent(html);
   await page.evaluate(({ state, theme, clean, windowId, os, features, browsers, shortcuts }) => {
@@ -51,13 +53,13 @@ export async function mountOverlay(page: Page, extraSpaces = 0, os: 'mac' | 'win
       if (m.op === 'pointerWant') w.wanted = m;
       if (m.op === 'cover') return true;
       if (m.op === 'themePackage') return w.themePackage?.(m.id) ?? null;
-      if (m.op === 'send') { w.requests.push(m); return JSON.stringify({ ok: true, result: {} }); }
+      if (m.op === 'send') { w.requests.push(m); return JSON.stringify({ ok: true, result: await w.answer?.(m) ?? {} }); }
       if (m.op === 'log' && m.level === 'error') throw new Error(m.text);
       return null;
     } } } };
   }, {
     // (Margin's own first theme with what its build made of it, as Margin.app says it; the others the page cleans itself.)
-    state: stored(false, extraSpaces), theme: home, clean: cleanBuiltin(home), windowId: W, os,
+    state: own.state ?? stored(false, extraSpaces), theme: own.theme ?? home, clean: cleanBuiltin(own.theme ?? home), windowId: W, os,
     features: os === 'mac' ? MAC_FEATURES : WINDOWS_FEATURES, browsers: PAGE_BROWSERS, shortcuts: shortcuts[os],
   });
   await page.addScriptTag({ content: script });
