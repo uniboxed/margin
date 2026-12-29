@@ -1304,7 +1304,8 @@ function themeOnItsWay() {
 }
 function themeAsked(type: string, payload: Record<string, any>, answered: Promise<unknown>) {
   const shown = shownSpace(), its = payload.spaceId === shown;
-  const asks = type === 'setSpaceTheme' ? its : type === 'renameSpace' ? its && 'theme' in payload : type === 'updateSettings' && 'theme' in (payload.patch ?? {});
+  const asks = (type === 'setSpaceTheme' && its) || (type === 'renameSpace' && its && 'theme' in payload)
+    || (type === 'updateSettings' && 'theme' in (payload.patch ?? {})) || (type === 'theme.remove' && payload.id === drawn?.pkg?.id);
   if (!asks || !shown) return;
   keepTurn(true);
   void answered.then(() => { if (!swapsPending && !themeOnItsWay()) keepTurn(false); });

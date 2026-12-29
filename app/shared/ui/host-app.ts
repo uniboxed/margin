@@ -500,7 +500,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   frame?: (cb: () => void) => void,
   onMessage?: (msg: any) => void,
   onNotice?: (arg: { id?: string, action?: string }) => void,
-  /** A request on its way to the app (`send`), before it's sent; `answered` once it's over, however it went. */
+  /** A request on its way to the app (`send` or a theme removed), before it's sent; `answered` once it's over, however it went. */
   onAsk?: (type: string, payload: Record<string, any>, answered: Promise<unknown>) => void,
   warn?: (...args: any[]) => void,
   /** A line for Margin.app's log (a decision worth reading back from the real screen, never per frame). */
@@ -829,10 +829,14 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     return typeof done?.removed === 'number' ? done.removed as number : undefined;
   }
 
-  function send(type: string, payload: Record<string, any> = {}): Promise<any> {
-    if (destroyed) return Promise.resolve(undefined);
+  function asking(type: string, payload: Record<string, any>) {
     let over!: () => void;
     onAsk(type, payload, new Promise<void>((resolve) => { over = resolve; }));
+    return over;
+  }
+  function send(type: string, payload: Record<string, any> = {}): Promise<any> {
+    if (destroyed) return Promise.resolve(undefined);
+    const over = asking(type, payload);
     return sent(type, payload).finally(over);
   }
   async function sent(type: string, payload: Record<string, any>): Promise<any> {
@@ -1319,7 +1323,10 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'prompt': {
           // The runtime closes it. Settings' Remove asked first (ui/settings-form.ts removePrompt): removed only on Remove.
           const m = /^remove-theme:([a-z0-9][a-z0-9-]{0,40})$/.exec(String(arg?.id ?? ''));
-          if (m && arg?.action === 'remove') void post('perform', { name: 'theme.remove', arg: { id: m[1] } }).catch(() => {});
+          if (m && arg?.action === 'remove') {
+            const remove = { id: m[1] }, over = asking('theme.remove', remove);
+            void post('perform', { name: 'theme.remove', arg: remove }).then(over, over);
+          }
           // Report “Name”… (its reason) and Share “Name”… (ui/settings-form.ts storePrompt): sent only on a reason, or Share.
           const report = /^report-theme:([a-z0-9][a-z0-9-]{0,40})$/.exec(String(arg?.id ?? ''));
           if (report && appWindow && REPORT_REASONS.some((r) => r.id === arg?.action)) {

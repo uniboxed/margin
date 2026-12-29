@@ -1726,7 +1726,7 @@ test("the app host in Margin's own window: its light or dark kept till all who a
   const b = bridge(), asks: string[] = [];
   const host = createAppHost({
     hello: hello({ host: 'app-window' }), post: b.post,
-    onAsk: (type, payload, answered) => { asks.push(`${type} ${payload.theme}`); void answered.then(() => asks.push('over')); },
+    onAsk: (type, payload, answered) => { asks.push(`${type} ${payload.theme ?? payload.id}`); void answered.then(() => asks.push('over')); },
   });
   const holds = () => b.posts.filter((p) => p.op === 'appearance').map((p) => p.hold);
   assert.equal(host.holdAppearance(true, 'theme'), true);
@@ -1740,5 +1740,12 @@ test("the app host in Margin's own window: its light or dark kept till all who a
   await sent;
   await tick();
   assert.deepEqual(asks, ['setSpaceTheme aqua', 'over']);
+  asks.length = 0;
+  host.perform('prompt', { id: 'remove-theme:mine', action: 'cancel' });
+  assert.deepEqual(asks, []);
+  host.perform('prompt', { id: 'remove-theme:mine', action: 'remove' });
+  assert.deepEqual(asks, ['theme.remove mine']);
+  await tick();
+  assert.deepEqual(asks, ['theme.remove mine', 'over']);
   host.destroy();
 });
