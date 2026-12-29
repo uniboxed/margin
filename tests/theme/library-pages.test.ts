@@ -74,6 +74,12 @@ async function check(browser: Browser, id: string) {
       if (!m.empty) off.push(`${page}: no words for it`);
       else { if (m.empty.pictures > 1) off.push(`${page}: ${m.empty.pictures} pictures`); if (m.empty.scrolls > 0) off.push(`${page}: scrolls by ${m.empty.scrolls}`); }
     }
+    await on('archive-one');
+    const round = await stage.page.evaluate(() => {
+      const s = getComputedStyle([document, ...(window as any).__roots].flatMap((r) => [...r.querySelectorAll('.lib-row')])[0]);
+      return [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius];
+    });
+    if (new Set(round).size > 1) off.push(`archive: a day's only row has corners of ${round.join(', ')}`);
     await on('archive-keys');
     if (!await stage.page.evaluate(() => document.activeElement?.matches('.lib-link') || [...(window as any).__roots].some((r) => r.activeElement?.matches('.lib-link')))) off.push('archive: the arrows find no row');
     await on('archive-hover');

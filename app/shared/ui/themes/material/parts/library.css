@@ -47,7 +47,7 @@
 .material .lib-day:first-child { height: 32px; }
 .material .lib-row { position: relative; flex: none; display: flex; align-items: center; box-sizing: border-box; height: 60px; padding-right: 10px; border-radius: 6px; background: var(--item); color: var(--on-surface); }
 .material .lib-day + .lib-row { border-top-left-radius: 20px; border-top-right-radius: 20px; }
-.material .lib-row:has(+ .lib-day), .material .lib-row:last-child { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
+.material .lib-row:has(+ :is(.lib-day, m-spacer)) { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
 .material .lib-row:hover { background: var(--item-over); }
 .material .lib-row:has(> .lib-link:active) { border-radius: 30px; background: var(--item-press); }
 .material .lib-link { flex: 1; display: flex; align-items: center; gap: 14px; box-sizing: border-box; min-width: 0; height: 100%; padding: 0 8px 0 10px; border-radius: inherit; }

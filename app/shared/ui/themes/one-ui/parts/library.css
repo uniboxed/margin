@@ -47,8 +47,8 @@
 .one-ui .lib-day { display: flex; align-items: flex-end; box-sizing: border-box; height: 38px; margin: 0; padding: 0 16px 7px; color: var(--muted); font-size: 13.5px; font-weight: 700; line-height: 18px; }
 .one-ui .lib-row { position: relative; display: flex; align-items: center; box-sizing: border-box; height: 62px; padding: 0 8px 0 0; background: var(--card); color: var(--k-fg); }
 .one-ui .lib-day + .lib-row { border-radius: 24px 24px 0 0; }
-.one-ui .lib-row:has(+ .lib-day), .one-ui .lib-row:last-child { border-radius: 0 0 24px 24px; }
-.one-ui .lib-day + .lib-row:is(:has(+ .lib-day), :last-child) { border-radius: 24px; }
+.one-ui .lib-row:has(+ :is(.lib-day, m-spacer)) { border-radius: 0 0 24px 24px; }
+.one-ui .lib-day + .lib-row:has(+ :is(.lib-day, m-spacer)) { border-radius: 24px; }
 .one-ui .lib-row + .lib-row::before { content: ""; position: absolute; top: 0; left: 62px; right: 16px; height: 1px; background: var(--k-line); }
 .one-ui .lib-link { position: relative; flex: 1; display: flex; align-items: center; gap: 14px; box-sizing: border-box; min-width: 0; height: 54px; margin: 0 0 0 6px; padding: 0 8px 0 10px; border-radius: 19px; color: inherit; }
 .one-ui .lib-link:hover { background: var(--k-hover); }
