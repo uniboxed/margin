@@ -49,6 +49,7 @@
 //   and the source's changes passed to each.
 
 import AppKit
+import Carbon.HIToolbox
 import ImageIO
 import MarginCore
 import WebKit
@@ -161,9 +162,18 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     var openedFrom: Int?
     // Its palette opened once its page is drawn (a new window of ⌘N: `MarginWindows.openNew`).
     var opensPalette = false
+    // What a menu asked for with no window there, told to this one's page once it's drawn.
+    private var onceDrawn: [String] = []
+    func runOnceDrawn(_ action: MarginMenuAction) {
+        if !isReady, case .page(let json) = action.effect { onceDrawn.append(json) } else { run(action) }
+    }
+    func goOnceDrawn(space n: Int) {
+        let json = #"{"type":"command","name":"space-index","index":\#(n)}"#
+        if isReady { push(json) } else { onceDrawn.append(json) }
+    }
     private(set) var isShown = false
     private var asked = false // its page asked for its hello: pushes reach it
-    private var hasTabSelection = false
+    private(set) var hasTabSelection = false // several rows picked in its sidebar: Close Tab closes them
     private(set) var isFullScreen = false { didSet { core.setButtons(controls, fullScreen: isFullScreen); core.setFullScreen(isFullScreen) } }
     // Its page's layout, as the core keeps it (PageCore.swift: its report parsed there).
     var layout: PageLayout? { core.layout }
@@ -4526,6 +4536,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
                 if case .page(let json) = MarginMenuAction.newTab.effect { push(json) }
                 Diagnostics.note("Margin's window \(id): a new window: its palette open")
             }
+            let wanted = onceDrawn
+            onceDrawn = []
+            for json in wanted { push(json) }
             if owner?.safariBare == true { sayBare() }
             if keysHeld != nil { push(keysHeldJSON) }
         case .layout(let taken, let panesChanged):
@@ -4564,7 +4577,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             if had != controls { owner?.paneSceneChanged() }
         case .focus(_, let had):
             // (The core kept the field's word as it read the op: `pageWantsKeyboard` is it now.)
-            if had != pageWantsKeyboard { owner?.paneSceneChanged() }
+            if had != pageWantsKeyboard { owner?.paneSceneChanged(); owner?.onFieldKeys?() }
             // A field of Margin's wants the keys (the palette, ⌘T or the menu's New Tab; a rename, an editor): the panel
             // takes them, Margin isn't made active (before 2026-11-17 it was, and the hosted app went to its inactive
             // look; the Accessibility frontmost of 1d728d4a is now only a said last resort, `takeKeys`).
@@ -4644,6 +4657,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         let now = ProcessInfo.processInfo.systemUptime
         pages.pageStopped(at: now, sinceLoad: now - loadAsked) // (soon after its load, with the JIT off: OverlayJIT)
         cover.endNow()
+        // (What it had open went with it: the keys are the page's again, and the next one says so of its own fields.)
+        if pageWantsKeyboard { Data(#"{"on":false}"#.utf8).withUnsafeBytes { said("focus", $0.bindMemory(to: UInt8.self)) } }
         isReady = false
         hasTabSelection = false
         asked = false
@@ -4657,8 +4672,6 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // Its page asked to load (Margin's scheme), and when (the uptime's seconds: OverlayPages `pageStopped`).
     private var loadAsked = 0.0
     private let loadedAhead: Double? // (OverlayPages `loadsAhead`)
-        // (What it had open went with it: the keys are the page's again, and the next one says so of its own fields.)
-        if pageWantsKeyboard { Data(#"{"on":false}"#.utf8).withUnsafeBytes { said("focus", $0.bindMemory(to: UInt8.self)) } }
     private func loadPage() {
         loadAsked = ProcessInfo.processInfo.systemUptime
         webView.load(URLRequest(url: OverlaySchemeHandler.page))
@@ -4762,6 +4775,7 @@ final class MarginWindows {
     // The keys back to the hosted app shown (a field of Margin's let go of them, a press in Margin's UI ended, a menu
     // item of Margin's ran): that app activated again, which it already is (it never stopped being the active app).
     var onFieldClosed: ((MarginWindowController) -> Void)?
+    var onFieldKeys: (() -> Void)? // a field of Margin's takes the keys, or lets go of them
     var onOpen: ((MarginWindowController) -> Void)? // a window made, before its page loads (the session: the item it showed last)
     var onSidebarResizing: ((MarginWindowController, Bool, Bool, CGSize?) -> Void)? // a change of its sidebar's width (or a split's divider: true) began (a drag), or is over; the size its follow keeps, if any
     var pressedBeside: (() -> Void)? // a press anywhere, with more than one display
@@ -4893,8 +4907,12 @@ final class MarginWindows {
     let menuTarget = MarginMenuTarget()
     private(set) lazy var menu: NSMenu = MarginMenu.build(target: menuTarget, fullScreenItem: !options.alwaysFullScreen && !options.onDesktop)
     var windowTitle: (MarginWindowController) -> String? = { _ in nil }
-    var menuFacts: (MarginWindowController) -> MarginMenuFacts = { _ in MarginMenuFacts() }
-    func setMenuKeys(_ bindings: [Combo: AppCommand]) { if bindings != menuTarget.keys { MarginMenu.setKeys(bindings, in: menu, target: menuTarget) } }
+    var menuFacts: (MarginWindowController?) -> MarginMenuFacts = { _ in MarginMenuFacts() } // (nil: with no window open)
+    func setMenuKeys(_ bindings: [Combo: AppCommand], settings: Bool = true) {
+        if bindings != menuTarget.keys || settings != menuTarget.settingsKey { MarginMenu.setKeys(bindings, settings: settings, in: menu, target: menuTarget) }
+    }
+    // The window the menus are for: the one in front, none on its way out.
+    private var menuWindow: MarginWindowController? { front.flatMap { $0.closeHeld ? controllers.last { !$0.closeHeld } : $0 } }
     // Margin's About window, over Margin's own.
     private weak var aboutWindow: NSWindow?
     func showAbout() {
@@ -4916,18 +4934,23 @@ final class MarginWindows {
         menuTarget.handle = { [weak self] action in self?.perform(action) }
         menuTarget.enabled = { [weak self] action in
             guard action != .newWindow, action != .about, action != .settings else { return true }
-            guard let self, let front = self.front else { return false }
+            guard let self else { return false }
+            guard let front = self.menuWindow else { return MarginMenuAction.opensWindow.contains(action) && (action != .reopenTab || self.menuFacts(nil).closed()) }
             switch action {
             case .intelligence: return self.canAsk?(front) == true
             case .back, .forward, .reload, .copyAddress: return self.menuFacts(front).web
             case .pinTab, .addSplit: return self.menuFacts(front).item
+            case .closeTab: return front.hasTabSelection || self.menuFacts(front).closes
+            case .paneLeft, .paneRight, .paneUp, .paneDown, .movePaneLeft, .movePaneRight, .movePaneUp, .movePaneDown: return self.menuFacts(front).split
             case .reopenTab: return self.menuFacts(front).closed()
             default: return true
             }
         }
-        menuTarget.facts = { [weak self] in self.flatMap { s in s.front.map(s.menuFacts) } ?? MarginMenuFacts() }
+        menuTarget.facts = { [weak self] in self.map { $0.menuFacts($0.menuWindow) } ?? MarginMenuFacts() }
+        menuTarget.edits = { [weak self] in self?.editGoes($0) ?? .own }
         menuTarget.goes = { [weak self] n in
             guard let self, !holdsMenu() else { return }
+            if controllers.allSatisfy(\.closeHeld) { return opensFor { $0.goOnceDrawn(space: n) } }
             front?.push(#"{"type":"command","name":"space-index","index":\#(n)}"#)
             front?.menuItemRan()
         }
@@ -5288,8 +5311,7 @@ final class MarginWindows {
         keyRelay = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] event in
             guard let self else { return event }
             let shownWindow = self.controllers.first { $0.hosted != nil && $0.pageState == .shown && $0.onCurrentSpace() }
-            let key = NSApp.keyWindow
-            let kind: KeyWindow = key == nil ? .none : self.controllers.contains { $0.panel === key } ? .panel : self.controllers.contains { $0.window === key } ? .base : .other
+            let kind = self.keyWindow
             let wants = self.controllers.contains { $0.pageWantsKeyboard }
             guard let c = shownWindow, let pid = Self.relayTarget(keyWindow: kind, fieldWantsKeys: wants, front: NSWorkspace.shared.frontmostApplication?.processIdentifier,
                                                                   margin: ProcessInfo.processInfo.processIdentifier, shown: c.hosted.flatMap { c.hostedPid($0) }),
@@ -5485,11 +5507,8 @@ final class MarginWindows {
         if action == .about { return showAbout() }
         if holdsMenu() { return Diagnostics.note("Margin's menu: \(action.rawValue) not now, the start screen is up") }
         if action == .newWindow { openNew(); return }
-        // (No window: Settings open one first.)
-        if action == .settings, controllers.allSatisfy(\.closeHeld) {
-            if !lastCloses({ $0.opens().run(action) }) { opens().run(action) }
-            return
-        }
+        // (No window: one first, and it's done there. The rest has nothing to act on.)
+        if controllers.allSatisfy(\.closeHeld), MarginMenuAction.opensWindow.contains(action) { return opensFor { $0.runOnceDrawn(action) } }
         // (The one on the Space shown: never a window the person isn't looking at, the last key one in another Space.)
         // (On the Desktop all of them are there, one over the others: the one in use.)
         if action == .closeWindow, let shown = desktop != nil ? front : controllers.first(where: { $0.window.isOnActiveSpace && $0.window.isVisible }) {
@@ -5498,6 +5517,45 @@ final class MarginWindows {
         }
         front?.run(action)
         front?.menuItemRan()
+    }
+
+    private func opensFor(_ does: @escaping (MarginWindowController) -> Void) {
+        if !lastCloses({ does($0.opens()) }) { does(opens()) }
+    }
+
+    // Edit's items (MarginMenuTarget): whose they are now.
+    enum EditHolder: Equatable { case own, field, page }
+    static func editHolder(keyWindow: KeyWindow, fieldWantsKeys: Bool, shown: Bool) -> EditHolder {
+        if keyWindow == .other { return .own }
+        return fieldWantsKeys ? .field : shown ? .page : .own
+    }
+    private func editGoes(_ key: MarginMenu.EditKey) -> MarginMenuTarget.EditGoes {
+        let c = menuWindow, pid = c.flatMap { c in c.pageState == .shown ? c.hosted.flatMap { c.hostedPid($0) } : nil }
+        switch Self.editHolder(keyWindow: keyWindow, fieldWantsKeys: c?.pageWantsKeyboard == true, shown: pid != nil) {
+        case .own: return .own
+        case .field: return c.map { .field($0.panel.firstResponder ?? $0.webView) } ?? .own
+        case .page:
+            guard let c, let pid else { return .own }
+            return .page { [weak self] in
+                // (Margin the front app, by its Dock icon: the page has the keys back first, `menuItemRan`.)
+                let waits = c.appActive() ? 0.25 : 0
+                c.menuItemRan()
+                DispatchQueue.main.asyncAfter(deadline: .now() + waits) { self?.sendsKey(key, pid) }
+            }
+        }
+    }
+    private var keyWindow: KeyWindow {
+        guard let key = NSApp.keyWindow else { return .none }
+        return controllers.contains { $0.panel === key } ? .panel : controllers.contains { $0.window === key } ? .base : .other
+    }
+    // Its key pressed and let go in the page's app, by the letter the keyboard types. (The tests' is their own.)
+    lazy var sendsKey: (MarginMenu.EditKey, pid_t) -> Void = { key, pid in
+        guard let us = ["z": kVK_ANSI_Z, "x": kVK_ANSI_X, "c": kVK_ANSI_C, "v": kVK_ANSI_V, "a": kVK_ANSI_A][key.key] else { return }
+        for down in [true, false] {
+            guard let press = CGEvent(keyboardEventSource: nil, virtualKey: KeyboardLetters.keyCode("Key" + key.key.uppercased(), us: us), keyDown: down) else { return }
+            press.flags = key.shift ? [.maskCommand, .maskShift] : .maskCommand
+            press.postToPid(pid)
+        }
     }
 
     func becameKey(_ controller: MarginWindowController) {

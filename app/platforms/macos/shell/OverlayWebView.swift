@@ -46,8 +46,8 @@ final class OverlayWebView: WKWebView {
         case ("c", .command): return #selector(NSText.copy(_:))
         case ("v", .command): return #selector(NSText.paste(_:))
         case ("x", .command): return #selector(NSText.cut(_:))
-        case ("z", .command): return Selector(("undo:"))
-        case ("z", [.command, .shift]): return Selector(("redo:"))
+        case ("z", .command): return #selector(MarginMenuTarget.undo(_:))
+        case ("z", [.command, .shift]): return #selector(MarginMenuTarget.redo(_:))
         default: return nil
         }
     }

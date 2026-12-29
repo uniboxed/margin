@@ -220,7 +220,9 @@ func marginWindowTests() {
     let arrow = { (n: Int) in String(Character(Unicode.Scalar(UInt32(n))!)) }
     let keys: [(MarginMenuAction, String, NSEvent.ModifierFlags)] = [
         (.toggleSidebar, "s", .option), (.intelligence, "i", [.command, .control]), (.reopenTab, "t", [.command, .shift]), (.pinTab, "d", .command), (.editAddress, "l", .command),
-        (.copyAddress, "c", [.command, .shift]), (.addSplit, "=", [.control, .shift]), (.nextTab, arrow(NSDownArrowFunctionKey), [.command, .option]), (.previousSpace, arrow(NSLeftArrowFunctionKey), [.command, .option]), (.back, "", .command),
+        (.copyAddress, "c", [.command, .shift]), (.addSplit, "=", [.control, .shift]), (.nextTab, arrow(NSDownArrowFunctionKey), [.command, .option]), (.previousSpace, arrow(NSLeftArrowFunctionKey), [.command, .option]), (.setUp, "", .command),
+        (.quickTab, "n", [.command, .option]), (.paneLeft, arrow(NSLeftArrowFunctionKey), [.control, .option]), (.movePaneDown, arrow(NSDownArrowFunctionKey), [.control, .option, .shift]),
+        (.back, "[", .command), (.forward, "]", .command), (.reload, "r", .command), (.settings, ",", .command),
     ]
     let unlike = keys.filter { k in key(k.0).map { $0 == (k.1, k.2) } != true }.map { "\($0.0): \(String(describing: key($0.0)))" }
     check("hosted: an item shows the key Margin holds for it, one with none shows none", unlike.isEmpty, unlike.joined(separator: ", "))
@@ -229,7 +231,12 @@ func marginWindowTests() {
     MarginMenu.setKeys(rebound.filter { $0.value != .togglePin }, in: bar, target: target)
     check("hosted: a changed key is the menu's too, one taken away is gone from it", key(.toggleSidebar).map { $0 == ("b", [.command, .control]) } == true && key(.newTab).map { $0 == ("t", .command) } == true
           && key(.copyAddress)?.0 == "" && key(.pinTab)?.0 == "" && key(.intelligence).map { $0 == (arrow(NSF5FunctionKey), .command) } == true, "\(String(describing: key(.toggleSidebar))) \(String(describing: key(.newTab))) \(String(describing: key(.copyAddress))) \(String(describing: key(.intelligence)))")
+    // Over an app only what's held there shows its key: ⌘L, ⌘D and ⇧⌘T are the app's, and ⌘, its own settings.
+    MarginMenu.setKeys(ShortcutSet.held(ShortcutSet.bindings, marginInFront: false, browser: false, spaces: 3, items: 4), settings: false, in: bar, target: target)
+    check("hosted: over an app the menu shows the keys Margin holds there alone", [.editAddress, .pinTab, .reopenTab, .settings].allSatisfy { key($0)?.0 == "" }
+          && [.newTab, .toggleSidebar, .nextTab, .paneLeft].allSatisfy { key($0)?.0.isEmpty == false }, "\(MarginMenuAction.allCases.filter { key($0)?.0 == "" })")
     MarginMenu.setKeys(ShortcutSet.bindings, in: bar, target: target)
+    check("hosted: …all of them again with Margin in front", key(.settings).map { $0 == (",", .command) } == true && key(.pinTab).map { $0 == ("d", .command) } == true)
     // The Spaces menu: them by name as it opens, the one shown ticked, once however often it opens; Pin Tab by what's shown.
     if let spaces = bar.items[5].submenu {
         var went: [Int] = []
@@ -251,6 +258,32 @@ func marginWindowTests() {
         check("hosted: Pin Tab is Unpin Tab for a pin; no spaces, none named", on == "Unpin Tab" && pin?.title == "Pin Tab" && spaces.items.count == 2)
     }
     check("hosted: Minimize is ⌘M, Margin's own (AppKit's is never enabled over the display)", key(.minimize).map { $0 == ("m", .command) } == true && MarginMenuAction.minimize.effect == .minimize)
+    // Edit's items: whose they are, and what a pick does there.
+    do {
+        let holder = MarginWindows.editHolder
+        check("hosted: Edit's items: a field of Margin's has them; a window of its own with the keys (the ask panel, a sheet); else the page shown; nothing there: AppKit's way",
+              holder(.panel, true, true) == .field && holder(.none, true, false) == .field && holder(.other, false, true) == .own && holder(.none, false, true) == .page
+                && holder(.panel, false, true) == .page && holder(.none, false, false) == .own)
+        final class Field: NSResponder {
+            var did: [String] = []
+            @objc func copy(_ sender: Any?) { did.append("copy") }
+            @objc func undo(_ sender: Any?) { did.append("undo") }
+        }
+        let field = Field()
+        var sent: [String] = []
+        let edit = bar.items[2].submenu?.items.filter { !$0.isSeparatorItem } ?? []
+        func pick(_ title: String) { if let i = edit.first(where: { $0.title == title }), let action = i.action { _ = target.perform(action, with: i) } }
+        target.edits = { _ in .field(field) }
+        let on = edit.allSatisfy(target.validateMenuItem)
+        pick("Copy")
+        pick("Undo")
+        target.edits = { key in .page { sent.append((key.shift ? "⇧" : "") + "⌘" + key.key) } }
+        let over = edit.allSatisfy(target.validateMenuItem)
+        edit.forEach { pick($0.title) }
+        target.edits = { _ in .own }
+        check("hosted: Edit's items: on over a field and over a page; the field does them itself, the page gets their keys",
+              on && over && field.did == ["copy", "undo"] && sent == ["⌘z", "⇧⌘z", "⌘x", "⌘c", "⌘v", "⌘a"], "\(on) \(over) \(field.did) \(sent)")
+    }
     let items = bar.items.flatMap { $0.submenu?.items ?? [] }
     let fullScreen = items.first { $0.action == #selector(NSWindow.toggleFullScreen(_:)) }
     check("hosted: Enter Full Screen is the window's own (⌃⌘F, titled by AppKit), no target", fullScreen?.keyEquivalent == "f" && fullScreen?.keyEquivalentModifierMask == [.command, .control] && fullScreen?.target == nil)

@@ -1143,8 +1143,26 @@ func hostedScenario() async {
   let command = Combo.parse("Meta+KeyQ")!
   shell.track()
   check("quit: no Margin window open: ⌘Q isn't held", !shell.shortcuts.guardsQuit && !hotKeys.held.values.contains(command))
-  // Settings… (⌘,) in Margin's menu: there with no window too, one opened for it.
-  check("menu: no Margin window open: Settings… is there, New Tab isn't", made.menuTarget.enabled(.settings) && !made.menuTarget.enabled(.newTab))
+  // With no window: what makes sense then is there, one opened for it.
+  check("menu: no Margin window open: Settings…, New Tab, Quick Tab, Set Up and the shortcuts are there, and the spaces; what acts on a tab isn't, nor Reopen Closed Tab with none closed",
+        MarginMenuAction.allCases.filter(made.menuTarget.enabled) == [.settings, .newTab, .newWindow, .about, .setUp, .shortcuts, .quickTab] && made.menuTarget.facts().spaces.map { $0.hasSuffix("Personal") } == [true],
+        "\(MarginMenuAction.allCases.filter(made.menuTarget.enabled)) \(made.menuTarget.facts().spaces)")
+  made.perform(.newTab)
+  if let first = made.controllers.first {
+    check("menu: New Tab: a window opened, its command bar up once it's drawn", await waitJS(first.webView, "return !!document.querySelector('[m-input=\"palette\"]')") && made.controllers.count == 1, "\(first.pushed.suffix(3))")
+    check("menu: nothing shown: Close Tab is gray, New Tab isn't", !made.menuTarget.enabled(.closeTab) && made.menuTarget.enabled(.newTab))
+    // (Its page's process ends with the command bar open: the keys aren't kept for a field that's gone.)
+    let had = await until(5) { first.pageWantsKeyboard }
+    first.webViewWebContentProcessDidTerminate(first.webView)
+    check("its page stopped with a field open: no field of Margin's has the keys any more, and none once it's there again",
+          had && !first.pageWantsKeyboard && !first.hasKeys && !first.panel.allowKey && (await until(10) { first.isReady }) && !first.pageWantsKeyboard, "had \(had) wants \(first.pageWantsKeyboard) has \(first.hasKeys)")
+    first.close()
+  } else { check("menu: New Tab: a window opened", false) }
+  _ = await until(3) { made.controllers.isEmpty }
+  made.menuTarget.goes(1)
+  check("menu: a space picked with no window: one opened, told which", made.controllers.count == 1 && (await until(10) { made.controllers.first?.pushed.contains(#"{"type":"command","name":"space-index","index":1}"#) == true }))
+  made.controllers.first?.close()
+  _ = await until(3) { made.controllers.isEmpty }
   made.perform(.settings)
   check("menu: Settings…: a window opened, its Settings asked for", made.controllers.count == 1 && made.controllers.first?.asks.contains("openLauncher") == true, "\(made.controllers.map(\.asks))")
   let own = made.controllers.first ?? made.open()
