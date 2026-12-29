@@ -52,8 +52,9 @@ async function open(browser: Browser, theme: string, tabs: number): Promise<{ ro
       // The pointer over ten rows, as the app says where it is.
       const rows = [...document.querySelectorAll('.margin-sidebar .tabs-section :is(.tab, .pin)')].map((r) => r.getBoundingClientRect()).filter((r) => r.top > 100 && r.bottom < innerHeight - 80).slice(0, 10);
       if (rows.length < 10) throw Error(`${theme}: only ${rows.length} rows for the pointer`);
-      row.hover = await cost(rows.map((r) => () => { w.send('pointer', { x: r.left + r.width / 2, y: r.top + r.height / 2 }); }), 3);
-      w.send('pointer', { x: 800, y: 400 });
+      row.hover = await cost(rows.map((r) => () => { w.send('hoverAt', { x: r.left + r.width / 2, y: r.top + r.height / 2 }); }), 3);
+      if (!document.querySelector('.tabs-section :is(.tab, .pin)[m-hover]')) throw Error(`${theme}: no row under the pointer`);
+      w.send('hoverAt', { x: 800, y: 400 });
       w.phase('mayBegin'); w.phase('began');
       await cost([() => w.wheel(20)], 3);
       row.slide = await cost(Array.from({ length: 12 }, (_, i) => () => w.wheel(i % 12 < 6 ? 12 : -12)), 1);
