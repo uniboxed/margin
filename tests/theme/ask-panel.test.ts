@@ -7,7 +7,7 @@ import { buildSync } from 'esbuild';
 import { chromium, webkit, type Page } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { W } from '../ui/fixtures.ts';
-import { mountOverlay, stored, work } from './overlay-fixture.ts';
+import { home, mountOverlay, stored, work } from './overlay-fixture.ts';
 import { MAC_FEATURES } from '../support/app-platform.ts';
 import type { Feature } from '../../app/shared/ui/platform.ts';
 
@@ -48,6 +48,50 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         page.on('pageerror', (e) => errors.push(e.message));
         return { page, errors, read: await mounted(page, features) };
       };
+
+      await t.test('redrawing Settings for another theme leaves the keys and the draft in Ask', async () => {
+        const { page, errors } = await open(['ask', 'themeChanges']);
+        await page.evaluate(() => {
+          const w = window as any;
+          w.send('marginPage', { page: 'settings' });
+          w.send('pageHosted', { on: false });
+          w.send('hostedFrame', { rect: null });
+          w.send('pageState', { state: 'empty' });
+        });
+        const search = page.locator('[m-input="settings-search"]');
+        await search.waitFor();
+        assert.ok(await search.evaluate(el => el.matches(':focus')));
+        await search.blur();
+        await page.waitForFunction(() => (window as any).keys === false);
+        await page.evaluate(theme => (window as any).send('theme', { theme }), work);
+        await page.waitForFunction(id => (window as any).marginApp.stats().themeDrawn === id, work.id);
+        await search.waitFor();
+        assert.equal(await page.evaluate(() => (window as any).keys), false);
+        await key(page, 'ask-intelligence');
+        const field = page.locator('margin-ask textarea');
+        await field.waitFor();
+        assert.ok(await field.evaluate(el => el.matches(':focus')));
+        await field.fill('Make it blue');
+        await field.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(8, 12));
+        await page.evaluate(theme => (window as any).send('theme', { theme }), home);
+        await page.waitForFunction(id => (window as any).marginApp.stats().themeDrawn === id, home.id);
+        await search.waitFor();
+        await page.keyboard.insertText('green');
+        assert.equal(await field.inputValue(), 'Make it green');
+        assert.equal(await search.inputValue(), '');
+        assert.equal(await page.evaluate(() => (window as any).keys), true);
+
+        // Both stay open. The person has since moved the keys back to Settings.
+        await search.focus();
+        await page.evaluate(theme => (window as any).send('theme', { theme }), work);
+        await page.waitForFunction(id => (window as any).marginApp.stats().themeDrawn === id, work.id);
+        await field.waitFor();
+        await page.keyboard.insertText('tabs');
+        assert.equal(await search.inputValue(), 'tabs');
+        assert.equal(await field.inputValue(), 'Make it green');
+        assert.deepEqual(errors, []);
+        await page.close();
+      });
 
       await t.test('nothing of it where the app doesn’t have it', async () => {
         const { page, errors, read } = await open([]);

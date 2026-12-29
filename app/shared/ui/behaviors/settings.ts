@@ -29,7 +29,7 @@ type SettingsHost = Pick<Rt, 'view' | 'container' | 'doc' | 'host' | 'listen' | 
   readonly vm: { space: { id: string }, launcher?: { settingsPage?: boolean, brief?: unknown } | null, settingsForm: NonNullable<Rt['vm']>['settingsForm'], settingsTab?: NonNullable<Rt['vm']>['settingsTab'] } | null,
 };
 
-export function installSettings(rt: SettingsHost) {
+export function installSettings(rt: SettingsHost, focusFirst = true) {
   const { view, container, doc } = rt;
   // (`el`: an event's target, or an element: one of Margin's inputs if the view knows it.)
   const nameOf = (el: EventTarget | null) => view.inputs.get(el as Element);
@@ -329,9 +329,12 @@ export function installSettings(rt: SettingsHost) {
     const input = searchField(), tab = rt.vm?.settingsTab;
     if (!input || !tab?.canSearch) { prior = null; recentState = null; return; }
     const fresh = prior !== input;
+    // Opening Settings gives it the keys. Redrawing an existing page can leave them elsewhere.
+    const takeFocus = fresh && focusFirst;
+    focusFirst = true;
+    prior = input; // Setting reduced motion below can render this same field again at once.
     const less = !!win?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (less !== !!rt.ui.reducedMotionSettings) rt.setUi({ reducedMotionSettings: less });
-    prior = input;
     const front = tab.current.id === 'front';
     const root = view.rootElement()!;
     if ((front || tab.current.id === 'changes') && (recentState !== rt.state?.settings || fresh)) {
@@ -354,12 +357,12 @@ export function installSettings(rt: SettingsHost) {
         label.removeAttribute('style');
         place = null;
       }
-      if (active && focused() !== input || fresh && front) {
+      if (active && focused() !== input || takeFocus && front) {
         input.focus({ preventScroll: true });
         if (active) input.setSelectionRange(start, end);
       }
     }
-    if (focusId || fresh && rt.ui.settingsTarget) {
+    if (focusId || takeFocus && rt.ui.settingsTarget) {
       const target = focusId || rt.ui.settingsTarget;
       const control = controls(true).find(el => idOf(el) === target);
       const el = control?.matches(':disabled') ? control.closest<HTMLElement>('.setting') : control;

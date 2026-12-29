@@ -961,6 +961,10 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   // What a preview puts back: this, Arcadia standing in included.
   // (A preview on screen: never the package drawn, whatever it is.)
   if (!previewing) { drawn = { pkg, fallback }; drawnSettings = settingsKey(pkg); } else drawnSettings = null;
+  const redrawFocus = runtime ? {
+    settings: !runtime.vm?.launcher?.settingsPage || inSettings(document.activeElement),
+    ask: runtime.askFocus(),
+  } : undefined;
   const settingsView = loaded?.ok ? runtime?.takeSettings(loaded) : null;
   const keep = {
     ...(runtime ? {
@@ -994,7 +998,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   }
   letGoTheme(before);
   runtime = createRuntime({
-    host, theme, container: document, ui: keep, peek, settingsView, next: previewing ? null : makeNextSpaces(), onWarn: (message) => log('warn', message),
+    host, theme, container: document, ui: keep, peek, settingsView, redrawFocus, next: previewing ? null : makeNextSpaces(), onWarn: (message) => log('warn', message),
     // A space's own theme still to come: the app's last isn't it (it sends one as it changes, after the state that
     // shows it), or one is being drawn. Not while a theme is previewed: the app's isn't the one drawn.
     ...(previewing ? { preview: true } : { themeComing: (id: string) => wornOf(pendingTheme) !== id || swapsPending > 0 }),
