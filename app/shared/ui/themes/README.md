@@ -1214,7 +1214,7 @@ Opt in with attributes; they stay on the element, so CSS can select them.
 | Attribute | Values | What Margin does |
 |---|---|---|
 | `m-input` | `palette`, `space-name`, `space-emoji`, `launcher`, `preview` (Quick Tab's field, in the `preview` part), `setting-number`, `setting-toggle`, `setting-choice` (a `<select>`), `setting-list` (a `<textarea>`), `setting-shortcut`, `setting-color` (a colour well) | Margin's own fields (the only inputs allowed): typing, keys, focus |
-| `m-peek` | `left`, `right`, `top`, `bottom` | the hover zone that brings a hidden sidebar out (`--m-reveal-zone` is its size) |
+| `m-peek` | `left`, `right`, `top`, `bottom` | the hover zone that brings a hidden sidebar out (`--m-reveal-zone` is its size). It goes again once the pointer is off the sidebar: the part marked `m-swipe="spaces"` and what you draw round it, short of what holds `<m-page>` too |
 | `m-resize` | `sidebar` | drags the `sidebarWidth` setting; double-click resets it |
 | `m-resize-box` | `width`, `inset` | optional shortcut for a docked sidebar and page aligned exactly at `sidebarWidth` |
 | `m-drag` | `tab`, `split`, `pin`, `folder`, `space` | the row can be dragged (`split`: a split's row, by any of its `split.focus` parts; it goes among the tabs and to another space, as one) |

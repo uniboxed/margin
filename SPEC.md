@@ -121,7 +121,7 @@ The first prototype's milestones, kept as history. Margin 2's phases are in `PLA
 - Write `TESTING.md` with the exact manual steps for the local Safari check: enable Safari's developer features, allow unsigned extensions (this resets every Safari launch), run the app from Xcode, enable Margin in Safari → Settings → Extensions, grant "Always Allow on Every Website," set "New tabs open with" to Margin.
 
 ### M2 — Sidebar overlay
-- 260px overlay sidebar on the left, hidden by default (kept open at a new person's very first start, where it holds the card for their space). Reveals when the cursor is within 6px of the left edge; hides on mouse leave after 300ms, unless "pinned open" is toggled.
+- 260px overlay sidebar on the left, hidden by default (kept open at a new person's very first start, where it holds the card for their space). Reveals when the cursor is within 6px of the left edge; hides on mouse leave after 300ms (Margin 2: decisions/2026-12-29-peek-goes-with-the-pointer.md), unless "pinned open" is toggled.
 - Sections: space switcher at the top (emoji chips), pinned items for the active space, then open tabs for the active space (favicon/letter avatar, title, close button), and a "+ New tab" button.
 - Clicking a tab activates it (`tabs.update` + `windows.update({focused:true})`). Clicking a pin focuses an existing tab with that URL, otherwise opens it.
 - Renders instantly from `storage.local` and updates live via `storage.onChanged` and `tabs.onCreated/onRemoved/onUpdated/onActivated` (all routed through the background).

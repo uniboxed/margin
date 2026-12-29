@@ -1168,6 +1168,32 @@ func glueScenario() async {
     let appGets = c.slot.map { PassThrough.pageGets(onApp, $0) } ?? false
     check("…the left edge brings it out over the app: Margin takes the pointer on it, the app keeps it beside it; the app not placed again for it",
           peeked && marginTakes && appGets && wide() && h.rests(textEdit, over: engine.placement.page), "peeked \(peeked) margin \(marginTakes) app \(appGets) page \(engine.placement.page)")
+    // It goes with the pointer (2026-12-29: "sometimes the sidebar is not closing by itself"), also when no move says so: looked
+    // at as long as it's out, and no longer.
+    let away = "return document.querySelector('.arcadia')?.dataset.sidebar === 'hidden'", out = "return document.querySelector('.arcadia')?.dataset.sidebar === 'peek'"
+    let atEdge = CGPoint(x: display.minX, y: display.midY)
+    c.harnessPointer = (onSidebar, false, true)
+    let watched = await until(3) { c.pointerWatched }
+    try? await Task.sleep(nanoseconds: 500_000_000) // (longer than one the pointer left stays)
+    let stayed = await js(c.webView, out) as? Bool == true
+    c.harnessPointer = (onApp, false, true)
+    let gone = await waitJS(c.webView, away)
+    let unwatched = await until(3) { !c.pointerWatched }
+    check("…the pointer on it: it stays; over the app with no move heard: it goes, and nothing looks where the pointer is any more",
+          watched && stayed && gone && unwatched, "watched \(watched) stayed \(stayed) gone \(gone) unwatched \(unwatched)")
+    c.harnessPointer = nil
+    c.pointerMoved(atEdge)
+    let outAgain = await waitJS(c.webView, out)
+    c.harnessPointer = (onSidebar, false, false)
+    check("…on it, and Margin not in view there any more (Mission Control, another Desktop, a window over it): it goes", await waitJS(c.webView, away) && outAgain, "out \(outAgain)")
+    c.harnessPointer = nil
+    c.pointerMoved(onApp)
+    c.push(#"{"type":"command","name":"toggle-sidebar"}"#)
+    let byKey = await waitJS(c.webView, out)
+    try? await Task.sleep(nanoseconds: 500_000_000)
+    let kept = await js(c.webView, out) as? Bool == true
+    c.pressed(onApp)
+    check("…brought out by its key, the pointer over the app: it stays till a press on the app", await waitJS(c.webView, away) && byKey && kept, "out \(byKey) kept \(kept)")
     c.pointerMoved(onApp)
     _ = made.source.perform("updateSettings", ["patch": ["sidebarPinnedOpen": true]])
     c.stateChanged(); c.sendState()

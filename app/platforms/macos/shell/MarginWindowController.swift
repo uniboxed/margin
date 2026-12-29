@@ -823,6 +823,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         buttonCovers.removeAll()
         hoverLink?.invalidate()
         hoverLink = nil
+        watchPointer()
         pageOutTimer?.invalidate()
         pageOutTimer = nil
         cover.endNow()
@@ -2969,16 +2970,68 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         let content = contentFrame
         if beyond.contains(where: { $0.contains(at) }), !buttonsDown || panel.ignoresMouseEvents {
             setIgnoring(true)
+            if core.follows { pointerGone() }
             return hover(at, content: content, inside: false, buttonsDown: buttonsDown)
         }
         let out = core.moved(at, content: content, buttonsDown: buttonsDown, now: Diagnostics.now())
         setIgnoring(out.pass)
         hover(at, content: content, inside: out.inside, buttonsDown: buttonsDown)
-        switch out.push {
-        case .at(let x, let y): push(PageCore.pushMessage(.pointer, x: x, y: y))
+        tell(out.push, held: buttonsDown)
+    }
+    private func tell(_ place: PageCore.Moved.Push?, held: Bool) {
+        switch place {
+        case .at(let x, let y): push(PageCore.pushMessage(.pointer, on: held, x: x, y: y))
         case .left(let x, let y): push(PageCore.pushMessage(.pointerLeft, x: x, y: y))
         case nil: break
         }
+    }
+    private func pointerGone() { if core.gone() { push(PageCore.pushMessage(.pointerLeft)) } }
+
+    // Where the pointer is comes with its events, and not each is heard: the last of a fast move, sooner after the one before
+    // than `pointerEvery`; any in Mission Control, or while a menu is tracked. The sidebar brought out by it stayed out then,
+    // the pointer long gone, and a button stayed lit. So as long as a sidebar is out over the page, or something of Margin's is
+    // lit under the pointer, and only then, it's looked at with no event, a few times a second.
+    static let looksEvery = 0.12, litEvery = 0.5
+    private var looks: Timer?
+    private var coveredLooks = 0
+    var pointerWatched: Bool { looks != nil }
+    var harnessPointer: (at: CGPoint, buttonsDown: Bool, here: Bool)? // a test's: where it is with no event, and whether it's over Margin
+    private func watchPointer() {
+        let every = isClosed ? nil : core.follows ? Self.looksEvery : hoverLit ? Self.litEvery : nil
+        guard every != looks?.timeInterval else { return }
+        looks?.invalidate()
+        looks = every.map { every in
+            let timer = Timer(timeInterval: every, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.lookAtPointer() } }
+            timer.tolerance = every / 5
+            RunLoop.main.add(timer, forMode: .common)
+            return timer
+        }
+    }
+    private func lookAtPointer() {
+        guard !isClosed else { return }
+        let test = harnessPointer ?? lastPointer.map { (at: $0.at, buttonsDown: $0.buttonsDown, here: true) }
+        // (A press the window server was given back has no button in its mask while it's down: as the last event said.)
+        guard let now = options.harness ? test : (at: PointerWatch.location, buttonsDown: PointerWatch.buttonsDown || lastPointer?.buttonsDown == true, here: true) else { return }
+        let content = contentFrame
+        guard now.here, isUnder(now.at, held: now.buttonsDown, content: content) else {
+            pointerGone()
+            return hover(now.at, content: content, inside: false, buttonsDown: false)
+        }
+        let out = core.look(now.at, content: content, buttonsDown: now.buttonsDown, now: Diagnostics.now())
+        setIgnoring(out.pass)
+        if lastPointer?.at != now.at { hover(now.at, content: content, inside: out.inside, buttonsDown: now.buttonsDown) }
+        lastPointer = (now.at, now.buttonsDown)
+        tell(out.push, held: now.buttonsDown)
+    }
+    // Whether the pointer there is over this window as the person sees it: on the Desktop shown, not in Mission Control, no
+    // other app's window (the Dock, a menu, a notification) in front of it for two looks.
+    private func isUnder(_ at: CGPoint, held: Bool, content: CGRect) -> Bool {
+        guard options.harness || window.isVisible, onCurrentSpace(), owner?.isHeld != true, owner?.over(self) == nil else { return false }
+        guard !beyond.contains(where: { $0.contains(at) }) else { return false }
+        guard !held, content.contains(at), options.onDesktop, !options.harness,
+              NSApp.window(withWindowNumber: NSWindow.windowNumber(at: ScreenGeometry.topLeftPoint(at), belowWindowWithWindowNumber: 0)) == nil, !landsHere(at) else { coveredLooks = 0; return true }
+        coveredLooks += 1
+        return coveredLooks < 2
     }
 
     // Use the same current pointer with a menu or field open as when the
@@ -3071,6 +3124,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         let point = !ignoring && (options.harness || window.isVisible) ? hoverPending : nil
         guard point != nil || hoverLit else { return }
         hoverLit = point != nil
+        watchPointer()
         let json = point.map { PageCore.pushMessage(.hoverAt, x: Double($0.x), y: Double($0.y)) } ?? PageCore.pushMessage(.hoverAt)
         hoverSaidAt = ProcessInfo.processInfo.systemUptime
         hoverSending = true
@@ -4580,6 +4634,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             rowCounts = (spaces, items)
             owner?.onCounts?(self)
         case .want(let over):
+            // (Another want: where the pointer is, said at once, though it lies still.)
+            lookAtPointer()
+            watchPointer()
             guard over != openOver else { return }
             openOver = over
             if letIn != nil { keepFront() }
