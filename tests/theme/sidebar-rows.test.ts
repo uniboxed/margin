@@ -235,7 +235,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
 
       await t.test('the mark on the page lies under the sidebar pulled out over it', async () => {
         await mount(page, { settings: { sidebarPinnedOpen: false } });
-        await page.evaluate(() => T.rtSetUi({ sidebar: 'peek' }));
+        await page.evaluate(() => { Object.assign(__rt.host, { sidebarDocked: false }); T.rtSetUi({ sidebar: 'peek' }); });
         await page.evaluate(() => T.rtFrames(2));
         await eventually(async () => assert.equal(await page.evaluate(() => T.rtVmFull().sidebar), 'peek'), { timeout: 2000 });
         await elapse(500, 'the sidebar out');

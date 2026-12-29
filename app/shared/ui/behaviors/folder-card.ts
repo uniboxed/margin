@@ -44,7 +44,7 @@ export function installFolderCard(rt: Rt) {
   }
   // One of its tabs' menus: it stays under it, that tab marked, and goes with it unless the pointer is back on it.
   const ownMenu = () => { const at = rt.behaviors.menus.row(); return !!at && !!slot()?.contains(at); };
-  const free = () => (!rt.ui.menu || ownMenu()) && !rt.ui.palette.open && !rt.ui.editing && !rt.ui.editor && !rt.vm?.prompt && !rt.busy(api);
+  const free = () => !rt.ui.palette.open && !rt.ui.editing && !rt.ui.editor && !rt.vm?.prompt && (ownMenu() || (!rt.ui.menu && !rt.busy(api)));
   // The row of a closed folder with something in it.
   function folderAt(target: Element | null) {
     const hit = view.actionAt(target);
