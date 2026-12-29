@@ -33,6 +33,11 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
 
         // The editor: the theme the space is drawn with (none of its own: the profile's, Arcadia), on one button.
         await page.evaluate(() => T.rtDispatch('space.edit', 'work'));
+        // A sliding sidebar asks the app for the other space as the slide lands.
+        await page.waitForFunction(() => T.rtSent().some(([name]) => name === 'setSpace'));
+        assert.deepEqual((await sent('setSpace')).map(p => p.spaceId), ['work']);
+        await page.evaluate(() => T.rtChange('switchSpace', 'work'));
+        await page.locator('.theme-choice').waitFor({ state: 'visible', timeout: 5000 });
         assert.deepEqual(await page.evaluate(() => T.rtText('.theme-choice')), ['Theme: Arcadia…']);
         await page.waitForFunction(() => { // (come to its place)
           const w = window as any, { x, y } = T.rtRect('.theme-choice')!, was = w.__at;
@@ -41,7 +46,7 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
         }, null, { polling: 60 });
         const button = (await page.evaluate(() => T.rtRect('.theme-choice')))!;
         assert.ok(button.width > 0 && button.height >= 20 && button.left >= 0 && button.right <= 1440, JSON.stringify(button));
-        // A real click: what's typed there is saved, and the store asked for, for the space edited (not the one shown).
+        // A real click: what's typed there is saved, and the store asked for, for the space just brought forward.
         await page.evaluate(() => { const name = (window as any).__rt.runtime.view.input('space-name'); name.focus(); name.select(); });
         await page.keyboard.type('Deep Work');
         await page.mouse.click(button.x, button.y); // (its middle)
@@ -61,7 +66,7 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
         // Where each space's theme isn't drawn (a browser's overlay): no theme row, the editor as before, no store.
         await page.evaluate(() => T.unmountRuntime());
         await page.evaluate(() => T.mountRuntime({ staysOnScreen: true }));
-        await page.evaluate(() => T.rtDispatch('space.edit', 'work'));
+        await page.evaluate(() => T.rtDispatch('space.edit', 'personal'));
         assert.deepEqual(await page.evaluate(() => [T.rtCount('.theme-choice'), T.rtCount('.swatch') > 0]), [0, true]);
         await page.evaluate(() => T.rtDispatch('themes.open'));
         assert.deepEqual((await page.evaluate(() => T.rtRefused())).map(([name]) => name), ['themes.open']);

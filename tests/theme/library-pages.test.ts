@@ -13,7 +13,7 @@ import { SURFACES, Stage } from '../../scripts/theme-surfaces.ts';
 import { until } from '../support/wait.ts';
 
 const surface = (id: string) => SURFACES.find((s) => s.id === id)!;
-const PAGES = { archive: 'Archived Tabs', media: 'Media', downloads: 'Downloads', easels: 'Easels', routing: 'Link Routing', boosts: 'Boosts' };
+const PAGES = { archive: 'Archived Tabs', media: 'Media', downloads: 'Downloads', easels: 'Easels', routing: 'Link Rules', boosts: 'Boosts' };
 /** Where a theme says a page's things otherwise, and why. */
 const OTHERWISE: Record<string, Record<string, string>> = {
   easels: { nextstep: 'icons side by side, as its File Viewer has them' },

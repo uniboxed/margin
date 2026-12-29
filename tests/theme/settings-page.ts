@@ -1,6 +1,6 @@
 // Settings as its own page, for each built-in theme's own file (Margin.app's Settings tab, margin://settings; the
 // new-tab page's #settings), decided by Tirth (2026-11-20): as macOS's System Settings, its categories in a sidebar
-// (Appearance, Tabs, Browsing, Keyboard, …) and the chosen one's settings beside it, with no start-page sections; a
+// (Appearance, Tabs, Browsers, Keyboard, …) and the chosen one's settings beside it, with no start-page sections; a
 // category clicked shows its own fields; in Margin.app's own window, Settings is never under the launcher's search
 // field (its own tab there). In a real engine, the theme's own buttons clicked.
 import assert from 'node:assert/strict';
@@ -30,7 +30,7 @@ export async function settingsPageChecks(page: Page) {
   assert.equal(await count('.launcher'), 0, 'no launcher behind it');
   assert.equal(await count('.launcher-query, .tile, .archive-row'), 0, 'no start-page sections');
   assert.deepEqual(await text('.settings-title'), ['Settings']);
-  assert.deepEqual(await text('.settings-category .category-label'), ['Appearance', 'Tabs', 'Browsing', 'Keyboard']);
+  assert.deepEqual(await text('.settings-category .category-label'), ['Appearance', 'Tabs', 'Browsers', 'Keyboard']);
   assert.equal(await count('.settings-category .category-icon svg'), 4, 'each with its icon');
   assert.deepEqual(await text('.settings-category.selected .category-label'), ['Appearance'], 'the first chosen');
   assert.deepEqual(await text('.pane-title'), ['Appearance']);
@@ -90,10 +90,10 @@ export async function settingsPageChecks(page: Page) {
     },
   }), brief);
   await ev(() => T.rtSetUi({ settingsPage: true }));
-  assert.deepEqual(await text('.settings-category .category-label'), ['Appearance', 'Tabs', 'Browsing', 'Keyboard', 'Smart Intelligence']);
+  assert.deepEqual(await text('.settings-category .category-label'), ['Appearance', 'Tabs', 'Browsers', 'Keyboard', 'AI']);
   assert.equal(await count('.settings-category .category-icon svg'), 5, 'Brief with its icon too');
   await page.click('.settings-category[data-category="brief"]');
-  assert.deepEqual(await text('.pane-title'), ['Smart Intelligence']);
+  assert.deepEqual(await text('.pane-title'), ['AI']);
   assert.equal(await count('.settings-form select'), 2, 'quick work, and writing the Brief');
   assert.deepEqual(await text('.settings-form .group-label'), ['Features', 'Ask Smart Intelligence', 'Local Brief', 'AI', 'Keys']);
   // Its switches, all on to begin with: the whole of it, then each part (docs/BRIEF.md §7).
@@ -197,7 +197,7 @@ async function settingsSearchChecks(page: Page) {
   await field.fill('reload');
   await page.click('.settings-category[data-category="browsing"]');
   assert.equal(await field.inputValue(), '', 'a category clicked ends the search');
-  assert.deepEqual(await texts('.pane-title'), ['Browsing']);
+  assert.deepEqual(await texts('.pane-title'), ['Browsers']);
 }
 
 /** The shortcut recorder: Return starts it, Tab leaves it and goes on, Esc cancels; the app's own keys rest meanwhile. */
