@@ -130,7 +130,7 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
         k.older = msg.older;
         k.opens ??= msg.opensIn;
         if (k.view !== 'import' && msg.just !== undefined) k.just = msg.just;
-        if (!msg.busy) k.busy = undefined;
+        if (!msg.busy) k.busy = k.since = undefined;
         break;
       case 'looking':
         k.busy = msg.from;
@@ -165,7 +165,13 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
         ask('import.sources');
         break;
       }
-      case 'stopped': clear(); break;
+      case 'stopped': {
+        const row = source(k.from);
+        clear();
+        if (row.way === 'folder') k.from = row.id;
+        focus = 'row-' + row.id;
+        break;
+      }
       case 'failed':
         if (msg.why === 'notNew') {
           k.view = 'import';
@@ -516,9 +522,9 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
       lastFace = next;
       win.clearInterval(check);
       if (next === 'steps' && !silent) check = win.setInterval(checkNow, 1000);
-      if (next === 'ready' && !k.older && !list.some(s => !s.done)) {
-        say('Pages open here now.');
-        if (!k.done && k.view !== 'import' && list.length) { k.done = true; ask('start.ready'); }
+      if (next === 'ready' && (k.older || list.length) && !list.some(s => !s.done)) {
+        if (!k.older) say('Pages open here now.');
+        if (!k.done && k.view !== 'import') { k.done = true; ask('start.ready'); }
       }
     }
     const done = before.find(b => !b.done && list.some(s => s.id === b.id && s.done));
@@ -529,6 +535,7 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
     }
     before = list;
     box.classList.toggle('welcome', welcome);
+    box.classList.toggle('many', k.rows.length > 4);
     panelTheme(box, rt.themeInfo, settings());
     const scheme = rt.view.rootElement()?.getAttribute('m-appearance');
     box.style.colorScheme = scheme === 'light' || scheme === 'dark' ? scheme : 'light dark';
@@ -552,11 +559,6 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
       clear();
       k.just = undefined;
       k.view = next;
-      if (next === 'setup' && !steps().some(s => !s.done) && k.mark.is !== 'open') {
-        act('settings.category', 'browser');
-        act('settings.open');
-        return;
-      }
     }
     const signature = JSON.stringify([setup(), settings()?.theme, settings()?.sidebarPinnedOpen, rt.view.rootElement()?.getAttribute('m-appearance'), k.view]);
     if (!next && signature === drawn) return;

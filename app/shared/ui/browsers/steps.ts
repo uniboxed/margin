@@ -39,7 +39,7 @@ export const BROWSER_NEEDS: readonly Need[] = Object.freeze([
   {
     // (Linked: added and on, whatever its profiles' files say, as with a profile kept in a folder of its own.)
     id: 'extension', applies: (b) => b.extension != null, ok: (b) => b.extension === 'on' || b.linked === true,
-    step: (b) => b.extension === 'off' ? 'Turn on Margin in {short}' : b.extension === 'unknown' ? 'Check that Margin is in {short}' : 'Add Margin to {short}',
+    step: (b) => b.sites != null || b.extension === 'off' ? 'Turn on Margin in {short}' : b.extension === 'unknown' ? 'Check that Margin is in {short}' : 'Add Margin to {short}',
     how: (b) => b.sites != null ? 'In {short}’s list, tick Margin.' : b.extension === 'off' ? 'It’s there, but turned off. Turn it on in {short}’s list of extensions.'
       : b.extension === 'unknown' ? 'Margin couldn’t read {short}’s extensions. Make sure Margin is there and turned on.'
       : b.fromFile ? 'In {short}’s list of extensions, open the gear menu, choose Install Add-on From File, and pick the firefox-extension file that came with Margin.'

@@ -349,7 +349,10 @@ extension Shell {
             windows.openNew(from: from.flatMap { id in windows.controllers.first { $0.id == id } })
         }
         source.onBrowserFix = { [weak self] browser, action in self?.browserFix(browser, action) }
-        source.onCardFix = { [weak self] why in self?.cardFixes?.fix(why) }
+        source.onCardFix = { [weak self] why in
+            if CardFixes.permission(why) != nil { self?.browserFix("margin", "access") }
+            else { self?.cardFixes?.fix(why) }
+        }
         return source
     }
 

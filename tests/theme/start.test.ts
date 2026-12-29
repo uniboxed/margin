@@ -34,6 +34,7 @@ async function open(browser: Browser, id: string, mode: 'light' | 'dark') {
   await page.evaluate(({ sources, setup }) => {
     const w = window as any, { host, runtime, mock } = w.__rt;
     w.requests = [];
+    w.showImport = () => { runtime.dispatch('import.open', undefined, 'behavior'); };
     w.facts = (facts: any) => {
       const settings = { ...mock.state.settings, ...facts };
       mock.state = { ...mock.state, settings };
@@ -119,6 +120,47 @@ for (const [engine, api] of enginesInScope([['webkit', webkit], ['chromium', chr
       await page.evaluate(s => (window as any).facts({ browserSetup: s }), { ...setup, access: 'on', browsers: [{ ...setup.browsers[0], sites: true }] });
       assert.equal(await name(), 'Pages open here now');
       await capture('ready');
+      await page.evaluate(() => (window as any).showImport());
+      await reply({ ...sources, mark: { is: 'done' }, just: undefined });
+      await key('row-arc').press('Enter');
+      assert.equal((await last())[0], 'import.look');
+      await reply(found);
+      await capture('preview');
+      await key('bring').press('Enter');
+      assert.equal((await last())[0], 'import.run');
+      await reply({ ...here, found });
+      await capture('brought');
+      await page.evaluate(() => (window as any).showImport());
+      await key('row-arc').press('Enter');
+      await reply({ ...found, since: { run: here.run, at: 1798550000000, counts: here.counts }, counts: { pins: 5, folders: 1 }, removed: 4 });
+      await capture('again');
+      await key('take-out').press('Enter');
+      await capture('take-out');
+      await key('keep').press('Enter');
+      assert.equal((await last())[0], 'import.look', 'an old import needs a confirmation');
+      await page.evaluate(s => {
+        const w = window as any;
+        w.facts({ browserSetup: { ...s, browsers: [{ ...s.browsers[0], sites: true }] } });
+        w.__rt.host.startAsked = false;
+        w.T.rtPageState('failed', 'Safari', 'com.apple.Safari', null, false, 'protection');
+      }, setup);
+      const step = page.locator('[data-start=steps] [data-key=fix]');
+      await step.waitFor();
+      await capture('blocked');
+      await step.press('Enter');
+      await capture('permission');
+      await page.evaluate(s => (window as any).facts({ browserSetup: { ...s, access: 'on', browsers: [{ ...s.browsers[0], sites: true }] } }), setup);
+      assert.equal((await last())[0], 'failed.retry');
+      const opened = await page.evaluate(() => {
+        const w = window as any;
+        w.facts({ firstStart: { is: 'done' } });
+        w.T.rtSentClear();
+        w.__rt.runtime.dispatch('setup.open', undefined, 'behavior');
+        return w.T.rtSent().filter(([key]: string[]) => key === 'openLauncher' || key === 'openMarginPage');
+      });
+      assert.equal(opened.length, 1);
+      assert.equal(opened[0][0], 'openLauncher');
+      assert.equal(opened[0][1].settings, true);
       assert.deepEqual(stage.errors, []);
     } finally { await browser.close(); }
   });
@@ -136,11 +178,17 @@ for (const [engine, api] of enginesInScope([['webkit', webkit], ['chromium', chr
         await reply(here);
         for (const colorScheme of ['dark', 'light'] as const) {
           await page.emulateMedia({ colorScheme });
+          await page.evaluate(mode => {
+            const w = window as any;
+            w.__systemDark = mode === 'dark';
+            w.__rt.runtime.setUi({});
+          }, colorScheme);
           await page.setViewportSize({ width: colorScheme === 'dark' ? 1180 : 524, height: 600 });
           const problems = await page.locator('[data-start] .start').evaluate(el => {
             if (el.scrollWidth > el.clientWidth + 1) return ['too wide'];
             return [...el.querySelectorAll<HTMLElement>('button,select')].filter(b => b.offsetHeight < 24 || !(b.innerText || b.getAttribute('aria-label'))).map(b => b.dataset.key);
           });
+          if (pictures) await page.screenshot({ path: join(pictures, 'looks-' + id + '-' + colorScheme + '.png'), scale: 'css' });
           assert.deepEqual(problems, [], id + ' ' + colorScheme);
         }
         assert.deepEqual(stage.errors, [], id);

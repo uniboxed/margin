@@ -13,19 +13,23 @@ ${panelTokens('.start')}
  background:linear-gradient(158deg,light-dark(#ddd9f8,#332c5e),light-dark(#cdc6f1,#282249) 52%,light-dark(#bfb7ec,#1f1a3b));
  --soft:color-mix(in srgb,var(--m-ink) 84%,var(--m-paper))}
 .welcome .list{box-shadow:0 1px 2px #2a1f6b14,0 16px 36px -20px #2a1f6b66}
-h1,h2,p,ul,li,button{margin:0;padding:0;font:inherit;list-style:none}
+h1,h2,p,ul,ol,li,button{margin:0;padding:0;font:inherit;list-style:none}
 h1{font-size:2.4em;line-height:1.18;font-weight:680;text-wrap:balance}
 h1:focus{outline:none}h2,.lead{font-size:1.21em;line-height:1.45}h2{font-weight:620}
 .lead,.note,.at{color:var(--soft)}.lead{margin-block-start:7px;text-wrap:pretty}
 .col{width:min(560px,100% - 48px);margin-inline:auto;padding-block:clamp(36px,42cqh - 262px,190px) 40px}
 .welcome .col{padding-block-start:clamp(52px,45cqh - 260px,226px)}
+.welcome.many .col{padding-block-start:clamp(42px,45cqh - 334px,176px)}
+.welcome.many .section,.welcome.many .end{margin-block-start:26px}
 .wide{width:min(720px,100% - 48px)}
 .mark{display:block;width:84px;height:84px;margin:-8px 0 22px -9px}
 .line,.under,.acts,footer,.option,.facts p{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .spacer{flex:1}.under,footer,.option{justify-content:space-between}.under{margin-block-start:16px}
 .section{margin-block:38px 10px}.welcome .section{margin-block-start:44px}
 .end{margin-block-start:42px;font-size:.97em}.gap{margin-block-start:32px}
-button,select,input{color:inherit;cursor:default;font:inherit;max-width:100%;min-height:26px}
+button,select,input{color:inherit;cursor:default;font:inherit;max-width:100%;min-height:26px!important}
+.button{height:auto!important;white-space:normal!important}
+.button.main{min-height:32px!important}
 button{background:none;border:0;appearance:none;text-align:inherit;white-space:normal}
 button:disabled{opacity:.6}
 :focus-visible{outline:2px solid var(--m-key);outline-offset:2px}

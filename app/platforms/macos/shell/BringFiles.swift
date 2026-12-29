@@ -168,9 +168,10 @@ nonisolated struct BringFiles: Sendable {
             var row = JSONObject()
             for i in 0..<sqlite3_column_count(statement) {
                 let key = String(cString: sqlite3_column_name(statement, i))
+                let type = sqlite3_column_type(statement, i)
                 total += Int(sqlite3_column_bytes(statement, i))
                 guard total <= limit else { throw BringIssue.broken }
-                switch sqlite3_column_type(statement, i) {
+                switch type {
                 case SQLITE_INTEGER: row[key] = sqlite3_column_int64(statement, i)
                 case SQLITE_TEXT: row[key] = String(cString: sqlite3_column_text(statement, i))
                 default: break
@@ -202,7 +203,7 @@ nonisolated final class BringReading: @unchecked Sendable {
     }
 }
 
-extension BringFiles {
+nonisolated extension BringFiles {
     // The icon database can also contain visited pages. Ask by exact address, then by site. Return only PNG bytes.
     static func picture(_ db: OpaquePointer, gecko: Bool, url: String, origin: String) throws -> Data? {
         let query = gecko

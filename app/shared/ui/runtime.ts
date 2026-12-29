@@ -14,6 +14,7 @@
 // or space renamed, Keep open turned on or off, a space switched to, a
 // sidebar width being dragged. Each lasts until the state agrees, or a few
 // seconds (the request failed: back to what the state says).
+import { stepsFor } from './browsers/steps.ts';
 import { markCopied } from './copied-mark.ts';
 import { newSpaceTheme, spaceDark, spaceScheme, spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
 import { chosenOf } from './theme-options.ts';
@@ -2108,6 +2109,15 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // The theme store, for a space: the one named, the one being edited (what's typed there kept first), else the one shown.
     if (name === 'import.open' || name === 'setup.open') {
       if (!host.appWindow || !host.platform.features?.[name === 'import.open' ? 'importing' : 'firstStart']) return false;
+      if (name === 'setup.open') {
+        const settings = state?.settings as any;
+        const setup = settings?.browserSetup;
+        const steps = stepsFor(setup);
+        if (settings?.firstStart?.is !== 'open' && (setup?.older || steps.length && steps.every(s => s.done))) {
+          setUi({ settingsCategory: 'browser', settingsSearch: '', recording: null });
+          return dispatch('settings.open', undefined, 'behavior');
+        }
+      }
       behaviors.start.aim(name === 'import.open' ? 'import' : 'setup');
     }
     if (name === 'themes.open') {

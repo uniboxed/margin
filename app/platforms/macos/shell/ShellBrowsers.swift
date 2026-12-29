@@ -19,17 +19,11 @@ nonisolated enum PageBrowsers {
     static func tools(_ browser: String) -> PageBrowserTools? {
         ChromiumBrowser.named(browser).map { ChromiumTools(browser: $0) } ?? (browser == GeckoSetup.id ? GeckoTools() : nil)
     }
-    /// What a browser's own files say of Margin in it. Nil: Safari (macOS says it: CardFixes.swift).
-    static func files(_ browser: String, connector: URL?) -> ChromiumSetup.Files? {
-        guard let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
-        if let b = ChromiumBrowser.named(browser) { return ChromiumSetup.read(b, root: root, connector: connector) }
-        return browser == GeckoSetup.id ? GeckoSetup.read(root: root, connector: connector) : nil
-    }
 }
 
 extension Shell {
     // Every browser Margin hosts, as Settings › Browser takes them (`browserSetup`): Safari, then Chrome, Edge and Firefox with
-    // what their files and Margin's links say.
+    // what the extension has said over its link.
     func browserSetup() -> JSONObject {
         // (Safari: its extension as macOS last said it, asked again each time: told once it's known.)
         let theirs = host?.safariRun().map { !$0.hosting && !$0.hosted } == true
@@ -81,7 +75,7 @@ extension Shell {
             Diagnostics.note("browser: \(id.prefix(20)) not chosen: not one Margin hosts here, or not installed")
             return false
         }
-        UserDefaults.standard.set(id, forKey: DefaultBrowser.key)
+        if !trial { UserDefaults.standard.set(id, forKey: DefaultBrowser.key) }
         var moved = 0
         for (spaceId, value) in library.spaces() where (value["browser"] as? String ?? "safari") != id {
             if library.perform("setSpaceProfile", ["spaceId": spaceId, "browser": id]).ok { moved += 1 }

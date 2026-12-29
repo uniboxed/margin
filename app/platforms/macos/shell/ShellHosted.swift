@@ -147,7 +147,10 @@ final class DataSetWindowSource {
         seed()
         // (A hosted page's icon comes as its copy's `hostIcon`, kept by the core in the library's set, heard below.)
         library.observe { [weak self] collections in
-            guard let self, collections.contains("siteIcons") else { return }
+            guard let self else { return }
+            // Set Up also changes two preferences in the library, outside the regular form handler.
+            if collections.contains("settings") { self.drawn = nil }
+            guard collections.contains("siteIcons") else { return }
             self.iconsRev += 1
             self.onChange?()
         }
