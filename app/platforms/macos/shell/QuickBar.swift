@@ -263,6 +263,7 @@ private final class QuickBarFollow: @unchecked Sendable {
     var pace = QuickBarPace()
     var settleUntil = -Double.infinity, lookedAt = -Double.infinity
     var lastDrawn: CGRect?, lastOn = false // (its window, on the screen)
+    var displays: [CGRect] = [] // (top left; read again as one comes, goes or changes its size)
     var hiddenWhy: String?
     func with<T>(_ fn: (QuickBarFollow) -> T) -> T { lock.lock(); defer { lock.unlock() }; return fn(self) }
 }
@@ -340,11 +341,30 @@ final class QuickBarController: NSObject, OverlayPageOwner {
         self.harness = harness
         super.init()
         follow.base = frame
+        follow.displays = Self.displaysNow()
         make()
+        screenObserver = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.displaysChanged() }
+        }
         if !harness { readAX(frame: frame) }
     }
 
     var canFollow: Bool { sky?.canFollow == true }
+
+    // ---- the displays ----
+
+    static var displaysNow: () -> [CGRect] = { NSScreen.screens.map { ScreenGeometry.appKitRect($0.frame) } } // (top left: the same flip both ways; the tests' are their own)
+    private var screenObserver: NSObjectProtocol?
+    var displays: [CGRect] { follow.with { $0.displays } }
+    // (A bar went on by the ones there as its window opened: hidden, or left standing, on a display plugged in since.)
+    private func displaysChanged() {
+        let now = Self.displaysNow()
+        guard now != displays else { return }
+        follow.with { $0.displays = now }
+        (joins, came, misses) = (now.count == 1, false, 0)
+        guard timer != nil else { return }
+        stir()
+    }
 
     // ---- its page ----
 
@@ -403,6 +423,8 @@ final class QuickBarController: NSObject, OverlayPageOwner {
             let early = waiting
             waiting = []
             for json in early { tell(json) }
+            // (Its page loaded again, its process ended: what it showed. Empty it lay over the browser's own buttons, 2026-12-29.)
+            if early.isEmpty, let last { tell(last) }
             owner?.refresh(self)
         case "perform":
             guard let name = body["name"] as? String, name.hasPrefix("quickBar."), name.count <= 32 else { return }
@@ -633,8 +655,7 @@ final class QuickBarController: NSObject, OverlayPageOwner {
         let canFollow = self.canFollow
         var ptrs: [UnsafeRawPointer?] = [UnsafeRawPointer(bitPattern: UInt(window)), UnsafeRawPointer(bitPattern: UInt(max(0, panelNumber)))]
         let one = CFArrayCreate(nil, &ptrs, 2, nil)
-        let displays = NSScreen.screens.map { ScreenGeometry.appKitRect($0.frame) } // (top left: the same flip both ways)
-        var display: Int?
+        var display: CGRect?
         let read = { [weak self] (now: Double) in
             // (The cheap gate: the composed transform, read at each look; the box only while it changes, and every
             // 250 ms anyway for what moves nothing (hidden, another Space).)
@@ -659,19 +680,19 @@ final class QuickBarController: NSObject, OverlayPageOwner {
                 return CGRect(x: x, y: y, width: w, height: h)
             }
             let onScreen = d?[kCGWindowIsOnscreen as String] as? Bool ?? false
-            let (step, wasVisible, springChanged) = follow.with { f -> (QuickBarMath.Step, Bool, Bool?) in
+            let (step, wasVisible, springChanged, displays) = follow.with { f -> (QuickBarMath.Step, Bool, Bool?, [CGRect]) in
                 let stable = drawn == f.lastDrawn
                 if !stable || onScreen != f.lastOn { f.pace.stir(at: now) }
                 (f.lastDrawn, f.lastOn) = (drawn, onScreen)
-                let step = QuickBarMath.step(canFollow: canFollow, composed: composed, drawn: drawn, onScreen: onScreen, base: f.base, displays: displays, stable: stable)
+                let step = QuickBarMath.step(canFollow: canFollow, composed: composed, drawn: drawn, onScreen: onScreen, base: f.base, displays: f.displays, stable: stable)
                 f.base = QuickBarMath.placed(f.base, step, drawn: drawn)
                 var changed: Bool?
                 if case .transform(_, let springing) = step, springing != f.springing { f.springing = springing; changed = springing }
-                return (step, f.visible, changed)
+                return (step, f.visible, changed, f.displays)
             }
             // (On another display by now, by a drag or as it's put where the person is: its Desktop is another too, and the bar, its own
             // frame on the one before, stayed there, 2026-12-25.)
-            if displays.count > 1, onScreen, let drawn, let now = displays.firstIndex(where: { $0.contains(CGPoint(x: drawn.midX, y: drawn.midY)) }), now != display {
+            if displays.count > 1, onScreen, let drawn, let now = displays.first(where: { $0.contains(CGPoint(x: drawn.midX, y: drawn.midY)) }), now != display {
                 if display != nil, wasVisible { DispatchQueue.main.async { MainActor.assumeIsolated { self?.rebase(drawn); self?.staysAbove() } } }
                 display = now
             }
@@ -742,6 +763,8 @@ final class QuickBarController: NSObject, OverlayPageOwner {
     }
 
     func stop() {
+        screenObserver.map(NotificationCenter.default.removeObserver)
+        screenObserver = nil
         timer?.cancel()
         timer = nil
         if let webView {
