@@ -5,14 +5,10 @@
 :where(.dos) .space-title > .title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .dos .space-title > .title-more { max-width: 0; }
 .dos .line-top:hover .title-more, .dos .space-title > .title-more:focus-visible { max-width: 27px; margin-right: -9px; }
-:where(.dos) .line-top:hover > .ln { min-width: 0; }
 :where(.dos) .space-title > .title.m-renaming ~ .title-more { visibility: hidden; }
 :where(.dos) .panel:has(:focus-visible:not(.m-renaming)) .space-title { background: var(--d-cur); color: var(--d-cur-ink); }
 .arcadia:where(.dos).creating .space-title { display: none; }
 .arcadia:where(.dos)[m-starting] .space-title { visibility: hidden; }
-@container (max-width: 287px) {
-  :where(.dos) .space-title > .emoji { margin-right: 4px; }
-}
 @container (max-width: 260px) {
   :where(.dos) .space-title > :is(.emoji, .nosign) { display: none; }
   .dos .line-top:hover .title-more, .dos .space-title > .title-more:focus-visible { margin-right: -2px; }
