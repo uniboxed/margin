@@ -111,4 +111,4 @@
 .arcadia.look.look-strip:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .strip,
 .arcadia.look:is(.look-side, .look-lid):is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar > :is(.side, .lid),
 .arcadia.look.look-foot:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar,
-.arcadia.look.look-bar:is(.look-foot, .look-side):is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar > :is(.top, .address-bar) { opacity: 1; visibility: visible; }
+.arcadia.look.look-bar:is(.look-foot, .look-side):is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar]) .margin-sidebar > :is(.top, .address-bar) { opacity: 1; visibility: visible; --m-moves: running; }

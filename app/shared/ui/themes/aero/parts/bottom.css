@@ -77,4 +77,4 @@
 .arcadia.aero :is(.chip, .bar-button, .orb):focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
 @media (max-width: 640px) { .aero .margin-sidebar .chip.active { min-width: 34px; } }
 @media (prefers-reduced-motion: no-preference) { .aero :is(.orb::after, .chip-face::before) { transition: opacity 220ms ease-out; } .aero :is(.orb:hover::after, .chip:hover .chip-face::before) { transition-duration: 90ms; } }
-@media (prefers-reduced-motion: reduce) { .aero .receiving::before { transition: none; animation: none; } }
+@media (prefers-reduced-motion: reduce) { .aero .receiving::before { transition: none; animation: none !important; } }

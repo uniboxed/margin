@@ -25,7 +25,7 @@ export const downloadWords = (d: Download) => (d.done ? 'Downloaded' + (d.size ?
 export const PROGRESS_STYLE = `
 .bar{display:block;flex:none;height:3px;border-radius:2px;overflow:hidden;background:color-mix(in srgb,currentColor 14%,transparent)}
 .bar i{display:block;width:100%;height:100%;border-radius:inherit;background:var(--accent,Highlight);transform-origin:0 0;transition:transform 450ms linear}
-.bar.unsure i{width:35%;animation:coming 1.3s ease-in-out infinite alternate}
+.bar.unsure i{width:35%;animation:coming 1.3s ease-in-out infinite alternate;animation-play-state:var(--m-card-moves,running)}
 @keyframes coming{from{transform:translateX(-20%)}to{transform:translateX(205%)}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}.bar.unsure i{animation:none;transform:translateX(90%)}}
 `;

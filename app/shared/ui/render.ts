@@ -47,6 +47,7 @@ export const HINT_STYLE = `
 `;
 const CONTROL = '[m-instant-highlights] :is(button,a,input,select,textarea,summary,' +
   '[role=button],[role=tab],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[role=option],[role=switch],[role=treeitem],[data-highlight])';
+const AWAY = ':is([data-sidebar="hidden"],.library-open:not([m-library-swipe])) .margin-sidebar', MOVES = ':is([data-media-id],.busy) *,.receiving';
 const BASE_CSS = `
 ${CARD_CUT_CSS}
 /* Apply on both entry and exit. The first layer lets this user preference
@@ -358,8 +359,10 @@ m-startup [m-startup-actions]{display:flex;flex-wrap:wrap;justify-content:center
 m-startup [m-startup-action]{font:inherit;color:inherit;padding:6px 14px;border-radius:8px;border:1px solid color-mix(in srgb,currentColor 30%,transparent);background:color-mix(in srgb,currentColor 8%,transparent);cursor:pointer}
 m-startup [m-startup-action]:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){m-startup>[m-startup-spin]{animation:none}}
-/* What moves by itself in the sidebar (what's playing, a row loading, a download) moves while it's seen: hidden, or behind the Library, it stands still. */
-:is([data-sidebar="hidden"] .margin-sidebar,.library-open .margin-sidebar>:not(.bar)) :is([data-media-id],.busy) *,:is([data-sidebar="hidden"] .margin-sidebar,.library-open .margin-sidebar>:not(.bar)) :is([data-media-id] *,.busy,.busy *,[style*="--received"])::before,:is([data-sidebar="hidden"] .margin-sidebar,.library-open .margin-sidebar>:not(.bar)) :is([data-media-id] *,.busy,.busy *,[style*="--received"])::after{animation-play-state:paused!important}
+/* What moves by itself in the sidebar (what's playing, a row loading, a download) moves while it's seen: hidden, or behind the
+   Library, it stands still. A part that a theme keeps in sight beside the Library says --m-moves:running. */
+${AWAY} :is(${MOVES}),${AWAY} :is(${MOVES},.busy)::before,${AWAY} :is(${MOVES},.busy)::after{animation-play-state:var(--m-moves,paused)!important}
+${AWAY} .downloads-slot{--m-card-moves:var(--m-moves,paused)}
 template{display:none!important}
 [m-passthrough]{pointer-events:none!important}
 :where([m-passthrough])>:where(:not(m-page)){pointer-events:auto}
