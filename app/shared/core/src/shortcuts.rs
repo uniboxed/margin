@@ -103,10 +103,13 @@ pub enum AppCommand {
     MovePaneDown,
     /// Ask Smart Intelligence about what's shown (docs/BRIEF.md): the Mac's, and only while Ask is on (the shell's).
     AskIntelligence,
+    /// A browser's private window inside Margin (session/private.rs). The last one: its default key given to another
+    /// command is that one's.
+    NewPrivateWindow,
 }
 
 impl AppCommand {
-    pub const ALL: [AppCommand; 40] = [
+    pub const ALL: [AppCommand; 41] = [
         AppCommand::NextTab,
         AppCommand::PrevTab,
         AppCommand::NextSpace,
@@ -147,6 +150,7 @@ impl AppCommand {
         AppCommand::MovePaneUp,
         AppCommand::MovePaneDown,
         AppCommand::AskIntelligence,
+        AppCommand::NewPrivateWindow,
     ];
 
     /// Its name in the `keys` message and the overlay's `command` push.
@@ -192,6 +196,7 @@ impl AppCommand {
             AppCommand::MovePaneUp => "move-pane-up",
             AppCommand::MovePaneDown => "move-pane-down",
             AppCommand::AskIntelligence => "ask-intelligence",
+            AppCommand::NewPrivateWindow => "new-private-window",
         }
     }
 
@@ -499,6 +504,7 @@ pub fn default_for(command: AppCommand, os: Os) -> Option<&'static str> {
         (Os::MacOs, C::MovePaneUp) => "Ctrl+Alt+Shift+ArrowUp",
         (Os::MacOs, C::MovePaneDown) => "Ctrl+Alt+Shift+ArrowDown",
         (Os::MacOs, C::AskIntelligence) => "Ctrl+Meta+KeyI",
+        (Os::MacOs, C::NewPrivateWindow) => "Shift+Meta+KeyN",
         (Os::Windows, C::NextTab) => "Ctrl+Alt+ArrowDown",
         (Os::Windows, C::PrevTab) => "Ctrl+Alt+ArrowUp",
         (Os::Windows, C::NextSpace) => "Ctrl+Alt+ArrowRight",
@@ -662,12 +668,13 @@ enum AppKeyField {
 
 /// Margin.app's own keys' fields (`settings.appKeys`: extension/shared/app-keys.ts `APP_KEYS`, `COMMANDS`): a field's
 /// id, its command's name (a numbered one's prefix, its digit after; an arrow one's, its arrow's end after), its kind.
-const APP_KEY_FIELDS: [(&str, &str, AppKeyField); 11] = [
+const APP_KEY_FIELDS: [(&str, &str, AppKeyField); 12] = [
     ("focusAddress", "focus-address", AppKeyField::One),
     ("copyUrl", "copy-url", AppKeyField::One),
     ("togglePin", "toggle-pin", AppKeyField::One),
     ("reopenArchived", "reopen-archived", AppKeyField::One),
     ("littleArc", "little-arc", AppKeyField::One),
+    ("privateWindow", "new-private-window", AppKeyField::One),
     ("addSplit", "add-split", AppKeyField::One),
     ("askIntelligence", "ask-intelligence", AppKeyField::One),
     ("spaceDigits", "space-", AppKeyField::Digits),
@@ -802,6 +809,22 @@ pub fn held(
         .collect()
 }
 
+/// The keys Margin holds while a private window of a browser's has them (session/private.rs), of the ones [`held`] says:
+/// that browser's own are its own there, as in any window of its (a new tab, its address field, a bookmark, its tabs by
+/// number, the tab closed last). Margin's row for it isn't a page's, so there's nothing of its Margin could copy, pin or ask
+/// about. A key the person gave the command bar themselves stays Margin's: only ⌘T goes.
+pub fn held_in_private(held: &Bindings) -> Bindings {
+    let new_tab = default_for(AppCommand::Palette, Os::MacOs).and_then(Combo::parse);
+    held.iter()
+        .filter(|(combo, command)| match command {
+            AppCommand::Palette => Some(**combo) != new_tab,
+            AppCommand::AskIntelligence => false,
+            c => !c.browser_only(),
+        })
+        .map(|(c, a)| (*c, *a))
+        .collect()
+}
+
 /// What's in front, for the hosted gates ([`hosted_active`], [`guards_quit`], [`guards_app_keys`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Front {
@@ -917,6 +940,10 @@ impl AppKey {
             AppKey::HideOthers => "⌥⌘H",
             AppKey::FullScreen => "⌃⌘F",
         }
+    }
+    /// The browser's own in a private window of its: the tab, or the window with all of them, closes there as anywhere.
+    pub fn private_keeps(self) -> bool {
+        matches!(self, AppKey::CloseTab | AppKey::CloseWindow | AppKey::CloseOthers)
     }
     pub fn combo(self) -> Combo {
         Combo::parse(self.text()).unwrap_or(Combo { code: "KeyW", modifiers: Modifiers::META })
@@ -1123,6 +1150,8 @@ pub struct AppShortcuts {
     /// The quit guard and the hosted app's keys, held apart from Margin's keys by their own rules.
     guards_quit: bool,
     guards_app_keys: bool,
+    /// A private window has the keys: the ones it keeps ([`AppKey::private_keeps`]) aren't held.
+    in_private: bool,
     /// Open in ⟨space⟩'s key while a quick window has the keys ([`guards_quick_keys`]).
     guards_quick_keys: bool,
     /// The ones another app holds (tried again each time they're taken).
@@ -1173,6 +1202,7 @@ impl AppShortcuts {
             active: false,
             guards_quit: false,
             guards_app_keys: false,
+            in_private: false,
             guards_quick_keys: false,
             unavailable: Vec::new(),
             key_repeat,
@@ -1261,11 +1291,29 @@ impl AppShortcuts {
     /// The hosted app's own keys held or let go ([`guards_app_keys`] says when). Returns the combinations another
     /// app holds ("⌘W is another app's: a hosted app keeps it").
     pub fn set_app_key_guard(&mut self, registrar: &mut dyn HotKeyRegistrar, active: bool) -> Vec<Combo> {
-        if active == self.guards_app_keys {
+        self.set_app_key_guard_in(registrar, active, false)
+    }
+
+    /// The same by which window has them: with a private one's (`private`) the ones it keeps let go, and taken again with
+    /// a page's of the same browser. Only what changes is taken or let go.
+    pub fn set_app_key_guard_in(
+        &mut self,
+        registrar: &mut dyn HotKeyRegistrar,
+        active: bool,
+        private: bool,
+    ) -> Vec<Combo> {
+        if (active, private) == (self.guards_app_keys, self.in_private) {
             return Vec::new();
         }
-        self.guards_app_keys = active;
-        Self::guard(registrar, active, &self.app_keys())
+        let of = |s: &Self| if s.guards_app_keys { s.app_keys() } else { Vec::new() };
+        let was = of(self);
+        (self.guards_app_keys, self.in_private) = (active, private);
+        let now = of(self);
+        let without = |a: &[(u32, Combo)], b: &[(u32, Combo)]| -> Vec<(u32, Combo)> {
+            a.iter().filter(|k| !b.contains(k)).copied().collect()
+        };
+        Self::guard(registrar, false, &without(&was, &now));
+        Self::guard(registrar, true, &without(&now, &was))
     }
 
     /// The hosted app's keys held on its OS with their ids ([`AppKey::ALL`]'s order from `APP_KEY_ID_BASE`, whatever the
@@ -1274,6 +1322,7 @@ impl AppShortcuts {
         AppKey::ALL
             .iter()
             .enumerate()
+            .filter(|(_, k)| !(self.in_private && k.private_keeps()))
             .filter_map(|(i, k)| {
                 app_key_combo(*k, self.os)
                     .map(|c| (Self::APP_KEY_ID_BASE + u32::try_from(i).unwrap_or(0), self.placed(c)))
@@ -1315,7 +1364,8 @@ impl AppShortcuts {
         }
         if id >= Self::APP_KEY_ID_BASE {
             let key = AppKey::ALL.get(usize::try_from(id - Self::APP_KEY_ID_BASE).ok()?)?;
-            return self.guards_app_keys.then_some(Hit::AppKey(*key));
+            let ours = self.guards_app_keys && !(self.in_private && key.private_keeps());
+            return ours.then_some(Hit::AppKey(*key));
         }
         if id >= Self::QUIT_ID_BASE {
             let (_, keep_windows) = self.quit.get(usize::try_from(id - Self::QUIT_ID_BASE).ok()?)?;
@@ -1555,7 +1605,7 @@ mod tests {
             assert_eq!(AppCommand::parse(command.name()), Some(command));
         }
         assert!(AppCommand::NextSpace.repeats() && !AppCommand::Palette.repeats() && !AppCommand::NewWindow.repeats());
-        assert_eq!(AppCommand::ALL.len(), 40);
+        assert_eq!(AppCommand::ALL.len(), 41);
         assert_eq!(AppCommand::parse("move-pane-down"), Some(AppCommand::MovePaneDown));
         assert!(
             !AppCommand::FocusPaneLeft.browser_only() && !AppCommand::FocusPaneLeft.repeats(),
@@ -1603,9 +1653,9 @@ mod tests {
     #[test]
     fn the_defaults() {
         let mac = default_bindings(Os::MacOs);
-        assert_eq!(mac.len(), 40, "every command a key by default on the Mac");
+        assert_eq!(mac.len(), AppCommand::ALL.len(), "every command a key by default on the Mac");
         assert_eq!(mac.get(&c("Meta+KeyN")), Some(&AppCommand::NewWindow));
-        assert_eq!(mac.values().collect::<HashSet<_>>().len(), 40);
+        assert_eq!(mac.values().collect::<HashSet<_>>().len(), AppCommand::ALL.len());
         // The Mac app's own, exactly.
         for (command, text) in [
             (AppCommand::CopyUrl, "Shift+Meta+KeyC"),
@@ -1623,6 +1673,7 @@ mod tests {
             (AppCommand::MovePaneRight, "Ctrl+Alt+Shift+ArrowRight"),
             (AppCommand::MovePaneUp, "Ctrl+Alt+Shift+ArrowUp"),
             (AppCommand::AskIntelligence, "Ctrl+Meta+KeyI"),
+            (AppCommand::NewPrivateWindow, "Shift+Meta+KeyN"),
         ] {
             assert_eq!(mac.get(&c(text)), Some(&command), "{text}");
         }
@@ -1902,6 +1953,53 @@ mod tests {
                 .values()
                 .all(|v| v.item_number().is_none() && v.space_number().unwrap_or(1) <= 1)
         );
+    }
+
+    #[test]
+    fn a_private_windows_keys_are_its_browsers_and_come_back_in_a_page_of_the_same_browser() {
+        let all = held(&default_bindings(Os::MacOs), false, true, Some(3), Some(5));
+        let private = held_in_private(&all);
+        for k in
+            ["Meta+KeyT", "Meta+KeyL", "Meta+KeyD", "Shift+Meta+KeyC", "Shift+Meta+KeyT", "Meta+Digit1", "Meta+Digit5"]
+        {
+            assert!(all.contains_key(&c(k)), "{k}: Margin's over a page");
+            assert_eq!(private.get(&c(k)), None, "{k}: the browser's own in its private window");
+        }
+        assert_eq!(private.get(&c("Ctrl+Meta+KeyI")), None, "Smart Intelligence has no page to be asked of");
+        for (k, command) in [
+            ("Shift+Meta+KeyN", AppCommand::NewPrivateWindow),
+            ("Meta+KeyN", AppCommand::NewWindow),
+            ("Alt+Meta+KeyN", AppCommand::LittleArc),
+            ("Alt+Meta+ArrowDown", AppCommand::NextTab),
+            ("Alt+Meta+ArrowRight", AppCommand::NextSpace),
+            ("Ctrl+Digit2", AppCommand::Space2),
+            ("Ctrl+Shift+Equal", AppCommand::AddSplit),
+            ("Alt+KeyS", AppCommand::ToggleSidebar),
+        ] {
+            assert_eq!(private.get(&c(k)), Some(&command), "{k}: Margin's, to leave it by");
+        }
+        // The app-key guard: ⌘W and the like let go there, held again by one call for the page beside it.
+        let mut fake = FakeRegistrar::default();
+        let mut keys_ = AppShortcuts::new(default_bindings(Os::MacOs), KeyRepeat::default());
+        let app = |fake: &FakeRegistrar, k: &str| fake.held.values().any(|h| *h == c(k));
+        keys_.set_app_key_guard_in(&mut fake, true, false);
+        assert!(app(&fake, "Meta+KeyW") && app(&fake, "Shift+Meta+KeyW") && app(&fake, "Meta+KeyM"));
+        keys_.set_app_key_guard_in(&mut fake, true, true);
+        assert!(!app(&fake, "Meta+KeyW") && !app(&fake, "Shift+Meta+KeyW") && app(&fake, "Meta+KeyM"));
+        keys_.set_app_key_guard_in(&mut fake, true, false);
+        assert!(app(&fake, "Meta+KeyW") && app(&fake, "Shift+Meta+KeyW"));
+    }
+
+    #[test]
+    fn who_gave_its_key_to_another_command_keeps_it() {
+        let s = settings(serde_json::json!({ "appKeys": { "copyUrl": "Shift+Meta+KeyN" } }));
+        let mac = settings_bindings(&s, Os::MacOs);
+        assert_eq!(command_of(&mac, "Shift+Meta+KeyN"), Some(AppCommand::CopyUrl));
+        let moved = settings(serde_json::json!({ "appKeys": { "privateWindow": "Alt+Shift+KeyN" } }));
+        let mac = settings_bindings(&moved, Os::MacOs);
+        assert_eq!(command_of(&mac, "Alt+Shift+KeyN"), Some(AppCommand::NewPrivateWindow));
+        assert_eq!(command_of(&mac, "Shift+Meta+KeyN"), None);
+        assert_eq!(default_for(AppCommand::NewPrivateWindow, Os::Windows), None, "Windows: none yet");
     }
 
     #[test]

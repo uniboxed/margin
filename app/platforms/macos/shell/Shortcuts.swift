@@ -70,6 +70,7 @@ enum AppCommand: String, CaseIterable {
     case nextTab = "next-tab", prevTab = "prev-tab", nextSpace = "next-space", prevSpace = "prev-space", palette
     case toggleSidebar = "toggle-sidebar"
     case newWindow = "new-window" // a Margin window of its own (docs/BROWSER-WINDOWS.md §5)
+    case newPrivateWindow = "new-private-window" // a browser's private window, as an item (HostPrivate.swift)
     case copyUrl = "copy-url"
     case focusAddress = "focus-address"
     case togglePin = "toggle-pin"
@@ -150,6 +151,7 @@ extension ShortcutSet {
         if safariWindow != nil { return true }
         switch target {
         case .safariWindow, .browserWindow: return true
+        case .privateWindow: return false
         case .app(let bundle):
             return KeysCore.bytes(bundle) { b, bn in KeysCore.bytes(KeysCore.json(bundles.sorted())) { l, ln in margin_keys_is_browser_app(b, bn, l, ln) } }
         }
@@ -161,9 +163,10 @@ extension ShortcutSet {
     /// The keys Margin holds now (the core's `held`): a hosted app in front keeps its own ⌘L, ⌘D,
     /// ⌘1–9… unless it's a browser; a numbered key with nothing behind it (more than the window's spaces or rows, its
     /// page says them) isn't held, so the press reaches the app in front. Counts not said yet: every number held.
-    static func held(_ bindings: [Combo: AppCommand], marginInFront: Bool, browser: Bool, spaces: Int?, items: Int?) -> [Combo: AppCommand] {
+    /// `private`: a browser's private window has the keys, whose tabs and address are its own.
+    static func held(_ bindings: [Combo: AppCommand], marginInFront: Bool, browser: Bool, private own: Bool = false, spaces: Int?, items: Int?) -> [Combo: AppCommand] {
         KeysCore.bindings(KeysCore.bytes(KeysCore.list(bindings)) { p, n in
-            KeysCore.answer { margin_keys_held(p, n, marginInFront, browser, Int32(spaces ?? -1), Int32(items ?? -1), $0) }
+            KeysCore.answer { margin_keys_held(p, n, marginInFront, browser, own, Int32(spaces ?? -1), Int32(items ?? -1), $0) }
         })
     }
 
@@ -273,6 +276,7 @@ final class AppShortcuts {
     private(set) var isActive = false
     private(set) var guardsQuit = false
     private(set) var guardsAppKeys = false
+    private(set) var guardsPrivate = false // ...for a browser's private window: its own ⌘W and ⇧⌘W let go
     private(set) var guardsQuickKeys = false
     // The ones another app holds (tried again each time they're taken).
     private(set) var unavailable: [Combo] = []
@@ -354,10 +358,11 @@ final class AppShortcuts {
     // Space, ⌘H hid it, ⌥⌘H hid Margin. Each one's run by Shell.runAppKey for the window that has the keys.
     static var appKeyCombos: [(combo: Combo, key: AppKey)] { AppKey.allCases.map { ($0.combo, $0) } }
 
-    func setAppKeyGuard(active: Bool) {
-        guard active != guardsAppKeys else { return }
-        guardsAppKeys = active
-        let answer = KeysCore.answer { margin_keys_set_app_key_guard(core, active, $0) } as? [String: Any]
+    // (`private`: a browser's private window has the keys: ⌘W and ⇧⌘W are its own there.)
+    func setAppKeyGuard(active: Bool, private own: Bool = false) {
+        guard active != guardsAppKeys || own != guardsPrivate else { return }
+        (guardsAppKeys, guardsPrivate) = (active, own)
+        let answer = KeysCore.answer { margin_keys_set_app_key_guard(core, active, own, $0) } as? [String: Any]
         for (combo, _) in KeysCore.combos(answer?["taken"]) { Diagnostics.warn("\(combo) is another app's: a hosted app keeps it") }
     }
 

@@ -264,7 +264,7 @@ enum MarginWindowGeometry {
 
 enum MarginMenuAction: String, CaseIterable {
     case settings = "settings", intelligence = "intelligence"
-    case newTab = "new-tab", newWindow = "new-window", closeTab = "close-tab", closeWindow = "close-window", minimize, toggleSidebar = "toggle-sidebar", fullPage = "full-page"
+    case newTab = "new-tab", newWindow = "new-window", newPrivateWindow = "new-private-window", closeTab = "close-tab", closeWindow = "close-window", minimize, toggleSidebar = "toggle-sidebar", fullPage = "full-page"
     case about = "about", setUp = "set-up"
     case reopenTab = "reopen-tab", pinTab = "pin-tab", nextTab = "next-tab", previousTab = "previous-tab"
     case editAddress = "edit-address", copyAddress = "copy-address", back = "back", forward = "forward", reload = "reload"
@@ -274,7 +274,7 @@ enum MarginMenuAction: String, CaseIterable {
     case movePaneLeft = "move-pane-left", movePaneRight = "move-pane-right", movePaneUp = "move-pane-up", movePaneDown = "move-pane-down"
 
     // What makes sense with no window: one is opened, and it's done there.
-    static let opensWindow: Set<MarginMenuAction> = [.settings, .setUp, .shortcuts, .newTab, .quickTab, .reopenTab]
+    static let opensWindow: Set<MarginMenuAction> = [.settings, .setUp, .shortcuts, .newTab, .newPrivateWindow, .quickTab, .reopenTab]
 }
 
 // What the menus go by as they open: what the window in front shows, and the spaces.
@@ -307,6 +307,7 @@ extension MarginMenuAction {
         case .fullPage: return Self.command("full-page")
         case .closeTab: return .source("closeTab")
         case .newWindow: return .newWindow
+        case .newPrivateWindow: return Self.command(AppCommand.newPrivateWindow.rawValue)
         case .closeWindow: return .closeWindow
         case .about: return .about
         case .minimize: return .minimize
@@ -327,6 +328,7 @@ extension MarginMenuAction {
         switch self {
         case .newTab: return .palette
         case .newWindow: return .newWindow
+        case .newPrivateWindow: return .newPrivateWindow
         case .toggleSidebar: return .toggleSidebar
         case .intelligence: return .askIntelligence
         case .reopenTab: return .reopenArchived
@@ -527,6 +529,7 @@ enum MarginMenu {
         _ = menu("File", [
             own("New Tab", .newTab),
             own("New Window", .newWindow),
+            own("New Private Window", .newPrivateWindow),
             own("New Quick Tab", .quickTab),
             own("Reopen Closed Tab", .reopenTab),
             .separator(),

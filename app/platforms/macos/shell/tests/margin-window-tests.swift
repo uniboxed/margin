@@ -221,7 +221,7 @@ func marginWindowTests() {
     let keys: [(MarginMenuAction, String, NSEvent.ModifierFlags)] = [
         (.toggleSidebar, "s", .option), (.intelligence, "i", [.command, .control]), (.reopenTab, "t", [.command, .shift]), (.pinTab, "d", .command), (.editAddress, "l", .command),
         (.copyAddress, "c", [.command, .shift]), (.addSplit, "=", [.control, .shift]), (.nextTab, arrow(NSDownArrowFunctionKey), [.command, .option]), (.previousSpace, arrow(NSLeftArrowFunctionKey), [.command, .option]), (.setUp, "", .command),
-        (.quickTab, "n", [.command, .option]), (.paneLeft, arrow(NSLeftArrowFunctionKey), [.control, .option]), (.movePaneDown, arrow(NSDownArrowFunctionKey), [.control, .option, .shift]),
+        (.quickTab, "n", [.command, .option]), (.newPrivateWindow, "n", [.command, .shift]), (.paneLeft, arrow(NSLeftArrowFunctionKey), [.control, .option]), (.movePaneDown, arrow(NSDownArrowFunctionKey), [.control, .option, .shift]),
         (.back, "[", .command), (.forward, "]", .command), (.reload, "r", .command), (.settings, ",", .command),
     ]
     let unlike = keys.filter { k in key(k.0).map { $0 == (k.1, k.2) } != true }.map { "\($0.0): \(String(describing: key($0.0)))" }
