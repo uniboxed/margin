@@ -11,7 +11,7 @@ const STILL_MS = 120;
 /** How far outside the list's edges a box is drawn ahead, and kept. */
 const AHEAD = '240px';
 
-type Slot = { box: HTMLElement, theme: string, version: string, shot: DrawnShot, mode: PictureMode, near: boolean, drawing: Drawing | null, failed: boolean, onFail: () => void };
+type Slot = { box: HTMLElement, theme: string, /** Whose package it's drawn from, and with what of the theme's own. */ base: string, look: Record<string, any> | null, version: string, shot: DrawnShot, mode: PictureMode, near: boolean, drawing: Drawing | null, failed: boolean, onFail: () => void };
 
 export function createDrawings(rt: Pick<Rt, 'host' | 'win' | 'later' | 'cancel'>) {
   const slots = new Map<Element, Slot>();
@@ -40,10 +40,10 @@ export function createDrawings(rt: Pick<Rt, 'host' | 'win' | 'later' | 'cancel'>
     if (!s) return;
     making = true;
     const mine = turn;
-    const { theme, version, shot, mode } = s;
-    const pkg = await read(theme, version);
+    const { base, look, version, shot, mode } = s;
+    const pkg = await read(base, base === s.theme ? version : '');
     const wanted = () => mine === turn && slots.get(s.box) === s && s.near && s.box.isConnected;
-    const drawing = pkg && wanted() ? await drawTheme(s.box, pkg, shot, mode, rt.host.platform) : null;
+    const drawing = pkg && wanted() ? await drawTheme(s.box, pkg, shot, mode, rt.host.platform, look) : null;
     making = false;
     if (!wanted()) drawing?.remove();
     else if (drawing) { s.drawing = drawing; if (s.mode !== mode) drawing.mode(s.mode); }
@@ -73,7 +73,9 @@ export function createDrawings(rt: Pick<Rt, 'host' | 'win' | 'later' | 'cancel'>
     },
     /** Theme `t` drawn in `box` as `shot`; again: only what changed. `onFail`: it can't be. */
     put(box: HTMLElement, t: StoreTheme, shot: DrawnShot, mode: PictureMode, onFail: () => void) {
-      const version = String(t.savedAt), had = slots.get(box);
+      // (One made here is Margin's window with what's kept for it: another drawing as that changes.)
+      const base = t.base ?? t.id, look = t.from === 'made' ? rt.host.getState()?.settings?.themes?.[t.id] ?? {} : null;
+      const version = look ? JSON.stringify(look) : String(t.savedAt), had = slots.get(box);
       if (had && had.theme === t.id && had.version === version && had.shot === shot) {
         had.mode = mode;
         had.drawing?.mode(mode);
@@ -82,7 +84,7 @@ export function createDrawings(rt: Pick<Rt, 'host' | 'win' | 'later' | 'cancel'>
         return;
       }
       if (had) giveBack(had);
-      slots.set(box, { box, theme: t.id, version, shot, mode, near: had?.near ?? false, drawing: null, failed: false, onFail });
+      slots.set(box, { box, theme: t.id, base, look, version, shot, mode, near: had?.near ?? false, drawing: null, failed: false, onFail });
       if (had) soon(0); else seen?.observe(box);
     },
     quiet,

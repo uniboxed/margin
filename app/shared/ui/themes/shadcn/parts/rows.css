@@ -61,6 +61,7 @@
 .shadcn .margin-sidebar .icon svg.k-i { width: 14px; height: 14px; }
 .shadcn .margin-sidebar .icon:hover { background: var(--press); color: var(--fg); }
 .shadcn .margin-sidebar :is(.icon, .row-sound):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.shadcn .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .shadcn .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: visible; }
 .shadcn .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 32px; }
 .shadcn .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ .icon { visibility: hidden; }
@@ -77,7 +78,7 @@
 .arcadia.shadcn .margin-sidebar .folder-icon.marked svg.k-i { display: none; }
 .arcadia.shadcn .margin-sidebar .folder-icon .folder-mark { inset: 0; width: 16px; height: 16px; scale: none; clip-path: none; background: none; color: inherit; font: 14px/16px var(--k-font); text-align: center; }
 @media (prefers-reduced-motion: no-preference) { .shadcn .margin-sidebar .folder[m-changed] .folder-icon svg.k-i { transition: opacity 120ms ease-out; } }
-.shadcn .margin-sidebar .shadcn-count { flex: none; min-width: 20px; box-sizing: border-box; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--hover); color: color-mix(in srgb, var(--fg) 72%, transparent); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 18px; text-align: center; pointer-events: none; }
+.shadcn .margin-sidebar .shadcn-count { flex: none; min-width: 20px; box-sizing: border-box; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--hover); color: var(--k-over, color-mix(in srgb, var(--fg) 72%, transparent)); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 18px; text-align: center; pointer-events: none; }
 .shadcn .margin-sidebar :is(.folder.open > .shadcn-count, .shadcn-count[data-n="0"]) { display: none; }
 .shadcn .margin-sidebar .pins :is(.pin.nested, .folder) { margin-left: min(var(--depth, 0) * 20px, 40%); }
 .shadcn .margin-sidebar .tab.child-tab { margin-left: min(var(--tab-depth, 1) * 20px, 40%); }
@@ -148,7 +149,7 @@
 .shadcn .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: calc(2px - var(--pad)); width: 4px; pointer-events: none; }
 .shadcn .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; top: var(--m-scroller-top, 0px); width: 4px; height: var(--m-scroller-size, 0px); border-radius: 2px; background: var(--ink); opacity: 0; transition: opacity 160ms ease-out; }
 .shadcn .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: .22; transition-duration: 60ms; }
-.shadcn .margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, .shadcn .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+.shadcn .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
 
 /* Starting: skeletons in the list's place. */
 .arcadia.shadcn[m-starting] .tabs::after { content: ""; flex: none; height: 16px; margin: 8px 48px 88px 8px; border-radius: 4px; background: var(--press); box-shadow: 0 34px 0 var(--press), 0 68px 0 var(--press); animation: shadcn-pulse 2s cubic-bezier(.4, 0, .6, 1) infinite; }

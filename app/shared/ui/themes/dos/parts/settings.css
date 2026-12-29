@@ -1,6 +1,6 @@
 /* Settings: gray in light and in dark. Its categories a cyan list with a green bar; the chosen one's box is one black line, its
    name in it, and what's in it goes by under that line. */
-:where(.dos) .settings-page { box-sizing: border-box; height: 100%; display: grid; grid-template-columns: clamp(162px, round(down, 28%, 9px), 216px) minmax(0, 1fr); gap: 18px; padding: 20px 18px; background: var(--g-paper); color: #000000; font: 400 16px/20px var(--k-font); }
+:where(.dos) .settings-page { box-sizing: border-box; height: 100%; display: grid; grid-template-columns: clamp(189px, round(down, 28%, 9px), 216px) minmax(0, 1fr); gap: 18px; padding: 20px 18px; background: var(--g-paper); color: #000000; font: 400 16px/20px var(--k-font); }
 :where(.dos) .settings-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 :where(.dos) .settings-nav { min-height: 0; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; background: var(--g-box); }
 :where(.dos) .settings-search { display: block; padding: 20px 9px 0; }
@@ -26,3 +26,6 @@
 :where(.dos) .settings-pane > .settings-slot { padding-bottom: 20px; }
 :where(.dos) .pane-help { margin: 20px 0; }
 :where(.dos) .pane-help:empty { display: none; }
+/* A narrow page (a small window, the sidebar open): the list lies over the box, two names a line. */
+:where(.dos) .launcher-slot:has(> .settings-page) { container-type: inline-size; }
+@container (max-width: 500px) { :where(.dos) .settings-page { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 0; padding: 0 9px 20px; } :where(.dos) .settings-search { padding: 0 9px; } :where(.dos) .settings-categories { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 0; } :where(.dos) .settings-categories > :last-child { grid-column: 1 / -1; } :where(.dos) .settings-pane { padding: 0 18px; } }

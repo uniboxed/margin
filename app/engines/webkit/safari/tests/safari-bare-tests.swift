@@ -20,8 +20,8 @@ func safariBareTests() {
     var pairs: [String: String] = [:]
     for i in stride(from: 0, to: args.count - 1, by: 2) { pairs[args[i]] = args[i + 1] }
     check("safari bare: pairs only", args.count % 2 == 0 && pairs.count * 2 == args.count, "\(args.count)")
-    check("safari bare: every identifier of 27.3's but the lent layout's, the default profile's and private browsing's, and the other profile's",
-          pairs.count == 6 && (SafariBare.identifiers + SafariBare.profileIdentifiers("A8C3B0E9-7380-47F2-B49C-8AEF2960A155"))
+    check("safari bare: every identifier of 27.3's but the lent layout's, the default profile's and the other profile's, none of private browsing's",
+          pairs.count == 4 && !pairs.keys.contains { $0.contains("PrivateBrowsing") } && (SafariBare.identifiers + SafariBare.profileIdentifiers("A8C3B0E9-7380-47F2-B49C-8AEF2960A155"))
               .allSatisfy { (pairs["-NSToolbar Configuration " + $0] == nil) == $0.contains("Standalone") },
           "\(pairs.keys.sorted())")
     // (Compact is this person's layout, 1: Separate's toolbar is left as it is, for what opens only from a toolbar. With
@@ -32,8 +32,8 @@ func safariBareTests() {
         let made = SafariBare.arguments(saved: its, profiles: ["A8C3"])
         return (SafariBare.identifiers + SafariBare.profileIdentifiers("A8C3")).filter { !made.contains("-NSToolbar Configuration " + $0) }
     }
-    check("safari bare: the layout a rebuild goes by keeps its toolbar, never the person's own", left(1).count == 3 && left(1).allSatisfy { $0.contains("Standalone") }
-          && [0, 2].allSatisfy { left($0) == ["BrowserToolbarIdentifier-v6", "PrivateBrowsingCompactTabBarBrowserToolbarIdentifier-v3", "ProfileCompactTabBarBrowserToolbarIdentifier-v3-A8C3"] }
+    check("safari bare: the layout a rebuild goes by keeps its toolbar, never the person's own", left(1).count == 2 && left(1).allSatisfy { $0.contains("Standalone") }
+          && [0, 2].allSatisfy { left($0) == ["BrowserToolbarIdentifier-v6", "ProfileCompactTabBarBrowserToolbarIdentifier-v3-A8C3"] }
           && left(nil).isEmpty, "\(left(1)) \(left(0)) \(left(2)) \(left(nil))")
     check("safari bare: an older version's identifier isn't passed", pairs["-NSToolbar Configuration BrowserToolbarIdentifier-v5"] == nil)
     check("safari bare: a profile id that isn't one is left out", !args.contains { $0.contains("bad id") })

@@ -26,10 +26,11 @@ import type { SpaceBackground, State } from '../../../types/margin';
 import * as V from '../../../extension/shared/view.ts';
 import { NEW_TAB } from '../../../extension/shared/switching.ts';
 import { hostOf } from '../../../extension/shared/dom.ts';
+import { smartState } from './brief-settings.ts';
 import { ACTIONS_SCOPE, rankPalette, searchQueryOf, type CommandPart, type PaletteCtx, SWITCH_TO_TAB } from '../../../extension/shared/search.ts';
 import { matchOf } from '../../../extension/shared/ranking.ts';
 import { commandIcon, commandKeysOf } from './command-view.ts';
-import { contrast, hexToRgb } from './color.ts';
+import { contrast, hexToRgb, oklchOf } from './color.ts';
 import { siteById, siteFor, siteInk, siteVerb } from '../../../extension/shared/site-search.ts';
 import { checkIconUrl } from './sanitize.ts';
 import { appAddress, appIcon, appOfItem, isBundleId } from '../../../extension/shared/apps.ts';
@@ -109,12 +110,14 @@ export type UiState = {
   prompt?: { id: string, title?: string, text: string, actions?: { id: string, label: string, primary?: boolean, danger?: boolean }[] } | null,
   launcher?: { allArchived?: boolean } | null,
   /** Ask's panel over the page, and what it shows (ui/behaviors/ask.ts); none: closed. */
+  askDot?: boolean,
   ask?: import('./ask/panel.ts').Face | null,
   settingsOpen?: boolean,
   settingsPage?: boolean,
   briefPage?: boolean,
   /** The theme store in the page area (Margin.app's margin://themes: ui/theme-store/, drawn over the empty launcher). */
   themesPage?: boolean,
+  startPage?: boolean,
   briefSession?: import('./brief-settings.ts').BriefPage | null,
   /** Margin.app's own window (ui/host-app.ts): its Settings is a tab of its own (margin://settings), not in the launcher. */
   appWindow?: boolean,
@@ -122,13 +125,15 @@ export type UiState = {
   settingsNav?: boolean,
   /** The Settings page's category shown (ui/settings-form.ts SETTINGS_CATEGORIES); none: the first. */
   settingsCategory?: string | null,
+  /** Settings › Browsers: a browser whose steps were asked for while pages open in another. */
+  settingsBrowser?: string | null,
   /** What's typed in the Settings page's search field; while there's something, what it finds is shown for a category. */
   settingsSearch?: string,
   /** What Settings can put back while its page is open (ui/settings-form.ts). */
   settingsUndo?: import('./settings-form.ts').SettingsUndo | null,
   recording?: string | null,
   briefPreview?: import('./brief-settings.ts').BriefPreview | null,
-  settingsStatus?: Record<string, { text: string, error?: boolean } | undefined>,
+  settingsStatus?: import('./settings-form.ts').SettingsStatus,
   switchingTo?: number | string | null,
   /**
    * What's in front ahead of the state (ui/intents.ts): a row's tab after a close (`tab`, drawn as a switch's), a pin
@@ -165,7 +170,7 @@ export type UiState = {
    * Arc's Library (docs/ARC-SIDEBAR.md "The ends of the spaces"): a swipe past the first space or the sidebar's box
    * button opens it; `section` the rail's one shown (LIBRARY_SECTIONS), `query` its search field's text.
    * */
-  library?: { open?: boolean, section?: string, query?: string, range?: string, filtering?: boolean, peek?: boolean } | null,
+  library?: { open?: boolean, section?: string, query?: string, range?: string, filtering?: boolean, peek?: boolean, leaving?: boolean } | null,
   /**
    * Arc's Create a Space (a pull past the last space): what's typed so far; the space is made only by its Create
    * Space. `color` the colour it'll get (its page drawn in it), `profile` the browser profile's id.
@@ -186,8 +191,13 @@ export type ViewModelInput = {
  * in their own shape, with no tile or frame.
  * */
 /** What stands for an app's address, or a page of Margin's own, in a toolbar; '' a web page's. */
+const localTitles: Record<string, string> = {
+  'margin://start': 'Set Up', 'margin://brief': 'Brief', 'margin://themes': 'Themes',
+  'margin://settings': 'Settings', 'margin://newtab': 'New Tab', 'margin://newspace': 'New Space',
+};
+export const localTitleOf = (address: string) => localTitles[address] ?? '';
 export const localAddressOf = (apps: InstalledApp[] | undefined, bundle: string | null | undefined, url: string | undefined) => bundle ? appAddress(apps, bundle)
-  : /^margin:\/\/(settings|brief|themes)\/?$/i.exec(url ?? '')?.[0].toLowerCase().replace(/\/$/, '') ?? '';
+  : /^margin:\/\/(settings|brief|themes|start)\/?$/i.exec(url ?? '')?.[0].toLowerCase().replace(/\/$/, '') ?? '';
 export type Face = { title: string, url: string, host: string, icon: string | null, letter: string, color: string, isApp: boolean };
 /** What a row's speaker does, its name and tooltip; '' for a row with none. A muted tab keeps its speaker, crossed out, when it
  *  falls silent: browsers differ in whether a muted tab still counts as playing, and it's the way to its sound. */
@@ -225,6 +235,18 @@ export type FolderRow = {
  *  last in front ("9 months ago"), else its site ('' for an app). */
 export type FolderCardView = {
   id: string, name: string, rows: (PinRow & { note: string })[], hasRows: boolean, labels: { search: string, none: string },
+};
+/**
+ * A browser's private window, or one of a browser's own that nobody asked for here, as a row (margin-core
+ * session/private.rs): nothing of its pages, only what it is and in which browser. `isPrivate` false: the second kind,
+ * its browser's icon in place of the mark.
+ */
+export type PrivateRow = Face & {
+  kind: 'private', id: string, browser: string, active: boolean, isPrivate: boolean,
+  /** Its tooltip. */
+  hint: string,
+  /** What its × does. */
+  close: string,
 };
 export type SplitPaneView = Face & {
   id: string, tabId: number | string, index: number, active: boolean, ratio: number, percent: number,
@@ -268,6 +290,8 @@ export type SpaceView = SpaceChip & {
   today: TabRow[], hasToday: boolean, hasPinned: boolean,
   /** The tab list as drawn: `today` with each of `splits` one row in its newest pane's place (shared/view.ts withSplits). */
   rows: (TabRow | SplitRow)[], hasRows: boolean,
+  /** The space's private windows (`private.*` actions), drawn above `rows`: kept nowhere, gone with their windows. */
+  privates: PrivateRow[], hasPrivates: boolean,
   /** Clear closes something: a tab's row, or a split with a tab of the list's in it. */
   canClear: boolean,
   /** How full the list is, 0 to 3: past 16, 23 and 30 rows, or 13, 19 and 27 pins (Transit's rows are thinner by it). */
@@ -446,6 +470,7 @@ export type LauncherView = {
   brief?: { title: string, space: string },
   /** The theme store is in the page area: Margin's own page (ui/theme-store/), nothing here for a theme to draw. */
   themes?: boolean,
+  start?: boolean,
   pins: PinRow[], hasPins: boolean, archive: ArchiveRow[], hasArchive: boolean, emptyArchive: boolean,
   more: boolean, moreLabel: string, settingsOpen: boolean, settingsPage: boolean, canSearch: boolean,
   /** Settings under the search field (its button): not in Margin.app's window, where Settings is its own tab. */
@@ -465,6 +490,7 @@ export type SettingsFormView = { fields: import('./settings-form.ts').SettingsFi
 export type SettingsCategoryView = { id: string, label: string, help: string, selected: boolean, isAppearance: boolean, isTabs: boolean, isBrowsing: boolean, isApps: boolean, isBrowser: boolean, isBrief: boolean, isKeyboard: boolean };
 export type SettingsTabView = { title: string, categories: SettingsCategoryView[], current: SettingsCategoryView, canSearch: boolean, searchLabel: string, query: string, searching: boolean };
 export type ViewModel = {
+  ask?: { label: string, open: boolean, dot: boolean },
   version: number,
   ready: boolean,
   window: {
@@ -481,6 +507,8 @@ export type ViewModel = {
   },
   space: SpaceView,
   spaces: SpaceChip[],
+  /** Which of them is `active`, its place from 0: from half way on the one sliding in, as there (a knob that turns to it). */
+  spaceAt: number,
   favorites: FavoritesView,
   tab: ActiveTab | null,
   /** Display and copy address for the local page, independent of the stored item URL. */
@@ -616,6 +644,20 @@ function tabRow(state: State, t: any): TabRow {
   };
 }
 
+/** The space's private windows, as the core tells them (nothing else is known of one). */
+function privateRows(state: State, spaceId: string): PrivateRow[] {
+  return V.privateWindows(state, spaceId).map((p) => {
+    const title = String(p.name ?? ''), browser = String(p.browser ?? ''), isPrivate = p.private === true;
+    const look = isPrivate ? null : face(state, { target: { kind: 'app', bundleId: p.app } }, title);
+    return {
+      ...(look ?? { url: '', host: '', icon: null, letter: '', color: '', isApp: false }),
+      kind: 'private', id: p.id, title, browser, active: p.active === true, isPrivate,
+      hint: isPrivate ? `${title} in ${browser}. Margin keeps nothing of it.` : `A window ${browser} opened. Margin keeps nothing of it.`,
+      close: isPrivate ? 'Close Private Window' : 'Close Window',
+    };
+  });
+}
+
 /** @param p a pin as shared/view.ts sidebar shows it */
 function pinRow(state: State, p: any, nested: boolean, depth: number = nested ? 1 : 0): PinRow {
   const tab = ((p.tabId != null ? state.tabs[p.tabId] : null) as any);
@@ -697,7 +739,7 @@ export function settingsContent(state: Pick<State, 'settings' | 'spaces' | 'airT
   const spaceTheme = shownSpace && spaceThemesOn(platform?.features) ? spaceThemeId(shownSpace, state.settings, platform?.features) : null;
   const session = briefPage ? (ui.briefSession?.space === spaceId ? ui.briefSession : { space: spaceId, request: 0 }) : null;
   const preview = ui.briefPreview?.space === spaceId && ui.briefPreview.page === session?.request ? ui.briefPreview : null;
-  const all = settingsFields(state.settings, platform?.features ?? {}, { os: platform?.os, briefSession: session, briefPreview: preview, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, undo: ui.settingsUndo ?? null, browsers: platform?.browsers, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
+  const all = settingsFields(state.settings, platform?.features ?? {}, { os: platform?.os, briefSession: session, briefPreview: preview, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, browser: ui.settingsBrowser ?? null, undo: ui.settingsUndo ?? null, browsers: platform?.browsers, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
   const query = settingsPage && ui.settingsNav && !briefPage ? (ui.settingsSearch ?? '') : '', searching = !!query.trim();
   const fields = searching ? searchFields(all, query, offered) : settingsPage && ui.settingsNav ? fieldsIn(all, category) : all;
   if (settingsPage) {
@@ -717,6 +759,19 @@ export function settingsContent(state: Pick<State, 'settings' | 'spaces' | 'airT
 // ---------------------------------------------------------------------------
 // The model, fresh (every object new), then shared with the last one.
 
+function askEnabled(settings: unknown) {
+  const smart = smartState(settings);
+  return smart.on && smart.ask;
+}
+
+/** The sidebar as it is, or will be once the Library over it has gone. */
+export function sidebarUnder(ui: UiState, state: { settings?: Partial<State['settings']> } | null | undefined): SidebarState {
+  const pageAlone = ui.fullPage === true && !ui.pageOutside;
+  if (ui.pageOutside || ui.sidebarDocked && !pageAlone) return 'open';
+  if (ui.sidebar === 'open' || ui.sidebar === 'hidden' || ui.sidebar === 'peek') return ui.sidebar;
+  return !pageAlone && state?.settings?.sidebarPinnedOpen || (ui.launcherPage && !state) ? 'open' : 'hidden';
+}
+
 function fresh(input: ViewModelInput): ViewModel {
   const ui = input.ui ?? {};
   const state = usable(input.state);
@@ -734,8 +789,10 @@ function fresh(input: ViewModelInput): ViewModel {
   // the sidebar was).
   // (Before the first data, Keep open isn't known yet: the launcher keeps the sidebar beside it, its skeleton the start's
   // look, as it always has.)
-  // (The Library takes the sidebar's place and more of the window: with a hidden sidebar it's docked for as long.)
-  const sidebar = ui.pageOutside || ui.sidebarDocked && !pageAlone || ui.library?.open ? 'open' : ui.sidebar === 'open' || ui.sidebar === 'hidden' || ui.sidebar === 'peek' ? ui.sidebar : pinnedOpen || (ui.launcherPage && !state) ? 'open' : 'hidden';
+  // (The Library takes the sidebar's place and more of the window: with a hidden sidebar it's docked for as long, and for as
+  // long as it's sliding in or out: `peek`.)
+  // (`leaving`: on its way off a sidebar that's out over the page, which is there again already.)
+  const sidebar = ui.library?.open || ui.library?.peek && !ui.library.leaving ? 'open' : sidebarUnder(ui, state);
   const windowId = ui.windowId ?? null;
   const mode = ui.mode ?? 'inpage';
   const full = ui.windowLook === false ? pageAlone : mode === 'fullscreen';
@@ -794,8 +851,8 @@ function fresh(input: ViewModelInput): ViewModel {
   if (!state) {
     return {
       version: VM_VERSION, ready: false, window: win,
-      space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinsShown: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, canClear: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
-      spaces: [], favorites: { items: [], hasItems: false, columns: 3, few: 3 }, tab: null, localAddress: '', address: { url: '', host: '', preview: false, crumbs: [] }, archive: [], hasArchive: false,
+      space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinsShown: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, privates: [], hasPrivates: false, canClear: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
+      spaces: [], spaceAt: 0, favorites: { items: [], hasItems: false, columns: 3, few: 3 }, tab: null, localAddress: '', address: { url: '', host: '', preview: false, crumbs: [] }, archive: [], hasArchive: false,
       palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows: [], hasRows: false, selected: null, completion: '', fieldIcon: null, darkInk: false, site: null, siteHint: null, noMatches: false },
       menu: null, folderCard: null, picker: null, editing, editor: null, notice, prompt, toast, downloading, media: null, mediaDeck: [], updateAvailable: false, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
       library: libraryView(ui.library, [], Date.now(), [], arcadiaBuilt(ui.theme?.id)), newSpace: null,
@@ -1009,6 +1066,7 @@ function fresh(input: ViewModelInput): ViewModel {
   // The pins folded: the one in front stays in sight, as in a closed folder.
   const folded = !!ui.foldedPins?.includes(chip.id);
   const keptInSight = folded ? [...pinById.values()].filter((p) => p.active || p.behind).map((p) => ({ ...p, nested: false, depth: 0 })) : [];
+  const privates = privateRows(state, chip.id);
   const space: SpaceView = {
     ...chip,
     pinsExpanded: !folded,
@@ -1023,10 +1081,13 @@ function fresh(input: ViewModelInput): ViewModel {
     hasToday: today.length > 0,
     rows: listRows,
     hasRows: listRows.length > 0,
+    privates,
+    hasPrivates: privates.length > 0,
     canClear: today.length > 0 || splits.some((s) => s.panes.some((p) => p.loose)),
     crowd: Math.max(past(listRows.length, 16, 23, 30), past(pinnedFlat.length, 13, 19, 27)),
     hasPinned: pinned.length > 0,
-    newTab: { active: !!view.newTab.active },
+    // (A private window in front has no tab of the browser's to be known by.)
+    newTab: { active: !!view.newTab.active && !privates.some((p) => p.active) },
     background: (chip ? state.spaces[chip.index]?.background : null) ?? null,
   };
 
@@ -1137,17 +1198,16 @@ function fresh(input: ViewModelInput): ViewModel {
       name: String(ui.editor.name ?? ''),
       emoji: String(ui.editor.emoji ?? ''),
       color: String(ui.editor.color ?? ''),
-      colors: swatches(ui.editor.color), ...profiles, hasProfiles: profiles.count > 1,
+      colors: swatches(ui.editor.color, edited.color), ...profiles, hasProfiles: profiles.count > 1,
       themes: choices.map((c) => ({ ...c, selected: c.id === editorTheme })),
       hasThemes: choices.length > 0,
       theme: editorTheme,
       themeLabel: `Theme: ${choices.find((c) => c.id === editorTheme)?.name ?? editorTheme}…`,
       canDelete: !only,
       cannotDelete: only,
-      // (Always false since 2026-12-29: Delete deletes, its toast has Undo. A theme's own may still read it.)
-      confirmDelete: false,
+      confirmDelete: false, // (nothing to confirm: Undo brings it back)
       deleteLabel: 'Delete',
-      deleteTitle: only ? 'The last space can’t be deleted' : 'Tabs and pins move to the first space',
+      deleteTitle: only ? 'The last space can’t be deleted' : `Its tabs and pins move to ${state.spaces.find((s) => s.id !== edited.id)?.name || 'the first space'}. You can undo it.`,
       labels: EDITOR_LABELS,
     };
   }
@@ -1172,6 +1232,7 @@ function fresh(input: ViewModelInput): ViewModel {
     launcher = {
       ...(briefPage ? { brief: { title: 'Brief', space: space.name } } : {}),
       ...(themesPage ? { themes: true } : {}),
+      ...(ui.appWindow && ui.startPage ? { start: true } : {}),
       pins: bare ? [] : tiles,
       hasPins: !bare && !settingsPage && tiles.length > 0,
       archive: bare ? [] : shown,
@@ -1195,7 +1256,7 @@ function fresh(input: ViewModelInput): ViewModel {
   // (A page's loader names the browser it opens in, for its icon: its address stays the page's own.)
   const bundle = /^https?:/i.test(current?.url ?? '') ? null : loadingApp ?? activeBundleId;
   const localAddress = !ui.appWindow ? '' : newSpace ? 'margin://newspace'
-    : briefPage ? 'margin://brief' : ui.settingsPage && ui.launcherPage ? 'margin://settings' : themesPage && launcher ? 'margin://themes' : launcher ? 'margin://newtab'
+    : ui.startPage && launcher ? 'margin://start' : briefPage ? 'margin://brief' : ui.settingsPage && ui.launcherPage ? 'margin://settings' : themesPage && launcher ? 'margin://themes' : launcher ? 'margin://newtab'
     : localAddressOf((state as { apps?: InstalledApp[] }).apps, bundle, tab?.url);
   const mediaSources: MediaSource[] = (Array.isArray(ui.media) ? ui.media : ui.media ? [ui.media] : []).filter((m) => !!m && typeof m === 'object');
   const reported = new Set(mediaSources.filter((m) => m.source === 'tab').map((m) => m.tabId));
@@ -1316,13 +1377,18 @@ function fresh(input: ViewModelInput): ViewModel {
   return {
     version: VM_VERSION,
     ready: true,
+    ...(input.platform?.features?.ask && askEnabled(state.settings) && {
+      ask: { label: ui.askDot ? 'Ask, answer ready' : 'Ask', open: !!ui.ask && !ui.askDot, dot: !!ui.askDot },
+    }),
     window: tab?.loading ? { ...win, reloadLabel: 'Stop' } : win,
     space,
     spaces,
+    spaceAt: Math.max(0, spaces.findIndex((s) => s.active)),
     favorites,
     tab,
     localAddress,
     address: preview && !preview.quickTab && !preview.closing && preview.host ? { url: preview.url, host: preview.host, preview: true, crumbs: crumbsOf(preview.url, preview.host) }
+      : localTitleOf(localAddress) ? { url: '', host: localTitleOf(localAddress), preview: false, crumbs: [] }
       : { url: tab?.url ?? '', host: tab?.host ?? '', preview: false, crumbs: crumbsOf(tab?.url ?? '', tab?.host ?? '') },
     archive,
     hasArchive: !ui.settingsPage && archive.length > 0,
@@ -1378,7 +1444,9 @@ const HEX_COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 // The Library (Arc's, docs/ARC-SIDEBAR.md "The ends of the spaces"): its rail's words, each section's search
 // placeholder (as Arc's), and the words of a section Margin has nothing for yet.
 const LIBRARY_LABELS: Record<string, string> = { easels: 'Easels', routing: 'Link Routing', media: 'Media', downloads: 'Downloads', spaces: 'Spaces', boosts: 'Boosts', archive: 'Archived Tabs' };
-const LIBRARY_SEARCH: Record<string, string> = { media: 'Search Media…', downloads: 'Search Downloads…', boosts: 'Search Boosts…', archive: 'Search Archive…' };
+const LIBRARY_SEARCH: Record<string, string> = { easels: 'Search Easels…', routing: 'Find or add a site…', media: 'Search Media…', downloads: 'Search Downloads…', boosts: 'Search Boosts…', archive: 'Search Archive…' };
+/** Nothing found for what's typed, said alike in every section. */
+export const noResults = (typed: string) => `No results found for \u201c${typed.trim().slice(0, 60)}\u201d`;
 // (Arc's own words, read from its app: docs/ARC-SIDEBAR.md "The Library's sections". Media's names no app.)
 const LIBRARY_EMPTY: Record<string, { title: string, text: string, x?: boolean, after?: string }> = {
   media: { title: '', text: 'Save media to your Documents, Desktop, and Download Folders to see them here, alongside your Captures.' },
@@ -1420,7 +1488,7 @@ export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: 
   const words = (w: { title: string, text: string, x?: boolean, after?: string, search?: boolean }) => ({ title: w.title, text: w.text, x: !!w.x, after: w.after ?? '', search: !!w.search });
   const empty = !LIBRARY_EMPTY[section] || (expanded && !isArchive) ? null
     : isArchive && groups.length ? null
-    : isArchive && query.trim() ? words({ title: '', text: `No results found for \u201c${query.trim().slice(0, 60)}\u201d`, search: true })
+    : isArchive && query.trim() ? words({ title: '', text: noResults(query), search: true })
     : filtered ? words({ title: '', text: 'No archived tabs in this date range.' })
     : words(LIBRARY_EMPTY[section]);
   return {
@@ -1432,7 +1500,8 @@ export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: 
       media: id === 'media', downloads: id === 'downloads', spaces: id === 'spaces', boosts: id === 'boosts',
       archive: id === 'archive' })).filter(s => expanded || !s.extra),
     boosts: section === 'boosts',
-    search: expanded ? isArchive : !!LIBRARY_SEARCH[section] && section !== 'boosts', searchLabel: LIBRARY_SEARCH[section] ?? '', query,
+    // (Margin's own sections have the theme's field too: the search is in one place whichever is shown. Not Spaces.)
+    search: expanded ? section !== 'spaces' : !!LIBRARY_SEARCH[section] && section !== 'boosts', searchLabel: LIBRARY_SEARCH[section] ?? '', query,
     filter: isArchive, filtering: isArchive && !!ui?.filtering, filtered, ranges,
     archive: isArchive, groups, hasGroups: groups.length > 0, items,
     empty,
@@ -1488,16 +1557,20 @@ function crumbsOf(url: string, host: string): Crumb[] {
   return all.map((label, id) => ({ id, label, last: id === all.length - 1 }));
 }
 
+/** How many days ago, by the calendar: 0 today, 1 yesterday. */
+export function daysAgo(ts: number, now: number) {
+  const startOf = (t: number) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+  return Math.round((startOf(now) - startOf(ts)) / 86_400_000);
+}
 // The day an archived tab is filed under, as Arc's Library heads them: today, yesterday (the calendar's), then the
 // whole days since ("1 day ago" for one two calendar days back but under 48 hours old, as Arc), weeks, months, years.
 export function dayLabel(ts: number, now: number) {
   if (!Number.isFinite(ts) || ts <= 0) return 'Earlier';
-  const startOf = (t: number) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
-  const calendar = Math.round((startOf(now) - startOf(ts)) / 86_400_000);
+  const calendar = daysAgo(ts, now);
   if (calendar <= 0) return 'Today';
   if (calendar === 1) return 'Yesterday';
-  const days = Math.max(1, Math.floor((now - ts) / 86_400_000));
-  const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+  // (By the calendar, as Yesterday is: the evening before that is two days ago, however few hours it's been.)
+  const days = calendar, plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'} ago`;
   if (days < 7) return plural(days, 'day');
   if (days < 30) return plural(Math.floor(days / 7), 'week');
   if (days < 365) return plural(Math.floor(days / 30), 'month');
@@ -1521,8 +1594,19 @@ function agoInWords(ts: number, now: number) {
   return `${n} ${unit}${n === 1 ? '' : 's'} ago`;
 }
 
-/** Margin's eight space colours, the one chosen marked. */
-const swatches = (chosen: string): Swatch[] => SPACE_COLORS.map((color, i) => ({ id: `c${i}`, color, label: SPACE_COLOR_NAMES[i], selected: color === chosen }));
+/** Margin's eight space colours, the one chosen marked. A space that has another one (`own`: Edit Theme Color's) shows it in
+ *  the place of the one it's nearest to: themes lay out eight. */
+function swatches(chosen: string, own?: string): Swatch[] {
+  const list = SPACE_COLORS.map((color, i) => ({ id: `c${i}`, color, label: SPACE_COLOR_NAMES[i] }));
+  const rgb = own && !SPACE_COLORS.includes(own) ? hexToRgb(own) : null;
+  if (rgb) {
+    // (OKLab's own distance: near is what looks near.)
+    const lab = (c: typeof rgb) => { const [l, chroma, h] = oklchOf(c), a = (h * Math.PI) / 180; return [l, chroma * Math.cos(a), chroma * Math.sin(a)]; };
+    const its = lab(rgb), far = SPACE_COLORS.map((c) => Math.hypot(...lab(hexToRgb(c)!).map((v, i) => v - its[i])));
+    Object.assign(list[far.indexOf(Math.min(...far))], { color: own, label: 'Its own color' });
+  }
+  return list.map((c) => ({ ...c, selected: c.color === chosen }));
+}
 /** A space's browser profile, by name, as its chip says it. */
 function profileView(space: unknown, features: Record<string, any> | null | undefined, picked: unknown) {
   const { list, id } = profilesOf(space, features, picked);
@@ -1533,7 +1617,7 @@ function profileView(space: unknown, features: Record<string, any> | null | unde
 const LAUNCHER_ARCHIVE = 12;
 // The words of Margin's own parts (the menu's and the editor's), which a
 // theme binds rather than writes (ui/sanitize.ts GUARDED_PARTS).
-const MENU_LABELS = Object.freeze({ tab: 'Tab', pin: 'Pin', favorite: 'Favorite', folder: 'Folder', preview: 'Open in space', space: 'Space', add: 'New', profile: 'Profile', pane: 'Split View', archived: 'Archived tab' });
+const MENU_LABELS = Object.freeze({ tab: 'Tab', pin: 'Pin', favorite: 'Favorite', folder: 'Folder', preview: 'Open in space', space: 'Space', add: 'New', profile: 'Profile', pane: 'Split View', archived: 'Archived tab', private: 'Private window' });
 const EDITOR_LABELS = Object.freeze({ title: 'Edit space', name: 'Space name', emoji: 'Space icon', addIcon: '+', colors: 'Space color', theme: 'Space theme', profile: 'Profile', save: 'Save', cancel: 'Cancel' });
 
 // Rows that go somewhere (Arcadia's arrow button).
@@ -1569,7 +1653,8 @@ function siteOf(p: NonNullable<UiState['palette']>, spaceColor = '') {
  *  choice), in their order. */
 export function settingsCategoriesOffered(features: Record<string, any> | null | undefined) {
   return SETTINGS_CATEGORIES.filter((c) => (c.id !== 'apps' || !!features?.appDock) &&
-    (c.id !== 'browser' || !!features?.browserChoice) && (c.id !== 'brief' || !!features?.briefAi));
+    (c.id !== 'browser' || !!features?.browserChoice) && (c.id !== 'brief' || !!features?.briefAi || !!features?.ask))
+    .map((c) => c.id === 'brief' && features?.ask ? { ...c, label: 'AI', help: 'Choose who answers your questions.' } : c);
 }
 
 /**
@@ -1582,6 +1667,7 @@ export function paletteContext(ui: UiState, platform: ViewModelInput['platform']
   return {
     windowId: ui.windowId ?? null, tabId: ui.tabId ?? null, inNewTab: !!ui.inNewTab, site: ui.palette?.site ?? null,
     inPlace: ui.palette?.inPlace ?? null, kept: ui.palette?.kept,
+    importing: !!features?.importing, firstStart: !!features?.firstStart,
     keyFor: commandKeysOf(state?.settings, features?.shortcuts ?? null),
     categories: settingsCategoriesOffered(features).map((c) => c.id),
     switching: ui.switchingTo === NEW_TAB ? null : ui.switchingTo ?? null,
@@ -1595,7 +1681,21 @@ export function paletteContext(ui: UiState, platform: ViewModelInput['platform']
 export function paletteItems(rawState: any, ui: UiState, platform: ViewModelInput['platform']) {
   const state = usable(rawState);
   if (!state || !ui.palette?.open) return [];
-  return rankPalette(state, ui.palette.query ?? '', paletteContext(ui, platform, state));
+  return ranked(state, ui, platform);
+}
+
+// A last choice, never the first or an automatic completion. Only picking it puts the words in Ask's field.
+function ranked(state: State, ui: UiState, platform: ViewModelInput['platform']) {
+  const query = ui.palette?.query ?? '';
+  const items = rankPalette(state, query, paletteContext(ui, platform, state));
+  const text = query.trim();
+  if (platform?.features?.ask && askEnabled(state.settings)
+      && text && text.length <= 20_000 && items.length && !ui.palette?.site && !ui.palette?.split) {
+    const title = 'Ask “' + text + '”';
+    items.push({ id: 'ask:typed', kind: 'command', icon: 'ask', title, subtitle: '', parts: [{ text: title }],
+      action: { run: [{ name: 'ask.typed', arg: text }] } });
+  }
+  return items;
 }
 
 const EMPTY_PARTS: CommandPartRow[] = Object.freeze([]) as unknown as CommandPartRow[];
@@ -1705,7 +1805,7 @@ function paletteView(state: State, ui: UiState, platform: ViewModelInput['platfo
   let fieldIcon: string | null = null;
   if (paletteUi.open) {
     const compact = arcadiaBuilt(ui.theme?.id);
-    const items = rankPalette(state, paletteUi.query ?? '', paletteContext(ui, platform, state));
+    const items = ranked(state, ui, platform);
     const choose = items[0]?.requiresChoice && paletteUi.selected == null;
     const at = items.length && !choose ? Math.min(Math.max(0, paletteUi.selected ?? 0), items.length - 1) : -1;
     const typed = paletteUi.noComplete ? '' : paletteUi.query ?? '';

@@ -610,7 +610,7 @@ func preparedBrowserTests(_ library: Library) {
             }
             let now = r.w.running(bundleId: "com.apple.Safari").first?.pid ?? 0
             check("theirs: ...gone: Margin's started with no Dock icon and the hosting arguments, then the page shown in it",
-                  now != 0 && now != pid && r.w.apps[now]?.policy == .accessory && r.w.lastArguments == r.engine.options.appArguments + FakeHostWorld.bareSafari + r.engine.options.squareArguments + ["-NewWindowBehavior", "1"]
+                  now != 0 && now != pid && r.w.apps[now]?.policy == .accessory && r.w.lastArguments == r.engine.options.appArguments + FakeHostWorld.bareSafari + r.engine.options.squareArguments + ["-NewWindowBehavior", "1"] + SafariBare.startsPlain
                   && r.engine.shown == safari && r.engine.hosts[safari]?.pid == now && r.links.types().contains("hostShow") && r.window.outside == nil, "\(r.w.calls) \(r.links.types())")
             hostRun { await r.engine.quitAll() }
             for item in library.items().map(\.id) { _ = library.perform("closeTab", ["windowId": 1, "tabId": item]) }
@@ -2458,7 +2458,7 @@ func hostedKeysFromSettingsTests() {
     // Reset shortcuts (the core's defaults written back: settings-form.ts resetShortcuts).
     _ = source.perform("updateSettings", ["patch": ["sidebarShortcut": "Alt+KeyS",
         "shortcuts": ["nextTab": "Alt+Meta+ArrowDown", "prevTab": "Alt+Meta+ArrowUp", "nextSpace": "Alt+Meta+ArrowRight", "prevSpace": "Alt+Meta+ArrowLeft"],
-        "appKeys": ["focusAddress": "Meta+KeyL", "copyUrl": "Shift+Meta+KeyC", "togglePin": "Meta+KeyD", "reopenArchived": "Shift+Meta+KeyT", "littleArc": "Alt+Meta+KeyN",
+        "appKeys": ["focusAddress": "Meta+KeyL", "copyUrl": "Shift+Meta+KeyC", "togglePin": "Meta+KeyD", "reopenArchived": "Shift+Meta+KeyT", "littleArc": "Alt+Meta+KeyN", "privateWindow": "Shift+Meta+KeyN",
                     "addSplit": "Ctrl+Shift+Equal", "spaceDigits": "Ctrl+Digit1", "itemDigits": "Meta+Digit1", "paneFocus": "Ctrl+Alt+ArrowLeft", "paneMove": "Ctrl+Alt+Shift+ArrowLeft", "askIntelligence": "Ctrl+Meta+KeyI"]]])
     check("keys from settings: Reset: the defaults held again, the changed ones let go",
           shell.hostedKeyBindings == ShortcutSet.bindings && held() == Set(ShortcutSet.bindings.keys) && !held().contains(combo("Ctrl+Alt+KeyN")), "\(held())")

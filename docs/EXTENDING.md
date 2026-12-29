@@ -5,10 +5,12 @@ Where a new browser, a new OS, a new browser ability or a new feature goes. Shar
 | What differs | Its one list | Who asks it |
 |---|---|---|
 | The browsers: names, engine, app, data folder, how their pages get windows | `app/engines/browsers/src/lib.rs` `ALL` | the core, the connector, the Mac's app (`Browsers.swift`), Windows, the page (its hello's `platform.browsers`) |
+| The browsers a person's things can be brought from, Margin's or not | `app/engines/browsers/src/sources.rs` `SOURCES` | the core (`app/shared/core/src/bring/`), the Mac's app |
 | What a browser lets an extension do | `extension/engines/<engine>/capabilities.ts` | the extension's shared code (`extension/shared/capabilities.ts`) |
 | What an OS's app can do that not every one does | `app/shared/core/src/page/features.rs`, and each app's own list: `app/platforms/macos/ffi/src/features.rs`, `app/platforms/windows/src/features.rs` | the page (`host.platform.features`) |
 | What the core asks of an OS's window engine | `app/shared/core/src/session/engine_op.rs` | each app's engine, which matches the whole list |
 | What the core reads of an OS and tells it | the trait `Ports`, `app/shared/core/src/session/mod.rs` | each app's session |
+| What can be changed about a theme | `app/shared/ui/theme-fields.ts` `FIELDS` | the theme store, a theme's sheet, the core (the table as data) |
 | The keys | `Os`, `app/shared/core/src/shortcuts.rs` | the core and Settings |
 | The AIs somebody can choose, and how each is spoken to | `app/shared/core/src/chat/providers.rs` `PROVIDERS`, and its wire in `chat/wire/` | the chat's machine, Settings (the rows it's sent) |
 | What an AI may do in Margin | `app/shared/core/src/chat/steps.rs` `STEPS`, and `PLACES`: the step for each action Margin has, or none | the chat's machine, its instructions |
@@ -17,7 +19,7 @@ Where a new browser, a new OS, a new browser ability or a new feature goes. Shar
 
 **One built on an engine Margin has** (Vivaldi: Chromium; Brave was added so, decisions/2026-12-27-brave.md):
 
-1. Its row in `app/engines/browsers/src/lib.rs`. Its `id` is saved in libraries, so it never changes afterwards. `program` is what its program's name has in it: the connector says the browser by it, and the copy takes the connector's word.
+1. Its row in `app/engines/browsers/src/lib.rs`. Its `id` is saved in libraries, so it never changes afterwards. `program` is what its program's name has in it: the connector says the browser by it, and the copy takes the connector's word. `private` is how a private window of it opens on the Mac: its own word for one, its menu's key and the way (never a switch that could open a normal window instead: read the browser's source).
 2. Where it looks for native-messaging host files: `app/engines/chromium/src/lib.rs` `BROWSERS`, by its data folder, and `mac_hosts` with the row's `hosts` where it looks in another's (Brave: Chrome's). See it in the browser itself, with a host file in each place: a folder that looks right may never be read.
 3. How its copy of the extension knows itself with no word of the connector's: `browser` in the engine's `capabilities.ts`, and `BrowserName` in `extension/shared/capabilities.ts`. There too, what differs in it: its own new tab (`ownNewTab`; open the address in it and look).
 4. The two copies of the list the test compares: `app/platforms/macos/helper/main.swift` and `tests/support/app-platform.ts`. The Mac's tests that say the whole list: `session-rules-tests.swift`, `hosted-tests.swift`, `chromium-setup-tests.swift`.
@@ -31,6 +33,11 @@ Its copies called themselves Chrome's until then: what a library has of one beco
 2. `app/engines/<engine>/`: a crate for its host files, `mac/` for how it's started and driven (add the folder to `app/platforms/macos/swift-sources.txt`, and the engine to `HostTarget.itemBrowsers` in `Host.swift`).
 
 A second WebKit browser is a new row with `Pages::Windows`, or `Pages::Tabs` if it keeps one window per profile as Safari does. `app/engines/webkit/safari/` is Safari's alone; its own code goes beside it.
+
+## Add a browser to bring things from
+
+1. Its row in `app/engines/browsers/src/sources.rs`: how it's read is one word (`Way`), what its files are another (`Format`). Its `id` begins the ids of everything that came from it, so it never changes afterwards. No reader yet: `Way::Saved`, a bookmarks file only.
+2. Files of another kind than the formats there: a `Format` more, a reader in `app/shared/core/src/bring/read/` (bytes in, a `Plan` out, no file opened) and its line in `READERS` (`read/mod.rs`), with tests from made-up files, never a person's. Leaving a reader out is taking its line away.
 
 ## Add an ability to a browser
 
@@ -71,6 +78,19 @@ Linux is the likely one; `app/platforms/linux/README.md` has its open question (
 
 Words that name an OS's own things ("macOS asks you to confirm") are in `extension/shared/notices.ts` and `app/shared/ui/settings-form.ts`.
 
+## Add something a made theme can wear
+
+A theme made from words is drawn on the blank window (`app/shared/ui/themes/blank/`, decisions/2026-12-29-a-made-theme-is-ten-words-on-a-blank-window.md).
+
+1. A value more in its field in `app/shared/ui/theme-fields.ts`: its name, what a change to it is called, and words people say for it.
+2. How it's drawn. A tab shape, favorites, a feel, a window's shape, the tab in front: `blank/recipes/<field>-<value>.css`, with the variables of `madeSheet` (`theme-made.ts`); a tab shape says its height in `THING` there. A pattern: a line in `theme-patterns.ts`, and in `SHADE` how much darker its darkest spot is. A picture at the bottom: a case in `footOf` there, land made with `near`, `mid` and `far`, which keep the words on it readable. Icons: a set in `themes/packages.ts` `ICON_SETS`, drawn for Margin.
+3. When it's chosen: a rule in `theme-words.ts` (what people say, and what it goes with), and a ready look or two in `ready-looks.ts`.
+4. Look at it: `node scripts/theme-wishes.ts --out <folder> --only "<ready look>"`, light and dark, and `node scripts/theme-audit.ts "blank:<ready look>"`.
+
+A new color: `NAMED` in `palette.ts`, with the names people have for it.
+
 ## What is checked
 
 `tests/one-table.test.ts`, with the unit tests: no browser named in shared code, no OS asked for but where keys and words need it, nothing of one OS in the core, and every copy of a list the same. If it fails, add to the list it names instead of to its exceptions.
+
+`tests/theme-made.test.ts`, `tests/palette.test.ts`: every value of every field draws something else, passes the checks of a theme from outside, and every color is read on every other.

@@ -123,18 +123,7 @@ impl Shell {
 fn real_question() {
     let Ok(ai) = std::env::var("MARGIN_TRY_AI") else { return };
     let ai: &'static str = provider(&ai).expect("one of the rows").id;
-    let mut s = Stage::new(&[]);
-    s.m.here.home = std::env::var("HOME").unwrap().into();
-    s.m.here.user = std::env::var("USER").unwrap();
-    s.m.here.folders = providers::FOLDERS.map(str::to_owned).to_vec();
-    s.m.choice.now.ai = Some(ai.into());
-    s.m.choice.now.agreed.push(ai.into());
-    let (tell, told) = channel();
-    let mut shell = Shell { s, programs: HashMap::new(), tell, told, until: BTreeMap::new(), began: Instant::now() };
-    shell.take(json!({ "page": "ask.open" }));
-    shell.run(|sh| !sh.s.m.stands[ai].at.is_busy());
-    println!("{ai}: {}", shell.s.m.stands[ai].at.name());
-    assert!(shell.s.m.stands[ai].at.can_answer());
+    let mut shell = ready(ai, None);
     for wish in [
         "Close the pull request and the train page.",
         "Why do my tabs disappear?",
@@ -155,7 +144,87 @@ fn real_question() {
     shell.run(|sh| sh.s.m.stands[ai].usage.known != Known::NotAsked);
     println!("used: {:?}", shell.s.m.stands[ai].usage.bars.iter().map(|b| b.span.id()).collect::<Vec<_>>());
     shell.take(json!({ "quit": true }));
-    let left: Vec<u64> = shell.programs.keys().copied().collect();
-    left.into_iter().for_each(|id| shell.end(id));
     assert!(shell.s.ends.values().all(|e| e.0 == "done"));
+}
+
+impl Drop for Shell {
+    fn drop(&mut self) {
+        for id in self.programs.keys().copied().collect::<Vec<_>>() {
+            self.end(id);
+        }
+    }
+}
+
+fn ready(ai: &'static str, facts: Option<&crate::chat::facts::Facts>) -> Shell {
+    let mut s = Stage::new(&[]);
+    if let Some(facts) = facts {
+        s.home.facts = facts.clone();
+    }
+    s.m.here.home = std::env::var("HOME").unwrap().into();
+    s.m.here.user = std::env::var("USER").unwrap();
+    s.m.here.folders = providers::FOLDERS.map(str::to_owned).to_vec();
+    s.m.choice.now.ai = Some(ai.into());
+    s.m.choice.now.agreed.push(ai.into());
+    let (tell, told) = channel();
+    let mut shell = Shell { s, programs: HashMap::new(), tell, told, until: BTreeMap::new(), began: Instant::now() };
+    shell.take(json!({ "page": "ask.open" }));
+    shell.run(|sh| !sh.s.m.stands[ai].at.is_busy());
+    println!("{ai}: {}", shell.s.m.stands[ai].at.name());
+    assert!(shell.s.m.stands[ai].at.can_answer());
+    shell
+}
+
+// A person scores meaning. Counting words would reward "yes" and "no" equally for naming the right setting.
+#[test]
+#[ignore = "uses the selected plan, by hand only, through scripts/ask-try.ts"]
+fn try_wishes_by_hand() {
+    let Ok(file) = std::env::var("MARGIN_TRY_CASES") else { return };
+    let ai = provider(&std::env::var("MARGIN_TRY_AI").unwrap()).expect("one of the rows");
+    assert!(ai.on && ai.tool.is_some() && !ai.works_itself, "choose a connected plan with a text wire");
+    let given = std::fs::read_to_string(file).unwrap();
+    assert!(!given.to_lowercase().contains(&crate::chat::APP_NAME.to_lowercase()));
+    let data: Value = serde_json::from_str(&given).unwrap();
+    let facts = crate::chat::facts::Facts::from_json(data["facts"].as_object().unwrap());
+    let mut counts = [0; 4];
+    let mut seconds = 0.0;
+    for (i, row) in data["rows"].as_array().unwrap().iter().enumerate() {
+        let mut shell = ready(ai.id, Some(&facts));
+        let wish = row["ask"].as_str().unwrap();
+        println!("\n{}. {wish}", i + 1);
+        let began = Instant::now();
+        shell.take(json!({ "page": "ask.send", "text": wish }));
+        shell.run(|sh| {
+            !sh.s.ends.is_empty()
+                || sh.s.cards.iter().any(|c| matches!(c["kind"].as_str(), Some("question" | "choice")))
+        });
+        let elapsed = began.elapsed().as_secs_f64();
+        seconds += elapsed;
+        shell.take(json!({ "quit": true }));
+        if !shell.s.turns.is_empty() {
+            println!("{}", shell.s.last_text());
+        }
+        for card in &shell.s.cards {
+            println!("{card}");
+        }
+        if let Some(id) = row["fact"].as_str() {
+            let fact = facts.all.iter().find(|f| f.id == id).expect(id);
+            println!("Expected {}", fact.line(&Object::new()));
+        } else {
+            println!("Expected {} {}", row["step"], row["reply"].as_str().unwrap_or(""));
+        }
+        println!("{elapsed:.1}s. Right (r), asked back (a), wrong (w), wrong and sure (!), stop (q)");
+        let mut grade = String::new();
+        loop {
+            grade.clear();
+            if std::io::stdin().read_line(&mut grade).unwrap() == 0 || grade.trim() == "q" {
+                return;
+            }
+            if let Some(n) = ["r", "a", "w", "!"].iter().position(|g| *g == grade.trim()) {
+                counts[n] += 1;
+                break;
+            }
+        }
+        println!("Right | Asked back | Wrong | Wrong and sure | Seconds");
+        println!("{} | {} | {} | {} | {seconds:.1}", counts[0], counts[1], counts[2], counts[3]);
+    }
 }

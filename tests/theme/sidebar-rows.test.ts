@@ -7,6 +7,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit, type Page } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
+import { decodePng } from './page-card.ts';
+import { contrast } from '../../app/shared/ui/color.ts';
 import { ARCADIA, harnessScript, themeForPage } from './package.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 import { elapse, eventually } from '../support/wait.ts';
@@ -64,10 +66,18 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
 
       await t.test('the row whose menu is open is marked until it closes', async () => {
         await mount(page);
-        await page.locator('[data-tab-id="3"]').click({ button: 'right' });
+        const row = page.locator('[data-tab-id="3"]'), fill = () => row.evaluate((el) => getComputedStyle(el).backgroundColor);
+        const rest = await fill();
+        await row.hover();
+        const lit = await fill();
+        assert.notEqual(lit, rest);
+        await row.click({ button: 'right' });
+        await page.mouse.move(900, 600);
+        assert.equal(await fill(), lit, 'still lit while the pointer is off the row');
         assert.deepEqual(await page.locator('[m-menu-row]').evaluateAll((els) => els.map((e) => e.getAttribute('data-tab-id'))), ['3']);
         await page.locator('[data-pin-id="p-2"]').click({ button: 'right' });
         await eventually(async () => assert.deepEqual(await page.locator('[m-menu-row]').evaluateAll((els) => els.map((e) => e.getAttribute('data-pin-id'))), ['p-2'], 'another row\'s now'), { timeout: 2000 });
+        assert.equal(await fill(), rest, 'its menu gone');
         await page.keyboard.press('Escape');
         assert.equal(await page.locator('[m-menu-row]').count(), 0);
       });
@@ -113,17 +123,55 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await eventually(async () => assert.deepEqual((await sent(page, 'renameTab')).map((p) => p.name ?? p.title), ['n'.repeat(70) + 'm'.repeat(10)]), { timeout: 2000 });
       });
 
+      await t.test('a page\'s title longer than a name is edited, as much of it as a name keeps; a letter too many is said', async () => {
+        await mount(page, { names: { 3: 'The complete and unabridged history of the film camera, part one: shutters, lenses, and light meters' } });
+        const field = page.locator('.m-renaming');
+        const start = async () => { await page.locator('[data-tab-id="3"] .title').dblclick(); await field.waitFor(); };
+        const caret = (from: number | null, to = from) => field.evaluate((el, [a, b]) => { const text = el.firstChild as Text; getSelection()!.setBaseAndExtent(text, a ?? text.length, text, b ?? text.length); }, [from, to] as const);
+        await start();
+        assert.equal(await field.textContent(), 'The complete and unabridged history of the film camera, part one: shutters', 'whole words of it');
+        await page.keyboard.press('Enter');
+        assert.deepEqual(await sent(page, 'renameTab'), [], 'left as it was: still the page\'s own title');
+        await start();
+        await caret(4, 12);
+        await page.keyboard.type('whole');
+        assert.equal(await field.textContent(), 'The whole and unabridged history of the film camera, part one: shutters');
+        await caret(null);
+        await page.keyboard.type(' (read)');
+        assert.equal(await page.locator('m-toast', { hasText: 'up to 80' }).count(), 0);
+        await page.keyboard.type(' again');
+        await eventually(async () => assert.equal(await page.locator('m-toast', { hasText: 'up to 80 characters' }).count(), 1, 'the limit said'), { timeout: 2000 });
+        await page.keyboard.press('Enter');
+        const kept = 'The whole and unabridged history of the film camera, part one: shutters (read) again'.slice(0, 80).trim();
+        await eventually(async () => assert.deepEqual((await sent(page, 'renameTab')).map((p) => p.title), [kept]), { timeout: 2000 });
+      });
+
+      await t.test('a long pin title can be edited without splitting an emoji at its limit', async () => {
+        await mount(page);
+        const title = 'x'.repeat(79) + '🌕' + 'y'.repeat(20);
+        await page.evaluate((title) => T.rtPatch({ pins: T.rtState().pins.map((p) => p.id === 'p-2' ? { ...p, title } : p) }), title);
+        await page.locator('[data-pin-id="p-2"] .title').dblclick();
+        const field = page.locator('.m-renaming');
+        assert.equal(await field.textContent(), 'x'.repeat(79));
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.type('!');
+        assert.equal(await field.textContent(), 'x'.repeat(79) + '!');
+        await page.keyboard.press('Enter');
+        await eventually(async () => assert.deepEqual((await sent(page, 'renamePin')).map((p) => p.title), ['x'.repeat(79) + '!']), { timeout: 2000 });
+      });
+
       await t.test('a double-click on a folder\'s name renames it, the folder still; one click opens it', async () => {
         await mount(page);
-        await page.locator('[data-folder-id="f-open"] .title').dblclick();
+        const words = { position: { x: 5, y: 6 } };
+        await page.locator('[data-folder-id="f-open"] .title').dblclick(words);
         await page.locator('.m-renaming').waitFor();
         await elapse(400, 'long enough for a folding to be asked for');
         assert.deepEqual(await sent(page, 'setFolderOpen'), [], 'nothing folded');
         await page.keyboard.press('Escape');
-        await page.locator('[data-folder-id="f-shut"] .title').click();
+        await page.locator('[data-folder-id="f-shut"] .title').click(words);
         await eventually(async () => assert.deepEqual((await sent(page, 'setFolderOpen')).map((p) => [p.folderId, p.open]), [['f-shut', true]]), { timeout: 2000 });
         // A double-click straight after leaves it so; one whose second click is slow puts back what its first did.
-        await page.locator('[data-folder-id="f-shut"] .title').dblclick();
+        await page.locator('[data-folder-id="f-shut"] .title').dblclick(words);
         await page.locator('.m-renaming').waitFor();
         await elapse(400, 'long enough for a folding to be asked for');
         assert.equal((await sent(page, 'setFolderOpen')).length, 1, 'as the click left it');
@@ -140,6 +188,13 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         const folds = (await sent(page, 'setFolderOpen')).map((p) => p.open);
         assert.deepEqual([folds.length, folds[2]], [3, !folds[1]], `opened or closed, and back: ${folds}`);
         await page.keyboard.press('Escape');
+        // The room after the words is the row's, not the name's: nothing waits there.
+        const end = await page.locator('[data-folder-id="f-shut"] .title').evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().right; });
+        const room = await at(page, '[data-folder-id="f-shut"] .title');
+        assert.ok(room.right - end > 60, 'room after a short name');
+        await page.evaluate(() => T.rtSentClear());
+        await page.mouse.click(room.right - 10, room.y + 6);
+        assert.equal((await sent(page, 'setFolderOpen')).length, 1, 'at once');
       });
 
       await t.test('pins folded: the one in front stays; pinning a tab unfolds them', async () => {
@@ -168,7 +223,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       await t.test('Rename Space for a space that isn\'t shown: its editor, the name selected', async () => {
         await mount(page);
         const other = await page.evaluate(() => T.rtState().spaces.find((s) => s.id !== 'personal')!.id);
-        await page.evaluate((id) => __rt.runtime.dispatch('space.rename', id, 'behavior'), other);
+        await page.evaluate((id) => { __rt.runtime.dispatch('space.rename', id, 'behavior'); T.rtChange('switchSpace', id); }, other);
+        assert.deepEqual((await sent(page, 'setSpace')).map((p) => p.spaceId), [other]);
         assert.equal((await page.evaluate(() => T.rtUi())).editor?.spaceId, other);
         assert.equal((await page.evaluate(() => T.rtFocus()))?.input, 'space-name');
       });
@@ -196,6 +252,68 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await page.keyboard.press('Escape');
         await page.locator('[data-tab-id="3"]').click();
         assert.equal(await page.locator('[data-tab-id][tabindex="0"]').count(), 0, 'a press takes no keys from where they are');
+        assert.equal(await focused(), 'body', 'and the row that had them lets go');
+      });
+
+      await t.test('the row in a closed one\'s place has the keys only while the closed one had them', async () => {
+        const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-tab-id') ?? null);
+        const reach = async () => { for (let i = 0; i < 40 && (await focused()) !== '5'; i++) await page.keyboard.press('Tab'); assert.equal(await focused(), '5'); };
+        const closed = async () => { await page.evaluate(() => { const tabs = { ...T.rtState().tabs }; delete tabs[5]; T.rtPatch({ tabs }); }); await page.evaluate(() => T.rtFrames(3)); };
+        await mount(page);
+        await reach();
+        await closed();
+        assert.equal(await focused(), '4', 'closed with the keys on it');
+        // Its own menu, opened and used by the keys, gives them back.
+        await page.keyboard.press('Control+Enter');
+        await page.locator('m-menu .menu-item', { hasText: 'Copy URL' }).first().focus();
+        await page.keyboard.press('Enter');
+        await eventually(async () => assert.equal(await focused(), '4', 'after an item of its menu'), { timeout: 2000 });
+        await mount(page);
+        await reach();
+        await page.mouse.click(900, 500);
+        await closed();
+        assert.equal(await focused(), null, 'a press on the page since: nothing takes the keys');
+        await page.evaluate(() => T.rtSentClear());
+        await page.keyboard.press('Space');
+        assert.deepEqual(await sent(page, 'activateTab'), []);
+        await mount(page);
+        await reach();
+        await page.locator('[data-tab-id="3"]').click();
+        await page.evaluate(() => T.rtChange('switchSpace', 'work'));
+        await page.evaluate(() => T.rtFrames(3));
+        assert.equal(await page.evaluate(() => document.activeElement?.localName), 'body', 'no new ring after a mouse switch');
+      });
+
+      await t.test('the ring on a favorite is the rows\' own', async () => {
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await mount(page);
+        await page.evaluate(() => {
+          const s = T.rtState();
+          T.rtPatch({
+            spaces: s.spaces.map((sp) => ({ ...sp, color: '#a9d8bf' })),
+            favorites: [{ id: 'fav-1', scope: 'global', url: s.tabs[5].url, title: 'One', pos: 0 }, { id: 'fav-2', scope: 'global', url: 'https://two.example/', title: 'Two', pos: 1 }],
+          });
+        });
+        const rings: Record<string, string> = {};
+        for (let i = 0; i < 40 && !(rings.favorite && rings.tab); i++) {
+          await page.keyboard.press('Tab');
+          // A favorite in front leaves the tab list's stop on New Tab. Go down to its first tab.
+          if (await page.evaluate(() => document.activeElement?.matches('.new-tab-row'))) await page.keyboard.press('ArrowDown');
+          const kind = await page.evaluate(() => { const e = document.activeElement!; return e.matches('.favorite-tile') ? 'favorite' : e.matches('.tab') ? 'tab' : ''; });
+          // (A tile's comes in over a few frames.)
+          if (kind) await eventually(async () => { rings[kind] = await page.evaluate(() => getComputedStyle(document.activeElement!).boxShadow); assert.match(rings[kind], / 2px inset$/, kind); }, { timeout: 2000 });
+          if (kind === 'favorite') {
+            // The active tile's fill is lightest. Sample the ring and the tile just inside it, away from the icon.
+            const box = await at(page, '.favorite-tile.active:focus-visible');
+            const px = decodePng(await page.screenshot({ animations: 'disabled', clip: { x: Math.round(box.x), y: Math.round(box.y + box.h / 2), width: 10, height: 1 } }));
+            const color = (x: number) => { const [r, g, b] = px(x, 0); return { r: r / 255, g: g / 255, b: b / 255 }; };
+            const ratio = contrast(color(1), color(7));
+            assert.ok(ratio >= 3, `ring against the active favorite: ${ratio}`);
+          }
+        }
+        assert.ok(rings.tab, 'both reached');
+        assert.equal(rings.favorite, rings.tab);
+        await page.emulateMedia({ colorScheme: 'light' });
       });
 
       await t.test('a name written from right to left keeps its beginning, and a short one stands where the others do', async () => {
@@ -225,6 +343,29 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.ok(last.bottom > list.bottom - last.h * 2.5, `and stays at the end: ${last.bottom} of ${list.bottom}`);
         await page.keyboard.press('Escape');
         await page.mouse.up();
+      });
+
+      await t.test('a drag past the list, down to a space\'s icon, leaves a list whose rows are all in sight where it is', async () => {
+        await mount(page, { count: 8 });
+        // (Every row in sight, some of the room under them not.)
+        for (let height = 860; height > 400 && await page.locator('.tabs-section').first().evaluate((el) => el.scrollHeight - el.clientHeight) < 30; height -= 20) {
+          await page.setViewportSize({ width: viewport.width, height });
+          await page.evaluate(() => T.rtFrames(2));
+        }
+        const list = page.locator('.tabs-section').first(), row = await at(page, '[data-tab-id="6"]');
+        const space = await page.evaluate(() => { const el = __rt.runtime.view.actionElements('space.switch').filter((e: Element) => e.getClientRects().length)[1], r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+        assert.ok(await list.evaluate((el) => el.scrollHeight - el.clientHeight) >= 30, 'room to scroll');
+        assert.ok(space.y > (await at(page, '.tabs-section')).bottom, 'the icon is under the list');
+        await page.mouse.move(row.x + 60, row.y + 10);
+        await page.mouse.down();
+        await page.mouse.move(row.x + 64, row.y + 24, { steps: 3 });
+        await page.mouse.move(space.x, space.y, { steps: 20 });
+        await elapse(500, 'the pointer held on the icon, long enough for the engine\'s own scrolling');
+        assert.equal(await list.evaluate((el) => el.scrollTop), 0, 'during the drag');
+        await page.mouse.up();
+        await eventually(async () => assert.deepEqual((await sent(page, 'moveTabToSpace')).map((p) => p.tabId), [6]), { timeout: 2000 });
+        assert.equal(await list.evaluate((el) => el.scrollTop), 0, 'after the drop');
+        await page.setViewportSize(viewport);
       });
 
       await t.test('the copy dragged is beside the pointer, smaller, off the line it points at', async () => {

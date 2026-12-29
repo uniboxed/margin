@@ -23,6 +23,9 @@ pub const FEATURES: &[Feature] = &[
     Feature::BareCards,
     Feature::ThemeScheme,
     Feature::WindowLook,
+    Feature::PrivateWindows,
+    Feature::Importing,
+    Feature::FirstStart,
 ];
 
 /// Those there are now: a preview's card has no bar only where its window's title bar can be drawn over, and Margin's
@@ -47,14 +50,23 @@ pub unsafe extern "C" fn margin_has_feature(name: *const u8, len: usize) -> bool
 }
 
 /// What Margin knows about itself, as the build wrote it into the app (margin-core chat/facts.rs), handed over once at the
-/// start; any thread. False: it couldn't be read, and nothing changed.
+/// start; any thread. What can be changed of a theme is a part of the same file (library/fields.rs): `settings.start`
+/// (data.rs) comes after it. False: it couldn't be read, and nothing changed.
 ///
 /// # Safety
 /// `file` points at `len` readable bytes (or null: false).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn margin_facts_set(file: *const u8, len: usize) -> bool {
+    if file.is_null() {
+        return false;
+    }
     // SAFETY: the caller's word above.
-    !file.is_null() && margin_core::chat::facts::set(unsafe { std::slice::from_raw_parts(file, len) })
+    let file = unsafe { std::slice::from_raw_parts(file, len) };
+    if !margin_core::chat::facts::set(file) {
+        return false;
+    }
+    margin_core::library::fields::set(file);
+    true
 }
 
 #[cfg(test)]

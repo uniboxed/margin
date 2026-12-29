@@ -379,11 +379,12 @@ const withRuntime = Object.assign(T, {
   // The theme kit's example (or a built-in theme, with its font families) as a
   // built-in theme: its files read from the package handed over as the
   // extension reads them for Margin.app (readBuiltin), then loaded.
-  async loadBuiltin(pkg: PagePackage, id = 'my-theme', families = ['Press Start 2P', 'Pixelify Sans']) {
+  // `settings`: what's saved for it, as it's there when Margin.app's page loads a theme.
+  async loadBuiltin(pkg: PagePackage, id = 'my-theme', families = ['Press Start 2P', 'Pixelify Sans'], settings: Record<string, unknown> | null = null) {
     const p = unpack(pkg);
     const text: Record<string, string> = { 'theme.json': p.manifest, 'theme.html': p.html, 'theme.css': p.css };
     const read: string[] = [];
-    const theme = await loadTheme(await readBuiltin(id, async (path) => { read.push(path); return text[path] ?? p.files[path]; }));
+    const theme = await loadTheme({ ...await readBuiltin(id, async (path) => { read.push(path); return text[path] ?? p.files[path]; }), ...(id === 'blank' && { files: p.files }) }, { settings });
     rt.theme = theme;
     return { ok: theme.ok, id: theme.ok ? theme.id : undefined, read, fontErrors: theme.ok ? theme.fontErrors : undefined, fonts: families.map((f) => document.fonts.check(`16px "${f}"`)) };
   },

@@ -21,8 +21,8 @@
         <m-if test="library.editing"><m-else><m-editor class="editor-slot"></m-editor></m-else></m-if>
         <!-- part: rows -->
       </div>
-      <!-- (After the list, which it counts; drawn under the title.) -->
-      <div class="mac-facts" data-swipe-pane aria-hidden="true"><span>Tabs: {{space.tabCount}}</span><span class="n-pins">Pinned: </span><span class="n-folders">Folders: </span></div>
+      <!-- (Drawn under the title.) -->
+      <div class="mac-facts" data-swipe-pane aria-hidden="true"><span>Tabs: {{space.tabCount}}</span><span class="n-pins">Pinned: {{space.pins.length}}</span><span>Folders: {{space.folders.length}}</span></div>
 
       <!-- part: player -->
 

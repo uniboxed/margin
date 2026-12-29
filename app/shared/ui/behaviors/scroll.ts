@@ -47,12 +47,25 @@ export function installScroll(rt: Rt) {
     if (waits) return;
     const row = watched.clientHeight < 76 ? null : shownRow();
     const r = row?.getBoundingClientRect(), box = watched.getBoundingClientRect();
-    // (`m-list-more` on the theme's root: rows go on under the bottom bar, which has its edge then, as Arc's.)
-    view.rootElement()?.toggleAttribute('m-list-more', (watched.lastElementChild?.getBoundingClientRect().bottom ?? 0) > box.bottom + 1);
+    edge();
     const hideUp = !r || r.bottom > box.top + 1;
     const hideDown = !r || r.top < box.bottom - 1;
-    if (up.hidden !== hideUp) up.hidden = hideUp;
-    if (down.hidden !== hideDown) down.hidden = hideDown;
+    if (up.hidden !== hideUp) show(up, !hideUp);
+    if (down.hidden !== hideDown) show(down, !hideDown);
+  }
+  // (`m-list-more` on the theme's root: rows go on under the bottom bar, which has its edge then, as Arc's. Those of the list sliding
+  // in, once it has most of the sidebar.)
+  let coming: Element | null = null;
+  function edge() {
+    const el = coming ?? watched;
+    if (el) view.rootElement()?.toggleAttribute('m-list-more', (el.lastElementChild?.getBoundingClientRect().bottom ?? 0) > el.getBoundingClientRect().bottom + 1);
+  }
+  // It comes softly, in every theme: it's there all at once as a row goes out of sight, or a long list has slid in.
+  const JUMP_MS = 140;
+  function show(arrow: HTMLElement, on: boolean) {
+    arrow.hidden = !on;
+    if (!on || rt.win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    try { arrow.animate([{ opacity: 0, offset: 0 }], { duration: JUMP_MS, easing: 'ease', id: 'jump' }); } catch { /* (none here: it's there at once) */ }
   }
   const size = arcadiaBuilt(rt.themeInfo.id) && typeof ResizeObserver === 'function' ? new ResizeObserver(arrows) : null;
   function jump(e: MouseEvent) {
@@ -170,7 +183,10 @@ export function installScroll(rt: Rt) {
     if (rt.behaviors.drag?.active() || rt.behaviors.swipe?.busy?.()) return;
     // (At once while the keys go on: a smooth scroll begun again at each press never gets there.)
     const behavior = (byKey && keys.running()) || rt.win.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
-    const el = list(), rows = view.marked('m-drag').filter((r) => view.subjectOf(r)?.id === row.id && !r.classList.contains('m-drag-ghost')) as HTMLElement[];
+    // A private window has no drag handle. Its action carries its id.
+    const el = list(), rows = (row.key.startsWith('private:')
+      ? view.actionElements('private.show').filter((r) => view.actionOf(r)?.arg === row.id)
+      : view.marked('m-drag').filter((r) => view.subjectOf(r)?.id === row.id && !r.classList.contains('m-drag-ghost'))) as HTMLElement[];
     const at = el && rows.find((r) => el.contains(r));
     if (el && at) into(el, at, behavior);
     else for (const r of rows) reveal(r, behavior);
@@ -242,6 +258,14 @@ export function installScroll(rt: Rt) {
     },
     /** A slide of the Library is over. */
     settled() { if (waits) arrows(); },
+    /** The list sliding in has most of the sidebar; null: this one again (over, or turned round). */
+    coming(el: Element | null) {
+      if (coming === el || !size) return;
+      coming = el;
+      // The knob goes with the list it belongs to. A turn back shouldn't bring it up again.
+      if (coming && shownTimer != null) hideScroller();
+      edge();
+    },
     /** Saved now (before a switch). */
     flush,
     /** The window's position asked for again (a page just shown: the page left may have saved it late). */
@@ -255,6 +279,8 @@ export function installScroll(rt: Rt) {
     /** From the top (a space switched to), saved as the window's. */
     reset() {
       gen++;
+      hideScroller(); // (a knob still shown was the list's before: it stood where that one had been scrolled to)
+      scroller()?.style.removeProperty('--m-scroller-top'); // (BeOS's arrow over the list: more rows above, in one that's at its top)
       const el = list();
       if (el && el.scrollTop !== 0) { settingScroll = true; el.scrollTop = 0; }
       top = 0;

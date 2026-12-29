@@ -28,6 +28,10 @@ const rows = table.slice(table.indexOf('pub const ALL: &[Browser]'), table.index
   });
 const ids = rows.map((r) => r.id);
 
+// Where a person's things can be brought from (app/engines/browsers/src/sources.rs): the five again, and browsers Margin only reads.
+const brought = read('app/engines/browsers/src/sources.rs').split('pub const SOURCES: &[Source]')[1].split('\n];')[0].split(/\n {4}Source \{/).slice(1)
+  .map((row) => ({ id: row.match(/\bid: "([^"]+)"/)![1], bundles: [...row.match(/bundles: &\[([^\]]*)\]/)![1].matchAll(/"([^"]+)"/g)].map((m) => m[1]) }));
+
 // Exactly a browser's id, or one of its apps' bundle ids, in quotes; a host id's prefix too (`chrome:`; not Safari's, whose
 // own window the core's flows find by it).
 const named = (which: typeof rows) => {
@@ -61,6 +65,18 @@ test('shared code names no browser: it asks the table what a browser does', () =
   ];
   const found = find(ROOT, sources(ROOT, 'app/shared'), named(rows)).filter((f) => !allowed.includes(f.file));
   assert.equal(said(found), '', 'ask margin_core::browsers (Rust) or host.platform.browsers (the page)');
+});
+
+test('no code names a browser that\'s only brought from: it asks the sources what they have', () => {
+  const only = brought.filter((s) => !ids.includes(s.id));
+  assert.ok(only.length >= 5 && ids.every((id) => brought.some((s) => s.id === id)), 'the sources are read whole here');
+  // A theme's own word for a way of moving or of drawing a menu (`--m-swipe-feel: arc`): no browser is asked for.
+  // Words of a wish a ready look answers to (`opera`, `zen`), and an AI's model (`helium`), are none either.
+  const allowed = ['app/shared/ui/view-model.ts', 'app/shared/ui/row-motion.ts', 'app/shared/ui/behaviors/menus.ts',
+    'app/shared/ui/behaviors/menu-items.ts', 'app/shared/ui/behaviors/swipe.ts', 'app/shared/ui/ready-looks.ts', 'app/shared/core/src/chat/models.rs'];
+  const what = named(only.map((s) => ({ ...s, tabbed: false })) as typeof rows);
+  const files = ['app/shared', 'app/platforms/macos', 'app/platforms/windows/src', 'extension'].flatMap((d) => sources(ROOT, d));
+  assert.equal(said(find(ROOT, files, what).filter((f) => !allowed.includes(f.file))), '', 'ask margin_core::browsers::sources');
 });
 
 test('the extension\'s shared code asks its engine\'s capabilities', () => {

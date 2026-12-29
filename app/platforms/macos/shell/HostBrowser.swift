@@ -22,13 +22,13 @@ extension HostEngine {
     private func runs(_ bundle: String) -> HostApp? { sys.running(bundleId: bundle).first { sys.processRuns(pid: $0.pid) } }
 
     // The browser, started if it isn't running. One start, however many wait for it.
-    func browserOn(_ bundle: String) async -> BrowserStart {
+    func browserOn(_ bundle: String, keepFor: HostID? = nil) async -> BrowserStart {
         if let under = browserStarts[bundle] { return await under.value }
-        let start = Task { let end = await startBrowser(bundle); browserStarts[bundle] = nil; return end }
+        let start = Task { let end = await startBrowser(bundle, keepFor: keepFor); browserStarts[bundle] = nil; return end }
         browserStarts[bundle] = start
         return await start.value
     }
-    private func startBrowser(_ bundle: String) async -> BrowserStart {
+    private func startBrowser(_ bundle: String, keepFor: HostID?) async -> BrowserStart {
         let t0 = sys.now()
         if let step = lacksAccess { return .failed(step, "Accessibility is off for Margin.") }
         await recovered()
@@ -58,15 +58,18 @@ extension HostEngine {
         saveMarker()
         staysHere(app)
         note("\(bundle) started in \(ms(t1)) ms\(its.startsWithWindow ? "" : ", with no window")")
-        if its.startsWithWindow { Task { await dropsStart(app, its) } }
+        if its.startsWithWindow {
+            keepsStart[app.pid] = keepFor
+            startWindows[app.pid] = []
+            Task { await dropsStart(app, its) }
+        }
         return .on(app)
     }
     // The empty window it started with, hidden with its browser: unhidden once it's there (the browser's extensions don't
     // run before; an unhidden app's windows come in under the front one's) and put under Margin, closed once its copy has
-    // linked (or none has in all that time). It's no page's: no page's window is asked for before it's known.
+    // linked (or none has in all that time). A private open can take this empty window once it has checked the menu.
     private func dropsStart(_ app: HostApp, _ its: HostTarget.ItemBrowser) async {
         let pid = app.pid, t0 = sys.now()
-        startWindows[pid] = []
         defer { startWindows[pid] = nil }
         func lives() -> Bool { sys.processRuns(pid: pid) && !quitting }
         var linked = false
@@ -80,6 +83,7 @@ extension HostEngine {
                     startWindows[pid] = Set(there)
                     restack?()
                     if !visible.isEmpty { raiseShown(anyway: true) }
+                    if keepsStart[pid] != nil, there.count == 1 { keptStart[pid] = there.first; return }
                 }
             }
             linked = startWindows[pid]?.isEmpty == false && browserLinked?(its.id) == true
@@ -196,7 +200,7 @@ extension HostEngine {
     // `press`: nil when it wasn't taken, else the window of the browser's menu it was made in, which goes as the panel comes
     // (0: none).
     func overBrowserToolbar(_ window: Int, waits: Double, _ press: @escaping (Int) async -> Int?) async -> Bool? {
-        guard itemToolbar != nil, let h = hosts.values.first(where: { $0.window == window && $0.isPage && !$0.isSafari }) else { return nil }
+        guard itemToolbar != nil, let h = hosts.values.first(where: { $0.window == window && $0.isCopys && !$0.isSafari }) else { return nil }
         // (There already, beside a side panel: pressed in it.)
         if let lent, lent.id == h.id, lent.remaking == nil, lent.pressed, !lent.shuts { return await press(h.window) != nil }
         let pid = h.pid, asks = browserAsks[pid] ?? Turns()

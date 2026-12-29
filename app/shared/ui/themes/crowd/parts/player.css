@@ -39,3 +39,4 @@
 :where(.crowd) .mini-card.paused .mini-run path { animation: none; stroke: #7d848e; }
 @media (prefers-reduced-motion: reduce) { :where(.crowd) .mini-run path { animation: none; opacity: 1; } }
 .arcadia:where(.crowd).creating .margin-sidebar .mini-player { display: none; }
+:where(.crowd) .mini-player:not(:hover, :has(:focus-visible)) .mini-run path { animation-play-state: paused; }

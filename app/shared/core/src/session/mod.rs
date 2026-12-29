@@ -29,6 +29,7 @@
 pub mod app_keys;
 pub mod app_settings;
 mod archive;
+pub mod bring;
 mod came_back;
 pub mod card;
 pub mod choice;
@@ -54,6 +55,7 @@ mod page_closed;
 mod page_settings;
 pub mod pip;
 mod presses;
+pub mod private;
 pub mod push;
 pub mod quick;
 pub mod quiet_loader;
@@ -546,6 +548,8 @@ pub struct Options {
     /// page yet is a blank one, one asked for is never given up for another pick (it's the next one's), a profile's first
     /// pane window with nothing open in it is kept, and Safari starts behind an app already shown too.
     pub ready_ahead: bool,
+    /// The platform opens browsers' private windows as items of Margin's (the Mac: private.rs).
+    pub private_windows: bool,
 }
 
 impl Default for Options {
@@ -577,6 +581,7 @@ impl Default for Options {
             new_windows: true,
             page_alone: true,
             ready_ahead: false,
+            private_windows: false,
         }
     }
 }
@@ -620,6 +625,7 @@ impl Options {
             new_windows: b("newWindows", was.new_windows),
             page_alone: b("pageAlone", was.page_alone),
             ready_ahead: b("readyAhead", was.ready_ahead),
+            private_windows: b("privateWindows", was.private_windows),
         }
     }
 }
@@ -1100,6 +1106,9 @@ pub(crate) struct Core {
     /// The quick windows open now, and how many were ever made (quick.rs).
     quick_windows: RefCell<Vec<quick::Quick>>,
     quick_made: Cell<u64>,
+    /// The browsers' private windows that are items now, and how many were ever made (private.rs): in memory only.
+    private: RefCell<Vec<private::Private>>,
+    private_made: Cell<u64>,
     /// The Margin window each host's open or layout under way is for (events.rs `keys_held`), and the window last told
     /// of keys held.
     opening_in: RefCell<std::collections::BTreeMap<String, i64>>,
@@ -1199,6 +1208,8 @@ impl Session {
             links_waiting: RefCell::new(Vec::new()),
             quick_windows: RefCell::new(Vec::new()),
             quick_made: Cell::new(0),
+            private: RefCell::new(Vec::new()),
+            private_made: Cell::new(0),
             opening_in: RefCell::new(std::collections::BTreeMap::new()),
             keys_told: Cell::new(None),
             pane_idle_since: RefCell::new(std::collections::BTreeMap::new()),
@@ -1330,8 +1341,16 @@ impl Session {
         let plan = self.0.live_plan(window, &mut |item| library.keeps(item));
         let platform = {
             let o = self.0.options.borrow();
-            crate::library::commands::Platform { new_windows: o.new_windows, page_alone: o.page_alone }
+            crate::library::commands::Platform {
+                new_windows: o.new_windows,
+                page_alone: o.page_alone,
+                private_windows: o.private_windows,
+            }
         };
+        // (The private windows, beside the library's state and never in it: private.rs.)
+        let own = self.0.private_text(window);
+        let with = own.map(|own| if tail.is_empty() { own } else { format!("{own},{tail}") });
+        let tail = with.as_deref().unwrap_or(tail);
         library.state_text_for(plan.as_ref().map(|(w, rows)| (*w, rows.as_slice())), tail, platform)
     }
 

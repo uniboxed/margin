@@ -48,6 +48,7 @@
 .aero .margin-sidebar .icon::before { content: ""; position: absolute; inset: 4px; border-radius: 3px; }
 .aero .margin-sidebar .icon svg { position: relative; width: 9px; height: 9px; }
 .aero .margin-sidebar .apart svg { width: 13px; height: 13px; }
+.aero .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .aero .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .aero .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 25px; }
 .aero .margin-sidebar .close:is(:hover, :focus-visible) { color: #ffffff; }
@@ -128,7 +129,7 @@
 .aero .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: 1px; width: 9px; pointer-events: none; }
 .aero .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; box-sizing: border-box; width: 9px; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px); border: 1px solid light-dark(#979da3, #0b1218); border-radius: 3px; background: linear-gradient(light-dark(#8a939b, #b7c5d2), light-dark(#8a939b, #b7c5d2)) 50% calc(50% - 3px) / 5px 1px no-repeat, linear-gradient(light-dark(#8a939b, #b7c5d2), light-dark(#8a939b, #b7c5d2)) 50% 50% / 5px 1px no-repeat, linear-gradient(light-dark(#8a939b, #b7c5d2), light-dark(#8a939b, #b7c5d2)) 50% calc(50% + 3px) / 5px 1px no-repeat, linear-gradient(90deg, light-dark(#f7f8f9, #5a6c7e), light-dark(#e7eaed, #47586a) 48%, light-dark(#d5d9dd, #37475a) 52%, light-dark(#c9ced3, #3d4e60)); opacity: 0; transition: opacity 160ms linear; }
 .aero .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: 1; transition-duration: 60ms; }
-.aero .margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, .aero .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+.aero .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
 .aero .margin-sidebar .scroll-jump { position: absolute; z-index: 3; left: calc(50% - 20px); display: grid; place-items: center; width: 40px; height: 24px; padding: 0; border: 1px solid var(--w-btn-edge); border-radius: 3px; background: var(--w-btn); box-shadow: var(--w-gloss), 0 1px 4px rgb(0 0 0 / 28%); color: var(--w-ink); }
 .aero .margin-sidebar .scroll-jump:is(:hover, :focus-visible) { border-color: var(--w-btn-hov-edge); background: var(--w-btn-hov); }
 .aero .scroll-jump.up { top: 4px; }

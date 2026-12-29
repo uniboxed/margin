@@ -9,6 +9,6 @@
 .platinum .m-renaming::selection { background: var(--o-hl); color: var(--o-hl-ink); }
 .platinum .m-renaming ~ .title-more { visibility: hidden; }
 .arcadia[m-starting] .platinum .space-title .emoji, .arcadia.platinum[m-starting] .space-title { visibility: hidden; }
-.platinum .space-title.iconless .emoji { display: none; }
+.platinum .space-title .emoji.iconless { display: none; }
 /* (While a space is made, the bar isn't the old one's.) */
 .arcadia.platinum.creating .space-title > .title:not(.pt-new), .arcadia.platinum.creating .space-title .emoji { display: none; }

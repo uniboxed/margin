@@ -36,7 +36,7 @@
 .linear .ln-crumb { align-items: center; gap: 6px; min-width: 0; }
 .linear .ln-where { flex: 0 1 auto; }
 .linear .ln-square { flex: none; width: 14px; height: 14px; border-radius: 4px; background: var(--space-shown); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 16%)); }
-.linear .address .ln-sep { flex: none; width: 14px; height: 14px; fill: none; stroke: var(--ln-faint); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.linear .address .ln-sep { flex: none; width: 14px; height: 14px; fill: none; stroke: var(--ln-sep); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .linear .margin-sidebar .lid .address .host { flex: 0 1 auto; }
 .arcadia.linear .margin-sidebar .lid .address .ln-title { flex: 0 999 auto; min-width: 0; overflow: hidden; color: var(--k-muted); white-space: nowrap; text-overflow: ellipsis; }
 .arcadia.linear:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .lid .address .ln-title { display: block; }

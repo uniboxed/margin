@@ -1,7 +1,6 @@
 /* The foot: its tab bar. A thick line over it, the signs large, the one in front in a pale blue box in a blue line. */
 /* (--n: 0 in a sidebar 200 across, 4px from 264 on. With five spaces and more the two ends give way: seven are 20px wide each in both.) */
-.duolingo .margin-sidebar .bar { container-type: inline-size; --n: clamp(0px, (var(--width) - 200px) * .0625, 4px); --end: calc(32px + var(--n)); --edge: calc(4px + var(--n) * 1.5); position: relative; flex: none; display: flex; align-items: center; gap: calc(2px + var(--n) * .5); box-sizing: border-box; height: 46px; margin: 0 calc(-1 * var(--pad)); padding: 2px var(--edge) 0; box-shadow: inset 0 2px 0 var(--swan); }
-.duolingo[m-background] .margin-sidebar .bar { box-shadow: none; }
+.duolingo .margin-sidebar .bar { container-type: inline-size; --n: clamp(0px, (var(--width) - 200px) * .0625, 4px); --end: calc(32px + var(--n)); --edge: calc(4px + var(--n) * 1.5); position: relative; flex: none; display: flex; align-items: center; gap: calc(2px + var(--n) * .5); box-sizing: border-box; height: 46px; margin: 0 calc(-1 * var(--pad)); padding: 2px var(--edge) 0; box-shadow: inset 0 2px 0 var(--k-clear, var(--swan)); }
 .duolingo .margin-sidebar .bar:has(.chip:nth-of-type(5)) { --end: clamp(24px, (var(--width) - 200px) * .24 + 24px, 36px); --edge: clamp(3px, (var(--width) - 200px) * .06 + 3px, 10px); gap: 2px; }
 .duolingo .margin-sidebar .bar > .bar-button { position: relative; flex: none; display: grid; place-items: center; width: var(--end); height: 38px; padding: 0; border-radius: var(--k-r); background: none; color: var(--muted); outline: none; }
 .duolingo .margin-sidebar .bar > .bar-button::before { content: none; }

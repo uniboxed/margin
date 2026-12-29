@@ -22,7 +22,7 @@
 .luna .pane-title { margin: 0; color: #fff; font: 700 14px/19px var(--caption-font); text-shadow: var(--x-etch); }
 .luna .pane-help { margin: 12px 16px 0; font-size: 12px; }
 /* No room beside them: the categories in a row over the dialog. */
-@media (max-width: 640px) {
+@container (max-width: 520px) {
   .luna .settings-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .luna .settings-nav { padding: 14px 14px 0; }
   .luna .settings-title { display: none; }

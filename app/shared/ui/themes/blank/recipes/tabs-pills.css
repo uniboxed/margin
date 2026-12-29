@@ -1,0 +1,5 @@
+.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row, .new-tab-row, .folder) { border-radius: 99px; padding-inline: 13px; }
+.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row) { box-shadow: inset 0 0 0 1px var(--k-line); }
+.arcadia.blank .margin-sidebar .split-row { padding-inline: 3px; }
+.arcadia.blank .margin-sidebar .split-pane-btn { border-radius: 99px; }
+.arcadia.blank .margin-sidebar :is(.tab, .pin, .split-row).active { --row: var(--b-lit); background: var(--b-lit); color: var(--b-on-lit); box-shadow: none; }

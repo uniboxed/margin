@@ -28,8 +28,7 @@
         <button class="g-btn lib-back" data-help="Back" aria-label="Back" m-action="library.close"><!-- icon: back --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"></svg><span aria-hidden="true">Back</span></button>
       </div>
       <section class="lib-main" tabindex="-1" m-attr:aria-label="{{library.label}}">
-        <m-if test="library.archive"><span class="lib-name" aria-hidden="true">{{library.label}}</span></m-if>
-        <m-if test="library.wide"><span class="lib-name" aria-hidden="true">{{library.label}}</span></m-if>
+        <span class="lib-name" aria-hidden="true">{{library.label}}</span>
         <m-if test="library.search">
           <div class="lib-top">
             <label class="lib-search"><!-- icon: search --><svg class="line-icon lib-magnifier" viewBox="0 0 15 15" aria-hidden="true"></svg><input class="g-field" type="text" m-input="library-search" m-attr:placeholder="{{library.searchLabel}}" m-attr:aria-label="{{library.searchLabel}}" autocomplete="off" spellcheck="false"></label>

@@ -78,15 +78,16 @@
 
 /* A space's own background (a color, a picture): the table and the tabs lie on it clear, in the inks Margin worked out for
    it; the header and the foot stay as they are. */
-.arcadia.carbon[m-background] .margin-sidebar { --c-text: var(--m-fg); --c-text2: var(--m-fg-2); --c-layer: transparent; --c-hover: var(--m-hover); --c-sel: var(--m-selected); --c-selh: color-mix(in srgb, var(--m-fg) 20%, transparent); --c-press: color-mix(in srgb, var(--m-fg) 26%, transparent); --c-rule: color-mix(in srgb, var(--m-fg) 16%, transparent); --c-edge: color-mix(in srgb, var(--m-fg) 26%, transparent); --c-strong: color-mix(in srgb, var(--m-fg) 56%, transparent); --c-line: var(--m-accent); --c-link: var(--m-fg); --c-focus: var(--m-fg); --k-active: var(--m-selected); --tile: transparent; background: none; }
-.arcadia.carbon[m-background] .margin-sidebar .spaces { background: color-mix(in srgb, var(--m-fg) 12%, transparent); }
-.arcadia.carbon[m-background] .margin-sidebar .chip.active .chip-face { background: var(--m-selected); }
-.arcadia.carbon[m-background] .margin-sidebar :is(.strip, .mini-player) { --c-rule: #393939; --c-text: #f4f4f4; --c-text2: #c6c6c6; --c-line: #78a9ff; --c-focus: #ffffff; }
-.arcadia.carbon[m-background] .margin-sidebar .mini-player { --c-layer: #262626; --c-hover: #333333; --c-press: #525252; color-scheme: dark; }
-.arcadia.carbon[m-background] .margin-sidebar .favorites { background: none; }
-.arcadia.carbon[m-background] .margin-sidebar .clear:not(:hover, :active) { background: none; }
+.arcadia.carbon[m-background]:not([m-space-blend-past]) .margin-sidebar,
+.arcadia.carbon[m-space-blend-background] .margin-sidebar :is(.m-swipe-ghost, .m-space-coming),
+.arcadia.carbon[m-space-blend-past][m-space-blend-background] .margin-sidebar { --c-text: var(--m-fg); --c-text2: var(--m-fg-2); --c-layer: transparent; --c-hover: var(--m-hover); --c-sel: var(--m-selected); --c-selh: color-mix(in srgb, var(--m-fg) 20%, transparent); --c-press: color-mix(in srgb, var(--m-fg) 26%, transparent); --c-rule: color-mix(in srgb, var(--m-fg) 16%, transparent); --c-edge: color-mix(in srgb, var(--m-fg) 26%, transparent); --c-strong: color-mix(in srgb, var(--m-fg) 56%, transparent); --c-line: var(--m-accent); --c-link: var(--m-fg); --c-focus: var(--m-fg); --k-active: var(--m-selected); --tile: transparent; }
+.arcadia.carbon[m-background] .margin-sidebar { background: none; }
+/* (One with none sliding in over it: the table as it is without.) */
+.arcadia.carbon[m-background][m-space-blend-appearance]:not([m-space-blend-background]) .margin-sidebar .m-swipe-ghost { --c-text: var(--k-fg); --c-text2: var(--k-muted); --c-layer: var(--k-page-card); --c-hover: var(--k-hover); --c-sel: var(--k-line); --c-press: var(--k-press); --c-rule: var(--k-line); --c-edge: var(--k-press); --k-active: var(--k-line); }
+.arcadia.carbon:is([m-background]:not([m-space-blend-past]), [m-space-blend-past][m-space-blend-background]) .margin-sidebar .spaces { background: color-mix(in srgb, var(--m-fg) 12%, transparent); }
+.arcadia.carbon:is([m-background]:not([m-space-blend-past]), [m-space-blend-past][m-space-blend-background]) .margin-sidebar .chip.active .chip-face { background: var(--m-selected); }
+.arcadia.carbon:is([m-background]:not([m-space-blend-past]), [m-space-blend-past][m-space-blend-background]) .margin-sidebar :is(.strip, .mini-player) { --c-rule: #393939; --c-text: #f4f4f4; --c-text2: #c6c6c6; --c-line: #78a9ff; --c-focus: #ffffff; }
+.arcadia.carbon:is([m-background]:not([m-space-blend-past]), [m-space-blend-past][m-space-blend-background]) .margin-sidebar .mini-player { --c-layer: #262626; --c-hover: #333333; --c-press: #525252; color-scheme: dark; }
 .arcadia.carbon[m-background] .margin-sidebar .editor .delete:not(:hover, .confirming) { color: var(--c-text); }
-.arcadia.carbon[m-background] .margin-sidebar .favorite-tile { box-shadow: 0 0 0 1px var(--c-rule); }
 /* (One space's background comes in as another goes: what lies on it clears as far as it has come.) */
-.arcadia.carbon:is([m-space-blend-background], [m-space-blend-appearance]) .margin-sidebar { --tile: transparent; }
-.arcadia.carbon:is([m-space-blend-background], [m-space-blend-appearance]) .margin-sidebar .favorites { background: none; }
+.arcadia.carbon[m-space-blend-appearance] .margin-sidebar { --tile: transparent; }

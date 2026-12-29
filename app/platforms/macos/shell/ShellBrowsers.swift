@@ -19,25 +19,19 @@ nonisolated enum PageBrowsers {
     static func tools(_ browser: String) -> PageBrowserTools? {
         ChromiumBrowser.named(browser).map { ChromiumTools(browser: $0) } ?? (browser == GeckoSetup.id ? GeckoTools() : nil)
     }
-    /// What a browser's own files say of Margin in it. Nil: Safari (macOS says it: CardFixes.swift).
-    static func files(_ browser: String, connector: URL?) -> ChromiumSetup.Files? {
-        guard let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
-        if let b = ChromiumBrowser.named(browser) { return ChromiumSetup.read(b, root: root, connector: connector) }
-        return browser == GeckoSetup.id ? GeckoSetup.read(root: root, connector: connector) : nil
-    }
 }
 
 extension Shell {
     // Every browser Margin hosts, as Settings › Browser takes them (`browserSetup`): Safari, then Chrome, Edge and Firefox with
-    // what their files and Margin's links say.
+    // what the extension has said over its link.
     func browserSetup() -> JSONObject {
         // (Safari: its extension as macOS last said it, asked again each time: told once it's known.)
         let theirs = host?.safariRun().map { !$0.hosting && !$0.hosted } == true
         var safari: JSONObject = ["id": "safari", "name": "Safari", "short": "Safari", "installed": true,
                                   "running": NSRunningApplication.runningApplications(withBundleIdentifier: safariIdentifier).isEmpty == false,
                                   "outside": theirs, "linked": links.values.contains { $0.connection.isUp && $0.connection.hello.browser == "safari" }]
-        if let on = safariExtensionOn { safari["extension"] = on ? "on" : "off" }
-        if let sites = UserDefaults.standard.object(forKey: Self.allSitesKey) as? Bool { safari["sites"] = sites }
+        safari["extension"] = (safariExtensionOn ?? everLinked("safari")) ? "on" : "off"
+        safari["sites"] = UserDefaults.standard.bool(forKey: Self.allSitesKey)
         CardFixes.safariExtension { [weak self] on in
             guard let self, self.safariExtensionOn != on else { return }
             self.safariExtensionOn = on
@@ -50,12 +44,13 @@ extension Shell {
             // (Open outside Margin: running, and not the instance Margin started.)
             let ours = host?.launchedPid(bundleId: bundle) != nil
             let linked = links.values.contains { $0.connection.isUp && $0.connection.hello.browser == id }
-            list.append(ChromiumSetup.facts(id: id, name: name, short: short, installed: installed, running: running, outside: running && !ours, linked: linked, files: installed ? PageBrowsers.files(id, connector: Connector.url) : nil))
+            list.append(ChromiumSetup.facts(id: id, name: name, short: short, installed: installed, running: running, outside: running && !ours, linked: linked, files: installed ? .init(hostFile: "ok", extensionState: everLinked(id) ? "on" : "missing", profilesOn: linkedProfiles(id).count) : nil))
         }
         for b in ChromiumBrowser.all { add(b.id, b.name, b.short, b.bundle) }
         add(GeckoSetup.id, GeckoSetup.name, GeckoSetup.name, GeckoSetup.bundle)
         if list[list.count - 1]["installed"] as? Bool == true { list[list.count - 1]["fromFile"] = true }
-        return ["chosen": DefaultBrowser.chosen, "browsers": list, "access": SafariAX.trusted ? "on" : SystemSettings.access.rawValue]
+        return ["chosen": DefaultBrowser.chosen, "browsers": list, "access": SafariAX.accessState,
+                "accessName": SystemSettings.accessName, "older": ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27]
     }
 
     // Whether Margin in Safari may run on every website: only it can see that, and it says so as it changes
@@ -80,7 +75,7 @@ extension Shell {
             Diagnostics.note("browser: \(id.prefix(20)) not chosen: not one Margin hosts here, or not installed")
             return false
         }
-        UserDefaults.standard.set(id, forKey: DefaultBrowser.key)
+        if !trial { UserDefaults.standard.set(id, forKey: DefaultBrowser.key) }
         var moved = 0
         for (spaceId, value) in library.spaces() where (value["browser"] as? String ?? "safari") != id {
             if library.perform("setSpaceProfile", ["spaceId": spaceId, "browser": id]).ok { moved += 1 }
@@ -95,13 +90,26 @@ extension Shell {
     // it. The rows are read again after.
     func browserFix(_ browser: String, _ action: String) {
         // (What it needs of macOS itself: `margin`.)
-        if action == "access" { return SystemSettings.access.open() }
+        if action == "access" {
+            guard !options.harness, !PrivateCalls.inTests else { return }
+            library.bring("mark", ["action": "access"])
+            SafariAX.deferCheck(false)
+            SafariAX.askOnce()
+            SystemSettings.access.open()
+            stepCard.show { [weak self] in self?.hostedSettings?.readBrowserSetup() }
+            return
+        }
         if action == "desktop" { return SystemSettings.desktop.open() }
         guard let b = Browsers.named(browser), case let bundle = browser == GeckoSetup.id ? GeckoSetup.bundle : b.bundle else { return }
         // (Only an instance Margin didn't start: Margin's own is quit with Margin, or as its last window closes.)
         let ours = host?.launchedPid(bundleId: bundle)
         let theirs = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).filter { $0.processIdentifier != ours }
         switch action {
+        case "get":
+            guard !options.harness, let address = library.bring("download", ["browser": browser])["url"] as? String,
+                  let url = URL(string: address),
+                  let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: safariIdentifier) else { return }
+            NSWorkspace.shared.open([url], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
         case "register":
             Connector.installHostFiles()
         case "extensions":
@@ -125,6 +133,15 @@ extension Shell {
         for delay in [1.0, 3.0] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.hostedSettings?.readBrowserSetup() }
         }
+    }
+    // A private window in a browser that's open outside Margin, the person's own: there, by its own menu, and it in front.
+    func privateOutside(_ browser: String) async -> PrivateMenu {
+        guard let b = Browsers.named(browser), let key = b.privateKey else { return .unread }
+        let ours = host.map { h in b.bundles.compactMap { h.launchedPid(bundleId: $0) } } ?? []
+        guard let app = b.bundles.lazy.flatMap({ NSRunningApplication.runningApplications(withBundleIdentifier: $0) }).first(where: { !ours.contains($0.processIdentifier) }) else { return .unread }
+        let said = await PrivateDoorAX().menu(app.processIdentifier, key: key, press: true)
+        if said == .ready { app.activate() }
+        return said
     }
     // A browser asked to quit that's still there after this long may be asking the person something.
     private static let quitAsks = 5.0

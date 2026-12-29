@@ -174,6 +174,16 @@ test('menus: a folder\'s, a pin\'s, a tab\'s, as today\'s right-click menu', () 
   for (const item of [...pa, ...t, ...menuItems({ kind: 'folder', id: 'f1' }, { state, space })]) if (!item.separator) assert.equal(checkAction(item.action!, item.arg, ctx).ok, true, item.label); // an item: its action
 });
 
+test('More Actions keeps the full site name in the hint for a shortened address', () => {
+  const state = smallState();
+  const host = 'www.mammoth-workshop.example';
+  state.tabs[14].url = `https://${host}/`;
+  const space = buildViewModel({ state, ui: { windowId: W } }).space;
+  const rule = menuItems({ kind: 'tab', id: 14, look: 'compact', group: 'more' }, { state, space }).find((i) => i.action === 'linkRules.addHost')!;
+  assert.match(rule.label, /^Always Open mammoth-.*….*example in This Space$/);
+  assert.equal(rule.hint, `Always Open ${host} in This Space`);
+});
+
 test('menus: a folder or a space has the icon it was given beside its name, and none for one without, never a folder\'s emoji', () => {
   const own = smallState();
   Object.assign(own.folders[0], { emoji: '⭐' });
@@ -285,6 +295,7 @@ test('view model: a menu shows its labels, not what they run; a confirming item 
   assert.deepEqual(m.items.map((i) => i.label), ['Edit Space…', 'Rename Space', 'Change Icon…', 'Edit Theme Color…', '', 'Move Left', 'Move Right', '', 'New Space', '', 'Delete Space']);
   assert.deepEqual(Object.keys(m.items[0]).sort(), ['confirming', 'danger', 'hasKeys', 'hint', 'icon', 'id', 'inert', 'keys', 'label', 'mark', 'separator'], 'no action, no argument');
   assert.deepEqual([m.kind, m.id, m.x, m.y, m.hasItems], ['space', 'work', 30, 40, true]);
+  assert.equal(vm({ menu: { kind: 'archived', id: state.archive[0].id, x: 30, y: 40 } }).menu!.items.at(-1)!.label, 'Clear Archive');
   const asked = vm({ menu: { kind: 'archived', id: state.archive[0].id, x: 30, y: 40, confirming: 'i2' } }).menu!;
   assert.deepEqual(asked.items.at(-1), { id: 'i2', label: CONFIRM_LABEL, separator: false, danger: true, confirming: true, inert: false, hint: '', keys: '', hasKeys: false, icon: '', mark: null });
   const themed = buildViewModel({ state, ui: { windowId: W, menu: { kind: 'space', id: 'work', x: 30, y: 40 } }, platform: { features: { spaceThemes: true } } }).menu!;
@@ -314,6 +325,11 @@ test('view model: the space editor, its swatches and its delete rule', () => {
   const shows = (colored: boolean) => { const v = vm({ editor: { spaceId: 'home', name: 'H', emoji: '', color: SPACE_COLORS[2], colored } }); return [v.space.color, v.spaces.find((s) => s.id === 'home')!.color]; };
   assert.deepEqual(shows(true), ['#00b894', '#00b894']);
   assert.notEqual(shows(false)[0], '#00b894');
+  assert.deepEqual([e.confirmDelete, e.deleteTitle], [false, 'Its tabs and pins move to Home. You can undo it.'], 'deleted at once, and what becomes of its tabs');
+  // A space's own color that isn't one of the eight is shown as the one chosen, in the place of the nearest.
+  const mint = state.spaces.map((s) => (s.id === 'work' ? { ...s, color: '#00c08a' } : s));
+  const own = buildViewModel({ state: { ...state, spaces: mint }, ui: { windowId: W, editor: { spaceId: 'work', name: 'Work', emoji: '', color: '#00c08a' } } }).editor!.colors;
+  assert.deepEqual([own.length, own.filter((c) => c.selected).map((c) => [c.id, c.color, c.label])], [8, [['c2', '#00c08a', 'Its own color']]]);
   assert.equal(vm({ editor: { spaceId: 'gone', name: '', emoji: '', color: '' } }).editor, null);
   const only = buildViewModel({ state: { ...state, spaces: state.spaces.slice(0, 1) }, ui: { windowId: W, editor: { spaceId: 'home', name: 'Home', emoji: '', color: '' } } }).editor!;
   assert.deepEqual([only.canDelete, only.cannotDelete, only.deleteTitle], [false, true, 'The last space can’t be deleted']);

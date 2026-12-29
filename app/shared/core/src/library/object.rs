@@ -30,6 +30,7 @@ use super::actions::{self, ACTION_NAMES, Env, Outcome, Request};
 #[path = "easels.rs"]
 mod easels;
 
+use super::changes;
 use super::history::{self, HistoryStore, Seen};
 use super::import::{self, Counts, ImportSet};
 use super::js::{self, LocaleCompare};
@@ -40,6 +41,7 @@ use super::values::Change;
 use crate::data::Note;
 use crate::data::backgrounds::BackgroundStore;
 use crate::data::library::{Applied, LibraryStore, key};
+use crate::data::store::SaveError;
 use crate::data::themes::BUILTINS;
 use crate::session::app_settings::{MADE_THEMES, SETTINGS, THEME_SETTINGS};
 
@@ -178,6 +180,15 @@ impl Library {
             requests: RefCell::new(VecDeque::new()),
             log: RefCell::new(Vec::new()),
         }
+    }
+
+    /// Called before importing old profiles or seeding a first space.
+    pub fn readable(&self) -> bool {
+        self.store.borrow_mut().store_mut().readable_library(&key())
+    }
+
+    pub fn different_format(&self) -> bool {
+        self.store.borrow_mut().store_mut().different_format(&key())
     }
 
     /// Who handles the requests from now on (the session), held weakly: it holds the library.
@@ -455,6 +466,9 @@ impl Library {
                 changed: BTreeSet::new(),
             };
         }
+        if changes::NAMES.contains(&action) {
+            return self.theme(action, payload);
+        }
         if action == undo::UNDO {
             return self.undo(payload);
         }
@@ -475,14 +489,38 @@ impl Library {
         let state = self.state();
         let values = self.values();
         let now = self.host.now();
-        let outcome = self.undo.borrow_mut().perform(&state, &values, payload, now, &*self.compare);
+        // (Nothing in it calls out: the undo is held.)
+        let own = |own: &Value| changes::own_back(self, own, now);
+        let outcome = self.undo.borrow_mut().perform(&state, &values, payload, now, &*self.compare, &own);
         drop(state);
         self.carry_out(outcome)
     }
 
+    /// A change that isn't one of the rules' (a theme's, a setting's: changes.rs) kept for Margin's undo: `own` is what
+    /// `changes::own_back` takes it back with, the window as the payload names it.
+    pub(crate) fn keep_undo(&self, own: Value, words: &str, payload: &Value, at: f64) {
+        self.undo.borrow_mut().keep_own(own, words, payload.get("windowId"), at);
+    }
+
+    /// The host's now.
+    pub(super) fn clock(&self) -> f64 {
+        self.host.now()
+    }
+
+    /// Whether the space a window shows has a background of its own: it lies over its theme's.
+    pub(super) fn has_background(&self, window: i64) -> bool {
+        let s = self.state();
+        let id = s.windows.get(&window.to_string());
+        s.spaces
+            .iter()
+            .find(|sp| Some(&sp.id) == id)
+            .or_else(|| s.spaces.first())
+            .is_some_and(|sp| sp.background.is_some())
+    }
+
     /// An action's outcome: its changes stored, the observers told, then its requests kept and given to the sink. A
     /// failure changes nothing and asks nothing.
-    fn carry_out(&self, outcome: Outcome) -> Performed {
+    pub(super) fn carry_out(&self, outcome: Outcome) -> Performed {
         if !outcome.ok {
             return Performed { outcome, changed: BTreeSet::new() };
         }
@@ -678,21 +716,50 @@ impl Library {
 
     /// The rules' changes stored (L:230 `apply`): timed at the host's now, merged, the cache's revision moved on, then
     /// the observers told. The collections changed (none: nothing told).
-    fn commit(&self, changes: &[Change]) -> BTreeSet<String> {
+    pub(super) fn commit(&self, changes: &[Change]) -> BTreeSet<String> {
         if changes.is_empty() {
             return BTreeSet::new();
         }
         let entries: Vec<Value> = changes.iter().map(Change::to_json).collect();
         let at = self.host.now();
         let applied = self.apply(&entries, at);
-        if !applied.changed.is_empty() {
-            self.host.changed(&applied.changed);
-            let sink = self.sink.borrow().as_ref().and_then(Weak::upgrade);
-            if let Some(sink) = sink {
-                sink.changed(&applied.changed);
-            }
-        }
+        self.tell(&applied.changed);
         applied.changed
+    }
+
+    /// The observers told the collections that changed: the host's, then the sink.
+    fn tell(&self, changed: &BTreeSet<String>) {
+        if changed.is_empty() {
+            return;
+        }
+        self.host.changed(changed);
+        let sink = self.sink.borrow().as_ref().and_then(Weak::upgrade);
+        if let Some(sink) = sink {
+            sink.changed(changed);
+        }
+    }
+
+    /// Changes stored and waited for, as one save, the observers told once it's on disk (an import's: `bring/library.rs`).
+    /// An error: nothing of them is left, in memory or in the files, and nobody was told.
+    pub(crate) fn commit_saved(&self, changes: &[Change]) -> Result<BTreeSet<String>, SaveError> {
+        let entries: Vec<Value> = changes.iter().map(Change::to_json).collect();
+        let at = self.host.now();
+        let saved = self.store.borrow_mut().apply_saved(&entries, at);
+        // (Failed too: the store dropped its memory, so the state is read again as the files have it.)
+        self.rev.set(self.rev.get() + 1);
+        let changed = saved?.changed;
+        self.tell(&changed);
+        Ok(changed)
+    }
+
+    /// The host's env: the time, and a few ids to use first.
+    pub(crate) fn ask_env(&self) -> Env {
+        self.host.env()
+    }
+
+    /// A line for the log: counts and ids, no title or address.
+    pub(crate) fn say(&self, line: String) {
+        self.log.borrow_mut().push(Note::note(line));
     }
 
     /// Entries (`{ collection, id, value }` or `{ …, deleted: true }`) stored at `at` as they are, no rule run and no

@@ -952,7 +952,8 @@ fn open_margin_page(s: &LibState, cx: &mut Cx) -> Done {
     let finite = |x: f64| if x.is_finite() { x } else { 0.0 };
     let mut had: Option<&Rc<Item>> = None;
     for k in s.kept.values() {
-        if *k.space_id != *space_id || !matches!(TargetView::of(&k.target), TargetView::Margin { page: p } if p == page)
+        if (page != "start" && *k.space_id != *space_id)
+            || !matches!(TargetView::of(&k.target), TargetView::Margin { page: p } if p == page)
         {
             continue;
         }
@@ -968,7 +969,7 @@ fn open_margin_page(s: &LibState, cx: &mut Cx) -> Done {
     if let Some(had) = had {
         cx.push(json!({
             "type": "activateTab", "windowId": cx.window_id(), "item": &*had.id, "url": &*had.url,
-            "target": target_json(&target), "spaceId": space_id,
+            "target": target_json(&target), "spaceId": &*had.space_id,
         }));
         return Ok((used(s, &had.id, w.as_deref(), cx.now), json!({ "tabId": &*had.id })));
     }
@@ -1371,10 +1372,15 @@ fn remove_archive(s: &LibState, cx: &mut Cx) -> Done {
     }
 }
 
-/// LT:516 `restoreLastArchive` (⇧⌘T): the space's newest archive entry back (else the newest of all).
+/// LT:516 `restoreLastArchive` (⇧⌘T): the space's newest archive entry back (else the newest of all). One that was a tab
+/// left open in another browser when it was brought (bring/mod.rs) only when nothing was closed here.
 fn restore_last_archive(s: &LibState, cx: &mut Cx) -> Done {
     let space_id = some_id(window_space(s, cx.win().as_deref()));
-    let entry = space_id.and_then(|sp| s.archive.iter().find(|a| *a.space_id == *sp)).or_else(|| s.archive.first());
+    let newest = |of: &dyn Fn(&ArchiveEntry) -> bool| {
+        let here = space_id.and_then(|sp| s.archive.iter().find(|a| *a.space_id == *sp && of(a)));
+        here.or_else(|| s.archive.iter().find(|a| of(a)))
+    };
+    let entry = newest(&|a| !crate::bring::was_open_there(&a.id)).or_else(|| newest(&|_| true));
     let Some(entry) = entry else { return done(s.clone()) };
     restore_entry(s, Some(&entry.id), cx)
 }

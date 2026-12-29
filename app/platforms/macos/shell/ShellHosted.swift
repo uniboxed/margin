@@ -146,10 +146,20 @@ final class DataSetWindowSource {
         self.settingsKeeper = settingsKeeper
         seed()
         // (A hosted page's icon comes as its copy's `hostIcon`, kept by the core in the library's set, heard below.)
+        // (A theme's change taken back, a setting put back by Margin's undo, a theme made: kept by the core itself.)
         library.observe { [weak self] collections in
-            guard let self, collections.contains("siteIcons") else { return }
-            self.iconsRev += 1
+            guard let self else { return }
+            if collections.contains("siteIcons") { self.iconsRev += 1 }
+            let settings = !collections.isDisjoint(with: ["settings", "themeSettings", "madeThemes"])
+            guard settings || collections.contains("siteIcons") else { return }
+            if settings { self.edits += 1 }
             self.onChange?()
+            guard settings else { return }
+            self.onSettings?()
+            if collections.contains("settings") {
+                self.onKeys?()
+                self.onHighlights?()
+            }
         }
     }
 
@@ -319,13 +329,15 @@ extension Shell {
             return theme["css"] as? String
         }
         OwnFonts.package = { [weak self] id in self?.builtinThemes.message(id) } // (an imported theme's type never reaches a window of Margin's)
-        windows.themePackage = { [weak self] id in ThemeStore.idOK(id) ? self?.userThemes.store.message(id) : nil }
+        // (Margin's own too: a theme made here is drawn in the store with the one it's made of.)
+        windows.themePackage = { [weak self] id in ThemeStore.idOK(id) ? self?.userThemes.store.message(id) ?? self?.builtinThemes.message(id) : nil }
         windows.profiles = { [weak self] in self?.profilesJSON() ?? "null" }
         windows.background = { [weak self] type, payload in await self?.performBackground(type, payload) ?? ["ok": false, "error": "Pictures aren’t available here."] }
         windows.browser = options.lastBrowser()
         // (A download is a page's of Margin's while Margin or an app it hosts is in front: Downloads.swift.)
         windows.downloads.inFront = { [weak self] in
             guard let self, let front = apps.frontPid else { return false }
+            if host?.privateShown == true { return false } // (what comes while a private window is in front is never listed)
             return front == ProcessInfo.processInfo.processIdentifier || host?.pids.contains(front) == true
         }
         if !o.harness { windows.downloads.start() }
@@ -361,7 +373,7 @@ extension Shell {
             self?.updateHostedKeys()
         }
         bars.onGone = { [weak self] id, window, pid, frame in self?.quickWindowClosed(id, window, of: pid, at: frame) }
-        if o.onDesktop, !o.harness {
+        if o.onDesktop, !o.harness, !startQuietly {
             windows.own = ownAhead ?? makeOwnDesktop()
             ownAhead = nil
         }
@@ -530,9 +542,18 @@ extension Shell {
     // Its own Desktop is the longest wait of a start, most of it macOS's: asked for before Margin's session and its window are
     // made, which takes as long as the cover's fade. (What it tells is heard by then: nothing comes of it in this turn.)
     private func asksDesktop() {
-        guard marginWindows == nil, ownAhead == nil, !options.harness, HostDestination.hostsAppsHere else { return }
+        guard !startQuietly, marginWindows == nil, ownAhead == nil, !options.harness, HostDestination.hostsAppsHere else { return }
         ownAhead = makeOwnDesktop()
         ownAhead?.enter(ahead: true)
+    }
+
+    func enterAfterSetUp() {
+        guard startQuietly else { return }
+        startQuietly = false
+        prepareBrowserOnce()
+        guard !options.harness, HostDestination.hostsAppsHere, let windows = marginWindows else { return }
+        if windows.own == nil { windows.own = makeOwnDesktop() }
+        _ = windows.entersAfterAll(setUp: true)
     }
 
     func showMarginWindow() {

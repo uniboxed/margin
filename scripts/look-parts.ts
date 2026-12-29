@@ -55,7 +55,8 @@ export const LOOK_PARTS: Readonly<Record<string, { what: string, css?: boolean, 
 /** The parts that only hold others: their names say where a rule is, so it's theirs only when it's about them. */
 const HOLDS = new Set(['window', 'sidebar']);
 /** Names a part has that every look keeps: the window's root, whose rules are the tokens, and the slots drawn on by several. */
-const EVERYONES = new Set(['arcadia', 'loading']);
+// Every foot keeps Ask's unread mark, including a look that supplies its own bottom part.
+const EVERYONES = new Set(['arcadia', 'loading', 'ask', 'ask-icon', 'answer-dot']);
 /** A part's name that's also a state's in another (a command's capsule for a folder): the part's where nothing else says. */
 const ALSO_STATES: Readonly<Record<string, string>> = { folder: 'rows' };
 const known = (name: string) => Object.hasOwn(LOOK_PARTS, name);
@@ -204,8 +205,8 @@ function keptSelectors(css: string, T: Token[], from: number, to: number, keep: 
 /** Whether a block only sets variables (and which of light and dark it's in). */
 const onlyTokens = (block: string) => block.replace(/\/\*[\s\S]*?\*\//g, '').split(';').every((d) => !d.trim() || /^\s*(--|color-scheme\s*:)/.test(d));
 /** A sheet with only the rules `keep` says. What isn't about an element (keyframes, a font) is nobody's. A rule's comment
- *  goes with it. */
-export function rulesFor(css: string, keep: Keep, names: ReadonlyMap<string, string | null> = partNames()): string {
+ *  goes with it when editing the source. A look assembled for the build needs only the rules. */
+export function rulesFor(css: string, keep: Keep, names: ReadonlyMap<string, string | null> = partNames(), { notes = true } = {}): string {
   const T = tokenizeCss(css);
   const close = (open: number) => { let depth = 0, i = open; for (; i < T.length; i++) { if (T[i].t === '{') depth++; else if (T[i].t === '}' && --depth === 0) break; } return i; };
   const block = (from: number, to: number, start: number): string => {
@@ -215,7 +216,7 @@ export function rulesFor(css: string, keep: Keep, names: ReadonlyMap<string, str
       const first = i;
       while (i < to && T[i].t !== '{' && T[i].t !== ';') i++;
       if (i >= to) break;
-      const lead = css.slice(end, T[first].s), open = i;
+      const lead = notes ? css.slice(end, T[first].s) : '\n', open = i;
       if (T[i].t === ';') { out += keep(null, false) ? css.slice(end, T[i].e) : ''; end = T[i].e; continue; }
       i = close(open);
       const at = T[first].t === 'at' ? String(T[first].v) : '';
@@ -271,7 +272,7 @@ export const shapeSheets = ({ bar, strip, foot, side, lid }: Look): string[] => 
  *  stay whole: they lay the parts out whoever owns them, and aren't a part's design.) */
 export function sharedSheets(own: ReadonlySet<string>, look: Look = {}): string[] {
   const keep: Keep = (part, tokens) => tokens || part === null || !own.has(part);
-  return [...SHARED.map(themeText).map((css) => (own.size ? rulesFor(css, keep) : css)), ...shapeSheets(look).map(themeText)];
+  return [...SHARED.map(themeText).map((css) => (own.size ? rulesFor(css, keep, partNames(), { notes: false }) : css)), ...shapeSheets(look).map(themeText)];
 }
 /** What a look's shape needs of its HTML, as it's put together. */
 export function shapeFits(id: string, { bar, strip, foot, ...at }: Look, html: string) {

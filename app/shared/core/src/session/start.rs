@@ -78,6 +78,7 @@ pub fn loader_app(target: &Target) -> Option<&str> {
     match target {
         Target::App { bundle, .. } => Some(bundle),
         Target::Web { browser, .. } => Some(super::loading::web_icon(browser)),
+        Target::Private { browser } => browsers::mac_bundle(browser),
         Target::Margin { .. } => None,
     }
 }
@@ -132,6 +133,8 @@ pub fn last_item<'a>(items: impl IntoIterator<Item = Candidate<'a>>) -> Option<L
         }
         Target::Web { browser, .. } => (title.unwrap_or(browsers::name(browser)).to_owned(), None),
         Target::Margin { .. } => (title.unwrap_or("Margin").to_owned(), None),
+        // (Never in the library, so never the last item: private.rs.)
+        Target::Private { .. } => return None,
     };
     Some(LastItem { item: last.id.to_owned(), target, name, app })
 }

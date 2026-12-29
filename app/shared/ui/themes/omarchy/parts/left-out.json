@@ -2,7 +2,6 @@
   "sidebar": {
     "[m-background]": "The picture takes the wallpaper's place between the tiles (look.css), the tiles keep their own ground",
     "[m-space-blend-background]": "The picture takes the wallpaper's place between the tiles (look.css), the tiles keep their own ground",
-    "[m-space-blend-appearance]": "The tiles are opaque: only their light or dark follows the space coming in (looks/base.css)",
     "[m-sidebar-fixed]": "The Library stands in the sidebar's own box there, as anywhere (library.css)"
   },
   "favorites": {

@@ -84,7 +84,7 @@ nonisolated final class HostAXWatch: @unchecked Sendable {
 
     // (main thread)
     func watch(pid: pid_t, _ heard: @escaping (HostAXNote, Int?) -> Void) -> Bool {
-        guard !refuses, AXIsProcessTrusted(), entries[pid] == nil else { return entries[pid] != nil }
+        guard !refuses, SafariAX.trusted, entries[pid] == nil else { return entries[pid] != nil }
         let entry = Entry(pid: pid, heard: heard, owner: self)
         entries[pid] = entry
         entry.queue.async {

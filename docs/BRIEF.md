@@ -1,72 +1,36 @@
-# Margin's Brief: Dia's daily brief, read, and the plan for Margin's own
+# Margin’s Brief and Ask
 
-Plan, 2026-12-11. The decisions in §9 were taken as recommended (Tirth, 2026-12-11; `decisions/2026-12-11-brief-core-data-and-rules.md`).
-Settings › Smart Intelligence on the Mac can test a provider, group recent tabs, and create a one-time recap from the
-current space’s tabs and Margin history. Step 3 is in progress.
-Choosing a provider does not collect activity or generate a daily Brief. See [the checks](#checking-the-ai)
-for what has run.
+## 1. Which one to use
 
-Dia (The Browser Company, 1.61.0) gives each morning a **Brief**: what happened across the person's work apps, grouped
-into the efforts it belongs to, ranked, each story with the people and messages behind it. This plan makes Margin's
-own, as close to Dia's in what it does and how it reads, but **with Margin's code, words and prompts: Dia's names,
-numbers and behaviour are references only, nothing of Dia's is copied** (as `docs/ARC-COMMAND-BAR.md` did with Arc).
-Where Margin differs, it's for one of two reasons: Margin's principles (`PRODUCT.md`), or to be more accurate.
+**Open Brief** for a recap of a space on this Mac. **Create a Brief** looks at recent tabs and Margin’s own
+history in that space. It can group titles on the Mac and show the sources behind a summary. It can also show
+recent visits without a model. Calendar and the optional morning update stay on this Mac. Choosing a web AI in
+Ask does not give that service a recurring task, access to a calendar or permission to collect activity.
 
-The reference material (Dia's own files read from its app bundle, and the teardown) is kept **outside this repo**, in
-`~/Downloads/dia/` (`README.md` indexes it; `DIA-CONNECTORS.md` is the teardown). Don't copy from it into Margin.
+**Open Ask** for a question or a change. Try “Why do my tabs disappear?” Margin looks up the archive setting
+and can show its current value and where to change it. A follow-up like “Keep them for a week” can make a
+change. Check the card to see what happened and whether you can undo it. Minimize the panel to keep working.
+Closing the panel keeps the conversation.
 
----
+## 2. What a question uses
 
-## 1. What Dia's Brief is (read from its app)
+Choose an AI before sending a question. With an online service, check what will be sent before agreeing.
+Your plan covers the replies. The provider handles sign-in. When available, the usage display shows what
+the provider reports. A missing figure means the provider has not supplied one.
 
-**The pipeline** (each stage its own model call with a JSON contract; `DIA-CONNECTORS.md` "AI prompt & agent
-architecture"):
+Margin uses a short description of the current window and can look up details as needed. A search for an old
+tab can include matching visits. A request about a page can include its text. Private windows stay out.
+[Privacy](../PRIVACY.md) describes the context, history and controls. The history for Ask is separate from
+the optional seven-day memory for a Brief.
 
-1. **Sensors**, one per source (GitHub PRs, Notion + Confluence docs, Granola transcripts, Slack, the person's own
-   chats with Dia): each turns the last 12 hours into typed **events** (a PR, a doc, a transcript, a Slack turn:
-   request, commitment, decision, blocker, context), with a salience from 0 to 1. Only new or changed items, against
-   what's already captured. The sensors are models calling search tools, held to "exactly three searches" by the prompt.
-2. **The ledger** keeps the events, dropping anything older than 12 hours.
-3. **Routing** puts each event into a **workstream** (one effort: a feature, an incident, a release; not an area).
-   Easy ones by rule, the rest by a model: specific beats broad, nothing below 0.75 confidence, a new workstream only
-   when two events back it.
-4. **Synthesis** keeps each workstream's **overview** (what it is now, 2–4 sentences) apart from its **log** (one dated
-   line per real change), grounded in the events.
-5. **Curation** links workstreams (depends on, follows, replaces, blocks, same effort, part of, refers to; at most two
-   each, 0.75 or more) and picks the few to **surface** today.
-6. **The Brief** is written from those, by a small, a mid or a large model as configured.
+The build puts Settings, shortcuts, commands, themes and explanations in `dist/app/facts.json`. Ask reads
+the matching entries when a question comes in and can look up more. The core checks setting names, choices,
+keyboard shortcuts and proposed changes. If something is missing, Ask can offer to draft a feature request.
+Read the draft before opening GitHub. You decide whether to submit it there.
 
-**The page** (its interaction spec and prototype, Brief 2.0):
-
-- A **masthead**: a painting of the day (public-domain art, one a weekday, Friday's kept over the weekend), "The
-  [Day] Brief", the date and time.
-- **Through-lines** (the surfaced workstreams) as a row of names that **filter** the feed: picking one adds "What's
-  happening" (two sentences and its sources) and "This week" (a line a day, each linked to its source).
-- **Stories**, ranked: a small label (its through-line, a nearby area, or the water cooler), the headline, up to two
-  app icons, faces, where it came from. A story opens a page: its sources as cards (a face, a name, what they said, a
-  date, a place), the story in a paragraph, a "For you" line, related sources and stories, and **Done**, **Save for
-  tomorrow**, thumbs up and down, and a box to ask about it.
-- "You're caught up" at the end; a footer with how much was read and an icon per app read.
-- **The next run learns from this**: done stories are left out, saved ones come back with what changed, and a
-  "+ keep an eye out for…" note (one a day) guides tomorrow's search.
-- Asking opens a new chat tab with the question, the story and every source behind it.
-
-## 2. What Margin keeps, changes and improves
-
-| Dia | Margin | Why |
-|---|---|---|
-| Its own AI account and server (`aiproxy.diabrowser.engineering`) | **The person's own AI**: their installed Claude Code, Codex or Gemini CLI, or their API key, or the Mac's on-device model where there is one. No Margin server. | "No accounts, no servers" (`PRODUCT.md` principle 4). Also free for Margin. |
-| Sensors are models calling search tools, held to N calls by prompt | **Fetchers in code** (the exact queries, windows and filters as Rust), and models only for language: pulling turns out of messages, writing overviews, judging what's left | Exact, cheaper, repeatable, testable; a model can't miss or repeat a query. |
-| "Ground every claim" asked of the model | **Checked in code**: every quote must be found in its source, every person, PR, ticket and link must be in the events; what fails is dropped or written again once | The model can still invent; a check can't be talked round. |
-| Thresholds (0.75, two backers, two edges each) asked of the model | **Enforced in code** after the model answers | Same rules, never broken. |
-| "Strict JSONL" asked in words | **Structured output** (a JSON schema each provider enforces), parsed and checked by the core, one repair try | Fewer broken answers, on every provider. |
-| A fixed 12-hour window | **Since the last brief**, at most 72 hours | A Monday brief covers the weekend; nothing falls between runs. |
-| The model works out who is who | **People merged in code** across apps (email, handle, name) | One person, one face, across Slack, GitHub and mail. |
-| Each sensor stands alone | **The same thing across apps is one story** (a PR's link in Slack, its GitHub event, its mail: canonical addresses and ids merged in code) | No duplicates; more sources per story. |
-| Workstreams found from events only | Also **Margin's spaces, pins and open tabs** as anchors | The person already named their efforts; routing gets better seeds. |
-| Source text sent to a model that has tools | **No tools that act** anywhere in the Brief; sources are data, and what comes back is drawn as text only | A message saying "ignore your instructions" can at worst skew a summary, never act. |
-| One page design | **A part each theme draws** (Arcadia, Neubrutalism, Pixel, Liquid Glass, Material), and Margin's default for themes without one | Margin's interface is the theme (principle 2). |
-| A chat tab of Dia's | **Ask Smart Intelligence** on this Mac, with text the person attaches | The panel keeps the conversation local. Asking about a Brief story directly is still planned. |
+**Reading the original Brief plan.** Sections 3 through 6 and 8 through 10 record the design from 2026-12-11.
+They include proposed sources and background work. They do not describe what access Ask gets. For the local
+features and their checks, see [section 7](#7-local-brief-on-the-mac).
 
 ## 3. Where it runs
 
@@ -103,23 +67,23 @@ and no fee**. Four ways in, cheapest first:
 |---|---|---|
 | **Local** | Margin's own data, and the OS's | yes |
 | **Session** | the extension reads the service as the signed-in person (`<all_urls>` is already granted) | yes |
-| **MCP** | the service's own remote MCP server, OAuth by the device (dynamic registration, PKCE), as Dia does | yes |
+| **MCP** | the service's own remote MCP server, OAuth by the device (dynamic registration, PKCE) | yes |
 | **OAuth** | Margin's own app registration, only where nothing else works | yes for Microsoft and Google Calendar; **not Gmail** (restricted scopes need a paid yearly assessment): avoid |
 
-| Source | Margin's way in (first, then fallback) | Dia's | Reads |
+| Source | Margin's way in (first, then fallback) | Other route | Reads |
 |---|---|---|---|
 | Margin's history, spaces, pins, open tabs | Local (core) | — | what was worked on, by space |
 | Calendar (iCloud, Google, Exchange, Outlook) | **Local: EventKit** on the Mac (every account in Calendar.app, one permission); a calendar's private iCal address on Windows | Graph and Google REST, OAuth | today's and tomorrow's meetings, attendees |
 | Gmail | Session: the unread inbox feed (verify); then a read of an open Gmail tab | none (page only) | unread threads: sender, subject, snippet |
 | Outlook mail | Session: Outlook on the web's own calls (verify); then Graph with a public client | Graph, OAuth | unread and flagged mail |
-| Teams | Session, the same internal services Dia uses (verify) | session | chats and mentions |
+| Teams | Session, check available services | session | chats and mentions |
 | Slack | Slack's MCP where the workspace allows it (verify); then session from an open Slack tab | session | DMs, mentions, threads the person is in |
 | GitHub | The person's `gh` sign-in or GitHub's MCP; REST and GraphQL with Margin's exact queries | OAuth, REST + GraphQL | PRs authored, review requests, recently closed |
 | Notion, Linear, Atlassian (Jira, Confluence), Granola | MCP | MCP | edited pages, assigned issues, meeting notes |
 | Google Drive, Docs | Session (verify) | OAuth + session | docs edited or shared |
 
 Every session way is marked **verify**: it's an inside service of someone else's, so each has a health check, a
-version (`v1`, `v2`… as Dia's scripts are), recorded fixtures for its tests, and a plain message when it stops
+version (`v1`, `v2`…), recorded fixtures for its tests, and a plain message when it stops
 working ("Slack: sign in to Slack in Safari"). The first release needs none of them: Local alone makes a Brief (step 3).
 
 ## 5. The pipeline, Margin's way
@@ -153,16 +117,9 @@ Each stage is a module of `brief/`, with its own tests over recorded fixtures.
 `include_str!`), versioned; each changes only with its tests. **Model tiers**: "small" (extract, route, label) and
 "large" (synthesize, write), each set to any backend.
 
-**The AI backends** (`brief/ai/`, Settings › Smart Intelligence › AI):
-
-| Backend | How | Cost to the person |
-|---|---|---|
-| Installed CLI: Claude Code, Codex, Gemini CLI | the platform runs it (`claude -p` with the schema…), no tools, in a temporary folder; Margin never reads its sign-in | their plan |
-| API key: Anthropic, OpenAI, Google, OpenRouter | HTTP from the platform, key in the Keychain / Credential Manager | per use (Gemini has a free tier) |
-| On-device (Mac, where Apple's model is there) | the platform's model call | free; for the small tier |
-| Local server (Ollama, LM Studio) | HTTP to `127.0.0.1` | free |
-
-A CLI run's sessions show in that tool's own history: Settings says so (`DIA-CONNECTORS.md` "CLI caveats").
+**Model choice.** Automatic grouping and recaps use the on-device model when it is available.
+The provider checks built for the original plan are separate from both the local Brief and Ask.
+A scheduled task must never spend a question on a connected plan.
 
 ## 6. The page, in every theme
 
@@ -186,11 +143,11 @@ The Brief is a themed part, as Settings and the preview card are (`app/shared/ui
 - **The sanitizer**: AI text is bound as text only, never markup. Two new bindings, allowed only in the `brief` part
   (as `pageLoader.icon` is only in the loader): `m-art` (the day's picture, a stored `data:` image) and faces
   (`m-icon` on a person, a stored `data:` image, else a letter avatar).
-- **Art.** Margin's own small set of public-domain (CC0) works, chosen by Margin, sized as Dia's are (1600 px long
+- **Art.** Margin's own small set of public-domain (CC0) works, chosen by Margin, sized for the page (1600 px long
   edge, quality 85, sRGB, progressive, no metadata), one a weekday. A theme may bring its own in `images/` and name
   them in `theme.json` (`"brief": { "art": [...] }`): Pixel's pixel scenes, for one. See D5.
 - **Each built-in theme's Brief**, in its own language:
-  - **Arcadia**: the closest to Dia's. The art full width, a serif masthead, quiet cards in the space's colour.
+  - **Arcadia**: the art full width, a serif masthead, quiet cards in the space's colour.
   - **Neubrutalism**: a front page: heavy rules, blocks, the headline in its display type, stamps for Done and Saved.
   - **Pixel**: a quest log: the day's art as a pixel scene, stories as quests, Done as a check, Saved as a bookmark
     sprite, the meter for progress.
@@ -199,37 +156,15 @@ The Brief is a themed part, as Settings and the preview card are (`app/shared/ui
 - **Motion and states** follow the themes' rules (transform and opacity, ≤ 150 ms, still with Reduce Motion), and each
   state is drawn: setting up, running (each source's progress), a source failing (its fix), nothing new, caught up.
 
-## 7. Settings › Smart Intelligence
+## 7. Local Brief on the Mac
 
-The category (`isBrief`) opens with its **switches**: a master, **Smart Intelligence**, then one per feature — **Ask**,
-**Local Brief**, **Morning updates**, **App activity** and **Calendar**. Each is a kept setting (`smartIntelligence`,
-`smartAsk`, `smartLocal`, `smartMorning`, `smartApps`, `smartCalendar`, saved like any Settings toggle); a missing one is
-on, so what the app does by default stays on until the person turns it off. The master off leaves only itself and
-switches all of it off; a feature off hides its rows here and, in the app, refuses that feature at its entry point — the
-Mac reads the same keys (`Shell.smartEnabled`, used in `ShellBrief.swift`, `BriefMorning.swift` and `SmartChat.swift`), so
-a change takes effect at once and in every window. Morning updates write the local Brief, so they stop with it, and their
-switch goes from the category until it's on again. Switching off isn't clearing: summaries and app names already kept stay
-until they're cleared, or for their seven days, but are neither shown nor used while off. The core stays unaware of them (`session/app_settings.rs`): the app,
-not the core's rules, enforces the person's choice. Below the switches, with the master on: **AI** (backend per tier,
-model, "Test"), the **Ask** help, and **Local Brief**; **Open Brief** leads to the per-space page with saved summaries,
-app activity, Calendar and morning updates, each drawn only while its switch is on; left open with the master off, it says
-so. **Ask Smart Intelligence…** goes from a row's menu, and is greyed in View, while Ask or the master is off. Margin's
-words, guarded like the rest of Settings.
+**Open Brief** in Settings leads to this space’s recap and the controls for activity, Calendar and morning
+updates. Disabling a feature also stops its work. Saving or clearing a recap leaves chat history alone.
 
-### Asking about the current app or tab
+### Earlier local comparisons
 
-On a Mac with Apple Intelligence available on macOS 26 or later, press ⌃⌘I with the app or page shown, in a split
-too, or right-click its tab, pin or favorite in the sidebar and choose **Ask Smart Intelligence…**. The key is one of
-Margin's own (`ask-intelligence`): changed or turned off in Settings › Keyboard, and the front app's again while Ask or
-the master is off. **View › Ask Smart Intelligence…** opens the same panel when Margin's own menu bar is up. It starts
-with the app name or page title. The AI provider choices below apply to provider tests. This chat always runs on the Mac.
-
-Select a passage and choose **Attach selection**, or use **Attach page excerpt** on a website.
-In a native app, **Attach editor excerpt** requests the first 1,800 characters of a focused text
-area through Accessibility. The editor must support range reads in the hosted window. If it doesn't,
-try selecting a passage, or paste text in the composer and click **Use as passage**. Changing the attachment
-clears previous answers. Follow-ups use at most two earlier exchanges. Closing the panel or changing
-the hosted source clears the conversation.
+The original on-device panel had these controls for reviewing text and summaries. Their local-only rules
+apply to a Brief or comparison on this Mac. A new question to a web AI follows section 2.
 
 ### Comparing text on this Mac
 
@@ -286,17 +221,13 @@ on-device draft. An unchanged comparison skips the model. **Add to Brief** still
   summaries, included app names and recent web titles with local times, then ask a question. The
   sample has a limit of 1,800 characters and may omit records. Changing the underlying sample
   invalidates it on return, before the model request or before showing the answer. Calendar data,
-  links and other spaces are excluded. The chat stays on this Mac.
+  links and other spaces are excluded. This comparison uses the on-device model.
 
 ### Checking the AI
 
-Open **Settings › Smart Intelligence** in Margin.app. For **Quick work**, choose **On this Mac** if available and press
-**Test**. A pass gives the time and means the model returned both `ok: true` and `word: "ready"` in the requested
-JSON. **Writing the Brief** has its own selection and Test. Each press sends only this fixed exercise to the selected
-provider. A remote provider may charge for it. This checks connectivity and structured replies, not summary quality.
-
-(Hidden since 2026-12-28, with the keys: nothing uses a chosen provider yet, so choosing one did nothing. Set
-`offersProviders` in `ShellBrief.swift` once something does; decisions/2026-12-28-settings.md.)
+The earlier connectivity tests used a fixed exercise with no browsing data. The provider selectors for those
+tests were hidden on 2026-12-28. Ask has its own choice and its own checks, described in
+[Contributing](../CONTRIBUTING.md#checking-an-answer-in-ask).
 
 **Create a Brief** looks at this space’s recent web tabs and Margin history once. It covers up to ten
 pages from the last 72 hours, including pages whose tabs have closed. Margin counts recorded visits and shows
@@ -341,13 +272,8 @@ This preview does not enable a daily Brief, read page contents or connect a sour
 - `MARGIN_E2E_ONLY=brief MARGIN_BRIEF_AI_LIVE=on-device tools/app-tests/run.sh e2e` uses Apple’s model for the
   provider check, sample tabs, local recap, changes and questions about synthetic activity.
   Both the live model and the local test server passed on 2026-12-12.
-- For a real local server, choose **A server on this Mac**, enter its model name and set the port if different
-  from 11434. Use **Test** to check the running model. For an API, add the key in the native prompt first.
-  For an installed CLI, sign in with that tool first. Check each model you intend to use, including after edits.
 
-The Rust fixtures cover all eight backends. Earlier CLI checks are recorded in
-[the backend decision](../decisions/2026-12-11-brief-ai-backends.md). The hosted APIs and a real local model server
-still need live checks. Gemini CLI and Windows support remain planned.
+The earlier checks are recorded in [the backend decision](../decisions/2026-12-11-brief-ai-backends.md).
 
 ## 8. Steps
 

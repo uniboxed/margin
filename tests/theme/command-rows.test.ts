@@ -209,6 +209,27 @@ for (const [engineName, engine] of ENGINES) {
             assert.deepEqual((await ev(() => T.rtPalettePicks())).at(-1), ['new window', 'cmd:new-window'], 'what was typed and the row: for the core to learn');
           });
 
+          await t.test(`${scheme}: a private window by command and a private search never teach the command bar`, async () => {
+            const picks = await ev(() => T.rtPalettePicks());
+            for (const [query, key, payload] of [['incognito', 'Enter', {}], ['secret search words', 'Shift+Meta+Enter', { query: 'secret search words' }]] as const) {
+              await open();
+              await page.keyboard.type(query);
+              const wanted = key === 'Enter' ? 'cmd:private-window' : 'go';
+              // A one-word alias can follow the search row. Select the command before pressing Return.
+              await page.waitForFunction(([id, text]) => {
+                const palette = (window as any).__rt.runtime.vm.palette;
+                return palette.query === text && palette.rows.slice(0, 2).some((r: { id: string }) => r.id === id);
+              }, [wanted, query], { timeout: scaled(3000) });
+              if (await ev(() => (window as any).__rt.runtime.vm.palette.selected) !== wanted) await page.keyboard.press('ArrowDown');
+              await page.waitForFunction((id) => (window as any).__rt.runtime.vm.palette.selected === id, wanted, { timeout: scaled(3000) });
+              await ev(() => T.rtSentClear());
+              await page.keyboard.press(key);
+              await page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open, null, { timeout: scaled(3000) });
+              assert.deepEqual((await ev(() => T.rtSent())).filter(([type]) => type === 'private.open'), [['private.open', { windowId: 1, ...payload }]]);
+              assert.deepEqual(await ev(() => T.rtPalettePicks()), picks);
+            }
+          });
+
           assert.deepEqual(errors, []);
           await ev(() => T.unmountRuntime());
           await context.close();

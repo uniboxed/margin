@@ -396,14 +396,21 @@ function withSplits<T, S>(tabs: readonly T[], keyOf: (t: T) => string, splits: r
   return rows;
 }
 
+/** Windows in the session only. The sidebar and its keys see the same rows in the same order. */
+export function privateWindows(state: State, spaceId: string) {
+  type WindowRow = { id: string, name?: unknown, browser?: unknown, app?: unknown, spaceId?: unknown, active?: unknown, private?: unknown };
+  const all = (state as { private?: WindowRow[] }).private;
+  return Array.isArray(all) ? all.filter((p) => p && typeof p.id === 'string' && p.spaceId === spaceId) : [];
+}
+
 // ⌘⌥↓ / ⌘⌥↑: the next/previous-tab keys' line, every row the sidebar has for the space shown, from its top to its
 // bottom: the favorites as their grid reads, the pins as they're drawn (a folder's own where the folder stands, one in it
-// the same, a closed one's too: the one stood on shows under it, `item.peek`), then the tabs with the splits among them
+// the same, a closed one's too: the one stood on shows under it, `item.peek`), then the private windows and the tabs with their splits
 // (withSplits). A row whose page isn't open is a stop as well: landing on it opens it, as a click on it does.
 /** A row of the line. */
 export type Stop = {
-  /** What it is, and what its click takes (favorite.open, pin.open, tab.activate): a split's, its pane used last. */
-  kind: 'favorite' | 'pin' | 'tab', id: string | number,
+  /** What it is, and what its click takes (favorite.open, pin.open, tab.activate, private.show): a split's, its pane used last. */
+  kind: 'favorite' | 'pin' | 'tab' | 'private', id: string | number,
   /** The same row before and after its page opens. */
   key: string,
   /** The pages it stands for (a split: its panes), open ones by their tab, the others by their kept tab. */
@@ -439,6 +446,9 @@ function tabLine(state: State, windowId: number, currentTabId: number | string |
   return [
     ...v.favorites.map((f): Stop => ({ kind: 'favorite', id: f.id, key: `favorite:${f.id}`, tabs: pages(f.tabId, (k) => k.favoriteId === f.id, f.rootUrl), open: f.tabId != null, hidden: false })),
     ...v.pins.map((p): Stop => ({ kind: 'pin', id: p.id, key: `pin:${p.id}`, tabs: pages(p.tabId, (k) => k.pinnedBy === p.id && k.spaceId === v.spaceId, p.rootUrl), open: p.tabId != null, hidden: pinsFolded })),
+    // Private windows are open rows in this space only. Their ids never enter the library.
+    ...privateWindows(state, v.spaceId)
+      .map((p): Stop => ({ kind: 'private', id: p.id, key: `private:${p.id}`, tabs: [p.id], open: true, hidden: false })),
     ...withSplits(v.tabs, (t) => String(t.id), splits, (g) => g.panes.map(String)).map((r): Stop => ('panes' in r
       ? { kind: 'tab', id: r.panes.reduce((a, b) => (used(b) > used(a) ? b : a)), key: `split:${r.id}`, tabs: r.panes, open: r.panes.every((id) => typeof id === 'number'), hidden: false }
       : { kind: 'tab', id: r.id, key: `tab:${('mid' in r && r.mid) || r.id}`, tabs: [r.id], open: typeof r.id === 'number', hidden: false })),
@@ -550,6 +560,7 @@ const isSettingsPage = (url: unknown) => typeof url === 'string' && /^margin:\/\
 
 function iconFor(state: State, item: { url?: string, favIconUrl?: string, target?: unknown } | null | undefined) {
   if (isSettingsPage(item?.url)) return SETTINGS_ICON;
+  if (/^margin:\/\/start\/?$/i.test(item?.url ?? '')) return 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iOCIgZmlsbD0iIzY1NTFkMCIvPjxyZWN0IHg9IjUiIHk9IjYiIHdpZHRoPSIyMiIgaGVpZ2h0PSIyMCIgcng9IjQiIGZpbGw9IndoaXRlIi8+PHBhdGggc3Ryb2tlPSIjNjU1MWQwIiBzdHJva2Utd2lkdGg9IjIiIGQ9Ik0xMiA2VjI2Ii8+PC9zdmc+';
   if (/^margin:\/\/brief\/?$/i.test(item?.url ?? '')) return BRIEF_ICON;
   if (/^margin:\/\/themes\/?$/i.test(item?.url ?? '')) return THEMES_ICON;
   const app = appOfItem(item);

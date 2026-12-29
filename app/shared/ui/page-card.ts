@@ -4,8 +4,8 @@
 // the page's card (runtime.ts) and for a split's pane's box (behaviors/split.ts), in every theme. Pure: no DOM.
 import type { PageBrowser } from './platform.ts';
 
-/** What the button does (runtime.ts `runCard`): the item asked for again, its window brought back or taken in, its browser asked to quit or shown, Settings › Browser, or what macOS has in the way opened. */
-export type CardAction = 'retry' | 'restore' | 'take' | 'quit' | 'show' | 'setup' | 'fix';
+/** What the button does (runtime.ts `runCard`): the item asked for again, its window brought back or taken in, its browser asked to quit or shown, Settings › Browser, what macOS has in the way opened, or a private window's row taken away or one opened outside Margin. */
+export type CardAction = 'retry' | 'restore' | 'take' | 'quit' | 'show' | 'setup' | 'fix' | 'dismiss' | 'outside';
 export type PageCard = {
   /** What happened, a line in the theme's own card. */
   label: string,
@@ -13,6 +13,8 @@ export type PageCard = {
   detail: string,
   button: string,
   action: CardAction | null,
+  /** A second button beside it, for the few cards with two things to do. */
+  other: { label: string, action: CardAction } | null,
   /** The browser it's about, and the core's why, for the button. */
   browser: string | null, why: string,
 };
@@ -35,7 +37,7 @@ export const slowWords = (browser: PageBrowser | null) => `${browser ? browser.n
 
 export function pageCard({ state, name, browser = null, why, restorable = false, activates = false }: CardFacts): PageCard {
   const code = why ?? '';
-  const card = (label: string, detail = '', button = '', action: CardAction | null = null): PageCard => ({ label, detail, button, action, browser: browser?.id ?? null, why: code });
+  const card = (label: string, detail = '', button = '', action: CardAction | null = null, other: PageCard['other'] = null): PageCard => ({ label, detail, button, action, other, browser: browser?.id ?? null, why: code });
   const app = name || 'This app';
   if (state === 'minimized') {
     return restorable ? card(`${app} is minimized.`, '', 'Show It Here', 'restore') : card(`${app} is minimized and can’t be shown here.`);
@@ -51,8 +53,8 @@ export function pageCard({ state, name, browser = null, why, restorable = false,
   const failed = (detail: string) => card(name ? `Couldn’t open “${name}”` : 'Couldn’t open it', detail, 'Try Again', 'retry');
   const b = browser?.name ?? '';
   switch (code) {
-    case 'accessibility': return card('Margin needs Accessibility to show your apps and pages.', 'In Privacy & Security › Accessibility, turn on Margin.', 'Open System Settings', 'fix');
-    case 'protection': return card('Margin needs your permission to show your apps and pages.', 'In Privacy & Security, allow Margin under System & App Protection Override.', 'Open System Settings', 'fix');
+    case 'accessibility':
+    case 'protection': return card('Margin needs your permission to show your apps and pages.', 'In System Settings, allow Margin to place windows for every app.', 'Open System Settings', 'fix');
     case 'off':
       if (browser?.tabbed) return card(`Margin is turned off in ${b}.`, `Turn it on in ${b}’s Extensions settings, and this page opens.`, `Turn On in ${b}…`, 'fix');
       return card(`Margin is turned off in ${b || 'your browser'}.`, 'Turn it on there to see its pages here.', `Set Up ${b || 'Browser'}…`, 'setup');
@@ -64,6 +66,13 @@ export function pageCard({ state, name, browser = null, why, restorable = false,
     case 'ended': return failed(browser ? `${b} quit while it was starting.` : 'It quit while it was starting.');
     case 'window': return failed(browser ? `${b} didn’t open a window for it.` : 'It didn’t show a window.');
     case 'silent': return failed(browser ? `${b} is open, but Margin in it didn’t answer.` : '');
+    // A private window's (margin-core session/private.rs `why`): never a normal one in its place, never another browser's.
+    case 'privateOff': return card(`Private windows are turned off in ${b}.`, 'This is usually set by whoever manages this Mac.', 'OK', 'dismiss');
+    case 'privateLimited': return card(`${b} doesn’t allow private windows now.`, 'Screen Time can turn them off.', 'Open Screen Time', 'fix', { label: 'OK', action: 'dismiss' });
+    case 'privateAddress': return card('This page can’t open in a private window.', '', 'OK', 'dismiss');
+    case 'privateNone': return card(`${b} didn’t open a private window.`, '', 'Try Again', 'retry');
+    case 'privateSetUp': return card(`${b} needs one step first.`, '', 'Show in Settings', 'setup');
+    case 'privateOutside': return card(`${b} is open outside Margin`, `A private window can open there, or quit ${b} to have it here.`, `Open in ${b}`, 'outside', { label: `Quit ${b} and Try Again`, action: 'quit' });
     case 'profile': return failed(`Open this space’s profile in ${b || 'your browser'} once first.`);
     default: return failed('');
   }

@@ -11,11 +11,13 @@
 //!   kept too when the page gives it words of its own (`undo: { words, group? }`): several requests with the same
 //!   `group` are one change, undone together.
 //! - **What it says** (`words`): what the toast shows. Empty for a change whose result is in sight or has its own way
-//!   back (a row dragged in its list; one page closed, ⇧⌘T's): no toast, ⌘Z all the same.
+//!   back (a row dragged in its list; a space renamed; one page closed, ⇧⌘T's): no toast, ⌘Z all the same.
 //! - **Closed pages** come back as rows that aren't open, in their places, and only the one that was in front is shown.
 //!   A page brought back meanwhile (⇧⌘T, the Library) isn't brought back twice.
 //! - **A tab the change made and that's been opened**, by it or since, stays, with its page: only one never opened goes.
 //! - **A page that's a pin's or favorite's** doesn't come back when that one has been opened again since: it has its page.
+//! - **A theme's or a setting's change** isn't one of the rules': it's kept as what its own list takes it back with
+//!   (library/changes.rs `own_back`), so ⌘Z switches off the very row the list shows.
 
 use super::*;
 use crate::library::state::{Folder, state_of};
@@ -53,8 +55,11 @@ pub const TAKEN: &[&str] = &[
     "renameFavorite",
     "renameFolder",
     "renamePin",
+    "renameSpace",
     "renameTab",
     "setFolderIcon",
+    "setSpaceProfile",
+    "setSpaceTheme",
     "swapSplit",
     "toggleSplitAxis",
     "unpin",
@@ -81,6 +86,8 @@ struct Entry {
     /// The item that was in front in that window's space.
     front: Option<String>,
     records: Vec<Record>,
+    /// A change of a theme or a setting: its own way back.
+    own: Option<Value>,
 }
 
 /// The changes that can be undone, the last one last.
@@ -130,10 +137,28 @@ impl Undo {
                 }
             }
             e.at = at;
+            // (Taken back meanwhile by the page itself, as Edit Theme Color's own ⌘Z does: nothing left of it to undo.)
+            if e.records.iter().all(|r| same(r.before.as_ref(), r.after.as_ref())) {
+                self.entries.pop();
+            }
             return;
         }
+        let records = records.collect();
+        self.push(Entry { id: 0, window, words, group, at, front, records, own: None });
+    }
+
+    /// A change of a theme or a setting, just done. One that goes on with the last (a dragged slider: the same row) is
+    /// that one.
+    pub fn keep_own(&mut self, own: Value, words: &str, window: Option<&Value>, at: f64) {
+        self.entries.retain(|e| e.own.as_ref() != Some(&own));
+        let window = window.filter(|w| w.is_i64()).cloned().unwrap_or(Value::Null);
+        let words = words.to_owned();
+        self.push(Entry { id: 0, window, words, group: None, at, front: None, records: Vec::new(), own: Some(own) });
+    }
+
+    fn push(&mut self, e: Entry) {
         self.last += 1;
-        self.entries.push(Entry { id: self.last, window, words, group, at, front, records: records.collect() });
+        self.entries.push(Entry { id: self.last, ..e });
         if self.entries.len() > KEPT {
             self.entries.remove(0);
         }
@@ -169,7 +194,8 @@ impl Undo {
     }
 
     /// The last change undone (or the one the payload's `id` or `group` names), on the library as it is now (`s`, its
-    /// `values`): one with nothing left to put back is passed over. Its result: null when nothing was undone.
+    /// `values`): one with nothing left to put back is passed over. `own` takes back a theme or setting through
+    /// its list. The result is null when nothing was undone.
     pub fn perform(
         &mut self,
         s: &LibState,
@@ -177,6 +203,7 @@ impl Undo {
         payload: &Value,
         now: f64,
         compare: &dyn LocaleCompare,
+        own: &dyn Fn(&Value) -> Option<Vec<Change>>,
     ) -> Outcome {
         let empty = Map::new();
         let p = payload.as_object().unwrap_or(&empty);
@@ -195,7 +222,8 @@ impl Undo {
             };
             let Some(e) = at.map(|i| self.entries.remove(i)) else { break };
             let mut next = put_back(s, &e, values, &cx);
-            if next.is_none() && named.is_none() {
+            let besides = e.own.as_ref().and_then(own);
+            if next.is_none() && besides.is_none() && named.is_none() {
                 continue;
             }
             if let (Some(after), Some(front)) = (&next, front_again(s, &e, &cx))
@@ -204,7 +232,8 @@ impl Undo {
                 cx.push(item_request("activateTab", cx.window_id(), &k));
                 next = Some(used(after, front, cx.win().as_deref(), now));
             }
-            let changes = next.map_or_else(Vec::new, |after| diff(s, &after));
+            let mut changes = next.map_or_else(Vec::new, |after| diff(s, &after));
+            changes.extend(besides.into_iter().flatten());
             let result = if changes.is_empty() { Value::Null } else { json!({ "id": e.id }) };
             return Outcome { ok: true, result, error: None, changes, requests: cx.requests };
         }

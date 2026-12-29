@@ -85,6 +85,7 @@
 .arcadia.carbon .margin-sidebar .icon svg.k-i { width: 16px; height: 16px; opacity: 1; }
 :where(.carbon) .margin-sidebar .icon:hover { background: var(--c-press); }
 :where(.carbon) .margin-sidebar .icon:active { background: var(--c-strong); }
+:where(.carbon) .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 :where(.carbon) .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 :where(.carbon) .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 40px; }
 :where(.carbon) .margin-sidebar :is(.icon, .row-sound, .pin-home, .scroll-jump, .clear):focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
@@ -106,7 +107,7 @@
 :where(.carbon) .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > :is(.title, .icon, .cell-site) { display: none; }
 
 /* Clear: a ghost button at the end of Today's heading, while the pointer is in the sidebar. */
-:where(.carbon) .margin-sidebar .clear { position: absolute; top: 0; right: 0; bottom: 1px; display: none; align-items: center; height: auto; padding: 0 16px; border-radius: 0; background: var(--c-sel); color: var(--c-link); font: 400 14px/18px var(--k-font); }
+:where(.carbon) .margin-sidebar .clear { position: absolute; top: 0; right: 0; bottom: 1px; display: none; align-items: center; height: auto; padding: 0 16px; border-radius: 0; background: var(--k-clear, var(--c-sel)); color: var(--c-link); font: 400 14px/18px var(--k-font); }
 :where(.carbon) .margin-sidebar:hover .clear, .arcadia:where(.carbon).m-dragging .margin-sidebar .clear, :where(.carbon) .margin-sidebar .clear:focus-visible { display: flex; }
 .arcadia:where(.carbon).m-dragging .margin-sidebar .clear { pointer-events: none; }
 :where(.carbon) .margin-sidebar .clear:hover { background: var(--c-selh); }
@@ -166,7 +167,7 @@
 :where(.carbon) .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: 0; width: 4px; pointer-events: none; }
 :where(.carbon) .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; width: 4px; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px); background: var(--c-strong); opacity: 0; transition: opacity 150ms var(--c-std); }
 :where(.carbon) .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: 1; transition-duration: 70ms; }
-:where(.carbon) .margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, :where(.carbon) .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+:where(.carbon) .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
 @media (prefers-reduced-motion: reduce) { :where(.carbon) .margin-sidebar :is(.tab, .pin, .folder), :where(.carbon) .folder-caret.k-i, :where(.carbon) .margin-sidebar .title-chevron svg.k-i, :where(.carbon) .margin-sidebar .tab-scroller::before { transition: none; } }
 
 /* Starting, with nothing known yet: Carbon's skeleton rows, still. */

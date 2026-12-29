@@ -1,4 +1,4 @@
-/* The spaces are drives: C: D: E:, the one in front lit. Too many for the row: the letters alone. */
+/* The spaces are drives: C: D: E:, past Z: a number, the one in front lit. Too many for the row: the letters alone. */
 :where(.dos) .spaces { flex: none; display: flex; height: 20px; margin: 0 2px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
 :where(.dos) .chip { flex: none; box-sizing: border-box; min-width: 0; height: 20px; margin: 0; padding: 0; border: 0; background: none; color: var(--d-ink); font: inherit; text-align: left; white-space: nowrap; }
 :where(.dos) .chip-face { display: flex; height: 20px; }
@@ -14,20 +14,15 @@
 :where(.dos) .spaces[m-crowded] .chip-face > .colon { flex: none; width: clamp(0px, (100% - 26.5px) * 99, 9px); }
 :where(.dos) .spaces[m-crowded] .chip-face::before { flex: none; }
 :where(.dos) .spaces[m-crowded] .chip-face::after { content: none; }
-/* (The one being made: the next letter.) */
-:where(.dos) .making:nth-child(2) { --i: 1; } :where(.dos) .making:nth-child(3) { --i: 2; } :where(.dos) .making:nth-child(4) { --i: 3; } :where(.dos) .making:nth-child(5) { --i: 4; } :where(.dos) .making:nth-child(6) { --i: 5; }
-:where(.dos) .making:nth-child(7) { --i: 6; } :where(.dos) .making:nth-child(8) { --i: 7; } :where(.dos) .making:nth-child(9) { --i: 8; } :where(.dos) .making:nth-child(10) { --i: 9; } :where(.dos) .making:nth-child(11) { --i: 10; } :where(.dos) .making:nth-child(12) { --i: 11; }
-:where(.dos) .making:nth-child(13) { --i: 12; } :where(.dos) .making:nth-child(14) { --i: 13; } :where(.dos) .making:nth-child(15) { --i: 14; } :where(.dos) .making:nth-child(16) { --i: 15; } :where(.dos) .making:nth-child(17) { --i: 16; } :where(.dos) .making:nth-child(18) { --i: 17; }
-
 .arcadia:where(.dos)[m-starting] .spaces { visibility: hidden; }
 
-/* A drive's whole name, over it, after a moment: one yellow row. */
+/* A drive's whole name, over it, after a moment, on yellow. */
 .arcadia.dos .margin-sidebar .chip-tip {
-  position: absolute; z-index: 6; left: 9px; bottom: 40px; display: flex; gap: 18px; width: auto; max-width: calc(100% - 18px); height: 20px; padding: 0 9px; border-radius: 0;
+  position: absolute; z-index: 6; left: 9px; bottom: 40px; display: flex; width: max-content; flex-wrap: wrap; gap: 2px 18px; max-width: calc(100% - 18px); min-height: 20px; padding: 0 9px; border-radius: 0;
   background: #ffff55; color: #000000; white-space: nowrap; visibility: hidden; pointer-events: none;
 }
 .arcadia.dos .margin-sidebar .chip { position: static; }
-:where(.dos) .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:where(.dos) .tip-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 :where(.dos) .tip-profile { flex: none; color: #555555; }
 :where(.dos) .tip-keys { flex: none; display: flex; }
 .arcadia.dos .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
@@ -49,3 +44,7 @@
 @keyframes dos-receive { to { transform: translateX(72px); } }
 @media (prefers-reduced-motion: reduce) { :where(.dos) .receiving.unsure::before { animation: none; } }
 @container (max-width: 242px) { .arcadia.dos .margin-sidebar .archive { width: 27px; } :where(.dos) .archive > .archive-word { display: none; } :where(.dos) .receiving { left: 2px; right: 2px; } }
+/* Keep the three nav keys together, with Ask beside the Library. */
+.arcadia.dos .line-bottom.asking .archive { width: 27px; }
+.arcadia.dos .line-bottom.asking .archive-word { display: none; }
+.arcadia.dos .line-bottom.asking .receiving { left: 2px; right: 2px; }

@@ -26,7 +26,7 @@ Carouge, drawn for this theme, three faces on a grid of points, so 1 point is 1 
 | The menu bar: File, Edit, Space | the menu bar; each opens a menu Margin has (+, the tab in front, the space) |
 | Sidebar | a folder's window: title, a line of facts ("Tabs: 13", "Pinned: 2", "Folders: 3"), its scroll bar always there |
 | Favorites | a folder seen by icon |
-| Spaces | the window's bottom scroll bar, a box for each between its two arrows; the last box sizes the window |
+| Spaces | the window's bottom scroll bar, a box for each space between its arrows. In a narrow sidebar the arrows sit above Library and New, and the window still resizes from its edge |
 | A space's color | its desktop pattern: eight colors, eight patterns |
 | Page | the document in front: close box (closes the tab), title in six stripes, zoom box (puts the sidebar away) |
 | An empty space | the bare desktop; the zoom box waits at the end of the menu bar |

@@ -64,7 +64,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await key(page, 'ask-intelligence');
         await field.waitFor();
         const [x, y, w, h] = (await box(page))!;
-        assert.deepEqual([w, x + w, y], [360, 1280 - before.right - 8, before.top + 8]);
+        assert.deepEqual([w, x + w], [360, 1280 - before.right - 8]);
+        assert.ok(y >= before.top + 8 && h > 300, 'grows from the foot up to the top inset');
         assert.equal(y + h, 680 - before.bottom - 8);
         await told(page, [x, y, w, h]);
         assert.deepEqual(await insets(page), before);
@@ -108,6 +109,162 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await field.waitFor();
         assert.equal(await page.locator('margin-ask').count(), 1);
         assert.deepEqual(errors, []);
+      });
+
+      await t.test('in a narrow window it takes the width of the page', async () => {
+        await page.setViewportSize({ width: 650, height: 680 });
+        await page.waitForFunction(() => {
+          const { left, right } = (window as any).laidOut.insets;
+          const rect = document.querySelector('margin-ask')!.getBoundingClientRect();
+          return rect.left === left && rect.right === 650 - right;
+        });
+        await told(page, await box(page));
+        await page.setViewportSize({ width: 1280, height: 680 });
+        await page.waitForFunction(() => document.querySelector('margin-ask')!.getBoundingClientRect().width === 360);
+      });
+
+      const say = async (rev: number, ...add: object[]) => page.evaluate(({ rev, add }) =>
+        (window as any).send('ask', { chat: 'first', rev, add }), { rev, add });
+      const last = (type: string) => page.evaluate((type) =>
+        (window as any).requests.filter((r: any) => r.type === type).at(-1)?.payload, type);
+
+      await t.test('a recorded talk streams as text, keeps earlier paragraphs still and asks before opening a link', async () => {
+        await field.fill('where did they go?');
+        await field.press('Enter');
+        assert.equal((await last('ask.send')).text, 'where did they go?');
+        await say(1, { turn: { n: 1, who: 'person', text: 'where did they go?' } }, { turn: { n: 2, who: 'mac', name: 'On This Mac' } });
+        await say(2, { n: 2, words: 'First.\n**Next** ' });
+        const first = await panel.locator('.answer p').first().elementHandle();
+        await say(3, { n: 2, words: '<img src=x> [bad](javascript:stop) [page](https://example.org/)' });
+        await panel.locator('.answer').getByText('javascript:', { exact: false }).waitFor();
+        assert.ok(await first.evaluate((p) => p.isConnected));
+        await say(4, { n: 2, end: 'done' });
+        assert.equal(await panel.locator('img,a').count(), 0);
+        assert.equal(await panel.locator('strong').textContent(), 'Next');
+        await panel.getByRole('button', { name: 'page (example.org)' }).click();
+        await panel.getByRole('button', { name: 'Minimize Ask' }).click();
+        assert.equal(await page.locator('button.ask .answer-dot').count(), 0, 'making a read answer small keeps it read');
+        await panel.getByRole('button', { name: 'Open Ask' }).click();
+        assert.ok(await panel.getByText('https://example.org/').isVisible());
+        await panel.getByText('Cancel').click();
+      });
+
+      await t.test('Escape during work leaves a bar with Stop, then Answer, then the result with its Undo', async () => {
+        await say(5, { turn: { n: 3, who: 'person', text: 'tidy up' } }, { turn: { n: 4, who: 'mac' } }, { doing: 'Reading your tabs…' });
+        await field.press('Escape');
+        const bar = panel.locator('.small');
+        await bar.getByText('Stop').waitFor();
+        assert.match(await bar.innerText(), /Reading your tabs/);
+        const r = (await box(page))!;
+        assert.equal(r[2], 280);
+        assert.ok(r[3] < 70);
+        await told(page, r);
+        const question = { id: 'confirm', kind: 'question', title: 'Close 14 tabs?', state: 'open', main: { words: 'Close 14 Tabs' }, other: { words: 'Cancel' } };
+        await say(6, { n: 4, card: question });
+        await bar.getByText('Answer').click();
+        await panel.getByText('Close 14 Tabs', { exact: true }).click();
+        assert.equal((await last('ask.press')).button, 'main');
+        await say(7, { n: 4, card: { ...question, state: 'done', said: 'Yes' } });
+        await key(page, 'ask-intelligence');
+        await say(8, { n: 4, card: { id: 'done-4', kind: 'done', state: 'open', title: 'Closed 14 tabs', main: { words: 'Undo' } } }, { n: 4, end: 'done' });
+        await page.locator('button.ask .answer-dot').first().waitFor({ state: 'attached' });
+        await bar.getByText('Undo').click();
+        assert.equal((await last('ask.press')).card, 'done-4');
+        await bar.getByRole('button', { name: 'Open Ask' }).click();
+        assert.equal(await page.locator('button.ask .answer-dot').count(), 0);
+        assert.ok(await field.isVisible());
+      });
+
+      await t.test('a question, an earlier talk, the text that went and an error all have a way back', async () => {
+        await page.evaluate(() => (window as any).send('ask', { chat: 'first', rev: 9, add: [], all: {
+          talks: [{ id: 'old', name: 'Yesterday’s tabs' }],
+          turns: [{ who: 'person', n: 5, text: 'help me choose' }],
+          cards: [{ n: 5, card: { id: 'which', state: 'open', kind: 'choice', title: 'Which?', items: [{ text: 'Day' }, { text: 'Night' }], link: { words: 'See What’s Sent', does: { type: 'ask.sent' } } } }],
+        } }));
+        await panel.getByText('Night').click();
+        assert.equal((await last('ask.press')).button, 1);
+        await panel.getByText('See What’s Sent').click();
+        await page.evaluate(() => (window as any).send('ask.sent', { text: '<what was sent>' }));
+        assert.equal(await panel.locator('pre').textContent(), '<what was sent>');
+        await panel.getByText('Done').click();
+        await panel.getByRole('button', { name: 'Earlier talks' }).click();
+        await panel.getByText('Yesterday’s tabs').click();
+        assert.equal((await last('ask.pick')).chat, 'old');
+        await say(10, { turn: { n: 6, who: 'mac' } });
+        await panel.getByRole('button', { name: 'Minimize Ask' }).click();
+        await say(11, { n: 6, end: 'error' }, { n: 6, card: { kind: 'trouble', id: 'err', state: 'open', title: 'The connection stopped.' } });
+        await panel.locator('.small').getByText('Open', { exact: true }).click();
+        assert.ok(await panel.getByRole('heading', { name: 'The connection stopped.' }).isVisible());
+        assert.deepEqual(errors, []);
+      });
+
+      await t.test('Automatic and the AI’s own models are in one menu, thinking only when offered', async () => {
+        const models = [{ id: 'quick', name: 'Small' }, { id: 'large', name: 'Big', thinking: [{ id: 'high', name: 'Highest' }] }];
+        const selected = (model: string) => page.evaluate((row) => (window as any).send('ai', { rows: [row] }), {
+          name: 'One', id: 'one', state: 'ready', chosen: true, model, models,
+        });
+        await selected('');
+        await panel.locator('.pick').click();
+        assert.equal(await panel.getByRole('button', { name: 'Automatic' }).getAttribute('aria-pressed'), 'true');
+        assert.equal(await panel.getByText('Thinking').count(), 0);
+        await panel.getByText('Big', { exact: true }).click();
+        assert.equal((await last('ai.model')).model, 'large');
+        await selected('large');
+        await panel.getByText('Highest').click();
+        assert.equal((await last('ai.model')).thinking, 'high');
+        await selected('gone');
+        assert.ok(await panel.getByText('isn’t listed', { exact: false }).isVisible());
+        await panel.getByText('Done', { exact: true }).click();
+        assert.match(await panel.locator('.pick').innerText(), /One · gone/);
+        assert.deepEqual(errors, []);
+      });
+
+      await t.test('the editor still works with Ask off and holds only a preview, even with the answer late', async () => {
+        const { page, errors } = await open(['themeChanges']);
+        const panel = page.locator('margin-ask .panel');
+        const last = (type: string) => page.evaluate((type) => (window as any).requests.filter((r: any) => r.type === type).at(-1)?.payload, type);
+        await page.evaluate(() => {
+          const w = window as any;
+          w.answer = ({ type, payload }: any) => {
+            if (type === 'theme.look') return new Promise((done) => { w.endLook = () => done({ values: {} }); });
+            if (type === 'theme.changes') return {
+              id: payload.theme, base: 'arcadia', name: null, fields: { warmth: 0, strength: 0, light: 'auto', rows: 'normal' },
+              original: false, turns: [], spaces: [{ id: 'home', name: 'Home' }, { id: 'office', name: 'Office' }],
+              changes: [{ id: 'r1', name: 'Warmer buttons', at: 10, on: true, by: 'asked', wish: 'Make it warmer', parts: [
+                { what: 'warmth', name: 'Warmer colors', on: true }, { what: 'accent', name: 'Gold buttons', on: true, covered: { name: 'Red buttons', row: 'r2' } },
+              ] }],
+            };
+          };
+        });
+        await key(page, 'ask-intelligence');
+        assert.equal(await page.locator('margin-ask,button.ask').count(), 0);
+        await key(page, 'edit-theme');
+        const hold = panel.getByText('Hold to See the Original');
+        await hold.waitFor();
+        assert.equal(await panel.locator('textarea:visible').count(), 0);
+        await hold.press('Space');
+        await page.evaluate(() => (window as any).endLook());
+        assert.equal((await last('theme.look')).to, 'original');
+        assert.equal(await hold.getAttribute('aria-pressed'), 'false');
+        assert.equal(await last('theme.change'), undefined);
+        await panel.getByText('Warmer', { exact: true }).click();
+        assert.deepEqual((await last('theme.change')).parts, [{ what: 'warmth', by: 1 }]);
+        await panel.getByText('Changes', { exact: true }).click();
+        assert.equal(await panel.locator('.tabs .count').textContent(), '1');
+        assert.equal(await panel.locator('.entry .wish').textContent(), '“Make it warmer”');
+        assert.equal(await panel.locator('.day').count(), 1);
+        await panel.locator('.disclose').click();
+        await panel.getByText('Covered by Red buttons').waitFor();
+        await panel.getByRole('switch', { name: 'Gold buttons' }).click();
+        const sent = await last('theme.turn');
+        assert.deepEqual([sent.rows, sent.parts, sent.on], [['r1'], ['accent'], false]);
+        await panel.locator('summary').getByText('More', { exact: true }).click();
+        await panel.getByText('Delete Changes…').click();
+        assert.equal(await last('theme.delete'), undefined);
+        await panel.getByText('Cancel').click();
+        assert.equal(await last('ask.open'), undefined);
+        assert.deepEqual(errors, []);
+        await page.close();
       });
     } finally {
       await browser.close();

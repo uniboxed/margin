@@ -57,3 +57,4 @@
 .arcadia:where(.omarchy):is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-player:is(:hover, :has(:focus-visible)) .mini-card { grid-template-rows: 26px 24px; }
 .arcadia:where(.omarchy):is([data-sidebar="hidden"], [data-sidebar="peek"]) .mini-deck { border: 0; box-shadow: none; }
 .arcadia:where(.omarchy).creating .margin-sidebar .mini-player { display: none; }
+:where(.omarchy) .mini-player:not(:hover, :has(:focus-visible)) .mini-dots .dots { animation-play-state: paused; }

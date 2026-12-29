@@ -13,6 +13,7 @@
 .gray .lib-section:focus-visible { outline: 0; }
 .gray .lib-section:focus-visible .lib-label { outline: 1px dotted var(--words); outline-offset: -1px; }
 .gray .lib-section.active .lib-label { background: var(--navy); color: var(--navy-words); outline: 1px dotted var(--dots); outline-offset: -1px; }
+@media (max-height: 600px) { .gray .lib-rail { gap: 0; padding: 4px; } .gray .lib-section { min-height: 42px; gap: 1px; } }
 .gray .lib-bottom { position: absolute; left: 6px; bottom: 6px; width: 102px; }
 .gray .lib-back { width: 100%; }
 .arcadia.gray .lib-bottom svg.k-i { width: 16px; height: 16px; }

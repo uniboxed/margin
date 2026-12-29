@@ -1,8 +1,9 @@
 /* The map's key: the Library's sign, each space's line as a round badge, New…. */
-/* (Over the player, so that a line's name comes up in front of it.) */
-.crowd .margin-sidebar > .bar { position: relative; z-index: 5; flex: none; display: flex; align-items: center; height: 42px; margin: 0; padding: 0 6px; border-top: 1px solid var(--rule); }
+/* (Over the player, so that a line's name comes up in front of it. --room: 2 px in a sidebar under 226 px, where seven lines need
+   all there is; else 6.) */
+.crowd .margin-sidebar > .bar { --room: clamp(2px, (var(--width) - 225px) * 6, 6px); --gap: calc(var(--room) / 4 + .5px); position: relative; z-index: 5; flex: none; display: flex; align-items: center; height: 40px; margin: 0; padding: 0 var(--room); border-top: 1px solid var(--rule); }
 .crowd .margin-sidebar .bar-button { position: relative; display: grid; place-items: center; }
-.crowd .bar > .bar-button { flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--k-r-field); background: none; color: var(--fg); }
+.crowd .bar > .bar-button { flex: none; width: calc(24px + var(--room)); height: 30px; padding: 0; border: 0; border-radius: var(--k-r-field); background: none; color: var(--fg); }
 .crowd .bar > .bar-button svg { grid-area: 1 / 1; width: 18px; height: 18px; opacity: 1; pointer-events: none; }
 .arcadia.crowd .margin-sidebar .bar > .bar-button::before { content: none; }
 .crowd .bar > .bar-button:is(:hover, [aria-expanded="true"]) { background: var(--hover); }
@@ -15,29 +16,24 @@
 @keyframes crowd-shuttle { from { transform: translateX(0) scaleX(0.4); } to { transform: translateX(60%) scaleX(0.4); } }
 @media (prefers-reduced-motion: reduce) { .crowd .bar .receiving.unsure::before { animation: none; transform: none; } }
 
-.crowd .spaces { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; justify-content: center; }
-.crowd .spaces .chip { position: static; flex: 0 0 34px; width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; background: none; outline: none; }
-.crowd .chip-face { position: relative; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--chip-color, var(--accent)); color: #ffffff; font: 700 13px/22px var(--k-font); font-variant-numeric: tabular-nums; }
+.crowd .spaces { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; justify-content: safe center; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
+.crowd .spaces .chip { position: static; flex: 0 1 34px; width: 34px; min-width: 20px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; background: none; outline: none; }
+/* Leave room for the ring even at the edge of a scrolling row. */
+.crowd .spaces[m-crowded] { --room: 2px; --gap: 1px; }
+.crowd .chip-face { position: relative; display: grid; place-items: center; width: min(22px, 100% - var(--gap) * 2 - 2px); aspect-ratio: 1; border-radius: 50%; background: var(--chip-color, var(--accent)); color: #ffffff; font: 700 13px/16px var(--k-font); font-variant-numeric: tabular-nums; }
 @supports (color: oklch(from red calc(l * 2) 0 0)) { .crowd .chip-face { color: oklch(from var(--chip-color, var(--accent)) calc((0.59 - l) * 1000) 0 0); } }
 .crowd .chip:not(.iconless) .chip-n, .crowd .chip.iconless .chip-icon { display: none; }
-.crowd .chip-icon { font: 12px/22px system-ui, sans-serif; }
-.crowd .chip:hover .chip-face { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--muted); }
-.crowd .chip:active .chip-face { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--fg); }
-.crowd .chip.active .chip-face { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4.5px var(--fg); }
-.crowd .chip:focus-visible .chip-face { box-shadow: 0 0 0 2px var(--ground), 0 0 0 5px var(--t-focus); }
-.crowd .chip.m-drop-into .chip-face { transform: scale(1.2); box-shadow: 0 0 0 2px var(--ground), 0 0 0 5px var(--fg); }
-.crowd .chip.making .chip-face { border: 2px dashed var(--fg); box-shadow: none; background: none; }
-/* (More than fit: the others small stops, on one thin line; the one in front whole.) */
-.crowd .spaces[m-crowded] .chip { flex: 1 1 14px; width: auto; min-width: 0; max-width: 26px; }
-.crowd .spaces[m-crowded] .chip:not(.active) .chip-face { width: 8px; height: 8px; font-size: 0; }
-.crowd .spaces[m-crowded] .chip:not(.active) .chip-face > * { display: none; }
-.crowd .spaces[m-crowded] .chip.active { flex: 0 0 30px; max-width: none; }
-.crowd .spaces[m-crowded] .chip:not(.active):is(:hover, :focus-visible) { flex: 0 0 24px; }
-.crowd .spaces[m-crowded] .chip:not(.active):hover .chip-face { transform: scale(1.4); }
-
+.crowd .chip-icon { font: 12px/16px system-ui, sans-serif; --hair: 0 0 1px currentColor; text-shadow: var(--hair), var(--hair), var(--hair); }
+/* (A gap in the ring, whatever is under it: the ground is clear over a background, and while a space slides in.) */
+.crowd .chip:hover .chip-face { outline: calc(var(--room) / 3) solid var(--muted); outline-offset: var(--gap); }
+.crowd .chip:active .chip-face { outline: calc(var(--room) / 3) solid var(--fg); outline-offset: var(--gap); }
+.crowd .chip.active .chip-face { outline: calc(var(--room) / 2.4) solid var(--fg); outline-offset: var(--gap); }
+.crowd .chip:focus-visible .chip-face { outline: calc(var(--room) / 2) solid var(--t-focus); outline-offset: var(--gap); }
+.crowd .chip.m-drop-into .chip-face { transform: scale(1.2); outline: calc(var(--room) / 2) solid var(--fg); outline-offset: var(--gap); }
+.crowd .chip.making .chip-face { border: 2px dashed var(--fg); outline: 0; background: none; }
 /* A space's name over the key, as a small sign. */
-.crowd .chip-tip { position: absolute; z-index: 6; left: 6px; right: 6px; bottom: calc(100% + 6px); display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 12px); box-sizing: border-box; height: 30px; padding: 0 10px; border-radius: var(--k-r-field); background: var(--t-sign); box-shadow: 0 0 0 1px light-dark(transparent, #3a4049), inset 0 -3px 0 var(--chip-color, var(--accent)), var(--k-shadow); color: #ffffff; font: 600 14px/20px var(--k-font); white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; }
-.crowd .chip-tip .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.crowd .chip-tip { position: absolute; z-index: 6; left: 6px; right: 6px; bottom: calc(100% + 6px); display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; width: max-content; max-width: calc(100% - 12px); box-sizing: border-box; min-height: 30px; padding: 0 10px; border-radius: var(--k-r-field); background: var(--t-sign); box-shadow: 0 0 0 1px light-dark(transparent, #3a4049), inset 0 -3px 0 var(--chip-color, var(--accent)), var(--k-shadow); color: #ffffff; font: 600 14px/20px var(--k-font); white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; }
+.crowd .chip-tip .tip-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .crowd .chip-tip .tip-profile { color: #b4bac3; font-weight: 500; }
 .crowd .chip-tip .tip-keys { display: flex; gap: 2px; }
 .crowd .chip-tip .tip-key { min-width: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 3px; background: #ffffff; color: #14171b; font-size: 12px; line-height: 16px; text-align: center; }

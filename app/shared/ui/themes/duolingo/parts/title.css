@@ -1,6 +1,6 @@
 /* The space's name: a unit's banner, one line of it. Its color is the space's, on an edge of the same; its words are that color's own deepest
    shade, or white on a dark one. */
-.duolingo .margin-sidebar .space-title { --u: var(--space-shown); --on-u: #ffffff; position: relative; flex: none; display: flex; align-items: center; box-sizing: border-box; height: 32px; margin: 0 0 calc(var(--lip) + 5px); padding: 0 0 0 12px; border-radius: 12px; container-type: inline-size; background: var(--u); box-shadow: 0 var(--lip) 0 color-mix(in srgb, var(--u) 80%, #000000); color: var(--on-u); }
+.duolingo .margin-sidebar .space-title { --u: var(--space-color); --on-u: #ffffff; position: relative; flex: none; display: flex; align-items: center; box-sizing: border-box; height: 32px; margin: 0 0 calc(var(--lip) + 5px); padding: 0 0 0 12px; border-radius: 12px; container-type: inline-size; background: var(--u); box-shadow: 0 var(--lip) 0 color-mix(in srgb, var(--u) 80%, #000000); color: var(--on-u); }
 @supports (color: oklch(from red calc(l * 2) 0 0)) { .duolingo .margin-sidebar .space-title { --on-u: oklch(from var(--u) clamp(.2, calc((.6 - l) * 1000), 1) clamp(0, calc((l - .6) * 1000), min(c, .07)) h); } }
 .duolingo .margin-sidebar .space-title .emoji { flex: none; width: 22px; margin-right: 8px; font-size: 18px; line-height: 24px; text-align: center; text-shadow: 0 0 1px, 0 0 1px, 0 0 1px; }
 .duolingo .margin-sidebar .space-title.iconless .emoji { display: none; }

@@ -24,8 +24,8 @@ import { createDrawings } from './drawings.ts';
 import type { DrawnShot } from './drawing.ts';
 import { pictureName, type PictureMode, type PictureShot } from './shots.ts';
 import { themeFacts } from './facts.ts';
-import { themeOptionsPart, type Child, type Props } from './options.ts';
-import { FROM_WORDS, peopleWords, shownThemes, sidesWords, spacesByTheme, STORE_GROUPS, STORE_SORTS, storeThemes, type SpaceUse, type StoreTheme } from './entries.ts';
+import { themeOptionsPart, type Child, type Props, type ResetOptions } from './options.ts';
+import { FROM_WORDS, peopleWords, groupsOf, shownThemes, sidesWords, spacesByTheme, STORE_SORTS, storeThemes, type SpaceUse, type StoreTheme } from './entries.ts';
 
 /** A picture turns once the pointer is still on it this long, or has been on it, moving, for the longer time: one only
  *  passing over, to a card further on, never turns it. */
@@ -45,14 +45,18 @@ type Kept = {
   space: string | null,
   open: string | null, shot: PictureShot, mode: PictureMode | null,
   group: string, find: string, sort: string,
+  /** The group shown before something was typed: what's typed is looked for in every group. Null: nothing typed. */
+  before: string | null,
   /** How far the list, and the theme's page, are scrolled. */
   top: number, pageTop: number,
   turned: string | null, focus: string | null,
   /** The themes being tried, by the space each is drawn in: what that space had before (null: none of its own), and
    *  whether the library says it yet. */
-  trying: Map<string, { theme: string, before: string | null, seen: boolean }>,
+  trying: Map<string, { theme: string, before: string | null, seen: boolean, undo: string }>,
   /** Use in Every Space just pressed: the theme, and what each space it was given to had before. */
-  every: { theme: string, before: [space: string, theme: string | null][] } | null,
+  every: { theme: string, before: [space: string, theme: string | null][], seen: boolean, undo: string } | null,
+  /** A theme's options just put back to its own: what they were, for Undo while its page is open. */
+  reset: ResetOptions | null,
   images: Map<string, HTMLImageElement>,
 };
 const windows = new WeakMap<object, Kept>();
@@ -60,7 +64,7 @@ const keptOf = (host: object): Kept => {
   // (A still drawing, on its way in over the page: as the window has it, its own from there. A picture's element is in one place alone.)
   const window = (host as { stillOf?: object }).stillOf;
   if (window && !windows.has(host)) { const kept = keptOf(window); windows.set(host, { ...kept, focus: null, trying: new Map(kept.trying), images: new Map() }); }
-  if (!windows.has(host)) windows.set(host, { space: null, open: null, shot: 'window', mode: null, group: 'all', find: '', sort: 'margin', top: 0, pageTop: 0, turned: null, focus: null, trying: new Map(), every: null, images: new Map() });
+  if (!windows.has(host)) windows.set(host, { space: null, open: null, shot: 'window', mode: null, group: 'all', find: '', before: null, sort: 'margin', top: 0, pageTop: 0, turned: null, focus: null, trying: new Map(), every: null, reset: null, images: new Map() });
   return windows.get(host)!;
 };
 
@@ -151,11 +155,13 @@ export function installThemeStore(rt: Rt) {
     el.style.setProperty('--m-ti', c.ink);
   };
 
-  const setTheme = (space: string, theme: string | null) => rt.dispatch('space.setTheme', { space, theme }, 'behavior') !== false;
-  function use(t: StoreTheme, space: { id: string, name?: string } | null = target()) {
+  // (`undo`: what ⌘Z takes back in one go, the same for all it's one step of.)
+  const setTheme = (space: string, theme: string | null, undo?: string) => rt.dispatch('space.setTheme', { space, theme }, 'behavior', undo ? { undo: { group: undo } } : undefined) !== false;
+  const oneStep = () => `themes:${Date.now()}:${steps++}`;
+  function use(t: StoreTheme, space: { id: string, name?: string } | null = target(), undo?: string) {
     if (!space || !t.here) return;
     kept.trying.delete(space.id);
-    if (themeOf(spaces().find((s) => s.id === space.id) ?? null) === t.id || setTheme(space.id, t.id)) say(`${nameOf(space)} uses ${t.name} now.`);
+    if (themeOf(spaces().find((s) => s.id === space.id) ?? null) === t.id || setTheme(space.id, t.id, undo)) say(`${nameOf(space)} uses ${t.name} now.`);
     tryBar();
   }
 
@@ -164,12 +170,13 @@ export function installThemeStore(rt: Rt) {
   // window's foot in that space until they keep it or put the one from before back. Each space has its own; one tried in
   // a space not shown brings that space in front, where it's seen. Used in every space, the same bar offers Undo.
   let bar: HTMLElement | null = null;
-  let barSays = '';
+  let barSays = '', steps = 0;
   function tryIt(t: StoreTheme, space = target()) {
     if (!space || !t.here) return;
-    const before = hadBefore(space);
-    if (!setTheme(space.id, t.id)) return;
-    kept.trying.set(space.id, { theme: t.id, before, seen: false });
+    // (Another tried after it, and Put Back, are the same step: put back, there's nothing left for ⌘Z.)
+    const before = hadBefore(space), undo = kept.trying.get(space.id)?.undo ?? oneStep();
+    if (!setTheme(space.id, t.id, undo)) return;
+    kept.trying.set(space.id, { theme: t.id, before, seen: false, undo });
     kept.every = null;
     say(`Trying ${t.name} in ${nameOf(space)}.`);
     if (space.id !== rt.vm?.space?.id) {
@@ -185,7 +192,7 @@ export function installThemeStore(rt: Rt) {
     const was = kept.trying.get(space);
     if (!was) return;
     kept.trying.delete(space);
-    if (!keep) setTheme(space, was.before);
+    if (!keep) setTheme(space, was.before, was.undo);
     tryBar();
     refresh();
   }
@@ -197,8 +204,11 @@ export function installThemeStore(rt: Rt) {
   function useEverywhere(t: StoreTheme) {
     const others = spaces().filter((s) => themeOf(s) !== t.id || kept.trying.has(s.id));
     const before = others.map((s): [string, string | null] => [s.id, hadBefore(s)]);
-    for (const s of others) use(t, s);
-    kept.every = { theme: t.id, before };
+    // A theme tried here is already on this space. Include that first change when ⌘Z puts them all back.
+    const here = target(), trial = here && kept.trying.get(here.id);
+    const undo = trial?.theme === t.id ? trial.undo : oneStep();
+    for (const s of others) use(t, s, undo);
+    kept.every = { theme: t.id, before, seen: false, undo };
     say(`Every space uses ${t.name} now.`);
     tryBar();
   }
@@ -206,7 +216,7 @@ export function installThemeStore(rt: Rt) {
     const was = kept.every;
     kept.every = null;
     // (Not one given another theme since. One the library hasn't told of yet still says what it had.)
-    if (was && !keep) for (const [space, before] of was.before) if (spaces().some((s) => s.id === space) && [was.theme, before].includes(ownOf(space))) setTheme(space, before);
+    if (was && !keep) for (const [space, before] of was.before) if (spaces().some((s) => s.id === space) && [was.theme, before].includes(ownOf(space))) setTheme(space, before, was.undo);
     tryBar();
     refresh();
   }
@@ -218,6 +228,11 @@ export function installThemeStore(rt: Rt) {
       const its = ownOf(id) === t.theme;
       if (!spaces().some((s) => s.id === id) || (t.seen && !its)) kept.trying.delete(id); else t.seen ||= its;
     }
+    // (Taken back with ⌘Z: its Undo has nothing to do any more.)
+    if (kept.every) {
+      const { theme, before, seen } = kept.every, its = before.some(([id]) => ownOf(id) === theme);
+      if (seen && !its) kept.every = null; else kept.every.seen ||= its;
+    }
     const space = spaces().find((s) => s.id === rt.vm?.space?.id);
     const trying = space && kept.trying.get(space.id);
     if (trying) return { of: space.id, words: `Trying ${named(trying.theme)} in ${nameOf(space)}`, back: 'Put Back', keep: 'Keep It', end: (keep: boolean) => endTry(space.id, keep) };
@@ -228,18 +243,36 @@ export function installThemeStore(rt: Rt) {
     const words = now ? `${now.of}:${now.words}` : '';
     // (The bar is over the page's foot: its last line is scrolled clear of it.)
     if (mount) store.classList.toggle('trying', !!words);
-    if (words === barSays && (!words || bar?.isConnected)) return;
+    if (words === barSays && (!words || bar?.isConnected)) return placeBar();
     barSays = words;
     bar?.remove();
     bar = null;
     if (!now) return rt.panelChanged();
     bar = h('div', { 'data-theme-try': '' });
-    bar.style.cssText = 'all:initial!important;position:fixed!important;left:50%!important;bottom:18px!important;transform:translateX(-50%)!important;z-index:2147483000!important;display:block!important;pointer-events:auto!important';
+    bar.style.cssText = 'all:initial!important;position:fixed!important;width:max-content!important;transform:translateX(-50%)!important;z-index:2147483000!important;display:block!important;pointer-events:auto!important';
     panelRoot(bar, rt, 'try-bar', TRY_STYLE).append(h('div', { class: 'try', role: 'group', 'aria-label': now.words, style: `color-scheme:${scheme()}` },
-      h('span', { role: 'status' }, now.words), h('button', { click: () => now.end(false) }, now.back), h('button', { class: 'go', click: () => now.end(true) }, now.keep)));
+      h('span', { role: 'status' }, now.words),
+      h('div', {}, h('button', { click: () => now.end(false) }, now.back), h('button', { class: 'go', click: () => now.end(true) }, now.keep))));
     view.rootElement()?.append(bar);
-    rt.panelChanged();
+    placeBar();
   }
+  /** Centered over the page, clear of the sidebar on either side and the theme's dock, taskbar or row of keys. */
+  function placeBar() {
+    if (!bar) return;
+    const page = view.rootElement()?.querySelector('m-page')?.getBoundingClientRect();
+    const width = Math.round(page?.width || win.innerWidth);
+    const left = Math.round((page?.width ? page.left : 0) + width / 2);
+    const foot = page && page.height > bar.offsetHeight ? win.innerHeight - page.bottom : 0;
+    const at = { left, 'max-width': Math.max(0, width - 24), bottom: Math.max(18, Math.round(foot) + 10) };
+    let moved = false;
+    for (const [key, px] of Object.entries(at)) {
+      if (bar.style.getPropertyValue(key) === `${px}px`) continue;
+      bar.style.setProperty(key, `${px}px`, 'important');
+      moved = true;
+    }
+    if (moved) rt.panelChanged();
+  }
+  rt.listen(win, 'resize', placeBar);
 
   // ---- a card, and its turning over ------------------------------------------------------------------------------
   let pointed: Card | null = null;
@@ -372,10 +405,11 @@ export function installThemeStore(rt: Rt) {
     cards = new Map(list.map((t) => [t.id, makeCard(t)]));
     const grid = h('ul', { class: 'grid', 'aria-label': 'Themes', keydown: arrows });
     const nothing = h('div', { class: 'say', role: 'status' });
-    const groups = h('div', { class: 'groups', role: 'group', 'aria-label': 'Show' }, STORE_GROUPS.map((g) =>
-      h('button', { 'data-group': g.id, 'data-key': `group:${g.id}`, click: () => { kept.group = g.id; kept.top = body.scrollTop = 0; refresh(); } }, g.name)));
+    const offered = groupsOf(list);
+    const groups = h('div', { class: 'groups', role: 'group', 'aria-label': 'Show' }, offered.map((g) =>
+      h('button', { 'data-group': g.id, 'data-key': `group:${g.id}`, click: () => { kept.group = g.id; if (kept.before != null) kept.before = g.id; kept.top = body.scrollTop = 0; refresh(); } }, g.name)));
     const field = h('input', { type: 'search', placeholder: 'Search themes', 'aria-label': 'Search themes', 'data-key': 'find', spellcheck: 'false', autocomplete: 'off', maxlength: 80,
-      input: () => { kept.find = field.value; body.scrollTop = 0; refresh(); } });
+      input: () => { typed(field.value); body.scrollTop = 0; refresh(); } });
     field.value = kept.find;
     const picker = h('select', { 'aria-label': 'The space the theme is for', 'data-key': 'space', change: () => { kept.space = picker.value; refresh(); } });
     const sort = h('select', { 'aria-label': 'Order', 'data-key': 'sort', change: () => { kept.sort = sort.value; refresh(); } }, STORE_SORTS.map((s) => h('option', { value: s.id }, s.name)));
@@ -411,10 +445,17 @@ export function installThemeStore(rt: Rt) {
       const rows = shown.map((t) => cards.get(t.id)!.el);
       if (rows.length !== grid.children.length || rows.some((el, i) => grid.children[i] !== el)) grid.replaceChildren(...rows);
       for (const t of shown) if (drawable(t)) drawInto(cards.get(t.id)!.front, t, 'card');
-      const people = kept.group === 'people' ? peopleWords(features()) : '';
+      const people = kept.group === 'people' && !kept.find.trim() ? peopleWords(features()) : '';
       nothing.hidden = !!shown.length && !people;
-      const words = shown.length ? people : people || (kept.find.trim() ? `No theme matches “${kept.find.trim()}”.` : kept.group === 'used' ? 'No space uses one of these.' : 'No themes here.');
-      if (nothing.textContent !== words) nothing.replaceChildren(h('p', {}, words));
+      // (Looked for in one group alone, chosen since it was typed: what the others have is a press away.)
+      const find = kept.find.trim(), within = find && kept.group !== 'all' ? offered.find((g) => g.id === kept.group)?.name : null;
+      const more = !shown.length && within ? shownThemes(list, { group: 'all', find, used }).length : 0;
+      const words = shown.length ? people : people || (find ? `No theme${within ? ` in “${within}”` : ''} matches “${find}”.` : kept.group === 'used' ? 'No space uses one of these.' : 'No themes here.');
+      const says = `${words}${more}`;
+      if (nothing.dataset.says !== says) {
+        nothing.dataset.says = says;
+        nothing.replaceChildren(h('p', {}, words), more ? h('button', { class: 'b', 'data-key': 'find:all', click: () => { kept.group = 'all'; refresh(); field.focus({ preventScroll: true }); } }, more === 1 ? 'Show the One in Another Group' : `Show ${more} in Other Groups`) : '');
+      }
       drawFoot(foot);
     };
     refresh();
@@ -456,6 +497,19 @@ export function installThemeStore(rt: Rt) {
     next?.closest('.card')?.scrollIntoView({ block: 'nearest' });
   }
 
+  /** What's typed in the search field: looked for in every group; emptied, the group from before is back. */
+  function typed(text: string) {
+    if (text.trim()) { if (kept.before == null) { kept.before = kept.group; kept.group = 'all'; } }
+    else if (kept.before != null) { kept.group = kept.before; kept.before = null; }
+    kept.find = text;
+  }
+  /** The search field, its text selected. */
+  function toFind() {
+    const field = store.querySelector<HTMLInputElement>('input[type=search]');
+    field?.focus({ preventScroll: true });
+    field?.select();
+  }
+
   /** The store closed, as its tab is: the person's back on what they had before it. */
   function doneButton() {
     return h('button', { class: 'b', 'data-key': 'done', click: () => {
@@ -468,9 +522,10 @@ export function installThemeStore(rt: Rt) {
   const drawMode = (el: HTMLElement) => { for (const b of el.children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.mode === mode())); };
 
   // ---- one theme's own page --------------------------------------------------------------------------------------
-  function open(id: string | null) {
+  function open(id: string | null, find = false) {
     const back = kept.open, card = id && !back ? cards.get(id)?.pic : null;
     kept.open = id;
+    kept.reset = null;
     without = '';
     kept.shot = 'window';
     kept.pageTop = 0;
@@ -478,7 +533,8 @@ export function installThemeStore(rt: Rt) {
       if (id) {
         grow(from);
         store.querySelector<HTMLElement>('.one h1')?.focus({ preventScroll: true });
-      } else if (back) cards.get(back)?.cap.focus({ preventScroll: true });
+      } else if (find) toFind();
+      else if (back) cards.get(back)?.cap.focus({ preventScroll: true });
     };
     let from: DOMRect | null = null;
     const now = () => { from = card?.isConnected ? card.getBoundingClientRect() : null; turn(null); };
@@ -584,7 +640,7 @@ export function installThemeStore(rt: Rt) {
     const where = h('section', { 'aria-label': 'Where it’s used' });
     const more = h('div', { class: 'acts more' });
     const shownSpace = () => spaces().find((s) => s.id === rt.vm?.space?.id);
-    const options = t.here ? themeOptionsPart(rt, h, t, { say, tryIt: () => tryIt(t, shownSpace()) }) : null;
+    const options = t.here ? themeOptionsPart(rt, h, t, { say, tryIt: () => tryIt(t, shownSpace()), kept }) : null;
     body = h('div', { class: 'body', tabindex: -1, scroll: () => { kept.pageTop = body.scrollTop; drawings.quiet(); } }, h('article', { class: 'one', 'aria-label': t.name },
       h('div', { class: 'head' }, h('div', {}, h('h1', { tabindex: -1 }, t.name), t.tagline && h('p', {}, t.tagline)), acts), lines,
       h('div', { class: 'stage' }, h('div', {}, shots.length ? [big, h('div', { class: 'strip' }, thumbs.map((x) => x.el), modes)] : h('p', { class: 'say' }, `${noPicture(t).textContent} ${t.here ? '' : 'Try It shows it in your own window.'}`)),
@@ -662,10 +718,10 @@ export function installThemeStore(rt: Rt) {
     const out: HTMLElement[] = [];
     const go = (key: string, label: string, bad = false) => out.push(h('button', { class: bad ? 'b no' : 'b', 'data-key': key, click: () => act(key) }, label));
     if (f?.themeStore && t.here && (t.from === 'copy' || t.from === 'folder')) go(`${THEME_SHARE}${t.id}`, 'Share…');
-    if (f?.themeStore && t.here && t.from !== 'margin') go(`${THEME_EXPORT}${t.id}`, 'Save a Copy…');
+    if (f?.themeStore && t.here && t.from !== 'margin' && t.from !== 'made') go(`${THEME_EXPORT}${t.id}`, 'Save a Copy…');
     if (t.row && t.row.state !== 'yours') go(`${STORE_REPORT}${t.id}`, 'Report…');
     if (t.from === 'folder') go(`${UNLINK_PREFIX}${t.id}`, 'Unlink');
-    if (t.here && t.from !== 'margin') go(`${REMOVE_PREFIX}${t.id}`, 'Remove…', true);
+    if (t.here && t.from !== 'margin' && t.from !== 'made') go(`${REMOVE_PREFIX}${t.id}`, 'Remove…', true);
     el.hidden = !out.length;
     el.replaceChildren(...out);
   }
@@ -699,7 +755,7 @@ export function installThemeStore(rt: Rt) {
     }
   }
   /** What the page is made for: anything else that changes is drawn into it as it stands. */
-  const madeFor = () => { const f = features(); return JSON.stringify([f?.userThemes ?? null, f?.themeStore ?? null]); };
+  const madeFor = () => { const f = features(); return JSON.stringify([f?.userThemes ?? null, f?.madeThemes ?? null, f?.themeStore ?? null]); };
 
   function make(slot: HTMLElement, under: HTMLElement | null) {
     mount = h('div', { 'data-theme-store': '' });
@@ -754,9 +810,20 @@ export function installThemeStore(rt: Rt) {
   function keys(e: KeyboardEvent) {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
     const field = e.target as HTMLInputElement;
-    if (field.type === 'search' && field.value) { e.preventDefault(); field.value = kept.find = ''; refresh(); return; }
+    if (field.type === 'search' && field.value) { e.preventDefault(); field.value = ''; typed(''); refresh(); return; }
     if (kept.open) { e.preventDefault(); open(null); }
   }
+
+  // ⌘F (Ctrl F), wherever the keys are: the search field, back on the list from a theme's page.
+  const macKeys = () => (rt.host.platform as { os?: string } | undefined)?.os !== 'win';
+  function lookFor(e: KeyboardEvent) {
+    if (!mount || e.defaultPrevented || e.isComposing || e.altKey || e.shiftKey || e.code !== 'KeyF' || rt.ui.palette?.open || rt.ui.prompt) return;
+    if (macKeys() ? !e.metaKey || e.ctrlKey : !e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    if (kept.open) open(null, true); else toFind();
+  }
+  rt.listen(rt.container, 'keydown', lookFor);
+  if (rt.host.appWindow && rt.container !== doc) rt.listen(doc, 'keydown', lookFor);
 
   return {
     pointAt,
@@ -764,7 +831,7 @@ export function installThemeStore(rt: Rt) {
     space: () => target()?.id ?? null,
     /** The store asked for, for space `id` (none: the one shown): it opens on its list. */
     aim(id: string | null) {
-      Object.assign(kept, { space: id, open: null, group: 'all', find: '', top: 0, turned: null, focus: null });
+      Object.assign(kept, { space: id, open: null, group: 'all', find: '', before: null, reset: null, top: 0, turned: null, focus: null });
       if (mount) draw();
     },
     afterRender(vm: ViewModel) {

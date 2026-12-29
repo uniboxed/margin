@@ -20,6 +20,8 @@ final class FakeDevWorld: DevHookWorld {
     func devState(done: @escaping (String) -> Void) { done("{}") }
     func devLayout() -> String { "one item" }
     func devCollect() -> String { "asked" }
+    func devPrivate(_ what: String, url: String?) -> String? { hosted.append("private \(what)\(url == nil ? "" : " url")"); return nil }
+    func devPrivates() -> String { "none" }
     func devPicture(watch seconds: Double?, done: @escaping (String) -> Void) { done(seconds.map { "watched \($0) s" } ?? "page shown, page area painted 0 of 81") }
 }
 
@@ -47,6 +49,13 @@ func devHooksTests() {
         check("dev hook: host, on: nothing asked of the shell for a refused one", world.hosted.isEmpty)
         let line = hooks.heard(.host, ["url": "https://example.com/private"])
         check("dev hook: host, on: asked of the shell, the address never in the line", line.contains("refused: not in the fake") && !line.contains("example") && world.hosted == ["url"], line)
+        let own = hooks.heard(.host, ["private": "new", "url": "https://example.com/private"])
+        check("dev hook: host private: opened at an address that's never in the line, closed, and nothing else",
+              own.contains("host private new, at an address") && !own.contains("example") && world.hosted.last == "private new url"
+              && hooks.heard(.host, ["private": "close"]).contains("host private close") && world.hosted.last == "private close"
+              && hooks.heard(.host, ["private": "tor"]).contains("refused: not new or close")
+              && hooks.heard(.host, ["private": "new", "url": "file:///etc"]).contains("refused: not an http(s) address")
+              && hooks.heard(.host, ["say": "private"]).contains("private: none"), own)
         let forget = hooks.heard(.host, ["forget": "test", "apps": "com.example.a,bad/id"])
         check("dev hook: host forget: only bundle ids handed on", forget.contains("host forget test items") && world.hosted.last == "forget com.example.a", "\(world.hosted)")
         check("dev hook: an invalid app filter cannot turn into a web cleanup",

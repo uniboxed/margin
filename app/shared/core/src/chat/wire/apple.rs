@@ -135,10 +135,18 @@ impl Apple {
             ("font", "font", FONTS, "its lettering"),
             ("corners", "corners", CORNERS, "its corners"),
             ("room", "rows", ROOMS, "how much space there is"),
-            ("pattern", "pattern", PATTERNS, "a quiet pattern on the background"),
         ] {
             let words = only(field, pairs);
             if words.len() > 1 {
+                fields.push((name, one(words, about)));
+            }
+        }
+        for &(name, about) in DETAILS {
+            let mut words = self.values(name);
+            if words.len() > 1 {
+                if name != "pattern" {
+                    words.insert(0, "any".into());
+                }
                 fields.push((name, one(words, about)));
             }
         }
@@ -273,21 +281,18 @@ const FONTS: &[(&str, &str)] = &[
     ("mono", "mono"),
     ("condensed", "condensed"),
     ("pixel", "pixel"),
+    ("geometric", "geometric"),
 ];
 const CORNERS: &[(&str, &str)] =
     &[("square", "square"), ("slightly round", "less"), ("round", "normal"), ("very round", "more")];
 const ROOMS: &[(&str, &str)] = &[("tight", "compact"), ("normal", "normal"), ("roomy", "roomy")];
-const PATTERNS: &[(&str, &str)] = &[
-    ("none", "none"),
-    ("grain", "grain"),
-    ("dots", "dots"),
-    ("grid", "grid"),
-    ("stripes", "stripes"),
-    ("paper", "paper"),
-    ("gingham", "gingham"),
-    ("wood", "wood"),
-    ("linen", "linen"),
-    ("stars", "stars"),
+// The model can leave details to the theme maker. The available choices come straight from the field table.
+const DETAILS: &[(&str, &str)] = &[
+    ("pattern", "a quiet pattern on the background"),
+    ("tabs", "the shape of the tabs, or any to go with the pattern"),
+    ("favorites", "the shape of favorite sites, or any to go with the scene"),
+    ("foot", "a picture at the foot of the sidebar, or any to go with the scene"),
+    ("front", "a mark on the tab in front, or any to go with the scene"),
 ];
 
 fn word<'a>(pairs: &[(&str, &'a str)], said: Option<&Value>) -> Option<&'a str> {
@@ -419,13 +424,15 @@ impl Wire for Apple {
                     _ => "auto",
                 };
                 step.insert("light".into(), light.into());
-                for (k, field, pairs) in [
-                    ("font", "font", FONTS),
-                    ("corners", "corners", CORNERS),
-                    ("room", "rows", ROOMS),
-                    ("pattern", "pattern", PATTERNS),
-                ] {
+                for (k, field, pairs) in
+                    [("font", "font", FONTS), ("corners", "corners", CORNERS), ("room", "rows", ROOMS)]
+                {
                     if let Some(v) = word(pairs, answer.get(k)) {
+                        step.insert(field.into(), v.into());
+                    }
+                }
+                for &(field, _) in DETAILS {
+                    if let Some(v) = json::string(answer.get(field)).filter(|s| *s != "any") {
                         step.insert(field.into(), v.into());
                     }
                 }

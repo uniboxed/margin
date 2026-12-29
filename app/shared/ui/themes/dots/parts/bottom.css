@@ -53,3 +53,10 @@
   .dots .margin-sidebar .receiving::before { animation: none !important; }
   .dots .margin-sidebar .bar .add .plus-icon { transition: none; }
 }
+
+/* With Ask, let seven space icons fit before falling back to dots. The Library keeps its progress ring. */
+.dots .margin-sidebar .bar.asking { grid-template-columns: 38px minmax(0, 1fr) 32px 32px; align-items: center; }
+.dots .margin-sidebar .bar.asking :is(.ask, .add) { width: 32px; height: 32px; }
+.dots .margin-sidebar .bar.asking .spaces { padding: 0 2px; }
+/* The halo of the last icon shouldn't add two pixels to the row's measured width. */
+.dots .margin-sidebar .bar.asking .chip-face::before { inset-inline: max(0px, 50% - 14px); }
