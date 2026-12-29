@@ -1,8 +1,7 @@
 /* Kickoff: over the launcher, 8 px off the panel (solid: a page's big words would show through). It comes up from the panel, as far as Margin has slid it (--lib-p). */
 .arcadia.plasma.look[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]), .arcadia.plasma.look { --card-shift: 0px; }
-.arcadia.plasma.look[m-library-over][m-library-swipe]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) { --card-shift: round(calc(var(--m-library-home, 0px) * (1 - var(--lib-p))), 1px); }
 /* (Its bars don't fade as other looks' do: the wallpaper would show through where the page is a moment later. The list stands on its gray, and the page slides off it and back over it.) */
-.arcadia.plasma[m-library-over][m-library-swipe] { --bars: 1; }
+.arcadia.plasma.look[m-library-over][m-library-swipe]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) { --bars: 1; --card-shift: round(calc(var(--m-library-home, 0px) * (1 - var(--lib-p))), 1px); }
 .arcadia.plasma:is([m-library-over="hidden"], .library-open[m-library-over])[m-library-swipe] .margin-sidebar { --cut: calc(-1 * var(--card-shift)); }
 .arcadia.plasma[m-library-over][m-library-swipe] .margin-sidebar::before { visibility: visible; clip-path: inset(0 var(--cut, 0px) 0 0); }
 .arcadia.plasma[m-library-over][m-library-swipe] .margin-sidebar > .space-pane { clip-path: inset(-20px calc(var(--cut, 0px) - var(--pad)) -20px -20px); }

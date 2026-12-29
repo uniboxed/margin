@@ -37,6 +37,8 @@
 /* Under the Library the Deskbar goes at once; the window's buttons stay in their corner. */
 .arcadia.beos:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { opacity: 1; transform: none; }
 .arcadia.beos.library-open:not([m-library-swipe]) .margin-sidebar { visibility: hidden; }
+/* (From a hidden one and back to it, the box round the page's row isn't seen either.) */
+.arcadia.beos:is([m-library-over="hidden"], .library-open[m-library-over])[m-library-swipe] .margin-sidebar { opacity: 0 !important; }
 .arcadia.beos.creating .margin-sidebar :is(.space-pane, .swipes) { display: none; }
 
 .arcadia.beos[data-side="right"] .margin-sidebar { left: auto; right: 0; padding: 0 0 0 var(--b-side); }
