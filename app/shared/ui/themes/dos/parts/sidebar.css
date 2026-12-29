@@ -15,8 +15,12 @@
 }
 :where(.dos) .line { position: relative; flex: none; display: flex; height: 20px; margin: 0 -7px; container-type: inline-size; }
 :where(.dos) .line::before, :where(.dos) .line::after { content: ""; flex: none; width: 18px; height: 20px; }
+/* Keep a cell at each corner. The name and its menu take the other two in a narrow panel. */
+@container (max-width: 287px) {
+  :where(.dos) .line-top::before, :where(.dos) .line-top::after { width: 9px; }
+}
 :where(.dos) .line-top::before { order: -9; background: linear-gradient(var(--d-line), var(--d-line)) 2px 7px / 16px 1px no-repeat, linear-gradient(var(--d-line), var(--d-line)) 5px 9px / 13px 1px no-repeat; }
-:where(.dos) .line-top::after { order: 99; background: linear-gradient(var(--d-line), var(--d-line)) 0 7px / 16px 1px no-repeat, linear-gradient(var(--d-line), var(--d-line)) 0 9px / 13px 1px no-repeat; }
+:where(.dos) .line-top::after { order: 99; background: linear-gradient(var(--d-line), var(--d-line)) 0 7px / calc(100% - 2px) 1px no-repeat, linear-gradient(var(--d-line), var(--d-line)) 0 9px / calc(100% - 5px) 1px no-repeat; }
 :where(.dos) .line-bottom::before { background: linear-gradient(var(--d-line), var(--d-line)) 2px 9px / 16px 1px no-repeat, linear-gradient(var(--d-line), var(--d-line)) 5px 7px / 13px 1px no-repeat; }
 :where(.dos) .line-bottom::after { background: linear-gradient(var(--d-line), var(--d-line)) 0 9px / 16px 1px no-repeat, linear-gradient(var(--d-line), var(--d-line)) 0 7px / 13px 1px no-repeat; }
 
@@ -37,10 +41,10 @@
 :where(.dos) .downloads-slot { flex: none; }
 .arcadia:where(.dos).creating .margin-sidebar .space-pane { display: none; }
 
-/* The page in front by its whole name on two lines, its site at the right of the second. */
+/* One line for the page in front, the next for its site. */
 :where(.dos) .status { position: relative; flex: none; box-sizing: border-box; height: 60px; padding: 20px 11px 0; background: linear-gradient(var(--d-line), var(--d-line)) 0 9px / 100% 1px no-repeat; overflow: hidden; color: var(--d-ink); overflow-wrap: anywhere; }
-:where(.dos) .status .st-room { float: right; width: 0; height: 20px; }
-:where(.dos) .status .st-site { float: right; clear: right; max-width: 72%; height: 20px; padding-left: 9px; overflow: hidden; color: var(--d-dim); white-space: nowrap; text-overflow: ellipsis; }
+:where(.dos) .status > span { display: block; height: 20px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:where(.dos) .status .st-site { color: var(--d-dim); text-align: right; }
 .arcadia:where(.dos).creating .status { display: none; }
 @media (max-height: 620px) { :where(.dos) .status { display: none; } }
 

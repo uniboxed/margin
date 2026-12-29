@@ -8,7 +8,7 @@
 .shadcn .margin-sidebar .bar.asking:has(.chip:nth-of-type(3)) .spaces { padding-inline: 0; }
 .shadcn[m-list-more] .margin-sidebar .bar { box-shadow: 0 -1px 0 var(--bar-rule); }
 .shadcn .margin-sidebar .bar .bar-button { color: var(--muted); }
-.shadcn .margin-sidebar .bar .bar-button:hover, .shadcn .margin-sidebar .bar .add[aria-expanded="true"] { color: var(--fg); background: var(--hover); }
+.shadcn .margin-sidebar .bar .bar-button:hover, .shadcn .margin-sidebar .bar .bar-button[aria-expanded="true"] { color: var(--fg); background: var(--hover); }
 .shadcn .margin-sidebar .bar .bar-button:active { background: var(--press); }
 .shadcn .margin-sidebar .bar .bar-button svg.k-i { width: 16px; height: 16px; opacity: 1; }
 .shadcn .margin-sidebar .bar .bar-button { justify-self: center; width: min(32px, 100%); }

@@ -1,5 +1,5 @@
 /* The list: groups with a header each, rows of 28. */
-.linear .tab-viewport { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.linear .tab-viewport { container: rows / inline-size; position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .linear .margin-sidebar .tabs-section { flex: 1; min-height: 0; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad) 72px; overflow: clip auto; overscroll-behavior: contain; scrollbar-width: none; }
 .linear .margin-sidebar :is(.pins, .tabs) { display: flex; flex-direction: column; gap: var(--k-gap); }
 .linear .margin-sidebar .pins { position: relative; }
@@ -24,8 +24,16 @@
 .linear .margin-sidebar .today-split { flex: none; margin-top: 10px; padding-right: 3px; }
 .linear .margin-sidebar .pins-section:not(:has(.pins.has)) + .today-split { margin-top: 0; }
 .linear .margin-sidebar :is(.clear, .ln-add) { height: 22px; border-radius: 5px; color: var(--muted); }
-.linear .margin-sidebar .clear { position: absolute; right: 28px; padding: 0 6px; font-size: 12px; font-weight: 450; opacity: 0; }
+.linear .margin-sidebar .clear { flex: none; margin-left: auto; padding: 0 6px; font-size: 12px; font-weight: 450; opacity: 0; }
 .linear .margin-sidebar .ln-add { flex: none; display: grid; place-items: center; width: 22px; margin-left: auto; padding: 0; }
+.linear .margin-sidebar .clear + .ln-add { margin-left: -4px; }
+@container rows (max-width: 180px) {
+  .linear .margin-sidebar .today-split { gap: 4px; }
+  .linear .margin-sidebar .today-split .ln-day { display: none; }
+  .linear .today-split .ln-count { margin-left: 0; }
+  .linear .margin-sidebar .clear { padding-inline: 4px; }
+  .linear .margin-sidebar .clear + .ln-add { margin-left: 0; }
+}
 .arcadia.linear .margin-sidebar .ln-add svg.k-i { width: 14px; height: 14px; opacity: 1; pointer-events: none; }
 .linear .margin-sidebar .ln-list:hover .clear, .linear .margin-sidebar .clear:focus-visible { opacity: 1; }
 .linear .margin-sidebar :is(.clear, .ln-add):hover { background: var(--press); color: var(--fg); }
@@ -87,12 +95,15 @@
 .arcadia.linear .margin-sidebar .new-tab-row .plus-icon.k-i { width: 14px; height: 14px; opacity: 1; }
 
 /* The site, where there's room for it: gray, at the right. */
-.linear .ln-host { flex: 0 1 auto; order: 1; min-width: 0; max-width: clamp(0px, (100% - 288px) * 99, 128px); margin-left: auto; overflow: hidden; color: var(--muted); font-size: 12px; font-weight: 450; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
-.linear .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) .ln-host { display: none; }
+.linear .margin-sidebar :is(.tab, .pin) > .title { margin-right: auto; }
+.linear .ln-host { flex: 0 1 auto; order: 1; min-width: 0; max-width: clamp(0px, (100% - 288px) * 99, 128px); overflow: hidden; color: var(--muted); font-size: 12px; font-weight: 450; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+/* Below 288px plus row padding even the widest row has no room for the site. */
+@container rows (max-width: 304px) { .linear .ln-host { display: none; } }
+.linear .margin-sidebar .m-renaming + .ln-host,
+.linear .margin-sidebar :is(.tab, .pin.open):is(:hover, :focus-visible, :has(> :focus-visible)) .ln-host { display: none; }
 
 /* Playing: a small button at the row's end; the close button comes beside it. */
-.linear .margin-sidebar .row-sound { position: relative; order: 2; flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: 0 -5px 0 auto; border-radius: 5px; color: var(--muted); }
-.linear .margin-sidebar .row-sound:has(~ .ln-host) { margin-left: 0; }
+.linear .margin-sidebar .row-sound { position: relative; order: 2; flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: 0 -5px 0 0; padding: 0; border-radius: 5px; color: var(--muted); }
 .linear .margin-sidebar .row-sound:hover { background: var(--press); color: var(--fg); }
 .arcadia.linear .margin-sidebar .row-sound svg.k-i { width: 14px; height: 14px; opacity: 1; }
 .linear .margin-sidebar :is(.row-sound, .fav-sound):not(.muted) > .k-off, .linear .margin-sidebar :is(.row-sound, .fav-sound).muted > .k-i:not(.k-off) { display: none; }
@@ -100,13 +111,13 @@
 .arcadia.linear .margin-sidebar .icon svg.k-i { width: 14px; height: 14px; opacity: 1; }
 .linear .margin-sidebar .icon:hover { background: var(--press); color: var(--fg); }
 .linear .margin-sidebar :is(.icon, .row-sound):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-.linear .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
+.linear .margin-sidebar :is(.tab, .pin):not(:hover, :focus-within) > .icon.close { display: none; }
 .linear .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: visible; }
-.linear .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 30px; }
+.linear .margin-sidebar :is(.tab, .pin.open):is(:hover, :focus-visible, :has(> :focus-visible)) { padding-right: 30px; }
 .linear .margin-sidebar .m-renaming[contenteditable][contenteditable] ~ .icon { visibility: hidden; }
 .linear .margin-sidebar :is(.tab, .pin, .folder-toggle) > .title.m-renaming { flex: 1; }
 .linear .margin-sidebar .title.m-renaming ~ .ln-tri { visibility: hidden; }
-.linear .margin-sidebar :is(.tab, .pin.open) > .title.m-renaming { margin-right: -22px; }
+.linear .margin-sidebar :is(.tab, .pin.open):hover > .title.m-renaming { margin-right: -22px; }
 
 /* A folder, as a project: its icon, its name, the triangle; a tick for each of its pins, lit while its page is there, and how many. */
 .linear .margin-sidebar .folder-toggle { flex: 1; display: flex; align-items: center; gap: var(--k-icon-gap); min-width: 0; height: 100%; }
@@ -138,7 +149,7 @@
 .linear .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: visible; }
 .linear .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > :is(.pin-slash, .icon, .ln-host) { visibility: hidden; }
 .linear .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .title { font-size: 12px; line-height: 14px; transform: translateY(-6px); }
-.linear .margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)):has(> .icon) { padding-right: 8px; }
+.linear .margin-sidebar .pin.open:has(> .pin-home:is(:hover, :focus-visible)) { padding-right: 8px; }
 
 /* A split: one row, its panes side by side with a hairline between. */
 .linear .split-row { position: relative; flex: none; display: flex; align-items: center; gap: 5px; box-sizing: border-box; height: var(--k-row); padding: 2px; border-radius: var(--k-r); background: var(--row, none); color: var(--ln-list); font-size: var(--k-size); font-weight: var(--k-weight); line-height: 18px; box-shadow: inset 0 0 0 1px var(--k-line); }
@@ -156,10 +167,20 @@
 .linear[m-option] .split-pane-btn > .apart { display: grid; }
 .linear .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .icon { visibility: visible; }
 .linear .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 18px; }
+/* Keep the speaker under the pointer. Close takes the end of the title, or the icon's place in a small pane. */
+.linear .margin-sidebar .split-pane-btn > .row-sound { margin-left: auto; }
+.linear .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 22px; }
+@container (max-width: 80px) {
+  .linear .margin-sidebar .split-pane-btn > .row-sound ~ .title { display: none; }
+  .linear .margin-sidebar .split-pane-btn > .avatar:has(+ .row-sound) { position: absolute; right: 50%; max-width: 50%; margin: 0; }
+  .linear .margin-sidebar .split-pane-btn > .row-sound { position: absolute; left: 50%; width: min(50%, 22px); margin: 0; }
+  .linear .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 50%; width: min(50%, 20px); }
+  .linear .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar:has(+ .row-sound) { visibility: hidden; }
+}
 @container (max-width: 56px) {
   .linear .split-pane-btn > .title { display: none; }
-  .linear .split-pane-btn > .avatar { margin-inline: auto; }
-  .linear .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
+  .linear .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }
+  .linear .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar { visibility: hidden; }
   .linear .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 10px); }
 }
 
@@ -167,7 +188,7 @@
 .linear .m-drag-ghost:is(.tab, .pin, .folder, .split-row) { background: var(--k-surface); color: var(--k-surface-fg); opacity: .97; box-shadow: var(--k-shadow); transition: none; will-change: transform; }
 .linear .m-drag-ghost .icon, .arcadia.linear.m-dragging .margin-sidebar :is(.tab, .pin, .split-pane-btn):hover .icon { visibility: hidden; }
 .arcadia.linear.m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row, .split-row):not(.active, .m-drag-ghost, .m-drop-into) { background: none; }
-.arcadia.linear.m-dragging .margin-sidebar :is(.tab, .pin):hover:has(> .icon) { padding-right: var(--k-row-pad); }
+.arcadia.linear.m-dragging .margin-sidebar :is(.tab, .pin.open):hover { padding-right: var(--k-row-pad); }
 .linear .margin-sidebar .m-drop-before::before, .linear .margin-sidebar .m-drop-after::after, .linear .margin-sidebar .pins.m-drop-end::after { content: ""; position: absolute; z-index: 1; inset: auto 0; height: 2px; border-radius: 1px; background: var(--drop); pointer-events: none; }
 .linear .margin-sidebar .m-drop-before::before { top: calc(var(--k-gap) / -2 - 1px); }
 .linear .margin-sidebar .pins > .m-drop-before:first-child::before { top: 0; }

@@ -56,10 +56,9 @@
   .teenage-engineering :is(.te-knob, .te-knob i) { transition: transform 220ms var(--turn); }
 }
 /* Its name, over the foot after a moment. */
-.teenage-engineering .margin-sidebar .chip-tip { position: absolute; z-index: 3; bottom: calc(100% + 5px); left: 50%; display: flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: min(190px, var(--width) - 12px); height: 24px; padding: 0 8px; border-radius: 3px; background: var(--glass); box-shadow: var(--glass-edge), 0 4px 12px rgb(0 0 0 / 30%); color: var(--glass-ink); font-size: 12px; line-height: 24px; white-space: nowrap; transform: translateX(-50%); visibility: hidden; pointer-events: none; }
-.teenage-engineering .margin-sidebar .chip-tip .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.teenage-engineering .margin-sidebar .chip-tip :is(.tip-profile, .tip-keys) { flex: none; color: var(--glass-dim); font: 500 11px/24px var(--tech); }
-.teenage-engineering .margin-sidebar .chip-tip .tip-profile { flex: 0 9999 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.teenage-engineering .margin-sidebar .chip-tip { position: absolute; z-index: 3; bottom: calc(100% + 5px); left: 50%; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; box-sizing: border-box; width: max-content; max-width: min(190px, var(--width) - 12px); padding: 4px 8px; border-radius: 3px; background: var(--glass); box-shadow: var(--glass-edge), 0 4px 12px rgb(0 0 0 / 30%); color: var(--glass-ink); font-size: 12px; line-height: 16px; white-space: normal; overflow-wrap: anywhere; transform: translateX(-50%); visibility: hidden; pointer-events: none; }
+.teenage-engineering .margin-sidebar .bar.asking .chip-tip { left: calc(50% + var(--key-w) / 2); }
+.teenage-engineering .margin-sidebar .chip-tip :is(.tip-profile, .tip-keys) { color: var(--glass-dim); font: 500 11px/16px var(--tech); }
 .teenage-engineering .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 420ms; }
 .teenage-engineering .margin-sidebar .chip:focus-visible .chip-tip { visibility: visible; transition: none; }
 .teenage-engineering.m-dragging .margin-sidebar .chip-tip { display: none; }
@@ -68,11 +67,12 @@
 @media (min-height: 820px) { @container te-docked (min-width: 237px) {
   .teenage-engineering .margin-sidebar .bar { --key-w: 50px; height: 88px; }
   .teenage-engineering .margin-sidebar .bar .bar-button { justify-content: flex-end; padding: 0 0 7px; }
-  .teenage-engineering .margin-sidebar .bar .bar-button::before { inset: auto 5px 25px; height: 40px; border-radius: 50%; }
-  .teenage-engineering .margin-sidebar .bar.asking .bar-button::before { --diameter: min(40px, var(--key-w) - 4px); inset: auto 0 calc(47px - var(--diameter) / 2); margin-inline: auto; width: var(--diameter); height: var(--diameter); }
+  /* Key, icon and progress ring share one center, even as the keys narrow beside Ask. */
+  .teenage-engineering .margin-sidebar .bar .bar-button::before { --diameter: min(40px, var(--key-w) - 4px); }
+  .teenage-engineering .margin-sidebar .bar .receiving { --diameter: min(46px, var(--key-w)); }
+  .teenage-engineering .margin-sidebar .bar .bar-button::before, .teenage-engineering .margin-sidebar .bar .receiving { inset: auto 0 calc(47px - var(--diameter) / 2); margin-inline: auto; width: var(--diameter); height: var(--diameter); border-radius: 50%; }
   .teenage-engineering .margin-sidebar .bar .bar-button svg:is(.k-i, .ask-icon) { margin-bottom: 9px; }
   .teenage-engineering .te-tag { display: block; }
-  .teenage-engineering .margin-sidebar .receiving { inset: auto 2px 22px; height: 46px; border-radius: 50%; }
   .teenage-engineering .te-dial::before { content: none; }
   /* The knob, 44 across, its middle at --cx, --cy. A mark for each of the --n spaces at its own angle, --step between two of them. */
   .teenage-engineering .te-dial { --n: 1; --rx: 58px; --ry: 50px; --step: calc(min(44deg, 200deg / max(1, var(--n) - 1))); }

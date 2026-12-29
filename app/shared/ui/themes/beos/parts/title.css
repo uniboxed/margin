@@ -1,5 +1,5 @@
 /* (Narrow, its margins go first, then the icon: by its own width, with no container to measure it.) */
-.beos .margin-sidebar .space-title { position: relative; display: flex; align-items: center; justify-content: center; height: 26px; padding: 1px clamp(20px, 50% - 33px, 28px) 0 clamp(2px, 50% - 43px, 28px); color: var(--b-ink); font: 700 13px/24px var(--k-font); }
+.beos .margin-sidebar .space-title { position: relative; display: flex; align-items: center; justify-content: center; height: 26px; padding: 1px clamp(20px, 50% - 33px, 28px) 0 clamp(0px, 50% - 43px, 28px); color: var(--b-ink); font: 700 13px/24px var(--k-font); }
 /* (The press is the whole head's, but the name's own letters: twice on those writes a new one.) */
 .beos .space-title .title-more { position: absolute; z-index: 0; inset: 1px 1px 0 0; width: auto; height: auto; padding: 0; border: 0; border-radius: 0; background: none; outline: none; }
 .beos .space-title .title-more:hover { background: var(--b-face); box-shadow: inset 1px 1px 0 var(--b-shine); }
@@ -9,7 +9,7 @@
 .beos .margin-sidebar .space-title.iconless .emoji { font-size: 0; }
 .beos .margin-sidebar .space-title.iconless .emoji::after { content: ""; display: block; width: 7px; height: 7px; margin: 2px; background: var(--b-ink); rotate: 45deg; }
 .beos .margin-sidebar .space-title .title { position: relative; z-index: 1; flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.beos .space-title .title-chevron { position: absolute; z-index: 1; right: 1px; top: 1px; display: grid; place-items: center; width: 26px; height: 25px; padding: 0; border: 0; background: none; outline: none; }
+.beos .space-title .title-chevron { position: absolute; z-index: 1; right: 1px; top: 1px; display: grid; place-items: center; width: clamp(20px, 50% - 34px, 26px); height: 25px; padding: 0; border: 0; background: none; outline: none; }
 .beos .space-title .title-chevron:hover { background: var(--b-face); box-shadow: inset 1px 1px 0 var(--b-shine); }
 .beos .space-title .title-chevron:active { background: var(--b-sel); }
 .beos .space-title .title-chevron:focus-visible { box-shadow: inset 0 0 0 2px var(--b-focus); }
