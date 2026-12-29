@@ -1458,7 +1458,7 @@ for (const [engineName, engine] of ENGINES) {
 
       // (Seen on Arc 1.174.3's command bar, 2026-12-05: docs/ARC-COMMAND-BAR.md "Step 8"; the rule
       // extension/shared/palette-ways.ts, each way's request ui/actions.ts paletteWayRequest.)
-      await t.test('⏎ with modifiers, as Arc\'s: ⌥⏎ a split, ⌘⏎ a tab behind (the bar kept open, what\'s typed too), ⌥⌘⏎ the preview card, ⇧⌘⏎ nothing', async () => {
+      await t.test('⏎ with modifiers, as Arc\'s: ⌥⏎ a split, ⌘⏎ a tab behind (the bar kept open, what\'s typed too), ⌥⌘⏎ the preview card, ⇧⌘⏎ private where offered', async () => {
         // (The Mac's keys: elsewhere Ctrl is ⌘, tests/command-bar-modifiers.test.ts.)
         await ev(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'windowed', platform: { browser: 'safari', os: 'mac' } }));
         await away();
@@ -1486,13 +1486,13 @@ for (const [engineName, engine] of ENGINES) {
         assert.equal(await isOpen(), true, '⌘⏎: the bar kept open');
         assert.equal(await ev(() => (window as any).__rt.runtime.ui.palette.query), 'example.org', 'what was typed kept');
         assert.equal(await ev(() => document.activeElement?.classList.contains('query')), true, 'the field kept the keys');
-        // ⇧⌘⏎: nothing at all (Arc's), the bar as it was.
+        // This host has no private windows. Neither key should open a page or close the bar.
         n = (await ev(() => T.rtSent())).length;
         const performed = (await ev(() => T.rtPerformedFull())).length;
         await page.keyboard.press('Shift+Meta+Enter');
         await page.keyboard.press('Control+Enter');
         assert.equal(await isOpen(), true, '⇧⌘⏎, ⌃⏎: the bar kept');
-        assert.deepEqual((await since(n)).filter(([k]) => k === 'newTab' || k === 'search' || k === 'addToSplit'), [], '⇧⌘⏎, ⌃⏎: nothing asked');
+        assert.deepEqual((await since(n)).filter(([k]) => k === 'newTab' || k === 'search' || k === 'private.open' || k === 'addToSplit'), [], '⇧⌘⏎, ⌃⏎: nothing asked');
         // ⌥⌘⏎: the preview card at it (Arc's Little Arc: Margin.app's card, `peek.go`), the bar closed.
         await page.keyboard.press('Alt+Meta+Enter');
         await page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open, null, { timeout: scaled(2000) });
@@ -1508,6 +1508,12 @@ for (const [engineName, engine] of ENGINES) {
         await page.keyboard.press('Alt+Enter');
         await page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open, null, { timeout: scaled(2000) });
         assert.deepEqual((await since(n)).filter(([k]) => k === 'search'), [['search', { windowId: 1, query: 'cats and dogs', split: true }]], 'a search, into a split');
+        await ev(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'windowed', appWindow: true, platform: { browser: 'safari', os: 'mac', features: { privateWindows: true } } }));
+        await typed('example.org');
+        n = (await ev(() => T.rtSent())).length;
+        await page.keyboard.press('Shift+Meta+Enter');
+        assert.deepEqual((await since(n)).filter(([k]) => k === 'private.open' || k === 'newTab'), [['private.open', { windowId: 1, url: 'https://example.org' }]]);
+        assert.equal(await isOpen(), false);
         await away();
       });
 

@@ -270,10 +270,13 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       await answer(['github free', 'github login', 'github docs']);
       assert.equal((await results()).selected, 'github login');
       await answer(['github docs', 'github free']);
-      assert.equal((await results()).selected, 'github');
+      assert.equal((await results()).selected, 'github login', 'a late answer cannot replace a choice under the hand');
       await page.keyboard.type('z');
       const pending = await results();
-      await page.clock.runFor(180);
+      assert.equal(pending.selected, 'githubz', 'editing releases the chosen suggestion');
+      await page.clock.runFor(999);
+      assert.equal((await results()).height, pending.height, 'the bar keeps its room while waiting for the engine');
+      await page.clock.runFor(1);
       assert.ok((await results()).height < pending.height, 'fit the contents if the engine never replies');
       await page.evaluate(() => {
         const input = document.querySelector<HTMLInputElement>('.palette input')!;

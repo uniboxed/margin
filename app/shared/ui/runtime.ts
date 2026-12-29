@@ -2017,7 +2017,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   function setUi(patch: Partial<UiState> & Record<string, any>) {
     if (patch.palette) {
       chosenRow = chosenSuggestion = null;
-      patch = { ...patch, palette: { ...patch.palette, kept: undefined } };
+      if (patch.palette.kept) {
+        const { kept, ...palette } = patch.palette;
+        patch = { ...patch, palette };
+      }
     }
     const edited = patch.palette?.open && ui.palette.open && patch.palette.newTab === ui.palette.newTab
       && Object.keys(patch).length === 1;
@@ -2216,6 +2219,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // (A palette row taken with a modifier held, its ⏎'s or its click's: in a split, behind, in the preview card, Arc's:
     // extension/shared/palette-ways.ts. A split of a page needs a page in front to split with, else it opens as ⏎ does.)
     let way: PaletteWay = name === 'palette.run' ? paletteWay(info?.event ?? null, host.platform?.os, ui.palette.inPlace != null) : 'plain';
+    if (way === 'private' && !host.platform?.features?.privateWindows) return false;
     const row = name === 'palette.run' || name === 'palette.forget' ? items.find((i) => i.id === arg) : null;
     // (The bar opened for a split's new pane: ⏎ and a click take it there.)
     if (way === 'plain' && name === 'palette.run' && ui.palette.split) way = 'split';
