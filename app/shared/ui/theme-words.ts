@@ -1,0 +1,224 @@
+// A theme from ten words. Somebody says a mood, a place or a thing; an AI (or a ready look, ui/ready-looks.ts) fills in ten
+// words; what those mean for a whole window is said here: the taste is this file. So the smallest model makes a theme as
+// carefully made as the largest, and none can make one that can't be read.
+//
+// The ten: what it looks like, the color that covers most, the one that stands out, light or dark, letters, corners, room,
+// pattern, tabs, a name. From them come the rest: what panels are made of, the window's shape, how favorites are drawn,
+// which icons, the face of the space's name. First by what's in the picture (`CUES`), then by the tabs, the pattern and the
+// letters (`WITH`); then the rules between them (`settle`).
+import { ALSO, colorHex, COLOR_NAMES, colorSaid } from './palette.ts';
+import { oklchOf, hexToRgb } from './color.ts';
+import type { MadeValues } from './theme-made.ts';
+
+/** The ten words, as they're asked for. */
+export interface Words {
+  scene?: string, ground: string, accent: string, light?: string, font?: string, corners?: string, room?: string, pattern?: string, tabs?: string, name?: string,
+}
+/** What each may be: the closed lists an AI chooses from (ui/theme-fields.ts has their names for people). */
+export const WORDS = Object.freeze({
+  light: ['auto', 'light', 'dark'],
+  font: ['plain', 'rounded', 'serif', 'typewriter', 'handwritten', 'mono', 'condensed', 'geometric', 'pixel'],
+  corners: ['square', 'slightly round', 'round', 'very round'],
+  room: ['tight', 'normal', 'roomy'],
+  pattern: ['none', 'paper', 'grid', 'dots', 'stripes', 'gingham', 'linen', 'wood', 'tiles', 'leaves', 'waves', 'clouds', 'rain', 'stars', 'rays', 'scanlines', 'confetti'],
+  tabs: ['plain', 'pills', 'cards', 'folders', 'tickets', 'cassettes', 'stickers', 'books', 'keys', 'lines'],
+} as const);
+export interface Made { name: string, values: MadeValues }
+type Values = Record<string, string | number>;
+
+const CORNERS: Readonly<Record<string, string>> = { square: 'square', 'slightly round': 'less', round: 'normal', 'very round': 'more' };
+const ROOM: Readonly<Record<string, string>> = { tight: 'compact', normal: 'normal', roomy: 'roomy' };
+
+// ---- the taste ----
+
+/** What's in the picture, and what it does to a window. The first that fits says; later ones only add. */
+const CUES: readonly [RegExp, Values][] = [
+  [/chalk|blackboard|classroom/, { feel: 'paper', nameFont: 'chalk', nameSize: 'large', icons: 'sketch', favorites: 'bare', front: 'outline', lines: 'none' }],
+  [/newspaper|broadsheet|gazette|morning edition|headline/, { feel: 'print', window: 'plain', nameFont: 'elegant', nameSize: 'huge', favorites: 'bare', icons: 'thin', siteIcons: 'quiet', front: 'invert', shadow: 'none' }],
+  [/magazine|fashion|runway|vogue|editorial|atelier/, { feel: 'print', window: 'title', nameFont: 'elegant', nameSize: 'huge', nameCase: 'capitals', favorites: 'bare', icons: 'thin', siteIcons: 'quiet', shadow: 'none' }],
+  [/comic|cartoon|pop art|superhero/, { feel: 'ink', nameFont: 'heavy', nameSize: 'large', nameCase: 'capitals', icons: 'solid', favorites: 'tiles', lines: 'strong' }],
+  [/arcade|8-bit|game|pixel|console/, { feel: 'screen', window: 'desktop', nameFont: 'pixel', nameSize: 'normal', icons: 'pixel', favorites: 'tray', front: 'invert', lines: 'strong' }],
+  [/terminal|hacker|mainframe|phosphor|code|command line/, { feel: 'screen', window: 'taskbar', icons: 'square', favorites: 'list', front: 'invert', nameCase: 'small' }],
+  [/neon|cyber|nightclub|tokyo|city at night|synth/, { feel: 'neon', window: 'dock', icons: 'thin', nameFont: 'condensed', nameSize: 'large', nameCase: 'capitals', favorites: 'tiles', front: 'outline' }],
+  [/space(?:ship|craft|station)?\b|rocket|cockpit|apollo|control room|mission/, { feel: 'metal', window: 'frame', icons: 'dots', nameFont: 'poster', nameCase: 'capitals', nameSize: 'normal', favorites: 'keys' }],
+  [/hi-?fi|stereo|radio|synthesi[sz]er|tape|mixtape|studio|amplifier/, { feel: 'metal', window: 'plain', icons: 'solid', nameFont: 'marker', nameSize: 'large', favorites: 'keys' }],
+  [/workshop|garage|machine|factory|engine|tool/, { feel: 'metal', window: 'desktop', icons: 'square', nameFont: 'condensed', nameCase: 'capitals', nameSize: 'large', favorites: 'keys' }],
+  [/library|reading room|bookshop|scholar|old books|study/, { feel: 'wood', window: 'plain', icons: 'etched', nameFont: 'engraved', nameSize: 'normal', favorites: 'tray' }],
+  [/law|attorney|detective|noir|bureau|office/, { feel: 'wood', window: 'title', icons: 'etched', nameFont: 'typewriter', nameSize: 'normal', nameCase: 'capitals', favorites: 'tray' }],
+  [/cabin|lodge|log fire|sauna|ski/, { feel: 'wood', window: 'dock', icons: 'round', nameFont: 'slab', nameSize: 'large', favorites: 'circles' }],
+  [/kitchen|picnic|grandm|granny|cottage|bakery|jam|quilt/, { feel: 'cloth', window: 'plain', icons: 'round', nameFont: 'script', nameSize: 'large', favorites: 'circles', lines: 'none' }],
+  [/cinema|matinee|theat(?:er|re)|movie|film/, { feel: 'plain', window: 'title', icons: 'solid', nameFont: 'slab', nameCase: 'capitals', nameSize: 'large', favorites: 'stamps', shadow: 'deep' }],
+  [/circus|carnival|fair|fairground/, { feel: 'ink', nameFont: 'slab', nameSize: 'huge', icons: 'solid', favorites: 'circles', lines: 'strong' }],
+  [/art deco|deco|gatsby|jazz|grand hotel|ballroom/, { feel: 'glass', window: 'title', icons: 'thin', nameFont: 'engraved', nameCase: 'capitals', nameSize: 'large', favorites: 'tiles', lines: 'strong', front: 'outline' }],
+  [/garden|botanic|herbarium|flower|meadow|greenhouse/, { feel: 'paper', window: 'plain', icons: 'sketch', nameFont: 'script', nameSize: 'large', favorites: 'polaroids', lines: 'none' }],
+  [/japan|zen|ryokan|tea ?house|stationery|muji|minimal/, { feel: 'plain', window: 'frame', icons: 'thin', nameFont: 'serif', nameSize: 'small', favorites: 'bare', shadow: 'soft', lines: 'none', siteIcons: 'quiet', gap: 16 }],
+  [/pool|swim|summer|beach holiday|ice cream|popsicle/, { feel: 'clay', window: 'dock', icons: 'round', nameFont: 'rounded', nameSize: 'large', favorites: 'circles', lines: 'none' }],
+  [/candy|bubblegum|marshmallow|toy|nursery|kids|baby/, { feel: 'clay', window: 'taskbar', icons: 'round', nameFont: 'rounded', nameSize: 'huge', favorites: 'circles', lines: 'none' }],
+  [/sea|sailor|harbo[u]?r|nautical|lighthouse|ocean|boat|fisher/, { feel: 'cloth', window: 'title', icons: 'solid', nameFont: 'slab', nameCase: 'capitals', nameSize: 'large', favorites: 'circles', lines: 'strong' }],
+  [/rain|storm|fog|window ?pane/, { feel: 'glass', window: 'frame', icons: 'thin', nameFont: 'serif', nameSize: 'large', favorites: 'circles', lines: 'none' }],
+  [/star|night sky|galaxy|moon|planetarium|observatory/, { feel: 'glass', window: 'dock', icons: 'thin', nameFont: 'elegant', nameSize: 'large', favorites: 'circles', lines: 'none', shadow: 'deep' }],
+  [/blueprint|architect|draft|engineer|graph paper|notebook|lab/, { feel: 'print', window: 'frame', icons: 'square', nameFont: 'condensed', nameCase: 'capitals', nameSize: 'large', favorites: 'tiles', front: 'underline', shadow: 'none' }],
+  [/scrapbook|diary|journal|sketchbook|postcard|travel|letters home/, { feel: 'paper', window: 'plain', icons: 'sketch', nameFont: 'marker', nameSize: 'large', favorites: 'polaroids', lines: 'none' }],
+  [/post office|stamp|mail/, { feel: 'paper', window: 'title', icons: 'etched', nameFont: 'typewriter', nameCase: 'capitals', favorites: 'stamps' }],
+  [/70s|seventies|disco|lava|mid-?century|sixties|60s|eames/, { feel: 'plain', window: 'taskbar', icons: 'solid', nameFont: 'poster', nameCase: 'small', nameSize: 'huge', favorites: 'circles', lines: 'none' }],
+  [/skate|street|graffiti|punk|zine|band|gig/, { feel: 'ink', window: 'plain', icons: 'solid', nameFont: 'marker', nameSize: 'huge', favorites: 'tiles', lines: 'strong' }],
+  [/western|saloon|desert|ranch|cowboy|canyon/, { feel: 'wood', window: 'plain', icons: 'solid', nameFont: 'slab', nameCase: 'capitals', nameSize: 'large', favorites: 'tray' }],
+];
+/** What goes with a way of drawing tabs, a pattern, a way of writing, when the picture didn't say. */
+const WITH: Readonly<Record<string, Values>> = {
+  'tabs.cassettes': { feel: 'metal', favorites: 'keys', icons: 'solid', nameFont: 'marker', nameSize: 'large' },
+  'tabs.books': { feel: 'wood', favorites: 'tray', icons: 'etched', nameFont: 'engraved' },
+  'tabs.tickets': { favorites: 'stamps', icons: 'solid', nameFont: 'slab', nameCase: 'capitals', nameSize: 'large', window: 'title' },
+  'tabs.folders': { feel: 'paper', favorites: 'tray', icons: 'etched', nameFont: 'typewriter', window: 'frame' },
+  'tabs.cards': { feel: 'paper', favorites: 'polaroids', icons: 'sketch' },
+  'tabs.stickers': { feel: 'ink', favorites: 'circles', icons: 'solid', nameFont: 'heavy', nameSize: 'large' },
+  'tabs.keys': { feel: 'clay', favorites: 'keys', icons: 'round', window: 'taskbar' },
+  'tabs.lines': { feel: 'print', favorites: 'bare', icons: 'thin', shadow: 'none' },
+  'tabs.pills': { icons: 'round', favorites: 'circles' },
+  'pattern.gingham': { feel: 'cloth', nameFont: 'script', nameSize: 'large', favorites: 'circles', icons: 'round' },
+  'pattern.linen': { feel: 'cloth', favorites: 'tray', icons: 'round' },
+  'pattern.wood': { feel: 'wood', nameFont: 'engraved', favorites: 'tray', icons: 'etched' },
+  'pattern.paper': { feel: 'paper', favorites: 'polaroids', icons: 'sketch', nameFont: 'marker' },
+  'pattern.grid': { feel: 'print', icons: 'square', window: 'frame' },
+  'pattern.dots': { feel: 'ink', icons: 'solid' },
+  'pattern.stripes': { window: 'title', nameFont: 'poster', nameSize: 'large' },
+  'pattern.tiles': { feel: 'clay', favorites: 'circles', window: 'dock' },
+  'pattern.leaves': { feel: 'paper', nameFont: 'script', nameSize: 'large', favorites: 'polaroids', icons: 'sketch' },
+  'pattern.waves': { feel: 'cloth', favorites: 'circles', nameFont: 'slab', nameSize: 'large' },
+  'pattern.clouds': { feel: 'clay', favorites: 'circles', icons: 'round', window: 'dock' },
+  'pattern.rain': { feel: 'glass', icons: 'thin', favorites: 'circles', window: 'frame' },
+  'pattern.stars': { feel: 'glass', icons: 'thin', favorites: 'circles', window: 'dock', nameFont: 'elegant', nameSize: 'large' },
+  'pattern.rays': { nameFont: 'engraved', nameCase: 'capitals', nameSize: 'large', window: 'title', icons: 'thin' },
+  'pattern.scanlines': { feel: 'screen', icons: 'square', window: 'taskbar' },
+  'pattern.confetti': { feel: 'ink', nameFont: 'heavy', nameSize: 'huge', icons: 'solid', favorites: 'circles' },
+  'font.pixel': { feel: 'screen', icons: 'pixel', nameFont: 'pixel', window: 'desktop', favorites: 'tray' },
+  'font.mono': { feel: 'screen', icons: 'square', favorites: 'list' },
+  'font.typewriter': { feel: 'paper', icons: 'etched', favorites: 'stamps' },
+  'font.handwritten': { feel: 'paper', icons: 'sketch', favorites: 'polaroids', nameSize: 'large' },
+  'font.serif': { icons: 'thin', nameFont: 'elegant', nameSize: 'large', favorites: 'bare' },
+  'font.condensed': { nameCase: 'capitals', nameSize: 'large', icons: 'square', window: 'title' },
+  'font.geometric': { nameFont: 'poster', nameSize: 'large', icons: 'solid', window: 'taskbar', favorites: 'circles' },
+  'font.rounded': { icons: 'round', nameFont: 'rounded', nameSize: 'large', favorites: 'circles', feel: 'clay' },
+};
+/** Tabs that are things, and need the room and the wall to themselves. */
+const BUSY = new Set(['cards', 'folders', 'tickets', 'cassettes', 'stickers', 'books', 'keys']);
+
+/** The rules between words: what doesn't go with what, whoever asked for it. */
+function settle(v: Values): Values {
+  const out = { ...v };
+  if (out.font === 'pixel') Object.assign(out, { corners: 'square', shadow: 'none' });
+  if (BUSY.has(out.tabs as string)) {
+    if (out.pattern && out.pattern !== 'none' && !out.patternStrength) out.patternStrength = 'faint';
+    // (A thing drawn whole says which one is in front by itself.)
+    delete out.front;
+  }
+  if (out.tabs === 'pills') delete out.front;
+  if (out.tabs === 'lines' && out.front !== 'invert') delete out.front;
+  if (out.corners === 'square' && (out.feel === 'clay')) out.feel = 'ink';
+  if (out.feel === 'clay' && out.tabs === 'lines') out.feel = 'plain';
+  if (out.feel === 'neon' && out.light !== 'dark') { out.feel = 'ink'; }
+  if (out.favorites === 'list' && out.window === 'dock') out.window = 'plain';
+  if (out.window === 'dock' && (out.nameSize === 'huge')) out.nameSize = 'large';
+  if (out.feel === 'print') { out.corners = 'square'; out.shadow = 'none'; }
+  // (A strong pattern under words written by hand is too much of it.)
+  if ((out.font === 'handwritten' || out.nameFont === 'chalk') && out.pattern && !out.patternStrength) out.patternStrength = 'faint';
+  for (const [k, x] of Object.entries(out)) if (NOTHING[k] === x) delete out[k];
+  return out;
+}
+const NOTHING: Readonly<Record<string, string | number>> = { light: 'auto', font: 'system', nameFont: 'own', nameSize: 'normal', nameCase: 'typed', pattern: 'none', patternStrength: 'normal', tabs: 'plain', rows: 'normal', favorites: 'tiles', window: 'plain', feel: 'plain', corners: 'normal', shadow: 'normal', lines: 'normal', icons: 'plain', siteIcons: 'color', gap: 9, front: 'own' };
+
+// ---- colors ----
+
+/** Every color named in some words, in their order, each once (`dark green` is one color, not green). */
+export function colorsIn(text: string): string[] {
+  const said = ` ${text.toLowerCase().replace(/[^a-z0-9#]+/g, ' ')} `, out: [number, string][] = [], taken = new Set<number>();
+  for (const m of said.matchAll(/#[0-9a-f]{6}\b/g)) out.push([m.index, m[0]]);
+  for (const name of [...COLOR_NAMES, ...Object.keys(ALSO)].sort((a, b) => b.length - a.length)) {
+    for (let at = said.indexOf(` ${name} `); at >= 0; at = said.indexOf(` ${name} `, at + 1)) {
+      const place = [...name].map((_, i) => at + 1 + i);
+      if (place.some((i) => taken.has(i))) continue;
+      place.forEach((i) => taken.add(i));
+      out.push([at, colorSaid(name)!]);
+    }
+  }
+  return [...new Set(out.sort((a, b) => a[0] - b[0]).map(([, c]) => c))];
+}
+const strong = (c: string) => oklchOf(hexToRgb(colorHex(c)!)!)[1] >= 0.09;
+/** The two colors: what was wished for in words before what the ten say, a color of the picture before one that says nothing. */
+function colors(w: Words, wish: string): { ground: string, accent: string } {
+  const asked = colorsIn(wish), scene = colorsIn(w.scene ?? '');
+  let ground = colorSaid(w.ground) ?? scene[0] ?? 'ivory', accent = colorSaid(w.accent) ?? '';
+  // (One color wished for is the one that's seen: the wall, unless the ten have it for the buttons.)
+  if (asked.length && !asked.includes(ground) && !asked.includes(accent)) { if (asked.length > 1) [ground, accent] = asked; else ground = asked[0]; }
+  if (!accent || accent === ground) accent = [...asked, ...scene].find((c) => c !== ground && strong(c)) ?? (strong(ground) ? 'cream' : 'terracotta');
+  return { ground, accent };
+}
+
+/** A name as it's kept: letters, digits, spaces, `'`, `&`, `-`; none left: null. */
+export function nameSaid(name: unknown): string | null {
+  const s = String(name ?? '').replace(/[’`]/g, '\'').replace(/[^\p{L}\p{N} '&-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40).trim();
+  return s && !BRANDS.test(s) ? s : null;
+}
+/** Names that are somebody's: a theme may be like one, never called so. */
+const BRANDS = /\b(apple|google|microsoft|windows|macos|nintendo|game ?boy|playstation|xbox|sega|atari|disney|pixar|marvel|star ?wars|harry potter|hogwarts|barbie|lego|spotify|netflix|instagram|tiktok|coca|pepsi|ikea|muji|vogue|polaroid|kodak|tesla|nasa|pokemon|minecraft|chanel|gucci|hermes|tiffany|starbucks)\b/i;
+const title = (s: string) => s.replace(/(^|[\s-])\p{Ll}/gu, (c) => c.toUpperCase());
+
+/**
+ * Ten words made into a theme. `wish`: what the person said, whose own color words win. Whatever isn't on the lists is as if
+ * it hadn't been said.
+ */
+export function fromWords(w: Words, wish = ''): Made {
+  const has = <K extends keyof typeof WORDS>(k: K): string => { const x = String(w[k] ?? '').trim().toLowerCase(); return (WORDS[k] as readonly string[]).includes(x) ? x : (k === 'corners' ? 'round' : k === 'room' ? 'normal' : k === 'light' ? 'auto' : WORDS[k][0]); };
+  const { ground, accent } = colors(w, wish), font = has('font'), tabs = has('tabs'), pattern = has('pattern');
+  const said: Values = { ground, accent, light: has('light'), font: font === 'plain' ? 'system' : font, corners: CORNERS[has('corners')], rows: ROOM[has('room')], pattern, tabs };
+  const picture = `${wish} ${w.name ?? ''} ${w.scene ?? ''}`.toLowerCase(), cues = CUES.filter(([is]) => is.test(picture)).map(([, v]) => v);
+  // (Later ones give way: the letters, then the pattern, then the tabs, then what's in the picture, the first cue before the rest.)
+  const taste: Values = Object.assign({}, WITH[`font.${font}`], WITH[`pattern.${pattern}`], WITH[`tabs.${tabs}`], ...cues.slice(0, 2).reverse());
+  if (has('room') === 'roomy') Object.assign(taste, { nameSize: taste.nameSize === 'huge' ? 'huge' : 'large', gap: taste.gap ?? 13 });
+  if (has('room') === 'tight') taste.gap ??= 6;
+  const name = nameSaid(w.name) ?? title(`${colorHex(ground) === ground ? 'My color' : ground} and ${colorHex(accent) === accent ? 'mine' : accent}`);
+  return { name, values: settle({ ...taste, ...said }) };
+}
+
+// ---- a theme as a line of words ----
+
+const LIGHTS: Readonly<Record<string, string>> = { auto: 'light by day', light: 'always light', dark: 'always dark' };
+/** `Sunday Kitchen: cream, cherry, light by day, serif, round, roomy, gingham, cards`: a theme to send in a message. */
+export function wordsLine(w: Words): string {
+  const said = [w.ground, w.accent, LIGHTS[w.light ?? 'auto'] ?? LIGHTS.auto, w.font && w.font !== 'plain' ? w.font : null, w.corners, w.room === 'normal' ? null : w.room, w.pattern === 'none' ? null : w.pattern, w.tabs === 'plain' ? null : w.tabs];
+  return `${w.name ?? 'My Theme'}: ${said.filter(Boolean).join(', ')}`;
+}
+/** The words out of such a line; null when it isn't one (two colors at least, the first thing said). */
+export function wordsOf(line: string): Words | null {
+  const m = /^\s*([^:\n]{1,60}):\s*(.+?)\s*$/.exec(line);
+  if (!m) return null;
+  const parts = m[2].split(/[,;]/).map((x) => x.trim().toLowerCase()).filter(Boolean), out: Partial<Words> & { ground?: string, accent?: string } = {};
+  for (const p of parts) {
+    const color = colorSaid(p), light = Object.keys(LIGHTS).find((k) => LIGHTS[k] === p || k === p);
+    if (color && !out.accent) { if (!out.ground) out.ground = color; else out.accent = color; } else if (light) out.light = light;
+    else for (const k of ['font', 'corners', 'room', 'pattern', 'tabs'] as const) if (!out[k] && (WORDS[k] as readonly string[]).includes(p)) { out[k] = p; break; }
+  }
+  return out.ground && out.accent ? { ...out, name: nameSaid(m[1]) ?? undefined } as Words : null;
+}
+
+// ---- this theme, another way ----
+
+const PATTERN_DOWN: Readonly<Record<string, string>> = { strong: 'normal', normal: 'faint' };
+/** The same theme, quieter: softer colors, a fainter pattern (or none), plain tabs. What changes, by field; null: put back to the field's own. */
+export function quieter(v: MadeValues): Record<string, string | number | null> {
+  const out: Record<string, string | number | null> = { strength: Math.max(-3, Number(v.strength ?? 0) - 1) };
+  if (v.pattern) { const down = PATTERN_DOWN[String(v.patternStrength ?? 'normal')]; if (down) out.patternStrength = down === 'normal' ? null : down; else { out.pattern = null; out.patternStrength = null; } }
+  if (BUSY.has(String(v.tabs))) out.tabs = null;
+  if (v.nameSize === 'huge') out.nameSize = 'large';
+  return out;
+}
+/** The same theme, warmer by a step. */
+export const warmer = (v: MadeValues): Record<string, string | number | null> => ({ warmth: Math.min(3, Number(v.warmth ?? 0) + 1) });
+/** The same wall and the same light in other clothes: `from` (another theme's values) for all the rest. */
+export function dressed(v: MadeValues, from: MadeValues): Record<string, string | number | null> {
+  const keep = ['ground', 'groundNight', 'light', 'warmth', 'strength', 'depth', 'text'], out: Record<string, string | number | null> = {};
+  const wear = settle({ ...Object.fromEntries(Object.entries(from).filter(([k]) => !keep.includes(k))), ...(v.light && { light: v.light }) } as Values);
+  for (const k of Object.keys(v)) if (!keep.includes(k) && !(k in wear)) out[k] = null;
+  for (const [k, x] of Object.entries(wear)) if (k !== 'light' && v[k] !== x) out[k] = x;
+  return out;
+}
