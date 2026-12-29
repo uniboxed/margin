@@ -1,5 +1,4 @@
-/* The spaces are drives: C:Home D:Studio. Too many for the row: the one in front keeps its name, the others their letter and
-   colon, then the letter alone. */
+/* The spaces are drives: C: D: E:, the one in front lit. Too many for the row: the letters alone. */
 :where(.dos) .spaces { flex: none; display: flex; height: 20px; margin: 0 2px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
 :where(.dos) .chip { flex: none; box-sizing: border-box; min-width: 0; height: 20px; margin: 0; padding: 0; border: 0; background: none; color: var(--d-ink); font: inherit; text-align: left; white-space: nowrap; }
 :where(.dos) .chip-face { display: flex; height: 20px; }
@@ -7,16 +6,13 @@
 :where(.dos) .chip-face::after { content: ""; flex: none; width: 9px; }
 :where(.dos) .chip-face > .drive { flex: none; }
 :where(.dos) .chip-face > .colon { flex: 0 1 auto; width: 9px; min-width: 0; overflow: hidden; }
-:where(.dos) .chip-name { flex: 0 99 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 :where(.dos) .chip:is(:hover, :focus-visible) { outline: 0; background: var(--d-hov); color: var(--d-hov-ink); }
 :where(.dos) .chip:active { background: var(--d-press); color: var(--d-press-ink); }
 :where(.dos) .chip.active { background: var(--d-cur); color: var(--d-cur-ink); }
 :where(.dos) .chip.m-drop-into { background: var(--d-many); color: var(--d-many-ink); }
-:where(.dos) .spaces[m-crowded] .chip:not(.active) { flex: 0 1 27px; min-width: 18px; overflow: hidden; }
-:where(.dos) .spaces[m-crowded] .chip:not(.active) .chip-name { display: none; }
-:where(.dos) .spaces[m-crowded] .chip:not(.active) > .chip-face::before { flex: none; }
-:where(.dos) .spaces[m-crowded] .chip:not(.active) > .chip-face::after { content: none; }
-:where(.dos) .spaces[m-crowded] .chip.active { flex: 0 1 auto; min-width: 18px; }
+:where(.dos) .spaces[m-crowded] .chip { flex: 1 1 27px; min-width: 20px; max-width: 36px; overflow: hidden; }
+:where(.dos) .spaces[m-crowded] .chip-face::before { flex: none; }
+:where(.dos) .spaces[m-crowded] .chip-face::after { content: none; }
 /* (The one being made: the next letter.) */
 :where(.dos) .making:nth-child(2) { --i: 1; } :where(.dos) .making:nth-child(3) { --i: 2; } :where(.dos) .making:nth-child(4) { --i: 3; } :where(.dos) .making:nth-child(5) { --i: 4; } :where(.dos) .making:nth-child(6) { --i: 5; }
 :where(.dos) .making:nth-child(7) { --i: 6; } :where(.dos) .making:nth-child(8) { --i: 7; } :where(.dos) .making:nth-child(9) { --i: 8; } :where(.dos) .making:nth-child(10) { --i: 9; } :where(.dos) .making:nth-child(11) { --i: 10; } :where(.dos) .making:nth-child(12) { --i: 11; }
@@ -33,7 +29,7 @@
 :where(.dos) .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 :where(.dos) .tip-profile { flex: none; color: #555555; }
 :where(.dos) .tip-keys { flex: none; display: flex; }
-:where(.dos) .spaces[m-crowded] .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
+:where(.dos) .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
 
 /* The frame's last line: the Library at its left, + at its right. */
 .arcadia.dos .margin-sidebar .archive { position: relative; width: 99px; }
