@@ -30,7 +30,7 @@
 :where(.dos) .tip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 :where(.dos) .tip-profile { flex: none; color: #555555; }
 :where(.dos) .tip-keys { flex: none; display: flex; }
-:where(.dos) .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
+.arcadia.dos .margin-sidebar .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
 
 /* The frame's last line: the Library at its left, + at its right. */
 .arcadia.dos .margin-sidebar .archive { position: relative; width: 99px; }
