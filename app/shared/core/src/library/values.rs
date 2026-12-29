@@ -22,7 +22,7 @@ use super::import::COLLECTIONS;
 use super::js;
 use super::model::split_tree;
 use super::state::{
-    Background, Imported, Item, LibState, SplitKid, SplitNode, Str, TargetView, js_key_order, theme_id_ok,
+    Background, Imported, Item, LibState, Look, SplitKid, SplitNode, Str, TargetView, js_key_order, theme_id_ok,
 };
 
 /// One change for the store (LT:32 `Change`): a record's new value, or its deletion. Untimed: the store times it.
@@ -138,7 +138,7 @@ fn opt(o: &mut Map<String, Value>, key: &str, v: Option<&str>) {
     }
 }
 
-/// LT:141: `{ name, emoji, color, order: i, browser, profile, profiles?, theme?, background? }`.
+/// LT:141: `{ name, emoji, color, order: i, browser, profile, profiles?, theme?, background?, backgrounds? }`.
 #[derive(PartialEq)]
 struct SpaceRow<'a> {
     name: &'a str,
@@ -150,6 +150,7 @@ struct SpaceRow<'a> {
     profiles: &'a BTreeMap<Str, Str>,
     theme: Option<&'a str>,
     background: Option<&'a Background>,
+    looks: &'a [Look],
 }
 
 impl Row for SpaceRow<'_> {
@@ -168,6 +169,9 @@ impl Row for SpaceRow<'_> {
         opt(&mut o, "theme", self.theme);
         if let Some(b) = self.background {
             o.insert("background".into(), b.value());
+        }
+        if !self.looks.is_empty() {
+            o.insert("backgrounds".into(), self.looks.iter().map(Look::value).collect());
         }
         Value::Object(o)
     }
@@ -419,6 +423,7 @@ fn space_rows(s: &LibState) -> Rows<'_, SpaceRow<'_>> {
                     profiles: &sp.profiles,
                     theme: sp.theme.as_deref().filter(|t| theme_id_ok(t)),
                     background: sp.background.as_deref(),
+                    looks: &sp.looks,
                 },
             )
         })

@@ -24,6 +24,7 @@ use serde_json::{Map, Value};
 use super::js::{self, LocaleCompare};
 use crate::browsers;
 use crate::data::set::DataSet;
+use crate::data::themes::BUILTINS;
 
 /// A string of the state: shared, so a copy of the state (or of an item, `{ ...k, order }`) copies no text.
 pub type Str = Rc<str>;
@@ -167,6 +168,50 @@ pub fn background_of(v: Option<&Value>) -> Option<Background> {
         appearance,
         image,
     })
+}
+
+/// How many themes a space's background is remembered for (more than there are built in and most people add): the ones
+/// left longest ago go first.
+pub const LOOKS_KEPT: usize = 64;
+
+/// What a space had in a theme it has left: brought back with that theme ([`super::model::spaces::wear`],
+/// decisions/2026-12-29-a-background-per-theme.md). Stored in the space's `backgrounds`, a list (its order is the
+/// order they were left in, the last one last): `{ theme, color, background? }`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Look {
+    pub theme: Str,
+    /// The space's color with it (Edit Theme Color sets both).
+    pub color: Str,
+    /// `None`: the theme's own.
+    pub background: Option<Rc<Background>>,
+}
+
+impl Look {
+    pub fn value(&self) -> Value {
+        let mut o = serde_json::Map::new();
+        o.insert("theme".into(), Value::from(&*self.theme));
+        o.insert("color".into(), Value::from(&*self.color));
+        if let Some(b) = &self.background {
+            o.insert("background".into(), b.value());
+        }
+        Value::Object(o)
+    }
+}
+
+/// A space's looks as they're stored: each a theme's, once (its last), the last [`LOOKS_KEPT`]; anything else dropped.
+fn looks_of(v: Option<&Value>) -> Vec<Look> {
+    let mut out: Vec<Look> = Vec::new();
+    for l in v.and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_object) {
+        let Some(theme) = l.get("theme").and_then(Value::as_str).filter(|t| theme_id_ok(t)) else { continue };
+        out.retain(|had| &*had.theme != theme);
+        out.push(Look {
+            theme: theme.into(),
+            color: str_of(l.get("color"), 32).into(),
+            background: background_of(l.get("background")).map(Rc::new),
+        });
+    }
+    out.drain(..out.len().saturating_sub(LOOKS_KEPT));
+    out
 }
 
 impl Background {
@@ -387,8 +432,10 @@ pub struct Space {
     pub profiles: Rc<BTreeMap<Str, Str>>,
     /// A theme id ([`theme_id_ok`]); `None`: the profile's.
     pub theme: Option<Str>,
-    /// Its background ([`background_of`]); `None`: the theme's own.
+    /// Its background in that theme ([`background_of`]); `None`: the theme's own.
     pub background: Option<Rc<Background>>,
+    /// What it had in the themes it has left, the last one left last.
+    pub looks: Rc<Vec<Look>>,
 }
 
 /// A pin (M's `Pin`, with its target).
@@ -697,6 +744,9 @@ pub struct LibState {
     pub kept: Rc<JsObject<Rc<Item>>>,
     /// The space each Margin window shows (`activeSpaceByWindow`), by the window's id as a string.
     pub windows: Rc<JsObject<Str>>,
+    /// The profile's theme (`settings.theme`), a space's with none of its own ([`LibState::theme_of`]); `None`: Arcadia.
+    /// Read, never written here (session/app_settings.rs keeps the settings).
+    pub theme: Option<Str>,
 }
 
 impl LibState {
@@ -712,6 +762,11 @@ impl LibState {
             && Rc::ptr_eq(&self.archive, &other.archive)
             && Rc::ptr_eq(&self.kept, &other.kept)
             && Rc::ptr_eq(&self.windows, &other.windows)
+    }
+
+    /// The theme a space has: its own, else the profile's, else Arcadia (app/shared/ui/space-theme.ts `spaceThemeId`).
+    pub fn theme_of(&self, space: &Space) -> Str {
+        space.theme.clone().or_else(|| self.theme.clone()).unwrap_or_else(|| BUILTINS[0].into())
     }
 }
 
@@ -807,6 +862,7 @@ pub fn state_of<V: Values + ?Sized>(values: &V, compare: &dyn LocaleCompare) -> 
                 profiles: Rc::new(profiles_of(s.get("profiles"))),
                 theme: s.get("theme").and_then(Value::as_str).filter(|t| theme_id_ok(t)).map(Str::from),
                 background: background_of(s.get("background")).map(Rc::new),
+                looks: Rc::new(looks_of(s.get("backgrounds"))),
             })
         })
         .collect();
@@ -973,7 +1029,13 @@ pub fn state_of<V: Values + ?Sized>(values: &V, compare: &dyn LocaleCompare) -> 
         archive: Rc::new(archive),
         kept: Rc::new(kept),
         windows: Rc::new(windows),
+        theme: profile_theme(values.raw("settings").into_iter().find(|(id, _)| *id == "theme").map(|(_, v)| v)),
     }
+}
+
+/// The profile's theme as the setting has it (`settings.theme`); `None`: Arcadia.
+pub fn profile_theme(v: Option<&Value>) -> Option<Str> {
+    v.and_then(Value::as_str).filter(|t| theme_id_ok(t)).map(Str::from)
 }
 
 /// The most panes a split has (split-tree.ts `MAX_SPLIT_PANES`; the room is the real limit).

@@ -25,7 +25,7 @@
 //   theme.export { id }     a theme that's here (never one of Margin's own) saved as a .margintheme file where the person
 //                           says (NSSavePanel), as it's stored; its line as theirs (`themeExport:<id>`).
 //   theme.remove { id }     gone from the store (and its link); Margin's settings and every linked copy
-//                           whose theme it was set back to Arcadia.
+//                           whose theme it was set back to Arcadia, a space whose own it was to Margin's.
 //
 // A linked folder is followed by FSEvents (`FolderWatch`). On each change it's read again within the import's caps
 // and handed to a Margin window's page, which checks it with the same code as every load (ui/theme-import.ts) and
@@ -340,8 +340,10 @@ extension Shell {
             for entry in links.values where (entry.mirror.value("settings") as? JSONObject)?["theme"] as? String == id {
                 Task { _ = try? await entry.connection.request(type: "updateSettings", payload: ["patch": ["theme": "arcadia"]], windowId: nil) }
             }
+            // (A space that had it as its own has the profile's from now on, with the background it had there.)
+            library.perform("forgetTheme", ["themeId": id])
             themesListChanged()
-            marginWindows?.themeStored() // (a space that had it: drawn with the next one down, hostedTheme)
+            marginWindows?.themeStored()
         default:
             Diagnostics.note("\(name) isn't the app's yet")
         }

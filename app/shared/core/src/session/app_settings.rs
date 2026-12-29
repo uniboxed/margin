@@ -23,6 +23,9 @@ use super::window_source::{
 use crate::data::store::{DataProfile, DataStore};
 use crate::json::Object;
 use crate::library::Library;
+use crate::library::model::spaces;
+use crate::library::state::{Str, profile_theme};
+use crate::library::values::{self, Change};
 
 pub const SETTINGS: &str = "settings";
 pub const THEME_SETTINGS: &str = "themeSettings";
@@ -81,14 +84,19 @@ pub fn icons_tail(lib: &Library) -> String {
 
 /// A change made in Margin's Settings (`updateSettings { patch }`, `updateThemeSettings { themeId, patch }`), kept at
 /// `at` (ms): only the items that changed written; a setting the rules drop (a null, a value past their limits) is
-/// deleted, so it's drawn as its default. True: something changed. Any other kind: nothing.
+/// deleted, so it's drawn as its default. Another theme: the spaces with none of their own change to it in the same
+/// save, each with the background it had there (library/model/spaces.rs `wear`). True: something changed. Any other
+/// kind: nothing.
 pub fn perform(lib: &Library, kind: &str, payload: &Value, at: f64) -> bool {
     let patch = payload.get("patch").and_then(Value::as_object).cloned().unwrap_or_default();
     let entries = match kind {
         "updateSettings" => {
             let patch: Object = patch.into_iter().filter(|(k, _)| !NEVER_KEPT.contains(&k.as_str())).collect();
             let now = lib.live(SETTINGS);
-            diff(SETTINGS, &now, &update_settings(&now, &patch))
+            let next = update_settings(&now, &patch);
+            let mut entries = diff(SETTINGS, &now, &next);
+            entries.extend(spaces_in(lib, profile_theme(next.get("theme"))));
+            entries
         }
         "updateThemeSettings" => {
             let Some(theme) = payload.get("themeId").and_then(Value::as_str).filter(|t| !t.is_empty()) else {
@@ -100,6 +108,15 @@ pub fn perform(lib: &Library, kind: &str, payload: &Value, at: f64) -> bool {
         _ => return false,
     };
     !entries.is_empty() && !lib.apply(&entries, at).changed.is_empty()
+}
+
+/// The spaces' entries once the profile's theme is `theme` (`None`: Arcadia); none when it is already.
+fn spaces_in(lib: &Library, theme: Option<Str>) -> Vec<Value> {
+    let s = lib.state();
+    if s.theme == theme {
+        return Vec::new();
+    }
+    values::diff(&s, &spaces::set_profile_theme(&s, theme)).iter().map(Change::to_json).collect()
 }
 
 /// The entries that make `now` into `next`: each value that's new or different, each id gone deleted.

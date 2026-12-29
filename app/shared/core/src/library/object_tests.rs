@@ -31,7 +31,7 @@ fn the_entry_answers_as_library_js() {
     let v = |name: &str, args: &str| serde_json::from_str::<Value>(&call(name, args, &c)).unwrap();
     assert_eq!(v("nope", "[]"), json!({ "error": "no function nope" }));
     assert!(v("perform", "[").get("error").is_some(), "not JSON: an error");
-    assert_eq!(v("actions", "[]")["value"].as_array().map(Vec::len), Some(64));
+    assert_eq!(v("actions", "[]")["value"].as_array().map(Vec::len), Some(65));
     assert_eq!(
         v("perform", r#"[{}, "nothing", {}, {"now": 1}]"#),
         json!({ "value": { "ok": false, "error": "unsupported", "changes": [], "requests": [] } }),
@@ -735,6 +735,36 @@ fn the_pictures_no_space_names_are_removed_by_the_cores_reading() {
     assert_eq!(lib.prune_pictures(&pictures).unwrap(), PicturesPruned::Removed(1));
     assert_eq!(pictures.ids(), vec![a.clone()], "the one a space names kept, the other gone");
     assert!(pictures.path(&b).is_none());
+}
+
+#[test]
+fn a_picture_of_a_theme_the_space_has_left_is_kept_and_back_with_it_after_a_restart() {
+    let dir = temp();
+    let root = dir.path().join("library");
+    let (lib, _, _) = library(&root, false);
+    let made = lib.perform("createSpace", &json!({ "name": "A", "color": "#ff8800", "theme": "luna" }));
+    let id = made.outcome.result["spaceId"].as_str().unwrap().to_string();
+    let (pictures, a, b) = with_pictures(dir.path());
+    let background = json!({ "colors": ["#ff8800", "#0044ff"], "wheel": "complementary", "intensity": 0.7, "texture": "denim",
+        "amount": 0.35, "appearance": "dark", "image": { "id": a, "fit": "tile", "focus": [0.25, 0.75] } });
+    let ask = |lib: &Library, action: &str, payload: Value| assert!(lib.perform(action, &payload).outcome.ok);
+    ask(&lib, "renameSpace", json!({ "spaceId": id, "background": background }));
+    ask(&lib, "setSpaceTheme", json!({ "spaceId": id, "theme": "dots" }));
+    assert_eq!(lib.state().spaces[0].background, None, "a theme it never had: the theme's own ground");
+    assert_eq!(&*lib.state().spaces[0].color, "#ff8800", "its color stays");
+    assert_eq!(lib.prune_pictures(&pictures).unwrap(), PicturesPruned::Removed(1));
+    assert_eq!(pictures.ids(), vec![a.clone()], "the picture of the theme it left kept, one nothing names gone");
+    assert!(pictures.path(&b).is_none());
+    lib.flush();
+    drop(lib);
+    let (lib, _, _) = library(&root, false);
+    ask(&lib, "setSpaceTheme", json!({ "spaceId": id, "theme": "luna" }));
+    let its = lib.state().spaces[0].background.as_ref().map(|b| b.value());
+    assert_eq!(its, Some(background), "colors, wheel, intensity, texture, light or dark, picture: as it was");
+    // (The window's own light or dark is that background's again.)
+    assert_eq!(lib.space_appearance(1), Some("dark"));
+    // The page isn't sent what's remembered: nothing draws it.
+    assert!(!lib.snapshot().text.contains("backgrounds"));
 }
 
 #[test]

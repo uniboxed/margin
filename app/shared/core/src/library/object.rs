@@ -323,8 +323,8 @@ impl Library {
 
     /// The cleanup of spaces' pictures as Margin opens (M2.9 step 7, docs/SPACE-BACKGROUNDS.md §7: not as a space
     /// changes, so Edit Theme Color's ⌘Z and Escape can bring one back while Margin runs): each file in `pictures` no
-    /// space names removed, a space's picture read as the state reads its background (`background_of`: an id that
-    /// isn't one names nothing). Only when the library can say which they are: its set loaded (not a later format's,
+    /// space names, in its theme or in one it has left, removed; a space's picture read as the state reads its
+    /// background (`background_of`: an id that isn't one names nothing). Only when the library can say which they are: its set loaded (not a later format's,
     /// left alone; not none yet) and its spaces read (their file and its backup not both unreadable). Otherwise
     /// nothing goes: a picture kept for nothing costs a file, one removed while a space still names it is lost.
     pub fn prune_pictures(&self, pictures: &BackgroundStore) -> io::Result<PicturesPruned> {
@@ -345,7 +345,8 @@ impl Library {
             .state()
             .spaces
             .iter()
-            .filter_map(|s| s.background.as_ref()?.image.as_ref().map(|i| i.id.to_string()))
+            .flat_map(|s| std::iter::once(&s.background).chain(s.looks.iter().map(|l| &l.background)))
+            .filter_map(|b| b.as_ref()?.image.as_ref().map(|i| i.id.to_string()))
             .collect();
         pictures.prune(&named).map(PicturesPruned::Removed)
     }

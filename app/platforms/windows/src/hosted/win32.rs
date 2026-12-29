@@ -1886,7 +1886,7 @@ impl Runner {
                         if chosen {
                             self.settings_changed();
                         }
-                        self.draw(); // (a space that had it: drawn with the next one down)
+                        self.draw(); // (a space that had it has Margin's: `remove_theme`)
                     }
                     Err(e) => log::warn(format!("hosted: themes: one couldn't be removed: {e}")),
                 }

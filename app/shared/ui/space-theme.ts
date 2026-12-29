@@ -1,7 +1,8 @@
 // A space's theme (2026-11-20, Tirth: a theme per space; chosen as it's made, the theme of the space it was made from
 // by default; changed in the theme store, ui/theme-store/). A space keeps a theme's
-// id (state/model.ts `theme`); none (spaces from before) is the profile's settings.theme. One that isn't there (an
-// imported theme removed since) is drawn with the profile's, else Arcadia: never an error, the space's choice kept.
+// id (state/model.ts `theme`); none (spaces from before) is the profile's settings.theme. One that isn't there is drawn
+// with the profile's, else Arcadia: never an error, the space's choice kept. (An added theme removed in Margin: its
+// spaces go to none in the same step, `forgetTheme` in margin-core. Its background goes by theme too: `wear` there.)
 import { PACKAGE_THEMES, PACKAGE_THEME_NAMES } from './themes/packages.ts';
 import { userThemeList } from './settings-form.ts';
 import { schemeOf } from './theme-options.ts';

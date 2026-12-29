@@ -12,7 +12,8 @@ use super::order::{Entry, Kind, pin_order, write_order};
 use super::{has_space, settle_bindings};
 use crate::library::js;
 use crate::library::state::{
-    ArchiveEntry, Background, Folder, Item, LibState, Pin, Space, Split, Str, background_of, theme_id_ok,
+    ArchiveEntry, Background, Folder, Item, LOOKS_KEPT, LibState, Look, Pin, Space, Split, Str, background_of,
+    theme_id_ok,
 };
 
 /// What JavaScriptCore throws in `createSpace` for a `name` that's neither a string nor nullish (`name?.trim()`), the
@@ -73,6 +74,7 @@ pub fn create_space(
         profiles: Default::default(),
         theme: theme.filter(|t| theme_id_ok(t)).map(Str::from),
         background: None,
+        looks: Default::default(),
     };
     let mut next = s.clone();
     Rc::make_mut(&mut next.spaces).push(Rc::new(space));
@@ -100,7 +102,9 @@ pub fn order_spaces(s: &LibState, ids: &[&str]) -> LibState {
 /// M:1135 `updateSpace(state, spaceId, patch)`: its name, emoji and colour each when given as a string that isn't
 /// blank (trimmed), its emoji removed (stored as `""`: M2.10, Arc's space with no icon) when given as null; its theme when given as a theme's id, none when given as null, else as it was; its background
 /// when given as an object (as [`background_of`] reads it: none when that's none), none when given as null, else as it
-/// was. A new list of spaces always (M's `map`), the space itself made anew.
+/// was. With another theme it has what it had there ([`wear`]): a background given is the new theme's, and so is a
+/// colour, unless it's the one the space has (the space editor sends what it opened with). A new list of spaces always
+/// (M's `map`), the space itself made anew.
 pub fn update_space(
     s: &LibState,
     space_id: &str,
@@ -141,11 +145,14 @@ pub fn update_space(
                 if let Some(e) = &emoji {
                     out.emoji = e.clone();
                 }
-                if let Some(c) = &color {
-                    out.color = c.clone();
-                }
                 if let Some(t) = &theme {
+                    let from = s.theme_of(sp);
                     out.theme = t.clone();
+                    let to = s.theme_of(&out);
+                    wear(&mut out, &from, &to);
+                }
+                if let Some(c) = color.as_ref().filter(|c| **c != sp.color) {
+                    out.color = c.clone();
                 }
                 if let Some(b) = &background {
                     out.background = b.clone();
@@ -155,6 +162,68 @@ pub fn update_space(
             .collect(),
     );
     next
+}
+
+/// A space's theme changed, `from` one `to` another (the same: nothing): its background and colour go in under the theme
+/// it leaves, and it has those it had in the one it comes to; one it never had: the theme's own ground (no background),
+/// the space's colour as it is. Its `looks` are bounded ([`LOOKS_KEPT`]): the ones left longest ago go first.
+pub fn wear(space: &mut Space, from: &str, to: &str) {
+    if from == to {
+        return;
+    }
+    let mut looks = (*space.looks).clone();
+    let had = looks.iter().position(|l| *l.theme == *to).map(|i| looks.remove(i));
+    looks.retain(|l| *l.theme != *from);
+    looks.push(Look { theme: from.into(), color: space.color.clone(), background: space.background.take() });
+    looks.drain(..looks.len().saturating_sub(LOOKS_KEPT));
+    space.looks = Rc::new(looks);
+    if let Some(had) = had {
+        space.color = had.color;
+        space.background = had.background;
+    }
+}
+
+/// The spaces `change` changes (true: it did), the others as they were; the state itself when it changed none.
+fn with_spaces(s: &LibState, change: impl Fn(&mut Space) -> bool) -> LibState {
+    let mut any = false;
+    let spaces = s.spaces.iter().map(|sp| {
+        let mut out = (**sp).clone();
+        match change(&mut out) {
+            true => {
+                any = true;
+                Rc::new(out)
+            }
+            false => sp.clone(),
+        }
+    });
+    let spaces = Rc::new(spaces.collect::<Vec<_>>());
+    if any { LibState { spaces, ..s.clone() } } else { s.clone() }
+}
+
+/// The profile's theme set to `theme` (`None`: Arcadia; session/app_settings.rs keeps the setting itself): every space
+/// with none of its own changes to it ([`wear`]).
+pub fn set_profile_theme(s: &LibState, theme: Option<Str>) -> LibState {
+    let to = LibState { theme: theme.clone(), ..LibState::default() };
+    let next = with_spaces(s, |sp| {
+        let (from, to) = (s.theme_of(sp), to.theme_of(sp));
+        wear(sp, &from, &to);
+        from != to
+    });
+    LibState { theme, ..next }
+}
+
+/// A theme gone from Margin: the spaces that had it as their own have none (the profile's), as any other change of theme.
+/// What they had in it is kept with the rest: back if they're given it again.
+pub fn forget_theme(s: &LibState, theme: &str) -> LibState {
+    with_spaces(s, |sp| {
+        if sp.theme.as_deref() != Some(theme) {
+            return false;
+        }
+        sp.theme = None;
+        let to = s.theme_of(sp);
+        wear(sp, theme, &to);
+        true
+    })
 }
 
 /// M:1422 `deleteSpace(state, spaceId)`, its kept half: the space gone, what was its the first space left's: its

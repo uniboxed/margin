@@ -172,6 +172,10 @@ background?: {
     Edit Theme Color's Light and Dark work before a colour is picked.
 - **Update** uses `theme`'s three-way rule on `renameSpace`'s `background`: an object sets it (after the reading rule), `null` clears it, and anything else leaves it.
 - **`color` stays.** The picker's save sends `color: colors[0]` with the background in the same request, so older builds, the extension's copies and anything that reads `color` keep working. The core doesn't couple the two.
+- **It belongs to the space's theme** (2026-12-29, decisions/2026-12-29-a-background-per-theme.md). The space given another
+  theme (its own, the profile's, or its theme removed from Margin) has that theme's own ground, or what it had there
+  before; `color` goes with it. What it had in the themes it left is kept in the space's `backgrounds`
+  (`library/model/spaces.rs` `wear`), bounded at 64. The page isn't told of them.
 - **New spaces** start without a background. `createSpace` doesn't copy it from the current space; it does copy `theme`.
 - The extension's data set carries the field through `data-set.ts` unchanged. The extension doesn't draw it.
 - The colours are stored as picked. The followers' angles are Margin's: 180°, 120°/240°, ±38°. A background from Arc import may not match them, so the picker shows stored colours as they are until a knob is dragged.
@@ -265,6 +269,8 @@ it. The code: `app/shared/ui/background.ts` (the layer), `background-look.ts` (w
   - preset pages (five pages of nine, today's 8 `SPACE_COLORS` on page one; a preset is its exact colour);
   - the wavy slider (the intensity);
   - the dial (turn the ring, drag the centre, scroll; a click or a sideways swipe the next texture; at 0 a texture starts at 25%);
+  - Theme's Own: no color or picture of the space's, the theme's ground as it is (off while it is already). `null` is saved,
+    so the space's own color is again the one it opened with. In a theme's own picker, the item `picker.own`.
   - Use for All Spaces, Done. With no colour picked, every space gets this one's own colour and no background, so they look alike; pressed again, before anything else changes, it takes that back ("Undo for All Spaces"). ⌘Z and Escape put every space back too.
   - The slider, the dial and + with no colour picked start from the space's own colour. Light and Dark don't (decisions/2026-12-08-space-appearance-alone.md).
   - A picture (step 7, built): Add Picture… (Margin.app's file picker) or a file dropped on the panel; then its

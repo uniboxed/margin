@@ -52,6 +52,7 @@ fn made() -> LibState {
                 profiles: Default::default(),
                 theme: theme.map(s),
                 background: None,
+                looks: Default::default(),
             })
         };
     let kept: JsObject<Rc<Item>> = [
@@ -81,6 +82,7 @@ fn made() -> LibState {
     .map(|k| (k.id.clone(), Rc::new(k)))
     .collect();
     LibState {
+        theme: None,
         spaces: Rc::new(vec![
             space("b", "B", "✨", "#00b894", "safari", None, Some("Bad")),
             space("a", "A", "", "", "chrome", Some(""), None),
