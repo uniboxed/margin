@@ -7,6 +7,7 @@
 //!
 //!   margin-connector chrome-extension://<id>/      started by the browser (stdio: its framing)
 //!   margin-connector <host file> margin@…          started by Firefox (the same framing)
+//!   margin-connector steps --pass <word>          the steps of one Ask turn, one message per line
 //!   margin-connector --install [--support <dir>]   writes the browsers' host files (the app runs it at launch)
 //!
 //! For the tests: MARGIN_CONNECTOR_SOCKET (another socket), MARGIN_CONNECTOR_NO_LAUNCH (never start the app),

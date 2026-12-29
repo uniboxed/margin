@@ -43,7 +43,8 @@ fn request(msg: &Value, pass: &str, mut ask: impl FnMut(Value) -> Option<Value>)
 
 #[cfg(unix)]
 fn ask(message: Value) -> Option<Value> {
-    let path = std::path::PathBuf::from(crate::os::socket_path()).with_file_name("steps.sock");
+    let socket = std::env::var("MARGIN_CONNECTOR_SOCKET").unwrap_or_else(|_| crate::os::socket_path());
+    let path = std::path::PathBuf::from(socket).with_file_name("steps.sock");
     let mut stream = std::os::unix::net::UnixStream::connect(path).ok()?;
     writeln!(stream, "{message}").ok()?;
     line(&mut BufReader::new(stream))
