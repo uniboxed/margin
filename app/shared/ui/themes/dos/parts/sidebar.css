@@ -71,7 +71,7 @@
 :where(.dos) .panel:has(:focus-visible:not(.m-renaming)) ~ .lid > .lid-title { background: none; color: var(--d-ink); }
 :where(.dos) .navs { flex: none; display: flex; }
 /* Out over the page, or a tile as wide as the sidebar: Back, Forward and Reload are in the panel's last line. */
-.arcadia:where(.dos):is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .lid-side:first-child { position: absolute; z-index: 1; right: 54px; bottom: 20px; }
+.arcadia:where(.dos):is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .lid-side:first-child { position: absolute; z-index: 1; right: 54px; bottom: 20px; min-width: 0; }
 .arcadia:where(.dos)[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .lid-side:first-child { bottom: 40px; }
 
 /* ---- The command line and the keys ------------------------------------------------------------------------------------------ */

@@ -31,9 +31,9 @@
 .platinum .receiving.unsure::before { inset: 0 0 0 -20px; background: var(--o-pole); transform: none; animation: platinum-pole 600ms steps(10) infinite; }
 @media (prefers-reduced-motion: reduce) { .platinum .receiving.unsure::before { animation: none; } }
 
-/* The spaces: tabs of pop-up windows, square with nicked corners; the one in front taller, with ribs at both sides. */
+/* The spaces: tabs of pop-up windows, square with nicked corners; the one in front taller, its folder between ribs. */
 .platinum .spaces { flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 6px; height: 28px; overflow: visible; }
-.platinum .chip { position: relative; isolation: isolate; flex: 0 0 auto; min-width: 34px; max-width: 180px; height: 23px; margin: 0; padding: 0; box-shadow: 1px 4px 0 0 rgb(0 0 0 / 50%); color: var(--o-ink); font: 12px/16px var(--o-bold); }
+.platinum .chip { position: relative; isolation: isolate; flex: 0 0 112px; min-width: 34px; height: 23px; margin: 0; padding: 0; box-shadow: 1px 4px 0 0 rgb(0 0 0 / 50%); color: var(--o-ink); font: 12px/16px var(--o-bold); }
 .platinum .chip.active { height: 28px; }
 .platinum .chip::before, .platinum .chip::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }
 .platinum .chip::before { inset: 0; background: var(--o-line); clip-path: polygon(0 100%, 0 2px, 1px 2px, 1px 1px, 2px 1px, 2px 0, calc(100% - 2px) 0, calc(100% - 2px) 1px, calc(100% - 1px) 1px, calc(100% - 1px) 2px, 100% 2px, 100% 100%); }
@@ -50,11 +50,12 @@
 .platinum .chip.making .pt-space { --c: var(--space-color); }
 .platinum .chip.iconless .chip-icon { display: none; }
 .platinum .chip .look-name { display: block; min-width: 0; padding-top: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.platinum .chip-rib { display: none; flex: none; width: 14px; height: 12px; background: linear-gradient(var(--o-rib1) 50%, var(--o-rib2) 50%) 0 0 / 2px 2px; }
+.platinum .chip-rib { display: none; flex: 1; min-width: 8px; height: 12px; background: linear-gradient(var(--o-rib1) 50%, var(--o-rib2) 50%) 0 0 / 2px 2px; }
 .platinum .chip.active .chip-rib { display: block; }
+.platinum .chip.active .look-name { display: none; } /* (On its window's bar already.) */
 .arcadia.platinum[m-starting] .chip { visibility: hidden; }
 /* Too many for their names: their folders alone, then closer together. */
-.platinum .spaces[m-crowded] { gap: 1px; }
+.platinum .spaces[m-crowded] { gap: 1px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
 .platinum .spaces[m-crowded] .chip { min-width: 20px; }
 .platinum .spaces[m-crowded] .chip-face { padding-inline: 2px; }
 .platinum .spaces[m-crowded] .chip:not(.making) { flex: 0 1 34px; }
@@ -65,6 +66,7 @@
 .platinum .tip-profile { min-width: 0; max-width: 120px; overflow: hidden; text-overflow: ellipsis; color: #555555; }
 .platinum .tip-keys { display: flex; color: #555555; }
 .platinum .chip:nth-of-type(n+6):nth-last-of-type(-n+4) .chip-tip { left: auto; right: 0; }
+.platinum .spaces[m-crowded] .chip .chip-tip { position: fixed; left: auto; right: auto; bottom: 36px; } /* (The scrolling row would cut it.) */
 .platinum .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
 /* Out over the page, as wide as the list: the strip without its arrows, the tabs on what's left. */
 .arcadia.platinum:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar { gap: 6px; height: 24px; margin: 0; background: var(--o-frame); box-shadow: inset 0 0 0 1px var(--o-line), inset 0 2px var(--o-hi); }
