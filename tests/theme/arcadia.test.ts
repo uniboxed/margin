@@ -859,7 +859,7 @@ for (const [name, engine] of ENGINES) {
         assert.equal(f.toggles.length, 7);
         assert.equal(await page.getByLabel('Instant highlights').isChecked(), false);
         assert.equal(f.lists, 1);
-        assert.equal(f.shortcuts.length, 15, 'the five, and Margin.app\'s ten (the split\'s two: docs/FLEX-SPLIT.md step 4)');
+        assert.equal(f.shortcuts.length, 16, 'five shared and eleven in the app, including New Private Window');
         assert.ok(f.shortcuts.every(([ro]) => ro));
         const lastSent = (type: string) => page.evaluate((t) => T.rtSent().filter(([k]) => k === t).at(-1) ?? null, type);
         await page.getByLabel('Instant highlights').check();
