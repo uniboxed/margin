@@ -5,11 +5,13 @@
   .ui-title { padding: 0 9px; background: var(--g-strip); }
   .ui-close { display: none; }
   .ui-list { background: conic-gradient(from 270deg at 1px 1px, #555555 90deg, transparent 0) 0 0 / 9px 10px, #000000; }
-  .wheel { top: 10px; height: 20px; padding: 0 9px; border-radius: 0; background: #ffffff; color: #000000; font: inherit; }
+  .wheel, .own { top: 10px; height: 20px; padding: 0 4px; border-radius: 0; background: #ffffff; color: #000000; font: inherit; }
   .appearance { top: 0; gap: 0; }
   .appearance button, .pm button { width: 36px; height: 40px; border-radius: 0; background: #000000; color: #aaaaaa; }
   .appearance button[aria-checked="true"] { background: #aaaaaa; color: #000000; box-shadow: none; }
+  .bar { left: 0; right: 0; }
   .pm { gap: 0; }
+  .pm button { width: 27px; }
   [m-picker-empty] { color: #ffffff; }
   [m-knob], [m-knob] > i, .thumb, .slider, [m-thumb], [m-dot], [m-pointer] { border-radius: 0; }
   [m-knob] { transition: none; box-shadow: 0 0 0 2px #000000; }

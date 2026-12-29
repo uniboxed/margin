@@ -33,6 +33,11 @@
 .metro .pick-slider [m-fill] { background: var(--fill); }
 .metro .pick-slider [m-thumb] { width: 12px; height: 26px; border-radius: 0; background: var(--chrome-ink); box-shadow: 0 0 0 2px var(--chrome); }
 .metro .pick-pivot { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 10px; }
+.metro .pick-looks { display: flex; align-items: baseline; gap: 10px; margin-top: 10px; }
+.metro .pick-looks > .pick-pivot { flex: none; gap: 0 14px; margin: 0; }
+.metro .pick .pick-own { flex: none; margin-left: auto; padding: 0; border: 0; background: none; color: inherit; font: 400 14px/34px var(--k-font); white-space: nowrap; text-transform: lowercase; }
+.metro .pick .pick-own:enabled:hover { text-decoration: underline; text-underline-offset: 3px; }
+.metro .pick .pick-own:disabled { opacity: .4; }
 .metro .pick-pivot button { height: 34px; padding: 0; color: var(--k-surface-muted); font-size: 22px; font-weight: 300; text-transform: lowercase; }
 .metro .pick-pivot button:hover { color: var(--chrome-ink); }
 .metro .pick-pivot button.on { color: var(--chrome-ink); font-weight: 400; }

@@ -118,6 +118,8 @@ for (const [engineName, engine] of ENGINES) {
         await click(p.wheel);
         p = (await parts())!;
         assert.equal(p.wheel.text, 'Complementary');
+        const bar = [p.wheel, p.minus, p.plus, p.own] as { x: number, width: number }[];
+        for (const [i, b] of bar.slice(1).entries()) assert.ok(b.x >= bar[i].x + bar[i].width, `side by side, none over another: ${JSON.stringify(bar)}`);
         assert.equal((await saves()).at(-1).background.wheel, 'complementary');
         await click(p.minus);
         assert.equal((await saves()).at(-1).background.colors.length, 1);
@@ -308,9 +310,22 @@ for (const [engineName, engine] of ENGINES) {
       await t.test('every part of the panel is inside it', async () => {
         const p = (await parts())!;
         const { x, y, width, height } = p.panel;
-        for (const b of [p.field, p.slider, p.dial, p.prev, p.next, p.all, p.done, ...p.swatches, ...p.appearance] as { x: number, y: number, width: number, height: number }[]) {
+        for (const b of [p.field, p.own, p.slider, p.dial, p.prev, p.next, p.all, p.done, ...p.swatches, ...p.appearance] as { x: number, y: number, width: number, height: number }[]) {
           assert.ok(b.x >= x + 8 && b.x + b.width <= x + width - 8 && b.y >= y + 8 && b.y + b.height <= y + height, JSON.stringify([b, p.panel]));
         }
+      });
+
+      await t.test('Theme’s Own: no color, picture or light or dark of its own, saved with the color it had; off then, the keys still the panel\'s', async () => {
+        await click((await parts())!.swatches[2]);
+        const there = (await saves()).at(-1);
+        assert.equal((await parts())!.own.disabled, false);
+        await click((await parts())!.own);
+        const s = (await saves()).at(-1), p = (await parts())!;
+        assert.deepEqual([s.background, s.color], [null, '#111111']);
+        assert.deepEqual([p.empty, p.own.disabled, p.appearance.map((a: any) => a.checked)], [true, true, [true, false, false]]);
+        assert.equal((await ev(() => T.rtBackground())).shown, false, 'the theme\'s own ground');
+        await page.keyboard.press('ControlOrMeta+z');
+        assert.deepEqual((await saves()).at(-1), there, '⌘Z takes it back');
       });
 
       await t.test('Escape: what the space had when it opened (none), and closed', async () => {

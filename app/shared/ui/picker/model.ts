@@ -112,6 +112,9 @@ export function backgroundFrom(s: PickerState): SpaceBackground | null {
   });
 }
 
+/** Whether the space wears the theme's own ground: no colour and no picture chosen. */
+export const isOwn = (s: PickerState) => !s.colors.length && !s.image;
+
 // ---- the edits ---------------------------------------------------------------------------------------------------
 
 /** The key moved to a point (a drag, a click on the field: the first colour when there was none). */
@@ -142,6 +145,9 @@ export function removeColor(s: PickerState): PickerState {
   if (s.colors.length === 1) return { ...s, colors: [], free: false };
   return follow(s, s.key!, s.colors.length - 1, s.colors[0]);
 }
+
+/** The theme's own ground again: nothing chosen, as a space that never had a background. */
+export const themesOwn = (s: PickerState): PickerState => (isOwn(s) ? s : stateOf(null, s.own));
 
 /** The rule the others follow: complementary ⇄ analogous (they follow it at once). */
 export function toggleWheel(s: PickerState): PickerState {

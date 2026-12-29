@@ -18,7 +18,7 @@
 :where(.carbon) .cp-field [m-picker-empty] { inset: auto; left: 50%; top: 50%; max-width: 256px; padding: 8px 16px; border-radius: 0; background: #393939; color: #ffffff; font: 400 14px/18px var(--k-font); white-space: nowrap; transform: translate(-50%, -50%); }
 :where(.carbon) .cp-row { display: flex; align-items: center; gap: 12px; height: 32px; margin-bottom: 16px; }
 :where(.carbon) .c-picker .cp-colors { gap: 0; height: 40px; margin: 0 0 16px; padding-left: 16px; box-shadow: inset 0 -1px 0 var(--c-rule); }
-:where(.carbon) .cp-count { flex: 1; }
+:where(.carbon) .c-picker .cp-colors .cp-own { margin: 0 auto 0 -16px; }
 :where(.carbon) .cp-label { display: block; margin-bottom: 8px; color: var(--c-text2); font: 400 12px/16px var(--k-font); }
 :where(.carbon) .c-picker .cp-word { height: 40px; padding: 0 16px; color: var(--c-link); }
 :where(.carbon) .c-picker .cp-cell { flex: none; display: grid; place-items: center; width: 32px; height: 32px; }

@@ -3,7 +3,11 @@
 .duolingo .d-paint { box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; width: 324px; max-height: calc(100vh - 16px); padding: 14px 14px 10px; overflow: hidden auto; scrollbar-width: none; border: 2px solid var(--swan); border-bottom-width: 6px; border-radius: 16px; background: var(--snow); color: var(--k-fg); font: 800 14px/19px var(--k-font); -webkit-font-smoothing: antialiased; }
 .duolingo .d-paint > * { flex: none; box-sizing: border-box; }
 .duolingo .d-paint.dropping { outline: 3px solid var(--key); outline-offset: -8px; }
-.duolingo .d-paint-head { margin: 0; padding: 0 2px; font: 800 19px/26px var(--k-font); }
+.duolingo .d-paint-head { display: flex; align-items: baseline; gap: 6px; padding: 0 2px; }
+.duolingo .d-paint-head h2 { margin: 0; font: 800 19px/26px var(--k-font); }
+.duolingo .d-paint .d-own { flex: none; margin-left: auto; padding: 0; border: 0; background: none; color: var(--key); font: 800 14px/26px var(--k-font); white-space: nowrap; }
+.duolingo .d-paint .d-own:enabled:hover { text-decoration: underline; text-underline-offset: 3px; }
+.duolingo .d-paint .d-own:disabled { color: var(--k-muted); }
 .duolingo .d-paint button:where(:not(.d-btn)) { box-sizing: border-box; min-width: 0; margin: 0; padding: 0 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; cursor: default; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; outline: none; }
 .duolingo .d-paint svg.k-i { width: 18px; height: 18px; }
 .duolingo .d-paint :is(button, [m-knob="key"]):focus-visible { outline: 3px solid var(--key); outline-offset: 1px; }

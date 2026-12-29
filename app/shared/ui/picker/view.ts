@@ -3,7 +3,7 @@
 // (`picker.run` with the item's id, checked against the open picker's items as `menu.run` is). Every word is Margin's
 // (the part is guarded: ui/sanitize.ts GUARDED_PARTS). The field, the sliders and the dial aren't items: they're
 // Margin's elements, worked by ui/picker/controls.ts. Pure: the Node tests run it, ui/picker/part.ts shows it.
-import { FITS, FIT_NAMES, MAX_COLORS, PRESET_PAGES, TEXTURES, TEXTURE_NAMES, addColor, cycleTexture, pickPreset, removeColor, removePicture, setAmount, setAppearance, setFit, setIntensity, setTexture, toggleWheel } from './model.ts';
+import { FITS, FIT_NAMES, MAX_COLORS, PRESET_PAGES, TEXTURES, TEXTURE_NAMES, addColor, cycleTexture, isOwn, pickPreset, removeColor, removePicture, setAmount, setAppearance, setFit, setIntensity, setTexture, themesOwn, toggleWheel } from './model.ts';
 import type { Appearance, Fit, PickerState, Texture } from './model.ts';
 import { WORDS } from './words.ts';
 import type { TickKind } from './words.ts';
@@ -50,6 +50,8 @@ export function pickerView(ui: PickerUi) {
       hasRule: count > 1,
       rule: { id: 'colors:rule', label: WORDS.wheel, text: s.wheel === 'complementary' ? WORDS.complementary : WORDS.analogous, complementary: s.wheel === 'complementary' },
     },
+    // (`disabled`: the space wears it already.)
+    own: { id: 'own', label: WORDS.own, hint: WORDS.ownHint, disabled: isOwn(s) },
     presetsLabel: WORDS.presets,
     presets: PRESET_PAGES[page].map((c, i) => ({ id: `preset:${i}`, color: c, label: `${WORDS.preset} ${c}`, selected: count > 0 && s.colors[0] === c })),
     prev: { id: 'presets:prev', label: WORDS.prev },
@@ -85,7 +87,7 @@ export function pickerItemIds(vm: PickerVm): string[] {
   return [
     ...vm.appearances.map((a) => a.id),
     ...(vm.colors.add.disabled ? [] : [vm.colors.add.id]), ...(vm.colors.remove.disabled ? [] : [vm.colors.remove.id]),
-    ...(vm.colors.hasRule ? [vm.colors.rule.id] : []),
+    ...(vm.colors.hasRule ? [vm.colors.rule.id] : []), ...(vm.own.disabled ? [] : [vm.own.id]),
     ...vm.presets.map((p) => p.id), vm.prev.id, vm.next.id,
     ...vm.intensity.steps.map((v) => v.id),
     ...vm.textures.map((t) => t.id), vm.texture.prev.id, vm.texture.next.id,
@@ -140,6 +142,7 @@ export function runItem(ui: PickerUi, id: string):
       const fit = rest.startsWith('fit:') ? rest.slice(4) as Fit : null;
       return fit && FITS.includes(fit) ? { kind: 'commit', state: setFit(s, fit), tick: 'step' } : null;
     }
+    case 'own': return arg === undefined && !isOwn(s) ? { kind: 'commit', state: themesOwn(s), tick: 'step' } : null;
     case 'all': return arg === undefined ? { kind: ui.all === 'undo' ? 'undo' : 'all' } : null;
     case 'done': return arg === undefined ? { kind: 'done' } : null;
     default: return null;

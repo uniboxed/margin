@@ -10,7 +10,7 @@
       </div>
       <m-picker-field class="cp-field" m-variant="cells"></m-picker-field>
       <div class="cp-row cp-colors">
-        <span class="cp-count">{{picker.colors.countLabel}}</span>
+        <button class="cp-word cp-own" m-action="picker.run" m-arg="{{picker.own.id}}" m-attr:disabled="{{picker.own.disabled}}" m-attr:title="{{picker.own.hint}}">{{picker.own.label}}</button>
         <m-if test="picker.colors.hasRule"><button class="cp-word" m-action="picker.run" m-arg="{{picker.colors.rule.id}}" m-attr:aria-label="{{picker.colors.rule.label}}" m-attr:title="{{picker.colors.rule.label}}">{{picker.colors.rule.text}}</button></m-if>
         <button class="cp-cell" m-action="picker.run" m-arg="{{picker.colors.remove.id}}" m-attr:aria-label="{{picker.colors.remove.label}}" m-attr:title="{{picker.colors.remove.label}}" m-attr:disabled="{{picker.colors.remove.disabled}}"><!-- icon: minus --><svg viewBox="0 0 16 16"></svg></button>
         <button class="cp-cell" m-action="picker.run" m-arg="{{picker.colors.add.id}}" m-attr:aria-label="{{picker.colors.add.label}}" m-attr:title="{{picker.colors.add.label}}" m-attr:disabled="{{picker.colors.add.disabled}}"><!-- icon: plus --><svg viewBox="0 0 16 16"></svg></button>
