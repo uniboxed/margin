@@ -146,10 +146,20 @@ final class DataSetWindowSource {
         self.settingsKeeper = settingsKeeper
         seed()
         // (A hosted page's icon comes as its copy's `hostIcon`, kept by the core in the library's set, heard below.)
+        // (A theme's change taken back, a setting put back by Margin's undo, a theme made: kept by the core itself.)
         library.observe { [weak self] collections in
-            guard let self, collections.contains("siteIcons") else { return }
-            self.iconsRev += 1
+            guard let self else { return }
+            if collections.contains("siteIcons") { self.iconsRev += 1 }
+            let settings = !collections.isDisjoint(with: ["settings", "themeSettings", "madeThemes"])
+            guard settings || collections.contains("siteIcons") else { return }
+            if settings { self.edits += 1 }
             self.onChange?()
+            guard settings else { return }
+            self.onSettings?()
+            if collections.contains("settings") {
+                self.onKeys?()
+                self.onHighlights?()
+            }
         }
     }
 
