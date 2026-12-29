@@ -477,7 +477,7 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(async () => {
           T.rtSettings({ swipeFeedback: 'subtle' });
           T.rtWheelPhase('began');
-          await T.rtTrackpadRun('.space-title .title', [20, 20, 20], 8);
+          await T.rtTrackpadRun('.space-title .title', [20, 20, 20], 8, 'trackpad');
         });
         assert.deepEqual(await ticks(), ['haptic.level', 'haptic.level', 'haptic.alignment'], 'lighter tick before a short flick lifts');
         await page.evaluate(() => T.rtWheelPhase('cancelled'));
@@ -572,7 +572,7 @@ for (const [name, engine] of ENGINES) {
         // the runner gets control back, preserving the speed of the three trackpad samples.
         const flick = () => page.evaluate(async () => {
           T.rtWheelPhase('began');
-          await T.rtTrackpadRun('.space-title .title', [20, 20, 20]);
+          await T.rtTrackpadRun('.space-title .title', [20, 20, 20], 16, 'trackpad');
           await T.rtFrames(1);
           const ghost = [...(window as any).__rt.target.querySelectorAll('.m-swipe-ghost')].map((g: Element) => g.textContent ?? '').join(' ');
           const drawn = (window as any).__offscreen as number;
