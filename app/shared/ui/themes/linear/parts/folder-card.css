@@ -1,0 +1,22 @@
+/* A shut folder's tabs: a menu with a field at its head, its rows with a mark each. */
+.linear .folder-card { display: flex; flex-direction: column; box-sizing: border-box; width: 272px; max-height: min(420px, 100vh - 16px); overflow: hidden; border-radius: 10px; background: var(--k-surface); box-shadow: var(--k-shadow); color: var(--k-surface-fg); font: 450 13px/18px var(--k-font); transform-origin: 0 50%; animation: linear-in 90ms var(--quad); }
+.linear m-folder-card[m-left] .folder-card { transform-origin: 100% 50%; }
+.linear m-folder-card[m-closing] .folder-card { animation: linear-out 90ms var(--quad) both; }
+.linear .folder-find { flex: none; display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 13px; border-bottom: 1px solid var(--k-surface-line); }
+.arcadia.linear .folder-find svg.k-i { flex: none; width: 14px; height: 14px; color: var(--k-surface-muted); }
+.linear .folder-find input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; caret-color: var(--ring); font: inherit; }
+.linear .folder-find input::placeholder { color: var(--ln-place); opacity: 1; }
+.linear .folder-tabs { min-height: 0; padding: 5px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.linear .folder-tab { display: flex; align-items: center; gap: 9px; box-sizing: border-box; width: 100%; min-height: 30px; padding: 4px 8px; border-radius: 6px; color: light-dark(#3c4149, #d0d6e0); text-align: left; }
+.linear .folder-tab[m-chosen] { background: var(--k-select); color: var(--k-surface-fg); }
+.linear .folder-tab:active { background: var(--ln-soft-hover); }
+.linear .folder-tab:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.linear .folder-tab .avatar { flex: none; width: 16px; height: 16px; border-radius: 4px; }
+.linear .folder-tab .avatar.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; }
+.linear .folder-tab:is(:not(.open), .asleep) > .ln-mark > .ln-ring { stroke-dasharray: 2.1 1.5; stroke-dashoffset: 1.05; }
+.linear .folder-tab.active > .ln-mark { color: var(--ln-front); }
+.linear .folder-words { flex: 1; min-width: 0; }
+.linear .folder-words > * { display: block; overflow: hidden; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
+.linear .folder-words > small { color: var(--k-surface-muted); font-size: 12px; line-height: 15px; }
+.linear .folder-none { margin: 0; padding: 22px 12px; color: var(--k-surface-muted); text-align: center; }
+@media (prefers-reduced-motion: reduce) { .linear .folder-card { animation: none !important; } }

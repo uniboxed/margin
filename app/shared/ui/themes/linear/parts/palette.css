@@ -16,7 +16,7 @@
 .linear .palette .search-icon.k-i { display: none; }
 .linear .palette .field-icon { flex: none; width: 18px; height: 18px; border-radius: 5px; }
 .linear .palette .query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent; color: inherit; caret-color: var(--ring); font: inherit; font-size: 17px; font-weight: 400; }
-.linear .palette .query::placeholder { color: light-dark(#77767f, #7d828b); opacity: 1; }
+.linear .palette .query::placeholder { color: var(--ln-place); opacity: 1; }
 .linear .palette .query::selection { background: color-mix(in srgb, var(--accent) 36%, transparent); }
 .linear .palette .site-pill { flex: none; display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 6px; background: var(--site); color: var(--site-ink, #ffffff); font-size: 13px; font-weight: 510; white-space: nowrap; }
 .linear .palette .site-hint { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; margin-right: -6px; padding: 0 5px 0 8px; border-radius: 6px; color: var(--k-surface-muted); font-size: 12px; white-space: nowrap; }

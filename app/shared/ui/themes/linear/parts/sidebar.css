@@ -52,3 +52,19 @@
 
 /* The Library coming in over the list: the list goes back a little under it, and the window's row with it. */
 .arcadia.linear { --buttons-top: 10px; }
+
+/* An empty space's page: no work yet. The mark, a line, the button with the way on. Only where Margin says there's nothing in the
+   page's place. */
+.arcadia.linear .ln-empty { display: grid; place-items: center; box-sizing: border-box; padding: 24px; background: var(--k-page); color: var(--k-surface-fg); font-family: var(--k-font); }
+.arcadia.linear:not([m-page-state="empty"]) .ln-empty, .arcadia.linear[m-starting] .ln-empty, .linear m-launcher:has(> *) ~ .ln-empty { display: none; }
+.linear .ln-empty-box { display: grid; justify-items: start; gap: 6px; width: min(100%, 320px); }
+.linear .ln-empty-rows { width: 104px; height: 72px; margin: 0 0 14px -6px; fill: none; stroke: var(--ln-open); stroke-width: 1.5; stroke-linecap: round; }
+.linear .ln-empty-rows .far { opacity: .45; }
+.linear .ln-empty-rows .near { fill: var(--k-surface); stroke: none; }
+.linear .ln-empty-rows .edge { stroke: var(--k-surface-line); }
+.linear .ln-empty strong { font-size: 15px; font-weight: 590; letter-spacing: -.01em; line-height: 22px; }
+.linear .ln-empty p { margin: 0 0 14px; color: var(--k-surface-muted); font-size: 13px; line-height: 19px; }
+.linear .ln-empty-new { display: flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 16px; background: var(--ln-invert); color: var(--ln-on-invert); font-size: 13px; font-weight: 510; }
+.linear .ln-empty-new:hover { background: var(--ln-invert-hover); }
+.linear .ln-empty-new:active { background: var(--ln-invert-press); }
+.linear .ln-empty-new:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }

@@ -1,5 +1,20 @@
   <!-- A list of work: the window's row; the space as the workspace that's open, with search and New Tab beside it; favorites;
        its rows in groups. The page's own header (the lid) says where you are. -->
+  <!-- An empty space's page: what's missing, and the button for it. (In the page's own box, `launcher-slot`, and before the
+       sidebar, which lies over it when it's out.) -->
+  <m-if test="tab">
+    <m-else>
+      <div class="launcher-slot ln-empty" m-resize-box="inset">
+        <div class="ln-empty-box">
+          <svg class="ln-empty-rows" viewBox="0 0 104 72" aria-hidden="true"><g class="far"><circle cx="21" cy="12" r="4.5" stroke-dasharray="2.4 2.3"/><path d="M33 12h34"/><circle cx="21" cy="60" r="4.5" stroke-dasharray="2.4 2.3"/><path d="M33 60h26"/></g><rect class="near" x="1" y="22" width="102" height="28" rx="7"/><rect class="edge" x="1.5" y="22.5" width="101" height="27" rx="6.5"/><circle cx="21" cy="36" r="4.5"/><path d="M33 36h44"/></svg>
+          <strong>No tabs open</strong>
+          <p>Open something and it’s listed in the sidebar, with a mark for whether it’s open, loading or asleep.</p>
+          <button class="ln-empty-new" m-action="tab.new">New Tab</button>
+        </div>
+      </div>
+    </m-else>
+  </m-if>
+
   <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
     <!-- part: top -->
     <div class="lid" m-resize-box="inset">

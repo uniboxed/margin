@@ -56,6 +56,15 @@
   --ln-key: light-dark(#ffffff, #232428);
   --ln-invert: light-dark(#23252a, #e5e5e6);
   --ln-on-invert: light-dark(#ffffff, #0f1011);
+  --ln-invert-hover: light-dark(#34363d, #ffffff);
+  --ln-invert-press: light-dark(#454852, #cfd0d4);
+  --ln-key-hover: light-dark(#f7f7f8, #2b2c31);
+  --ln-key-press: light-dark(#ececef, #34353b);
+  --ln-danger: #c93c3c;
+  --ln-danger-hover: #bb3333;
+  --ln-danger-press: #a82c2c;
+  --ln-danger-words: light-dark(#c22f2f, #f07b7b);
+  --ln-place: light-dark(#73727b, #7d828b);
   --ring: color-mix(in srgb, var(--accent) 82%, light-dark(#000000, #ffffff));
   --drop: var(--ring);
   --quick: 100ms;

@@ -1,0 +1,5 @@
+  <!-- A toast: a card with a mark at its left: a disc with a tick where something was done that can be taken back, a ring with a
+       dot where it only says something. -->
+  <template m-part="toast">
+    <div class="toast-pill" role="status" aria-live="polite"><m-if test="toast.hasAction"><svg class="ln-tick" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m5 8.3 2.1 2.1L11.1 6"/></svg><m-else><svg class="ln-say" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25"/><path d="M8 7.5v3.2M8 5.2v.1"/></svg></m-else></m-if><span class="toast-text">{{toast.text}}</span><m-if test="toast.hasAction"><button class="toast-action" m-action="toast.run">{{toast.action}}</button></m-if></div>
+  </template>
