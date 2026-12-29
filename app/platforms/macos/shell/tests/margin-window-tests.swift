@@ -340,6 +340,15 @@ func marginWindowTests() {
     target.enabled = { $0 == .newWindow }
     check("hosted: an item is enabled as the windows say (no window: only New Window)",
           MarginMenu.item(.newWindow, in: bar).map(target.validateMenuItem) == true && MarginMenu.item(.newTab, in: bar).map(target.validateMenuItem) == false)
+    // Gray with nothing to act on, by what the window shows.
+    do {
+        let panes: Set<MarginMenuAction> = [.paneLeft, .paneRight, .paneUp, .paneDown, .movePaneLeft, .movePaneRight, .movePaneUp, .movePaneDown]
+        let page: Set<MarginMenuAction> = [.back, .forward, .reload, .copyAddress], tab: Set<MarginMenuAction> = [.pinTab, .addSplit]
+        func gray(_ facts: MarginMenuFacts) -> Set<MarginMenuAction> { Set(MarginMenuAction.allCases.filter { !facts.can($0) }) }
+        let none = gray(MarginMenuFacts()), app = gray(MarginMenuFacts(item: true, closes: true)), split = gray(MarginMenuFacts(item: true, web: true, closes: true, split: true, closed: { true }))
+        check("hosted: nothing shown: what acts on a tab, a page or a split is gray", none == panes.union(page).union(tab).union([.closeTab, .reopenTab]), "\(none)")
+        check("hosted: an app shown: a page's items and a split's are gray; in a split of pages none is", app == panes.union(page).union([.reopenTab]) && split.isEmpty, "\(app) \(split)")
+    }
     check("hosted: New Tab opens the palette (the same word as ⌘T)", MarginMenuAction.newTab.effect == .page(#"{"type":"command","name":"palette"}"#))
     check("hosted: Toggle Sidebar is the UI's", MarginMenuAction.toggleSidebar.effect == .page(#"{"type":"command","name":"toggle-sidebar"}"#))
     check("hosted: Close Tab is the source's (it knows the tab in front)", MarginMenuAction.closeTab.effect == .source("closeTab"))

@@ -284,6 +284,18 @@ struct MarginMenuFacts {
     var split = false // the tab shown is a split
     var closed: () -> Bool = { false } // a closed tab is there to open again
     var spaces: [String] = [], space: Int?
+
+    // Whether an item has anything to act on; gray without.
+    func can(_ action: MarginMenuAction) -> Bool {
+        switch action {
+        case .back, .forward, .reload, .copyAddress: return web
+        case .pinTab, .addSplit: return item
+        case .closeTab: return closes
+        case .paneLeft, .paneRight, .paneUp, .paneDown, .movePaneLeft, .movePaneRight, .movePaneUp, .movePaneDown: return split
+        case .reopenTab: return closed()
+        default: return true
+        }
+    }
 }
 
 // What each of Margin's own items does: a word to the window's page, a request of its source, or a window.
