@@ -20,7 +20,7 @@
 .luna .margin-sidebar .active .fav-sound:hover { background: rgb(255 255 255 / 25%); }
 .luna .margin-sidebar .fav-sound:focus-visible { outline: 1px dotted currentColor; outline-offset: -2px; }
 .luna .favorite-tile .drift-dot { position: absolute; left: 23px; top: 6px; width: 6px; height: 6px; border: 1px solid var(--x-body); border-radius: 50%; background: #e5a01a; }
-.luna .favorites:has(.favorite-tile:nth-of-type(7)) { grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); padding: 0 6px 6px; }
+.luna .favorites:has(.favorite-tile:nth-of-type(7)) { grid-template-columns: repeat(auto-fill, minmax(min(42px, 100% / 3), 1fr)); padding: 0 6px 6px; }
 .luna .favorites:has(.favorite-tile:nth-of-type(7)) .favorites-head { margin: 0 -7px 5px; }
 .luna .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-tile { justify-content: center; height: 38px; padding: 0; }
 .luna .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-name:not(.m-renaming) { display: none; }
@@ -33,7 +33,7 @@
 .luna .margin-sidebar .m-drop-beside.m-drop-before::before, .luna .margin-sidebar .m-drop-beside.m-drop-after::after { top: 3px; bottom: 3px; left: -4px; right: auto; width: 8px; height: auto; background: linear-gradient(var(--k-active), var(--k-active)) 3px 0 / 2px 100% no-repeat, linear-gradient(var(--k-active), var(--k-active)) 0 0 / 8px 2px no-repeat, linear-gradient(var(--k-active), var(--k-active)) 0 100% / 8px 2px no-repeat; }
 .luna .margin-sidebar .m-drop-beside.m-drop-after::after { left: auto; right: -4px; }
 /* Many: they scroll, the lists under them keep their room. */
-.luna .margin-sidebar .favorites:has(.favorite-tile:nth-of-type(31)) { max-height: 260px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; }
+.luna .margin-sidebar .favorites { max-height: clamp(70px, 100vh - 384px, min(260px, 36vh)); overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; }
 .luna .favorites.m-drop-into { outline: 2px solid var(--k-active); outline-offset: -1px; }
 .luna .favorites-drop { display: none; }
 .luna:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }

@@ -1,6 +1,8 @@
 /* The tree: the space's folders and pins under its name, today's tabs under a group's head. */
 .aero .tab-viewport { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.aero .margin-sidebar .tabs-section { flex: 1; min-height: 0; margin: 0; padding: 0 5px 64px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.aero .margin-sidebar .tabs-section { flex: 1; min-height: 0; margin: 0; padding: 0 5px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+/* Leave room to scroll past the last tab without making the list overlap the player in a low window. */
+.aero .margin-sidebar .tabs-section::after { content: ""; display: block; height: 64px; }
 .aero .margin-sidebar :is(.pins, .tabs) { position: relative; display: flex; flex-direction: column; gap: var(--k-gap); }
 .aero .margin-sidebar .pins:not(.expanded), .aero .margin-sidebar .pins:not(.has) { display: none; }
 

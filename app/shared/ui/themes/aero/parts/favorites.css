@@ -38,4 +38,5 @@
 .aero .favorites:has(.favorite-tile:nth-of-type(7)) .fav-sound svg { width: 13px; height: 13px; }
 .aero .favorites:has(.favorite-tile:nth-of-type(7)) .fav-name { display: none; }
 .aero .favorites:has(.favorite-tile:nth-of-type(7)) .favorite-tile.open:not(.active)::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: 3px; height: 2px; border-radius: 1px; background: var(--accent); }
-@media (max-height: 560px) { .aero .favorites:has(.favorite-tile:nth-of-type(7)) { max-height: 128px; overflow-y: auto; scrollbar-width: none; } }
+/* The player and the tab list stay in reach in a short window, even with one column of names. */
+.aero .favorites { max-height: clamp(74px, 100vh - 384px, 36vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
