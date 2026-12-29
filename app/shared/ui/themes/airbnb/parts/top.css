@@ -39,7 +39,7 @@
 .arcadia.airbnb[m-page-toolbar]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .air-where { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--a-ink); font-size: 14px; font-weight: 600; line-height: 1.286; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .arcadia.airbnb[m-page-toolbar] { --k-strip: 52px; }
 @media (prefers-reduced-motion: no-preference) {
-  .airbnb .margin-sidebar :is(.keep-open, .top .nav), .airbnb .air-step { transition: transform 180ms var(--a-move), background-color 120ms linear, border-color 120ms linear; }
+  .airbnb .margin-sidebar :is(.keep-open, .top .nav), .airbnb .air-step { transition: transform 180ms var(--a-move); }
   .airbnb .margin-sidebar .nav > :is(.nav-stop, .nav-reload) { transition: opacity 120ms linear, transform 260ms var(--a-move); }
 }
 /* A window as narrow as the sidebar (its page is a window beside it): the header in two rows, the search under the buttons. */
