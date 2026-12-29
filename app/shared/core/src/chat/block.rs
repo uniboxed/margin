@@ -156,8 +156,7 @@ impl Reader {
         out
     }
 
-    /// The answer is at its end; `whole`: the AI ended it itself (not Stop, not a trouble). A block left open by an AI
-    /// that had nothing more to say is whole; one that was cut isn't.
+    /// Even a normal end can follow a length limit. Only a closing fence completes the block.
     pub fn end(&mut self, whole: bool) -> Vec<Piece> {
         let mut out = Vec::new();
         let rest = std::mem::take(&mut self.held);
@@ -167,7 +166,9 @@ impl Reader {
                 if self.fresh && rest.trim().starts_with("```") && self.opening.text().starts_with(rest.trim()) => {}
             At::Words => self.say(&rest, &mut out),
             At::Block if whole && !self.long => {
-                self.close(rest.trim_end().trim_end_matches('`'), &mut out);
+                if let Some(body) = rest.trim_end().strip_suffix("```") {
+                    self.close(body, &mut out);
+                }
             }
             _ => {}
         }

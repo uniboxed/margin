@@ -92,9 +92,19 @@ fn what_isnt_in_the_list_isnt_there() {
 #[test]
 fn what_an_ai_must_never_do_has_no_step() {
     for word in
-        ["password", "cookie", "download_file", "sign", "install", "share", "private", "press", "type", "script", "css"]
+        ["password", "cookie", "download_file", "sign", "install", "share", "private", "press", "type", "script"]
     {
         assert!(STEPS.iter().all(|s| s.name != word && s.fields.iter().all(|(f, ..)| *f != word)), "{word}");
+    }
+    // The only place markup is accepted is a trial. It cannot go straight to theme.change.
+    for field in ["css", "html"] {
+        let steps: Vec<_> =
+            STEPS.iter().filter(|s| s.fields.iter().any(|(f, ..)| *f == field)).map(|s| s.name).collect();
+        assert_eq!(steps, ["draw_theme"]);
+        assert!(step(field).is_none());
+    }
+    for action in page_actions().into_iter().filter(|a| a.starts_with("private.")) {
+        assert!(matches!(place(&action), Some(Place::Never)), "{action}");
     }
     for name in ["ask.send", "ask.press", "ai.use", "ai.setup"] {
         assert!(!matches!(place(name), Some(Place::By(_))), "{name}");
@@ -205,7 +215,7 @@ fn every_steps_example_is_a_step() {
         json!({ "do": "take_back", "changes": ["c1"] }),
         json!({ "do": "put_back", "changes": ["c2"] }),
     ];
-    let looks = ["find", "help", "read_page", "undo", "ask", "offer"];
+    let looks = ["draw_theme", "find", "help", "read_page", "undo", "ask", "offer", "needs_drawing"];
     for s in STEPS.iter().filter(|s| !looks.contains(&s.name)) {
         assert!(examples.iter().any(|e| e["do"] == s.name), "no example of {}", s.name);
     }
@@ -252,5 +262,52 @@ fn every_steps_example_is_a_step() {
                 .contains(&r.kind.as_str());
             assert!(known, "{e}: Margin has no {}", r.kind);
         }
+    }
+}
+
+#[test]
+fn new_is_resolved_before_asking_about_the_step() {
+    let mut raw = object(json!({ "do": "delete", "ids": ["new"] }));
+    assert!(check(&raw, &ids(), &Home::new().world()).is_err());
+    resolve_new(&mut raw, "s1");
+    let home = Home::new();
+    let step = check(&raw, &ids(), &home.world()).unwrap();
+    assert_eq!(asks(&step, &ids(), &home.world(), &Said::default()).unwrap().title, "Delete Home?");
+    let mut raw = object(json!({ "do": "rename", "id": "new", "name": "new" }));
+    resolve_new(&mut raw, "t2");
+    assert_eq!(raw["id"], "t2");
+    assert_eq!(raw["name"], "new");
+}
+
+#[test]
+fn an_old_id_is_no_way_into_a_space_that_is_now_hidden() {
+    let home = Home::new();
+    let ids = ids();
+    for raw in [
+        json!({ "do": "close", "ids": ["t2"] }),
+        json!({ "do": "open", "what": ["p1"] }),
+        json!({ "do": "rename", "id": "s2", "name": "Other" }),
+        json!({ "do": "page", "what": "copy_address" }),
+        json!({ "do": "read_page", "id": "t1" }),
+    ] {
+        let step = check(&object(raw), &ids, &home.world()).unwrap();
+        assert!(hidden(&step, &ids, &home.world(), &["s-work".into()]), "{step:?}");
+        assert!(!hidden(&step, &ids, &home.world(), &["s-secret".into()]), "{step:?}");
+    }
+}
+
+#[test]
+fn small_batches_still_ask_before_a_large_move_or_deletion() {
+    let home = Home::new();
+    let ids = ids();
+    let said = Said { moved: 10, deleted: 10, ..Said::default() };
+    for raw in [
+        json!({ "do": "move", "ids": ["t2"], "to": "pins" }),
+        json!({ "do": "make_folder", "name": "One", "ids": ["t2"] }),
+        json!({ "do": "delete", "ids": ["p1"] }),
+    ] {
+        let step = check(&object(raw), &ids, &home.world()).unwrap();
+        assert!(asks(&step, &ids, &home.world(), &said).is_some());
+        assert!(asks(&step, &ids, &home.world(), &Said::default()).is_none());
     }
 }

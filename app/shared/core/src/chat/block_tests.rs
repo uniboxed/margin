@@ -101,9 +101,11 @@ fn a_bad_line_is_said_and_the_rest_read() {
 
 #[test]
 fn only_a_whole_block_counts() {
-    // (Left open by an AI that was done: whole. Cut by Stop or a lost line: nothing.)
+    // The end of a stream is no substitute for the closing fence.
     let open = "One.\n```margin-k7qz2f\n{\"do\":\"undo\"}\n";
-    assert_eq!(dos(&read(&[open], true).1), ["undo"]);
+    assert_eq!(read(&[open], true).1, None);
+    assert_eq!(read(&[ANSWERS[10]], true).1, None);
+    assert_eq!(dos(&read(&[open.trim_end(), "```"], true).1), ["undo"]);
     assert_eq!(read(&[open], false).1, None);
     assert_eq!(read(&[ANSWERS[10]], false).1, None);
 }
