@@ -34,7 +34,7 @@
 .teenage-engineering .margin-sidebar .favorite-tile > .fav-sound:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 .teenage-engineering .margin-sidebar .favorites.m-drop-into { outline: 2px solid var(--on); outline-offset: -1px; }
 .teenage-engineering .favorites-drop { display: none; }
-.teenage-engineering:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
+.teenage-engineering:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; margin-bottom: -1px; }
 .teenage-engineering .favorites-drop-zone { position: absolute; left: 0; right: 0; top: 0; box-sizing: border-box; height: var(--k-tile); border: 1.5px dashed var(--k-fg); border-radius: 5px; background: var(--face); }
 .teenage-engineering .favorites-drop.m-drop-into .favorites-drop-zone { border: 2px solid var(--on); background: var(--k-active); }
 .teenage-engineering.creating .margin-sidebar .favorites { display: none; }
