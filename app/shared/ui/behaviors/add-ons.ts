@@ -188,7 +188,7 @@ export function installAddOns(rt: Rt) {
     void runner.run(row);
   }
   function command(arg: { verb: string, id?: string, revision?: number }) {
-    if (!rt.host.appWindow || !arg) return false;
+    if (!rt.host.appWindow || !rt.host.platform?.features?.addOns || !arg) return false;
     if (arg.verb === 'new') { void edit(null); return true; }
     const row = find(arg.id);
     if (!row || row.revision !== arg.revision) return false;
@@ -200,7 +200,7 @@ export function installAddOns(rt: Rt) {
     } else return false;
     return true;
   }
-  if (rt.host.appWindow && !rt.still) rt.listen(doc, 'keydown', (e: KeyboardEvent) => {
+  if (rt.host.appWindow && rt.host.platform?.features?.addOns && !rt.still) rt.listen(doc, 'keydown', (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.repeat || e.isComposing || !e.ctrlKey || !e.altKey || !e.shiftKey || e.metaKey
         || !/^Key[A-Z]$/.test(e.code) || rt.ui.palette.open || rt.busy()) return;
     const target = e.composedPath()[0];

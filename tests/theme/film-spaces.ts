@@ -24,7 +24,9 @@ export const holdClock = (page: Page) => page.evaluate(() => {
   w.cancelAnimationFrame = (n: number) => { frames = frames.filter(([i]) => i !== n); };
   const started = new WeakMap<Animation, number>();
   const animations = () => {
-    const roots: (Document | ShadowRoot)[] = [document, ...[...document.querySelectorAll('margin-next-space')].map((el) => w.roots.get(el.firstElementChild)), ...[...document.querySelectorAll('margin-background')].flatMap((el) => w.roots.get(el) ?? [])];
+    // Stage opens the shadows. The app fixture records the closed ones in roots.
+    const shadow = (el: Element): ShadowRoot | undefined => el.shadowRoot ?? w.roots?.get(el);
+    const roots: (Document | ShadowRoot)[] = [document, ...[...document.querySelectorAll('margin-next-space')].flatMap((el) => shadow(el.firstElementChild!) ?? []), ...[...document.querySelectorAll('margin-background')].flatMap((el) => shadow(el) ?? [])];
     return roots.flatMap((r) => (r as Document).getAnimations()).filter((a) => a.timeline === document.timeline); // (none that follows a scroll)
   };
   const hold = () => { for (const a of animations()) { if (!started.has(a)) { started.set(a, now); a.pause(); } const at = now - started.get(a)!; if (at < Number(a.effect?.getComputedTiming().endTime ?? Infinity)) a.currentTime = at; else if (a.playState !== 'finished') a.finish(); } }; // (over: over, not held at its end on a layer of its own)

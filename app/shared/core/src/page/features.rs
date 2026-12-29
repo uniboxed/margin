@@ -73,6 +73,8 @@ features! {
     ThemeChanges = "themeChanges",
     Importing = "importing",
     FirstStart = "firstStart",
+    /// Personal actions, saved questions and cards. No platform offers them yet.
+    AddOns = "addOns",
 }
 
 /// The features' names as the hello has them: a JSON list.

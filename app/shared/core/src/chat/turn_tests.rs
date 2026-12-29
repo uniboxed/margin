@@ -1843,6 +1843,29 @@ fn changing_the_server_discards_its_list_and_ignores_late_models() {
 }
 
 #[test]
+fn add_ons_are_absent_from_ask_until_the_app_offers_them() {
+    let mut s = Stage::ready();
+    s.home.facts.add_ons = false;
+    let facts = &s.home.facts;
+    assert!(!prompt::system("Harbor", &Opening::with("Harbor", "abc234"), facts, false).contains("add_on"));
+    assert!(!tools::list("Harbor", facts).iter().any(|tool| tool["name"] == "add_on"));
+    let row = s
+        .home
+        .library
+        .perform("addOn.save", &json!({"patch":{"kind":"ask","name":"Translate","request":"Translate this page."}}))
+        .outcome
+        .result;
+    assert!(row["id"].is_string());
+    s.page(json!({"page":"ask.send","addOn":row["id"],"revision":1}));
+    assert_eq!(s.questions(), 0);
+    s.send("What can I do here?");
+    assert!(!s.asked().contains("Translate"));
+    s.answer("{open}\n{\"do\":\"add_on\",\"name\":\"Another\",\"request\":\"More\"}\n```");
+    assert!(s.did().is_empty());
+    assert_eq!(s.home.library.live("addOns").len(), 1);
+}
+
+#[test]
 fn add_ons_made_and_changed_by_asking_keep_their_targets_and_undo() {
     let mut s = Stage::ready();
     s.send("Make a Work button for Work and my calendar.");

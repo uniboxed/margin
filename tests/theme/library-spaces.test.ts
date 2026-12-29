@@ -146,10 +146,11 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
             return push.call(sent, m);
           };
         });
-        // Every frame from here until all are still: where each space's card is.
-        const film = () => ev(() => {
+        // Start on the release itself, before the document handles it. Until then a neighbour can still
+        // be moving out of the way, the opposite direction to its way home when Escape arrives.
+        const film = (release: 'pointerup' | 'keydown') => ev((release) => {
           const lefts = () => Object.fromEntries([...document.querySelectorAll<HTMLElement>('.lib-card')].map((c) => [c.dataset.spaceId!, c.getBoundingClientRect().left]));
-          (window as any).filmed = (async () => {
+          const record = async () => {
             const out = [lefts()];
             const root = document.querySelector('.arcadia')!;
             for (let still = 0; still < 6 && out.length < 400;) {
@@ -158,8 +159,9 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
               still = root.classList.contains('m-drag-space') || Object.entries(out.at(-1)!).some(([id, x]) => x !== out.at(-2)![id]) || [...document.querySelectorAll('.lib-card')].some((c) => c.getAnimations().length) ? 0 : still + 1;
             }
             return out;
-          })();
-        });
+          };
+          window.addEventListener(release, () => { (window as any).filmed = record(); }, { capture: true, once: true });
+        }, release);
         const filmed = () => ev(() => (window as any).filmed as Promise<Record<string, number>[]>);
         const grab = async (by: number) => { const b = (await page.locator('.lib-card').first().locator('.lc-move').boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + by, y, { steps: 6 }); };
         /** Each card's way from the frame it was let go in: to `end`, never past it nor back. */
@@ -177,7 +179,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         const home = await at();
 
         await grab(300); // (past the next one's middle, short of the one after it)
-        await film();
+        await film('pointerup');
         await page.mouse.up();
         const dropped = await filmed();
         assert.equal(Math.round(dropped[0][spaces[0]] - home[spaces[0]]), 300, 'under the pointer');
@@ -187,7 +189,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
 
         const now = await at();
         await grab(300);
-        await film();
+        await film('keydown');
         await page.keyboard.press('Escape');
         const back = await filmed();
         await page.mouse.up();

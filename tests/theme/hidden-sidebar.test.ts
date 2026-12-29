@@ -242,10 +242,15 @@ for (const [name, engine] of ENGINES) test(`what Margin still needs is open besi
     await page.waitForFunction(() => document.activeElement?.closest('m-editor'));
     assert.equal((await opened()).length, 1, 'Settings, at what it needs');
     await page.evaluate(() => (window as any).send('command', { name: 'set-up' }));
-    assert.equal((await opened()).length, 2);
+    // A Mac with first start offers the dedicated setup page for missing steps.
+    assert.deepEqual(await page.evaluate(() => (window as any).requests.filter((r: any) => r.type === 'openMarginPage').map((r: any) => r.payload.page)), ['start']);
     // (Settings as it's drawn in the page area then: at its Browser page, the permission first.)
     await page.evaluate(() => { const w = window as any; w.send('marginPage', { page: 'settings' }); w.send('pageHosted', { on: false }); w.send('pageState', { state: 'empty' }); });
     await page.waitForFunction(() => /Let Margin show your apps and pages/.test(document.body.innerText));
     assert.match(await page.evaluate(() => document.body.innerText), /Open System Settings/);
+    // Older hosts still use the browser settings for Set Up.
+    state.settings.browserSetup.older = true;
+    await page.evaluate((state) => { const w = window as any; w.send('state', { state }); w.send('command', { name: 'set-up' }); }, state);
+    assert.equal((await opened()).length, 2);
   } finally { await browser.close(); }
 });

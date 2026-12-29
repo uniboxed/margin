@@ -82,7 +82,7 @@ export function startSettingsPage(rt: Rt, slot: HTMLElement, theme: LoadedTheme,
       target.addEventListener(type, fn, options);
       view.listeners.push(() => target.removeEventListener(type, fn, options));
     },
-  });
+  }, slot.contains(doc.activeElement) || doc.activeElement === doc.body && !slot.querySelector('.settings-page'));
   view.update(model);
   const root = view.rootElement() as HTMLElement | null;
   const launcher = root?.querySelector('m-launcher') as HTMLElement | null;

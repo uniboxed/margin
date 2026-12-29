@@ -84,7 +84,7 @@ fn keys_in_any_order_and_a_file_thats_broken() {
     let f = facts();
     assert!(f.has_keys("⇧⌘C") && f.has_keys("⌘⇧c") && !f.has_keys("⌘C"));
     for bad in [&b""[..], b"{", b"[]", b"{}", b"\xff"] {
-        assert!(!set(bad), "and what was known stays");
+        assert!(!set(bad, &[]), "and what was known stays");
     }
     // (A newer file's other parts and kinds are passed over.)
     let newer = read(br#"{"v":2,"looks":[1],"lines":[{"id":"x","kind":"smell","name":"X"},{"id":"a","kind":"thing","name":"A","words":[],"text":"It is."}]}"#);

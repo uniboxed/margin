@@ -419,13 +419,16 @@ for (const [name, engine] of ENGINES) {
           await click('Auto Picture in Picture');
           assert.deepEqual(await patch(), { autoPip: want }, `off and on again: from ${now}`);
           await page.evaluate((p) => T.rtSettings(p), await patch());
-          await page.locator('m-site-tools [data-tool=controls]').click();
+          assert.ok(await panel.isVisible(), 'the panel stays open for the next press');
           assert.equal(await panel.locator('[data-tool=pip] small').innerText(), said);
         }
         await click('Developer Mode');
         assert.deepEqual(await patch(), { developerSites: ['localhost'] });
         await page.evaluate(() => T.rtSettings({ developerSites: ['localhost'] }));
         await frames(page);
+        assert.ok(await panel.isVisible(), 'changing Developer Mode leaves the controls open');
+        await page.keyboard.press('Escape');
+        assert.equal(await panel.count(), 0);
         await checkToggle(ubuntu ? await besideThree(left) : left);
         assert.equal(await bar.locator('.m-tool-url').textContent(), 'http://localhost:3000/path?q=1#here');
         assert.equal((await layout()).top, (await underStrip() ?? await plainTop()) + gap + 40);
@@ -506,7 +509,7 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await address.getAttribute('title'), null, 'one tooltip source on the app toolbar');
         await address.hover();
         const urlHint = page.locator('m-tool-hint');
-        assert.equal(await urlHint.textContent(), full);
+        assert.equal(await urlHint.textContent(), 'docs.example.org:8443/www.path?q=www.test#here', 'a compact hint with the port, path, query and fragment');
         assert.equal(await urlHint.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
         await page.keyboard.press('Escape');
         assert.equal(await urlHint.count(), 0);

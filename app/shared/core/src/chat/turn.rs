@@ -487,6 +487,9 @@ impl Machine {
             }
             "ask.send" => {
                 if o.contains_key("addOn") {
+                    if !w.facts.add_ons {
+                        return;
+                    }
                     let refused = |why: &str| json!({"page":{"type":"ask","refused":why}});
                     if self.now.is_some() || self.held || self.doing.is_some() || self.waiting.is_some() {
                         out.push(refused("Ask is already working. Stop it first."));

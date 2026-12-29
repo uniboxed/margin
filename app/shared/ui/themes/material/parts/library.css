@@ -72,7 +72,7 @@
 .arcadia.material .library svg.lib-x { width: 16px; height: 16px; margin: 0 2px; vertical-align: -3px; }
 
 /* The spaces, each a large card in its own colour's tone. */
-.arcadia.material { --lib-step: 292px; --lib-rest: 140px; }
+.arcadia.material { --lib-step: 292px; --lib-rest: 116px; }
 .material .lib-spaces { flex: 1; display: flex; align-items: flex-start; gap: 12px; min-height: 0; padding: 0 6px 12px 0; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
 /* After the last, a new one. */
 .material .lc-new { flex: none; }

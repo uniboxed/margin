@@ -27,7 +27,9 @@ ${panelTokens('.panel')}`;
 
 const NAMES: Readonly<Record<Face, string>> = { talk: 'Ask', edit: 'Edit Theme', changes: 'Theme Changes' };
 
-export function installAsk(rt: Rt) {
+export type AskFocus = boolean | { start: number, end: number, direction: 'forward' | 'backward' | 'none' };
+
+export function installAsk(rt: Rt, firstFocus: AskFocus = true) {
   const { doc, view } = rt;
   type Open = { host: HTMLElement, root: ShadowRoot, panel: HTMLElement, place: HTMLStyleElement, face: Face, in: AskPanel | null, small: boolean, resized: ResizeObserver };
   let open: Open | null = null, draft = '';
@@ -94,7 +96,10 @@ export function installAsk(rt: Rt) {
     resized.observe(host);
     follow();
     placePanel(host, rt);
-    panel.focus({ preventScroll: true });
+    // A theme change recreates the panel even when the person is typing elsewhere.
+    const focus = firstFocus;
+    firstFocus = true;
+    if (focus) panel.focus({ preventScroll: true });
     rt.panelChanged();
     void rt.host.askScript?.().then((script) => {
       if (open !== at) return;
@@ -114,7 +119,11 @@ export function installAsk(rt: Rt) {
       });
       if (draft) { at.in.show('talk', draft); draft = ''; }
       // (The person may have gone elsewhere with the keys while it was read.)
-      if (root.activeElement === panel) at.in.field()?.focus({ preventScroll: true });
+      if (root.activeElement === panel) {
+        const field = at.in.field();
+        field?.focus({ preventScroll: true });
+        if (field instanceof HTMLTextAreaElement && typeof focus === 'object') field.setSelectionRange(focus.start, focus.end, focus.direction);
+      }
       rt.panelChanged();
     });
   }
@@ -198,6 +207,12 @@ export function installAsk(rt: Rt) {
     },
     /** What's in it, for the tests (closed to the page). */
     parts: () => open?.root ?? null,
+    focusOnRedraw(): AskFocus {
+      const field = open?.root.activeElement;
+      return field instanceof HTMLTextAreaElement && field === open?.in?.field()
+        ? { start: field.selectionStart, end: field.selectionEnd, direction: field.selectionDirection }
+        : !open || !!field;
+    },
     destroy: () => { leaveSettings(); if (open) { open.resized.disconnect(); open.in?.destroy(); open.host.remove(); open = null; } },
   };
 }

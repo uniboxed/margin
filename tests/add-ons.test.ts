@@ -12,10 +12,21 @@ const row: AddOn = { id: 'add-abc', revision: 3, kind: 'steps', name: 'Morning m
 const ask: AddOn = { ...row, id: 'add-ask', kind: 'ask', name: 'Translate' };
 const code: AddOn = { ...row, id: 'add-clock', kind: 'code', name: 'Clock' };
 
-test('actions are available without Ask, and AI and code each have their own switch', () => {
+test('an app without add-ons has no personal commands, even with old saved rows and Ask on', () => {
+  const state = { ...plainState({}), commands: { list: [] }, addOns: [row, ask, code] };
+  for (const features of [undefined, { ask: true }, { ask: true, addOns: false }]) {
+    assert.deepEqual(addOns(state, features), []);
+    assert.deepEqual(addOnCommands(state, features), []);
+    for (const query of ['new add-on', 'morning mail', 'translate', 'clock']) {
+      const rows = paletteItems(state, { windowId: 1, palette: { open: true, query } }, { app: true, features });
+      assert.ok(!rows.some(r => r.id.startsWith('cmd:personal-')));
+    }
+  }
+});
+
+test('with add-ons enabled, actions work without Ask and saved questions need it', () => {
   const state = { addOns: [row, ask, code] };
-  assert.deepEqual(addOns(state), [row]);
-  assert.deepEqual(addOns(state, { ask: true }), [row, ask]);
+  assert.deepEqual(addOns(state, { ask: true, addOns: true }), [row, ask, code]);
   assert.deepEqual(addOns(state, { addOns: true }), [row, code]);
   for (const off of ['smartIntelligence', 'smartAsk']) {
     assert.deepEqual(addOns({ ...state, settings: { [off]: false } }, { ask: true, addOns: true }), [row, code]);
@@ -26,13 +37,13 @@ test('actions are available without Ask, and AI and code each have their own swi
 
 test('a command-only add-on keeps its menu even when off, and a press carries no request', () => {
   const state = { ...plainState({}), commands: { list: [] }, addOns: [row] };
-  const items = (query: string, os = 'mac') => paletteItems(state, { windowId: 1, palette: { open: true, query } }, { app: true, os });
+  const items = (query: string, os = 'mac') => paletteItems(state, { windowId: 1, palette: { open: true, query } }, { app: true, os, features: { addOns: true } });
   assert.ok(items('new add-on').some(r => r.id === 'cmd:personal-new'));
   const pressed = items('morning mail').find(r => r.id === 'cmd:personal-press-' + row.id)!;
   assert.equal(pressed.keys, '⌃⌥⇧M');
   assert.equal(items('morning mail', 'win').find(r => r.id === pressed.id)?.keys, 'Ctrl+Alt+Shift+M');
   assert.deepEqual(pressed.action, { run: [{ name: 'personal', arg: { verb: 'press', id: row.id, revision: 3 } }] });
-  const off = addOnCommands({ addOns: [{ ...row, on: false }] });
+  const off = addOnCommands({ addOns: [{ ...row, on: false }] }, { addOns: true });
   assert.deepEqual(off.map(c => c.command), ['personal-new', 'personal-menu']);
 });
 

@@ -374,6 +374,8 @@ for (const [name, engine] of ENGINES) test(`a space of another theme chosen in i
     for (let i = 0; i < 90 && now.old > 0.6; i++) now = await tick();
     assert.ok(now.old <= 0.6 && now.in < 1 && now.drawn === 'macintosh', `on its way: ${JSON.stringify(now)}`);
     await page.evaluate(() => (window as any).marginApp.devDispatch('space.switch', 'work'));
+    now = await tick();
+    assert.ok(now.in > 0 && now.in < 1 && now.old < 1, 'both sidebars turn back in motion, neither jumps to its end');
     for (let i = 0; i < 90 && now.in > 0; i++) now = await tick();
     assert.deepEqual([now.drawn, now.in, now.old], ['macintosh', 0, 1]);
     assert.equal(await page.evaluate(() => document.querySelector<HTMLElement>('.margin-sidebar')!.style.animation), '');

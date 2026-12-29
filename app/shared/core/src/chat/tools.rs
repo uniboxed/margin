@@ -19,6 +19,7 @@ pub fn server_args(pass: &str) -> Vec<String> {
 pub fn list(app: &str, facts: &Facts) -> Vec<Value> {
     STEPS
         .iter()
+        .filter(|s| s.available(facts))
         .map(|s| {
             let mut fields = Map::new();
             for (name, holds, _) in s.fields {
@@ -81,7 +82,7 @@ mod tests {
 
     #[test]
     fn every_step_is_one_tool_with_its_fields() {
-        let facts = Facts::default();
+        let facts = crate::chat::testing::facts();
         let tools = list("Another App", &facts);
         assert_eq!(tools.len(), STEPS.len());
         let close = tools.iter().find(|t| t["name"] == "close").unwrap();

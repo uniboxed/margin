@@ -49,7 +49,7 @@ for (const [engineName, engine] of ENGINES) {
           const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
           const loaded = await ev(([p, theme, f]) => T.loadBuiltin(p, theme, [...f] as string[]), [themeForPage(dir), id, fonts] as const);
           assert.equal(loaded.ok, true, `${id} loads`);
-          await ev((keys) => T.mountRuntime({ width: 1440, height: 900, container: 'document', platform: { browser: 'safari', os: 'mac', features: { shortcuts: keys, themeStore: true } } }), MAC_KEYS);
+          await ev((keys) => T.mountRuntime({ width: 1440, height: 900, container: 'document', platform: { browser: 'safari', os: 'mac', features: { shortcuts: keys, themeStore: true, privateWindows: true } } }), MAC_KEYS);
           // The core's commands in the state, as Margin.app's window gets them.
           await ev((commands) => { const rt = (window as unknown as { __rt: HarnessRt }).__rt; rt.mock.state = { ...rt.mock.state, commands }; rt.host.setState(rt.mock.state); }, COMMANDS);
           // (Each row with a command's icon box: the theme's row element around it, its action's row id.)

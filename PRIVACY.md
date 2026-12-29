@@ -31,13 +31,6 @@ Brief updates. Installing or updating a provider’s program can download softwa
 
 - **Local Brief** can keep a reviewed summary with its source label and time in this space.
   **Clear saved summaries** removes them. Margin keeps up to eight per space, 32 in all.
-- **Compare page** and **Compare editor** are opt-in for the current panel. They read the first
-  1,800 characters of the supported page or focused editor when you start, when the panel regains
-  keyboard focus and when you press **Check now**. Margin uses the page or editor identity to
-  guard against switching sources. Stop comparing or close the panel to discard both excerpts.
-  **Summarize changes** sends the two displayed passages and source label to the on-device model.
-  **Auto-draft changes on this Mac** makes that request when a check finds a new change. It starts
-  off for each comparison. Saving the answer to your Brief takes a separate press.
 - **Include app activity** on the Brief page is off by default. Turning it on records the names,
   identifiers and last display times of native apps shown in that space (up to 128 records across
   spaces). It reads no document contents. **Stop and clear app activity** clears that space’s list.
@@ -47,9 +40,8 @@ Brief updates. Installing or updating a provider’s program can download softwa
   expires after seven days. Margin removes expired entries on launch if it was closed. **Keep only until
   quit** removes the space’s disk copy. The settings last until you change them or remove the space.
   Chat transcripts, raw attachments, browsing history and calendar events stay out of this file.
-- **Attach this space’s Brief** previews a limited set of saved summaries, included app names, recent
-  web titles and times. Asking a question sends the preview to Apple’s on-device model. **Related
-  activity** compares the records on the Brief page locally without a model request.
+- **Related activity** compares the records on the Brief page locally. **Show calendar** asks for
+  access to today’s and tomorrow’s events. Their titles and times stay on this Mac.
 
 - **Your spaces, pinned tabs, folders, archive and settings** are kept in the browser's own extension storage and,
   on a Mac, in Margin.app's folder (`~/Library/Application Support/Margin/`). Your browser can sync its copy if you enable that feature.
@@ -67,7 +59,8 @@ Brief updates. Installing or updating a provider’s program can download softwa
 - **What the command bar learned** (Margin.app): for each text you typed in it, the row you picked, how many times
   and when, so typing it again puts that row first. Kept in Margin.app's folder only (at most the last 500 picks,
   each forgotten as it ages), never in the browser's storage or its sync, never in Margin's logs (they say how many,
-  not what). Search Settings for “Clear what the command bar learned” to remove it.
+  not what). Use **Clear What It Learned** under Settings → Browsers → Search to forget these picks
+  and keep your visits. Clearing all history also clears the picks.
 - **Your history in Margin** (Margin.app): the pages you visit in the tabs Margin opens for you (their address,
   title, when, and which of Margin's tabs and spaces they were in), so the command bar can find them again. Only web
   pages, never a private or incognito window's, never a tab of your own outside Margin. Kept in Margin.app's folder
@@ -79,7 +72,7 @@ Brief updates. Installing or updating a provider’s program can download softwa
 - **Private windows** (Margin.app on a Mac): one opened from Margin is your browser's own private window, shown inside
   Margin. Margin keeps nothing of it: no address, title or icon, not in your spaces, history or archive, and nothing of it
   comes back after Margin quits. While it's open Margin knows only which browser it's in, its space and the window's
-  number, in memory; its logs say the browser, that number and how long it took. Smart Intelligence can't read it. The
+  number, in memory; its logs say the browser, that number and how long it took. Ask can’t read it. The
   browser handles private browsing. Files you download and bookmarks you add stay.
   Margin’s command bar doesn’t learn from a private pick. With suggestions on, it sends what you type to the search
   engine before you press ⇧⌘Return. To type in private, press ⇧⌘N first and use the browser’s address field.
@@ -98,15 +91,23 @@ Brief updates. Installing or updating a provider’s program can download softwa
 
 ## Bringing things from another browser
 
-When you ask Margin to bring your things from another browser, it reads that browser’s bookmarks or sidebar, the names of its profiles and the small icons of the sites that are coming, once, on your Mac. Margin looks up pictures only for those addresses or sites. Nothing is sent anywhere. Margin doesn’t read passwords, cookies or history.
+After you choose a source and ask to bring things over, Margin reads the supported files on your Mac.
+For a protected folder you choose the folder yourself. You can also choose a bookmarks file. An untouched
+first space can receive items in one press. In an existing library you review a preview first.
+
+Depending on the source, Margin can bring over profile names, bookmarks, spaces and folders. Open tabs
+go into available places in the Archive without loading the pages. Margin looks up icons only for those
+addresses and sites in a temporary local copy of the icon database, then removes the copy. A bookmarks
+file can supply its own icons. Import sends nothing over the network and skips passwords, cookies and
+browsing history. Margin keeps a local record of what it added so you can **Take Out** that import.
 
 ## Requests for pages you visit
 
 Margin makes these requests without cookies for sites you visit.
 
 - **Search engine suggestions** in Margin's command bar are on by default. As you type, Margin can send search
-  text to your selected engine for suggestions, without cookies. Turn off “Show search suggestions in the command
-  bar” in Settings to keep these suggestions off. Local website matches still work.
+  text to your selected engine for suggestions, without cookies. Turn off **Suggestions while you type** under
+  Settings → Browsers → Search to stop sending that text. Local website matches still work.
 - **A site's icon, in Safari**, which doesn't give extensions the icons of open tabs: the icon the page names, or
   the site's own `/favicon.ico`. In Chrome and Edge, Margin uses the icons the browser already has.
 - **A page's own style sheets, fetched again**, when the page loads one its own scripts can't read (from another
@@ -131,8 +132,11 @@ lists and history work offline.
 
 ## Themes
 
-Edits and themes made in Ask are saved locally. Making a theme does not publish it. A web AI receives the
-request as described above. Themes you import are HTML and CSS only. They're shown in a page that can't run scripts or reach the network.
+Margin saves edits and themes made in Ask locally. Publishing is a separate choice. For a design request,
+the AI can receive your words and the current part of the theme’s template, including its styles and actions.
+The design starts without earlier chat messages, tabs or page text. Margin checks the HTML and CSS and tries
+each drawing in light and dark with invented data. It takes no picture of your window. Themes, including
+ones you import, can’t run scripts or reach the network.
 
 Opening the theme catalog in Settings requests a signed list from `margin-themes.margin-1f0.workers.dev`.
 Installing a theme downloads its package. The service sees the connection's IP address and timing. When you

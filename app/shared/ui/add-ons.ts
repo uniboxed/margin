@@ -10,10 +10,10 @@ export type AddOn = {
 };
 
 export function addOns(state: any, features?: Record<string, any> | null): AddOn[] {
-  if (!Array.isArray(state?.addOns)) return [];
+  if (!features?.addOns || !Array.isArray(state?.addOns)) return [];
   const smart = smartState(state.settings);
   return state.addOns.filter((a: AddOn) => a && typeof a.id === 'string' && typeof a.name === 'string'
-    && (a.kind === 'steps' || a.kind === 'ask' && features?.ask && smart.on && smart.ask || a.kind === 'code' && features?.addOns));
+    && (a.kind === 'steps' || a.kind === 'ask' && features?.ask && smart.on && smart.ask || a.kind === 'code'));
 }
 
 export const addOnKey = (letter: string, os?: string) => macKeysFor(os) ? format('Ctrl+Alt+Shift+Key' + letter) : 'Ctrl+Alt+Shift+' + letter;
@@ -32,6 +32,7 @@ export const marks: Record<string, string> = {
 /** Personal commands are ranked alongside the built-ins. They carry an id and revision only.
  * A command-only add-on still has its menu, including the way to turn it back on. */
 export function addOnCommands(state: unknown, features?: Record<string, any> | null): CoreCommand[] {
+  if (!features?.addOns) return [];
   const commands: CoreCommand[] = [];
   function add(verb: string, text: string, words: string[], row?: AddOn) {
     const press = verb === 'press';

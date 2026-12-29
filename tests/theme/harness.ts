@@ -1011,10 +1011,14 @@ const withRuntime = Object.assign(T, {
     document.dispatchEvent(new CustomEvent('m-wheel-phase', { detail: { phase: 'ended', moves } }));
   },
   // Wheel events of these deltas over `selector`, `gap` ms apart.
-  async rtTrackpadRun(selector: string, deltas: number[], gap = 16) {
+  async rtTrackpadRun(selector: string, deltas: number[], gap = 16, clock: 'page' | 'trackpad' = 'page') {
     const el = rt.target.querySelector(selector)!;
-    for (const dx of deltas) {
-      el.dispatchEvent(new WheelEvent('wheel', { deltaX: dx, deltaY: 0, deltaMode: 0, bubbles: true, cancelable: true, composed: true }));
+    // A flick's speed comes from the samples, as in rtFlickLift. A busy page can deliver them late.
+    const first = performance.now();
+    for (const [index, dx] of deltas.entries()) {
+      const event = new WheelEvent('wheel', { deltaX: dx, deltaY: 0, deltaMode: 0, bubbles: true, cancelable: true, composed: true });
+      if (clock === 'trackpad') Object.defineProperty(event, 'timeStamp', { value: first + index * gap });
+      el.dispatchEvent(event);
       await new Promise((r) => setTimeout(r, gap));
     }
   },

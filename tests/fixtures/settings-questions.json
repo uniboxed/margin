@@ -15,6 +15,7 @@
   "linkRulesOpen": ["always open jira in work", "send youtube to my home space", "link rules", "route links", "always open github in work", "air traffic control", "open links in work space"],
   "searchWith": ["change google to bing", "use duck duck go", "search engine", "serach engine", "google"],
   "searchSuggestions": ["no suggestions", "stop sending what i type", "suggestions", "turn off suggestions", "suggestion turn off"],
+  "forgetPalette": ["clear what the command bar learned", "forget command bar suggestions"],
   "clearHistory": ["wipe history", "delete what i visited", "clear history", "delete browsing data"],
   "keepHistory": ["does margin record where i go", "dont remember pages", "history", "hstory"],
   "openAtSignIn": ["start automatically after restart", "start with my mac", "open when i log in", "open at login", "start at login", "startup", "launch"],

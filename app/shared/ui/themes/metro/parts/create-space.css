@@ -12,7 +12,7 @@
 .metro .margin-sidebar .ns-icon-box:hover { background: color-mix(in srgb, var(--fill) 86%, #000); }
 .metro .margin-sidebar .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) .ns-plus { display: none; }
 .metro .margin-sidebar .ns-named { flex: 1; min-width: 0; display: block; }
-.metro .margin-sidebar .ns-label { display: flex; align-items: center; justify-content: space-between; height: 22px; font-size: 14px; line-height: 1.429; color: var(--muted); }
+.metro .margin-sidebar .ns-label { text-transform: lowercase; display: flex; align-items: center; justify-content: space-between; height: 22px; font-size: 14px; line-height: 1.429; color: var(--muted); }
 .metro .margin-sidebar :is(.ns-input, .ns-pick) { display: flex; align-items: center; width: 100%; height: 38px; padding: 0 8px; border: 2px solid var(--box-line); border-radius: 0; outline: 0; background: var(--box); color: var(--box-ink); font: inherit; font-size: 17px; text-align: left; }
 .metro .margin-sidebar .ns-input::placeholder { color: var(--box-muted); text-transform: lowercase; }
 .metro .margin-sidebar .ns-input:focus { border-color: var(--fill); }

@@ -22,3 +22,7 @@
 .macintosh .settings-search { position: relative; flex: 0 1 210px; display: flex; }
 .arcadia.macintosh .settings-search svg.k-i { position: absolute; left: 4px; top: 3px; width: 16px; height: 16px; pointer-events: none; }
 .macintosh .settings-search input { flex: 1; width: 100%; padding-left: 24px; }
+@container (max-width: 380px) {
+  .macintosh .settings-page { grid-template-columns: 120px minmax(0, 1fr); }
+  .macintosh .settings-pane :is(.pane-head, .setting-group) { padding-inline: 10px; }
+}

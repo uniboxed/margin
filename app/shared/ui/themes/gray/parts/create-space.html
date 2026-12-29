@@ -13,7 +13,7 @@
               <input class="ns-input g-field" type="text" m-input="new-space-name" maxlength="40" placeholder="Space name…" aria-label="Space name" autocomplete="off" spellcheck="false">
             </div>
             <m-if test="newSpace.hasProfiles">
-              <span class="ns-label" title="Where this space’s tabs open" aria-hidden="true"><u>P</u>rofile:</span>
+              <span class="ns-label" title="Where this space’s tabs open" aria-hidden="true">{{newSpace.placeName}}:</span>
               <button class="ns-chip g-drop" m-action="menu.open" m-arg="profile" m-attr:aria-label="{{newSpace.profileLabel}}"><span class="g-field">{{newSpace.profile}}</span></button>
             </m-if>
             <span class="ns-label" aria-hidden="true"><u>C</u>olor:</span>

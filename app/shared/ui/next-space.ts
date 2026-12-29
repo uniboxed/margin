@@ -182,7 +182,9 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
   // slides, as it is for a swipe or a press on a space's chip. One at the most, and none COOL_MS after it has gone: it's as much memory as the window.
   let warm: Layer | null = null, near = false, coolTimer: ReturnType<typeof setTimeout> | null = null;
   let sheet: CSSStyleSheet | null = null, stillSheet: CSSStyleSheet | null = null;
-  let turn = 0; // (which of the two names is next)
+  // On reversal a reused animation keeps its old time. Alternate on each element: other moving
+  // pieces can take any number of turns between this one's two directions.
+  const nextName = (style: CSSStyleDeclaration, base = 'm-next-') => base + (style.animationName === base + 'a' ? 'b' : 'a');
   let pictured = 0; // the app's picture over the window, by its number (`Cover.up`); 0: none of this one's
 
   const features = () => (host.platform as { features?: Record<string, any> }).features;
@@ -499,7 +501,7 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     style.setProperty('--m-next-from', put(from));
     style.setProperty('--m-next-to', put(to));
     if (circle) style.setProperty('--m-next-at', `${circle.x}px ${circle.y}px`);
-    style.animation = `m-next-${circle ? 'circle-' : ''}${'ab'[turn++ % 2]} ${ms}ms ${CURVE} both`;
+    style.animation = `${nextName(style, circle ? 'm-next-circle-' : 'm-next-')} ${ms}ms ${CURVE} both`;
   }
 
   // ---- the page area ----
@@ -563,11 +565,10 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
     const was = rims[which], from = rimAt(was, (which !== 'next') === (to === 0) ? 1 : 0);
     for (const el of was?.els ?? []) if (!els.includes(el)) unrim(el);
     rims[which] = { els, from, to, at: performance.now() + wait, ms };
-    const name = `m-next-${'ab'[turn++ % 2]}`;
     for (const { style } of els) {
       style.setProperty('--m-next-from', String(from));
       style.setProperty('--m-next-to', String(to));
-      style.animation = `${name} ${ms}ms linear ${wait}ms both`;
+      style.animation = `${nextName(style)} ${ms}ms linear ${wait}ms both`;
     }
   }
   function unrim({ style }: HTMLElement) { for (const p of ['animation', '--m-next-from', '--m-next-to']) style.removeProperty(p); }
@@ -625,6 +626,8 @@ export function createNextSpaces({ doc, host, make, on, less, themeFor, live, op
       if (way) way.at += late;
       for (const e of [rims.old, rims.next, rims.panel]) if (e) e.at += late;
     }
+    // Turning back restores the sidebar before the page finishes. Release its animation as soon as it's whole.
+    if (rims.panel?.to === 1 && now >= rims.panel.at + rims.panel.ms) unpanel();
     const over = now >= top.at + top.ms && (!way || now >= way.at + way.ms);
     if (over) return arrive();
     const g = area(now);

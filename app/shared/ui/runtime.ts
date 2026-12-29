@@ -70,7 +70,7 @@ import { installLibraryPanels } from './behaviors/library-panels.ts';
 import { installActivity } from './behaviors/activity.ts';
 import { installAddOns } from './behaviors/add-ons.ts';
 import { installStart } from './behaviors/start.ts';
-import { installAsk } from './behaviors/ask.ts';
+import { installAsk, type AskFocus } from './behaviors/ask.ts';
 import { installBoosts } from './behaviors/boosts.ts';
 import { easelLink, markdownLink } from './easel-art.ts';
 import { installThemeStore } from './theme-store/page.ts';
@@ -226,7 +226,7 @@ export type Rt = {
  * pill and notice); `onSwitchRun`: each chain of switches as it ends, with a
  * host whose UI stays on screen (shared/switching.ts SwitchRun: Margin.app's log)
  */
-export function createRuntime({ host, theme, container, ui: start = {}, onWarn, log, onSwitchSlow, onSwitchFailed, onPalette, onSwitching, onSwitchRun, openPalette, addSplit, onGround, onTopGround, onPanel, materials, themeComing, settingsView, next = null, still = false, peek = null, preview = false }: {
+export function createRuntime({ host, theme, container, ui: start = {}, onWarn, log, onSwitchSlow, onSwitchFailed, onPalette, onSwitching, onSwitchRun, openPalette, addSplit, onGround, onTopGround, onPanel, materials, themeComing, settingsView, redrawFocus, next = null, still = false, peek = null, preview = false }: {
   host: Host,
   /** The spaces of other themes, each drawn in its own to come in once it has slid in (host/overlay.ts); none: its own is drawn after. */
   next?: NextSpaces | null,
@@ -237,6 +237,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   /** The sidebar out over the page as the runtime before had it (another theme drawn in its place): `sidebar.kept`. */
   peek?: PeekKept | null,
   settingsView?: SettingsView | null,
+  redrawFocus?: { settings: boolean, ask: AskFocus },
   /**
    * Whether a space's own theme (its id) is still to be drawn here: the host's last one isn't it, or one is being drawn
    * (host/overlay.ts). None (a theme previewed, a host with one theme): never.
@@ -2016,7 +2017,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   function setUi(patch: Partial<UiState> & Record<string, any>) {
     if (patch.palette) {
       chosenRow = chosenSuggestion = null;
-      patch = { ...patch, palette: { ...patch.palette, kept: undefined } };
+      if (patch.palette.kept) {
+        const { kept, ...palette } = patch.palette;
+        patch = { ...patch, palette };
+      }
     }
     const edited = patch.palette?.open && ui.palette.open && patch.palette.newTab === ui.palette.newTab
       && Object.keys(patch).length === 1;
@@ -2215,6 +2219,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // (A palette row taken with a modifier held, its ⏎'s or its click's: in a split, behind, in the preview card, Arc's:
     // extension/shared/palette-ways.ts. A split of a page needs a page in front to split with, else it opens as ⏎ does.)
     let way: PaletteWay = name === 'palette.run' ? paletteWay(info?.event ?? null, host.platform?.os, ui.palette.inPlace != null) : 'plain';
+    if (way === 'private' && !host.platform?.features?.privateWindows) return false;
     const row = name === 'palette.run' || name === 'palette.forget' ? items.find((i) => i.id === arg) : null;
     // (The bar opened for a split's new pane: ⏎ and a click take it there.)
     if (way === 'plain' && name === 'palette.run' && ui.palette.split) way = 'split';
@@ -2894,7 +2899,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     downloads: installDownloads(rt),
     addOns: installAddOns(rt),
     activity: installActivity(rt),
-    ask: installAsk(rt),
+    ask: installAsk(rt, redrawFocus?.ask),
     libraryPanels: installLibraryPanels(rt),
     boosts: installBoosts(rt),
     easels: installEasels(rt),
@@ -2908,7 +2913,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     undo: installUndo(rt),
     fit: installFit(rt),
     clock: installClock(rt),
-    settings: installSettings(rt),
+    // A form moved intact restores its own field, selection and scroll after this render.
+    settings: installSettings(rt, !settingsView && redrawFocus?.settings !== false),
     backgroundPicker: installBackgroundPicker(rt, { materials, feedback }),
     // Margin's theme store (margin://themes, Margin.app's own window: ui/theme-store/).
     start: installStart(rt),
@@ -3168,6 +3174,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     panelRect: (): number[] | null => behaviors.activity.rect() ?? behaviors.boosts.rect() ?? behaviors.easels.rect() ?? behaviors.iconPicker?.rect() ?? behaviors.backgroundPicker?.rect() ?? null,
     /** Ask's panel, open over the page beside what's in use there: where it takes the pointer. It holds no keys by being open. */
     askRect: (): number[] | null => behaviors.ask.rect(),
+    askFocus: (): AskFocus => behaviors.ask.focusOnRedraw(),
     /** What's in it, for the tests (closed to the page). */
     askParts: (): ShadowRoot | null => behaviors.ask.parts(),
     /** The picker's parts, for the tests (its content is closed to them). */
