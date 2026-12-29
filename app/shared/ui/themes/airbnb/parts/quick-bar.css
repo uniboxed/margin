@@ -28,7 +28,7 @@ m-quick-bar .airbnb.blurred button.quick-light:not([m-hover]) { border-color: va
 m-quick-bar .airbnb .quick-open kbd { flex: none; margin: 0; font: 600 12px/20px var(--k-font); opacity: .85; }
 .airbnb .quick-more { display: grid; place-items: center; width: 32px; }
 .airbnb .quick-go .quick-more { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--a-on-black) 30%, transparent); }
-.airbnb .quick-bar-menu { position: absolute; top: 4px; right: 12px; display: flex; flex-direction: column; gap: 0; width: 260px; max-height: calc(100% - 8px); margin: 0; padding: 0; overflow: hidden; border-radius: 16px; background: var(--a-raised); color: var(--a-ink); box-shadow: var(--a-lift-3); }
+.airbnb .quick-bar-menu { position: absolute; top: 4px; right: clamp(12px, 100% - 272px, 108px); display: flex; flex-direction: column; gap: 0; width: 260px; max-height: calc(100% - 8px); margin: 0; padding: 0; overflow: hidden; border-radius: 16px; background: var(--a-raised); color: var(--a-ink); box-shadow: var(--a-lift-3); }
 .airbnb .quick-find { flex: none; display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 48px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--a-hair); }
 .airbnb .quick-find input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
 .airbnb .quick-find input::placeholder { color: var(--a-gray); font-weight: 400; opacity: 1; }

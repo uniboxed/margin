@@ -5,7 +5,7 @@
 .airbnb .margin-sidebar .chip-face { display: block; pointer-events: none; transform-origin: 50% 86%; }
 .airbnb .margin-sidebar .air-name { display: block; box-sizing: border-box; max-width: 100%; padding: 0 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .airbnb .margin-sidebar .chip::after { content: ""; position: absolute; left: 50%; bottom: 0; width: min(100% - 14px, 64px); height: 3px; border-radius: 1.5px; background: var(--a-ink); transform: translateX(-50%) scaleX(.3); opacity: 0; }
-.arcadia.airbnb[m-background] .margin-sidebar .chip { color: color-mix(in srgb, var(--a-ink) 92%, transparent); }
+.arcadia.airbnb[m-background] .margin-sidebar .chip { color: color-mix(in srgb, var(--a-ink) 94%, transparent); }
 .airbnb .margin-sidebar .chip:hover { color: var(--a-ink); }
 .airbnb .margin-sidebar .chip.active { color: var(--a-ink); font-weight: 600; }
 .airbnb .margin-sidebar .chip.active::after { transform: translateX(-50%); opacity: 1; }

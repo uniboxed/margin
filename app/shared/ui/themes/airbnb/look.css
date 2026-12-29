@@ -106,6 +106,8 @@
   .arcadia.airbnb { --a-gray: light-dark(#3f3f3f, #dddddd); --a-line: light-dark(#6c6c6c, #a6a6a6); --a-hair: light-dark(#8c8c8c, #7a7a7a); --a-edge: light-dark(#222222, #f7f7f7); }
 }
 
+/* Over a space's own colors: full black, or full white, so all of it is read as easily. */
+.arcadia.airbnb[m-background] .margin-sidebar { --a-ink: light-dark(#000000, #ffffff); }
 /* The sidebar ends over its tab bar. */
 .arcadia.airbnb .margin-sidebar { padding-bottom: var(--nav); }
 
