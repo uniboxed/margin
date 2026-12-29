@@ -1374,3 +1374,49 @@ fn a_chat_cannot_start_without_its_private_folder() {
     assert_eq!(s.questions(), 0);
     assert_eq!(s.card("trouble")["kind"], "trouble");
 }
+
+#[test]
+fn undo_in_words_takes_back_the_same_changes_as_the_button() {
+    for typed in [true, false] {
+        let mut s = Stage::ready();
+        s.send("Close a tab, change the rows and reload");
+        s.answer("{open}\n{\"do\":\"close\",\"ids\":[\"t2\"]}\n{\"do\":\"change_theme\",\"rows\":\"+1\"}\n{\"do\":\"page\",\"what\":\"reload\"}\n```");
+        assert_eq!(s.did(), ["closeTab", "theme.change", "reload"]);
+        if typed {
+            s.send("undo")
+        } else {
+            s.press("done", "main".into())
+        }
+        assert_eq!(s.did(), ["closeTab", "theme.change", "reload", "theme.turn", "undo"]);
+        assert!(s.open("t-pull"));
+        assert_eq!(s.m.did_of(2).iter().map(|d| d.state.as_str()).collect::<Vec<_>>(), ["undone", "undone", "done"]);
+        assert!(!s.m.can_undo(2));
+    }
+}
+
+#[test]
+fn a_partial_undo_only_retries_what_did_not_work() {
+    let mut s = Stage::ready();
+    s.send("Change the rows and close a tab");
+    s.answer("{open}\n{\"do\":\"change_theme\",\"rows\":\"+1\"}\n{\"do\":\"close\",\"ids\":[\"t2\"]}\n```");
+    s.fails.push("theme.turn");
+    s.press("done", "main".into());
+    assert!(s.open("t-pull") && s.m.can_undo(2));
+    assert_eq!(s.m.did_of(2)[1].state, "undone");
+    s.fails.clear();
+    s.press("done", "main".into());
+    assert_eq!(s.did(), ["theme.change", "closeTab", "undo", "theme.turn", "theme.turn"]);
+    assert!(!s.m.can_undo(2));
+}
+
+#[test]
+fn a_success_with_no_id_cannot_target_another_tab() {
+    let mut s = Stage::ready();
+    s.holds = true;
+    s.send("Open a page");
+    s.answer("{open}\n{\"do\":\"open\",\"what\":[\"example.com\"]}\n```");
+    assert_eq!(s.did(), ["newTab"]);
+    s.page(json!({ "did": "1.0", "ok": true, "result": {} }));
+    assert!(!s.m.can_undo(2));
+    assert!(s.m.did_of(2)[0].back.is_empty());
+}

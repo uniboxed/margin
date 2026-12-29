@@ -200,7 +200,7 @@ struct Doing {
     requests: Vec<Request>,
     sent: usize,
     received: HashSet<usize>,
-    succeeded: usize,
+    succeeded: HashSet<usize>,
     results: Vec<Value>,
     failed: Option<String>,
     what: What,
@@ -209,7 +209,7 @@ struct Doing {
 enum What {
     Step { step: Box<Checked>, plan: Box<Plan>, tool: Option<Value> },
     Read { title: String, tool: Option<Value> },
-    Undo { turn: u64, ids: Vec<String>, tool: Option<Value>, step: bool },
+    Undo { turn: u64, targets: Vec<(String, std::ops::Range<usize>)>, tool: Option<Value>, step: bool },
 }
 
 /// What pressing a card means.
@@ -1403,7 +1403,7 @@ impl Machine {
     /// Whether Margin's own steps can be done here: else the wish goes to an AI like any other.
     fn own_can(&self, all: &[Object], w: &World) -> bool {
         all.iter().all(|raw| match json::string(raw.get("do")) {
-            Some("undo") => self.last_done().is_some(),
+            Some("undo") => self.talk.turns.iter().any(|t| self.can_undo(t.n)),
             _ => steps::check(raw, &self.ids, w).is_ok_and(|step| {
                 !w.theme.id.is_empty() && carry::plan(&step, &Names { ids: &self.ids, new: None }, w, "", "").is_ok()
             }),
@@ -1851,31 +1851,22 @@ impl Machine {
                 self.reply(&todo, "The card is shown.", w, out);
             }
             "undo" => {
-                let id = step
-                    .text("id")
-                    .and_then(|id| self.ids.real(id))
-                    .map(|(_, real)| real.to_owned())
-                    .or_else(|| self.last_done());
-                let turn = id
-                    .as_ref()
-                    .and_then(|id| {
-                        self.talk.turns.iter().find(|t| t.did.iter().any(|d| d.id == *id && d.state == "done"))
-                    })
-                    .map(|t| t.n);
-                match (id, turn) {
-                    (Some(id), Some(turn)) => {
-                        // (A turn's library changes are one undo; a step beside them can go alone.)
-                        let alone = self.did_of(turn).iter().find(|d| d.id == id).is_some_and(|d| d.group.is_none());
-                        let ids = self
-                            .did_of(turn)
-                            .iter()
-                            .filter(|d| d.state == "done" && (d.id == id || (!alone && d.group.is_some())))
-                            .map(|d| d.id.clone())
-                            .collect();
-                        self.undo(turn, ids, todo.tool, true, w, out);
-                    }
-                    _ => self.refused(&todo, "There's nothing done in this chat that could be undone.", w, out),
-                }
+                // As with the card, “undo” takes back a whole answer. A named step can go alone.
+                let id = step.text("id").and_then(|id| self.ids.real(id)).map(|(_, real)| real);
+                let turn = self.talk.turns.iter().rev().find(|t| {
+                    id.map_or_else(|| self.can_undo(t.n), |id| t.did.iter().any(|d| d.id == id && d.state == "done"))
+                });
+                let Some(turn) = turn else {
+                    return self.refused(&todo, "There's nothing done in this chat that could be undone.", w, out);
+                };
+                let group = turn.did.iter().find(|d| Some(d.id.as_str()) == id).and_then(|d| d.group.as_ref());
+                let ids = turn
+                    .did
+                    .iter()
+                    .filter(|d| id.is_none_or(|id| d.id == id) || group.is_some() && d.group.as_ref() == group)
+                    .map(|d| d.id.clone())
+                    .collect();
+                self.undo(turn.n, ids, todo.tool, true, w, out);
             }
             "read_page" => {
                 let item = step.text("id").and_then(|id| carry::item_of(id, &self.ids, w));
@@ -1940,8 +1931,16 @@ impl Machine {
     fn carry_out(&mut self, n: u64, requests: Vec<Request>, what: What, out: &mut Outs) {
         self.carried += 1;
         let results = vec![Value::Null; requests.len()];
-        self.doing =
-            Some(Doing { n, requests, sent: 0, received: HashSet::new(), succeeded: 0, results, failed: None, what });
+        self.doing = Some(Doing {
+            n,
+            requests,
+            sent: 0,
+            received: HashSet::new(),
+            succeeded: HashSet::new(),
+            results,
+            failed: None,
+            what,
+        });
         out.push(timer("step", SILENT));
         self.send_off(out);
     }
@@ -1951,7 +1950,13 @@ impl Machine {
         let Some(d) = self.doing.as_mut() else { return };
         while d.sent < d.requests.len() {
             let r = &d.requests[d.sent];
-            if waits_for(&r.payload).is_some_and(|n| !d.received.contains(&(n as usize))) || d.failed.is_some() {
+            if d.failed.is_some() {
+                break;
+            }
+            if !resolved(&r.payload, &d.results) {
+                if d.received.len() == d.sent {
+                    d.failed = Some("The previous step didn't give an id.".into());
+                }
                 break;
             }
             let payload = carry::fill(&r.payload, &d.results);
@@ -1969,7 +1974,7 @@ impl Machine {
             return;
         }
         if json::boolean(o.get("ok")) == Some(true) {
-            d.succeeded += 1;
+            d.succeeded.insert(i);
             d.results[i] = o.get("result").cloned().unwrap_or(Value::Null);
         } else if d.failed.is_none() {
             let why = json::string(o.get("why")).unwrap_or("");
@@ -1987,7 +1992,7 @@ impl Machine {
             return;
         };
         out.push(timer("step", 0.0));
-        let some = d.succeeded > 0 || d.failed.is_none();
+        let some = !d.succeeded.is_empty() || d.failed.is_none();
         match d.what {
             What::Read { title, tool } => {
                 let todo = Todo { raw: json!({ "do": "read_page" }).as_object().cloned().unwrap_or_default(), tool };
@@ -2014,13 +2019,23 @@ impl Machine {
                     self.told(&todo, said, w, out);
                 }
             }
-            What::Undo { turn, ids, tool, step } => {
+            What::Undo { turn, targets, tool, step } => {
                 let ok = d.failed.is_none();
-                if ok {
+                if some {
                     if let Some(t) = self.talk.turns.iter_mut().find(|t| t.n == turn) {
-                        t.did.iter_mut().filter(|d| ids.contains(&d.id)).for_each(|d| d.state = "undone".into());
+                        for (id, mut range) in targets {
+                            let Some(item) = t.did.iter_mut().find(|a| a.id == id) else { continue };
+                            if range.clone().all(|i| d.succeeded.contains(&i)) {
+                                item.state = "undone".into();
+                                if let Some(group) = &item.group {
+                                    self.groups.remove(group);
+                                }
+                            } else if item.group.is_none() {
+                                // A retry only takes back what is still there.
+                                item.back.retain(|_| range.next().is_none_or(|i| !d.succeeded.contains(&i)));
+                            }
+                        }
                     }
-                    self.groups.remove(&self.group(turn));
                     self.done_card(turn);
                     self.save(w);
                 }
@@ -2110,8 +2125,8 @@ impl Machine {
                 back: plan
                     .back
                     .iter()
+                    .filter(|r| resolved(&r.payload, results))
                     .map(|r| (r.kind.clone(), carry::fill(&r.payload, results)))
-                    .filter(|(_, p)| !p.to_string().contains("\"$\""))
                     .collect(),
                 group: group.clone(),
             });
@@ -2152,16 +2167,6 @@ impl Machine {
         })
     }
 
-    fn last_done(&self) -> Option<String> {
-        self.talk
-            .turns
-            .iter()
-            .rev()
-            .find(|t| self.can_undo(t.n))
-            .and_then(|t| t.did.iter().rfind(|d| d.state == "done"))
-            .map(|d| d.id.clone())
-    }
-
     fn undo_turn(&mut self, turn: u64, w: &World, out: &mut Outs) {
         let ids: Vec<String> = self.did_of(turn).iter().filter(|d| d.state == "done").map(|d| d.id.clone()).collect();
         self.undo(turn, ids, None, false, w, out);
@@ -2170,21 +2175,30 @@ impl Machine {
     /// Steps taken back, the last one first: the library's as one, the others each by its own way.
     fn undo(&mut self, turn: u64, ids: Vec<String>, tool: Option<Value>, step: bool, w: &World, out: &mut Outs) {
         let mut requests: Vec<Request> = Vec::new();
-        let mut groups: HashSet<String> = HashSet::new();
-        for d in self.did_of(turn).iter().rev().filter(|d| ids.contains(&d.id)) {
-            match &d.group {
+        let mut groups = HashMap::new();
+        let mut targets = vec![];
+        for d in self.did_of(turn).iter().rev().filter(|d| d.state == "done" && ids.contains(&d.id)) {
+            let range = match &d.group {
                 Some(g) if self.groups.contains(g) => {
-                    if groups.insert(g.clone()) {
+                    let i = *groups.entry(g).or_insert_with(|| {
                         requests.push(Request {
                             kind: "undo".into(),
                             payload: json!({ "windowId": w.window, "group": g }),
                         });
-                    }
+                        requests.len() - 1
+                    });
+                    i..i + 1
                 }
-                _ => requests.extend(
-                    d.back.iter().map(|(kind, payload)| Request { kind: kind.clone(), payload: payload.clone() }),
-                ),
-            }
+                _ if !d.back.is_empty() => {
+                    let start = requests.len();
+                    requests.extend(
+                        d.back.iter().map(|(kind, payload)| Request { kind: kind.clone(), payload: payload.clone() }),
+                    );
+                    start..requests.len()
+                }
+                _ => continue,
+            };
+            targets.push((d.id.clone(), range));
         }
         if requests.is_empty() {
             let todo = Todo { raw: json!({ "do": "undo" }).as_object().cloned().unwrap_or_default(), tool };
@@ -2193,7 +2207,7 @@ impl Machine {
             }
             return;
         }
-        self.carry_out(turn, requests, What::Undo { turn, ids, tool, step }, out);
+        self.carry_out(turn, requests, What::Undo { turn, targets, tool, step }, out);
     }
 
     /// Something was looked up: the AI has to hear it.
@@ -2805,12 +2819,13 @@ fn timer(name: &str, wait: f64) -> Value {
     json!({ "timer": name, "in": wait.max(0.0).round() as i64 })
 }
 
-/// The latest result a payload waits for.
-fn waits_for(payload: &Value) -> Option<i64> {
+/// Every id needed from an earlier request has arrived. A missing id can't mean the front tab.
+fn resolved(payload: &Value, results: &[Value]) -> bool {
     match payload {
-        Value::Object(o) => json::int(o.get("$")).or_else(|| o.values().filter_map(waits_for).max()),
-        Value::Array(list) => list.iter().filter_map(waits_for).max(),
-        _ => None,
+        Value::Object(o) if o.contains_key("$") => !carry::fill(payload, results).is_null(),
+        Value::Object(o) => o.values().all(|v| resolved(v, results)),
+        Value::Array(list) => list.iter().all(|v| resolved(v, results)),
+        _ => true,
     }
 }
 
