@@ -183,16 +183,31 @@ export function themeOptionsPart(rt: Rt, h: Make, t: StoreTheme, { say, tryIt, k
   const about = h('p', { class: 'soft' });
   const el = h('section', { class: 'options', 'aria-label': 'Options' }, h('div', { class: 'oh' }, h('h2', {}, 'Options'), reset, back), about, list);
   let rows: Row[] = [];
+  let editor: ReturnType<typeof import('../theme-edit/store.ts').storeEditor> | null = null;
+  // Keep the sidebar and an imported theme's own controls. The shared editor owns all the fields on the list.
+  if (features()?.themeChanges && rt.host.askScript) void rt.host.askScript().then((script) => {
+    if (!el.isConnected || !script?.storeEditor) return;
+    const mount = rt.doc.createElement('margin-edit');
+    const rest = h('details', {}, h('summary', {}, 'Sidebar and Other Options'), list);
+    el.append(mount, rest);
+    editor = script.storeEditor(rt, mount, t.id, tryIt);
+    rows = [...sidebar(), ...offered().map(own).filter((x) => x !== null)];
+    list.replaceChildren(...rows.map((r) => r.el));
+    for (const r of rows) r.mark();
+    rest.hidden = !rows.length;
+    reset.hidden = true;
+  });
   let made = '', told = '', marked = '';
 
   return {
     el,
     /** `where`: the space in front, if this theme isn't what it's drawn in; null: it is, and a change is seen at once. */
     draw(where: string | null) {
+      editor?.update();
       const for_ = JSON.stringify([features()?.themeScheme === true, offered().map(([key]) => key)]);
       if (for_ !== made) {
         made = for_;
-        rows = [...themeOptions(drawnWith(), { scheme: features()?.themeScheme === true }).map(margins), ...sidebar(), ...offered().map(own).filter((x) => x !== null)];
+        rows = [...(editor ? [] : themeOptions(drawnWith(), { scheme: features()?.themeScheme === true }).map(margins)), ...sidebar(), ...offered().map(own).filter((x) => x !== null)];
         list.replaceChildren(...rows.map((r) => r.el));
       }
       const says = JSON.stringify([where, made]);
@@ -207,7 +222,7 @@ export function themeOptionsPart(rt: Rt, h: Make, t: StoreTheme, { say, tryIt, k
       marked = now;
       for (const r of rows) r.mark();
       showBack();
-      reset.hidden = !back.hidden || !Object.keys(chosen()).length && !ownChoice(settings(), t.id) && !offered().some(([key]) => Object.hasOwn(saved(), key));
+      reset.hidden = !!editor || !back.hidden || !Object.keys(chosen()).length && !ownChoice(settings(), t.id) && !offered().some(([key]) => Object.hasOwn(saved(), key));
     },
   };
 }

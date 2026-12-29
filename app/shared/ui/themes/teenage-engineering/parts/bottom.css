@@ -93,3 +93,5 @@
 @media (prefers-contrast: more) {
   .teenage-engineering .margin-sidebar .chip.active .chip-face { outline: 2px solid var(--k-fg); outline-offset: -1px; }
 }
+
+.teenage-engineering .margin-sidebar .bar.asking { grid-template-columns: calc(36px + var(--near)) minmax(0, 1fr) calc(36px + var(--near)) calc(36px + var(--near)); }

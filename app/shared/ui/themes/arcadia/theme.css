@@ -971,7 +971,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar .bar {
   flex: none;
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) 32px;
+  grid-template-columns: 32px minmax(0, 1fr) 32px auto;
   column-gap: 1px;
   align-items: center;
   height: 48px;
@@ -3130,3 +3130,8 @@ a.lc-row:hover { background: var(--hover); }
   .folder-mark[data-mark="✈️"] { clip-path: path("M4 3.6 4.3 1Q5-.7 5.7 1L6 3.6 9.7 5.9V7L6 5.9 5.6 8.1 7 9V9.7L5 9.3 3 9.7V9L4.4 8.1 4 5.9 .3 7V5.9Z"); }
   .folder-mark[data-mark="❤️"] { clip-path: path("M5 9.3C4 8.8 .4 5.9 .4 3.5 .4 .7 3.4-.2 5 2.1 6.6-.2 9.6 .7 9.6 3.5 9.6 5.9 6 8.8 5 9.3Z"); }
 }
+
+/* The answer stays marked until the talk is read. */
+.arcadia .ask { position: relative; }
+.arcadia .ask .ask-icon { position: relative; width: 18px; height: 18px; flex: none; }
+.arcadia .ask .answer-dot { position: absolute; right: 2px; top: 2px; width: 7px; height: 7px; border-radius: 50%; background: #ed4939; box-shadow: 0 0 0 1px #fff; }

@@ -80,3 +80,10 @@
 .arcadia.aero :is(.chip, .bar-button, .orb):focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
 @media (prefers-reduced-motion: no-preference) { .aero :is(.orb::after, .chip-face::before) { transition: opacity 220ms ease-out; } .aero :is(.orb:hover::after, .chip:hover .chip-face::before) { transition-duration: 90ms; } }
 @media (prefers-reduced-motion: reduce) { .aero .receiving::before { transition: none; animation: none !important; } }
+
+.aero .margin-sidebar .bar.asking .bar-button { width: 30px; }
+/* While Ask is here, grow the orb more slowly so the seventh space still fits. */
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar.asking { --room: clamp(0px, (var(--width) - 200px) / 16, 6px); }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .ask { width: calc(20px + var(--room)); }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar.asking .spaces[m-crowded] .chip { flex-basis: 17px; min-width: 17px; }
+.arcadia.aero:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .bar .ask svg { width: calc(16px + var(--room)); }

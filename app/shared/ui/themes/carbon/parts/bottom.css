@@ -3,9 +3,9 @@
 .arcadia.carbon .margin-sidebar .bar .bar-button { position: relative; flex: none; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border-radius: 0; color: #ffffff; opacity: 1; transition: background-color 70ms var(--c-std); }
 .arcadia.carbon .margin-sidebar .bar .bar-button::before { content: none; }
 .arcadia.carbon .margin-sidebar .bar .bar-button svg.k-i { width: 20px; height: 20px; opacity: 1; transform: none; }
-.arcadia.carbon .margin-sidebar .bar .archive { background: var(--c-second); }
-.arcadia.carbon .margin-sidebar .bar .archive:hover { background: var(--c-secondh); }
-.arcadia.carbon .margin-sidebar .bar .archive:active { background: var(--c-secondp); }
+.arcadia.carbon .margin-sidebar .bar :is(.archive, .ask) { background: var(--c-second); }
+.arcadia.carbon .margin-sidebar .bar :is(.archive, .ask):hover { background: var(--c-secondh); }
+.arcadia.carbon .margin-sidebar .bar :is(.archive, .ask):active { background: var(--c-secondp); }
 .arcadia.carbon .margin-sidebar .bar .new-tab-row { position: relative; box-sizing: border-box; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 48px; padding: 0 14px 0 16px; border-radius: 0; background: var(--c-fill); box-shadow: none; color: #ffffff; font: 400 14px/18px var(--k-font); text-align: left; transition: background-color 70ms var(--c-std); }
 .arcadia.carbon .margin-sidebar .bar .new-tab-row .title { flex: 0 1 auto; }
 .arcadia.carbon .margin-sidebar .bar .new-tab-row svg.k-i { flex: none; width: 20px; height: 20px; opacity: 1; }
@@ -27,3 +27,7 @@
 /* (A narrow sidebar: the sign alone.) */
 @container foot (max-width: 184px) { .arcadia.carbon .margin-sidebar .bar .new-tab-row { justify-content: center; padding: 0; } .arcadia.carbon .margin-sidebar .bar .new-tab-row .title { display: none; } }
 @media (prefers-reduced-motion: reduce) { .arcadia.carbon .margin-sidebar .bar :is(.bar-button, .new-tab-row, .add svg.k-i) { transition: none; } :where(.carbon) .margin-sidebar .bar .receiving.unsure::before { animation: none; } }
+@container foot (max-width: 240px) {
+  .arcadia.carbon .margin-sidebar .bar.asking .new-tab-row { justify-content: center; padding: 0; }
+  .arcadia.carbon .margin-sidebar .bar.asking .new-tab-row .title { display: none; }
+}

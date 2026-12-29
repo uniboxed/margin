@@ -14,7 +14,7 @@ import { spaceThemesOn } from '../space-theme.ts';
 import { themeActs } from '../theme-store/acts.ts';
 import type { Rt } from '../runtime.ts';
 import { type SettingsField, saveField, saveThemeField, runField, undoOf, browserFixOf, browserStepsOf, sitesSaid, shortcutWrong, wokeText, forgotText, clearHistoryPrompt, BROWSER_CHOICE, SHORTCUT_FIELDS } from '../settings-form.ts';
-import { briefRequest, forgetKeyPrompt, isBriefField, BRIEF_CHOOSE, BRIEF_FORGET, BRIEF_TEST, BRIEF_TAB, sourceButton } from '../brief-settings.ts';
+import { smartState, briefRequest, forgetKeyPrompt, isBriefField, BRIEF_CHOOSE, BRIEF_FORGET, BRIEF_TEST, BRIEF_TAB, sourceButton } from '../brief-settings.ts';
 import * as shortcuts from '../../../../extension/shared/shortcuts.ts';
 import { isAppKey } from '../../../../extension/shared/app-keys.ts';
 
@@ -139,6 +139,9 @@ export function installSettings(rt: SettingsHost) {
     // The active theme's own settings (fields Margin made from its theme.json) save only updateThemeSettings for it.
     const request = f?.fromTheme ? saveThemeField(f, value, rt.themeInfo ?? null) : saveField(f, value, settings);
     if (!request) { sync(); return false; } // back to what's saved
+    if (f?.id === 'smartAsk' && value === true && rt.host.platform?.features?.ask && request.type === 'updateSettings' && !smartState(rt.state?.settings).on) {
+      request.payload.patch.smartIntelligence = true;
+    }
     void rt.host.send(request.type, request.payload);
     // (The OS's own setting: the switch goes back to what it is until the app says what it asked.)
     if (f?.id === 'defaultBrowser') sync();
@@ -299,6 +302,7 @@ export function installSettings(rt: SettingsHost) {
       // The theme store, for the space shown (Margin.app's own window); a theme imported, followed or removed from here
       // over a browser.
       if (id === 'importBrowser' && f) return rt.dispatch('import.open', undefined, 'behavior') !== false;
+      if (id === 'themeEdit' && f) return rt.dispatch('theme.edit', undefined, 'behavior') !== false;
       if (id === 'themeStore' && f) return rt.dispatch('themes.open', undefined, 'behavior') !== false;
       const theme = acts.run(id, () => !!f && !!rt.vm?.settingsForm?.fields.some((row) => row.id === id && row.isButton));
       if (theme != null) return theme;

@@ -180,7 +180,7 @@ export type Host = {
   /** The script of Ask's panel (ui/ask/index.ts), read once, when the panel is first opened; null: it isn't there. */
   onImport?(take: (msg: import('./start/messages.ts').Push) => void): () => void,
   startScript?(): Promise<{ startPage: typeof import('./start/page.ts').startPage } | null>,
-  askScript?(): Promise<{ askPanel: typeof import('./ask/panel.ts').askPanel } | null>,
+  askScript?(): Promise<{ askPanel: typeof import('./ask/panel.ts').askPanel, settingsAI?: typeof import('./ask/embedded.ts').settingsAI, storeEditor?: typeof import('./theme-edit/store.ts').storeEditor } | null>,
   // Margin.app's imported themes (ui/host-app.ts), for Settings' Remove prompt.
   readonly userThemes?: any[],
   /** Read the saved theme's CSS for the local Share confirmation. */

@@ -26,6 +26,7 @@ import type { SpaceBackground, State } from '../../../types/margin';
 import * as V from '../../../extension/shared/view.ts';
 import { NEW_TAB } from '../../../extension/shared/switching.ts';
 import { hostOf } from '../../../extension/shared/dom.ts';
+import { smartState } from './brief-settings.ts';
 import { ACTIONS_SCOPE, rankPalette, searchQueryOf, type CommandPart, type PaletteCtx, SWITCH_TO_TAB } from '../../../extension/shared/search.ts';
 import { matchOf } from '../../../extension/shared/ranking.ts';
 import { commandIcon, commandKeysOf } from './command-view.ts';
@@ -109,6 +110,7 @@ export type UiState = {
   prompt?: { id: string, title?: string, text: string, actions?: { id: string, label: string, primary?: boolean, danger?: boolean }[] } | null,
   launcher?: { allArchived?: boolean } | null,
   /** Ask's panel over the page, and what it shows (ui/behaviors/ask.ts); none: closed. */
+  askDot?: boolean,
   ask?: import('./ask/panel.ts').Face | null,
   settingsOpen?: boolean,
   settingsPage?: boolean,
@@ -488,6 +490,7 @@ export type SettingsFormView = { fields: import('./settings-form.ts').SettingsFi
 export type SettingsCategoryView = { id: string, label: string, help: string, selected: boolean, isAppearance: boolean, isTabs: boolean, isBrowsing: boolean, isApps: boolean, isBrowser: boolean, isBrief: boolean, isKeyboard: boolean };
 export type SettingsTabView = { title: string, categories: SettingsCategoryView[], current: SettingsCategoryView, canSearch: boolean, searchLabel: string, query: string, searching: boolean };
 export type ViewModel = {
+  ask?: { label: string, open: boolean, dot: boolean },
   version: number,
   ready: boolean,
   window: {
@@ -755,6 +758,11 @@ export function settingsContent(state: Pick<State, 'settings' | 'spaces' | 'airT
 
 // ---------------------------------------------------------------------------
 // The model, fresh (every object new), then shared with the last one.
+
+function askEnabled(settings: unknown) {
+  const smart = smartState(settings);
+  return smart.on && smart.ask;
+}
 
 /** The sidebar as it is, or will be once the Library over it has gone. */
 export function sidebarUnder(ui: UiState, state: { settings?: Partial<State['settings']> } | null | undefined): SidebarState {
@@ -1369,6 +1377,9 @@ function fresh(input: ViewModelInput): ViewModel {
   return {
     version: VM_VERSION,
     ready: true,
+    ...(input.platform?.features?.ask && askEnabled(state.settings) && {
+      ask: { label: ui.askDot ? 'Ask, answer ready' : 'Ask', open: !!ui.ask && !ui.askDot, dot: !!ui.askDot },
+    }),
     window: tab?.loading ? { ...win, reloadLabel: 'Stop' } : win,
     space,
     spaces,
@@ -1642,7 +1653,8 @@ function siteOf(p: NonNullable<UiState['palette']>, spaceColor = '') {
  *  choice), in their order. */
 export function settingsCategoriesOffered(features: Record<string, any> | null | undefined) {
   return SETTINGS_CATEGORIES.filter((c) => (c.id !== 'apps' || !!features?.appDock) &&
-    (c.id !== 'browser' || !!features?.browserChoice) && (c.id !== 'brief' || !!features?.briefAi));
+    (c.id !== 'browser' || !!features?.browserChoice) && (c.id !== 'brief' || !!features?.briefAi || !!features?.ask))
+    .map((c) => c.id === 'brief' && features?.ask ? { ...c, label: 'AI', help: 'Choose who answers your questions.' } : c);
 }
 
 /**
@@ -1669,7 +1681,21 @@ export function paletteContext(ui: UiState, platform: ViewModelInput['platform']
 export function paletteItems(rawState: any, ui: UiState, platform: ViewModelInput['platform']) {
   const state = usable(rawState);
   if (!state || !ui.palette?.open) return [];
-  return rankPalette(state, ui.palette.query ?? '', paletteContext(ui, platform, state));
+  return ranked(state, ui, platform);
+}
+
+// A last choice, never the first or an automatic completion. Only picking it puts the words in Ask's field.
+function ranked(state: State, ui: UiState, platform: ViewModelInput['platform']) {
+  const query = ui.palette?.query ?? '';
+  const items = rankPalette(state, query, paletteContext(ui, platform, state));
+  const text = query.trim();
+  if (platform?.features?.ask && askEnabled(state.settings)
+      && text && text.length <= 20_000 && items.length && !ui.palette?.site && !ui.palette?.split) {
+    const title = 'Ask “' + text + '”';
+    items.push({ id: 'ask:typed', kind: 'command', icon: 'ask', title, subtitle: '', parts: [{ text: title }],
+      action: { run: [{ name: 'ask.typed', arg: text }] } });
+  }
+  return items;
 }
 
 const EMPTY_PARTS: CommandPartRow[] = Object.freeze([]) as unknown as CommandPartRow[];
@@ -1779,7 +1805,7 @@ function paletteView(state: State, ui: UiState, platform: ViewModelInput['platfo
   let fieldIcon: string | null = null;
   if (paletteUi.open) {
     const compact = arcadiaBuilt(ui.theme?.id);
-    const items = rankPalette(state, paletteUi.query ?? '', paletteContext(ui, platform, state));
+    const items = ranked(state, ui, platform);
     const choose = items[0]?.requiresChoice && paletteUi.selected == null;
     const at = items.length && !choose ? Math.min(Math.max(0, paletteUi.selected ?? 0), items.length - 1) : -1;
     const typed = paletteUi.noComplete ? '' : paletteUi.query ?? '';

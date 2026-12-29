@@ -1408,6 +1408,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           return;
         // A piece of a talk, or the AIs there are: the panel's own, nothing else drawn for it.
         case 'ask':
+        case 'ask.sent':
         case 'ai': {
           const said = askPush(msg);
           if (said) for (const take of [...askTakers]) take(said);

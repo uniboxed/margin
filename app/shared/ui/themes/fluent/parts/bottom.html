@@ -6,6 +6,7 @@
         <m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if>
       </button>
       <div class="w-apps">
+        <m-if test="ask"><button class="w-start ask" data-help="Ask" m-attr:aria-label="{{ask.label}}" m-attr:aria-expanded="{{ask.open}}" m-action="ask.toggle"><svg class="ask-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="M3 17L4 13A8 7 0 1 1 9 16L3 18Z M6 8H14M6 11H11"></path></svg><m-if test="ask.dot"><i class="answer-dot" aria-hidden="true"></i></m-if></button></m-if>
         <button class="w-start" m-class:on="{{palette.newTab}}" aria-label="New Tab" data-help="New Tab" m-action="tab.new"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="start-pane" d="M4.6 2H8v20H4.6A2.6 2.6 0 0 1 2 19.4V4.6A2.6 2.6 0 0 1 4.6 2z"></path><path class="start-page" d="M9.5 2h9.9A2.6 2.6 0 0 1 22 4.6v14.8a2.6 2.6 0 0 1-2.6 2.6H9.5z"></path><path class="start-plus" d="M15.75 8.4v7.2M12.15 12h7.2"></path></svg></button>
         <!-- part: favorites -->
       </div>
