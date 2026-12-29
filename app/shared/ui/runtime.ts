@@ -1536,13 +1536,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // The browser of what the loader or the card is for (its icon's app); null: an app.
   function pageBrowser() { return browserOfBundle(host.platform.browsers, host.pageOpeningBundleId); }
   // A card's button (page-card.ts), the page's or a split's pane's: `again` asks for its item again.
-  function runCard(card: PageCard, again: () => void) {
-    if (card.action === 'retry') return again();
-    if (card.action === 'restore') return void host.perform?.('minimized.restore');
-    if (card.action === 'take') return void host.perform?.('outside.take');
-    if (card.action === 'quit' || card.action === 'show') return void host.perform?.('browser.fix', { browser: card.browser, action: card.action });
-    if (card.action === 'fix') return void host.perform?.('failed.fix', { why: card.why });
-    if (card.action === 'setup') {
+  function runCard(card: PageCard, again: () => void, action = card.action) {
+    if (action === 'retry') return again();
+    if (action === 'restore') return void host.perform?.('minimized.restore');
+    if (action === 'take') return void host.perform?.('outside.take');
+    if (action === 'quit' || action === 'show') return void host.perform?.('browser.fix', { browser: card.browser, action });
+    if (action === 'fix') return void host.perform?.('failed.fix', { why: card.why });
+    if (action === 'dismiss' || action === 'outside') return void host.perform?.(`private.${action}`);
+    if (action === 'setup') {
       setUi({ settingsCategory: 'browser', recording: null });
       void host.send('openLauncher', { settings: true });
     }
@@ -1574,6 +1575,18 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       restoreNote.append(detail, button);
     }
     const [detail, button] = restoreNote.children as unknown as HTMLElement[];
+    // (The few cards with two things to do: the second under the first, there only then.)
+    let other = restoreNote.querySelector('[m-restore-other]');
+    if (!restoreCard.other) other?.remove();
+    else {
+      if (!other) {
+        other = button.cloneNode(true) as HTMLElement;
+        other.setAttribute('m-restore-other', '');
+        other.addEventListener('click', () => { if (restoreCard?.other) runCard(restoreCard, () => { host.perform?.('failed.retry'); }, restoreCard.other.action); });
+        restoreNote.append(other);
+      }
+      if (other.textContent !== restoreCard.other.label) other.textContent = restoreCard.other.label;
+    }
     if (detail.textContent !== restoreCard.detail) detail.textContent = restoreCard.detail;
     if (button.textContent !== restoreCard.button) button.textContent = restoreCard.button;
     restoreNote.toggleAttribute('m-with-detail', !!restoreCard.detail);
@@ -2366,6 +2379,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         const url = ui.peek?.url ?? '';
         if (!/^https?:\/\//i.test(url)) return false;
         return copyText(url, 'Copied URL');
+      }
+      case 'private.preview': {
+        const url = ui.peek?.url ?? '';
+        if (!/^https?:\/\//i.test(url)) return false;
+        return host.send('private.open', { windowId: host.windowId, url });
       }
       case 'preview.setSpace':
         if (!ui.peek) return false;

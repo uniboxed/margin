@@ -218,6 +218,18 @@ export type FolderRow = {
 export type FolderCardView = {
   id: string, name: string, rows: (PinRow & { note: string })[], hasRows: boolean, labels: { search: string, none: string },
 };
+/**
+ * A browser's private window, or one of a browser's own that nobody asked for here, as a row (margin-core
+ * session/private.rs): nothing of its pages, only what it is and in which browser. `isPrivate` false: the second kind,
+ * its browser's icon in place of the mark.
+ */
+export type PrivateRow = Face & {
+  kind: 'private', id: string, browser: string, active: boolean, isPrivate: boolean,
+  /** Its tooltip. */
+  hint: string,
+  /** What its × does. */
+  close: string,
+};
 export type SplitPaneView = Face & {
   id: string, tabId: number | string, index: number, active: boolean, ratio: number, percent: number,
   /** As a tab's row. */
@@ -260,6 +272,8 @@ export type SpaceView = SpaceChip & {
   today: TabRow[], hasToday: boolean, hasPinned: boolean,
   /** The tab list as drawn: `today` with each of `splits` one row in its newest pane's place (shared/view.ts withSplits). */
   rows: (TabRow | SplitRow)[], hasRows: boolean,
+  /** The space's private windows (`private.*` actions), drawn above `rows`: kept nowhere, gone with their windows. */
+  privates: PrivateRow[], hasPrivates: boolean,
   /** Clear closes something: a tab's row, or a split with a tab of the list's in it. */
   canClear: boolean,
   /** How full the list is, 0 to 3: past 16, 23 and 30 rows, or 13, 19 and 27 pins (Transit's rows are thinner by it). */
@@ -608,6 +622,22 @@ function tabRow(state: State, t: any): TabRow {
   };
 }
 
+/** The space's private windows, as the core tells them (nothing else is known of one). */
+function privateRows(state: State, spaceId: string): PrivateRow[] {
+  const all = (state as { private?: { id?: unknown, name?: unknown, browser?: unknown, app?: unknown, spaceId?: unknown, active?: unknown, private?: unknown }[] }).private;
+  if (!Array.isArray(all)) return [];
+  return all.filter((p) => p && typeof p.id === 'string' && p.spaceId === spaceId).map((p) => {
+    const title = String(p.name ?? ''), browser = String(p.browser ?? ''), isPrivate = p.private === true;
+    const look = isPrivate ? null : face(state, { target: { kind: 'app', bundleId: p.app } }, title);
+    return {
+      ...(look ?? { url: '', host: '', icon: null, letter: '', color: '', isApp: false }),
+      kind: 'private', id: p.id as string, title, browser, active: p.active === true, isPrivate,
+      hint: isPrivate ? `${title} in ${browser}. Margin keeps nothing of it.` : `A window ${browser} opened. Margin keeps nothing of it.`,
+      close: isPrivate ? 'Close Private Window' : 'Close Window',
+    };
+  });
+}
+
 /** @param p a pin as shared/view.ts sidebar shows it */
 function pinRow(state: State, p: any, nested: boolean, depth: number = nested ? 1 : 0): PinRow {
   const tab = ((p.tabId != null ? state.tabs[p.tabId] : null) as any);
@@ -786,7 +816,7 @@ function fresh(input: ViewModelInput): ViewModel {
   if (!state) {
     return {
       version: VM_VERSION, ready: false, window: win,
-      space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinsShown: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, canClear: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
+      space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinsShown: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, privates: [], hasPrivates: false, canClear: false, crowd: 0, hasPinned: false, newTab: { active: false }, background: null },
       spaces: [], favorites: { items: [], hasItems: false, columns: 3, few: 3 }, tab: null, localAddress: '', address: { url: '', host: '', preview: false, crumbs: [] }, archive: [], hasArchive: false,
       palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows: [], hasRows: false, selected: null, completion: '', fieldIcon: null, darkInk: false, site: null, siteHint: null, noMatches: false },
       menu: null, folderCard: null, picker: null, editing, editor: null, notice, prompt, toast, downloading, media: null, mediaDeck: [], updateAvailable: false, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
@@ -997,6 +1027,7 @@ function fresh(input: ViewModelInput): ViewModel {
   // The pins folded: the one in front stays in sight, as in a closed folder.
   const folded = !!ui.foldedPins?.includes(chip.id);
   const inFront = folded ? [...pinById.values()].filter((p) => p.active || p.behind).map((p) => ({ ...p, nested: false, depth: 0 })) : [];
+  const privates = privateRows(state, chip.id);
   const space: SpaceView = {
     ...chip,
     pinsExpanded: !folded,
@@ -1011,10 +1042,13 @@ function fresh(input: ViewModelInput): ViewModel {
     hasToday: today.length > 0,
     rows: listRows,
     hasRows: listRows.length > 0,
+    privates,
+    hasPrivates: privates.length > 0,
     canClear: today.length > 0 || splits.some((s) => s.panes.some((p) => p.loose)),
     crowd: Math.max(past(listRows.length, 16, 23, 30), past(pinnedFlat.length, 13, 19, 27)),
     hasPinned: pinned.length > 0,
-    newTab: { active: !!view.newTab.active },
+    // (A private window in front has no tab of the browser's to be known by.)
+    newTab: { active: !!view.newTab.active && !privates.some((p) => p.active) },
     background: (chip ? state.spaces[chip.index]?.background : null) ?? null,
   };
 
@@ -1515,7 +1549,7 @@ function profileView(space: unknown, features: Record<string, any> | null | unde
 const LAUNCHER_ARCHIVE = 12;
 // The words of Margin's own parts (the menu's and the editor's), which a
 // theme binds rather than writes (ui/sanitize.ts GUARDED_PARTS).
-const MENU_LABELS = Object.freeze({ tab: 'Tab', pin: 'Pin', favorite: 'Favorite', folder: 'Folder', preview: 'Open in space', space: 'Space', add: 'New', profile: 'Profile', pane: 'Split View', archived: 'Archived tab' });
+const MENU_LABELS = Object.freeze({ tab: 'Tab', pin: 'Pin', favorite: 'Favorite', folder: 'Folder', preview: 'Open in space', space: 'Space', add: 'New', profile: 'Profile', pane: 'Split View', archived: 'Archived tab', private: 'Private window' });
 const EDITOR_LABELS = Object.freeze({ title: 'Edit space', name: 'Space name', emoji: 'Space icon', addIcon: '+', colors: 'Space color', theme: 'Space theme', profile: 'Profile', save: 'Save', cancel: 'Cancel' });
 
 // Rows that go somewhere (Arcadia's arrow button).

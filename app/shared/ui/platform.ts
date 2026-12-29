@@ -4,7 +4,7 @@
 
 /** What an OS's app can do that not every one does (margin-core page/features.rs, which tests/one-table.test.ts compares). */
 export const FEATURES = ['briefAi', 'pageToolbar', 'haptics', 'spaceTransitions', 'liveResize', 'fillsPanes', 'pip', 'appDock',
-  'browserChoice', 'saveMemory', 'defaultBrowser', 'quickWindows', 'openAtSignIn', 'themeStore', 'windowHover', 'mediaFolders',
+  'browserChoice', 'saveMemory', 'defaultBrowser', 'quickWindows', 'privateWindows', 'openAtSignIn', 'themeStore', 'windowHover', 'mediaFolders',
   'easelFiles', 'bareCards', 'themeScheme', 'windowLook'] as const;
 export type Feature = typeof FEATURES[number];
 

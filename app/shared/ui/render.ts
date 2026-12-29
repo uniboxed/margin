@@ -1311,13 +1311,13 @@ function upper(offs: number[], y: number): number {
 }
 
 // ---------------------------------------------------------------------------
-// The sidebar's rows (View.rowElements): the first element of every row of a list of the view model's tab, pin and
-// folder rows (ui/view-model.ts TabRow, PinRow, FolderRow: not the palette's rows, the menus', the chips), in the
+// The sidebar's rows (View.rowElements): the first element of every row of a list of the view model's tab, pin, folder
+// and private rows (ui/view-model.ts TabRow, PinRow, FolderRow, PrivateRow: not the palette's rows, the menus', the chips), in the
 // blocks drawn now, nested lists too (a folder's pins).
 
-const ROW_KINDS = new Set(['tab', 'pin', 'folder']);
+const ROW_KINDS = new Set(['tab', 'pin', 'folder', 'private']);
 const isRow = (item: unknown) => !!item && typeof item === 'object' && ROW_KINDS.has((item as { kind?: string }).kind as string)
-  && ('pinned' in item || 'isFolder' in item);
+  && ('pinned' in item || 'isFolder' in item || 'isPrivate' in item);
 function firstElement(block: Block): Element | null {
   for (let n: ChildNode | null = block.first; n; n = n.nextSibling) {
     if (n.nodeType === 1) return n as Element;

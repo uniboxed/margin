@@ -715,7 +715,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // Color's ticks (`haptic.*`), the space transitions besides the circle (ui/space-transitions.ts), a split's windows
   // followed live (ui/runtime.ts `ahead`), picture in picture, Settings' rows for each.
   for (const feature of ['pageToolbar', 'haptics', 'spaceTransitions', 'liveResize', 'fillsPanes', 'pip', 'appDock', 'browserChoice',
-    'saveMemory', 'defaultBrowser', 'quickWindows', 'openAtSignIn', 'mediaFolders', 'easelFiles', 'bareCards', 'themeScheme', 'windowLook'] as const) (platform.features as any)[feature] = can(feature);
+    'saveMemory', 'defaultBrowser', 'quickWindows', 'privateWindows', 'openAtSignIn', 'mediaFolders', 'easelFiles', 'bareCards', 'themeScheme', 'windowLook'] as const) (platform.features as any)[feature] = can(feature);
   // A new Split View from a menu (Arc's "+" New Split, M2.10): the overlay makes it as ⌃⇧= does (`split.new`).
   (platform.features as any).newSplit = true;
   // The palette's search in Margin.app's own window (core/session/suggest.rs): the engine macOS names, its suggestions.
@@ -1260,8 +1260,15 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           void post('perform', { name }).catch(() => {});
           return true;
         case 'failed.fix':
-          if (!appWindow || !['accessibility', 'protection', 'off'].includes(arg?.why)) return false;
+          if (!appWindow || !['accessibility', 'protection', 'off', 'privateLimited'].includes(arg?.why)) return false;
           void post('perform', { name, arg: { why: arg.why } }).catch(() => {});
+          return true;
+        // A private window's card (page-card.ts, margin-core session/private.rs): its row taken away again, or one opened in its
+        // browser as it is, outside Margin.
+        case 'private.dismiss':
+        case 'private.outside':
+          if (!appWindow || pageState !== 'failed') return false;
+          void post('send', { type: name, payload: { windowId } }).catch(() => {});
           return true;
         // Settings › Browser's buttons (settings-form.ts BROWSER_NEEDS; app/engines/chromium/mac/ChromiumSetup.swift) and the
         // page's cards': a browser's host file written again, its Extensions page opened, or one open outside Margin quit or shown.

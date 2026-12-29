@@ -21,6 +21,8 @@ const star = 'M12 2.8q.5 0 .8.9l2.1 5.6 6 .3q1.9.1.5 1.3l-4.7 3.8 1.6 5.7q.5 1.8
 const folder = 'M2 8V6.6q0-2.2 2.3-2.2h3.4q1 0 1.8.6l1.3.9q.6.5 1.7.5h7.1Q22 6.4 22 8.7v8.9q0 2.2-2.4 2.2H4.3Q2 19.8 2 17.6V8Zm0 1.5h20';
 const stacked = 'M6.7 18.5q-2.3.3-2.6-1.9L2.3 5.3q-.4-2.1 1.8-2.5l8.2-1.4q2.1-.4 2.5 1.8l.35 2.3M9.1 5.7h9.3q2.4 0 2.4 2.5v12q0 2.4-2.4 2.4H9.1q-2.4 0-2.4-2.4v-12q0-2.5 2.4-2.5Z';
 const speaker = 'M2 10.3q0-1.5 1.4-1.5h2.8l4.4-3.7q1.3-1.1 1.3.6v12.6q0 1.7-1.3.6l-4.4-3.7H3.4Q2 15.2 2 13.7Z';
+// A private window: an eye with a line through it, its lids parted where the line runs.
+const shut = 'M10 5.1q1-.2 2-.2 6.3 0 10.3 7.1-1.1 2-2.6 3.5M6.3 6.6Q3.6 8.6 1.7 12q4 7.1 10.3 7.1 2.9 0 5.3-1.5M9.7 9.3a3.5 3.5 0 0 0 4.9 5M3.5 3l17.2 18';
 const space = line(stacked + 'M13.8 11.1v6.2m-3.1-3.1h6.2', 2);
 const easel = line('M2.4 14.3c4-4.1 10.2-10.6 12.7-10.6 3.4 0-2 5.7-5.2 10.3-3.6 5.2-1.7 7.5 2.6 3.4 2.5-2.4 5.5-5.4 7.3-5.4 2.6 0-1.3 4.7-1.7 6.2-1 3.2 1.3 3.1 3.5 1', 1.9);
 const boost = line('M7.8 9.3 9.5 7.6q.5-.5 1.1.1l.4.4.8-1.5 1.3-4.2q.4-1.2 1.3-.3l7.7 8q.9.9-.2 1.5l-4.8 3.3.7.7q.6.6.1 1.2l-1.4 1.4q-.6.6-1.2 0l-2.5-2.5-4.1 5.7a2.7 2.7 0 1 1-3.8-3.8l5.6-4.1-2.7-2.9q-.7-.7 0-1.3ZM11 8.1l6.1 6.8m2.6-7.1q-.3 2.7-2.8 4.1M6.8 19.5v.1M4.2 2.1q.1 2.7 2.6 2.9-2.5.2-2.6 2.9Q4 5.2 1.5 5q2.5-.2 2.7-2.9Z', 1.7);
@@ -73,6 +75,7 @@ export const menuGlyphs = {
   star: line(star, 1.85),
   starOff: line(star + 'M3 3 21 21', 1.85),
   close: line('M5.4 5.4l13.2 13.2M18.6 5.4 5.4 18.6', 2.55),
+  private: line(shut, 1.9),
   preview: line('M1.7 12q4-7.1 10.3-7.1T22.3 12q-4 7.1-10.3 7.1T1.7 12ZM8.5 12a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0', 1.9),
   sleep: line('M20.9 14A9.1 9.1 0 0 1 10 3.1a9.1 9.1 0 1 0 10.9 10.9Z'),
   reset: line('M3.9 10A8.4 8.4 0 1 1 5 16.8M3.9 4.3V10h5.7'),
@@ -95,6 +98,7 @@ export const menuGlyphs = {
 // Only the commands with their own compact artwork override the standard set.
 export const commandGlyphs: Readonly<Record<string, Glyph>> = {
   'space-new': space, space: line(stacked), move, pin, unpin,
+  'private-window': menuGlyphs.private,
   star: menuGlyphs.star, 'star-off': menuGlyphs.starOff,
   folder: menuGlyphs.folder, 'folder-new': line(folder + 'M12 11.7v5.6m-2.8-2.8h5.6', 1.8),
   'folder-open': line('M2 18V6.3Q2 4 4.3 4h4l2.4 2h7q2 0 2 2M2 18l3.4-7q.5-1 1.7-1h13.6q1.8 0 1.3 1.5L19.2 19q-.4 1-1.6 1H4q-2.3 0-2-2Z', 1.85),

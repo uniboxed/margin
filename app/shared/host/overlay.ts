@@ -144,7 +144,7 @@ function flushNav() {
   for (let i = 1; i < Math.abs(steps) && target != null; i++) target = cycleTab(state, (windowId as number), target, dir);
   if (target == null) return;
   localNav = { tabId: target, at: Date.now() };
-  runtime.dispatch('tab.activate', target, 'behavior');
+  runtime.dispatch(state?.private?.some((p: { id: string }) => p.id === target) ? 'private.show' : 'tab.activate', target, 'behavior');
 }
 
 // ---- what took long here (Margin.app's log: npm run log:app) --------------------------
@@ -1965,6 +1965,8 @@ function onMessage(msg: any) {
       // Quick Tab (⌥⌘N): the preview card with Margin's own address field (ui/behaviors/card.ts; `little-arc`, the
       // app's command, keeps its first name).
       else if (msg.name === 'little-arc') runtime?.card.openLittleArc();
+      // A browser's private window (⇧⌘N): its row at once (margin-core session/private.rs).
+      else if (msg.name === 'new-private-window') runtime?.dispatch('private.new', undefined, 'behavior');
       else if (msg.name === 'add-split') addSplitPane();
       // A split's panes (docs/FLEX-SPLIT.md step 4): the pane beside the focused one, or the focused one moved there.
       else if (typeof msg.name === 'string' && /^(focus|move)-pane-(left|right|up|down)$/.test(msg.name)) {

@@ -155,6 +155,8 @@ export function installScroll(rt: Rt) {
   // The shown row's identity: a split's, a pin's, or a tab's item (the same before and after it opens). Null: New Tab, or
   // one that isn't drawn here (a favorite's page, a pin in a folder that's closed).
   function frontRow(vm: ViewModel): { key: string, id: string | number } | null {
+    const its = vm.space.privates.find((p) => p.active);
+    if (its) return { key: `private:${its.id}`, id: its.id };
     const row = vm.space.rows.find((r) => r.active) ?? vm.space.pinnedFlat.find((r): r is typeof r & { kind: 'pin' } => r.kind === 'pin' && r.active);
     if (!row) return null;
     return { key: row.kind === 'tab' ? `tab:${itemOfRow(rt.state, row.id) ?? row.id}` : `${row.kind}:${row.id}`, id: row.id };
