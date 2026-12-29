@@ -1,0 +1,7 @@
+/* A toast: a card at the page's bottom corner that comes up; its one button filled. */
+.vercel .toast-slot { position: fixed; z-index: 60; right: calc(var(--card-inset) + 24px); bottom: calc(var(--card-inset) + 24px); pointer-events: none; }
+.vercel[data-side="right"] .toast-slot { right: auto; left: calc(var(--card-inset) + 24px); }
+.vercel .toast-pill { display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: max-content; min-width: min(300px, 100vw - 32px); max-width: min(420px, 100vw - 32px); min-height: 56px; padding: 12px 16px; border-radius: 12px; background: var(--k-surface); box-shadow: var(--float); color: var(--k-surface-fg); font: 14px/20px var(--k-font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+.vercel .toast-text { flex: 1; min-width: 0; }
+.arcadia.vercel .toast-pill .toast-action { margin: 0 -4px 0 0; pointer-events: auto; }
+@media (prefers-reduced-motion: no-preference) { .vercel .toast-pill { animation: vercel-up 300ms cubic-bezier(.175, .885, .32, 1.1); } }

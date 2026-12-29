@@ -87,6 +87,10 @@ for (const [name, engine] of ENGINES) {
         if (id === 'dos') assert.ok(now.toggle!.left > now.side!.left + wide / 2 && now.toggle!.right <= now.side!.right && now.toggle!.top < 48, `${at}: the sidebar's button in its own frame ${JSON.stringify([now.toggle, now.side])}`);
         // (NeXTSTEP's sidebar is a window by itself: it's in that one's title bar.)
         else if (id === 'nextstep') assert.ok(now.title && now.toggle!.left >= now.title.left && now.toggle!.right <= now.title.right && now.toggle!.top >= now.title.top && now.toggle!.bottom <= now.title.bottom, `${at}: the sidebar's button in its own title ${JSON.stringify([now.toggle, now.title])}`);
+        // (Linear's is with back, forward and reload, over its list: the header on the page's box says where you are, and nothing else.)
+        else if (id === 'linear') assert.ok(now.toggle!.left >= now.side!.left && now.toggle!.right <= Math.min(...now.three.map((b) => b!.left)) + 1 && now.toggle!.top < 48 && (side === 'right' || now.toggle!.left >= lead), `${at}: the sidebar's button before the arrows ${JSON.stringify([now.toggle, now.three, lead])}`);
+        // (Duolingo's page has a head of its own, and the sidebar's button stays with the window's three, at the sidebar's far end.)
+        else if (id === 'duolingo') assert.ok(now.toggle!.left >= now.side!.left && now.toggle!.right <= now.side!.right && now.toggle!.top < 48 && now.toggle!.left > now.side!.left + wide / 2, `${at}: the sidebar's button at the end of its own top row ${JSON.stringify([now.toggle, now.side])}`);
         else if (look.lid) assert.ok(now.lid && now.toggle!.left >= now.lid.left - 1 && now.toggle!.right <= now.lid.right + 1 && now.toggle!.bottom <= now.lid.bottom + 1, `${at}: the sidebar's button in the header on the page's box ${JSON.stringify([now.toggle, now.lid])}`);
         else assert.ok(corner >= lead && corner <= lead + 20 && now.toggle!.top < 48, `${at}: the sidebar's button in the window's corner ${JSON.stringify([now.toggle, lead])}`);
         assert.ok(side === 'left' ? now.page.left >= wide - 1 : now.page.right >= wide - 1, `${at}: the page beside the sidebar`);

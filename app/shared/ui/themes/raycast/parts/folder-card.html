@@ -1,0 +1,14 @@
+  <!-- A closed folder pointed at: a small search window beside the sidebar, its pages the list. -->
+  <template m-part="folder-card">
+    <div class="folder-card" role="dialog" m-attr:aria-label="{{folderCard.name}}">
+      <div class="folder-find"><!-- icon: search --><svg class="line-icon"></svg><input type="text" m-input="folder-search" m-attr:placeholder="{{folderCard.labels.search}}" m-attr:aria-label="{{folderCard.labels.search}}" spellcheck="false" autocomplete="off"></div>
+      <m-if test="folderCard.hasRows">
+        <div class="folder-tabs">
+          <m-for each="folderCard.rows" as="p">
+            <button class="folder-tab" m-action="pin.open" m-arg="{{p.id}}"><m-if test="p.icon"><img class="avatar" alt="" m-class:app="{{p.isApp}}" m-icon="{{p.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{p.color}}">{{p.letter}}</span></m-else></m-if><span class="folder-words"><span>{{p.title}}</span><m-if test="p.note"><small>{{p.note}}</small></m-if></span></button>
+          </m-for>
+        </div>
+        <m-else><p class="folder-none">{{folderCard.labels.none}}</p></m-else>
+      </m-if>
+    </div>
+  </template>

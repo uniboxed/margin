@@ -1,0 +1,14 @@
+/* A notice: a card at the page's top corner, a dot for its state before its words, its buttons at its end. */
+.vercel .notice { position: absolute; z-index: 3; top: calc(var(--card-top) + var(--m-bar-height, 0px) + 16px); right: calc(var(--card-far) + 16px); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 8px; box-sizing: border-box; width: min(400px, 100vw - 24px); padding: 16px; border-radius: 12px; background: var(--k-surface); box-shadow: var(--float); color: var(--k-surface-fg); font: 14px/20px var(--k-font); overflow-wrap: anywhere; pointer-events: auto; -webkit-font-smoothing: antialiased; }
+.vercel[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 16px); }
+/* (A window as wide as the sidebar: no page in it, so below the bar.) */
+.arcadia.vercel[m-sidebar-fixed] .notice { top: 60px; }
+.vercel .notice .text { text-wrap: pretty; }
+.vercel .notice .notice-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.arcadia.vercel .notice-actions button { max-width: 100%; white-space: normal; }
+.vercel .notice .notice-close { align-self: start; display: grid; place-items: center; width: 28px; height: 28px; margin: -4px -6px -4px 0; padding: 0; border-radius: 6px; color: var(--k-surface-muted); }
+.vercel .notice .notice-close:hover { background: var(--soft); color: inherit; }
+.vercel .notice .notice-close:active { background: var(--soft-2); }
+.vercel .notice .notice-close:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--ring); }
+.arcadia.vercel .notice .notice-close svg.k-i { width: 16px; height: 16px; }
+@media (prefers-reduced-motion: no-preference) { .vercel .notice { animation: vercel-in 200ms cubic-bezier(.175, .885, .32, 1.1); } }

@@ -1,0 +1,15 @@
+    <div class="loader"><div class="loader-bar"></div></div>
+    <!-- Margin's trackpad gestures on the page (pull to refresh at the top,
+         swipe back and forward at the sides): a dark round badge that comes
+         in with the fingers and takes the space's color once letting go
+         would do it. Never takes the pointer. -->
+    <m-if test="gesture.pull">
+      <div class="gesture pull" m-class:armed="{{gesture.armed}}" m-class:done="{{gesture.done}}" m-class:leaving="{{gesture.leaving}}" m-style:--gesture="{{gesture.progress}}">
+        <!-- icon: reload --><svg class="line-icon" viewBox="0 0 16 16"></svg>
+      </div>
+    </m-if>
+    <m-if test="gesture.swipe">
+      <div class="gesture swipe" m-class:back="{{gesture.back}}" m-class:forward="{{gesture.forward}}" m-class:armed="{{gesture.armed}}" m-class:done="{{gesture.done}}" m-class:leaving="{{gesture.leaving}}" m-style:--gesture="{{gesture.progress}}">
+        <!-- icon: chevron-left --><svg class="line-icon" viewBox="0 0 16 16"></svg>
+      </div>
+    </m-if>

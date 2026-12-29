@@ -1,0 +1,27 @@
+/* Easels, Link Routing and Boosts in the Library: a title, rows with rounded pictures, the site's switches. */
+@layer margin-library-panels {
+  :host { box-sizing: border-box; gap: 10px; margin: 0; border: solid transparent; border-width: var(--lib-room); padding: 2px 0 12px; font-size: 14px; }
+  .ui-bar { min-height: 0; padding: 12px 0 4px; border-bottom: 0; }
+  .ui-title { padding-left: 0; font-size: 18px; line-height: 1.333; }
+  .ui-field { box-sizing: border-box; min-height: 40px; height: 40px; padding: 0 16px; border: 1px solid var(--a-line); border-radius: 20px; background: var(--a-raised); font-size: 14px; }
+  form { gap: 8px; }
+  form select { height: 40px; }
+  form .ui-button,
+.ui-foot .ui-button { height: 40px; font-size: 14px; }
+  .ui-foot { border-top: 0; }
+  .ui-list { padding: 0; }
+  .ui-row { padding: 9px 2px; border: 0; border-top: 1px solid var(--a-hair); border-radius: 0; background: none; }
+  .ui-row:first-child { border-top-color: transparent; }
+  .empty::before { content: ""; width: 120px; height: 120px; margin: 0 auto 6px; background: var(--pic-empty, none) 50% / contain no-repeat; }
+  .empty svg { display: none; }
+  .empty strong { font-size: 18px; font-weight: 600; line-height: 1.333; letter-spacing: 0; }
+  .empty small { color: var(--a-gray); font-size: 14px; line-height: 1.429; }
+  .item:hover { background: var(--a-soft); }
+  .item i { width: 40px; height: 40px; border-radius: 10px; background: var(--a-fill); color: var(--a-ink); }
+  .ui-switch { flex: none; width: 48px; height: 32px; margin: 0; padding: 0 2px; border-radius: 16px; background: var(--k-off); box-shadow: none; }
+  .ui-switch::after { width: 28px; height: 28px; background: #ffffff; box-shadow: none; }
+  .ui-switch.ui-on { background: var(--a-black); }
+  .ui-switch.ui-on::after { background: var(--a-on-black); }
+  .ui-tool { min-width: 32px; height: 32px; padding: 0 8px; font-size: 13px; }
+  .ui-tool[data-does="remove"]:not(:focus) { font-size: 20px; font-weight: 400; }
+}

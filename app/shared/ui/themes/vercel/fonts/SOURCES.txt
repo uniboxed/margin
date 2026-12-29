@@ -1,0 +1,15 @@
+Bundled fonts: Geist and Geist Mono, by Vercel with Basement.studio. Margin never fetches them at run time: the runtime makes
+FontFace objects from these bytes.
+
+Geist (from Google Fonts, 2026-12-26; the CSS API with a Safari user agent, which serves woff2 per subset):
+https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap
+geist-latin-ext.woff2        https://fonts.gstatic.com/s/geist/v5/gyByhwUxId8gMEwSGFWNOITddY4.woff2
+geist-latin.woff2            https://fonts.gstatic.com/s/geist/v5/gyByhwUxId8gMEwcGFWNOITd.woff2
+
+Geist Mono (the same way, 2026-12-29):
+https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400..600&display=swap
+geist-mono-latin-ext.woff2   https://fonts.gstatic.com/s/geistmono/v6/or3nQ6H-1_WfwkMZI_qYFrkdmhHkjkotbA.woff2
+geist-mono-latin.woff2       https://fonts.gstatic.com/s/geistmono/v6/or3nQ6H-1_WfwkMZI_qYFrcdmhHkjko.woff2
+
+Licence (SIL Open Font License 1.1, both families), from the official release v1.10.0:
+OFL-Geist.txt                https://github.com/vercel/geist-font/releases/tag/v1.10.0 (geist-font/OFL.txt)

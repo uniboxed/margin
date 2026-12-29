@@ -1,0 +1,20 @@
+    <!-- The spaces, the site's category tabs: a small 3D thing over the name, the one in front underlined in black. With more
+         than fit so, m-fit says so (m-crowded): the things alone, smaller, in as many rows as they need. Then the tab bar at the
+         sidebar's foot, as in the phone app: New Tab, the Library, Create, Settings. -->
+    <footer class="bar">
+      <nav class="spaces" aria-label="Spaces" m-fit="items">
+        <m-for each="spaces" as="s">
+          <button class="chip" data-motion-class="active" data-space-id="{{s.id}}" m-class:active="{{s.active}}" m-class:iconless="{{s.iconless}}" m-attr:aria-label="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-style:--chip-color="{{s.color}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space"><span class="chip-face"><span class="air-thing chip-icon" aria-hidden="true" m-attr:data-thing="{{s.emoji}}"><b>{{s.emoji}}</b></span></span><span class="air-name" aria-hidden="true">{{s.label}}</span><span class="chip-tip" aria-hidden="true"><span class="tip-name">{{s.label}}</span><m-if test="s.hasProfile"><span class="tip-profile">{{s.profile}}</span></m-if><m-if test="s.hasKeys"><span class="tip-keys"><m-for each="s.keys" as="k"><span class="tip-key">{{k.label}}</span></m-for></span></m-if></span></button>
+        </m-for>
+        <!-- (Create a Space: the space being made, in front.) -->
+        <m-if test="newSpace"><span class="chip active iconless making" aria-hidden="true"><span class="chip-face"><span class="air-thing chip-icon" data-thing="tent"><b></b></span></span><span class="air-name">New</span></span></m-if>
+      </nav>
+      <div class="air-nav">
+        <button class="bar-button air-new" m-class:active="{{space.newTab.active}}" m-attr:aria-current="{{space.newTab.active}}" data-help="New Tab" aria-label="New Tab" m-action="tab.new"><!-- icon: search --><svg viewBox="0 0 24 24" aria-hidden="true"></svg><span class="air-word" aria-hidden="true">New Tab</span></button>
+        <button class="bar-button archive" data-help="Library" aria-label="Library" m-action="library.open"><!-- icon: library --><svg class="archive-icon" viewBox="0 0 24 24" aria-hidden="true"></svg><span class="air-word" aria-hidden="true">Library</span>
+          <m-if test="downloading"><span class="receiving" m-class:unsure="{{downloading.unsure}}" m-style:--received="{{downloading.part}}" aria-hidden="true"></span></m-if>
+        </button>
+        <button class="bar-button add" aria-haspopup="menu" m-attr:aria-expanded="{{menu.arc}}" data-help="Create new…" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add"><!-- icon: plus --><svg class="plus-icon" viewBox="0 0 24 24" aria-hidden="true"></svg><span class="air-word" aria-hidden="true">Create</span></button>
+        <button class="bar-button air-settings" data-help="Settings" aria-label="Settings" m-action="settings.open"><!-- icon: settings --><svg viewBox="0 0 24 24" aria-hidden="true"></svg><span class="air-word" aria-hidden="true">Settings</span></button>
+      </div>
+    </footer>

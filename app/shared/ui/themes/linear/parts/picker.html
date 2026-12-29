@@ -1,0 +1,63 @@
+  <!-- Edit Theme Color: a card of display options. Which mode it's for as three cards at its head, a chart of colors under them,
+       then rows: a name at the left, its control at the right. Every word is Margin's. -->
+  <m-picker class="picker-slot"></m-picker>
+  <template m-part="background-picker">
+    <div class="ln-picker" role="dialog" m-attr:aria-label="{{picker.title}}">
+      <h2 class="lp-title">{{picker.title}}</h2>
+      <div class="lp-modes" role="radiogroup">
+        <m-for each="picker.appearances" as="a" key="id"><button role="radio" m-class:on="{{a.selected}}" m-action="picker.run" m-arg="{{a.id}}" m-attr:aria-checked="{{a.selected}}" title="{{a.label}}" m-attr:aria-label="{{a.label}}"><svg class="lp-mode" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.75"/><path d="M8 2.25a5.75 5.75 0 0 1 0 11.5Z"/></svg>{{a.short}}</button></m-for>
+      </div>
+      <m-picker-field class="lp-field" m-variant="cells"></m-picker-field>
+      <div class="lp-presets">
+        <button class="lp-turn" m-action="picker.run" m-arg="{{picker.prev.id}}" m-attr:aria-label="{{picker.prev.label}}" m-attr:title="{{picker.prev.label}}"><!-- icon: chevron-left --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+        <m-for each="picker.presets" as="p" key="id"><button class="lp-swatch" m-class:on="{{p.selected}}" m-action="picker.run" m-arg="{{p.id}}" m-style:--swatch="{{p.color}}" m-attr:aria-pressed="{{p.selected}}" m-attr:aria-label="{{p.label}}"></button></m-for>
+        <button class="lp-turn" m-action="picker.run" m-arg="{{picker.next.id}}" m-attr:aria-label="{{picker.next.label}}" m-attr:title="{{picker.next.label}}"><!-- icon: chevron-right --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+      </div>
+      <div class="lp-rows">
+        <div class="lp-row">
+          <span class="lp-name">{{picker.colors.countLabel}}</span>
+          <m-if test="picker.colors.hasRule"><button class="lp-btn" m-action="picker.run" m-arg="{{picker.colors.rule.id}}" m-attr:aria-label="{{picker.colors.rule.label}}" m-attr:title="{{picker.colors.rule.label}}">{{picker.colors.rule.text}}</button></m-if>
+          <span class="lp-group">
+            <button class="lp-btn" m-action="picker.run" m-arg="{{picker.colors.remove.id}}" m-attr:aria-label="{{picker.colors.remove.label}}" m-attr:title="{{picker.colors.remove.label}}" m-attr:disabled="{{picker.colors.remove.disabled}}"><!-- icon: minus --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+            <button class="lp-btn" m-action="picker.run" m-arg="{{picker.colors.add.id}}" m-attr:aria-label="{{picker.colors.add.label}}" m-attr:title="{{picker.colors.add.label}}" m-attr:disabled="{{picker.colors.add.disabled}}"><!-- icon: plus --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+          </span>
+        </div>
+        <div class="lp-row">
+          <span class="lp-name">{{picker.intensity.label}}</span>
+          <m-picker-slider m-value="intensity" m-variant="bar"></m-picker-slider>
+          <span class="lp-value">{{picker.intensity.text}}</span>
+        </div>
+        <div class="lp-row">
+          <span class="lp-name">{{picker.texture.label}}</span>
+          <span class="lp-group">
+            <button class="lp-btn" m-action="picker.run" m-arg="{{picker.texture.prev.id}}" m-attr:aria-label="{{picker.texture.prev.label}}" m-attr:title="{{picker.texture.prev.label}}"><!-- icon: chevron-left --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+            <span class="lp-btn lp-which">{{picker.texture.name}}</span>
+            <button class="lp-btn" m-action="picker.run" m-arg="{{picker.texture.next.id}}" m-attr:aria-label="{{picker.texture.next.label}}" m-attr:title="{{picker.texture.next.label}}"><!-- icon: chevron-right --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+          </span>
+        </div>
+        <div class="lp-row lp-amount">
+          <m-picker-slider m-value="amount" m-variant="bar"></m-picker-slider>
+          <span class="lp-value">{{picker.texture.amountText}}</span>
+        </div>
+      </div>
+      <m-if test="picker.picture">
+        <div class="lp-rows lp-picture" m-class:dropping="{{picker.picture.dropping}}">
+          <div class="lp-row">
+            <span class="lp-name">{{picker.picture.label}}</span>
+            <button class="lp-btn lp-choose" m-action="picker.run" m-arg="{{picker.picture.choose.id}}"><!-- icon: photo --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg><span>{{picker.picture.choose.label}}</span></button>
+            <m-if test="picker.picture.has"><button class="lp-btn lp-icon" m-action="picker.run" m-arg="{{picker.picture.remove.id}}" m-attr:aria-label="{{picker.picture.remove.label}}" m-attr:title="{{picker.picture.remove.label}}"><!-- icon: trash --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></button></m-if>
+          </div>
+          <m-if test="picker.picture.has">
+            <div class="lp-chips" role="radiogroup">
+              <m-for each="picker.picture.fits" as="f" key="id"><button role="radio" m-class:on="{{f.selected}}" m-action="picker.run" m-arg="{{f.id}}" m-attr:aria-checked="{{f.selected}}">{{f.label}}</button></m-for>
+            </div>
+          </m-if>
+          <m-if test="picker.picture.hasNote"><p class="lp-note" role="status">{{picker.picture.note}}</p></m-if>
+        </div>
+      </m-if>
+      <footer class="lp-foot">
+        <button class="lp-all" m-action="picker.run" m-arg="{{picker.all.id}}">{{picker.all.label}}</button>
+        <button class="lp-done" m-action="picker.run" m-arg="{{picker.done.id}}">{{picker.done.label}}</button>
+      </footer>
+    </div>
+  </template>

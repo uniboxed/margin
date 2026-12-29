@@ -1,0 +1,59 @@
+/* The settings themselves: a card to a group, a row of 47 to a setting with a hairline between, its control at the row's end:
+   the wide blue switch, a gray button, a choice in a line of its own. */
+.raycast .settings-form { container-type: inline-size; color: var(--k-surface-fg); font: 500 13px/18px var(--k-font); -webkit-font-smoothing: antialiased; }
+.raycast .settings-form .setting-group { margin: 0 0 16px; }
+.raycast .settings-form .group-label { margin: 24px 0 9px; padding: 0 12px; font: 600 13px/18px var(--k-font); }
+.raycast .settings-form .setting-group:first-child .group-label { margin-top: 0; }
+.raycast .settings-form .setting-rows { padding: 0 12px; border-radius: 12px; background: light-dark(rgb(0 0 0 / 3.5%), rgb(255 255 255 / 4%)); }
+.raycast .settings-form .setting { box-sizing: border-box; display: flex; align-items: center; gap: 16px; min-height: 47px; padding: 9px 0; }
+.raycast .settings-form .setting + .setting:not(.joined) { border-top: 1px solid light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 8%)); }
+.raycast .settings-form .setting.joined { min-height: 0; padding-top: 0; }
+.raycast .settings-form .words { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.raycast .settings-form .label { font-weight: 500; overflow-wrap: anywhere; }
+.raycast .settings-form .help { color: var(--k-surface-muted); font: 400 11.500px/16px var(--k-font); text-wrap: pretty; }
+.raycast .settings-form .help.error { color: var(--danger); }
+.raycast .settings-form .setting.disabled { opacity: .5; }
+.raycast .settings-form .setting.info { min-height: 0; gap: 9px; margin: 0; padding: 12px 0; color: var(--k-surface-muted); font: 400 12px/17px var(--k-font); }
+.raycast .settings-form .setting.info.ready { color: var(--k-surface-fg); font: 500 13px/18px var(--k-font); }
+.arcadia.raycast .settings-form svg.ready-mark { flex: none; width: 16px; height: 16px; color: var(--rc-ok); }
+.raycast .settings-form .setting-button { flex: none; max-width: 60%; height: 26px; padding: 0 11px; overflow: hidden; border: 0; border-radius: 7px; background: light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 11%)); color: var(--k-surface-fg); font: 500 12.500px/18px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+.raycast .settings-form .setting-button:enabled:hover { background: light-dark(rgb(0 0 0 / 13%), rgb(255 255 255 / 17%)); }
+.raycast .settings-form .setting-button:enabled:active { background: light-dark(rgb(0 0 0 / 18%), rgb(255 255 255 / 23%)); }
+.raycast .settings-form .setting-button:disabled { opacity: .5; }
+/* The switch: 36 by 18 with a pill for its knob. (A press has the row's whole height.) */
+.raycast .settings-form input.toggle { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 38px; height: 18px; margin: 0; border: 0; border-radius: 9px; background: light-dark(rgb(0 0 0 / 32%), rgb(255 255 255 / 30%)); box-shadow: none; }
+.raycast .settings-form input.toggle::before { content: ""; position: absolute; left: 2px; top: 2px; width: 21px; height: 14px; border-radius: 7px; background: #ffffff; box-shadow: 0 1px 2px rgb(0 0 0 / 22%); }
+.raycast .settings-form input.toggle::after { content: ""; position: absolute; inset: -4px; }
+.raycast .settings-form input.toggle:checked { background: var(--rc-blue); }
+.raycast .settings-form input.toggle:checked::before { transform: translateX(13px); }
+/* Fields: a line round them, white with the caret in. */
+.raycast .settings-form :is(input.number, input.shortcut, textarea, select) { box-sizing: border-box; flex: none; height: 28px; margin: 0; padding: 0 10px; border: 0; border-radius: 8px; outline: 0; background: none; box-shadow: inset 0 0 0 1px var(--rc-cap-line); color: var(--k-surface-fg); caret-color: var(--accent); font: 500 12.500px/18px var(--k-font); }
+.raycast .settings-form :is(input.number, input.shortcut, textarea, select):hover { background-color: var(--k-field); }
+.raycast .settings-form input.number { width: 80px; }
+.raycast .settings-form input.shortcut { width: 136px; text-align: center; }
+.raycast .settings-form .setting textarea { width: 100%; height: auto; min-height: 74px; padding: 8px 10px; border-radius: 10px; resize: vertical; }
+.raycast .settings-form .setting.stacked { flex-direction: column; align-items: stretch; gap: 9px; padding: 13px 0; }
+.raycast .settings-form input.color { -webkit-appearance: none; appearance: none; flex: none; width: 44px; height: 26px; margin: 0; padding: 3px; border: 0; border-radius: 8px; background: none; box-shadow: inset 0 0 0 1px var(--rc-cap-line); }
+.raycast .settings-form input.color::-webkit-color-swatch-wrapper { padding: 0; }
+.raycast .settings-form input.color::-webkit-color-swatch { border: 0; border-radius: 5px; }
+.arcadia.raycast .settings-form select { -webkit-appearance: none; appearance: none; max-width: min(230px, 48%); padding-right: 28px; background: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNicgaGVpZ2h0PScxNicgZmlsbD0nbm9uZScgc3Ryb2tlPScjOGU4ZTk2JyBzdHJva2Utd2lkdGg9JzEuNScgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJyBzdHJva2UtbGluZWpvaW49J3JvdW5kJz48cGF0aCBkPSdtNC41IDYuNSAzLjUgMy41IDMuNS0zLjUnLz48L3N2Zz4=) right 7px center / 16px 16px no-repeat; text-overflow: ellipsis; }
+.raycast .settings-form select:active { background-color: var(--k-press); }
+.raycast .settings-form select option { background: var(--k-surface); color: var(--k-surface-fg); }
+.raycast .settings-form :is(input, select, textarea):focus-visible, .raycast .settings-form input.shortcut.recording { outline: 0; box-shadow: inset 0 0 0 1.500px var(--k-surface-fg); }
+.raycast .settings-form :is(input.toggle, input.color, button):focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--k-page), 0 0 0 4px var(--k-surface-fg); }
+@container (max-width: 340px) { .raycast .settings-form .setting:not(.info):has(select, .setting-button, input.shortcut) { flex-direction: column; align-items: stretch; gap: 8px; } .raycast .settings-form :is(select, .setting-button) { max-width: 100%; } }
+@media (prefers-contrast: more) { .raycast .settings-form :is(.setting-rows, input.toggle, .setting-button) { box-shadow: 0 0 0 1px var(--k-surface-fg); } }
+@media (prefers-reduced-motion: no-preference) { .raycast .settings-form input.toggle { transition: background-color 130ms ease-out; } .raycast .settings-form input.toggle::before { transition: transform 160ms cubic-bezier(.2, .8, .3, 1); } }
+/* A space's Brief: its own page, a title and its groups as cards. */
+.arcadia.raycast .brief-page { box-sizing: border-box; height: 100%; overflow: hidden auto; overscroll-behavior: none; padding: 26px clamp(18px, 5cqi, 56px) 40px; background: radial-gradient(90% 60% at 4% 0, light-dark(#ffffff, #1e1e21), transparent), var(--k-page); color: var(--k-surface-fg); font: 400 13px/19px var(--k-font); }
+.arcadia.raycast .brief-page > * { max-width: 640px; }
+.arcadia.raycast .brief-page header { padding: 0 0 18px; }
+.arcadia.raycast .brief-page h1 { margin: 0; font: 600 20px/26px var(--k-font); letter-spacing: -.3px; }
+.arcadia.raycast .brief-page header span { color: var(--k-surface-muted); font: 500 12px/18px var(--k-font); letter-spacing: 0; text-transform: none; opacity: 1; }
+.arcadia.raycast .brief-page .settings-form { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+.arcadia.raycast .brief-page .settings-form .setting-group { margin: 0 0 20px; padding: 0; border: 0; font: 400 13px/19px var(--k-font); }
+.arcadia.raycast .brief-page .settings-form .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; padding: 5px 0; }
+.arcadia.raycast .brief-page .settings-form .actions button { height: auto; min-height: 28px; padding: 5px 12px; border: 0; border-radius: 8px; background: var(--k-select); color: var(--k-surface-fg); font: 500 12.500px/18px var(--k-font); text-align: left; }
+.arcadia.raycast .brief-page .settings-form .actions button:hover { background: var(--k-press); }
+.arcadia.raycast .brief-page .settings-form .help { color: var(--k-surface-muted); font-size: 12px; line-height: 17px; }
+.arcadia.raycast .brief-page .settings-form > .help { margin: 0; padding: 0 0 8px; }

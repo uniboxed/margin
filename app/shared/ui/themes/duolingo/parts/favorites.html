@@ -1,0 +1,17 @@
+    <!-- Favorites grid (Track 2 M2.3): fixed above Space swipes, supports web tabs & macOS apps. -->
+    <m-if test="favorites.hasItems">
+      <div class="favorites" role="list" aria-label="Favorites" m-drop="favorites" m-style:--fav-cols="{{favorites.columns}}" m-style:--fav-few="{{favorites.few}}">
+        <m-for each="favorites.items" as="fav">
+          <a class="favorite-tile" data-favorite-id="{{fav.id}}" data-help="{{fav.title}}" aria-label="{{fav.title}}" m-class:active="{{fav.active}}" m-class:open="{{fav.open}}" m-class:drifted="{{fav.drifted}}" m-class:audible="{{fav.audible}}" m-class:muted="{{fav.muted}}" m-action="favorite.open" m-arg="{{fav.id}}" m-drag="favorite">
+            <m-if test="fav.icon">
+              <img class="avatar" alt="" m-class:app="{{fav.isApp}}" m-icon="{{fav.icon}}">
+              <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{fav.color}}">{{fav.letter}}</span></m-else>
+            </m-if>
+            <m-if test="fav.sound"><button class="fav-sound" data-help="{{fav.sound}}" aria-label="{{fav.sound}}" m-class:muted="{{fav.muted}}" m-action="tab.mute" m-arg="{{fav.tabId}}"><!-- icon: sound+mute --><svg class="line-icon audible-icon"></svg></button></m-if>
+            <m-if test="fav.drifted"><span class="drift-dot" aria-hidden="true"></span></m-if>
+          </a>
+        </m-for>
+      </div>
+      <!-- No favorites yet: an empty drop target, drawn only while a tab or pin is dragged (nothing at rest). -->
+      <m-else><div class="favorites-drop" aria-hidden="true" m-drop="favorites"><span class="favorites-drop-zone"></span></div></m-else>
+    </m-if>

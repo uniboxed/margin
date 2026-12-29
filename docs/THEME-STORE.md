@@ -149,14 +149,14 @@ decisions/2026-12-27-theme-store-page.md). Before, a category of Settings.
   |---|---|---|
   | Light or dark | Automatic, Light, Dark | all (Mac) |
   | Accent color | the theme's own or the space's, eight colors, any other | all |
-  | Space's color in the window | None, Normal, More, Most | all; no None where there's none to begin with |
+  | Space's color in the window | None, Normal, More, Most | all but MS-DOS; no None where there's none to begin with |
   | Font | the theme's own, System, Rounded, Serif, Mono | all |
-  | Text size | Small, Normal, Large, Larger | all, and the ones people add |
-  | Row height | Compact, Normal, Roomy | all but Mondrian |
-  | Favorites | Small, Normal, Large | the ten that draw them as tiles |
-  | Corners | Square, Less, Normal, More | all but the seven square ones |
-  | Space around the page | 0 to 28 px | the nine whose page can stand apart |
-  | Shadow around the page | None, Normal, Soft, Deep | all but 8-Bit, Mondrian, Windows 95, Macintosh |
+  | Text size | Small, Normal, Large, Larger | all but MS-DOS, and the ones people add |
+  | Row height | Compact, Normal, Roomy | all but Mondrian and MS-DOS |
+  | Favorites | Small, Normal, Large | those that draw them as tiles (all but GNOME, Windows 7, Windows XP, Windows 95, MS-DOS, Linear) |
+  | Corners | Square, Less, Normal, More | all but those that are square all through (`SQUARE` in `ui/theme-options.ts`) |
+  | Space around the page | 0 to 28 px | those whose page can stand apart (`GAPS` there) |
+  | Shadow around the page | None, Normal, Soft, Deep | all but those whose page has a line for its edge (`LINED` there) |
   | Sidebar position | as in every theme, Left, Right | all |
   | Sidebar width | px, the same in every theme | all |
 
@@ -183,6 +183,12 @@ decisions/2026-12-27-theme-store-page.md). Before, a category of Settings.
   | Windows 95 | Color scheme: Standard, Rainy Day, Brick, Desert, Spruce, Rose |
   | Macintosh | Screen: White, Phosphor, Portable. Desktop pattern: each space its own, or one for all. Icons: black and white, or in their colors |
   | BeOS | Colors: Yellow, The space's, Ember. Drawn: Flat, Soft |
+  | Linear | Colors: Gray, Midnight, Dusk and more. Contrast of its lines. Rows show a mark, an icon or both |
+  | Vercel | Grid lines: With crosses, Lines alone, None. Dots beside tabs. Addresses and numbers in Geist Mono or not |
+  | Airbnb | Spaces' icons: Small and 3D, As you chose them, Names only. Hearts on favorites. Sites under pinned tabs |
+  | Duolingo | Button color. Favorites' path: Winding, Straight. Counters over the page |
+  | Teenage Engineering | Body: Gray, Black, In the space's color. Knob. Display: Black glass, Gray LCD |
+  | Raycast | Glass: Graphite, Ember, Fern and more. Favorites as a grid or a list. Keys in the sidebar |
 
   Kept with the theme's own settings (`settings.themes[id]`) as `margin…`, only what isn't the theme's own; a `null` puts
   one back. A theme people add has its text size here, and what its `theme.json` offers while it's in use.

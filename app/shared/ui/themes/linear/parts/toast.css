@@ -1,0 +1,16 @@
+/* A toast: a card at the page's bottom corner, a mark, its words, its way back as a word in violet. */
+.linear .toast-slot { position: fixed; z-index: 60; right: calc(var(--card-inset) + 12px); bottom: calc(var(--card-inset) + 12px); pointer-events: none; }
+.arcadia.linear[class] .toast-slot.toast-slot { top: auto; } /* (A look with a lid has it under that.) */
+.linear[data-side="right"] .toast-slot { right: auto; left: calc(var(--card-inset) + 12px); }
+.linear .toast-pill { display: flex; align-items: flex-start; gap: 10px; box-sizing: border-box; min-width: min(280px, 100vw - 32px); max-width: min(360px, 100vw - 32px); padding: 13px 14px; border-radius: 10px; background: var(--k-surface); box-shadow: var(--k-shadow); color: var(--k-surface-fg); font: 510 13px/18px var(--k-font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+.linear :is(.ln-tick, .ln-say) { flex: none; width: 16px; height: 16px; margin: 1px 0; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.linear .ln-tick circle { fill: var(--ln-done); }
+.linear .ln-tick path { stroke: var(--on-accent); }
+.linear .ln-say { stroke: var(--k-surface-muted); }
+.linear .toast-text { flex: 1; min-width: 0; }
+.linear .toast-action { flex: none; margin: -4px -6px -4px 0; padding: 4px 8px; border-radius: 6px; color: var(--ln-words); font-size: 13px; font-weight: 510; line-height: 18px; white-space: nowrap; pointer-events: auto; }
+.linear .toast-action:hover { background: var(--ln-soft); }
+.linear .toast-action:active { background: var(--ln-soft-hover); }
+.linear .toast-action:focus-visible { outline: 2px solid var(--ring); outline-offset: -1px; }
+@keyframes linear-toast { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: no-preference) { .linear .toast-pill { animation: linear-toast 180ms var(--quart); } }

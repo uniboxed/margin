@@ -1,0 +1,29 @@
+/* The bar over the page: the page's own head, gray signs that go blue and a pale field, in the site's color where it has one. */
+.duolingo m-page-toolbar { --m-toolbar-background: var(--m-tab-color, var(--snow)); --m-toolbar-color: var(--m-tab-ink, var(--k-fg)); gap: 2px; padding: 0 8px; border-bottom: 2px solid var(--swan); font: 700 14px/20px var(--k-font); }
+.duolingo m-page-toolbar button { width: 32px; height: calc(100% - 6px); min-height: 22px; border-radius: 9px; }
+.duolingo m-page-toolbar button svg.k-i { width: 20px; height: 20px; stroke-width: 0; opacity: 1; }
+.duolingo m-page-toolbar button:enabled:hover { background: color-mix(in srgb, currentColor 11%, transparent); }
+.duolingo m-page-toolbar button:enabled:active { background: color-mix(in srgb, currentColor 18%, transparent); transform: translateY(2px); }
+.duolingo m-page-toolbar .m-tool-stop { position: absolute; }
+.duolingo m-page-toolbar:not([m-loading]) .m-tool-stop, .duolingo m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }
+.duolingo m-page-toolbar .m-tool-url { background: none; font: 800 14px/20px var(--k-font); }
+.duolingo m-page-toolbar .m-tool-url:enabled:active { background: none; transform: none; }
+.duolingo m-page-toolbar button:is([aria-expanded=true], [aria-busy=true]), .duolingo m-page-toolbar button:enabled:is([aria-expanded=true], [aria-busy=true]):hover { background: color-mix(in srgb, currentColor 15%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 36%, transparent); }
+.duolingo m-page-toolbar button:focus-visible { outline: 3px solid currentColor; outline-offset: -2px; }
+/* Copied: the link steps out for a tick. */
+.duolingo m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
+/* (8 wider than the bar reckons with: out to the left, the address stays in the middle.) */
+.duolingo[m-page-toolbar=compact] m-page-toolbar [data-tool=copy] { width: 28px; margin: 0 0 0 -8px; }
+/* Developer Mode: the yellow of a unit, the address in full. */
+.duolingo m-page-toolbar[m-developer] { --m-toolbar-background: #ffc800; --m-toolbar-color: #3d2c00; background-image: none; }
+.duolingo m-page-toolbar[m-developer] .m-tool-url { gap: 10px; padding: 0 12px; border-radius: 10px; background: rgb(255 255 255 / 45%); box-shadow: none; font: 700 12px/18px ui-monospace, monospace; }
+.duolingo m-page-toolbar[m-developer] button:not(.m-tool-url) { width: 32px; }
+.duolingo m-page-toolbar[m-developer] button[data-tool="controls"] { color: inherit; }
+.duolingo m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) { position: relative; margin-left: 4px; }
+/* The bar over a browser's own window (Windows). */
+.duolingo m-chrome { font: 700 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
+.duolingo m-chrome-bar { gap: 12px; padding: 0 14px; border-radius: 0; border-bottom: 2px solid var(--swan); background: var(--snow); color: var(--k-fg); }
+.arcadia.duolingo[m-background] m-chrome-bar { color: var(--k-fg); --muted: var(--k-muted); }
+.duolingo m-chrome-title { font-weight: 800; }
+.duolingo m-chrome-host { padding: 0 10px; border: 2px solid var(--swan); border-radius: 9px; background: var(--polar); color: var(--k-muted); opacity: 1; line-height: 20px; }
+.duolingo[m-library-clipped] m-page-toolbar { clip-path: inset(var(--m-library-clip)); }

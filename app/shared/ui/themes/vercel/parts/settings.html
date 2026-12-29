@@ -1,0 +1,22 @@
+      <!-- Settings: a page of the grid. Its head over the whole width with its name and the search, under it the names of its
+           categories at the left of an upright line, and the one shown at the right, a card for each group. -->
+      <main class="settings-page">
+        <header class="settings-head">
+          <h1 class="settings-title">{{settingsTab.title}}</h1>
+          <m-if test="settingsTab.canSearch">
+            <label class="settings-search"><!-- icon: search --><svg class="line-icon" viewBox="0 0 16 16" aria-hidden="true"></svg><input type="text" m-input="settings-search" m-attr:placeholder="{{settingsTab.searchLabel}}" m-attr:aria-label="{{settingsTab.searchLabel}}" autocomplete="off" spellcheck="false"></label>
+          </m-if>
+        </header>
+        <nav class="settings-nav" aria-label="{{settingsTab.title}}">
+          <m-for each="settingsTab.categories" as="c">
+            <button class="settings-category" m-class:selected="{{c.selected}}" m-attr:aria-current="{{c.selected}}" m-attr:data-category="{{c.id}}" m-action="settings.category" m-arg="{{c.id}}"><span class="category-label">{{c.label}}</span></button>
+          </m-for>
+        </nav>
+        <section class="settings-pane" m-attr:data-category="{{settingsTab.current.id}}">
+          <header class="pane-head">
+            <h2 class="pane-title">{{settingsTab.current.label}}</h2>
+            <p class="pane-help">{{settingsTab.current.help}}</p>
+          </header>
+          <m-settings class="settings-slot"></m-settings>
+        </section>
+      </main>

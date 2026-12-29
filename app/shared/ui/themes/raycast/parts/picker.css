@@ -1,0 +1,61 @@
+/* Edit Theme Color as a window of its own: its name and light or dark on top, a grid of colors, the ready ones as extension
+   icons, one card with a setting to a row, and the action bar over its foot. */
+.raycast .rc-picker { display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; width: 320px; max-height: calc(100vh - 16px); padding: 12px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border-radius: 22px; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); color: var(--k-surface-fg); font: 500 13px/18px var(--k-font); -webkit-font-smoothing: antialiased; }
+.raycast .rc-picker > * { flex: none; }
+.raycast .rc-picker button { box-sizing: border-box; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; font: 500 12.500px/16px var(--k-font); white-space: nowrap; outline: 0; }
+.raycast .rc-picker button:focus-visible { box-shadow: inset 0 0 0 2px var(--k-surface-fg); }
+.arcadia.raycast .rc-picker svg.k-i { flex: none; width: 14px; height: 14px; }
+.raycast .rp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-left: 6px; }
+.raycast .rp-head h2 { min-width: 0; margin: 0; overflow: hidden; font: 600 13px/28px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
+.raycast .rp-modes { flex: none; display: flex; gap: 2px; }
+.raycast .rc-picker .rp-modes button { height: 28px; padding: 0 9px; color: var(--k-surface-muted); }
+.raycast .rc-picker .rp-modes button:hover { background: var(--k-hover); color: var(--k-surface-fg); }
+.raycast .rc-picker .rp-modes button.on { background: var(--k-select); color: var(--k-surface-fg); }
+.raycast .rp-field { height: 176px; gap: 3px; border-radius: 6px; }
+.raycast .rp-field [m-cell] { border-radius: 4.500px; }
+.raycast .rp-field [m-knob] { width: 26px; height: 26px; padding: 3px; border-radius: 8px; background: #ffffff; box-shadow: 0 0 0 1px rgb(0 0 0 / 34%), 0 3px 8px rgb(0 0 0 / 34%); }
+.raycast .rp-field [m-knob=key] { width: 32px; height: 32px; border-radius: 10px; }
+.raycast .rp-field [m-knob] > i { border-radius: 5.500px; }
+.raycast .rp-field [m-knob=key] > i { border-radius: 7px; }
+.raycast .rp-field [m-knob]:focus-visible { outline: 2px solid var(--k-surface-fg); outline-offset: 2px; }
+.raycast .rp-field [m-picker-empty] { inset: auto; left: 50%; top: 50%; max-width: 240px; padding: 7px 13px; border-radius: 16px; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); color: var(--k-surface-fg); font: 500 12.500px/18px var(--k-font); transform: translate(-50%, -50%); }
+/* The ready ones: an extension's icon each, the one in use with the grid's bright ring. */
+.raycast .rp-presets { display: flex; align-items: center; justify-content: space-between; }
+.raycast .rc-picker .rp-turn { display: grid; place-items: center; width: 24px; height: 28px; color: var(--k-surface-muted); }
+.raycast .rc-picker :is(.rp-turn, .rp-step):enabled:hover { background: var(--k-select); color: var(--k-surface-fg); }
+.raycast .rc-picker :is(.rp-turn, .rp-step):enabled:active { background: var(--k-press); }
+.raycast .rc-picker .rp-swatch { position: relative; width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(rgb(255 255 255 / 26%), rgb(255 255 255 / 0%) 60%, rgb(0 0 0 / 14%)), var(--swatch); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / 22%), 0 0 0 .5px rgb(0 0 0 / 24%); }
+.raycast .rc-picker .rp-swatch::before { content: ""; position: absolute; inset: -3px -2px; }
+.raycast .rc-picker .rp-swatch:is(.on, :focus-visible) { box-shadow: 0 0 0 2px var(--k-surface), 0 0 0 3.500px var(--k-surface-fg); }
+/* The settings: one card, a hairline between its rows. */
+.raycast .rp-card { padding: 0 6px 0 12px; border-radius: 12px; background: light-dark(rgb(0 0 0 / 3.5%), rgb(255 255 255 / 4%)); }
+.raycast .rp-row { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.raycast .rp-row + .rp-row { box-shadow: 0 -1px var(--k-surface-line); }
+.raycast .rp-name { flex: 1 0 auto; }
+.raycast .rp-value { flex: none; min-width: 38px; padding-right: 6px; color: var(--k-surface-muted); font: 500 12px/18px var(--k-font); font-variant-numeric: tabular-nums; text-align: right; }
+.raycast .rc-picker .rp-btn { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; background: var(--k-select); }
+.raycast .rc-picker .rp-btn:hover { background: var(--k-press); }
+.raycast .rp-pair { flex: none; display: flex; align-items: center; border-radius: 8px; background: var(--k-select); }
+.raycast .rc-picker .rp-step { display: grid; place-items: center; width: 28px; height: 28px; }
+.raycast .rc-picker .rp-step:disabled { color: var(--k-surface-muted); opacity: .5; }
+.raycast .rp-said { width: 74px; overflow: hidden; font: 500 12.500px/18px var(--k-font); text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.raycast .rc-picker m-picker-slider { flex: 0 1 132px; min-width: 60px; height: 24px; color: var(--rc-blue); }
+.raycast .rp-row > m-picker-slider:first-child { flex: 1; }
+.raycast .rc-picker m-picker-slider [m-track] { height: 4px; border-radius: 2px; background: light-dark(rgb(0 0 0 / 15%), rgb(255 255 255 / 18%)); }
+.raycast .rc-picker m-picker-slider [m-thumb] { box-sizing: border-box; width: 20px; height: 14px; border: 0; border-radius: 7px; background: #ffffff; box-shadow: 0 0 0 .5px rgb(0 0 0 / 22%), 0 1px 4px rgb(0 0 0 / 26%); }
+.raycast .rc-picker m-picker-slider:focus-visible { outline: 0; }
+.raycast .rc-picker m-picker-slider:focus-visible [m-thumb] { box-shadow: 0 0 0 2px var(--k-surface), 0 0 0 4px var(--k-surface-fg); }
+.raycast .rc-picker .rp-choose { flex: 1; min-width: 0; margin-left: -6px; }
+.raycast .rp-choose span { overflow: hidden; line-height: 18px; text-overflow: ellipsis; }
+.raycast .rp-picture.dropping .rp-choose { box-shadow: inset 0 0 0 2px var(--accent); }
+.raycast .rp-fits { flex: 1; margin-left: -6px; }
+.raycast .rc-picker .rp-fits button { flex: 1; }
+.raycast .rp-note { margin: 0; padding: 0 6px 10px 0; color: var(--k-surface-muted); font: 400 12px/16px var(--k-font); }
+/* The action bar. */
+.raycast .rp-foot { display: flex; justify-content: space-between; gap: 8px; }
+.raycast .rc-picker .rp-foot button { height: 34px; padding: 0 15px; border-radius: 17px; background: var(--rc-pill); box-shadow: var(--rc-pill-edge); color: var(--k-surface-muted); }
+.raycast .rc-picker .rp-foot button:hover { color: var(--k-surface-fg); background: light-dark(#f0f0f2, #2e2e32); }
+.raycast .rc-picker .rp-foot button:active { background: light-dark(#e2e2e6, #3b3b40); }
+.raycast .rc-picker .rp-foot .rp-done { color: var(--k-surface-fg); }
+.raycast .rc-picker .rp-foot button:focus-visible { box-shadow: var(--focus); }
+@media (prefers-reduced-motion: no-preference) { .raycast .rc-picker { animation: raycast-pop 130ms cubic-bezier(.2, .8, .3, 1); } }

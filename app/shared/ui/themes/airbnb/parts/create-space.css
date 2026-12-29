@@ -1,0 +1,62 @@
+/* Create a Space: three things, a big friendly title, the site's joined fields, the one big red button. */
+.airbnb .margin-sidebar .new-space { flex: 1; display: flex; flex-direction: column; box-sizing: border-box; min-height: 0; margin: 0 -4px; padding: 20px 4px 12px; overflow-y: auto; scrollbar-width: none; color: var(--a-ink); }
+.airbnb .margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.airbnb .margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
+.airbnb .margin-sidebar .ns-art { flex: none; display: flex; align-items: flex-end; justify-content: center; height: 96px; margin-bottom: 14px; }
+.airbnb .margin-sidebar .ns-art .air-thing { --size: 72px; margin: 0 -6px; }
+.airbnb .margin-sidebar .ns-art .air-thing:nth-child(2) { --size: 96px; z-index: 1; }
+.airbnb .margin-sidebar .ns-title { margin: 0; font-size: 24px; font-weight: 600; line-height: 1.25; text-align: center; text-wrap: balance; }
+.airbnb .margin-sidebar .ns-text { margin: 6px 0 20px; color: var(--a-gray); font-size: 14px; line-height: 1.429; text-align: center; text-wrap: balance; }
+.airbnb .margin-sidebar .ns-field { flex: none; display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: 56px; padding: 0 12px 0 10px; border: 1px solid var(--a-edge); text-align: left; }
+.airbnb .margin-sidebar .ns-field + .ns-field { border-top: 0; }
+.airbnb .margin-sidebar .ns-name { border-radius: 12px 12px 0 0; }
+.airbnb .margin-sidebar .ns-colors { border-radius: 0 0 12px 12px; }
+.airbnb .margin-sidebar .ns-name:focus-within { box-shadow: inset 0 0 0 1px var(--a-ink); border-color: var(--a-ink); }
+.airbnb .margin-sidebar .ns-icon-box { position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--a-fill); }
+.airbnb .margin-sidebar .ns-icon-box:hover { background: var(--a-fill-over); }
+.airbnb .margin-sidebar .ns-icon-box .ns-plus.k-i { width: 16px; height: 16px; pointer-events: none; }
+.airbnb .margin-sidebar .ns-emoji { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; outline: 0; background: transparent; color: inherit; caret-color: transparent; font-size: 19px; text-align: center; }
+.airbnb .margin-sidebar .ns-icon-box:has(.ns-emoji:focus) { box-shadow: 0 0 0 2px var(--a-ring); }
+.airbnb .margin-sidebar .ns-icon-box:has(.ns-emoji:not(:placeholder-shown)) .ns-plus { display: none; }
+.airbnb .margin-sidebar .ns-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-size: 16px; font-weight: 500; }
+.airbnb .margin-sidebar .ns-input::placeholder { color: var(--a-gray); font-weight: 400; opacity: 1; }
+.airbnb .margin-sidebar .ns-field > .ns-row-icon.k-i { flex: none; width: 20px; height: 20px; margin: 0 8px; }
+.airbnb .margin-sidebar .ns-label { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; font-weight: 500; line-height: 1.429; white-space: nowrap; text-overflow: ellipsis; }
+.airbnb .margin-sidebar .ns-chip { flex: 0 1 auto; display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 60%; height: 32px; padding: 0 6px 0 10px; border-radius: 8px; color: var(--a-ink); font-size: 14px; font-weight: 600; }
+.airbnb .margin-sidebar .ns-chip:hover { background: var(--a-soft); }
+.airbnb .margin-sidebar .ns-chip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.airbnb .margin-sidebar .ns-chevron.k-i { flex: none; width: 16px; height: 16px; stroke-width: 2.4; }
+.airbnb .margin-sidebar .ns-info { display: none; }
+.airbnb .margin-sidebar .ns-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp((100% - 29px) / 8, (24px - (100% - 29px) / 8) * 999, (100% - 13px) / 4), 1fr)); justify-items: center; gap: 10px 4px; height: auto; padding: 14px 16px; }
+.airbnb .margin-sidebar .ns-actions { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 20px; }
+.airbnb .margin-sidebar .ns-create { box-sizing: border-box; width: 100%; height: 48px; border-radius: 12px; background: var(--a-fill); color: var(--a-gray); font-size: 16px; font-weight: 600; }
+.airbnb .margin-sidebar .ns-create.ready { background: var(--a-main); color: #ffffff; }
+.airbnb .margin-sidebar .ns-create.ready:hover { background: linear-gradient(to right, #d11a45, #cd1955 50%, #c0035a); }
+.airbnb .margin-sidebar .ns-cancel { height: 40px; padding: 0 14px; border-radius: 8px; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.airbnb .margin-sidebar .ns-cancel:hover { background: var(--a-soft); }
+.airbnb .margin-sidebar :is(.ns-create, .ns-cancel, .ns-chip):focus-visible { outline: 2px solid var(--a-ring); outline-offset: 2px; }
+.arcadia.airbnb.creating .margin-sidebar :is(.space-pane, .favorites) { display: none; }
+@media (max-height: 680px) { .airbnb .margin-sidebar .ns-art { display: none; } .airbnb .margin-sidebar .new-space { padding-top: 12px; } }
+
+.airbnb .margin-sidebar .pull-new { position: absolute; z-index: 2; inset: 0; display: none; overflow: hidden; pointer-events: none; }
+.airbnb .margin-sidebar:is([m-pull], [m-pull-leaving]) .pull-new { display: block; }
+.airbnb .pull-glow { display: none; }
+.airbnb .pull-button { position: absolute; top: calc(50% - 24px); right: -50px; width: 48px; height: 48px; transform: translateX(calc(-1 * min(62px, var(--m-pull, 0px) * 1.9))) rotate(calc((1 - var(--m-pull-progress, 0)) * 90deg)); }
+.airbnb .pull-button svg { display: block; width: 48px; height: 48px; overflow: visible; }
+.airbnb .pull-dot { fill: var(--a-raised); stroke: var(--a-line); stroke-width: 1; }
+.airbnb .pull-plus { fill: none; stroke: var(--a-ink); stroke-width: 2.6; stroke-linecap: round; }
+.airbnb .margin-sidebar[m-pull-armed] .pull-dot { fill: var(--a-red); stroke: none; }
+.airbnb .margin-sidebar[m-pull-armed] .pull-plus { stroke: #ffffff; }
+.airbnb .margin-sidebar[m-pull-leaving] .pull-button { transform: none; transition: transform 160ms ease-in; }
+.airbnb[data-side="right"] .pull-button { right: auto; left: -50px; transform: translateX(min(62px, var(--m-pull, 0px) * 1.9)) rotate(calc((var(--m-pull-progress, 0) - 1) * 90deg)); }
+.airbnb[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-button { transform: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .airbnb .margin-sidebar .ns-art .air-thing > b { animation: airbnb-pop 560ms linear both; }
+  .airbnb .margin-sidebar .ns-art .air-thing:nth-child(1) > b { animation-delay: 60ms; }
+  .airbnb .margin-sidebar .ns-art .air-thing:nth-child(3) > b { animation-delay: 120ms; }
+  .airbnb .margin-sidebar .ns-create { transition: transform 180ms var(--a-move); }
+  .airbnb .margin-sidebar .ns-create:active { transform: scale(.97); }
+  /* (Its coming in stays named: it would play again when the pointer leaves.) */
+  .airbnb .margin-sidebar .ns-art .air-thing:hover > b { animation: airbnb-pop 560ms linear both, airbnb-hop 620ms cubic-bezier(0.3, 0, 0.3, 1) 1; }
+}
+@media (prefers-reduced-motion: reduce) { .airbnb .pull-button { transition: none !important; } }

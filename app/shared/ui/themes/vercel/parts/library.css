@@ -1,0 +1,127 @@
+/* The Library: a column of the grid beside the page, under the bar. Its sections are tabs, its archive a table. */
+.vercel .library { position: absolute; z-index: 0; inset: 0 auto 0 0; display: flex; flex-direction: column; box-sizing: border-box; width: var(--library-panel, var(--library-width)); background: var(--ground); color: var(--fg); box-shadow: inset -1px 0 0 var(--rule); font: 14px/20px var(--k-font); transform: translateX(calc((var(--lib-p) - 1) * 100%)); --m-swipe-feel: dia; -webkit-font-smoothing: antialiased; }
+.arcadia.vercel:not(.library-open, [m-library-swipe]) .library { visibility: hidden; }
+.arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
+.arcadia.vercel[m-background] .library { background: transparent; --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); --faint: var(--m-fg-2); }
+.arcadia.vercel[data-side="right"] .library { inset: 0 0 0 auto; box-shadow: inset 1px 0 0 var(--rule); transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
+.arcadia.vercel .library svg.k-i { flex: none; width: 16px; height: 16px; }
+.vercel .library :is(.lib-back, .lib-filter, .lib-range, .lib-tool, .lc-edit, .lc-more, .lc-clear):focus-visible { box-shadow: 0 0 0 2px var(--ring); outline: none; }
+.vercel .library :is(.lib-link, .lc-open, .lc-row):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+
+/* Its sections, on the line the spaces' tabs were on. */
+.vercel .lib-rail { flex: none; display: flex; align-items: stretch; box-sizing: border-box; height: var(--tabs); padding: 0 8px 0 6px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; box-shadow: inset 0 -1px 0 var(--rule); }
+.vercel .lib-back { flex: none; align-self: center; display: grid; place-items: center; width: 28px; height: 28px; margin: 0 3px; border-radius: 6px; color: var(--muted); }
+.vercel .lib-back:hover { background: var(--active); color: var(--fg); }
+.vercel .lib-back:active { background: var(--press); }
+.vercel .lib-section { position: relative; flex: none; display: flex; align-items: center; padding: 0 2px; color: var(--muted); outline: none; }
+.vercel .v-sect { display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 28px; padding: 0 8px; border-radius: 6px; pointer-events: none; }
+.vercel .lib-section:hover { color: var(--fg); }
+.vercel .lib-section:hover .v-sect { background: var(--active); }
+.vercel .lib-section:active .v-sect { background: var(--press); }
+.vercel .lib-section:focus-visible .v-sect { box-shadow: 0 0 0 2px var(--ring); }
+.vercel .lib-section.active { color: var(--fg); }
+.vercel .lib-section.active::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; background: var(--under); }
+.vercel .lib-section:not(.active) .lib-label { display: none; }
+.vercel .lib-label { white-space: nowrap; }
+.vercel .lib-main { flex: 1; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; margin-right: 1px; outline: none; }
+.arcadia.vercel[data-side="right"] .lib-main { margin: 0 0 0 1px; }
+
+.vercel .lib-top { flex: none; display: flex; gap: 8px; padding: 12px; }
+.vercel .lib-search { flex: 1; display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-width: 0; height: 36px; padding: 0 12px 0 10px; border-radius: 6px; background: var(--field); box-shadow: inset 0 0 0 1px var(--rule); color: var(--muted); }
+.vercel .lib-search:hover { box-shadow: inset 0 0 0 1px var(--edge); }
+.vercel .lib-search:focus-within { box-shadow: inset 0 0 0 1px var(--fg), 0 0 0 3px var(--hover); }
+.vercel .lib-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--fg); font: inherit; }
+.vercel .lib-search input::placeholder { color: var(--faint); opacity: 1; }
+.vercel .lib-filter { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 6px; background: var(--field); box-shadow: inset 0 0 0 1px var(--rule); }
+.vercel .lib-filter:hover, .vercel .lib-filter[aria-expanded="true"] { background: var(--field-hover); }
+.vercel .lib-filter.active { background: var(--main); color: var(--on-main); box-shadow: none; }
+/* (The times to choose from: one switch of joined cells.) */
+.vercel .lib-ranges { flex: none; display: flex; margin: 0 12px 12px; padding: 4px; border-radius: 6px; background: var(--field); box-shadow: inset 0 0 0 1px var(--rule); }
+.vercel .lib-range { flex: 1 1 auto; height: 28px; padding: 0 6px; border-radius: 4px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.vercel .lib-range:hover { color: var(--fg); }
+.vercel .lib-range:active { background: var(--hover); }
+.vercel .lib-range.active { background: var(--active); color: var(--fg); font-weight: 500; }
+
+/* The table (Margin draws only the rows in sight: a day 36 high, a row 52). */
+.vercel .lib-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--rule); background: var(--k-page-card); }
+.arcadia.vercel[m-background] .lib-list { background: transparent; }
+.vercel .lib-day { display: flex; align-items: center; box-sizing: border-box; height: 36px; margin: 0; padding: 0 16px; border-bottom: 1px solid var(--rule); background: var(--strip); color: var(--muted); font-size: 13px; font-weight: 500; line-height: 20px; }
+.arcadia.vercel[m-background] .lib-day { background: var(--hover); }
+.vercel .lib-row { position: relative; display: flex; align-items: center; box-sizing: border-box; height: 52px; border-bottom: 1px solid var(--rule); }
+.vercel .lib-link { flex: 1; display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-width: 0; height: 100%; padding: 0 16px; }
+.vercel .lib-row:hover { background: var(--hover); }
+.vercel .lib-row:has(> .lib-link:active) { background: var(--active); }
+.vercel .library :is(.lib-row, .lc-row) :is(.fav, .avatar) { flex: none; width: 16px; height: 16px; border-radius: 4px; object-fit: contain; }
+.vercel .library :is(.lib-row, .lc-row) .fav.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; }
+.vercel .lib-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.vercel :is(.lib-title, .lib-sub) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vercel .lib-title { font-weight: 500; line-height: 18px; }
+.vercel .lib-sub, .vercel .v-ago { color: var(--muted); font: 400 12px/18px var(--mono); }
+.vercel .v-ago { flex: none; }
+.vercel .lib-tools { display: none; flex: none; align-items: center; padding-right: 12px; }
+.vercel .lib-row:is(:hover, :focus-within) .lib-tools { display: flex; }
+.vercel .lib-row:is(:hover, :focus-within) .v-ago { display: none; }
+.vercel .lib-tool { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--muted); }
+.vercel .lib-tool:hover { background: var(--press); color: var(--fg); }
+.vercel .lib-tool[aria-label="Delete"]:hover { color: var(--red); }
+.vercel .lib-note { margin: 0; padding: 16px; color: var(--muted); font-size: 13px; line-height: 18px; text-align: center; }
+
+/* Nothing there: a cell of the grid with its crosses, its words in it. */
+.vercel .lib-empty { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; width: calc(100% - 48px); min-height: 176px; margin: auto; padding: 24px; background: var(--k-page-card); box-shadow: inset 0 0 0 1px var(--rule); text-align: center; translate: 0 -20px; }
+.arcadia.vercel[m-background] .lib-empty { background: transparent; }
+.vercel .lib-empty::before, .vercel .lib-empty::after { content: ""; position: absolute; width: 17px; height: 17px; background: linear-gradient(var(--cross), var(--cross)) 50% / 100% 1px no-repeat, linear-gradient(var(--cross), var(--cross)) 50% / 1px 100% no-repeat; }
+.vercel .lib-empty::before { left: -8px; top: -8px; }
+.vercel .lib-empty::after { right: -8px; bottom: -8px; }
+.vercel .lib-empty-title { font-size: 16px; font-weight: 600; line-height: 24px; letter-spacing: -.32px; }
+.vercel .lib-empty-text { max-width: 280px; margin: 0; color: var(--muted); text-wrap: balance; }
+.arcadia.vercel .library .lib-further { margin-top: 16px; }
+.arcadia.vercel .library svg.lib-x { width: 14px; height: 14px; margin: 0 2px; vertical-align: -2px; }
+
+/* Beside an app Margin has in the page's place it's as wide as the sidebar: signs alone, the search alone. */
+.arcadia.vercel[m-sidebar-fixed] .lib-label { display: none; }
+.arcadia.vercel[m-sidebar-fixed] .lib-rail { padding: 0 4px; }
+.arcadia.vercel[m-sidebar-fixed] :is(.lib-section, .lib-back) { flex: 1 1 0; justify-content: center; min-width: 0; margin: 0; padding: 0; }
+.arcadia.vercel[m-sidebar-fixed] .v-sect { padding: 0 6px; }
+.arcadia.vercel[m-sidebar-fixed] .lib-section.active::after { left: 2px; right: 2px; }
+.arcadia.vercel[m-sidebar-fixed] :is(.lib-filter, .lib-ranges, .v-ago) { display: none; }
+
+/* Its Spaces, over the page: a card for each on the grid's own ground, its sign in its color, its tabs under it. */
+.arcadia.vercel[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia.vercel[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
+.arcadia.vercel.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; }
+.arcadia.vercel[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library { background: var(--m-bg); }
+.vercel .lib-spaces { flex: 1; display: flex; gap: 16px; min-height: 0; padding: 16px; overflow-x: auto; overscroll-behavior: contain; }
+.vercel .lib-card { flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 280px; height: 100%; overflow: hidden; border: 1px solid var(--k-surface-line); border-radius: 12px; background: var(--k-surface); color: var(--k-surface-fg); }
+.vercel .lib-card:hover { border-color: var(--edge); }
+.vercel .lib-card.active { border-color: var(--main); }
+.vercel .lc-head { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 64px; padding: 0 12px 0 8px; box-shadow: inset 0 -1px 0 var(--k-surface-line); cursor: grab; }
+.vercel .lc-open { flex: 1; display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-width: 0; height: 48px; padding: 0 8px; border-radius: 6px; color: inherit; }
+.vercel .lc-emoji { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--card-ground, linear-gradient(135deg, color-mix(in oklab, var(--card-color, var(--main)) 78%, #ffffff), var(--card-color, var(--main)) 55%, color-mix(in oklab, var(--card-color, var(--main)) 82%, #000000))); color: #ffffff; font-size: 15px; line-height: 20px; }
+.vercel .lc-names { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.vercel :is(.lc-name, .lc-profile) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vercel .lc-name { font-weight: 600; }
+.vercel .lc-profile { color: var(--k-surface-muted); font-size: 13px; line-height: 18px; }
+.vercel :is(.lc-edit, .lc-more) { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--k-surface-muted); }
+.vercel :is(.lc-edit, .lc-more):hover { background: var(--soft); color: inherit; }
+.vercel :is(.lc-edit, .lc-more):active { background: var(--soft-2); }
+.vercel .lc-list { flex: 1; display: flex; flex-direction: column; gap: 2px; min-height: 0; padding: 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.vercel .lc-row { flex: none; display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 32px; padding: 0 8px 0 calc(8px + min(var(--depth, 0) * 20px, 40%)); border-radius: 6px; color: var(--k-surface-muted); }
+.vercel .lc-folder { color: var(--k-surface-fg); }
+.vercel a.lc-row:hover { background: var(--k-select); color: var(--k-surface-fg); }
+.vercel a.lc-row:active { background: var(--soft-2); }
+.vercel .lc-mark { flex: none; width: 16px; font-size: 14px; line-height: 16px; text-align: center; }
+.vercel .lc-row .folder-icon { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
+.vercel .lc-folder .folder-icon > svg { grid-area: 1 / 1; }
+.vercel .lc-folder.open .lc-shut, .vercel .lc-folder:not(.open) .lc-ajar { opacity: 0; }
+.vercel .lc-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vercel .lc-split { flex: none; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: 40px; margin: 8px -8px 0; padding: 0 12px 0 16px; box-shadow: inset 0 1px 0 var(--k-surface-line); font-size: 13px; font-weight: 500; }
+/* (Without a pin over them they're under the head's own line.) */
+.vercel .lc-split:first-child { margin-top: -8px; box-shadow: none; }
+.vercel .lc-clear { height: 24px; padding: 0 8px; border-radius: 6px; color: var(--k-surface-muted); font: 400 13px/18px var(--k-font); }
+.vercel .lc-clear:hover { background: var(--soft); color: var(--k-surface-fg); }
+
+/* A card dragged among the others: over them, and they make room. */
+.vercel.m-drag-space, .vercel.m-drag-space * { cursor: grabbing; }
+.vercel.m-drag-space .lib-card.m-dragging { z-index: 1; box-shadow: var(--float); }
+@media (prefers-reduced-motion: no-preference) { .vercel.m-drag-space .lib-card:not(.m-dragging) { transition: transform 200ms cubic-bezier(.175, .885, .32, 1); } }
+@media (prefers-reduced-motion: no-preference) { .vercel .lib-section.active[m-changed] .lib-label { animation: vercel-fade 150ms ease-out; } }

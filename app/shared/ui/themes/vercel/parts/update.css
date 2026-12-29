@@ -1,0 +1,11 @@
+/* A new version: a cell over the foot, one line until it's pointed at. */
+.vercel .release-slot { position: relative; z-index: 4; flex: none; height: 40px; margin: 0 calc(-1 * var(--pad)); }
+.vercel .release-card { position: absolute; bottom: 0; box-sizing: border-box; width: 100%; padding: 0 16px; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 -1px 0 var(--rule); font-size: 13px; font-weight: 500; }
+.vercel .release-title { overflow: hidden; line-height: 40px; white-space: nowrap; text-overflow: ellipsis; }
+.vercel .release-title::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 10px; border-radius: 50%; background: var(--ring); }
+.vercel .release-controls { display: none; gap: 8px; padding: 0 0 12px; }
+.vercel .release-card:is(:hover, :focus-within) .release-controls { display: grid; }
+.vercel .release-card:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.arcadia.vercel .release-controls button { overflow: hidden; opacity: .5; }
+.vercel .release-controls svg.k-i { flex: none; width: 14px; height: 14px; }
+@media (prefers-reduced-motion: no-preference) { .vercel .release-controls { animation: vercel-fade 120ms ease-out; } }

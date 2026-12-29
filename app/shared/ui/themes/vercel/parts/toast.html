@@ -1,0 +1,3 @@
+  <template m-part="toast">
+    <div class="toast-pill" role="status" aria-live="polite"><span class="toast-text">{{toast.text}}</span><m-if test="toast.hasAction"><button class="toast-action v-button v-main" m-action="toast.run">{{toast.action}}</button></m-if></div>
+  </template>

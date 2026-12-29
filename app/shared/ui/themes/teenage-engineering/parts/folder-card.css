@@ -1,0 +1,28 @@
+/* A closed folder's tabs on a printed card beside it: a slot to find one, then its lines, numbered. */
+.teenage-engineering .folder-card { display: flex; flex-direction: column; width: 264px; max-height: min(424px, 100vh - 20px); overflow: hidden; background: var(--k-surface); box-shadow: var(--k-shadow); color: var(--k-fg); font: 400 13px/18px var(--k-font); }
+.teenage-engineering .folder-find { flex: none; display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 12px; border-bottom: 1px solid var(--k-surface-line); }
+.teenage-engineering .folder-find:focus-within { box-shadow: inset 0 0 0 2px var(--k-fg); }
+.teenage-engineering .folder-find svg.k-i { flex: none; width: 18px; height: 18px; }
+.teenage-engineering .folder-find input { flex: 1; align-self: stretch; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; caret-color: var(--on); font: inherit; }
+.teenage-engineering .folder-find input::placeholder { color: var(--k-surface-muted); opacity: 1; }
+.teenage-engineering .folder-tabs { min-height: 0; margin: 0 1px 1px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; counter-reset: te-line; }
+.teenage-engineering .folder-tab { display: flex; align-items: center; gap: 11px; box-sizing: border-box; width: 100%; height: 44px; padding: 0 12px 0 11px; border-bottom: 1px solid var(--k-line); color: inherit; text-align: left; counter-increment: te-line; }
+.teenage-engineering .folder-tab:last-child { border: 0; }
+.teenage-engineering .folder-tab::before { content: counter(te-line, decimal-leading-zero); flex: none; width: 14px; color: var(--k-muted); font: 500 10px/14px var(--tech); }
+.teenage-engineering .folder-tab .avatar { flex: none; width: 18px; height: 18px; margin: 0; }
+.teenage-engineering .folder-tab[m-chosen] img.avatar:not(.app) { box-sizing: border-box; width: 24px; height: 24px; margin: 0 -3px; padding: 3px; border-radius: 3px; background: #fff; }
+.teenage-engineering .folder-tab .avatar.app { width: 24px; height: 24px; margin: 0 -3px; }
+.teenage-engineering .folder-tab .avatar.letter { border-radius: 3px; font-size: 11px; }
+.teenage-engineering .folder-tab[m-chosen] { background: var(--k-select); color: var(--k-select-fg); }
+.teenage-engineering .folder-tab:active { background: var(--on); color: var(--on-ink); }
+.teenage-engineering .folder-tab:focus-visible { outline: var(--focus); outline-offset: -2px; }
+.teenage-engineering .folder-words { min-width: 0; }
+.teenage-engineering .folder-words > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.teenage-engineering .folder-words > small { color: var(--k-surface-muted); font: 500 11.5px/15px var(--tech); }
+.teenage-engineering .folder-tab:is([m-chosen], :active) small, .teenage-engineering .folder-tab:is([m-chosen], :active)::before { color: inherit; }
+.teenage-engineering .folder-none { margin: 0; padding: 14px; color: var(--k-surface-muted); text-align: center; }
+@media (prefers-contrast: more) { .teenage-engineering .folder-card { outline: 2px solid var(--k-fg); outline-offset: -2px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .teenage-engineering m-folder-card:not([m-closing]) .folder-card { animation: teenage-engineering-in 90ms linear; }
+  .teenage-engineering m-folder-card[m-closing] .folder-card { animation: teenage-engineering-gone 70ms linear both; }
+}

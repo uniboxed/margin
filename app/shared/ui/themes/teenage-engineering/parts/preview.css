@@ -1,0 +1,76 @@
+/* A page looked at without going to it: under a strip of the machine, its address on glass, its keys round. */
+.teenage-engineering .preview-slot { --preview-dim: light-dark(rgb(189 188 183 / 72%), rgb(0 0 0 / 66%)); position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; pointer-events: none; font: 400 13px/18px var(--k-font); }
+.teenage-engineering .preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; pointer-events: none; }
+.teenage-engineering .preview-backdrop > .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; cursor: default; pointer-events: none; }
+.teenage-engineering .preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, .teenage-engineering .preview-backdrop > .preview-scrim.over { pointer-events: auto; }
+.teenage-engineering .preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
+.teenage-engineering :is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); border-radius: 8px; }
+.teenage-engineering .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { bottom: auto; height: 84px; }
+.teenage-engineering .preview-backdrop.bare > :is(.preview-dim, .preview-card) { left: round(down, clamp(10px, calc(100% - 478px), 9.5%), 1px); right: var(--beside); top: calc(10px - var(--m-bar-height, 0px)); bottom: 10px; }
+.teenage-engineering .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; }
+.teenage-engineering .preview-card { display: flex; flex-direction: column; overflow: hidden; background: transparent; box-shadow: 0 0 0 1px var(--seam), 0 3px 0 1px var(--seam), 0 22px 54px rgb(0 0 0 / 36%); pointer-events: none; }
+.teenage-engineering .preview-bar { flex: none; display: flex; align-items: center; gap: 5px; box-sizing: border-box; height: 52px; padding: 0 8px; border-bottom: 1px solid var(--seam); background: var(--face); box-shadow: inset 0 1px 0 var(--hi); color: var(--k-fg); pointer-events: auto; }
+.teenage-engineering .preview-host { flex: 1 1 0; box-sizing: border-box; min-width: 0; height: 28px; padding: 0 10px; overflow: hidden; border-radius: 3px; background: var(--glass); box-shadow: var(--glass-edge); color: var(--glass-ink); white-space: nowrap; text-overflow: ellipsis; font: 500 13px/28px var(--tech); text-align: center; }
+.teenage-engineering .preview-btn { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 15px; background: var(--key); box-shadow: var(--up); color: var(--k-fg); font: inherit; cursor: default; }
+.teenage-engineering .preview-btn:hover { background: var(--key-hover); }
+.teenage-engineering .preview-btn:active { background: var(--k-press); box-shadow: var(--down); }
+.teenage-engineering .preview-btn:focus-visible { outline: var(--focus); outline-offset: 0; }
+.teenage-engineering .preview-btn svg.k-i { width: 18px; height: 18px; }
+.teenage-engineering .preview-btn.primary { display: block; width: auto; max-width: 45%; padding: 0 13px; overflow: hidden; border-radius: 4px; background: var(--on); box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), inset 0 0 0 .5px rgb(0 0 0 / 40%), 0 1px 1px var(--lo); color: var(--on-ink); font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.teenage-engineering .preview-bar .preview-btn.primary:hover { background: color-mix(in srgb, var(--on) 88%, #fff); }
+.teenage-engineering .preview-bar .preview-btn.primary:active { box-shadow: var(--down); }
+.teenage-engineering .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
+.teenage-engineering .preview-backdrop.ready .preview-page { transition: background-color .1s linear; }
+.teenage-engineering .preview-backdrop:not(.ready) .preview-page { background: var(--k-page); pointer-events: auto; }
+.teenage-engineering .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--k-page)); }
+.teenage-engineering .preview-backdrop.quick-tab .preview-page { display: none; }
+/* (On its way: one reel.) */
+.teenage-engineering .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: calc(50% - 28px); top: calc(50% - 28px); width: 56px; height: 56px; border-radius: 50%; background: radial-gradient(circle, var(--k-page) 6.5px, var(--k-fg) 7px 8px, transparent 8.5px 17px, var(--on) 17.5px 18.7px, var(--k-page) 19.2px 26px, var(--k-fg) 26.5px 27.5px, transparent 28px), conic-gradient(from -3deg, var(--k-fg) 6deg, transparent 0 120deg, var(--k-fg) 0 126deg, transparent 0 240deg, var(--k-fg) 0 246deg, transparent 0); }
+.teenage-engineering .preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; border-radius: 0; box-shadow: none; background: var(--preview-dim); }
+.teenage-engineering .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
+.teenage-engineering .preview-tools { position: absolute; left: calc(100% - var(--beside) + 11px); top: calc(14px - var(--m-bar-height, 0px)); display: grid; gap: 1px; padding: 5px; border-radius: 6px; background: var(--face); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--seam), 0 4px 14px rgb(0 0 0 / 22%); }
+.teenage-engineering .preview-backdrop:is(.morphing, .closing) .preview-tools { opacity: 0; animation: none; }
+.teenage-engineering .preview-tools .preview-round { display: grid; place-items: center; width: 32px; height: 34px; padding: 0; border: 0; border-radius: 4px; background: var(--key); box-shadow: var(--up); color: var(--k-fg); pointer-events: auto; cursor: default; }
+.teenage-engineering .preview-tools .preview-round + .preview-round { margin-top: 4px; }
+.teenage-engineering .preview-tools .preview-round:hover { background: var(--key-hover); }
+.teenage-engineering .preview-tools .preview-round:active { background: var(--k-press); box-shadow: var(--down); }
+.teenage-engineering .preview-tools .preview-round:focus-visible { outline: var(--focus); outline-offset: 1px; }
+.teenage-engineering .preview-round svg.k-i { width: 18px; height: 18px; }
+
+/* Quick Tab: the command bar's display. */
+.teenage-engineering .preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; padding: 8px; box-sizing: border-box; border-radius: 10px; background: var(--face); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--seam), 0 3px 0 var(--side), 0 4px 0 var(--seam), 0 24px 60px rgb(0 0 0 / 38%); }
+.teenage-engineering .preview-backdrop.quick-tab .preview-bar { height: 68px; padding: 0 14px 0 18px; border: 0; border-radius: 5px; background: var(--glass); box-shadow: none; color: var(--glass-ink); }
+.teenage-engineering .preview-backdrop.quick-tab .preview-bar:not(:last-child) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.teenage-engineering .preview-field { flex: 1 1 0; min-width: 0; height: 36px; padding: 0; border: 0; border-radius: 0; outline: none; background: none; color: var(--glass-ink); caret-color: var(--glass-lit); font: 300 26px/36px var(--k-font); }
+.teenage-engineering .preview-field::placeholder { color: var(--glass-dim); opacity: 1; text-transform: lowercase; }
+.teenage-engineering .preview-field:focus-visible { outline: none; }
+.teenage-engineering .quick-tab .preview-btn { border-radius: 3px; background: none; box-shadow: none; color: var(--glass-ink); }
+.teenage-engineering .quick-tab .preview-btn:hover { background: var(--glass-ink); color: var(--glass); }
+.teenage-engineering .quick-options { padding: 0 0 6px; overflow-y: auto; scrollbar-width: none; border-radius: 0 0 5px 5px; background: var(--glass); color: var(--glass-ink); pointer-events: auto; counter-reset: te-hit; }
+.teenage-engineering .quick-option { display: flex; align-items: center; gap: 11px; box-sizing: border-box; width: 100%; height: 38px; padding: 0 16px 0 14px; color: inherit; font-size: 14px; text-align: left; counter-increment: te-hit; }
+.teenage-engineering .quick-option::before { content: counter(te-hit, decimal-leading-zero); flex: none; width: 20px; color: var(--glass-dim); font: 500 12px/16px var(--tech); }
+.teenage-engineering .quick-option:hover { background: var(--glass-2); }
+.teenage-engineering .quick-option.chosen { background: var(--glass-ink); color: var(--glass); }
+.teenage-engineering .quick-option:active { background: var(--on); color: var(--on-ink); }
+.teenage-engineering .quick-option img, .teenage-engineering .quick-letter { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 3px; }
+.teenage-engineering .quick-letter { background: var(--glass-key); color: var(--glass-ink); font-size: 11px; font-weight: 600; }
+.teenage-engineering :is(.quick-name, .quick-site) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.teenage-engineering .quick-name { flex: 0 1 auto; }
+.teenage-engineering .quick-site { flex: 0 100 auto; }
+.teenage-engineering :is(.quick-site, .quick-source) { color: var(--glass-dim); font: 500 12px/16px var(--tech); }
+.teenage-engineering .quick-option:is(.chosen, :active) :is(.quick-site, .quick-source), .teenage-engineering .quick-option:is(.chosen, :active)::before { color: inherit; }
+.teenage-engineering .quick-source { flex: none; margin-left: auto; }
+@media (max-width: 530px) { .teenage-engineering .preview-bar { gap: 3px; padding: 0 5px; } .teenage-engineering .preview-field { font-size: 20px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .teenage-engineering :is(.preview-dim, .preview-tools) { animation: teenage-engineering-in 120ms linear both; }
+  .teenage-engineering .preview-card { animation: teenage-engineering-up 170ms var(--t) both; }
+  .teenage-engineering .preview-backdrop.closing .preview-dim { animation: teenage-engineering-gone 120ms linear both; }
+  .teenage-engineering .preview-backdrop.closing .preview-card { animation: teenage-engineering-away 120ms cubic-bezier(.4, 0, 1, 1) both; }
+  .teenage-engineering .preview-backdrop.loading .preview-page::after { animation: teenage-engineering-reel 2.4s linear infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .teenage-engineering .preview-card { animation: teenage-engineering-in 120ms linear both; }
+  .teenage-engineering .preview-backdrop.closing :is(.preview-card, .preview-dim) { animation: teenage-engineering-gone 120ms linear both; }
+}
+@keyframes teenage-engineering-up { from { transform: translateY(14px); opacity: 0; } }
+@keyframes teenage-engineering-away { to { transform: translateY(10px); opacity: 0; } }

@@ -55,7 +55,7 @@ const SHADOWS = {
 } as const;
 
 /** The room round the page card as each theme has it, in px: none for a theme whose page meets its bars. */
-const GAPS: Readonly<Record<string, number>> = { arcadia: 8, pixel: 12, 'liquid-glass': 8, material: 8, crowd: 0, 'one-ui': 12, dots: 10, metro: 0, aero: 7, platinum: 14, ubuntu: 10, beos: 12, omarchy: 10 };
+const GAPS: Readonly<Record<string, number>> = { arcadia: 8, pixel: 12, 'liquid-glass': 8, material: 8, crowd: 0, 'one-ui': 12, dots: 10, metro: 0, aero: 7, platinum: 14, ubuntu: 10, beos: 12, omarchy: 10, duolingo: 10, airbnb: 8, 'teenage-engineering': 6 };
 /** (Its page has a hard shadow of 6 px, which stays inside the window.) */
 const LEAST_GAP: Readonly<Record<string, number>> = { pixel: 6, platinum: 8, beos: 5 };
 const MOST_GAP = 28;
@@ -63,20 +63,20 @@ const MOST_GAP = 28;
 const SQUARE = new Set(['pixel', 'blocks', 'carbon', 'metro', 'gray', 'luna', 'aqua',
   'omarchy', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos']);
 /** The page's edge is a line of the theme's own, drawn as its shadow: nothing to make softer. */
-const LINED = new Set(['pixel', 'blocks', 'gray', 'aero', 'plasma', 'platinum', 'beos', 'omarchy', 'macintosh', 'dos']);
+const LINED = new Set(['pixel', 'blocks', 'gray', 'aero', 'plasma', 'platinum', 'beos', 'omarchy', 'macintosh', 'dos', 'duolingo']);
 /** No shadow of their own. */
-const FLAT = new Set(['material', 'carbon', 'luna', 'metro']);
+const FLAT = new Set(['material', 'carbon', 'luna', 'metro', 'vercel']);
 /** Favorites that are tiles (the others' are rows, as high as the rest). */
 const TILED = new Set(['arcadia', 'pixel', 'liquid-glass', 'material', 'blocks', 'crowd', 'one-ui', 'dots', 'metro', 'shadcn', 'carbon', 'aqua', 'fluent',
   'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos',
-  'linear', 'vercel', 'airbnb', 'duolingo', 'teenage-engineering', 'raycast']);
+  'vercel', 'airbnb', 'duolingo', 'teenage-engineering', 'raycast']);
 /** The accent these start with is their own or the Mac's, not the space's color. */
 const OWN_ACCENT = new Set(['arcadia', 'liquid-glass', 'blocks', 'dots', 'aqua', 'aero', 'gray',
   'omarchy', 'ubuntu', 'plasma', 'platinum', 'macintosh', 'nextstep', 'beos', 'dos',
   'linear', 'vercel', 'airbnb', 'duolingo', 'teenage-engineering', 'raycast']);
 /** No space's color in the ground these start with. */
 const PLAIN_GROUND = new Set(['pixel', 'blocks', 'metro', 'gray', 'ubuntu', 'plasma', 'macintosh', 'nextstep', 'beos', 'dos',
-  'linear', 'vercel', 'airbnb', 'duolingo', 'teenage-engineering', 'raycast']);
+  'linear', 'vercel', 'airbnb', 'duolingo', 'teenage-engineering']);
 
 /** Drawn in cells, as a text screen: one size of letters, rows of whole points (its own `lines`), eight papers for a space's color. */
 const CELLS = new Set(['dos']);
@@ -251,6 +251,8 @@ function changes(id: string, c: Chosen): Map<string, Change[]> {
       if (id === 'luna') on(['--k-active'], () => strong);
       // (Its one accent, as a border, as words and under them: dark enough on its light, light enough on its dark.)
       if (id === 'omarchy') on(['--o-accent', '--o-ink', '--o-block'], () => accentOn(own));
+      // (Its red, under white signs and words.)
+      if (id === 'airbnb') { on(['--a-red', '--a-main'], () => `oklch(from ${own ?? 'var(--space-color)'} min(l,.54) c h)`); on(['--a-red-ink'], () => accentOn(own)); }
       // (What's lit in Nothing OS, with a word on it here and there.)
       if (id === 'dots') { on(['--lit'], () => accentOn(own)); on(['--on-lit'], () => 'light-dark(#ffffff,#0b0b0c)'); }
     } else {

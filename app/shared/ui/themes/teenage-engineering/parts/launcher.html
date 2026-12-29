@@ -1,0 +1,71 @@
+<!-- launcher: a new tab is the machine itself, larger: a display with the time, a slot to type in, the space's pins as pads and
+     what was put away last as tracks. Settings and the Brief are pages of their own. -->
+  <template m-part="launcher">
+    <m-if test="launcher.brief">
+      <main class="brief-page">
+        <header class="page-head"><h1>{{launcher.brief.title}}</h1><p>{{launcher.brief.space}}</p></header>
+        <m-settings class="settings-slot"></m-settings>
+      </main>
+    <m-else>
+    <m-if test="settingsTab">
+      <!-- part: settings -->
+    <m-else>
+    <main class="launcher" m-class:typing="{{palette.open}}">
+      <div class="te-front" aria-hidden="true"><time class="te-date" m-clock="date"></time><time class="te-now" m-clock="time"></time><svg class="te-art" viewBox="0 0 220 120" aria-hidden="true"><path class="g" d="M34 60L96 60M96 60L150 84M96 60L150 34"/><path class="b" d="M34 26a34 34 0 1 0 .01 0zM34 38a22 22 0 1 0 .01 0z"/><path class="o" d="M96 44a16 16 0 1 0 .01 0z"/><path class="g" d="M150 14a20 20 0 1 0 .01 0zM150 26a8 8 0 1 0 .01 0z"/><path class="r" d="M150 74a10 10 0 1 0 .01 0zM186 84a10 10 0 1 0 .01 0zM160 84h16"/></svg><span class="te-scale"></span></div>
+      <m-if test="launcher.canSearch"><label class="search-field"><!-- icon: search --><svg class="search-icon" aria-hidden="true"></svg>
+        <input class="launcher-query" type="text" m-input="launcher" placeholder="Search or Enter URL…" aria-label="Search or enter address" spellcheck="false" autocomplete="off">
+      </label></m-if>
+      <m-if test="launcher.hasPins">
+        <section class="pins-tiles">
+          <h2><span class="te-label">Pinned</span></h2>
+          <ul class="pin-tiles">
+            <m-for each="launcher.pins" as="p">
+              <li class="tile-item">
+                <a class="tile" title="{{p.url}}" m-action="pin.open" m-arg="{{p.id}}">
+                  <span class="tile-face"><m-if test="p.icon">
+                    <img class="avatar" alt="" m-class:app="{{p.isApp}}" m-icon="{{p.icon}}">
+                    <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{p.color}}">{{p.letter}}</span></m-else>
+                  </m-if></span>
+                  <span class="title">{{p.title}}</span>
+                </a>
+              </li>
+            </m-for>
+          </ul>
+        </section>
+      </m-if>
+      <m-if test="launcher.hasArchive">
+        <section class="archive-section">
+          <h2><span class="te-label">Recently archived</span></h2>
+          <ul class="archive-list">
+            <m-for each="launcher.archive" as="a">
+              <li class="archive-item">
+                <a class="archive-row" title="{{a.url}}" m-action="archive.restore" m-arg="{{a.id}}">
+                  <m-if test="a.icon">
+                    <img class="avatar" alt="" m-class:app="{{a.isApp}}" m-icon="{{a.icon}}">
+                    <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{a.color}}">{{a.letter}}</span></m-else>
+                  </m-if>
+                  <span class="title">{{a.title}}</span>
+                  <span class="when">{{a.ago}}</span>
+                </a>
+              </li>
+            </m-for>
+          </ul>
+          <m-if test="launcher.more">
+            <button class="archive-more" m-action="launcher.more">{{launcher.moreLabel}}</button>
+          </m-if>
+        </section>
+      </m-if>
+      <!-- Settings under the field: not in Margin.app's window, where Settings is its own tab. -->
+      <m-if test="launcher.hasSettings">
+        <section class="settings" m-class:open="{{launcher.settingsOpen}}">
+          <m-if test="launcher.settingsPage"><h1>Settings</h1></m-if>
+          <m-if test="launcher.canSearch"><button class="settings-summary" m-attr:aria-expanded="{{launcher.settingsOpen}}" m-action="settings.open"><!-- icon: settings --><svg aria-hidden="true"></svg><span class="title">Settings</span><!-- icon: chevron-right --><svg class="turn" aria-hidden="true"></svg></button></m-if>
+          <m-settings class="settings-slot"></m-settings>
+        </section>
+      </m-if>
+    </main>
+    </m-else>
+    </m-if>
+    </m-else>
+    </m-if>
+  </template>

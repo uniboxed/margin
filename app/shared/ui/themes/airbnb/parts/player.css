@@ -1,0 +1,41 @@
+/* What plays: a white card with a rounded picture and its round buttons; the rest of its controls and the others that play over it, under the pointer. */
+.airbnb .mini-player { position: relative; z-index: 4; flex: none; height: 48px; margin: 6px 0 8px; color: var(--a-ink); container-type: inline-size; }
+.airbnb .mini-deck { position: absolute; inset: auto 0 0; display: flex; flex-direction: column-reverse; max-height: min(352px, 80vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 16px; background: var(--a-raised); box-shadow: var(--a-lift-1); }
+.airbnb .mini-card { position: relative; flex: none; display: flex; align-items: flex-start; justify-content: space-between; box-sizing: border-box; height: 88px; padding: 6px 8px 50px; border-radius: 16px; background: var(--a-raised); }
+.airbnb .mini-card:not(:last-child) { border-top: 1px solid var(--a-hair); border-radius: 0 0 16px 16px; }
+.airbnb .mini-player svg { pointer-events: none; }
+.airbnb .mini-info { position: absolute; inset: auto 48px 6px 6px; display: flex; align-items: center; gap: 10px; height: 36px; padding: 0; border-radius: 10px; color: inherit; text-align: left; }
+.airbnb .mini-art { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; object-fit: cover; }
+.airbnb .mini-art.letter { background: var(--letter, var(--a-black)); color: #ffffff; font-size: 16px; font-weight: 600; }
+.airbnb .mini-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.airbnb :is(.mini-title, .mini-sub) { overflow: hidden; line-height: 1.24; white-space: nowrap; text-overflow: ellipsis; }
+.airbnb .mini-title { font-size: 13px; font-weight: 600; }
+.airbnb .mini-sub { color: var(--a-gray); font-size: 12px; }
+.airbnb .mini-controls { display: contents; }
+.airbnb :is(.mini-btn, .mini-dismiss) { position: relative; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; color: inherit; }
+.airbnb .mini-dismiss { order: 4; }
+.arcadia.airbnb :is(.mini-btn, .mini-dismiss) svg.k-i { width: 18px; height: 18px; }
+.airbnb .mini-btn.air-play { position: absolute; right: 8px; bottom: 8px; background: var(--a-black); color: var(--a-on-black); }
+.airbnb .mini-btn:disabled { opacity: .35; pointer-events: none; }
+.airbnb .mini-btn:not(.muted) .k-off, .airbnb .mini-btn.muted .k-i:not(.k-off) { display: none; }
+.airbnb .mini-card button:enabled:not(.air-play, .mini-info):hover { background: var(--a-fill); }
+.airbnb .mini-card button:enabled:not(.air-play, .mini-info):active { background: var(--a-fill-over); }
+.airbnb .mini-btn.air-play:enabled:hover { background: var(--a-black-over); }
+.airbnb .mini-card button:focus-visible { outline: 2px solid var(--a-ring); outline-offset: 1px; }
+/* (At rest it's one row high, the rest of the card over it out of sight, in its place already: nothing moves as it opens.) */
+.airbnb .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { height: 48px; overflow: clip; }
+.airbnb .mini-player:not(:hover, :has(:focus-visible)) .mini-card ~ .mini-card { display: none; }
+.airbnb .mini-player:not(:hover, :has(:focus-visible)) :is(.mini-dismiss, .mini-btn:not(.air-play)) { visibility: hidden; }
+@container (max-width: 170px) { .airbnb .mini-art { display: none; } .airbnb .mini-info { left: 12px; } }
+/* (Several playing: the edge of a card behind.) */
+.airbnb .mini-player:has(.mini-card + .mini-card) { margin-top: 12px; }
+.airbnb .mini-player:has(.mini-card + .mini-card)::before { content: ""; position: absolute; inset: -5px 12px 8px; border-radius: 14px; background: var(--a-raised); box-shadow: var(--a-lift-1); pointer-events: none; }
+.airbnb .mini-player:is(:hover, :has(:focus-visible)) .mini-deck { box-shadow: var(--a-lift-3); }
+.airbnb .mini-player:is(:hover, :has(:focus-visible))::before { opacity: 0; }
+@media (max-height: 480px) { .airbnb .mini-deck { max-height: 176px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .airbnb .mini-btn { transition: transform 160ms var(--a-move); }
+  .airbnb .mini-btn:active { transform: scale(.92); }
+  .airbnb .mini-player:hover :is(.mini-dismiss, .mini-btn:not(.air-play)) { animation: airbnb-fade 140ms linear; }
+}
+.arcadia.airbnb.creating .margin-sidebar .mini-player { display: none; }

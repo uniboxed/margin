@@ -1,0 +1,30 @@
+/* Margin's toolbar over the page: signs alone in gray, the address in the middle in mono, a line of the grid under it. */
+.vercel m-page-toolbar { --m-toolbar-background: var(--m-tab-color, var(--k-page)); --m-toolbar-color: var(--m-tab-ink, var(--k-surface-muted)); border-bottom-color: var(--k-line); font-family: var(--k-font); }
+.vercel m-page-toolbar button { width: 28px; height: 28px; border-radius: 6px; }
+.vercel m-page-toolbar :is([data-tool=back], [data-tool=forward], [data-tool=reload]) { position: relative; width: 30px; }
+.arcadia.vercel m-page-toolbar button svg { width: 16px; height: 16px; }
+.vercel m-page-toolbar .m-tool-url { width: auto; padding: 0 8px; background: none; font: 400 13px/1 var(--mono); }
+.vercel[m-page-toolbar=compact] m-page-toolbar :is(button, .m-tool-url) { height: 24px; }
+.vercel[m-page-toolbar=compact] m-page-toolbar [data-tool=copy] { margin-left: -8px; } /* (28 px wide where Margin makes room for 20: the address in the middle) */
+.vercel m-page-toolbar .m-tool-stop { position: absolute; }
+.arcadia.vercel m-page-toolbar:not([m-loading]) svg.m-tool-stop, .arcadia.vercel m-page-toolbar[m-loading] svg:has(~ .m-tool-stop) { opacity: 0; }
+.vercel m-page-toolbar button:is([aria-expanded=true], [aria-busy=true]) { background: color-mix(in srgb, currentColor 10%, transparent); }
+.vercel m-page-toolbar button:enabled:active { background: color-mix(in srgb, currentColor 14%, transparent); }
+.vercel m-page-toolbar button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.vercel m-page-toolbar button:disabled { opacity: .45; }
+.vercel m-page-toolbar button[data-tool="copy"] svg.k-i > g { transform-box: view-box; transform-origin: 50% 50%; }
+.vercel m-page-toolbar button[data-tool="copy"] svg.k-i > g:nth-child(2) { opacity: 0; }
+/* A site in Developer Mode: ink with its words on it, thin lines between what's at the end. */
+.vercel m-page-toolbar[m-developer] { --m-toolbar-background: var(--k-surface-fg); --m-toolbar-color: var(--k-surface); gap: 0; padding: 0 6px 0 0; }
+.vercel m-page-toolbar[m-developer] .m-tool-url { gap: 8px; padding: 0 6px 0 12px; box-shadow: none; }
+.vercel m-page-toolbar[m-developer] button[data-tool="controls"] { color: inherit; }
+.vercel m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) { position: relative; margin-left: 13px; }
+.vercel m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"])::before { content: ""; position: absolute; left: -7px; top: 0; bottom: 0; width: 1px; background: currentColor; opacity: .25; }
+.arcadia.vercel[m-library-clipped] m-page-toolbar { clip-path: inset(var(--m-library-clip)); }
+/* The bar over a browser's own window. */
+.vercel m-chrome { font: 500 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
+.vercel m-chrome-bar { gap: 8px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--k-line); border-radius: 0; background: var(--k-page); color: var(--k-surface-fg); font-family: var(--k-font); }
+.vercel m-chrome-title { font-weight: 500; }
+.vercel m-chrome-host { padding: 0; background: none; color: var(--k-surface-muted); opacity: 1; font: 400 12px/22px var(--mono); }
+.arcadia.vercel[m-background] m-chrome-bar { background: var(--k-page); }
+@media (prefers-reduced-motion: no-preference) { .vercel m-page-toolbar button { transition: opacity 150ms ease-out; } }

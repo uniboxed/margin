@@ -1,0 +1,6 @@
+/* A theme on trial: a toast with its two answers, over the bottom of the page. */
+@layer margin-try-bar {
+  .ui-window { gap: 6px; padding: 7px 7px 7px 14px; border: 0; border-radius: 12px; background: var(--k-surface); box-shadow: var(--k-shadow); color: var(--k-surface-fg); font: 450 13px/18px var(--k-font); }
+  .ui-title { padding-right: 10px; font: 510 13px/18px var(--k-font); }
+  .ui-button { height: 28px; min-height: 28px; font-size: 12px; }
+}

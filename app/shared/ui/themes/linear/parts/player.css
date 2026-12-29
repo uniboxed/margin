@@ -1,0 +1,37 @@
+/* What plays behind: a thin row, its picture, its name, play and pause; under the pointer the rest comes above it, and
+   that row stays where it is: what was under the pointer still is. */
+.linear .mini-player { position: relative; z-index: 4; flex: none; height: 40px; margin: 4px 0 6px; color: var(--k-surface-fg); }
+.linear .mini-deck { position: absolute; inset: auto 0 0; display: flex; flex-direction: column-reverse; gap: 4px; max-height: min(300px, 80vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.linear .mini-card { position: relative; isolation: isolate; flex: none; display: flex; align-items: flex-start; gap: 2px; box-sizing: border-box; height: 72px; padding: 6px 6px 40px; }
+.linear .mini-card::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 8px; background: var(--k-surface); box-shadow: inset 0 0 0 1px var(--k-surface-line); }
+.linear .mini-player svg { pointer-events: none; }
+.linear .mini-info { position: absolute; inset: auto 36px 0 0; display: flex; align-items: center; gap: 8px; min-width: 0; height: 40px; padding: 0 4px 0 8px; border-radius: 8px; color: inherit; text-align: left; }
+.linear .mini-art { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 5px; object-fit: cover; }
+.linear .mini-art.letter { background: var(--letter, var(--accent)); color: #ffffff; font-size: 11px; font-weight: 600; }
+.linear .mini-text { flex: 1; min-width: 0; }
+.linear :is(.mini-title, .mini-sub) { display: block; overflow: hidden; line-height: 14px; white-space: nowrap; text-overflow: ellipsis; }
+.linear .mini-title { font-size: 12px; font-weight: 510; }
+.linear .mini-sub { color: var(--k-surface-muted); font-size: 11px; }
+.linear .mini-controls { display: contents; }
+.linear :is(.mini-btn, .mini-dismiss) { display: grid; place-items: center; width: 28px; height: 26px; padding: 0; border-radius: 6px; color: var(--k-surface-muted); }
+.arcadia.linear .mini-btn svg.k-i { width: 16px; height: 16px; }
+.linear .mini-btn:disabled { opacity: .4; pointer-events: none; }
+.linear .mini-btn:not(.muted) .k-off, .linear .mini-btn.muted .k-i:not(.k-off) { display: none; }
+.linear .mini-play { position: absolute; right: 6px; bottom: 7px; }
+.linear .mini-volume { margin-left: auto; }
+.linear .mini-dismiss { order: 1; }
+.arcadia.linear .mini-dismiss svg.k-i { width: 14px; height: 14px; }
+.linear .mini-card button:enabled:hover { color: var(--k-surface-fg); }
+.linear .mini-card :is(.mini-btn, .mini-dismiss):enabled:hover { background: var(--ln-soft); }
+.linear .mini-card :is(.mini-btn, .mini-dismiss):enabled:active { background: var(--ln-soft-hover); }
+.linear .mini-card button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.linear .mini-card.paused .mini-art { opacity: .6; }
+/* At rest: the first one's row, with the two buttons that matter. */
+.linear .mini-player:not(:hover, :has(:focus-visible)) .mini-deck { overflow: clip; clip-path: inset(calc(100% - 40px) 0 0 round 8px); }
+.linear .mini-player:not(:hover, :has(:focus-visible)) .mini-card::before { inset: 32px 0 0; }
+.linear .mini-player:not(:hover, :has(:focus-visible)) .mini-card ~ .mini-card { display: none; }
+.linear .mini-player:not(:hover, :has(:focus-visible)) :is(.mini-dismiss, .mini-btn:not(.mini-play)) { visibility: hidden; }
+@media (max-height: 480px) { .linear .mini-deck { max-height: 224px; } }
+@media (max-height: 395px) { .linear .mini-deck { max-height: 148px; } }
+@media (max-height: 315px) { .linear .mini-deck { max-height: 72px; } }
+.arcadia.linear.creating .margin-sidebar .mini-player { display: none; }

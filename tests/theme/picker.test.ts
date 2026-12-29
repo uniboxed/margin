@@ -422,14 +422,18 @@ for (const [engineName, engine] of ENGINES) {
         crowd: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         'one-ui': { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         dots: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
+        duolingo: { variant: 'wheel', sliders: [] },
         fluent: { variant: 'wheel', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         gray: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
+        linear: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         luna: { variant: 'cells', sliders: [['amount', 'bar'], ['intensity', 'bar']] },
         macintosh: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         metro: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         pixel: { variant: 'cells', sliders: [] },
+        raycast: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         shadcn: { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
         aero: { variant: 'wheel', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
+        'teenage-engineering': { variant: 'cells', sliders: [['intensity', 'bar'], ['amount', 'bar']] },
       };
       await t.test('each built-in theme (in scope): the menu has it; it opens, its own picker or Margin\'s, works and closes', async () => {
         for (const [id, dir, fonts] of THEMES) {

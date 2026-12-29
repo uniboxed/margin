@@ -8,7 +8,10 @@ import { hexToRgb, lerp, oklch, oklchOf, rgbToHex } from './color.ts';
 
 export type OwnId = 'palette' | 'pattern' | 'dot' | 'front' | 'name' | 'letters' | 'glass' | 'lights' | 'header' | 'button' | 'tilecolor' | 'sites' | 'thinner' | 'panel' | 'highlight' | 'dock' | 'finish' | 'daylight'
   | 'workspace' | 'display' // (NeXTSTEP's)
-  | 'lines' | 'keys'; // (MS-DOS's)
+  | 'lines' | 'keys' // (MS-DOS's)
+  | 'path' | 'counters' // (Duolingo's)
+  | 'things' | 'hearts' // (Airbnb's)
+  | 'favorites'; // (Raycast's)
 /** The option ids of single themes, each kept as a word. */
 export type OwnChosen = Partial<Record<OwnId, string>>;
 /** A color (oklch, and as it's written: `#rrggbb`) as this scheme has it; null: as it is. */
@@ -47,6 +50,8 @@ const variation = (...tones: string[]): Paint => (l, c, h) => {
 };
 /** Its Highlight Color, for the light and the dark. */
 const highlight = (light: string, dark: string) => (css: string) => decl(css, ['--o-hl'], () => `light-dark(${light},${dark})`);
+/** Linear's grays leaning to one hue, its darkest ones a little lighter, so it's seen in them. */
+const leaning = (c1: number, h1: number): Paint => (l, c) => (c < 0.03 && l > 0.05 && l < 0.999 ? [l < 0.3 ? l + 0.05 * (1 - l / 0.3) : l, c1 * Math.min(1, (1 - l) * 8, l * 4), h1] : null);
 const swap = (map: Record<string, string>): Paint => (_l, _c, _h, hex) => map[hex] ?? null;
 /** One palette for another, each its colors in one order, six letters a color. */
 const exchange = (from: string, to: string): Paint => swap(Object.fromEntries(from.match(/.{6}/g)!.map((c, i) => [`#${c}`, `#${to.slice(i * 6, i * 6 + 6)}`])));
@@ -63,6 +68,15 @@ const roles = (main: number, container: number, turn = 0) => (css: string) => de
 const DOTTED = /radial-gradient\((var\(--dots\)) 1px,\s*transparent 1px\)( 0(?:px)? 0(?:px)? ?\/ ?\d+px \d+px)?/g;
 const grid = (css: string) => css.replace(DOTTED, (_, color, at = '') => `linear-gradient(${color} 1px,transparent 1px)${at},linear-gradient(90deg,${color} 1px,transparent 1px)${at}`);
 const plain = (css: string) => css.replace(DOTTED, (_, _color, at = '') => `none${at}`);
+
+// ---- Linear's rows and lines ---------------------------------------------------------------------------------------------
+
+/** Its lines and the gray under rows, this many times as strong. (What Increase Contrast asks for stays.) */
+const lined = (css: string, times: number) => decl(css, ['--k-line', '--k-surface-line', '--k-hover', '--k-active', '--k-behind', '--ln-band', '--ln-soft'], (v) => v.replace(/(\d+)%/g, (all, n) => (Number(n) < 40 ? `${Math.round(Number(n) * times)}%` : all)));
+/** Its second and third grays, nearer the ink. */
+const inked = (css: string) => decl(decl(css, ['--k-muted', '--ln-list', '--ln-open', '--ln-faint'], (v) => `color-mix(in srgb,${v} 50%,var(--fg))`), ['--k-surface-muted', '--ln-place'], (v) => `color-mix(in srgb,${v} 50%,var(--k-surface-fg))`);
+/** One sign a row, not two: the way back over it is as much narrower. (A row that loads always has its mark.) */
+const signs = (hidden: string) => (css: string) => `${css}.linear .margin-sidebar :is(.tab,.pin)${hidden}{display:none}.linear .margin-sidebar .pin .pin-home{width:30px}.linear .margin-sidebar .pin-hint{left:38px}`;
 
 // ---- the tab in front -----------------------------------------------------------------------------------------------------
 
@@ -143,6 +157,11 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
     { id: 'palette', name: 'Palette', sample: ['#f3eee2', '#1d1b36', '#2b2340'], choices: [scheme(null, 'Arcade'), scheme('handheld', 'Handheld', cartridge(0.075, 0.05, 128, 0.07)), scheme('berry', 'Berry', cartridge(0.03, 0.075, 350)), scheme('ink', 'Ink', cartridge(0, 0, 0))] },
     { id: 'pattern', name: 'Pattern', choices: [own(null, 'Dots'), own('grid', 'Grid', grid), own('none', 'None', plain)] },
   ],
+  linear: [
+    { id: 'palette', name: 'Colors', sample: ['#f4f4f5', '#8a8f98', '#0f1011'], choices: [scheme(null, 'Gray'), scheme('midnight', 'Midnight', leaning(0.045, 262)), scheme('dusk', 'Dusk', leaning(0.045, 300)), scheme('pine', 'Pine', leaning(0.03, 165)), scheme('clay', 'Clay', leaning(0.026, 55))] },
+    { id: 'finish', name: 'Contrast', help: 'Of its lines, and the gray words beside them.', choices: [own('low', 'Lower', (css) => lined(css, 0.6)), own(null, 'Normal'), own('high', 'Higher', (css) => inked(lined(css, 1.8)))] },
+    { id: 'sites', name: 'Rows show', choices: [own(null, 'Mark and icon'), own('mark', 'Mark', signs('>.avatar')), own('icon', 'Icon', (css) => `${signs(':not(.busy)>.ln-mark')(css)}.linear .margin-sidebar :is(.tab,.pin).busy>.avatar{display:none}`)] },
+  ],
   'liquid-glass': [
     // (Clear: the panel's own rule alone, the clear kind with a thin wash over it. Solid: as macOS's own Reduce Transparency has it, in this theme alone.)
     { id: 'glass', name: 'Panels', choices: [own(null, 'Glass'), own('clear', 'Clear Glass', (css) => css.replace(/(\.glass-pane\s*\{[^{}]*-apple-visual-effect:\s*-apple-system-glass-material)(?=[;}])/g, '$1-clear').replace(/(--pane:)\s*transparent/g, '$1var(--pane-clear)')),
@@ -182,6 +201,12 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   ],
   aero: [{ id: 'lights', name: 'Light across the glass', choices: [own(null, 'On'), own('off', 'Off', (css) => decl(css, ['--w-light'], () => 'none'))] }],
   luna: [{ id: 'palette', name: 'Color scheme', sample: ['#0053ee', '#c6d3f7'], choices: [scheme(null, 'Blue'), scheme('olive', 'Olive', blues((l, c) => [l, Math.min(c * 0.62, 0.105), 122])), scheme('silver', 'Silver', blues((l, c) => [l > 0.3 && l < 0.62 ? l + 0.04 : l, Math.min(c * 0.14, 0.018), 285]))] }],
+  raycast: [
+    { id: 'palette', name: 'Glass', sample: ['#dfdfe3', '#606066', '#19191b'], choices: [scheme(null, 'Graphite'), scheme('ember', 'Ember', greys(0.036, 32)), scheme('fern', 'Fern', greys(0.034, 155)), scheme('tide', 'Tide', greys(0.042, 245)), scheme('plum', 'Plum', greys(0.04, 325))] },
+    // (Its sheet has tiles from four favorites on.)
+    { id: 'favorites', name: 'Favorites shown as', choices: [own(null, 'A grid from four on'), own('list', 'Always a list', (css) => css.replace(/nth-last-child\(n ?\+ ?4\)/g, 'nth-last-child(n+99)'))] },
+    { id: 'keys', name: 'Keys in the sidebar', choices: [own(null, 'Shown'), own('off', 'Hidden', (css) => `${css}.arcadia.raycast .margin-sidebar .rc-key{display:none}`)] },
+  ],
   omarchy: [
     { id: 'palette', name: 'Palette when it’s dark', sample: ['#1a1b26', '#7aa2f7', '#f7768e', '#9ece6a', '#e0af68'], choices: [scheme(null, 'Tokyo Night'), ...NIGHTS.map(([value, name, to]) => scheme(value, name, exchange(TOKYO, to)))] },
     { id: 'daylight', name: 'Palette when it’s light', sample: ['#fffcf0', '#205ea6', '#b24339', '#616e2c', '#7f6412'], choices: [scheme(null, 'Flexoki'), ...DAYS.map(([value, name, to]) => scheme(value, name, exchange(FLEXOKI, to)))] },
@@ -232,13 +257,72 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
       own('ember', 'Ember', tabbed(['#e34911', '#ff9c70', '#8f2a05', '#8f2a05', '#ffa27a', '#ffa27a', '#e34911', '#c8440f', '#5c1c04'], ['#4a3a36', '#2c2320']))] },
     { id: 'finish', name: 'Drawn', choices: [own(null, 'Flat, as Release 5'), own('soft', 'Soft, as Haiku', (css) => css + SOFT)] },
   ],
+  airbnb: [
+    { id: 'things', name: 'Spaces’ icons', choices: [own(null, 'Small and 3D'), own('signs', 'As you chose them', (css) => css + SIGNS), own('names', 'Names only', (css) => css + NAMES)] },
+    { id: 'hearts', name: 'Hearts on favorites', choices: [own(null, 'On'), own('off', 'Off', (css) => `${css}.airbnb .air-heart{display:none}`)] },
+    { id: 'sites', name: 'Sites under pinned tabs', help: 'Without them, more rows fit.', choices: [own(null, 'On'), own('off', 'Off', (css) => `${decl(css, ['--row-two'], () => 'var(--k-row)')}.airbnb .margin-sidebar .air-site{display:none}.airbnb .margin-sidebar .pin .air-pic{--pic:min(26px,var(--k-row) - 4px);width:var(--pic);height:var(--pic);margin:0 calc((28px - var(--pic))/2)}`)] },
+  ],
+  'teenage-engineering': [
+    { id: 'palette', name: 'Body', choices: [own(null, 'Gray'), own('black', 'Black', (css) => css + BLACK), own('space', 'In the space’s color', (css) => inBody(css))] },
+    { id: 'button', name: 'Knob', choices: [own(null, 'In the accent color'), knob('white', 'White', '#efeeeb', '#ff4b14'), knob('black', 'Black', '#2d2c2f', '#ffffff'), knob('space', 'In the space’s color', 'var(--space-color)', '#ffffff')] },
+    { id: 'display', name: 'Display', choices: [own(null, 'Black glass'), own('lcd', 'Gray LCD', lcd)] },
+  ],
   dos: [
     { id: 'palette', name: 'Colors', sample: ['#0000aa', '#55fffe', '#fffffe'], choices: [scheme(null, 'Commander'), { value: 'turbo', name: 'Turbo', paint: swap({ '#55fffe': '#ffff55' }), css: turbo },
       mono('green', 'Mono green', ['#55ff55', '#00aa00', '#005500'], ['#002b00', '#006a00', '#3a6b3a']), mono('amber', 'Mono amber', ['#ffb000', '#b87800', '#5c3c00'], ['#2e1c00', '#6b4000', '#6e5a3a']), mono('white', 'Mono white', ['#ffffff', '#aaaaaa', '#555555'], ['#000000', '#000000', '#555555'])] },
     { id: 'lines', name: 'Lines on the screen', help: 'How high its rows are.', choices: [own('25', '25', lines(24)), own(null, '43'), own('50', '50', lines(16))] },
     { id: 'keys', name: 'Row of keys', choices: [own(null, 'On'), own('off', 'Off', (css) => `${decl(css, ['--k-keys'], () => '0px')}.dos .margin-sidebar>.bar>.keys{display:none}`)] },
   ],
+  vercel: [
+    { id: 'lines', name: 'Grid lines', choices: [own(null, 'With crosses'), own('plain', 'Lines alone', (css) => decl(css, ['--cross'], () => 'transparent')),
+      own('none', 'None', (css) => `${decl(css, ['--cross'], () => 'transparent')}.arcadia.vercel{--rule:transparent}`)] },
+    { id: 'lights', name: 'Dots beside tabs', help: 'Green for an open one, gray for one that sleeps.', choices: [own(null, 'On every tab'),
+      own('open', 'On open ones', (css) => `${css}.vercel .margin-sidebar :is(.pin:not(.open),.tab.asleep,.tab.not-open,.pin.asleep)>.v-dot{background:none}`),
+      own('none', 'None', (css) => `${css}.vercel .margin-sidebar .v-dot{display:none!important}`)] },
+    { id: 'letters', name: 'Addresses and numbers', choices: [own(null, 'In Geist Mono'), own('same', 'As the rest', (css) => decl(css, ['--mono'], () => 'var(--k-font)'))] },
+  ],
+  duolingo: [
+    { id: 'button', name: 'Button color', choices: [own(null, 'Green'), thick('blue', 'Blue', '#1cb0f6,#49c0f8', '#1899d6,#1899d6', '#04293c,#131f24'), thick('purple', 'Purple', '#ce82ff,#ce82ff', '#a568cc,#a568cc', '#2d0a47,#131f24'), thick('orange', 'Orange', '#ff9600,#ffab33', '#cd7900,#d79433', '#3d2000,#131f24'),
+      own('space', 'The space’s color', buttons('var(--space-color)', 'color-mix(in srgb,var(--space-color) 78%,#000000)', 'oklch(from var(--space-color) clamp(.2,calc((.6 - l) * 1000),1) clamp(0,calc((l - .6) * 1000),min(c,.07)) h)'))] },
+    { id: 'path', name: 'Favorites’ path', choices: [own(null, 'Winding'), own('straight', 'Straight', (css) => decl(css, ['--wave'], () => '0px'))] },
+    { id: 'counters', name: 'Counters over the page', help: 'Tabs, what’s playing and downloads.', choices: [own(null, 'On'), own('off', 'Off', (css) => `${css}.arcadia.duolingo .margin-sidebar .d-counts{display:none}`)] },
+  ],
 };
+/** Duolingo's thick button: its color, the edge it stands on, its letters. */
+function buttons(color: string, edge: string, letters: string) {
+  const to: Record<string, string> = { '--btn': color, '--btn-lip': edge, '--on-btn': letters };
+  return (css: string) => decl(css, Object.keys(to), (_, name) => to[name]);
+}
+/** The same in one of its named colors, each `light,dark`. */
+function thick(value: string, name: string, color: string, edge: string, letters: string): Choice {
+  return own(value, name, buttons(`light-dark(${color})`, `light-dark(${edge})`, `light-dark(${letters})`));
+}
+/** Airbnb's spaces with the signs they were given, a space with none a dot in its color; and its category tabs as words alone. */
+const SIGNS = '.arcadia.airbnb :is(.chip,.lib-card) .air-thing:not(.air-large)>b{--move:airbnb-hop;--steps:cubic-bezier(.3,0,.3,1);right:0;width:auto;background:none;font-size:calc(var(--size,44px)*.56)}'
+  + '.arcadia.airbnb :is(.chip,.lib-card).iconless .air-thing:not(.air-large)>b{font-size:0;background:none}.arcadia.airbnb :is(.chip,.lib-card).iconless .air-thing:not(.air-large)>b::before{content:"";width:calc(var(--size,44px)*.36);height:calc(var(--size,44px)*.36);border-radius:50%;background:var(--chip-color,var(--space-color))}';
+const NAMES = '.airbnb .margin-sidebar .spaces:not([m-crowded]) .chip{height:36px;justify-content:center;padding:0 4px;font-size:13px}.airbnb .margin-sidebar .spaces:not([m-crowded]) .chip-face{display:none}';
+/** Teenage Engineering's machine in the space's color: each of its values at its own lightness, in the light and the dark. */
+function inBody(css: string) {
+  const to: Record<string, [light: number, c: number, dark: number, c2: number]> = {
+    '--face': [0.82, 0.125, 0.27, 0.055], '--key': [0.92, 0.055, 0.36, 0.06], '--key-hover': [0.95, 0.04, 0.41, 0.06], '--hi': [0.97, 0.03, 0.5, 0.06], '--lo': [0.62, 0.11, 0.12, 0.03], '--seam': [0.53, 0.1, 0.1, 0.02],
+    '--off': [0.7, 0.09, 0.42, 0.05], '--k-hover': [0.86, 0.1, 0.32, 0.06], '--k-press': [0.77, 0.12, 0.22, 0.05], '--k-active': [0.94, 0.05, 0.4, 0.06], '--k-behind': [0.85, 0.105, 0.31, 0.055], '--k-line': [0.73, 0.11, 0.37, 0.05],
+    '--k-base-light': [0.72, 0.14, 0.72, 0.14], '--k-base-dark': [0.18, 0.05, 0.18, 0.05] };
+  const at = (l: number, c: number) => `oklch(from var(--space-color) ${l} min(c,${c}) h)`;
+  return decl(css, Object.keys(to), (_, name) => { const [l, c, l2, c2] = to[name]; return name.startsWith('--k-base') ? at(l, c) : `light-dark(${at(l, c)},${at(l2, c2)})`; });
+}
+/** Its machine black in the light too, on the same light table; what's paper stays. */
+const BLACK = '.arcadia.teenage-engineering{--seam:#000000}.arcadia.teenage-engineering :is(.margin-sidebar,.library,m-page-toolbar,m-chrome-bar,m-divider,.pick){color-scheme:dark;color:var(--k-fg)}';
+/** Its displays as gray LCDs: dark letters, no light behind them. */
+function lcd(css: string) {
+  const signs = '.teenage-engineering .palette .cmd-icon img{filter:none}.teenage-engineering .palette [aria-selected="true"] .cmd-icon img{filter:invert(1)}';
+  return Object.entries({ '--glass': '#bcc0b3', '--glass-2': '#adb1a4', '--glass-hover': '#b4b8ab', '--glass-key': '#a2a698', '--glass-tick': '#6d7064', '--glass-tick-2': '#8c9083', '--glass-ink': '#15160f', '--glass-dim': '#43463b',
+    '--glass-line': '#8f9385', '--glass-off': '#b0b4a7', '--glass-lit': '#8c2300', '--glass-edge': 'inset 0 0 0 1px light-dark(#6f7267,#4b4d45),inset 0 2px 3px rgb(0 0 0/28%)' }).reduce((now, [name, value]) => decl(now, [name], () => value), css) + signs;
+}
+/** Its knob in another color, and the line on it. */
+function knob(value: string, name: string, color: string, mark: string) {
+  return own(value, name, (css) => decl(decl(css, ['--knob'], () => color), ['--knob-mark'], () => mark));
+}
+
 /** Ubuntu's dock in the middle of its edge, 10 px from it, round, no longer than what's in it. */
 const DOCKED = '.arcadia.ubuntu:not([data-sidebar="hidden"],[data-sidebar="peek"])';
 const FLOATING = `${DOCKED}{--u-dock:calc(var(--k-tile) + 18px);--u-dock-in:calc(var(--k-tile) + 8px)}${DOCKED} .margin-sidebar>.dock{left:10px;top:calc(50% + var(--k-strip) / 2);bottom:auto;width:var(--u-dock-in);max-height:calc(100% - var(--k-strip) - 20px);translate:0 -50%;border:0;border-radius:22px}`

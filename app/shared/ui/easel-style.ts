@@ -44,6 +44,7 @@ const LOOK_PANELS: Readonly<Record<string, string>> = {
   dots: "--m-paper:light-dark(#f4f4f5,#0a0a0b);--m-ink:light-dark(#0b0b0c,#f2f2f3);--m-surface:light-dark(#fff,#141416);--m-key:light-dark(#0b0b0c,#f2f2f3);--m-r:22px;--m-edge:1px solid light-dark(#cfcfd4,#2f2f33);--m-lift:none;font-family:'Hanken Grotesk',Inter,system-ui,sans-serif",
   metro: "--m-paper:light-dark(#fff,#000);--m-ink:light-dark(#000,#fff);--m-surface:light-dark(#f2f2f2,#1f1f1f);--m-key:light-dark(#0050ef,#6f9dff);--m-r:0px;--m-lift:none;font-family:Selawik,'Segoe UI',system-ui,sans-serif",
   omarchy: "--m-paper:light-dark(#fffcf0,#1a1b26);--m-ink:light-dark(#110f0f,#aab1d6);--m-surface:light-dark(#f5f3e7,#20212d);--m-key:light-dark(#215ea6,#7ba2f7);--m-r:0px;--m-lift:none;font-family:'JetBrains Mono',ui-monospace,Menlo,monospace",
+  'teenage-engineering': "--m-paper:light-dark(#e5e4e1,#141415);--m-ink:light-dark(#121114,#ededeb);--m-surface:light-dark(#f4f3f0,#202022);--m-key:light-dark(#8f3a1c,#ff8a5c);--m-r:4px;--m-edge:1px solid light-dark(#a9a7a2,#55555a);--m-lift:none;font-family:'Inter Tight',Helvetica,Arial,sans-serif",
   dos: '--m-surface:light-dark(#fefefe,#35363e)', // (Its look.css says the rest. Not quite white: its screens of one color paint white.)
 };
 

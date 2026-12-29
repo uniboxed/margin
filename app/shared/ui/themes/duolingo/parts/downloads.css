@@ -1,0 +1,14 @@
+/* A file coming in, at the foot of the column: a card like the player's, its glossy bar thick and green. */
+.duolingo .downloads-slot { flex: none; margin: 0; }
+@layer margin-downloads {
+  :host { color: var(--eel); font: 800 14px/18px var(--k-font); }
+  ul { gap: 6px; padding: 0 0 8px; }
+  .ui-card { border: 2px solid var(--swan); border-bottom-width: 4px; border-radius: 14px; background: var(--snow); box-shadow: none; }
+  .ui-card:hover { background: var(--polar); }
+  .ui-title { font: 800 14px/18px var(--k-font); }
+  .ui-note { color: var(--wolf); font: 700 13px/17px var(--k-font); }
+  .open { padding: 8px 10px; }
+  .bar { height: 12px; border: 0; border-radius: 6px; background: var(--swan); }
+  .bar i { border-radius: 6px; background: linear-gradient(rgb(255 255 255 / 30%), rgb(255 255 255 / 30%)) 6px 3px / calc(100% - 12px) 3px no-repeat, var(--btn); }
+  .ui-tool { width: 28px; height: 28px; border-radius: 9px; }
+}

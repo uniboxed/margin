@@ -1,0 +1,19 @@
+<!-- address: the crumbs after the space: the site, then the page's path in mono, a slash between each two; a press opens the
+     command bar. The two chevrons open the tab's menu. Copy URL and the site's tools stand after them. -->
+    <div class="address-bar">
+      <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
+        <!-- icon: search --><svg class="line-icon v-find" viewBox="0 0 16 16" aria-hidden="true"></svg>
+        <m-if test="address.host">
+          <span class="host">{{address.host}}</span>
+          <span class="v-path" aria-hidden="true"><m-for each="address.crumbs" as="c"><span class="v-part"><svg class="v-slash" viewBox="0 0 16 16"><path d="M10.5 1.5 5.5 14.5"></path></svg><span class="v-word">{{c.label}}</span></span></m-for></span>
+          <m-else><span class="host hint">Search or enter address</span></m-else>
+        </m-if>
+      </button>
+      <m-if test="address.host">
+        <button class="v-switch docked-only" aria-haspopup="menu" data-help="Tab options" aria-label="Tab options" m-action="menu.open" m-arg="tab"><svg class="v-updown" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.75 6 8 2.75 11.25 6M4.75 10 8 13.25 11.25 10"></path></svg></button>
+        <span class="address-tools">
+          <button class="address-tool" data-help="Copy URL" aria-label="Copy URL" m-action="tab.copyUrl"><!-- icon: link --><svg class="line-icon addr-link" viewBox="0 0 16 16"></svg><!-- icon: check --><svg class="line-icon copy-check" viewBox="0 0 16 16"></svg></button>
+          <button class="address-tool site" data-help="Site Boosts" aria-label="Site Boosts" m-action="boost.open"><!-- icon: boost --><svg class="line-icon addr-boost" viewBox="0 0 16 16"></svg></button>
+        </span>
+      </m-if>
+    </div>

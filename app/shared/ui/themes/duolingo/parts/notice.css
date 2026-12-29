@@ -1,0 +1,27 @@
+/* A notice: a card at the page's far top corner, a sign at its left, its answers as buttons. */
+.duolingo m-notice { color: var(--k-fg); font: 700 15px/21px var(--k-font); }
+.duolingo .notice { position: fixed; z-index: 3; top: calc(var(--card-top) + var(--m-bar-height, 0px) + 12px); right: calc(var(--card-far) + 12px); display: grid; grid-template-columns: 36px minmax(0, 1fr) 30px; gap: 0 12px; box-sizing: border-box; width: min(384px, 100vw - 24px); padding: 14px 12px 14px 14px; border: 2px solid var(--swan); border-bottom-width: 4px; border-radius: 16px; background: var(--snow); overflow-wrap: anywhere; pointer-events: auto; -webkit-font-smoothing: antialiased; }
+.arcadia.duolingo.look-lid:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .notice { top: calc(var(--card-top) + var(--k-lid) + var(--m-bar-height, 0px) + 12px); }
+.duolingo[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 12px); }
+.duolingo[m-sidebar-fixed] .notice { top: 60px; right: 12px; }
+.duolingo .d-sign { display: grid; place-items: center; width: 36px; height: 36px; }
+.duolingo .d-sign svg.k-i { width: 36px; height: 36px; }
+.duolingo .notice .text { align-self: center; min-width: 0; padding: 4px 0; text-wrap: pretty; }
+.duolingo .notice .notice-close { align-self: start; display: grid; place-items: center; box-sizing: border-box; width: 30px; height: 30px; min-height: 0; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--k-muted); }
+.duolingo .notice .notice-close svg.k-i { width: 16px; height: 16px; }
+.duolingo .notice .notice-close:hover { background: var(--k-hover); color: var(--k-fg); }
+.duolingo .notice .notice-close:active { transform: translateY(2px); }
+.duolingo .notice-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.duolingo :is(.notice-actions, .prompt-actions) button { flex: 1 1 auto; min-height: 40px; margin-bottom: 2px; padding: 8px 16px; border: 0; border-radius: 12px; background: var(--snow); box-shadow: inset 0 0 0 2px var(--swan), 0 2px 0 var(--swan); color: var(--key); font: 800 14px/20px var(--k-font); letter-spacing: .8px; text-transform: uppercase; }
+.duolingo :is(.notice-actions, .prompt-actions) button:hover { background: var(--polar); }
+.duolingo :is(.notice-actions, .prompt-actions) button:active { transform: translateY(2px); box-shadow: inset 0 0 0 2px var(--swan); }
+.duolingo :is(.notice-actions, .prompt-actions) button:is(.primary, .danger) { margin-bottom: var(--lip); background: var(--btn); box-shadow: 0 var(--lip) 0 var(--btn-lip); color: var(--on-btn); }
+.duolingo :is(.notice-actions, .prompt-actions) button.primary:hover { background: color-mix(in srgb, var(--btn) 88%, #ffffff); }
+.duolingo :is(.notice-actions, .prompt-actions) button.danger { background: var(--cardinal); box-shadow: 0 var(--lip) 0 var(--ant); color: #330000; }
+.duolingo :is(.notice-actions, .prompt-actions) button.danger:hover { background: #ff6b6b; }
+.duolingo :is(.notice-actions, .prompt-actions) button:is(.primary, .danger):active { transform: translateY(var(--lip)); box-shadow: none; }
+.duolingo :is(.notice, .prompt) button:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .duolingo .notice { transform-origin: 100% 0; animation: duolingo-pop 260ms linear; }
+  .duolingo[data-side="right"] .notice { transform-origin: 0 0; }
+}

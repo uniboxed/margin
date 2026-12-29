@@ -1,0 +1,15 @@
+/* An Easel, and their gallery: a page with its header; the tools on a card of their own at its foot. */
+@layer margin-easels {
+  .ui-bar { min-height: 44px; padding: 6px 10px; border-bottom: 1px solid var(--k-surface-line); }
+  .ui-bar .ui-field { height: 28px; min-height: 28px; font-weight: 510; }
+  /* (A note's words are dark on its own color, light or dark; a link's card keeps its stripe.) */
+  article { border-radius: 8px; }
+  article:not(.link), article:not(.link) .ui-tool { color: #24252a; }
+  article:not(.link) .ui-tool:enabled:hover { background: rgb(0 0 0 / 10%); color: #24252a; }
+  article.link { border-top: 3px solid var(--m-stripe); }
+  .more > div { gap: 0; padding: 5px; border: 0; border-radius: 10px; background: var(--k-surface); box-shadow: var(--k-shadow); }
+  .more .ui-button { height: 28px; min-height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: none; box-shadow: none; font-size: 13px; font-weight: 450; }
+  .more .ui-button:enabled:hover { background: var(--k-select); }
+  nav { gap: 1px; padding: 5px; border: 0; border-radius: 12px; background: var(--k-surface); box-shadow: var(--k-shadow); }
+  nav .ui-tool { height: 28px; min-height: 28px; border-radius: 7px; font-size: 13px; font-weight: 450; }
+}

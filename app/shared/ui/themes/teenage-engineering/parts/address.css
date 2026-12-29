@@ -1,0 +1,60 @@
+/* The display: black glass, flush with the tiles. */
+.teenage-engineering .margin-sidebar .address-bar { position: relative; flex: none; height: 88px; background: var(--glass); box-shadow: var(--tile); color: var(--glass-ink); }
+.teenage-engineering .margin-sidebar .address-bar:has(m-site-tools) { --tools-width: 26px; }
+.teenage-engineering .margin-sidebar .address-bar:has(m-site-tools > button:nth-child(2)) { --tools-width: 52px; }
+.teenage-engineering .margin-sidebar .address-bar:has(m-site-tools > button:nth-child(3)) { --tools-width: 78px; }
+.teenage-engineering .margin-sidebar .address { position: relative; display: flex; flex-direction: column; align-items: stretch; box-sizing: border-box; width: 100%; height: 100%; padding: 9px 12px 0; background: none; color: inherit; text-align: left; overflow: hidden; }
+.teenage-engineering .margin-sidebar .address-bar::after { content: ""; position: absolute; inset: 0; box-shadow: var(--glass-edge); pointer-events: none; }
+.teenage-engineering .margin-sidebar .address:hover { background: var(--glass-hover); }
+.teenage-engineering .margin-sidebar .address:active { background: var(--glass-hover); }
+.teenage-engineering .margin-sidebar .address:focus-visible { outline: 2px solid var(--glass-lit); outline-offset: -3px; }
+.teenage-engineering .te-status { display: flex; align-items: center; gap: 7px; height: 13px; color: var(--glass-dim); font: 500 11px/13px var(--tech); white-space: nowrap; }
+.teenage-engineering .te-lamp { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #4a494f; }
+.teenage-engineering.loading .te-lamp { background: #58a6ff; }
+.teenage-engineering .te-day { flex: 1; min-width: 0; overflow: hidden; }
+.teenage-engineering .te-time { flex: none; color: var(--glass-ink); font: 10.5px/13px var(--seg); }
+.teenage-engineering .te-page { display: block; min-height: 21px; margin-top: 7px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; font-weight: 300; line-height: 21px; }
+.teenage-engineering .margin-sidebar .address .host { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--glass-dim); font: 500 12px/16px var(--tech); }
+.teenage-engineering .margin-sidebar .address .hint { color: var(--glass-ink); font: 400 13px/16px var(--k-font); }
+/* (Nothing open: a block that waits for a letter.) */
+.teenage-engineering .te-caret { display: block; width: 9px; height: 16px; margin-top: 2px; background: var(--glass-lit); }
+/* The scale: a tick every 6, a longer one every 30; the needle stands at its start. */
+.teenage-engineering .te-scale { position: absolute; left: 12px; right: 12px; bottom: 6px; height: 7px; overflow: hidden; background: linear-gradient(90deg, var(--glass-tick) 1px, transparent 1px) 0 100% / 30px 7px repeat-x, linear-gradient(90deg, var(--glass-tick-2) 1px, transparent 1px) 0 100% / 6px 4px repeat-x; }
+.teenage-engineering .te-scale i { position: absolute; left: 0; right: 0; top: 0; height: 7px; background: linear-gradient(var(--glass-lit), var(--glass-lit)) 0 0 / 2px 7px no-repeat; }
+@media (prefers-reduced-motion: no-preference) {
+  .teenage-engineering.loading .te-lamp { animation: teenage-engineering-lamp 900ms linear infinite; }
+  .teenage-engineering.loading .te-scale i { animation: teenage-engineering-run 1.4s cubic-bezier(.4, 0, .6, 1) infinite; }
+}
+/* What's done with it, on the address's own line. */
+.teenage-engineering .margin-sidebar .address-tools { position: absolute; z-index: 1; top: 48px; right: 8px; display: flex; visibility: hidden; }
+.teenage-engineering .margin-sidebar .address-bar:is(:hover, :focus-within) .address-tools { visibility: visible; }
+.teenage-engineering .margin-sidebar .address-bar:is(:hover, :focus-within) .address .host:not(.hint) { margin-right: 52px; }
+.teenage-engineering .margin-sidebar .address-tool { position: relative; display: grid; place-items: center; width: 26px; height: 24px; padding: 0; border-radius: 3px; background: none; color: var(--glass-ink); }
+.teenage-engineering .margin-sidebar .address-tool:hover { background: var(--glass-ink); color: var(--glass); }
+.teenage-engineering .margin-sidebar .address-tool:active { background: var(--on); color: var(--on-ink); }
+.teenage-engineering .margin-sidebar .address-tool:focus-visible { outline: 2px solid var(--glass-lit); outline-offset: -2px; }
+.teenage-engineering .margin-sidebar .address-tool svg.k-i { width: 18px; height: 18px; opacity: 1; }
+/* Copied: a tick in the link's place for a moment. */
+.teenage-engineering .margin-sidebar .address-tool svg.k-copied { position: absolute; inset: 0; margin: auto; }
+.teenage-engineering .margin-sidebar .address-tool svg.k-copied, .teenage-engineering .margin-sidebar .address-tool[m-copied] svg.addr-link { opacity: 0; animation: none; }
+.teenage-engineering .margin-sidebar .address-tool[m-copied] svg.k-copied { opacity: 1; animation: none; }
+/* (Margin's own for the site: they stay.) */
+.teenage-engineering .margin-sidebar .address-bar m-site-tools { z-index: 1; top: 48px; right: 8px; height: 24px; transform: none; color: var(--glass-dim); }
+.teenage-engineering .margin-sidebar m-site-tools button { width: 26px; height: 24px; border-radius: 3px; }
+.teenage-engineering .margin-sidebar m-site-tools button svg.k-i { width: 18px; height: 18px; }
+.teenage-engineering .margin-sidebar m-site-tools button:hover { background: var(--glass-ink); color: var(--glass); }
+.teenage-engineering m-site-tools button:is([aria-expanded=true], [aria-busy=true]) { background: var(--on); color: var(--on-ink); }
+.teenage-engineering .margin-sidebar m-site-tools button:focus-visible { outline: 2px solid var(--glass-lit); outline-offset: -2px; }
+.teenage-engineering m-site-tools [data-tool=controls] svg { opacity: 1; }
+.teenage-engineering[m-site-tools] .margin-sidebar .address .host:not(.hint) { margin-right: var(--tools-width); }
+.teenage-engineering[m-site-tools] .margin-sidebar .address-bar:is(:hover, :focus-within) .address .host:not(.hint) { margin-right: calc(var(--tools-width) + 26px); }
+.teenage-engineering[m-site-tools] .margin-sidebar .address-tools { right: calc(var(--tools-width) + 8px); }
+.teenage-engineering[m-site-tools] .address-tool.site { display: none; }
+.teenage-engineering.creating .margin-sidebar .address-bar { display: none; }
+@media (max-height: 520px) {
+  .teenage-engineering .margin-sidebar .address-bar { height: 62px; }
+  .teenage-engineering .te-status, .teenage-engineering .te-scale { display: none; }
+  .teenage-engineering .te-page { margin-top: 0; }
+  .teenage-engineering .margin-sidebar .address-bar :is(.address-tools, m-site-tools) { top: 31px; }
+}
+@container te (max-width: 220px) { .teenage-engineering .te-day { visibility: hidden; } }

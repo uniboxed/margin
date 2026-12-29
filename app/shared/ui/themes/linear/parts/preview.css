@@ -1,0 +1,64 @@
+/* A link's preview: a panel over the page, with the header every page has. */
+.linear .preview-slot { position: fixed; left: var(--m-page-left, 0px); top: calc(var(--m-page-top, 0px) - var(--m-bar-height, 0px)); right: var(--m-page-right, 0px); bottom: var(--m-page-bottom, 0px); z-index: 50; overflow: hidden; border-radius: var(--k-corners); pointer-events: none; --preview-dim: light-dark(rgb(20 20 24 / 26%), rgb(0 0 0 / 56%)); }
+.linear .preview-backdrop { position: absolute; inset: var(--m-bar-height, 0px) 0 0; font: 450 13px/18px var(--k-font); pointer-events: none; -webkit-font-smoothing: antialiased; }
+.linear .preview-backdrop > .preview-scrim { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; pointer-events: none; }
+.linear .preview-backdrop:is(.loading, .quick-tab) > .preview-scrim, .linear .preview-backdrop > .preview-scrim.over { pointer-events: auto; }
+.linear .preview-backdrop > .preview-scrim.over { inset: calc(-1 * var(--m-bar-height, 0px)) 0 auto; height: var(--m-bar-height, 0px); }
+.linear :is(.preview-dim, .preview-card) { position: absolute; left: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); right: round(down, clamp(0px, 8%, calc(50% - 210px)), 1px); top: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); bottom: round(down, clamp(0px, 7%, calc(50% - 186px)), 1px); border-radius: 12px; }
+.linear .preview-dim { box-shadow: 0 0 0 100vmax var(--preview-dim); pointer-events: none; animation: linear-fade 130ms var(--quad) both; }
+.linear .preview-backdrop.closing .preview-dim { animation: linear-out 130ms var(--quad) both; }
+.linear .preview-card { display: flex; flex-direction: column; overflow: hidden; background: transparent; color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line), 0 16px 70px rgb(0 0 0 / 40%); pointer-events: none; transform-origin: 50% 40%; animation: linear-preview-in 140ms var(--quart) both; }
+.linear .preview-backdrop.closing .preview-card { animation: linear-preview-out 130ms var(--quad) both; }
+/* (52: all of the toolbar the window under it has of its own.) */
+.linear .preview-bar { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 52px; padding: 0 8px; border-bottom: 1px solid var(--k-surface-line); background: var(--k-surface); pointer-events: auto; }
+.linear .preview-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 28px; height: 28px; padding: 0; border-radius: 7px; color: var(--k-surface-muted); font: 510 13px/18px var(--k-font); }
+.linear .preview-btn:hover { background: var(--ln-soft); color: var(--k-surface-fg); }
+.linear .preview-btn:active { background: var(--ln-soft-hover); }
+.linear .preview-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: -1px; }
+.arcadia.linear .preview-btn svg.k-i { width: 16px; height: 16px; }
+.linear .preview-btn.primary { width: auto; margin: 0 2px 0 6px; padding: 0 12px; border-radius: 14px; background: var(--ln-invert); color: var(--ln-on-invert); }
+.linear .preview-btn.primary:hover { background: var(--ln-invert-hover); }
+.linear .preview-btn.primary:active { background: var(--ln-invert-press); }
+.linear .preview-host { flex: 1 1 0; min-width: 0; padding: 0 8px; overflow: hidden; font-weight: 510; white-space: nowrap; text-overflow: ellipsis; }
+.linear .preview-field { flex: 1 1 0; box-sizing: border-box; min-width: 0; height: 40px; padding: 0 8px; border: 0; outline: none; background: none; color: inherit; caret-color: var(--ring); font: 400 17px/24px var(--k-font); }
+.linear .preview-field::placeholder { color: var(--ln-place); opacity: 1; }
+.linear .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
+.linear .preview-backdrop.ready .preview-page { transition: background-color 100ms var(--quad); } /* (the cover, off the window that came) */
+.linear .preview-backdrop:not(.ready) .preview-page { background: var(--k-page); pointer-events: auto; }
+.linear .preview-backdrop.loading .preview-page::before { content: ""; position: absolute; left: calc(50% - 14px); top: calc(50% - 14px); box-sizing: border-box; width: 28px; height: 28px; border: 2.5px solid var(--ln-front); border-radius: 50%; }
+.linear .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: calc(50% - 8px); top: calc(50% - 8px); width: 16px; height: 16px; border-radius: 50%; background: conic-gradient(var(--ln-front) 25%, transparent 0); animation: linear-turn 1200ms steps(4, end) infinite; }
+.linear .preview-backdrop.morphing .preview-page::before, .linear .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
+/* Quick Tab: the command bar's field, and what it finds under it. */
+.linear .preview-backdrop.quick-tab .preview-page { display: none; }
+.linear .preview-backdrop.quick-tab :is(.preview-dim, .preview-card) { bottom: auto; height: 52px; }
+.linear .preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; }
+.linear .preview-backdrop.quick-tab .preview-bar { height: 52px; gap: 8px; padding: 0 12px 0 10px; }
+.linear .preview-backdrop.quick-tab .preview-bar:last-of-type { border-bottom: 0; }
+.linear .quick-options { padding: 6px; overflow-y: auto; border-top: 0; background: var(--k-surface); pointer-events: auto; }
+.linear .quick-option { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: 36px; padding: 0 10px; border-radius: 7px; color: light-dark(#3c4149, #d0d6e0); text-align: left; }
+.linear .quick-option:is(:hover, .chosen) { background: var(--k-select); color: var(--k-surface-fg); }
+.linear .quick-option:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.linear .quick-option img, .linear .quick-letter { flex: none; width: 16px; height: 16px; border-radius: 4px; font-size: 11px; font-weight: 590; line-height: 16px; text-align: center; }
+.linear .quick-letter { background: var(--ln-soft-hover); }
+.linear :is(.quick-name, .quick-site) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.linear :is(.quick-site, .quick-source) { color: var(--k-surface-muted); font-size: 12px; }
+.linear .quick-source { flex: none; margin-left: auto; padding: 0 8px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--k-surface-line); font-size: 11.5px; line-height: 20px; }
+/* No header of its own (the app hides the window's): its buttons beside the card. */
+.linear .preview-backdrop.bare > :is(.preview-dim, .preview-card) { left: round(down, clamp(10px, calc(100% - 478px), 9.5%), 1px); right: var(--beside); top: calc(10px - var(--m-bar-height, 0px)); bottom: 10px; }
+/* Growing out of its link, whichever card it is: the whole page dimmed, its header with it. */
+.linear .preview-backdrop.morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; border-radius: 0; box-shadow: none; background: var(--preview-dim); }
+.linear .preview-tools { position: absolute; left: calc(100% - var(--beside) + 13px); top: calc(18px - var(--m-bar-height, 0px)); display: grid; gap: 8px; animation: linear-fade 130ms var(--quad) both; }
+/* (Closing over its page: that page's own color, or a dark one turns light for that moment.) */
+.arcadia.linear .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--k-page)); }
+.linear .preview-backdrop:is(.morphing, .closing) .preview-tools { opacity: 0; animation: none; }
+.linear .preview-round { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; background: var(--k-surface); color: var(--k-surface-fg); box-shadow: 0 0 0 1px var(--k-surface-line), 0 2px 8px rgb(0 0 0 / 20%); pointer-events: auto; }
+.linear .preview-round:hover { background: var(--k-select); }
+.linear .preview-round:active { background: var(--ln-key-press); }
+.linear .preview-round:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.arcadia.linear .preview-round svg.k-i { width: 16px; height: 16px; }
+@media (max-width: 530px) { .linear .preview-bar { gap: 0; padding: 0 6px; } }
+/* (Its motions end in the names Margin's own card has, which the tests go by.) */
+@keyframes linear-preview-in { from { opacity: 0; transform: scale(.97); } }
+@keyframes linear-preview-out { to { opacity: 0; } }
+@keyframes linear-preview-fade-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .linear .preview-card { animation-name: linear-preview-fade-in; } .linear .preview-backdrop.ready .preview-page { transition: none; } .linear .preview-backdrop.loading .preview-page::after { animation: none; } }

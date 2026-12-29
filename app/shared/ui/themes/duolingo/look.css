@@ -1,31 +1,199 @@
-/* Duolingo's look on Arcadia's window (looks/base.css): its colours, type and corners. */
+/* Duolingo, after its app and its site (DESIGN.md): white ground, lines 2 px thick, and things to press that stand on an
+   edge of their own and sink onto it. No shadow, no gradient. A color with words on it has them in its own deepest shade,
+   as its dark mode does (white on its green can't be read). Every part but the page's own card is its own (parts/); here are the values they share. */
 .arcadia.duolingo {
+  --m-own-top: 1; --m-own-top-hidden: 1;
   --space-default: #58cc02;
+  /* Its named colors, light and dark. */
+  --snow: light-dark(#ffffff, #131f24);
+  --polar: light-dark(#f7f7f7, #202f36);
+  --swan: light-dark(#e5e5e5, #37464f);
+  --hare: light-dark(#afafaf, #52656d);
+  --wolf: light-dark(#6b6b6b, #b4c5cf);
+  --eel: light-dark(#4b4b4b, #f1f7fb);
+  --owl: light-dark(#58cc02, #93d333);
+  --frog: light-dark(#58a700, #79b933);
+  --macaw: light-dark(#1cb0f6, #49c0f8);
+  --whale: #1899d6;
+  --cardinal: light-dark(#ff4b4b, #ee5555);
+  --ant: light-dark(#ea2b2b, #d84848);
+  --bee: #ffc800;
+  --camel: #e7a601;
+  --fox: light-dark(#ff9600, #ffab33);
+  --guinea: light-dark(#cd7900, #d79433);
+  --beetle: #ce82ff;
+  --betta: #a568cc;
+  /* The two answers: right and wrong. */
+  --right: light-dark(#d7ffb8, #202f36);
+  --right-ink: light-dark(#356e00, #93d333);
+  --wrong: light-dark(#ffdfe0, #202f36);
+  --wrong-ink: light-dark(#c01818, #ff7d7d);
+  /* The main button, its edge, its letters. */
+  --btn: var(--owl);
+  --btn-lip: var(--frog);
+  --on-btn: light-dark(#143300, #131f24);
+  /* What's chosen: pale blue in a blue line, blue words. */
+  --pick: light-dark(color-mix(in srgb, var(--accent) 15%, #ffffff), color-mix(in srgb, var(--accent) 10%, #202f36));
+  --pick-line: light-dark(color-mix(in srgb, var(--accent) 55%, #ffffff), color-mix(in srgb, var(--accent) 58%, #131f24));
+  --key: light-dark(#0d6ea0, #5fcbff);
+  --ring: light-dark(#1899d6, #49c0f8);
+  --lip: 4px;
+  /* (A list's arrow and a box's tick: one gray and one white that hold on both grounds.) */
+  --arrow: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyNCAyNCcgZmlsbD0nbm9uZScgc3Ryb2tlPScjN2M4YTkyJyBzdHJva2Utd2lkdGg9JzMuNCcgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJyBzdHJva2UtbGluZWpvaW49J3JvdW5kJz48cGF0aCBkPSdNNiA5LjUgMTIgMTUuNSAxOCA5LjUnLz48L3N2Zz4=);
+  --tick: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyNCAyNCcgZmlsbD0nbm9uZScgc3Ryb2tlPSd3aGl0ZScgc3Ryb2tlLXdpZHRoPSc0LjQnIHN0cm9rZS1saW5lY2FwPSdyb3VuZCcgc3Ryb2tlLWxpbmVqb2luPSdyb3VuZCc+PHBhdGggZD0nTTUgMTIuOCAxMCAxNy41IDE5IDcnLz48L3N2Zz4=);
+  --line: 2px solid var(--swan);
+  --pop: cubic-bezier(.35, 1.8, .35, .83);
+  --slide: cubic-bezier(.22, 1, .36, 1);
   --k-font: 'Nunito', 'SF Pro Rounded', ui-rounded, system-ui, sans-serif;
   --k-tint: 0%;
   --k-base-light: #ffffff;
   --k-base-dark: #131f24;
   --k-own: 0%;
-  --k-accent: light-dark(#1273a3, #5fcbff);
-  --k-fg: light-dark(#3c3c3c, #f1f7fb);
-  --k-muted: light-dark(#6b6b6b, #a3b7c1);
-  --k-hover: color-mix(in srgb, var(--k-fg) 7%, transparent);
-  --k-active: color-mix(in srgb, var(--k-fg) 12%, transparent);
-  --k-behind: color-mix(in srgb, var(--k-fg) 5%, transparent);
-  --k-line: light-dark(#e5e5e5, #37464f);
-  --k-field: light-dark(#ffffff, #1a2a31);
-  --k-field-hover: light-dark(#ffffff, #1a2a31);
-  --k-surface: light-dark(#ffffff, #1a2a31);
-  --k-surface-fg: light-dark(#3c3c3c, #f1f7fb);
-  --k-surface-muted: light-dark(#6b6b6b, #a3b7c1);
-  --k-select: light-dark(#1273a3, #5fcbff);
-  --k-select-fg: light-dark(#ffffff, #101012);
-  --k-page: light-dark(#ffffff, #131f24);
-  --k-page-card: light-dark(#ffffff, #1a2a31);
-  --k-shadow: 0 0 0 1px var(--k-line), 0 6px 18px rgb(0 0 0 / 12%);
-  --k-r: 12px;
+  --k-accent: light-dark(#1cb0f6, #49c0f8);
+  --k-fg: var(--eel);
+  --k-muted: var(--wolf);
+  --k-hover: var(--polar);
+  --k-press: var(--swan);
+  --k-active: var(--pick);
+  --k-active-fg: var(--key);
+  --k-behind: var(--polar);
+  --k-line: var(--swan);
+  --k-field: var(--polar);
+  --k-field-hover: var(--polar);
+  --k-surface: var(--snow);
+  --k-surface-fg: var(--eel);
+  --k-surface-muted: var(--wolf);
+  --k-surface-line: var(--swan);
+  --k-select: var(--polar);
+  --k-select-fg: var(--eel);
+  --k-page: var(--snow);
+  --k-page-card: var(--snow);
+  --k-shadow: 0 var(--lip) 0 var(--swan);
+  --k-row: 34px;
+  --k-gap: 1px;
+  --k-row-pad: 10px;
+  --k-icon: 20px;
+  --k-icon-gap: 11px;
+  --k-mark: 22px;
+  --k-mark-s: 14px;
+  --k-mark-menu: 22px;
+  --k-size: 15px;
+  --k-weight: 700;
+  --k-active-weight: 800;
+  --k-tile: 44px;
+  --k-tile-gap: 8px;
+  --k-r: 11px;
   --k-r-field: 12px;
   --k-r-card: 16px;
-  --own-paper: light-dark(#ffffff, #131f24); --own-ink: light-dark(#3c3c3c, #f1f7fb); --own-surface: light-dark(#ffffff, #1a2a31); --own-line: light-dark(#e5e5e5, #37464f);
-  --own-key: light-dark(#1273a3, #5fcbff); --own-r: 16px; --own-font: 'Nunito', 'SF Pro Rounded', ui-rounded, system-ui, sans-serif;
+  --k-lid: 56px;
+  --frame-inset: 10px;
+  --frame-radius: 16px;
+  --float-inset: 8px;
+  --float-radius: 16px;
+  --pad: 14px;
+  --pane-shadow: 0 0 0 2px var(--swan);
+}
+@supports (color: oklch(from red l c h)) {
+  .arcadia.duolingo { --key: light-dark(oklch(from var(--accent) min(l, .5) c h), oklch(from var(--accent) max(l, .79) c h)); --ring: light-dark(oklch(from var(--accent) min(l, .62) c h), oklch(from var(--accent) max(l, .7) c h)); }
+}
+@media (prefers-contrast: more) {
+  .arcadia.duolingo { --swan: light-dark(#8a8a8a, #8ba0ab); --wolf: light-dark(#4b4b4b, #dce6ec); --eel: light-dark(#1f1f1f, #ffffff); --hare: light-dark(#6b6b6b, #b4c5cf); --pick-line: var(--key); --ring: var(--key); }
+}
+
+/* The page: a card in a thick line, its lower edge thicker, as everything here that has one. */
+.duolingo .card-edge { box-shadow: 0 0 0 2px var(--swan), 0 var(--lip) 0 var(--swan); }
+.arcadia.duolingo:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: none; }
+.duolingo .page[m-resize-clipped]::after { box-shadow: 0 0 0 2px var(--swan); }
+
+@keyframes duolingo-shown { from { visibility: hidden; } }
+@keyframes duolingo-in { from { opacity: 0; } }
+/* (Its pops: a little too large, then right. The steps are its own curve written out, so the engine can run them.) */
+@keyframes duolingo-pop { 0% { transform: scale(.86); opacity: 0; } 55% { transform: scale(1.03); opacity: 1; } 78% { transform: scale(.992); } 100% { transform: none; } }
+@keyframes duolingo-rise { from { transform: translateY(105%); } to { transform: none; } }
+
+/* A button: a color standing on its edge. Pressed, it goes down onto it at once. (`.d-btn` in the parts; `--b`, `--bl`, `--bi`
+   its color, its edge, its letters.) */
+.duolingo .d-btn { --b: var(--btn); --bl: var(--btn-lip); --bi: var(--on-btn); position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; height: 42px; margin: 0 0 var(--lip); padding: 0 18px; border: 0; border-radius: 12px; background: var(--b); box-shadow: 0 var(--lip) 0 var(--bl); color: var(--bi); font: 800 15px/18px var(--k-font); letter-spacing: .8px; text-transform: uppercase; white-space: nowrap; outline: none; }
+.duolingo .d-btn:hover { background: color-mix(in srgb, var(--b) 88%, #ffffff); }
+.duolingo .d-btn.plain { --bl: var(--swan); --bi: var(--key); background: var(--snow); box-shadow: inset 0 0 0 2px var(--swan), 0 2px 0 var(--swan); }
+.duolingo .d-btn.plain:hover { background: var(--polar); }
+.duolingo .d-btn:is(:active, .m-pressed) { transform: translateY(var(--lip)); box-shadow: none; }
+.duolingo .d-btn.plain:is(:active, .m-pressed) { transform: translateY(2px); box-shadow: inset 0 0 0 2px var(--swan); }
+.duolingo .d-btn:is(:disabled, [aria-disabled="true"]) { background: var(--swan); color: light-dark(#6b6b6b, #b4c5cf); box-shadow: none; transform: translateY(var(--lip)); }
+.duolingo .d-btn:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }
+
+/* What Margin draws itself (themes/README.md). What only one of them has is in parts/, in a file by its name. */
+.arcadia.duolingo {
+  --own-paper: var(--snow);
+  --own-ink: var(--eel);
+  --own-line: var(--swan);
+  --own-surface: var(--snow);
+  --own-key: var(--key);
+  --own-on-key: light-dark(#ffffff, #131f24);
+  --own-lift: 0 4px 0 var(--swan);
+  --own-r: 16px;
+  --own-edge: 2px solid var(--swan);
+  --own-font: var(--k-font);
+  --own-button: var(--snow);
+  --own-on-button: var(--key);
+  --own-main: var(--btn);
+  --own-on-main: var(--on-btn);
+  --own-button-r: 12px;
+  --own-button-edge: 2px solid var(--swan);
+  --own-bar: var(--snow);
+  --own-on-bar: var(--eel);
+}
+
+@layer margin-controls {
+  ::selection { background: light-dark(#ade2ff, #1f5a78); color: var(--eel); }
+  input, textarea { caret-color: var(--accent); }
+  select { appearance: none; min-height: 38px; padding: 0 36px 0 12px; border: 2px solid var(--swan); border-radius: 12px; background: var(--arrow) right 10px center / 18px 18px no-repeat, var(--polar); color: var(--eel); font-weight: 700; }
+  select:hover { background: var(--arrow) right 10px center / 18px 18px no-repeat, light-dark(#f0f0f0, #2a3a42); }
+  input[type="checkbox"] { appearance: none; flex: none; position: relative; width: 24px; height: 24px; margin: 0; padding: 0; border: 2px solid var(--swan); border-radius: 8px; background: var(--snow); box-shadow: 0 2px 0 var(--swan); }
+  input[type="checkbox"]:hover { background: var(--polar); }
+  input[type="checkbox"]::after { content: none; }
+  input[type="checkbox"]:active { transform: translateY(2px); box-shadow: none; }
+  input[type="checkbox"]:checked { border-color: #1482b8; background: var(--tick) center / 18px 18px no-repeat, #1482b8; box-shadow: 0 2px 0 #0f6690; }
+  input[type="range"] { appearance: none; height: 28px; background: linear-gradient(var(--swan), var(--swan)) center / 100% 12px no-repeat; border-radius: 6px; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 26px; height: 24px; margin-bottom: 4px; border: 2px solid var(--pick-line); border-radius: 50%; background: var(--snow); box-shadow: 0 4px 0 var(--pick-line); }
+  ::-webkit-scrollbar { width: 12px; height: 12px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: none; }
+  ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 6px; background: var(--hare) padding-box; }
+}
+@layer margin-panels {
+  .ui-window { border: 2px solid var(--swan); border-bottom-width: 6px; border-radius: 16px; background: var(--snow); color: var(--eel); box-shadow: none; font: 700 15px/20px var(--k-font); }
+  .ui-bar { min-height: 48px; padding: 0 14px; border: 0; border-bottom: 2px solid var(--swan); border-radius: 0; background: var(--snow); color: var(--eel); }
+  .ui-title { color: inherit; font: 800 18px/24px var(--k-font); letter-spacing: 0; }
+  .ui-heading { color: var(--wolf); font: 800 15px/20px var(--k-font); letter-spacing: 0; opacity: 1; }
+  .ui-button { min-height: 38px; margin-bottom: 2px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--snow); color: var(--key); font: 800 13px/18px var(--k-font); letter-spacing: .6px; text-transform: uppercase; box-shadow: inset 0 0 0 2px var(--swan), 0 2px 0 var(--swan); }
+  .ui-button:enabled:hover { background: var(--polar); color: var(--key); }
+  .ui-button:enabled:active { transform: translateY(2px); box-shadow: inset 0 0 0 2px var(--swan); }
+  .ui-button.ui-on { background: var(--pick); color: var(--key); box-shadow: inset 0 0 0 2px var(--pick-line); }
+  .ui-main { margin-bottom: 4px; background: var(--btn); color: var(--on-btn); box-shadow: 0 4px 0 var(--btn-lip); }
+  .ui-main:enabled:hover { background: color-mix(in srgb, var(--btn) 88%, #ffffff); color: var(--on-btn); }
+  .ui-main:enabled:active { transform: translateY(4px); box-shadow: none; }
+  .ui-danger, .ui-danger:enabled:hover { color: var(--wrong-ink); }
+  .ui-button:disabled { opacity: 1; background: var(--swan); color: light-dark(#6b6b6b, #b4c5cf); box-shadow: none; }
+  .ui-tool, .ui-close { border-radius: 10px; background: none; color: var(--wolf); }
+  .ui-tool:enabled:hover, .ui-close:hover { background: var(--polar); color: var(--eel); }
+  .ui-tool:enabled:active, .ui-close:active { background: var(--swan); transform: translateY(2px); }
+  .ui-tool:disabled { opacity: .5; background: none; color: var(--wolf); }
+  .ui-link { color: var(--key); font-weight: 800; text-decoration: none; }
+  .ui-link:hover { color: var(--key); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  /* A few to choose one of: boxes side by side, the chosen one blue. */
+  .ui-tabs { gap: 6px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .ui-tab { min-height: 34px; margin: 0; padding: 0 12px; border: 0; border-radius: 10px; background: var(--snow); color: var(--eel); box-shadow: inset 0 0 0 2px var(--swan); font: 800 14px/18px var(--k-font); letter-spacing: 0; text-transform: none; }
+  .ui-tab:hover, .ui-tab:enabled:hover { background: var(--polar); color: var(--eel); }
+  .ui-tab:active, .ui-tab:enabled:active { transform: translateY(2px); box-shadow: inset 0 0 0 2px var(--swan); }
+  .ui-tab.ui-on, .ui-tab.ui-on:enabled:hover { background: var(--pick); color: var(--key); box-shadow: inset 0 0 0 2px var(--pick-line); }
+  .ui-field { min-height: 40px; padding: 0 12px; border: 2px solid var(--swan); border-radius: 12px; background: var(--polar); color: var(--eel); font: 700 15px/20px var(--k-font); box-shadow: none; }
+  .ui-field:is(:focus, :focus-visible) { border-color: var(--pick-line); outline: none; box-shadow: none; }
+  .ui-field::placeholder { color: var(--wolf); opacity: 1; }
+  .ui-row { border-radius: 12px; }
+  .ui-row:hover { background: var(--polar); }
+  .ui-row.ui-on { background: var(--pick); color: var(--key); }
+  .ui-card { border: 2px solid var(--swan); border-radius: 14px; background: var(--snow); box-shadow: none; }
+  .ui-note { color: var(--wolf); font-size: 14px; font-weight: 700; opacity: 1; }
+  .ui-foot { border: 0; }
+  .ui-button:focus-visible, .ui-tool:focus-visible, .ui-close:focus-visible, .ui-tab:focus-visible, .ui-row:focus-visible, .ui-link:focus-visible, .ui-card:focus-visible { outline: 3px solid var(--key); outline-offset: 0; }
 }

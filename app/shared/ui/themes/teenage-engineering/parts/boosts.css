@@ -1,0 +1,44 @@
+/* The Boost editor: a pocket instrument of its own, its dials on glass, its choices keys. */
+@layer margin-boosts {
+  .editor .ui-window, .ui-window.editor { background: var(--face); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--seam), 0 12px 34px light-dark(rgb(0 0 0 / 24%), rgb(0 0 0 / 60%)); }
+  .editor .ui-bar { min-height: 42px; border-bottom: 1px solid var(--seam); background: none; }
+  .ui-bar .ui-button:not(.ui-main) { min-height: 28px; padding: 0 11px; border: 0; border-radius: 4px; background: var(--key); box-shadow: var(--up); color: var(--k-fg); }
+  .ui-bar .ui-button:not(.ui-main):hover { background: var(--key-hover); }
+  .ui-bar { min-height: 46px; padding-top: 7px; padding-bottom: 7px; }
+  .ui-tab { min-height: 28px; padding: 0 11px; border-radius: 4px; background: var(--key); box-shadow: var(--up); color: var(--k-fg); font-weight: 420; }
+  .ui-tab:hover { background: var(--key-hover); }
+  .ui-tab.ui-on { background: var(--pad-key); box-shadow: var(--pad-down); color: var(--pad-ink); }
+  aside .ui-field { min-height: 32px; border: 0; border-radius: 4px; background: var(--k-field); box-shadow: var(--down); }
+  .editor .ui-title { font: 550 13px/18px var(--k-font); }
+  .editor article { border: 0; border-radius: 4px; background: linear-gradient(var(--glass-off) 1px, transparent 1px) 0 0 / 12px 12px, linear-gradient(90deg, var(--glass-off) 1px, transparent 1px) 0 0 / 12px 12px, var(--glass); box-shadow: var(--glass-edge); color: var(--glass-ink); }
+  .editor .well { height: 32px; border: 0; border-radius: 4px; background: var(--key); box-shadow: var(--up); font: 420 13px/18px var(--k-font); }
+  .editor .well:hover { background: var(--key-hover); }
+  .editor .well.on { background: var(--pad-key); box-shadow: var(--pad-down); color: var(--pad-ink); }
+  .editor .samples { gap: 4px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  .editor .samples .ui-tab { min-height: 28px; padding: 0 6px; border-radius: 4px; background: var(--key); box-shadow: var(--up); }
+  .editor .samples .ui-tab.ui-on { background: var(--pad-key); box-shadow: var(--pad-down); color: var(--pad-ink); }
+  .editor .tones .ui-tab.ui-on { background: none; box-shadow: inset 0 0 0 1.5px var(--k-fg); }
+  .editor .samples.tones { gap: 0; }
+  .editor .samples.tones .ui-tab { align-self: center; min-width: 21px; height: 24px; min-height: 24px; padding: 0; background: none; box-shadow: none; }
+  .editor .samples.tones .ui-tab.ui-on { box-shadow: inset 0 0 0 1.5px var(--k-fg); }
+  .editor .tones i { border-radius: 50%; }
+  .editor .ui-foot { margin: 0; padding: 7px; border-radius: 0; background: var(--face); box-shadow: 0 -1px 0 var(--seam); }
+  .editor .ui-foot .ui-button { min-height: 30px; padding: 0 10px; border-radius: 4px; }
+  .editor .field { overflow: visible; }
+  .editor .field .ui-select { height: 30px; padding: 0 24px 0 9px; border: 0; border-radius: 4px; opacity: 1; background-color: var(--key); box-shadow: var(--up); color: var(--k-fg); }
+  .editor .field .ui-select:hover { background-color: var(--key-hover); }
+  .editor .tools .ui-button { background: var(--key); box-shadow: var(--up);  min-height: 30px; padding: 0 8px; border-radius: 4px; font-size: 13px; }
+  .gallery .ui-card { border: 0; border-radius: 4px; background: var(--key); box-shadow: var(--up), 0 0 0 1px var(--seam); }
+  .gallery .ui-card:hover { background: var(--key-hover); }
+  aside nav { gap: 5px; padding: 0; border: 0; background: none; box-shadow: none; }
+  aside nav .ui-button, aside button:not(.ui-button, .ui-card) { min-height: 30px; padding: 0 12px; border: 0; background: var(--key); box-shadow: var(--up); color: var(--k-fg); text-decoration: none; }
+  aside nav .ui-button:hover, aside button:not(.ui-button, .ui-card):hover { background: var(--key-hover); }
+  aside nav .ui-button:active, aside button:not(.ui-button, .ui-card):active { box-shadow: var(--down); transform: translateY(1px); }
+  aside nav .ui-button[aria-pressed="true"] { background: var(--pad-key); box-shadow: var(--pad-down); color: var(--pad-ink); }
+  aside button { border-radius: 4px; font: 420 13px/18px var(--k-font); }
+  /* (A slide switch, as in Settings.) */
+  .editor .ui-check { box-sizing: border-box; width: 40px; height: 20px; margin: 0; padding: 2px; appearance: none; border-radius: 4px; background: light-dark(#8f8d88, #0a0a0b); box-shadow: inset 0 1px 3px rgb(0 0 0 / 55%), 0 1px 0 var(--hi); }
+  .editor .ui-check:checked { background: var(--on); }
+  .editor .ui-check::after { width: 19px; height: 16px; border-radius: 3px; background: linear-gradient(90deg, transparent 6px, var(--lo) 6px 7px, transparent 7px 9px, var(--lo) 9px 10px, transparent 10px 12px, var(--lo) 12px 13px, transparent 13px), var(--key-hover); box-shadow: 0 0 0 .5px rgb(0 0 0 / 45%), 0 1px 1px rgb(0 0 0 / 40%); }
+  .editor .ui-check:checked::after { transform: translateX(17px); }
+}

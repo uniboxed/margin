@@ -1,0 +1,93 @@
+/* The themes. The list of them is a view: a header with its name, pills that filter it, how it's shown at the right.
+   A theme's own page is a product's: its name large and plain, a gray line under it, the picture in a frame of hairlines,
+   what's to know in columns between hairlines, then its options as Settings has them. */
+@layer margin-theme-store {
+  :host { border-radius: 0; background: var(--ln-panel); color: var(--k-surface-fg); font: 450 13px/20px var(--k-font); --m-soft: var(--k-surface-muted); --m-paper: var(--ln-panel); --m-fill: var(--ln-soft); --m-fill2: var(--ln-soft-hover); --m-rc: 10px; --m-rb: 14px; }
+  .top { gap: 0; padding: 0; }
+  .top.under { border-color: transparent; }
+  .bar { flex-wrap: nowrap; gap: 6px; min-height: 48px; padding: 0 12px 0 20px; border-bottom: 1px solid var(--k-line); }
+  .bar.second { align-items: center; min-height: 46px; padding: 8px 12px 8px 20px; }
+  .ui-title { margin-right: 2px; font: 510 13px/20px var(--k-font); letter-spacing: 0; }
+  .pick, .pick:hover { height: 28px; background: none; }
+  .pick i { margin-right: 6px; padding: 0; color: var(--k-surface-muted); }
+  .pick > svg { display: none; }
+  .pick .ui-select { height: 28px; padding: 0 24px 0 9px; border-radius: 7px; font-size: 12px; }
+  .find { flex: 0 1 210px; min-width: 0; }
+  .find > svg { z-index: 1; left: 9px; width: 14px; height: 14px; opacity: 1; color: var(--k-surface-muted); }
+  .find .ui-field { width: 100%; height: 28px; min-height: 28px; padding: 0 9px 0 29px; }
+  .seg, .groups { gap: 6px; margin: 0; padding: 0; background: none; }
+  .bar .seg { flex: none; gap: 2px; padding: 2px; border-radius: 14px; background: var(--ln-soft); }
+  .bar .seg button { height: 24px; min-height: 24px; padding: 0 9px; border-radius: 12px; box-shadow: none; }
+  .bar .seg button[aria-pressed="true"] { background: var(--ln-key); box-shadow: 0 0 0 1px var(--k-surface-line); }
+  .seg button, .groups button { height: 26px; min-height: 26px; padding: 0 10px; border-radius: 13px; font-size: 12px; font-weight: 510; line-height: 16px; }
+  .groups button:hover { background: var(--ln-soft); }
+  .groups button[aria-pressed="true"] { background: var(--ln-soft-hover); color: var(--k-surface-fg); font-weight: 510; }
+  .seg button[aria-pressed="true"], .seg button[aria-checked="true"] { font-weight: 510; }
+  .b { min-height: 28px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--ln-key); color: var(--k-surface-fg); box-shadow: inset 0 0 0 1px var(--k-surface-line); font-size: 12px; font-weight: 510; }
+  .b:hover { background: var(--ln-key-hover); }
+  .b.go { background: var(--ln-invert); color: var(--ln-on-invert); box-shadow: none; }
+  .b.go:hover { background: var(--ln-invert-hover); }
+  .b.no { color: var(--ln-danger-words); }
+  .crumb { height: 28px; margin: 0 0 0 -8px; padding: 0 10px 0 6px; border-radius: 7px; background: none; box-shadow: none; color: var(--k-surface-muted); font-size: 13px; font-weight: 450; }
+  .crumb:hover { background: var(--k-hover); color: var(--k-surface-fg); }
+
+  .body { padding: 20px 20px 48px; }
+  .grid { gap: 28px 20px; }
+  .pic, .face { border-radius: 10px; }
+  .face { box-shadow: 0 0 0 1px var(--k-surface-line); }
+  .card:is(:hover, :focus-within) .face { box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / 26%), rgb(255 255 255 / 28%)); }
+  .cap { padding-top: 11px; column-gap: 8px; }
+  .cap b { font-size: 13px; font-weight: 510; line-height: 20px; }
+  .cap .line { font-size: 13px; line-height: 19px; }
+  .used { font-size: 12px; font-weight: 450; }
+  .used.now { font-weight: 510; }
+  .back p { font-size: 13px; line-height: 19px; }
+  .back .b { min-height: 26px; padding: 0 11px; border-radius: 13px; background: color-mix(in srgb, var(--m-ti) 13%, var(--m-tp)); color: var(--m-ti); box-shadow: none; }
+  .back .b:hover { background: color-mix(in srgb, var(--m-ti) 21%, var(--m-tp)); }
+  .back .b.go { background: var(--m-ti); color: var(--m-tp); }
+  .say { padding: 24px 0; }
+
+  .one { max-width: 1080px; padding: 44px 24px 24px; }
+  .head { align-items: flex-end; gap: 20px 24px; margin-bottom: 36px; }
+  .head h1 { font: 510 56px/60px var(--k-font); letter-spacing: -.022em; }
+  .head p { max-width: 34em; margin-top: 14px; color: var(--k-surface-muted); font-size: 17px; font-weight: 450; line-height: 26px; letter-spacing: -.012em; text-wrap: balance; }
+  .head .acts { gap: 8px; padding-bottom: 2px; }
+  .head .acts .b { min-height: 36px; padding: 0 16px; border-radius: 18px; font-size: 14px; }
+  .stage { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .big { border-radius: 10px; box-shadow: 0 0 0 1px var(--k-surface-line), 0 0 0 8px light-dark(rgb(0 0 0 / 2.5%), rgb(255 255 255 / 3.5%)), 0 0 0 9px var(--k-line), 0 24px 64px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 45%)); }
+  .strip { gap: 12px; margin-top: 28px; }
+  .th { width: 108px; border-radius: 8px; font-size: 12px; font-weight: 450; line-height: 18px; }
+  .th span { border-radius: 7px; box-shadow: 0 0 0 1px var(--k-surface-line); }
+  .th[aria-pressed="true"] { font-weight: 510; }
+  .th[aria-pressed="true"] span { box-shadow: 0 0 0 2px var(--ln-panel), 0 0 0 3.5px var(--ring); }
+  .facts { display: grid; grid-template-columns: 112px minmax(0, 1fr) 112px minmax(0, 1fr); gap: 0; border-top: 1px solid var(--k-line); }
+  .facts dt, .facts dd { margin: 0; padding: 12px 20px 12px 0; border-bottom: 1px solid var(--k-line); font-size: 13px; line-height: 20px; }
+  .facts dt { color: var(--k-surface-muted); }
+  .facts dd { font-weight: 510; }
+  .more { margin-top: 0; }
+  .lead { max-width: 30em; margin-top: 56px; font-size: 24px; font-weight: 510; line-height: 32px; letter-spacing: -.016em; text-wrap: balance; }
+
+  .one h2, .foot h2 { color: var(--k-surface-fg); font: 510 21px/28px var(--k-font); letter-spacing: -.016em; }
+  .foot h2 { font-size: 15px; line-height: 22px; letter-spacing: -.01em; }
+  .oh { margin: 56px 0 4px; }
+  .one h2 { margin: 56px 0 4px; }
+  .options { max-width: none; }
+  .opts { margin-top: 16px; padding: 0 16px; border-radius: 10px; background: var(--k-page-card); box-shadow: 0 0 0 1px var(--k-surface-line); }
+  .opt { min-height: 52px; padding: 10px 0; border-radius: 0; border-top: 1px solid var(--k-line); font-weight: 510; }
+  .opt:first-child { border-top: 0; }
+  .opt small { font-weight: 450; }
+  .opt .how { justify-content: flex-end; gap: 6px 10px; font-weight: 450; }
+  .opt .how .seg { justify-content: flex-end; }
+  .any { height: 26px; border-radius: 13px; background: none; box-shadow: inset 0 0 0 1px var(--k-surface-line); font-size: 12px; font-weight: 510; }
+  .any:hover { background: var(--ln-soft); }
+  .any[data-on], .sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ring); }
+  .undo { color: var(--k-surface-muted); font-weight: 450; }
+  .spaces { max-width: none; margin: 16px 0; padding: 0 16px; border-radius: 10px; background: var(--k-page-card); box-shadow: 0 0 0 1px var(--k-surface-line); }
+  .spaces li { min-height: 46px; border-radius: 0; border-bottom: 1px solid var(--k-line); }
+  .spaces li:last-child { border-bottom: 0; }
+  .spaces b { font-weight: 510; }
+  .ui-foot { margin-top: 40px; padding: 24px 0 0; border-top: 1px solid var(--k-line); }
+  .add .b { width: auto; min-width: 132px; }
+  @container store (max-width: 860px) { .one { padding: 28px 8px 16px; } .head h1 { font-size: 40px; line-height: 44px; } .head { margin-bottom: 28px; } .lead { font-size: 20px; line-height: 28px; } .facts { grid-template-columns: 112px minmax(0, 1fr); } }
+  @container store (max-width: 700px) { .bar { flex-wrap: wrap; padding: 8px 12px 8px 16px; } .find { flex: 1 1 100%; } .opt .how, .opt .how .seg { justify-content: flex-start; } .body { padding: 16px; } }
+}

@@ -131,12 +131,17 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   },
   // The nearest of eight papers, white in light mode (its look.css `data-paper`); a screen of one ink is dark in both.
   dos: { space: '#0000aa', draw: (s, a, { palette }, p) => ({ ground: hex(a === 'light' ? '#ffffff' : p((palette !== 'turbo' && ({ '#0984e3': '#00aaaa', '#00b894': '#00aa00', '#fdcb6e': '#aaaaaa', '#e17055': '#aa5500', '#d63031': '#aa0000', '#e84393': '#aa00aa', '#636e72': '#000000' } as Record<string, string>)[rgbToHex(s)]) || '#0000aa')), under: null }) },
-  linear: look('#5e6ad2', 0, '#f5f5f6', '#0f1011'),
+  linear: look('#5e6ad2', 0, '#f4f4f5', '#08090a'),
   vercel: look('#000000', 0, '#fafafa', '#000000'),
-  airbnb: look('#ff385c', 0, '#ffffff', '#181818'),
+  airbnb: look('#ff385c', 0, '#ffffff', '#111111'),
   duolingo: look('#58cc02', 0, '#ffffff', '#131f24'),
-  'teenage-engineering': look('#ff4b14', 0, '#dcdcd8', '#1b1b1c'),
-  raycast: look('#ff6363', 0, '#f3f3f4', '#151517'),
+  // (Or its body in the space's color: ui/theme-own-options.ts `inBody`.)
+  'teenage-engineering': { space: '#ff4b14', draw: (s, a, { tint: t, palette }, p) => {
+    const dark = a === 'dark', own = palette === 'space' ? rgbToHex(fromOklch(s, dark ? { L: 0.18, maxC: 0.05 } : { L: 0.72, maxC: 0.14 })) : p(dark ? '#0b0b0c' : '#bdbcb7');
+    return { ground: tinted(s, 0, own, t), under: null };
+  } },
+  // What its glass floats on: the space's color, deep in dark, pale in light.
+  raycast: look('#ff6363', 0.13, '#dfdfe3', '#0b0b0d', 0.11),
 };
 
 /** Whether Margin knows theme `id`'s ground (a built-in's). */

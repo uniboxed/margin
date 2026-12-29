@@ -1,0 +1,15 @@
+/* A word said for a moment: a white card at the page's foot, a black tick before it, what can be done underlined after it. */
+.airbnb .toast-slot { position: fixed; z-index: 60; left: var(--card-left); right: var(--card-far); bottom: calc(var(--card-inset) + 24px); display: grid; justify-items: center; padding: 0 16px; pointer-events: none; }
+.airbnb[data-side="right"] .toast-slot { left: var(--card-far); right: var(--card-left); }
+.arcadia.airbnb[m-sidebar-fixed] .toast-slot { left: 0; right: 0; bottom: calc(var(--nav) + 12px); }
+.airbnb .toast-pill { position: relative; display: flex; align-items: center; gap: 12px; box-sizing: border-box; max-width: min(520px, 100%); min-height: 56px; padding: 8px 20px 8px 14px; border-radius: 16px; background: var(--a-raised); box-shadow: var(--a-lift-3); color: var(--a-ink); font: 500 14px/20px var(--k-font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
+.airbnb .toast-pill::before { content: ""; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--a-black); }
+.airbnb .toast-pill::after { content: ""; position: absolute; left: 24px; top: calc(50% - 7px); width: 5px; height: 9px; border: solid var(--a-on-black); border-width: 0 2px 2px 0; transform: rotate(42deg); }
+.airbnb .toast-pill:has(.toast-action) { padding-right: 12px; }
+.airbnb .toast-text { flex: 1; min-width: 0; padding: 8px 0; }
+.airbnb .toast-action { flex: none; box-sizing: border-box; min-height: 36px; padding: 0 10px; border-radius: 8px; color: var(--a-ink); font-size: 14px; font-weight: 600; line-height: 1.429; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; pointer-events: auto; }
+.airbnb .toast-action:hover { background: var(--a-soft); }
+.airbnb .toast-action:active { background: var(--a-fill-over); }
+.airbnb .toast-action:focus-visible { outline: 2px solid var(--a-ring); outline-offset: -2px; }
+@media (prefers-contrast: more) { .airbnb .toast-pill { box-shadow: 0 0 0 1px var(--a-ink), var(--a-lift-3); } }
+@media (prefers-reduced-motion: no-preference) { .airbnb .toast-pill { animation: airbnb-sheet 420ms linear; } .airbnb .toast-pill::before { animation: airbnb-pop 480ms linear 60ms both; } }

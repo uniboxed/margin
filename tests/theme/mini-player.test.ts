@@ -36,13 +36,18 @@ const PLAYERS: Record<string, number[]> = {
   pixel: [36, 72],
   aero: [84, 83],
   dots: [80, 80],
+  duolingo: [48, 92, 1],
   dos: [60, 40],
   material: [56, 100, 1],
   fluent: [56, 96, 1],
+  linear: [40, 72, 1],
+  airbnb: [48, 88, 1],
   macintosh: [56, 56],
   nextstep: [141, 118],
   platinum: [82, 82],
   ubuntu: [60, 60],
+  raycast: [48, 48],
+  'teenage-engineering': [79, 79],
 };
 
 for (const [name, engine] of ENGINES) {

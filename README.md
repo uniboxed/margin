@@ -48,6 +48,8 @@ the page, and you can pick one, change one or write your own.
 | **MS-DOS, BeOS, NeXTSTEP** | two panels of text and a command line, yellow tabs and a Deskbar, black title bars and a dock of tiles |
 | **shadcn, One UI, IBM Carbon** | the looks of design systems: hairlines, big round cards over a taskbar, ruled tables under a black header |
 | **Mondrian, Transit Map, Nothing OS** | tabs as blocks of color, lines and stations for very full lists, a display made of dots |
+| **Linear, Vercel, Raycast** | a mark for every tab's state, black and white on a grid of thin lines, the whole sidebar as one command bar |
+| **Airbnb, Duolingo, Teenage Engineering** | small 3D icons and a round search, thick buttons that sink, a pocket machine with one orange knob |
 
 A theme is named after what it's like. Those names belong to their owners, who have nothing to do with Margin.
 

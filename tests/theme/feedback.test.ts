@@ -44,8 +44,8 @@ for (const [name, engine] of ENGINES) {
         const slot = (await ev(() => T.rtLayouts())).at(-1)!;
 
         await t.test('a tab loading: its row marked, the indicator for the tab in front shown; hidden sidebar: still shown', async () => {
-          // (Windows 7's fills the address while that's in sight, as Explorer's did; Mac OS 9's is a pole at its foot, Reload a Stop meanwhile.)
-          const light = (id as string) === 'aero' ? '.address-fill' : (id as string) === 'platinum' ? '.nav-stop' : sel.indicator;
+          // (Windows 7's fills the address while that's in sight, as Explorer's did; Raycast's runs along the line under its search; Mac OS 9's is a pole at its foot, Reload a Stop meanwhile.)
+          const light = (id as string) === 'aero' ? '.address-fill' : (id as string) === 'raycast' ? '.rc-line i' : (id as string) === 'platinum' ? '.nav-stop' : sel.indicator;
           assert.equal(await ev(() => T.rtCount('.busy')), 0);
           assert.equal(await ev((s) => T.rtVisible(s), light), false, 'nothing loading: no indicator');
           assert.ok((await ev(() => T.rtLoading(true))) > 0);
