@@ -3,7 +3,7 @@
 //! a request id or an event kind from the arguments of a step.
 
 use serde_json::{Value, json};
-use std::io::{self, BufRead, BufReader, Read, Write};
+use std::io::{self, BufRead, Read, Write};
 
 const MAX: u64 = 512 * 1024;
 
@@ -47,7 +47,7 @@ fn ask(message: Value) -> Option<Value> {
     let path = std::path::PathBuf::from(socket).with_file_name("steps.sock");
     let mut stream = std::os::unix::net::UnixStream::connect(path).ok()?;
     writeln!(stream, "{message}").ok()?;
-    line(&mut BufReader::new(stream))
+    line(&mut io::BufReader::new(stream))
 }
 
 #[cfg(windows)]
