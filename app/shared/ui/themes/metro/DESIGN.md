@@ -53,7 +53,7 @@ menus swing down on their top edge; bands fall in from the top; a pressed tile t
 | Part | On the phone |
 | --- | --- |
 | Window's buttons | a phone has none: three flat squares at the row's end, thin signs, close last and red under the pointer. Too narrow for all seven, Back, Forward and Reload have a row of their own |
-| Space's name | a panorama's title, the next spaces' names after it; a long one runs off the edge, without an ellipsis. Under 240 across, out over the page and in a window under 820 high it's one line of 25; narrow or out over the page, without the others' names; under 240 its menu, …, stands beside it |
+| Space's name | a panorama's title, the next spaces' names after it beside the page from 300 px across; a long one runs off the edge, without an ellipsis. Under 240 across, out over the page and in a window under 820 high it's one line of 25; under 240 its menu, …, stands beside it |
 | Favorites | live tiles: one medium, two small, a wide one; small ones alone, four across, when it's narrow, and all in one row out over the page |
 | Tabs and pins | the app list's words, without icons; a folder is a jump list's square |
 | Address, spaces, Library, + and … | the application bar, at the bottom. The spaces are one row of signs, a tile of its own color for one without. More than fit are small squares, the one in front whole; the Library's circle fills from its foot while something downloads |

@@ -37,9 +37,12 @@
 }
 /* Out over the page, in a narrow sidebar or a low window it's the small bar from the start: one line, the count beside the name.
    (Docked it's then the first thing under the window's edge, --u-top.) */
-.arcadia.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title { --k-title-room: 36px; --u-size: 19; --u-small: 1; --u-down: 0px; --u-flow: row wrap; --u-line: 24px; --u-over: clip; --u-base: baseline; --u-ground: 100%; --u-gone: 1; font-size: 19px; --u-top: 0px; }
-@container u-list (max-width: 215px) { .arcadia.one-ui .margin-sidebar .space-title { --k-title-room: 36px; --u-size: 19; --u-small: 1; --u-down: 0px; --u-flow: row wrap; --u-line: 24px; --u-over: clip; --u-base: baseline; --u-ground: 100%; --u-gone: 1; font-size: 19px; --u-top: 10px; } }
-@media (max-height: 819px) { .arcadia.one-ui .margin-sidebar .space-title { --k-title-room: 36px; --u-size: 19; --u-small: 1; --u-down: 0px; --u-flow: row wrap; --u-line: 24px; --u-over: clip; --u-base: baseline; --u-ground: 100%; --u-gone: 1; font-size: 19px; --u-top: 10px; } }
+.one-ui:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --compact-name: yes; }
+@media (max-height: 819px) { .one-ui { --compact-name: yes; } }
+@container u-list (width < 216px) or style(--compact-name: yes) {
+  .arcadia.one-ui .margin-sidebar .space-title { --k-title-room: 36px; --u-small: 1; --u-down: 0px; --u-flow: row wrap; --u-line: 24px; --u-over: clip; --u-base: baseline; --u-ground: 100%; --u-gone: 1; font-size: 19px; }
+  .one-ui:not([data-sidebar="hidden"], [data-sidebar="peek"]) .space-title { --u-top: 10px; }
+}
 @keyframes one-ui-name { to { transform: translateY(var(--u-down)) scale(var(--u-small)); } }
 @keyframes one-ui-count { to { opacity: var(--u-gone, 0); } }
 @keyframes one-ui-ground { to { opacity: 1; } }

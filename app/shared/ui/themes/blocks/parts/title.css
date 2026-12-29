@@ -12,8 +12,8 @@
 .blocks .margin-sidebar .space-title:hover .title-chevron, .blocks .margin-sidebar .title-chevron:is(:focus-visible, [aria-expanded="false"]) { opacity: 1; }
 .blocks .margin-sidebar .title-chevron:active { background: var(--yellow); color: #0c0c0e; }
 .blocks .margin-sidebar .title-chevron:focus-visible { outline: 3px solid currentColor; outline-offset: -5px; }
-.blocks .margin-sidebar .space-title .title { flex: 1; min-width: 0; align-self: var(--bk-at, flex-end); max-height: 46px; margin: 0; padding: var(--bk-room, 0 12px 10px); overflow: hidden; font: 400 1em/23px var(--display); overflow-wrap: anywhere; white-space: var(--bk-lines, normal); text-overflow: ellipsis; }
-.blocks .margin-sidebar .space-title .title.m-renaming { white-space: nowrap; overflow: hidden; }
+.blocks .margin-sidebar .space-title .title { flex: 1; min-width: 0; align-self: var(--bk-at, flex-end); margin: 0; padding: var(--bk-room, 0 12px 10px); overflow: hidden; font: 400 1em/23px var(--display); white-space: nowrap; text-overflow: ellipsis; }
+.blocks .margin-sidebar .space-title .title.m-renaming { text-overflow: clip; }
 .blocks .bk-count { position: absolute; right: 10px; top: var(--bk-top, 9px); color: var(--k-muted); font: 400 12px/14px var(--display); }
 .blocks .margin-sidebar .title-more { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 34px; height: var(--bk-key, 30px); padding: 0; border: solid var(--line); border-width: 0 0 var(--bk-under, var(--l1)) var(--l1); border-radius: 0; background: var(--paper); color: var(--k-fg); opacity: 0; }
 .blocks .margin-sidebar .title-more svg.k-i { opacity: 1; }
@@ -23,7 +23,9 @@
 .blocks .margin-sidebar .title-more:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 /* Out over the page, in a narrow sidebar or a low window: a field as high as the rows, the list has the room. */
 .blocks .margin-sidebar .swipes { container: column / inline-size; }
-.arcadia.blocks:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .space-title { --p: 36px; --bk-high: 40px; --bk-at: center; --bk-foot: 0px; --bk-room: 0 40px 0 10px; font-size: 18px; --bk-lines: nowrap; --bk-top: 11px; --bk-key: 100%; --bk-under: 0px; }
-@container column (max-width: 236px) { .arcadia.blocks .margin-sidebar .space-title { --p: 36px; --bk-high: 40px; --bk-at: center; --bk-foot: 0px; --bk-room: 0 40px 0 10px; font-size: 18px; --bk-lines: nowrap; --bk-top: 11px; --bk-key: 100%; --bk-under: 0px; } }
-@media (max-height: 819px) { .arcadia.blocks .margin-sidebar .space-title { --p: 36px; --bk-high: 40px; --bk-at: center; --bk-foot: 0px; --bk-room: 0 40px 0 10px; font-size: 18px; --bk-lines: nowrap; --bk-top: 11px; --bk-key: 100%; --bk-under: 0px; } }
+.blocks:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --compact-name: yes; }
+@media (max-height: 819px) { .blocks { --compact-name: yes; } }
+@container column (max-width: 236px) or style(--compact-name: yes) {
+  .arcadia.blocks .margin-sidebar .space-title { --p: 36px; --bk-high: 40px; --bk-at: center; --bk-foot: 0px; --bk-room: 0 40px 0 10px; font-size: 18px; --bk-top: 11px; --bk-key: 100%; --bk-under: 0px; }
+}
 .blocks[m-starting] .space-title .title { color: transparent; }
