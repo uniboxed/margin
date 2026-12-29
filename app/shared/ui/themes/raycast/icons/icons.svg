@@ -76,6 +76,7 @@
 <g id="star"><path stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M8 2.1l1.75 3.6 3.95.55-2.87 2.78.7 3.92L8 11.08l-3.53 1.87.7-3.92L2.3 6.25l3.95-.55Z"/></g>
 <g id="star-off"><path stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M6.9 4.4 8 2.1l1.75 3.6 3.95.55-2.3 2.23M11.2 11.2l.33 1.75L8 11.08l-3.53 1.87.7-3.92L2.3 6.25l2.6-.36M2.4 2.4l11.2 11.2"/></g>
 <g id="preview"><path stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M1.75 8C2.95 5.2 5.3 3.45 8 3.45S13.05 5.2 14.25 8C13.05 10.8 10.7 12.55 8 12.55S2.95 10.8 1.75 8ZM6 8a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z"/></g>
+<g id="private"><path stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M9.38 12.39c-.45 .11-.91 .16-1.38 .16c-2.7 0-5.05-1.75-6.25-4.55c.37-.85 .84-1.61 1.4-2.25M6.62 3.61c.45-.11 .91-.16 1.38-.16c2.7 0 5.05 1.75 6.25 4.55c-.37 .85-.84 1.61-1.4 2.25M2.7 2.4L13.3 13.6"/><path stroke-width="1.5" d="M6.2 8a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0Z"/></g>
 <g id="sleep"><path stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M13.55 9.5A5.85 5.85 0 1 1 6.5 2.45a4.75 4.75 0 0 0 7.05 7.05Z"/></g>
 <g id="reset"><path stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M2.75 8a5.25 5.25 0 1 0 1.62-3.8L2.75 5.75M2.75 2.5v3.25H6"/></g>
 <g id="open"><path stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M9.4 2.4h4.2v4.2M13.4 2.6 7.7 8.3M11.7 9.4v2a2.1 2.1 0 0 1-2.1 2.1h-5a2.1 2.1 0 0 1-2.1-2.1v-5a2.1 2.1 0 0 1 2.1-2.1h2"/></g>

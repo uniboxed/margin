@@ -4,6 +4,7 @@ import { arcadiaBuilt } from './themes/packages.ts';
 import { chosenOf } from './theme-options.ts';
 import type { Worn } from './theme-names.ts';
 import { painted, paintText } from './theme-own-options.ts';
+import { repaint } from './theme-repaint.ts';
 
 /** Marks a panel with the theme it's drawn in: a look on Arcadia's window is laid out as Arcadia's, in the look's own
  *  colours and corners (`data-look`, below); in the color scheme chosen for the theme (`settings.themes`). */
@@ -28,10 +29,10 @@ const ownName = (name: string) => `--own-${name.replace(/^--m-/, '')}`;
 const SCHEMED = ['--m-paper', '--m-ink', '--m-surface', '--m-key', '--m-edge'] as const;
 /** The panel's colors in the scheme chosen for its theme: none with none chosen (the rules below are its own). */
 export function panelScheme(theme: Worn, settings: unknown): Partial<Record<(typeof SCHEMED)[number], string>> {
-  const { id } = theme, paint = painted(id, chosenOf(settings, theme));
-  if (!paint) return {};
+  const { id } = theme, chosen = chosenOf(settings, theme), paint = painted(id, chosen), re = repaint(id, chosen);
+  if (!paint && !re) return {};
   const own = `;${BASE};${arcadiaBuilt(id) ? ARCADIA_PANEL : ''};${LOOK_PANELS[id] ?? ''}`;
-  return Object.fromEntries(SCHEMED.map((name) => [name, own.slice(own.lastIndexOf(`;${name}:`) + name.length + 2).split(';')[0]]).filter(([, v]) => /#|rgb/.test(v)).map(([name, v]) => [name, paintText(v, paint)]));
+  return Object.fromEntries(SCHEMED.map((name) => [name, own.slice(own.lastIndexOf(`;${name}:`) + name.length + 2).split(';')[0]]).filter(([, v]) => /#|rgb/.test(v)).map(([name, v]) => { const own = paint ? paintText(v, paint) : v; return [name, re ? re.value(own, name) : own]; }));
 }
 
 /** Each look's own: its paper, ink, surface and key colour, corners, edges, shadow and type (its look.css's). A look that

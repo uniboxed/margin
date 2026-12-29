@@ -9,7 +9,7 @@
 .plasma .margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: -2px; width: 6px; pointer-events: none; }
 .plasma .margin-sidebar .tab-scroller::before { content: ""; position: absolute; left: 0; width: 6px; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px); border-radius: 3px; background: color-mix(in srgb, var(--k-fg) 45%, var(--win)); opacity: 0; transition: opacity 200ms ease-out; }
 .plasma .margin-sidebar .tab-scroller[m-scrolling]::before { opacity: 1; transition-duration: 50ms; }
-.plasma .margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, .plasma .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+.plasma .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
 .plasma .margin-sidebar .scroll-jump { position: absolute; z-index: 3; left: calc(50% - 14px); display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 5px; background: var(--btn); box-shadow: 0 0 0 1px var(--edge), 0 2px 6px rgb(0 0 0 / 22%); }
 .plasma .margin-sidebar .scroll-jump:hover { box-shadow: 0 0 0 1px var(--accent), 0 2px 6px rgb(0 0 0 / 22%); }
 .plasma .scroll-jump.up { top: 4px; }
@@ -47,6 +47,8 @@
 }
 .plasma .margin-sidebar :is(.tab, .pin) > .avatar { position: relative; z-index: 1; flex: none; width: 16px; height: 16px; margin: 0 1px; border-radius: 3px; }
 .plasma .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar.app { width: 20px; height: 20px; margin: -2px -1px; border-radius: 0; }
+.plasma .margin-sidebar .private-row > .private-mark { width: 18px; height: 18px; margin: 0; border-radius: 0; }
+.plasma .margin-sidebar .private-mark > svg { display: block; width: 100%; height: 100%; }
 .plasma .margin-sidebar :is(.tab, .pin).asleep > .avatar, .plasma .split-pane-btn.asleep > .avatar { opacity: .5; }
 .plasma .margin-sidebar .busy-ring { margin: 0 1px; }
 .plasma .margin-sidebar .busy-ring + .avatar, .plasma .margin-sidebar .busy > .busy-ring ~ .avatar { display: none; }
@@ -81,6 +83,7 @@
 .plasma .margin-sidebar .icon:hover { background: var(--hov); }
 .plasma .margin-sidebar :is(.icon, .row-sound):focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .arcadia.plasma .margin-sidebar .icon svg.k-i { width: 16px; height: 16px; opacity: 1; }
+.plasma .margin-sidebar .tab:not(:hover, :focus-within) > .icon.close { display: none; }
 .plasma .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: visible; }
 .plasma .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 30px; }
 .plasma .margin-sidebar .tab svg, .plasma .margin-sidebar .pin svg { pointer-events: none; }

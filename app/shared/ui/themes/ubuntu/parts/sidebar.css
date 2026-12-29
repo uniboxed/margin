@@ -16,8 +16,8 @@
 /* (Longer still: it scrolls, its ends faded; not by a mask, which would cut the names off beside it.) */
 .ubuntu .dock-fit[m-crowded]:has(> .dock-fits[m-crowded])::before, .ubuntu .dock-fit[m-crowded]:has(> .dock-fits[m-crowded])::after { content: ""; position: sticky; z-index: 1; flex: none; width: 100%; height: 10px; pointer-events: none; }
 /* (Glass over a space's own background, as over any wallpaper: in the full-screen look nothing else shows it.) */
-.arcadia.ubuntu[m-background]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .dock { background: color-mix(in srgb, var(--u-black) calc(70% + 30% * var(--k-ground, 1)), transparent); border-color: transparent; }
-.arcadia.ubuntu[m-background][m-appearance="light"] .dock { --u-orange: color-mix(in srgb, var(--accent) 60%, #ffffff); }
+.arcadia.ubuntu:is([m-background], [m-space-blend-background]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .dock { background: color-mix(in srgb, var(--u-black) calc(70% + 30% * var(--k-ground, 1)), transparent); border-color: color-mix(in srgb, #202020 calc(100% * var(--k-ground, 1)), transparent); }
+.arcadia.ubuntu:is([m-background][m-appearance="light"]:not([m-space-blend-past]), [m-space-blend-past][m-space-blend-background][m-space-blend-appearance="light"]) .dock { --u-orange: color-mix(in srgb, var(--accent) 60%, #ffffff); }
 .ubuntu .dock-fit[m-crowded]:has(> .dock-fits[m-crowded])::before { top: 0; margin-bottom: -10px; background: linear-gradient(var(--u-black), transparent); }
 .ubuntu .dock-fit[m-crowded]:has(> .dock-fits[m-crowded])::after { bottom: 0; margin-top: -10px; background: linear-gradient(transparent, var(--u-black)); }
 
@@ -32,11 +32,14 @@
 .ubuntu .strip > :is(.pager, .panel-button):hover { background: rgb(242 242 242 / 14%); }
 .ubuntu .strip > :is(.pager, .panel-button):active { background: rgb(242 242 242 / 24%); }
 .ubuntu .strip > :is(.pager, .panel-button):focus-visible { outline: 2px solid var(--u-orange); outline-offset: -2px; }
-.ubuntu .pager { display: flex; align-items: center; gap: 5px; padding: 0 12px; max-width: 34%; overflow: hidden; }
-.ubuntu .pager > i { flex: none; width: 6px; height: 6px; border-radius: 3px; background: #f2f2f2; opacity: .5; }
-.ubuntu .pager > i.active { width: 26px; height: 8px; border-radius: 4px; opacity: 1; }
-/* (The pill goes along with the fingers, by as much of a space as they have moved.) */
-.arcadia.ubuntu .margin-sidebar.m-swiping .pager > i.active { transform: translateX(calc(tan(atan2(var(--m-swipe-offset, 0px), var(--width))) * -11px)); }
+/* Keep the pill's extra 20px in the row. The dots after it move that far without laying the panel out again. */
+.ubuntu .pager { display: flex; align-items: center; gap: 5px; padding: 0 32px 0 12px; max-width: 34%; overflow: hidden; }
+.ubuntu .pager > i { position: relative; flex: none; width: 6px; height: 6px; border-radius: 3px; background: #f2f2f2; opacity: .5; }
+.ubuntu .pager > i::before { content: ""; position: absolute; inset: -1px -10px; border-radius: 4px; background: inherit; opacity: 0; transform: scaleX(.23); }
+.ubuntu .pager > i.active { transform: translateX(10px); opacity: 1; }
+.ubuntu .pager > i.active::before { transform: none; opacity: 1; }
+.ubuntu .pager > i.active ~ i { transform: translateX(20px); }
+@media (prefers-reduced-motion: no-preference) { .ubuntu .pager > i, .ubuntu .pager > i::before { transition: transform 160ms ease-out, opacity 160ms ease-out; } }
 .ubuntu .clock { position: absolute; left: 50%; top: 3px; height: 26px; translate: -50% 0; display: flex; align-items: center; gap: 9px; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 @media (max-width: 480px) { .ubuntu .clock > time:first-child { display: none; } }
 .ubuntu .panel-button { width: 32px; display: grid; place-items: center; padding: 0; }
@@ -71,7 +74,7 @@
 .arcadia.ubuntu[m-sidebar-fixed]:not([data-sidebar="hidden"], [data-sidebar="peek"]) .list { top: calc(var(--card-top) + 2 * var(--k-lid)); }
 
 /* The Library beside the dock: the panel and the dock stay. */
-.arcadia.look.ubuntu:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .dock { opacity: var(--bars, 1); visibility: visible; }
+.arcadia.look.ubuntu:is(.library-open, [m-library-swipe]):not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .dock { opacity: var(--bars, 1); visibility: visible; --m-moves: running; }
 
 .arcadia.ubuntu.m-resizing .margin-sidebar { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .arcadia.ubuntu .margin-sidebar { transition: none !important; } }

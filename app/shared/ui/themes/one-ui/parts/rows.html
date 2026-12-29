@@ -55,6 +55,22 @@
             <span class="plus" aria-hidden="true"><!-- icon: plus --><svg class="line-icon plus-icon" viewBox="0 0 24 24" aria-hidden="true"></svg></span>
             <span class="title">New Tab</span>
           </a>
+          <!-- The space's private windows, kept nowhere (what's in one is its browser's alone); and windows a browser opened by itself. -->
+          <m-for each="space.privates" as="w">
+            <a class="tab private-row" role="button" data-private-id="{{w.id}}" m-class:active="{{w.active}}" m-attr:aria-current="{{w.active}}" aria-label="{{w.title}}, {{w.browser}}" data-help="{{w.hint}}" m-action="private.show" m-arg="{{w.id}}">
+              <m-if test="w.isPrivate">
+                <span class="avatar private-mark" aria-hidden="true"><!-- icon: private --><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5.1q1-.2 2-.2 6.3 0 10.3 7.1-1.1 2-2.6 3.5M6.3 6.6Q3.6 8.6 1.7 12q4 7.1 10.3 7.1 2.9 0 5.3-1.5M9.7 9.3a3.5 3.5 0 0 0 4.9 5M3.5 3l17.2 18"></path></svg></span>
+                <m-else>
+                  <m-if test="w.icon">
+                    <img class="avatar" alt="" m-class:app="{{w.isApp}}" m-icon="{{w.icon}}">
+                    <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{w.color}}">{{w.letter}}</span></m-else>
+                  </m-if>
+                </m-else>
+              </m-if>
+              <span class="title">{{w.title}}</span>
+              <button class="icon close" data-help="{{w.close}}" aria-label="{{w.close}}" m-action="private.close" m-arg="{{w.id}}"><!-- icon: close --><svg class="line-icon close-icon" viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+            </a>
+          </m-for>
           <!-- The tab list as drawn: today's tabs newest first, each split one row in its newest tab's place. -->
           <m-for each="space.rows" as="t">
             <m-if test="t.isSplit">

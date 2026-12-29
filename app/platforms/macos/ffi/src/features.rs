@@ -25,6 +25,7 @@ pub const FEATURES: &[Feature] = &[
     Feature::BareCards,
     Feature::ThemeScheme,
     Feature::WindowLook,
+    Feature::PrivateWindows,
 ];
 
 /// Those there are now: a preview's card has no bar only where its window's title bar can be drawn over, and Margin's

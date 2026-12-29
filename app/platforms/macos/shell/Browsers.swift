@@ -16,6 +16,8 @@ nonisolated struct Browser: Sendable, Equatable {
     let data: String? // its data's folder, under ~/Library/Application Support
     let hosts: String? // the folder it looks for Margin's host file under (most: its data's)
     let extensions: String? // its own page for its extensions
+    let privateKey: String? // its New Private Window's key in its own menu, with ⇧⌘ (nil: it has none)
+    let privateStarts: Bool // ...and started once more it opens one at an address
     var bundle: String { bundles[0] }
 
     init?(_ o: JSONObject) {
@@ -28,6 +30,9 @@ nonisolated struct Browser: Sendable, Equatable {
         data = o["data"] as? String
         hosts = o["hosts"] as? String
         extensions = o["extensions"] as? String
+        let own = o["private"] as? JSONObject
+        privateKey = own?["key"] as? String
+        privateStarts = own?["starts"] as? Bool == true
     }
 }
 

@@ -47,6 +47,7 @@ export const HINT_STYLE = `
 `;
 const CONTROL = '[m-instant-highlights] :is(button,a,input,select,textarea,summary,' +
   '[role=button],[role=tab],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[role=option],[role=switch],[role=treeitem],[data-highlight])';
+const AWAY = ':is([data-sidebar="hidden"],.library-open:not([m-library-swipe])) .margin-sidebar', MOVES = ':is([data-media-id],.busy) *,.receiving';
 const BASE_CSS = `
 ${CARD_CUT_CSS}
 /* Apply on both entry and exit. The first layer lets this user preference
@@ -283,6 +284,8 @@ m-preview[m-default][m-morphing]>[m-preview-card]{box-shadow:0 18px 48px rgba(0,
 @keyframes m-preview-fade-out{from{opacity:1}to{opacity:0}}
 @media (prefers-reduced-motion:reduce){m-preview[m-default]>[m-preview-card]{animation-name:m-preview-fade-in}m-preview[m-default][m-closing]>[m-preview-card]{animation-name:m-preview-fade-out}}
 m-menu{position:fixed;left:var(--m-menu-x,0px);top:var(--m-menu-y,0px);z-index:2147483600;outline:none}
+/* The host is already shortened in the middle. Let this one submenu fit its words in the theme's font. */
+.arcadia m-menu .tab-menu.child:has([data-icon="linkRules.addHost"]){width:max-content;max-width:calc(100vw - 8px)}
 m-folder-card{position:fixed;left:var(--m-folder-card-x,0px);top:var(--m-folder-card-y,0px);z-index:2147483590}
 m-picker{position:fixed;left:var(--m-picker-x,0px);top:var(--m-picker-y,0px);z-index:2147483600;outline:none}
 [m-arrived] m-launcher,[m-arrived] m-launcher :is(*,::before,::after){animation-duration:0s!important;animation-delay:0s!important}
@@ -366,8 +369,10 @@ m-startup [m-startup-actions]{display:flex;flex-wrap:wrap;justify-content:center
 m-startup [m-startup-action]{font:inherit;color:inherit;padding:6px 14px;border-radius:8px;border:1px solid color-mix(in srgb,currentColor 30%,transparent);background:color-mix(in srgb,currentColor 8%,transparent);cursor:pointer}
 m-startup [m-startup-action]:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){m-startup>[m-startup-spin]{animation:none}}
-/* What moves by itself in the sidebar (what's playing, a row loading, a download) moves while it's seen: hidden, or behind the Library, it stands still. */
-:is([data-sidebar="hidden"] .margin-sidebar,.library-open .margin-sidebar>:not(.bar)) :is([data-media-id],.busy) *,:is([data-sidebar="hidden"] .margin-sidebar,.library-open .margin-sidebar>:not(.bar)) :is([data-media-id] *,.busy,.busy *,[style*="--received"])::before,:is([data-sidebar="hidden"] .margin-sidebar,.library-open .margin-sidebar>:not(.bar)) :is([data-media-id] *,.busy,.busy *,[style*="--received"])::after{animation-play-state:paused!important}
+/* What moves by itself in the sidebar (what's playing, a row loading, a download) moves while it's seen: hidden, or behind the
+   Library, it stands still. A part that a theme keeps in sight beside the Library says --m-moves:running. */
+${AWAY} :is(${MOVES}),${AWAY} :is(${MOVES},.busy)::before,${AWAY} :is(${MOVES},.busy)::after{animation-play-state:var(--m-moves,paused)!important}
+${AWAY} .downloads-slot{--m-card-moves:var(--m-moves,paused)}
 template{display:none!important}
 [m-passthrough]{pointer-events:none!important}
 :where([m-passthrough])>:where(:not(m-page)){pointer-events:auto}
@@ -1317,13 +1322,13 @@ function upper(offs: number[], y: number): number {
 }
 
 // ---------------------------------------------------------------------------
-// The sidebar's rows (View.rowElements): the first element of every row of a list of the view model's tab, pin and
-// folder rows (ui/view-model.ts TabRow, PinRow, FolderRow: not the palette's rows, the menus', the chips), in the
+// The sidebar's rows (View.rowElements): the first element of every row of a list of the view model's tab, pin, folder
+// and private rows (ui/view-model.ts TabRow, PinRow, FolderRow, PrivateRow: not the palette's rows, the menus', the chips), in the
 // blocks drawn now, nested lists too (a folder's pins).
 
-const ROW_KINDS = new Set(['tab', 'pin', 'folder']);
+const ROW_KINDS = new Set(['tab', 'pin', 'folder', 'private']);
 const isRow = (item: unknown) => !!item && typeof item === 'object' && ROW_KINDS.has((item as { kind?: string }).kind as string)
-  && ('pinned' in item || 'isFolder' in item);
+  && ('pinned' in item || 'isFolder' in item || 'isPrivate' in item);
 function firstElement(block: Block): Element | null {
   for (let n: ChildNode | null = block.first; n; n = n.nextSibling) {
     if (n.nodeType === 1) return n as Element;

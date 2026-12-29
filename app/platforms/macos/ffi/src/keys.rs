@@ -200,7 +200,8 @@ pub unsafe extern "C" fn margin_keys_settings_bindings(ptr: *const u8, len: usiz
 }
 
 /// Of `bindings` (as [`margin_keys_bindings`] answers), the ones held now (`spaces`, `items`: the window's counts, or
-/// -1 not said yet).
+/// -1 not said yet); `private_window`: with a browser's private window holding the keys, less the ones that are that
+/// browser's own there ([`shortcuts::held_in_private`]).
 ///
 /// # Safety
 /// `ptr` null or `len` readable bytes; `out_len` null (no answer) or writable.
@@ -210,6 +211,7 @@ pub unsafe extern "C" fn margin_keys_held(
     len: usize,
     margin_in_front: bool,
     browser: bool,
+    private_window: bool,
     spaces: i32,
     items: i32,
     out_len: *mut usize,
@@ -218,7 +220,9 @@ pub unsafe extern "C" fn margin_keys_held(
     unsafe {
         let b = parse_bindings(text(ptr, len).unwrap_or("[]"));
         let count = |n: i32| u32::try_from(n).ok();
-        answer(&bindings_json(&shortcuts::held(&b, margin_in_front, browser, count(spaces), count(items))), out_len)
+        let held = shortcuts::held(&b, margin_in_front, browser, count(spaces), count(items));
+        let held = if private_window && !margin_in_front { shortcuts::held_in_private(&held) } else { held };
+        answer(&bindings_json(&held), out_len)
     }
 }
 
@@ -394,7 +398,8 @@ pub unsafe extern "C" fn margin_keys_set_quit_guard(
     }
 }
 
-/// The hosted app's keys held or let go: `{ taken: [[keyCode, modifiers], …] }`.
+/// The hosted app's keys held or let go: `{ taken: [[keyCode, modifiers], …] }`. `private_window`: a browser's private
+/// window has the keys, the ones it keeps let go.
 ///
 /// # Safety
 /// `keys` null or from [`margin_keys_new`], not freed, one call at a time (the caller's thread); `out_len` null (no
@@ -403,12 +408,13 @@ pub unsafe extern "C" fn margin_keys_set_quit_guard(
 pub unsafe extern "C" fn margin_keys_set_app_key_guard(
     keys: *mut MarginKeys,
     active: bool,
+    private_window: bool,
     out_len: *mut usize,
 ) -> *mut u8 {
     // SAFETY: the pointers as this function's contract above.
     unsafe {
         let Some(k) = holder(keys) else { return answer(&json!({ "taken": [] }), out_len) };
-        let taken = k.shortcuts.set_app_key_guard(&mut k.registrar, active);
+        let taken = k.shortcuts.set_app_key_guard_in(&mut k.registrar, active, private_window);
         answer(&json!({ "taken": taken.iter().map(combo_json).collect::<Vec<_>>() }), out_len)
     }
 }
@@ -576,7 +582,7 @@ mod tests {
             assert_eq!(take(margin_keys_describe(124, 0x1100, &mut len), len), json!("⌃⌘ArrowRight"));
             assert_eq!(take(margin_keys_describe(200, 0x100, &mut len), len), json!("⌘#200"));
             let defaults = take(margin_keys_bindings(std::ptr::null(), 0, &mut len), len);
-            assert_eq!(defaults.as_array().map(Vec::len), Some(40));
+            assert_eq!(defaults.as_array().map(Vec::len), Some(AppCommand::ALL.len() - AppCommand::LATER.len()));
             let mine = r#"{"shortcuts":{"nextTab":"Ctrl+Alt+KeyN"},"appKeys":{"togglePin":""},"theme":"pixel"}"#;
             let from_settings = take(margin_keys_settings_bindings(mine.as_ptr(), mine.len(), &mut len), len);
             let named = |b: &Value, name: &str| -> Vec<(u64, u64)> {
@@ -589,11 +595,11 @@ mod tests {
             };
             assert_eq!(named(&from_settings, "next-tab"), vec![(45, 0x1800)], "Margin's Settings' ⌃⌥N, not ⌥⌘↓");
             assert!(named(&from_settings, "toggle-pin").is_empty(), "the pin's key off");
-            assert_eq!(from_settings.as_array().map(Vec::len), Some(39));
+            assert_eq!(from_settings.as_array().map(Vec::len), Some(AppCommand::ALL.len() - AppCommand::LATER.len() - 1));
             let none = take(margin_keys_settings_bindings(std::ptr::null(), 0, &mut len), len);
             assert_eq!(none, defaults, "no settings: the defaults");
             let d = defaults.to_string();
-            let held = take(margin_keys_held(d.as_ptr(), d.len(), false, false, 3, 5, &mut len), len);
+            let held = take(margin_keys_held(d.as_ptr(), d.len(), false, false, false, 3, 5, &mut len), len);
             let names: Vec<&str> = held.as_array().into_iter().flatten().filter_map(|e| e[2].as_str()).collect();
             assert!(!names.contains(&"toggle-pin") && names.contains(&"space-3") && !names.contains(&"space-4"));
             assert!(names.contains(&"toggle-sidebar"), "the sidebar's key over an app");
@@ -606,14 +612,14 @@ mod tests {
             let notes = "com.apple.Notes";
             assert!(!margin_keys_is_browser_app(notes.as_ptr(), notes.len(), linked.as_ptr(), linked.len()));
             let c = take(margin_keys_constants(&mut len), len);
-            assert_eq!(c["commands"].as_array().map(Vec::len), Some(42));
+            assert_eq!(c["commands"].as_array().map(Vec::len), Some(AppCommand::ALL.len()));
             assert_eq!(c["appKeys"][0]["name"], json!("⌘W"));
             assert_eq!(c["quit"][1]["keepWindows"], json!(true));
 
             let keys = margin_keys_new(std::ptr::null_mut(), reg, unreg);
             let taken = take(margin_keys_set_active(keys, true, &mut len), len);
             assert_eq!(taken["taken"], json!([]));
-            assert_eq!(HELD.lock().map(|h| h.len()).unwrap_or(0), 40);
+            assert_eq!(HELD.lock().map(|h| h.len()).unwrap_or(0), AppCommand::ALL.len() - AppCommand::LATER.len());
             let state = take(margin_keys_state(keys, &mut len), len);
             let palette = state["bindings"]
                 .as_array()
@@ -639,7 +645,7 @@ mod tests {
             assert_eq!(q["taken"], json!([]));
             let quit = margin_keys_press(keys, 901, 0.0, 0.4, 0.05);
             assert_eq!((quit.kind, quit.index), (2, 1), "⌥⌘Q: keep the windows");
-            let _ = take(margin_keys_set_app_key_guard(keys, true, &mut len), len);
+            let _ = take(margin_keys_set_app_key_guard(keys, true, false, &mut len), len);
             let w = margin_keys_press(keys, 920, 0.0, 0.4, 0.05);
             assert_eq!((w.kind, w.index), (3, 0), "⌘W");
             let french = r#"{"KeyW":6,"KeyQ":0}"#;
@@ -648,7 +654,7 @@ mod tests {
             assert_eq!((at(920), at(900)), (Some((6, 0x100)), Some((0, 0x100))), "⌘W and ⌘Q where the layout has them");
             let _ = take(margin_keys_set_active(keys, false, &mut len), len);
             let _ = take(margin_keys_set_quit_guard(keys, false, &mut len), len);
-            let _ = take(margin_keys_set_app_key_guard(keys, false, &mut len), len);
+            let _ = take(margin_keys_set_app_key_guard(keys, false, false, &mut len), len);
             assert_eq!(HELD.lock().map(|h| h.len()).unwrap_or(99), 0, "everything let go");
             margin_keys_free(keys);
         }

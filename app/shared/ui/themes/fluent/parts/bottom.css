@@ -36,8 +36,7 @@
 
 /* The taskbar: a lighter layer on the window's Mica, a hairline above it. */
 .fluent .margin-sidebar .bar { position: relative; flex: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: var(--k-foot); margin: 0 calc(-1 * var(--pad)); padding: 0 6px; background: none; color: var(--fg); font: 400 12px/16px var(--k-font); }
-.fluent .margin-sidebar .bar::before { content: ""; position: absolute; z-index: -1; inset: 0; border-top: 1px solid var(--k-line); background: light-dark(rgb(255 255 255 / 42%), rgb(0 0 0 / 16%)); pointer-events: none; }
-.arcadia.fluent[m-background] .margin-sidebar .bar::before { background: none; }
+.fluent .margin-sidebar .bar::before { content: ""; position: absolute; z-index: -1; inset: 0; border-top: 1px solid var(--k-line); background: var(--k-clear, light-dark(rgb(255 255 255 / 42%), rgb(0 0 0 / 16%))); pointer-events: none; }
 .arcadia.fluent.look.look-foot:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar > .bar { z-index: 3; }
 .fluent .w-apps { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; height: 100%; }
 /* Its buttons: 40 pt, a drawing of 24 in each; under the pointer a lit plate with a line round it, smaller while it's pressed. */

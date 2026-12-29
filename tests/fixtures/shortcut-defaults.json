@@ -43,7 +43,8 @@
       "move-pane-down": "Ctrl+Alt+Shift+ArrowDown",
       "ask-intelligence": "Ctrl+Meta+KeyI",
       "edit-theme": "Ctrl+Meta+KeyE",
-      "theme-changes": "Ctrl+Shift+Meta+KeyE"
+      "theme-changes": "Ctrl+Shift+Meta+KeyE",
+      "new-private-window": "Shift+Meta+KeyN"
     },
     "readAsDefault": {},
     "reserved": [

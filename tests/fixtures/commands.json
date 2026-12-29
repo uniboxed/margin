@@ -1092,6 +1092,32 @@
       ]
     },
     {
+      "id": "private-window",
+      "command": "private-window",
+      "title": [
+        {
+          "text": "New Private Window"
+        }
+      ],
+      "words": [
+        "new private window",
+        "new incognito window",
+        "incognito",
+        "inprivate",
+        "private browsing",
+        "secret"
+      ],
+      "icon": "private-window",
+      "key": "new-private-window",
+      "on": true,
+      "run": [
+        [
+          "private.new",
+          null
+        ]
+      ]
+    },
+    {
       "id": "pip",
       "command": "pip",
       "title": [

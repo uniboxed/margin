@@ -5,7 +5,7 @@
       <m-drag-region class="panel-drag docked-only"></m-drag-region>
       <span class="clock docked-only"><time m-clock="date"></time><time m-clock="time"></time></span>
       <button class="panel-button docked-only" aria-label="Downloads" data-help="Downloads" m-action="library.section" m-arg="downloads"><!-- icon: downloads --><svg class="line-icon" viewBox="0 0 16 16"></svg></button>
-      <m-if test="media"><button class="panel-button docked-only" aria-label="Jump to playing media" data-help="Jump to playing media" m-action="media.focus"><!-- icon: sound --><svg class="line-icon" viewBox="0 0 16 16"></svg></button></m-if>
+      <m-if test="media"><button data-player-control class="panel-button docked-only" aria-label="Jump to playing media" data-help="Jump to playing media" m-action="media.focus"><!-- icon: sound --><svg class="line-icon" viewBox="0 0 16 16"></svg></button></m-if>
       <button class="panel-button docked-only" aria-label="Settings" data-help="Settings" m-action="settings.open"><!-- icon: settings --><svg class="line-icon" viewBox="0 0 16 16"></svg></button>
     </div>
 

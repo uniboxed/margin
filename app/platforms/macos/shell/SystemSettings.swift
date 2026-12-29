@@ -8,6 +8,7 @@ enum SystemSettings: String {
     case accessibility, protection
     case desktop // Desktop & Dock
     case intelligence
+    case screenTime // Screen Time, which can keep Safari from opening private windows
 
     static var access: SystemSettings { if #available(macOS 27.3, *) { .protection } else { .accessibility } }
 
@@ -17,6 +18,7 @@ enum SystemSettings: String {
         case .protection: "com.apple.settings.PrivacySecurity.extension"
         case .desktop: "com.apple.Desktop-Settings.extension"
         case .intelligence: "com.apple.Siri-Settings.extension"
+        case .screenTime: "com.apple.Screen-Time-Settings.extension"
         }
     }
     func open() {

@@ -33,16 +33,25 @@ impl Core {
 
     /// `library.target(ofItem:)`.
     pub(crate) fn target_of(&self, item: &str) -> Option<Target> {
+        if let Some(p) = self.private(item) {
+            return Some(Target::Private { browser: p.browser });
+        }
         Target::read(self.item_value(item)?.get("target")?)
     }
 
     /// `library.space(ofItem:)`.
     pub(crate) fn space_of_item(&self, item: &str) -> Option<String> {
+        if let Some(p) = self.private(item) {
+            return p.space;
+        }
         self.item_value(item)?.get("spaceId")?.as_str().map(str::to_string)
     }
 
     /// An item's title when it has one (`(… ["title"] as? String).flatMap { $0.isEmpty ? nil : $0 }`).
     pub(crate) fn title_of(&self, item: &str) -> Option<String> {
+        if let Some(p) = self.private(item) {
+            return Some(p.name());
+        }
         self.item_value(item)?.get("title")?.as_str().filter(|t| !t.is_empty()).map(str::to_string)
     }
 

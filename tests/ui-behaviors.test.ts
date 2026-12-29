@@ -174,6 +174,16 @@ test('menus: a folder\'s, a pin\'s, a tab\'s, as today\'s right-click menu', () 
   for (const item of [...pa, ...t, ...menuItems({ kind: 'folder', id: 'f1' }, { state, space })]) if (!item.separator) assert.equal(checkAction(item.action!, item.arg, ctx).ok, true, item.label); // an item: its action
 });
 
+test('More Actions keeps the full site name in the hint for a shortened address', () => {
+  const state = smallState();
+  const host = 'www.mammoth-workshop.example';
+  state.tabs[14].url = `https://${host}/`;
+  const space = buildViewModel({ state, ui: { windowId: W } }).space;
+  const rule = menuItems({ kind: 'tab', id: 14, look: 'compact', group: 'more' }, { state, space }).find((i) => i.action === 'linkRules.addHost')!;
+  assert.match(rule.label, /^Always Open mammoth-.*….*example in This Space$/);
+  assert.equal(rule.hint, `Always Open ${host} in This Space`);
+});
+
 test('menus: a folder or a space has the icon it was given beside its name, and none for one without, never a folder\'s emoji', () => {
   const own = smallState();
   Object.assign(own.folders[0], { emoji: '⭐' });

@@ -133,7 +133,7 @@ MarginKeyCombo margin_keys_parse(const uint8_t *text, size_t len);
 uint8_t *margin_keys_describe(uint16_t key_code, uint32_t modifiers, size_t *out_len);
 uint8_t *margin_keys_bindings(const uint8_t *keys_json, size_t len, size_t *out_len);
 uint8_t *margin_keys_settings_bindings(const uint8_t *settings_json, size_t len, size_t *out_len);
-uint8_t *margin_keys_held(const uint8_t *bindings_json, size_t len, bool margin_in_front, bool browser, int32_t spaces, int32_t items, size_t *out_len);
+uint8_t *margin_keys_held(const uint8_t *bindings_json, size_t len, bool margin_in_front, bool browser, bool private_window, int32_t spaces, int32_t items, size_t *out_len);
 uint8_t margin_keys_gate(int64_t front_pid, int64_t own_pid, bool front_hosted, bool window_open, bool on_current_space, bool asks, bool quitting);
 // Whether Open in ⟨space⟩'s key (⌘O) is Margin's: a quick window of Margin's has the keys.
 bool margin_keys_quick_gate(bool front_quick, bool quitting);
@@ -145,7 +145,7 @@ void margin_keys_free(MarginKeys *keys);
 uint8_t *margin_keys_rebind(MarginKeys *keys, const uint8_t *bindings_json, size_t len, size_t *out_len);
 uint8_t *margin_keys_set_active(MarginKeys *keys, bool active, size_t *out_len);
 uint8_t *margin_keys_set_quit_guard(MarginKeys *keys, bool active, size_t *out_len);
-uint8_t *margin_keys_set_app_key_guard(MarginKeys *keys, bool active, size_t *out_len);
+uint8_t *margin_keys_set_app_key_guard(MarginKeys *keys, bool active, bool private_window, size_t *out_len);
 // The keyboard layout's letters for the guards' keys ({ "KeyW": key code, … }): { taken }.
 uint8_t *margin_keys_set_letters(MarginKeys *keys, const uint8_t *letters_json, size_t len, size_t *out_len);
 // Open in ⟨space⟩'s key in a quick window held or let go: { taken }.

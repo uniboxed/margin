@@ -12,7 +12,7 @@ use serde_json::{Map, Value};
 
 use super::Note;
 use super::set::{DataChange, DataItem, DataSet, is_name, is_true};
-use super::store::{DataProfile, DataStore, Outcome, Stored};
+use super::store::{DataProfile, DataStore, Outcome, SaveError, Stored};
 use crate::json;
 
 /// The library's set's key in its store (flat: it names no folder; its browser and profile are written in set.json).
@@ -50,8 +50,25 @@ impl LibraryStore {
     /// The rules' entries at `at` (ms): timed, merged, stored. Entries that aren't one (a name that isn't a data name,
     /// neither a value nor `deleted: true`) are left out.
     pub fn apply(&mut self, entries: &[Value], at: f64) -> Applied {
-        let k = key();
-        let mut stored = self.store.load(&k).cloned().unwrap_or_else(|| Stored::new(DataSet::new(), 0.0));
+        let Some((stored, applied)) = self.merged(entries, at) else { return Applied::default() };
+        // (A save that can't be handed over says so in the log; the memory is the store's either way.)
+        let _ = self.store.submit(&key(), stored, Some(&applied.changed));
+        applied
+    }
+
+    /// The same, and waited for: on disk as it comes back, or an error and nothing of it is left, in memory or in the
+    /// files. (For what must be there whole or not at all, and must know which: an import.)
+    pub fn apply_saved(&mut self, entries: &[Value], at: f64) -> Result<Applied, SaveError> {
+        // Saves still gathered are written first: this one's result is about its own entries only.
+        self.store.wait_for_writes();
+        let Some((stored, applied)) = self.merged(entries, at) else { return Ok(Applied::default()) };
+        self.store.save(&key(), stored, Some(&applied.changed))?;
+        Ok(applied)
+    }
+
+    /// The set with the entries merged into it, and what they changed; None: no entry.
+    fn merged(&mut self, entries: &[Value], at: f64) -> Option<(Stored, Applied)> {
+        let mut stored = self.store.load(&key()).cloned().unwrap_or_else(|| Stored::new(DataSet::new(), 0.0));
         let mut changes: Vec<DataChange> = Vec::new();
         for entry in entries {
             let Some(o) = entry.as_object() else { continue };
@@ -69,14 +86,12 @@ impl LibraryStore {
             }
         }
         if changes.is_empty() {
-            return Applied::default();
+            return None;
         }
         stored.set.merge(&changes);
         let changed: BTreeSet<String> = changes.iter().map(|c| c.collection.clone()).collect();
         let values = changed.iter().map(|c| (c.clone(), Value::Object(stored.set.live_values(c)))).collect();
-        // (A save that can't be handed over says so in the log; the memory is the store's either way.)
-        let _ = self.store.submit(&k, stored, Some(&changed));
-        Applied { changed, values }
+        Some((stored, Applied { changed, values }))
     }
 
     /// Every save handed to the writer on disk now, none gathered any longer (a quit, sleep).

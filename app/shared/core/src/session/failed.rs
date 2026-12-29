@@ -58,6 +58,10 @@ pub(crate) fn of_step(step: &str) -> &'static str {
         "protection" => why::PROTECTION,
         "safariQuestion" => why::QUESTION,
         "outside" => why::OUTSIDE,
+        "private" => super::private::why::NONE,
+        "privateOff" => super::private::why::OFF,
+        "privateLimited" => super::private::why::LIMITED,
+        "privateAddress" => super::private::why::ADDRESS,
         _ => why::NONE,
     }
 }
@@ -85,7 +89,7 @@ impl Core {
         if self.card_item(w).is_some()
             || self.quit_at.get().is_some()
             || self.closing_apps.borrow().contains_key(item)
-            || self.item_value(item).is_none()
+            || !self.item_there(item)
             || self.ports.window(Some(w)).is_none()
         {
             return;
@@ -101,6 +105,7 @@ impl Core {
 
     /// `w`'s card: its item that couldn't be shown (a page's own words, its browser's icon), and why.
     pub(crate) fn show_failed(&self, item: &str, w: i64, why: &'static str) {
+        let why = if self.private(item).is_some() { super::private::card_why(why) } else { why };
         let Some((name, app)) = self.card_name(item) else { return };
         self.clear_elsewhere(w);
         self.leave_margin_page(w);
@@ -127,7 +132,7 @@ impl Core {
     /// The card's click (`failed.retry`): its item shown again in `window`. Its item gone meanwhile: the card goes.
     pub(crate) fn retry_failed(&self, window: i64) {
         let Some((item, _)) = self.failed.borrow().get(&window).cloned() else { return };
-        if self.item_value(&item).is_none() {
+        if !self.item_there(&item) {
             return self.clear_failed(window);
         }
         self.note(format!("Margin's window {window}: {item} asked for again"));
@@ -139,7 +144,8 @@ impl Core {
     pub(crate) fn failed_over(&self, why: &str, browser: Option<&str>) {
         let front = self.ports.window(None);
         let of = |i: &str| {
-            browser.is_none_or(|b| matches!(self.target_of(i), Some(Target::Web { browser, .. }) if browser == b))
+            let its = |b: &str| matches!(self.target_of(i), Some(Target::Web { browser, .. }) if browser == b);
+            browser.is_none_or(|b| its(b) || self.private(i).is_some_and(|p| p.browser == b))
         };
         let cards: Vec<(i64, (String, &str))> = self.failed.borrow().iter().map(|(w, f)| (*w, f.clone())).collect();
         let its = cards.into_iter().filter(|(_, (i, y))| *y == why && of(i)).map(|(w, (i, _))| (w, i));

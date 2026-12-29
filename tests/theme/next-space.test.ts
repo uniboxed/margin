@@ -239,10 +239,10 @@ const HOW: Record<string, (browser: Browser) => Promise<void>> = {
     }
     await lift(page);
     const frames = await play(page, 900), told = await page.evaluate(() => (window as any).app);
-    // The bar marks the space left as it slides, and the one slid to all through the blend, as at the end of a slide within one theme.
-    // (Marked in the frame it begins in, at an opacity of 0 still.)
-    const mark = frames.findIndex((s) => s.marked === 'work'), begins = frames.findIndex((s) => s.layers[0]?.opacity > 0);
-    assert.ok(mark > 5 && begins - mark >= 0 && begins - mark <= 2 && frames.every((s, i) => s.marked === (i < mark ? 'home' : 'work')), frames.map((s) => `${s.marked}@${s.layers[0]?.opacity}`).join(' '));
+    // This short flick doesn't reach half way. The mark follows the fingers until the lift commits it, then
+    // stays on the chosen space through the rest of the slide and its theme's whole blend.
+    assert.deepEqual(dragged.map((s) => s.marked), dragged.map(() => 'home'));
+    assert.deepEqual(frames.map((s) => s.marked), frames.map(() => 'work'));
     // It settles as within one theme, and the last of that is the first of the blend: no wait between, none after.
     const first = frames.findIndex((s) => s.layers[0]?.opacity > 0), left = (s: Seen) => s.own.find((p) => p.ghost)!.left;
     assert.ok(left(frames[first]) <= 24, `nearly in as it begins: ${left(frames[first])}`);

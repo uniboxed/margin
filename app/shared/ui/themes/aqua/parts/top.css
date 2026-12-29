@@ -24,6 +24,8 @@
 .aqua .caption { position: absolute; left: 72px; right: 72px; top: 1px; height: 21px; display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; color: var(--k-fg); font: 400 13px/16px var(--k-font); text-shadow: 0 1px light-dark(rgb(255 255 255 / 70%), rgb(0 0 0 / 45%)); pointer-events: none; }
 .aqua .caption-page { min-width: 0; display: flex; align-items: center; gap: 5px; }
 .aqua .caption-words { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* The page can leave while another space is sliding in. Keep that space's own title ready behind it. */
+.aqua .caption-tab ~ .caption-fallback { display: none; }
 .aqua .caption-icon { flex: none; width: 16px; height: 16px; object-fit: contain; }
 .aqua .margin-sidebar .top:not([data-front]) .caption { opacity: .5; }
 /* A tool: a drop of gel with its word under it; in the narrow window only the drop. */

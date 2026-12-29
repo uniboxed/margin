@@ -988,12 +988,14 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     /** Every window of this profile and the addresses of its tabs (`hostWindows`): what Margin.app finds its windows by
      * after this copy's background started again, when Safari has given each window a new id (issue #124). At most
      * WINDOWS_LISTED windows and TABS_LISTED addresses each, each address cut at URL_LISTED characters (a cut one
-     * only matches less). Nothing kept. */
-    async windows() {
+     * only matches less). With the browser's windows API, each one's place, and the places of the ones with no tab of
+     * this profile's (`others`: its developer tools): how Margin.app tells a window of a page's from one no copy knows
+     * (margin-core session/private.rs). Never a private window, whether or not this copy may see them. Nothing kept. */
+    async windows(api?: HostedWindowsApi) {
       const list = await tabs().query({}).catch(() => [] as Tab[]);
       const by = new Map<number, string[]>();
       for (const t of list) {
-        if (t.windowId == null) continue;
+        if (t.windowId == null || t.incognito === true) continue;
         if (!by.has(t.windowId)) {
           if (by.size >= WINDOWS_LISTED) continue;
           by.set(t.windowId, []);
@@ -1002,7 +1004,14 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
         const url = String(t.url || t.pendingUrl || '');
         if (urls.length < TABS_LISTED && url) urls.push(url.slice(0, URL_LISTED));
       }
-      return { windows: [...by].map(([windowId, urls]) => ({ windowId, urls })) };
+      const all = api?.getAll ? await api.getAll({ windowTypes: ['normal', 'popup', 'devtools'] }).catch(() => api.getAll!({})).catch(() => []) : [];
+      const at = new Map((all as (Win & { incognito?: boolean })[]).flatMap((w) => {
+        const place = w.incognito === true || w.id == null ? null : boundsOf(w);
+        return place ? [[w.id!, place] as const] : [];
+      }));
+      const windows = [...by].map(([windowId, urls]) => ({ windowId, urls, ...at.get(windowId) }));
+      const others = [...at].filter(([id]) => !by.has(id)).slice(0, WINDOWS_LISTED).map(([, place]) => place);
+      return others.length ? { windows, others } : { windows };
     },
     /** Margin.app's word of what each of its windows of this profile holds (`hostTags`), once it has found them again
      * after this copy's background started again: its tags, its windows and its pins are gone then (memory only, every

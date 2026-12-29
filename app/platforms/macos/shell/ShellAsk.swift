@@ -19,8 +19,13 @@ extension Shell {
         if !on { asking?.stop("off"); asking = nil }
     }
 
+    func askIsPrivate(_ id: Int) -> Bool {
+        guard let hosted, let item = hosted.shown[id], let row = hosted.open[item] else { return false }
+        return host?.hosts[row.host]?.isPrivate == true
+    }
+
     func askFromPage(_ event: JSONObject, window: Int?) -> JSONObject {
-        guard smartEnabled("smartAsk"), let window, !stopped, event["private"] as? Bool != true,
+        guard smartEnabled("smartAsk"), let window, !stopped, !askIsPrivate(window), event["private"] as? Bool != true,
               let controller = marginWindows?.controllers.first(where: { $0.id == window && !$0.isClosed }),
               let page = event["page"] as? String else {
             return ["ok": false, "code": "refused", "error": "Ask is off."]
@@ -180,7 +185,7 @@ final class ShellAsk {
         var result: Any?
         while !queue.isEmpty {
             let (id, events) = queue.removeFirst()
-            let here = shell.marginWindows?.controllers.first { $0.id == id && !$0.isClosed }
+            let here = shell.marginWindows?.controllers.first { $0.id == id && !$0.isClosed && !shell.askIsPrivate(id) }
             let worn = here?.askTheme ?? shell.library.spaceTheme(window: id) ?? shell.hostedSettings?.chosenTheme ?? "arcadia"
             let now = shell.library.now()
             var call: JSONObject = ["type": "take", "events": events, "window": id, "now": now, "worn": worn]
@@ -194,7 +199,9 @@ final class ShellAsk {
                 if let push = out["page"] as? JSONObject, let json = jsonString(push) {
                     switch push["type"] as? String {
                     case "ask", "ai":
-                        for c in shell.marginWindows?.controllers ?? [] where watching.contains(c.id) { c.push(json, kept: false, kind: "ask") }
+                        for c in shell.marginWindows?.controllers ?? [] where watching.contains(c.id) && !shell.askIsPrivate(c.id) {
+                            c.push(json, kept: false, kind: "ask")
+                        }
                     case "ask.sent": result = push["text"]; here?.push(json, kept: false, kind: "ask")
                     default: here?.push(json, kept: false, kind: "ask")
                     }
@@ -231,12 +238,12 @@ final class ShellAsk {
         case "page.read":
             guard let item = payload["tabId"] as? String, let session = shell.hosted,
                   session.hostingWindow == here.id, session.shown[here.id] == item,
-                  let open = session.open[item], let profile = open.profile, shell.host?.hosts[open.host]?.phase == .shown,
+                  let open = session.open[item], let profile = open.profile, shell.host?.hosts[open.host]?.phase == .shown, shell.host?.hosts[open.host]?.isPrivate == false,
                   let page = shell.library.chatItem(item) else { return done(nil) }
             Task {
                 let read = await session.links.request(profile: profile, "hostChatText", ["itemId": item, "page": true])
                 guard !finished, !here.isClosed, session.hostingWindow == here.id, session.shown[here.id] == item,
-                      session.open[item]?.profile == profile, shell.host?.hosts[open.host]?.phase == .shown,
+                      session.open[item]?.profile == profile, shell.host?.hosts[open.host]?.phase == .shown, shell.host?.hosts[open.host]?.isPrivate == false,
                       shell.library.chatItem(item)?["url"] as? String == page["url"] as? String,
                       let text = read.result?["text"] as? String, !text.isEmpty else { return done(nil) }
                 done(["ok": true, "result": ["title": page["title"] as? String ?? "", "text": text]])

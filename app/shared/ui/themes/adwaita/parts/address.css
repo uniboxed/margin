@@ -29,7 +29,8 @@
 
 /* In the header bar: centered on the page while there's room, the tools beside Reload. (The bar's own box takes no presses: the
    window's dragged by the two places beside the title.) */
-.arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], [m-sidebar-fixed]) .margin-sidebar .address-bar { display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding-right: var(--tools-room, 74px); color: var(--k-surface-fg); pointer-events: none; --fg: var(--k-surface-fg); --muted: var(--k-surface-muted); --hover: var(--k-hover); --press: var(--k-press); }
+/* Keep the header ink above the incoming sidebar colors during a switch. */
+.arcadia.look.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], [m-sidebar-fixed]) .margin-sidebar .address-bar { display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding-right: var(--tools-room, 74px); color: var(--k-surface-fg); pointer-events: none; --fg: var(--k-surface-fg); --muted: var(--k-surface-muted); --hover: var(--k-hover); --press: var(--k-press); }
 .arcadia.adwaita[m-site-tools]:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], [m-sidebar-fixed]) .margin-sidebar .address-bar { --tools-room: calc(var(--tools-width) + 40px); }
 .arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], [m-sidebar-fixed]) .margin-sidebar .address-bar > .adw-drag { display: block; align-self: stretch; flex: 1 1 0px; min-width: 0; }
 .arcadia.adwaita:not([data-sidebar="hidden"], [data-sidebar="peek"], [m-page-toolbar], [m-sidebar-fixed]) .margin-sidebar .address-bar > .adw-drag.before { flex: 1 999 calc(var(--tail) - 81px + var(--tools-room, 74px)); }
