@@ -164,7 +164,7 @@ const OWN: Readonly<Record<string, readonly OwnOption[]>> = {
   ],
   'liquid-glass': [
     // (Clear: the panel's own rule alone, the clear kind with a thin wash over it. Solid: as macOS's own Reduce Transparency has it, in this theme alone.)
-    { id: 'glass', name: 'Panels', choices: [own(null, 'Glass'), own('clear', 'Clear Glass', (css) => css.replace(/(\.glass-pane\s*\{[^{}]*-apple-visual-effect:\s*-apple-system-glass-material)(?=[;}])/g, '$1-clear').replace(/(--pane:)\s*transparent/g, '$1var(--pane-clear)')),
+    { id: 'glass', name: 'Panels', choices: [own(null, 'Glass'), own('clear', 'Clear Glass', (css) => css.replace(/(background:\s*var\(--pane\);[^{}]*-apple-visual-effect:\s*-apple-system-glass-material)(?=[;}])/g, '$1-clear').replace(/--pane:[^;}]+/g, '--pane:var(--pane-clear)')),
       own('solid', 'Solid', (css) => css.replace(/@media \(prefers-reduced-transparency:\s*reduce\)/g, '@media all'))] },
     // (Drawn by Margin: ui/theme-grounds.ts.)
     { id: 'lights', name: 'Behind them', choices: [own(null, 'Silk'), own('off', 'Plain color')] },

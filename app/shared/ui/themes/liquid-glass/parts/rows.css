@@ -84,11 +84,20 @@
 .liquid-glass .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .title { margin-right: 18px; }
 .liquid-glass .margin-sidebar .split-pane-btn > .apart, .arcadia.liquid-glass[m-option] .margin-sidebar .split-pane-btn > .close { display: none; }
 .arcadia.liquid-glass[m-option] .margin-sidebar .split-pane-btn > .apart { display: grid; }
+.liquid-glass .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 25px; }
 @container (max-width: 56px) {
   .liquid-glass .margin-sidebar .split-pane-btn > .title { display: none; }
   .liquid-glass .margin-sidebar .split-pane-btn > .avatar { margin-inline: auto; }
-  .liquid-glass .margin-sidebar .split-pane-btn:is(:hover, :focus-visible) > .avatar { visibility: hidden; }
+  .liquid-glass .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar { visibility: hidden; }
   .liquid-glass .margin-sidebar .split-pane-btn > .icon { right: calc(50% - 11px); }
+}
+/* A narrow pane with sound: the speaker stays beside the site icon when Close takes its place. */
+@container (max-width: 68px) {
+  .liquid-glass .margin-sidebar .split-pane-btn > .row-sound ~ .title { display: none; }
+  .liquid-glass .margin-sidebar .split-pane-btn > .avatar:has(+ .row-sound) { position: absolute; right: 50%; width: min(42%, 15px); height: auto; aspect-ratio: 1; margin: 0 2px 0 0; }
+  .liquid-glass .margin-sidebar .split-pane-btn:is(:hover, :focus-visible, :has(> :focus-visible)) > .avatar:has(+ .row-sound) { visibility: hidden; }
+  .liquid-glass .margin-sidebar .split-pane-btn > .row-sound { position: absolute; left: 50%; width: min(50%, 22px); margin: 0; }
+  .liquid-glass .margin-sidebar .split-pane-btn > .row-sound ~ .icon { right: 50%; width: min(50%, 22px); }
 }
 /* A pin away from its address: a slash, and its picture is the way back (with ⌘, the page out as a tab). */
 .liquid-glass .margin-sidebar .pin.drifted > .avatar { position: relative; z-index: 1; pointer-events: none; }
