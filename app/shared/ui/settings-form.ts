@@ -78,6 +78,7 @@ export const APP_SHORTCUT_FIELDS = Object.freeze({
   paneMove: 'Move the pane, in a split view',
 });
 export const SHORTCUT_NAMES = Object.freeze({ newTab: 'New tab (the command bar)', ...SHORTCUT_FIELDS, ...APP_SHORTCUT_FIELDS });
+export const macKeysFor = (os?: string) => os !== 'win';
 export const SHORTCUT_HELP = 'Click a shortcut, then press the new keys, with ⌘, ⌥ or ⌃. Esc cancels, and Delete turns it off.';
 const SHORTCUT_HELP_WINDOWS = 'Click a shortcut, then press the new keys, with Ctrl or Alt. Esc cancels, and Delete turns it off.';
 
@@ -194,7 +195,7 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
   const s = settings ?? {};
   const f = features ?? {};
   const status = ui.status ?? {};
-  const mac = ui.os !== 'win';
+  const mac = macKeysFor(ui.os);
   if (ui.briefSession && f.briefAi) return briefFields(f.briefAi, smartState(s), status, field, ui.briefPreview, ui.briefSession);
   const list: SettingsField[] = [];
   // What Margin looks like: the built-in themes, then the ones imported (Margin.app's: `features.userThemes`). With a

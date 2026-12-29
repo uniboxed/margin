@@ -5,6 +5,8 @@ use crate::chat::testing::facts;
 fn the_instructions_hold_every_step_and_one_name() {
     let opening = Opening::with("Harbor", "abc234");
     let text = system("Harbor", &opening, &facts(), false);
+    let short = for_model("Harbor", &opening, &facts(), false, false);
+    assert!(!short.contains("draw_theme") && short.contains("change_theme") && short.contains("make_theme"));
     for s in STEPS {
         assert!(text.contains(&format!("\"do\":\"{}\"", s.name)), "{}", s.name);
     }

@@ -68,6 +68,7 @@ import { installEditor } from './behaviors/editor.ts';
 import { installIconPicker } from './behaviors/icon-picker.ts';
 import { installLibraryPanels } from './behaviors/library-panels.ts';
 import { installActivity } from './behaviors/activity.ts';
+import { installAddOns } from './behaviors/add-ons.ts';
 import { installStart } from './behaviors/start.ts';
 import { installAsk } from './behaviors/ask.ts';
 import { installBoosts } from './behaviors/boosts.ts';
@@ -2598,6 +2599,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         // (A notice the view model made, the app's switch's, isn't the UI's own: its id is the model's.)
         const id = ui[which]?.id ?? vm?.[which]?.id;
         setUi({ [which]: null });
+        if (which === 'prompt' && behaviors.addOns.respond(id, arg)) return true;
         host.perform?.(which, { id, action: arg });
         return true;
       }
@@ -2608,7 +2610,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         if (id != null) host.perform?.('notice', { id, closed: true });
         return true;
       }
-      case 'prompt.close': setUi({ prompt: null }); return true;
+      case 'prompt.close': behaviors.addOns.respond(ui.prompt?.id, 'cancel'); setUi({ prompt: null }); return true;
       case 'toast.run': {
         const run = toastAction;
         hideToast(ui.toast?.id ?? null);
@@ -2629,6 +2631,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       // The palette's own rows (shared/search.ts `local` actions).
       // A command (margin-core library/commands.rs): its steps in order, each an action checked and run as Margin's own.
       case 'palette.command': {
+        if (arg?.[0]?.name === 'personal') return behaviors.addOns.command(arg[0].arg);
         if (arg?.[0]?.name === 'ask.typed' && typeof arg[0].arg === 'string') return behaviors.ask.compose(arg[0].arg);
         let ran = false;
         for (const step of Array.isArray(arg) ? arg : []) if (typeof step?.name === 'string') ran = dispatch(step.name, step.arg ?? undefined, 'behavior') !== false || ran;
@@ -2835,6 +2838,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     spaceOrder: installSpaceOrder(rt),
     librarySpaces: installLibrarySpaces(rt),
     downloads: installDownloads(rt),
+    addOns: installAddOns(rt),
     activity: installActivity(rt),
     ask: installAsk(rt),
     libraryPanels: installLibraryPanels(rt),

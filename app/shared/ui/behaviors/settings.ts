@@ -13,7 +13,7 @@ import { pickTransition } from '../space-transitions.ts';
 import { spaceThemesOn } from '../space-theme.ts';
 import { themeActs } from '../theme-store/acts.ts';
 import type { Rt } from '../runtime.ts';
-import { type SettingsField, saveField, saveThemeField, runField, undoOf, browserFixOf, browserStepsOf, sitesSaid, shortcutWrong, wokeText, forgotText, clearHistoryPrompt, BROWSER_CHOICE, SHORTCUT_FIELDS } from '../settings-form.ts';
+import { macKeysFor, type SettingsField, saveField, saveThemeField, runField, undoOf, browserFixOf, browserStepsOf, sitesSaid, shortcutWrong, wokeText, forgotText, clearHistoryPrompt, BROWSER_CHOICE, SHORTCUT_FIELDS } from '../settings-form.ts';
 import { smartState, briefRequest, forgetKeyPrompt, isBriefField, BRIEF_CHOOSE, BRIEF_FORGET, BRIEF_TEST, BRIEF_TAB, sourceButton } from '../brief-settings.ts';
 import * as shortcuts from '../../../../extension/shared/shortcuts.ts';
 import { isAppKey } from '../../../../extension/shared/app-keys.ts';
@@ -36,7 +36,7 @@ export function installSettings(rt: SettingsHost) {
     const id = view.subjectOf(el as Element)?.id;
     return rt.vm?.settingsForm?.fields.find((f) => f.id === id) ?? null;
   };
-  const macKeys = () => (rt.host.platform as { os?: string } | undefined)?.os !== 'win'; // (⌘ or Ctrl)
+  const macKeys = () => macKeysFor(rt.host.platform?.os); // (⌘ or Ctrl)
   const focused = () => (container as any).activeElement ?? doc.activeElement;
   let gone = false; // (as it goes, nothing is said any more: there's no page to say it on)
   const status = (key: string, text: string | null, error = false) => { if (!gone) rt.setUi({ settingsStatus: { ...(rt.ui.settingsStatus ?? {}), [key]: text == null ? undefined : { text, error } } }); };

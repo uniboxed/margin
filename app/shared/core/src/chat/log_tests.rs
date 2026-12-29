@@ -12,6 +12,8 @@ fn talk(words: &str, at: f64) -> Talk {
             n: 2,
             who: "claude".into(),
             model: Some("small".into()),
+            model_name: Some("Small".into()),
+            thinking: Some("low".into()),
             text: "Closing them.".into(),
             did: vec![Did {
                 id: "d1".into(),
@@ -128,4 +130,19 @@ fn cleared_with_the_history_and_nothing_on_disk_in_memory() {
     assert_eq!(log.read(&t.id), Some(t.clone()));
     log.delete(&t.id);
     assert!(log.list().is_empty() && log.read(&t.id).is_none());
+}
+
+#[test]
+fn a_single_answer_can_exceed_the_limit_when_written() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut log = Log::beside(dir.path(), NOW);
+    let mut t = talk("Keep this question", NOW);
+    t.turns[1].text = "🛶\n".repeat(48_000);
+    log.write(&mut t).unwrap();
+    let file = dir.path().join(FOLDER).join(format!("{}.json", t.id));
+    assert!(std::fs::metadata(file).unwrap().len() as usize <= TALK_MAX);
+    let kept = log.read(&t.id).unwrap();
+    assert_eq!(kept.turns[0].text, "Keep this question");
+    assert!(kept.turns[1].text.ends_with('…'));
+    assert!(!kept.turns[1].did[0].back.is_empty());
 }

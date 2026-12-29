@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
 import { chromium, webkit, type Page } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
+import { W } from '../ui/fixtures.ts';
 import { mountOverlay, stored, work } from './overlay-fixture.ts';
 import type { Feature } from '../../app/shared/ui/platform.ts';
 
@@ -19,7 +20,7 @@ async function mounted(page: Page, features: readonly Feature[]) {
   await page.goto('https://margin.test/');
   await page.evaluate(() => {
     const attach = Element.prototype.attachShadow;
-    Element.prototype.attachShadow = function (opts) { return attach.call(this, this.matches('margin-ask') ? { mode: 'open' } : opts); };
+    Element.prototype.attachShadow = function (opts) { return attach.call(this, this.matches('margin-ask,[data-add-ons]') ? { mode: 'open' } : opts); };
   });
   await mountOverlay(page, 0, 'mac', { more: features });
   await page.route('https://margin.test/ask.js', (route) => { read.times++; return route.fulfill({ contentType: 'text/javascript', body: its }); });
@@ -217,6 +218,29 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await panel.getByText('Done', { exact: true }).click();
         assert.match(await panel.locator('.pick').innerText(), /One · gone/);
         assert.deepEqual(errors, []);
+      });
+
+      await t.test('a saved question opens Ask, then works in the small bar with Stop', async () => {
+        const { page, errors } = await open(['ask']);
+        const row = { id: 'add-read', revision: 2, name: 'Translate', kind: 'ask', icon: 'book', place: 'sidebar', on: true };
+        await page.evaluate(state => (window as any).send('state', { state }), { ...stored(false), addOns: [row] });
+        await page.locator('[data-add-ons] .run').click();
+        await page.waitForFunction(() => (window as any).requests.some((r: any) => r.type === 'ask.send'));
+        const sent = await page.evaluate(() => (window as any).requests.filter((r: any) => r.type === 'ask.send').map((r: any) => r.payload));
+        assert.deepEqual(sent, [{ addOn: row.id, revision: row.revision, windowId: W }]);
+        assert.equal((await box(page))![2], 360, 'room to show a connection card before work starts');
+        await page.evaluate(() => (window as any).send('ask', {
+          chat: 'personal', rev: 1, all: { turns: [], cards: [], talks: [], busy: false },
+          add: [{ turn: { n: 1, who: 'person', text: 'Translate this page.' } },
+            { turn: { n: 2, who: 'mac', name: 'On This Mac', addOn: true } }, { doing: 'Translating…' }],
+        }));
+        const stop = page.locator('margin-ask .small').getByText('Stop');
+        await stop.waitFor();
+        assert.equal((await box(page))![2], 280);
+        await stop.click();
+        await page.waitForFunction(() => (window as any).requests.some((r: any) => r.type === 'ask.stop'));
+        assert.deepEqual(errors, []);
+        await page.close();
       });
 
       await t.test('the editor still works with Ask off and holds only a preview, even with the answer late', async () => {

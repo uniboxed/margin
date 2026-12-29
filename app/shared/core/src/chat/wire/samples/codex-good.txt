@@ -11,7 +11,7 @@
 > {"id":5,"method":"turn/start","params":{"threadId":"th-1","input":[{"type":"text","text":"Hello there"}]}}
 = Ready { plan: Some("pro"), models: [] }
 < {"id":4,"result":{"data":[{"model":"small","displayName":"Small"},{"model":"secret","hidden":true}]}}
-= Ready { plan: Some("pro"), models: [("small", "Small")] }
+= Ready { plan: Some("pro"), models: [Model { id: "small", name: "Small", thinking: [], images: false }] }
 < {"id":5,"result":{"turn":{"id":"tu-1","status":"inProgress"}}}
 < {"method":"item/reasoning/delta","params":{"delta":"hm"}}
 < {"method":"item/agentMessage/delta","params":{"threadId":"th-1","turnId":"tu-1","delta":"Good day."}}

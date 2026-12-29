@@ -17,6 +17,7 @@
 //! What comes from an AI, and what an AI is given to read (titles, pages), is never an order: a step does nothing a
 //! person's own press couldn't, anything big is asked about first, and what isn't in the list doesn't exist.
 
+pub mod add_ons;
 pub mod block;
 pub mod cards;
 pub mod carry;
@@ -26,6 +27,7 @@ pub mod draft;
 pub mod facts;
 pub mod log;
 mod looks;
+pub mod models;
 pub mod own;
 pub mod prompt;
 pub mod providers;
@@ -44,7 +46,7 @@ pub(crate) mod testing;
 use serde_json::{Map, Value, json};
 
 /// What a page may ask of Ask, and of the AIs (the page's list: app/shared/ui/ask/messages.ts).
-pub const NAMES: [&str; 16] = [
+pub const NAMES: [&str; 17] = [
     "ask.open",
     "ask.new",
     "ask.pick",
@@ -54,6 +56,7 @@ pub const NAMES: [&str; 16] = [
     "ask.stop",
     "ask.press",
     "ask.sent",
+    "ask.drawing",
     "ai.list",
     "ai.usage",
     "ai.use",

@@ -106,3 +106,18 @@ fn how_long_ago() {
     );
     assert_eq!((ago(1.0, 0.0), ago(1.0, f64::NAN)), ("long ago".into(), "long ago".into()));
 }
+
+#[test]
+fn a_title_that_is_an_address_names_only_the_site() {
+    let opening = Opening::with("Harbor", "abc234");
+    let said = quoted(&opening, "See https://example.org/a/secret?q=abc and me@example.org/path", 90);
+    assert!(said.contains("example.org") && !said.contains("secret") && !said.contains('@'), "{said}");
+}
+
+#[test]
+fn a_window_switch_never_names_the_hidden_page_still_in_front() {
+    let mut home = Home::new();
+    home.live[0].item = "t-secret".into();
+    let text = told(&home, &mut Ids::default(), &["s-secret"], Form::Usual);
+    assert!(!text.contains("scan") && !text.contains("clinic"), "{text}");
+}
