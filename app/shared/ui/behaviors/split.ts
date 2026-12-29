@@ -1199,7 +1199,7 @@ export function installSplit(rt: Rt) {
   let dropMark: HTMLElement | null = null;
   // A drop on the page sent, its mark kept until the page shows it: the dropped row's id and item, what to do once it's
   // shown (the drag's copy fades), the fallback's timer.
-  let handoff: { tab: unknown, item: string, done: (() => void) | null, timer: ReturnType<typeof setTimeout> } | null = null;
+  let handoff: { tab: unknown, item: string | null, known: Set<string>, done: (() => void) | null, timer: ReturnType<typeof setTimeout> } | null = null;
   // The dragged row's item: its id (an open one's UI number, else a kept item's id), its item's id, its address.
   function rowItem(id: unknown) {
     const st: any = rt.state;
@@ -1208,24 +1208,41 @@ export function installSplit(rt: Rt) {
     if (!live && !kept) return null;
     return { id: id as number | string, item: String(live?.mid ?? kept?.id ?? id), url: String(live?.url ?? kept?.url ?? '') };
   }
+  // A pin's or favorite's open page (its tab), null: not open.
+  function openPageOf(kind: string, id: unknown): number | string | null {
+    const rows = kind === 'pin' ? rt.vm?.space?.pins : rt.vm?.favorites.items;
+    return rows?.find((r) => r.id === id)?.tabId ?? null;
+  }
+  // The same of any row that drops on the page: a pin or favorite that isn't open has no item yet (`item`, `tab` null).
+  function dropped(kind: string, id: unknown): { tab: number | string | null, item: string | null, url: string } | null {
+    if (kind === 'tab') { const it = rowItem(id); return it && { tab: it.id, item: it.item, url: it.url }; }
+    if (kind !== 'pin' && kind !== 'favorite') return null;
+    const own = ((kind === 'pin' ? rt.state?.pins : rt.state?.favorites) ?? []).find((x) => x.id === id);
+    if (!own) return null;
+    const open = rowItem(openPageOf(kind, id));
+    return open ? { tab: open.id, item: open.item, url: open.url } : { tab: null, item: null, url: own.url ?? '' };
+  }
+  // What a drop's argument names (`split.drop`, `split.dropPin`, `split.dropFavorite`; the drag's own has a `tab` and its kind).
+  const droppedBy = (arg: any) => (arg.pin != null ? dropped('pin', arg.pin) : arg.favorite != null ? dropped('favorite', arg.favorite)
+    : dropped('tab', arg.tab) ?? dropped('pin', arg.tab) ?? dropped('favorite', arg.tab));
   // A box as dropPlace takes it.
   const boxOf = (e: Element): DropBox => { const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, width: b.width, height: b.height }; };
   /**
    * Where a dragged row dropped at `x`, `y` (page pixels) goes: the `split.drop` it runs, with the mark's kind and box;
-   * null: not on the page, or not one a drop takes. Only a tab's row (an open item or a kept one, the rows Add to Split
-   * View is on), only in Margin's own window with a window hosted in the page area, never one of Margin's own pages,
+   * null: not on the page, or not one a drop takes. Only a tab's, pin's or favorite's row (open or not, the rows Add to
+   * Split View is on), only in Margin's own window with a window hosted in the page area, never one of Margin's own pages,
    * the item shown, or a pane of the split shown.
    */
   function dropAt(x: number, y: number, row: { kind: string, id: unknown }) {
     const h = host();
     const vm = rt.vm;
     const el = page();
-    if (row.kind !== 'tab' || !h.appWindow || !h.pageHosted || !vm || !el || vm.window?.pageOutside || drag) return null;
-    const it = rowItem(row.id);
+    if (!h.appWindow || !h.pageHosted || !vm || !el || vm.window?.pageOutside || drag) return null;
+    const it = dropped(row.kind, row.id), id = row.id as number | string;
     if (!it || /^margin:/i.test(it.url)) return null;
     const split = shown();
     if (split) {
-      if (split.panes.some((p) => p.tabId === it.id || String(p.id) === it.item)) return null;
+      if (it.item != null && split.panes.some((p) => p.tabId === it.tab || String(p.id) === it.item)) return null;
       // (Every pane's box, in the tree's order, and its pane's place in the split's: what the drop names.)
       const leaves = leavesOf(treeOfSplit(split));
       const panes = allPanes(el).sort((a, b) => Number(a.getAttribute('m-index')) - Number(b.getAttribute('m-index')));
@@ -1233,13 +1250,14 @@ export function installSplit(rt: Rt) {
       if (!place) return null;
       const pane = split.panes.findIndex((p) => String(p.id) === leaves[place.pane]);
       if (pane < 0) return null;
-      return { kind: place.kind, rect: place.rect, drop: { tab: it.id, split: split.id, nextTo: null, pane, side: place.side } };
+      return { kind: place.kind, rect: place.rect, drop: { tab: id, split: split.id, nextTo: null, pane, side: place.side } };
     }
     const front = vm.tab;
-    if (front?.id == null || front.id === it.id || (rt.state as any)?.tabs?.[front.id]?.mid === it.item || /^margin:/i.test(front.url ?? '')) return null;
+    if (front?.id == null || /^margin:/i.test(front.url ?? '')) return null;
+    if (it.item != null && (front.id === it.tab || (rt.state as any)?.tabs?.[front.id]?.mid === it.item)) return null;
     const place = dropPlace([boxOf(el)], true, x, y);
     if (!place) return null;
-    return { kind: place.kind, rect: place.rect, drop: { tab: it.id, split: null, nextTo: front.id, pane: null, side: place.side } };
+    return { kind: place.kind, rect: place.rect, drop: { tab: id, split: null, nextTo: front.id, pane: null, side: place.side } };
   }
   // Whether `x`, `y` is over the page area where a row may drop (Margin's own window, a window hosted there).
   function onPage(x: number, y: number) {
@@ -1250,8 +1268,8 @@ export function installSplit(rt: Rt) {
     return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
   }
   // The mark drawn where `place` goes (null: taken away). Its box in Margin's pixels (the page's zoom: rt.scale). (A
-  // drop's mark still kept: let go first.)
-  function markDrop(place: { kind: string, rect: DropBox } | null) {
+  // drop's mark still kept: let go first.) `from`: the row dragged; its sidebar out over the page lies over the mark too.
+  function markDrop(place: { kind: string, rect: DropBox } | null, from?: Element | null) {
     if (handoff) endHandoff();
     if (!place) { dropMark?.remove(); dropMark = null; return; }
     const root = view.rootElement();
@@ -1263,6 +1281,12 @@ export function installSplit(rt: Rt) {
     }
     const k = rt.scale?.() || 1;
     const r = place.rect;
+    let bar = from ?? null;
+    while (bar && bar.parentElement !== root) bar = bar.parentElement;
+    const b = bar?.getBoundingClientRect();
+    const under = !!b && b.left < r.left + r.width && b.right > r.left && b.top < r.top + r.height && b.bottom > r.top;
+    if (under && dropMark.nextSibling !== bar) root.insertBefore(dropMark, bar);
+    dropMark.style.zIndex = under ? doc.defaultView!.getComputedStyle(bar!).zIndex : '';
     dropMark.setAttribute('m-kind', place.kind);
     Object.assign(dropMark.style, { left: `${r.left * k}px`, top: `${r.top * k}px`, width: `${r.width * k}px`, height: `${r.height * k}px` });
   }
@@ -1275,8 +1299,10 @@ export function installSplit(rt: Rt) {
   function keepDrop(arg: { tab: unknown } | null, done: () => void) {
     if (handoff) endHandoff();
     if (!dropMark?.isConnected || !arg) return false;
-    const it = rowItem(arg.tab);
-    handoff = { tab: arg.tab, item: it?.item ?? String(arg.tab), done, timer: rt.later(endHandoff, HANDOFF_MS) };
+    const it = droppedBy(arg), front = rowItem(rt.vm?.tab?.id)?.item;
+    // (A pin or favorite that isn't open: its page is the pane that wasn't there before.)
+    const known = new Set([...(shown()?.panes ?? []).map((p) => String(p.id)), ...(front ? [front] : [])]);
+    handoff = { tab: it?.tab ?? null, item: it?.item ?? null, known, done, timer: rt.later(endHandoff, HANDOFF_MS) };
     return true;
   }
   function endHandoff() {
@@ -1293,7 +1319,8 @@ export function installSplit(rt: Rt) {
     const h = handoff;
     if (!h) return;
     const split = shown(vm);
-    if (host().panesCover?.length || split?.panes.some((p) => p.tabId === h.tab || String(p.id) === h.item)) endHandoff();
+    const there = (p: Split['panes'][number]) => (h.item == null ? !h.known.has(String(p.id)) : p.tabId === h.tab || String(p.id) === h.item);
+    if (host().panesCover?.length || split?.panes.some(there)) endHandoff();
   }
   // Why a drop's panes (`split.drop`'s argument) can't be laid out, null: they can: the tree it would make, each pane at
   // its least size, as an add's (refusesAdd).
@@ -1301,9 +1328,9 @@ export function installSplit(rt: Rt) {
     const h = host();
     const vm = rt.vm;
     if (!h.appWindow || !vm || !h.layout || !arg) return null;
-    const it = rowItem(arg.tab);
+    const it = droppedBy(arg), own = it?.item ?? 'new';
     if (!it) return null;
-    const urls: Record<string, string> = { [it.item]: it.url };
+    const urls: Record<string, string> = { [own]: it.url };
     let tree: SplitKid | null;
     if (arg.split != null) {
       const split = vm.split;
@@ -1311,13 +1338,13 @@ export function installSplit(rt: Rt) {
       for (const p of split.panes) urls[String(p.id)] = p.url ?? '';
       const target = String(split.panes[arg.pane]?.id ?? '');
       const t = treeOfSplit(split);
-      tree = arg.side === 'middle' ? mapLeaves(t, (l) => (l === target ? it.item : l)) : besideLeaf(t, target, arg.side, it.item);
+      tree = arg.side === 'middle' ? mapLeaves(t, (l) => (l === target ? own : l)) : besideLeaf(t, target, arg.side, own);
     } else {
       const front = vm.tab;
       if (!front) return null;
       const shownOne = String((rt.state as any)?.tabs?.[front.id as number]?.mid ?? front.id);
       urls[shownOne] = front.url ?? '';
-      tree = besideLeaf({ axis: 'horizontal', kids: [shownOne], ratios: [1] }, shownOne, arg.side, it.item);
+      tree = besideLeaf({ axis: 'horizontal', kids: [shownOne], ratios: [1] }, shownOne, arg.side, own);
     }
     if (!tree || typeof tree === 'string') return null;
     return fits(tree, urls, true) ? null : arg.side === 'middle' ? 'Not enough room for this pane' : 'Not enough room for another pane';
@@ -1383,6 +1410,7 @@ export function installSplit(rt: Rt) {
     /** Whether a drop's mark is kept, waiting for the page to show it (tests). */
     keepingDrop: () => handoff != null,
     refusesDrop,
+    openPageOf,
     busy: () => drag != null,
     /** The page area's least width while a split is shown (each pane's floor and the gaps): the sidebar's edge stops
      *  there (behaviors/resize.ts). 0: none. */

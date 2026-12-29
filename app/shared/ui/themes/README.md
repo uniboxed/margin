@@ -1008,7 +1008,8 @@ host. Immutable: rows that didn't change are the same objects.
   `number` (its place counted from 1: the example's "2-1"), `tabCount`,
   `pinned` (top-level folders and loose pins in order; `isFolder` tells them apart),
   `pinnedFlat` (pre-order flattened list of all visible folders up to 16 levels deep and pins, each with `depth`),
-  `pinsExpanded` (the pinned group in this window), `folders[]` (`name`, optional `emoji`, `open`, `parentFolderId`, `depth`, `count`, `pins`, `shown`, `shownFlat`, `hasShown`), `pins`,
+  `pinsExpanded` (whether the pinned group is unfolded in this window), `pinsShown` (whether its list has rows to draw: folded,
+  `pinnedFlat` is the pin in front alone, so your list is open while this is true), `folders[]` (`name`, optional `emoji`, `open`, `parentFolderId`, `depth`, `count`, `pins`, `shown`, `shownFlat`, `hasShown`), `pins`,
   `splits[]` (`id`, `axis`, `active`, `panes[]` (each with `audible`, `muted`, `sound` and `asleep` as a tab's row), `ratios`,
   `count`, `title`) and `hasSplits`,
   `today` (the other tabs, newest first), `hasToday`, `canClear` (`today.clear` closes something, a split's tabs too:
@@ -1085,7 +1086,7 @@ host. Immutable: rows that didn't change are the same objects.
   (`id`, `color`, `label`: its name, `selected`), `hasProfiles`, `profileLabel`,
   `themes[]` (`id`, `name`, `selected`: each theme the space can have, its own
   chosen; each space has its own theme) and `theme` (the chosen one's id),
-  `deleteLabel`, `deleteTitle`, `cannotDelete`, `confirmDelete`, `labels`:
+  `deleteLabel`, `deleteTitle`, `cannotDelete`, `confirmDelete` (always false: deleting asks nothing), `labels`:
   `title`, `name`, `emoji`, `addIcon` (a "+" for its icon's field while empty), `colors`, `theme`, `profile`, `save`, `cancel`), `notice` and
   `prompt` (`text`, `title`, `actions[]`: `id`, `label`, `primary`,
   `danger`), `launcher` (`pins`, `archive`, `hasPins`, `hasArchive`, `more`,
@@ -1174,7 +1175,8 @@ else is ignored and logged.
 - Favorites: `favorite.open`, `favorite.add`, `favorite.remove`, `favorite.move`, `favorite.reset`.
 - `undo` takes the person's last change of the library back (a Clear, an unpin, a folder deleted, a row moved…), as ⌘Z does while
   Margin has the keys. `toast.run` presses the toast's button.
-- `pins.toggle` folds the pinned group for this space in this window. Use `space.pinsExpanded` to show it.
+- `pins.toggle` folds the pinned group for this space in this window. Use `space.pinsExpanded` to show which way
+  its arrow points, `space.pinsShown` whether its list is open: folded, the pin in front stays in sight.
 - `folder.icon` takes a folder ID and opens the icon menu. `folder.setIcon` takes `{ folder, emoji }`.
   An empty string restores the theme's default folder icon.
 - `folder.copyLinks` and `folder.easel` take a folder ID. They use the saved web addresses of its pins and descendants.
@@ -1198,11 +1200,11 @@ else is ignored and logged.
   shown), `split.breakOut` (a pane out, shown alone), `split.separate` (a pane's tab: every pane a tab of its own again,
   that one shown), `split.closePane` (its tab closed: the split goes on), `split.swap` and `split.toggleAxis` (a split's id).
   An ⌥-click on a `split.focus` control separates them all instead, and while ⌥ is held your root has `m-option` (Arcadia:
-  a part's × becomes `split.remove`). `split.resize`, `split.drop`, `split.swapPanes` and `split.arrange` are Margin's own (its dividers, a row dropped on the page, its split keys and its menus' layouts: docs/FLEX-SPLIT.md), never a button's. `split.new` (a new Split View as Margin.app's ⌃⇧= makes one: only where the host can).
+  a part's × becomes `split.remove`). `split.resize`, `split.drop`, `split.dropPin`, `split.dropFavorite`, `split.swapPanes` and `split.arrange` are Margin's own (its dividers, a row dropped on the page, its split keys and its menus' layouts: docs/FLEX-SPLIT.md), never a button's. `split.new` (a new Split View as Margin.app's ⌃⇧= makes one: only where the host can).
 - Spaces: `space.switch`, `space.new`, `space.edit`, `space.rename`, `space.editBackground` (Edit Theme Color,
   Margin's own panel for the space's background, opened beside the button; the space's menu has it too), `space.icon`
   and `folder.icon` (Margin's icon picker, beside the button: emoji, symbols, a search, No Icon), `space.askDelete`
-  (Margin's question first, in your `prompt` part), `today.clear`.
+  (deleted at once, its tabs and pins to another space, the toast with Undo), `today.clear`.
 - The palette: `palette.open` (on your address, with the class `address` or `m-toolbar-address`, it opens at the page's
   address to edit it, and Return goes there in the same tab), `palette.close`, `palette.run` (a row), `palette.scope`
   (what Tab does: `palette.siteHint`), `palette.forget` (a `deletable` row: its page gone from Margin's history; any
@@ -1325,6 +1327,7 @@ Classes and variables Margin sets for you to style:
   line or field round it, and yours should stay as it is too: the same place, letters and box, so nothing on the row
   moves. Only the marking is yours to choose, `::selection` (by default the text's own colour at a quarter): on a row
   of a solid colour, one that shows on it;
+- `m-menu-row` (the row whose right-click menu is open; it has your `:hover` look until then in Margin's window);
 - `m-dragging` (the row, and the root), `m-drag-tab|split|pin|folder|space` (the
   root), `m-drag-ghost` (the copy under the pointer), `m-drop-before`,
   `m-drop-after` (with `m-drop-beside` on a favorite's tile that has others at its sides: the line stands), `m-drop-into`,

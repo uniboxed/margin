@@ -251,7 +251,7 @@ function sidebar(state: State, windowId: number | null, currentTabId: number | n
         if (visible) out.push(row);
         flatten(n.children, visible && n.open, out);
         if (visible && !n.open && n.peek.length) {
-          for (const p of n.peek) out.push({ kind: 'pin', depth: n.depth + 1, ...p });
+          for (const p of n.peek) out.push({ ...p, kind: 'pin', depth: n.depth + 1 }); // (one step in, however deep its own folder is)
         }
       } else if (visible) {
         out.push(n);
@@ -265,7 +265,7 @@ function sidebar(state: State, windowId: number | null, currentTabId: number | n
     if (item.kind !== 'folder') return item;
     const sub: (ShownFolder | ShownPinItem)[] = [];
     if (item.open) flatten(item.children, true, sub);
-    else for (const p of item.peek) sub.push({ kind: 'pin', depth: item.depth + 1, ...p });
+    else for (const p of item.peek) sub.push({ ...p, kind: 'pin', depth: item.depth + 1 });
     return { kind: 'folder' as const, id: item.id, name: item.name, emoji: item.emoji, open: item.open, pos: item.pos, parentFolderId: item.parentFolderId, depth: item.depth, pins: item.allPins, peek: item.peek, shownFlat: sub };
   });
   // Every pin of the space, flat, in the order shown.

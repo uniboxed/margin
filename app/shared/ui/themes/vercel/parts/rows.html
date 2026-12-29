@@ -6,7 +6,7 @@
         <div class="pins-section">
           <!-- A group's heading folds it; its count in mono. -->
           <m-if test="space.hasPinned"><button class="title-chevron v-head" aria-label="Pinned tabs" m-attr:aria-expanded="{{space.pinsExpanded}}" m-action="pins.toggle"><span aria-hidden="true">Pinned</span><!-- icon: chevron-right --><svg class="line-icon v-fold" viewBox="0 0 16 16" aria-hidden="true"></svg></button></m-if>
-          <div class="pins" m-class:expanded="{{space.pinsExpanded}}" role="list" aria-label="Pinned" m-class:has="{{space.hasPinned}}" m-drop="pins">
+          <div class="pins" m-class:expanded="{{space.pinsShown}}" role="list" aria-label="Pinned" m-class:has="{{space.hasPinned}}" m-drop="pins">
             <m-for each="space.pinnedFlat" as="g">
               <m-if test="g.isFolder">
                 <a class="folder" data-motion-class="open" role="button" tabindex="0" data-folder-id="{{g.id}}" m-class:open="{{g.open}}" m-style:--depth="{{g.depth}}" m-attr:aria-expanded="{{g.open}}" m-action="folder.toggle" m-arg="{{g.id}}" m-drag="folder" m-drop="folder">

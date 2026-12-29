@@ -34,7 +34,8 @@ export function installScroll(rt: Rt) {
   // Arcadia's arrows, Arc's: one shows only while the row shown (the tab, pin, split or New Tab open now) has
   // scrolled wholly out of the list, on its side (↑ above, ↓ below); a click brings that row back to the list's middle.
   // None for a row not drawn (in a closed folder) or a list too short to have them.
-  const ROW_SHOWN = ':is(.tab, .pin, .split-row, .new-tab-row).active';
+  // (Nor for one that has left, moved to another space say: its copy fades where it was, ui/row-motion.ts.)
+  const ROW_SHOWN = ':is(.tab, .pin, .split-row, .new-tab-row).active:not(.m-row-ghost, .m-drag-ghost)';
   function shownRow(): HTMLElement | null {
     const row = watched?.querySelector<HTMLElement>(ROW_SHOWN) ?? null;
     return row && row.getBoundingClientRect().height > 0 ? row : null;
@@ -169,7 +170,11 @@ export function installScroll(rt: Rt) {
     if (Date.now() - touched < 600 || rt.behaviors.drag?.active() || rt.behaviors.swipe?.busy?.()) return;
     const el = list();
     const at = el && view.marked('m-drag').find((r) => el.contains(r) && view.subjectOf(r)?.id === row.id && !r.classList.contains('m-drag-ghost')) as HTMLElement | undefined;
-    if (!el || !at?.offsetHeight) return;
+    if (el && at) into(el, at);
+  }
+  // Whether a row is in the list's sight, and else where the list goes for it: just enough.
+  function outOfSight(el: HTMLElement, at: HTMLElement): number | null {
+    if (!at.offsetHeight) return null;
     // (Its place as laid out: it may still be moving there.)
     let y = 0;
     let n: Element | null = at;
@@ -178,11 +183,15 @@ export function installScroll(rt: Rt) {
     // (Its `scroll-padding`: what the theme has lying over the list's ends, a player say.)
     const css = rt.win.getComputedStyle(el), above = parseFloat(css.scrollPaddingTop) || 0, below = parseFloat(css.scrollPaddingBottom) || 0;
     const height = at.offsetHeight, room = Math.min(height, Math.max(0, (el.clientHeight - above - below - height) / 2));
-    if (y >= el.scrollTop + above && y + height <= el.scrollTop + el.clientHeight - below) return;
-    const to = y < el.scrollTop + above ? y - room - above : y + height + room + below - el.clientHeight;
+    if (y + 1 >= el.scrollTop + above && y + height - 1 <= el.scrollTop + el.clientHeight - below) return null; // (laid out between points)
+    return Math.max(0, y < el.scrollTop + above ? y - room - above : y + height + room + below - el.clientHeight);
+  }
+  function into(el: HTMLElement, at: HTMLElement) {
+    const to = outOfSight(el, at);
+    if (to == null) return;
     endFollow();
     following = setTimeout(endFollow, 700);
-    el.scrollTo({ top: Math.max(0, to), behavior: rt.win.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    el.scrollTo({ top: to, behavior: rt.win.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }
 
   // Scroll events don't bubble: listened for in the capture phase.
@@ -231,6 +240,21 @@ export function installScroll(rt: Rt) {
       clearTimeout(saveTimer);
       saveTimer = null;
       void rt.host.send('setSidebarScroll', { top: 0, ...where() });
+    },
+    /** What's in one of the list's rows brought into sight (a name about to be typed), its row whole, at once. In sight
+     *  already it stays where it is, though its row may reach past the list's end: nothing moves as a name's edited. */
+    reveal(at: Element) {
+      const el = list();
+      const own = view.behaviorAt(at, 'm-drag')?.el as HTMLElement | undefined;
+      // (An open folder's element can hold its rows too: its name then.)
+      const row = own && own.offsetHeight < 80 ? own : at as HTMLElement;
+      const to = el?.contains(row) && outOfSight(el, at as HTMLElement) != null ? outOfSight(el, row) : null;
+      if (el && to != null) { endFollow(); el.scrollTo({ top: to, behavior: 'instant' }); }
+    },
+    /** Whether a row of the list is out of its sight (none drawn: it is). */
+    hides(at: Element | null | undefined) {
+      const el = list();
+      return !!el && (!at || (el.contains(at) && outOfSight(el, at as HTMLElement) != null));
     },
     /** The list's element (drag and drop scrolls it near its edges). */
     element: list,

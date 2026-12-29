@@ -3,7 +3,7 @@
 .duolingo m-menu { --m-exit: 0; color: var(--k-fg); font: 700 15px/20px var(--k-font); }
 .duolingo m-menu[m-closing] { --m-exit: 1; }
 .duolingo .menu-slot:focus { outline: none; }
-.duolingo .tab-menu { box-sizing: border-box; min-width: min(236px, 100vw - 8px); max-width: min(360px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 6px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border: 2px solid var(--swan); border-bottom-width: 4px; border-radius: 15px; background: var(--snow); color: var(--k-fg); -webkit-font-smoothing: antialiased; }
+.duolingo .tab-menu { box-sizing: border-box; min-width: min(236px, 100vw - 8px); max-width: min(400px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 6px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border: 2px solid var(--swan); border-bottom-width: 4px; border-radius: 15px; background: var(--snow); color: var(--k-fg); -webkit-font-smoothing: antialiased; }
 .duolingo .tab-menu.child { position: absolute; width: max-content; }
 .duolingo m-menu:not([m-stacked]) .child .menu-item[data-icon=return], .duolingo m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator { display: none; }
 .duolingo m-menu[m-stacked] { visibility: hidden; }

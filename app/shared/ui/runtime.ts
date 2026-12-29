@@ -59,6 +59,7 @@ import { installSplit } from './behaviors/split.ts';
 import { installToolbar } from './behaviors/toolbar.ts';
 import { installChrome } from './behaviors/chrome.ts';
 import { installRename } from './behaviors/rename.ts';
+import { installRowKeys } from './behaviors/row-keys.ts';
 import { installEditor } from './behaviors/editor.ts';
 import { installIconPicker } from './behaviors/icon-picker.ts';
 import { installLibraryPanels } from './behaviors/library-panels.ts';
@@ -2032,7 +2033,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (why) { showToast(why); return refuse(name, arg, why); }
     }
     // (A row dropped on the page: the panes it would make, at their place.)
-    if (name === 'split.drop') {
+    if (name === 'split.drop' || name === 'split.dropPin' || name === 'split.dropFavorite') {
       const why = behaviors.split?.refusesDrop?.(arg);
       if (why) { showToast(why); return refuse(name, arg, why); }
     }
@@ -2073,7 +2074,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (fresh && request.kind === 'send') request.payload.theme = fresh;
     // (Into a split: refused with a toast, the palette kept open, where the pane can't fit beside the others: as an add.)
     if (((name === 'palette.run' && way === 'split') || name === 'split.addPin' || name === 'split.addFavorite') && request.kind === 'send') {
-      const why = request.type === 'addToSplit' ? behaviors.split?.refusesAdd?.(request.payload.tabId) : behaviors.split?.refusesNewPane?.(request.payload.url ?? '');
+      const kept = name === 'split.addPin' ? 'pin' : name === 'split.addFavorite' ? 'favorite' : null;
+      const open = kept ? behaviors.split?.openPageOf?.(kept, arg) : request.type === 'addToSplit' ? request.payload.tabId : null;
+      const why = open != null ? behaviors.split?.refusesAdd?.(open) : behaviors.split?.refusesNewPane?.(request.payload.url ?? '');
       if (why) { showToast(why); return refuse(name, arg, why); }
     }
     // Choosing a row closes the palette first (Arcadia's palette); one opened
@@ -2123,6 +2126,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     }
   }
 
+  const unfoldPins = () => { if (vm?.space.pinsExpanded === false) setUi({ foldedPins: ui.foldedPins?.filter(s => s !== vm?.space.id) }); };
+
   // A sent action, and what follows it.
   // (`arg`: checked by checkAction, ui/actions.ts: the shape its action takes.)
   function sent(name: string, arg: any, type: string, payload: Record<string, any>, info?: any) {
@@ -2156,9 +2161,17 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       }
       case 'folder.new': case 'folder.newIn': case 'folder.newWithTab': case 'folder.newWithPin':
         // A new folder needs a visible row for its inline editor.
-        if (vm?.space.pinsExpanded === false) setUi({ foldedPins: ui.foldedPins?.filter(s => s !== vm?.space.id) });
+        unfoldPins();
         void Promise.resolve(host.send(type, payload)).then((id) => { if (typeof id === 'string') behaviors.rename.startWhenThere('folder', id); });
         return true;
+      case 'tab.pinAt': case 'favorite.pinAt': unfoldPins(); break;
+      case 'tab.pin': {
+        // The new pin in sight: folded pins unfold; further up or down than the list shows, the toast says it (its Undo too).
+        unfoldPins();
+        const rows = view.marked('m-drop', 'pins').flatMap((area) => view.marked('m-drag').filter((r) => area.contains(r)));
+        if (behaviors.scroll?.hides(rows.at(-1) ?? view.marked('m-drop', 'pins')[0])) payload = { ...payload, undo: { words: 'Pinned Tab' } };
+        break;
+      }
       case 'folder.setName':
         pending.folders.set(arg.folder, { name: arg.name, until: Date.now() + PENDING_MS });
         break;
@@ -2368,9 +2381,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'space.edit': return behaviors.editor.open(arg);
       case 'space.editBackground': return behaviors.backgroundPicker.open(arg, info);
       case 'picker.run': return behaviors.backgroundPicker.run(arg, info);
-      case 'space.rename': return behaviors.rename.start('space', arg);
+      case 'space.rename':
+        // (Of a space whose name isn't on screen, one of the bottom row's icons: its editor, the name selected there.)
+        return behaviors.rename.shown('space', arg) ? behaviors.rename.start('space', arg) : behaviors.editor.open(arg);
       case 'space.icon': case 'folder.icon': return behaviors.iconPicker.openFor(name === 'space.icon' ? 'space' : 'folder', arg, info);
-      case 'space.askDelete': return behaviors.editor.askDelete(arg);
+      case 'space.askDelete': return behaviors.editor.remove(arg);
       case 'folder.rename': return behaviors.rename.start('folder', arg);
       case 'tab.rename': return behaviors.rename.start('tab', arg);
       case 'pin.rename':
@@ -2465,8 +2480,6 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         // (A notice the view model made, the app's switch's, isn't the UI's own: its id is the model's.)
         const id = ui[which]?.id ?? vm?.[which]?.id;
         setUi({ [which]: null });
-        // (Margin's own question, answered here: a space deleted.)
-        if (which === 'prompt' && behaviors.editor.answered(id, arg)) return true;
         host.perform?.(which, { id, action: arg });
         return true;
       }
@@ -2551,6 +2564,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (behaviors.press?.consumes(name, arg, info.element, event)) return;
     if (behaviors.selection.press(name, arg, info.element, event as MouseEvent, false)) return;
     if ((event as MouseEvent)?.ctrlKey && ROW_ACTIONS.has(name)) return;
+    // (On its name: once no second click has come to rename it.)
+    if (name === 'folder.toggle' && behaviors.rename?.waitsForSecond(arg, event?.target, event as MouseEvent)) return;
     if (name === 'folder.toggle' && (event as MouseEvent)?.detail > 1) return;
     if (name === 'palette.open' && info?.element?.matches?.('.address, .m-toolbar-address')) return void openAddress();
     const done = dispatch(name, arg, 'theme', info);
@@ -2698,6 +2713,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     easels: installEasels(rt),
     drag: installDrag(rt),
     scroll: installScroll(rt),
+    rowKeys: installRowKeys(rt),
     swipe: installSwipe(rt),
     empty: installEmpty(rt),
     undo: installUndo(rt),

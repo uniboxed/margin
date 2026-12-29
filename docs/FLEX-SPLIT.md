@@ -97,12 +97,13 @@ Built 2026-11-28 on feat/split-drop.
 
 ### What a drop runs
 
-- **Which rows:** tab rows only (an open item, or a kept one): the rows Add to Split View is on. Only in Margin's own
+- **Which rows:** a tab's, a pin's or a favorite's, open or not: the rows Add to Split View is on. A pin leaves the
+  pinned area with its page (a split's pages are tabs; Undo pins it again); a favorite stays one. Only in Margin's own
   window with a window hosted in the page area. Never one of Margin's own pages, the item shown, or a pane of the
   split shown.
 - **The behavior:** the sidebar's drag (drag.ts) asks the split behavior over the page when no sidebar zone is under
   the pointer (`dropAt`). The behavior draws the mark, `<m-drop-zone m-kind>`: Margin's own element on the theme's
-  root, styled by the theme's CSS. A drop runs `split.drop` (behavior-only). It is refused with a toast when the
+  root, styled by the theme's CSS. A drop runs `split.drop`, for a pin `split.dropPin`, for a favorite `split.dropFavorite` (behavior-only). It is refused with a toast when the
   panes wouldn't fit at their least sizes (`refusesDrop`, the same room check as an add).
 - **The library:** `split.drop` asks the library's `addToSplit` with three more fields, in both copies (library.ts
   over model.ts, and margin-core's port; the shared vectors re-recorded):
