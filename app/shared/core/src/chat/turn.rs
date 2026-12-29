@@ -242,6 +242,8 @@ pub struct Machine {
     stands: BTreeMap<&'static str, Standing>,
     listings: VecDeque<&'static Provider>,
     retry: bool,
+    /// Only while Automatic restarts a quick answer as a drawing. Never saved.
+    drawing_again: bool,
     open: Option<Open>,
     /// Each program's working files, until the platform says the program is gone.
     runs: HashMap<u64, (PathBuf, &'static str)>,
@@ -290,6 +292,7 @@ impl Machine {
             ids: Ids::default(),
             listings: VecDeque::new(),
             retry: false,
+            drawing_again: false,
             stands: PROVIDERS.iter().map(|p| (p.id, Standing::default())).collect(),
             open: None,
             runs: HashMap::new(),
@@ -1066,12 +1069,13 @@ impl Machine {
     fn pick(&self, p: &Provider) -> Pick {
         let c = &self.choice.now;
         let wish = self.talk.turns.last().filter(|t| t.who == "person").map_or("", |t| t.text.as_str());
-        models::pick(
+        let tier = if self.drawing_again { crate::brief::ai::Tier::Large } else { models::tier(wish) };
+        models::pick_at(
             p,
             &self.stands[p.id].models,
             c.models.get(p.id).map(String::as_str),
             c.thinking.get(p.id).map(String::as_str),
-            wish,
+            tier,
             self.retry,
         )
     }
