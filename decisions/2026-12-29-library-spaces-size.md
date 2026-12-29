@@ -15,5 +15,7 @@
   as the desktop around that window or as its title strip.
 - Pictures on cards come small (`/background/<id>?small`, 960 px on the long side, made off the main thread, Mac): with a
   picture on every card the full ones were decoded over and over. Windows still serves the full one.
+- With 25 spaces the grounds were most of the opening's work: those in the window are drawn at once, the rest four a
+  frame (`ui/background.ts` `cards`).
 - Not made: dragging a tab from one card to another. The cards' rows aren't a list the drag code knows; tabs move
   between spaces from their menu.

@@ -12,7 +12,7 @@ import type { Harness } from './harness.ts';
 declare const T: Harness;
 const surface = (id: string) => SURFACES.find((s) => s.id === id)!;
 
-test('Spaces in every theme', { skip: absent(webkit), concurrency: 4 }, async (t) => {
+test('Spaces in every theme', { skip: absent(webkit), concurrency: 2 }, async (t) => {
   let browser: Browser;
   before(async () => { browser = await webkit.launch({ headless: true }); });
   after(() => browser?.close());
@@ -28,7 +28,7 @@ test('Spaces in every theme', { skip: absent(webkit), concurrency: 4 }, async (t
       const other = probe.getBoundingClientRect().width;
       probe.remove();
       return {
-        list: box(list), library: box(document.querySelector('.library')!), window: innerWidth, other, scrolls: list.scrollWidth - list.clientWidth,
+        list: box(list), library: box(document.querySelector('.library')!), page: box(document.querySelector('.page')!), window: innerWidth, other, scrolls: list.scrollWidth - list.clientWidth,
         // (Room after the last thing in it, past the list's own padding.)
         left: list.getBoundingClientRect().right - last - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth) + list.scrollLeft - (list.scrollWidth - list.clientWidth),
         cards: cards.map((c) => ({ ...box(c), rows: rows(c), within: [...c.querySelectorAll(':scope > :not(margin-background), .lc-foot')].every((e) => e.getBoundingClientRect().bottom <= c.getBoundingClientRect().bottom + 1), active: c.classList.contains('active'), grounded: c.hasAttribute('m-grounded'), scheme: c.style.colorScheme, fg: c.style.getPropertyValue('--m-fg'), ground: [...c.children].filter((e) => e.localName === 'margin-background').map(box)[0] ?? null })),
@@ -43,6 +43,7 @@ test('Spaces in every theme', { skip: absent(webkit), concurrency: 4 }, async (t
     const most = three.library.width >= three.window - 57;
     assert.ok(three.scrolls <= (most ? 2 : 0), `every card in sight: ${JSON.stringify([three.library, three.list, three.cards.map((c) => [c.left, c.right])])}`);
     if (!most && three.library.width > three.other + 1) assert.ok(Math.abs(three.left) <= 1, `no wider than its cards need: ${three.left} pt left over`);
+    assert.ok(three.page.left <= three.library.right + 14, `nothing between it and the page (${three.library.right}, ${three.page.left})`);
     assert.ok(three.library.right < three.window - 50, `the window's page beside it (${three.library.right} of ${three.window})`);
 
     // ---- a card as high as what's on it, all from one line ----
