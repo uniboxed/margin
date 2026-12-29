@@ -70,18 +70,20 @@ export async function mountKeys(page: Page, { theme = 'arcadia', lag = 0, ...opt
       const row = { openPin: p?.pinId, openFavorite: p?.favoriteId, activateTab: p?.tabId, setSpace: p?.spaceId, closeTab: p?.tabId } as Record<string, unknown>;
       if (!(type in row)) return {};
       w.core.asked.push(`${type}:${row[type]}`);
-      if (w.core.lag) await new Promise((done) => setTimeout(done, w.core.lag));
-      const tabs = Object.values(open.tabs) as any[];
-      if (type === 'setSpace') { open.activeSpaceByWindow[windowId] = p.spaceId; const its = tabs.find((t) => open.tabSpace[t.id] === p.spaceId); for (const t of tabs) t.active = t === its; }
-      else if (type === 'closeTab') w.core.close(p.tabId);
-      else {
-        const pin = type === 'openPin' && (state as any).pins.find((x: any) => x.id === p.pinId), fav = type === 'openFavorite' && (state as any).favorites.find((x: any) => x.id === p.favoriteId);
-        const its = pin ? tabs.find((t) => t.pinnedBy === pin.id)?.id ?? w.core.page({ pinnedBy: pin.id }, pin.url, pin.title)
-          : fav ? tabs.find((t) => t.favoriteId === fav.id)?.id ?? w.core.page({ favoriteId: fav.id }, fav.url, fav.title) : p.tabId;
-        front(its);
-      }
-      say();
-      return {};
+      const answered = () => {
+        const tabs = Object.values(open.tabs) as any[];
+        if (type === 'setSpace') { open.activeSpaceByWindow[windowId] = p.spaceId; const its = tabs.find((t) => open.tabSpace[t.id] === p.spaceId); for (const t of tabs) t.active = t === its; }
+        else if (type === 'closeTab') w.core.close(p.tabId);
+        else {
+          const pin = type === 'openPin' && (state as any).pins.find((x: any) => x.id === p.pinId), fav = type === 'openFavorite' && (state as any).favorites.find((x: any) => x.id === p.favoriteId);
+          const its = pin ? tabs.find((t) => t.pinnedBy === pin.id)?.id ?? w.core.page({ pinnedBy: pin.id }, pin.url, pin.title)
+            : fav ? tabs.find((t) => t.favoriteId === fav.id)?.id ?? w.core.page({ favoriteId: fav.id }, fav.url, fav.title) : p.tabId;
+          front(its);
+        }
+        say();
+        return {};
+      };
+      return w.core.lag ? new Promise((done) => setTimeout(() => done(answered()), w.core.lag)) : answered();
     };
   }, { state, windowId: W, lag });
   return errors;
