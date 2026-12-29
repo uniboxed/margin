@@ -53,6 +53,7 @@
 
 /* Out over the page: the dock and the list side by side, flush with the window's edge, the header's rows over the list; the same in
    a window only as wide as the sidebar, under the panel. */
+.arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --panel-x: 0px; --panel-top: 0px; --panel-bottom: 0px; }
 .arcadia.ubuntu:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
   z-index: 1; display: grid; grid-template: auto auto minmax(0, 1fr) / var(--u-dock) minmax(0, 1fr); padding: 0;
   outline: none; background: linear-gradient(var(--u-line), var(--u-line)) 0 91px / 100% 1px no-repeat, linear-gradient(var(--u-head), var(--u-head)) 0 0 / 100% 91px no-repeat, var(--u-side); box-shadow: 0 0 0 1px rgb(0 0 0 / 14%), 0 0 24px rgb(0 0 0 / 40%);
