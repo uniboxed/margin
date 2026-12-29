@@ -542,7 +542,7 @@ extension Shell {
         if guards != shortcuts.guardsQuit { Diagnostics.note("⌘Q \(guards ? "is Margin's first: it asks before it quits" : "let go: the front app's own")") }
         shortcuts.setQuitGuard(active: guards)
         let appKeys = !records && ShortcutSet.guardsAppKeys(quitting: hostQuitting || quitsAsked > 0, frontPid: apps.frontPid, ownPid: own,
-                                                hostedPids: hostedPids.subtracting(host?.personsSafari.map { [$0] } ?? []),
+                                                hostedPids: hostedPids, personsPid: host?.personsSafari,
                                                 marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here)
         if appKeys != shortcuts.guardsAppKeys { Diagnostics.note("a hosted app's ⌘W, ⌘M, ⌘H, ⌃⌘F \(appKeys ? "are Margin's while it's in front" : "let go")") }
         shortcuts.setAppKeyGuard(active: appKeys)

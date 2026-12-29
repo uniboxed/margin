@@ -185,9 +185,10 @@ extension ShortcutSet {
     }
 
     /// Whether a hosted app's own keys (AppKey) are Margin's (the core's rule: an app Margin hosts in front, not Margin
-    /// itself, a Margin window on the current Space, not quitting).
-    static func guardsAppKeys(quitting: Bool, frontPid: pid_t?, ownPid: pid_t, hostedPids: Set<pid_t>, marginWindowOpen: Bool, marginOnCurrentSpace: Bool) -> Bool {
-        gate(quitting: quitting, frontPid: frontPid, ownPid: ownPid, hostedPids: hostedPids, marginWindowOpen: marginWindowOpen, marginOnCurrentSpace: marginOnCurrentSpace) & 4 != 0
+    /// itself, a Margin window on the current Space, not quitting). Not in the Safari that's the person's just now
+    /// (`personsPid`, HostEngine `personsSafari`): they're its own there.
+    static func guardsAppKeys(quitting: Bool, frontPid: pid_t?, ownPid: pid_t, hostedPids: Set<pid_t>, personsPid: pid_t?, marginWindowOpen: Bool, marginOnCurrentSpace: Bool) -> Bool {
+        gate(quitting: quitting, frontPid: frontPid, ownPid: ownPid, hostedPids: hostedPids.filter { $0 != personsPid }, marginWindowOpen: marginWindowOpen, marginOnCurrentSpace: marginOnCurrentSpace) & 4 != 0
     }
 
     /// Whether Open in ⟨space⟩'s key (⌘O) is Margin's: a quick window of Margin's has the keys (the core's rule).
