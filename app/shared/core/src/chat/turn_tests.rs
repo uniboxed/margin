@@ -674,7 +674,9 @@ fn getting_one_and_signing_in_goes_on_by_itself() {
     s.page(json!({ "page": "ai.setup", "ai": "claude", "step": "sign_in" }));
     let sign_in = s.started.last().unwrap().clone();
     assert_eq!(sign_in["args"], json!(["auth", "login"]));
-    s.page(json!({ "line": sign_in["start"], "text": "If the browser didn't open, visit: https://claude.ai/oauth/authorize?code=true\n" }));
+    assert_eq!(sign_in["signIn"], true);
+    s.page(json!({ "line": sign_in["start"], "text": "If the browser didn't open, visit: https://claude.ai/oauth" }));
+    s.page(json!({ "line": sign_in["start"], "text": "/authorize?code=true\n" }));
     s.page(json!({ "page": "ai.setup", "ai": "claude", "step": "open_again" }));
     assert_eq!(s.opened, ["https://claude.ai/oauth/authorize?code=true"]);
     s.page(json!({ "ended": sign_in["start"], "code": 0 }));

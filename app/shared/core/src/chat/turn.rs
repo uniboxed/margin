@@ -767,7 +767,11 @@ impl Machine {
         }
         let env: Object = env.into_iter().map(|(k, v)| (k, v.into())).collect();
         let dir = self.folder(p, &self.here.app.clone());
-        out.push(json!({ "start": self.last, "program": program, "args": args, "env": env, "dir": dir }));
+        let mut call = json!({ "start": self.last, "program": program, "args": args, "env": env, "dir": dir });
+        if job == Job::SignIn {
+            call["signIn"] = true.into();
+        }
+        out.push(call);
     }
 
     /// Where its maker's installer is kept while it's got.
@@ -830,7 +834,7 @@ impl Machine {
                     self.job(p, Job::SignIn, w, out);
                 }
             }
-            "open_again" => {
+            "open_again" if s.at == At::SigningIn => {
                 if let Some(page) = s.page.clone() {
                     out.push(json!({ "open": page }));
                 }
@@ -1119,7 +1123,8 @@ impl Machine {
                 s.heard.push_str(text);
             }
             // (Its maker's page, for Open Again; its program opens it itself.)
-            if s.at == At::SigningIn && s.page.is_none() {
+            // A piece can end in the middle of the address, including its query string.
+            if s.at == At::SigningIn {
                 s.page = provider(ai).and_then(|p| setup::page_in(p, &s.heard));
             }
             return;
@@ -1204,9 +1209,7 @@ impl Machine {
                 self.nearly(p, w);
             }
             Heard::SignIn { page, code } => {
-                if setup::page_in(p, &page).is_none() {
-                    return;
-                }
+                let Some(page) = setup::page_in(p, &page) else { return };
                 if let Some(s) = self.stands.get_mut(p.id) {
                     s.page = Some(page.clone());
                 }

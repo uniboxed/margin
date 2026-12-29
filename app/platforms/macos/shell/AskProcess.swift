@@ -48,7 +48,7 @@ final class AskProcess {
     private let text: AskText
     private let ended: (Int, String) -> Void
 
-    init?(program: String, args: [String], env: [String: String], dir: String,
+    init?(program: String, args: [String], env: [String: String], dir: String, signIn: Bool = false,
           printed: @escaping (String) -> Void, ended: @escaping (Int, String) -> Void) {
         self.ended = ended
         text = AskText(printed)
@@ -68,7 +68,8 @@ final class AskProcess {
               changed == 0,
               posix_spawn_file_actions_adddup2(&actions, stdin.fileDescriptor, STDIN_FILENO) == 0,
               posix_spawn_file_actions_adddup2(&actions, stdout.fileDescriptor, STDOUT_FILENO) == 0,
-              posix_spawn_file_actions_adddup2(&actions, stderr.fileDescriptor, STDERR_FILENO) == 0 else { return nil }
+              // A sign-in prompt can come on either pipe, while a chat's errors must stay out of its messages.
+              posix_spawn_file_actions_adddup2(&actions, (signIn ? stdout : stderr).fileDescriptor, STDERR_FILENO) == 0 else { return nil }
         var argv = ([program] + args).map { strdup($0) } + [nil]
         var envp = env.map { strdup("\($0.key)=\($0.value)") } + [nil]
         defer { for s in argv + envp { free(s) } }
