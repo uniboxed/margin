@@ -102,8 +102,17 @@ pub fn perform(lib: &Library, kind: &str, payload: &Value, at: f64) -> bool {
     let table = fields::now();
     let entries = match kind {
         "updateSettings" => {
-            let patch: Object = patch.into_iter().filter(|(k, _)| !NEVER_KEPT.contains(&k.as_str())).collect();
             let now = lib.live(SETTINGS);
+            // Undo on a card can come much later. Keep anything changed since, just as the list and ⌘Z do.
+            let after = payload.get("after").and_then(Value::as_object);
+            let still = |k: &str| {
+                after.is_none_or(|a| a.get(k).is_some_and(|v| fields::same(now.get(k).unwrap_or(&Value::Null), v)))
+            };
+            let patch: Object =
+                patch.into_iter().filter(|(k, _)| !NEVER_KEPT.contains(&k.as_str()) && still(k)).collect();
+            if patch.is_empty() {
+                return false;
+            }
             let next = update_settings(&now, &patch);
             let mut entries = diff(SETTINGS, &now, &next);
             if entries.is_empty() {

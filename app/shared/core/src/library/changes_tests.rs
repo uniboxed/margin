@@ -870,6 +870,32 @@ fn a_setting_has_its_row_and_goes_back_if_nobody_changed_it_since() {
 }
 
 #[test]
+fn a_card_undo_leaves_newer_settings_and_turns_off_only_its_own_parts() {
+    let w = World::new();
+    let patch = json!({ "archiveAfter": 24, "newTabHint": false });
+    let sent = json!({ "patch": patch, "by": "asked", "chat": "c-1" });
+    let back = json!({ "patch": { "archiveAfter": null, "newTabHint": null }, "after": patch, "chat": "c-1" });
+    assert!(app_settings::perform(&w.lib, "updateSettings", &sent, w.now.get()));
+    assert!(w.set(json!({ "archiveAfter": 12 })));
+    assert!(w.set(json!({ "sidebarSide": "right" })));
+    assert!(app_settings::perform(&w.lib, "updateSettings", &back, w.now.get()));
+    assert_eq!(
+        w.lib.live("settings"),
+        json!({ "archiveAfter": 12, "sidebarSide": "right" }).as_object().unwrap().clone()
+    );
+    let list = w.ask("theme.changes", json!({ "of": "settings" }));
+    let rows = list["changes"].as_array().unwrap();
+    assert_eq!(rows.len(), 3);
+    let parts = rows[2]["parts"].as_array().unwrap();
+    assert!(parts.iter().any(|s| s["what"] == "newTabHint" && s["on"] == false));
+    assert!(parts.iter().any(|s| s["what"] == "archiveAfter" && s["on"] == true));
+    assert!(!app_settings::perform(&w.lib, "updateSettings", &back, w.now.get()));
+    w.undo();
+    assert_eq!(w.lib.item("settings", "newTabHint"), Some(json!(false)));
+    assert_eq!(w.lib.item("settings", "archiveAfter"), Some(json!(12)));
+}
+
+#[test]
 fn settings_and_margins_undo() {
     let w = World::new();
     w.set(json!({ "sidebarSide": "right" }));

@@ -82,7 +82,8 @@ pub(crate) fn by_hand(
         .map(|k| Set { key: k.clone(), was: value(before, k), to: value(after, k), on: true })
         .filter(|s| !same(&s.was, &s.to))
         .collect();
-    let listed: Vec<Set> = all.iter().filter(|s| how.asked || known(&s.key)).cloned().collect();
+    let card = payload.get("after").is_some_and(Value::is_object);
+    let listed: Vec<Set> = all.iter().filter(|s| card || how.asked || known(&s.key)).cloned().collect();
     if t.is_none() || listed.is_empty() {
         let moved = all.iter().filter(|s| t.is_some() && UNDONE.contains(&s.key.as_str()));
         let moved: Vec<Value> = moved.map(|s| json!({ "key": s.key, "before": s.was, "after": s.to })).collect();
@@ -90,6 +91,25 @@ pub(crate) fn by_hand(
     }
     let set = |id: &str, value: Value| json!({ "collection": CHANGES, "id": id, "value": value });
     let rows = rows_of(&lib.live(CHANGES), SETTINGS);
+    // A card takes back the parts it left, even if another setting has since been changed.
+    if card && let Some(chat) = how.chat {
+        for row in
+            rows.iter().rev().filter(|r| r.value.get("chat").and_then(Value::as_str) == Some(chat) && !r.by_hand())
+        {
+            let mut had = sets(row);
+            let matches = |s: &Set, h: &Set| h.on && h.key == s.key && same(&h.to, &s.was) && same(&h.was, &s.to);
+            if listed.iter().all(|s| had.iter().any(|h| matches(s, h))) {
+                let mut turned = Vec::new();
+                for h in &mut had {
+                    if listed.iter().any(|s| matches(s, h)) {
+                        h.on = false;
+                        turned.push(format!("{}/{}", row.id, h.key));
+                    }
+                }
+                return (vec![set(&row.id, with_sets(row, &had))], Some(json!({ "settings": turned, "on": true })));
+            }
+        }
+    }
     if let Some(last) = rows.last() {
         let had = sets(last);
         let of = |s: &Set| had.iter().find(|h| h.key == s.key && h.on);

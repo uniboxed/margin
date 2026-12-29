@@ -28,7 +28,8 @@ Original switches all of them off without losing one, and Margin's ⌘Z takes ba
   for 60 days, and its spaces go back to what the first one wore before. "Only Here" is a copy with its list, worn in that space, and the change taken out of the
   other. Delete All Changes (`changes: true`) keeps the theme's first row and its name. Delete Forever (`forever: true`) removes the theme as well.
 - **A setting has rows as well** (`of: "settings"`, 100 or 30 days), but its value stays the truth: switched off, a row puts the old value back only if nobody
-  changed it since. By hand only what Settings has gets one. The sidebar's side for a theme and its width are where things are, not a look: ⌘Z only.
+  changed it since. The Undo on an Ask card carries the values the card left, so it keeps later changes too and switches off just
+  its own parts. By hand only what Settings has gets one. The sidebar's side for a theme and its width are where things are, not a look: ⌘Z only.
 - **Nothing in the page changed for it.** `updateThemeSettings` and `updateSettings` go the same way as before and become rows in the core, so no
   way of changing an option slips past the list.
 
