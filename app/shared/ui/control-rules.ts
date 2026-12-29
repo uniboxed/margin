@@ -1,12 +1,18 @@
+import { MENU_ROW_ATTR } from './hover-marks.ts';
 import { tokenizeCss } from './sanitize.ts';
 
 // Keep specificity, nesting and quoted values intact. Only desktop windows
-// with a hint owner replace titles. Only hosts supplying points replace hover.
+// with a hint owner replace titles. Only hosts supplying points replace hover;
+// elsewhere a row whose menu is open is as good as under the pointer (there the
+// menu marks it itself: ui/behaviors/menus.ts).
+const OVER = `:is(:hover, [${MENU_ROW_ATTR}])`;
 function controlSelector(selector: string, hover: boolean, hints: boolean) {
-  const point = hover && selector.includes(':hover');
+  // (A sheet can come here twice: once is enough.)
+  const point = selector.includes(':hover') && (hover || !selector.includes(`[${MENU_ROW_ATTR}]`));
+  const over = hover ? '[m-hover]' : OVER;
   const title = hints && selector.includes('[') && /title/i.test(selector);
   if (!point && !title) return selector;
-  if (!title && !/["'\\]/.test(selector)) return selector.replace(/:hover(?![\w-])/g, '[m-hover]');
+  if (!title && !/["'\\]/.test(selector)) return selector.replace(/:hover(?![\w-])/g, over);
   let prior = '', start = 0, out = '';
   for (const token of tokenizeCss(selector)) {
     if (token.t === 'ws') continue;
@@ -14,7 +20,7 @@ function controlSelector(selector: string, hover: boolean, hints: boolean) {
       out += selector.slice(start, token.s) + 'data-help';
       start = token.e;
     } else if (token.t === 'ident' && point && prior === ':' && token.v === 'hover') {
-      out += selector.slice(start, token.s - 1) + '[m-hover]';
+      out += selector.slice(start, token.s - 1) + over;
       start = token.e;
     }
     prior = token.t;

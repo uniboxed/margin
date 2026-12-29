@@ -8,14 +8,15 @@
 // | ⌥⏎, ⌥⇧⏎         | `split`      | in a split with the page in front (an open tab: moved in; in a split: a pane more) |
 // | ⌘⏎              | `background` | in a new tab behind, the bar staying open with what's typed                       |
 // | ⌥⌘⏎             | `card`       | in the preview card (Arc's Little Arc: Margin's Quick Tab, at the page)          |
-// | ⇧⌘⏎, ⌥⇧⌘⏎, ⌃…   | `none`       | nothing (Arc's bar does nothing for ⇧⌘⏎; ⌃⏎ is the text field's menu there)      |
+// | ⇧⌘⏎             | `private`    | in a private window (as ⇧⌘N is one; the Mac's only: session/private.rs)          |
+// | ⌥⇧⌘⏎, ⌃…        | `none`       | nothing (⌃⏎ is the text field's menu there)                                      |
 //
 // While the page's address is edited (⌘L, or a click on it: `inPlace`), ⏎ goes there in the page's own tab and ⇧⏎, ⌥⏎
 // and ⌥⇧⏎ keep the page and open a new tab in front (`tab`); ⌘⏎ and ⌥⌘⏎ are as above. (A row of a tab, pin, favorite or
 // command does what it always does.)
 //
 // Elsewhere Ctrl is ⌘ (and the Windows key, ⌃'s place on the Mac, does nothing), as Arc's Windows keys are.
-export type PaletteWay = 'plain' | 'tab' | 'background' | 'split' | 'card' | 'none';
+export type PaletteWay = 'plain' | 'tab' | 'background' | 'split' | 'card' | 'private' | 'none';
 
 export type HeldKeys = { metaKey?: boolean, ctrlKey?: boolean, altKey?: boolean, shiftKey?: boolean };
 
@@ -32,7 +33,7 @@ export function paletteWay(keys: HeldKeys | null | undefined, os?: unknown, inPl
   const alt = !!keys.altKey;
   const shift = !!keys.shiftKey;
   if (other) return 'none';
-  if (primary) return alt ? (shift ? 'none' : 'card') : shift ? 'none' : 'background';
+  if (primary) return alt ? (shift ? 'none' : 'card') : shift ? (ctrl ? 'none' : 'private') : 'background';
   if (inPlace) return alt || shift ? 'tab' : 'plain';
   return alt ? 'split' : 'plain';
 }

@@ -138,6 +138,7 @@ fn nothing_in_front() {
         "clear-today",
         "toggle-sidebar",
         "quick-tab",
+        "private-window",
         "settings",
         "edit-shortcuts",
         "link-rules",
@@ -456,8 +457,9 @@ fn new_window_where_the_platform_opens_one() {
         (true, vec![("window.new", Value::Null)], Some("new-window"))
     );
     assert_eq!(mac.words, ["new window", "open new window", "window", "new margin window"]);
-    let one = Platform { new_windows: false, page_alone: false };
+    let one = Platform { new_windows: false, page_alone: false, private_windows: false };
     let list = commands(&s, Window { id: Some(1), front: None, rows: &[], platform: one });
+    assert!(!on(&list, "private-window"));
     let close = find(&seen(&s, None), "close-window").clone();
     assert_eq!((close.on, close.run), (true, vec![("window.close", Value::Null)]));
     assert!(!find(&list, "close-window").on);

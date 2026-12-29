@@ -177,6 +177,8 @@ export const APP_REQUESTS = new Set([
   'peekAnswer', 'hostCardClose',
   // A link from another app in a quick window (background/quick.ts, margin-core session/quick.rs).
   'hostQuickWindow', 'hostFocusQuick', 'hostPromoteQuick', 'hostQuickClose',
+  // A private window of this profile's browser (background/private.ts, margin-core session/private.rs): made, and forgotten.
+  'hostPrivateWindow',
   // The mini player's buttons for an item's page (M2.4, background/hosted.ts media).
   'hostMedia',
   // Picture in picture for an item's page (docs/PICTURE-IN-PICTURE.md, background/hosted.ts pip).

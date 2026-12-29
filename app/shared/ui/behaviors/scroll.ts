@@ -170,7 +170,10 @@ export function installScroll(rt: Rt) {
     if (rt.behaviors.drag?.active() || rt.behaviors.swipe?.busy?.()) return;
     // (At once while the keys go on: a smooth scroll begun again at each press never gets there.)
     const behavior = (byKey && keys.running()) || rt.win.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
-    const el = list(), rows = view.marked('m-drag').filter((r) => view.subjectOf(r)?.id === row.id && !r.classList.contains('m-drag-ghost')) as HTMLElement[];
+    // A private window has no drag handle. Its action carries its id.
+    const el = list(), rows = (row.key.startsWith('private:')
+      ? view.actionElements('private.show').filter((r) => view.actionOf(r)?.arg === row.id)
+      : view.marked('m-drag').filter((r) => view.subjectOf(r)?.id === row.id && !r.classList.contains('m-drag-ghost'))) as HTMLElement[];
     const at = el && rows.find((r) => el.contains(r));
     if (el && at) into(el, at, behavior);
     else for (const r of rows) reveal(r, behavior);

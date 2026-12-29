@@ -27,14 +27,15 @@ export const RUN_MS = 300;
 export const REST_MS = 250;
 // Each press goes on from the row before it for this long, whatever is drawn; later, while that row is still the one lit.
 const CHAIN_MS = 1500;
-const OPENS = { favorite: 'favorite.open', pin: 'pin.open', tab: 'tab.activate' } as const;
+const OPENS = { favorite: 'favorite.open', pin: 'pin.open', tab: 'tab.activate', private: 'private.show' } as const;
 
 /** A row drawn in front, by its key in the line (shared/view.ts Stop) and its own id. */
 export type LitRow = { key: string, id: string | number };
-/** The rows drawn in front: a split's or tab's, a favorite's, a pin's; more than one where a split's pane is also a pin's
+/** The rows drawn in front: a private window's, a split's or tab's, a favorite's, a pin's; more than one where a split's pane is also a pin's
  *  or favorite's page (the split first). None: New Tab, a page with no row. */
 export function litRows(vm: ViewModel, state: Rt['state']): LitRow[] {
   return [
+    ...vm.space.privates.filter((p) => p.active).map((p) => ({ key: `private:${p.id}`, id: p.id })),
     ...vm.space.rows.filter((r) => r.active).map((r) => ({ key: r.kind === 'split' ? `split:${r.id}` : `tab:${itemOfRow(state, r.id) ?? r.id}`, id: r.id })),
     ...vm.favorites.items.filter((f) => f.active).map((f) => ({ key: `favorite:${f.id}`, id: f.id })),
     ...vm.space.pinnedFlat.filter((p) => p.kind === 'pin' && p.active).map((p) => ({ key: `pin:${p.id}`, id: p.id })),

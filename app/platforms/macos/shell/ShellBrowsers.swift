@@ -126,6 +126,15 @@ extension Shell {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.hostedSettings?.readBrowserSetup() }
         }
     }
+    // A private window in a browser that's open outside Margin, the person's own: there, by its own menu, and it in front.
+    func privateOutside(_ browser: String) async -> PrivateMenu {
+        guard let b = Browsers.named(browser), let key = b.privateKey else { return .unread }
+        let ours = host.map { h in b.bundles.compactMap { h.launchedPid(bundleId: $0) } } ?? []
+        guard let app = b.bundles.lazy.flatMap({ NSRunningApplication.runningApplications(withBundleIdentifier: $0) }).first(where: { !ours.contains($0.processIdentifier) }) else { return .unread }
+        let said = await PrivateDoorAX().menu(app.processIdentifier, key: key, press: true)
+        if said == .ready { app.activate() }
+        return said
+    }
     // A browser asked to quit that's still there after this long may be asking the person something.
     private static let quitAsks = 5.0
     private func stage(_ browser: String, _ why: String?) { _ = hosted?.uiRequest("outside.quitting", ["browser": browser, "why": why ?? NSNull()]) }
