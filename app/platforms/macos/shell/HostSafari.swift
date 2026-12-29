@@ -39,7 +39,8 @@ extension HostEngine {
     func noWindow(_ pid: pid_t, _ step: HostStep, _ why: String) -> Outcome {
         sys.processRuns(pid: pid) ? .failed(step, why) : .failed(.ended, "quit while it was starting")
     }
-    private var pageSeen: Bool { visible.keys.contains { hosts[$0]?.isSafari == true } }
+    // (A private window's toolbar is its own: a press for the others would move it too.)
+    private var pageSeen: Bool { visible.keys.contains { hosts[$0]?.ofSafari == true } }
 
     // ---- Safari itself ----
 
@@ -69,7 +70,7 @@ extension HostEngine {
         guard !quitting else { return .failed(given.step, given.why) }
         // (Safari opens a window as it starts whatever it's told, with the person's home page: an empty one here, for this run
         // of it alone. 125 MB and a page over the network less, 2026-12-23.)
-        let t1 = sys.now(), bare = options.safariBareArguments(), arguments = options.appArguments + (bare.arguments ?? []) + options.squareArguments + ["-NewWindowBehavior", "1"]
+        let t1 = sys.now(), bare = options.safariBareArguments(), arguments = options.appArguments + (bare.arguments ?? []) + options.squareArguments + ["-NewWindowBehavior", "1"] + SafariBare.startsPlain
         let asked = hidesFromDock() ? sys.launchDockless(bundleId: bundle, arguments: arguments, hidden: true) : sys.launchDocked(bundleId: bundle, arguments: arguments, hidden: true)
         guard asked else { return .failed(.launch, "couldn't be started") }
         var found: HostApp?
@@ -487,6 +488,7 @@ extension HostEngine {
     // nowhere, and its copy doesn't know it either.
     func isGone(_ h: Host) -> Bool {
         guard sys.bounds(window: h.window) != nil else { return true }
+        if h.isPrivate { return visible[h.id] == nil && privateGone(h) } // (one in view: `missing`)
         guard h.isPage, let copy = h.copy, let profile = h.target.copyWindow?.profile, let listed = safariCopyWindows?(profile) else { return false }
         // (Its copy says its list a little after its answer: one that has never been in it isn't closed, and a Safari just
         // started is still hidden. Its first page was given up for that. Nor does the old number of a copy that has started

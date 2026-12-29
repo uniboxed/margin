@@ -47,6 +47,8 @@
 }
 .plasma .margin-sidebar :is(.tab, .pin) > .avatar { position: relative; z-index: 1; flex: none; width: 16px; height: 16px; margin: 0 1px; border-radius: 3px; }
 .plasma .margin-sidebar :is(.tab, .pin, .split-pane-btn) > .avatar.app { width: 20px; height: 20px; margin: -2px -1px; border-radius: 0; }
+.plasma .margin-sidebar .private-row > .private-mark { width: 18px; height: 18px; margin: 0; border-radius: 0; }
+.plasma .margin-sidebar .private-mark > svg { display: block; width: 100%; height: 100%; }
 .plasma .margin-sidebar :is(.tab, .pin).asleep > .avatar, .plasma .split-pane-btn.asleep > .avatar { opacity: .5; }
 .plasma .margin-sidebar .busy-ring { margin: 0 1px; }
 .plasma .margin-sidebar .busy-ring + .avatar, .plasma .margin-sidebar .busy > .busy-ring ~ .avatar { display: none; }

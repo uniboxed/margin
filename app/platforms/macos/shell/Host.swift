@@ -13,18 +13,23 @@ import MarginCore
 // item it's that item's own window for: margin-core `HostTarget::BrowserItem`, ids `chrome:<profile>@<item>`; nil: the
 // profile's one window in its role, `chrome:<profile>#card`), made by its copy as Safari's are, one window per item
 // (decisions/2026-12-18-mac-chromium-hosting.md).
+// Or a browser's own private window (`privateWindow`: the browser's name and the number Margin gave it, `private:chrome#2`),
+// whole, with its toolbar and its tabs: no copy has it, and Margin knows only which window it is (HostPrivate.swift).
 nonisolated enum HostTarget: Hashable, Sendable {
     case app(String)
     case safariWindow(String?, SafariRole = .main)
     case browserWindow(String, String, String?, SafariRole = .main)
+    case privateWindow(String, Int)
 
     var id: HostID {
         switch self {
         case .app(let bundle): return HostID(raw: "app:" + bundle)
         case .safariWindow(let profile, let role): return HostID(raw: "safari:" + (profile ?? "") + role.suffix)
         case .browserWindow(let browser, let profile, let item, let role): return HostID(raw: browser + ":" + profile + (item.map { "@" + $0 } ?? role.suffix))
+        case .privateWindow(let browser, let n): return HostID(raw: "private:\(browser)#\(n)")
         }
     }
+    var privateBrowser: String? { if case .privateWindow(let b, _) = self { b } else { nil } }
 
     // The browsers whose web items each have a window of their own (margin-core session/choice.rs), and how each is started
     // for them: with no Dock icon and no window of the person's (each engine's: app/engines/<engine>/mac).
@@ -51,7 +56,7 @@ nonisolated enum HostTarget: Hashable, Sendable {
     // A window a browser's copy made for Margin (Safari's or another browser's): the copy's profile and the window's role.
     var copyWindow: (profile: String?, role: SafariRole)? {
         switch self {
-        case .app: return nil
+        case .app, .privateWindow: return nil
         case .safariWindow(let p, let role): return (p, role)
         case .browserWindow(_, let p, _, let role): return (p, role)
         }
@@ -161,6 +166,9 @@ nonisolated enum HostStep: String, Sendable, Codable {
     // Its app open outside Margin with a window of the person's own that the open would take (Tirth, 2026-12-07): asked
     // first, nothing taken; Margin's window says so, with Open in Margin (margin-core session/outside.rs).
     case outside
+    // A private window the browser doesn't open: turned off in it, by Screen Time, or not for that address (margin-core
+    // session/private.rs `why`). Never a normal one in its place.
+    case privateOff, privateLimited, privateAddress
 }
 
 nonisolated enum HostResult: Equatable, Sendable {

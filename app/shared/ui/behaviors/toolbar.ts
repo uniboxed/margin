@@ -394,7 +394,8 @@ export function installToolbar(rt: Rt) {
     // (A split with the toolbar on: the focused pane's own bar, where its pane has room for one. Off: the sidebar's.)
     const bars = settings?.pageToolbar === true ? splitBars(vm) : null;
     paneMode = !!bars?.focused && roomy(bars, String(bars.focused.id));
-    const persistent = settings?.pageToolbar === true && !vm.window.pageOutside;
+    // (Nothing of Margin's over a private window: its address is its browser's own.)
+    const persistent = settings?.pageToolbar === true && !vm.window.pageOutside && !vm.space.privates.some((p) => p.active);
     const localTitle = vm.localAddress || tab?.host || host.pageOpening || 'New Tab';
     const key = web ? [compact, tab.id, tab.url, browser, profile, shown.color, vm.window.side, vm.window.pinnedOpen, host.pageState, host.systemDark, strongInk(),
       settings?.pageToolbar, paneMode, paneId, addsSplit, settings?.developerSites, settings?.toolbarPins, settings?.autoPip] : persistent

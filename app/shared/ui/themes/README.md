@@ -1025,6 +1025,10 @@ host. Immutable: rows that didn't change are the same objects.
   what shows your Clear), `hasPinned`,
   `rows` and `hasRows` (the tab list as Arc draws it: `today` with each of `splits` one row in its newest pane's place,
   so a tab opened after a split is above it; `isSplit` tells them apart. Draw this list, not `splits` then `today`),
+  `privates[]` and `hasPrivates` (the space's private windows, drawn above `rows`: `id`, `title` ("Private Window"),
+  `browser`, `active`, `isPrivate` (draw your own mark for one; false: a window a browser opened by itself, with that
+  browser's `icon` or `letter` and `color`), `hint` (its tooltip), `close` (what its × is called). Nothing else is known
+  of one, and none of it is kept),
   `newTab.active`, `background` (the space's background as stored, null for none: Margin draws it, "A space's
   background" below).
 - `favorites`: `items[]` (web tabs & hosted apps, up to 12, sticky `open`/`active`/`drifted`/`rootUrl`/`audible`/`muted`/`sound`), `hasItems`, `columns` (1–4: how many tiles side by side, balanced as Arc does), `few` (in a sidebar too narrow for that many: at most 3, four of them two by two).
@@ -1179,7 +1183,7 @@ else is ignored and logged.
   the palette for a new tab; or a space), `tab.pin` (tab), `tab.unpin` (pin),
   `tab.copyUrl`, `tab.mute`, `tab.duplicate`, `tab.unload`, `tab.reopenLast`,
   `tab.rename`, `tab.setTitle`, `pin.open` (pin), `pin.reset` (drifted sticky pin), `pin.separate` (a drifted pin's page out as a tab of today's, the pin closed),
-  `pin.rename`, `pin.setTitle`.
+  `pin.rename`, `pin.setTitle`. A private window's row: `private.show`, `private.close` (its `id`), `private.new` (none).
   A ⌘-click on a `pin.reset` control separates instead, and while ⌘ is held your root has `m-command`,
   so the control can say so (Arcadia: "Back to Pinned URL", with ⌘ "Separate From Pinned Tab").
   A control's `data-help-kind` (a short lowercase word) is put on its tooltip as `m-kind`, for your CSS to draw it.
@@ -1340,7 +1344,7 @@ Classes and variables Margin sets for you to style:
   line or field round it, and yours should stay as it is too: the same place, letters and box, so nothing on the row
   moves. Only the marking is yours to choose, `::selection` (by default the text's own colour at a quarter): on a row
   of a solid colour, one that shows on it;
-- `m-menu-row` (the row whose right-click menu is open; it has your `:hover` look until then in Margin's window);
+- `m-menu-row` (the row whose right-click menu is open; it has your `:hover` look until it closes, wherever the pointer is);
 - `m-dragging` (the row, and the root), `m-drag-tab|split|pin|folder|space` (the
   root), `m-drag-ghost` (the copy under the pointer), `m-drop-before`,
   `m-drop-after` (with `m-drop-beside` on a favorite's tile that has others at its sides: the line stands), `m-drop-into`,

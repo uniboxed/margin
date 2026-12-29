@@ -31,7 +31,7 @@ impl Core {
     /// `window` (the card gone as that show begins). Its item gone meanwhile: the card goes, nothing asked.
     pub(crate) fn restore_minimized(&self, window: i64) {
         let Some((item, target)) = self.minimized.borrow().get(&window).cloned() else { return };
-        if self.item_value(&item).is_none() {
+        if !self.item_there(&item) {
             return self.clear_minimized(window);
         }
         self.note(format!("Margin's window {window}: {item}'s minimized window asked back"));

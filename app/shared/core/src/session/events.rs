@@ -65,7 +65,10 @@ impl Core {
                 };
                 // (Its own window closed by the person: its row goes too.)
                 let own = if kind == "windowClosed" { self.item_window_going(host) } else { None };
+                let private: Vec<i64> =
+                    self.read(|s| s.shown.iter().filter(|(_, i)| its.contains(i)).map(|(w, _)| *w).collect());
                 self.host_gone(host);
+                self.private_gone(host, private);
                 self.browser_quit(lost);
                 if let Some(gone) = own {
                     self.item_window_gone(gone);

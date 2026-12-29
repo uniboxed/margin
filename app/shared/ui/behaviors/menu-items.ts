@@ -60,7 +60,7 @@ export function profilesOf(space: unknown, features: Record<string, any> | null 
   return { list, id: [picked, sp?.profile, known?.fallback?.[browser]].find(has) ?? list[0]?.id ?? '' };
 }
 /** `look`: the theme's way of drawing it (`arc`: Arc's "+" menu, the theme's `--m-add-menu`; ui/behaviors/menus.ts). */
-export type MenuTarget = { kind: 'tab' | 'pin' | 'favorite' | 'folder' | 'preview' | 'space' | 'add' | 'profile' | 'pane' | 'archived', id?: string | number | null, look?: string | null, group?: string, /** The profile picked so far (`profile`'s menu). */ profile?: string | null, selection?: Selection, /** The theme draws Create a Space (`newSpace`): New Space opens it, nothing made yet. */ creates?: boolean, /** Its name is on screen (false: not, so there's nothing to rename in place). */ named?: boolean, /** A pane's bar with no room for the site controls' button. */ controls?: boolean };
+export type MenuTarget = { kind: 'tab' | 'pin' | 'favorite' | 'folder' | 'preview' | 'space' | 'add' | 'profile' | 'pane' | 'archived' | 'private', id?: string | number | null, look?: string | null, group?: string, /** The profile picked so far (`profile`'s menu). */ profile?: string | null, selection?: Selection, /** The theme draws Create a Space (`newSpace`): New Space opens it, nothing made yet. */ creates?: boolean, /** Its name is on screen (false: not, so there's nothing to rename in place). */ named?: boolean, /** A pane's bar with no room for the site controls' button. */ controls?: boolean };
 
 /**
  * The items of the menu for `target`, from the stored state and the space
@@ -192,6 +192,11 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
     item('Ask Smart Intelligence…', 'tab.ask', tabId);
     separator();
   };
+  const privateKeys = () => commandKeys('new-private-window', state.settings, features?.shortcuts);
+  // The page at that address in a private window (the Mac's: `privateWindows`).
+  const inPrivate = (url: string, action: string, id?: string | number) => {
+    if (features?.privateWindows && /^https?:\/\//i.test(url)) item('Open in Private Window', action, id, { icon: 'private' });
+  };
   switch (target.kind) {
     case 'favorite': {
       const fav = (state.favorites ?? []).find((f) => f.id === target.id);
@@ -204,6 +209,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       item('Remove from Favorites', 'favorite.remove', fav.id);
       if (target.named !== false) item('Rename Favorite', 'favorite.rename', fav.id);
       if (isWeb) item('Copy URL', 'favorite.copyUrl', fav.id);
+      inPrivate(fav.url ?? '', 'private.favorite', fav.id);
       addSplit(shown, fav.url ?? '', 'split.addFavorite', fav.id);
       if (liveTab && shown?.tabId != null) {
         separator();
@@ -246,6 +252,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       addFavorite(pin.url, 'favorite.addPin', pin.id);
       item('Rename Pin', 'pin.rename', pin.id);
       if (isWeb) item('Copy URL', 'pin.copyUrl', pin.id);
+      inPrivate(pin.url ?? '', 'private.pin', pin.id);
       addSplit(shown ?? null, pin.url ?? '', 'split.addPin', pin.id);
       separator();
       for (const f of folders) if (f.id !== pin.folderId) place('Move to', f.emoji, destination(f), 'pin.move', { pin: pin.id, folder: f.id, before: null });
@@ -296,6 +303,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       if (isWeb) {
         separator();
         item('Copy URL', 'tab.copyUrl', tabId);
+        inPrivate(url, 'private.tab', tabId ?? undefined);
         item('Copy as Markdown', 'tab.markdown', tabId);
         item('Preview Tab', 'tab.preview', tabId);
         item('New Easel from Tab', 'tab.easel', tabId);
@@ -366,6 +374,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
         separator();
         if (features?.newSplit) item('New Split', 'split.new', undefined, { icon: 'split', keys: splitKeys(state.settings) });
         item('New Tab', 'tab.new', undefined, { icon: 'tab', keys: '⌘T' });
+        if (features?.privateWindows) item('New Private Window', 'private.new', undefined, { icon: 'private', keys: privateKeys() });
         separator();
         // (No ⌘, beside it: over a hosted page that's the browser's own, Margin's with Margin in front.)
         item('Settings…', 'settings.open', undefined, { icon: 'settings' });
@@ -377,6 +386,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       item('View Easels', 'easel.open');
       item('Site Boosts…', 'boost.open');
       item('New Quick Tab', 'quickTab.open');
+      if (features?.privateWindows) item('New Private Window', 'private.new', undefined, { icon: 'private' });
       separator();
       item('Settings…', 'settings.open');
       break;
@@ -397,16 +407,26 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
     }
     // An archived tab's row in the Library.
     case 'archived': {
-      if (!(state.archive ?? []).some((a) => a.id === target.id)) return [];
+      const gone = (state.archive ?? []).find((a) => a.id === target.id);
+      if (!gone) return [];
       item('Restore Tab', 'archive.restore', target.id);
+      inPrivate(gone.url ?? '', 'private.archived', gone.id);
       item('Delete', 'archive.remove', target.id);
       separator();
       item('Clear Archive', 'archive.clear', undefined, { danger: true, confirm: true });
       break;
     }
+    // A private window's row (margin-core session/private.rs): nothing of its to pin, rename, split or copy.
+    case 'private': {
+      if (!(state.private ?? []).some((p: { id: string }) => p.id === target.id)) return [];
+      item('New Private Window', 'private.new', undefined, { icon: 'private', keys: privateKeys() });
+      item('Close Private Window', 'private.close', target.id, { icon: 'close' });
+      break;
+    }
     case 'preview':
       item('Open in Split View', 'preview.split');
       item('Copy URL', 'preview.copyUrl');
+      if (features?.privateWindows) item('Open in Private Window', 'private.preview', undefined, { icon: 'private' });
       separator();
       for (const sp of state.spaces ?? []) place('Open in', sp.emoji, sp.name, 'preview.openIn', sp.id);
       break;
@@ -460,7 +480,7 @@ function grouped(list: MenuItem[], target: MenuTarget): MenuItem[] {
     }
     const short = (label: string) => (group === 'spaces' || group === 'folders' ? label.replace(/^(Pin|Move) to /, '') : label);
     const label = short(row.label);
-    groups.get(group)!.push({ ...row, label, hint: label, ...(row.plain === undefined ? {} : { plain: short(row.plain) }) });
+    groups.get(group)!.push({ ...row, label, hint: row.hint ?? label, ...(row.plain === undefined ? {} : { plain: short(row.plain) }) });
   }
   // Keep Preview alongside Copy URL. Secondary actions sit beside destinations.
   const more = result.findIndex(r => r.group === 'more');
