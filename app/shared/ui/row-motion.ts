@@ -2,12 +2,13 @@
 // closed, a folder folded) it's gone at once and the rows after it slide up into its place; when one comes (a new tab,
 // a folder opened) the rows after it slide down to make its room and it fades in. FLIP: every sidebar row's box is
 // read before the view draws the change and again after (two layouts, all reads before any write), and each row that
-// moved is animated from where it was to where it is with a transform; a new row with its opacity. Only transform and
-// opacity, through the Web Animations API (on the compositor, its end held until it's finished, then removed: nothing
-// left in the theme's styles).
+// moved is animated from where it was to where it is with a transform; a new row with its opacity. What stands between
+// the rows goes with them (Today's line, its New Tab, a heading, and the box a theme draws round some of them), or it
+// would be at its new place at once, the rows still on their way over it. Only transform and opacity, through the Web
+// Animations API (on the compositor, its end held until it's finished, then removed: nothing left in the theme's styles).
 //
-// Not on the first drawing, not when the space changes (its list is drawn whole), not for a pure reorder (a drag's
-// drop: the rows are where the person put them), not while a row is dragged, and never with reduced motion (the change
+// Not on the first drawing, not when the space changes (its list is drawn whole), not for a drag's drop within the list
+// (the rows are where the person put them; the same by a menu or a key slides), not while a row is dragged, and never with reduced motion (the change
 // is drawn at once). Nothing is read or done for a drawing whose rows are the same: the view model's lists are the
 // same objects then (ui/view-model.ts structural sharing), and comparing them is all it costs.
 import type { View } from './render.ts';
@@ -56,12 +57,19 @@ export function rowsChanged(prev: ViewModel | null, next: ViewModel | null) {
   return false;
 }
 
+/** Whether the same rows stand elsewhere in `next`: in another order, or one in or out of a folder. (`rowKeys` lists them as they're drawn.) */
+export function rowsMoved(prev: ViewModel | null, next: ViewModel | null) {
+  if (!prev?.ready || !next?.ready || prev.space.id !== next.space.id || (prev.space.today === next.space.today && prev.space.pinned === next.space.pinned)) return false;
+  return [...rowKeys(prev)].join() !== [...rowKeys(next)].join();
+}
+
 type Box = { left: number, top: number, bottom: number };
 
 /**
  * @param skip  true: nothing slides this time (a row being dragged)
+ * @param dropped  true: a row was just let go: where rows only change places, they're there already
  */
-export function createRowMotion(view: View, win: Window & typeof globalThis, { skip = () => false, duration = MOTION_MS }: { skip?: () => boolean, duration?: number } = {}) {
+export function createRowMotion(view: View, win: Window & typeof globalThis, { skip = () => false, dropped = () => false, duration = MOTION_MS }: { skip?: () => boolean, dropped?: () => boolean, duration?: number } = {}) {
   // (Asked afresh at each change of the rows, never a list kept from the start: WebKit's kept MediaQueryList still said
   // no-preference for a moment after Reduce Motion came on, while a fresh one said reduce, and that change slid,
   // 2026-11-21. Rows change at a click, a close or an open: never per frame.)
@@ -115,6 +123,21 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
   // they never were.
   let unpainted: Map<Element, Box> | null = null;
   let frame = 0;
+  // The list's own parts that aren't rows: whatever stands beside a row or a box of rows in it, and a box of rows that's seen itself (a
+  // ground, an edge or a shadow of its own), outer ones first.
+  function partsOf(rows: Element[]) {
+    const list = view.rootElement?.()?.querySelector('[m-scroll="tabs"]');
+    const parts: Element[] = [];
+    if (!list) return parts;
+    const own = new Set(rows), around = new Set<Element>([list]);
+    for (const row of rows) for (let up = row.parentElement; up && !around.has(up) && list.contains(up); up = up.parentElement) around.add(up);
+    for (const box of around) {
+      if (box !== list && painted(box)) parts.push(box);
+      for (const el of box.children) if (!own.has(el) && !around.has(el) && !el.classList.contains('m-row-ghost')) parts.push(el);
+    }
+    return parts;
+  }
+  const painted = (el: Element) => { const c = win.getComputedStyle(el); return c.backgroundImage !== 'none' || c.boxShadow !== 'none' || c.borderTopWidth !== '0px' || !/^(transparent|rgba\(.*, 0\))$/.test(c.backgroundColor); };
   const boxOf = (el: Element): Box => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, bottom: r.bottom }; };
   const play = (el: Element, frames: Keyframe | Keyframe[], timing: { duration: number, easing: string } = { duration, easing: MOTION_EASING }) => {
     let a: Animation;
@@ -140,7 +163,7 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
     before(prev: ViewModel | null, next: ViewModel | null) {
       before = null;
       leaving = [];
-      if (!rowsChanged(prev, next)) return false;
+      if (!rowsChanged(prev, next) && (dropped() || !rowsMoved(prev, next))) return false;
       // (Rows changed with no slide this time (reduced motion, a hidden page, a drag): a slide still running from the
       // last change stopped at once, so the rows are at their own places, never sliding on toward old ones.)
       if (reduced() || view.doc.hidden || skip()) { for (const a of [...running]) a.cancel(); unpainted = null; return false; }
@@ -148,11 +171,13 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
       if (arcRows() && prev && next) copyLeaving(prev, next);
       if (unpainted) {
         // (A row drawn by the last change only, never on screen: new here too.)
-        for (const el of view.rowElements()) { const b = unpainted.get(el); if (b) before.set(el, b); }
+        const rows = view.rowElements();
+        for (const el of [...rows, ...partsOf(rows)]) { const b = unpainted.get(el); if (b) before.set(el, b); }
         return true;
       }
       // (As they're seen now: a row still sliding from the last change, where it is this frame.)
-      for (const el of view.rowElements()) before.set(el, boxOf(el));
+      const rows = view.rowElements();
+      for (const el of [...rows, ...partsOf(rows)]) before.set(el, boxOf(el));
       return true;
     },
     /** After the view drew the change: the rows that moved slide from where they were, the new ones fade in. */
@@ -167,7 +192,19 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
       const gone = [...old].filter(([el]) => !el.isConnected).map(([, b]) => b);
       const moves: [Element, number, number][] = [];
       const fresh: Element[] = [];
-      for (const el of view.rowElements()) {
+      const rows = view.rowElements(), parts = partsOf(rows);
+      // (How far each box that goes as one goes: what's in it goes with it, only the rest of its own way itself.)
+      const with_ = new Map<Element, { dx: number, dy: number }>();
+      for (const el of parts) {
+        const now = boxOf(el), was = old.get(el);
+        if (!was || now.bottom - now.top < 1 || was.bottom - was.top < 1) continue;
+        const dx = was.left - now.left, dy = was.top - now.top;
+        if ((Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) || (away(was) && away(now)) || Math.abs(dy) > height) continue;
+        with_.set(el, { dx, dy });
+      }
+      const carried = (el: Element) => { for (let up = el.parentElement; up; up = up.parentElement) { const by = with_.get(up); if (by) return by; } return null; };
+      for (const [el, by] of with_) { const up = carried(el), dx = by.dx - (up?.dx ?? 0), dy = by.dy - (up?.dy ?? 0); if (Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5) moves.push([el, dx, dy]); }
+      for (const el of rows) {
         const now = boxOf(el);
         const was = old.get(el);
         if (!was) {
@@ -175,8 +212,9 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
           if (!away(now) && !gone.some((b) => Math.abs(b.top - now.top) < 1 && Math.abs(b.left - now.left) < 1)) fresh.push(el);
           continue;
         }
-        const dx = was.left - now.left;
-        const dy = was.top - now.top;
+        const by = with_.size ? carried(el) : null;
+        const dx = was.left - now.left - (by?.dx ?? 0);
+        const dy = was.top - now.top - (by?.dy ?? 0);
         if ((Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) || (away(was) && away(now)) || Math.abs(dy) > height) continue;
         moves.push([el, dx, dy]);
       }

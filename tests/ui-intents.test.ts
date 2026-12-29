@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { createIntents, OPEN_MS, CLOSE_MS, ANSWER_GRACE_MS } from '../app/shared/ui/intents.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
 import type { UiState, ViewModelInput } from '../app/shared/ui/view-model.ts';
-import { rowsChanged } from '../app/shared/ui/row-motion.ts';
+import { rowsChanged, rowsMoved } from '../app/shared/ui/row-motion.ts';
 
 const W = 1;
 // Three open tabs (1 in front), a Margin tab not open, a pin with no tab, all in one space of window 1.
@@ -254,6 +254,7 @@ test('rows that slide: rows added or removed in the same space; not the first dr
   const reordered = build({ ...s, tabs: { ...s.tabs, 1: { ...s.tabs[1], index: 5 } } }, a);
   assert.notEqual(reordered.space.today, a.space.today);
   assert.equal(rowsChanged(a, reordered), false, 'the same rows in another order');
+  assert.deepEqual([rowsMoved(a, reordered), rowsMoved(a, build(s, a)), rowsMoved(null, a)], [true, false, false], 'they stand elsewhere (by a menu or a key: they slide there)');
   const other = build({ ...s, activeSpaceByWindow: { [W]: 's2' } }, a);
   assert.equal(rowsChanged(a, other), false, 'another space: drawn whole');
 });

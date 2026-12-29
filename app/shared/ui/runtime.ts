@@ -469,7 +469,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   drawsSettingsNav = view.reads('settingsTab');
   const bindsSettings = view.reads('settings');
   // Rows that come or go slide the others to their places (ui/row-motion.ts); not while a row is being dragged.
-  const motion = createRowMotion(view, win, { skip: () => still || !!behaviors.drag?.active?.() });
+  const motion = createRowMotion(view, win, { skip: () => still || !!behaviors.drag?.active?.(), dropped: () => !!behaviors.drag?.justDropped?.() });
 
   // The theme's settings: what's saved, with a width being dragged (resize).
   function themeSettings(state: (Partial<State> & Record<string, any>) | null) {
