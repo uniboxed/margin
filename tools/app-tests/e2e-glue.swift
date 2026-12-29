@@ -689,48 +689,34 @@ func glueScenario() async {
   c.pointerMoved(CGPoint(x: centred.midX, y: centred.midY), buttonsDown: false)
   let overCalc = c.panel.ignoresMouseEvents, beside = CGPoint(x: page.minX + 20, y: page.minY + 20)
   do {
-    let at = await js(c.webView, """
-      const chip = document.querySelector('.tab.active'); if (!chip) return null;
-      const r = chip.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-      for (const type of ['mousedown', 'contextmenu']) chip.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 2, clientX: x, clientY: y }));
-      const item = [...document.querySelectorAll('.menu-item')].find((e) => e.textContent.includes('Ask Smart Intelligence'));
-      if (!item) return null;
-      const b = item.getBoundingClientRect();
-      return [b.left + b.width / 2, b.top + b.height / 2];
-      """) as? [Double]
-    if let at, at.count == 2 {
-      let inWindow = c.webView.convert(NSPoint(x: at[0], y: at[1]), to: nil)
-      for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-        if let e = NSEvent.mouseEvent(with: type, location: inWindow, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: c.webView.window?.windowNumber ?? 0,
-                                      context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0) {
-          if type == .leftMouseDown { c.webView.mouseDown(with: e) } else { c.webView.mouseUp(with: e) }
-        }
-      }
-    }
-    let opened = await until(3) { shell.chatPanel != nil }
-    check("the active app row opens the native chat through the sidebar", opened, "item \(String(describing: at))")
-    let panel = shell.chatPanel
-    check("Ask Smart Intelligence opens over the hosted Calculator, without reading text",
-          panel != nil && panel?.parent === c.panel && panel?.source.number == calcWindow && panel?.source.title == "Calculator" && panel?.chat.attachment == "")
-    check("...and View › Ask Smart Intelligence is there for it", c.owner?.canAsk?(c) == true)
-    shell.chatPanel?.close()
     let asks = Combo.parse("Ctrl+Meta+KeyI")!
     let heldForApp = await until(3) { keys.held.values.contains(asks) }
     keys.press("Ctrl+Meta+KeyI")
-    check("...and with the app in front, its menu bar up, ⌃⌘I opens it", heldForApp && shell.chatPanel?.source.title == "Calculator", "\(world.front ?? 0) \(keys.held.values)")
+    let opened = await until(5) { c.asks.contains("ask.open") }
+    check("Ask: ⌃⌘I opens the panel over the hosted app", heldForApp && opened && shell.asking != nil && c.hosted == calcWindow)
+    let sent = c.ask("ask.sent", [:])
+    check("Ask: See What's Sent has a reply, kept out of push history",
+          sent?["ok"] as? Bool == true && sent?["result"] is String && !c.pushed.contains { $0.contains("ask.sent") })
+    let talks = Library.folder(in: shell.data.root).appendingPathComponent("chats")
+    func talkFiles() -> [String] {
+      ((try? FileManager.default.contentsOfDirectory(atPath: talks.path)) ?? []).filter { $0.hasPrefix("c-") && $0.hasSuffix(".json") }
+    }
+    let wish = "What did I change?"
+    let reply = c.ask("ask.send", ["text": wish])
+    let saved = talkFiles()
+    check("Ask: a local question is kept in the talk alone", reply?["ok"] as? Bool == true && saved.count == 1 && !c.pushed.contains { $0.contains(wish) })
+    shell.asking?.stop("sleep")
+    _ = c.ask("ask.send", ["text": wish])
+    check("Ask: the same talk after sleep", talkFiles() == saved)
+    _ = c.ask("ask.delete", ["chat": "all"])
+    check("Ask: deleting the talk also removes its file", talkFiles().isEmpty)
     _ = made.source.perform("updateSettings", ["patch": ["smartAsk": false]])
-    let shut = await until(3) { shell.chatPanel == nil }
-    shell.showChat(c, tab: nil)
-    check("Ask switched off closes the conversation, opens none and turns the View menu's item off",
-          shut && shell.chatPanel == nil && c.owner?.canAsk?(c) == false)
-    check("...and its key is the app's", !keys.held.values.contains(asks), "\(keys.held.values)")
+    let shut = await until(3) { shell.asking == nil && !keys.held.values.contains(asks) }
+    check("Ask off: the menu item and key go and no page can start it",
+          shut && c.ask("ask.open", [:])?["ok"] as? Bool == false && MarginMenu.item(.ask, in: made.menu)?.isHidden == true)
     _ = made.source.perform("updateSettings", ["patch": ["smartAsk": true]])
-    shell.showChat(c, tab: nil)
-    check("...and on again it opens as before", shell.chatPanel?.source.title == "Calculator")
     let heldAgain = await until(3) { keys.held.values.contains(asks) }
-    check("...its key too", heldAgain, "\(keys.held.values)")
-    shell.chatPanel?.close()
-    check("the conversation closes with no retained panel", shell.chatPanel == nil)
+    check("Ask on again: the key and item return", heldAgain && MarginMenu.item(.ask, in: made.menu)?.isHidden == false)
     let apps = shell.briefSettings.activity.snapshot(space: first)["apps"] as? [JSONObject] ?? []
     check("the hosted Calculator appears once in this space’s recap", apps.count == 1 && apps.first?["name"] as? String == "Calculator", "\(apps)")
     shell.briefSettings.activity.change("disable", space: first)

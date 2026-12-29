@@ -27,7 +27,7 @@ export const NOT_CHOSEN = 'none';
 // The on/off switches (docs/BRIEF.md §7): a master for all of Smart Intelligence, then one per feature. Each is a plain
 // kept setting — settings-form.ts saves a toggle as `{ [id]: boolean }` and app_settings.rs keeps it; absent means on,
 // so what the app does by default stays on until the person turns it off. The app reads the same keys on the Mac
-// (ShellBrief.swift, BriefMorning.swift, SmartChat.swift) to refuse a feature that's off; here they decide which rows to
+// (ShellBrief.swift, BriefMorning.swift, ShellAsk.swift) to refuse a feature that's off; here they decide which rows to
 // draw. The master off hides every other row and, in the app, stops all of it.
 export const SMART_ON = 'smartIntelligence';
 export const SMART_ASK = 'smartAsk';

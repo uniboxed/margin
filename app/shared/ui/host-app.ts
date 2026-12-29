@@ -749,6 +749,10 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // This window's own open row in front, as last told.
   let inFront: number | null = null;
   const rebuild = () => {
+    // The browser owns a private window, including its loader and its card. Hide Ask as long
+    // as that row is in front, then restore only what the app originally offered.
+    const privateFront = Array.isArray(raw?.private) && raw.private.some((row: any) => row?.active === true);
+    (platform.features as any).ask = can('ask') && !privateFront;
     const next = raw ? fromStorage(raw) : null;
     let built = next?.spaces?.length ? next : null;
     if (built && apps) built = { ...built, apps };
@@ -1262,10 +1266,6 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           return true;
         // Settings › Smart Intelligence (ShellBrief.swift): a tier's AI chosen, a model, port or key asked for in the app's own prompt,
         // a key removed, a tier tested. Only ids go: a key is typed in the app's prompt, never here.
-        case 'intelligence.open':
-          if (!(platform.features as any).briefAi || !Number.isSafeInteger(arg?.tabId)) return false;
-          void post('perform', { name, arg: { tabId: arg.tabId } }).catch(() => {});
-          return true;
         case 'brief.open':
         case 'brief.page':
         case 'brief.activity':

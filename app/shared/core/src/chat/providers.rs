@@ -272,7 +272,7 @@ pub const PROVIDERS: &[Provider] = &[
     key("openai", "ChatGPT, with a key", "OpenAI", "https://platform.openai.com/usage"),
     key("google", "Gemini, with a key", "Google", "https://aistudio.google.com/usage"),
     key("openrouter", "OpenRouter", "OpenRouter", "https://openrouter.ai/activity"),
-    key("local", "Your own server", "", ""),
+    Provider { with: "On this Mac", ..key("local", "A local AI", "", "") },
 ];
 
 const fn key(id: &'static str, name: &'static str, maker: &'static str, page: &'static str) -> Provider {
