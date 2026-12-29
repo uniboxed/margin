@@ -66,6 +66,10 @@ export const OPTION_FINDS: Readonly<Record<string, string>> = {
   'omarchy.name': 'a space in the bar as .chip with .chip-n, .chip-front, .chip-name and .chip-icon in it',
   'ubuntu.dock': 'the Dock as .margin-sidebar > .dock, as wide as --u-dock, its icons in .dock-fit',
   'ubuntu.pattern': 'the wallpaper as --u-wall, its last layer linear-gradient(118deg, …), drawn on .wall',
+  'airbnb.things': 'a space\'s icon as .air-thing with a b in it, in .chip or .lib-card; its name as .air-name',
+  'airbnb.hearts': 'a favorite\'s heart as .air-heart',
+  'airbnb.sites': 'a pin\'s site as .air-site, the height of a row with one as --row-two',
+  'airbnb.accent': 'the accent as var(--accent), its red as --a-red and --a-main',
   'aero.lights': 'its light as .margin-sidebar::before and .margin-sidebar .top::before',
 };
 /** What option `o` finds in theme `id`. */

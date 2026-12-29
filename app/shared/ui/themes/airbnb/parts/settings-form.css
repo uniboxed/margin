@@ -1,19 +1,19 @@
 /* A group of settings: its name, then a row for each, its words at the left, its control at the right, a hairline between. */
 .airbnb .settings-form { color: var(--a-ink); font: 16px/22px var(--k-font); }
 .airbnb .setting-group + .setting-group { margin-top: 36px; }
-.airbnb .group-label { margin: 0 0 4px; font-size: 20px; font-weight: 600; line-height: 26px; }
+.airbnb .group-label { margin: 0 0 4px; font-size: 20px; font-weight: 600; line-height: 1.3; }
 .airbnb .setting-rows { display: flex; flex-direction: column; }
 .airbnb .setting { display: flex; align-items: center; justify-content: space-between; gap: 24px; box-sizing: border-box; min-height: 72px; margin: 0; padding: 18px 0; border-top: 1px solid var(--a-hair); background: none; }
 .airbnb .setting:first-child { border-top-color: transparent; }
 .airbnb .setting.joined { min-height: 0; padding-top: 0; border-top: 0; }
 .airbnb .setting.stacked { flex-direction: column; align-items: stretch; gap: 12px; }
 .airbnb .setting.disabled > * { opacity: .5; }
-.airbnb .setting.info { justify-content: flex-start; gap: 12px; min-height: 0; color: var(--a-gray); font-size: 14px; line-height: 20px; text-wrap: pretty; }
-.airbnb .setting.info.ready { color: inherit; font-size: 16px; line-height: 22px; }
+.airbnb .setting.info { justify-content: flex-start; gap: 12px; min-height: 0; color: var(--a-gray); font-size: 14px; line-height: 1.429; text-wrap: pretty; }
+.airbnb .setting.info.ready { color: inherit; font-size: 16px; line-height: 1.375; }
 .arcadia.airbnb .settings-form svg.ready-mark { flex: none; box-sizing: border-box; width: 24px; height: 24px; padding: 5px; border-radius: 50%; background: var(--a-good); color: var(--a-paper); stroke-width: 3.4; }
 .airbnb .words { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .airbnb .settings-form .label { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
-.airbnb .settings-form .help { color: var(--a-gray); font-size: 14px; line-height: 20px; text-wrap: pretty; }
+.airbnb .settings-form .help { color: var(--a-gray); font-size: 14px; line-height: 1.429; text-wrap: pretty; }
 .airbnb .settings-form .help.error { color: var(--a-error); }
 .airbnb .settings-form ::placeholder { color: var(--a-gray); opacity: 1; }
 .airbnb .settings-form :is(select, input, textarea) { box-sizing: border-box; border: 1px solid var(--a-edge); border-radius: 12px; outline: none; background: var(--a-raised); color: var(--a-ink); box-shadow: none; font: inherit; font-size: 14px; }

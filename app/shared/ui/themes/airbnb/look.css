@@ -58,8 +58,8 @@
   --k-page-card: var(--a-raised);
   --k-shadow: var(--a-lift-3);
   --k-row: 30px;
-  --row-two: 38px;
-  --row-fold: 32px;
+  --row-two: max(calc(var(--k-row) + 8px), calc(var(--k-size) * 2.4));
+  --row-fold: calc(var(--k-row) + 2px);
   --k-gap: 1px;
   --k-row-pad: 6px;
   --k-r: 10px;
@@ -117,21 +117,15 @@
 @keyframes airbnb-hop { 0%, 100% { transform: none; } 30% { transform: translateY(-9%) rotate(-7deg); } 62% { transform: translateY(2%) rotate(5deg); } }
 
 /* Which thing a sign is: a space keeps the sign it was given, drawn as ours; a space with none has one by its place. */
-.airbnb .air-thing:is([data-thing="door"], [data-thing="🏠"], [data-thing="🏡"], [data-thing="🏘️"], [data-thing="🏘"], [data-thing="🚪"], [data-thing="⌂"], [data-thing="🏢"], [data-thing="🛖"], [data-thing="🏚️"]) > b,
-.airbnb .chip.iconless:nth-of-type(8n+1) .air-thing > b, .airbnb .lib-card.iconless:nth-of-type(8n+1) .lc-emoji > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/door.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
-.airbnb .air-thing:is([data-thing="suitcase"], [data-thing="🧳"], [data-thing="💼"], [data-thing="■"], [data-thing="□"], [data-thing="🏨"], [data-thing="👜"], [data-thing="👝"]) > b,
-.airbnb .chip.iconless:nth-of-type(8n+2) .air-thing > b, .airbnb .lib-card.iconless:nth-of-type(8n+2) .lc-emoji > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/suitcase.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="door"], [data-thing="🏠"], [data-thing="🏡"], [data-thing="🏘️"], [data-thing="🏘"], [data-thing="🚪"], [data-thing="⌂"], [data-thing="🏢"], [data-thing="🛖"], [data-thing="🏚️"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/door.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="suitcase"], [data-thing="🧳"], [data-thing="💼"], [data-thing="■"], [data-thing="□"], [data-thing="🏨"], [data-thing="👜"], [data-thing="👝"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/suitcase.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
 .airbnb .air-thing:is([data-thing="books"], [data-thing="📚"], [data-thing="📖"], [data-thing="📕"], [data-thing="📗"], [data-thing="📘"], [data-thing="📙"], [data-thing="📓"], [data-thing="🎓"], [data-thing="📝"], [data-thing="✏️"], [data-thing="🏫"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/books.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
-.airbnb .air-thing:is([data-thing="lamp"], [data-thing="💡"], [data-thing="🛋️"], [data-thing="🛋"], [data-thing="🔦"], [data-thing="🕯️"], [data-thing="🌙"], [data-thing="🌛"], [data-thing="😴"], [data-thing="🛏️"]) > b,
-.airbnb .chip.iconless:nth-of-type(8n+5) .air-thing > b, .airbnb .lib-card.iconless:nth-of-type(8n+5) .lc-emoji > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/lamp.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="lamp"], [data-thing="💡"], [data-thing="🛋️"], [data-thing="🛋"], [data-thing="🔦"], [data-thing="🕯️"], [data-thing="🌙"], [data-thing="🌛"], [data-thing="😴"], [data-thing="🛏️"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/lamp.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
 .airbnb .air-thing:is([data-thing="plane"], [data-thing="✈️"], [data-thing="✈"], [data-thing="🛫"], [data-thing="🛬"], [data-thing="🚀"], [data-thing="🌍"], [data-thing="🌎"], [data-thing="🌏"], [data-thing="🗺️"], [data-thing="🌐"], [data-thing="✉️"], [data-thing="📨"], [data-thing="📬"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/plane.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
 .airbnb .air-thing:is([data-thing="headphones"], [data-thing="🎧"], [data-thing="🎵"], [data-thing="🎶"], [data-thing="🎼"], [data-thing="♪"], [data-thing="♫"], [data-thing="🎹"], [data-thing="🎤"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/headphones.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
-.airbnb .air-thing:is([data-thing="kettle"], [data-thing="☕"], [data-thing="☕️"], [data-thing="🍵"], [data-thing="🫖"], [data-thing="🍳"], [data-thing="🥘"], [data-thing="🍲"], [data-thing="🍽️"], [data-thing="🍴"], [data-thing="🍜"]) > b,
-.airbnb .chip.iconless:nth-of-type(8n+7) .air-thing > b, .airbnb .lib-card.iconless:nth-of-type(8n+7) .lc-emoji > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/kettle.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
-.airbnb .air-thing:is([data-thing="plant"], [data-thing="🌱"], [data-thing="🌿"], [data-thing="🪴"], [data-thing="🌵"], [data-thing="☘️"], [data-thing="🍀"], [data-thing="🍃"], [data-thing="🌳"], [data-thing="🌲"], [data-thing="🌴"]) > b,
-.airbnb .chip.iconless:nth-of-type(8n+3) .air-thing > b, .airbnb .lib-card.iconless:nth-of-type(8n+3) .lc-emoji > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/plant.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
-.airbnb .air-thing:is([data-thing="camera"], [data-thing="📷"], [data-thing="📸"], [data-thing="🎥"], [data-thing="🎬"], [data-thing="📹"], [data-thing="🎞️"]) > b,
-.airbnb .chip.iconless:nth-of-type(8n+4) .air-thing > b, .airbnb .lib-card.iconless:nth-of-type(8n+4) .lc-emoji > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/camera.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="kettle"], [data-thing="☕"], [data-thing="☕️"], [data-thing="🍵"], [data-thing="🫖"], [data-thing="🍳"], [data-thing="🥘"], [data-thing="🍲"], [data-thing="🍽️"], [data-thing="🍴"], [data-thing="🍜"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/kettle.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="plant"], [data-thing="🌱"], [data-thing="🌿"], [data-thing="🪴"], [data-thing="🌵"], [data-thing="☘️"], [data-thing="🍀"], [data-thing="🍃"], [data-thing="🌳"], [data-thing="🌲"], [data-thing="🌴"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/plant.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="camera"], [data-thing="📷"], [data-thing="📸"], [data-thing="🎥"], [data-thing="🎬"], [data-thing="📹"], [data-thing="🎞️"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/camera.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
 .airbnb .air-thing:is([data-thing="bag"], [data-thing="🛍️"], [data-thing="🛍"], [data-thing="🛒"], [data-thing="👗"], [data-thing="👕"], [data-thing="💳"], [data-thing="🏷️"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/bag.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
 .airbnb .air-thing:is([data-thing="parcel"], [data-thing="📦"], [data-thing="🎁"], [data-thing="📮"], [data-thing="🚚"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/parcel.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
 .airbnb .air-thing:is([data-thing="drawer"], [data-thing="🗄️"], [data-thing="🗄"], [data-thing="🗃️"], [data-thing="🗂️"], [data-thing="📁"], [data-thing="📂"], [data-thing="🧾"], [data-thing="📋"], [data-thing="📊"], [data-thing="📈"], [data-thing="💰"], [data-thing="💵"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/drawer.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
@@ -141,10 +135,8 @@
 .airbnb .air-thing:is([data-thing="roller"], [data-thing="🖍️"], [data-thing="🧹"], [data-thing="🧽"], [data-thing="🪣"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/roller.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
 .airbnb .air-thing:is([data-thing="key"], [data-thing="🔑"], [data-thing="🗝️"], [data-thing="🗝"], [data-thing="🔐"], [data-thing="🔒"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/key.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
 .airbnb .air-thing:is([data-thing="kite"], [data-thing="🪁"], [data-thing="◆"], [data-thing="◇"], [data-thing="♦"], [data-thing="♦️"], [data-thing="⬥"], [data-thing="🔷"], [data-thing="🔶"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/kite.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
-.airbnb .air-thing:is([data-thing="ball"], [data-thing="🏐"], [data-thing="⚽"], [data-thing="⚽️"], [data-thing="🏀"], [data-thing="🎾"], [data-thing="🏈"], [data-thing="⚾"], [data-thing="●"], [data-thing="○"], [data-thing="⬤"], [data-thing="🔴"], [data-thing="🟠"], [data-thing="🟡"], [data-thing="🟢"], [data-thing="🔵"], [data-thing="🟣"], [data-thing="🏖️"], [data-thing="🏃"], [data-thing="🏋️"]) > b,
-.airbnb .chip.iconless:nth-of-type(8n+6) .air-thing > b, .airbnb .lib-card.iconless:nth-of-type(8n+6) .lc-emoji > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/ball.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
-.airbnb .air-thing:is([data-thing="tent"], [data-thing="⛺"], [data-thing="⛺️"], [data-thing="🏕️"], [data-thing="🏕"], [data-thing="▲"], [data-thing="△"], [data-thing="🔺"], [data-thing="⛰️"], [data-thing="🏔️"], [data-thing="🥾"]) > b,
-.airbnb .chip.iconless:nth-of-type(8n+8) .air-thing > b, .airbnb .lib-card.iconless:nth-of-type(8n+8) .lc-emoji > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/tent.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="ball"], [data-thing="🏐"], [data-thing="⚽"], [data-thing="⚽️"], [data-thing="🏀"], [data-thing="🎾"], [data-thing="🏈"], [data-thing="⚾"], [data-thing="●"], [data-thing="○"], [data-thing="⬤"], [data-thing="🔴"], [data-thing="🟠"], [data-thing="🟡"], [data-thing="🟢"], [data-thing="🔵"], [data-thing="🟣"], [data-thing="🏖️"], [data-thing="🏃"], [data-thing="🏋️"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/ball.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
+.airbnb .air-thing:is([data-thing="tent"], [data-thing="⛺"], [data-thing="⛺️"], [data-thing="🏕️"], [data-thing="🏕"], [data-thing="▲"], [data-thing="△"], [data-thing="🔺"], [data-thing="⛰️"], [data-thing="🏔️"], [data-thing="🥾"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/tent.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
 .airbnb .air-thing:is([data-thing="heart"], [data-thing="❤️"], [data-thing="❤"], [data-thing="♥"], [data-thing="♥️"], [data-thing="♡"], [data-thing="💖"], [data-thing="💕"], [data-thing="💗"], [data-thing="💘"], [data-thing="🩷"], [data-thing="🧡"], [data-thing="💛"], [data-thing="💚"], [data-thing="💙"], [data-thing="💜"], [data-thing="👨‍👩‍👧"], [data-thing="👨‍👩‍👧‍👦"], [data-thing="👪"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/heart.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
 .airbnb .air-thing:is([data-thing="star"], [data-thing="⭐"], [data-thing="⭐️"], [data-thing="★"], [data-thing="☆"], [data-thing="🌟"], [data-thing="✨"], [data-thing="💫"], [data-thing="🎉"], [data-thing="🎂"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/star.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
 .airbnb .air-thing:is([data-thing="compass"], [data-thing="🧭"], [data-thing="🔎"], [data-thing="🔍"], [data-thing="🔭"]) > b { --move: airbnb-turn; --steps: steps(17); right: auto; width: 1800%; background: url(images/compass.webp) 0 0 / 100% 100% no-repeat; font-size: 0; }
@@ -172,7 +164,6 @@
 .airbnb .air-thing.air-large[data-thing="suitcase"] > b { --move: airbnb-hop; --steps: cubic-bezier(0.3, 0, 0.3, 1); right: 0; width: auto; background: url(images/suitcase-large.webp) 50% / contain no-repeat; }
 .airbnb .air-thing.air-large[data-thing="tent"] > b { --move: airbnb-hop; --steps: cubic-bezier(0.3, 0, 0.3, 1); right: 0; width: auto; background: url(images/tent-large.webp) 50% / contain no-repeat; }
 .airbnb .air-thing.air-large { overflow: visible; }
-@media (prefers-reduced-motion: no-preference) { .airbnb :is(.launcher, .library, .prompt, .new-space, .air-empty) .air-large:hover > b { animation: airbnb-hop 620ms cubic-bezier(0.3, 0, 0.3, 1) 1; } }
 
 /* How things come and go: what opens grows from where it was asked for, a sheet comes up and settles, a thing pops. */
 @keyframes airbnb-open { from { opacity: 0; transform: scale(.94); } }
@@ -184,6 +175,15 @@
 
 /* What Margin draws itself (themes/README.md): the same black buttons, hairlines and white cards. */
 .arcadia.airbnb {
+  /* (a space with no sign of its own, by its place) */
+  --thing-1: url(images/door.webp);
+  --thing-2: url(images/suitcase.webp);
+  --thing-3: url(images/plant.webp);
+  --thing-4: url(images/camera.webp);
+  --thing-5: url(images/lamp.webp);
+  --thing-6: url(images/ball.webp);
+  --thing-7: url(images/kettle.webp);
+  --thing-8: url(images/tent.webp);
   --pic-easel: url(images/easel-large.webp);
   --pic-signpost: url(images/signpost-large.webp);
   --pic-radio: url(images/radio-large.webp);

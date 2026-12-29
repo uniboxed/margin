@@ -1,7 +1,7 @@
 /* Easels: a white board under a header, white cards with a soft shadow, the tools on a floating pill as the site's map button. */
 @layer margin-easels {
   .ui-bar { min-height: 64px; padding: 0 16px 0 20px; border-bottom: 1px solid var(--a-hair); background: var(--a-raised); }
-  .ui-bar .ui-title { font-size: 22px; line-height: 26px; }
+  .ui-bar .ui-title { font-size: 22px; line-height: 1.182; }
   .ui-bar .ui-field { min-height: 44px; border-color: transparent; background: none; font-size: 18px; font-weight: 600; letter-spacing: 0; }
   .ui-bar .ui-field:is(:hover, :focus) { border-color: var(--a-line); }
   .ui-bar .ui-button:not(.ui-main) { background: none; color: var(--a-ink); text-decoration: underline; text-underline-offset: 2px; }

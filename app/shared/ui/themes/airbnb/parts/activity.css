@@ -6,7 +6,7 @@
   .ui-row:hover { background: var(--a-soft); }
   .ui-heading { margin-left: 12px; }
   .docked .ui-window { box-sizing: border-box; border: solid transparent; border-width: var(--lib-room); background: none; box-shadow: none; }
-  .docked .ui-title { padding-left: 0; font-size: 18px; line-height: 24px; }
+  .docked .ui-title { padding-left: 0; font-size: 18px; line-height: 1.333; }
   .docked .ui-heading { margin-left: 0; }
   .docked .ui-bar { min-height: 0; row-gap: 12px; padding: 12px 0; border-bottom: 0; }
   .docked .ui-list { padding-left: 0; padding-right: 0; }
@@ -19,7 +19,7 @@
   .docked .empty { position: relative; margin: 6% 8px 0; }
   @media (max-height: 720px) { .docked .empty { margin-top: 0; } }
   .docked .empty::before { content: ""; display: block; width: 104px; height: 104px; margin: 0 auto 4px; background: var(--pic-empty, none) 50% / contain no-repeat; }
-  .docked .empty strong { font-size: 18px; font-weight: 600; line-height: 24px; letter-spacing: 0; }
-  .docked .empty small { color: var(--a-gray); font-size: 14px; line-height: 20px; }
+  .docked .empty strong { font-size: 18px; font-weight: 600; line-height: 1.333; letter-spacing: 0; }
+  .docked .empty small { color: var(--a-gray); font-size: 14px; line-height: 1.429; }
   .docked .empty .ui-button { min-height: 44px; margin-top: 10px; padding: 0 20px; border-radius: 8px; font-size: 14px; }
 }

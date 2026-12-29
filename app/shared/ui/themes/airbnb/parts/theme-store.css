@@ -33,8 +33,8 @@
 .face { border-radius: 18px; }
   .face { box-shadow: 0 0 0 1px var(--a-line); }
   .cap { padding-top: 12px; }
-  .cap b { font-size: 15px; font-weight: 600; line-height: 20px; }
-  .cap .line { font-size: 14px; line-height: 19px; }
+  .cap b { font-size: 15px; font-weight: 600; line-height: 1.333; }
+  .cap .line { font-size: 14px; line-height: 1.357; }
   .used { font-size: 13px; }
   .back { padding: 18px 18px 16px; }
   .back .b { min-height: 34px; padding: 0 14px; border-radius: 8px; }
@@ -43,25 +43,25 @@
   .crumb:enabled:hover { background: var(--a-soft); }
   .crumb svg { stroke-width: 2.4; }
   .head { align-items: center; margin-bottom: 20px; }
-  .head h1 { font-size: 28px; font-weight: 600; line-height: 34px; }
-  .head p { margin-top: 2px; font-size: 15px; line-height: 20px; }
+  .head h1 { font-size: 28px; font-weight: 600; line-height: 1.214; }
+  .head p { margin-top: 2px; font-size: 15px; line-height: 1.333; }
   .head .b { min-height: 46px; padding: 0 22px; border-radius: 10px; font-size: 15px; }
   .head .b.go { background: var(--a-main); color: #ffffff; }
   .head .b.go:hover { background: linear-gradient(to right, #d11a45, #cd1955 50%, #c0035a); color: #ffffff; }
   .big { border-radius: 18px; box-shadow: 0 0 0 1px var(--a-line); }
   .stage { grid-template-columns: minmax(0, 1fr) 236px; gap: 24px; }
   .facts { align-self: start; padding: 20px 20px 8px; border-radius: 16px; box-shadow: 0 0 0 1px var(--a-line), var(--a-lift-2); }
-  .facts dt { font-size: 12.5px; line-height: 17px; }
-  .facts dd { margin-bottom: 13px; font-size: 14px; font-weight: 500; line-height: 19px; }
+  .facts dt { font-size: 12.5px; line-height: 1.36; }
+  .facts dd { margin-bottom: 13px; font-size: 14px; font-weight: 500; line-height: 1.357; }
   .th { width: 92px; font-weight: 500; }
   .th span { margin-bottom: 7px; border-radius: 10px; }
   .th[aria-pressed="true"] span { box-shadow: 0 0 0 2px var(--a-raised), 0 0 0 4px var(--a-black); }
-  .lead { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--a-hair); font-size: 16px; line-height: 24px; }
+  .lead { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--a-hair); font-size: 16px; line-height: 1.5; }
   .one h2,
-.foot h2 { font-size: 20px; font-weight: 600; line-height: 26px; }
+.foot h2 { font-size: 20px; font-weight: 600; line-height: 1.3; }
   .opt { min-height: 60px; padding: 12px 0; border-color: var(--a-hair); }
   .opt .what { font-size: 15px; font-weight: 500; }
-  .opt small { font-size: 13px; font-weight: 400; line-height: 18px; }
+  .opt small { font-size: 13px; font-weight: 400; line-height: 1.385; }
   .sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--a-black); }
   .any { border-radius: 14px; }
   .spaces li { min-height: 52px; border-color: var(--a-hair); font-size: 15px; }

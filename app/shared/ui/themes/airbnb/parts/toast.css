@@ -7,7 +7,7 @@
 .airbnb .toast-pill::after { content: ""; position: absolute; left: 24px; top: calc(50% - 7px); width: 5px; height: 9px; border: solid var(--a-on-black); border-width: 0 2px 2px 0; transform: rotate(42deg); }
 .airbnb .toast-pill:has(.toast-action) { padding-right: 12px; }
 .airbnb .toast-text { flex: 1; min-width: 0; padding: 8px 0; }
-.airbnb .toast-action { flex: none; box-sizing: border-box; min-height: 36px; padding: 0 10px; border-radius: 8px; color: var(--a-ink); font-size: 14px; font-weight: 600; line-height: 20px; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; pointer-events: auto; }
+.airbnb .toast-action { flex: none; box-sizing: border-box; min-height: 36px; padding: 0 10px; border-radius: 8px; color: var(--a-ink); font-size: 14px; font-weight: 600; line-height: 1.429; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; pointer-events: auto; }
 .airbnb .toast-action:hover { background: var(--a-soft); }
 .airbnb .toast-action:active { background: var(--a-fill-over); }
 .airbnb .toast-action:focus-visible { outline: 2px solid var(--a-ring); outline-offset: -2px; }

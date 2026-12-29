@@ -1,7 +1,7 @@
 /* The space's name: a section's heading, a small round button right after it (it folds the pinned tabs), its menu at the end. */
 .airbnb .margin-sidebar .space-title { position: relative; flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 38px; padding: 4px 0 0; border-radius: 0; color: var(--a-ink); }
 .airbnb .margin-sidebar .space-title .emoji { display: none; }
-.airbnb .margin-sidebar .space-title > .title { flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: 18px; font-weight: 600; line-height: 24px; white-space: nowrap; text-overflow: ellipsis; }
+.airbnb .margin-sidebar .space-title > .title { flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: 18px; font-weight: 600; line-height: 1.333; white-space: nowrap; text-overflow: ellipsis; }
 .airbnb .margin-sidebar .space-title > .title.m-renaming { flex: 1; }
 .airbnb .margin-sidebar .space-title > :is(.title-more, .title-chevron) { position: relative; flex: none; display: grid; place-items: center; padding: 0; border-radius: 50%; color: var(--a-ink); opacity: 1; visibility: inherit; }
 .airbnb .margin-sidebar .space-title > .title-chevron { width: 20px; height: 20px; background: var(--a-fill); }

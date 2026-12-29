@@ -18,6 +18,7 @@ m-quick-bar .airbnb.blurred button.quick-light:not([m-hover]) { border-color: va
 .airbnb :is(.quick-host, .quick-profile span, .quick-open span, .quick-label) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .airbnb .quick-copy { position: absolute; right: 13px; top: calc(50% - 8px); display: grid; place-items: center; width: 16px; height: 16px; color: var(--a-gray); }
 .airbnb .quick-copy > svg { position: absolute; }
+.airbnb .quick-field:active .quick-copy { transform: scale(.9); }
 .arcadia.airbnb .quick-copy .k-copied { opacity: 0; }
 .airbnb .quick-go { flex: none; display: flex; align-items: center; box-sizing: border-box; max-width: 45%; height: min(34px, 100% - 8px); overflow: hidden; border-radius: 8px; background: var(--a-black); color: var(--a-on-black); }
 .airbnb .quick-go button { flex: none; height: 100%; padding: 0; background: none; color: inherit; }

@@ -5,7 +5,7 @@
 .airbnb m-menu:not([m-stacked]) .child :is(.menu-item[data-icon=return], .menu-item[data-icon=return] + .menu-separator) { display: none; }
 .airbnb m-menu[m-stacked] { visibility: hidden; }
 .airbnb m-menu[m-stacked] .tab-menu.child { visibility: visible; }
-.airbnb .tab-menu .menu-item { position: relative; display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: 36px; padding: 0 16px; border-radius: 0; outline: none; font-size: 14px; font-weight: 450; line-height: 20px; text-align: left; white-space: nowrap; }
+.airbnb .tab-menu .menu-item { position: relative; display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: 36px; padding: 0 16px; border-radius: 0; outline: none; font-size: 14px; font-weight: 450; line-height: 1.429; text-align: left; white-space: nowrap; }
 .airbnb .tab-menu .menu-item > * { pointer-events: none; }
 .airbnb .tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .airbnb .tab-menu .menu-icon { flex: none; display: flex; width: 18px; color: var(--a-ink); }

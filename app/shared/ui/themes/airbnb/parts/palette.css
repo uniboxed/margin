@@ -13,7 +13,7 @@
 .airbnb .palette .air-go { position: absolute; right: 9px; top: 9px; width: 48px; height: 48px; background: var(--a-main); }
 .arcadia.airbnb .palette .air-go svg.k-i { width: 18px; height: 18px; stroke-width: 3; }
 .airbnb .palette .field-icon { flex: none; width: 24px; height: 24px; border-radius: 7px; object-fit: contain; }
-.airbnb .palette .query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent; color: inherit; caret-color: var(--a-red-ink); font: inherit; font-size: 18px; font-weight: 500; line-height: 24px; }
+.airbnb .palette .query { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent; color: inherit; caret-color: var(--a-red-ink); font: inherit; font-size: 18px; font-weight: 500; line-height: 1.333; }
 .airbnb .palette .query::placeholder { color: var(--a-gray); font-weight: 400; opacity: 1; }
 .airbnb .palette .query::selection { background: light-dark(#ffd1da, #7a1f38); color: var(--a-ink); }
 .airbnb .palette .site-pill { flex: none; display: inline-flex; align-items: center; height: 34px; margin-left: -10px; padding: 0 14px; border-radius: 17px; background: color-mix(in srgb, var(--site) 88%, oklch(from var(--site-ink, #ffffff) calc(1 - l) 0 0)); color: var(--site-ink, #ffffff); font-weight: 600; white-space: nowrap; }
@@ -24,7 +24,7 @@
 .airbnb .palette :is(.site-hint kbd, .cap) { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 6px; background: var(--a-fill); color: var(--a-ink); font: 500 12px/1 var(--k-font); }
 .airbnb .palette .results { flex: 0 1 auto; box-sizing: border-box; min-height: calc(min(var(--rows), var(--m-results-floor, 0)) * 60px + 32px); padding: 16px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: none; scrollbar-width: none; scroll-padding: 16px 0; border-radius: 32px; background: var(--a-raised); box-shadow: var(--a-lift-3); }
 .airbnb .palette:not(:has(.result)) .results { display: none; }
-.airbnb .palette .result-section { padding: 14px 12px 6px; overflow: hidden; color: var(--a-ink); font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
+.airbnb .palette .result-section { padding: 14px 12px 6px; overflow: hidden; color: var(--a-ink); font-size: 12px; font-weight: 500; line-height: 1.333; white-space: nowrap; text-overflow: ellipsis; }
 .airbnb .palette .result-section:first-child { padding-top: 4px; }
 .airbnb .palette .result { position: relative; display: flex; align-items: center; gap: 14px; box-sizing: border-box; height: 60px; padding: 0 14px 0 8px; border-radius: 14px; font-size: 15px; font-weight: 500; }
 .airbnb .palette .result[aria-selected="true"] { background: var(--a-soft); }

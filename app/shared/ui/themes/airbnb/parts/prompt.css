@@ -2,14 +2,14 @@
    underlined, at the left and what it does, filled, at the right. */
 .airbnb .prompt-layer { position: absolute; inset: 0; z-index: 2147483631; display: grid; place-items: center; background: light-dark(rgb(0 0 0 / 38%), rgb(0 0 0 / 62%)); }
 .airbnb .prompt { display: flex; flex-direction: column; box-sizing: border-box; width: min(440px, 100vw - 32px); max-height: calc(100vh - 32px); overflow: hidden; border-radius: 24px; outline: none; background: var(--a-raised); box-shadow: 0 8px 28px rgb(0 0 0 / 28%); color: var(--a-ink); font-family: var(--k-font); overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
-.airbnb .prompt-title { flex: none; box-sizing: border-box; min-height: 60px; padding: 20px 32px; border-bottom: 1px solid var(--a-hair); font-size: 16px; font-weight: 600; line-height: 20px; text-align: center; text-wrap: balance; }
+.airbnb .prompt-title { flex: none; box-sizing: border-box; min-height: 60px; padding: 20px 32px; border-bottom: 1px solid var(--a-hair); font-size: 16px; font-weight: 600; line-height: 1.25; text-align: center; text-wrap: balance; }
 .airbnb .prompt-body { flex: 0 1 auto; display: flex; flex-direction: column; align-items: center; gap: 12px; min-height: 0; padding: 20px 32px 28px; overflow: auto; overscroll-behavior: none; scrollbar-width: none; }
 .airbnb .prompt-body .air-thing { --size: 104px; }
 .airbnb .prompt:has(button.danger) .air-thing { display: none; }
 .airbnb .prompt:has(button.danger) .prompt-body { padding-top: 28px; }
-.airbnb .prompt-text { font-size: 16px; line-height: 24px; text-align: center; text-wrap: pretty; }
+.airbnb .prompt-text { font-size: 16px; line-height: 1.5; text-align: center; text-wrap: pretty; }
 .airbnb .prompt-actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 24px; border-top: 1px solid var(--a-hair); }
-.airbnb .prompt button { box-sizing: border-box; min-height: 48px; margin-left: -12px; padding: 10px 12px; border-radius: 8px; color: var(--a-ink); font-size: 16px; font-weight: 600; line-height: 20px; text-decoration: underline; text-underline-offset: 2px; }
+.airbnb .prompt button { box-sizing: border-box; min-height: 48px; margin-left: -12px; padding: 10px 12px; border-radius: 8px; color: var(--a-ink); font-size: 16px; font-weight: 600; line-height: 1.25; text-decoration: underline; text-underline-offset: 2px; }
 .airbnb .prompt button:hover { background: var(--a-soft); }
 .airbnb .prompt button:is(.primary, .danger) { order: 1; margin-left: 0; padding: 10px 24px; background: var(--a-black); color: var(--a-on-black); text-decoration: none; }
 .airbnb .prompt button.primary:hover { background: var(--a-black-over); }
@@ -28,4 +28,6 @@
   .airbnb .prompt .air-thing > b { animation: airbnb-pop 560ms linear 120ms both; }
   .airbnb .prompt button { transition: transform 160ms var(--a-move); }
   .airbnb .prompt button:active { transform: scale(.97); }
+  /* (Its coming in stays named: it would play again when the pointer leaves.) */
+  .airbnb .prompt .air-thing:hover > b { animation: airbnb-pop 560ms linear 120ms both, airbnb-hop 620ms cubic-bezier(0.3, 0, 0.3, 1) 1; }
 }

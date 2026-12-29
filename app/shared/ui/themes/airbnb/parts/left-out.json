@@ -1,0 +1,32 @@
+{
+  "top": {
+    "[m-library-swipe]": "The header is over the Library as it is over the list: its buttons stay where they are."
+  },
+  "favorites": {
+    "[data-sidebar]": "The same cards docked, hidden or out over the page.",
+    "[m-page-toolbar]": "The same cards with Margin's toolbar over the page."
+  },
+  "title": {
+    ".iconless": "The name stands alone: the space's icon is its category tab's.",
+    "[data-sidebar]": "The same heading docked, hidden or out over the page.",
+    "[m-page-toolbar]": "The same heading with Margin's toolbar over the page."
+  },
+  "player": {
+    ".paused": "Its button says it, a triangle for the two bars: the rest of the card stays as easy to read."
+  },
+  "bottom": {
+    "[m-list-more]": "The tab bar under the list always has its line.",
+    "prefers-color-scheme": "Light and dark are one rule (light-dark) for each color."
+  },
+  "library": {
+    "[aria-checked]": "The colors to choose from are the space editor's (parts/space-editor.css)."
+  },
+  "palette": {
+    ".dark-ink": "The chosen row is pale gray with the theme's own ink, whatever the site's color.",
+    ".disabled": "A row that can't be chosen is told by its aria-disabled."
+  },
+  "loader": {
+    ".with-icon": "The three dots stand under an app's icon as they stand alone.",
+    "[m-with-icon]": "The three dots stand under an app's icon as they stand alone."
+  }
+}
