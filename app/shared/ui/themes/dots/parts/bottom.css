@@ -2,7 +2,7 @@
    both give way in a narrow sidebar, so seven are 20px wide each from 210 on.) */
 .dots .margin-sidebar .bar { --round: 38px; --room: 4px; position: relative; z-index: 5; flex: none; display: grid; grid-template-columns: var(--round) minmax(0, 1fr) var(--round); gap: var(--room); height: 38px; margin: 0 0 10px; color: var(--k-fg); --fg: var(--k-fg); --ink: var(--k-fg); --hover: var(--k-hover); }
 .dots .margin-sidebar .bar:has(.chip:nth-of-type(5)) { --round: clamp(24px, (var(--width) - 210px) * .28 + 24px, 38px); --room: clamp(2px, (var(--width) - 210px) * .045 + 2px, 4px); margin-inline: clamp(-4px, (var(--width) - 234px) / 3, 0px); }
-.dots .margin-sidebar .bar .bar-button { position: relative; display: grid; place-items: center; width: auto; height: 38px; padding: 0; border-radius: 19px; background: var(--card); box-shadow: var(--line); color: var(--k-fg); }
+.dots .margin-sidebar .bar .bar-button { position: relative; display: grid; place-items: center; align-self: center; width: auto; height: var(--round); padding: 0; border-radius: 19px; background: var(--card); box-shadow: var(--line); color: var(--k-fg); }
 .dots .margin-sidebar .bar .bar-button::before { display: none; }
 .dots .margin-sidebar .bar .bar-button:hover { background: var(--k-field-hover); }
 .dots .margin-sidebar .bar .bar-button:active { background: var(--k-active); }
@@ -10,11 +10,13 @@
 .dots .margin-sidebar .bar .bar-button svg.k-i { position: relative; width: 18px; height: 18px; opacity: 1; transform: none; transition: none; }
 .dots .margin-sidebar .bar .add { background: var(--turned); color: var(--on-turned); box-shadow: none; }
 .dots .margin-sidebar .bar .add:hover { background: color-mix(in srgb, var(--turned) 86%, var(--on-turned)); }
+.dots .margin-sidebar .bar .add:active { background: color-mix(in srgb, var(--turned) 72%, var(--on-turned)); }
+.dots .margin-sidebar .bar .ask[aria-expanded="true"] { background: var(--turned); color: var(--on-turned); }
 .dots .margin-sidebar .bar .add .plus-icon { transition: transform 200ms var(--d-out); }
 .dots .margin-sidebar .bar .add[aria-expanded="true"] .plus-icon { transform: rotate(45deg); }
-/* Something coming down: a ring of dots round the Library's button, lit as far as it's come. */
-.dots .margin-sidebar .receiving { position: absolute; left: calc(50% - 22px); top: -3px; width: 44px; height: 44px; pointer-events: none; }
-.dots .margin-sidebar .receiving::before { content: ""; position: absolute; inset: 0; background: conic-gradient(var(--lit) calc(var(--received, 0) * 1turn), light-dark(#c4c4ca, #55555b) 0); mask: radial-gradient(circle at 24.9px 3.7px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 30.4px 5.5px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 35.1px 8.9px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 38.5px 13.6px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 40.3px 19.1px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 40.3px 24.9px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 38.5px 30.4px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 35.1px 35.1px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 30.4px 38.5px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 24.9px 40.3px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 19.1px 40.3px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 13.6px 38.5px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 8.9px 35.1px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 5.5px 30.4px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 3.7px 24.9px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 3.7px 19.1px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 5.5px 13.6px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 8.9px 8.9px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 13.6px 5.5px, #000 1.4px, transparent 1.8px), radial-gradient(circle at 19.1px 3.7px, #000 1.4px, transparent 1.8px); }
+/* The ring of dots follows the Library's button as it shrinks. Its center stays the center of the button. */
+.dots .margin-sidebar .receiving { position: absolute; inset: -3px; pointer-events: none; }
+.dots .margin-sidebar .receiving::before { content: ""; position: absolute; inset: 0; background: conic-gradient(var(--lit) calc(var(--received, 0) * 1turn), light-dark(#c4c4ca, #55555b) 0); mask: radial-gradient(circle at 56.6% 8.4%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 69.1% 12.5%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 79.8% 20.2%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 87.5% 30.9%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 91.6% 43.4%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 91.6% 56.6%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 87.5% 69.1%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 79.8% 79.8%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 69.1% 87.5%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 56.6% 91.6%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 43.4% 91.6%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 30.9% 87.5%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 20.2% 79.8%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 12.5% 69.1%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 8.4% 56.6%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 8.4% 43.4%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 12.5% 30.9%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 20.2% 20.2%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 30.9% 12.5%, #000 1.4px, transparent 1.8px), radial-gradient(circle at 43.4% 8.4%, #000 1.4px, transparent 1.8px); }
 .dots .margin-sidebar .receiving.unsure::before { --received: .25; animation: dots-round 1.4s steps(20, end) infinite; }
 @keyframes dots-round { to { transform: rotate(1turn); } }
 
@@ -36,8 +38,8 @@
 .dots .margin-sidebar .chip.m-drop-into .chip-face::before { background: none; box-shadow: inset 0 0 0 2px var(--k-fg); }
 /* More than fit: the one in front's icon, the others dots; one under the pointer shows its icon. */
 .dots .margin-sidebar .spaces[m-crowded] .chip { min-width: 0; }
-.dots .margin-sidebar .spaces[m-crowded] .chip.active { flex: none; width: 30px; }
-.dots .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { opacity: 0; }
+.dots .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex: none; width: 30px; }
+.dots .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { display: none; }
 .dots .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-face::after { left: 50%; top: 50%; width: min(5px, 60%); height: auto; aspect-ratio: 1; translate: -50% -50%; opacity: 1; }
 .dots .margin-sidebar .spaces .chip.making { pointer-events: none; }
 /* Its name, over the bar after a moment. */
@@ -58,7 +60,9 @@
 .dots .margin-sidebar .bar.asking { grid-template-columns: 38px minmax(0, 1fr) 32px 32px; align-items: center; }
 .dots .margin-sidebar .bar.asking :is(.ask, .add) { width: 32px; height: 32px; }
 .dots .margin-sidebar .bar.asking .spaces { padding: 0 2px; }
-.dots .margin-sidebar .bar.asking:has(.chip:nth-of-type(3)) { --round: clamp(20px, (var(--width) - 210px) / 5 + 20px, 36px); grid-template-columns: var(--round) minmax(0, 1fr) var(--round) var(--round); gap: 1px; margin-inline: clamp(-9px, (var(--width) - 210px) / 6 - 9px, 0px); }
+.dots .margin-sidebar .bar.asking:has(.chip:nth-of-type(3)) { --round: clamp(26px, (var(--width) - 210px) / 5 + 26px, 36px); grid-template-columns: var(--round) minmax(0, 1fr) var(--round) var(--round); gap: 2px; margin-inline: 0; }
+.dots .margin-sidebar .bar.asking:has(.chip:nth-of-type(6)) { --round: clamp(20px, (var(--width) - 210px) / 5 + 20px, 36px); gap: 1px; margin-inline: clamp(-9px, (var(--width) - 210px) / 6 - 9px, 0px); }
 .dots .margin-sidebar .bar.asking:has(.chip:nth-of-type(3)) .bar-button { width: var(--round); height: var(--round); }
+.dots .margin-sidebar .bar.asking .ask .answer-dot { top: min(2px, 50% - 12px); right: min(2px, 50% - 12px); }
 /* The halo of the last icon shouldn't add two pixels to the row's measured width. */
 .dots .margin-sidebar .bar.asking .chip-face::before { inset-inline: max(0px, 50% - 14px); }

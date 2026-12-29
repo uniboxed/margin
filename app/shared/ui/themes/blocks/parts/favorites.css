@@ -1,6 +1,6 @@
 /* Favorites: planes side by side, no two of one row as wide as each other; the first of four is a gray one. One left alone in
    its row takes all of it. */
-.blocks .margin-sidebar .favorites { flex: none; display: flex; flex-wrap: wrap; gap: var(--l1); max-height: 40vh; margin: 0; padding: 0; border-bottom: var(--l2) solid var(--line); background: var(--line); overflow: hidden auto; scrollbar-width: none; }
+.blocks .margin-sidebar .favorites { flex: none; display: flex; flex-wrap: wrap; gap: var(--l1); max-height: 30vh; margin: 0; padding: 0; border-bottom: var(--l2) solid var(--line); background: var(--line); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
 .blocks .margin-sidebar .favorite-tile { position: relative; flex: 2 1 19%; display: grid; place-items: center; box-sizing: border-box; min-width: 0; height: var(--k-tile); border-radius: 0; background: var(--paper); box-shadow: none; color: var(--k-fg); outline: none; }
 .blocks .margin-sidebar .favorite-tile:nth-of-type(7n+1) { flex-grow: 5; background: var(--gray); }
 .blocks .margin-sidebar .favorite-tile:nth-of-type(7n+3) { flex-grow: 3; }

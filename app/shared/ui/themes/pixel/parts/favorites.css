@@ -2,7 +2,9 @@
 .pixel .favorites {
   --tiles: calc((100% - (var(--fav-cols, 3) - 1) * 8px) / var(--fav-cols, 3) - .1px);
   --fewer: calc((100% - (var(--fav-few, 3) - 1) * 8px) / var(--fav-few, 3) - .1px);
-  display: grid; flex: none; gap: 8px; padding: 2px 2px 12px;
+  /* Keep the speaker tags and focus rings inside the scroll area, with room for the list below. */
+  display: grid; flex: none; gap: 8px; margin: -6px -6px 4px; padding: 8px;
+  max-height: clamp(60px, 100vh - 420px, 30vh); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none;
   grid-template-columns: repeat(auto-fill, minmax(max(var(--tiles), min(var(--fewer), (var(--fav-cols, 3) * 44px - 8px - 100%) * 999)), 1fr));
 }
 .pixel .favorite-tile { position: relative; display: grid; place-items: center; height: var(--k-tile); border-radius: 0; background: var(--slot); box-shadow: var(--edge), inset 0 4px 0 light-dark(rgb(43 35 64 / 10%), rgb(0 0 0 / 30%)); color: var(--k-fg); text-decoration: none; cursor: default; }

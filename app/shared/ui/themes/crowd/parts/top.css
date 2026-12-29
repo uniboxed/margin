@@ -1,6 +1,8 @@
 /* On the sign: the sidebar's button at the window's corner, then the station's name (title.css), the arrows, the address, the
    clock, and the window's three round signs at the far end. */
-.crowd .margin-sidebar .top :is(.keep-open, .nav) { position: relative; flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--k-r-field); background: none; color: #ffffff; }
+/* All seven signs fit on the first line, even on a map only 160 wide. */
+.arcadia.crowd:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .top { --t-key-width: clamp(20px, (var(--width) - 20px) / 7, 30px); }
+.crowd .margin-sidebar .top :is(.keep-open, .nav) { position: relative; flex: none; display: grid; place-items: center; width: var(--t-key-width, 30px); height: 30px; padding: 0; border: 0; border-radius: var(--k-r-field); background: none; color: #ffffff; }
 .crowd .margin-sidebar .top :is(.keep-open, .nav) svg { grid-area: 1 / 1; width: 18px; height: 18px; opacity: 1; pointer-events: none; }
 .arcadia.crowd .margin-sidebar .top :is(.keep-open, .nav)::before { content: none; }
 .crowd .margin-sidebar .top :is(.keep-open, .nav):hover { background: var(--hover); }
@@ -9,6 +11,7 @@
 .crowd .margin-sidebar .top .nav:not(.loading) .nav-stop, .crowd .margin-sidebar .top .nav.loading .nav-reload { visibility: hidden; }
 .arcadia:where(.crowd)[data-side="right"] .toggle-icon { scale: -1 1; }
 .crowd .margin-sidebar .spacer { flex: 1 1 0; min-width: 12px; align-self: stretch; }
+.arcadia.crowd:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .top .spacer { min-width: 8px; }
 
 .arcadia.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .keep-open { order: 0; }
 .arcadia.crowd:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .strip .space-title { order: 1; }
@@ -25,9 +28,9 @@
 .arcadia.crowd:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .top .spacer { order: 5; }
 
 /* The window's signs: rings with a white mark; filled white under the pointer, close red. */
-.arcadia.crowd .window-controls { flex: none; display: flex; align-items: center; gap: 0; width: 78px; height: 30px; }
-.crowd .window-button { position: relative; flex: none; display: grid; place-items: center; width: 26px; height: 30px; padding: 0; border: 0; background: none; color: #ffffff; }
-.crowd .window-button::before { content: ""; position: absolute; left: 4px; top: 6px; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #ffffff; }
+.arcadia.crowd .window-controls { flex: none; display: flex; align-items: center; gap: 0; width: auto; height: 30px; }
+.crowd .window-button { position: relative; flex: none; display: grid; place-items: center; width: min(26px, var(--t-key-width, 26px)); height: 30px; padding: 0; border: 0; background: none; color: #ffffff; }
+.crowd .window-button::before { content: ""; position: absolute; left: calc(50% - 9px); top: 6px; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #ffffff; }
 .crowd .window-button svg { position: relative; width: 12px; height: 12px; background: none; fill: none; stroke: currentColor; stroke-width: 1.6; opacity: 1; }
 .crowd .window-button path { opacity: 1; }
 .crowd .window-button:is(:hover, :focus-visible) { color: #14171b; }

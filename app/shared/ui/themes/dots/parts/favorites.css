@@ -1,7 +1,6 @@
 /* Round widgets, up to four side by side; where there's more room than for a circle, pills. A dot at the edge says one is
-   open, the red one that it's in front. */
-.dots .margin-sidebar .favorites { flex: none; display: grid; grid-template-columns: repeat(var(--fav-cols, 4), minmax(0, 1fr)); grid-auto-rows: var(--k-tile); gap: var(--k-tile-gap); margin: 0 0 8px; }
-.dots .margin-sidebar .favorites:has(.favorite-tile:nth-of-type(22)) { overflow-y: auto; max-height: calc(5.5 * (var(--k-tile) + var(--k-tile-gap))); scrollbar-width: none; }
+   open, the red one that it's in front. Below 600px tall the player and add-ons still leave the tabs a turn. */
+.dots .margin-sidebar .favorites { flex: none; display: grid; grid-template-columns: repeat(var(--fav-cols, 4), minmax(0, 1fr)); grid-auto-rows: var(--k-tile); gap: var(--k-tile-gap); margin: -4px -4px 4px; padding: 4px; overflow: hidden auto; overscroll-behavior: contain; max-height: clamp(60px, 100vh - 420px, min(30vh, 5.5 * (var(--k-tile) + var(--k-tile-gap)) + 8px)); scrollbar-width: none; }
 .dots .margin-sidebar .favorite-tile { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; height: var(--k-tile); border-radius: 26px; background: var(--card); box-shadow: var(--line); color: var(--k-fg); cursor: default; text-decoration: none; }
 .dots .margin-sidebar .favorite-tile:hover { background: var(--k-field-hover); }
 .dots .margin-sidebar .favorite-tile .avatar { flex: none; width: 20px; height: 20px; margin: 0; }
