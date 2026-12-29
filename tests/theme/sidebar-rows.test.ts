@@ -79,7 +79,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await page.locator('.menu-label', { hasText: 'More Actions' }).click();
         const label = page.locator('.menu-label', { hasText: 'Always Open' });
         const got = await label.evaluate((el) => ({ text: el.textContent!, cut: el.scrollWidth > el.clientWidth + 1 }));
-        assert.match(got.text, /^Always Open .*… in This Space$/);
+        assert.match(got.text, /^Always Open \S+…\S+ in This Space$/);
         assert.equal(got.cut, false, got.text);
         await page.keyboard.press('Escape');
       });
