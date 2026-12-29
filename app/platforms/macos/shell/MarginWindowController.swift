@@ -4657,6 +4657,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // Its page asked to load (Margin's scheme), and when (the uptime's seconds: OverlayPages `pageStopped`).
     private var loadAsked = 0.0
     private let loadedAhead: Double? // (OverlayPages `loadsAhead`)
+        // (What it had open went with it: the keys are the page's again, and the next one says so of its own fields.)
+        if pageWantsKeyboard { Data(#"{"on":false}"#.utf8).withUnsafeBytes { said("focus", $0.bindMemory(to: UInt8.self)) } }
     private func loadPage() {
         loadAsked = ProcessInfo.processInfo.systemUptime
         webView.load(URLRequest(url: OverlaySchemeHandler.page))
