@@ -1,8 +1,9 @@
-/* The command bar: Raycast's window, 750 by 474, in the middle of the window. With nothing to list it's the search row alone,
+/* The command bar: Raycast's window, 750 by 474, in the middle of the page beside the sidebar, over that only in a window too small for both. With nothing to list it's the search row alone,
    as its compact mode. */
 .raycast .palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 55; }
+.arcadia.raycast:not([data-sidebar="hidden"], [data-sidebar="peek"]) .palette-layer { --layer-left: var(--width); }
 .raycast .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: transparent; }
-.raycast .palette { --row-h: 38px; --top: max(12px, calc(46% - 237px)); position: absolute; top: var(--top); left: calc(50% - var(--layer-left) / 2); transform: translateX(-50%); display: flex; flex-direction: column; width: min(750px, calc(100% + var(--layer-left) - 32px)); height: min(474px, calc(100% - var(--top) - 12px)); direction: ltr; border-radius: 26px; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); color: var(--k-surface-fg); font: 500 13px/18px var(--k-font); user-select: none; -webkit-font-smoothing: antialiased; }
+.raycast .palette { --row-h: 38px; --top: max(12px, calc(46% - 237px)); position: absolute; top: var(--top); --wide: min(750px, 100% + var(--layer-left) - 32px); left: min(50% - 4px, 100% - 16px - var(--wide) / 2); transform: translateX(-50%); display: flex; flex-direction: column; width: var(--wide); height: min(474px, calc(100% - var(--top) - 12px)); direction: ltr; border-radius: 26px; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); color: var(--k-surface-fg); font: 500 13px/18px var(--k-font); user-select: none; -webkit-font-smoothing: antialiased; }
 .raycast .palette:not(:has(.result)) { height: 62px; }
 .raycast .palette .search { position: relative; flex: none; display: flex; align-items: center; gap: 13px; height: 62px; padding: 0 20px 0 19px; }
 .arcadia.raycast .palette .search-icon.k-i { flex: none; width: 21px; height: 21px; color: var(--k-surface-muted); }
@@ -73,7 +74,7 @@
 /* (Nothing found, nothing to open.) */
 .raycast .palette:has(.result.empty) .rc-return { display: none; }
 .arcadia.raycast[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
-.arcadia.raycast[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
+.arcadia.raycast[data-side="right"] .palette { left: max(50% + 4px, 16px + var(--wide) / 2); }
 @media (max-height: 430px) { .raycast .palette { --row-h: 34px; } .raycast .palette .search { height: 50px; } }
 @media (prefers-contrast: more) { .raycast .palette .result[aria-selected="true"] { box-shadow: inset 0 0 0 1.500px var(--k-surface-fg); } }
 @media (prefers-reduced-motion: no-preference) { .raycast .palette { animation: raycast-palette 130ms cubic-bezier(.2, .8, .3, 1); } }
