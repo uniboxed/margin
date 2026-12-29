@@ -2,12 +2,12 @@
 :where(.dos) .top { display: contents; }
 :where(.dos) .top > .window-controls { order: 1; }
 /* (The line before the title keeps that in the middle. It and the one after it give way before the title is cut.) */
-:where(.dos) .top > .gap { order: 2; flex: 0 9999 max(9px, round(down, (100% - 27px) / 2, 9px) - 81px); min-width: 9px; }
+:where(.dos) .top > .gap { order: 2; flex: 0 9999 max(9px, round(down, (100% - 27px) / 2, 9px) - 81px); min-width: 0; }
 .dos .line-top > .spacer { order: 6; min-width: 0; }
 :where(.dos) .top > .keep-open { order: 9; }
 .arcadia:where(.dos):not([data-side="right"]) .to-right, .arcadia:where(.dos)[data-side="right"] .to-left { display: none; }
-@container (max-width: 242px) {
-  :where(.dos) .top > .gap { flex-basis: 0; min-width: 0; }
+@container (max-width: 260px) {
+  :where(.dos) .top > .gap { flex-basis: 0; }
   .dos .line-top .space-title { padding-inline: 2px; }
 }
 
