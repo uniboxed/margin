@@ -76,6 +76,7 @@ test('a rule is left out with its part and no other: what a part takes and what 
   for (const sheet of SHARED) {
     const css = text(sheet), all = flat(css), names = partNames();
     assert.deepEqual(flat(rulesFor(css, () => true)), all, `${sheet}: whole`);
+    assert.deepEqual(flat(rulesFor(css, () => true, names, { notes: false })), all, `${sheet}: the same rules without their notes`);
     for (const part of PARTS) {
       const taken = flat(rulesFor(css, (p, tokens) => !tokens && p === part, names)), left = flat(rulesFor(css, (p, tokens) => tokens || p !== part, names));
       assert.equal(taken.length + left.length, all.length, `${sheet}: ${part}`);
