@@ -41,14 +41,13 @@
 //!
 //! **Order**: a command typed in full by its own name (Arc's exact hot word, held to its title or a name of several
 //! words: `own_name`; "memory" or "search", words it's also known by, are searched, the command right below) first of
-//! all; then the top hit (the
-//! best row, when it's a clear match or learned for this text: `LEARN_TOP`; never a command that closes something, which
-//! only its words in full put first: "cl" and Return closed a tab; nor the tab in front, which Return wouldn't change); then the typed text's own row (Open… or
-//! Search for…; none above it when the search was what was picked for this text); the engine's suggestions; the rest by
-//! score (at most `OWN_MAX` with the top hit), then archived pages (`ARCHIVE_MAX`, never a search page). Ties: the
-//! most recently used first, then the order given. Nothing typed: tabs then pins, by prior then last use, the tab in
-//! front left out. The Actions scope: commands only, in the core's order with nothing typed; typed, one typed in full
-//! first, then by score.
+//! all; then the top hit (the best row, when it's a clear match or learned for this text: `LEARN_TOP`; never a command
+//! that closes something, which only its words in full put first: "cl" and Return closed a tab; nor the tab in front,
+//! which Return wouldn't change); then the typed text's own row (Open… or Search for…; none above it when the search was
+//! what was picked for this text); the engine's suggestions; the rest by score (at most `OWN_MAX` with the top hit), then
+//! archived pages (`ARCHIVE_MAX`, never a search page). Ties: the most recently used first, then the order given. Nothing
+//! typed: tabs then pins, by prior then last use, the tab in front left out. The Actions scope: commands only, in the
+//! core's order with nothing typed; typed, one typed in full first, then by score.
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;

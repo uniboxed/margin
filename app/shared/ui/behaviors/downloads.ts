@@ -2,7 +2,8 @@
 // foot of the sidebar, in the theme's `.downloads-slot`: its name, how far it is, and once it's done a press opens it.
 // The card is Margin's own: a theme gets the place, the colours it hands down and, for a mark on its Library button,
 // that something is coming and how much of it (`downloading`), never a file's name. With the sidebar out of sight, a
-// toast says one has started and one is done, with a button that opens it; its card waits for the sidebar. The Library's Downloads (activity.ts) shows the same ones over its files.
+// toast says one has started and one is done, with a button that opens it; its card waits for the sidebar. The
+// Library's Downloads (activity.ts) shows the same ones over its files.
 import { panelRoot } from '../panel-root.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
 import type { Rt } from '../runtime.ts';
