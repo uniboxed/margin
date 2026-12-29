@@ -259,7 +259,8 @@ mod tests {
         }
 
         let facts = json!({ "v": 1, "lines": [{ "kind": "setting", "id": "keepHistory", "name": "Keep history", "form": "toggle", "default": true }] });
-        assert!(facts::set(facts.to_string().as_bytes()));
+        // The feature test hands facts to the whole app. Don't replace them under that test.
+        assert!(facts::read(facts.to_string().as_bytes()).is_some());
         let take = |events: Value| {
             call(chat, library, &json!({ "type": "take", "window": 1, "now": 1.0e12, "events": events }))
         };
@@ -269,7 +270,14 @@ mod tests {
         assert!(kinds.contains(&"ask") && kinds.contains(&"ai"), "{out}");
         // Nothing is chosen: the question stays, and the person is asked which AI.
         let out = take(json!([{ "page": "ask.send", "text": "why do my tabs disappear?" }]));
-        assert!(out.to_string().contains("\"which\""), "{out}");
+        let add = out["out"][0]["page"]["add"].as_array().unwrap();
+        assert_eq!(add[0]["turn"]["text"], "why do my tabs disappear?");
+        let card = add.iter().find_map(|a| a.get("card")).unwrap();
+        assert_eq!(card["kind"], "connect");
+        assert_eq!(card["title"], "Which AI do you use?");
+        let local = card["more"].as_array().unwrap().iter().find(|ai| ai["id"] == "local").unwrap();
+        assert_eq!(local["key"], false);
+        assert_eq!(local["line"], "On this Mac");
         assert_eq!(call(chat, library, &json!({ "type": "state" }))["open"], Value::Null);
 
         for (bad, why) in [
