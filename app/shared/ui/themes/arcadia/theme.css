@@ -125,6 +125,9 @@
   --panel-hover: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.07));
   --panel-edge: light-dark(rgba(0, 0, 0, 0.16), rgba(255, 255, 255, 0.14));
   --danger: light-dark(#d70015, #ff453a);
+  /* The keyboard's ring: the accent, a shade darker, and in the dark much lighter: as it is it was hardly seen there on
+     the tab in front. */
+  --key-ring: light-dark(color-mix(in oklab, var(--accent) 65%, #000), color-mix(in oklab, var(--accent) 8%, #fff));
 }
 @media (prefers-contrast: more) {
   .arcadia, .arcadia[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-appearance] .margin-sidebar {
@@ -584,7 +587,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 @media (prefers-reduced-motion: reduce) {
   .margin-sidebar :is(.keep-open, .bar-button)::before, .margin-sidebar :is(.keep-open, .bar-button) svg { transition: none; }
 }
-.margin-sidebar :is(.keep-open, .bar-button, .address, .clear):focus-visible { outline: 2px solid var(--drop); outline-offset: -2px; }
+.margin-sidebar :is(.keep-open, .bar-button, .address, .clear):focus-visible { outline: 2px solid var(--key-ring); outline-offset: -2px; }
 /* The window's buttons, at Arc's size and place (12 pt, 20 apart, the sidebar toggle at 77 from the window's left),
    each to press 20 pt wide and the row high. One tone, the space's: the sidebar's ground a set step darker (lighter in
    the dark) and stronger, so they stand out as much whatever the colour; over a background, Margin's ink for it. Never
@@ -597,7 +600,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .window-controls:is(:hover, :has(:focus-visible)) path { opacity: 1; }
 .window-controls:not([data-front], :hover) .window-button svg { background: color-mix(in srgb, var(--fg) 20%, transparent); }
 .window-button:active svg { background: color-mix(in srgb, var(--dot) 78%, var(--ink)); }
-.window-button:focus-visible svg { outline: 2px solid var(--drop); outline-offset: 2px; }
+.window-button:focus-visible svg { outline: 2px solid var(--key-ring); outline-offset: 2px; }
 .window-controls[data-full] .grow, .window-controls:not([data-full]) .shrink { display: none; }
 @media (prefers-contrast: more) { .window-controls { --dot: var(--ink); --sign: var(--frame); } }
 /* Under the Library the sidebar's own give way to the Library's, in the very same place (`--buttons-top`: the row's top),
@@ -811,7 +814,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 /* The tab shown: a clearly lighter pill (near-white, a soft shadow under it). */
 .margin-sidebar :is(.tab, .pin, .new-tab-row).active { --row: var(--active); box-shadow: var(--active-shadow); }
 /* (After the active row's own shadow: the keyboard's ring shows on it too.) */
-.margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):focus-visible { box-shadow: inset 0 0 0 2px var(--drop); }
+.margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):focus-visible { box-shadow: inset 0 0 0 2px var(--key-ring); }
 /* While a new tab is being chosen (⌘T, "+ New Tab"): the tab whose page is
    still on screen under the palette, softly; "+ New Tab" fully. */
 .margin-sidebar :is(.tab, .pin, .new-tab-row).behind { --row: var(--behind); box-shadow: none; }
@@ -858,6 +861,9 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
    inside their image, so the app's glyph would look smaller than a site's icon at the same size. Drawn bigger, in
    its own shape (no tile or frame), the negative margin keeping the row's height and the title where they were. */
 .arcadia img.avatar.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; }
+/* A private window's mark, in a site icon's place: the theme's own drawing in the row's ink, with no tile of an icon's. */
+.arcadia .margin-sidebar .tab.private-row > .avatar.private-mark { display: grid; place-items: center; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; clip-path: none; filter: none; color: inherit; }
+.arcadia .margin-sidebar .tab.private-row > .private-mark > svg { display: block; width: 100%; height: 100%; margin: 0; }
 .arcadia .avatar.letter {
   display: inline-flex;
   align-items: center;
@@ -1924,6 +1930,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 /* (In dark the tile's own fill stays under the highlight's: the highlight alone is hardly more than it, and the tab keys
    going from one favorite to the next were not to be seen.) */
 .favorite-tile.active { --own: light-dark(transparent, var(--pill)); background: linear-gradient(var(--own), var(--own)), var(--active); box-shadow: var(--active-shadow); }
+.favorite-tile:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--key-ring); }
 .favorite-tile .avatar { width: 16px; height: 16px; border-radius: 4px; }
 .favorite-tile .avatar.app { width: 20px; height: 20px; border-radius: 0; }
 .favorite-tile .drift-dot {
@@ -1949,7 +1956,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   color: var(--ink);
 }
 .favorite-tile > .fav-sound:hover { background: var(--hover); }
-.favorite-tile > .fav-sound:focus-visible { box-shadow: inset 0 0 0 2px var(--drop); }
+.favorite-tile > .fav-sound:focus-visible { box-shadow: inset 0 0 0 2px var(--key-ring); }
 .margin-sidebar .fav-sound svg { width: 13px; height: 8.5px; }
 .favorites.m-drop-into { outline: 2px solid var(--drop); outline-offset: -2px; border-radius: 11.5px; }
 /* No favorites yet: a drop target while a tab or pin is dragged, over what follows (nothing moves), none at rest. */
@@ -2016,7 +2023,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .split-pane-btn:hover { background: var(--hover); }
 .split-row.active .split-pane-btn { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 .split-row.active .split-pane-btn:hover { background: color-mix(in srgb, var(--ink) 11%, transparent); }
-.split-pane-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--drop); }
+.split-pane-btn:focus-visible { box-shadow: inset 0 0 0 2px var(--key-ring); }
 .split-row:not(.active) .split-pane-btn + .split-pane-btn::before { content: ""; position: absolute; left: -2.5px; top: 7px; bottom: 7px; width: 1px; border-radius: 0.5px; background: color-mix(in srgb, var(--active) 85%, transparent); pointer-events: none; }
 .split-pane-btn .avatar { width: 16px; height: 16px; flex: none; }
 .split-pane-btn .avatar.app { width: 20px; height: 20px; margin: -2px; }

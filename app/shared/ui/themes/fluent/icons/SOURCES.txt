@@ -4,7 +4,7 @@ time: icons.svg holds the ones it draws, their paths joined and rounded.
 
 https://github.com/microsoft/fluentui-system-icons
 
-Drawn for Margin instead: columns, rows, main, stacked; and in the parts' own HTML the start
+Drawn for Margin instead: columns, rows, main, stacked, private; and in the parts' own HTML the start
 button, the Library's books, the yellow folders, the window's cells and Settings' colored signs.
 
 Licence (MIT): LICENSE-FluentIcons.txt

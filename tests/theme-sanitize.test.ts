@@ -500,7 +500,9 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   const quickBar = ['quickBar.close', 'quickBar.minimize', 'quickBar.zoom', 'quickBar.copy', 'quickBar.open', 'quickBar.menu', 'quickBar.openIn'];
   // Undo (2026-12-28): the last change of the library, the toast's button; pins, folders and favorites dropped anywhere they can go.
   const undo = ['undo', 'toast.run', 'pin.toTabs', 'pin.moveToSpace', 'folder.moveToSpace', 'favorite.addAt', 'favorite.addPinAt', 'favorite.pinAt', 'favorite.toTabs', 'split.addPin', 'split.addFavorite', 'pin.toTabsAt', 'favorite.toTabsAt', 'split.dropPin', 'split.dropFavorite'];
-  assert.deepEqual(Object.keys(ACTIONS).sort(), [...plan, ...undo, ...stop, 'palette.run', ...step2, ...step3, ...step4, ...settingsTab, ...spaceThemes, ...spaceEdits, ...arcQol, ...arcM22, ...arcM23, ...arcM24, ...arcM25, ...arcM26, ...arcM27, ...arcM29, ...arcM210, ...flexSplit, ...arcEnds, ...themeStore, ...narrowPane, ...askPanel, ...commandBar, ...scope, ...history, ...pip, ...windowButtons, ...quickBar].sort());
+  // A browser's private window (⇧⌘N, 2026-12-29): its row's two, and what the menus open one with.
+  const privates = ['private.new', 'private.show', 'private.close', 'private.tab', 'private.pin', 'private.favorite', 'private.archived', 'private.preview'];
+  assert.deepEqual(Object.keys(ACTIONS).sort(), [...plan, ...privates, ...undo, ...stop, 'palette.run', ...step2, ...step3, ...step4, ...settingsTab, ...spaceThemes, ...spaceEdits, ...arcQol, ...arcM22, ...arcM23, ...arcM24, ...arcM25, ...arcM26, ...arcM27, ...arcM29, ...arcM210, ...flexSplit, ...arcEnds, ...themeStore, ...narrowPane, ...askPanel, ...commandBar, ...scope, ...history, ...pip, ...windowButtons, ...quickBar].sort());
   assert.ok(isAction('tab.activate'));
   assert.equal(isAction('toString'), false);
   assert.equal(isAction('__proto__'), false);

@@ -1549,6 +1549,8 @@ fn a_list_can_be_empty_and_stop_during_discovery_sends_nothing() {
         s.send("Write an extension for reading.");
         if stopped {
             s.page(json!({"page":"ask.stop"}));
+            assert_eq!(s.ends[&1].0, "stopped");
+            assert!(s.doing.is_none());
         }
         s.page(json!({"http":req,"piece":"{\"data\":[]}","done":true}));
         assert!(s.m.stands["openai"].models.is_empty());
@@ -1612,6 +1614,36 @@ fn drawing_never_replaces_a_chosen_model_or_replays_a_change() {
         }
         assert_eq!(s.questions(), 1);
     }
+}
+
+#[test]
+fn opening_settings_during_a_model_lookup_still_reads_usage_once() {
+    let mut s = Stage::ready();
+    s.m.take(&object(json!({"page":"ai.list"})), &s.home.world());
+    let listing = s.m.open.as_ref().unwrap().id;
+    assert_eq!(s.m.open.as_ref().unwrap().why, For::Models);
+    for _ in 0..2 {
+        s.page(json!({"page":"ai.usage","ai":"claude"}));
+    }
+    assert!(!s.written.iter().any(|line| line.contains("get_usage")));
+    let hello = json!({"type":"control_response","response":{"request_id":"initialize-1","subtype":"success","response":{"models":[{"value":"haiku"}]}}});
+    s.page(json!({"line":listing,"text":format!("{hello}\n")}));
+    assert_eq!(s.written.iter().filter(|line| line.contains("get_usage")).count(), 1);
+    assert_eq!(s.m.stands["claude"].models[0].id, "haiku");
+}
+
+#[test]
+fn changing_the_server_discards_its_list_and_ignores_late_models() {
+    let mut s = Stage::new(&[]);
+    s.page(json!({"page":"ai.port","port":1234}));
+    let old = s.m.open.as_ref().unwrap().request;
+    s.page(json!({"page":"ai.port","port":11434}));
+    let new = s.m.open.as_ref().unwrap().request;
+    assert_ne!(old, new);
+    s.page(json!({"http":old,"piece":"{\"data\":[{\"id\":\"old\"}]}","done":true}));
+    assert!(s.m.stands["local"].models.is_empty());
+    s.page(json!({"http":new,"piece":"{\"data\":[{\"id\":\"fresh\"}]}","done":true}));
+    assert_eq!(s.m.stands["local"].models[0].id, "fresh");
 }
 
 #[test]

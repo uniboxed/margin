@@ -329,6 +329,7 @@ impl Core {
                     out.push(HostTarget::Safari(p, role).id());
                 }
                 Target::Web { .. } => out.push(self.own_window_host(i)?),
+                Target::Private { .. } => out.push(self.private(i)?.host().id()),
                 _ => return None,
             }
         }
@@ -345,6 +346,10 @@ impl Core {
             Some(Target::Web { browser, .. }) => (
                 self.title_of(item).unwrap_or_else(|| browsers::name(&browser).into()),
                 Some(web_icon(&browser).into()),
+            ),
+            Some(Target::Private { browser }) => (
+                self.title_of(item).unwrap_or_else(|| browsers::name(&browser).into()),
+                browsers::mac_bundle(&browser).map(str::to_string),
             ),
             _ => (self.title_of(item).unwrap_or_else(|| "Safari".into()), Some(SAFARI_BUNDLE.into())),
         }

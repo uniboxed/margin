@@ -70,7 +70,7 @@ test('the app host: the state from the hello, in the pages\' shape, drawable', (
   const { features: { pageToolbar, ...features }, ...platform } = host.platform;
   assert.deepEqual(platform, { browser: 'safari', os: 'mac', app: true, browsers: PAGE_BROWSERS });
   // What Settings offers: the build's profile (Safari's in dist/app), as the new-tab page gave it.
-  assert.deepEqual(Object.keys(features).sort(), ['appDock', 'appSearch', 'ask', 'bareCards', 'blockGestures', 'briefAi', 'browserChoice', 'defaultBrowser', 'easelFiles', 'fillsPanes', 'haptics', 'history', 'importThemes', 'liveResize', 'madeThemes', 'mediaFolders', 'nestedTabs', 'newSplit', 'newTabHint', 'openAtSignIn', 'pip', 'quickWindows', 'saveMemory', 'search', 'shortcuts', 'sleepTabs', 'spaceThemes', 'spaceTransitions', 'splitPanes', 'themeChanges', 'themeScheme', 'themeStore', 'userThemes', 'windowLook']);
+  assert.deepEqual(Object.keys(features).sort(), ['appDock', 'appSearch', 'ask', 'bareCards', 'blockGestures', 'briefAi', 'browserChoice', 'defaultBrowser', 'easelFiles', 'fillsPanes', 'haptics', 'history', 'importThemes', 'liveResize', 'madeThemes', 'mediaFolders', 'nestedTabs', 'newSplit', 'newTabHint', 'openAtSignIn', 'pip', 'privateWindows', 'quickWindows', 'saveMemory', 'search', 'shortcuts', 'sleepTabs', 'spaceThemes', 'spaceTransitions', 'splitPanes', 'themeChanges', 'themeScheme', 'themeStore', 'userThemes', 'windowLook']);
   assert.equal(features.shortcuts, null, 'no shortcut defaults said in this hello: none (the core says them: tests/shortcut-defaults.test.ts)');
   assert.equal(features.nestedTabs, false);
   assert.equal(createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features.nestedTabs, true);
@@ -81,6 +81,8 @@ test('the app host: the state from the hello, in the pages\' shape, drawable', (
   assert.equal(features.appDock, false, 'a browser\'s overlay offers no Settings › Apps');
   assert.equal(features.quickWindows, false, 'a browser\'s overlay offers no quick windows switch');
   assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).quickWindows, true, 'Margin.app\'s own window on the Mac does');
+  assert.equal(features.privateWindows, false, 'a browser\'s overlay opens no private window inside Margin');
+  assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).privateWindows, true, 'Margin.app\'s own window on the Mac does');
   assert.equal(features.history, false, 'a browser\'s overlay keeps no history (Margin.app\'s own window does)');
   assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).appDock, true, 'Margin.app\'s own window on the Mac does');
   assert.equal(features.saveMemory, false, 'a browser\'s overlay offers no "Use less memory" (its pages are the browser\'s)');

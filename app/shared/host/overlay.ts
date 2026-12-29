@@ -764,7 +764,7 @@ function prepareTheme(loaded: LoadedTheme) {
   prepareSheets([loaded.sheet], !!host?.appWindow);
 }
 function prepareSheets(sheets: Iterable<CSSStyleSheet>, hints: boolean) {
-  if (!host || !(host.windowHover || hints)) return;
+  if (!host) return;
   for (const sheet of sheets) {
     if (preparedSheets.has(sheet)) continue;
     if (sheet !== theme?.settingsSheet) preparedSheets.add(sheet); // (the settings' is written again as they change)
@@ -1976,6 +1976,8 @@ function onMessage(msg: any) {
       // Quick Tab (⌥⌘N): the preview card with Margin's own address field (ui/behaviors/card.ts; `little-arc`, the
       // app's command, keeps its first name).
       else if (msg.name === 'little-arc') runtime?.card.openLittleArc();
+      // A browser's private window (⇧⌘N): its row at once (margin-core session/private.rs).
+      else if (msg.name === 'new-private-window') runtime?.dispatch('private.new', undefined, 'behavior');
       else if (msg.name === 'add-split') addSplitPane();
       // A split's panes (docs/FLEX-SPLIT.md step 4): the pane beside the focused one, or the focused one moved there.
       else if (typeof msg.name === 'string' && /^(focus|move)-pane-(left|right|up|down)$/.test(msg.name)) {

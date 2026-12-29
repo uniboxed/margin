@@ -106,6 +106,7 @@
 .blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) { grid-column: span 3; grid-row: span 2; align-items: flex-end; height: auto; border-width: 0 var(--l1) var(--l1) 0; background: linear-gradient(var(--line), var(--line)) var(--cell) 0 / var(--l1) var(--corner) no-repeat, linear-gradient(var(--line), var(--line)) 0 var(--corner) / calc(var(--cell) + var(--l1)) var(--l1) no-repeat, linear-gradient(var(--col), var(--col)) 0 0 / var(--cell) var(--corner) no-repeat, var(--row, var(--paper)); --corner: 30px; }
 .blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) > .avatar { position: absolute; left: 0; top: 7px; }
 .blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) > .avatar.app { top: 5px; }
+.blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) > .private-mark { color: light-dark(#0c0c0e, #ffffff); }
 .blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) > .title { flex: 1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; padding: 0 0 2px; margin: 0 6px 4px 9px; font-size: 13px; line-height: 1.08; white-space: normal; overflow-wrap: break-word; }
 .blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) > .title.m-renaming { display: block; max-height: 28px; margin-right: 8px; white-space: nowrap; }
 .blocks .margin-sidebar .tabs > .tab:nth-child(-n+6) > :is(.row-sound, .icon) { position: absolute; top: 0; bottom: auto; width: 32px; height: 32px; border-width: 0 0 var(--l1) var(--l1); }

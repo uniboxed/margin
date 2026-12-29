@@ -22,6 +22,10 @@ pub enum Target {
     Margin {
         page: String,
     },
+    /// A browser's private window (private.rs): never one of the library's, so never read from it.
+    Private {
+        browser: String,
+    },
 }
 
 /// Margin's own pages (library.ts `MARGIN_PAGES`, ItemTarget `marginPages`).
@@ -56,6 +60,7 @@ impl Target {
             Target::Web { browser, profile } => json!({ "kind": "web", "browser": browser, "profile": profile }),
             Target::App { bundle, name } => json!({ "kind": "app", "bundleId": bundle, "name": name }),
             Target::Margin { page } => json!({ "kind": "margin", "page": page }),
+            Target::Private { .. } => json!({ "kind": "private" }),
         }
     }
 }
@@ -108,6 +113,8 @@ mod tests {
         );
         assert_eq!(r(json!({ "kind": "margin", "page": "nope" })), None);
         assert_eq!(r(json!("web")), None);
+        // (Never the library's: one saved by mistake would come back at the next start.)
+        assert_eq!(Target::read(&Target::Private { browser: "chrome".into() }.json()), None);
         for t in [
             Target::Web { browser: "safari".into(), profile: None },
             Target::App { bundle: "com.a".into(), name: "A".into() },

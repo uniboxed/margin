@@ -26,6 +26,7 @@ import { colorAt, createDrawnColors } from './drawn-colors.ts';
 import { createTabHistories } from './tab-history.ts';
 import { createSilentPages } from './silent-pages.ts';
 import type { HistorySeen } from '../shared/tab-history.ts';
+import { openPrivateWindow } from './private.ts';
 import { createQuickWindows, type Kept } from './quick.ts';
 import { appLog } from './switch-log.ts';
 // Where the quick windows are kept through this copy's background starting again (background/quick.ts).
@@ -482,7 +483,7 @@ export const handlers = {
   // copy's background starts again (issue #124), so the app matches its windows by the pages in them.
   async hostWindows(_message: Record<string, unknown>, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
-    return hostedTabs.windows();
+    return hostedTabs.windows(api.windows as unknown as HostedWindowsApi);
   },
   // …and what each of them holds, its tabs tagged again (its tags lost with the background: hosted.ts retag).
   async hostTags(message: { windows?: unknown }, sender: BrowserMessageSender) {
@@ -577,6 +578,11 @@ export const handlers = {
   async hostQuickClose(message: Record<string, unknown>, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
     return quickWindows.close(message);
+  },
+  // A private window (⇧⌘N, private.ts): the browser makes it and nothing of it is known here.
+  async hostPrivateWindow(message: Record<string, unknown>, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return openPrivateWindow(message, (p) => api.windows.create(p as Parameters<typeof api.windows.create>[0]));
   },
   // ⌘↩ in a quick window's page (content/peek.ts startQuickKeys): Open in Margin, told to Margin.app as `quickKey`,
   // only from that quick window's own tab.

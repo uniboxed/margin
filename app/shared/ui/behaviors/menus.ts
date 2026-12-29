@@ -14,6 +14,7 @@
 // anywhere else, the window losing focus, or the row going away closes it. Its row keeps the look it has under the
 // pointer until then (`m-menu-row`): whose menu it is stays in sight.
 // An item that asks first (Clear Archive) says "Really delete?" on its first press.
+import { prepareControlRules } from '../control-rules.ts';
 import { HOVER_ATTR, hoverSelector, MENU_ROW_ATTR } from '../hover-marks.ts';
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
@@ -24,7 +25,7 @@ import { arcadiaBuilt } from '../themes/packages.ts';
 import { focusToReturn } from '../focus-back.ts';
 
 // What a row's action says it is (for rows with no m-drag).
-const ROW_OF_ACTION: Record<string, MenuTarget['kind']> = { 'tab.activate': 'tab', 'split.focus': 'tab', 'pin.open': 'pin', 'favorite.open': 'favorite', 'folder.toggle': 'folder', 'space.switch': 'space', 'space.edit': 'space', 'archive.restore': 'archived', 'archive.remove': 'archived' };
+const ROW_OF_ACTION: Record<string, MenuTarget['kind']> = { 'tab.activate': 'tab', 'split.focus': 'tab', 'pin.open': 'pin', 'favorite.open': 'favorite', 'folder.toggle': 'folder', 'space.switch': 'space', 'space.edit': 'space', 'archive.restore': 'archived', 'archive.remove': 'archived', 'private.show': 'private' };
 
 /** A name as it's compared with what's typed: no capitals, no accents. */
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -74,6 +75,11 @@ export function installMenus(rt: Rt) {
   }
   // The rows given the look they have under the pointer, and those before let go of it (one the pointer is on keeps it).
   function markRows(next: Element[]) {
+    // The app prepares its sheets as it loads them. A page on its own needs the same rule at its first row menu.
+    if (next.length && !rt.host.windowHover && !rt.theme.rewritten) {
+      rt.theme.rewritten = (sheet) => prepareControlRules(sheet.cssRules, false);
+      rt.theme.rewritten(rt.theme.sheet);
+    }
     for (const el of rows) {
       if (next.includes(el)) continue;
       el.removeAttribute(MENU_ROW_ATTR);
@@ -88,7 +94,7 @@ export function installMenus(rt: Rt) {
 
   // The theme's way of drawing "+" (`--m-add-menu` on its root: `arc`, Arc's popover and items; M2.10).
   const lookOf = (kind: string) => {
-    if (kind !== 'add') return arcadiaBuilt(rt.themeInfo.id) && ['tab', 'pin', 'folder', 'space', 'archived'].includes(kind) ? 'compact' : null;
+    if (kind !== 'add') return arcadiaBuilt(rt.themeInfo.id) && ['tab', 'pin', 'folder', 'space', 'archived', 'private'].includes(kind) ? 'compact' : null;
     const root = rt.view.rootElement?.();
     const look = root ? (rt.win as Window).getComputedStyle(root).getPropertyValue('--m-add-menu').trim() : '';
     return look === 'arc' ? 'arc' : null;
@@ -291,6 +297,8 @@ export function installMenus(rt: Rt) {
         rt.setUi({ menu: { ...menu, confirming: item.id } });
         return true;
       }
+      // (Opened by the keyboard on a row: that row has the keys again, and the one in its place if the item closes it.)
+      back ||= !!before?.hasAttribute('m-row-stop');
       close();
       if (menu.kind === 'addOn') return rt.behaviors.addOns.run(menu.id, item.action);
       if (menu.selection) return rt.behaviors.selection.run(menu.selection, item.action, item.arg);

@@ -43,7 +43,7 @@ const APPS = [
 ];
 const ART = `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2b2350"/><circle cx="42" cy="22" r="11" fill="#f2b36b"/><path d="M0 46q16-12 32 0t32 0v18H0z" fill="#7d5bd0"/><path d="M0 54q16-10 32 0t32 0v10H0z" fill="#4a3796"/></svg>')}`;
 
-type Library = { full?: boolean, spaces?: number, empty?: boolean, page?: string, split?: number, axis?: 'horizontal' | 'vertical', ratios?: number[], tree?: unknown, appInFront?: boolean, archive?: boolean | number, background?: unknown, sound?: boolean, varied?: boolean, plain?: boolean, names?: string[], quiet?: boolean };
+type Library = { full?: boolean, spaces?: number, empty?: boolean, page?: string, split?: number, axis?: 'horizontal' | 'vertical', ratios?: number[], tree?: unknown, appInFront?: boolean, archive?: boolean | number, background?: unknown, sound?: boolean, varied?: boolean, plain?: boolean, names?: string[], quiet?: boolean, privates?: boolean };
 
 const NAMES = ['Home', 'Studio', 'Lisbon', 'Reading', 'Kitchen', 'Garden', 'Taxes', 'Band', 'Thesis', 'Moving house', 'Films', 'Running', 'Family', 'Side project', 'Wishlist'];
 const EMOJI = ['◆', '●', '▲', '📚', '🍋', '🌿', '🧾', '🎸', '🎓', '📦', '🎬', '', '🏡', '🛠️', '✨'];
@@ -130,6 +130,12 @@ export function library(theme: string, settings: Record<string, unknown>, o: Lib
     for (const id of panes) { delete s.tabs[id].sleeping; delete s.tabs[id].loading; }
     s.splits = [{ id: 'front', spaceId: 'home', axis: o.axis ?? 'horizontal', panes: panes.map(String), ratios: o.ratios ?? panes.map(() => 1 / panes.length), ...(o.tree ? { tree: o.tree } : {}) }, ...(s.splits ?? [])];
   }
+  if (o.privates) {
+    // (margin-core session/private.rs private_text: two private windows, the first in front, and one a browser opened by itself.)
+    for (const t of Object.values(s.tabs as Record<string, any>)) t.active = false;
+    s.private = [['private-1', 'Private Window', true, true], ['private-2', 'Private Window', false, true], ['private-3', 'Safari Window', false, false]]
+      .map(([id, name, active, asked]) => ({ id, name, browser: 'Safari', app: 'com.apple.Safari', spaceId: 'home', active, private: asked }));
+  }
   if (o.quiet) for (const t of Object.values(s.tabs as Record<string, any>)) { delete t.audible; delete t.muted; }
   if (o.archive) {
     const gone: [string, string, number][] = [
@@ -162,7 +168,7 @@ const BRIEF_AI = {
 /** What Margin.app on the Mac says it can do (margin-core page/hello.rs), so every setting and menu is there. */
 const FEATURES = {
   spaceThemes: true, nestedTabs: true, sleepTabs: 'close', newSplit: true, blockGestures: true, newTabHint: true, search: 'app', history: true, shortcuts: MAC_KEYS,
-  haptics: true, spaceTransitions: true, fillsPanes: true, pip: true, appDock: { apps: [], hideFromDock: true }, browserChoice: true, saveMemory: true, defaultBrowser: { default: false }, quickWindows: true,
+  haptics: true, spaceTransitions: true, fillsPanes: true, pip: true, appDock: { apps: [], hideFromDock: true }, browserChoice: true, saveMemory: true, defaultBrowser: { default: false }, quickWindows: true, privateWindows: true,
   briefAi: BRIEF_AI, importThemes: true, userThemes: [], themeStore: { state: 'ready', rows: [] },
   profileNames: { names: { safari: { 's-default': 'Personal', 's-work': 'Work' } }, fallback: { safari: 's-default' } },
 };
@@ -428,6 +434,8 @@ on('sidebar', 'sidebar-wide', 'At its widest', { library: full, settings: { side
 on('sidebar', 'sidebar-tall', 'All of its rows', { library: full, size: [900, 1160] }, SIDE);
 on('sidebar', 'sidebar-sound', 'Playing and muted, and the player open', { library: { full: true, sound: true }, size: [900, 1160], ui: { media: [{ ...MEDIA[0], muted: true }, { ...MEDIA[0], id: 'tab:115', tabId: 115, title: 'Spacing in folders', subtitle: 'Forge', artwork: null }] } }, SIDE, async (s) => { await s.page.locator('.mini-player').hover(); });
 
+on('rows', 'private', 'Private windows, one in front', { library: { full: true, privates: true }, size: [900, 1160] }, SIDE);
+on('rows', 'private-hover', 'A private window under the pointer', { library: { full: true, privates: true }, size: [900, 1160], settings: { sidebarWidth: 160 } }, SIDE, async (s) => { await s.page.locator('.private-row[data-private-id="private-2"]').hover(); });
 on('rows', 'row-hover', 'A tab under the pointer', { library: full, size: [900, 1160] }, SIDE, (s) => s.hover('tab', 101));
 on('rows', 'row-pressed', 'A tab pressed', { library: full, size: [900, 1160] }, SIDE, async (s) => { await s.hover('tab', 101); await s.page.mouse.down(); });
 on('rows', 'pin-hover', 'A pin under the pointer', { library: full, size: [900, 1160] }, SIDE, (s) => s.hover('pin', 'p1'));
@@ -580,6 +588,7 @@ menu('pin', 'A pin’s menu', 'pin', 'p1');
 menu('favorite', 'A favorite’s menu', 'favorite', 'fa');
 menu('folder', 'A folder’s menu', 'folder', 'trip');
 menu('space', 'A space’s menu', 'space.switch', 'studio');
+on('menus', 'menu-private', 'A private window’s menu', { library: { full: true, privates: true } }, MENU, async (s) => { await s.page.locator('.private-row[data-private-id="private-2"]').click({ button: 'right' }); await s.page.locator('m-menu [role=menuitem]').first().waitFor(); });
 on('menus', 'menu-add', 'The + menu', { library: full }, MENU, (s) => s.click('menu.open', 'add'));
 on('menus', 'icon-picker', 'The icons to choose from', { library: full }, { around: ['margin-icon-picker'], margin: 24 }, async (s) => { await s.menu('folder', 'trip'); await s.click('menu.run', await itemOf(s, 'Icon')); await s.page.locator('margin-icon-picker').waitFor(); });
 on('menus', 'folder-card', 'A closed folder’s card', { library: full }, { around: ['m-folder-card'], margin: 60 }, async (s) => {

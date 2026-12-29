@@ -244,6 +244,8 @@ pub struct Machine {
     ids: Ids,
     stands: BTreeMap<&'static str, Standing>,
     listings: VecDeque<&'static Provider>,
+    /// The panel asks for usage just once, often while the menu is still loading.
+    usage_after_list: Option<&'static Provider>,
     retry: bool,
     /// Only while Automatic restarts a quick answer as a drawing. Never saved.
     drawing_again: bool,
@@ -299,6 +301,7 @@ impl Machine {
             talk: Talk::new(now),
             ids: Ids::default(),
             listings: VecDeque::new(),
+            usage_after_list: None,
             retry: false,
             drawing_again: false,
             stands: PROVIDERS.iter().map(|p| (p.id, Standing::default())).collect(),
@@ -377,6 +380,7 @@ impl Machine {
             }
         } else if told("sleep") || told("quit") || told("off") {
             self.listings.clear();
+            self.usage_after_list = None;
             self.stop(w, &mut out);
             self.end(&mut out);
             out.push(timer("quiet", 0.0));
@@ -544,7 +548,9 @@ impl Machine {
             "ai.port" => {
                 self.choice.now.port = json::int(o.get("port")).and_then(|p| u16::try_from(p).ok()).unwrap_or(0);
                 let _ = self.choice.save();
-                if self.open.as_ref().is_some_and(|o| o.ai.id == "local" && o.why == For::Models) {
+                if self.open.as_ref().is_some_and(|o| o.ai.id == "local") {
+                    // A warm session must never address the previous server after a port change.
+                    self.stop(w, out);
                     self.end(out);
                 }
                 if let Some(s) = self.stands.get_mut("local") {
@@ -563,6 +569,8 @@ impl Machine {
             }
             "ai.stop" => {
                 if let Some(p) = provider(text("ai")) {
+                    self.listings.retain(|q| q.id != p.id);
+                    self.usage_after_list.take_if(|q| q.id == p.id);
                     if self.open.as_ref().is_some_and(|o| o.ai.id == p.id) {
                         self.stop(w, out);
                         self.end(out);
@@ -640,8 +648,8 @@ impl Machine {
             .iter()
             .map(|(id, name, at)| json!({ "id": id, "name": name, "at": crate::protocol::number(*at) }))
             .collect();
-        self.add =
-            vec![json!({ "all": { "turns": turns, "cards": cards, "talks": talks, "busy": self.now.is_some() } })];
+        let busy = self.now.is_some() || self.held && self.open.as_ref().is_some_and(|o| o.why == For::Models);
+        self.add = vec![json!({ "all": { "turns": turns, "cards": cards, "talks": talks, "busy": busy } })];
         self.rows = true;
     }
 
@@ -1057,6 +1065,7 @@ impl Machine {
             return;
         }
         if self.open.as_ref().is_some_and(|o| o.why == For::Models) {
+            self.usage_after_list = Some(p);
             return;
         }
         if self.open.as_ref().is_none_or(|o| o.ai.id != p.id) {
@@ -1075,13 +1084,20 @@ impl Machine {
 
     /// At most one discovery at a time. A question, sign-in or running program always has priority.
     fn next_list(&mut self, w: &World, out: &mut Outs) {
-        if self.listings.is_empty()
-            || self.open.as_ref().is_some_and(|o| o.stopping || o.why != For::Talk)
+        if self.open.as_ref().is_some_and(|o| o.stopping || o.why != For::Talk)
             || self.now.is_some()
             || self.held
             || self.waiting.is_some()
         {
             return;
+        }
+        if self.open.is_none()
+            && let Some(p) = self.usage_after_list.take()
+        {
+            self.read_usage(p, w, out);
+            if self.open.is_some() {
+                return;
+            }
         }
         for _ in 0..self.listings.len() {
             let Some(p) = self.listings.pop_front() else { break };
@@ -1773,6 +1789,9 @@ impl Machine {
         if let Some(now) = self.now.as_ref().filter(|n| n.pick.missed) {
             self.add
                 .push(json!({ "n": now.n, "small": "Your model isn’t available. Using Automatic for this answer." }));
+        }
+        if p.speaks == Speaks::Http && self.now.as_ref().is_some_and(|n| n.pick.id.is_empty()) {
+            return self.trouble(p, For::Talk, Trouble::ModelGone, w, out);
         }
         if self.open.is_none() {
             let why = Trouble::Other("Couldn’t make a private folder for this chat.".into());
@@ -2786,13 +2805,18 @@ impl Machine {
     /// Stop: at once on the screen, and to the program; what's done stays done.
     fn stop(&mut self, w: &World, out: &mut Outs) {
         if self.held
-            && let Some(t) = self.talk.turns.last()
+            && let Some(n) = self.talk.turns.last().map(|t| t.n)
         {
-            self.close_card(&format!("ai-{}", t.n), "");
-        }
-        if self.held && self.open.as_ref().is_some_and(|o| o.why == For::Models) {
-            self.end(out);
-            self.doing_words(None);
+            self.close_card(&format!("ai-{n}"), "");
+            // Before the first answer starts, the person's turn is still busy in the panel.
+            self.add.push(json!({"n":n,"end":"stopped","note":"Stopped."}));
+            if let Some(o) = self.open.as_ref().filter(|o| o.why == For::Models) {
+                if let Some(s) = self.stands.get_mut(o.ai.id) {
+                    s.listed = None;
+                }
+                self.end(out);
+                out.push(timer("quiet", 0.0));
+            }
         }
         self.held = false;
         self.waiting = None;
