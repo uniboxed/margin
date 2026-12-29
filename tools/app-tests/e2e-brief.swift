@@ -60,6 +60,25 @@ func briefScenario() async {
     press(c.panel, at: CGPoint(x: r.midX, y: r.midY), number: number)
   }
   await click(category, 1)
+  check("brief: with Ask the app uses the shared model list", await until(5) { c.asks.contains("ai.list") })
+  // The separate provider rows are offered only in a window with Brief but without Ask.
+  // Keep both paths covered using the same shell and a fresh page with just that capability left out.
+  web.configuration.userContentController.addUserScript(WKUserScript(source: """
+    (() => {
+      const handler = window.webkit.messageHandlers.margin, post = handler.postMessage.bind(handler);
+      handler.postMessage = async message => {
+        const result = await post(message);
+        if (message.op !== 'hello') return result;
+        const hello = JSON.parse(result);
+        hello.platform.features = hello.platform.features.filter(f => f !== 'ask');
+        window.briefOnly = true;
+        return JSON.stringify(hello);
+      };
+    })();
+    """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+  web.reload()
+  guard await waitJS(web, "return window.briefOnly && !!\(category)") else { return check("brief: a window with Brief alone", false) }
+  await click(category, 2)
   guard await waitJS(web, "return document.querySelectorAll('.settings-form select').length === 2") else {
     return check("brief: the app answered with both tiers", false, "\(c.asks)")
   }
