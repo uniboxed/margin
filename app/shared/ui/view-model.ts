@@ -157,7 +157,7 @@ export type UiState = {
    * Arc's Library (docs/ARC-SIDEBAR.md "The ends of the spaces"): a swipe past the first space or the sidebar's box
    * button opens it; `section` the rail's one shown (LIBRARY_SECTIONS), `query` its search field's text.
    * */
-  library?: { open?: boolean, section?: string, query?: string, range?: string, filtering?: boolean, peek?: boolean } | null,
+  library?: { open?: boolean, section?: string, query?: string, range?: string, filtering?: boolean, peek?: boolean, leaving?: boolean } | null,
   /**
    * Arc's Create a Space (a pull past the last space): what's typed so far; the space is made only by its Create
    * Space. `color` the colour it'll get (its page drawn in it), `profile` the browser profile's id.
@@ -733,7 +733,8 @@ function fresh(input: ViewModelInput): ViewModel {
   // look, as it always has.)
   // (The Library takes the sidebar's place and more of the window: with a hidden sidebar it's docked for as long, and for as
   // long as it's sliding in or out: `peek`.)
-  const sidebar = ui.library?.open || ui.library?.peek ? 'open' : sidebarUnder(ui, state);
+  // (`leaving`: on its way off a sidebar that's out over the page, which is there again already.)
+  const sidebar = ui.library?.open || ui.library?.peek && !ui.library.leaving ? 'open' : sidebarUnder(ui, state);
   const windowId = ui.windowId ?? null;
   const mode = ui.mode ?? 'inpage';
   const full = ui.windowLook === false ? pageAlone : mode === 'fullscreen';

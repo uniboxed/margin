@@ -279,11 +279,11 @@ function hoverAt(x: unknown, y: unknown, refresh = false) {
   const at = panel?.elementFromPoint?.(hoverX, hoverY) ?? hostAtPoint;
   if (at === (hoverChain[0] ?? null) && !refresh) {
     // After dismissal a move can be within the very same control.
-    if (!valid || moved) runtime?.hostHover(at);
+    if (!valid || moved) runtime?.hostHover(at, false, valid ? hoverX : null);
     return;
   }
   hoverChain = markHover(hoverChain, at, panel ? hostAtPoint : null);
-  runtime?.hostHover(at, !moved);
+  runtime?.hostHover(at, !moved, valid ? hoverX : null);
 }
 // Layout already runs a hit pass after mutations, resizing and animations.
 // Scrolling needs just one hit-test, even with several events in a frame.

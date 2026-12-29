@@ -65,7 +65,6 @@
     "shows {{settingsTab.categories[].isKeyboard}}": "Only chose the page's picture; here a page is a word in a list"
   },
   "window": {
-    "[m-library-over]": "The page's rule for a slide has its room past the window's edge (--m-library-more) in every slide: none but then",
     "prefers-reduced-motion": "Nothing in it moves, so there is nothing to keep still",
     ".library-wide": "The Library is the same width in every section, so nothing changes when it is wide"
   },

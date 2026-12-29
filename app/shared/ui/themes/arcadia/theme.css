@@ -2744,10 +2744,18 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .arcadia[m-library-over][m-library-swipe]:not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) { --bars: var(--lib-p); --card-shift: round(calc((var(--library-width) - var(--width)) * var(--lib-p) + var(--m-library-home, 0px) * (1 - var(--lib-p))), 1px); }
 .arcadia[m-library-over][m-page-slides][m-library-swipe]:not([m-sidebar-fixed], [data-side="right"]) :is(.page, .card-edge, .launcher-slot, .page-loader) { right: calc(var(--card-far) - var(--m-library-more, 0px)) !important; }
 .arcadia[data-side="right"][m-library-over][m-page-slides][m-library-swipe]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: calc(var(--card-far) - var(--m-library-more, 0px)) !important; }
-.arcadia:is([m-library-over="hidden"], .library-open[m-library-over])[m-library-swipe] { --side-seen: 0; }
-.arcadia:is([m-library-over="hidden"], .library-open[m-library-over])[m-library-swipe] > aside[aria-label="Margin"] { visibility: hidden !important; }
-.arcadia[m-library-over][m-library-swipe] m-window-controls { opacity: var(--bars); }
-.arcadia[m-library-over="gone"] > aside[aria-label="Margin"] { transition: none !important; }
+/* (Up to where it is without the bars a look's Library has over it, as tall all the way: its foot goes under the window's.) */
+.arcadia[m-library-over]:not([m-library-over="back"])[m-library-swipe] { --lib-up: round(calc(var(--m-library-y, 0px) * (var(--lib-p) - 1)), 1px); }
+.arcadia[m-library-over]:not([m-library-over="back"])[m-page-slides][m-library-swipe] :is(.page, .card-edge, .launcher-slot, .page-loader) { margin-bottom: calc(-1 * var(--m-library-tall, 0px)); translate: var(--m-library-offset, 0px) var(--lib-up) !important; }
+.arcadia[m-library-over="hidden"][m-library-swipe] { --side-seen: 0; }
+.arcadia[m-library-over="hidden"][m-library-swipe] > aside[aria-label="Margin"] { visibility: hidden !important; }
+.arcadia[m-library-over]:not([m-library-over="back"])[m-library-swipe] m-window-controls { opacity: var(--bars); }
+/* (Left for a sidebar that's out over the page, `back`: it stands in its place from the first frame and comes up as the
+   Library slides off it; the page comes home from where it was beside the Library.) */
+.arcadia[m-library-over="back"] > aside[aria-label="Margin"] { opacity: max(0, calc(1 - var(--lib-p) / 0.55)); transition: none !important; }
+.arcadia[m-library-over="back"] > aside[aria-label="Library"] { z-index: 4; }
+.arcadia[m-library-over="back"] > aside[aria-label="Library"] m-window-controls { opacity: var(--lib-p); }
+.arcadia[m-library-over="back"][m-page-slides] :is(.page, .card-edge, .launcher-slot, .page-loader) { translate: round(calc(var(--m-library-x, 0px) * var(--lib-p)), 1px) round(calc(var(--m-library-y, 0px) * var(--lib-p)), 1px); }
 /* (Over the page card's edge and shadow too: the page under it, a sliver of it showing at the right, as Arc's.) */
 .arcadia.library-wide:not([m-sidebar-fixed]) .library { z-index: 2; box-shadow: 1px 0 7px rgba(0, 0, 0, 0.18); }
 /* (In Margin's own window the page slides out beside the panel (fix/library-follow): no shadow between them, the
@@ -2981,7 +2989,7 @@ a.lc-row:hover { background: var(--hover); }
 .arcadia:is([m-library-swipe], [m-library-wide-slide]) :is(.margin-sidebar > :not(.top, .address-bar) > :not(.look-new, .top, .address-bar), .library > :not(.window-controls),
   :is(.card-edge, .launcher-slot, .page-loader, m-page-toolbar) > *, .page > :not(m-page-toolbar)) {
   --m-library-progress: 0; --m-library-wide-progress: 0; --lib-p: 0; --lib-wide: 0; --library-panel: 0px;
-  --card-shift: 0px; --card-left: 0px; --k-slid: 0px; --m-library-offset: 0px; --m-library-clip: 0px;
+  --card-shift: 0px; --card-left: 0px; --k-slid: 0px; --m-library-offset: 0px; --m-library-clip: 0px; --bars: 1; --lib-up: 0px;
 }
 
 /* A child stays an ordinary tab with the same close and drag targets. */

@@ -961,8 +961,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     s.shown = left;
     s.trim = trim;
     view.presentLibraryOffset(left - page.left, trim);
-    const dx = left - s.layout.insets.left;
-    const boxes = g.panes ? s.holes.map(b => ({ ...b, left: b.left + dx })) : [{ ...page, left }];
+    const dx = left - s.layout.insets.left, dy = g.insets.top - s.layout.insets.top;
+    const boxes = g.panes ? s.holes.map(b => ({ ...b, left: b.left + dx, top: b.top + dy })) : [{ ...page, left }];
     if (trim) {
       const from = left - Math.min(0, trim), to = left + page.width - Math.max(0, trim);
       for (const b of boxes) {
@@ -2722,8 +2722,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     pointer: (point: { x: number, y: number }) => behaviors.peek.pagePointer(point),
     // The panel can paint CSS hover while another app has focus. Give dwell
     // handlers the same target changes, without synthesizing pointer events.
-    hostHover(target: Element | null, refresh = false) {
-      if (!destroyed) behaviors.hover.hostHover(target, refresh);
+    hostHover(target: Element | null, refresh = false, x: number | null = null) {
+      if (destroyed) return;
+      behaviors.hover.hostHover(target, refresh);
+      if (x !== null) behaviors.swipe.pointerAt(x);
     },
     resetDrag: () => behaviors.drag.reset(),
     /** The pointer left the window (`x`, `y`: where it was last). */

@@ -85,8 +85,8 @@ export function installLibraryPanels(rt: Rt) {
     styles = undefined;
   }
   function drawSection(vm: ViewModel) {
-    const { open, section } = vm.library;
-    if (!open || !arcadiaBuilt(rt.themeInfo.id) || section === 'archive' || section === 'spaces') {
+    const { shown, section } = vm.library;
+    if (!shown || !arcadiaBuilt(rt.themeInfo.id) || section === 'archive' || section === 'spaces') {
       if (host) destroy();
       return;
     }

@@ -181,7 +181,7 @@
 .arcadia.nextstep:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
 
 /* (The dock is past the window's edge while the Library is open: not seen on its way from a hidden sidebar and back to one.) */
-.arcadia.look.nextstep[m-library-over][m-library-swipe] .margin-sidebar > .side { visibility: hidden; }
+.arcadia.look.nextstep[m-library-over]:not([m-library-over="back"])[m-library-swipe] .margin-sidebar > .side { visibility: hidden; }
 
 /* ---- A space being made: its card in the viewer's place ---- */
 .arcadia.nextstep.creating .margin-sidebar :is(.space-pane, .tab-scroller, .nx-status, .nx-tools, .nx-shelf) { display: none; }

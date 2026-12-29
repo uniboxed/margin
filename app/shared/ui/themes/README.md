@@ -1324,9 +1324,11 @@ Classes and variables Margin sets for you to style:
   and the back arrow's `library.close` slide it the same way), and you draw it (Arcadia: the Library sliding in, the
   space shrinking and fading, the page card beside it). Give the Library itself `m-swipe="spaces"` too: a swipe toward
   the next space over it takes it back. From a hidden sidebar (or one brought out over the page) and back to one,
-  the root has `m-library-over` meanwhile (`hidden` or `peek`; `gone` for one frame as it ends, for a sidebar that then comes out
-  again by its own motion: no transition of its own first), `--m-library-home` (px from the page's place beside the
-  sidebar to where it is without one) and `--m-library-more` (px it's wider there): move the page from there, as wide all the way
+  the root has `m-library-over` meanwhile (`hidden`; `peek`, opening out of a sidebar brought out over the page; `back`,
+  closing onto one: it stands in its place from the first frame, the Library over it, and `--m-library-x` and `--m-library-y`
+  are how far the page has to go), `--m-library-home` (px from the page's place beside the
+  sidebar to where it is without one), `--m-library-y` (px down from there to clear any bars the Library brings),
+  `--m-library-more` and `--m-library-tall` (px wider and taller there). Move the page from there, at that size all the way
   (Arcadia's `--card-shift`; a look has it by itself, its bars over the page come and go by `--bars`, and what it draws of the
   sidebar outside the sidebar's own box goes by `--side-seen`, 0 then). Past the last space the rubber band as before, and the `m-swipe` element has
   `m-pull`, `--m-pull` (px drawn) and `--m-pull-progress` (0 to 1 of 24 px), `m-pull-armed` past 24 px; let go armed,

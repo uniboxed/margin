@@ -38,13 +38,13 @@ export function installEnds(rt: Rt) {
     rt.behaviors.menus?.close();
     if (rt.ui.editor) rt.behaviors.editor?.cancel();
     focusLibrary = keys;
-    rt.setUi({ library: { ...lib(), open: true, peek: false, query: '' }, newSpace: null });
+    rt.setUi({ library: { ...lib(), open: true, peek: false, leaving: false, query: '' }, newSpace: null });
     return true;
   }
   function closeLibrary() {
-    if (!lib().open) return true;
+    if (!lib().open && !lib().leaving) return true;
     if (rt.ui.editor) rt.behaviors.editor?.cancel();
-    rt.setUi({ library: { ...lib(), open: false, peek: false, query: '', filtering: false, range: 'all' } });
+    rt.setUi({ library: { ...lib(), open: false, peek: false, leaving: false, query: '', filtering: false, range: 'all' } });
     return true;
   }
   function section(id: string) {
@@ -152,10 +152,11 @@ export function installEnds(rt: Rt) {
       if (e.key === 'Enter') { e.preventDefault(); createNewSpace(); } else if (e.key === 'Escape') { e.preventDefault(); cancelNewSpace(); }
     } else if (lib().open && (field === 'library-search' || (e.target as Element).matches?.('.library .lib-link')) && listKeys(e, view.input('library-search') as HTMLInputElement | null, archiveKeys)) {
       return;
-    } else if (lib().open && e.key === 'Escape' && !e.defaultPrevented && !rt.ui.menu && !rt.ui.prompt && !rt.ui.palette?.open && !rt.ui.editor && !rt.behaviors.rename?.active()) {
-      // (Nothing focused too: the keys are Margin's, or they wouldn't be here.)
-      const at = e.target as Element, inside = at === rt.doc.body || at === rt.doc.documentElement || !!view.rootElement()?.querySelector('.library')?.contains(at);
-      if (!inside) return;
+    } else if (e.key === 'Escape' && !e.defaultPrevented && !rt.ui.menu && !rt.ui.prompt && !rt.ui.palette?.open && !rt.ui.editor && !rt.behaviors.rename?.active()) {
+      // A slide can turn round before the Library has taken focus from the button that opened it.
+      const at = e.target as Element;
+      if (rt.behaviors.swipe?.libraryTo() !== true && (!lib().open ||
+          at !== rt.doc.body && at !== rt.doc.documentElement && !view.rootElement()?.querySelector('.library')?.contains(at))) return;
       e.preventDefault();
       if (lib().query) rt.setUi({ library: { ...lib(), query: '' } });
       else rt.dispatch('library.close', undefined, 'behavior');
@@ -168,6 +169,10 @@ export function installEnds(rt: Rt) {
     peek(on: boolean) {
       if (!!lib().peek === on) return;
       rt.setUi({ library: { ...lib(), peek: on } });
+    },
+    /** Open still, but the sidebar under it out over the page already, for it to slide off (ui/behaviors/swipe.ts `ontoSidebar`); false: open again as it was. */
+    leave(on: boolean) {
+      if (!!lib().leaving !== on) rt.setUi({ library: { ...lib(), open: !on, peek: on, leaving: on } });
     },
     onInput(name: string, value: string) {
       if (name === 'library-search' && lib().open) rt.setUi({ library: { ...lib(), query: String(value ?? '').slice(0, 200) } });
