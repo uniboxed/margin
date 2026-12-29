@@ -114,5 +114,7 @@ export function nightOf(ground: string): string {
   const [l, c, h0] = oklchOf(rgb(ground));
   if (l < 0.32) return ground; // (one that's night already)
   if (c < 0.012) return rgbToHex(oklch(0.2, Math.min(c, 0.004), h0));
-  return rgbToHex(oklch(0.215, Math.min(0.075, Math.max(0.02, c)), h0 > 70 && h0 < 115 ? 62 : h0));
+  // (A yellow or an orange that dark is a brown, and a strong brown is mud: less of it.)
+  const brown = h0 > 35 && h0 < 115;
+  return rgbToHex(oklch(0.215, Math.min(brown ? 0.034 : 0.054, Math.max(0.018, c)), h0 > 70 && h0 < 115 ? 66 : h0));
 }

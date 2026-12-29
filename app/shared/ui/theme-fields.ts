@@ -6,7 +6,7 @@
 // has its `own` value, is the theme's own. What draws them: ui/theme-options.ts (the first ten, on every built-in),
 // ui/theme-steps.ts (the color steps), ui/theme-made.ts (the rest, on a made theme's blank window).
 // `fieldTable()` is the same as plain data, for the core (dist/app/facts.json).
-import { ARCADIA_LOOKS, BLANK, PACKAGE_THEMES } from './themes/packages.ts';
+import { BLANK, PACKAGE_THEMES } from './themes/packages.ts';
 import { COLOR_NAMES } from './palette.ts';
 import { optionKey, themeOptions } from './theme-options.ts';
 import { ownOptions } from './theme-own-options.ts';
@@ -108,19 +108,27 @@ export const fieldOf = (id: string): ThemeField | null => BY_ID.get(id) ?? null;
  *  makes a new theme beside it. `own`: only what it offers by itself, since nearly all of it is drawn. (Each looked at with
  *  one look laid over it, light and dark: scripts/theme-marks.ts.) */
 export type ThemeMark = 'whole' | 'colors' | 'own';
-const MARKS: Readonly<Record<string, ThemeMark>> = {};
-export const themeMark = (id: string): ThemeMark => (BLANK.includes(id) ? 'whole' : MARKS[id] ?? (PACKAGE_THEMES.includes(id) ? 'colors' : 'own'));
+const MARKS: Readonly<Record<string, ThemeMark>> = {
+  // One bit, and sixteen fixed colors: a ground or a warmer blue isn't one of them.
+  macintosh: 'own', dos: 'own',
+  // Their desktop, their bars and the panels on it each have a color of their own, so another ground covers half of it.
+  luna: 'colors', omarchy: 'colors', platinum: 'colors', nextstep: 'colors', beos: 'colors',
+};
+/** (A theme the user added has none of this: only what's in its own files.) */
+export const themeMark = (id: string): ThemeMark => MARKS[id] ?? (BLANK.includes(id) || PACKAGE_THEMES.includes(id) ? 'whole' : 'own');
 
-/** The fields that work in a built-in theme besides the options it has had (`themeOptions`). */
-const STEPPED = ['ground', 'warmth', 'strength', 'depth', ...HUES.map((h) => `less.${h}`)];
+/** The fields that work in a built-in theme besides the options it has had (`themeOptions`), by its mark. */
+const STEPPED = ['warmth', 'strength', 'depth', ...HUES.map((h) => `less.${h}`)];
+const BESIDES: Readonly<Record<ThemeMark, readonly string[]>> = { whole: ['ground', ...STEPPED], colors: STEPPED, own: [] };
 /** Theme `id`'s fields, each with the values it has there and the one that's its own. */
 export function fieldsFor(id: string): ThemeField[] {
-  if (BLANK.includes(id)) return [...FIELDS];
+  // (A made theme's letters are one of the faces: `own` is a built-in's.)
+  if (BLANK.includes(id)) return FIELDS.map((f) => (f.id === 'font' ? { ...f, values: f.values!.filter((x) => x.value !== 'own') } : f));
   const options = new Map(themeOptions(id, { scheme: true }).map((o) => [o.id as string, o])), out: ThemeField[] = [];
-  const known = Object.hasOwn(ARCADIA_LOOKS, id) || id === 'arcadia', alone = ownOptions(id);
+  const besides = BESIDES[themeMark(id)], alone = ownOptions(id);
   for (const f of FIELDS) {
     const o = options.get(f.id === 'light' ? 'scheme' : f.id);
-    if (!o || alone.some((x) => x.id === f.id)) { if (known && STEPPED.includes(f.id)) out.push(f); continue; }
+    if (!o || alone.some((x) => x.id === f.id)) { if (besides.includes(f.id)) out.push(f); continue; }
     if (o.kind === 'px') out.push({ ...f, min: o.min!, max: o.max!, own: o.own! });
     else if (o.kind === 'accent') out.push({ ...f, own: 'own', values: f.values!.filter((x) => x.value === 'own' || o.choices!.some((c) => c.value === x.value))
       .map((x) => (x.value !== 'own' ? x : { ...x, name: o.choices!.find((c) => c.value === null)!.name })) }); // (some have the space's color as their own)

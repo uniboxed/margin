@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { chosenFor, chosenOf, heldColor, optionKey, pageAccent, resetPatch, schemeOf, themeOptions, tintShare, tunedCss } from '../app/shared/ui/theme-options.ts';
 import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
 import { contrast, hexToRgb, oklchOf } from '../app/shared/ui/color.ts';
+import { fieldsFor } from '../app/shared/ui/theme-fields.ts';
 import { ownOptions, painted, paintText } from '../app/shared/ui/theme-own-options.ts';
 import { themeGround } from '../app/shared/ui/theme-grounds.ts';
 import { panelScheme } from '../app/shared/ui/easel-style.ts';
@@ -63,7 +64,7 @@ test('a sheet with nothing chosen is the same text; what\'s chosen changes its n
 test('put back: every option it has, as nothing', () => {
   for (const id of PACKAGE_THEMES) {
     const patch = resetPatch(id);
-    assert.deepEqual(Object.keys(patch), themeOptions(id, { scheme: true }).map((o) => o.key));
+    assert.deepEqual(new Set(Object.keys(patch)), new Set([...themeOptions(id, { scheme: true }), ...fieldsFor(id)].map((o) => o.key)));
     assert.ok(Object.values(patch).every((v) => v === null));
   }
 });
