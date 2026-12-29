@@ -236,6 +236,29 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
         await run('editor.cancel');
       });
 
+      await t.test('Escape on a profile or theme button cancels the form, after closing any open menu first', async () => {
+        for (const [open, cancel, box, button] of [
+          ['space.edit', 'editor.cancel', '.editor', 'Profile: Personal'],
+          ['space.edit', 'editor.cancel', '.editor', 'Theme:'],
+          ['newSpace.open', 'newSpace.cancel', '.new-space', 'Profile: Personal'],
+        ] as const) {
+          await run(open, open === 'space.edit' ? 'personal' : undefined);
+          const form = page.locator(box), choice = form.getByRole('button', { name: button });
+          await choice.focus();
+          if (button.startsWith('Profile')) {
+            await page.keyboard.press('Enter');
+            assert.equal(await page.locator('m-menu').count(), 1);
+            await page.keyboard.press('Escape');
+            assert.equal(await form.count(), 1, 'only the menu closed');
+            await choice.focus();
+          }
+          await page.keyboard.press('Escape');
+          const left = await form.count();
+          if (left) await run(cancel);
+          assert.equal(left, 0, `${box} ${button}`);
+        }
+      });
+
       await t.test('its colors are one stop for Tab, the arrow keys choose, in Edit Space and in Create a Space', async () => {
         for (const [open, close, box] of [['space.edit', 'editor.cancel', '.editor'], ['newSpace.open', 'newSpace.cancel', '.new-space']] as const) {
           await run(open, open === 'space.edit' ? 'personal' : undefined);
@@ -295,6 +318,20 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
         await go('personal');
       });
 
+      await t.test('Create a Space keeps a profile and color picked before a name was typed', async () => {
+        await run('newSpace.open');
+        await page.getByRole('button', { name: 'Profile: Personal' }).click();
+        await page.locator('m-menu').getByText('Office').click();
+        await page.getByRole('radio', { name: 'Orange' }).click();
+        await run('space.switch', 'work');
+        await go('work');
+        await run('newSpace.open');
+        const draft = [await page.getByRole('button', { name: 'Profile: Office' }).count(), await checked()];
+        await run('newSpace.cancel');
+        await go('personal');
+        assert.deepEqual(draft, [1, ['Orange']]);
+      });
+
       await t.test('New Space in a space\'s menu: Create a Space, its colour picked there, nothing made until it\'s asked for; no icon, none', async () => {
         await clear();
         await run('menu.open', 'space');
@@ -321,6 +358,8 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
       });
 
       await t.test('from the narrowest sidebar to the widest: nothing of the editor or Create a Space runs over its edge, the colours in one row', async () => {
+        // The sidebar can take up to 45% of the window.
+        await page.setViewportSize({ width: 1200, height: 700 });
         for (const width of [160, 190, 260, 500]) {
           await ev((w) => { const { mock, host } = __rt as any; mock.state = { ...mock.state, settings: { ...mock.state.settings, themes: { arcadia: { sidebarWidth: w } } } }; host.setState(mock.state); return T.rtFrames(2); }, width);
           for (const [open, close, box] of [['space.edit', 'editor.cancel', '.editor'], ['newSpace.open', 'newSpace.cancel', '.new-space']] as const) {

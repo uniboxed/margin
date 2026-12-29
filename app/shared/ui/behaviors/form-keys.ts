@@ -21,6 +21,7 @@ export function formKeys(rt: Rt, form: {
 
   function onKey(e: KeyboardEvent) {
     if (!form.open() || e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key !== 'Enter' && e.key !== 'Escape' && !STEP[e.key]) return;
     const el = e.target as Element, field = form.fields.includes(view.inputs.get(el) ?? ''), radio = colors().includes(el as HTMLElement);
     if (radio && STEP[e.key]) {
       e.preventDefault();
@@ -31,8 +32,13 @@ export function formKeys(rt: Rt, form: {
     }
     if (e.key !== 'Enter' && e.key !== 'Escape') return;
     // (One of its buttons: Return presses it. The color its arrow keys are on is chosen already.)
-    const button = !field && !radio && !nothing(el);
-    if (button && (e.key === 'Enter' || view.actionOf(el)?.name.split('.')[0] !== form.color.split('.')[0]) || covered()) return;
+    if (!field && !radio && !nothing(el)) {
+      if (e.key === 'Enter') return;
+      // Profile and Theme belong to this form too, though their actions open other things.
+      const pane = view.input(form.fields[0])?.closest('m-editor, [data-swipe-pane]');
+      if (!pane?.contains(el) && view.actionOf(el)?.name.split('.')[0] !== form.color.split('.')[0]) return;
+    }
+    if (covered()) return;
     e.preventDefault();
     if (e.key === 'Enter') form.done(); else form.cancel();
   }

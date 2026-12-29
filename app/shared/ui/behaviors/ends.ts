@@ -109,7 +109,7 @@ export function installEnds(rt: Rt) {
     if (v.hasProfiles && v.profileId) payload.profile = v.profileId;
     cancelNewSpace({ left: true });
     void Promise.resolve(rt.send('createSpace', payload)).then((res: any) => {
-      if (res != null) drafts.set(rt.host, null); // (not made: there to try again)
+      if (res != null && drafts.get(rt.host) === ns) drafts.set(rt.host, null); // (not made: there to try again)
       if (theme && typeof res?.spaceId === 'string') { themeFor = { spaceId: res.spaceId, until: Date.now() + 3000 }; openThemeWhenThere(); }
     }).catch(() => {});
     return true;
@@ -174,7 +174,7 @@ export function installEnds(rt: Rt) {
       const filled = rt.ui.newSpace;
       if (filled) {
         keys.mark();
-        drafts.set(rt.host, filled.name.trim() || filled.emoji ? filled : null);
+        drafts.set(rt.host, filled);
       }
       if (focusName && rt.ui.newSpace) {
         const el = view.input('new-space-name') as HTMLInputElement | null;
