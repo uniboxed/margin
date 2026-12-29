@@ -64,11 +64,19 @@
 .arcadia.macintosh.library-wide:not([m-sidebar-fixed]) .library::before { content: ""; position: absolute; z-index: -1; inset: calc(-1 * var(--k-strip)) 0 0; clip-path: inset(var(--k-strip) 0 0); background: var(--desk, var(--p-desk)); }
 .arcadia.macintosh[m-background].library-wide:not([m-sidebar-fixed]) .library::before { background: none; }
 .arcadia.macintosh[m-background].library-wide:not([m-sidebar-fixed]):is(:not([m-page-slides]), [data-sidebar="hidden"], [data-sidebar="peek"]) .library::before { background: var(--m-bg); }
-.arcadia.macintosh[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
+.arcadia.macintosh[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - var(--library-width)) * (1 - var(--lib-wide))) 0 0); }
 .arcadia.macintosh.library-wide .lib-head { border-bottom: 1px solid var(--blk); }
 .arcadia.macintosh.library-wide .lib-main { width: auto; border: 0; background: none; box-shadow: none; }
-.macintosh .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 8px; margin: 8px 0 -1px -1px; padding: 1px 16px 2px 1px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
-.macintosh .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 242px; height: 100%; border: 1px solid var(--blk); background: var(--wht); color: var(--blk); box-shadow: 1px 1px 0 var(--blk); }
+.arcadia.macintosh { --lib-step: 250px; --lib-rest: 51px; }
+.macintosh .lib-spaces { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 8px; margin: 8px 0 -1px -1px; padding: 1px 16px 2px 1px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
+/* After the last, a new one. */
+.macintosh .lc-new { flex: none; }
+.arcadia.macintosh .library .lc-add { display: grid; place-items: center; box-sizing: border-box; width: 27px; height: 24px; margin-top: 0px; padding: 0; border-radius: 0; border: 1px solid var(--blk); background: var(--wht); color: var(--blk); box-shadow: 1px 1px 0 var(--blk); }
+.arcadia.macintosh .library .lc-add svg.k-i { width: 16px; height: 16px; }
+.arcadia.macintosh .library .lc-add:hover { box-shadow: inset 0 0 0 1px var(--blk), 1px 1px 0 var(--blk); }
+.arcadia.macintosh .library .lc-add:active { background: var(--blk); color: var(--wht); }
+.arcadia.macintosh .library .lc-add:focus-visible { outline: 1px dotted currentColor; outline-offset: -3px; }
+.macintosh .lib-card { position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 242px; min-height: 168px; max-height: 100%; border: 1px solid var(--blk); background: var(--wht); color: var(--blk); box-shadow: 1px 1px 0 var(--blk); }
 .macintosh .lc-head { cursor: default; }
 .macintosh .lib-card.active > .lc-head { background: linear-gradient(var(--wht) 0 0) 0 0 / 100% 3px no-repeat, linear-gradient(var(--wht) 0 0) 0 100% / 100% 3px no-repeat, linear-gradient(var(--wht) 0 0) 0 0 / 1px 100% no-repeat, linear-gradient(var(--wht) 0 0) 100% 0 / 1px 100% no-repeat, repeating-linear-gradient(transparent 0 1px, var(--blk) 1px 2px), var(--wht); }
 .macintosh .lc-open { display: flex; gap: 5px; outline: 0; color: inherit; }
@@ -100,7 +108,7 @@
 .macintosh .lc-clear:active::before { background: var(--blk); }
 .macintosh .lc-clear:focus-visible { outline: 1px dotted var(--blk); outline-offset: 1px; }
 .macintosh .lc-desk { flex: none; height: 15px; border-top: 1px solid var(--blk); background: var(--desk, var(--p-gray)); }
-.macintosh .lib-card[m-grounded] > .lc-desk { background: none; }
+.macintosh .lib-card[m-grounded] > .lc-desk { height: 34px; background: none; }
 .macintosh .lib-card[m-grounded] > .lc-list { margin-bottom: 0; }
 /* Moved by its title bar: an outline of it, as a window was, the others making room at once. */
 .macintosh.m-drag-space a.lc-row { pointer-events: none; }

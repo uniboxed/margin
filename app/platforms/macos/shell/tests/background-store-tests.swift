@@ -127,7 +127,8 @@ private func read(_ data: Data) -> (type: String, w: Int, h: Int, props: [CFStri
     let probe = """
     const load = (p) => new Promise((r) => { const i = new Image(); i.onload = () => r('ok:' + i.naturalWidth); i.onerror = () => r('error'); i.src = p; });
     return [await load('/background/\(id)'), await load('/background/\(other)'), await load('/background/%2E%2E%2Ft.html'), await load('/background/\(id)?x=1'),
-        await load('pictures/luna.card.light.webp'), await load('/pictures/gone.webp'), await load('/pictures/%2E%2E%2Fbeside.webp'), await load('/beside.webp')];
+        await load('pictures/luna.card.light.webp'), await load('/pictures/gone.webp'), await load('/pictures/%2E%2E%2Fbeside.webp'), await load('/beside.webp'),
+        await load('/background/\(id)?small'), await load('/background/\(other)?small'), ...await Promise.all([1, 2].map(() => load('/background/\(id)?small')))];
     """
     view.callAsyncJavaScript(probe, arguments: [:], in: nil, in: .page) { result in
         if case .success(let v) = result, let list = v as? [String] { results = list }
@@ -140,5 +141,7 @@ private func read(_ data: Data) -> (type: String, w: Int, h: Int, props: [CFStri
     check("pictures: one removed: not served", results.count > 1 && results[1] == "error", "\(results)")
     check("theme store: a theme's picture served by its name", results.count > 4 && results[4] == "ok:1", "\(results)")
     check("theme store: one that isn't there, or outside its folder: not served", results.count > 7 && results[5...7].allSatisfy { $0 == "error" }, "\(results)")
-    check("pictures: a path made of the address, or a query: not served", results.count > 3 && results[2] == "error" && results[3] == "error", "\(results)")
+    check("pictures: a small one for a card, made once, and none of a picture that's gone",
+          results.count > 11 && results[8] == "ok:\(OverlaySchemeHandler.smallSide)" && results[9] == "error" && results[10...11].allSatisfy { $0 == results[8] }, "\(results)")
+    check("pictures: a path made of the address, or another query: not served", results.count > 3 && results[2] == "error" && results[3] == "error", "\(results)")
 }

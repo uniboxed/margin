@@ -1,0 +1,20 @@
+# chatgpt: used up; no such model; it asks to run something
+> {"method":"initialize"}
+< {"id":1,"result":{}}
+> {"method":"initialized"}
+> {"method":"account/read"}
+< {"id":2,"result":{"account":{"type":"chatgpt","planType":"plus"}}}
+> {"method":"thread/start"}
+< {"id":3,"result":{"thread":{"id":"th-1"},"isolatedDynamicTools":true}}
+> {"method":"model/list"}
+= Ready { plan: Some("plus"), models: [] }
+? One
+> {"method":"turn/start"}
+< {"method":"turn/completed","params":{"turn":{"status":"failed","error":{"message":"You've hit your usage limit.","codexErrorInfo":"usageLimitExceeded"}}}}
+= Trouble(UsedUp { until: None })
+? Two
+> {"method":"turn/start"}
+< {"method":"turn/completed","params":{"turn":{"status":"failed","error":{"message":"stream error","codexErrorInfo":{"httpConnectionFailed":{"httpStatusCode":null}}}}}}
+= Trouble(Offline)
+< {"id":77,"method":"item/commandExecution/requestApproval","params":{"command":"date"}}
+> {"id":77,"error":{"code":-32601}}

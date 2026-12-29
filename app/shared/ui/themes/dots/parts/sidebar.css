@@ -19,7 +19,8 @@
 .dots:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--ground); pointer-events: none; }
 
 /* Out over the page: a panel of its own, a little in from the edges. */
-.dots:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { top: var(--float-inset); left: var(--float-inset); height: calc(100% - 2 * var(--float-inset)); border-radius: var(--float-radius); outline: 1px solid var(--k-surface-line); outline-offset: -1px; box-shadow: var(--k-shadow); transform: translateX(calc(-100% - 2 * var(--float-inset))); visibility: hidden; transition: transform 200ms cubic-bezier(.4, 0, 1, 1), visibility 0s linear 200ms; }
+.dots:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom)); border-radius: var(--panel-radius); outline: 1px solid var(--k-surface-line); outline-offset: -1px; box-shadow: var(--k-shadow); transform: translateX(calc(-100% - var(--panel-x) - 50px)); visibility: hidden; transition: transform 200ms cubic-bezier(.4, 0, 1, 1), visibility 0s linear 200ms; }
+.dots.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline: 0; box-shadow: calc(1px * var(--m-toward-page, 1)) 0 0 var(--k-surface-line), var(--panel-shade); } /* (The card's own line goes round them both.) */
 .dots[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 240ms var(--d-out); }
 .dots.m-resizing .margin-sidebar { transition: none !important; }
 
@@ -35,8 +36,8 @@
 .dots:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
 
 .dots[data-side="right"] .margin-sidebar { left: auto; right: 0; }
-.dots[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { right: var(--float-inset); }
-.dots[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 2 * var(--float-inset))); }
+.dots[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { right: var(--panel-x); }
+.dots[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + var(--panel-x) + 50px)); }
 .dots[data-side="right"] .resizer { right: auto; left: -6px; }
 .dots[data-side="right"]:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: translateX(calc(var(--lib-p) * -48px)); }
 @media (prefers-reduced-motion: reduce) {

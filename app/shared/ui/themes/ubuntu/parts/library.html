@@ -33,7 +33,7 @@
           <m-if test="library.search">
             <label class="lib-search"><!-- icon: search --><svg class="lib-magnifier"></svg><input type="text" m-input="library-search" m-attr:placeholder="{{library.searchLabel}}" m-attr:aria-label="{{library.searchLabel}}" autocomplete="off" spellcheck="false"></label>
           </m-if>
-          <m-if test="library.wide"><button class="lib-new" data-help="New Space" aria-label="New Space" m-action="newSpace.open"><!-- icon: plus --><svg></svg></button></m-if>
+          <m-if test="library.wide"><button class="lib-new" data-help="New Space" aria-label="New Space" m-action="space.new"><!-- icon: plus --><svg></svg></button></m-if>
         <m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
           <button class="win-button" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10.500h8"></path></svg></button>
           <button class="win-button" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="grow" d="M4.500 4.500h7v7h-7z"></path><path class="shrink" d="M4.500 6.500h5v5h-5zM6.500 6.500v-2h5v5h-2"></path></svg></button>

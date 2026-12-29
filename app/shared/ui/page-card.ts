@@ -38,7 +38,7 @@ export function pageCard({ state, name, browser = null, why, restorable = false,
   const card = (label: string, detail = '', button = '', action: CardAction | null = null): PageCard => ({ label, detail, button, action, browser: browser?.id ?? null, why: code });
   const app = name || 'This app';
   if (state === 'minimized') {
-    return restorable ? card(`${app} is minimized.`, '', 'Show it here', 'restore') : card(`${app} is minimized and can't be shown here.`);
+    return restorable ? card(`${app} is minimized.`, '', 'Show It Here', 'restore') : card(`${app} is minimized and can’t be shown here.`);
   }
   if (state === 'outside') {
     if (!browser) return card(`${app} is open outside Margin.`, '', activates ? 'Show on Desktop' : 'Open in Margin', 'take');

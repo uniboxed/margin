@@ -22,8 +22,8 @@
 .teenage-engineering .te-scale { position: absolute; left: 12px; right: 12px; bottom: 5px; height: 7px; overflow: hidden; background: linear-gradient(90deg, var(--glass-tick) 1px, transparent 1px) 0 100% / 30px 7px repeat-x, linear-gradient(90deg, var(--glass-tick-2) 1px, transparent 1px) 0 100% / 6px 4px repeat-x; }
 .teenage-engineering .te-scale i { position: absolute; left: 0; right: 0; top: 0; height: 7px; background: linear-gradient(var(--glass-lit), var(--glass-lit)) 0 0 / 2px 7px no-repeat; }
 @media (prefers-reduced-motion: no-preference) {
-  .teenage-engineering.loading .te-lamp { animation: teenage-engineering-lamp 900ms linear infinite; }
-  .teenage-engineering.loading .te-scale i { animation: teenage-engineering-run 1.4s cubic-bezier(.4, 0, .6, 1) infinite; }
+  .teenage-engineering.loading:not([data-sidebar="hidden"], .library-open) .te-lamp { animation: teenage-engineering-lamp 900ms linear infinite; }
+  .teenage-engineering.loading:not([data-sidebar="hidden"], .library-open) .te-scale i { animation: teenage-engineering-run 1.4s cubic-bezier(.4, 0, .6, 1) infinite; }
 }
 /* What's done with it, on the address's own line. */
 .teenage-engineering .margin-sidebar .address-tools { position: absolute; z-index: 1; top: 43px; right: 8px; display: flex; visibility: hidden; }

@@ -1,6 +1,5 @@
 {
  "title": {
-  "shows {{space.pinsExpanded}}": "the pins are folded by their own header, Pinned, in the list (rows.html)",
   "[aria-expanded]": "the pins are folded by their own header, Pinned, in the list (rows.css)",
   "prefers-reduced-motion": "it is there at once and gone at once, so nothing moves to be made still",
   "[data-sidebar]": "the same docked, hidden or out over the page",
@@ -84,7 +83,6 @@
   "[aria-checked]": "the space's editor on a card has its own rules (space-editor.css), as in the list",
   "[m-background]": "its window is opaque in its own colors; between the spaces' windows the desktop shows, by --ground",
   "[m-changed]": "its pictures are still, so none has to skip its first drawing",
-  "[m-page-slides]": "it has one hard shadow point, whether the page slides or makes room",
-  "[m-grounded]": "a space's card is a window in the system's own colors, whatever the space's background"
+  "[m-page-slides]": "it has one hard shadow point, whether the page slides or makes room"
  }
 }

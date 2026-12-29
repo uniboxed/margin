@@ -10,6 +10,8 @@
 .arcadia.raycast:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .page-loader { opacity: 1; }
 .arcadia.raycast:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-line { display: none; }
 .arcadia.raycast:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { color: var(--k-surface-fg); }
+/* What it says when it stands still is read whole: up to three lines of it. */
+.arcadia.raycast:is([m-page-state="elsewhere"], [m-page-state="minimized"], [m-page-state="outside"]) .opening-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; overflow-wrap: anywhere; text-align: center; text-wrap: balance; }
 .raycast > m-page-picture { background: var(--frame); }
 .raycast > m-page-picture > [m-picture-label] { border-radius: 17px; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); color: var(--k-surface-fg); font: 500 13px/18px var(--k-font); }
 /* Margin starting: the line alone; held up, what's wrong with two choices. */

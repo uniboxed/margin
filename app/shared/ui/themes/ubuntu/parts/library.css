@@ -136,7 +136,7 @@
 
 /* Its Spaces: the overview, across the window; a sliver of the page stays at its end. */
 .arcadia.ubuntu:is(.library-wide, [m-library-wide-slide]):not([m-sidebar-fixed]) .library { z-index: 2; }
-.arcadia.ubuntu[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { --library-panel: calc(100% - 56px); clip-path: inset(0 calc((100% - (var(--library-width) - var(--u-dock) - var(--u-gap))) * (1 - var(--lib-wide))) 0 0); }
+.arcadia.ubuntu[m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 calc((100% - (var(--library-width) - var(--u-dock) - var(--u-gap))) * (1 - var(--lib-wide))) 0 0); }
 .arcadia.ubuntu[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - (var(--library-width) - var(--u-dock) - var(--u-gap))) * (1 - var(--lib-wide)))); }
 .arcadia.ubuntu.library-wide .lib-main { background: var(--u-sys); color: var(--u-white); border-color: #121212; }
 .arcadia.ubuntu.library-wide .lib-top { position: relative; justify-content: flex-end; background: none; border-color: transparent; }
@@ -148,9 +148,10 @@
 .arcadia.ubuntu.library-wide .lib-path > b { color: var(--u-white); font-size: 20px; font-weight: 800; line-height: 26px; }
 .ubuntu .lib-new:hover { background: rgb(242 242 242 / 12%); }
 .ubuntu .lib-new:active { background: rgb(242 242 242 / 24%); }
-.ubuntu .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 24px; padding: 14px 24px 26px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
+.arcadia.ubuntu { --lib-step: 294px; --lib-rest: calc(var(--u-dock) + var(--u-gap) + 297px); }
+.ubuntu .lib-spaces { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 24px; padding: 14px 24px 26px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
 /* A workspace: its window on the wallpaper (the space's own background where it has one). */
-.ubuntu .lib-card { position: relative; flex: 1 0 250px; max-width: 330px; min-width: 0; height: 100%; max-height: 640px; box-sizing: border-box; padding: 12px; display: flex; flex-direction: column; border-radius: 24px; font-size: 14px; }
+.ubuntu .lib-card { position: relative; flex: none; width: 270px; min-height: 168px; max-height: 100%; box-sizing: border-box; padding: 12px; display: flex; flex-direction: column; border-radius: 24px; font-size: 14px; }
 .ubuntu .lib-card:not([m-grounded]) { background: var(--card-ground, var(--u-wall)); }
 .ubuntu .lib-card.active { outline: 2px solid var(--u-orange); outline-offset: 3px; }
 .ubuntu .lc-window { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 12px; background: var(--u-side); color: var(--k-fg); box-shadow: 0 0 0 1px rgb(0 0 0 / 24%), 0 1px 10px rgb(0 0 0 / 40%); }

@@ -7,11 +7,11 @@
 .arcadia.vercel.look-strip:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { padding-top: var(--k-strip); }
 /* Hidden, or out over the page: a card of the same grid, 8 px in. */
 .arcadia.vercel:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
-  top: var(--float-inset); left: var(--float-inset); height: calc(100% - 2 * var(--float-inset)); border-radius: 12px; box-shadow: var(--float);
-  transform: translateX(calc(-100% - 2 * var(--float-inset))); visibility: hidden; transition: transform 200ms cubic-bezier(.175, .885, .32, 1), visibility 0s linear 200ms;
+  top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom)); border-radius: var(--panel-radius); box-shadow: var(--float);
+  transform: translateX(calc(-100% - var(--panel-x) - 24px)); visibility: hidden; transition: transform 200ms cubic-bezier(.175, .885, .32, 1), visibility 0s linear 200ms;
 }
-.arcadia.vercel[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--float-inset); }
-.arcadia.vercel[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 2 * var(--float-inset))); }
+.arcadia.vercel[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--panel-x); }
+.arcadia.vercel[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + var(--panel-x) + 24px)); }
 .arcadia.vercel[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 200ms cubic-bezier(.175, .885, .32, 1); }
 .arcadia.vercel.m-resizing .margin-sidebar { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .arcadia.vercel .margin-sidebar { transition: none !important; } }
@@ -33,8 +33,11 @@
 .vercel .v-cross::before { left: -8px; top: 0; width: 17px; height: 1px; }
 .vercel .v-cross::after { left: 0; top: -8px; width: 1px; height: 17px; }
 .arcadia.vercel[data-side="right"] :is(.v-down, .v-cross) { right: auto; left: 0; }
+/* (The Library has the column, at its own width: the line down goes with the sidebar's rows, but for its part in the bar.) */
+.arcadia.vercel:is(.library-open, [m-library-swipe]) .v-down { background: linear-gradient(var(--rule) var(--v-bar, var(--k-strip)), color-mix(in srgb, var(--rule) calc(100% * max(0, 1 - var(--lib-p) / .55)), transparent) 0); }
+.arcadia.vercel:is(.library-open, [m-library-swipe]) .v-cross::after { height: 9px; }
 @container (max-width: 207px) {
-  .arcadia.vercel:not([data-side="right"]) .v-down { top: var(--k-strip); }
+  .arcadia.vercel:not([data-side="right"]) .v-down { --v-bar: 0px; top: var(--k-strip); }
   .arcadia.vercel:not([data-side="right"]) .v-cross::after { top: 0; height: 9px; }
 }
 

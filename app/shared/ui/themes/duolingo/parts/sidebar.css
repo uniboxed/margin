@@ -60,8 +60,8 @@
 .duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--ground); pointer-events: none; }
 
 /* Out over the page: a card that pops in from the edge, a thick line round it. */
-.arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { top: var(--float-inset); left: var(--float-inset); height: calc(100% - 2 * var(--float-inset) - var(--lip)); border-radius: var(--float-radius); outline: 2px solid var(--swan); outline-offset: -2px; box-shadow: 0 var(--lip) 0 var(--swan); transform: translateX(calc(-100% - 2 * var(--float-inset))); visibility: hidden; transition: transform 160ms cubic-bezier(.5, 0, .9, .4), visibility 0s linear 160ms; }
-.arcadia.duolingo[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 260ms cubic-bezier(.25, 1.25, .4, 1); }
+.arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom)); border-radius: var(--panel-radius); outline: 0; box-shadow: 0 0 0 2px var(--swan), 0 var(--lip) 0 var(--swan); transform: translateX(calc(-100% - var(--panel-x) - 8px)); visibility: hidden; transition: transform 160ms cubic-bezier(.5, 0, .9, .4), visibility 0s linear 160ms; }
+.arcadia.duolingo[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 260ms cubic-bezier(.2, 1, .4, 1); }
 .duolingo.m-resizing .margin-sidebar { transition: none !important; }
 
 /* Its edge by the page: a thick rounded handle under the pointer. */
@@ -72,8 +72,8 @@
 .duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
 
 .duolingo[data-side="right"] .margin-sidebar { left: auto; right: 0; }
-.arcadia.duolingo[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--float-inset); }
-.arcadia.duolingo[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 2 * var(--float-inset))); }
+.arcadia.duolingo[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: var(--panel-x); }
+.arcadia.duolingo[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + var(--panel-x) + 8px)); }
 .duolingo[data-side="right"] .resizer { right: auto; left: -7px; }
 .duolingo[data-side="right"] .resizer::after { right: auto; left: 4px; }
 @media (prefers-reduced-motion: reduce) { .duolingo .margin-sidebar { transition: none !important; } }

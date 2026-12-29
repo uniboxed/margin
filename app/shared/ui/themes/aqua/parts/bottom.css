@@ -27,11 +27,18 @@
 .aqua .dock-item:focus-visible { outline: 0; }
 .aqua .dock-item:active :is(.chip-face, .add-face), .aqua .dock-item:active > .dock-art, .aqua .add[aria-expanded="true"] .add-face { filter: brightness(.66); }
 .aqua .chip.making { pointer-events: none; }
-/* Too many for their drops: the one in front whole, the rest small ones that grow under the pointer. */
+/* Too many for their drops: the one in front whole, the rest small ones that grow under the pointer. (Out over the page a row
+   the sidebar's width, every drop with its picture down to 20 px; more: it scrolls.) */
 .arcadia.aqua .margin-sidebar .spaces[m-crowded] .chip { flex: 1 1 24px; min-width: 0; width: auto; }
 .aqua .spaces[m-crowded] .chip:not(.active) .chip-face { width: min(100%, 16px); height: 16px; margin-bottom: 6px; }
 .aqua .spaces[m-crowded] .chip:not(.active) .chip-icon { display: none; }
 .arcadia.aqua .margin-sidebar .spaces[m-crowded] .chip.active { flex: 0 0 calc(var(--item) + 6px); }
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .dock { width: 100%; padding: 0 0 5px; }
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .spaces { flex: 1 1 0; justify-content: safe center; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .dock .spaces[m-crowded] .chip { flex: 0 1 28px; min-width: 20px; }
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .spaces[m-crowded] .chip .chip-face { width: min(100%, 24px); height: 24px; margin: 0; }
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .spaces[m-crowded] .chip .chip-icon { display: grid; font-size: 13px; }
+.arcadia.aqua:is([data-sidebar="hidden"], [data-sidebar="peek"]) .dock-line { margin: 5px 3px 0; }
 .arcadia.aqua[m-starting] .spaces::before { content: ""; width: 110px; height: var(--item); border-radius: 15px; background: rgb(255 255 255 / 26%); }
 /* Its name over it, white on a shadow of the desktop. */
 .aqua .chip-tip { position: absolute; z-index: 6; bottom: calc(100% + 4px); display: flex; align-items: center; gap: 7px; max-width: 260px; padding: 3px 10px 4px; border-radius: 11px; background: rgb(20 22 27 / 82%); color: #ffffff; font: 700 11.5px/15px var(--k-font); white-space: nowrap; visibility: hidden; opacity: 0; pointer-events: none; }

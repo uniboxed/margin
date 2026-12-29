@@ -18,6 +18,7 @@
 .macintosh .step:active { background: var(--blk); color: var(--wht); }
 .macintosh .step:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px currentColor; }
 /* (A narrow window has room for its spaces or for the arrows.) */
+@container (max-width: 300px) { .macintosh .bar:has(.chip:nth-child(6)) .mac-step { display: none; } }
 @container (max-width: 216px) { .macintosh .mac-step { display: none; } }
 /* A box for each space on the pattern, the one in front turned over. */
 .macintosh .spaces { flex: 1; display: flex; justify-content: center; min-width: 0; height: 23px; padding: 0 1px; background: var(--p-light); }
@@ -30,6 +31,8 @@
 .macintosh .chip:focus-visible { outline: 0; box-shadow: inset 0 0 0 1px currentColor; }
 .macintosh .chip.active { background: var(--blk); color: var(--wht); }
 .macintosh .chip.m-drop-into { box-shadow: inset 0 0 0 3px var(--blk); }
+/* (Many in a narrow sidebar: whole pictures, smaller.) */
+@container (max-width: 216px) { .macintosh .bar:has(.chip:nth-child(6)) .chip-icon { min-width: 0; font-size: 10px; } }
 .macintosh .chip.iconless .chip-icon { display: none; }
 .macintosh .chip.iconless .chip-face::after { content: ""; width: 5px; height: 5px; background: currentColor; clip-path: polygon(1px 0, 4px 0, 4px 1px, 5px 1px, 5px 4px, 4px 4px, 4px 5px, 1px 5px, 1px 4px, 0 4px, 0 1px, 1px 1px); }
 /* Too many: only the one in front keeps its sign, the others a point, a bigger one under the pointer. */

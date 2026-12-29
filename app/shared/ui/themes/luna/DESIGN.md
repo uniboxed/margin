@@ -35,7 +35,7 @@ icon, sound, wallpaper or font of Microsoft's.
 |---|---|
 | The window | a window of Internet Explorer 6: title bar with minimize, maximize and a red ✕ at its right end, tan toolbar, round green arrows, "Address", the box at the end that moves while a page loads (Margin's own mark in it) |
 | The sidebar | Explorer's task panes: periwinkle, a head with a round double chevron, links on pale blue; Favorites is the one with the dark head |
-| The switcher and New Tab | the taskbar across the whole window: the green button, a button a space, the lighter end with the Library, "+" and the clock |
+| The switcher and New Tab | the taskbar across the whole window: the green button, a button a space (the one in front says its page, as a window's did), the lighter end with the Library, "+" and the clock |
 | The command bar | from New Tab the Start menu ([its two sides](https://devblogs.microsoft.com/oldnewthing/20050616-57/?p=35303)): what's found on the left, an address under a name as its first entries had, the spaces and Margin's own places on the right; from the address, the address' own list |
 | Settings | the Control Panel: categories with pictures, the one shown a dialog with group boxes |
 | The Library | Explorer's side bar with the Open dialog's column of places; lists in groups; Spaces as small windows |

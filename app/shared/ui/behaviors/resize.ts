@@ -21,6 +21,9 @@
 // all); read at each move (a floor said mid-drag holds from the next), only a comparison per move. A reset to the
 // default stops there too.
 //
+// Nor wider than its part of the window (theme-schema.ts `sidebarMost`): one dragged wide in a large window is drawn within
+// that in a small one, and is as wide as saved again in a larger one. A press on the handle that moves nothing saves nothing.
+//
 // The host hears when a width change begins and when it's over
 // (`perform('sidebar.resizing', { on })`, once each per drag or reset: the
 // first change of the width, and the end, after the page's last place was
@@ -30,13 +33,13 @@
 // beside a hosted one (the host marks the theme's root `m-sidebar-fixed`,
 // which hides the handle too: ui/host-app.ts sidebarFixed).
 import type { Rt } from '../runtime.ts';
-import { SHARED_SIDEBAR_WIDTH } from '../theme-schema.ts';
+import { SHARED_SIDEBAR_WIDTH, sidebarMost } from '../theme-schema.ts';
 
 const SETTING = 'sidebarWidth';
 
 export function installResize(rt: Rt) {
   const { view, theme } = rt;
-  let drag: { el: Element, pointerId: number, startX: number, start: number, width: number, k: number, told: boolean, page: number | null } | null = null;
+  let drag: { el: Element, pointerId: number, startX: number, start: number, width: number, k: number, told: boolean, page: number | null, most: number } | null = null;
   let warned = false;
 
   // An opt-in for docked themes whose page starts at the sidebar's width, or a gap after it (tiled
@@ -102,6 +105,11 @@ export function installResize(rt: Rt) {
     const w = g.container.width - g.insets.left - g.insets.right;
     return Number.isFinite(w) && w > 0 ? w : null;
   };
+  // The widest it's drawn in this window (Infinity: the window's width isn't known).
+  const most = () => {
+    const room = rt.win?.innerWidth * (rt.host?.appWindow ? 1 : rt.scale?.() || 1);
+    return room > 0 ? sidebarMost(theme.manifest, room) : Infinity;
+  };
   // The widest the sidebar may be for a width `from` with the page area `page` wide: Infinity with no floor.
   const widest = (from: number, page: number | null) => {
     // (A split shown side by side: its panes' floors and gaps too, behaviors/split.ts.)
@@ -134,13 +142,13 @@ export function installResize(rt: Rt) {
     try { hit.el.setPointerCapture(e.pointerId); } catch {}
     const start = current();
     // The pointer moves in the page's pixels, the width is Margin's (rt.scale).
-    drag = { el: hit.el, pointerId: e.pointerId, startX: e.clientX, start, width: start, k: rt.scale?.() || 1, told: false, page: pageWidth() };
+    drag = { el: hit.el, pointerId: e.pointerId, startX: e.clientX, start, width: start, k: rt.scale?.() || 1, told: false, page: pageWidth(), most: most() };
     hit.el.classList.add('m-resizing');
     view.rootElement()?.classList.add('m-resizing');
   }, true);
   rt.listen(rt.container, 'pointermove', (e: PointerEvent) => {
     if (!drag || e.pointerId !== drag.pointerId) return;
-    const width = Math.min(clamp(drag.start + (e.clientX - drag.startX) * drag.k * sign()), widest(drag.start, drag.page));
+    const width = Math.min(clamp(drag.start + (e.clientX - drag.startX) * drag.k * sign()), widest(drag.start, drag.page), drag.most);
     if (width === drag.width) return;
     drag.width = width;
     if (!drag.told) { drag.told = true; tell(true); }
@@ -149,14 +157,15 @@ export function installResize(rt: Rt) {
   });
   const end = (e: PointerEvent) => {
     if (!drag || (e?.pointerId != null && e.pointerId !== drag.pointerId)) return;
-    const { el, width, told, start, page } = drag;
+    const { el, width, told, start, page, most: room } = drag;
     drag = null;
     clearBoxes();
     el.classList.remove('m-resizing');
     view.rootElement()?.classList.remove('m-resizing');
     try { el.releasePointerCapture(e.pointerId); } catch {}
-    // (Its step never past the floor: a snap up that would cross it stays where the drag stopped.)
-    save(Math.min(snap(width), Math.max(width, widest(start, page))));
+    // (Its step never past the floor: a snap up that would cross it stays where the drag stopped. Nothing moved in a window
+    // it's only as wide as there's room for: as saved, which is wider.)
+    if (told || width < room) save(Math.min(snap(width), Math.max(width, widest(start, page))));
     view.scheduleLayout();
     if (told) tell(false);
   };
@@ -167,7 +176,7 @@ export function installResize(rt: Rt) {
     const now = current();
     const def = Math.min(snap(bounds().def), widest(now, pageWidth()));
     // (One change, begun and over at once: nothing to tell when the width is the default's already.)
-    const changes = def !== now;
+    const changes = Math.min(def, most()) !== now;
     if (changes) tell(true);
     save(def);
     view.scheduleLayout();

@@ -55,6 +55,8 @@
   .site-host { height: 34px; padding: 0; border-radius: 8px; background: none; box-shadow: none; text-decoration: underline; text-underline-offset: 2px; }
   footer > button { width: 36px; height: 36px; border-radius: 50%; background: none; }
   hr { margin: 8px 12px; background: var(--a-hair); }
+  /* The extensions' list: one that's pinned has its pin filled, as in the tiles; the others' are plain. */
+  :host:not(.site-card) button[data-tool=pin][aria-pressed=true] { background: radial-gradient(circle, var(--a-black) 12px, transparent 12.5px); color: var(--a-on-black); }
 }
 .arcadia.airbnb m-site-panel[m-pointed] { overflow: visible; }
 .arcadia.airbnb m-site-panel button[aria-expanded="true"] { background: var(--a-fill); }

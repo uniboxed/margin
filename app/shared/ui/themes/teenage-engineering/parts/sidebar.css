@@ -12,7 +12,8 @@
 .teenage-engineering:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--ground); pointer-events: none; }
 
 /* Out over the page: the machine by itself. */
-.teenage-engineering:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { top: var(--float-inset); left: var(--float-inset); height: calc(100% - 2 * var(--float-inset)); border-radius: var(--float-radius); outline: 1px solid var(--seam); outline-offset: -1px; box-shadow: 0 2px 0 var(--seam), 0 18px 44px rgb(0 0 0 / 34%); transform: translateX(calc(-100% - 2 * var(--float-inset))); visibility: hidden; transition: transform 180ms cubic-bezier(.4, 0, 1, 1), visibility 0s linear 180ms; }
+.teenage-engineering:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { top: var(--panel-top); left: var(--panel-x); height: calc(100% - var(--panel-top) - var(--panel-bottom)); border-radius: var(--panel-radius); outline: 1px solid var(--seam); outline-offset: -1px; box-shadow: 0 2px 0 var(--seam), 0 18px 44px rgb(0 0 0 / 34%); transform: translateX(calc(-100% - var(--panel-x) - 40px)); visibility: hidden; transition: transform 180ms cubic-bezier(.4, 0, 1, 1), visibility 0s linear 180ms; }
+.teenage-engineering.framed:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { outline: 0; box-shadow: calc(1px * var(--m-toward-page, 1)) 0 0 var(--seam), var(--panel-shade); } /* (The card's own seam goes round them both.) */
 .teenage-engineering[data-sidebar="peek"] .margin-sidebar { transform: none; visibility: visible; transition: transform 220ms var(--t); }
 .teenage-engineering.m-resizing .margin-sidebar { transition: none !important; }
 
@@ -29,8 +30,8 @@
 .teenage-engineering:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
 
 .teenage-engineering[data-side="right"] .margin-sidebar { left: auto; right: 0; }
-.teenage-engineering[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { right: var(--float-inset); }
-.teenage-engineering[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 2 * var(--float-inset))); }
+.teenage-engineering[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { right: var(--panel-x); }
+.teenage-engineering[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + var(--panel-x) + 40px)); }
 .teenage-engineering[data-side="right"] .resizer { right: auto; left: -6px; }
 .teenage-engineering[data-side="right"]:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { transform: translateX(calc(var(--lib-p) * -48px)); }
 @media (prefers-reduced-motion: reduce) {

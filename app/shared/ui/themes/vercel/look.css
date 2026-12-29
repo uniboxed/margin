@@ -94,7 +94,6 @@
   --own-bar: light-dark(#ffffff, #0a0a0a);
   --own-on-bar: light-dark(#171717, #ededed);
 }
-.arcadia.vercel.framed { --float-inset: max(8px, var(--frame-inset)); }
 @media (prefers-contrast: more) {
   .arcadia.vercel { --k-line: light-dark(#7d7d7d, #8f8f8f); --k-surface-line: var(--k-line); --button-line: var(--k-line); --cross: var(--k-fg); --faint: var(--k-muted); --edge: var(--k-fg); --queued: light-dark(#7d7d7d, #a1a1a1); }
 }

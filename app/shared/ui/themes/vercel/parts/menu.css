@@ -1,6 +1,6 @@
 /* Every menu: a white card 6 in from its rows of 36, a gray slab under the pointer, what destroys in red. */
 .vercel .menu-slot:focus { outline: none; }
-.vercel .tab-menu { --item: 36px; box-sizing: border-box; min-width: min(208px, 100vw - 8px); max-width: min(330px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 6px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border-radius: 12px; background: var(--k-surface); box-shadow: var(--float); color: var(--k-surface-fg); font: 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
+.vercel .tab-menu { --item: 36px; box-sizing: border-box; min-width: min(208px, 100vw - 8px); max-width: min(400px, 100vw - 8px); max-height: calc(100vh - 8px); padding: 6px; overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; border-radius: 12px; background: var(--k-surface); box-shadow: var(--float); color: var(--k-surface-fg); font: 14px/20px var(--k-font); -webkit-font-smoothing: antialiased; }
 .vercel .tab-menu.child { position: absolute; width: max-content; }
 .vercel m-menu:not([m-stacked]) .child :is(.menu-item[data-icon=return], .menu-item[data-icon=return] + .menu-separator) { display: none; }
 .vercel m-menu[m-stacked] { visibility: hidden; }

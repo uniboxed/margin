@@ -348,6 +348,7 @@ func glueScenario() async {
   c.setElsewhere("Notes", app: "com.apple.Notes", picture: nil)
   let cardMark = c.pageStates.count
   let carded = c.pageState == .elsewhere
+  check("menu: a card in the page's place: Close Tab is there for its item", made.menuTarget.enabled(.closeTab), "\(c.pageState) \(String(describing: session.shown[c.id]))")
   c.setShowing("Notes", app: "com.apple.Notes", slow: false)
   let stillCard = c.pageState == .elsewhere
   c.setHosting(true)
@@ -925,8 +926,8 @@ func glueScenario() async {
   await h.front(mail)
   check("keys: another app in front: Margin's keys let go, ⌘Q that app's own", !shell.shortcuts.isActive && !shell.shortcuts.guardsQuit && !shell.shortcuts.guardsAppKeys && keys.held.isEmpty)
   await h.front(calcPid)
-  check("keys: a hosted app in front (Calculator): Margin's keys held, the defaults (⌥⌘↑/↓, ⌘T…) but the sidebar's (docked while hosting), and ⌘Q and ⌥⌘Q (Margin asks before it quits)", shell.shortcuts.isActive && keys.held.values.contains(Combo.parse("Alt+Meta+ArrowDown")!)
-        && shell.shortcuts.guardsQuit && keys.held.values.contains(Combo.parse("Meta+KeyQ")!) && keys.held.values.contains(Combo.parse("Alt+Meta+KeyQ")!) && !keys.held.values.contains(Combo.parse("Alt+KeyS")!), "\(keys.held.values)")
+  check("keys: a hosted app in front (Calculator): Margin's keys held, the defaults (⌥⌘↑/↓, ⌘T…), the sidebar's too, and ⌘Q and ⌥⌘Q (Margin asks before it quits)", shell.shortcuts.isActive && keys.held.values.contains(Combo.parse("Alt+Meta+ArrowDown")!)
+        && shell.shortcuts.guardsQuit && keys.held.values.contains(Combo.parse("Meta+KeyQ")!) && keys.held.values.contains(Combo.parse("Alt+Meta+KeyQ")!) && keys.held.values.contains(Combo.parse("Alt+KeyS")!), "\(keys.held.values)")
   let calcItem = session.shown[c.id] ?? ""
   keys.press("Alt+Meta+ArrowUp")
   let movedOn = await until(5, { (session.shown[c.id] ?? calcItem) != calcItem })
@@ -963,6 +964,8 @@ func glueScenario() async {
         && engine.shown == calculator && session.shown[c.id] == calcItem, "\(shell.hostedKeysRun.suffix(2))")
   world.focused[calcPid] = calcWindow
   await h.front(FakeHostWorld.own)
+  let menuKey = { (a: MarginMenuAction) in MarginMenu.item(a, in: made.menu)?.keyEquivalent }
+  check("menu: Margin in front: every key it has beside its items, ⌘, too", menuKey(.settings) == "," && menuKey(.pinTab) == "d" && menuKey(.newTab) == "t")
   check("keys: Margin itself in front: held, its sidebar key too", shell.shortcuts.isActive && keys.held.values.contains(Combo.parse("Alt+KeyS")!))
   check("app keys: Margin itself in front: let go (its own menu has Close Tab, Minimize, Hide)", !shell.shortcuts.guardsAppKeys && !keys.held.values.contains(Combo.parse("Meta+KeyW")!))
   let pushes = c.pushes
@@ -975,6 +978,7 @@ func glueScenario() async {
   // ---- ⌘T with the hosted app in front (bug of 2026-11-17: the palette opened behind the hosted window): drawn over
   // the page area; the pointer there Margin's; Escape: the app has the keys again ----
   await h.front(calcPid)
+  check("menu: an app shown in front: only the keys Margin holds there (⌘T, not ⌘D or ⌘,, which are the app's)", menuKey(.settings) == "" && menuKey(.pinTab) == "" && menuKey(.newTab) == "t")
   let paletteAsks = c.keyAsks, paletteMargin = c.activations.count
   // (Nothing its first responder, as a panel that never had the keys: the field's keys must make the web view it.)
   c.panel.makeFirstResponder(nil)
@@ -1168,6 +1172,32 @@ func glueScenario() async {
     let appGets = c.slot.map { PassThrough.pageGets(onApp, $0) } ?? false
     check("…the left edge brings it out over the app: Margin takes the pointer on it, the app keeps it beside it; the app not placed again for it",
           peeked && marginTakes && appGets && wide() && h.rests(textEdit, over: engine.placement.page), "peeked \(peeked) margin \(marginTakes) app \(appGets) page \(engine.placement.page)")
+    // It goes with the pointer (2026-12-29: "sometimes the sidebar is not closing by itself"), also when no move says so: looked
+    // at as long as it's out, and no longer.
+    let away = "return document.querySelector('.arcadia')?.dataset.sidebar === 'hidden'", out = "return document.querySelector('.arcadia')?.dataset.sidebar === 'peek'"
+    let atEdge = CGPoint(x: display.minX, y: display.midY)
+    c.harnessPointer = (onSidebar, false, true)
+    let watched = await until(3) { c.pointerWatched }
+    try? await Task.sleep(nanoseconds: 500_000_000) // (longer than one the pointer left stays)
+    let stayed = await js(c.webView, out) as? Bool == true
+    c.harnessPointer = (onApp, false, true)
+    let gone = await waitJS(c.webView, away)
+    let unwatched = await until(3) { !c.pointerWatched }
+    check("…the pointer on it: it stays; over the app with no move heard: it goes, and nothing looks where the pointer is any more",
+          watched && stayed && gone && unwatched, "watched \(watched) stayed \(stayed) gone \(gone) unwatched \(unwatched)")
+    c.harnessPointer = nil
+    c.pointerMoved(atEdge)
+    let outAgain = await waitJS(c.webView, out)
+    c.harnessPointer = (onSidebar, false, false)
+    check("…on it, and Margin not in view there any more (Mission Control, another Desktop, a window over it): it goes", await waitJS(c.webView, away) && outAgain, "out \(outAgain)")
+    c.harnessPointer = nil
+    c.pointerMoved(onApp)
+    c.push(#"{"type":"command","name":"toggle-sidebar"}"#)
+    let byKey = await waitJS(c.webView, out)
+    try? await Task.sleep(nanoseconds: 500_000_000)
+    let kept = await js(c.webView, out) as? Bool == true
+    c.pressed(onApp)
+    check("…brought out by its key, the pointer over the app: it stays till a press on the app", await waitJS(c.webView, away) && byKey && kept, "out \(byKey) kept \(kept)")
     c.pointerMoved(onApp)
     _ = made.source.perform("updateSettings", ["patch": ["sidebarPinnedOpen": true]])
     c.stateChanged(); c.sendState()

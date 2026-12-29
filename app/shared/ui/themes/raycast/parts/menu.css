@@ -1,6 +1,6 @@
 /* Menus: Raycast's action panel. A gray title, rows of 34 with a line icon, the slab 7 in, each key in a cap of its own;
    what deletes is red, its icon too. */
-.raycast .tab-menu { box-sizing: border-box; min-width: min(264px, 100vw - 8px); max-width: min(350px, 100vw - 8px); max-height: calc(100vh - 8px); overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; padding: 7px; border-radius: 16px; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); color: var(--k-surface-fg); font: 500 13px/18px var(--k-font); -webkit-font-smoothing: antialiased; }
+.raycast .tab-menu { box-sizing: border-box; min-width: min(264px, 100vw - 8px); max-width: min(400px, 100vw - 8px); max-height: calc(100vh - 8px); overflow: hidden auto; overscroll-behavior: none; scrollbar-width: none; padding: 7px; border-radius: 16px; background: var(--rc-sheet); box-shadow: var(--rc-rim), var(--k-shadow); color: var(--k-surface-fg); font: 500 13px/18px var(--k-font); -webkit-font-smoothing: antialiased; }
 .raycast .tab-menu::-webkit-scrollbar { display: none; }
 .raycast .tab-menu.child { position: absolute; width: max-content; }
 .raycast .rc-menu-title { height: 26px; padding: 0 9px; overflow: hidden; color: var(--k-surface-muted); font: 500 11.5px/24px var(--k-font); white-space: nowrap; text-overflow: ellipsis; }
