@@ -114,13 +114,15 @@ const SWAP_MS = 120;
  *  never as the fingers move. Keep the opacity reached if they turn straight back. */
 export function createSwaps(win: Window) {
   const fading = new Map<HTMLElement, Animation>();
-  const away = new Map<HTMLElement, string>();
+  // Restore only what we set. The view may already have written the next space's own variables (its drive letter, say).
+  const moved = ['display', 'position', 'left', 'top', 'marginTop', 'marginRight', 'marginBottom', 'marginLeft', 'width', 'height', 'whiteSpace', 'pointerEvents'] as const;
+  const away = new Map<HTMLElement, Record<string, string>>();
   function restore(el: HTMLElement) {
     fading.get(el)?.cancel();
     fading.delete(el);
     const css = away.get(el);
     if (css === undefined) return;
-    el.style.cssText = css;
+    Object.assign(el.style, css);
     el.classList.remove('m-swap-gone');
     away.delete(el);
   }
@@ -136,7 +138,7 @@ export function createSwaps(win: Window) {
       restore(come);
       restore(go);
       if (!back) { come.classList.add('m-swapped'); go.after(come); }
-      away.set(go, go.style.cssText);
+      away.set(go, Object.fromEntries(moved.map((k) => [k, go.style[k]])));
       go.classList.add('m-swap-gone');
       if (!box) { go.style.display = 'none'; continue; }
       Object.assign(go.style, { position: 'absolute', left: '0px', top: '0px', margin: '0', width: `${box.width}px`, height: `${box.height}px`, whiteSpace: 'nowrap', pointerEvents: 'none' });
