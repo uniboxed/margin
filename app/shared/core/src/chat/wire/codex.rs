@@ -45,7 +45,13 @@ impl Codex {
 
     fn turn(&mut self, q: &Question, thread: &str) -> Out {
         let text = json!([{ "type": "text", "text": q.whole }]);
-        self.call("turn/start", json!({ "threadId": thread, "input": text, "effort": "low" }))
+        let mut args = json!({ "threadId": thread, "input": text });
+        if !self.setup.thinking.is_empty() {
+            args["effort"] = self.setup.thinking.clone().into();
+        } else if !self.setup.chosen && !self.setup.limits.full_theme {
+            args["effort"] = "low".into();
+        }
+        self.call("turn/start", args)
     }
 
     fn trouble(&self, error: Option<&Value>) -> Trouble {
@@ -204,6 +210,10 @@ impl Wire for Codex {
                 if account.is_none() {
                     return vec![Heard::Trouble(Trouble::SignedOut)];
                 }
+                if self.setup.listing {
+                    out.push(self.call("model/list", json!({})));
+                    return vec![];
+                }
                 let mut p = json!({
                     "cwd": self.setup.dir, "ephemeral": true, "approvalPolicy": "never", "sandbox": "read-only",
                     "baseInstructions": self.setup.system, "developerInstructions": "", "environments": [],
@@ -245,16 +255,8 @@ impl Wire for Codex {
             }
             "model/list" => {
                 let list = result.get("data").or(result.get("models"));
-                let models: Vec<(String, String)> = json::array(list)
-                    .into_iter()
-                    .flatten()
-                    .filter(|m| json::boolean(m.get("hidden")) != Some(true))
-                    .filter_map(|m| {
-                        let id = json::string(m.get("model")).or(json::string(m.get("id")))?;
-                        Some((id.to_owned(), json::string(m.get("displayName")).unwrap_or(id).to_owned()))
-                    })
-                    .collect();
-                if models.is_empty() { vec![] } else { vec![Heard::Ready { plan: self.plan.clone(), models }] }
+                let models = crate::chat::models::listed(list);
+                vec![Heard::Ready { plan: self.plan.clone(), models }]
             }
             "turn/start" => {
                 if let Some(turn) = json::string(result.pointer("/turn/id")) {

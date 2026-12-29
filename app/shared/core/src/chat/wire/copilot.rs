@@ -128,9 +128,17 @@ impl Wire for Copilot {
             "auth.getStatus" if json::boolean(result.get("isAuthenticated")) != Some(true) => {
                 vec![Heard::Trouble(Trouble::SignedOut)]
             }
+            "auth.getStatus" if self.setup.listing => {
+                out.push(self.call("models.list", json!({})));
+                vec![]
+            }
+            "models.list" => {
+                let models = crate::chat::models::listed(result.get("models").or(Some(&result)));
+                vec![Heard::Ready { plan: None, models }]
+            }
             "auth.getStatus" => {
                 let model = if self.setup.model.is_empty() { "auto" } else { &self.setup.model };
-                let p = json!({
+                let mut p = json!({
                     "sessionId": self.session, "model": model, "clientName": self.setup.app.to_lowercase(),
                     "systemMessage": { "mode": "replace", "content": self.setup.system },
                     "configDir": self.setup.home, "workingDirectory": self.setup.dir,
@@ -141,6 +149,9 @@ impl Wire for Copilot {
                     "skipEmbeddingRetrieval": true, "envValueMode": "direct", "requestPermission": true,
                     "skills": { "enabled": false }, "mcp": { "servers": {}, "disabledServers": ["github-mcp-server", "githubiq"] },
                 });
+                if !self.setup.thinking.is_empty() {
+                    p["reasoningEffort"] = self.setup.thinking.clone().into();
+                }
                 out.push(self.call("session.create", p));
                 vec![]
             }

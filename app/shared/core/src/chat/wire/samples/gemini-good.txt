@@ -5,7 +5,7 @@
 > {"id":2,"method":"session/new"}
 < {"jsonrpc":"2.0","id":2,"result":{"sessionId":"se-1","models":{"availableModels":[{"modelId":"small","name":"Hydrogen"}],"currentModelId":"big"},"_meta":{"antigravity":{"tier":{"name":"Google AI Pro"}}}}}
 > {"id":3,"method":"session/set_model","params":{"sessionId":"se-1","modelId":"small"}}
-= Ready { plan: Some("Google AI Pro"), models: [("small", "Hydrogen")] }
+= Ready { plan: Some("Google AI Pro"), models: [Model { id: "small", name: "Hydrogen", thinking: [], images: false }] }
 < {"jsonrpc":"2.0","id":3,"result":{}}
 > {"id":4,"method":"session/prompt","params":{"sessionId":"se-1","prompt":[{"type":"text","text":"Hello there"}]}}
 < {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"se-1","update":{"sessionUpdate":"plan","entries":[]}}}
