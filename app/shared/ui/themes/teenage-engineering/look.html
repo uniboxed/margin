@@ -1,0 +1,7 @@
+<!-- part: controls -->
+<!-- (The window's buttons: three small rubber caps, the first the orange one. Their signs come while the pointer is on them.) -->
+<m-window-controls class="window-controls" m-attr:data-front="{{window.focused}}" m-attr:data-full="{{window.full}}">
+  <button class="window-button window-close" m-attr:data-help="{{window.closeLabel}}" m-attr:aria-label="{{window.closeLabel}}" m-action="window.close"><svg viewBox="0 0 14 14" aria-hidden="true"><path class="sign" d="M4.6 4.6l4.8 4.8M9.4 4.6l-4.8 4.8"/></svg></button>
+  <button class="window-button window-min" m-attr:data-help="{{window.minimizeLabel}}" m-attr:aria-label="{{window.minimizeLabel}}" m-action="window.minimize"><svg viewBox="0 0 14 14" aria-hidden="true"><path class="sign" d="M4.2 7h5.6"/></svg></button>
+  <button class="window-button window-full" m-attr:data-help="{{window.fullLabel}}" m-attr:aria-label="{{window.fullLabel}}" m-action="window.fullscreen"><svg viewBox="0 0 14 14" aria-hidden="true"><path class="sign grow" d="M7.6 4.3h2.1v2.1M6.4 9.7H4.3V7.6"/><path class="sign shrink" d="M10 6.2H7.8V4M4 7.8h2.2V10"/></svg></button>
+</m-window-controls>

@@ -1,0 +1,40 @@
+/* The pads: each a dark rubber key in a tile, its number in the corner and a lamp across from it. The lamp is orange for the one
+   in front, pale for one that's open. */
+.teenage-engineering .margin-sidebar .favorites { flex: none; display: grid; grid-template-columns: repeat(var(--fav-cols, 4), minmax(0, 1fr)); grid-auto-rows: var(--k-tile); gap: var(--k-tile-gap); counter-reset: te-fav; }
+.teenage-engineering .margin-sidebar .favorites:has(.favorite-tile:nth-of-type(22)) { overflow-y: auto; max-height: calc(5.5 * (var(--k-tile) + var(--k-tile-gap))); scrollbar-width: none; }
+.teenage-engineering .margin-sidebar .favorite-tile { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center; gap: 9px; min-width: 0; height: var(--k-tile); background: var(--face); box-shadow: var(--tile); color: var(--pad-ink); cursor: default; text-decoration: none; counter-increment: te-fav; }
+.teenage-engineering .margin-sidebar .te-pad { position: absolute; z-index: -1; inset: 4px; border-radius: 5px; background: var(--pad-key); box-shadow: var(--pad-up); pointer-events: none; }
+.teenage-engineering .margin-sidebar .te-pad::before { content: counter(te-fav); position: absolute; top: 3px; left: 6px; color: #d3d1cd; font: 500 10px/12px var(--tech); }
+.teenage-engineering .margin-sidebar .te-pad::after { content: ""; position: absolute; top: 6px; right: 6px; width: 5px; height: 5px; border-radius: 50%; background: #0b0a0c; box-shadow: 0 .5px 0 rgb(255 255 255 / 16%); }
+.teenage-engineering .margin-sidebar .favorite-tile:hover .te-pad { background: var(--pad-hover); }
+.teenage-engineering .margin-sidebar .favorite-tile:active .te-pad { transform: translateY(1px); box-shadow: var(--pad-down); }
+.teenage-engineering .margin-sidebar .favorite-tile:active .avatar { transform: translateY(1px); }
+.teenage-engineering .margin-sidebar .favorite-tile .avatar { flex: none; width: 20px; height: 20px; margin: 4px 0 0; }
+.teenage-engineering .margin-sidebar .favorite-tile .avatar.app { width: 26px; height: 26px; }
+.teenage-engineering .margin-sidebar .favorite-tile .avatar.letter { border-radius: 4px; font-size: 12px; }
+.teenage-engineering .margin-sidebar .favorite-tile.muted .avatar { opacity: .5; }
+.teenage-engineering .margin-sidebar .favorite-tile .look-name { display: none; }
+/* (One by itself has room for its name.) */
+.teenage-engineering .margin-sidebar .favorite-tile:only-of-type { justify-content: flex-start; padding: 0 24px; }
+.teenage-engineering .margin-sidebar .favorite-tile:only-of-type .avatar { margin-top: 0; }
+.teenage-engineering .margin-sidebar .favorite-tile:only-of-type .look-name { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; }
+.teenage-engineering .margin-sidebar .favorite-tile.open .te-pad::after { background: #b9b7b1; }
+.teenage-engineering .margin-sidebar .favorite-tile.active .te-pad { background: light-dark(#1b1a1c, #2c2c30); box-shadow: var(--pad-down); }
+.teenage-engineering .margin-sidebar .favorite-tile.active .te-pad::after { background: var(--on); box-shadow: 0 0 5px var(--on); }
+.teenage-engineering .margin-sidebar .favorite-tile:focus-visible { outline: none; }
+.teenage-engineering .margin-sidebar .favorite-tile:focus-visible .te-pad { outline: var(--focus); outline-offset: 1px; }
+.teenage-engineering .margin-sidebar .favorite-tile .drift-dot { position: absolute; bottom: 8px; left: 10px; width: 6px; height: 2px; background: #dfae4c; }
+/* Playing: its speaker in the lamp's corner. */
+.teenage-engineering .margin-sidebar .favorite-tile > .fav-sound { position: absolute; z-index: 1; top: 4px; right: 4px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border-radius: 0 5px 0 5px; background: var(--plays); color: light-dark(#fff, #06170f); }
+.teenage-engineering .margin-sidebar .favorite-tile > .fav-sound.muted { background: #5a585d; color: #fff; }
+.teenage-engineering .margin-sidebar .favorite-tile > .fav-sound svg.k-i { width: 14px; height: 14px; opacity: 1; }
+.teenage-engineering .margin-sidebar .fav-sound:not(.muted) .k-off, .teenage-engineering .margin-sidebar .fav-sound.muted .k-i:not(.k-off) { display: none; }
+.teenage-engineering .margin-sidebar .favorite-tile > .fav-sound:hover { background: var(--pad-ink); color: #121114; }
+.teenage-engineering .margin-sidebar .favorite-tile > .fav-sound:active { background: var(--on); color: var(--on-ink); }
+.teenage-engineering .margin-sidebar .favorite-tile > .fav-sound:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.teenage-engineering .margin-sidebar .favorites.m-drop-into { outline: 2px solid var(--on); outline-offset: -1px; }
+.teenage-engineering .favorites-drop { display: none; }
+.teenage-engineering:is(.m-drag-tab, .m-drag-pin) .favorites-drop { display: block; position: relative; z-index: 5; flex: none; height: 0; }
+.teenage-engineering .favorites-drop-zone { position: absolute; left: 0; right: 0; top: 0; box-sizing: border-box; height: var(--k-tile); border: 1.5px dashed var(--k-fg); border-radius: 5px; background: var(--face); }
+.teenage-engineering .favorites-drop.m-drop-into .favorites-drop-zone { border: 2px solid var(--on); background: var(--k-active); }
+.teenage-engineering.creating .margin-sidebar .favorites { display: none; }

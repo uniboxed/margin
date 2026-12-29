@@ -1,0 +1,19 @@
+    <!-- The display: the page's name and address in thin letters on black glass, a lamp and the time over them, a scale along the
+         foot whose needle runs while the page loads. A press opens the command bar. -->
+    <div class="address-bar">
+      <button class="address" title="{{address.url}}" aria-label="Search or enter address" m-action="palette.open">
+        <span class="te-status" aria-hidden="true"><span class="te-lamp"></span><time class="te-day" m-clock="date"></time><time class="te-time" m-clock="time"></time></span>
+        <m-if test="address.host">
+          <span class="te-page" aria-hidden="true">{{tab.title}}</span>
+          <span class="host">{{address.host}}</span>
+          <m-else><span class="te-page" aria-hidden="true"><i class="te-caret"></i></span><span class="host hint">Search or enter address</span></m-else>
+        </m-if>
+        <span class="te-scale" aria-hidden="true"><i></i></span>
+      </button>
+      <m-if test="address.host">
+        <span class="address-tools">
+          <button class="address-tool" data-help="Copy URL" aria-label="Copy URL" m-action="tab.copyUrl"><!-- icon: link --><svg class="line-icon addr-link"></svg><!-- icon: check --><svg class="line-icon copy-check"></svg></button>
+          <button class="address-tool site" data-help="Site Boosts" aria-label="Site Boosts" m-action="boost.open"><!-- icon: boost --><svg class="line-icon addr-boost"></svg></button>
+        </span>
+      </m-if>
+    </div>

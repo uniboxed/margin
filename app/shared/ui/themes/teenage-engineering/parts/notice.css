@@ -1,0 +1,20 @@
+/* A notice: a label stuck in the page's top corner, under its toolbar, one corner orange. Never wider than the page. */
+.teenage-engineering .notice { position: fixed; top: calc(var(--card-top) + var(--m-bar-height, 0px) + 12px); right: calc(var(--card-far) + 16px); z-index: 3; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; width: clamp(180px, 100vw - var(--card-left) - var(--card-far) - 28px, 380px); padding: 12px 10px 12px 24px; background: linear-gradient(135deg, var(--on) 13px, transparent 13.5px) var(--k-surface); box-shadow: var(--k-shadow); color: var(--k-fg); font: 420 14px/20px var(--k-font); overflow-wrap: anywhere; pointer-events: auto; -webkit-font-smoothing: antialiased; }
+.teenage-engineering[data-side="right"] .notice { right: auto; left: calc(var(--card-far) + 12px); }
+.teenage-engineering[m-sidebar-fixed] .notice { top: 46px; left: 10px; right: 16px; width: auto; }
+.teenage-engineering .notice .text { padding: 2px 0; text-wrap: pretty; }
+.teenage-engineering .notice button { min-height: 30px; padding: 5px 14px; border-radius: 4px; background: var(--key); box-shadow: var(--up); color: var(--k-fg); font: inherit; font-weight: 500; }
+.teenage-engineering .notice .notice-close { align-self: start; display: grid; place-items: center; width: 24px; min-height: 24px; padding: 0; background: none; box-shadow: none; }
+.teenage-engineering .notice .notice-close svg.k-i { width: 16px; height: 16px; }
+.teenage-engineering .notice .notice-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.teenage-engineering .notice button:hover { background: var(--key-hover); }
+.teenage-engineering .notice .notice-close:hover { background: var(--k-select); color: var(--k-select-fg); }
+.teenage-engineering .notice button:active { background: var(--k-press); box-shadow: var(--down); }
+.teenage-engineering .notice button.primary { background: var(--on); color: var(--on-ink); }
+.teenage-engineering .notice button.primary:hover { background: color-mix(in srgb, var(--on) 88%, #fff); }
+.teenage-engineering .notice button.danger { background: #c22a17; color: #fff; }
+.teenage-engineering .notice button.danger:hover { background: #ad2412; }
+.teenage-engineering .notice button:is(.primary, .danger):active { background: var(--pad-key); color: var(--pad-ink); }
+.teenage-engineering .notice button:focus-visible { outline: var(--focus); outline-offset: 2px; }
+@media (prefers-contrast: more) { .teenage-engineering .notice { outline: 2px solid var(--k-fg); outline-offset: -2px; } }
+@media (prefers-reduced-motion: no-preference) { .teenage-engineering .notice { animation: teenage-engineering-drop 160ms var(--t); } }

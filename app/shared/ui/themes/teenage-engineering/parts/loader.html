@@ -1,0 +1,7 @@
+  <!-- Waiting for an app: two reels of tape turning, the app between them, Margin's words under it. -->
+  <template m-part="page-loader">
+    <div class="opening" role="status">
+      <span class="opening-mark" aria-hidden="true" m-class:with-icon="{{pageLoader.icon}}"><span class="te-big"><svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="42.5"/><circle class="tape" cx="44" cy="44" r="33"/><circle cx="44" cy="44" r="11"/><path d="M44 33V11M53.5 49.5l19 11M34.5 49.5l-19 11"/></svg></span><m-if test="pageLoader.icon"><img class="opening-icon" alt="" m-icon="{{pageLoader.icon}}"></m-if><span class="te-big"><svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="42.5"/><circle class="tape" cx="44" cy="44" r="20"/><circle cx="44" cy="44" r="11"/><path d="M44 33V24M53.5 49.5l7.8 4.5M34.5 49.5l-7.8 4.5"/></svg></span></span>
+      <span class="opening-label">{{pageLoader.label}}</span>
+    </div>
+  </template>

@@ -1,0 +1,27 @@
+/* The space's name: a black label on the tile over its list, its tabs counted on a small display. */
+.teenage-engineering .margin-sidebar .space-title { position: relative; flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 34px; padding: 0 6px 0 10px; background: var(--face); box-shadow: var(--tile); color: var(--k-fg); white-space: nowrap; }
+.teenage-engineering .margin-sidebar .space-title > .emoji { flex: none; font-size: 15px; line-height: 20px; }
+.teenage-engineering .margin-sidebar .space-title.iconless > .emoji { display: none; }
+.teenage-engineering .margin-sidebar .space-title > .title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0 7px 1px; border-radius: 3px; background: var(--k-fg); color: var(--face); font-size: 12.5px; font-weight: 500; line-height: 19px; }
+.teenage-engineering .margin-sidebar .space-title > .title.m-renaming { flex: 1; background: var(--k-field); color: var(--k-fg); }
+.teenage-engineering .margin-sidebar .te-gap { flex: 1; }
+.teenage-engineering .margin-sidebar .te-count { flex: none; box-sizing: border-box; min-width: 30px; padding: 0 6px; border-radius: 2px; background: var(--glass); box-shadow: var(--glass-edge); color: var(--glass-lit); font: 11px/20px var(--seg); text-align: center; counter-reset: te-tabs var(--count, 0); }
+.teenage-engineering .margin-sidebar .te-count::before { content: counter(te-tabs, decimal-leading-zero); }
+.teenage-engineering .margin-sidebar .space-title > button { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0 -6px 0 0; padding: 0; border-radius: 4px; color: var(--k-fg); visibility: hidden; }
+.teenage-engineering .margin-sidebar .space-title > .title-more { margin-right: 0; }
+.teenage-engineering .margin-sidebar .space-title:is(:hover, :focus-within) > button { visibility: visible; }
+.teenage-engineering .margin-sidebar .space-title > button:hover { background: var(--key); box-shadow: var(--up); }
+.teenage-engineering .margin-sidebar .space-title > button:active { background: var(--k-press); box-shadow: var(--down); }
+.teenage-engineering .margin-sidebar .space-title > button:focus-visible { outline: var(--focus); outline-offset: -2px; }
+.teenage-engineering .margin-sidebar :is(.title-chevron, .space-title .title-more) svg.k-i { width: 16px; height: 16px; opacity: 1; }
+.teenage-engineering .margin-sidebar .title-chevron[aria-expanded="false"] svg.k-i { transform: rotate(-90deg); }
+/* Pins folded away: the arrow stays, to say so. */
+.teenage-engineering .margin-sidebar .space-title > .title-chevron[aria-expanded="false"] { visibility: visible; }
+.teenage-engineering .margin-sidebar .space-title > .m-renaming[contenteditable][contenteditable] ~ :is(.te-gap, button) { display: none; }
+.teenage-engineering .margin-sidebar .space-title.m-drop-into { background: var(--k-active); box-shadow: var(--tile), inset 0 0 0 2px var(--on); }
+.teenage-engineering[m-starting] .space-title > .title { color: transparent; background: var(--k-line); }
+.teenage-engineering[m-starting] .te-count { visibility: hidden; }
+@container te (max-width: 220px) { .teenage-engineering .margin-sidebar .space-title:not(:hover, :focus-within) > button:not([aria-expanded="false"]) { display: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .teenage-engineering .margin-sidebar .title-chevron svg.k-i { transition: transform 120ms var(--t); }
+}

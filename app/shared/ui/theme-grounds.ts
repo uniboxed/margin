@@ -135,7 +135,7 @@ const GROUNDS: Record<string, { space: string, draw: Draw }> = {
   vercel: look('#000000', 0, '#fafafa', '#000000'),
   airbnb: look('#ff385c', 0, '#ffffff', '#181818'),
   duolingo: look('#58cc02', 0, '#ffffff', '#131f24'),
-  'teenage-engineering': look('#ff4b14', 0, '#dcdcd8', '#1b1b1c'),
+  'teenage-engineering': look('#ff4b14', 0, '#bdbcb7', '#0b0b0c'),
   raycast: look('#ff6363', 0, '#f3f3f4', '#151517'),
 };
 
