@@ -11,7 +11,8 @@
 .raycast :is(.margin-sidebar, .lib-card) .editor .name { flex: 1; }
 .raycast :is(.margin-sidebar, .lib-card) .editor .swatches { display: flex; flex-wrap: wrap; gap: 4px 0; }
 .raycast :is(.margin-sidebar, .lib-card) .editor .theme-choice { overflow: hidden; text-align: left; white-space: nowrap; text-overflow: ellipsis; }
-.raycast :is(.margin-sidebar, .lib-card) .editor :is(.theme-choice, .emoji):hover { background: var(--k-hover); }
+.raycast :is(.margin-sidebar, .lib-card) .editor .theme-choice[aria-haspopup] { padding-right: 28px; background: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNicgaGVpZ2h0PScxNicgZmlsbD0nbm9uZScgc3Ryb2tlPScjOGU4ZTk2JyBzdHJva2Utd2lkdGg9JzEuNScgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJyBzdHJva2UtbGluZWpvaW49J3JvdW5kJz48cGF0aCBkPSdtNC41IDYuNSAzLjUgMy41IDMuNS0zLjUnLz48L3N2Zz4=) right 7px center / 16px 16px no-repeat; }
+.raycast :is(.margin-sidebar, .lib-card) .editor :is(.theme-choice, .emoji):hover { background-color: var(--k-hover); }
 .raycast :is(.margin-sidebar, .lib-card) .editor .actions { flex-wrap: wrap; gap: 6px; }
 .raycast :is(.margin-sidebar, .lib-card) .editor .actions button { flex: 1 1 auto; min-width: 0; height: 28px; padding: 0 10px; border-radius: 8px; background: var(--k-active); color: var(--k-fg); font: 500 12px/16px var(--k-font); white-space: nowrap; }
 .raycast :is(.margin-sidebar, .lib-card) .editor .actions .spacer { display: none; }

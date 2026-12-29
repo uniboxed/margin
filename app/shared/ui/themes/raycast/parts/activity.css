@@ -25,4 +25,9 @@
   .docked .ui-field:focus-visible { outline: 0; box-shadow: inset 0 0 0 1.500px var(--k-fg); }
   .docked .ui-list { scrollbar-width: none; }
   .docked .ui-foot { padding: 8px 0; }
+  .docked .grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+  .docked .ui-foot { gap: 2px; }
+  .docked .ui-tab { padding: 0 8px; white-space: nowrap; }
+  .docked .empty { margin: 38% 12px 0; }
+  .docked .empty::before { content: ""; display: block; width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 14px; background: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxNiAxNicgZmlsbD0nbm9uZScgc3Ryb2tlPScjZmZmJyBzdHJva2Utd2lkdGg9JzEuNScgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJyBzdHJva2UtbGluZWpvaW49J3JvdW5kJz48cGF0aCBkPSdNMiAxMS41di03QTEuNSAxLjUgMCAwIDEgMy41IDNoMi40bDEuNiAxLjhoNUExLjUgMS41IDAgMCAxIDE0IDYuM3Y1LjJhMS41IDEuNSAwIDAgMS0xLjUgMS41aC05QTEuNSAxLjUgMCAwIDEgMiAxMS41eicvPjwvc3ZnPg==) center / 28px 28px no-repeat, linear-gradient(rgb(255 255 255 / 22%), rgb(255 255 255 / 0%) 55%, rgb(0 0 0 / 18%)), #2f74dd; box-shadow: inset 0 0 0 .5px rgb(255 255 255 / 24%), 0 0 0 .5px rgb(0 0 0 / 24%); }
 }

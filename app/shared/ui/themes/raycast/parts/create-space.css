@@ -1,6 +1,6 @@
 /* Create a Space, in the space's place: Raycast's form (as Create Extension or New Snippet has it): a small gray label over
-   each outlined field, and at the foot its action bar, Create Space in white. */
-.raycast .new-space { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 4px -8px 16px; padding: 0 8px; overflow: hidden auto; scrollbar-width: none; color: var(--k-fg); font: 400 13px/18px var(--k-font); }
+   each outlined field, and the action bar is the form's own: Create Space first, then Cancel. */
+.raycast .new-space { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 4px -8px -42px; padding: 0 8px; container-type: inline-size; overflow: hidden auto; scrollbar-width: none; color: var(--k-fg); font: 400 13px/18px var(--k-font); }
 .raycast .margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
 .raycast .margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
 /* Three extensions' icons. */
@@ -39,14 +39,20 @@
 .raycast :is(.new-space, .editor) .swatch:active::before { transform: scale(.9); }
 .raycast :is(.new-space, .editor) .swatch[aria-checked="true"]::before { box-shadow: 0 0 0 2px var(--rc-ring-in, light-dark(#f4f4f6, #171719)), 0 0 0 4px var(--k-fg); }
 .raycast :is(.new-space, .editor) .swatch:focus-visible { box-shadow: inset var(--focus); }
-.raycast .ns-actions { flex: none; display: flex; flex-direction: row-reverse; gap: 8px; margin-top: auto; padding: 12px 0 0; }
-.raycast .ns-actions button { flex: 1 1 0; min-width: 0; height: 34px; padding: 0 8px; border-radius: 17px; background: var(--rc-pill); box-shadow: var(--rc-pill-edge); color: var(--k-muted); font: 500 12.500px/16px var(--k-font); white-space: nowrap; outline: 0; }
-.raycast .ns-actions .ns-create.ready { background: light-dark(#19191b, #f4f4f6); box-shadow: none; color: light-dark(#ffffff, #19191b); }
-.raycast .ns-actions .ns-create.ready:hover { background: light-dark(#323236, #ffffff); }
-.raycast .ns-actions .ns-cancel { color: var(--k-fg); }
-.raycast .ns-actions .ns-cancel:hover { background: light-dark(#f0f0f2, #2e2e32); }
-.raycast .ns-actions button:active { transform: scale(.98); }
-.raycast .ns-actions button:focus-visible { box-shadow: var(--focus); }
+.arcadia.raycast.creating .margin-sidebar .bar { pointer-events: none; }
+.arcadia.raycast.creating .margin-sidebar .bar .bar-button { pointer-events: auto; }
+.arcadia.raycast.creating .margin-sidebar .rc-pill { display: none; }
+.raycast .ns-actions { flex: none; display: flex; height: 34px; margin: auto 0 0 auto; border-radius: 17px; background: var(--rc-pill); box-shadow: var(--rc-pill-edge); }
+.raycast .ns-actions button { position: relative; flex: 0 1 auto; min-width: 0; height: 34px; padding: 0 13px; background: none; color: var(--k-muted); font: 500 12px/16px var(--k-font); white-space: nowrap; outline: 0; }
+.raycast .ns-actions button::before { content: ""; position: absolute; z-index: -1; inset: 4px 3px; border-radius: 13px; }
+.raycast .ns-actions { isolation: isolate; }
+.raycast .ns-actions .ns-cancel::after { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background: var(--k-line); }
+.raycast .ns-actions :is(.ns-create.ready, .ns-cancel:hover) { color: var(--k-fg); }
+.raycast .ns-actions :is(.ns-create.ready, .ns-cancel):hover::before { background: var(--k-hover); }
+.raycast .ns-actions :is(.ns-create.ready, .ns-cancel):active::before { background: var(--k-press); }
+.raycast .ns-actions button:focus-visible::before { box-shadow: var(--focus); }
+/* (Narrow: over the round buttons, the whole row.) */
+@container (max-width: 250px) { .raycast .ns-actions { width: 100%; margin-bottom: 42px; } .raycast .ns-actions button { flex: 1 1 auto; padding: 0 4px; } }
 /* A pull past the last space: a round button with a plus comes in from the edge, white once letting go makes a space. */
 .raycast .pull-new { display: none; position: absolute; z-index: 5; inset: 0; overflow: hidden; pointer-events: none; }
 .raycast .margin-sidebar:is([m-pull], [m-pull-leaving]) .pull-new { display: block; }
@@ -65,4 +71,4 @@
 .arcadia.raycast[data-side="right"] .pull-button { right: auto; left: -44px; transform: translateX(min(64px, var(--m-pull, 0px) * 2.4)); }
 .arcadia.raycast[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-button { transform: none; }
 @media (max-height: 640px) { .raycast .ns-art { margin: 8px 0; } }
-@media (prefers-reduced-motion: reduce) { .raycast .pull-new *, .raycast .ns-actions button { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .raycast .pull-new * { transition: none !important; } }

@@ -1,6 +1,6 @@
 /* The Library: the sidebar's window, wider. Its sections in a panel set into it, each with its extension icon; beside them a
    search in a line of its own and one list. */
-.raycast .library { --lib-split: 164px; position: absolute; z-index: 0; top: 0; left: 0; bottom: 0; width: var(--library-panel, var(--library-width)); background: none; color: var(--k-fg); font: 500 13px/18px var(--k-font); --m-swipe-feel: dia; transform: translateX(calc((var(--lib-p) - 1) * 100%)); -webkit-font-smoothing: antialiased; }
+.raycast .library { --lib-split: 168px; position: absolute; z-index: 0; top: 0; left: 0; bottom: 0; width: var(--library-panel, var(--library-width)); background: none; color: var(--k-fg); font: 500 13px/18px var(--k-font); --m-swipe-feel: dia; transform: translateX(calc((var(--lib-p) - 1) * 100%)); -webkit-font-smoothing: antialiased; }
 .arcadia.raycast:not(.library-open, [m-library-swipe]) .library { visibility: hidden; }
 .arcadia.raycast:is([data-sidebar="hidden"], [data-sidebar="peek"]) .library { display: none; }
 /* (Where a drag moves the window is the sidebar's own row, under the Library: lifted over its buttons and its field.) */
@@ -9,8 +9,8 @@
 .raycast .library > .window-controls { display: var(--library-buttons, flex); position: absolute; z-index: 1; top: var(--buttons-top); left: calc(var(--pad) + 4px); width: 60px; margin: 0; }
 .arcadia.raycast:not(.library-wide, [data-side="right"]) .library > .window-controls { transform: translateX(calc((1 - var(--lib-p)) * var(--library-width))); }
 /* Its sections. */
-.raycast .lib-rail { box-sizing: border-box; position: absolute; left: 16px; top: 16px; bottom: 16px; width: 140px; display: flex; flex-direction: column; gap: 0; padding: 38px 6px 50px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 13px; background: linear-gradient(160deg, light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 7.5%)), light-dark(rgb(0 0 0 / 2%), rgb(255 255 255 / 3%)) 70%); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 9%), rgb(255 255 255 / 11%)); }
-.raycast .library .lib-section { position: relative; flex: 0 0 34px; display: flex; align-items: center; gap: 9px; width: 100%; padding: 0 7px; border-radius: 8px; background: none; color: var(--k-fg); font: inherit; text-align: left; outline: 0; }
+.raycast .lib-rail { box-sizing: border-box; position: absolute; left: 16px; top: 16px; bottom: 16px; width: 144px; display: flex; flex-direction: column; gap: 0; padding: 38px 6px 50px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 13px; background: linear-gradient(160deg, light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 7.5%)), light-dark(rgb(0 0 0 / 2%), rgb(255 255 255 / 3%)) 70%); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 9%), rgb(255 255 255 / 11%)); }
+.raycast .library .lib-section { position: relative; flex: 0 0 34px; display: flex; align-items: center; gap: 9px; width: 100%; padding: 0 4px 0 7px; border-radius: 8px; background: none; color: var(--k-fg); font: inherit; text-align: left; outline: 0; }
 .raycast .lib-tile { --tile: #63636c; flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5.500px; background: linear-gradient(rgb(255 255 255 / 24%), rgb(255 255 255 / 0%) 55%, rgb(0 0 0 / 16%)), var(--tile); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / 20%), 0 0 0 .5px rgb(0 0 0 / 22%); color: #ffffff; }
 .arcadia.raycast .library .lib-tile svg.li { width: 14px; height: 14px; opacity: 1; color: #ffffff; }
 .raycast :is(.lib-section, .lib-empty)[data-icon="easels"] { --tile-own: #c9542a; }
@@ -52,7 +52,7 @@
 .raycast .lib-range.active { background: var(--k-active); color: var(--k-fg); }
 .raycast :is(.lib-filter, .lib-range):active { background: var(--k-press); }
 .raycast :is(.lib-further, .lib-filter, .lib-range, .lib-tool, .lc-open, .lc-edit, .lc-clear, .lc-more):focus-visible { outline: 0; box-shadow: inset var(--focus); }
-.raycast .lib-list { flex: 1; min-height: 0; margin: 0 -8px; padding: 0 0 12px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 9px; }
+.raycast .lib-list { flex: 1; min-height: 0; margin: 0 -8px -9px; padding: 0 0 24px; -webkit-mask: linear-gradient(#000 calc(100% - 44px), transparent calc(100% - 4px)); mask: linear-gradient(#000 calc(100% - 44px), transparent calc(100% - 4px)); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 9px; }
 .raycast .lib-day { box-sizing: border-box; height: 32px; margin: 0; padding: 10px 9px 0; color: var(--k-muted); font: 500 11.500px/16px var(--k-font); }
 .raycast .lib-row { display: flex; align-items: center; height: 46px; padding: 0 6px 0 0; border-radius: 9px; }
 .raycast .lib-link { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 11px; padding: 0 8px 0 9px; border-radius: 9px; color: inherit; outline: 0; }

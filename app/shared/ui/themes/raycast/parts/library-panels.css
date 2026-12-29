@@ -21,7 +21,7 @@
   .ui-tool { min-width: 26px; height: 26px; padding: 0 5px; }
   .ui-foot { gap: 7px; padding: 0 0 8px; border: 0; }
   .ui-foot .ui-button { min-width: 0; }
-  .empty svg { width: 52px; height: 52px; margin-bottom: 8px; padding: 13px; border-radius: 14px; background: linear-gradient(rgb(255 255 255 / 22%), rgb(255 255 255 / 0%) 55%, rgb(0 0 0 / 18%)), #c9542a; box-shadow: inset 0 0 0 .5px rgb(255 255 255 / 24%), 0 0 0 .5px rgb(0 0 0 / 24%); color: #ffffff; opacity: 1; }
+  .empty svg { width: 52px; height: 52px; margin-bottom: 8px; padding: 13px; border-radius: 14px; background: linear-gradient(rgb(255 255 255 / 22%), rgb(255 255 255 / 0%) 55%, rgb(0 0 0 / 18%)), #63636c; box-shadow: inset 0 0 0 .5px rgb(255 255 255 / 24%), 0 0 0 .5px rgb(0 0 0 / 24%); color: #ffffff; opacity: 1; }
   .empty strong { font: 600 14px/20px var(--k-font); }
   .empty small { color: var(--k-muted); font: 400 13px/18px var(--k-font); opacity: 1; }
 }

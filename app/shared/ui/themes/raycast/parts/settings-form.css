@@ -36,7 +36,7 @@
 .raycast .settings-form input.color { -webkit-appearance: none; appearance: none; flex: none; width: 44px; height: 26px; margin: 0; padding: 3px; border: 0; border-radius: 8px; background: none; box-shadow: inset 0 0 0 1px var(--rc-cap-line); }
 .raycast .settings-form input.color::-webkit-color-swatch-wrapper { padding: 0; }
 .raycast .settings-form input.color::-webkit-color-swatch { border: 0; border-radius: 5px; }
-.raycast .settings-form select { -webkit-appearance: none; appearance: none; max-width: min(230px, 48%); padding-right: 27px; background: linear-gradient(45deg, transparent 47%, currentColor 47% 60%, transparent 60%) right 13px top 11.500px / 5px 5px no-repeat, linear-gradient(-45deg, transparent 47%, currentColor 47% 60%, transparent 60%) right 9px top 11.500px / 5px 5px no-repeat; text-overflow: ellipsis; }
+.arcadia.raycast .settings-form select { -webkit-appearance: none; appearance: none; max-width: min(230px, 48%); padding-right: 28px; background: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNicgaGVpZ2h0PScxNicgZmlsbD0nbm9uZScgc3Ryb2tlPScjOGU4ZTk2JyBzdHJva2Utd2lkdGg9JzEuNScgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJyBzdHJva2UtbGluZWpvaW49J3JvdW5kJz48cGF0aCBkPSdtNC41IDYuNSAzLjUgMy41IDMuNS0zLjUnLz48L3N2Zz4=) right 7px center / 16px 16px no-repeat; text-overflow: ellipsis; }
 .raycast .settings-form select:active { background-color: var(--k-press); }
 .raycast .settings-form select option { background: var(--k-surface); color: var(--k-surface-fg); }
 .raycast .settings-form :is(input, select, textarea):focus-visible, .raycast .settings-form input.shortcut.recording { outline: 0; box-shadow: inset 0 0 0 1.500px var(--k-surface-fg); }
