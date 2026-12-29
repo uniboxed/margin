@@ -1,6 +1,7 @@
-/* The live tiles, four small ones across (as high as they're wide, in a sidebar 264 wide --k-tile): the first is a medium one (two by two), and the last takes the room its row has
-   left, so the block always ends straight. A tile's color is its own; the first has the space's. */
-.metro .margin-sidebar .favorites { --side: calc(var(--k-tile) + min(29px, (var(--width) - 264px) / 4)); flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: var(--side); gap: var(--k-tile-gap); margin: 0 0 var(--k-fav-end); container-type: inline-size; }
+/* The live tiles, four small ones across (as high as they're wide, in a sidebar 264 wide --k-tile). Beside the page the first is a
+   medium one (two by two), and the last takes the room its row has left, so the block always ends straight. A tile's color
+   is its own; the first has the space's. */
+.metro .margin-sidebar .favorites { --side: calc(var(--k-tile) + min(29px, (var(--width) - 264px) / 4)); flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: var(--side); gap: var(--k-tile-gap); margin: 0 0 var(--k-fav-end); container: tiles / inline-size; }
 .metro .margin-sidebar .favorites:has(.favorite-tile:nth-of-type(22)) { overflow-y: auto; max-height: calc(6.5 * (var(--side) + var(--k-tile-gap))); scrollbar-width: none; }
 .metro .margin-sidebar .favorite-tile { position: relative; display: grid; place-items: center; min-width: 0; background: var(--tile); color: #fff; cursor: default; text-decoration: none; --tile: #0050ef; }
 .metro .margin-sidebar .favorite-tile:nth-of-type(7n+1) { --tile: var(--fill); }
@@ -10,8 +11,8 @@
 .metro .margin-sidebar .favorite-tile:nth-of-type(7n+5) { --tile: #6a00ff; }
 .metro .margin-sidebar .favorite-tile:nth-of-type(7n+6) { --tile: #007674; }
 .metro .margin-sidebar .favorite-tile:hover { background: color-mix(in srgb, var(--tile) 86%, #000); }
-.metro .margin-sidebar .favorite-tile .avatar, .metro .margin-sidebar .favorite-tile .avatar.app { width: 26px; height: 26px; margin: 0; border-radius: 0; }
-.metro .margin-sidebar .favorite-tile .avatar.letter { background: none; color: #fff; font-size: 26px; font-weight: 300; line-height: 1; }
+.metro .margin-sidebar .favorite-tile .avatar, .metro .margin-sidebar .favorite-tile .avatar.app { width: 22px; height: 22px; margin: 0; border-radius: 0; }
+.metro .margin-sidebar .favorite-tile .avatar.letter { background: none; color: #fff; font-size: 22px; font-weight: 300; line-height: 1; }
 .metro .margin-sidebar .favorite-tile.muted .avatar { opacity: .6; }
 /* The one in front has a frame of the page's own ink; one that's open a white corner. */
 .metro .margin-sidebar .favorite-tile.active { box-shadow: 0 0 0 3px var(--fg); }
@@ -29,35 +30,33 @@
 .metro .margin-sidebar .favorite-tile:has(> .fav-sound) > .avatar { translate: 0 6px; }
 /* Wide enough for its word: under the icon, at the left. */
 .metro .margin-sidebar .favorite-tile .look-name { position: absolute; left: 8px; right: 6px; bottom: 5px; font-size: 13px; font-weight: 400; line-height: 1.308; text-transform: lowercase; }
-.metro .margin-sidebar .favorite-tile:nth-of-type(1) { grid-area: span 2 / span 2; }
-.metro .margin-sidebar .favorite-tile:nth-of-type(1) .look-name { display: block; }
-.metro .margin-sidebar .favorite-tile:nth-of-type(1) :is(.avatar, .avatar.app) { width: 48px; height: 48px; }
-.metro .margin-sidebar .favorite-tile:nth-of-type(1) .avatar.letter { font-size: 48px; }
-.metro .margin-sidebar .favorite-tile:nth-of-type(1):last-of-type { grid-area: span 1 / span 4; }
-.metro .margin-sidebar .favorite-tile:nth-of-type(2):last-of-type { grid-area: span 2 / span 2; }
-.metro .margin-sidebar .favorite-tile:nth-of-type(2):nth-last-of-type(2), .metro .margin-sidebar .favorite-tile:nth-of-type(3):last-of-type, .metro .margin-sidebar .favorite-tile:nth-of-type(4):last-of-type,
-.metro .margin-sidebar .favorite-tile:nth-of-type(4n+8):last-of-type, .metro .margin-sidebar .favorite-tile:nth-of-type(4n+7):last-of-type, .metro .margin-sidebar .favorite-tile:nth-of-type(4n+6):nth-last-of-type(2) { grid-column: span 2; }
-.metro .margin-sidebar .favorite-tile:nth-of-type(4n+6):last-of-type { grid-column: span 4; }
-/* (A wide one: the icon at the left, the word beside it.) */
-@container (min-width: 173px) {
+/* (In a narrower one, small ones alone, as they'd be too small to hold a word.) */
+@container tiles (min-width: 173px) {
+  .metro .margin-sidebar .favorite-tile .avatar, .metro .margin-sidebar .favorite-tile .avatar.app { width: 26px; height: 26px; }
+  .metro .margin-sidebar .favorite-tile .avatar.letter { font-size: 26px; }
+  .metro .margin-sidebar .favorite-tile:nth-of-type(1) { grid-area: span 2 / span 2; }
+  .metro .margin-sidebar .favorite-tile:nth-of-type(1) .look-name { display: block; }
+  .metro .margin-sidebar .favorite-tile:nth-of-type(1) :is(.avatar, .avatar.app) { width: 48px; height: 48px; }
+  .metro .margin-sidebar .favorite-tile:nth-of-type(1) .avatar.letter { font-size: 48px; }
+  .metro .margin-sidebar .favorite-tile:nth-of-type(1):last-of-type { grid-area: span 1 / span 4; }
+  .metro .margin-sidebar .favorite-tile:nth-of-type(2):last-of-type { grid-area: span 2 / span 2; }
+  .metro .margin-sidebar .favorite-tile:nth-of-type(2):nth-last-of-type(2), .metro .margin-sidebar .favorite-tile:nth-of-type(3):last-of-type, .metro .margin-sidebar .favorite-tile:nth-of-type(4):last-of-type,
+  .metro .margin-sidebar .favorite-tile:nth-of-type(4n+8):last-of-type, .metro .margin-sidebar .favorite-tile:nth-of-type(4n+7):last-of-type, .metro .margin-sidebar .favorite-tile:nth-of-type(4n+6):nth-last-of-type(2) { grid-column: span 2; }
+  .metro .margin-sidebar .favorite-tile:nth-of-type(4n+6):last-of-type { grid-column: span 4; }
+  /* (A wide one: the icon at the left, the word beside it.) */
   .metro .margin-sidebar .favorite-tile:last-of-type:is(:nth-of-type(1), :nth-of-type(3), :nth-of-type(4), :nth-of-type(4n+6), :nth-of-type(4n+7), :nth-of-type(4n+8)) { display: flex; justify-content: flex-start; gap: 8px; padding: 0 8px; }
   .metro .margin-sidebar .favorite-tile:last-of-type:is(:nth-of-type(1), :nth-of-type(3), :nth-of-type(4), :nth-of-type(4n+6), :nth-of-type(4n+7), :nth-of-type(4n+8)) .look-name { display: block; position: static; }
-}
-.metro .margin-sidebar .favorite-tile:nth-of-type(1):last-of-type :is(.avatar, .avatar.app) { width: 26px; height: 26px; }
-.metro .margin-sidebar .favorite-tile:nth-of-type(2):last-of-type .look-name { display: block; }
-/* A narrow sidebar: small ones alone, four across, as they'd be too small to hold a word. */
-@container (max-width: 172px) {
-  .metro .margin-sidebar .favorite-tile:nth-of-type(n):nth-of-type(n) { grid-area: auto; display: grid; padding: 0; }
-  .metro .margin-sidebar .favorite-tile:nth-of-type(n):nth-of-type(n) .look-name { display: none; }
-  .metro .margin-sidebar .favorite-tile:nth-of-type(n):nth-of-type(n) :is(.avatar, .avatar.app) { width: 22px; height: 22px; margin: 0; }
-  .metro .margin-sidebar .favorite-tile:nth-of-type(n):nth-of-type(n) .avatar.letter { font-size: 22px; }
+  .metro .margin-sidebar .favorite-tile:nth-of-type(1):last-of-type :is(.avatar, .avatar.app) { width: 26px; height: 26px; }
+  .metro .margin-sidebar .favorite-tile:nth-of-type(2):last-of-type .look-name { display: block; }
 }
 /* A wide one has room for every word. */
-@container (min-width: 380px) {
+@container tiles (min-width: 380px) {
   .metro .margin-sidebar .favorite-tile .look-name { display: block; }
   .metro .margin-sidebar .favorite-tile :is(.avatar, .avatar.app) { margin-bottom: 12px; }
   .metro .margin-sidebar .favorite-tile:is(:nth-of-type(1), :last-of-type) :is(.avatar, .avatar.app) { margin-bottom: 0; }
 }
+/* Out over the page small ones alone as well, in one row while they fit (six in a sidebar of 264): the list has the room. */
+.metro:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar .favorites { --side: 38px; container-name: none; grid-template-columns: repeat(auto-fit, minmax(32px, 1fr)); }
 @media (prefers-reduced-motion: no-preference) {
   .metro .margin-sidebar .favorite-tile { transition: transform 220ms var(--metro-out); }
   .metro .margin-sidebar .favorite-tile:active { transform: perspective(320px) rotateX(-9deg) rotateY(7deg) scale(.96); transition-duration: 60ms; }

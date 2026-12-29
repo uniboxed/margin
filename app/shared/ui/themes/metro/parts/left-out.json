@@ -30,7 +30,6 @@
     "[m-page-toolbar]": "the bar over the page hides the address and the arrows itself; nothing here moves for it"
   },
   "favorites": {
-    "[data-sidebar]": "the tiles are the same with the sidebar out over the page",
     "[m-page-toolbar]": "the bar over the page hides the address and the arrows itself; nothing here moves for it"
   },
   "library": {
