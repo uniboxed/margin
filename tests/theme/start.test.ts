@@ -65,6 +65,11 @@ for (const [engine, api] of enginesInScope([['webkit', webkit], ['chromium', chr
     try {
       const { page, stage, key, reply, name, capture } = await open(browser, 'arcadia', 'light');
       await capture('where');
+      await reply({ ...sources, busy: true, reading: 'arc' });
+      await key('row-chrome').press('Enter');
+      assert.equal(await page.locator('[data-start] .inside').count(), 0, 'another window already started a read');
+      await reply({ step: 'stopped' });
+      await key('row-arc').focus();
       const last = () => page.evaluate(() => (window as any).requests.at(-1));
       const press = (key: string) => page.keyboard.press(key);
       await press('ArrowDown');

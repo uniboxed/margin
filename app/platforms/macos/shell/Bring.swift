@@ -32,10 +32,14 @@ final class Bring {
     var again: (() -> Void)?
     private let libraryFolder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library", isDirectory: true)
 
-    private func tell(_ shell: Shell, _ msg: JSONObject, _ window: Int?) {
+    private func tell(_ shell: Shell, _ msg: JSONObject, _ window: Int?, except: Int? = nil) {
         guard let text = jsonString(msg) else { return }
-        if let window { shell.marginWindows?.controllers.first { $0.id == window }?.push(text, kept: false) }
-        else { shell.marginWindows?.tell(text) }
+        // A read and its result belong to the app. Only the window asking for the list or details
+        // needs its reply. Never keep a reading (which can include titles) in the window's history.
+        let local = ["sources", "left", "failed"].contains(msg["step"] as? String ?? "")
+        for c in shell.marginWindows?.controllers ?? [] where c.isReady && c.id != except && (!local || window == nil || c.id == window) {
+            c.push(text, kept: false)
+        }
     }
     private func stop(_ lib: Library) {
         generation += 1
@@ -98,6 +102,7 @@ final class Bring {
         }
         var answer: JSONObject = ["type": "import", "step": "sources", "rows": rows, "busy": busy != nil,
             "mark": shell.library.startMark, "opensIn": preferred(shell), "older": ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27]
+        answer["reading"] = busy
         answer["just"] = just
         answer["login"] = login?()
         tell(shell, answer, window)
@@ -110,12 +115,15 @@ final class Bring {
         if name == "import.sources" { return sources(shell, window) }
         if name == "start.check" { shell.hostedSettings?.readBrowserSetup(); return }
         if name == "import.stop" || name == "start.close" {
-            if owner == nil || window == owner || window == nil { stop(lib) }
+            if name == "import.stop" || owner == nil || window == owner || window == nil { stop(lib) }
             if name == "start.close" { lib.bring("mark", ["action": name]); just = nil }
             else { tell(shell, ["type": "import", "step": "stopped"], window) }
             return
         }
-        guard busy == nil else { return fail("busy") }
+        if let busy {
+            tell(shell, ["type": "import", "step": "looking", "from": busy], window)
+            return
+        }
         if name.hasPrefix("start.") {
             switch name {
             case "start.empty":
@@ -179,6 +187,7 @@ final class Bring {
                     }
                     guard html || picked.standardizedFileURL.path == target.standardizedFileURL.path else {
                         self.stop(lib)
+                        self.tell(shell, ["type": "import", "step": "stopped"], window, except: window)
                         return fail("wrongFolder")
                     }
                     start(picked)
@@ -212,8 +221,10 @@ final class Bring {
             } catch {
                 msg = ["type": "import", "step": "failed", "from": id, "why": (error as? BringIssue)?.rawValue ?? "broken"]
             }
-            if msg["step"] as? String == "failed" { self.stop(shell.library) }
-            else {
+            if msg["step"] as? String == "failed" {
+                self.stop(shell.library)
+                self.tell(shell, ["type": "import", "step": "stopped"], window, except: window)
+            } else {
                 self.expiry = Task { [weak self, weak shell] in
                     try? await Task.sleep(for: .seconds(600))
                     guard !Task.isCancelled, let self, let shell, self.generation == serial else { return }

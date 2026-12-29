@@ -131,9 +131,14 @@ export function startPage(rt: Rt, root: ShadowRoot, view?: View, blocked?: { bro
         k.opens ??= msg.opensIn;
         if (k.view !== 'import' && msg.just !== undefined) k.just = msg.just;
         if (!msg.busy) k.busy = k.since = undefined;
+        else if (msg.reading) {
+          k.from = k.busy = msg.reading;
+          k.since ??= win.performance.now();
+          delayed();
+        }
         break;
       case 'looking':
-        k.busy = msg.from;
+        k.from = k.busy = msg.from;
         k.since ??= win.performance.now();
         delayed();
         return;
