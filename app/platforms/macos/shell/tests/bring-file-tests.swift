@@ -10,7 +10,13 @@ func bringFileTests() {
         check("Set Up uses the name of this version’s page", SystemSettings.name(for: version) == expected)
     }
     let fm = FileManager.default
-    let temp = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+    // Foundation can shorten /private/var to /var, a link the reader rightly refuses.
+    guard let path = realpath(fm.temporaryDirectory.path, nil) else {
+        check("The temporary folder has a physical path", false)
+        return
+    }
+    defer { free(path) }
+    let temp = URL(fileURLWithPath: String(cString: path), isDirectory: true).appendingPathComponent(UUID().uuidString)
     defer { try? fm.removeItem(at: temp) }
     do {
         let root = temp.appendingPathComponent("Example")
