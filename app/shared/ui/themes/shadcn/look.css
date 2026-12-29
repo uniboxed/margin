@@ -106,6 +106,10 @@
     --primary: light-dark(oklch(from var(--accent) min(l, calc(.55 - c * .2)) c h), oklch(from var(--accent) max(l, .68, calc(.92 - c * 4)) min(c, .16) h));
     --on-primary: light-dark(#ffffff, #171717);
   }
+  /* (The badge of the space sliding in is its own from the start.) */
+  .arcadia.shadcn .margin-sidebar :is(.m-swipe-ghost, .m-space-coming) {
+    --primary: light-dark(oklch(from var(--accent) min(l, calc(.55 - c * .2)) c h), oklch(from var(--accent) max(l, .68, calc(.92 - c * 4)) min(c, .16) h));
+  }
 }
 @media (prefers-contrast: more) {
   .arcadia.shadcn { --ring-soft: var(--ring); --xs: 0 0 0 0 transparent; }

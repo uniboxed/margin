@@ -38,12 +38,14 @@ export const holdClock = (page: Page) => page.evaluate(() => {
       now = Math.max(now, next[1].at);
       due.delete(next[0]);
       next[1].fn();
+      hold();
       await turn();
     }
     now = to;
     const run = frames;
     frames = [];
     for (const [, fn] of run) fn(now);
+    hold(); // (begun by one of those: a busy Mac's next turn can be longer than the whole slide)
     await turn();
     hold();
   };

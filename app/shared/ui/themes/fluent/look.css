@@ -124,6 +124,8 @@
   content: ""; opacity: var(--k-ground); position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none;
   background: radial-gradient(farthest-side at var(--mica-x) 0%, color-mix(in srgb, var(--space-shown) 15%, transparent), transparent), radial-gradient(farthest-side at var(--mica-far) 100%, color-mix(in srgb, oklch(from var(--space-shown) l c calc(h + 55)) 11%, transparent), transparent);
 }
+/* (Its ground drawn by Margin in a slide: the wash turns with the rest of the window, half way.) */
+.arcadia.fluent[m-space-blend-drawn][m-space-blend-past] :is(.card-edge, .margin-sidebar)::before { --space-shown: var(--space-to); }
 .arcadia.fluent:not([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar::before {
   left: var(--k-x); right: auto; width: 100vw; --over: max(var(--width), var(--library-width) * var(--lib-p)); --cut: var(--over);
   clip-path: polygon(0 0, 100% 0, 100% var(--k-top), var(--cut) var(--k-top), var(--cut) calc(100% - var(--k-foot)), 100% calc(100% - var(--k-foot)), 100% 100%, 0 100%);

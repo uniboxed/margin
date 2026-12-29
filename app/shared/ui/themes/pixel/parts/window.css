@@ -23,6 +23,8 @@
 .pixel .px-hills { position: absolute; left: 0; bottom: 0; width: 512px; height: 88px; shape-rendering: crispEdges; }
 .pixel .px-far { fill: color-mix(in srgb, var(--space-shown) 16%, var(--frame)); }
 .pixel .px-near { fill: color-mix(in srgb, var(--space-shown) 30%, var(--frame)); }
+/* (The ground drawn by Margin in a slide: the hills turn with the rest of the window, half way.) */
+.pixel[m-space-blend-drawn][m-space-blend-past] :is(.px-far, .px-near) { --space-shown: var(--space-to); --frame: var(--frame-to); }
 
 .pixel .page-loader { display: grid; place-items: center; overflow: hidden; background: var(--load-bg); opacity: 0; visibility: hidden; pointer-events: none; }
 .pixel:is([m-page-state="loading"], [m-starting][m-page-state="empty"]) .page-loader { opacity: 1; visibility: visible; pointer-events: auto; }
