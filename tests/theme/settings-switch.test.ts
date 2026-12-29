@@ -16,7 +16,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       const state = stored(true);
       Object.assign(state.settings, { browserSetup: { chosen: 'safari', browsers: [
         { id: 'safari', name: 'Safari', installed: true },
-        { id: 'chrome', name: 'Google Chrome', short: 'Chrome', installed: true, extension: 'off', hostFile: 'missing' },
+        { id: 'chrome', name: 'Google Chrome', short: 'Chrome', installed: true, extension: 'off', hostFile: 'ok', way: 'folder' },
       ] } });
       await page.evaluate(({ state, theme }) => {
         const w = window as any;
@@ -28,12 +28,12 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         w.send('pageState', { state: 'empty' });
       }, { state, theme: work });
       const form = page.locator('.settings-page');
-      await form.locator('.settings-category[data-category="browser"]').click({ timeout: 5000 });
-      await form.getByRole('button', { name: /Show the Step/ }).click({ timeout: 5000 });
-      assert.match((await form.textContent())!, /To use Google Chrome/);
+      await form.locator('.settings-category[data-category="browsing"]').click({ timeout: 5000 });
+      await form.getByRole('button', { name: /Set Up.*Chrome/ }).click({ timeout: 5000 });
+      assert.match((await form.textContent())!, /Open Both/);
       await page.evaluate((theme) => (window as any).send('theme', { theme }), home);
       await page.waitForFunction((id) => (window as any).marginApp.stats().themeDrawn === id, home.id, { timeout: 5000 });
-      assert.match((await form.textContent())!, /To use Google Chrome/);
+      assert.match((await form.textContent())!, /Open Both/);
       assert.equal(await form.locator('select').first().inputValue(), 'safari');
     } finally { await browser.close(); }
   });
@@ -61,7 +61,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       assert.equal(website.background, 'rgb(24, 32, 48)');
       assert.ok(website.buttons.includes('personal') && !website.buttons.includes('office'));
       const destination = stored(true);
-      Object.assign(destination.settings, { instantHighlights: true });
+      Object.assign(destination.settings, { instantHighlights: true, frameWhenHidden: true });
+      Object.assign(destination.spaces[0], { browser: 'chrome' }); // Sites that stay open applies to a browser with a window per page.
       const begin = (late: boolean) => page.evaluate(({ state, theme, late }) => {
         const w = window as any;
         w.marginApp.setMotion(false);
@@ -95,13 +96,14 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       assert.notEqual(website.face, settings.face);
       assert.equal(settings.corner, '0px');
       assert.equal(settings.height, 32);
-      assert.match(await form.textContent() ?? '', /This space uses 8-Bit\./);
+      assert.match(await form.textContent() ?? '', /8-Bit, in this space\./);
       assert.equal(await page.evaluate(() => (window as any).marginApp.stats().themeAfterSwipe), work.id);
       // A real edit during the slide belongs to the target, even if its
       // theme and website are superseded before the sidebar lands.
-      await form.getByLabel('Instant highlights').uncheck({ timeout: 2000 });
+      await form.locator('.settings-category[data-category="appearance"]').click({ timeout: 3000 });
+      await form.getByLabel('Frame around the page').uncheck({ timeout: 2000 });
       assert.deepEqual(await page.evaluate(() => (window as any).requests.filter((m: any) => m.type === 'updateSettings').splice(0).map((m: any) => m.payload.patch)),
-        [{ instantHighlights: false }]);
+        [{ frameWhenHidden: false }]);
       await page.evaluate(() => { (window as any).requests.length = 0; });
       await page.evaluate(({ state, theme }) => {
         const w = window as any;

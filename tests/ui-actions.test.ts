@@ -158,6 +158,18 @@ test('the mapping: with the sidebar open over the page (peek), a switch keeps it
   assert.deepEqual(req('tab.pin', 12, peek).payload, { tabId: 12 }, 'not for what shows no other page');
 });
 
+test('the command bar offers up to three individual settings outside a site or Actions search', () => {
+  const settings = (query: string, site?: string) =>
+    paletteItems(state, { windowId: W, palette: { open: true, query, site } }, { os: 'mac', app: true, features: { appSearch: true } })
+      .filter(item => item.id.startsWith('setting:'));
+  const [first] = settings('where did my tab go');
+  assert.equal(first.id, 'setting:archiveAfterHours');
+  assert.deepEqual(first.action.run, [{ name: 'settings.show', arg: { id: 'archiveAfterHours' } }]);
+  assert.ok(settings('tab').length <= 3);
+  for (const site of ['actions', 'news.example']) assert.deepEqual(settings('tab', site), []);
+  assert.deepEqual(settings('ta'), []);
+});
+
 test('palette.run: the row\'s own request, as shared/search.ts made it', () => {
   const pui = { windowId: W, tabId: null, palette: { open: true, query: '' } };
   const items = paletteItems(state, pui, {});
@@ -265,7 +277,7 @@ test('menu items, swatches and menus a button opens are checked too', () => {
 });
 
 test('only behaviors and menus run two-value actions and space.delete; a theme\'s click never does', () => {
-  assert.deepEqual([...BEHAVIOR_ONLY].sort(), ['archive.clear', 'editor.profile', 'favorite.addAt', 'favorite.addPinAt', 'favorite.move', 'favorite.pinAt', 'favorite.setTitle', 'favorite.toTabsAt', 'folder.move', 'folder.moveToSpace', 'folder.nest', 'folder.setIcon', 'folder.setName', 'newSpace.profile', 'pin.move', 'pin.moveToSpace', 'pin.setTitle', 'pin.toTabsAt', 'space.delete', 'space.move', 'space.setBackground', 'space.setName', 'space.setProfile', 'space.setTheme', 'space.update', 'split.arrange', 'split.drop', 'split.dropFavorite', 'split.dropPin', 'split.resize', 'split.swapPanes', 'tab.ask', 'tab.move', 'tab.moveToSpace', 'tab.nest', 'tab.pinAt', 'tab.setTitle']);
+  assert.deepEqual([...BEHAVIOR_ONLY].sort(), ['archive.clear', 'editor.profile', 'favorite.addAt', 'favorite.addPinAt', 'favorite.move', 'favorite.pinAt', 'favorite.setTitle', 'favorite.toTabsAt', 'folder.move', 'folder.moveToSpace', 'folder.nest', 'folder.setIcon', 'folder.setName', 'newSpace.profile', 'pin.move', 'pin.moveToSpace', 'pin.setTitle', 'pin.toTabsAt', 'settings.show', 'space.delete', 'space.move', 'space.setBackground', 'space.setName', 'space.setProfile', 'space.setTheme', 'space.update', 'split.arrange', 'split.drop', 'split.dropFavorite', 'split.dropPin', 'split.resize', 'split.swapPanes', 'tab.ask', 'tab.move', 'tab.moveToSpace', 'tab.nest', 'tab.pinAt', 'tab.setTitle']);
   // (The runtime refuses these from a theme's click before any check: tests/theme/browser.test.ts.)
   assert.equal(checkAction('tab.moveToSpace', { tab: 14, space: 'work' }, ctx).ok, true, 'a good move, still only Margin\'s');
   assert.equal(BEHAVIOR_ONLY.has('folder.delete'), false, 'a folder\'s pins stay: a button may delete it');

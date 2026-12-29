@@ -9,11 +9,14 @@
 // cancels; what's wrong with one is said under the field), and Margin's own
 // shortcuts wait meanwhile: here (`ui.recording`) and the app's
 // (`keys.recording`). The page's search field is `settings-search`.
+import { changesOf, resetPatch } from '../settings/changes.ts';
+import { rowById, SHORTCUT_NAMES } from '../settings/table.ts';
+import { browserList, browserState } from '../browsers/needs.ts';
 import { pickTransition } from '../space-transitions.ts';
 import { spaceThemesOn } from '../space-theme.ts';
 import { themeActs } from '../theme-store/acts.ts';
 import type { Rt } from '../runtime.ts';
-import { macKeysFor, type SettingsField, saveField, saveThemeField, runField, undoOf, browserFixOf, browserStepsOf, sitesSaid, shortcutWrong, wokeText, forgotText, clearHistoryPrompt, BROWSER_CHOICE, SHORTCUT_FIELDS } from '../settings-form.ts';
+import { macKeysFor, type SettingsField, saveField, saveThemeField, runField, undoOf, browserFixOf, browserStepsOf, sitesSaid, shortcutWrong, moveShortcut, wokeText, forgotText, clearHistoryPrompt, BROWSER_CHOICE, SHORTCUT_FIELDS } from '../settings-form.ts';
 import { smartState, briefRequest, forgetKeyPrompt, isBriefField, BRIEF_CHOOSE, BRIEF_FORGET, BRIEF_TEST, BRIEF_TAB, sourceButton } from '../brief-settings.ts';
 import * as shortcuts from '../../../../extension/shared/shortcuts.ts';
 import { isAppKey } from '../../../../extension/shared/app-keys.ts';
@@ -121,6 +124,10 @@ export function installSettings(rt: SettingsHost) {
   }
   function saveValue(f: SettingsField | null, value: string | boolean) {
     const settings = rt.state?.settings;
+    if (f?.id === 'spaceBrowser') {
+      sync();
+      return !!value && !f.disabled && f.options.some(o => o.id === value) && rt.dispatch('space.edit', value, 'behavior') !== false;
+    }
     // Settings › Brief: a tier's AI chosen, Margin.app's to keep (it may ask for a model's name first: ShellBrief.swift).
     if (f?.id.startsWith(BRIEF_CHOOSE)) {
       const ask = briefRequest(f.id, String(value));
@@ -142,14 +149,27 @@ export function installSettings(rt: SettingsHost) {
     if (f?.id === 'smartAsk' && value === true && rt.host.platform?.features?.ask && request.type === 'updateSettings' && !smartState(rt.state?.settings).on) {
       request.payload.patch.smartIntelligence = true;
     }
-    void rt.host.send(request.type, request.payload);
+    void Promise.resolve(rt.host.send(request.type, request.payload)).then(answer => {
+      if (gone) return;
+      if (answer?.ok === false) { sync(); status(f!.id, 'That wasn’t saved. Try again.', true); return; }
+      if (f?.id === 'spaceTransition' && !doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        void rt.host.previewTransition?.(pickTransition(String(value), null));
+      }
+    }).catch(() => { sync(); status(f!.id, 'That wasn’t saved. Try again.', true); });
     // (The OS's own setting: the switch goes back to what it is until the app says what it asked.)
     if (f?.id === 'defaultBrowser') sync();
     // (What it still needs, or that it's done: ui/settings-form.ts, from what's so then. The one chosen has its steps shown.)
-    if (f?.id === BROWSER_CHOICE) rt.setUi({
-      settingsCategory: 'browser', settingsBrowser: String(value), settingsSearch: '', recording: null,
-      settingsStatus: { ...(rt.ui.settingsStatus ?? {}), [BROWSER_CHOICE]: { text: '', browser: String(value) } },
-    });
+    if (f?.id === BROWSER_CHOICE) {
+      const id = String(value).split(':')[0];
+      const b = browserList((settings as any)?.browserSetup).find(b => b.id === id);
+      sync();
+      if (windowForm()) rt.setUi({ settingsMoveFrom: (settings as any)?.browserSetup?.chosen });
+      if (!windowForm() || b && browserState(b) !== 'ready') {
+        if (windowForm()) focusId = 'browserSteps:' + id;
+        rt.setUi({ settingsCategory: 'browsing', settingsBrowser: id, settingsSearch: '', recording: null,
+          settingsStatus: { ...(rt.ui.settingsStatus ?? {}), [BROWSER_CHOICE]: { text: '', browser: id } } });
+      } else status(BROWSER_CHOICE, null);
+    }
     if (f?.id === 'neverSleepSites') { const said = sitesSaid(String(value), settings); status(f.id, said?.text ?? null, said?.error); }
     // (Keep history turned off: nothing more is kept; what was is offered to clear, in Margin's prompt.)
     if (f?.id === 'keepHistory' && value === false && rt.host.clearHistory) rt.setUi({ prompt: clearHistoryPrompt(true) });
@@ -173,7 +193,7 @@ export function installSettings(rt: SettingsHost) {
     held = '';
     const said = { ...(rt.ui.settingsStatus ?? {}) };
     for (const id of Object.keys(said)) if (Object.hasOwn(SHORTCUT_FIELDS, id) || isAppKey(id)) delete said[id];
-    rt.setUi({ recording: f.id, settingsStatus: said });
+    rt.setUi({ recording: f.id, settingsConflict: null, settingsStatus: said });
   }
   function stop() {
     held = '';
@@ -217,38 +237,219 @@ export function installSettings(rt: SettingsHost) {
     const combo = shortcuts.fromEvent(e);
     const wrong = combo ? shortcutWrong(f.id, combo, rt.state?.settings, features, macKeys())
       : shortcuts.isKey(e.code) ? shortcutWrong(f.id, '', null, null, macKeys()) : 'That key can’t be used in a shortcut.';
-    if (wrong) return void status(f.id, wrong, true);
+    if (wrong) {
+      const move = combo && !!features?.appSearch && moveShortcut(f.id, combo, rt.state?.settings, features);
+      if (move && combo) rt.setUi({ recording: null, settingsConflict: { id: f.id, other: move.other, combo } });
+      return void status(f.id, wrong, true);
+    }
     keep(el, combo!);
   }, true);
 
-  // The page's search field: what's typed finds settings in every category. ⌘F goes to it, Escape empties it.
+  // The rows themselves still come from the theme. Only Margin can supply an installed app's picture.
+  function decorateBrowsers() {
+    const root = view.rootElement();
+    if (!root || !rt.vm?.settingsForm || !windowForm()) return;
+    const rows = browserList((rt.state?.settings as any)?.browserSetup);
+    for (const el of view.actionElements('settings.run', root)) {
+      const id = view.actionOf(el)?.arg;
+      if (typeof id !== 'string') continue;
+      const f = rt.vm.settingsForm.fields.find(r => r.id === id);
+      if (f?.title) el.setAttribute('aria-description', [f.title, f.note].filter(Boolean).join('. '));
+      const browser = browserStepsOf(id);
+      if (!browser || !f || rt.vm.settingsTab?.current.id !== 'browsing') continue;
+      const b = rows.find(r => r.id === browser);
+      if (!b) continue;
+      el.setAttribute('aria-expanded', String(rt.ui.settingsBrowser === browser));
+      el.setAttribute('aria-label', f.label + ' ' + b.name);
+      const row = el.closest<HTMLElement>('.setting');
+      if (!row) continue;
+      row.dataset.browser = b.id;
+      const image = row.querySelector<HTMLImageElement>('img[data-browser-icon]');
+      if (image && image.src !== b.icon) image.remove();
+      if (b.icon && image?.src !== b.icon) {
+        const img = doc.createElement('img');
+        img.src = b.icon; img.alt = ''; img.width = img.height = 22;
+        img.setAttribute('data-browser-icon', '');
+        img.style.cssText = 'flex:none;align-self:center;object-fit:contain';
+        row.prepend(img);
+      }
+    }
+  }
+  rt.listen(container, 'click', (e: MouseEvent) => {
+    const at = e.target as Element;
+    if (at.closest('button')) return;
+    const row = at.closest<HTMLElement>('.setting[data-browser]');
+    if (row) row.querySelector('button')?.click();
+  });
   const searchField = () => view.rootElement()?.querySelector<HTMLInputElement>('[m-input="settings-search"]') ?? null;
+  const windowForm = () => !!rt.host.platform?.features?.appSearch;
+  let beforeSearch: { el: Element, top: number }[] = [];
+  const controls = (includeDisabled = false) => {
+    const root = view.rootElement();
+    if (!root) return [];
+    const buttons = new Set(view.actionElements('settings.run', root));
+    return [...root.querySelectorAll<HTMLElement>('m-settings input, m-settings select, m-settings textarea, m-settings button')]
+      .filter(el => (isSetting(el) || buttons.has(el)) && (includeDisabled || !el.matches(':disabled')));
+  };
+  const idOf = (el: Element) => fieldOf(el)?.id || view.actionOf(el)?.arg;
+  let focusId: string | null = null, restore = false;
+  function category(id: string) {
+    const found = rt.vm?.settingsTab?.searching && rt.vm.settingsForm?.fields.find(f => f.page === id && !f.disabled);
+    focusId = found ? found.id : null;
+    rt.setUi({ settingsCategory: id, settingsTarget: null, settingsBrowser: null, settingsSearch: '', settingsMore: false, recording: null, settingsConflict: null });
+    return true;
+  }
+  function show(id: string) {
+    const browser = id.startsWith('browser:') ? browserList((rt.state?.settings as any)?.browserSetup).find(b => b.id === id.slice(8)) : null;
+    const page = browser ? 'browsing' : rowById.get(id)?.at ?? (Object.hasOwn(SHORTCUT_NAMES, id) ? 'keyboard' : null);
+    if (!page) return false;
+    focusId = browser ? 'browserSteps:' + browser.id : id;
+    rt.setUi({ settingsCategory: page, settingsTarget: focusId, settingsBrowser: browser?.id ?? null, settingsSearch: '', settingsMore: false, recording: null });
+    return true;
+  }
+  function type(text: string) {
+    if (!windowForm()) return rt.setUi({ settingsSearch: text });
+    if (!rt.ui.settingsSearch && rt.ui.settingsCategory) {
+      beforeSearch = [...(view.rootElement()?.querySelectorAll('.settings-pane, .settings-nav, m-settings, .sheet-scroll') ?? [])].map(el => ({ el, top: el.scrollTop }));
+    }
+    rt.setUi({ settingsLast: rt.ui.settingsCategory || rt.ui.settingsLast, settingsCategory: null,
+      settingsSearch: text, settingsTarget: null, settingsMore: false, settingsConflict: null });
+  }
+  let request = 0, recentState: unknown;
+  function readChanges() {
+    const n = ++request;
+    void rt.host.ask?.('theme.changes', { of: 'settings' }).then(a => {
+      if (a.ok && !gone && n === request) rt.setUi({ settingsChanges: changesOf(a.result) });
+    });
+  }
+  let place: Comment | null = null, prior: HTMLInputElement | null = null;
+  let announce: ReturnType<typeof setTimeout> | undefined, lastAnnouncement = '';
+  function arrangeSearch() {
+    if (!windowForm()) return;
+    const input = searchField(), tab = rt.vm?.settingsTab;
+    if (!input || !tab?.canSearch) { prior = null; recentState = null; return; }
+    const fresh = prior !== input;
+    const less = !!win?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (less !== !!rt.ui.reducedMotionSettings) rt.setUi({ reducedMotionSettings: less });
+    prior = input;
+    const front = tab.current.id === 'front';
+    const root = view.rootElement()!;
+    if ((front || tab.current.id === 'changes') && (recentState !== rt.state?.settings || fresh)) {
+      recentState = rt.state?.settings;
+      readChanges();
+    }
+    const label = input.closest<HTMLElement>('.settings-search'), slot = root.querySelector('.settings-pane m-settings');
+    if (label && slot) {
+      // Keep the same control, including selection and any marked text, when moving between the two headings.
+      const active = focused() === input, start = input.selectionStart, end = input.selectionEnd;
+      if (front && !label.hasAttribute('data-front')) {
+        place = doc.createComment('');
+        label.before(place);
+        slot.before(label);
+        label.setAttribute('data-front', '');
+        label.style.cssText = 'width:100%;max-width:640px;box-sizing:border-box;flex:none;margin:0 auto 18px';
+      } else if (!front && label.hasAttribute('data-front') && place?.isConnected) {
+        place.replaceWith(label);
+        label.removeAttribute('data-front');
+        label.removeAttribute('style');
+        place = null;
+      }
+      if (active && focused() !== input || fresh && front) {
+        input.focus({ preventScroll: true });
+        if (active) input.setSelectionRange(start, end);
+      }
+    }
+    if (focusId || fresh && rt.ui.settingsTarget) {
+      const target = focusId || rt.ui.settingsTarget;
+      const control = controls(true).find(el => idOf(el) === target);
+      const el = control?.matches(':disabled') ? control.closest<HTMLElement>('.setting') : control;
+      if (el) {
+        if (el !== control) el.tabIndex = -1;
+        el.focus({ preventScroll: true });
+        el.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+        focusId = null;
+      }
+    }
+    if (restore) { for (const {el, top} of beforeSearch) el.scrollTop = top; restore = false; }
+    const words = tab.searching ? tab.current.help : '';
+    if (words !== lastAnnouncement) {
+      lastAnnouncement = words;
+      clearTimeout(announce);
+      announce = setTimeout(() => {
+        if (gone || !input.isConnected) return;
+        let report = root.querySelector('[data-search-count]');
+        if (!report) {
+          report = doc.createElement('span');
+          report.setAttribute('data-search-count', '');
+          report.setAttribute('role', 'status');
+          report.setAttribute('style', 'position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden');
+          input.after(report);
+        }
+        report.textContent = words;
+      }, 220);
+    }
+  }
+  rt.listen(container, 'click', (e: MouseEvent) => {
+    if (windowForm() && nameOf(e.target) === 'settings-search' && !rt.ui.settingsSearch && rt.ui.settingsCategory) type('');
+  });
   rt.listen(container, 'keydown', (e: KeyboardEvent) => {
-    if (e.isComposing) return;
-    const field = nameOf(e.target) === 'settings-search' ? e.target as HTMLInputElement : null;
-    if (field && e.key === 'Escape') {
+    if (e.isComposing || rt.ui.recording || rt.ui.prompt) return;
+    const input = searchField();
+    if (!input) return;
+    const at = e.target as HTMLElement;
+    const command = macKeys() ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+    if (command && !e.altKey && !e.shiftKey && e.code === 'KeyF') {
       e.preventDefault();
-      if (rt.ui.settingsSearch) rt.setUi({ settingsSearch: '' }); else field.blur();
+      input.focus({ preventScroll: true });
+      input.select();
+      if (windowForm() && !rt.ui.settingsSearch && rt.ui.settingsCategory) type('');
       return;
     }
-    const command = macKeys() ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
-    if (!command || e.altKey || e.shiftKey || e.code !== 'KeyF') return;
-    const to = searchField();
-    if (!to) return;
-    e.preventDefault();
-    to.focus({ preventScroll: true });
-    to.select();
+    if (at === input && e.key === 'Escape') {
+      e.preventDefault();
+      if (windowForm() && rt.ui.settingsLast) {
+        restore = true;
+        category(rt.ui.settingsLast);
+        input.blur();
+      } else if (rt.ui.settingsSearch) type(''); else input.blur();
+      return;
+    }
+    if (!windowForm() || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (rt.ui.settingsBrowser && e.key === 'Escape') {
+      e.preventDefault(); e.stopPropagation();
+      focusId = rt.ui.settingsBrowser === 'more' ? 'moreBrowsers' : 'browserSteps:' + rt.ui.settingsBrowser;
+      rt.setUi({ settingsBrowser: null, settingsTarget: null, settingsProfileHelp: false });
+      return;
+    }
+    const line = idOf(at);
+    if (typeof line === 'string' && line.startsWith('browserSteps:') && ['ArrowRight', 'ArrowLeft'].includes(e.key)) {
+      e.preventDefault();
+      if ((rt.ui.settingsBrowser === browserStepsOf(line)) === (e.key === 'ArrowLeft')) at.click();
+      return;
+    }
+    if (at === input && ['ArrowDown', 'Enter'].includes(e.key)) {
+      e.preventDefault();
+      controls()[0]?.focus();
+    } else if (e.key === 'ArrowUp' && at === controls()[0] && !at.matches('select,textarea')) {
+      e.preventDefault(); input.focus();
+    } else if (e.key.length === 1 && e.key.trim() && !at.matches('input,textarea,select,[contenteditable]') && !at.closest('dialog')) {
+      e.preventDefault(); input.focus(); type(e.key); input.value = e.key;
+    }
   });
 
   // Another category (or another search) starts at its top; what could be put back goes with the page it was on.
   let drawn: string | null = null;
   function turned() {
     const tab = rt.vm?.settingsForm ? rt.vm.settingsTab : null;
-    const category = tab?.current.id === 'browser' ? `browser:${rt.ui.settingsBrowser ?? ''}` : tab?.current.id;
+    const category = tab?.current.id;
     const now = tab?.searching ? `?${tab.query.trim()}` : category ?? null;
     if (now === drawn) return;
     const before = drawn;
     drawn = now;
+    if (now == null && before && rt.host.platform?.features?.appSearch) {
+      rt.setUi({ settingsCategory: null, settingsTarget: null, settingsLast: null, settingsMore: false, settingsMoveFrom: undefined, settingsChanges: undefined, settingsSearch: '', settingsBrowser: null });
+      return;
+    }
     if (before == null) return;
     if (rt.ui.settingsUndo) rt.setUi({ settingsUndo: null });
     if (now == null) return void (rt.ui.settingsSearch && rt.setUi({ settingsSearch: '' }));
@@ -289,18 +490,85 @@ export function installSettings(rt: SettingsHost) {
       sync();
       askBrief();
       turned();
+      arrangeSearch();
+      decorateBrowsers();
       tellKeys(!!rt.ui.recording);
     },
-    onInput(name: string, value: string) {
-      if (name === 'settings-search') rt.setUi({ settingsSearch: String(value ?? '').slice(0, 100) });
+    category, show,
+    reset() {
+      const patch = resetPatch({ ...rt.state?.settings });
+      if (Object.keys(patch).length) void Promise.resolve(rt.host.send('updateSettings', { patch })).then(readChanges);
+      return true;
     },
-    destroy() { gone = true; keepTyped(true); tellKeys(false); },
+    onInput(name: string, value: string) {
+      if (name === 'settings-search') type(String(value ?? '').slice(0, 100));
+    },
+    destroy() { gone = true; clearTimeout(announce); keepTyped(true); tellKeys(false); },
     /** A button of the form (settings.run). */
     run(id: string) {
       acts.pressed();
       const f = rt.vm?.settingsForm?.fields.find((x) => x.id === id && x.isButton);
       // The theme store, for the space shown (Margin.app's own window); a theme imported, followed or removed from here
       // over a browser.
+      if (f?.disabled) return false;
+      if (f && id === 'moreBrowsers') { rt.setUi({ settingsBrowser: rt.ui.settingsBrowser === 'more' ? null : 'more' }); return true; }
+      if (f && id.startsWith('profileHelp:')) { rt.setUi({ settingsProfileHelp: !rt.ui.settingsProfileHelp }); return true; }
+      if (f && id.startsWith('browserSettings:')) {
+        const browser = id.slice(16);
+        const row = browserList((rt.state?.settings as any)?.browserSetup).find(b => b.id === browser);
+        if (row && browserState(row) !== 'ready') return show('browser:' + browser);
+        return rt.host.perform?.('browser.fix', { browser, action: 'settings' }) === true;
+      }
+      if (f && id.startsWith('moveSaved:')) return rt.host.perform?.('browser.fix', { browser: id.slice(10), action: 'move' }) === true;
+      if (f && id === 'cancelBrowser') return rt.host.perform?.('browser.fix', { browser: 'margin', action: 'cancel' }) === true;
+      if (f && id.startsWith('replaceBrowser:')) return rt.host.perform?.('browser.fix', { browser: id.slice(15), action: 'replace' }) === true;
+      if (f && id.startsWith('useBrowser:')) {
+        const choice = rt.vm?.settingsForm?.fields.find(x => x.id === BROWSER_CHOICE);
+        const b = id.slice(11);
+        const option = choice?.options.find(o => o.id.split(':')[0] === b);
+        return !!choice && !!option && saveValue(choice, option.id);
+      }
+      if (f && id === 'showMore') { rt.setUi({ settingsMore: true }); return true; }
+      if (f && id === 'changes') return category('changes');
+      if (f && id === 'showAI') return category('brief');
+      if (f && id === 'putBack') {
+        rt.setUi({ prompt: { id: 'reset-preferences', title: 'Put every setting back?', text: 'Your spaces, tabs, themes, link rules and keys stay.',
+          actions: [{ id: 'reset', label: 'Put Back', danger: true }, { id: 'cancel', label: 'Cancel' }] } });
+        return true;
+      }
+      if (f && id.startsWith('change:')) {
+        const change = rt.ui.settingsChanges?.[Number(id.slice(7))];
+        if (!change || !rt.host.ask) return false;
+        void rt.host.ask('theme.turn', { rows: [change.id], on: !change.on }).then(a => {
+          if (!a.ok || (a.result as any)?.same) status(id, 'This setting has changed again.', true);
+          else readChanges();
+        });
+        return true;
+      }
+      if (f && id === 'editSpace') return rt.dispatch('space.edit', rt.vm?.space.id, 'behavior') !== false;
+      if (f && id === 'textSize') return rt.dispatch(rt.host.platform?.features?.themeChanges ? 'theme.edit' : 'themes.open', undefined, 'behavior') !== false;
+      if (f && id === 'archive') return rt.dispatch('archive.open', undefined, 'behavior') !== false;
+      if (f && id === 'downloads') return rt.dispatch('activity.downloads', undefined, 'behavior') !== false;
+      if (f && id === 'boosts') return rt.dispatch('boost.gallery', undefined, 'behavior') !== false;
+      if (f && id === 'easels') return rt.dispatch('library.section', 'easels', 'behavior') !== false;
+      if (f && id === 'accessHelp') return rt.host.perform?.('browser.fix', { browser: 'margin', action: 'access' }) === true;
+      if (f && id === 'loginItems') return rt.host.perform?.('settings.login') === true;
+      if (f && id === 'about') return rt.host.perform?.('settings.about') === true;
+      if (f && id.startsWith('rule:')) return rt.dispatch('library.section', 'routing', 'behavior') !== false;
+      if (id === 'useShortcut' && f && rt.ui.settingsConflict) {
+        const { id: target, combo, other } = rt.ui.settingsConflict;
+        const settings = rt.state?.settings;
+        const move = moveShortcut(target, combo, settings, rt.host.platform?.features);
+        rt.setUi({ settingsConflict: null });
+        if (!move || other !== move.other) return false;
+        rt.setUi({ settingsUndo: undoOf('resetShortcuts', settings, null) });
+        status(target, null);
+        status(other, 'Shortcut moved.');
+        void rt.host.send('updateSettings', { patch: move.patch });
+        return true;
+      }
+      if (id === 'spaceColor' && f) return rt.dispatch('space.editBackground', rt.vm?.space.id, 'behavior') !== false;
+      if (id === 'linkRulesOpen' && f) return rt.dispatch('library.section', 'routing', 'behavior') !== false;
       if (id === 'importBrowser' && f) return rt.dispatch('import.open', undefined, 'behavior') !== false;
       if (id === 'themeEdit' && f) return rt.dispatch('theme.edit', undefined, 'behavior') !== false;
       if (id === 'themeStore' && f) return rt.dispatch('themes.open', undefined, 'behavior') !== false;
@@ -376,13 +644,30 @@ export function installSettings(rt: SettingsHost) {
           return rt.host.perform?.('start.again') === true;
         }
         const done = rt.host.perform?.('browser.fix', fix) === true;
+        const b = browserList((rt.state?.settings as any)?.browserSetup).find(b => b.id === fix.browser);
+        if (done && b && (fix.action === 'extensions' || fix.action === 'check')) {
+          if (fix.action === 'extensions' && !b.way) status(id, 'Waiting for ' + (b.short || b.name) + '…');
+          return true;
+        }
         status(id, done ? (fix.action === 'quit' ? 'Asked it to quit…' : fix.action === 'register' ? 'Connecting…' : 'Opened.') : 'Margin couldn’t do it here.');
         return done;
       }
       // Clear history… (Margin.app): which range, asked in Margin's prompt; cleared on its answer (ui/host-app.ts).
       if (id === 'clearHistory' && f && rt.host.clearHistory) { rt.setUi({ prompt: clearHistoryPrompt() }); return true; }
       const steps = f ? browserStepsOf(id) : null;
-      if (steps) { rt.setUi({ settingsCategory: 'browser', settingsBrowser: steps, settingsSearch: '', recording: null }); return true; }
+      if (steps) {
+        if (windowForm() && rt.vm?.settingsTab?.searching) {
+          const setup = (rt.state?.settings as any)?.browserSetup;
+          const row = browserList(setup).find(b => b.id === steps);
+          if (row && !row.installed && setup.chosen !== steps && !rt.state?.spaces?.some(sp => sp.browser === steps)) {
+            return rt.host.perform?.('browser.fix', { browser: steps, action: 'get' }) === true;
+          }
+        }
+        const opening = !windowForm() || rt.ui.settingsBrowser !== steps || rt.vm?.settingsTab?.current.id !== 'browsing';
+        if (windowForm()) focusId = id;
+        rt.setUi({ settingsCategory: 'browsing', settingsBrowser: opening ? steps : null, settingsTarget: null, settingsProfileHelp: false, settingsSearch: '', recording: null });
+        return true;
+      }
       const undo = rt.ui.settingsUndo ?? null;
       const request = runField(f, (rt.host.platform as any)?.features?.shortcuts, undo);
       if (!request) return false;

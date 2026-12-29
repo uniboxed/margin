@@ -49,6 +49,7 @@ fn made() -> LibState {
                 color: s(color),
                 browser: s(browser),
                 profile: profile.map(s),
+                own_browser: false,
                 profiles: Default::default(),
                 theme: theme.map(s),
                 background: None,

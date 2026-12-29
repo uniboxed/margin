@@ -72,8 +72,15 @@ export const NOTICES: Readonly<Record<string, NoticeWords>> = Object.freeze({
   // another space than the one it was opened from. `{space}`: the rule's space's name; `{rule}`: the rule's pattern.
   'link-routed': {
     text: 'Opened in {space}: a link rule sends {rule} there.',
-    actions: [{ id: 'here', label: 'Open Here Instead' }, { id: 'ok', label: 'OK', primary: true }],
+    actions: [{ id: 'here', label: 'Open Here Instead' }, { id: 'change', label: 'Change…', primary: true }],
     ms: 8000,
+    tab: false,
+    local: true,
+  },
+  'unused-tabs': {
+    text: '{count} moved to the Archive.',
+    actions: [{ id: 'open', label: 'Open Archive' }, { id: 'keep', label: 'Keep Tabs Longer', primary: true }],
+    ms: 15000,
     tab: false,
     local: true,
   },
@@ -131,7 +138,8 @@ export function fillNotice(text: string, values: Record<string, unknown> = {}): 
   // (`{space}`: a space's name as the person typed it.)
   // (`{rule}`: a link rule's site pattern, as the person made it.)
   // (`{how}`: how the OS has the person confirm Margin as the default browser, by `os`: Margin's own words.)
-  return text.replace(/\{app\}/g, clean(values.app) || 'An app').replace(/\{space\}/g, clean(values.space) || 'this space')
+  const count = typeof values.count === 'number' && Number.isSafeInteger(values.count) && values.count > 0 ? values.count : 1;
+  return text.replace('{count}', count === 1 ? '1 unused tab' : count + ' unused tabs').replace(/\{app\}/g, clean(values.app) || 'An app').replace(/\{space\}/g, clean(values.space) || 'this space')
     .replace(/\{rule\}/g, clean(values.rule) || 'this site')
     .replace(/\{how\}/g, values.os === 'win' ? DEFAULT_BROWSER_HOW.win : DEFAULT_BROWSER_HOW.mac);
 }

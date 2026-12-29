@@ -299,3 +299,35 @@ The themes the person imported belong to the Mac, not a profile: the app keeps t
   - `theme.save { value }`: a package the overlay checked, as `ui/theme-loader.ts encodeStoredTheme` makes it. The app checks its shape, its id (the manifest's rule, not a built-in's, the same as the manifest's), its size (4.5 MB) and stores it; then the index goes out (above) and the overlay's copy is asked `updateSettings { patch: { theme: id } }` for that window. Refused: `{ type: 'themeSaved', ok: false, error }` to that overlay.
   - `theme.remove { id }`: gone from the store; every linked copy whose `settings.theme` is that id is asked `updateSettings { patch: { theme: 'arcadia' } }`; the index goes out, and overlays drawing it draw the copy's package again.
 - **The log** says kinds and byte counts (`themes: a folder read for safari:P1#7 (81234 bytes)`), never a name, a path or content.
+
+### Browser setup
+
+`browserSetup` adds `chosenProfile`, a pending `waitsFor` id and each browser’s `state` and
+remaining `steps`. The app takes `webBrowser` as an id or an id and profile separated by
+the first colon. The core’s `browser.remember` classifies existing spaces once.
+`browser.choose` updates the default and following spaces in one undoable edit.
+`ownBrowser` on a space keeps its browser and profile independent.
+
+The app's `browser.fix` handles `check`, `cancel`, `replace` and `move` for a browser id.
+The latter two use the library's `browser.replace` (only where the missing browser
+was used) and `browser.move` (saved destinations, returning `moved` and `left`).
+Space changes send `ownBrowser` alongside `browser` and `profile`. The menu sends
+only a combination the current list offers.
+
+A worker bundled with the Mac app adds its own positive integer `build` to
+`hello`. With a higher build in place, the app requests `hostUpgrade { build }`.
+Only an app request to a numbered worker can schedule a reload. A tab with no
+known address, one navigating and any open site all postpone it.
+
+`hostBrowserPage { page: "settings", url }` is app-only and has no item. The URL
+must be the browser’s built-in settings root. It returns the new window id as
+the existing site and extension requests do.
+
+On the Mac `openAtSignIn` and `openAtSignInTurnedOff` describe the window’s
+system login item. The app handles the former in `updateSettings` before
+saving the rest. `settings.login` opens the system’s Login Items page.
+
+`where.opens { url, windowId?, space? }` reads an HTTP(S) link in the current
+space. Its answer names the destination space, browser, profile and rule, or
+is null for an invalid link. It never opens a page. The first automatic
+archive can send `hostNote { kind: "unused-tabs", count }` to the front window.

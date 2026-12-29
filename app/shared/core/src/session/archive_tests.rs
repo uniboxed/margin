@@ -258,3 +258,18 @@ fn an_item_playing_is_in_use_and_counts_as_used_until_it_stops() {
     later(&s, &world, 3.0);
     assert!(!kept(&lib, "t-song") && !kept(&lib, "t-loud"));
 }
+
+#[test]
+fn the_first_pass_that_closes_tabs_says_how_many_only_once() {
+    let (s, world, lib) = world_with_space();
+    let notices =
+        || super::requests_tests::acts(&world).iter().filter(|v| v.to_string().contains("unused-tabs")).count();
+    put(&lib, "t-old", 13.0, json!({}));
+    put(&lib, "t-fresh", 11.0, json!({}));
+    s.core().preparation_over();
+    later(&s, &world, 0.0);
+    assert_eq!(notices(), 1);
+    assert_eq!(lib.lib.item("imports", "archiveNoticed"), Some(json!(true)));
+    later(&s, &world, HOUR + 1.0);
+    assert_eq!(notices(), 0);
+}

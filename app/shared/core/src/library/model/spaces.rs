@@ -71,6 +71,7 @@ pub fn create_space(
         color: text_or(color, "#00b894").into(),
         browser: crate::browsers::DEFAULT.into(),
         profile: None,
+        own_browser: false,
         profiles: Default::default(),
         theme: theme.filter(|t| theme_id_ok(t)).map(Str::from),
         background: None,

@@ -13,8 +13,8 @@
           </m-for>
         </div>
         <m-if test="newSpace.hasProfiles">
-          <div class="ed-box ns-profile"><span class="ed-name" aria-hidden="true">Profile</span>
-            <button class="ns-chip" m-action="menu.open" m-arg="profile" title="The browser profile this space's tabs open in" m-attr:aria-label="{{newSpace.profileLabel}}"><!-- icon: profile --><svg viewBox="0 0 16 16"></svg><span class="ns-chip-name">{{newSpace.profile}}</span><!-- icon: chevron-down --><svg class="ns-chevron" viewBox="0 0 16 16"></svg></button>
+          <div class="ed-box ns-profile"><span class="ed-name" aria-hidden="true">{{newSpace.placeName}}</span>
+            <button class="ns-chip" m-action="menu.open" m-arg="profile" title="Where this space’s tabs open" m-attr:aria-label="{{newSpace.profileLabel}}"><!-- icon: profile --><svg viewBox="0 0 16 16"></svg><span class="ns-chip-name">{{newSpace.profile}}</span><!-- icon: chevron-down --><svg class="ns-chevron" viewBox="0 0 16 16"></svg></button>
           </div>
         </m-if>
         <div class="ns-actions">

@@ -40,3 +40,13 @@ test('the browser, then the permission, and only then a warning before quitting 
   b.outside = false;
   assert.ok(list('on').every(s => s.done));
 });
+
+test('setup uses the remembered connection and shows no registration step on success', async () => {
+  const { browserState, browserWords, browserList } = await import('../app/shared/ui/browsers/needs.ts');
+  const setup = { browsers: [{ id: 'edge', name: 'Edge', installed: true, hostFile: 'ok', linked: false, extension: 'on', running: false }] };
+  const b = browserList(setup)[0];
+  assert.equal(browserState(b), 'ready');
+  assert.equal(browserWords(b, ['Work']).note, 'Used in Work');
+  assert.deepEqual(stepsFor(setup).map(s => [s.id, s.done]), [['extension', true]]);
+  assert.equal(stepsFor({ browsers: [{ ...b, state: 'silent' }] })[0].done, false);
+});

@@ -282,9 +282,17 @@ extension Shell {
             self?.smartSettingsChanged()
         }
         // (Margin as macOS's default browser: Settings › Browsing's switch, the core's one question: LINK-ROUTING.md.)
-        if !options.harness { profiles.defaultBrowser = .system }
+        if !options.harness { profiles.defaultBrowser = .system; profiles.windowLogin = !trial }
         // (Settings › Browser: the browser web pages open in, and what each needs, read from their files: ShellBrowsers.swift.)
         if !options.harness {
+            library.perform("browser.remember", ["browser": DefaultBrowser.chosen])
+            library.observe { [weak self] changes in
+                guard let self, changes.contains("imports") || changes.contains("spaces") else { return }
+                if changes.contains("imports"), !self.trial, let browser = self.pageChoice["browser"] as? String {
+                    UserDefaults.standard.set(browser, forKey: DefaultBrowser.key)
+                }
+                self.hostedSettings?.readBrowserSetup()
+            }
             profiles.chooseBrowser = { [weak self] id in self?.chooseBrowser(id) ?? false }
             profiles.browserSetup = { [weak self] in self?.browserSetup() ?? [:] }
         }
@@ -324,6 +332,10 @@ extension Shell {
         session.inviteSafari = { [weak self] in self?.link.inviteSafari() }
         session.readSafariExtension = { CardFixes.safariExtension($0) }
         if !options.harness {
+            session.browserSilent = { [weak self] browser in
+                self?.browserStages[browser] = "silent"
+                self?.hostedSettings?.readBrowserSetup()
+            }
             session.browserFiles = { [weak self] browser in
                 guard let self else { return nil }
                 return .init(hostFile: "ok", extensionState: self.everLinked(browser) ? "on" : "missing", profilesOn: self.linkedProfiles(browser).count)

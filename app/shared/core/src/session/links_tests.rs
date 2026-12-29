@@ -54,6 +54,14 @@ fn a_rules_link_opens_in_its_space_said_and_open_here_instead_moves_it_back() {
     );
     lib.put("airTraffic", "atc-1", json!({ "pattern": "github.com", "spaceId": "work", "order": 0 }));
     acts(&world);
+    let url = "https://github.com/uniboxed/margin";
+    let preview = s.core().ui_request("where.opens", object(json!({"windowId":1,"url":url})));
+    let said = &preview["value"]["result"];
+    assert_eq!(said["space"], "work");
+    assert_eq!(said["rule"], "github.com");
+    assert_eq!(said["browser"], "safari");
+    assert_eq!(space_of(&lib, url), None);
+    assert!(s.core().where_opens("file:///documents", Some(1), None).is_none());
     open(&s, &world, "https://github.com/uniboxed/margin");
     let url = "https://github.com/uniboxed/margin";
     assert_eq!(space_of(&lib, url).as_deref(), Some("work"), "the rule's space");

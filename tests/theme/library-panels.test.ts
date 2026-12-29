@@ -388,6 +388,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await panel.getByText('Add rule').click();
         assert.ok(await page.evaluate(() => T.rtSent().some(([k,p]) => k === 'addAirTrafficRule' && p.spaceId === 'work' && p.pattern === '*.example.com')));
         // A site that has a rule: moved, never refused.
+        await field.fill('https://news.example/today');
+        await page.waitForFunction(() => T.rtSent().some(([k,p]) => k === 'where.opens' && p.url === 'https://news.example/today'));
         await field.fill('news.example');
         await panel.getByText('Add rule').click();
         assert.ok(await page.evaluate(() => T.rtSent().some(([k,p]) => k === 'addAirTrafficRule' && p.spaceId === 'work' && p.pattern === 'news.example')));

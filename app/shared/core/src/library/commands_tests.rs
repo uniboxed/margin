@@ -419,7 +419,7 @@ fn the_window_shown_and_its_text() {
     );
     let rules = c["list"].as_array().unwrap().iter().find(|x| x["id"] == "link-rules").unwrap();
     assert_eq!(rules["category"], json!("browsing"));
-    for (id, category) in [("settings-browser", "browser"), ("settings-brief", "brief")] {
+    for (id, category) in [("settings-browsing", "browsing"), ("settings-brief", "brief")] {
         let found = c["list"].as_array().unwrap().iter().find(|x| x["id"] == id).unwrap();
         assert_eq!(found["category"], json!(category), "{id}");
     }

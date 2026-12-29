@@ -35,6 +35,7 @@ func profilesTests() {
     let again = BrowserProfiles(browser: "safari", root: root)
     check("the file: the order and the profiles read back", again.stored == bp.stored && again.name("s-2") == "Profile 2" && again.profiles == bp.profiles,
           "\(again.stored) \(again.profiles)")
+    check("setup remembers a link from before this version without a new hello", again.hasAnswered)
     check("the file: data/safari/browser.json", FileManager.default.fileExists(atPath: root.appendingPathComponent("safari/browser.json").path))
     let written = (try? JSONSerialization.jsonObject(with: Data(contentsOf: root.appendingPathComponent("safari/browser.json")))) as? JSONObject
     check("the file: no switch settings, no emoji or color (gone with the overlay)", written?["switching"] == nil

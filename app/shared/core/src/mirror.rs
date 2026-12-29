@@ -312,6 +312,7 @@ mod tests {
             profile: "P1".into(),
             browser: "safari".into(),
             ext: None,
+            build: None,
             owner: true,
             instance_id: None,
             origin: Some(origin.into()),
