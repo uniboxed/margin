@@ -213,7 +213,8 @@ impl Undo {
                 Some(id) => self.entries.iter().position(|e| Some(e.id) == id),
                 None => self.entries.len().checked_sub(1),
             };
-            let Some(e) = at.map(|i| self.entries.remove(i)) else { break };
+            let Some(at) = at else { break };
+            let e = self.entries.remove(at);
             // An add-on is outside LibState. Restore it whole, only if it is still exactly what was saved.
             // Mixing fields across revisions could join one version’s code to another version’s permissions.
             let collection = crate::library::add_ons::COLLECTION;
@@ -227,6 +228,30 @@ impl Undo {
                     Some(value) => Change::Set { collection, id, value: value.clone() },
                     None => Change::Deleted { collection, id },
                 });
+            }
+            // A named Undo can reach past a later change. Never restore two shortcuts for one key
+            // or a twenty-fifth add-on. Check the whole group, including removals, before changing it.
+            if !changes.is_empty() {
+                let mut keys: Vec<_> = values
+                    .get(collection)
+                    .and_then(Value::as_object)
+                    .into_iter()
+                    .flat_map(|rows| rows.iter())
+                    .filter(|(id, _)| !changes.iter().any(|c| c.id() == *id))
+                    .map(|(_, row)| row["key"].as_str())
+                    .collect();
+                keys.extend(changes.iter().filter_map(|c| match c {
+                    Change::Set { value, .. } => Some(value["key"].as_str()),
+                    Change::Deleted { .. } => None,
+                }));
+                let mut taken = std::collections::HashSet::new();
+                let full = keys.len() > crate::library::add_ons::LIMIT;
+                if full || keys.iter().flatten().any(|k| !taken.insert(k)) {
+                    self.entries.insert(at, e);
+                    return Outcome::failed(
+                        if full { "Remove an add-on first." } else { "Another add-on uses that shortcut." }.into(),
+                    );
+                }
             }
             let mut next = put_back(s, &e, values, &cx);
             let besides = e.own.as_ref().and_then(own);

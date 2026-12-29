@@ -2398,6 +2398,11 @@ impl Machine {
                     self.refused(&todo, &why.clone(), w, out);
                 } else {
                     self.step_done(d.n, &step, &plan, &d.results, d.failed.as_deref(), &todo, w, out);
+                    if self.local
+                        && let Some(why) = d.failed
+                    {
+                        self.give_up(&why, w, out);
+                    }
                 }
             }
         }

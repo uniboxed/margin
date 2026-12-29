@@ -1293,3 +1293,28 @@ fn add_ons_kept_across_restarts_checked_and_undone_as_one() {
     }
     assert!(!lib.perform("addOn.save", &json!({"patch":{"kind":"ask","name":"Too many","request":"Hi"}})).outcome.ok);
 }
+
+#[test]
+fn add_ons_undo_never_gives_one_shortcut_to_two_add_ons() {
+    let dir = temp();
+    let (lib, _, _) = library(dir.path(), false);
+    let make = |name: &str| {
+        lib.perform(
+            "addOn.save",
+            &json!({"patch":{
+                "name":name,"kind":"ask","request":"Translate this","key":"t"
+            }}),
+        )
+        .outcome
+        .result
+    };
+    let mut first = make("English");
+    first["undo"] = json!({"group":"old","words":"Removed English"});
+    assert!(lib.perform("addOn.remove", &first).outcome.ok);
+    let other = make("French");
+    assert!(!lib.perform("undo", &json!({"group":"old"})).outcome.ok);
+    assert_eq!(lib.live("addOns").len(), 1);
+    assert!(lib.perform("addOn.remove", &other).outcome.ok);
+    assert!(lib.perform("undo", &json!({"group":"old"})).outcome.ok);
+    assert_eq!(crate::library::add_ons::list(&lib)[0]["name"], "English");
+}

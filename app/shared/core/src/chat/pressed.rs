@@ -117,8 +117,11 @@ impl Press {
         let mut out = vec![];
         if p["stop"] == true {
             m.stop(w, &mut out);
-            m.doing = None;
-            self.waiting = None;
+            // The window stops before carrying out the next request. Settle that request as skipped
+            // so completed parts of this same step still contribute to its one Undo.
+            if let Some(key) = self.waiting.take() {
+                m.did(&key, &Object::new(), w, &mut out);
+            }
         } else if p["takeBack"] == true && m.now.is_none() && m.doing.is_none() {
             m.undo_turn(1, w, &mut out);
         } else {
@@ -229,8 +232,12 @@ mod tests {
         assert!(ask.get("do").is_none() && run(&p).get("error").is_some());
         let first = next(&json!({"windowId":1,"run":ask["run"],"yes":ask["question"]["id"]}));
         assert_eq!(first["do"]["type"], "closeTab", "{first}");
+        let another = next(&json!({"windowId":1,"run":ask["run"],"did":first["do"]["do"],"ok":true}));
+        assert_eq!(another["do"]["type"], "closeTab", "{another}");
         let stopped = next(&json!({"windowId":1,"run":ask["run"],"stop":true}));
         assert_eq!(stopped["busy"], false);
+        assert_eq!(stopped["undo"], true, "the first tab can still come back");
+        assert!(stopped.get("do").is_none());
         let late = next(&json!({"windowId":1,"run":ask["run"],"did":first["do"]["do"],"ok":true}));
         assert!(late.get("do").is_none());
         assert!(run(&p).get("question").is_some());
