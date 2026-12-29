@@ -1243,7 +1243,8 @@ function fresh(input: ViewModelInput): ViewModel {
     const loading = !quickTab && ui.peek.loading !== false;
     preview = {
       url,
-      host: url ? hostOf(url) || url : '',
+      // (A search on its way: its words, till the results' address comes.)
+      host: url ? hostOf(url) || url : quickTab ? '' : String(ui.peek.title || '').slice(0, 140),
       title: String(ui.peek.title || (url ? hostOf(url) || url : '')).slice(0, 140),
       spaceId: targetSpace?.id ?? '',
       spaceName: targetSpace?.name ?? '',
@@ -1729,7 +1730,7 @@ function paletteView(state: State, ui: UiState, platform: ViewModelInput['platfo
     open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows,
     hasRows: rows.length > 0, selected, completion, fieldIcon, ...scope,
     darkInk: !!paletteUi.open && darkInkOn(scope.site?.color ?? spaceColor),
-    noMatches: !!paletteUi.open && rows.length === 0 && !siteById(paletteUi.site),
+    noMatches: !!paletteUi.open && rows.length === 0 && !!(paletteUi.query ?? '').trim() && !siteById(paletteUi.site),
   };
 }
 
