@@ -84,6 +84,19 @@
 .arcadia.blank:is([data-sidebar="hidden"], [data-sidebar="peek"]).look-names .spaces .chip .chip-icon { display: block; }
 .arcadia.blank:is([data-sidebar="hidden"], [data-sidebar="peek"]).look-names .spaces .chip .chip-face { padding: 0; }
 
+/* Keep the room after the last row inside the scroller. As padding it pushes a short list through the player. */
+.arcadia.blank .margin-sidebar .tabs-section { padding-bottom: 0; }
+.arcadia.blank .margin-sidebar .tabs-section::after { content: ""; display: block; height: 121px; }
+/* In a narrow split, share the pane between the picture and the speaker. Close replaces just the picture. */
+@container (max-width: 56px) {
+  .blank .split-pane-btn:has(> .row-sound) > .avatar { position: absolute; left: 25%; translate: -50% 0; max-width: 44%; height: auto; aspect-ratio: 1; margin: 0; }
+  .blank .split-pane-btn:has(> :focus-visible) > .avatar { visibility: hidden; }
+  .blank .margin-sidebar .split-pane-btn > .row-sound { position: absolute; right: 25%; translate: 50% 0; width: min(46%, 18px); margin: 0; grid-template-columns: 100%; }
+  .blank .margin-sidebar .split-pane-btn > .row-sound::before { inset-inline: 0; }
+  .blank .margin-sidebar .split-pane-btn > .row-sound svg { max-width: 100%; }
+  .blank .margin-sidebar .split-pane-btn > .row-sound ~ .icon { left: 25%; translate: -50% 0; width: min(46%, 20px); }
+}
+
 /* Rows and favorites. */
 .arcadia.blank .margin-sidebar .new-tab-row { color: var(--b-new-ink, color-mix(in srgb, var(--k-fg) 55%, var(--k-muted))); background: var(--b-new, none); box-shadow: var(--b-new-edge, none); }
 .arcadia.blank .margin-sidebar .new-tab-row .plus { color: inherit; }
