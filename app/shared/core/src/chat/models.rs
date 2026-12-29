@@ -172,19 +172,22 @@ fn job(wish: &str) -> Job {
     {
         return Job::AddOn;
     }
-    let control = has(&[
-        "button",
-        "buttons",
-        "control",
-        "controls",
-        "forward",
-        "back",
-        "arrow",
-        "arrows",
-        "player",
-        "toolbar",
-        "navigation",
-    ]);
+    // “Take it back” asks to restore something, such as a pin. Back on its own
+    // can mean the browser control, as in “remove Back”.
+    let back = has(&["back"]) && !lower.contains("take it back") && !lower.contains("take that back");
+    let control = back
+        || has(&[
+            "button",
+            "buttons",
+            "control",
+            "controls",
+            "forward",
+            "arrow",
+            "arrows",
+            "player",
+            "toolbar",
+            "navigation",
+        ]);
     let part = control || has(&["sidebar", "window", "tabs", "tab", "bar", "address", "favorites", "spaces", "rows"]);
     let place = has(&[
         "top",
@@ -373,9 +376,14 @@ mod tests {
             assert_eq!(pick(p, &list, None, None, wish, false).id, "sonnet");
             assert!(!pick(p, &list, Some("haiku"), None, wish, false).limits.full_theme);
         }
-        for wish in
-            ["Tell me about tabs", "Help me with this", "Where is the Forward button?", "Move these tabs to Work"]
-        {
+        for wish in [
+            "Tell me about tabs",
+            "Help me with this",
+            "Where is the Forward button?",
+            "Move these tabs to Work",
+            "My pinned tab went to another page, take it back",
+            "Take that back",
+        ] {
             assert!(!drawing_requested(wish), "{wish}");
             assert_eq!(tier(wish), Tier::Small);
             assert!(pick(p, &list, Some("sonnet"), None, wish, false).limits.full_theme);
