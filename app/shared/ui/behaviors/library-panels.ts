@@ -2,7 +2,8 @@
 // controls and Easel data inside Margin, out of the theme's view model.
 import { panelRoot } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
-import type { ViewModel } from '../view-model.ts';
+import { dayLabel, type ViewModel } from '../view-model.ts';
+import { focusRow, listKeys } from './list-keys.ts';
 import { normalizePattern } from '../../../../extension/shared/air-traffic.ts';
 import { boosts, boostWords } from '../../../../extension/shared/boosts.ts';
 import { installActivity } from './activity.ts';
@@ -10,18 +11,20 @@ import { drawMark } from '../look-marks.ts';
 import { arcadiaBuilt } from '../themes/packages.ts';
 import { arranged } from '../own-layout.ts';
 
+// (`--own-title: block`, from a theme that names the section over its archive too: else its rail says it alone.)
 const style = `
-:host{position:absolute;inset:0;display:flex;flex-direction:column;padding:10px 9px;gap:9px;
+:host{position:absolute;inset:0;display:flex;flex-direction:column;padding:10px 8px;gap:9px;
   color:var(--fg);font:400 14px/1.35 var(--own-font,-apple-system,system-ui,sans-serif);overflow:auto;overscroll-behavior:contain;
   --m-wash:color-mix(in srgb,currentColor 8%,transparent);--m-edge:color-mix(in srgb,currentColor 15%,transparent)}
 *{box-sizing:border-box;min-width:0}
 header,footer,form,section{display:flex;align-items:center;gap:6px}
-header{padding:4px 6px;font-size:17px;font-weight:650;letter-spacing:-.4px;justify-content:space-between}
+header{display:var(--own-title,none);padding:4px 6px;font-size:17px;font-weight:650;letter-spacing:-.4px;justify-content:space-between}
 footer{border-top:1px solid var(--m-edge);padding-top:8px;flex-wrap:wrap}
+footer:empty{display:none}
 input,button,select{margin:0;font:inherit;color:inherit;appearance:none;border:none;background:none;border-radius:9px;padding:8px}
-input,select{background:var(--m-wash);width:100%;padding:9px 11px;user-select:text;-webkit-user-select:text}
+input,select{background:var(--m-wash);width:100%;padding:0 12px;user-select:text;-webkit-user-select:text}
 input::placeholder{color:light-dark(color-mix(in srgb,currentColor 74%,transparent),color-mix(in srgb,currentColor 94%,transparent));opacity:1}input:focus-visible{outline:1.5px solid color-mix(in srgb,currentColor 26%,transparent);outline-offset:-1px}
-select{appearance:auto}form select{height:34px;border-radius:9px;background:var(--m-wash);font:inherit}
+input{flex:none;height:36px}select{appearance:auto}form select{height:34px;border-radius:9px;background:var(--m-wash);font:inherit}
 option{color:CanvasText;background:Canvas}
 button{cursor:default;font-weight:500;flex:none}
 button:hover{background:var(--m-wash)}button:active{background:var(--m-edge)}
@@ -35,7 +38,7 @@ form{flex-wrap:wrap}form select{flex:1.5}form button{--m-go:color-mix(in srgb,va
 form button:hover{background:color-mix(in srgb,var(--own-main,var(--m-go)) 88%,black)}
 main{overflow:auto;overscroll-behavior:contain;flex:1;min-height:90px}
 section{padding:9px 5px;border-bottom:1px solid var(--m-wash);gap:4px}
-section button{font-size:12px;padding:5px}
+section button{font-size:12px;padding:5px}section button svg{display:block;width:12px;height:12px;stroke-width:2.4}
 label{position:relative;display:flex;max-width:100%;align-items:center;gap:3px;width:max-content;font-size:12px;opacity:.9;line-height:1.4;border-radius:5px}
 label:hover,label:focus-within{opacity:1}label:focus-within{outline:2px solid Highlight;outline-offset:1px}
 label b{overflow:hidden;text-overflow:ellipsis;font-weight:400}
@@ -136,6 +139,13 @@ export function installLibraryPanels(rt: Rt) {
       svg.append(path);
       return svg;
     };
+    const cross = () => {
+      const own = drawMark(doc, rt.themeInfo.marks, 'panel', 'close');
+      if (own) return own;
+      const svg = chevron();
+      svg.firstElementChild!.setAttribute('d', 'm6 6 12 12M18 6 6 18');
+      return svg;
+    };
     const chevron = () => {
       const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
       svg.setAttribute('viewBox', '0 0 24 24');
@@ -151,15 +161,22 @@ export function installLibraryPanels(rt: Rt) {
     search.placeholder = 'Search ' + label + '…';
     search.setAttribute('aria-label', 'Search ' + label);
     status.setAttribute('aria-live', 'polite');
-    const form = section === 'routing' ? el('form') : null;
-    searchField = search;
-    root.append(...arranged(rt.theme?.own, 'library-panels', doc, { title: heading, form, search, list, status, foot: footer }));
+    // Link Routing's one field finds a rule as its site is typed, and adds one.
+    const form = section === 'routing' ? el('form') : null, field = form ? el('input') : search;
+    searchField = field;
+    if (form) form.append(field);
+    root.append(...arranged(rt.theme?.own, 'library-panels', doc, { title: heading, form, search: form ? null : search, list, status, foot: footer }));
     root.addEventListener('keydown', event => {
       const e = event as KeyboardEvent;
       e.stopPropagation();
+      // (A rule's row is its switch, and Enter in its field adds: the form's.)
+      const keys = form ? { rows: () => [...list.querySelectorAll<HTMLElement>('section:not([hidden]) [role=switch]')],
+        remove: (row: HTMLElement) => row.closest('section')!.querySelector<HTMLElement>('[data-does=remove]')!.click() }
+        : { rows: () => [...list.querySelectorAll<HTMLElement>('.item:not([hidden])')] };
+      if (!(form && e.key === 'Enter') && listKeys(e, field, keys)) return;
       if (e.key !== 'Escape' || e.isComposing) return;
       e.preventDefault();
-      if (search.value) { search.value = ''; filter(); }
+      if (field.value) { field.value = ''; filter(); }
       else rt.dispatch('library.close', undefined, 'behavior');
     });
     const empty = (title: string, text: string) => {
@@ -179,17 +196,17 @@ export function installLibraryPanels(rt: Rt) {
     };
     const none = el('p', 'No matches');
     function filter() {
-      const query = search.value.trim().toLowerCase();
+      const query = field.value.trim().toLowerCase();
       let count = 0;
       none.remove();
       for (const row of list.children as HTMLCollectionOf<HTMLElement>) {
         row.hidden = !row.textContent?.toLowerCase().includes(query);
         if (!row.hidden) count++;
       }
-      if (!count && query) list.append(none);
+      if (!count && query) { none.textContent = form ? 'No rule for this yet' : 'No matches'; list.append(none); }
       search.hidden = !!list.querySelector('.empty') && !query;
     }
-    search.oninput = filter;
+    field.oninput = () => { status.textContent = ''; filter(); };
     if (section === 'easels') {
       footer.append(button('Join…', () => rt.behaviors.easels.open(false, undefined, 'join')),
         button('+ New Easel', () => rt.behaviors.easels.open(true)));
@@ -203,7 +220,7 @@ export function installLibraryPanels(rt: Rt) {
         if (!Array.isArray(rows)) { empty('Couldn’t load Easels', 'Reopen this section to try again.'); return; }
         list.replaceChildren();
         for (const row of rows) {
-          item(row.title.trim() || 'Untitled Easel', row.count + (row.count === 1 ? ' item' : ' items') + ' · ' + new Date(row.updated).toLocaleDateString(),
+          item(row.title.trim() || 'Untitled Easel', row.count + (row.count === 1 ? ' item' : ' items') + ' · ' + dayLabel(new Date(row.updated).getTime(), Date.now()),
             () => rt.behaviors.easels.open(false, undefined, { id: row.id }));
         }
         if (!rows.length) empty('Your first Easel', 'Collect notes, links and sketches as you browse.');
@@ -223,16 +240,16 @@ export function installLibraryPanels(rt: Rt) {
         filter();
       };
     } else {
-      const pattern = el('input'), destination = el('select');
-      pattern.placeholder = 'example.com or *.example.com';
+      const pattern = field, destination = el('select');
+      pattern.placeholder = 'Site, or *.example.com';
       pattern.setAttribute('aria-label', 'Link pattern');
       pattern.maxLength = 200;
       pattern.autocomplete = 'off';
       pattern.spellcheck = false;
       destination.setAttribute('aria-label', 'Destination space');
       const submit = el('button', 'Add rule');
-      form!.append(pattern, destination, submit);
-      footer.append(el('small', 'The most exact rule wins: docs.example.com before *.example.com.'));
+      form!.append(destination, submit);
+      const exact = el('small', 'The most exact rule wins: docs.example.com before *.example.com.');
       form!.onsubmit = async e => {
         e.preventDefault();
         const normalized = normalizePattern(pattern.value);
@@ -247,6 +264,7 @@ export function installLibraryPanels(rt: Rt) {
         submit.disabled = false;
         if (!result || result.error || result.ok === false) { status.textContent = 'Couldn’t add the rule.'; return; }
         pattern.value = '';
+        filter();
         const to = rt.state?.spaces?.find(s => s.id === destination.value)?.name;
         status.textContent = had && to ? normalized + ' opens in ' + to + ' now.' : '';
       };
@@ -292,22 +310,30 @@ export function installLibraryPanels(rt: Rt) {
           toggle.setAttribute('aria-checked', String(r.enabled !== false));
           toggle.setAttribute('aria-label', 'Route ' + r.pattern);
           toggle.dataset.does = 'toggle';
-          const remove = button('×', () => {
-            if (remove.textContent === 'Remove?') rt.dispatch('linkRules.remove', r.id);
-            else { remove.focus(); remove.textContent = 'Remove?'; }
+          // (Out at once: the toast has Undo. Its keys go to the rule that takes its place.)
+          const remove = button('', () => {
+            if (root.activeElement === remove) {
+              const all = [...list.querySelectorAll<HTMLElement>('section:not([hidden]) [data-does=remove]')], i = all.indexOf(remove), next = all[i + 1] ?? all[i - 1];
+              if (next) focusRow(next); else field.focus({ preventScroll: true });
+            }
+            rt.dispatch('linkRules.remove', r.id);
           });
+          remove.append(cross());
           remove.setAttribute('aria-label', 'Remove ' + r.pattern);
           remove.dataset.does = 'remove';
           remove.onmousedown = e => e.preventDefault();
-          remove.onblur = () => { remove.textContent = '×'; };
           row.append(info, toggle, remove);
           list.append(row);
         }
-        if (!rules.length) empty('No rules yet', 'Choose a site and the space where its links belong.');
+        // (Said only where it's a question: a rule for a whole site beside one for a part of it.)
+        const host = (r: { pattern: string }) => r.pattern.split('/')[0];
+        const covers = (all: string, one: string) => (all.startsWith('*.') ? one !== all && one.endsWith(all.slice(1)) : one === all);
+        footer.replaceChildren(...(rules.some(r => rules.some(o => o !== r && covers(host(o), host(r)))) ? [exact] : []));
+        if (!rules.length) empty('No rules yet', 'Type a site, choose its space, and its links open there.');
         filter();
         if (kept) {
           const row = [...list.querySelectorAll<HTMLElement>('section')].find(s => s.dataset.pattern === kept[0]);
-          (row?.querySelector<HTMLElement>(`[data-does="${kept[1]}"]`) ?? search).focus({ preventScroll: true });
+          (row?.querySelector<HTMLElement>(`[data-does="${kept[1]}"]`) ?? field).focus({ preventScroll: true });
         }
       };
     }

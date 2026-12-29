@@ -297,7 +297,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           await row.locator('button').first().click({ modifiers: ['Meta'] });
           await row.getByRole('button', { name: 'Show in Finder' }).click();
           assert.deepEqual((await page.evaluate(() => (window as any).__downloads.sent)).filter((x: any) => x.open || x.reveal), [{ open: 'd1' }, { reveal: 'd1' }, { reveal: 'd1' }]);
-          await panel.getByRole('button', { name: 'Pages You Downloaded From' }).click();
+          await panel.getByRole('button', { name: 'Pages', exact: true }).click();
           const entry = panel.getByText('Page from ' + id, { exact: true });
           await entry.hover();
           assert.equal(await panel.locator('m-tool-hint').textContent(), 'Preview page');
@@ -309,6 +309,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           assert.equal(await page.evaluate(() => JSON.stringify((window as any).__rt.runtime.vm.library).includes('Page from')), false);
           // Stopped, and one macOS doesn't let Margin read: said, with the way to its settings.
           await panel.getByRole('button', { name: 'Files', exact: true }).click();
+          await panel.getByRole('button', { name: 'Folder options' }).click();
           await panel.getByRole('button', { name: 'Stop Showing' }).click();
           await panel.getByRole('button', { name: 'Show My Downloads' }).waitFor();
           await page.evaluate(() => { (window as any).__downloads.refused = true; });
@@ -321,8 +322,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         // Media, Arc's: the pictures and videos in Desktop, Documents and Downloads, once allowed; a grid, each its
         // thumbnail, its name as its tooltip; opened in its app, ⌘: shown in the Finder. Never a page from history.
         await select('media');
-        await panel.getByText('Nothing here yet!', { exact: true }).waitFor();
-        await panel.getByText('Show Media from These Folders').click();
+        await panel.getByText('Your pictures and videos, here', { exact: true }).waitFor();
+        await panel.getByRole('button', { name: 'Show My Media' }).click();
         const tiles = panel.locator('.grid > button');
         await tiles.first().waitFor();
         assert.deepEqual(await tiles.evaluateAll(els => els.map(e => e.getAttribute('aria-label'))), ['Beach.png', 'Clip.mov, video']);
@@ -345,17 +346,18 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await select('media');
         await tiles.first().waitFor();
         assert.equal(await panel.locator('.grid img').count(), 2, 'their thumbnails too');
-        assert.equal(await panel.getByText('Show Media from These Folders').count(), 0);
+        assert.equal(await panel.getByText('Show My Media').count(), 0);
         await page.evaluate(() => { const m = (window as any).__media; m.go(); m.hold = null; });
         await panel.getByText('macOS isn’t letting Margin read Desktop.', { exact: true }).waitFor();
+        await panel.getByRole('button', { name: 'Folder options' }).click();
         await panel.getByText('Stop Showing').click();
-        await panel.getByText('Show Media from These Folders').waitFor();
+        await panel.getByText('Show My Media').waitFor();
         await page.evaluate(() => T.rtSettings({ keepHistory: false }));
         await select('downloads');
-        await panel.getByRole('button', { name: 'Pages You Downloaded From' }).click();
+        await panel.getByRole('button', { name: 'Pages', exact: true }).click();
         await panel.getByText('Keep history is off in Settings', { exact: false }).waitFor();
         await select('routing');
-        assert.equal(await panel.locator('input[type=search]').evaluate(el => (el.getRootNode() as ShadowRoot).activeElement === el), true, 'a section chosen: its search has the keys');
+        assert.equal(await panel.getByLabel('Link pattern').evaluate(el => (el.getRootNode() as ShadowRoot).activeElement === el), true, 'a section chosen: its field has the keys');
         // (The list drawn again as the rule changes: the switch keeps the keys.)
         await panel.getByRole('switch').focus();
         await page.keyboard.press('Space');
@@ -377,12 +379,9 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await panel.getByLabel('Link pattern').fill('news.example');
         await panel.getByText('Add rule').click();
         assert.ok(await page.evaluate(() => T.rtSent().some(([k,p]) => k === 'addAirTrafficRule' && p.spaceId === 'work' && p.pattern === 'news.example')));
-        const remove = panel.getByLabel('Remove news.example');
-        const removed = () => page.evaluate(() => T.rtSent().some(([k,p]) => k === 'removeAirTrafficRule' && p.ruleId === 'rule-1'));
-        await remove.click();
-        assert.equal(await removed(), false);
-        await remove.click();
-        assert.equal(await removed(), true);
+        // (At once, and had back from the note about it: nothing is asked.)
+        await panel.getByLabel('Remove news.example').click();
+        assert.deepEqual(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'removeAirTrafficRule').map(([,p]) => [p.ruleId, p.undo])), [['rule-1', { words: 'Removed Rule for news.example' }]]);
         await select('easels');
         await panel.getByRole('button', { name: /Ideas/ }).click();
         await page.locator('[data-easels]').getByLabel('Easel name').waitFor();

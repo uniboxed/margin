@@ -7,7 +7,7 @@
 // library-panels.ts owns the other sections' private content and their search fields.
 // Opened by a press, a key or a command, or a section chosen: that section's search has the keys (Spaces, which has none:
 // its cards). A swipe takes none: the page beside it stays in use. Escape clears a search, then closes the Library, from
-// anywhere in it. What's opened from its Spaces, which cover the page, closes it (`leaveSpaces`).
+// anywhere in it; Enter, the arrows and Delete go through what it lists (list-keys.ts). What's opened from its Spaces, which cover the page, closes it (`leaveSpaces`).
 //
 // Create a Space (`newSpace.open`, `newSpace.cancel`, `newSpace.create`, `newSpace.color`, `newSpace.theme`; its fields
 // `m-input="new-space-name"` and `m-input="new-space-emoji"`; its profile from the `profile` menu): nothing is made
@@ -21,6 +21,7 @@ import type { Rt } from '../runtime.ts';
 import { SPACE_COLORS } from './menu-items.ts';
 import { LIBRARY_SECTIONS } from '../view-model.ts';
 import { oneIcon } from '../icon-text.ts';
+import { listKeys, type ListKeys } from './list-keys.ts';
 
 export function installEnds(rt: Rt) {
   const { view, container } = rt;
@@ -74,6 +75,15 @@ export function installEnds(rt: Rt) {
     focusLibrary = false;
     el.focus({ preventScroll: true });
   }
+
+  const archived = (action: string, row: HTMLElement) => { const id = view.actionOf(row)?.arg; if (typeof id === 'string') rt.dispatch(action, id, 'behavior'); };
+  // The archive's rows are the theme's, those near the view drawn.
+  const archiveKeys: ListKeys = {
+    rows: () => [...view.rootElement()?.querySelectorAll<HTMLElement>('.library .lib-link') ?? []],
+    // (By the action: the theme's own controls answer a person's click alone.)
+    open: (row) => archived('archive.restore', row),
+    remove: (row) => archived('archive.remove', row),
+  };
 
   function openNewSpace() {
     rt.behaviors.menus?.close();
@@ -140,6 +150,8 @@ export function installEnds(rt: Rt) {
     const field = fieldOf(e.target);
     if (rt.ui.newSpace && (field === 'new-space-name' || field === 'new-space-emoji')) {
       if (e.key === 'Enter') { e.preventDefault(); createNewSpace(); } else if (e.key === 'Escape') { e.preventDefault(); cancelNewSpace(); }
+    } else if (lib().open && (field === 'library-search' || (e.target as Element).matches?.('.library .lib-link')) && listKeys(e, view.input('library-search') as HTMLInputElement | null, archiveKeys)) {
+      return;
     } else if (lib().open && e.key === 'Escape' && !e.defaultPrevented && !rt.ui.menu && !rt.ui.prompt && !rt.ui.palette?.open && !rt.ui.editor && !rt.behaviors.rename?.active()) {
       // (Nothing focused too: the keys are Margin's, or they wouldn't be here.)
       const at = e.target as Element, inside = at === rt.doc.body || at === rt.doc.documentElement || !!view.rootElement()?.querySelector('.library')?.contains(at);

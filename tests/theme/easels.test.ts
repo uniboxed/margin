@@ -190,7 +190,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await activity.getByText('Photo.jpg').click();
         await activity.getByText('Photo.jpg').click({ modifiers: ['Meta'] });
         assert.deepEqual(await page.evaluate(() => [(window as any).opened, (window as any).revealed]), ['opaque', 'opaque']);
-        await activity.getByText('Pages You Downloaded From').click();
+        await activity.getByRole('button', { name: 'Pages', exact: true }).click();
         await activity.getByText('Download requested ·', { exact: false }).waitFor();
         await activity.getByText('Files', { exact: true }).click();
         await activity.getByText('Stop Showing').click();

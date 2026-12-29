@@ -1050,6 +1050,22 @@ fn only_what_the_person_asked_for_is_offered_and_a_group_is_one_change() {
 }
 
 #[test]
+fn a_rule_for_links_taken_out_comes_back_where_it_was() {
+    let (_dir, lib) = full();
+    for pattern in ["one.example", "two.example", "three.example"] {
+        let rule = json!({ "pattern": pattern, "spaceId": "b", "at": 1 });
+        assert!(lib.perform("addAirTrafficRule", &rule).outcome.ok);
+    }
+    let was = lib.live("airTraffic");
+    let id = was.values().find(|r| r["pattern"] == "two.example").unwrap()["id"].clone();
+    let mark = json!({ "window": 1, "words": "Removed Rule for two.example" });
+    assert!(lib.perform("removeAirTrafficRule", &json!({ "ruleId": id, "undo": mark })).outcome.ok);
+    assert_eq!((lib.live("airTraffic").len(), &offered(&lib).unwrap()["words"]), (was.len() - 1, &mark["words"]));
+    undo(&lib);
+    assert_eq!(lib.live("airTraffic"), was, "the rule and its place among the others");
+}
+
+#[test]
 fn a_split_undone_shows_what_was_in_front_before_it() {
     let (_dir, lib) = full();
     by_person(&lib, "activateTab", json!({ "windowId": 1, "tabId": "t-three" }));
