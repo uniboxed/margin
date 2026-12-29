@@ -40,6 +40,7 @@ use super::values::Change;
 use crate::data::Note;
 use crate::data::backgrounds::BackgroundStore;
 use crate::data::library::{Applied, LibraryStore, key};
+use crate::data::store::SaveError;
 use crate::data::themes::BUILTINS;
 use crate::session::app_settings::{SETTINGS, THEME_SETTINGS};
 
@@ -673,14 +674,43 @@ impl Library {
         let entries: Vec<Value> = changes.iter().map(Change::to_json).collect();
         let at = self.host.now();
         let applied = self.apply(&entries, at);
-        if !applied.changed.is_empty() {
-            self.host.changed(&applied.changed);
-            let sink = self.sink.borrow().as_ref().and_then(Weak::upgrade);
-            if let Some(sink) = sink {
-                sink.changed(&applied.changed);
-            }
-        }
+        self.tell(&applied.changed);
         applied.changed
+    }
+
+    /// The observers told the collections that changed: the host's, then the sink.
+    fn tell(&self, changed: &BTreeSet<String>) {
+        if changed.is_empty() {
+            return;
+        }
+        self.host.changed(changed);
+        let sink = self.sink.borrow().as_ref().and_then(Weak::upgrade);
+        if let Some(sink) = sink {
+            sink.changed(changed);
+        }
+    }
+
+    /// Changes stored and waited for, as one save, the observers told once it's on disk (an import's: `bring/library.rs`).
+    /// An error: nothing of them is left, in memory or in the files, and nobody was told.
+    pub(crate) fn commit_saved(&self, changes: &[Change]) -> Result<BTreeSet<String>, SaveError> {
+        let entries: Vec<Value> = changes.iter().map(Change::to_json).collect();
+        let at = self.host.now();
+        let saved = self.store.borrow_mut().apply_saved(&entries, at);
+        // (Failed too: the store dropped its memory, so the state is read again as the files have it.)
+        self.rev.set(self.rev.get() + 1);
+        let changed = saved?.changed;
+        self.tell(&changed);
+        Ok(changed)
+    }
+
+    /// The host's env: the time, and a few ids to use first.
+    pub(crate) fn ask_env(&self) -> Env {
+        self.host.env()
+    }
+
+    /// A line for the log: counts and ids, no title or address.
+    pub(crate) fn say(&self, line: String) {
+        self.log.borrow_mut().push(Note::note(line));
     }
 
     /// Entries (`{ collection, id, value }` or `{ …, deleted: true }`) stored at `at` as they are, no rule run and no
