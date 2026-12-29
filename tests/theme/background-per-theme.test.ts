@@ -13,13 +13,15 @@ import { drawnIn, mountSpaces } from './spaces-fixture.ts';
 import { backgroundOf } from '../../extension/shared/space-background.ts';
 
 const paint = (colors: string[], appearance = 'auto') => backgroundOf({ colors, intensity: 1, appearance });
-type Look = { theme: string, background?: object | null };
-/** `from`, the space's own; `to`, what it's given, with what it had there (none: never had it). */
-const CHANGES: { name: string, from: Look, to: Look, dark: boolean, hidden?: boolean, turns?: boolean }[] = [
-  { name: 'a strong background to a theme new to the space', from: { theme: 'arcadia', background: paint(['#2ba84a', '#1f7ae0']) }, to: { theme: 'liquid-glass' }, dark: true },
+type Look = { theme: string, background?: object | null, color?: string, painted?: boolean };
+/** `from`, the space's own; `to`, what it's given, with what it had there (none: never had it). `painted`: its color was picked
+ *  for the background it leaves, as the library says it then. `less`: less motion asked for, the theme store in front. */
+const CHANGES: { name: string, from: Look, to: Look, dark: boolean, hidden?: boolean, turns?: boolean, less?: boolean }[] = [
+  { name: 'a strong background to a theme new to the space', from: { theme: 'arcadia', color: '#2ba84a', background: paint(['#2ba84a', '#1f7ae0']) }, to: { theme: 'liquid-glass', color: '#2ba84a', painted: true }, dark: true },
   { name: 'to a theme it had, with the background it had there', from: { theme: 'luna' }, to: { theme: 'arcadia', background: paint(['#2ba84a']) }, dark: false },
   { name: 'light by its background to dark by the Mac', from: { theme: 'arcadia', background: paint(['#f0a020'], 'light') }, to: { theme: 'linear' }, dark: true, turns: true },
   { name: 'the sidebar hidden', from: { theme: 'arcadia', background: paint(['#e0352b']) }, to: { theme: 'gray' }, dark: true, hidden: true },
+  { name: 'less motion, no app\'s window in front', from: { theme: 'arcadia', color: '#f0a020', background: paint(['#f0a020'], 'light') }, to: { theme: 'linear', color: '#f0a020', painted: true }, dark: true, turns: true, less: true },
 ];
 
 /** What's on screen at a few points of the window that no word or picture is at: the sidebar's edge and foot, the frame. */
@@ -38,16 +40,17 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
     const browser = await engine.launch({ headless: true });
     try {
       for (const c of CHANGES) await t.test(c.name, async () => {
-        const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, colorScheme: c.dark ? 'dark' : 'light' });
+        const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, colorScheme: c.dark ? 'dark' : 'light', reducedMotion: c.less ? 'reduce' : 'no-preference' });
         try {
           const errors = await mountSpaces(page, {
-            spaces: [{ id: 'home', color: '#e0352b', ...c.from }], others: [c.to.theme], dark: c.dark, settings: { sidebarPinnedOpen: !c.hidden },
+            spaces: [{ id: 'home', color: '#e0352b', ...c.from, ...(c.less && { page: 'themes' as const }) }], others: [c.to.theme], dark: c.dark, settings: { sidebarPinnedOpen: !c.hidden },
           });
           await drawnIn(page, c.from.theme);
-          await page.evaluate(({ from, to }) => {
+          await page.evaluate(({ from, to, turns }) => {
             const w = window as any;
-            w.app.has = { [from.theme]: { background: from.background }, [to.theme]: { background: to.background } };
+            w.app.has = { [from.theme]: from, [to.theme]: to };
             w.app.after = 200;
+            w.app.turnsAfter = turns ? 60 : 0;
             // (The app's picture of the theme before over the window: what's drawn under it isn't seen yet.)
             const post = w.webkit.messageHandlers.margin.postMessage;
             w.pictured = false;
@@ -82,6 +85,12 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
           assert.ok(far(there.before.colors, there.after.colors) > 3 * NEAR, `two looks: ${JSON.stringify(there)}`);
           assert.equal(there.before.dark !== there.after.dark, !!c.turns);
           assert.ok(far(back.after.colors, there.before.colors) <= NEAR && back.after.dark === there.before.dark, 'given the theme it had: as it was');
+          // (The theme new to the space: as in a space that never had a color. None of what was picked for the one before.)
+          if (c.to.painted) {
+            await wear(c.from.theme, c.to.theme);
+            await page.evaluate((theme) => { const w = window as any; w.app.has[theme] = { color: '' }; w.app.wear('home', theme); }, c.to.theme);
+            assert.ok(far((await rest()).colors, there.after.colors) <= 1, 'the theme\'s own ground, in its own color');
+          }
           assert.deepEqual(errors, []);
         } finally { await page.close(); }
       });
@@ -90,11 +99,11 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
 }
 
 for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
-  test(`given back a theme with a picture under it: the picture is read before that theme is seen, ${engineName}`, { skip: absent(engine) }, async () => {
+  for (const less of [false, true]) test(`given back a theme with a picture under it${less ? ', less motion asked for and the theme store in front' : ''}: the picture is read before that theme is seen, ${engineName}`, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {
-      const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, colorScheme: 'dark' });
-      const errors = await mountSpaces(page, { spaces: [{ id: 'home', theme: 'linear', color: '#e0352b' }], others: ['arcadia'], dark: true });
+      const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, colorScheme: 'dark', reducedMotion: less ? 'reduce' : 'no-preference' });
+      const errors = await mountSpaces(page, { spaces: [{ id: 'home', theme: 'linear', color: '#e0352b', ...(less && { page: 'themes' as const }) }], others: ['arcadia'], dark: true });
       await drawnIn(page, 'linear');
       await page.evaluate((picture) => {
         const w = window as any, order: string[] = w.order = [], c = Object.assign(document.createElement('canvas'), { width: 32, height: 20 });
@@ -108,16 +117,16 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
           setTimeout(() => src.set!.call(this, png), 150);
         } });
         const post = w.webkit.messageHandlers.margin.postMessage;
-        w.webkit.messageHandlers.margin.postMessage = (m: any) => { if (m.op === 'cover' && ['show', 'reveal'].includes(m.step)) order.push(m.step); return post(m); };
+        w.webkit.messageHandlers.margin.postMessage = (m: any) => { if (m.op === 'cover' && ['show', 'reveal', 'end'].includes(m.step)) order.push(m.step); return post(m); };
         w.app.has = { arcadia: { background: picture } };
       }, backgroundOf({ colors: [], intensity: 0.5, image: { id: 'c'.repeat(64) } }));
       await holdClock(page);
       assert.equal(await page.evaluate(() => (window as any).marginApp.devDispatch('space.setTheme', { space: 'home', theme: 'arcadia' })), true);
-      for (let i = 0; !(await page.evaluate(() => (window as any).order.includes('reveal'))); i++) {
+      for (let i = 0; !(await page.evaluate(() => (window as any).order.includes('end'))); i++) {
         assert.ok(i < 200, `never seen: ${await page.evaluate(() => (window as any).order.join(', '))}`);
         await page.evaluate(() => (window as any).tick(16));
       }
-      assert.deepEqual(await page.evaluate(() => (window as any).order), ['show', 'asked', 'read', 'reveal']);
+      assert.deepEqual(await page.evaluate(() => (window as any).order), ['show', 'asked', 'read', ...(less ? [] : ['reveal']), 'end']);
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }
   });

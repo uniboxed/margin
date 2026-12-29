@@ -1419,6 +1419,8 @@ async function comesIn(pkg: any): Promise<boolean> {
   return pkg === pendingTheme && shownSpace() === space && !swipeComing() && next.come(space);
 }
 const PICTURES_MAX_MS = 600;
+/** The space shown has a picture under its theme. */
+const pictured = () => !!host?.getState()?.spaces?.find((s: { id: string }) => s.id === shownSpace())?.background?.image;
 /** The space's picture under the theme just drawn: read before the theme is seen, or it came in without it and the picture a moment later. */
 async function groundRead() {
   const coming = runtime?.pictureComing();
@@ -1481,7 +1483,10 @@ function recordSwap(entry: { id: string, ms: number, waitedMs: number, covered: 
 async function heldSwap(pkg: any, circle: boolean) {
   const hold = !!host?.appWindow && hostedBox != null;
   if (swipeBegunSince()) return DEFERRED;
-  if (!hold && !circle) return mount(pkg, SWAP_MOUNT);
+  // (Without the motion and nothing to hold for: at once, but where the window turns light or dark with it or a picture is read
+  // for it. Those are waited for behind the app's picture of the theme before, or it came in the other one's light or dark for
+  // a few frames: the theme store with less motion asked for, 2026-12-29.)
+  if (!hold && !circle && !(coverAsked() && (turnKept || pictured()))) return mount(pkg, SWAP_MOUNT);
   if (coverAsked()) {
     const from = performance.now();
     const before = circle ? runtime?.view.measurePageOuter() ?? null : null;
@@ -1827,6 +1832,8 @@ function usePreview() {
   const space = host?.appWindow ? runtime?.themeStoreSpace() ?? null : null;
   const here = !space || space === runtime?.vm?.space?.id;
   saving = here ? { id, space, before, timer: setTimeout(() => saveUnanswered(id), SAVE_WAIT_MS) } : null;
+  // The app sets the theme itself after saving it, without a setSpaceTheme request through themeAsked.
+  if (here) keepTurn(true);
   host?.perform('theme.save', { value: stored, ...(space ? { space } : {}), ...(linking ? { linked: true } : fromStore ? { store: true } : {}) });
   if (here) return importStatus(fromStore ? 'Installing…' : 'Saving…');
   const name = (host?.getState() as any)?.spaces?.find((s: any) => s.id === space)?.name || 'Its space';

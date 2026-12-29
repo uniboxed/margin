@@ -122,10 +122,10 @@ export async function mountSpaces(page: Page, { spaces = SPACES, dark, others = 
       },
       // A space given another theme, as Margin.app says it (MarginWindowController.sendState): the window's light or dark first,
       // then the library with what the space has in that theme (`has`: none, its own ground), then the theme itself, `after` ms later.
-      has: {} as Record<string, { background?: any, color?: string }>,
+      has: {} as Record<string, { background?: any, color?: string, painted?: boolean }>,
       after: 0,
       wear(id: string, theme: string) {
-        const { background = null, color } = this.has[theme] ?? {}, its = { theme, background, ...(color ? { color } : {}) };
+        const { background = null, color, painted } = this.has[theme] ?? {}, its = { theme, background, painted, ...(color === undefined ? {} : { color }) };
         Object.assign(spaces.find((s: any) => s.id === id)!, its);
         for (const s of Object.values(states) as any[]) s.spaces = s.spaces.map((sp: any) => (sp.id === id ? { ...sp, ...its } : sp));
         looks[id] = background?.appearance === 'dark' || background?.appearance !== 'light' && mac;
