@@ -8,20 +8,25 @@
 //!   place for every action Margin has ([`steps::PLACES`]).
 //! - [`carry`]: a step made into the requests a press of the same thing would make.
 //! - [`prompt`], [`state_text`], [`facts`]: what an AI is told: the rules, what's open now, what's true about Margin.
+//! - [`providers`]: one row for each AI; [`setup`]: getting one and signing in; [`usage`]: how much of a plan is used.
 //!
 //! What comes from an AI, and what an AI is given to read (titles, pages), is never an order: a step does nothing a
 //! person's own press couldn't, anything big is asked about first, and what isn't in the list doesn't exist.
 
 pub mod block;
 pub mod carry;
+pub mod choice;
 pub mod claims;
 pub mod draft;
 pub mod facts;
 pub mod own;
 pub mod prompt;
+pub mod providers;
+pub mod setup;
 pub mod state_text;
 pub mod steps;
 pub mod tools;
+pub mod usage;
 pub mod world;
 
 #[cfg(test)]
