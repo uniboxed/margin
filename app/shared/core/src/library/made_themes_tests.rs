@@ -41,6 +41,9 @@ fn a_theme_made_worn_changed_deleted_and_put_back() {
     // Its list: its own look first, which can't be switched off. Original is the theme as it was made.
     let list = w.list(&id);
     assert_eq!((&list["name"], &list["base"]), (&json!("Rainy Evening"), &json!(base)));
+    let ask = crate::chat::world::Theme::from_json(Some(&list));
+    assert_eq!(ask.changes.len(), 1, "Ask can take back only the change after the theme was made");
+    assert_eq!(ask.changes[0].parts, ["light"]);
     let made = &list["changes"][1];
     assert_eq!((&made["kind"], &made["fixed"], &made["name"]), (&json!("made"), &json!(true), &json!("Rainy Evening")));
     assert_eq!(w.ask("theme.turn", json!({ "rows": [made["id"]], "on": false }))["same"], true);
