@@ -4,7 +4,7 @@
 //!
 //! `MARGIN_TRY_AI=claude cargo test -p margin-core --lib real_question -- --ignored --nocapture`
 
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{Read, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
@@ -18,10 +18,12 @@ struct Shell {
     tell: Sender<Value>,
     told: Receiver<Value>,
     until: BTreeMap<String, Instant>,
+    began: Instant,
 }
 
 impl Shell {
     fn take(&mut self, event: Value) {
+        self.s.home.now.set(NOW + self.began.elapsed().as_millis() as f64);
         let mut events = VecDeque::from([event]);
         while let Some(e) = events.pop_front() {
             let outs = self.s.m.take(&object(e), &self.s.home.world());
@@ -64,13 +66,15 @@ impl Shell {
             .spawn()
             .unwrap();
         let to = child.stdin.take().unwrap();
-        let (mut out, mut err, tell) =
-            (BufReader::new(child.stdout.take().unwrap()), child.stderr.take().unwrap(), self.tell.clone());
+        let (mut out, mut err, tell) = (child.stdout.take().unwrap(), child.stderr.take().unwrap(), self.tell.clone());
         std::thread::spawn(move || {
-            let mut line = Vec::new();
-            while out.read_until(b'\n', &mut line).is_ok_and(|n| n > 0) {
-                let _ = tell.send(json!({ "line": id, "text": String::from_utf8_lossy(&line) }));
-                line.clear();
+            // (As it comes: a message with its length before it has no end of a line. Never cut inside a letter.)
+            let (mut had, mut more) = (Vec::new(), [0; 16 * 1024]);
+            while let Ok(n @ 1..) = out.read(&mut more) {
+                had.extend_from_slice(&more[..n]);
+                let whole = std::str::from_utf8(&had).map_or_else(|e| e.valid_up_to(), str::len);
+                let text = String::from_utf8_lossy(&had.drain(..whole).collect::<Vec<_>>()).into_owned();
+                let _ = tell.send(json!({ "line": id, "text": text }));
             }
             let mut said = String::new();
             let _ = err.read_to_string(&mut said);
@@ -126,7 +130,7 @@ fn real_question() {
     s.m.choice.now.ai = Some(ai.into());
     s.m.choice.now.agreed.push(ai.into());
     let (tell, told) = channel();
-    let mut shell = Shell { s, programs: HashMap::new(), tell, told, until: BTreeMap::new() };
+    let mut shell = Shell { s, programs: HashMap::new(), tell, told, until: BTreeMap::new(), began: Instant::now() };
     shell.take(json!({ "page": "ask.open" }));
     shell.run(|sh| !sh.s.m.stands[ai].at.is_busy());
     println!("{ai}: {}", shell.s.m.stands[ai].at.name());
