@@ -66,6 +66,7 @@ import { installEditor } from './behaviors/editor.ts';
 import { installIconPicker } from './behaviors/icon-picker.ts';
 import { installLibraryPanels } from './behaviors/library-panels.ts';
 import { installActivity } from './behaviors/activity.ts';
+import { installAddOns } from './behaviors/add-ons.ts';
 import { installAsk } from './behaviors/ask.ts';
 import { installBoosts } from './behaviors/boosts.ts';
 import { easelLink, markdownLink } from './easel-art.ts';
@@ -2772,6 +2773,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     spaceOrder: installSpaceOrder(rt),
     librarySpaces: installLibrarySpaces(rt),
     downloads: installDownloads(rt),
+    addOns: installAddOns(rt),
     activity: installActivity(rt),
     ask: installAsk(rt),
     libraryPanels: installLibraryPanels(rt),

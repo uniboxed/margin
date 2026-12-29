@@ -21,7 +21,7 @@ use super::world::{Change, World};
 use super::{count, cut};
 
 /// What an id stands for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub enum Is {
     Space,
     Tab,

@@ -194,8 +194,22 @@ impl Undo {
                 None => self.entries.len().checked_sub(1),
             };
             let Some(e) = at.map(|i| self.entries.remove(i)) else { break };
+            // An add-on is outside LibState. Restore it whole, only if it is still exactly what was saved.
+            // Mixing fields across revisions could join one version’s code to another version’s permissions.
+            let collection = crate::library::add_ons::COLLECTION;
+            let mut changes = Vec::new();
+            for r in &e.records {
+                if r.collection != collection || values.get(collection).and_then(|v| v.get(&r.id)) != r.after.as_ref() {
+                    continue;
+                }
+                let id = r.id.clone();
+                changes.push(match &r.before {
+                    Some(value) => Change::Set { collection, id, value: value.clone() },
+                    None => Change::Deleted { collection, id },
+                });
+            }
             let mut next = put_back(s, &e, values, &cx);
-            if next.is_none() && named.is_none() {
+            if changes.is_empty() && next.is_none() && named.is_none() {
                 continue;
             }
             if let (Some(after), Some(front)) = (&next, front_again(s, &e, &cx))
@@ -204,7 +218,9 @@ impl Undo {
                 cx.push(item_request("activateTab", cx.window_id(), &k));
                 next = Some(used(after, front, cx.win().as_deref(), now));
             }
-            let changes = next.map_or_else(Vec::new, |after| diff(s, &after));
+            if let Some(after) = next {
+                changes.extend(diff(s, &after));
+            }
             let result = if changes.is_empty() { Value::Null } else { json!({ "id": e.id }) };
             return Outcome { ok: true, result, error: None, changes, requests: cx.requests };
         }
@@ -227,6 +243,9 @@ fn put_back(s: &LibState, e: &Entry, values: &Map<String, Value>, cx: &Cx) -> Op
     let mut returned: Vec<(&'static str, &str)> = Vec::new();
     let mut any = false;
     for r in &e.records {
+        if r.collection == crate::library::add_ons::COLLECTION {
+            continue;
+        }
         let now = here(&values, r.collection, &r.id);
         let back = match (&r.before, &r.after, now) {
             (None, Some(after), Some(now))

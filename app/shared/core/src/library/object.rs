@@ -258,6 +258,11 @@ impl Library {
         after.push_str(&picks);
         after.push(',');
         after.push_str(&commands);
+        let add_ons = super::add_ons::list(self);
+        if !add_ons.is_empty() {
+            after.push_str(",\"addOns\":");
+            after.push_str(&Value::Array(add_ons).to_string());
+        }
         if let Some(l) = learned {
             after.push(',');
             after.push_str(&l);
@@ -461,7 +466,11 @@ impl Library {
         let state = self.state();
         let env = self.host.env();
         let at = env.now;
-        let outcome = actions::perform(&state, action, payload, env, &*self.compare);
+        let outcome = if matches!(action, "addOn.save" | "addOn.remove" | "addOn.read") {
+            super::add_ons::perform(self, action, payload, at)
+        } else {
+            actions::perform(&state, action, payload, env, &*self.compare)
+        };
         if outcome.ok {
             let before = |c: &str, id: &str| self.item(c, id);
             self.undo.borrow_mut().keep(&state, (action, payload), &outcome, &before, at, &*self.compare);

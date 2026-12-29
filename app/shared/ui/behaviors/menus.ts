@@ -292,6 +292,7 @@ export function installMenus(rt: Rt) {
         return true;
       }
       close();
+      if (menu.kind === 'addOn') return rt.behaviors.addOns.run(menu.id, item.action);
       if (menu.selection) return rt.behaviors.selection.run(menu.selection, item.action, item.arg);
       // (Where the menu was: what opens from it opens there, Edit Theme Color's panel.)
       rt.behaviors.selection.clear();
