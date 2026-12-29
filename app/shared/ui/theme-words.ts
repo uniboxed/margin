@@ -49,7 +49,7 @@ const CUES: readonly [RegExp, Values][] = ([
   [/cabin|lodge|log fire|sauna|ski/, { feel: 'wood', window: 'dock', icons: 'round', nameFont: 'slab', nameSize: 'large', favorites: 'circles' }],
   [/kitchen|picnic|grandm\w*|granny|cottage|bakery|jam|quilt/, { feel: 'cloth', window: 'plain', icons: 'round', nameFont: 'script', nameSize: 'large', favorites: 'circles', lines: 'none' }],
   [/cinema|matinee|theat(?:er|re)|movie|film/, { feel: 'plain', window: 'title', icons: 'solid', nameFont: 'slab', nameCase: 'capitals', nameSize: 'large', favorites: 'stamps', shadow: 'deep' }],
-  [/memphis|party|confetti|birthday|celebration|new year/, { feel: 'ink', window: 'sheet', nameFont: 'heavy', nameSize: 'huge', icons: 'solid', favorites: 'circles', lines: 'strong', patternStrength: 'strong' }],
+  [/memphis|party|confetti|birthday|celebration|new year/, { feel: 'ink', window: 'sheet', nameFont: 'heavy', nameSize: 'huge', icons: 'solid', favorites: 'circles', lines: 'strong', gap: 20, patternStrength: 'strong' }],
   [/circus|carnival|fair|fairground/, { feel: 'ink', nameFont: 'slab', nameSize: 'huge', icons: 'solid', favorites: 'circles', lines: 'strong' }],
   [/art deco|deco|gatsby|jazz|grand hotel|ballroom/, { feel: 'glass', window: 'title', icons: 'thin', nameFont: 'engraved', nameCase: 'capitals', nameSize: 'large', favorites: 'tiles', lines: 'strong', front: 'outline' }],
   [/garden|botanic\w*|herbarium|flower|meadow|greenhouse/, { feel: 'paper', window: 'sheet', icons: 'sketch', nameFont: 'script', nameSize: 'large', favorites: 'polaroids', lines: 'none' }],
