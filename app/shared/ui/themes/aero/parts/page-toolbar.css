@@ -1,6 +1,6 @@
 /* The tools over the page: Explorer's strip again, the address let into it; over a page's own colour, glass on that colour. */
 :where(.aero) m-page-toolbar { --m-toolbar-background: var(--m-tab-color, light-dark(#dfe9f6, #1d2a38)); --m-toolbar-color: var(--m-tab-ink, var(--w-ink)); }
-.arcadia.aero m-page-toolbar { gap: 1px; border-radius: 0; border-bottom-color: var(--w-strip-line); background-image: linear-gradient(light-dark(rgb(255 255 255 / 88%), rgb(255 255 255 / 11%)), light-dark(rgb(255 255 255 / 40%), rgb(255 255 255 / 4%)) 48%, rgb(255 255 255 / 0) 50%, light-dark(rgb(255 255 255 / 14%), rgb(255 255 255 / 3%))); font: 13px/1.3 var(--k-font); }
+.arcadia.aero m-page-toolbar { gap: 1px; border-radius: 0; border-bottom-color: var(--w-strip-line); background-image: linear-gradient(light-dark(rgb(255 255 255 / 88%), rgb(255 255 255 / 11%)), light-dark(#fff6, rgb(255 255 255 / 4%)) 48%, #fff0 50%, light-dark(rgb(255 255 255 / 14%), rgb(255 255 255 / 3%))); font: 13px/1.3 var(--k-font); }
 .arcadia.aero m-page-toolbar button { height: 25px; border: 1px solid transparent; border-radius: 3px; }
 .arcadia.aero m-page-toolbar button:not(.m-tool-url) { width: 30px; }
 .arcadia.aero m-page-toolbar :is([data-tool="back"], [data-tool="forward"], [data-tool="reload"]) { position: relative; width: 32px; }
@@ -21,10 +21,10 @@
 .arcadia.aero m-page-toolbar[m-developer] { --m-toolbar-background: light-dark(#1c4f86, #14365c); --m-toolbar-color: #ffffff; gap: 0; padding: 0 5px 0 0; background-image: linear-gradient(rgb(255 255 255 / 34%), rgb(255 255 255 / 12%) 48%, rgb(0 0 0 / 12%) 50%, rgb(255 255 255 / 6%)); }
 .arcadia.aero m-page-toolbar[m-developer] .m-tool-url { gap: 10px; padding: 0 7px 0 13px; box-shadow: none; background: rgb(0 14 32 / 38%); font: 12px ui-monospace, monospace; }
 .arcadia.aero m-page-toolbar[m-developer] button:not(.m-tool-url) { width: 28px; height: 26px; }
-.arcadia.aero m-page-toolbar[m-developer] button:enabled:is(:hover, [aria-expanded="true"]):not(.m-tool-url) { background: linear-gradient(rgb(255 255 255 / 40%), rgb(255 255 255 / 18%) 48%, rgb(255 255 255 / 4%) 50%, rgb(255 255 255 / 20%)); }
+.arcadia.aero m-page-toolbar[m-developer] button:enabled:is(:hover, [aria-expanded="true"]):not(.m-tool-url) { background: linear-gradient(#fff6, rgb(255 255 255 / 18%) 48%, rgb(255 255 255 / 4%) 50%, #fff3); }
 .arcadia.aero m-page-toolbar[m-developer] button[data-tool="controls"] { color: inherit; }
 .aero m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) { --rule: 17px; position: relative; margin-left: var(--rule); }
-.aero m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"])::before { content: ""; position: absolute; left: calc(var(--rule) / -2 - 1px); top: 3px; bottom: 3px; width: 1px; background: rgb(0 0 0 / 40%); box-shadow: 1px 0 0 rgb(255 255 255 / 30%); }
+.aero m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"])::before { content: ""; position: absolute; left: calc(var(--rule) / -2 - 1px); top: 3px; bottom: 3px; width: 1px; background: #0006; box-shadow: 1px 0 0 rgb(255 255 255 / 30%); }
 .arcadia.aero[m-library-clipped] m-page-toolbar { clip-path: inset(var(--m-library-clip)); }
 
 /* Margin's bar over a browser's own window: a title bar of glass. */
@@ -33,4 +33,4 @@
 .arcadia.aero[m-background] m-chrome-bar { color: var(--m-fg); }
 .arcadia.aero m-chrome-title { font-weight: 400; text-shadow: var(--w-halo); }
 .arcadia.aero[m-background] m-chrome-title { text-shadow: none; }
-.arcadia.aero m-chrome-host { padding: 0 8px; border: 1px solid light-dark(rgb(42 68 98 / 60%), rgb(0 0 0 / 70%)); border-radius: 2px; background: light-dark(rgb(255 255 255 / 80%), rgb(9 17 27 / 70%)); color: light-dark(#0f1c29, #eef5fc); opacity: 1; font-size: 13px; line-height: 22px; }
+.arcadia.aero m-chrome-host { padding: 0 8px; border: 1px solid light-dark(#2a446299, rgb(0 0 0 / 70%)); border-radius: 2px; background: light-dark(#fffc, rgb(9 17 27 / 70%)); color: light-dark(#0f1c29, #eef5fc); opacity: 1; font-size: 13px; line-height: 22px; }

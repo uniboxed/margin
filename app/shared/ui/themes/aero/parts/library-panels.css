@@ -11,15 +11,15 @@
   .item small { margin: 0; line-height: 16px; }
   .item:is(:hover, :focus-visible) { border-color: var(--w-hov-edge); background: var(--w-hov); box-shadow: var(--w-gloss); }
   .item:active { border-color: var(--w-sel-edge); background: var(--w-sel); }
-  .item i { box-sizing: border-box; width: 27px; height: 34px; border: 1px solid light-dark(#a9b4bf, #596b7d); border-radius: 0; background: linear-gradient(225deg, light-dark(#c9d5e1, #47596b) 7px, rgb(255 255 255 / 0) 7.5px), linear-gradient(light-dark(#ffffff, #2b3c4d), light-dark(#edf3f9, #223140)); box-shadow: 1px 1px 2px rgb(0 0 0 / 16%); }
+  .item i { box-sizing: border-box; width: 27px; height: 34px; border: 1px solid light-dark(#a9b4bf, #596b7d); border-radius: 0; background: var(--w-corner); box-shadow: 1px 1px 2px rgb(0 0 0 / 16%); }
   .item i svg { width: 17px; height: 17px; }
   strong { font-weight: 400; }
   /* (A rule on or off: a check box, as everything on or off was.) */
-  .ui-switch { position: relative; box-sizing: border-box; width: 15px; height: 15px; margin: 0 6px; padding: 0; border: 1px solid light-dark(#8e8f8f, #5e7388); border-radius: 0; background: linear-gradient(135deg, light-dark(#cbcfd5, #0c141d), light-dark(#f6f6f6, #24333f) 75%); box-shadow: inset 0 0 0 1px light-dark(#f4f4f4, #1a2632), inset 0 0 0 2px light-dark(#c5cad1, #0a1118); }
+  .ui-switch { position: relative; box-sizing: border-box; width: 15px; height: 15px; margin: 0 6px; padding: 0; border: 1px solid light-dark(#8e8f8f, #5e7388); border-radius: 0; background: var(--w-check); box-shadow: var(--w-check-edge); }
   .ui-switch::before { content: ""; position: absolute; inset: -6px; }
   .ui-switch::after { content: none; }
   .ui-switch.ui-on::after { content: ""; position: absolute; left: 4px; top: 0; box-sizing: content-box; width: 4px; height: 8px; margin: 0; border: solid light-dark(#21308c, #c4e4ff); border-width: 0 2px 2px 0; border-radius: 0; background: none; box-shadow: none; transform: rotate(40deg); }
-  .ui-switch:hover { border-color: var(--w-field-on); background: linear-gradient(135deg, light-dark(#b1dff9, #1d4260), light-dark(#eaf7fe, #2c5a80) 75%); }
+  .ui-switch:hover { border-color: var(--w-field-on); background: var(--w-check-hover); }
   .ui-switch:focus-visible { outline: 2px solid var(--w-ring); outline-offset: 1px; }
   .ui-tool { width: 24px; height: 24px; padding: 0; }
   .ui-foot { gap: 7px; padding: 8px 10px; border-top: 1px solid light-dark(#dfdfdf, #0d151d); background: var(--w-foot); }

@@ -16,11 +16,11 @@
 @keyframes aero-preview-out { to { opacity: 0; transform: scale(0.96); } }
 /* The glass: the orbs, the address, "open it" and the red ✕. (52 high: the browser's own toolbar is under it.) */
 .aero .preview-bar { flex: none; position: relative; display: flex; align-items: center; gap: 7px; box-sizing: border-box; height: 52px; margin: 0 -6px; padding: 5px 60px 0 7px; pointer-events: auto; background: var(--w-veil), var(--w-light) 0 0 / 1100px 700px, var(--frame); box-shadow: inset 0 1px 0 var(--w-shine); color: var(--w-glass-ink); }
-.aero .preview-bar .orbs .nav { display: grid; place-items: center; width: 27px; height: 27px; padding: 0; border: 1px solid light-dark(#1f4371, #050b13); border-radius: 50%; background: radial-gradient(78% 52% at 50% 103%, light-dark(#8df0ff, #58d2f7), rgb(141 240 255 / 0)), linear-gradient(light-dark(#d3e4f8, #7ba4d2), light-dark(#6c9fdb, #3b6ca6) 47%, light-dark(#17509f, #0f3566) 50%, light-dark(#2f86d8, #1f619f)); box-shadow: inset 0 1px 1px rgb(255 255 255 / 75%); color: #ffffff; }
-.aero .preview-bar .orbs .nav:is(:hover, :focus-visible) { background: radial-gradient(86% 62% at 50% 103%, light-dark(#c9fbff, #92e8ff), rgb(141 240 255 / 0)), linear-gradient(light-dark(#e6f1fd, #9cc1ea), light-dark(#83b3ea, #4d84c5) 47%, light-dark(#2263ba, #174a8b) 50%, light-dark(#45a0f0, #2f7dc6)); }
+.aero .preview-bar .orbs .nav { display: grid; place-items: center; width: 27px; height: 27px; padding: 0; border: 1px solid light-dark(#1f4371, #050b13); border-radius: 50%; background: var(--w-back); box-shadow: inset 0 1px 1px rgb(255 255 255 / 75%); color: #ffffff; }
+.aero .preview-bar .orbs .nav:is(:hover, :focus-visible) { background: var(--w-back-hover); }
 .aero .preview-bar .orbs .nav:active { box-shadow: inset 0 2px 4px rgb(0 0 0 / 55%); }
 .aero .preview-bar .orbs .nav svg { width: 13px; height: 13px; }
-.aero :is(.preview-address, .preview-field) { flex: 1 1 0; min-width: 0; display: flex; align-items: center; box-sizing: border-box; height: 27px; padding: 0 1px 0 9px; border: 1px solid light-dark(rgb(42 68 98 / 66%), rgb(0 0 0 / 72%)); border-radius: 2px; background: light-dark(rgb(255 255 255 / 86%), rgb(9 17 27 / 74%)); box-shadow: 0 0 0 1px var(--w-shine); color: var(--k-fg); }
+.aero :is(.preview-address, .preview-field) { flex: 1 1 0; min-width: 0; display: flex; align-items: center; box-sizing: border-box; height: 27px; padding: 0 1px 0 9px; border: var(--w-glass-border); border-radius: 2px; background: light-dark(rgb(255 255 255 / 86%), rgb(9 17 27 / 74%)); box-shadow: 0 0 0 1px var(--w-shine); color: var(--k-fg); }
 .aero .preview-field { height: 30px; padding: 0 9px; outline: none; background: var(--w-field); font: 15px/1.3 var(--k-font); }
 .aero .preview-field:focus { border-color: var(--w-field-on); }
 .aero .preview-field::placeholder { color: var(--k-muted); font-style: italic; }
@@ -29,10 +29,10 @@
 .aero .preview-btn svg { width: 15px; height: 15px; }
 .aero .preview-btn:not(.w-button, .preview-close):is(:hover, :focus-visible) { border-color: var(--w-btn-hov-edge); background: var(--w-btn-hov); }
 .aero .preview-btn:not(.w-button, .preview-close):active { background: var(--w-btn-down); }
-.arcadia.aero .preview-bar .preview-btn.preview-close { position: absolute; top: 0; right: 7px; width: 45px; height: 20px; border: 1px solid light-dark(#33485f, #04070b); border-top: 0; border-radius: 0 0 5px 5px; background: linear-gradient(#e8b1a5, #d6806f 47%, #b53a24 50%, #c9553c 78%, #dd8f6c); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 34%), 0 0 0 1px var(--w-shine); color: #ffffff; }
+.arcadia.aero .preview-bar .preview-btn.preview-close { position: absolute; top: 0; right: 7px; width: 45px; height: 20px; border: 1px solid light-dark(#33485f, #04070b); border-top: 0; border-radius: 0 0 5px 5px; background: var(--w-close); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 34%), 0 0 0 1px var(--w-shine); color: #ffffff; }
 .aero .preview-close::after { content: ""; position: absolute; inset: 0 -4px -6px; }
 .aero .preview-close svg { width: 11px; height: 11px; }
-.arcadia.aero .preview-bar .preview-btn.preview-close:is(:hover, :focus-visible) { background: radial-gradient(70% 66% at 50% 108%, #ffe08a, rgb(255 190 90 / 0)), linear-gradient(#ffc9b8, #f5836a 47%, #d3200a 50%, #ee5a2c); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 45%), 0 0 11px rgb(255 86 46 / 85%); }
+.arcadia.aero .preview-bar .preview-btn.preview-close:is(:hover, :focus-visible) { background: var(--w-close-hover); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 45%), 0 0 11px rgb(255 86 46 / 85%); }
 .arcadia.aero .preview-bar .preview-btn.preview-close:active { background: linear-gradient(#c5786a, #a43f2b 47%, #6f0f02 50%, #a4371b); }
 .aero .preview-card :is(.nav, .preview-btn):focus-visible, .aero .preview-round:focus-visible { outline: 2px solid var(--w-ring); outline-offset: 1px; }
 @media (max-width: 530px) { .aero .preview-bar { gap: 4px; padding-right: 56px; } .arcadia.aero .preview-bar .w-button { min-width: 0; padding: 0 8px; } }
@@ -41,7 +41,7 @@
 .aero .ready .preview-page { transition: background-color 100ms ease-out; }
 .aero .preview-backdrop:not(.ready) .preview-page { background: var(--k-page); pointer-events: auto; }
 .aero .preview-backdrop.closing:not(.loading) .preview-page { background: var(--m-peek-color, var(--k-page)); }
-.aero .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: 50%; top: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: 50%; background: conic-gradient(rgb(43 140 205 / 12%), #2a96d6 55%, #c8f3ff 82%, #2a96d6 97%, rgb(43 140 205 / 12%)); -webkit-mask: radial-gradient(farthest-side, rgb(0 0 0 / 0) calc(100% - 5px), #000000 calc(100% - 4.5px)); mask: radial-gradient(farthest-side, rgb(0 0 0 / 0) calc(100% - 5px), #000000 calc(100% - 4.5px)); animation: aero-turn 1000ms linear infinite; }
+.aero .preview-backdrop.loading .preview-page::after { content: ""; position: absolute; left: 50%; top: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: 50%; background: var(--w-spinner); -webkit-mask: var(--w-spinner-mask); mask: var(--w-spinner-mask); animation: aero-turn 1000ms linear infinite; }
 /* Coming out of its link and going back into it (ui/card-motion.ts). */
 .aero .morphing .preview-dim { inset: calc(-1 * var(--m-bar-height, 0px)) 0 0; border-radius: 0; box-shadow: none; background: var(--preview-dim); }
 .aero .preview-backdrop.morphing .preview-page::after { visibility: hidden; }
@@ -56,9 +56,9 @@
 .aero .preview-backdrop:is(.morphing, .closing) .preview-tools { opacity: 0; animation: none; }
 .aero .preview-round { display: grid; place-items: center; box-sizing: border-box; width: 34px; height: 34px; padding: 0; border: 1px solid light-dark(#33485f, #04070b); border-radius: 4px; pointer-events: auto; background: linear-gradient(rgb(255 255 255 / 66%), rgb(255 255 255 / 30%) 47%, light-dark(rgb(40 66 96 / 24%), rgb(0 0 0 / 34%)) 50%, rgb(255 255 255 / 24%)), var(--frame); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 45%), 0 1px 5px rgb(0 0 0 / 34%); color: light-dark(#17324e, #ffffff); }
 .aero .preview-round svg { width: 16px; height: 16px; }
-.aero .preview-round:hover { background: radial-gradient(80% 62% at 50% 108%, #a8f3ff, rgb(130 230 255 / 0)), linear-gradient(#cfe6fa, #84b9e6 47%, #1c6db4 50%, #3b9adf); color: #ffffff; }
-.aero .preview-round:first-child { background: linear-gradient(#e8b1a5, #d6806f 47%, #b53a24 50%, #c9553c 78%, #dd8f6c); color: #ffffff; }
-.aero .preview-round:first-child:hover { background: radial-gradient(70% 66% at 50% 108%, #ffe08a, rgb(255 190 90 / 0)), linear-gradient(#ffc9b8, #f5836a 47%, #d3200a 50%, #ee5a2c); }
+.aero .preview-round:hover { background: var(--w-caption-hover); color: #ffffff; }
+.aero .preview-round:first-child { background: var(--w-close); color: #ffffff; }
+.aero .preview-round:first-child:hover { background: var(--w-close-hover); }
 .aero .preview-round:active { box-shadow: inset 0 2px 4px rgb(0 0 0 / 50%); }
 
 /* Quick Tab: the field in the glass, its list under it. */
