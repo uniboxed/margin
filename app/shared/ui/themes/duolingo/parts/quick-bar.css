@@ -31,7 +31,7 @@
 .duolingo .quick-go .quick-open:not(:only-child) { border-radius: 12px 0 0 12px; }
 .duolingo .quick-more svg.k-i { width: 18px; height: 18px; color: inherit; opacity: 1; }
 /* Its spaces, typed in. */
-.duolingo.quick-bar-root .quick-bar-menu { position: absolute; top: 4px; right: 10px; display: flex; flex-direction: column; box-sizing: border-box; width: 276px; max-height: calc(100% - 10px); margin: 0; padding: 0; gap: 0; overflow: hidden; border: 2px solid var(--swan); border-bottom-width: 6px; border-radius: 16px; background: var(--snow); box-shadow: none; color: var(--k-fg); }
+.duolingo.quick-bar-root .quick-bar-menu { position: absolute; top: 0; right: 10px; display: flex; flex-direction: column; box-sizing: border-box; width: 276px; max-height: calc(100% - 10px); margin: 0; padding: 0; gap: 0; overflow: hidden; border: 2px solid var(--swan); border-bottom-width: 6px; border-radius: 16px; background: var(--snow); box-shadow: none; color: var(--k-fg); }
 .duolingo .quick-find { flex: none; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 0 0 14px; border-bottom: 2px solid var(--swan); }
 .duolingo .quick-find > svg.k-i { flex: none; width: 20px; height: 20px; margin: 0; color: var(--k-muted); }
 .duolingo .quick-find input { flex: 1; min-width: 0; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; box-shadow: none; color: inherit; caret-color: var(--accent); font: 700 15px/20px var(--k-font); }

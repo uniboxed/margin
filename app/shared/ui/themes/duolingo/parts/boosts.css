@@ -11,7 +11,8 @@
   .ui-tab, .ui-tab i { border-radius: 10px; }
   .ui-tab { min-width: 0; padding: 0; }
   .tones .ui-tab { min-height: 0; aspect-ratio: 1; border-radius: 50%; background: none; box-shadow: none; }
-  .tones .ui-tab.ui-on { background: none; box-shadow: 0 0 0 2px var(--snow), 0 0 0 4px var(--pick-line); }
+  .tones .ui-tab.ui-on { background: none; box-shadow: none; }
+  .tones .ui-tab.ui-on i { box-shadow: 0 0 0 2px var(--snow), 0 0 0 4px var(--pick-line); }
   .samples .ui-tab { min-height: 30px; border-radius: 8px; }
   .ui-select { width: 146px; max-width: 100%; min-height: 36px; padding: 0 28px 0 10px; border: 2px solid var(--swan); border-radius: 12px; background: var(--arrow) right 7px center / 16px 16px no-repeat, var(--polar); opacity: 1; }
   .ui-note { font: 700 13px/18px var(--k-font); }

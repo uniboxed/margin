@@ -1,7 +1,7 @@
 /* The icons to choose from: a white card, large signs, the chosen one in a blue box, its kinds along the foot. */
 @layer margin-icon-picker {
   .ui-window { padding: 0; font: 700 15px/20px var(--k-font); }
-  .ui-bar { min-height: 60px; padding: 0 10px; gap: 8px; border-bottom: 2px solid var(--swan); }
+  .ui-bar { align-items: center; min-height: 60px; padding: 0 10px; gap: 8px; border-bottom: 2px solid var(--swan); }
   .ui-field { min-height: 40px; padding: 0 12px; }
   .ui-button { height: 38px; padding: 0 12px; }
   .ui-list { padding: 0 8px; }

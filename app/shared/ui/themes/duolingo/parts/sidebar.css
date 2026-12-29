@@ -26,7 +26,7 @@
 .duolingo .d-nav .nav:not(.loading) .nav-stop, .duolingo .d-nav .nav.loading .nav-reload { display: none; }
 .duolingo.creating .d-nav .nav { visibility: inherit; }
 .arcadia.duolingo[m-page-toolbar] .d-nav { display: none; }
-.arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .d-nav { height: 40px; justify-content: space-between; padding: 0 6px; }
+.arcadia.duolingo:is([data-sidebar="hidden"], [data-sidebar="peek"], [m-sidebar-fixed]) .margin-sidebar .d-nav { height: 40px; justify-content: flex-start; gap: 6px; padding: 0; }
 
 /* The counters: a sign and its number in the sign's own color; gray at none. */
 .duolingo .d-counts { flex: none; display: flex; align-items: center; gap: 2px; margin-left: 6px; }

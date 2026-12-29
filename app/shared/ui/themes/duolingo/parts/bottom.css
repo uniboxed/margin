@@ -29,9 +29,9 @@
 .duolingo .margin-sidebar .chip.m-drop-into .chip-face { background: var(--pick); box-shadow: inset 0 0 0 3px var(--accent); }
 .duolingo .margin-sidebar .spaces .chip.making { pointer-events: none; }
 .duolingo .margin-sidebar .spaces[m-crowded] { gap: 1px; }
-.duolingo .margin-sidebar .spaces[m-crowded] .chip.active { margin: 0 3px; }
-.duolingo .margin-sidebar .spaces[m-crowded] .chip { min-width: 0; flex: 1 1 12px; max-width: 30px; }
-.duolingo .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex: 0 0 38px; max-width: 38px; }
+.duolingo .margin-sidebar .spaces[m-crowded] .chip.active { margin: 0 1px; }
+.duolingo .margin-sidebar .spaces[m-crowded] .chip { min-width: 0; flex: 1 1 11px; max-width: 30px; }
+.duolingo .margin-sidebar .spaces[m-crowded] .chip:is(.active, :hover) { flex: 0 6 38px; min-width: 30px; max-width: 38px; }
 .duolingo .margin-sidebar .spaces[m-crowded] .chip:not(.active, :hover) .chip-icon { width: 10px; height: 9px; margin-bottom: 2px; overflow: hidden; border-radius: 50%; background: var(--chip-color, var(--hare)); box-shadow: 0 2px 0 color-mix(in srgb, var(--chip-color, var(--hare)) 78%, #000000); text-indent: 99px; }
 .duolingo[m-starting] .spaces::before { content: ""; width: 42px; height: 42px; border-radius: 12px; background: var(--polar); }
 

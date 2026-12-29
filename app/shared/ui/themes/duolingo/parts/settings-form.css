@@ -15,10 +15,10 @@
 .duolingo .words .label { font-weight: 800; overflow-wrap: anywhere; }
 .duolingo .settings-form .help { max-width: 480px; color: var(--k-muted); font: 700 14px/19px var(--k-font); text-wrap: pretty; }
 .duolingo .settings-form .help.error { color: var(--wrong-ink); }
-.duolingo .settings-form .setting :is(select, input:not(.toggle, .color), textarea) { flex: none; box-sizing: border-box; height: 44px; margin: 0; padding: 0 14px; border: 2px solid var(--swan); border-radius: 12px; background-color: var(--polar); box-shadow: none; color: var(--k-fg); font: 700 15px/20px var(--k-font); outline: none; }
+.duolingo .settings-form .setting :is(select, input:where(:not(.toggle, .color)), textarea) { flex: none; box-sizing: border-box; height: 44px; margin: 0; padding: 0 14px; border: 2px solid var(--swan); border-radius: 12px; background-color: var(--polar); box-shadow: none; color: var(--k-fg); font: 700 15px/20px var(--k-font); outline: none; }
 .duolingo .settings-form .setting select { appearance: none; max-width: min(280px, 52%); padding: 0 42px 0 14px; overflow: hidden; text-overflow: ellipsis; background: var(--arrow) right 12px center / 20px 20px no-repeat, var(--polar); cursor: default; }
 .duolingo .settings-form .setting select:hover { background-color: light-dark(#f0f0f0, #2a3a42); }
-.duolingo .settings-form .setting :is(select, input:not(.toggle, .color), textarea):focus-visible { border-color: var(--pick-line); outline: 3px solid var(--key); outline-offset: 0; }
+.duolingo .settings-form .setting :is(select, input:where(:not(.toggle, .color)), textarea):focus-visible { border-color: var(--pick-line); outline: 3px solid var(--key); outline-offset: 0; }
 .duolingo .settings-form .setting input.number { width: 92px; }
 .duolingo .settings-form .setting textarea { height: auto; min-height: 92px; padding: 11px 14px; resize: vertical; }
 .duolingo .settings-form :is(input, textarea)::placeholder { color: var(--k-muted); opacity: 1; }
