@@ -1,0 +1,9 @@
+/* Jars on a shelf: a cloth lid tied over each, a paper label with what's in it. */
+.arcadia.blank .margin-sidebar .favorites { gap: 8px; padding: 2px 3px 0; margin-bottom: 14px; box-shadow: 0 3px 0 color-mix(in srgb, var(--b-lit) 45%, var(--k-line)), 0 5px 4px rgb(0 0 0 / 12%); }
+.arcadia.blank .margin-sidebar .favorites .favorite-tile { padding-top: 9px; border-radius: 7px 7px 9px 9px / 13px 13px 7px 7px; outline: 0;
+  background: repeating-linear-gradient(90deg, #0000 0 4px, rgb(255 255 255 / 42%) 4px 8px) 50% 0 / 100% 10px no-repeat, linear-gradient(var(--b-lit), var(--b-lit)) 50% 0 / 100% 10px no-repeat, linear-gradient(var(--k-surface), var(--k-surface)) 50% calc(100% - 6px) / calc(100% - 8px) calc(100% - 20px) no-repeat, linear-gradient(90deg, rgb(255 255 255 / 60%), rgb(255 255 255 / 18%) 30%, rgb(0 0 0 / 5%)), var(--b-p1);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 16%), 0 1px 3px rgb(0 0 0 / 16%); }
+.arcadia.blank .margin-sidebar .favorites .favorite-tile:nth-of-type(3n + 2) { background-color: var(--b-p2); }
+.arcadia.blank .margin-sidebar .favorites .favorite-tile:nth-of-type(3n) { background-color: var(--b-p3); }
+.arcadia.blank .margin-sidebar .favorites .favorite-tile.open:not(.active) { box-shadow: inset 0 0 0 1px rgb(0 0 0 / 16%), 0 1px 3px rgb(0 0 0 / 16%); }
+.arcadia.blank .margin-sidebar .favorites .favorite-tile.active { background-color: var(--b-lit); box-shadow: inset 0 0 0 1.5px var(--b-lit), 0 2px 6px rgb(0 0 0 / 26%); }

@@ -1,0 +1,19 @@
+/* Neon: dark panels, thin tubes round them, lit. */
+.arcadia.blank {
+  --b-new-edge: inset 0 0 0 1px color-mix(in srgb, var(--b-lit) 40%, var(--k-line));
+  --b-tube: 0 0 0 1.5px var(--k-accent), 0 0 14px color-mix(in srgb, var(--k-accent) 55%, transparent);
+  --b-panel-edge: var(--b-tube), 0 18px 50px rgb(0 0 0 / 45%);
+  --b-card-edge: 0 0 0 1px color-mix(in srgb, var(--k-accent) 55%, var(--k-surface-line));
+  --b-field: transparent;
+  --b-field-edge: inset 0 0 0 1.5px color-mix(in srgb, var(--b-lit) 60%, var(--k-line));
+  --b-quiet-edge: inset 0 0 0 1px color-mix(in srgb, var(--k-accent) 55%, var(--k-surface-line));
+  --b-button-edge: 0 0 16px color-mix(in srgb, var(--k-accent) 65%, transparent);
+  --b-pick: color-mix(in srgb, var(--k-accent) 20%, transparent); --b-pick-edge: inset 0 0 0 1px var(--k-accent);
+  --b-bar: var(--b-ground); --b-bar-ink: var(--b-lit-ink); --b-bar-edge: 0 1.5px 0 var(--b-lit), 0 0 14px color-mix(in srgb, var(--b-lit) 50%, transparent);
+}
+.arcadia.blank .margin-sidebar .space-title .title { color: var(--b-lit-ink); text-shadow: 0 0 12px color-mix(in srgb, var(--b-lit) 75%, transparent); }
+.arcadia.blank .favorite-tile:not(.active) { background: none; }
+.arcadia.blank .favorite-tile:nth-of-type(2n):not(.active) { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--b-lit-2, var(--k-fg)) 45%, var(--k-line)); }
+.arcadia.blank .favorite-tile.active { background: color-mix(in srgb, var(--b-lit) 18%, transparent); box-shadow: inset 0 0 0 1.5px var(--b-lit), 0 0 14px color-mix(in srgb, var(--b-lit) 60%, transparent); }
+.arcadia.blank .margin-sidebar .today-split .rule { height: 1.5px; background: var(--b-lit); box-shadow: 0 0 8px var(--b-lit); }
+.arcadia.blank .card-edge { box-shadow: 0 0 0 1.5px var(--b-lit), 0 0 22px color-mix(in srgb, var(--b-lit) 45%, transparent); }

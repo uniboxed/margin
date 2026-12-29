@@ -1,0 +1,23 @@
+/* Print: rules and white space, no fills; black where something's pressed. */
+.arcadia.blank {
+  --b-rule: linear-gradient(var(--k-surface-fg), var(--k-surface-fg));
+  --b-panel: var(--b-rule) 0 0 / 100% 3px no-repeat, var(--b-rule) 0 5px / 100% 1px no-repeat, var(--k-surface);
+  --b-panel-edge: 0 0 0 1px var(--k-surface-fg), 0 12px 30px rgb(0 0 0 / 14%);
+  --b-card-edge: inset 0 1px 0 var(--k-surface-fg), inset 0 -1px 0 var(--k-surface-fg);
+  --b-field: transparent;
+  --b-field-edge: inset 0 1px 0 var(--k-fg), inset 0 -1px 0 var(--k-fg);
+  --b-quiet-edge: inset 0 0 0 1px var(--k-surface-fg);
+  --b-button: var(--k-surface-fg); --b-button-ink: var(--k-surface);
+  --b-pick: var(--k-surface-fg); --b-pick-ink: var(--k-surface);
+  --b-bar: linear-gradient(var(--k-fg), var(--k-fg)) 0 100% / 100% 1px no-repeat, linear-gradient(var(--k-fg), var(--k-fg)) 0 calc(100% - 3px) / 100% 2px no-repeat, var(--b-ground); --b-bar-ink: var(--k-fg); --b-bar-edge: 0 0 #0000;
+}
+.arcadia.blank .tab-menu { padding-top: 11px; }
+.arcadia.blank .margin-sidebar .address { text-align: center; border-radius: 0; font-variant-caps: all-small-caps; font-size: 14px; }
+.arcadia.blank .margin-sidebar .space-title { padding: 0 2px; }
+.arcadia.blank.look-title .margin-sidebar .space-title { border-radius: 0; box-shadow: 0 1px 0 var(--k-fg), 0 -1px 0 var(--k-fg), 0 -4px 0 -1.5px var(--b-ground), 0 -4.5px 0 -1px var(--k-fg); }
+.arcadia.blank .margin-sidebar .space-title .emoji { display: none; }
+.arcadia.blank.look-title .margin-sidebar .space-title .title { text-align: center; }
+.arcadia.blank .margin-sidebar .today-split .rule { height: 4px; background: linear-gradient(var(--k-fg) 1px, #0000 1px 3px, var(--k-fg) 3px); }
+.arcadia.blank .card-edge { box-shadow: 0 0 0 1px var(--k-fg), 0 0 0 4px var(--b-ground), 0 0 0 5px var(--k-fg); }
+.arcadia.blank .settings-form input.toggle { border-radius: 0; }
+.arcadia.blank .setting-group > :is(h2, h3), .arcadia.blank .palette .result-section { font-variant-caps: all-small-caps; letter-spacing: .06em; font-size: 14px; }

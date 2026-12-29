@@ -15,13 +15,13 @@ export const ownLicence = (parts: string) => ['GPL 3.0 or later, as Margin', par
 export function themeFacts(t: StoreTheme, used: readonly string[], features: Record<string, any> | null | undefined): [string, string][] {
   const f = t.facts;
   const out: ([string, string] | false | null | undefined)[] = [
-    ['Made by', t.author || NOT_SAID], ['Version', t.version || NOT_SAID], ['Comes from', FROM_WORDS[t.from]],
+    ['Made by', t.author || NOT_SAID], t.from !== 'made' && ['Version', t.version || NOT_SAID], t.from !== 'made' && ['Comes from', FROM_WORDS[t.from]],
     // (The key a theme of the store is signed with: the same for every theme of one author.)
     !!t.row?.authorKey && ['Author’s key', t.row.authorKey],
     !!t.row?.updated && ['Updated in the store', day(t.row.updated)],
-    t.here && !!t.savedAt && [t.from === 'folder' ? 'Last read' : t.from === 'store' ? 'Installed' : 'Added', day(t.savedAt)],
+    t.here && !!t.savedAt && [t.from === 'folder' ? 'Last read' : t.from === 'store' ? 'Installed' : t.from === 'made' ? 'Made' : 'Added', day(t.savedAt)],
     t.here ? !!t.bytes && ['Size', sizeWords(t.bytes)] : !!t.row?.size && ['Size', `${sizeWords(t.row.size)} to download`],
-    t.here && ['Options', `${optionCount(t, features)} to change`],
+    t.here && t.from !== 'made' && ['Options', `${optionCount(t, features)} to change`],
     f && ['Works in', 'Light and dark, full screen or a window'],
     f ? ['Sidebar', `${sidesWords(f)}, ${f.widths[0]} to ${f.widths[1]} wide`] : t.sides.length > 0 && ['Sidebar', sidesWords(t)],
     f && ['Icons', f.icons], f && ['Letters', f.letters],

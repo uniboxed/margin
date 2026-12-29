@@ -1,0 +1,8 @@
+/* Drops of water: a tile turned on its point, what's in it turned back. */
+.arcadia.blank .margin-sidebar .favorites { padding: 9px 0 12px; gap: 8px; justify-items: center; }
+.arcadia.blank .margin-sidebar .favorites .favorite-tile { outline: 0; width: calc(var(--k-tile) - 4px); height: calc(var(--k-tile) - 4px); max-width: 100%; rotate: 45deg; border-radius: 4px 50% 50% 50%;
+  background: radial-gradient(circle at 74% 74%, rgb(255 255 255 / 34%), #0000 62%), linear-gradient(135deg, color-mix(in srgb, var(--k-fg) 7%, transparent), color-mix(in srgb, var(--k-fg) 20%, transparent)), radial-gradient(ellipse 3px 5.5px at 26% 52%, rgb(255 255 255 / 75%) 90%, #0000);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k-fg) 26%, transparent), inset -2px -2px 5px rgb(255 255 255 / 18%), 3px 3px 8px rgb(0 0 0 / 22%); }
+.arcadia.blank .margin-sidebar .favorites .favorite-tile > * { rotate: -45deg; }
+.arcadia.blank .margin-sidebar .favorites .favorite-tile.open:not(.active) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k-fg) 42%, transparent), inset -2px -2px 5px rgb(255 255 255 / 22%), 3px 3px 8px rgb(0 0 0 / 22%); }
+.arcadia.blank .margin-sidebar .favorites .favorite-tile.active { background: radial-gradient(circle at 74% 74%, rgb(255 255 255 / 40%), #0000 60%), var(--b-lit); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 35%), 0 0 14px color-mix(in srgb, var(--b-lit) 60%, transparent); }

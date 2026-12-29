@@ -1,0 +1,6 @@
+/* One box for all of them. */
+.arcadia.blank .margin-sidebar .favorites { padding: 5px; margin-bottom: 10px; gap: 2px; border-radius: calc(var(--k-r-field) + 3px); background: var(--b-field); box-shadow: var(--b-field-edge), inset 0 2px 5px rgb(0 0 0 / 14%); }
+.arcadia.blank .favorite-tile { background: none; box-shadow: none; }
+.arcadia.blank .favorite-tile.open:not(.active) { box-shadow: none; }
+.arcadia.blank .favorite-tile:hover { background: var(--k-hover); }
+.arcadia.blank .favorite-tile.active { background: var(--b-lit); box-shadow: 0 1px 3px rgb(0 0 0 / 25%); }
