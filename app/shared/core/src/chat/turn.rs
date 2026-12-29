@@ -113,6 +113,7 @@ struct Standing {
     page: Option<String>,
     since: f64,
     usage: Usage,
+    requested: Option<f64>,
     models: Vec<(String, String)>,
 }
 
@@ -717,7 +718,7 @@ impl Machine {
         }
         // (What Margin got itself is looked at before it's ever started.)
         let first = if s.got && self.here.system == System::Mac { Job::Signer } else { Job::Version };
-        if !s.got {
+        if s.at != At::Getting {
             s.at = At::Looking;
         }
         self.rows = true;
@@ -796,25 +797,30 @@ impl Machine {
     }
 
     fn setup(&mut self, p: &'static Provider, step: &str, code: &str, w: &World, out: &mut Outs) {
+        let signing_in = self.stands.values().any(|s| matches!(s.at, At::SigningIn | At::Checking));
         let Some(s) = self.stands.get_mut(p.id) else { return };
         self.rows = true;
         match step {
-            "get" if s.at != At::Getting => {
+            "get" if matches!(s.at, At::Missing | At::NotGot | At::NotTheirs | At::TooOld) && p.tool.is_some() => {
                 (s.at, s.got, s.fresh) = (At::Getting, true, true);
                 self.job(p, Job::Load, w, out);
             }
-            "sign_in" if s.at != At::SigningIn => {
+            "sign_in"
+                if self.now.is_none()
+                    && matches!(s.at, At::SignedOut { .. } | At::NotFinished)
+                    && s.program.is_some()
+                    && p.tool.is_some()
+                    && !signing_in =>
+            {
                 (s.at, s.fresh, s.code, s.page, s.since) = (At::SigningIn, true, false, None, w.now);
                 out.push(timer("signin", setup::SIGN_IN_FOR));
                 if p.tool.as_ref().is_some_and(|t| t.sign_in.is_empty()) {
                     self.start(p, For::SignIn, w, out);
-                    let outs = self.open.as_mut().map_or_else(Vec::new, |o| o.wire.sign_in());
-                    self.carry(outs, w, out);
                 } else {
                     self.job(p, Job::SignIn, w, out);
                 }
             }
-            "open_again" => {
+            "open_again" if s.at == At::SigningIn => {
                 if let Some(page) = s.page.clone() {
                     out.push(json!({ "open": page }));
                 }
@@ -834,19 +840,19 @@ impl Machine {
                     out.push(json!({ "write": id, "line": code }));
                 }
             }
-            "cancel" => {
+            "cancel" if matches!(s.at, At::Getting | At::SigningIn) => {
                 let was = s.at.clone();
                 if let Some((id, _)) = s.job.take() {
                     out.push(json!({ "end": id }));
                 }
-                (s.got, s.at) = (false, At::Unknown);
+                s.at = At::Unknown;
                 if self.open.as_ref().is_some_and(|o| o.ai.id == p.id && o.why == For::SignIn) {
                     self.end(out);
                 }
                 self.held &= was != At::SigningIn && was != At::Getting;
                 self.find(p, w, out);
             }
-            "look" => self.look_again(p.id, w, out),
+            "look" if !s.at.is_busy() && s.job.is_none() => self.look_again(p.id, w, out),
             "plans" if !p.plan_page.is_empty() => out.push(json!({ "open": p.plan_page })),
             // (The rest is the platform's own: its question for a key, the system's settings, the card opened.)
             _ => {}
@@ -882,7 +888,7 @@ impl Machine {
             Next::Open => self.open_to_see(p, w, out),
             Next::Is(At::Checking) => self.check(p, w, out),
             Next::Is(at) => {
-                if let Some(s) = self.stands.get_mut(p.id).filter(|_| at != At::NotGot) {
+                if let Some(s) = self.stands.get_mut(p.id).filter(|_| !matches!(at, At::NotGot | At::NotTheirs)) {
                     s.got = false;
                 }
                 self.is_at(p.id, at, w, out);
@@ -892,6 +898,10 @@ impl Machine {
 
     /// One tiny real question: only its answer proves that everything works.
     fn check(&mut self, p: &'static Provider, w: &World, out: &mut Outs) {
+        // A sign-in started elsewhere may have finished while another AI was answering.
+        if self.now.is_some() {
+            return self.is_at(p.id, At::Unsure, w, out);
+        }
         if let Some(s) = self.stands.get_mut(p.id) {
             s.at = At::Checking;
         }
@@ -920,6 +930,8 @@ impl Machine {
     }
 
     fn open_for_usage(&mut self, p: &'static Provider, w: &World, out: &mut Outs) {
+        let Some(s) = self.stands.get_mut(p.id) else { return };
+        s.requested = Some(w.now);
         self.start(p, For::Usage, w, out);
         out.push(timer("quiet", 20_000.0));
         let outs = self.open.as_mut().map_or_else(Vec::new, |o| o.wire.usage());
@@ -927,12 +939,18 @@ impl Machine {
     }
 
     fn read_usage(&mut self, p: &'static Provider, w: &World, out: &mut Outs) {
-        let Some(s) = self.stands.get(p.id) else { return };
-        if !s.usage.is_old(w.now) || !s.at.can_answer() || !p.on_the_web() || p.tool.is_none() {
+        let Some(s) = self.stands.get_mut(p.id) else { return };
+        if s.requested.is_some_and(|t| w.now >= t && w.now - t < super::usage::EVERY)
+            || !s.usage.is_old(w.now)
+            || !s.at.can_answer()
+            || !p.on_the_web()
+            || p.tool.is_none()
+        {
             return;
         }
         if p.id == "gemini" {
             if s.job.is_none() {
+                s.requested = Some(w.now);
                 self.job(p, Job::Usage, w, out);
             }
             return;
@@ -944,6 +962,7 @@ impl Machine {
             }
             return self.open_for_usage(p, w, out);
         }
+        s.requested = Some(w.now);
         let outs = self.open.as_mut().map_or_else(Vec::new, |o| o.wire.usage());
         self.carry(outs, w, out);
     }
@@ -1018,7 +1037,7 @@ impl Machine {
             let program = self.stands[p.id].program.clone().unwrap_or_default();
             out.push(json!({ "start": id, "program": program, "args": args, "env": env, "dir": dir }));
         }
-        let begin = wire.begin();
+        let begin = if why == For::SignIn { wire.sign_in() } else { wire.begin() };
         self.open = Some(Open {
             ai: p,
             id,
@@ -1043,9 +1062,16 @@ impl Machine {
     fn end(&mut self, out: &mut Outs) {
         if let Some(o) = self.open.take() {
             // (Closed before it said whether it's signed in.)
-            if let Some(s) = self.stands.get_mut(o.ai.id).filter(|s| o.why == For::Usage && s.at == At::Looking) {
-                s.at = At::Unsure;
-                self.rows = true;
+            if let Some(s) = self.stands.get_mut(o.ai.id) {
+                let next = match (&o.why, &s.at) {
+                    (For::Usage, At::Looking) | (For::Check, At::Checking) => Some(At::Unsure),
+                    (For::SignIn, At::SigningIn) => Some(At::NotFinished),
+                    _ => None,
+                };
+                if let Some(at) = next {
+                    s.at = at;
+                    self.rows = true;
+                }
             }
             if o.id != 0 {
                 out.push(json!({ "end": o.id }));
@@ -1176,7 +1202,7 @@ impl Machine {
                 self.nearly(p, w);
             }
             Heard::SignIn { page, code } => {
-                if setup::page_in(p, &page).is_none() {
+                if why != For::SignIn || setup::page_in(p, &page).as_deref() != Some(&page) {
                     return;
                 }
                 if let Some(s) = self.stands.get_mut(p.id) {
@@ -2527,7 +2553,12 @@ impl Machine {
             }
             return;
         }
-        let Some(now) = self.now.as_ref() else { return };
+        let Some(now) = self.now.as_ref().filter(|n| n.ai.is_some_and(|ai| ai.id == p.id)) else {
+            // Failed while warming up or stopping. It can't take another question.
+            self.end(out);
+            self.next_words(w, out);
+            return;
+        };
         let n = now.n;
         if t == Trouble::ModelGone {
             self.choice.now.models.remove(p.id);
@@ -2679,7 +2710,7 @@ impl Machine {
                         Job::Signer => self.is_at(id, At::NotGot, w, out),
                         _ => {
                             s.got = false;
-                            self.is_at(id, At::Unsure, w, out);
+                            self.is_at(id, if job == Job::Version { At::NoVersion } else { At::Unsure }, w, out);
                         }
                     }
                 }

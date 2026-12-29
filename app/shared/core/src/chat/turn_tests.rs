@@ -94,6 +94,12 @@ impl Stage {
                     let answer = self.carry_out(did, o["type"].as_str().unwrap(), &o["payload"]);
                     if self.holds { self.held.push(answer) } else { events.push_back(answer) }
                 } else {
+                    if o["line"].as_str().is_some_and(|line| line.contains("\"request_id\":\"initialize-1\"")) {
+                        let ready = json!({ "type": "control_response", "response": {
+                            "request_id": "initialize-1", "subtype": "success", "response": {}
+                        }});
+                        events.push_back(json!({ "line": o["write"], "text": format!("{ready}\n") }));
+                    }
                     self.keep(o);
                 }
             }
@@ -689,6 +695,9 @@ fn getting_one_and_signing_in_goes_on_by_itself() {
 #[test]
 fn a_sign_in_that_isnt_finished_says_so() {
     let mut s = Stage::new(&["claude"]);
+    s.page(json!({ "page": "ai.list" }));
+    s.page(json!({ "ended": s.program(), "code": 0, "said": "2.1.358" }));
+    s.page(json!({ "ended": s.program(), "code": 1, "said": r#"{"loggedIn":false}"# }));
     s.page(json!({ "page": "ai.setup", "ai": "claude", "step": "sign_in" }));
     assert_eq!(s.timers["signin"], 300_000);
     s.wait(300_000.0);
@@ -848,7 +857,7 @@ fn a_program_that_hangs_when_its_looked_at_holds_nobody_up() {
     s.wait(10_000.0);
     s.page(json!({ "timer": "look" }));
     assert_eq!(s.ended, [calls[1]], "the one that said nothing");
-    assert_eq!((s.m.stands["chatgpt"].at.clone(), s.timers["look"]), (At::Unsure, 20_000));
+    assert_eq!((s.m.stands["chatgpt"].at.clone(), s.timers["look"]), (At::NoVersion, 20_000));
     s.page(json!({ "line": status, "text": CLAUDE_READY }));
     s.page(json!({ "ended": status, "code": 0 }));
     assert_eq!(s.card("permission")["kind"], "permission", "and the question goes on");
@@ -1233,4 +1242,84 @@ fn a_private_window_cannot_reopen_read_or_change_a_talk() {
         assert!(!out[0].to_string().contains("Something"));
         assert_eq!(s.m.talk.id, id);
     }
+}
+
+#[test]
+fn signing_in_starts_one_handshake_and_does_not_replace_an_answer() {
+    let mut s = Stage::new(&["codex"]);
+    s.page(json!({ "page": "ai.list" }));
+    let version = s.program();
+    s.page(json!({ "ended": version, "code": 0, "said": "0.180.0" }));
+    let status = s.program();
+    s.page(json!({ "ended": status, "code": 1, "said": "Not logged in" }));
+    s.page(json!({ "page": "ai.setup", "ai": "chatgpt", "step": "sign_in" }));
+    assert_eq!(s.written.len(), 1);
+    assert!(s.written[0].contains("initialize"));
+
+    let mut s = Stage::ready();
+    s.send("A question");
+    let current = s.program();
+    s.page(json!({ "page": "ai.setup", "ai": "chatgpt", "step": "sign_in" }));
+    assert_eq!(s.program(), current);
+    s.answer("A reply.");
+    assert_eq!(s.last_text(), "A reply.");
+}
+
+#[test]
+fn looking_twice_asks_for_usage_only_once() {
+    let mut s = Stage::ready();
+    for _ in 0..3 {
+        s.page(json!({ "page": "ai.usage", "ai": "claude" }));
+    }
+    assert_eq!(s.written.iter().filter(|l| l.contains("get_usage")).count(), 1);
+}
+
+#[test]
+fn old_programs_are_not_asked_even_after_a_failed_warm_up() {
+    let mut s = Stage::ready();
+    s.page(json!({ "page": "ask.typing" }));
+    s.print(&[json!({ "type": "control_response", "response": { "request_id": "initialize-1", "subtype": "error", "error": "unsupported version" } })]);
+    assert!(s.m.open.is_none());
+    s.send("A private question");
+    assert_eq!(s.questions(), 0);
+}
+
+#[test]
+fn an_unverified_program_cannot_be_started_through_a_second_button() {
+    let mut s = Stage::new(&["claude"]);
+    s.m.choice.now.ai = Some("claude".into());
+    s.m.choice.now.agreed.push("claude".into());
+    s.m.stands.get_mut("claude").unwrap().got = true;
+    s.page(json!({ "page": "ask.open" }));
+    assert_eq!(s.started[0]["program"], "/usr/bin/codesign");
+    s.page(json!({ "ended": s.program(), "code": 1 }));
+    assert_eq!(s.m.stands["claude"].at, At::NotTheirs);
+    for step in ["cancel", "sign_in", "look", "look"] {
+        s.page(json!({ "page": "ai.setup", "ai": "claude", "step": step }));
+    }
+    assert_eq!(s.started.len(), 2);
+    assert_eq!(s.started[1]["program"], "/usr/bin/codesign");
+    s.page(json!({ "ended": s.program(), "code": 0 }));
+    s.page(json!({ "ended": s.program(), "code": 0, "said": "unknown" }));
+    assert_eq!(s.m.stands["claude"].at, At::NoVersion);
+    s.send("Keep my words here");
+    s.page(json!({ "page": "ask.typing" }));
+    s.page(json!({ "page": "ai.usage", "ai": "claude" }));
+    assert_eq!(s.started.len(), 3);
+    assert_eq!(s.questions(), 0);
+}
+
+#[test]
+fn a_sign_in_finishing_elsewhere_cannot_steal_a_running_answer() {
+    let mut s = Stage::ready();
+    s.send("Tell me a story");
+    let program = s.program();
+    let other = s.m.stands.get_mut("gemini").unwrap();
+    other.at = At::SigningIn;
+    other.job = Some((1234, Job::SignIn));
+    s.page(json!({ "ended": 1234, "code": 0 }));
+    assert_eq!(s.program(), program);
+    assert!(!s.ended.contains(&program));
+    s.answer("Once upon a time.");
+    assert_eq!(s.last_text(), "Once upon a time.");
 }

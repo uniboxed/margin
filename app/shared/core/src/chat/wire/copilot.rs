@@ -85,6 +85,9 @@ impl Wire for Copilot {
             if method != "session.event" {
                 return vec![];
             }
+            if json::string(v.pointer("/params/sessionId")).is_some_and(|id| id != self.session) {
+                return vec![];
+            }
             let event = v.pointer("/params/event").cloned().unwrap_or_default();
             let data = event.get("data").cloned().unwrap_or_default();
             return match json::string(event.get("type")) {
@@ -116,6 +119,7 @@ impl Wire for Copilot {
             };
         }
         match what {
+            "connect" if json::boolean(result.get("ok")) != Some(true) => vec![Heard::Trouble(Trouble::TooOld)],
             "connect" => {
                 out.push(self.call("auth.getStatus", json!({})));
                 vec![]
@@ -132,12 +136,19 @@ impl Wire for Copilot {
                     "configDir": self.setup.home, "workingDirectory": self.setup.dir,
                     "tools": { "availableTools": [] }, "availableTools": [], "events": { "streaming": true }, "streaming": true,
                     "permissions": { "request": true }, "enableConfigDiscovery": false, "enableSessionStore": false,
+                    "enableSkills": false, "enableFileHooks": false, "enableHostGitOperations": false,
+                    "infiniteSessions": { "enabled": false }, "memory": { "enabled": false },
+                    "skipEmbeddingRetrieval": true, "envValueMode": "direct", "requestPermission": true,
                     "skills": { "enabled": false }, "mcp": { "servers": {}, "disabledServers": ["github-mcp-server", "githubiq"] },
                 });
                 out.push(self.call("session.create", p));
                 vec![]
             }
             "session.create" => {
+                let Some(id) = json::string(result.get("sessionId")).filter(|id| !id.is_empty()) else {
+                    return vec![Heard::Trouble(Trouble::TooOld)];
+                };
+                self.session = id.into();
                 self.ready = true;
                 if let Some(q) = self.waiting.take() {
                     out.push(self.prompt(&q));
