@@ -36,31 +36,38 @@
 .arcadia:where(.dos) m-divider[m-dragging]::after { background: var(--d-press-ink); }
 .arcadia:where(.dos)[m-split-resizing] .pane-heads { visibility: hidden; }
 
-/* The names, laid out as the panes are. */
+/* The names, laid out as the panes are: none less than 220, or its even part of a page with no room for that. */
 :where(.dos) .pane-heads { display: flex; gap: 18px; counter-reset: pane; pointer-events: none; }
 :where(.dos) .pane-heads.stacked { flex-direction: column; gap: 35px; }
 :where(.dos) .head { position: relative; flex: var(--share, 1) 1 0; min-width: 0; min-height: 0; }
+:where(.dos) .pane-heads:not(.stacked) > .head { min-width: min(220px, (100% - 18px) / 2); }
+:where(.dos) .pane-heads:not(.stacked):has(> :nth-child(3)) > .head { min-width: min(220px, (100% - 36px) / 3); }
+:where(.dos) .pane-heads:not(.stacked):has(> :nth-child(4)) > .head { min-width: min(220px, (100% - 54px) / 4); }
 :where(.dos) .head-line { position: absolute; top: -20px; left: 9px; right: 9px; height: 20px; display: flex; color: var(--d-line); }
 :where(.dos) .head:last-child > .head-line, :where(.dos) .pane-heads.stacked .head:first-child > .head-line { right: 45px; }
 :where(.dos) .pane-heads.stacked .head:last-child > .head-line { right: 9px; }
 :where(.dos) .head-side { flex: 1 1 0; min-width: 0; display: flex; }
-:where(.dos) .head.active .head-side:first-child { min-width: 90px; }
+/* (No room for five letters beside the number, and the buttons where they are: without the name, then without the buttons. In the
+   lengths themselves: a container would start the numbers anew in each.) */
+:where(.dos) .head-line { --name-from: 98px; }
+.arcadia:where(.dos):not([m-page-toolbar]) .active > .head-line { --name-from: 188px; }
+.arcadia:where(.dos):not([m-page-toolbar]) .head.active .head-side:first-child { min-width: clamp(0px, (100% - 125px) * 99, 90px); max-width: max(0px, (100% - 125px) * 99); overflow: hidden; }
 :where(.dos) .head-side:last-child { justify-content: flex-end; min-width: 36px; }
 :where(.dos) .head-side > .sg { background-color: var(--d-ground); pointer-events: auto; }
 .arcadia.dos .head-side > .sg:not(:disabled):is(:hover, :focus-visible) { background-color: var(--d-hov); }
-.arcadia:where(.dos) .head-title { flex: 0 1 auto; min-width: 0; padding: 0 9px; overflow: hidden; background: var(--d-ground); color: var(--d-ink); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; pointer-events: auto; }
+.arcadia:where(.dos) .head-title { flex: 0 1 auto; box-sizing: border-box; min-width: 0; max-width: max(0px, (100% - var(--name-from)) * 99); padding: 0 clamp(0px, (100% - var(--name-from)) * 99, 9px); overflow: hidden; background: var(--d-ground); color: var(--d-ink); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; pointer-events: auto; }
 .arcadia:where(.dos) .head.active .head-title { background: var(--d-cur); color: var(--d-cur-ink); }
 .arcadia:where(.dos).asking .head.active .head-title { background: var(--d-ground); color: var(--d-ink); }
 .arcadia:where(.dos) .head-title:is(:hover, :focus-visible) { outline: 0; background: var(--d-hov); color: var(--d-hov-ink); }
 :where(.dos) .head-title:empty { visibility: hidden; }
 :where(.dos) .head-no { flex: none; padding: 0 9px; background: var(--d-ground); counter-increment: pane; }
 :where(.dos) .head-no::before { content: counter(pane); }
-/* Rows in columns: the panes keep their frames, one name in the window's first line, after its buttons (in the middle it
-   would lie across two frames). */
-.arcadia:where(.dos):has(> .page > m-split-group) .pane-heads .head.active .head-side:first-child { flex: 0 0 99px; }
-.arcadia:where(.dos):has(> .page > m-split-group) .head:not(.active) > .head-line { display: none; }
-.arcadia:where(.dos):has(> .page > m-split-group) .pane-heads .head { position: static; }
-.arcadia:where(.dos):has(> .page > m-split-group) .pane-heads .head-no { display: none; }
+/* Rows in columns, or a pane opened by its arrow (the others are strips then, no name over its own): the panes keep their frames,
+   one name in the window's first line, after its buttons (in the middle it would lie across two frames). */
+.arcadia:where(.dos):has(> .page > m-split-group, > .page m-pane-open[m-opened]) .pane-heads .head.active .head-side:first-child { flex: 0 0 99px; }
+.arcadia:where(.dos):has(> .page > m-split-group, > .page m-pane-open[m-opened]) .head:not(.active) > .head-line { display: none; }
+.arcadia:where(.dos):has(> .page > m-split-group, > .page m-pane-open[m-opened]) .pane-heads .head { position: static; }
+.arcadia:where(.dos):has(> .page > m-split-group, > .page m-pane-open[m-opened]) .pane-heads .head-no { display: none; }
 /* A band over a pane (Safari's own toolbar rests in it): its name there is Margin's. */
 .arcadia:where(.dos):has(> .page > m-divider[m-band]) .pane-heads .head:not(:first-child) > .head-line { display: none; }
 .arcadia:where(.dos) m-band-title { box-sizing: border-box; height: 20px; padding: 0 9px; background: var(--d-ground); color: var(--d-ink); font: 400 16px/20px var(--k-font); opacity: 1; }

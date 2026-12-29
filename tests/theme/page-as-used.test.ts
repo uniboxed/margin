@@ -238,6 +238,21 @@ for (const [, engine] of enginesInScope([['webkit', webkit]] as const)) {
     }
   });
 
+  each('a split\'s names in the window\'s frame: each over its own pane, however small the window, and none of a letter', ['dos', 'beos'], async (s, id) => {
+    for (const pageToolbar of [true, false]) for (const [size, ratios] of [[LEAST, [0.7, 0.15, 0.15]], [SMALL, [0.15, 0.7, 0.15]], [[900, 600], [0.15, 0.15, 0.7]], [[1400, 800], [0.6, 0.2, 0.2]]] as const) {
+      await s.mount({ size: [...size], library: { full: true, split: 3, axis: 'horizontal', ratios: [...ratios] }, settings: { pageToolbar } });
+      const at = (q: string) => s.page.locator(q).evaluateAll((all) => all.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; }));
+      const panes = await at('m-pane'), names = await at(id === 'dos' ? '.pane-heads .head-title' : '.b-pane-top .b-tab');
+      const said = `${id} ${size.join(' × ')}, ${pageToolbar ? 'with' : 'without'} toolbars: panes ${JSON.stringify(panes)}, names ${JSON.stringify(names)}`;
+      assert.deepEqual([panes.length, names.length], [3, 3], said);
+      // (BeOS's tab stands on its window's frame, 5 round the pane.)
+      names.forEach(([left, right], i) => {
+        assert.ok(right - left < 1 || right - left >= 60, `a name of a letter, ${said}`);
+        assert.ok(right - left < 1 || left >= panes[i][0] - 6 && right <= panes[i][1] + 6, `over another pane, ${said}`);
+      });
+    }
+  });
+
   each('a pane\'s narrow toolbar: the address after Forward, the site controls in the pane\'s menu', ['dos', 'one-ui', 'arcadia'], async (s) => {
     await s.mount({ size: [1000, 700], library: { full: true, split: 3, axis: 'horizontal' }, settings: { pageToolbar: true } });
     const bars = await s.page.locator('m-page-toolbar').evaluateAll((all) => all.map((bar) => {
