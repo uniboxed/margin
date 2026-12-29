@@ -834,8 +834,9 @@ impl Machine {
             self.rows = true;
             return;
         }
+        let got = s.got;
         let file = self.installer(p);
-        let mut then = setup::next(p, job, code, &text, s.got);
+        let mut then = setup::next(p, job, code, &text, got);
         if then == Next::Run(Job::Install) && !setup::is_script(&file, self.here.system) {
             then = Next::Is(At::NotGot);
         }
