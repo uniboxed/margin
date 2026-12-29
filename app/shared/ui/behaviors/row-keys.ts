@@ -11,7 +11,8 @@ const KIND: Record<string, 'tab' | 'pin' | 'folder' | 'favorite'> = { 'favorite.
 export function installRowKeys(rt: Rt) {
   const { view, container } = rt;
   let armed: HTMLElement[] = []; // the rows given a tabindex
-  let at: { list: number, row: number, el: HTMLElement } | null = null; // the one with the keys
+  // The one with the keys, as long as it has them: a press elsewhere, another window or a field lets go of it.
+  let at: { list: number, row: number, el: HTMLElement, space: unknown } | null = null;
 
   const drawn = (el: Element) => el.getClientRects().length > 0 && !el.closest('[inert], [m-closing], .m-drag-ghost, .m-row-ghost');
   function lists(): HTMLElement[][] {
@@ -57,13 +58,22 @@ export function installRowKeys(rt: Rt) {
     return past.filter((p) => Math.abs(p.b.top - line) < 2).sort((a, b) => Math.abs(a.b.left + a.b.width / 2 - x) - Math.abs(b.b.left + b.b.width / 2 - x))[0]?.r;
   }
 
-  rt.listen(container, 'pointerdown', () => { if (armed.length && !armed.includes(container.activeElement as HTMLElement)) disarm(); }, true);
-  rt.listen(container, 'focusin', (e: FocusEvent) => {
+  // A press can switch spaces before the old row blurs. Retire its stop before the press runs.
+  rt.listen(container, 'pointerdown', () => {
+    at = null;
+    if (armed.length) disarm();
+  }, true);
+  rt.listen(container, 'focus', (e: FocusEvent) => {
     const el = e.target as HTMLElement;
     if (!armed.includes(el)) { at = null; return; }
     const list = listOf(el);
-    at = { list, row: lists()[list].indexOf(el), el };
-  });
+    at = { list, row: lists()[list].indexOf(el), el, space: rt.vm?.space?.id };
+  }, true);
+  // (A row that goes takes the keys with it, in some engines with this event too: only one still there has let go of them.)
+  rt.listen(container, 'blur', () => {
+    const was = at;
+    if (was) queueMicrotask(() => { if (at === was && was.el.isConnected) at = null; });
+  }, true);
   rt.listen(container, 'keydown', (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.isComposing) return;
     if (e.key === 'Tab') { if (!e.metaKey && !e.ctrlKey && !e.altKey && !rt.behaviors.rename?.active()) arm(); return; }
@@ -94,14 +104,15 @@ export function installRowKeys(rt: Rt) {
 
   return {
     afterRender() {
-      // (The row with the keys closed: the one now in its place has them.)
+      // (The row with the keys closed: the one now in its place has them; another space shown: its row in front.)
       const was = at;
       if (!was || was.el.isConnected) return;
       at = null;
       const now = container.activeElement;
       if (now && now !== rt.doc.body) return;
       const rows = lists()[was.list];
-      go(rows[Math.min(Math.max(was.row, 0), rows.length - 1)]);
+      const front = was.space === rt.vm?.space?.id ? null : rows.find((el) => el.classList.contains('active')) ?? rows[0];
+      go(front ?? rows[Math.min(Math.max(was.row, 0), rows.length - 1)]);
     },
     destroy: disarm,
   };
