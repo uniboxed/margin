@@ -389,12 +389,161 @@ fn a_cycles_pick_of_an_app_not_running_held_and_never_started_when_passed_over()
     let seen = pump(&s, &world, first, &mut usual);
     assert_eq!(s.done()[0], "a1: passed over by the tab keys (com.a not started)");
     assert_eq!(kinds(&seen), ["engine open"], "only the second (com.b's running state unknown: never held)");
+    // The hold is counted from the key: asked for a quarter of a second after it (the page had a run of them rest on it),
+    // only what's left of it, never a second one.
+    for (late, opens_by) in [(0.0, 100.41), (0.25, 100.41), (0.5, 100.51)] {
+        let (s, world, lib) = session();
+        world.runs.borrow_mut().insert("com.a".into(), false);
+        world.now.set(100.0);
+        item(&lib, "a1", json!({ "target": { "kind": "app", "bundleId": "com.a", "name": "A" } }));
+        s.input(&json!({ "type": "cycled", "window": 1 }));
+        world.now.set(100.0 + late);
+        let request = json!({ "type": "library", "request": { "type": "activateTab", "item": "a1", "windowId": 1 } });
+        let out = s.input(&request);
+        let mut opened = None;
+        pump(&s, &world, out, &mut |c| {
+            if matches!(c, Command::Engine { .. }) {
+                opened.get_or_insert(world.now.get());
+            }
+            usual(c)
+        });
+        let opened = opened.expect("opened");
+        assert!((100.35..=opens_by).contains(&opened), "{late} after the key: opened at {opened}");
+    }
     // A click (no key) is never held.
     let (s, world, lib) = session();
     world.runs.borrow_mut().insert("com.a".into(), false);
     item(&lib, "a1", json!({ "target": { "kind": "app", "bundleId": "com.a", "name": "A" } }));
     let out = s.input(&json!({ "type": "library", "request": { "type": "activateTab", "item": "a1", "windowId": 1 } }));
     assert_eq!(kinds(&pump(&s, &world, out, &mut usual)), ["engine open"]);
+}
+
+/// What's ready run, and what's due by `until`, each command answered as `usual`; the clock is there then. The apps started,
+/// and when.
+fn started_by(s: &Session, world: &World, first: Out, until: f64) -> Vec<(String, f64)> {
+    let mut started = Vec::new();
+    let mut out = first;
+    for _ in 0..10_000 {
+        let starts = std::mem::take(&mut out.start);
+        if starts.is_empty() {
+            match out.deadline {
+                _ if out.ready => out = s.tick(0.0),
+                Some(at) if at <= until => {
+                    world.now.set(at);
+                    out = s.tick(at);
+                }
+                _ => break,
+            }
+            continue;
+        }
+        let mut answers = Vec::new();
+        for (id, c) in starts {
+            let a = usual(&c);
+            engine_after(world, &c, &a);
+            if let Command::Engine { op, args } = &c
+                && op == "open"
+            {
+                let bundle = args["target"]["bundle"].as_str().unwrap_or("").to_string();
+                let id = format!("app:{bundle}");
+                // (One there already is only shown again.)
+                if !world.hosted.borrow().contains(&id) {
+                    world.hosted.borrow_mut().push(id);
+                    started.push((bundle, world.now.get()));
+                }
+            }
+            answers.push((id, a));
+        }
+        out = s.tick(0.0);
+        for (id, a) in answers {
+            let o = s.answer(id, a);
+            out.start.extend(o.start);
+            out.ready |= o.ready;
+            out.deadline = o.deadline;
+        }
+    }
+    world.now.set(until);
+    started
+}
+
+/// Three quick presses of the tab keys in window 1 from 100.0, the page asking for the first row at its press and for `then`
+/// at its time, as it does in a run (ui/behaviors/tab-keys.ts). The apps started, and when.
+fn a_run(s: &Session, world: &World, first: &Value, then: Option<(&Value, f64)>) -> Vec<(String, f64)> {
+    let ask = |r: &Value| s.input(&json!({ "type": "library", "request": r }));
+    world.now.set(100.0);
+    s.input(&json!({ "type": "cycled", "window": 1 }));
+    let mut started = started_by(s, world, ask(first), 100.12);
+    for next in [100.24, 100.4] {
+        started.extend(started_by(s, world, s.input(&json!({ "type": "cycled", "window": 1 })), next));
+    }
+    if let Some((r, at)) = then {
+        started.extend(started_by(s, world, s.tick(0.0), at));
+        started.extend(started_by(s, world, ask(r), 110.0));
+    }
+    started.extend(started_by(s, world, s.tick(0.0), 110.0));
+    started
+}
+
+// Three quick presses started the first app 0.35 s after its key: the page asks for nothing the keys only go past, so
+// nothing newer said they had (2026-12-29).
+#[test]
+fn a_run_of_the_tab_keys_starts_the_app_it_rests_on_and_no_other() {
+    let app = |n: &str| json!({ "type": "activateTab", "item": n, "windowId": 1 });
+    // (The last press at 100.24. Rested on the third, soon or late; back on the first; left with nothing asked for.)
+    for (then, at, expected, by) in [
+        (Some("c"), 100.5, "com.c", 100.66),
+        (Some("c"), 101.1, "com.c", 101.16),
+        (Some("a"), 100.5, "com.a", 100.66),
+        (None, 0.0, "com.a", 101.31),
+    ] {
+        let (s, world, lib) = session();
+        for n in ["a", "b", "c"] {
+            world.runs.borrow_mut().insert(format!("com.{n}"), false);
+            item(&lib, n, json!({ "target": { "kind": "app", "bundleId": format!("com.{n}"), "name": n } }));
+        }
+        let rest = then.map(app);
+        let started = a_run(&s, &world, &app("a"), rest.as_ref().map(|r| (r, at)));
+        let names: Vec<&str> = started.iter().map(|(b, _)| b.as_str()).collect();
+        assert_eq!(names, [expected], "rested on {then:?} at {at}: {:?}", s.done());
+        assert!(started[0].1 > 100.55 && started[0].1 <= by, "rested on {then:?} at {at}: started at {}", started[0].1);
+        assert_eq!(s.core().shown_in(1).as_deref(), Some(then.unwrap_or("a")));
+        assert_eq!(s.core().requested_in(1), None, "nothing left on its way");
+    }
+}
+
+// A pin or favourite never opened has no item, so its open named nothing newer: the one before it was held out and started.
+#[test]
+fn a_run_of_the_tab_keys_over_pins_with_no_item_yet_starts_the_last_only() {
+    let pin = |n: &str| {
+        json!({ "type": "openPin", "windowId": 1, "url": format!("app://com.{n}"), "spaceId": "s1", "pin": n,
+            "target": { "kind": "app", "bundleId": format!("com.{n}"), "name": n } })
+    };
+    let world_of = || {
+        let (s, world, lib) = session();
+        space(&lib, "s1", 1);
+        for n in ["a", "c"] {
+            world.runs.borrow_mut().insert(format!("com.{n}"), false);
+            lib.put(
+                "pins",
+                n,
+                json!({ "spaceId": "s1", "url": format!("app://com.{n}"), "title": n, "folderId": null, "pos": 0 }),
+            );
+        }
+        (s, world, lib)
+    };
+    let names = |started: &[(String, f64)]| started.iter().map(|(b, _)| b.clone()).collect::<Vec<_>>();
+    let (s, world, lib) = world_of();
+    let started = a_run(&s, &world, &pin("a"), Some((&pin("c"), 100.5)));
+    assert_eq!(names(&started), ["com.c"], "{:?}", s.done());
+    let shown = s.core().shown_in(1).unwrap_or_default();
+    assert_eq!(lib.lib.live("tabs").get(&shown).map(|v| v["pinnedBy"].clone()), Some(json!("c")));
+    assert_eq!(s.core().requested_in(1), None);
+    // One whose turn comes after the next was asked for (the queue busy) makes no item at all.
+    let (s, world, lib) = world_of();
+    world.now.set(100.0);
+    s.input(&json!({ "type": "library", "request": pin("a") }));
+    let out = s.input(&json!({ "type": "library", "request": pin("c") }));
+    assert_eq!(names(&started_by(&s, &world, out, 110.0)), ["com.c"], "{:?}", s.done());
+    assert_eq!(lib.lib.live("tabs").len(), 1);
 }
 
 #[test]

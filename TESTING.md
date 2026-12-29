@@ -819,7 +819,9 @@ Also observed: with "Keep open" on, on github.com the sidebar appears only once 
 
 ## Tab and space shortcuts
 
-- [ ] On a website, ⌘⌥↓ switches to the next tab in the sidebar's order (open pins first), and ⌘⌥↑ to the previous. Both wrap around at the ends.
+- [ ] On a website, ⌘⌥↓ goes to the next row of the sidebar, top to bottom: the favorites, the pins with each folder's own where the folder stands (a closed folder's too: the one stood on shows under it, the folder stays closed), then the tabs. ⌘⌥↑ is the same way back. Both wrap around at the ends.
+- [ ] Favorites and pins that aren't open: one press opens the one it lands on, at once. Hold the key over several of them: the highlight goes past each, and only the one it stops on opens, a moment after you let go. A click, ⌘W or another space in between: nothing opens that you only went past.
+- [ ] A sidebar with more rows than fit (favorites in a grid that scrolls, a long list): the row landed on comes into sight; one in sight already doesn't move the list.
 - [ ] ⌘⌥→ / ⌘⌥← switch to the next/previous space. In auto-hide mode the sidebar peeks open for about a second showing the new space. With "Keep open" it just switches.
 - [ ] Both work on Margin's new-tab page (click the page first; Safari focuses the address bar on a new tab).
 - [ ] Note any of the four combos that Safari or macOS swallows (nothing happens). Record them in DECISIONS.md.
@@ -2664,7 +2666,7 @@ Stop at the first thing that's wrong.
 
 1. **Dictionary, not running.** ⌘T, Dictionary: Margin's page with the loading bar until it's in place, its window never seen on its own over Margin. Its row closed: Dictionary quits.
 2. **The loading bar.** ⌘T, TextEdit (first open): the theme's bar on the page card's top edge while it opens, gone once it's shown; its row lit at once. ⌘T, type a slow address (a web item): the bar while Safari's tab loads, gone when it's loaded. Switch back and forth between TextEdit and Notes: no bar (instant).
-3. **Margin's keys.** With TextEdit in front (type in it first): ⌥⌘↓ and ⌥⌘↑ go to the next and previous item of the space (Notes, a web item…), each shown as a sidebar click would; held, they repeat. ⌘T opens Margin's palette, Escape closes it. With Margin itself in front, the same. Switch to Finder (⌘-Tab): ⌥⌘↓ and ⌘T are Finder's again. TextEdit never also gets the press (⌘T in it: no Fonts panel).
+3. **Margin's keys.** With TextEdit in front (type in it first): ⌥⌘↓ and ⌥⌘↑ go to the next and previous row of the sidebar (a favorite, a pin, Notes, a web item…), each shown as a sidebar click would; held, they repeat, and Tabs › Next Tab and Previous Tab do the same. ⌘T opens Margin's palette, Escape closes it. With Margin itself in front, the same. Switch to Finder (⌘-Tab): ⌥⌘↓ and ⌘T are Finder's again. TextEdit never also gets the press (⌘T in it: no Fonts panel).
 4. **The page card's corners.** TextEdit shown, Arcadia: the card's four corners rounded over its window at the card's own radius, the frame's colour around them, no dark arc or line along the page area's edges; click right at a corner: TextEdit gets the click. Neubrutalism: its ink border and the bottom right's ink shadow round the corners; Pixel: square corners, nothing drawn. TextEdit's own menu and a sheet: both above the corners. Close its row (nothing hosted): no corner squares left.
 
 ## Hosted: the quit prompt and the sidebar's edge (2026-11-17)

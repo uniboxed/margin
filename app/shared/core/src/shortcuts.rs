@@ -1035,8 +1035,8 @@ impl<K: Clone> KeysFront<K> {
 #[derive(Clone, Debug, PartialEq)]
 pub enum KeyRoute {
     /// Pushed to the front overlay as `{"type":"command","name":…}` (with `repeat` for a tab key): the palette
-    /// and the sidebar, with no round trip through the browser; the tab keys, which the overlay highlights at once
-    /// and then asks the copy for (overlay.ts navTab; 2026-11-07). [`command_push`] writes it.
+    /// and the sidebar, with no round trip through the browser; the tab keys, whose row the page works out and
+    /// highlights at once (ui/behaviors/tab-keys.ts; 2026-11-07). [`command_push`] writes it.
     Overlay { name: &'static str, repeat: Option<bool> },
     /// ⌘N: a new Margin window from the front overlay's window (`across.rs` `new_margin_window`).
     NewWindow,

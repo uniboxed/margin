@@ -104,6 +104,16 @@ impl Request {
     }
 }
 
+/// The row asked for last in a Margin window (`asks`).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Ask {
+    /// Which of the window's asks it is.
+    n: u64,
+    at: f64,
+    /// A pin's or favourite's with no item yet: nothing to name in `requested` until its turn in the queue makes one.
+    unmade: bool,
+}
+
 /// An early return of a flow with after-steps (Swift's `return` inside a `defer`'s scope).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Go {
@@ -235,14 +245,7 @@ impl Core {
         {
             self.card_leaving(w, r.item());
         }
-        if r.shows()
-            && let Some(item) = r.item()
-            && let Some(w) = self.ports.window(r.window())
-            && self.requested_in(w).as_deref() != Some(item)
-        {
-            self.set_requested(w, Some(item));
-            self.ports.changed();
-        }
+        let unmade = self.asked(&r);
         // (A switch's time: this request's arrival to its item shown in its window, on the session's clock, said in the
         // log as `switch: N ms` (docs/HOSTED-WINDOWS-CHROMIUM.md §5), both platforms'. A show that failed or was
         // overtaken says none.)
@@ -251,7 +254,16 @@ impl Core {
         self.exec.enqueue(async move {
             // (Back over an edit asked for before this one: aside again.)
             aside = aside.or_else(|| edits.and_then(|w| c.card_aside(w)));
+            if let Some((w, n)) = unmade
+                && !c.unmade_now(w, n)
+            {
+                return c.note(format!("{}: not opened, another row asked for since", r.kind));
+            }
             c.handle(r).await;
+            // (What a pick it overtook had covered was left to it.)
+            if let Some((w, _)) = unmade {
+                picked.push((w, c.shown_in(w).unwrap_or_default()));
+            }
             if let (Some(w), Some(opener)) = (edits, aside) {
                 c.card_back(w, &opener);
             }
@@ -265,6 +277,42 @@ impl Core {
                 c.after_pick(w, &item).await;
             }
         });
+    }
+
+    /// A row asked for (any show request; an edit of a split's arrangement asks for none): the newest in its window, its item
+    /// in front there at once. A pin's or favourite's with no item yet: its window and number, for its turn (`unmade_now`).
+    fn asked(&self, r: &Request) -> Option<(i64, u64)> {
+        let opens = matches!(r.kind.as_str(), "openPin" | "openFavorite");
+        if !r.shows() || (r.item().is_none() && !opens) {
+            return None;
+        }
+        let w = self.ports.window(r.window())?;
+        let at = self.ports.now();
+        let n = self.asks.borrow().get(&w).map_or(0, |a| a.n) + 1;
+        self.asks.borrow_mut().insert(w, Ask { n, at, unmade: r.item().is_none() });
+        let Some(item) = r.item() else { return Some((w, n)) };
+        if self.requested_in(w).as_deref() != Some(item) {
+            self.set_requested(w, Some(item));
+            self.ports.changed();
+        }
+        None
+    }
+
+    /// The turn of ask `n` in `w`, a pin's or favourite's with no item yet: whether it's still the newest there. What was
+    /// asked for before it no longer is: its own item is, once made (`open_by`).
+    fn unmade_now(&self, w: i64, n: u64) -> bool {
+        {
+            let mut asks = self.asks.borrow_mut();
+            let Some(ask) = asks.get_mut(&w).filter(|a| a.n == n) else { return false };
+            ask.unmade = false;
+        }
+        self.set_requested(w, None);
+        true
+    }
+
+    /// The newest ask in `w` is a pin's or favourite's with no item yet, its turn still to come.
+    fn unmade_in(&self, w: i64) -> bool {
+        self.asks.borrow().get(&w).is_some_and(|a| a.unmade)
     }
 
     /// What's in `w` is laid out again with nothing picked there (its split arranged anew, a pane of it closed): a card
@@ -309,6 +357,10 @@ impl Core {
     /// A show overtaken before it started by a newer one for its window (fast clicks): skipped, said.
     pub(crate) fn overtaken(&self, item: &str, window: Option<i64>) -> bool {
         let Some(w) = self.ports.window(window) else { return false };
+        if self.unmade_in(w) {
+            self.note(format!("{item}: not shown, a pin or favourite with no item yet asked for since"));
+            return true;
+        }
         match self.requested_in(w) {
             Some(newest) if newest != item => {
                 self.note(format!("{item}: not shown, {newest} asked for since"));
@@ -321,7 +373,7 @@ impl Core {
     /// Another item asked for in `w` since `item`'s show began (a pick while it was on its way), or `w` left for another
     /// Margin window that waits for its own (`left_since`).
     pub(crate) fn superseded(&self, w: i64, item: &str) -> bool {
-        self.read(|s| s.requested.get(&w).is_some_and(|next| next != item)) || self.left_since(w)
+        self.unmade_in(w) || self.read(|s| s.requested.get(&w).is_some_and(|next| next != item)) || self.left_since(w)
     }
 
     /// Another Margin window is in use now and has asked for its item: what `w` still waits for is given up, on its card until
@@ -581,7 +633,8 @@ impl Core {
         self.show_in(w, item, url, target, &drawn).await;
         self.arrived(w, item).await;
         let failing = self.failing.borrow_mut().remove(&its);
-        if self.requested_in(w).as_deref() == Some(item) {
+        // (A pin or favourite with no item yet asked for since: its turn is next and settles it.)
+        if self.requested_in(w).as_deref() == Some(item) && !self.unmade_in(w) {
             self.set_requested(w, None);
             // (Not shown: the window settled now it's no longer asked for (`settle_hosting` waits while an item asked
             // for isn't shown yet): the one before shown again keeps it hosting; nothing shown (its app with only
@@ -799,18 +852,8 @@ impl Core {
     }
 
     async fn show_app_in(&self, w: i64, item: &str, bundle: &str, id: &str) -> Go {
-        // (Picked by the next/previous-tab key, its app not running yet: held a moment first. One the keys only pass
-        // over is never started. A click is never held.)
-        let (cycle_window, cycle_hold) = {
-            let o = self.options.borrow();
-            (o.cycle_window, o.cycle_hold)
-        };
-        if let Some(at) = self.read(|s| s.cycled_at.get(&w).copied())
-            && self.ports.now() - at < cycle_window
-            && !self.ports.is_hosted(id)
-            && self.ports.app_runs(bundle) == Some(false)
-            && self.wait(cycle_hold, || self.superseded(w, item)).await
-        {
+        // (Picked by the next/previous-tab key, its app not running yet: held a moment first.)
+        if !self.ports.is_hosted(id) && self.ports.app_runs(bundle) == Some(false) && self.passed_over(w, item).await {
             self.note(format!("{item}: passed over by the tab keys ({bundle} not started)"));
             return Go::Stop;
         }
@@ -821,6 +864,30 @@ impl Core {
         }
         self.set_open(item, Some(OpenItem { host: id.to_string(), profile: None }));
         Go::On
+    }
+
+    /// Whether the next/previous-tab keys only went past `item`, whose app isn't running: such a one is never started. Asked
+    /// for by a press, it's held `cycle_hold` from that press. Pressed again since, the keys are in a run, and the page asks
+    /// for nothing they only go past (ui/behaviors/tab-keys.ts): held on until it asks for the row they rest on, another or
+    /// this one again; none asked for `cycle_window` after the last press, the run was left, and this one is still what
+    /// was asked for. A click is never held.
+    async fn passed_over(&self, w: i64, item: &str) -> bool {
+        let (window, hold) = {
+            let o = self.options.borrow();
+            (o.cycle_window, o.cycle_hold)
+        };
+        let pressed = || self.read(|s| s.cycled_at.get(&w).copied());
+        if pressed().is_none_or(|at| self.ports.now() - at >= window) {
+            return false;
+        }
+        let held = || {
+            let Some(at) = pressed() else { return false };
+            let run = self.asks.borrow().get(&w).is_some_and(|a| at > a.at);
+            self.ports.now() < at + if run { window } else { hold }
+        };
+        // (By the clock: each press of a run holds it on.)
+        self.wait(f64::INFINITY, || self.superseded(w, item) || !held()).await;
+        self.superseded(w, item)
     }
 
     /// A web item's show: its profile's window shown (made the first time), its tab in front there by the copy.

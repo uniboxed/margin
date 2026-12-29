@@ -127,9 +127,9 @@ export type UiState = {
   switchingTo?: number | string | null,
   /**
    * What's in front ahead of the state (ui/intents.ts): a row's tab after a close (`tab`, drawn as a switch's), a pin
-   * with no tab being opened (`pin`). A switch under way (`switchingTo`) comes first.
+   * with no tab being opened (`pin`), a favorite (`favorite`). A switch under way (`switchingTo`) comes first.
    * */
-  front?: { tab: number | string | null, pin: string | null } | null,
+  front?: { tab: number | string | null, pin: string | null, favorite?: string | null } | null,
   justShown?: boolean,
   inNewTab?: boolean,
   launcherPage?: boolean,
@@ -802,6 +802,7 @@ function fresh(input: ViewModelInput): ViewModel {
     newTabPending: !!(paletteUi.open && paletteUi.newTab) || !!ui.newTabPending,
     switchingTo: ui.switchingTo ?? ui.front?.tab ?? null,
     pinning: ui.switchingTo == null ? ui.front?.pin ?? null : null,
+    favoring: ui.switchingTo == null ? ui.front?.favorite ?? null : null,
     justShown: !!ui.justShown,
     opening: ui.switchingTo === NEW_TAB ? ui.opening ?? null : null,
   });
@@ -864,6 +865,9 @@ function fresh(input: ViewModelInput): ViewModel {
   const listed = new Set(rawToday.map((t) => String(t.id)));
   // Each split's panes by both their ids (the pane's, its tab's), for its place in the list (`rows`).
   const membersOf = new Map<string, string[]>();
+  // The panes in front as the state has them, by their split: the page's own layout is drawn from them (`split`, below).
+  // The rows here are lit as every row is, ahead of the state (`view.front`).
+  const inFront = new Set<string>();
   // Open tabs by their Margin tab's id (a pane named so), indexed once a split asks (the first with an id, as find).
   let byMid: Map<string, any> | null = null;
   const liveByMid = (mid: string) => {
@@ -884,13 +888,13 @@ function fresh(input: ViewModelInput): ViewModel {
       const tabId: number | string = live ? live.id : item.id;
       const ratio = (Number.isFinite(rawRatios[index]) && rawRatios[index] > 0 ? rawRatios[index] : 1) / ratioSum;
       const title = (item.customTitle || item.title || item.url || 'Pane').trim();
+      if (live ? live.id === currentTabId || (currentTabId == null && live.windowId === windowId && live.active) : kept.id === ui.switchingTo) inFront.add(`${g.id} ${pid}`);
       panes.push({
         id: pid,
         tabId,
         index,
         ...face(state, item, title),
-        active: !!(live && (live.id === currentTabId || (currentTabId == null && live.windowId === windowId && live.active)))
-          || !!(kept && kept.id === ui.switchingTo),
+        active: view.front != null && tabId === view.front,
         ratio,
         percent: Math.round(ratio * 1000) / 10,
         audible: !!live?.audible,
@@ -999,13 +1003,13 @@ function fresh(input: ViewModelInput): ViewModel {
   const chip = spaces.find((s) => s.active) ?? spaces[0];
   // The pins folded: the one in front stays in sight, as in a closed folder.
   const folded = !!ui.foldedPins?.includes(chip.id);
-  const inFront = folded ? [...pinById.values()].filter((p) => p.active || p.behind).map((p) => ({ ...p, nested: false, depth: 0 })) : [];
+  const keptInSight = folded ? [...pinById.values()].filter((p) => p.active || p.behind).map((p) => ({ ...p, nested: false, depth: 0 })) : [];
   const space: SpaceView = {
     ...chip,
     pinsExpanded: !folded,
-    pinsShown: !folded || inFront.length > 0,
+    pinsShown: !folded || keptInSight.length > 0,
     pinned,
-    pinnedFlat: folded ? inFront : pinnedFlat,
+    pinnedFlat: folded ? keptInSight : pinnedFlat,
     folders,
     pins,
     splits,
@@ -1209,7 +1213,8 @@ function fresh(input: ViewModelInput): ViewModel {
     });
   }
   // (Every pane of the split on screen is in sight, not just the one with the focus.)
-  const inSight = [current?.id, ...(splits.find((s) => s.active)?.panes.map((p) => p.tabId) ?? [])].filter((id) => id != null);
+  const activeSplitRow = splits.find((s) => s.panes.some((p) => inFront.has(`${s.id} ${p.id}`))) ?? null;
+  const inSight = [current?.id, ...(activeSplitRow?.panes.map((p) => p.tabId) ?? [])].filter((id) => id != null);
   const eligible = backgroundMedia(mediaSources, { activeTabIds: inSight, activeBundleId, now });
   const mediaDeck: MediaView[] = [];
   const limit = arcadiaBuilt(ui.theme?.id) ? 4 : 1;
@@ -1271,7 +1276,6 @@ function fresh(input: ViewModelInput): ViewModel {
     };
   }
 
-  const activeSplitRow = splits.find((sp) => sp.active) ?? null;
   let split: ActiveSplitView | null = null;
   if (activeSplitRow) {
     let acc = 0;
@@ -1289,7 +1293,7 @@ function fresh(input: ViewModelInput): ViewModel {
       axis: activeSplitRow.axis,
       isHorizontal: activeSplitRow.axis === 'horizontal',
       isVertical: activeSplitRow.axis === 'vertical',
-      panes: activeSplitRow.panes,
+      panes: activeSplitRow.panes.map((p) => { const active = inFront.has(`${activeSplitRow.id} ${p.id}`); return p.active === active ? p : { ...p, active }; }),
       dividers,
       // (Margin's core's most panes, the state's `splitLimits`; none said: the core's answer refuses.)
       canAddPane: activeSplitRow.panes.length < (maxPanes(state) ?? Infinity),

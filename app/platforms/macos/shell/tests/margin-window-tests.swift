@@ -361,6 +361,9 @@ func marginWindowTests() {
     }
     check("hosted: New Tab opens the palette (the same word as ⌘T)", MarginMenuAction.newTab.effect == .page(#"{"type":"command","name":"palette"}"#))
     check("hosted: Toggle Sidebar is the UI's", MarginMenuAction.toggleSidebar.effect == .page(#"{"type":"command","name":"toggle-sidebar"}"#))
+    check("hosted: Next Tab and Previous Tab are the UI's, the keys' own words; held, a repeat",
+          MarginMenuAction.nextTab.effect == .page(#"{"type":"command","name":"next-tab"}"#) && MarginMenuAction.previousTab.effect == .page(#"{"type":"command","name":"prev-tab"}"#)
+          && MarginMenuAction.held(#"{"type":"command","name":"next-tab"}"#) == #"{"type":"command","name":"next-tab","repeat":true}"#)
     check("hosted: Close Tab is the source's (it knows the tab in front)", MarginMenuAction.closeTab.effect == .source("closeTab"))
     check("backdrop: the whole display (the menu bar's band too: hosted toolbars reach into it), a window with no display its own frame",
           MarginBackdrop.frame(window: NSRect(x: 0, y: 0, width: 1512, height: 949), screen: NSRect(x: 0, y: 0, width: 1512, height: 982)) == NSRect(x: 0, y: 0, width: 1512, height: 982)

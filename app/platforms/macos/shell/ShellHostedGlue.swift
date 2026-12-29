@@ -370,6 +370,7 @@ extension Shell {
         session.options.hostsWindowed = windows.options.hostsWindowed
         // (A Margin window brought in front takes back its item from another one; one closed forgets its card.)
         windows.onKey = { [weak session] id in session?.focused(id) }
+        windows.onTabKey = { [weak session] id in session?.cycled(windowId: id) }
         windows.onClosing = { [weak session] controller, done in
             guard let session else { return done() }
             session.windowClosing(controller, then: done) // (what it shows parked first)

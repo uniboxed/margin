@@ -342,6 +342,8 @@ extension MarginMenuAction {
     }
     // (As the page is told the same key.)
     static func command(_ name: String) -> MarginWindowEffect { .page(#"{"type":"command","name":"\#(name)"}"#) }
+    // ...its key held down on the menu's item: a repeat, as a held hot key's (margin-core shortcuts.rs `command_push`).
+    static func held(_ command: String) -> String { command.dropLast() + #","repeat":true}"# }
 
     // The command whose key it is: Settings › Shortcuts can change it, or take it away. None: a key of its own (⌘W), or no key.
     var command: AppCommand? {
