@@ -222,7 +222,9 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
       });
 
       await t.test('from the narrowest sidebar to the widest: nothing of the editor or Create a Space runs over its edge, the colours in one row', async () => {
-        for (const width of [160, 190, 260, 500]) {
+        // A sidebar saved at 500 takes at most 45% of the window. Check the same choice in a window wide enough too.
+        for (const [width, shown] of [[160, 160], [190, 190], [260, 260], [500, 450], [500, 500]] as const) {
+          if (shown === 500) await page.setViewportSize({ width: 1200, height: 700 });
           await ev((w) => { const { mock, host } = __rt as any; mock.state = { ...mock.state, settings: { ...mock.state.settings, themes: { arcadia: { sidebarWidth: w } } } }; host.setState(mock.state); return T.rtFrames(2); }, width);
           for (const [open, close, box] of [['space.edit', 'editor.cancel', '.editor'], ['newSpace.open', 'newSpace.cancel', '.new-space']] as const) {
             await run(open, open === 'space.edit' ? 'personal' : undefined);
@@ -235,11 +237,12 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
                 rows: new Set(all.filter(({ e }) => e.matches('.swatch')).map(({ r }) => Math.round(r.top + r.height / 2))).size,
               };
             }, box);
-            assert.deepEqual([sidebar, over, rows], [width, [], 1], `${box} at ${width}`);
+            assert.deepEqual([sidebar, over, rows], [shown, [], 1], `${box} at ${shown}`);
             if (box === '.new-space') assert.ok(await page.locator('.ns-chip-name').evaluate((e) => e.clientWidth > 0 && e.scrollWidth <= e.clientWidth), `the profile's name read at ${width}`);
             await run(close);
           }
         }
+        await page.setViewportSize({ width: 1000, height: 700 });
       });
 
       await t.test('a theme with no Create a Space: the space made at once, gone again on Cancel, the one before shown; kept once saved', async () => {
